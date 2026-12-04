@@ -15,8 +15,11 @@ async function conDs3(page: Page): Promise<void> {
 }
 
 test.describe("guia restaurantes @ds3", () => {
-  test("staff: recorrido corto de 7 pasos con el contenido de restaurantes; no visita gestión", async ({ page, iniciarSesion }, info) => {
+  test("staff: recorrido corto de 7 pasos con el contenido de restaurantes; no visita gestión", async ({ page, iniciarSesion, mock }, info) => {
     await conDs3(page);
+    // La invitacion solo sale en el PRIMER ingreso: desde f8108c164 la API simulada responde por omision como quien ya la descarto
+    // (para que no tape las demas pruebas) y las pruebas de la guia lo piden, igual que guia-recorrido.spec.ts.
+    await mock.configurar({ guiaPrimerIngreso: true });
     await iniciarSesion("restaurantes", "staff");
     await page.locator('.guia-invitacion [data-guia-modo="corto"]').click();
     const tarjeta = page.locator(".guia-tarjeta");
