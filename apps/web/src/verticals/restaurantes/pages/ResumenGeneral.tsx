@@ -127,7 +127,9 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
         <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
           <div className="min-w-0">
             <p data-parte="eyebrow" className="hidden" aria-hidden="true">{t("general.eyebrow")}</p>
-            <h1 data-parte="titulo" className="truncate font-display text-xl font-semibold text-foreground">{t("general.titulo")}</h1>
+            {/* `titulo-ds3`, no `titulo`: aqui el <h1> ES el nombre de la pagina. `data-parte="titulo"` es el saludo del ResumenLayout, que
+                ds3/contenido.css apaga bajo ds3 (`.ds3-resumen h1[data-parte="titulo"]`): con esa marca la pantalla quedaba sin nivel 1. */}
+            <h1 data-parte="titulo-ds3" className="truncate font-display text-xl font-semibold text-foreground">{t("general.titulo")}</h1>
             <p data-parte="subtitulo" className="mt-1 truncate text-ui text-muted-foreground">{t("general.subtitulo", { count: n })}</p>
             <p data-parte="frase" className="hidden" data-testid="resumen-general-frase">
               {conNegritas(`${fraseVentas}${fraseTop}`, [totalTexto ?? "", rango, lider && fraseTop ? lider.nombre : "", fraseTop && liderPct ? liderPct : ""])}
