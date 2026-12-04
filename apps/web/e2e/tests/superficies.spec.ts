@@ -75,10 +75,13 @@ test.describe("superficies de Likida @ds @oscuro", () => {
     });
   }
 
-  test("receta medida: tarjeta de radio 12 con hairline, cabecera mono de 10 px y celdas de 12 x 8 px (tolerancia 1 px)", async ({ page, iniciarSesion, vigilante }) => {
+  // Receta ds3 (el diseno por omision). La cabecera ya no es la mono de 10 px en MAYUSCULAS de Likida: desde #754 (paridad Rovaq,
+  // packages/ui/src/ds3/contenido.css §5 «Tablas») es Hanken 13/600 sin mayusculas, con relleno de 12 x 10. Las celdas no cambiaron.
+  test("receta medida: tarjeta de radio 12 con hairline, cabecera de 13 px/600 sin mayusculas (12 x 10) y celdas de 12 x 8 px (tolerancia 1 px)", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("citas", "owner");
     await page.goto(`/citas/${citas.orgSlug}/clientes`);
     await afirmarPantallaSana(page, "citas clientes");
+    await expect(page.locator("html")).toHaveAttribute("data-diseno", "ds3");
     const tabla = page.locator("main table").first();
     await expect(tabla).toBeVisible();
     const m = await page.evaluate(() => {
@@ -94,18 +97,20 @@ test.describe("superficies de Likida @ds @oscuro", () => {
         thFuente: num(cth.fontSize),
         thPadX: num(cth.paddingLeft),
         thPadY: num(cth.paddingTop),
+        thPeso: cth.fontWeight,
         tdPadX: num(ctd.paddingLeft),
         tdPadY: num(ctd.paddingTop),
         thMayusculas: cth.textTransform,
       };
     });
     if (m.radioTarjeta !== null) expect(Math.abs(m.radioTarjeta - 12)).toBeLessThanOrEqual(1);
-    expect(Math.abs(m.thFuente - 10)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.thFuente - 13)).toBeLessThanOrEqual(1);
+    expect(m.thPeso).toBe("600");
     expect(Math.abs(m.thPadX - 12)).toBeLessThanOrEqual(1);
-    expect(Math.abs(m.thPadY - 6)).toBeLessThanOrEqual(1);
+    expect(Math.abs(m.thPadY - 10)).toBeLessThanOrEqual(1);
     expect(Math.abs(m.tdPadX - 12)).toBeLessThanOrEqual(1);
     expect(Math.abs(m.tdPadY - 8)).toBeLessThanOrEqual(1);
-    expect(m.thMayusculas).toBe("uppercase");
+    expect(m.thMayusculas).toBe("none");
     vigilante.verificar();
   });
 });
