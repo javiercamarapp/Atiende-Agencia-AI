@@ -2889,7 +2889,7 @@ async function evaluarPedidoGrandeDelPedido(
   const pagaEfectivo = prepared.payload.paymentMethod === "efectivo";
   const sinHistorial = memoria ? pedidosPrevios <= previos.cuantos : !cliente || cliente.orderCount - (sesionPrevia?.pedidos ?? 0) <= 0;
   if (aviso) {
-    aviso.motivo = motivoAvisoPedidoGrande({ total, pagaEfectivo, sinHistorial });
+    aviso.motivo = motivoAvisoPedidoGrande({ total, pesoKg: pesoAcumulado, pagaEfectivo, sinHistorial });
     aviso.total = total;
   }
   const motivo = evaluarPedidoGrande({

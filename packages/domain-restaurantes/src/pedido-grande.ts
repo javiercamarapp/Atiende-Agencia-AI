@@ -13,11 +13,12 @@ import { pesoDeProductoEnGramos } from "./product-search.ts";
 import type { PersistedOrderItem } from "./types.ts";
 
 // DECISION DE OMAR (9-nov-2026): NO hay limite de pedido grande. Por omision NINGUN pedido queda en espera (ni por monto, ni por kilos, ni por ser de un
-// numero sin historial que paga en efectivo): entra normal a cocina. Lo que si queda es un AVISO informativo a la sucursal (notificacion in-app
-// `restaurantes.pedido.grande`) cuando un numero sin historial paga en efectivo por arriba de un monto (por omision $2,500). Cada espera se activa solo
-// si se configura su umbral por entorno (vacio = sin umbral). Valores de antes, para quien quiera volver a la regla: total 4000, kg 5, sin historial 2500.
+// numero sin historial que paga en efectivo): entra normal a cocina. Un pedido grande SOLO NOTIFICA: queda un AVISO informativo a la sucursal (notificacion
+// in-app `restaurantes.pedido.grande`, sin retener ni pedir aprobacion) cuando el pedido pasa de $4,000, de 5 kg, o cuando un numero sin historial paga en
+// efectivo por arriba de un monto (por omision $2,500). Cada espera se activa solo si se configura su umbral por entorno (vacio = sin umbral). Valores de
+// antes, para quien quiera volver a la regla: total 4000, kg 5, sin historial 2500.
 
-/** Valores de referencia de la regla anterior (2-oct): ya NO se aplican por omision. */
+/** Valores de referencia de la regla anterior (2-oct): ya NO retienen nada por omision. Total y kilos siguen definiendo que es «grande» para el AVISO. */
 export const PEDIDO_GRANDE_TOTAL_MXN = 4000;
 export const PEDIDO_GRANDE_KG = 5;
 export const PEDIDO_GRANDE_SIN_HISTORIAL_EFECTIVO_MXN = 2500;
@@ -38,7 +39,7 @@ export interface UmbralesPedidoGrande {
   readonly kg: number | null;
   /** Espera por total si el numero no tiene historial y paga en efectivo; null = sin umbral. */
   readonly sinHistorialEfectivoMxn: number | null;
-  /** Aviso informativo (sin espera) si el numero no tiene historial y paga en efectivo; null = sin aviso. */
+  /** Aviso informativo (sin espera) si el numero no tiene historial y paga en efectivo; null = SIN NINGUN aviso de pedido grande (tampoco por monto o kilos). */
   readonly avisoSinHistorialEfectivoMxn: number | null;
 }
 
@@ -117,12 +118,16 @@ export function evaluarPedidoGrande(
   return null;
 }
 
-/** Pura: ¿el pedido (que entra NORMAL a cocina) amerita el aviso informativo de pedido grande? `null` = no. */
+/** Pura: ¿el pedido (que entra NORMAL a cocina) amerita el aviso informativo de pedido grande? `null` = no. Grande = mas de $4,000, mas de 5 kg (los valores
+ * de referencia: no son configurables), o numero sin historial que paga en efectivo por arriba del monto del aviso. Con el aviso apagado («off») no avisa nada. */
 export function motivoAvisoPedidoGrande(
-  args: { readonly total: number; readonly pagaEfectivo: boolean; readonly sinHistorial: boolean },
+  args: { readonly total: number; readonly pesoKg?: number; readonly pagaEfectivo: boolean; readonly sinHistorial: boolean },
   u: UmbralesPedidoGrande = umbralesPedidoGrande(),
 ): MotivoPedidoGrande | null {
-  return u.avisoSinHistorialEfectivoMxn !== null && args.sinHistorial && args.pagaEfectivo && args.total > u.avisoSinHistorialEfectivoMxn ? "sin_historial_efectivo" : null;
+  if (u.avisoSinHistorialEfectivoMxn === null) return null;
+  if (args.total > PEDIDO_GRANDE_TOTAL_MXN) return "total";
+  if ((args.pesoKg ?? 0) > PEDIDO_GRANDE_KG) return "peso";
+  return args.sinHistorial && args.pagaEfectivo && args.total > u.avisoSinHistorialEfectivoMxn ? "sin_historial_efectivo" : null;
 }
 
 /** Lo lanza el gancho previo a la persistencia de `createOrder`; `crear_pedido` lo convierte en el aviso al equipo (nunca llega al modelo como error). */
