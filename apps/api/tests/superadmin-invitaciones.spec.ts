@@ -8,6 +8,7 @@ import { buildApp } from "../src/app.ts";
 import { jsonRequestInit } from "./fixtures.ts";
 import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 import { conEmisiones } from "./support/emisiones.ts";
+import { tokenDeCorreoInvitacion } from "./support/token-invitacion.ts";
 
 const MOTIVO = "Alta del equipo inicial de Los Taquitos de PM para el go-live.";
 const SUC_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -172,12 +173,13 @@ describe("alta de equipo -- el correo va al outbox de la vertical de la organiza
     }
   });
 
-  it("hoteles sin ninguna propiedad: no hay outbox donde encolar -> 201 con correoEncolado=false (el token sigue en la respuesta)", async () => {
+  it("hoteles sin ninguna propiedad: no hay outbox donde encolar -> 201 con correoEncolado=false (y el token tampoco va en la respuesta)", async () => {
     const err = vi.spyOn(console, "error").mockImplementation(() => undefined);
     try {
       const { c, cuerpo } = await invitarEn(ORG_HOTEL, "hoteles", "owner");
       expect(cuerpo.correoEncolado).toBe(false);
-      expect(typeof cuerpo.inviteToken).toBe("string");
+      expect(cuerpo).not.toHaveProperty("inviteToken");
+      expect(cuerpo).not.toHaveProperty("acceptUrl");
       expect(correoDe(c).find((o) => o.organizationId === ORG_HOTEL)).toBeUndefined();
     } finally {
       err.mockRestore();
@@ -186,20 +188,24 @@ describe("alta de equipo -- el correo va al outbox de la vertical de la organiza
 });
 
 describe("alta de equipo -- invitar", () => {
-  it("201: respuesta con token una sola vez y SIN hashes; correo enmascarado; bitacora sin correo completo", async () => {
+  it("201: respuesta SIN token, SIN enlace y SIN hashes (el token solo sale en el correo); correo enmascarado; bitacora sin correo completo", async () => {
     const c = await setup();
     const sa = await c.superadmin();
     const res = await post(c, c.org, valido(), sa.token);
     expect(res.status).toBe(201);
     const cuerpo = (await res.json()) as Json;
     expect(cuerpo.invitacion).toMatchObject({ correo: "d***@lostaquitos.mx", verticalRole: "owner", propertyIds: null, estado: "pending" });
-    expect(typeof cuerpo.inviteToken).toBe("string");
+    expect(cuerpo).not.toHaveProperty("inviteToken");
+    expect(cuerpo).not.toHaveProperty("acceptUrl");
+    const tokenDelCorreo = tokenDeCorreoInvitacion(correoDe(c)[0]?.payload);
     const texto = JSON.stringify(cuerpo);
+    expect(texto).not.toContain(tokenDelCorreo);
+    expect(texto).not.toContain(encodeURIComponent(tokenDelCorreo));
     expect(texto).not.toContain("dueno@lostaquitos.mx");
     expect(texto).not.toContain("tokenHash");
     expect(texto).not.toContain("token_hash");
     const guardada = c.equipo?.todas()[0];
-    expect(guardada?.tokenHash).toBe(hashInviteToken(cuerpo.inviteToken as string));
+    expect(guardada?.tokenHash).toBe(hashInviteToken(tokenDelCorreo));
     expect(texto).not.toContain(guardada?.tokenHash as string);
     expect(c.equipo?.bitacora).toEqual([expect.objectContaining({ evento: "org_invite_created", actor: sa.id, correo: "d***@lostaquitos.mx", motivo: MOTIVO })]);
     expect(JSON.stringify(c.equipo?.bitacora)).not.toContain("dueno@lostaquitos.mx");
@@ -210,13 +216,14 @@ describe("alta de equipo -- invitar", () => {
     const sa = await c.superadmin();
     const cuerpo = (await (await post(c, c.org, valido(), sa.token)).json()) as Json;
     expect(cuerpo.correoEncolado).toBe(true);
-    expect(cuerpo.acceptUrl).toBe(`https://app.test.invalid/aceptar-invitacion?token=${encodeURIComponent(cuerpo.inviteToken as string)}`);
     const job = correoDe(c)[0];
     expect(job?.organizationId).toBe(c.org);
     const payload = job?.payload as { to: string; html: string; text: string };
     expect(payload.to).toBe("dueno@lostaquitos.mx");
-    expect(payload.html).toContain(encodeURIComponent(cuerpo.inviteToken as string));
-    expect(payload.text).toContain("https://app.test.invalid/aceptar-invitacion?token=");
+    const token = tokenDeCorreoInvitacion(payload);
+    expect(c.equipo?.todas()[0]?.tokenHash).toBe(hashInviteToken(token));
+    expect(payload.html).toContain(encodeURIComponent(token));
+    expect(payload.text).toContain(`https://app.test.invalid/aceptar-invitacion?token=${encodeURIComponent(token)}`);
   });
 
   it("un fallo del encolado NO revierte la invitacion: 201 con correoEncolado=false y la invitacion queda pendiente", async () => {
@@ -303,16 +310,21 @@ describe("alta de equipo -- reenviar y revocar", () => {
     const sa = await c.superadmin();
     const creada = (await (await post(c, c.org, valido(), sa.token)).json()) as Json;
     const id = creada.invitacion.id as string;
+    const tokenAnterior = tokenDeCorreoInvitacion(correoDe(c)[0]?.payload);
     expect((await c.app.request(`${ruta(c.org)}/${id}/reenviar`, jsonRequestInit({}, bearer(sa.token)))).status).toBe(400);
 
     const res = await c.app.request(`${ruta(c.org)}/${id}/reenviar`, jsonRequestInit({ motivo: MOTIVO }, bearer(sa.token)));
     expect(res.status).toBe(200);
     const nueva = (await res.json()) as Json;
-    expect(nueva.inviteToken).not.toBe(creada.inviteToken);
-    expect(c.equipo?.todas()[0]?.tokenHash).toBe(hashInviteToken(nueva.inviteToken as string));
-    expect(c.equipo?.todas()[0]?.tokenHash).not.toBe(hashInviteToken(creada.inviteToken as string));
+    expect(nueva).not.toHaveProperty("inviteToken");
+    expect(nueva).not.toHaveProperty("acceptUrl");
+    const correos = correoDe(c);
+    const tokenNuevo = tokenDeCorreoInvitacion(correos[correos.length - 1]?.payload);
+    expect(tokenNuevo).not.toBe(tokenAnterior);
+    expect(c.equipo?.todas()[0]?.tokenHash).toBe(hashInviteToken(tokenNuevo));
+    expect(c.equipo?.todas()[0]?.tokenHash).not.toBe(hashInviteToken(tokenAnterior));
     expect(JSON.stringify(nueva)).not.toContain("dueno@lostaquitos.mx");
-    expect((correoDe(c)[0]?.payload as { html: string }).html).toContain(encodeURIComponent(nueva.inviteToken as string));
+    expect(JSON.stringify(nueva)).not.toContain(tokenNuevo);
     expect(c.equipo?.bitacora.map((b) => b.evento)).toEqual(["org_invite_created", "org_invite_resent"]);
   });
 
@@ -344,7 +356,7 @@ describe("alta de equipo -- leer", () => {
     expect(cuerpo.invitaciones).toEqual([expect.objectContaining({ id: creada.invitacion.id, correo: "d***@lostaquitos.mx", rol: "owner", vencida: false })]);
     expect(cuerpo.sucursales).toEqual([{ id: SUC_A, nombre: "Sucursal A", estado: "active" }, { id: SUC_B, nombre: "Sucursal B", estado: "active" }]);
     const texto = JSON.stringify(cuerpo);
-    for (const prohibido of ["gerente@lostaquitos.mx", "dueno@lostaquitos.mx", "tokenHash", "token_hash", creada.inviteToken as string]) expect(texto).not.toContain(prohibido);
+    for (const prohibido of ["gerente@lostaquitos.mx", "dueno@lostaquitos.mx", "tokenHash", "token_hash", tokenDeCorreoInvitacion(correoDe(c)[0]?.payload)]) expect(texto).not.toContain(prohibido);
   });
 
   it("organizacion inexistente -> 404; una invitacion revocada ya no aparece como pendiente", async () => {
@@ -393,13 +405,14 @@ describe("alta de equipo -- aviso al superadmin cuando se acepta", () => {
     const creada = (await (await post(c, c.org, valido(), sa.token)).json()) as Json;
     const core = c.s.base.deps.coreRepo as InMemoryCoreRepository;
     // El alta real (core.accept_staff_invite) la prueba verify-superadmin-alta-equipo; aqui la invitacion queda aceptada en el doble.
-    const hash = hashInviteToken(creada.inviteToken as string);
+    const tokenPlano = tokenDeCorreoInvitacion(correoDe(c)[0]?.payload);
+    const hash = hashInviteToken(tokenPlano);
     vi.spyOn(core, "acceptStaffInvite").mockImplementation(async () => {
       c.equipo?.marcarAceptada(hash);
-      return { staffId: randomUUID(), email: "dueno@lostaquitos.mx", organizationId: c.org, vertical: "restaurantes", platformRole: "owner", verticalRole: "owner", propertyIds: null };
+      return { staffId: randomUUID(), email: "dueno@lostaquitos.mx", organizationId: c.org, vertical: "restaurantes", platformRole: "owner", verticalRole: "owner", propertyIds: null, userCreated: true };
     });
     const { deps, emisiones } = conEmisiones(c.deps);
-    const res = await aceptar(c, deps, creada.inviteToken as string);
+    const res = await aceptar(c, deps, tokenPlano);
     expect(res.status).toBe(200);
     expect(emisiones).toHaveLength(1);
     expect(emisiones[0]).toMatchObject({ evento: "superadmin.organizacion.miembro_aceptado", organizationId: null, categoria: "onboarding", severidad: "info", enlace: `/superadmin/organizaciones/${c.org}` });

@@ -12,6 +12,7 @@ import { hashPassword } from "@atiende/db";
 import type { InMemoryCoreRepository, InMemoryTenancyEngine } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { authedJson, buildDespachosTestContext } from "./despachos-fixtures.ts";
+import { ultimoTokenInvitacion } from "./support/token-invitacion.ts";
 
 interface InviteResponse {
   readonly id: string;
@@ -20,7 +21,6 @@ interface InviteResponse {
   readonly propertyIds: readonly string[] | null;
   readonly status: string;
   readonly expiresAt: string;
-  readonly inviteToken: string;
 }
 
 interface AcceptInviteResponse {
@@ -45,7 +45,9 @@ describe("POST /despachos/:propertyId/admin/staff/invitaciones", () => {
     expect(body.email).toBe("nuevo-contador@despacho-de-prueba.mx");
     expect(body.verticalRole).toBe("contador");
     expect(body.status).toBe("pending");
-    expect(body.inviteToken.length).toBeGreaterThan(20);
+    // El token de un solo uso NUNCA vuelve a quien invita: solo sale en el correo al buzón invitado.
+    expect(body).not.toHaveProperty("inviteToken");
+    expect(JSON.stringify(body)).not.toContain(ultimoTokenInvitacion(ctx.despachosRepo.getMessagingOutbox()));
     // El invitado se limita al MISMO property que el invitador ya tenía abierto en
     // el panel, nunca uno más amplio ni inventado.
     expect(body.propertyIds).toEqual([ctx.propertyId]);
@@ -112,13 +114,14 @@ describe("POST /despachos/:propertyId/admin/staff/invitaciones", () => {
     expect(res.status).toBe(403);
   });
 
-  it("además de devolver el token, encola el correo real de invitación (channel='email') con el enlace de activación", async () => {
+  it("encola el correo real de invitación, único canal del token, (channel='email') con el enlace de activación", async () => {
     const ctx = await buildDespachosTestContext(buildApp);
     const app = buildApp(ctx.deps);
 
     const res = await app.request(`/despachos/${ctx.propertyId}/admin/staff/invitaciones`, authedJson(ctx.staff.admin.token, { email: "correo-real@despacho-de-prueba.mx", verticalRole: "auditor" }));
     expect(res.status).toBe(201);
-    const { inviteToken } = (await res.json()) as InviteResponse;
+    expect(res.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.despachosRepo.getMessagingOutbox());
 
     const job = ctx.despachosRepo.getMessagingOutbox().find((o) => o.channel === "email" && o.eventType === "staff.invite");
     expect(job).toBeDefined();
@@ -136,7 +139,8 @@ describe("POST /auth/accept-invite -- el invitado acepta y queda vinculado", () 
     const app = buildApp(ctx.deps);
 
     const invite = await app.request(`/despachos/${ctx.propertyId}/admin/staff/invitaciones`, authedJson(ctx.staff.admin.token, { email: "invitado-real@despacho-de-prueba.mx", verticalRole: "readonly" }));
-    const { inviteToken } = (await invite.json()) as InviteResponse;
+    expect(invite.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.despachosRepo.getMessagingOutbox());
 
     const accept = await app.request("/auth/accept-invite", {
       method: "POST",
@@ -179,7 +183,8 @@ describe("POST /auth/accept-invite -- el invitado acepta y queda vinculado", () 
     const app = buildApp(ctx.deps);
 
     const invite = await app.request(`/despachos/${ctx.propertyId}/admin/staff/invitaciones`, authedJson(ctx.staff.admin.token, { email: "una-sola-vez@despacho-de-prueba.mx", verticalRole: "contador" }));
-    const { inviteToken } = (await invite.json()) as InviteResponse;
+    expect(invite.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.despachosRepo.getMessagingOutbox());
 
     const primera = await app.request("/auth/accept-invite", {
       method: "POST",
@@ -215,7 +220,7 @@ describe("DELETE /despachos/:propertyId/admin/staff/invitaciones/:inviteId -- re
     const accept = await app.request("/auth/accept-invite", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: created.inviteToken, fullName: "Tarde", password: "correcto-caballo-batería" }),
+      body: JSON.stringify({ token: ultimoTokenInvitacion(ctx.despachosRepo.getMessagingOutbox(), created.email), fullName: "Tarde", password: "correcto-caballo-batería" }),
     });
     expect(accept.status).toBe(400);
   });

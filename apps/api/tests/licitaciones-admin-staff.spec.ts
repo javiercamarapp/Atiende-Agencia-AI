@@ -12,6 +12,7 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.ts";
 import { authedJson, buildLicitacionesTestContext } from "./licitaciones-fixtures.ts";
+import { ultimoTokenInvitacion } from "./support/token-invitacion.ts";
 
 interface InviteResponse {
   readonly id: string;
@@ -20,7 +21,6 @@ interface InviteResponse {
   readonly propertyIds: readonly string[] | null;
   readonly status: string;
   readonly expiresAt: string;
-  readonly inviteToken: string;
 }
 
 interface AcceptInviteResponse {
@@ -58,7 +58,9 @@ describe("POST /v1/licitaciones/:propertyId/admin/staff/invitaciones", () => {
     expect(body.email).toBe("nuevo-analyst@empresa-de-prueba.mx");
     expect(body.verticalRole).toBe("analyst");
     expect(body.status).toBe("pending");
-    expect(body.inviteToken.length).toBeGreaterThan(20);
+    // El token de un solo uso NUNCA vuelve a quien invita: solo sale en el correo al buzón invitado.
+    expect(body).not.toHaveProperty("inviteToken");
+    expect(JSON.stringify(body)).not.toContain(ultimoTokenInvitacion(ctx.repo.getMessagingOutbox()));
 
     const listado = await app.request(`/v1/licitaciones/${ctx.propertyId}/admin/staff/invitaciones`, authedJson(ctx.staff.owner.token));
     expect(listado.status).toBe(200);
@@ -106,7 +108,8 @@ describe("POST /auth/accept-invite -- el invitado acepta y queda vinculado", () 
     const app = buildApp(ctx.deps);
 
     const invite = await app.request(`/v1/licitaciones/${ctx.propertyId}/admin/staff/invitaciones`, authedJson(ctx.staff.owner.token, { email: "invitado-real@empresa-de-prueba.mx", verticalRole: "writer" }));
-    const { inviteToken } = (await invite.json()) as InviteResponse;
+    expect(invite.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.repo.getMessagingOutbox());
 
     const accept = await app.request("/auth/accept-invite", {
       method: "POST",

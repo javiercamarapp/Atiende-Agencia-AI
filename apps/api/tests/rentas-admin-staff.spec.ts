@@ -9,6 +9,7 @@ import type { InMemoryRentasTenancyEngine } from "@atiende/domain-rentas";
 import { buildApp } from "../src/app.ts";
 import { authedJson, buildRentasTestContext } from "./rentas-fixtures.ts";
 import type { RentasTestContext } from "./rentas-fixtures.ts";
+import { ultimoTokenInvitacion } from "./support/token-invitacion.ts";
 
 interface InviteResponse {
   readonly id: string;
@@ -16,7 +17,6 @@ interface InviteResponse {
   readonly verticalRole: string;
   readonly propertyIds: readonly string[] | null;
   readonly status: string;
-  readonly inviteToken: string;
 }
 interface MemberResponse {
   readonly id: string;
@@ -40,7 +40,9 @@ describe("POST /v1/rentas/:propertyId/admin/staff/invitaciones", () => {
     expect(res.status).toBe(201);
     const body = (await res.json()) as InviteResponse;
     expect(body).toMatchObject({ email: "limpieza.nueva@rentas.mx", verticalRole: "limpieza", status: "pending", propertyIds: null });
-    expect(body.inviteToken.length).toBeGreaterThan(20);
+    // El token de un solo uso NUNCA vuelve a quien invita: solo sale en el correo al buzón invitado.
+    expect(body).not.toHaveProperty("inviteToken");
+    expect(JSON.stringify(body)).not.toContain(ultimoTokenInvitacion(ctx.rentasRepo.getMessagingOutbox()));
 
     const listado = await app.request(`${base(ctx)}/invitaciones`, get(ctx.staff.adminGestora.token));
     const lista = (await listado.json()) as { invitations: InviteResponse[] };
@@ -86,7 +88,8 @@ describe("POST /v1/rentas/:propertyId/admin/staff/invitaciones", () => {
     const ctx = await buildRentasTestContext(buildApp);
     const app = buildApp(ctx.deps);
     const res = await invitar(app, ctx, ctx.staff.adminGestora.token, { email: "correo-real@rentas.mx", verticalRole: "contador" });
-    const { inviteToken } = (await res.json()) as InviteResponse;
+    expect(res.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.rentasRepo.getMessagingOutbox());
     const job = ctx.rentasRepo.getMessagingOutbox().find((o) => o.channel === "email" && o.eventType === "staff.invite");
     expect(job?.status).toBe("pending");
     const payload = job?.payload as { to: string; html: string; text: string };
@@ -127,7 +130,8 @@ describe("POST /auth/accept-invite con una invitacion de rentas", () => {
     const ctx = await buildRentasTestContext(buildApp);
     const app = buildApp(ctx.deps);
     const invite = await invitar(app, ctx, ctx.staff.adminGestora.token, { email: "limpieza-invitada@rentas.mx", verticalRole: "limpieza" });
-    const { inviteToken } = (await invite.json()) as InviteResponse;
+    expect(invite.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.rentasRepo.getMessagingOutbox());
 
     const aceptar = () =>
       app.request("/auth/accept-invite", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ token: inviteToken, fullName: "Limpieza Invitada", password: "correcto-caballo-batería" }) });
@@ -143,7 +147,8 @@ describe("DELETE .../invitaciones/:inviteId", () => {
   it("revoca una invitacion pendiente, deja bitacora y ya no se puede aceptar; una inexistente -> 404", async () => {
     const ctx = await buildRentasTestContext(buildApp);
     const app = buildApp(ctx.deps);
-    const { id, inviteToken } = (await (await invitar(app, ctx, ctx.staff.adminGestora.token, { email: "revocada@rentas.mx", verticalRole: "contador" })).json()) as InviteResponse;
+    const { id } = (await (await invitar(app, ctx, ctx.staff.adminGestora.token, { email: "revocada@rentas.mx", verticalRole: "contador" })).json()) as InviteResponse;
+    const inviteToken = ultimoTokenInvitacion(ctx.rentasRepo.getMessagingOutbox(), "revocada@rentas.mx");
 
     expect((await app.request(`${base(ctx)}/invitaciones/${id}`, del(ctx.staff.contador.token))).status).toBe(403);
     expect((await app.request(`${base(ctx)}/invitaciones/${id}`, del(ctx.staff.adminGestora.token))).status).toBe(200);
