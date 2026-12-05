@@ -753,7 +753,9 @@ function textoOpcional(v: unknown): string | undefined {
  * devuelve `undefined` y el pedido sigue exactamente como antes. Si ademas vino un codigo explicito (voz HTTP) manda ese.
  */
 async function compensacionPendiente(repo: RestaurantesRepository, ctx: AgentToolContext): Promise<string | undefined> {
-  if (ctx.modo === "preview" || !ctx.phone) return undefined;
+  // Un numero DICTADO por quien llama (voz sin identificador confiable) sirve para tomar el pedido, pero no identifica al cliente: el descuento se emitio
+  // a una persona concreta y no se busca ni se aplica con un numero que cualquiera puede decir (mismo criterio que las herramientas de Cliente 360).
+  if (ctx.modo === "preview" || !ctx.phone || ctx.phoneDeclared) return undefined;
   return (await repo.findCompensationCode(ctx.organizationId, ctx.phone)) ?? undefined;
 }
 
