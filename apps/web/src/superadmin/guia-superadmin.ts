@@ -90,6 +90,13 @@ export const GUIA_SUPERADMIN: ContenidoConsola = {
     que: t("El MRR contra la meta, gasto de IA, organizaciones, operaciones y el tablero CFO.", "MRR against the goal, AI spend, organizations, operations and the CFO dashboard."),
     clave: { titulo: t("Lo que aún no puede mostrar", "What it can't show yet"), cuerpo: t("Al final, cada hueco dice qué falta y qué lo cierra; nada se maqueta.", "At the end, each gap says what's missing and what closes it; nothing is mocked up.") },
   },
+  "cfo-plataforma": {
+    ilu: "linea",
+    queT: t("CFO de la plataforma", "Platform CFO"),
+    que: t("La economía por cliente, las métricas SaaS, los comparativos y los supuestos que captura el dueño, tal como los arma el servidor.", "Per-customer economics, SaaS metrics, comparisons and the assumptions the owner enters, exactly as the server builds them."),
+    clave: { titulo: t("Un dato sin capturar se ve «—»", "A figure not entered shows «—»"), cuerpo: t("Cada hueco trae su motivo y qué falta capturar; nunca aparece como cero.", "Each gap comes with its reason and what is left to enter; it never shows as zero.") },
+    accion: { titulo: t("Captura supuestos y exporta", "Enter assumptions and export"), cuerpo: t("Guardar supuestos o capturas pide tu código MFA; el mes se descarga en CSV, Excel o PDF.", "Saving assumptions or entries asks for your MFA code; the month downloads as CSV, Excel or PDF.") },
+  },
   integraciones: {
     ilu: "nodos",
     queT: t("Integraciones", "Integrations"),
@@ -142,6 +149,13 @@ export const GUIA_SUPERADMIN: ContenidoConsola = {
     que: t("El catálogo de planes por vertical, sus límites y qué plan tiene cada organización. Un plan no cobra nada por sí solo.", "The plan catalog per vertical, its limits and which plan each organization has. A plan doesn't charge anything by itself."),
     clave: { titulo: t("Precio vacío = por configurar", "Empty price = to be set"), cuerpo: t("Un precio sin capturar se ve «—», nunca como cero.", "A price not yet entered shows «—», never as zero.") },
     accion: { titulo: t("Asigna un plan", "Assign a plan"), cuerpo: t("Son dos pasos: lo solicitas con motivo y lo confirmas con tu código MFA.", "Two steps: you request it with a reason and confirm it with your MFA code.") },
+  },
+  cobro: {
+    ilu: "tarjetas",
+    queT: t("Cobro y cotizador", "Billing and quoting"),
+    que: t("El margen por organización con los costos unitarios capturados, el cotizador de planes negociados y las cotizaciones con su documento para el cliente.", "Margin per organization with the unit costs entered, the quoting tool for negotiated plans and the quotes with their document for the customer."),
+    clave: { titulo: t("Margen al uso esperado y con la bolsa llena", "Margin at expected use and with the full allowance"), cuerpo: t("Una cotización por debajo del margen mínimo pide un motivo, que queda en la bitácora.", "A quote below the minimum margin asks for a reason, which stays in the audit log.") },
+    accion: { titulo: t("Convierte una cotización en plan", "Turn a quote into a plan"), cuerpo: t("Crear el plan pide tu código MFA.", "Creating the plan asks for your MFA code.") },
   },
   interruptores: {
     ilu: "panel",
