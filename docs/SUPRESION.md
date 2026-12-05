@@ -72,6 +72,26 @@ respuesta a una peticion del cliente debe poner la marca; si la olvida el efecto
   `/superadmin/supresion`.
 - Base sin migrar: BAJA sigue al camino anterior del webhook (sin supresion, con log `supresion_no_migrada`).
 
+## Lista por organizacion (migracion 0112)
+
+La lista de plataforma es global: una baja ahi detiene los avisos proactivos de todas las organizaciones a ese contacto. Por eso solo la cambia un
+evento que atestigua la plataforma: un webhook firmado por la app de Meta de la plataforma (o el superadmin).
+
+Con credenciales de Meta por organizacion (migracion 0090) el webhook de restaurantes tambien acepta eventos firmados con la app PROPIA de una
+organizacion. Esa firma prueba de que organizacion viene el evento, no que el remitente declarado sea real. Regla:
+
+- Evento firmado por la app de una organizacion: BAJA / ALTA escriben SOLO en `core.supresion_contacto_organizacion`, acotada a esa organizacion
+  (`core.registrar_supresion_organizacion` / `core.reactivar_supresion_organizacion`, solo-sistema). La confirmacion dice "de este negocio". La baja
+  de marketing de esa organizacion (migracion 052) se sigue aplicando igual. Nunca se escribe ni se borra en la lista de plataforma.
+- El despachador pasa la organizacion de cada mensaje al guard: suprimido = esta en la lista de plataforma O en la de esa organizacion
+  (`core.esta_suprimido_en_organizacion`). El criterio transaccional de arriba no cambia.
+- El limite de entrada de un evento firmado por una organizacion se cuenta por su credencial (no por un dato del cuerpo).
+- Base sin la 0112: un evento firmado por la app de una organizacion no escribe en ninguna lista (el texto sigue al agente) y el despachador
+  consulta solo la lista de plataforma (aviso `supresion_no_migrada`, y deja de consultar la lista por organizacion durante un minuto). Cualquier
+  otro error de lectura bloquea el envio (fail-closed), igual que con la lista de plataforma.
+
+Verificacion contra Postgres real: `scripts/verify-plataforma-supresion-organizacion/`.
+
 ## Superadmin
 
 `GET /superadmin/supresion`: conteos por motivo y origen, nunca valores ni hashes. Base sin migrar: 200 con
