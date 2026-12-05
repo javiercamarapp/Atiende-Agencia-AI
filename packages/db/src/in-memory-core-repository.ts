@@ -408,6 +408,7 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
     }
 
     let staff = await this.findStaffByEmail(invite.email);
+    const userCreated = !staff;
     if (!staff) {
       staff = {
         id: randomUUID(),
@@ -438,6 +439,7 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
     if (!org) throw new Error(`invitación apunta a organización inexistente "${invite.organizationId}"`);
 
     return {
+      userCreated,
       staffId: staff.id,
       email: staff.email,
       organizationId: invite.organizationId,

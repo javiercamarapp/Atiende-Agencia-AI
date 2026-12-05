@@ -203,6 +203,8 @@ interface AcceptStaffInviteRawRow {
   readonly platform_role: AcceptStaffInviteResult["platformRole"];
   readonly vertical_role: string;
   readonly property_ids: readonly string[] | null;
+  /** Solo existe con la migración 0110 aplicada; contra la base sin migrar la columna no viene. */
+  readonly user_created?: boolean | null;
 }
 
 function mapStaff(row: StaffUserRawRow): StaffUserRow {
@@ -707,7 +709,18 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
       ]);
       const row = rows[0];
       if (!row) throw new StaffInviteInvalidError();
+      // Base SIN la migración 0110: la función anterior no trae `user_created`. Se decide aquí, de forma conservadora y
+      // sin carrera: la cuenta es nueva solo si la contraseña guardada es EXACTAMENTE el hash que se acaba de enviar
+      // (scrypt con sal aleatoria: irrepetible). Una cuenta que ya existía conserva su propio hash -> `false`.
+      let userCreated: boolean;
+      if (typeof row.user_created === "boolean") {
+        userCreated = row.user_created;
+      } else {
+        const staff = await this.findStaffById(row.staff_id);
+        userCreated = staff !== null && staff.passwordHash !== null && staff.passwordHash === input.passwordHash;
+      }
       return {
+        userCreated,
         staffId: row.staff_id,
         email: row.email,
         organizationId: row.organization_id,

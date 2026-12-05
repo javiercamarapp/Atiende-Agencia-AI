@@ -261,9 +261,8 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     // @atiende/domain-restaurantes::email-dispatch.ts drena el envío real, ver
     // email-dispatch.ts de este mismo directorio) con el enlace de activación ya
     // armado — best-effort: un fallo al encolar el correo NUNCA debe revertir la
-    // invitación que sí quedó creada. El token se sigue devolviendo UNA sola vez
-    // en la respuesta HTTP (solo el hash persiste, nunca se puede recuperar de
-    // nuevo) por si quien invita prefiere compartirlo por otro medio.
+    // invitación que sí quedó creada. El token viaja SOLO en ese correo: ya no se
+    // devuelve en la respuesta HTTP (solo el hash persiste).
     const acceptUrl = `${deps.env.appBaseUrl}/aceptar-invitacion?token=${encodeURIComponent(tokenPlain)}`;
     const correo = correoInvitacionStaff({
       email,
@@ -271,7 +270,7 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
       acceptUrl,
       expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long" }).format(new Date(expiresAt)),
     });
-    await tryEnqueueStaffInviteEmail(deps.restaurantesRepo(c.get("db")), organizationId, invite.id, email, correo);
+    const correoEncolado = await tryEnqueueStaffInviteEmail(deps.restaurantesRepo(c.get("db")), organizationId, invite.id, email, correo);
 
     // Hallazgo de auditoría (observabilidad) — trazabilidad de acciones
     // administrativas de staff: quién (actorUserId), qué (evento), sobre qué
@@ -306,7 +305,10 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
       despues: `${enmascararCorreoInvitado(email)} (${verticalRole})`,
     });
 
-    return c.json({ ...serializeInvite(invite), inviteToken: tokenPlain }, 201);
+    // El token de un solo uso NO se devuelve a quien invita: solo sale en el correo al buzón invitado (endurecimiento:
+    // el token acredita ese buzón). `correoEncolado` le dice a la pantalla, con honestidad, si el correo quedó en cola;
+    // si no, se revoca la invitación y se crea de nuevo.
+    return c.json({ ...serializeInvite(invite), correoEncolado }, 201);
   });
 
   app.get(collectionPath, async (c) => {

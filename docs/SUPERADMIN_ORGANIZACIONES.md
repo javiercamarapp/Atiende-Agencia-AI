@@ -136,7 +136,7 @@ Codigo: `packages/db/migrations/0053_superadmin_alta_equipo.sql` (espejo `supaba
   invitacion pendiente duplicada (409), segundo owner sin confirmacion (409 `segundo_owner_requiere_confirmacion`) y motivo >= 20. Cada accion queda en
   `core.superadmin_security_event` (append-only) con el correo **enmascarado**.
 - **API**: `GET/POST /superadmin/organizaciones/:id/invitaciones`, `POST .../:inviteId/reenviar`, `DELETE .../:inviteId`. Las tres mutaciones estan en
-  `SENSITIVE_ROUTES` (step-up). Las respuestas nunca traen hashes y el correo va enmascarado; el token en claro solo se devuelve en la respuesta de crear/reenviar.
+  `SENSITIVE_ROUTES` (step-up). Las respuestas nunca traen hashes y el correo va enmascarado; el token en claro no se devuelve en ninguna respuesta: solo sale en el correo al buzón invitado (`correoEncolado` indica si quedó en cola).
 - **Correo**: se encola en una sesion de sistema propia despues de confirmar la invitacion; un fallo no la revierte (`correoEncolado: false`).
 - **Solo restaurantes** tiene hoy su lista blanca de roles; las demas verticales responden 400 explicito hasta tener la suya.
 

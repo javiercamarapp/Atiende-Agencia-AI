@@ -88,7 +88,7 @@ describe("tryEnqueueStaffInviteEmail (despachos) — SAVEPOINT (corrección de r
       throw pgPermissionDenied();
     });
 
-    await expect(tryEnqueueStaffInviteEmail(repo, ORGANIZATION_ID, INVITE_ID, "nuevo@despacho-de-prueba.mx", CORREO)).resolves.toBeUndefined();
+    await expect(tryEnqueueStaffInviteEmail(repo, ORGANIZATION_ID, INVITE_ID, "nuevo@despacho-de-prueba.mx", CORREO)).resolves.toBe(false);
 
     await expect(session.query()).resolves.toEqual({ rows: [] });
     expect(session.execCalls.some((c) => c.startsWith("savepoint"))).toBe(true);

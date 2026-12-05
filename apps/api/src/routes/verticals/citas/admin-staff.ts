@@ -174,7 +174,8 @@ export function citasAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     // Mismo criterio "honesto" que restaurantes/admin-staff.ts: el correo real vía
     // `citas.email_outbox` (email-dispatch.ts drena el envío real) es best-effort —
     // un fallo al encolarlo NUNCA debe revertir la invitación que sí quedó creada.
-    // El token se sigue devolviendo UNA sola vez en la respuesta HTTP.
+    // El token viaja SOLO en ese correo: ya no se devuelve en la respuesta HTTP.
+    let correoEncolado = false;
     try {
       const acceptUrl = `${deps.env.appBaseUrl}/aceptar-invitacion?token=${encodeURIComponent(tokenPlain)}`;
       const correo = correoInvitacionStaff({
@@ -189,6 +190,7 @@ export function citasAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
         html: correo.html,
         text: correo.texto,
       });
+      correoEncolado = true;
     } catch (err) {
       console.error("citas admin-staff: best-effort staff invite email enqueue failed:", err);
     }
@@ -211,7 +213,10 @@ export function citasAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       despues: `${enmascararCorreoInvitado(email)} (${verticalRole})`,
     });
 
-    return c.json({ ...serializeInvite(invite), inviteToken: tokenPlain }, 201);
+    // El token de un solo uso NO se devuelve a quien invita: solo sale en el correo al buzón invitado (endurecimiento:
+    // el token acredita ese buzón). `correoEncolado` le dice a la pantalla, con honestidad, si el correo quedó en cola;
+    // si no, se revoca la invitación y se crea de nuevo.
+    return c.json({ ...serializeInvite(invite), correoEncolado }, 201);
   });
 
   app.get(collectionPath, async (c) => {

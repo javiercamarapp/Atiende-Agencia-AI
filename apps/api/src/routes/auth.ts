@@ -515,8 +515,17 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     // Aviso in-app al superadmin si la invitación la creó un superadmin (best-effort, sesión propia; nunca rompe el alta).
     await avisarAceptacionInvitacionSuperadmin(deps, hashInviteToken(token));
 
-    // Sesión inmediata (mismo `issueSession` que login/refresh) — el invitado queda
-    // "vinculado" Y autenticado en una sola llamada, sin un paso extra de login.
+    // Endurecimiento: el token de invitación acredita el buzón invitado, no la identidad de una cuenta que ya existía.
+    // Si el correo YA tenía cuenta, la aceptación solo agregó la membresía: no se emite sesión y la persona entra con
+    // sus propias credenciales (la contraseña del formulario no se guardó). Sin datos de la cuenta en la respuesta:
+    // solo la vertical, para que la pantalla lleve al inicio de sesión correcto.
+    if (!result.userCreated) {
+      logEvent(c, "info", "auth_invitacion_aceptada_cuenta_existente", { organizationId: result.organizationId });
+      return c.json({ requiereInicioSesion: true, vertical: result.vertical }, 200);
+    }
+
+    // Cuenta recién creada por esta aceptación: sesión inmediata (mismo `issueSession` que login/refresh); nace con
+    // la contraseña que la persona acaba de fijar.
     return c.json(await issueSession(deps, result.staffId, result.email, fullName, { c }), 200);
   });
 

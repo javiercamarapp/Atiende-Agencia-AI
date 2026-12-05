@@ -170,6 +170,12 @@ export interface AcceptStaffInviteResult {
   readonly platformRole: "owner" | "admin" | "member" | "viewer";
   readonly verticalRole: string;
   readonly propertyIds: readonly string[] | null;
+  /**
+   * `true` solo si ESTA aceptación creó la cuenta (la contraseña guardada es la del formulario). `false` si el correo
+   * invitado ya tenía cuenta: conserva sus credenciales y solo ganó la membresía. La ruta `/auth/accept-invite` emite
+   * sesión únicamente cuando es `true`; en el otro caso la persona entra con sus propias credenciales.
+   */
+  readonly userCreated: boolean;
 }
 
 /** Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de

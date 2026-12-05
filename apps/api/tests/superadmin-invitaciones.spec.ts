@@ -426,7 +426,7 @@ describe("alta de equipo -- aviso al superadmin cuando se acepta", () => {
   it("una invitacion que NO es de superadmin no emite aviso, y un fallo del aviso no rompe el alta", async () => {
     const c = await setup();
     const core = c.s.base.deps.coreRepo as InMemoryCoreRepository;
-    vi.spyOn(core, "acceptStaffInvite").mockResolvedValue({ staffId: randomUUID(), email: "x@lostaquitos.mx", organizationId: c.org, vertical: "restaurantes", platformRole: "member", verticalRole: "staff", propertyIds: null });
+    vi.spyOn(core, "acceptStaffInvite").mockResolvedValue({ staffId: randomUUID(), email: "x@lostaquitos.mx", organizationId: c.org, vertical: "restaurantes", platformRole: "member", verticalRole: "staff", propertyIds: null, userCreated: true });
     const { deps, emisiones } = conEmisiones(c.deps);
     expect((await aceptar(c, deps, "token-que-no-es-de-superadmin")).status).toBe(200);
     expect(emisiones).toHaveLength(0);
