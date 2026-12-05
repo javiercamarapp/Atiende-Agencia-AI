@@ -1166,7 +1166,7 @@ export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentTo
       throw new OrderValidationError("programado_para y hora_recogida son distintas: en recoger son la misma hora. Mande solo la hora que dijo el cliente (programado_para) o la misma en las dos, tanto en cotizar_pedido como en crear_pedido.");
     }
   }
-  const input = await conHoraDeRecogidaRelativa(repo, ctx, name, entrada);
+  const input = await conHoraDeRecogidaRelativa(repo, ctx, name, await conPresentacionDePesoUnica(repo, ctx, name, entrada));
   await exigirMinimoDeRecogida(repo, ctx, name, input);
   await exigirAclararOrdenesOPiezas(repo, ctx, name, input);
   exigirPagoDichoPorElCliente(ctx, name, input);
@@ -1176,6 +1176,61 @@ export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentTo
   return runWithOrderFlow(repo, ctx, ctx.flow, name, input, opts);
 }
 
+
+/** «Pastor — 1.5 kg» -> «Pastor»: la carne de un renglón que se vende por peso (nombre «<carne> — <peso>»); null si el nombre no es de esa forma. */
+function carneDeRenglonPorPeso(nombre: string): string | null {
+  const corte = nombre.lastIndexOf(" — ");
+  return corte > 0 && pesoDeProductoEnGramos(nombre.slice(corte)) !== null ? nombre.slice(0, corte).trim() : null;
+}
+
+/**
+ * Cerebro v2: el cliente cambia el peso que pidió y el modelo cotiza DOS renglones de la misma carne (1 kg + 500 g) aunque el menú de la sucursal tiene la presentación de 1.5 kg
+ * al mismo precio; cocina recibía dos renglones de la misma carne. Si los renglones por peso de UNA carne (misma tortilla) suman exactamente una presentación del menú
+ * y esa presentación cuesta lo mismo que la suma, se cotiza y se crea esa presentación en un solo renglón. Se aplica igual en cotizar_pedido y en crear_pedido (la
+ * huella del pedido es la misma). Cualquier duda (producto no resuelto, sin presentación, otro precio) deja la entrada como llegó. Nunca lanza.
+ */
+async function conPresentacionDePesoUnica(repo: RestaurantesRepository, ctx: AgentToolContext, name: string, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if ((name !== "cotizar_pedido" && name !== "crear_pedido") || !ctx.cerebroV2 || ctx.channel !== "whatsapp" || !Array.isArray(input.items) || typeof input.branch_slug !== "string") return input;
+  const items = input.items as unknown[];
+  if (items.length < 1 || items.length > 100 || !items.every((i) => i !== null && typeof i === "object")) return input;
+  try {
+    const renglones = items as Record<string, unknown>[];
+    const posibles = renglones.filter((i) => typeof i.product_name === "string" && carneDeRenglonPorPeso(i.product_name) !== null);
+    if (posibles.length === 0 || (posibles.length === 1 && posibles[0]!.requested_quantity === 1)) return input;
+    const branch = await buscarSucursalParaClientes(repo, ctx.organizationId, { slug: input.branch_slug });
+    if (!branch) return input;
+    const catalogo = await repo.listAvailableProductsForBranch(branch.propertyId);
+    const producto = (i: Record<string, unknown>) => catalogo.find((p) => p.id === i.product_id) ?? catalogo.find((p) => p.name === i.product_name);
+    // Por carne (y tortilla): índices de sus renglones, gramos y precio sumados.
+    const grupos = new Map<string, { indices: number[]; gramos: number; precio: number; carne: string }>();
+    renglones.forEach((i, idx) => {
+      const p = producto(i);
+      const carne = p ? carneDeRenglonPorPeso(p.name) : null;
+      const gramos = p ? pesoDeProductoEnGramos(p.name) : null;
+      const n = i.requested_quantity;
+      if (!p || carne === null || gramos === null || typeof n !== "number" || !Number.isInteger(n) || n < 1) return;
+      const clave = `${carne}|${typeof i.tortilla === "string" ? i.tortilla : ""}`;
+      const g = grupos.get(clave) ?? { indices: [], gramos: 0, precio: 0, carne };
+      g.indices.push(idx);
+      g.gramos += gramos * n;
+      g.precio += p.price * n;
+      grupos.set(clave, g);
+    });
+    const reemplazo = new Map<number, Record<string, unknown> | null>();
+    for (const g of grupos.values()) {
+      const unSoloRenglon = g.indices.length === 1 && renglones[g.indices[0]!]!.requested_quantity === 1;
+      if (unSoloRenglon) continue;
+      const unica = catalogo.find((p) => carneDeRenglonPorPeso(p.name) === g.carne && pesoDeProductoEnGramos(p.name) === g.gramos);
+      if (!unica || Math.abs(unica.price - g.precio) > 0.005) continue;
+      const { product_id: _id, product_name: _nombre, requested_quantity: _n, ...resto } = renglones[g.indices[0]!]!;
+      g.indices.forEach((idx, k) => reemplazo.set(idx, k === 0 ? { ...resto, product_id: unica.id, product_name: unica.name, requested_quantity: 1 } : null));
+    }
+    if (reemplazo.size === 0) return input;
+    return { ...input, items: renglones.flatMap((i, idx) => (reemplazo.has(idx) ? (reemplazo.get(idx) ? [reemplazo.get(idx)!] : []) : [i])) };
+  } catch {
+    return input;
+  }
+}
 
 /** C3 PED-22 (a): mensaje cuando el modelo registra una forma de pago que el cliente no dijo. */
 export const PAGO_NO_DICHO_POR_EL_CLIENTE =
