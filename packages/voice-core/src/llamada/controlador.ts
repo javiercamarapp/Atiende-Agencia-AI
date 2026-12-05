@@ -256,7 +256,9 @@ export class ControladorLlamada<R extends string = string> {
           this.turnoAgenteTexto = "";
           await this.eventoInterno({ tipo: "agente_termina" });
         }),
-        usuarioDijo: (texto) => void this.encolar(async () => {
+        // Devuelve la promesa: al cumplirse, la guardia ya corrio y `turnosCliente` (el turno que viaja al servidor) ya cuenta esta habla. La cascada v2 la espera antes
+        // de pedir herramientas por su cuenta (cierre del servidor); los demas escalones la ignoran, como antes.
+        usuarioDijo: (texto) => this.encolar(async () => {
           this.transcripcion.push({ rol: "cliente", texto: redactarTranscripcion(texto) });
           if (await this.aplicarGuardia(texto)) return;
           this.turnosCliente += 1;

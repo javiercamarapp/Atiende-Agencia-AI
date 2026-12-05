@@ -73,6 +73,9 @@ export interface CascadaV2Opciones {
   /** Cierre del pedido por el servidor (ver `ConfigCascadaV2.cierreServidor`): el resumen de la cotizacion lo dice la sesion sin otra vuelta del modelo y, tras el «si» puro al
    * resumen leido, la sesion ejecuta confirmar y crear. Por omision `config.cascadaV2.cierreServidor.habilitado`. Exige `confirmacionAntesDeCrear` con `cotizar`. */
   readonly cierreServidor?: boolean;
+  /** Espera maxima (ms) a que quien conduce la llamada termine de procesar lo que dijo el cliente (`usuarioDijo`: guardias y contador de turno) antes del cierre del
+   * servidor; vencida, ese turno lo resuelve el modelo. Por omision `ESPERA_TURNO_CONTADO_MS`. */
+  readonly esperaTurnoContadoMs?: number;
   /** Tope de vueltas modelo -> herramienta -> modelo dentro de un turno. */
   readonly vueltasToolMax?: number;
   /** Modelo del LLM por omision (de lo contrario `config.cascadaV2.llm.modelo`). */
@@ -177,7 +180,7 @@ class SesionCascadaV2 implements VozSesionLlamada {
   constructor(
     private readonly apertura: AperturaLlamada,
     private readonly h: ManejadoresSesion,
-    private readonly o: Required<Pick<CascadaV2Opciones, "llm" | "config" | "vueltasToolMax">> & Pick<CascadaV2Opciones, "cierreServidor" | "herramientasEnParalelo" | "confirmacionAntesDeCrear" | "modeloLlm" | "elegirModelo" | "log" | "ahora" | "plazoLlm" | "temporizador" | "modeloRapido" | "ignorarAsentimientosOcupado" | "acuseRapido" | "omitirAcuse">,
+    private readonly o: Required<Pick<CascadaV2Opciones, "llm" | "config" | "vueltasToolMax">> & Pick<CascadaV2Opciones, "cierreServidor" | "esperaTurnoContadoMs" | "herramientasEnParalelo" | "confirmacionAntesDeCrear" | "modeloLlm" | "elegirModelo" | "log" | "ahora" | "plazoLlm" | "temporizador" | "modeloRapido" | "ignorarAsentimientosOcupado" | "acuseRapido" | "omitirAcuse">,
     readonly vozTts: string,
   ) {
     this.ahora = o.ahora ?? Date.now;
@@ -334,8 +337,8 @@ class SesionCascadaV2 implements VozSesionLlamada {
     // Telemetria de latencia: el instante en que el STT cerro el turno del cliente (de aqui al primer audio con contenido es lo que el cliente espera).
     const tSttFinal = this.ahora();
     this.log("v2_stt_final", { intento: seq });
-    this.h.usuarioDijo?.(texto);
-    this.encolar(() => this.turno(texto, seq, tSttFinal));
+    const contado = this.h.usuarioDijo?.(texto);
+    this.encolar(() => this.turno(texto, seq, tSttFinal, contado));
   }
 
   // ---- costo ----
@@ -450,7 +453,7 @@ class SesionCascadaV2 implements VozSesionLlamada {
   }
 
   /** Un turno completo: LLM en streaming (con herramientas) -> frases -> TTS. `texto` = lo que dijo el cliente (ya transcrito) o el disparador del saludo. */
-  private async turno(texto: string, seq?: number, tSttFinal?: number): Promise<void> {
+  private async turno(texto: string, seq?: number, tSttFinal?: number, contado?: void | Promise<void>): Promise<void> {
     if (this.cerrada) return;
     const silenciado = (): boolean => seq !== undefined && seq <= this.silenciadoHasta;
     if (silenciado()) {
@@ -596,7 +599,13 @@ class SesionCascadaV2 implements VozSesionLlamada {
       log: (evento, campos) => this.log(evento, campos ?? {}),
     };
     // Palanca 2: «si» puro al resumen leido y el servidor tiene todo -> confirmar y crear sin el modelo. Si no termina en un pedido creado en firme, sigue el modelo (ve los resultados).
-    const cerradoPorServidor = this.o.cierreServidor === true && regla?.cotizar !== undefined && cierreServidorListo(this.esperandoAlCliente) && vigente() ? await this.cerrarPorServidor(regla, opcionesTools, vigente, decirTextoServidor) : false;
+    // Antes se espera a que el controlador haya procesado esta habla (`contado`): su guardia puede callar el turno y el turno del cliente que viaja al servidor debe ser ya
+    // el del «si» (el servidor rechaza confirmar en el turno de la cotizacion). Si no llega a tiempo, decide el modelo.
+    let cerradoPorServidor = false;
+    if (this.o.cierreServidor === true && regla?.cotizar !== undefined && cierreServidorListo(this.esperandoAlCliente) && vigente()) {
+      if (!(await this.turnoContado(contado))) this.log("v2_cierre_servidor_omitido", { motivo: "turno_sin_contar" });
+      else if (vigente() && cierreServidorListo(this.esperandoAlCliente)) cerradoPorServidor = await this.cerrarPorServidor(regla, opcionesTools, vigente, decirTextoServidor);
+    }
     if (!cerradoPorServidor) await this.precargarLecturas(texto, vigente);
     try {
       let vuelta = 0;
@@ -843,6 +852,21 @@ class SesionCascadaV2 implements VozSesionLlamada {
     return limpio !== "" && contieneTotal(limpio, total) ? limpio : null;
   }
 
+  /** Espera (con tope) a que `usuarioDijo` termine; true = ya se proceso (o el manejador es sincrono). Un rechazo o el tope vencido = false. */
+  private async turnoContado(contado: void | Promise<void>): Promise<boolean> {
+    if (contado === undefined || typeof (contado as Promise<void>).then !== "function") return true;
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    const tope = new Promise<boolean>((r) => {
+      reloj = setTimeout(() => r(false), this.o.esperaTurnoContadoMs ?? ESPERA_TURNO_CONTADO_MS);
+      (reloj as { unref?: () => void }).unref?.();
+    });
+    try {
+      return await Promise.race([contado.then(() => true, () => false), tope]);
+    } finally {
+      if (reloj !== undefined) clearTimeout(reloj);
+    }
+  }
+
   /**
    * Palanca 2. El cliente contesto con una afirmacion pura al resumen que ya oyo (`cierreServidorListo`: la compuerta de siempre + el servidor tiene todos los datos de ESA huella).
    * La sesion pide `confirmar` y, solo si la compuerta deja el cierre listo, `crear` con `cierre_servidor` (el servidor arma el pedido con lo cotizado). Las dos pasan por
@@ -1060,7 +1084,7 @@ export function crearProveedorCascadaV2(opts: CascadaV2Opciones): ProveedorCasca
     const sesion = new SesionCascadaV2(
       apertura,
       manejadores,
-      { llm: opts.llm, config, vueltasToolMax: opts.vueltasToolMax ?? 4, cierreServidor: opts.cierreServidor ?? config.cascadaV2.cierreServidor.habilitado, ...(opts.plazoLlm !== undefined ? { plazoLlm: opts.plazoLlm } : {}), ...(opts.modeloRapido ? { modeloRapido: opts.modeloRapido } : {}), ...(opts.ignorarAsentimientosOcupado ? { ignorarAsentimientosOcupado: true } : {}), ...(opts.acuseRapido ? { acuseRapido: true } : {}), ...(opts.omitirAcuse ? { omitirAcuse: opts.omitirAcuse } : {}), ...(opts.temporizador ? { temporizador: opts.temporizador } : {}), ...(opts.herramientasEnParalelo ? { herramientasEnParalelo: opts.herramientasEnParalelo } : {}), ...(opts.confirmacionAntesDeCrear ? { confirmacionAntesDeCrear: opts.confirmacionAntesDeCrear } : {}), ...(opts.modeloLlm ? { modeloLlm: opts.modeloLlm } : {}), ...(opts.elegirModelo ? { elegirModelo: opts.elegirModelo } : {}), ...(opts.log ? { log: opts.log } : {}), ...(opts.ahora ? { ahora: opts.ahora } : {}) },
+      { llm: opts.llm, config, vueltasToolMax: opts.vueltasToolMax ?? 4, cierreServidor: opts.cierreServidor ?? config.cascadaV2.cierreServidor.habilitado, ...(opts.esperaTurnoContadoMs !== undefined ? { esperaTurnoContadoMs: opts.esperaTurnoContadoMs } : {}), ...(opts.plazoLlm !== undefined ? { plazoLlm: opts.plazoLlm } : {}), ...(opts.modeloRapido ? { modeloRapido: opts.modeloRapido } : {}), ...(opts.ignorarAsentimientosOcupado ? { ignorarAsentimientosOcupado: true } : {}), ...(opts.acuseRapido ? { acuseRapido: true } : {}), ...(opts.omitirAcuse ? { omitirAcuse: opts.omitirAcuse } : {}), ...(opts.temporizador ? { temporizador: opts.temporizador } : {}), ...(opts.herramientasEnParalelo ? { herramientasEnParalelo: opts.herramientasEnParalelo } : {}), ...(opts.confirmacionAntesDeCrear ? { confirmacionAntesDeCrear: opts.confirmacionAntesDeCrear } : {}), ...(opts.modeloLlm ? { modeloLlm: opts.modeloLlm } : {}), ...(opts.elegirModelo ? { elegirModelo: opts.elegirModelo } : {}), ...(opts.log ? { log: opts.log } : {}), ...(opts.ahora ? { ahora: opts.ahora } : {}) },
       voz,
     );
     await sesion.iniciar(stt, tts);
@@ -1112,6 +1136,9 @@ function armarPilaStt(opts: CascadaV2Opciones, config: ConfigPlataformaVoz, aper
     voz: vozEl,
   };
 }
+
+/** Tope de espera a que el controlador cuente el turno del cliente antes del cierre del servidor (su cola suele tardar milisegundos). */
+export const ESPERA_TURNO_CONTADO_MS = 1_000;
 
 /** Lecturas precargadas por turno y caracteres por resultado (el contexto precargado no debe encarecer el prompt mas de lo que ahorra). */
 export const PRECARGA_MAX = 4;
