@@ -240,6 +240,13 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
   } else {
     avisos.push("VOICE_TOPE_MENSUAL_USD vacio: sin tope mensual de voz por organizacion (ninguna llamada se corta por gasto; un topeMensualUsd en VOICE_DNIS_MAP lo fija por organizacion).");
   }
+  // Banderas de la cascada v2 a medias: el escalon se saltaria EN SILENCIO y la llamada la atenderia el siguiente. No impide atender; se avisa en /salud y en el arranque.
+  if (escalera?.includes("cascada-v2")) {
+    const apagadas = [v2Habilitada ? null : "VOZ_CASCADA_V2_HABILITADA apagada", openrouter ? null : "falta OPENROUTER_API_KEY", elevenlabs || deepgram ? null : "falta ELEVENLABS_API_KEY o DEEPGRAM_API_KEY"].filter((x): x is string => x !== null);
+    if (apagadas.length > 0) avisos.push(`VOZ_ESCALERA pide cascada-v2 pero ese escalon se va a saltar: ${apagadas.join("; ")}.`);
+    else if (!cerebroDosNiveles) avisos.push("VOZ_CEREBRO_DOS_NIVELES apagada: la cascada v2 usa el cerebro de la plataforma, no el de dos niveles del stack de PM.");
+  }
+  if (ruido !== "ninguno") avisos.push("VOZ_RUIDO enciende la cancelacion de ruido: la medicion del 8-nov-2026 dijo no encenderla (el worker dejaba de oir al cliente con platica de fondo).");
   if ((opts.pregrabadosFaltantes?.length ?? 0) > 0) motivos.push(`Faltan ${opts.pregrabadosFaltantes?.length} audios pregrabados en assets/ (corre scripts/voz-pregrabados.ts).`);
   const puerto = Number(env.PORT ?? env.VOICE_WORKER_PORT ?? 8080);
   return {

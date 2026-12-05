@@ -45,6 +45,7 @@
     "voz:pregrabados": "vite-node scripts/voz-pregrabados.ts --",
     "voz:twilio": "node --experimental-strip-types scripts/voz/configurar-twilio.ts",
     "voz:livekit": "node --experimental-strip-types scripts/voz/configurar-livekit.ts",
+    "voz:preflight": "node --experimental-strip-types scripts/voz/preflight.ts",
     "eval:copiloto": "vite-node scripts/eval-copiloto/cli.ts --",
     "eval:copiloto:congelar": "bash scripts/eval-copiloto/run.sh vite-node scripts/eval-copiloto/congelar.ts --",
     "eval:copiloto:congelar:check": "bash scripts/eval-copiloto/run.sh vite-node scripts/eval-copiloto/congelar.ts -- --check",

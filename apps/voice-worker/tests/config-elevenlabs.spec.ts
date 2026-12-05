@@ -77,3 +77,29 @@ describe("VOZ_CEREBRO_DOS_NIVELES", () => {
     expect(cargarConfig({ ...ENV_BASE, VOZ_CEREBRO_DOS_NIVELES: "0" }).cerebroDosNiveles).toBe(false);
   });
 });
+
+// Preflight en el arranque: una cascada v2 pedida a medias se saltaria en silencio. No impide atender (lo hace el escalon siguiente): se AVISA en /salud.
+describe("avisos de la cascada v2 a medias", () => {
+  const PM = { ...ENV_BASE, VOICE_TOPE_MENSUAL_USD: "100", VOZ_ESCALERA: "cascada-v2,cascada-openrouter", VOZ_CASCADA_V2_HABILITADA: "1", VOZ_CEREBRO_DOS_NIVELES: "1", ELEVENLABS_API_KEY: "llave-el" };
+  it("stack de PM completo: sin avisos", () => {
+    const c = cargarConfig(PM);
+    expect(c.estado).toBe("configurado");
+    expect(c.avisos).toEqual([]);
+  });
+  it("VOZ_ESCALERA pide cascada-v2 con la bandera apagada o sin llave de STT/TTS: aviso que nombra lo que falta, y el worker sigue configurado", () => {
+    const { VOZ_CASCADA_V2_HABILITADA: _b, ELEVENLABS_API_KEY: _e, ...resto } = PM;
+    const c = cargarConfig(resto);
+    expect(c.estado).toBe("configurado");
+    expect(c.avisos.join(" ")).toContain("VOZ_CASCADA_V2_HABILITADA apagada");
+    expect(c.avisos.join(" ")).toContain("falta ELEVENLABS_API_KEY o DEEPGRAM_API_KEY");
+    expect(JSON.stringify(c.avisos)).not.toContain("llave-");
+  });
+  it("cerebro de dos niveles apagado y Krisp encendido: cada uno deja su aviso", () => {
+    const { VOZ_CEREBRO_DOS_NIVELES: _d, ...resto } = PM;
+    expect(cargarConfig(resto).avisos.join(" ")).toContain("VOZ_CEREBRO_DOS_NIVELES apagada");
+    expect(cargarConfig({ ...PM, VOZ_RUIDO: "krisp-telefonia" }).avisos.join(" ")).toContain("VOZ_RUIDO");
+  });
+  it("sin VOZ_ESCALERA (orden de la plataforma) no se avisa nada de la cascada", () => {
+    expect(cargarConfig({ ...ENV_BASE, VOICE_TOPE_MENSUAL_USD: "100" }).avisos).toEqual([]);
+  });
+});

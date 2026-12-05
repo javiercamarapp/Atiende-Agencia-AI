@@ -1,101 +1,111 @@
-# Voz de PM: activación, paso a paso (solo falta pegar las llaves)
+# Voz de PM: activación de las 7 sucursales (stack cascada-v2)
 
-Este es el runbook ÚNICO para encender la voz de Los Taquitos de PM con su **número propio**: la sucursal conserva su línea (Telmex, Telcel o conmutador) y, cuando
+Runbook ÚNICO para encender la voz de Los Taquitos de PM con su **número propio**: cada sucursal conserva su línea (Telmex, Telcel o conmutador) y, cuando
 no contesta o está ocupada, un **desvío condicional** manda la llamada a un número puente de Twilio que llega al agente de voz.
 
 ```
-Línea de la sucursal -> desvío condicional (no contesta / ocupado) -> número puente en Twilio (Elastic SIP Trunk)
-  -> LiveKit Cloud (inbound trunk + regla de despacho: una sala por llamada) -> apps/voice-worker en Fly.io (dfw) -> Gemini 3.8 Live
+Línea de la sucursal -> desvío condicional (no contesta / ocupado) -> número puente en Twilio (Elastic SIP Trunk, uno por sucursal)
+  -> LiveKit Cloud (inbound trunk + regla de despacho: una sala por llamada) -> apps/voice-worker en Fly.io (dfw)
+  -> cascada-v2: STT ElevenLabs Scribe v2 Realtime -> LLM por OpenRouter (dos niveles, proveedores ZDR) -> TTS ElevenLabs (respaldo de STT/TTS: Deepgram)
 ```
 
-Decisiones de fondo, costos y fuentes: la investigación del 4-oct-2026 (`work/voz/investigacion-voz-gemini-pm.md`). Diseño del código: `docs/VOZ-PM.md` y
-`apps/voice-worker/README.md`. Aquí solo está lo que hay que **hacer y pegar**.
+El stack de PM es **cascada-v2** (decisión del 6-nov-2026, `apps/voice-worker/README.md`). El camino anterior (Gemini Live) sigue en el código y en el script
+(`--stack=gemini`); lo que es solo de ese camino está en el anexo A. Diseño del código: `docs/VOZ-PM.md` y `apps/voice-worker/README.md`.
 
-> Honestidad primero. Nada de esto se ha ejecutado contra cuentas reales (no existen todavía): los scripts de Twilio, LiveKit y Fly están probados contra dobles,
-> el worker contra telefonía falsa y Gemini no se ha probado con la API real. Lo que **no está verificado** va marcado como tal; la primera llamada real lo confirma.
+> Honestidad primero. **Nada de esto se ha ejecutado contra cuentas de producción**: los scripts de Twilio, LiveKit y Fly están probados contra dobles y el worker
+> contra telefonía falsa. Lo que no se pudo confirmar en el repo dice **«por confirmar»**; la sección 9 lista lo no verificado.
 
-## 0. Qué queda hecho y qué falta pegar
+## 0. Quién hace qué
 
-| Ya está hecho en el repo (probado sin red) | Falta (solo llaves y decisiones tuyas) |
-|---|---|
-| Protocolo de Gemini Live (español de México en la instrucción, sin `languageCode` ni `thinkingLevel`, VAD afinado) y adaptador de Vertex AI listo, sin activar | `GEMINI_API_KEY` de pago (nivel 2) |
-| Reglas duras H1-H18 conectadas a la instrucción de la llamada | Aprobar el criterio de la prueba ciega con Gemini real |
-| Costo real por llamada desde `usageMetadata` en `core.usage_cost_event`, tope por llamada y por mes | Confirmar el tope mensual (propuesta en la sección 6) |
-| Guarda de caller ID: si llega el número de la sucursal, de un número puente o nada, el agente pide y confirma el teléfono | Probar el desvío con la compañía telefónica (sección 4) |
-| `fly.toml`, Dockerfile verificado por réplica y `scripts/voz/desplegar-worker.sh` | Cuenta de Fly.io y su token |
-| `npm run voz:twilio` y `npm run voz:livekit` (ensayo por omisión, idempotentes) | Cuenta de Twilio con Regulatory Bundle de México; proyecto de LiveKit Cloud |
-| `npm run voz:pregrabados` (generar) y `-- --verificar` (comprobar) | Correr el generador UNA vez con tu llave de OpenRouter y escuchar los 15 audios |
-| Latido en `/salud` y reinicio automático si el sondeo de LiveKit se muere | Método de pago en la cuenta de Meta (sección 7) |
+**D** = dueño (cuentas, pagos, trámites y decisiones que nadie puede tomar por él). **T** = equipo técnico (comandos, configuración y verificación).
 
-## 1. Las llaves: de dónde sale cada una, dónde se pega y con qué comando
+| # | Paso | Quién | Tarda |
+|---|---|---|---|
+| 1 | Twilio: cuenta, método de pago y **Regulatory Bundle de México aprobado** (Constancia de Situación Fiscal + comprobante de domicilio en la localidad del prefijo, de 12 meses o menos) | D | La aprobación tarda «hasta varios días hábiles»: **empieza por aquí** |
+| 2 | Desvío condicional de cada línea con su compañía telefónica (sección 4): contratarlo, confirmar códigos y costo; son 7 líneas (o más, si una sucursal tiene varias) | D (titular de la línea: PM) | Depende de la compañía; por confirmar |
+| 3 | Visto bueno legal del guion de apertura de la llamada (aviso de privacidad y grabación: `docs/legal/aviso-privacidad-simplificado.md`) | D, con su abogado | Por confirmar |
+| 4 | Cuentas y pago: Fly.io, LiveKit Cloud (proyecto de **producción**), ElevenLabs, OpenRouter y Deepgram (respaldo) | D | Minutos cada una; planes y precios por confirmar en cada proveedor |
+| 5 | Decidir el tope mensual `VOICE_TOPE_MENSUAL_USD` (sección 7) | D | — |
+| 6 | Comprar un número puente por sucursal (7) cuando el Bundle esté aprobado | D autoriza el gasto, T corre el comando | Minutos |
+| 7 | Migraciones de voz aplicadas en la base (sección 2) | D autoriza (regla de la casa: nadie aplica SQL sin su OK), T verifica | — |
+| 8 | Secreto de voz por sucursal, `VOICE_DNIS_MAP`, pregrabados, LiveKit, Twilio, preflight y despliegue en Fly (sección 3) | T | Una sesión |
+| 9 | Llamadas de prueba (sección 6) y `VOICE_REQUIRE_CALL_TOKEN=true` | T llama y revisa; D escucha y da el visto bueno | — |
+| 10 | Activar el desvío sucursal por sucursal y vigilar Indicadores | D (marca el código en cada línea) y T (vigila) | Días |
 
-Los comandos que escriben secretos los corres TÚ en tu terminal (anteponiendo `!` en Claude Code). Ningún valor vive en el repo.
+## 1. Las llaves: de dónde sale cada una y dónde se pega
 
-| # | Llave | De dónde sale | Dónde se pega | Comando exacto |
-|---|---|---|---|---|
-| 1 | `GEMINI_API_KEY` | Google AI Studio (https://aistudio.google.com/apikey) en un proyecto con **Cloud Billing activo**. El **nivel 1** tope en US$250/mes y US$10 por 10 min: paga US$100 y espera 3 días para el **nivel 2** *antes* de abrir PM completo | Fly (lo sube el script) **y** Vercel (API: la usa la vista previa del panel) | `! vercel env add GEMINI_API_KEY production` |
-| 2 | `OPENROUTER_API_KEY` | Ya la tiene la API en Vercel (misma del texto). Es el escalón 2 de la escalera (cascada) y el generador de pregrabados | Fly (script) | En tu shell: `export OPENROUTER_API_KEY=...` antes del script |
-| 3 | `INTERNAL_SECRET` | **El mismo** que ya tiene la API en Vercel (Settings > Environment Variables) | Fly (script) | `export INTERNAL_SECRET=...` |
-| 4 | `ATIENDE_API_URL` | URL de producción de la API (la del despliegue en Vercel) | Fly (script) | `export ATIENDE_API_URL=https://...` |
-| 5 | `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit Cloud: proyecto > Settings > Keys (empieza en el plan Build; pasa a Ship de US$50 al abrir PM completo) | Fly (script) y tu shell para `npm run voz:livekit` | `export LIVEKIT_URL=wss://<proyecto>.livekit.cloud LIVEKIT_API_KEY=... LIVEKIT_API_SECRET=...` |
-| 6 | `LIVEKIT_SIP_URI` | LiveKit Cloud: ajustes del proyecto, host SIP (`<proyecto>.sip.livekit.cloud`) | Solo tu shell (`npm run voz:twilio`) | `export LIVEKIT_SIP_URI=<proyecto>.sip.livekit.cloud` |
-| 7 | `TWILIO_ACCOUNT_SID` y `TWILIO_AUTH_TOKEN` (o `TWILIO_API_KEY_SID` + `TWILIO_API_KEY_SECRET`) | Consola de Twilio | Solo tu shell | `export TWILIO_ACCOUNT_SID=AC... TWILIO_AUTH_TOKEN=...` |
-| 8 | `TWILIO_BUNDLE_SID` y `TWILIO_ADDRESS_SID` | Twilio > Regulatory Compliance: **Regulatory Bundle de México aprobado** (Constancia de Situación Fiscal de Atiende + comprobante de domicilio **en la localidad del prefijo**, de 12 meses o menos) y su Address. La aprobación tarda "hasta varios días hábiles" | Solo tu shell, solo para comprar | `export TWILIO_BUNDLE_SID=BU... TWILIO_ADDRESS_SID=AD...` |
-| 9 | Secreto de la sucursal | `POST /v1/restaurantes/:propertyId/admin/config/sucursales/:branchId/voz/secreto` (se muestra **una sola vez**, con sesión de owner/admin) | Fly (el nombre de la variable lo elige `secretoEnv` en `VOICE_DNIS_MAP`) | `export VOICE_SECRET_T7=...` |
-| 10 | `VOICE_DNIS_MAP` | Tú lo armas (sección 3, paso 5) | Fly (script) | `export VOICE_DNIS_MAP='{...}'` |
-| 11 | `FLY_API_TOKEN` | Cuenta de Fly: `fly auth token` | Solo tu shell | `! fly auth login` y `export FLY_API_TOKEN=$(fly auth token)` |
-| 12 | `VOICE_REQUIRE_CALL_TOKEN=true` | No es una llave: cierra el camino heredado | Vercel (API) | `! vercel env add VOICE_REQUIRE_CALL_TOKEN production` (valor `true`; **después** de la llamada de prueba del paso 8) |
-| 13 | `VOICE_TOPE_MENSUAL_USD` (y `topeMensualUsd` por organización) | Decisión tuya (sección 6); sin valor no hay tope (el worker lo avisa en `/salud`); para poner uno: `export VOICE_TOPE_MENSUAL_USD=100` | Fly (script) / `VOICE_DNIS_MAP` | `export VOICE_TOPE_MENSUAL_USD=100` |
+Los valores **nunca** van al repo, a un chat ni a un PR. Se exportan en la terminal de quien despliega o se guardan en un archivo **fuera del repo**
+(`--archivo-env=/ruta/voz.env`, con `chmod 600`); el script los pasa a Fly por la entrada estándar.
 
-Variables opcionales del worker (todas con un valor por omisión razonable): `VOICE_COSTO_MAX_LLAMADA_USD` (tope por llamada, por omisión **US$0.50**),
-`VOICE_VAD_SILENCIO_MS` y `VOICE_VAD_SENSIBILIDAD_FIN` (`alta|baja|omitir`; por omisión 500 ms y `alta`), `GEMINI_BACKEND=vertex` con `VERTEX_PROJECT`, `VERTEX_LOCATION` y
-`VERTEX_SERVICE_ACCOUNT_JSON` (Vertex AI: **no activar** hasta ~10 restaurantes o un cliente que pida residencia de datos; sin verificar contra Vertex real).
+| Llave | De dónde sale | Dónde se pega |
+|---|---|---|
+| `ELEVENLABS_API_KEY` | Cuenta de ElevenLabs. STT Scribe v2 Realtime y TTS; el TTS descuenta créditos del plan (plan necesario: por confirmar) | Fly (script) |
+| `OPENROUTER_API_KEY` | La misma del texto (ya la tiene la API en Vercel). Cerebro de la voz y generador de pregrabados | Fly (script) |
+| `DEEPGRAM_API_KEY` | Cuenta de Deepgram. Respaldo automático de STT y TTS; sin ella la cascada v2 queda sin respaldo (el preflight lo avisa) | Fly (script) |
+| `INTERNAL_SECRET` | **El mismo** que ya tiene la API en Vercel | Fly (script) |
+| `ATIENDE_API_URL` | URL de producción de la API | Fly (script) |
+| `LIVEKIT_URL`, `LIVEKIT_API_KEY`, `LIVEKIT_API_SECRET` | LiveKit Cloud, proyecto de producción > Settings > Keys | Fly (script) y la terminal para `npm run voz:livekit` |
+| `LIVEKIT_SIP_URI` | LiveKit Cloud: host SIP del proyecto (`<proyecto>.sip.livekit.cloud`) | Solo la terminal (`npm run voz:twilio`) |
+| `TWILIO_ACCOUNT_SID` y `TWILIO_AUTH_TOKEN` (o `TWILIO_API_KEY_SID` + `TWILIO_API_KEY_SECRET`) | Consola de Twilio | Solo la terminal |
+| `TWILIO_BUNDLE_SID` y `TWILIO_ADDRESS_SID` | Twilio > Regulatory Compliance, con el Bundle de México **aprobado** | Solo la terminal, solo para comprar |
+| Secreto de cada sucursal (7) | `POST /v1/restaurantes/:propertyId/admin/config/sucursales/:branchId/voz/secreto` con sesión de owner/admin; se muestra **una sola vez** | Fly, en la variable que nombra `secretoEnv` de su fila |
+| `VOICE_DNIS_MAP` | Se arma a mano (sección 3, paso 5) | Fly (script) |
+| `FLY_API_TOKEN` | `fly auth login` y `fly auth token` | Solo la terminal |
+
+Banderas del stack (no son secretos; si no las exportas el script las sube encendidas): `VOZ_CASCADA_V2_HABILITADA=1`, `VOZ_ESCALERA=cascada-v2,cascada-openrouter`,
+`VOZ_CEREBRO_DOS_NIVELES=1`. Opcionales: `VOZ_LLM_PROVEEDORES_ZDR` (sin valor = los de la plataforma: `google-vertex,amazon-bedrock,azure`),
+`VOICE_TOPE_MENSUAL_USD`, `VOICE_COSTO_MAX_LLAMADA_USD` (por omisión US$0.50) y `VOZ_CIERRE_SERVIDOR` (ver abajo).
+
+- **`VOZ_RUIDO`: déjala sin valor (`ninguno`).** La medición por LiveKit del 8-nov-2026 (r3, `scripts/voz-medicion-real-audio/e2e-livekit.ts`) encontró que con
+  `krisp-telefonia` y plática de fondo a 10 dB el worker dejaba de oír al cliente y colgó en 13 de 30 llamadas; sin Krisp, 0 cuelgues. El preflight avisa si la enciendes.
+- **`VOZ_CIERRE_SERVIDOR`** es la bandera del PR #854 (el servidor lee el resumen y cierra el pedido tras el «sí»). **Ese PR sigue abierto: el worker de `main` todavía
+  no la lee.** Cuando se fusione nace encendida; para desplegar con ella apagada, `export VOZ_CIERRE_SERVIDOR=0` (el script la sube si trae valor). Su efecto en
+  latencia no está medido con audio real.
+- En la **API (Vercel)**: `VOICE_REQUIRE_CALL_TOKEN=true`, solo **después** de la llamada de prueba (sección 6). Lo pone quien administra Vercel.
 
 ## 2. Antes de empezar
 
-1. El PR está fusionado y la API desplegada (Vercel). El worker y la API pueden desplegarse en cualquier orden: la API acepta tramos con y sin `costoReal`.
-2. Las migraciones de voz ya aplicadas por ti (025, 026, 030, 035, 067; ver `docs/VOZ-PM.md`). Este PR **no agrega SQL**.
-3. En el panel, Agente de voz > Voz: voz elegida, Comportamiento y Mensaje inicial (debe decir "asistente virtual"). La sucursal con "Agente habilitado" encendido solo cuando llegues al paso 8.
+1. La API está desplegada con el código de `main`. El worker y la API pueden desplegarse en cualquier orden.
+2. **Migraciones de voz que deben estar en la base de producción** (número interno de `packages/domain-restaurantes/migrations/`): 025 (configuración y
+   conversaciones de voz), 026 (secreto por sucursal y token por llamada), 030 (aviso de privacidad y consentimiento de grabación), 035 (KPI y alertas de costo),
+   060 (cierre de llamadas huérfanas), 067 (modo de entrada, gasto del mes y latencia) y 103 (voz telefónica de ElevenLabs por sucursal; sin ella se usa la voz por
+   omisión). La 055 (ajustes del agente: modelo de la voz) es opcional: sin ella el código usa los valores de siempre. **Cuáles están aplicadas hoy en producción: por
+   confirmar** (este documento no lo pudo comprobar; no se aplica SQL sin el OK del dueño).
+3. En el panel, Agente de voz > Voz, por cada sucursal: voz elegida, Comportamiento y Mensaje inicial (debe decir «asistente virtual»). «Agente habilitado» se enciende
+   al llegar a las llamadas de prueba.
+4. Lista de las 7 sucursales con su `branchSlug`, su(s) línea(s) y su compañía telefónica: **por confirmar** con PM (este repo no la trae).
 
-## 3. Orden de activación (modo desborde, una sucursal: T7)
+## 3. Orden de activación (equipo técnico)
 
-Empieza por **T7** (primera sucursal) en **horario valle** (propuesta a confirmar con PM: lunes a jueves de 16:00 a 18:00; el pico es sábado y domingo de 13 a 16 y de 18 a 22).
+Empieza por **una** sucursal en `modoEntrada: "prueba"` y en horario valle (por confirmar con PM); las otras seis repiten los pasos 4 a 8.
 
-1. **Pregrabados (una vez, centavos).** `OPENROUTER_API_KEY=... npm run voz:pregrabados -- --tope-usd=0.25`; luego `npm run voz:pregrabados -- --verificar` (15 WAV
-   válidos, mono, 8/16/24 kHz, más de 0.5 s) y **escúchalos** (`afplay apps/voice-worker/assets/handoff.wav`). Viven en `apps/voice-worker/assets/*.wav` (ignorados por git; los 15
-   pesan unos 2 MB) y viajan **en la imagen del worker**: el script de Fly se niega a desplegar si faltan.
-2. **Prueba ciega contra Gemini real (tope US$2).** `VOZ_EVALS_REAL=1 GEMINI_API_KEY=... VOZ_EVALS_MAX_USD=2 npm run evals:voz:real -w @atiende/domain-restaurantes`. Criterio del ADR:
-   **>= 95 % de comandas correctas y 0 violaciones de reglas duras.** La primera corrida también verifica el protocolo (si falla al abrir, mira el código de cierre del WebSocket).
-3. **LiveKit.** `npm run voz:livekit` (ensayo: solo lee y dice qué haría) y después `npm run voz:livekit -- --ejecutar`. Crea el *inbound trunk* (solo acepta los números de `VOICE_DNIS_MAP`,
-   con los encabezados SIP como atributos `sip.h.*`) y la regla de despacho **individual** con prefijo `llamada-`. Recomendado: `LIVEKIT_ALLOWED_ADDRESSES` con las direcciones de
-   Twilio (su lista pública de IPs de SIP; no verificada aquí) para que solo Twilio pueda entrar.
-4. **Twilio.** `npm run voz:twilio -- --lada=999` (ensayo). Con el Regulatory Bundle aprobado: `npm run voz:twilio -- --ejecutar --comprar` (cuesta ~US$6.25 al mes por un local; lo decides tú).
-   Crea el Elastic SIP Trunk, apunta el *origination* a `sip:<proyecto>.sip.livekit.cloud;transport=tcp` y asocia el número. Si Twilio no tiene 999 en MX: otra `--lada`, `--tipo=toll-free`
-   (US$30 al mes, cualquier domicilio; confirma antes que Telmex no cobre el desvío a un 800) o Telnyx. **Anota el número puente.**
-5. **`VOICE_DNIS_MAP`.** Una entrada por número puente; `numerosSucursal` lleva la(s) línea(s) de la sucursal que desvían (para reconocer un desvío que re-origina la llamada):
+1. **Pregrabados (una vez).** `OPENROUTER_API_KEY=... npm run voz:pregrabados -- --tope-usd=0.25`; luego `npm run voz:pregrabados -- --verificar` (15 WAV válidos) y
+   **escúchalos** (`afplay apps/voice-worker/assets/handoff.wav`). Viven en `apps/voice-worker/assets/*.wav` (ignorados por git) y viajan **en la imagen**: sin los 15
+   el worker no contesta y el script no despliega. Hueco conocido: el generador usa el TTS de OpenRouter, no ElevenLabs, así que la voz de los pregrabados no es la
+   del agente (igualarla: por confirmar).
+2. **Secreto de voz de cada sucursal** (endpoint de la sección 1). Guárdalo en una variable propia por sucursal (`VOICE_SECRET_<SUCURSAL>`): el preflight rechaza dos
+   sucursales con la misma variable.
+3. **LiveKit.** `npm run voz:livekit` (ensayo) y después `npm run voz:livekit -- --ejecutar`: crea el *inbound trunk* (solo acepta los números de `VOICE_DNIS_MAP`,
+   con los encabezados SIP como atributos `sip.h.*`) y la regla de despacho **individual** con prefijo `llamada-`. Recomendado: `LIVEKIT_ALLOWED_ADDRESSES` con las
+   direcciones SIP de Twilio (lista no verificada aquí).
+4. **Twilio.** `npm run voz:twilio -- --lada=999` (ensayo). Con el Bundle aprobado: `npm run voz:twilio -- --ejecutar --comprar`, una vez por sucursal (precio por
+   número: por confirmar en Twilio). Crea el Elastic SIP Trunk, apunta el *origination* a LiveKit y asocia el número. **Anota cada número puente.**
+5. **`VOICE_DNIS_MAP`: una fila por sucursal (7).** La clave es el número puente; `numerosSucursal` lleva la(s) línea(s) de esa sucursal que desvían (sin ellas, un
+   desvío que re-origina la llamada llega con el número de la sucursal como si fuera el del cliente):
    ```
-   export VOICE_DNIS_MAP='{"+52999XXXXXXX":{"orgSlug":"los-taquitos-de-pm","organizationId":"<uuid>","propertyId":"<uuid>","branchSlug":"<slug de T7>","secretoEnv":"VOICE_SECRET_T7","modoEntrada":"prueba","numerosSucursal":["+52999YYYYYYY"]}}'
+   export VOICE_DNIS_MAP='{"+52999XXXXXXX":{"orgSlug":"los-taquitos-de-pm","organizationId":"<uuid>","propertyId":"<uuid>","branchSlug":"<slug>","secretoEnv":"VOICE_SECRET_<SUCURSAL>","modoEntrada":"prueba","numerosSucursal":["+52999YYYYYYY"]}, ...}'
    ```
-   `modoEntrada: "prueba"` mantiene las llamadas de prueba fuera del KPI de ventas recuperadas; al terminar el paso 8 cámbialo a `desborde`.
-6. **Fly.** `bash scripts/voz/desplegar-worker.sh` (ensayo: valida y lista los **nombres** de los secretos, nunca valores) y luego `bash scripts/voz/desplegar-worker.sh --ejecutar`: crea la app,
-   sube los secretos por entrada estándar y despliega **una sola máquina** siempre encendida en Dallas. Comprueba: `fly checks list -a atiende-voice-worker` (salud en 200) y
-   `fly logs -a atiende-voice-worker` (busca `worker_escuchando`). Si algo falta, `/salud` da 503 con los **nombres** de las variables.
-7. **Una llamada directa al número puente** y mira en los logs `sip_atributos`: debe listar `sip.phoneNumber`, `sip.trunkPhoneNumber` (y, en un desvío, `sip.h.diversion` o `sip.h.history-info`).
-   Si los nombres difieren, `apps/voice-worker/src/telefonia/sip-atributos.ts` es el único lugar a ajustar.
-8. **Las 5 llamadas de prueba** (directas al número puente, desde un celular tuyo) y qué revisar en cada una:
-
-   | Llamada | Qué revisar |
-   |---|---|
-   | 1. Pedido a domicilio completo | **Caller ID:** en los logs no aparece `telefono_no_confiable`; **pedido creado** en Pedidos con origen *voz*; **Cliente 360:** el cliente existe y `order_count` sube en 1 |
-   | 2. Pedido para recoger | Pedido creado; comanda en el POS (si el outbox de SoftRestaurant está activo) |
-   | 3. Queja / pedir persona | Conversación `escalado` con callback visible en Agente de voz > Conversaciones |
-   | 4. DTMF `0` | Pasa a una persona; callback creado |
-   | 5. Colgar a media llamada | Conversación cerrada como `abandonado` y sin pedido huérfano |
-
-   Después de las 5: en Agente de voz > Indicadores revisa **latencia** (objetivo p95 < 1.5 s, p50 < 0.8 s), **costo por llamada** (`core.usage_cost_event` con `costo_estimado = false`: es el real de Gemini) y, **una vez en
-   `desborde`**, el KPI de **ventas recuperadas**. Con `modoEntrada: "prueba"` las llamadas de prueba no cuentan ahí, a propósito. Pon `VOICE_REQUIRE_CALL_TOKEN=true` en Vercel.
-9. **Desvío condicional con la compañía** (sección 4), solo en el horario valle, y vigila Indicadores 3 días (métricas y rollback: `docs/VOZ-PM.md` sección 7).
-10. Si pasan, amplía el horario y después T8, T1, T2 y T3, una por una (un número puente y una fila de `VOICE_DNIS_MAP` por sucursal; pasa LiveKit al plan Ship).
+   `modoEntrada: "prueba"` deja las llamadas de prueba fuera del KPI de ventas recuperadas; al aprobar la sucursal cámbialo a `desborde` y vuelve a desplegar.
+6. **Preflight.** `npm run voz:preflight -- --sucursales=7`: dice, solo con nombres, qué falta (pregrabados, fila por sucursal, secreto de sucursal sin variable,
+   `numerosSucursal` en desborde, llaves del stack, banderas de la cascada apagadas). Sale con 1 si falta algo. Para activar solo la primera sucursal, omite
+   `--sucursales`.
+7. **Fly.** `bash scripts/voz/desplegar-worker.sh --sucursales=7` (ensayo: corre el mismo preflight y lista **nombres** de secretos y pasos) y luego
+   `bash scripts/voz/desplegar-worker.sh --sucursales=7 --ejecutar`: crea la app, sube los secretos por entrada estándar y despliega **una sola máquina** en Dallas.
+   Comprueba `fly checks list -a atiende-voice-worker` (salud en 200) y `fly logs -a atiende-voice-worker` (busca `worker_escuchando`). `/salud` da 503 con los
+   **motivos** si algo impide atender, y lista en `avisos` lo que no lo impide (sin tope mensual, cascada v2 pedida a medias, Krisp encendido).
+8. **Llamadas de prueba** (sección 6), y solo si pasan: `VOICE_REQUIRE_CALL_TOKEN=true` en Vercel.
+9. **Desvío condicional** de esa sucursal (sección 4), en horario valle, y vigila Indicadores 3 días (métricas y rollback: `docs/VOZ-PM.md` sección 7).
+10. Repite con las demás sucursales, una por una.
 
 ## 4. Desvío condicional: guion para pedírselo a la compañía telefónica
 
@@ -123,35 +133,89 @@ teléfono al cliente, se lo repite y lo confirma antes de tomar el pedido, y sol
 1. **Quitar el desvío** marcando desde la línea el código de cancelación de la compañía (Telmex: `#21#`). Efecto inmediato: el teléfono vuelve a sonar solo en la sucursal.
 2. **Apagar el agente:** Agente de voz > "Agente habilitado" en off (la sucursal responde con el pregrabado de desborde y deja callback).
 3. **Parar el worker:** `fly scale count 0 -a atiende-voice-worker` (para volver: `fly scale count 1 -a atiende-voice-worker`).
-4. **Quitar la llave:** `fly secrets unset GEMINI_API_KEY -a atiende-voice-worker` y `! vercel env rm GEMINI_API_KEY production`.
+4. **Quitar las llaves del proveedor:** `fly secrets unset ELEVENLABS_API_KEY OPENROUTER_API_KEY DEEPGRAM_API_KEY -a atiende-voice-worker` (stack `gemini`: `GEMINI_API_KEY`).
 
-## 6. Tope mensual sugerido (cálculo)
+## 6. Lista de verificación final: la llamada de prueba
 
-El gasto que cuenta contra el tope es el de **Gemini** (el que el worker registra en `core.usage_cost_event`, categoría `voz`); Twilio, LiveKit y Fly se facturan aparte (~US$0.02 por minuto de infraestructura).
-Costo de Gemini por llamada con la facturación compuesta (cada turno vuelve a cobrar el audio acumulado): **bajo US$0.091, medio US$0.172, alto US$0.423** (`packages/voice-core/src/costo-gemini.ts`).
+Directa al número puente (sin desvío todavía), desde un celular propio, con la sucursal en `modoEntrada: "prueba"`.
 
-| Etapa | Llamadas al mes | Gemini medio (rango) | Tope sugerido | Por qué |
-|---|---|---|---|---|
-| Piloto T7 | ~300 | US$52 (31-97) | **US$100** (`VOICE_TOPE_MENSUAL_USD=100`) | ~2x el medio y justo sobre el alto: corta un descontrol, no un mes caro; el aviso in-app sale al 80 % (US$80) |
-| PM completo, 5 sucursales en desborde | ~3,000 | US$518 (311-973) | **US$750** | ~1.45x el medio; el aviso al 80 % (US$600) deja margen para revisar antes del corte |
-| Por llamada | — | US$0.17 | **US$0.50** (`VOICE_COSTO_MAX_LLAMADA_USD`) | ~3x una llamada media y por encima del caso alto; antes eran US$0.10, que cortaba una llamada media a la mitad |
+Antes de marcar:
 
-Ajusta con la **primera factura**: compara `core.usage_cost_event` (`costo_estimado = false`) con la factura de Gemini. `usageMetadata` viene **por turno** (verificado con la medición cruda de 7 llamadas: cada mensaje trae todo el contexto del turno), así que `usoReportado` se queda en `"por_turno"`. Si aun así
-hay una diferencia grande, revisa primero el desglose por modalidad y los tokens sin desglose (se cobran a tarifa de audio) antes de tocar `usoReportado`. El nivel 2 de la Gemini API aguanta unas 40 llamadas simultáneas por su tope de gasto de US$50 por
-10 minutos; con más carga, nivel 3 o Vertex.
+- [ ] `npm run voz:preflight -- --sucursales=<n>` sale con 0.
+- [ ] `fly checks list -a atiende-voice-worker`: salud en 200; en los logs, `worker_escuchando` y ningún `worker_motivo`.
+- [ ] Revisados los `worker_aviso` del arranque (cada uno es una decisión consciente, no un descuido).
+- [ ] «Agente habilitado» encendido en la sucursal.
 
-## 7. Meta (WhatsApp): confirma el método de pago
+Primera llamada (cualquier pedido):
+
+- [ ] El agente contesta, se presenta como asistente virtual y dice el aviso de grabación.
+- [ ] En los logs, `sip_atributos` lista `sip.phoneNumber` y `sip.trunkPhoneNumber` (si los nombres difieren, el único lugar a ajustar es
+      `apps/voice-worker/src/telefonia/sip-atributos.ts`).
+- [ ] La llamada la atendió el escalón `cascada-v2` (no bajó a `cascada-openrouter`) y no hubo respaldo a Deepgram sin motivo (nombre exacto de esos eventos en el log: por confirmar).
+
+Las 5 llamadas:
+
+| Llamada | Qué revisar |
+|---|---|
+| 1. Pedido a domicilio completo | En los logs no aparece `telefono_no_confiable`; **pedido creado** en Pedidos con origen *voz*; el cliente existe en Cliente 360 y su conteo de pedidos sube en 1 |
+| 2. Pedido para recoger | Pedido creado; comanda en el POS (si el outbox de SoftRestaurant está activo) |
+| 3. Queja / pedir persona | Conversación `escalado` con callback visible en Agente de voz > Conversaciones |
+| 4. DTMF `0` | Pasa a una persona; callback creado |
+| 5. Colgar a media llamada | Conversación cerrada como `abandonado` y sin pedido huérfano |
+
+Después:
+
+- [ ] Agente de voz > Indicadores muestra las llamadas, su **latencia** (objetivos abajo) y su **costo** (`core.usage_cost_event`, categoría `voz`).
+- [ ] El dueño escuchó al menos una llamada completa y da el visto bueno de voz, tono y guion.
+- [ ] `VOICE_REQUIRE_CALL_TOKEN=true` en Vercel (API) y una llamada más para confirmar que sigue creando pedidos.
+- [ ] `modoEntrada` de la sucursal en `desborde`, con `numerosSucursal` lleno, y vuelto a desplegar.
+- [ ] En la **primera llamada desviada real**: revisar `telefono_no_confiable` y `sip.h.diversion` / `sip.h.history-info` (sección 4).
+
+### Objetivos de latencia (realistas para la cascada)
+
+La latencia que importa es **del fin de la voz del cliente al primer audio del agente**. En una cascada se suman STT, cerebro y TTS: los objetivos de voz a voz de
+Gemini Live (p95 < 1.5 s, p50 < 0.8 s; anexo A) **no aplican**.
+
+| | Valor | Fuente |
+|---|---|---|
+| Última medición | p50 ≈ 7.6 s | Dato del equipo de medición (arnés `scripts/voz-medicion-real-audio`). El informe **no está en este repo**: cifra, fecha y condiciones por confirmar |
+| Meta | p50 de 4 s | Meta del proyecto; quién la fijó y el p95: por confirmar |
+
+Hasta llegar a la meta, la espera se cubre con el acuse y las frases de espera de la cascada. El panel (Indicadores) todavía compara contra el objetivo anterior de
+p95 < 1.5 s (`docs/VOZ-PM.md`): esa referencia es de Gemini Live.
+
+## 7. Tope mensual `VOICE_TOPE_MENSUAL_USD` (decisión del dueño)
+
+- **Sin valor (o `sin_tope`) no hay tope**: ninguna llamada se corta por gasto; el preflight y `/salud` lo avisan. Con un número en USD, al alcanzarlo la sucursal
+  responde con el pregrabado `tope_mensual` y deja callback. `topeMensualUsd` en una fila de `VOICE_DNIS_MAP` lo sobreescribe por organización.
+- El tope cuenta lo que el worker registra en `core.usage_cost_event` (categoría `voz`); Twilio, LiveKit y Fly se facturan aparte.
+- **Monto sugerido para la cascada-v2: por confirmar.** El cálculo que traía este documento (US$100 piloto, US$750 con 5 sucursales) era del costo de Gemini Live y
+  no aplica a este stack. Las tarifas de la cascada están en `packages/voice-core/src/config-plataforma.ts`; el monto sale de las primeras llamadas reales y de la
+  primera factura.
+- Tope por llamada: `VOICE_COSTO_MAX_LLAMADA_USD` (por omisión US$0.50).
+
+## 8. Meta (WhatsApp): confirma el método de pago
 
 Desde el **1-oct-2026** Meta cobra los mensajes de servicio de WhatsApp en México (US$0.0085 por mensaje a partir del 1,001 de cada número al mes; unos US$30 al mes para PM). Según los proveedores,
 **sin método de pago en la cuenta de Meta esos mensajes dejan de entregarse**. Confirma en Meta Business > Facturación y pagos que la cuenta de Atiende tiene un método de pago activo. La página de
 desarrolladores de Meta todavía dice que son gratis (contradicción sin resolver) y la política de precios para proveedores de IA (vigente desde 16-feb-2026) está **sin verificar**.
 
-## 8. Qué NO está verificado (se confirma con la primera llamada real)
+## 9. Qué NO está verificado (se confirma con la primera llamada real)
 
-- El protocolo de Gemini Live con la API real: idioma por instrucción, VAD (`silenceDurationMs` 500 ms y sensibilidad de fin alta: **si corta a clientes que hacen pausas, sube `VOICE_VAD_SILENCIO_MS` a 700-800**),
-  la forma de `usageMetadata` (por turno o acumulada) y que `temperature: 0` sea aceptada.
-- Latencia: hoy p50 1.74 s / p95 3.43 s medidos **por texto**; el objetivo (p50 < 0.8 s) solo se mide con audio real de punta a punta. Lo que sí se redujo está en el PR (arranque de la llamada, lecturas en paralelo, VAD).
-- El caller ID y los encabezados `Diversion`/`History-Info` desde la red mexicana, los códigos y costos de desvío de cada compañía, la disponibilidad de números 999 en Twilio.
-- El binario nativo de LiveKit dentro de la imagen de Linux, el adaptador de LiveKit contra un servidor real y el adaptador de Vertex AI.
-- El turno del cliente (`x-atiende-call-turn`) **sí se reenvía** a la API en cada herramienta (cascada y Gemini Live): lo fija el controlador de la llamada (contador monótono de hablas inteligibles del cliente; el modelo no lo elige) y lo pone `transporteHttp`. Así el servidor rechaza `confirmar_resumen` en el mismo turno en que se cotizó (`confirmacion_mismo_turno`) y lo acepta en uno posterior; sin la cabecera (WhatsApp, workers anteriores) no cambia nada. **Sin verificar en llamada real**: si la transcripción del cliente llega a la sesión DESPUÉS de la herramienta, esa confirmación se rechaza por «mismo turno» (falla segura: el modelo vuelve a preguntar y la siguiente llega con el turno ya contado); conviene medirlo en la primera llamada real.
-  llamada real que la transcripción de entrada de Gemini llega antes de la herramienta.
+- El despliegue en Fly: nunca se ejecutó contra una cuenta real. En particular, que `fly secrets import` lea bien el valor entre comillas de `VOICE_DNIS_MAP`
+  (un JSON) se probó solo contra un `fly` falso.
+- El binario nativo de LiveKit dentro de la imagen de Linux y los scripts de LiveKit y Twilio contra cuentas de producción.
+- ElevenLabs y Deepgram por la red telefónica real (las mediciones usaron voz sintética por LiveKit, sin troncal).
+- La latencia de punta a punta por teléfono (la telefonía suma a lo medido) y el efecto de `VOZ_CIERRE_SERVIDOR`.
+- El caller ID y los encabezados `Diversion` / `History-Info` desde la red mexicana; códigos y costos de desvío de cada compañía; disponibilidad de números 999 en Twilio.
+- El estado de las migraciones en producción, la lista de las 7 sucursales y el monto del tope.
+- El turno del cliente (`x-atiende-call-turn`) se reenvía a la API en cada herramienta; si la transcripción llega **después** de la herramienta, esa confirmación se
+  rechaza por «mismo turno» (falla segura: el modelo vuelve a preguntar). Conviene medirlo en la primera llamada real.
+
+## Anexo A. Camino anterior: Gemini Live (`--stack=gemini`)
+
+Sigue soportado: `bash scripts/voz/desplegar-worker.sh --stack=gemini` exige `GEMINI_API_KEY` (Google AI Studio, proyecto con Cloud Billing) y sube, si traen valor,
+`OPENROUTER_API_KEY`, `GEMINI_BACKEND`, `VERTEX_PROJECT`, `VERTEX_LOCATION` y `VERTEX_SERVICE_ACCOUNT_JSON`; no sube las llaves ni las banderas de la cascada. Solo
+de ese camino: la prueba ciega (`VOZ_EVALS_REAL=1 GEMINI_API_KEY=... VOZ_EVALS_MAX_USD=2 npm run evals:voz:real -w @atiende/domain-restaurantes`, criterio >= 95 % de
+comandas correctas y 0 violaciones de reglas duras), el VAD (`VOICE_VAD_SILENCIO_MS`, `VOICE_VAD_SENSIBILIDAD_FIN`), los objetivos p95 < 1.5 s / p50 < 0.8 s y el
+cálculo de costo de `packages/voice-core/src/costo-gemini.ts`. Nada de eso se verificó contra la API real.
