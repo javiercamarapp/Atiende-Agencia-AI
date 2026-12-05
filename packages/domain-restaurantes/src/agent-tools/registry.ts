@@ -1087,9 +1087,9 @@ export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentTo
   if (name === "crear_pedido" && rawInput.cierre_servidor === true) {
     const entradaEfectiva = await entradaDeCierreServidor(repo, ctx, rawInput);
     const outcome = await invokeAgentTool(repo, ctx, name, entradaEfectiva, opts);
-    const folio = outcome.orderId && !outcome.pedidoRetenido ? (outcome.raw as { orderNumber?: unknown } | undefined)?.orderNumber : undefined;
-    const mensajeAlCliente = outcome.orderId && !outcome.pedidoRetenido ? `Listo, su pedido quedó registrado${typeof folio === "number" ? ` con el folio ${folio}` : ""}. ¿Le puedo ayudar con algo más?` : undefined;
-    return { ...outcome, entradaEfectiva, ...(mensajeAlCliente ? { mensajeAlCliente, result: { ...(outcome.result as object), mensaje_al_cliente: mensajeAlCliente } } : {}) };
+    // Solo con el pedido creado en firme (con id y sin quedar por aprobar): la llamada dice la frase fija; en cualquier otro caso habla el modelo con el resultado a la vista.
+    if (!outcome.orderId || outcome.pedidoRetenido) return { ...outcome, entradaEfectiva };
+    return { ...outcome, entradaEfectiva, mensajeAlCliente: MENSAJE_PEDIDO_REGISTRADO_VOZ, result: { ...(outcome.result as object), mensaje_al_cliente: MENSAJE_PEDIDO_REGISTRADO_VOZ } };
   }
   // `plazo_minutos_servidor` es un campo INTERNO que solo pone `conHoraDeRecogidaRelativa`: lo que mande el modelo se descarta.
   const { plazo_minutos_servidor: _interno, ...entrada } = rawInput;
@@ -1121,6 +1121,9 @@ export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentTo
   return runWithOrderFlow(repo, ctx, ctx.flow, name, input, opts);
 }
 
+
+/** VOZ, cierre del servidor: lo que la llamada le dice al cliente cuando el pedido quedo creado en firme (se lee tal cual; no promete hora). */
+export const MENSAJE_PEDIDO_REGISTRADO_VOZ = "Listo, su pedido quedó registrado. ¿Le puedo ayudar con algo más?";
 
 /** Lo que falta para el cierre del servidor, dicho al modelo (que sigue el camino de siempre: pedir el dato, cotizar, leer el resumen y esperar el «si»). */
 const MOTIVO_CIERRE_SERVIDOR: Readonly<Record<string, string>> = {
