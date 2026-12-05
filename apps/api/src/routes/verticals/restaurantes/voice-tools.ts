@@ -70,6 +70,9 @@ export function voiceToolContext(orgId: string, caller: VoiceCaller, turn: strin
   };
 }
 
+/** Campos de `cotizar_pedido` que el flujo de la llamada guarda para el cierre del servidor (`datosCierreDeCotizacion`, pago y propina cotizados). */
+const CAMPOS_CIERRE_EN_COTIZAR = ["customer_name", "customer_address", "indicaciones_acceso", "referencias_acceso", "direccion_etiqueta", "notes", "requested_complements", "omit_default_complements", "efectivo_con", "propina", "propina_porcentaje"] as const;
+
 export interface VoiceToolRouteOptions {
   readonly tool: string;
   readonly accept: "required" | "legacy_ok";
@@ -174,7 +177,7 @@ export function restaurantesVoiceToolsRoutes(deps: AppDeps): Hono {
   // cual; con llamada identificada (token) agrega `quote_hash` y avanza la máquina de estados.
   app.post("/v1/restaurantes/:orgSlug/orders/quote", async (c) => {
     if (!hasVoiceCredentials(c)) throw Errors.unauthorized();
-    const body = await readJsonCapped<{ branch_slug?: unknown; items?: unknown; adult_confirmed?: unknown; canal?: unknown; colonia_entrega?: unknown; payment_method?: unknown; doble_salsas?: unknown; programado_para?: unknown; hora_recogida?: unknown; minutos_para_recoger?: unknown; otro_pedido?: unknown }>(c.req.raw, 24 * 1024);
+    const body = await readJsonCapped<{ branch_slug?: unknown; items?: unknown; adult_confirmed?: unknown; canal?: unknown; colonia_entrega?: unknown; payment_method?: unknown; doble_salsas?: unknown; programado_para?: unknown; hora_recogida?: unknown; minutos_para_recoger?: unknown; otro_pedido?: unknown } & Record<(typeof CAMPOS_CIERRE_EN_COTIZAR)[number], unknown>>(c.req.raw, 24 * 1024);
     const branchSlug = typeof body.branch_slug === "string" ? body.branch_slug : "";
     if (!branchSlug.trim()) throw Errors.validation("branch_slug es requerido");
     return runVoiceToolRoute(deps, c, c.req.param("orgSlug"), { tool: "cotizar_pedido", accept: "legacy_ok", legacyLimit: { scope: "voice-orders-quote", secondary: branchSlug, max: 120 } }, async ({ repo, toolCtx }) => {
@@ -196,11 +199,15 @@ export function restaurantesVoiceToolsRoutes(deps: AppDeps): Hono {
         // cotizar los descartaba (solo crear los recibia): la cotizacion salia sin hora y el pedido repetido por voz nunca se podia cotizar otra vez.
         minutos_para_recoger: body.minutos_para_recoger,
         otro_pedido: body.otro_pedido,
+        // Cierre del servidor: lo que `crear_pedido` necesita y la cotizacion no llevaba (nombre, direccion, notas, salsas, efectivo, propina). Solo se reenvia lo que vino:
+        // una cotizacion sin estos campos se comporta exactamente como antes.
+        ...Object.fromEntries(CAMPOS_CIERRE_EN_COTIZAR.filter((k) => body[k] !== undefined).map((k) => [k, body[k]])),
       });
       // Contrato historico de voz: `quote` es el OrderQuote de dominio sin transformar (+ quote_hash aditivo).
       // PM PR-4: `total` es el TOTAL A PAGAR (ya con la promocion automatica del dia, si aplica);
       // `subtotal`, `descuento`, `promocionAplicada` y `promocionesSugeridas` son campos aditivos.
-      return c.json({ quote: outcome.raw, ...(outcome.quoteHash ? { quote_hash: outcome.quoteHash } : {}) });
+      // Aditivos (cierre del servidor): `resumen_hablado` = el resumen ya redactado para leerse; `cierre_servidor` = el servidor tiene todo para crear tras el «si».
+      return c.json({ quote: outcome.raw, ...(outcome.quoteHash ? { quote_hash: outcome.quoteHash } : {}), ...(outcome.resumenHablado ? { resumen_hablado: outcome.resumenHablado } : {}), ...(outcome.cierreServidor ? { cierre_servidor: true } : {}) });
     });
   });
 
