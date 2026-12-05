@@ -337,7 +337,7 @@ class SesionCascadaV2 implements VozSesionLlamada {
     // Telemetria de latencia: el instante en que el STT cerro el turno del cliente (de aqui al primer audio con contenido es lo que el cliente espera).
     const tSttFinal = this.ahora();
     this.log("v2_stt_final", { intento: seq });
-    const contado = this.h.usuarioDijo?.(texto);
+    const contado: unknown = this.h.usuarioDijo?.(texto);
     this.encolar(() => this.turno(texto, seq, tSttFinal, contado));
   }
 
@@ -453,7 +453,7 @@ class SesionCascadaV2 implements VozSesionLlamada {
   }
 
   /** Un turno completo: LLM en streaming (con herramientas) -> frases -> TTS. `texto` = lo que dijo el cliente (ya transcrito) o el disparador del saludo. */
-  private async turno(texto: string, seq?: number, tSttFinal?: number, contado?: void | Promise<void>): Promise<void> {
+  private async turno(texto: string, seq?: number, tSttFinal?: number, contado?: unknown): Promise<void> {
     if (this.cerrada) return;
     const silenciado = (): boolean => seq !== undefined && seq <= this.silenciadoHasta;
     if (silenciado()) {
@@ -853,15 +853,16 @@ class SesionCascadaV2 implements VozSesionLlamada {
   }
 
   /** Espera (con tope) a que `usuarioDijo` termine; true = ya se proceso (o el manejador es sincrono). Un rechazo o el tope vencido = false. */
-  private async turnoContado(contado: void | Promise<void>): Promise<boolean> {
-    if (contado === undefined || typeof (contado as Promise<void>).then !== "function") return true;
+  private async turnoContado(contado: unknown): Promise<boolean> {
+    if (contado === null || typeof contado !== "object" || typeof (contado as { then?: unknown }).then !== "function") return true;
+    const promesa = contado as PromiseLike<unknown>;
     let reloj: ReturnType<typeof setTimeout> | undefined;
     const tope = new Promise<boolean>((r) => {
       reloj = setTimeout(() => r(false), this.o.esperaTurnoContadoMs ?? ESPERA_TURNO_CONTADO_MS);
       (reloj as { unref?: () => void }).unref?.();
     });
     try {
-      return await Promise.race([contado.then(() => true, () => false), tope]);
+      return await Promise.race([Promise.resolve(promesa).then(() => true, () => false), tope]);
     } finally {
       if (reloj !== undefined) clearTimeout(reloj);
     }
