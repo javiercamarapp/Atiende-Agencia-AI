@@ -42,3 +42,21 @@ describe("buscar_cliente con un pedido reciente", () => {
     expect((r.result as { pedido_reciente_registrado?: string }).pedido_reciente_registrado).toBeUndefined();
   });
 });
+
+describe("resultado precargado de buscar_cliente", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T0);
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it("con cerebro v2, el turno siguiente al pedido le da al modelo los datos registrados sin que llame la herramienta", async () => {
+    const v = await nuevoViaje({ cerebroV2: true });
+    await conPedido(v);
+    v.guion([{ texto: "Su pedido quedó registrado por $212.00, pago en efectivo." }]);
+    await v.escribe("oiga, ¿cuánto voy a pagar al final?");
+    const ultimo = JSON.stringify(v.requests.at(-1)?.messages ?? []);
+    expect(ultimo).toContain("pedido_reciente_registrado");
+    expect(ultimo).toMatch(/Total: \$212\.00/);
+  });
+});
