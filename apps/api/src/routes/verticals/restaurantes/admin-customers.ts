@@ -16,7 +16,7 @@ import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import { telefonoDeCliente, vistaMinimaPii } from "./pii-minimo.ts";
 import type { AppDeps } from "../../../deps.ts";
-import { parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
+import { assertAdminGeneral, parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
 
 const MS_POR_DIA = 86_400_000;
 /** 5,000 renglones con todos los campos al maximo caben holgados; el tope real de filas lo valida el dominio. */
@@ -237,6 +237,8 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
 
   app.put("/v1/restaurantes/:propertyId/admin/customers/policy", async (c) => {
     assertVerticalRole(c, STAFF_INVITE_ROLES);
+    // La politica es UNA fila por organizacion: un admin acotado a algunas sucursales no la cambia para todas.
+    await assertAdminGeneral(deps, c);
     const repo = deps.restaurantesRepo(c.get("db"));
     const body = await readJsonCapped<Record<string, unknown>>(c.req.raw, 1024);
     const umbral = optionalSmallInt(body.umbralNoRecogidos, "umbralNoRecogidos", 0, 20);
