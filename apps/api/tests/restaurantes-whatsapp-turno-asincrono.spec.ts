@@ -4,7 +4,7 @@
 // medicion, tests) la fase B corre SINCRONA pero con el mismo presupuesto extendido.
 import { createHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { FUNCION_ASINCRONA_MAX_MS, type WhatsAppTurnHandler } from "@atiende/domain-restaurantes";
+import { FUNCION_ASINCRONA_MAX_MS, FUNCION_MAX_MS, MARGEN_CIERRE_TURNO_MS, type WhatsAppTurnHandler } from "@atiende/domain-restaurantes";
 import { buildApp } from "../src/app.ts";
 import { waitUntilDeVercel } from "../src/en-segundo-plano.ts";
 import { buildTestDeps, TEST_ENV } from "./fixtures.ts";
@@ -18,7 +18,7 @@ function signedPostInit(bodyObject: unknown): RequestInit {
 
 const payload = (messageId: string, texto: string, from = "5219991234567") => ({ entry: [{ changes: [{ value: { metadata: { phone_number_id: "pn-t7" }, messages: [{ id: messageId, from, type: "text", text: { body: texto } }] } }] }] });
 const PM = { perfil: "taqueria_pm", agentName: null, businessName: null, toneStyle: null, deliveryTimeText: null } as const;
-const MARGEN = 6_000;
+const MARGEN = MARGEN_CIERRE_TURNO_MS;
 
 async function setup(opts: { asincrono: boolean | "lanza"; conSegundoPlano: boolean; handler?: WhatsAppTurnHandler; escribiendo?: (a: { phoneNumberId: string; messageId: string }) => Promise<void> }) {
   const base = await buildTestDeps();
@@ -79,7 +79,8 @@ describe("webhook de WhatsApp de restaurantes: turno asincrono", () => {
     const r = await s.app.request("/v1/restaurantes/whatsapp/webhook", signedPostInit(payload("wamid.1", "Hola")));
     expect(r.status).toBe(200);
     expect(s.tareas).toHaveLength(0);
-    expect(s.vistos).toEqual([{ finTurnoMs: undefined, turnoAsincrono: undefined, mensajes: ["Hola"] }]);
+    // Ola 4 (H2, main): el camino sincrono tambien le pasa al turno el fin de la funcion de 30 s menos el margen de cierre (antes no pasaba ninguno).
+    expect(s.vistos).toEqual([{ finTurnoMs: 1_000 + FUNCION_MAX_MS - MARGEN, turnoAsincrono: undefined, mensajes: ["Hola"] }]);
   });
 
   it("si leer la bandera falla, ese mensaje va por el camino de siempre (sin 500)", async () => {
