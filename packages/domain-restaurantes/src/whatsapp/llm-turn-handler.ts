@@ -37,7 +37,8 @@ import type { AutopilotoTurnoHooks } from "./autopiloto-turno.ts";
 import type { AgregadosHook } from "../agregados/tipos.ts";
 import { asistentePidioConfirmarResumen, bloqueCotizacionVigente, QUOTE_TTL_MS, resumenMostradoEnHistorial } from "../agent-tools/order-flow.ts";
 import { cierreMaquinaActiva, clasificarRespuestaCierre, componerRespuestaConResumen, corregirHoraDeRecogidaEnRespuesta, datosDeCierreDeContexto, estadoDeCierre, pagoConVistoBuenoAlResumen, type DatosDeCierre } from "../agent-tools/cierre-maquina.ts";
-import { MENSAJE_PEDIDO_GRANDE_PENDIENTE, executeAgentToolSafely, toolDefinitionsForChannel } from "../agent-tools/registry.ts";
+import { INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO, MENSAJE_PEDIDO_GRANDE_PENDIENTE, executeAgentToolSafely, toolDefinitionsForChannel } from "../agent-tools/registry.ts";
+import { armarBloquePedidoParaAviso } from "../aviso-pedido-gerente.ts";
 import type { AgentToolOutcome } from "../agent-tools/registry.ts";
 import { planCierreDeterminista } from "../agent-tools/cierre-determinista.ts";
 import { loteAdmiteResumenSinVuelta, type LlamadaDelLote } from "./cerebro-v2/resumen-sin-vuelta.ts";
@@ -1281,7 +1282,11 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       if (precargaActiva && llamadasDeterministas === null) {
         const precargados: Array<{ tool: string; args: Record<string, unknown>; result: unknown; latenciaMs: number }> = [];
         const clientePrecargado = resultadoClientePrecargado(customer);
-        if (clientePrecargado) precargados.push({ tool: "buscar_cliente", args: {}, result: clientePrecargado, latenciaMs: 0 });
+        if (clientePrecargado) {
+          // Cerebro v2: el resultado precargado lleva los mismos datos registrados del pedido reciente que da buscar_cliente (total, pago, entrega, productos).
+          const registrado = cerebroV2 && !customer.isNew && customer.pedidoReciente ? await armarBloquePedidoParaAviso(repo, organizationId, phone) : null;
+          precargados.push({ tool: "buscar_cliente", args: {}, result: registrado ? { ...clientePrecargado, pedido_reciente_registrado: registrado, instruccion_pedido_reciente: INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO } : clientePrecargado, latenciaMs: 0 });
+        }
         let productosPrecargados = 0;
         let sucursalPrecargada = false;
         const textoDelCliente = pendientes.at(-1)?.content;

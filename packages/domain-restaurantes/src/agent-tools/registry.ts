@@ -2124,7 +2124,11 @@ async function dispatchTool(
       }
       const consulta = await lookupCustomerConPedidoReciente(repo, organizationId, ctx.phone);
       // QA-PM-R5-voz-04: sin `pedidoReciente` el resultado NO trae el estado de cocina y el modelo lo inventaba por voz («ya se esta preparando»). El servidor se lo dice en el propio resultado.
-      const result = !consulta.isNew && consulta.pedidoReciente === undefined ? { ...consulta, aviso_estado_pedido: AVISO_SIN_ESTADO_DE_PEDIDO } : consulta;
+      const base = !consulta.isNew && consulta.pedidoReciente === undefined ? { ...consulta, aviso_estado_pedido: AVISO_SIN_ESTADO_DE_PEDIDO } : consulta;
+      // Cerebro v2: con el pedido ya registrado el cliente pregunta el total, el desglose, la forma de pago o si quedó su dirección. El resultado solo traía estado y hora,
+      // y el agente escalaba «no puedo verificar el total» (o registraba un cambio de algo que ya estaba así). Van los datos registrados (los mismos del aviso a la sucursal).
+      const registrado = ctx.cerebroV2 && ctx.channel === "whatsapp" && !consulta.isNew && consulta.pedidoReciente ? await armarBloquePedidoParaAviso(repo, organizationId, ctx.phone) : null;
+      const result = registrado ? { ...base, pedido_reciente_registrado: registrado, instruccion_pedido_reciente: INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO } : base;
       return { result, raw: result, orderId: null, propertyId: null };
     }
     case "historial_pedidos": {
@@ -2793,6 +2797,10 @@ async function enviarMenuPdf(repo: RestaurantesRepository, ctx: AgentToolContext
   });
   return hecho({ ok: true, enviado: "pdf", branch_slug: branch.slug, archivo: menu.archivo, instruccion: `Ya se le manda el menú en PDF de ${menu.etiqueta}. Dígaselo en una frase (llegará como documento) y pregunte qué se le antoja; no pegue el menú.` });
 }
+
+/** Cerebro v2: qué hacer con `pedido_reciente_registrado` de buscar_cliente. */
+export const INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO =
+  "pedido_reciente_registrado son los datos tal como quedaron guardados en el pedido de este cliente. Si pregunta por el total, el desglose, la forma de pago, los productos o si quedó su dirección o referencia, contéstele con estos datos (el total es lo que se le cobra); no escale ni avise a la sucursal por eso. Solo si pide CAMBIAR algo que aquí aparece distinto es un cambio de pedido.";
 
 /** Resultado de buscar_cliente sin `pedidoReciente`: no hay dato del estado en cocina. */
 export const AVISO_SIN_ESTADO_DE_PEDIDO = "Este resultado NO trae el estado del pedido en cocina ni si ya salió. Si el cliente pregunta si ya está en cocina o si se está preparando, diga solo que el pedido figura registrado (con su total y hora, si los tiene) y que la sucursal le confirma el estado; NUNCA «ya se está preparando» ni «ya salió».";
