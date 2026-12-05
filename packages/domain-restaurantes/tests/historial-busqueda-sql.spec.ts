@@ -32,6 +32,19 @@ describe("listOrders: busqueda e incidencias", () => {
     expect(params).toContain("%529995550%");
   });
 
+  it("vista minima: un fragmento de telefono solo coincide con pedidos vivos; el numero completo, con todos", async () => {
+    const parcial = sesion();
+    await new PostgresRestaurantesRepository(parcial.db).listOrders("org-1", { propertyIds: null, busqueda: "99955", telefonoParcialSoloVivos: true, limit: 20 });
+    expect(parcial.llamadas[0]!.sql).toMatch(/customer_name ilike \$\d+ escape '\\' or \(regexp_replace\(customer_phone, '\[\^0-9\]', '', 'g'\) like \$\d+ and status <> all\(\$\d+::text\[\]\)\)/);
+    expect(parcial.llamadas[0]!.params).toContainEqual(["entregado", "completado", "cancelado", "no_recogido"]);
+    const completo = sesion();
+    await new PostgresRestaurantesRepository(completo.db).listOrders("org-1", { propertyIds: null, busqueda: "999 555 0000", telefonoParcialSoloVivos: true, limit: 20 });
+    expect(completo.llamadas[0]!.sql).not.toContain("status <> all(");
+    const sinMarca = sesion();
+    await new PostgresRestaurantesRepository(sinMarca.db).listOrders("org-1", { propertyIds: null, busqueda: "99955", limit: 20 });
+    expect(sinMarca.llamadas[0]!.sql).not.toContain("status <> all(");
+  });
+
   it("incidencias: status = any(problema, cancelado) parametrizado", async () => {
     const { db, llamadas } = sesion();
     await new PostgresRestaurantesRepository(db).listOrders("org-1", { propertyIds: null, soloIncidencias: true, limit: 20 });
