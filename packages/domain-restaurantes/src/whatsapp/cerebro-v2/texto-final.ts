@@ -891,6 +891,21 @@ export function guardiaTextoFinal(
   return { texto: actual, reemplazado: actual !== original, motivo, alertar: veraz.alertar };
 }
 
+// ── POLÍTICAS v2 «Post-venta»: primero una disculpa ─────────────────────────────────────────────────────────────────────────────────────────────
+// El modelo pasa la queja a la sucursal y a veces contesta solo «ya avisé a la sucursal…». Si el turno escaló por queja, demora o reposición y la respuesta no trae
+// ninguna disculpa, el servidor la antepone (una frase; no promete nada).
+const MOTIVOS_CON_DISCULPA: ReadonlySet<string> = new Set(["queja", "tiempos_entrega", "reposicion_descuento"]);
+const YA_SE_DISCULPA = /disculp|lament|perd[oó]n|\b(?:lo|la|le)\s+sient[oa]\b|\bsentimos\b|\bqu[eé] pena\b|\bapolog|\bsorry\b/i;
+export const DISCULPA_POR_QUEJA = "Lamento mucho lo ocurrido.";
+export const DISCULPA_POR_QUEJA_EN = "I'm very sorry about this.";
+
+/** La respuesta del turno con una disculpa al inicio si el turno escaló una queja / demora / reposición y el texto no se disculpa. Pura. */
+export function conDisculpaPorQueja(respuesta: string, motivoEscalacion: string | null | undefined, enIngles = false): string {
+  const texto = String(respuesta ?? "");
+  if (texto.trim() === "" || !motivoEscalacion || !MOTIVOS_CON_DISCULPA.has(motivoEscalacion) || YA_SE_DISCULPA.test(texto)) return texto;
+  return `${enIngles ? DISCULPA_POR_QUEJA_EN : DISCULPA_POR_QUEJA} ${texto}`;
+}
+
 // ── Default del dueño (7-nov): «¿algo más?» UNA sola vez por pedido ─────────────────────────────────────────────────────────────────────────────
 // El prompt base lo pedía en el resumen y otra vez al cerrar; v2 lo prohibía tras el pago. Regla única: una vez por pedido, justo antes del resumen. Si en ESTE pedido (desde el
 // último «quedó registrado») el asistente ya lo preguntó, la segunda pregunta se quita de la respuesta. No toca preguntas con alternativa («¿… algo más o prefiere recoger?»).

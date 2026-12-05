@@ -66,7 +66,7 @@ import { enforcePromoPolicy, stripUnpromptedTip } from "./cerebro-v2/politicas-p
 import { PM_POLICY_RULES_V2, adaptarPromptPmV2 } from "./cerebro-v2/prompt-v2.ts";
 import { cambioSoloDeFormaDePago } from "./cerebro-v2/pago.ts";
 import { normalizePhone } from "../phone.ts";
-import { consultasDeMenuParaPromesa, corregirPromesaSinBuscar, crearFallidoTrasHerramienta, guardiaTextoFinal, MOTIVO_PEDIDO_NO_REGISTRADO, promesaDeProductoSinBuscar, quitarAlgoMasRepetido, siguienteCrearFallido, type CrearPedidoFallido } from "./cerebro-v2/texto-final.ts";
+import { conDisculpaPorQueja, consultasDeMenuParaPromesa, corregirPromesaSinBuscar, crearFallidoTrasHerramienta, guardiaTextoFinal, MOTIVO_PEDIDO_NO_REGISTRADO, promesaDeProductoSinBuscar, quitarAlgoMasRepetido, siguienteCrearFallido, type CrearPedidoFallido } from "./cerebro-v2/texto-final.ts";
 import { alergiasSemanticasDelTurno, esTextoEnIngles } from "./cerebro-v2/salud.ts";
 import { clasificadorAlergiaPorGateway, clasificadorApartePorGateway } from "./cerebro-v2/clasificadores-gateway.ts";
 import { herramientaParaElHilo, hiloDelSuelto } from "./cerebro-v2/hilo-herramientas.ts";
@@ -1639,6 +1639,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
               enIngles: esTextoEnIngles(pendientes.map((m) => m.content)),
             });
             if (guardia.reemplazado) respuesta = guardia.texto;
+            // POLÍTICAS v2 «Post-venta»: si el turno pasó una queja / demora / reposición a la sucursal, la respuesta empieza con una disculpa.
+            respuesta = conDisculpaPorQueja(respuesta, escalarMotivo, esTextoEnIngles(pendientes.map((m) => m.content)));
             if (guardia.alertar && !preview) {
               // Con SAVEPOINT (executeAgentToolSafely): si el aviso no se puede dejar, la respuesta al cliente sigue (como el try/catch del suelto).
               await executeAgentToolSafely(
