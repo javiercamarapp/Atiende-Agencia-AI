@@ -267,9 +267,8 @@ export function StaffPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Lici
                   Invitación creada para {lastCreated.email} ({ROLE_LABELS[lastCreated.verticalRole]})
                 </p>
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  Se le mandó un correo real con el enlace de activación. Si prefieres compartirlo tú mismo, aquí está el token — solo se muestra una vez.
+                  Pusimos en cola un correo para {lastCreated.email} con el enlace para activar su cuenta. Solo esa persona lo recibe; si no le llega, revoca la invitación y créala de nuevo.
                 </p>
-                <code className="mt-1.5 block break-all rounded-md border border-border bg-card px-2.5 py-2 font-mono text-xs text-foreground">{lastCreated.inviteToken}</code>
               </div>
             )}
           </CardContent>

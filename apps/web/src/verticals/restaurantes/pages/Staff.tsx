@@ -3,9 +3,8 @@
 // producto"): admin-staff.ts ya exponía POST/GET/DELETE .../admin/staff/invitaciones
 // desde Fase 10, y GET .../admin/staff/repartidores desde Fase 12 (ver el comentario
 // de cabecera de ese archivo), pero ningún panel los llamaba todavía. Esta página
-// cierra ese hueco: crear una invitación, ver las pendientes (con su token para
-// copiar/pegar — sin proveedor SMTP configurado, ver comentario de
-// `admin-staff.ts::app.post(collectionPath)`), revocar una pendiente, y ver a los
+// cierra ese hueco: crear una invitación, ver las pendientes (el token viaja
+// solo en el correo al invitado, ver `admin-staff.ts::app.post(collectionPath)`), revocar una pendiente, y ver a los
 // repartidores YA aceptados (reusa `fetchRepartidores`, Fase 12 — no se duplica ese
 // listado). Gateada por `STAFF_INVITE_ROLES` (owner/admin) del lado del CLIENTE
 // (cosmético, ver `RestaurantesShellContext.role`) — el servidor (admin-staff.ts) es
@@ -262,19 +261,10 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
 
 
       {canManage && lastCreated && (
-        <Callout tone="success" titulo={t("restaurantes.staff.invitacionCreada", { correo: lastCreated.email, rol: ROLE_LABELS[lastCreated.verticalRole] })}>
-          <p className="m-0 mb-1.5 text-xs text-muted-foreground">
-            {t("restaurantes.staff.compartirToken")}
-            <code className="rounded bg-muted px-1 py-0.5 font-mono">
-              {
-                // i18n-ignorar: es la ruta de la pantalla, no texto.
-                "/aceptar-invitacion"
-              }
-            </code>
-
-            {t("restaurantes.staff.compartirTokenFin")}
+        <Callout tone={lastCreated.correoEncolado === false ? "warning" : "success"} role="status" titulo={t("restaurantes.staff.invitacionCreada", { correo: lastCreated.email, rol: ROLE_LABELS[lastCreated.verticalRole] })}>
+          <p className="m-0 text-xs text-muted-foreground">
+            {lastCreated.correoEncolado === false ? t("restaurantes.staff.correoNoEncolado") : t("restaurantes.staff.correoEnviado", { correo: lastCreated.email })}
           </p>
-          <code className="block break-all rounded-md border border-border bg-card px-2.5 py-2 font-mono text-xs text-foreground">{lastCreated.inviteToken}</code>
         </Callout>
       )}
 

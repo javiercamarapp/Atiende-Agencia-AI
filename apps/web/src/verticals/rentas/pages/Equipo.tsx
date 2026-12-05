@@ -182,10 +182,11 @@ export function EquipoPage({ apiBaseUrl, token, propertyId, orgSlug, session }: 
                 <p className="m-0 mb-1.5 text-sm font-semibold text-foreground">
                   Invitación creada para {lastCreated.email} ({STAFF_ROLE_LABELS[lastCreated.verticalRole]})
                 </p>
-                <p className="m-0 mb-1.5 text-xs text-muted-foreground">
-                  Le enviamos el correo. Si prefieres compartirle el token tú mismo, cópialo ahora: solo se muestra una vez. Debe pegarlo en <code className="rounded bg-muted px-1 py-0.5 font-mono">/aceptar-invitacion</code> junto con su nombre y una contraseña.
+                <p className="m-0 text-xs text-muted-foreground">
+                  {lastCreated.correoEncolado === false
+                    ? "No pudimos poner en cola el correo de esta invitación. Revócala en la lista de pendientes y créala de nuevo."
+                    : `Le enviamos un correo a ${lastCreated.email} con el enlace para activar su cuenta. Solo esa persona lo recibe; si no le llega, revoca la invitación y créala de nuevo.`}
                 </p>
-                <code className="block break-all rounded-md border border-border bg-card px-2.5 py-2 font-mono text-xs text-foreground">{lastCreated.inviteToken}</code>
               </div>
             )}
           </CardContent>

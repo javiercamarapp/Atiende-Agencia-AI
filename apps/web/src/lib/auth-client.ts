@@ -48,15 +48,31 @@ export interface AcceptInviteInput {
 }
 
 export function validateAcceptInviteForm(input: AcceptInviteInput): string | null {
-  if (!input.token.trim()) return "Pega el token de invitación que te compartieron.";
+  if (!input.token.trim()) return "Falta el token de invitación: abre el enlace del correo que te enviamos.";
   if (!input.fullName.trim()) return "Escribe tu nombre completo.";
   if (input.password.length < 8) return "La contraseña debe tener al menos 8 caracteres.";
   return null;
 }
 
+/**
+ * Resultado de aceptar una invitación. El servidor solo emite sesión cuando la aceptación CREÓ la cuenta; si el correo
+ * invitado ya tenía cuenta, agrega la membresía y pide iniciar sesión con las credenciales propias (la contraseña del
+ * formulario no se guarda en ese caso).
+ */
+export type AcceptInviteOutcome =
+  | { readonly kind: "sesion"; readonly session: LoginSession }
+  | { readonly kind: "requiere-inicio-sesion"; readonly loginPath: string };
+
+const VERTICALES_CON_LOGIN: readonly string[] = ["restaurantes", "hoteles", "rentas", "licitaciones", "citas", "despachos"];
+
+/** Inicio de sesión de la vertical; un valor desconocido cae al inicio común (`/`), nunca a una ruta armada con él. */
+export function loginPathDeVertical(vertical: unknown): string {
+  return typeof vertical === "string" && VERTICALES_CON_LOGIN.includes(vertical) ? `/${vertical}/login` : "/";
+}
+
 /** `fetchImpl` inyectado (nunca `globalThis.fetch` directo) — mismo criterio que
  * `login` de arriba, para poder probar la lógica real de red con vitest sin DOM. */
-export async function acceptInvite(fetchImpl: typeof fetch, apiBaseUrl: string, input: AcceptInviteInput): Promise<LoginSession> {
+export async function acceptInvite(fetchImpl: typeof fetch, apiBaseUrl: string, input: AcceptInviteInput): Promise<AcceptInviteOutcome> {
   const validationError = validateAcceptInviteForm(input);
   if (validationError) throw new LoginError(validationError);
 
@@ -71,7 +87,13 @@ export async function acceptInvite(fetchImpl: typeof fetch, apiBaseUrl: string, 
     throw new LoginError(body?.message ?? "No se pudo aceptar la invitación. Verifica el token e intenta de nuevo.");
   }
 
-  return (await res.json()) as LoginSession;
+  const cuerpo = (await res.json().catch(() => null)) as (Partial<LoginSession> & { requiereInicioSesion?: unknown; vertical?: unknown }) | null;
+  if (cuerpo?.requiereInicioSesion === true) return { kind: "requiere-inicio-sesion", loginPath: loginPathDeVertical(cuerpo.vertical) };
+  // Una respuesta que no trae una sesión completa es un error, nunca una sesión a medias guardada en el navegador.
+  if (!cuerpo || typeof cuerpo.token !== "string" || typeof cuerpo.refreshToken !== "string" || !Array.isArray(cuerpo.organizations)) {
+    throw new LoginError("No se pudo aceptar la invitación. Intenta de nuevo.");
+  }
+  return { kind: "sesion", session: cuerpo as LoginSession };
 }
 
 export function validateLoginForm(email: string, password: string): string | null {

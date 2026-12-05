@@ -2,7 +2,7 @@
 // plataforma pero no los aplica en NINGUNA capa"): admin-staff.ts ya expone
 // POST/GET/DELETE .../admin/staff/invitaciones, pero ningún panel los llamaba
 // todavía. Esta página cierra ese hueco: crear una invitación, ver las pendientes
-// (con su token para copiar/pegar) y revocar una pendiente — mismo patrón exacto
+// (el token viaja solo en el correo al invitado) y revocar una pendiente — mismo patrón exacto
 // que restaurantes/pages/Staff.tsx, sin la sección de "repartidores" (citas no
 // tiene ese concepto). Gateada por `STAFF_INVITE_ROLES` (owner/admin) del lado del
 // CLIENTE (cosmético, ver CitasShellContext.role) — el servidor (admin-staff.ts)
@@ -186,9 +186,8 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role }: CitasShellCon
                   {t("citas.staff.creada", { correo: lastCreated.email, rol: ROLE_LABELS[lastCreated.verticalRole] })}
                 </p>
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  {t("citas.staff.creadaNota")}
+                  {lastCreated.correoEncolado === false ? t("citas.staff.creadaSinCorreo") : t("citas.staff.creadaNota", { correo: lastCreated.email })}
                 </p>
-                <code className="mt-1.5 block break-all rounded-md border border-border bg-background px-2.5 py-2 font-mono text-xs text-foreground">{lastCreated.inviteToken}</code>
               </div>
             )}
           </CardContent>

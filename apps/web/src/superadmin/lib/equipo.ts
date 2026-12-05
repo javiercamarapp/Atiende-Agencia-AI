@@ -43,11 +43,10 @@ export interface RespuestaEquipo {
   readonly sucursales: readonly EquipoSucursal[];
 }
 
-/** Resultado de crear/reenviar: el enlace de activacion se muestra UNA sola vez. */
+/** Resultado de crear/reenviar. Ni el token ni el enlace de activacion vuelven a quien invita: solo salen en el correo al
+ *  buzon invitado. `correoEncolado` dice si ese correo quedo en cola. */
 export interface ResultadoInvitacion {
   readonly invitacion: { readonly id: string; readonly correo: string; readonly verticalRole: string; readonly venceEn: string };
-  readonly inviteToken: string;
-  readonly acceptUrl: string;
   readonly correoEncolado: boolean;
 }
 

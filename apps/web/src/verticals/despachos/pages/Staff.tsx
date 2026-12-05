@@ -2,7 +2,7 @@
 // imposible sin SQL"): admin-staff.ts ya expone POST/GET/DELETE
 // .../despachos/:propertyId/admin/staff/invitaciones, pero ningún panel los
 // llamaba todavía. Esta página cierra ese hueco: crear una invitación, ver las
-// pendientes (con su token para copiar/pegar además del correo real que ya se
+// pendientes (el token viaja solo en el correo real que ya se
 // encola best-effort, ver admin-staff.ts), y revocar una pendiente. Port EXACTO
 // de apps/web/src/verticals/restaurantes/pages/Staff.tsx (leído primero como
 // plantilla) sobre los 4 roles de despachos, sin la sección de "repartidores"
@@ -236,9 +236,10 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role }: DespachosShel
                   Invitación creada para {lastCreated.email} ({ROLE_LABELS[lastCreated.verticalRole]})
                 </p>
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  Ya se encoló un correo real con el enlace de activación. Si prefieres compartirlo tú mismo, aquí está el token — solo se muestra una vez.
+                  {lastCreated.correoEncolado === false
+                    ? "No pudimos poner en cola el correo de esta invitación. Revócala en la lista de pendientes y créala de nuevo."
+                    : `Le enviamos un correo a ${lastCreated.email} con el enlace para activar su cuenta. Solo esa persona lo recibe; si no le llega, revoca la invitación y créala de nuevo.`}
                 </p>
-                <code className="mt-1.5 block break-all rounded-md border border-border bg-card px-2.5 py-2 font-mono text-xs text-foreground">{lastCreated.inviteToken}</code>
               </div>
             )}
           </CardContent>
