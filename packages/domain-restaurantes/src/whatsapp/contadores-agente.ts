@@ -34,6 +34,24 @@ export function pareceSoloNombre(texto: string): boolean {
   return !palabras.some((p) => /^(?:en|col|colonia|fracc|fraccionamiento|calle|av|avenida|privada|cerca|frente|junto|por|del?|la|el|los|las|no|si|sí|es|esta|está|que|centro|norte|sur|oriente|poniente)$/i.test(p));
 }
 
+/** Palabras de una direccion que no nombran la colonia (no prueban que el cliente la haya escrito). */
+const NO_NOMBRA_COLONIA = new Set(["colonia", "fraccionamiento", "fracc", "calle", "avenida", "numero", "casa", "entre", "esquina", "domicilio", "direccion", "merida", "yucatan", "centro", "norte", "oriente", "poniente", "privada", "residencial"]);
+
+function palabrasDeColonia(texto: string): string[] {
+  return texto.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z]+/).filter((p) => p.length >= 4 && !NO_NOMBRA_COLONIA.has(p));
+}
+
+/**
+ * Cerebro v2: ¿la colonia que el modelo mando a buscar_sucursal_cercana viene en lo que el CLIENTE acaba de escribir? El contador de «colonia no reconocida» cuenta
+ * intentos del cliente, no llamadas del modelo: una busqueda sin colonia (el cliente solo dijo «a domicilio») o con una que el cliente no escribio en este turno no
+ * es un intento fallido de el. Compara por las primeras 4 letras de cada palabra (tolera acentos, plurales y una falta al final). Pura.
+ */
+export function intentoDeColoniaDelCliente(coloniaBuscada: unknown, textoDelCliente: string): boolean {
+  if (typeof coloniaBuscada !== "string" || coloniaBuscada.trim() === "") return false;
+  const delCliente = new Set(palabrasDeColonia(String(textoDelCliente ?? "")).map((p) => p.slice(0, 4)));
+  return palabrasDeColonia(coloniaBuscada).some((p) => delCliente.has(p.slice(0, 4)));
+}
+
 /** Lo mismo que `.replace(/[.!]+$/, "")` en tiempo lineal (CodeQL js/polynomial-redos: ese regex era cuadratico con muchos «!» seguidos de otra letra). Pura. */
 function sinPuntuacionFinal(texto: string): string {
   let fin = texto.length;

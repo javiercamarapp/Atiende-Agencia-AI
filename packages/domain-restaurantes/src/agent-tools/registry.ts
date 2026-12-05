@@ -3028,17 +3028,26 @@ export function municipioFueraDeCoberturaPm(colonia: string): { readonly lat: nu
 export function candidatosDeColonia(texto: string): string[] {
   const trozos = String(texto ?? "").split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean);
   const salida: string[] = [];
-  for (const trozo of trozos) {
-    const palabras = trozo.split(/\s+/);
+  const candidata = (palabras: readonly string[]): void => {
     let corte = -1;
     palabras.forEach((p, i) => {
       if (/\d/.test(p) || /^(?:en|col\.?|colonia|fracc\.?|fraccionamiento)$/i.test(p)) corte = i;
     });
     const resto = palabras.slice(corte + 1).join(" ").replace(/^(?:x|y|e|entre)\s+/i, "").trim();
     if (resto && /[\p{L}]{3,}/u.test(resto) && resto !== String(texto).trim() && !salida.includes(resto)) salida.push(resto);
+  };
+  for (const trozo of trozos) {
+    const palabras = trozo.split(/\s+/);
+    candidata(palabras);
+    // Direccion SIN comas («… colonia X casa verde con reja negra», «… colonia X casa 12»): la referencia de la casa va pegada a la colonia.
+    // Se prueba tambien con el trozo cortado en la primera palabra que describe la casa.
+    const referencia = palabras.findIndex((p, i) => i > 0 && REFERENCIA_DE_CASA.test(p));
+    if (referencia > 0) candidata(palabras.slice(0, referencia));
   }
   return salida.slice(0, 4);
 }
+/** Palabra que empieza la descripcion de la casa dentro de una direccion (despues de la colonia). */
+const REFERENCIA_DE_CASA = /^(?:casa|depto\.?|departamento|edificio|edif\.?|local|port[oó]n|reja|fachada|frente|junto|cerca|atr[aá]s|referencias?)$/i;
 
 /** motivoOtroPedidoEnSesion del suelto con los cancelados/entregados que sabe la base (findOrderById de los pedidos de la sesion; un fallo de lectura = no se sabe). */
 async function motivoOtroPedidoV2(

@@ -43,7 +43,7 @@ import { planCierreDeterminista } from "../agent-tools/cierre-determinista.ts";
 import { loteAdmiteResumenSinVuelta, type LlamadaDelLote } from "./cerebro-v2/resumen-sin-vuelta.ts";
 import { bloqueCantidadNoMultiplo, bloqueGringasYMestizasComoOrdenes, bloqueProductoNoManejado } from "../unidades-pm.ts";
 import { bloquePedidoPendienteTrasFalla } from "./falla-pendiente.ts";
-import { CONTADOR_AGENTE_UMBRAL, COPY_ESCALACION_CONTADOR, contarAgente, pareceSoloNombre, pideRepetir } from "./contadores-agente.ts";
+import { CONTADOR_AGENTE_UMBRAL, COPY_ESCALACION_CONTADOR, contarAgente, intentoDeColoniaDelCliente, pareceSoloNombre, pideRepetir } from "./contadores-agente.ts";
 import { bloqueDatosYaConsultados } from "./datos-ya-consultados.ts";
 import { BLOQUE_CONTEXTO_PRECARGADO, BLOQUE_CONTEXTO_PRECARGADO_V2, PRECARGA_V2_TOPE_MS, coloniaDelMensaje, firmaDeLecturaPrecargable, intercambioPrecargado, mensajeParaPrecargaV2, mensajeSinColonia, precargarBusquedas, resultadoClientePrecargado } from "./contexto-precargado.ts";
 import type { ConversationMessage, RestaurantesRepository } from "../repository.ts";
@@ -1860,8 +1860,13 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             const estado = (result as { estado?: unknown } | null)?.estado;
             // Cerebro v2 (C4 ROB-04): si lo que el cliente acaba de escribir es solo su nombre, no fue un intento de dar la colonia: no cuenta.
             const pidioNombre = /\bnombre\b/i.test(String(hiloPrevioV2.filter((m) => m.role === "assistant").slice(-1)[0]?.content ?? ""));
-            const soloNombre = cerebroV2 && pidioNombre && pareceSoloNombre(pendientes.map((m) => m.content).join(" "));
-            if (estado === "no_reconocida" && !soloNombre) {
+            const textoPendiente = pendientes.map((m) => m.content).join(" ");
+            const soloNombre = cerebroV2 && pidioNombre && pareceSoloNombre(textoPendiente);
+            // Cerebro v2: el contador cuenta intentos del CLIENTE. Una búsqueda por colonia que el cliente no escribió en este turno (vacía, o el modelo buscó antes de
+            // que el cliente diera su dirección) no es un intento fallido de él; con coordenadas (pin compartido o del modelo) se cuenta como siempre.
+            const conCoordenadas = sharedLocation != null || (typeof input.lat === "number" && typeof input.lng === "number" && !(input.lat === 0 && input.lng === 0));
+            const sinIntentoDelCliente = cerebroV2 && !conCoordenadas && !intentoDeColoniaDelCliente(input.colonia, textoPendiente);
+            if (estado === "no_reconocida" && !soloNombre && !sinIntentoDelCliente) {
               const n = (await contar(repo, organizationId, phone, "colonia_no_reconocida", "incrementar")) ?? (coloniaFallosEnTurno += 1);
               if (n >= CONTADOR_AGENTE_UMBRAL) return escalarPorContador("zona_no_reconocida", `La colonia no se reconoció ${CONTADOR_AGENTE_UMBRAL} veces seguidas. Último mensaje: ${(mensajesSinResponder(messages).slice(-1)[0]?.content ?? "").slice(0, 300)}`);
             } else if (estado === "asignada" || estado === "fuera_de_zona") {
