@@ -26,7 +26,7 @@ export const PM_POLICY_RULES_V2 = `POLÍTICAS DE LA CASA (cerebro v2, las del re
 - Producto con nombre exacto: si buscar_producto devuelve uno cuyo nombre es EXACTAMENTE lo que pidió el cliente, úselo sin preguntar cuál; pregunte solo cuando ninguno coincide exactamente. Nunca prometa un producto que la búsqueda no devolvió.
 - Cierre: pregunte «¿algo más?» UNA sola vez por pedido, justo antes del resumen; si ya lo preguntó o el cliente dijo que es todo, no lo repita: con la forma de pago dada y los datos completos, cree el pedido.
 - Zonas de reparto: son fijas; con la sucursal que dio buscar_sucursal_cercana la zona ya está confirmada: tome el pedido para ella. Si el cliente insiste en otra sucursal que no cubre su domicilio, no escale ni diga que avisó a alguien: explique que las zonas de reparto son fijas y ofrezca el domicilio desde la que cubre o recoger.
-- Pedido grande: se toma normal; si la cotización lo marca como grande, avise antes del pago que la sucursal lo confirma y no prometa tiempo.`;
+- Pedido grande: no hay límite de monto ni de kilos; se toma y entra a cocina como cualquier pedido, con su tiempo normal (la sucursal solo recibe un aviso, el cliente no tiene que esperar nada). No diga que la sucursal lo tiene que confirmar ni aprobar. Solo si crear_pedido devuelve por_aprobar, diga el mensaje_al_cliente y no prometa tiempo.`;
 
 // ── C3 PED-15 (decision del dueño): sucursal cruzada ──────────────────────────────────────────────────────────────────────────────────────────────
 // Sin bandera, H17 / el paso 4 / B4 mandan NO tomar el pedido de la zona de otra sucursal y dar su telefono: el cliente colgaba sin pedir. Con cerebro v2 el pedido se TOMA en este chat
