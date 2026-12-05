@@ -171,6 +171,19 @@ export {
   tryNotifyCustomerOrderConfirmationEmail,
 } from "./order-notifications.ts";
 export type { CustomerOrderNotificationResult, CustomerOrderConfirmationEmailResult } from "./order-notifications.ts";
+export {
+  AvisoEnCaminoConfigRechazadaError,
+  ESTADOS_AVISO_EN_CAMINO,
+  EVENTO_PLANTILLA_EN_CAMINO,
+  PLANTILLA_EN_CAMINO_SUGERIDA,
+  TIEMPO_SIN_DATO,
+  VARIABLES_AVISO_EN_CAMINO,
+  avisarPedidoEnCamino,
+  mapearContextoAvisoEnCamino,
+  parametrosPlantillaEnCamino,
+  textoAvisoEnCamino,
+} from "./aviso-en-camino.ts";
+export type { ContextoAvisoEnCamino, EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino, MotivoAvisoEnCaminoOmitido, PlantillaAvisoEnCamino, ResultadoAvisoEnCamino } from "./aviso-en-camino.ts";
 
 // Fase de correo — ver emails/layout.ts, emails/order-templates.ts,
 // emails/staff-invite-template.ts, email-dispatch.ts.
@@ -215,7 +228,7 @@ export { splitMetaPayloadByChannel } from "./whatsapp/batch-routing.ts";
 export { extractMetaEchoes, registrarEcoDeApp } from "./whatsapp/eco-app.ts";
 export type { EcoDeApp, ExtraccionDeEcos, ResultadoEco } from "./whatsapp/eco-app.ts";
 export type { MetaChannelBatch } from "./whatsapp/batch-routing.ts";
-export { redactSensitiveInfo, handleInboundWhatsAppMessage, recibirMensajeConEspera, responderTrasEspera, mensajesSinResponder, usuariosRespondidos, analizarHistorial, MAX_PASADAS_RAFAGA, esperaEfectivaMs, FUNCION_MAX_MS, FUNCION_ASINCRONA_MAX_MS, LEASE_TURNO_ASINCRONO_SEGUNDOS, PASADA_ESTIMADA_MS, liberarTurnoTrasFalloDeFaseB } from "./whatsapp/inbound.ts";
+export { redactSensitiveInfo, handleInboundWhatsAppMessage, recibirMensajeConEspera, responderTrasEspera, mensajesSinResponder, usuariosRespondidos, analizarHistorial, MAX_PASADAS_RAFAGA, esperaEfectivaMs, FUNCION_MAX_MS, FUNCION_ASINCRONA_MAX_MS, LEASE_TURNO_ASINCRONO_SEGUNDOS, MARGEN_CIERRE_TURNO_MS, PASADA_ESTIMADA_MS, liberarTurnoTrasFalloDeFaseB } from "./whatsapp/inbound.ts";
 export type { RecepcionConEspera } from "./whatsapp/inbound.ts";
 export { reclamarTurnosHuerfanos, retomarTurnoHuerfano, HUERFANOS_POR_BARRIDO, CLASE_HUERFANO_SIN_CONVERSACION, CLASE_HUERFANO_TURNO_OCUPADO } from "./whatsapp/turnos-huerfanos.ts";
 export type { TurnoHuerfano } from "./whatsapp/turnos-huerfanos.ts";
@@ -229,7 +242,7 @@ export type { WhatsAppTurnHandler } from "./whatsapp/turn-handler.ts";
 
 export { createLlmWhatsAppTurnHandler, bloqueConocimientoDelTurno, FALLBACK_CONFIG, PM_CONFIG_POR_OMISION, getAgentConfig, resolveAgentConfig, TOOLS, TONE_INSTRUCTIONS, enforceBistecPackNotice, saludoSegunHora, providerFailureReply } from "./whatsapp/llm-turn-handler.ts";
 export type { WhatsAppLlmAgentConfig, WhatsAppLlmAgentOptions, WhatsAppToneStyle } from "./whatsapp/llm-turn-handler.ts";
-export { contextoPrecargadoDeEntorno } from "./whatsapp/contexto-precargado.ts";
+export { consultasDeProductoDelMensaje, contextoPrecargadoDeEntorno } from "./whatsapp/contexto-precargado.ts";
 export { hashTelefonoParaLogs } from "./whatsapp/observabilidad-turno.ts";
 export type { EventoObservabilidadWhatsApp, EventoToolWhatsApp, EventoTurnoWhatsApp, ObservabilidadTurno, ResultadoTool, ResultadoTurno } from "./whatsapp/observabilidad-turno.ts";
 
@@ -448,6 +461,8 @@ export { AlertasDuenioNoDisponibleError, AlertasDuenioParametrosError, AlertasDu
 export type { CandidatoSilencio, ResultadoSilencio, UmbralesAlertasDuenio } from "./alertas-duenio/silencio.ts";
 export { avisarPresupuestoIaAlDuenio } from "./alertas-duenio/presupuesto.ts";
 export type { ResultadoAvisoPresupuesto, UmbralPresupuestoIa } from "./alertas-duenio/presupuesto.ts";
+export { calcularPrimerValor } from "./primer-valor.ts";
+export type { EstadoPasoPrimerValor, LecturasPrimerValor, PasoPrimerValor, PasoPrimerValorId, PrimerValor } from "./primer-valor.ts";
 export {
   CATEGORIA_PAQUETES,
   CATEGORIA_SIN_CLASIFICAR,
@@ -464,3 +479,6 @@ export {
   validarImportacionAprobada,
 } from "./importador-menu.ts";
 export type { BorradorMenu, BorradorProducto, DudaImportacion, ProductoAGuardar } from "./importador-menu.ts";
+
+// Clasificador de frases que afirman el registro del pedido (lo usa tambien la cascada de voz: no se dice «quedó registrado» antes de crear_pedido).
+export { afirmaPedidoRegistrado } from "./whatsapp/guards.ts";

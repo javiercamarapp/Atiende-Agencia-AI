@@ -412,8 +412,24 @@ sin esa variable configurada, el cron sigue disparándose pero la ruta responde 
 - [ ] El proyecto de Vercel es **Pro** (los crons de cada 5, 10, 15 y 30 minutos no caben en Hobby; ver la advertencia de abajo).
 - [ ] `CRON_SECRET` = `INTERNAL_SECRET` en el entorno Production. Sin él, cada cron responde 401 y no deja latido.
 - [ ] Vercel → Project → Settings → Cron Jobs lista los 38 crons de `vercel.json`.
-- [ ] Variable de **repositorio** (no secreto) `PROD_BASE_URL` = `https://<dominio de producción>` en GitHub → Settings → Secrets and variables → Actions → Variables. Sin ella `prod-health.yml` no sondea y deja un `::warning::` en cada corrida. Opcional: `PROD_HEALTH_OPEN_ISSUE=true` para que además abra un issue mientras dure la falla.
+- [ ] Variable de **repositorio** (no secreto) `PROD_BASE_URL` = `https://app.useatiende.ai` en GitHub → Settings → Secrets and variables → Actions → Variables. Sin ella `prod-health.yml` **falla en rojo** cada 15 min (antes salía en verde sin sondear) y `smoke-post-deploy.yml` usa `https://app.useatiende.ai` por omisión. Opcional: `PROD_HEALTH_OPEN_ISSUE=true` para que además abra un issue mientras dure la falla (repo público: anuncia la caída).
 - [ ] Al desplegar, `GET /health` anónimo trae `"crons"`: pasa de `sin_latido` a `ok` en cuanto cada cron corre una vez (los de 5 minutos, en minutos). Detalle en [`docs/CRONS.md`](./CRONS.md#cómo-saber-que-corren).
+
+**Observabilidad y alertas: lo que el dueño configura (ninguna se pone desde el repo):**
+
+| Dónde | Nombre | Valor | Sin ella |
+|---|---|---|---|
+| GitHub → Actions → **Variables** | `PROD_BASE_URL` | `https://app.useatiende.ai` | `prod-health.yml` en rojo («producción no se está vigilando») |
+| GitHub → Actions → Variables | `PROD_HEALTH_OPEN_ISSUE` | `true` (opcional) | Solo el rojo del job y el correo de GitHub |
+| Vercel → Production | `SENTRY_DSN` | Sentry → Project Settings → Client Keys | Sin rastreo de errores ni alerta a Sentry |
+| Vercel → Production | `ALERTAS_EMAIL_DESTINATARIOS` | correos de 2 personas, separados por comas (usa `RESEND_API_KEY`) | Canal de correo apagado |
+| Vercel → Production | `ALERTAS_WEBHOOK_URL` + `ALERTAS_WEBHOOK_SECRETO` | receptor `https` + `openssl rand -hex 32` | Canal de webhook apagado |
+| Vercel → Production | `ALERTAS_LIMITE_POR_HORA` | 1–60 (opcional) | 2 por tipo y destino |
+
+El smoke post-deploy (`smoke-post-deploy.yml`) estuvo en rojo desde el 6-oct porque comprobaba la URL **única** del
+despliegue (`*.vercel.app`), que la protección de despliegues de Vercel redirige (302) a `vercel.com/sso-api`. Ahora
+comprueba el alias de producción (`PROD_BASE_URL` o `https://app.useatiende.ai`) y, si vuelve a ver un 302 hacia
+Vercel, lo dice con esas palabras. No hace falta desactivar la protección ni crear un bypass.
 
 **ADVERTENCIA: estos 30 crons requieren Vercel Pro (Hobby: 2 crons diarios; el deploy falla con crons más frecuentes). Sin verificar desde este repo — revisar en el dashboard antes de
 confiar en que estos 29 crons realmente corran:** la documentación pública de
@@ -670,3 +686,31 @@ sale a Vercel y es seguro contra la base sin migrar (rutas con `disponible: fals
    de purga no se agenda (decisión de costo). Ver `docs/PRIVACIDAD-PLATAFORMA.md`.
 6. ARCO (Rn-07): el admin de la gestora registra y atiende solicitudes en `/rentas/<org>/privacidad`; la vista de toda la organización
    está en `/rentas/<org>/privacidad-organizacion`.
+
+## Índices en tablas grandes sin bloquear escrituras (migración 0100, Ola 4 G2)
+
+Migración `packages/db/migrations/0100_indices_tablas_grandes.sql` (espejo `supabase/migrations/20240101000900_0100_indices_tablas_grandes.sql`):
+solo índices (outbox de correo de las 6 verticales, `rentas.mensaje`, `core.authz_audit_log`). Ningún código depende de ellos.
+Política completa y propuesta de retención/particionado: `docs/runbooks/TABLAS-GRANDES.md`.
+
+1. Mergear el código (independiente de la base).
+2. Respaldo lógico previo no es necesario (no hay datos que cambien); sí revisar que no haya un índice INVALID con esos nombres.
+3. En producción, ANTES de `supabase db push`: `psql "$URL" -v ON_ERROR_STOP=1 -f scripts/indices-concurrentes/0100_indices_tablas_grandes.sql`
+   (autocommit, nunca `-1`; `create index concurrently` no bloquea INSERT/UPDATE).
+4. `supabase db push`: con los índices ya creados, la 0100 es un no-op; si encuentra uno INVALID, aborta y dice cuál borrar.
+5. Rollback: `drop index concurrently if exists <esquema>.<nombre>;` por índice (lista en el runbook).
+## ¿La base va por detrás del repo? (migración 0101, Ola 4 G4)
+
+`core.migraciones_aplicadas()` (`packages/db/migrations/0101_migraciones_aplicadas.sql`, espejo
+`supabase/migrations/20240101000901_0101_migraciones_aplicadas.sql`) devuelve, solo a una sesión de sistema, las versiones que
+registró la CLI de Supabase. El **detalle** de `GET /health` (con el secreto interno) las trae en `migraciones`; el /health público no.
+
+- Comprobar a mano tras un deploy: `SMOKE_INTERNAL_SECRET=<secreto interno> npm run smoke:post-deploy -- https://<dominio> --detalle`.
+  La línea `AVISO migraciones` dice cuántas migraciones del repo faltan en la base (`--detalle` las lista; `--estricto` hace que el aviso
+  falle el smoke). Sin la variable, la comprobación queda "sin medir".
+- El workflow `smoke-post-deploy.yml` NO recibe el secreto (sigue sin secretos): ahí la comprobación sale "sin medir". Darle el secreto es
+  decisión de Javier (implica guardar el secreto interno en GitHub Actions; sus logs son públicos, por eso el smoke solo imprime el conteo).
+- Contra la base sin la 0101 el detalle responde `migraciones: { estado: "sin_medir", motivo: "funcion_no_migrada" }` (nunca 500).
+
+Orden: (1) mergear el código; (2) `supabase db push` (aplica la 0101; respaldo no necesario: solo crea una función); (3) correr el smoke
+con el secreto. Rollback: `drop function if exists core.migraciones_aplicadas();`.

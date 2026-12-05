@@ -62,7 +62,7 @@ Logs solo con `eventoSinPII` (lista cerrada de campos; la llamada se correlacion
 | `GEMINI_BACKEND`, `VERTEX_PROJECT`, `VERTEX_LOCATION`, `VERTEX_SERVICE_ACCOUNT_JSON` | no | `GEMINI_BACKEND=vertex` mueve el escalón 1 a Vertex AI (cuenta de servicio; sin verificar; **no activar** hasta ~10 restaurantes) |
 | `VOICE_DNIS_MAP` | sí | JSON `{ "<número>": { "orgSlug", "organizationId", "propertyId", "branchSlug", "secretoEnv", "topeMensualUsd"?, "modoEntrada"?, "numerosSucursal"? } }` (`numerosSucursal`: líneas de la sucursal que desvían al puente). `secretoEnv` **nombra** la variable que trae el secreto de la sucursal (nunca va en el JSON) |
 | `<secretoEnv>` | sí, una por sucursal | Secreto de la sucursal (`POST /v1/restaurantes/:propertyId/admin/config/sucursales/:branchId/voz/secreto`, se muestra una vez) |
-| `VOICE_TOPE_MENSUAL_USD` | no | Tope de gasto de voz **de plataforma** por organización y mes. Sin valor no hay tope. Un `topeMensualUsd` en la tabla DNIS lo sobreescribe por organización |
+| `VOICE_TOPE_MENSUAL_USD` | no | Tope de gasto de voz **de plataforma** por organización y mes. **Sin valor (o `sin_tope`) = sin tope**: ninguna llamada se corta por gasto y `/salud` lo muestra en `avisos` (decisión de Omar, Ola 4 H4). Para poner un tope: un número en USD (p. ej. `100`). Un `topeMensualUsd` en la tabla DNIS lo sobreescribe por organización |
 | `VOICE_ROOM_PREFIX` | no | Prefijo de las salas SIP (por defecto `llamada-`) |
 | `VOICE_ASSETS_DIR` | no | Carpeta de los pregrabados (por defecto `assets/`) |
 | `PORT` | no | Puerto de `/salud` (por defecto 8080) |
@@ -129,6 +129,6 @@ node scripts/verify-real-postgres-ci/run-gate.mjs scripts/verify-restaurantes-vo
 - Latencia **por llamada** (p50/p95 de una conversación) solo queda en el log y como eventos ligados a la conversación; la vista por llamada en Conversaciones es el
   siguiente paso. El KPI por día sí está en el panel.
 - El costo del escalón de Gemini sale de `usageMetadata` (real, `costo_estimado = false`); su forma (por turno o acumulada) está **sin verificar** y se concilia contra la primera factura (`docs/VOZ-ACTIVACION.md`, sección 6).
-- El turno del cliente (`x-atiende-call-turn`) no se reenvía a la API: la defensa «no confirmar en el mismo turno que se cotiza» no actúa en telefonía (hallazgo; activarlo exige una llamada real).
+- El turno del cliente (`x-atiende-call-turn`) **sí se reenvía** a la API en cada herramienta (cascada y Gemini Live): lo fija el controlador de la llamada (contador monótono de hablas inteligibles del cliente; el modelo no lo elige) y lo pone `transporteHttp`. Así el servidor rechaza `confirmar_resumen` en el mismo turno en que se cotizó (`confirmacion_mismo_turno`) y lo acepta en uno posterior; sin la cabecera (WhatsApp, workers anteriores) no cambia nada. **Sin verificar en llamada real**: si la transcripción del cliente llega a la sesión DESPUÉS de la herramienta, esa confirmación se rechaza por «mismo turno» (falla segura: el modelo vuelve a preguntar y la siguiente llega con el turno ya contado); conviene medirlo en la primera llamada real.
 - No se detecta ruido ni «no entendido» desde el audio (la máquina los admite, pero nadie los emite todavía); el silencio, el reloj, el barge-in y el DTMF sí.
 - WhatsApp Calling API como segundo canal de voz: idea de los informes 13/18, **no se construyó**.

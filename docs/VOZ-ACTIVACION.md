@@ -45,7 +45,7 @@ Los comandos que escriben secretos los corres TÚ en tu terminal (anteponiendo `
 | 10 | `VOICE_DNIS_MAP` | Tú lo armas (sección 3, paso 5) | Fly (script) | `export VOICE_DNIS_MAP='{...}'` |
 | 11 | `FLY_API_TOKEN` | Cuenta de Fly: `fly auth token` | Solo tu shell | `! fly auth login` y `export FLY_API_TOKEN=$(fly auth token)` |
 | 12 | `VOICE_REQUIRE_CALL_TOKEN=true` | No es una llave: cierra el camino heredado | Vercel (API) | `! vercel env add VOICE_REQUIRE_CALL_TOKEN production` (valor `true`; **después** de la llamada de prueba del paso 8) |
-| 13 | `VOICE_TOPE_MENSUAL_USD` (y `topeMensualUsd` por organización) | Decisión tuya (sección 6) | Fly (script) / `VOICE_DNIS_MAP` | `export VOICE_TOPE_MENSUAL_USD=100` |
+| 13 | `VOICE_TOPE_MENSUAL_USD` (y `topeMensualUsd` por organización) | Decisión tuya (sección 6); sin valor no hay tope (el worker lo avisa en `/salud`); para poner uno: `export VOICE_TOPE_MENSUAL_USD=100` | Fly (script) / `VOICE_DNIS_MAP` | `export VOICE_TOPE_MENSUAL_USD=100` |
 
 Variables opcionales del worker (todas con un valor por omisión razonable): `VOICE_COSTO_MAX_LLAMADA_USD` (tope por llamada, por omisión **US$0.50**),
 `VOICE_VAD_SILENCIO_MS` y `VOICE_VAD_SENSIBILIDAD_FIN` (`alta|baja|omitir`; por omisión 500 ms y `alta`), `GEMINI_BACKEND=vertex` con `VERTEX_PROJECT`, `VERTEX_LOCATION` y
@@ -153,5 +153,5 @@ desarrolladores de Meta todavía dice que son gratis (contradicción sin resolve
 - Latencia: hoy p50 1.74 s / p95 3.43 s medidos **por texto**; el objetivo (p50 < 0.8 s) solo se mide con audio real de punta a punta. Lo que sí se redujo está en el PR (arranque de la llamada, lecturas en paralelo, VAD).
 - El caller ID y los encabezados `Diversion`/`History-Info` desde la red mexicana, los códigos y costos de desvío de cada compañía, la disponibilidad de números 999 en Twilio.
 - El binario nativo de LiveKit dentro de la imagen de Linux, el adaptador de LiveKit contra un servidor real y el adaptador de Vertex AI.
-- El turno del cliente (`x-atiende-call-turn`) **no se reenvía** a la API desde el worker (comportamiento heredado): la defensa «no confirmar en el mismo turno que se cotiza» no actúa en telefonía. Activarlo exige comprobar con una
+- El turno del cliente (`x-atiende-call-turn`) **sí se reenvía** a la API en cada herramienta (cascada y Gemini Live): lo fija el controlador de la llamada (contador monótono de hablas inteligibles del cliente; el modelo no lo elige) y lo pone `transporteHttp`. Así el servidor rechaza `confirmar_resumen` en el mismo turno en que se cotizó (`confirmacion_mismo_turno`) y lo acepta en uno posterior; sin la cabecera (WhatsApp, workers anteriores) no cambia nada. **Sin verificar en llamada real**: si la transcripción del cliente llega a la sesión DESPUÉS de la herramienta, esa confirmación se rechaza por «mismo turno» (falla segura: el modelo vuelve a preguntar y la siguiente llega con el turno ya contado); conviene medirlo en la primera llamada real.
   llamada real que la transcripción de entrada de Gemini llega antes de la herramienta.
