@@ -20,6 +20,7 @@
     "./i18n/comun": "./src/i18n/mensajes/comun.ts",
     "./i18n/restaurantes/*": "./src/i18n/mensajes/restaurantes/*.ts",
     "./i18n/waMeta": "./src/i18n/mensajes/waMeta.ts",
+    "./i18n/consumo": "./src/i18n/mensajes/consumo.ts",
     "./i18n/superadmin/*": "./src/i18n/mensajes/superadmin/*.ts",
     "./i18n/citas/*": "./src/i18n/mensajes/citas/*.ts",
     "./i18n/hoteles/*": "./src/i18n/mensajes/hoteles/*.ts",

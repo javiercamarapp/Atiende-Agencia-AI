@@ -5,6 +5,7 @@
 import type { ModulosTraducidos } from "../index.ts";
 import { comunEn } from "./comun.ts";
 import { consolaEn } from "./consola.ts";
+import { consumoEn } from "./consumo.ts";
 import { datosEn } from "./datos.ts";
 import { generalEn } from "./general.ts";
 import { navEn } from "./nav.ts";
@@ -30,6 +31,7 @@ export const MODULOS_EN = {
   notif: notifEn,
   datos: datosEn,
   waMeta: waMetaEn,
+  consumo: consumoEn,
   ...MODULOS_EN_RESTAURANTES,
   ...MODULOS_EN_RENTAS,
   ...MODULOS_EN_LICITACIONES,
