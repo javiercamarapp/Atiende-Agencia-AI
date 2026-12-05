@@ -38,6 +38,8 @@ export interface DepsPlataformaVoz extends CredencialesVoz {
   readonly dosNiveles?: boolean;
   /** Ver `CascadaV2Opciones.confirmacionAntesDeCrear` (restaurantes: confirmar_resumen / crear_pedido). */
   readonly confirmacionAntesDeCrear?: ReglaConfirmacion;
+  /** Ver `CascadaV2Opciones.cierreServidor`: `false` apaga el cierre del pedido por el servidor; sin valor rige `config.cascadaV2.cierreServidor.habilitado`. */
+  readonly cierreServidor?: boolean;
   /** Ver `CascadaV2Opciones.omitirAcuse`: guardia de riesgo de la vertical (sin acuse en ese turno). */
   readonly omitirAcuse?: (texto: string) => boolean;
   readonly crearSocketDeepgram?: CrearSocketDeepgram;
@@ -124,6 +126,7 @@ export function crearEscalonesPlataforma(deps: DepsPlataformaVoz): EscalonLlamad
         ...(deps.crearSocketDeepgram ? { crearSocket: deps.crearSocketDeepgram } : {}),
         ...(deps.herramientasEnParalelo ? { herramientasEnParalelo: deps.herramientasEnParalelo } : {}),
         ...(deps.confirmacionAntesDeCrear ? { confirmacionAntesDeCrear: deps.confirmacionAntesDeCrear } : {}),
+        ...(deps.cierreServidor !== undefined ? { cierreServidor: deps.cierreServidor } : {}),
         ...(deps.omitirAcuse ? { omitirAcuse: deps.omitirAcuse } : {}),
         ...(deps.log ? { log: deps.log } : {}),
       })

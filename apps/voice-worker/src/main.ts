@@ -44,7 +44,7 @@ async function main(): Promise<void> {
         pregrabados: pregrabados.audios,
         api,
         log: sumidero,
-        crearEscalera: () => crearEscaleraPlataforma({ geminiApiKey: config.geminiApiKey, openrouterApiKey: config.openrouterApiKey, deepgramApiKey: config.deepgramApiKey, elevenlabsApiKey: config.elevenlabsApiKey, ...(config.escalera ? { config: { ...VOZ_PLATAFORMA, escalera: config.escalera } } : {}), dosNiveles: config.cerebroDosNiveles, cascadaV2Habilitada: config.cascadaV2Habilitada, confirmacionAntesDeCrear: CONFIRMACION_VOZ_PM, omitirAcuse: OMITIR_ACUSE_VOZ_PM, llm, llmV2, log: sumidero, herramientasEnParalelo: HERRAMIENTAS_VOZ_SOLO_LECTURA, ...(Object.keys(config.vad).length > 0 ? { vad: config.vad } : {}), ...(vertex ? { vertex } : {}) }, OPCIONES_ESCALERA_PM),
+        crearEscalera: () => crearEscaleraPlataforma({ geminiApiKey: config.geminiApiKey, openrouterApiKey: config.openrouterApiKey, deepgramApiKey: config.deepgramApiKey, elevenlabsApiKey: config.elevenlabsApiKey, ...(config.escalera ? { config: { ...VOZ_PLATAFORMA, escalera: config.escalera } } : {}), dosNiveles: config.cerebroDosNiveles, cierreServidor: config.cierreServidor, cascadaV2Habilitada: config.cascadaV2Habilitada, confirmacionAntesDeCrear: CONFIRMACION_VOZ_PM, omitirAcuse: OMITIR_ACUSE_VOZ_PM, llm, llmV2, log: sumidero, herramientasEnParalelo: HERRAMIENTAS_VOZ_SOLO_LECTURA, ...(Object.keys(config.vad).length > 0 ? { vad: config.vad } : {}), ...(vertex ? { vertex } : {}) }, OPCIONES_ESCALERA_PM),
         ...(config.costoMaxLlamadaMicroUsd !== null ? { limites: { ...LIMITES_VOZ_PM, costoMaxMicroUsd: config.costoMaxLlamadaMicroUsd } } : {}),
       },
     });

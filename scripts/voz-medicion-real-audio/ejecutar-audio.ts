@@ -34,7 +34,9 @@ const { extraerTelefonoSipFrom } = await import(`${P}/voice-core/src/llamada/sip
 const { crearProveedorCascadaV2, crearSttDeepgram, crearTtsDeepgram, resolverVozAura2, crearSttElevenLabs, crearTtsElevenLabs, sttConRespaldo, ttsConRespaldo } = await import(`${P}/voice-core/src/llamada/cascada-v2/index.ts`);
 const { VOZ_PLATAFORMA } = await import(`${P}/voice-core/src/config-plataforma.ts`);
 const { crearPuertoLlmVozV2 } = await import(`${P}/../apps/voice-worker/src/llm-openrouter.ts`);
-const { REGISTRO_TOOLS_PM, HERRAMIENTAS_VOZ_SOLO_LECTURA } = await import(`${P}/domain-restaurantes/src/voz/llamada/ejecutor-tools.ts`);
+const { REGISTRO_TOOLS_PM, REGISTRO_TOOLS_PM_CIERRE_SERVIDOR, HERRAMIENTAS_VOZ_SOLO_LECTURA } = await import(`${P}/domain-restaurantes/src/voz/llamada/ejecutor-tools.ts`);
+/** Misma bandera que el worker (`VOZ_CIERRE_SERVIDOR`): encendida por omision. */
+const CIERRE_SERVIDOR = !["0", "false", "no", "off"].includes((process.env.VOZ_CIERRE_SERVIDOR ?? "").trim().toLowerCase());
 const { REGLAS_CIERRE_PM } = await import(`${P}/domain-restaurantes/src/voz/llamada/maquina.ts`);
 const { VOICE_TOOL_HTTP_PATHS } = await import(`${P}/domain-restaurantes/src/agent-tools/registry.ts`);
 const { canonicalizeMexicanPhone } = await import(`${P}/domain-restaurantes/src/phone.ts`);
@@ -151,6 +153,8 @@ async function correrLlamada(e: Escenario, phone: string, instruccion: string, v
   const v2log: { evento: string; campos: any }[] = [];
   const base = crearProveedorCascadaV2({
     deepgramApiKey: null, ...(STACK === "elevenlabs" ? { elevenlabsApiKey: llaveEl } : {}), llm: llmPuerto,
+    // Cierre del pedido por el servidor (lo que el worker trae encendido; VOZ_CIERRE_SERVIDOR=0 mide el camino anterior).
+    cierreServidor: CIERRE_SERVIDOR,
     // Cerebro de dos niveles de PM (lo que el worker enciende con VOZ_CEREBRO_DOS_NIVELES=1); VOZA_DOS_NIVELES=0 mide el cerebro por omision.
     ...(process.env.VOZA_DOS_NIVELES !== "0" ? { modeloLlm: VOZ_PLATAFORMA.cascadaV2.llm.dosNiveles.modelo, modeloRapido: VOZ_PLATAFORMA.cascadaV2.llm.dosNiveles.modeloRapido, plazoLlm: { plazoMs: VOZ_PLATAFORMA.cascadaV2.llm.dosNiveles.plazoPrimerTokenMs, modeloRespaldo: VOZ_PLATAFORMA.cascadaV2.llm.dosNiveles.modeloRespaldo } } : {}),
     ...(process.env.VOZ_MODELO ? { modeloLlm: MODELO } : {}), stt: envolverStt(sttReal, S, () => performance.now()) as never, tts: envolverTts(ttsReal, S, () => performance.now(), (n) => dg.tts(n)) as never, herramientasEnParalelo: HERRAMIENTAS_VOZ_SOLO_LECTURA,
@@ -172,7 +176,7 @@ async function correrLlamada(e: Escenario, phone: string, instruccion: string, v
     callId, reglas: REGLAS_CIERRE_PM,
     construirEscalacion: (motivo: string, resumen: string) => ({ nombre: "escalar_a_humano", args: { customer_name: "Cliente", motivo, resumen } }),
     propertyId: mundo.propertyId, organizationId: mundo.organizationId,
-    abrirSesion, ejecutor: crearEjecutorTools({ registro: REGISTRO_TOOLS_PM, transporte: transporte as never, timeoutMs: limites.toolTimeoutMs }),
+    abrirSesion, ejecutor: crearEjecutorTools({ registro: CIERRE_SERVIDOR ? REGISTRO_TOOLS_PM_CIERRE_SERVIDOR : REGISTRO_TOOLS_PM, transporte: transporte as never, timeoutMs: limites.toolTimeoutMs }),
     instruccion, voiceId, limites, reproducir: (m: any) => void pregrabados.push(m), cortarAudio: () => undefined, log: (l: any) => void logs.push(l), kpi: (k: any) => void kpi.push(k), dormir: async () => undefined, trazarTool: (t: any) => void tools.push(t),
   });
   void extraerTelefonoSipFrom; void canonicalizeMexicanPhone;
