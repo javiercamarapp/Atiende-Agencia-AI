@@ -272,7 +272,9 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await mock.limpiarRegistro();
     await main(page).getByRole("button", { name: "Actualizar" }).click();
     await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "/onboarding" })).length).toBe(1);
-    await main(page).getByRole("link", { name: "Ir a la pantalla" }).first().click();
+    // ds3 (por omision): el checklist es el patron /setup de la guia (#747, `PrimerosPasos` de @atiende/ui) y el enlace de cada punto
+    // pendiente dice «Ir a hacerlo»; «Ir a la pantalla» era el de la lista del diseno legado. El primero pendiente es el de WhatsApp.
+    await main(page).getByRole("link", { name: "Ir a hacerlo" }).first().click();
     await expect(page).toHaveURL(/\/configuracion$/);
     vigilante.verificar();
   });
