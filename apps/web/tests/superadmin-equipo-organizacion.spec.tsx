@@ -28,7 +28,7 @@ const CON_EQUIPO = {
   ],
   sucursales: SUCURSALES,
 };
-const RESULTADO = { invitacion: { id: "i9", correo: "d***@lostaquitos.mx", verticalRole: "owner", venceEn: "2026-10-11T16:00:00.000Z" }, inviteToken: "tok-secreto", acceptUrl: "https://app.test/aceptar-invitacion?token=tok-secreto", correoEncolado: true };
+const RESULTADO = { invitacion: { id: "i9", correo: "d***@lostaquitos.mx", verticalRole: "owner", venceEn: "2026-10-11T16:00:00.000Z" }, correoEncolado: true };
 
 const json = (body: unknown, status = 200) => ({ ok: status >= 200 && status < 300, status, json: async () => body, clone() { return this; } }) as unknown as Response;
 async function esperar(): Promise<void> {
@@ -105,7 +105,7 @@ describe("EquipoOrganizacion", () => {
     expect(mutaciones()).toHaveLength(0);
   });
 
-  it("Invitar con datos validos: POST real con rol, sucursales y motivo; muestra el enlace una sola vez y recarga la lista", async () => {
+  it("Invitar con datos validos: POST real con rol, sucursales y motivo; avisa que el correo quedo encolado (sin enlace ni token en pantalla) y recarga la lista", async () => {
     let n = 0;
     stub(
       () => json(++n === 1 ? VACIO : CON_EQUIPO),
@@ -128,13 +128,15 @@ describe("EquipoOrganizacion", () => {
     const post = mutaciones()[0]!;
     expect(post[0]).toBe(BASE);
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ email: "dueno@lostaquitos.mx", verticalRole: "staff", propertyIds: [SUC_1], motivo: MOTIVO });
-    const aviso = rendered.container.querySelector('[data-testid="enlace-activacion"]')!;
-    expect((aviso.querySelector("input") as HTMLInputElement).value).toBe(RESULTADO.acceptUrl);
-    expect(aviso.textContent).toContain("una sola vez");
+    const aviso = rendered.container.querySelector('[data-testid="invitacion-enviada"]')!;
+    expect(aviso.querySelector("input")).toBeNull();
+    expect(aviso.textContent).toContain("d***@lostaquitos.mx");
     expect(aviso.textContent).toContain("encolado");
+    expect(aviso.textContent).not.toContain("token");
+    expect(boton(aviso, "Copiar")).toBeUndefined();
     expect(rendered.container.textContent).toContain("Miembros · 1");
     click(boton(aviso, "Listo"));
-    expect(rendered.container.querySelector('[data-testid="enlace-activacion"]')).toBeNull();
+    expect(rendered.container.querySelector('[data-testid="invitacion-enviada"]')).toBeNull();
   });
 
   it("sin sucursales marcadas no se manda propertyIds (acceso a todas)", async () => {
@@ -183,7 +185,7 @@ describe("EquipoOrganizacion", () => {
     await submitForm(d.querySelector("form")!);
     await esperar();
     expect(dialogo().querySelector('[role="alert"]')?.textContent).toContain("ya es miembro");
-    expect(rendered.container.querySelector('[data-testid="enlace-activacion"]')).toBeNull();
+    expect(rendered.container.querySelector('[data-testid="invitacion-enviada"]')).toBeNull();
   });
 
   it("el servidor pide confirmar segundo owner (409 segundo_owner_requiere_confirmacion): aparece la casilla", async () => {
@@ -201,7 +203,7 @@ describe("EquipoOrganizacion", () => {
     expect(dialogo().textContent).toContain("Confirmo invitar a un segundo owner");
   });
 
-  it("Reenviar: Cancelar no llama; con motivo hace POST .../reenviar y muestra el enlace nuevo", async () => {
+  it("Reenviar: Cancelar no llama; con motivo hace POST .../reenviar y avisa del correo nuevo", async () => {
     stub(() => json(CON_EQUIPO), (url, init) => (url === `${BASE}/i1/reenviar` && init?.method === "POST" ? json(RESULTADO) : undefined));
     rendered = render();
     await esperar();
@@ -222,7 +224,22 @@ describe("EquipoOrganizacion", () => {
     await esperar();
     expect(mutaciones()).toHaveLength(1);
     expect(JSON.parse(String((mutaciones()[0]![1] as RequestInit).body))).toEqual({ motivo: MOTIVO });
-    expect(rendered.container.querySelector('[data-testid="enlace-activacion"]')).not.toBeNull();
+    expect(rendered.container.querySelector('[data-testid="invitacion-enviada"]')).not.toBeNull();
+  });
+
+  it("si el correo NO pudo encolarse lo dice con claridad y pide reenviar (no hay enlace que copiar)", async () => {
+    stub(() => json(CON_EQUIPO), (url, init) => (url === `${BASE}/i1/reenviar` && init?.method === "POST" ? json({ ...RESULTADO, correoEncolado: false }) : undefined));
+    rendered = render();
+    await esperar();
+    click(boton(rendered.container.querySelector('[data-invitacion="i1"]')!, "Reenviar"));
+    await esperar();
+    changeValue(confirm().querySelector("textarea")!, MOTIVO);
+    click([...confirm().querySelectorAll("button")].find((b) => b.textContent === "Reenviar")!);
+    await esperar();
+    const aviso = rendered.container.querySelector('[data-testid="invitacion-enviada"]')!;
+    expect(aviso.textContent).toContain("no pudo encolarse");
+    expect(aviso.textContent).toContain("Reenviar");
+    expect(aviso.querySelector("input")).toBeNull();
   });
 
   it("Revocar: pide motivo y hace DELETE de esa invitacion; Cancelar no llama", async () => {

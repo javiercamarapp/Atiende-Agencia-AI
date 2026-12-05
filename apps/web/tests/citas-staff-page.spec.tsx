@@ -53,7 +53,7 @@ function stubFetch(handlers: Handlers) {
     }
     if (method === "POST" && url === "https://api.test/v1/citas/properties/prop-1/admin/staff/invitaciones") {
       const input = JSON.parse(init!.body as string) as { email: string; verticalRole: string };
-      const created: CreatedStaffInvite = { id: "inv-nuevo", email: input.email, verticalRole: input.verticalRole as StaffInvite["verticalRole"], propertyIds: null, status: "pending", expiresAt: "2026-09-26T00:00:00.000Z", createdAt: "2026-09-19T00:00:00.000Z", inviteToken: "TOKEN-SECRETO-123" };
+      const created: CreatedStaffInvite = { id: "inv-nuevo", email: input.email, verticalRole: input.verticalRole as StaffInvite["verticalRole"], propertyIds: null, status: "pending", expiresAt: "2026-09-26T00:00:00.000Z", createdAt: "2026-09-19T00:00:00.000Z", correoEncolado: true };
       return jsonResponse(created);
     }
     if (method === "DELETE" && url === "https://api.test/v1/citas/properties/prop-1/admin/staff/invitaciones/inv-1") {
@@ -130,7 +130,7 @@ describe("StaffPage (citas)", () => {
     expect(text).toContain("ana@example.com");
   });
 
-  it("invitar staff nuevo: POST .../invitaciones con email en minúsculas y rol real, muestra el token una sola vez y recarga", async () => {
+  it("invitar staff nuevo: POST .../invitaciones con email en minúsculas y rol real, avisa que se envió por correo (sin token en pantalla) y recarga", async () => {
     let invitesActuales = [INVITE_PENDIENTE];
     stubFetch({ invites: () => invitesActuales });
     rendered = renderPage("owner");
@@ -147,7 +147,8 @@ describe("StaffPage (citas)", () => {
     const call = fetchMock.mock.calls.find(([url, init]) => url === "https://api.test/v1/citas/properties/prop-1/admin/staff/invitaciones" && init?.method === "POST");
     expect(call).toBeDefined();
     expect(JSON.parse(call![1].body as string)).toEqual({ email: "nuevostaff@example.com", verticalRole: "admin" });
-    expect(rendered.container.textContent).toContain("TOKEN-SECRETO-123");
+    expect(rendered.container.textContent).toContain("Le enviamos un correo");
+    expect(rendered.container.textContent).not.toContain("token");
     expect(rendered.container.textContent).toContain("nuevostaff@example.com");
   });
 
