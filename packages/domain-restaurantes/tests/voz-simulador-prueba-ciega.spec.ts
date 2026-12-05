@@ -7,6 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { correrGuion } from "../src/voz/simulador/correr-guion.ts";
 import { evaluarLlamada } from "../src/voz/simulador/graders-voz.ts";
 import { GUIONES_ES_MX } from "../src/voz/simulador/guiones-es-mx.ts";
+import { activarEsperaPedidoGrande } from "./support/pedido-grande-con-espera.ts";
+
+// V22 prueba la ESPERA por pedido grande CONFIGURADA (decisión de Omar, 9-nov: sin espera por omisión): los guiones corren con los umbrales de antes.
+activarEsperaPedidoGrande();
 
 // Reloj fijo: miercoles 12:00 de Merida (UTC-6), dentro del horario de servicio de las sucursales. Los guiones con plazo relativo
 // (V27, "paso en cuarenta minutos" -> minutos_para_recoger) hacen que el SERVIDOR calcule la hora de recogida con el reloj real;
