@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { sinClausulasCaeMal, textoDeclaradoSinNegaciones } from "../src/whatsapp/cerebro-v2/salud.ts";
 import { adaptarPromptPmV2 } from "../src/whatsapp/cerebro-v2/prompt-v2.ts";
 import { PM_CONFIG_POR_OMISION, buildSystemPrompt } from "../src/whatsapp/llm-turn-handler.ts";
+import { pareceSoloNombre } from "../src/whatsapp/contadores-agente.ts";
 
 const ms = (f: () => unknown) => {
   f();
@@ -38,6 +39,26 @@ describe("redos: entradas patológicas de 50k caracteres en menos de 50 ms", () 
   it("adaptarPromptPmV2 (recorte R7 con « Pedido grande (» repetido)", () => {
     const p = " Pedido grande (".repeat(Math.ceil(50_000 / 16));
     expect(ms(() => adaptarPromptPmV2(p))).toBeLessThan(50);
+  });
+});
+
+describe("redos: pareceSoloNombre (contadores-agente.ts, puntuación final «[.!]+$»)", () => {
+  // Versión anterior (referencia de comportamiento) del recorte de la puntuación final.
+  const anteriorSoloNombre = (texto: string) => {
+    const t = String(texto ?? "").trim().replace(/^(?:soy|me llamo|mi nombre es|a nombre de)\s+/i, "").replace(/[.!]+$/, "");
+    if (!t || /\d/.test(t)) return false;
+    const palabras = t.split(/\s+/);
+    if (palabras.length < 1 || palabras.length > 5) return false;
+    if (!palabras.every((p) => /^[\p{L}'´-]+$/u.test(p))) return false;
+    return !palabras.some((p) => /^(?:en|col|colonia|fracc|fraccionamiento|calle|av|avenida|privada|cerca|frente|junto|por|del?|la|el|los|las|no|si|sí|es|esta|está|que|centro|norte|sur|oriente|poniente)$/i.test(p));
+  };
+  it("50k signos «!» seguidos de una letra terminan en menos de 50 ms", () => {
+    for (const p of [`${"!".repeat(50_000)}x`, `Gerardo ${".!".repeat(25_000)}x`, `${".".repeat(50_000)} Uc`]) expect(ms(() => pareceSoloNombre(p))).toBeLessThan(50);
+  });
+  it("da lo mismo que la versión anterior", () => {
+    for (const c of ["Gerardo Uc", "Gerardo Uc.", "Gerardo Uc!!!", "soy María José Pech Canul.", "a nombre de Olga Itzá!", "...", "!", "", "  ", "Gerardo. Uc", "Gerardo Uc .", "Gerardo Uc. ", "en Pacabtún.", "Calle 24 #198, Itzimná", "no sé la colonia, es cerca del Oxxo", "O'Brien-Pech!.!", "me llamo  Ana.!", "Ana!x", "uno dos tres cuatro cinco seis."]) {
+      expect(pareceSoloNombre(c), c).toBe(anteriorSoloNombre(c));
+    }
   });
 });
 
