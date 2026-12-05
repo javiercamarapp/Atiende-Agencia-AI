@@ -28,3 +28,17 @@ describe("conDisculpaPorQueja", () => {
     expect(conDisculpaPorQueja("Sorry about that, I notified the branch.", "queja", true)).toBe("Sorry about that, I notified the branch.");
   });
 });
+
+describe("turno de WhatsApp que pasa una queja a la sucursal", () => {
+  it("con cerebro v2 la respuesta empieza con la disculpa aunque el modelo no la escriba", async () => {
+    const { nuevoViaje } = await import("./qa-viaje/arnes-viaje.ts");
+    const v = await nuevoViaje({ cerebroV2: true });
+    v.guion([
+      { tools: [{ name: "escalar_a_humano", args: { customer_name: "Ana", motivo: "queja", resumen: "El pedido aparece como entregado y la clienta dice que no llegó." } }] },
+      { texto: "Ana, ya avisé a la sucursal para que revisen la entrega. Le responderán en cuanto puedan." },
+    ]);
+    const r = await v.escribe("oiga, en la app sale que ya me entregaron y aquí no ha venido nadie");
+    expect(v.callbacks.some((c) => String(c.reason).includes("queja"))).toBe(true);
+    expect(r.reply).toMatch(/Lamento mucho lo ocurrido\. Ana, ya avisé a la sucursal/);
+  });
+});
