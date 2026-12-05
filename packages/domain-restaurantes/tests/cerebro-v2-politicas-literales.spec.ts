@@ -18,6 +18,16 @@ describe("PM_POLICY_RULES_V2 con las reglas del suelto", () => {
     expect(regla("Horarios")).toMatch(/PROGRAMADO/);
     expect(regla("Horarios")).toMatch(/cuándo abre mañana/);
   });
+  it("pedido grande (decisión de Omar, 9-nov): sin límite, entra a cocina y la sucursal solo recibe un aviso; nunca «la sucursal lo confirma» por omisión", () => {
+    const r = regla("Pedido grande");
+    expect(r).toMatch(/no hay límite/);
+    expect(r).toMatch(/como cualquier pedido/);
+    expect(r).toMatch(/solo recibe un aviso/);
+    expect(r).toMatch(/No diga que la sucursal lo tiene que confirmar ni aprobar/);
+    expect(r).not.toMatch(/avise antes del pago que la sucursal lo confirma/);
+    // La espera sigue existiendo solo si alguien configura un umbral: ahí manda lo que devuelva crear_pedido.
+    expect(r).toMatch(/por_aprobar/);
+  });
   it("reglas duras: alcohol solo recoger, mínimo $200, 8 km", () => {
     expect(regla("Reglas duras")).toMatch(/alcohol no \(solo recoger\)/);
     expect(regla("Reglas duras")).toMatch(/\$200/);
