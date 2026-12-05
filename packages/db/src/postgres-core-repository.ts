@@ -781,6 +781,20 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
     await this.db.query(`select core.link_google_identity($1, $2, $3);`, [input.staffId, input.sub, input.email]);
   }
 
+  // Migración 0111. Con SAVEPOINT: contra la base sin migrar (42883) devuelve `false` sin dejar abortada la transacción
+  // de quien llama (la ruta sigue por el camino anterior). Cualquier otro error se propaga.
+  async reiniciarCuentaAutoservicioSinVerificar(staffId: string): Promise<boolean> {
+    return runWithSavepointFallback({
+      session: this.db,
+      primary: async () => {
+        const { rows } = await this.db.query<{ reiniciada: boolean }>(`select core.reset_unverified_self_registered_staff($1) as reiniciada;`, [staffId]);
+        return rows[0]?.reiniciada === true;
+      },
+      isRecoverable: isUndefinedFunctionError,
+      fallback: async () => false,
+    });
+  }
+
   async createMagicLinkToken(input: { readonly staffId: string; readonly tokenHash: string; readonly expiresAt: string }): Promise<void> {
     await this.db.query(`select core.create_magic_link_token($1, $2, $3);`, [input.staffId, input.tokenHash, input.expiresAt]);
   }

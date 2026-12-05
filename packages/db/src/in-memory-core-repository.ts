@@ -408,7 +408,14 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
     }
 
     let staff = await this.findStaffByEmail(invite.email);
-    const userCreated = !staff;
+    let userCreated = !staff;
+    // Paridad con la migración 0111: una cuenta autoservicio sin verificar toma las credenciales de esta aceptación.
+    if (staff && staff.createdVia === "registro_autoservicio" && !staff.emailVerifiedAt) {
+      staff = { ...staff, fullName: input.fullName, passwordHash: input.passwordHash, emailVerifiedAt: new Date().toISOString() };
+      this.staffById.set(staff.id, staff);
+      this.revokeSessionsAtSecond(staff.id);
+      userCreated = true;
+    }
     if (!staff) {
       staff = {
         id: randomUUID(),
@@ -488,6 +495,15 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
     if (existingStaffId && existingStaffId !== input.staffId) return; // mismo criterio no-op que el `on conflict ... where` de Postgres.
     if (!existingStaffId) this.googleIdentities.push({ id: randomUUID(), staffId: input.staffId, sub: input.sub, email: input.email, linkedAt: new Date().toISOString() });
     this.staffIdByGoogleSub.set(input.sub, input.staffId);
+  }
+
+  /** Paridad en memoria de `core.reset_unverified_self_registered_staff` (migración 0111). */
+  async reiniciarCuentaAutoservicioSinVerificar(staffId: string): Promise<boolean> {
+    const staff = this.staffById.get(staffId);
+    if (!staff || staff.createdVia !== "registro_autoservicio" || staff.emailVerifiedAt) return false;
+    this.staffById.set(staffId, { ...staff, passwordHash: null, emailVerifiedAt: new Date().toISOString() });
+    this.revokeSessionsAtSecond(staffId);
+    return true;
   }
 
   /** Paridad en memoria de `core.list_google_identities` (sin `sub`). */
