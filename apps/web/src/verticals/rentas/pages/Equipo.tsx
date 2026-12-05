@@ -9,7 +9,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Info, UserPlus } from "lucide-react";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, NativeSelect, PageContainer, StatusBadge, statusTone, useConfirm } from "@atiende/ui";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, NativeSelect, PageContainer, StatusBadge, statusTone, useConfirm, useT } from "@atiende/ui";
+import { comun } from "@atiende/ui/i18n/comun";
 import type { StatusTone } from "@atiende/ui";
 import { createStaffInvite, fetchOrgMembers, fetchStaffInvites, removeStaffMember, revokeStaffInvite, STAFF_ROLE_LABELS, STAFF_ROLE_OPTIONS, updateStaffRole } from "../lib/staff-client.ts";
 import type { CreatedStaffInvite, OrgMember, StaffInvite, StaffVerticalRole } from "../lib/staff-client.ts";
@@ -41,6 +42,7 @@ export function EquipoPage({ apiBaseUrl, token, propertyId, orgSlug, session }: 
   const [verticalRole, setVerticalRole] = useState<StaffVerticalRole>("limpieza");
   const [creating, setCreating] = useState(false);
   const [lastCreated, setLastCreated] = useState<CreatedStaffInvite | null>(null);
+  const tInv = useT(comun);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [savingRoleId, setSavingRoleId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -183,9 +185,7 @@ export function EquipoPage({ apiBaseUrl, token, propertyId, orgSlug, session }: 
                   Invitación creada para {lastCreated.email} ({STAFF_ROLE_LABELS[lastCreated.verticalRole]})
                 </p>
                 <p className="m-0 text-xs text-muted-foreground">
-                  {lastCreated.correoEncolado === false
-                    ? "No pudimos poner en cola el correo de esta invitación. Revócala en la lista de pendientes y créala de nuevo."
-                    : `Le enviamos un correo a ${lastCreated.email} con el enlace para activar su cuenta. Solo esa persona lo recibe; si no le llega, revoca la invitación y créala de nuevo.`}
+                  {lastCreated.correoEncolado === false ? tInv("comun.invitacion.correoNoEncolado") : tInv("comun.invitacion.correoEnviado", { correo: lastCreated.email })}
                 </p>
               </div>
             )}

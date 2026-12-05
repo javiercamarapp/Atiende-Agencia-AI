@@ -14,7 +14,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { MailPlus, Trash2 } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, Label, NativeSelect, PageContainer } from "@atiende/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, Label, NativeSelect, PageContainer, useT } from "@atiende/ui";
+import { comun } from "@atiende/ui/i18n/comun";
 import type { DataTableColumna } from "@atiende/ui";
 import { createStaffInvite, fetchOrgMembers, fetchStaffInvites, revokeStaffInvite, updateStaffRole } from "../lib/staff-client.ts";
 import type { CreatedStaffInvite, OrgMember, StaffInvite, StaffVerticalRole } from "../lib/staff-client.ts";
@@ -57,6 +58,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role }: DespachosShel
   const [verticalRole, setVerticalRole] = useState<StaffVerticalRole>("contador");
   const [creating, setCreating] = useState(false);
   const [lastCreated, setLastCreated] = useState<CreatedStaffInvite | null>(null);
+  const tInv = useT(comun);
   const [revokingId, setRevokingId] = useState<string | null>(null);
 
   async function load() {
@@ -236,9 +238,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role }: DespachosShel
                   Invitación creada para {lastCreated.email} ({ROLE_LABELS[lastCreated.verticalRole]})
                 </p>
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  {lastCreated.correoEncolado === false
-                    ? "No pudimos poner en cola el correo de esta invitación. Revócala en la lista de pendientes y créala de nuevo."
-                    : `Le enviamos un correo a ${lastCreated.email} con el enlace para activar su cuenta. Solo esa persona lo recibe; si no le llega, revoca la invitación y créala de nuevo.`}
+                  {lastCreated.correoEncolado === false ? tInv("comun.invitacion.correoNoEncolado") : tInv("comun.invitacion.correoEnviado", { correo: lastCreated.email })}
                 </p>
               </div>
             )}
