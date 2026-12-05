@@ -10,7 +10,7 @@ import { actorHash } from "../rate-limit.ts";
 import type { HotelesRepository } from "../repository.ts";
 import type { ConversacionesSistemaPort } from "../conversaciones/tipos.ts";
 import type { ConversationMessage } from "../types.ts";
-import type { HotelesWhatsAppTurnHandler } from "./turn-handler.ts";
+import type { HotelesTurnOutcome, HotelesWhatsAppTurnHandler } from "./turn-handler.ts";
 
 // Mismo hallazgo real que documenta domain-restaurantes/whatsapp/inbound.ts: nunca
 // basta con que el agente PROMETA no guardar datos sensibles — hay que redactarlos
@@ -35,6 +35,29 @@ export interface InboundMessageOutcome {
  * Cualquier fallo se marca explícitamente como reintentable o no, nunca se pierde en
  * silencio.
  */
+/** Tope de turnos del agente por remitente (mismo criterio que restaurantes): cada turno cuesta al menos una llamada al modelo, pagada por el hotel. */
+export const REMITENTE_MAX_TURNOS = 20;
+export const REMITENTE_VENTANA_SEGUNDOS = 600;
+export const REMITENTE_EXCEDIDO_TEXTO = "Hemos recibido muchos mensajes seguidos suyos. Para atenderle bien, espere unos minutos y escríbanos de nuevo, o comuníquese directamente con el hotel.";
+
+/**
+ * `null` = dentro del tope; `avisar` = primer mensaje fuera del tope de la ventana (se le avisa con un texto fijo, sin modelo); `callar` = los
+ * siguientes. El alcance es hotel + telefono: un remitente no gasta el presupuesto de los demas huespedes. Si el contador no esta disponible
+ * (base sin migrar, error) NO se limita: nunca se deja sin respuesta a un huesped por un fallo del limitador. Cada consumo va en su SAVEPOINT
+ * para que un error de Postgres no deje abortada la transaccion del turno.
+ */
+async function limiteDeRemitente(repo: HotelesRepository, propertyId: string, phone: string): Promise<"avisar" | "callar" | null> {
+  try {
+    const actor = actorHash(`${propertyId}:${phone}`);
+    const dentro = await repo.runWithRowSavepoint(() => repo.consumeRateLimit("whatsapp-turno-remitente", actor, REMITENTE_MAX_TURNOS, REMITENTE_VENTANA_SEGUNDOS));
+    if (dentro) return null;
+    const primeraVez = await repo.runWithRowSavepoint(() => repo.consumeRateLimit("whatsapp-turno-remitente-aviso", actor, 1, REMITENTE_VENTANA_SEGUNDOS));
+    return primeraVez ? "avisar" : "callar";
+  } catch {
+    return null;
+  }
+}
+
 export async function handleInboundWhatsAppMessage(
   repo: HotelesRepository,
   turnHandler: HotelesWhatsAppTurnHandler,
@@ -83,7 +106,15 @@ export async function handleInboundWhatsAppMessage(
         return { ok: true, retryable: false, silenciado: true };
       }
 
-      const turn = await turnHandler.handleInboundMessage({ organizationId, propertyId, phone, messages: messagesAfterUser });
+      // Tope por remitente, despues de guardar el mensaje (queda en el historial para quien atienda) y antes del modelo: pasado el tope no se
+      // llama al LLM; se avisa UNA vez por ventana con un texto fijo y despues se calla.
+      const limite = await limiteDeRemitente(repo, propertyId, phone);
+      if (limite === "callar") {
+        await repo.finishWhatsAppMessage(propertyId, messageId, phoneHash, "processed", null);
+        return { ok: true, retryable: false, silenciado: true };
+      }
+
+      const turn: HotelesTurnOutcome = limite === "avisar" ? { reply: REMITENTE_EXCEDIDO_TEXTO, fnbOrderId: null } : await turnHandler.handleInboundMessage({ organizationId, propertyId, phone, messages: messagesAfterUser });
 
       const assistantMessage: ConversationMessage = { role: "assistant", content: turn.reply };
       await repo.whatsappAppendTurn(propertyId, phone, [assistantMessage], turn.fnbOrderId ? "completed" : "active", turn.fnbOrderId);
