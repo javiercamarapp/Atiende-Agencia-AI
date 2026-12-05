@@ -1,4 +1,4 @@
-// Cerebro v2: el cliente cambia el peso que pidió y el modelo cotiza DOS renglones de la misma carne (1 kg + 500 g) aunque el menú tiene la presentación de 1.5 kg al mismo
+// Cerebro v2: el cliente cambia el peso que pidió y el modelo cotiza DOS renglones (1 kg + 500 g) aunque el menú tiene la presentación de 1.5 kg al mismo
 // precio. La cocina recibía dos renglones de la misma carne para un solo pedido. Si los renglones por peso de una misma carne suman exactamente una
 // presentación del menú de esa sucursal y cuesta lo mismo, el servidor cotiza y crea ESA presentación en un solo renglón.
 import { describe, expect, it } from "vitest";
