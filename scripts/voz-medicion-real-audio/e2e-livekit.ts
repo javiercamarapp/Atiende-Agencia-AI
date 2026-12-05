@@ -107,7 +107,7 @@ const worker = new Worker({
   config, telefonia, log: logPlano,
   deps: {
     config, pregrabados, api, log: sumidero,
-    crearEscalera: () => crearEscaleraPlataforma({ geminiApiKey: null, openrouterApiKey: config.openrouterApiKey, deepgramApiKey: config.deepgramApiKey, elevenlabsApiKey: config.elevenlabsApiKey, config: { ...VOZ_PLATAFORMA, escalera: config.escalera ?? VOZ_PLATAFORMA.escalera }, dosNiveles: config.cerebroDosNiveles, cascadaV2Habilitada: true, confirmacionAntesDeCrear: CONFIRMACION_VOZ_PM, llm: null, llmV2, log: sumidero, herramientasEnParalelo: HERRAMIENTAS_VOZ_SOLO_LECTURA }, OPCIONES_ESCALERA_PM),
+    crearEscalera: () => crearEscaleraPlataforma({ geminiApiKey: null, openrouterApiKey: config.openrouterApiKey, deepgramApiKey: config.deepgramApiKey, elevenlabsApiKey: config.elevenlabsApiKey, config: { ...VOZ_PLATAFORMA, escalera: config.escalera ?? VOZ_PLATAFORMA.escalera }, dosNiveles: config.cerebroDosNiveles, cierreServidor: config.cierreServidor, cascadaV2Habilitada: true, confirmacionAntesDeCrear: CONFIRMACION_VOZ_PM, llm: null, llmV2, log: sumidero, herramientasEnParalelo: HERRAMIENTAS_VOZ_SOLO_LECTURA }, OPCIONES_ESCALERA_PM),
   },
 });
 if (!(await worker.iniciar())) throw new Error("el worker no arranco");
