@@ -8,8 +8,6 @@ import { buildApp } from "../src/app.ts";
 import { authedGet, authedJson, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
 import { ultimoTokenInvitacion } from "./support/token-invitacion.ts";
 
-interface InviteResponse {
-}
 interface ListadoInvitaciones {
   readonly invitations: ReadonlyArray<{ readonly email: string }>;
 }
