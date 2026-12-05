@@ -131,6 +131,15 @@ describe("palanca 1: el resumen de cotizar_pedido lo lee el servidor, sin otra v
     expect(t.s.registro).toEqual(["cotizar_pedido", "confirmar_resumen", "crear_pedido"]);
   });
 
+  it("el modelo re-cotiza el MISMO carrito en el turno del «si» (resumen ya oido): el servidor NO lo vuelve a leer; el modelo sigue y crea el pedido", async () => {
+    const t = await armar([cotiza, paso("", tc("q2", "cotizar_pedido", { payment_method: "efectivo" })), paso("", tc("c", "confirmar_resumen"), tc("p", "crear_pedido")), paso("Listo, su pedido quedó registrado.")], { sinCierre: true });
+    await t.cliente("dos órdenes de bistec para recoger, en efectivo");
+    await t.cliente("sí");
+    expect(t.s.pedidos).toBe(1);
+    expect(t.tts.frases.filter((f) => f.includes("El total es de 328 pesos.")).length).toBe(1);
+    expect(t.dicho()).toContain("Listo, su pedido quedó registrado.");
+  });
+
   it("lo que el modelo dijo ANTES de cotizar en esa vuelta suena, y despues el resumen del servidor", async () => {
     const t = await armar([paso("Permítame un momento, lo cotizo.", tc("q", "cotizar_pedido", { payment_method: "efectivo" }))]);
     await t.cliente("dos órdenes de bistec para recoger, en efectivo");
@@ -200,11 +209,12 @@ describe("palanca 2: cierre determinista tras el «si» puro al resumen leido", 
     await t.cliente("no, es todo, gracias");
     const mensajes = t.llm.peticiones[1]!.mensajes;
     const conTools = mensajes.filter((x) => x.role === "assistant" && (x as { toolCalls?: unknown[] }).toolCalls?.length);
-    expect((conTools[conTools.length - 1] as { toolCalls: { nombre: string }[] }).toolCalls.map((c) => c.nombre)).toEqual(["confirmar_resumen", "crear_pedido"]);
+    const delCierre = (conTools[conTools.length - 1] as unknown as { toolCalls: { id: string; nombre: string }[] }).toolCalls;
+    expect(delCierre.map((c) => c.nombre)).toEqual(["confirmar_resumen", "crear_pedido"]);
     expect(mensajes.some((x) => x.role === "assistant" && x.content === FIJO)).toBe(true);
     // Cada llamada del servidor lleva su respuesta (un historial con tool_calls sin respuesta lo rechaza el proveedor).
     const ids = new Set(mensajes.filter((x) => x.role === "tool").map((x) => (x as { toolCallId: string }).toolCallId));
-    for (const c of (conTools[conTools.length - 1] as { toolCalls: { id: string }[] }).toolCalls) expect(ids.has(c.id)).toBe(true);
+    for (const c of delCierre) expect(ids.has(c.id)).toBe(true);
   });
 
   it("sin mensaje_al_cliente en la respuesta de crear: se dice la frase fija de la plataforma", async () => {
