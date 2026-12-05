@@ -1105,8 +1105,12 @@ export const QUEJA_DETALLE_RECIBIDO_DINERO = `${QUEJA_DETALLE_RECIBIDO} ${ACLARA
 const PIDE_DINERO = /\b(?:mi\s+dinero|reembols\w*|rembols\w*|devoluci(?:on|ones)|devuelv\w+|devolv\w+|me\s+(?:regresen|regresan|reintegren|reembolsen)|que\s+me\s+(?:regresen|paguen))\b/;
 /** Pura: ¿el texto del cliente reclama dinero de vuelta? Solo cambia el texto fijo (se aclara que no hay devoluciones de dinero, solo cambio de producto). */
 export function pideDineroDeVuelta(text: string): boolean {
-  return PIDE_DINERO.test(normalizarParaClasificar(text));
+  const t = normalizarParaClasificar(text);
+  // El vuelto que faltó («me faltaron 50 pesos de cambio», «me dio mal el cambio») es dinero del cliente, no el reembolso de una compra: la aclaración no aplica.
+  return PIDE_DINERO.test(t) && !VUELTO_DEL_PAGO.test(t);
 }
+/** El cliente habla del cambio (vuelto) de su pago; «un cambio de producto / platillo / pedido» es otra cosa. */
+const VUELTO_DEL_PAGO = /\b(?:de|mi|el|mal\s+el|dio|dieron)\s+cambio\b(?!\s+de\s+(?:producto|platillo|pedido|orden))|\bvuelto\b|\bfalt(?:o|aron)\s+\$?\s*\d+\s*(?:pesos|varos)\b/;
 /** Texto fijo de una queja que YA trae el detalle (la respuesta de siempre) con la aclaracion de dinero si el cliente lo reclama. */
 export function respuestaDeQuejaConDetalle(replyBase: string, text: string): string {
   return pideDineroDeVuelta(text) ? `${replyBase} ${ACLARACION_SIN_DEVOLUCIONES}` : replyBase;
