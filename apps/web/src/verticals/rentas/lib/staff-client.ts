@@ -28,10 +28,10 @@ export interface StaffInvite {
   readonly createdAt: string;
 }
 
-/** Solo la respuesta de CREAR trae `inviteToken`: el servidor nunca lo vuelve a exponer (solo persiste el hash). Además se
- *  encola el correo real con el enlace de activación; el token queda por si quien invita prefiere compartirlo a mano. */
+/** Respuesta de CREAR. El token de un solo uso NUNCA vuelve a quien invita: solo sale en el correo al buzón invitado.
+ *  `correoEncolado` dice si ese correo quedó en cola; si es `false`, se revoca la invitación y se crea de nuevo. */
 export interface CreatedStaffInvite extends StaffInvite {
-  readonly inviteToken: string;
+  readonly correoEncolado?: boolean;
 }
 
 export interface OrgMember {

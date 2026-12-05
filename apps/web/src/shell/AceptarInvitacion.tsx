@@ -14,8 +14,8 @@
 // `vertical` real que trae la organización de la sesión aceptada, no un valor fijo.
 import { useState } from "react";
 import type { FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
-import { Button, FormField, Input } from "@atiende/ui";
+import { Link, useSearchParams } from "react-router-dom";
+import { Button, Callout, FormField, Input } from "@atiende/ui";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
 import { acceptInvite, decideLandingPathForInvite, LoginError, persistSession } from "../lib/auth-client.ts";
 import type { LoginSession } from "../lib/auth-client.ts";
@@ -33,6 +33,8 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Ruta de inicio de sesión cuando el correo invitado YA tenía cuenta: el servidor agregó la membresía sin emitir sesión.
+  const [loginPath, setLoginPath] = useState<string | null>(null);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -45,7 +47,12 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
 
     setSubmitting(true);
     try {
-      const session = await acceptInvite(fetch, apiBaseUrl, { token, fullName, password });
+      const resultado = await acceptInvite(fetch, apiBaseUrl, { token, fullName, password });
+      if (resultado.kind === "requiere-inicio-sesion") {
+        setLoginPath(resultado.loginPath);
+        return;
+      }
+      const { session } = resultado;
       // Mismo storage genérico ("atiende.restaurantes.session") que ya usa
       // RestaurantesLoginPage — es el único consumidor real hoy (ver comentario de
       // cabecera). Cuando otra vertical exponga crear invitaciones, este mismo
@@ -60,8 +67,23 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
     }
   }
 
+  if (loginPath !== null) {
+    return (
+      <MarcoPublico titulo="Invitación aceptada" descripcion="Ya formas parte de la organización que te invitó.">
+        <div className="flex flex-col gap-3">
+          <Callout tone="info" role="status">
+            Este correo ya tenía una cuenta en Atiende, así que solo agregamos la organización nueva a tu cuenta. La contraseña que escribiste aquí no se guardó: entra con la contraseña que ya usabas.
+          </Callout>
+          <Button asChild>
+            <Link to={loginPath}>Iniciar sesión</Link>
+          </Button>
+        </div>
+      </MarcoPublico>
+    );
+  }
+
   return (
-    <MarcoPublico titulo="Aceptar invitación" descripcion="Pega el token que te compartió quien te invitó y fija tu contraseña para entrar.">
+    <MarcoPublico titulo="Aceptar invitación" descripcion="Abre esta página desde el enlace del correo de invitación y fija tu contraseña para entrar.">
       <form onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
         <FormField label="Token de invitación" required>
           <Input type="text" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} className="font-mono" />

@@ -134,7 +134,7 @@ export function rentasAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     });
 
     // Correo real (outbox de rentas) con el enlace ya armado -- best-effort bajo SAVEPOINT: un fallo al encolar NUNCA
-    // revierte la invitacion ya creada. El token se devuelve UNA sola vez en la respuesta HTTP (solo el hash persiste).
+    // revierte la invitacion ya creada. El token viaja SOLO en ese correo: ya no se devuelve en la respuesta HTTP.
     const acceptUrl = `${deps.env.appBaseUrl}/aceptar-invitacion?token=${encodeURIComponent(tokenPlain)}`;
     const correo = correoInvitacionStaff({
       email,
@@ -142,7 +142,7 @@ export function rentasAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       acceptUrl,
       expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long" }).format(new Date(expiresAt)),
     });
-    await tryEnqueueStaffInviteEmail(deps.rentasRepo(c.get("db")), c.get("db"), verifiedPropertyId, organizationId, invite.id, email, correo);
+    const correoEncolado = await tryEnqueueStaffInviteEmail(deps.rentasRepo(c.get("db")), c.get("db"), verifiedPropertyId, organizationId, invite.id, email, correo);
 
     logEvent(c, "info", "rentas_admin_staff_invitado", { actorUserId: staffId, organizationId, propertyIds, inviteId: invite.id, invitedEmail: email, verticalRole });
 
@@ -159,7 +159,10 @@ export function rentasAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       despues: `${enmascararCorreoInvitado(email)} (${verticalRole})`,
     });
 
-    return c.json({ ...serializeInvite(invite), inviteToken: tokenPlain }, 201);
+    // El token de un solo uso NO se devuelve a quien invita: solo sale en el correo al buzón invitado (endurecimiento:
+    // el token acredita ese buzón). `correoEncolado` le dice a la pantalla, con honestidad, si el correo quedó en cola;
+    // si no, se revoca la invitación y se crea de nuevo.
+    return c.json({ ...serializeInvite(invite), correoEncolado }, 201);
   });
 
   app.get(collectionPath, async (c) => {

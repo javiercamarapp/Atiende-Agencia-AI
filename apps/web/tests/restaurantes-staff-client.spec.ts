@@ -34,7 +34,7 @@ describe("fetchRepartidores", () => {
 });
 
 describe("createStaffInvite", () => {
-  it("hace POST real con email/verticalRole y devuelve la invitación con su inviteToken", async () => {
+  it("hace POST real con email/verticalRole y devuelve la invitación con correoEncolado (el token nunca viaja a quien invita)", async () => {
     const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
       expect(url).toBe("http://api.local/v1/restaurantes/prop-1/admin/staff/invitaciones");
       expect(init?.method).toBe("POST");
@@ -48,7 +48,7 @@ describe("createStaffInvite", () => {
           status: "pending",
           expiresAt: "2026-09-21T00:00:00.000Z",
           createdAt: "2026-09-14T00:00:00.000Z",
-          inviteToken: "token-plano-largo-de-verdad",
+          correoEncolado: true,
         }),
         { status: 201 },
       );
@@ -56,7 +56,8 @@ describe("createStaffInvite", () => {
 
     const result = await createStaffInvite(fetchImpl, "http://api.local", "tok", "prop-1", { email: "nuevo@x.mx", verticalRole: "staff" });
     expect(result.id).toBe("inv-1");
-    expect(result.inviteToken).toBe("token-plano-largo-de-verdad");
+    expect(result.correoEncolado).toBe(true);
+    expect(result).not.toHaveProperty("inviteToken");
   });
 
   it("un correo que ya es staff de esta organización (409) -> error real, nunca una invitación fantasma", async () => {

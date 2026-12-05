@@ -78,7 +78,7 @@ export async function tryEnqueueStaffInviteEmail(
   inviteId: string,
   email: string,
   correo: { readonly asunto: string; readonly html: string; readonly texto: string },
-): Promise<void> {
+): Promise<boolean> {
   try {
     await repo.runWithRowSavepoint(() =>
       repo.enqueueMessagingOutbox(propertyId, organizationId, "email", "staff.invite", `staff-invite:${inviteId}`, {
@@ -88,8 +88,10 @@ export async function tryEnqueueStaffInviteEmail(
         text: correo.texto,
       }),
     );
+    return true;
   } catch (err) {
     console.error("hoteles/admin-staff: best-effort staff invite email enqueue failed:", err);
+    return false;
   }
 }
 
@@ -172,9 +174,8 @@ export function hotelesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
 
     // Correo real (mismo canal que hoteles/email-dispatch.ts) con el enlace de
     // activación ya armado — best-effort: un fallo al encolar el correo NUNCA debe
-    // revertir la invitación que sí quedó creada. El token se sigue devolviendo
-    // UNA sola vez en la respuesta HTTP (solo el hash persiste) por si quien
-    // invita prefiere compartirlo por otro medio.
+    // revertir la invitación que sí quedó creada. El token viaja SOLO en ese
+    // correo: ya no se devuelve en la respuesta HTTP (solo el hash persiste).
     const acceptUrl = `${deps.env.appBaseUrl}/aceptar-invitacion?token=${encodeURIComponent(tokenPlain)}`;
     const correo = correoInvitacionStaff({
       email,
@@ -182,9 +183,12 @@ export function hotelesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       acceptUrl,
       expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long" }).format(new Date(expiresAt)),
     });
-    await tryEnqueueStaffInviteEmail(deps.hotelesRepo(c.get("db")), c.req.param("propertyId"), organizationId, invite.id, email, correo);
+    const correoEncolado = await tryEnqueueStaffInviteEmail(deps.hotelesRepo(c.get("db")), c.req.param("propertyId"), organizationId, invite.id, email, correo);
 
-    return c.json({ ...serializeInvite(invite), inviteToken: tokenPlain }, 201);
+    // El token de un solo uso NO se devuelve a quien invita: solo sale en el correo al buzón invitado (endurecimiento:
+    // el token acredita ese buzón). `correoEncolado` le dice a la pantalla, con honestidad, si el correo quedó en cola;
+    // si no, se revoca la invitación y se crea de nuevo.
+    return c.json({ ...serializeInvite(invite), correoEncolado }, 201);
   });
 
   app.get(collectionPath, async (c) => {

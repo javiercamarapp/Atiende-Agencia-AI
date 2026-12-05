@@ -2,7 +2,7 @@
 // imposible sin SQL"): admin-staff.ts ya expone POST/GET/DELETE
 // .../despachos/:propertyId/admin/staff/invitaciones, pero ningún panel los
 // llamaba todavía. Esta página cierra ese hueco: crear una invitación, ver las
-// pendientes (con su token para copiar/pegar además del correo real que ya se
+// pendientes (el token viaja solo en el correo real que ya se
 // encola best-effort, ver admin-staff.ts), y revocar una pendiente. Port EXACTO
 // de apps/web/src/verticals/restaurantes/pages/Staff.tsx (leído primero como
 // plantilla) sobre los 4 roles de despachos, sin la sección de "repartidores"
@@ -14,7 +14,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { MailPlus, Trash2 } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, Label, NativeSelect, PageContainer } from "@atiende/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, Label, NativeSelect, PageContainer, useT } from "@atiende/ui";
+import { comun } from "@atiende/ui/i18n/comun";
 import type { DataTableColumna } from "@atiende/ui";
 import { createStaffInvite, fetchOrgMembers, fetchStaffInvites, revokeStaffInvite, updateStaffRole } from "../lib/staff-client.ts";
 import type { CreatedStaffInvite, OrgMember, StaffInvite, StaffVerticalRole } from "../lib/staff-client.ts";
@@ -57,6 +58,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role }: DespachosShel
   const [verticalRole, setVerticalRole] = useState<StaffVerticalRole>("contador");
   const [creating, setCreating] = useState(false);
   const [lastCreated, setLastCreated] = useState<CreatedStaffInvite | null>(null);
+  const tInv = useT(comun);
   const [revokingId, setRevokingId] = useState<string | null>(null);
 
   async function load() {
@@ -236,9 +238,8 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role }: DespachosShel
                   Invitación creada para {lastCreated.email} ({ROLE_LABELS[lastCreated.verticalRole]})
                 </p>
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  Ya se encoló un correo real con el enlace de activación. Si prefieres compartirlo tú mismo, aquí está el token — solo se muestra una vez.
+                  {lastCreated.correoEncolado === false ? tInv("comun.invitacion.correoNoEncolado") : tInv("comun.invitacion.correoEnviado", { correo: lastCreated.email })}
                 </p>
-                <code className="mt-1.5 block break-all rounded-md border border-border bg-card px-2.5 py-2 font-mono text-xs text-foreground">{lastCreated.inviteToken}</code>
               </div>
             )}
           </CardContent>

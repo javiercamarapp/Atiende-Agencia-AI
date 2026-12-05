@@ -37,6 +37,7 @@ import {
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
+import { logEvent } from "../logger.ts";
 import { EXCHANGE_CODE_TTL_MS } from "./auth.ts";
 import { completarRegistroConGoogle } from "./registro-restaurantes.ts";
 import type { AppDeps } from "../deps.ts";
@@ -232,6 +233,14 @@ export function authGoogleRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
           const url = loginUrl(deps.env.appBaseUrl, vertical);
           url.searchParams.set("google_error", "cuenta_no_invitada");
           return c.redirect(url.toString(), 302);
+        }
+        // Endurecimiento: una cuenta de registro autoservicio cuyo correo nunca se verificó trae una contraseña que nadie
+        // acreditó como de la dueña del buzón. Google acaba de verificar ese correo, así que la cuenta se re-inicializa
+        // ANTES de vincularla: se borra esa contraseña, se cortan sus sesiones y el correo queda verificado. Contra la
+        // base sin la migración 0111 devuelve `false` y se sigue por el camino anterior (se avisa en el log).
+        if (existingByEmail.createdVia === "registro_autoservicio" && !existingByEmail.emailVerifiedAt) {
+          const reiniciada = await deps.coreRepo.reiniciarCuentaAutoservicioSinVerificar(existingByEmail.id);
+          logEvent(c, reiniciada ? "info" : "warn", reiniciada ? "auth_google_cuenta_autoservicio_reiniciada" : "auth_google_cuenta_autoservicio_sin_reiniciar", { staffId: existingByEmail.id });
         }
         await deps.coreRepo.linkGoogleIdentity({ staffId: existingByEmail.id, sub: claims.sub, email: claims.email.toLowerCase() });
         staff = existingByEmail;

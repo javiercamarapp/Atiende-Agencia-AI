@@ -19,6 +19,9 @@ export interface CoreAuthVariables {
   organizationId: string;
   vertical: Vertical;
   propertyIds: readonly string[] | null;
+  /** `iat` (segundos epoch) del access token verificado. Lo usan las rutas que emiten una sesión nueva a partir de un
+   *  access token para compararlo con el corte de sesiones de la cuenta. Ausente si el token no lo trae. */
+  tokenIssuedAt?: number;
   db: TenantDbSession;
   /** Solo definido DESPUÉS de que `requirePropertyMembership` corrió sobre la ruta. */
   platformRole?: PlatformRole;

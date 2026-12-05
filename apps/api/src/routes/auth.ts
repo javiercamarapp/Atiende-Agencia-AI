@@ -14,9 +14,9 @@ import type { Context } from "hono";
 import { avisarAceptacionInvitacionSuperadmin } from "./superadmin-organizaciones-equipo.ts";
 import { authMiddleware, hashInviteToken, signAccessToken, signRefreshToken, verifyRefreshToken } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import type { MembershipRow } from "@atiende/db";
+import type { MembershipRow, StaffUserRow } from "@atiende/db";
 import { hashPassword, verifyPassword, StaffInviteInvalidError, StaffSecurityUnavailableError } from "@atiende/db";
-import { getDefaultLoginLockout, rateLimit } from "@atiende/core-ratelimit";
+import { getDefaultAccountLockout, getDefaultLoginLockout, rateLimit } from "@atiende/core-ratelimit";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
@@ -38,9 +38,18 @@ import type { AppDeps } from "../deps.ts";
 // solo por IP (un NAT compartido no debe bloquear a todo el edificio) ni solo por
 // identidad (un atacante no debe poder rotar de IP para evadirlo sin límite --
 // ambos ejes cuentan).
+//
+// Endurecimiento posterior: el par IP+correo por sí solo no acota ninguno de los dos ejes por separado (cada correo
+// nuevo estrena cubeta para la misma IP, y cada IP nueva estrena cubeta para la misma cuenta). Por eso el login tiene
+// TRES frenos independientes: (1) tope por IP sola, cualquier correo (`LOGIN_IP_RATE_LIMIT`; generoso para una oficina
+// detrás de un NAT, cada intento cuesta además un scrypt); (2) el par IP+correo de siempre; (3) contador de fallos por
+// cuenta sola, cualquier IP, con demora acotada (`getDefaultAccountLockout`, ver `@atiende/core-ratelimit`).
+// Las rutas que canjean un token (aceptar invitación) frenan por IP sola: el token lo elige quien llama, así que una
+// llave que lo incluya estrena cubeta en cada intento.
 const LOGIN_RATE_LIMIT = { max: 10, windowMs: 5 * 60_000 } as const;
+export const LOGIN_IP_RATE_LIMIT = { max: 60, windowMs: 5 * 60_000 } as const;
 const REFRESH_RATE_LIMIT = { max: 30, windowMs: 5 * 60_000 } as const;
-const ACCEPT_INVITE_RATE_LIMIT = { max: 10, windowMs: 5 * 60_000 } as const;
+export const ACCEPT_INVITE_RATE_LIMIT = { max: 10, windowMs: 5 * 60_000 } as const;
 // Hallazgo de auditoría (P2, "tokens de sesión completos en query params de URL")
 // — ver el comentario de cabecera de `packages/db/migrations/0008_auth_exchange_
 // code.sql`. Límite generoso (mismo orden que REFRESH_RATE_LIMIT): un login
@@ -48,6 +57,8 @@ const ACCEPT_INVITE_RATE_LIMIT = { max: 10, windowMs: 5 * 60_000 } as const;
 // StrictMode puede montar el efecto dos veces en desarrollo, y una pestaña
 // duplicada/doble clic no debe verse como fuerza bruta.
 const EXCHANGE_CODE_RATE_LIMIT = { max: 30, windowMs: 5 * 60_000 } as const;
+// Cambiar de organización emite una sesión (token + refresh token): mismo orden que el refresco de sesión.
+const SELECT_ORG_RATE_LIMIT = { max: 30, windowMs: 5 * 60_000 } as const;
 // Vida corta a propósito (segundos, no minutos como `MAGIC_LINK_TTL_MS`): el
 // código viaja en la URL del redirect y el frontend lo canjea de inmediato al
 // montar -- una ventana de 60s es más que suficiente para ese round-trip
@@ -182,6 +193,25 @@ export function organizacionesDeSesion(memberships: readonly MembershipRow[], di
   }));
 }
 
+/**
+ * Para rutas que emiten una sesión NUEVA a partir de un access token (no de un refresh token): la cuenta debe existir y
+ * el access token no puede ser anterior al corte de sesiones de la cuenta (`sessions_revoked_at`: cierre de todas las
+ * sesiones, cambio o restablecimiento de contraseña, baja). Es la misma regla que POST /auth/refresh aplica al refresh
+ * token; sin ella, un access token todavía vigente serviría para obtener un refresh token posterior al corte.
+ * Un token sin `iat` se trata como anterior al corte (no se puede demostrar lo contrario).
+ */
+export async function exigirSesionVigente(deps: AppDeps, c: Context<CoreAuthHonoEnv>): Promise<StaffUserRow> {
+  const staff = await deps.coreRepo.findStaffById(c.get("userId"));
+  if (!staff) throw Errors.unauthorized();
+  if (staff.sessionsRevokedAt) {
+    const iat = c.get("tokenIssuedAt");
+    if (typeof iat !== "number" || iat * 1000 < new Date(staff.sessionsRevokedAt).getTime()) {
+      throw Errors.unauthorized("Esta sesión fue cerrada. Inicia sesión de nuevo.");
+    }
+  }
+  return staff;
+}
+
 export async function issueSession(deps: AppDeps, staffId: string, email: string, fullName: string, ctx?: IssueSessionContext) {
   const memberships = await deps.coreRepo.findMembershipsByUserId(staffId);
   const disenos = await disenosBestEffort(deps, memberships);
@@ -229,6 +259,12 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     // archivo. Se evalúa DESPUÉS de validar el formato del email (para que la llave
     // sea estable) pero ANTES de tocar `coreRepo`/scrypt (para que una ráfaga ni
     // siquiera pague el costo de esa consulta/hash).
+    // (1) Tope por IP sola: acota a una misma dirección probando contra muchos correos distintos.
+    const loginIpAllowed = await rateLimit(`auth:login-ip:${requestActor(c.req.raw)}`, LOGIN_IP_RATE_LIMIT.max, LOGIN_IP_RATE_LIMIT.windowMs, {
+      category: "auth:login",
+    });
+    if (!loginIpAllowed) throw Errors.tooManyRequests("Demasiados intentos de inicio de sesión. Intenta de nuevo en unos minutos.");
+    // (2) Par IP+correo.
     const loginAllowed = await rateLimit(`auth:login:${requestActor(c.req.raw, email)}`, LOGIN_RATE_LIMIT.max, LOGIN_RATE_LIMIT.windowMs, {
       category: "auth:login",
     });
@@ -242,6 +278,12 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const lockKey = requestActor(c.req.raw, email);
     const lockState = await lockout.status(lockKey);
     if (lockState.locked) throw Errors.loginLocked(lockState.retryAfterMs);
+    // (3) Contador de fallos por CUENTA (sin IP): acota los intentos contra una misma cuenta repartidos entre muchas
+    // direcciones. Depende solo del correo escrito, nunca de si la cuenta existe; demora acotada (ver core-ratelimit).
+    const accountLockout = getDefaultAccountLockout();
+    const accountKey = `cuenta:${email}`;
+    const accountState = await accountLockout.status(accountKey);
+    if (accountState.locked) throw Errors.loginLocked(accountState.retryAfterMs);
 
     const invalidCredentials = () => Errors.unauthorized("Correo o contraseña incorrectos.");
     const staff = await deps.coreRepo.findStaffByEmail(email);
@@ -250,9 +292,11 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const valid = await verifyPassword(password, staff ? staff.passwordHash : await decoyPasswordHash());
     if (!staff || !valid) {
       await lockout.recordFailure(lockKey);
+      await accountLockout.recordFailure(accountKey);
       throw invalidCredentials();
     }
     await lockout.recordSuccess(lockKey);
+    await accountLockout.recordSuccess(accountKey);
 
     if (staff.createdVia === "registro_autoservicio" && !staff.emailVerifiedAt) {
       throw Errors.forbidden("Todavía no confirmas tu correo. Revisa tu bandeja o pide que te reenvíen el enlace de verificación.");
@@ -457,6 +501,14 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const body = (await c.req.json().catch(() => ({}))) as SelectOrgBody;
     if (typeof body.organizationId !== "string" || !body.organizationId) throw Errors.validation("organizationId requerido");
 
+    const selectOrgAllowed = await rateLimit(`auth:select-org:${requestActor(c.req.raw, c.get("userId"))}`, SELECT_ORG_RATE_LIMIT.max, SELECT_ORG_RATE_LIMIT.windowMs, {
+      category: "auth:token-issue",
+    });
+    if (!selectOrgAllowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
+
+    // Esta ruta emite un refresh token nuevo: el access token presentado no puede ser anterior al corte de sesiones.
+    await exigirSesionVigente(deps, c);
+
     const memberships = await deps.coreRepo.findMembershipsByUserId(c.get("userId"));
     const membership = memberships.find((m) => m.organizationId === body.organizationId);
     if (!membership) throw Errors.forbidden("No perteneces a esa organización.");
@@ -473,6 +525,8 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       deps.env.accessTokenTtlSeconds,
     );
     const refreshToken = await signRefreshToken(c.get("userId"), deps.env.jwtSecret, deps.env.refreshTokenTtlSeconds);
+    // Todo refresh token emitido queda registrado en «Sesiones activas» (se puede ver y cerrar uno por uno).
+    await registrarSesionBestEffort(deps, { c }, c.get("userId"), refreshToken);
     return c.json({ token, refreshToken }, 200);
   });
 
@@ -492,11 +546,11 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const { token, fullName, password } = validateAcceptInviteBody(raw);
 
     // Hallazgo de auditoría (rubro 2, severidad ALTA) — ver comentario de cabecera del
-    // archivo. Llave por IP + token (nunca el token completo se loguea/expone más
-    // allá de esta llave interna del rate limiter — mismo criterio que el resto del
-    // monorepo de nunca persistir un secreto en texto plano más de lo necesario).
+    // archivo. Llave por IP SOLA: el token lo elige quien llama, así que una llave que lo
+    // incluyera estrenaría cubeta en cada intento (y cada intento cuesta un scrypt). El
+    // token tampoco entra ya a ninguna llave del limitador.
     const acceptInviteAllowed = await rateLimit(
-      `auth:accept-invite:${requestActor(c.req.raw, token)}`,
+      `auth:accept-invite:${requestActor(c.req.raw)}`,
       ACCEPT_INVITE_RATE_LIMIT.max,
       ACCEPT_INVITE_RATE_LIMIT.windowMs,
       { category: "auth:accept-invite" },
@@ -515,8 +569,17 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     // Aviso in-app al superadmin si la invitación la creó un superadmin (best-effort, sesión propia; nunca rompe el alta).
     await avisarAceptacionInvitacionSuperadmin(deps, hashInviteToken(token));
 
-    // Sesión inmediata (mismo `issueSession` que login/refresh) — el invitado queda
-    // "vinculado" Y autenticado en una sola llamada, sin un paso extra de login.
+    // Endurecimiento: el token de invitación acredita el buzón invitado, no la identidad de una cuenta que ya existía.
+    // Si el correo YA tenía cuenta, la aceptación solo agregó la membresía: no se emite sesión y la persona entra con
+    // sus propias credenciales (la contraseña del formulario no se guardó). Sin datos de la cuenta en la respuesta:
+    // solo la vertical, para que la pantalla lleve al inicio de sesión correcto.
+    if (!result.userCreated) {
+      logEvent(c, "info", "auth_invitacion_aceptada_cuenta_existente", { organizationId: result.organizationId });
+      return c.json({ requiereInicioSesion: true, vertical: result.vertical }, 200);
+    }
+
+    // Cuenta recién creada por esta aceptación: sesión inmediata (mismo `issueSession` que login/refresh); nace con
+    // la contraseña que la persona acaba de fijar.
     return c.json(await issueSession(deps, result.staffId, result.email, fullName, { c }), 200);
   });
 

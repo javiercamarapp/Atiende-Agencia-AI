@@ -72,8 +72,8 @@ describe("EquipoPage", () => {
     expect(texto).toContain("Contador/a");
   });
 
-  it("invitar manda POST con correo en minusculas y el rol elegido, y muestra el token UNA vez", async () => {
-    const { fn, mutaciones } = red((url, init) => (init?.method === "POST" && url.endsWith("/invitaciones") ? json({ ...INVITACION, email: "nueva@gestora.mx", verticalRole: "limpieza", inviteToken: "TOKEN-SECRETO-1234567890" }, true, 201) : undefined));
+  it("invitar manda POST con correo en minusculas y el rol elegido, y avisa que se envio por correo (sin token en pantalla)", async () => {
+    const { fn, mutaciones } = red((url, init) => (init?.method === "POST" && url.endsWith("/invitaciones") ? json({ ...INVITACION, email: "nueva@gestora.mx", verticalRole: "limpieza", correoEncolado: true }, true, 201) : undefined));
     vi.stubGlobal("fetch", fn);
     rendered = montar("admin_gestora");
     await esperar();
@@ -81,7 +81,8 @@ describe("EquipoPage", () => {
     await submitForm(rendered.container.querySelector("form")!);
     await esperar();
     expect(mutaciones()).toEqual([{ url: "http://api.local/v1/rentas/prop-1/admin/staff/invitaciones", method: "POST", body: { email: "nueva@gestora.mx", verticalRole: "limpieza" } }]);
-    expect(rendered.container.textContent).toContain("TOKEN-SECRETO-1234567890");
+    expect(rendered.container.textContent).toContain("Le enviamos un correo a nueva@gestora.mx");
+    expect(rendered.container.textContent).not.toContain("token");
   });
 
   describe("dar de baja", () => {

@@ -22,7 +22,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Mail, UserPlus } from "lucide-react";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, NativeSelect, PageContainer, StatusBadge, statusTone, useConfirm } from "@atiende/ui";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, NativeSelect, PageContainer, StatusBadge, statusTone, useConfirm, useT } from "@atiende/ui";
+import { comun } from "@atiende/ui/i18n/comun";
 import { createStaffInvite, fetchOrgMembers, fetchStaffInvites, revokeStaffInvite, updateStaffRole } from "../lib/staff-client.ts";
 import { INVITACION_STAFF_TONES } from "../lib/status-tones.ts";
 import type { CreatedStaffInvite, OrgMember, StaffInvite, StaffVerticalRole } from "../lib/staff-client.ts";
@@ -75,6 +76,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Lici
   const [verticalRole, setVerticalRole] = useState<StaffVerticalRole>("analyst");
   const [creating, setCreating] = useState(false);
   const [lastCreated, setLastCreated] = useState<CreatedStaffInvite | null>(null);
+  const tInv = useT(comun);
   const [revokingId, setRevokingId] = useState<string | null>(null);
 
   async function load() {
@@ -267,9 +269,8 @@ export function StaffPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Lici
                   Invitación creada para {lastCreated.email} ({ROLE_LABELS[lastCreated.verticalRole]})
                 </p>
                 <p className="mt-1.5 text-xs text-muted-foreground">
-                  Se le mandó un correo real con el enlace de activación. Si prefieres compartirlo tú mismo, aquí está el token — solo se muestra una vez.
+                  {tInv("comun.invitacion.correoEnCola", { correo: lastCreated.email })}
                 </p>
-                <code className="mt-1.5 block break-all rounded-md border border-border bg-card px-2.5 py-2 font-mono text-xs text-foreground">{lastCreated.inviteToken}</code>
               </div>
             )}
           </CardContent>

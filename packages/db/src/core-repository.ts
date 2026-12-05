@@ -170,6 +170,13 @@ export interface AcceptStaffInviteResult {
   readonly platformRole: "owner" | "admin" | "member" | "viewer";
   readonly verticalRole: string;
   readonly propertyIds: readonly string[] | null;
+  /**
+   * `true` solo si ESTA aceptación definió las credenciales de la cuenta: la creó, o re-inicializó una cuenta de registro
+   * autoservicio cuyo correo nunca se verificó (migración 0111). `false` si el correo invitado ya tenía una cuenta
+   * acreditada: conserva sus credenciales y solo ganó la membresía. La ruta `/auth/accept-invite` emite
+   * sesión únicamente cuando es `true`; en el otro caso la persona entra con sus propias credenciales.
+   */
+  readonly userCreated: boolean;
 }
 
 /** Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de
@@ -375,6 +382,14 @@ export interface CoreRepository {
    *  confirmar que `staffId` corresponde a un correo verificado que YA hizo match
    *  contra un staff existente antes de llamar esto. */
   linkGoogleIdentity(input: { readonly staffId: string; readonly sub: string; readonly email: string }): Promise<void>;
+  /**
+   * Re-inicializa una cuenta nacida por registro autoservicio cuyo correo NUNCA se verificó, cuando la persona acaba de
+   * acreditar el buzón por otra vía (inicio con Google con ese correo): borra la contraseña fijada en el registro, corta
+   * sus sesiones y marca el correo verificado (`core.reset_unverified_self_registered_staff`, migración 0111, solo
+   * sistema). Devuelve `true` si la re-inicializó; `false` si la cuenta no es de ese tipo (no se toca) o si la base aún
+   * no tiene la migración (no disponible aún: el llamador sigue por el camino anterior).
+   */
+  reiniciarCuentaAutoservicioSinVerificar(staffId: string): Promise<boolean>;
   /** "Continuar con correo" sin contraseña (ver `apps/api/src/routes/
    *  auth-magic-link.ts`) — persiste el HASH de un token de un solo uso
    *  (`@atiende/core-auth::generateInviteToken`, nunca el token plano) para un

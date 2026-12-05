@@ -47,13 +47,10 @@ export interface StaffInvite {
   readonly createdAt: string;
 }
 
-/** Solo la respuesta de CREAR trae `inviteToken` -- el servidor nunca lo vuelve a
- * exponer después (ver el comentario de `admin-staff.ts::app.post(collectionPath)`:
- * "se devuelve UNA sola vez... solo el hash persiste"). Quien invita copia/pega este
- * token en el mensaje que le mande al invitado (WhatsApp, correo manual, etc. -- sin
- * proveedor SMTP configurado en esta fase, mismo criterio "honesto" documentado ahí). */
+/** Respuesta de CREAR. El token de un solo uso NUNCA vuelve a quien invita: solo sale en el correo al buzón invitado.
+ *  `correoEncolado` dice si ese correo quedó en cola; si es `false`, se revoca la invitación y se crea de nuevo. */
 export interface CreatedStaffInvite extends StaffInvite {
-  readonly inviteToken: string;
+  readonly correoEncolado?: boolean;
 }
 
 export async function fetchStaffInvites(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<readonly StaffInvite[]> {

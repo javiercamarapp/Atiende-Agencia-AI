@@ -9,7 +9,8 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { Info, UserPlus } from "lucide-react";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, NativeSelect, PageContainer, StatusBadge, statusTone, useConfirm } from "@atiende/ui";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, NativeSelect, PageContainer, StatusBadge, statusTone, useConfirm, useT } from "@atiende/ui";
+import { comun } from "@atiende/ui/i18n/comun";
 import type { StatusTone } from "@atiende/ui";
 import { createStaffInvite, fetchOrgMembers, fetchStaffInvites, removeStaffMember, revokeStaffInvite, STAFF_ROLE_LABELS, STAFF_ROLE_OPTIONS, updateStaffRole } from "../lib/staff-client.ts";
 import type { CreatedStaffInvite, OrgMember, StaffInvite, StaffVerticalRole } from "../lib/staff-client.ts";
@@ -41,6 +42,7 @@ export function EquipoPage({ apiBaseUrl, token, propertyId, orgSlug, session }: 
   const [verticalRole, setVerticalRole] = useState<StaffVerticalRole>("limpieza");
   const [creating, setCreating] = useState(false);
   const [lastCreated, setLastCreated] = useState<CreatedStaffInvite | null>(null);
+  const tInv = useT(comun);
   const [revokingId, setRevokingId] = useState<string | null>(null);
   const [savingRoleId, setSavingRoleId] = useState<string | null>(null);
   const [removingId, setRemovingId] = useState<string | null>(null);
@@ -182,10 +184,9 @@ export function EquipoPage({ apiBaseUrl, token, propertyId, orgSlug, session }: 
                 <p className="m-0 mb-1.5 text-sm font-semibold text-foreground">
                   Invitación creada para {lastCreated.email} ({STAFF_ROLE_LABELS[lastCreated.verticalRole]})
                 </p>
-                <p className="m-0 mb-1.5 text-xs text-muted-foreground">
-                  Le enviamos el correo. Si prefieres compartirle el token tú mismo, cópialo ahora: solo se muestra una vez. Debe pegarlo en <code className="rounded bg-muted px-1 py-0.5 font-mono">/aceptar-invitacion</code> junto con su nombre y una contraseña.
+                <p className="m-0 text-xs text-muted-foreground">
+                  {lastCreated.correoEncolado === false ? tInv("comun.invitacion.correoNoEncolado") : tInv("comun.invitacion.correoEnviado", { correo: lastCreated.email })}
                 </p>
-                <code className="block break-all rounded-md border border-border bg-card px-2.5 py-2 font-mono text-xs text-foreground">{lastCreated.inviteToken}</code>
               </div>
             )}
           </CardContent>

@@ -130,6 +130,11 @@ export class ProductionCoreRepository implements CoreRepository {
     return this.engine.withAppSession({ userId: null }, (session) => new PostgresCoreRepository(session).linkGoogleIdentity(input));
   }
 
+  // Sesión de sistema: la función SQL exige `auth.uid() is null` (ver migración 0111).
+  reiniciarCuentaAutoservicioSinVerificar(staffId: string): Promise<boolean> {
+    return this.engine.withAppSession({ userId: null }, (session) => new PostgresCoreRepository(session).reiniciarCuentaAutoservicioSinVerificar(staffId));
+  }
+
   createMagicLinkToken(input: { readonly staffId: string; readonly tokenHash: string; readonly expiresAt: string }): Promise<void> {
     return this.engine.withAppSession({ userId: null }, (session) => new PostgresCoreRepository(session).createMagicLinkToken(input));
   }

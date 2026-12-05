@@ -9,6 +9,7 @@ import { describe, expect, it } from "vitest";
 import type { InMemoryTenancyEngine } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { authedGet, authedJson, buildCitasTestContext } from "./citas-fixtures.ts";
+import { ultimoTokenInvitacion } from "./support/token-invitacion.ts";
 
 interface InviteResponse {
   readonly id: string;
@@ -17,7 +18,6 @@ interface InviteResponse {
   readonly propertyIds: readonly string[] | null;
   readonly status: string;
   readonly expiresAt: string;
-  readonly inviteToken: string;
 }
 
 interface AcceptInviteResponse {
@@ -41,7 +41,9 @@ describe("POST /v1/citas/properties/:propertyId/admin/staff/invitaciones", () =>
     expect(body.email).toBe("nuevo-staff@clinica-dental-sonrisas.mx");
     expect(body.verticalRole).toBe("staff");
     expect(body.status).toBe("pending");
-    expect(body.inviteToken.length).toBeGreaterThan(20);
+    // El token de un solo uso NUNCA vuelve a quien invita: solo sale en el correo al buzón invitado.
+    expect(body).not.toHaveProperty("inviteToken");
+    expect(JSON.stringify(body)).not.toContain(ultimoTokenInvitacion(ctx.citasRepo.getOutbox()));
     // El owner tiene propertyIds:null (org-wide) -- el invitado hereda ese MISMO
     // alcance, nunca uno más amplio ni inventado.
     expect(body.propertyIds).toBeNull();
@@ -104,7 +106,7 @@ describe("POST /v1/citas/properties/:propertyId/admin/staff/invitaciones", () =>
   // de cabecera de admin-staff.ts. Verifica el encolado REAL en
   // `citas.messaging_outbox` (channel='email'), nunca solo que la respuesta HTTP
   // siga trayendo el token (eso ya lo cubre el primer test de este describe).
-  it("además de devolver el token, encola el correo real de invitación (channel='email') con el enlace de activación", async () => {
+  it("encola el correo real de invitación, único canal del token, (channel='email') con el enlace de activación", async () => {
     const ctx = await buildCitasTestContext(buildApp);
     const app = buildApp(ctx.deps);
 
@@ -113,7 +115,8 @@ describe("POST /v1/citas/properties/:propertyId/admin/staff/invitaciones", () =>
       authedJson(ctx.staff.owner.token, { email: "correo-real@clinica-dental-sonrisas.mx", verticalRole: "staff" }, "POST"),
     );
     expect(res.status).toBe(201);
-    const { inviteToken } = (await res.json()) as InviteResponse;
+    expect(res.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.citasRepo.getOutbox());
 
     const job = ctx.citasRepo.getOutbox().find((o) => o.channel === "email" && o.eventType === "staff.invite");
     expect(job).toBeDefined();
@@ -134,7 +137,8 @@ describe("POST /auth/accept-invite -- el invitado acepta y queda vinculado", () 
       `/v1/citas/properties/${ctx.propertyId}/admin/staff/invitaciones`,
       authedJson(ctx.staff.owner.token, { email: "invitado-real@clinica-dental-sonrisas.mx", verticalRole: "admin" }, "POST"),
     );
-    const { inviteToken } = (await invite.json()) as InviteResponse;
+    expect(invite.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.citasRepo.getOutbox());
 
     const accept = await app.request("/auth/accept-invite", authedJson("", { token: inviteToken, fullName: "Invitado Real", password: "correcto-caballo-batería" }, "POST"));
     expect(accept.status).toBe(200);
@@ -164,7 +168,8 @@ describe("POST /auth/accept-invite -- el invitado acepta y queda vinculado", () 
       `/v1/citas/properties/${ctx.propertyId}/admin/staff/invitaciones`,
       authedJson(ctx.staff.owner.token, { email: "una-sola-vez@clinica-dental-sonrisas.mx", verticalRole: "staff" }, "POST"),
     );
-    const { inviteToken } = (await invite.json()) as InviteResponse;
+    expect(invite.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.citasRepo.getOutbox());
 
     const primera = await app.request("/auth/accept-invite", authedJson("", { token: inviteToken, fullName: "Primera Vez", password: "correcto-caballo-batería" }, "POST"));
     expect(primera.status).toBe(200);
@@ -192,7 +197,7 @@ describe("DELETE /v1/citas/properties/:propertyId/admin/staff/invitaciones/:invi
     const listadoBody = (await listado.json()) as { invitations: InviteResponse[] };
     expect(listadoBody.invitations.map((i) => i.id)).not.toContain(created.id);
 
-    const accept = await app.request("/auth/accept-invite", authedJson("", { token: created.inviteToken, fullName: "Tarde", password: "correcto-caballo-batería" }, "POST"));
+    const accept = await app.request("/auth/accept-invite", authedJson("", { token: ultimoTokenInvitacion(ctx.citasRepo.getOutbox(), created.email), fullName: "Tarde", password: "correcto-caballo-batería" }, "POST"));
     expect(accept.status).toBe(400);
   });
 
@@ -218,7 +223,8 @@ describe("Jerarquía real (canInviteStaff, @atiende/core-authz) -- un admin nunc
       authedJson(ctx.staff.owner.token, { email: "admin-nuevo@clinica-dental-sonrisas.mx", verticalRole: "admin" }, "POST"),
     );
     expect(inviteAdmin.status).toBe(201);
-    const { inviteToken } = (await inviteAdmin.json()) as InviteResponse;
+    expect(inviteAdmin.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.citasRepo.getOutbox());
 
     const accept = await app.request("/auth/accept-invite", authedJson("", { token: inviteToken, fullName: "Admin Nuevo", password: "correcto-caballo-batería" }, "POST"));
     expect(accept.status).toBe(200);

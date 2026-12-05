@@ -205,7 +205,8 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const body = await readJsonCapped<{ token?: unknown; newPassword?: unknown }>(c.req.raw, 4 * 1024);
     if (typeof body.token !== "string" || body.token.length === 0 || body.token.length > 200) throw Errors.validation("token requerido");
     const newPassword = parseNewPassword(body.newPassword, "newPassword");
-    const allowed = await rateLimit(`auth:password-reset-confirm:${requestActor(c.req.raw, body.token)}`, CANJE_RATE_LIMIT.max, CANJE_RATE_LIMIT.windowMs, { category: "auth:token-issue" });
+    // Llave por IP sola: el token lo elige quien llama (una llave que lo incluya estrena cubeta en cada intento).
+    const allowed = await rateLimit(`auth:password-reset-confirm:${requestActor(c.req.raw)}`, CANJE_RATE_LIMIT.max, CANJE_RATE_LIMIT.windowMs, { category: "auth:token-issue" });
     if (!allowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
 
     const passwordHash = await hashPassword(newPassword);

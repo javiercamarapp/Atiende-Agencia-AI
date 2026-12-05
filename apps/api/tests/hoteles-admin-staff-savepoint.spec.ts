@@ -93,7 +93,7 @@ describe("tryEnqueueStaffInviteEmail (hoteles) — SAVEPOINT (corrección de rev
     });
 
     // No lanza -- best-effort real.
-    await expect(tryEnqueueStaffInviteEmail(repo, PROPERTY_ID, ORGANIZATION_ID, INVITE_ID, "nuevo@hotel-de-prueba.mx", CORREO)).resolves.toBeUndefined();
+    await expect(tryEnqueueStaffInviteEmail(repo, PROPERTY_ID, ORGANIZATION_ID, INVITE_ID, "nuevo@hotel-de-prueba.mx", CORREO)).resolves.toBe(false);
 
     // La prueba real: el SAVEPOINT interno recuperó la transacción -- una
     // consulta POSTERIOR sobre la MISMA sesión (aquí, la que haría el `commit;`

@@ -62,6 +62,32 @@ describe("AceptarInvitacionPage", () => {
     expect(onAccepted).not.toHaveBeenCalled();
   });
 
+  it("si el correo ya tenía cuenta: no guarda sesión, no navega y ofrece ir a iniciar sesión con la contraseña propia", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ requiereInicioSesion: true, vertical: "citas" }), { status: 200 }));
+    const onAccepted = vi.fn();
+    rendered = renderComponent(
+      <MemoryRouter initialEntries={["/aceptar-invitacion?token=abc123"]}>
+        <AceptarInvitacionPage apiBaseUrl="http://api.test" onAccepted={onAccepted} />
+      </MemoryRouter>,
+    );
+    const c = rendered.container;
+    const campos = [...c.querySelectorAll("input")];
+    escribir(campos[1]!, "Ana Prueba");
+    escribir(campos[2]!, "contrasena-uno");
+    escribir(campos[3]!, "contrasena-uno");
+    await act(async () => {
+      c.querySelector("form")!.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+      await new Promise((r) => setTimeout(r, 0));
+    });
+    expect(onAccepted).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem("atiende.restaurantes.session")).toBeNull();
+    const aviso = c.querySelector('[role="status"]');
+    expect(aviso?.textContent).toContain("ya tenía una cuenta");
+    expect(aviso?.textContent).toContain("no se guardó");
+    expect(c.querySelector("form")).toBeNull();
+    expect((c.querySelector('a[href="/citas/login"]') as HTMLAnchorElement | null)?.textContent).toContain("Iniciar sesión");
+  });
+
   it("cada campo tiene etiqueta accesible enlazada", () => {
     rendered = renderComponent(
       <MemoryRouter>

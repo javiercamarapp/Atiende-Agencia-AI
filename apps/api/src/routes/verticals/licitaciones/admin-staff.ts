@@ -219,8 +219,8 @@ export function licitacionesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     // Correo real (Resend, mismo canal que `email-dispatch.ts` de este vertical)
     // con el enlace de activación ya armado -- best-effort: un fallo al encolar
     // el correo NUNCA debe revertir la invitación que sí quedó creada. El token
-    // se sigue devolviendo UNA sola vez en la respuesta HTTP (solo el hash
-    // persiste) por si quien invita prefiere compartirlo por otro medio.
+    // viaja SOLO en ese correo: ya no se devuelve en la respuesta HTTP (solo el
+    // hash persiste).
     //
     // Encolado en `postCommitTasks` (sesión de SISTEMA), NUNCA inline en esta
     // sesión de staff — ver el comentario completo de
@@ -238,7 +238,9 @@ export function licitacionesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     // Bitacora (L-P3-17): sin el correo ni el token del invitado -- solo el rol que se otorga.
     await auditar(deps, c, { entity: "staff_invitacion", entityId: invite.id, action: "staff_invitacion.creada", before: null, after: { verticalRole, platformRole: targetPlatformRole, status: "pendiente" } });
 
-    return c.json({ ...serializeInvite(invite), inviteToken: tokenPlain }, 201);
+    // El token de un solo uso NO se devuelve a quien invita: solo sale en el correo al buzón invitado. Aquí el correo
+    // se encola DESPUÉS del commit (sesión de sistema), así que la respuesta no puede afirmar si quedó en cola.
+    return c.json(serializeInvite(invite), 201);
   });
 
   app.get(collectionPath, async (c) => {

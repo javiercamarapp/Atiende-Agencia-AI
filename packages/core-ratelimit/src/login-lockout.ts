@@ -233,7 +233,33 @@ export function getDefaultLoginLockout(): LoginLockout {
   return defaultLockout;
 }
 
-/** Solo para pruebas: descarta la instancia por-proceso. */
+/**
+ * Contador de fallos POR CUENTA (llave = el identificador de la cuenta, sin IP), independiente del bloqueo por par
+ * IP+cuenta de `getDefaultLoginLockout()`. Acota los intentos contra una misma cuenta repartidos entre muchas IPs.
+ *
+ * Es una DEMORA acotada y escalonada, no un bloqueo duro: umbral alto (20 fallos en la ventana), primera demora de 5 s
+ * que se duplica hasta un tope de 60 s. Quien conoce su contraseña espera como mucho un minuto; con el tope bajo, un
+ * tercero que falle a propósito no puede dejar la cuenta fuera por periodos largos. Prefijo de llave propio para no
+ * mezclarse con el contador por par.
+ */
+export const ACCOUNT_LOCKOUT_OPTIONS = {
+  keyPrefix: 'lockout-cuenta:',
+  threshold: 20,
+  baseLockMs: 5_000,
+  maxLockMs: 60_000,
+  failureWindowMs: 30 * 60_000,
+} as const satisfies LoginLockoutOptions;
+
+let defaultAccountLockout: LoginLockout | undefined;
+
+/** Instancia por-proceso del contador por cuenta (mismas credenciales de `process.env` que el bloqueo por par). */
+export function getDefaultAccountLockout(): LoginLockout {
+  defaultAccountLockout ??= new LoginLockout(ACCOUNT_LOCKOUT_OPTIONS);
+  return defaultAccountLockout;
+}
+
+/** Solo para pruebas: descarta las instancias por-proceso (bloqueo por par y contador por cuenta). */
 export function resetDefaultLoginLockoutForTests(): void {
   defaultLockout = undefined;
+  defaultAccountLockout = undefined;
 }

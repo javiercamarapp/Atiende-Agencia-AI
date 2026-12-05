@@ -5,7 +5,7 @@
 // migracion) y vacio con la accion de invitar al primer dueno.
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Copy, MailPlus, RefreshCw, Trash2, Users } from "lucide-react";
+import { MailPlus, RefreshCw, Trash2, Users } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, ConfirmDialog, EstadoCargando, EstadoError, EstadoVacio, FormDialog, Input, Label, NativeSelect, StatusBadge, Textarea, notify, traductorActivo, useT } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
@@ -110,15 +110,6 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
     void cargar();
   };
 
-  const copiar = async (url: string) => {
-    try {
-      await navigator.clipboard.writeText(url);
-      notify.success(t("superadmin.equipo.copiado"));
-    } catch {
-      notify.error(t("superadmin.equipo.noCopiado"));
-    }
-  };
-
   return (
     <Card className="min-w-0" data-seccion="equipo">
       <CardHeader className="flex-row items-center justify-between gap-3">
@@ -143,17 +134,10 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
         )}
 
         {enlace && (
-          <Callout tone="info" role="status" data-testid="enlace-activacion">
+          <Callout tone={enlace.correoEncolado ? "info" : "warning"} role="status" data-testid="invitacion-enviada">
             <p className="font-medium">{t("superadmin.equipo.enlacePara", { correo: enlace.invitacion.correo })}</p>
-            <p className="text-xs text-muted-foreground">
-              {t("superadmin.equipo.unaVez")} {t(enlace.correoEncolado ? "superadmin.equipo.correoEncolado" : "superadmin.equipo.correoNoEncolado")}
-            </p>
+            <p className="text-xs text-muted-foreground">{t(enlace.correoEncolado ? "superadmin.equipo.correoEncolado" : "superadmin.equipo.correoNoEncolado")}</p>
             <div className="mt-2 flex items-center gap-2">
-              <Input readOnly aria-label={t("superadmin.equipo.enlace")} value={enlace.acceptUrl} onFocus={(e) => e.currentTarget.select()} />
-              <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5" onClick={() => void copiar(enlace.acceptUrl)}>
-                <Copy className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                {t("superadmin.equipo.copiar")}
-              </Button>
               <Button type="button" variant="ghost" size="sm" className="shrink-0" onClick={() => setEnlace(null)}>
                 {t("superadmin.equipo.listo")}
               </Button>

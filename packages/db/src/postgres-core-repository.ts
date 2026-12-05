@@ -203,6 +203,8 @@ interface AcceptStaffInviteRawRow {
   readonly platform_role: AcceptStaffInviteResult["platformRole"];
   readonly vertical_role: string;
   readonly property_ids: readonly string[] | null;
+  /** Solo existe con la migración 0110 aplicada; contra la base sin migrar la columna no viene. */
+  readonly user_created?: boolean | null;
 }
 
 function mapStaff(row: StaffUserRawRow): StaffUserRow {
@@ -707,7 +709,18 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
       ]);
       const row = rows[0];
       if (!row) throw new StaffInviteInvalidError();
+      // Base SIN la migración 0110: la función anterior no trae `user_created`. Se decide aquí, de forma conservadora y
+      // sin carrera: la cuenta es nueva solo si la contraseña guardada es EXACTAMENTE el hash que se acaba de enviar
+      // (scrypt con sal aleatoria: irrepetible). Una cuenta que ya existía conserva su propio hash -> `false`.
+      let userCreated: boolean;
+      if (typeof row.user_created === "boolean") {
+        userCreated = row.user_created;
+      } else {
+        const staff = await this.findStaffById(row.staff_id);
+        userCreated = staff !== null && staff.passwordHash !== null && staff.passwordHash === input.passwordHash;
+      }
       return {
+        userCreated,
         staffId: row.staff_id,
         email: row.email,
         organizationId: row.organization_id,
@@ -766,6 +779,20 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
 
   async linkGoogleIdentity(input: { readonly staffId: string; readonly sub: string; readonly email: string }): Promise<void> {
     await this.db.query(`select core.link_google_identity($1, $2, $3);`, [input.staffId, input.sub, input.email]);
+  }
+
+  // Migración 0111. Con SAVEPOINT: contra la base sin migrar (42883) devuelve `false` sin dejar abortada la transacción
+  // de quien llama (la ruta sigue por el camino anterior). Cualquier otro error se propaga.
+  async reiniciarCuentaAutoservicioSinVerificar(staffId: string): Promise<boolean> {
+    return runWithSavepointFallback({
+      session: this.db,
+      primary: async () => {
+        const { rows } = await this.db.query<{ reiniciada: boolean }>(`select core.reset_unverified_self_registered_staff($1) as reiniciada;`, [staffId]);
+        return rows[0]?.reiniciada === true;
+      },
+      isRecoverable: isUndefinedFunctionError,
+      fallback: async () => false,
+    });
   }
 
   async createMagicLinkToken(input: { readonly staffId: string; readonly tokenHash: string; readonly expiresAt: string }): Promise<void> {

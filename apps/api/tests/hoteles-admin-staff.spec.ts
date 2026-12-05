@@ -10,6 +10,7 @@ import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.ts";
 import { authedJson, buildHotelesTestContext } from "./hoteles-fixtures.ts";
 import type { HotelesTestContext } from "./hoteles-fixtures.ts";
+import { ultimoTokenInvitacion } from "./support/token-invitacion.ts";
 
 interface InviteResponse {
   readonly id: string;
@@ -18,7 +19,6 @@ interface InviteResponse {
   readonly propertyIds: readonly string[] | null;
   readonly status: string;
   readonly expiresAt: string;
-  readonly inviteToken: string;
 }
 
 interface AcceptInviteResponse {
@@ -44,7 +44,9 @@ describe("POST /v1/hoteles/:propertyId/admin/staff/invitaciones", () => {
     expect(body.email).toBe("nuevo-frontdesk@hotel-de-prueba.mx");
     expect(body.verticalRole).toBe("frontdesk");
     expect(body.status).toBe("pending");
-    expect(body.inviteToken.length).toBeGreaterThan(20);
+    // El token de un solo uso NUNCA vuelve a quien invita: solo sale en el correo al buzón invitado.
+    expect(body).not.toHaveProperty("inviteToken");
+    expect(JSON.stringify(body)).not.toContain(ultimoTokenInvitacion(ctx.hotelesRepo.getOutbox()));
     // El owner tiene propertyIds:null (org-wide) -- el invitado hereda ese MISMO
     // alcance, nunca uno más amplio ni inventado.
     expect(body.propertyIds).toBeNull();
@@ -125,7 +127,7 @@ describe("POST /v1/hoteles/:propertyId/admin/staff/invitaciones", () => {
     expect(res.status).toBe(403);
   });
 
-  it("además de devolver el token, encola el correo real de invitación (channel='email') con el enlace de activación", async () => {
+  it("encola el correo real de invitación, único canal del token, (channel='email') con el enlace de activación", async () => {
     ctx = await buildHotelesTestContext(buildApp);
     const app = buildApp(ctx.deps);
 
@@ -134,7 +136,8 @@ describe("POST /v1/hoteles/:propertyId/admin/staff/invitaciones", () => {
       authedJson(ctx.staff.owner.token, { email: "correo-real@hotel-de-prueba.mx", verticalRole: "frontdesk" }),
     );
     expect(res.status).toBe(201);
-    const { inviteToken } = (await res.json()) as InviteResponse;
+    expect(res.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.hotelesRepo.getOutbox());
 
     const job = ctx.hotelesRepo.getOutbox().find((o) => o.channel === "email" && o.eventType === "staff.invite");
     expect(job).toBeDefined();
@@ -155,7 +158,8 @@ describe("POST /auth/accept-invite -- el invitado acepta y queda vinculado (hote
       `/v1/hoteles/${ctx.propertyId}/admin/staff/invitaciones`,
       authedJson(ctx.staff.owner.token, { email: "invitado-real@hotel-de-prueba.mx", verticalRole: "housekeeping" }),
     );
-    const { inviteToken } = (await invite.json()) as InviteResponse;
+    expect(invite.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.hotelesRepo.getOutbox());
 
     const accept = await app.request("/auth/accept-invite", {
       method: "POST",
@@ -201,7 +205,8 @@ describe("POST /auth/accept-invite -- el invitado acepta y queda vinculado (hote
       `/v1/hoteles/${ctx.propertyId}/admin/staff/invitaciones`,
       authedJson(ctx.staff.owner.token, { email: "una-sola-vez@hotel-de-prueba.mx", verticalRole: "frontdesk" }),
     );
-    const { inviteToken } = (await invite.json()) as InviteResponse;
+    expect(invite.status).toBe(201);
+    const inviteToken = ultimoTokenInvitacion(ctx.hotelesRepo.getOutbox());
 
     const primera = await app.request("/auth/accept-invite", {
       method: "POST",
@@ -243,7 +248,7 @@ describe("DELETE /v1/hoteles/:propertyId/admin/staff/invitaciones/:inviteId -- r
     const accept = await app.request("/auth/accept-invite", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ token: created.inviteToken, fullName: "Tarde", password: "correcto-caballo-batería" }),
+      body: JSON.stringify({ token: ultimoTokenInvitacion(ctx.hotelesRepo.getOutbox(), created.email), fullName: "Tarde", password: "correcto-caballo-batería" }),
     });
     expect(accept.status).toBe(400);
   });

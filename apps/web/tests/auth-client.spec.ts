@@ -152,11 +152,28 @@ describe("acceptInvite", () => {
     };
     const fetchImpl = fakeFetch(200, session);
     const result = await acceptInvite(fetchImpl, "http://api.local", { token: "  el-token  ", fullName: "  Invitado Real  ", password: "correcto-caballo-batería" });
-    expect(result).toEqual(session);
+    expect(result).toEqual({ kind: "sesion", session });
     expect(fetchImpl).toHaveBeenCalledWith(
       "http://api.local/auth/accept-invite",
       expect.objectContaining({ method: "POST", body: JSON.stringify({ token: "el-token", fullName: "Invitado Real", password: "correcto-caballo-batería" }) }),
     );
+  });
+
+  it("el correo ya tenía cuenta: el servidor no manda sesión y el cliente indica a qué inicio de sesión ir", async () => {
+    const fetchImpl = fakeFetch(200, { requiereInicioSesion: true, vertical: "hoteles" });
+    const result = await acceptInvite(fetchImpl, "http://api.local", { token: "tok", fullName: "Ya Existía", password: "correcto-caballo-batería" });
+    expect(result).toEqual({ kind: "requiere-inicio-sesion", loginPath: "/hoteles/login" });
+  });
+
+  it("vertical desconocida o ausente en esa respuesta -> inicio común, nunca una ruta inventada", async () => {
+    for (const vertical of ["../otra", "", undefined, 7]) {
+      const result = await acceptInvite(fakeFetch(200, { requiereInicioSesion: true, vertical }), "http://api.local", { token: "tok", fullName: "X", password: "correcto-caballo-batería" });
+      expect(result).toEqual({ kind: "requiere-inicio-sesion", loginPath: "/" });
+    }
+  });
+
+  it("una respuesta 200 que no es sesión ni pide iniciar sesión es un error, nunca una sesión a medias", async () => {
+    await expect(acceptInvite(fakeFetch(200, { email: "x@y.mx" }), "http://api.local", { token: "tok", fullName: "X", password: "correcto-caballo-batería" })).rejects.toThrow(LoginError);
   });
 
   it("token inválido/expirado/ya usado (400 del servidor) -> mensaje real propagado", async () => {
