@@ -17,6 +17,8 @@ export { ENDPOINT_POLICIES, resolvePolicy, type EndpointPolicy, type FailMode } 
 export {
   LoginLockout,
   getDefaultLoginLockout,
+  getDefaultAccountLockout,
+  ACCOUNT_LOCKOUT_OPTIONS,
   resetDefaultLoginLockoutForTests,
   lockDurationMs,
   SCRIPT_RECORD_FAILURE,
