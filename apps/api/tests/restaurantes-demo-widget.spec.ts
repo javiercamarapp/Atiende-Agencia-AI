@@ -253,6 +253,43 @@ describe("topes de tasa y de costo", () => {
   });
 });
 
+describe("topes de costo: un solo origen no agota la demo de todos", () => {
+  const IP = "203.0.113.50";
+  /** `true` si el contador diario de la organizacion sigue intacto (la consulta consume una unidad: usarla al final del caso). */
+  const organizacionSinCargo = async (s: Awaited<ReturnType<typeof setup>>) => s.restaurantesRepo.consumeRateLimit("demo-widget-org", await hashOf(s.organizationId), 1, 86_400);
+
+  it("por IP y dia: pasado el tope diario de un origen responde 429 aunque cambie de sesion, sin llamar al agente ni cargar a la organizacion", async () => {
+    const tope = (DEMO_WIDGET_LIMITS as unknown as { perIpPerDay?: number }).perIpPerDay;
+    expect(tope).toBeGreaterThan(DEMO_WIDGET_LIMITS.perIpPerMinute);
+    expect(tope).toBeLessThan(DEMO_WIDGET_LIMITS.perOrganizationPerDay / 2);
+    const s = await setup();
+    // Agota el cupo diario de ese origen directamente en el limitador (el tope por minuto impediria hacerlo por HTTP en una prueba).
+    for (let i = 0; i < (tope ?? 0); i += 1) await s.restaurantesRepo.consumeRateLimit("demo-widget-ip-dia", await hashOf(`${IP}:`), tope ?? 0, 86_400);
+    const res = await s.post({ session_id: "sesion-nueva-0123456789ab", mensaje: "Hola" }, { ...ORIGIN, "x-forwarded-for": IP });
+    expect(res.status).toBe(429);
+    expect(await s.json(res)).toMatchObject({ code: "demo_origen_tope" });
+    expect(s.calls()).toBe(0);
+    expect(await organizacionSinCargo(s)).toBe(true);
+    // Otro origen sigue pudiendo usar la demo.
+    expect((await s.post({ session_id: "sesion-otra-0123456789abc", mensaje: "Hola" }, { ...ORIGIN, "x-forwarded-for": "203.0.113.51" })).status).toBe(200);
+  });
+
+  it("un mensaje que el tope por sesion rechaza no consume el cupo diario de la organizacion", async () => {
+    const s = await setup();
+    for (let i = 0; i < DEMO_WIDGET_LIMITS.perSessionPerDay; i += 1) await s.restaurantesRepo.consumeRateLimit("demo-widget-session", await hashOf(SESSION), DEMO_WIDGET_LIMITS.perSessionPerDay, 86_400);
+    const res = await s.post({ session_id: SESSION, mensaje: "Hola" }, { ...ORIGIN, "x-forwarded-for": IP });
+    expect(res.status).toBe(429);
+    expect(await s.json(res)).toMatchObject({ code: "demo_sesion_tope" });
+    expect(await organizacionSinCargo(s)).toBe(true);
+  });
+
+  it("una sucursal inexistente se rechaza antes de consumir cualquier cupo", async () => {
+    const s = await setup();
+    expect((await s.post({ session_id: SESSION, mensaje: "Hola", sucursal: "no-existe" }, { ...ORIGIN, "x-forwarded-for": IP })).status).toBe(400);
+    expect(await organizacionSinCargo(s)).toBe(true);
+  });
+});
+
 async function hashOf(actor: string): Promise<string> {
   const { actorHash } = await import("@atiende/domain-restaurantes");
   return actorHash(actor);
