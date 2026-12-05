@@ -34,6 +34,7 @@ import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { conAvisoOnboardingListo } from "./onboarding-aviso.ts";
+import { assertAdminGeneral } from "./admin-scope.ts";
 
 const PRIVACIDAD_ROLES: readonly RestaurantesRole[] = ["owner", "admin"];
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -179,6 +180,8 @@ export function restaurantesPrivacidadRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
 
   app.put(`${root}/configuracion`, async (c) => {
     assertVerticalRole(c, PRIVACIDAD_ROLES);
+    // Retencion, consentimiento de grabacion y aviso son UNA fila por organizacion: un admin acotado a algunas sucursales no los cambia para todas.
+    await assertAdminGeneral(deps, c);
     const body = await readJsonCapped<Record<string, unknown>>(c.req.raw, 4 * 1024);
     const responsibleName = nullableText(body.responsable, "responsable");
     const noticeUrl = nullableText(body.avisoUrl, "avisoUrl");
@@ -197,6 +200,17 @@ export function restaurantesPrivacidadRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     const result = await conAvisoOnboardingListo(deps, c, c.get("organizationId"), () => privacidadRepo(c).updatePrivacyConfig(c.get("organizationId"), entrada));
     switch (result.outcome) {
       case "updated":
+        // Huella del cambio (sin datos personales: solo dias, la marca de consentimiento y si hay enlace de aviso).
+        await deps.restaurantesRepo(c.get("db")).registrarAuditoria({
+          organizationId: c.get("organizationId"),
+          actorUserId: c.get("userId"),
+          action: "privacidad.configuracion_actualizada",
+          entityType: "configuracion",
+          entityId: null,
+          campo: "privacidad.configuracion",
+          antes: null,
+          despues: `retencion_conversaciones_dias=${conversationRetentionDays} retencion_voz_dias=${voiceRetentionDays} consentimiento_grabacion=${recordingConsentRequired ? "si" : "no"} aviso_url=${noticeUrl ? "si" : "no"}`,
+        });
         return c.json({ configuracion: serializeConfig({ ...entrada, configurada: true }) }, 200);
       case "forbidden":
         throw Errors.forbidden();

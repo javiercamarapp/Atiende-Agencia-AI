@@ -102,7 +102,8 @@ export function originGuard(config: OriginGuardConfig): MiddlewareHandler {
         config,
       );
       if (!verdict.ok) {
-        logEvent(c, "warn", "origen_rechazado", { reason: verdict.reason, path: c.req.path });
+        // La ruta la elige quien hace la solicitud y aun no hay sesion: al log va solo su inicio.
+        logEvent(c, "warn", "origen_rechazado", { reason: verdict.reason, path: c.req.path.slice(0, 200) });
         throw Errors.forbidden("Origen no permitido");
       }
     }

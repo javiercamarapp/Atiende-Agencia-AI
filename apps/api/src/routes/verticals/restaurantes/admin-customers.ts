@@ -14,9 +14,9 @@ import type { CustomerAddressChanges, CustomerFrecuencia, CustomerListItem, Cust
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
-import { telefonoDeCliente, vistaMinimaPii } from "./pii-minimo.ts";
+import { busquedaPorFragmentoDeTelefono, telefonoDeCliente, vistaMinimaPii } from "./pii-minimo.ts";
 import type { AppDeps } from "../../../deps.ts";
-import { parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
+import { assertAdminGeneral, parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
 
 const MS_POR_DIA = 86_400_000;
 /** 5,000 renglones con todos los campos al maximo caben holgados; el tope real de filas lo valida el dominio. */
@@ -144,8 +144,13 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
     // La sucursal se valida contra las del staff (un staff acotado no ve otra); la cartera en si es de toda la organizacion.
     const propertyId = branchId === null ? undefined : (await resolveEffectivePropertyIds(deps, c, c.get("organizationId"), branchId))?.[0];
 
+    const minima = vistaMinimaPii(c);
+    // Vista minima (`staff`): el telefono sale enmascarado y tampoco se puede filtrar por un fragmento suyo. Estado honesto: lista vacia + motivo.
+    if (minima && search !== undefined && busquedaPorFragmentoDeTelefono(search)) {
+      return c.json({ customers: [], nextCursor: null, filtrosDisponibles: true, busquedaPorTelefono: "requiere_numero_completo" });
+    }
     const page = await repo.listCustomers(c.get("organizationId"), { search, limit, cursor, nivel, frecuencia, inactivoDias, propertyId });
-    return c.json({ customers: page.customers.map((cust) => serializeCustomer(cust, vistaMinimaPii(c))), nextCursor: page.nextCursor, filtrosDisponibles: page.filtrosDisponibles });
+    return c.json({ customers: page.customers.map((cust) => serializeCustomer(cust, minima)), nextCursor: page.nextCursor, filtrosDisponibles: page.filtrosDisponibles });
   });
 
   // KPIs de cartera: total, recurrentes, ticket promedio y el cliente mas frecuente (telefono enmascarado).
@@ -237,6 +242,8 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
 
   app.put("/v1/restaurantes/:propertyId/admin/customers/policy", async (c) => {
     assertVerticalRole(c, STAFF_INVITE_ROLES);
+    // La politica es UNA fila por organizacion: un admin acotado a algunas sucursales no la cambia para todas.
+    await assertAdminGeneral(deps, c);
     const repo = deps.restaurantesRepo(c.get("db"));
     const body = await readJsonCapped<Record<string, unknown>>(c.req.raw, 1024);
     const umbral = optionalSmallInt(body.umbralNoRecogidos, "umbralNoRecogidos", 0, 20);

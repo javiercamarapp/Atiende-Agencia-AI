@@ -12,9 +12,19 @@
 // las policies de SELECT de orders/customers.
 import type { Context } from "hono";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { maskPhone } from "@atiende/domain-restaurantes";
+import { ESTADOS_PEDIDO_TERMINADOS, TELEFONO_COMPLETO_DIGITOS, maskPhone } from "@atiende/domain-restaurantes";
 
-const ESTADOS_TERMINADOS: readonly string[] = ["entregado", "completado", "cancelado", "no_recogido"];
+const ESTADOS_TERMINADOS: readonly string[] = ESTADOS_PEDIDO_TERMINADOS;
+
+/**
+ * Listado de clientes: el `staff` ve el telefono enmascarado, asi que no puede FILTRAR por un fragmento del numero (que un cliente aparezca o no
+ * en el resultado revelaria los digitos ocultos). `true` cuando el texto buscado trae digitos pero no un numero completo: quien llama responde
+ * una lista vacia con el motivo, sin consultar. Por nombre, o con el numero completo, la busqueda sigue igual.
+ */
+export function busquedaPorFragmentoDeTelefono(search: string): boolean {
+  const digitos = search.replace(/\D/g, "").length;
+  return digitos > 0 && digitos < TELEFONO_COMPLETO_DIGITOS;
+}
 
 /** `true` cuando quien consulta debe ver el minimo de PII (rol `staff`). Un rol desconocido tambien (fail-closed). */
 export function vistaMinimaPii(c: Context<CoreAuthHonoEnv>): boolean {

@@ -44,17 +44,27 @@ function aplicarPatrones(texto: string): string {
   return salida;
 }
 
+/**
+ * Con tope (`maxLargo`), cuanto texto se examina mas alla de el. Los patrones se aplican solo a `maxLargo + MARGEN_ENTRADA` caracteres: lo demas se
+ * iba a descartar de todos modos, y varios patrones cuestan mas que lineal sobre corridas largas (el costo del scrub no puede depender del tamano
+ * de una entrada que controla quien hace la solicitud, p. ej. una ruta). El margen existe para que un dato que EMPIEZA antes del tope y lo cruza
+ * siga completo dentro de la ventana y se redacte entero, en vez de quedar partido y con su inicio visible.
+ */
+const MARGEN_ENTRADA = 1024;
+
 export function scrubTexto(texto: string, opciones: OpcionesScrubTexto = {}): string {
+  const max = opciones.maxLargo;
+  const recortada = max !== undefined && texto.length > max + MARGEN_ENTRADA;
+  const entrada = recortada ? texto.slice(0, max + MARGEN_ENTRADA) : texto;
   let salida: string;
   if (opciones.preservarUuid) {
     // split con grupo de captura: los indices impares son UUIDs y se dejan tal cual.
-    const trozos = texto.split(new RegExp(`(${PATRON_UUID.source})`, "gi"));
+    const trozos = entrada.split(new RegExp(`(${PATRON_UUID.source})`, "gi"));
     salida = trozos.map((trozo, i) => (i % 2 === 1 ? trozo : aplicarPatrones(trozo))).join("");
   } else {
-    salida = aplicarPatrones(texto);
+    salida = aplicarPatrones(entrada);
   }
-  const max = opciones.maxLargo;
-  return max !== undefined && salida.length > max ? `${salida.slice(0, max - 1)}…` : salida;
+  return max !== undefined && (recortada || salida.length > max) ? `${salida.slice(0, max - 1)}…` : salida;
 }
 
 /** Error -> objeto plano redactado. Nunca lanza. */

@@ -93,7 +93,7 @@ import type {
   StorefrontCatalogRow,
 } from "./types.ts";
 import type { ClaveContadorAgente } from "./whatsapp/contadores-agente.ts";
-import { RESUMEN_CONFIG_VACIA, ResumenConfigNoDisponibleError, ResumenConfigRechazadaError, digitosBusquedaTelefono, EMPTY_BRANCH_POLICY, ESTADOS_INCIDENCIA, MOTIVOS_ESCALACION_DESACTIVABLES, TONOS_AGENTE_WHATSAPP, type TonoAgenteWhatsApp } from "./types.ts";
+import { RESUMEN_CONFIG_VACIA, ResumenConfigNoDisponibleError, ResumenConfigRechazadaError, digitosBusquedaTelefono, EMPTY_BRANCH_POLICY, ESTADOS_INCIDENCIA, ESTADOS_PEDIDO_TERMINADOS, TELEFONO_COMPLETO_DIGITOS, MOTIVOS_ESCALACION_DESACTIVABLES, TONOS_AGENTE_WHATSAPP, type TonoAgenteWhatsApp } from "./types.ts";
 import { fotoConfigAgente } from "./whatsapp/agent-config-editor.ts";
 import { leerHorarioPersistido } from "./horarios.ts";
 import type {
@@ -2590,7 +2590,14 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
         conditions.push(`customer_name ilike $${iNombre} escape '\\'`);
       } else {
         params.push(`%${digitos}%`);
-        conditions.push(`(customer_name ilike $${iNombre} escape '\\' or regexp_replace(customer_phone, '[^0-9]', '', 'g') like $${params.length})`);
+        const iDigitos = params.length;
+        if (filter.telefonoParcialSoloVivos === true && digitos.length < TELEFONO_COMPLETO_DIGITOS) {
+          // Vista minima (`staff`): un fragmento del numero solo coincide con pedidos vivos; en los terminados su telefono va enmascarado.
+          params.push([...ESTADOS_PEDIDO_TERMINADOS]);
+          conditions.push(`(customer_name ilike $${iNombre} escape '\\' or (regexp_replace(customer_phone, '[^0-9]', '', 'g') like $${iDigitos} and status <> all($${params.length}::text[])))`);
+        } else {
+          conditions.push(`(customer_name ilike $${iNombre} escape '\\' or regexp_replace(customer_phone, '[^0-9]', '', 'g') like $${iDigitos})`);
+        }
       }
     }
 

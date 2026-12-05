@@ -182,8 +182,10 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     if (status === undefined || status === "pending" || status === "programado") {
       await promoverAlConsultar(c, repo, organizationId, propertyIds);
     }
-    const page = await repo.listOrders(organizationId, { propertyIds, status, dateFrom, dateTo, busqueda, soloIncidencias, limit, cursor });
-    return c.json({ orders: await serializeOrders(repo, organizationId, page.orders, vistaMinimaPii(c)), nextCursor: page.nextCursor });
+    // El `staff` recibe enmascarado el telefono de los pedidos terminados: un fragmento del numero no los filtra (solo los vivos).
+    const minima = vistaMinimaPii(c);
+    const page = await repo.listOrders(organizationId, { propertyIds, status, dateFrom, dateTo, busqueda, soloIncidencias, limit, cursor, ...(minima ? { telefonoParcialSoloVivos: true } : {}) });
+    return c.json({ orders: await serializeOrders(repo, organizationId, page.orders, minima), nextCursor: page.nextCursor });
   });
 
   // R-11: pestana "Programados" -- pedidos en estado `programado` (el mas proximo primero). Promueve antes de

@@ -110,7 +110,7 @@ describe("preview de VOZ (admin/voz/preview/*) con la restriccion de sistema del
     const url = `/v1/restaurantes/${t.A}/admin/voz/preview/sesion`;
     const primera = await t.app.request(url, authedJson(t.ctx.staff.owner.token, {}));
     expect(primera.status).toBe(201);
-    expect(t.llamadas).toEqual([{ scope: "voz-preview-sesion", usuario: null }]);
+    expect(t.llamadas).toEqual([{ scope: "voz-preview-sesion", usuario: null }, { scope: "voz-preview-org", usuario: null }]);
     for (let i = 1; i < 20; i++) expect((await t.app.request(url, authedJson(t.ctx.staff.owner.token, {}))).status).toBe(201);
     expect((await t.app.request(url, authedJson(t.ctx.staff.owner.token, {}))).status).toBe(429);
   });

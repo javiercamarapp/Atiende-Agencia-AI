@@ -18,7 +18,9 @@ import { createHash } from "node:crypto";
 import type { Context } from "hono";
 import { actorHash, consumeRateLimit } from "@atiende/domain-restaurantes";
 import type { RestaurantesRepository, VoiceToolAuditOutcome } from "@atiende/domain-restaurantes";
-import { constantTimeEqual } from "../../../http-security.ts";
+import { rateLimit } from "@atiende/core-ratelimit";
+import { Errors } from "../../../errors.ts";
+import { constantTimeEqual, requestActor } from "../../../http-security.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { VOICE_CALL_TOKEN_HEADER, verifyVoiceCallToken, voiceCallTokenKey } from "../../../voice-call-token.ts";
 
@@ -75,6 +77,34 @@ export async function auditVoice(
   });
 }
 
+/**
+ * Tope de filas de RECHAZO DE AUTENTICACION por organizacion y ventana. La bitacora de voz es permanente (sin UPDATE, sin DELETE, sin purga) y estos
+ * rechazos los provoca cualquiera que mande una cabecera de credencial con un valor cualquiera: sin tope, la tabla crece sin limite. Las primeras
+ * filas de la ventana bastan para ver que hubo intentos; las siguientes se responden igual (401) pero no se escriben. No aplica a los rechazos de
+ * negocio de una llamada ya autenticada (esos ya estan acotados por los limites por llamada y por sucursal).
+ */
+export const VOZ_RECHAZOS_AUDITADOS = { max: 30, windowMs: 10 * 60_000 } as const;
+
+/**
+ * Tope de solicitudes por origen y restaurante ANTES de abrir la sesion de base y de autenticar. Es holgado a proposito: la IP que ve la API suele
+ * ser la del proveedor de voz, compartida por todas las llamadas reales de ese restaurante (cuyos limites finos, por llamada y por sucursal, corren
+ * despues de autenticar). Lo que acota es la rafaga de un origen cualquiera que aun no ha probado nada.
+ */
+export const VOZ_PREVIO_A_AUTENTICAR = { max: 1200, windowMs: 60_000 } as const;
+
+/** Consume el tope previo a la autenticacion; agotado, 429 sin tocar la base. Ante una averia del limitador distribuido degrada al contador en memoria (nunca a "sin tope"). */
+export async function limitarVozAntesDeAutenticar(c: Context, orgSlug: string): Promise<void> {
+  const cabe = await rateLimit(`restaurantes:voz:previo:${requestActor(c.req.raw, orgSlug)}`, VOZ_PREVIO_A_AUTENTICAR.max, VOZ_PREVIO_A_AUTENTICAR.windowMs, { failClosed: false });
+  if (!cabe) throw Errors.tooManyRequests();
+}
+
+/** Bitacora de un rechazo de autenticacion, acotada por organizacion (ver `VOZ_RECHAZOS_AUDITADOS`). */
+async function auditarRechazoDeAutenticacion(repo: RestaurantesRepository, org: { readonly id: string }, tool: string, detail: string): Promise<void> {
+  const cabe = await rateLimit(`restaurantes:voz:rechazo-auth:${org.id}`, VOZ_RECHAZOS_AUDITADOS.max, VOZ_RECHAZOS_AUDITADOS.windowMs, { failClosed: false }).catch(() => false);
+  if (!cabe) return;
+  await auditVoice(repo, org, null, tool, "denied", detail);
+}
+
 function deny(c: Context, status: 401 | 403 | 429, code: string, message: string): Response {
   return c.json({ code, message }, status);
 }
@@ -100,25 +130,25 @@ export async function authenticateVoiceTool(
   if (token && !opts.secretOnly) {
     const verified = verifyVoiceCallToken(voiceCallTokenKey(deps.env.internalSecret), token);
     if (!verified.ok) {
-      await auditVoice(repo, org, null, opts.tool, "denied", `token_${verified.reason}`);
+      await auditarRechazoDeAutenticacion(repo, org, opts.tool, `token_${verified.reason}`);
       return { ok: false, response: deny(c, 401, "unauthorized", "Token de llamada inválido o expirado.") };
     }
     // Un token de OTRA organizacion nunca vale aqui (aislamiento entre restaurantes).
     if (verified.claims.org !== org.id) {
-      await auditVoice(repo, org, null, opts.tool, "denied", "token_otra_organizacion");
+      await auditarRechazoDeAutenticacion(repo, org, opts.tool, "token_otra_organizacion");
       return { ok: false, response: deny(c, 401, "unauthorized", "Token de llamada inválido o expirado.") };
     }
     return { ok: true, caller: { kind: "call_token", propertyId: verified.claims.prop, callId: verified.claims.call, phone: verified.claims.ph, phoneDeclared: verified.claims.decl === true } };
   }
 
   if (!secret) {
-    await auditVoice(repo, org, null, opts.tool, "denied", "sin_credencial");
+    await auditarRechazoDeAutenticacion(repo, org, opts.tool, "sin_credencial");
     return { ok: false, response: deny(c, 401, "unauthorized", "Credenciales inválidas o token ausente/expirado.") };
   }
 
   const secretsAllowed = opts.secretOnly === true || (opts.accept === "legacy_ok" && deps.env.voiceRequireCallToken !== true);
   if (!secretsAllowed) {
-    await auditVoice(repo, org, null, opts.tool, "denied", "se_requiere_token_de_llamada");
+    await auditarRechazoDeAutenticacion(repo, org, opts.tool, "se_requiere_token_de_llamada");
     return { ok: false, response: deny(c, 401, "unauthorized", "Esta herramienta requiere el token de la llamada.") };
   }
 
@@ -132,7 +162,7 @@ export async function authenticateVoiceTool(
     warnLegacyOnce();
     return { ok: true, caller: { kind: "legacy_secret", propertyId: null, callId: null, phone: null } };
   }
-  await auditVoice(repo, org, null, opts.tool, "denied", "secreto_invalido");
+  await auditarRechazoDeAutenticacion(repo, org, opts.tool, "secreto_invalido");
   return { ok: false, response: deny(c, 401, "unauthorized", "Credenciales inválidas o token ausente/expirado.") };
 }
 

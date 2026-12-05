@@ -135,6 +135,9 @@ function asServiceUnavailable(err: unknown): never {
   throw err;
 }
 
+/** Topes de la vista previa de voz (sesiones emitidas). El diario por organizacion es el techo de costo: cada sesion dura hasta 5 minutos de audio en vivo. */
+export const VOZ_PREVIEW_LIMITES = { porUsuarioPor10Min: 20, porOrganizacionPorDia: 60 } as const;
+
 export function restaurantesVozAdminRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
 
@@ -249,8 +252,14 @@ export function restaurantesVozAdminRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
 
     const restaurantes = deps.restaurantesRepo(c.get("db"));
     // `consume_api_rate_limit` es de SOLO sistema: se consume en su propia sesion de sistema (ver rate-limit-sistema.ts), no en la del staff.
-    const agotado = await consumirTopesEnSesionDeSistema(deps, [{ scope: "voz-preview-sesion", actor: requestActor(c.req.raw, actorUserId), maxRequests: 20, windowSeconds: 600 }]);
-    if (agotado !== null) throw Errors.tooManyRequests();
+    // Dos topes, en orden: por USUARIO (la llave es solo su id: cambiar de origen de red no lo reinicia) y por ORGANIZACION y dia. Cada sesion abre
+    // audio en vivo con el proveedor usando la llave de la plataforma, asi que el tope diario es el techo de costo de la vista previa de esa organizacion.
+    const agotado = await consumirTopesEnSesionDeSistema(deps, [
+      { scope: "voz-preview-sesion", actor: `usuario:${actorUserId}`, maxRequests: VOZ_PREVIEW_LIMITES.porUsuarioPor10Min, windowSeconds: 600 },
+      { scope: "voz-preview-org", actor: organizationId, maxRequests: VOZ_PREVIEW_LIMITES.porOrganizacionPorDia, windowSeconds: 24 * 60 * 60 },
+    ]);
+    if (agotado === 0) throw Errors.tooManyRequests();
+    if (agotado !== null) return c.json({ code: "voz_preview_tope", message: "La vista previa de voz alcanzó su tope de sesiones de hoy para este restaurante. Inténtelo mañana." }, 429);
 
     // 2) Voz: la pedida o la guardada; siempre dentro del catálogo del proveedor.
     const repo = vozRepo(c);

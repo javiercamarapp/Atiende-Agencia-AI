@@ -39,7 +39,7 @@ import { Errors } from "../../../errors.ts";
 import { readJsonCapped, requestActor } from "../../../http-security.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { CALL_ID_RE, signVoiceCallToken, VOICE_CALL_TOKEN_DEFAULT_TTL_SECONDS, VOICE_CALL_TOKEN_MAX_TTL_SECONDS, voiceCallTokenKey } from "../../../voice-call-token.ts";
-import { auditVoice, authenticateVoiceTool, enforceVoiceLimits, hasVoiceCredentials, type VoiceCaller } from "./voice-auth.ts";
+import { auditVoice, authenticateVoiceTool, enforceVoiceLimits, hasVoiceCredentials, limitarVozAntesDeAutenticar, type VoiceCaller } from "./voice-auth.ts";
 
 async function resolveOrganizationOrNotFound(repo: RestaurantesRepository, orgSlug: string) {
   const org = await repo.findOrganizationBySlug(orgSlug);
@@ -90,6 +90,7 @@ export async function runVoiceToolRoute(
   options: VoiceToolRouteOptions,
   exec: (args: { repo: RestaurantesRepository; db: TenantDbSession; org: { id: string }; caller: VoiceCaller; toolCtx: AgentToolContext }) => Promise<Response>,
 ): Promise<Response> {
+  await limitarVozAntesDeAutenticar(c, orgSlug);
   return deps.engine.withAppSession({ userId: null }, async (db) => {
     const repo = deps.restaurantesRepo(db);
     const org = await resolveOrganizationOrNotFound(repo, orgSlug);
@@ -293,6 +294,7 @@ export function restaurantesVoiceToolsRoutes(deps: AppDeps): Hono {
     const declarado = body.telefono_declarado === true;
     const callId = body.call_id;
 
+    await limitarVozAntesDeAutenticar(c, c.req.param("orgSlug"));
     return deps.engine.withAppSession({ userId: null }, async (db) => {
       const repo = deps.restaurantesRepo(db);
       const org = await resolveOrganizationOrNotFound(repo, c.req.param("orgSlug"));

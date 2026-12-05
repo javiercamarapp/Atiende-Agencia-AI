@@ -32,7 +32,7 @@ import { runCrisisGuardrail } from "../crisis-guardrail.ts";
 import { lookupCitasCustomer } from "../customers.ts";
 import { actorHash } from "../rate-limit.ts";
 import type { CitasRepository, ConversationMessage } from "../repository.ts";
-import type { WhatsAppTurnHandler } from "./turn-handler.ts";
+import type { CitasTurnOutcome, WhatsAppTurnHandler } from "./turn-handler.ts";
 import type { HandoffAgentGate } from "../conversaciones/repository.ts";
 
 import { redactSensitiveInfo } from "../redaction.ts";
@@ -109,6 +109,29 @@ export function createDefaultConversationGuard(env: ConversationGuardEnv = proce
  * turn-handler.ts) -> append de la respuesta. Cualquier fallo se marca
  * explícitamente como reintentable o no, nunca se pierde en silencio.
  */
+/** Tope de turnos del agente por remitente (mismo criterio que restaurantes): cada turno cuesta al menos una llamada al modelo, pagada por el negocio. */
+export const REMITENTE_MAX_TURNOS = 20;
+export const REMITENTE_VENTANA_SEGUNDOS = 600;
+export const REMITENTE_EXCEDIDO_TEXTO = "Hemos recibido muchos mensajes seguidos suyos. Para atenderle bien, espere unos minutos y escríbanos de nuevo, o llámenos directamente.";
+
+/**
+ * `null` = dentro del tope; `avisar` = primer mensaje fuera del tope de la ventana (se le avisa con un texto fijo, sin modelo); `callar` = los
+ * siguientes. El alcance es organizacion + telefono. Si el contador no esta disponible (base sin migrar, error) NO se limita: nunca se deja sin
+ * respuesta a un cliente por un fallo del limitador. Cada consumo va en su SAVEPOINT para que un error de Postgres no deje abortada la
+ * transaccion del turno. Solo se consulta para el agente conversacional: crisis, ARCO y botones son deterministas y no pasan por aqui.
+ */
+async function limiteDeRemitente(repo: CitasRepository, organizationId: string, phone: string): Promise<"avisar" | "callar" | null> {
+  try {
+    const actor = actorHash(`${organizationId}:${phone}`);
+    const dentro = await repo.runWithRowSavepoint(() => repo.consumeRateLimit("whatsapp-turno-remitente", actor, REMITENTE_MAX_TURNOS, REMITENTE_VENTANA_SEGUNDOS));
+    if (dentro) return null;
+    const primeraVez = await repo.runWithRowSavepoint(() => repo.consumeRateLimit("whatsapp-turno-remitente-aviso", actor, 1, REMITENTE_VENTANA_SEGUNDOS));
+    return primeraVez ? "avisar" : "callar";
+  } catch {
+    return null;
+  }
+}
+
 export async function handleInboundWhatsAppMessage(
   repo: CitasRepository,
   turnHandler: WhatsAppTurnHandler,
@@ -192,12 +215,21 @@ export async function handleInboundWhatsAppMessage(
             await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, "processed", null);
             return null;
           }
-          const turnDelModelo = crisisCheck.triggered
+          // Tope por remitente: SOLO frena al agente conversacional (la crisis, ARCO y los botones nunca se limitan). El mensaje ya quedo en el
+          // historial; pasado el tope no se llama al LLM: se avisa UNA vez por ventana con un texto fijo y despues se calla.
+          const limite = aDeterminista ? null : await limiteDeRemitente(repo, organizationId, phone);
+          if (limite === "callar") {
+            await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, "processed", null);
+            return null;
+          }
+          const turnDelModelo: CitasTurnOutcome = crisisCheck.triggered
             ? { reply: crisisCheck.reply!, appointmentId: null, propertyId: null }
             : button?.kind === "reply"
               ? { reply: button.reply, appointmentId: null, propertyId: null }
               : arco
               ? { reply: arco.reply, appointmentId: null, propertyId: null }
+              : limite === "avisar"
+              ? { reply: REMITENTE_EXCEDIDO_TEXTO, appointmentId: null, propertyId: null }
               : await turnHandler.handleInboundMessage({ organizationId, phone, messages: messagesAfterUser, customer: await lookupCitasCustomer(repo, organizationId, phone) });
 
           // El asistente no pudo responder y pide una persona: "ya avise" solo se le dice al cliente si la solicitud de humano quedo registrada de verdad

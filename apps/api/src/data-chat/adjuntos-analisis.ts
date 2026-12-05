@@ -15,7 +15,13 @@ import JSZip from "jszip";
 export const ADJUNTO_MAX_BYTES = 5 * 1024 * 1024;
 export const ADJUNTO_MAX_FILAS = 50_000;
 export const ADJUNTO_MAX_COLUMNAS = 200;
+/** Tope por celda: lo que pase de aqui se recorta al leer. Ninguna deteccion (correo, telefono, numero) recibe nunca un texto mas largo. */
+export const ADJUNTO_MAX_CELDA_CHARS = 2_000;
 const XLSX_MAX_XML_BYTES = 30_000_000;
+/** El libro y sus relaciones solo listan hojas: son archivos chicos. */
+const XLSX_MAX_INDICE_BYTES = 2_000_000;
+/** Tope del volumen total de texto de celdas a perfilar. Una cadena compartida larga puede citarse desde miles de celdas: el XML es chico pero el trabajo no. */
+const XLSX_MAX_CARACTERES_CELDAS = 30_000_000;
 const MAX_FILAS_TABLA = 50;
 const EXTRACTO_PDF_CHARS = 600;
 
@@ -85,15 +91,25 @@ function detectarSeparador(primeraLinea: string): string {
 }
 
 export function parsearCsv(texto: string): string[][] {
-  const limpio = texto.replace(/^\uFEFF/, "");
-  const sep = detectarSeparador(limpio.split(/\r?\n/, 1)[0] ?? "");
+  const limpio = texto.charCodeAt(0) === 0xfeff ? texto.slice(1) : texto;
+  const finPrimera = limpio.indexOf("\n");
+  const sep = detectarSeparador(finPrimera === -1 ? limpio : limpio.slice(0, finPrimera));
   const filas: string[][] = [];
   let fila: string[] = [];
   let celda = "";
   let comillas = false;
-  const cerrarFila = (): void => {
+  // Un solo recorrido, caracter por caracter. Lo que pase del tope de una celda se descarta al vuelo (la celda queda recortada) y una fila con mas
+  // columnas que el tope se rechaza en cuanto se pasa, sin acumularlas.
+  const agregar = (ch: string): void => {
+    if (celda.length < ADJUNTO_MAX_CELDA_CHARS) celda += ch;
+  };
+  const cerrarCelda = (): void => {
     fila.push(celda);
     celda = "";
+    if (fila.length > ADJUNTO_MAX_COLUMNAS) throw new LimiteAdjunto(`El archivo tiene más de ${ADJUNTO_MAX_COLUMNAS} columnas.`);
+  };
+  const cerrarFila = (): void => {
+    cerrarCelda();
     if (fila.length > 1 || (fila[0] ?? "").trim() !== "") filas.push(fila);
     fila = [];
   };
@@ -102,19 +118,17 @@ export function parsearCsv(texto: string): string[][] {
     if (comillas) {
       if (ch === '"') {
         if (limpio[i + 1] === '"') {
-          celda += '"';
+          agregar('"');
           i++;
         } else comillas = false;
-      } else celda += ch;
+      } else agregar(ch);
     } else if (ch === '"') comillas = true;
-    else if (ch === sep) {
-      fila.push(celda);
-      celda = "";
-    } else if (ch === "\n" || ch === "\r") {
+    else if (ch === sep) cerrarCelda();
+    else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && limpio[i + 1] === "\n") i++;
       cerrarFila();
       if (filas.length > ADJUNTO_MAX_FILAS + 1) throw new LimiteAdjunto(`El archivo tiene más de ${miles(ADJUNTO_MAX_FILAS)} filas.`);
-    } else celda += ch;
+    } else agregar(ch);
   }
   if (celda !== "" || fila.length > 0) cerrarFila();
   return filas;
@@ -136,15 +150,82 @@ function decodificarXml(s: string): string {
     .replace(/&amp;/g, "&");
 }
 
+const esBlanco = (ch: string | undefined): boolean => ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
+
+interface ElementoXml {
+  readonly attrs: string;
+  readonly cuerpo: string;
+}
+
+/**
+ * Elementos `<nombre ...>cuerpo</nombre>` (o `<nombre .../>`) de `xml`, en orden. RECORRIDO LINEAL: cada busqueda (`indexOf`) arranca donde termino la anterior
+ * y nunca vuelve atras, asi que el costo es proporcional al tamano del texto sea cual sea su contenido. Si una apertura no tiene su cierre mas adelante, ninguna
+ * posterior lo tendra: se termina ahi. No es un parser XML general (no entiende CDATA ni anidar el mismo nombre); cubre lo que escribe Excel.
+ */
+function* elementosXml(xml: string, nombre: string): Generator<ElementoXml> {
+  const apertura = `<${nombre}`;
+  const cierre = `</${nombre}>`;
+  let pos = 0;
+  for (;;) {
+    const i = xml.indexOf(apertura, pos);
+    if (i === -1) return;
+    const sig = xml[i + apertura.length];
+    if (sig !== ">" && sig !== "/" && !esBlanco(sig)) {
+      pos = i + apertura.length; // otro elemento que solo empieza igual (p. ej. <rowBreaks> al buscar <row>)
+      continue;
+    }
+    const finApertura = xml.indexOf(">", i + apertura.length);
+    if (finApertura === -1) return;
+    if (xml[finApertura - 1] === "/") {
+      yield { attrs: xml.slice(i + apertura.length, finApertura - 1), cuerpo: "" };
+      pos = finApertura + 1;
+      continue;
+    }
+    const finCuerpo = xml.indexOf(cierre, finApertura + 1);
+    if (finCuerpo === -1) return;
+    yield { attrs: xml.slice(i + apertura.length, finApertura), cuerpo: xml.slice(finApertura + 1, finCuerpo) };
+    pos = finCuerpo + cierre.length;
+  }
+}
+
+/** Valor del atributo `nombre="..."` dentro del texto de atributos de una etiqueta (comillas dobles, como los escribe Excel). Lineal: solo `indexOf` hacia adelante. */
+function atributoXml(attrs: string, nombre: string): string | undefined {
+  const marca = `${nombre}="`;
+  let pos = 0;
+  for (;;) {
+    const i = attrs.indexOf(marca, pos);
+    if (i === -1) return undefined;
+    if (i === 0 || esBlanco(attrs[i - 1])) {
+      const fin = attrs.indexOf('"', i + marca.length);
+      return fin === -1 ? undefined : attrs.slice(i + marca.length, fin);
+    }
+    pos = i + marca.length; // era el final de otro atributo (p. ej. `Id="` dentro de `r:Id="`)
+  }
+}
+
+/** Texto de una celda ya recortado al tope. El recorte va ANTES de decodificar entidades (la mas larga, `&#1114111;`, mide 10 caracteres). */
+function textoDeCelda(crudo: string): string {
+  return decodificarXml(crudo.length > ADJUNTO_MAX_CELDA_CHARS * 10 ? crudo.slice(0, ADJUNTO_MAX_CELDA_CHARS * 10) : crudo).slice(0, ADJUNTO_MAX_CELDA_CHARS);
+}
+
 function textoDeSi(xml: string): string {
   let out = "";
-  for (const m of xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)) out += decodificarXml(m[1] ?? "");
+  for (const t of elementosXml(xml, "t")) {
+    out += textoDeCelda(t.cuerpo);
+    if (out.length >= ADJUNTO_MAX_CELDA_CHARS) return out.slice(0, ADJUNTO_MAX_CELDA_CHARS);
+  }
   return out;
 }
 
-function columnaDe(ref: string): number {
+const REF_CELDA_RE = /^([A-Z]{1,7})\d{1,10}$/;
+
+/** Indice de columna (0 = A) de una referencia de celda como "AB12"; `undefined` si no tiene esa forma. */
+function columnaDe(ref: string | undefined): number | undefined {
+  // La forma se valida con un patron anclado sobre un texto de largo acotado.
+  const letras = ref !== undefined && ref.length <= 17 ? REF_CELDA_RE.exec(ref)?.[1] : undefined;
+  if (letras === undefined) return undefined;
   let n = 0;
-  for (const ch of ref.replace(/[0-9]/g, "")) n = n * 26 + (ch.charCodeAt(0) - 64);
+  for (const ch of letras) n = n * 26 + (ch.charCodeAt(0) - 64);
   return n - 1;
 }
 
@@ -158,7 +239,7 @@ interface FlujoJszip {
 }
 
 /** Descomprime una entrada del zip por trozos y CORTA al pasar el tope: un zip pequeno que se expande a gigabytes ("bomba") nunca llena la memoria (el tamano declarado en el zip no se usa: puede mentir). */
-function leerAcotado(entrada: JSZip.JSZipObject): Promise<string> {
+function leerAcotado(entrada: JSZip.JSZipObject, tope: number): Promise<string> {
   return new Promise((resolve, reject) => {
     const trozos: Uint8Array[] = [];
     let total = 0;
@@ -166,7 +247,7 @@ function leerAcotado(entrada: JSZip.JSZipObject): Promise<string> {
     flujo
       .on("data", (trozo: Uint8Array) => {
         total += trozo.length;
-        if (total > XLSX_MAX_XML_BYTES) {
+        if (total > tope) {
           flujo.pause();
           reject(new LimiteAdjunto("La hoja de Excel es demasiado grande para analizarla."));
           return;
@@ -179,51 +260,58 @@ function leerAcotado(entrada: JSZip.JSZipObject): Promise<string> {
   });
 }
 
-async function leerXml(zip: JSZip, ruta: string): Promise<string | null> {
+async function leerXml(zip: JSZip, ruta: string, tope: number = XLSX_MAX_XML_BYTES): Promise<string | null> {
   const f = zip.file(ruta);
-  return f ? leerAcotado(f) : null;
+  return f ? leerAcotado(f, tope) : null;
 }
 
 export async function parsearXlsx(bytes: Uint8Array): Promise<string[][]> {
   const zip = await JSZip.loadAsync(bytes);
-  const libro = await leerXml(zip, "xl/workbook.xml");
+  const libro = await leerXml(zip, "xl/workbook.xml", XLSX_MAX_INDICE_BYTES);
   if (!libro) throw new LimiteAdjunto("El archivo no parece un libro de Excel (.xlsx).");
-  const rels = (await leerXml(zip, "xl/_rels/workbook.xml.rels")) ?? "";
-  // Primera hoja del libro: su r:id apunta, en las relaciones, al archivo real.
-  const rid = /<sheet\b[^>]*\br:id="([^"]+)"/.exec(libro)?.[1];
+  const rels = (await leerXml(zip, "xl/_rels/workbook.xml.rels", XLSX_MAX_INDICE_BYTES)) ?? "";
+  // Primera hoja del libro que declara su r:id: ese identificador apunta, en las relaciones, al archivo real. El identificador viene del archivo: se compara
+  // por IGUALDAD de cadenas; nunca se usa para construir un patron.
+  let rid: string | undefined;
+  for (const hojaDelLibro of elementosXml(libro, "sheet")) {
+    rid = atributoXml(hojaDelLibro.attrs, "r:id");
+    if (rid) break;
+  }
   let ruta = "xl/worksheets/sheet1.xml";
   if (rid) {
-    for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
-      const tag = m[0];
-      if (new RegExp(`\\bId="${rid}"`).test(tag)) {
-        const destino = /\bTarget="([^"]+)"/.exec(tag)?.[1];
-        if (destino) ruta = destino.startsWith("/") ? destino.slice(1) : `xl/${destino}`;
-      }
+    for (const rel of elementosXml(rels, "Relationship")) {
+      if (atributoXml(rel.attrs, "Id") !== rid) continue;
+      const destino = atributoXml(rel.attrs, "Target");
+      if (destino) ruta = destino.startsWith("/") ? destino.slice(1) : `xl/${destino}`;
     }
   }
   const compartidas: string[] = [];
   const sst = await leerXml(zip, "xl/sharedStrings.xml");
-  if (sst) for (const m of sst.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) compartidas.push(textoDeSi(m[1] ?? ""));
+  if (sst) for (const si of elementosXml(sst, "si")) compartidas.push(textoDeSi(si.cuerpo));
   const hoja = await leerXml(zip, ruta);
   if (!hoja) throw new LimiteAdjunto("No encontré la primera hoja del libro.");
 
   const filas: string[][] = [];
-  for (const fm of hoja.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  let caracteres = 0;
+  for (const filaXml of elementosXml(hoja, "row")) {
     const fila: string[] = [];
-    for (const cm of (fm[1] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const attrs = cm[1] ?? "";
-      const cuerpo = cm[2] ?? "";
-      const ref = /\br="([A-Z]+)\d+"/.exec(attrs)?.[1];
-      const idx = ref ? columnaDe(ref) : fila.length;
+    for (const celda of elementosXml(filaXml.cuerpo, "c")) {
+      const idx = columnaDe(atributoXml(celda.attrs, "r")) ?? fila.length;
       if (idx >= ADJUNTO_MAX_COLUMNAS) throw new LimiteAdjunto(`El archivo tiene más de ${ADJUNTO_MAX_COLUMNAS} columnas.`);
-      const tipo = /\bt="([^"]+)"/.exec(attrs)?.[1] ?? "n";
-      const v = /<v>([\s\S]*?)<\/v>/.exec(cuerpo)?.[1];
+      const tipo = atributoXml(celda.attrs, "t") ?? "n";
+      let v: string | undefined;
+      for (const valorXml of elementosXml(celda.cuerpo, "v")) {
+        v = valorXml.cuerpo;
+        break;
+      }
       let valor = "";
-      if (tipo === "s") valor = v === undefined ? "" : (compartidas[Number(v)] ?? "");
-      else if (tipo === "inlineStr") valor = textoDeSi(cuerpo);
+      if (tipo === "s") valor = v === undefined || v.length > 10 ? "" : (compartidas[Number(v)] ?? "");
+      else if (tipo === "inlineStr") valor = textoDeSi(celda.cuerpo);
       else if (tipo === "b") valor = v === "1" ? "verdadero" : "falso";
       else if (tipo === "e") valor = "";
-      else valor = v === undefined ? "" : decodificarXml(v);
+      else valor = v === undefined ? "" : textoDeCelda(v);
+      caracteres += valor.length;
+      if (caracteres > XLSX_MAX_CARACTERES_CELDAS) throw new LimiteAdjunto("La hoja de Excel es demasiado grande para analizarla.");
       while (fila.length < idx) fila.push("");
       fila[idx] = valor;
     }
@@ -238,14 +326,39 @@ export async function parsearXlsx(bytes: Uint8Array): Promise<string[][]> {
 // ---------------------------------------------------------------------------------------------------------------------------
 
 const ENCABEZADO_PERSONAL_RE = /(nombre|name|apellido|tel[eé]fono|telefono|phone|celular|whatsapp|m[oó]vil|correo|mail|email|direcci[oó]n|direccion|domicilio|address|rfc|curp|cliente|customer|hu[eé]sped|huesped|guest|paciente|contacto|clabe|tarjeta|card|nss|\bine\b|pasaporte)/i;
-const CORREO_RE = /[^\s@]+@[^\s@]+\.[^\s@]{2,}/;
+const esCorteDeCorreo = (ch: string): boolean => ch === "@" || ch.trim() === "";
+
+/**
+ * ¿El texto contiene algo con forma de correo (`algo@dominio.xx`)? Mismo criterio de siempre, pero recorriendo el texto UNA vez: desde cada arroba se mira el
+ * caracter anterior y el tramo que le sigue hasta el proximo espacio o arroba; esos tramos no se traslapan, asi que el costo es proporcional al largo.
+ */
+function contieneCorreo(v: string): boolean {
+  for (let at = v.indexOf("@"); at !== -1; at = v.indexOf("@", at + 1)) {
+    if (at === 0 || esCorteDeCorreo(v[at - 1]!)) continue;
+    let fin = at + 1;
+    let punto = -1; // primer punto del tramo que deja al menos un caracter antes
+    while (fin < v.length && !esCorteDeCorreo(v[fin]!)) {
+      if (punto === -1 && v[fin] === "." && fin >= at + 2) punto = fin;
+      fin++;
+    }
+    // dominio = al menos un caracter, un punto y al menos dos caracteres despues del punto
+    if (punto !== -1 && punto <= fin - 3) return true;
+  }
+  return false;
+}
 const TELEFONO_RE = /(?:\+?\d[\s().-]*){10,}/;
 /** Fechas y fechas con hora (ISO o dd/mm/aaaa): tienen muchos digitos pero no son telefonos. */
 const FECHA_RE = /^(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4})/;
 
+const NUMERO_MAX_CHARS = 64;
+
 /** Numero con formato de captura comun ("1,234.50", "$1 234", "1.234,56", "12%"); null si no es un numero. */
 export function numeroDe(crudo: string): number | null {
-  let s = crudo.trim().replace(/^\$\s*/, "").replace(/\s*%$/, "");
+  // Ningun numero de captura mide mas que esto; un texto mas largo no se examina.
+  if (crudo.length > NUMERO_MAX_CHARS && crudo.trim().length > NUMERO_MAX_CHARS) return null;
+  let s = crudo.trim();
+  if (s.startsWith("$")) s = s.slice(1).trimStart();
+  if (s.endsWith("%")) s = s.slice(0, -1).trimEnd();
   if (s === "" || /[a-z]/i.test(s)) return null;
   s = s.replace(/\s/g, "");
   if (/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
@@ -268,7 +381,7 @@ interface Perfil {
 }
 
 function nombreColumna(crudo: string | undefined, i: number, usados: Set<string>): string {
-  const base = (crudo ?? "").replace(/\s+/g, " ").trim().slice(0, 60) || `Columna ${i + 1}`;
+  const base = (crudo ?? "").slice(0, ADJUNTO_MAX_CELDA_CHARS).replace(/\s+/g, " ").trim().slice(0, 60) || `Columna ${i + 1}`;
   let nombre = base;
   for (let k = 2; usados.has(nombre); k++) nombre = `${base} (${k})`;
   usados.add(nombre);
@@ -287,14 +400,16 @@ export function perfilarTabla(filas: readonly (readonly string[])[]): { readonly
     const nombre = nombreColumna(crudoEncabezado, c, usados);
     const valores: string[] = [];
     for (const f of datos) {
-      const v = (f[c] ?? "").trim();
+      const cruda = f[c] ?? "";
+      // Defensa propia del perfilado (lo llame quien lo llame): ninguna deteccion ve una celda mas larga que el tope.
+      const v = (cruda.length > ADJUNTO_MAX_CELDA_CHARS ? cruda.slice(0, ADJUNTO_MAX_CELDA_CHARS) : cruda).trim();
       if (v !== "") valores.push(v);
     }
     if (valores.length === 0) {
       perfiles.push({ nombre, tipo: "vacía", conDato: 0, distintos: null, suma: null, promedio: null, minimo: null, maximo: null });
       continue;
     }
-    const personal = ENCABEZADO_PERSONAL_RE.test(crudoEncabezado ?? "") || valores.some((v) => CORREO_RE.test(v) || (TELEFONO_RE.test(v) && v.replace(/\D/g, "").length >= 10 && !/^-?[\d,.]+$/.test(v) && !FECHA_RE.test(v)));
+    const personal = ENCABEZADO_PERSONAL_RE.test((crudoEncabezado ?? "").slice(0, ADJUNTO_MAX_CELDA_CHARS)) || valores.some((v) => contieneCorreo(v) || (TELEFONO_RE.test(v) && v.replace(/\D/g, "").length >= 10 && !/^-?[\d,.]+$/.test(v) && !FECHA_RE.test(v)));
     if (personal) {
       perfiles.push({ nombre, tipo: "personal", conDato: valores.length, distintos: null, suma: null, promedio: null, minimo: null, maximo: null });
       continue;
