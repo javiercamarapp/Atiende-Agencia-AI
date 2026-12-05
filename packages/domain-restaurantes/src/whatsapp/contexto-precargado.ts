@@ -71,6 +71,8 @@ const RELLENO = new Set([
   "necesito", "ocupo", "pedir", "pedido", "pido", "para", "por", "recoger", "recojo", "recogerlo", "recogerla", "pasar", "paso", "pasare", "domicilio", "entrega", "entregar", "enviar", "envien", "mandar",
   "mandenme", "llevar", "llevo", "casa", "aqui", "alla", "tambien", "ademas", "mas", "cuanto", "cuesta", "cuestan", "vale", "valen", "precio", "precios", "tienen", "tiene", "hay", "venden", "manejan",
   "como", "cual", "cuales", "que", "es", "son", "esta", "estan", "algo", "otra", "otro", "otras", "otros", "ahorita", "hoy", "mañana", "manana", "ahora",
+  // Muletillas con las que el cliente arranca el pedido («Ah ok, gracias. Entonces quiero…», «Bueno, pues mejor…»): si entran a la consulta el buscador no encuentra nada.
+  "ah", "oh", "eh", "mmm", "pues", "bueno", "entonces", "oye", "oiga", "mejor", "andale", "sale",
 ]);
 
 const SEPARADOR_DE_PRODUCTOS = /\s*(?:,|;|\n|\s+y\s+|\s+e\s+|\s+mas\s+|\s+ademas\s+|\s+tambien\s+)\s*/;
@@ -89,7 +91,8 @@ function limpiar(segmento: string): string {
 export function consultasDeProductoDelMensaje(mensaje: string): { readonly entera: string | null; readonly partes: readonly string[] } {
   const crudo = mensaje.trim();
   if (crudo.length === 0 || crudo.length > 300 || crudo.startsWith("[") || toqueDeMensaje(crudo) !== null) return { entera: null, partes: [] };
-  const texto = sinAcentos(crudo).replace(/[¡!¿?"“”]/g, " ");
+  // El punto que cierra una frase separa como una coma («gracias. Entonces…» dejaba «gracias.» pegado, que no es relleno); el punto decimal de un peso («1.5 kg», «.500») se conserva.
+  const texto = sinAcentos(crudo).replace(/[¡!¿?"“”]/g, " ").replace(/\.(?!\d)/g, "\n");
   // Cantidad: un mensaje sin ninguna palabra de 3+ letras (solo «ok», «si», numeros) no nombra un producto.
   const entera = limpiar(texto.replace(/[,;\n]/g, " "));
   if (!/[a-z]{3,}/.test(entera)) return { entera: null, partes: [] };
@@ -98,7 +101,8 @@ export function consultasDeProductoDelMensaje(mensaje: string): { readonly enter
     .map(limpiar)
     .filter((p) => /[a-z]{3,}/.test(p));
   const unicas = [...new Set(partes)].slice(0, PRECARGA_MAX_CONSULTAS);
-  return { entera, partes: unicas.length > 1 ? unicas : [] };
+  // Una sola parte con producto que no es el mensaje entero («un platillo de arrachera y un té»: «un te» no llega a consulta) también se busca sola si el entero no encuentra nada.
+  return { entera, partes: unicas.length > 1 || (unicas.length === 1 && unicas[0] !== entera) ? unicas : [] };
 }
 
 export interface ConsultaProductoPrecargada {
