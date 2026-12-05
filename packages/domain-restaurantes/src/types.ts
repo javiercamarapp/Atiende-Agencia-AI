@@ -574,6 +574,12 @@ export interface OrderListFilter {
   readonly dateTo?: Date;
   /** Historial: texto normalizado por `normalizarBusquedaPedidos` (2-60 caracteres) que se busca en el nombre del cliente y, con 4+ digitos, en su telefono. */
   readonly busqueda?: string;
+  /**
+   * Vista con el minimo de datos personales (rol `staff`): el telefono de un pedido TERMINADO se le entrega enmascarado, asi que un fragmento del
+   * numero no debe poder filtrar esos pedidos (la presencia o ausencia del pedido en el resultado revelaria los digitos ocultos). Con esta marca,
+   * una busqueda por telefono de menos de `TELEFONO_COMPLETO_DIGITOS` digitos solo coincide con pedidos vivos; el numero completo coincide con todos.
+   */
+  readonly telefonoParcialSoloVivos?: boolean;
   /** Historial: solo pedidos que no llegaron a `entregado` por problema: `problema` (incidencia) y `cancelado`. Se combina con `status` (AND). */
   readonly soloIncidencias?: boolean;
   readonly limit: number;
@@ -599,6 +605,12 @@ export function normalizarBusquedaPedidos(raw: string | undefined): string | und
   if (t.length < BUSQUEDA_PEDIDOS_MIN) return undefined;
   return t;
 }
+
+/** Estados en los que un pedido ya termino: desde aqui el `staff` solo ve los ultimos 4 digitos del telefono. */
+export const ESTADOS_PEDIDO_TERMINADOS: readonly OrderStatus[] = ["entregado", "completado", "cancelado", "no_recogido"];
+
+/** Digitos de un numero nacional completo. Buscar con menos es buscar por un fragmento. */
+export const TELEFONO_COMPLETO_DIGITOS = 10;
 
 /** Digitos del texto de busqueda para comparar telefonos; solo cuenta con 4 o mas (menos coincidiria con medio padron). */
 export function digitosBusquedaTelefono(busqueda: string): string | null {

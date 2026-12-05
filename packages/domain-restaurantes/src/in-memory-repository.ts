@@ -15,7 +15,7 @@ import type { ContextoAvisoEnCamino, EstadoAvisoEnCamino, LecturaConfigAvisoEnCa
 import { ClienteMemoriaNoDisponibleError, OrderConflictError, OrderValidationError, WhatsAppAgentConfigConflictError, WhatsappNumberInUseError } from "./errors.ts";
 import { fotoConfigAgente } from "./whatsapp/agent-config-editor.ts";
 import { RestaurantesConfigUnavailableError } from "./repository.ts";
-import { RESUMEN_CONFIG_VACIA, ResumenConfigNoDisponibleError, digitosBusquedaTelefono, EMPTY_BRANCH_POLICY, ESTADOS_INCIDENCIA } from "./types.ts";
+import { RESUMEN_CONFIG_VACIA, ResumenConfigNoDisponibleError, digitosBusquedaTelefono, EMPTY_BRANCH_POLICY, ESTADOS_INCIDENCIA, ESTADOS_PEDIDO_TERMINADOS, TELEFONO_COMPLETO_DIGITOS } from "./types.ts";
 import type { LecturaResumenConfig, ResumenConfig } from "./types.ts";
 import { diaLocalSucursal } from "./voz/kpi.ts";
 import { InMemoryConocimientoStore } from "./conocimiento/in-memory.ts";
@@ -2068,7 +2068,8 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
       if (filter.busqueda !== undefined) {
         const digitos = digitosBusquedaTelefono(filter.busqueda);
         const porNombre = o.customerName.toLowerCase().includes(filter.busqueda.toLowerCase());
-        const porTelefono = digitos !== null && o.customerPhone.replace(/\D/g, "").includes(digitos);
+        const soloVivos = filter.telefonoParcialSoloVivos === true && digitos !== null && digitos.length < TELEFONO_COMPLETO_DIGITOS;
+        const porTelefono = digitos !== null && o.customerPhone.replace(/\D/g, "").includes(digitos) && !(soloVivos && ESTADOS_PEDIDO_TERMINADOS.includes(o.status));
         if (!porNombre && !porTelefono) return false;
       }
       return true;

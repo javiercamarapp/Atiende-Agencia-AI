@@ -33,6 +33,7 @@ import type { RestaurantesRepository, StatsPeriod } from "@atiende/domain-restau
 import { Errors } from "../../../errors.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
+import { telefonoDeCliente, vistaMinimaPii } from "./pii-minimo.ts";
 
 function parsePeriod(raw: string | undefined): StatsPeriod {
   if (!raw || !isStatsPeriod(raw)) {
@@ -129,7 +130,8 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
       totalCustomers: kpis.totalCustomers,
       averageOrderValue: kpis.averageOrderValue,
       recurringCustomerPct: kpis.recurringCustomerPct,
-      topCustomer: kpis.topCustomer,
+      // El `staff` ve el minimo de datos personales (pii-minimo.ts): del cliente mas frecuente, solo los ultimos 4 digitos.
+      topCustomer: kpis.topCustomer ? { ...kpis.topCustomer, phone: telefonoDeCliente(vistaMinimaPii(c), kpis.topCustomer.phone) } : null,
       avgDaysSinceLastOrder: kpis.avgDaysSinceLastOrder,
       tierDistribution: kpis.tierDistribution,
     });

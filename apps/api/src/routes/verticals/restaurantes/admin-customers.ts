@@ -14,7 +14,7 @@ import type { CustomerAddressChanges, CustomerFrecuencia, CustomerListItem, Cust
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
-import { telefonoDeCliente, vistaMinimaPii } from "./pii-minimo.ts";
+import { busquedaPorFragmentoDeTelefono, telefonoDeCliente, vistaMinimaPii } from "./pii-minimo.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { assertAdminGeneral, parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
 
@@ -144,8 +144,13 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
     // La sucursal se valida contra las del staff (un staff acotado no ve otra); la cartera en si es de toda la organizacion.
     const propertyId = branchId === null ? undefined : (await resolveEffectivePropertyIds(deps, c, c.get("organizationId"), branchId))?.[0];
 
+    const minima = vistaMinimaPii(c);
+    // Vista minima (`staff`): el telefono sale enmascarado y tampoco se puede filtrar por un fragmento suyo. Estado honesto: lista vacia + motivo.
+    if (minima && search !== undefined && busquedaPorFragmentoDeTelefono(search)) {
+      return c.json({ customers: [], nextCursor: null, filtrosDisponibles: true, busquedaPorTelefono: "requiere_numero_completo" });
+    }
     const page = await repo.listCustomers(c.get("organizationId"), { search, limit, cursor, nivel, frecuencia, inactivoDias, propertyId });
-    return c.json({ customers: page.customers.map((cust) => serializeCustomer(cust, vistaMinimaPii(c))), nextCursor: page.nextCursor, filtrosDisponibles: page.filtrosDisponibles });
+    return c.json({ customers: page.customers.map((cust) => serializeCustomer(cust, minima)), nextCursor: page.nextCursor, filtrosDisponibles: page.filtrosDisponibles });
   });
 
   // KPIs de cartera: total, recurrentes, ticket promedio y el cliente mas frecuente (telefono enmascarado).
