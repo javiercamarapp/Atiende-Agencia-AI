@@ -26,12 +26,19 @@ export function pideRepetir(texto: string): boolean {
  * numeros ni palabras de direccion o de frase. Pura.
  */
 export function pareceSoloNombre(texto: string): boolean {
-  const t = String(texto ?? "").trim().replace(/^(?:soy|me llamo|mi nombre es|a nombre de)\s+/i, "").replace(/[.!]+$/, "");
+  const t = sinPuntuacionFinal(String(texto ?? "").trim().replace(/^(?:soy|me llamo|mi nombre es|a nombre de)\s+/i, ""));
   if (!t || /\d/.test(t)) return false;
   const palabras = t.split(/\s+/);
   if (palabras.length < 1 || palabras.length > 5) return false;
   if (!palabras.every((p) => /^[\p{L}'´-]+$/u.test(p))) return false;
   return !palabras.some((p) => /^(?:en|col|colonia|fracc|fraccionamiento|calle|av|avenida|privada|cerca|frente|junto|por|del?|la|el|los|las|no|si|sí|es|esta|está|que|centro|norte|sur|oriente|poniente)$/i.test(p));
+}
+
+/** Lo mismo que `.replace(/[.!]+$/, "")` en tiempo lineal (CodeQL js/polynomial-redos: ese regex era cuadratico con muchos «!» seguidos de otra letra). Pura. */
+function sinPuntuacionFinal(texto: string): string {
+  let fin = texto.length;
+  while (fin > 0 && (texto[fin - 1] === "." || texto[fin - 1] === "!")) fin--;
+  return texto.slice(0, fin);
 }
 
 /** Cuenta (o reinicia) y devuelve el valor; `null` = no hay donde contar (base sin migrar): el llamador usa su cuenta local del turno. */
