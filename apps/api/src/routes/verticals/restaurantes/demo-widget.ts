@@ -10,6 +10,10 @@
 // Sin proveedor LLM el estado es "agente no disponible: requiere OPENROUTER_API_KEY": nunca hay respuestas por palabras
 // clave (REGLA NO MAQUETAS).
 //
+// Topes: se consumen en una transaccion PROPIA que se confirma antes del turno (un turno que falla despues ya gasto y debe contar), en orden
+// de lo mas angosto a lo mas ancho -- IP por minuto, IP por dia, sesion por dia y organizacion por dia -- para que un mensaje rechazado por un tope
+// angosto no consuma el cupo compartido de la organizacion.
+//
 // Compatibilidad con la base sin migrar: la lectura de la marca degrada con SAVEPOINT a "no es demo" (404/no disponible).
 import { Hono } from "hono";
 import type { Context } from "hono";
@@ -81,28 +85,16 @@ export function restaurantesDemoWidgetRoutes(deps: AppDeps): Hono {
     if (typeof body.mensaje !== "string") throw Errors.validation("El mensaje debe ser texto.");
     if (body.sucursal !== undefined && (typeof body.sucursal !== "string" || body.sucursal.length > 100)) throw Errors.validation("sucursal inválida.");
 
-    return deps.engine.withAppSession({ userId: null }, async (db) => {
+    // 1) Validacion y topes, en su propia transaccion (se confirma aunque el turno falle despues).
+    const admision = await deps.engine.withAppSession({ userId: null }, async (db): Promise<{ readonly respuesta: Response } | { readonly organizationId: string; readonly propertyId: string | null }> => {
       const repo = deps.restaurantesRepo(db);
       const org = await resolveOrg(repo, c.req.param("orgSlug"));
 
       const estado = await estadoDe(db, org.id);
       if (estado.motivo === "no_es_demo") throw Errors.notFound("Restaurante no encontrado.");
-      if (!estado.disponible) return c.json({ code: "demo_no_disponible", motivo: estado.motivo, message: estado.mensaje }, 503);
+      if (!estado.disponible) return { respuesta: c.json({ code: "demo_no_disponible", motivo: estado.motivo, message: estado.mensaje }, 503) };
 
-      // Topes de tasa ANTES de gastar un solo token: IP (ráfaga), organizacion/dia (costo total) y sesion/dia (costo por visitante).
-      const byIp = await consumeRateLimit(repo, "demo-widget-ip", requestActor(c.req.raw, ""), DEMO_WIDGET_LIMITS.perIpPerMinute, 60);
-      if (!byIp.allowed) throw Errors.tooManyRequests();
-      const byOrg = await consumeRateLimit(repo, "demo-widget-org", org.id, DEMO_WIDGET_LIMITS.perOrganizationPerDay, DAY_SECONDS);
-      if (!byOrg.allowed) {
-        // Notificacion in-app al dueño (productor compartido, catalogo `restaurantes.demo.tope_diario_alcanzado`): una por dia, sin PII.
-        // Best-effort: nunca cambia la respuesta 429 ni deja abortada la transaccion del request (SAVEPOINT dentro del productor).
-        const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Merida", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-        await emitirNotificacion(db, { evento: "restaurantes.demo.tope_diario_alcanzado", organizationId: org.id, clave: dia, parametros: { cantidad: DEMO_WIDGET_LIMITS.perOrganizationPerDay } });
-        return c.json({ code: "demo_tope_alcanzado", message: "La demo alcanzó su tope de mensajes de hoy. Inténtelo mañana o avise al equipo." }, 429);
-      }
-      const bySession = await consumeRateLimit(repo, "demo-widget-session", sessionId, DEMO_WIDGET_LIMITS.perSessionPerDay, DAY_SECONDS);
-      if (!bySession.allowed) return c.json({ code: "demo_sesion_tope", message: "Esta conversación alcanzó su tope de mensajes. Inicie una nueva conversación." }, 429);
-
+      // Lo que se puede rechazar sin gastar nada se valida ANTES de consumir cualquier cupo.
       let propertyId: string | null = null;
       if (typeof body.sucursal === "string" && body.sucursal) {
         const branch = await repo.findBranch(org.id, { slug: body.sucursal });
@@ -110,13 +102,37 @@ export function restaurantesDemoWidgetRoutes(deps: AppDeps): Hono {
         propertyId = branch.propertyId;
       }
 
+      // Topes de tasa ANTES de gastar un solo token, de lo mas angosto a lo mas ancho.
+      const origen = requestActor(c.req.raw, "");
+      const byIp = await consumeRateLimit(repo, "demo-widget-ip", origen, DEMO_WIDGET_LIMITS.perIpPerMinute, 60);
+      if (!byIp.allowed) throw Errors.tooManyRequests();
+      const byIpDia = await consumeRateLimit(repo, "demo-widget-ip-dia", origen, DEMO_WIDGET_LIMITS.perIpPerDay, DAY_SECONDS);
+      if (!byIpDia.allowed) return { respuesta: c.json({ code: "demo_origen_tope", message: "Se alcanzó el tope de mensajes de hoy desde esta conexión. Inténtelo mañana." }, 429) };
+      const bySession = await consumeRateLimit(repo, "demo-widget-session", sessionId, DEMO_WIDGET_LIMITS.perSessionPerDay, DAY_SECONDS);
+      if (!bySession.allowed) return { respuesta: c.json({ code: "demo_sesion_tope", message: "Esta conversación alcanzó su tope de mensajes. Inicie una nueva conversación." }, 429) };
+      const byOrg = await consumeRateLimit(repo, "demo-widget-org", org.id, DEMO_WIDGET_LIMITS.perOrganizationPerDay, DAY_SECONDS);
+      if (!byOrg.allowed) {
+        // Notificacion in-app al dueño (productor compartido, catalogo `restaurantes.demo.tope_diario_alcanzado`): una por dia, sin PII.
+        // Best-effort: nunca cambia la respuesta 429 ni deja abortada la transaccion del request (SAVEPOINT dentro del productor).
+        const dia = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Merida", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+        await emitirNotificacion(db, { evento: "restaurantes.demo.tope_diario_alcanzado", organizationId: org.id, clave: dia, parametros: { cantidad: DEMO_WIDGET_LIMITS.perOrganizationPerDay } });
+        return { respuesta: c.json({ code: "demo_tope_alcanzado", message: "La demo alcanzó su tope de mensajes de hoy. Inténtelo mañana o avise al equipo." }, 429) };
+      }
+      return { organizationId: org.id, propertyId };
+    });
+    if ("respuesta" in admision) return admision.respuesta;
+    const { organizationId, propertyId } = admision;
+
+    // 2) El turno del agente real, en su transaccion.
+    return deps.engine.withAppSession({ userId: null }, async (db) => {
+      const repo = deps.restaurantesRepo(db);
       try {
         const result = await runDemoWidgetTurn(
           { repo, turnHandler: deps.turnHandler, ...(deps.privacidadRepo ? { privacy: deps.privacidadRepo(db) } : {}), ...(deps.handoffGate ? { handoffGate: deps.handoffGate(db) } : {}) },
-          { organizationId: org.id, sessionId, message: body.mensaje as string, propertyId },
+          { organizationId, sessionId, message: body.mensaje as string, propertyId },
         );
         if (result.kind === "reply") {
-          const pedido = result.orderId ? await repo.findOrderById(org.id, result.orderId) : null;
+          const pedido = result.orderId ? await repo.findOrderById(organizationId, result.orderId) : null;
           return c.json({
             tipo: "respuesta",
             respuesta: result.reply,
