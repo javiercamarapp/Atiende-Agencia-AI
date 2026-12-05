@@ -211,10 +211,97 @@ function looksLikePlainText(buffer: Buffer): string | null {
  * posibilidad de que el propio contenido devuelto sea HTML ejecutable.
  */
 function sanitizePlainText(text: string): string {
-  return text
-    .replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "")
-    .replace(/<style\b[^>]*>[\s\S]*?<\/style\s*>/gi, "")
-    .replace(/<[^>]+>/g, "");
+  return stripTags(stripBlock(stripBlock(text, "script"), "style"));
+}
+
+// Los tres pasos de arriba se hacen con RECORRIDOS LINEALES (búsquedas
+// `indexOf` que siempre avanzan), no con expresiones regulares: el texto
+// viene de un archivo subido y puede traer miles de signos `<` sin su `>`.
+// Un patrón que, desde cada `<`, relee el resto del texto buscando un cierre
+// que no existe cuesta tiempo cuadrático y detiene el proceso; aquí, en
+// cuanto se sabe que no hay cierre más adelante, se deja de buscar.
+
+const isWordChar = (code: number): boolean => (code >= 48 && code <= 57) || (code >= 65 && code <= 90) || (code >= 97 && code <= 122) || code === 95;
+const isSpace = (ch: string | undefined): boolean => ch !== undefined && ch.trim() === "";
+
+/** ¿`text` trae en `pos` la cadena ASCII en minúsculas `lower`, sin distinguir mayúsculas? */
+function matchesAsciiCi(text: string, pos: number, lower: string): boolean {
+  if (pos + lower.length > text.length) return false;
+  for (let k = 0; k < lower.length; k += 1) {
+    const c = text.charCodeAt(pos + k);
+    const l = lower.charCodeAt(k);
+    if (c !== l && !(l >= 97 && l <= 122 && c === l - 32)) return false;
+  }
+  return true;
+}
+
+/**
+ * Quita cada bloque `<name ...> ... </name>` completo (etiquetas Y contenido),
+ * sin distinguir mayúsculas. Una apertura sin cierre posterior se deja tal
+ * cual (la quita después `stripTags`, conservando su texto).
+ */
+function stripBlock(text: string, name: string): string {
+  const open = `<${name}`;
+  const close = `</${name}`;
+  const parts: string[] = [];
+  let copiedTo = 0;
+  let pos = 0;
+  for (;;) {
+    const lt = text.indexOf("<", pos);
+    if (lt === -1) break;
+    pos = lt + 1;
+    if (!matchesAsciiCi(text, lt, open)) continue;
+    const afterName = lt + open.length;
+    if (afterName < text.length && isWordChar(text.charCodeAt(afterName))) continue; // p. ej. <scripts>
+    const openEnd = text.indexOf(">", afterName);
+    if (openEnd === -1) break; // no queda ningún `>`: ninguna apertura posterior puede completarse
+    // Primer cierre `</name` + espacios + `>` después de la apertura.
+    let blockEnd = -1;
+    let from = openEnd + 1;
+    for (;;) {
+      const c = text.indexOf("</", from);
+      if (c === -1) break;
+      from = c + 2;
+      if (!matchesAsciiCi(text, c, close)) continue;
+      let k = c + close.length;
+      while (isSpace(text[k])) k += 1;
+      from = k; // los espacios ya vistos no se vuelven a recorrer
+      if (text[k] === ">") {
+        blockEnd = k + 1;
+        break;
+      }
+    }
+    if (blockEnd === -1) break; // sin cierre desde aquí: tampoco lo habrá para aperturas posteriores
+    parts.push(text.slice(copiedTo, lt));
+    copiedTo = blockEnd;
+    pos = blockEnd;
+  }
+  if (copiedTo === 0) return text;
+  parts.push(text.slice(copiedTo));
+  return parts.join("");
+}
+
+/** Quita cada `<...>` con al menos un carácter dentro, conservando el texto entre etiquetas. */
+function stripTags(text: string): string {
+  const parts: string[] = [];
+  let copiedTo = 0;
+  let pos = 0;
+  for (;;) {
+    const lt = text.indexOf("<", pos);
+    if (lt === -1) break;
+    const gt = text.indexOf(">", lt + 1);
+    if (gt === -1) break; // no queda ningún `>`: no hay más etiquetas
+    if (gt === lt + 1) {
+      pos = lt + 1; // "<>" no es una etiqueta
+      continue;
+    }
+    parts.push(text.slice(copiedTo, lt));
+    copiedTo = gt + 1;
+    pos = gt + 1;
+  }
+  if (copiedTo === 0) return text;
+  parts.push(text.slice(copiedTo));
+  return parts.join("");
 }
 
 // Resuelto una sola vez por proceso: ruta absoluta al directorio
