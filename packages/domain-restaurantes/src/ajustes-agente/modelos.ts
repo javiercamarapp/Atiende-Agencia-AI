@@ -67,9 +67,8 @@ export function modeloAgentePorId(id: string | null | undefined): ModeloAgente |
 export const MODELO_ALTERNO_TOPE_ID = "anthropic/claude-haiku-5.5";
 export const MODELO_ALTERNO_SEGUNDO_TOPE_ID = "openai/gpt-6-luna";
 
-export function modeloAlternoParaTope(primarioId: string | null | undefined, cerebroV2 = false): string {
-  // Cerebro v2 (bandera por organizacion): la escalera es Luna -> Haiku 5.5 (ambos con ZDR); con Haiku de primario el alterno es Luna.
-  if (cerebroV2) return primarioId === MODELO_RESPALDO_CEREBRO_V2_ID ? MODELO_PRINCIPAL_CEREBRO_V2_ID : MODELO_RESPALDO_CEREBRO_V2_ID;
+export function modeloAlternoParaTope(primarioId: string | null | undefined): string {
+  // Desde #750 es la misma escalera con y sin cerebro v2 (Luna -> Haiku 5.5, ambos con ZDR; con Haiku de primario el alterno es Luna).
   return primarioId === MODELO_ALTERNO_TOPE_ID ? MODELO_ALTERNO_SEGUNDO_TOPE_ID : MODELO_ALTERNO_TOPE_ID;
 }
 

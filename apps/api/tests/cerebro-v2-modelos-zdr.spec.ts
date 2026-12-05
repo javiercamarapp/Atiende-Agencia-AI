@@ -52,11 +52,9 @@ describe("cerebro v2: modelos y ZDR", () => {
     expect(ids).toContain(MODELO_VOZ_RAPIDO_CEREBRO_V2_ID);
   });
 
-  it("el alterno por tope del cerebro v2 es Haiku (y Luna si Haiku era el primario); sin bandera no cambia", () => {
-    expect(modeloAlternoParaTope(MODELO_PRINCIPAL_CEREBRO_V2_ID, true)).toBe(MODELO_RESPALDO_CEREBRO_V2_ID);
-    expect(modeloAlternoParaTope(MODELO_RESPALDO_CEREBRO_V2_ID, true)).toBe(MODELO_PRINCIPAL_CEREBRO_V2_ID);
-    // Decision del dueno: el respaldo de Luna es Claude Haiku 5.5. Con la bandera ya lo es; sin ella el alterno es la constante de la plataforma
-    // (hoy DeepSeek en este PR; #750 la cambia a Haiku 5.5 para todos). Se compara contra la constante para no fijar aqui un id que #750 retira.
+  it("el alterno por tope es Haiku (y Luna si Haiku era el primario), con y sin cerebro v2 (#750 ya está en main)", () => {
+    expect(modeloAlternoParaTope(MODELO_PRINCIPAL_CEREBRO_V2_ID)).toBe(MODELO_RESPALDO_CEREBRO_V2_ID);
+    expect(modeloAlternoParaTope(MODELO_RESPALDO_CEREBRO_V2_ID)).toBe(MODELO_PRINCIPAL_CEREBRO_V2_ID);
     expect(modeloAlternoParaTope(MODELO_PRINCIPAL_CEREBRO_V2_ID)).toBe(MODELO_ALTERNO_TOPE_ID);
     expect(modeloAlternoParaTope(MODELO_PRINCIPAL_CEREBRO_V2_ID)).not.toBe(MODELO_PRINCIPAL_CEREBRO_V2_ID);
   });
