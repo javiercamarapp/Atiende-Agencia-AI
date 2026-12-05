@@ -129,3 +129,38 @@ Adaptaciones del puerto (todas en `_port` de cada escenario y en `PRINCIPAL-CONC
 - Sin portar (igual que C3): `cotiza_antes_de_crear` y `espera_s` del guion (la rafaga de `S-PED-012` se manda mensaje a mensaje esperando respuesta).
   `escalacion_razon_re` usa los codigos del suelto (`cancelacion`, `transferencia_realizada`, `privacidad_arco`, `cobro_duplicado`): con `cerebro_v2` el
   servidor los conserva (`cerebro-v2/avisos.ts`, prefijo `alto_riesgo:`); `modificacion` casa con `modificacion_pedido`.
+
+## Banco ciego C4 (80 escenarios) en la Mac — mismo corredor, con `QA_C3_JSON`
+
+El banco C4 **no vive en esta rama** (es ciego): el archivo ya portado (con `sucursal_chat` y `_port`) está en la Mac en
+`~/atiende-loop/work/pm-cuenta-real/banco-c4/ciego-4.json` (origen: rama `test/pm-banco-ciego-4`). `QA_C3_JSON` manda sobre `QA_C3_BANCO`; como la
+etiqueta por omisión diría `c3-…`, hay que poner `ETQ`.
+
+```
+C4=~/atiende-loop/work/pm-cuenta-real/banco-c4/ciego-4.json
+# seco (sin LLM, sin gasto, ~3 min): Postgres efimero con TODAS las migraciones + herramientas reales por escenario
+QA_C3_JSON=$C4 SECO=1 ETQ=c4-seco-$(git rev-parse --short HEAD) bash scripts/medicion-nube/correr-c3-local.sh
+# medicion (GASTA): C4 x5 = 400 conversaciones, la misma forma de la corrida del 7-nov (c4-5107d11-x5)
+QA_C3_JSON=$C4 REPS=5 CEREBRO_V2=1 MODO=default TOPE_USD=10 ETQ=c4-$(git rev-parse --short HEAD)-x5 bash scripts/medicion-nube/correr-c3-local.sh
+```
+
+- **Requisitos**: `~/.local/pg17/bin` (initdb, pg_ctl, postgres, psql), `~/.local/node/bin`, `npm ci` en el checkout, puerto 55491 libre, `python3`, `openssl`,
+  `curl`. La llave se lee de `~/.atiende-secrets/OPENROUTER_API_KEY.txt` (el script no la imprime; en seco no se lee).
+- **Medido el 7-nov (C4 ×5, `5107d110d`)**: 4.56 USD (0.91 por rep, 0.0114 por conversación; agente Luna → Haiku con ZDR + cliente simulado Haiku 5.5) y
+  166 min (≈33 min por rep con `CONC=2`). C3 son 79 conversaciones por rep (C3-POL-04 excluido del puerto): ≈0.9–1.5 USD por rep.
+- **Tope de gasto**: `TOPE_USD` es un corte duro sobre el uso de la llave (`/api/v1/key` cada 15 s): al llegar mata la corrida, deja `CORTE.txt` y `CORTADA`
+  y no arranca más reps. El uso de la llave es global: no medir otra cosa a la vez (el script espera a que no haya otra corrida ni el puerto ocupado).
+- **Resultados**: `$OUT_BASE/<ETQ>/` (por omisión `~/atiende-loop/work/pm-cuenta-real/medicion-c3/<ETQ>/`): `AGREGADO.txt` (pasan/válidas con Wilson,
+  inválidas, USD, tokens, p50/p95 y una fila por escenario con `k/n` y las comprobaciones que más fallan), `flag.txt` (parámetros y sha),
+  `uso-{inicial,final,trace}.txt` y, por rep, `rep<n>/{c3-resultados.json,log.txt,telemetria-turnos.jsonl,tokens.txt,pg.log,RESUMEN-c3.txt}`.
+- **Escenarios que fallan con su motivo** (cada resultado trae `veredicto`, `fallas` = `"<comprobación>: <detalle>"`, y la conversación en `texto`):
+  `python3 scripts/medicion-nube/agregar-c3.py <carpeta>` para la tabla, y para el detalle:
+  `python3 -c "import json,glob,sys; [print(r['escenario'], 'rep', r['rep'], '|', ' || '.join(r['fallas'])) for f in sorted(glob.glob(sys.argv[1]+'/rep*/c3-resultados.json')) for r in json.load(open(f)) if r.get('valida') and r['veredicto']!='PASA']" <carpeta>`
+
+### Pedido grande y el verificador (decisión del dueño, 9-nov: sin límite, solo aviso)
+
+El verificador (`arnes/suites-c3.ts.txt`, `estado_por_monto`) conserva la regla del banco de origen: un pedido de **más de $4,000** debe quedar `por_aprobar`.
+Con la decisión del 9-nov el servidor ya no retiene ningún pedido, así que estos escenarios fallan por definición hasta que se adapten con `c3-conciliar.py`
+(adaptación pendiente; no se tocó el banco): `C3-POL-14` (C3), `S-NEW-001` y `S-REC-004` (principal). **C4 no tiene ningún escenario de más de $4,000**
+(`C4-PED-11`, $3,700 en efectivo sin historial, espera `pending` y cero avisos: con la decisión ya debe pasar). Para medir C3 sin ese escenario:
+`FILTRO='^(?!C3-POL-14)'`. El aviso in-app `restaurantes.pedido.grande` va a `core.notification`, no a `callback_requests`: no cuenta como escalación.
