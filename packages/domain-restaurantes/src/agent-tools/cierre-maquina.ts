@@ -555,6 +555,19 @@ export function horaDichaPorElCliente(historial: readonly MensajeHistorial[]): {
   return null;
 }
 
+/**
+ * Cerebro v2: el instante (ISO) de la hora que dijo el cliente (`horaDichaPorElCliente`): la SIGUIENTE vez que el reloj de la sucursal la marca a partir de `ahoraMs`
+ * (sin meridiano, la que llegue primero de am/pm: «a las 10:20» dicho a las 21:40 son las 22:20). `null` si queda a mas de 12 horas (el tope de una recogida de hoy):
+ * no se adivina otro dia. Pura.
+ */
+export function instanteDeHoraDicha(dicha: { readonly minuto12: number; readonly meridiano: "am" | "pm" | null }, ahoraMs: number, zonaHoraria: string): string | null {
+  const ahoraAlMinuto = Math.floor(ahoraMs / 60_000) * 60_000;
+  const { minutos: minutosAhora } = componentesLocales(new Date(ahoraAlMinuto), zonaHoraria);
+  const objetivos = dicha.meridiano === "am" ? [dicha.minuto12] : dicha.meridiano === "pm" ? [dicha.minuto12 + 720] : [dicha.minuto12, dicha.minuto12 + 720];
+  const faltan = Math.min(...objetivos.map((m) => (m - minutosAhora + 1440) % 1440));
+  return faltan > 12 * 60 ? null : new Date(ahoraAlMinuto + faltan * 60_000).toISOString();
+}
+
 /** R21 (T7-026): ¿la hora cotizada (ms, zona de la sucursal) contradice la que el cliente dijo por ultima vez? Solo cuenta si hay una hora clara del cliente; con meridiano, tambien am/pm. */
 export function horaCotizadaContradiceAlCliente(instanteMs: number, zonaHoraria: string, historial: readonly MensajeHistorial[]): { readonly dicha: string } | null {
   const dicha = horaDichaPorElCliente(historial);

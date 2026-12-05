@@ -95,6 +95,8 @@ import {
   etiquetaHoraEntrega,
   firmaDeCierre,
   horaCotizadaContradiceAlCliente,
+  horaDichaPorElCliente,
+  instanteDeHoraDicha,
   mensajeDatosCambiaron,
   resumenCanonico,
   sanearNotaDeResumen,
@@ -1317,6 +1319,16 @@ async function conHoraDeRecogidaRelativa(repo: RestaurantesRepository, ctx: Agen
     throw new OrderValidationError(`minutos_para_recoger debe ser un número entero de minutos entre 1 y ${MINUTOS_PARA_RECOGER_MAX} (por ejemplo 40). Si el cliente no dio un plazo ("en cuanto esté"), no mande el campo; si dio una hora exacta, mande hora_recogida.`);
   }
   const { minutos_para_recoger: _omitido, ...resto } = input;
+  // Cerebro v2: el cliente dijo la hora («paso a las 8:10») y el modelo cotiza sin hora ni plazo. Antes quedaba el plazo por omisión (ahora + 30) o la hora ya cotizada,
+  // el resumen del modelo decía la hora del cliente y el pedido se registraba a otra. Manda la hora del cliente; el mínimo de 25 min y el horario se validan igual.
+  if (name === "cotizar_pedido" && sinDato && ctx.cerebroV2 && ctx.channel === "whatsapp" && ctx.conversacionReciente) {
+    const dicha = horaDichaPorElCliente(ctx.conversacionReciente);
+    if (dicha) {
+      const zona = (await zonaDeSucursal(repo, ctx, input.branch_slug).catch(() => null)) ?? resolverZonaHorariaNegocio(null);
+      const hora = instanteDeHoraDicha(dicha, ctx.flow?.now ? ctx.flow.now() : Date.now(), zona);
+      if (hora) return { ...resto, hora_recogida: hora };
+    }
+  }
   // R22 (G3): al RE-cotizar (p. ej. el cliente corrige con cuanto paga) sin hora ni plazo, la hora ya cotizada y todavia futura se conserva; antes se perdia y el pedido salia sin hora de recogida.
   if (name === "cotizar_pedido" && ctx.flow && sinDato && ctx.channel === "whatsapp") {
     const contexto = (await repo.readOrderFlow(ctx.organizationId, ctx.flow.key))?.context;
