@@ -121,6 +121,14 @@ export interface ConfigElevenLabs {
 }
 
 export interface ConfigCascadaV2 {
+  /** Cierre del pedido por el SERVIDOR (dos palancas de latencia y exactitud, ver `cascada-v2/sesion.ts`): (1) el resumen que entrega la herramienta de cotizar (`resumen_hablado`)
+   * lo dice la sesion sin otra vuelta del modelo; (2) tras el «si» puro al resumen leido (la compuerta de siempre) y con `cierre_servidor` en la cotizacion, la sesion ejecuta
+   * confirmar y crear sin el modelo y dice el texto fijo. Solo actua si la API manda esos campos; el worker lo apaga con `VOZ_CIERRE_SERVIDOR=0`. */
+  readonly cierreServidor: {
+    readonly habilitado: boolean;
+    /** Lo que se dice tras crear el pedido si la herramienta no trae `mensaje_al_cliente`. No promete hora ni folio. */
+    readonly fraseRegistrado: string;
+  };
   readonly deepgram: {
     /** Modelo de STT en streaming: Nova-3 monolingue, codigos `es` / `es-419` (docs de Deepgram; `es-MX` no figura para Nova-3). */
     readonly modelo: string;
@@ -243,6 +251,7 @@ export const VOZ_PLATAFORMA: ConfigPlataformaVoz = Object.freeze({
   }),
   cascadaSilencioFinTurnoMs: 700,
   cascadaV2: Object.freeze({
+    cierreServidor: Object.freeze({ habilitado: true, fraseRegistrado: "Listo, su pedido quedó registrado. ¿Le puedo ayudar con algo más?" }),
     // Deepgram: https://deepgram.com/pricing (leida el 2026-10-13): Nova-3 Monolingual streaming US$0.0048/min (tachado US$0.0077), Multilingual US$0.0058/min
     // (tachado US$0.0092); el add-on Keyterm Prompting (streaming) cuesta US$0.0013/min extra, sin tachado (el brief manda las palabras del menu como keyterms: tarifa
     // efectiva US$0.0061/min con vocabulario). La pagina marca las tarifas de streaming como promocionales por tiempo limitado y NO publica fecha de fin. El plan usaba US$0.0077.

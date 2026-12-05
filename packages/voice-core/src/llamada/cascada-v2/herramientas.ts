@@ -80,6 +80,20 @@ export interface EstadoEspera {
   pedidoPorAprobar?: boolean;
   /** Herramienta que la sesion debe FORZAR en la vuelta siguiente (escalacion bloqueada con la compuerta abierta: primero confirmar/crear). */
   forzarSiguiente?: string | null;
+  /** Resumen ya redactado por el servidor (`resumen_hablado`) de la ultima cotizacion EXITOSA de este turno; null si no lo trajo. La sesion lo apaga al empezar cada turno. */
+  resumenServidor?: string | null;
+  /** Huella de la cotizacion para la que el servidor dijo tener TODO para crear el pedido (`cierre_servidor: true`). Persiste entre turnos; otra cotizacion la reemplaza o la borra
+   * y un pedido creado la borra. */
+  huellaCierreServidor?: string | null;
+}
+
+/** Cierre por el servidor: la compuerta de SIEMPRE esta abierta (afirmacion pura + resumen con su total oido + misma huella vigente, sin espera pendiente), la forma de pago se
+ * conoce (misma exigencia que el `crear` forzado) Y el servidor dijo, para ESA misma huella, que tiene todos los datos. No relaja nada: solo agrega condiciones. */
+export function cierreServidorListo(espera: EstadoEspera): boolean {
+  if (!compuertaAbierta(espera) || espera.pendiente === true || espera.forzadoEnTurno === true) return false;
+  if ((espera.pagoCotizado ?? null) === null) return false;
+  const servidor = espera.huellaCierreServidor ?? null;
+  return servidor !== null && servidor === (espera.huellaOida ?? null);
 }
 
 /** La compuerta deja crear en este turno: el cliente afirmo el resumen vigente que ya se le leyo y el pedido aun no se crea. */
@@ -120,7 +134,7 @@ function totalDe(salida: unknown): number | null {
   return null;
 }
 
-function conError(salida: unknown): boolean {
+export function conError(salida: unknown): boolean {
   if (salida === null || salida === undefined) return true;
   if (typeof salida !== "object" || Array.isArray(salida)) return false;
   const o = salida as Record<string, unknown>;
@@ -188,6 +202,11 @@ export async function ejecutarHerramientas(
       espera.huellaUltima = h;
       espera.totalUltimo = espera.totalCotizado;
     }
+    // Campos aditivos de la API (cierre del servidor). Una cotizacion con error o sin huella no deja ninguno.
+    const o = !conError(salida) && h !== null && salida && typeof salida === "object" && !Array.isArray(salida) ? (salida as Record<string, unknown>) : null;
+    const hablado = o?.["resumen_hablado"];
+    espera.resumenServidor = typeof hablado === "string" && hablado.trim() !== "" ? hablado.trim() : null;
+    espera.huellaCierreServidor = o?.["cierre_servidor"] === true ? h : null;
     if (h !== null && espera.totalCotizado === null) log?.("v2_total_desconocido", { motivo: "sin_total", herramienta: regla.cotizar });
     if (h === null || h !== espera.huellaOida) espera.huellaOida = null;
     // Otro pedido en la misma llamada: sus frases de registro vuelven a esperar a su propio crear.
@@ -287,6 +306,7 @@ export async function ejecutarHerramientas(
       espera.huellaUltima = null;
       espera.totalUltimo = null;
       espera.pagoCotizado = null;
+      espera.huellaCierreServidor = null;
     }
   }
   return resultados;

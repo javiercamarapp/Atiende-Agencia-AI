@@ -24,7 +24,7 @@ import type { AbrirSesionLlamada, AperturaLlamada, ManejadoresSesion, VozSesionL
 import { crearSegmentadorFrases, limpiarParaVoz } from "./frases.ts";
 import { TITULO_REGLAS_CONDICIONALES, reglasActivadas } from "./reglas-condicionales.ts";
 import { contieneTotal, esAfirmacion, esRechazo } from "./afirmacion.ts";
-import { compuertaAbierta, ejecutarHerramientas, type EstadoEspera, type ReglaConfirmacion } from "./herramientas.ts";
+import { cierreServidorListo, compuertaAbierta, conError, ejecutarHerramientas, type EstadoEspera, type OpcionesHerramientas, type ReglaConfirmacion, type ResultadoHerramienta } from "./herramientas.ts";
 import { ColaAsync } from "./puertos.ts";
 import type { ContextoTurnoLlm, PuertoSttVoz, PuertoTtsVoz, SesionStt, SesionTts } from "./puertos.ts";
 import { crearSttDeepgram, keytermsDe } from "./deepgram-stt.ts";
@@ -70,6 +70,9 @@ export interface CascadaV2Opciones {
   readonly herramientasEnParalelo?: ReadonlySet<string>;
   /** Si el modelo pide `confirmar` y `crear` en la MISMA respuesta, solo se ejecuta `confirmar`: `crear` espera la confirmacion del cliente en un turno posterior (restaurantes: confirmar_resumen / crear_pedido). */
   readonly confirmacionAntesDeCrear?: ReglaConfirmacion;
+  /** Cierre del pedido por el servidor (ver `ConfigCascadaV2.cierreServidor`): el resumen de la cotizacion lo dice la sesion sin otra vuelta del modelo y, tras el «si» puro al
+   * resumen leido, la sesion ejecuta confirmar y crear. Por omision `config.cascadaV2.cierreServidor.habilitado`. Exige `confirmacionAntesDeCrear` con `cotizar`. */
+  readonly cierreServidor?: boolean;
   /** Tope de vueltas modelo -> herramienta -> modelo dentro de un turno. */
   readonly vueltasToolMax?: number;
   /** Modelo del LLM por omision (de lo contrario `config.cascadaV2.llm.modelo`). */
@@ -106,6 +109,8 @@ interface FraseLlm {
   readonly vuelta: number;
   /** Frase de espera del plazo del LLM: suena, pero nunca entra al historial del modelo (ni al interrumpir). */
   readonly espera?: boolean;
+  /** Texto fijo del SERVIDOR (resumen de la cotizacion o confirmacion del pedido): ningun modelo lo escribio. Solo para la telemetria. */
+  readonly servidor?: boolean;
 }
 
 /** Audio de UNA sintesis (una o varias frases agrupadas): sus frases, su peso en caracteres, cuando empieza en la linea de tiempo del turno y cuanto lleva generado. */
@@ -172,7 +177,7 @@ class SesionCascadaV2 implements VozSesionLlamada {
   constructor(
     private readonly apertura: AperturaLlamada,
     private readonly h: ManejadoresSesion,
-    private readonly o: Required<Pick<CascadaV2Opciones, "llm" | "config" | "vueltasToolMax">> & Pick<CascadaV2Opciones, "herramientasEnParalelo" | "confirmacionAntesDeCrear" | "modeloLlm" | "elegirModelo" | "log" | "ahora" | "plazoLlm" | "temporizador" | "modeloRapido" | "ignorarAsentimientosOcupado" | "acuseRapido" | "omitirAcuse">,
+    private readonly o: Required<Pick<CascadaV2Opciones, "llm" | "config" | "vueltasToolMax">> & Pick<CascadaV2Opciones, "cierreServidor" | "herramientasEnParalelo" | "confirmacionAntesDeCrear" | "modeloLlm" | "elegirModelo" | "log" | "ahora" | "plazoLlm" | "temporizador" | "modeloRapido" | "ignorarAsentimientosOcupado" | "acuseRapido" | "omitirAcuse">,
     readonly vozTts: string,
   ) {
     this.ahora = o.ahora ?? Date.now;
@@ -326,8 +331,11 @@ class SesionCascadaV2 implements VozSesionLlamada {
     this.esperandoAlCliente.pendiente = false; // el cliente respondio: ya puede crearse el pedido
     this.reportarSegundosStt();
     const seq = ++this.seqCliente;
+    // Telemetria de latencia: el instante en que el STT cerro el turno del cliente (de aqui al primer audio con contenido es lo que el cliente espera).
+    const tSttFinal = this.ahora();
+    this.log("v2_stt_final", { intento: seq });
     this.h.usuarioDijo?.(texto);
-    this.encolar(() => this.turno(texto, seq));
+    this.encolar(() => this.turno(texto, seq, tSttFinal));
   }
 
   // ---- costo ----
@@ -442,7 +450,7 @@ class SesionCascadaV2 implements VozSesionLlamada {
   }
 
   /** Un turno completo: LLM en streaming (con herramientas) -> frases -> TTS. `texto` = lo que dijo el cliente (ya transcrito) o el disparador del saludo. */
-  private async turno(texto: string, seq?: number): Promise<void> {
+  private async turno(texto: string, seq?: number, tSttFinal?: number): Promise<void> {
     if (this.cerrada) return;
     const silenciado = (): boolean => seq !== undefined && seq <= this.silenciadoHasta;
     if (silenciado()) {
@@ -477,6 +485,7 @@ class SesionCascadaV2 implements VozSesionLlamada {
     this.esperandoAlCliente.crearEnTurno = null;
     this.esperandoAlCliente.pedidoPorAprobar = false;
     this.esperandoAlCliente.forzarSiguiente = null;
+    this.esperandoAlCliente.resumenServidor = null;
     // Un rechazo/cancelacion deja sin vigencia el resumen leido (ver el cierre del turno).
     const rechazo = !this.esperandoAlCliente.afirmacion && esRechazo(texto);
     let habladoTurno = "";
@@ -528,7 +537,7 @@ class SesionCascadaV2 implements VozSesionLlamada {
       empujarDirecto(f);
     };
     let fallaTts: unknown = null;
-    const bombeo = this.bombearFrases(cola, senal, vigente).catch((err: unknown) => {
+    const bombeo = this.bombearFrases(cola, senal, vigente, tSttFinal).catch((err: unknown) => {
       // El TTS se cayo: se detiene tambien el LLM (no tiene caso seguir escribiendo una respuesta que nadie puede decir).
       fallaTts = err;
       control.abort();
@@ -569,13 +578,32 @@ class SesionCascadaV2 implements VozSesionLlamada {
         }, ACUSE_ESPERA_MS)
       : null;
     let errorLlm: unknown = null;
-    await this.precargarLecturas(texto, vigente);
+    /** Texto fijo del servidor: se parte en frases (el primer audio sale antes y, si el cliente interrumpe, el historial conserva lo que si sono), suena y queda como dicho por el agente. */
+    const decirTextoServidor = (textoServidor: string): void => {
+      const segmentador = crearSegmentadorFrases(cfg.frase);
+      const frases = segmentador.agregar(`${textoServidor} `);
+      const resto = segmentador.vaciar();
+      if (resto !== null) frases.push(resto);
+      for (const frase of frases) empujarDirecto({ frase, vuelta: this.vueltaActual, servidor: true });
+      this.mensajes.push({ role: "assistant", content: textoServidor });
+      this.indiceRespuestaFinal = this.mensajes.length - 1;
+    };
+    const opcionesTools: OpcionesHerramientas = {
+      ...(this.o.herramientasEnParalelo ? { enParalelo: this.o.herramientasEnParalelo } : {}),
+      ...(this.o.confirmacionAntesDeCrear ? { confirmacionAntesDeCrear: this.o.confirmacionAntesDeCrear } : {}),
+      continuar: vigente,
+      esperandoAlCliente: this.esperandoAlCliente,
+      log: (evento, campos) => this.log(evento, campos ?? {}),
+    };
+    // Palanca 2: «si» puro al resumen leido y el servidor tiene todo -> confirmar y crear sin el modelo. Si no termina en un pedido creado en firme, sigue el modelo (ve los resultados).
+    const cerradoPorServidor = this.o.cierreServidor === true && regla?.cotizar !== undefined && cierreServidorListo(this.esperandoAlCliente) && vigente() ? await this.cerrarPorServidor(regla, opcionesTools, vigente, decirTextoServidor) : false;
+    if (!cerradoPorServidor) await this.precargarLecturas(texto, vigente);
     try {
       let vuelta = 0;
       let vacios = 0;
       let forzadosEscalar = 0;
       let forzarCrear: string | undefined;
-      while (vuelta <= this.o.vueltasToolMax) {
+      while (!cerradoPorServidor && vuelta <= this.o.vueltasToolMax) {
         this.vueltaActual = vuelta;
         const segmentador = crearSegmentadorFrases(cfg.frase);
         const frasesRonda: string[] = [];
@@ -643,14 +671,15 @@ class SesionCascadaV2 implements VozSesionLlamada {
         }
         // El historial queda consistente aunque el cliente interrumpa a media herramienta: SIEMPRE se anotan las respuestas de las herramientas pedidas
         // (las que no llegaron a correr por la interrupcion o por esperar la confirmacion del cliente llevan un error explicito).
-        const resultados = await ejecutarHerramientas(r.toolCalls, (l) => this.h.ejecutarTool(l), {
-          ...(this.o.herramientasEnParalelo ? { enParalelo: this.o.herramientasEnParalelo } : {}),
-          ...(this.o.confirmacionAntesDeCrear ? { confirmacionAntesDeCrear: this.o.confirmacionAntesDeCrear } : {}),
-          continuar: vigente,
-          esperandoAlCliente: this.esperandoAlCliente,
-          log: (evento, campos) => this.log(evento, campos ?? {}),
-        });
+        const resultados = await ejecutarHerramientas(r.toolCalls, (l) => this.h.ejecutarTool(l), opcionesTools);
         for (const res of resultados) this.mensajes.push({ role: "tool", toolCallId: res.llamada.id, content: JSON.stringify(res.salida ?? null) });
+        // Palanca 1: la cotizacion trajo el resumen ya redactado por el servidor -> se dice tal cual y el turno termina, sin otra vuelta del modelo solo para leerlo.
+        const resumenServidor = vigente() ? this.resumenDelServidor(resultados) : null;
+        if (resumenServidor !== null) {
+          this.log("v2_resumen_servidor", { herramienta: regla?.cotizar ?? "" });
+          decirTextoServidor(resumenServidor);
+          break;
+        }
         // El pedido ya existe (y no quedo por aprobar): lo retenido («quedó registrado») ya es cierto; suena tras la vuelta siguiente, salvo que ella lo anuncie.
         if (this.esperandoAlCliente.pedidoCreado === true && retenidas.length > 0) porLiberar = retenidas.splice(0);
         // Escalacion bloqueada con la compuerta abierta: la vuelta siguiente DEBE registrar el pedido (confirmar y luego crear).
@@ -784,6 +813,69 @@ class SesionCascadaV2 implements VozSesionLlamada {
     for (const u of utiles) this.mensajes.push({ role: "tool", toolCallId: u.tc.id, content: JSON.stringify(u.salida).slice(0, PRECARGA_MAX_CHARS) });
   }
 
+  /**
+   * Palanca 1. Resumen del servidor que procede decir tras esta respuesta del modelo, o null (camino de siempre: otra vuelta del modelo). Procede solo si:
+   *  - la ULTIMA cotizacion de la respuesta tuvo exito y trajo `resumen_hablado` (el servidor no lo manda sin forma de pago ni con avisos que pidan criterio), con huella y total;
+   *  - ese texto contiene el total cotizado (lo que la compuerta «total oido» exige; si no, lee el modelo);
+   *  - nada mas en la respuesta necesita al modelo: las demas herramientas son lecturas declaradas (`herramientasEnParalelo`) sin error, o un confirmar / crear que NO corrio
+   *    con exito (el servidor o la compuerta lo rechazo: el cliente aun no oye el resumen). Una escalacion, un error o un pedido creado dejan hablar al modelo.
+   */
+  private resumenDelServidor(resultados: readonly ResultadoHerramienta[]): string | null {
+    const regla = this.o.confirmacionAntesDeCrear;
+    const e = this.esperandoAlCliente;
+    if (this.o.cierreServidor !== true || !regla?.cotizar) return null;
+    const texto = e.resumenServidor ?? null;
+    const total = e.totalCotizado ?? null;
+    if (texto === null || total === null || (e.huellaCotizada ?? null) === null || (e.forzarSiguiente ?? null) !== null || this.cierreListo()) return null;
+    let ultimaCotizacion = -1;
+    resultados.forEach((r, i) => {
+      if (r.llamada.nombre === regla.cotizar) ultimaCotizacion = i;
+    });
+    if (ultimaCotizacion < 0 || conError(resultados[ultimaCotizacion]!.salida)) return null;
+    for (const [i, r] of resultados.entries()) {
+      if (i === ultimaCotizacion) continue;
+      const nombre = r.llamada.nombre;
+      if (nombre === regla.confirmar || nombre === regla.crear) {
+        if (!conError(r.salida)) return null;
+      } else if (nombre === regla.cotizar || this.o.herramientasEnParalelo?.has(nombre) !== true || conError(r.salida)) return null;
+    }
+    const limpio = limpiarParaVoz(texto);
+    return limpio !== "" && contieneTotal(limpio, total) ? limpio : null;
+  }
+
+  /**
+   * Palanca 2. El cliente contesto con una afirmacion pura al resumen que ya oyo (`cierreServidorListo`: la compuerta de siempre + el servidor tiene todos los datos de ESA huella).
+   * La sesion pide `confirmar` y, solo si la compuerta deja el cierre listo, `crear` con `cierre_servidor` (el servidor arma el pedido con lo cotizado). Las dos pasan por
+   * `ejecutarHerramientas`: la compuerta sigue siendo la unica llave y el estado queda igual que si el modelo las hubiera pedido. Quedan en el historial como llamadas del asistente.
+   * Devuelve true solo si el pedido quedo creado en firme y ya se dijo el texto fijo; con cualquier otra cosa (rechazo, falla, pedido por aprobar, interrupcion) devuelve false
+   * y el modelo sigue con los resultados a la vista: nunca se afirma un pedido que no se registro.
+   */
+  private async cerrarPorServidor(regla: ReglaConfirmacion, opciones: OpcionesHerramientas, vigente: () => boolean, decir: (texto: string) => void): Promise<boolean> {
+    const e = this.esperandoAlCliente;
+    const huella = e.huellaOida ?? null;
+    if (huella === null) return false;
+    const t0 = this.ahora();
+    const args = JSON.stringify({ quote_hash: huella });
+    const confirmar: ToolCallLlmVoz = { id: `cierre_${this.turnosCliente}_confirmar`, nombre: regla.confirmar, argsJson: args };
+    const crear: ToolCallLlmVoz = { id: `cierre_${this.turnosCliente}_crear`, nombre: regla.crear, argsJson: JSON.stringify({ cierre_servidor: true, quote_hash: huella }) };
+    const resultados = await ejecutarHerramientas([confirmar], (l) => this.h.ejecutarTool(l), opciones);
+    if (this.cierreListo() && vigente()) {
+      e.cierreListo = false;
+      e.forzadoEnTurno = true;
+      resultados.push(...(await ejecutarHerramientas([crear], (l) => this.h.ejecutarTool(l), opciones)));
+    }
+    this.mensajes.push({ role: "assistant", content: "", toolCalls: resultados.map((r) => r.llamada) });
+    for (const r of resultados) this.mensajes.push({ role: "tool", toolCallId: r.llamada.id, content: JSON.stringify(r.salida ?? null) });
+    const creado = e.crearEnTurno === "ok" && e.pedidoCreado === true && !this.porAprobar();
+    this.log("v2_cierre_servidor", { ok: creado, ms: Math.round(this.ahora() - t0), motivo: creado ? "creado" : resultados.length < 2 ? "confirmar_rechazado" : this.porAprobar() ? "por_aprobar" : "crear_fallo" });
+    if (!creado || !vigente()) return false;
+    const salida = resultados[resultados.length - 1]?.salida;
+    const fijo = salida && typeof salida === "object" && !Array.isArray(salida) ? (salida as Record<string, unknown>)["mensaje_al_cliente"] : undefined;
+    const texto = typeof fijo === "string" ? limpiarParaVoz(fijo) : "";
+    decir(texto !== "" ? texto : this.o.config.cascadaV2.cierreServidor.fraseRegistrado);
+    return true;
+  }
+
   /** Hay un pedido en juego (cotizado, resumen leido o esperando el «si»): «ya quedó» / «ya está» se refieren a el. */
   private pedidoEnJuego(): boolean {
     const e = this.esperandoAlCliente;
@@ -893,11 +985,13 @@ class SesionCascadaV2 implements VozSesionLlamada {
   }
 
   /** Consume las frases del LLM y las sintetiza, entregando el audio conforme llega. La primera frase sale sola; las siguientes se agrupan en una sola sintesis (un Flush). Lanza si el TTS falla. */
-  private async bombearFrases(cola: ColaAsync<FraseLlm>, senal: AbortSignal, vigente: () => boolean): Promise<void> {
+  private async bombearFrases(cola: ColaAsync<FraseLlm>, senal: AbortSignal, vigente: () => boolean, tSttFinal?: number): Promise<void> {
     const tts = this.tts;
     const turnoAudio = this.audio;
     const hz = this.o.config.cascadaV2.deepgramAura2.hzSalida; // ElevenLabs entrega a la misma tasa (24 kHz)
     let primera = true;
+    /** Aun no sono audio con CONTENIDO en este turno (un acuse o la frase de espera no cuentan). */
+    let sinContenido = true;
     const t0 = this.ahora();
     for (;;) {
       const primero = await cola.siguiente();
@@ -928,6 +1022,12 @@ class SesionCascadaV2 implements VozSesionLlamada {
             if (primera) {
               primera = false;
               this.log("v2_primer_audio", { ms: this.ahora() - t0 });
+            }
+            const contenido = lote.find((l) => l.espera !== true);
+            if (sinContenido && contenido !== undefined) {
+              sinContenido = false;
+              // `ms` desde el fin del STT (o desde el inicio del turno si no lo abrio el STT); `motivo` = quien escribio lo que suena (el modelo o un texto fijo del servidor).
+              this.log("v2_primer_audio_contenido", { ms: this.ahora() - (tSttFinal ?? t0), motivo: contenido.servidor === true ? "servidor" : "modelo", intento: this.turnosCliente });
             }
             this.h.agenteDijo(`${texto} `);
           }
@@ -960,7 +1060,7 @@ export function crearProveedorCascadaV2(opts: CascadaV2Opciones): ProveedorCasca
     const sesion = new SesionCascadaV2(
       apertura,
       manejadores,
-      { llm: opts.llm, config, vueltasToolMax: opts.vueltasToolMax ?? 4, ...(opts.plazoLlm !== undefined ? { plazoLlm: opts.plazoLlm } : {}), ...(opts.modeloRapido ? { modeloRapido: opts.modeloRapido } : {}), ...(opts.ignorarAsentimientosOcupado ? { ignorarAsentimientosOcupado: true } : {}), ...(opts.acuseRapido ? { acuseRapido: true } : {}), ...(opts.omitirAcuse ? { omitirAcuse: opts.omitirAcuse } : {}), ...(opts.temporizador ? { temporizador: opts.temporizador } : {}), ...(opts.herramientasEnParalelo ? { herramientasEnParalelo: opts.herramientasEnParalelo } : {}), ...(opts.confirmacionAntesDeCrear ? { confirmacionAntesDeCrear: opts.confirmacionAntesDeCrear } : {}), ...(opts.modeloLlm ? { modeloLlm: opts.modeloLlm } : {}), ...(opts.elegirModelo ? { elegirModelo: opts.elegirModelo } : {}), ...(opts.log ? { log: opts.log } : {}), ...(opts.ahora ? { ahora: opts.ahora } : {}) },
+      { llm: opts.llm, config, vueltasToolMax: opts.vueltasToolMax ?? 4, cierreServidor: opts.cierreServidor ?? config.cascadaV2.cierreServidor.habilitado, ...(opts.plazoLlm !== undefined ? { plazoLlm: opts.plazoLlm } : {}), ...(opts.modeloRapido ? { modeloRapido: opts.modeloRapido } : {}), ...(opts.ignorarAsentimientosOcupado ? { ignorarAsentimientosOcupado: true } : {}), ...(opts.acuseRapido ? { acuseRapido: true } : {}), ...(opts.omitirAcuse ? { omitirAcuse: opts.omitirAcuse } : {}), ...(opts.temporizador ? { temporizador: opts.temporizador } : {}), ...(opts.herramientasEnParalelo ? { herramientasEnParalelo: opts.herramientasEnParalelo } : {}), ...(opts.confirmacionAntesDeCrear ? { confirmacionAntesDeCrear: opts.confirmacionAntesDeCrear } : {}), ...(opts.modeloLlm ? { modeloLlm: opts.modeloLlm } : {}), ...(opts.elegirModelo ? { elegirModelo: opts.elegirModelo } : {}), ...(opts.log ? { log: opts.log } : {}), ...(opts.ahora ? { ahora: opts.ahora } : {}) },
       voz,
     );
     await sesion.iniciar(stt, tts);
