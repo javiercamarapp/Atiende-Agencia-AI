@@ -20,7 +20,7 @@ import { constantTimeEqual, requestActor } from "../../../http-security.ts";
 import { triggerRestaurantesWhatsAppDispatchInline } from "../../internal/whatsapp-dispatch.ts";
 import { triggerRestaurantesEmailDispatchInline } from "./email-dispatch.ts";
 import type { AppDeps } from "../../../deps.ts";
-import { ALTA_CONFIRMADA_TEXTO, BAJA_CONFIRMADA_TEXTO, esPalabraBaja, procesarBajaOAlta } from "../../../supresion/index.ts";
+import { ALTA_CONFIRMADA_ORGANIZACION_TEXTO, ALTA_CONFIRMADA_TEXTO, BAJA_CONFIRMADA_ORGANIZACION_TEXTO, BAJA_CONFIRMADA_TEXTO, esPalabraBaja, procesarBajaOAlta } from "../../../supresion/index.ts";
 import { autorizarWebhookMeta, numeroAutorizado } from "../../../whatsapp-credenciales/index.ts";
 import type { PuertoNotasDeVoz } from "@atiende/domain-restaurantes";
 
@@ -115,8 +115,11 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
     // Hallazgo de auditoría (ALTO) — ver comentario de cabecera del archivo.
     // Evaluado DESPUÉS de verificar la firma (para no gastar cupo en tráfico que ni
     // siquiera prueba ser de Meta) pero ANTES de abrir sesión de base de datos.
+    // La llave del limite sale de QUIEN FIRMO: un evento firmado con la app propia de una organizacion se cuenta por esa credencial (nada del
+    // cuerpo, que el firmante elige, puede abrir un cupo nuevo); uno firmado por la plataforma, por origen y numero como siempre.
+    const llaveLimite = quienFirmo.tipo === "credencial" ? `credencial:${quienFirmo.credencialId}` : requestActor(c.req.raw, phoneNumberId ?? "sin-numero");
     const inboundAllowed = await rateLimit(
-      `conversation:inbound-webhook:${requestActor(c.req.raw, phoneNumberId ?? "sin-numero")}`,
+      `conversation:inbound-webhook:${llaveLimite}`,
       INBOUND_WEBHOOK_RATE_LIMIT.max,
       INBOUND_WEBHOOK_RATE_LIMIT.windowMs,
       { category: "conversation:inbound-webhook" },
@@ -228,16 +231,21 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
           // aun pendientes (la lista de supresion de plataforma, de abajo, ya los frena en el despachador). Best-effort con SAVEPOINT: base sin la 052 ->
           // no hace nada; nunca altera el turno ni la respuesta a Meta.
           if (esPalabraBaja(message.body)) await revocarMarketingPorTelefono(db, organizationId, `+${message.from}`);
-          // SA-L-46: BAJA / STOP -> lista de supresion de plataforma + UNA confirmacion; PL-32: ALTA la reactiva. No pasa al agente.
+          // SA-L-46: BAJA / STOP -> lista de supresion + UNA confirmacion; PL-32: ALTA la reactiva. No pasa al agente.
+          // La lista de PLATAFORMA es global (detiene los avisos de todas las organizaciones): solo la cambia un evento firmado por la app de
+          // plataforma. Un evento firmado con la app propia de una organizacion escribe unicamente en la lista de ESA organizacion (migracion
+          // 0112), y solo si el numero firmado pertenece a la misma organizacion de la credencial; sin la 0112 no escribe en ninguna lista.
+          const soloOrganizacion = quienFirmo.tipo === "credencial";
           const atendida = await procesarBajaOAlta(db, {
             telefono: `+${message.from}`,
             texto: message.body,
             origen: "whatsapp.restaurantes",
-            organizationId,
+            organizationId: soloOrganizacion && quienFirmo.organizationId !== organizationId ? null : organizationId,
+            alcance: soloOrganizacion ? "organizacion" : "plataforma",
             confirmarBaja: () =>
-              repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.baja_confirmada", `baja-confirmada:${message.id}`, { to: `+${message.from}`, phone_number_id: phoneNumberIdOfBatch, body: BAJA_CONFIRMADA_TEXTO, transaccional: true }),
+              repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.baja_confirmada", `baja-confirmada:${message.id}`, { to: `+${message.from}`, phone_number_id: phoneNumberIdOfBatch, body: soloOrganizacion ? BAJA_CONFIRMADA_ORGANIZACION_TEXTO : BAJA_CONFIRMADA_TEXTO, transaccional: true }),
             confirmarAlta: () =>
-              repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.alta_confirmada", `alta-confirmada:${message.id}`, { to: `+${message.from}`, phone_number_id: phoneNumberIdOfBatch, body: ALTA_CONFIRMADA_TEXTO, transaccional: true }),
+              repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.alta_confirmada", `alta-confirmada:${message.id}`, { to: `+${message.from}`, phone_number_id: phoneNumberIdOfBatch, body: soloOrganizacion ? ALTA_CONFIRMADA_ORGANIZACION_TEXTO : ALTA_CONFIRMADA_TEXTO, transaccional: true }),
           });
           if (atendida) continue;
           // La lectura de la config va en savepoint: un error de Postgres aqui no aborta la transaccion del lote ni lo tumba con 500; solo ese mensaje

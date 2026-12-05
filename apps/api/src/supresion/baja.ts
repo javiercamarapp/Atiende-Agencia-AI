@@ -3,7 +3,7 @@
 // confirmacion. Ver docs/SUPRESION.md (incluye el riesgo de falsos positivos de "ya no" / "alto").
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { detectarOptOut } from "@atiende/whatsapp-gateway";
-import { crearGuardSupresion, reactivarSupresionBaja, registrarSupresion } from "./acceso.ts";
+import { crearGuardSupresion, reactivarSupresionBaja, reactivarSupresionDeOrganizacion, registrarSupresion, registrarSupresionDeOrganizacion } from "./acceso.ts";
 import type { ResultadoReactivacion, ResultadoRegistro } from "./acceso.ts";
 
 const PALABRAS_BAJA = new Set(["baja", "stop", "alto", "ya no", "dar de baja", "darme de baja", "cancelar suscripcion"]);
@@ -24,6 +24,19 @@ export function esPalabraAlta(texto: string): boolean {
   return detectarOptOut(texto) === "alta";
 }
 
+/**
+ * A que lista llega una BAJA / ALTA recibida por webhook:
+ *   - `plataforma` (por omision): la lista global. Solo para eventos que atestigua la plataforma (su propia app de Meta firmo el webhook).
+ *   - `organizacion`: solo la lista de la organizacion que recibio el mensaje (migracion 0112). Para eventos firmados con la app PROPIA de una
+ *     organizacion: esa firma prueba de que organizacion viene el evento, no que el remitente declarado sea real, asi que no puede cambiar una
+ *     lista que afecta a las demas organizaciones.
+ */
+export type AlcanceSupresion = "plataforma" | "organizacion";
+
+/** Confirmaciones cuando la baja / alta es solo de la organizacion que recibio el mensaje (no de toda la plataforma). */
+export const BAJA_CONFIRMADA_ORGANIZACION_TEXTO = "Listo: ya no recibirás avisos automáticos de este negocio por WhatsApp. Puedes escribirnos cuando quieras y te atendemos.";
+export const ALTA_CONFIRMADA_ORGANIZACION_TEXTO = "Listo: volverás a recibir los avisos automáticos de este negocio por WhatsApp. Si quieres dejar de recibirlos, escribe BAJA.";
+
 export const BAJA_CONFIRMADA_TEXTO = "Listo: ya no recibirás avisos automáticos de Atiende por WhatsApp. Puedes escribirnos cuando quieras y te atendemos.";
 
 export interface ResultadoBaja {
@@ -39,10 +52,17 @@ export interface ResultadoBaja {
  */
 export async function procesarMensajeBaja(
   db: TenantDbSession,
-  input: { readonly telefono: string; readonly texto: string; readonly origen: string; readonly organizationId: string | null; readonly confirmar: () => Promise<void> },
+  input: { readonly telefono: string; readonly texto: string; readonly origen: string; readonly organizationId: string | null; readonly confirmar: () => Promise<void>; readonly alcance?: AlcanceSupresion },
 ): Promise<ResultadoBaja> {
   if (!esPalabraBaja(input.texto)) return { manejada: false, resultado: null };
-  const resultado = await registrarSupresion(db, { tipo: "telefono", valor: input.telefono, motivo: "baja", origen: input.origen, organizationId: input.organizationId });
+  let resultado: ResultadoRegistro;
+  if (input.alcance === "organizacion") {
+    // Sin organizacion resuelta no hay lista donde escribir: el mensaje sigue su camino normal (nunca cae a la lista global).
+    if (!input.organizationId) return { manejada: false, resultado: null };
+    resultado = await registrarSupresionDeOrganizacion(db, { organizationId: input.organizationId, tipo: "telefono", valor: input.telefono, origen: input.origen });
+  } else {
+    resultado = await registrarSupresion(db, { tipo: "telefono", valor: input.telefono, motivo: "baja", origen: input.origen, organizationId: input.organizationId });
+  }
   if (resultado === "no_migrada" || resultado === "valor_invalido") return { manejada: false, resultado };
   if (resultado === "registrada") await input.confirmar();
   return { manejada: true, resultado };
@@ -63,9 +83,19 @@ export interface ResultadoAlta {
  */
 export async function procesarMensajeAlta(
   db: TenantDbSession,
-  input: { readonly telefono: string; readonly texto: string; readonly confirmar: () => Promise<void> },
+  input: { readonly telefono: string; readonly texto: string; readonly confirmar: () => Promise<void>; readonly alcance?: AlcanceSupresion; readonly organizationId?: string | null },
 ): Promise<ResultadoAlta> {
   if (!esPalabraAlta(input.texto)) return { manejada: false, resultado: null };
+  if (input.alcance === "organizacion") {
+    // Solo la lista de ESA organizacion: una ALTA firmada por la app de una organizacion nunca borra bajas de la lista de plataforma.
+    if (!input.organizationId) return { manejada: false, resultado: null };
+    const enOrganizacion = await reactivarSupresionDeOrganizacion(db, { organizationId: input.organizationId, tipo: "telefono", valor: input.telefono });
+    if (enOrganizacion !== "reactivada") return { manejada: false, resultado: enOrganizacion };
+    // Sigue suprimido por la lista de plataforma (baja global, queja, ARCO...): confirmar seria mentir.
+    if (await crearGuardSupresion(db)("telefono", input.telefono, input.organizationId)) return { manejada: false, resultado: "sigue_suprimido" };
+    await input.confirmar();
+    return { manejada: true, resultado: enOrganizacion };
+  }
   const resultado = await reactivarSupresionBaja(db, { tipo: "telefono", valor: input.telefono });
   if (resultado !== "reactivada") return { manejada: false, resultado };
   if (await crearGuardSupresion(db)("telefono", input.telefono)) return { manejada: false, resultado: "sigue_suprimido" };
@@ -76,10 +106,20 @@ export async function procesarMensajeAlta(
 /** Atajo de los webhooks: BAJA primero (SA-L-46) y, si no era baja, ALTA (PL-32). `true` = el mensaje ya quedo atendido. */
 export async function procesarBajaOAlta(
   db: TenantDbSession,
-  input: { readonly telefono: string; readonly texto: string; readonly origen: string; readonly organizationId: string | null; readonly confirmarBaja: () => Promise<void>; readonly confirmarAlta: () => Promise<void> },
+  input: {
+    readonly telefono: string;
+    readonly texto: string;
+    readonly origen: string;
+    readonly organizationId: string | null;
+    readonly confirmarBaja: () => Promise<void>;
+    readonly confirmarAlta: () => Promise<void>;
+    /** Por omision `plataforma` (lista global). Ver `AlcanceSupresion`. */
+    readonly alcance?: AlcanceSupresion;
+  },
 ): Promise<boolean> {
-  const baja = await procesarMensajeBaja(db, { telefono: input.telefono, texto: input.texto, origen: input.origen, organizationId: input.organizationId, confirmar: input.confirmarBaja });
+  const alcance: AlcanceSupresion = input.alcance ?? "plataforma";
+  const baja = await procesarMensajeBaja(db, { telefono: input.telefono, texto: input.texto, origen: input.origen, organizationId: input.organizationId, confirmar: input.confirmarBaja, alcance });
   if (baja.manejada) return true;
-  const alta = await procesarMensajeAlta(db, { telefono: input.telefono, texto: input.texto, confirmar: input.confirmarAlta });
+  const alta = await procesarMensajeAlta(db, { telefono: input.telefono, texto: input.texto, confirmar: input.confirmarAlta, alcance, organizationId: input.organizationId });
   return alta.manejada;
 }
