@@ -25,7 +25,8 @@ export interface ManejadoresSesion {
   agenteTermino(): void;
   /** El proveedor corto al agente porque el cliente hablo encima (barge-in nativo del proveedor). */
   interrumpido(): void;
-  /** Transcripcion de lo que dijo el cliente, si el proveedor la entrega. */
+  /** Transcripcion de lo que dijo el cliente, si el proveedor la entrega. El manejador PUEDE devolver una promesa que se cumple cuando quien conduce la llamada ya la
+   * proceso (guardias aplicadas y turno del cliente contado): la sesion que pida herramientas por su cuenta la espera (la cascada v2 la detecta en tiempo de ejecucion). */
   usuarioDijo?(texto: string): void;
   /** El agente pide una herramienta; la respuesta se devuelve al proveedor tal cual. */
   ejecutarTool(llamada: ToolCallPedida): Promise<unknown>;

@@ -54,6 +54,9 @@ export interface ConfigWorker {
   readonly ruido: ModoRuido;
   /** `VOZ_CEREBRO_DOS_NIVELES` (1/true/si): cascada v2 con GPT-6 Luna + Flash-Lite para cortesia + respaldo Haiku con plazo de 2.5 s al primer token. Apagado por omision. */
   readonly cerebroDosNiveles: boolean;
+  /** `VOZ_CIERRE_SERVIDOR`: cierre del pedido por el servidor en la cascada v2 (el resumen de la cotizacion lo lee el servidor y, tras el «si», confirma y crea sin el modelo;
+   * cotizar_pedido acepta nombre y direccion). ENCENDIDO por omision; `0` / `false` / `no` / `off` lo apagan. Solo actua si la API ya manda `resumen_hablado` / `cierre_servidor`. */
+  readonly cierreServidor: boolean;
   /** `VOZ_LLM_PROVEEDORES_ZDR` (slugs de OpenRouter separados por coma): sobreescribe los proveedores ZDR permitidos del cerebro de voz; vacio = los de `VOZ_PLATAFORMA`. */
   readonly proveedoresZdr: readonly string[];
   /** Ajuste fino del VAD de Gemini (`VOICE_VAD_SILENCIO_MS`, `VOICE_VAD_SENSIBILIDAD_FIN`); vacio = los valores de `VOZ_PLATAFORMA.gemini.vad`. */
@@ -189,6 +192,7 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
   if (!(MODOS_RUIDO as readonly string[]).includes(ruidoCrudo)) motivos.push("VOZ_RUIDO debe ser krisp-telefonia, krisp o ninguno.");
   const ruido: ModoRuido = (MODOS_RUIDO as readonly string[]).includes(ruidoCrudo) ? (ruidoCrudo as ModoRuido) : "ninguno";
   const cerebroDosNiveles = lleno(env.VOZ_CEREBRO_DOS_NIVELES) && ["1", "true", "si", "sí"].includes(env.VOZ_CEREBRO_DOS_NIVELES.trim().toLowerCase());
+  const cierreServidor = !(lleno(env.VOZ_CIERRE_SERVIDOR) && ["0", "false", "no", "off"].includes(env.VOZ_CIERRE_SERVIDOR.trim().toLowerCase()));
   const zdrCrudo = lleno(env.VOZ_LLM_PROVEEDORES_ZDR) ? env.VOZ_LLM_PROVEEDORES_ZDR.split(",").map((x) => x.trim()).filter((x) => x !== "") : [];
   const proveedoresZdr = zdrCrudo.filter((x) => /^[a-z0-9][a-z0-9-]*(\/[a-z0-9-]+)?$/.test(x));
   if (proveedoresZdr.length !== zdrCrudo.length) motivos.push("VOZ_LLM_PROVEEDORES_ZDR: cada proveedor debe ser un slug de OpenRouter (p. ej. google-vertex o google-vertex/us).");
@@ -259,6 +263,7 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
     escalera,
     ruido,
     cerebroDosNiveles,
+    cierreServidor,
     proveedoresZdr,
     vad,
     costoMaxLlamadaMicroUsd: costoMax,

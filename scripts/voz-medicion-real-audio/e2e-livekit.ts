@@ -107,7 +107,7 @@ const worker = new Worker({
   config, telefonia, log: logPlano,
   deps: {
     config, pregrabados, api, log: sumidero,
-    crearEscalera: () => crearEscaleraPlataforma({ geminiApiKey: null, openrouterApiKey: config.openrouterApiKey, deepgramApiKey: config.deepgramApiKey, elevenlabsApiKey: config.elevenlabsApiKey, config: { ...VOZ_PLATAFORMA, escalera: config.escalera ?? VOZ_PLATAFORMA.escalera }, dosNiveles: config.cerebroDosNiveles, cascadaV2Habilitada: true, confirmacionAntesDeCrear: CONFIRMACION_VOZ_PM, llm: null, llmV2, log: sumidero, herramientasEnParalelo: HERRAMIENTAS_VOZ_SOLO_LECTURA }, OPCIONES_ESCALERA_PM),
+    crearEscalera: () => crearEscaleraPlataforma({ geminiApiKey: null, openrouterApiKey: config.openrouterApiKey, deepgramApiKey: config.deepgramApiKey, elevenlabsApiKey: config.elevenlabsApiKey, config: { ...VOZ_PLATAFORMA, escalera: config.escalera ?? VOZ_PLATAFORMA.escalera }, dosNiveles: config.cerebroDosNiveles, cierreServidor: config.cierreServidor, cascadaV2Habilitada: true, confirmacionAntesDeCrear: CONFIRMACION_VOZ_PM, llm: null, llmV2, log: sumidero, herramientasEnParalelo: HERRAMIENTAS_VOZ_SOLO_LECTURA }, OPCIONES_ESCALERA_PM),
   },
 });
 if (!(await worker.iniciar())) throw new Error("el worker no arranco");
@@ -324,12 +324,15 @@ for (const e of ESCENARIOS) {
     pedidos: orders.map((o: any) => ({ total: o.total, canal: o.canal, items: o.items.map((i: any) => `${i.quantity}x ${i.name}@${i.price}`) })), callbacks: callbacks.map((c: any) => c.reason),
     llm: v2llm.map((c) => ({ m: c.proveedor, ttft: c.ttftMs, ti: c.tokensEntrada, to: c.tokensSalida })), respaldos: evs.filter((x) => x.evento === "v2_respaldo" || x.evento === "v2_llm_respaldo").map((x) => `${x.evento}:${x.campos?.proveedor ?? ""}:${x.campos?.motivo ?? ""}`),
     caidas: evs.filter((x) => /caida/.test(x.evento)).map((x) => `${x.evento}:${x.campos?.codigo ?? ""}`), turnos: ll.registro,
-    compuerta: evs.filter((x) => /^v2_(crear|escalar|registro|resumen|confirmacion|frase_espera|stt_descartado|reglas|asentimiento)/.test(x.evento) || x.evento === "tool" || /^consentimiento/.test(x.evento)).map((x) => `${x.evento}:${x.campos?.herramienta ?? x.campos?.motivo ?? x.campos?.resultado ?? ""}${x.evento === "tool" ? (x.campos?.ok ? ":ok" : ":err") : ""}`),
+    compuerta: evs.filter((x) => /^v2_(crear|cierre|escalar|registro|resumen|confirmacion|frase_espera|stt_descartado|reglas|asentimiento)/.test(x.evento) || x.evento === "tool" || /^consentimiento/.test(x.evento)).map((x) => `${x.evento}:${x.campos?.herramienta ?? x.campos?.motivo ?? x.campos?.resultado ?? ""}${x.evento === "tool" ? (x.campos?.ok ? ":ok" : ":err") : ""}`),
     llmMs: evs.filter((x) => x.evento === "v2_llm").map((x) => ({ m: x.campos.proveedor, ms: x.campos.ms, ttft: x.campos.ttftMs ?? null, ti: x.campos.tokensEntrada, tc: x.campos.tokensCache ?? null })),
     krisp: env.VOZ_RUIDO, etiqueta: ETQ, carga: [Math.round(carga0 * 10) / 10, Math.round(loadavg()[0]! * 10) / 10],
     costoComponentes: costoRows.map((x: any) => ({ p: x.proveedor, u: x.unidad, n: x.cantidad, usd: x.micro / 1e6, est: x.costo_estimado })),
     creditosEl: el0 !== null && el1 !== null ? el1 - el0 : null, clienteJuezUsd: Math.round((gasto.usd - cj0) * 1e6) / 1e6,
     primerAudioWorker: evs.filter((x) => x.evento === "v2_primer_audio").map((x) => x.campos.ms),
+    // Desde el fin del STT hasta el primer audio con CONTENIDO (sin acuses), y quien lo escribio (modelo o texto fijo del servidor).
+    primerAudioContenido: evs.filter((x) => x.evento === "v2_primer_audio_contenido").map((x) => ({ ms: x.campos.ms, de: x.campos.motivo })),
+    sttFinales: evs.filter((x) => x.evento === "v2_stt_final").length,
     // Diagnostico: TODOS los eventos del worker de esta llamada (sin PII por diseño: codigos, conteos y tiempos) con ms desde el inicio de la llamada.
     eventos: evs.map((x) => ({ e: x.evento, dt: Math.round(x.tp - tp0), ...(x.campos && Object.keys(x.campos).length ? { c: x.campos } : {}) })),
     infra: erroresApi - api0 > 0 ? { motivo: "api_local", erroresApi: erroresApi - api0 } : null,

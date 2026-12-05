@@ -93,7 +93,8 @@ import {
   resumenCanonico,
   sanearNotaDeResumen,
 } from "./cierre-maquina.ts";
-import { datosCierreDeCotizacion, type DatosCierre } from "./cierre-determinista.ts";
+import { datosCierreDeCotizacion, planCierreDeterminista, type DatosCierre } from "./cierre-determinista.ts";
+import { resumenHablado } from "./resumen-hablado.ts";
 import type {
   CanalPedido,
   CreateOrderInput,
@@ -228,6 +229,14 @@ export interface AgentToolOutcome {
   readonly fallaSistema?: boolean;
   /** Huella de la cotizacion vigente (solo cotizar_pedido con maquina de estados activa). */
   readonly quoteHash?: string;
+  /** VOZ, cotizar_pedido: resumen ya redactado para leerse en la llamada (ver `resumen-hablado.ts`). Solo con la cotizacion guardada, forma de pago conocida y sin avisos que pidan criterio. */
+  readonly resumenHablado?: string;
+  /** VOZ, cotizar_pedido: el servidor ya tiene TODO para crear el pedido tras el «si» (`planCierreDeterminista` completo): `crear_pedido` con `cierre_servidor: true` procede. */
+  readonly cierreServidor?: boolean;
+  /** VOZ, crear_pedido con `cierre_servidor`: la entrada que el servidor armo con lo cotizado (la ruta HTTP la usa para la comanda en vez del cuerpo de la peticion). */
+  readonly entradaEfectiva?: Record<string, unknown>;
+  /** VOZ, crear_pedido con `cierre_servidor` y pedido creado en firme: frase fija que la llamada dice al cliente (ningun modelo la escribe). */
+  readonly mensajeAlCliente?: string;
   /** crear_pedido de VOZ repetido tras un intento incierto (timeout del worker): devuelve el pedido ya registrado, sin crear otro. */
   readonly yaRegistrado?: boolean;
   /** crear_pedido: el pedido SI se creo pero quedo retenido (`por_aprobar`, pedido grande). Quien llama NO debe encolar su comanda al POS ni avisar "recibido":
@@ -554,23 +563,40 @@ export const AGENT_TOOL_DEFINITIONS: readonly AgentToolDefinition[] = [
 ];
 
 /** Definiciones visibles para un canal (ninguna parametro de telefono, por diseño). */
-export function toolDefinitionsForChannel(channel: AgentChannel): readonly AgentToolDefinition[] {
+export function toolDefinitionsForChannel(channel: AgentChannel, opciones: { readonly datosClienteEnCotizar?: boolean } = {}): readonly AgentToolDefinition[] {
   const defs = AGENT_TOOL_DEFINITIONS.filter((t) => t.channels.includes(channel));
   if (channel !== "voz") return defs;
-  // PM R18: los datos opcionales del cliente en `cotizar_pedido` son solo de WhatsApp (cierre determinista); la voz no los ve ni los guarda.
+  // PM R18: los datos opcionales del cliente en `cotizar_pedido` son de WhatsApp (cierre determinista); por omision la voz no los ve.
+  // Con `datosClienteEnCotizar` (cierre del servidor en la llamada: el worker lo pide con su bandera) la voz ve los que existen en una llamada (nombre, direccion, indicaciones,
+  // referencias, etiqueta), con su propia descripcion; el enlace de mapas y la ubicacion compartida siguen siendo solo de WhatsApp.
   return defs.map((t) => {
     if (t.name !== "cotizar_pedido") return t;
-    const properties = Object.fromEntries(Object.entries(t.parameters.properties).filter(([k]) => !CAMPOS_DATOS_CLIENTE_EN_COTIZAR.has(k)));
+    const ocultos = opciones.datosClienteEnCotizar === true ? CAMPOS_SOLO_WHATSAPP_EN_COTIZAR : CAMPOS_DATOS_CLIENTE_EN_COTIZAR;
+    const properties = Object.fromEntries(
+      Object.entries(t.parameters.properties)
+        .filter(([k]) => !ocultos.has(k))
+        .map(([k, v]) => (opciones.datosClienteEnCotizar === true && Object.hasOwn(DESCRIPCION_DATOS_CLIENTE_VOZ, k) ? [k, { ...(v as object), description: DESCRIPCION_DATOS_CLIENTE_VOZ[k] }] : [k, v])),
+    );
     return { ...t, parameters: { ...t.parameters, properties } } as AgentToolDefinition;
   });
 }
 
+/** De los datos del cliente en `cotizar_pedido`, los que no existen en una llamada. */
+const CAMPOS_SOLO_WHATSAPP_EN_COTIZAR: ReadonlySet<string> = new Set(["maps_url", "usar_ubicacion_compartida"]);
+
+/** VOZ con cierre del servidor: como debe mandar el modelo los datos que `crear_pedido` necesita y la cotizacion no traia. */
+const DESCRIPCION_DATOS_CLIENTE_VOZ: Readonly<Record<string, string>> = {
+  customer_name: "Nombre del cliente tal como lo dijo. Mándelo en la cotización FINAL (la del resumen): con nombre, forma de pago y, a domicilio, dirección y colonia, el sistema lee el resumen y registra el pedido en cuanto el cliente dice sí. Si aún no lo tiene, pídalo antes de cotizar.",
+  customer_address: "A domicilio: calle y número tal como los dijo el cliente (la colonia va en colonia_entrega). Mándela en la cotización FINAL junto con el nombre y la forma de pago. El pedido se registra con lo que mande en ESA cotización: incluya ahí también notes, requested_complements y omit_default_complements si el cliente los pidió.",
+};
+
 /** Campos de `cotizar_pedido` que solo existen en WhatsApp (los guarda el flujo para el cierre determinista). */
 const CAMPOS_DATOS_CLIENTE_EN_COTIZAR: ReadonlySet<string> = new Set(["customer_name", "customer_address", "indicaciones_acceso", "referencias_acceso", "direccion_etiqueta", "maps_url", "usar_ubicacion_compartida"]);
 
-/** Datos de cierre de la cotizacion: solo en WhatsApp; en voz el flujo no guarda nada nuevo. */
+/** Datos de cierre de la cotizacion (lo que `crear_pedido` necesita y la cotizacion no lleva). WhatsApp: cierre determinista de R18. Voz: cierre del servidor tras el «si»
+ * (`cierre_servidor`); si el modelo de voz no manda nombre ni direccion al cotizar, el plan queda incompleto y la llamada sigue por el camino de siempre. */
 function datosDeCierreSiWhatsapp(ctx: AgentToolContext, input: Record<string, unknown>, previo: DatosCierre | undefined): DatosCierre | undefined {
-  return ctx.channel === "whatsapp" ? datosCierreDeCotizacion(input, previo) : previo;
+  return ctx.channel === "whatsapp" || ctx.channel === "voz" ? datosCierreDeCotizacion(input, previo) : previo;
 }
 
 /** Ruta HTTP (relativa a `/v1/restaurantes/:orgSlug`) con la que el proveedor de voz invoca cada tool. */
@@ -1056,6 +1082,15 @@ async function exigirOffsetDeLaSucursal(repo: RestaurantesRepository, ctx: Agent
 export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentToolContext, name: string, rawInput: Record<string, unknown>, opts: InvokeAgentToolOpts = {}): Promise<AgentToolOutcome> {
   const def = AGENT_TOOL_DEFINITIONS.find((t) => t.name === name);
   if (!def || !def.channels.includes(ctx.channel)) throw new OrderValidationError(`Herramienta desconocida: ${name}`);
+  // VOZ, cierre del servidor: la llamada (no el modelo) pide crear el pedido con lo guardado de la cotizacion que el cliente oyo y confirmo. La entrada la arma el servidor y
+  // pasa por TODAS las reglas de siempre (maquina de estados, huella, horario, pedido grande, idempotencia).
+  if (name === "crear_pedido" && rawInput.cierre_servidor === true) {
+    const entradaEfectiva = await entradaDeCierreServidor(repo, ctx, rawInput);
+    const outcome = await invokeAgentTool(repo, ctx, name, entradaEfectiva, opts);
+    // Solo con el pedido creado en firme (con id y sin quedar por aprobar): la llamada dice la frase fija; en cualquier otro caso habla el modelo con el resultado a la vista.
+    if (!outcome.orderId || outcome.pedidoRetenido) return { ...outcome, entradaEfectiva };
+    return { ...outcome, entradaEfectiva, mensajeAlCliente: MENSAJE_PEDIDO_REGISTRADO_VOZ, result: { ...(outcome.result as object), mensaje_al_cliente: MENSAJE_PEDIDO_REGISTRADO_VOZ } };
+  }
   // `plazo_minutos_servidor` es un campo INTERNO que solo pone `conHoraDeRecogidaRelativa`: lo que mande el modelo se descarta.
   const { plazo_minutos_servidor: _interno, ...entrada } = rawInput;
   // QA-PM-R4-reglas-11: una hora_recogida que no es texto (un epoch numerico) se ignoraba en silencio y el pedido salia sin hora (cocina lo trata como "para ya").
@@ -1086,6 +1121,38 @@ export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentTo
   return runWithOrderFlow(repo, ctx, ctx.flow, name, input, opts);
 }
 
+
+/** VOZ, cierre del servidor: lo que la llamada le dice al cliente cuando el pedido quedo creado en firme (se lee tal cual; no promete hora). */
+export const MENSAJE_PEDIDO_REGISTRADO_VOZ = "Listo, su pedido quedó registrado. ¿Le puedo ayudar con algo más?";
+
+/** Lo que falta para el cierre del servidor, dicho al modelo (que sigue el camino de siempre: pedir el dato, cotizar, leer el resumen y esperar el «si»). */
+const MOTIVO_CIERRE_SERVIDOR: Readonly<Record<string, string>> = {
+  sin_cotizacion: "no hay una cotización vigente de esta llamada",
+  vencida: "la cotización ya venció",
+  sin_renglones: "la cotización no guardó los productos",
+  sin_pago: "falta la forma de pago",
+  sin_nombre: "falta el nombre del cliente",
+  sin_direccion: "falta la dirección de entrega",
+  sin_colonia: "falta la colonia de entrega",
+  ya_creado: "el pedido de esta cotización ya quedó registrado",
+};
+
+/**
+ * VOZ: entrada de `crear_pedido` armada por el SERVIDOR con la cotizacion vigente de la llamada (`planCierreDeterminista`). No inventa nada: sin llamada identificada, sin
+ * cotizacion, o si falta el nombre, el pago o (a domicilio) la direccion o la colonia, lanza una regla de negocio y NO se crea el pedido. Una huella citada distinta de la vigente
+ * tambien se rechaza (el cliente oyo otro resumen).
+ */
+async function entradaDeCierreServidor(repo: RestaurantesRepository, ctx: AgentToolContext, rawInput: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const noProcede = (detalle: string): OrderValidationError =>
+    new OrderValidationError(`NO se creó el pedido: ${detalle}. Pida al cliente lo que falte, llame cotizar_pedido con todos los datos, lea el resumen completo UNA vez y espere su sí.`);
+  if (ctx.channel !== "voz" || !ctx.flow) throw noProcede(MOTIVO_CIERRE_SERVIDOR.sin_cotizacion!);
+  const snap = await readFlow(repo, ctx, ctx.flow);
+  const plan = planCierreDeterminista(snap, { ahoraMs: flowNow(ctx.flow) });
+  if (!plan.ok) throw noProcede(MOTIVO_CIERRE_SERVIDOR[plan.motivo] ?? plan.motivo);
+  const citada = typeof rawInput.quote_hash === "string" && /^[0-9a-f]{32}$/i.test(rawInput.quote_hash.trim()) ? rawInput.quote_hash.trim().toLowerCase() : null;
+  if (citada !== null && citada !== snap?.context?.quoteHash) throw noProcede("el resumen que confirmó el cliente ya no es el de la cotización vigente");
+  return plan.crearPedido;
+}
 
 /** Zona horaria de la sucursal por su slug (la de plataforma si no hay dato o la base no tiene la migracion de zona). `null` = la sucursal no existe: otra regla se encarga del error. */
 async function zonaDeSucursal(repo: RestaurantesRepository, ctx: AgentToolContext, slug: unknown): Promise<string | null> {
@@ -1381,6 +1448,46 @@ const YA_REGISTRADO_AVISO =
 const PEDIDO_RETENIDO_AVISO =
   "Este pedido NO está registrado todavía: quedó pendiente de que la sucursal lo confirme (ya se le avisó y la sucursal contactará al cliente). Dígaselo así, de usted; NO diga que ya quedó registrado ni confirmado, no prometa hora, no lo cotice de nuevo ni llame confirmar_resumen ni crear_pedido.";
 
+/**
+ * VOZ: lo que la llamada necesita para no gastar una vuelta del modelo en LEER el resumen ni en cerrar tras el «si». Solo con la cotizacion ya GUARDADA en el flujo de la llamada:
+ *  - `resumen_hablado`: el resumen redactado por el servidor. Exige forma de pago conocida y una cotizacion sin avisos que pidan criterio del modelo (promocion sugerida,
+ *    sucursal cerrada, aclaracion de guacamole o de media orden de nachos); si no, el modelo sigue leyendo y preguntando como siempre.
+ *  - `cierre_servidor`: `planCierreDeterminista` esta completo (nombre, pago y, a domicilio, direccion y colonia): `crear_pedido` con `cierre_servidor: true` procedera.
+ * Otros canales: nada.
+ */
+async function extrasDeVoz(
+  repo: RestaurantesRepository,
+  ctx: AgentToolContext,
+  flow: OrderFlowRef,
+  input: Record<string, unknown>,
+  outcome: AgentToolOutcome,
+  contexto: OrderFlowContext,
+  horaCotizada: string | undefined,
+): Promise<{ readonly campos: { readonly resumenHablado?: string; readonly cierreServidor?: boolean }; readonly wire: { readonly resumen_hablado?: string; readonly cierre_servidor?: boolean } }> {
+  if (ctx.channel !== "voz") return { campos: {}, wire: {} };
+  const quote = outcome.raw as (OrderQuote & Partial<QuotePolicyInfo> & Partial<QuotePromotionInfo>) | undefined;
+  const avisos = outcome.result as { aviso_guacamole?: unknown; mensaje_media_orden_nachos?: unknown } | undefined;
+  const pago = contexto.quotedPago;
+  const pideCriterio = (quote?.promocionesSugeridas?.length ?? 0) > 0 || quote?.abiertoAhora === false || avisos?.aviso_guacamole !== undefined || avisos?.mensaje_media_orden_nachos !== undefined;
+  // El cierre del servidor no depende de quien lea el resumen: si el modelo lo lee (cotizacion con avisos), el «si» puede cerrarse igual con lo guardado.
+  const cierre = planCierreDeterminista({ state: "cotizado", version: 0, context: contexto }, { ahoraMs: flowNow(flow) }).ok ? ({ campos: { cierreServidor: true }, wire: { cierre_servidor: true } } as const) : ({ campos: {}, wire: {} } as const);
+  if (!quote || !pago || pideCriterio) return cierre;
+  const canal = input.canal === "recoger" ? "recoger" : "domicilio";
+  const datos = contexto.datosCierre;
+  const { hora, direccion } = await horaYDireccionDeResumen(repo, ctx, input, horaCotizada, flowNow(flow), datos?.customerAddress);
+  const texto = resumenHablado({
+    lineas: quote.lines.map((l) => ({ name: l.name, quantity: l.quantity, piezasPorOrden: piezasPorOrdenDe(l.name, l.packSize), tortilla: l.tortilla })),
+    canal,
+    ...(hora ? { hora } : {}),
+    ...(direccion ? { direccion } : {}),
+    ...(datos?.customerName ? { nombre: datos.customerName } : {}),
+    pago,
+    ...(contexto.quotedEfectivoCon !== undefined ? { efectivoCon: contexto.quotedEfectivoCon } : {}),
+    total: quote.total,
+  });
+  return { campos: { ...cierre.campos, resumenHablado: texto }, wire: { ...cierre.wire, resumen_hablado: texto } };
+}
+
 /** Aplica la maquina de estados alrededor de cotizar/confirmar/crear. Base sin migrar => camino anterior. */
 async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolContext, flow: OrderFlowRef, name: string, input: Record<string, unknown>, opts: InvokeAgentToolOpts = {}): Promise<AgentToolOutcome> {
   const lenient = ctx.channel === "whatsapp";
@@ -1548,9 +1655,10 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
             if (reescrito === "unavailable") return outcome;
           }
         }
-        return { ...outcome, result: conCanonico({ ...(outcome.result as object), quote_hash: quoteHash, ...aviso }, textoVigente), quoteHash };
+        const voz = await extrasDeVoz(repo, ctx, flow, input, outcome, previoVigenteEscrito, horaCotizacion);
+        return { ...outcome, ...voz.campos, result: conCanonico({ ...(outcome.result as object), quote_hash: quoteHash, ...aviso, ...voz.wire }, textoVigente), quoteHash };
       }
-      const res = await writeFlow(repo, ctx, flow, snap.version, "cotizado", {
+      const contextoCotizado: OrderFlowContext = {
         quoteHash,
         quotedAtMs: flowNow(flow),
         quotedTurn: flow.turn,
@@ -1567,8 +1675,12 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
         quotedTotal: quotedQuote.total,
         quotedAmounts: knownAmountsOfQuote(quotedQuote).slice(0, 60),
         ...(snap.context?.sessionTotal ? { sessionTotal: snap.context.sessionTotal, sessionPesoKg: snap.context.sessionPesoKg ?? 0, sessionPedidos: snap.context.sessionPedidos ?? 0, ...(snap.context.sessionUltimoPedidoId ? { sessionUltimoPedidoId: snap.context.sessionUltimoPedidoId } : {}) } : {}),
-      });
-      if (res === "written") return { ...outcome, result: conCanonico({ ...(outcome.result as object), quote_hash: quoteHash }), quoteHash };
+      };
+      const res = await writeFlow(repo, ctx, flow, snap.version, "cotizado", contextoCotizado);
+      if (res === "written") {
+        const voz = await extrasDeVoz(repo, ctx, flow, input, outcome, contextoCotizado, horaCotizacion);
+        return { ...outcome, ...voz.campos, result: conCanonico({ ...(outcome.result as object), quote_hash: quoteHash, ...voz.wire }), quoteHash };
+      }
       if (res === "unavailable") return outcome;
     }
     throw new OrderValidationError(CONFLICT_MESSAGE);

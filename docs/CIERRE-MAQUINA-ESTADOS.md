@@ -53,6 +53,17 @@ Variable de entorno `RESTAURANTES_CIERRE_MAQUINA_ESTADOS` en el servicio de API 
 - **Bandera encendida**: para una confirmación hecha por la máquina (lleva `confirmedFirma`), `crear_pedido` aplica la verificación de la máquina (firma de pago/efectivo/propina y rechazo/cambio posterior) y **no** la guarda de #566; para una confirmación sin firma (flujo ya confirmado antes de encender la bandera) aplica la guarda de #566. Nunca corren las dos sobre la misma confirmación, y la máquina es más estricta que la guarda.
 - Prueba de no contradicción: `pm-r11-cierre-endurecido.spec.ts` recorre una matriz de preguntas del asistente por mensajes del cliente y afirma que, si la máquina encendida crea el pedido, la guarda de #566 (bandera apagada) también lo habría creado.
 
+## Voz: cierre del pedido por el servidor (cascada v2)
+
+La máquina de arriba es de WhatsApp. En la llamada la llave sigue siendo la compuerta del worker (`packages/voice-core/src/llamada/cascada-v2/herramientas.ts`: afirmación pura + total oído + misma huella), y sobre ella hay dos atajos de latencia:
+
+1. **Resumen leído por el servidor.** `cotizar_pedido` de voz devuelve `resumen_hablado` (`agent-tools/resumen-hablado.ts`: renglones, entrega, nombre, pago, total en cifras y «¿Es correcto?») cuando la cotización quedó guardada en el flujo de la llamada, ya se conoce la forma de pago y no trae avisos que pidan criterio (promoción sugerida, sucursal cerrada, aclaración de guacamole o de media orden de nachos). La sesión lo dice tal cual y termina el turno sin otra vuelta del modelo; queda en el historial como dicho por el agente.
+2. **Cierre tras el «sí».** Si la cotización además trajo `cierre_servidor: true` (`planCierreDeterminista` completo: nombre, pago y, a domicilio, dirección y colonia, guardados con `datosCierreDeCotizacion`), al «sí» puro la sesión pide `confirmar_resumen` y `crear_pedido` con `cierre_servidor: true`; el servidor arma el pedido con lo cotizado y lo pasa por la misma máquina (`confirmar_resumen` en el turno de la cotización sigue rechazado). Pedido creado en firme: se dice `mensaje_al_cliente`. Si falta un dato, la huella cambió, `crear_pedido` falla o el pedido queda por aprobar, no se afirma nada: sigue el modelo con los resultados a la vista.
+
+Bandera: `VOZ_CIERRE_SERVIDOR` en el worker (encendida por omisión; `0` la apaga y la llamada vuelve al camino anterior). La API solo agrega campos; un worker anterior los ignora. Telemetría: `v2_resumen_servidor`, `v2_cierre_servidor`, `v2_cierre_servidor_omitido`, `v2_stt_final` y `v2_primer_audio_contenido`.
+
+Límites: el pedido se crea con lo que el modelo mandó en la cotización final (notas y salsas incluidas); el nombre solo sale de `customer_name` de esa cotización (no de la ficha del teléfono); el texto fijo no promete tiempo de entrega (la herramienta no lo devuelve).
+
 ## Qué no cubre
 
 La efectividad con un modelo real (que pegue el resumen canónico y no insista) solo se mide en una ronda A/B con LLM real; estas pruebas cubren el servidor.

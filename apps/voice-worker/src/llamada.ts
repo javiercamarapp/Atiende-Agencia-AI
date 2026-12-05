@@ -378,7 +378,8 @@ export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion,
     log("telefono_confirmado_por_cliente", { motivo: origen.motivo });
     return { ok: true, mensaje: "Teléfono registrado." };
   };
-  const ejecutorBase = crearEjecutorTools({ transporte, timeoutMs: limites.toolTimeoutMs });
+  // Con el cierre del servidor el modelo ve en cotizar_pedido el nombre y la direccion (lo que el servidor guarda para crear el pedido tras el «si»).
+  const ejecutorBase = crearEjecutorTools({ transporte, timeoutMs: limites.toolTimeoutMs, cierreServidor: deps.config.cierreServidor === true });
   const ejecutorSinSonido: EjecutorTools = telefonoPendiente
     ? {
         definiciones: () => [...ejecutorBase.definiciones(), DEFINICION_CONFIRMAR_TELEFONO as unknown as ReturnType<EjecutorTools["definiciones"]>[number]],

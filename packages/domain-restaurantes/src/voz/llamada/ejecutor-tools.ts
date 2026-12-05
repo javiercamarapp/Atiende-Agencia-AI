@@ -29,6 +29,8 @@ export type TransporteTools = (nombre: AgentToolName, args: Readonly<Record<stri
 export interface EjecutorToolsOpciones {
   readonly transporte: TransporteTools;
   readonly timeoutMs: number;
+  /** Cierre del pedido por el servidor (bandera del worker): `cotizar_pedido` declara tambien el nombre y la direccion del cliente (`REGISTRO_TOOLS_PM_CIERRE_SERVIDOR`). */
+  readonly cierreServidor?: boolean;
   readonly ahora?: () => number;
 }
 
@@ -44,13 +46,16 @@ export const REGISTRO_TOOLS_PM: RegistroToolsVoz = {
   mensajeIncierto: "No se pudo confirmar si el pedido quedó registrado. No le asegure al cliente que quedó; dígale que una persona verificará su pedido.",
 };
 
+/** Igual que `REGISTRO_TOOLS_PM`, con los datos del cliente en `cotizar_pedido`: el servidor los guarda con la cotizacion y puede crear el pedido tras el «si» sin el modelo. */
+export const REGISTRO_TOOLS_PM_CIERRE_SERVIDOR: RegistroToolsVoz = { ...REGISTRO_TOOLS_PM, definiciones: () => toolDefinitionsForChannel("voz", { datosClienteEnCotizar: true }) };
+
 /** Herramientas del registro de voz que SOLO leen (sin estado de pedido ni efectos): el escalon de Gemini puede correrlas en paralelo cuando el modelo las pide juntas al
  * inicio de un turno. `repetir_pedido` NO esta: arma un pedido a partir del historial (toca el estado del flujo). */
 export const HERRAMIENTAS_VOZ_SOLO_LECTURA: ReadonlySet<string> = new Set(["buscar_cliente", "historial_pedidos", "consultar_sucursal", "buscar_sucursal_cercana", "buscar_producto"]);
 
 export function crearEjecutorTools(opts: EjecutorToolsOpciones): EjecutorTools {
   const core = crearEjecutorCore({
-    registro: REGISTRO_TOOLS_PM,
+    registro: opts.cierreServidor === true ? REGISTRO_TOOLS_PM_CIERRE_SERVIDOR : REGISTRO_TOOLS_PM,
     timeoutMs: opts.timeoutMs,
     ...(opts.ahora ? { ahora: opts.ahora } : {}),
     transporte: async (nombre, args, senal, contexto) => {

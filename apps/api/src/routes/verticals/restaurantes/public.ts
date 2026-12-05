@@ -156,7 +156,7 @@ export function restaurantesPublicRoutes(deps: AppDeps): Hono {
           // para que la llamada cuente el objetivo; no se vuelve a encolar nada.
           if (outcome.yaRegistrado) {
             await auditVoice(repo, org, caller, "crear_pedido", "ok", "ya_registrado");
-            return c.json({ order: outcome.raw, ya_registrado: true });
+            return c.json({ order: outcome.raw, ya_registrado: true, ...(outcome.mensajeAlCliente ? { mensaje_al_cliente: outcome.mensajeAlCliente } : {}) });
           }
           // Cluster #3 (CRÍTICO) de la auditoría final — `createOrder` ya encoló internamente
           // (best-effort) la confirmación por correo al cliente si dejó correo; disparo inline del
@@ -180,7 +180,8 @@ export function restaurantesPublicRoutes(deps: AppDeps): Hono {
           // fusionar el registro unico de tools). Bandera apagada o sin migracion 024: respuesta identica.
           // OJO (conocido, anterior a R5): `voiceInput.propina` es la propina del BODY (en pesos; 0 si el modelo mando propina_porcentaje); el pedido guarda la propina calculada
           // con el porcentaje. El `Order` del repositorio no expone la propina guardada, asi que la comanda POS puede llevar 0 mientras el pedido guarda el 15 %. Pendiente: exponerla.
-          const voiceInput = mapCreateOrderBody(org.id, incoming, "voice");
+          // Cierre del servidor (`cierre_servidor`): el cuerpo no trae el pedido; la comanda sale de la entrada que el servidor armo con lo cotizado.
+          const voiceInput = mapCreateOrderBody(org.id, (outcome.entradaEfectiva as CreateOrderBody | undefined) ?? incoming, "voice");
           // Presupuesto de voz: el POS lento no puede consumir toda la espera de la tool (4 s). Pasado el tope la comanda queda pendiente y
           // el cron del outbox la reintenta (misma ruta que cualquier caida del POS).
           const comanda = await encolarComandaParaPedido({ ...softRestaurantComandaDeps(deps, db, repo), timeoutInlineMs: VOICE_COMANDA_INLINE_MS }, {
@@ -191,10 +192,11 @@ export function restaurantesPublicRoutes(deps: AppDeps): Hono {
           });
           // Autopiloto: confirmacion inmediata al cliente de voz (solo con plantilla aprobada; idempotente por pedido).
           await avisarPedidoRecibido(deps, db, repo, outcome.raw as Order);
+          const fijo = outcome.mensajeAlCliente ? { mensaje_al_cliente: outcome.mensajeAlCliente } : {};
           if (comanda.modo === "activo") {
-            return c.json({ order: outcome.raw, comanda: { estado: comanda.agente.estado, folio: comanda.agente.folio, mensaje: comanda.agente.mensaje } });
+            return c.json({ order: outcome.raw, comanda: { estado: comanda.agente.estado, folio: comanda.agente.folio, mensaje: comanda.agente.mensaje }, ...fijo });
           }
-          return c.json({ order: outcome.raw });
+          return c.json({ order: outcome.raw, ...fijo });
         } catch (err) {
           if (err instanceof OrderConflictError) throw Errors.conflict(err.message);
           // QA-PM-R5-reglas-10: una guarda SQL `raise exception ... using errcode = '22023'` (p. ej. "programado_para debe ser una hora futura" por una carrera de segundos
