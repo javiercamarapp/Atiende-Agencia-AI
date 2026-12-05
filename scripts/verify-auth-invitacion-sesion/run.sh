@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verificacion manual, opt-in, contra un Postgres LOCAL real -- mismo patron que scripts/verify-superadmin-organizaciones-ficha/run.sh.
-# Acompana a packages/db/migrations/0110_accept_staff_invite_informa_alta.sql y prueba, contra GRANT/auth.uid() reales, que
+# Acompana a packages/db/migrations/0110_accept_staff_invite_informa_alta.sql y 0111_cuenta_autoservicio_sin_verificar.sql y prueba, contra GRANT/auth.uid() reales, que
 # core.accept_staff_invite informa si la aceptacion creo la cuenta, que una cuenta existente conserva sus credenciales, que el token
 # es de un solo uso, que una invitacion de una organizacion no da acceso a otra y que anon no puede ejecutarla.
 #
