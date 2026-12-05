@@ -14,7 +14,7 @@ import type { Context } from "hono";
 import { avisarAceptacionInvitacionSuperadmin } from "./superadmin-organizaciones-equipo.ts";
 import { authMiddleware, hashInviteToken, signAccessToken, signRefreshToken, verifyRefreshToken } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import type { MembershipRow } from "@atiende/db";
+import type { MembershipRow, StaffUserRow } from "@atiende/db";
 import { hashPassword, verifyPassword, StaffInviteInvalidError, StaffSecurityUnavailableError } from "@atiende/db";
 import { getDefaultLoginLockout, rateLimit } from "@atiende/core-ratelimit";
 import { Errors } from "../errors.ts";
@@ -48,6 +48,8 @@ const ACCEPT_INVITE_RATE_LIMIT = { max: 10, windowMs: 5 * 60_000 } as const;
 // StrictMode puede montar el efecto dos veces en desarrollo, y una pestaña
 // duplicada/doble clic no debe verse como fuerza bruta.
 const EXCHANGE_CODE_RATE_LIMIT = { max: 30, windowMs: 5 * 60_000 } as const;
+// Cambiar de organización emite una sesión (token + refresh token): mismo orden que el refresco de sesión.
+const SELECT_ORG_RATE_LIMIT = { max: 30, windowMs: 5 * 60_000 } as const;
 // Vida corta a propósito (segundos, no minutos como `MAGIC_LINK_TTL_MS`): el
 // código viaja en la URL del redirect y el frontend lo canjea de inmediato al
 // montar -- una ventana de 60s es más que suficiente para ese round-trip
@@ -180,6 +182,25 @@ export function organizacionesDeSesion(memberships: readonly MembershipRow[], di
     rol: m.verticalRole,
     diseno: disenos.get(m.organizationId) ?? null,
   }));
+}
+
+/**
+ * Para rutas que emiten una sesión NUEVA a partir de un access token (no de un refresh token): la cuenta debe existir y
+ * el access token no puede ser anterior al corte de sesiones de la cuenta (`sessions_revoked_at`: cierre de todas las
+ * sesiones, cambio o restablecimiento de contraseña, baja). Es la misma regla que POST /auth/refresh aplica al refresh
+ * token; sin ella, un access token todavía vigente serviría para obtener un refresh token posterior al corte.
+ * Un token sin `iat` se trata como anterior al corte (no se puede demostrar lo contrario).
+ */
+export async function exigirSesionVigente(deps: AppDeps, c: Context<CoreAuthHonoEnv>): Promise<StaffUserRow> {
+  const staff = await deps.coreRepo.findStaffById(c.get("userId"));
+  if (!staff) throw Errors.unauthorized();
+  if (staff.sessionsRevokedAt) {
+    const iat = c.get("tokenIssuedAt");
+    if (typeof iat !== "number" || iat * 1000 < new Date(staff.sessionsRevokedAt).getTime()) {
+      throw Errors.unauthorized("Esta sesión fue cerrada. Inicia sesión de nuevo.");
+    }
+  }
+  return staff;
 }
 
 export async function issueSession(deps: AppDeps, staffId: string, email: string, fullName: string, ctx?: IssueSessionContext) {
@@ -457,6 +478,14 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const body = (await c.req.json().catch(() => ({}))) as SelectOrgBody;
     if (typeof body.organizationId !== "string" || !body.organizationId) throw Errors.validation("organizationId requerido");
 
+    const selectOrgAllowed = await rateLimit(`auth:select-org:${requestActor(c.req.raw, c.get("userId"))}`, SELECT_ORG_RATE_LIMIT.max, SELECT_ORG_RATE_LIMIT.windowMs, {
+      category: "auth:token-issue",
+    });
+    if (!selectOrgAllowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
+
+    // Esta ruta emite un refresh token nuevo: el access token presentado no puede ser anterior al corte de sesiones.
+    await exigirSesionVigente(deps, c);
+
     const memberships = await deps.coreRepo.findMembershipsByUserId(c.get("userId"));
     const membership = memberships.find((m) => m.organizationId === body.organizationId);
     if (!membership) throw Errors.forbidden("No perteneces a esa organización.");
@@ -473,6 +502,8 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       deps.env.accessTokenTtlSeconds,
     );
     const refreshToken = await signRefreshToken(c.get("userId"), deps.env.jwtSecret, deps.env.refreshTokenTtlSeconds);
+    // Todo refresh token emitido queda registrado en «Sesiones activas» (se puede ver y cerrar uno por uno).
+    await registrarSesionBestEffort(deps, { c }, c.get("userId"), refreshToken);
     return c.json({ token, refreshToken }, 200);
   });
 

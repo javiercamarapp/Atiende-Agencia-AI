@@ -46,6 +46,8 @@ export function authMiddleware(env: CoreAuthEnv): MiddlewareHandler<CoreAuthHono
       c.set("organizationId", claims.org_id);
       c.set("vertical", claims.vertical);
       c.set("propertyIds", claims.property_ids);
+      const iat = (claims as { iat?: unknown }).iat;
+      if (typeof iat === "number") c.set("tokenIssuedAt", iat);
     } catch (err) {
       if (err instanceof TokenExpiredError) throw Errors.unauthorized("El token expiró. Inicia sesión de nuevo.");
       throw Errors.unauthorized();

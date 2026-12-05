@@ -16,7 +16,7 @@ import { StaffSecurityUnavailableError, verifyPassword } from "@atiende/db";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
-import { issueSession } from "./auth.ts";
+import { exigirSesionVigente, issueSession } from "./auth.ts";
 import type { AppDeps } from "../deps.ts";
 
 const ACCION_RATE_LIMIT = { max: 20, windowMs: 5 * 60_000 } as const;
@@ -119,8 +119,8 @@ export function authCuentaRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     if (!allowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
     if (!deps.staffSecurityRepo) throw noDisponible();
     const repo = deps.staffSecurityRepo;
-    const staff = await deps.coreRepo.findStaffById(userId);
-    if (!staff) throw Errors.unauthorized();
+    // Esta ruta devuelve una sesión nueva: el access token presentado no puede ser anterior a un corte ya fijado.
+    const staff = await exigirSesionVigente(deps, c);
     await orNoDisponible(() => repo.revokeAllSessions(userId));
     return c.json(await issueSession(deps, staff.id, staff.email, staff.fullName, { c }), 200);
   });
