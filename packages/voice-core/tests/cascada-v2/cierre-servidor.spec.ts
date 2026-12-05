@@ -32,6 +32,8 @@ interface OpcionesServidor {
   readonly crear?: "ok" | "falla" | "por_aprobar" | "sin_mensaje";
   readonly confirmarFalla?: boolean;
   readonly cierreServidor?: boolean;
+  /** `usuarioDijo` asincrono como el del controlador: el turno que ve el servidor sube unos ms DESPUES del fin del STT; "nunca" = no termina. */
+  readonly turnoAsincrono?: boolean | "nunca";
 }
 
 let reloj = 1_700_000_000_000;
@@ -70,14 +72,27 @@ async function armar(guion: TurnoLlm[], o: OpcionesServidor = {}) {
   const llm = llmFalso(guion);
   const stt = new SttFalso();
   const tts = new TtsFalso();
-  const m = manejadoresFalsos({ ejecutarTool: (l) => ejecutar(l.nombre, l.args as Record<string, unknown>) });
+  const m = manejadoresFalsos({
+    ejecutarTool: (l) => ejecutar(l.nombre, l.args as Record<string, unknown>),
+    ...(o.turnoAsincrono
+      ? {
+          usuarioDijo: () =>
+            o.turnoAsincrono === "nunca"
+              ? new Promise<void>(() => undefined)
+              : new Promise<void>((r) => setTimeout(() => {
+                  s.turno += 1;
+                  r();
+                }, 5)),
+        }
+      : {}),
+  });
   const logs: { evento: string; campos: Readonly<Record<string, unknown>> }[] = [];
-  const prov = crearProveedorCascadaV2({ deepgramApiKey: null, llm, stt, tts, ahora: () => reloj, confirmacionAntesDeCrear: REGLA, log: (l) => logs.push(l), ...(o.cierreServidor === undefined ? {} : { cierreServidor: o.cierreServidor }) });
+  const prov = crearProveedorCascadaV2({ deepgramApiKey: null, llm, stt, tts, ahora: () => reloj, ...(o.turnoAsincrono === "nunca" ? { esperaTurnoContadoMs: 20 } : {}), confirmacionAntesDeCrear: REGLA, log: (l) => logs.push(l), ...(o.cierreServidor === undefined ? {} : { cierreServidor: o.cierreServidor }) });
   await prov.abrirSesion(APERTURA, m.h);
   /** `esperar` = el audio del agente ya termino de sonar cuando el cliente contesta; falso = le habla encima. */
   const cliente = async (texto: string, esperar = true) => {
     if (esperar) reloj += 20_000;
-    s.turno += 1;
+    if (!o.turnoAsincrono) s.turno += 1;
     stt.eventos!.turnoFinal(texto);
     await prov.inactivo();
   };
@@ -280,6 +295,26 @@ describe("palanca 2: cierre determinista tras el «si» puro al resumen leido", 
     await t.cliente("sí");
     expect(t.s.pedidos).toBe(1);
     expect(t.s.registro.filter((n) => n === "crear_pedido")).toHaveLength(1);
+  });
+
+  it("espera a que el controlador CUENTE el turno del cliente antes de confirmar (el servidor rechaza confirmar en el turno de la cotizacion)", async () => {
+    // En produccion `usuarioDijo` del controlador es asincrono (su cola corre la guardia y sube el contador que viaja en x-atiende-call-turn). El modelo tarda segundos
+    // en pedir una herramienta; el cierre del servidor la pide de inmediato: sin esperar, confirmar saldria con el turno ANTERIOR y el servidor lo rechazaria siempre.
+    const t = await armar([cotiza, paso("NO DEBE SONAR.")], { turnoAsincrono: true });
+    await t.cliente("dos órdenes de bistec para recoger, en efectivo, a nombre de Ana");
+    await t.cliente("sí");
+    expect(t.s.registro).toEqual(["cotizar_pedido", "confirmar_resumen", "crear_pedido"]);
+    expect(t.s.pedidos).toBe(1);
+    expect(t.llm.peticiones).toHaveLength(1);
+  });
+
+  it("si el controlador no termina de contar el turno a tiempo, no hay cierre del servidor: decide el modelo (nunca se confirma con un turno viejo)", async () => {
+    const t = await armar([cotiza, paso("", tc("c", "confirmar_resumen"), tc("p", "crear_pedido")), paso("Listo, su pedido quedó registrado.")], { turnoAsincrono: "nunca" });
+    await t.cliente("dos órdenes de bistec para recoger, en efectivo, a nombre de Ana");
+    await t.cliente("sí");
+    expect(t.eventos()).toContain("v2_cierre_servidor_omitido");
+    expect(t.llm.peticiones.length).toBeGreaterThan(1);
+    expect(t.s.argsCrear.every((a) => a["cierre_servidor"] !== true)).toBe(true);
   });
 
   it("bandera apagada: el «si» va al modelo como antes (confirmar y crear los pide el)", async () => {
