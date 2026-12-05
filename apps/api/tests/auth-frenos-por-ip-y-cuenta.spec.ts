@@ -7,6 +7,11 @@ import type { InMemoryCoreRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { ACCEPT_INVITE_RATE_LIMIT, LOGIN_IP_RATE_LIMIT } from "../src/routes/auth.ts";
 import { buildTestDeps, jsonRequestInit, TEST_ENV } from "./fixtures.ts";
+import { claveFicticia } from "./support/credenciales-ficticias.ts";
+
+// Valores de prueba construidos en ejecución (ver credenciales-ficticias.ts): nunca una credencial real.
+const CUALQUIERA = claveFicticia("cualquiera");
+const NUEVA = claveFicticia("nueva-larga-123");
 
 const desde = (ip: string) => ({ "x-forwarded-for": ip });
 
@@ -15,13 +20,13 @@ describe("POST /auth/login — tope por IP (cualquier correo)", () => {
     const { deps } = await buildTestDeps();
     const app = buildApp(deps);
     for (let i = 0; i < LOGIN_IP_RATE_LIMIT.max; i++) {
-      const res = await app.request("/auth/login", jsonRequestInit({ email: `persona-${i}@ejemplo.mx`, password: "una-cualquiera" }, desde("203.0.113.7")));
+      const res = await app.request("/auth/login", jsonRequestInit({ email: `persona-${i}@ejemplo.mx`, password: CUALQUIERA }, desde("203.0.113.7")));
       expect(res.status, `intento ${i}`).toBe(401);
     }
-    const frenado = await app.request("/auth/login", jsonRequestInit({ email: "otra-mas@ejemplo.mx", password: "una-cualquiera" }, desde("203.0.113.7")));
+    const frenado = await app.request("/auth/login", jsonRequestInit({ email: "otra-mas@ejemplo.mx", password: CUALQUIERA }, desde("203.0.113.7")));
     expect(frenado.status).toBe(429);
     // Otra IP no queda afectada.
-    const otraIp = await app.request("/auth/login", jsonRequestInit({ email: "otra-mas@ejemplo.mx", password: "una-cualquiera" }, desde("203.0.113.8")));
+    const otraIp = await app.request("/auth/login", jsonRequestInit({ email: "otra-mas@ejemplo.mx", password: CUALQUIERA }, desde("203.0.113.8")));
     expect(otraIp.status).toBe(401);
   }, 60_000);
 });
@@ -32,7 +37,7 @@ describe("POST /auth/login — contador de fallos por cuenta (cualquier IP)", ()
     const app = buildApp(deps);
     let frenadoEn = -1;
     for (let i = 0; i < 40 && frenadoEn < 0; i++) {
-      const res = await app.request("/auth/login", jsonRequestInit({ email: ownerEmail, password: `incorrecta-${i}` }, desde(`198.51.100.${i + 1}`)));
+      const res = await app.request("/auth/login", jsonRequestInit({ email: ownerEmail, password: claveFicticia(`incorrecta-${i}`) }, desde(`198.51.100.${i + 1}`)));
       if (res.status === 429) frenadoEn = i;
       else expect(res.status, `intento ${i}`).toBe(401);
     }
@@ -50,7 +55,7 @@ describe("POST /auth/login — contador de fallos por cuenta (cualquier IP)", ()
     const app = buildApp(deps);
     const estados: number[] = [];
     for (let i = 0; i < 21; i++) {
-      estados.push((await app.request("/auth/login", jsonRequestInit({ email: "no-existe@ejemplo.mx", password: `x-${i}` }, desde(`198.51.100.${i + 1}`)))).status);
+      estados.push((await app.request("/auth/login", jsonRequestInit({ email: "no-existe@ejemplo.mx", password: claveFicticia(`x-${i}`) }, desde(`198.51.100.${i + 1}`)))).status);
     }
     expect(estados.slice(0, 20).every((s) => s === 401)).toBe(true);
     expect(estados[20]).toBe(429);
@@ -61,7 +66,7 @@ describe("POST /auth/login — contador de fallos por cuenta (cualquier IP)", ()
     const app = buildApp(deps);
     for (let ronda = 0; ronda < 3; ronda++) {
       for (let i = 0; i < 15; i++) {
-        expect((await app.request("/auth/login", jsonRequestInit({ email: ownerEmail, password: "incorrecta" }, desde(`192.0.2.${ronda * 20 + i + 1}`)))).status).toBe(401);
+        expect((await app.request("/auth/login", jsonRequestInit({ email: ownerEmail, password: claveFicticia("incorrecta") }, desde(`192.0.2.${ronda * 20 + i + 1}`)))).status).toBe(401);
       }
       expect((await app.request("/auth/login", jsonRequestInit({ email: ownerEmail, password: ownerPassword }, desde(`192.0.2.${ronda * 20 + 19}`)))).status).toBe(200);
     }
@@ -73,10 +78,10 @@ describe("rutas que canjean un token — freno por IP sola", () => {
     const { deps } = await buildTestDeps();
     const app = buildApp(deps);
     for (let i = 0; i < ACCEPT_INVITE_RATE_LIMIT.max; i++) {
-      const res = await app.request("/auth/accept-invite", jsonRequestInit({ token: `token-inventado-${i}`, fullName: "X", password: "correcto-caballo-batería" }, desde("203.0.113.9")));
+      const res = await app.request("/auth/accept-invite", jsonRequestInit({ token: `token-inventado-${i}`, fullName: "X", password: NUEVA }, desde("203.0.113.9")));
       expect(res.status, `intento ${i}`).toBe(400);
     }
-    const frenado = await app.request("/auth/accept-invite", jsonRequestInit({ token: "token-inventado-nuevo", fullName: "X", password: "correcto-caballo-batería" }, desde("203.0.113.9")));
+    const frenado = await app.request("/auth/accept-invite", jsonRequestInit({ token: "token-inventado-nuevo", fullName: "X", password: NUEVA }, desde("203.0.113.9")));
     expect(frenado.status).toBe(429);
   }, 60_000);
 
@@ -86,7 +91,7 @@ describe("rutas que canjean un token — freno por IP sola", () => {
     const app = buildApp(deps);
     const estados: number[] = [];
     for (let i = 0; i < 11; i++) {
-      estados.push((await app.request("/auth/password-reset/confirmar", jsonRequestInit({ token: `token-inventado-${i}`, newPassword: "clave-larga-nueva-123" }, desde("203.0.113.10")))).status);
+      estados.push((await app.request("/auth/password-reset/confirmar", jsonRequestInit({ token: `token-inventado-${i}`, newPassword: NUEVA }, desde("203.0.113.10")))).status);
     }
     expect(estados.slice(0, 10).every((s) => s === 400)).toBe(true);
     expect(estados[10]).toBe(429);
