@@ -612,7 +612,8 @@ class SesionCascadaV2 implements VozSesionLlamada {
       let vacios = 0;
       let forzadosEscalar = 0;
       let forzarCrear: string | undefined;
-      while (!cerradoPorServidor && vuelta <= this.o.vueltasToolMax) {
+      // `vigente()`: si el cliente interrumpio durante el cierre del servidor, no se abre una vuelta del modelo para un turno que ya no existe.
+      while (!cerradoPorServidor && vigente() && vuelta <= this.o.vueltasToolMax) {
         this.vueltaActual = vuelta;
         const segmentador = crearSegmentadorFrases(cfg.frase);
         const frasesRonda: string[] = [];
@@ -824,7 +825,8 @@ class SesionCascadaV2 implements VozSesionLlamada {
 
   /**
    * Palanca 1. Resumen del servidor que procede decir tras esta respuesta del modelo, o null (camino de siempre: otra vuelta del modelo). Procede solo si:
-   *  - la ULTIMA cotizacion de la respuesta tuvo exito y trajo `resumen_hablado` (el servidor no lo manda sin forma de pago ni con avisos que pidan criterio), con huella y total;
+   *  - la cotizacion de la respuesta (una sola) tuvo exito y trajo `resumen_hablado` (el servidor no lo manda sin forma de pago ni con avisos que pidan criterio), con huella y total,
+   *    y el cliente aun NO oyo ese resumen;
    *  - ese texto contiene el total cotizado (lo que la compuerta «total oido» exige; si no, lee el modelo);
    *  - nada mas en la respuesta necesita al modelo: las demas herramientas son lecturas declaradas (`herramientasEnParalelo`) sin error, o un confirmar / crear que NO corrio
    *    con exito (el servidor o la compuerta lo rechazo: el cliente aun no oye el resumen). Una escalacion, un error o un pedido creado dejan hablar al modelo.
@@ -836,6 +838,8 @@ class SesionCascadaV2 implements VozSesionLlamada {
     const texto = e.resumenServidor ?? null;
     const total = e.totalCotizado ?? null;
     if (texto === null || total === null || (e.huellaCotizada ?? null) === null || (e.forzarSiguiente ?? null) !== null || this.cierreListo()) return null;
+    // El cliente YA oyo este mismo resumen (el modelo re-cotizo el mismo carrito, tipicamente en el turno del «si»): no se relee; el modelo sigue (confirmar y crear).
+    if ((e.huellaOida ?? null) !== null && e.huellaOida === e.huellaCotizada) return null;
     let ultimaCotizacion = -1;
     resultados.forEach((r, i) => {
       if (r.llamada.nombre === regla.cotizar) ultimaCotizacion = i;
