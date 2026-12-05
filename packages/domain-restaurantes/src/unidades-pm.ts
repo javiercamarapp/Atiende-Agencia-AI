@@ -297,6 +297,91 @@ export function piezasEsperadasDeGringaOMestiza(ultimoMensaje: string, nombrePro
   return elegida ? elegida.cantidad * PIEZAS_POR_ORDEN_GRINGA_MESTIZA : null;
 }
 
+// ── Cerebro v2: los demas platillos que el menu vende por orden («tres suizos de bistec», «una quesadilla de rajas», «un alambre suizo de costilla») ──────────────
+// El cliente los pide por platillo, igual que las gringas y mestizas. El agente preguntaba «¿se refiere a dos órdenes?» o decía «solo se venden en órdenes de 5, no puedo
+// anotar dos sueltos», y el cliente bajaba la cantidad o quitaba el platillo. Con cerebro v2: si la cantidad dicha NO puede ser piezas (no es multiplo de la orden), N
+// platillos son N ordenes, sin preguntar. Un multiplo exacto («5 suizos») sigue siendo ambiguo (regla R22 de abajo) y con tacos/piezas/«ordenes» explicitos no se supone nada.
+
+interface FamiliaPlatilloPorOrden {
+  /** Como lo nombra el cliente (regex sobre texto sin acentos y en minusculas). */
+  readonly patron: string;
+  readonly piezasPorOrden: number;
+  /** Como se llaman las piezas de la orden al decirsela al cliente. */
+  readonly pieza: string;
+}
+// Datos del menu vigente (la descripcion de cada producto: «Orden de 5 tacos», «Orden de 3 quesadillas»); el requested_quantity real lo fija el pack_size del catalogo.
+const PLATILLOS_POR_ORDEN: readonly FamiliaPlatilloPorOrden[] = [
+  { patron: "alambres?(?:\\s+suizos?)?", piezasPorOrden: 5, pieza: "tacos" },
+  { patron: "suizos?", piezasPorOrden: 5, pieza: "tacos" },
+  { patron: "quesadillas?", piezasPorOrden: 3, pieza: "quesadillas" },
+  { patron: "papadzul(?:es)?", piezasPorOrden: 5, pieza: "piezas" },
+  { patron: "codzitos?", piezasPorOrden: 4, pieza: "piezas" },
+];
+const FAMILIAS_PLATILLO = "alambres?|suizos?|quesadillas?|papadzul(?:es)?|codzitos?";
+/** El cliente habla de piezas o tacos de estos platillos, de sueltos, o ya dijo «orden(es)»: no se supone nada. */
+const UNIDAD_EXPLICITA_PLATILLO = new RegExp(`\\b(?:piezas?|pzas?|tacos?)\\s+(?:de\\s+)?(?:${FAMILIAS_PLATILLO})\\b|\\b(?:${FAMILIAS_PLATILLO})\\b[^.,;]*\\b(?:piezas?|pzas?|suelt[oa]s?)\\b|\\bordenes?\\s+de\\s+(?:${FAMILIAS_PLATILLO})\\b`);
+
+export interface PlatilloPorOrdenPedido {
+  readonly cantidad: number;
+  /** «suizos de bistec», «alambre suizo de costilla» (sin acentos). */
+  readonly producto: string;
+  readonly piezasPorOrden: number;
+  readonly pieza: string;
+}
+
+/** Pura: platillos por orden que el cliente cuenta por platillo y cuya cantidad no puede ser piezas. Vacio si habla de piezas/tacos/sueltos o dice «ordenes». */
+export function platillosPorOrdenPedidos(texto: string): PlatilloPorOrdenPedido[] {
+  const t = sinAcentos(texto).toLowerCase();
+  if (UNIDAD_EXPLICITA_PLATILLO.test(t)) return [];
+  const out: PlatilloPorOrdenPedido[] = [];
+  for (const f of PLATILLOS_POR_ORDEN) {
+    for (const m of t.matchAll(new RegExp(`\\b(${NUM})\\s+(${f.patron})\\b(?:\\s+(?:de|al)\\s+([a-z]+(?:[ -]chuc|\\s+poblano)?))?`, "g"))) {
+      if (CONTEXTO_QUE_NO_PIDE.test(prefijoDeLaClausula(t, m.index ?? 0))) continue;
+      const cantidad = /^\d+$/.test(m[1]!) ? parseInt(m[1]!, 10) : NUMEROS[m[1]!];
+      if (!cantidad || cantidad % f.piezasPorOrden === 0) continue;
+      const producto = `${m[2]!.replace(/\s+/g, " ")}${m[3] ? ` de ${m[3]}` : ""}`;
+      if (!out.some((o) => o.producto === producto && o.cantidad === cantidad)) out.push({ cantidad, producto, piezasPorOrden: f.piezasPorOrden, pieza: f.pieza });
+    }
+  }
+  return out;
+}
+
+/** Bloque de sistema del turno (solo cerebro v2): cada platillo por orden contado es una orden; dice el requested_quantity. Vacio si el cliente no conto ninguno. */
+export function bloquePlatillosComoOrdenes(mensajes: readonly string[]): string {
+  const pedidos = mensajes.flatMap((m) => platillosPorOrdenPedidos(m));
+  if (pedidos.length === 0) return "";
+  const lineas = pedidos.map((p) => {
+    const singular = p.producto.replace(/^(alambre|suizo|quesadilla|codzito)s\b/, "$1").replace(/^alambre suizos\b/, "alambre suizo");
+    const ordenes = `${p.cantidad} ${p.cantidad === 1 ? "orden" : "órdenes"} de ${singular} (${p.piezasPorOrden} ${p.pieza}${p.cantidad === 1 ? "" : " cada una"})`;
+    return `- ${p.cantidad} ${p.producto} = ${ordenes}: requested_quantity ${p.cantidad * p.piezasPorOrden}. Al cliente dígale «${ordenes}».`;
+  });
+  return [
+    "REGLA DEL SERVIDOR PARA ESTE TURNO (platillos que se venden por orden):",
+    ...lineas,
+    "Cada platillo de estos que nombra el cliente es UNA orden al precio de la orden (si buscar_producto trae otro pack_size, requested_quantity es órdenes × ese pack_size). NO pregunte si son piezas u órdenes ni diga que no se venden sueltos: cotícelos así y dígalos como órdenes con lo que traen. Nunca le diga al cliente el número de requested_quantity. Solo si el cliente habla explícitamente de tacos o piezas sueltas, aclare.",
+  ].join("\n");
+}
+
+/**
+ * Pura (cerebro v2): si el ULTIMO mensaje del cliente cuenta `nombreProducto` (alambre, alambre suizo, suizo, quesadilla, papadzules, codzitos) por platillo y la cantidad no
+ * puede ser piezas, el requested_quantity correcto (N ordenes x `piezasPorOrden` del catalogo); `null` si no aplica (otro producto, otro relleno, piezas/tacos explicitos,
+ * multiplo exacto o el cliente no lo conto en ese mensaje).
+ */
+export function piezasEsperadasDePlatilloPorOrden(ultimoMensaje: string, nombreProducto: string, piezasPorOrden: number | null): number | null {
+  if (piezasPorOrden === null || !Number.isInteger(piezasPorOrden) || piezasPorOrden <= 1) return null;
+  const nombre = sinAcentos(nombreProducto).toLowerCase();
+  const cabeza = nombre.match(/^(alambres?\s+suizos?|alambres?|suizos?|quesadillas?|papadzul(?:es)?|codzitos?)\b/)?.[1];
+  if (!cabeza) return null;
+  const clase = (producto: string): string => (/^alambres?\s+suizo/.test(producto) ? "alambre suizo" : (producto.match(/^[a-z]{4}/)?.[0] ?? ""));
+  const relleno = nombre.slice(cabeza.length).replace(/^\s+(?:de\s+)?/, "").split(/[\s-]+/)[0] ?? "";
+  const pedidos = platillosPorOrdenPedidos(ultimoMensaje).filter((p) => clase(p.producto) === clase(nombre));
+  // Con relleno dicho («suizos de bistec») debe ser el de este producto; sin relleno («dos suizos») basta que sea el unico de su clase.
+  const casa = pedidos.filter((p) => relleno !== "" && p.producto.includes(` de ${relleno}`));
+  const elegido = casa.length === 1 ? casa[0] : pedidos.length === 1 && !pedidos[0]!.producto.includes(" de ") ? pedidos[0] : undefined;
+  if (!elegido || elegido.cantidad % piezasPorOrden === 0) return null;
+  return elegido.cantidad * piezasPorOrden;
+}
+
 // ── R22 (T7-074): «2 mestizas» (sin decir «ordenes» ni «piezas») no puede cotizarse como 2 ORDENES (4 piezas) ──────────────────────────────────────────────────────
 /**
  * Pura. El cliente dijo un numero N pegado al producto («2 mestizas», «dos gringas de pastor») SIN «orden(es)» ni «pieza(s)» delante, y la cotizacion trae `piezasCotizadas` = N * piezasPorOrden
