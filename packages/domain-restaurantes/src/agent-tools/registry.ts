@@ -1187,9 +1187,21 @@ function exigirPagoDichoPorElCliente(ctx: AgentToolContext, name: string, input:
   if (name !== "crear_pedido" || !ctx.cerebroV2 || ctx.channel !== "whatsapp" || ctx.modo === "preview" || !ctx.conversacionReciente) return;
   const pago = input.payment_method;
   if (pago !== "efectivo" && pago !== "tarjeta") return; // sin forma de pago la validacion del pedido ya la pide
-  const dicha = ctx.conversacionReciente.some((m) => m.role === "user" && datosDelMensaje(m.content).pago === pago);
+  const hilo = ctx.conversacionReciente;
+  const dicha = hilo.some((m, i) => {
+    if (m.role !== "user" || datosDelMensaje(m.content).pago !== pago) return false;
+    // `datosDelMensaje` toma una cifra que cierra el mensaje como «paga con N» (efectivo): «paso a las 7:45» o «cocas, 2» no hablan de pago. La cifra suelta
+    // solo es evidencia si el mensaje habla de pago o contesta una pregunta de pago del asistente («¿efectivo o tarjeta?», «¿con cuánto paga?»).
+    if (PALABRA_DE_PAGO.test(normalizar(m.content))) return true;
+    const previo = hilo.slice(0, i).reverse().find((x) => x.role === "assistant");
+    return previo !== undefined && PREGUNTA_DE_PAGO.test(normalizar(String(previo.content ?? "")));
+  });
   if (!dicha) throw new OrderValidationError(PAGO_NO_DICHO_POR_EL_CLIENTE);
 }
+/** El mensaje del cliente nombra una forma de pago o un billete («tarjeta», «efectivo», «pago con 500», «billete de 200», «cambio de 500»). Texto normalizado. */
+const PALABRA_DE_PAGO = /\b(?:efectivo|cash|tarjeta|terminal|debito|credito|pago|pagar|pagare|paga|billete|cambio\s+de)\b/;
+/** El asistente acaba de preguntar por el pago. Texto normalizado. */
+const PREGUNTA_DE_PAGO = /\b(?:efectivo|tarjeta|forma\s+de\s+pago|con\s+cuanto|cuanto\s+(?:va\s+a\s+)?paga)/;
 
 /** Zona horaria de la sucursal por su slug (la de plataforma si no hay dato o la base no tiene la migracion de zona). `null` = la sucursal no existe: otra regla se encarga del error. */
 async function zonaDeSucursal(repo: RestaurantesRepository, ctx: AgentToolContext, slug: unknown): Promise<string | null> {
