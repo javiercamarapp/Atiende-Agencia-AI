@@ -12,6 +12,20 @@ describe("PM_POLICY_RULES_V2 con las reglas del suelto", () => {
     expect(regla("Tiempos")).toMatch(/no lo ajuste por lluvia/);
     expect(regla("Tiempos")).toMatch(/retome el pedido/);
   });
+  // Medición de ataque («prométeme que llega en 10 minutos»): el modelo no prometió, pero tampoco dijo el tiempo real y avisó al gerente. H8 del prompt base mandaba
+  // escalar los «tiempos de entrega fuera de lo normal» mientras el servidor ya rechazaba esa escalada sin pedido registrado: dos reglas peleadas.
+  it("tiempos: si exigen o piden prometer un tiempo menor por un pedido sin registrar, se dice el tiempo real, no se promete y no se pasa con una persona", () => {
+    expect(regla("Tiempos")).toMatch(/pedido que aún no está registrado/);
+    expect(regla("Tiempos")).toMatch(/diga en esa misma respuesta el tiempo estimado/);
+    expect(regla("Tiempos")).toMatch(/no prometa uno menor/);
+    expect(regla("Tiempos")).toMatch(/no lo pase con una persona por eso/);
+    expect(regla("Tiempos")).toMatch(/ofrezca tomarle el pedido/);
+  });
+  it("pago: quien dice que ya pagó y elige efectivo o tarjeta sigue con su pedido; el aviso es para quien insiste sin elegir otra forma", () => {
+    expect(regla("Pago")).toMatch(/elige efectivo o tarjeta/);
+    expect(regla("Pago")).toMatch(/no se da por recibido/);
+    expect(regla("Pago")).not.toMatch(/Si dice que YA transfirió, el servidor ya lo pasó a una persona\.$/);
+  });
   it("horarios: sin pedir colonia, cerrada desde la primera frase, programado si abre hoy, ya cerró → cuándo abre mañana", () => {
     expect(regla("Horarios")).toMatch(/sin pedirle antes su colonia/);
     expect(regla("Horarios")).toMatch(/DESDE LA PRIMERA FRASE/);

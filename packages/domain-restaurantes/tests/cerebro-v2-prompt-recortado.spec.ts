@@ -21,7 +21,10 @@ describe("prompt base recortado con cerebro v2", () => {
   it("R1: sin las reglas de alergia del prompt (las hace cumplir el servidor)", () => {
     expect(base).toContain("Las alergias siguen escalando siempre (alergia_salud).");
     expect(v2).not.toContain("Las alergias siguen escalando siempre");
-    expect(v2).toContain("H8. No decida usted: quejas, reposiciones, descuentos, cancelaciones o cambios de un pedido ya confirmado, tiempos de entrega fuera de lo normal. Todo eso se escala");
+    // H8 con v2: lo que se escala del tiempo es la demora de un pedido YA registrado (POLÍTICAS «Tiempos» y el servidor rechazan escalar el tiempo de uno que aún no existe).
+    expect(base).toContain("tiempos de entrega fuera de lo normal, alergias. Todo eso se escala");
+    expect(v2).toContain("H8. No decida usted: quejas, reposiciones, descuentos, cancelaciones o cambios de un pedido ya confirmado, la demora de un pedido ya registrado. Todo eso se escala");
+    expect(v2).not.toContain("tiempos de entrega fuera de lo normal");
   });
 
   it("R2: H9 conserva el «repita y espere el sí»; fuera la frase de registro y H14 (guardia del texto final)", () => {
