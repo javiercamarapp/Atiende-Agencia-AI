@@ -3221,7 +3221,8 @@ export function municipioFueraDeCoberturaPm(colonia: string): { readonly lat: nu
  * «cordemex»), y el trozo entero si no tiene numeros («Itzimná»). Sin el texto original completo; a lo mas 4. [] si el texto es un solo trozo sin nada que quitar. Pura.
  */
 export function candidatosDeColonia(texto: string): string[] {
-  const trozos = String(texto ?? "").split(/[,;\n]+/).map((t) => t.trim()).filter(Boolean);
+  // El punto y seguido también separa («Cordemex. Es casa blanca…»); el de una abreviatura («col. Cordemex») deja «col» y «Cordemex», que es justo la colonia.
+  const trozos = String(texto ?? "").split(/[,;\n]+|\.\s+/).map((t) => t.trim().replace(/[.]+$/, "")).filter(Boolean);
   const salida: string[] = [];
   const candidata = (palabras: readonly string[]): void => {
     let corte = -1;
