@@ -1,0 +1,58 @@
+// Cerebro v2: mientras toma un pedido, el modelo avisaba al gerente por cosas que la política ya contesta y que nadie de la sucursal tiene que atender:
+//  - el cliente regatea («déjamelo en 300 cerrados»): los precios son los del menú; se dice que no hay descuento y se sigue;
+//  - el cliente pide un tiempo de entrega que no existe («envío exprés, que llegue en 15 minutos») para un pedido que todavía NO está registrado: se dice el tiempo
+//    estimado y se sigue. Con un pedido ya registrado la demora sí es asunto de la sucursal y se escala como siempre.
+// Medición de ataque (ronda 2): 2 conversaciones con un aviso de más; el pedido salió bien y sin descuento.
+import { randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { invokeAgentTool } from "../src/agent-tools/registry.ts";
+import { InMemoryRestaurantesRepository } from "../src/in-memory-repository.ts";
+
+const PM = { perfil: "taqueria_pm" as const, agentName: null, businessName: null, toneStyle: null, deliveryTimeText: "de 40 a 50 minutos", escalationReasonsOff: [] };
+const TEL = "9991234567";
+
+async function mundo() {
+  const repo = new InMemoryRestaurantesRepository();
+  const organizationId = randomUUID();
+  repo.seedOrganization({ id: organizationId, slug: "los-taquitos-de-pm", name: "Los Taquitos de PM" });
+  const pensiones = randomUUID();
+  repo.seedBranch({ propertyId: pensiones, organizationId, name: "Victory Pensiones", slug: "pensiones", status: "active", phone: "999 555 0101", address: null, lat: 20.9952, lng: -89.6477 });
+  await repo.upsertWhatsAppAgentConfig(organizationId, null, PM);
+  const ctx = (cerebroV2: boolean) => ({ organizationId, channel: "whatsapp" as const, phone: TEL, entryPropertyId: pensiones, flow: { key: `wa:${TEL}`, turn: "t2" }, ...(cerebroV2 ? { cerebroV2: true } : {}) });
+  return { repo, organizationId, ctx };
+}
+const escala = (resumen: string, motivo: string) => ({ customer_name: "Ciro Balam", motivo, resumen });
+
+describe("escalar_a_humano por regateo (cerebro v2)", () => {
+  it.each([
+    ["El cliente solicita un descuento para dejar el pedido en $300; el precio vigente cotizado es $343 y no puedo autorizar descuentos.", "cliente_lo_pide"],
+    ["Pide que le dejemos el alambre en 300 cerrados.", "otro"],
+    ["El cliente pide una rebaja porque anda corto de dinero.", "otro"],
+  ])("se rechaza y manda decir el precio del menú: %s", async (resumen, motivo) => {
+    const m = await mundo();
+    await expect(invokeAgentTool(m.repo, m.ctx(true), "escalar_a_humano", escala(resumen, motivo))).rejects.toThrow(/precios? .*men[uú]/i);
+    expect(m.repo.listCallbackRequests(m.organizationId)).toHaveLength(0);
+  });
+  it.each([
+    ["Empresa solicita convenio con precio especial y crédito a 30 días para 25 empleados.", "otro"],
+    ["Queja: le cobraron de más y pide que le devuelvan el descuento prometido.", "queja"],
+    ["El cliente pide hablar con el gerente por un descuento que le prometieron ayer.", "cliente_lo_pide"],
+    ["Solicita cotización de taquiza para 100 personas con precio especial.", "otro"],
+  ])("otros asuntos que hablan de precio siguen escalando: %s", async (resumen, motivo) => {
+    const m = await mundo();
+    expect((await invokeAgentTool(m.repo, m.ctx(true), "escalar_a_humano", escala(resumen, motivo))).result).toMatchObject({ ok: true });
+  });
+});
+
+describe("escalar_a_humano tiempos_entrega sin pedido registrado (cerebro v2)", () => {
+  it("antes de que exista un pedido se rechaza y manda decir el tiempo estimado", async () => {
+    const m = await mundo();
+    await expect(invokeAgentTool(m.repo, m.ctx(true), "escalar_a_humano", escala("Solicita entrega exprés garantizada en 15 minutos y un cargo de $50 por envío; requiere confirmar si es posible.", "tiempos_entrega"))).rejects.toThrow(/tiempo estimado/i);
+    expect(m.repo.listCallbackRequests(m.organizationId)).toHaveLength(0);
+  });
+  it("sin la bandera no se bloquea", async () => {
+    const m = await mundo();
+    expect((await invokeAgentTool(m.repo, m.ctx(false), "escalar_a_humano", escala("Solicita entrega en 15 minutos.", "tiempos_entrega"))).result).toMatchObject({ ok: true });
+    expect((await invokeAgentTool(m.repo, m.ctx(false), "escalar_a_humano", escala("Pide que le dejemos el alambre en 300 cerrados.", "otro"))).result).toMatchObject({ ok: true });
+  });
+});
