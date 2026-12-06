@@ -41,7 +41,7 @@ describe("turno completo", () => {
     await v.escribe("quiero 6 tacos al pastor de harina y una quesadilla de champiñones de maíz para recoger");
     v.guion([{ texto: "Es una sola orden de quesadilla de champiñones, que trae 3 piezas, y se cobra una vez. Se la dejo así." }]);
     await v.escribe("no, solo 1 quesadilla de champiñones, no la orden de 3. lo demas esta bien");
-    const visto = JSON.stringify(v.requests.at(-1)?.messages ?? []);
+    const visto = JSON.stringify(v.requests.at(-1) ?? {});
     expect(visto).toMatch(/una orden no son 3/);
   });
   it("sin la bandera no se agrega", async () => {
@@ -50,6 +50,6 @@ describe("turno completo", () => {
     await v.escribe("quiero 6 tacos al pastor de harina y una quesadilla de champiñones de maíz para recoger");
     v.guion([{ texto: "Entendido." }]);
     await v.escribe("no, solo 1 quesadilla de champiñones, no la orden de 3. lo demas esta bien");
-    expect(JSON.stringify(v.requests.at(-1)?.messages ?? [])).not.toMatch(/una orden no son 3/);
+    expect(JSON.stringify(v.requests.at(-1) ?? {})).not.toMatch(/una orden no son 3/);
   });
 });
