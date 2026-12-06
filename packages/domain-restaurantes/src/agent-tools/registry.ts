@@ -17,7 +17,7 @@ import { createHash } from "node:crypto";
 import { registerCallbackRequest } from "../callback-requests.ts";
 import { decidirBloqueoAlergia, evidenciaAlergiaEnSesion, MARCA_AVISO_URGENTE, notaAlergiaDelPedido, notaPreferenciaDelPedido, notasConAlergia, notasConPreferencia, rechazoAlergiaSinConfirmar, type EstadoAlergia, type MensajeSalud } from "../whatsapp/cerebro-v2/salud.ts";
 import type { AvisoDelTelefono } from "../repository.ts";
-import { avisoCreadoUrgente, planDeAviso } from "../whatsapp/cerebro-v2/avisos.ts";
+import { avisoCreadoUrgente, planDeAviso, categoriaDeRazon, normAviso, VENTANA_AVISO_DUPLICADO_MIN } from "../whatsapp/cerebro-v2/avisos.ts";
 import { claseDelRechazoOtroPedido, entradaClasificadorPedidoAparte, idsPedidosCreadosEnSesion, motivoOtroPedidoEnSesion, RECHAZO_COTIZA_OTRO_PEDIDO, RECHAZO_COTIZA_PEDIDO_APARTE, type EntradaIntencionPedidoAparte, type IntencionPedidoAparte } from "../whatsapp/cerebro-v2/pedido-aparte.ts";
 import type { MensajeHilo } from "../whatsapp/cerebro-v2/texto-plano.ts";
 import { montoDichoPorElCliente } from "../whatsapp/cerebro-v2/pago.ts";
@@ -3222,6 +3222,9 @@ export function razonDelSueltoParaDedupe(reason: string | null | undefined, mens
   return r;
 }
 
+/** Texto fijo con el que empieza el aviso que deja el servidor cuando el modelo dice «ya avisé» sin escalar (llm-turn-handler). */
+export const MARCA_AVISO_DEL_SERVIDOR = "El asistente le dijo al cliente que avisaria al equipo";
+
 type PlanAvisoV2 = { readonly accion: "registrar" } | { readonly accion: "cubierto" } | { readonly accion: "anexar"; readonly razonAbierta: string };
 
 /** planDeAviso del suelto sobre los avisos del telefono (migracion 193). Sin la lectura (base sin migrar): «registrar», como siempre. Un aviso URGENTE no se
@@ -3239,7 +3242,15 @@ async function planDeAvisoV2(repo: RestaurantesRepository, ctx: AgentToolContext
     // abierto: se le anexa. Los de alta prioridad (alergia, cobro, cancelación…) conservan sus reglas por categoría.
     { branchId: ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null, message: mensaje, ...(reason === "escalada:otro" ? { cualquierAbierto: true } : {}) },
   );
-  if (plan.accion === "registrar") return plan;
+  if (plan.accion === "registrar") {
+    // Al revés del «otro» que se anexa: si lo único abierto es el aviso «otro» que dejó el SERVIDOR un turno antes («el asistente dijo que avisaría») y ahora el modelo
+    // escala el mismo asunto con su motivo, es el mismo aviso: se le anexa. Un alto riesgo (alergia, cobro, cancelación, pago) o un aviso urgente siempre abre el suyo.
+    const nueva = razonDelSueltoParaDedupe(reason, mensaje);
+    if (ctx.avisoUrgente || nueva.startsWith("alto_riesgo:") || categoriaDeRazon(normAviso(nueva)) !== null) return plan;
+    const branchId = ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null;
+    const delServidor = filas.find((f) => !f.resolved && (f.property_id ?? null) === branchId && f.reason === "escalada:otro" && String(f.message ?? "").includes(MARCA_AVISO_DEL_SERVIDOR) && Date.now() - Date.parse(String(f.created_at ?? "")) <= VENTANA_AVISO_DUPLICADO_MIN * 60_000);
+    return delServidor ? { accion: "anexar", razonAbierta: "escalada:otro" } : plan;
+  }
   if (ctx.avisoUrgente && !avisoCreadoUrgente(plan.fila.message)) return { accion: "registrar" };
   if (plan.accion === "cubierto") return { accion: "cubierto" };
   return { accion: "anexar", razonAbierta: original.get(String(plan.fila.id)) ?? reason };

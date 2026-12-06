@@ -37,7 +37,7 @@ import type { AutopilotoTurnoHooks } from "./autopiloto-turno.ts";
 import type { AgregadosHook } from "../agregados/tipos.ts";
 import { asistentePidioConfirmarResumen, bloqueCotizacionVigente, QUOTE_TTL_MS, resumenMostradoEnHistorial } from "../agent-tools/order-flow.ts";
 import { cierreMaquinaActiva, clasificarRespuestaCierre, componerRespuestaConResumen, corregirHoraDeRecogidaEnRespuesta, datosDeCierreDeContexto, estadoDeCierre, pagoConVistoBuenoAlResumen, type DatosDeCierre } from "../agent-tools/cierre-maquina.ts";
-import { INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO, MENSAJE_PEDIDO_GRANDE_PENDIENTE, executeAgentToolSafely, toolDefinitionsForChannel } from "../agent-tools/registry.ts";
+import { INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO, MARCA_AVISO_DEL_SERVIDOR, MENSAJE_PEDIDO_GRANDE_PENDIENTE, executeAgentToolSafely, toolDefinitionsForChannel } from "../agent-tools/registry.ts";
 import { armarBloquePedidoParaAviso } from "../aviso-pedido-gerente.ts";
 import type { AgentToolOutcome } from "../agent-tools/registry.ts";
 import { planCierreDeterminista } from "../agent-tools/cierre-determinista.ts";
@@ -1544,7 +1544,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
               {
                 customer_name: nombre,
                 motivo: motivoAvisoHonesto,
-                resumen: `${motivoAvisoHonesto === "pedido_grande" ? `Pedido grande cotizado por $${lastQuoteTotal}: requiere confirmacion de la sucursal. ` : ""}El asistente le dijo al cliente que avisaria al equipo; se deja el aviso para que alguien lo revise. Ultimo mensaje del cliente: ${(ultimo?.content ?? "").slice(0, 400)}`,
+                resumen: `${motivoAvisoHonesto === "pedido_grande" ? `Pedido grande cotizado por $${lastQuoteTotal}: requiere confirmacion de la sucursal. ` : ""}${MARCA_AVISO_DEL_SERVIDOR}; se deja el aviso para que alguien lo revise. Ultimo mensaje del cliente: ${(ultimo?.content ?? "").slice(0, 400)}`,
               },
             );
             if (isToolErrorResult(aviso.result)) respuesta = quitarAfirmacionDeAviso(respuesta);
