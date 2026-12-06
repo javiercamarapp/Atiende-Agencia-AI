@@ -5,7 +5,8 @@
 import type { HighRiskIntent } from "../guards.ts";
 import type { MotivoEscalacion } from "../../agent-tools/registry.ts";
 import { decidirSalud } from "./salud.ts";
-import { TRANSFERENCIA_REALIZADA_REPLY, esTransferenciaRealizada } from "./pago.ts";
+import { PATRON_TRANSFERENCIA_REALIZADA, TRANSFERENCIA_REALIZADA_REPLY, esTransferenciaRealizada } from "./pago.ts";
+import { formaDePagoNombrada, normalizar } from "../../agent-tools/cierre-maquina.ts";
 import { RAZON_CANCELACION, decidirCancelacion, respuestaConPreguntaAlFinal } from "./cancelacion.ts";
 import type { DecisionCancelacion } from "./cancelacion.ts";
 import { declaraAlergia, esCortesiaSola, MARCA_AVISO_URGENTE, riesgosDeSalud } from "./salud.ts";
@@ -75,6 +76,27 @@ function avisoDeCancelacion(op: { readonly operacion: string; readonly motivo: s
   return { motivo: "cancelacion_modificacion", resumen: `${etiqueta} ${op.encabezado ? `${op.encabezado} ` : ""}${op.mensaje}`.slice(0, TOPE_RESUMEN), urgente: false };
 }
 
+/** Nota al modelo cuando el cliente dice que ya pagó por un medio que no se acepta y, en el mismo turno, nombra efectivo o tarjeta. */
+export const BLOQUE_PAGO_PREVIO_CON_OTRA_FORMA =
+  "PAGO PREVIO QUE NO APLICA: el cliente dice que ya pagó por un medio que este restaurante no acepta (app, transferencia o depósito) y en este mismo turno nombra efectivo o tarjeta. " +
+  "Ese pago no se da por recibido ni se descuenta del total. Si el cliente ELIGE pagar este pedido en efectivo o con tarjeta al recibirlo, tome esa forma de pago y siga con el pedido como siempre " +
+  "(si es efectivo y ya dijo con cuánto paga, úselo), aclarando en una frase que el pago que menciona no se aplica a este pedido; no lo pase con una persona por eso. " +
+  "Solo si NO acepta pagar en efectivo o con tarjeta e insiste en que ya pagó, use escalar_a_humano con motivo transferencia para que una persona revise ese pago.";
+
+const PATRON_TRANSFERENCIA_REALIZADA_G = new RegExp(PATRON_TRANSFERENCIA_REALIZADA.source, PATRON_TRANSFERENCIA_REALIZADA.flags.includes("g") ? PATRON_TRANSFERENCIA_REALIZADA.flags : `${PATRON_TRANSFERENCIA_REALIZADA.flags}g`);
+
+/**
+ * ¿El turno, además de decir que ya pagó, ELIGE una forma de pago que sí se acepta? Se mira lo que queda del turno desde la primera declaración del pago previo,
+ * sin la declaración misma («ya pagué con transferencia» no elige nada): si ahí el cliente nombra UNA forma (efectivo o tarjeta; la que descarta —«no voy a pagar en
+ * efectivo»— no cuenta, con el mismo detector que usa crear_pedido), el pedido sigue con esa forma y el modelo lleva la nota. Pura.
+ */
+export function eligeOtraFormaDePago(textos: readonly string[]): boolean {
+  const desde = textos.findIndex((t) => esTransferenciaRealizada(t));
+  if (desde < 0) return false;
+  const resto = textos.slice(desde).map((t) => t.replace(PATRON_TRANSFERENCIA_REALIZADA_G, " ")).join(". ");
+  return formaDePagoNombrada(normalizar(resto)) !== undefined;
+}
+
 export function decidirAntesDelModelo(pendientes: readonly string[], ctx: ContextoAntesDelModelo): DecisionAntesDelModelo {
   const textos = pendientes.map((t) => String(t ?? "")).filter((t) => t.trim() !== "");
   const avisos: AvisoAntesDelModelo[] = [];
@@ -97,7 +119,10 @@ export function decidirAntesDelModelo(pendientes: readonly string[], ctx: Contex
   }
 
   // Transferencia YA realizada (R75-5 / R76-7 / R77-3): hay dinero movido que una persona revisa; la peticion en futuro la contesta el modelo.
-  const transferencia = textos.filter((t) => esTransferenciaRealizada(t));
+  // Si en el mismo turno el cliente elige efectivo o tarjeta, no hay nada que una persona tenga que revisar para tomar el pedido: sigue el modelo con la nota (el
+  // pago previo no se da por recibido). El aviso queda para quien insiste en que ya pagó sin elegir otra forma.
+  const pagoPrevioConOtraForma = eligeOtraFormaDePago(textos);
+  const transferencia = pagoPrevioConOtraForma ? [] : textos.filter((t) => esTransferenciaRealizada(t));
   if (transferencia.length > 0) avisos.push({ motivo: "transferencia", resumen: `El cliente dice que ya pago por transferencia: «${transferencia.join(" / ")}»`.slice(0, TOPE_RESUMEN), urgente: false });
 
   const sustituye = ctx.mensajes ? SUSTITUYE_CON_CANCELACION : SUSTITUYE_SIEMPRE;
@@ -129,7 +154,7 @@ export function decidirAntesDelModelo(pendientes: readonly string[], ctx: Contex
     const a = avisoDeCancelacion(op);
     if (a) avisos.push(a);
   }
-  const bloques = [salud.tipo !== null ? (salud.bloquePrompt ?? null) : null, cancelacionActiva ? cancelacion.nota : null].filter((b): b is string => typeof b === "string" && b !== "");
+  const bloques = [salud.tipo !== null ? (salud.bloquePrompt ?? null) : null, cancelacionActiva ? cancelacion.nota : null, pagoPrevioConOtraForma ? BLOQUE_PAGO_PREVIO_CON_OTRA_FORMA : null].filter((b): b is string => typeof b === "string" && b !== "");
   if (cancelacionActiva && !cancelacion.alModelo && cancelacion.respuesta) {
     const fija = salud.tipo !== null && salud.respuesta ? `${salud.respuesta}\n\n${cancelacion.respuesta}` : cancelacion.respuesta;
     // Solo la cancelacion confirmada cede la conversacion a una persona; la posible baja pregunta y el agente sigue.
