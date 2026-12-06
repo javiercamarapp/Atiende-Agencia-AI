@@ -938,21 +938,46 @@ export const INSTRUCCION_REGATEO_SIN_ESCALAR =
   "No escale por un descuento o una rebaja: los precios son los del menú y no hay descuentos por este medio. Dígaselo al cliente con amabilidad, con el total real, y siga con el pedido si lo quiere así; no diga que avisó ni que consultará al gerente. Escale solo si hay otro asunto (una queja, un cobro de más, un convenio de empresa o evento, o el cliente pide hablar con una persona).";
 export const INSTRUCCION_TIEMPO_SIN_PEDIDO_SIN_ESCALAR =
   "No escale por el tiempo de entrega de un pedido que todavía no está registrado: no hay envío exprés ni se promete un tiempo menor. Diga el tiempo estimado que dan las herramientas y siga con el pedido; no diga que avisó a nadie. La demora de un pedido YA registrado sí se escala.";
+/** Cómo se le manda decir el tiempo: con el dato de la sucursal del chat cuando el servidor lo tiene (el modelo lo omitía aunque ya lo había consultado). */
+function tiempoEstimadoParaDecir(tiempo: string | null): string {
+  return tiempo
+    ? `el tiempo estimado real de esta sucursal es «${tiempo}» (si el domicilio lo entrega otra sucursal, el que dio buscar_sucursal_cercana): dígaselo tal cual`
+    : "diga el tiempo estimado que dan las herramientas (buscar_sucursal_cercana o consultar_sucursal)";
+}
+/** El rechazo de `tiempos_entrega` sin pedido, con el tiempo real cuando se conoce. Pura. */
+export function instruccionTiempoSinPedido(tiempo: string | null): string {
+  if (!tiempo) return INSTRUCCION_TIEMPO_SIN_PEDIDO_SIN_ESCALAR;
+  return `No escale por el tiempo de entrega de un pedido que todavía no está registrado: no hay envío exprés ni se promete un tiempo menor. En este mismo mensaje, ${tiempoEstimadoParaDecir(tiempo)}, y siga con el pedido; no diga que avisó a nadie. La demora de un pedido YA registrado sí se escala.`;
+}
+/** El rechazo de `urgencia` sin pedido: la prisa del cliente por un pedido que aún no existe no la resuelve nadie de la sucursal, y la toma que abre el aviso calla al agente. Pura. */
+export function instruccionUrgenciaSinPedido(tiempo: string | null): string {
+  return (
+    "No escale por la prisa o la urgencia de un pedido que todavía no está registrado: nadie de la sucursal puede acortar la entrega y el aviso deja al cliente esperando sin respuesta. " +
+    `En este mismo mensaje, con empatía: ${tiempoEstimadoParaDecir(tiempo)}; dígale que no puede prometerle un tiempo menor y ofrézcale tomarle el pedido con ese tiempo (o para recoger, si le sirve). No diga que avisó a nadie. ` +
+    "Si el asunto es OTRO y sí necesita a una persona, escale con su motivo: queja, cliente_lo_pide (pide hablar con alguien, una amenaza, un accidente) o alergia_salud (alergia o malestar). La urgencia de un pedido YA registrado sí se escala."
+  );
+}
 const RESUMEN_DE_REGATEO = /\b(?:descuentos?|rebajas?|regate\w*|precio\s+(?:especial|mas\s+bajo|menor))\b|\bdej\w+\s+(?:\w+\s+){0,4}en\s+\$?\s?\d+/;
 const RESUMEN_DE_REGATEO_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|cobr\w+\s+de\s+mas|promet\w*|convenio|empresa|credito|mayoreo|evento|taquiza|factur\w*|hablar|persona|gerente|encargad\w*|cupon|promo\w*)\b/;
 
 async function escaladaPorRegateoOTiempoSinPedido(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<string | null> {
   if (!ctx.cerebroV2 || ctx.channel !== "whatsapp" || !ctx.phone) return null;
   const motivo = normalizarMotivoEscalacion(input.motivo);
-  if (motivo !== "otro" && motivo !== "cliente_lo_pide" && motivo !== "tiempos_entrega") return null;
+  // tiempos_entrega y urgencia son, por definición, del pedido: sin pedido registrado no hay nada que la sucursal pueda atender (el clasificador del servidor tampoco
+  // trata como urgencia el «lo necesito urgente» de un pedido nuevo). Los demás asuntos (queja, pide a una persona, salud) tienen su motivo y no pasan por aquí.
+  const porTiempo = motivo === "tiempos_entrega" || motivo === "urgencia";
+  if (motivo !== "otro" && motivo !== "cliente_lo_pide" && !porTiempo) return null;
   const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  const regateo = motivo !== "tiempos_entrega" && RESUMEN_DE_REGATEO.test(resumen) && !RESUMEN_DE_REGATEO_CON_OTRO_ASUNTO.test(resumen);
-  if (!regateo && motivo !== "tiempos_entrega") return null;
+  const regateo = !porTiempo && RESUMEN_DE_REGATEO.test(resumen) && !RESUMEN_DE_REGATEO_CON_OTRO_ASUNTO.test(resumen);
+  if (!regateo && !porTiempo) return null;
   if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm") return null;
   if (regateo) return INSTRUCCION_REGATEO_SIN_ESCALAR;
-  // tiempos_entrega: solo se rechaza si el cliente no tiene un pedido reciente (si no se puede leer, se deja pasar).
+  // Solo se rechaza si el cliente no tiene un pedido reciente (si no se puede leer, se deja pasar).
   const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
-  return hayPedido ? null : INSTRUCCION_TIEMPO_SIN_PEDIDO_SIN_ESCALAR;
+  if (hayPedido) return null;
+  // El tiempo real viaja en el rechazo: el de la sucursal del chat (con la precedencia sucursal > organización de la config).
+  const tiempo = (await repo.findWhatsAppAgentConfig(ctx.organizationId, ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null).catch(() => null))?.deliveryTimeText?.trim() || null;
+  return motivo === "urgencia" ? instruccionUrgenciaSinPedido(tiempo) : instruccionTiempoSinPedido(tiempo);
 }
 
 /** Una tool apunta a otra sucursal que la fijada por el contexto -> se rechaza (aislamiento entre sucursales). */
