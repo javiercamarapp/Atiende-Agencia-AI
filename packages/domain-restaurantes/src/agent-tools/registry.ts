@@ -21,6 +21,7 @@ import { avisoCreadoUrgente, planDeAviso } from "../whatsapp/cerebro-v2/avisos.t
 import { claseDelRechazoOtroPedido, entradaClasificadorPedidoAparte, idsPedidosCreadosEnSesion, motivoOtroPedidoEnSesion, RECHAZO_COTIZA_OTRO_PEDIDO, RECHAZO_COTIZA_PEDIDO_APARTE, type EntradaIntencionPedidoAparte, type IntencionPedidoAparte } from "../whatsapp/cerebro-v2/pedido-aparte.ts";
 import type { MensajeHilo } from "../whatsapp/cerebro-v2/texto-plano.ts";
 import { montoDichoPorElCliente } from "../whatsapp/cerebro-v2/pago.ts";
+import { tortillaDichaPorElCliente, tortillaUnicaDelTexto } from "./tortilla-dicha.ts";
 import { MOTIVOS_AVISO_CON_PEDIDO, armarBloquePedidoParaAviso, componerMensajeAviso, corregirAvisoCotizado } from "../aviso-pedido-gerente.ts";
 import { cargarMemoria, evaluarReincidencia } from "../cliente-360/memoria.ts";
 import { elegirPedido, repetirPedido } from "../cliente-360/repetir.ts";
@@ -1168,14 +1169,46 @@ export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentTo
       throw new OrderValidationError("programado_para y hora_recogida son distintas: en recoger son la misma hora. Mande solo la hora que dijo el cliente (programado_para) o la misma en las dos, tanto en cotizar_pedido como en crear_pedido.");
     }
   }
-  const input = await conHoraDeRecogidaRelativa(repo, ctx, name, await conPresentacionDePesoUnica(repo, ctx, name, entrada));
+  const input = conTortillaYaDicha(ctx, name, await conHoraDeRecogidaRelativa(repo, ctx, name, await conPresentacionDePesoUnica(repo, ctx, name, entrada)));
   await exigirMinimoDeRecogida(repo, ctx, name, input);
   await exigirAclararOrdenesOPiezas(repo, ctx, name, input);
   exigirPagoDichoPorElCliente(ctx, name, input);
-  if (!ctx.flow || (name !== "cotizar_pedido" && name !== "confirmar_resumen" && name !== "crear_pedido" && name !== "repetir_pedido")) {
-    return dispatchTool(repo, ctx, name, input);
+  const correr = () =>
+    !ctx.flow || (name !== "cotizar_pedido" && name !== "confirmar_resumen" && name !== "crear_pedido" && name !== "repetir_pedido") ? dispatchTool(repo, ctx, name, input) : runWithOrderFlow(repo, ctx, ctx.flow, name, input, opts);
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp" || (name !== "cotizar_pedido" && name !== "crear_pedido")) return correr();
+  try {
+    return await correr();
+  } catch (err) {
+    // El rechazo «confirma si X va con tortilla…» llevaba al modelo a preguntarle al cliente lo que ya había contestado (omitía el campo o lo ponía en una nota).
+    if (err instanceof OrderValidationError && err.constructor === OrderValidationError && FALTA_TORTILLA.test(err.message)) throw new OrderValidationError(`${err.message}${AVISO_TORTILLA_YA_DICHA}`);
+    throw err;
   }
-  return runWithOrderFlow(repo, ctx, ctx.flow, name, input, opts);
+}
+
+const FALTA_TORTILLA = /^Antes de continuar, confirma si .+ va con tortilla de maíz, harina o mixta\.$/;
+const AVISO_TORTILLA_YA_DICHA = " Si el cliente ya la dijo para ese platillo, NO se la pregunte otra vez: vuelva a llamar con el campo tortilla (\"maiz\", \"harina\" o \"mixta\") en ese renglón de items; escribirla en una nota no basta. Pregúntela solo si de verdad no la ha dicho.";
+
+/**
+ * Cerebro v2: completa la tortilla de los renglones que llegan sin ella con lo que el cliente YA dijo para ese platillo, o con la que el modelo escribió en la nota del
+ * renglón. Nunca pisa una tortilla que el modelo sí mandó ni adivina (ver tortilla-dicha.ts); los renglones que no llevan tortilla la descartan después, como siempre.
+ */
+function conTortillaYaDicha(ctx: AgentToolContext, name: string, input: Record<string, unknown>): Record<string, unknown> {
+  if ((name !== "cotizar_pedido" && name !== "crear_pedido") || !ctx.cerebroV2 || ctx.channel !== "whatsapp" || !Array.isArray(input.items)) return input;
+  const items = input.items as unknown[];
+  if (items.length < 1 || items.length > 100 || !items.every((i) => i !== null && typeof i === "object")) return input;
+  const renglones = items as Record<string, unknown>[];
+  const carrito = renglones.map((i) => (typeof i.product_name === "string" ? i.product_name : ""));
+  const delCliente = (ctx.conversacionReciente ?? []).filter((m) => m.role === "user").map((m) => m.content);
+  let cambio = false;
+  const completos = renglones.map((i, idx) => {
+    if (isTortillaChoice(normalizarTortilla(i.tortilla)) || carrito[idx] === "") return i;
+    const nota = [i.notes, i.nota, i.note].find((n): n is string => typeof n === "string" && n.trim() !== "");
+    const tortilla = (nota ? tortillaUnicaDelTexto(nota) : undefined) ?? tortillaDichaPorElCliente(carrito[idx]!, carrito, delCliente);
+    if (!tortilla) return i;
+    cambio = true;
+    return { ...i, tortilla };
+  });
+  return cambio ? { ...input, items: completos } : input;
 }
 
 
