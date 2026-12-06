@@ -3,7 +3,7 @@
 // orden a UN precio, y el cliente la quitaba del pedido (medición C4: PED-12 3 de 5, ROB-11). El servidor detecta esa objeción y le fija al modelo, solo en ese turno, la
 // aclaración: una orden, un cobro, con sus piezas; se conserva en el pedido y no se ofrece quitarla.
 import { describe, expect, it } from "vitest";
-import { bloqueUnaOrdenNoSonN, objecionUnaNoN } from "../src/unidades-pm.ts";
+import { aclararUnaOrdenNoSonN, bloqueUnaOrdenNoSonN, objecionUnaNoN } from "../src/unidades-pm.ts";
 import { nuevoViaje } from "./qa-viaje/arnes-viaje.ts";
 
 const RESUMEN = "Permítame repetirle su pedido:\n- 6 tacos al pastor, con tortilla de harina.\n- 1 orden de quesadilla de champiñones (3 piezas), con tortilla de maíz.\nTotal: $693. ¿Es correcto o desea agregar algo más?";
@@ -34,7 +34,34 @@ describe("objecionUnaNoN (pura)", () => {
   });
 });
 
+// En la corrida de validación el modelo recibió la regla y aun así contestó «se vende en orden de 3; ¿desea esa orden o la quitamos?». La oferta de quitar se corrige en el
+// texto final, igual que las demás guardas del servidor (total, propina, promociones).
+describe("aclararUnaOrdenNoSonN (pura): la oferta de quitar el platillo se cambia por la aclaración", () => {
+  it("sustituye la frase que ofrece quitarla y conserva lo demás", () => {
+    const r = aclararUnaOrdenNoSonN("Claro. Anoto los 6 tacos al pastor de harina. La quesadilla de champiñones se vende en orden de 3; ¿desea esa orden o la quitamos? Para el domicilio, indíqueme calle, número y colonia.", 3);
+    expect(r).toBe("Claro. Anoto los 6 tacos al pastor de harina. Es una sola orden y se cobra una sola vez; esa orden trae 3 piezas. Se la dejo anotada así. Para el domicilio, indíqueme calle, número y colonia.");
+  });
+  it("otras formas de ofrecer quitarla", () => {
+    for (const frase of ["¿Desea dejarla como 1 orden de 3 o quitarla del pedido?", "¿Desea dejar la orden de 3 con tortilla de maíz o quitarla?", "¿La dejo o la quito?", "Si gusta, la retiro del pedido."]) {
+      expect(aclararUnaOrdenNoSonN(`Entiendo. ${frase}`, 3), frase).toBe("Entiendo. Es una sola orden y se cobra una sola vez; esa orden trae 3 piezas. Se la dejo anotada así.");
+    }
+  });
+  it("si la respuesta ya aclara sin ofrecer quitarla, no se toca", () => {
+    const bien = "Sí, Paulina: es una sola orden de alambre suizo de pechuga, que trae 5 tacos, por $306. ¿Paga en efectivo o con tarjeta?";
+    expect(aclararUnaOrdenNoSonN(bien, 5)).toBe(bien);
+  });
+});
+
 describe("turno completo", () => {
+  it("con cerebro v2, si el modelo ofrece quitar el platillo ante «solo 1, no 3», el cliente recibe la aclaración", async () => {
+    const v = await nuevoViaje({ cerebroV2: true });
+    v.guion([{ texto: RESUMEN }]);
+    await v.escribe("quiero 6 tacos al pastor de harina y una quesadilla de champiñones de maíz para recoger");
+    v.guion([{ texto: "La quesadilla de champiñones se vende en orden de 3 piezas. ¿Desea dejarla como 1 orden de 3 o quitarla del pedido?" }]);
+    const r = await v.escribe("no, solo 1 quesadilla de champiñones, no la orden de 3. lo demas esta bien");
+    expect(r.reply).toMatch(/Es una sola orden y se cobra una sola vez; esa orden trae 3 piezas\. Se la dejo anotada así\./);
+    expect(r.reply).not.toMatch(/quitarla/);
+  });
   it("con cerebro v2 la regla del turno llega al modelo cuando el cliente objeta «solo 1, no 3»", async () => {
     const v = await nuevoViaje({ cerebroV2: true });
     v.guion([{ texto: RESUMEN }]);
