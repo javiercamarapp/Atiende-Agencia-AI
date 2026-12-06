@@ -893,6 +893,23 @@ async function escaladaDeZonaInnecesaria(repo: RestaurantesRepository, ctx: Agen
   return flujo?.context?.quotedCanal === "domicilio";
 }
 
+// ── Cerebro v2: la dirección del pedido no se escala ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Al recibir la dirección con una referencia («casa esquina color terracota») el modelo a veces dejaba un aviso «otro» solo para pasarla o «validarla», en pleno pedido.
+// La dirección y sus referencias ya viajan con el pedido; ese aviso no le sirve a nadie y deja una escalación abierta. Solo motivo «otro» y solo si el resumen no trae otro asunto.
+export const INSTRUCCION_DIRECCION_SIN_ESCALAR =
+  "No escale para pasar o validar la dirección: la dirección y las referencias que da el cliente se guardan con el pedido (customer_address, referencias_acceso e indicaciones_acceso de cotizar_pedido y crear_pedido) y la sucursal las ve ahí. Siga con el pedido y no diga que avisó a nadie. Solo si el cliente pide una persona o hay otro asunto (una queja, un cambio a un pedido ya hecho), escale con ese motivo.";
+const RESUMEN_DE_DIRECCION = /\b(?:direccion|domicilio|referencias?|ubicacion)\b/;
+const RESUMEN_PASA_LA_DIRECCION = /\b(?:proporcion\w*|indic\w*|dio|dijo|comparti\w*|envi\w*|mand\w*|valid\w*|verific\w*|anot\w*)\b/;
+const RESUMEN_CON_OTRO_ASUNTO = /\b(?:no\s+(?:llego|ha\s+llegado|encontr\w*)|equivoc\w*|cambi\w*|modific\w*|correg\w*|pedido\s+(?:ya|anterior|registrado|creado|hecho)|hablar|llam\w*|persona|human\w*|gerente|encargad\w*|supervisor\w*|ayuda|problema|urgen\w*|taquiza|cotizacion|solicita|quiere|pide)\b/;
+
+async function escaladaDeDireccionInnecesaria(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp" || normalizarMotivoEscalacion(input.motivo) !== "otro") return false;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!RESUMEN_DE_DIRECCION.test(resumen) || !RESUMEN_PASA_LA_DIRECCION.test(resumen)) return false;
+  if (RESUMEN_DE_OTRO_ASUNTO.test(resumen) || RESUMEN_CON_OTRO_ASUNTO.test(resumen)) return false;
+  return (await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm";
+}
+
 /** Una tool apunta a otra sucursal que la fijada por el contexto -> se rechaza (aislamiento entre sucursales). */
 async function assertBranchAllowed(repo: RestaurantesRepository, ctx: AgentToolContext, branchSlug: string, branchName?: string): Promise<void> {
   if (!ctx.lockedPropertyId) return;
@@ -2685,6 +2702,7 @@ async function dispatchTool(
       const esEscalada = def.name === "escalar_a_humano";
       if (esEscalada && input.motivo === "pedido_grande" && !(await servidorConfirmaPedidoGrande(repo, ctx))) throw new OrderValidationError(INSTRUCCION_PEDIDO_GRANDE_SOLO_SERVIDOR);
       if (esEscalada && (await escaladaDeZonaInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_ZONA_SIN_ESCALAR);
+      if (esEscalada && (await escaladaDeDireccionInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_DIRECCION_SIN_ESCALAR);
       if (!esEscalada && input.reason === "cliente_llego") return avisarLlegadaDelCliente(repo, ctx, input);
       if (!esEscalada && input.reason === "pedido_telefonico") return pasarNotaDePedidoTelefonico(repo, ctx, input);
       const reason = esEscalada ? `escalada:${normalizarMotivoEscalacion(input.motivo)}` : typeof input.reason === "string" ? input.reason : undefined;
