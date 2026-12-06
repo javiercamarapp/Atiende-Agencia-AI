@@ -931,6 +931,30 @@ async function escaladaParaEsperarAlCliente(repo: RestaurantesRepository, ctx: A
   return (await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm";
 }
 
+// ── Cerebro v2: ni el regateo ni el «exprés» de un pedido que aún no existe se escalan ──────────────────────────────────────────────────────────────────────────
+// «Déjamelo en 300 cerrados»: los precios son los del menú y el agente no da descuentos; avisar al gerente deja al cliente esperando una rebaja que nadie va a dar.
+// «Que llegue en 15 minutos»: sin pedido registrado no hay demora que atender; se dice el tiempo estimado. Con un pedido ya hecho, la demora sí se escala.
+export const INSTRUCCION_REGATEO_SIN_ESCALAR =
+  "No escale por un descuento o una rebaja: los precios son los del menú y no hay descuentos por este medio. Dígaselo al cliente con amabilidad, con el total real, y siga con el pedido si lo quiere así; no diga que avisó ni que consultará al gerente. Escale solo si hay otro asunto (una queja, un cobro de más, un convenio de empresa o evento, o el cliente pide hablar con una persona).";
+export const INSTRUCCION_TIEMPO_SIN_PEDIDO_SIN_ESCALAR =
+  "No escale por el tiempo de entrega de un pedido que todavía no está registrado: no hay envío exprés ni se promete un tiempo menor. Diga el tiempo estimado que dan las herramientas y siga con el pedido; no diga que avisó a nadie. La demora de un pedido YA registrado sí se escala.";
+const RESUMEN_DE_REGATEO = /\b(?:descuentos?|rebajas?|regate\w*|precio\s+(?:especial|mas\s+bajo|menor))\b|\bdej\w+\s+(?:\w+\s+){0,4}en\s+\$?\s?\d+/;
+const RESUMEN_DE_REGATEO_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|cobr\w+\s+de\s+mas|promet\w*|convenio|empresa|credito|mayoreo|evento|taquiza|factur\w*|hablar|persona|gerente|encargad\w*|cupon|promo\w*)\b/;
+
+async function escaladaPorRegateoOTiempoSinPedido(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<string | null> {
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp" || !ctx.phone) return null;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  if (motivo !== "otro" && motivo !== "cliente_lo_pide" && motivo !== "tiempos_entrega") return null;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const regateo = motivo !== "tiempos_entrega" && RESUMEN_DE_REGATEO.test(resumen) && !RESUMEN_DE_REGATEO_CON_OTRO_ASUNTO.test(resumen);
+  if (!regateo && motivo !== "tiempos_entrega") return null;
+  if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm") return null;
+  if (regateo) return INSTRUCCION_REGATEO_SIN_ESCALAR;
+  // tiempos_entrega: solo se rechaza si el cliente no tiene un pedido reciente (si no se puede leer, se deja pasar).
+  const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
+  return hayPedido ? null : INSTRUCCION_TIEMPO_SIN_PEDIDO_SIN_ESCALAR;
+}
+
 /** Una tool apunta a otra sucursal que la fijada por el contexto -> se rechaza (aislamiento entre sucursales). */
 async function assertBranchAllowed(repo: RestaurantesRepository, ctx: AgentToolContext, branchSlug: string, branchName?: string): Promise<void> {
   if (!ctx.lockedPropertyId) return;
@@ -2779,6 +2803,8 @@ async function dispatchTool(
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeZonaInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_ZONA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeDireccionInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_DIRECCION_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaParaEsperarAlCliente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_NO_ESCALAR_PARA_ESPERAR);
+      const sinEscalar = esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente ? await escaladaPorRegateoOTiempoSinPedido(repo, ctx, input) : null;
+      if (sinEscalar) throw new OrderValidationError(sinEscalar);
       if (!esEscalada && input.reason === "cliente_llego") return avisarLlegadaDelCliente(repo, ctx, input);
       if (!esEscalada && input.reason === "pedido_telefonico") return pasarNotaDePedidoTelefonico(repo, ctx, input);
       const reason = esEscalada ? `escalada:${normalizarMotivoEscalacion(input.motivo)}` : typeof input.reason === "string" ? input.reason : undefined;
