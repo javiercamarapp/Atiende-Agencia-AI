@@ -108,6 +108,8 @@ export const SPECS_SENSIBLES_AL_RELOJ = [
   "packages/domain-restaurantes/tests/pm-r13-hora-sucursal.spec.ts",
   "packages/domain-restaurantes/tests/pm-r13-resumen-con-hora.spec.ts",
   "packages/domain-restaurantes/tests/pm-r15-resumen-canonico-completo.spec.ts",
+  // Cerebro v2: el dedupe de avisos con el reloj del proceso adelantado o atrasado respecto al de la base.
+  "packages/domain-restaurantes/tests/cerebro-v2-aviso-dedupe-reloj-de-la-base.spec.ts",
 ] as const;
 
 // `coverage` (y su umbral) se queda como en la config base: solo se evalua con `--coverage`, que este guard no usa.
