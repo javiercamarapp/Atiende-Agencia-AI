@@ -481,13 +481,16 @@ function horarioEnIngles(horario: string): string {
 /** Revisión 85 (R85-7): el motivo «falta saber con cuánto paga» (lleva un inicio neutro, no «Perdón…»). */
 const MOTIVO_FALTA_PAGO = "me falta saber con cuánto va a pagar";
 const MOTIVO_FALTA_PAGO_EN = "I still need to know how much cash you'll pay with";
+/** El cliente todavía no dice su forma de pago (o el modelo mandó otra): se pregunta la forma, no el billete. Mismo inicio neutro. */
+const MOTIVO_FALTA_FORMA_DE_PAGO = "me falta saber cómo va a pagar";
+const MOTIVO_FALTA_FORMA_DE_PAGO_EN = "I still need to know how you'll pay";
 
 /** Revisión 84 (R84-1): «Perdón, su pedido todavía no quedó registrado: <motivo>. <resto>» (o en inglés). Pura. */
 function conMotivoDelRechazo(enIngles: boolean, motivo: string, resto: string): string {
   const fin = resto ? ` ${resto}` : "";
   // Revisión 85 (R85-7): la pregunta normal del pago no es una disculpa: «Para registrar su pedido, me falta saber…».
-  if (motivo === MOTIVO_FALTA_PAGO) return `${INICIO_NEUTRO}${motivo}.${fin}`;
-  if (motivo === MOTIVO_FALTA_PAGO_EN) return `${INICIO_NEUTRO_EN}${motivo}.${fin}`;
+  if (motivo === MOTIVO_FALTA_PAGO || motivo === MOTIVO_FALTA_FORMA_DE_PAGO) return `${INICIO_NEUTRO}${motivo}.${fin}`;
+  if (motivo === MOTIVO_FALTA_PAGO_EN || motivo === MOTIVO_FALTA_FORMA_DE_PAGO_EN) return `${INICIO_NEUTRO_EN}${motivo}.${fin}`;
   return enIngles ? `Sorry, your order isn't placed yet: ${motivo}.${fin}` : `Perdón, su pedido todavía no quedó registrado: ${motivo}.${fin}`;
 }
 
@@ -652,6 +655,11 @@ export function razonDelRechazo(
       `el billete de ${billete[1]} no alcanza para el total de ${billete[2]}`,
       "¿Con cuánto paga?",
     );
+  }
+  // «El cliente todavía no ha dicho cómo va a pagar»: ese rechazo también nombra «con cuánto paga» (por si es efectivo) y caía en la pregunta del billete; al cliente que
+  // paga con tarjeta se le repetía «¿Con cuánto paga?» sin salida.
+  if (/no ha dicho como va a pagar/.test(n)) {
+    return r(MOTIVO_FALTA_FORMA_DE_PAGO_EN, "Will you pay in cash or by card?", MOTIVO_FALTA_FORMA_DE_PAGO, "¿Pagará en efectivo o con tarjeta?");
   }
   if (/con cuanto paga/.test(n)) {
     return r(
