@@ -1623,7 +1623,7 @@ async function exigirAclararOrdenesOPiezas(repo: RestaurantesRepository, ctx: Ag
       if (!p) continue;
       const porOrden = piezasPorOrdenDe(p.name, p.packSize);
       // C3 PED-13 (cerebro v2): «dos gringas de costilla» / «una mestiza de pastor» son ordenes (platillos), no piezas: sin pregunta; si el modelo cotizo las piezas tal cual, se corrige.
-      const esperadoGringa = ctx.cerebroV2 && porOrden !== null ? piezasEsperadasDeGringaOMestiza(ultimo, p.name) : null;
+      const esperadoGringa = ctx.cerebroV2 && porOrden !== null ? piezasEsperadasDeGringaOMestiza(ultimo, p.name, products.map((x) => x.name)) : null;
       // Cerebro v2: lo mismo para los demás platillos por orden (alambres, suizos, quesadillas…) cuando la cantidad dicha no puede ser piezas.
       const esperado = esperadoGringa ?? (ctx.cerebroV2 ? piezasEsperadasDePlatilloPorOrden(ultimo, p.name, porOrden) : null);
       if (esperado !== null) {

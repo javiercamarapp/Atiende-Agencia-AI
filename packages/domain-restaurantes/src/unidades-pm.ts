@@ -250,19 +250,29 @@ export interface GringaOMestizaPedida {
 }
 
 /** Pura: gringas y mestizas que el cliente pide contando platillos («dos gringas de costilla», «una mestiza de pastor»). Vacio si habla de piezas/tacos o dice «ordenes». */
-export function gringasYMestizasPedidas(texto: string): GringaOMestizaPedida[] {
+export function gringasYMestizasPedidas(texto: string, opciones: { readonly elipsis?: boolean } = {}): GringaOMestizaPedida[] {
   const t = sinAcentos(texto).toLowerCase();
   if (UNIDAD_EXPLICITA_GRINGA_MESTIZA.test(t)) return [];
   const out: GringaOMestizaPedida[] = [];
+  const agrega = (cantidad: number | undefined, producto: string): void => {
+    if (cantidad && !out.some((o) => o.producto === producto && o.cantidad === cantidad)) out.push({ cantidad, producto });
+  };
+  const numero = (n: string): number | undefined => (/^\d+$/.test(n) ? parseInt(n, 10) : NUMEROS[n]);
   for (const m of t.matchAll(GRINGA_O_MESTIZA_PEDIDA)) {
     if (CONTEXTO_QUE_NO_PIDE.test(prefijoDeLaClausula(t, m.index ?? 0))) continue;
-    const cantidad = /^\d+$/.test(m[1]!) ? parseInt(m[1]!, 10) : NUMEROS[m[1]!];
-    if (!cantidad) continue;
-    const producto = `${m[2]}${m[3] ? ` de ${m[3]}` : ""}`;
-    if (!out.some((o) => o.producto === producto && o.cantidad === cantidad)) out.push({ cantidad, producto });
+    if (!numero(m[1]!)) continue;
+    agrega(numero(m[1]!), `${m[2]}${m[3] ? ` de ${m[3]}` : ""}`);
+    // «2 mestizas de pastor y 1 de chuleta», «dos gringas de costilla, una de bistec»: lo que sigue con «N de <relleno>» es otro platillo de la MISMA familia.
+    if (!opciones.elipsis || !m[3]) continue;
+    let resto = t.slice((m.index ?? 0) + m[0].length);
+    for (let sigue = ELIPSIS_DE_RELLENO.exec(resto); sigue; sigue = ELIPSIS_DE_RELLENO.exec(resto)) {
+      agrega(numero(sigue[1]!), `${m[2]} de ${sigue[2]}`);
+      resto = resto.slice(sigue[0].length);
+    }
   }
   return out;
 }
+const ELIPSIS_DE_RELLENO = new RegExp(`^\\s*(?:,\\s*(?:y\\s+)?|y\\s+)(${NUM})\\s+de\\s+([a-z]+(?:[ -]chuc)?)\\b`);
 
 /** Bloque de sistema del turno (solo cerebro v2): cada gringa/mestiza contada es una orden; dice el requested_quantity. Vacio si el cliente no las conto. */
 export function bloqueGringasYMestizasComoOrdenes(mensajes: readonly string[]): string {
@@ -283,18 +293,23 @@ export function bloqueGringasYMestizasComoOrdenes(mensajes: readonly string[]): 
 
 /**
  * Pura (cerebro v2): si el ULTIMO mensaje del cliente cuenta `nombreProducto` (gringa o mestiza) por platillo, el requested_quantity correcto (N ordenes x 2 piezas); `null` si no aplica
- * (otro producto, piezas/tacos explicitos, o el cliente no lo conto en ese mensaje).
+ * (otro producto, piezas/tacos explicitos, o el cliente no lo conto en ese mensaje). `carrito`: los nombres de los productos del pedido que se cotiza.
  */
-export function piezasEsperadasDeGringaOMestiza(ultimoMensaje: string, nombreProducto: string): number | null {
-  const nombre = sinAcentos(nombreProducto).toLowerCase();
+export function piezasEsperadasDeGringaOMestiza(ultimoMensaje: string, nombreProducto: string, carrito: readonly string[] = []): number | null {
+  const plano = (s: string): string => sinAcentos(s).toLowerCase();
+  const nombre = plano(nombreProducto);
   const familia = /^gringa/.test(nombre) ? "gringa" : /^mestiza/.test(nombre) ? "mestiza" : null;
   if (!familia) return null;
   const relleno = nombre.replace(/^(?:gringa|mestiza)s?\s+(?:de\s+)?/, "").split(/[\s-]+/)[0] ?? "";
-  const pedidas = gringasYMestizasPedidas(ultimoMensaje).filter((p) => p.producto.startsWith(familia));
-  // Con varias de la misma familia se exige que el relleno coincida («2 gringas de costilla y 1 de pastor»); con una sola, basta la familia.
+  const pedidas = gringasYMestizasPedidas(ultimoMensaje, { elipsis: true }).filter((p) => p.producto.startsWith(familia));
+  // Con varias de la misma familia se exige que el relleno coincida («2 gringas de costilla y 1 de pastor»); con una sola, basta la familia…
   const casa = pedidas.filter((p) => relleno !== "" && p.producto.includes(relleno));
-  const elegida = casa.length === 1 ? casa[0] : pedidas.length === 1 ? pedidas[0] : undefined;
-  return elegida ? elegida.cantidad * PIEZAS_POR_ORDEN_GRINGA_MESTIZA : null;
+  if (casa.length === 1) return casa[0]!.cantidad * PIEZAS_POR_ORDEN_GRINGA_MESTIZA;
+  if (pedidas.length !== 1) return null;
+  // …salvo que la única contada nombre el relleno de OTRO renglón del pedido («2 mestizas de pastor» no habla de la Mestiza de Chuleta que ya estaba anotada).
+  const rellenoDicho = pedidas[0]!.producto.split(" de ")[1] ?? "";
+  const esDeOtroRenglon = rellenoDicho !== "" && carrito.some((otro) => plano(otro) !== nombre && plano(otro).startsWith(familia) && plano(otro).includes(rellenoDicho));
+  return esDeOtroRenglon ? null : pedidas[0]!.cantidad * PIEZAS_POR_ORDEN_GRINGA_MESTIZA;
 }
 
 // ── Cerebro v2: los demas platillos que el menu vende por orden («tres suizos de bistec», «una quesadilla de rajas», «un alambre suizo de costilla») ──────────────
