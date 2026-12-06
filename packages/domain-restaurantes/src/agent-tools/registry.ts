@@ -218,6 +218,9 @@ export interface AgentToolContext {
   /** PM R21 (T7-061): SOLO el servidor lo pone en `true` cuando el mismo evalua el umbral de pedido grande y deja el aviso `pedido_grande` (turno muerto con una cotizacion grande, aviso honesto).
    * Sin el, `escalar_a_humano` con motivo `pedido_grande` se acepta unicamente si la cotizacion vigente del flujo supera el umbral. Nunca viene del modelo ni del cliente. */
   readonly pedidoGrandeDelServidor?: boolean;
+  /** El aviso de ESTA llamada lo deja el servidor (el modelo dijo «ya avisé» sin escalar): su resumen cita al cliente, no lo redactó el modelo, así que las guardas que
+   * juzgan el resumen del modelo (zona, dirección) no aplican. Solo lo fija el servidor. */
+  readonly avisoDelServidor?: boolean;
   /** Autopiloto: con el, un pedido grande de WhatsApp/voz se CREA y queda `por_aprobar` (la sucursal lo aprueba con un clic). Sin el (o con la base sin la
    * migracion 050) `crear_pedido` sigue por el aviso `escalada:pedido_grande` de siempre. Solo lo fija el servidor. */
   readonly pedidoGrande?: PedidoGrandeHook;
@@ -2757,8 +2760,8 @@ async function dispatchTool(
       if (!ctx.phone) throw new OrderValidationError("No se conoce el teléfono de esta conversación; no se puede dejar aviso.");
       const esEscalada = def.name === "escalar_a_humano";
       if (esEscalada && input.motivo === "pedido_grande" && !(await servidorConfirmaPedidoGrande(repo, ctx))) throw new OrderValidationError(INSTRUCCION_PEDIDO_GRANDE_SOLO_SERVIDOR);
-      if (esEscalada && (await escaladaDeZonaInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_ZONA_SIN_ESCALAR);
-      if (esEscalada && (await escaladaDeDireccionInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_DIRECCION_SIN_ESCALAR);
+      if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeZonaInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_ZONA_SIN_ESCALAR);
+      if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeDireccionInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_DIRECCION_SIN_ESCALAR);
       if (!esEscalada && input.reason === "cliente_llego") return avisarLlegadaDelCliente(repo, ctx, input);
       if (!esEscalada && input.reason === "pedido_telefonico") return pasarNotaDePedidoTelefonico(repo, ctx, input);
       const reason = esEscalada ? `escalada:${normalizarMotivoEscalacion(input.motivo)}` : typeof input.reason === "string" ? input.reason : undefined;
@@ -3189,7 +3192,9 @@ async function planDeAvisoV2(repo: RestaurantesRepository, ctx: AgentToolContext
     filas.map((f) => ({ id: f.id, reason: razonDelSueltoParaDedupe(f.reason, f.message), message: f.message, branch_id: f.property_id, created_at: f.created_at, resolved: f.resolved })),
     razonDelSueltoParaDedupe(reason, mensaje),
     Date.now(),
-    { branchId: ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null, message: mensaje },
+    // Un aviso genérico («otro»: el del servidor cuando el modelo dice «ya avisé», o el del modelo sin motivo propio) no abre otra fila si el cliente ya tiene un aviso
+    // abierto: se le anexa. Los de alta prioridad (alergia, cobro, cancelación…) conservan sus reglas por categoría.
+    { branchId: ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null, message: mensaje, ...(reason === "escalada:otro" ? { cualquierAbierto: true } : {}) },
   );
   if (plan.accion === "registrar") return plan;
   if (ctx.avisoUrgente && !avisoCreadoUrgente(plan.fila.message)) return { accion: "registrar" };
