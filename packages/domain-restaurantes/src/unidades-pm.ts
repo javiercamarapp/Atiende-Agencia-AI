@@ -382,6 +382,42 @@ export function piezasEsperadasDePlatilloPorOrden(ultimoMensaje: string, nombreP
   return elegido.cantidad * piezasPorOrden;
 }
 
+// ── Cerebro v2: «solo 1, no 3» ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// El cliente pidió «una quesadilla» (o «un alambre»), el agente la anotó como «1 orden (3 piezas)» y el cliente contesta «no, solo 1, no 3»: cree que le anotaron o le
+// cobran N. El agente respondía «se vende en orden de 3; ¿la dejo o la quito?» sin aclarar que es UNA orden a UN precio, y el cliente la quitaba del pedido.
+
+const PALABRA_DE_NUMERO: Readonly<Record<number, string>> = { 2: "dos", 3: "tres", 4: "cuatro", 5: "cinco", 6: "seis", 7: "siete", 8: "ocho", 9: "nueve", 10: "diez", 12: "doce" };
+const NO_N = /\bno\s+(?:(?:quiero|son|es|eran|pedi)\s+)?(?:(?:la|una|las|los)\s+)?(?:orden(?:es)?\s+de\s+)?(\d{1,2}|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce)\b/g;
+const PIDE_QUITAR = /\b(?:quit\w+|elimin\w+|cancel\w+|borr\w+|ya\s+no)\b/;
+
+/**
+ * Pura. El cliente objeta «una, no N» y el asistente acababa de decir que la orden trae N («orden de 3», «(5 tacos)», «trae 5»): devuelve N. `null` si no hay objeción,
+ * si N no es el de la orden que dijo el asistente o si el cliente ya pide quitar el platillo (ahí no se le insiste).
+ */
+export function objecionUnaNoN(mensajeCliente: string, mensajeAsistente: string | undefined): number | null {
+  if (!mensajeAsistente) return null;
+  const t = sinAcentos(mensajeCliente).toLowerCase();
+  if (!/\b(?:1|un|una|uno)\b/.test(t) || PIDE_QUITAR.test(t)) return null;
+  const a = sinAcentos(mensajeAsistente).toLowerCase();
+  for (const m of t.matchAll(NO_N)) {
+    const n = /^\d+$/.test(m[1]!) ? parseInt(m[1]!, 10) : Number(Object.entries(PALABRA_DE_NUMERO).find(([, w]) => w === m[1])?.[0]);
+    if (!Number.isInteger(n) || n < 2) continue;
+    const N = `(?:${n}${PALABRA_DE_NUMERO[n] ? `|${PALABRA_DE_NUMERO[n]}` : ""})`;
+    if (new RegExp(`\\borden(?:es)?\\s+de\\s+${N}\\b|\\b${N}\\s+(?:tacos|piezas|pzas|quesadillas)\\b|\\b(?:trae|traen|incluye|incluyen|lleva|llevan)\\s+${N}\\b`).test(a)) return n;
+  }
+  return null;
+}
+
+/** Bloque de sistema del turno (solo cerebro v2). Vacío si el cliente no objetó «una, no N» a la orden que acaba de decirle el asistente. */
+export function bloqueUnaOrdenNoSonN(mensajeCliente: string, mensajeAsistente: string | undefined): string {
+  const n = objecionUnaNoN(mensajeCliente, mensajeAsistente);
+  if (n === null) return "";
+  return [
+    `REGLA DEL SERVIDOR PARA ESTE TURNO (una orden no son ${n}):`,
+    `El cliente entendió que le anotaron o le van a cobrar ${n}. Aclárelo en una frase, con calidez: lo anotado es UNA sola orden de ese platillo, se cobra una sola vez al precio de la orden (dígalo: el de la cotización o el de buscar_producto) y esa orden ya trae ${n} piezas. La cantidad y el total no cambian. Consérvela en el pedido y siga con lo que falte (si ya había resumen, repítalo). NO ofrezca quitarla, no pregunte «¿la dejo o la quito?» y no repita que «solo se vende en órdenes de ${n}». Quítela únicamente si después de esta aclaración el cliente pide quitarla.`,
+  ].join("\n");
+}
+
 // ── R22 (T7-074): «2 mestizas» (sin decir «ordenes» ni «piezas») no puede cotizarse como 2 ORDENES (4 piezas) ──────────────────────────────────────────────────────
 /**
  * Pura. El cliente dijo un numero N pegado al producto («2 mestizas», «dos gringas de pastor») SIN «orden(es)» ni «pieza(s)» delante, y la cotizacion trae `piezasCotizadas` = N * piezasPorOrden

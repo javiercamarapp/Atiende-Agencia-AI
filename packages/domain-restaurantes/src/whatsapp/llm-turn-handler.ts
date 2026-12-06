@@ -42,7 +42,7 @@ import { armarBloquePedidoParaAviso } from "../aviso-pedido-gerente.ts";
 import type { AgentToolOutcome } from "../agent-tools/registry.ts";
 import { planCierreDeterminista } from "../agent-tools/cierre-determinista.ts";
 import { loteAdmiteResumenSinVuelta, type LlamadaDelLote } from "./cerebro-v2/resumen-sin-vuelta.ts";
-import { bloqueCantidadNoMultiplo, bloqueGringasYMestizasComoOrdenes, bloquePlatillosComoOrdenes, bloqueProductoNoManejado } from "../unidades-pm.ts";
+import { bloqueCantidadNoMultiplo, bloqueGringasYMestizasComoOrdenes, bloquePlatillosComoOrdenes, bloqueProductoNoManejado, bloqueUnaOrdenNoSonN } from "../unidades-pm.ts";
 import { bloquePedidoPendienteTrasFalla } from "./falla-pendiente.ts";
 import { CONTADOR_AGENTE_UMBRAL, COPY_ESCALACION_CONTADOR, contarAgente, intentoDeColoniaDelCliente, pareceSoloNombre, pideRepetir } from "./contadores-agente.ts";
 import { bloqueDatosYaConsultados } from "./datos-ya-consultados.ts";
@@ -1078,7 +1078,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       // R19 (G4 / T7-012): «4 tacos de bistec» / «3 gringas» no son ordenes exactas; el servidor le fija al modelo que explique y ofrezca las opciones con precio. Solo los mensajes sin responder.
       // C3 PED-13: con cerebro v2 cada gringa/mestiza contada es una ORDEN (no una pieza que «no se vende suelta»): sale de esta regla y la dice su propio bloque.
       const cantidadNoMultiploBloque = perfil === "taqueria_pm" && !preview
-        ? [bloqueCantidadNoMultiplo(mensajesSinResponder(messages).map((m) => m.content), cerebroV2 ? { gringasYMestizasPorOrden: true } : {}), cerebroV2 ? bloqueGringasYMestizasComoOrdenes(mensajesSinResponder(messages).map((m) => m.content)) : "", cerebroV2 ? bloquePlatillosComoOrdenes(mensajesSinResponder(messages).map((m) => m.content)) : ""].filter((b) => b !== "").join("\n\n")
+        ? [bloqueCantidadNoMultiplo(mensajesSinResponder(messages).map((m) => m.content), cerebroV2 ? { gringasYMestizasPorOrden: true } : {}), cerebroV2 ? bloqueGringasYMestizasComoOrdenes(mensajesSinResponder(messages).map((m) => m.content)) : "", cerebroV2 ? bloquePlatillosComoOrdenes(mensajesSinResponder(messages).map((m) => m.content)) : "", cerebroV2 ? bloqueUnaOrdenNoSonN(mensajesSinResponder(messages).map((m) => m.content).join("\n"), messages.slice(0, messages.length - mensajesSinResponder(messages).length).reverse().find((m) => m.role === "assistant")?.content) : ""].filter((b) => b !== "").join("\n\n")
         : "";
       // R11 A (bandera apagada por omision): contexto precargado + llamadas en lote. Solo PM, nunca en preview.
       // Cerebro v2 (decision B): encendida siempre, con la sucursal de la colonia nombrada y el memo de lecturas (ver contexto-precargado.ts: por que la R11 A no quito vueltas en C3).
