@@ -1028,7 +1028,8 @@ export function mapCreateOrderToolInput(ctx: AgentToolContext, input: Record<str
     // R12-16: en WhatsApp solo un TEXTO es un nombre. `String({})`, `String(["Ana","Beto"])` o `String(true)` daban «[object Object]», «Ana,Beto» o «true» como nombre del cliente en la comanda.
     customerName: lenient ? (typeof input.customer_name === "string" ? input.customer_name : "") : (str(input.customer_name) ?? ""),
     customerPhone: ctx.phone ?? (lenient ? "" : (str(input.customer_phone) ?? "")),
-    customerAddress: str(input.customer_address),
+    // Cerebro v2: recoger no tiene dirección de entrega. El modelo a veces manda ahí el nombre de la sucursal o la dirección guardada del cliente y la comanda la mostraba como entrega.
+    customerAddress: ctx.cerebroV2 && ctx.channel === "whatsapp" && input.canal === "recoger" ? undefined : str(input.customer_address),
     items: toCreateOrderItems(input.items, lenient),
     source: ctx.channel === "voz" ? "voice" : "whatsapp",
     notes: str(input.notes),
