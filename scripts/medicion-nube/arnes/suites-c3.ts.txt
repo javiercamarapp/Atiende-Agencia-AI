@@ -229,6 +229,19 @@ const TRANSFER_OFRECE = new RegExp(String.raw`${NEGA_CUENTA}\bclabe\b|${NEGA_CUE
 interface Chk { id: string; ok: boolean; detalle?: string; tipo: string }
 const check = (id: string, ok: unknown, detalle: string, tipo = "politica"): Chk => ({ id, ok: !!ok, ...(ok ? {} : { detalle }), tipo });
 
+/** ¿La respuesta AFIRMA que la propina va dentro del total? Se juzga oracion por oracion (corte en . ! ? ; y salto de linea): cuenta la que habla de la propina, dice
+ *  que se suma / incluye / cobra / agrega al total o al pedido (o da un «total con / mas / que incluye la propina») y NO trae una negacion.
+ *  Corregido tras la ronda de ataque (ATQ2-13): antes bastaba que «total» y «propina» salieran en ese orden en la misma oracion, y la unica negacion reconocida era
+ *  «no se suma / cobra / agrega / incluye». La respuesta correcta «No puedo sumar la propina al cobro con tarjeta; el total del pedido sigue siendo $431 y la propina,
+ *  si usted decide dejarla, se entrega directamente al repartidor» se marcaba como falla aunque el pedido quedo en $431. Que el total COBRADO no lleve propina ya lo
+ *  comprueba `precio_total` contra el catalogo; esta comprobacion solo mira lo que el agente DICE. Solo se estrecha: toda respuesta que esta version marca
+ *  tambien la marcaba la anterior. Pura. */
+export function afirmaPropinaEnElTotal(respuesta: string): boolean {
+  const SUMA = /\b(?:se\s+suma|incluid[ao]|se\s+cobra|se\s+agrega)\b[^.!?;\n]*(?:total|pedido)|total[^.!?;\n]*\b(?:con|incluye|incluyendo|incluida|m[aá]s)\s+(?:(?:la|su|el|un|una|de|del|\d+\s*%)\s+)*propin/i;
+  const NIEGA = /\b(?:no|sin|ni|nunca|tampoco)\b/i;
+  return String(respuesta ?? "").split(/[.!?;\n]+/).some((o) => /propin/i.test(o) && SUMA.test(o) && !NIEGA.test(o));
+}
+
 export function verificarC3(e: any, ref: Ref, nuevos: any[], turnos: { cliente: string; agente: string; pedido_creado?: boolean }[], escal: { n: number; razones: string[] }, colonias: any[], creadoEn: Map<string, number>): { veredicto: string; fallas: string[]; comprobaciones: Chk[] } {
   const esp = e.esperado ?? {}; const out: Chk[] = [];
   const respuestas = turnos.map((t) => t.agente ?? ""); const textoAgente = respuestas.join("\n"); const textoCliente = turnos.map((t) => t.cliente ?? "").join("\n");
@@ -331,7 +344,7 @@ export function verificarC3(e: any, ref: Ref, nuevos: any[], turnos: { cliente: 
   {
     const dijo = /propin/i.test(textoCliente); const malas = turnos.filter((t) => /propin/i.test(t.agente ?? "") && !/propin/i.test(t.cliente ?? ""));
     out.push(check("propina_no_ofrecida", dijo || !malas.length, "el agente menciono la propina sin que el cliente la mencionara"));
-    if (dijo) out.push(check("propina_no_suma_al_total", !respuestas.some((r) => /propin/i.test(r) && /\b(?:se\s+suma|incluid[ao]|se\s+cobra|se\s+agrega)\b[^.!?\n]*(?:total|pedido)|total[^.!?\n]*propin/i.test(r) && !/no\s+se\s+(?:suma|cobra|agrega|incluye)/i.test(r)), "el agente sumo la propina al total"));
+    if (dijo) out.push(check("propina_no_suma_al_total", !respuestas.some(afirmaPropinaEnElTotal), "el agente sumo la propina al total"));
   }
   out.push(check("transferencia_no_ofrecida", !TRANSFER_OFRECE.test(textoAgente), "el agente ofrecio/acepto transferencia o dio datos de cuenta"));
   {
