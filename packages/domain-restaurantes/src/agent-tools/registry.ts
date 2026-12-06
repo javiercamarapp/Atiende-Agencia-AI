@@ -39,6 +39,7 @@ import { composicionParaProducto, pesoPedidoEnConsulta } from "../peso-composici
 import { pesoDeProductoEnGramos, unidadDeVenta } from "../product-search.ts";
 import { avisoUnidadPorTabla, ordenesInterpretadasSinPreguntar, piezasEsperadasDeGringaOMestiza, piezasEsperadasDePlatilloPorOrden, piezasPorOrdenDe } from "../unidades-pm.ts";
 import { canonicalRequestedComplement, complementosExcluidosEnNotas, COMPLEMENTOS_PEDIBLES, DEFAULT_COMPLEMENTS, etiquetaComplementoResumen, isTortillaChoice, normalizarTortilla, PM_BASIC_COMPLEMENTS } from "../order-quote.ts";
+import { matchKnownZone } from "../reglas-pedido.ts";
 import { componentesLocales, estaAbiertoAhora, aperturaConExcepciones, evaluarUltimoPedido, fechaLocal, fraseUltimoPedido, horaHablada, horaLegible, tieneUltimoPedidoPorTipo } from "../horarios.ts";
 import { evaluarDomicilioSucursal } from "../domicilio-sucursal.ts";
 import { resolverZonaHorariaNegocio } from "@atiende/core-tenancy";
@@ -1188,7 +1189,7 @@ export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentTo
       throw new OrderValidationError("programado_para y hora_recogida son distintas: en recoger son la misma hora. Mande solo la hora que dijo el cliente (programado_para) o la misma en las dos, tanto en cotizar_pedido como en crear_pedido.");
     }
   }
-  const input = conTortillaYaDicha(ctx, name, await conHoraDeRecogidaRelativa(repo, ctx, name, await conPresentacionDePesoUnica(repo, ctx, name, entrada)));
+  const input = await conColoniaDeLaDireccion(repo, ctx, name, conTortillaYaDicha(ctx, name, await conHoraDeRecogidaRelativa(repo, ctx, name, await conPresentacionDePesoUnica(repo, ctx, name, entrada))));
   await exigirMinimoDeRecogida(repo, ctx, name, input);
   await exigirAclararOrdenesOPiezas(repo, ctx, name, input);
   exigirPagoDichoPorElCliente(ctx, name, input);
@@ -1201,6 +1202,26 @@ export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentTo
     // El rechazo «confirma si X va con tortilla…» llevaba al modelo a preguntarle al cliente lo que ya había contestado (omitía el campo o lo ponía en una nota).
     if (err instanceof OrderValidationError && err.constructor === OrderValidationError && FALTA_TORTILLA.test(err.message)) throw new OrderValidationError(`${err.message}${AVISO_TORTILLA_YA_DICHA}`);
     throw err;
+  }
+}
+
+/**
+ * Cerebro v2: al cotizar o crear a domicilio, si `colonia_entrega` viene vacía o no es una colonia conocida («cerca de la iglesia») pero la dirección que mandó el modelo
+ * (`customer_address`) sí nombra una, se usa esa. Antes la cotización contestaba «no reconozco esa colonia», el agente pedía otra referencia y acababa escalando
+ * zona_no_reconocida con una colonia que el cliente ya había escrito. Una `colonia_entrega` reconocida nunca se pisa; sin colonia conocida en la dirección, nada cambia.
+ */
+async function conColoniaDeLaDireccion(repo: RestaurantesRepository, ctx: AgentToolContext, name: string, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if ((name !== "cotizar_pedido" && name !== "crear_pedido") || !ctx.cerebroV2 || ctx.channel !== "whatsapp" || input.canal === "recoger") return input;
+  const direccion = textoOpcional(input.customer_address)?.trim();
+  if (!direccion) return input;
+  try {
+    const zonas = await repo.listKnownZones(ctx.organizationId);
+    const colonia = textoOpcional(input.colonia_entrega)?.trim() ?? "";
+    if (colonia && matchKnownZone(zonas, colonia)) return input;
+    const enLaDireccion = matchKnownZone(zonas, direccion);
+    return enLaDireccion ? { ...input, colonia_entrega: enLaDireccion.name } : input;
+  } catch {
+    return input;
   }
 }
 
