@@ -72,7 +72,7 @@ const RELLENO = new Set([
   "mandenme", "llevar", "llevo", "casa", "aqui", "alla", "tambien", "ademas", "mas", "cuanto", "cuesta", "cuestan", "vale", "valen", "precio", "precios", "tienen", "tiene", "hay", "venden", "manejan",
   "como", "cual", "cuales", "que", "es", "son", "esta", "estan", "algo", "otra", "otro", "otras", "otros", "ahorita", "hoy", "mañana", "manana", "ahora",
   // Muletillas con las que el cliente arranca el pedido («Ah ok, gracias. Entonces quiero…», «Bueno, pues mejor…»): si entran a la consulta el buscador no encuentra nada.
-  "ah", "oh", "eh", "mmm", "pues", "bueno", "entonces", "oye", "oiga", "mejor", "andale", "sale",
+  "ah", "oh", "eh", "mmm", "pues", "bueno", "entonces", "oye", "oiga", "mejor", "andale", "sale", "este", "perdon", "disculpe", "disculpa", "digo",
 ]);
 
 const SEPARADOR_DE_PRODUCTOS = /\s*(?:,|;|\n|\s+y\s+|\s+e\s+|\s+mas\s+|\s+ademas\s+|\s+tambien\s+)\s*/;
@@ -85,22 +85,72 @@ function limpiar(segmento: string): string {
     .trim();
 }
 
+// Preposiciones y conjunciones que quedan colgando al quitar el relleno («… y un flan para mandar a domicilio» -> «un flan a»): no son parte de ningun producto y cambian la busqueda.
+const BORDE = new Set(["a", "en", "de", "con", "al", "y", "e", "o"]);
+function sinBordes(parte: string, soloFinal = false): string {
+  const w = parte.split(" ").filter((x) => x !== "");
+  while (!soloFinal && w.length > 0 && BORDE.has(w[0]!)) w.shift();
+  while (w.length > 0 && BORDE.has(w[w.length - 1]!)) w.pop();
+  return w.join(" ");
+}
+
+const CANTIDAD = "\\d{1,3}|un|una|uno|otro|otra|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez";
+const FRACCION = "medio|media|cuarto";
+// Correccion a media frase (notas de voz): «dos alambres de pastor no no perdon mmm uno de arrachera». Solo cuenta si enseguida viene una cantidad: «perdon por la molestia» no corrige nada.
+const MARCA_DE_CORRECCION = "no\\s+no|no\\s+perdon|perdon|digo|mejor\\s+dicho|me\\s+equivoque|corrijo";
+const CORRECCION = new RegExp(`\\b(?:${MARCA_DE_CORRECCION})\\b(?:\\s+(?:eh|mmm|este|pues|no|mejor|bueno|que))*\\s+(?=(?:${CANTIDAD}|${FRACCION})\\b)`);
+// «…, digo, una de bistec»: la coma de DESPUES de la marca no separa renglones (la de antes si: lo corregido es el renglon anterior).
+const COMA_TRAS_CORRECCION = new RegExp(`\\b(${MARCA_DE_CORRECCION})\\s*[,;]\\s*`, "g");
+// «dos alambres de pastor», «una orden de tacos de bistec», «medio kilo de pastor»: el platillo (o la unidad) que nombra el renglon.
+const PLATILLO_DEL_RENGLON = new RegExp(`^(?:(?:${CANTIDAD}|${FRACCION})\\s+)?(?:ordenes?\\s+de\\s+)?([a-zñ]{4,})\\s+(?:de|del|al)\\s+\\S`);
+// «uno de pechuga», «3 de chuleta», «medio de bistec», «(otro) de pechuga»: cantidad y relleno, sin platillo.
+const ELIPSIS = new RegExp(`^(?:(${CANTIDAD}|${FRACCION})\\s+)?((?:de|del|al)\\s+\\S.*)$`);
+const NO_ES_PLATILLO = new Set(["orden", "ordenes", "medio", "media", "cuarto", "otro", "otra"]);
+
+function platilloDe(parte: string): string | null {
+  const nombre = PLATILLO_DEL_RENGLON.exec(parte)?.[1];
+  return nombre && !NO_ES_PLATILLO.has(nombre) ? nombre : null;
+}
+
 /** Consultas de `buscar_producto` que el servidor puede hacer con lo que escribio el cliente: primero el mensaje entero ya sin relleno (si nombra UN producto con su
  *  peso/cantidad, el tokenizador lo entiende completo) y, si esa no encuentra nada, el mensaje partido por comas / «y» / «mas». Funcion pura. Vacio = no hay nada que consultar
- *  (saludo, «si», ubicacion, nota de voz, toque de boton o mensaje largo). */
+ *  (saludo, «si», ubicacion, nota de voz, toque de boton o mensaje largo).
+ *  Un renglon sin platillo («y uno de pechuga») hereda el del renglon anterior («alambre de pechuga») y lo que el cliente corrigio a media frase («… no no perdon uno de
+ *  arrachera») no se busca: buscados tal cual devolvian todo lo de esa carne y el platillo pedido quedaba perdido en la lista. */
 export function consultasDeProductoDelMensaje(mensaje: string): { readonly entera: string | null; readonly partes: readonly string[] } {
   const crudo = mensaje.trim();
   if (crudo.length === 0 || crudo.length > 300 || crudo.startsWith("[") || toqueDeMensaje(crudo) !== null) return { entera: null, partes: [] };
   // El punto que cierra una frase separa como una coma («gracias. Entonces…» dejaba «gracias.» pegado, que no es relleno); el punto decimal de un peso («1.5 kg», «.500») se conserva.
   const texto = sinAcentos(crudo).replace(/[¡!¿?"“”]/g, " ").replace(/\.(?!\d)/g, "\n");
   // Cantidad: un mensaje sin ninguna palabra de 3+ letras (solo «ok», «si», numeros) no nombra un producto.
-  const entera = limpiar(texto.replace(/[,;\n]/g, " "));
-  if (!/[a-z]{3,}/.test(entera)) return { entera: null, partes: [] };
-  const partes = texto
-    .split(SEPARADOR_DE_PRODUCTOS)
-    .map(limpiar)
-    .filter((p) => /[a-z]{3,}/.test(p));
+  const enteraCruda = sinBordes(limpiar(texto.replace(/[,;\n]/g, " ")));
+  if (!/[a-z]{3,}/.test(enteraCruda)) return { entera: null, partes: [] };
+  let platillo: string | null = null;
+  let reescrito = false;
+  const partes: string[] = [];
+  for (let cruda of texto.replace(COMA_TRAS_CORRECCION, "$1 ").split(SEPARADOR_DE_PRODUCTOS)) {
+    for (let m = CORRECCION.exec(cruda); m; m = CORRECCION.exec(cruda)) {
+      const corregido = sinBordes(limpiar(cruda.slice(0, m.index)));
+      // La correccion abre el renglon («…, digo una de bistec»): lo corregido es el renglon anterior.
+      if (corregido === "") partes.pop();
+      platillo = platilloDe(corregido) ?? platillo;
+      cruda = cruda.slice(m.index + m[0].length);
+      reescrito = true;
+    }
+    const sinCola = sinBordes(limpiar(cruda), true);
+    const elipsis = ELIPSIS.exec(sinCola);
+    const fraccion = elipsis?.[1] !== undefined && new RegExp(`^(?:${FRACCION})$`).test(elipsis[1]) ? elipsis[1] : null;
+    const esKilo = platillo !== null && /^(?:kilos?|kg)$/.test(platillo);
+    let parte = sinBordes(sinCola);
+    if (elipsis && platillo && (fraccion !== null) === esKilo) {
+      parte = `${fraccion ? `${fraccion} ` : ""}${platillo} ${elipsis[2]}`;
+      reescrito = true;
+    } else platillo = platilloDe(parte) ?? platillo;
+    if (/[a-z]{3,}/.test(parte)) partes.push(parte);
+  }
   const unicas = [...new Set(partes)].slice(0, PRECARGA_MAX_CONSULTAS);
+  // Si algo se reescribio, el mensaje «entero» ya no sirve tal cual (trae lo corregido o el renglon sin platillo): la consulta entera es la de los renglones ya resueltos.
+  const entera = reescrito && unicas.length > 0 ? unicas.join(" y ") : enteraCruda;
   // Una sola parte con producto que no es el mensaje entero («un platillo de arrachera y un té»: «un te» no llega a consulta) también se busca sola si el entero no encuentra nada.
   return { entera, partes: unicas.length > 1 || (unicas.length === 1 && unicas[0] !== entera) ? unicas : [] };
 }
