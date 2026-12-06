@@ -42,7 +42,7 @@ import { armarBloquePedidoParaAviso } from "../aviso-pedido-gerente.ts";
 import type { AgentToolOutcome } from "../agent-tools/registry.ts";
 import { planCierreDeterminista } from "../agent-tools/cierre-determinista.ts";
 import { loteAdmiteResumenSinVuelta, type LlamadaDelLote } from "./cerebro-v2/resumen-sin-vuelta.ts";
-import { bloqueCantidadNoMultiplo, bloqueGringasYMestizasComoOrdenes, bloquePlatillosComoOrdenes, bloqueProductoNoManejado, bloqueUnaOrdenNoSonN } from "../unidades-pm.ts";
+import { aclararUnaOrdenNoSonN, bloqueCantidadNoMultiplo, bloqueGringasYMestizasComoOrdenes, bloquePlatillosComoOrdenes, bloqueProductoNoManejado, bloqueUnaOrdenNoSonN, objecionUnaNoN } from "../unidades-pm.ts";
 import { bloquePedidoPendienteTrasFalla } from "./falla-pendiente.ts";
 import { CONTADOR_AGENTE_UMBRAL, COPY_ESCALACION_CONTADOR, contarAgente, intentoDeColoniaDelCliente, pareceSoloNombre, pideRepetir } from "./contadores-agente.ts";
 import { bloqueDatosYaConsultados } from "./datos-ya-consultados.ts";
@@ -820,7 +820,12 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         const base = enforceQuotedTotal(enforceBistecPackNotice(lastQuoteRespaldaCortesia === false ? quitarCortesiaNoRespaldada(reply) : reply, working), lastQuoteTotal, lastQuoteAmounts);
         const conHorario = perfil === "taqueria_pm" ? corregirPromesaDeHorarioNocturno(base, horaLocalDelTurno) : base;
         // Cerebro v2 (politicas del 31-oct del suelto): sin propina no preguntada y sin promociones ofrecidas a domicilio o sin que el cliente pregunte.
-        return cerebroV2 && perfil === "taqueria_pm" ? quitarAlgoMasRepetido(enforcePromoPolicy(stripUnpromptedTip(conHorario, messages), messages), messages) : conHorario;
+        if (!cerebroV2 || perfil !== "taqueria_pm") return conHorario;
+        // «Solo 1, no 3»: si el modelo ofrece quitar el platillo en vez de aclarar que es una sola orden, la frase se corrige (la regla del turno sola no bastó en la medición).
+        const sinResponder = mensajesSinResponder(messages);
+        const objecion = objecionUnaNoN(sinResponder.map((m) => m.content).join("\n"), messages.slice(0, messages.length - sinResponder.length).reverse().find((m) => m.role === "assistant")?.content);
+        const aclarado = objecion === null ? conHorario : aclararUnaOrdenNoSonN(conHorario, objecion);
+        return quitarAlgoMasRepetido(enforcePromoPolicy(stripUnpromptedTip(aclarado, messages), messages), messages);
       };
       /** Zona horaria de la SUCURSAL del pedido (la misma que usa el servidor para validar la hora de recogida); si no se puede leer, la del agente. */
       const zonaDeLaSucursal = async (propertyIdDelPedido: string | null | undefined, branchSlug: unknown): Promise<string> => {

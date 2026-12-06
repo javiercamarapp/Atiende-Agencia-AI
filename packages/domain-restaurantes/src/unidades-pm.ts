@@ -418,6 +418,27 @@ export function bloqueUnaOrdenNoSonN(mensajeCliente: string, mensajeAsistente: s
   ].join("\n");
 }
 
+const OFRECE_QUITAR = /\b(?:quit(?:o|a|e|amos|emos|ar|arla|arlo|arlas|arlos)|retir(?:o|a|e|amos|emos|ar|arla|arlo)|elimin(?:o|a|e|amos|ar|arla|arlo)|la\s+dejo\s+o)\b/;
+
+/**
+ * Pura. Guarda del texto final para el turno de la objeción «una, no N»: las frases en las que el agente ofrece quitar el platillo se cambian por la aclaración (una sola
+ * orden, un solo cobro, N piezas). Si ninguna frase lo ofrece, la respuesta queda igual.
+ */
+export function aclararUnaOrdenNoSonN(respuesta: string, n: number): string {
+  const aclaracion = `Es una sola orden y se cobra una sola vez; esa orden trae ${n} piezas. Se la dejo anotada así.`;
+  // Frases completas con su puntuación y el espacio que sigue; «orden de 3; ¿desea…?» es UNA frase (el punto y coma no corta).
+  const frases = respuesta.match(/[^.!?\n]+[.!?]*\s*|\n+/g) ?? [respuesta];
+  let puesta = false;
+  const salida = frases.map((f) => {
+    if (!OFRECE_QUITAR.test(sinAcentos(f).toLowerCase())) return f;
+    const cola = /\s*$/.exec(f)?.[0] ?? "";
+    if (puesta) return "";
+    puesta = true;
+    return `${aclaracion}${cola}`;
+  });
+  return puesta ? salida.join("").trimEnd() : respuesta;
+}
+
 // ── R22 (T7-074): «2 mestizas» (sin decir «ordenes» ni «piezas») no puede cotizarse como 2 ORDENES (4 piezas) ──────────────────────────────────────────────────────
 /**
  * Pura. El cliente dijo un numero N pegado al producto («2 mestizas», «dos gringas de pastor») SIN «orden(es)» ni «pieza(s)» delante, y la cotizacion trae `piezasCotizadas` = N * piezasPorOrden
