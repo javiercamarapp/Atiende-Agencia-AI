@@ -229,14 +229,40 @@ export function montoDePago(t: string): number | undefined {
   return undefined;
 }
 
+// Formas de pago como las escribe un cliente con prisa: la palabra exacta, a UNA falta de ella («efectibo», «efetivo», «targeta», «tarjta») o abreviada («en efe», «tdc»).
+// Antes de comparar se igualan las letras que suenan igual (b/v, k/c, g/j). Solo palabras de 6+ letras que empiezan como la original: «afectivo», «defecto» o «carpeta» no cuentan.
+const PALABRAS_EFECTIVO = /\b(?:efectivo|cash)\b|\b(?:en|con|de)\s+efe\b|^efe\b/;
+const PALABRAS_TARJETA = /\b(?:tarjeta|terminal|debito|credito|tdc|tdd)\b/;
+const sonido = (w: string): string => w.replace(/b/g, "v").replace(/k/g, "c").replace(/g/g, "j");
+
+/** ¿`a` y `b` difieren en a lo más una letra (cambiada, de más o de menos)? */
+function aUnaFalta(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+
+function palabraConFalta(t: string, palabra: string): boolean {
+  const objetivo = sonido(palabra);
+  return t.split(/[^a-zñ]+/).some((w) => w.length >= 6 && w[0] === palabra[0] && aUnaFalta(sonido(w.replace(/s$/, "")), objetivo));
+}
+
+/** Forma de pago que NOMBRA el mensaje (texto ya normalizado), tolerando una falta de ortografía; `undefined` si no nombra ninguna o nombra las dos. Pura. */
+export function formaDePagoNombrada(t: string): "efectivo" | "tarjeta" | undefined {
+  const efectivo = PALABRAS_EFECTIVO.test(t) || palabraConFalta(t, "efectivo");
+  const tarjeta = PALABRAS_TARJETA.test(t) || palabraConFalta(t, "tarjeta");
+  return efectivo === tarjeta ? undefined : efectivo ? "efectivo" : "tarjeta";
+}
+
 /** Extrae pago / efectivo / propina del texto del cliente. Un monto solo cuenta como «efectivo con» si alcanza el total (si se conoce). */
 export function datosDelMensaje(mensaje: string, total?: number): DatosDelMensaje {
   const t = normalizar(mensaje);
   const out: { -readonly [K in keyof DatosDelMensaje]: DatosDelMensaje[K] } = {};
-  const tarjeta = /\b(?:tarjeta|terminal|debito|credito)\b/.test(t);
-  const efectivoPalabra = /\b(?:efectivo|cash)\b/.test(t);
-  if (tarjeta && !efectivoPalabra) out.pago = "tarjeta";
-  else if (efectivoPalabra && !tarjeta) out.pago = "efectivo";
+  const nombrada = formaDePagoNombrada(t);
+  if (nombrada) out.pago = nombrada;
   const dicePropina = /\bpropina\b|\d\s*%|\bpor\s*ciento\b/.test(t);
   if (/\bsin\s+propina\b|\bno\s+(?:quiero|dejo|voy\s+a\s+dejar|le\s+(?:quiero|dejo))\s+(?:dejar\s+)?propina\b|\bno\s+propina\b/.test(t)) out.sinPropina = true;
   else {

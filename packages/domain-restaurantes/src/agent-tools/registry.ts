@@ -20,6 +20,7 @@ import type { AvisoDelTelefono } from "../repository.ts";
 import { avisoCreadoUrgente, planDeAviso } from "../whatsapp/cerebro-v2/avisos.ts";
 import { claseDelRechazoOtroPedido, entradaClasificadorPedidoAparte, idsPedidosCreadosEnSesion, motivoOtroPedidoEnSesion, RECHAZO_COTIZA_OTRO_PEDIDO, RECHAZO_COTIZA_PEDIDO_APARTE, type EntradaIntencionPedidoAparte, type IntencionPedidoAparte } from "../whatsapp/cerebro-v2/pedido-aparte.ts";
 import type { MensajeHilo } from "../whatsapp/cerebro-v2/texto-plano.ts";
+import { montoDichoPorElCliente } from "../whatsapp/cerebro-v2/pago.ts";
 import { MOTIVOS_AVISO_CON_PEDIDO, armarBloquePedidoParaAviso, componerMensajeAviso, corregirAvisoCotizado } from "../aviso-pedido-gerente.ts";
 import { cargarMemoria, evaluarReincidencia } from "../cliente-360/memoria.ts";
 import { elegirPedido, repetirPedido } from "../cliente-360/repetir.ts";
@@ -89,6 +90,7 @@ import {
   datosDeCierreDeEntrada,
   datosDelMensaje,
   billeteExplicitoDelMensaje,
+  formaDePagoNombrada,
   HABLA_DE_PAGO,
   normalizar,
   decidirConfirmacion,
@@ -1246,17 +1248,25 @@ function exigirPagoDichoPorElCliente(ctx: AgentToolContext, name: string, input:
   if (pago !== "efectivo" && pago !== "tarjeta") return; // sin forma de pago la validacion del pedido ya la pide
   const hilo = ctx.conversacionReciente;
   const dicha = hilo.some((m, i) => {
-    if (m.role !== "user" || datosDelMensaje(m.content).pago !== pago) return false;
+    if (m.role !== "user") return false;
+    const texto = normalizar(m.content);
+    const previo = hilo.slice(0, i).reverse().find((x) => x.role === "assistant");
+    const preguntaPrevia = previo === undefined ? "" : normalizar(String(previo.content ?? ""));
+    // «con uno de 600», «con de 600 k me dan cambio»: el monto que contesta «¿con cuánto paga?» es efectivo aunque no traiga la palabra (y aunque el «efectivo» de antes
+    // viniera ilegible). Sin esto el pedido se rechazaba con «falta saber con cuánto paga» y la pregunta se repetía sin salida.
+    if (pago === "efectivo" && formaDePagoNombrada(texto) !== "tarjeta" && PREGUNTA_CON_CUANTO.test(preguntaPrevia) && montoDichoPorElCliente([m.content]) !== null) return true;
+    if (datosDelMensaje(m.content).pago !== pago) return false;
     // `datosDelMensaje` toma una cifra que cierra el mensaje como «paga con N» (efectivo): «paso a las 7:45» o «cocas, 2» no hablan de pago. La cifra suelta
     // solo es evidencia si el mensaje habla de pago o contesta una pregunta de pago del asistente («¿efectivo o tarjeta?», «¿con cuánto paga?»).
-    if (PALABRA_DE_PAGO.test(normalizar(m.content))) return true;
-    const previo = hilo.slice(0, i).reverse().find((x) => x.role === "assistant");
-    return previo !== undefined && PREGUNTA_DE_PAGO.test(normalizar(String(previo.content ?? "")));
+    if (PALABRA_DE_PAGO.test(texto) || formaDePagoNombrada(texto) === pago) return true;
+    return PREGUNTA_DE_PAGO.test(preguntaPrevia);
   });
   if (!dicha) throw new OrderValidationError(PAGO_NO_DICHO_POR_EL_CLIENTE);
 }
 /** El mensaje del cliente nombra una forma de pago o un billete («tarjeta», «efectivo», «pago con 500», «billete de 200», «cambio de 500»). Texto normalizado. */
 const PALABRA_DE_PAGO = /\b(?:efectivo|cash|tarjeta|terminal|debito|credito|pago|pagar|pagare|paga|billete|cambio\s+de)\b/;
+/** El asistente acaba de preguntar con cuánto paga el cliente (el billete). Texto normalizado. */
+const PREGUNTA_CON_CUANTO = /\bcon\s+cuanto\b[^?]*\?/;
 /** El asistente acaba de preguntar por el pago. Texto normalizado. */
 const PREGUNTA_DE_PAGO = /\b(?:efectivo|tarjeta|forma\s+de\s+pago|con\s+cuanto|cuanto\s+(?:va\s+a\s+)?paga)/;
 
