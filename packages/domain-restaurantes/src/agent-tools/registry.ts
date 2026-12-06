@@ -3234,10 +3234,14 @@ async function planDeAvisoV2(repo: RestaurantesRepository, ctx: AgentToolContext
   const filas = await repo.listarAvisosDelTelefono(ctx.organizationId, ctx.phone, 1);
   if (!filas) return { accion: "registrar" };
   const original = new Map(filas.map((f) => [f.id, f.reason ?? ""]));
+  // La ventana de 30 minutos se mide con el reloj que fechó los avisos (el de la base, que viaja en la lectura), no con el del proceso: si no coinciden, un aviso
+  // de hace dos minutos parecía viejo (y se abría otro por el mismo asunto) o uno viejo parecía recién creado. Sin el dato (doble de prueba), el reloj del proceso.
+  const ahoraDeLosAvisos = Date.parse(String(filas[0]?.ahora_bd ?? ""));
+  const ahoraMs = Number.isFinite(ahoraDeLosAvisos) ? ahoraDeLosAvisos : Date.now();
   const plan = planDeAviso(
     filas.map((f) => ({ id: f.id, reason: razonDelSueltoParaDedupe(f.reason, f.message), message: f.message, branch_id: f.property_id, created_at: f.created_at, resolved: f.resolved })),
     razonDelSueltoParaDedupe(reason, mensaje),
-    Date.now(),
+    ahoraMs,
     // Un aviso genérico («otro»: el del servidor cuando el modelo dice «ya avisé», o el del modelo sin motivo propio) no abre otra fila si el cliente ya tiene un aviso
     // abierto: se le anexa. Los de alta prioridad (alergia, cobro, cancelación…) conservan sus reglas por categoría.
     { branchId: ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null, message: mensaje, ...(reason === "escalada:otro" ? { cualquierAbierto: true } : {}) },
@@ -3248,7 +3252,7 @@ async function planDeAvisoV2(repo: RestaurantesRepository, ctx: AgentToolContext
     const nueva = razonDelSueltoParaDedupe(reason, mensaje);
     if (ctx.avisoUrgente || nueva.startsWith("alto_riesgo:") || categoriaDeRazon(normAviso(nueva)) !== null) return plan;
     const branchId = ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null;
-    const delServidor = filas.find((f) => !f.resolved && (f.property_id ?? null) === branchId && f.reason === "escalada:otro" && String(f.message ?? "").includes(MARCA_AVISO_DEL_SERVIDOR) && Date.now() - Date.parse(String(f.created_at ?? "")) <= VENTANA_AVISO_DUPLICADO_MIN * 60_000);
+    const delServidor = filas.find((f) => !f.resolved && (f.property_id ?? null) === branchId && f.reason === "escalada:otro" && String(f.message ?? "").includes(MARCA_AVISO_DEL_SERVIDOR) && ahoraMs - Date.parse(String(f.created_at ?? "")) <= VENTANA_AVISO_DUPLICADO_MIN * 60_000);
     return delServidor ? { accion: "anexar", razonAbierta: "escalada:otro" } : plan;
   }
   if (ctx.avisoUrgente && !avisoCreadoUrgente(plan.fila.message)) return { accion: "registrar" };
