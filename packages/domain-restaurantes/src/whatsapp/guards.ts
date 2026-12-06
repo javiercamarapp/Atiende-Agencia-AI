@@ -1066,6 +1066,14 @@ const HIGH_RISK_PATTERNS: readonly Patron[] = [
     reply: "Lamento mucho lo ocurrido. Ya avisé al gerente para que revise su caso y lo contacte directamente; yo no puedo prometerle una reposición ni un descuento.",
   },
   {
+    // «Llevo más de hora y media esperando mi pedido»: la misma urgencia y el mismo aviso de abajo, pero el texto fijo se disculpa por la demora (el de abajo, sin espera, no tiene por que).
+    // No dice que ya salio ni cuanto falta: eso lo sabe la sucursal.
+    intent: "urgencia",
+    pattern: ESPERA_LARGA,
+    cuando: (texto, ctx) => esperaLargaDelPedido(texto, ctx),
+    reply: "Lamento mucho la demora, disculpe el inconveniente. Ya avisé al equipo para que lo contacte de inmediato.",
+  },
+  {
     // "urgente" como enfasis de un pedido nuevo ("medio kilo de pastor, lo necesito urgente") NO es una emergencia: solo escala cuando habla del pedido que ya existe.
     intent: "urgencia",
     pattern: new RegExp(`\\burgen(?:te|cia)\\b|${ESPERA_LARGA.source}`),
