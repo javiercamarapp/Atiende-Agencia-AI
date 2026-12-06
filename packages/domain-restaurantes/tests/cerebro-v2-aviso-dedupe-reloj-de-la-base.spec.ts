@@ -7,7 +7,8 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { executeAgentToolSafely } from "../src/agent-tools/registry.ts";
 import { InMemoryRestaurantesRepository } from "../src/in-memory-repository.ts";
-import type { AvisoDelTelefono, CallbackRequest, CallbackRequestInput } from "../src/repository.ts";
+import type { AvisoDelTelefono } from "../src/repository.ts";
+import type { CallbackRequest, CallbackRequestInput } from "../src/types.ts";
 
 const PM = { perfil: "taqueria_pm" as const, agentName: null, businessName: null, toneStyle: null, deliveryTimeText: "de 40 a 50 minutos", escalationReasonsOff: [] };
 const TEL = "+5219995550123";

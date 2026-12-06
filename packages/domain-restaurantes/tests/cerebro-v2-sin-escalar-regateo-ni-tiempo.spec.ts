@@ -25,7 +25,7 @@ async function mundo() {
     repo.seedOrder({
       id: randomUUID(), organizationId, propertyId: pensiones, customerId: null, customerName: "Ciro Balam", customerPhone: TEL, customerAddress: "Calle 7 #212, Residencial Pensiones", customerEmail: null,
       branch: "Victory Pensiones", total: 296, status: "preparando", items: [{ id: "p1", name: "Alambre de Pechuga", price: 148, quantity: 2 }], source: "whatsapp", notes: null, paymentMethod: "efectivo",
-      callTranscript: null, callRecordingUrl: null, dedupeFingerprint: null, idempotencyKey: null, createdAt: new Date(Date.now() - haceMin * 60_000).toISOString(), orderNumber: 5102,
+      callTranscript: null, callRecordingUrl: null, dedupeFingerprint: null, idempotencyKey: null, assignedRepartidorId: null, estimatedDeliveryAt: null, incidentNote: null, createdAt: new Date(Date.now() - haceMin * 60_000).toISOString(), orderNumber: 5102,
     } as Order);
   return { repo, organizationId, ctx, conPedido, pensiones };
 }
