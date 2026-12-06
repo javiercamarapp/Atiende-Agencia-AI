@@ -726,6 +726,10 @@ const PROMESA_DE_PRODUCTO =
 // Tampoco lo incluido sin costo que va en notas (tortilla, salsas, cebolla…): no se busca ni se cobra.
 const NO_ES_PRODUCTO =
   /^(?:pedido|orden|nombre|direcci[oó]n|domicilio|datos?|total|cuenta|resumen|comentarios?|notas?|instrucci|ubicaci[oó]n|informaci[oó]n|men[uú]|opciones|precios?|cambio|cotizaci[oó]n|folio|ticket|recibo|terminal|link|enlace|n[uú]mero|tortillas?|salsas?|cebolla|cilantro|lim[oó]n(?:es)?|verduras?|chiles?|picante|hielo|servilletas?|cubiertos?|desechables?|propina)\b/i;
+// Tampoco es un producto la dirección de entrega ni sus referencias («la entrega en Calle 19 #104», «la casa verde con balcón», «la colonia Itzimná»)…
+const ES_DIRECCION = /^(?:entrega|env[ií]o|calle|avenida|av\.?|casa|depto\.?|departamento|edificio|colonia|fracc\w*|privada|referencias?|cruzamientos?|port[oó]n|reja)\b|#\s?\d|\b\d+\s*(?:x|por|entre)\s*\d+/i;
+// …ni una indicación de cocina sobre algo ya pedido («la carne bien doradita», «los tacos bien dorados», «la carne término medio»): va en notas, no se busca en el menú.
+const ES_INDICACION_DE_COCINA = /\b(?:bien|muy|poco|poquito|medio|m[aá]s|menos)\s+(?:dorad|cocid|tostad|asad|frit|calient|suave|blandit|crujient|quemad|picos|hech)\w*|\bt[eé]rmino\s+(?:medio|tres\s+cuartos|rojo|bien)\b|\b(?:doradit|tostadit|calientit|cociditos?)\w*/i;
 const PALABRA_VACIA_PRODUCTO = new Set(["de", "del", "con", "sin", "y", "e", "a", "al", "el", "la", "los", "las", "un", "una", "unos", "unas", "su", "sus", "por", "para", "orden", "ordenes"]);
 const palabrasDeProducto = (t: string) =>
   plegarBusqueda(t).split(/[^a-z0-9ñ]+/).filter((w) => w.length > 1 && !/^\d+$/.test(w) && !PALABRA_VACIA_PRODUCTO.has(w));
@@ -743,7 +747,7 @@ export function promesaDeProductoSinBuscar(texto: string, messages: readonly Men
     const m = PROMESA_DE_PRODUCTO.exec(cruda);
     if (!m) continue;
     const producto = (m[1] ?? "").trim().replace(/\s+(?:por\s+favor|enseguida|ahorita|de\s+inmediato)$/i, "");
-    if (NO_ES_PRODUCTO.test(producto)) continue;
+    if (NO_ES_PRODUCTO.test(producto) || ES_DIRECCION.test(producto) || ES_INDICACION_DE_COCINA.test(producto)) continue;
     const palabras = palabrasDeProducto(producto).map(raizDePalabra);
     // Solo lo que el cliente nombró (eco de su pedido) y que ninguna herramienta devolvió.
     if (palabras.length === 0 || !palabras.some((w) => delCliente.has(w))) continue;
