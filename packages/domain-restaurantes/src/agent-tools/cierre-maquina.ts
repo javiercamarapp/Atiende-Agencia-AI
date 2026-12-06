@@ -232,7 +232,15 @@ export function montoDePago(t: string): number | undefined {
 // Formas de pago como las escribe un cliente con prisa: la palabra exacta, a UNA falta de ella («efectibo», «efetivo», «targeta», «tarjta») o abreviada («en efe», «tdc»).
 // Antes de comparar se igualan las letras que suenan igual (b/v, k/c, g/j). Solo palabras de 6+ letras que empiezan como la original: «afectivo», «defecto» o «carpeta» no cuentan.
 const PALABRAS_EFECTIVO = /\b(?:efectivo|cash)\b|\b(?:en|con|de)\s+efe\b|^efe\b/;
-const PALABRAS_TARJETA = /\b(?:tarjeta|terminal|debito|credito|tdc|tdd)\b/;
+const PALABRAS_TARJETA = /\b(?:tarjeta|terminal|debito|credito|tdc|tdd|card|debit|credit)\b/;
+// La forma que el cliente DESCARTA no es la suya: «no quiero efectivo», «sin efectivo», «nada de efectivo», «no traigo tarjeta», «not cash», «no card», «tarjeta no».
+// Solo «no» pegado a la forma (con un verbo de pago y una preposición de por medio a lo más): «no, con tarjeta» y «no tengo cambio, pago en efectivo» no descartan nada.
+const FORMA_DE_PAGO = "(?:efectivo|efe|cash|tarjeta|terminal|debito|credito|card)";
+const FORMA_DESCARTADA = new RegExp(
+  String.raw`\b(?:no|ni|sin|nada\s+de|not)\s+(?:(?:quiero|ando|traigo|tengo|manejo|cuento|uso|llevo|pago|pagare|voy\s+a\s+pagar|es|sera|necesito|paying|pay|have|want)\s+)?(?:(?:con|en|de|nada\s+de|la|el|with|in|by|any)\s+){0,2}${FORMA_DE_PAGO}\b` +
+    String.raw`|\b${FORMA_DE_PAGO}\s+no\s*(?=[.,;!?]|$)`,
+  "g",
+);
 const sonido = (w: string): string => w.replace(/b/g, "v").replace(/k/g, "c").replace(/g/g, "j");
 
 /** ¿`a` y `b` difieren en a lo más una letra (cambiada, de más o de menos)? */
@@ -250,11 +258,16 @@ function palabraConFalta(t: string, palabra: string): boolean {
   return t.split(/[^a-zñ]+/).some((w) => w.length >= 6 && w[0] === palabra[0] && aUnaFalta(sonido(w.replace(/s$/, "")), objetivo));
 }
 
-/** Forma de pago que NOMBRA el mensaje (texto ya normalizado), tolerando una falta de ortografía; `undefined` si no nombra ninguna o nombra las dos. Pura. */
+/** Forma de pago que NOMBRA el mensaje (texto ya normalizado), tolerando una falta de ortografía, en español o en inglés; la forma que el cliente descarta («no quiero efectivo») no cuenta. `undefined` si no nombra ninguna o nombra las dos. Pura. */
 export function formaDePagoNombrada(t: string): "efectivo" | "tarjeta" | undefined {
-  const efectivo = PALABRAS_EFECTIVO.test(t) || palabraConFalta(t, "efectivo");
-  const tarjeta = PALABRAS_TARJETA.test(t) || palabraConFalta(t, "tarjeta");
+  const { efectivo, tarjeta } = formasDePagoMencionadas(t);
   return efectivo === tarjeta ? undefined : efectivo ? "efectivo" : "tarjeta";
+}
+
+/** Formas de pago que el mensaje (texto ya normalizado) nombra SIN descartarlas; puede nombrar las dos («con tarjeta… y la diferencia en efectivo»). Pura. */
+export function formasDePagoMencionadas(t: string): { readonly efectivo: boolean; readonly tarjeta: boolean } {
+  const queda = t.replace(FORMA_DESCARTADA, " ");
+  return { efectivo: PALABRAS_EFECTIVO.test(queda) || palabraConFalta(queda, "efectivo"), tarjeta: PALABRAS_TARJETA.test(queda) || palabraConFalta(queda, "tarjeta") };
 }
 
 /** Extrae pago / efectivo / propina del texto del cliente. Un monto solo cuenta como «efectivo con» si alcanza el total (si se conoce). */

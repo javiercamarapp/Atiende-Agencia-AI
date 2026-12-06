@@ -92,6 +92,7 @@ import {
   datosDelMensaje,
   billeteExplicitoDelMensaje,
   formaDePagoNombrada,
+  formasDePagoMencionadas,
   HABLA_DE_PAGO,
   normalizar,
   decidirConfirmacion,
@@ -1305,6 +1306,10 @@ function exigirPagoDichoPorElCliente(ctx: AgentToolContext, name: string, input:
     // «con uno de 600», «con de 600 k me dan cambio»: el monto que contesta «¿con cuánto paga?» es efectivo aunque no traiga la palabra (y aunque el «efectivo» de antes
     // viniera ilegible). Sin esto el pedido se rechazaba con «falta saber con cuánto paga» y la pregunta se repetía sin salida.
     if (pago === "efectivo" && formaDePagoNombrada(texto) !== "tarjeta" && PREGUNTA_CON_CUANTO.test(preguntaPrevia) && montoDichoPorElCliente([m.content]) !== null) return true;
+    // «Con tarjeta… cóbreme 500 y que me den la diferencia en efectivo»: nombra las dos sin descartar ninguna, pero SÍ dijo la suya. Cuenta como dicha salvo que solo
+    // pregunte por las opciones («¿efectivo o tarjeta?»): la guarda evita que el modelo invente la forma de pago, no decide entre dos que el cliente sí escribió.
+    const mencionadas = formasDePagoMencionadas(texto);
+    if (mencionadas.efectivo && mencionadas.tarjeta && mencionadas[pago] && !PREGUNTA_POR_LAS_OPCIONES.test(texto)) return true;
     if (datosDelMensaje(m.content).pago !== pago) return false;
     // `datosDelMensaje` toma una cifra que cierra el mensaje como «paga con N» (efectivo): «paso a las 7:45» o «cocas, 2» no hablan de pago. La cifra suelta
     // solo es evidencia si el mensaje habla de pago o contesta una pregunta de pago del asistente («¿efectivo o tarjeta?», «¿con cuánto paga?»).
@@ -1315,6 +1320,8 @@ function exigirPagoDichoPorElCliente(ctx: AgentToolContext, name: string, input:
 }
 /** El mensaje del cliente nombra una forma de pago o un billete («tarjeta», «efectivo», «pago con 500», «billete de 200», «cambio de 500»). Texto normalizado. */
 const PALABRA_DE_PAGO = /\b(?:efectivo|cash|tarjeta|terminal|debito|credito|pago|pagar|pagare|paga|billete|cambio\s+de)\b/;
+/** El cliente pregunta qué formas de pago hay («¿efectivo o tarjeta?», «aceptan tarjeta o solo efectivo»): no dice cuál es la suya. Texto normalizado. */
+const PREGUNTA_POR_LAS_OPCIONES = /\b(?:efectivo|tarjeta|cash|card)\s+(?:o|or)\s+(?:(?:solo|con|en|only|by)\s+)*(?:efectivo|tarjeta|cash|card)\b|\bacepta[ns]?\b|\b(?:do|can)\s+(?:you|i)\b/;
 /** El asistente acaba de preguntar con cuánto paga el cliente (el billete). Texto normalizado. */
 const PREGUNTA_CON_CUANTO = /\bcon\s+cuanto\b[^?]*\?/;
 /** El asistente acaba de preguntar por el pago. Texto normalizado. */
