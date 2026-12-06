@@ -2,7 +2,7 @@
 // la otra mitad del día o con la fecha de hoy cuando ya es la madrugada siguiente: la hora queda en el PASADO. El servidor contestaba «esa hora ya pasó» y el pedido
 // terminaba a otra hora (medición C5: 2 conversaciones). El servidor ya sabe resolver «la siguiente vez que el reloj marca esa hora» cuando el modelo omite la hora
 // (instanteDeHoraDicha); ahora hace lo mismo cuando el modelo la manda en el pasado. Una hora del modelo que ya es futura no se toca.
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { nuevoViaje, pedidosDe, type Viaje } from "./qa-viaje/arnes-viaje.ts";
 
 function capturarHoras(v: Viaje): Array<string | null> {
