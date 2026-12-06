@@ -68,6 +68,23 @@ describe("escalar_a_humano «otro» con un aviso abierto del mismo cliente (cere
     expect(await m.abiertos()).toHaveLength(2);
   });
 
+  it("al revés: abierto el «otro» del servidor, la escalada del modelo por el mismo asunto se le anexa (un solo aviso)", async () => {
+    const m = await mundo();
+    await m.escalar("wamid.a", "otro", OTRO_DEL_SERVIDOR, true);
+    vi.setSystemTime(new Date("2026-10-13T19:02:00-06:00"));
+    expect((await m.escalar("wamid.b", "queja", "Pide que cambien la dirección del pedido de su vecino a la suya")).result).not.toHaveProperty("error");
+    const filas = await m.abiertos();
+    expect(filas).toHaveLength(1);
+    expect(filas[0]!.message).toMatch(/vecino/);
+  });
+
+  it("abierto el «otro» del servidor, un aviso de alto riesgo sigue siendo un aviso aparte", async () => {
+    const m = await mundo();
+    await m.escalar("wamid.a", "otro", OTRO_DEL_SERVIDOR, true);
+    await m.escalar("wamid.b", "alergia_salud", "Alergia al cacahuate: pregunta por las salsas");
+    expect(await m.abiertos()).toHaveLength(2);
+  });
+
   it("pasada la ventana de 30 minutos, el «otro» es un aviso nuevo", async () => {
     const m = await mundo();
     await m.escalar("wamid.a", "queja", "Llegaron fríos los tacos");
