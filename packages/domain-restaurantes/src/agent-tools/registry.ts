@@ -1420,6 +1420,32 @@ function avisoHoraDistinta(dicha: string): string {
   return `La última hora que dijo el cliente es ${dicha}, pero esta cotización quedó con otra. NO muestre este resumen todavía: vuelva a llamar cotizar_pedido con la hora del cliente (hora_recogida o programado_para; en recoger la misma hora en las dos llamadas). Si el cliente hablaba de otra cosa y la hora cotizada es la correcta, ignore este aviso.`;
 }
 
+/**
+ * Cerebro v2: el cliente dice una hora de reloj sin «am/pm» («a las 5:30» a las 16:40, «a las 12:15» a las 23:30) y el modelo manda `hora_recogida` con la otra mitad del
+ * día o con la fecha de hoy cuando ya toca la madrugada siguiente: la hora llega en el PASADO y el pedido se rechazaba con «esa hora ya pasó». Una hora de recoger en el
+ * pasado nunca es lo que quiso el cliente: se toma la siguiente vez que el reloj de la sucursal marca esa hora (la misma regla de `instanteDeHoraDicha` cuando el modelo
+ * la omite), respetando el «de la mañana / tarde» que el cliente sí haya dicho. Si la siguiente queda a más de 6 horas no se adivina: queda como vino y la rechazan las reglas de siempre.
+ */
+async function conHoraDelModeloYaPasada(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp") return input;
+  const texto = textoOpcional(input.hora_recogida)?.trim() ?? "";
+  if (!ISO_CON_ZONA_DEL_MODELO.test(texto)) return input;
+  const delModelo = Date.parse(texto);
+  const ahora = ctx.flow?.now ? ctx.flow.now() : Date.now();
+  if (Number.isNaN(delModelo) || delModelo > ahora) return input;
+  const zona = (await zonaDeSucursal(repo, ctx, input.branch_slug).catch(() => null)) ?? resolverZonaHorariaNegocio(null);
+  const { minutos } = componentesLocales(new Date(delModelo), zona);
+  const minuto12 = (Math.floor(minutos / 60) % 12) * 60 + (minutos % 60);
+  const dicha = ctx.conversacionReciente ? horaDichaPorElCliente(ctx.conversacionReciente) : null;
+  const meridiano = dicha && dicha.minuto12 === minuto12 ? dicha.meridiano : null;
+  const siguiente = instanteDeHoraDicha({ minuto12, meridiano }, ahora, zona);
+  // Una hora recién pasada («a las 6» dicho a las 6:10) daría la de 12 horas después: eso no es un tropiezo de am/pm. Solo se corrige si la siguiente queda cerca.
+  if (!siguiente || Date.parse(siguiente) - ahora > HORA_PASADA_CORREGIBLE_MAX_MIN * 60_000) return input;
+  return { ...input, hora_recogida: siguiente };
+}
+/** Hasta cuántos minutos adelante puede quedar la hora corregida de `conHoraDelModeloYaPasada`. */
+const HORA_PASADA_CORREGIBLE_MAX_MIN = 6 * 60;
+
 /** Maximo de `minutos_para_recoger` (misma cota que la recogida de hoy: `HORA_RECOGIDA_MAX_HORAS`). */
 const MINUTOS_PARA_RECOGER_MAX = 12 * 60;
 
@@ -1431,6 +1457,7 @@ const MINUTOS_PARA_RECOGER_MAX = 12 * 60;
  */
 async function conHoraDeRecogidaRelativa(repo: RestaurantesRepository, ctx: AgentToolContext, name: string, input: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (name !== "cotizar_pedido" && name !== "crear_pedido") return input;
+  if (textoOpcional(input.hora_recogida) && !textoOpcional(input.programado_para) && input.canal === "recoger") return conHoraDelModeloYaPasada(repo, ctx, input);
   if (textoOpcional(input.hora_recogida) || textoOpcional(input.programado_para) || input.canal !== "recoger") return input;
   const crudo = input.minutos_para_recoger;
   const minutos = typeof crudo === "number" ? crudo : typeof crudo === "string" && crudo.trim() !== "" ? Number(crudo) : NaN;
