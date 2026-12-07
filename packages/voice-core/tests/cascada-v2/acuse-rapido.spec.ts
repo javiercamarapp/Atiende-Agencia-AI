@@ -98,6 +98,14 @@ describe("acuse rapido: lista fija y neutra, sin modelo", () => {
     for (const a of ACUSES_NEUTROS) expect(a.toLowerCase()).toMatch(/\b(momento|d[eé]jeme|lo reviso|perm[ií]tame|reviso)\b/);
   });
 
+  // E2E r5 (VZ02 c1 rep2): al «Gracias, ahí paso.» del cliente sono «Entendido, lo reviso.» antes de la despedida.
+  it("un agradecimiento o despedida del cliente no lleva acuse (no hay nada que revisar)", async () => {
+    const t = await abrir();
+    await t.decir("Gracias, ahí paso.");
+    expect(t.tts.frases.filter(ES_ACUSE)).toEqual([]);
+    await t.terminar();
+  });
+
   it("en un turno lento del preciso suena un acuse de la lista, ANTES de la respuesta, sin pedirselo a ningun modelo y sin entrar al historial", async () => {
     const t = await abrir();
     await t.decir("quiero tres tacos de pastor y una coca para recoger");
