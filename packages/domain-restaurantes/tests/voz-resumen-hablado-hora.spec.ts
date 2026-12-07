@@ -54,3 +54,17 @@ describe("resumen hablado: carne por peso", () => {
     expect(con("Salsa — 120 g")).toContain("1 Salsa");
   });
 });
+
+// E2E r5 (VZ04 c1 rep2): el resumen del servidor sono «3 taco al pastor, individual, en tortilla de harina».
+describe("resumen hablado: aclaraciones de catalogo que no se dicen", () => {
+  it("«(individual)» no se lee: «3 Taco Al Pastor, en tortilla de harina»", () => {
+    const t = resumenHablado({ lineas: [{ name: "Taco Al Pastor (individual)", quantity: 3, tortilla: "harina" }], canal: "recoger", pago: "efectivo", total: 126 });
+    expect(t).toContain("Le confirmo su pedido: 3 Taco Al Pastor, en tortilla de harina.");
+    expect(t).not.toMatch(/individual/i);
+  });
+  it("las demas aclaraciones entre parentesis se siguen leyendo", () => {
+    const t = resumenHablado({ lineas: [{ name: "Extra Salsa (doble porción: salsa roja)", quantity: 1 }], canal: "recoger", pago: "efectivo", total: 19 });
+    expect(t).toMatch(/1 Extra Salsa, doble porción\s+salsa roja/);
+  });
+});
+
