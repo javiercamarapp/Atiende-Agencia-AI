@@ -86,6 +86,64 @@ export function enforceQuotedTotal(reply: string, lastQuoteTotal: number | null,
   });
 }
 
+/** Renglon de la cotizacion vigente como lo entrega cotizar_pedido: `quantity` = lo que se cobra (ordenes o unidades); `requested_quantity` = piezas. */
+export interface RenglonCotizado {
+  readonly name?: unknown;
+  readonly quantity?: unknown;
+  readonly requested_quantity?: unknown;
+  readonly pack_size?: unknown;
+}
+const NUMERO_EN_PALABRA: Readonly<Record<string, number>> = { un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10 };
+/** Sin acentos y en minusculas, caracter por caracter (mismo largo que el original: los indices sirven en los dos). */
+const plegarMismoLargo = (s: string): string => Array.from(s, (c) => (c.length === 1 ? (c.normalize("NFD")[0] ?? c).toLowerCase() : c)).join("");
+// Inicio de un renglon de lista: viñeta (o numeral «1.»), adornos de WhatsApp, la cantidad, «x» opcional y «órdenes de / piezas de» opcional.
+const INICIO_DE_RENGLON = /^(\s*(?:[-•·–*]|\d{1,2}[.)])\s+[*_~]*)(\d{1,3}|un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez)(\s*x\s+|\s+)(?:(ordenes|orden|piezas|pieza|pzas|pza)(\s+de\s+))?([*_~]*)$/;
+
+/**
+ * La cantidad con que el modelo presenta cada renglon del resumen debe ser la de la cotizacion que se va a registrar (C5 PED-13: «2 órdenes de Francés Suizo…»
+ * con 4 cotizados y cobrados). Igual que `enforceQuotedTotal` con el total: si un renglon de LISTA («- 2 órdenes de <nombre del menú>») dice una cantidad que no es
+ * ni las unidades cobradas ni las piezas pedidas de ese producto, sale la cotizada; el cliente lee lo que se le cobraría y puede corregirlo antes de confirmar.
+ * Solo renglones de lista con el nombre del menu completo; la prosa («cada X cuesta…», «en lugar de 2 X…») no se toca, ni un producto que esta en dos renglones
+ * de la cotizacion (tortillas distintas), ni cantidades no enteras. Pura.
+ */
+export function enforceQuotedQuantities(reply: string, lines: readonly RenglonCotizado[] | undefined | null): string {
+  if (typeof reply !== "string" || reply === "" || !lines || lines.length === 0) return reply;
+  const renglones = lines.flatMap((l) => {
+    const nombre = typeof l.name === "string" ? plegarMismoLargo(l.name.trim()) : "";
+    const cobradas = typeof l.quantity === "number" && Number.isInteger(l.quantity) && l.quantity >= 1 ? l.quantity : null;
+    const piezas = typeof l.requested_quantity === "number" && Number.isInteger(l.requested_quantity) && l.requested_quantity >= 1 ? l.requested_quantity : null;
+    return nombre.length >= 3 && cobradas !== null ? [{ nombre, cobradas, piezas: piezas ?? cobradas }] : [];
+  });
+  const unicos = renglones.filter((r) => renglones.filter((o) => o.nombre === r.nombre).length === 1);
+  if (unicos.length === 0) return reply;
+  return reply.split("\n").map((linea) => {
+    const plano = plegarMismoLargo(linea);
+    if (plano.length !== linea.length) return linea;
+    for (const r of unicos) {
+      const en = plano.indexOf(r.nombre);
+      if (en <= 0) continue;
+      // El nombre es el inicio de OTRO renglon mas largo («Coca-Cola» dentro de «Coca-Cola Light»): no es este producto.
+      if (renglones.some((o) => o.nombre !== r.nombre && o.nombre.startsWith(r.nombre) && plano.startsWith(o.nombre, en))) continue;
+      if (/[a-z0-9ñ]/.test(plano[en + r.nombre.length] ?? "")) continue;
+      const m = INICIO_DE_RENGLON.exec(plano.slice(0, en));
+      if (!m) continue;
+      const dicho = /^\d+$/.test(m[2]!) ? parseInt(m[2]!, 10) : NUMERO_EN_PALABRA[m[2]!];
+      const unidad = m[4] ?? "";
+      const enPiezas = unidad.startsWith("p");
+      const validas = enPiezas ? [r.piezas, r.cobradas] : unidad ? [r.cobradas] : [r.cobradas, r.piezas];
+      if (dicho === undefined || validas.includes(dicho)) continue;
+      const correcta = enPiezas ? r.piezas : r.cobradas;
+      const inicio = m[1]!.length;
+      const finNumero = inicio + m[2]!.length;
+      const inicioUnidad = finNumero + m[3]!.length;
+      const unidadOriginal = linea.slice(inicioUnidad, inicioUnidad + unidad.length);
+      const unidadNueva = unidad === "" ? "" : enPiezas ? (correcta === 1 ? "pieza" : "piezas") : correcta === 1 ? "orden" : /^[oó]rden/i.test(unidadOriginal) && unidadOriginal.includes("ó") ? "órdenes" : unidad === "orden" ? "órdenes" : unidadOriginal;
+      return `${linea.slice(0, inicio)}${correcta}${linea.slice(finNumero, inicioUnidad)}${unidadNueva}${linea.slice(inicioUnidad + unidad.length)}`;
+    }
+    return linea;
+  }).join("\n");
+}
+
 /** Cifras legitimas de una cotizacion (wire o dominio): precio y importe de cada renglon, subtotal, descuento y total. */
 export function knownAmountsOfQuote(quote: {
   readonly total?: unknown;

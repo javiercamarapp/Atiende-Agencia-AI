@@ -59,7 +59,7 @@ import { latestDeliveryPin, latestSharedLocation } from "./location.ts";
 import { evaluarPedidoGrande, pesoTotalKg, resumenPedidoGrande, umbralesPedidoGrande } from "../pedido-grande.ts";
 import { confirmacionDePedido } from "./confirmacion-pedido.ts";
 import { normalizarFormatoWhatsApp } from "./formato-whatsapp.ts";
-import { afirmaCambioRegistrado, afirmaPedidoProgramado, afirmaPedidoRegistrado, normalizarParaClasificar, CAMBIO_AVISADO_SIN_REGISTRAR, CAMBIO_SIN_REGISTRAR_OFRECE_AVISO, corregirPromesaDeHorarioNocturno, porcentajePropinaDichoPorElCliente, afirmaHaberAvisado, afirmaSoloRegistroDePedido, branchAlreadyKnown, classifyHighRiskIntent, classifyHighRiskIntentInMessages, contextoDeCliente, esperaDetalleDeQueja, noEsDetalleDeQueja, QUEJA_DETALLE_RECIBIDO, QUEJA_PREGUNTA_DETALLE, quejaTraeDetalle, respuestaDeQuejaConDetalle, enforcePendingQuestion, enforceQuotedTotal, knownAmountsOfQuote, quitarAfirmacionDeAviso, quitarAfirmacionDePedidoRegistrado, quitarCortesiaNoRespaldada, quitarPromesaDeDinero, reemplazarFugaDePrompt, contieneFugaDePrompt, RESPUESTA_SIN_FUGA, esNegativaGenericaDelModelo, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN } from "./guards.ts";
+import { afirmaCambioRegistrado, afirmaPedidoProgramado, afirmaPedidoRegistrado, normalizarParaClasificar, CAMBIO_AVISADO_SIN_REGISTRAR, CAMBIO_SIN_REGISTRAR_OFRECE_AVISO, corregirPromesaDeHorarioNocturno, porcentajePropinaDichoPorElCliente, afirmaHaberAvisado, afirmaSoloRegistroDePedido, branchAlreadyKnown, classifyHighRiskIntent, classifyHighRiskIntentInMessages, contextoDeCliente, esperaDetalleDeQueja, noEsDetalleDeQueja, QUEJA_DETALLE_RECIBIDO, QUEJA_PREGUNTA_DETALLE, quejaTraeDetalle, respuestaDeQuejaConDetalle, enforcePendingQuestion, enforceQuotedTotal, knownAmountsOfQuote, quitarAfirmacionDeAviso, quitarAfirmacionDePedidoRegistrado, quitarCortesiaNoRespaldada, quitarPromesaDeDinero, reemplazarFugaDePrompt, contieneFugaDePrompt, RESPUESTA_SIN_FUGA, esNegativaGenericaDelModelo, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN, enforceQuotedQuantities, type RenglonCotizado } from "./guards.ts";
 import { COPY_LLAMADA_NO_RECIBIDA, COPY_LLAMADA_REPETIDA, COPY_SI_REPETIDO_SIN_REGISTRAR, MARCA_SI_SIN_REGISTRAR, esAvisoDeLlamada } from "./prompt-pm-paquete-c.ts";
 import { decidirAntesDelModelo, respuestaFinalV2 } from "./cerebro-v2/antes-del-modelo.ts";
 import { enforcePromoPolicy, stripUnpromptedTip } from "./cerebro-v2/politicas-pm.ts";
@@ -791,6 +791,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       let huboFalloDeHerramienta = false;
       let lastQuoteTotal: number | null = null;
       let lastQuoteAmounts: readonly number[] | undefined;
+      // Renglones de la cotizacion de ESTE turno (cerebro v2): la cantidad que el cliente lee en el resumen es la cotizada (enforceQuotedQuantities).
+      let lastQuoteLines: readonly RenglonCotizado[] | undefined;
       /** Si la ultima cotizacion DE ESTE TURNO traia `promocion_aplicada` o una promocion sugerida con cortesias (null = no se cotizo en este turno: no se puede verificar). */
       let lastQuoteRespaldaCortesia: boolean | null = null;
       let anyToolCalled = false;
@@ -828,7 +830,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         // «Solo 1, no 3»: si el modelo ofrece quitar el platillo en vez de aclarar que es una sola orden, la frase se corrige (la regla del turno sola no bastó en la medición).
         const sinResponder = mensajesSinResponder(messages);
         const objecion = objecionUnaNoN(sinResponder.map((m) => m.content).join("\n"), messages.slice(0, messages.length - sinResponder.length).reverse().find((m) => m.role === "assistant")?.content);
-        const aclarado = objecion === null ? conHorario : aclararUnaOrdenNoSonN(conHorario, objecion);
+        const conCantidades = enforceQuotedQuantities(conHorario, lastQuoteLines);
+        const aclarado = objecion === null ? conCantidades : aclararUnaOrdenNoSonN(conCantidades, objecion);
         return quitarAlgoMasRepetido(enforcePromoPolicy(stripUnpromptedTip(aclarado, messages), messages), messages);
       };
       /** Zona horaria de la SUCURSAL del pedido (la misma que usa el servidor para validar la hora de recogida); si no se puede leer, la del agente. */
@@ -1786,6 +1789,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             if (call.name === "cotizar_pedido" && typeof quoted?.quote?.total === "number") {
               lastQuoteTotal = quoted.quote.total;
               lastQuoteAmounts = knownAmountsOfQuote(quoted.quote);
+              const renglones = (quoted.quote as { lines?: unknown }).lines;
+              lastQuoteLines = Array.isArray(renglones) ? (renglones as RenglonCotizado[]) : undefined;
             }
             if (call.name === "crear_pedido" && typeof quoted?.order?.total === "number") {
               lastQuoteTotal = quoted.order.total;
