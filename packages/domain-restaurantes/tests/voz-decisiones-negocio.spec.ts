@@ -18,6 +18,11 @@ describe("decisiones de negocio de voz", () => {
     expect(REGLAS_VIVAS_VOZ).toMatch(/NUNCA llame escalar_a_humano por no entender el nombre/);
     expect(REGLAS_VIVAS_VOZ).toContain("«Cliente»");
   });
+  // E2E r5 (VZ02 c5 rep1): «No tomé "una prueba" como su nombre»: el modelo pidio el nombre cuatro veces porque el apellido suena a palabra comun.
+  it("el prompt dice que el nombre se acepta tal como el cliente lo dice, aunque suene a palabra comun", () => {
+    expect(REGLAS_VIVAS_VOZ).toMatch(/acepte como nombre lo que el cliente diga/i);
+    expect(REGLAS_VIVAS_VOZ).toMatch(/aunque (?:suene|parezca)[^.]*palabra com[uú]n/i);
+  });
   it("la frase de agregados no promete minutos y es la misma para ambos canales", () => {
     expect(MENSAJE_CAMBIO_PEDIDO_ENVIADO).not.toMatch(/\d|minuto/i);
     expect(INSTRUCCION_CAMBIO_HORA_SUCURSAL).toContain(MENSAJE_CAMBIO_PEDIDO_ENVIADO);
