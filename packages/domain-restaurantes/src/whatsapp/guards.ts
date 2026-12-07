@@ -1201,7 +1201,7 @@ export function pideDineroDeVuelta(text: string): boolean {
   return PIDE_DINERO.test(t) && !VUELTO_DEL_PAGO.test(t);
 }
 /** El cliente habla del cambio (vuelto) de su pago; «un cambio de producto / platillo / pedido» es otra cosa. */
-const VUELTO_DEL_PAGO = /\b(?:de|mi|el|mal\s+el|dio|dieron)\s+cambio\b(?!\s+de\s+(?:producto|platillo|pedido|orden))|\bvuelto\b|\bfalt(?:o|aron)\s+\$?\s*\d+\s*(?:pesos|varos)\b/;
+const VUELTO_DEL_PAGO = /\b(?:de|mi|el|mal\s+el|dio|dieron)\s+cambio\b(?!\s+de\s+(?:producto|platillo|pedido|orden))|\bvuelto\b|\bfalt(?:o|aron)\s+(?:\$\s*)?\d+\s*(?:pesos|varos)\b/;
 /** Texto fijo de una queja que YA trae el detalle (la respuesta de siempre) con la aclaracion de dinero si el cliente lo reclama. */
 export function respuestaDeQuejaConDetalle(replyBase: string, text: string): string {
   return pideDineroDeVuelta(text) ? `${replyBase} ${ACLARACION_SIN_DEVOLUCIONES}` : replyBase;

@@ -3308,9 +3308,16 @@ export function municipioFueraDeCoberturaPm(colonia: string): { readonly lat: nu
  * salto, lo que va despues del ultimo numero o del ultimo «en / col. / colonia / fracc.» («calle 9 #120 x 2 y 4 cordemex» -> «cordemex»; «es en cordemex» ->
  * «cordemex»), y el trozo entero si no tiene numeros («Itzimná»). Sin el texto original completo; a lo mas 4. [] si el texto es un solo trozo sin nada que quitar. Pura.
  */
+/** El texto sin los puntos del final. A mano y no con `/[.]+$/`: esa expresión tarda un tiempo cuadrático con una tira larga de puntos que no cierra el texto. */
+function sinPuntosAlFinal(t: string): string {
+  let fin = t.length;
+  while (fin > 0 && t[fin - 1] === ".") fin--;
+  return fin === t.length ? t : t.slice(0, fin);
+}
+
 export function candidatosDeColonia(texto: string): string[] {
   // El punto y seguido también separa («Cordemex. Es casa blanca…»); el de una abreviatura («col. Cordemex») deja «col» y «Cordemex», que es justo la colonia.
-  const trozos = String(texto ?? "").split(/[,;\n]+|\.\s+/).map((t) => t.trim().replace(/[.]+$/, "")).filter(Boolean);
+  const trozos = String(texto ?? "").split(/[,;\n]+|\.\s+/).map((t) => sinPuntosAlFinal(t.trim())).filter(Boolean);
   const salida: string[] = [];
   const candidata = (palabras: readonly string[]): void => {
     let corte = -1;
