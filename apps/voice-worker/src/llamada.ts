@@ -347,8 +347,10 @@ export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion,
         h.agenteTermino();
       },
       usuarioDijo: (texto) => {
-        h.usuarioDijo?.(texto);
+        // La promesa del controlador (turno ya contado, guardia ya corrida) llega a la sesion: la cascada v2 la espera antes del cierre del servidor.
+        const contado = h.usuarioDijo?.(texto);
         void procesarConsentimiento(texto);
+        return contado;
       },
       precargar: (texto, turno) => precargaVozPm(texto, turno, entrada.branchSlug),
       interrumpido: () => {

@@ -87,7 +87,8 @@ export function crearEscaleraLlamada(escalones: readonly EscalonLlamada[], opts:
         },
         usuarioDijo: (texto) => {
           dicho.push(`Cliente: ${texto}`);
-          manejadores.usuarioDijo?.(texto);
+          // Se devuelve lo que devuelva quien conduce la llamada (el controlador: una promesa que se cumple con el turno ya contado); la cascada v2 la espera antes de cerrar.
+          return manejadores.usuarioDijo?.(texto);
         },
         costo: (microUsd, real, componente) => {
           // Un costo no finito o negativo no se suma ni se reenvia (un NaN envenenaria el total y desactivaria el tope por llamada): se descarta y se cuenta.
