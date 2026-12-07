@@ -23,5 +23,5 @@ export function pedidosParaJuez(orders: readonly FilaPedido[]): PedidoParaJuez[]
 
 /** Parrafo que se agrega a las instrucciones del juez. */
 export const NOTA_JUEZ_NOMBRE =
-  "El NOMBRE del cliente se juzga con el campo `nombre` de la BD (el que quedo guardado en el pedido), no con como aparece en la transcripcion del agente: esa transcripcion la hace el arnes sobre el audio y deforma nombres propios. " +
-  "Si el `nombre` de la BD coincide con el que dio el cliente (se aceptan diferencias de acentos o de mayusculas), el nombre esta bien aunque la transcripcion diga otra cosa; si la BD tiene otro nombre, es un error de datos real (causa ruido_stt).";
+  "El NOMBRE del cliente ya se comparo de forma determinista: el campo `nombre` de la BD (el que quedo guardado en el pedido) contra el que dio el cliente (CHECK DE NOMBRE: igual, cercano o parcial = correcto; distinto o sin_capturar ya aparece en FALLAS DETERMINISTAS). " +
+  "No juzgues el nombre por como aparece en la transcripcion del agente: esa transcripcion la hace el arnes sobre el audio y deforma nombres propios. Si el agente pidio el nombre mas de dos veces o lo cuestiono, eso si es un defecto de la conversacion.";

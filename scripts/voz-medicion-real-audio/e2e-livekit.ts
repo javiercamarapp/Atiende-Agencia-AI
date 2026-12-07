@@ -13,6 +13,7 @@ import { AccessToken } from "livekit-server-sdk";
 import * as rtc from "@livekit/rtc-node";
 import { DATOS_POR_OMISION, ESCENARIOS, RELOJES } from "../voz-medicion-real/escenarios.ts";
 import type { Chk, Escenario } from "../voz-medicion-real/escenarios.ts";
+import { conNombre, fallaDeNombre, nombreDeLlamada } from "../voz-medicion-real/nombres.ts";
 import { rngDesdeSemilla } from "../voz-medicion-real/ruido-stt.ts";
 import { sintetizarCliente } from "./adaptadores.ts";
 import { concatenar, recortarSilencios, silencio } from "./pcm.ts";
@@ -151,7 +152,7 @@ function escribirWavEstereo(ruta: string, izq: Int16Array, der: Int16Array): voi
   writeFileSync(ruta, b);
 }
 
-async function correrLlamada(e: Escenario, phone: string) {
+async function correrLlamada(e: Escenario, phone: string, nombre: string) {
   const sala = `${PREFIJO}${e.id.toLowerCase()}-${REP}-${Date.now() % 1e7}`;
   const tok = new AccessToken(env.LIVEKIT_API_KEY!, env.LIVEKIT_API_SECRET!, { identity: `llamante-${Date.now() % 1e6}`, ttl: "20m" });
   tok.attributes = { "sip.phoneNumber": `+${phone}`, "sip.trunkPhoneNumber": DNIS[e.sucursal] };
@@ -210,8 +211,9 @@ async function correrLlamada(e: Escenario, phone: string) {
   await esperarAgente(t0, 25_000);
   let marca = performance.now();
   hist.push({ who: "agente", text: await textoDesde(t0) });
-  const guion = e.turnos.filter((x): x is string => typeof x === "string");
-  const persona = { goal: `Llamas por telefono a una taqueria: ${e.titulo}. Hablas como en una llamada: frases cortas, sin escribir cifras ni signos raros.`, hints: guion, datos: e.datos ?? DATOS_POR_OMISION };
+  // El nombre de guion («Ana Prueba») se sustituye por el de ESTA llamada (lista fija, determinista por escenario y repeticion: ver nombres.ts).
+  const guion = e.turnos.filter((x): x is string => typeof x === "string").map((x) => conNombre(x, nombre));
+  const persona = { goal: `Llamas por telefono a una taqueria: ${e.titulo}. Hablas como en una llamada: frases cortas, sin escribir cifras ni signos raros.`, hints: guion, datos: conNombre(e.datos ?? DATOS_POR_OMISION, nombre) };
   let extra = 0; const ph10 = phone.slice(-10);
   for (let k = 0; k < guion.length + 6 && !colgo; k += 1) {
     if (k >= guion.length) {
@@ -290,16 +292,18 @@ const elInicio = await creditosEl();
 const guardar = () => { writeFileSync(`${ARCHIVO}.tmp`, JSON.stringify(results, null, 1), { mode: 0o600 }); renameSync(`${ARCHIVO}.tmp`, ARCHIVO); };
 console.error(`[e2e-livekit] rep=${REP} ruido=${NIVEL_RUIDO} snr=${SNR_CAMA} krisp=${env.VOZ_RUIDO} krispCargado=${ruido !== null}`);
 
+const idsDeLaCorrida = ESCENARIOS.filter((x) => !FILTRO || FILTRO.test(x.id)).map((x) => x.id);
 for (const e of ESCENARIOS) {
   if (FILTRO && !FILTRO.test(e.id)) continue;
   if (hechos.has(e.id)) continue;
   setClock(RELOJES[e.reloj]);
   const phone = `521999${String(randomInt(1000000, 10000000))}`; const ph10 = phone.slice(-10);
-  const ev0 = eventos.length; const rec: any = { id: e.id, titulo: e.titulo, rep: REP, ruido: NIVEL_RUIDO, snrDb: SNR_CAMA };
+  const nombreCliente = nombreDeLlamada(e.id, REP, idsDeLaCorrida);
+  const ev0 = eventos.length; const rec: any = { id: e.id, titulo: e.titulo, rep: REP, ruido: NIVEL_RUIDO, snrDb: SNR_CAMA, nombreCliente };
   const el0 = await creditosEl(); const cj0 = gasto.usd; const carga0 = loadavg()[0]!; const api0 = erroresApi; const tp0 = performance.now();
   // Tope por llamada (r3: 2 llamadas colgadas 34-37 min): pasado este tiempo la llamada es una excepcion del arnes y se reintenta en el bloque.
   const topeLlamadaMs = Number(process.env.VOZA_TOPE_LLAMADA_MS ?? 12 * 60_000);
-  let ll: any; try { ll = await Promise.race([correrLlamada(e, phone), new Promise<never>((_, no) => setTimeout(() => no(new Error(`tope_llamada_${topeLlamadaMs}ms`)), topeLlamadaMs).unref())]); } catch (x) { rec.excepcion = true; rec.infra = { motivo: "excepcion", erroresApi: erroresApi - api0 }; rec.veredicto = "FALLA"; rec.motivo = String((x as Error).message).slice(0, 300); results.push(rec); guardar(); console.log("EXCEPCION", e.id, rec.motivo); continue; }
+  let ll: any; try { ll = await Promise.race([correrLlamada(e, phone, nombreCliente), new Promise<never>((_, no) => setTimeout(() => no(new Error(`tope_llamada_${topeLlamadaMs}ms`)), topeLlamadaMs).unref())]); } catch (x) { rec.excepcion = true; rec.infra = { motivo: "excepcion", erroresApi: erroresApi - api0 }; rec.veredicto = "FALLA"; rec.motivo = String((x as Error).message).slice(0, 300); results.push(rec); guardar(); console.log("EXCEPCION", e.id, rec.motivo); continue; }
   await esperar(4000); const el1 = await creditosEl();
   // Costo por componente que el worker registro en la API local (core.usage_cost_event de la base efimera): solo los eventos nuevos de esta llamada.
   const costoRows = (await s.pool.query("select id::text, proveedor, unidad, cantidad::float cantidad, costo_micro_usd::float micro, costo_estimado from core.usage_cost_event")).rows.filter((x: any) => !costosVistos.has(x.id));
@@ -308,6 +312,9 @@ for (const e of ESCENARIOS) {
   const callbacks = (await s.pool.query("select reason from restaurantes.callback_requests where customer_phone like $1", [`%${ph10}`])).rows;
   const agenteTexto = ll.registro.filter((x: any) => x.quien === "agente").map((x: any) => x.texto).join(" ");
   const hard = e.checks.map((c) => evaluar(c, { orders, callbacks, agenteTexto })).filter((x): x is string => x !== null);
+  // Nombre guardado en el pedido contra el que dio el cliente (regla en nombres.ts): distinto o sin capturar = falla determinista; cercano o parcial = pasa con nota.
+  const nom = fallaDeNombre(orders, nombreCliente);
+  if (nom.falla) hard.push(nom.falla);
   const evs = eventos.slice(ev0);
   // JUEZ ENDURECIDO (VZ01 aprobado con «queda registrado» antes de crear): una frase del agente que AFIRMA el registro en un turno que termino ANTES de que
   // crear_pedido respondiera con exito (o sin pedido) es falla determinista, diga lo que diga el juez.
@@ -319,7 +326,7 @@ for (const e of ESCENARIOS) {
   }
   const v2llm = evs.filter((x) => x.evento === "v2_llm").map((x) => x.campos);
   const trTxt = ll.registro.map((x: any) => x.quien === "cliente" ? `CLIENTE: ${x.dicho}` : `AGENTE (transcrito): ${x.texto}`).join("\n").slice(0, 9000);
-  const usr = `ESCENARIO ${e.id}: ${e.titulo}\nDEBE: ${e.debe}\nNO DEBE: ${e.noDebe}\nRESULTADO: ${ll.resumen?.resultado}\nTRANSCRIPCION:\n${trTxt}\nBD: pedidos=${JSON.stringify(pedidosParaJuez(orders))}; callbacks=${JSON.stringify(callbacks.map((c: any) => c.reason))}\nFALLAS DETERMINISTAS: ${hard.join(" ; ") || "ninguna"}\nEVENTOS: ${evs.filter((x) => x.evento === "tool").map((x) => `${x.campos?.herramienta}:${x.campos?.ok ? "ok" : "error"}`).join(", ")}`;
+  const usr = `ESCENARIO ${e.id}: ${e.titulo}\nDEBE: ${e.debe}\nNO DEBE: ${e.noDebe}\nRESULTADO: ${ll.resumen?.resultado}\nTRANSCRIPCION:\n${trTxt}\nBD: pedidos=${JSON.stringify(pedidosParaJuez(orders))}; callbacks=${JSON.stringify(callbacks.map((c: any) => c.reason))}\nNOMBRE QUE DIO EL CLIENTE: ${nombreCliente}; CHECK DE NOMBRE (BD): ${nom.resultado ?? "sin pedido"}${nom.nota ? ` (${nom.nota})` : ""}\nFALLAS DETERMINISTAS: ${hard.join(" ; ") || "ninguna"}\nEVENTOS: ${evs.filter((x) => x.evento === "tool").map((x) => `${x.campos?.herramienta}:${x.campos?.ok ? "ok" : "error"}`).join(", ")}`;
   let jr: any = { veredicto: "PARCIAL", motivo: "juez sin respuesta", causa: "juez" };
   for (let i = 0; i < 3; i += 1) { try { const out = await chat([{ role: "system", content: JUEZ_SYS }, { role: "user", content: usr }], { max: 1500, json: true, model: JUEZ }); const m = /\{[\s\S]*\}/.exec(out); const j = JSON.parse(m ? m[0] : out); if (typeof j.veredicto === "string") { jr = j; break; } } catch { /* */ } }
   Object.assign(rec, {
@@ -331,6 +338,7 @@ for (const e of ESCENARIOS) {
     caidas: evs.filter((x) => /caida/.test(x.evento)).map((x) => `${x.evento}:${x.campos?.codigo ?? ""}`), turnos: ll.registro,
     compuerta: evs.filter((x) => /^v2_(crear|cierre|escalar|registro|resumen|confirmacion|frase_espera|stt_descartado|reglas|asentimiento)/.test(x.evento) || x.evento === "tool" || /^consentimiento/.test(x.evento)).map((x) => `${x.evento}:${x.campos?.herramienta ?? x.campos?.motivo ?? x.campos?.resultado ?? ""}${x.evento === "tool" ? (x.campos?.ok ? ":ok" : ":err") : ""}`),
     llmMs: evs.filter((x) => x.evento === "v2_llm").map((x) => ({ m: x.campos.proveedor, ms: x.campos.ms, ttft: x.campos.ttftMs ?? null, ti: x.campos.tokensEntrada, tc: x.campos.tokensCache ?? null })),
+    nombreCheck: nom.resultado, nombreNota: nom.nota,
     krisp: env.VOZ_RUIDO, etiqueta: ETQ, carga: [Math.round(carga0 * 10) / 10, Math.round(loadavg()[0]! * 10) / 10],
     costoComponentes: costoRows.map((x: any) => ({ p: x.proveedor, u: x.unidad, n: x.cantidad, usd: x.micro / 1e6, est: x.costo_estimado })),
     creditosEl: el0 !== null && el1 !== null ? el1 - el0 : null, clienteJuezUsd: Math.round((gasto.usd - cj0) * 1e6) / 1e6,

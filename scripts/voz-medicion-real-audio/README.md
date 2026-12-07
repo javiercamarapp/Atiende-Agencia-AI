@@ -68,3 +68,9 @@ python3 scripts/voz-medicion-real-audio/corrida/resumir.py .voz-qa/results r3-c1
 ```
 Resultados y grabaciones de las fallas en `<repo>/.voz-qa/` (fuera de git). Cada llamada guarda todos los eventos del worker (`eventos`, sin PII) y marca `infra` si la API
 local falló (`apps_api_error_interno`) o hubo excepción de LiveKit: esas llamadas se reportan aparte («sin infra»).
+
+## Nombre del cliente simulado y su check
+
+Los guiones dicen «Ana Prueba», pero cada llamada del E2E (`e2e-livekit.ts`) lo sustituye por un nombre real de una lista fija de ocho (`../voz-medicion-real/nombres.ts`: comunes y apellidos mayas cortos), elegido de forma determinista por escenario y repetición (misma semilla = mismo nombre; el resultado lo guarda en `nombreCliente`). «Prueba» hacía que el agente rechazara el nombre como palabra común.
+
+El nombre se juzga con el que quedó **guardado en el pedido** (`customer_name`), no con la transcripción del agente (es un segundo STT del arnés). Regla (`compararNombre`, resultado en `nombreCheck`): igual sin acentos ni mayúsculas = pasa; cercano (cada palabra a distancia de edición 0/1/2 según su largo ≤3/≤5/más) o parcial (solo el nombre de pila) = pasa con nota (`nombreNota`); distinto o sin capturar («Cliente») = falla determinista.
