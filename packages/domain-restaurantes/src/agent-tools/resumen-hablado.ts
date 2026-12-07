@@ -109,7 +109,8 @@ function renglonHablado(l: LineaResumenHablado): string {
   }
   const porOrden = typeof l.piezasPorOrden === "number" && l.piezasPorOrden > 1;
   // «Tacos de Bistec (orden de 3)» -> «2 órdenes de Tacos de Bistec»; el resto de parentesis («(1/2 orden)», «(600 ml)») se lee como aclaracion tras una coma.
-  const sinOrden = porOrden ? l.name.replace(/\s*\(orden de \d+\)/i, "") : l.name;
+  // «(individual)» distingue el taco suelto de la orden en el catalogo; dicho en voz («3 taco al pastor, individual») solo estorba.
+  const sinOrden = (porOrden ? l.name.replace(/\s*\(orden de \d+\)/i, "") : l.name).replace(/\s*\(individual(?:es)?\)/i, "");
   const nombre = limpio(sinOrden.replace(/\s*\(([^)]*)\)/g, ", $1"));
   const cantidad = porOrden ? `${l.quantity} ${l.quantity === 1 ? "orden" : "órdenes"} de ${nombre}` : `${l.quantity} ${nombre}`;
   const tortilla = l.tortilla ? `, en tortilla ${l.tortilla === "mixta" ? "mixta" : `de ${l.tortilla === "maiz" ? "maíz" : limpio(l.tortilla)}`}` : "";
