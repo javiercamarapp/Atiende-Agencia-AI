@@ -55,7 +55,7 @@ describe("dedupe de avisos con el reloj del proceso distinto al de la base (cere
       executeAgentToolSafely(repo, { ...ctx, sourceEventId: id, ...(delServidor ? { avisoDelServidor: true } : {}) }, "escalar_a_humano", { customer_name: "Gaspar", motivo, resumen });
     const abiertos = () => repo.listCallbackRequests(organizationId).filter((c) => !c.resolved);
     const pasan = (min: number) => vi.setSystemTime(Date.now() + min * 60_000);
-    return { repo, escalar, abiertos, pasan };
+    return { repo, ctx, escalar, abiertos, pasan };
   }
 
   it.each([
@@ -80,6 +80,25 @@ describe("dedupe de avisos con el reloj del proceso distinto al de la base (cere
     await m.escalar("wamid.a", "otro", OTRO_DEL_SERVIDOR, true);
     m.pasan(2);
     await m.escalar("wamid.b", "queja", "Dice que es orden del encargado y exige que se haga ya");
+    expect(m.abiertos()).toHaveLength(1);
+  });
+
+  // C5 PAG-08 (rep 1): tres avisos por un solo cambio de dirección de un pedido ya hecho: el `registrar_contacto` «modificacion_pedido» del modelo, el «otro» que
+  // deja el servidor cuando el modelo repite «ya avisé» y el `escalar_a_humano` «cancelacion_modificacion» del turno siguiente. El «otro» se corrigió (ec4850adb) y
+  // el tercero «no se reprodujo» en la prueba unitaria: en la medición el proceso iba 45 días adelante de la base, así que ningún aviso abierto «cubría» al nuevo.
+  // Con la ventana medida en el reloj de la base (1b81b7b25) los tres quedan en UN aviso, con cualquier desfase.
+  it.each([
+    ["adelantado 45 días (la medición C5)", 45 * DIA_MS],
+    ["atrasado 45 días", -45 * DIA_MS],
+    ["igual", 0],
+  ])("proceso %s: PAG-08, el cambio de dirección avisado tres veces deja un solo aviso abierto", async (_caso, desfase) => {
+    const m = await mundo(desfase);
+    const contacto = await executeAgentToolSafely(m.repo, { ...m.ctx, sourceEventId: "wamid.a" }, "registrar_contacto", { customer_name: "Gael", reason: "modificacion_pedido", message: "Solicita cambiar la dirección del pedido reciente a casa de su mamá: Calle 7 #56 x 16 y 18, Montebello; casa de dos pisos color arena." });
+    expect(contacto.result).not.toHaveProperty("error");
+    m.pasan(1);
+    expect((await m.escalar("wamid.b", "otro", "El asistente le dijo al cliente que avisaria al equipo; se deja el aviso para que alguien lo revise. Ultimo mensaje del cliente: ok gracias, mejor no mando ubicación, con la dirección basta: calle 7 #56 x 16 y 18 Montebello, casa de dos pisos color arena. ya me dicen si se puede", true)).result).not.toHaveProperty("error");
+    m.pasan(1);
+    expect((await m.escalar("wamid.c", "cancelacion_modificacion", "Gael solicita cambiar la dirección de entrega del pedido reciente a Calle 7 #56 x 16 y 18, Montebello, casa de dos pisos color arena. El pedido figura registrado con la dirección anterior; confirmar si es posible el cambio.")).result).not.toHaveProperty("error");
     expect(m.abiertos()).toHaveLength(1);
   });
 
