@@ -133,6 +133,13 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
       "Varias apps de Meta a la vez (migración 0090): token de usuario de sistema y secreto de app de cada organización cifrados con AES-256-GCM en reposo; el envío elige el token por el número remitente y el webhook verifica la firma contra la app correcta (whatsapp-credenciales/, docs/WHATSAPP-CREDENCIALES-POR-ORGANIZACION.md). Opcional: sin WHATSAPP_CREDENTIALS_KEY todo sigue con WHATSAPP_ACCESS_TOKEN/WHATSAPP_APP_SECRET de plataforma y la pantalla del superadmin responde 'no disponible'. Perder la llave vuelve ilegibles las credenciales guardadas (se vuelven a capturar).",
     variables: ["WHATSAPP_CREDENTIALS_KEY"],
   },
+  {
+    id: "restaurantes-pos-orderhub",
+    nombre: "Restaurantes — POS Xetux por OrderHub · Xpedidos (llave de cifrado)",
+    habilita:
+      "Envío de las comandas de restaurantes al punto de venta Xetux por OrderHub (migración 108 de restaurantes): cifra con AES-256-GCM el token de cada sucursal (pos-orderhub/, packages/domain-restaurantes/src/softrestaurant/README.md). Opcional: sin POS_CREDENTIALS_KEY las comandas siguen como hoy y las rutas /admin/pos/orderhub responden 503. Aun con la llave, cada sucursal nace apagada. Perder la llave vuelve ilegibles los tokens guardados (se vuelven a capturar).",
+    variables: ["POS_CREDENTIALS_KEY"],
+  },
 
   // ---- Google ----
   {
@@ -360,6 +367,8 @@ export const OPERATIONAL_ENV_VARS: readonly string[] = [
   "RENTAS_ACCESS_KEY_VERSION",
   // Credenciales de Meta por organizacion (0090) -- version de la llave (default 1), escrita en cada sobre para la rotacion futura.
   "WHATSAPP_CREDENTIALS_KEY_VERSION",
+  // POS Xetux por OrderHub (restaurantes, 108) -- version de la llave (default 1), escrita en cada sobre para la rotacion futura.
+  "POS_CREDENTIALS_KEY_VERSION",
   "OPENROUTER_COUNTRY_OF_RESIDENCE",
   // Gateway LLM: modelos por rol (JSON); OPENROUTER_ZDR ya no apaga nada (ZDR obligatorio en todas las rutas). Ver docs/LLM-GATEWAY.md.
   "LLM_MODELS_JSON",

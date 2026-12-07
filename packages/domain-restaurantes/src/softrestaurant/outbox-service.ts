@@ -68,7 +68,7 @@ export interface DepsComandaPos {
 }
 
 export interface PedidoParaComanda {
-  readonly order: Pick<Order, "id" | "organizationId" | "propertyId" | "customerName" | "customerPhone" | "customerAddress" | "notes" | "paymentMethod" | "items" | "branch"> & Partial<Pick<Order, "status">>;
+  readonly order: Pick<Order, "id" | "organizationId" | "propertyId" | "customerName" | "customerPhone" | "customerAddress" | "notes" | "paymentMethod" | "items" | "branch"> & Partial<Pick<Order, "status" | "total" | "orderNumber" | "createdAt" | "customerEmail">>;
   /** Si no se da: con direccion => domicilio, sin direccion => recoger. */
   readonly tipo?: TipoComanda;
   readonly colonia?: string;
@@ -101,8 +101,9 @@ export function construirPayloadComanda(pedido: PedidoParaComanda, deps: Pick<De
   // Solo se unen renglones del mismo producto y la misma tortilla.
   const renglonesDeCocina = order.items.reduce<(typeof order.items)[number][]>((acc, i) => {
     const previo = acc.find((x) => x.id === i.id && (x.tortilla ?? null) === (i.tortilla ?? null));
-    if (previo) acc[acc.indexOf(previo)] = { ...previo, quantity: previo.quantity + i.quantity };
-    else acc.push(i);
+    // El precio de la linea unida es el de LISTA: la unidad de cortesia (price 0) no lo baja; el descuento viaja aparte.
+    if (previo) acc[acc.indexOf(previo)] = { ...previo, quantity: previo.quantity + i.quantity, price: Math.max(previo.price, precioDeLista(i)) };
+    else acc.push({ ...i, price: precioDeLista(i) });
     return acc;
   }, []);
   const items: ItemComanda[] = renglonesDeCocina.map((i) => ({
@@ -111,6 +112,9 @@ export function construirPayloadComanda(pedido: PedidoParaComanda, deps: Pick<De
     modificadores: [],
     nombre: i.name,
     ...(i.tortilla ? { nota: `Tortilla: ${i.tortilla === "maiz" ? "maiz" : i.tortilla === "mixta" ? "mixta (mitad maiz, mitad harina)" : "harina"}` } : {}),
+    productId: i.id,
+    ...(Number.isFinite(i.price) ? { precioUnitario: i.price } : {}),
+    ...(i.tortilla ? { variante: `tortilla:${i.tortilla}` } : {}),
   }));
   const tipo: TipoComanda = pedido.tipo ?? (order.customerAddress && order.customerAddress.trim() ? "domicilio" : "recoger");
   const formaPago: FormaPagoComanda = order.paymentMethod ?? "efectivo";
@@ -128,7 +132,20 @@ export function construirPayloadComanda(pedido: PedidoParaComanda, deps: Pick<De
     items,
     ...(order.notes ? { notas: order.notes } : {}),
     ...(pedido.horaCompromiso ? { horaCompromiso: pedido.horaCompromiso } : {}),
+    pedido: {
+      organizationId: order.organizationId,
+      propertyId: order.propertyId,
+      orderId: order.id,
+      ...(typeof order.orderNumber === "number" ? { folio: order.orderNumber } : {}),
+      ...(order.createdAt ? { creadoEn: order.createdAt } : {}),
+      ...(typeof order.total === "number" ? { total: order.total } : {}),
+      ...(order.customerEmail ? { email: order.customerEmail } : {}),
+    },
   };
+}
+
+function precioDeLista(i: { readonly price: number; readonly listPrice?: number }): number {
+  return typeof i.listPrice === "number" && i.listPrice > i.price ? i.listPrice : i.price;
 }
 
 /** Motivo tecnico (sin datos personales) por el que una comanda NO se puede mandar al POS, o null si es valida. */
@@ -171,10 +188,20 @@ export interface ResultadoProcesoFila {
 export async function procesarFilaReclamada(deps: DepsComandaPos, fila: FilaComandaOutbox): Promise<ResultadoProcesoFila> {
   const politica = deps.politica ?? POLITICA_REINTENTO_DEFAULT;
   const ahora = deps.ahora ?? (() => new Date());
-  const invalida = motivoComandaInvalida(fila.payload);
-
   let decision: DecisionTransicion;
-  if (invalida) {
+  let invalida: string | null = null;
+  let validacionFallo = false;
+  try {
+    invalida = deps.port.motivoInvalida ? await deps.port.motivoInvalida(fila.payload) : motivoComandaInvalida(fila.payload);
+  } catch (err) {
+    // No se pudo decidir a que proveedor va (p. ej. no se leyo la configuracion): no se envia a ningun lado y se reintenta.
+    console.error("softrestaurant: no se pudo validar la comanda antes de enviarla (se reintenta):", descripcionSeguraDeError(err));
+    validacionFallo = true;
+  }
+
+  if (validacionFallo) {
+    decision = decidirTransicion({ status: "no_disponible", causa: "desconocida" }, fila.intentos, ahora(), { ...politica, maxIntentos: fila.maxIntentos });
+  } else if (invalida) {
     // Reintentar el mismo payload no sirve: captura manual directa, sin molestar al POS.
     decision = { estado: "captura_manual", folio: null, ultimoError: `rechazada:${invalida}`, proximoIntentoEn: null, alertarCapturaManual: true };
   } else {
@@ -442,7 +469,7 @@ export function crearAlertaCapturaManual(repo: RestaurantesRepository): AlertarC
         fila.propertyId,
         fila.orderId,
         "order.problema",
-        `La comanda del pedido de ${nombre} no llego a SoftRestaurant (${motivo}): captura manual requerida.`,
+        `La comanda del pedido de ${nombre} no llego al punto de venta (${motivo}): captura manual requerida.`,
       ),
     );
   };

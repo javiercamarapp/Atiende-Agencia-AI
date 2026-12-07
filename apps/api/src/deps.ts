@@ -82,6 +82,7 @@ import type { SuperadminCopilotoDeps } from "./superadmin-copiloto/deps.ts";
 import type { LlmRouteConfig } from "./production/llm-models.ts";
 import type { SaludMetaDeps } from "./salud/salud-meta.ts";
 import type { WhatsAppMetaDeps } from "./whatsapp-credenciales/index.ts";
+import type { PosOrderHubDeps } from "./pos-orderhub/index.ts";
 
 /** Todo lo que las rutas necesitan, inyectado — nunca construido dentro de una ruta.
  * En tests, `coreRepo`/`restaurantesRepo`/`hotelesRepo`/`rentasRepo` son los
@@ -637,6 +638,9 @@ export interface AppDeps {
   /** Credenciales de Meta por organizacion (varias apps a la vez, migracion 0090): cifrador y resolutor por numero. `undefined` sin
    *  WHATSAPP_CREDENTIALS_KEY: envio, firma del webhook y verify token siguen solo con las variables de plataforma (comportamiento anterior). */
   readonly whatsappMeta?: WhatsAppMetaDeps;
+  /** POS Xetux por «OrderHub · Xpedidos» (migracion 108 de restaurantes): cifrado del token por sucursal, store y lectura del catalogo del POS.
+   *  `undefined` sin POS_CREDENTIALS_KEY: las rutas `/admin/pos/orderhub/*` responden 503 y `softRestaurantPort` queda como antes. */
+  readonly posOrderHub?: PosOrderHubDeps;
   /** Suscripción SaaS propia de Atiende a sus organizaciones clientes (auditoría
    * de 22 rubros, hallazgo P1 #6) -- `@atiende/billing::StripeClient` real
    * (Checkout Sessions per-seat, ver `production/saas-billing-stripe-port.ts`

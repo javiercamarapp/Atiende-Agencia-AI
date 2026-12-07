@@ -52,6 +52,7 @@ import { restaurantesAdminVoiceSecretRoutes } from "./admin-voice-secret.ts";
 import { restaurantesPrivacidadRoutes } from "./privacidad.ts";
 import { restaurantesPrivacidadInternoRoutes } from "./privacidad-interno.ts";
 import { restaurantesAdminSoftRestauranteRoutes } from "./admin-softrestaurant.ts";
+import { restaurantesAdminPosOrderHubRoutes } from "./admin-pos-orderhub.ts";
 import { restaurantesCfoRoutes } from "./cfo.ts";
 import { restaurantesCfoExportarRoutes } from "./cfo-exportar.ts";
 import { restaurantesSoftRestauranteDispatchRoutes } from "./softrestaurant-dispatch.ts";
@@ -144,6 +145,7 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   // SoftRestaurant (POS de PM) -- bandera por organizacion, comandas pendientes/fallidas y
   // captura manual (staff) + dispatcher del outbox (cron). Ver softrestaurant/README.md.
   app.route("/", restaurantesAdminSoftRestauranteRoutes(deps));
+  app.route("/", restaurantesAdminPosOrderHubRoutes(deps));
   app.route("/", restaurantesSoftRestauranteDispatchRoutes(deps));
   // CFO (migraciones 081/082/083): lectura, captura de costos e importacion de SoftRestaurant, solo owner/admin.
   app.route("/", restaurantesCfoRoutes(deps));
