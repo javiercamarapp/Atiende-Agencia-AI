@@ -7,7 +7,7 @@ export { DEEPGRAM_LISTEN_URL, crearSttDeepgram, keytermsDe, urlListenDeepgram } 
 export type { DeepgramSttOpciones } from "./deepgram-stt.ts";
 export { DEEPGRAM_SPEAK_URL, VOCES_AURA2_ES, crearTtsDeepgram, partirTexto, resolverVozAura2, urlSpeakDeepgram } from "./deepgram-tts.ts";
 export type { DeepgramTtsOpciones } from "./deepgram-tts.ts";
-export { crearSegmentadorFrases, limpiarParaVoz } from "./frases.ts";
+export { crearSegmentadorFrases, horasParaVoz, limpiarParaVoz } from "./frases.ts";
 export type { OpcionesSegmentador, SegmentadorFrases } from "./frases.ts";
 export { ejecutarHerramientas } from "./herramientas.ts";
 export { crearSocketDeepgramGlobal } from "./socket.ts";
@@ -22,5 +22,5 @@ export { sttConRespaldo, ttsConRespaldo } from "./respaldo.ts";
 export type { AvisoRespaldo } from "./respaldo.ts";
 export { completarConPlazo } from "./plazo-llm.ts";
 export type { OpcionesPlazoLlm, ResultadoPlazoLlm } from "./plazo-llm.ts";
-export { ACUSES_NEUTROS, ACUSE_ESPERA_MS, afirmaRegistroVoz, elegirNivelModelo, esAsentimiento, esTurnoDeRiesgoVoz } from "./sesion.ts";
+export { ACUSES_NEUTROS, ACUSE_ESPERA_MS, afirmaRegistroVoz, elegirNivelModelo, esAsentimiento, esDespedidaCliente, esTurnoDeRiesgoVoz } from "./sesion.ts";
 export { esAfirmacion } from "./afirmacion.ts";

@@ -21,7 +21,7 @@ import type { MensajeLlmVoz, PuertoLlmVoz, RespuestaLlmVoz, ToolCallLlmVoz } fro
 import { eventoSinPII } from "../log-sin-pii.ts";
 import type { SumideroLog } from "../log-sin-pii.ts";
 import type { AbrirSesionLlamada, AperturaLlamada, ManejadoresSesion, VozSesionLlamada } from "../sesion.ts";
-import { crearSegmentadorFrases, limpiarParaVoz } from "./frases.ts";
+import { crearSegmentadorFrases, horasParaVoz, limpiarParaVoz } from "./frases.ts";
 import { TITULO_REGLAS_CONDICIONALES, reglasActivadas } from "./reglas-condicionales.ts";
 import { contieneTotal, esAfirmacion, esRechazo } from "./afirmacion.ts";
 import { cierreServidorListo, compuertaAbierta, conError, ejecutarHerramientas, type EstadoEspera, type OpcionesHerramientas, type ReglaConfirmacion, type ResultadoHerramienta } from "./herramientas.ts";
@@ -590,6 +590,7 @@ class SesionCascadaV2 implements VozSesionLlamada {
       !/^[([]/.test(texto) &&
       !esAsentimiento(texto) &&
       !esAfirmacion(texto) &&
+      !esDespedidaCliente(texto) &&
       !esTurnoDeRiesgoVoz(texto) &&
       this.o.omitirAcuse?.(texto) !== true &&
       (!this.o.modeloRapido || this.modeloDelTurno(0, texto) !== this.o.modeloRapido);
@@ -1069,7 +1070,8 @@ class SesionCascadaV2 implements VozSesionLlamada {
       const ola: OlaAudio = { frases: lote.map((l) => l.frase), chars: lote.map((l) => cuentaDeCaracteres(l.frase)), esperas: lote.map((l) => l.espera === true), vuelta: lote[lote.length - 1]!.vuelta, inicioMs: turnoAudio.totalMs, ms: 0 };
       let empezo = false;
       try {
-        for await (const pcm of tts.sintetizar(texto, senal)) {
+        // Al TTS la hora de reloj va en palabras (`horasParaVoz`); el historial y la transcripcion conservan lo que escribio el modelo.
+        for await (const pcm of tts.sintetizar(horasParaVoz(texto), senal)) {
           if (!vigente() || senal.aborted) return;
           if (!empezo) {
             empezo = true;
@@ -1220,6 +1222,19 @@ export function afirmaRegistroVoz(frase: string, pedidoEnJuego: boolean): boolea
   if (/\b(queda|quedo|esta)\s+(ya\s+)?list[oa]s?\b/.test(t)) return true;
   if (/\bya\s+(queda|quedo|esta)\b/.test(t)) return true;
   return /\b(lo|la)\s+(registre|registramos|anote|anotamos|apunte|apuntamos|confirme|confirmamos|levante|capture)\b/.test(t);
+}
+
+/** Vocabulario de un agradecimiento o despedida del cliente (sin contenido de pedido). */
+const PALABRAS_DESPEDIDA = new Set(["gracias", "muchas", "mil", "muy", "amable", "hasta", "luego", "pronto", "adios", "bye", "ahi", "paso", "pasamos", "nos", "vemos", "buen", "buena", "buenas", "dia", "tarde", "tardes", "noche", "noches", "igualmente", "es", "seria", "todo", "nada", "mas", "no", "listo", "perfecto", "ok", "okay", "si", "bueno", "bien", "esta", "eso", "ya", "entonces", "que", "tenga", "le", "usted", "a", "por", "favor", "excelente"]);
+const MARCA_DESPEDIDA = /\b(?:gracias|hasta luego|hasta pronto|adios|bye|ahi paso|nos vemos|es todo|seria todo|nada mas)\b/;
+
+/** El turno del cliente es SOLO un agradecimiento o una despedida («Gracias, ahí paso.», «No, nada más, muchas gracias.»): no hay nada que «revisar», asi que no lleva acuse.
+ * Hasta 10 palabras, todas del vocabulario de cortesia y con una marca de despedida; una pregunta o cualquier palabra de pedido lo descarta. */
+export function esDespedidaCliente(texto: string): boolean {
+  if (/[?¿]/.test(texto)) return false;
+  const n = normalizarCortesia(texto);
+  const palabras = n.split(" ").filter((w) => w !== "");
+  return palabras.length > 0 && palabras.length <= 10 && palabras.every((w) => PALABRAS_DESPEDIDA.has(w)) && MARCA_DESPEDIDA.test(n);
 }
 
 /** Palabras de asentimiento / espera (sin contenido de pedido). */

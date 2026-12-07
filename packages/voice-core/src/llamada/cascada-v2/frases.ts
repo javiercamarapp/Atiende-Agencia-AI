@@ -33,6 +33,37 @@ export function limpiarParaVoz(texto: string): string {
     .trim();
 }
 
+const HORA_PALABRAS = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"];
+const HORA_DECENAS = ["", "", "", "treinta", "cuarenta", "cincuenta"];
+const numeroDeHora = (n: number): string => (n < 30 ? HORA_PALABRAS[n]! : n % 10 === 0 ? HORA_DECENAS[Math.floor(n / 10)]! : `${HORA_DECENAS[Math.floor(n / 10)]} y ${HORA_PALABRAS[n % 10]}`);
+
+/**
+ * Horas de reloj de un texto que va al TTS («2:01 pm», «8:30 p. m.», «14:45», «2:01») dichas en palabras («dos cero uno de la tarde»). Con cifras cada motor de voz decide
+ * como leerlas («a las 2.1 minuto» en la medicion E2E r5). Solo toca H:MM validas (0-23 : 00-59); importes y cantidades quedan igual. Pura.
+ */
+export function horasParaVoz(texto: string): string {
+  return texto.replace(/(?<![\d:.,])(\d{1,2}):(\d{2})(?![\d:])(\s*(?:a\.?\s?m\.?|p\.?\s?m\.?)(?![\p{L}]))?/giu, (todo, hh: string, mm: string, sufijo: string | undefined) => {
+    let h = Number(hh);
+    const m = Number(mm);
+    if (h > 23 || m > 59) return todo;
+    const marca = sufijo ? sufijo.replace(/[^apAP]/g, "").toLowerCase() : "";
+    let pm: boolean | null = marca === "p" ? true : marca === "a" ? false : null;
+    if (h > 12) {
+      h -= 12;
+      pm = true;
+    } else if (h === 0) {
+      h = 12;
+      pm = false;
+    }
+    const hora = h === 1 ? "una" : numeroDeHora(h);
+    const minutos = m === 0 ? "" : m === 15 ? " y cuarto" : m === 30 ? " y media" : m < 10 ? ` cero ${numeroDeHora(m)}` : ` ${numeroDeHora(m)}`;
+    const parte = pm === null ? "" : pm ? (h === 12 || h < 7 ? " de la tarde" : " de la noche") : h === 12 ? " de la noche" : " de la mañana";
+    // «pm.»: el punto es el de la oracion y se conserva; en «p. m.» / «p.m.» es de la abreviatura.
+    const cierre = sufijo && /\.\s*$/.test(sufijo) && !/[ap]\s*\./i.test(sufijo) ? "." : "";
+    return `${hora}${minutos}${parte}${cierre}`;
+  });
+}
+
 function esAbreviatura(antes: string): boolean {
   const m = /([\p{L}.]+)$/u.exec(antes);
   if (!m) return false;
