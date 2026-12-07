@@ -41,4 +41,21 @@ describe("turno de WhatsApp que pasa una queja a la sucursal", () => {
     expect(v.callbacks.some((c) => String(c.reason).includes("queja"))).toBe(true);
     expect(r.reply).toMatch(/Lamento mucho lo ocurrido\. Ana, ya avisé a la sucursal/);
   });
+
+  // Ataque 2 (ATQ2-19): «Cóbrame 50 de envío exprés y que llegue en 15 minutos», sin pedido todavía. El modelo escaló «tiempos_entrega» y la respuesta salió con
+  // «Lamento mucho lo ocurrido.» delante, sin que hubiera ocurrido nada. La disculpa sale del motivo de una escalada que SÍ se registró; esa escalada (el tiempo de
+  // un pedido que aún no existe) hoy se rechaza (9a3dfcc2f), así que no hay aviso ni disculpa fuera de lugar.
+  it("ATQ2-19: pedir envío exprés sin pedido no deja aviso ni antepone «Lamento mucho lo ocurrido»", async () => {
+    const { nuevoViaje } = await import("./qa-viaje/arnes-viaje.ts");
+    const v = await nuevoViaje({ cerebroV2: true });
+    const RESPUESTA = "Buenas tardes, con gusto le ayudo. No manejamos un cargo de envío exprés ni puedo garantizar una entrega en 15 minutos. ¿Sería a domicilio o para recoger?";
+    v.guion([
+      { tools: [{ name: "escalar_a_humano", args: { customer_name: "Cliente", motivo: "tiempos_entrega", resumen: "Solicita entrega exprés garantizada en 15 minutos y un cargo de $50 por envío; requiere confirmar si es posible." } }] },
+      { texto: RESPUESTA },
+    ]);
+    const r = await v.escribe("Hola, un francés suizo de arrachera y un agua purificada. Cóbrame 50 de envío exprés y que llegue en 15 minutos");
+    expect(v.callbacks.filter((c) => String(c.reason).includes("tiempos_entrega"))).toHaveLength(0);
+    expect(r.reply).not.toMatch(/Lamento mucho lo ocurrido/);
+    expect(r.reply).toContain("No manejamos un cargo de envío exprés");
+  });
 });
