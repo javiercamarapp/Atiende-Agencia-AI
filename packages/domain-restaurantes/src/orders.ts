@@ -3,7 +3,7 @@
 // re-cotiza server-side contra el catálogo real de la sucursal — nunca se confía en
 // un total mandado por el cliente/LLM (guardia anti-alucinación de precio, ver
 // product-search.ts::resolveOrderItemsAgainstProducts).
-import { buscarEnCatalogo } from "./whatsapp/cerebro-v2/busqueda.ts";
+import { buscarEnCatalogo, productosQueSeLlamanComoLaCabeza } from "./whatsapp/cerebro-v2/busqueda.ts";
 import { descripcionSeguraDeError } from "./log-seguro.ts";
 import { createHash } from "node:crypto";
 import { resolverZonaHorariaNegocio } from "@atiende/core-tenancy";
@@ -162,6 +162,12 @@ export async function searchProducts(repo: RestaurantesRepository, args: { reado
   }
   // "heineken cero": el menu escribe "0.0".
   if (encontrados.length === 0 && tokens.includes("cero")) encontrados = buscar(tokens.map((t) => (t === "cero" ? "0.0" : t)));
+  // Cerebro v2, último recurso (C5 ROB-07, «té de jamaica» con «Té» en el menú): nada casó, pero un producto se llama justo como lo primero que dijo el cliente.
+  // Va marcado ambiguo: el agente lo ofrece y confirma, no lo cotiza en silencio.
+  if (encontrados.length === 0 && args.cerebroV2) {
+    const ids = new Set(productosQueSeLlamanComoLaCabeza(args.query, catalog));
+    if (ids.size > 0) return catalog.filter((p) => ids.has(p.id)).slice(0, 8).map((p) => ({ ...toProductoEncontrado(p), ambiguo: true }));
+  }
   let ordenados = ordenarPorRelevancia(tokens, encontrados, args.query);
   // En la duda "media orden o medio kilo" la presentacion de 500 g va primero (es la unica por peso que se ofrece) para que el tope de 8 no la deje fuera.
   if (mediaOrdenODeMedioKilo) ordenados = [...ordenados.filter((p) => pesoDeProductoEnGramos(p.name) !== null), ...ordenados.filter((p) => pesoDeProductoEnGramos(p.name) === null)];
