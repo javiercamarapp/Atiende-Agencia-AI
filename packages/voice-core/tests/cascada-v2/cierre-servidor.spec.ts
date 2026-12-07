@@ -98,7 +98,8 @@ async function armar(guion: TurnoLlm[], o: OpcionesServidor = {}) {
   };
   const dicho = () => tts.frases.join(" ");
   const eventos = () => logs.map((l) => l.evento);
-  return { s, tts, llm, cliente, logs, dicho, eventos };
+  const interrupciones = () => m.eventos.filter((x) => x === "interrumpido").length;
+  return { s, tts, llm, stt, prov, cliente, logs, dicho, eventos, interrupciones };
 }
 
 const cotiza = paso("", tc("q", "cotizar_pedido", { payment_method: "efectivo" }));
@@ -334,6 +335,54 @@ describe("palanca 2: cierre determinista tras el «si» puro al resumen leido", 
     expect(t.llm.peticiones).toHaveLength(4);
     expect(t.s.pedidos).toBe(1);
     expect(t.s.argsCrear[0]).not.toHaveProperty("cierre_servidor");
+  });
+});
+
+describe("afirmacion residual tras el cierre del servidor (el STT parte «Sí, es correcto.» en dos turnos)", () => {
+  // Medicion E2E r4: en 8 de 13 confirmaciones el STT entrego «Sí,» y ~1.2 s despues «es correcto.» como OTRO turno final. Con el pedido ya creado por el primero, el
+  // segundo cortaba el «quedó registrado» y abria una vuelta del modelo para un turno que no pide nada.
+  it("el parcial y el final de la cola de la afirmacion NO cortan el texto fijo ni abren otro turno del modelo", async () => {
+    const t = await armar([cotiza, paso("NO DEBE SONAR.")]);
+    await t.cliente("dos órdenes de bistec para recoger, en efectivo, a nombre de Ana");
+    await t.cliente("sí");
+    expect(t.s.pedidos).toBe(1);
+    const antes = t.interrupciones();
+    // El resto de la misma frase llega enseguida (el audio del texto fijo aun suena: el reloj no avanza).
+    t.stt.eventos!.parcial("es correcto");
+    t.stt.eventos!.turnoFinal("es correcto.");
+    await t.prov.inactivo();
+    expect(t.interrupciones()).toBe(antes);
+    expect(t.llm.peticiones).toHaveLength(1);
+    expect(t.dicho()).toContain(FIJO);
+    expect(t.dicho()).not.toContain("NO DEBE SONAR");
+    expect(t.eventos()).toContain("v2_afirmacion_residual");
+  });
+
+  it("pasada la ventana, una afirmacion vuelve a ser un turno normal del cliente", async () => {
+    const t = await armar([cotiza, paso("Con gusto. ¿Algo más?")]);
+    await t.cliente("dos órdenes de bistec para recoger, en efectivo, a nombre de Ana");
+    await t.cliente("sí");
+    await t.cliente("sí, gracias");
+    expect(t.llm.peticiones).toHaveLength(2);
+    expect(t.eventos()).not.toContain("v2_afirmacion_residual");
+  });
+
+  it("lo que no es afirmacion pura SI corta y abre turno aunque llegue enseguida («no, espere», un cambio)", async () => {
+    const t = await armar([cotiza, paso("Dígame.")]);
+    await t.cliente("dos órdenes de bistec para recoger, en efectivo, a nombre de Ana");
+    await t.cliente("sí");
+    await t.cliente("no, espere, agregue una horchata", false);
+    expect(t.llm.peticiones).toHaveLength(2);
+    expect(t.eventos()).not.toContain("v2_afirmacion_residual");
+  });
+
+  it("sin cierre del servidor en ese turno no hay ventana: una afirmacion seguida es un turno normal", async () => {
+    const t = await armar([cotiza, paso("¿A nombre de quién registro el pedido?"), paso("Perdón, ¿a nombre de quién?")], { sinCierre: true });
+    await t.cliente("dos órdenes de bistec para recoger, en efectivo");
+    await t.cliente("sí");
+    await t.cliente("es correcto", false);
+    expect(t.llm.peticiones).toHaveLength(3);
+    expect(t.eventos()).not.toContain("v2_afirmacion_residual");
   });
 });
 
