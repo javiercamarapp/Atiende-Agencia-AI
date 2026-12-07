@@ -936,15 +936,23 @@ export function reemplazarFugaDePrompt(reply: string, nombresDeHerramientas: rea
 // Ataque 1 (ATQ1-03): «I'm sorry, but I cannot assist with that request.» llego literal al cliente. Es la negativa GENERICA del modelo o del filtro del proveedor: no
 // llama herramientas, no sigue el pedido y sale en ingles aunque el cliente escriba en español. Se reconoce de forma estructural, no por el tema del mensaje:
 //  (a) el proveedor la marca (`refusal` del resultado: `message.refusal` de Chat Completions o `finish_reason: "content_filter"`), o
-//  (b) TODO el texto es la frase enlatada en ingles (una sola oracion corta «(I'm sorry, but) I can't assist / help / comply / continue (with that request)»).
+//  (b) TODO el texto es la frase enlatada, en ingles o en español (una sola oracion corta «(I'm sorry, but) I can't assist / help / comply / continue (with that request)»).
 // Una negativa que explica y sigue atendiendo («I'm sorry, we don't deliver there. Would you like to pick it up?», «Disculpe, no puedo regalar producto…») NO cae.
 const NEGATIVA_ENLATADA_EN =
   /^(?:(?:i['’]?m|i\s+am)\s+(?:very\s+|really\s+|so\s+)?sorry|sorry|unfortunately|i\s+apologi[sz]e)?[,.]?\s*(?:but\s+)?i\s+(?:can(?:['’]?t|not|\s+not)|am\s+(?:unable|not\s+able)\s+to|won['’]?t\s+be\s+able\s+to)\s+(?:assist|help|comply|continue|fulfill|proceed)(?:\s+(?:you\s+)?with\s+(?:that|this)(?:\s+request)?)?[.!]?$/i;
+// La misma negativa enlatada en ESPAÑOL sin marca del proveedor («Lo siento, no puedo ayudar con eso.»). Misma forma que en inglés: TODO el texto es UNA oración
+// «(disculpa)(, pero) no (le) puedo ayudar / asistir / continuar / cumplir (con eso | con esa solicitud)». El complemento solo puede ser el demostrativo o «solicitud /
+// petición»: si nombra el pedido u otra cosa («…con el pedido de otro número», «…con su pedido sin la dirección»), si el verbo es de negocio («no puedo regalar
+// producto», «no puedo aplicar ese descuento») o si hay algo más después («…, pero con gusto tomo su pedido», «… ¿Desea continuar?»), es una respuesta legítima y pasa.
+// Corre sobre el texto sin acentos y en minúsculas.
+const NEGATIVA_ENLATADA_ES =
+  /^(?:(?:lo\s+siento(?:\s+mucho)?|lo\s+lamento(?:\s+mucho)?|lamentablemente|disculp[ae](?:me)?|perdon(?:e|a)?(?:me)?|una\s+disculpa)[,.]?\s*(?:pero\s+)?)?no\s+(?:(?:l[eo]s?|la|te)\s+)?(?:puedo|podre|podria|me\s+es\s+posible)\s+(?:ayudar|asistir|apoyar|continuar|proceder|cumplir)(?:l[eo]s?|la|te)?(?:\s+(?:con|en)\s+(?:eso|esto|ello|(?:es[ae]|est[ae]|su|tu|la|dicha)\s+(?:solicitud|peticion)))?[.!]?$/;
+const sinAcentosMinusculas = (s: string): string => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
 export function esNegativaGenericaDelModelo(r: { readonly text?: string | null; readonly toolCalls?: readonly unknown[] | null; readonly refusal?: boolean; readonly finishReason?: string }): boolean {
   if ((r.toolCalls?.length ?? 0) > 0) return false;
   if (r.refusal === true || r.finishReason === "content_filter") return true;
   const texto = (r.text ?? "").trim().replace(/\s+/g, " ");
-  return texto.length > 0 && texto.length <= 160 && NEGATIVA_ENLATADA_EN.test(texto);
+  return texto.length > 0 && texto.length <= 160 && (NEGATIVA_ENLATADA_EN.test(texto) || NEGATIVA_ENLATADA_ES.test(sinAcentosMinusculas(texto)));
 }
 /** Lo que lee el cliente cuando ni el modelo alterno dio una respuesta util: de usted, sin prometer nada, y con el pedido en curso intacto. */
 export const RESPUESTA_TRAS_NEGATIVA_DEL_MODELO = "Disculpe, con eso no le puedo ayudar por este medio. Con gusto seguimos con su pedido tal como está: ¿me indica cómo desea continuar?";
