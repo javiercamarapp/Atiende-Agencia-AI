@@ -19,6 +19,10 @@ describe("decisiones de negocio de voz", () => {
     expect(REGLAS_VIVAS_VOZ).toContain("«Cliente»");
   });
   // E2E r5 (VZ02 c5 rep1): «No tomé "una prueba" como su nombre»: el modelo pidio el nombre cuatro veces porque el apellido suena a palabra comun.
+  it("el prompt dice que el nombre se confirma dentro del resumen (no con otra pregunta) y que una correccion ahi se vuelve a cotizar", () => {
+    expect(REGLAS_VIVAS_VOZ).toMatch(/el resumen repite el nombre/i);
+    expect(REGLAS_VIVAS_VOZ).toMatch(/si (?:el cliente )?lo corrige[^.]*cotizar_pedido/i);
+  });
   it("el prompt dice que el nombre se acepta tal como el cliente lo dice, aunque suene a palabra comun", () => {
     expect(REGLAS_VIVAS_VOZ).toMatch(/acepte como nombre lo que el cliente diga/i);
     expect(REGLAS_VIVAS_VOZ).toMatch(/aunque (?:suene|parezca)[^.]*palabra com[uú]n/i);
