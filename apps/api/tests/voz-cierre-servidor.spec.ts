@@ -71,6 +71,15 @@ describe("voz: cotizar_pedido entrega el resumen hablado del servidor", () => {
     expect(r.cuerpo.cierre_servidor).toBeUndefined();
   });
 
+  it("recoger «en cuarenta minutos» (minutos_para_recoger): el resumen repite el plazo, no la hora de reloj que calculo el servidor", async () => {
+    const t = await montar();
+    const r = await t.cotizar({ payment_method: "efectivo", customer_name: "Ana Prueba", minutos_para_recoger: 40 });
+    expect(r.status).toBe(200);
+    const hablado = r.cuerpo.resumen_hablado as string;
+    expect(hablado).toContain("Para recoger en sucursal, en 40 minutos.");
+    expect(hablado).not.toMatch(/\d:\d\d/);
+  });
+
   // Medicion E2E r4: los martes NINGUNA cotizacion para recoger traia resumen_hablado (10 de 14 resumenes los leyo el modelo: +3 s y totales o cantidades mal leidos).
   // El combo automatico del martes se «sugiere» en todo pedido que no lleva su producto: esa sugerencia es una oferta opcional, no algo que el cliente deba decidir.
   it("promocion del dia que el pedido NO cumple (faltan_productos): el servidor lee el resumen igual; la sugerencia sigue en la cotizacion", async () => {

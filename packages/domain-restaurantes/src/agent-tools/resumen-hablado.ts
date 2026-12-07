@@ -17,6 +17,8 @@ export interface EntradaResumenHablado {
   readonly canal: "domicilio" | "recoger";
   /** Etiqueta de hora ya legible («hoy a las 8:30 pm»), si la cotizacion lleva hora. */
   readonly hora?: string;
+  /** El cliente dio la hora como un PLAZO («en cuarenta minutos») y el servidor la convirtio a hora de reloj: se le repite el plazo, tal como lo dijo. */
+  readonly plazoMinutos?: number;
   /** Direccion de entrega que el servidor ya conoce (a domicilio). */
   readonly direccion?: string;
   readonly nombre?: string;
@@ -54,6 +56,42 @@ function limpio(texto: string): string {
     .trim();
 }
 
+const NUMEROS_HORA = ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve", "diez", "once", "doce", "trece", "catorce", "quince", "dieciséis", "diecisiete", "dieciocho", "diecinueve", "veinte", "veintiuno", "veintidós", "veintitrés", "veinticuatro", "veinticinco", "veintiséis", "veintisiete", "veintiocho", "veintinueve"];
+const DECENAS_HORA = ["", "", "", "treinta", "cuarenta", "cincuenta"];
+
+/** 0..59 en palabras. */
+function numeroDeHora(n: number): string {
+  if (n < 30) return NUMEROS_HORA[n]!;
+  const u = n % 10;
+  return u === 0 ? DECENAS_HORA[Math.floor(n / 10)]! : `${DECENAS_HORA[Math.floor(n / 10)]} y ${NUMEROS_HORA[u]}`;
+}
+
+/**
+ * Etiqueta de hora del resumen («para las 12:41 pm», `etiquetaHoraEntrega`) dicha en palabras: «para las doce cuarenta y uno de la tarde». Con «12:41 pm» cada motor de voz
+ * decide como leerla («12 y 41 de la tarde» en la medicion E2E r4). Una etiqueta sin hora de reloj reconocible pasa tal cual. Pura.
+ */
+export function horaHablada(etiqueta: string): string {
+  return etiqueta.replace(/\b(\d{1,2}):(\d{2})\s*(am|pm)\b/gi, (todo, hh: string, mm: string, periodo: string) => {
+    const h = Number(hh);
+    const m = Number(mm);
+    if (h < 1 || h > 12 || m > 59) return todo;
+    const pm = periodo.toLowerCase() === "pm";
+    const hora = h === 1 ? "una" : numeroDeHora(h);
+    const minutos = m === 0 ? "" : m === 15 ? " y cuarto" : m === 30 ? " y media" : m < 10 ? ` cero ${numeroDeHora(m)}` : ` ${numeroDeHora(m)}`;
+    const parte = pm ? (h === 12 || h < 7 ? "de la tarde" : "de la noche") : h === 12 ? "de la noche" : "de la mañana";
+    return `${hora}${minutos} ${parte}`;
+  });
+}
+
+/** Plazo de recogida tal como lo diria el cliente: «en 40 minutos», «en una hora», «en una hora y media», «en 2 horas». */
+function plazoHablado(minutos: number): string {
+  if (minutos === 1) return "en 1 minuto";
+  if (minutos === 60) return "en una hora";
+  if (minutos === 90) return "en una hora y media";
+  if (minutos > 60 && minutos % 60 === 0) return `en ${minutos / 60} horas`;
+  return `en ${minutos} minutos`;
+}
+
 function renglonHablado(l: LineaResumenHablado): string {
   const porOrden = typeof l.piezasPorOrden === "number" && l.piezasPorOrden > 1;
   // «Tacos de Bistec (orden de 3)» -> «2 órdenes de Tacos de Bistec»; el resto de parentesis («(1/2 orden)», «(600 ml)») se lee como aclaracion tras una coma.
@@ -72,7 +110,8 @@ export function resumenHablado(e: EntradaResumenHablado): string {
   const visibles = e.lineas.slice(0, MAX_RENGLONES_HABLADOS).map(renglonHablado);
   const ocultos = e.lineas.length - visibles.length;
   if (ocultos > 0) visibles.push(`y ${ocultos} ${ocultos === 1 ? "producto" : "productos"} más`);
-  const hora = e.hora ? limpio(e.hora) : "";
+  const conPlazo = typeof e.plazoMinutos === "number" && Number.isInteger(e.plazoMinutos) && e.plazoMinutos > 0 && e.plazoMinutos <= 24 * 60;
+  const hora = conPlazo ? plazoHablado(e.plazoMinutos!) : e.hora ? limpio(horaHablada(e.hora)) : "";
   const direccion = e.canal === "domicilio" && e.direccion ? limpio(e.direccion) : "";
   const entrega = e.canal === "recoger" ? `Para recoger en sucursal${hora ? `, ${hora}` : ""}.` : `A domicilio${direccion ? ` en ${direccion}` : ""}${hora ? `, ${hora}` : ""}.`;
   const nombre = e.nombre ? limpio(e.nombre) : "";

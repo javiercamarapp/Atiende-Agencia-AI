@@ -1482,6 +1482,8 @@ async function extrasDeVoz(
     lineas: quote.lines.map((l) => ({ name: l.name, quantity: l.quantity, piezasPorOrden: piezasPorOrdenDe(l.name, l.packSize), tortilla: l.tortilla })),
     canal,
     ...(hora ? { hora } : {}),
+    // Recoger con hora dicha como plazo («en cuarenta minutos»): el flujo guarda los minutos (`minutosPlazo`) junto con la hora de reloj; a la voz se le repite el plazo.
+    ...(canal === "recoger" && hora && contexto.minutosPlazo !== undefined ? { plazoMinutos: contexto.minutosPlazo } : {}),
     ...(direccion ? { direccion } : {}),
     ...(datos?.customerName ? { nombre: datos.customerName } : {}),
     pago,
