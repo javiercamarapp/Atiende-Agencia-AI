@@ -77,3 +77,21 @@ describe("VOZ_CEREBRO_DOS_NIVELES", () => {
     expect(cargarConfig({ ...ENV_BASE, VOZ_CEREBRO_DOS_NIVELES: "0" }).cerebroDosNiveles).toBe(false);
   });
 });
+
+// Scribe v3 Live (`scribe_v3_live`) con prediccion de fin de turno (`commit_strategy=turn_prediction`): existe en la referencia oficial del WebSocket
+// /v1/speech-to-text/realtime (consultada el 7-dic-2026). Se deja SELECCIONABLE para medirlo como condicion aparte; produccion no cambia.
+describe("VOZ_STT_ELEVENLABS (modelo del STT de ElevenLabs)", () => {
+  it("por omision el actual (scribe_v2_realtime, commit por VAD)", () => {
+    expect(cargarConfig(ENV_BASE).sttElevenLabs).toBe("scribe_v2_realtime");
+    expect(cargarConfig({ ...ENV_BASE, VOZ_STT_ELEVENLABS: "  " }).sttElevenLabs).toBe("scribe_v2_realtime");
+  });
+  it("acepta scribe_v3_live (prediccion de fin de turno) y scribe_v3_live_vad (mismo modelo, commit por VAD)", () => {
+    expect(cargarConfig({ ...ENV_BASE, VOZ_STT_ELEVENLABS: "scribe_v3_live" }).sttElevenLabs).toBe("scribe_v3_live");
+    expect(cargarConfig({ ...ENV_BASE, VOZ_STT_ELEVENLABS: " Scribe_V3_Live_VAD " }).sttElevenLabs).toBe("scribe_v3_live_vad");
+  });
+  it("otro valor deja el worker sin configurar (nunca atiende con un modelo inventado)", () => {
+    const c = cargarConfig({ ...ENV_BASE, VOZ_STT_ELEVENLABS: "scribe_v9" });
+    expect(c.estado).toBe("no_configurado");
+    expect(c.motivos.join(" ")).toContain("VOZ_STT_ELEVENLABS");
+  });
+});
