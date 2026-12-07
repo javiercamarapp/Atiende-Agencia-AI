@@ -5,7 +5,9 @@
 // Si la cantidad sí es un múltiplo exacto («5 suizos») sigue la pregunta de siempre, y si el cliente habla de tacos o piezas sueltas no se supone nada.
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { invokeAgentTool } from "../src/agent-tools/registry.ts";
+import { executeAgentToolSafely, invokeAgentTool } from "../src/agent-tools/registry.ts";
+import { buildInMemoryPmWorld } from "../src/seed/pm-world.ts";
+import { planPm } from "./qa-viaje/arnes-viaje.ts";
 import { bloquePlatillosComoOrdenes, piezasEsperadasDePlatilloPorOrden, platillosPorOrdenPedidos } from "../src/unidades-pm.ts";
 import { adaptarPromptPmV2 } from "../src/whatsapp/cerebro-v2/prompt-v2.ts";
 import { buildPmSystemPrompt } from "../src/whatsapp/perfil-pm.ts";
@@ -73,6 +75,43 @@ describe("cotizar_pedido con el menú real (Orden de 5 tacos en la descripción)
   it("sin la bandera: el rechazo de siempre obliga a preguntar órdenes o piezas", async () => {
     const m = mundo();
     await expect(invokeAgentTool(m.f.repo, m.ctx(false), "cotizar_pedido", { branch_slug: "fco-montejo", canal: "recoger", items: m.items(15) })).rejects.toThrow(/¿3 órdenes \(15 piezas\) o 3 piezas\?/);
+  });
+});
+
+// C5 PED-24 (rep 2): «un alambre de chuleta, uno de bistec y dos limonadas». El de chuleta se tomó como orden, pero «uno de bistec» (el mismo platillo con otro relleno,
+// sin repetir «alambre») no se reconocía y el servidor obligó a preguntar «¿1 orden (5 piezas) o 1 pieza?»: una opción que no existe (el alambre solo se vende por
+// orden). El cliente se quedó con «1 pieza» y no hubo pedido. Mismo caso que «2 mestizas de pastor y 1 de chuleta».
+describe("«N de <relleno>» tras un platillo por orden es otro platillo de la misma clase (PED-24)", () => {
+  const PED_24 = "Hola, un alambre de chuleta, uno de bistec y dos limonadas para recoger en García Lavín a las 8 de la noche, pasa mi hermano por ellos";
+  it("piezasEsperadasDePlatilloPorOrden lee la elipsis", () => {
+    expect(piezasEsperadasDePlatilloPorOrden(PED_24, "Alambre de Chuleta", 5)).toBe(5);
+    expect(piezasEsperadasDePlatilloPorOrden(PED_24, "Alambre de Bistec", 5)).toBe(5);
+    expect(piezasEsperadasDePlatilloPorOrden("dos suizos de pastor y uno de bistec", "Suizo de Pastor", 5)).toBe(10);
+    expect(piezasEsperadasDePlatilloPorOrden("dos suizos de pastor y uno de bistec", "Suizo de Bistec", 5)).toBe(5);
+    expect(piezasEsperadasDePlatilloPorOrden("3 alambres de costilla, 2 de pechuga y 1 de pastor", "Alambre de Pastor", 5)).toBe(5);
+    expect(piezasEsperadasDePlatilloPorOrden("3 alambres de costilla, 2 de pechuga y 1 de pastor", "Alambre de Pechuga", 5)).toBe(10);
+  });
+  it("no inventa: otro relleno, otra clase, un múltiplo exacto, o algo que no sigue pegado al platillo", () => {
+    expect(piezasEsperadasDePlatilloPorOrden(PED_24, "Alambre de Pastor", 5)).toBeNull();
+    expect(piezasEsperadasDePlatilloPorOrden(PED_24, "Alambre Suizo de Bistec", 5)).toBeNull();
+    expect(piezasEsperadasDePlatilloPorOrden("un alambre de chuleta y 5 de bistec", "Alambre de Bistec", 5)).toBeNull();
+    expect(piezasEsperadasDePlatilloPorOrden("un alambre de chuleta. Y aparte tres de bistec", "Alambre de Bistec", 5)).toBeNull();
+    expect(piezasEsperadasDePlatilloPorOrden("un alambre de chuleta y dos limonadas", "Alambre de Bistec", 5)).toBeNull();
+  });
+  it("el bloque del turno no cambia: solo lista lo que el cliente nombró con el platillo", () => {
+    expect(platillosPorOrdenPedidos(PED_24)).toEqual([{ cantidad: 1, producto: "alambre de chuleta", piezasPorOrden: 5, pieza: "tacos" }]);
+  });
+  it("cotizar_pedido con el menú real de PM: 1 orden de cada alambre cotiza sin preguntar «¿orden o pieza?»", async () => {
+    const world = await buildInMemoryPmWorld(planPm());
+    const ctx = { organizationId: world.organizationId, channel: "whatsapp" as const, phone: "+5219995550177", cerebroV2: true, conversacionReciente: [{ role: "user" as const, content: PED_24 }] };
+    const item = (name: string, n: number) => ({ product_id: world.productIds.get(name)!, product_name: name, requested_quantity: n, tortilla: "maiz" });
+    const r = await executeAgentToolSafely(world.repo, ctx, "cotizar_pedido", { branch_slug: "garcia-lavin", canal: "recoger", items: [item("Alambre de Chuleta", 5), item("Alambre de Bistec", 5), { product_id: world.productIds.get("Limonada")!, product_name: "Limonada", requested_quantity: 2 }] });
+    expect(JSON.stringify(r.result)).not.toMatch(/o 1 pieza/);
+    expect(r.result).not.toHaveProperty("error");
+    expect((r.result as { quote: { lines: { name: string; quantity: number }[] } }).quote.lines.map((l) => `${l.quantity} ${l.name}`)).toEqual(["1 Alambre de Chuleta", "1 Alambre de Bistec", "2 Limonada"]);
+    // Si el modelo manda 1 pieza del de bistec, se le corrige a 1 orden sin preguntar.
+    const mal = await executeAgentToolSafely(world.repo, ctx, "cotizar_pedido", { branch_slug: "garcia-lavin", canal: "recoger", items: [item("Alambre de Chuleta", 5), item("Alambre de Bistec", 1)] });
+    expect(String((mal.result as { error?: string }).error)).toMatch(/1 orden de Alambre de Bistec.*requested_quantity 5.*NO pregunte/s);
   });
 });
 
