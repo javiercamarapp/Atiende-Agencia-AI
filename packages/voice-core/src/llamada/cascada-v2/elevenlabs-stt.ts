@@ -56,7 +56,7 @@ export function urlSttElevenLabs(c: ConfigElevenLabs["stt"], opciones: OpcionesS
     model_id: c.modelo,
     audio_format: `pcm_${opciones.hzEntrada}`,
     language_code: c.idioma,
-    commit_strategy: "vad",
+    commit_strategy: c.commitStrategy ?? "vad",
     vad_silence_threshold_secs: String(c.vadSilencioS),
   });
   // Tiempos y logprob por palabra: los usa la compuerta de voz de fondo (`compuertaFondo`).

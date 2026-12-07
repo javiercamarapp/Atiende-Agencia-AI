@@ -56,7 +56,7 @@ const { ClienteApi } = await import(`${R}apps/voice-worker/src/api-cliente.ts`);
 const { crearPuertoLlmVozV2 } = await import(`${R}apps/voice-worker/src/llm-openrouter.ts`);
 const { cargarCancelacionRuido } = await import(`${R}apps/voice-worker/src/telefonia/ruido.ts`);
 const { LiveKitTelefonia } = await import(`${R}apps/voice-worker/src/telefonia/livekit.ts`);
-const { VOZ_PLATAFORMA, crearEscaleraPlataforma, MENSAJE_IDS } = await import(`${R}packages/voice-core/src/index.ts`);
+const { VOZ_PLATAFORMA, conSttElevenLabs, crearEscaleraPlataforma, MENSAJE_IDS } = await import(`${R}packages/voice-core/src/index.ts`);
 const { HERRAMIENTAS_VOZ_SOLO_LECTURA } = await import(`${R}packages/domain-restaurantes/src/index.ts`);
 
 const REP = process.env.VOZ_REP ?? "1";
@@ -90,6 +90,8 @@ const env: Record<string, string> = {
   LIVEKIT_URL: leer("LIVEKIT_URL"), LIVEKIT_API_KEY: leer("LIVEKIT_API_KEY"), LIVEKIT_API_SECRET: leer("LIVEKIT_API_SECRET"),
   ATIENDE_API_URL: s.api, INTERNAL_SECRET: "qa-internal-secret-local", OPENROUTER_API_KEY: process.env.OPENROUTER_API_KEY!,
   ELEVENLABS_API_KEY: leer("ELEVENLABS_API_KEY"), DEEPGRAM_API_KEY: llaveDg, VOZ_CASCADA_V2_HABILITADA: "1", VOZ_ESCALERA: "cascada-v2", VOZ_CEREBRO_DOS_NIVELES: "1",
+  // Variante del STT de ElevenLabs a medir (por omision la de produccion): VOZ_STT_ELEVENLABS=scribe_v3_live | scribe_v3_live_vad.
+  ...(process.env.VOZ_STT_ELEVENLABS ? { VOZ_STT_ELEVENLABS: process.env.VOZ_STT_ELEVENLABS } : {}),
   // Como produccion (`VOZ_RUIDO` por omision `ninguno`). r3 (8-nov-2026): con `krisp-telefonia` (BVC) y platica a 10 dB el worker dejaba de oir al cliente
   // (0 de voz en su VAD, «silencio_reprompt» y cuelgue en 13 de 30 llamadas); sin Krisp, 0 cuelgues. Para medirlo: VOZ_RUIDO_KRISP=krisp-telefonia.
   VOZ_RUIDO: process.env.VOZ_RUIDO_KRISP ?? "ninguno", VOICE_ROOM_PREFIX: PREFIJO, VOICE_SECRET_QA: "qa-voice-tool-secret-local",
@@ -110,7 +112,7 @@ const worker = new Worker({
   config, telefonia, log: logPlano,
   deps: {
     config, pregrabados, api, log: sumidero,
-    crearEscalera: () => crearEscaleraPlataforma({ geminiApiKey: null, openrouterApiKey: config.openrouterApiKey, deepgramApiKey: config.deepgramApiKey, elevenlabsApiKey: config.elevenlabsApiKey, config: { ...VOZ_PLATAFORMA, escalera: config.escalera ?? VOZ_PLATAFORMA.escalera }, dosNiveles: config.cerebroDosNiveles, cierreServidor: config.cierreServidor, cascadaV2Habilitada: true, confirmacionAntesDeCrear: CONFIRMACION_VOZ_PM, llm: null, llmV2, log: sumidero, herramientasEnParalelo: HERRAMIENTAS_VOZ_SOLO_LECTURA }, OPCIONES_ESCALERA_PM),
+    crearEscalera: () => crearEscaleraPlataforma({ geminiApiKey: null, openrouterApiKey: config.openrouterApiKey, deepgramApiKey: config.deepgramApiKey, elevenlabsApiKey: config.elevenlabsApiKey, config: conSttElevenLabs({ ...VOZ_PLATAFORMA, escalera: config.escalera ?? VOZ_PLATAFORMA.escalera }, config.sttElevenLabs), dosNiveles: config.cerebroDosNiveles, cierreServidor: config.cierreServidor, cascadaV2Habilitada: true, confirmacionAntesDeCrear: CONFIRMACION_VOZ_PM, llm: null, llmV2, log: sumidero, herramientasEnParalelo: HERRAMIENTAS_VOZ_SOLO_LECTURA }, OPCIONES_ESCALERA_PM),
   },
 });
 if (!(await worker.iniciar())) throw new Error("el worker no arranco");
@@ -339,7 +341,7 @@ for (const e of ESCENARIOS) {
     compuerta: evs.filter((x) => /^v2_(crear|cierre|escalar|registro|resumen|confirmacion|frase_espera|stt_descartado|reglas|asentimiento)/.test(x.evento) || x.evento === "tool" || /^consentimiento/.test(x.evento)).map((x) => `${x.evento}:${x.campos?.herramienta ?? x.campos?.motivo ?? x.campos?.resultado ?? ""}${x.evento === "tool" ? (x.campos?.ok ? ":ok" : ":err") : ""}`),
     llmMs: evs.filter((x) => x.evento === "v2_llm").map((x) => ({ m: x.campos.proveedor, ms: x.campos.ms, ttft: x.campos.ttftMs ?? null, ti: x.campos.tokensEntrada, tc: x.campos.tokensCache ?? null })),
     nombreCheck: nom.resultado, nombreNota: nom.nota,
-    krisp: env.VOZ_RUIDO, etiqueta: ETQ, carga: [Math.round(carga0 * 10) / 10, Math.round(loadavg()[0]! * 10) / 10],
+    krisp: env.VOZ_RUIDO, stt: config.sttElevenLabs, etiqueta: ETQ, carga: [Math.round(carga0 * 10) / 10, Math.round(loadavg()[0]! * 10) / 10],
     costoComponentes: costoRows.map((x: any) => ({ p: x.proveedor, u: x.unidad, n: x.cantidad, usd: x.micro / 1e6, est: x.costo_estimado })),
     creditosEl: el0 !== null && el1 !== null ? el1 - el0 : null, clienteJuezUsd: Math.round((gasto.usd - cj0) * 1e6) / 1e6,
     primerAudioWorker: evs.filter((x) => x.evento === "v2_primer_audio").map((x) => x.campos.ms),

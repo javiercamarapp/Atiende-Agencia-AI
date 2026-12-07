@@ -81,6 +81,9 @@ export interface ConfigElevenLabs {
     readonly modelo: string;
     /** `language_code` (ISO 639-1). */
     readonly idioma: string;
+    /** `commit_strategy` del WebSocket: `vad` (por omision: silencio) o `turn_prediction` (solo `scribe_v3_live`: el servidor confirma el segmento cuando un parcial llega
+     * a `turn_probability` >= 0.9; el silencio del VAD sigue de respaldo). */
+    readonly commitStrategy?: "vad" | "turn_prediction";
     /** Silencio (s) con el que el VAD del servidor confirma el segmento (`vad_silence_threshold_secs`, `commit_strategy=vad`). Equivale al `min_silence_duration` de Silero (0.55 s). */
     readonly vadSilencioS: number;
     /** Espera minima (ms) desde el ultimo segmento confirmado antes de cerrar el turno: si el cliente sigue hablando dentro de esta ventana, el turno continua (min endpointing 0.4 s). */
@@ -368,4 +371,20 @@ export function heygenUsdPorMillonCaracteres(reloj: RelojFecha = relojSistema, c
 export function costoHeygenMicroUsd(caracteres: number, reloj: RelojFecha = relojSistema, config: ConfigPlataformaVoz = VOZ_PLATAFORMA): number {
   if (typeof caracteres !== "number" || !Number.isFinite(caracteres) || caracteres <= 0) return 0;
   return Math.ceil(caracteres * heygenUsdPorMillonCaracteres(reloj, config));
+}
+
+/** Variantes medibles del STT de ElevenLabs (`VOZ_STT_ELEVENLABS` en el worker). `scribe_v2_realtime` es lo de produccion. */
+export const VARIANTES_STT_ELEVENLABS = ["scribe_v2_realtime", "scribe_v3_live", "scribe_v3_live_vad"] as const;
+export type VarianteSttElevenLabs = (typeof VARIANTES_STT_ELEVENLABS)[number];
+
+/**
+ * Configuracion de la plataforma con otra variante del STT de ElevenLabs, para medirla como condicion aparte (no cambia `VOZ_PLATAFORMA`):
+ *  - `scribe_v3_live`: modelo `scribe_v3_live` con `commit_strategy=turn_prediction` (prediccion de fin de turno; referencia oficial del WebSocket realtime, 7-dic-2026);
+ *  - `scribe_v3_live_vad`: el mismo modelo con el commit por silencio de siempre (separa el efecto del modelo del de la prediccion).
+ * El precio por hora NO se verifico: el costo estimado sigue usando el de Scribe v2 Realtime.
+ */
+export function conSttElevenLabs(config: ConfigPlataformaVoz, variante: VarianteSttElevenLabs): ConfigPlataformaVoz {
+  if (variante === "scribe_v2_realtime") return config;
+  const stt = { ...config.cascadaV2.elevenlabs.stt, modelo: "scribe_v3_live", commitStrategy: variante === "scribe_v3_live" ? ("turn_prediction" as const) : ("vad" as const) };
+  return { ...config, cascadaV2: { ...config.cascadaV2, elevenlabs: { ...config.cascadaV2.elevenlabs, stt } } };
 }
