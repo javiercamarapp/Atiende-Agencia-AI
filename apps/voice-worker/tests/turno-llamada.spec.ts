@@ -42,7 +42,7 @@ async function llamar(turnos: readonly TurnoGuion[]) {
   await t.esperarFin();
   const de = (sufijo: string) => vistos.filter((v) => v.ruta.endsWith(sufijo));
   const resultado = (nombre: string) => agente.resultados.filter((r) => r.nombre === nombre).map((r) => r.resultado as Record<string, unknown>);
-  return { vistos, de, resultado };
+  return { vistos, de, resultado, retornos: agente.retornosUsuarioDijo };
 }
 
 beforeEach(() => {
@@ -95,5 +95,26 @@ describe("turno del cliente reenviado por el worker (x-atiende-call-turn)", () =
     expect(conf).toBe(cot);
     expect(conf).not.toBe("99");
     expect(String(r.resultado("confirmar_resumen")[0]!.error)).toMatch(/todavía no contestó/);
+  });
+
+  // Medicion E2E r4 (16 llamadas con audio real): el PRIMER «si» al resumen se rechazo en 13 de 14 llamadas (`confirmacion_mismo_turno`) y el cliente tuvo que oir el resumen
+  // y confirmar otra vez. El cierre del servidor pide `confirmar_resumen` en el mismo instante en que llega la transcripcion; el controlador cuenta el turno en su cola
+  // (asincrona) y la escalera y el worker tiraban la promesa con la que la cascada lo espera: la herramienta viajaba con el turno ANTERIOR (el de la cotizacion).
+  it("una herramienta pedida en el mismo instante que la transcripcion viaja con el turno de ESA habla: confirmar justo tras el «si» se acepta", async () => {
+    const r = await llamar([
+      { cliente: "Sí, autorizo que se grabe la llamada", agente: [{ dice: "Gracias. ¿Qué desea pedir?" }] },
+      { cliente: "Seis tacos de bistec, a domicilio por el Centro", agente: [buscar, cotizar, resumen] },
+      { cliente: "Sí, está bien", agente: [confirmar, { dice: "Perfecto." }], inmediato: true },
+    ]);
+    const cot = Number(r.de("/orders/quote")[0]!.turno);
+    const conf = Number(r.de("/orders/confirm")[0]!.turno);
+    expect(conf).toBe(cot + 1);
+    expect(r.resultado("confirmar_resumen")[0]).toMatchObject({ confirmado: true });
+  });
+
+  it("la sesion recibe de `usuarioDijo` la promesa del controlador (escalera y worker no la tiran): al cumplirse, el turno ya esta contado", async () => {
+    const r = await llamar([{ cliente: "Sí, autorizo que se grabe la llamada", agente: [{ dice: "Gracias. ¿Qué desea pedir?" }] }]);
+    expect(r.retornos).toHaveLength(1);
+    expect(typeof (r.retornos[0] as { then?: unknown } | undefined)?.then).toBe("function");
   });
 });

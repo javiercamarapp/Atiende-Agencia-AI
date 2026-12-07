@@ -12,6 +12,9 @@ export interface TurnoGuion {
   /** Lo que el reconocedor del proveedor transcribe de la voz del cliente. */
   readonly cliente: string;
   readonly agente: readonly PasoGuion[];
+  /** Las herramientas del turno se piden en el MISMO instante en que llega la transcripcion, sin ceder el bucle de eventos: asi las pide el cierre del servidor de la
+   * cascada v2 tras el «si» (ningun modelo de por medio). Por omision se cede un turno, como un modelo que tarda en contestar. */
+  readonly inmediato?: boolean;
 }
 
 /** Chunks de 20 ms en silencio que el proveedor falso espera para dar por terminado el turno del cliente (mas que los 500 ms del puente). */
@@ -81,10 +84,10 @@ class SesionGuionada implements VozSesionLlamada {
   private async turno(): Promise<void> {
     const t = this.agente.turnos[this.agente.indiceTurno++];
     if (!t) return;
-    this.h.usuarioDijo?.(t.cliente);
+    this.agente.retornosUsuarioDijo.push(this.h.usuarioDijo?.(t.cliente));
     // La transcripcion del cliente llega ANTES que sus herramientas (como en Gemini Live y la cascada): se cede un turno al bucle de eventos para que el controlador la cuente
     // (su cola procesa `usuarioDijo` de forma asincrona) y el turno que viaja en `x-atiende-call-turn` sea el del cliente que acaba de hablar.
-    await new Promise<void>((r) => setImmediate(r));
+    if (t.inmediato !== true) await new Promise<void>((r) => setImmediate(r));
     for (const paso of t.agente) {
       if ("dice" in paso) {
         this.h.agenteDijo(paso.dice);
@@ -113,6 +116,8 @@ export class AgenteGuionado {
   readonly sesiones: SesionGuionada[] = [];
   /** Lo que devolvio cada herramienta que pidio el guion (para afirmar errores honestos como `telefono_pendiente`). */
   readonly resultados: { nombre: string; resultado: unknown }[] = [];
+  /** Lo que devolvio `usuarioDijo` en cada turno del cliente (la cascada v2 espera esa promesa antes de pedir herramientas por su cuenta). */
+  readonly retornosUsuarioDijo: unknown[] = [];
   saludos = 0;
   respondidos = 0;
   indiceTurno = 0;
