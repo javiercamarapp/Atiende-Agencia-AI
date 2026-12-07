@@ -114,6 +114,9 @@ function resumenCarrito(resultado: unknown): string | null {
   return `Carrito cotizado (sin confirmar): ${renglones.join(", ")}.${total}`.slice(0, 480);
 }
 
+/** Tope de espera de una herramienta a que la cola cuente lo ultimo que dijo el cliente (suele tardar milisegundos). */
+export const ESPERA_HABLA_EN_PROCESO_MS = 1_000;
+
 const MENSAJES_QUE_NO_CORTAN: ReadonlySet<MensajeId> = new Set<MensajeId>(["tool_timeout", "silencio_reprompt", "aviso_duracion"]);
 
 export class ControladorLlamada<R extends string = string> {
@@ -124,6 +127,8 @@ export class ControladorLlamada<R extends string = string> {
   private handleReanudacion: string | null = null;
   /** Hablas inteligibles del cliente en esta llamada: es el "turno" con el que el servidor ordena cotizacion y confirmacion. */
   private turnosCliente = 0;
+  /** Lo ultimo que dijo el cliente, mientras la cola aun lo procesa (guardia y contador de turno). Una herramienta pedida en ese hueco lo espera (`turnoContado`). */
+  private hablaEnProceso: Promise<void> = Promise.resolve();
   /** Carrito de la ultima cotizacion vigente (renglones y total, sin datos del cliente): lo lleva el aviso a una persona si la llamada se escala antes de crear el pedido. */
   private carritoCotizado: string | null = null;
   /** Texto del turno actual del agente (para detectar su despedida) y vigilancia de silencio tras una herramienta. */
@@ -258,12 +263,16 @@ export class ControladorLlamada<R extends string = string> {
         }),
         // Devuelve la promesa: al cumplirse, la guardia ya corrio y `turnosCliente` (el turno que viaja al servidor) ya cuenta esta habla. La cascada v2 la espera antes
         // de pedir herramientas por su cuenta (cierre del servidor); los demas escalones la ignoran, como antes.
-        usuarioDijo: (texto) => this.encolar(async () => {
-          this.transcripcion.push({ rol: "cliente", texto: redactarTranscripcion(texto) });
-          if (await this.aplicarGuardia(texto)) return;
-          this.turnosCliente += 1;
-          await this.eventoInterno({ tipo: "usuario_dijo", inteligible: true });
-        }),
+        usuarioDijo: (texto) => {
+          const contada = this.encolar(async () => {
+            this.transcripcion.push({ rol: "cliente", texto: redactarTranscripcion(texto) });
+            if (await this.aplicarGuardia(texto)) return;
+            this.turnosCliente += 1;
+            await this.eventoInterno({ tipo: "usuario_dijo", inteligible: true });
+          });
+          this.hablaEnProceso = contada.catch(() => undefined);
+          return contada;
+        },
         ejecutarTool: (llamada) => this.herramienta(llamada),
         costo: (microUsd) => void this.encolar(() => this.eventoInterno({ tipo: "costo", microUsd })),
         caido: (razon, handle) => void this.encolar(() => this.alCaer(razon, handle)),
@@ -289,7 +298,25 @@ export class ControladorLlamada<R extends string = string> {
     return true;
   }
 
+  /** Espera (con tope) a que la cola termine de procesar lo ultimo que dijo el cliente. El turno que viaja al servidor debe ser el de ESA habla: el cierre del servidor pide
+   * `confirmar` en el mismo instante en que llega el «si» y, con el turno anterior (el de la cotizacion), el servidor lo rechazaba siempre (`confirmacion_mismo_turno`:
+   * medicion E2E r4, 13 de 14 llamadas). No depende de que la escalera o el worker reenvien la promesa de `usuarioDijo`. El tope evita que una accion larga de la cola
+   * (un pregrabado) retenga la herramienta: vencido, viaja con el turno que haya. */
+  private async turnoContado(): Promise<void> {
+    let reloj: ReturnType<typeof setTimeout> | undefined;
+    const tope = new Promise<void>((r) => {
+      reloj = setTimeout(r, ESPERA_HABLA_EN_PROCESO_MS);
+      (reloj as { unref?: () => void }).unref?.();
+    });
+    try {
+      await Promise.race([this.hablaEnProceso, tope]);
+    } finally {
+      if (reloj !== undefined) clearTimeout(reloj);
+    }
+  }
+
   private async herramienta(llamada: ToolCallPedida): Promise<unknown> {
+    await this.turnoContado();
     const salida = await this.deps.ejecutor.ejecutar(llamada.nombre, llamada.args, { turno: this.turnosCliente });
     this.deps.trazarTool?.({ nombre: llamada.nombre, args: llamada.args, resultado: salida.resultado });
     this.transcripcion.push({ rol: "herramienta", texto: llamada.nombre });
