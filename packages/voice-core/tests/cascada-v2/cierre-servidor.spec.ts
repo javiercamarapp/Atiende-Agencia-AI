@@ -399,7 +399,7 @@ describe("escalar por «no entiendo» con un pedido cotizado sin registrar", () 
     expect(t.eventos()).toContain("v2_escalar_sin_crear");
     expect(t.dicho()).toContain("¿me repite su nombre, por favor?");
     const ultima = t.llm.peticiones[t.llm.peticiones.length - 1]!.mensajes;
-    expect(String(ultima[ultima.length - 1]!.content)).toContain("pedido_cotizado_sin_registrar");
+    expect(String(ultima[ultima.length - 1]!.content)).toContain("no_escale_por_no_entender");
   });
 
   it("la SEGUNDA escalacion de ese tipo en la llamada si corre (la salida a una persona nunca queda cerrada)", async () => {
@@ -417,9 +417,25 @@ describe("escalar por «no entiendo» con un pedido cotizado sin registrar", () 
     expect(t.s.registro).toEqual(["cotizar_pedido", "escalar_a_humano"]);
   });
 
-  it("sin pedido cotizado, `no_entiende` escala como siempre", async () => {
-    const t = await armar([escala("no_entiende"), paso("Le comunico con una persona.")]);
+  // Medicion E2E r5 (VZ01 y VZ02 c1 rep1; mismo patron que P14 r4): el cliente contesto solo su nombre, el modelo no lo entendio dos veces y escalo con `no_entiende`
+  // ANTES de cotizar (la herramienta dice «no se le entiende dos veces»). Un nombre mal oido no es motivo para dejar al cliente sin pedido.
+  it("tambien SIN cotizacion: la primera escalacion `no_entiende` de la llamada se frena y el modelo recibe que el nombre no es motivo (siga con lo que oyo o «Cliente»)", async () => {
+    const t = await armar([paso("¿Me da su nombre?"), escala("no_entiende"), paso("Gracias. ¿Cómo desea pagar?")]);
+    await t.cliente("tres tacos de pastor para recoger");
+    await t.cliente("ana prueba");
+    expect(t.s.registro).toEqual([]);
+    expect(t.dicho()).toContain("¿Cómo desea pagar?");
+    const ultima = t.llm.peticiones[t.llm.peticiones.length - 1]!.mensajes;
+    const aviso = String(ultima[ultima.length - 1]!.content);
+    expect(aviso).toContain("no_escale_por_no_entender");
+    expect(aviso).toMatch(/nombre/i);
+    expect(aviso).toContain("Cliente");
+  });
+
+  it("sin cotizacion, la segunda escalacion `no_entiende` de la llamada si corre", async () => {
+    const t = await armar([escala("no_entiende"), paso("¿Me repite, por favor?"), escala("no_entiende"), paso("Le comunico con una persona.")]);
     await t.cliente("mmm bla bla");
+    await t.cliente("bla bla mmm");
     expect(t.s.registro).toEqual(["escalar_a_humano"]);
   });
 });
