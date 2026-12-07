@@ -1450,7 +1450,7 @@ const PEDIDO_RETENIDO_AVISO =
 
 /**
  * VOZ: lo que la llamada necesita para no gastar una vuelta del modelo en LEER el resumen ni en cerrar tras el «si». Solo con la cotizacion ya GUARDADA en el flujo de la llamada:
- *  - `resumen_hablado`: el resumen redactado por el servidor. Exige forma de pago conocida y una cotizacion sin avisos que pidan criterio del modelo (promocion sugerida,
+ *  - `resumen_hablado`: el resumen redactado por el servidor. Exige forma de pago conocida y una cotizacion sin avisos que pidan criterio del modelo (cortesia por elegir,
  *    sucursal cerrada, aclaracion de guacamole o de media orden de nachos); si no, el modelo sigue leyendo y preguntando como siempre.
  *  - `cierre_servidor`: `planCierreDeterminista` esta completo (nombre, pago y, a domicilio, direccion y colonia): `crear_pedido` con `cierre_servidor: true` procedera.
  * Otros canales: nada.
@@ -1468,7 +1468,10 @@ async function extrasDeVoz(
   const quote = outcome.raw as (OrderQuote & Partial<QuotePolicyInfo> & Partial<QuotePromotionInfo>) | undefined;
   const avisos = outcome.result as { aviso_guacamole?: unknown; mensaje_media_orden_nachos?: unknown } | undefined;
   const pago = contexto.quotedPago;
-  const pideCriterio = (quote?.promocionesSugeridas?.length ?? 0) > 0 || quote?.abiertoAhora === false || avisos?.aviso_guacamole !== undefined || avisos?.mensaje_media_orden_nachos !== undefined;
+  // De las promociones sugeridas solo pide criterio la cortesia que el cliente debe ELEGIR (su pedido ya lleva el producto del combo). «faltan_productos» es una oferta opcional
+  // de un combo que este pedido no cumple: los martes sale en TODA cotizacion para recoger y dejaba al modelo leyendo todos los resumenes (medicion E2E r4).
+  const cortesiaPorElegir = (quote?.promocionesSugeridas ?? []).some((s) => s.motivo === "falta_elegir_cortesia");
+  const pideCriterio = cortesiaPorElegir || quote?.abiertoAhora === false || avisos?.aviso_guacamole !== undefined || avisos?.mensaje_media_orden_nachos !== undefined;
   // El cierre del servidor no depende de quien lea el resumen: si el modelo lo lee (cotizacion con avisos), el «si» puede cerrarse igual con lo guardado.
   const cierre = planCierreDeterminista({ state: "cotizado", version: 0, context: contexto }, { ahoraMs: flowNow(flow) }).ok ? ({ campos: { cierreServidor: true }, wire: { cierre_servidor: true } } as const) : ({ campos: {}, wire: {} } as const);
   if (!quote || !pago || pideCriterio) return cierre;
