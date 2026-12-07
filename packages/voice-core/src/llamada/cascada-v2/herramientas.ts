@@ -80,6 +80,8 @@ export interface EstadoEspera {
   pedidoPorAprobar?: boolean;
   /** Herramienta que la sesion debe FORZAR en la vuelta siguiente (escalacion bloqueada con la compuerta abierta: primero confirmar/crear). */
   forzarSiguiente?: string | null;
+  /** Ya se freno en esta llamada una escalacion por «no entiendo» con un pedido cotizado sin registrar (`MENSAJE_PEDIDO_COTIZADO_SIN_REGISTRAR`): la siguiente pasa. */
+  escalarFrenadoConPedido?: boolean;
   /** Resumen ya redactado por el servidor (`resumen_hablado`) de la ultima cotizacion EXITOSA de este turno; null si no lo trajo. La sesion lo apaga al empezar cada turno. */
   resumenServidor?: string | null;
   /** Huella de la cotizacion para la que el servidor dijo tener TODO para crear el pedido (`cierre_servidor: true`). Persiste entre turnos; otra cotizacion la reemplaza o la borra
@@ -108,6 +110,10 @@ export const MENSAJE_PRIMERO_CREAR =
   "No escale: el cliente ya confirmo el resumen con un «si». Primero registre el pedido (confirmar_resumen y crear_pedido); escale solo si crear_pedido falla.";
 export const MENSAJE_COMPUERTA_NO_ES_FALLA =
   "No escale: espera_confirmacion_del_cliente NO es una falla del sistema. Lea el resumen completo con el total UNA vez y pida UN solo «si»; cuando el cliente diga que si, cree el pedido.";
+
+export const MENSAJE_PEDIDO_COTIZADO_SIN_REGISTRAR =
+  "No escale todavia: hay un pedido cotizado sin registrar y el cliente sigue en la linea. Pidale UNA vez mas, de forma concreta, solo el dato que no entendio (el nombre, la hora o la forma de pago). " +
+  "Con el dato, llame cotizar_pedido con el nombre y la forma de pago y lea el resumen. Si vuelve a no entenderse, entonces si escale.";
 
 function huellaDe(salida: unknown): string | null {
   if (salida && typeof salida === "object" && !Array.isArray(salida)) {
@@ -241,6 +247,14 @@ export async function ejecutarHerramientas(
         espera.forzarSiguiente = espera.confirmadoEnTurno === true ? regla.crear : regla.confirmar;
         log?.("v2_escalar_sin_crear", { motivo: "compuerta_abierta", herramienta: espera.forzarSiguiente });
         resultados.push({ llamada: tc, salida: { error: "primero_crear_pedido", mensaje: MENSAJE_PRIMERO_CREAR } });
+        continue;
+      }
+      // «No entiendo» (o sin motivo) con un pedido ya cotizado y sin registrar: el cliente tiene casi todo dicho y se quedaria sin pedido (E2E r4, P14). Se frena UNA vez por
+      // llamada para que el modelo pida el dato otra vez; la segunda pasa, y los motivos de fondo pasan siempre.
+      if (regla.cotizar !== undefined && (motivo === undefined || motivo === "" || motivo === "no_entiende") && (espera.huellaUltima ?? null) !== null && espera.pedidoCreado !== true && espera.escalarFrenadoConPedido !== true) {
+        espera.escalarFrenadoConPedido = true;
+        log?.("v2_escalar_sin_crear", { motivo: "pedido_cotizado", herramienta: regla.escalar });
+        resultados.push({ llamada: tc, salida: { error: "pedido_cotizado_sin_registrar", mensaje: MENSAJE_PEDIDO_COTIZADO_SIN_REGISTRAR } });
         continue;
       }
       // La compuerta acaba de frenar crear (el cliente no dio un «si» limpio) y el modelo lo toma como falla del sistema: no lo es.
