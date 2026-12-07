@@ -859,7 +859,7 @@ export function buscarProductosConExtrasEnFilas(filasEntrada: readonly Fila[], q
   if (tokenizeForProductSearch(query).length === 0) return { productos: [], extras_disponibles: [] };
 
   const filas: Fila[] = filasEntrada.filter((r) => r.is_available);
-  const red = conRedDeSeguridad(filas, query, buscarEnFilas(filas, query));
+  const red = conRedDeSeguridad(filas, query, conOrdenCompleta(filas, query, buscarEnFilas(filas, query)));
   let { lista, extras } = red;
   const porPlatillo = red.porPlatillo;
   // Lo que se llama con esa presentacion («Indio Caguama») va primero aunque no entrara en las 8 cervezas.
@@ -1620,6 +1620,54 @@ function conRedDeSeguridad(
 // «media de X» / «media orden de X» (ronda 18). El «media de» que no va tras un «y» («kilo y media de» es otra cosa).
 const MEDIA_DE = /(?<![\p{L}\p{N}])(?<!(?:^|\s)y\s+)medi[oa]\s+de\s+/iu;
 const MEDIA_ORDEN_DE = /(?<![\p{L}\p{N}])medi[oa]\s+ordene?s?\s+de\s+/iu;
+
+// La consulta pide la mitad («media orden», «1/2», «medio»): ahí «orden» sí puede ser la del «(1/2 orden)» del nombre.
+const PIDE_MEDIA = /(?<![\p{L}\p{N}])(?:medi[oa]s?|1\s*\/\s*2)(?![\p{L}\p{N}])/iu;
+// «orden completa», «la orden entera», «órdenes completas»: la presentación que NO es la media.
+const ORDEN_COMPLETA = /(?<![\p{L}\p{N}])(?:(?:la|las|una|unas|en)\s+)?[oó]rdene?s?\s+(?:complet[ao]s?|enter[ao]s?)(?![\p{L}\p{N}])/iu;
+// «orden» como palabra de pedir; «orden de 3» es el nombre de un paquete y no cuenta.
+const ORDEN_A_SECAS = /(?<![\p{L}\p{N}])[oó]rdene?s?(?![\p{L}\p{N}])(?!\s+de\s+\d)/iu;
+const esMediaOrden = (r: Fila): boolean => /\(\s*1\s*\/\s*2\s+orden\s*\)/i.test(String(r.products?.name ?? ""));
+
+/**
+ * Lo pedido no existe con ese apellido («té de jamaica»: hay Té y hay Agua de Jamaica, ninguno con las dos palabras) pero el menú tiene un producto que se llama
+ * JUSTO como lo primero que dijo el cliente (todas las palabras de su nombre están en la consulta, empezando por la primera): los ids de esos productos, para que el
+ * agente lo ofrezca en lugar de contestar «no aparece en el menú» (C5 ROB-07). Lo usa searchProducts como ÚLTIMO recurso, cuando ninguna búsqueda encontró nada;
+ * «tacos de camarón» sigue vacío (ningún producto se llama «Tacos»). Pura.
+ */
+export function productosQueSeLlamanComoLaCabeza(query: string, catalogo: readonly { readonly id: string; readonly name: string }[]): string[] {
+  const tokens = tokenizeForProductSearch(query).map(plegarBusqueda);
+  if (tokens.length < 2) return [];
+  const dichos = new Set(tokens);
+  return catalogo
+    .filter((p) => {
+      const nombre = tokenizeForProductSearch(p.name).map(plegarBusqueda);
+      return nombre.length > 0 && nombre.includes(tokens[0]!) && nombre.every((t) => dichos.has(t));
+    })
+    .map((p) => p.id);
+}
+
+/**
+ * «orden completa / entera» y «orden» a secas (C5 PED-11), sobre la consulta ENTERA del cliente (no sobre sus trozos: ahí la «media» ya pudo haberse separado).
+ * «Orden» es como se pide, no parte del nombre: sin «media» en la consulta casaba SOLO con el «(1/2 orden)» del nombre («frijoles charros orden normal» devolvía la
+ * media) y con «completa» detrás ya no casaba nada («frijoles charros orden completa» -> vacío).
+ */
+function conOrdenCompleta(rows: Fila[], query: string, r: ResultadoFilas): ResultadoFilas {
+  if (PIDE_MEDIA.test(query)) return r;
+  const soloMedias = r.filas.length > 0 && r.filas.every(esMediaOrden);
+  const completa = ORDEN_COMPLETA.exec(query);
+  if (completa && (r.filas.length === 0 || soloMedias)) {
+    // La presentación entera: se busca lo demás y se quitan las medias; si el menú solo tiene la media, sale aproximada.
+    const x = buscarEnFilas(rows, `${query.slice(0, completa.index)} ${query.slice(completa.index + completa[0].length)}`.replace(/\s+/g, " ").trim());
+    const enteras = x.filas.filter((f) => !esMediaOrden(f));
+    if (enteras.length > 0) return { ...x, filas: enteras, todas: x.todas.filter((f) => !esMediaOrden(f)) };
+    if (x.filas.length > 0) return { ...x, aproximado: true };
+  } else if (soloMedias && ORDEN_A_SECAS.test(query)) {
+    const x = buscarEnFilas(rows, query.replace(new RegExp(ORDEN_A_SECAS.source, "giu"), " ").replace(/\s+/g, " ").trim());
+    if (x.filas.some((f) => !esMediaOrden(f))) return x;
+  }
+  return r;
+}
 
 /** ¿El texto nombra una carne que el menu vende por kilo («Pastor — 500 g», «Bistec de Res — 1 kg»)? */
 function nombraCarnePorKilo(rows: Fila[], texto: string): boolean {
