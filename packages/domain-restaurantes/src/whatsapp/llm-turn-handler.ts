@@ -37,7 +37,7 @@ import type { AutopilotoTurnoHooks } from "./autopiloto-turno.ts";
 import type { AgregadosHook } from "../agregados/tipos.ts";
 import { asistentePidioConfirmarResumen, bloqueCotizacionVigente, QUOTE_TTL_MS, resumenMostradoEnHistorial } from "../agent-tools/order-flow.ts";
 import { cierreMaquinaActiva, clasificarRespuestaCierre, componerRespuestaConResumen, corregirHoraDeRecogidaEnRespuesta, datosDeCierreDeContexto, estadoDeCierre, pagoConVistoBuenoAlResumen, type DatosDeCierre } from "../agent-tools/cierre-maquina.ts";
-import { INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO, MARCA_AVISO_DEL_SERVIDOR, MENSAJE_PEDIDO_GRANDE_PENDIENTE, executeAgentToolSafely, toolDefinitionsForChannel } from "../agent-tools/registry.ts";
+import { INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO, MARCA_AVISO_DEL_SERVIDOR, MENSAJE_PEDIDO_GRANDE_PENDIENTE, executeAgentToolSafely, clienteDijoFormaDePago, toolDefinitionsForChannel } from "../agent-tools/registry.ts";
 import { armarBloquePedidoParaAviso } from "../aviso-pedido-gerente.ts";
 import type { AgentToolOutcome } from "../agent-tools/registry.ts";
 import { planCierreDeterminista } from "../agent-tools/cierre-determinista.ts";
@@ -64,7 +64,7 @@ import { COPY_LLAMADA_NO_RECIBIDA, COPY_LLAMADA_REPETIDA, COPY_SI_REPETIDO_SIN_R
 import { decidirAntesDelModelo, respuestaFinalV2 } from "./cerebro-v2/antes-del-modelo.ts";
 import { enforcePromoPolicy, stripUnpromptedTip } from "./cerebro-v2/politicas-pm.ts";
 import { PM_POLICY_RULES_V2, adaptarPromptPmV2 } from "./cerebro-v2/prompt-v2.ts";
-import { cambioSoloDeFormaDePago } from "./cerebro-v2/pago.ts";
+import { cambioSoloDeFormaDePago, preguntarFormaDePagoAntesDelBillete } from "./cerebro-v2/pago.ts";
 import { normalizePhone } from "../phone.ts";
 import { conDisculpaPorQueja, consultasDeMenuParaPromesa, corregirNegacionDeProducto, corregirPromesaSinBuscar, crearFallidoTrasHerramienta, guardiaTextoFinal, MOTIVO_PEDIDO_NO_REGISTRADO, negacionDeProductoNombrado, negacionHablaDeOtraSucursal, productoQueDesmienteLaNegacion, productosDevueltosPorHerramientas, promesaDeProductoSinBuscar, quitarAlgoMasRepetido, siguienteCrearFallido, type CrearPedidoFallido } from "./cerebro-v2/texto-final.ts";
 import { alergiasSemanticasDelTurno, esTextoEnIngles } from "./cerebro-v2/salud.ts";
@@ -830,7 +830,10 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         // «Solo 1, no 3»: si el modelo ofrece quitar el platillo en vez de aclarar que es una sola orden, la frase se corrige (la regla del turno sola no bastó en la medición).
         const sinResponder = mensajesSinResponder(messages);
         const objecion = objecionUnaNoN(sinResponder.map((m) => m.content).join("\n"), messages.slice(0, messages.length - sinResponder.length).reverse().find((m) => m.role === "assistant")?.content);
-        const conCantidades = enforceQuotedQuantities(conHorario, lastQuoteLines);
+        // C5 PAG-02: la pregunta del billete («¿con cuánto pagaría en efectivo?») a quien no ha dicho cómo paga supone efectivo: sale «¿efectivo o con tarjeta?».
+        const hiloDePago = messages.flatMap((m) => ((m.role === "user" || m.role === "assistant") && typeof m.content === "string" ? [{ role: m.role, content: m.content }] : []));
+        const sinSuponerEfectivo = preguntarFormaDePagoAntesDelBillete(conHorario, clienteDijoFormaDePago(hiloDePago, "efectivo") || clienteDijoFormaDePago(hiloDePago, "tarjeta"));
+        const conCantidades = enforceQuotedQuantities(sinSuponerEfectivo, lastQuoteLines);
         const aclarado = objecion === null ? conCantidades : aclararUnaOrdenNoSonN(conCantidades, objecion);
         return quitarAlgoMasRepetido(enforcePromoPolicy(stripUnpromptedTip(aclarado, messages), messages), messages);
       };

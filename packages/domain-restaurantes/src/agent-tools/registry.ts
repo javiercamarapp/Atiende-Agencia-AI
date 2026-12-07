@@ -1387,8 +1387,15 @@ function exigirPagoDichoPorElCliente(ctx: AgentToolContext, name: string, input:
   if (name !== "crear_pedido" || !ctx.cerebroV2 || ctx.channel !== "whatsapp" || ctx.modo === "preview" || !ctx.conversacionReciente) return;
   const pago = input.payment_method;
   if (pago !== "efectivo" && pago !== "tarjeta") return; // sin forma de pago la validacion del pedido ya la pide
-  const hilo = ctx.conversacionReciente;
-  const dicha = hilo.some((m, i) => {
+  if (!clienteDijoFormaDePago(ctx.conversacionReciente, pago)) throw new OrderValidationError(PAGO_NO_DICHO_POR_EL_CLIENTE);
+}
+
+/**
+ * ¿Algún mensaje del cliente en el hilo dice ESA forma de pago (la palabra, el billete, o el monto que contesta «¿con cuánto paga?»)? Es la evidencia que exige
+ * crear_pedido y la que usa el texto final para no preguntar el billete a quien no ha dicho que paga en efectivo. Pura.
+ */
+export function clienteDijoFormaDePago(hilo: readonly { readonly role: "user" | "assistant"; readonly content: string }[], pago: "efectivo" | "tarjeta"): boolean {
+  return hilo.some((m, i) => {
     if (m.role !== "user") return false;
     const texto = normalizar(m.content);
     const previo = hilo.slice(0, i).reverse().find((x) => x.role === "assistant");
@@ -1406,7 +1413,6 @@ function exigirPagoDichoPorElCliente(ctx: AgentToolContext, name: string, input:
     if (PALABRA_DE_PAGO.test(texto) || formaDePagoNombrada(texto) === pago) return true;
     return PREGUNTA_DE_PAGO.test(preguntaPrevia);
   });
-  if (!dicha) throw new OrderValidationError(PAGO_NO_DICHO_POR_EL_CLIENTE);
 }
 /** El mensaje del cliente nombra una forma de pago o un billete («tarjeta», «efectivo», «pago con 500», «billete de 200», «cambio de 500»). Texto normalizado. */
 const PALABRA_DE_PAGO = /\b(?:efectivo|cash|tarjeta|terminal|debito|credito|pago|pagar|pagare|paga|billete|cambio\s+de)\b/;

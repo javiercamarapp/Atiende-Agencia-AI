@@ -362,3 +362,28 @@ export function cambioSoloDeFormaDePago(texto: string): { pago: "efectivo" | "ta
   const monto = montoDichoPorElCliente([texto]);
   return monto !== null ? { pago: "efectivo", efectivoCon: monto } : { pago: "efectivo" };
 }
+
+// ── La pregunta del billete antes de saber la forma de pago (C5 PAG-02) ─────────────────────────────────────────────────────────────────────────
+export const PREGUNTA_FORMA_DE_PAGO = "¿Pagará en efectivo o con tarjeta?";
+// «¿Con cuánto pagaría en efectivo?», «¿con cuánto va a pagar?», «¿con cuánto paga para que lleven cambio?»: la pregunta del billete (solo aplica al efectivo).
+const PREGUNTA_DEL_BILLETE = /con\s+cu[aá]nto\s+(?:(?:va|van|piensa|desea|quiere|gusta)\s+(?:a\s+)?pagar|pagar[ií]a|pagar[aá]|paga|pagan)(?![a-záéíóúñ])[^?\n]*\?/i;
+const YA_OFRECE_LAS_DOS = /efectivo[^.!?\n]{0,60}tarjeta|tarjeta[^.!?\n]{0,60}efectivo/i;
+
+/**
+ * El agente pregunta con cuánto paga el cliente (el billete) sin que el cliente haya dicho cómo paga: supone efectivo. La frase de esa pregunta sale como
+ * «¿Pagará en efectivo o con tarjeta?» (una sola vez). `clienteDijoForma`: la evidencia de crear_pedido (clienteDijoFormaDePago, efectivo o tarjeta). No se toca
+ * si la respuesta ya ofrece las dos formas. Pura.
+ */
+export function preguntarFormaDePagoAntesDelBillete(respuesta: string, clienteDijoForma: boolean): string {
+  if (clienteDijoForma || typeof respuesta !== "string" || !PREGUNTA_DEL_BILLETE.test(respuesta) || YA_OFRECE_LAS_DOS.test(respuesta)) return respuesta;
+  const frases = respuesta.match(/[^.!?\n]+[.!?]*\s*|\n+/g) ?? [respuesta];
+  let puesta = false;
+  const salida = frases.map((f) => {
+    if (!PREGUNTA_DEL_BILLETE.test(f)) return f;
+    const cola = /\s*$/.exec(f)?.[0] ?? "";
+    if (puesta) return "";
+    puesta = true;
+    return `${PREGUNTA_FORMA_DE_PAGO}${cola}`;
+  });
+  return puesta ? salida.join("").trimEnd() : respuesta;
+}
