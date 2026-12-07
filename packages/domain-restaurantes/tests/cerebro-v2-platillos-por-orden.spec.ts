@@ -4,10 +4,10 @@
 // platillos por orden cuando la cantidad dicha NO puede ser piezas (no es múltiplo de la orden): N platillos = N órdenes, dichas como órdenes con lo que traen, sin preguntar.
 // Si la cantidad sí es un múltiplo exacto («5 suizos») sigue la pregunta de siempre, y si el cliente habla de tacos o piezas sueltas no se supone nada.
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { executeAgentToolSafely, invokeAgentTool } from "../src/agent-tools/registry.ts";
 import { buildInMemoryPmWorld } from "../src/seed/pm-world.ts";
-import { planPm } from "./qa-viaje/arnes-viaje.ts";
+import { MARTES_14H, planPm } from "./qa-viaje/arnes-viaje.ts";
 import { bloquePlatillosComoOrdenes, piezasEsperadasDePlatilloPorOrden, platillosPorOrdenPedidos } from "../src/unidades-pm.ts";
 import { adaptarPromptPmV2 } from "../src/whatsapp/cerebro-v2/prompt-v2.ts";
 import { buildPmSystemPrompt } from "../src/whatsapp/perfil-pm.ts";
@@ -82,6 +82,7 @@ describe("cotizar_pedido con el menú real (Orden de 5 tacos en la descripción)
 // sin repetir «alambre») no se reconocía y el servidor obligó a preguntar «¿1 orden (5 piezas) o 1 pieza?»: una opción que no existe (el alambre solo se vende por
 // orden). El cliente se quedó con «1 pieza» y no hubo pedido. Mismo caso que «2 mestizas de pastor y 1 de chuleta».
 describe("«N de <relleno>» tras un platillo por orden es otro platillo de la misma clase (PED-24)", () => {
+  afterEach(() => vi.useRealTimers());
   const PED_24 = "Hola, un alambre de chuleta, uno de bistec y dos limonadas para recoger en García Lavín a las 8 de la noche, pasa mi hermano por ellos";
   it("piezasEsperadasDePlatilloPorOrden lee la elipsis", () => {
     expect(piezasEsperadasDePlatilloPorOrden(PED_24, "Alambre de Chuleta", 5)).toBe(5);
@@ -102,6 +103,9 @@ describe("«N de <relleno>» tras un platillo por orden es otro platillo de la m
     expect(platillosPorOrdenPedidos(PED_24)).toEqual([{ cantidad: 1, producto: "alambre de chuleta", piezasPorOrden: 5, pieza: "tacos" }]);
   });
   it("cotizar_pedido con el menú real de PM: 1 orden de cada alambre cotiza sin preguntar «¿orden o pieza?»", async () => {
+    // El mundo de PM tiene horarios: reloj fijo en horario de servicio (fuera de él cotizar_pedido contesta «está cerrada»).
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(MARTES_14H));
     const world = await buildInMemoryPmWorld(planPm());
     const ctx = { organizationId: world.organizationId, channel: "whatsapp" as const, phone: "+5219995550177", cerebroV2: true, conversacionReciente: [{ role: "user" as const, content: PED_24 }] };
     const item = (name: string, n: number) => ({ product_id: world.productIds.get(name)!, product_name: name, requested_quantity: n, tortilla: "maiz" });
