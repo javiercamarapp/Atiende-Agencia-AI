@@ -3384,7 +3384,7 @@ const RAZONES_AVISO_ALERGIA = new Set(["escalada:alergia_salud", "alto_riesgo:al
  */
 export function estadoAlergiaParaCrear(hilo: readonly MensajeSalud[], filas: readonly AvisoDelTelefono[] | null, ahoraMs: number): EstadoAlergia {
   const fila = filas === null ? null : (filas.find((f) => RAZONES_AVISO_ALERGIA.has(String(f.reason ?? ""))) ?? null);
-  return decidirBloqueoAlergia(evidenciaAlergiaEnSesion(hilo), filas === null ? { ok: false, fila: null } : { ok: true, fila: fila ? enRelojDelProceso(fila, ahoraMs) : null }, ahoraMs);
+  return decidirBloqueoAlergia(evidenciaAlergiaEnSesion(hilo), filas === null ? { ok: false, fila: null } : { ok: true, fila: fila ? { ...enRelojDelProceso(fila, ahoraMs) } : null }, ahoraMs);
 }
 
 /**
