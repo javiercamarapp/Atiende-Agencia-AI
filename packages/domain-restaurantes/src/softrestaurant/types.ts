@@ -36,6 +36,26 @@ export interface ItemComanda {
   readonly nota?: string;
   /** Solo informativo (captura manual, bitacora): el POS usa `codigo`, nunca este texto. */
   readonly nombre?: string;
+  /** `restaurantes.products.id` de Atiende. Lo usan los proveedores que resuelven su propio mapeo al enviar (OrderHub). */
+  readonly productId?: string;
+  /** Precio unitario de LISTA en pesos (una unidad de cortesia conserva su precio de lista; el descuento va aparte). */
+  readonly precioUnitario?: number;
+  /** Presentacion del renglon con posible item propio en el POS, p. ej. `tortilla:maiz`. */
+  readonly variante?: string;
+}
+
+/** Datos del pedido de Atiende que acompañan a la comanda. Opcional: SoftRestaurant no los usa; OrderHub si (id externo, folio corto, totales). */
+export interface PedidoDeComanda {
+  readonly organizationId: string;
+  readonly propertyId: string;
+  readonly orderId: string;
+  /** Folio corto (`orders.order_number`). */
+  readonly folio?: number;
+  /** ISO 8601. */
+  readonly creadoEn?: string;
+  /** Total a pagar del pedido en PESOS (ya con descuentos; sin propina). */
+  readonly total?: number;
+  readonly email?: string;
 }
 
 export interface ClienteComanda {
@@ -66,6 +86,7 @@ export interface ComandaInput {
   readonly notas?: string;
   /** ISO 8601. Hora compromiso (recoger) o estimada (domicilio). */
   readonly horaCompromiso?: string;
+  readonly pedido?: PedidoDeComanda;
 }
 
 export type MotivoRechazoComanda =
@@ -169,6 +190,11 @@ export interface SoftRestaurantPort {
   obtenerHistorialPorTelefono(input: { readonly telefono: string; readonly limite: number }): Promise<readonly PedidoHistorialPos[]>;
   obtenerEstadoComanda(input: { readonly sucursal: SucursalPos; readonly folio: string }): Promise<ConsultaEstadoComanda>;
   salud(): Promise<SaludPos>;
+  /**
+   * Opcional. Un puerto que enruta a un proveedor con mapeo propio (OrderHub) decide aqui si la comanda se puede enviar. Sin este metodo el
+   * outbox aplica `motivoComandaInvalida` (clave T# y codigos de SoftRestaurant). Devuelve el motivo tecnico (sin datos personales) o null.
+   */
+  motivoInvalida?(input: ComandaInput): Promise<string | null>;
 }
 
 export class SoftRestaurantNoDisponibleError extends Error {
