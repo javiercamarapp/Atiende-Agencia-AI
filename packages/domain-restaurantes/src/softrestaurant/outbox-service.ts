@@ -469,7 +469,7 @@ export function crearAlertaCapturaManual(repo: RestaurantesRepository): AlertarC
         fila.propertyId,
         fila.orderId,
         "order.problema",
-        `La comanda del pedido de ${nombre} no llego a SoftRestaurant (${motivo}): captura manual requerida.`,
+        `La comanda del pedido de ${nombre} no llego al punto de venta (${motivo}): captura manual requerida.`,
       ),
     );
   };
