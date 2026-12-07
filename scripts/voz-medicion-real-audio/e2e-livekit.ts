@@ -16,6 +16,7 @@ import type { Chk, Escenario } from "../voz-medicion-real/escenarios.ts";
 import { rngDesdeSemilla } from "../voz-medicion-real/ruido-stt.ts";
 import { sintetizarCliente } from "./adaptadores.ts";
 import { concatenar, recortarSilencios, silencio } from "./pcm.ts";
+import { esperaTerminada } from "./espera-agente.ts";
 import { lineaTelefonica } from "./telefonia.ts";
 
 // El reloj del arnes (stack.ts) desplaza `Date` +N dias para los escenarios: los tokens de LiveKit (del llamante y del worker) se firman con la hora REAL.
@@ -182,10 +183,12 @@ async function correrLlamada(e: Escenario, phone: string) {
   const vozDesde = (t: number) => agente.filter((a) => a.t >= t);
   /** Espera a que el agente hable y luego calle `callaMs`; devuelve el instante del primer audio con voz tras `desde` (null si no hablo en `maxMs`). */
   const esperarAgente = async (desde: number, maxMs: number, callaMs = 1400): Promise<number | null> => {
-    const lim = desde + maxMs; let primera: number | null = null;
-    while (performance.now() < lim && !colgo) {
+    let primera: number | null = null;
+    while (!colgo) {
       const v = vozDesde(desde).find((a) => a.voz); if (v && primera === null) primera = v.t;
-      if (primera !== null) { const ult = [...vozDesde(desde)].reverse().find((a) => a.voz); if (ult && performance.now() - ult.t > callaMs) break; }
+      const ult = primera === null ? null : ([...vozDesde(desde)].reverse().find((a) => a.voz)?.t ?? null);
+      // `maxMs` solo limita cuanto se espera a que el agente EMPIECE; si ya habla, se le deja terminar (ver espera-agente.ts).
+      if (esperaTerminada({ ahora: performance.now(), desde, maxMs, callaMs, primeraVoz: primera, ultimaVoz: ult })) break;
       await esperar(50);
     }
     return primera;
