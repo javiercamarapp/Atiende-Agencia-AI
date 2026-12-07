@@ -13,6 +13,11 @@ describe("decisiones de negocio de voz", () => {
     expect(REGLAS_VIVAS_VOZ).toContain("Las gringas se venden por órdenes, y cada orden trae dos. ¿Cuántas órdenes le anoto?");
     expect(REGLAS_VIVAS_VOZ).toContain(MENSAJE_CAMBIO_PEDIDO_ENVIADO.replace(/\.$/, ""));
   });
+  // E2E r5 (VZ01, VZ02) y r4 (P14): el modelo no entendio el nombre dos veces y escalo con no_entiende, dejando al cliente sin pedido.
+  it("el prompt dice que un nombre mal oido no es motivo para escalar: se sigue con lo que se oyo o «Cliente»", () => {
+    expect(REGLAS_VIVAS_VOZ).toMatch(/NUNCA llame escalar_a_humano por no entender el nombre/);
+    expect(REGLAS_VIVAS_VOZ).toContain("«Cliente»");
+  });
   it("la frase de agregados no promete minutos y es la misma para ambos canales", () => {
     expect(MENSAJE_CAMBIO_PEDIDO_ENVIADO).not.toMatch(/\d|minuto/i);
     expect(INSTRUCCION_CAMBIO_HORA_SUCURSAL).toContain(MENSAJE_CAMBIO_PEDIDO_ENVIADO);
