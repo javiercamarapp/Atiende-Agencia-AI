@@ -18,7 +18,7 @@ afterEach(() => vi.useRealTimers());
 
 let serie = 0;
 async function montar() {
-  const { deps, products } = await buildTestDeps();
+  const { deps, products, restaurantesRepo, organizationId } = await buildTestDeps();
   const app = buildApp(deps);
   serie += 1;
   const mint = await app.request(`/v1/restaurantes/${ORG}/voice/call-token`, jsonRequestInit({ call_id: `cierre-servidor-${serie}`, caller_phone: "9993334444", branch_slug: "fco-montejo" }, LEGACY));
@@ -30,7 +30,10 @@ async function montar() {
     return { status: r.status, cuerpo: (await r.json()) as Record<string, unknown> };
   };
   const cotizar = (extra: Record<string, unknown>, turno = "1") => llamar("/orders/quote", { branch_slug: "fco-montejo", canal: "recoger", items, ...extra }, turno);
-  return { llamar, cotizar, items };
+  /** Combo de cortesia automatico de los martes para recoger (como el real de PM: nachos + 2 aguas); aqui el disparador es la orden de bistec y la cortesia, la Coca-Cola. */
+  const comboMartes = () =>
+    restaurantesRepo.createPromotion(organizationId, { code: "MARTESCOMBO", name: "Martes de combo", type: "cortesia", value: 1, daysOfWeek: [2], channels: ["recoger"], autoApply: true, productIds: [products.tacosPastor!], courtesyProductIds: [products.cocaCola!], courtesyQuantity: 2 });
+  return { llamar, cotizar, items, comboMartes, products };
 }
 
 describe("voz: cotizar_pedido entrega el resumen hablado del servidor", () => {
@@ -66,6 +69,29 @@ describe("voz: cotizar_pedido entrega el resumen hablado del servidor", () => {
     expect(typeof r.cuerpo.resumen_hablado).toBe("string");
     expect(r.cuerpo.resumen_hablado as string).toMatch(/tarjeta/i);
     expect(r.cuerpo.cierre_servidor).toBeUndefined();
+  });
+
+  // Medicion E2E r4: los martes NINGUNA cotizacion para recoger traia resumen_hablado (10 de 14 resumenes los leyo el modelo: +3 s y totales o cantidades mal leidos).
+  // El combo automatico del martes se «sugiere» en todo pedido que no lleva su producto: esa sugerencia es una oferta opcional, no algo que el cliente deba decidir.
+  it("promocion del dia que el pedido NO cumple (faltan_productos): el servidor lee el resumen igual; la sugerencia sigue en la cotizacion", async () => {
+    const t = await montar();
+    await t.comboMartes();
+    const r = await t.cotizar({ payment_method: "efectivo", customer_name: "Ana Prueba" });
+    expect(r.status).toBe(200);
+    const sugeridas = (r.cuerpo.quote as { promocionesSugeridas?: { motivo: string }[] }).promocionesSugeridas ?? [];
+    expect(sugeridas.map((x) => x.motivo)).toEqual(["faltan_productos"]);
+    expect(typeof r.cuerpo.resumen_hablado).toBe("string");
+    expect(r.cuerpo.cierre_servidor).toBe(true);
+  });
+
+  it("cortesia que el cliente debe ELEGIR (el pedido ya lleva el producto del combo): no hay resumen_hablado, el modelo pregunta cuales", async () => {
+    const t = await montar();
+    await t.comboMartes();
+    const r = await t.llamar("/orders/quote", { branch_slug: "fco-montejo", canal: "recoger", items: [{ product_id: t.products.tacosPastor, product_name: "Tacos de Bistec de Res (orden de 3)", requested_quantity: 3, tortilla: "maiz" }], payment_method: "efectivo", customer_name: "Ana Prueba" }, "1");
+    expect(r.status).toBe(200);
+    const sugeridas = (r.cuerpo.quote as { promocionesSugeridas?: { motivo: string }[] }).promocionesSugeridas ?? [];
+    expect(sugeridas.map((x) => x.motivo)).toEqual(["falta_elegir_cortesia"]);
+    expect(r.cuerpo.resumen_hablado).toBeUndefined();
   });
 
   it("sin token de llamada (camino legado, sin maquina de estados): respuesta como siempre", async () => {
