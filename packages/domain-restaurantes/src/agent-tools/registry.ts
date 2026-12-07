@@ -3371,7 +3371,20 @@ const RAZONES_AVISO_ALERGIA = new Set(["escalada:alergia_salud", "alto_riesgo:al
  */
 export function estadoAlergiaParaCrear(hilo: readonly MensajeSalud[], filas: readonly AvisoDelTelefono[] | null, ahoraMs: number): EstadoAlergia {
   const fila = filas === null ? null : (filas.find((f) => RAZONES_AVISO_ALERGIA.has(String(f.reason ?? ""))) ?? null);
-  return decidirBloqueoAlergia(evidenciaAlergiaEnSesion(hilo), filas === null ? { ok: false, fila: null } : { ok: true, fila: fila ? { ...fila } : null }, ahoraMs);
+  return decidirBloqueoAlergia(evidenciaAlergiaEnSesion(hilo), filas === null ? { ok: false, fila: null } : { ok: true, fila: fila ? enRelojDelProceso(fila, ahoraMs) : null }, ahoraMs);
+}
+
+/**
+ * El aviso con su `created_at` llevado al reloj del proceso. La guarda de alergia compara tres horas: la del hilo y el «ahora» (reloj del proceso) y la del aviso
+ * (now() de la base). Si los dos relojes no coinciden (desfase entre la función y la base, reloj simulado de la medición), el aviso parecía muy anterior a la
+ * declaración (el que la sucursal ya resolvió no liberaba el pedido) o del futuro (el pedido esperaba para siempre). La lectura trae el «ahora» de la base
+ * (`ahora_bd`): la EDAD del aviso se mide con él y se resta del «ahora» del proceso. Sin el dato (doble de prueba, lectura vieja), la fila queda como viene. Pura.
+ */
+function enRelojDelProceso(fila: AvisoDelTelefono, ahoraMs: number): AvisoDelTelefono {
+  const ahoraBd = Date.parse(String(fila.ahora_bd ?? ""));
+  const creada = Date.parse(String(fila.created_at ?? ""));
+  if (!Number.isFinite(ahoraBd) || !Number.isFinite(creada)) return { ...fila };
+  return { ...fila, created_at: new Date(ahoraMs - (ahoraBd - creada)).toISOString() };
 }
 
 /** La guarda de alergia de crear_pedido (cerebro v2). Lanza el rechazo si el pedido espera la confirmacion; si no, devuelve las notas con alergia/preferencia. */
