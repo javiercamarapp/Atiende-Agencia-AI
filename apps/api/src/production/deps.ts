@@ -128,6 +128,7 @@ import { ProductionHotelesFraudeAuditSink } from "./hoteles-fraude-audit-sink.ts
 import { encolarComandaParaPedido } from "@atiende/domain-restaurantes/softrestaurant";
 import { crearPuertoNotasDeVoz } from "../routes/verticals/restaurantes/transcripcion-voz.ts";
 import { construirWhatsAppMeta } from "../whatsapp-credenciales/produccion.ts";
+import { construirPosOrderHubProduccion } from "../pos-orderhub/index.ts";
 import { softRestaurantComandaDeps, type SoftRestaurantDeps } from "../routes/verticals/restaurantes/softrestaurant-wiring.ts";
 import { PersistentAuthzAuditSink } from "./authz-audit-sink.ts";
 import { ProductionCfdiFolioReservationStore } from "./cfdi-folio-reservation-store.ts";
@@ -224,11 +225,11 @@ export function observabilidadTurnosRestaurantes(whatsappAppSecret: string | nul
   };
 }
 
-function buildRealRestaurantesTurnHandler(engine: TenancyEngine, gateway: NonNullable<AppDeps["llmGateway"]>, observabilidad?: ObservabilidadTurno): WhatsAppTurnHandler {
+function buildRealRestaurantesTurnHandler(engine: TenancyEngine, gateway: NonNullable<AppDeps["llmGateway"]>, observabilidad?: ObservabilidadTurno, softRestaurantDeps: SoftRestaurantDeps = {}): WhatsAppTurnHandler {
   return {
     handleInboundMessage: (args) =>
       engine.withAppSession({ userId: null }, (db) =>
-        buildRestaurantesTurnHandlerForSession(db, gateway, {}, observabilidad).handleInboundMessage(args),
+        buildRestaurantesTurnHandlerForSession(db, gateway, softRestaurantDeps, observabilidad).handleInboundMessage(args),
       ),
   };
 }
@@ -373,6 +374,9 @@ export function buildProductionDeps(): AppDeps {
   // por el numero REMITENTE (credencial propia de la organizacion o, si el numero no tiene, el de plataforma). Sin la llave el cliente es
   // exactamente el de antes y el dispatcher solo existe con WHATSAPP_ACCESS_TOKEN.
   const whatsappMeta = construirWhatsAppMeta(env, engine);
+  // POS Xetux por OrderHub · Xpedidos (migracion 108 de restaurantes). Sin POS_CREDENTIALS_KEY es `undefined` y el puerto del POS queda como antes
+  // («no configurado»). Con la llave, el puerto enrutado solo envia a OrderHub los pedidos de sucursales con la integracion ACTIVA.
+  const posOrderHub = construirPosOrderHubProduccion(env, engine);
   const crearClienteMeta = (accessToken: string) => new MetaGraphWhatsAppClient({ accessToken, approvedTemplates: env.whatsappApprovedTemplates, ...(env.whatsappGraphApiVersion ? { apiVersion: env.whatsappGraphApiVersion } : {}) });
   const clienteMetaPlataforma = env.whatsappAccessToken ? crearClienteMeta(env.whatsappAccessToken) : undefined;
   const graphClientWhatsApp = whatsappMeta
@@ -447,7 +451,7 @@ export function buildProductionDeps(): AppDeps {
     turnHandler: llmGateway
       ? conBitacoraDeTurno(
           // Ola 4 (H1): gasto del agente de WhatsApp por organizacion: avisa por umbral; solo corta si se configuro un corte (por omision, nunca).
-          conTechoDeGastoWhatsApp(buildRealRestaurantesTurnHandler(engine, llmGateway, observabilidadTurnosRestaurantes(env.whatsappAppSecret)), {
+          conTechoDeGastoWhatsApp(buildRealRestaurantesTurnHandler(engine, llmGateway, observabilidadTurnosRestaurantes(env.whatsappAppSecret), posOrderHub ? { softRestaurantPort: posOrderHub.port } : {}), {
             leer: lectorTechoPostgres(engine),
             avisar: avisosTechoPostgres(engine),
           }),
@@ -691,6 +695,7 @@ export function buildProductionDeps(): AppDeps {
     notasDeVoz,
     ...(notasDeVozConToken ? { notasDeVozConToken } : {}),
     ...(whatsappMeta ? { whatsappMeta } : {}),
+    ...(posOrderHub ? { posOrderHub: posOrderHub.deps, softRestaurantPort: posOrderHub.port } : {}),
     // Suscripción SaaS propia de Atiende (auditoría de 22 rubros, hallazgo P1
     // #6) -- mismo criterio EXACTO que `hotelesPaymentsPort` arriba: real en
     // cuanto `STRIPE_SECRET_KEY` esté configurada, `undefined` (503 honesto en
