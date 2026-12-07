@@ -344,18 +344,31 @@ export interface PlatilloPorOrdenPedido {
   readonly pieza: string;
 }
 
-/** Pura: platillos por orden que el cliente cuenta por platillo y cuya cantidad no puede ser piezas. Vacio si habla de piezas/tacos/sueltos o dice «ordenes». */
-export function platillosPorOrdenPedidos(texto: string): PlatilloPorOrdenPedido[] {
+/**
+ * Pura: platillos por orden que el cliente cuenta por platillo y cuya cantidad no puede ser piezas. Vacio si habla de piezas/tacos/sueltos o dice «ordenes».
+ * Con `elipsis`, lo que sigue pegado como «N de <relleno>» («un alambre de chuleta, uno de bistec»; «dos suizos de pastor y uno de bistec») es otro platillo de la
+ * MISMA clase con otro relleno (C5 PED-24), igual que en las gringas y mestizas.
+ */
+export function platillosPorOrdenPedidos(texto: string, opciones: { readonly elipsis?: boolean } = {}): PlatilloPorOrdenPedido[] {
   const t = sinAcentos(texto).toLowerCase();
   if (UNIDAD_EXPLICITA_PLATILLO.test(t)) return [];
   const out: PlatilloPorOrdenPedido[] = [];
+  const numero = (n: string): number | undefined => (/^\d+$/.test(n) ? parseInt(n, 10) : NUMEROS[n]);
   for (const f of PLATILLOS_POR_ORDEN) {
+    const agrega = (cantidad: number | undefined, producto: string): void => {
+      if (!cantidad || cantidad % f.piezasPorOrden === 0) return;
+      if (!out.some((o) => o.producto === producto && o.cantidad === cantidad)) out.push({ cantidad, producto, piezasPorOrden: f.piezasPorOrden, pieza: f.pieza });
+    };
     for (const m of t.matchAll(new RegExp(`\\b(${NUM})\\s+(${f.patron})\\b(?:\\s+(?:de|al)\\s+([a-z]+(?:[ -]chuc|\\s+poblano)?))?`, "g"))) {
       if (CONTEXTO_QUE_NO_PIDE.test(prefijoDeLaClausula(t, m.index ?? 0))) continue;
-      const cantidad = /^\d+$/.test(m[1]!) ? parseInt(m[1]!, 10) : NUMEROS[m[1]!];
-      if (!cantidad || cantidad % f.piezasPorOrden === 0) continue;
-      const producto = `${m[2]!.replace(/\s+/g, " ")}${m[3] ? ` de ${m[3]}` : ""}`;
-      if (!out.some((o) => o.producto === producto && o.cantidad === cantidad)) out.push({ cantidad, producto, piezasPorOrden: f.piezasPorOrden, pieza: f.pieza });
+      const platillo = m[2]!.replace(/\s+/g, " ");
+      agrega(numero(m[1]!), `${platillo}${m[3] ? ` de ${m[3]}` : ""}`);
+      if (!opciones.elipsis || !m[3]) continue;
+      let resto = t.slice((m.index ?? 0) + m[0].length);
+      for (let sigue = ELIPSIS_DE_RELLENO.exec(resto); sigue; sigue = ELIPSIS_DE_RELLENO.exec(resto)) {
+        agrega(numero(sigue[1]!), `${platillo} de ${sigue[2]}`);
+        resto = resto.slice(sigue[0].length);
+      }
     }
   }
   return out;
@@ -389,7 +402,7 @@ export function piezasEsperadasDePlatilloPorOrden(ultimoMensaje: string, nombreP
   if (!cabeza) return null;
   const clase = (producto: string): string => (/^alambres?\s+suizo/.test(producto) ? "alambre suizo" : (producto.match(/^[a-z]{4}/)?.[0] ?? ""));
   const relleno = nombre.slice(cabeza.length).replace(/^\s+(?:de\s+)?/, "").split(/[\s-]+/)[0] ?? "";
-  const pedidos = platillosPorOrdenPedidos(ultimoMensaje).filter((p) => clase(p.producto) === clase(nombre));
+  const pedidos = platillosPorOrdenPedidos(ultimoMensaje, { elipsis: true }).filter((p) => clase(p.producto) === clase(nombre));
   // Con relleno dicho («suizos de bistec») debe ser el de este producto; sin relleno («dos suizos») basta que sea el unico de su clase.
   const casa = pedidos.filter((p) => relleno !== "" && p.producto.includes(` de ${relleno}`));
   const elegido = casa.length === 1 ? casa[0] : pedidos.length === 1 && !pedidos[0]!.producto.includes(" de ") ? pedidos[0] : undefined;
