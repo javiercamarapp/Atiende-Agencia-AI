@@ -317,8 +317,23 @@ class SesionCascadaV2 implements VozSesionLlamada {
     return this.o.ignorarAsentimientosOcupado === true && this.ocupada && esAsentimiento(texto);
   }
 
+  /** Momento (reloj de la sesion) en que el cierre del servidor dejo el pedido creado en firme; null = no hubo o ya paso su ventana. */
+  private cierreServidorEn: number | null = null;
+  /** El cierre del servidor esta pidiendo confirmar / crear en este instante. */
+  private cerrandoPorServidor = false;
+
+  /** Cola de una afirmacion que el STT partio en dos turnos («Sí,» y, un segundo despues, «es correcto.»): el primero ya cerro el pedido por el servidor (o lo esta cerrando)
+   * y el segundo no pide nada. No corta el texto fijo («quedó registrado») ni abre un turno del modelo. Solo afirmaciones PURAS y solo dentro de la ventana: un «no, espere»
+   * o un cambio siguen cortando y abriendo turno como siempre. */
+  private afirmacionResidual(texto: string): boolean {
+    if (!esAfirmacion(texto)) return false;
+    if (this.cerrandoPorServidor) return true;
+    const t = this.cierreServidorEn;
+    return t !== null && this.ahora() - t <= VENTANA_AFIRMACION_RESIDUAL_MS;
+  }
+
   private alParcial(texto: string): void {
-    if (texto.trim() === "" || this.asentimientoMientrasPiensa(texto)) return;
+    if (texto.trim() === "" || this.asentimientoMientrasPiensa(texto) || this.afirmacionResidual(texto)) return;
     // Una sola palabra en el parcial (un «oye» de la mesa de al lado, un golpe transcrito) no corta al agente: hacen falta dos. El turno final siempre corta.
     if (texto.trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length < 2) return;
     this.interrumpir();
@@ -330,6 +345,11 @@ class SesionCascadaV2 implements VozSesionLlamada {
       this.log("v2_asentimiento_ignorado", { motivo: "agente_pensando" });
       return;
     }
+    if (this.afirmacionResidual(texto)) {
+      this.log("v2_afirmacion_residual", { motivo: this.cerrandoPorServidor ? "cerrando" : "pedido_creado" });
+      return;
+    }
+    this.cierreServidorEn = null;
     this.interrumpir();
     this.esperandoAlCliente.pendiente = false; // el cliente respondio: ya puede crearse el pedido
     this.reportarSegundosStt();
@@ -887,16 +907,23 @@ class SesionCascadaV2 implements VozSesionLlamada {
     const args = JSON.stringify({ quote_hash: huella });
     const confirmar: ToolCallLlmVoz = { id: `cierre_${this.turnosCliente}_confirmar`, nombre: regla.confirmar, argsJson: args };
     const crear: ToolCallLlmVoz = { id: `cierre_${this.turnosCliente}_crear`, nombre: regla.crear, argsJson: JSON.stringify({ cierre_servidor: true, quote_hash: huella }) };
-    const resultados = await ejecutarHerramientas([confirmar], (l) => this.h.ejecutarTool(l), opciones);
-    if (this.cierreListo() && vigente()) {
-      e.cierreListo = false;
-      e.forzadoEnTurno = true;
-      resultados.push(...(await ejecutarHerramientas([crear], (l) => this.h.ejecutarTool(l), opciones)));
+    const resultados: ResultadoHerramienta[] = [];
+    this.cerrandoPorServidor = true;
+    try {
+      resultados.push(...(await ejecutarHerramientas([confirmar], (l) => this.h.ejecutarTool(l), opciones)));
+      if (this.cierreListo() && vigente()) {
+        e.cierreListo = false;
+        e.forzadoEnTurno = true;
+        resultados.push(...(await ejecutarHerramientas([crear], (l) => this.h.ejecutarTool(l), opciones)));
+      }
+    } finally {
+      this.cerrandoPorServidor = false;
     }
     this.mensajes.push({ role: "assistant", content: "", toolCalls: resultados.map((r) => r.llamada) });
     for (const r of resultados) this.mensajes.push({ role: "tool", toolCallId: r.llamada.id, content: JSON.stringify(r.salida ?? null) });
     const creado = e.crearEnTurno === "ok" && e.pedidoCreado === true && !this.porAprobar();
     this.log("v2_cierre_servidor", { ok: creado, ms: Math.round(this.ahora() - t0), motivo: creado ? "creado" : resultados.length < 2 ? "confirmar_rechazado" : this.porAprobar() ? "por_aprobar" : "crear_fallo" });
+    if (creado) this.cierreServidorEn = this.ahora();
     if (!creado || !vigente()) return false;
     const salida = resultados[resultados.length - 1]?.salida;
     const fijo = salida && typeof salida === "object" && !Array.isArray(salida) ? (salida as Record<string, unknown>)["mensaje_al_cliente"] : undefined;
@@ -1141,6 +1168,10 @@ function armarPilaStt(opts: CascadaV2Opciones, config: ConfigPlataformaVoz, aper
     voz: vozEl,
   };
 }
+
+/** Ventana (ms) tras el cierre del servidor en la que una afirmacion pura del cliente es la cola del mismo «si» (el STT parte «Sí, es correcto.» en dos turnos a ~1.2 s:
+ * medicion E2E r4) y no un turno nuevo. */
+export const VENTANA_AFIRMACION_RESIDUAL_MS = 4_000;
 
 /** Tope de espera a que el controlador cuente el turno del cliente antes del cierre del servidor (su cola suele tardar milisegundos). */
 export const ESPERA_TURNO_CONTADO_MS = 1_000;
