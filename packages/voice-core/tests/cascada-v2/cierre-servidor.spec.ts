@@ -386,6 +386,44 @@ describe("afirmacion residual tras el cierre del servidor (el STT parte «Sí, e
   });
 });
 
+describe("escalar por «no entiendo» con un pedido cotizado sin registrar", () => {
+  // Medicion E2E r4 (P14 c1 rep1): con el pedido ya cotizado y el resumen leido, el modelo no entendio el nombre a la primera, lo pidio otra vez y a la segunda escalo
+  // con `no_entiende`: el cliente se quedo sin pedido teniendo todo dicho. La primera escalacion de ese tipo se frena UNA vez por llamada para que pida el dato otra vez.
+  const escala = (motivo?: string) => paso("", tc("e", "escalar_a_humano", motivo === undefined ? {} : { motivo }));
+
+  it("la primera escalacion `no_entiende` con pedido cotizado NO corre: el modelo recibe la instruccion de pedir el dato otra vez", async () => {
+    const t = await armar([paso("", tc("q", "cotizar_pedido", {})), paso("Son 328 pesos. ¿A nombre de quién?"), escala("no_entiende"), paso("Disculpe, ¿me repite su nombre, por favor?")], { sinResumen: true, sinCierre: true });
+    await t.cliente("dos órdenes de bistec para recoger");
+    await t.cliente("ana prueba");
+    expect(t.s.registro).toEqual(["cotizar_pedido"]);
+    expect(t.eventos()).toContain("v2_escalar_sin_crear");
+    expect(t.dicho()).toContain("¿me repite su nombre, por favor?");
+    const ultima = t.llm.peticiones[t.llm.peticiones.length - 1]!.mensajes;
+    expect(String(ultima[ultima.length - 1]!.content)).toContain("pedido_cotizado_sin_registrar");
+  });
+
+  it("la SEGUNDA escalacion de ese tipo en la llamada si corre (la salida a una persona nunca queda cerrada)", async () => {
+    const t = await armar([paso("", tc("q", "cotizar_pedido", {})), paso("Son 328 pesos. ¿A nombre de quién?"), escala("no_entiende"), paso("Disculpe, ¿me repite su nombre?"), escala("no_entiende"), paso("Le comunico con una persona.")], { sinResumen: true, sinCierre: true });
+    await t.cliente("dos órdenes de bistec para recoger");
+    await t.cliente("ana prueba");
+    await t.cliente("ana prueba, por favor");
+    expect(t.s.registro).toEqual(["cotizar_pedido", "escalar_a_humano"]);
+  });
+
+  it("un motivo de fondo (el cliente pide una persona, alergia, queja) pasa SIEMPRE, tambien con pedido cotizado", async () => {
+    const t = await armar([paso("", tc("q", "cotizar_pedido", {})), paso("Son 328 pesos. ¿A nombre de quién?"), escala("pide_humano"), paso("Le comunico con una persona.")], { sinResumen: true, sinCierre: true });
+    await t.cliente("dos órdenes de bistec para recoger");
+    await t.cliente("páseme a una persona");
+    expect(t.s.registro).toEqual(["cotizar_pedido", "escalar_a_humano"]);
+  });
+
+  it("sin pedido cotizado, `no_entiende` escala como siempre", async () => {
+    const t = await armar([escala("no_entiende"), paso("Le comunico con una persona.")]);
+    await t.cliente("mmm bla bla");
+    expect(t.s.registro).toEqual(["escalar_a_humano"]);
+  });
+});
+
 describe("telemetria de latencia: fin del STT y primer audio con contenido", () => {
   it("cada turno del cliente registra v2_stt_final y, al primer audio que no es relleno, v2_primer_audio_contenido con los ms desde el fin del STT", async () => {
     const t = await armar([paso("Con gusto. ¿Qué le preparo?")]);
