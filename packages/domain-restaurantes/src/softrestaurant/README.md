@@ -173,3 +173,83 @@ Una sucursal que vende solo en mostrador (PM: Galerias, decision del dueno 6-nov
   (`buscarSucursalParaClientes`, `sucursalesParaClientes`, `resumenSucursalesParaClientes`, `atiendeClientes`) y la usan
   el prompt de WhatsApp y de voz, las herramientas del agente, `orders.ts` (cotizar/crear), despacho, pin de reparto,
   conocimiento generado y la emision del token de llamada. Sin pedidos de Atiende tampoco hay comandas en el outbox.
+
+## Segundo proveedor: POS Xetux por «OrderHub · Xpedidos» (migración 108)
+
+Los pedidos de una sucursal con OrderHub **activo** llegan como comanda al POS Xetux por el API público de OrderHub
+(`POST https://orderhub.xetuxbi.com/api/public/xpedidos/send?branch_code=…`). No es un camino paralelo: usa **este mismo outbox**
+(misma cola, mismos reintentos con espera, misma captura manual y el mismo aviso al personal).
+
+| Archivo (`orderhub/`) | Qué es |
+|---|---|
+| `cuerpo.ts` | `construirCuerpoXpedidos`: constructor **puro** del cuerpo (`external_order_id`, folio corto, comentarios, totales) |
+| `cliente-http.ts` | `enviarPedidoOrderHub` y `leerCatalogoOrderHub`: `fetch` inyectado, hosts fijos, tiempo límite, reintento solo en 504/red |
+| `catalogo.ts` | `parsearCatalogoPos` (tolerante) y `emparejarCatalogoPos` (nombre exacto; lo dudoso queda `por_revisar`) |
+| `proveedor.ts` | `ProveedorOrderHub` (arma, envía, traduce la respuesta) y `PosPortEnrutado` (el `SoftRestaurantPort` que se inyecta) |
+| `store.ts` | `PosOrderHubStore`: Postgres (migración 108, con fallback de base sin migrar) y memoria |
+
+Cableado de la API: `apps/api/src/pos-orderhub/index.ts` (cifrado del token, sesión de sistema) y
+`apps/api/src/routes/verticals/restaurantes/admin-pos-orderhub.ts` (rutas de staff). Verificación SQL: `scripts/verify-restaurantes-pos-orderhub/`.
+
+### Cómo encaja en la abstracción
+
+- `PosPortEnrutado` implementa `SoftRestaurantPort`. Por comanda: si la sucursal (`payload.pedido.propertyId`) tiene OrderHub activo, va a
+  OrderHub; si no, al puerto base (SoftRestaurant o «no configurado»), **igual que antes**.
+- Extensión mínima del contrato: `ComandaInput.pedido` (ids, folio, total), `ItemComanda.productId / precioUnitario / variante`, y el método
+  opcional `SoftRestaurantPort.motivoInvalida` (una sucursal con OrderHub no necesita clave `T#` ni códigos de SoftRestaurant).
+- Lo que OrderHub no ofrece (catálogo por `T#`, historial por teléfono, estado de la comanda, salud) sigue delegando al puerto base; por eso
+  este proveedor **no** corre la suite `runSoftRestaurantPortContract`.
+
+### Apagado por omisión (tres capas)
+
+1. Sin `POS_CREDENTIALS_KEY` en la API no existe nada de esto: puerto «no configurado» y rutas 503.
+2. Cada sucursal nace sin configuración; al guardarla, `activa` es `false` hasta que un owner/admin la prende (y la base no deja activarla
+   sin token, `branch_code`, llave de Xpedidos y los dos ids de forma de pago).
+3. La bandera por organización de arriba (`softrestaurant_config.modo`) sigue en `apagado` por omisión.
+
+### Respuestas de OrderHub → estado de la comanda
+
+| Respuesta | Resultado | Estado del outbox |
+|---|---|---|
+| 200 con `success` y `posResponse` con `totalOrdersOk > 0` y `totalOrdensFaile = 0` | `creada` (folio = id que devolvió el POS; si no vino, el folio corto) | `confirmada` |
+| 200 sin ese éxito real | `rechazada:otro` | `captura_manual` + aviso |
+| 409 con `duplicate: true` | ya enviado: `creada` con `duplicada` (si `originalStatus` dice que el original **no** fue exitoso: `rechazada:otro`) | `confirmada` (o `captura_manual` + aviso) |
+| 409 sin `duplicate`, 404 | `rechazada:sucursal_invalida` | `captura_manual` + aviso |
+| 422 con `missingProductIds` / `missingAdditionalIds` | `rechazada:producto_inexistente`, sin reintento | `captura_manual` + aviso |
+| 400, 413 / 401 | `rechazada:entrada_invalida` / `rechazada:otro` | `captura_manual` + aviso |
+| 504, red, tiempo límite | un reintento dentro del cliente con espera; luego `no_disponible` | `fallida` → reintento con espera → `captura_manual` |
+| otros 5xx, 429 | `no_disponible` (sin reintento dentro del cliente) | `fallida` → reintento con espera |
+| Producto sin id del POS o forma de pago sin id | **no se envía nada** | `captura_manual` + aviso |
+
+Cada intento queda en `restaurantes.pos_orderhub_envio` (estado, HTTP, `logId` de OrderHub, id del POS; sin datos personales ni el cuerpo).
+
+### Decisiones del cuerpo
+
+- `external_order_id` = `orders[0].id` = `trackingNumber` = `ATI-<id del pedido>`: estable, así OrderHub no duplica al reintentar.
+- `shortId` = `trackingShort` = folio corto del pedido (`orders.order_number`).
+- Los montos de Atiende ya están en **pesos** (`numeric(10,2)`): no hay conversión de centavos, solo redondeo a dos decimales.
+- `unitPrice` es el precio de **lista**. `totalDiscount` = renglones a precio de lista − total del pedido (cortesías, 2x1 y códigos).
+- `payment.amount` = total + propina + envío. `shippingCost` es 0: el modelo de pedidos de Atiende no cobra envío hoy.
+- La API no tiene campo de tipo de entrega: `comments` empieza con `A DOMICILIO` o `PARA RECOGER EN SUCURSAL`, y sigue con la hora de
+  recogida, la referencia de la dirección y las notas.
+- La tortilla viaja en `notes` de la línea. Si el POS tiene un item por presentación, se mapea con variante `tortilla:maiz|harina|mixta`.
+- `remove[]` y `additionals[]` van vacíos: los renglones de pedido de Atiende no tienen extras ni removibles como entidades.
+
+### Encender una sucursal
+
+1. Aplicar la migración 108 en la base. Poner `POS_CREDENTIALS_KEY` (y redeploy).
+2. `PUT /v1/restaurantes/:propertyId/admin/pos/orderhub/sucursales/:branchId` con `branchCode`, `keyXpedidos`, `token`,
+   `payformIds: { efectivo, tarjeta }` y `activa: false`.
+3. `POST …/sucursales/:branchId/catalogo/importar`: empareja por nombre y devuelve `porRevisar` y `posSinPareja`.
+4. `PUT …/sucursales/:branchId/mapa` con los pendientes (`{ filas: [{ productId, variante?, posItemId }] }`). Revisar `GET …/mapa`.
+5. `PUT` de la configuración con `activa: true`.
+6. `PUT /v1/restaurantes/:propertyId/admin/softrestaurant/config` con `{ "modo": "sombra" }` (compara contra caja) y después `activo`.
+   El cron `/internal/restaurantes/softrestaurant-dispatch` ya existe y drena la cola.
+
+### Huecos conocidos de OrderHub
+
+- La documentación no describe la respuesta de `getItemsCatalog`: `parsearCatalogoPos` es tolerante y, si no reconoce el formato, la
+  importación responde 502 con las llaves de la raíz. Hay que confirmarlo con la primera respuesta real.
+- No hay pantalla: la configuración es por API (rutas de arriba).
+- El modo es por organización: al pasar a `sombra`/`activo`, las sucursales **sin** OrderHub activo siguen yendo a captura manual, como hoy.
+- Nada de esto se ha probado contra OrderHub real (no hay credenciales): todas las pruebas usan `fetch` inyectado.
