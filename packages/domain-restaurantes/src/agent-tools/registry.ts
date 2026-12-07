@@ -1479,7 +1479,8 @@ async function extrasDeVoz(
   const datos = contexto.datosCierre;
   const { hora, direccion } = await horaYDireccionDeResumen(repo, ctx, input, horaCotizada, flowNow(flow), datos?.customerAddress);
   const texto = resumenHablado({
-    lineas: quote.lines.map((l) => ({ name: l.name, quantity: l.quantity, piezasPorOrden: piezasPorOrdenDe(l.name, l.packSize), tortilla: l.tortilla })),
+    // La tortilla de la carne por peso no vive en el renglon cotizado: sale de lo que eligio el cliente (`quotedItems[idx].tortillaKilo`), igual que en el resumen de WhatsApp.
+    lineas: quote.lines.map((l, idx) => ({ name: l.name, quantity: l.quantity, piezasPorOrden: piezasPorOrdenDe(l.name, l.packSize), tortilla: l.tortilla ?? (contexto.quotedItems?.[idx]?.id === l.productId ? contexto.quotedItems[idx]!.tortillaKilo : undefined) ?? null })),
     canal,
     ...(hora ? { hora } : {}),
     // Recoger con hora dicha como plazo («en cuarenta minutos»): el flujo guarda los minutos (`minutosPlazo`) junto con la hora de reloj; a la voz se le repite el plazo.

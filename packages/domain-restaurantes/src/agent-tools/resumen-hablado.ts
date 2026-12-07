@@ -92,7 +92,21 @@ function plazoHablado(minutos: number): string {
   return `en ${minutos} minutos`;
 }
 
+/** Peso al final del nombre de un producto por peso («Pastor — 500 g», «Bistec de Res — 1 kg») dicho como lo pide el cliente; null si el nombre no lo trae o no es un corte habitual. */
+function pesoHablado(nombre: string): { readonly base: string; readonly peso: string } | null {
+  const m = /^(.*?)\s*[—–-]\s*(\d+(?:[.,]\d+)?)\s*(g|gr|kg)\.?$/i.exec(nombre.trim());
+  if (!m) return null;
+  const gramos = Math.round(Number(m[2]!.replace(",", ".")) * (m[3]!.toLowerCase() === "kg" ? 1000 : 1));
+  const peso = gramos === 250 ? "un cuarto de kilo" : gramos === 500 ? "medio kilo" : gramos === 750 ? "tres cuartos de kilo" : gramos === 1000 ? "un kilo" : gramos > 1000 && gramos % 1000 === 0 ? `${gramos / 1000} kilos` : null;
+  return peso === null || m[1]!.trim() === "" ? null : { base: m[1]!.trim(), peso };
+}
+
 function renglonHablado(l: LineaResumenHablado): string {
+  const porPeso = pesoHablado(l.name);
+  if (porPeso) {
+    const tortillaPeso = l.tortilla ? `, en tortilla ${l.tortilla === "mixta" ? "mixta" : `de ${l.tortilla === "maiz" ? "maíz" : limpio(l.tortilla)}`}` : "";
+    return `${l.quantity === 1 ? "" : `${l.quantity} de `}${porPeso.peso} de ${limpio(porPeso.base)}${tortillaPeso}`;
+  }
   const porOrden = typeof l.piezasPorOrden === "number" && l.piezasPorOrden > 1;
   // «Tacos de Bistec (orden de 3)» -> «2 órdenes de Tacos de Bistec»; el resto de parentesis («(1/2 orden)», «(600 ml)») se lee como aclaracion tras una coma.
   const sinOrden = porOrden ? l.name.replace(/\s*\(orden de \d+\)/i, "") : l.name;
