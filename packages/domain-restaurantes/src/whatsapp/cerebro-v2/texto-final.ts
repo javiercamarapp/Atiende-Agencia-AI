@@ -789,6 +789,22 @@ export function negacionDeProductoNombrado(texto: string, messages: readonly Men
   return null;
 }
 
+const PALABRA_GENERICA_DE_SUCURSAL = new Set(["sucursal", "sucursales", "plaza", "centro", "local", "restaurante", "taqueria", "norte", "sur", "oriente", "poniente"]);
+const palabrasDeSucursal = (nombre: string) => plegarBusqueda(nombre).split(/[^a-z0-9ñ]+/).filter((w) => w.length >= 4 && !PALABRA_GENERICA_DE_SUCURSAL.has(w));
+
+/**
+ * ¿La oración que niega el producto habla de OTRA sucursal? («No hay horchata en Galerías», dicho en el chat de una sucursal que sí la tiene). Esa negación puede ser
+ * verdad y el catálogo de la sucursal del turno no la desmiente: no se corrige. Cuenta una palabra propia del nombre de otra sucursal (las que comparte con la del
+ * turno —«Victory»— y las genéricas no deciden; tampoco las del producto negado). Con el nombre de la sucursal del turno, o sin nombrar ninguna, la negación es de
+ * la del turno. Pura.
+ */
+export function negacionHablaDeOtraSucursal(oracion: string, sucursales: readonly { readonly propertyId: string; readonly name: string }[], propertyIdDelTurno: string | null, producto = ""): boolean {
+  const delTurno = new Set(sucursales.filter((b) => b.propertyId === propertyIdDelTurno).flatMap((b) => palabrasDeSucursal(b.name)));
+  const delProducto = new Set(palabrasDeSucursal(producto));
+  const dichas = new Set(plegarBusqueda(oracion).split(/[^a-z0-9ñ]+/));
+  return sucursales.some((b) => b.propertyId !== propertyIdDelTurno && palabrasDeSucursal(b.name).some((w) => !delTurno.has(w) && !delProducto.has(w) && dichas.has(w)));
+}
+
 /** Los productos (`name` + `price`) que devolvieron las herramientas del hilo: la lista sola de buscar_producto, `{ productos }` o `{ resultados: [{ productos }] }`. Pura. */
 export function productosDevueltosPorHerramientas(messages: readonly MensajeHilo[]): { name: string }[] {
   const salida: { name: string }[] = [];

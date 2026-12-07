@@ -66,7 +66,7 @@ import { enforcePromoPolicy, stripUnpromptedTip } from "./cerebro-v2/politicas-p
 import { PM_POLICY_RULES_V2, adaptarPromptPmV2 } from "./cerebro-v2/prompt-v2.ts";
 import { cambioSoloDeFormaDePago } from "./cerebro-v2/pago.ts";
 import { normalizePhone } from "../phone.ts";
-import { conDisculpaPorQueja, consultasDeMenuParaPromesa, corregirNegacionDeProducto, corregirPromesaSinBuscar, crearFallidoTrasHerramienta, guardiaTextoFinal, MOTIVO_PEDIDO_NO_REGISTRADO, negacionDeProductoNombrado, productoQueDesmienteLaNegacion, productosDevueltosPorHerramientas, promesaDeProductoSinBuscar, quitarAlgoMasRepetido, siguienteCrearFallido, type CrearPedidoFallido } from "./cerebro-v2/texto-final.ts";
+import { conDisculpaPorQueja, consultasDeMenuParaPromesa, corregirNegacionDeProducto, corregirPromesaSinBuscar, crearFallidoTrasHerramienta, guardiaTextoFinal, MOTIVO_PEDIDO_NO_REGISTRADO, negacionDeProductoNombrado, negacionHablaDeOtraSucursal, productoQueDesmienteLaNegacion, productosDevueltosPorHerramientas, promesaDeProductoSinBuscar, quitarAlgoMasRepetido, siguienteCrearFallido, type CrearPedidoFallido } from "./cerebro-v2/texto-final.ts";
 import { alergiasSemanticasDelTurno, esTextoEnIngles } from "./cerebro-v2/salud.ts";
 import { clasificadorAlergiaPorGateway, clasificadorApartePorGateway } from "./cerebro-v2/clasificadores-gateway.ts";
 import { herramientaParaElHilo, hiloDelSuelto } from "./cerebro-v2/hilo-herramientas.ts";
@@ -1661,7 +1661,12 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             // Lo inverso (ataque 1, ATQ1-05): «No encuentro horchata…» de algo que el cliente nombro y que una herramienta del turno devolvio o que esta disponible en el
             // catalogo de la sucursal del turno. La negacion pasa a «Sí tenemos X en el menú.»; una variante que el menu no tiene, o un menu que no se pudo leer, no se toca.
             const negacion = negacionDeProductoNombrado(respuesta, hiloV2);
-            if (negacion) {
+            // «No hay horchata en Galerías» dicho en el chat de otra sucursal habla de AQUELLA: ni las herramientas del turno ni el catalogo de la sucursal del turno la
+            // desmienten. Se leen todas las sucursales de la organizacion (tambien las de solo venta local, que el agente no ofrece pero el cliente si nombra).
+            const negacionDeOtraSucursal = negacion
+              ? negacionHablaDeOtraSucursal(negacion.oracion, await repo.listBranchesForOrganizationAdmin(organizationId).catch(() => branches), propertyId, negacion.producto)
+              : false;
+            if (negacion && !negacionDeOtraSucursal) {
               let nombreEnMenu = productoQueDesmienteLaNegacion(negacion.producto, productosDevueltosPorHerramientas(hiloV2));
               if (nombreEnMenu === null && propertyId) {
                 try {
