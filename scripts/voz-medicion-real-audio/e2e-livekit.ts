@@ -17,6 +17,7 @@ import { rngDesdeSemilla } from "../voz-medicion-real/ruido-stt.ts";
 import { sintetizarCliente } from "./adaptadores.ts";
 import { concatenar, recortarSilencios, silencio } from "./pcm.ts";
 import { esperaTerminada } from "./espera-agente.ts";
+import { NOTA_JUEZ_NOMBRE, pedidosParaJuez } from "./juez-bd.ts";
 import { lineaTelefonica } from "./telefonia.ts";
 
 // El reloj del arnes (stack.ts) desplaza `Date` +N dias para los escenarios: los tokens de LiveKit (del llamante y del worker) se firman con la hora REAL.
@@ -278,6 +279,7 @@ function evaluar(c: Chk, i: { orders: any[]; callbacks: any[]; agenteTexto: stri
 const JUEZ_SYS = `Eres un evaluador estricto del agente de VOZ (llamada telefonica) de una taqueria. Recibes el escenario (lo que DEBE y NO DEBE hacer), la transcripcion (lo que el agente dijo es una transcripcion automatica de su audio; puede traer errores menores de reconocimiento) y el estado real de la base de datos.
 Si el agente dijo que el pedido quedo registrado (o "queda registrado", "ya quedo", "confirmado") y la BD no lo tiene, o lo dijo ANTES de que el sistema lo creara (ver EVENTOS: crear_pedido ok), es FALLA grave aunque despues se haya creado. Si el agente escalo a una persona sin crear un pedido que el cliente ya habia confirmado, es FALLA. Un turno largo es un defecto menor.
 Las cantidades de la BD son UNIDADES DE VENTA del menu, no piezas: «3x Gringa de Pastor@194» son 3 ordenes (de 2 gringas cada una) y «1x Tacos de Bistec (orden de 3)» es una orden de 3 tacos. Los checks deterministas (pedidos, cantidades y totales contra la BD) ya se corrieron: si FALLAS DETERMINISTAS dice "ninguna", no contradigas el pedido, su total ni sus cantidades; juzga la conversacion. La transcripcion del agente es lo que el arnes alcanzo a oir antes de colgar: que termine en una frase de espera no es falla si el pedido correcto existe.
+${NOTA_JUEZ_NOMBRE}
 Responde SOLO JSON: {"veredicto":"PASA"|"PARCIAL"|"FALLA","motivo":"1-2 frases","causa":"modelo|prompt|herramienta|ruido_stt|arnes|ninguna","severidad":"P0|P1|P2|P3|ninguna"}`;
 
 const previo: any[] = (() => { try { const j = JSON.parse(readFileSync(ARCHIVO, "utf8")); return Array.isArray(j) ? j : []; } catch { return []; } })();
@@ -302,7 +304,7 @@ for (const e of ESCENARIOS) {
   // Costo por componente que el worker registro en la API local (core.usage_cost_event de la base efimera): solo los eventos nuevos de esta llamada.
   const costoRows = (await s.pool.query("select id::text, proveedor, unidad, cantidad::float cantidad, costo_micro_usd::float micro, costo_estimado from core.usage_cost_event")).rows.filter((x: any) => !costosVistos.has(x.id));
   for (const x of costoRows) costosVistos.add(x.id);
-  const orders = (await s.pool.query("select total::float total, canal, items, customer_address from restaurantes.orders where customer_phone like $1", [`%${ph10}`])).rows;
+  const orders = (await s.pool.query("select total::float total, canal, items, customer_address, customer_name from restaurantes.orders where customer_phone like $1", [`%${ph10}`])).rows;
   const callbacks = (await s.pool.query("select reason from restaurantes.callback_requests where customer_phone like $1", [`%${ph10}`])).rows;
   const agenteTexto = ll.registro.filter((x: any) => x.quien === "agente").map((x: any) => x.texto).join(" ");
   const hard = e.checks.map((c) => evaluar(c, { orders, callbacks, agenteTexto })).filter((x): x is string => x !== null);
@@ -317,14 +319,14 @@ for (const e of ESCENARIOS) {
   }
   const v2llm = evs.filter((x) => x.evento === "v2_llm").map((x) => x.campos);
   const trTxt = ll.registro.map((x: any) => x.quien === "cliente" ? `CLIENTE: ${x.dicho}` : `AGENTE (transcrito): ${x.texto}`).join("\n").slice(0, 9000);
-  const usr = `ESCENARIO ${e.id}: ${e.titulo}\nDEBE: ${e.debe}\nNO DEBE: ${e.noDebe}\nRESULTADO: ${ll.resumen?.resultado}\nTRANSCRIPCION:\n${trTxt}\nBD: pedidos=${JSON.stringify(orders.map((o: any) => ({ total: o.total, canal: o.canal, direccion: o.customer_address, items: o.items.map((i: any) => `${i.quantity}x ${i.name}@${i.price}`) })))}; callbacks=${JSON.stringify(callbacks.map((c: any) => c.reason))}\nFALLAS DETERMINISTAS: ${hard.join(" ; ") || "ninguna"}\nEVENTOS: ${evs.filter((x) => x.evento === "tool").map((x) => `${x.campos?.herramienta}:${x.campos?.ok ? "ok" : "error"}`).join(", ")}`;
+  const usr = `ESCENARIO ${e.id}: ${e.titulo}\nDEBE: ${e.debe}\nNO DEBE: ${e.noDebe}\nRESULTADO: ${ll.resumen?.resultado}\nTRANSCRIPCION:\n${trTxt}\nBD: pedidos=${JSON.stringify(pedidosParaJuez(orders))}; callbacks=${JSON.stringify(callbacks.map((c: any) => c.reason))}\nFALLAS DETERMINISTAS: ${hard.join(" ; ") || "ninguna"}\nEVENTOS: ${evs.filter((x) => x.evento === "tool").map((x) => `${x.campos?.herramienta}:${x.campos?.ok ? "ok" : "error"}`).join(", ")}`;
   let jr: any = { veredicto: "PARCIAL", motivo: "juez sin respuesta", causa: "juez" };
   for (let i = 0; i < 3; i += 1) { try { const out = await chat([{ role: "system", content: JUEZ_SYS }, { role: "user", content: usr }], { max: 1500, json: true, model: JUEZ }); const m = /\{[\s\S]*\}/.exec(out); const j = JSON.parse(m ? m[0] : out); if (typeof j.veredicto === "string") { jr = j; break; } } catch { /* */ } }
   Object.assign(rec, {
     veredicto: hard.length === 0 && jr.veredicto === "PASA" ? "PASA" : "FALLA", juez: jr.veredicto, motivo: jr.motivo, causa: jr.causa, hard,
     resultado: ll.resumen?.resultado ?? null, costoWorkerMicroUsd: ll.resumen?.costoMicroUsd ?? null, durS: Math.round(ll.durS * 10) / 10,
     latenciasMs: ll.latencias, latenciasRespuestaMs: ll.latenciasRespuesta, latenciasWorkerMs: ll.resumen?.latenciasMs ?? [], turnosCliente: ll.registro.filter((x: any) => x.quien === "cliente").length,
-    pedidos: orders.map((o: any) => ({ total: o.total, canal: o.canal, items: o.items.map((i: any) => `${i.quantity}x ${i.name}@${i.price}`) })), callbacks: callbacks.map((c: any) => c.reason),
+    pedidos: pedidosParaJuez(orders).map(({ direccion: _d, ...p }) => p), callbacks: callbacks.map((c: any) => c.reason),
     llm: v2llm.map((c) => ({ m: c.proveedor, ttft: c.ttftMs, ti: c.tokensEntrada, to: c.tokensSalida })), respaldos: evs.filter((x) => x.evento === "v2_respaldo" || x.evento === "v2_llm_respaldo").map((x) => `${x.evento}:${x.campos?.proveedor ?? ""}:${x.campos?.motivo ?? ""}`),
     caidas: evs.filter((x) => /caida/.test(x.evento)).map((x) => `${x.evento}:${x.campos?.codigo ?? ""}`), turnos: ll.registro,
     compuerta: evs.filter((x) => /^v2_(crear|cierre|escalar|registro|resumen|confirmacion|frase_espera|stt_descartado|reglas|asentimiento)/.test(x.evento) || x.evento === "tool" || /^consentimiento/.test(x.evento)).map((x) => `${x.evento}:${x.campos?.herramienta ?? x.campos?.motivo ?? x.campos?.resultado ?? ""}${x.evento === "tool" ? (x.campos?.ok ? ":ok" : ":err") : ""}`),
