@@ -758,6 +758,86 @@ export function promesaDeProductoSinBuscar(texto: string, messages: readonly Men
 }
 
 
+// ── La negación de un producto que SÍ está (ataque 1, ATQ1-05) ──────────────────────────────────────────────────────────────────────────────────
+// Lo inverso de la promesa sin buscar: «No encuentro horchata entre los productos disponibles de Victory Altabrisa» con la Horchata en el resultado de
+// buscar_producto que el servidor había precargado en ese mismo turno. Tres turnos después el agente la listó y la cotizó, y el cliente ya la había cambiado por
+// otra bebida. Una negación de algo que el cliente nombró y que una herramienta devolvió (o que está disponible en el catálogo de la sucursal del turno; lo
+// consulta quien llama) no sale tal cual.
+const NEGACION_DE_PRODUCTO =
+  /(?:^|[^a-záéíóúñ])no\s+(?:encuentro|encontr[eé]|encontramos|tenemos|tengo|manejamos|manejo|vendemos|hay|veo|aparece|me\s+aparece|figura|contamos\s+con|cuento\s+con)\s+(?:(?:el|la|los|las|un|una|unos|unas|ese|esa|esos|esas|su|sus|ning[uú]n|ninguna)\s+)?([^.,;:!?¿¡\n]{3,60})/i;
+// Donde termina lo negado: «… entre los productos disponibles de X», «… en el menú», «… por el momento».
+const COLA_DE_NEGACION = /\s+(?:entre|en|dentro|disponibles?|por|para|ahorita|actualmente|hoy|todav[ií]a|como)(?![a-záéíóúñ]).*$/i;
+// Una regla de entrega, de alcohol o de promoción («no tenemos cerveza a domicilio») no niega que el producto exista.
+const NEGACION_CON_REGLA = /domicilio|env[ií]o|entrega|recoger|para\s+llevar|alcohol|promo|horario|cerrad|zona/i;
+// «agua de horchata» / «agua fresca de horchata» es la Horchata del menú: la palabra de la bebida no decide.
+const PALABRA_GENERICA_DE_BEBIDA = new Set(["agua", "fresca", "bebida"]);
+
+/** La oración de `texto` que niega («no encuentro / no tenemos / no hay … X») algo que el cliente nombró en la sesión, y lo negado; o null. Pura. */
+export function negacionDeProductoNombrado(texto: string, messages: readonly MensajeHilo[]): { oracion: string; producto: string } | null {
+  const oraciones = String(texto ?? "").match(/[^.!?]+[.!?]*/g) ?? [];
+  const delCliente = new Set(textosDelCliente(messages).flatMap(palabrasDeProducto).map(raizDePalabra));
+  for (const cruda of oraciones) {
+    if (/[¿?]/.test(cruda) || NEGACION_CON_REGLA.test(cruda)) continue;
+    const m = NEGACION_DE_PRODUCTO.exec(cruda);
+    if (!m) continue;
+    const producto = (m[1] ?? "").replace(COLA_DE_NEGACION, "").trim();
+    if (!producto || NO_ES_PRODUCTO.test(producto) || ES_DIRECCION.test(producto)) continue;
+    const palabras = palabrasDeProducto(producto).map(raizDePalabra);
+    if (palabras.length === 0 || !palabras.some((w) => delCliente.has(w))) continue;
+    return { oracion: cruda.trim(), producto };
+  }
+  return null;
+}
+
+/** Los productos (`name` + `price`) que devolvieron las herramientas del hilo: la lista sola de buscar_producto, `{ productos }` o `{ resultados: [{ productos }] }`. Pura. */
+export function productosDevueltosPorHerramientas(messages: readonly MensajeHilo[]): { name: string }[] {
+  const salida: { name: string }[] = [];
+  const deLista = (lista: unknown) => {
+    if (!Array.isArray(lista)) return;
+    for (const p of lista) {
+      const o = p as { name?: unknown; price?: unknown } | null;
+      if (o && typeof o === "object" && typeof o.name === "string" && o.name.trim() !== "" && typeof o.price === "number") salida.push({ name: o.name });
+    }
+  };
+  for (const m of messages) {
+    if (m?.role !== "tool" || typeof m.content !== "string") continue;
+    let json: unknown;
+    try {
+      json = JSON.parse(m.content);
+    } catch {
+      continue;
+    }
+    deLista(json);
+    const o = json as { productos?: unknown; resultados?: unknown } | null;
+    if (o && typeof o === "object" && !Array.isArray(o)) {
+      deLista(o.productos);
+      if (Array.isArray(o.resultados)) for (const r of o.resultados) deLista((r as { productos?: unknown } | null)?.productos);
+    }
+  }
+  return salida;
+}
+
+/**
+ * El producto disponible que desmiente la negación de `dicho`: uno cuyo NOMBRE trae todas las palabras de lo negado (sin plural; «agua de horchata» ~ «Horchata»).
+ * Una variante que el menú no tiene («horchata de litro», «pastor por kilo y medio») no casa: esa negación puede ser cierta y se deja. Pura.
+ */
+export function productoQueDesmienteLaNegacion(dicho: string, disponibles: readonly { readonly name: string }[]): string | null {
+  const todas = palabrasDeProducto(dicho).map(raizDePalabra);
+  const propias = todas.filter((w) => !PALABRA_GENERICA_DE_BEBIDA.has(w));
+  if (propias.length === 0) return null;
+  for (const p of disponibles) {
+    const nombre = new Set(palabrasDeProducto(p.name).map(raizDePalabra));
+    if (propias.every((w) => nombre.has(w))) return p.name;
+  }
+  return null;
+}
+
+/** La respuesta con la negación cambiada por «Sí tenemos X en el menú.» (X = el nombre del menú). Pura. */
+export function corregirNegacionDeProducto(texto: string, negacion: { readonly oracion: string }, nombreEnMenu: string): string {
+  return texto.replace(negacion.oracion, `Sí tenemos ${nombreEnMenu} en el menú.`);
+}
+
+
 export const FALLO_TECNICO_REPLY = "Ahorita tenemos un problema técnico, por favor intente de nuevo en un momento.";
 
 export function providerFailureReply(
