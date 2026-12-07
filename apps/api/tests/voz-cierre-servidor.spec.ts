@@ -1,6 +1,7 @@
 // Voz, cierre del pedido por el SERVIDOR (latencia y exactitud del cierre): `cotizar_pedido` entrega el resumen ya redactado para leerse (`resumen_hablado`) y avisa si
 // el servidor tiene TODO para crear el pedido (`cierre_servidor`); `crear_pedido` con `cierre_servidor: true` arma el pedido con lo guardado de la cotizacion (nombre,
 // direccion, pago, renglones) por la MISMA maquina de estados. Sin datos completos NO crea nada. Reloj fijo (martes 13:00 Merida), datos sinteticos, sin red.
+import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { toolDefinitionsForChannel } from "@atiende/domain-restaurantes";
 import { buildApp } from "../src/app.ts";
@@ -18,7 +19,7 @@ afterEach(() => vi.useRealTimers());
 
 let serie = 0;
 async function montar() {
-  const { deps, products, restaurantesRepo, organizationId } = await buildTestDeps();
+  const { deps, products, restaurantesRepo, organizationId, propertyId } = await buildTestDeps();
   const app = buildApp(deps);
   serie += 1;
   const mint = await app.request(`/v1/restaurantes/${ORG}/voice/call-token`, jsonRequestInit({ call_id: `cierre-servidor-${serie}`, caller_phone: "9993334444", branch_slug: "fco-montejo" }, LEGACY));
@@ -33,7 +34,14 @@ async function montar() {
   /** Combo de cortesia automatico de los martes para recoger (como el real de PM: nachos + 2 aguas); aqui el disparador es la orden de bistec y la cortesia, la Coca-Cola. */
   const comboMartes = () =>
     restaurantesRepo.createPromotion(organizationId, { code: "MARTESCOMBO", name: "Martes de combo", type: "cortesia", value: 1, daysOfWeek: [2], channels: ["recoger"], autoApply: true, productIds: [products.tacosPastor!], courtesyProductIds: [products.cocaCola!], courtesyQuantity: 2 });
-  return { llamar, cotizar, items, comboMartes, products };
+  /** Carne por peso (medio kilo): su tortilla no vive en el renglon cotizado, la elige el cliente. */
+  const medioKilo = () => {
+    const id = randomUUID();
+    restaurantesRepo.seedProduct({ id, organizationId, categoryId: randomUUID(), name: "Pastor — 500 g", description: null, searchKeywords: [] });
+    restaurantesRepo.seedBranchProduct({ propertyId, productId: id, price: 450, isAvailable: true });
+    return id;
+  };
+  return { llamar, cotizar, items, comboMartes, medioKilo, products };
 }
 
 describe("voz: cotizar_pedido entrega el resumen hablado del servidor", () => {
@@ -78,6 +86,14 @@ describe("voz: cotizar_pedido entrega el resumen hablado del servidor", () => {
     const hablado = r.cuerpo.resumen_hablado as string;
     expect(hablado).toContain("Para recoger en sucursal, en 40 minutos.");
     expect(hablado).not.toMatch(/\d:\d\d/);
+  });
+
+  it("carne por peso con tortilla elegida: el resumen hablado dice «medio kilo de Pastor» y la tortilla (como el resumen de WhatsApp), no «500 g»", async () => {
+    const t = await montar();
+    const id = t.medioKilo();
+    const r = await t.llamar("/orders/quote", { branch_slug: "fco-montejo", canal: "recoger", items: [{ product_id: id, product_name: "Pastor — 500 g", requested_quantity: 1, tortilla: "maiz" }], payment_method: "efectivo", customer_name: "Ana Prueba" }, "1");
+    expect(r.status).toBe(200);
+    expect(r.cuerpo.resumen_hablado as string).toContain("Le confirmo su pedido: medio kilo de Pastor, en tortilla de maíz.");
   });
 
   // Medicion E2E r4: los martes NINGUNA cotizacion para recoger traia resumen_hablado (10 de 14 resumenes los leyo el modelo: +3 s y totales o cantidades mal leidos).

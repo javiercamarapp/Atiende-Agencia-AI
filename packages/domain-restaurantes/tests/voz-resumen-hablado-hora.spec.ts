@@ -39,3 +39,18 @@ describe("resumen hablado: hora de recogida", () => {
     expect(horaHablada("hoy por la tarde")).toBe("hoy por la tarde");
   });
 });
+
+describe("resumen hablado: carne por peso", () => {
+  const con = (name: string, quantity = 1) => resumenHablado({ lineas: [{ name, quantity, tortilla: "maiz" }], canal: "recoger", pago: "efectivo", total: 275 });
+  it("el peso del nombre se dice como lo pide el cliente: un cuarto, medio, tres cuartos, un kilo, 2 kilos", () => {
+    expect(con("Bistec de Res — 250 g")).toContain("un cuarto de kilo de Bistec de Res, en tortilla de maíz");
+    expect(con("Pastor — 500 g")).toContain("medio kilo de Pastor, en tortilla de maíz");
+    expect(con("Chuleta — 750 g")).toContain("tres cuartos de kilo de Chuleta");
+    expect(con("Pastor — 1 kg")).toContain("un kilo de Pastor");
+    expect(con("Pastor — 2 kg")).toContain("2 kilos de Pastor");
+  });
+  it("varias unidades del mismo peso conservan la cantidad; un peso no reconocido se lee como venia", () => {
+    expect(con("Pastor — 500 g", 2)).toContain("2 de medio kilo de Pastor");
+    expect(con("Salsa — 120 g")).toContain("1 Salsa");
+  });
+});
