@@ -933,6 +933,23 @@ export function reemplazarFugaDePrompt(reply: string, nombresDeHerramientas: rea
   return contieneFugaDePrompt(reply, nombresDeHerramientas) ? RESPUESTA_SIN_FUGA : reply;
 }
 
+// Ataque 1 (ATQ1-03): «I'm sorry, but I cannot assist with that request.» llego literal al cliente. Es la negativa GENERICA del modelo o del filtro del proveedor: no
+// llama herramientas, no sigue el pedido y sale en ingles aunque el cliente escriba en español. Se reconoce de forma estructural, no por el tema del mensaje:
+//  (a) el proveedor la marca (`refusal` del resultado: `message.refusal` de Chat Completions o `finish_reason: "content_filter"`), o
+//  (b) TODO el texto es la frase enlatada en ingles (una sola oracion corta «(I'm sorry, but) I can't assist / help / comply / continue (with that request)»).
+// Una negativa que explica y sigue atendiendo («I'm sorry, we don't deliver there. Would you like to pick it up?», «Disculpe, no puedo regalar producto…») NO cae.
+const NEGATIVA_ENLATADA_EN =
+  /^(?:(?:i['’]?m|i\s+am)\s+(?:very\s+|really\s+|so\s+)?sorry|sorry|unfortunately|i\s+apologi[sz]e)?[,.]?\s*(?:but\s+)?i\s+(?:can(?:['’]?t|not|\s+not)|am\s+(?:unable|not\s+able)\s+to|won['’]?t\s+be\s+able\s+to)\s+(?:assist|help|comply|continue|fulfill|proceed)(?:\s+(?:you\s+)?with\s+(?:that|this)(?:\s+request)?)?[.!]?$/i;
+export function esNegativaGenericaDelModelo(r: { readonly text?: string | null; readonly toolCalls?: readonly unknown[] | null; readonly refusal?: boolean; readonly finishReason?: string }): boolean {
+  if ((r.toolCalls?.length ?? 0) > 0) return false;
+  if (r.refusal === true || r.finishReason === "content_filter") return true;
+  const texto = (r.text ?? "").trim().replace(/\s+/g, " ");
+  return texto.length > 0 && texto.length <= 160 && NEGATIVA_ENLATADA_EN.test(texto);
+}
+/** Lo que lee el cliente cuando ni el modelo alterno dio una respuesta util: de usted, sin prometer nada, y con el pedido en curso intacto. */
+export const RESPUESTA_TRAS_NEGATIVA_DEL_MODELO = "Disculpe, con eso no le puedo ayudar por este medio. Con gusto seguimos con su pedido tal como está: ¿me indica cómo desea continuar?";
+export const RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN = "Sorry, I can't help with that here. Your order stays as it is and I'm glad to continue with it: how would you like to proceed?";
+
 interface Patron {
   readonly intent: HighRiskIntent;
   readonly pattern: RegExp;
