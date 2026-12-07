@@ -132,6 +132,9 @@ export interface AvisoDelTelefono {
   readonly message: string | null;
   readonly resolved: boolean;
   readonly created_at: string;
+  /** El «ahora» de quien fechó `created_at` (el now() de la base al leer). La edad de un aviso se mide contra este instante, nunca contra el reloj del proceso:
+   * los dos relojes pueden no coincidir (desfase entre la función y la base, reloj simulado de la medición). Ausente = el llamador usa su propio reloj. */
+  readonly ahora_bd?: string;
 }
 
 export interface ConversationMessage {

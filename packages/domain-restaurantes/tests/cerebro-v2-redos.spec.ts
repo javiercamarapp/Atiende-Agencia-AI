@@ -72,7 +72,8 @@ describe("redos: mismo comportamiento que antes", () => {
     const v2 = adaptarPromptPmV2(base);
     expect(v2).not.toContain("NO llame escalar_a_humano con motivo pedido_grande");
     expect(v2).toContain("Una cantidad exagerada");
-    expect(base.length - v2.length).toBe(3951);
+    // 3810 desde que H8 dice «la demora de un pedido ya registrado» en lugar de «tiempos de entrega fuera de lo normal» (un carácter menos); el recorte R7 no cambió.
+    expect(base.length - v2.length).toBe(3810);
   });
   it("textoDeclaradoSinNegaciones conserva la cita sin la negación", () => {
     expect(textoDeclaradoSinNegaciones("No tengo alergia al cacahuate , pero sí al camarón")).toBe(textoDeclaradoSinNegaciones("No tengo alergia al cacahuate, pero sí al camarón"));

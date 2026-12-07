@@ -1107,11 +1107,13 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       session: this.db,
       savepointName: "sp_restaurantes_avisos_del_telefono",
       primary: async () => {
-        const { rows } = await this.db.query<{ id: string; property_id: string | null; reason: string | null; message: string | null; resolved: boolean; created_at: string | Date }>(
-          `select id, property_id, reason, message, resolved, created_at from restaurantes.avisos_del_telefono($1, $2, $3);`,
+        // `now() as ahora_bd`: el mismo reloj que puso `created_at`, para medir la edad de cada aviso sin depender del reloj del proceso (no requiere migración).
+        const { rows } = await this.db.query<{ id: string; property_id: string | null; reason: string | null; message: string | null; resolved: boolean; created_at: string | Date; ahora_bd: string | Date }>(
+          `select id, property_id, reason, message, resolved, created_at, now() as ahora_bd from restaurantes.avisos_del_telefono($1, $2, $3);`,
           [organizationId, phone, Math.min(48, Math.max(1, Math.trunc(horas)))],
         );
-        return rows.map((r) => ({ ...r, created_at: r.created_at instanceof Date ? r.created_at.toISOString() : String(r.created_at) }));
+        const iso = (v: string | Date): string => (v instanceof Date ? v.toISOString() : String(v));
+        return rows.map((r) => ({ ...r, created_at: iso(r.created_at), ahora_bd: iso(r.ahora_bd) }));
       },
       isRecoverable: (err) => (err as { code?: string } | null)?.code === "42883",
       fallback: async () => null,

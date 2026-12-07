@@ -158,7 +158,7 @@ interface OpenRouterUsage {
 interface OpenRouterChatResponse {
   model?: string;
   error?: { code?: number | string; message?: string };
-  choices?: { message?: { content?: string | null; tool_calls?: OpenAiWireToolCall[] }; finish_reason?: string; error?: { code?: number | string; message?: string } }[];
+  choices?: { message?: { content?: string | null; refusal?: string | null; tool_calls?: OpenAiWireToolCall[] }; finish_reason?: string; error?: { code?: number | string; message?: string } }[];
   usage?: OpenRouterUsage;
 }
 
@@ -166,7 +166,7 @@ interface OpenRouterStreamChunk {
   model?: string;
   error?: { code?: number | string; message?: string };
   choices?: {
-    delta?: { content?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] };
+    delta?: { content?: string | null; refusal?: string | null; tool_calls?: { index?: number; id?: string; function?: { name?: string; arguments?: string } }[] };
     finish_reason?: string | null;
   }[];
   usage?: OpenRouterUsage;
@@ -346,7 +346,7 @@ export class OpenRouterProvider implements LlmProvider {
     return new OpenRouterError(`OpenRouter error (${this.model}): ${String(e.message ?? e.code ?? 'desconocido').slice(0, 300)}`, status, cls);
   }
 
-  private buildResult(parts: { text: string; toolCalls: LlmToolCall[] | undefined; model: string | undefined; usage: OpenRouterUsage | undefined; finishReason?: string | null | undefined }): LlmCompletionResult {
+  private buildResult(parts: { text: string; refusal?: string | null | undefined; toolCalls: LlmToolCall[] | undefined; model: string | undefined; usage: OpenRouterUsage | undefined; finishReason?: string | null | undefined }): LlmCompletionResult {
     const usage = parts.usage;
     const tokensIn = asNumber(usage?.prompt_tokens) ?? 0;
     const tokensOut = asNumber(usage?.completion_tokens) ?? 0;
@@ -371,9 +371,13 @@ export class OpenRouterProvider implements LlmProvider {
         costSource = 'conservative';
       }
     }
+    // Negativa marcada por el proveedor: `message.refusal` (el contenido llega nulo y la negativa en su campo) o el corte del filtro de contenido. El texto de la
+    // negativa queda en `text` solo si no hubo contenido, para que quien llama pueda registrarla; `refusal: true` le dice que NO es una respuesta para el usuario final.
+    const negativa = typeof parts.refusal === 'string' ? parts.refusal.trim() : '';
+    const refusal = negativa !== '' || parts.finishReason === 'content_filter';
     return {
       // Puede venir vacio cuando la respuesta es SOLO tool_calls (ver types.ts::LlmCompletionResult.text).
-      text: parts.text.trim(),
+      text: parts.text.trim() || negativa,
       toolCalls: parts.toolCalls,
       model,
       tokensIn,
@@ -383,6 +387,7 @@ export class OpenRouterProvider implements LlmProvider {
       costUsd,
       costSource,
       ...(typeof parts.finishReason === 'string' && parts.finishReason !== '' ? { finishReason: parts.finishReason } : {}),
+      ...(refusal ? { refusal: true } : {}),
     };
   }
 
@@ -392,7 +397,7 @@ export class OpenRouterProvider implements LlmProvider {
     const choice = data.choices?.[0];
     if (choice?.error) throw this.errorFromBody(choice.error);
     if (!choice) throw this.errorFromBody({ message: 'respuesta sin choices' });
-    return this.buildResult({ text: choice.message?.content ?? '', toolCalls: fromOpenAiWireToolCalls(choice.message?.tool_calls), model: data.model, usage: data.usage, finishReason: choice.finish_reason });
+    return this.buildResult({ text: choice.message?.content ?? '', refusal: choice.message?.refusal, toolCalls: fromOpenAiWireToolCalls(choice.message?.tool_calls), model: data.model, usage: data.usage, finishReason: choice.finish_reason });
   }
 
   private async readStream(res: Response, onTextDelta: (delta: string) => void): Promise<LlmCompletionResult> {
@@ -401,6 +406,7 @@ export class OpenRouterProvider implements LlmProvider {
     const decoder = new TextDecoder();
     let buffer = '';
     let text = '';
+    let refusal = '';
     let model: string | undefined;
     let usage: OpenRouterUsage | undefined;
     let finishReason: string | null | undefined;
@@ -424,6 +430,8 @@ export class OpenRouterProvider implements LlmProvider {
       if (typeof fin === 'string' && fin !== '') finishReason = fin;
       const delta = chunk.choices?.[0]?.delta;
       if (!delta) return;
+      // La negativa no es texto para el usuario final: se junta aparte y NO se emite como delta.
+      if (typeof delta.refusal === 'string') refusal += delta.refusal;
       if (typeof delta.content === 'string' && delta.content.length > 0) {
         text += delta.content;
         onTextDelta(delta.content);
@@ -456,6 +464,6 @@ export class OpenRouterProvider implements LlmProvider {
             .sort((a, b) => a[0] - b[0])
             .map(([, c], i) => ({ id: c.id || `call_${i}`, name: c.name, argumentsJson: c.args }))
         : undefined;
-    return this.buildResult({ text, toolCalls, model, usage, finishReason });
+    return this.buildResult({ text, refusal, toolCalls, model, usage, finishReason });
   }
 }

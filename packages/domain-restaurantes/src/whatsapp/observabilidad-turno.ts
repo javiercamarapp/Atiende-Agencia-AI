@@ -162,6 +162,9 @@ export interface EventoTurnoWhatsApp {
   readonly precargado?: { readonly cliente: boolean; readonly productos: number; readonly sucursal?: boolean };
   /** Cerebro v2: el resumen de cotizar_pedido lo entrego el servidor sin otra llamada al modelo (ausente = no). */
   readonly resumenDelServidor?: true;
+  /** Ataque 1 (ATQ1-03): el modelo devolvio su negativa generica (marca `refusal` del proveedor o la frase enlatada en ingles, sin herramientas) y el servidor NO la entrego:
+   *  `reintento` = el modelo alterno dio la respuesta del turno; `texto_fijo` = el cliente leyo el texto fijo del servidor. Ausente = no hubo negativa. Solo la clase. */
+  readonly negativaLlm?: "reintento" | "texto_fijo";
   readonly telefonoHash: string | null;
 }
 

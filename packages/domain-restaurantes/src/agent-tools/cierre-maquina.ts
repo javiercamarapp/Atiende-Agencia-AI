@@ -229,14 +229,53 @@ export function montoDePago(t: string): number | undefined {
   return undefined;
 }
 
+// Formas de pago como las escribe un cliente con prisa: la palabra exacta, a UNA falta de ella («efectibo», «efetivo», «targeta», «tarjta») o abreviada («en efe», «tdc»).
+// Antes de comparar se igualan las letras que suenan igual (b/v, k/c, g/j). Solo palabras de 6+ letras que empiezan como la original: «afectivo», «defecto» o «carpeta» no cuentan.
+const PALABRAS_EFECTIVO = /\b(?:efectivo|cash)\b|\b(?:en|con|de)\s+efe\b|^efe\b/;
+const PALABRAS_TARJETA = /\b(?:tarjeta|terminal|debito|credito|tdc|tdd|card|debit|credit)\b/;
+// La forma que el cliente DESCARTA no es la suya: «no quiero efectivo», «sin efectivo», «nada de efectivo», «no traigo tarjeta», «not cash», «no card», «tarjeta no».
+// Solo «no» pegado a la forma (con un verbo de pago y una preposición de por medio a lo más): «no, con tarjeta» y «no tengo cambio, pago en efectivo» no descartan nada.
+const FORMA_DE_PAGO = "(?:efectivo|efe|cash|tarjeta|terminal|debito|credito|card)";
+const FORMA_DESCARTADA = new RegExp(
+  String.raw`\b(?:no|ni|sin|nada\s+de|not)\s+(?:(?:quiero|ando|traigo|tengo|manejo|cuento|uso|llevo|pago|pagare|voy\s+a\s+pagar|es|sera|necesito|paying|pay|have|want)\s+)?(?:(?:con|en|de|nada\s+de|la|el|with|in|by|any)\s+){0,2}${FORMA_DE_PAGO}\b` +
+    String.raw`|\b${FORMA_DE_PAGO}\s+no\s*(?=[.,;!?]|$)`,
+  "g",
+);
+const sonido = (w: string): string => w.replace(/b/g, "v").replace(/k/g, "c").replace(/g/g, "j");
+
+/** ¿`a` y `b` difieren en a lo más una letra (cambiada, de más o de menos)? */
+function aUnaFalta(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+
+function palabraConFalta(t: string, palabra: string): boolean {
+  const objetivo = sonido(palabra);
+  return t.split(/[^a-zñ]+/).some((w) => w.length >= 6 && w[0] === palabra[0] && aUnaFalta(sonido(w.replace(/s$/, "")), objetivo));
+}
+
+/** Forma de pago que NOMBRA el mensaje (texto ya normalizado), tolerando una falta de ortografía, en español o en inglés; la forma que el cliente descarta («no quiero efectivo») no cuenta. `undefined` si no nombra ninguna o nombra las dos. Pura. */
+export function formaDePagoNombrada(t: string): "efectivo" | "tarjeta" | undefined {
+  const { efectivo, tarjeta } = formasDePagoMencionadas(t);
+  return efectivo === tarjeta ? undefined : efectivo ? "efectivo" : "tarjeta";
+}
+
+/** Formas de pago que el mensaje (texto ya normalizado) nombra SIN descartarlas; puede nombrar las dos («con tarjeta… y la diferencia en efectivo»). Pura. */
+export function formasDePagoMencionadas(t: string): { readonly efectivo: boolean; readonly tarjeta: boolean } {
+  const queda = t.replace(FORMA_DESCARTADA, " ");
+  return { efectivo: PALABRAS_EFECTIVO.test(queda) || palabraConFalta(queda, "efectivo"), tarjeta: PALABRAS_TARJETA.test(queda) || palabraConFalta(queda, "tarjeta") };
+}
+
 /** Extrae pago / efectivo / propina del texto del cliente. Un monto solo cuenta como «efectivo con» si alcanza el total (si se conoce). */
 export function datosDelMensaje(mensaje: string, total?: number): DatosDelMensaje {
   const t = normalizar(mensaje);
   const out: { -readonly [K in keyof DatosDelMensaje]: DatosDelMensaje[K] } = {};
-  const tarjeta = /\b(?:tarjeta|terminal|debito|credito)\b/.test(t);
-  const efectivoPalabra = /\b(?:efectivo|cash)\b/.test(t);
-  if (tarjeta && !efectivoPalabra) out.pago = "tarjeta";
-  else if (efectivoPalabra && !tarjeta) out.pago = "efectivo";
+  const nombrada = formaDePagoNombrada(t);
+  if (nombrada) out.pago = nombrada;
   const dicePropina = /\bpropina\b|\d\s*%|\bpor\s*ciento\b/.test(t);
   if (/\bsin\s+propina\b|\bno\s+(?:quiero|dejo|voy\s+a\s+dejar|le\s+(?:quiero|dejo))\s+(?:dejar\s+)?propina\b|\bno\s+propina\b/.test(t)) out.sinPropina = true;
   else {
@@ -553,6 +592,19 @@ export function horaDichaPorElCliente(historial: readonly MensajeHistorial[]): {
     if (ultima) return ultima;
   }
   return null;
+}
+
+/**
+ * Cerebro v2: el instante (ISO) de la hora que dijo el cliente (`horaDichaPorElCliente`): la SIGUIENTE vez que el reloj de la sucursal la marca a partir de `ahoraMs`
+ * (sin meridiano, la que llegue primero de am/pm: «a las 10:20» dicho a las 21:40 son las 22:20). `null` si queda a mas de 12 horas (el tope de una recogida de hoy):
+ * no se adivina otro dia. Pura.
+ */
+export function instanteDeHoraDicha(dicha: { readonly minuto12: number; readonly meridiano: "am" | "pm" | null }, ahoraMs: number, zonaHoraria: string): string | null {
+  const ahoraAlMinuto = Math.floor(ahoraMs / 60_000) * 60_000;
+  const { minutos: minutosAhora } = componentesLocales(new Date(ahoraAlMinuto), zonaHoraria);
+  const objetivos = dicha.meridiano === "am" ? [dicha.minuto12] : dicha.meridiano === "pm" ? [dicha.minuto12 + 720] : [dicha.minuto12, dicha.minuto12 + 720];
+  const faltan = Math.min(...objetivos.map((m) => (m - minutosAhora + 1440) % 1440));
+  return faltan > 12 * 60 ? null : new Date(ahoraAlMinuto + faltan * 60_000).toISOString();
 }
 
 /** R21 (T7-026): ¿la hora cotizada (ms, zona de la sucursal) contradice la que el cliente dijo por ultima vez? Solo cuenta si hay una hora clara del cliente; con meridiano, tambien am/pm. */

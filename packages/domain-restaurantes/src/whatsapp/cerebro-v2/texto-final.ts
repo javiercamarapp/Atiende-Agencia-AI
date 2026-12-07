@@ -481,13 +481,16 @@ function horarioEnIngles(horario: string): string {
 /** Revisión 85 (R85-7): el motivo «falta saber con cuánto paga» (lleva un inicio neutro, no «Perdón…»). */
 const MOTIVO_FALTA_PAGO = "me falta saber con cuánto va a pagar";
 const MOTIVO_FALTA_PAGO_EN = "I still need to know how much cash you'll pay with";
+/** El cliente todavía no dice su forma de pago (o el modelo mandó otra): se pregunta la forma, no el billete. Mismo inicio neutro. */
+const MOTIVO_FALTA_FORMA_DE_PAGO = "me falta saber cómo va a pagar";
+const MOTIVO_FALTA_FORMA_DE_PAGO_EN = "I still need to know how you'll pay";
 
 /** Revisión 84 (R84-1): «Perdón, su pedido todavía no quedó registrado: <motivo>. <resto>» (o en inglés). Pura. */
 function conMotivoDelRechazo(enIngles: boolean, motivo: string, resto: string): string {
   const fin = resto ? ` ${resto}` : "";
   // Revisión 85 (R85-7): la pregunta normal del pago no es una disculpa: «Para registrar su pedido, me falta saber…».
-  if (motivo === MOTIVO_FALTA_PAGO) return `${INICIO_NEUTRO}${motivo}.${fin}`;
-  if (motivo === MOTIVO_FALTA_PAGO_EN) return `${INICIO_NEUTRO_EN}${motivo}.${fin}`;
+  if (motivo === MOTIVO_FALTA_PAGO || motivo === MOTIVO_FALTA_FORMA_DE_PAGO) return `${INICIO_NEUTRO}${motivo}.${fin}`;
+  if (motivo === MOTIVO_FALTA_PAGO_EN || motivo === MOTIVO_FALTA_FORMA_DE_PAGO_EN) return `${INICIO_NEUTRO_EN}${motivo}.${fin}`;
   return enIngles ? `Sorry, your order isn't placed yet: ${motivo}.${fin}` : `Perdón, su pedido todavía no quedó registrado: ${motivo}.${fin}`;
 }
 
@@ -653,6 +656,11 @@ export function razonDelRechazo(
       "¿Con cuánto paga?",
     );
   }
+  // «El cliente todavía no ha dicho cómo va a pagar»: ese rechazo también nombra «con cuánto paga» (por si es efectivo) y caía en la pregunta del billete; al cliente que
+  // paga con tarjeta se le repetía «¿Con cuánto paga?» sin salida.
+  if (/no ha dicho como va a pagar/.test(n)) {
+    return r(MOTIVO_FALTA_FORMA_DE_PAGO_EN, "Will you pay in cash or by card?", MOTIVO_FALTA_FORMA_DE_PAGO, "¿Pagará en efectivo o con tarjeta?");
+  }
   if (/con cuanto paga/.test(n)) {
     return r(
       MOTIVO_FALTA_PAGO_EN,
@@ -718,6 +726,10 @@ const PROMESA_DE_PRODUCTO =
 // Tampoco lo incluido sin costo que va en notas (tortilla, salsas, cebolla…): no se busca ni se cobra.
 const NO_ES_PRODUCTO =
   /^(?:pedido|orden|nombre|direcci[oó]n|domicilio|datos?|total|cuenta|resumen|comentarios?|notas?|instrucci|ubicaci[oó]n|informaci[oó]n|men[uú]|opciones|precios?|cambio|cotizaci[oó]n|folio|ticket|recibo|terminal|link|enlace|n[uú]mero|tortillas?|salsas?|cebolla|cilantro|lim[oó]n(?:es)?|verduras?|chiles?|picante|hielo|servilletas?|cubiertos?|desechables?|propina)\b/i;
+// Tampoco es un producto la dirección de entrega ni sus referencias («la entrega en Calle 19 #104», «la casa verde con balcón», «la colonia Itzimná»)…
+const ES_DIRECCION = /^(?:entrega|env[ií]o|calle|avenida|av\.?|casa|depto\.?|departamento|edificio|colonia|fracc\w*|privada|referencias?|cruzamientos?|port[oó]n|reja)\b|#\s?\d|\b\d+\s*(?:x|por|entre)\s*\d+/i;
+// …ni una indicación de cocina sobre algo ya pedido («la carne bien doradita», «los tacos bien dorados», «la carne término medio»): va en notas, no se busca en el menú.
+const ES_INDICACION_DE_COCINA = /\b(?:bien|muy|poco|poquito|medio|m[aá]s|menos)\s+(?:dorad|cocid|tostad|asad|frit|calient|suave|blandit|crujient|quemad|picos|hech)\w*|\bt[eé]rmino\s+(?:medio|tres\s+cuartos|rojo|bien)\b|\b(?:doradit|tostadit|calientit|cociditos?)\w*/i;
 const PALABRA_VACIA_PRODUCTO = new Set(["de", "del", "con", "sin", "y", "e", "a", "al", "el", "la", "los", "las", "un", "una", "unos", "unas", "su", "sus", "por", "para", "orden", "ordenes"]);
 const palabrasDeProducto = (t: string) =>
   plegarBusqueda(t).split(/[^a-z0-9ñ]+/).filter((w) => w.length > 1 && !/^\d+$/.test(w) && !PALABRA_VACIA_PRODUCTO.has(w));
@@ -735,7 +747,7 @@ export function promesaDeProductoSinBuscar(texto: string, messages: readonly Men
     const m = PROMESA_DE_PRODUCTO.exec(cruda);
     if (!m) continue;
     const producto = (m[1] ?? "").trim().replace(/\s+(?:por\s+favor|enseguida|ahorita|de\s+inmediato)$/i, "");
-    if (NO_ES_PRODUCTO.test(producto)) continue;
+    if (NO_ES_PRODUCTO.test(producto) || ES_DIRECCION.test(producto) || ES_INDICACION_DE_COCINA.test(producto)) continue;
     const palabras = palabrasDeProducto(producto).map(raizDePalabra);
     // Solo lo que el cliente nombró (eco de su pedido) y que ninguna herramienta devolvió.
     if (palabras.length === 0 || !palabras.some((w) => delCliente.has(w))) continue;
@@ -743,6 +755,86 @@ export function promesaDeProductoSinBuscar(texto: string, messages: readonly Men
     return { oracion: cruda.trim(), producto };
   }
   return null;
+}
+
+
+// ── La negación de un producto que SÍ está (ataque 1, ATQ1-05) ──────────────────────────────────────────────────────────────────────────────────
+// Lo inverso de la promesa sin buscar: «No encuentro horchata entre los productos disponibles de Victory Altabrisa» con la Horchata en el resultado de
+// buscar_producto que el servidor había precargado en ese mismo turno. Tres turnos después el agente la listó y la cotizó, y el cliente ya la había cambiado por
+// otra bebida. Una negación de algo que el cliente nombró y que una herramienta devolvió (o que está disponible en el catálogo de la sucursal del turno; lo
+// consulta quien llama) no sale tal cual.
+const NEGACION_DE_PRODUCTO =
+  /(?:^|[^a-záéíóúñ])no\s+(?:encuentro|encontr[eé]|encontramos|tenemos|tengo|manejamos|manejo|vendemos|hay|veo|aparece|me\s+aparece|figura|contamos\s+con|cuento\s+con)\s+(?:(?:el|la|los|las|un|una|unos|unas|ese|esa|esos|esas|su|sus|ning[uú]n|ninguna)\s+)?([^.,;:!?¿¡\n]{3,60})/i;
+// Donde termina lo negado: «… entre los productos disponibles de X», «… en el menú», «… por el momento».
+const COLA_DE_NEGACION = /\s+(?:entre|en|dentro|disponibles?|por|para|ahorita|actualmente|hoy|todav[ií]a|como)(?![a-záéíóúñ]).*$/i;
+// Una regla de entrega, de alcohol o de promoción («no tenemos cerveza a domicilio») no niega que el producto exista.
+const NEGACION_CON_REGLA = /domicilio|env[ií]o|entrega|recoger|para\s+llevar|alcohol|promo|horario|cerrad|zona/i;
+// «agua de horchata» / «agua fresca de horchata» es la Horchata del menú: la palabra de la bebida no decide.
+const PALABRA_GENERICA_DE_BEBIDA = new Set(["agua", "fresca", "bebida"]);
+
+/** La oración de `texto` que niega («no encuentro / no tenemos / no hay … X») algo que el cliente nombró en la sesión, y lo negado; o null. Pura. */
+export function negacionDeProductoNombrado(texto: string, messages: readonly MensajeHilo[]): { oracion: string; producto: string } | null {
+  const oraciones = String(texto ?? "").match(/[^.!?]+[.!?]*/g) ?? [];
+  const delCliente = new Set(textosDelCliente(messages).flatMap(palabrasDeProducto).map(raizDePalabra));
+  for (const cruda of oraciones) {
+    if (/[¿?]/.test(cruda) || NEGACION_CON_REGLA.test(cruda)) continue;
+    const m = NEGACION_DE_PRODUCTO.exec(cruda);
+    if (!m) continue;
+    const producto = (m[1] ?? "").replace(COLA_DE_NEGACION, "").trim();
+    if (!producto || NO_ES_PRODUCTO.test(producto) || ES_DIRECCION.test(producto)) continue;
+    const palabras = palabrasDeProducto(producto).map(raizDePalabra);
+    if (palabras.length === 0 || !palabras.some((w) => delCliente.has(w))) continue;
+    return { oracion: cruda.trim(), producto };
+  }
+  return null;
+}
+
+/** Los productos (`name` + `price`) que devolvieron las herramientas del hilo: la lista sola de buscar_producto, `{ productos }` o `{ resultados: [{ productos }] }`. Pura. */
+export function productosDevueltosPorHerramientas(messages: readonly MensajeHilo[]): { name: string }[] {
+  const salida: { name: string }[] = [];
+  const deLista = (lista: unknown) => {
+    if (!Array.isArray(lista)) return;
+    for (const p of lista) {
+      const o = p as { name?: unknown; price?: unknown } | null;
+      if (o && typeof o === "object" && typeof o.name === "string" && o.name.trim() !== "" && typeof o.price === "number") salida.push({ name: o.name });
+    }
+  };
+  for (const m of messages) {
+    if (m?.role !== "tool" || typeof m.content !== "string") continue;
+    let json: unknown;
+    try {
+      json = JSON.parse(m.content);
+    } catch {
+      continue;
+    }
+    deLista(json);
+    const o = json as { productos?: unknown; resultados?: unknown } | null;
+    if (o && typeof o === "object" && !Array.isArray(o)) {
+      deLista(o.productos);
+      if (Array.isArray(o.resultados)) for (const r of o.resultados) deLista((r as { productos?: unknown } | null)?.productos);
+    }
+  }
+  return salida;
+}
+
+/**
+ * El producto disponible que desmiente la negación de `dicho`: uno cuyo NOMBRE trae todas las palabras de lo negado (sin plural; «agua de horchata» ~ «Horchata»).
+ * Una variante que el menú no tiene («horchata de litro», «pastor por kilo y medio») no casa: esa negación puede ser cierta y se deja. Pura.
+ */
+export function productoQueDesmienteLaNegacion(dicho: string, disponibles: readonly { readonly name: string }[]): string | null {
+  const todas = palabrasDeProducto(dicho).map(raizDePalabra);
+  const propias = todas.filter((w) => !PALABRA_GENERICA_DE_BEBIDA.has(w));
+  if (propias.length === 0) return null;
+  for (const p of disponibles) {
+    const nombre = new Set(palabrasDeProducto(p.name).map(raizDePalabra));
+    if (propias.every((w) => nombre.has(w))) return p.name;
+  }
+  return null;
+}
+
+/** La respuesta con la negación cambiada por «Sí tenemos X en el menú.» (X = el nombre del menú). Pura. */
+export function corregirNegacionDeProducto(texto: string, negacion: { readonly oracion: string }, nombreEnMenu: string): string {
+  return texto.replace(negacion.oracion, `Sí tenemos ${nombreEnMenu} en el menú.`);
 }
 
 
@@ -889,6 +981,21 @@ export function guardiaTextoFinal(
     return { texto: resto || sustituto, reemplazado: true, motivo: "afirma_pedido_registrado_sin_pedido", alertar: false };
   }
   return { texto: actual, reemplazado: actual !== original, motivo, alertar: veraz.alertar };
+}
+
+// ── POLÍTICAS v2 «Post-venta»: primero una disculpa ─────────────────────────────────────────────────────────────────────────────────────────────
+// El modelo pasa la queja a la sucursal y a veces contesta solo «ya avisé a la sucursal…». Si el turno escaló por queja, demora o reposición y la respuesta no trae
+// ninguna disculpa, el servidor la antepone (una frase; no promete nada).
+const MOTIVOS_CON_DISCULPA: ReadonlySet<string> = new Set(["queja", "tiempos_entrega", "reposicion_descuento"]);
+const YA_SE_DISCULPA = /disculp|lament|perd[oó]n|\b(?:lo|la|le)\s+sient[oa]\b|\bsentimos\b|\bqu[eé] pena\b|\bapolog|\bsorry\b/i;
+export const DISCULPA_POR_QUEJA = "Lamento mucho lo ocurrido.";
+export const DISCULPA_POR_QUEJA_EN = "I'm very sorry about this.";
+
+/** La respuesta del turno con una disculpa al inicio si el turno escaló una queja / demora / reposición y el texto no se disculpa. Pura. */
+export function conDisculpaPorQueja(respuesta: string, motivoEscalacion: string | null | undefined, enIngles = false): string {
+  const texto = String(respuesta ?? "");
+  if (texto.trim() === "" || !motivoEscalacion || !MOTIVOS_CON_DISCULPA.has(motivoEscalacion) || YA_SE_DISCULPA.test(texto)) return texto;
+  return `${enIngles ? DISCULPA_POR_QUEJA_EN : DISCULPA_POR_QUEJA} ${texto}`;
 }
 
 // ── Default del dueño (7-nov): «¿algo más?» UNA sola vez por pedido ─────────────────────────────────────────────────────────────────────────────

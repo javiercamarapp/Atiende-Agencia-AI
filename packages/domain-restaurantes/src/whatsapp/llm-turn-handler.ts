@@ -37,13 +37,14 @@ import type { AutopilotoTurnoHooks } from "./autopiloto-turno.ts";
 import type { AgregadosHook } from "../agregados/tipos.ts";
 import { asistentePidioConfirmarResumen, bloqueCotizacionVigente, QUOTE_TTL_MS, resumenMostradoEnHistorial } from "../agent-tools/order-flow.ts";
 import { cierreMaquinaActiva, clasificarRespuestaCierre, componerRespuestaConResumen, corregirHoraDeRecogidaEnRespuesta, datosDeCierreDeContexto, estadoDeCierre, pagoConVistoBuenoAlResumen, type DatosDeCierre } from "../agent-tools/cierre-maquina.ts";
-import { MENSAJE_PEDIDO_GRANDE_PENDIENTE, executeAgentToolSafely, toolDefinitionsForChannel } from "../agent-tools/registry.ts";
+import { INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO, MARCA_AVISO_DEL_SERVIDOR, MENSAJE_PEDIDO_GRANDE_PENDIENTE, executeAgentToolSafely, toolDefinitionsForChannel } from "../agent-tools/registry.ts";
+import { armarBloquePedidoParaAviso } from "../aviso-pedido-gerente.ts";
 import type { AgentToolOutcome } from "../agent-tools/registry.ts";
 import { planCierreDeterminista } from "../agent-tools/cierre-determinista.ts";
 import { loteAdmiteResumenSinVuelta, type LlamadaDelLote } from "./cerebro-v2/resumen-sin-vuelta.ts";
-import { bloqueCantidadNoMultiplo, bloqueGringasYMestizasComoOrdenes, bloqueProductoNoManejado } from "../unidades-pm.ts";
+import { aclararUnaOrdenNoSonN, bloqueCantidadNoMultiplo, bloqueGringasYMestizasComoOrdenes, bloquePlatillosComoOrdenes, bloqueProductoNoManejado, bloqueUnaOrdenNoSonN, objecionUnaNoN } from "../unidades-pm.ts";
 import { bloquePedidoPendienteTrasFalla } from "./falla-pendiente.ts";
-import { CONTADOR_AGENTE_UMBRAL, COPY_ESCALACION_CONTADOR, contarAgente, pareceSoloNombre, pideRepetir } from "./contadores-agente.ts";
+import { CONTADOR_AGENTE_UMBRAL, COPY_ESCALACION_CONTADOR, contarAgente, intentoDeColoniaDelCliente, pareceSoloNombre, pideRepetir } from "./contadores-agente.ts";
 import { bloqueDatosYaConsultados } from "./datos-ya-consultados.ts";
 import { BLOQUE_CONTEXTO_PRECARGADO, BLOQUE_CONTEXTO_PRECARGADO_V2, PRECARGA_V2_TOPE_MS, coloniaDelMensaje, firmaDeLecturaPrecargable, intercambioPrecargado, mensajeParaPrecargaV2, mensajeSinColonia, precargarBusquedas, resultadoClientePrecargado } from "./contexto-precargado.ts";
 import type { ConversationMessage, RestaurantesRepository } from "../repository.ts";
@@ -58,14 +59,14 @@ import { latestDeliveryPin, latestSharedLocation } from "./location.ts";
 import { evaluarPedidoGrande, pesoTotalKg, resumenPedidoGrande, umbralesPedidoGrande } from "../pedido-grande.ts";
 import { confirmacionDePedido } from "./confirmacion-pedido.ts";
 import { normalizarFormatoWhatsApp } from "./formato-whatsapp.ts";
-import { afirmaCambioRegistrado, afirmaPedidoProgramado, afirmaPedidoRegistrado, normalizarParaClasificar, CAMBIO_AVISADO_SIN_REGISTRAR, CAMBIO_SIN_REGISTRAR_OFRECE_AVISO, corregirPromesaDeHorarioNocturno, porcentajePropinaDichoPorElCliente, afirmaHaberAvisado, afirmaSoloRegistroDePedido, branchAlreadyKnown, classifyHighRiskIntent, classifyHighRiskIntentInMessages, contextoDeCliente, esperaDetalleDeQueja, noEsDetalleDeQueja, QUEJA_DETALLE_RECIBIDO, QUEJA_PREGUNTA_DETALLE, quejaTraeDetalle, respuestaDeQuejaConDetalle, enforcePendingQuestion, enforceQuotedTotal, knownAmountsOfQuote, quitarAfirmacionDeAviso, quitarAfirmacionDePedidoRegistrado, quitarCortesiaNoRespaldada, quitarPromesaDeDinero, reemplazarFugaDePrompt, contieneFugaDePrompt, RESPUESTA_SIN_FUGA } from "./guards.ts";
+import { afirmaCambioRegistrado, afirmaPedidoProgramado, afirmaPedidoRegistrado, normalizarParaClasificar, CAMBIO_AVISADO_SIN_REGISTRAR, CAMBIO_SIN_REGISTRAR_OFRECE_AVISO, corregirPromesaDeHorarioNocturno, porcentajePropinaDichoPorElCliente, afirmaHaberAvisado, afirmaSoloRegistroDePedido, branchAlreadyKnown, classifyHighRiskIntent, classifyHighRiskIntentInMessages, contextoDeCliente, esperaDetalleDeQueja, noEsDetalleDeQueja, QUEJA_DETALLE_RECIBIDO, QUEJA_PREGUNTA_DETALLE, quejaTraeDetalle, respuestaDeQuejaConDetalle, enforcePendingQuestion, enforceQuotedTotal, knownAmountsOfQuote, quitarAfirmacionDeAviso, quitarAfirmacionDePedidoRegistrado, quitarCortesiaNoRespaldada, quitarPromesaDeDinero, reemplazarFugaDePrompt, contieneFugaDePrompt, RESPUESTA_SIN_FUGA, esNegativaGenericaDelModelo, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN } from "./guards.ts";
 import { COPY_LLAMADA_NO_RECIBIDA, COPY_LLAMADA_REPETIDA, COPY_SI_REPETIDO_SIN_REGISTRAR, MARCA_SI_SIN_REGISTRAR, esAvisoDeLlamada } from "./prompt-pm-paquete-c.ts";
 import { decidirAntesDelModelo, respuestaFinalV2 } from "./cerebro-v2/antes-del-modelo.ts";
 import { enforcePromoPolicy, stripUnpromptedTip } from "./cerebro-v2/politicas-pm.ts";
 import { PM_POLICY_RULES_V2, adaptarPromptPmV2 } from "./cerebro-v2/prompt-v2.ts";
 import { cambioSoloDeFormaDePago } from "./cerebro-v2/pago.ts";
 import { normalizePhone } from "../phone.ts";
-import { consultasDeMenuParaPromesa, corregirPromesaSinBuscar, crearFallidoTrasHerramienta, guardiaTextoFinal, MOTIVO_PEDIDO_NO_REGISTRADO, promesaDeProductoSinBuscar, quitarAlgoMasRepetido, siguienteCrearFallido, type CrearPedidoFallido } from "./cerebro-v2/texto-final.ts";
+import { conDisculpaPorQueja, consultasDeMenuParaPromesa, corregirNegacionDeProducto, corregirPromesaSinBuscar, crearFallidoTrasHerramienta, guardiaTextoFinal, MOTIVO_PEDIDO_NO_REGISTRADO, negacionDeProductoNombrado, productoQueDesmienteLaNegacion, productosDevueltosPorHerramientas, promesaDeProductoSinBuscar, quitarAlgoMasRepetido, siguienteCrearFallido, type CrearPedidoFallido } from "./cerebro-v2/texto-final.ts";
 import { alergiasSemanticasDelTurno, esTextoEnIngles } from "./cerebro-v2/salud.ts";
 import { clasificadorAlergiaPorGateway, clasificadorApartePorGateway } from "./cerebro-v2/clasificadores-gateway.ts";
 import { herramientaParaElHilo, hiloDelSuelto } from "./cerebro-v2/hilo-herramientas.ts";
@@ -603,6 +604,8 @@ export const HEDGE_CEREBRO_V2_MS = 4_000;
 export const PISO_TOPE_LLAMADA_LLM_MS = 500;
 /** PM-R21: tope duro de vueltas con hedging por turno (cada una duplica la llamada al modelo; el costo del perdedor se liquida al estimado). */
 export const HEDGES_MAX_POR_TURNO = 2;
+/** Ataque 1 (ATQ1-03): presupuesto minimo del turno para repetir contra el modelo alterno una llamada que devolvio la negativa generica (~mediana de una llamada, 3.4 s). */
+export const NEGATIVA_LLM_REINTENTO_MIN_MS = 4_000;
 /**
  * PM-R19: respaldo de PROVEEDOR cuando la llamada al modelo agota su tope de tiempo. El tope por llamada era TODO el presupuesto restante del turno
  * (`completarConTope(deadline)`): al vencer no quedaba tiempo para nada y el cliente recibia "problema tecnico" (`tope_llamada` fue el 100 % de los errores de
@@ -721,6 +724,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
     precargado: { cliente: boolean; productos: number; sucursal?: boolean } | null;
     /** Cerebro v2: el resumen de cotizar_pedido salio del servidor sin otra llamada al modelo (ver `resumenSinVuelta`). */
     resumenDelServidor: boolean;
+    /** Ataque 1 (ATQ1-03): negativa generica del modelo que el servidor sustituyo (ver `EventoTurnoWhatsApp.negativaLlm`); null = no hubo. */
+    negativaLlm: "reintento" | "texto_fijo" | null;
   }
 
   async function ejecutarTurno(
@@ -819,7 +824,12 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         const base = enforceQuotedTotal(enforceBistecPackNotice(lastQuoteRespaldaCortesia === false ? quitarCortesiaNoRespaldada(reply) : reply, working), lastQuoteTotal, lastQuoteAmounts);
         const conHorario = perfil === "taqueria_pm" ? corregirPromesaDeHorarioNocturno(base, horaLocalDelTurno) : base;
         // Cerebro v2 (politicas del 31-oct del suelto): sin propina no preguntada y sin promociones ofrecidas a domicilio o sin que el cliente pregunte.
-        return cerebroV2 && perfil === "taqueria_pm" ? quitarAlgoMasRepetido(enforcePromoPolicy(stripUnpromptedTip(conHorario, messages), messages), messages) : conHorario;
+        if (!cerebroV2 || perfil !== "taqueria_pm") return conHorario;
+        // «Solo 1, no 3»: si el modelo ofrece quitar el platillo en vez de aclarar que es una sola orden, la frase se corrige (la regla del turno sola no bastó en la medición).
+        const sinResponder = mensajesSinResponder(messages);
+        const objecion = objecionUnaNoN(sinResponder.map((m) => m.content).join("\n"), messages.slice(0, messages.length - sinResponder.length).reverse().find((m) => m.role === "assistant")?.content);
+        const aclarado = objecion === null ? conHorario : aclararUnaOrdenNoSonN(conHorario, objecion);
+        return quitarAlgoMasRepetido(enforcePromoPolicy(stripUnpromptedTip(aclarado, messages), messages), messages);
       };
       /** Zona horaria de la SUCURSAL del pedido (la misma que usa el servidor para validar la hora de recogida); si no se puede leer, la del agente. */
       const zonaDeLaSucursal = async (propertyIdDelPedido: string | null | undefined, branchSlug: unknown): Promise<string> => {
@@ -1077,7 +1087,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       // R19 (G4 / T7-012): «4 tacos de bistec» / «3 gringas» no son ordenes exactas; el servidor le fija al modelo que explique y ofrezca las opciones con precio. Solo los mensajes sin responder.
       // C3 PED-13: con cerebro v2 cada gringa/mestiza contada es una ORDEN (no una pieza que «no se vende suelta»): sale de esta regla y la dice su propio bloque.
       const cantidadNoMultiploBloque = perfil === "taqueria_pm" && !preview
-        ? [bloqueCantidadNoMultiplo(mensajesSinResponder(messages).map((m) => m.content), cerebroV2 ? { gringasYMestizasPorOrden: true } : {}), cerebroV2 ? bloqueGringasYMestizasComoOrdenes(mensajesSinResponder(messages).map((m) => m.content)) : ""].filter((b) => b !== "").join("\n\n")
+        ? [bloqueCantidadNoMultiplo(mensajesSinResponder(messages).map((m) => m.content), cerebroV2 ? { gringasYMestizasPorOrden: true } : {}), cerebroV2 ? bloqueGringasYMestizasComoOrdenes(mensajesSinResponder(messages).map((m) => m.content)) : "", cerebroV2 ? bloquePlatillosComoOrdenes(mensajesSinResponder(messages).map((m) => m.content)) : "", cerebroV2 ? bloqueUnaOrdenNoSonN(mensajesSinResponder(messages).map((m) => m.content).join("\n"), messages.slice(0, messages.length - mensajesSinResponder(messages).length).reverse().find((m) => m.role === "assistant")?.content) : ""].filter((b) => b !== "").join("\n\n")
         : "";
       // R11 A (bandera apagada por omision): contexto precargado + llamadas en lote. Solo PM, nunca en preview.
       // Cerebro v2 (decision B): encendida siempre, con la sucursal de la colonia nombrada y el memo de lecturas (ver contexto-precargado.ts: por que la R11 A no quito vueltas en C3).
@@ -1281,7 +1291,11 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       if (precargaActiva && llamadasDeterministas === null) {
         const precargados: Array<{ tool: string; args: Record<string, unknown>; result: unknown; latenciaMs: number }> = [];
         const clientePrecargado = resultadoClientePrecargado(customer);
-        if (clientePrecargado) precargados.push({ tool: "buscar_cliente", args: {}, result: clientePrecargado, latenciaMs: 0 });
+        if (clientePrecargado) {
+          // Cerebro v2: el resultado precargado lleva los mismos datos registrados del pedido reciente que da buscar_cliente (total, pago, entrega, productos).
+          const registrado = cerebroV2 && !customer.isNew && customer.pedidoReciente ? await armarBloquePedidoParaAviso(repo, organizationId, phone) : null;
+          precargados.push({ tool: "buscar_cliente", args: {}, result: registrado ? { ...clientePrecargado, pedido_reciente_registrado: registrado, instruccion_pedido_reciente: INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO } : clientePrecargado, latenciaMs: 0 });
+        }
         let productosPrecargados = 0;
         let sucursalPrecargada = false;
         const textoDelCliente = pendientes.at(-1)?.content;
@@ -1360,6 +1374,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       // Cerebro v2 (decision B): texto que el servidor ya tiene listo para el cliente (el resumen canonico de cotizar_pedido con todos los datos); la vuelta siguiente lo
       // usa en lugar de llamar al modelo y pasa por las mismas guardas del texto final.
       let textoDelServidor: string | null = null;
+      // Ataque 1 (ATQ1-03): una sola repeticion por turno contra el modelo alterno cuando el modelo devuelve su negativa generica.
+      let negativaReintentada = false;
       for (let turn = 0; turn < maxToolUseTurns; turn++) {
         const eraTextoDelServidor = textoDelServidor !== null;
         // Con llamadas deterministas ya preparadas (el intento real fallo por tope/proveedor), la causa real queda en la telemetria: no se pisa con la del reloj.
@@ -1376,8 +1392,22 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         if (!eraTextoDelServidor) tele.vueltas += 1;
         if (!tele.rolesUsados.includes(role)) tele.rolesUsados.push(role);
 
-        let completion: { text: string; toolCalls?: LlmToolCall[]; model?: string; providerId?: string };
+        let completion: { text: string; toolCalls?: LlmToolCall[]; model?: string; providerId?: string; refusal?: boolean; finishReason?: string };
         const eraCierreDeterminista = llamadasDeterministas !== null;
+        const runId = randomUUID();
+        const esRolPorDefecto = role === options.defaultRole;
+        const llamarAlModelo = (modelo: string | undefined) => (signal: AbortSignal) => gateway.complete({
+          tenantId: organizationId,
+          runId,
+          lane: "interactive",
+          role,
+          // El modelo elegido solo aplica al rol por defecto: el reintento tras un fallo real de `crear_pedido` (rol escalado) sigue siendo el de la plataforma.
+          ...(modelo ? { preferredModel: modelo } : {}),
+          // Cerebro v2: solo escalones con retencion cero (escalera ZDR del rol); sin ella la llamada falla cerrada.
+          ...(cerebroV2 ? { zdrEstricto: true } : {}),
+          request: { system: systemFinal, messages: working, tools: [...TOOLS], temperature: ajustes && esRolPorDefecto ? ajustes.temperatura : 0, signal },
+        });
+        const modeloElegido = ajustes?.modelo && esRolPorDefecto ? ajustes.modelo : undefined;
         if (textoDelServidor !== null) {
           completion = { text: textoDelServidor, toolCalls: [] };
           textoDelServidor = null;
@@ -1386,20 +1416,6 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
           completion = { text: "", toolCalls: llamadasDeterministas };
           llamadasDeterministas = null;
         } else try {
-          const runId = randomUUID();
-          const esRolPorDefecto = role === options.defaultRole;
-          const llamarAlModelo = (modelo: string | undefined) => (signal: AbortSignal) => gateway.complete({
-            tenantId: organizationId,
-            runId,
-            lane: "interactive",
-            role,
-            // El modelo elegido solo aplica al rol por defecto: el reintento tras un fallo real de `crear_pedido` (rol escalado) sigue siendo el de la plataforma.
-            ...(modelo ? { preferredModel: modelo } : {}),
-            // Cerebro v2: solo escalones con retencion cero (escalera ZDR del rol); sin ella la llamada falla cerrada.
-            ...(cerebroV2 ? { zdrEstricto: true } : {}),
-            request: { system: systemFinal, messages: working, tools: [...TOOLS], temperature: ajustes && esRolPorDefecto ? ajustes.temperatura : 0, signal },
-          });
-          const modeloElegido = ajustes?.modelo && esRolPorDefecto ? ajustes.modelo : undefined;
           // PM-R19: con presupuesto de sobra el primer intento tiene un tope menor y, si lo agota, se repite UNA vez la MISMA peticion contra el modelo alterno de la escalera
           // aprobada. Seguro: la llamada al modelo no tiene efectos laterales y las herramientas corren ENTRE llamadas (abajo), nunca dentro; el respaldo no las repite
           // (`crear_pedido` corre una sola vez y sigue siendo idempotente por el estado del flujo). Solo el rol por defecto: la escalera del rol escalado es otra.
@@ -1485,6 +1501,33 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
           continue;
         }
 
+        // Ataque 1 (ATQ1-03): «I'm sorry, but I cannot assist with that request.» llego literal al cliente. La negativa generica del modelo o del filtro del proveedor (marca
+        // `refusal`, o la frase enlatada en ingles, sin herramientas) no es una respuesta: se repite UNA vez la MISMA peticion contra el modelo alterno de la escalera aprobada
+        // (misma seguridad que el respaldo de R19: la llamada al modelo no tiene efectos laterales y las herramientas corren despues) y el resto del turno sigue con el. Si el
+        // alterno tampoco sirve, falla, o ya no queda tiempo, el cliente lee un texto fijo de usted que deja su pedido como esta; las guardas del texto final corren igual.
+        if (!eraCierreDeterminista && !eraTextoDelServidor && esNegativaGenericaDelModelo(completion)) {
+          tele.modeloRespondioLlm = idModeloDeListaCerrada(completion.model, completion.providerId);
+          let sustituta: typeof completion | null = null;
+          if (esRolPorDefecto && !negativaReintentada && deadline - Date.now() >= NEGATIVA_LLM_REINTENTO_MIN_MS) {
+            negativaReintentada = true;
+            const alterno = modeloAlternoParaTope(modeloRespaldo ?? modeloElegido ?? MODELO_PREDETERMINADO_ID);
+            const inicioReintento = Date.now();
+            let resultadoReintento: "ok" | "tope" | "error" = "ok";
+            let errorReintento: unknown;
+            try {
+              const otra: typeof completion = await completarConTope(deadline, llamarAlModelo(alterno));
+              if (!esNegativaGenericaDelModelo(otra)) sustituta = otra;
+            } catch (errReintento) {
+              resultadoReintento = errReintento instanceof TopeLlamadaLlmError ? "tope" : "error";
+              errorReintento = errReintento;
+            }
+            if (tele.llamadasLlm.length < 12) tele.llamadasLlm.push({ pata: "respaldo_secuencial", resultado: resultadoReintento, ms: Math.max(0, Math.round(Date.now() - inicioReintento)), modelo: idModeloDeListaCerrada(alterno), ...(resultadoReintento === "error" ? { causa: clasificarCausaError(errorReintento) } : {}) });
+            if (sustituta) modeloRespaldo = alterno;
+          }
+          tele.negativaLlm = sustituta ? "reintento" : "texto_fijo";
+          completion = sustituta ?? { text: esTextoEnIngles(pendientes.map((m) => m.content)) ? RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN : RESPUESTA_TRAS_NEGATIVA_DEL_MODELO, toolCalls: [] };
+          if (sustituta) tele.modeloRespondioLlm = idModeloDeListaCerrada(sustituta.model, sustituta.providerId);
+        } else
         // Las llamadas del cierre determinista las arma el servidor: ningun modelo respondio, la telemetria de modelo conserva lo del intento real.
         if (!eraCierreDeterminista && !eraTextoDelServidor) tele.modeloRespondioLlm = idModeloDeListaCerrada(completion.model, completion.providerId);
         const toolCalls = completion.toolCalls ?? [];
@@ -1529,12 +1572,12 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             const ultimo = [...messages].reverse().find((m) => m.role === "user");
             const aviso = await executeAgentToolSafely(
               repo,
-              { organizationId, channel: "whatsapp", phone, lockedPropertyId: activeEntryBranch?.propertyId ?? null, entryPropertyId: activeEntryBranch?.propertyId ?? null, sourceEventId: messageId ?? null, ...(motivoAvisoHonesto === "pedido_grande" ? { pedidoGrandeDelServidor: true } : {}), ...modoCtx },
+              { organizationId, channel: "whatsapp", phone, lockedPropertyId: activeEntryBranch?.propertyId ?? null, entryPropertyId: activeEntryBranch?.propertyId ?? null, sourceEventId: messageId ?? null, ...(motivoAvisoHonesto === "pedido_grande" ? { pedidoGrandeDelServidor: true } : {}), ...(cerebroV2 ? { cerebroV2: true, avisoDelServidor: true } : {}), ...modoCtx },
               "escalar_a_humano",
               {
                 customer_name: nombre,
                 motivo: motivoAvisoHonesto,
-                resumen: `${motivoAvisoHonesto === "pedido_grande" ? `Pedido grande cotizado por $${lastQuoteTotal}: requiere confirmacion de la sucursal. ` : ""}El asistente le dijo al cliente que avisaria al equipo; se deja el aviso para que alguien lo revise. Ultimo mensaje del cliente: ${(ultimo?.content ?? "").slice(0, 400)}`,
+                resumen: `${motivoAvisoHonesto === "pedido_grande" ? `Pedido grande cotizado por $${lastQuoteTotal}: requiere confirmacion de la sucursal. ` : ""}${MARCA_AVISO_DEL_SERVIDOR}; se deja el aviso para que alguien lo revise. Ultimo mensaje del cliente: ${(ultimo?.content ?? "").slice(0, 400)}`,
               },
             );
             if (isToolErrorResult(aviso.result)) respuesta = quitarAfirmacionDeAviso(respuesta);
@@ -1615,6 +1658,21 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
               }
               respuesta = corregirPromesaSinBuscar(respuesta, hiloV2, enElMenu) ?? respuesta;
             }
+            // Lo inverso (ataque 1, ATQ1-05): «No encuentro horchata…» de algo que el cliente nombro y que una herramienta del turno devolvio o que esta disponible en el
+            // catalogo de la sucursal del turno. La negacion pasa a «Sí tenemos X en el menú.»; una variante que el menu no tiene, o un menu que no se pudo leer, no se toca.
+            const negacion = negacionDeProductoNombrado(respuesta, hiloV2);
+            if (negacion) {
+              let nombreEnMenu = productoQueDesmienteLaNegacion(negacion.producto, productosDevueltosPorHerramientas(hiloV2));
+              if (nombreEnMenu === null && propertyId) {
+                try {
+                  const catalogo = (await repo.listAvailableProductsForBranch(propertyId)).map((p) => ({ id: p.id, name: p.name, category: p.categoryName ?? null, description: p.description ?? null, price: Number(p.price), searchKeywords: p.searchKeywords ?? null }));
+                  nombreEnMenu = productoQueDesmienteLaNegacion(negacion.producto, consultasDeMenuParaPromesa(negacion.producto).flatMap((q) => buscarEnCatalogo(q, catalogo, { conExtras: false })));
+                } catch {
+                  nombreEnMenu = null;
+                }
+              }
+              if (nombreEnMenu !== null) respuesta = corregirNegacionDeProducto(respuesta, negacion, nombreEnMenu);
+            }
           }
           // Cerebro v2: guardia del texto final del suelto (whatsapp-agent-core.ts ~7737-7787) en su orden: error del sistema al crear sin pedido -> texto del servidor y aviso
           // operativo:pedido_no_registrado; pedido por aprobar dado por confirmado/en camino -> acuse + PEDIDO_POR_APROBAR_REPLY; pedido creado y «no se pudo» -> confirmacion.
@@ -1634,6 +1692,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
               enIngles: esTextoEnIngles(pendientes.map((m) => m.content)),
             });
             if (guardia.reemplazado) respuesta = guardia.texto;
+            // POLÍTICAS v2 «Post-venta»: si el turno pasó una queja / demora / reposición a la sucursal, la respuesta empieza con una disculpa.
+            respuesta = conDisculpaPorQueja(respuesta, escalarMotivo, esTextoEnIngles(pendientes.map((m) => m.content)));
             if (guardia.alertar && !preview) {
               // Con SAVEPOINT (executeAgentToolSafely): si el aviso no se puede dejar, la respuesta al cliente sigue (como el try/catch del suelto).
               await executeAgentToolSafely(
@@ -1860,8 +1920,13 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             const estado = (result as { estado?: unknown } | null)?.estado;
             // Cerebro v2 (C4 ROB-04): si lo que el cliente acaba de escribir es solo su nombre, no fue un intento de dar la colonia: no cuenta.
             const pidioNombre = /\bnombre\b/i.test(String(hiloPrevioV2.filter((m) => m.role === "assistant").slice(-1)[0]?.content ?? ""));
-            const soloNombre = cerebroV2 && pidioNombre && pareceSoloNombre(pendientes.map((m) => m.content).join(" "));
-            if (estado === "no_reconocida" && !soloNombre) {
+            const textoPendiente = pendientes.map((m) => m.content).join(" ");
+            const soloNombre = cerebroV2 && pidioNombre && pareceSoloNombre(textoPendiente);
+            // Cerebro v2: el contador cuenta intentos del CLIENTE. Una búsqueda por colonia que el cliente no escribió en este turno (vacía, o el modelo buscó antes de
+            // que el cliente diera su dirección) no es un intento fallido de él; con coordenadas (pin compartido o del modelo) se cuenta como siempre.
+            const conCoordenadas = sharedLocation != null || (typeof input.lat === "number" && typeof input.lng === "number" && !(input.lat === 0 && input.lng === 0));
+            const sinIntentoDelCliente = cerebroV2 && !conCoordenadas && !intentoDeColoniaDelCliente(input.colonia, textoPendiente);
+            if (estado === "no_reconocida" && !soloNombre && !sinIntentoDelCliente) {
               const n = (await contar(repo, organizationId, phone, "colonia_no_reconocida", "incrementar")) ?? (coloniaFallosEnTurno += 1);
               if (n >= CONTADOR_AGENTE_UMBRAL) return escalarPorContador("zona_no_reconocida", `La colonia no se reconoció ${CONTADOR_AGENTE_UMBRAL} veces seguidas. Último mensaje: ${(mensajesSinResponder(messages).slice(-1)[0]?.content ?? "").slice(0, 300)}`);
             } else if (estado === "asignada" || estado === "fuera_de_zona") {
@@ -1933,7 +1998,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
     async handleInboundMessage(entrada) {
       const inicio = Date.now();
       const correlationId = randomUUID();
-      const tele: Telemetria = { vueltas: 0, rolesUsados: [], tools: [], resultado: "ok", causaError: null, cierreMaquina: cierreMaquinaActiva(), cierreCortado: false, reintentosLlm: 0, reintentoLlmRecuperado: false, modeloRespaldoLlm: null, modeloRespondioLlm: null, llamadasLlm: [], hedgeLlmLanzado: false, hedgesLlm: 0, hedgeLlmGanador: null, motivoEscalacion: null, motivoEscaladaDeRol: null, precargado: null, resumenDelServidor: false };
+      const tele: Telemetria = { vueltas: 0, rolesUsados: [], tools: [], resultado: "ok", causaError: null, cierreMaquina: cierreMaquinaActiva(), cierreCortado: false, reintentosLlm: 0, reintentoLlmRecuperado: false, modeloRespaldoLlm: null, modeloRespondioLlm: null, llamadasLlm: [], hedgeLlmLanzado: false, hedgesLlm: 0, hedgeLlmGanador: null, motivoEscalacion: null, motivoEscaladaDeRol: null, precargado: null, resumenDelServidor: false, negativaLlm: null };
       let salida: Salida | null = null;
       try {
         const turno = await ejecutarTurno(entrada, tele);
@@ -1979,6 +2044,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             motivoEscaladaDeRol: tele.motivoEscaladaDeRol,
             ...(tele.precargado ? { precargado: tele.precargado } : {}),
             ...(tele.resumenDelServidor ? { resumenDelServidor: true } : {}),
+            ...(tele.negativaLlm ? { negativaLlm: tele.negativaLlm } : {}),
             telefonoHash,
           });
         }

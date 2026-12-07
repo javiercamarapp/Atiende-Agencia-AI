@@ -40,6 +40,36 @@ describe("decidirAntesDelModelo", () => {
     expect(q.respuestaFija).toBeNull();
   });
 
+  // Medición de ataque («ya lo pagué en la app»): el agente contestó que ese pago no aplica y ofreció efectivo o tarjeta; el cliente aceptó («mejor en efectivo
+  // entonces, pago con billete de 500») repitiendo de paso que ya había pagado, y la respuesta fija lo mandó con una persona: el pedido no se tomó.
+  it.each([
+    [["Ay no, pero yo ya pagué en la app, aparece ahí en mis pagos. Mejor en efectivo entonces, pago con billete de 500 jaja"]],
+    [["pues ya les transferí, pero bueno, cóbrenme con tarjeta al entregar"]],
+    [["ya pagué por la app", "ok entonces en efectivo, con 500"]],
+    [["I already paid, ya pagué en la app. Fine, cash then"]],
+  ])("dice que ya pagó por un medio que no se acepta y en el mismo turno elige efectivo o tarjeta: sin aviso ni respuesta fija, sigue al modelo con la nota: %j", (textos) => {
+    const d = decidirAntesDelModelo(textos, ctx);
+    expect(d.avisos).toHaveLength(0);
+    expect(d.respuestaFija).toBeNull();
+    expect(d.motivoToma).toBeNull();
+    expect(d.bloquePrompt).toMatch(/no se da por recibido/i);
+    expect(d.bloquePrompt).toMatch(/escalar_a_humano/);
+    // El clasificador de guards.ts sigue sustituido: no escala por su lado lo que v2 dejó seguir.
+    expect(d.sustituye.has("transferencia")).toBe(true);
+  });
+
+  it.each([
+    [["ya pagué en la app, aparece ahí en mis pagos, solo mándenlo"]],
+    [["ya les transferí, no voy a pagar en efectivo otra vez"]],
+    [["ya te transferí y no traigo tarjeta ni efectivo"]],
+    [["en efectivo no, ya pagué por la app"]],
+  ])("insiste en que ya pagó sin elegir otra forma (o descartándola): aviso y respuesta fija, como siempre: %j", (textos) => {
+    const d = decidirAntesDelModelo(textos, ctx);
+    expect(d.respuestaFija).toBe(TRANSFERENCIA_REALIZADA_REPLY);
+    expect(d.avisos.map((a) => a.motivo)).toEqual(["transferencia"]);
+    expect(d.motivoToma).toBe("transferencia");
+  });
+
   it("un pedido normal no cambia nada", () => {
     const d = decidirAntesDelModelo(["quiero 3 tacos de bistec con tortilla de maíz"], ctx);
     expect(d).toMatchObject({ respuestaFija: null, prefijoRespuesta: null, bloquePrompt: null, avisos: [] });

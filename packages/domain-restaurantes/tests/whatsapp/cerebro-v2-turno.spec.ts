@@ -72,6 +72,29 @@ describe("cerebro v2 en el turno de WhatsApp", () => {
     expect(llamados).toHaveLength(0);
   });
 
+  it("PM con bandera: «ya pagué en la app… mejor en efectivo entonces» sigue con el modelo, sin aviso ni toma, y el modelo recibe la nota del pago previo", async () => {
+    const { repo, organizationId, gateway } = await montar({ pm: true });
+    const sistemas: string[] = [];
+    gateway.registerZdrLadder("default", [
+      new FakeLlmProvider({
+        id: "luna-zdr",
+        model: "openai/gpt-6-luna",
+        script: (req) => {
+          sistemas.push(JSON.stringify(req));
+          return { text: "Claro, lo dejamos en efectivo con $500. ¿Le confirmo su pedido?", model: "openai/gpt-6-luna", tokensIn: 1, tokensOut: 1, costUsd: 0 };
+        },
+      }),
+    ]);
+    const h = createLlmWhatsAppTurnHandler(repo, gateway, { defaultRole: "default", escalatedRole: "escalated", leerCerebroV2: async () => true });
+    const r = await turno(h, organizationId, "Ay no, pero yo ya pagué en la app, aparece ahí en mis pagos. Mejor en efectivo entonces, pago con billete de 500 jaja");
+    expect(r.reply).not.toBe(TRANSFERENCIA_REALIZADA_REPLY);
+    expect(r.reply).toMatch(/efectivo/);
+    expect((r as { escalacion?: unknown }).escalacion).toBeUndefined();
+    expect(repo.listCallbackRequests(organizationId)).toHaveLength(0);
+    expect(sistemas.length).toBeGreaterThan(0);
+    expect(sistemas.join("\n")).toMatch(/no se da por recibido/i);
+  });
+
   it("PM con bandera: emergencia de salud = respuesta fija y aviso; sin bandera sigue el clasificador de siempre", async () => {
     const { repo, organizationId, gateway, guion } = await montar({ pm: true });
     gateway.registerZdrLadder("default", [guion("luna-zdr", "openai/gpt-6-luna")]);

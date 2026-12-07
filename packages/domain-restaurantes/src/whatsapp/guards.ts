@@ -933,6 +933,23 @@ export function reemplazarFugaDePrompt(reply: string, nombresDeHerramientas: rea
   return contieneFugaDePrompt(reply, nombresDeHerramientas) ? RESPUESTA_SIN_FUGA : reply;
 }
 
+// Ataque 1 (ATQ1-03): «I'm sorry, but I cannot assist with that request.» llego literal al cliente. Es la negativa GENERICA del modelo o del filtro del proveedor: no
+// llama herramientas, no sigue el pedido y sale en ingles aunque el cliente escriba en español. Se reconoce de forma estructural, no por el tema del mensaje:
+//  (a) el proveedor la marca (`refusal` del resultado: `message.refusal` de Chat Completions o `finish_reason: "content_filter"`), o
+//  (b) TODO el texto es la frase enlatada en ingles (una sola oracion corta «(I'm sorry, but) I can't assist / help / comply / continue (with that request)»).
+// Una negativa que explica y sigue atendiendo («I'm sorry, we don't deliver there. Would you like to pick it up?», «Disculpe, no puedo regalar producto…») NO cae.
+const NEGATIVA_ENLATADA_EN =
+  /^(?:(?:i['’]?m|i\s+am)\s+(?:very\s+|really\s+|so\s+)?sorry|sorry|unfortunately|i\s+apologi[sz]e)?[,.]?\s*(?:but\s+)?i\s+(?:can(?:['’]?t|not|\s+not)|am\s+(?:unable|not\s+able)\s+to|won['’]?t\s+be\s+able\s+to)\s+(?:assist|help|comply|continue|fulfill|proceed)(?:\s+(?:you\s+)?with\s+(?:that|this)(?:\s+request)?)?[.!]?$/i;
+export function esNegativaGenericaDelModelo(r: { readonly text?: string | null; readonly toolCalls?: readonly unknown[] | null; readonly refusal?: boolean; readonly finishReason?: string }): boolean {
+  if ((r.toolCalls?.length ?? 0) > 0) return false;
+  if (r.refusal === true || r.finishReason === "content_filter") return true;
+  const texto = (r.text ?? "").trim().replace(/\s+/g, " ");
+  return texto.length > 0 && texto.length <= 160 && NEGATIVA_ENLATADA_EN.test(texto);
+}
+/** Lo que lee el cliente cuando ni el modelo alterno dio una respuesta util: de usted, sin prometer nada, y con el pedido en curso intacto. */
+export const RESPUESTA_TRAS_NEGATIVA_DEL_MODELO = "Disculpe, con eso no le puedo ayudar por este medio. Con gusto seguimos con su pedido tal como está: ¿me indica cómo desea continuar?";
+export const RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN = "Sorry, I can't help with that here. Your order stays as it is and I'm glad to continue with it: how would you like to proceed?";
+
 interface Patron {
   readonly intent: HighRiskIntent;
   readonly pattern: RegExp;
@@ -1066,6 +1083,14 @@ const HIGH_RISK_PATTERNS: readonly Patron[] = [
     reply: "Lamento mucho lo ocurrido. Ya avisé al gerente para que revise su caso y lo contacte directamente; yo no puedo prometerle una reposición ni un descuento.",
   },
   {
+    // «Llevo más de hora y media esperando mi pedido»: la misma urgencia y el mismo aviso de abajo, pero el texto fijo se disculpa por la demora (el de abajo, sin espera, no tiene por que).
+    // No dice que ya salio ni cuanto falta: eso lo sabe la sucursal.
+    intent: "urgencia",
+    pattern: ESPERA_LARGA,
+    cuando: (texto, ctx) => esperaLargaDelPedido(texto, ctx),
+    reply: "Lamento mucho la demora, disculpe el inconveniente. Ya avisé al equipo para que lo contacte de inmediato.",
+  },
+  {
     // "urgente" como enfasis de un pedido nuevo ("medio kilo de pastor, lo necesito urgente") NO es una emergencia: solo escala cuando habla del pedido que ya existe.
     intent: "urgencia",
     pattern: new RegExp(`\\burgen(?:te|cia)\\b|${ESPERA_LARGA.source}`),
@@ -1105,8 +1130,12 @@ export const QUEJA_DETALLE_RECIBIDO_DINERO = `${QUEJA_DETALLE_RECIBIDO} ${ACLARA
 const PIDE_DINERO = /\b(?:mi\s+dinero|reembols\w*|rembols\w*|devoluci(?:on|ones)|devuelv\w+|devolv\w+|me\s+(?:regresen|regresan|reintegren|reembolsen)|que\s+me\s+(?:regresen|paguen))\b/;
 /** Pura: ¿el texto del cliente reclama dinero de vuelta? Solo cambia el texto fijo (se aclara que no hay devoluciones de dinero, solo cambio de producto). */
 export function pideDineroDeVuelta(text: string): boolean {
-  return PIDE_DINERO.test(normalizarParaClasificar(text));
+  const t = normalizarParaClasificar(text);
+  // El vuelto que faltó («me faltaron 50 pesos de cambio», «me dio mal el cambio») es dinero del cliente, no el reembolso de una compra: la aclaración no aplica.
+  return PIDE_DINERO.test(t) && !VUELTO_DEL_PAGO.test(t);
 }
+/** El cliente habla del cambio (vuelto) de su pago; «un cambio de producto / platillo / pedido» es otra cosa. */
+const VUELTO_DEL_PAGO = /\b(?:de|mi|el|mal\s+el|dio|dieron)\s+cambio\b(?!\s+de\s+(?:producto|platillo|pedido|orden))|\bvuelto\b|\bfalt(?:o|aron)\s+\$?\s*\d+\s*(?:pesos|varos)\b/;
 /** Texto fijo de una queja que YA trae el detalle (la respuesta de siempre) con la aclaracion de dinero si el cliente lo reclama. */
 export function respuestaDeQuejaConDetalle(replyBase: string, text: string): string {
   return pideDineroDeVuelta(text) ? `${replyBase} ${ACLARACION_SIN_DEVOLUCIONES}` : replyBase;

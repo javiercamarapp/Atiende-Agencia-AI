@@ -55,6 +55,11 @@ export function detectArcoConfirmation(message: string): ArcoConfirmationIntent 
 // Mención de datos personales / privacidad: exigida para NO confundir "cancelar mi
 // pedido" o "actualizar mi dirección de entrega" con una solicitud ARCO.
 const PERSONAL_DATA_RE = /\b(datos personales|mis datos|mi informacion personal|informacion personal|mis datos personales|aviso de privacidad|privacidad|arco)\b/;
+/** Mención explícita de privacidad (más que el «mis datos» coloquial). */
+const PRIVACIDAD_EXPLICITA_RE = /\b(datos personales|informacion personal|aviso de privacidad|privacidad|arco)\b/;
+/** El cliente da o deja sus datos de contacto: «tomar / anotar / pasar / dar / dejar / mandar … mis datos». */
+const OFRECE_SUS_DATOS_RE =
+  /\b(?:tom(?:ar|en|e|a|o)|anot(?:ar|en|e|a|o)|apunt(?:ar|en|e|a|o)|pas(?:ar|o|e)|doy|dar|dare|dej(?:ar|o|e)|mand(?:ar|o|e)|envi(?:ar|o|e)|compart(?:ir|o)|registr(?:ar|en|e))(?:le|les|me|te|los|selos)?\s+(?:\w+\s+){0,2}?mis datos\b/;
 const THIRD_PARTY_RE =
   /\b(de|del) (mi|su|otro|otra|un|una|el|la) (esposa|esposo|pareja|mama|papa|madre|padre|hij[oa]|hermano|hermana|amig[oa]|cliente|paciente|vecin[oa]|persona|jefe|jefa|ex|novio|novia|senor|senora|familiar)\b|\bde (otra persona|alguien mas|un tercero|terceros)\b/;
 
@@ -109,6 +114,9 @@ export function detectArcoIntent(message: string): ArcoIntent | null {
   if (THIRD_PARTY_RE.test(normalized)) return { kind: "third_party" };
 
   const matched = RIGHT_PATTERNS.filter(({ re }) => re.test(normalized)).map(({ right }) => right);
+  // «¿Me pueden tomar mis datos y que me contacten?», «le paso mis datos para el pedido»: el cliente OFRECE sus datos de contacto. Sin un verbo de derecho y sin
+  // nombrar la privacidad / los datos personales / ARCO no es una solicitud: sigue al agente (antes contestaba el menú ARCO y cortaba la conversación).
+  if (matched.length === 0 && OFRECE_SUS_DATOS_RE.test(normalized) && !PRIVACIDAD_EXPLICITA_RE.test(normalized)) return null;
   // "acceso" es el verbo más genérico ("ver", "saber"): si coincide junto con otro
   // derecho, manda el otro ("quiero ver cómo borrar mis datos" -> cancelación).
   const specific = matched.filter((right) => right !== "acceso");

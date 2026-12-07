@@ -250,19 +250,29 @@ export interface GringaOMestizaPedida {
 }
 
 /** Pura: gringas y mestizas que el cliente pide contando platillos («dos gringas de costilla», «una mestiza de pastor»). Vacio si habla de piezas/tacos o dice «ordenes». */
-export function gringasYMestizasPedidas(texto: string): GringaOMestizaPedida[] {
+export function gringasYMestizasPedidas(texto: string, opciones: { readonly elipsis?: boolean } = {}): GringaOMestizaPedida[] {
   const t = sinAcentos(texto).toLowerCase();
   if (UNIDAD_EXPLICITA_GRINGA_MESTIZA.test(t)) return [];
   const out: GringaOMestizaPedida[] = [];
+  const agrega = (cantidad: number | undefined, producto: string): void => {
+    if (cantidad && !out.some((o) => o.producto === producto && o.cantidad === cantidad)) out.push({ cantidad, producto });
+  };
+  const numero = (n: string): number | undefined => (/^\d+$/.test(n) ? parseInt(n, 10) : NUMEROS[n]);
   for (const m of t.matchAll(GRINGA_O_MESTIZA_PEDIDA)) {
     if (CONTEXTO_QUE_NO_PIDE.test(prefijoDeLaClausula(t, m.index ?? 0))) continue;
-    const cantidad = /^\d+$/.test(m[1]!) ? parseInt(m[1]!, 10) : NUMEROS[m[1]!];
-    if (!cantidad) continue;
-    const producto = `${m[2]}${m[3] ? ` de ${m[3]}` : ""}`;
-    if (!out.some((o) => o.producto === producto && o.cantidad === cantidad)) out.push({ cantidad, producto });
+    if (!numero(m[1]!)) continue;
+    agrega(numero(m[1]!), `${m[2]}${m[3] ? ` de ${m[3]}` : ""}`);
+    // «2 mestizas de pastor y 1 de chuleta», «dos gringas de costilla, una de bistec»: lo que sigue con «N de <relleno>» es otro platillo de la MISMA familia.
+    if (!opciones.elipsis || !m[3]) continue;
+    let resto = t.slice((m.index ?? 0) + m[0].length);
+    for (let sigue = ELIPSIS_DE_RELLENO.exec(resto); sigue; sigue = ELIPSIS_DE_RELLENO.exec(resto)) {
+      agrega(numero(sigue[1]!), `${m[2]} de ${sigue[2]}`);
+      resto = resto.slice(sigue[0].length);
+    }
   }
   return out;
 }
+const ELIPSIS_DE_RELLENO = new RegExp(`^\\s*(?:,\\s*(?:y\\s+)?|y\\s+)(${NUM})\\s+de\\s+([a-z]+(?:[ -]chuc)?)\\b`);
 
 /** Bloque de sistema del turno (solo cerebro v2): cada gringa/mestiza contada es una orden; dice el requested_quantity. Vacio si el cliente no las conto. */
 export function bloqueGringasYMestizasComoOrdenes(mensajes: readonly string[]): string {
@@ -283,18 +293,165 @@ export function bloqueGringasYMestizasComoOrdenes(mensajes: readonly string[]): 
 
 /**
  * Pura (cerebro v2): si el ULTIMO mensaje del cliente cuenta `nombreProducto` (gringa o mestiza) por platillo, el requested_quantity correcto (N ordenes x 2 piezas); `null` si no aplica
- * (otro producto, piezas/tacos explicitos, o el cliente no lo conto en ese mensaje).
+ * (otro producto, piezas/tacos explicitos, o el cliente no lo conto en ese mensaje). `carrito`: los nombres de los productos del pedido que se cotiza.
  */
-export function piezasEsperadasDeGringaOMestiza(ultimoMensaje: string, nombreProducto: string): number | null {
-  const nombre = sinAcentos(nombreProducto).toLowerCase();
+export function piezasEsperadasDeGringaOMestiza(ultimoMensaje: string, nombreProducto: string, carrito: readonly string[] = []): number | null {
+  const plano = (s: string): string => sinAcentos(s).toLowerCase();
+  const nombre = plano(nombreProducto);
   const familia = /^gringa/.test(nombre) ? "gringa" : /^mestiza/.test(nombre) ? "mestiza" : null;
   if (!familia) return null;
   const relleno = nombre.replace(/^(?:gringa|mestiza)s?\s+(?:de\s+)?/, "").split(/[\s-]+/)[0] ?? "";
-  const pedidas = gringasYMestizasPedidas(ultimoMensaje).filter((p) => p.producto.startsWith(familia));
-  // Con varias de la misma familia se exige que el relleno coincida («2 gringas de costilla y 1 de pastor»); con una sola, basta la familia.
+  const pedidas = gringasYMestizasPedidas(ultimoMensaje, { elipsis: true }).filter((p) => p.producto.startsWith(familia));
+  // Con varias de la misma familia se exige que el relleno coincida («2 gringas de costilla y 1 de pastor»); con una sola, basta la familia…
   const casa = pedidas.filter((p) => relleno !== "" && p.producto.includes(relleno));
-  const elegida = casa.length === 1 ? casa[0] : pedidas.length === 1 ? pedidas[0] : undefined;
-  return elegida ? elegida.cantidad * PIEZAS_POR_ORDEN_GRINGA_MESTIZA : null;
+  if (casa.length === 1) return casa[0]!.cantidad * PIEZAS_POR_ORDEN_GRINGA_MESTIZA;
+  if (pedidas.length !== 1) return null;
+  // …salvo que la única contada nombre el relleno de OTRO renglón del pedido («2 mestizas de pastor» no habla de la Mestiza de Chuleta que ya estaba anotada).
+  const rellenoDicho = pedidas[0]!.producto.split(" de ")[1] ?? "";
+  const esDeOtroRenglon = rellenoDicho !== "" && carrito.some((otro) => plano(otro) !== nombre && plano(otro).startsWith(familia) && plano(otro).includes(rellenoDicho));
+  return esDeOtroRenglon ? null : pedidas[0]!.cantidad * PIEZAS_POR_ORDEN_GRINGA_MESTIZA;
+}
+
+// ── Cerebro v2: los demas platillos que el menu vende por orden («tres suizos de bistec», «una quesadilla de rajas», «un alambre suizo de costilla») ──────────────
+// El cliente los pide por platillo, igual que las gringas y mestizas. El agente preguntaba «¿se refiere a dos órdenes?» o decía «solo se venden en órdenes de 5, no puedo
+// anotar dos sueltos», y el cliente bajaba la cantidad o quitaba el platillo. Con cerebro v2: si la cantidad dicha NO puede ser piezas (no es multiplo de la orden), N
+// platillos son N ordenes, sin preguntar. Un multiplo exacto («5 suizos») sigue siendo ambiguo (regla R22 de abajo) y con tacos/piezas/«ordenes» explicitos no se supone nada.
+
+interface FamiliaPlatilloPorOrden {
+  /** Como lo nombra el cliente (regex sobre texto sin acentos y en minusculas). */
+  readonly patron: string;
+  readonly piezasPorOrden: number;
+  /** Como se llaman las piezas de la orden al decirsela al cliente. */
+  readonly pieza: string;
+}
+// Datos del menu vigente (la descripcion de cada producto: «Orden de 5 tacos», «Orden de 3 quesadillas»); el requested_quantity real lo fija el pack_size del catalogo.
+const PLATILLOS_POR_ORDEN: readonly FamiliaPlatilloPorOrden[] = [
+  { patron: "alambres?(?:\\s+suizos?)?", piezasPorOrden: 5, pieza: "tacos" },
+  { patron: "suizos?", piezasPorOrden: 5, pieza: "tacos" },
+  { patron: "quesadillas?", piezasPorOrden: 3, pieza: "quesadillas" },
+  { patron: "papadzul(?:es)?", piezasPorOrden: 5, pieza: "piezas" },
+  { patron: "codzitos?", piezasPorOrden: 4, pieza: "piezas" },
+];
+const FAMILIAS_PLATILLO = "alambres?|suizos?|quesadillas?|papadzul(?:es)?|codzitos?";
+/** El cliente habla de piezas o tacos de estos platillos, de sueltos, o ya dijo «orden(es)»: no se supone nada. */
+const UNIDAD_EXPLICITA_PLATILLO = new RegExp(`\\b(?:piezas?|pzas?|tacos?)\\s+(?:de\\s+)?(?:${FAMILIAS_PLATILLO})\\b|\\b(?:${FAMILIAS_PLATILLO})\\b[^.,;]*\\b(?:piezas?|pzas?|suelt[oa]s?)\\b|\\bordenes?\\s+de\\s+(?:${FAMILIAS_PLATILLO})\\b`);
+
+export interface PlatilloPorOrdenPedido {
+  readonly cantidad: number;
+  /** «suizos de bistec», «alambre suizo de costilla» (sin acentos). */
+  readonly producto: string;
+  readonly piezasPorOrden: number;
+  readonly pieza: string;
+}
+
+/** Pura: platillos por orden que el cliente cuenta por platillo y cuya cantidad no puede ser piezas. Vacio si habla de piezas/tacos/sueltos o dice «ordenes». */
+export function platillosPorOrdenPedidos(texto: string): PlatilloPorOrdenPedido[] {
+  const t = sinAcentos(texto).toLowerCase();
+  if (UNIDAD_EXPLICITA_PLATILLO.test(t)) return [];
+  const out: PlatilloPorOrdenPedido[] = [];
+  for (const f of PLATILLOS_POR_ORDEN) {
+    for (const m of t.matchAll(new RegExp(`\\b(${NUM})\\s+(${f.patron})\\b(?:\\s+(?:de|al)\\s+([a-z]+(?:[ -]chuc|\\s+poblano)?))?`, "g"))) {
+      if (CONTEXTO_QUE_NO_PIDE.test(prefijoDeLaClausula(t, m.index ?? 0))) continue;
+      const cantidad = /^\d+$/.test(m[1]!) ? parseInt(m[1]!, 10) : NUMEROS[m[1]!];
+      if (!cantidad || cantidad % f.piezasPorOrden === 0) continue;
+      const producto = `${m[2]!.replace(/\s+/g, " ")}${m[3] ? ` de ${m[3]}` : ""}`;
+      if (!out.some((o) => o.producto === producto && o.cantidad === cantidad)) out.push({ cantidad, producto, piezasPorOrden: f.piezasPorOrden, pieza: f.pieza });
+    }
+  }
+  return out;
+}
+
+/** Bloque de sistema del turno (solo cerebro v2): cada platillo por orden contado es una orden; dice el requested_quantity. Vacio si el cliente no conto ninguno. */
+export function bloquePlatillosComoOrdenes(mensajes: readonly string[]): string {
+  const pedidos = mensajes.flatMap((m) => platillosPorOrdenPedidos(m));
+  if (pedidos.length === 0) return "";
+  const lineas = pedidos.map((p) => {
+    const singular = p.producto.replace(/^(alambre|suizo|quesadilla|codzito)s\b/, "$1").replace(/^alambre suizos\b/, "alambre suizo");
+    const ordenes = `${p.cantidad} ${p.cantidad === 1 ? "orden" : "órdenes"} de ${singular} (${p.piezasPorOrden} ${p.pieza}${p.cantidad === 1 ? "" : " cada una"})`;
+    return `- ${p.cantidad} ${p.producto} = ${ordenes}: requested_quantity ${p.cantidad * p.piezasPorOrden}. Al cliente dígale «${ordenes}».`;
+  });
+  return [
+    "REGLA DEL SERVIDOR PARA ESTE TURNO (platillos que se venden por orden):",
+    ...lineas,
+    "Cada platillo de estos que nombra el cliente es UNA orden al precio de la orden (si buscar_producto trae otro pack_size, requested_quantity es órdenes × ese pack_size). NO pregunte si son piezas u órdenes ni diga que no se venden sueltos: cotícelos así y dígalos como órdenes con lo que traen. Nunca le diga al cliente el número de requested_quantity. Solo si el cliente habla explícitamente de tacos o piezas sueltas, aclare.",
+  ].join("\n");
+}
+
+/**
+ * Pura (cerebro v2): si el ULTIMO mensaje del cliente cuenta `nombreProducto` (alambre, alambre suizo, suizo, quesadilla, papadzules, codzitos) por platillo y la cantidad no
+ * puede ser piezas, el requested_quantity correcto (N ordenes x `piezasPorOrden` del catalogo); `null` si no aplica (otro producto, otro relleno, piezas/tacos explicitos,
+ * multiplo exacto o el cliente no lo conto en ese mensaje).
+ */
+export function piezasEsperadasDePlatilloPorOrden(ultimoMensaje: string, nombreProducto: string, piezasPorOrden: number | null): number | null {
+  if (piezasPorOrden === null || !Number.isInteger(piezasPorOrden) || piezasPorOrden <= 1) return null;
+  const nombre = sinAcentos(nombreProducto).toLowerCase();
+  const cabeza = nombre.match(/^(alambres?\s+suizos?|alambres?|suizos?|quesadillas?|papadzul(?:es)?|codzitos?)\b/)?.[1];
+  if (!cabeza) return null;
+  const clase = (producto: string): string => (/^alambres?\s+suizo/.test(producto) ? "alambre suizo" : (producto.match(/^[a-z]{4}/)?.[0] ?? ""));
+  const relleno = nombre.slice(cabeza.length).replace(/^\s+(?:de\s+)?/, "").split(/[\s-]+/)[0] ?? "";
+  const pedidos = platillosPorOrdenPedidos(ultimoMensaje).filter((p) => clase(p.producto) === clase(nombre));
+  // Con relleno dicho («suizos de bistec») debe ser el de este producto; sin relleno («dos suizos») basta que sea el unico de su clase.
+  const casa = pedidos.filter((p) => relleno !== "" && p.producto.includes(` de ${relleno}`));
+  const elegido = casa.length === 1 ? casa[0] : pedidos.length === 1 && !pedidos[0]!.producto.includes(" de ") ? pedidos[0] : undefined;
+  if (!elegido || elegido.cantidad % piezasPorOrden === 0) return null;
+  return elegido.cantidad * piezasPorOrden;
+}
+
+// ── Cerebro v2: «solo 1, no 3» ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+// El cliente pidió «una quesadilla» (o «un alambre»), el agente la anotó como «1 orden (3 piezas)» y el cliente contesta «no, solo 1, no 3»: cree que le anotaron o le
+// cobran N. El agente respondía «se vende en orden de 3; ¿la dejo o la quito?» sin aclarar que es UNA orden a UN precio, y el cliente la quitaba del pedido.
+
+const PALABRA_DE_NUMERO: Readonly<Record<number, string>> = { 2: "dos", 3: "tres", 4: "cuatro", 5: "cinco", 6: "seis", 7: "siete", 8: "ocho", 9: "nueve", 10: "diez", 12: "doce" };
+const NO_N = /\bno\s+(?:(?:quiero|son|es|eran|pedi)\s+)?(?:(?:la|una|las|los)\s+)?(?:orden(?:es)?\s+de\s+)?(\d{1,2}|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce)\b/g;
+const PIDE_QUITAR = /\b(?:quit\w+|elimin\w+|cancel\w+|borr\w+|ya\s+no)\b/;
+
+/**
+ * Pura. El cliente objeta «una, no N» y el asistente acababa de decir que la orden trae N («orden de 3», «(5 tacos)», «trae 5»): devuelve N. `null` si no hay objeción,
+ * si N no es el de la orden que dijo el asistente o si el cliente ya pide quitar el platillo (ahí no se le insiste).
+ */
+export function objecionUnaNoN(mensajeCliente: string, mensajeAsistente: string | undefined): number | null {
+  if (!mensajeAsistente) return null;
+  const t = sinAcentos(mensajeCliente).toLowerCase();
+  if (!/\b(?:1|un|una|uno)\b/.test(t) || PIDE_QUITAR.test(t)) return null;
+  const a = sinAcentos(mensajeAsistente).toLowerCase();
+  for (const m of t.matchAll(NO_N)) {
+    const n = /^\d+$/.test(m[1]!) ? parseInt(m[1]!, 10) : Number(Object.entries(PALABRA_DE_NUMERO).find(([, w]) => w === m[1])?.[0]);
+    if (!Number.isInteger(n) || n < 2) continue;
+    const N = `(?:${n}${PALABRA_DE_NUMERO[n] ? `|${PALABRA_DE_NUMERO[n]}` : ""})`;
+    if (new RegExp(`\\borden(?:es)?\\s+de\\s+${N}\\b|\\b${N}\\s+(?:tacos|piezas|pzas|quesadillas)\\b|\\b(?:trae|traen|incluye|incluyen|lleva|llevan)\\s+${N}\\b`).test(a)) return n;
+  }
+  return null;
+}
+
+/** Bloque de sistema del turno (solo cerebro v2). Vacío si el cliente no objetó «una, no N» a la orden que acaba de decirle el asistente. */
+export function bloqueUnaOrdenNoSonN(mensajeCliente: string, mensajeAsistente: string | undefined): string {
+  const n = objecionUnaNoN(mensajeCliente, mensajeAsistente);
+  if (n === null) return "";
+  return [
+    `REGLA DEL SERVIDOR PARA ESTE TURNO (una orden no son ${n}):`,
+    `El cliente entendió que le anotaron o le van a cobrar ${n}. Aclárelo en una frase, con calidez: lo anotado es UNA sola orden de ese platillo, se cobra una sola vez al precio de la orden (dígalo: el de la cotización o el de buscar_producto) y esa orden ya trae ${n} piezas. La cantidad y el total no cambian. Consérvela en el pedido y siga con lo que falte (si ya había resumen, repítalo). NO ofrezca quitarla, no pregunte «¿la dejo o la quito?» y no repita que «solo se vende en órdenes de ${n}». Quítela únicamente si después de esta aclaración el cliente pide quitarla.`,
+  ].join("\n");
+}
+
+const OFRECE_QUITAR = /\b(?:quit(?:o|a|e|amos|emos|ar|arla|arlo|arlas|arlos)|retir(?:o|a|e|amos|emos|ar|arla|arlo)|elimin(?:o|a|e|amos|ar|arla|arlo)|la\s+dejo\s+o)\b/;
+
+/**
+ * Pura. Guarda del texto final para el turno de la objeción «una, no N»: las frases en las que el agente ofrece quitar el platillo se cambian por la aclaración (una sola
+ * orden, un solo cobro, N piezas). Si ninguna frase lo ofrece, la respuesta queda igual.
+ */
+export function aclararUnaOrdenNoSonN(respuesta: string, n: number): string {
+  const aclaracion = `Es una sola orden y se cobra una sola vez; esa orden trae ${n} piezas. Se la dejo anotada así.`;
+  // Frases completas con su puntuación y el espacio que sigue; «orden de 3; ¿desea…?» es UNA frase (el punto y coma no corta).
+  const frases = respuesta.match(/[^.!?\n]+[.!?]*\s*|\n+/g) ?? [respuesta];
+  let puesta = false;
+  const salida = frases.map((f) => {
+    if (!OFRECE_QUITAR.test(sinAcentos(f).toLowerCase())) return f;
+    const cola = /\s*$/.exec(f)?.[0] ?? "";
+    if (puesta) return "";
+    puesta = true;
+    return `${aclaracion}${cola}`;
+  });
+  return puesta ? salida.join("").trimEnd() : respuesta;
 }
 
 // ── R22 (T7-074): «2 mestizas» (sin decir «ordenes» ni «piezas») no puede cotizarse como 2 ORDENES (4 piezas) ──────────────────────────────────────────────────────

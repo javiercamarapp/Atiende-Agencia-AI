@@ -124,6 +124,9 @@ export interface LlmCompletionResult {
   /** Motivo con el que termino la generacion segun el proveedor (`stop`, `length`, `tool_calls`...). `length` = se agoto el tope de tokens; con razonamiento activo el contenido
    *  puede llegar VACIO (OpenRouter: los tokens de razonamiento cuentan contra `max_tokens`). Ausente si el proveedor no lo reporto. */
   finishReason?: string;
+  /** El proveedor marco la respuesta como una NEGATIVA del modelo o de su filtro de contenido (`message.refusal` de Chat Completions, o `finish_reason: "content_filter"`).
+   *  `text` trae entonces el texto generico de la negativa (casi siempre en ingles): no es una respuesta para el usuario final; quien llama decide con que sustituirla. */
+  refusal?: boolean;
 }
 
 /**
