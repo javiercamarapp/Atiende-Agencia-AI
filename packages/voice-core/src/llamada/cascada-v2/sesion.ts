@@ -332,7 +332,39 @@ class SesionCascadaV2 implements VozSesionLlamada {
     return t !== null && this.ahora() - t <= VENTANA_AFIRMACION_RESIDUAL_MS;
   }
 
+  /** Instante del PRIMER parcial de lo que el cliente esta diciendo (reloj de la sesion) y del ultimo: dicen cuando EMPEZO a hablar, no cuando se transcribio. */
+  private hablaDesde: number | null = null;
+  private ultimoParcial = 0;
+
+  private marcarHabla(texto: string): void {
+    if (texto.trim() === "") return;
+    const ahora = this.ahora();
+    if (this.hablaDesde === null || ahora - this.ultimoParcial > HABLA_CONTINUA_MS) this.hablaDesde = ahora;
+    this.ultimoParcial = ahora;
+  }
+
+  /** Instante en que termina (o termino) de sonar la frase con la que queda dicho el TOTAL cotizado en el audio vigente; null = ese audio no lleva el total. */
+  private finDelTotal(): number | null {
+    const a = this.audio;
+    const e = this.esperandoAlCliente;
+    const total = e.totalCotizado ?? e.totalOido ?? e.totalUltimo ?? null;
+    if (!a || a.t0 === null || total === null) return null;
+    let dicho = "";
+    for (const ola of a.olas) {
+      const chars = ola.chars.reduce((n, c) => n + c, 0) || 1;
+      let antes = 0;
+      for (const [i, frase] of ola.frases.entries()) {
+        antes += ola.chars[i] ?? 0;
+        if (ola.esperas[i] === true) continue;
+        dicho += ` ${frase}`;
+        if (contieneTotal(dicho, total)) return a.t0 + ola.inicioMs + ola.ms * (antes / chars);
+      }
+    }
+    return null;
+  }
+
   private alParcial(texto: string): void {
+    this.marcarHabla(texto);
     if (texto.trim() === "" || this.asentimientoMientrasPiensa(texto) || this.afirmacionResidual(texto)) return;
     // Una sola palabra en el parcial (un «oye» de la mesa de al lado, un golpe transcrito) no corta al agente: hacen falta dos. El turno final siempre corta.
     if (texto.trim().split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length < 2) return;
@@ -350,7 +382,17 @@ class SesionCascadaV2 implements VozSesionLlamada {
       return;
     }
     this.cierreServidorEn = null;
+    // Una afirmacion que el cliente EMPEZO antes de que sonara el total no responde al resumen, aunque se transcriba despues (E2E r6: «Sí, correcto» a media lectura).
+    const desde = this.hablaDesde;
+    this.hablaDesde = null;
+    const finTotal = desde !== null && esAfirmacion(texto) ? this.finDelTotal() : null;
+    const anticipada = finTotal !== null && desde !== null && desde < finTotal;
     this.interrumpir();
+    if (anticipada && (this.esperandoAlCliente.huellaOida ?? null) !== null) {
+      this.esperandoAlCliente.huellaOida = null;
+      this.esperandoAlCliente.totalOido = null;
+      this.log("v2_resumen_olvidado", { motivo: "si_antes_del_total", ok: false });
+    }
     this.esperandoAlCliente.pendiente = false; // el cliente respondio: ya puede crearse el pedido
     this.reportarSegundosStt();
     const seq = ++this.seqCliente;
@@ -1069,6 +1111,12 @@ class SesionCascadaV2 implements VozSesionLlamada {
       else this.h.costo?.(costoDeepgramAura2MicroUsd(caracteres, this.o.config), false, { proveedor: "deepgram-aura-2", unidad: "unidad", cantidad: caracteres });
       const ola: OlaAudio = { frases: lote.map((l) => l.frase), chars: lote.map((l) => cuentaDeCaracteres(l.frase)), esperas: lote.map((l) => l.espera === true), vuelta: lote[lote.length - 1]!.vuelta, inicioMs: turnoAudio.totalMs, ms: 0 };
       let empezo = false;
+      // Hueco de reproduccion: si el audio anterior ya se agoto cuando llega este, empieza a sonar AHORA, no pegado al anterior (E2E r6: 10 s entre dos sintesis y el
+      // reloj daba el total por oido).
+      const alDia = (): void => {
+        const transcurrido = turnoAudio.t0 === null ? 0 : this.ahora() - turnoAudio.t0;
+        if (transcurrido > ola.inicioMs + ola.ms) ola.inicioMs = transcurrido - ola.ms;
+      };
       try {
         // Al TTS la hora de reloj va en palabras (`horasParaVoz`); el historial y la transcripcion conservan lo que escribio el modelo.
         for await (const pcm of tts.sintetizar(horasParaVoz(texto), senal)) {
@@ -1089,6 +1137,7 @@ class SesionCascadaV2 implements VozSesionLlamada {
             }
             this.h.agenteDijo(`${texto} `);
           }
+          alDia();
           ola.ms += (pcm.byteLength / 2 / hz) * 1000;
           turnoAudio.totalMs = ola.inicioMs + ola.ms;
           this.h.audioAgente?.(pcm);
@@ -1174,6 +1223,9 @@ function armarPilaStt(opts: CascadaV2Opciones, config: ConfigPlataformaVoz, aper
 /** Ventana (ms) tras el cierre del servidor en la que una afirmacion pura del cliente es la cola del mismo «si» (el STT parte «Sí, es correcto.» en dos turnos a ~1.2 s:
  * medicion E2E r4) y no un turno nuevo. */
 export const VENTANA_AFIRMACION_RESIDUAL_MS = 4_000;
+
+/** Parciales separados por mas de esto son hablas distintas (el STT fuerza el cierre de un turno a los 3 s). */
+export const HABLA_CONTINUA_MS = 3_000;
 
 /** Tope de espera a que el controlador cuente el turno del cliente antes del cierre del servidor (su cola suele tardar milisegundos). */
 export const ESPERA_TURNO_CONTADO_MS = 1_000;

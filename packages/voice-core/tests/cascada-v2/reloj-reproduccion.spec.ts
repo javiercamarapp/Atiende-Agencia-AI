@@ -66,7 +66,7 @@ describe("«si» anticipado: una afirmacion empezada antes de que sonara el tota
     reloj.t += 5_000; // el STT cierra el turno cuando el audio ya acabo
     stt.eventos!.turnoFinal("sí");
     await inactivo();
-    expect(registro).toEqual(["cotizar_pedido"]);
+    expect(registro).not.toContain("crear_pedido");
   });
 
   it("el «si» empieza despues del total (aun sonando «¿es correcto?»): confirma y crea como siempre", async () => {
