@@ -56,7 +56,7 @@ const { ClienteApi } = await import(`${R}apps/voice-worker/src/api-cliente.ts`);
 const { crearPuertoLlmVozV2 } = await import(`${R}apps/voice-worker/src/llm-openrouter.ts`);
 const { cargarCancelacionRuido } = await import(`${R}apps/voice-worker/src/telefonia/ruido.ts`);
 const { LiveKitTelefonia } = await import(`${R}apps/voice-worker/src/telefonia/livekit.ts`);
-const { VOZ_PLATAFORMA, conSttElevenLabs, crearEscaleraPlataforma, MENSAJE_IDS } = await import(`${R}packages/voice-core/src/index.ts`);
+const { VOZ_PLATAFORMA, conFinTurnoAfirmacion, conSttElevenLabs, crearEscaleraPlataforma, MENSAJE_IDS } = await import(`${R}packages/voice-core/src/index.ts`);
 const { HERRAMIENTAS_VOZ_SOLO_LECTURA } = await import(`${R}packages/domain-restaurantes/src/index.ts`);
 
 const REP = process.env.VOZ_REP ?? "1";
@@ -92,6 +92,8 @@ const env: Record<string, string> = {
   ELEVENLABS_API_KEY: leer("ELEVENLABS_API_KEY"), DEEPGRAM_API_KEY: llaveDg, VOZ_CASCADA_V2_HABILITADA: "1", VOZ_ESCALERA: "cascada-v2", VOZ_CEREBRO_DOS_NIVELES: "1",
   // Variante del STT de ElevenLabs a medir (por omision la de produccion): VOZ_STT_ELEVENLABS=scribe_v3_live | scribe_v3_live_vad.
   ...(process.env.VOZ_STT_ELEVENLABS ? { VOZ_STT_ELEVENLABS: process.env.VOZ_STT_ELEVENLABS } : {}),
+  // Cierre anticipado de una afirmacion estable (apagado por omision; para medirlo: VOZ_STT_FIN_AFIRMACION_MS=1200).
+  ...(process.env.VOZ_STT_FIN_AFIRMACION_MS ? { VOZ_STT_FIN_AFIRMACION_MS: process.env.VOZ_STT_FIN_AFIRMACION_MS } : {}),
   // Como produccion (`VOZ_RUIDO` por omision `ninguno`). r3 (8-nov-2026): con `krisp-telefonia` (BVC) y platica a 10 dB el worker dejaba de oir al cliente
   // (0 de voz en su VAD, «silencio_reprompt» y cuelgue en 13 de 30 llamadas); sin Krisp, 0 cuelgues. Para medirlo: VOZ_RUIDO_KRISP=krisp-telefonia.
   VOZ_RUIDO: process.env.VOZ_RUIDO_KRISP ?? "ninguno", VOICE_ROOM_PREFIX: PREFIJO, VOICE_SECRET_QA: "qa-voice-tool-secret-local",
@@ -112,7 +114,7 @@ const worker = new Worker({
   config, telefonia, log: logPlano,
   deps: {
     config, pregrabados, api, log: sumidero,
-    crearEscalera: () => crearEscaleraPlataforma({ geminiApiKey: null, openrouterApiKey: config.openrouterApiKey, deepgramApiKey: config.deepgramApiKey, elevenlabsApiKey: config.elevenlabsApiKey, config: conSttElevenLabs({ ...VOZ_PLATAFORMA, escalera: config.escalera ?? VOZ_PLATAFORMA.escalera }, config.sttElevenLabs), dosNiveles: config.cerebroDosNiveles, cierreServidor: config.cierreServidor, cascadaV2Habilitada: true, confirmacionAntesDeCrear: CONFIRMACION_VOZ_PM, llm: null, llmV2, log: sumidero, herramientasEnParalelo: HERRAMIENTAS_VOZ_SOLO_LECTURA }, OPCIONES_ESCALERA_PM),
+    crearEscalera: () => crearEscaleraPlataforma({ geminiApiKey: null, openrouterApiKey: config.openrouterApiKey, deepgramApiKey: config.deepgramApiKey, elevenlabsApiKey: config.elevenlabsApiKey, config: conFinTurnoAfirmacion(conSttElevenLabs({ ...VOZ_PLATAFORMA, escalera: config.escalera ?? VOZ_PLATAFORMA.escalera }, config.sttElevenLabs), config.sttFinAfirmacionMs), dosNiveles: config.cerebroDosNiveles, cierreServidor: config.cierreServidor, cascadaV2Habilitada: true, confirmacionAntesDeCrear: CONFIRMACION_VOZ_PM, llm: null, llmV2, log: sumidero, herramientasEnParalelo: HERRAMIENTAS_VOZ_SOLO_LECTURA }, OPCIONES_ESCALERA_PM),
   },
 });
 if (!(await worker.iniciar())) throw new Error("el worker no arranco");

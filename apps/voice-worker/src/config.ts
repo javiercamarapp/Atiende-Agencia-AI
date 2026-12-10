@@ -60,6 +60,8 @@ export interface ConfigWorker {
   /** `VOZ_STT_ELEVENLABS`: variante del STT de ElevenLabs de la cascada v2 (`scribe_v2_realtime` por omision; `scribe_v3_live` = prediccion de fin de turno;
    * `scribe_v3_live_vad` = ese modelo con commit por silencio). Para medir; produccion no la define. */
   readonly sttElevenLabs: VarianteSttElevenLabs;
+  /** `VOZ_STT_FIN_AFIRMACION_MS`: cierre anticipado de una afirmacion estable (ver `finTurnoAfirmacionMs`); null = apagado, el valor por omision. */
+  readonly sttFinAfirmacionMs: number | null;
   /** `VOZ_LLM_PROVEEDORES_ZDR` (slugs de OpenRouter separados por coma): sobreescribe los proveedores ZDR permitidos del cerebro de voz; vacio = los de `VOZ_PLATAFORMA`. */
   readonly proveedoresZdr: readonly string[];
   /** Ajuste fino del VAD de Gemini (`VOICE_VAD_SILENCIO_MS`, `VOICE_VAD_SENSIBILIDAD_FIN`); vacio = los valores de `VOZ_PLATAFORMA.gemini.vad`. */
@@ -169,6 +171,13 @@ export interface OpcionesCarga {
   readonly pregrabadosFaltantes?: readonly MensajeId[];
 }
 
+
+export function leerFinAfirmacionMs(valor: string | undefined): { readonly ms: number | null; readonly valido: boolean } {
+  const v = (valor ?? "").trim();
+  if (v === "") return { ms: null, valido: true };
+  const ms = Number(v);
+  return Number.isInteger(ms) && ms >= 300 && ms <= 3_000 ? { ms, valido: true } : { ms: null, valido: false };
+}
 export function cargarConfig(env: Readonly<Record<string, string | undefined>>, opts: OpcionesCarga = {}): ConfigWorker {
   const motivos: string[] = [];
   const livekitOk = lleno(env.LIVEKIT_URL) && lleno(env.LIVEKIT_API_KEY) && lleno(env.LIVEKIT_API_SECRET);
@@ -201,6 +210,8 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
     if ((VARIANTES_STT_ELEVENLABS as readonly string[]).includes(v)) sttElevenLabs = v as VarianteSttElevenLabs;
     else motivos.push(`VOZ_STT_ELEVENLABS debe ser uno de: ${VARIANTES_STT_ELEVENLABS.join(", ")}.`);
   }
+  const finAfirmacion = leerFinAfirmacionMs(env.VOZ_STT_FIN_AFIRMACION_MS);
+  if (!finAfirmacion.valido) motivos.push("VOZ_STT_FIN_AFIRMACION_MS debe ser un entero entre 300 y 3000 (milisegundos), o quedar vacio.");
   const cierreServidor = !(lleno(env.VOZ_CIERRE_SERVIDOR) && ["0", "false", "no", "off"].includes(env.VOZ_CIERRE_SERVIDOR.trim().toLowerCase()));
   const zdrCrudo = lleno(env.VOZ_LLM_PROVEEDORES_ZDR) ? env.VOZ_LLM_PROVEEDORES_ZDR.split(",").map((x) => x.trim()).filter((x) => x !== "") : [];
   const proveedoresZdr = zdrCrudo.filter((x) => /^[a-z0-9][a-z0-9-]*(\/[a-z0-9-]+)?$/.test(x));
@@ -274,6 +285,7 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
     cerebroDosNiveles,
     cierreServidor,
     sttElevenLabs,
+    sttFinAfirmacionMs: finAfirmacion.ms,
     proveedoresZdr,
     vad,
     costoMaxLlamadaMicroUsd: costoMax,

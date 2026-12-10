@@ -11,6 +11,7 @@
 //   - Si hay texto parcial que no cambia y no se confirma en `finTurnoMaxMs` (3 s), se fuerza el commit (`commit: true`).
 import type { ConfigElevenLabs } from "../../config-plataforma.ts";
 import { VozProveedorError } from "../../provider.ts";
+import { esAfirmacion } from "./afirmacion.ts";
 import { keytermsDe } from "./deepgram-stt.ts";
 import type { EventosStt, OpcionesStt, ProveedorStt, PuertoSttVoz, SesionStt } from "./puertos.ts";
 import { crearLectorMensajes, crearSocketDeepgramGlobal } from "./socket.ts";
@@ -417,6 +418,8 @@ class SesionElevenLabsStt implements SesionStt {
 
   private reprogramarFinMax(): void {
     this.quitarFinMax();
+    const { finTurnoMaxMs, finTurnoAfirmacionMs } = this.o.config;
+    const espera = finTurnoAfirmacionMs !== undefined && esAfirmacion(this.unir(this.confirmado, this.parcial)) ? finTurnoAfirmacionMs : finTurnoMaxMs;
     this.tFinMax = this.t.poner(() => {
       this.tFinMax = null;
       // Texto parcial congelado: el VAD no cerro (ruido de fondo constante). Se fuerza el commit; el `committed_transcript` cierra el turno. Si el servidor no lo
@@ -430,7 +433,7 @@ class SesionElevenLabsStt implements SesionStt {
         this.parcial = "";
         this.cerrarTurno();
       }, COMMIT_FORZADO_MS);
-    }, this.o.config.finTurnoMaxMs);
+    }, espera);
   }
 
   private quitarFinMin(): void {

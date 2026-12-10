@@ -90,6 +90,9 @@ export interface ConfigElevenLabs {
     readonly finTurnoMinMs: number;
     /** Espera maxima (ms) con texto parcial sin confirmar: pasado este tiempo sin cambios se fuerza el commit (max endpointing 3.0 s: la gente piensa mientras dicta). */
     readonly finTurnoMaxMs: number;
+    /** Espera (ms) que sustituye a `finTurnoMaxMs` cuando el parcial es SOLO una afirmacion («si, correcto») y no cambia: en ruido el VAD no encuentra silencio.
+     * Ausente = apagado (por omision: no se ha medido; ver `conFinTurnoAfirmacion`). */
+    readonly finTurnoAfirmacionMs?: number;
     /** Tope de terminos del menu enviados como `keyterms`. */
     readonly keytermsMax: number;
     /** US$ por HORA de audio en streaming y el add-on de keyterms (lista del 6-nov-2026; Scribe v2 Realtime 0.39 + 0.08 US$/h). */
@@ -371,6 +374,13 @@ export function heygenUsdPorMillonCaracteres(reloj: RelojFecha = relojSistema, c
 export function costoHeygenMicroUsd(caracteres: number, reloj: RelojFecha = relojSistema, config: ConfigPlataformaVoz = VOZ_PLATAFORMA): number {
   if (typeof caracteres !== "number" || !Number.isFinite(caracteres) || caracteres <= 0) return 0;
   return Math.ceil(caracteres * heygenUsdPorMillonCaracteres(reloj, config));
+}
+
+/** Configuracion de la plataforma con el cierre anticipado de afirmaciones del STT de ElevenLabs (`VOZ_STT_FIN_AFIRMACION_MS` en el worker); null = sin cambios. */
+export function conFinTurnoAfirmacion(config: ConfigPlataformaVoz, ms: number | null): ConfigPlataformaVoz {
+  if (ms === null) return config;
+  const stt = { ...config.cascadaV2.elevenlabs.stt, finTurnoAfirmacionMs: ms };
+  return { ...config, cascadaV2: { ...config.cascadaV2, elevenlabs: { ...config.cascadaV2.elevenlabs, stt } } };
 }
 
 /** Variantes medibles del STT de ElevenLabs (`VOZ_STT_ELEVENLABS` en el worker). `scribe_v2_realtime` es lo de produccion. */
