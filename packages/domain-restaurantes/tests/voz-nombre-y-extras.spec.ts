@@ -37,7 +37,7 @@ describe("reglas de la llamada", () => {
     expect(texto("nombre_corregido")).toMatch(/UNA sola vez que lo deletree/);
     expect(texto("extras_con_costo")).toMatch(/«Extra Piña»/);
   });
-  it("el nucleo pide no repetir busquedas ya hechas", () => expect(REGLAS_VOZ_NUCLEO).toMatch(/no repita la misma búsqueda/));
+  it("el nucleo pide no repetir busquedas ya hechas", () => expect(REGLAS_VOZ_NUCLEO).toMatch(/no repita la misma búsqueda/i));
 });
 
 const { data, agent } = loadSeedInputs();

@@ -207,7 +207,8 @@ export function restaurantesVoiceToolsRoutes(deps: AppDeps): Hono {
       // PM PR-4: `total` es el TOTAL A PAGAR (ya con la promocion automatica del dia, si aplica);
       // `subtotal`, `descuento`, `promocionAplicada` y `promocionesSugeridas` son campos aditivos.
       // Aditivos (cierre del servidor): `resumen_hablado` = el resumen ya redactado para leerse; `cierre_servidor` = el servidor tiene todo para crear tras el «si».
-      return c.json({ quote: outcome.raw, ...(outcome.quoteHash ? { quote_hash: outcome.quoteHash } : {}), ...(outcome.resumenHablado ? { resumen_hablado: outcome.resumenHablado } : {}), ...(outcome.cierreServidor ? { cierre_servidor: true } : {}) });
+      const avisoExtras = (outcome.result as { aviso_extras?: unknown } | undefined)?.aviso_extras;
+      return c.json({ quote: outcome.raw, ...(typeof avisoExtras === "string" ? { aviso_extras: avisoExtras } : {}), ...(outcome.quoteHash ? { quote_hash: outcome.quoteHash } : {}), ...(outcome.resumenHablado ? { resumen_hablado: outcome.resumenHablado } : {}), ...(outcome.cierreServidor ? { cierre_servidor: true } : {}) });
     });
   });
 

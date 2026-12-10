@@ -38,6 +38,7 @@ import { resolverZonaHorariaNegocio } from "@atiende/core-tenancy";
 import { assignBranch, radioRepartoDelPerfil } from "../branch-assignment.ts";
 import { COORDENADAS_PROPUESTAS_PM, coordenadasPropuestasActivas } from "../coordenadas-sucursales.ts";
 import { evaluarDireccionEntrega, faltantesEnUnMensaje } from "../direccion-pin-tablaje.ts";
+import { limpiarNombreVoz } from "../voz/nombre-cliente-voz.ts";
 import { geocercasActivas } from "../geocercas.ts";
 import { GEOCERCAS_PM } from "../seed/geocercas-pm.ts";
 import { kmAproxTexto } from "../nearest-branch.ts";
@@ -1092,7 +1093,14 @@ export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentTo
     return { ...outcome, entradaEfectiva, mensajeAlCliente: MENSAJE_PEDIDO_REGISTRADO_VOZ, result: { ...(outcome.result as object), mensaje_al_cliente: MENSAJE_PEDIDO_REGISTRADO_VOZ } };
   }
   // `plazo_minutos_servidor` es un campo INTERNO que solo pone `conHoraDeRecogidaRelativa`: lo que mande el modelo se descarta.
-  const { plazo_minutos_servidor: _interno, ...entrada } = rawInput;
+  const { plazo_minutos_servidor: _interno, ...recibida } = rawInput;
+  // VOZ: el nombre entra sin la aclaracion de ortografia y sin basura del reconocimiento; si no queda nombre, la cotizacion va sin el (la llamada lo pide).
+  const entrada: Record<string, unknown> = recibida;
+  if (ctx.channel === "voz" && typeof entrada.customer_name === "string") {
+    const nombre = limpiarNombreVoz(entrada.customer_name);
+    if (nombre === null) delete entrada.customer_name;
+    else entrada.customer_name = nombre;
+  }
   // QA-PM-R4-reglas-11: una hora_recogida que no es texto (un epoch numerico) se ignoraba en silencio y el pedido salia sin hora (cocina lo trata como "para ya").
   if ((name === "cotizar_pedido" || name === "crear_pedido") && entrada.hora_recogida !== undefined && entrada.hora_recogida !== null && typeof entrada.hora_recogida !== "string") {
     throw new OrderValidationError("hora_recogida debe ser texto en ISO 8601 con zona (por ejemplo 2026-09-30T20:30:00-06:00), no un número. Si el cliente dio un plazo (\"en 40 minutos\"), mande minutos_para_recoger.");
@@ -1437,6 +1445,12 @@ const AVISO_DOBLE_GUACAMOLERA =
 const SIN_CORTESIAS_AVISO =
   "Esta cotización NO incluye ninguna cortesía, promoción ni descuento: no los prometa ni los mencione (ni \"van de cortesía\", ni \"incluyo\", ni \"gratis\"); el cliente paga exactamente el total. NUNCA agregue renglones ni suba la cantidad de una bebida para \"compensar\" una cortesía (QA-PM-R4-reglas-02: con media orden de nachos se cobraron 4 horchatas en vez de 2): las bebidas son exactamente las que pidió el cliente.";
 
+/** E2E r6: «una extra de piña» se mandaba como el complemento SIN costo y el pedido salia $19 abajo. */
+const AVISO_PINA_SIN_COBRAR =
+  "La piña va como complemento SIN costo y NO está cobrada en este total. Si el cliente dijo «extra de piña» (o «una extra piña»), agréguela como renglón con el producto «Extra Piña» (buscar_producto) y vuelva a cotizar antes de leer el resumen; no le diga que la extra es gratis.";
+const pinaSinCobrar = (complementos: unknown, lineas: readonly { readonly name: string }[]): boolean =>
+  Array.isArray(complementos) && complementos.includes("pina") && !lineas.some((l) => /extra pi[ñn]a/i.test(l.name));
+
 /** Bebidas por nombre: solo decide si se agrega una frase aclaratoria, nunca un monto. */
 const ES_BEBIDA_POR_NOMBRE = /horchata|jamaica|agua|refresco|coca|limonada|naranjada|sprite|fanta|mineral|jugo/i;
 const MENSAJE_MEDIA_ORDEN_NACHOS =
@@ -1471,7 +1485,7 @@ async function extrasDeVoz(
   // De las promociones sugeridas solo pide criterio la cortesia que el cliente debe ELEGIR (su pedido ya lleva el producto del combo). «faltan_productos» es una oferta opcional
   // de un combo que este pedido no cumple: los martes sale en TODA cotizacion para recoger y dejaba al modelo leyendo todos los resumenes (medicion E2E r4).
   const cortesiaPorElegir = (quote?.promocionesSugeridas ?? []).some((s) => s.motivo === "falta_elegir_cortesia");
-  const pideCriterio = cortesiaPorElegir || quote?.abiertoAhora === false || avisos?.aviso_guacamole !== undefined || avisos?.mensaje_media_orden_nachos !== undefined;
+  const pideCriterio = cortesiaPorElegir || quote?.abiertoAhora === false || avisos?.aviso_guacamole !== undefined || avisos?.mensaje_media_orden_nachos !== undefined || (outcome.result as { aviso_extras?: unknown } | undefined)?.aviso_extras !== undefined;
   // El cierre del servidor no depende de quien lea el resumen: si el modelo lo lee (cotizacion con avisos), el «si» puede cerrarse igual con lo guardado.
   const cierre = planCierreDeterminista({ state: "cotizado", version: 0, context: contexto }, { ahoraMs: flowNow(flow) }).ok ? ({ campos: { cierreServidor: true }, wire: { cierre_servidor: true } } as const) : ({ campos: {}, wire: {} } as const);
   if (!quote || !pago || pideCriterio) return cierre;
@@ -2310,6 +2324,7 @@ async function dispatchTool(
           ...(sinPromocion ? { sin_cortesias: SIN_CORTESIAS_AVISO } : {}),
           ...(mediaOrdenConBebida ? { mensaje_media_orden_nachos: MENSAJE_MEDIA_ORDEN_NACHOS } : {}),
           ...(dobleGuacamole ? { aviso_guacamole: AVISO_DOBLE_GUACAMOLERA } : {}),
+          ...(ctx.channel === "voz" && pinaSinCobrar(input.requested_complements, quote.lines) ? { aviso_extras: AVISO_PINA_SIN_COBRAR } : {}),
         },
         raw: quote,
         orderId: null,

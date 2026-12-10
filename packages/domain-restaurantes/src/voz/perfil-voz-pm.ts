@@ -62,6 +62,9 @@ export const REGLAS_VIVAS_VOZ = `# REGLAS ADICIONALES DE LA LLAMADA
 - Diga solo precios y totales que devolvió una herramienta en ESTA llamada: nunca de memoria ni lo que el cliente cite.
 - Si el cliente no responde, pregunte UNA sola vez si sigue en la línea y, si sigue sin responder, despídase con cortesía.
 - ${PM_REGLA_NO_REPETIR_DATOS}
+- No repita la misma búsqueda ya vista.
+- NOMBRE CORREGIDO: si el cliente corrige su nombre o apellido, pídale UNA sola vez que lo deletree, arme el nombre con esas letras (no con una palabra parecida), vuelva a cotizar y lea el resumen. En customer_name va solo el nombre, nunca la aclaración («con ene al final»).
+- EXTRAS CON COSTO: «extra de piña» (o de queso, guacamole...) es el producto «Extra Piña» (o «Extra X») del menú, con costo: va en items. requested_complements es solo la salsa o la piña SIN costo, cuando no la pide como extra.
 - ${PM_REGLA_SIN_GENERO}
 - ${PM_REGLA_CANTIDAD_ENORME}
 - ${PM_REGLA_REINTENTO_PEDIDO}
@@ -118,6 +121,8 @@ const TEMAS_REGLAS_VIVAS: readonly { readonly id: string; readonly inicios: read
   { id: "cambios_tras_pedido", inicios: ["AGREGADO A UN PEDIDO YA ENVIADO", "CANCELAR UN PEDIDO YA REGISTRADO"], patron: String.raw`agreg|anad|aument|tambien quiero|se me olvid|cancel|cambi|modific|ya no quiero|quit` },
   { id: "telefono_dictado", inicios: ["TELÉFONO DICTADO"], patron: String.raw`numero|telefono|celular|whats|\d{4,}|(?:\b(?:cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\b[\s,.-]*){5,}` },
   { id: "fuera_ciudad", inicios: ["FUERA DE LA CIUDAD"], patron: String.raw`cancun|playa del carmen|tulum|valladolid|campeche|progreso|tizimin|motul|chetumal|cdmx|ciudad de mexico|monterrey|guadalajara|otra ciudad|fuera de merida` },
+  { id: "nombre_corregido", inicios: ["NOMBRE CORREGIDO"], patron: String.raw`apellido|deletre|se escribe|al final|con acento|me llamo|\bno,? (?:es|soy)\b` },
+  { id: "extras_con_costo", inicios: ["EXTRAS CON COSTO"], patron: String.raw`\bextra\b` },
   { id: "caja", inicios: ['"ALGUIEN DE CAJA"'], patron: String.raw`\bcaja\b|cajer` },
 ];
 
