@@ -123,7 +123,7 @@ interface OlaAudio {
   /** Por frase: es la frase de espera (no cuenta como dicha por el modelo). */
   readonly esperas: boolean[];
   readonly vuelta: number;
-  readonly inicioMs: number;
+  inicioMs: number;
   ms: number;
 }
 

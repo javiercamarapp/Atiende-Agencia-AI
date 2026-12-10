@@ -49,7 +49,7 @@ async function cotizar(extra: Record<string, unknown>) {
   const productos = await w.repo.listAvailableProductsForBranch(propertyId);
   const taco = productos.find((p) => p.name.startsWith("Taco Al Pastor"))!;
   const pina = productos.find((p) => p.name === "Extra Piña")!;
-  const ctx: AgentToolContext = { organizationId: w.organizationId, channel: "voz", callerPhone: "9991234567" } as AgentToolContext;
+  const ctx: AgentToolContext = { organizationId: w.organizationId, channel: "voz", phone: "9991234567" };
   const items = [{ product_id: taco.id, product_name: taco.name, requested_quantity: 3, tortilla: "harina" }];
   return invokeAgentTool(w.repo, ctx, "cotizar_pedido", { branch_slug: "garcia-lavin", canal: "recoger", payment_method: "efectivo", items: extra["conExtra"] ? [...items, { product_id: pina.id, product_name: pina.name, requested_quantity: 1 }] : items, requested_complements: ["pina"] });
 }
