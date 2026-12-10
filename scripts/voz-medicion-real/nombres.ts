@@ -37,6 +37,10 @@ export function nombreDeLlamada(escenarioId: string, rep: string | number, escen
   return NOMBRES_CLIENTE[(posicion + 3 * r) % n]!;
 }
 
+/** Un cliente de verdad corrige su nombre cuando se lo leen mal (E2E r6: el simulado aceptaba «María Uque» o «Jorge Betsch» y la llamada ya no se podia arreglar). */
+export const REGLA_CLIENTE_CORRIGE_NOMBRE =
+  "Cuando el restaurante diga a nombre de quién va el pedido, compáralo con TU NOMBRE de los DATOS. Si dice otro nombre u otro apellido (otra palabra, o le falta o le cambia el apellido), NO confirmes aunque el resto esté bien: di que está mal y repite tu nombre; si te piden deletrearlo, deletréalo letra por letra. Si es el mismo nombre con otra ortografía (acentos, k por c) confirma normal.";
+
 /** Sustituye el nombre de guion por el de la llamada (mensajes guia y datos del cliente simulado). */
 export function conNombre(texto: string, nombre: string): string {
   return texto.split(NOMBRE_DE_GUION).join(nombre);

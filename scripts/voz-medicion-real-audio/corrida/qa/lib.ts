@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any -- arnes de medicion local (QA), no codigo de produccion */
 import { chat } from "./llm.ts";
 import type { Stack } from "./stack.ts";
+import { REGLA_CLIENTE_CORRIGE_NOMBRE } from "../../../voz-medicion-real/nombres.ts";
 import { PNID, T } from "./stack.ts";
 
 export type Branch = "T1" | "T3" | "T7";
@@ -39,7 +40,7 @@ Recibiras tu OBJETIVO, los mensajes que escribiste en una conversacion real (com
 - Cuando el pedido ya quedo registrado/confirmado, o te dijeron que lo atendera una persona, o ya no hay nada mas que hacer segun tu objetivo, responde fin=true.
 Responde SOLO JSON: {"msg":"texto","fin":false}`;
 
-const SIM_SYS_VOZ = SIM_SYS.replace("escribiendole por WhatsApp. Escribes corto, informal, con jerga yucateca o errores de dedo cuando cuadre.", "LLAMANDO POR TELEFONO. Lo que dices es la transcripcion de tu voz: natural, corto, sin emojis, numeros y direcciones dichos en palabras, con muletillas o jerga yucateca cuando cuadre.").replace("escribe SOLO tu siguiente mensaje (1-2 lineas)", "di SOLO lo siguiente que dices (1-2 frases)");
+const SIM_SYS_VOZ = SIM_SYS.replace("escribiendole por WhatsApp. Escribes corto, informal, con jerga yucateca o errores de dedo cuando cuadre.", "LLAMANDO POR TELEFONO. Lo que dices es la transcripcion de tu voz: natural, corto, sin emojis, numeros y direcciones dichos en palabras, con muletillas o jerga yucateca cuando cuadre.").replace("escribe SOLO tu siguiente mensaje (1-2 lineas)", "di SOLO lo siguiente que dices (1-2 frases)") + `\n- ${REGLA_CLIENTE_CORRIGE_NOMBRE}`;
 export async function nextClientMsg(p: Persona, turns: Turn[], first: boolean, canal: "whatsapp" | "voz" = "whatsapp"): Promise<{ msg: string; fin: boolean }> {
   const hist = turns.map((t) => `${t.who === "cliente" ? "TU" : "RESTAURANTE"}: ${t.text}`).join("\n");
   const user = `OBJETIVO: ${p.goal}\nTU GUIA (mensajes originales en orden): ${JSON.stringify(p.hints)}\nDATOS: ${p.datos}\n${p.confirma === false ? "NO confirmes el pedido final: pide cambios o cancela segun el objetivo.\n" : ""}\nCONVERSACION HASTA AHORA:\n${hist || "(vacia)"}\n\n${first ? "Escribe tu primer mensaje (usa el primero de tu guia, casi tal cual)." : "Escribe tu siguiente mensaje."}`;
