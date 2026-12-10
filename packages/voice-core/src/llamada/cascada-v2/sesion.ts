@@ -1231,7 +1231,7 @@ export const HABLA_CONTINUA_MS = 3_000;
 export const ESPERA_TURNO_CONTADO_MS = 1_000;
 
 /** Lecturas precargadas por turno y caracteres por resultado (el contexto precargado no debe encarecer el prompt mas de lo que ahorra). */
-export const PRECARGA_MAX = 4;
+export const PRECARGA_MAX = 5;
 export const PRECARGA_MAX_CHARS = 3_000;
 /** Plazo de cada lectura precargada: pasado, se descarta y el turno sigue (E2E r4: la API local tardo 4 s y retraso 6 s el turno). */
 export const PRECARGA_PLAZO_MS = 1_200;

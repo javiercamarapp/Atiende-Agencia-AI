@@ -46,17 +46,31 @@ export const CONFIRMACION_VOZ_PM = { confirmar: "confirmar_resumen", crear: "cre
  * controlador dira su propio texto (revision #752 P1-2). La plataforma ademas omite el acuse en sus propios turnos de riesgo (`esTurnoDeRiesgoVoz`). */
 export const OMITIR_ACUSE_VOZ_PM = (texto: string): boolean => evaluarPersonaVoz(texto) !== null;
 
+/** Palabras y giros de una llamada que no nombran un producto y vaciaban la busqueda (E2E r6: «autorizo. un cuarto de kilo de bistec» no encontraba nada). */
+const SIN_PRODUCTO_VOZ = /(?<![\p{L}])(?:autorizo|autorizado|acepto|est[aá] bien|quer[ií]a|quisi[eé]ramos|porfa)(?![\p{L}])/giu;
+/** La tortilla ELEGIDA («de maíz», «con tortilla de harina») no es parte del nombre del producto; «orden de tortillas de maíz» si es un producto y se conserva. */
+const TORTILLA_ELEGIDA = /(?<![\p{L}])(?:(?:con|en)\s+tortillas?\s+de|(?<!tortillas?\s)de)\s+(?:ma[ií]z|harina)(?![\p{L}])/giu;
+/** Un tramo que habla de hora, pago, nombre o salsas (que van en `doble_salsas`) no se busca en el menu. */
+const TRAMO_SIN_PRODUCTO = /\b(?:minutos?|horas?|efectivo|tarjeta|pago|nombre|soy|salsas?|domicilio|bien)\b/;
+
+function textoParaBuscar(texto: string): string {
+  // El punto separa frases (no el de «1.5 kg»).
+  return texto.replace(SIN_PRODUCTO_VOZ, " ").replace(TORTILLA_ELEGIDA, " ").replace(/\.(?!\d)/g, ", ");
+}
+
 /** Lecturas que el worker de PM PRECARGA antes de la primera vuelta del modelo (latencia, E2E r3: una vuelta de Luna ~2.5 s solo para pedirlas). Primer turno:
  * `buscar_cliente` y `consultar_sucursal`; cualquier turno que nombre productos: `buscar_producto` por producto (hasta 3). Una afirmacion pura no precarga. */
 export function precargaVozPm(texto: string, turno: number, branchSlug: string): { nombre: string; args: Record<string, unknown> }[] {
   const out: { nombre: string; args: Record<string, unknown> }[] = [];
   if (turno === 1) out.push({ nombre: "buscar_cliente", args: {} }, { nombre: "consultar_sucursal", args: { branch_slug: branchSlug } });
   if (!esAfirmacion(texto)) {
-    const { entera, partes } = consultasDeProductoDelMensaje(texto);
-    const consultas = partes.length > 0 ? partes : entera ? [entera] : [];
+    const { entera, partes } = consultasDeProductoDelMensaje(textoParaBuscar(texto));
+    const consultas = (partes.length > 0 ? partes : entera ? [entera] : [])
+      .map((q) => q.replace(/^[\s,]+|[\s,]+$/g, "").replace(/\s*,\s*/g, " "))
+      .filter((q) => /[a-z]{3,}/.test(q) && !TRAMO_SIN_PRODUCTO.test(q));
     for (const query of consultas.slice(0, 3)) out.push({ nombre: "buscar_producto", args: { query, branch_slug: branchSlug } });
   }
-  return out.slice(0, 4);
+  return out;
 }
 
 /** Una respuesta ambigua a la pregunta de grabacion con al menos estas palabras ya es el cliente siguiendo con su pedido: no se repregunta. */
