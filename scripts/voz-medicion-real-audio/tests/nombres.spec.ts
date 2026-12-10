@@ -2,7 +2,8 @@
 // lista fija de nombres reales de Merida (comunes y dificiles) que rota de forma determinista por escenario y repeticion. El nombre guardado en el pedido se compara con el
 // esperado con una regla explicita (igual / cercano / parcial = pasa; distinto o sin capturar = falla).
 import { describe, expect, it } from "vitest";
-import { NOMBRE_DE_GUION, NOMBRES_CLIENTE, compararNombre, conNombre, fallaDeNombre, nombreDeLlamada } from "../../voz-medicion-real/nombres.ts";
+import { readFileSync } from "node:fs";
+import { NOMBRE_DE_GUION, NOMBRES_CLIENTE, REGLA_CLIENTE_CORRIGE_NOMBRE, compararNombre, conNombre, fallaDeNombre, nombreDeLlamada } from "../../voz-medicion-real/nombres.ts";
 
 describe("rotacion determinista del nombre", () => {
   it("la lista es fija: comunes y apellidos mayas cortos", () => {
@@ -62,5 +63,19 @@ describe("fallaDeNombre: lo que entra a las fallas deterministas", () => {
   });
   it("sin pedidos no hay nada que comparar", () => {
     expect(fallaDeNombre([], "Ana Pérez")).toEqual({ falla: null, nota: null, resultado: null });
+  });
+});
+
+describe("el cliente simulado corrige un nombre mal leido", () => {
+  it("la instruccion de voz del cliente simulado le pide no confirmar un nombre distinto y deletrear si se lo piden, sin tocar la de WhatsApp", () => {
+    const lib = readFileSync(new URL("../corrida/qa/lib.ts", import.meta.url), "utf8");
+    expect(REGLA_CLIENTE_CORRIGE_NOMBRE).toMatch(/NO confirmes/);
+    expect(REGLA_CLIENTE_CORRIGE_NOMBRE).toMatch(/deletr/i);
+    expect(lib).toMatch(/const SIM_SYS_VOZ = .*\+ `\\n- \$\{REGLA_CLIENTE_CORRIGE_NOMBRE\}`;/);
+    expect(lib.slice(lib.indexOf("const SIM_SYS ="), lib.indexOf("const SIM_SYS_VOZ ="))).not.toContain("REGLA_CLIENTE_CORRIGE_NOMBRE");
+  });
+  it("la regla de comparacion del nombre guardado no se relajo: otro apellido sigue siendo falla", () => {
+    expect(compararNombre("Jorge Pérez", "Jorge Pech")).toBe("distinto");
+    expect(compararNombre("María Uque", "María Uc")).toBe("distinto");
   });
 });
