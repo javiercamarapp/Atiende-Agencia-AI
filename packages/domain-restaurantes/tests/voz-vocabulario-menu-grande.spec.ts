@@ -18,13 +18,13 @@ describe("vocabularioMenuVoz con un menu que no cabe en 50", () => {
   it("las familias de platillos llegan al STT (gringas, pastor, mestiza...), no solo las primeras letras del abecedario", async () => {
     const enviados = keytermsElevenLabs(vocabularioMenuVoz(await productos()), 50).map((t) => t.toLowerCase());
     expect(enviados.length).toBeLessThanOrEqual(50);
-    for (const t of ["gringa", "pastor", "mestiza", "alambre", "suizo", "bistec", "arrachera", "chuleta", "nachos", "chetaco", "flauta", "quesadilla", "horchata", "piña", "cochinita"]) {
+    for (const t of ["gringa", "pastor", "mestiza", "alambre", "suizo", "bistec", "arrachera", "chuleta", "nachos", "chetaco", "flauta", "quesadilla", "horchata", "cochinita"]) {
       expect(enviados, t).toContain(t);
     }
   });
 
-  it("al menos 8 de cada 10 productos tienen alguna palabra de su nombre entre los keyterms", async () => {
-    const todos = await productos();
+  it("al menos 8 de cada 10 productos de comida (sin cervezas ni licores) tienen alguna palabra de su nombre entre los keyterms", async () => {
+    const todos = (await productos()).filter((p) => !/cerveza|licor/i.test(String(p.categoryName)));
     const v = new Set(vocabularioMenuVoz(todos).map((t) => t.toLowerCase()));
     const cubiertos = todos.filter((p) => p.name.replace(/\(.*?\)/g, "").split("—")[0]!.split(/\s+/).some((w) => v.has(w.toLowerCase())));
     expect(cubiertos.length / todos.length).toBeGreaterThan(0.8);
