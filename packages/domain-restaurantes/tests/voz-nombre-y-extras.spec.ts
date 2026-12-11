@@ -2,7 +2,7 @@
 //  - se guardo «Guadalupe Chan, con enero al final», «Itel-», «Itel 23», «Bueno»: la aclaracion de ortografia y la basura del STT llegaban al pedido;
 //  - «una extra de piña» ($19) se tomo como el complemento sin costo y el pedido salio por $145 en vez de $164;
 //  - tras una correccion del nombre no se pedia deletreo (Pech -> Pérez -> Espech -> Peche, sin cerrar).
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { limpiarNombreVoz } from "../src/voz/nombre-cliente-voz.ts";
 import { REGLAS_CONDICIONALES_VOZ_PM, REGLAS_VOZ_NUCLEO } from "../src/voz/perfil-voz-pm.ts";
 import { invokeAgentTool } from "../src/agent-tools/registry.ts";
@@ -55,6 +55,10 @@ async function cotizar(extra: Record<string, unknown>) {
 }
 
 describe("cotizar_pedido en voz: la piña del complemento no esta cobrada", () => {
+  // Reloj fijo (viernes 14:00 en Mérida): con la hora real la sucursal ya no toma pedidos de noche y la prueba fallaba sola.
+  beforeAll(() => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-11T20:00:00Z")); });
+  afterAll(() => vi.useRealTimers());
+
   it("avisa sin ambigüedad cuando va como complemento y no como «Extra Piña»", async () => {
     const r = await cotizar({});
     expect(JSON.stringify(r.result)).toMatch(/aviso_extras.*SIN costo.*Extra Piña/);
