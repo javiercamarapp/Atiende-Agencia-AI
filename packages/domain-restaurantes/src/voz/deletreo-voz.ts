@@ -49,7 +49,10 @@ export function extraerDeletreo(texto: string, pedido = false): string[] {
   let cuantas = 0;
   let firmes = 0;
   const cerrar = (): void => {
-    if (cuantas >= LETRAS_MIN && firmes >= 1) grupos.push({ palabra: enTitulo(letras), firmes });
+    // «C H A N, ce hache a ene»: la misma palabra dicha dos veces de corrido.
+    const mitad = letras.slice(0, letras.length / 2);
+    const palabra = mitad.length >= LETRAS_MIN && mitad + mitad === letras ? mitad : letras;
+    if (cuantas >= LETRAS_MIN && firmes >= 1) grupos.push({ palabra: enTitulo(palabra), firmes });
     letras = "";
     cuantas = 0;
     firmes = 0;
