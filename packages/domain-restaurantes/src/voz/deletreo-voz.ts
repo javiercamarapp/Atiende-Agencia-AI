@@ -18,7 +18,7 @@ const DEBILES = new Set(["de", "te", "ve", "che", "ye", "ere"]);
 const LETRAS_MIN = 3;
 const INEQUIVOCAS_MIN = 2;
 
-const sinAcentos = (t: string): string => t.toLowerCase().replace(/ñ/g, "\u0001").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\u0001/g, "ñ");
+const sinAcentos = (t: string): string => t.toLowerCase().split("ñ").map((p) => p.normalize("NFD").replace(/[\u0300-\u036f]/g, "")).join("ñ");
 const enTitulo = (t: string): string => t.charAt(0).toUpperCase() + t.slice(1);
 
 interface Letra {
