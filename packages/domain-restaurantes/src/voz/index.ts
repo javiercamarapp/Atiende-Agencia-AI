@@ -45,3 +45,4 @@ export type { ReglaCondicionalVoz } from "./perfil-voz-pm.ts";
 export type { EntradaBloqueReglasVoz, EntradaComportamientoVoz, EntradaInstruccionVoz } from "./perfil-voz-pm.ts";
 export { evaluarAlertasVozDelSistema } from "./alertas-sistema.ts";
 export type { ResultadoAlertasVozSistema } from "./alertas-sistema.ts";
+export * from "./deletreo-voz.ts";
