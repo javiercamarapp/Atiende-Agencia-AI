@@ -19,6 +19,10 @@ describe("extraerDeletreo (letras dichas en español)", () => {
     expect(extraerDeletreo(texto)).toEqual(esperado);
   });
 
+  it("el mismo apellido deletreado dos veces seguidas («Q U I, cu u i») no se duplica", () => {
+    expect(extraerDeletreo("L U N A, ele u ene a.")).toEqual(["Luna"]);
+  });
+
   it("si el agente pidio deletrear, bastan grupos con una sola letra inequivoca", () => {
     expect(extraerDeletreo("Ana: a, ene, a; ele, e, i, te, e, te.", true)).toEqual(["Ana", "Leitet"]);
   });
