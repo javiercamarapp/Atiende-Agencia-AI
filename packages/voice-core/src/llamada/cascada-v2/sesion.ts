@@ -537,7 +537,10 @@ class SesionCascadaV2 implements VozSesionLlamada {
     const nuevas = reglasActivadas(this.apertura.reglasCondicionales, texto, this.reglasActivas);
     for (const r of nuevas) this.reglasActivas.add(r.id);
     if (nuevas.length > 0) this.log("v2_reglas_activadas", { cantidad: nuevas.length });
-    this.mensajes.push({ role: "user", content: nuevas.length > 0 ? `${TITULO_REGLAS_CONDICIONALES}\n${nuevas.map((r) => r.texto).join("\n")}\n\n# LO QUE DIJO EL CLIENTE\n${texto}` : texto });
+    // Nota de la vertical (nunca sobre el disparador del saludo, que no es del cliente).
+    const nota = seq === undefined ? null : (this.h.anotar?.(texto) ?? null);
+    const previo = [...(nuevas.length > 0 ? [TITULO_REGLAS_CONDICIONALES, ...nuevas.map((r) => r.texto)] : []), ...(nota !== null ? [nota] : [])];
+    this.mensajes.push({ role: "user", content: previo.length > 0 ? `${previo.join("\n")}\n\n# LO QUE DIJO EL CLIENTE\n${texto}` : texto });
     this.esperandoAlCliente.cotizoEnTurno = false;
     this.esperandoAlCliente.huellaCotizada = null;
     this.esperandoAlCliente.totalCotizado = null;

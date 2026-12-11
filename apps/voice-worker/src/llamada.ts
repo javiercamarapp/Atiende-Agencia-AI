@@ -11,7 +11,7 @@
 //   5. Escalera, puente de audio, controlador. Al terminar: se vacia la despedida, se cuelga, se registran turnos, costo por escalon y cierre.
 //
 // El worker nunca contesta a medias: sin contexto de la API (o sin token) dice el pregrabado de falla y cuelga, sin abrir sesion con el proveedor.
-import { ControladorLlamada, afirmaPedidoRegistrado, canonicalizeMexicanPhone, consultasDeProductoDelMensaje, crearEjecutorTools, crearGuardiaPersonaVoz, evaluarPersonaVoz, transporteHttp, LIMITES_VOZ_PM } from "@atiende/domain-restaurantes";
+import { ControladorLlamada, afirmaPedidoRegistrado, canonicalizeMexicanPhone, consultasDeProductoDelMensaje, crearEjecutorTools, crearGuardiaPersonaVoz, crearMemoriaNombreVoz, extraerDeletreo, evaluarPersonaVoz, transporteHttp, LIMITES_VOZ_PM } from "@atiende/domain-restaurantes";
 import type { AbrirSesionLlamada, EjecutorTools, MensajeId, SumideroLog, TransporteTools, VozResultado } from "@atiende/domain-restaurantes";
 import { MezcladorSalida, conAvisosDeHerramienta, esAfirmacion, costoTotalMicroUsd, eventoSinPII, eventosCostoLlamada, referenciaLlamada } from "@atiende/voice-core";
 import type { EscaleraLlamada, LimitesLlamada, VozSesionLlamada } from "@atiende/voice-core";
@@ -20,6 +20,7 @@ import type { AperturaPrivacidad, ClienteApi, ContextoLlamada, TurnoRegistro } f
 import { franjaDeHora, modoEntradaDeLlamada, normalizarNumero, resolverTopeMensualMicroUsd } from "./config.ts";
 import { DEFINICION_CONFIRMAR_TELEFONO, INSTRUCCION_TELEFONO_NO_CONFIABLE, TOOL_CONFIRMAR_TELEFONO, resolverTelefonoLlamante } from "./telefono-llamante.ts";
 import type { ConfigWorker, EntradaDnis } from "./config.ts";
+import { conNombreDeLaLlamada } from "./nombre-llamada.ts";
 import { PuenteAudio } from "./puente-audio.ts";
 import type { AudioWav } from "./audio/pcm.ts";
 import type { LlamadaTelefonica } from "./telefonia/puerto.ts";
@@ -53,6 +54,8 @@ const TORTILLA_ELEGIDA = /(?<![\p{L}])(?:(?:con|en)\s+tortillas?\s+de|(?<!tortil
 /** Un tramo que habla de hora, pago, nombre o salsas (que van en `doble_salsas`) no se busca en el menu. */
 const TRAMO_SIN_PRODUCTO = /\b(?:minutos?|horas?|efectivo|tarjeta|pago|nombre|soy|salsas?|domicilio|bien)\b/;
 
+const CON_CANTIDAD = /\d|(?<![\p{L}])(?:un|una|unos|unas|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|doce|media|medio|cuarto|orden|ordenes|órdenes|kilo)(?![\p{L}])/iu;
+
 function textoParaBuscar(texto: string): string {
   // El punto separa frases (no el de «1.5 kg»).
   return texto.replace(SIN_PRODUCTO_VOZ, " ").replace(TORTILLA_ELEGIDA, " ").replace(/\.(?!\d)/g, ", ");
@@ -60,10 +63,12 @@ function textoParaBuscar(texto: string): string {
 
 /** Lecturas que el worker de PM PRECARGA antes de la primera vuelta del modelo (latencia, E2E r3: una vuelta de Luna ~2.5 s solo para pedirlas). Primer turno:
  * `buscar_cliente` y `consultar_sucursal`; cualquier turno que nombre productos: `buscar_producto` por producto (hasta 3). Una afirmacion pura no precarga. */
-export function precargaVozPm(texto: string, turno: number, branchSlug: string): { nombre: string; args: Record<string, unknown> }[] {
+export function precargaVozPm(texto: string, turno: number, branchSlug: string, preguntaPrevia: string | null = null): { nombre: string; args: Record<string, unknown> }[] {
   const out: { nombre: string; args: Record<string, unknown> }[] = [];
   if (turno === 1) out.push({ nombre: "buscar_cliente", args: {} }, { nombre: "consultar_sucursal", args: { branch_slug: branchSlug } });
-  if (!esAfirmacion(texto)) {
+  // Un deletreo, o la respuesta a «¿a nombre de quién?» sin cantidades, no nombra productos: «Pech» casaba con «Pechuga» y la lista confundia al modelo.
+  const esNombre = extraerDeletreo(texto).length > 0 || (preguntaPrevia !== null && /nombre|apellido|deletr/i.test(preguntaPrevia) && !CON_CANTIDAD.test(texto));
+  if (!esAfirmacion(texto) && !esNombre) {
     const { entera, partes } = consultasDeProductoDelMensaje(textoParaBuscar(texto));
     const consultas = (partes.length > 0 ? partes : entera ? [entera] : [])
       .map((q) => q.replace(/^[\s,]+|[\s,]+$/g, "").replace(/\s*,\s*/g, " "))
@@ -352,6 +357,10 @@ export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion,
       consultandoConsentimiento = false;
     }
   };
+  // Nombre del cliente: lo deletreado (o la ortografia del historial del telefono) se aplica en codigo a `customer_name`.
+  const memoriaNombre = crearMemoriaNombreVoz();
+  let dichoPorElAgente = "";
+  let preguntaPrevia: string | null = null;
   const abrirSesion: AbrirSesionLlamada = async (apertura, h) => {
     const sesion = await escalera.abrirSesion(contexto.temperatura !== null ? { ...apertura, temperatura: contexto.temperatura } : apertura, {
       ...h,
@@ -366,7 +375,16 @@ export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion,
         void procesarConsentimiento(texto);
         return contado;
       },
-      precargar: (texto, turno) => precargaVozPm(texto, turno, entrada.branchSlug),
+      agenteDijo: (texto) => {
+        dichoPorElAgente = `${dichoPorElAgente} ${texto}`.slice(-600);
+        h.agenteDijo(texto);
+      },
+      anotar: (texto) => {
+        preguntaPrevia = dichoPorElAgente === "" ? null : dichoPorElAgente;
+        dichoPorElAgente = "";
+        return memoriaNombre.anotar(texto, preguntaPrevia);
+      },
+      precargar: (texto, turno) => precargaVozPm(texto, turno, entrada.branchSlug, preguntaPrevia),
       interrumpido: () => {
         puente.cortarAudio();
         h.interrumpido();
@@ -422,7 +440,7 @@ export async function atenderLlamada(tel: LlamadaTelefonica, deps: DepsAtencion,
     propertyId,
     organizationId,
     abrirSesion,
-    ejecutor,
+    ejecutor: conNombreDeLaLlamada(ejecutor, memoriaNombre, { confirmarPorWhatsapp: deps.config.confirmarNombrePorWhatsapp === true }),
     instruccion: telefonoPendiente ? `${contexto.instruccion}\n\n${INSTRUCCION_TELEFONO_NO_CONFIABLE}` : contexto.instruccion,
     voiceId: contexto.voiceId,
     // Cascada v2: nombres del menu como keyterms del STT, modelo de los ajustes del agente y voz telefonica de la sucursal (la API vieja no los manda: valores de la plataforma).

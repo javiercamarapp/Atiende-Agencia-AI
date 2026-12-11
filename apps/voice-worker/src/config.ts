@@ -57,6 +57,8 @@ export interface ConfigWorker {
   /** `VOZ_CIERRE_SERVIDOR`: cierre del pedido por el servidor en la cascada v2 (el resumen de la cotizacion lo lee el servidor y, tras el «si», confirma y crea sin el modelo;
    * cotizar_pedido acepta nombre y direccion). ENCENDIDO por omision; `0` / `false` / `no` / `off` lo apagan. Solo actua si la API ya manda `resumen_hablado` / `cierre_servidor`. */
   readonly cierreServidor: boolean;
+  /** `VOZ_CONFIRMAR_NOMBRE_WHATSAPP=1`: si el cliente corrigio su nombre dos veces, el pedido se marca en las notas para que la sucursal lo confirme. Apagado por omision; no envia nada. */
+  readonly confirmarNombrePorWhatsapp?: boolean;
   /** `VOZ_STT_ELEVENLABS`: variante del STT de ElevenLabs de la cascada v2 (`scribe_v2_realtime` por omision; `scribe_v3_live` = prediccion de fin de turno;
    * `scribe_v3_live_vad` = ese modelo con commit por silencio). Para medir; produccion no la define. */
   readonly sttElevenLabs: VarianteSttElevenLabs;
@@ -284,6 +286,7 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
     ruido,
     cerebroDosNiveles,
     cierreServidor,
+    confirmarNombrePorWhatsapp: ["1", "true", "si", "on"].includes((env.VOZ_CONFIRMAR_NOMBRE_WHATSAPP ?? "").trim().toLowerCase()),
     sttElevenLabs,
     sttFinAfirmacionMs: finAfirmacion.ms,
     proveedoresZdr,
