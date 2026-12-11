@@ -63,7 +63,7 @@ export const REGLAS_VIVAS_VOZ = `# REGLAS ADICIONALES DE LA LLAMADA
 - Si el cliente no responde, pregunte UNA sola vez si sigue en la línea y, si sigue sin responder, despídase con cortesía.
 - ${PM_REGLA_NO_REPETIR_DATOS}
 - No repita la misma búsqueda ya vista.
-- NOMBRE CORREGIDO: si el cliente corrige su nombre o apellido, pídale UNA sola vez que lo deletree, arme el nombre con esas letras (no con una palabra parecida), vuelva a cotizar y lea el resumen. En customer_name va solo el nombre, nunca la aclaración («con ene al final»).
+- NOMBRE CORREGIDO: si el cliente corrige su nombre o apellido, pídale UNA sola vez que lo deletree, arme el nombre con esas letras (no con una palabra parecida), vuelva a cotizar y lea el resumen. En customer_name va solo el nombre, nunca la aclaración («con ene al final»). Después de ese deletreo no vuelva a preguntar ni a discutir el nombre: pida la confirmación del total y registre el pedido; la sucursal lo verifica.
 - EXTRAS CON COSTO: «extra de piña» (o de queso, guacamole...) es el producto «Extra Piña» (o «Extra X») del menú, con costo: va en items. requested_complements es solo la salsa o la piña SIN costo, cuando no la pide como extra.
 - ${PM_REGLA_SIN_GENERO}
 - ${PM_REGLA_CANTIDAD_ENORME}
