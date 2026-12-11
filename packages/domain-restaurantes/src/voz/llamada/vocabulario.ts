@@ -24,7 +24,8 @@ function limpiar(t: string): string {
   return fuera.split(/\s/).filter((x) => x !== "").join(" ");
 }
 
-/** Apellidos mayas frecuentes en Yucatan (3 letras o mas: el STT no admite menos): pista para el nombre del cliente (E2E r6: el nombre es la falla mas comun). */
+/** Apellidos mayas frecuentes en Yucatan (3 letras o mas: el STT no admite menos): pista para el nombre del cliente. APAGADOS por omision (`VOZ_STT_APELLIDOS_REGION=1`):
+ * varios coinciden con los nombres que usa el cliente simulado de la medicion, que asi saldria mejor de lo que saldria un nombre cualquiera. */
 export const APELLIDOS_YUCATAN_STT: readonly string[] = Object.freeze(["Pech", "Chan", "Canché", "Dzul", "Poot", "Canul", "Cauich", "Couoh", "Dzib", "Balam", "Tun", "Euán"]);
 
 // Menu que no cabe: mas del doble de nombres base que terminos. Ahi los nombres completos solo alcanzan para las primeras letras (E2E r6: PM mandaba de «Agua» a «Cebollas»
@@ -95,9 +96,10 @@ function palabrasDelMenu(productos: readonly ProductoVocab[], max: number): stri
   return [...elegidas.values()];
 }
 
-export function vocabularioMenuVoz(productos: readonly ProductoVocab[], max: number = VOCABULARIO_VOZ_MAX): string[] {
+export function vocabularioMenuVoz(productos: readonly ProductoVocab[], max: number = VOCABULARIO_VOZ_MAX, opciones: { readonly apellidos?: boolean } = {}): string[] {
   if (new Set(productos.map((p) => nombreBase(p.name))).size > max * 2) {
-    const apellidos = APELLIDOS_YUCATAN_STT.slice(0, max);
+    const conApellidos = opciones.apellidos ?? ["1", "true", "si", "on"].includes((process.env.VOZ_STT_APELLIDOS_REGION ?? "").trim().toLowerCase());
+    const apellidos = conApellidos ? APELLIDOS_YUCATAN_STT.slice(0, max) : [];
     return [...palabrasDelMenu(productos, max - apellidos.length), ...apellidos];
   }
   const orden = [...productos].sort(
