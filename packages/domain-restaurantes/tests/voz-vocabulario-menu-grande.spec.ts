@@ -1,5 +1,5 @@
 // Menu grande (PM: 278 productos, 228 nombres base y 50 keyterms). E2E r6 (P14): los 50 se llenaban en orden alfabetico (A-C) y «gringas» nunca llegaba al STT, que oia «brindis».
-// Con un menu que no cabe, los terminos son PALABRAS distintivas (familias de platillos y los que quedarian sin ninguna) mas apellidos frecuentes de Yucatan para el nombre del cliente.
+// Con un menu que no cabe, los terminos son PALABRAS distintivas (familias de platillos y los que quedarian sin ninguna) y, solo con la bandera, apellidos frecuentes de Yucatan para el nombre del cliente.
 import { describe, expect, it } from "vitest";
 import { keytermsElevenLabs } from "@atiende/voice-core";
 import { buildPmSeedPlan } from "../src/seed/pm-demo.ts";
@@ -30,8 +30,16 @@ describe("vocabularioMenuVoz con un menu que no cabe en 50", () => {
     expect(cubiertos.length / todos.length).toBeGreaterThan(0.8);
   });
 
-  it("incluye los apellidos frecuentes de Yucatan, que el STT acepta (3 a 20 letras)", async () => {
-    const enviados = keytermsElevenLabs(vocabularioMenuVoz(await productos()), 50);
+  it("por omision no manda ningun apellido: los terminos salen solo del menu (una medicion de voz no debe pistar al STT con nombres de clientes)", async () => {
+    const lista = await productos();
+    const delMenu = lista.map((p) => `${p.name} ${p.searchKeywords?.join(" ") ?? ""}`).join(" ").toLowerCase().split(/[^\p{L}\p{N}]+/u);
+    const sueltos = vocabularioMenuVoz(lista).filter((t) => !t.toLowerCase().split(/[^\p{L}\p{N}]+/u).every((w) => w === "" || delMenu.includes(w)));
+    expect(sueltos).toEqual([]);
+  });
+
+  it("los apellidos frecuentes de la region entran solo si se piden (bandera VOZ_STT_APELLIDOS_REGION), y el STT los acepta", async () => {
+    const lista = await productos();
+    const enviados = keytermsElevenLabs(vocabularioMenuVoz(lista, 50, { apellidos: true }), 50);
     expect(APELLIDOS_YUCATAN_STT.length).toBeGreaterThanOrEqual(10);
     for (const a of APELLIDOS_YUCATAN_STT) expect(enviados).toContain(a);
   });
