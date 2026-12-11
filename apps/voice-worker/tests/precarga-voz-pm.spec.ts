@@ -38,4 +38,12 @@ describe("precarga de lecturas de voz PM", () => {
   it("la hora, el pago y el nombre no se buscan como productos", () => {
     expect(consultas("Paso en cuarenta minutos y pago en efectivo, a nombre de Rodrigo Cámara.", 4)).toEqual([]);
   });
+
+  it("un deletreo, o la respuesta a la pregunta del nombre, no se buscan en el menu (el nombre casaba con platillos parecidos)", () => {
+    const productos = (t: string, preguntaPrevia: string | null) => precargaVozPm(t, 3, "garcia-lavin", preguntaPrevia).filter((x) => x.nombre === "buscar_producto");
+    expect(productos("cu, u, i, erre, o, zeta", null)).toEqual([]);
+    expect(productos("Quiroz, Marta Quiroz", "¿Me repite su apellido, por favor?")).toEqual([]);
+    expect(productos("Y también dos gringas", "¿A nombre de quién lo registro?").length).toBe(1);
+    expect(productos("Gringas de pastor", "¿Qué le preparo?").length).toBe(1);
+  });
 });
