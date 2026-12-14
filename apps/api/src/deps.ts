@@ -348,8 +348,7 @@ export interface AppDeps {
    *  captura responde 503. El ingreso y el costo del P&L salen de `cfoRepo`. */
   readonly pylRepo?: (db: TenantDbSession) => PylRepository;
   /** Zona CFO segura (SA-41): rol `finanzas` de solo lectura y bitacora de cada consulta financiera
-   *  (packages/db/migrations/0034_superadmin_zona_cfo.sql, ver superadmin-seguridad/zona-cfo.ts y
-   *  routes/superadmin-zona-cfo.ts). Fabrica por sesion del caller. OPCIONAL: ausente o migracion sin
+   *  (packages/db/migrations/0034_superadmin_zona_cfo.sql, ver superadmin-seguridad/zona-cfo.ts). Fabrica por sesion del caller. OPCIONAL: ausente o migracion sin
    *  aplicar -> sin rol restringido y sin bitacora (el comportamiento anterior, nunca un 500). */
   readonly cfoZoneRepo?: (db: TenantDbSession) => CfoZoneRepository;
   /** Resumen y actividad de agentes de la consola de superadmin (SA-L-05/SA-L-06; ver

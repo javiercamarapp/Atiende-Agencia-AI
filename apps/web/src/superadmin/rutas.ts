@@ -28,7 +28,6 @@ import {
   Plug,
   Power,
   ShieldAlert,
-  ShieldCheck,
   ShieldOff,
   Tags,
 } from "lucide-react";
@@ -78,7 +77,6 @@ export const CONTROL: readonly RutaSuperadmin[] = [
   { to: "/superadmin/auditoria-denegaciones", label: "Auditoría de denegaciones", icon: ShieldOff },
   { to: "/superadmin/privacidad", label: "Privacidad", icon: Lock },
   { to: "/superadmin/supresion", label: "Supresión de contactos", icon: BellOff },
-  { to: "/superadmin/zona-cfo", label: "Zona CFO segura", icon: ShieldCheck },
   { to: "/superadmin/planes", label: "Planes y precios", icon: Tags },
 ];
 
@@ -137,6 +135,7 @@ export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/gasto-api": "/superadmin/consumo-ia",
   "/superadmin/cfo": "/superadmin/costos-facturacion",
   "/superadmin/ejecutivo": "/superadmin/costos-facturacion",
+  "/superadmin/zona-cfo": "/superadmin/seguridad",
   // SA-L-20: la gestion de organizaciones es la pestana "Gestion" de Organizaciones (sin 404 en enlaces y notificaciones viejas).
   "/superadmin/gestion-organizaciones": "/superadmin/organizaciones?tab=gestion",
   // Cerebro de ventas y Mapa de prospectos se retiraron: sus rutas vuelven al Resumen.

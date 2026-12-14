@@ -55,11 +55,8 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   // Contrato por cliente (SA-43): cambiar las condiciones comerciales de una organizacion.
   { method: "POST", pattern: /^\/superadmin\/contratos$/, label: "dar de alta el contrato de una organizacion" },
   { method: "POST", pattern: /^\/superadmin\/contratos\/[^/]+\/enmiendas$/, label: "enmendar el contrato de una organizacion" },
-  // Zona CFO (SA-41): exportar datos financieros, asignar o retirar el rol `finanzas` y leer la bitacora de consultas.
+  // Exportar datos financieros.
   { method: "GET", pattern: /^\/superadmin\/pyl\/export\.csv$/, label: "exportar el P&L en CSV" },
-  { method: "PUT", pattern: /^\/superadmin\/zona-cfo\/roles\/[^/]+$/, label: "asignar o retirar el rol finanzas" },
-  { method: "GET", pattern: /^\/superadmin\/zona-cfo\/bitacora$/, label: "leer la bitacora de consultas financieras" },
-  { method: "GET", pattern: /^\/superadmin\/zona-cfo\/roles$/, label: "listar los roles de la zona CFO" },
   // Lista de supresion de plataforma (SA-L-46): agregar un contacto como "no contactar".
   { method: "POST", pattern: /^\/superadmin\/supresion\/no-contactar$/, label: "agregar un contacto a la lista de no contactar" },
   // Credenciales de Meta por organizacion (migracion 0090): registrar, rotar y revocar el token y el secreto de una app de Meta y decidir
