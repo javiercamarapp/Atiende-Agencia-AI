@@ -178,7 +178,8 @@ async function flujoComanda(mundo: Mundo, opts: OpcionesFlujo): Promise<void> {
       if (faltante) mundo.agente(`Le comento que el pedido mínimo a domicilio es de $200 y le faltan $${faltante}. ¿Desea agregar algo más o prefiere pasar a recoger?`);
     }
   }
-  const args = itemsArgs(mundo, slug, opts.items, opts.tortilla);
+  // Las aguas de cortesia del martes se piden como renglones (el servidor las deja en $0), igual que en produccion.
+  const args = itemsArgs(mundo, slug, [...opts.items, ...opts.cortesias.map((producto) => ({ producto, piezas: 1 }))], opts.tortilla);
   if (!args) throw new Error(`${caso.id}: producto no encontrado en ${slug}`);
   const cot = mundo.ejecutar("cotizar_pedido", {
     branch_slug: slug,
@@ -186,7 +187,6 @@ async function flujoComanda(mundo: Mundo, opts: OpcionesFlujo): Promise<void> {
     canal: opts.canal,
     ...(opts.canal === "domicilio" ? { colonia_entrega: colonia ?? "" } : {}),
     payment_method: opts.pago,
-    ...(opts.cortesias.length > 0 ? { cortesias: opts.cortesias } : {}),
   }) as { error?: string; quote?: { total: number } };
   if (cot.error || !cot.quote) throw new Error(`${caso.id}: la cotización falló: ${cot.error}`);
 
@@ -219,7 +219,6 @@ async function flujoComanda(mundo: Mundo, opts: OpcionesFlujo): Promise<void> {
       ...(opts.canal === "domicilio" ? { customer_address: (datos.direccion ?? "").split(/\. [A-ZÁÉÍÓÚ]{4,}/)[0], colonia_entrega: colonia ?? "" } : {}),
       ...(notas ? { notes: notas } : {}),
       ...(horaRecogida ? { hora_recogida: horaRecogida } : {}),
-      ...(opts.cortesias.length > 0 ? { cortesias: opts.cortesias } : {}),
     }) as { error?: string };
   let creado = crear();
   if (creado.error) {

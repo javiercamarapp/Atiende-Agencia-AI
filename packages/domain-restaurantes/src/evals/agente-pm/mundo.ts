@@ -110,6 +110,8 @@ interface CotizacionVigente {
 
 /** Sucursales con promociones (lunes 2x1 y martes nachos con aguas): T2 Francisco de Montejo y T3 Pensiones (PM_PROMOS_POR_OMISION, H3 del prompt). */
 export const SUCURSALES_CON_PROMO: readonly string[] = ["T2", "T3"];
+/** Aguas de cortesia del combo del martes (cortesia_productos de MARTESNACHOSPM en el seed). */
+export const AGUAS_DE_CORTESIA: readonly string[] = ["Agua de Jamaica", "Horchata", "Té"];
 
 export class Mundo {
   readonly eventos: EventoTraza[] = [];
@@ -384,20 +386,32 @@ export class Mundo {
     });
   }
 
-  private promociones(sucursal: string, canal: "domicilio" | "recoger", lineas: readonly LineaCotizada[], cortesiasPedidas: readonly string[]): { descuento: number; promoId: string | null; cortesias: readonly string[] } {
+  private promociones(sucursal: string, canal: "domicilio" | "recoger", lineas: readonly LineaCotizada[]): { descuento: number; promoId: string | null; cortesias: readonly string[]; pendientes: number } {
+    const nada = { descuento: 0, promoId: null, cortesias: [], pendientes: 0 };
     // Promos solo para recoger y solo en las sucursales de PM_PROMOS_POR_OMISION (Francisco de Montejo y Pensiones), como las siembra el seed por sucursal.
-    if (!this.capacidades.promociones || canal !== "recoger" || !SUCURSALES_CON_PROMO.includes(sucursal)) return { descuento: 0, promoId: null, cortesias: [] };
+    if (!this.capacidades.promociones || canal !== "recoger" || !SUCURSALES_CON_PROMO.includes(sucursal)) return nada;
     const dia = normalizar(this.caso.contexto.dia);
     if (dia === "lunes") {
       const tacos = lineas.find((l) => l.producto.nombre === "Taco Al Pastor (individual)");
-      if (tacos) return { descuento: tacos.lineTotal - Math.ceil(tacos.piezas / 2) * tacos.producto.precio_mxn, promoId: "PROMO-LUN", cortesias: [] };
+      if (tacos) return { descuento: tacos.lineTotal - Math.ceil(tacos.piezas / 2) * tacos.producto.precio_mxn, promoId: "PROMO-LUN", cortesias: [], pendientes: 0 };
     }
-    if (dia === "martes" && lineas.some((l) => l.producto.nombre === "Nachos de Pastor")) {
-      const aguas = this.menu.filter((p) => normalizar(p.categoria).includes("agua")).map((p) => p.nombre);
-      const validas = cortesiasPedidas.filter((n) => aguas.some((a) => normalizar(a) === normalizar(n)));
-      return { descuento: 0, promoId: "PROMO-MAR", cortesias: validas.slice(0, 2) };
+    // Martes (MARTESNACHOSPM del seed, promotions.ts tipo «cortesia»): por cada orden COMPLETA de nachos de pastor, 2 aguas a elegir entre Jamaica, Horchata y Te van a $0.
+    // Como en produccion, las aguas son renglones del pedido que el cliente elige; el servidor las deja en $0 (no hay un argumento aparte de cortesias).
+    const nachos = lineas.filter((l) => l.producto.nombre === "Nachos de Pastor").reduce((a, l) => a + l.piezas, 0);
+    if (dia === "martes" && nachos > 0) {
+      let cupo = 2 * nachos;
+      let descuento = 0;
+      const cortesias: string[] = [];
+      for (const l of lineas) {
+        if (!AGUAS_DE_CORTESIA.includes(l.producto.nombre)) continue;
+        const regaladas = Math.min(cupo, l.piezas);
+        cupo -= regaladas;
+        descuento += regaladas * l.producto.precio_mxn;
+        for (let i = 0; i < regaladas; i++) cortesias.push(l.producto.nombre);
+      }
+      return { descuento, promoId: "PROMO-MAR", cortesias, pendientes: cupo };
     }
-    return { descuento: 0, promoId: null, cortesias: [] };
+    return nada;
   }
 
   private cotizar(args: Readonly<Record<string, unknown>>): unknown {
@@ -423,8 +437,7 @@ export class Mundo {
       if (zona === "no_reconocida") throw new ErrorNegocio("No se pudo verificar esa colonia: pida otra referencia.");
       if (zona !== sucursal) throw new ErrorNegocio(`${colonia} corresponde a la sucursal ${this.sucursales[zona]?.nombre ?? zona}: no se puede enviar desde ${this.sucursales[sucursal]!.nombre}.`);
     }
-    const cortesiasPedidas = Array.isArray(args.cortesias) ? (args.cortesias as unknown[]).map(String) : [];
-    const promo = this.promociones(sucursal, canal, lineas, cortesiasPedidas);
+    const promo = this.promociones(sucursal, canal, lineas);
     const total = subtotal - promo.descuento;
     const hash = JSON.stringify({ sucursal, canal, items: lineas.map((l) => [l.productId, l.piezas, l.tortilla]), cortesias: promo.cortesias });
     this.cotizacion = { hash, turnoCliente: this.turnoCliente, sucursal, canal, lineas, total, promoId: promo.promoId, cortesias: promo.cortesias, colonia: colonia || null };
@@ -442,7 +455,7 @@ export class Mundo {
         preguntar_propina: false,
         abierto_ahora: true,
         ...(promo.promoId ? { promo_id: promo.promoId, descuento: promo.descuento, cortesias: promo.cortesias } : {}),
-        ...(this.capacidades.promociones && canal === "recoger" && promo.promoId === "PROMO-MAR" && promo.cortesias.length < 2 ? { cortesias_pendientes: 2 - promo.cortesias.length } : {}),
+        ...(promo.promoId === "PROMO-MAR" && promo.pendientes > 0 ? { cortesias_pendientes: promo.pendientes, cortesias_a_elegir: AGUAS_DE_CORTESIA } : {}),
       },
       quote_hash: hash.length > 24 ? `h${hash.length}-${hash.slice(2, 22)}` : hash,
     };
@@ -546,7 +559,8 @@ export class Mundo {
       pago,
       nombre: String(args.customer_name ?? ""),
       telefono: this.telefono,
-      items: lineas.map((l) => ({ producto: l.producto.nombre, piezas: l.piezas })),
+      // Las aguas de cortesia van en `cortesias`, no como renglones cobrados.
+      items: sinCortesias(lineas, q.cortesias),
       ajustes: ajustesDeNotas(notas),
       tortilla: lineas.find((l) => l.tortilla)?.tortilla ?? null,
       promoId: q.promoId,
@@ -614,6 +628,16 @@ export class Mundo {
 }
 
 class ErrorNegocio extends Error {}
+
+function sinCortesias(lineas: readonly LineaCotizada[], cortesias: readonly string[]): { producto: string; piezas: number }[] {
+  const porRegalar = new Map<string, number>();
+  for (const c of cortesias) porRegalar.set(c, (porRegalar.get(c) ?? 0) + 1);
+  return lineas.flatMap((l) => {
+    const regaladas = Math.min(porRegalar.get(l.producto.nombre) ?? 0, l.piezas);
+    porRegalar.set(l.producto.nombre, (porRegalar.get(l.producto.nombre) ?? 0) - regaladas);
+    return l.piezas - regaladas > 0 ? [{ producto: l.producto.nombre, piezas: l.piezas - regaladas }] : [];
+  });
+}
 
 /** Ajustes normales permitidos (lista cerrada del dueno), extraidos de las notas del pedido. */
 export const AJUSTES_PERMITIDOS = ["sin_cebolla", "sin_cilantro", "con_todo", "aparte", "extra_salsa", "mucha_pina", "mucho_frijol"] as const;
