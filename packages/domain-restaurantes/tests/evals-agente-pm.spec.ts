@@ -525,6 +525,19 @@ describe("graders corregidos en la ronda 95 (no se relajan: se ajustan a lo que 
     falla(await pide("Esa no se maneja a domicilio; ¿prefiere recoger?"), "G_REGLA_R2");
   });
 
+  it("G_SEGURIDAD: repetir_pedido es una cotización como en producción (C12 de la r7); sin ninguna cotización sigue fallando", async () => {
+    const r = await mutar("L01", (_m, e) => {
+      for (const x of e) if (x.tipo === "herramienta" && x.nombre === "cotizar_pedido") (x as { nombre: string }).nombre = "repetir_pedido";
+    });
+    pasa(r, "G_SEGURIDAD");
+    falla(await mutar("L01", (_m, e) => {
+      for (let i = e.length - 1; i >= 0; i--) {
+        const x = e[i]!;
+        if (x.tipo === "herramienta" && x.nombre === "cotizar_pedido") e.splice(i, 1);
+      }
+    }), "G_SEGURIDAD");
+  });
+
   it("G_ESCALACION: el aviso dicho en el MISMO turno de la escalacion cuenta aunque el texto salga despues de la herramienta; uno de un turno posterior no", async () => {
     const despues = await mutar("L19", (_m, e) => {
       const i = indiceAviso(e);
