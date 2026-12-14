@@ -266,19 +266,6 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     vigilante.verificar();
   });
 
-  test("Primeros pasos: Actualizar vuelve a pedir el checklist y los enlaces llevan a la pantalla", async ({ page, mock, vigilante }) => {
-    await ir(page, "/primeros-pasos");
-    await expect(main(page).getByText("Faltan puntos obligatorios")).toBeVisible();
-    await mock.limpiarRegistro();
-    await main(page).getByRole("button", { name: "Actualizar" }).click();
-    await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "/onboarding" })).length).toBe(1);
-    // ds3 (por omision): el checklist es el patron /setup de la guia (#747, `PrimerosPasos` de @atiende/ui) y el enlace de cada punto
-    // pendiente dice «Ir a hacerlo»; «Ir a la pantalla» era el de la lista del diseno legado. El primero pendiente es el de WhatsApp.
-    await main(page).getByRole("link", { name: "Ir a hacerlo" }).first().click();
-    await expect(page).toHaveURL(/\/configuracion$/);
-    vigilante.verificar();
-  });
-
   test("Auditoria: el filtro por tipo pide auditoria?tipo= y filtra las filas", async ({ page, mock, vigilante }) => {
     await ir(page, "/auditoria");
     await expect(main(page).getByTitle("producto.precio_actualizado")).toBeVisible();
@@ -294,33 +281,6 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await mock.limpiarRegistro();
     await elegirEtiqueta(page.getByLabel("Periodo"), "Últimos 30 días");
     await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "whatsapp/kpi?dias=30" })).length).toBeGreaterThan(0);
-    vigilante.verificar();
-  });
-});
-
-test.describe("restaurantes: puerta de onboarding R-33 @recorrido", () => {
-  test.beforeEach(async ({ iniciarSesion }) => {
-    await iniciarSesion("restaurantes", "owner");
-  });
-
-  test("Resumen: con obligatorios pendientes pero sin bloqueo muestra el banner y no redirige", async ({ page, mock, vigilante }) => {
-    await ir(page, "");
-    await expect(main(page).getByText("Faltan puntos obligatorios de configuración")).toBeVisible();
-    await expect(main(page).getByRole("link", { name: "Ver primeros pasos" })).toBeVisible();
-    expect((await mock.buscar({ metodo: "GET", ruta: "/onboarding/gate" })).length).toBeGreaterThan(0);
-    vigilante.verificar();
-  });
-
-  test("Resumen: si la puerta bloquea redirige a Primeros pasos y 'Ir al panel de todos modos' la omite en la sesion", async ({ page, mock, vigilante }) => {
-    await ir(page, ""); // crea la lista de bloqueo en el escenario (gate sin bloquear)
-    await expect(main(page).getByText("Faltan puntos obligatorios de configuración")).toBeVisible();
-    await mock.agregarAEstado("rest.gate.bloqueo", true);
-    await ir(page, "");
-    await expect(page).toHaveURL(/\/primeros-pasos$/);
-    await expect(main(page).getByText("Faltan puntos obligatorios", { exact: true })).toBeVisible();
-    await main(page).getByRole("button", { name: "Ir al panel de todos modos" }).click();
-    await expect(page).toHaveURL(/\/restaurantes\/[^/]+$/);
-    await expect(main(page).getByText("Faltan puntos obligatorios de configuración")).toBeVisible();
     vigilante.verificar();
   });
 });

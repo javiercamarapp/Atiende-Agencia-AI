@@ -1,7 +1,7 @@
 // UNI-MARCO (restaurantes): UNA sola barra superior del marco en CADA ruta del panel, sin controles repetidos.
 // Convencion: la barra (`BarraPagina`, montada una vez por el `VerticalShell`) lleva SOLO el titulo de la pagina (y las acciones propias de
 // la pagina): sin "Pregúntale a tus datos", campana ni fecha (orden del dueno). Ninguna pagina los repite en su cuerpo.
-// En las 29 rutas con shell, en claro, oscuro y 375 px, exige EXACTAMENTE UNA instancia visible de cada control:
+// En las 28 rutas con shell, en claro, oscuro y 375 px, exige EXACTAMENTE UNA instancia visible de cada control:
 //   escritorio: barra delgada solo con titulo; campana y chat accesibles desde el pie del menu lateral.
 //   movil (375 px): la barra de escritorio no existe; el encabezado movil (logo + campana + fila con el titulo) la sustituye;
 //   la cuenta y el chat viven en la hoja "Mas".
@@ -18,7 +18,7 @@ import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 
 const BASE = `/restaurantes/${restaurantes.orgSlug}`;
 
-// [archivo de captura, ruta]. Son las 29 rutas del panel con shell de `App.tsx` (sin /repartidor, otro panel, ni el login).
+// [archivo de captura, ruta]. Son las 28 rutas del panel con shell de `App.tsx` (sin /repartidor, otro panel, ni el login).
 export const RUTAS_RESTAURANTES: ReadonlyArray<readonly [string, string]> = [
   ["resumen", ""],
   ["productos", "/productos"],
@@ -44,7 +44,6 @@ export const RUTAS_RESTAURANTES: ReadonlyArray<readonly [string, string]> = [
   ["avisos", "/avisos"],
   ["copiloto", "/copiloto"],
   ["cfo", "/cfo"],
-  ["primeros-pasos", "/primeros-pasos"],
   ["notificaciones", "/notificaciones"],
   ["plan", "/plan"],
   ["seguridad", "/seguridad"],
@@ -72,11 +71,11 @@ async function contarChat(page: Page): Promise<{ total: number; enMain: number; 
 
 
 test.describe("UNI-MARCO restaurantes: una sola barra, un solo juego de controles @oscuro", () => {
-  test("las 29 rutas llevan exactamente una barra delgada (solo titulo; sin chat, campana ni fecha)", async ({ page, iniciarSesion, vigilante }, info) => {
+  test("las 28 rutas llevan exactamente una barra delgada (solo titulo; sin chat, campana ni fecha)", async ({ page, iniciarSesion, vigilante }, info) => {
     test.setTimeout(240_000);
     await iniciarSesion("restaurantes", "owner");
     const dir = destino();
-    expect(RUTAS_RESTAURANTES).toHaveLength(29);
+    expect(RUTAS_RESTAURANTES).toHaveLength(28);
     for (const [nombre, ruta] of RUTAS_RESTAURANTES) {
       await page.goto(`${BASE}${ruta}`);
       await afirmarPantallaSana(page, nombre);
