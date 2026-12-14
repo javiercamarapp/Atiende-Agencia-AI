@@ -25,6 +25,8 @@ test.describe("barra de pagina: cada pagina muestra su nombre @ds", () => {
   for (const { objetivo, titulo } of CONSOLAS) {
     test(`${objetivo}: la barra superior lleva el nombre de cada pagina y un solo <h1>`, async ({ page, iniciarSesion, vigilante }) => {
       test.skip(esMovil(page), "la barra superior es de escritorio");
+      // Recorre cada destino abriendo su menu de grupo: con las seis paginas nuevas del 14-dic el recorrido del dueno rebasa el tope por defecto en CI.
+      test.slow();
       await iniciarSesion(objetivo, objetivo === "superadmin" ? undefined : "owner");
       await afirmarPantallaSana(page, `${objetivo}: aterrizaje`);
       const barra = page.getByTestId("barra-pagina-titulo");
