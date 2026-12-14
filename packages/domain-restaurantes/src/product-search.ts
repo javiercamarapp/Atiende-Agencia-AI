@@ -212,7 +212,9 @@ export function tokenizeForProductSearch(query: string): string[] {
 
 /** Palabras de PREPARACION o nota que el cliente pega al platillo ("flautas doradas", "pastor planchado", "pollo bien picada"): no son parte del nombre de ningun
  * producto. Solo se descartan en el segundo intento de la busqueda (ver `variantesMasPermisivas`), nunca de entrada: "Ceiba Dorada Premium" si las lleva. */
-const NOTAS_DE_PREPARACION = new Set(["dorado", "dorada", "doradito", "doradita", "planchado", "planchada", "picado", "picada", "bien"]);
+// «solo(s)/sola(s)» («tenders de 6 solos», «la hamburguesa sola»; evals del grupo de tres marcas, 14-dic) dice que va SIN acompanamiento, no es parte del nombre: como
+// palabra obligatoria vaciaba la busqueda y el agente decia que no habia tenders.
+const NOTAS_DE_PREPARACION = new Set(["dorado", "dorada", "doradito", "doradita", "planchado", "planchada", "picado", "picada", "bien", "solo", "sola"]);
 
 /** Sinonimos de UNA palabra que se prueban solo cuando la busqueda literal no encuentra nada: "pollo" es la "pechuga" del menu ("flauta de pollo" = "Flauta de
  * Pechuga") y "empanizada" es el alias "empanizado" de los Crujientes. Nunca se mapea a un platillo distinto (pastor/bistec) ni a algo que el menu no tiene (BBQ). */
@@ -378,6 +380,9 @@ export function ordenarPorRelevancia<T extends { readonly name: string; readonly
     .map((x) => x.p);
 }
 
+/** Marcas de refresco que un menu escribe en lugar de la palabra «refresco». Sin aguas (Penafiel, Ciel) ni jugos: un refresco no es eso. */
+const MARCAS_DE_REFRESCO = /\b(?:coca|pepsi|sprite|fanta|mundet|sidral|manzanita|fresca|squirt|7\s?up|seven\s?up|delaware|jarritos|mirinda|sangria\s+senorial|joya|boing)\b/;
+
 /** Determina si un texto de búsqueda hace match contra un producto — un token hace
  * match si aparece en name, description, categoría, o cualquier search_keywords
  * (todos los tokens son obligatorios, AND, igual que el origen). */
@@ -419,6 +424,8 @@ export function matchesProductSearch(
     if (t === ORDEN_COMPLETA) return !/\b1\s*\/\s*2\b|\bmedia\s+orden\b/.test(textoPlano);
     // «cero» suelto: el menu de la 0.0 se escribe "0.0" ("heineken cero"); un producto que dice "cero" en su nombre ("Coca Cero") tambien coincide por su texto.
     if (t === "cero" && /(?<![\d.])0\.0(?![\d])/.test(textoPlano)) return true;
+    // «un refresco»: el menu nombra la MARCA (Coca-Cola, Sprite, Mundet), no la palabra; solo encontraba combos que dicen «Refresco» (evals del grupo, 14-dic).
+    if (t === "refresco" && MARCAS_DE_REFRESCO.test(sinAcentos(fields.name))) return true;
     return textoPlano.includes(t) || alias.some((a) => a.includes(t)) || (t.length >= 6 && textoCompacto.includes(t));
   });
 }
