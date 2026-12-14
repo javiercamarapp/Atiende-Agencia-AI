@@ -110,8 +110,8 @@ describe("alcance multi-organizacion", () => {
     expect(costo.summary).toBe("3 organizaciones, 2 con gasto de IA en el periodo. Por vertical: restaurantes: 3.5 USD en 1 organización; hoteles: 1.5 USD en 2 organizaciones.");
     const personal = await correr(f, "ranking_organizaciones", { periodo: "este_mes", ordenar_por: "personal", limite: 1 });
     expect(columna(personal, "organizacion")).toEqual(["Taquería Don Beto"]);
-    const hoteles = await correr(f, "ranking_organizaciones", { periodo: "este_mes", vertical: "hoteles" });
-    expect(columna(hoteles, "organizacion")).toEqual(["Hotel Bahía", "Posada Sol"]);
+    const restaurantes = await correr(f, "ranking_organizaciones", { periodo: "este_mes", vertical: "restaurantes" });
+    expect(columna(restaurantes, "organizacion")).toEqual(["Taquería Don Beto"]);
     expect(JSON.stringify(costo)).not.toMatch(/org-a|org-b/);
   });
 
@@ -120,19 +120,19 @@ describe("alcance multi-organizacion", () => {
     expect(r.status).toBe("unavailable");
   });
 
-  it("buscar_organizacion: la palabra de vertical tambien cuenta como nombre cuando esta en el nombre de otra vertical", async () => {
+  it("buscar_organizacion: la palabra «taqueria» acota a restaurantes y deja fuera organizaciones de verticales retiradas", async () => {
     const f = fuentesFalsas({
       organizaciones: async () =>
         ok([
-          { id: "o1", vertical: "restaurantes", name: "Hotel Rosa Café", slug: "hotel-rosa-cafe", status: "active" as const, createdAt: "2026-03-01T10:00:00.000Z", staffCount: 1 },
+          { id: "o1", vertical: "restaurantes", name: "Taqueria Rosa Café", slug: "taqueria-rosa-cafe", status: "active" as const, createdAt: "2026-03-01T10:00:00.000Z", staffCount: 1 },
           { id: "o2", vertical: "hoteles", name: "Casa Rosa", slug: "casa-rosa", status: "active" as const, createdAt: "2026-03-02T10:00:00.000Z", staffCount: 1 },
-          { id: "o3", vertical: "restaurantes", name: "Rosa Taqueria", slug: "rosa-taqueria", status: "active" as const, createdAt: "2026-03-03T10:00:00.000Z", staffCount: 1 },
+          { id: "o3", vertical: "restaurantes", name: "Rosa Cocina", slug: "rosa-cocina", status: "active" as const, createdAt: "2026-03-03T10:00:00.000Z", staffCount: 1 },
         ]),
     });
-    const r = await correr(f, "buscar_organizacion", { nombre: "hotel Rosa" });
-    expect(columna(r, "organizacion")).toEqual(["Casa Rosa", "Hotel Rosa Café"]);
-    const explicita = await correr(f, "buscar_organizacion", { nombre: "hotel Rosa", vertical: "hoteles" });
-    expect(columna(explicita, "organizacion")).toEqual(["Casa Rosa"]);
+    const r = await correr(f, "buscar_organizacion", { nombre: "taqueria Rosa" });
+    expect(columna(r, "organizacion")).toEqual(["Rosa Cocina", "Taqueria Rosa Café"]);
+    const explicita = await correr(f, "buscar_organizacion", { nombre: "Rosa", vertical: "restaurantes" });
+    expect(columna(explicita, "organizacion")).toEqual(["Rosa Cocina", "Taqueria Rosa Café"]);
   });
 
   it("ranking_organizaciones: sin la fuente de gasto dice 'no tengo el dato'", async () => {
@@ -154,8 +154,8 @@ describe("herramientas operativas", () => {
     expect(todas.rows).toHaveLength(3);
     expect(todas.summary).toBe("3 organizaciones, 1 activas.");
     expect(fila(todas)).toMatchObject({ organizacion: "Hotel Bahía", vertical: "hoteles", estado: "trial", personal: 2, alta: "2026-09-10" });
-    const hoteles = await correr(fuentesFalsas(), "organizaciones", { vertical: "hoteles", estado: "suspended" });
-    expect(columna(hoteles, "organizacion")).toEqual(["Posada Sol"]);
+    const restaurantes = await correr(fuentesFalsas(), "organizaciones", { vertical: "restaurantes", estado: "active" });
+    expect(columna(restaurantes, "organizacion")).toEqual(["Taquería Don Beto"]);
   });
 
   it("costos_ia: agrupa por organizacion, vertical, rol y modelo con los totales de la fuente (USD)", async () => {
@@ -203,10 +203,7 @@ describe("herramientas operativas", () => {
     const r = await correr(fuentesFalsas(), "uso_por_vertical", { periodo: "ultimos_7_dias" });
     const restaurantes = r.rows.find((x) => (x as { vertical: string }).vertical === "restaurantes") as Record<string, number | null>;
     expect(restaurantes).toMatchObject({ organizaciones: 5, activas: 4, demo: 1, operaciones: 65, conversaciones_wa: 120, llamadas_ia_30d: 60, costo_ia_30d_usd: 3 });
-    const hoteles = r.rows.find((x) => (x as { vertical: string }).vertical === "hoteles") as Record<string, number | null>;
-    expect(hoteles["operaciones"]).toBeNull();
-    expect(hoteles["conversaciones_wa"]).toBeNull();
-    expect(r.rows).toHaveLength(6);
+    expect(r.rows).toHaveLength(1);
     const parcial = await correr(fuentesFalsas({ consolaAgentesActividad: async () => ({ ok: false, razon: "no_migrado" }) }), "uso_por_vertical", { periodo: "hoy" });
     expect(parcial.status).toBe("ok");
     expect(columna(parcial, "llamadas_ia_30d").every((v) => v === null)).toBe(true);
@@ -226,8 +223,8 @@ describe("herramientas operativas", () => {
 
   it("agentes_interruptores: cada rol apagable con su estado y su actividad de 30 dias", async () => {
     const r = await correr(fuentesFalsas(), "agentes_interruptores");
-    const hoteles = r.rows.find((x) => (x as { rol: string }).rol === "hoteles:whatsapp_agent") as Record<string, string | number | null>;
-    expect(hoteles).toMatchObject({ estado: "apagado", motivo: "Pausado por revisión de costos del trimestre", llamadas_30d: 10, costo_30d_usd: 0.9 });
+    const whatsapp = r.rows.find((x) => (x as { rol: string }).rol === "restaurantes:whatsapp_agent") as Record<string, string | number | null>;
+    expect(whatsapp).toMatchObject({ estado: "apagado", motivo: "Pausado por revisión de costos del trimestre", llamadas_30d: 60, costo_30d_usd: 3 });
     const copiloto = r.rows.find((x) => (x as { rol: string }).rol === "superadmin:copiloto") as Record<string, string | number | null>;
     expect(copiloto).toMatchObject({ estado: "activo", motivo: null });
     // El interruptor de un cron no apaga ningun agente.
@@ -248,17 +245,14 @@ describe("herramientas operativas", () => {
     expect(columna(soloError, "cron")).toEqual(["/internal/hoteles/night-audit"]);
   });
 
-  it("errores: crons en error, mensajes muertos, fuentes de licitaciones en falla y denegaciones; sin PII, sin IP, sin ids de usuario", async () => {
+  it("errores: crons en error, mensajes muertos y denegaciones; sin PII, sin IP, sin ids de usuario", async () => {
     const r = await correr(fuentesFalsas(), "errores");
     const fuentes = columna(r, "fuente");
-    expect(fuentes).toEqual(expect.arrayContaining(["cron", "cola", "mensaje muerto", "licitaciones", "acceso denegado"]));
+    expect(fuentes).toEqual(expect.arrayContaining(["cron", "cola", "mensaje muerto", "acceso denegado"]));
     const denegado = r.rows.find((x) => (x as { fuente: string }).fuente === "acceso denegado") as Record<string, string | number | null>;
     expect(denegado).toMatchObject({ elemento: "GET /superadmin/organizations", cantidad: 2 });
     const muerto = r.rows.find((x) => (x as { fuente: string }).fuente === "mensaje muerto") as Record<string, string | number | null>;
     expect(muerto["cantidad"]).toBe(2);
-    // not_configured no es una falla; down si.
-    const lic = r.rows.filter((x) => (x as { fuente: string }).fuente === "licitaciones");
-    expect(lic).toHaveLength(1);
     const todo = volcado(r);
     expect(todo).not.toMatch(/juan@ejemplo\.com|10\.0\.0\.|u-1|u-2|999 123 4567|https?:\/\//);
     expect(todo).toContain("[correo]");
@@ -267,9 +261,9 @@ describe("herramientas operativas", () => {
   it("errores: puede pedir una sola fuente y declara las que no pudo leer", async () => {
     const soloCrons = await correr(fuentesFalsas(), "errores", { fuente: "crons" });
     expect(columna(soloCrons, "fuente")).toEqual(["cron"]);
-    const parcial = await correr(fuentesFalsas({ fuentesLicitaciones: async () => ({ ok: false, razon: "error" }) }), "errores");
+    const parcial = await correr(fuentesFalsas({ denegaciones: async () => ({ ok: false, razon: "error" }) }), "errores");
     expect(parcial.status).toBe("ok");
-    expect(parcial.source).toMatch(/Sin dato de: licitaciones/);
+    expect(parcial.source).toMatch(/Sin dato de: denegaciones/);
     const nada = await correr(fuentesFalsas({ heartbeats: async () => ({ ok: false, razon: "no_migrado" }) }), "errores", { fuente: "crons" });
     expect(nada.status).toBe("unavailable");
   });
@@ -350,7 +344,6 @@ describe("herramientas operativas", () => {
       heartbeats: rota,
       colas: rota,
       colasMuertos: rota,
-      fuentesLicitaciones: rota,
       denegaciones: rota,
       eventosSeguridad: rota,
       planes: rota,

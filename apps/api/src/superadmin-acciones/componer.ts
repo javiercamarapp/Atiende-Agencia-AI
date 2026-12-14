@@ -6,7 +6,7 @@ import { Errors } from "../errors.ts";
 import type { AppDeps } from "../deps.ts";
 import { construirResumenCerrarProspecto, construirResumenEjecutarMantenimientoAhora, construirResumenReencolarMensajeMuerto } from "./resumen.ts";
 
-export const QUEUES_VALIDAS = new Set<OutboxQueueName>(["citas", "hoteles", "restaurantes", "despachos", "rentas", "licitaciones"]);
+export const QUEUES_VALIDAS = new Set<OutboxQueueName>(["restaurantes"]);
 export const ESTADOS_CIERRE_VALIDOS = new Set(["perdido", "descartado"]);
 
 export async function componerResumenYPayload(deps: AppDeps, callerId: string, tipo: string, payload: Record<string, unknown>): Promise<{ readonly resumen: string; readonly payloadValidado: Record<string, unknown> }> {

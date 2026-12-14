@@ -23,7 +23,6 @@ import { authCuentaRoutes } from "./routes/auth-cuenta.ts";
 import { superadminRoutes } from "./routes/superadmin.ts";
 import { superadminIntegracionesRoutes } from "./routes/superadmin-integraciones.ts";
 import { superadminLlmUsageRoutes } from "./routes/superadmin-llm-usage.ts";
-import { superadminBreakGlassRoutes } from "./routes/superadmin-break-glass.ts";
 import { superadminImpersonacionRoutes } from "./routes/superadmin-impersonacion.ts";
 import { superadminFacturacionRoutes } from "./routes/superadmin-facturacion.ts";
 import { superadminSaludRoutes } from "./routes/superadmin-salud.ts";
@@ -59,14 +58,6 @@ import { restaurantesDemoWidgetRoutes } from "./routes/verticals/restaurantes/de
 import { restaurantesVoiceToolsRoutes } from "./routes/verticals/restaurantes/voice-tools.ts";
 import { restaurantesWhatsAppRoutes } from "./routes/verticals/restaurantes/whatsapp.ts";
 import { restaurantesRoutes } from "./routes/verticals/restaurantes/restaurantes.ts";
-import { hotelesRoutes } from "./routes/verticals/hoteles/hoteles.ts";
-import { hotelesVoiceToolsRoutes } from "./routes/verticals/hoteles/voice-tools.ts";
-import { hotelesWhatsAppRoutes } from "./routes/verticals/hoteles/whatsapp.ts";
-import { hotelesCfdiWebhookRoutes } from "./routes/verticals/hoteles/cfdi-webhook.ts";
-import { citasRoutes } from "./routes/verticals/citas/citas.ts";
-import { licitacionesRoutes } from "./routes/verticals/licitaciones/licitaciones.ts";
-import { despachosRoutes } from "./routes/verticals/despachos/despachos.ts";
-import { rentasRoutes } from "./routes/verticals/rentas/rentas.ts";
 import { whatsappDispatchRoutes } from "./routes/internal/whatsapp-dispatch.ts";
 import { resumenDiarioRoutes } from "./routes/internal/resumen-diario.ts";
 import { superadminMantenimientoRoutes } from "./routes/internal/superadmin-mantenimiento.ts";
@@ -78,8 +69,7 @@ export function buildApp(deps: AppDeps): Hono {
   const app = new Hono();
 
   // Hallazgo de auditoría (observabilidad) — `requestId()` (@atiende/core-auth)
-  // existía y varias rutas de licitaciones ya leían `c.get("requestId")` para
-  // `correlationId`, pero el middleware nunca se montaba en el pipeline real:
+  // existía, pero el middleware nunca se montaba en el pipeline real:
   // fuera de tests que lo montan manualmente, `c.get("requestId")` siempre
   // devolvía `undefined` en producción pese a que `CoreAuthVariables` lo tipa
   // como `string` no-opcional. Montado aquí, primero que nada, para TODA ruta
@@ -128,7 +118,6 @@ export function buildApp(deps: AppDeps): Hono {
   app.route("/", superadminRoutes(deps));
   app.route("/", superadminIntegracionesRoutes(deps));
   app.route("/", superadminLlmUsageRoutes(deps));
-  app.route("/", superadminBreakGlassRoutes(deps));
   app.route("/", superadminImpersonacionRoutes(deps));
   app.route("/", superadminFacturacionRoutes(deps));
   app.route("/", superadminSaludRoutes(deps));
@@ -170,16 +159,7 @@ export function buildApp(deps: AppDeps): Hono {
   app.route("/", restaurantesVoiceToolsRoutes(deps));
   app.route("/", restaurantesWhatsAppRoutes(deps));
   app.route("/", restaurantesRoutes(deps));
-  app.route("/", hotelesRoutes(deps));
-  app.route("/", hotelesVoiceToolsRoutes(deps));
-  app.route("/", hotelesWhatsAppRoutes(deps));
-  app.route("/", hotelesCfdiWebhookRoutes(deps));
-  app.route("/", citasRoutes(deps));
-  app.route("/", licitacionesRoutes(deps));
-  app.route("/", despachosRoutes(deps));
-  app.route("/", rentasRoutes(deps));
-  // Plataforma compartida (no de un vertical) — drena messaging_outbox de las 3
-  // verticales de WhatsApp vía Graph API real, ver ese archivo para el detalle.
+  // Plataforma compartida — drena messaging_outbox de WhatsApp vía Graph API real, ver ese archivo para el detalle.
   app.route("/", whatsappDispatchRoutes(deps));
   // Resumen diario automático -- plataforma compartida (no de un vertical),
   // mismo criterio que whatsappDispatchRoutes de arriba.

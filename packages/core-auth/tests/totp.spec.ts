@@ -96,7 +96,7 @@ describe("token de step-up", () => {
   });
   it("rechaza un access token o refresh token usado como step-up", async () => {
     const { signAccessToken } = await import("../src/index.ts");
-    const access = await signAccessToken({ sub: "u1", org_id: "o", vertical: "hoteles", property_ids: null, email: "a@b.c" }, SECRET, 60);
+    const access = await signAccessToken({ sub: "u1", org_id: "o", vertical: "restaurantes", property_ids: null, email: "a@b.c" }, SECRET, 60);
     await expect(verifyStepUpToken(access, access, "u1", SECRET)).rejects.toBeInstanceOf(TokenInvalidError);
   });
   it("expira", async () => {

@@ -26,10 +26,10 @@ describe("enmascararDestinatario", () => {
 describe("construirResumenReencolarMensajeMuerto", () => {
   it("incluye canal, vertical (queueName), organización, destinatario enmascarado y el error", () => {
     const detalle: OutboxDeadMessageDetailRow = {
-      queueName: "hoteles",
+      queueName: "restaurantes",
       id: "m1",
       organizationId: "o1",
-      organizationName: "Hotel Demo",
+      organizationName: "Taqueria Demo",
       channel: "whatsapp",
       eventType: "confirmacion",
       payload: { to: "+525599990000" },
@@ -38,8 +38,8 @@ describe("construirResumenReencolarMensajeMuerto", () => {
     };
     const resumen = construirResumenReencolarMensajeMuerto(detalle);
     expect(resumen).toContain("envío real por whatsapp");
-    expect(resumen).toContain("Hotel Demo");
-    expect(resumen).toContain("hoteles");
+    expect(resumen).toContain("Taqueria Demo");
+    expect(resumen).toContain("restaurantes");
     expect(resumen).toContain("confirmacion");
     expect(resumen).toContain("permanent_failure: número inválido");
     expect(resumen).not.toContain("+525599990000"); // nunca el dato crudo completo
@@ -47,10 +47,10 @@ describe("construirResumenReencolarMensajeMuerto", () => {
 
   it("sin error registrado -> lo dice explícito, nunca lo omite en silencio", () => {
     const detalle: OutboxDeadMessageDetailRow = {
-      queueName: "despachos",
+      queueName: "restaurantes",
       id: "m2",
       organizationId: "o2",
-      organizationName: "Despacho Demo",
+      organizationName: "Taqueria Dos",
       channel: "email",
       eventType: "recordatorio",
       payload: {},

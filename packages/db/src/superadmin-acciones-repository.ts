@@ -44,7 +44,7 @@ export interface AutomationActionLogRow {
 
 /** Cola de mensajería de vertical -- mismo catálogo cerrado de 6 nombres que
  *  `SaludRepository::OutboxQueueHealthRow` usa por vertical. */
-export type OutboxQueueName = "citas" | "hoteles" | "restaurantes" | "despachos" | "rentas" | "licitaciones";
+export type OutboxQueueName = "restaurantes";
 
 export interface OutboxDeadMessageRow {
   readonly queueName: OutboxQueueName;
@@ -366,18 +366,13 @@ export class InMemorySuperadminAccionesRepository implements SuperadminAccionesR
 
   async desatascarOutboxColgadosForSystem(): Promise<readonly DesatascarOutboxResultRow[]> {
     this.checarMigracionPendiente("core.desatascar_outbox_colgados_for_system(integer)");
-    // El repo en memoria no simula las 6 tablas reales de outbox (mismo
+    // El repo en memoria no simula la tabla real de outbox (mismo
     // criterio que `InMemorySaludRepository.getOutboxHealthForSuperadmin`) --
     // devuelve el catálogo de "qué aplica" tal cual, con 0 filas movidas
     // (nunca inventa una fila real). El comportamiento real solo lo prueba
     // `scripts/verify-superadmin-acciones/` contra Postgres real.
     return [
-      { queueName: "citas", aplica: true, filasMovidas: 0, motivo: null },
-      { queueName: "hoteles", aplica: true, filasMovidas: 0, motivo: null },
       { queueName: "restaurantes", aplica: true, filasMovidas: 0, motivo: null },
-      { queueName: "rentas", aplica: true, filasMovidas: 0, motivo: null },
-      { queueName: "despachos", aplica: false, filasMovidas: null, motivo: "sin columna claimed_at: no se puede saber con certeza desde cuándo una fila processing está colgada" },
-      { queueName: "licitaciones", aplica: false, filasMovidas: null, motivo: "sin columna claimed_at: no se puede saber con certeza desde cuándo una fila processing está colgada" },
     ];
   }
 

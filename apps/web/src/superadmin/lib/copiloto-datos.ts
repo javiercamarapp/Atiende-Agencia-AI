@@ -26,14 +26,10 @@ const P13 = "¿Qué clientes tienen el pago pendiente?";
 const P14 = "¿Qué contratos vencen en los próximos 60 días?";
 const P15 = "¿Cómo están las colas de mensajes?";
 const P16 = "¿Qué organizaciones gastan más en IA este mes?";
-const P17 = "¿Qué hoteles tengo y en qué estado están?";
 const P19 = "¿Qué restaurantes tengo activos?";
-const P18 = "Compara restaurantes y hoteles este mes";
-const P20 = "¿Qué organizaciones tuvieron más pedidos, reservas y citas este mes?";
+const P20 = "¿Qué organizaciones tuvieron más pedidos este mes?";
 const P21 = "¿Qué restaurantes vendieron más este mes?";
-const P22 = "¿Qué hoteles tuvieron más reservas este mes?";
 const P23 = "¿Qué organizaciones escalaron más conversaciones a una persona este mes?";
-const P24 = "¿Qué despachos tienen vencimientos fiscales abiertos?";
 
 const FASES: ReadonlyArray<readonly [number, string]> = [
   [0, "Leyendo la plataforma…"],
@@ -61,14 +57,10 @@ export const DIRECTAS_COPILOTO_SUPERADMIN: Readonly<Record<string, Directa>> = {
   [P14]: { tool: "contratos_por_vencer", args: { dias: 60 } },
   [P15]: { tool: "salud_colas" },
   [P16]: { tool: "ranking_organizaciones", args: { periodo: "este_mes", ordenar_por: "costo_ia" } },
-  [P17]: { tool: "buscar_organizacion", args: { vertical: "hoteles" } },
   [P19]: { tool: "buscar_organizacion", args: { vertical: "restaurantes", estado: "active" } },
-  [P18]: { tool: "uso_por_vertical", args: { periodo: "este_mes" } },
   [P20]: { tool: "ranking_actividad", args: { periodo: "este_mes", metrica: "operaciones" } },
   [P21]: { tool: "ranking_actividad", args: { periodo: "este_mes", metrica: "ingresos", vertical: "restaurantes" } },
-  [P22]: { tool: "ranking_actividad", args: { periodo: "este_mes", metrica: "operaciones", vertical: "hoteles" } },
   [P23]: { tool: "ranking_actividad", args: { periodo: "este_mes", metrica: "escalaciones" } },
-  [P24]: { tool: "ranking_actividad", args: { periodo: "este_mes", metrica: "abiertos", vertical: "despachos" } },
 };
 
 export const DATOS_COPILOTO_SUPERADMIN = {
@@ -87,8 +79,8 @@ export const DATOS_COPILOTO_SUPERADMIN = {
     { titulo: "CFO y cobranza", preguntas: [P10, P13, P11, P12, P14] },
     { titulo: "Ventas y costos de IA", preguntas: [P2, P3, P5, P4] },
     { titulo: "Clientes, agentes y salud", preguntas: [P1, P8, P6, P7, P15] },
-    { titulo: "Varias organizaciones", preguntas: [P16, P17, P19, P18] },
-    { titulo: "Actividad por negocio", preguntas: [P20, P21, P22, P23, P24] },
+    { titulo: "Varias organizaciones", preguntas: [P16, P19] },
+    { titulo: "Actividad por negocio", preguntas: [P20, P21, P23] },
   ],
   directas: DIRECTAS_COPILOTO_SUPERADMIN,
   etiquetasHerramienta: {

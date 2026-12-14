@@ -5,7 +5,6 @@
 import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { scriptedCompletion, type DataChatBlock } from "@atiende/agent-core/data-chat";
-import { InMemoryCoreRepository, InMemoryTenancyEngine } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import type { DataChatDeps } from "../src/data-chat/deps.ts";
 import {
@@ -19,19 +18,19 @@ import {
   type TurnoAGuardar,
 } from "../src/data-chat/conversaciones.ts";
 import { AbortAwareFakeSession } from "../../../packages/db/tests/support/aborting-fake-session.ts";
-import { authedJson, buildHotelesTestContext } from "./hoteles-fixtures.ts";
+import { authedJson, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
 
-const SCOPE: ConversacionScope = { organizationId: "00000000-0000-0000-0000-0000000000a1", userId: "00000000-0000-0000-0000-0000000000b1", vertical: "hoteles" };
+const SCOPE: ConversacionScope = { organizationId: "00000000-0000-0000-0000-0000000000a1", userId: "00000000-0000-0000-0000-0000000000b1", vertical: "restaurantes" };
 const ID = "00000000-0000-0000-0000-0000000000c1";
 const TURNO: TurnoAGuardar = {
   propertyId: "00000000-0000-0000-0000-0000000000d1",
   conversationId: null,
-  userText: "ocupación",
+  userText: "ventas de hoy",
   assistantText: "35%",
   status: "ok",
   blocks: [{ tool: "t" }],
   sources: [],
-  toolCalls: [{ tool: "ocupacion_adr_revpar", args: { periodo: "hoy" } }],
+  toolCalls: [{ tool: "ventas_por_dia", args: { periodo: "hoy" } }],
 };
 
 function pgError(code: string, message: string): Error & { code: string } {
@@ -106,7 +105,7 @@ describe("append: errores reales de la funcion no tumban el turno", () => {
     const { result, session, log } = await appendWith("XX000");
     expect(result).toEqual({ guardado: false, motivo: "error" });
     expect(JSON.parse(log[0]!)).toMatchObject({ event: "data_chat_persist_error", code: "XX000" });
-    expect(log[0]).not.toContain("ocupación");
+    expect(log[0]).not.toContain("ventas de hoy");
     await expectSessionUsable(session);
   });
 });
@@ -130,12 +129,12 @@ describe("SQL y parametros", () => {
       SCOPE.organizationId,
       TURNO.propertyId,
       ID,
-      "ocupación",
+      "ventas de hoy",
       "35%",
       "ok",
       '[{"tool":"t"}]',
       "[]",
-      '[{"tool":"ocupacion_adr_revpar","args":{"periodo":"hoy"}}]',
+      '[{"tool":"ventas_por_dia","args":{"periodo":"hoy"}}]',
     ]);
     expect(seen[0]!.params).not.toContain(SCOPE.userId);
   });
@@ -227,33 +226,30 @@ describe("lo que se guarda", () => {
 
 describe("rutas HTTP contra la base sin migrar", () => {
   async function unmigratedHarness() {
-    const ctx = await buildHotelesTestContext(buildApp);
-    void (ctx.deps.coreRepo as InMemoryCoreRepository);
-    void (ctx.deps.engine as InMemoryTenancyEngine);
+    const ctx = await buildRestaurantesKpiTestContext(buildApp);
     const session = new AbortAwareFakeSession([
       { match: /data_chat_(conversation|message)|append_data_chat_turn/i, respond: () => NO_TABLE },
       SIGUIENTE,
     ]);
-    const llm = scriptedCompletion([{ toolCalls: [{ name: "ocupacion_adr_revpar", argumentsJson: '{"periodo":"ultimos_30_dias"}' }] }, { text: "La ocupación fue de 35.0%." }]);
+    const llm = scriptedCompletion([{ toolCalls: [{ name: "ventas_por_dia", argumentsJson: '{"periodo":"ultimos_30_dias"}' }] }, { text: "Vendiste $14,000.00 MXN." }]);
     const dataChat: DataChatDeps = {
-      restaurantesReader: () => {
-        throw new Error("no se usa");
-      },
-      hotelesReader: () => ({
-        listVisibleHotels: async () => [],
-        occupancy: async () => [{ bucket: "2026-09-29", availableNights: 40, occupiedNights: 14, roomRevenue: 14000 }],
-        revenue: async () => [],
-        arrivalsDepartures: async () => [],
-        cancellations: async () => [],
-        openTickets: async () => [],
-        housekeepingPending: async () => [],
+      restaurantesReader: () => ({
+        listVisibleBranches: async () => [],
+        salesByPeriod: async () => [{ bucket: "2026-09-29", revenue: 14000, orders: 40 }],
+        salesByBranch: async () => [],
+        topProducts: async () => [],
+        orderStats: async () => ({ orders: 0, revenue: 0, cancelled: 0 }),
+        ordersByChannel: async () => [],
+        peakHours: async () => [],
+        recurringCustomers: async () => ({ customers: 0, recurring: 0, newCustomers: 0 }),
+        promotions: async () => [],
       }),
       audit: () => ({ record: async () => {} }),
       rateLimiter: { allow: async () => true },
       completion: () => llm.complete,
       conversaciones: () => new PostgresConversacionesRepository(session, () => {}),
     };
-    return { app: buildApp({ ...ctx.deps, dataChat }), ctx, session, llm, url: `/hoteles/${ctx.propertyId}/chat-datos` };
+    return { app: buildApp({ ...ctx.deps, dataChat }), ctx, session, llm, url: `/v1/restaurantes/${ctx.propertyIdA}/admin/chat-datos` };
   }
 
   it("listar -> 200 con disponible:false; abrir/renombrar/borrar -> 404; el chat con 'new' se responde igual SIN guardar y SIN romper la sesion", async () => {
@@ -268,11 +264,11 @@ describe("rutas HTTP contra la base sin migrar", () => {
     expect((await h.app.request(`${h.url}/conversaciones/${id}`, { method: "PATCH", headers: auth, body: JSON.stringify({ titulo: "x" }) })).status).toBe(404);
     expect((await h.app.request(`${h.url}/conversaciones/${id}`, { method: "DELETE", headers: auth })).status).toBe(404);
 
-    const turn = await h.app.request(h.url, authedJson(token, { question: "ocupación", conversationId: "new" }));
+    const turn = await h.app.request(h.url, authedJson(token, { question: "ventas", conversationId: "new" }));
     expect(turn.status).toBe(200);
     const body = (await turn.json()) as { status: string; guardado?: boolean; motivoNoGuardado?: string; conversationId?: string; text: string };
     expect(body.status).toBe("ok");
-    expect(body.text).toContain("35.0%");
+    expect(body.text).toContain("$14,000.00");
     expect(body).toMatchObject({ guardado: false, motivoNoGuardado: "no_disponible" });
     expect(body.conversationId).toBeUndefined();
     await expectSessionUsable(h.session);
@@ -335,7 +331,7 @@ describe("CHAT-14: cargarFuenteReporte (fuente de un reporte PDF) contra la base
   it("filtra por autor, organizacion y vertical, y solo lee mensajes del asistente", async () => {
     const session = new AbortAwareFakeSession([
       { match: /from core\.data_chat_conversation/i, respond: () => [{ id: ID }] },
-      { match: /from core\.data_chat_message/i, respond: () => [{ tool_calls: [{ tool: "ocupacion_adr_revpar", args: { periodo: "hoy" } }] }] },
+      { match: /from core\.data_chat_message/i, respond: () => [{ tool_calls: [{ tool: "ventas_por_dia", args: { periodo: "hoy" } }] }] },
     ]);
     const vistas: { sql: string; params: unknown[] | undefined }[] = [];
     const original = session.query.bind(session);
@@ -344,7 +340,7 @@ describe("CHAT-14: cargarFuenteReporte (fuente de un reporte PDF) contra la base
       return original(sql, params);
     }) as typeof session.query;
     const out = await new PostgresConversacionesRepository(session).cargarFuenteReporte(SCOPE, ID, 2);
-    expect(out).toEqual({ seq: 2, toolCalls: [{ tool: "ocupacion_adr_revpar", args: { periodo: "hoy" } }] });
+    expect(out).toEqual({ seq: 2, toolCalls: [{ tool: "ventas_por_dia", args: { periodo: "hoy" } }] });
     expect(vistas[0]!.sql).toMatch(/c\.user_id = \$2::uuid and c\.organization_id is not distinct from \$3::uuid and c\.vertical = \$4::text/);
     expect(vistas[0]!.params).toEqual([ID, SCOPE.userId, SCOPE.organizationId, SCOPE.vertical]);
     expect(vistas[1]!.sql).toMatch(/m\.role = 'assistant'/);

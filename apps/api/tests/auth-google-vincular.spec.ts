@@ -9,7 +9,7 @@ import { signOAuthState } from "@atiende/core-auth";
 import { InMemoryStaffSecurityRepository } from "@atiende/db";
 import type { InMemoryCoreRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
-import { buildLicitacionesTestContext, authedJson } from "./licitaciones-fixtures.ts";
+import { buildRestaurantesKpiTestContext, authedJson } from "./restaurantes-admin-kpis-fixtures.ts";
 import { TEST_ENV } from "./fixtures.ts";
 import { startFakeGoogleOAuthServer, type FakeGoogleOAuthServer } from "./support/fakeGoogleOAuth.ts";
 
@@ -22,7 +22,7 @@ afterEach(async () => {
 });
 
 async function setup(googleConfigured = true) {
-  const ctx = await buildLicitacionesTestContext(buildApp);
+  const ctx = await buildRestaurantesKpiTestContext(buildApp);
   const core = ctx.deps.coreRepo as InMemoryCoreRepository;
   const security = new InMemoryStaffSecurityRepository(core);
   const env = {
@@ -35,7 +35,7 @@ async function setup(googleConfigured = true) {
 }
 
 /** Inicia el vinculo y recorre el authorize del servidor falso: devuelve code+state del callback. */
-async function autorizar(app: ReturnType<typeof buildApp>, token: string, orgSlug = "empresa-de-prueba") {
+async function autorizar(app: ReturnType<typeof buildApp>, token: string, orgSlug = "los-taquitos-de-pm") {
   const res = await app.request("/auth/google/vincular/iniciar", authedJson(token, { orgSlug }));
   expect(res.status).toBe(200);
   const { url } = (await res.json()) as { url: string };
@@ -52,7 +52,7 @@ describe("vincular Google desde la cuenta", () => {
     const cb = await app.request(`/auth/google/callback?code=${code}&state=${state}`);
     expect(cb.status).toBe(302);
     const dest = new URL(cb.headers.get("location")!);
-    expect(dest.pathname).toBe("/licitaciones/empresa-de-prueba/seguridad");
+    expect(dest.pathname).toBe("/restaurantes/los-taquitos-de-pm/seguridad");
     expect(dest.searchParams.get("google_link")).toBe("ok");
     expect(dest.searchParams.get("code")).toBeNull();
     expect(dest.searchParams.get("token")).toBeNull();
@@ -71,13 +71,13 @@ describe("vincular Google desde la cuenta", () => {
 
   it("Google ya vinculado a OTRA cuenta -> google_ya_vinculada y NO se reasigna", async () => {
     const { app, ctx, core, security } = await setup();
-    await core.linkGoogleIdentity({ staffId: ctx.staff.analyst.id, sub: "g-compartido", email: "x@gmail.com" });
+    await core.linkGoogleIdentity({ staffId: ctx.staff.staffSucursalA.id, sub: "g-compartido", email: "x@gmail.com" });
     fakeGoogle.setNextUser({ sub: "g-compartido", email: "x@gmail.com", emailVerified: true });
     const { code, state } = await autorizar(app, ctx.staff.owner.token);
     const cb = await app.request(`/auth/google/callback?code=${code}&state=${state}`);
     expect(new URL(cb.headers.get("location")!).searchParams.get("google_link")).toBe("google_ya_vinculada");
     expect(await security.listGoogleIdentities(ctx.staff.owner.id)).toHaveLength(0);
-    expect(await security.listGoogleIdentities(ctx.staff.analyst.id)).toHaveLength(1);
+    expect(await security.listGoogleIdentities(ctx.staff.staffSucursalA.id)).toHaveLength(1);
   });
 
   it("vincular el mismo Google dos veces a la misma cuenta es idempotente", async () => {
@@ -108,14 +108,14 @@ describe("vincular Google desde la cuenta", () => {
     expect((await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, {}))).status).toBe(400);
     expect((await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "org-ajena" }))).status).toBe(403);
     const sinGoogle = await setup(false);
-    expect((await sinGoogle.app.request("/auth/google/vincular/iniciar", authedJson(sinGoogle.ctx.staff.owner.token, { orgSlug: "empresa-de-prueba" }))).status).toBe(503);
+    expect((await sinGoogle.app.request("/auth/google/vincular/iniciar", authedJson(sinGoogle.ctx.staff.owner.token, { orgSlug: "los-taquitos-de-pm" }))).status).toBe(503);
   });
 
   it("un state de purpose=link sin staffId (alterado) no vincula nada", async () => {
     const { app, ctx, deps, security } = await setup();
     fakeGoogle.setNextUser({ sub: "g-state", email: "st@gmail.com", emailVerified: true });
     // state de link SIN staffId (alterado): no hay cuenta destino (el servidor lo firma siempre con staffId)
-    const sinCuenta = await signOAuthState({ purpose: "link", vertical: "licitaciones", nonce: "n", codeVerifier: "v", redirectUri: "r", orgSlug: "empresa-de-prueba" }, deps.env.jwtSecret);
+    const sinCuenta = await signOAuthState({ purpose: "link", vertical: "restaurantes", nonce: "n", codeVerifier: "v", redirectUri: "r", orgSlug: "los-taquitos-de-pm" }, deps.env.jwtSecret);
     const cb = await app.request(`/auth/google/callback?code=cualquiera&state=${sinCuenta}`);
     // el intercambio del codigo falla (codigo/verifier inventados): el resultado es un error, jamas "ok"
     expect(new URL(cb.headers.get("location")!).searchParams.get("google_link")).not.toBe("ok");
@@ -124,7 +124,7 @@ describe("vincular Google desde la cuenta", () => {
 
   it("el state de link de una cuenta no sirve con otro secreto (firma) ni vencido", async () => {
     const { app, ctx, security } = await setup();
-    const falso = await signOAuthState({ purpose: "link", vertical: "licitaciones", nonce: "n", codeVerifier: "v", redirectUri: "r", staffId: ctx.staff.owner.id, orgSlug: "empresa-de-prueba" }, `otro-${randomUUID()}`);
+    const falso = await signOAuthState({ purpose: "link", vertical: "restaurantes", nonce: "n", codeVerifier: "v", redirectUri: "r", staffId: ctx.staff.owner.id, orgSlug: "los-taquitos-de-pm" }, `otro-${randomUUID()}`);
     const cb = await app.request(`/auth/google/callback?code=x&state=${falso}`);
     expect(new URL(cb.headers.get("location")!).searchParams.get("google_error")).toBe("state_invalido");
     expect(await security.listGoogleIdentities(ctx.staff.owner.id)).toHaveLength(0);
@@ -142,40 +142,19 @@ describe("vincular Google desde la cuenta", () => {
     expect(exchange).toBeNull();
   });
 
-  describe("PL-21: las 6 verticales vinculan desde su Seguridad de la cuenta", () => {
-    async function conOrgDe(vertical: string) {
-      const base = await setup();
-      const core = base.core;
-      const orgId = randomUUID();
-      core.addOrganization({ id: orgId, slug: `org-${vertical}`, name: `Org ${vertical}`, vertical });
-      core.addMembership({ userId: base.ctx.staff.owner.id, organizationId: orgId, platformRole: "owner", verticalRole: "owner", propertyIds: null });
-      return base;
-    }
-
-    it.each(["hoteles", "restaurantes", "rentas", "citas", "despachos"])("%s: el regreso va a su /<org>/seguridad (no a licitaciones) y vincula", async (vertical) => {
-      const { app, ctx, security } = await conOrgDe(vertical);
-      fakeGoogle.setNextUser({ sub: `g-${vertical}`, email: `${vertical}@gmail.com`, emailVerified: true });
-      const res = await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: `org-${vertical}`, vertical }));
-      expect(res.status).toBe(200);
-      const { url } = (await res.json()) as { url: string };
-      const cb = new URL((await fetch(url, { redirect: "manual" })).headers.get("location")!);
-      const dest = await app.request(`/auth/google/callback?code=${cb.searchParams.get("code")}&state=${cb.searchParams.get("state")}`);
-      const to = new URL(dest.headers.get("location")!);
-      expect(to.pathname).toBe(`/${vertical}/org-${vertical}/seguridad`);
-      expect(to.searchParams.get("google_link")).toBe("ok");
-      expect(await security.listGoogleIdentities(ctx.staff.owner.id)).toHaveLength(1);
+  describe("vertical del vinculo", () => {
+    it("una vertical retirada (citas) -> 400; la membresia se valida contra la vertical pedida", async () => {
+      const { app, ctx } = await setup();
+      const res = await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "los-taquitos-de-pm", vertical: "citas" }));
+      expect(res.status).toBe(400);
+      const ajena = await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "otro-restaurante", vertical: "restaurantes" }));
+      expect(ajena.status).toBe(403);
     });
 
-    it("la membresia se valida contra la vertical pedida: un slug de licitaciones no sirve como 'citas'", async () => {
+    it("vertical fuera de la lista cerrada -> 400; sin vertical se asume restaurantes", async () => {
       const { app, ctx } = await setup();
-      const res = await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "empresa-de-prueba", vertical: "citas" }));
-      expect(res.status).toBe(403);
-    });
-
-    it("vertical fuera de la lista cerrada -> 400; sin vertical se conserva licitaciones", async () => {
-      const { app, ctx } = await setup();
-      expect((await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "empresa-de-prueba", vertical: "../x" }))).status).toBe(400);
-      const sin = await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "empresa-de-prueba" }));
+      expect((await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "los-taquitos-de-pm", vertical: "../x" }))).status).toBe(400);
+      const sin = await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "los-taquitos-de-pm" }));
       expect(sin.status).toBe(200);
     });
   });

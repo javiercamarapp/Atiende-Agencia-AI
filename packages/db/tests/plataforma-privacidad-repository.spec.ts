@@ -98,7 +98,7 @@ describe("PostgresPlataformaPrivacidadRepository -- errores de negocio y mapeo",
         match: /core\.org_list_arco_requests/,
         respond: () => [
           {
-            out_vertical: "citas",
+            out_vertical: "restaurantes",
             out_request_id: "r1",
             out_right_type: "acceso",
             out_channel: "whatsapp",
@@ -122,7 +122,7 @@ describe("PostgresPlataformaPrivacidadRepository -- errores de negocio y mapeo",
       {
         organizationId: null,
         organizationName: null,
-        vertical: "citas",
+        vertical: "restaurantes",
         requestId: "r1",
         rightType: "acceso",
         channel: "whatsapp",
@@ -162,7 +162,7 @@ describe("InMemoryPlataformaPrivacidadRepository -- misma semantica de acceso qu
     const r = new InMemoryPlataformaPrivacidadRepository();
     r.seedOrgAdmin(ORG, "owner");
     r.seedSuperadmin("sa");
-    r.seedArco(ORG, { vertical: "citas", requestId: "r1", rightType: "acceso", channel: "whatsapp", nativeStatus: "recibida", statusBucket: "abierta", openedAtMs: 1, responseDueAtMs: 2, executionDueAtMs: null, dueAtMs: 2, resolvedAtMs: null, isOpen: true, isOverdue: true });
+    r.seedArco(ORG, { vertical: "restaurantes", requestId: "r1", rightType: "acceso", channel: "whatsapp", nativeStatus: "recibida", statusBucket: "abierta", openedAtMs: 1, responseDueAtMs: 2, executionDueAtMs: null, dueAtMs: 2, resolvedAtMs: null, isOpen: true, isOverdue: true });
     return r;
   }
 
@@ -176,11 +176,10 @@ describe("InMemoryPlataformaPrivacidadRepository -- misma semantica de acceso qu
     expect((await r.as("owner").platformListArco("sa", { onlyOpen: false, onlyOverdue: false, limit: 10, offset: 0 })).items).toHaveLength(0);
   });
 
-  it("la politica respeta el rango de la clase y no admite clases que gobierna el vertical", async () => {
+  it("la politica respeta el rango de la clase", async () => {
     const r = repo();
     r.as("owner");
     await expect(r.orgSetRetention(ORG, "restaurantes_whatsapp_conversaciones", 10)).rejects.toMatchObject({ code: "invalid" });
-    await expect(r.orgSetRetention(ORG, "hoteles_identidad_documento", 30)).rejects.toMatchObject({ code: "invalid" });
     await r.orgSetRetention(ORG, "restaurantes_whatsapp_conversaciones", 90);
     expect((await r.orgListRetention(ORG)).items.find((i) => i.dataClass === "restaurantes_whatsapp_conversaciones")).toMatchObject({ effectiveDays: 90, source: "organizacion" });
     await expect(r.as("intruso").orgSetRetention(ORG, "restaurantes_whatsapp_conversaciones", 90)).rejects.toMatchObject({ code: "forbidden" });
@@ -194,8 +193,7 @@ describe("InMemoryPlataformaPrivacidadRepository -- misma semantica de acceso qu
     expect((await r.runRetentionPurge(ORG, "restaurantes_whatsapp_conversaciones", false, 500)).result?.status).toBe("bloqueada");
     await r.orgReleaseHold(ORG, hold.id ?? "", "Caso cerrado");
     expect((await r.runRetentionPurge(ORG, "restaurantes_whatsapp_conversaciones", false, 500)).result?.status).toBe("ok");
-    expect((await r.runRetentionPurge(ORG, "hoteles_identidad_documento", false, 500)).result?.status).toBe("sin_ejecutor");
-    expect(r.purgeRuns().map((x) => x.status)).toEqual(["bloqueada", "ok", "sin_ejecutor"]);
+    expect(r.purgeRuns().map((x) => x.status)).toEqual(["bloqueada", "ok"]);
   });
 
   it("el aviso se versiona y solo se acepta la version vigente", async () => {

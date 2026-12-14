@@ -23,7 +23,7 @@ const SECRET = "test-internal-secret";
 function fila(over: Partial<ArcoRequestRow> & { requestId: string }): Omit<ArcoRequestRow, "organizationId" | "organizationName"> {
   const now = Date.now();
   return {
-    vertical: "citas",
+    vertical: "restaurantes",
     rightType: "acceso",
     channel: "whatsapp",
     nativeStatus: "recibida",
@@ -56,7 +56,7 @@ async function construir(opciones: { migrado?: boolean; sinRepo?: boolean } = {}
   const adminToken = await tokenOrg(admin);
   const memberToken = await tokenOrg(member);
   repo.seedArco(orgA, fila({ requestId: "11111111-1111-4111-8111-111111111111" }), "Org A");
-  repo.seedArco(orgA, fila({ requestId: "22222222-2222-4222-8222-222222222222", vertical: "hoteles", responseDueAtMs: Date.now() - 2 * DIA, dueAtMs: Date.now() - 2 * DIA, isOverdue: true }), "Org A");
+  repo.seedArco(orgA, fila({ requestId: "22222222-2222-4222-8222-222222222222", vertical: "restaurantes", responseDueAtMs: Date.now() - 2 * DIA, dueAtMs: Date.now() - 2 * DIA, isOverdue: true }), "Org A");
   repo.seedArco(orgA, fila({ requestId: "33333333-3333-4333-8333-333333333333", vertical: "restaurantes", nativeStatus: "resuelta", statusBucket: "resuelta", isOpen: false, dueAtMs: null, resolvedAtMs: Date.now() }), "Org A");
   repo.seedArco(ORG_B, fila({ requestId: "44444444-4444-4444-8444-444444444444" }), "Org B");
   const get = (path: string, token: string, userId?: string) => {
@@ -105,7 +105,7 @@ describe("GET /superadmin/privacidad/*", () => {
     const body: Json = await ok.json();
     expect(body).toMatchObject({ disponible: true, total: 4, plazos: { respuestaDias: 20, ejecucionDias: 15, porVencerDias: 5 } });
     const vencida = body.solicitudes.find((r: Json) => r.id.startsWith("2222"));
-    expect(vencida).toMatchObject({ vertical: "hoteles", organizacion: "Org A", abierta: true, plazo: { estado: "vencida", diasRestantes: -2 }, referencia: "22222222" });
+    expect(vencida).toMatchObject({ vertical: "restaurantes", organizacion: "Org A", abierta: true, plazo: { estado: "vencida", diasRestantes: -2 }, referencia: "22222222" });
     const cerrada = body.solicitudes.find((r: Json) => r.id.startsWith("3333"));
     expect(cerrada.plazo.estado).toBe("cerrada");
     expect(JSON.stringify(body)).not.toMatch(/phone|telefono|tel[eé]fono|contacto|contact|correo|requester|solicitante/iu);
@@ -199,7 +199,6 @@ describe("GET /v1/privacidad/resumen y /arco (por organizacion)", () => {
     expect(body.retencion.map((r: Json) => [r.claseDato, r.defectoDias, r.diasEfectivos, r.origen, r.ejecuta])).toEqual([
       ["restaurantes_whatsapp_conversaciones", 180, 180, "defecto", "plataforma"],
       ["restaurantes_voz_transcripciones", 30, 30, "defecto", "plataforma"],
-      ["hoteles_identidad_documento", 30, 30, "defecto", "vertical"],
     ]);
     expect(JSON.stringify(body)).not.toMatch(/phone|telefono|contacto|requester/iu);
   });
@@ -235,7 +234,7 @@ describe("retencion por organizacion", () => {
     expect(otra.retencion.find((r: Json) => r.claseDato === WA)).toMatchObject({ diasEfectivos: 180, origen: "defecto" });
   });
 
-  it("bordes: minimo, maximo, clase del vertical, clase desconocida, tipo y formato", async () => {
+  it("bordes: minimo, maximo, clase desconocida, tipo y formato", async () => {
     const t = await construir();
     const put = (clase: string, body: unknown) => t.send("PUT", `/v1/privacidad/retencion/${clase}`, t.adminToken, t.admin, body);
     expect((await put(WA, { dias: 29 })).status).toBe(400);
@@ -243,7 +242,6 @@ describe("retencion por organizacion", () => {
     expect((await put(WA, { dias: 1095 })).status).toBe(200);
     expect((await put(WA, { dias: 1096 })).status).toBe(400);
     expect((await put("restaurantes_voz_transcripciones", { dias: 0 })).status).toBe(200);
-    expect((await put("hoteles_identidad_documento", { dias: 30 })).status).toBe(400);
     expect((await put("no_existe", { dias: 30 })).status).toBe(400);
     expect((await put(WA, { dias: "90" })).status).toBe(400);
     expect((await put(WA, { dias: 1.5 })).status).toBe(400);

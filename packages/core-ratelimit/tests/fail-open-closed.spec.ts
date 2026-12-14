@@ -28,12 +28,12 @@ function makeLimiter(onEvent?: (e: unknown) => void) {
   });
 }
 
-describe('Redis caído — categoría CERRADA (mcp:cfdi) niega, nunca lanza', () => {
+describe('Redis caído — categoría CERRADA (billing:charge) niega, nunca lanza', () => {
   it('red caída (fetch rechaza): niega, no lanza', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('ECONNREFUSED'); }));
     const limiter = makeLimiter();
 
-    await expect(limiter.check('cfdi:timbrar:tenant-1', 100, 60_000, { category: 'mcp:cfdi' })).resolves.toEqual({
+    await expect(limiter.check('cobro:tenant-1', 100, 60_000, { category: 'billing:charge' })).resolves.toEqual({
       allowed: false,
       backend: 'redis',
       degraded: true,
@@ -54,7 +54,7 @@ describe('Redis caído — categoría CERRADA (mcp:cfdi) niega, nunca lanza', ()
     );
     const limiter = makeLimiter();
 
-    const outcome = await limiter.check('cfdi:timbrar:tenant-2', 5, 60_000, { category: 'mcp:cfdi' });
+    const outcome = await limiter.check('cobro:tenant-2', 5, 60_000, { category: 'billing:charge' });
     expect(outcome.allowed).toBe(false);
   });
 
@@ -65,7 +65,7 @@ describe('Redis caído — categoría CERRADA (mcp:cfdi) niega, nunca lanza', ()
     );
     const limiter = makeLimiter();
 
-    const outcome = await limiter.check('cfdi:timbrar:tenant-3', 5, 60_000, { category: 'mcp:cfdi' });
+    const outcome = await limiter.check('cobro:tenant-3', 5, 60_000, { category: 'billing:charge' });
     expect(outcome.allowed).toBe(false);
   });
 
@@ -74,9 +74,9 @@ describe('Redis caído — categoría CERRADA (mcp:cfdi) niega, nunca lanza', ()
     const events: unknown[] = [];
     const limiter = makeLimiter((e) => events.push(e));
 
-    await limiter.check('cfdi:timbrar:tenant-sensible-999', 5, 60_000, { category: 'mcp:cfdi' });
+    await limiter.check('cobro:tenant-sensible-999', 5, 60_000, { category: 'billing:charge' });
 
-    expect(events).toEqual([{ type: 'redis_failure', category: 'mcp:cfdi', failClosed: true }]);
+    expect(events).toEqual([{ type: 'redis_failure', category: 'billing:charge', failClosed: true }]);
     expect(JSON.stringify(events)).not.toContain('tenant-sensible-999');
   });
 
@@ -89,17 +89,17 @@ describe('Redis caído — categoría CERRADA (mcp:cfdi) niega, nunca lanza', ()
   });
 });
 
-describe('Redis caído — categoría ABIERTA (mcp:pms) degrada a memoria, el tope local SIGUE aplicando', () => {
+describe('Redis caído — categoría ABIERTA (agent:gateway) degrada a memoria, el tope local SIGUE aplicando', () => {
   it('degrada al backend en memoria: la primera pasa, pero el tope local sigue limitando', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('ECONNREFUSED'); }));
     const limiter = makeLimiter();
 
-    const first = await limiter.check('pms:disponibilidad:tenant-1', 1, 60_000, { category: 'mcp:pms' });
+    const first = await limiter.check('pms:disponibilidad:tenant-1', 1, 60_000, { category: 'agent:gateway' });
     expect(first).toEqual({ allowed: true, backend: 'memory', degraded: true });
 
     // "Fail-open" NUNCA significa "sin límite": el backend en memoria de esta
     // instancia sigue imponiendo el mismo tope mientras dure la avería.
-    const second = await limiter.check('pms:disponibilidad:tenant-1', 1, 60_000, { category: 'mcp:pms' });
+    const second = await limiter.check('pms:disponibilidad:tenant-1', 1, 60_000, { category: 'agent:gateway' });
     expect(second).toEqual({ allowed: false, backend: 'memory', degraded: true });
   });
 });
@@ -117,7 +117,7 @@ describe('opts.failClosed explícito por-llamada gana sobre la categoría', () =
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('ECONNREFUSED'); }));
     const limiter = makeLimiter();
 
-    const outcome = await limiter.check('pms:x', 5, 60_000, { category: 'mcp:pms', failClosed: true });
+    const outcome = await limiter.check('pms:x', 5, 60_000, { category: 'agent:gateway', failClosed: true });
     expect(outcome).toEqual({ allowed: false, backend: 'redis', degraded: true });
   });
 });

@@ -6,7 +6,7 @@ import { signRefreshToken } from "@atiende/core-auth";
 import { InMemoryStaffSecurityRepository } from "@atiende/db";
 import type { InMemoryCoreRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
-import { buildLicitacionesTestContext, authedJson } from "./licitaciones-fixtures.ts";
+import { buildRestaurantesKpiTestContext, authedJson } from "./restaurantes-admin-kpis-fixtures.ts";
 import { TEST_ENV } from "./fixtures.ts";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -17,7 +17,7 @@ function json(body: unknown, headers: Record<string, string> = {}): RequestInit 
 }
 
 async function setup() {
-  const ctx = await buildLicitacionesTestContext(buildApp);
+  const ctx = await buildRestaurantesKpiTestContext(buildApp);
   const core = ctx.deps.coreRepo as InMemoryCoreRepository;
   const security = new InMemoryStaffSecurityRepository(core);
   const deps = { ...ctx.deps, staffSecurityRepo: security, env: { ...TEST_ENV } };
@@ -105,7 +105,7 @@ describe("POST /auth/sessions/listar y /cerrar", () => {
   it("no se puede cerrar la sesion de OTRA cuenta (404, y esa sesion sigue viva)", async () => {
     const { app, ctx } = await setup();
     const dueña = await login(app, ctx.staff.owner);
-    const analista = await login(app, ctx.staff.analyst);
+    const analista = await login(app, ctx.staff.staffSucursalA);
     const ajena = (await listar(app, dueña.token, dueña.refreshToken)).sessions[0]!;
     const res = await app.request("/auth/sessions/cerrar", authedJson(analista.token, { sessionId: ajena.id }));
     expect(res.status).toBe(404);
@@ -117,7 +117,7 @@ describe("POST /auth/sessions/listar y /cerrar", () => {
   it("un refresh token de OTRA cuenta en el cuerpo no marca nada como actual", async () => {
     const { app, ctx } = await setup();
     const dueña = await login(app, ctx.staff.owner);
-    const analista = await login(app, ctx.staff.analyst);
+    const analista = await login(app, ctx.staff.staffSucursalA);
     const lista = await listar(app, dueña.token, analista.refreshToken);
     expect(lista.sessions.some((s) => s.current)).toBe(false);
     const falso = await signRefreshToken(ctx.staff.owner.id, `otro-${randomUUID()}`, 600);
@@ -154,7 +154,7 @@ describe("POST /auth/sessions/cerrar-todas", () => {
   it("no toca las sesiones de otras cuentas", async () => {
     const { app, ctx } = await setup();
     const dueña = await login(app, ctx.staff.owner);
-    const analista = await login(app, ctx.staff.analyst);
+    const analista = await login(app, ctx.staff.staffSucursalA);
     await new Promise((r) => setTimeout(r, 1100));
     expect((await app.request("/auth/sessions/cerrar-todas", authedJson(dueña.token, {}))).status).toBe(200);
     expect((await app.request("/auth/refresh", json({ refreshToken: analista.refreshToken }))).status).toBe(200);
@@ -173,7 +173,7 @@ describe("GET /auth/account/estado", () => {
     expect((body as { google: { identities: unknown[] } }).google.identities).toHaveLength(1);
     expect(JSON.stringify(body)).not.toContain(subGoogle);
     // el analista no ve los vinculos de la dueña
-    const otro = await app.request("/auth/account/estado", { headers: { authorization: `Bearer ${ctx.staff.analyst.token}` } });
+    const otro = await app.request("/auth/account/estado", { headers: { authorization: `Bearer ${ctx.staff.staffSucursalA.token}` } });
     expect(((await otro.json()) as { google: { identities: unknown[] } }).google.identities).toHaveLength(0);
   });
 
@@ -191,9 +191,9 @@ describe("POST /auth/google/desvincular", () => {
   it("exige la contrasena actual; con ella desvincula; la identidad ajena responde 404", async () => {
     const { app, ctx, core, security } = await setup();
     await core.linkGoogleIdentity({ staffId: ctx.staff.owner.id, sub: "sub-d", email: "d@gmail.com" });
-    await core.linkGoogleIdentity({ staffId: ctx.staff.analyst.id, sub: "sub-e", email: "e@gmail.com" });
+    await core.linkGoogleIdentity({ staffId: ctx.staff.staffSucursalA.id, sub: "sub-e", email: "e@gmail.com" });
     const [propia] = await security.listGoogleIdentities(ctx.staff.owner.id);
-    const [ajena] = await security.listGoogleIdentities(ctx.staff.analyst.id);
+    const [ajena] = await security.listGoogleIdentities(ctx.staff.staffSucursalA.id);
     const t = ctx.staff.owner.token;
     const sinClave = await app.request("/auth/google/desvincular", authedJson(t, { identityId: propia!.id }));
     expect(sinClave.status).toBe(422);
@@ -201,7 +201,7 @@ describe("POST /auth/google/desvincular", () => {
     expect((await app.request("/auth/google/desvincular", authedJson(t, { identityId: propia!.id, password: `mala-${randomUUID()}` }))).status).toBe(422);
     expect((await security.listGoogleIdentities(ctx.staff.owner.id))).toHaveLength(1);
     expect((await app.request("/auth/google/desvincular", authedJson(t, { identityId: ajena!.id, password: ctx.staff.owner.password }))).status).toBe(404);
-    expect((await security.listGoogleIdentities(ctx.staff.analyst.id))).toHaveLength(1);
+    expect((await security.listGoogleIdentities(ctx.staff.staffSucursalA.id))).toHaveLength(1);
     expect((await app.request("/auth/google/desvincular", authedJson(t, { identityId: propia!.id, password: ctx.staff.owner.password }))).status).toBe(200);
     expect(await security.listGoogleIdentities(ctx.staff.owner.id)).toHaveLength(0);
     expect((await app.request("/auth/google/desvincular", authedJson(t, { identityId: "no-uuid", password: ctx.staff.owner.password }))).status).toBe(400);

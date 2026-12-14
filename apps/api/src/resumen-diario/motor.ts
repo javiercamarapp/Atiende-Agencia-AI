@@ -10,7 +10,7 @@
 // en `./redaccion.ts`, que consume `DiarioAgregados` (la salida de este
 // archivo) para producir la plantilla determinista y, opcionalmente, el
 // prompt del LLM.
-import { calcularAlertas, juzgarLatido, type Alerta, type CronConEstado, type CronHeartbeatRow, type LicitacionesFuenteRunRow, type LlmPlatformBudgetSalud, type OutboxQueueHealthRow } from "../salud/motor.ts";
+import { calcularAlertas, juzgarLatido, type Alerta, type CronConEstado, type CronHeartbeatRow, type LlmPlatformBudgetSalud, type OutboxQueueHealthRow } from "../salud/motor.ts";
 import { cadenciaMinutosPorRuta, rutasDeCronDeclaradas } from "../salud/cadencia.ts";
 
 /** America/Mexico_City NO observa horario de verano desde el decreto de 2022
@@ -99,7 +99,6 @@ export interface FuentesDiarias {
    *  cada sección es `T | null`, nunca ceros disfrazados. */
   readonly crons: readonly CronHeartbeatRow[] | null;
   readonly colas: readonly ColaDiaria[] | null;
-  readonly licitacionesFuentes: readonly LicitacionesFuenteRunRow[] | null;
   readonly llmPlatformBudget: LlmPlatformBudgetSalud | null;
   readonly gastoLlmHoy: { readonly costoMicroUsd: number; readonly tokensIn: number; readonly tokensOut: number; readonly llamadas: number } | null;
   readonly topOrganizacionesGastoLlm: readonly TopOrganizacionGastoLlm[] | null;
@@ -114,7 +113,6 @@ export interface FuentesDiarias {
     readonly canceladaTotal: number;
     readonly sinSuscripcionTotal: number;
   } | null;
-  readonly breakGlassAbiertos: number | null;
 }
 
 // ── Forma de salida (lo que se persiste en `core.daily_ops_summary.agregados`
@@ -123,7 +121,6 @@ export interface FuentesDiarias {
 export interface SeccionSaludAgregada {
   readonly crons: { readonly total: number; readonly ok: number; readonly vencido: number; readonly sinLatido: number; readonly error: number } | null;
   readonly colas: { readonly total: number; readonly muertos: number; readonly pendientes: number } | null;
-  readonly licitacionesFuentesConAlerta: number | null;
   /** Siempre presente -- `calcularAlertas` ya convierte cada sección `null`
    *  en su propia alerta "no se pudo leer" (nunca en silencio). */
   readonly alertas: readonly Alerta[];
@@ -150,7 +147,6 @@ export interface DiarioAgregados {
   readonly prospectos: (FuentesDiarias["prospectos"] & { readonly umbralSinMovimientoDias: number }) | null;
   readonly organizacionesStaff: FuentesDiarias["organizacionesStaffNuevos"];
   readonly mensajeria: readonly ColaDiaria[] | null;
-  readonly breakGlassAbiertos: number | null;
   /** Comparación contra el resumen del día calendario anterior YA persistido
    *  (`core.daily_ops_summary`), cuando existe -- `null` cuando no hay
    *  resumen previo que comparar (primer día del feature, o un hueco de
@@ -190,12 +186,11 @@ function seccionSalud(fuentes: FuentesDiarias): SeccionSaludAgregada {
 
   const colasSalud: readonly OutboxQueueHealthRow[] | null = fuentes.colas === null ? null : fuentes.colas.map((c) => ({ queueName: c.queueName, pendingCount: c.pendingCount, processingCount: c.processingCount, sentCount: c.sentCount, failedCount: c.failedCount, deadCount: c.deadCount, oldestPendingSeconds: c.oldestPendingSeconds, lastSentAt: c.lastSentAt }));
 
-  const alertas = calcularAlertas({ crons: cronsConEstado, colas: colasSalud, licitacionesFuentes: fuentes.licitacionesFuentes, llmPlatformBudget: fuentes.llmPlatformBudget });
+  const alertas = calcularAlertas({ crons: cronsConEstado, colas: colasSalud, llmPlatformBudget: fuentes.llmPlatformBudget });
 
   return {
     crons: cronsConEstado === null ? null : { total: cronsConEstado.length, ok: cronsConEstado.filter((c) => c.estado === "ok").length, vencido: cronsConEstado.filter((c) => c.estado === "vencido").length, sinLatido: cronsConEstado.filter((c) => c.estado === "sin_latido").length, error: cronsConEstado.filter((c) => c.estado === "error").length },
     colas: colasSalud === null ? null : { total: colasSalud.length, muertos: colasSalud.reduce((s, c) => s + c.deadCount, 0), pendientes: colasSalud.reduce((s, c) => s + c.pendingCount, 0) },
-    licitacionesFuentesConAlerta: fuentes.licitacionesFuentes === null ? null : fuentes.licitacionesFuentes.filter((f) => f.state !== "ok" && f.state !== "not_configured").length,
     alertas,
   };
 }
@@ -252,7 +247,6 @@ export function combinarDiarioAgregados(fuentes: FuentesDiarias, agregadosAyer: 
     prospectos: fuentes.prospectos === null ? null : { ...fuentes.prospectos, umbralSinMovimientoDias: PROSPECTOS_SIN_MOVIMIENTO_DIAS },
     organizacionesStaff: fuentes.organizacionesStaffNuevos,
     mensajeria: fuentes.colas,
-    breakGlassAbiertos: fuentes.breakGlassAbiertos,
     deltas,
   };
 }

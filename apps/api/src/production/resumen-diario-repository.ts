@@ -15,7 +15,6 @@ import type {
   CronHeartbeatSystemRow,
   DailyOpsSummaryRow,
   FacturacionAgregadoRow,
-  LicitacionesFuenteRunSystemRow,
   LlmPlatformBudgetSystemRow,
   LlmUsageTopOrganizacionRow,
   LlmUsageTotalRow,
@@ -42,9 +41,6 @@ export class ProductionResumenDiarioRepository implements ResumenDiarioRepositor
   getOutboxHealthForSystem(ventana: VentanaDia): Promise<readonly OutboxDiarioRow[]> {
     return this.sistema((repo) => repo.getOutboxHealthForSystem(ventana));
   }
-  listLicitacionesFuenteRunsForSystem(): Promise<readonly LicitacionesFuenteRunSystemRow[]> {
-    return this.sistema((repo) => repo.listLicitacionesFuenteRunsForSystem());
-  }
   getLlmPlatformBudgetForSystem(): Promise<LlmPlatformBudgetSystemRow | null> {
     return this.sistema((repo) => repo.getLlmPlatformBudgetForSystem());
   }
@@ -62,9 +58,6 @@ export class ProductionResumenDiarioRepository implements ResumenDiarioRepositor
   }
   getFacturacionAgregadoForSystem(ventana: VentanaDia): Promise<FacturacionAgregadoRow> {
     return this.sistema((repo) => repo.getFacturacionAgregadoForSystem(ventana));
-  }
-  countBreakGlassAbiertosForSystem(ventana: VentanaDia): Promise<number> {
-    return this.sistema((repo) => repo.countBreakGlassAbiertosForSystem(ventana));
   }
   listPlatformSuperadminEmailsForSystem(): Promise<readonly string[]> {
     return this.sistema((repo) => repo.listPlatformSuperadminEmailsForSystem());

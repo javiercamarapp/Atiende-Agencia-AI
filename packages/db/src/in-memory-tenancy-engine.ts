@@ -117,14 +117,6 @@ export class InMemoryTenancyEngine implements TenancyEngine {
           const prefijo = `${organizationId}:${vertical}:${tipo}:`;
           return { rows: [{ hay: [...this.onboardingEventos].some((k) => k.startsWith(prefijo)) }] as unknown as R[] };
         }
-        // H-20: las funciones de la bandeja de conversaciones (migracion 043) no existen en este motor de alcance angosto: se comporta como una
-        // base SIN la 043 (SQLSTATE 42883, funcion inexistente), el camino que el codigo ya degrada. Asi el webhook de hoteles armado con este motor
-        // sigue respondiendo como antes; las pruebas de la bandeja inyectan `InMemoryConversacionesRepository`.
-        if (sql.includes("hoteles.conversacion")) {
-          const err = new Error(`function ${sql.match(/hoteles\.conversacion\w*/)?.[0] ?? "hoteles.conversacion_"}() does not exist`) as Error & { code: string };
-          err.code = "42883";
-          throw err;
-        }
         // QA R2 automatizacion-06: el tick de restaurantes cuenta como error de la corrida un barrido de avisos que LANZA. Este motor no tiene la
         // migracion 043 (candidatos de avisos operativos, core.emit_notification): se comporta como una base sin migrar (42883 => `disponible: false`, sin error), igual que arriba.
         if (sql.includes("restaurantes.avisos_operativos_candidatos") || sql.includes("core.emit_notification")) {

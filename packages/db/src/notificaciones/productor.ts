@@ -22,7 +22,7 @@ import type { SeveridadNotificacion } from "./catalogo.ts";
 export type ParametroNotificacion = string | number;
 
 export interface EmitirNotificacionInput {
-  /** Id del catalogo, p. ej. "hoteles.ticket.sla_vencido". */
+  /** Id del catalogo, p. ej. "restaurantes.pedido.nuevo". */
   readonly evento: string;
   /** null solo para eventos de ambito superadmin (plataforma). */
   readonly organizationId: string | null;

@@ -7,7 +7,7 @@
 // MISMO criterio que `SaludRepository`/`LlmUsageRepository`: puerto APARTE
 // (no una extensión de ninguno de los dos) porque cruza fuentes de las 4
 // piezas de plataforma ya existentes (salud/gasto de LLM/facturación/
-// prospectos) MÁS secciones nuevas (organizaciones/staff/break-glass/
+// prospectos) MÁS secciones nuevas (organizaciones/staff/
 // correos de superadmins) en lecturas de SOLO-SISTEMA que ninguno de esos dos
 // puertos expone (sus lecturas `*ForSuperadmin` exigen `auth.uid() =
 // p_caller_id`, nunca invocables desde la sesión de sistema del cron, ver el
@@ -49,20 +49,11 @@ export interface OutboxDiarioRow {
   readonly deadCount: number;
   readonly oldestPendingSeconds: number | null;
   readonly lastSentAt: string | null;
-  /** `null` cuando la vertical no tiene columna `sent_at` (citas/despachos/
-   *  licitaciones) -- NUNCA `0` (ver la migración). */
+  /** `null` cuando la cola no tiene columna `sent_at` -- NUNCA `0` (ver la
+   *  migración). */
   readonly sentHoy: number | null;
   readonly fallidosHoy: number;
   readonly muertosHoy: number;
-}
-
-export interface LicitacionesFuenteRunSystemRow {
-  readonly organizationId: string;
-  readonly organizationName: string;
-  readonly source: string;
-  readonly state: string;
-  readonly finishedAt: string;
-  readonly message: string;
 }
 
 export interface LlmPlatformBudgetSystemRow {
@@ -137,14 +128,12 @@ export interface ResumenDiarioRepository {
   // ── Lecturas de fuente, de sistema (cron/agregador) ──
   listCronHeartbeatsForSystem(): Promise<readonly CronHeartbeatSystemRow[]>;
   getOutboxHealthForSystem(ventana: VentanaDia): Promise<readonly OutboxDiarioRow[]>;
-  listLicitacionesFuenteRunsForSystem(): Promise<readonly LicitacionesFuenteRunSystemRow[]>;
   getLlmPlatformBudgetForSystem(): Promise<LlmPlatformBudgetSystemRow | null>;
   getLlmUsageTotalForSystem(fecha: string): Promise<LlmUsageTotalRow>;
   listLlmUsageTopOrganizacionesForSystem(fecha: string, limit: number): Promise<readonly LlmUsageTopOrganizacionRow[]>;
   getOrganizacionesStaffNuevosForSystem(ventana: VentanaDia): Promise<OrganizacionesStaffNuevosRow>;
   getProspectosAgregadoForSystem(ventana: VentanaDia, umbralSinMovimiento: string): Promise<ProspectosAgregadoRow>;
   getFacturacionAgregadoForSystem(ventana: VentanaDia): Promise<FacturacionAgregadoRow>;
-  countBreakGlassAbiertosForSystem(ventana: VentanaDia): Promise<number>;
   listPlatformSuperadminEmailsForSystem(): Promise<readonly string[]>;
 
   /** Resumen YA persistido de una fecha puntual, leído en sesión de SISTEMA
@@ -194,15 +183,6 @@ interface OutboxDiarioRawRow {
   sent_hoy: string | null;
   fallidos_hoy: string;
   muertos_hoy: string;
-}
-
-interface LicitacionesFuenteRunRawRow {
-  organization_id: string;
-  organization_name: string;
-  source: string;
-  state: string;
-  finished_at: string;
-  message: string;
 }
 
 interface LlmPlatformBudgetRawRow {
@@ -313,11 +293,6 @@ export class PostgresResumenDiarioRepository implements ResumenDiarioRepository 
     }));
   }
 
-  async listLicitacionesFuenteRunsForSystem(): Promise<readonly LicitacionesFuenteRunSystemRow[]> {
-    const { rows } = await this.db.query<LicitacionesFuenteRunRawRow>(`select organization_id, organization_name, source, state, finished_at, message from core.list_licitaciones_source_runs_for_system();`);
-    return rows.map((r) => ({ organizationId: r.organization_id, organizationName: r.organization_name, source: r.source, state: r.state, finishedAt: r.finished_at, message: r.message }));
-  }
-
   async getLlmPlatformBudgetForSystem(): Promise<LlmPlatformBudgetSystemRow | null> {
     const { rows } = await this.db.query<LlmPlatformBudgetRawRow>(`select monthly_cap_micro_usd, alert_threshold_pct, spend_this_month_micro_usd from core.get_llm_platform_budget_for_system();`);
     const row = rows[0];
@@ -363,11 +338,6 @@ export class PostgresResumenDiarioRepository implements ResumenDiarioRepository 
       canceladaTotal: n(row?.cancelada_total),
       sinSuscripcionTotal: n(row?.sin_suscripcion_total),
     };
-  }
-
-  async countBreakGlassAbiertosForSystem(ventana: VentanaDia): Promise<number> {
-    const { rows } = await this.db.query<{ count_break_glass_abiertos_for_system: string }>(`select core.count_break_glass_abiertos_for_system($1, $2);`, [ventana.desde, ventana.hasta]);
-    return n(rows[0]?.count_break_glass_abiertos_for_system);
   }
 
   async listPlatformSuperadminEmailsForSystem(): Promise<readonly string[]> {
@@ -468,14 +438,12 @@ export class PostgresResumenDiarioRepository implements ResumenDiarioRepository 
 export class InMemoryResumenDiarioRepository implements ResumenDiarioRepository {
   private cronHeartbeats: readonly CronHeartbeatSystemRow[] = [];
   private outbox: readonly OutboxDiarioRow[] = [];
-  private licitacionesFuentes: readonly LicitacionesFuenteRunSystemRow[] = [];
   private llmPlatformBudget: LlmPlatformBudgetSystemRow | null = null;
   private llmUsageTotal: LlmUsageTotalRow = { costMicroUsd: 0, tokensIn: 0, tokensOut: 0, callCount: 0 };
   private llmUsageTopOrganizaciones: readonly LlmUsageTopOrganizacionRow[] = [];
   private organizacionesStaffNuevos: OrganizacionesStaffNuevosRow = { organizacionesNuevas: 0, nombresOrganizacionesNuevas: [], staffNuevos: 0 };
   private prospectosAgregado: ProspectosAgregadoRow = { altas: 0, cambiosEstado: 0, sinMovimiento: 0 };
   private facturacionAgregado: FacturacionAgregadoRow = { altas: 0, bajas: 0, morososNuevos: 0, activasTotal: 0, pagoPendienteTotal: 0, canceladaTotal: 0, sinSuscripcionTotal: 0 };
-  private breakGlassAbiertos = 0;
   private platformSuperadminEmails: readonly string[] = [];
   private readonly summaries = new Map<string, DailyOpsSummaryRow>();
   private readonly isSuperadmin = new Set<string>();
@@ -492,9 +460,6 @@ export class InMemoryResumenDiarioRepository implements ResumenDiarioRepository 
   }
   seedOutbox(rows: readonly OutboxDiarioRow[]): void {
     this.outbox = rows;
-  }
-  seedLicitacionesFuentes(rows: readonly LicitacionesFuenteRunSystemRow[]): void {
-    this.licitacionesFuentes = rows;
   }
   seedLlmPlatformBudget(row: LlmPlatformBudgetSystemRow | null): void {
     this.llmPlatformBudget = row;
@@ -513,9 +478,6 @@ export class InMemoryResumenDiarioRepository implements ResumenDiarioRepository 
   }
   seedFacturacionAgregado(row: FacturacionAgregadoRow): void {
     this.facturacionAgregado = row;
-  }
-  seedBreakGlassAbiertos(count: number): void {
-    this.breakGlassAbiertos = count;
   }
   seedPlatformSuperadminEmails(emails: readonly string[]): void {
     this.platformSuperadminEmails = emails;
@@ -573,10 +535,6 @@ export class InMemoryResumenDiarioRepository implements ResumenDiarioRepository 
     this.checarFalla();
     return this.outbox;
   }
-  async listLicitacionesFuenteRunsForSystem(): Promise<readonly LicitacionesFuenteRunSystemRow[]> {
-    this.checarFalla();
-    return this.licitacionesFuentes;
-  }
   async getLlmPlatformBudgetForSystem(): Promise<LlmPlatformBudgetSystemRow | null> {
     this.checarFalla();
     return this.llmPlatformBudget;
@@ -600,10 +558,6 @@ export class InMemoryResumenDiarioRepository implements ResumenDiarioRepository 
   async getFacturacionAgregadoForSystem(): Promise<FacturacionAgregadoRow> {
     this.checarFalla();
     return this.facturacionAgregado;
-  }
-  async countBreakGlassAbiertosForSystem(): Promise<number> {
-    this.checarFalla();
-    return this.breakGlassAbiertos;
   }
   async listPlatformSuperadminEmailsForSystem(): Promise<readonly string[]> {
     this.checarFalla();

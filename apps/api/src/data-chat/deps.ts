@@ -13,27 +13,14 @@ import { buildDataChatCache, createDataChatCacheStore } from "./cache.ts";
 import type { PinsRepository } from "./pins.ts";
 import { RESTAURANTES_DATA_CHAT_ROLE } from "../production/llm-gateway.ts";
 import { PostgresRestaurantesDataChatReader, type RestaurantesDataChatReader } from "@atiende/domain-restaurantes";
-import { PostgresHotelesDataChatReader, type HotelesDataChatReader } from "@atiende/domain-hoteles";
-import { PostgresRentasDataChatReader, type RentasDataChatReader } from "@atiende/domain-rentas";
-import { PostgresDespachosDataChatReader, type DespachosDataChatReader } from "@atiende/domain-despachos";
-import { PostgresLicitacionesDataChatReader, type LicitacionesDataChatReader } from "@atiende/domain-licitaciones";
-import { PostgresCitasDataChatReader, type CitasDataChatReader } from "@atiende/domain-citas";
 
 
 export interface DataChatDeps {
   readonly restaurantesReader: (db: TenantDbSession) => RestaurantesDataChatReader;
-  /** Lectores por vertical. OPCIONALES: sin ellos su ruta responde "no disponible" (nunca 500). Cada uno corre de solo
-   *  lectura sobre la sesion RLS del usuario. */
-  readonly hotelesReader?: (db: TenantDbSession) => HotelesDataChatReader;
-  readonly rentasReader?: (db: TenantDbSession) => RentasDataChatReader;
-  readonly despachosReader?: (db: TenantDbSession) => DespachosDataChatReader;
-  readonly licitacionesReader?: (db: TenantDbSession) => LicitacionesDataChatReader;
-  readonly citasReader?: (db: TenantDbSession) => CitasDataChatReader;
   readonly audit: (db: TenantDbSession) => DataChatAuditSink;
   readonly rateLimiter: DataChatRateLimiter;
   /** undefined = ningun proveedor LLM configurado: el chat responde "no disponible". `role` es el rol del gateway
-   *  de la vertical (`<vertical>:data_chat`: apagable y con registro de uso aparte, ver platform-switches.ts); sin el
-   *  cae al de restaurantes (el piloto). */
+   *  (`restaurantes:data_chat` por omision: apagable y con registro de uso aparte, ver platform-switches.ts). */
   /** Uso de hoy del usuario frente al tope diario (0..100), para `/estado`. OPCIONAL: sin el, `/estado` responde
    *  `usoHoyPct: null` ("sin medir"), nunca una cifra inventada. Corre en SAVEPOINT sobre la sesion RLS del request. */
   readonly usageTodayPct?: (db: TenantDbSession, organizationId: string, userId: string) => Promise<number | null>;
@@ -130,11 +117,6 @@ export function buildProductionDataChat(gateway: LlmGateway | undefined, engine?
     ...(cache ? { cache } : {}),
     rolesAuxiliares: true,
     restaurantesReader: (db) => new PostgresRestaurantesDataChatReader(db),
-    hotelesReader: (db) => new PostgresHotelesDataChatReader(db),
-    rentasReader: (db) => new PostgresRentasDataChatReader(db),
-    despachosReader: (db) => new PostgresDespachosDataChatReader(db),
-    licitacionesReader: (db) => new PostgresLicitacionesDataChatReader(db),
-    citasReader: (db) => new PostgresCitasDataChatReader(db),
     audit: (db) => new PostgresDataChatAuditSink(db),
     rateLimiter: dataChatRateLimiter,
     completion: gateway ? (organizationId, role = RESTAURANTES_DATA_CHAT_ROLE) => gatewayCompletion(gateway, { tenantId: organizationId, role }) : undefined,

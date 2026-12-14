@@ -112,7 +112,7 @@ export function fuentesFalsas(sobre: Partial<FuentesPlataforma> = {}): FuentesPl
       ]),
     interruptores: async () =>
       ok([
-        { scope: "agente" as const, target: "hoteles:whatsapp_agent", blocked: true, reason: "Pausado por revisión de costos del trimestre", updatedBy: null, updatedAtMs: 1 },
+        { scope: "agente" as const, target: "restaurantes:whatsapp_agent", blocked: true, reason: "Pausado por revisión de costos del trimestre", updatedBy: null, updatedAtMs: 1 },
         { scope: "cron" as const, target: "/internal/whatsapp/dispatch", blocked: true, reason: "Pausa de mantenimiento programada", updatedBy: null, updatedAtMs: 2 },
       ]),
     corridasAgentes: async () => ok([]),
@@ -130,12 +130,6 @@ export function fuentesFalsas(sobre: Partial<FuentesPlataforma> = {}): FuentesPl
       ok([
         { queueName: "restaurantes" as const, id: "m1", organizationId: "org-a", organizationName: "Taquería Don Beto", channel: "whatsapp", eventType: "pedido_confirmado", error: "numero +52 999 123 4567 invalido", createdAt: "2026-10-01T10:00:00.000Z" },
         { queueName: "restaurantes" as const, id: "m2", organizationId: "org-a", organizationName: "Taquería Don Beto", channel: "whatsapp", eventType: "pedido_confirmado", error: null, createdAt: "2026-10-02T10:00:00.000Z" },
-      ]),
-    fuentesLicitaciones: async () =>
-      ok([
-        { organizationId: "org-d", organizationName: "Constructora Sur", source: "comprasmx", state: "down", finishedAt: "2026-10-02T12:00:00.000Z", message: "tiempo agotado en https://compras.example/api" },
-        { organizationId: "org-d", organizationName: "Constructora Sur", source: "dof", state: "ok", finishedAt: "2026-10-02T12:00:00.000Z", message: "" },
-        { organizationId: "org-d", organizationName: "Constructora Sur", source: "nl_ocds", state: "not_configured", finishedAt: "2026-10-02T12:00:00.000Z", message: "" },
       ]),
     denegaciones: async () =>
       ok([

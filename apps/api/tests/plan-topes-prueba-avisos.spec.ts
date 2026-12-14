@@ -22,7 +22,7 @@ const recipients = /trial_notice_recipients/;
 const mark = /trial_notice_mark/;
 
 function fila(dias: number, extra: Record<string, unknown> = {}) {
-  return { organization_id: ORG, organization_name: "Hotel C", vertical: "hoteles", slug: "hotel-c", dias_antes: dias, trial_ends_at: new Date(ENDS), es_reintento: false, ...extra };
+  return { organization_id: ORG, organization_name: "Taqueria C", vertical: "restaurantes", slug: "taqueria-c", dias_antes: dias, trial_ends_at: new Date(ENDS), es_reintento: false, ...extra };
 }
 
 async function ejecutar(opts: { sesion: AbortAwareFakeSession; apiKey?: string | null; fetchImpl?: typeof fetch; headers?: Record<string, string> }) {
@@ -73,10 +73,10 @@ describe("POST /internal/plataforma/prueba-avisos", () => {
 
     const e = llamadas.find((l) => emit.test(l.sql))!;
     expect(e.params[0]).toBe(ORG);
-    expect(e.params[2]).toBe("hoteles.plan.prueba_por_vencer");
+    expect(e.params[2]).toBe("restaurantes.plan.prueba_por_vencer");
     expect(e.params[5]).toBe("Su prueba está por terminar");
     expect(e.params[6]).toBe("Días restantes: 7. Revise Plan y uso para ver el estado de su cuenta.");
-    expect(e.params[10]).toBe(`hoteles.plan.prueba_por_vencer:${ORG}:7:2026-11-10`);
+    expect(e.params[10]).toBe(`restaurantes.plan.prueba_por_vencer:${ORG}:7:2026-11-10`);
 
     expect(enviados).toHaveLength(1);
     expect(enviados[0]!.url).toBe("https://api.resend.com/emails");
@@ -85,7 +85,7 @@ describe("POST /internal/plataforma/prueba-avisos", () => {
     const cuerpo = JSON.parse(String(enviados[0]!.init.body)) as { to: string[]; subject: string; text: string };
     expect(cuerpo.to).toEqual(["owner@example.com"]);
     expect(cuerpo.subject).toBe("Su prueba de atiende termina en 7 días");
-    expect(cuerpo.text).toContain("/hoteles/hotel-c/plan");
+    expect(cuerpo.text).toContain("/restaurantes/taqueria-c/plan");
 
     const m = llamadas.find((l) => mark.test(l.sql))!;
     expect(m.params).toEqual([ORG, 7, ENDS, "enviado"]);
@@ -107,14 +107,14 @@ describe("POST /internal/plataforma/prueba-avisos", () => {
     expect(await res.json()).toMatchObject({ reclamados: 1, notificados: 1, correos: { enviado: 1 } });
 
     const emisiones = llamadas.filter((l) => emit.test(l.sql));
-    expect(emisiones.map((e) => e.params[2])).toEqual(["hoteles.plan.prueba_terminada", "superadmin.plan.prueba_terminada"]);
+    expect(emisiones.map((e) => e.params[2])).toEqual(["restaurantes.plan.prueba_terminada", "superadmin.plan.prueba_terminada"]);
     const [duenio, superadmin] = emisiones;
     expect(duenio!.params[0]).toBe(ORG);
     expect(duenio!.params[5]).toBe("Su prueba terminó: elija un plan");
     expect(duenio!.params[6]).toBe("Revise Plan y uso para elegir el plan de su cuenta.");
-    expect(duenio!.params[10]).toBe(`hoteles.plan.prueba_terminada:${ORG}:0:2026-11-10`);
+    expect(duenio!.params[10]).toBe(`restaurantes.plan.prueba_terminada:${ORG}:0:2026-11-10`);
     expect(superadmin!.params[0]).toBeNull();
-    expect(superadmin!.params[6]).toContain("Organización: hotel-c.");
+    expect(superadmin!.params[6]).toContain("Organización: taqueria-c.");
     expect(superadmin!.params[10]).toBe(`superadmin.plan.prueba_terminada:${ORG}:0:2026-11-10`);
 
     const cuerpo = JSON.parse(String(enviados[0]!.init.body)) as { subject: string; text: string; html: string };
@@ -150,7 +150,7 @@ describe("POST /internal/plataforma/prueba-avisos", () => {
       { match: mark, respond: () => [{}] },
     ]);
     const { llamadas } = await ejecutar({ sesion });
-    expect(llamadas.filter((l) => emit.test(l.sql)).map((l) => l.params[2])).toEqual(["hoteles.plan.prueba_terminada"]);
+    expect(llamadas.filter((l) => emit.test(l.sql)).map((l) => l.params[2])).toEqual(["restaurantes.plan.prueba_terminada"]);
   });
 
   it("a 1 dia la notificacion no cae en el plural incorrecto ('1 dias'): el titulo no lleva el numero", async () => {

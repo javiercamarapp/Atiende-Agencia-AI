@@ -55,7 +55,7 @@ describe("token firmado de la propuesta de interruptor", () => {
   it("otro actor, otro agente, otra subllave o un token alterado NO verifican (hash de los argumentos ligado)", () => {
     const t = firmarPropuestaInterruptor(SECRETO, ACTOR, AGENTE, true, false, AHORA);
     expect(verificarPropuestaInterruptor(SECRETO, OTRO, AGENTE, t, AHORA)).toEqual({ ok: false, motivo: "firma" });
-    expect(verificarPropuestaInterruptor(SECRETO, ACTOR, "hoteles:whatsapp_agent", t, AHORA)).toEqual({ ok: false, motivo: "firma" });
+    expect(verificarPropuestaInterruptor(SECRETO, ACTOR, "restaurantes:transcripcion", t, AHORA)).toEqual({ ok: false, motivo: "firma" });
     expect(verificarPropuestaInterruptor("otra", ACTOR, AGENTE, t, AHORA)).toEqual({ ok: false, motivo: "firma" });
     // cambiar el efecto (primer caracter) invalida la firma
     const cambiado = `${t[0] === "b" ? "c" : "b"}${t.slice(1)}`;
@@ -347,7 +347,7 @@ describe("confirmar la propuesta de interruptor", () => {
   it("ligada a los argumentos: confirmar con OTRO agente que el propuesto es 404 y no cambia nada", async () => {
     const ctx = await setupHttp();
     const token = await propuesta(ctx);
-    expect((await ctx.confirmar({ propuesta: token, agente: "hoteles:whatsapp_agent", motivo: MOTIVO })).status).toBe(404);
+    expect((await ctx.confirmar({ propuesta: token, agente: "restaurantes:transcripcion", motivo: MOTIVO })).status).toBe(404);
     expect((await ctx.confirmar({ propuesta: token, agente: "x:inventado", motivo: MOTIVO })).status).toBe(400);
     expect((await ctx.s.switches.list(ctx.sa.id)).switches).toHaveLength(0);
   });

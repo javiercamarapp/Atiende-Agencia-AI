@@ -19,25 +19,7 @@ import {
   fingerprintOrder,
   type WhatsAppTurnHandler,
 } from "@atiende/domain-restaurantes";
-import { InMemoryHotelesRepository, InMemoryPaymentsPort, acknowledgeOnlyTurnHandler as hotelesAcknowledgeOnlyTurnHandler } from "@atiende/domain-hoteles";
-import { DualPacCfdiPort, FakeFinkokAdapter, FakeSwSapienAdapter } from "@atiende/mcp-cfdi";
-import { acknowledgeOnlyTurnHandler as acknowledgeOnlyCitasTurnHandler, createDefaultConversationGuard, createCalendarSyncPortResolver, RealCalComPort, RealCalDavPort, createGoogleCalendarPortResolver, InMemoryCitasRepository } from "@atiende/domain-citas";
-import { InMemoryLicitacionesRepository } from "@atiende/domain-licitaciones";
-import { InMemoryDespachosRepository } from "@atiende/domain-despachos";
 import { InMemoryAuditSink } from "@atiende/core-authz";
-import {
-  FakeIcalFeedPort,
-  InMemoryBreakGlassAuditRepository,
-  InMemoryBreakGlassRentasDataRepository,
-  InMemoryBreakGlassSessionRepository,
-  InMemoryRentasCalendarStore,
-  InMemoryRentasCalendarSyncRepository,
-  InMemoryRentasMensajeriaRepository,
-  InMemoryRentasOnboardingRepository,
-  InMemoryRentasOwnerPortalRepository,
-  InMemoryRentasRepository,
-  SimuladorCanalMensajeria,
-} from "@atiende/domain-rentas";
 import { LlmGateway, CircuitBreaker, InMemoryCircuitBreakerStore, InMemoryBudgetLedgerStore, FakeLlmProvider } from "@atiende/agent-core";
 import type { LlmCompletionRequest, LlmCompletionResult } from "@atiende/agent-core";
 import { buildApp } from "../src/app.ts";
@@ -181,37 +163,6 @@ async function buildLlmAgentTestDeps(script: (request: LlmCompletionRequest) => 
     engine: new InMemoryTenancyEngine(),
     restaurantesRepo: (_db) => restaurantesRepo,
     turnHandler,
-    hotelesRepo: (_db) => new InMemoryHotelesRepository(),
-    hotelesPaymentsPort: new InMemoryPaymentsPort(),
-    hotelesTurnHandler: hotelesAcknowledgeOnlyTurnHandler(new InMemoryHotelesRepository()),
-    citasRepo: (_db) => new InMemoryCitasRepository(),
-    citasTurnHandler: acknowledgeOnlyCitasTurnHandler(),
-    citasConversationGuard: createDefaultConversationGuard(),
-    citasGoogleCalendarPortResolver: createGoogleCalendarPortResolver(new InMemoryCitasRepository(), null),
-    citasCalendarSyncPortResolver: createCalendarSyncPortResolver(new InMemoryCitasRepository(), null),
-    citasCalComPortFactory: (cfg) => new RealCalComPort(cfg),
-    citasCalDavPortFactory: (cfg) => new RealCalDavPort(cfg),
-    citasGoogleTokenExchange: async () => {
-      throw new Error("citasGoogleTokenExchange no está configurado en este fixture (agente de WhatsApp de restaurantes).");
-    },
-    citasCaldavUrlValidator: async () => {
-      throw new Error("citasCaldavUrlValidator no está configurado en este fixture (agente de WhatsApp de restaurantes).");
-    },
-    licitacionesRepo: (_db) => new InMemoryLicitacionesRepository(),
-    despachosRepo: (_db) => new InMemoryDespachosRepository(),
-    despachosAuditSink: new InMemoryAuditSink(),
-    hotelesCfdiPort: new DualPacCfdiPort(new FakeFinkokAdapter(), new FakeSwSapienAdapter()),
-    hotelesFraudeAuditSink: new InMemoryAuditSink(),
-    rentasRepo: (_db) => new InMemoryRentasRepository(),
-    rentasOwnerPortalRepo: (_db) => new InMemoryRentasOwnerPortalRepository(),
-    rentasOnboardingRepo: (_db) => new InMemoryRentasOnboardingRepository(),
-    rentasCalendarSyncRepo: (_db) => new InMemoryRentasCalendarSyncRepository(new InMemoryRentasCalendarStore()),
-    rentasMensajeriaRepo: (_db) => new InMemoryRentasMensajeriaRepository(),
-    rentasCanalMensajeria: (canal) => new SimuladorCanalMensajeria(canal),
-    rentasIcalFeedPort: new FakeIcalFeedPort(),
-    rentasBreakGlassSessionRepo: (_db) => new InMemoryBreakGlassSessionRepository(),
-    rentasBreakGlassAuditRepo: (_db) => new InMemoryBreakGlassAuditRepository(),
-    rentasBreakGlassDataRepo: (_db) => new InMemoryBreakGlassRentasDataRepository(new Map()),
     // Bloque C -- impersonación de superadmin con bitácora: campo requerido de
     // AppDeps que este fixture (independiente del de fixtures.ts) todavía no
     // tenía cableado -- instancia en memoria vacía, nada de esta suite ejercita
@@ -399,37 +350,6 @@ describe("Agente de WhatsApp con LLM real — end-to-end vía el webhook HTTP re
       engine: new InMemoryTenancyEngine(),
       restaurantesRepo: (_db) => restaurantesRepo,
       turnHandler,
-      hotelesRepo: (_db) => new InMemoryHotelesRepository(),
-      hotelesPaymentsPort: new InMemoryPaymentsPort(),
-      hotelesTurnHandler: hotelesAcknowledgeOnlyTurnHandler(new InMemoryHotelesRepository()),
-      citasRepo: (_db) => new InMemoryCitasRepository(),
-      citasTurnHandler: acknowledgeOnlyCitasTurnHandler(),
-      citasConversationGuard: createDefaultConversationGuard(),
-      citasGoogleCalendarPortResolver: createGoogleCalendarPortResolver(new InMemoryCitasRepository(), null),
-      citasCalendarSyncPortResolver: createCalendarSyncPortResolver(new InMemoryCitasRepository(), null),
-      citasCalComPortFactory: (cfg) => new RealCalComPort(cfg),
-      citasCalDavPortFactory: (cfg) => new RealCalDavPort(cfg),
-      citasGoogleTokenExchange: async () => {
-        throw new Error("citasGoogleTokenExchange no está configurado en este fixture (agente de WhatsApp de restaurantes).");
-      },
-      citasCaldavUrlValidator: async () => {
-        throw new Error("citasCaldavUrlValidator no está configurado en este fixture (agente de WhatsApp de restaurantes).");
-      },
-      licitacionesRepo: (_db) => new InMemoryLicitacionesRepository(),
-      despachosRepo: (_db) => new InMemoryDespachosRepository(),
-      despachosAuditSink: new InMemoryAuditSink(),
-      hotelesCfdiPort: new DualPacCfdiPort(new FakeFinkokAdapter(), new FakeSwSapienAdapter()),
-      hotelesFraudeAuditSink: new InMemoryAuditSink(),
-      rentasRepo: (_db) => new InMemoryRentasRepository(),
-      rentasOwnerPortalRepo: (_db) => new InMemoryRentasOwnerPortalRepository(),
-      rentasOnboardingRepo: (_db) => new InMemoryRentasOnboardingRepository(),
-      rentasCalendarSyncRepo: (_db) => new InMemoryRentasCalendarSyncRepository(new InMemoryRentasCalendarStore()),
-      rentasMensajeriaRepo: (_db) => new InMemoryRentasMensajeriaRepository(),
-      rentasCanalMensajeria: (canal) => new SimuladorCanalMensajeria(canal),
-      rentasIcalFeedPort: new FakeIcalFeedPort(),
-    rentasBreakGlassSessionRepo: (_db) => new InMemoryBreakGlassSessionRepository(),
-    rentasBreakGlassAuditRepo: (_db) => new InMemoryBreakGlassAuditRepository(),
-    rentasBreakGlassDataRepo: (_db) => new InMemoryBreakGlassRentasDataRepository(new Map()),
     // Bloque C -- impersonación de superadmin con bitácora: campo requerido de
     // AppDeps que este fixture (independiente del de fixtures.ts) todavía no
     // tenía cableado -- instancia en memoria vacía, nada de esta suite ejercita

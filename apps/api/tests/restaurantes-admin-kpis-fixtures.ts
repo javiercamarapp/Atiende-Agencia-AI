@@ -12,25 +12,7 @@ import { randomUUID } from "node:crypto";
 import { hashPassword, InMemoryCoreRepository, InMemoryAuthzAuditRepository, InMemoryImpersonationRepository, InMemoryLlmUsageRepository, InMemoryResumenDiarioRepository, InMemorySaludRepository, InMemorySuperadminAccionesRepository, InMemoryTenancyEngine } from "@atiende/db";
 import { InMemoryRestaurantesRepository, acknowledgeOnlyTurnHandler } from "@atiende/domain-restaurantes";
 import type { Order, PersistedOrderItem } from "@atiende/domain-restaurantes";
-import { InMemoryHotelesRepository, InMemoryPaymentsPort, acknowledgeOnlyTurnHandler as hotelesAcknowledgeOnlyTurnHandler } from "@atiende/domain-hoteles";
-import { DualPacCfdiPort, FakeFinkokAdapter, FakeSwSapienAdapter } from "@atiende/mcp-cfdi";
-import { acknowledgeOnlyTurnHandler as acknowledgeOnlyCitasTurnHandler, createDefaultConversationGuard, createCalendarSyncPortResolver, RealCalComPort, RealCalDavPort, createGoogleCalendarPortResolver, InMemoryCitasRepository } from "@atiende/domain-citas";
-import { InMemoryLicitacionesRepository } from "@atiende/domain-licitaciones";
-import { InMemoryDespachosRepository } from "@atiende/domain-despachos";
 import { InMemoryAuditSink } from "@atiende/core-authz";
-import {
-  FakeIcalFeedPort,
-  InMemoryBreakGlassAuditRepository,
-  InMemoryBreakGlassRentasDataRepository,
-  InMemoryBreakGlassSessionRepository,
-  InMemoryRentasCalendarStore,
-  InMemoryRentasCalendarSyncRepository,
-  InMemoryRentasMensajeriaRepository,
-  InMemoryRentasOnboardingRepository,
-  InMemoryRentasOwnerPortalRepository,
-  InMemoryRentasRepository,
-  SimuladorCanalMensajeria,
-} from "@atiende/domain-rentas";
 import type { buildApp } from "../src/app.ts";
 import type { AppDeps } from "../src/deps.ts";
 import { TEST_ENV } from "./fixtures.ts";
@@ -156,7 +138,6 @@ export async function buildRestaurantesKpiTestContext(buildApp: BuildAppFn): Pro
   const repartidorSeed = await seedStaff(organizationId, "repartidor", "repartidor", null);
   const otroOrgOwnerSeed = await seedStaff(otherOrganizationId, "owner", "owner-otro", null);
 
-  const kpiFixtureCitasRepo = new InMemoryCitasRepository();
   const deps: AppDeps = {
     env: TEST_ENV,
     coreRepo,
@@ -164,40 +145,6 @@ export async function buildRestaurantesKpiTestContext(buildApp: BuildAppFn): Pro
     engine,
     restaurantesRepo: (_db) => restaurantesRepo,
     turnHandler: acknowledgeOnlyTurnHandler(restaurantesRepo),
-    hotelesRepo: (_db) => new InMemoryHotelesRepository(),
-    hotelesPaymentsPort: new InMemoryPaymentsPort(),
-    hotelesTurnHandler: hotelesAcknowledgeOnlyTurnHandler(new InMemoryHotelesRepository()),
-    citasRepo: (_db) => kpiFixtureCitasRepo,
-    citasTurnHandler: acknowledgeOnlyCitasTurnHandler(),
-    citasConversationGuard: createDefaultConversationGuard(),
-    // Fase 3 citas — sin credenciales de Google configuradas en este fixture de
-    // KPIs de restaurantes (no relacionado): el resolver siempre devuelve `null`.
-    citasGoogleCalendarPortResolver: createGoogleCalendarPortResolver(kpiFixtureCitasRepo, null),
-    citasCalendarSyncPortResolver: createCalendarSyncPortResolver(kpiFixtureCitasRepo, null),
-    citasCalComPortFactory: (cfg) => new RealCalComPort(cfg),
-    citasCalDavPortFactory: (cfg) => new RealCalDavPort(cfg),
-    citasGoogleTokenExchange: async () => {
-      throw new Error("citasGoogleTokenExchange no está configurado en este fixture de pruebas de KPIs de restaurantes.");
-    },
-    citasCaldavUrlValidator: async () => {
-      throw new Error("citasCaldavUrlValidator no está configurado en este fixture de pruebas de KPIs de restaurantes.");
-    },
-    licitacionesRepo: (_db) => new InMemoryLicitacionesRepository(),
-    despachosRepo: (_db) => new InMemoryDespachosRepository(),
-    despachosAuditSink: new InMemoryAuditSink(),
-    hotelesCfdiPort: new DualPacCfdiPort(new FakeFinkokAdapter(), new FakeSwSapienAdapter()),
-    hotelesFraudeAuditSink: new InMemoryAuditSink(),
-    rentasRepo: (_db) => new InMemoryRentasRepository(),
-    rentasOwnerPortalRepo: (_db) => new InMemoryRentasOwnerPortalRepository(),
-    rentasOnboardingRepo: (_db) => new InMemoryRentasOnboardingRepository(),
-    rentasCalendarSyncRepo: (_db) => new InMemoryRentasCalendarSyncRepository(new InMemoryRentasCalendarStore()),
-    rentasMensajeriaRepo: (_db) => new InMemoryRentasMensajeriaRepository(),
-    rentasCanalMensajeria: (canal) => new SimuladorCanalMensajeria(canal),
-    rentasIcalFeedPort: new FakeIcalFeedPort(),
-    // Fase 10b -- "romper cristal", ver apps/api/tests/fixtures.ts para el criterio completo.
-    rentasBreakGlassSessionRepo: (_db) => new InMemoryBreakGlassSessionRepository(),
-    rentasBreakGlassAuditRepo: (_db) => new InMemoryBreakGlassAuditRepository(),
-    rentasBreakGlassDataRepo: (_db) => new InMemoryBreakGlassRentasDataRepository(new Map()),
     // Bloque C -- impersonación de superadmin con bitácora: campo requerido de
     // AppDeps que este fixture (independiente del de fixtures.ts) todavía no
     // tenía cableado -- instancia en memoria vacía, nada de esta suite ejercita
@@ -247,9 +194,7 @@ export function authedGet(token: string): RequestInit {
 }
 
 // Fase 5 — back-office CORE (admin-catalog/admin-branches/admin-orders/
-// admin-customers): mismo helper `authedJson` que ya usan
-// despachos/hoteles/licitaciones/rentas-fixtures.ts, reusado aquí en vez de
-// reinventado, para las rutas HTTP nuevas que sí necesitan POST/PATCH.
+// admin-customers): helper `authedJson` para las rutas HTTP que necesitan POST/PATCH.
 export function authedJson(token: string, body?: unknown, method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE", extraHeaders: Record<string, string> = {}): RequestInit {
   const headers: Record<string, string> = { authorization: `Bearer ${token}`, ...extraHeaders };
   if (body === undefined) return { method: method ?? "GET", headers };

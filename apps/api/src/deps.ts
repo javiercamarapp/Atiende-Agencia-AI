@@ -34,44 +34,6 @@ import type { DataChatDeps } from "./data-chat/deps.ts";
 import type { AgregadosRepository, AutopilotoRepository, CierreRepository, ResultadoAlertasVozSistema, ConversacionesRepository, RepartidorPerfilRepository, DemoRepository, HandoffAgentGate, PrivacidadRepository, PuertoNotasDeVoz, RestaurantesRepository, VoiceAgentProvider, VozKpiRepository, VozLlamadaRepository, VozRepository, WhatsAppTurnHandler, WhatsappKpiRepository, AjustesAgenteRepository } from "@atiende/domain-restaurantes";
 import type { CfoRepository as CfoRestaurantesRepository } from "@atiende/domain-restaurantes/cfo";
 import type { ComandaOutboxStore, ResolverCodigosPos, ResolverSucursalPos, SoftRestaurantPort } from "@atiende/domain-restaurantes/softrestaurant";
-import type { HotelesRepository, GuestTicketRepository, AgentesRepository, GruposRepository, HuespedesRepository, RecepcionRepository, CambioFechasRepository, ListaEsperaRepository, ReservasAgenteRepository, HotelesWhatsAppTurnHandler, HousekeepingRepository, HousekeepingResidualRepository, HousekeepingDiaSistemaRepository, MensajeriaConfigRepository, IdentityRepository, PaymentsPort, PrivacyRepository, PublicPrivacyRepository, GuestDataRepository, ConversacionesRepository as HotelesConversacionesRepository, ConversacionesSistemaPort as HotelesConversacionesSistemaPort } from "@atiende/domain-hoteles";
-import type { CfdiPort } from "@atiende/mcp-cfdi";
-import type {
-  CalComPortConfig,
-  CalDavPortConfig,
-  CalendarSyncPort as CitasCalendarSyncPort,
-  CitasConversationGuard,
-  CitasRepository,
-  ConversacionesRepository as CitasConversacionesRepository,
-  ExchangeAuthorizationCodeInput,
-  HandoffAgentGate as CitasHandoffAgentGate,
-  ExchangeAuthorizationCodeResult,
-  ResolveCalendarPort,
-  ResolveCalendarSyncPort,
-  WhatsAppTurnHandler as CitasWhatsAppTurnHandler,
-} from "@atiende/domain-citas";
-import type { AvisosSistemaRepository, DiasInhabilesRepository, Kyc69bRepository, LicitacionesRepository, PostAdjudicacionRepository, SalaGuerraRepository, WhatsAppRepository } from "@atiende/domain-licitaciones";
-import type { CarteraRepository, ColaCobranzaRepository, ConciliacionPersistidaRepository, ConsultaCfdiSatPort, CronSatRepository, DespachosRepository, LibroRepository, PagosProvisionalesRepository, PortalClienteRepository } from "@atiende/domain-despachos";
-import type { Efos69bSource } from "@atiende/worker";
-import type {
-  BreakGlassAuditRepository,
-  BreakGlassRentasDataRepository,
-  BreakGlassSessionRepository,
-  CalendarSyncPort,
-  CanalMensajeria,
-  CanalMensajeriaCodigo,
-  RentasCalendarSyncRepository,
-  RentasAccesoRepository,
-  RentasMensajesAutomaticosRepository,
-  RentasPrivacidadRepository,
-  RentasCatalogoRepository,
-  RentasReportesRepository,
-  RentasResumenRepository,
-  RentasMensajeriaRepository,
-  RentasOnboardingRepository,
-  RentasOwnerPortalRepository,
-  RentasRepository,
-} from "@atiende/domain-rentas";
 import type { LlmGateway } from "@atiende/agent-core";
 import type { WhatsAppOutboundDispatcher } from "@atiende/whatsapp-gateway";
 import type { CustomerLookup, StripeBillingPortalClient, StripeClient } from "@atiende/billing";
@@ -84,25 +46,17 @@ import type { SaludMetaDeps } from "./salud/salud-meta.ts";
 import type { WhatsAppMetaDeps } from "./whatsapp-credenciales/index.ts";
 
 /** Todo lo que las rutas necesitan, inyectado — nunca construido dentro de una ruta.
- * En tests, `coreRepo`/`restaurantesRepo`/`hotelesRepo`/`rentasRepo` son los
- * adaptadores en memoria de @atiende/db/@atiende/domain-restaurantes/
- * @atiende/domain-hoteles/@atiende/domain-rentas; en producción son los adaptadores
+ * En tests, `coreRepo`/`restaurantesRepo` son los
+ * adaptadores en memoria de @atiende/db/@atiende/domain-restaurantes; en producción son los adaptadores
  * de Postgres — las rutas no cambian de forma entre ambos.
  *
  * `engine` (@atiende/core-tenancy::TenancyEngine) es lo que `dbSession()` de
  * @atiende/core-auth usa para abrir la sesión de BD por request que
  * `requirePropertyMembership()` necesita para resolver membership en vivo contra
  * `core.membership` — genérico, compartido por cualquier vertical con rutas
- * autenticadas de staff (folios/pedidos-fnb/quotes de hoteles, reservas/cotizaciones/
- * finanzas de rentas). Las rutas de rentas/reservas.ts pasan además ESTE MISMO
- * `TenantDbSession` del request directo a `crearReservaConfirmada`/
- * `modificarFechasReserva`/`cancelarOcupacion` de @atiende/domain-rentas (satisface
- * `EjecutorTransaccional` por structural typing) — en tests, `engine` debe ser un
- * `InMemoryRentasTenancyEngine` (no el `InMemoryTenancyEngine` genérico) para que esas
- * queries crudas resuelvan (ver apps/api/tests/rentas-fixtures.ts).
+ * autenticadas de staff.
  *
- * `restaurantesRepo`/`hotelesRepo`/`citasRepo`/`licitacionesRepo`/`despachosRepo`/
- * `rentasRepo`/`rentasOwnerPortalRepo` son FÁBRICAS `(db: TenantDbSession) =>
+ * `restaurantesRepo` y los demás repositorios por request son FÁBRICAS `(db: TenantDbSession) =>
  * XRepository`, NUNCA un repositorio ya construido — a diferencia de `coreRepo`
  * (login, sesión de sistema `userId: null`, sin ambigüedad, ver
  * production/core-repository.ts), la autorización real de estos puertos depende de
@@ -111,7 +65,7 @@ import type { WhatsAppMetaDeps } from "./whatsapp-credenciales/index.ts";
  * transacción se abre por-request — `dbSession(engine)` la deja en `c.get("db")`
  * (`TenantDbSession`, ver @atiende/core-auth/src/middleware.ts) en rutas de staff
  * autenticado, o cada ruta pública/de sistema abre la suya con
- * `engine.withAppSession({ userId: null }, ...)` (ver rutas de citas/restaurantes
+ * `engine.withAppSession({ userId: null }, ...)` (ver rutas de restaurantes
  * sin authMiddleware) — nunca un objeto fijo construido una sola vez al armar
  * `AppDeps`, que fijaría una sola sesión para TODAS las requests y rompería el
  * aislamiento RLS entre tenants (ver production/not-ready.ts para el detalle
@@ -131,7 +85,7 @@ export interface AppDeps {
    * `@atiende/db::CoreStaffRepository`. A DIFERENCIA de `coreRepo` (objeto fijo,
    * sesión de sistema `userId: null`, correcto para login porque el actor todavía no
    * tiene sesión), esta es una FÁBRICA `(db) => CoreStaffRepository` — MISMO patrón
-   * que `restaurantesRepo`/`rentasOwnerPortalRepo` (ver comentario largo más abajo):
+   * que `restaurantesRepo` (ver comentario largo más abajo):
    * quien invita YA está autenticado, así que la ruta pasa `c.get("db")` (sesión real
    * por-request, `auth.uid()` = su propio userId) para que la policy RLS de
    * `core.staff_invite` (owner/admin de la organización) sea la autoridad real, no
@@ -223,297 +177,9 @@ export interface AppDeps {
    * widget responde "no disponible" (404) en vez de atender cualquier organizacion. En produccion es
    * `(db) => new PostgresDemoRepository(db)` (degrada con SAVEPOINT a "no es demo" contra la base sin migrar). */
   readonly demoRepo?: (db: TenantDbSession) => DemoRepository;
-  readonly hotelesRepo: (db: TenantDbSession) => HotelesRepository;
-  /** H-01 -- boveda de identidad de hoteles. OPCIONAL: en produccion no se define y las
-   *  rutas usan `PostgresIdentityRepository` (fabrica por-request, RLS real); solo los
-   *  tests lo sobreescriben con `InMemoryIdentityRepository`. */
-  readonly hotelesIdentidadRepo?: (db: TenantDbSession) => IdentityRepository;
-  /** H-04 -- housekeeping completo de hoteles (tareas, tablero, fuera de servicio). OPCIONAL: en
-   *  produccion no se define y las rutas usan `PostgresHousekeepingRepository` (RLS real,
-   *  SAVEPOINT contra base sin migrar); solo los tests lo sobreescriben con el repo en memoria. */
-  readonly hotelesHousekeepingRepo?: (db: TenantDbSession) => HousekeepingRepository;
-  /** H-26 -- housekeeping residual (config, fotos de inspeccion, blancos, opt-out; migracion 039). OPCIONAL: en produccion no se define y las
-   *  rutas usan `PostgresHousekeepingResidualRepository` (RLS real, SAVEPOINT contra base sin migrar); solo los tests lo sobreescriben. */
-  readonly hotelesHousekeepingResidualRepo?: (db: TenantDbSession) => HousekeepingResidualRepository;
-  /** H-P3-04 -- arranque automatico del dia de housekeeping (cron, sesion de SISTEMA; migracion 045). OPCIONAL: en produccion no se define y el
-   *  cron usa `PostgresHousekeepingDiaSistemaRepository` (funciones `hoteles.system_hk_*`, SAVEPOINT contra base sin migrar); solo los tests lo sobreescriben. */
-  readonly hotelesHousekeepingDiaRepo?: (db: TenantDbSession) => HousekeepingDiaSistemaRepository;
-  /** H-29 -- configuracion del canal WhatsApp y del agente de voz desde el panel (migracion 039). OPCIONAL: en produccion no se define y las
-   *  rutas usan `PostgresMensajeriaConfigRepository` (RLS real, SAVEPOINT contra base sin migrar); solo los tests lo sobreescriben. */
-  readonly hotelesMensajeriaConfigRepo?: (db: TenantDbSession) => MensajeriaConfigRepository;
-  /** H-05 -- tickets de huesped con SLA (migracion 034). OPCIONAL: en produccion no se define y las rutas usan
-   *  `PostgresGuestTicketRepository` (RLS real, SAVEPOINT contra base sin migrar); solo los tests lo
-   *  sobreescriben con el repo en memoria. */
-  readonly hotelesTicketsRepo?: (db: TenantDbSession) => GuestTicketRepository;
-  /** H-03 -- catalogo de agentes, guardrails, aprobaciones humanas y plantillas (migracion 035). OPCIONAL: en produccion no se
-   *  define y las rutas usan `PostgresAgentesRepository` (RLS real, SAVEPOINT contra base sin migrar); solo los tests lo
-   *  sobreescriben con el repo en memoria. */
-  readonly hotelesAgentesRepo?: (db: TenantDbSession) => AgentesRepository;
-  /** H-06 -- grupos: cotizacion, bloqueo de cuartos con cutoff, pickup, rooming y anticipos registrados (migracion 036). OPCIONAL:
-   *  en produccion no se define y las rutas usan `PostgresGruposRepository` (RLS real, SAVEPOINT contra base sin migrar); solo los
-   *  tests lo sobreescriben con el repo en memoria. */
-  readonly hotelesGruposRepo?: (db: TenantDbSession) => GruposRepository;
-  /** H-28 -- recepcion (llegadas, salidas, en casa, cambio de habitacion; migracion 038). OPCIONAL: en produccion no se define y las rutas usan
-   *  `PostgresRecepcionRepository` (RLS real, SAVEPOINT contra base sin migrar); solo los tests lo sobreescriben con el repo en memoria. */
-  readonly hotelesRecepcionRepo?: (db: TenantDbSession) => RecepcionRepository;
-  /** H-28 -- cambio de fechas con recotizacion (migracion 041). OPCIONAL: en produccion no se define y las rutas usan
-   *  `PostgresCambioFechasRepository` (SAVEPOINT contra base sin migrar); solo los tests lo sobreescriben con el repo en memoria. */
-  readonly hotelesFechasRepo?: (db: TenantDbSession) => CambioFechasRepository;
-  /** H-12 -- lista de espera (migracion 041). OPCIONAL: en produccion no se define y las rutas usan `PostgresListaEsperaRepository`
-   *  (RLS real, SAVEPOINT contra base sin migrar); solo los tests lo sobreescriben con el repo en memoria. */
-  readonly hotelesListaEsperaRepo?: (db: TenantDbSession) => ListaEsperaRepository;
-  /** H-27 -- ficha de huesped (notas, preferencias, historial; migracion 038). OPCIONAL: en produccion no se define y las rutas usan
-   *  `PostgresHuespedesRepository` (RLS real, SAVEPOINT contra base sin migrar); solo los tests lo sobreescriben con el repo en memoria. */
-  readonly hotelesHuespedesRepo?: (db: TenantDbSession) => HuespedesRepository;
-  /** H-20 -- bandeja de conversaciones de WhatsApp con handoff a humano (migracion 043). OPCIONAL: en produccion no se define y las rutas usan
-   *  `PostgresConversacionesRepository` (funciones security definer, SAVEPOINT contra base sin migrar); solo los tests lo sobreescriben con el repo en memoria. */
-  readonly hotelesConversacionesRepo?: (db: TenantDbSession) => HotelesConversacionesRepository;
-  /** H-20 -- puerto de SISTEMA del webhook (registrar entrante, derivar a humano + notificacion; migracion 043). OPCIONAL: en produccion no se define y el
-   *  webhook usa `PostgresConversacionesSistema`; solo los tests inyectan el espejo en memoria. */
-  readonly hotelesConversacionesSistema?: (db: TenantDbSession) => HotelesConversacionesSistemaPort;
-  /** H-25 -- agente de reservas (migracion 037): holds, aprobacion, politica. OPCIONAL: en produccion no se define y las rutas (staff y voz) usan
-   *  `PostgresReservasAgenteRepository` (RLS real, SAVEPOINT contra base sin migrar); solo las pruebas HTTP inyectan el espejo en memoria. */
-  readonly hotelesReservasAgenteRepo?: (db: TenantDbSession) => ReservasAgenteRepository;
-  /** H-02 -- privacidad de hoteles (aviso, consentimientos, ARCO, retencion legal, incidentes). OPCIONAL:
-   *  en produccion no se define y las rutas usan `PostgresPrivacyRepository` (fabrica por-request, RLS real);
-   *  solo los tests lo sobreescriben con `InMemoryPrivacyRepository`. */
-  readonly hotelesPrivacidadRepo?: (db: TenantDbSession) => PrivacyRepository;
-  /** H-30 -- superficie PUBLICA de privacidad del huesped (aviso, ARCO publico verificado, "mis datos"; migracion 042), sesion de
-   *  SISTEMA. OPCIONAL: en produccion no se define y las rutas usan `PostgresPublicPrivacyRepository`; solo los tests inyectan el espejo. */
-  readonly hotelesPrivacidadPublicaRepo?: (db: TenantDbSession) => PublicPrivacyRepository;
-  /** H-30 -- exportacion de datos del huesped y emision del enlace "mis datos" (staff owner/gm; migracion 042). OPCIONAL, igual que arriba. */
-  readonly hotelesGuestDataRepo?: (db: TenantDbSession) => GuestDataRepository;
-  /** Integración de cobro (Stripe/Conekta/etc.), NO un repositorio de datos
-   * por-tenant — a diferencia de `hotelesRepo`, no depende de RLS por-request (no
-   * lee/escribe directamente contra Postgres), así que no es una fábrica: el gap de
-   * producción aquí es falta de credenciales/adaptador del procesador real, un
-   * problema distinto de la sesión-por-request (ver production/not-ready.ts). */
-  readonly hotelesPaymentsPort: PaymentsPort;
-  /** Fase 2 hoteles §2/§3 — mismo patrón que `turnHandler` de restaurantes:
-   * `acknowledgeOnlyTurnHandler` (sin LLM) o `createLlmHotelesWhatsAppTurnHandler`
-   * (LLM real, ver production/deps.ts vs. tests). */
-  readonly hotelesTurnHandler: HotelesWhatsAppTurnHandler;
-  /** Fase 5 (H5/REQ-BO-001/002) — transporte PAC de CFDI de hospedaje
-   * (`@atiende/mcp-cfdi::CfdiPort`, dual-PAC). En producción es
-   * `DualPacCfdiPort(FinkokAdapter, SwSapienAdapter)` — ambos esqueletos HONESTOS
-   * (fallan explícito sin CSD/credenciales verificadas, nunca fabrican un
-   * timbrado); en tests, `DualPacCfdiPort(FakeFinkokAdapter, FakeSwSapienAdapter)`
-   * o un fake directo, mismo criterio que `hotelesPaymentsPort`. No es una fábrica
-   * por-request (no depende de RLS/sesión de Postgres, es una integración externa
-   * igual que `hotelesPaymentsPort`). */
-  readonly hotelesCfdiPort: CfdiPort;
-  /** Fase 5 (H16-014/REQ-REC-014) — auditoría de decisiones de la cola de revisión
-   * de fraude interno (confirmar/descartar una alerta). Reutiliza
-   * `@atiende/core-authz::AuditSink`, MISMO patrón que `despachosAuditSink` (ver
-   * comentario de ese campo abajo) — no una tabla de auditoría propia de hoteles. */
-  readonly hotelesFraudeAuditSink: AuditSink;
-  readonly citasRepo: (db: TenantDbSession) => CitasRepository;
-  /** C-11 (migracion 031): bandeja de conversaciones de WhatsApp de citas con handoff a humano. OPCIONALES: sin ellos las rutas responden 503 honesto
-   * y el webhook de WhatsApp sigue como antes (el agente responde siempre). En produccion son `PostgresConversacionesRepository` /
-   * `PostgresHandoffAgentGate` (SAVEPOINT contra la base sin migrar); los tests inyectan el espejo en memoria. */
-  readonly citasConversacionesRepo?: (db: TenantDbSession) => CitasConversacionesRepository;
-  readonly citasHandoffGate?: (db: TenantDbSession) => CitasHandoffAgentGate;
-  /** Fase 2 §2 — turn handler real del agente de WhatsApp de citas (LLM real sobre
-   * @atiende/agent-core), inyectado igual que `turnHandler` de restaurantes. */
-  readonly citasTurnHandler: CitasWhatsAppTurnHandler;
-  /** Fase 2 §2.6-b — lock distribuido + máquina de estados de
-   * @atiende/core-conversation que serializa mensajes casi-simultáneos del mismo
-   * teléfono (ver whatsapp/inbound.ts de domain-citas). Construible una sola vez
-   * por proceso. `createDefaultConversationGuard()` (fix/conversation-lock-upstash)
-   * ya elige por sí sola: RedisLockStore si UPSTASH_REDIS_REST_URL/_TOKEN están
-   * configuradas (mismas variables que @atiende/core-ratelimit), InMemoryLockStore
-   * si no — nunca hace falta pasarle un LockStore distinto a mano solo por esto. */
-  readonly citasConversationGuard: CitasConversationGuard;
-  /** Fase 3 §4/§5 — resuelve el GoogleCalendarPort real para UN provider_id
-   * concreto (o `null` si no puede sincronizar todavía, ver diseño §4/§9).
-   * Inyectado (no construido dentro de una ruta) para que producción use
-   * `createGoogleCalendarPortResolver(citasRepo, env.googleOAuth)` y las pruebas de
-   * apps/api sustituyan el `createPort` real por un `FakeGoogleCalendarPort`
-   * compartido, sin reescribir la lógica de resolución/rotación de token. */
-  readonly citasGoogleCalendarPortResolver: ResolveCalendarPort;
-  /** Fase 6 §2 (seguimiento) — resolver GENÉRICO multi-proveedor
-   * (Google/Cal.com/CalDAV, ver @atiende/domain-citas::ResolveCalendarSyncPort/
-   * createCalendarSyncPortResolver): el que las rutas de citas usan HOY para el
-   * intento inmediato best-effort (`tryTriggerCalendarSync`) y el cron de
-   * reconciliación (`syncPendingAppointmentsMultiProvider`) — `citasGoogleCalendarPortResolver`
-   * de arriba sigue existiendo SOLO porque `@atiende/domain-citas::tryTriggerGoogleSync`/
-   * `syncPendingAppointments` (Fase 3, sin tocar) todavía lo piden en su firma;
-   * ningún código de producción en apps/api lo invoca ya directamente. En
-   * producción, `createCalendarSyncPortResolver(citasRepo, env.googleOAuth)`
-   * (mismo patrón de "singleton de proceso, abre su propia sesión por invocación"
-   * que el resolver de Google, ver production/deps.ts). */
-  readonly citasCalendarSyncPortResolver: ResolveCalendarSyncPort;
-  /** Fase 6 §2 (seguimiento) — construye un `CalendarSyncPort` de Cal.com/CalDAV
-   * para UNA cuenta ya resuelta (con sus credenciales/URL ya en mano), usado SOLO
-   * por `POST .../{calcom,caldav}/test-connection` (calendar-providers.ts): esa
-   * ruta ya sabe de qué plataforma se trata (viene en el path) y ya resolvió la
-   * cuenta correcta vía `findProviderCalComAccount`/`findProviderCalDavAccount` —
-   * a diferencia de `citasCalendarSyncPortResolver` (que decide POR SÍ SOLO qué
-   * plataforma está conectada, con prioridad Google > Cal.com > CalDAV), aquí no
-   * hay ambigüedad que resolver, solo un punto de inyección para que las pruebas
-   * de apps/api sustituyan `RealCalComPort`/`RealCalDavPort` por un
-   * `FakeCalendarSyncPort` sin tocar la red. En producción son
-   * `(cfg) => new RealCalComPort(cfg)`/`(cfg) => new RealCalDavPort(cfg)`. */
-  readonly citasCalComPortFactory: (cfg: CalComPortConfig) => CitasCalendarSyncPort;
-  readonly citasCalDavPortFactory: (cfg: CalDavPortConfig) => CitasCalendarSyncPort;
-  /** Fase 3 §4 paso 3 — intercambio real `code -> {access_token, refresh_token}`
-   * contra Google, inyectado por el mismo motivo que el resolver de arriba: en
-   * producción es `exchangeGoogleAuthorizationCode` real; en pruebas, un doble que
-   * nunca toca la red. */
-  readonly citasGoogleTokenExchange: (input: ExchangeAuthorizationCodeInput) => Promise<ExchangeAuthorizationCodeResult>;
-  /** Hallazgo de auditoría (ALTO, SSRF) — valida la URL de colección CalDAV que un
-   * staff pega al conectar un proveedor (routes/verticals/citas/
-   * calendar-providers.ts) resolviendo su hostname por DNS y rechazando toda IP
-   * privada/loopback/link-local/metadata de nube (ver
-   * @atiende/domain-citas::crearValidadorUrlCaldav / net/ssrf.ts) — nunca un
-   * chequeo de string sobre el prefijo de la URL. Inyectado por el mismo motivo
-   * que `citasGoogleTokenExchange`/`rentasIcalFeedPort`: en producción resuelve
-   * DNS real; en pruebas, un resolver fijo que no toca la red ni depende de que
-   * un dominio público real siga resolviendo igual mañana. */
-  readonly citasCaldavUrlValidator: (url: string) => Promise<{ readonly permitida: boolean; readonly motivo?: string }>;
-  readonly licitacionesRepo: (db: TenantDbSession) => LicitacionesRepository;
-  /** L-04: sala de guerra + junta de aclaraciones. `production/deps.ts` lo cablea a `PostgresSalaGuerraRepository`; las pruebas de esta pieza inyectan la version en memoria. OPCIONAL a proposito para no tocar cada fixture de AppDeps: si falta, las rutas responden 503 ("no configurado") y el barrido de recordatorios de junta se omite. */
-  readonly licitacionesSalaGuerraRepo?: (db: TenantDbSession) => SalaGuerraRepository;
-  /** L-05: WhatsApp de licitaciones (contactos, tokens de un solo uso, outbox, bitacora). `production/deps.ts` lo cablea a `PostgresWhatsAppRepository`; OPCIONAL a proposito: si falta, las rutas responden 503, el webhook acusa recibo sin procesar y el despacho se omite. */
-  readonly licitacionesWhatsAppRepo?: (db: TenantDbSession) => WhatsAppRepository;
-  /** L-08: KYC negativo 69-B (fichas, consulta con bitacora por tenant). `production/deps.ts` lo cablea a `PostgresKyc69bRepository`; OPCIONAL a proposito: si falta, las lecturas responden `available: false` y las escrituras 503. */
-  readonly licitacionesKycRepo?: (db: TenantDbSession) => Kyc69bRepository;
-  /** L-30/L-32: lecturas/escrituras de SISTEMA de la migracion 034 (re-tamizado de la cartera KYC y conteo de documentos por vencer). `production/deps.ts` lo cablea a `PostgresAvisosSistemaRepository`; OPCIONAL a proposito: si falta, ni el re-tamizado ni el aviso de documentos hacen nada (nunca un error). */
-  readonly licitacionesAvisosRepo?: (db: TenantDbSession) => AvisosSistemaRepository;
-  /** L-22: dias inhabiles que declara cada organizacion o convocatoria (migracion 032). `production/deps.ts` lo cablea a `PostgresDiasInhabilesRepository`; OPCIONAL a proposito: si falta (o falta la migracion), los plazos se calculan con los dias OFICIALES de plataforma, la lectura responde `available: false` y las escrituras 503. */
-  readonly licitacionesDiasInhabilesRepo?: (db: TenantDbSession) => DiasInhabilesRepository;
-  /** L-27: garantias, hitos, convenios modificatorios y plazos de la post-adjudicacion (migracion 035). `production/deps.ts` lo cablea a `PostgresPostAdjudicacionRepository`; OPCIONAL a proposito: si falta (o falta la migracion), las lecturas responden `available: false`, las escrituras 503 y el barrido de alertas no emite nada (nunca un 500). */
-  readonly licitacionesPostAdjudicacionRepo?: (db: TenantDbSession) => PostAdjudicacionRepository;
-  readonly despachosRepo: (db: TenantDbSession) => DespachosRepository;
-  /** D-08 -- portal del cliente final (migracion 016). OPCIONAL a proposito (mismo criterio que `rentasAccesoRepo`): las rutas caen a `PostgresPortalClienteRepository` sobre la sesion del request y los tests inyectan el doble en memoria. */
-  readonly portalClienteRepo?: (db: TenantDbSession) => PortalClienteRepository;
-  /** D-21 -- cartera de clientes (ficha fiscal por property, migracion 018). OPCIONAL a proposito (mismo criterio que `portalClienteRepo`): las rutas caen a `PostgresCarteraRepository` sobre la sesion del request y los tests inyectan el doble en memoria. */
-  readonly carteraRepo?: (db: TenantDbSession) => CarteraRepository;
-  /** D-24 -- libro contable persistido (migracion 020). OPCIONAL a proposito (mismo criterio que `carteraRepo`): las rutas caen a `PostgresLibroRepository` sobre la sesion del request y los tests inyectan el doble en memoria. */
-  readonly libroRepo?: (db: TenantDbSession) => LibroRepository;
-  /** D-35 + D-02 -- conciliacion bancaria persistida (sesiones, matches, sugerencias del nivel 4; migracion 021). OPCIONAL a proposito (mismo criterio que `libroRepo`): las rutas caen a `PostgresConciliacionPersistidaRepository` sobre la sesion del request y los tests inyectan el doble en memoria. */
-  readonly conciliacionRepo?: (db: TenantDbSession) => ConciliacionPersistidaRepository;
-  /** D-25 -- pagos provisionales ISR/IVA (migraciones 018 y 020). OPCIONAL a proposito: las rutas caen a `PostgresPagosProvisionalesRepository`; los tests inyectan el doble en memoria. */
-  readonly pagosProvisionalesRepo?: (db: TenantDbSession) => PagosProvisionalesRepository;
-  /** D-27 -- consulta publica del estatus de un CFDI ante el SAT (puerto). OPCIONAL a proposito: sin el, las rutas usan el adaptador SOAP real (`ConsultaCfdiSatSoap`); los tests inyectan un doble (jamas se llama al SAT en pruebas). */
-  readonly consultaCfdiSat?: ConsultaCfdiSatPort;
-  /** D-26/D-27/D-28 -- repositorio de SOLO SISTEMA de los crons de despachos (migracion 022). OPCIONAL a proposito: los crons caen a `PostgresCronSatRepository` sobre la sesion de sistema y los tests inyectan el doble en memoria. */
-  readonly cronSatRepo?: (db: TenantDbSession) => CronSatRepository;
-  /** D-28 -- fuente de la lista 69-B del SAT para el cron mensual. OPCIONAL a proposito: sin ella el cron usa `HttpEfos69bSource` (URL de `EFOS_69B_URL`); los tests inyectan una fuente fija. */
-  readonly efos69bSource?: Efos69bSource;
-  /** D-11 -- cola de cobranza (migracion 017: gestiones, consentimiento de WhatsApp y outbox). OPCIONAL a proposito (mismo criterio que `portalClienteRepo`): las rutas caen a `PostgresColaCobranzaRepository` sobre la sesion del request y los tests inyectan el doble en memoria. */
-  readonly colaCobranzaRepo?: (db: TenantDbSession) => ColaCobranzaRepository;
-  /** Auditoría de acciones de escritura de despachos: completar tarea/cerrar un
-   * período de cierre mensual (cierre-mensual.ts) y aprobar/rechazar/editar un
-   * mapeo de migración de catálogo (migracion-catalogo.ts). Implementa
-   * `@atiende/core-authz::AuditSink` — tipo compartido, pero el adaptador de
-   * producción SÍ es una tabla propia de despachos (`despachos.audit_log`, ver
-   * `packages/domain-despachos/migrations/008_despachos_audit_log.sql` para por
-   * qué se apartó del comentario original de la migración 001 que preveía un
-   * `core.authz_audit_log` genérico). A diferencia de los repos de arriba, NO es
-   * una fábrica por-request: es una integración transversal que escribe desde la
-   * sesión de SISTEMA (`ProductionDespachosAuditSink`, mismo patrón que `coreRepo`
-   * — ver `apps/api/src/production/despachos-audit-sink.ts`), nunca depende del
-   * gap de sesión-por-request de los repos de dominio de arriba. */
-  readonly despachosAuditSink: AuditSink;
-  readonly rentasRepo: (db: TenantDbSession) => RentasRepository;
-  /** Fase 3 rentas -- portal de propietario (solo lectura), identidad/sesión propias
-   * (nunca `core.membership`/`requirePropertyMembership`, ver diseño Fase 3 §1). Puerto
-   * separado de `rentasRepo` a propósito: un actor distinto, tablas nuevas
-   * (`rentas.owner_credential`), RLS nueva y aditiva -- nunca comparte código de
-   * autorización con las rutas de staff. */
-  readonly rentasOwnerPortalRepo: (db: TenantDbSession) => RentasOwnerPortalRepository;
-  /** Fase 5 -- bookkeeping de sincronización de calendario por canal (feeds iCal
-   * externos, versión por UID, anti-eco) -- puerto separado de `rentasRepo` a
-   * propósito, mismo criterio que `rentasOwnerPortalRepo`: tablas nuevas
-   * (`rentas.canal_feed_externo`/`rentas.evento_canal_importado`/
-   * `rentas.bloqueo_exportado`, ver migrations/008_ical_sync_schema.sql), actor
-   * distinto (el motor de sync -- ver @atiende/domain-rentas::ejecutarCicloImportacion
-   * -- corre tanto desde una sesión de staff como desde el cron interno de sistema). */
-  readonly rentasCalendarSyncRepo: (db: TenantDbSession) => RentasCalendarSyncRepository;
-  /** Rn-03 -- lectura del reporte de ocupación e ingresos. OPCIONAL a propósito: es solo
-   * lectura sobre tablas que ya existen y las rutas caen a `PostgresRentasReportesRepository`
-   * sobre la sesión del request cuando no se inyecta (los fixtures de los demás verticales
-   * no lo necesitan); los tests de ruta inyectan el doble en memoria. */
-  readonly rentasReportesRepo?: (db: TenantDbSession) => RentasReportesRepository;
-  /** Rn-26 -- agregados del Resumen operativo de rentas. OPCIONAL por la misma razón que `rentasReportesRepo`: la ruta cae a `PostgresRentasResumenRepository` sobre la sesión del request y los tests inyectan el doble en memoria. */
-  readonly rentasResumenRepo?: (db: TenantDbSession) => RentasResumenRepository;
-  /** Rn-04 -- liberación de instrucciones de acceso al huésped (migración 025). OPCIONAL por la
-   * misma razón que `rentasReportesRepo`: las rutas caen a `PostgresRentasAccesoRepository` y
-   * los tests inyectan el doble en memoria. */
-  readonly rentasAccesoRepo?: (db: TenantDbSession) => RentasAccesoRepository;
-  /** Rn-24 / Rn-25 -- programación de mensajes automáticos por evento y su cron (migración 029). OPCIONAL por la misma razón que `rentasAccesoRepo`: las rutas caen a `PostgresRentasMensajesAutomaticosRepository` y los tests inyectan el doble en memoria. */
-  readonly rentasMensajesAutomaticosRepo?: (db: TenantDbSession) => RentasMensajesAutomaticosRepository;
-  /** Rn-07 -- solicitudes ARCO propias de rentas (migración 028). OPCIONAL por la misma razón que `rentasAccesoRepo`: la ruta cae a `PostgresRentasPrivacidadRepository` sobre la sesión del request y los tests inyectan el doble en memoria. */
-  readonly rentasPrivacidadRepo?: (db: TenantDbSession) => RentasPrivacidadRepository;
-  /** Rn-18 / Rn-19 -- reglas de comisión de canal y catálogo (propiedades, unidades, propietarios; migración 027).
-   * OPCIONAL por la misma razón que `rentasAccesoRepo`: las rutas caen a `PostgresRentasCatalogoRepository` y los
-   * tests inyectan el doble en memoria. */
-  readonly rentasCatalogoRepo?: (db: TenantDbSession) => RentasCatalogoRepository;
-  /** Fase 5 -- obtiene el contenido de un feed iCal externo (Airbnb/Booking/VRBO/...).
-   * A diferencia de `citasGoogleCalendarPortResolver` (por-proveedor, requiere OAuth),
-   * este puerto es ÚNICO para toda la plataforma: un feed iCal de canal es una URL
-   * pública sin credenciales, así que no hay nada que resolver por tenant -- en
-   * producción es `RealIcalFeedPort` real (SSRF-safe), en tests un
-   * `FakeIcalFeedPort` compartido. */
-  readonly rentasIcalFeedPort: CalendarSyncPort;
-  /** Fase 7 -- mensajería con huésped (borrador de IA + aprobación humana obligatoria,
-   * ver @atiende/domain-rentas::mensajeria/*, agentes/*). Puerto separado de
-   * `rentasRepo` a propósito, mismo criterio que `rentasOwnerPortalRepo`/
-   * `rentasCalendarSyncRepo`: tablas nuevas (`rentas.conversacion`/`rentas.mensaje`/
-   * `rentas.borrador_mensaje`/`rentas.plantilla_mensaje`, ver
-   * migrations/009_rentas_mensajeria_schema.sql), sin depender del repositorio
-   * gigante de calendario/pricing/finanzas para leerse/probarse. */
-  readonly rentasMensajeriaRepo: (db: TenantDbSession) => RentasMensajeriaRepository;
-  /** Hallazgo de auditoría (severidad CRÍTICA, "la mensajería de rentas es un
-   * simulador que nunca toca un canal real") -- resuelve el `CanalMensajeria` real
-   * para UN código de canal concreto (`airbnb`/`vrbo`/`booking`), inyectado igual que
-   * `citasGoogleCalendarPortResolver`/`hotelesCfdiPort`: NUNCA construido inline
-   * dentro de una ruta (antes de este cambio, `mensajeria-borradores.ts` hacía `new
-   * SimuladorCanalMensajeria(canal)` directo, así que producción "enviaba" con el
-   * mismo simulador que las pruebas). En producción resuelve a
-   * `CanalMensajeriaPartnerPendiente` -- esqueleto HONESTO (mismo criterio que
-   * `hotelesCfdiPort`/`FinkokAdapter`): sin credencial de partner de Airbnb/Vrbo/
-   * Booking.com (ninguna está configurada en este monorepo, a diferencia de
-   * WhatsApp Graph API), `enviarMensajeAprobado` SIEMPRE lanza
-   * `CanalMensajeriaNoConfiguradoError` -- la ruta lo traduce a 503, el borrador se
-   * queda en `aprobado`, NUNCA se marca `enviado` sin confirmación real. En tests es
-   * `SimuladorCanalMensajeria` (ver apps/api/tests/rentas-fixtures.ts), que sí
-   * completa la transición para poder probar el resto del flujo de aprobación sin
-   * depender de un canal real. */
-  readonly rentasCanalMensajeria: (canal: CanalMensajeriaCodigo) => CanalMensajeria;
-  /** Fase 11 -- onboarding self-serve del tenant (alta de organización/primera
-   * propiedad/admin desde el producto, ver @atiende/domain-rentas::onboarding/*).
-   * Fábrica por-request, mismo criterio que `rentasOwnerPortalRepo`/
-   * `rentasCalendarSyncRepo` -- aunque `registrarTenant` corre SIEMPRE sobre
-   * `engine.withAppSession({userId: null}, ...)` (nunca hay `auth.uid()` real
-   * todavía, ver routes/verticals/rentas/onboarding.ts), se mantiene como fábrica
-   * (no un objeto fijo) por consistencia con el resto de puertos de dominio y para
-   * que `production/deps.ts` pueda decidir con qué tipo de sesión construirlo el día
-   * que el gap de plataforma se resuelva. En producción hoy es
-   * `notProductionReady` completo (puerto ENTERO bloqueado, no solo 3 métodos como
-   * `rentasOwnerPortalRepo` -- ver production/rentas-onboarding-repository.ts). */
-  readonly rentasOnboardingRepo: (db: TenantDbSession) => RentasOnboardingRepository;
-  /** Fase 10b -- "romper cristal" (break-glass): abrir/listar/cerrar una ventana de
-   * acceso de emergencia (`rentas.break_glass_session`) y auditar cada lectura de
-   * tenant que ocurre mientras esa ventana está vigente (`rentas.
-   * break_glass_access_log`, inmutable desde `012_break_glass_audit.sql`). 3 fábricas
-   * por-request, MISMO criterio que `rentasOwnerPortalRepo`: la sesión con la que
-   * `apps/api` las construye debe ser SIEMPRE la del superadmin real
-   * (`engine.withAppSession({ userId: callerId })`, ver routes/superadmin-break-
-   * glass.ts) -- las 5 funciones `security definer` que estos 3 puertos consumen
-   * (`rentas.open_break_glass_session`/`list_break_glass_sessions_for_superadmin`/
-   * `close_break_glass_session`/`list_reservas_for_break_glass`, más el INSERT de
-   * `break_glass_access_log`) exigen `auth.uid() = p_caller_id` por dentro -- una
-   * sesión de sistema siempre sería rechazada con 42501, nunca "0 resultados"
-   * silencioso (ver packages/domain-rentas/migrations/018_break_glass_wiring.sql). */
-  readonly rentasBreakGlassSessionRepo: (db: TenantDbSession) => BreakGlassSessionRepository;
-  readonly rentasBreakGlassAuditRepo: (db: TenantDbSession) => BreakGlassAuditRepository;
-  readonly rentasBreakGlassDataRepo: (db: TenantDbSession) => BreakGlassRentasDataRepository;
   /** Impersonación de superadmin con bitácora (Bloque C, ver
    *  packages/db/migrations/0020_superadmin_impersonacion.sql +
-   *  routes/superadmin-impersonacion.ts). MISMO criterio que
-   *  `rentasBreakGlassSessionRepo` arriba: fábrica por-request, nunca una
+   *  routes/superadmin-impersonacion.ts). Fábrica por-request, nunca una
    *  instancia fija -- `core.start_impersonation_session`/`end_*`/`get_active_*`
    *  exigen `auth.uid() = p_caller_id`, así que SIEMPRE debe construirse sobre
    *  `engine.withAppSession({ userId: callerId }, ...)`, jamás sobre `coreRepo`
@@ -523,8 +189,7 @@ export interface AppDeps {
    *  `/superadmin/*`, ver routes/superadmin.ts) -- pendiente declarado
    *  explícitamente en el PR #162 ("Huecos conocidos": el sink seguía siendo
    *  `InMemoryAuditSink`, por-proceso). Implementa `@atiende/core-authz::AuditSink`
-   *  -- tipo compartido, MISMO patrón que `despachosAuditSink`/
-   *  `hotelesFraudeAuditSink` (integración transversal desde sesión de
+   *  -- tipo compartido (integración transversal desde sesión de
    *  SISTEMA, NO una fábrica por-request): en producción,
    *  `PersistentAuthzAuditSink` (production/authz-audit-sink.ts), que cae a
    *  un `InMemoryAuditSink` interno mientras
@@ -546,10 +211,7 @@ export interface AppDeps {
    * `production/llm-gateway.ts::buildProductionLlmGateway` SOLO SI al menos un
    * proveedor (Anthropic/OpenAI/OpenRouter) tiene API key configurada -- ver ese
    * archivo para el detalle completo. `undefined` explícito cuando ninguna lo está:
-   * hoy solo lo usa la ruta de licitaciones `POST .../requirements/extract`
-   * (`technicalProposal.ts`) para decidir si suma `LlmRequirementExtractor` junto a
-   * `RuleBasedExtractor` -- los turn handlers de WhatsApp (restaurantes/hoteles/
-   * citas) NO leen este campo directamente porque necesitan una sesión de Postgres
+   * los turn handlers de WhatsApp de restaurantes NO leen este campo directamente porque necesitan una sesión de Postgres
    * por-request para su propio repo (ver comentario de `turnHandler` arriba); ellos
    * reciben el mismo gateway ya cerrado en el closure que arma `production/deps.ts`. */
   readonly llmGateway: LlmGateway | undefined;
@@ -610,7 +272,7 @@ export interface AppDeps {
    *  guionado y fuentes en memoria. Ver `superadmin-copiloto/deps.ts`. */
   readonly superadminCopiloto?: SuperadminCopilotoDeps;
   /** Dispatcher REAL compartido de WhatsApp saliente (@atiende/whatsapp-gateway) —
-   *  drena `messaging_outbox` de las 3 verticales (citas/hoteles/restaurantes) vía
+   *  drena `messaging_outbox` de restaurantes vía
    *  Graph API real, consumido SOLO por `POST /internal/whatsapp/dispatch`
    *  (routes/internal/whatsapp-dispatch.ts). `undefined` cuando
    *  `WHATSAPP_ACCESS_TOKEN` no está configurado (ver `env.whatsappAccessToken`) —
@@ -640,12 +302,11 @@ export interface AppDeps {
   /** Suscripción SaaS propia de Atiende a sus organizaciones clientes (auditoría
    * de 22 rubros, hallazgo P1 #6) -- `@atiende/billing::StripeClient` real
    * (Checkout Sessions per-seat, ver `production/saas-billing-stripe-port.ts`
-   * para el adaptador `fetch` sin SDK, mismo patrón que
-   * `production/hoteles-payments-port.ts`). `undefined`/`null` cuando
+   * para el adaptador `fetch` sin SDK). `undefined`/`null` cuando
    * `STRIPE_SECRET_KEY` no está configurada -- `POST /billing/checkout`
    * responde 503 explícito, NUNCA finge una URL de checkout. Opcional (`?:`,
    * mismo criterio que `whatsAppDispatcher`) para que ningún fixture existente
-   * de las otras 6 verticales tenga que tocarse solo por agregar este campo. */
+   * tenga que tocarse solo por agregar este campo. */
   readonly saasBillingStripeClient?: StripeClient | null;
   /** Portal de cliente de Stripe (PL-16, `POST /billing/portal`). `undefined`/`null` cuando `STRIPE_SECRET_KEY` no esta configurada:
    *  la ruta responde 503 honesto y `GET /billing/uso` lo reporta como no disponible. */

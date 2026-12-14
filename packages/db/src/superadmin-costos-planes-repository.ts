@@ -25,9 +25,9 @@ export type MetricaLimiteRow = "llm_costo_micro_usd_mes" | "minutos_voz_mes" | "
 export type AccionLimiteRow = "avisar" | "cobrar" | "pausar";
 export type CategoriaEventoCosto = "voz" | "whatsapp" | "telefonia" | "sms" | "email" | "storage";
 export type UnidadEventoCosto = "segundo" | "minuto" | "mensaje" | "conversacion" | "unidad";
-export type VerticalCostos = "hoteles" | "restaurantes" | "rentas" | "licitaciones" | "citas" | "despachos";
+export type VerticalCostos = "restaurantes";
 
-export const VERTICALES_COSTOS: readonly VerticalCostos[] = ["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"];
+export const VERTICALES_COSTOS: readonly VerticalCostos[] = ["restaurantes"];
 export const METRICAS_LIMITE: readonly MetricaLimiteRow[] = ["llm_costo_micro_usd_mes", "minutos_voz_mes", "mensajes_mes", "sucursales", "asientos"];
 export const ACCIONES_LIMITE: readonly AccionLimiteRow[] = ["avisar", "cobrar", "pausar"];
 
@@ -588,12 +588,7 @@ export class InMemoryCostosPlanesRepository implements CostosPlanesRepository {
   private idSeq = 0;
   constructor(private readonly clock: InMemoryClock = {}) {
     const seeds: Array<[string, string, string, number | null, number | null, number]> = [
-      ["hoteles-estandar", "Hoteles - por habitacion", "hoteles", 0, 8900, 5],
       ["restaurantes-estandar", "Restaurantes - por agente de voz", "restaurantes", 0, 79900, 1],
-      ["citas-estandar", "Citas - por doctor/proveedor", "citas", 0, 59900, 0],
-      ["rentas-estandar", "Rentas vacacionales - por configurar", "rentas", null, null, 0],
-      ["licitaciones-estandar", "Licitaciones - por configurar", "licitaciones", null, null, 0],
-      ["despachos-estandar", "Despachos - por configurar", "despachos", null, null, 0],
     ];
     for (const [id, nombre, vertical, base, asiento, incl] of seeds) {
       this.plans.set(id, { id, nombre, vertical, precioBaseCentavos: base, precioAsientoCentavos: asiento, asientosIncluidos: incl, activo: true, updatedAtMs: 0 });

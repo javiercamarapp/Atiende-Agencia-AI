@@ -17,21 +17,21 @@ describe("validarDatosProspecto", () => {
     expect(validarDatosProspecto({}, true, null).ok).toBe(false);
     expect(validarDatosProspecto({ empresa: "X" }, true, null).ok).toBe(false);
     expect(validarDatosProspecto({ empresa: "X", vertical: "gasolineras" }, true, null).ok).toBe(false);
-    expect(validarDatosProspecto({ empresa: "X", vertical: "citas" }, true, null)).toMatchObject({ ok: true });
+    expect(validarDatosProspecto({ empresa: "X", vertical: "restaurantes" }, true, null)).toMatchObject({ ok: true });
   });
 
   it("la base de licitud es obligatoria al dar de alta con telefono, correo o nombre de contacto", () => {
     for (const contacto of [{ telefono: "5555550100" }, { correo: "a@example.com" }, { contactoNombre: "Ana" }]) {
-      const r = validarDatosProspecto({ empresa: "X", vertical: "citas", ...contacto }, true, null);
+      const r = validarDatosProspecto({ empresa: "X", vertical: "restaurantes", ...contacto }, true, null);
       expect(r).toMatchObject({ ok: false, codigo: "base_licitud_requerida" });
     }
-    expect(validarDatosProspecto({ empresa: "X", vertical: "citas", telefono: "5555550100", baseLicitud: "fuente_publica_b2b" }, true, null).ok).toBe(true);
+    expect(validarDatosProspecto({ empresa: "X", vertical: "restaurantes", telefono: "5555550100", baseLicitud: "fuente_publica_b2b" }, true, null).ok).toBe(true);
   });
 
   it("interes declarado y referido con consentimiento exigen la fecha de consentimiento", () => {
-    expect(validarDatosProspecto({ empresa: "X", vertical: "citas", baseLicitud: "interes_declarado" }, true, null).ok).toBe(false);
-    expect(validarDatosProspecto({ empresa: "X", vertical: "citas", baseLicitud: "interes_declarado", consentimientoEn: "2026-09-12" }, true, null).ok).toBe(true);
-    expect(validarDatosProspecto({ empresa: "X", vertical: "citas", baseLicitud: "otra" }, true, null).ok).toBe(false);
+    expect(validarDatosProspecto({ empresa: "X", vertical: "restaurantes", baseLicitud: "interes_declarado" }, true, null).ok).toBe(false);
+    expect(validarDatosProspecto({ empresa: "X", vertical: "restaurantes", baseLicitud: "interes_declarado", consentimientoEn: "2026-09-12" }, true, null).ok).toBe(true);
+    expect(validarDatosProspecto({ empresa: "X", vertical: "restaurantes", baseLicitud: "otra" }, true, null).ok).toBe(false);
   });
 
   it("subtipo y tamano deben existir en la taxonomia vigente", () => {

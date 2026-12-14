@@ -83,7 +83,6 @@ export type {
   RecordCronHeartbeatInput,
   CronHeartbeatRow,
   OutboxQueueHealthRow,
-  LicitacionesFuenteRunRow,
 } from "./salud-repository.ts";
 export { PostgresSaludRepository, InMemorySaludRepository } from "./salud-repository.ts";
 export type {
@@ -91,7 +90,6 @@ export type {
   VentanaDia,
   CronHeartbeatSystemRow,
   OutboxDiarioRow,
-  LicitacionesFuenteRunSystemRow,
   LlmPlatformBudgetSystemRow,
   LlmUsageTotalRow,
   LlmUsageTopOrganizacionRow,
@@ -226,8 +224,6 @@ export type {
 export { InMemoryConsolaRepository, PostgresConsolaRepository } from "./superadmin-consola-repository.ts";
 export type {
   FichaActividadDiariaRow,
-  FichaConciliadosRow,
-  FichaDocumentosExtraidosRow,
   FichaModeloRolRow,
   FichaVozVerticalRow,
   FichasAgenteRepository,

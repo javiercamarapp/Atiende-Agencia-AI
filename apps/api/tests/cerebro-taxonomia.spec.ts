@@ -39,26 +39,20 @@ describe("validarContenidoTaxonomia", () => {
     expect(r.ok).toBe(false);
   });
 
-  it("en licitaciones rechaza prometer adjudicaciones o influencia", () => {
-    expect(validarContenidoTaxonomia("licitaciones", mensaje("Te ayudamos a ganar la adjudicación")).ok).toBe(false);
-    expect(validarContenidoTaxonomia("licitaciones", mensaje("Tenemos influencia en la dependencia")).ok).toBe(false);
-    expect(validarContenidoTaxonomia("licitaciones", mensaje("Te avisamos de convocatorias de tu giro.")).ok).toBe(true);
-  });
-
   it("valida senales: dimension, puntos enteros 1 a 100, tipo unico y como conseguirla", () => {
     const base = { tipo: "menu_en_linea", nombre: "Menú", dimension: "ajuste", puntos: 10, como_conseguirla: "Revisa su sitio." };
-    expect(validarContenidoTaxonomia("citas", { senales: [base] }).ok).toBe(true);
-    expect(validarContenidoTaxonomia("citas", { senales: [{ ...base, dimension: "cierre2" }] }).ok).toBe(false);
-    expect(validarContenidoTaxonomia("citas", { senales: [{ ...base, puntos: 0 }] }).ok).toBe(false);
-    expect(validarContenidoTaxonomia("citas", { senales: [{ ...base, puntos: 10.5 }] }).ok).toBe(false);
-    expect(validarContenidoTaxonomia("citas", { senales: [{ ...base, como_conseguirla: "" }] }).ok).toBe(false);
-    expect(validarContenidoTaxonomia("citas", { senales: [base, base] }).ok).toBe(false);
+    expect(validarContenidoTaxonomia("restaurantes", { senales: [base] }).ok).toBe(true);
+    expect(validarContenidoTaxonomia("restaurantes", { senales: [{ ...base, dimension: "cierre2" }] }).ok).toBe(false);
+    expect(validarContenidoTaxonomia("restaurantes", { senales: [{ ...base, puntos: 0 }] }).ok).toBe(false);
+    expect(validarContenidoTaxonomia("restaurantes", { senales: [{ ...base, puntos: 10.5 }] }).ok).toBe(false);
+    expect(validarContenidoTaxonomia("restaurantes", { senales: [{ ...base, como_conseguirla: "" }] }).ok).toBe(false);
+    expect(validarContenidoTaxonomia("restaurantes", { senales: [base, base] }).ok).toBe(false);
   });
 
   it("rechaza claves repetidas de subtipo y rango, y un contenido que no es objeto", () => {
-    expect(validarContenidoTaxonomia("citas", { subtipos: [{ clave: "a_b", nombre: "A" }, { clave: "a_b", nombre: "B" }] }).ok).toBe(false);
-    expect(validarContenidoTaxonomia("citas", { rangos_tamano: { unidad: "doctores", rangos: [{ clave: "c1", etiqueta: "1" }, { clave: "c1", etiqueta: "2" }] } }).ok).toBe(false);
-    expect(validarContenidoTaxonomia("citas", "hola").ok).toBe(false);
+    expect(validarContenidoTaxonomia("restaurantes", { subtipos: [{ clave: "a_b", nombre: "A" }, { clave: "a_b", nombre: "B" }] }).ok).toBe(false);
+    expect(validarContenidoTaxonomia("restaurantes", { rangos_tamano: { unidad: "doctores", rangos: [{ clave: "c1", etiqueta: "1" }, { clave: "c1", etiqueta: "2" }] } }).ok).toBe(false);
+    expect(validarContenidoTaxonomia("restaurantes", "hola").ok).toBe(false);
   });
 
   it("el ICP debe apuntar a subtipos y rangos que existan", () => {
@@ -76,7 +70,7 @@ describe("GET /superadmin/cerebro/taxonomia", () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { disponible: boolean; versiones: Array<{ vertical: string; precio: { estado: string; texto: string } }>; verticales: string[] };
     expect(body.disponible).toBe(true);
-    expect(body.verticales).toHaveLength(6);
+    expect(body.verticales).toEqual(["restaurantes"]);
     expect(body.versiones.find((v) => v.vertical === "restaurantes")?.precio).toMatchObject({ estado: "definido", texto: "$799 MXN al mes por asiento (1 incluidos)" });
     expect(body.versiones.find((v) => v.vertical === "rentas")?.precio).toMatchObject({ estado: "por_definir", texto: "Precio por definir" });
   });

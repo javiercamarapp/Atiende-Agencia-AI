@@ -256,7 +256,7 @@ export interface PinsTurnContext {
 }
 
 export interface PinsRoutesConfig {
-  /** Ruta base del chat de la vertical, p.ej. `/hoteles/:propertyId/chat-datos`. */
+  /** Ruta base del chat de la vertical, p.ej. `/v1/restaurantes/:propertyId/admin/chat-datos`. */
   readonly base: string;
   readonly vertical: ConversacionVertical;
   /** Roles de la vertical que pueden usar el chat (los mismos de la ruta POST). */

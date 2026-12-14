@@ -62,7 +62,7 @@ function buildApp(engine: TenancyEngine, allowedRoles?: readonly ("owner" | "adm
 
 async function validToken(): Promise<string> {
   return signAccessToken(
-    { sub: "user-1", org_id: "org-claim-obsoleto", vertical: "hoteles", property_ids: null, email: "a@b.com" },
+    { sub: "user-1", org_id: "org-claim-obsoleto", vertical: "restaurantes", property_ids: null, email: "a@b.com" },
     SECRET,
     60,
   );
@@ -302,7 +302,7 @@ describe("authMiddleware", () => {
   it("401 con un token con secreto incorrecto", async () => {
     const app = buildApp(fakeEngine([]));
     const badToken = await signAccessToken(
-      { sub: "user-1", org_id: "org-1", vertical: "hoteles", property_ids: null, email: "a@b.com" },
+      { sub: "user-1", org_id: "org-1", vertical: "restaurantes", property_ids: null, email: "a@b.com" },
       "otro-secreto",
       60,
     );

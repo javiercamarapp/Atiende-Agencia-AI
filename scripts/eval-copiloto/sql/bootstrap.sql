@@ -7,7 +7,7 @@
 -- vanilla local Postgres has neither. Runs BEFORE the real migrations (extensions/
 -- roles/`auth.uid()` don't depend on any vertical schema existing yet) — the
 -- schema-USAGE grant is a separate step (`post-migrations.sql`) because the
--- vertical schemas (`citas`/`hoteles`/…) don't exist until the migrations create
+-- vertical schema (`restaurantes`) doesn't exist until the migrations create
 -- them.
 create extension if not exists pgcrypto;
 create extension if not exists btree_gist;

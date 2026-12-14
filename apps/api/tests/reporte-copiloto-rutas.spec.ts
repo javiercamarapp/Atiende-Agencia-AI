@@ -1,32 +1,33 @@
-// CHAT-14 -- reporte PDF del Copiloto por HTTP real (app.request) sobre la ruta compartida de las verticales por propiedad
-// (hoteles). El LLM es un guion (`scriptedCompletion`): ningun test toca la red ni gasta. El repositorio de conversaciones
+// CHAT-14 -- reporte PDF del Copiloto por HTTP real (app.request) sobre la ruta de chat de restaurantes
+// (`/v1/restaurantes/:propertyId/admin/chat-datos`). El LLM es un guion (`scriptedCompletion`): ningun test toca la red ni gasta. El repositorio de conversaciones
 // es un doble en memoria con el mismo alcance que la base (autor + organizacion + vertical); el aislamiento a nivel RLS lo
 // prueba scripts/verify-copiloto-conversaciones/ contra Postgres real.
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { scriptedCompletion, type DataChatAuditEntry, type ScriptStep } from "@atiende/agent-core/data-chat";
-import { InMemoryCoreRepository, InMemoryTenancyEngine, hashPassword } from "@atiende/db";
-import type { HotelesDataChatReader, HotelesDataChatWindow } from "@atiende/domain-hoteles";
+import type { DataChatWindow, RestaurantesDataChatReader } from "@atiende/domain-restaurantes";
 import { buildApp } from "../src/app.ts";
 import type { DataChatDeps } from "../src/data-chat/deps.ts";
 import type { ConversacionDetalleDto, ConversacionScope, ConversacionesRepository, FuenteReporte, ResultadoGuardado, TurnoAGuardar } from "../src/data-chat/conversaciones.ts";
-import { buildHotelesTestContext } from "./hoteles-fixtures.ts";
+import { buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
 import { textoDelPdf } from "./support/pdf-text.ts";
 
-class Reader implements HotelesDataChatReader {
-  windows: HotelesDataChatWindow[] = [];
-  async listVisibleHotels(_org: string, ids: readonly string[] | null) {
-    return (ids ?? []).map((id) => ({ propertyId: id, name: "Hotel Centro", slug: "centro" }));
+class Reader implements RestaurantesDataChatReader {
+  windows: DataChatWindow[] = [];
+  async listVisibleBranches(_org: string, ids: readonly string[] | null) {
+    return (ids ?? []).map((id) => ({ propertyId: id, name: "Centro", slug: "centro" }));
   }
-  async occupancy(w: HotelesDataChatWindow) {
+  async salesByPeriod(w: DataChatWindow) {
     this.windows.push(w);
-    return [{ bucket: "2026-09-29", availableNights: 40, occupiedNights: 14, roomRevenue: 14000 }];
+    return [{ bucket: "2026-09-29", revenue: 14000, orders: 40 }];
   }
-  async revenue() { return []; }
-  async arrivalsDepartures() { return []; }
-  async cancellations() { return []; }
-  async openTickets() { return []; }
-  async housekeepingPending() { return []; }
+  async salesByBranch() { return []; }
+  async topProducts() { return []; }
+  async orderStats() { return { orders: 0, revenue: 0, cancelled: 0 }; }
+  async ordersByChannel() { return []; }
+  async peakHours() { return []; }
+  async recurringCustomers() { return { customers: 0, recurring: 0, newCustomers: 0 }; }
+  async promotions() { return []; }
 }
 
 interface Stored {
@@ -53,43 +54,31 @@ class MemoryRepo implements ConversacionesRepository {
 
 const ANALISIS_OK: ScriptStep = {
   text: JSON.stringify({
-    hallazgos: [{ tipo: "kpi", texto: "La ocupación fue de 35.0% con 14 noches ocupadas de 40.", fuentes: [{ herramienta: "ocupacion_adr_revpar", fila: 1 }] }],
+    hallazgos: [{ tipo: "kpi", texto: "Las ventas fueron de $14,000.00 MXN en 40 pedidos.", fuentes: [{ herramienta: "ventas_por_dia", fila: 1 }] }],
   }),
 };
 const REDACCION_OK: ScriptStep = {
   text: JSON.stringify({
-    resumen: "La ocupación del periodo fue de 35.0%.",
-    secciones: [{ titulo: "Ocupación", texto: "Se ocuparon 14 de 40 noches disponibles." }],
+    resumen: "Las ventas del periodo fueron de $14,000.00 MXN.",
+    secciones: [{ titulo: "Ventas", texto: "Se registraron 40 pedidos." }],
     graficas: [],
   }),
 };
 const REDACCION_INVENTADA: ScriptStep = {
-  text: JSON.stringify({ resumen: "La ocupación subió 88% contra el año pasado.", secciones: [{ titulo: "Ocupación", texto: "Se vendieron 777 noches." }], graficas: [] }),
+  text: JSON.stringify({ resumen: "Las ventas subieron 88% contra el año pasado.", secciones: [{ titulo: "Ventas", texto: "Se registraron 777 pedidos." }], graficas: [] }),
 };
 
 async function harness(over: { analisis?: ScriptStep[]; redaccion?: ScriptStep[]; sinIa?: boolean; allow?: boolean; toolCalls?: FuenteReporte["toolCalls"] } = {}) {
-  const ctx = await buildHotelesTestContext(buildApp);
-  const coreRepo = ctx.deps.coreRepo as InMemoryCoreRepository;
-  const engine = ctx.deps.engine as InMemoryTenancyEngine;
-  const otherOrg = randomUUID();
-  coreRepo.addOrganization({ id: otherOrg, slug: "hotel-ajeno", name: "Hotel Ajeno", vertical: "hoteles" });
-  const otherProperty = randomUUID();
-  engine.seedProperty({ id: otherProperty, organizationId: otherOrg });
-  const password = "correcto-caballo-batería";
-  const ownerId = randomUUID();
-  coreRepo.addStaff({ id: ownerId, email: "owner-ajeno@hotel-ajeno.mx", fullName: "owner-ajeno", passwordHash: await hashPassword(password), createdVia: "seed", emailVerifiedAt: new Date().toISOString() });
-  coreRepo.addMembership({ userId: ownerId, organizationId: otherOrg, platformRole: "owner", verticalRole: "owner", propertyIds: null });
-  engine.seedMembership({ userId: ownerId, organizationId: otherOrg, platformRole: "owner", verticalRole: "owner", propertyIds: null });
-
+  const ctx = await buildRestaurantesKpiTestContext(buildApp);
   const conversationId = randomUUID();
   const store: Stored[] = [
     {
       id: conversationId,
-      scope: { organizationId: ctx.organizationId, userId: ctx.staff.owner.id, vertical: "hoteles" },
+      scope: { organizationId: ctx.organizationId, userId: ctx.staff.owner.id, vertical: "restaurantes" },
       mensajes: [
-        { seq: 1, role: "user", text: "ocupación", toolCalls: [] },
+        { seq: 1, role: "user", text: "ventas", toolCalls: [] },
         // El texto guardado trae una cifra que YA NO es real: el reporte jamas la reutiliza (re-consulta los datos).
-        { seq: 2, role: "assistant", text: "La ocupación fue de 99.9%.", toolCalls: over.toolCalls ?? [{ tool: "ocupacion_adr_revpar", args: { periodo: "ultimos_30_dias" } }] },
+        { seq: 2, role: "assistant", text: "Vendiste $99,999.00 MXN.", toolCalls: over.toolCalls ?? [{ tool: "ventas_por_dia", args: { periodo: "ultimos_30_dias" } }] },
         { seq: 3, role: "user", text: "gracias", toolCalls: [] },
         { seq: 4, role: "assistant", text: "De nada.", toolCalls: [] },
       ],
@@ -101,10 +90,7 @@ async function harness(over: { analisis?: ScriptStep[]; redaccion?: ScriptStep[]
   const roles: string[] = [];
   const audit: DataChatAuditEntry[] = [];
   const dataChat: DataChatDeps = {
-    restaurantesReader: () => {
-      throw new Error("no se usa en hoteles");
-    },
-    hotelesReader: () => reader,
+    restaurantesReader: () => reader,
     audit: () => ({ record: async (e) => void audit.push(e) }),
     rateLimiter: { allow: async () => over.allow ?? true },
     completion: over.sinIa
@@ -116,14 +102,12 @@ async function harness(over: { analisis?: ScriptStep[]; redaccion?: ScriptStep[]
     conversaciones: () => new MemoryRepo(store),
   };
   const app = buildApp({ ...ctx.deps, dataChat });
-  const login = await app.request("/auth/login", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: "owner-ajeno@hotel-ajeno.mx", password }) });
-  const otraOrgToken = ((await login.json()) as { token: string }).token;
-  return { ctx, app, store, conversationId, reader, analisis, redaccion, roles, audit, otraOrgToken, otherProperty, propertyId: ctx.propertyId, ownerToken: ctx.staff.owner.token, gmToken: ctx.staff.gm.token, frontdeskToken: ctx.staff.frontdesk.token };
+  return { ctx, app, store, conversationId, reader, analisis, redaccion, roles, audit, otraOrgToken: ctx.staff.otroOrgOwner.token, otherProperty: ctx.otherPropertyId, propertyId: ctx.propertyIdA, ownerToken: ctx.staff.owner.token, adminToken: ctx.staff.admin.token, repartidorToken: ctx.staff.repartidor.token };
 }
 
 type H = Awaited<ReturnType<typeof harness>>;
 const post = (h: H, token: string, id: string = h.conversationId, seq: string | number = 2, property = h.propertyId) =>
-  h.app.request(`/hoteles/${property}/chat-datos/conversaciones/${id}/reporte?seq=${seq}`, { method: "POST", headers: { authorization: `Bearer ${token}` } });
+  h.app.request(`/v1/restaurantes/${property}/admin/chat-datos/conversaciones/${id}/reporte?seq=${seq}`, { method: "POST", headers: { authorization: `Bearer ${token}` } });
 
 describe("POST .../conversaciones/:id/reporte", () => {
   it("devuelve un PDF real con cifras RE-CONSULTADAS (no las del texto del chat), pie con periodo, alcance y cifras reales", async () => {
@@ -131,7 +115,7 @@ describe("POST .../conversaciones/:id/reporte", () => {
     const res = await post(h, h.ownerToken);
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("application/pdf");
-    expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="reporte-hoteles-\d{4}-\d{2}-\d{2}\.pdf"$/);
+    expect(res.headers.get("content-disposition")).toMatch(/^attachment; filename="reporte-restaurantes-\d{4}-\d{2}-\d{2}\.pdf"$/);
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(res.headers.get("x-reporte-narrativa")).toBe("ok");
     const bytes = new Uint8Array(await res.arrayBuffer());
@@ -140,11 +124,11 @@ describe("POST .../conversaciones/:id/reporte", () => {
     expect(texto).toContain("Cifras reales de tu sistema");
     expect(texto).toContain("Periodo: ");
     expect(texto).toContain("Alcance: ");
-    expect(texto).toContain("Ocupación");
-    expect(texto).toContain("35.0%"); // de la tabla, no del texto guardado
-    expect(texto).not.toContain("99.9");
+    expect(texto).toContain("Ventas");
+    expect(texto).toContain("14,000"); // de la tabla, no del texto guardado
+    expect(texto).not.toContain("99,999");
     expect(h.reader.windows).toHaveLength(1); // se re-ejecuto el catalogo
-    expect(texto).toContain("La ocupación del periodo fue de 35.0%.");
+    expect(texto).toContain("Las ventas del periodo fueron de $14,000.00 MXN.");
   });
 
   it("usa los roles reportes:* (financiero si hay MXN) para analista y redactor y deja bitacora sin resultados", async () => {
@@ -152,8 +136,8 @@ describe("POST .../conversaciones/:id/reporte", () => {
     await post(h, h.ownerToken);
     expect(h.roles.sort()).toEqual(["reportes:analisis_financiero", "reportes:redaccion_financiero"]);
     expect(h.audit).toHaveLength(1);
-    expect(h.audit[0]).toMatchObject({ tool: "ocupacion_adr_revpar", vertical: "hoteles", outcome: "ok", rowCount: 1, params: { periodo: "ultimos_30_dias" } });
-    expect(JSON.stringify(h.audit)).not.toContain("35.0");
+    expect(h.audit[0]).toMatchObject({ tool: "ventas_por_dia", vertical: "restaurantes", outcome: "ok", rowCount: 1, params: { periodo: "ultimos_30_dias" } });
+    expect(JSON.stringify(h.audit)).not.toMatch(/14,?000/);
   });
 
   it("la entrada que recibe el modelo no contiene telefonos ni correos", async () => {
@@ -182,7 +166,7 @@ describe("POST .../conversaciones/:id/reporte", () => {
     expect(h.redaccion.requests).toHaveLength(2);
     const texto = textoDelPdf(new Uint8Array(await res.arrayBuffer()));
     expect(texto).toContain("Narrativa no disponible");
-    expect(texto).toContain("35.0%");
+    expect(texto).toContain("14,000");
     expect(texto).not.toContain("777");
   });
 
@@ -194,7 +178,7 @@ describe("POST .../conversaciones/:id/reporte", () => {
     expect(h.analisis.requests).toHaveLength(0);
     const texto = textoDelPdf(new Uint8Array(await res.arrayBuffer()));
     expect(texto).toContain("la asistencia con IA no está activada");
-    expect(texto).toContain("35.0%");
+    expect(texto).toContain("14,000");
   });
 
   it("cross-tenant: el owner de OTRA organizacion recibe 404 (sin confirmar que existe) y nada se consulta", async () => {
@@ -207,15 +191,15 @@ describe("POST .../conversaciones/:id/reporte", () => {
 
   it("conversacion de OTRO usuario de la misma organizacion: 404", async () => {
     const h = await harness();
-    const res = await post(h, h.gmToken);
+    const res = await post(h, h.adminToken);
     expect(res.status).toBe(404);
     expect(h.reader.windows).toHaveLength(0);
   });
 
-  it("rol sin acceso al Copiloto (frontdesk): 403; sin token: 401", async () => {
+  it("rol sin acceso al Copiloto (repartidor): 403; sin token: 401", async () => {
     const h = await harness();
-    expect((await post(h, h.frontdeskToken)).status).toBe(403);
-    const sinToken = await h.app.request(`/hoteles/${h.propertyId}/chat-datos/conversaciones/${h.conversationId}/reporte?seq=2`, { method: "POST" });
+    expect((await post(h, h.repartidorToken)).status).toBe(403);
+    const sinToken = await h.app.request(`/v1/restaurantes/${h.propertyId}/admin/chat-datos/conversaciones/${h.conversationId}/reporte?seq=2`, { method: "POST" });
     expect(sinToken.status).toBe(401);
     expect(h.reader.windows).toHaveLength(0);
   });
@@ -248,20 +232,12 @@ describe("POST .../conversaciones/:id/reporte", () => {
   });
 });
 
-describe("montaje en las 6 verticales", () => {
-  it("cada vertical expone POST .../conversaciones/:conversationId/reporte bajo la misma base que su chat de datos", async () => {
+describe("montaje en restaurantes", () => {
+  it("expone POST .../conversaciones/:conversationId/reporte bajo la misma base que su chat de datos", async () => {
     const h = await harness();
     const rutas = new Set(h.app.routes.filter((r) => r.method === "POST").map((r) => r.path));
-    for (const base of [
-      "/v1/restaurantes/:propertyId/admin/chat-datos",
-      "/hoteles/:propertyId/chat-datos",
-      "/rentas/:propertyId/chat-datos",
-      "/despachos/:propertyId/chat-datos",
-      "/licitaciones/:propertyId/chat-datos",
-      "/citas/:propertyId/chat-datos",
-    ]) {
-      expect(rutas.has(base), `chat ${base}`).toBe(true);
-      expect(rutas.has(`${base}/conversaciones/:conversationId/reporte`), `reporte ${base}`).toBe(true);
-    }
+    const base = "/v1/restaurantes/:propertyId/admin/chat-datos";
+    expect(rutas.has(base)).toBe(true);
+    expect(rutas.has(`${base}/conversaciones/:conversationId/reporte`)).toBe(true);
   });
 });

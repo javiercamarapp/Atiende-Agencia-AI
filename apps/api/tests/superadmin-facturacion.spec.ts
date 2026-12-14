@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
 import { InMemoryCoreRepository } from "@atiende/db";
 import { signAccessToken } from "@atiende/core-auth";
 import type { StripeClient } from "@atiende/billing";
-import { SEAT_HOTELES, SEAT_RESTAURANTES } from "@atiende/billing";
+import { SEAT_RESTAURANTES } from "@atiende/billing";
 import { buildApp } from "../src/app.ts";
 import { buildTestDeps } from "./fixtures.ts";
 
@@ -43,13 +43,13 @@ async function staffToken(base: Awaited<ReturnType<typeof buildTestDeps>>): Prom
   );
 }
 
-/** Organización de vertical `hoteles` — precio per-seat CONOCIDO
- *  (`SEAT_HOTELES`), estado de billing y staff real sembrados aparte por
+/** Organización de restaurantes — precio per-seat CONOCIDO
+ *  (`SEAT_RESTAURANTES`), estado de billing y staff real sembrados aparte por
  *  cada test (para ejercitar reconciliación/agregación con distintos
  *  valores). */
-function seedOrgActivaHoteles(coreRepo: InMemoryCoreRepository) {
+function seedOrgActivaRestaurantes(coreRepo: InMemoryCoreRepository) {
   const organizationId = randomUUID();
-  coreRepo.addOrganization({ id: organizationId, slug: `hotel-${organizationId.slice(0, 8)}`, name: "Hotel de Prueba", vertical: "hoteles", status: "active", createdAt: new Date("2025-01-01T00:00:00.000Z").toISOString() });
+  coreRepo.addOrganization({ id: organizationId, slug: `taqueria-${organizationId.slice(0, 8)}`, name: "Taqueria de Prueba", vertical: "restaurantes", status: "active", createdAt: new Date("2025-01-01T00:00:00.000Z").toISOString() });
   return organizationId;
 }
 
@@ -86,20 +86,20 @@ describe("GET /superadmin/facturacion/organizaciones", () => {
     const coreRepo = base.deps.coreRepo as InMemoryCoreRepository;
     const { token } = await makeSuperadmin(base);
 
-    const organizationId = seedOrgActivaHoteles(coreRepo);
-    // 4 miembros de staff reales -- SEAT_HOTELES: seatsIncluidos=5, precio 89.
-    // 4 <= 5 incluidos -> seatsFacturables real = 0.
+    const organizationId = seedOrgActivaRestaurantes(coreRepo);
+    // 4 miembros de staff reales -- SEAT_RESTAURANTES: seatsIncluidos=1, precio 799.
+    // 4 - 1 incluido -> seatsFacturables real = 3.
     for (let i = 0; i < 4; i += 1) {
       const userId = randomUUID();
-      coreRepo.addStaff({ id: userId, email: `staff-hotel-${i}@example.com`, passwordHash: null, fullName: `Staff ${i}`, createdVia: "seed", emailVerifiedAt: null });
+      coreRepo.addStaff({ id: userId, email: `staff-taqueria-${i}@example.com`, passwordHash: null, fullName: `Staff ${i}`, createdVia: "seed", emailVerifiedAt: null });
       coreRepo.addMembership({ userId, organizationId, platformRole: "member", verticalRole: "staff", propertyIds: null });
     }
     await coreRepo.upsertOrganizationBilling({
       organizationId,
-      stripeCustomerId: "cus_hotel_reconciliacion",
-      stripeSubscriptionId: "sub_hotel_reconciliacion",
-      priceId: "price_hotel",
-      seats: 3, // contratado -- distinto de lo que el staff real justificaría (0)
+      stripeCustomerId: "cus_taqueria_reconciliacion",
+      stripeSubscriptionId: "sub_taqueria_reconciliacion",
+      priceId: "price_taqueria",
+      seats: 5, // contratado -- distinto de lo que el staff real justificaría (3)
       status: "activa",
       currentPeriodEnd: new Date("2026-01-01T00:00:00.000Z").toISOString(),
     });
@@ -120,14 +120,14 @@ describe("GET /superadmin/facturacion/organizaciones", () => {
     };
     const org = body.organizaciones.find((o) => o.organizationId === organizationId)!;
     expect(org.staffCount).toBe(4);
-    expect(org.seats).toBe(3);
+    expect(org.seats).toBe(5);
     expect(org.precioConocido).toBe(true);
-    expect(org.seatsFacturablesSegunReal).toBe(0);
-    expect(org.descuadreAsientos).toBe(3); // 3 contratados - 0 que le tocarían según staff real
-    expect(org.mrrMxn).toBe(3 * SEAT_HOTELES.precioPorSeatMxn);
+    expect(org.seatsFacturablesSegunReal).toBe(3);
+    expect(org.descuadreAsientos).toBe(2); // 5 contratados - 3 que le tocarían según staff real
+    expect(org.mrrMxn).toBe(5 * SEAT_RESTAURANTES.precioPorSeatMxn);
   });
 
-  it("un vertical sin precio per-seat conocido (rentas) nunca calcula MRR ni seatsFacturablesSegunReal inventados -- reconciliación cae a comparar directo contra el staff real", async () => {
+  it("una organización histórica de vertical retirada (sin precio per-seat conocido) nunca calcula MRR ni seatsFacturablesSegunReal inventados -- reconciliación cae a comparar directo contra el staff real", async () => {
     const base = await buildTestDeps();
     const coreRepo = base.deps.coreRepo as InMemoryCoreRepository;
     const { token } = await makeSuperadmin(base);
@@ -162,7 +162,7 @@ describe("GET /superadmin/facturacion/organizaciones", () => {
     const base = await buildTestDeps();
     const coreRepo = base.deps.coreRepo as InMemoryCoreRepository;
     const { token } = await makeSuperadmin(base);
-    const cancelada = seedOrgActivaHoteles(coreRepo);
+    const cancelada = seedOrgActivaRestaurantes(coreRepo);
     await coreRepo.upsertOrganizationBilling({ organizationId: cancelada, stripeCustomerId: "cus_cancelada", stripeSubscriptionId: null, priceId: null, seats: 0, status: "cancelada", currentPeriodEnd: null });
 
     const app = buildApp(base.deps);
@@ -195,8 +195,8 @@ describe("GET /superadmin/facturacion/resumen", () => {
     const coreRepo = base.deps.coreRepo as InMemoryCoreRepository;
     const { token } = await makeSuperadmin(base);
 
-    // Org 1: hoteles, activa, 10 seats -- precio conocido, aporta MRR real.
-    const org1 = seedOrgActivaHoteles(coreRepo);
+    // Org 1: restaurantes, activa, 10 seats -- precio conocido, aporta MRR real.
+    const org1 = seedOrgActivaRestaurantes(coreRepo);
     await coreRepo.upsertOrganizationBilling({ organizationId: org1, stripeCustomerId: "cus_1", stripeSubscriptionId: "sub_1", priceId: "price_1", seats: 10, status: "activa", currentPeriodEnd: new Date("2026-03-01T00:00:00.000Z").toISOString() });
 
     // Org 2: restaurantes, activa, 2 seats -- también precio conocido.
@@ -205,11 +205,11 @@ describe("GET /superadmin/facturacion/resumen", () => {
     await coreRepo.upsertOrganizationBilling({ organizationId: org2, stripeCustomerId: "cus_2", stripeSubscriptionId: "sub_2", priceId: "price_2", seats: 2, status: "activa", currentPeriodEnd: new Date("2026-02-01T00:00:00.000Z").toISOString() });
 
     // Org 3: pago_pendiente (morosa) -- nunca cuenta para MRR.
-    const org3 = seedOrgActivaHoteles(coreRepo);
+    const org3 = seedOrgActivaRestaurantes(coreRepo);
     await coreRepo.upsertOrganizationBilling({ organizationId: org3, stripeCustomerId: "cus_3", stripeSubscriptionId: "sub_3", priceId: "price_3", seats: 4, status: "pago_pendiente", currentPeriodEnd: null });
 
     // Org 4: cancelada.
-    const org4 = seedOrgActivaHoteles(coreRepo);
+    const org4 = seedOrgActivaRestaurantes(coreRepo);
     await coreRepo.upsertOrganizationBilling({ organizationId: org4, stripeCustomerId: "cus_4", stripeSubscriptionId: null, priceId: null, seats: 0, status: "cancelada", currentPeriodEnd: null });
 
     const app = buildApp(base.deps);
@@ -227,7 +227,7 @@ describe("GET /superadmin/facturacion/resumen", () => {
     expect(body.conteoPorEstado.pago_pendiente).toBe(1);
     expect(body.conteoPorEstado.cancelada).toBe(1);
     expect(body.morosos).toBe(1);
-    expect(body.mrrMxn).toBe(10 * SEAT_HOTELES.precioPorSeatMxn + 2 * SEAT_RESTAURANTES.precioPorSeatMxn);
+    expect(body.mrrMxn).toBe(10 * SEAT_RESTAURANTES.precioPorSeatMxn + 2 * SEAT_RESTAURANTES.precioPorSeatMxn);
     // Próxima renovación primero (org2 vence antes que org1).
     expect(body.proximasRenovaciones[0]?.organizationId).toBe(org2);
     expect(body.proximasRenovaciones[1]?.organizationId).toBe(org1);

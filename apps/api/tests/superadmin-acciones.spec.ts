@@ -71,7 +71,7 @@ describe("GET /superadmin/acciones/sugerencias", () => {
     const { token } = await makeSuperadmin(base);
     const accionesRepo = base.deps.accionesRepo as InMemorySuperadminAccionesRepository;
     accionesRepo.seedOutboxDeadMessage({
-      queueName: "hoteles",
+      queueName: "restaurantes",
       id: "m1",
       organizationId: base.organizationId,
       organizationName: "Los Taquitos de PM",
@@ -86,7 +86,7 @@ describe("GET /superadmin/acciones/sugerencias", () => {
     const res = await app.request("/superadmin/acciones/sugerencias", { headers: { authorization: `Bearer ${token}` } });
     const body = (await res.json()) as { sugerencias: Array<{ tipoAccion: string; payloadSugerido: Record<string, unknown> }> };
     expect(body.sugerencias).toHaveLength(1);
-    expect(body.sugerencias[0]).toMatchObject({ tipoAccion: "reencolar_mensaje_muerto", payloadSugerido: { queue: "hoteles", mensajeId: "m1" } });
+    expect(body.sugerencias[0]).toMatchObject({ tipoAccion: "reencolar_mensaje_muerto", payloadSugerido: { queue: "restaurantes", mensajeId: "m1" } });
   });
 });
 
@@ -96,7 +96,7 @@ describe("POST /superadmin/acciones/intents -- reencolar_mensaje_muerto", () => 
     const { token } = await makeSuperadmin(base);
     const accionesRepo = base.deps.accionesRepo as InMemorySuperadminAccionesRepository;
     accionesRepo.seedOutboxDeadMessage({
-      queueName: "hoteles",
+      queueName: "restaurantes",
       id: "m1",
       organizationId: base.organizationId,
       organizationName: "Los Taquitos de PM",
@@ -111,7 +111,7 @@ describe("POST /superadmin/acciones/intents -- reencolar_mensaje_muerto", () => 
     const res = await app.request("/superadmin/acciones/intents", {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ tipo: "reencolar_mensaje_muerto", payload: { queue: "hoteles", mensajeId: "m1" } }),
+      body: JSON.stringify({ tipo: "reencolar_mensaje_muerto", payload: { queue: "restaurantes", mensajeId: "m1" } }),
     });
     expect(res.status).toBe(201);
     const body = (await res.json()) as { intent: { id: string; estado: string; resumen: string; venceEn: string } };
@@ -145,7 +145,7 @@ describe("POST /superadmin/acciones/intents -- reencolar_mensaje_muerto", () => 
     const res = await app.request("/superadmin/acciones/intents", {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ tipo: "reencolar_mensaje_muerto", payload: { queue: "hoteles", mensajeId: "no-existe" } }),
+      body: JSON.stringify({ tipo: "reencolar_mensaje_muerto", payload: { queue: "restaurantes", mensajeId: "no-existe" } }),
     });
     expect(res.status).toBe(404);
   });
@@ -155,7 +155,7 @@ describe("POST /superadmin/acciones/intents -- reencolar_mensaje_muerto", () => 
     const { token } = await makeSuperadmin(base);
     const accionesRepo = base.deps.accionesRepo as InMemorySuperadminAccionesRepository;
     accionesRepo.seedOutboxDeadMessage({
-      queueName: "hoteles",
+      queueName: "restaurantes",
       id: "m1",
       organizationId: base.organizationId,
       organizationName: "Los Taquitos de PM",
@@ -170,7 +170,7 @@ describe("POST /superadmin/acciones/intents -- reencolar_mensaje_muerto", () => 
     const resCrear = await app.request("/superadmin/acciones/intents", {
       method: "POST",
       headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
-      body: JSON.stringify({ tipo: "reencolar_mensaje_muerto", payload: { queue: "hoteles", mensajeId: "m1" } }),
+      body: JSON.stringify({ tipo: "reencolar_mensaje_muerto", payload: { queue: "restaurantes", mensajeId: "m1" } }),
     });
     const { intent } = (await resCrear.json()) as { intent: { id: string } };
 
@@ -178,7 +178,7 @@ describe("POST /superadmin/acciones/intents -- reencolar_mensaje_muerto", () => 
     expect(resConfirmar.status).toBe(200);
     const bodyConfirmar = (await resConfirmar.json()) as { intent: { estado: string; resultado: unknown } };
     expect(bodyConfirmar.intent.estado).toBe("executed");
-    expect(bodyConfirmar.intent.resultado).toMatchObject({ reencolado: true, queue: "hoteles", mensajeId: "m1" });
+    expect(bodyConfirmar.intent.resultado).toMatchObject({ reencolado: true, queue: "restaurantes", mensajeId: "m1" });
 
     const resMuertos = await app.request("/superadmin/acciones/mensajes-muertos", { headers: { authorization: `Bearer ${token}` } });
     const bodyMuertos = (await resMuertos.json()) as { mensajes: unknown[] };

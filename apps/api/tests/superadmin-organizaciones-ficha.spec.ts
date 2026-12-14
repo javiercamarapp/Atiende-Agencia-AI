@@ -11,8 +11,8 @@ afterEach(() => vi.useRealTimers());
 
 const T = new Date("2026-09-30T18:00:00.000Z");
 const ORG_A = "11111111-1111-4111-8111-111111111111"; // restaurantes, completa, con plan
-const ORG_B = "22222222-2222-4222-8222-222222222222"; // despachos: la primera operacion no se puede medir
-const ORG_C = "33333333-3333-4333-8333-333333333333"; // hoteles, vacia
+const ORG_B = "22222222-2222-4222-8222-222222222222"; // la primera operacion no se puede medir
+const ORG_C = "33333333-3333-4333-8333-333333333333"; // vacia
 const INEXISTENTE = "99999999-9999-4999-8999-999999999999";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -43,8 +43,8 @@ async function setup(opciones: { ficha?: InMemoryOrgFichaRepository | null; cost
   const s = await seguridadSetup();
   const core = s.base.deps.coreRepo as InMemoryCoreRepository;
   core.addOrganization({ id: ORG_A, slug: "org-a", name: "Org A", vertical: "restaurantes", status: "active", createdAt: "2026-09-01T00:00:00.000Z" });
-  core.addOrganization({ id: ORG_B, slug: "org-b", name: "Org B", vertical: "despachos", status: "trial", createdAt: "2026-09-02T00:00:00.000Z" });
-  core.addOrganization({ id: ORG_C, slug: "org-c", name: "Org C", vertical: "hoteles", status: "active", createdAt: "2026-09-03T00:00:00.000Z" });
+  core.addOrganization({ id: ORG_B, slug: "org-b", name: "Org B", vertical: "restaurantes", status: "trial", createdAt: "2026-09-02T00:00:00.000Z" });
+  core.addOrganization({ id: ORG_C, slug: "org-c", name: "Org C", vertical: "restaurantes", status: "active", createdAt: "2026-09-03T00:00:00.000Z" });
   const ficha = opciones.ficha === undefined ? new InMemoryOrgFichaRepository() : opciones.ficha;
   const costos = opciones.costos === undefined ? new InMemoryCostosPlanesRepository() : opciones.costos;
   const zona = opciones.zona === undefined ? new InMemoryCfoZoneRepository() : opciones.zona;
@@ -138,15 +138,15 @@ describe("GET /superadmin/organizaciones/resumen", () => {
     expect(t.ficha!.llamadas.metricas).toEqual(["2026-09-30"]);
   });
 
-  it("lo que no se puede medir es null con su razon, nunca 0 (despachos sin operaciones; organizacion sin plan)", async () => {
+  it("lo que no se puede medir es null con su razon, nunca 0 (sin registro de operaciones; organizacion sin plan)", async () => {
     const t = await setup();
     sembrarResumen(t.ficha!);
     const sa = await t.superadmin();
     const b = (await (await get(t.app, "/superadmin/organizaciones/resumen", sa.token)).json()) as Json;
-    const despachos = b.organizaciones.find((o: Json) => o.id === ORG_B);
-    expect(despachos.operaciones30d.valor).toBeNull();
-    expect(despachos.operaciones30d.razon).toContain("Sin fuente");
-    expect(despachos.onboarding.valor).toEqual({ hechos: 1, total: 4, noMedibles: 1 });
+    const sinFuente = b.organizaciones.find((o: Json) => o.id === ORG_B);
+    expect(sinFuente.operaciones30d.valor).toBeNull();
+    expect(sinFuente.operaciones30d.razon).toContain("Sin fuente");
+    expect(sinFuente.onboarding.valor).toEqual({ hechos: 1, total: 4, noMedibles: 1 });
     const sinPlan = b.organizaciones.find((o: Json) => o.id === ORG_C);
     expect(sinPlan.plan).toEqual({ valor: null, razon: expect.stringContaining("plan") });
     expect(sinPlan.operaciones30d).toEqual({ valor: 0, razon: null });
@@ -199,7 +199,7 @@ describe("GET /superadmin/organizaciones/margen", () => {
     const t = await setup({ costos });
     const sa = await t.superadmin();
     costos.seedOrganization(ORG_A, { vertical: "restaurantes", name: "Org A", slug: "org-a", sucursalesActivas: 3 });
-    costos.seedOrganization(ORG_C, { vertical: "hoteles", name: "Org C", slug: "org-c", sucursalesActivas: 2 });
+    costos.seedOrganization(ORG_C, { vertical: "restaurantes", name: "Org C", slug: "org-c", sucursalesActivas: 2 });
     await costos.setFxRate(sa.id, "2026-09-01", 20, "Banxico FIX");
     const sol = await costos.requestAssignment(sa.id, ORG_A, "restaurantes-estandar", "Plan inicial acordado con el cliente.");
     await costos.confirmAssignment(sa.id, sol.assignment!.id);
@@ -271,7 +271,7 @@ describe("GET /superadmin/organizaciones/:id/ficha", () => {
 
   it("un paso no medible sale 'no_se_pudo_medir' con su razon, DISTINTO de 'pendiente'", async () => {
     const t = await setup();
-    t.ficha!.seed({ fichas: new Map([[ORG_B, fichaDe(ORG_B, "Org B", "despachos")]]) });
+    t.ficha!.seed({ fichas: new Map([[ORG_B, fichaDe(ORG_B, "Org B", "restaurantes")]]) });
     const sa = await t.superadmin();
     const b = (await (await get(t.app, `/superadmin/organizaciones/${ORG_B}/ficha`, sa.token)).json()) as Json;
     const noMedible = b.onboarding.find((p: Json) => p.paso === "primera_operacion");
@@ -282,7 +282,7 @@ describe("GET /superadmin/organizaciones/:id/ficha", () => {
 
   it("sin eventos de costo en 30 dias el costo por evento es null con razon (no 0 ni division por cero)", async () => {
     const t = await setup();
-    t.ficha!.seed({ fichas: new Map([[ORG_C, fichaDe(ORG_C, "Org C", "hoteles", { costo: { llm30dMicroUsd: 0, eventos30dMicroUsd: 0, eventos30dTotal: 0, razon: null } })]]) });
+    t.ficha!.seed({ fichas: new Map([[ORG_C, fichaDe(ORG_C, "Org C", "restaurantes", { costo: { llm30dMicroUsd: 0, eventos30dMicroUsd: 0, eventos30dTotal: 0, razon: null } })]]) });
     const sa = await t.superadmin();
     const b = (await (await get(t.app, `/superadmin/organizaciones/${ORG_C}/ficha`, sa.token)).json()) as Json;
     expect(b.costo.costoPorEventoUsd.valor).toBeNull();

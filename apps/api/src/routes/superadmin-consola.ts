@@ -39,7 +39,7 @@ export interface PoliticaMrrResumen {
 }
 export const POLITICA_MRR_RESUMEN: PoliticaMrrResumen = { requiereStepUp: false, recursoBitacora: "resumen_mrr" };
 
-export const VERTICALES = ["restaurantes", "hoteles", "rentas", "citas", "despachos", "licitaciones"] as const;
+export const VERTICALES = ["restaurantes"] as const;
 const TZ = "America/Mexico_City";
 const DIAS_SERIE = 14;
 
@@ -47,7 +47,6 @@ const RAZONES: Readonly<Record<string, string>> = {
   no_migrado: "No disponible aún: falta aplicar la migración 0042_superadmin_consola_resumen en este despliegue.",
   error: "No se pudo leer esta fuente; el resto del resumen sigue disponible.",
   fuente_no_migrada: "No disponible aún: la migración de esta vertical no está aplicada en este despliegue.",
-  sin_fuente: "Sin fuente: despachos no guarda un registro de CFDI conciliados (la conciliación bancaria no se persiste).",
   sin_whatsapp: "Sin fuente: esta vertical no guarda conversaciones de WhatsApp.",
   sin_operaciones_con_fuente: "Sin fuente: ninguna vertical tiene un registro de operaciones disponible.",
   sin_bitacora: "No se pudo registrar la lectura del MRR en la bitácora; por seguridad no se ejecuta.",

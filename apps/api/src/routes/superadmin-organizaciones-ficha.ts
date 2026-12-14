@@ -27,8 +27,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const RAZONES: Readonly<Record<string, string>> = {
   no_migrado: "No disponible aún: falta aplicar la migración 0052_superadmin_organizaciones_ficha_onboarding en este despliegue.",
   error: "No se pudo leer esta fuente; el resto de la pantalla sigue disponible.",
-  fuente_no_migrada: "No disponible aún: la migración de esta vertical no está aplicada en este despliegue.",
-  sin_fuente: "Sin fuente: despachos no guarda un registro de operaciones (la conciliación bancaria no se persiste).",
+  fuente_no_migrada: "No disponible aún: la migración de esta fuente no está aplicada en este despliegue.",
+  sin_fuente: "Sin fuente: esta cuenta no tiene un registro de operaciones medible.",
   sin_fuente_por_organizacion: "Sin fuente por organización: los crons se miden para toda la plataforma (ver Salud operativa).",
   sin_whatsapp: "Sin fuente: esta vertical no guarda conversaciones de WhatsApp.",
   costos_no_migrado: "No disponible aún: falta aplicar la migración 0028_superadmin_costos_planes en este despliegue.",

@@ -15,10 +15,10 @@ import { isMigrationPendingError } from "./sql-errors.ts";
 
 /** Tope de sucursales/propiedades por organizacion. TOPE TEMPORAL HASTA LIGARLO AL PLAN. Espejo exacto de
  *  core.propiedad_tope_por_organizacion (0071), que es lo que hace cumplir la base; si cambia uno, cambia el otro. */
-export const TOPE_PROPIEDADES_POR_ORGANIZACION = { licitaciones: 1, porOmision: 50 } as const;
+export const TOPE_PROPIEDADES_POR_ORGANIZACION = { porOmision: 50 } as const;
 
-export function topePropiedadesPorOrganizacion(vertical: string): number {
-  return vertical === "licitaciones" ? TOPE_PROPIEDADES_POR_ORGANIZACION.licitaciones : TOPE_PROPIEDADES_POR_ORGANIZACION.porOmision;
+export function topePropiedadesPorOrganizacion(_vertical: string): number {
+  return TOPE_PROPIEDADES_POR_ORGANIZACION.porOmision;
 }
 
 /** Slug base de una sucursal de restaurantes, igual que 0071: minusculas sin acentos, todo lo que no sea [a-z0-9] a '-', corte a 60 y
@@ -232,7 +232,6 @@ export class InMemoryAltaPropiedadRepository implements AltaPropiedadRepository 
 
   private crear(org: OrgMem, input: AltaPropiedadInput, actor: string, origen: "dueno" | "superadmin", motivo: string | null): PropiedadCreada {
     if (org.status === "suspended") throw new AltaPropiedadError("forbidden", "la organizacion esta suspendida");
-    if (org.vertical === "despachos" || org.vertical === "rentas") throw new AltaPropiedadError("validation", `${org.vertical} tiene su propio alta`);
     const nombre = input.nombre.trim();
     if (nombre.length < 2 || nombre.length > 120) throw new AltaPropiedadError("validation", "el nombre debe tener entre 2 y 120 caracteres");
     if (input.zonaHoraria !== null && !Intl.supportedValuesOf("timeZone").includes(input.zonaHoraria)) throw new AltaPropiedadError("validation", "zona horaria IANA invalida");

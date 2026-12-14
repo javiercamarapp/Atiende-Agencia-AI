@@ -33,7 +33,7 @@ function app(engine: TenancyEngine) {
   return a;
 }
 
-const token = () => signAccessToken({ sub: "u1", org_id: "o", vertical: "hoteles", property_ids: null, email: "a@b.com" }, SECRET, 60);
+const token = () => signAccessToken({ sub: "u1", org_id: "o", vertical: "restaurantes", property_ids: null, email: "a@b.com" }, SECRET, 60);
 const call = async (a: ReturnType<typeof app>) => a.request("/properties/p1/ping", { headers: { authorization: `Bearer ${await token()}` } });
 
 describe("requirePropertyMembership + organizacion suspendida", () => {

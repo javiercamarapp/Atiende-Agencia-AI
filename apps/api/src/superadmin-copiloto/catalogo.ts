@@ -60,7 +60,7 @@ export const HERRAMIENTAS_OPERATIVAS: readonly string[] = [
 
 export const MENSAJE_FUERA_DE_CATALOGO = "No tengo el dato: esa pregunta no está cubierta por las consultas de plataforma disponibles, así que no puedo darte una cifra confiable.";
 
-const VERTICALES = ["restaurantes", "hoteles", "rentas", "citas", "despachos", "licitaciones"] as const;
+const VERTICALES = ["restaurantes"] as const;
 const MES_RE = /^(\d{4})-(0[1-9]|1[0-2])$/u;
 const MICRO = 1_000_000;
 
@@ -441,26 +441,24 @@ function ultimasCorridas(f: FuentesPlataforma): DataChatTool {
 }
 
 function errores(f: FuentesPlataforma): DataChatTool {
-  const fuente = "Crons en error, mensajes muertos de las colas, fuentes de licitaciones en falla y accesos denegados a /superadmin";
+  const fuente = "Crons en error, mensajes muertos de las colas, y accesos denegados a /superadmin";
   return herramienta({
     name: "errores",
     label: "Errores y fallas recientes",
-    description: "Hallazgos de falla de la plataforma: crons en error, colas con mensajes muertos, fuentes de licitaciones caídas y accesos denegados.",
-    params: { fuente: { type: "enum", values: ["todas", "crons", "colas", "licitaciones", "denegaciones"], optional: true, description: "Qué revisar; sin él, todas." } },
+    description: "Hallazgos de falla de la plataforma: crons en error, colas con mensajes muertos y accesos denegados.",
+    params: { fuente: { type: "enum", values: ["todas", "crons", "colas", "denegaciones"], optional: true, description: "Qué revisar; sin él, todas." } },
     async run(ctx, args) {
       const quiere = (args["fuente"] as string | undefined) ?? "todas";
       const quieren = (k: string): boolean => quiere === "todas" || quiere === k;
-      const [hb, colas, muertos, lic, den] = await Promise.all([
+      const [hb, colas, muertos, den] = await Promise.all([
         quieren("crons") ? f.heartbeats() : Promise.resolve(null),
         quieren("colas") ? f.colas() : Promise.resolve(null),
         quieren("colas") ? f.colasMuertos(200) : Promise.resolve(null),
-        quieren("licitaciones") ? f.fuentesLicitaciones() : Promise.resolve(null),
         quieren("denegaciones") ? f.denegaciones(200) : Promise.resolve(null),
       ]);
       const consultadas: { nombre: string; r: Fuente<unknown> }[] = [
         ...(hb ? [{ nombre: "crons", r: hb }] : []),
         ...(colas ? [{ nombre: "colas", r: colas }] : []),
-        ...(lic ? [{ nombre: "licitaciones", r: lic }] : []),
         ...(den ? [{ nombre: "denegaciones", r: den }] : []),
       ];
       const todasFallan = consultadas.length > 0 && consultadas.every((c) => !c.r.ok);
@@ -486,11 +484,6 @@ function errores(f: FuentesPlataforma): DataChatTool {
           grupos.set(k, g);
         }
         for (const g of grupos.values()) filas.push({ fuente: "mensaje muerto", elemento: `${g.cola} / ${texto(g.org)}`, detalle: `${texto(g.evento, 50)} por ${texto(g.canal, 20)}`, cantidad: g.n, ultima_vez: fechaHoraIso(g.ultima) });
-      }
-      if (lic?.ok) {
-        for (const x of lic.data.filter((s) => s.state !== "ok" && s.state !== "not_configured")) {
-          filas.push({ fuente: "licitaciones", elemento: `${texto(x.source, 40)} / ${texto(x.organizationName)}`, detalle: `${texto(x.state, 30)}${x.message ? `: ${texto(x.message, 80)}` : ""}`, cantidad: 1, ultima_vez: fechaHoraIso(x.finishedAt) });
-        }
       }
       if (den?.ok) {
         const grupos = new Map<string, { n: number; ultima: number; razon: string }>();
@@ -933,7 +926,7 @@ function facturacionCobranza(f: FuentesPlataforma, scope: PlatformScope): DataCh
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------
-// Alcance multi-organizacion (CHAT-17, agregado del 4-oct): resolver "PM" o "el hotel de Merida" y ordenar organizaciones. Solo lee los repositorios
+// Alcance multi-organizacion (CHAT-17, agregado del 4-oct): resolver "PM" o "la taqueria de Merida" y ordenar organizaciones. Solo lee los repositorios
 // de superadmin que ya existen (nombre, vertical, estado, personal y gasto de IA): NO devuelve ids, correos, telefonos ni datos de clientes finales de
 // las organizaciones (esas columnas ni se leen), asi que no hay PII que redactar ni titulares ARCO que consultar. La bitacora del turno
 // (core.record_data_chat_query) guarda el usuario, la herramienta y los parametros tipados (`nombre`, `vertical`, `estado`), es decir QUE organizacion se busco.
@@ -942,11 +935,6 @@ function facturacionCobranza(f: FuentesPlataforma, scope: PlatformScope): DataCh
 const PALABRAS_VACIAS = new Set(["el", "la", "los", "las", "de", "del", "en", "un", "una", "y", "a", "mi", "mis", "su", "sus", "con", "por", "para", "que", "cual", "cuanto"]);
 const VERTICAL_POR_PALABRA: Readonly<Record<string, (typeof VERTICALES)[number]>> = {
   restaurante: "restaurantes", restaurantes: "restaurantes", taqueria: "restaurantes", taquerias: "restaurantes",
-  hotel: "hoteles", hoteles: "hoteles", posada: "hoteles", posadas: "hoteles",
-  renta: "rentas", rentas: "rentas",
-  cita: "citas", citas: "citas", clinica: "citas", clinicas: "citas",
-  despacho: "despachos", despachos: "despachos",
-  licitacion: "licitaciones", licitaciones: "licitaciones",
 };
 
 /** Minusculas y sin acentos, para comparar "Mérida" con "merida". */
@@ -954,7 +942,7 @@ export function normalizarBusqueda(v: string): string {
   return v.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
 }
 
-/** Separa la frase en una vertical implicita ("el hotel de ..." -> hoteles) y los terminos que deben aparecer en el nombre o el slug. */
+/** Separa la frase en una vertical implicita ("la taqueria de ..." -> restaurantes) y los terminos que deben aparecer en el nombre o el slug. */
 export function interpretarNombre(frase: string): { readonly vertical: (typeof VERTICALES)[number] | undefined; readonly terminos: readonly string[]; readonly palabraVertical: string | undefined } {
   let vertical: (typeof VERTICALES)[number] | undefined;
   let palabraVertical: string | undefined;
@@ -978,9 +966,9 @@ function buscarOrganizacion(f: FuentesPlataforma): DataChatTool {
     name: "buscar_organizacion",
     label: "Buscar organización",
     description:
-      "Encuentra organizaciones por parte del nombre (sin importar acentos o mayúsculas), vertical o estado: sirve para resolver «PM», «los taquitos» o «el hotel de Mérida». Con el nombre y la vertical, la palabra «hotel» o «restaurante» dentro del nombre acota la vertical. Si hay varias coincidencias las lista para que el usuario elija.",
+      "Encuentra organizaciones por parte del nombre (sin importar acentos o mayúsculas), vertical o estado: sirve para resolver «PM», «los taquitos» o «la taquería de Mérida». Con el nombre y la vertical, la palabra «restaurante» o «taquería» dentro del nombre acota la vertical. Si hay varias coincidencias las lista para que el usuario elija.",
     params: {
-      nombre: { type: "string", maxLength: 80, optional: true, description: "Parte del nombre, tal como lo dijo el usuario (p. ej. «PM», «Taquitos», «hotel Mérida»)." },
+      nombre: { type: "string", maxLength: 80, optional: true, description: "Parte del nombre, tal como lo dijo el usuario (p. ej. «PM», «Taquitos», «taquería Mérida»)." },
       vertical: { type: "enum", values: VERTICALES, optional: true, description: "Solo esa vertical; sin él, todas." },
       estado: { type: "enum", values: ["trial", "active", "suspended"], optional: true, description: "Solo ese estado; sin él, todos." },
     },
@@ -993,7 +981,7 @@ function buscarOrganizacion(f: FuentesPlataforma): DataChatTool {
       const vertical = verticalExplicita ?? verticalImplicita;
       const coincide = (o: (typeof r.data)[number]): boolean => {
         const hay = `${normalizarBusqueda(o.name)} ${normalizarBusqueda(o.slug)}`;
-        // La palabra de vertical de la frase ("hotel") acota la vertical, salvo que tambien este en el nombre ("Hotel Merida" de otra vertical): ahi cuenta como parte del nombre.
+        // La palabra de vertical de la frase ("taqueria") acota la vertical, salvo que tambien este en el nombre ("Taqueria Merida"): ahi cuenta como parte del nombre.
         const verticalOk = verticalExplicita ? o.vertical === verticalExplicita : !verticalImplicita || o.vertical === verticalImplicita || (palabraVertical !== undefined && hay.includes(palabraVertical));
         return terminos.every((t) => hay.includes(t)) && verticalOk && (!args["estado"] || o.status === args["estado"]);
       };
@@ -1025,7 +1013,7 @@ function rankingOrganizaciones(f: FuentesPlataforma): DataChatTool {
     name: "ranking_organizaciones",
     label: "Ranking de organizaciones",
     description:
-      "Ordena las organizaciones de mayor a menor por gasto de IA, llamadas de IA o personal con acceso, con su vertical, y totaliza por vertical (p. ej. restaurantes frente a hoteles). No incluye pedidos, reservas ni citas por organización: esos conteos solo existen por vertical (herramienta uso_por_vertical).",
+      "Ordena las organizaciones de mayor a menor por gasto de IA, llamadas de IA o personal con acceso, con su vertical, y totaliza por vertical No incluye pedidos por organización: esos conteos solo existen por vertical (herramienta uso_por_vertical).",
     params: {
       ...PERIOD_PARAMS,
       ordenar_por: { type: "enum", values: ["costo_ia", "llamadas_ia", "personal"], optional: true, description: "Métrica del ranking; sin él, costo de IA." },
@@ -1094,21 +1082,16 @@ interface EtiquetasVertical {
 
 const ETIQUETAS_VERTICAL: Readonly<Record<string, EtiquetasVertical>> = {
   restaurantes: { operaciones: "Pedidos (sin cancelados)", ingresos: "Ventas de esos pedidos (MXN)", escalaciones: "Escalaciones a una persona", abiertos: "Pedidos abiertos ahora" },
-  hoteles: { operaciones: "Reservas creadas", ingresos: "Importe de esas reservas (MXN)", abiertos: "Estancias vigentes hoy" },
-  rentas: { operaciones: "Reservas de canal creadas", abiertos: "Reservas que ocupan hoy" },
-  citas: { operaciones: "Citas creadas (sin canceladas ni no-show)", abiertos: "Citas por venir" },
-  despachos: { operaciones: "CFDI registrados", abiertos: "Vencimientos fiscales abiertos", vencidos: "Vencimientos fiscales vencidos" },
-  licitaciones: { operaciones: "Convocatorias creadas", abiertos: "Convocatorias abiertas" },
 };
 
 const FUENTE_POR_ORGANIZACION =
-  "Conteos y sumas por organización (core.get_operaciones_por_organizacion_for_superadmin): pedidos, reservas, citas, CFDI y convocatorias según la vertical. Solo agregados, sin datos de clientes finales";
+  "Conteos y sumas por organización (core.get_operaciones_por_organizacion_for_superadmin): pedidos, ventas, escalaciones y pedidos abiertos. Solo agregados, sin datos de clientes finales";
 
 type OrgPlataforma = Extract<Awaited<ReturnType<FuentesPlataforma["organizaciones"]>>, { ok: true }>["data"][number];
 
 type OrgResuelta = { readonly ok: true; readonly org: OrgPlataforma } | { readonly ok: false; readonly result: DataChatToolResult };
 
-/** Resuelve «PM», «los taquitos» o «el hotel de Mérida» a UNA organizacion; si hay varias o ninguna, pide aclarar (nunca adivina). */
+/** Resuelve «PM», «los taquitos» o «la taquería de Mérida» a UNA organizacion; si hay varias o ninguna, pide aclarar (nunca adivina). */
 async function resolverOrganizacion(f: FuentesPlataforma, frase: string, source: string): Promise<OrgResuelta> {
   if (frase.trim() === "") return { ok: false, result: falla("needs_clarification", "¿De qué organización? Dime su nombre o parte de él (si no la conoces, usa buscar_organizacion).", source) };
   const r = await f.organizaciones();
@@ -1148,10 +1131,10 @@ function operacionesOrganizacion(f: FuentesPlataforma): DataChatTool {
     name: "operaciones_organizacion",
     label: "Operación de una organización",
     description:
-      "Actividad de UNA organización (cualquier vertical) en el periodo: pedidos y ventas (restaurantes), reservas e importe (hoteles), reservas de canal (rentas), citas, CFDI y vencimientos fiscales (despachos) o convocatorias (licitaciones), más escalaciones y lo abierto ahora. Solo cifras agregadas; nunca nombres, teléfonos ni direcciones de clientes. Si el nombre es ambiguo pide aclarar.",
+      "Actividad de UNA organización en el periodo: pedidos y ventas, más escalaciones y lo abierto ahora. Solo cifras agregadas; nunca nombres, teléfonos ni direcciones de clientes. Si el nombre es ambiguo pide aclarar.",
     params: {
       ...PERIOD_PARAMS,
-      organizacion: { type: "string", maxLength: 80, optional: true, description: "Nombre o parte del nombre de la organización, tal como lo dijo el usuario (p. ej. «Taquitos de PM», «hotel Mérida»). Obligatorio para responder." },
+      organizacion: { type: "string", maxLength: 80, optional: true, description: "Nombre o parte del nombre de la organización, tal como lo dijo el usuario (p. ej. «Taquitos de PM», «taquería Mérida»). Obligatorio para responder." },
     },
     async run(ctx, args) {
       const frase = typeof args["organizacion"] === "string" ? args["organizacion"] : "";
@@ -1197,10 +1180,10 @@ function rankingActividad(f: FuentesPlataforma): DataChatTool {
     name: "ranking_actividad",
     label: "Ranking de actividad por organización",
     description:
-      "Ordena TODAS las organizaciones (las que no tuvieron actividad aparecen con 0) por operaciones del periodo (pedidos, reservas, citas, CFDI o convocatorias según su vertical), ingresos (solo restaurantes y hoteles), escalaciones a una persona (solo restaurantes) o pendientes abiertos ahora. Dice cuántas organizaciones hay y cuántas tuvieron actividad. Solo agregados.",
+      "Ordena TODAS las organizaciones (las que no tuvieron actividad aparecen con 0) por operaciones del periodo (pedidos), ingresos, escalaciones a una persona o pendientes abiertos ahora. Dice cuántas organizaciones hay y cuántas tuvieron actividad. Solo agregados.",
     params: {
       ...PERIOD_PARAMS,
-      metrica: { type: "enum", values: METRICAS_RANKING, optional: true, description: "Qué ordenar; sin él, operaciones (pedidos, reservas, citas, etc.)." },
+      metrica: { type: "enum", values: METRICAS_RANKING, optional: true, description: "Qué ordenar; sin él, operaciones (pedidos)." },
       vertical: { type: "enum", values: VERTICALES, optional: true, description: "Solo esa vertical; sin él, todas las que guardan esa métrica." },
       limite: { type: "integer", min: 1, max: 50, optional: true, description: "Cuántas organizaciones mostrar; sin él, 10." },
     },

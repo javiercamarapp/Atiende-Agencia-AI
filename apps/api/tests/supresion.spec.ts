@@ -4,8 +4,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { WhatsAppOutboundDispatcher, FakeWhatsAppGraphClient } from "@atiende/whatsapp-gateway";
 import type { MessagingOutboxItem, MessagingOutboxPort } from "@atiende/whatsapp-gateway";
-import { dispatchPendingEmailJobs } from "@atiende/domain-citas";
-import type { CitasRepository } from "@atiende/domain-citas";
+import { dispatchPendingEmailJobs } from "@atiende/domain-restaurantes";
+import type { RestaurantesRepository } from "@atiende/domain-restaurantes";
 import { AbortAwareFakeSession } from "../../../packages/db/tests/support/aborting-fake-session.ts";
 import {
   BAJA_CONFIRMADA_TEXTO,
@@ -136,7 +136,7 @@ describe("guard de supresion: FAIL-CLOSED y excepcion 42P01", () => {
 function puertoEnMemoria(payloads: unknown[]) {
   const filas = payloads.map((payload, i) => ({ id: `m${i}`, attempts: 0, payload, status: "processing" as string, errorClass: null as string | null }));
   const port: MessagingOutboxPort = {
-    label: "citas",
+    label: "restaurantes",
     claimBatch: async () => filas.map((f): MessagingOutboxItem => ({ id: f.id, attempts: f.attempts, payload: f.payload })),
     markSent: async (id) => {
       filas.find((f) => f.id === id)!.status = "sent";
@@ -214,7 +214,7 @@ describe("despacho de correo con la lista de supresion", () => {
       completeEmailOutboxJob: async (id: string, status: string, error: string | null) => {
         completados.push({ id, status, error });
       },
-    } as unknown as CitasRepository;
+    } as unknown as RestaurantesRepository;
     return { repo, completados };
   }
   const resend = { apiKey: "re_test", from: "Atiende <avisos@example.com>" };
@@ -283,7 +283,7 @@ describe("BAJA / STOP entrante", () => {
       },
     ]);
     const confirmar = vi.fn(async () => undefined);
-    const entrada = { telefono: "+52 55 1234 5678", texto: "BAJA", origen: "whatsapp.citas", organizationId: "00000000-0000-0000-0000-000000000001", confirmar };
+    const entrada = { telefono: "+52 55 1234 5678", texto: "BAJA", origen: "whatsapp.restaurantes", organizationId: "00000000-0000-0000-0000-000000000001", confirmar };
 
     const primera = await procesarMensajeBaja(session, entrada);
     const segunda = await procesarMensajeBaja(session, { ...entrada, telefono: "5512345678", texto: "stop" });
@@ -318,7 +318,7 @@ describe("BAJA / STOP entrante", () => {
       { match: /select 1/, respond: () => [] },
     ]);
     const confirmar = vi.fn(async () => undefined);
-    const r = await procesarMensajeBaja(session, { telefono: "+525512345678", texto: "BAJA", origen: "whatsapp.citas", organizationId: null, confirmar });
+    const r = await procesarMensajeBaja(session, { telefono: "+525512345678", texto: "BAJA", origen: "whatsapp.restaurantes", organizationId: null, confirmar });
     expect(r).toEqual({ manejada: false, resultado: "no_migrada" });
     expect(confirmar).not.toHaveBeenCalled();
     expect(warn).toHaveBeenCalledTimes(1);

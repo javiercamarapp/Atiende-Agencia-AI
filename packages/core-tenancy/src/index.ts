@@ -8,7 +8,7 @@ export type {
   TenantDbSession,
   TenancyEngine,
 } from "./types.ts";
-export { VERTICALS, isVertical, PLATFORM_ROLES } from "./types.ts";
+export { VERTICALS, VERTICALES_RETIRADAS, isVertical, PLATFORM_ROLES } from "./types.ts";
 
 export {
   TenancyError,

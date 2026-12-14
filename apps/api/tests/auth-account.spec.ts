@@ -5,7 +5,7 @@ import { generateInviteToken } from "@atiende/core-auth";
 import { InMemoryStaffSecurityRepository } from "@atiende/db";
 import type { InMemoryCoreRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
-import { buildLicitacionesTestContext, authedJson } from "./licitaciones-fixtures.ts";
+import { buildRestaurantesKpiTestContext, authedJson } from "./restaurantes-admin-kpis-fixtures.ts";
 import { TEST_ENV } from "./fixtures.ts";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -19,7 +19,7 @@ function json(body: unknown): RequestInit {
 }
 
 async function setup() {
-  const ctx = await buildLicitacionesTestContext(buildApp);
+  const ctx = await buildRestaurantesKpiTestContext(buildApp);
   const core = ctx.deps.coreRepo as InMemoryCoreRepository;
   const security = new InMemoryStaffSecurityRepository(core);
   const deps = { ...ctx.deps, staffSecurityRepo: security, env: { ...TEST_ENV, resend: { apiKey: pw("re"), from: "atiende <n@atiende.ai>" } } };
@@ -87,20 +87,20 @@ describe("password reset por correo", () => {
   it("solicitar responde el MISMO 200 exista o no el correo; solo el existente recibe correo con enlace", async () => {
     const { app, ctx } = await setup();
     const sent = captureResend();
-    const a = await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "licitaciones" }));
-    const b = await app.request("/auth/password-reset/solicitar", json({ email: "nadie@nada.mx", vertical: "licitaciones" }));
+    const a = await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "restaurantes" }));
+    const b = await app.request("/auth/password-reset/solicitar", json({ email: "nadie@nada.mx", vertical: "restaurantes" }));
     expect(a.status).toBe(200);
     expect(b.status).toBe(200);
     expect(await a.json()).toEqual(await b.json());
     expect(sent).toHaveLength(1);
     expect(sent[0]!.to).toEqual([ctx.staff.owner.email]);
-    expect(sent[0]!.text).toContain("/licitaciones/restablecer-contrasena?token=");
+    expect(sent[0]!.text).toContain("/restaurantes/restablecer-contrasena?token=");
   });
 
   it("flujo completo: enlace -> contrasena nueva -> login nuevo; el enlace es de un solo uso", async () => {
     const { app, ctx } = await setup();
     const sent = captureResend();
-    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "licitaciones" }));
+    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "restaurantes" }));
     const token = tokenFromEmail(sent[0]!.text);
     const ok = await app.request("/auth/password-reset/confirmar", json({ token, newPassword: "clave-restablecida-9" }));
     expect(ok.status).toBe(200);
@@ -121,7 +121,7 @@ describe("password reset por correo", () => {
     const { app, ctx, security } = await setup();
     security.available = false;
     const sent = captureResend();
-    const res = await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "licitaciones" }));
+    const res = await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "restaurantes" }));
     expect(res.status).toBe(200);
     expect(sent).toHaveLength(0);
     expect((await app.request("/auth/password-reset/confirmar", json({ token: "abc", newPassword: "clave-larga-123" }))).status).toBe(503);
@@ -135,16 +135,16 @@ describe("verificacion de correo", () => {
     // El fixture ya trae el correo verificado: se quita para probar el flujo real.
     const staff = await core.findStaffById(ctx.staff.admin.id);
     expect(staff?.emailVerifiedAt).not.toBeNull();
-    const already = await app.request("/auth/email-verification/enviar", authedJson(ctx.staff.admin.token, { vertical: "licitaciones" }));
+    const already = await app.request("/auth/email-verification/enviar", authedJson(ctx.staff.admin.token, { vertical: "restaurantes" }));
     expect(((await already.json()) as { alreadyVerified: boolean }).alreadyVerified).toBe(true);
     expect(sent).toHaveLength(0);
 
     core.addStaff({ id: "00000000-0000-0000-0000-00000000f001", email: "sin-verificar@empresa-de-prueba.mx", fullName: "Sin verificar", passwordHash: null, createdVia: "registro_autoservicio", emailVerifiedAt: null });
     const { signAccessToken } = await import("@atiende/core-auth");
-    const token = await signAccessToken({ sub: "00000000-0000-0000-0000-00000000f001", org_id: ctx.organizationId, vertical: "licitaciones", property_ids: null, email: "sin-verificar@empresa-de-prueba.mx" }, TEST_ENV.jwtSecret, 600);
-    const send = await app.request("/auth/email-verification/enviar", authedJson(token, { vertical: "licitaciones" }));
+    const token = await signAccessToken({ sub: "00000000-0000-0000-0000-00000000f001", org_id: ctx.organizationId, vertical: "restaurantes", property_ids: null, email: "sin-verificar@empresa-de-prueba.mx" }, TEST_ENV.jwtSecret, 600);
+    const send = await app.request("/auth/email-verification/enviar", authedJson(token, { vertical: "restaurantes" }));
     expect(((await send.json()) as { alreadyVerified: boolean }).alreadyVerified).toBe(false);
-    expect(sent[0]!.text).toContain("/licitaciones/verificar-correo?token=");
+    expect(sent[0]!.text).toContain("/restaurantes/verificar-correo?token=");
     const link = tokenFromEmail(sent[0]!.text);
     expect((await app.request("/auth/email-verification/confirmar", json({ token: link }))).status).toBe(200);
     expect((await core.findStaffById("00000000-0000-0000-0000-00000000f001"))?.emailVerifiedAt).not.toBeNull();
@@ -153,9 +153,9 @@ describe("verificacion de correo", () => {
 });
 
 describe("enlaces del correo por vertical (PL-21)", () => {
-  // La web monta /<vertical>/restablecer-contrasena y /<vertical>/verificar-correo en las 6 verticales: el
-  // enlace que arma la API debe apuntar a la ruta de la vertical que lo pidio, no a una fija.
-  const VERTICALES = ["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"] as const;
+  // La web monta /restaurantes/restablecer-contrasena y /restaurantes/verificar-correo: el enlace que arma
+  // la API debe apuntar a la ruta de la vertical que lo pidio, no a una fija.
+  const VERTICALES = ["restaurantes"] as const;
 
   it.each(VERTICALES)("%s: el correo de 'olvide mi contrasena' lleva a su ruta /restablecer-contrasena del dominio de la app", async (vertical) => {
     const { app, ctx } = await setup();
@@ -178,14 +178,20 @@ describe("enlaces del correo por vertical (PL-21)", () => {
     const enlace = new URL(sent[0]!.text.match(/https?:\/\/\S+/)![0]);
     expect(enlace.pathname).toBe(`/${vertical}/verificar-correo`);
   });
+  it.each(["hoteles", "rentas", "citas", "despachos", "licitaciones"])("%s (vertical retirada) -> 400 sin enviar correo", async (vertical) => {
+    const { app, ctx } = await setup();
+    const sent = captureResend();
+    expect((await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical }))).status).toBe(400);
+    expect(sent).toHaveLength(0);
+  });
 });
 
 describe("bordes y seguridad de los enlaces de un solo uso (L-02)", () => {
   it("pedir un segundo enlace de reset invalida el primero (un solo enlace vivo por cuenta)", async () => {
     const { app, ctx } = await setup();
     const sent = captureResend();
-    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "licitaciones" }));
-    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "licitaciones" }));
+    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "restaurantes" }));
+    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "restaurantes" }));
     const [primero, segundo] = [tokenFromEmail(sent[0]!.text), tokenFromEmail(sent[1]!.text)];
     expect((await app.request("/auth/password-reset/confirmar", json({ token: primero, newPassword: pw("a") }))).status).toBe(400);
     expect((await app.request("/auth/password-reset/confirmar", json({ token: segundo, newPassword: pw("b") }))).status).toBe(200);
@@ -194,7 +200,7 @@ describe("bordes y seguridad de los enlaces de un solo uso (L-02)", () => {
   it("el enlace de reset vence a la hora: con el reloj +61 min responde 400 y la contrasena no cambia", async () => {
     const { app, ctx, security } = await setup();
     const sent = captureResend();
-    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "licitaciones" }));
+    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "restaurantes" }));
     const token = tokenFromEmail(sent[0]!.text);
     const real = Date.now();
     security.now = () => real + 61 * 60_000;
@@ -206,18 +212,18 @@ describe("bordes y seguridad de los enlaces de un solo uso (L-02)", () => {
   it("el token de una cuenta solo cambia ESA cuenta (la contrasena de otra no se toca)", async () => {
     const { app, ctx } = await setup();
     const sent = captureResend();
-    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "licitaciones" }));
+    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "restaurantes" }));
     const token = tokenFromEmail(sent[0]!.text);
     const nueva = pw("duena");
     expect((await app.request("/auth/password-reset/confirmar", json({ token, newPassword: nueva }))).status).toBe(200);
-    expect((await app.request("/auth/login", json({ email: ctx.staff.analyst.email, password: ctx.staff.analyst.password }))).status).toBe(200);
+    expect((await app.request("/auth/login", json({ email: ctx.staff.staffSucursalA.email, password: ctx.staff.staffSucursalA.password }))).status).toBe(200);
     expect((await app.request("/auth/login", json({ email: ctx.staff.owner.email, password: nueva }))).status).toBe(200);
   });
 
   it("el token del correo de verificacion no sirve como token de reset ni al reves (tablas separadas)", async () => {
     const { app, ctx } = await setup();
     const sent = captureResend();
-    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "licitaciones" }));
+    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "restaurantes" }));
     const resetToken = tokenFromEmail(sent[0]!.text);
     expect((await app.request("/auth/email-verification/confirmar", json({ token: resetToken }))).status).toBe(400);
     // y el de reset sigue intacto tras el intento fallido
@@ -230,7 +236,7 @@ describe("bordes y seguridad de los enlaces de un solo uso (L-02)", () => {
     const login = await app.request("/auth/login", json({ email: ctx.staff.owner.email, password: ctx.staff.owner.password }));
     const { refreshToken } = (await login.json()) as { refreshToken: string };
     await new Promise((r) => setTimeout(r, 1100)); // el JWT usa segundos
-    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "licitaciones" }));
+    await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical: "restaurantes" }));
     await app.request("/auth/password-reset/confirmar", json({ token: tokenFromEmail(sent[0]!.text), newPassword: pw("nueva") }));
     expect((await app.request("/auth/refresh", json({ refreshToken }))).status).toBe(401);
   });
@@ -240,8 +246,8 @@ describe("bordes y seguridad de los enlaces de un solo uso (L-02)", () => {
     const sent = captureResend();
     core.addStaff({ id: "00000000-0000-0000-0000-00000000f002", email: "venc@empresa-de-prueba.mx", fullName: "V", passwordHash: null, createdVia: "registro_autoservicio", emailVerifiedAt: null });
     const { signAccessToken } = await import("@atiende/core-auth");
-    const token = await signAccessToken({ sub: "00000000-0000-0000-0000-00000000f002", org_id: ctx.organizationId, vertical: "licitaciones", property_ids: null, email: "venc@empresa-de-prueba.mx" }, TEST_ENV.jwtSecret, 600);
-    await app.request("/auth/email-verification/enviar", authedJson(token, { vertical: "licitaciones" }));
+    const token = await signAccessToken({ sub: "00000000-0000-0000-0000-00000000f002", org_id: ctx.organizationId, vertical: "restaurantes", property_ids: null, email: "venc@empresa-de-prueba.mx" }, TEST_ENV.jwtSecret, 600);
+    await app.request("/auth/email-verification/enviar", authedJson(token, { vertical: "restaurantes" }));
     const link = tokenFromEmail(sent[0]!.text);
     const real = Date.now();
     security.now = () => real + 25 * 3_600_000;
@@ -253,14 +259,14 @@ describe("bordes y seguridad de los enlaces de un solo uso (L-02)", () => {
     const { ctx, core, security } = await setup();
     core.addStaff({ id: "00000000-0000-0000-0000-00000000f003", email: "honesto@empresa-de-prueba.mx", fullName: "H", passwordHash: null, createdVia: "registro_autoservicio", emailVerifiedAt: null });
     const { signAccessToken } = await import("@atiende/core-auth");
-    const token = await signAccessToken({ sub: "00000000-0000-0000-0000-00000000f003", org_id: ctx.organizationId, vertical: "licitaciones", property_ids: null, email: "honesto@empresa-de-prueba.mx" }, TEST_ENV.jwtSecret, 600);
+    const token = await signAccessToken({ sub: "00000000-0000-0000-0000-00000000f003", org_id: ctx.organizationId, vertical: "restaurantes", property_ids: null, email: "honesto@empresa-de-prueba.mx" }, TEST_ENV.jwtSecret, 600);
     const conResend = buildApp({ ...ctx.deps, staffSecurityRepo: security, env: { ...TEST_ENV, resend: { apiKey: pw("re"), from: "atiende <n@atiende.ai>" } } });
     captureResend();
-    expect(((await (await conResend.request("/auth/email-verification/enviar", authedJson(token, { vertical: "licitaciones" }))).json()) as { sent: boolean }).sent).toBe(true);
+    expect(((await (await conResend.request("/auth/email-verification/enviar", authedJson(token, { vertical: "restaurantes" }))).json()) as { sent: boolean }).sent).toBe(true);
     vi.stubGlobal("fetch", async () => new Response("{}", { status: 422 }));
-    expect(((await (await conResend.request("/auth/email-verification/enviar", authedJson(token, { vertical: "licitaciones" }))).json()) as { sent: boolean }).sent).toBe(false);
+    expect(((await (await conResend.request("/auth/email-verification/enviar", authedJson(token, { vertical: "restaurantes" }))).json()) as { sent: boolean }).sent).toBe(false);
     const sinResend = buildApp({ ...ctx.deps, staffSecurityRepo: security, env: { ...TEST_ENV, resend: { apiKey: null, from: "x" } } });
-    expect(((await (await sinResend.request("/auth/email-verification/enviar", authedJson(token, { vertical: "licitaciones" }))).json()) as { sent: boolean }).sent).toBe(false);
+    expect(((await (await sinResend.request("/auth/email-verification/enviar", authedJson(token, { vertical: "restaurantes" }))).json()) as { sent: boolean }).sent).toBe(false);
   });
 });
 
@@ -270,18 +276,18 @@ describe("POST /auth/email-verification/reenviar (publico, onboarding P0)", () =
     const sent = captureResend();
     const staff = { id: "00000000-0000-0000-0000-00000000f0a1" };
     core.addStaff({ id: staff.id, email: "nueva@registro.mx", fullName: "Nueva", passwordHash: null, createdVia: "registro_autoservicio", emailVerifiedAt: null });
-    const r = await app.request("/auth/email-verification/reenviar", json({ email: "Nueva@Registro.mx", vertical: "rentas" }));
+    const r = await app.request("/auth/email-verification/reenviar", json({ email: "Nueva@Registro.mx", vertical: "restaurantes" }));
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ ok: true });
     expect(sent).toHaveLength(1);
     expect(sent[0]!.to).toEqual(["nueva@registro.mx"]);
-    expect(sent[0]!.text).toContain("/rentas/verificar-correo?token=");
+    expect(sent[0]!.text).toContain("/restaurantes/verificar-correo?token=");
     expect((await app.request("/auth/email-verification/confirmar", json({ token: tokenFromEmail(sent[0]!.text) }))).status).toBe(200);
     expect((await core.findStaffById(staff.id))?.emailVerifiedAt).toBeTruthy();
 
     // Ya verificada o inexistente: mismo 200 y ningun correo.
     for (const email of ["nueva@registro.mx", "nadie@registro.mx"]) {
-      const g = await app.request("/auth/email-verification/reenviar", json({ email, vertical: "rentas" }));
+      const g = await app.request("/auth/email-verification/reenviar", json({ email, vertical: "restaurantes" }));
       expect(g.status).toBe(200);
       expect(await g.json()).toEqual({ ok: true });
     }
@@ -292,9 +298,9 @@ describe("POST /auth/email-verification/reenviar (publico, onboarding P0)", () =
   it("validacion y tope por correo (3 por ventana)", async () => {
     const { app } = await setup();
     captureResend();
-    expect((await app.request("/auth/email-verification/reenviar", json({ email: "no-es-correo", vertical: "rentas" }))).status).toBe(400);
+    expect((await app.request("/auth/email-verification/reenviar", json({ email: "no-es-correo", vertical: "restaurantes" }))).status).toBe(400);
     expect((await app.request("/auth/email-verification/reenviar", json({ email: "a@b.mx", vertical: "otra" }))).status).toBe(400);
-    for (let i = 0; i < 3; i++) expect((await app.request("/auth/email-verification/reenviar", json({ email: "a@b.mx", vertical: "rentas" }))).status).toBe(200);
-    expect((await app.request("/auth/email-verification/reenviar", json({ email: "a@b.mx", vertical: "rentas" }))).status).toBe(429);
+    for (let i = 0; i < 3; i++) expect((await app.request("/auth/email-verification/reenviar", json({ email: "a@b.mx", vertical: "restaurantes" }))).status).toBe(200);
+    expect((await app.request("/auth/email-verification/reenviar", json({ email: "a@b.mx", vertical: "restaurantes" }))).status).toBe(429);
   });
 });

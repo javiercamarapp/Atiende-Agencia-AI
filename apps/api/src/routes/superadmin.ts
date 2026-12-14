@@ -56,7 +56,7 @@ const superadminAdminAccessRateLimiter = new InMemoryRateLimiter({ capacity: 30,
 // criterio "fail-closed, sin matching laxo de más" que el resto del guard.
 const IMPERSONACION_TERMINAR_PATH_RE = /^\/superadmin\/impersonacion\/sesiones\/[^/]+\/terminar$/;
 
-const VERTICALES_VALIDAS = new Set(["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"]);
+const VERTICALES_VALIDAS = new Set(["restaurantes"]);
 const ESTADOS_VALIDOS = new Set(["nuevo", "contactado", "demo", "propuesta", "negociacion", "ganado", "perdido", "descartado"]);
 
 function serializeProspecto(p: ProspectoRow) {

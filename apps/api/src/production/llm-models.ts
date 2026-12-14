@@ -303,10 +303,7 @@ export type ActividadLlm =
   | "resumen_diario"
   | "tareas_cortas"
   | "transcripcion_audio"
-  | "extraccion_documentos"
   | "extraccion_menu"
-  | "borradores"
-  | "conciliacion"
   | "demo_publica";
 
 export type ModalidadLlm = "texto" | "texto_herramientas" | "audio" | "imagen_pdf";
@@ -322,11 +319,11 @@ export interface ActividadLlmConfig {
 const ruta = (...models: LlmRungConfig[]): LlmRouteConfig => ({ models, routing: { allowFallbacks: true } });
 
 export const ACTIVIDADES_LLM: Readonly<Record<ActividadLlm, ActividadLlmConfig>> = {
-  whatsapp_agente: { descripcion: "Agente de WhatsApp (pedidos, reservas, citas): conversacion con herramientas", modalidad: "texto_herramientas", decision: "dueno", route: ruta(LUNA_LOW, HAIKU_55) },
+  whatsapp_agente: { descripcion: "Agente de WhatsApp (pedidos): conversacion con herramientas", modalidad: "texto_herramientas", decision: "dueno", route: ruta(LUNA_LOW, HAIKU_55) },
   whatsapp_agente_escalado: { descripcion: "Agente de WhatsApp tras una falla de herramienta (escalado)", modalidad: "texto_herramientas", decision: "dueno", route: ruta(LUNA_LOW, HAIKU_55) },
   // Bake-off 6-nov (30 preguntas del arnes del Copiloto, 6 verticales): Luna 76.7 % a US$0.00019/pregunta, Gemini 3.5 Flash-Lite 83.3 % (p95 2.4 s),
   // Haiku 5.5 70 %; DeepSeek V4.1 Flash 73.3 % con p95 9 s y DeepSeek V4 Pro 62.1 % con 7 cifras inventadas a 13x el costo de Luna.
-  datos_preguntas: { descripcion: "Preguntale a tus datos (6 verticales): elegir consulta del catalogo y narrar cifras", modalidad: "texto_herramientas", decision: "medicion", route: ruta(LUNA_LOW, FLASH_LITE_35, HAIKU_55) },
+  datos_preguntas: { descripcion: "Preguntale a tus datos: elegir consulta del catalogo y narrar cifras", modalidad: "texto_herramientas", decision: "medicion", route: ruta(LUNA_LOW, FLASH_LITE_35, HAIKU_55) },
   // El reintento usa OTRO modelo que el primario (Luna): el mas exacto del bake-off. DeepSeek V4 Pro salio el peor (62 %, 7 cifras inventadas).
   datos_reintento_cifras: { descripcion: "Reintento unico cuando la guardia de cifras rechaza la narrativa", modalidad: "texto_herramientas", decision: "medicion", route: ruta({ ...FLASH_LITE_35, minMaxTokens: 3000 }, { ...HAIKU_55, minMaxTokens: 3000 }) },
   // Antes Sonnet 5.5 -> DeepSeek V4 Pro (premium y el peor en cifras). Mismo motor que el chat de datos: misma ruta medida, con mas piso de tokens.
@@ -339,12 +336,9 @@ export const ACTIVIDADES_LLM: Readonly<Record<ActividadLlm, ActividadLlmConfig>>
   // Bake-off 6-nov (10 notas sinteticas es-MX en m4a): Gemini 3.1 Flash-Lite WER 7.1 % (mediana 0), Gemini 3.5 Flash-Lite 10.0 %, ambos ~US$0.00017
   // por nota y p50 ~1.8-2.0 s; MiMo V2.6 Flash (DeepInfra) rechaza `input_audio` (422). Antes: Gemini 2.5 Flash-Lite, que NO tiene endpoint ZDR.
   transcripcion_audio: { descripcion: "Notas de voz de WhatsApp a texto", modalidad: "audio", decision: "medicion", route: ruta({ ...FLASH_LITE_31, minMaxTokens: 800 }, FLASH_LITE_35) },
-  extraccion_documentos: { descripcion: "Extraccion de requisitos de bases de licitacion (texto extraido por pagina)", modalidad: "texto", decision: "precio", route: ruta(LUNA_LOW, DEEPSEEK_FLASH) },
   // Sin bake-off propio (decision "precio"): los dos modelos baratos con ZDR que aceptan imagen y PDF (`MODELOS_CON_IMAGEN_PDF`); salida
   // estructurada (json_schema) y piso de tokens alto porque un menu de 150 productos rebasa los 4 mil tokens de salida.
   extraccion_menu: { descripcion: "Alta de restaurante: menu en PDF o foto a borrador de productos y precios (lo revisa el dueño)", modalidad: "imagen_pdf", decision: "precio", route: ruta({ ...FLASH_LITE_35, minMaxTokens: 12000 }, { ...GEMINI_38_FLASH, minMaxTokens: 12000 }) },
-  borradores: { descripcion: "Borradores (preguntas de junta, propuesta tecnica, mensajes de rentas)", modalidad: "texto_herramientas", decision: "precio", route: ruta(LUNA_LOW, HAIKU_55) },
-  conciliacion: { descripcion: "Conciliacion bancaria de despachos: sugerir coincidencias", modalidad: "texto_herramientas", decision: "precio", route: ruta(LUNA_LOW, HAIKU_55) },
   demo_publica: { descripcion: "Demo publica del sitio (chat sin herramientas)", modalidad: "texto", decision: "precio", route: ruta(LUNA_LOW, HAIKU_55) },
 };
 
@@ -367,11 +361,6 @@ export const ACTIVIDAD_POR_ROL: Readonly<Record<string, ActividadLlm>> = {
   [COMPACTACION_HISTORIAL_ROLE]: "tareas_cortas",
   [RESTAURANTES_TRANSCRIPCION_ROLE]: "transcripcion_audio",
   [RESTAURANTES_EXTRACCION_MENU_ROLE]: "extraccion_menu",
-  "licitaciones:requirement_extractor": "extraccion_documentos",
-  "licitaciones:junta_question_agent": "borradores",
-  "licitaciones:proposal_draft_agent": "borradores",
-  "rentas:mensajeria_agent": "borradores",
-  "despachos:conciliacion_llm_agent": "conciliacion",
   "plataforma:demo_publica": "demo_publica",
 };
 

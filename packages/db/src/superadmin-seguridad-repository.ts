@@ -461,7 +461,7 @@ const ACTION_TTL_MS = 10 * 60_000;
 /** Doble control: una segunda persona necesita tiempo para revisar (0038). */
 const DOUBLE_CONTROL_TTL_MS = 60 * 60_000;
 const SLUG_RE = /^[a-z0-9]([a-z0-9-]{0,98}[a-z0-9])?$/u;
-const VERTICALES = new Set(["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"]);
+const VERTICALES = new Set(["restaurantes"]);
 
 interface InMemoryClock {
   readonly now?: () => number;

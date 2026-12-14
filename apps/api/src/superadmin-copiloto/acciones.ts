@@ -176,7 +176,7 @@ function aclaracion(message: string): DataChatToolResult {
 // ------------------------------------------------------------------------------------------------------------------------------
 // La herramienta
 // ------------------------------------------------------------------------------------------------------------------------------
-const COLAS = ["citas", "hoteles", "restaurantes", "despachos", "rentas", "licitaciones"] as const;
+const COLAS = ["restaurantes"] as const;
 
 /** Catalogo cerrado. Solo el superadmin completo la ve (el rol `finanzas` es de solo lectura y nunca la recibe). Nunca ejecuta: crea la propuesta. */
 export function crearHerramientaProponerAccion(scope: PlatformScope, dep: DependenciasAcciones): DataChatTool {

@@ -22,7 +22,6 @@ import type {
   ContratoVersionRow,
   CronHeartbeatRow,
   InfraCostRow,
-  LicitacionesFuenteRunRow,
   LlmPlatformBudgetRow,
   LlmUsageByOrganizationRow,
   LlmUsageByOrgRoleMonthRow,
@@ -64,7 +63,7 @@ export interface OperacionOrganizacionRow {
   readonly organizationId: string;
   readonly vertical: string;
   readonly operaciones: number | null;
-  /** MXN; solo restaurantes (pedidos) y hoteles (reservas). */
+  /** MXN; ventas de los pedidos de restaurantes. */
   readonly ingresos: number | null;
   readonly escalaciones: number | null;
   readonly abiertos: number | null;
@@ -94,7 +93,6 @@ export interface FuentesPlataforma {
   heartbeats(): Promise<Fuente<readonly CronHeartbeatRow[]>>;
   colas(): Promise<Fuente<readonly OutboxQueueHealthRow[]>>;
   colasMuertos(limite: number): Promise<Fuente<readonly OutboxDeadMessageRow[]>>;
-  fuentesLicitaciones(): Promise<Fuente<readonly LicitacionesFuenteRunRow[]>>;
   denegaciones(limite: number): Promise<Fuente<readonly AuthzAuditLogRow[]>>;
   eventosSeguridad(limite: number): Promise<Fuente<readonly SecurityEventRow[]>>;
   planes(): Promise<Fuente<readonly PlanRow[]>>;
@@ -202,7 +200,6 @@ export function fuentesDeProduccion(deps: AppDeps, db: TenantDbSession, callerId
     heartbeats: () => propio(() => deps.saludRepo.listCronHeartbeatsForSuperadmin(callerId)),
     colas: () => propio(() => deps.saludRepo.getOutboxHealthForSuperadmin(callerId)),
     colasMuertos: (limite) => propio(() => deps.accionesRepo.listOutboxMensajesMuertosForSuperadmin(callerId, limite)),
-    fuentesLicitaciones: () => propio(() => deps.saludRepo.listLicitacionesFuenteRunsForSuperadmin(callerId)),
     denegaciones: (limite) =>
       enSesion(async () => {
         const r = await deps.authzAuditRepo(db).list(callerId, limite, 0);

@@ -17,11 +17,6 @@ import type { datos } from "./datos.ts";
 import type { nav } from "./nav.ts";
 import type { notif } from "./notif.ts";
 import type { ModulosRestaurantes } from "./restaurantes/index.ts";
-import type { ModulosRentas } from "./rentas/index.ts";
-import type { ModulosLicitaciones } from "./licitaciones/index.ts";
-import type { ModulosDespachos } from "./despachos/index.ts";
-import type { ModulosHoteles } from "./hoteles/index.ts";
-import type { ModulosCitas } from "./citas/index.ts";
 import type { ModulosSuperadmin } from "./superadmin/index.ts";
 import type { resumen } from "./resumen.ts";
 import type { rol } from "./rol.ts";
@@ -43,12 +38,7 @@ export const MODULOS = {} as const;
  */
 interface ModulosDeArea
   extends ModulosRestaurantes,
-    ModulosSuperadmin,
-    ModulosCitas,
-    ModulosHoteles,
-    ModulosDespachos,
-    ModulosLicitaciones,
-    ModulosRentas {
+    ModulosSuperadmin {
   readonly comun: typeof comun;
   readonly nav: typeof nav;
   readonly shell: typeof shell;

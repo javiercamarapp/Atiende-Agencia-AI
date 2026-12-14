@@ -6,7 +6,7 @@ import { CONFIG, VERTICALES_EVAL, mundoRepeticion, type VerticalEval } from "../
 import { cargarFuente, leerCongelado } from "../../../../scripts/eval-copiloto/congelado.ts";
 import { guionOro } from "../../../../scripts/eval-copiloto/ejecutar.ts";
 
-const PREFIJO: Record<VerticalEval, string> = { restaurantes: "RES", hoteles: "HOT", rentas: "REN", despachos: "DES", licitaciones: "LIC", citas: "CIT" };
+const PREFIJO: Record<VerticalEval, string> = { restaurantes: "RES" };
 
 describe.each(VERTICALES_EVAL)("casos congelados de %s", (v) => {
   const congelado = leerCongelado(v);

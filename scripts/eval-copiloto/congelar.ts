@@ -1,7 +1,7 @@
 // COMANDO del congelador (funciones en congelado.ts). Siempre contra la base efimera ya sembrada:
 //   scripts/eval-copiloto/run.sh npx vite-node scripts/eval-copiloto/congelar.ts            # reescribe datos/*.congelado.json
 //   scripts/eval-copiloto/run.sh npx vite-node scripts/eval-copiloto/congelar.ts -- --check # falla si algo cambio (drift)
-//   ... -- --vertical=citas                                                                  # solo una vertical
+//   ... -- --vertical=restaurantes                                                                # solo una vertical
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { abrirMotor, VERTICALES_EVAL } from "./mundos.ts";

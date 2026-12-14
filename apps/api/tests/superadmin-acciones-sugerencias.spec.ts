@@ -8,10 +8,10 @@ const AHORA = new Date("2026-09-19T12:00:00.000Z");
 
 function mensajeMuerto(overrides: Partial<OutboxDeadMessageRow> = {}): OutboxDeadMessageRow {
   return {
-    queueName: "hoteles",
+    queueName: "restaurantes",
     id: "00000000-0000-0000-0000-000000000001",
     organizationId: "00000000-0000-0000-0000-000000000002",
-    organizationName: "Hotel Demo",
+    organizationName: "Taqueria Demo",
     channel: "whatsapp",
     eventType: "confirmacion",
     error: "permanent_failure",
@@ -31,9 +31,9 @@ describe("calcularSugerencias", () => {
     expect(sugerencias).toHaveLength(1);
     expect(sugerencias[0]).toMatchObject({
       tipoAccion: "reencolar_mensaje_muerto",
-      payloadSugerido: { queue: "hoteles", mensajeId: m.id },
+      payloadSugerido: { queue: "restaurantes", mensajeId: m.id },
     });
-    expect(sugerencias[0]?.titulo).toContain("1 mensaje muerto en hoteles");
+    expect(sugerencias[0]?.titulo).toContain("1 mensaje muerto en restaurantes");
   });
 
   it("3 mensajes muertos en la MISMA cola -> 3 sugerencias, cada título menciona el total agregado", () => {
@@ -41,17 +41,11 @@ describe("calcularSugerencias", () => {
     const sugerencias = calcularSugerencias({ mensajesMuertos: mensajes, prospectosNecesitanSeguimiento: [], ahora: AHORA });
     expect(sugerencias).toHaveLength(3);
     for (const s of sugerencias) {
-      expect(s.titulo).toBe("3 mensajes muertos en hoteles: revisar y reencolar");
+      expect(s.titulo).toBe("3 mensajes muertos en restaurantes: revisar y reencolar");
     }
     // Cada sugerencia sigue apuntando a SU mensaje concreto (un intent de un
     // clic exige un mensaje puntual, nunca un lote).
     expect(new Set(sugerencias.map((s) => s.payloadSugerido.mensajeId)).size).toBe(3);
-  });
-
-  it("mensajes muertos en colas distintas -> cada una cuenta por separado", () => {
-    const mensajes = [mensajeMuerto({ queueName: "hoteles", id: "a" }), mensajeMuerto({ queueName: "citas", id: "b" })];
-    const sugerencias = calcularSugerencias({ mensajesMuertos: mensajes, prospectosNecesitanSeguimiento: [], ahora: AHORA });
-    expect(sugerencias.map((s) => s.titulo).sort()).toEqual(["1 mensaje muerto en citas: revisar y reencolar", "1 mensaje muerto en hoteles: revisar y reencolar"]);
   });
 
   it("un prospecto sin movimiento -> una sugerencia de cerrar_prospecto con los días calculados", () => {

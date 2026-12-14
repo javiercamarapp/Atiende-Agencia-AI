@@ -1,37 +1,14 @@
 // buildProductionLlmGateway — construye el `LlmGateway` REAL (packages/agent-core)
-// compartido por las 5 escaleras de producción que hoy lo necesitan:
-//   - restaurantesTurnHandler / hotelesTurnHandler / citasTurnHandler (agentes de
-//     WhatsApp con tool-calling real, ver domain-{restaurantes,hoteles,citas}/src/
-//     whatsapp/llm-turn-handler.ts).
-//   - LlmRequirementExtractor (extracción de requisitos de licitación vía
-//     tool-calling, ver domain-licitaciones/src/llm-requirement-extractor.ts),
-//     invocado desde la ruta POST .../requirements/extract (technicalProposal.ts).
-//   - GeneradorBorradorIA (borrador de mensajería de rentas respaldado por
-//     IA, ver domain-rentas/src/agentes/generadorBorradorIA.ts).
-//   - TechnicalProposalDraftAgent (Fase 9 -- asistente de redacción/revisión
-//     de texto de propuesta técnica de licitaciones con guardrails
-//     anticorrupción/no-cifras-económicas/no-decisión-de-negocio y
-//     aprobación humana obligatoria, ver domain-licitaciones/src/
-//     technical-proposal-draft-agent.ts).
-//   - sugerirMatchesLLM (Fase 11 -- nivel 4 de conciliación bancaria de despachos:
-//     propone un match candidato sobre lo que niveles 1-3 deterministas no
-//     resolvieron, SIEMPRE con aprobación humana obligatoria antes de aplicarse,
-//     ver domain-despachos/src/conciliacion/llm-matching-agent.ts).
-//
-// Hasta el cambio original de este módulo, ninguna de las escaleras tenía proveedores registrados —
-// ese era el bloqueante real para "listo a producción, solo pegar API keys" que
-// dejó pendiente `production/deps.ts` (turnHandler/hotelesTurnHandler/
-// citasTurnHandler marcados `notProductionReady`) y `technicalProposal.ts`
-// (LlmRequirementExtractor probado pero sin escalera real, ver su comentario de
-// cabecera).
+// compartido por los consumidores de producción (agente de WhatsApp de restaurantes con
+// tool-calling real, Copiloto/data-chat, transcripción y extracción de menú).
 //
 // FAIL-CLOSED explícito, mismo principio que `notProductionReady` (../not-ready.ts):
 // este módulo NUNCA finge un gateway funcional sin proveedores reales detrás. Se
 // construye SOLO SI hay OPENROUTER_API_KEY (proveedor PRIMARIO y ÚNICO por defecto; basta la
 // llave, los modelos por rol salen de `./llm-models.ts`) o, como legado, OPENAI_API_KEY +
 // OPENAI_MODEL cuando NO hay llave de OpenRouter. Si ninguno está configurado, devuelve
-// `undefined` — el llamador (`production/deps.ts`, `technicalProposal.ts`) decide el fallback
-// explícito (`notProductionReady` / solo `RuleBasedExtractor`), nunca este módulo. El proveedor
+// `undefined` — el llamador (`production/deps.ts`) decide el fallback
+// explícito (`notProductionReady`), nunca este módulo. El proveedor
 // directo de Anthropic se RETIRÓ (ignoraba tools): los modelos Anthropic pasan por OpenRouter.
 //
 // ESCALERA POR ROL: cada rol tiene su lista ordenada de modelos (`resolveRoleRoute`); cada modelo
@@ -69,57 +46,6 @@ export const RESTAURANTES_WHATSAPP_AGENT_ESCALATED_ROLE = "restaurantes:whatsapp
  *  cada vertical que enchufe su catalogo registra el suyo (docs/DATA-CHAT.md). Sin *_escalated: un turno
  *  del chat es una conversacion corta con tope de rondas propio. */
 export const RESTAURANTES_DATA_CHAT_ROLE = "restaurantes:data_chat";
-/** "Chatea con tus datos" de hoteles y de rentas (ver apps/api/src/data-chat/vertical-routes.ts): un rol por
- *  vertical, apagable y con su propio registro de uso. */
-export const HOTELES_DATA_CHAT_ROLE = "hoteles:data_chat";
-export const RENTAS_DATA_CHAT_ROLE = "rentas:data_chat";
-/** "Chatea con tus datos" de despachos y licitaciones (mismo motor y mismo tope mensual por organizacion). */
-export const DESPACHOS_DATA_CHAT_ROLE = "despachos:data_chat";
-export const LICITACIONES_DATA_CHAT_ROLE = "licitaciones:data_chat";
-/** "Chatea con tus datos" de citas (C-10; mismo motor, mismo tope mensual por organizacion, rol propio apagable). */
-export const CITAS_DATA_CHAT_ROLE = "citas:data_chat";
-export const HOTELES_WHATSAPP_AGENT_ROLE = "hoteles:whatsapp_agent";
-export const HOTELES_WHATSAPP_AGENT_ESCALATED_ROLE = "hoteles:whatsapp_agent_escalated";
-export const CITAS_WHATSAPP_AGENT_ROLE = "citas:whatsapp_agent";
-export const CITAS_WHATSAPP_AGENT_ESCALATED_ROLE = "citas:whatsapp_agent_escalated";
-/** Debe coincidir EXACTO con el default de `LlmRequirementExtractorOptions.role`
- *  (`DEFAULT_ROLE` en domain-licitaciones/src/llm-requirement-extractor.ts) —
- *  nunca se inventa un nombre nuevo aquí. */
-export const LICITACIONES_REQUIREMENT_EXTRACTOR_ROLE = "licitaciones:requirement_extractor";
-/** Fase 7 -- borrador de mensajería al huésped respaldado por IA (ver
- *  @atiende/domain-rentas::agentes/generadorBorradorIA.ts::GeneradorBorradorIAOptions.role).
- *  Sin rol *_escalated propio a propósito: a diferencia del loop de varios turnos de
- *  un agente de WhatsApp, un borrador es UNA sola invocación (nunca hay "turno
- *  siguiente" dentro de la misma llamada) -- la escalera de fallback entre
- *  proveedores del propio gateway ya cubre el caso de que el primer proveedor falle. */
-export const RENTAS_MENSAJERIA_AGENT_ROLE = "rentas:mensajeria_agent";
-/** Fase 9 -- asistente de redacción/revisión de texto de propuesta técnica de
- *  licitaciones, respaldado por IA con guardrails anticorrupción/no-cifras-
- *  económicas/no-decisión-de-negocio hardcoded y aprobación humana obligatoria
- *  (ver @atiende/domain-licitaciones::technical-proposal-draft-agent.ts::
- *  DEFAULT_TECHNICAL_PROPOSAL_DRAFT_AGENT_ROLE, que este nombre DEBE
- *  coincidir exacto -- mismo criterio que LICITACIONES_REQUIREMENT_EXTRACTOR_ROLE
- *  arriba). Sin rol *_escalated propio, mismo argumento que
- *  RENTAS_MENSAJERIA_AGENT_ROLE: una redacción/revisión es UNA sola
- *  invocación, nunca un loop de varios turnos -- la escalera de fallback
- *  entre proveedores del propio gateway ya cubre que el primer proveedor
- *  falle. */
-export const LICITACIONES_PROPOSAL_DRAFT_AGENT_ROLE = "licitaciones:proposal_draft_agent";
-/** Fase 11 -- nivel 4 (LLM) de conciliación bancaria de despachos: propone un match
- *  candidato sobre los movimientos que niveles 1-3 (deterministas) no pudieron
- *  resolver, SIEMPRE pendiente de aprobación humana (ver
- *  @atiende/domain-despachos::conciliacion/llm-matching-agent.ts::
- *  DEFAULT_DESPACHOS_CONCILIACION_LLM_ROLE, que este nombre DEBE coincidir exacto --
- *  mismo criterio que LICITACIONES_REQUIREMENT_EXTRACTOR_ROLE/
- *  LICITACIONES_PROPOSAL_DRAFT_AGENT_ROLE arriba). Sin rol *_escalated propio, mismo
- *  argumento que RENTAS_MENSAJERIA_AGENT_ROLE: una sugerencia de match es UNA sola
- *  invocación por movimiento, nunca un loop de varios turnos. */
-export const DESPACHOS_CONCILIACION_LLM_ROLE = "despachos:conciliacion_llm_agent";
-/** L-04 -- borradores de preguntas para la junta de aclaraciones de licitaciones (ver
- *  @atiende/domain-licitaciones::junta-question-draft-agent.ts::DEFAULT_JUNTA_QUESTION_AGENT_ROLE,
- *  que este nombre DEBE coincidir exacto). Sin rol *_escalated propio, mismo argumento que
- *  LICITACIONES_PROPOSAL_DRAFT_AGENT_ROLE: una sola invocacion por solicitud. */
-export const LICITACIONES_JUNTA_QUESTION_AGENT_ROLE = "licitaciones:junta_question_agent";
 
 export const ALL_PRODUCTION_ROLES: readonly string[] = [
   RESTAURANTES_WHATSAPP_AGENT_ROLE,
@@ -129,20 +55,6 @@ export const ALL_PRODUCTION_ROLES: readonly string[] = [
   RESTAURANTES_TRANSCRIPCION_ROLE,
   // Alta autoservicio: extraccion del menu (PDF/foto) a borrador (llamador: routes/verticals/restaurantes/admin-menu-importar.ts).
   RESTAURANTES_EXTRACCION_MENU_ROLE,
-  HOTELES_DATA_CHAT_ROLE,
-  RENTAS_DATA_CHAT_ROLE,
-  DESPACHOS_DATA_CHAT_ROLE,
-  LICITACIONES_DATA_CHAT_ROLE,
-  CITAS_DATA_CHAT_ROLE,
-  HOTELES_WHATSAPP_AGENT_ROLE,
-  HOTELES_WHATSAPP_AGENT_ESCALATED_ROLE,
-  CITAS_WHATSAPP_AGENT_ROLE,
-  CITAS_WHATSAPP_AGENT_ESCALATED_ROLE,
-  LICITACIONES_REQUIREMENT_EXTRACTOR_ROLE,
-  RENTAS_MENSAJERIA_AGENT_ROLE,
-  LICITACIONES_PROPOSAL_DRAFT_AGENT_ROLE,
-  DESPACHOS_CONCILIACION_LLM_ROLE,
-  LICITACIONES_JUNTA_QUESTION_AGENT_ROLE,
   // CHAT-14: reporte PDF del Copiloto (analista y redactor, por tipo: financiero/general). Cada uno es apagable.
   REPORTE_ANALISIS_FINANCIERO_ROLE,
   REPORTE_ANALISIS_GENERAL_ROLE,
@@ -163,9 +75,8 @@ export const DATA_CHAT_RETRY_ROLES: readonly string[] = ALL_PRODUCTION_ROLES.fil
 
 /** Topes conservadores de defensa en profundidad, no una promesa de costo real
  *  (ver nota de `defaultCostEstimator` en gateway.ts: sobre-reservar es seguro,
- *  sub-reservar no) — $2 por corrida (un turno de WhatsApp o una página de
- *  extracción de requisitos) y $50/día compartidos entre las 3 verticales que
- *  usan el mismo tenant/organización. Un operador con tráfico real más alto
+ *  sub-reservar no) — $2 por corrida (un turno de WhatsApp) y $50/día por
+ *  tenant/organización. Un operador con tráfico real más alto
  *  ajusta estos números; no son un límite técnico del gateway. */
 export const DEFAULT_LLM_GATEWAY_BUDGET_LIMITS: GatewayBudgetLimits = {
   maxRunUsd: 2,
@@ -266,8 +177,7 @@ export function buildAgentModelAlternatives(env: ApiEnv, role: string, models: L
 }
 
 /**
- * Devuelve el `LlmGateway` real con las 8 escaleras (3 pares default/escalated de
- * WhatsApp + 1 de licitaciones + 1 de mensajería de rentas) registradas contra la
+ * Devuelve el `LlmGateway` real con una escalera por rol de `ALL_PRODUCTION_ROLES` registrada contra la
  * MISMA lista de proveedores configurados, o `undefined` si NINGÚN proveedor tiene
  * API key + modelo configurados — fail-closed explícito, nunca un gateway que finge
  * funcionar sin credenciales reales detrás.
@@ -275,8 +185,7 @@ export function buildAgentModelAlternatives(env: ApiEnv, role: string, models: L
  * `engine` alimenta el registro de uso (control de gasto de API de LLM) + el
  * tope MENSUAL persistente (`ProductionLlmUsageRecorder`/
  * `ProductionOrgMonthlyBudgetStore`, ver `./llm-usage-gateway-adapters.ts`) —
- * ambos abren su propia sesión de sistema por llamada, MISMO patrón que
- * `hotelesFraudeAuditSink`/`despachosAuditSink` en `./deps.ts`. Se pasan
+ * ambos abren su propia sesión de sistema por llamada. Se pasan
  * SIEMPRE que hay `engine` (que siempre lo hay en producción real, ver
  * `buildProductionDeps`) — sin `DATABASE_URL` no hay ni `engine` ni gateway
  * real que construir (ver el `throw` explícito al inicio de

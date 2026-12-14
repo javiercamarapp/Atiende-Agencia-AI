@@ -130,24 +130,6 @@ describe("GET /superadmin/salud", () => {
     expect(bodyColas.colas).toEqual([expect.objectContaining({ queueName: "hoteles", deadCount: 2 })]);
   });
 
-  it("una fuente de licitaciones configurada con estado distinto de 'ok' aparece en /superadmin/salud/licitaciones-fuentes y genera alerta", async () => {
-    const base = await buildTestDeps();
-    const { token } = await makeSuperadmin(base);
-    const saludRepo = base.deps.saludRepo as InMemorySaludRepository;
-    saludRepo.seedLicitacionesFuenteRuns([
-      { organizationId: "org-1", organizationName: "Org 1", source: "compras_mx_historico", state: "captcha_detected", finishedAt: new Date().toISOString(), message: "403 Access Denied" },
-    ]);
-
-    const app = buildApp(base.deps);
-    const resFuentes = await app.request("/superadmin/salud/licitaciones-fuentes", { headers: { authorization: `Bearer ${token}` } });
-    const bodyFuentes = (await resFuentes.json()) as { fuentes: Array<{ source: string; state: string }> };
-    expect(bodyFuentes.fuentes).toHaveLength(1);
-
-    const resSalud = await app.request("/superadmin/salud", { headers: { authorization: `Bearer ${token}` } });
-    const bodySalud = (await resSalud.json()) as { alertas: Array<{ severidad: string; titulo: string }> };
-    expect(bodySalud.alertas.some((a) => a.severidad === "media" && a.titulo.includes("compras_mx_historico"))).toBe(true);
-  });
-
   it("gasto de LLM por encima del umbral de alerta de plataforma genera una alerta real, reutilizando el mismo tope que /superadmin/gasto-api", async () => {
     const base = await buildTestDeps();
     const { token, superadminId } = await makeSuperadmin(base);
@@ -182,12 +164,12 @@ describe("GET /superadmin/salud", () => {
   });
 });
 
-describe("GET /superadmin/salud/crons|colas|licitaciones-fuentes", () => {
-  it("un staff normal recibe 403 en las 3 rutas de detalle", async () => {
+describe("GET /superadmin/salud/crons|colas", () => {
+  it("un staff normal recibe 403 en las 2 rutas de detalle", async () => {
     const base = await buildTestDeps();
     const app = buildApp(base.deps);
     const token = await staffToken(base);
-    for (const path of ["/superadmin/salud/crons", "/superadmin/salud/colas", "/superadmin/salud/licitaciones-fuentes"]) {
+    for (const path of ["/superadmin/salud/crons", "/superadmin/salud/colas"]) {
       const res = await app.request(path, { headers: { authorization: `Bearer ${token}` } });
       expect(res.status).toBe(403);
     }

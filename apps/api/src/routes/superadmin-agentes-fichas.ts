@@ -1,11 +1,11 @@
 // Fichas de agente (SA-L-09) y Model Ops (SA-L-10) de la consola de superadmin, de SOLO LECTURA:
-//   GET /superadmin/agentes/:ficha   -- ficha de un agente: extractor | conciliacion | whatsapp.
+//   GET /superadmin/agentes/:ficha   -- ficha de un agente: whatsapp (agente de WhatsApp y voz).
 //   GET /superadmin/model-ops        -- una ficha por rol del gateway: modelo y proveedores configurados, carril real,
 //                                       llamadas y costo de 30 dias, tasa de fallback y estado del circuit breaker.
 // Fuentes: packages/db/migrations/0049_superadmin_fichas_agente.sql (+ 0042 para llamadas por rol y conversaciones de
 // WhatsApp). Va detras de la cadena de routes/superadmin.ts (autenticacion, gateo de superadmin, guard de impersonacion,
 // zona CFO y step-up). Se monta DESPUES de superadmin-agentes.ts: `/superadmin/agentes/corridas` sigue siendo de ese archivo
-// y `:ficha` solo acepta los tres nombres de FICHAS (cualquier otro -> 404).
+// y `:ficha` solo acepta los nombres de FICHAS (cualquier otro -> 404).
 //
 // REGLA DE LA CASA: nunca inventar una cifra. Cada campo es `{ valor, codigo?, razon? }`: si su fuente falla o no existe,
 // `valor` es null con su razon y los demas campos siguen. Base sin migrar: 200 con `disponible: false`.
@@ -13,20 +13,18 @@
 // de proveedor (la politica de privacidad es de lectura publica en el repo).
 import { Hono } from "hono";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import type { FichaActividadDiariaRow, FichaConciliadosRow, FichaDocumentosExtraidosRow, FichaModeloRolRow, FichaVozVerticalRow, FuenteConsola } from "@atiende/db";
+import type { FichaActividadDiariaRow, FichaModeloRolRow, FichaVozVerticalRow, FuenteConsola } from "@atiende/db";
 import { Errors } from "../errors.ts";
-import { ALL_PRODUCTION_ROLES, DATA_CHAT_RETRY_ROLES, DESPACHOS_CONCILIACION_LLM_ROLE, LICITACIONES_REQUIREMENT_EXTRACTOR_ROLE, RENTAS_MENSAJERIA_AGENT_ROLE } from "../production/llm-gateway.ts";
+import { ALL_PRODUCTION_ROLES, DATA_CHAT_RETRY_ROLES } from "../production/llm-gateway.ts";
 import { NEW_PLATFORM_LLM_ROLES, resolveRoleRoute, resolveRungHosts } from "../production/llm-models.ts";
 import type { LlmRouteConfig } from "../production/llm-models.ts";
 import type { AppDeps } from "../deps.ts";
 import { hoyMexico, sumarDias } from "./superadmin-consola.ts";
 
-export const FICHAS = ["extractor", "conciliacion", "whatsapp"] as const;
+export const FICHAS = ["whatsapp"] as const;
 export type FichaId = (typeof FICHAS)[number];
 
 const NOMBRES: Readonly<Record<FichaId, string>> = {
-  extractor: "Agente extractor",
-  conciliacion: "Agente de conciliación",
   whatsapp: "Agente de WhatsApp y voz",
 };
 
@@ -35,7 +33,6 @@ const RAZONES: Readonly<Record<string, string>> = {
   error: "No se pudo leer esta fuente; el resto de la ficha sigue disponible.",
   fuente_no_migrada: "No disponible aún: la migración de esta vertical no está aplicada en este despliegue.",
   sin_consola: "No disponible aún: falta aplicar la migración 0042_superadmin_consola_resumen en este despliegue.",
-  sin_verdad_de_terreno: "Sin verdad de terreno todavía: no hay un conjunto de documentos etiquetados a mano contra el cual medir la precisión del extractor.",
   breaker_no_legible: "No legible: el circuit breaker vive en memoria de cada instancia (o en Upstash) y este endpoint no lo consulta.",
   sin_llamadas: "Sin llamadas en el periodo: no hay base para calcular la tasa.",
   sin_eventos_de_voz: "Sin eventos de voz registrados.",
@@ -55,12 +52,8 @@ const pct = (parte: number, total: number): number | null => (total > 0 ? Math.r
 /** Roles (llm_usage_daily.role) que atiende cada ficha. */
 export function esRolDeFicha(ficha: FichaId, role: string): boolean {
   switch (ficha) {
-    case "extractor":
-      return role === LICITACIONES_REQUIREMENT_EXTRACTOR_ROLE;
-    case "conciliacion":
-      return role === DESPACHOS_CONCILIACION_LLM_ROLE;
     case "whatsapp":
-      return /:whatsapp_agent(_escalated)?$/.test(role) || role === RENTAS_MENSAJERIA_AGENT_ROLE;
+      return /:whatsapp_agent(_escalated)?$/.test(role);
   }
 }
 const esEscalado = (role: string): boolean => role.endsWith(":whatsapp_agent_escalated");
@@ -109,8 +102,6 @@ export function superadminAgentesFichasRoutes(deps: AppDeps, opciones: { readonl
         actividad: consola ? await consola.agentesActividad(callerId, hoy) : noMigrado,
         modelos: repo ? await repo.modelosPorRol(callerId, desde30, hoy) : noMigrado,
         serie: repo ? await repo.actividadDiaria(callerId, desde7, hoy) : noMigrado,
-        documentos: id === "extractor" && repo ? await repo.documentosExtraidos(callerId) : noMigrado,
-        conciliados: id === "conciliacion" && repo ? await repo.conciliados(callerId) : noMigrado,
         voz: id === "whatsapp" && repo ? await repo.vozPorVertical(callerId) : noMigrado,
         conversaciones: id === "whatsapp" && consola ? await consola.conversacionesWa(callerId) : noMigrado,
       };
@@ -130,9 +121,7 @@ export function superadminAgentesFichasRoutes(deps: AppDeps, opciones: { readonl
     // inventa: queda null con la razon de la voz.
     let gastado: Campo<{ totalUsd: number; llmUsd: number; vozUsd: number | null }>;
     if (!f.actividad.ok) gastado = nulo(f.actividad.razon === "error" ? "error" : "sin_consola");
-    else if (id === "whatsapp") {
-      gastado = vozMicro === null ? nulo(voz.ok ? "error" : voz.razon) : ok({ totalUsd: usd(costoLlmHistMicro + vozMicro), llmUsd: usd(costoLlmHistMicro), vozUsd: usd(vozMicro) });
-    } else gastado = ok({ totalUsd: usd(costoLlmHistMicro), llmUsd: usd(costoLlmHistMicro), vozUsd: null });
+    else gastado = vozMicro === null ? nulo(voz.ok ? "error" : voz.razon) : ok({ totalUsd: usd(costoLlmHistMicro + vozMicro), llmUsd: usd(costoLlmHistMicro), vozUsd: usd(vozMicro) });
 
     const modelosDeFicha = f.modelos.ok ? f.modelos.data.filter((m) => esRolDeFicha(id, m.role)) : [];
     const costoPorModelo = campoDe(f.modelos, () => {
@@ -170,18 +159,6 @@ export function superadminAgentesFichasRoutes(deps: AppDeps, opciones: { readonl
       serie7d,
     };
 
-    if (id === "extractor") {
-      return c.json({
-        ...base,
-        documentosExtraidos: documentosExtraidos(f.documentos),
-        precision: nulo<number>("sin_verdad_de_terreno"),
-        notas: ["La precisión del extractor no está medida: no existe un conjunto de documentos con verdad de terreno."],
-      });
-    }
-    if (id === "conciliacion") {
-      return c.json({ ...base, movimientosConciliados: movimientosConciliados(f.conciliados) });
-    }
-    // whatsapp
     const escaladas = roles.filter((a) => esEscalado(a.role)).reduce((s, a) => s + a.llamadasHist, 0);
     const verticalesVoz = voz.ok ? voz.data : [];
     const verticales = new Set<string>([...roles.map((r) => r.vertical), ...verticalesVoz.map((v) => v.vertical), ...(f.conversaciones.ok ? f.conversaciones.data.map((v) => v.vertical) : [])]);
@@ -275,19 +252,4 @@ export function superadminAgentesFichasRoutes(deps: AppDeps, opciones: { readonl
   });
 
   return app;
-}
-
-function documentosExtraidos(f: FuenteConsola<FichaDocumentosExtraidosRow>): Campo<{ documentos: number; requisitos: number; licitaciones: number }> {
-  if (!f.ok) return nulo(f.razon);
-  if (f.data.razon !== null || f.data.documentos === null || f.data.requisitos === null || f.data.licitaciones === null) return nulo(f.data.razon ?? "error");
-  return ok({ documentos: f.data.documentos, requisitos: f.data.requisitos, licitaciones: f.data.licitaciones });
-}
-
-function movimientosConciliados(f: FuenteConsola<FichaConciliadosRow>): Campo<{ total: number; porMotor: number; porLlmAprobado: number; porManual: number; sugerenciasPendientes: number; sugerenciasTotal: number }> {
-  if (!f.ok) return nulo(f.razon);
-  const d = f.data;
-  if (d.razon !== null || d.movimientosConciliados === null || d.porMotor === null || d.porLlmAprobado === null || d.porManual === null || d.sugerenciasPendientes === null || d.sugerenciasTotal === null) {
-    return nulo(d.razon ?? "error");
-  }
-  return ok({ total: d.movimientosConciliados, porMotor: d.porMotor, porLlmAprobado: d.porLlmAprobado, porManual: d.porManual, sugerenciasPendientes: d.sugerenciasPendientes, sugerenciasTotal: d.sugerenciasTotal });
 }

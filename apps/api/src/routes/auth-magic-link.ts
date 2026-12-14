@@ -31,19 +31,14 @@ import type { AppDeps } from "../deps.ts";
 
 const MAGIC_LINK_TTL_MS = 15 * 60_000;
 const MAGIC_LINK_RATE_LIMIT = { max: 5, windowMs: 5 * 60_000 } as const;
-const VERTICALS = ["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"] as const;
+const VERTICALS = ["restaurantes"] as const;
 type Vertical = (typeof VERTICALS)[number];
 function isVertical(v: unknown): v is Vertical {
   return typeof v === "string" && (VERTICALS as readonly string[]).includes(v);
 }
 
 const NOMBRE_VERTICAL: Record<Vertical, string> = {
-  hoteles: "atiende hoteles",
   restaurantes: "atiende restaurantes",
-  rentas: "atiende rentas",
-  licitaciones: "atiende licitaciones",
-  citas: "atiende citas",
-  despachos: "atiende despachos",
 };
 
 interface MagicLinkIniciarBody {

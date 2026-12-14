@@ -31,15 +31,10 @@ const RESET_TTL_MS = 60 * 60_000;
 const SOLICITAR_RATE_LIMIT = { max: 5, windowMs: 5 * 60_000 } as const;
 const CANJE_RATE_LIMIT = { max: 10, windowMs: 5 * 60_000 } as const;
 const REENVIO_PUBLICO_RATE_LIMIT = { porIp: 10, porCorreo: 3, windowMs: 15 * 60_000 } as const;
-const VERTICALS = ["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"] as const;
+const VERTICALS = ["restaurantes"] as const;
 export type Vertical = (typeof VERTICALS)[number];
 const NOMBRE_VERTICAL: Record<Vertical, string> = {
-  hoteles: "atiende hoteles",
   restaurantes: "atiende restaurantes",
-  rentas: "atiende rentas",
-  licitaciones: "atiende licitaciones",
-  citas: "atiende citas",
-  despachos: "atiende despachos",
 };
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

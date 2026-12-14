@@ -16,14 +16,12 @@ function fuentesVacias(overrides: Partial<FuentesDiarias> = {}): FuentesDiarias 
     fecha: "2026-01-15",
     crons: [],
     colas: [],
-    licitacionesFuentes: [],
     llmPlatformBudget: { monthlyCapMicroUsd: 1_000_000_000, alertThresholdPct: 80, spendThisMonthMicroUsd: 0 },
     gastoLlmHoy: { costoMicroUsd: 0, tokensIn: 0, tokensOut: 0, llamadas: 0 },
     topOrganizacionesGastoLlm: [],
     organizacionesStaffNuevos: { organizacionesNuevas: 1, nombresOrganizacionesNuevas: ["Los Taquitos de PM"], staffNuevos: 2 },
     prospectos: { altas: 3, cambiosEstado: 1, sinMovimiento: 0 },
     facturacion: { altas: 1, bajas: 0, morososNuevos: 0, activasTotal: 5, pagoPendienteTotal: 0, canceladaTotal: 0, sinSuscripcionTotal: 0 },
-    breakGlassAbiertos: 0,
     ...overrides,
   };
 }
@@ -52,7 +50,7 @@ function resultadoLlm(texto: string, overrides: Partial<ResultadoLlmCompleto> = 
 describe("redactarPlantillaDeterminista", () => {
   it("SIEMPRE produce texto, incluso con todas las secciones en null", () => {
     const agregados = combinarDiarioAgregados(
-      fuentesVacias({ crons: null, colas: null, licitacionesFuentes: null, llmPlatformBudget: null, gastoLlmHoy: null, organizacionesStaffNuevos: null, prospectos: null, facturacion: null, breakGlassAbiertos: null }),
+      fuentesVacias({ crons: null, colas: null, llmPlatformBudget: null, gastoLlmHoy: null, organizacionesStaffNuevos: null, prospectos: null, facturacion: null }),
       null,
     );
     const texto = redactarPlantillaDeterminista(agregados);

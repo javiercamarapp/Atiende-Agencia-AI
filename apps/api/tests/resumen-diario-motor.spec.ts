@@ -12,14 +12,12 @@ function fuentesVacias(overrides: Partial<FuentesDiarias> = {}): FuentesDiarias 
     fecha: "2026-01-15",
     crons: [],
     colas: [],
-    licitacionesFuentes: [],
     llmPlatformBudget: { monthlyCapMicroUsd: 1_000_000_000, alertThresholdPct: 80, spendThisMonthMicroUsd: 0 },
     gastoLlmHoy: { costoMicroUsd: 0, tokensIn: 0, tokensOut: 0, llamadas: 0 },
     topOrganizacionesGastoLlm: [],
     organizacionesStaffNuevos: { organizacionesNuevas: 0, nombresOrganizacionesNuevas: [], staffNuevos: 0 },
     prospectos: { altas: 0, cambiosEstado: 0, sinMovimiento: 0 },
     facturacion: { altas: 0, bajas: 0, morososNuevos: 0, activasTotal: 0, pagoPendienteTotal: 0, canceladaTotal: 0, sinSuscripcionTotal: 0 },
-    breakGlassAbiertos: 0,
     ...overrides,
   };
 }
@@ -102,13 +100,6 @@ describe("combinarDiarioAgregados -- sección null NUNCA se confunde con ceros",
     expect(agregados.salud.alertas.some((a) => a.titulo.includes("No se pudo leer el estado de los crons"))).toBe(true);
   });
 
-  it("breakGlassAbiertos=null (distinto de 0, que significa 'sí se leyó y no hubo ninguno')", () => {
-    const conNull = combinarDiarioAgregados(fuentesVacias({ breakGlassAbiertos: null }), null);
-    const conCero = combinarDiarioAgregados(fuentesVacias({ breakGlassAbiertos: 0 }), null);
-    expect(conNull.breakGlassAbiertos).toBeNull();
-    expect(conCero.breakGlassAbiertos).toBe(0);
-  });
-
   it("gastoLlmHoy=null -> costoHoyMicroUsd es null (nunca 0 disfrazado)", () => {
     const agregados = combinarDiarioAgregados(fuentesVacias({ gastoLlmHoy: null }), null);
     expect(agregados.gastoLlm.costoHoyMicroUsd).toBeNull();
@@ -119,14 +110,12 @@ describe("combinarDiarioAgregados -- sección null NUNCA se confunde con ceros",
       fuentesVacias({
         crons: null,
         colas: null,
-        licitacionesFuentes: null,
         llmPlatformBudget: null,
         gastoLlmHoy: null,
         topOrganizacionesGastoLlm: null,
         organizacionesStaffNuevos: null,
         prospectos: null,
         facturacion: null,
-        breakGlassAbiertos: null,
       }),
       null,
     );
@@ -134,10 +123,8 @@ describe("combinarDiarioAgregados -- sección null NUNCA se confunde con ceros",
     expect(agregados.prospectos).toBeNull();
     expect(agregados.organizacionesStaff).toBeNull();
     expect(agregados.mensajeria).toBeNull();
-    expect(agregados.breakGlassAbiertos).toBeNull();
     expect(agregados.salud.crons).toBeNull();
     expect(agregados.salud.colas).toBeNull();
-    expect(agregados.salud.licitacionesFuentesConAlerta).toBeNull();
     expect(agregados.gastoLlm.costoHoyMicroUsd).toBeNull();
     expect(agregados.gastoLlm.pctTopePlataforma).toBeNull();
   });

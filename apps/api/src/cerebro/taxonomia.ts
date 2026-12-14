@@ -6,7 +6,7 @@ import type { TenantDbSession } from "@atiende/core-tenancy";
 import { avisarCerebroNoMigrado, esCerebroNoMigrado } from "./acceso.ts";
 import type { DimensionScore, TaxonomiaScoring } from "./scoring.ts";
 
-export const VERTICALES = ["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"] as const;
+export const VERTICALES = ["restaurantes"] as const;
 export type VerticalCerebro = (typeof VERTICALES)[number];
 
 export interface SubtipoTaxonomia {
@@ -186,8 +186,6 @@ export function toScoringTaxonomia(t: TaxonomiaVersion | undefined): TaxonomiaSc
 const SLUG_RE = /^[a-z0-9][a-z0-9_]{1,59}$/;
 // Promesas de cifras: porcentajes, montos y "garantiza". Espejo (mas estricto) del guard SQL de la migracion 0051.
 const PROMESA_CIFRAS_RE = /([0-9][0-9.,]*\s*%|\$\s*[0-9]|[0-9]\s*(mxn|pesos)|garantiz)/iu;
-// Licitaciones: nunca prometer adjudicaciones ni insinuar influencia.
-const PROMESA_LICITACION_RE = /(adjudic|influenc|contactos? en (la )?(dependencia|gobierno))/iu;
 const MAX_ITEMS = 60;
 const DIMENSIONES = new Set(["ajuste", "urgencia", "cierre"]);
 
@@ -299,7 +297,6 @@ export function validarContenidoTaxonomia(vertical: string, raw: unknown): Valid
       const t = esObjeto(m) ? texto(m.texto, 1200) : null;
       if (!canal || !variante || !t) return { ok: false, error: "Cada mensaje base necesita canal, variante y texto." };
       if (PROMESA_CIFRAS_RE.test(t)) return { ok: false, error: "Un mensaje base no puede prometer cifras (porcentajes, montos ni garantías)." };
-      if (vertical === "licitaciones" && PROMESA_LICITACION_RE.test(t)) return { ok: false, error: "En licitaciones un mensaje base nunca puede prometer adjudicaciones ni insinuar influencia." };
       lista.push({ canal, variante, texto: t });
     }
     out.mensajes_base = lista;

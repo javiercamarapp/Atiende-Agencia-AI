@@ -32,11 +32,11 @@ describe("operaciones_organizacion", () => {
     expect(r.source).toContain("Taquería Don Beto");
   });
 
-  it("acepta una palabra de vertical y una parte del nombre («hotel Bahía») y usa las etiquetas de hoteles", async () => {
+  it("una organizacion de una vertical retirada (historica) se resuelve por parte del nombre y usa la etiqueta generica", async () => {
     const f = fuentesFalsas();
     const r = await correr(f, "operaciones_organizacion", { organizacion: "hotel bahia", periodo: "este_mes" });
     expect(r.status).toBe("ok");
-    expect(Object.keys(valores(r))).toEqual(["Reservas creadas", "Importe de esas reservas (MXN)", "Estancias vigentes hoy"]);
+    expect(Object.keys(valores(r))).toEqual(["Operaciones"]);
     expect(f.accesosOrg[0]?.ids).toEqual(["org-b"]);
   });
 
@@ -44,13 +44,13 @@ describe("operaciones_organizacion", () => {
     const f = fuentesFalsas();
     const r = await correr(f, "operaciones_organizacion", { organizacion: "Posada Sol", periodo: "este_mes" });
     expect(r.status).toBe("ok");
-    expect(valores(r)["Reservas creadas"]).toBe(0);
+    expect(valores(r)["Operaciones"]).toBe(0);
     expect(r.summary).toContain("Sin actividad en el periodo");
   });
 
   it("un nombre ambiguo pide aclarar, lista las coincidencias y NO consulta ni registra acceso a ninguna", async () => {
     const f = fuentesFalsas();
-    const r = await correr(f, "operaciones_organizacion", { organizacion: "hoteles", periodo: "este_mes" });
+    const r = await correr(f, "operaciones_organizacion", { organizacion: "o", periodo: "este_mes" });
     expect(r.status).toBe("needs_clarification");
     expect(r.message).toContain("Hotel Bahía");
     expect(r.message).toContain("Posada Sol");
@@ -145,8 +145,8 @@ describe("ranking_actividad", () => {
     await correr(f, "ranking_actividad", { periodo: "este_mes" });
     expect(f.accesosOrg[0]).toMatchObject({ herramienta: "ranking_actividad", ids: ["org-a", "org-b", "org-c"] });
     const g = fuentesFalsas();
-    await correr(g, "ranking_actividad", { periodo: "este_mes", vertical: "hoteles" });
-    expect(g.accesosOrg[0]?.ids).toEqual(["org-b", "org-c"]);
+    await correr(g, "ranking_actividad", { periodo: "este_mes", vertical: "restaurantes" });
+    expect(g.accesosOrg[0]?.ids).toEqual(["org-a"]);
   });
 
   it("las organizaciones cuya vertical no guarda la metrica se cuentan aparte y NO se comparan como 0", async () => {

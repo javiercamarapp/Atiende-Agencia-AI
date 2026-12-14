@@ -5,7 +5,7 @@
 //   PATCH  <base>/conversaciones/:id    { titulo } -> { id, titulo }
 //   DELETE <base>/conversaciones/:id    -> 204
 //
-// `<base>` es la ruta de chat de cada vertical (`/hoteles/:propertyId/chat-datos`, ...): la cadena de autorizacion
+// `<base>` es la ruta de chat de cada vertical (`/v1/restaurantes/:propertyId/admin/chat-datos`, ...): la cadena de autorizacion
 // (JWT -> sesion RLS -> membership verificada) y el rol ya los puso la ruta que monta esto. Las formas coinciden con
 // el contrato de transporte de `CopilotoTransporte` (packages/ui/src/components/copiloto/tipos.ts): `listar`,
 // `abrir`, `renombrar` y `borrar`.
@@ -51,8 +51,8 @@ const MAX_TOOL_CALLS = 4;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 export const CONVERSACION_NUEVA = "new";
 
-/** Alcances que guardan conversaciones: las seis verticales (por organizacion) y `plataforma` (Copiloto de superadmin, sin organizacion). */
-export type ConversacionVertical = "restaurantes" | "hoteles" | "rentas" | "despachos" | "licitaciones" | "citas" | "plataforma";
+/** Alcances que guardan conversaciones: restaurantes (por organizacion) y `plataforma` (Copiloto de superadmin, sin organizacion). */
+export type ConversacionVertical = "restaurantes" | "plataforma";
 
 export interface ConversacionScope {
   /** `null` solo con vertical `plataforma` (scope de plataforma de core.data_chat_conversation: sin organizacion). */
@@ -567,7 +567,7 @@ export async function beginTurnPersistence(deps: AppDeps, db: TenantDbSession, i
 // ---------------------------------------------------------------------------------------------------------------
 
 export interface ConversacionesRoutesConfig {
-  /** Ruta base del chat de la vertical, p.ej. `/hoteles/:propertyId/chat-datos`. */
+  /** Ruta base del chat de la vertical, p.ej. `/v1/restaurantes/:propertyId/admin/chat-datos`. */
   readonly base: string;
   readonly vertical: ConversacionVertical;
   /** Roles de la vertical que pueden usar el chat (los mismos de la ruta POST). */

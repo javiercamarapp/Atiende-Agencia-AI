@@ -1,20 +1,13 @@
 // Onboarding P0: alta de sucursal / propiedad desde el producto (migracion 0071, core.crear_propiedad_organizacion y
-// core.superadmin_crear_propiedad). Antes ninguna de estas verticales podia crear su primera sucursal sin SQL a mano: el alta de
+// core.superadmin_crear_propiedad). Antes un restaurante no podia crear su primera sucursal sin SQL a mano: el alta de
 // organizacion del superadmin no crea core.property y la tabla solo tiene GRANT para service_role.
 //
 //   POST /v1/restaurantes/:orgSlug/admin/alta-sucursal       { nombre, zonaHoraria? }   dueño/administrador de toda la organizacion
-//   POST /v1/citas/:orgSlug/admin/alta-sucursal              { nombre, zonaHoraria? }
-//   POST /v1/hoteles/:orgSlug/admin/alta-propiedad           { nombre, zonaHoraria? }
-//   POST /v1/licitaciones/:orgSlug/admin/alta-propiedad      { nombre }                  (una sola propiedad por organizacion)
 //   POST /superadmin/organizaciones/:organizationId/propiedades { nombre, zonaHoraria?, motivo }   alta asistida (step-up, SENSITIVE_ROUTES)
 //
 // La sucursal/propiedad NACE INACTIVA (no recibe pedidos ni aparece al cliente). El dueño/administrador la activa EXPLICITAMENTE con
-//   POST <ruta de alta de su vertical>/:propertyId/activar     (core.activar_propiedad_organizacion)
-// que responde 409 `configuracion_incompleta` con `faltantes` (ids de paso: menu, horario, zona_de_entrega, servicio, proveedor,
-// habitaciones, tarifas) mientras falte configuracion obligatoria. Licitaciones no tiene pasos: la activacion pasa directo.
-//
-// Despachos (cartera: POST /v1/despachos/:org/admin/cartera) y rentas (catalogo: rentas.crear_propiedad) ya tienen su propio alta con datos
-// de su vertical; la base los rechaza aqui con 400.
+//   POST /v1/restaurantes/:orgSlug/admin/alta-sucursal/:propertyId/activar     (core.activar_propiedad_organizacion)
+// que responde 409 `configuracion_incompleta` con `faltantes` (ids de paso) mientras falte configuracion obligatoria.
 //
 // Rutas por slug (no por :propertyId): la organizacion todavia no tiene ninguna propiedad. Por eso no usan requirePropertyMembership; la
 // autorizacion real (owner/admin con alcance de toda la organizacion; superadmin con su propio uid) la decide la funcion SQL, que tambien
@@ -37,9 +30,6 @@ const NO_DISPONIBLE = "El alta de sucursales todavía no está disponible en est
 
 export const RUTAS_ALTA_PROPIEDAD: ReadonlyArray<{ readonly vertical: string; readonly path: string }> = [
   { vertical: "restaurantes", path: "/v1/restaurantes/:orgSlug/admin/alta-sucursal" },
-  { vertical: "citas", path: "/v1/citas/:orgSlug/admin/alta-sucursal" },
-  { vertical: "hoteles", path: "/v1/hoteles/:orgSlug/admin/alta-propiedad" },
-  { vertical: "licitaciones", path: "/v1/licitaciones/:orgSlug/admin/alta-propiedad" },
 ];
 
 interface AltaBody {

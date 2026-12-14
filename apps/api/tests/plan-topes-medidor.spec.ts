@@ -7,7 +7,7 @@ import { crearMedidorMensajes } from "../src/plan-topes/medidor.ts";
 import { AbortAwareFakeSession } from "../../../packages/db/tests/support/aborting-fake-session.ts";
 
 const ORG = "00000000-0000-0000-0000-00000000a101";
-const CTX = { label: "citas", itemId: "msg-1", organizationId: ORG, proactivo: false, critico: false } as const;
+const CTX = { label: "restaurantes", itemId: "msg-1", organizationId: ORG, proactivo: false, critico: false } as const;
 
 function pgError(code: string, message: string): Error & { code: string } {
   const err = new Error(message) as Error & { code: string };
@@ -41,17 +41,17 @@ describe("medidor de mensajes: despues de enviar", () => {
       { match: record, respond: () => registro("aviso80") },
       { match: emit, respond: () => [{ emit_notification: 1 }] },
     ]);
-    await crearMedidorMensajes(s, "citas").despuesDeEnviar(CTX);
+    await crearMedidorMensajes(s, "restaurantes").despuesDeEnviar(CTX);
 
     const emisiones = llamadas.filter((l) => emit.test(l.sql));
     expect(emisiones).toHaveLength(2);
     const [org, sup] = emisiones as [(typeof emisiones)[0], (typeof emisiones)[0]];
     expect(org.params[0]).toBe(ORG);
-    expect(org.params[2]).toBe("citas.plan.mensajes_80");
+    expect(org.params[2]).toBe("restaurantes.plan.mensajes_80");
     expect(org.params[5]).toBe("Va en el 80 por ciento del tope de mensajes de su plan");
     expect(org.params[6]).toBe("Mensajes del mes: 801 de 1000.");
-    expect(org.params[7]).toBe("/citas/{orgSlug}/plan");
-    expect(org.params[10]).toBe(`citas.plan.mensajes_80:${ORG}:2026-10-01`);
+    expect(org.params[7]).toBe("/restaurantes/{orgSlug}/plan");
+    expect(org.params[10]).toBe(`restaurantes.plan.mensajes_80:${ORG}:2026-10-01`);
     expect(sup.params[0]).toBeNull();
     expect(sup.params[2]).toBe("superadmin.plan.mensajes_80");
     expect(sup.params[6]).toBe("Organización: hotel-a. Mensajes del mes: 801 de 1000.");
@@ -64,16 +64,16 @@ describe("medidor de mensajes: despues de enviar", () => {
       { match: record, respond: () => registro("excedido", { usado: 1001, excedente: 1 }) },
       { match: emit, respond: () => [{ emit_notification: 1 }] },
     ]);
-    await crearMedidorMensajes(s, "hoteles").despuesDeEnviar({ ...CTX, label: "hoteles" });
+    await crearMedidorMensajes(s, "restaurantes").despuesDeEnviar({ ...CTX, label: "restaurantes" });
     const ids = llamadas.filter((l) => emit.test(l.sql)).map((l) => l.params[2]);
-    expect(ids).toEqual(["hoteles.plan.mensajes_excedido", "superadmin.plan.mensajes_excedido"]);
+    expect(ids).toEqual(["restaurantes.plan.mensajes_excedido", "superadmin.plan.mensajes_excedido"]);
     expect(llamadas.find((l) => emit.test(l.sql))?.params[4]).toBe("critica");
   });
 
   it("sin cruce de umbral (o un mensaje ya registrado) no emite nada", async () => {
     for (const r of [registro("ninguno"), registro("aviso80", { registrado: false })]) {
       const { s, llamadas } = sesion([{ match: record, respond: () => r }]);
-      await crearMedidorMensajes(s, "citas").despuesDeEnviar(CTX);
+      await crearMedidorMensajes(s, "restaurantes").despuesDeEnviar(CTX);
       expect(llamadas.filter((l) => emit.test(l.sql))).toHaveLength(0);
     }
   });
@@ -91,7 +91,7 @@ describe("medidor de mensajes: despues de enviar", () => {
       { match: record, respond: () => pgError("42883", "function core.message_usage_record(uuid, text, text, timestamp with time zone, boolean, boolean, text) does not exist") },
       { match: /select 1/, respond: () => [{ ok: 1 }] },
     ]);
-    await expect(crearMedidorMensajes(s, "citas").despuesDeEnviar(CTX)).resolves.toBeUndefined();
+    await expect(crearMedidorMensajes(s, "restaurantes").despuesDeEnviar(CTX)).resolves.toBeUndefined();
     await expect(s.query("select 1;")).resolves.toEqual({ rows: [{ ok: 1 }] });
   });
 
@@ -101,7 +101,7 @@ describe("medidor de mensajes: despues de enviar", () => {
       { match: emit, respond: () => pgError("42883", "function core.emit_notification(uuid, uuid, text) does not exist") },
       { match: /select 1/, respond: () => [{ ok: 1 }] },
     ]);
-    await expect(crearMedidorMensajes(s, "citas").despuesDeEnviar(CTX)).resolves.toBeUndefined();
+    await expect(crearMedidorMensajes(s, "restaurantes").despuesDeEnviar(CTX)).resolves.toBeUndefined();
     await expect(s.query("select 1;")).resolves.toEqual({ rows: [{ ok: 1 }] });
   });
 });
@@ -109,13 +109,13 @@ describe("medidor de mensajes: despues de enviar", () => {
 describe("medidor de mensajes: antes de enviar", () => {
   it("lo transaccional SIEMPRE sale y ni siquiera consulta a la base", async () => {
     const { s, llamadas } = sesion([]);
-    expect(await crearMedidorMensajes(s, "citas").antesDeEnviar({ ...CTX, proactivo: false })).toEqual({ permitir: true });
+    expect(await crearMedidorMensajes(s, "restaurantes").antesDeEnviar({ ...CTX, proactivo: false })).toEqual({ permitir: true });
     expect(llamadas).toHaveLength(0);
   });
 
   it("un proactivo permitido sale", async () => {
     const { s } = sesion([{ match: check, respond: () => [{ r: { permitir: true, motivo: null, usado: 10, limite: 1000 } }] }]);
-    expect(await crearMedidorMensajes(s, "citas").antesDeEnviar({ ...CTX, proactivo: true })).toEqual({ permitir: true });
+    expect(await crearMedidorMensajes(s, "restaurantes").antesDeEnviar({ ...CTX, proactivo: true })).toEqual({ permitir: true });
   });
 
   it("un proactivo que el plan manda omitir NO sale: queda registrado como omitido con su motivo", async () => {
@@ -123,10 +123,10 @@ describe("medidor de mensajes: antes de enviar", () => {
       { match: check, respond: () => [{ r: { permitir: false, motivo: "tope_mensajes_plan", usado: 1000, limite: 1000 } }] },
       { match: record, respond: () => registro("ninguno") },
     ]);
-    const r = await crearMedidorMensajes(s, "citas").antesDeEnviar({ ...CTX, proactivo: true });
+    const r = await crearMedidorMensajes(s, "restaurantes").antesDeEnviar({ ...CTX, proactivo: true });
     expect(r).toEqual({ permitir: false, motivo: "tope_mensajes_plan" });
     const q = llamadas.find((l) => record.test(l.sql))!;
-    expect(q.params[1]).toBe("wa_omitido_citas");
+    expect(q.params[1]).toBe("wa_omitido_restaurantes");
     expect(q.params[2]).toBe("msg-1");
     expect(q.params[5]).toBe(true);
     expect(q.params[6]).toBe("tope_mensajes_plan");
@@ -137,7 +137,7 @@ describe("medidor de mensajes: antes de enviar", () => {
       { match: check, respond: () => pgError("42883", "function core.message_quota_check(uuid, boolean, boolean, timestamp with time zone) does not exist") },
       { match: /select 1/, respond: () => [{ ok: 1 }] },
     ]);
-    expect(await crearMedidorMensajes(s, "citas").antesDeEnviar({ ...CTX, proactivo: true })).toEqual({ permitir: true });
+    expect(await crearMedidorMensajes(s, "restaurantes").antesDeEnviar({ ...CTX, proactivo: true })).toEqual({ permitir: true });
     await expect(s.query("select 1;")).resolves.toEqual({ rows: [{ ok: 1 }] });
   });
 });

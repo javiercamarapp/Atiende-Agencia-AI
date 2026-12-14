@@ -21,15 +21,11 @@
 // MRR -- SOLO datos reales, nunca un precio inventado: `core.organization_
 // billing.seats` es la cantidad real que Stripe reportó en el último evento de
 // webhook aplicado (asientos CONTRATADOS); el precio por asiento sale de
-// `@atiende/billing::SEAT_HOTELES`/`SEAT_RESTAURANTES`/`SEAT_CITAS_RESERVACIONES`
-// (las MISMAS constantes que ya usa el motor de reglas real, `per-seat.ts`) --
-// nunca un número escrito a mano para esta pantalla. Solo 3 de los 6 verticales
-// tienen una constante `SEAT_*` declarada hoy (`rentas`/`licitaciones`/
-// `despachos` no) -- para esos, el precio NO es conocible sin llamar a Stripe
-// (el `price_id` guardado es un id opaco, su monto real vive solo en la cuenta
-// de Stripe), así que el MRR de esa organización queda `null` ("no disponible
-// sin precio configurado"), nunca `0` (que confundiría "no se sabe" con
-// "no paga") ni un número inventado.
+// `@atiende/billing::SEAT_RESTAURANTES` (la MISMA constante que ya usa el motor
+// de reglas real, `per-seat.ts`) -- nunca un número escrito a mano para esta
+// pantalla. Una organización histórica de una vertical retirada no tiene
+// precio conocible sin llamar a Stripe, así que su MRR queda `null` ("no
+// disponible sin precio configurado"), nunca `0` ni un número inventado.
 //
 // Reconciliación de asientos -- SOLO LECTURA en este archivo (nunca escribe
 // nada en Stripe): compara `seats` (contratado) contra
@@ -42,22 +38,18 @@
 import { Hono } from "hono";
 import { authMiddleware } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { calcularPerSeat, SEAT_CITAS_RESERVACIONES, SEAT_HOTELES, SEAT_RESTAURANTES } from "@atiende/billing";
+import { calcularPerSeat, SEAT_RESTAURANTES } from "@atiende/billing";
 import type { SeatVerticalConfig } from "@atiende/billing";
 import type { BillingWebhookLogFilters, BillingWebhookLogResult, SuperadminOrganizationBillingRow } from "@atiende/db";
 import { Errors } from "../errors.ts";
 import { crearCheckoutDeOrganizacion } from "./billing.ts";
 import type { AppDeps } from "../deps.ts";
 
-/** Vertical (`core.organization.vertical`) -> config per-seat conocida --
- *  SOLO las 3 que `packages/billing/src/per-seat.ts` ya declara (ver el
- *  comentario de cabecera de ese archivo: son las que ejercen sus propios
- *  tests). `rentas`/`licitaciones`/`despachos` deliberadamente ausentes --
- *  nunca se inventa un precio para ellos aquí. */
+/** Vertical (`core.organization.vertical`) -> config per-seat conocida. Una
+ *  organización histórica de una vertical retirada no tiene precio conocido
+ *  (`precioConocido: false`): nunca se inventa uno. */
 const SEAT_CONFIG_POR_VERTICAL: Readonly<Record<string, SeatVerticalConfig>> = {
-  hoteles: SEAT_HOTELES,
   restaurantes: SEAT_RESTAURANTES,
-  citas: SEAT_CITAS_RESERVACIONES,
 };
 
 const ESTADOS_VALIDOS = new Set(["sin_suscripcion", "activa", "pago_pendiente", "cancelada"]);
