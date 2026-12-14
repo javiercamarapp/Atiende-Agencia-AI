@@ -199,7 +199,7 @@ function OpcionesSinIa({ opciones, deshabilitado, onEjecutar }: { opciones: read
   if (opciones.length === 0) return null;
   return (
     <div className="flex flex-col gap-2 border-t border-border pt-2" role="group" aria-label="Consultas directas sin IA">
-      <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">Consultas directas</p>
+      <p className="font-mono text-2xs uppercase tracking-[0.06em] text-muted-foreground">Consultas directas</p>
       <div className="flex flex-wrap gap-2">
         {opciones.map((o) => (
           <button
@@ -230,7 +230,7 @@ function Burbuja({ m, enviando, onEjecutarOpcion }: { m: ChatDatosMensaje; envia
   return (
     <div className="flex">
       <div className="flex w-full max-w-[95%] flex-col gap-3 rounded-2xl rounded-bl-sm border border-border bg-card px-3 py-2.5">
-        {aviso ? <p className="font-mono text-[10px] uppercase tracking-[0.06em] text-muted-foreground">{aviso}</p> : null}
+        {aviso ? <p className="font-mono text-2xs uppercase tracking-[0.06em] text-muted-foreground">{aviso}</p> : null}
         <p className="text-sm text-foreground leading-relaxed whitespace-pre-wrap break-words">{m.text}</p>
         {(m.blocks ?? []).map((b, i) => (
           <BloqueTabla key={`${b.tool}-${i}`} bloque={b} />

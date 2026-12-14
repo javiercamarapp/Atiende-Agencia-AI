@@ -1,4 +1,5 @@
 export { cn } from "./lib/utils.js";
+export { useAnchoMedido } from "./lib/ancho-medido.js";
 export { GRAFICA_TEMA, duracionEntradaGrafica } from "./lib/graficas-tema.js";
 export { formatMoney } from "./lib/formatMoney.js";
 export { Cifra, CifraTexto, type CifraProps, type CifraTextoProps, type CifraTamano } from "./components/Cifra.js";

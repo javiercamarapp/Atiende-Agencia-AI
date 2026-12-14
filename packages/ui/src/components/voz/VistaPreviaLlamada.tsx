@@ -144,11 +144,11 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {etiquetaSimulacion ? (
-            <span className="font-mono text-[10px] uppercase tracking-wide rounded-full px-2.5 py-1 border border-amber-500/40 text-amber-600 bg-amber-500/10">{etiquetaSimulacion}</span>
+            <span className="font-mono text-2xs uppercase tracking-wide rounded-full px-2.5 py-1 border border-amber-500/40 text-amber-600 bg-amber-500/10">{etiquetaSimulacion}</span>
           ) : null}
           <span
             data-testid="chip-estado"
-            className={`font-mono text-[10px] uppercase tracking-wide rounded-full px-2.5 py-1 border ${
+            className={`font-mono text-2xs uppercase tracking-wide rounded-full px-2.5 py-1 border ${
               estado.modo === "error" ? "text-destructive border-destructive/30 bg-destructive/10" : activa ? "text-primary border-primary/30 bg-primary/10" : "text-muted-foreground border-border"
             }`}
           >

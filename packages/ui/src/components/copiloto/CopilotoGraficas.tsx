@@ -14,7 +14,7 @@ import type { CopilotoBloque, CopilotoCelda, CopilotoColumna, CopilotoColumnaTip
 const ACENTO = "hsl(var(--copiloto-acento, 224 76% 48%))";
 const TEXTO_TENUE = "hsl(var(--muted-foreground))";
 const BORDE = "hsl(var(--border))";
-const FUENTE_EJE = { fontFamily: "IBM Plex Mono, ui-monospace, monospace", fontSize: 10, fill: TEXTO_TENUE } as const;
+const FUENTE_EJE = { fontFamily: "IBM Plex Mono, ui-monospace, monospace", fontSize: 11.5, fill: TEXTO_TENUE } as const;
 
 export const MAX_BARRAS = 12;
 export const MAX_SEGMENTOS_DONA = 6;
