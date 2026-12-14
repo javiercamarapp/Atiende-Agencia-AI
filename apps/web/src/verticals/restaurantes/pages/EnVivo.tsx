@@ -13,6 +13,7 @@ import { etiquetaEstado, textoAntiguedad } from "../lib/en-vivo-presentacion.ts"
 import { BarraEnVivoRestaurantes, type FiltroEnVivo } from "../components/envivo/BarraEnVivoRestaurantes.tsx";
 import { LineaDeTiempoPedido } from "../components/envivo/LineaDeTiempoPedido.tsx";
 import { useLecturaViva, type EstadoLectura } from "../components/envivo/useLecturaViva.ts";
+import { InterruptorLluvia } from "../components/envivo/InterruptorLluvia.tsx";
 
 const SONDEO_MAPA_MS = 15_000;
 const FILTROS: readonly FiltroEnVivo[] = ["todos", "en_camino", "pendientes", "problema", "repartidores", "calor"];
@@ -75,7 +76,10 @@ function textoRepartidor(t: T, r: RepartidorVivo): string {
   return `${t("restaurantes.enVivo.rep.pedidos", { count: r.pedidosAbiertos })} · ${gps}`;
 }
 
-export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal }: RestaurantesShellContext) {
+/** Quien puede prender la lluvia (cosmetico: el servidor, MANAGER_ROLES en admin-envio.ts, es el enforcement real). */
+const ROLES_LLUVIA: ReadonlySet<string> = new Set(["owner", "admin", "staff"]);
+
+export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role }: RestaurantesShellContext) {
   const t = useT(restaurantesEnVivo);
   const tt = t as T;
   const [params, setParams] = useSearchParams();
@@ -115,16 +119,19 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal }: Re
         titulo={t("restaurantes.enVivo.titulo")}
         descripcion={t("restaurantes.enVivo.descripcion")}
         acciones={
-          <RadioSegmentado
-            name="en-vivo-alcance"
-            label={t("restaurantes.enVivo.alcance")}
-            value={alcance}
-            onChange={setAlcance}
-            opciones={[
-              { id: "sucursal", rotulo: t("restaurantes.enVivo.alcance.sucursal") },
-              { id: "cuenta", rotulo: t("restaurantes.enVivo.alcance.cuenta") },
-            ]}
-          />
+          <div className="flex flex-wrap items-center gap-3">
+            {ROLES_LLUVIA.has(role) ? <InterruptorLluvia apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} /> : null}
+            <RadioSegmentado
+              name="en-vivo-alcance"
+              label={t("restaurantes.enVivo.alcance")}
+              value={alcance}
+              onChange={setAlcance}
+              opciones={[
+                { id: "sucursal", rotulo: t("restaurantes.enVivo.alcance.sucursal") },
+                { id: "cuenta", rotulo: t("restaurantes.enVivo.alcance.cuenta") },
+              ]}
+            />
+          </div>
         }
       />
       <BarraEnVivoRestaurantes apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} alcance={alcance} filtro={filtro === "todos" ? null : filtro} onFiltro={(f) => cambiar("filtro", f === filtro ? "todos" : f)} />

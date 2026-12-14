@@ -130,4 +130,6 @@ export const restaurantesPedidos = {
   "restaurantes.pedidos.mapa.aviso": "La ubicación de la sucursal es real. La posición del repartidor y del cliente son simuladas — la integración con GPS en vivo se conecta más adelante.",
   "restaurantes.pedidos.mapa.direccionSimulada": "Dirección del cliente (simulada)",
   "restaurantes.pedidos.mapa.aria": "Mapa de la entrega",
+  "restaurantes.pedidos.detalle.envio": "Envío ({km} km, incluido en el total)",
+  "restaurantes.pedidos.detalle.envioLluvia": "Envío ({km} km, con lluvia, incluido en el total)",
 } as const satisfies ModuloEs;

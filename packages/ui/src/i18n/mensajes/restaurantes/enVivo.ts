@@ -104,4 +104,13 @@ export const restaurantesEnVivo = {
   "restaurantes.enVivo.horarios.error": "No se pudo cargar el horario.",
   "restaurantes.enVivo.horarios.soloGestion": "Solo el dueño o un administrador puede ver y cambiar el horario.",
   "restaurantes.enVivo.horarios.rango": "{desde} a {hasta}",
+  "restaurantes.enVivo.lluvia.etiqueta": "Lluvia",
+  "restaurantes.enVivo.lluvia.conRecargo": "Encendida, el envío a domicilio suma {monto} de recargo.",
+  "restaurantes.enVivo.lluvia.sinRecargo": "La tarifa de envío de esta sucursal no tiene recargo por lluvia.",
+  "restaurantes.enVivo.lluvia.sinTarifa": "Esta sucursal no cobra envío: la lluvia no cambia ningún cobro.",
+  "restaurantes.enVivo.lluvia.encendida": "Lluvia encendida: el envío lleva el recargo.",
+  "restaurantes.enVivo.lluvia.apagada": "Lluvia apagada: el envío vuelve a su precio normal.",
+  "restaurantes.enVivo.lluvia.error": "No se pudo leer ni cambiar la lluvia.",
+  "restaurantes.enVivo.lluvia.cargando": "Leyendo la lluvia…",
+  "restaurantes.enVivo.lluvia.noDisponible": "Lluvia: no disponible aún (requiere la migración 115).",
 } as const satisfies ModuloEs;

@@ -211,6 +211,14 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                 ]}
               />
               <div className="divide-y divide-dashed divide-border border-t border-border bg-muted/40">
+                {detalle.envio ? (
+                  <div className="flex items-center justify-between gap-3 px-3 py-2" data-testid="detalle-envio">
+                    <span className="font-mono text-eyebrow uppercase tracking-wide text-muted-foreground">
+                      {t(detalle.envio.conLluvia ? "restaurantes.pedidos.detalle.envioLluvia" : "restaurantes.pedidos.detalle.envio", { km: formatMoney(detalle.envio.distanciaKm) })}
+                    </span>
+                    <span className="tabular-nums text-muted-foreground">{dinero(detalle.envio.monto)}</span>
+                  </div>
+                ) : null}
                 {detalle.propina != null && (
                   <div className="flex items-center justify-between gap-3 px-3 py-2">
                     <span className="font-mono text-eyebrow uppercase tracking-wide text-muted-foreground">{t("restaurantes.pedidos.detalle.propina")}</span>
