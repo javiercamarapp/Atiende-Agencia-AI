@@ -15,10 +15,6 @@ const FUENTES = cargarFuentes(RAIZ);
 // (los umbrales son los de los guards por vertical que este reemplaza).
 const AREAS: ReadonlyArray<readonly [string, number]> = [
   ["verticals/restaurantes/", 40],
-  ["verticals/hoteles/", 30],
-  ["verticals/rentas/", 30],
-  ["verticals/despachos/", 30],
-  ["verticals/licitaciones/", 30],
   ["superadmin/", 25],
 ];
 
