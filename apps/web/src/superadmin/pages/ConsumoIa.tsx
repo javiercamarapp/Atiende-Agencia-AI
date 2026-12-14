@@ -4,7 +4,8 @@
 //   - Tabla por rol/agente: gasto de HOY contra su techo diario de turnos por organizacion ("sin techo" si el rol no tiene).
 // Backend real: GET /superadmin/gasto-api/consumo-ia (step-up) y GET /superadmin/consola/resumen. Cada bloque carga y falla POR
 // SEPARADO; un campo sin dato se pinta "—" con su motivo, nunca un cero inventado. Base sin la migracion 0047: "no disponible aun".
-import { AreaChartSimple, Callout, ChartCard, DataTable, EstadoCargando, EstadoError, PageContainer, PageHeader, StatusBadge } from "@atiende/ui";
+import { AreaChartSimple, Callout, ChartCard, DataTable, EstadoCargando, EstadoError, PageContainer, StatusBadge } from "@atiende/ui";
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import type { CalloutTone, DataTableColumna } from "@atiende/ui";
 import { BarraProgreso } from "../../components/BarraProgreso.tsx";
 import { fetchConsolaResumen, usd as usdResumen } from "../lib/consola-client.ts";
@@ -88,14 +89,14 @@ const COLUMNAS: readonly DataTableColumna<RolConsumo>[] = [
   },
 ];
 
-export function SuperAdminConsumoIaPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
+export function SuperAdminConsumoIaPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
   const dep = [apiBaseUrl, token] as const;
   const { carga: consumo, recargar: recargarConsumo } = useCarga<RespuestaConsumoIa>(() => fetchJson<RespuestaConsumoIa>(apiBaseUrl, token, "/superadmin/gasto-api/consumo-ia"), dep, "No se pudo cargar el consumo por rol.");
   const { carga: resumen, recargar: recargarResumen } = useCarga<ConsolaResumen>(() => fetchConsolaResumen(apiBaseUrl, token), dep, "No se pudo cargar el costo diario.");
 
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <PageHeader titulo="Consumo de IA" descripcion="Cuánto gasta cada rol y agente hoy contra su techo, el costo diario y las alertas que piden atención. Cifras reales de los modelos; lo que no tiene dato se muestra como «—»." />
+      <EncabezadoPagina incrustada={incrustada} titulo="Consumo de IA" descripcion="Cuánto gasta cada rol y agente hoy contra su techo, el costo diario y las alertas que piden atención. Cifras reales de los modelos; lo que no tiene dato se muestra como «—»." />
 
       {consumo.estado === "cargando" && <EstadoCargando etiqueta="Cargando consumo por rol…" />}
       {consumo.estado === "error" && <EstadoError mensaje={`No se pudo cargar: ${consumo.mensaje}`} onReintentar={recargarConsumo} />}

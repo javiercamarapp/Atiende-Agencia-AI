@@ -53,7 +53,6 @@ const SuperAdminShell = cargaPerezosa(() => import("./superadmin/SuperAdminShell
 const SuperAdminAgentesPestanasPage = cargaPerezosa(() => import("./superadmin/pages/AgentesPestanas.tsx"), "SuperAdminAgentesPestanasPage");
 const SuperAdminOrganizacionesPage = cargaPerezosa(() => import("./superadmin/pages/Organizaciones.tsx"), "SuperAdminOrganizacionesPage");
 const SuperAdminOrganizacionFichaPage = cargaPerezosa(() => import("./superadmin/pages/OrganizacionFicha.tsx"), "SuperAdminOrganizacionFichaPage");
-const SuperAdminConsumoIaPage = cargaPerezosa(() => import("./superadmin/pages/ConsumoIa.tsx"), "SuperAdminConsumoIaPage");
 const SuperAdminAuthzAuditoriaPage = cargaPerezosa(() => import("./superadmin/pages/AuthzAuditoria.tsx"), "SuperAdminAuthzAuditoriaPage");
 const SuperAdminIntegracionesPage = cargaPerezosa(() => import("./superadmin/pages/Integraciones.tsx"), "SuperAdminIntegracionesPage");
 const SuperAdminSaludPage = cargaPerezosa(() => import("./superadmin/pages/Salud.tsx"), "SuperAdminSaludPage");
@@ -66,7 +65,6 @@ const SuperAdminSupresionPage = cargaPerezosa(() => import("./superadmin/pages/S
 const SuperAdminWhatsappMetaPage = cargaPerezosa(() => import("./superadmin/pages/WhatsappMeta.tsx"), "SuperAdminWhatsappMetaPage");
 const PrivacidadOrganizacionPage = cargaPerezosa(() => import("./pages/PrivacidadOrganizacion.tsx"), "PrivacidadOrganizacionPage");
 const SuperAdminCostosFacturacionPage = cargaPerezosa(() => import("./superadmin/pages/CostosFacturacion.tsx"), "SuperAdminCostosFacturacionPage");
-const SuperAdminPlanesPage = cargaPerezosa(() => import("./superadmin/pages/Planes.tsx"), "SuperAdminPlanesPage");
 const NotificacionesPagina = cargaPerezosa(() => import("./components/NotificacionesPagina.tsx"), "NotificacionesPagina");
 const PlanYUsoPagina = cargaPerezosa(() => import("./components/PlanYUsoPagina.tsx"), "PlanYUsoPagina");
 const RestaurantesPrimerosPasosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/PrimerosPasos.tsx"), "RestaurantesPrimerosPasosPage");
@@ -293,11 +291,6 @@ function SuperAdminOrganizacionFichaRoute() {
   return <SuperAdminOrganizacionFichaPage {...ctx} />;
 }
 
-function SuperAdminConsumoIaRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminConsumoIaPage {...ctx} />;
-}
-
 function SuperAdminIntegracionesRoute() {
   const ctx = useSuperAdminCtx();
   return <SuperAdminIntegracionesPage {...ctx} />;
@@ -343,11 +336,6 @@ function SuperAdminAgentesPestanasRoute() {
 function SuperAdminCostosFacturacionRoute() {
   const ctx = useSuperAdminCtx();
   return <SuperAdminCostosFacturacionPage {...ctx} />;
-}
-
-function SuperAdminPlanesRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminPlanesPage {...ctx} />;
 }
 
 function SuperAdminNotificacionesRoute() {
@@ -449,7 +437,6 @@ export function App() {
         <Route element={<SuperAdminLayoutRoute />}>
           <Route path="/superadmin" element={<SuperAdminRoute />} />
           <Route path="/superadmin/parte-diario" element={<SuperAdminParteDiarioRoute />} />
-          <Route path="/superadmin/consumo-ia" element={<SuperAdminConsumoIaRoute />} />
           <Route path="/superadmin/salud" element={<SuperAdminSaludRoute />} />
           <Route path="/superadmin/organizaciones" element={<SuperAdminOrganizacionesRoute />} />
           <Route path="/superadmin/organizaciones/:id" element={<SuperAdminOrganizacionFichaRoute />} />
@@ -459,7 +446,6 @@ export function App() {
           <Route path="/superadmin/privacidad" element={<SuperAdminPrivacidadRoute />} />
           <Route path="/superadmin/supresion" element={<SuperAdminSupresionRoute />} />
           <Route path="/superadmin/costos-facturacion" element={<SuperAdminCostosFacturacionRoute />} />
-          <Route path="/superadmin/planes" element={<SuperAdminPlanesRoute />} />
           <Route path="/superadmin/agentes" element={<SuperAdminAgentesPestanasRoute />} />
           <Route path="/superadmin/notificaciones" element={<SuperAdminNotificacionesRoute />} />
           <Route path="/superadmin/auditoria-denegaciones" element={<SuperAdminAuthzAuditoriaRoute />} />

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// SA-L-21: /superadmin/costos-facturacion = cuatro pestanas que montan las paginas existentes (sin duplicar su logica y sin h1
+// Consumo y costos: /superadmin/costos-facturacion = seis pestanas que montan las paginas existentes (sin duplicar su logica y sin h1
 // propio), la pestana activa en la URL (?tab=), dos KpiTiles que salen del resumen de la consola y las rutas viejas que redirigen.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -17,6 +17,8 @@ import { click, flushMicrotasks, renderComponent, type RenderedComponent } from 
 vi.mock("../src/superadmin/pages/Facturacion.tsx", () => ({ SuperAdminFacturacionPage: (p: { incrustada?: boolean }) => <div data-testid="hija-facturacion">facturacion incrustada={String(p.incrustada)}</div> }));
 vi.mock("../src/superadmin/pages/CostosMargen.tsx", () => ({ SuperAdminCostosMargenPage: (p: { incrustada?: boolean }) => <div data-testid="hija-costos">costos incrustada={String(p.incrustada)}</div> }));
 vi.mock("../src/superadmin/pages/PylVertical.tsx", () => ({ SuperAdminPylVerticalPage: (p: { incrustada?: boolean }) => <div data-testid="hija-pyl">pyl incrustada={String(p.incrustada)}</div> }));
+vi.mock("../src/superadmin/pages/ConsumoIa.tsx", () => ({ SuperAdminConsumoIaPage: (p: { incrustada?: boolean }) => <div data-testid="hija-consumo">consumo incrustada={String(p.incrustada)}</div> }));
+vi.mock("../src/superadmin/pages/Planes.tsx", () => ({ SuperAdminPlanesPage: (p: { incrustada?: boolean }) => <div data-testid="hija-planes">planes incrustada={String(p.incrustada)}</div> }));
 vi.mock("../src/superadmin/pages/Contratos.tsx", () => ({ SuperAdminContratosPage: (p: { incrustada?: boolean }) => <div data-testid="hija-contratos">contratos incrustada={String(p.incrustada)}</div> }));
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -78,24 +80,24 @@ describe("SuperAdminCostosFacturacionPage", () => {
     expect(rendered.container.querySelector('[data-testid="hija-pyl"]')?.textContent).toContain("incrustada=true");
     expect(rendered.container.querySelector('[data-testid="hija-facturacion"]')).toBeNull();
     expect(rendered.container.querySelectorAll("h1")).toHaveLength(1);
-    expect(rendered.container.querySelector("h1")?.textContent).toBe("Costos y facturación");
+    expect(rendered.container.querySelector("h1")?.textContent).toBe("Consumo y costos");
   });
 
-  it("sin ?tab= (o con uno invalido) abre Facturacion; cambiar de pestana actualiza la URL", async () => {
+  it("sin ?tab= (o con uno invalido) abre Consumo de IA; cambiar de pestana actualiza la URL", async () => {
     stubResumen(resumen());
     rendered = await montar("/superadmin/costos-facturacion?tab=nada");
-    expect(rendered.container.querySelector('[data-testid="hija-facturacion"]')).not.toBeNull();
+    expect(rendered.container.querySelector('[data-testid="hija-consumo"]')).not.toBeNull();
     const pestanas = [...rendered.container.querySelectorAll('[role="tab"]')];
-    expect(pestanas.map((t) => t.textContent)).toEqual(["Facturación", "Costos y margen", "P&L", "Contratos"]);
+    expect(pestanas.map((t) => t.textContent)).toEqual(["Consumo de IA", "Facturación", "Costos y margen", "P&L", "Contratos", "Planes y precios"]);
     await act(async () => {
-      const t = pestanas[3]!;
+      const t = pestanas[4]!;
       t.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       click(t);
       await flushMicrotasks();
     });
     expect(url(rendered)).toBe("/superadmin/costos-facturacion?tab=contratos");
     expect(rendered.container.querySelector('[data-testid="hija-contratos"]')).not.toBeNull();
-    expect(rendered.container.querySelector('[data-testid="hija-facturacion"]')).toBeNull();
+    expect(rendered.container.querySelector('[data-testid="hija-consumo"]')).toBeNull();
   });
 
   it("KpiTiles: gasto historico y costo por operacion = gasto / operaciones, ambos del resumen", async () => {
@@ -123,24 +125,27 @@ describe("SuperAdminCostosFacturacionPage", () => {
     rendered = await montar("/superadmin/costos-facturacion");
     expect(valores(rendered)).toEqual(["—", "—"]);
     expect(rendered.container.textContent).toContain("No se pudo cargar");
-    expect(rendered.container.querySelector('[data-testid="hija-facturacion"]')).not.toBeNull();
+    expect(rendered.container.querySelector('[data-testid="hija-consumo"]')).not.toBeNull();
   });
 
-  it("costoPorOperacion con cero operaciones es null con motivo; pestanaValida cae a facturacion", () => {
+  it("costoPorOperacion con cero operaciones es null con motivo; pestanaValida cae a consumo", () => {
     expect(costoPorOperacion(resumen({ operaciones: { valor: { total: 0, porVertical: [], serie14d: [], verticalesSinFuente: [] } } })).valor).toBeNull();
     expect(costoPorOperacion(resumen({ operaciones: { valor: { total: 4, porVertical: [], serie14d: [], verticalesSinFuente: ["despachos"] } } }))).toEqual({ valor: 10, nota: "Operaciones sin fuente en: despachos." });
-    expect(pestanaValida(null)).toBe("facturacion");
+    expect(pestanaValida(null)).toBe("consumo");
     expect(pestanaValida("pyl")).toBe("pyl");
   });
 });
 
 describe("redirecciones de las rutas viejas de costos (sin 404)", () => {
-  it("facturacion, costos-margen, pyl y contratos redirigen a su pestana; el destino tiene Route real en App.tsx", async () => {
+  it("facturacion, costos-margen, pyl, contratos, consumo de IA y planes redirigen a su pestana; el destino tiene Route real en App.tsx", async () => {
     const esperado: Record<string, string> = {
       "/superadmin/facturacion": "/superadmin/costos-facturacion?tab=facturacion",
       "/superadmin/costos-margen": "/superadmin/costos-facturacion?tab=costos",
       "/superadmin/pyl": "/superadmin/costos-facturacion?tab=pyl",
       "/superadmin/contratos": "/superadmin/costos-facturacion?tab=contratos",
+      "/superadmin/consumo-ia": "/superadmin/costos-facturacion?tab=consumo",
+      "/superadmin/gasto-api": "/superadmin/costos-facturacion?tab=consumo",
+      "/superadmin/planes": "/superadmin/costos-facturacion?tab=planes",
     };
     expect(appSrc).toContain('path="/superadmin/costos-facturacion"');
     for (const [vieja, nueva] of Object.entries(esperado)) {

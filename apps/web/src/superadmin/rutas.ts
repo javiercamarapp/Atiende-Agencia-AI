@@ -16,7 +16,6 @@ import {
   BellOff,
   Building2,
   Coins,
-  DollarSign,
   KeyRound,
   LayoutGrid,
   Lock,
@@ -24,7 +23,6 @@ import {
   Plug,
   Power,
   ShieldOff,
-  Tags,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -53,10 +51,9 @@ export const AGENTES: readonly RutaSuperadmin[] = [{ to: "/superadmin/agentes", 
 
 export const NEGOCIO: readonly RutaSuperadmin[] = [
   { to: "/superadmin/organizaciones", label: "Cuentas", icon: Building2 },
-  // SA-L-21/22/24: en Likida Costos & Facturacion, Consumo de IA y Ejecutivo / Board son UNA entrada cada uno. Las rutas viejas
-  // (facturacion, costos-margen, pyl, contratos, gasto-api, cfo) siguen vivas como redireccion (REDIRECCIONES_SUPERADMIN).
-  { to: "/superadmin/costos-facturacion", label: "Costos y facturación", icon: Coins },
-  { to: "/superadmin/consumo-ia", label: "Consumo de IA", icon: DollarSign },
+  // Consumo y costos: consumo de IA, facturacion, costos y margen, P&L, contratos y planes son pestanas de una sola pagina. Las rutas
+  // viejas siguen vivas como redireccion a su pestana (REDIRECCIONES_SUPERADMIN).
+  { to: "/superadmin/costos-facturacion", label: "Consumo y costos", icon: Coins },
 ];
 
 export const PLATAFORMA: readonly RutaSuperadmin[] = [{ to: "/superadmin/integraciones", label: "Integraciones", icon: Plug }];
@@ -66,7 +63,6 @@ export const CONTROL: readonly RutaSuperadmin[] = [
   { to: "/superadmin/auditoria-denegaciones", label: "Auditoría de denegaciones", icon: ShieldOff },
   { to: "/superadmin/privacidad", label: "Privacidad", icon: Lock },
   { to: "/superadmin/supresion", label: "Supresión de contactos", icon: BellOff },
-  { to: "/superadmin/planes", label: "Planes y precios", icon: Tags },
 ];
 
 export const SISTEMA: readonly RutaSuperadmin[] = [
@@ -116,13 +112,14 @@ export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/agente-extractor": "/superadmin/agentes",
   "/superadmin/agente-conciliacion": "/superadmin/agentes",
   "/superadmin/acciones": "/superadmin",
-  // SA-L-21: las cuatro paginas de costos son pestanas de una sola (la pestana activa va en `?tab=`).
+  // Consumo y costos: cada pagina vieja es una pestana (la pestana activa va en `?tab=`).
+  "/superadmin/consumo-ia": "/superadmin/costos-facturacion?tab=consumo",
+  "/superadmin/planes": "/superadmin/costos-facturacion?tab=planes",
   "/superadmin/facturacion": "/superadmin/costos-facturacion?tab=facturacion",
   "/superadmin/costos-margen": "/superadmin/costos-facturacion?tab=costos",
   "/superadmin/pyl": "/superadmin/costos-facturacion?tab=pyl",
   "/superadmin/contratos": "/superadmin/costos-facturacion?tab=contratos",
-  // SA-L-22 y SA-L-24: renombradas como en Likida.
-  "/superadmin/gasto-api": "/superadmin/consumo-ia",
+  "/superadmin/gasto-api": "/superadmin/costos-facturacion?tab=consumo",
   "/superadmin/cfo": "/superadmin/costos-facturacion",
   "/superadmin/ejecutivo": "/superadmin/costos-facturacion",
   "/superadmin/zona-cfo": "/superadmin/seguridad",

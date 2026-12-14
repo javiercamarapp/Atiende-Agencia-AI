@@ -261,7 +261,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
   const acciones = (
     <>
       {rutaExiste("/superadmin/analitica") && <PillLink to="/superadmin/analitica">{t("superadmin.consola.pill.analitica")}</PillLink>}
-      {rutaExiste("/superadmin/consumo-ia") && <PillLink to="/superadmin/consumo-ia">{t("superadmin.consola.pill.costos")}</PillLink>}
+      {rutaExiste("/superadmin/costos-facturacion") && <PillLink to="/superadmin/costos-facturacion?tab=consumo">{t("superadmin.consola.pill.costos")}</PillLink>}
       <PillLink to={PARTE_DIARIO}>{t("superadmin.consola.pill.parte")}</PillLink>
     </>
   );
