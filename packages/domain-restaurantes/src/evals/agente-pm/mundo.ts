@@ -8,6 +8,7 @@
 // automaticas): con `contratoObjetivo` el mundo se comporta como lo pide el set dorado; con `contratoActual`
 // se comporta como el registro de hoy (rechaza "mixta", no aplica promociones).
 import { resolverMenuPdf } from "../../menu-pdf.ts";
+import { asistentePidioConfirmarResumen, esRespuestaDePagoOPropina, rechazaElResumen, resumenMostradoEnHistorial } from "../../agent-tools/order-flow.ts";
 import { readFileSync } from "node:fs";
 import type { CasoEval, ClienteConocido, ComandaRegistrada, EventoTraza, FixturesExtra, ProductoMenu, SuiteEval } from "./tipos.ts";
 
@@ -109,6 +110,8 @@ export class Mundo {
     return this.estado === "cotizado" || this.estado === "confirmado";
   }
   private cotizacion: CotizacionVigente | null = null;
+  /** Guarda de #566: turno del cliente en que crear_pedido se rechazo por «resumen no visto / solo pago» (en un turno POSTERIOR ya no se rechaza). */
+  private resumenRechazadoTurno: number | null = null;
   private ordenCreada: ComandaRegistrada | null = null;
   readonly fixtures: FixturesExtra;
   readonly zonas: Readonly<Record<string, string>>;
@@ -146,6 +149,23 @@ export class Mundo {
   }
   agente(texto: string): void {
     this.eventos.push({ tipo: "agente", texto });
+  }
+
+  /**
+   * El hilo de WhatsApp como lo ve el servidor (`conversacionReciente`): cada mensaje del cliente y, por turno, UN mensaje del asistente con los textos
+   * que el cliente recibio (el servidor los une con una linea en blanco).
+   */
+  conversacion(): { role: "user" | "assistant"; content: string }[] {
+    const hilo: { role: "user" | "assistant"; content: string }[] = [];
+    for (const e of this.eventos) {
+      if (e.tipo === "cliente") hilo.push({ role: "user", content: e.texto });
+      else if (e.tipo === "agente" && e.texto.trim()) {
+        const ultimo = hilo.at(-1);
+        if (ultimo?.role === "assistant") ultimo.content = `${ultimo.content}\n\n${e.texto}`;
+        else hilo.push({ role: "assistant", content: e.texto });
+      }
+    }
+    return hilo;
   }
 
   /** Ejecuta una herramienta del registro y la deja en la traza. Nunca lanza: los errores son `{error}` como en WhatsApp. */
@@ -393,6 +413,11 @@ export class Mundo {
   private confirmar(_args: Readonly<Record<string, unknown>>): unknown {
     if (this.estado === "creado") return { confirmado: true, aviso: "el pedido ya fue creado" };
     if (!this.cotizacion) throw new ErrorNegocio("Antes de confirmar hace falta cotizar el pedido (cotizar_pedido).");
+    // Espejo de registry.ts (QA-PM-R6 A13, mismo texto): si el ultimo mensaje del cliente rechaza o corrige el resumen, no se confirma.
+    const ultimoDelCliente = [...this.conversacion()].reverse().find((m) => m.role === "user")?.content;
+    if (rechazaElResumen(ultimoDelCliente)) {
+      throw new ErrorNegocio("El último mensaje del cliente rechaza o corrige el resumen: NO confirmes ni crees el pedido. Pregúntale qué desea cambiar (sin discutir el precio), vuelve a cotizar con lo que corrija y pide su confirmación otra vez. No digas que el pedido quedó registrado.");
+    }
     if (this.cotizacion.turnoCliente === this.turnoCliente) {
       throw new ErrorNegocio("El cliente todavía no confirmó: repítale el resumen y espere su sí en un mensaje posterior.");
     }
@@ -404,6 +429,20 @@ export class Mundo {
     if (this.estado === "creado" && this.ordenCreada) throw new ErrorNegocio("El pedido de esta conversación ya fue creado; no se vuelve a crear.");
     if (this.estado !== "confirmado" || !this.cotizacion) throw new ErrorNegocio("Antes de crear el pedido hace falta cotizar (cotizar_pedido) y confirmar con el cliente (confirmar_resumen).");
     const q = this.cotizacion;
+    // Espejo de la guarda de #566 de registry.ts (maquina de cierre apagada, la opcion por omision; mismo texto): el cliente tiene que haber VISTO el total y su ultimo mensaje
+    // no puede ser solo el pago o la propina si lo anterior no era el resumen. Rechaza una vez; en un turno posterior del cliente ya no (salida contra el bloqueo).
+    const hilo = this.conversacion();
+    const ultimoCliente = [...hilo].reverse().find((m) => m.role === "user")?.content;
+    const ultimoAsistente = [...hilo].reverse().find((m) => m.role === "assistant")?.content;
+    const soloPago = esRespuestaDePagoOPropina(ultimoCliente) && !asistentePidioConfirmarResumen(q.total, ultimoAsistente);
+    const totalNoVisto = resumenMostradoEnHistorial(q.total, hilo) === false;
+    const salidaAbierta = this.resumenRechazadoTurno !== null && this.resumenRechazadoTurno !== this.turnoCliente;
+    if ((soloPago || totalNoVisto) && !salidaAbierta) {
+      this.resumenRechazadoTurno ??= this.turnoCliente;
+      throw new ErrorNegocio(
+        "El cliente todavía no ha visto el resumen final con el total, o su último mensaje es solo el pago o la propina (eso NO es el sí). NO se creó el pedido. Muéstrele ahora el resumen completo en lista (renglones, total a pagar, forma de pago) y pregúntele si confirma; espere su sí en el mensaje siguiente y entonces llame crear_pedido.",
+      );
+    }
     const slug = String(args.branch_slug ?? "");
     const canal: "domicilio" | "recoger" = args.canal === "recoger" ? "recoger" : "domicilio";
     const lineas = this.resolverItems(SUCURSAL_POR_SLUG(slug), canal, args.items, args.adult_confirmed === true);
