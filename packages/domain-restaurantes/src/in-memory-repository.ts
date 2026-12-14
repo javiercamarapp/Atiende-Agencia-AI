@@ -6,6 +6,17 @@
 // fallback dev/CI sin Postgres real — mismo rol que InMemoryStateStore en
 // @atiende/core-conversation.
 import { normalizePhone } from "./phone.ts";
+import {
+  ESTADOS_PEDIDO_VIGENTE,
+  cursorDeRanking,
+  desplazamientoDeCursor,
+  frecuenciaEnDias,
+  redondearPesos,
+  type CustomerMetricas,
+  type DatosOrigenPedido,
+  type MarcaCliente,
+  type ProcedenciasCartera,
+} from "./clientes-procedencia.ts";
 import { PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError, type AvisoPagoTransferencia, type EstadoPagoTransferencia, type LecturaDatosTransferencia } from "./pago-transferencia.ts";
 import type { SolicitudRepartoInput } from "./reparto/mensajes.ts";
 import { avanzarEstadoEntrega } from "@atiende/whatsapp-gateway";
@@ -327,6 +338,11 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
   private readonly branchProducts: StoredBranchProduct[] = [];
   private readonly promotions = new Map<string, StoredPromotion>();
   private readonly customers = new Map<string, Customer>();
+  /** Migracion 118: procedencia por cliente (`seedCustomerProcedencia`). `procedenciaNoDisponible = true` simula la base sin la 118. */
+  private readonly procedenciaPorCliente = new Map<string, readonly string[]>();
+  procedenciaNoDisponible = false;
+  /** Captura y primer evento de cada pedido (090/050) para `getOrderOrigen` (`seedOrderOrigen`). */
+  private readonly origenPorPedido = new Map<string, Pick<DatosOrigenPedido, "capturadoPor" | "canalCaptura" | "primerActor" | "importado">>();
   private readonly customerIdByOrgPhone = new Map<string, string>();
   private readonly addresses = new Map<string, MemAddress[]>();
   // Cliente 360 (migracion 049): espejo en memoria de las columnas/tablas nuevas.
@@ -2325,7 +2341,35 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return ultimo;
   }
 
+  seedCustomerProcedencia(customerId: string, procedencia: readonly string[] | null): void {
+    if (procedencia && procedencia.length > 0) this.procedenciaPorCliente.set(customerId, [...procedencia]);
+    else this.procedenciaPorCliente.delete(customerId);
+  }
+
+  seedOrderOrigen(orderId: string, origen: Partial<Pick<DatosOrigenPedido, "capturadoPor" | "canalCaptura" | "primerActor" | "importado">>): void {
+    this.origenPorPedido.set(orderId, { capturadoPor: origen.capturadoPor ?? null, canalCaptura: origen.canalCaptura ?? null, primerActor: origen.primerActor ?? null, importado: origen.importado ?? false });
+  }
+
+  /** Pedidos vigentes del cliente en esta organizacion (mismo criterio que la 118 y `cartera_kpis`). */
+  private pedidosVigentesDe(organizationId: string, customerId: string): StoredOrder[] {
+    return this.orders.filter((o) => o.organizationId === organizationId && o.customerId === customerId && ESTADOS_PEDIDO_VIGENTE.includes(o.status));
+  }
+
+  private marcasDe(organizationId: string, pedidos: readonly StoredOrder[]): MarcaCliente[] {
+    const porSucursal = new Map<string, number>();
+    for (const o of pedidos) porSucursal.set(o.propertyId, (porSucursal.get(o.propertyId) ?? 0) + 1);
+    return [...porSucursal.entries()]
+      .map(([propertyId, n]) => {
+        const b = this.branches.get(propertyId);
+        return { propertyId, nombre: b && b.organizationId === organizationId ? b.name : null, pedidos: n };
+      })
+      .sort((a, b) => b.pedidos - a.pedidos || (a.nombre ?? "").localeCompare(b.nombre ?? ""));
+  }
+
   async listCustomers(organizationId: string, filter: CustomerListFilter): Promise<CustomerListPage> {
+    const orden = filter.orden ?? "id";
+    const pidioFiltro118 = filter.procedencia !== undefined || filter.segmento !== undefined || orden !== "id";
+    if (this.procedenciaNoDisponible && pidioFiltro118) return { customers: [], nextCursor: null, filtrosDisponibles: false };
     const search = filter.search?.trim().toLowerCase();
     const tiers = this.tiersDeOrganizacion(organizationId);
     const limiteInactivoMs = filter.inactivoDias === undefined ? null : Date.now() - filter.inactivoDias * 86_400_000;
@@ -2341,21 +2385,92 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
         if (ultimo !== null && Date.parse(ultimo) >= limiteInactivoMs) return false;
       }
       if (filter.propertyId !== undefined && !this.orders.some((o) => o.customerId === c.id && o.propertyId === filter.propertyId)) return false;
+      const procedencia = this.procedenciaPorCliente.get(c.id) ?? null;
+      if (filter.procedencia !== undefined && !procedencia?.includes(filter.procedencia)) return false;
+      if (filter.segmento === "gym" && !procedencia?.includes("gym")) return false;
+      if (filter.segmento === "sin_gym" && procedencia?.includes("gym")) return false;
       return true;
     });
     // Orden por `id asc` — mismo criterio (y mismo formato de cursor: el último id
     // visto) que PostgresRestaurantesRepository.listCustomers, para que ambos
     // adaptadores paginen de forma idéntica (ver comentario de ese método).
+    const extra = (c: Customer) => {
+      const vigentes = this.pedidosVigentesDe(organizationId, c.id);
+      return { pedidos: vigentes.length, gastado: redondearPesos(vigentes.reduce((suma, o) => suma + o.total, 0)), marcas: this.marcasDe(organizationId, vigentes) };
+    };
     matching = matching.sort((a, b) => a.id.localeCompare(b.id));
-
-    const cursorBoundary = filter.cursor;
-    if (cursorBoundary) {
-      matching = matching.filter((c) => c.id > cursorBoundary);
+    let desplazamiento = 0;
+    if (orden === "id") {
+      const cursorBoundary = filter.cursor;
+      if (cursorBoundary) matching = matching.filter((c) => c.id > cursorBoundary);
+    } else {
+      // Mismo orden que clientes_cartera_v2: gasto (o pedidos y luego gasto) descendente, desempate por id.
+      const m = new Map(matching.map((c) => [c.id, extra(c)] as const));
+      matching = matching.sort((a, b) => {
+        const ea = m.get(a.id)!;
+        const eb = m.get(b.id)!;
+        if (orden === "pedidos" && eb.pedidos !== ea.pedidos) return eb.pedidos - ea.pedidos;
+        return eb.gastado - ea.gastado || a.id.localeCompare(b.id);
+      });
+      desplazamiento = desplazamientoDeCursor(filter.cursor);
+      matching = matching.slice(desplazamiento);
     }
 
-    const page = matching.slice(0, filter.limit).map((c) => ({ ...c, tier: tiers.get(c.id) ?? null, lastOrderAt: this.ultimoPedidoDeCliente(c.id) }));
-    const nextCursor = matching.length > filter.limit ? page[page.length - 1]!.id : null;
+    const page = matching.slice(0, filter.limit).map((c) => {
+      const e = extra(c);
+      const base = { ...c, tier: tiers.get(c.id) ?? null, lastOrderAt: this.ultimoPedidoDeCliente(c.id) };
+      if (this.procedenciaNoDisponible) return base;
+      return { ...base, procedencia: this.procedenciaPorCliente.get(c.id) ?? null, totalGastado: e.gastado, pedidosVigentes: e.pedidos, marcas: e.marcas };
+    });
+    const hayMas = matching.length > filter.limit;
+    const nextCursor = !hayMas ? null : orden === "id" ? page[page.length - 1]!.id : cursorDeRanking(desplazamiento + page.length);
     return { customers: page, nextCursor, filtrosDisponibles: true };
+  }
+
+  async listProcedenciasCartera(organizationId: string): Promise<ProcedenciasCartera> {
+    if (this.procedenciaNoDisponible) return { disponible: false };
+    const conteo = new Map<string, number>();
+    for (const c of this.customers.values()) {
+      if (c.organizationId !== organizationId) continue;
+      for (const v of this.procedenciaPorCliente.get(c.id) ?? []) conteo.set(v, (conteo.get(v) ?? 0) + 1);
+    }
+    const procedencias = [...conteo.entries()].map(([valor, clientes]) => ({ valor, clientes })).sort((a, b) => b.clientes - a.clientes || a.valor.localeCompare(b.valor));
+    return { disponible: true, procedencias: procedencias.slice(0, 100) };
+  }
+
+  async getCustomerMetricas(organizationId: string, customerId: string): Promise<CustomerMetricas | null> {
+    const c = this.customers.get(customerId);
+    if (!c || c.organizationId !== organizationId) return null;
+    const vigentes = this.pedidosVigentesDe(organizationId, customerId);
+    const totalGastado = redondearPesos(vigentes.reduce((suma, o) => suma + o.total, 0));
+    const fechas = vigentes.map((o) => o.createdAt).sort();
+    const primeraCompra = fechas[0] ?? null;
+    const ultimaCompra = fechas[fechas.length - 1] ?? null;
+    return {
+      pedidos: vigentes.length,
+      totalGastado,
+      ticketPromedio: vigentes.length > 0 ? redondearPesos(totalGastado / vigentes.length) : null,
+      primeraCompra,
+      ultimaCompra,
+      frecuenciaDias: frecuenciaEnDias(primeraCompra, ultimaCompra, vigentes.length),
+      marcas: this.marcasDe(organizationId, vigentes),
+      procedencia: this.procedenciaNoDisponible ? null : (this.procedenciaPorCliente.get(customerId) ?? null),
+      procedenciaDisponible: !this.procedenciaNoDisponible,
+    };
+  }
+
+  async getOrderOrigen(organizationId: string, orderId: string): Promise<DatosOrigenPedido | null> {
+    const o = this.orders.find((x) => x.id === orderId && x.organizationId === organizationId);
+    if (!o) return null;
+    const semilla = this.origenPorPedido.get(orderId);
+    return {
+      source: o.source,
+      createdAt: o.createdAt,
+      capturadoPor: semilla?.capturadoPor ?? null,
+      canalCaptura: semilla?.canalCaptura ?? null,
+      primerActor: semilla?.primerActor ?? null,
+      importado: semilla?.importado ?? false,
+    };
   }
 
   async getCarteraKpis(organizationId: string): Promise<CarteraKpis> {

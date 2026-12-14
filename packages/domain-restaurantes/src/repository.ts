@@ -1,3 +1,4 @@
+import type { CustomerMetricas, DatosOrigenPedido, ProcedenciasCartera } from "./clientes-procedencia.ts";
 // Puerto de acceso a datos de domain-restaurantes — mismo patrón dual de adaptador
 // que ya usa @atiende/core-conversation (InMemoryStateStore/RedisLockStore
 // implementando cada uno su propio puerto, StateStore/LockStore): un puerto TS
@@ -581,6 +582,13 @@ export interface RestaurantesRepository {
   listCustomers(organizationId: string, filter: CustomerListFilter): Promise<CustomerListPage>;
   /** Migracion 054. Sin ella: `{ disponible: false }` (nunca un error). */
   getCarteraKpis(organizationId: string): Promise<CarteraKpis>;
+  /** Migracion 118: clientes por fuente de procedencia (facetas del filtro). Sin ella: `{ disponible: false }`. */
+  listProcedenciasCartera(organizationId: string): Promise<ProcedenciasCartera>;
+  /** Ficha: ticket promedio, frecuencia, ultima compra y marcas, calculados de los pedidos de ESTA organizacion (no de notas). `null` si el
+   * cliente no es de la organizacion. La procedencia (118) viene `null` con `procedenciaDisponible: false` en la base sin migrar. */
+  getCustomerMetricas(organizationId: string, customerId: string): Promise<CustomerMetricas | null>;
+  /** Como entro un pedido: fuente, canal y quien lo capturo (090) y el primer evento del historial (050). `null` si no es de la organizacion. */
+  getOrderOrigen(organizationId: string, orderId: string): Promise<DatosOrigenPedido | null>;
   /**
    * Migracion 054: importa la cartera (filas ya normalizadas, hasta 5,000), upsert por (organizacion, telefono) que NO pisa el nombre ni la nota
    * conocidos, SIN crear pedidos y SIN mandar mensajes. Idempotente por `huella` (sha-256 hex del archivo). Sin la migracion: `{ disponible: false }`.

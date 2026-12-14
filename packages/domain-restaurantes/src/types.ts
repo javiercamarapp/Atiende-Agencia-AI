@@ -1,3 +1,4 @@
+import type { CustomerOrdenCartera, CustomerSegmento, MarcaCliente } from "./clientes-procedencia.ts";
 import type { CustomerAddressDetail, TasteProposal } from "./cliente-360/types.ts";
 // Tipos de dominio de restaurantes — port de las formas de
 // restaurantes/supabase/functions/_shared/create-order-core.ts, renombrando
@@ -635,12 +636,23 @@ export interface CustomerListFilter {
   readonly inactivoDias?: number;
   /** Clientes que han pedido en esa sucursal. */
   readonly propertyId?: string;
+  /** Migracion 118: una fuente de procedencia (`PROCEDENCIA_RE`). Sin la migracion: `filtrosDisponibles: false`. */
+  readonly procedencia?: string;
+  /** Migracion 118: socios del gimnasio o el resto. */
+  readonly segmento?: CustomerSegmento;
+  /** Migracion 118: ranking por gasto o por pedidos (el cursor es entonces `o:<desplazamiento>`). Por omision `id`. */
+  readonly orden?: CustomerOrdenCartera;
 }
 
 /** Un cliente del listado de cartera. `tier`/`lastOrderAt` salen de la migracion 054; sin ella son `null`. */
 export interface CustomerListItem extends Customer {
   readonly tier: CustomerTier | null;
   readonly lastOrderAt: string | null;
+  /** Migracion 118 (ausentes sin ella): procedencia, gasto y pedidos vigentes, y sucursales donde ha pedido (misma organizacion). */
+  readonly procedencia?: readonly string[] | null;
+  readonly totalGastado?: number;
+  readonly pedidosVigentes?: number;
+  readonly marcas?: readonly MarcaCliente[];
 }
 
 export interface CustomerListPage {

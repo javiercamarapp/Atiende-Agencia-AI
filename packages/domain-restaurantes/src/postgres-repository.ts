@@ -10,6 +10,19 @@
 // Supabase Auth de usuario, el "service role" original se traduce aquí a una sesión
 // de sistema con userId:null + policies RLS explícitas para esa sesión).
 import { descripcionSeguraDeError } from "./log-seguro.ts";
+import {
+  ESTADOS_PEDIDO_VIGENTE,
+  cursorDeRanking,
+  desplazamientoDeCursor,
+  frecuenciaEnDias,
+  redondearPesos,
+  type CanalCaptura,
+  type CustomerMetricas,
+  type CustomerOrdenCartera,
+  type DatosOrigenPedido,
+  type MarcaCliente,
+  type ProcedenciasCartera,
+} from "./clientes-procedencia.ts";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { emitirNotificacion, isMigrationPendingError, runWithSavepointFallback } from "@atiende/db";
 import * as cliente360 from "./cliente-360/postgres.ts";
@@ -206,6 +219,33 @@ interface CustomerCarteraRow {
 function isoOrNullCustomer(v: unknown): string | null {
   if (v === null || v === undefined) return null;
   return v instanceof Date ? v.toISOString() : new Date(String(v)).toISOString();
+}
+
+interface CustomerCarteraV2Row extends CustomerCarteraRow {
+  readonly procedencia: readonly string[] | null;
+  readonly total_gastado: string | number | null;
+  readonly pedidos_vigentes: number | null;
+  readonly marcas: unknown;
+}
+
+function marcasDeJson(v: unknown): MarcaCliente[] {
+  const lista = typeof v === "string" ? (JSON.parse(v) as unknown) : v;
+  if (!Array.isArray(lista)) return [];
+  return lista.flatMap((m: unknown) => {
+    const o = m as { propertyId?: unknown; nombre?: unknown; pedidos?: unknown } | null;
+    if (!o || typeof o.propertyId !== "string") return [];
+    return [{ propertyId: o.propertyId, nombre: typeof o.nombre === "string" ? o.nombre : null, pedidos: Number(o.pedidos ?? 0) }];
+  });
+}
+
+function mapCustomerCarteraV2(organizationId: string, r: CustomerCarteraV2Row): CustomerListItem {
+  return {
+    ...mapCustomerCartera(organizationId, r),
+    procedencia: r.procedencia && r.procedencia.length > 0 ? [...r.procedencia] : null,
+    totalGastado: redondearPesos(Number(r.total_gastado ?? 0)),
+    pedidosVigentes: Number(r.pedidos_vigentes ?? 0),
+    marcas: marcasDeJson(r.marcas),
+  };
 }
 
 function mapCustomerCartera(organizationId: string, r: CustomerCarteraRow): CustomerListItem {
@@ -2962,6 +3002,64 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   }
 
   async listCustomers(organizationId: string, filter: CustomerListFilter): Promise<CustomerListPage> {
+    // Migracion 118: `clientes_cartera_v2` agrega procedencia, segmento del gimnasio, ranking y las marcas donde ha pedido. SAVEPOINT: sin la
+    // 118, un filtro suyo responde lista vacia con `filtrosDisponibles: false`; sin filtros suyos, cae a la cartera de la 054 (y esta a la de
+    // siempre), sin 500.
+    const orden = filter.orden ?? "id";
+    const pidioFiltro118 = filter.procedencia !== undefined || filter.segmento !== undefined || orden !== "id";
+    return runWithSavepointFallback<CustomerListPage>({
+      session: this.db,
+      primary: () => this.listCustomersCarteraV2(organizationId, filter, orden),
+      isRecoverable: esErrorBaseSinMigrar054,
+      fallback: async () => {
+        if (pidioFiltro118) return { customers: [], nextCursor: null, filtrosDisponibles: false };
+        return this.listCustomersCartera054(organizationId, filter);
+      },
+    });
+  }
+
+  private async listCustomersCarteraV2(organizationId: string, filter: CustomerListFilter, orden: CustomerOrdenCartera): Promise<CustomerListPage> {
+    const search = filter.search?.trim();
+    const porId = orden === "id";
+    const cursorId = porId && filter.cursor && UUID_TEXT.test(filter.cursor) ? filter.cursor : null;
+    const desplazamiento = porId ? 0 : desplazamientoDeCursor(filter.cursor);
+    // La funcion rechaza p_limit > 200 (22023): por id se pagina por dentro en bloques (cursor por id); en un ranking, por desplazamiento.
+    const quiero = filter.limit + 1;
+    const rows: CustomerCarteraV2Row[] = [];
+    let cursorBloque = cursorId;
+    let offsetBloque = desplazamiento;
+    while (rows.length < quiero) {
+      const pedir = Math.min(CARTERA_LIMITE_SQL, quiero - rows.length);
+      const { rows: bloque } = await this.db.query<CustomerCarteraV2Row>(
+        `select customer_id, phone, name, order_count, last_order_at, tier, procedencia, total_gastado, pedidos_vigentes, marcas
+           from restaurantes.clientes_cartera_v2($1::uuid, $2::text, $3::text, $4::int, $5::uuid, $6::text, $7::text, $8::text, $9::text, $10::int, $11::uuid, $12::int);`,
+        [
+          organizationId,
+          filter.nivel ?? null,
+          filter.frecuencia ?? null,
+          filter.inactivoDias ?? null,
+          filter.propertyId ?? null,
+          search ? escapeLike(search) : null,
+          filter.procedencia ?? null,
+          filter.segmento ?? null,
+          orden,
+          pedir,
+          cursorBloque,
+          offsetBloque,
+        ],
+      );
+      rows.push(...bloque);
+      if (bloque.length < pedir) break;
+      cursorBloque = bloque[bloque.length - 1]!.customer_id;
+      offsetBloque += bloque.length;
+    }
+    const hasMore = rows.length > filter.limit;
+    const page = rows.slice(0, filter.limit).map((r) => mapCustomerCarteraV2(organizationId, r));
+    const nextCursor = !hasMore ? null : porId ? page[page.length - 1]!.id : cursorDeRanking(desplazamiento + page.length);
+    return { customers: page, nextCursor, filtrosDisponibles: true };
+  }
+
+  private async listCustomersCartera054(organizationId: string, filter: CustomerListFilter): Promise<CustomerListPage> {
     // Migracion 054: `clientes_cartera` resuelve nivel / frecuencia / dias sin pedir / sucursal en el servidor y trae el nivel de cada cliente.
     // SAVEPOINT (la sesion es UNA transaccion por request): sin la migracion cae al listado de siempre (sin nivel) y, si se pidio un filtro
     // nuevo, a una lista vacia con `filtrosDisponibles: false` (estado honesto, nunca un 500).
@@ -3056,6 +3154,123 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       isRecoverable: esErrorBaseSinMigrar054,
       fallback: async () => ({ disponible: false }),
     });
+  }
+
+  async listProcedenciasCartera(organizationId: string): Promise<ProcedenciasCartera> {
+    return runWithSavepointFallback<ProcedenciasCartera>({
+      session: this.db,
+      primary: async () => {
+        const { rows } = await this.db.query<{ valor: string; clientes: string | number }>(
+          `select p.valor, count(*) as clientes
+             from restaurantes.customers c, unnest(c.procedencia) as p(valor)
+            where c.organization_id = $1 and c.procedencia is not null
+            group by p.valor
+            order by count(*) desc, p.valor asc
+            limit 100;`,
+          [organizationId],
+        );
+        return { disponible: true, procedencias: rows.map((r) => ({ valor: r.valor, clientes: Number(r.clientes) })) };
+      },
+      isRecoverable: esErrorBaseSinMigrar054,
+      fallback: async () => ({ disponible: false }),
+    });
+  }
+
+  async getCustomerMetricas(organizationId: string, customerId: string): Promise<CustomerMetricas | null> {
+    if (!UUID_TEXT.test(customerId)) return null;
+    const cliente = await this.findCustomerById(organizationId, customerId);
+    if (!cliente) return null;
+    // Solo tablas de siempre (orders 001, core.property) para las cifras; la procedencia (118) va en su propio SAVEPOINT.
+    const { rows } = await this.db.query<{ pedidos: string | number; gastado: string | number | null; primera: unknown; ultima: unknown }>(
+      `select count(*) as pedidos, coalesce(sum(o.total), 0) as gastado, min(o.created_at) as primera, max(o.created_at) as ultima
+         from restaurantes.orders o
+        where o.organization_id = $1 and o.customer_id = $2 and o.status = any($3::text[]);`,
+      [organizationId, customerId, ESTADOS_PEDIDO_VIGENTE],
+    );
+    const { rows: marcas } = await this.db.query<{ property_id: string; nombre: string | null; pedidos: string | number }>(
+      `select o.property_id, p.name as nombre, count(*) as pedidos
+         from restaurantes.orders o
+         left join core.property p on p.id = o.property_id and p.organization_id = o.organization_id
+        where o.organization_id = $1 and o.customer_id = $2 and o.status = any($3::text[])
+        group by o.property_id, p.name
+        order by count(*) desc, p.name asc nulls last;`,
+      [organizationId, customerId, ESTADOS_PEDIDO_VIGENTE],
+    );
+    const procedencia = await runWithSavepointFallback<{ valor: readonly string[] | null; disponible: boolean }>({
+      session: this.db,
+      primary: async () => {
+        const { rows: p } = await this.db.query<{ procedencia: string[] | null }>(
+          `select procedencia from restaurantes.customers where organization_id = $1 and id = $2;`,
+          [organizationId, customerId],
+        );
+        const v = p[0]?.procedencia ?? null;
+        return { valor: v && v.length > 0 ? v : null, disponible: true };
+      },
+      isRecoverable: esErrorBaseSinMigrar054,
+      fallback: async () => ({ valor: null, disponible: false }),
+    });
+    const r = rows[0];
+    const pedidos = Number(r?.pedidos ?? 0);
+    const totalGastado = redondearPesos(Number(r?.gastado ?? 0));
+    const primeraCompra = isoOrNullCustomer(r?.primera);
+    const ultimaCompra = isoOrNullCustomer(r?.ultima);
+    return {
+      pedidos,
+      totalGastado,
+      ticketPromedio: pedidos > 0 ? redondearPesos(totalGastado / pedidos) : null,
+      primeraCompra,
+      ultimaCompra,
+      frecuenciaDias: frecuenciaEnDias(primeraCompra, ultimaCompra, pedidos),
+      marcas: marcas.map((m) => ({ propertyId: m.property_id, nombre: m.nombre, pedidos: Number(m.pedidos) })),
+      procedencia: procedencia.valor,
+      procedenciaDisponible: procedencia.disponible,
+    };
+  }
+
+  async getOrderOrigen(organizationId: string, orderId: string): Promise<DatosOrigenPedido | null> {
+    if (!UUID_TEXT.test(orderId)) return null;
+    // `capturado_por` / `canal_captura` son de la 090: sin ella se leen como null (SAVEPOINT, nunca un 500).
+    const pedido = await runWithSavepointFallback<{ source: string; created_at: unknown; capturado_por: string | null; canal_captura: string | null } | null>({
+      session: this.db,
+      primary: async () => {
+        const { rows } = await this.db.query<{ source: string; created_at: unknown; capturado_por: string | null; canal_captura: string | null }>(
+          `select source, created_at, capturado_por, canal_captura from restaurantes.orders where organization_id = $1 and id = $2;`,
+          [organizationId, orderId],
+        );
+        return rows[0] ?? null;
+      },
+      isRecoverable: esErrorBaseSinMigrar054,
+      fallback: async () => {
+        const { rows } = await this.db.query<{ source: string; created_at: unknown }>(
+          `select source, created_at from restaurantes.orders where organization_id = $1 and id = $2;`,
+          [organizationId, orderId],
+        );
+        return rows[0] ? { ...rows[0], capturado_por: null, canal_captura: null } : null;
+      },
+    });
+    if (!pedido) return null;
+    // Primer evento del historial (050). Sin la tabla: sin actor (el origen sale de la fuente).
+    const evento = await runWithSavepointFallback<{ actor: string; motivo: string | null } | null>({
+      session: this.db,
+      primary: async () => {
+        const { rows } = await this.db.query<{ actor: string; motivo: string | null }>(
+          `select actor, motivo from restaurantes.order_status_events where organization_id = $1 and order_id = $2 order by at asc limit 1;`,
+          [organizationId, orderId],
+        );
+        return rows[0] ?? null;
+      },
+      isRecoverable: esErrorBaseSinMigrar054,
+      fallback: async () => null,
+    });
+    const canal = pedido.canal_captura;
+    return {
+      source: pedido.source,
+      createdAt: isoOrNullCustomer(pedido.created_at) ?? new Date(0).toISOString(),
+      capturadoPor: pedido.capturado_por,
+      canalCaptura: canal === "llamada" || canal === "mostrador" || canal === "whatsapp_manual" ? (canal as CanalCaptura) : null,
+      primerActor: evento?.actor ?? null,
+      importado: evento?.motivo === "importacion_historica",
+    };
   }
 
   async importarClientes(organizationId: string, huella: string, filas: readonly FilaImportacionCliente[]): Promise<ResultadoImportacionClientes> {

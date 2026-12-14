@@ -491,3 +491,4 @@ export type { BorradorMenu, BorradorProducto, DudaImportacion, ProductoAGuardar 
 
 // Clasificador de frases que afirman el registro del pedido (lo usa tambien la cascada de voz: no se dice «quedó registrado» antes de crear_pedido).
 export { afirmaPedidoRegistrado } from "./whatsapp/guards.ts";
+export * from "./clientes-procedencia.ts";
