@@ -1,15 +1,15 @@
 // Salud operativa — primera pieza del "cerebro" de backoffice del
 // superadmin: el dueño hoy no tiene forma de saber si los 17 crons de
 // vercel.json corrieron, si una cola de mensajería está atascada/con
-// mensajes muertos, o si una fuente de licitaciones está caída. Backend
-// real: GET /superadmin/salud[/crons|/colas|/licitaciones-fuentes]
+// mensajes muertos. Backend
+// real: GET /superadmin/salud[/crons|/colas]
 // (apps/api/src/routes/superadmin-salud.ts), motor DETERMINISTA en
 // apps/api/src/salud/motor.ts (nunca un LLM opinando). Mismo patrón que
 // GastoApi.tsx/Facturacion.tsx: sin librerías de gráficas/fecha nuevas.
 import { useEffect, useState } from "react";
 import { AlertTriangle, CircleAlert, CircleCheck, Clock, DollarSign, ExternalLink, Inbox, Radio } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, statusTone } from "@atiende/ui";
-import { CRON_ESTADO_TONES, FUENTE_ESTADO_TONES, SEVERIDAD_ALERTA_TONES } from "../lib/status-tones.ts";
+import { CRON_ESTADO_TONES, SEVERIDAD_ALERTA_TONES } from "../lib/status-tones.ts";
 
 type SeveridadAlerta = "critica" | "alta" | "media";
 
@@ -49,32 +49,13 @@ interface Cola {
   readonly lastSentAt: string | null;
 }
 
-interface FuenteLicitaciones {
-  readonly organizationId: string;
-  readonly organizationName: string;
-  readonly source: string;
-  readonly state: string;
-  readonly finishedAt: string;
-  readonly message: string;
-}
-
 interface Resumen {
   readonly alertas: readonly Alerta[];
   readonly resumen: {
     readonly crons: { total: number; ok: number; vencido: number; sinLatido: number; error: number } | null;
     readonly colas: { total: number; muertos: number; pendientes: number } | null;
-    readonly licitacionesFuentes: { total: number; conAlerta: number } | null;
   };
 }
-
-const NOMBRE_VERTICAL: Record<string, string> = {
-  citas: "Citas",
-  hoteles: "Hoteles",
-  restaurantes: "Restaurantes",
-  despachos: "Despachos",
-  rentas: "Rentas vacacionales",
-  licitaciones: "Licitaciones",
-};
 
 function tiempoRelativo(iso: string | null): string {
   if (!iso) return "nunca";
@@ -122,7 +103,6 @@ export function SuperAdminSaludPage({ apiBaseUrl, token }: { readonly apiBaseUrl
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [crons, setCrons] = useState<readonly CronConEstado[] | null>(null);
   const [colas, setColas] = useState<readonly Cola[] | null>(null);
-  const [fuentes, setFuentes] = useState<readonly FuenteLicitaciones[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
 
@@ -130,16 +110,14 @@ export function SuperAdminSaludPage({ apiBaseUrl, token }: { readonly apiBaseUrl
     setError(null);
     setCargando(true);
     try {
-      const [r, c, q, f] = await Promise.all([
+      const [r, c, q] = await Promise.all([
         fetchJson<Resumen>(apiBaseUrl, token, "/superadmin/salud"),
         fetchJson<{ crons: CronConEstado[] }>(apiBaseUrl, token, "/superadmin/salud/crons"),
         fetchJson<{ colas: Cola[] }>(apiBaseUrl, token, "/superadmin/salud/colas"),
-        fetchJson<{ fuentes: FuenteLicitaciones[] }>(apiBaseUrl, token, "/superadmin/salud/licitaciones-fuentes"),
       ]);
       setResumen(r);
       setCrons(c.crons);
       setColas(q.colas);
-      setFuentes(f.fuentes);
     } catch {
       setError("No se pudo cargar la salud operativa.");
     } finally {
@@ -152,7 +130,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token }: { readonly apiBaseUrl
   }, [apiBaseUrl, token]);
 
   if (error && !resumen) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!resumen || !crons || !colas || !fuentes) return <EstadoCargando etiqueta="Cargando salud operativa…" />;
+  if (!resumen || !crons || !colas) return <EstadoCargando etiqueta="Cargando salud operativa…" />;
 
   const sinNingunLatidoTodavia = crons.length > 0 && crons.every((c) => c.estado === "sin_latido");
 
@@ -163,7 +141,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token }: { readonly apiBaseUrl
           <IconoSemaforo alertas={resumen.alertas} />
           <div>
             <h1 className="text-2xl font-semibold text-foreground">Salud operativa</h1>
-            <p className="text-sm text-muted-foreground mt-1">Crons, colas de mensajería y fuentes de licitaciones de las 6 verticales, en un solo lugar.</p>
+            <p className="text-sm text-muted-foreground mt-1">Crons y colas de mensajería, en un solo lugar.</p>
           </div>
         </div>
       </div>
@@ -312,7 +290,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token }: { readonly apiBaseUrl
                 <TableBody>
                   {colas.map((q) => (
                     <TableRow key={q.queueName}>
-                      <TableCell className="font-medium text-foreground">{NOMBRE_VERTICAL[q.queueName] ?? q.queueName}</TableCell>
+                      <TableCell className="font-medium text-foreground">{q.queueName}</TableCell>
                       <TableCell>{q.pendingCount}</TableCell>
                       <TableCell>{q.processingCount}</TableCell>
                       <TableCell>{q.sentCount}</TableCell>
@@ -329,45 +307,6 @@ export function SuperAdminSaludPage({ apiBaseUrl, token }: { readonly apiBaseUrl
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Fuentes de licitaciones ({fuentes.length})</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {fuentes.length === 0 ? (
-            <EstadoVacio mensaje="Sin corridas de fuentes de licitaciones registradas todavía." />
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Organización</TableHead>
-                    <TableHead>Fuente</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead>Última corrida</TableHead>
-                    <TableHead>Mensaje</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {fuentes.map((f) => (
-                    <TableRow key={`${f.organizationId}-${f.source}`}>
-                      <TableCell>{f.organizationName}</TableCell>
-                      <TableCell className="font-mono text-xs">{f.source}</TableCell>
-                      <TableCell>
-                        <StatusBadge tone={statusTone(FUENTE_ESTADO_TONES, f.state, "danger")}>{f.state}</StatusBadge>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{tiempoRelativo(f.finishedAt)}</TableCell>
-                      <TableCell className="text-muted-foreground text-xs max-w-[320px] truncate" title={f.message}>
-                        {f.message}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
 
       {cargando && <p className="text-xs text-muted-foreground">Actualizando…</p>}
     </PageContainer>
