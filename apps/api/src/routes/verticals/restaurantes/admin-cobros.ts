@@ -156,7 +156,7 @@ export function restaurantesAdminCobrosRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     assertAccion(c, "cfo.importar_sr");
     const p = await preparar(c);
     const comun = { organizacion: p.organizacion, sucursal: p.sucursal, plataforma: p.cuerpo.plataforma, encabezados: p.tabla.encabezados, mapeo: p.mapeo, escribio: false };
-    if (!p.resultado.ok) return c.json({ ok: false, motivo: p.resultado.motivo, mensaje: p.resultado.mensaje, ...comun }, 422);
+    if (!p.resultado.ok) return c.json({ ok: false, motivo: p.resultado.motivo, message: p.resultado.mensaje, ...comun }, 422);
     const r = p.resultado;
     return c.json({
       ok: true,
@@ -175,9 +175,9 @@ export function restaurantesAdminCobrosRoutes(deps: AppDeps): Hono<CoreAuthHonoE
   app.post(`${base}/liquidaciones`, async (c) => {
     assertAccion(c, "cfo.importar_sr");
     const p = await preparar(c);
-    if (!p.resultado.ok) return c.json({ ok: false, motivo: p.resultado.motivo, mensaje: p.resultado.mensaje, escribio: false }, 422);
+    if (!p.resultado.ok) return c.json({ ok: false, motivo: p.resultado.motivo, message: p.resultado.mensaje, escribio: false }, 422);
     const r = p.resultado;
-    if (r.renglones.length === 0) return c.json({ ok: false, motivo: "sin_renglones_validos", mensaje: "Ningún renglón del archivo es válido; no se importó nada.", errores: r.errores, escribio: false }, 422);
+    if (r.renglones.length === 0) return c.json({ ok: false, motivo: "sin_renglones_validos", message: "Ningún renglón del archivo es válido; no se importó nada.", errores: r.errores, escribio: false }, 422);
     const huella = huellaDe(p.sucursal.propertyId, p.cuerpo.plataforma, r.renglones);
     const lote = await protegido(() =>
       repoCobros(deps, c).importar({
