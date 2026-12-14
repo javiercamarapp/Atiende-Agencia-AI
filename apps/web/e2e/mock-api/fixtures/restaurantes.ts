@@ -1,6 +1,6 @@
 // Fixtures de restaurantes (Taqueria El Faro). Forma de cada respuesta = tipos de apps/web/src/verticals/restaurantes/lib.
 // Rutas por `:id` = propertyId (la lista de sucursales cuelga del slug de la organizacion).
-import { conStatus, fallo, ndjson } from "../respuestas.ts";
+import { archivo, conStatus, fallo, ndjson } from "../respuestas.ts";
 import { orgDe, propiedadDe } from "../personas.ts";
 import type { Ruta } from "../tipos.ts";
 
@@ -186,6 +186,22 @@ export const rutasRestaurantes: readonly Ruta[] = [
       if (i < 0) return fallo(404, "Conversación no encontrada.");
       lista.splice(i, 1);
       return conStatus(204, undefined);
+    },
+  },
+  // Excel de una respuesta guardada (POST .../conversaciones/:cid/excel?seq=N). El doble entrega un ZIP vacio con el Content-Type de
+  // xlsx: el cliente solo descarga lo que llega; el libro real (portada + hojas) lo prueba apps/api/tests/excel-copiloto-rutas.spec.ts.
+  {
+    metodo: "POST",
+    patron: `${B}/chat-datos/conversaciones/:cid/excel`,
+    roles: MOCK_ROLES_COPILOTO,
+    manejador: (p) => {
+      const c = conversacionesMock(p).find((x) => x.id === p.params["cid"]);
+      if (!c) return fallo(404, "Conversación no encontrada.");
+      const seq = Number(p.query.get("seq") ?? NaN);
+      const m = c.mensajes.find((x) => x.seq === seq && x.role === "assistant");
+      if (!m) return fallo(404, "Conversación no encontrada.");
+      if (!m.blocks?.length) return conStatus(422, { code: "report_no_data", message: "Esta respuesta no tiene una tabla para descargar en Excel." });
+      return archivo("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "copiloto-restaurantes.xlsx", new Uint8Array([0x50, 0x4b, 0x05, 0x06, ...new Array<number>(18).fill(0)]));
     },
   },
   // Lista en el estado del escenario: una prueba puede sembrar una segunda sucursal con `mock.agregarAEstado("rest.branches", ...)` y recargar.
