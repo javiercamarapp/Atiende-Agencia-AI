@@ -6,10 +6,13 @@ import {
   LedgerEnMemoria,
   aplicarConLedger,
   calcularPerSeat,
-  SEAT_HOTELES,
-  SEAT_CITAS_RESERVACIONES,
   type EventoWebhook,
+  type SeatVerticalConfig,
 } from '../src/index.ts';
+
+// Configs de ejemplo (solo de prueba) para dos modelos de cobro distintos.
+const CONFIG_A: SeatVerticalConfig = { vertical: 'ejemplo-a', seatLabel: 'unidad', precioPorSeatMxn: 89, seatsIncluidos: 5, minimoFacturable: 0 };
+const CONFIG_B: SeatVerticalConfig = { vertical: 'ejemplo-b', seatLabel: 'unidad', precioPorSeatMxn: 599, seatsIncluidos: 0, minimoFacturable: 1 };
 
 // ═══════════════════════════════════════════════════════════════════════════
 // INTEGRACIÓN: el flujo completo que un handler de webhook real ejecuta,
@@ -23,7 +26,7 @@ interface TenantDB {
   tenantId: string;
   proveedorCustomerId: string | null;
   ownerEmail: string | null;
-  vertical: 'hoteles' | 'citas-reservaciones';
+  vertical: 'ejemplo-a' | 'ejemplo-b';
   seatsActivos: number;
   totalCobradoMxn: number;
 }
@@ -63,7 +66,7 @@ function procesarWebhook(
       creadoUnix: evento.creadoUnix,
       aplicar: async () => {
         const t = db.get(evento.tenantIdDelPayload!)!;
-        const config = t.vertical === 'hoteles' ? SEAT_HOTELES : SEAT_CITAS_RESERVACIONES;
+        const config = t.vertical === 'ejemplo-a' ? CONFIG_A : CONFIG_B;
         const calculo = calcularPerSeat(config, t.seatsActivos);
         t.totalCobradoMxn += calculo.totalMxn;
         return calculo;
@@ -79,7 +82,7 @@ describe('flujo de webhook end-to-end: verificación + ledger + per-seat', () =>
     const db = new Map<string, TenantDB>([
       ['victima', {
         tenantId: 'victima', proveedorCustomerId: 'cus_real', ownerEmail: 'v@ejemplo.com',
-        vertical: 'hoteles', seatsActivos: 20, totalCobradoMxn: 0,
+        vertical: 'ejemplo-a', seatsActivos: 20, totalCobradoMxn: 0,
       }],
     ]);
     const ledger = new LedgerEnMemoria();
@@ -101,7 +104,7 @@ describe('flujo de webhook end-to-end: verificación + ledger + per-seat', () =>
     const db = new Map<string, TenantDB>([
       ['t1', {
         tenantId: 't1', proveedorCustomerId: 'cus_1', ownerEmail: 'a@ejemplo.com',
-        vertical: 'citas-reservaciones', seatsActivos: 3, totalCobradoMxn: 0,
+        vertical: 'ejemplo-b', seatsActivos: 3, totalCobradoMxn: 0,
       }],
     ]);
     const ledger = new LedgerEnMemoria();
@@ -135,11 +138,11 @@ describe('flujo de webhook end-to-end: verificación + ledger + per-seat', () =>
     const db = new Map<string, TenantDB>([
       ['hotel-1', {
         tenantId: 'hotel-1', proveedorCustomerId: 'cus_hotel', ownerEmail: 'h@ejemplo.com',
-        vertical: 'hoteles', seatsActivos: 15, totalCobradoMxn: 0,
+        vertical: 'ejemplo-a', seatsActivos: 15, totalCobradoMxn: 0,
       }],
       ['clinica-1', {
         tenantId: 'clinica-1', proveedorCustomerId: 'cus_clinica', ownerEmail: 'c@ejemplo.com',
-        vertical: 'citas-reservaciones', seatsActivos: 6, totalCobradoMxn: 0,
+        vertical: 'ejemplo-b', seatsActivos: 6, totalCobradoMxn: 0,
       }],
     ]);
     const ledger = new LedgerEnMemoria();
@@ -153,9 +156,9 @@ describe('flujo de webhook end-to-end: verificación + ledger + per-seat', () =>
       db, ledger, {},
     );
 
-    // hoteles: 15 seats - 5 incluidas = 10 facturables * $89
+    // ejemplo-a: 15 seats - 5 incluidos = 10 facturables * $89
     expect(db.get('hotel-1')!.totalCobradoMxn).toBe(10 * 89);
-    // citas-reservaciones: 6 seats, sin incluidas * $599
+    // ejemplo-b: 6 seats, sin incluidos * $599
     expect(db.get('clinica-1')!.totalCobradoMxn).toBe(6 * 599);
   });
 });

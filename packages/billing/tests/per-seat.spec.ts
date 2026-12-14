@@ -1,35 +1,38 @@
 import { describe, it, expect } from 'vitest';
 import {
   calcularPerSeat,
-  SEAT_HOTELES,
-  SEAT_CITAS_RESERVACIONES,
   SEAT_RESTAURANTES,
   type SeatVerticalConfig,
 } from '../src/index.ts';
 
-describe('calcularPerSeat — funciona igual de bien para verticales distintos', () => {
-  it('hoteles: cobra solo las habitaciones que exceden las incluidas en el plan', () => {
-    // 5 incluidas, $89/habitación adicional.
-    const r0 = calcularPerSeat(SEAT_HOTELES, 3); // por debajo del incluido
+// Configs de ejemplo (solo de prueba): una con seats incluidos y otra con piso
+// contractual, para ejercer el motor genérico sin depender de una vertical.
+const CONFIG_CON_INCLUIDOS: SeatVerticalConfig = { vertical: 'ejemplo-incluidos', seatLabel: 'unidad', precioPorSeatMxn: 89, seatsIncluidos: 5, minimoFacturable: 0 };
+const CONFIG_CON_MINIMO: SeatVerticalConfig = { vertical: 'ejemplo-minimo', seatLabel: 'unidad', precioPorSeatMxn: 599, seatsIncluidos: 0, minimoFacturable: 1 };
+
+describe('calcularPerSeat — motor genérico por config', () => {
+  it('con seats incluidos: cobra solo los que exceden los incluidos en el plan', () => {
+    // 5 incluidos, $89 por seat adicional.
+    const r0 = calcularPerSeat(CONFIG_CON_INCLUIDOS, 3); // por debajo del incluido
     expect(r0.seatsFacturables).toBe(0);
     expect(r0.totalMxn).toBe(0);
 
-    const r1 = calcularPerSeat(SEAT_HOTELES, 12); // 12 - 5 incluidas = 7 facturables
+    const r1 = calcularPerSeat(CONFIG_CON_INCLUIDOS, 12); // 12 - 5 incluidas = 7 facturables
     expect(r1.seatsFacturables).toBe(7);
     expect(r1.totalMxn).toBe(7 * 89);
-    expect(r1.vertical).toBe('hoteles');
+    expect(r1.vertical).toBe('ejemplo-incluidos');
   });
 
-  it('citas-reservaciones: cobra por doctor/proveedor con un mínimo de 1', () => {
-    // Sin seats incluidos, mínimo facturable 1, $599/doctor.
-    const r0 = calcularPerSeat(SEAT_CITAS_RESERVACIONES, 0); // el mínimo contractual aplica igual
+  it('con piso contractual: cobra al menos el mínimo de 1', () => {
+    // Sin seats incluidos, mínimo facturable 1, $599 por seat.
+    const r0 = calcularPerSeat(CONFIG_CON_MINIMO, 0); // el mínimo contractual aplica igual
     expect(r0.seatsFacturables).toBe(1);
     expect(r0.totalMxn).toBe(599);
 
-    const r1 = calcularPerSeat(SEAT_CITAS_RESERVACIONES, 4);
+    const r1 = calcularPerSeat(CONFIG_CON_MINIMO, 4);
     expect(r1.seatsFacturables).toBe(4);
     expect(r1.totalMxn).toBe(4 * 599);
-    expect(r1.vertical).toBe('citas-reservaciones');
+    expect(r1.vertical).toBe('ejemplo-minimo');
   });
 
   it('restaurantes: cobra por agente de voz activo con 1 incluido', () => {
@@ -41,10 +44,10 @@ describe('calcularPerSeat — funciona igual de bien para verticales distintos',
     expect(r1.totalMxn).toBe(2 * 799);
   });
 
-  it('las tres verticales calculan de forma consistente para el mismo número crudo de seats', () => {
+  it('las tres configs calculan de forma consistente para el mismo número crudo de seats', () => {
     // El punto de "generalizable": el MISMO calculador, sin ifs por vertical,
-    // produce resultados coherentes con la config de cada quien.
-    const verticales: SeatVerticalConfig[] = [SEAT_HOTELES, SEAT_CITAS_RESERVACIONES, SEAT_RESTAURANTES];
+    // produce resultados coherentes con cada config.
+    const verticales: SeatVerticalConfig[] = [CONFIG_CON_INCLUIDOS, CONFIG_CON_MINIMO, SEAT_RESTAURANTES];
     for (const v of verticales) {
       const r = calcularPerSeat(v, 10);
       expect(r.seatsActivos).toBe(10);
@@ -54,7 +57,7 @@ describe('calcularPerSeat — funciona igual de bien para verticales distintos',
   });
 
   it('rechaza un conteo de seats negativo o no finito (bug de conteo, no caso de negocio)', () => {
-    expect(() => calcularPerSeat(SEAT_HOTELES, -1)).toThrow();
-    expect(() => calcularPerSeat(SEAT_HOTELES, NaN)).toThrow();
+    expect(() => calcularPerSeat(CONFIG_CON_INCLUIDOS, -1)).toThrow();
+    expect(() => calcularPerSeat(CONFIG_CON_INCLUIDOS, NaN)).toThrow();
   });
 });

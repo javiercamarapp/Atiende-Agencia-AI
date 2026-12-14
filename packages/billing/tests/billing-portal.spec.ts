@@ -17,9 +17,9 @@ function cliente(url = "https://billing.stripe.com/p/session/abc") {
 describe("crearSesionPortalFacturacion", () => {
   it("crea la sesion con el customer y la URL de retorno y devuelve la URL de Stripe", async () => {
     const { c, llamadas } = cliente();
-    const r = await crearSesionPortalFacturacion(c, { customerId: "cus_ABC123xyz", returnUrl: "https://app.atiende.ai/hoteles/hotel-a/plan" });
+    const r = await crearSesionPortalFacturacion(c, { customerId: "cus_ABC123xyz", returnUrl: "https://app.atiende.ai/restaurantes/taqueria-a/plan" });
     expect(r.url).toBe("https://billing.stripe.com/p/session/abc");
-    expect(llamadas).toEqual([{ customerId: "cus_ABC123xyz", returnUrl: "https://app.atiende.ai/hoteles/hotel-a/plan" }]);
+    expect(llamadas).toEqual([{ customerId: "cus_ABC123xyz", returnUrl: "https://app.atiende.ai/restaurantes/taqueria-a/plan" }]);
   });
 
   it("rechaza un customer que no es de Stripe (nunca llega a la red)", async () => {

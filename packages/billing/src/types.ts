@@ -3,9 +3,7 @@
 //
 // El motor no depende de Supabase, Stripe SDK ni de ningún vertical concreto:
 // todo lo que necesita del mundo exterior entra por interfaces (Store, Lookup,
-// Client) que cada app (hoteles, restaurantes, citas-reservaciones, ...)
-// implementa contra su propia base. Así el mismo motor de billing sirve para
-// los 6 verticales sin acoplarse a ninguno.
+// Client) que la app implementa contra su propia base.
 // ═══════════════════════════════════════════════════════════════════════════
 
 /** Los dos rieles de cobro que soporta el motor. */
@@ -31,13 +29,4 @@ export interface EventoWebhook {
   proveedorCustomerId: string;
   /** El resto del payload, para que el llamador extraiga lo que necesite. */
   datos: Record<string, unknown>;
-}
-
-export interface DatosFiscalesReceptor {
-  rfc: string;
-  razonSocial: string;
-  regimenFiscal: string;
-  codigoPostal: string;
-  usoCfdi: string;
-  email?: string | null;
 }
