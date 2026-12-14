@@ -13,7 +13,6 @@
 import {
   Activity,
   Bot,
-  BellOff,
   Building2,
   Coins,
   KeyRound,
@@ -58,8 +57,8 @@ export const PLATAFORMA: readonly RutaSuperadmin[] = [];
 export const CONTROL: readonly RutaSuperadmin[] = [
   // Seguridad: MFA con la bitacora de acciones y la auditoria de denegaciones son pestanas de una sola pagina.
   { to: "/superadmin/seguridad", label: "Seguridad", icon: KeyRound },
+  // Privacidad: las solicitudes ARCO y la supresion de contactos son pestanas de una sola pagina.
   { to: "/superadmin/privacidad", label: "Privacidad", icon: Lock },
-  { to: "/superadmin/supresion", label: "Supresión de contactos", icon: BellOff },
 ];
 
 // Operacion: salud operativa, interruptores e integraciones son pestanas de una sola pagina.
@@ -106,6 +105,7 @@ export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   // Operacion: cada pagina vieja es una pestana. Las alertas de salud enlazan a /superadmin/salud/crons y /superadmin/salud/colas.
   "/superadmin/salud": "/superadmin/operacion?tab=salud",
   "/superadmin/auditoria-denegaciones": "/superadmin/seguridad?tab=denegaciones",
+  "/superadmin/supresion": "/superadmin/privacidad?tab=supresion",
   "/superadmin/salud/crons": "/superadmin/operacion?tab=salud",
   "/superadmin/salud/colas": "/superadmin/operacion?tab=salud",
   "/superadmin/interruptores": "/superadmin/operacion?tab=interruptores",

@@ -50,6 +50,7 @@ const TerminosPage = cargaPerezosa(() => import("./pages/Terminos.tsx"), "Termin
 const NotFoundPage = cargaPerezosa(() => import("./pages/NotFound.tsx"), "NotFoundPage");
 const PrivacidadPage = cargaPerezosa(() => import("./pages/Privacidad.tsx"), "PrivacidadPage");
 const SuperAdminShell = cargaPerezosa(() => import("./superadmin/SuperAdminShell.tsx"), "SuperAdminShell");
+const SuperAdminPrivacidadPestanasPage = cargaPerezosa(() => import("./superadmin/pages/PrivacidadPestanas.tsx"), "SuperAdminPrivacidadPestanasPage");
 const SuperAdminSeguridadPestanasPage = cargaPerezosa(() => import("./superadmin/pages/SeguridadPestanas.tsx"), "SuperAdminSeguridadPestanasPage");
 const SuperAdminOperacionPage = cargaPerezosa(() => import("./superadmin/pages/OperacionPestanas.tsx"), "SuperAdminOperacionPage");
 const SuperAdminAgentesPestanasPage = cargaPerezosa(() => import("./superadmin/pages/AgentesPestanas.tsx"), "SuperAdminAgentesPestanasPage");
@@ -57,8 +58,6 @@ const SuperAdminOrganizacionesPage = cargaPerezosa(() => import("./superadmin/pa
 const SuperAdminOrganizacionFichaPage = cargaPerezosa(() => import("./superadmin/pages/OrganizacionFicha.tsx"), "SuperAdminOrganizacionFichaPage");
 const SuperAdminResumenPage = cargaPerezosa(() => import("./superadmin/pages/Resumen.tsx"), "SuperAdminResumenPage");
 const SuperAdminConsolaResumenPage = cargaPerezosa(() => import("./superadmin/pages/ConsolaResumen.tsx"), "SuperAdminConsolaResumenPage");
-const SuperAdminPrivacidadPage = cargaPerezosa(() => import("./superadmin/pages/Privacidad.tsx"), "SuperAdminPrivacidadPage");
-const SuperAdminSupresionPage = cargaPerezosa(() => import("./superadmin/pages/Supresion.tsx"), "SuperAdminSupresionPage");
 const SuperAdminWhatsappMetaPage = cargaPerezosa(() => import("./superadmin/pages/WhatsappMeta.tsx"), "SuperAdminWhatsappMetaPage");
 const PrivacidadOrganizacionPage = cargaPerezosa(() => import("./pages/PrivacidadOrganizacion.tsx"), "PrivacidadOrganizacionPage");
 const SuperAdminCostosFacturacionPage = cargaPerezosa(() => import("./superadmin/pages/CostosFacturacion.tsx"), "SuperAdminCostosFacturacionPage");
@@ -289,16 +288,6 @@ function SuperAdminOrganizacionFichaRoute() {
 }
 
 
-function SuperAdminPrivacidadRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminPrivacidadPage {...ctx} />;
-}
-
-function SuperAdminSupresionRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminSupresionPage {...ctx} />;
-}
-
 /** Credenciales de Meta por organizacion (migracion 0090): apps de WhatsApp propias de la organizacion y sus numeros. */
 function SuperAdminWhatsappMetaRoute() {
   const ctx = useSuperAdminCtx();
@@ -318,6 +307,11 @@ function SuperAdminOperacionRoute() {
 function SuperAdminSeguridadPestanasRoute() {
   const ctx = useSuperAdminCtx();
   return <SuperAdminSeguridadPestanasPage {...ctx} />;
+}
+
+function SuperAdminPrivacidadPestanasRoute() {
+  const ctx = useSuperAdminCtx();
+  return <SuperAdminPrivacidadPestanasPage {...ctx} />;
 }
 
 function SuperAdminCostosFacturacionRoute() {
@@ -422,12 +416,11 @@ export function App() {
           <Route path="/superadmin/organizaciones" element={<SuperAdminOrganizacionesRoute />} />
           <Route path="/superadmin/organizaciones/:id" element={<SuperAdminOrganizacionFichaRoute />} />
           <Route path="/superadmin/organizaciones/:id/whatsapp" element={<SuperAdminWhatsappMetaRoute />} />
-          <Route path="/superadmin/privacidad" element={<SuperAdminPrivacidadRoute />} />
-          <Route path="/superadmin/supresion" element={<SuperAdminSupresionRoute />} />
           <Route path="/superadmin/costos-facturacion" element={<SuperAdminCostosFacturacionRoute />} />
           <Route path="/superadmin/agentes" element={<SuperAdminAgentesPestanasRoute />} />
           <Route path="/superadmin/operacion" element={<SuperAdminOperacionRoute />} />
           <Route path="/superadmin/seguridad" element={<SuperAdminSeguridadPestanasRoute />} />
+          <Route path="/superadmin/privacidad" element={<SuperAdminPrivacidadPestanasRoute />} />
           <Route path="/superadmin/notificaciones" element={<SuperAdminNotificacionesRoute />} />
         </Route>
         {/* Rutas que cambiaron de lugar (SA-L-01): la vieja redirige a la nueva, sin 404. */}
