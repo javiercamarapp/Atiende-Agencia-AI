@@ -156,8 +156,8 @@ export function AreaChartSimple({ datos: datosCrudos, etiquetaValor, comparativa
               </text>
             )}
             <g className="pointer-events-none opacity-0 transition-opacity group-hover:opacity-100">
-              <rect x={x - 34} y={y - 30} width={68} height={20} rx={5} fill={TRAZO} />
-              <text x={x} y={y - 16} textAnchor="middle" fontSize={12} fill="hsl(var(--primary-foreground))" fontWeight={600}>
+              <rect x={Math.min(Math.max(x, 34), ANCHO - 34) - 34} y={Math.max(y, 32) - 30} width={68} height={20} rx={5} fill={TRAZO} />
+              <text x={Math.min(Math.max(x, 34), ANCHO - 34)} y={Math.max(y, 32) - 16} textAnchor="middle" fontSize={12} fill="hsl(var(--primary-foreground))" fontWeight={600}>
                 {etiquetaValor(datos[i]!.valor)}
               </text>
             </g>
