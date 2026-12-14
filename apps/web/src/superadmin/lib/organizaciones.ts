@@ -71,7 +71,8 @@ export interface FichaNoDisponible {
 }
 
 // Etiquetas en el idioma activo de la consola (traducen en cada lectura; en espanol, los textos de siempre).
-const VERTICALES = ["hoteles", "restaurantes", "citas", "licitaciones", "despachos", "rentas"] as const;
+// Atiende es solo restaurantes; una organizacion historica de otra vertical se muestra con su clave tal cual (`?? org.vertical`).
+const VERTICALES = ["restaurantes"] as const;
 export const NOMBRE_VERTICAL: Readonly<Record<string, string>> = etiquetasTraducidas(VERTICALES, (v) => `superadmin.comun.vertical.${v}` as const, superadminComun);
 
 const ESTADOS_ORG = ["active", "suspended", "trial"] as const;

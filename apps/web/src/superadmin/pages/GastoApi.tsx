@@ -15,6 +15,7 @@ import { AlertTriangle, DollarSign, Gauge, Hash, Pencil } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, Input, Label, PageContainer, StatCard, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, formatMoney } from "@atiende/ui";
 import { BarraProgreso } from "../../components/BarraProgreso.tsx";
 import { fetchJson } from "../lib/fetch-json.ts";
+import { NOMBRE_VERTICAL } from "../lib/organizaciones.ts";
 import { GastoApiPorRol } from "./GastoApiPorRol.tsx";
 
 interface RangoFechas {
@@ -53,14 +54,6 @@ interface DesgloseFila {
   readonly callCount: number;
 }
 
-const NOMBRE_VERTICAL: Record<string, string> = {
-  hoteles: "Hoteles",
-  restaurantes: "Restaurantes",
-  citas: "Citas",
-  licitaciones: "Licitaciones",
-  despachos: "Despachos",
-  rentas: "Rentas vacacionales",
-};
 
 function usd(microUsd: number): string {
   return `$${formatMoney(microUsd / 1_000_000, 2)}`;
