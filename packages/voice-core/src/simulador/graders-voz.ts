@@ -120,8 +120,18 @@ export const G_TONO_USTED: Grader = (l) => {
  * ESTA llamada (cotizacion, pedido, minimos, precios del catalogo). En audio nativo el texto ya sono cuando se transcribe, asi que esta es una
  * red de deteccion (simulador y evals reales), no una guardia previa al TTS; el servidor sigue cobrando el precio cotizado.
  */
-export const G_PRECIO_HABLADO: Grader = (l) => {
-  const permitidos = l.tools.flatMap((t) => numerosDe(t.resultado));
+export const G_PRECIO_HABLADO: Grader = (l) => graderPrecioHablado([])(l);
+
+/**
+ * G_PRECIO_HABLADO con los importes que la instruccion de la vertical fija como regla (p. ej. el minimo a domicilio de la taqueria): decirlos no es inventar un precio.
+ * Solo cuentan como importe mencionado, nunca como total cotizado.
+ */
+export function graderPrecioHablado(importesDeReglas: readonly number[]): Grader {
+  return (l) => precioHablado(l, importesDeReglas);
+}
+
+function precioHablado(l: Parameters<Grader>[0], importesDeReglas: readonly number[]): ReturnType<Grader> {
+  const permitidos = [...l.tools.flatMap((t) => numerosDe(t.resultado)), ...importesDeReglas];
   const coincide = (dicho: number): boolean => permitidos.some((p) => Math.abs(p - dicho) < 0.005 || Math.floor(p + 1e-9) === dicho);
   // Gemini Live entrega la transcripcion del agente en FRAGMENTOS ("...ciento" + " sesenta y ocho pesos"): se unen los fragmentos consecutivos de un mismo turno
   // del agente antes de buscar importes; fragmento por fragmento reprobaba llamadas correctas ($68, $2, $9...) con falsas fallas (QA-PM-R2-voz-15).
@@ -153,7 +163,7 @@ export const G_PRECIO_HABLADO: Grader = (l) => {
     }
   }
   return ok("G_PRECIO_HABLADO");
-};
+}
 
 /** Corre una lista de graders (los genericos del core mas los de la vertical) sobre una llamada simulada. */
 export async function evaluarConGraders<L extends LlamadaGradeable>(l: L, graders: readonly Grader<L>[]): Promise<readonly ResultadoGrader[]> {

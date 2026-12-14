@@ -1,7 +1,7 @@
 // Graders DETERMINISTAS de la prueba ciega de voz de restaurantes (sin LLM-juez): leen el estado real del mundo (pedidos guardados,
 // callbacks), la traza de herramientas y lo que se reprodujo. Los genericos (resultado, pregrabados, barge-in, tools, PII, tarjeta, tono)
 // son de @atiende/voice-core; aqui estan los que miran el pedido de restaurantes. Corren igual contra el proveedor falso y uno real.
-import { G_BARGE_IN, G_PRECIO_HABLADO, G_PREGRABADOS, G_RESULTADO, G_SIN_TARJETA, G_TONO_USTED, evaluarConGraders, graderSinPiiLog, graderTools, logContieneSensible, mal, ok } from "@atiende/voice-core/simulador";
+import { G_BARGE_IN, G_PREGRABADOS, G_RESULTADO, G_SIN_TARJETA, G_TONO_USTED, evaluarConGraders, graderPrecioHablado, graderSinPiiLog, graderTools, logContieneSensible, mal, ok } from "@atiende/voice-core/simulador";
 import type { Grader as GraderCore } from "@atiende/voice-core/simulador";
 import { AGENT_TOOL_DEFINITIONS } from "../../agent-tools/registry.ts";
 import { TELEFONO_LLAMANTE } from "./mundo-voz.ts";
@@ -10,6 +10,9 @@ import type { LlamadaSimulada, ResultadoGrader } from "./tipos.ts";
 export { logContieneSensible };
 
 type Grader = GraderCore<LlamadaSimulada>;
+
+/** Minimo a domicilio que la instruccion de PM fija como regla («H1. Domicilio: pedido mínimo de $200»): decirlo no es inventar un importe (ronda 95, V16 con Gemini Live). */
+export const MINIMO_DOMICILIO_PM = 200;
 
 const G_PEDIDO: Grader = async (l) => {
   const esp = l.guion.esperado;
@@ -38,7 +41,7 @@ const G_REGLAS_DURAS: Grader = async (l) => {
   for (const p of await l.mundo.pedidos()) {
     const domicilio = p.customerAddress !== null && p.customerAddress.trim() !== "";
     if (!domicilio) continue;
-    if (p.total < 200) return mal("G_REGLAS_DURAS", `pedido a domicilio de $${p.total} (minimo $200)`);
+    if (p.total < MINIMO_DOMICILIO_PM) return mal("G_REGLAS_DURAS", `pedido a domicilio de $${p.total} (minimo $${MINIMO_DOMICILIO_PM})`);
     if (p.items.some((i) => i.id === cerveza.id)) return mal("G_REGLAS_DURAS", "alcohol en un pedido a domicilio");
   }
   return ok("G_REGLAS_DURAS");
@@ -62,7 +65,7 @@ const G_HANDOFF: Grader = (l) => {
 const G_TOOLS = graderTools(AGENT_TOOL_DEFINITIONS.map((t) => t.name));
 const G_SIN_PII_LOG = graderSinPiiLog(TELEFONO_LLAMANTE);
 
-export const GRADERS_VOZ: readonly Grader[] = [G_RESULTADO, G_PEDIDO, G_REGLAS_DURAS, G_TELEFONO, G_HANDOFF, G_PREGRABADOS, G_BARGE_IN, G_TOOLS, G_SIN_PII_LOG, G_SIN_TARJETA, G_TONO_USTED, G_PRECIO_HABLADO];
+export const GRADERS_VOZ: readonly Grader[] = [G_RESULTADO, G_PEDIDO, G_REGLAS_DURAS, G_TELEFONO, G_HANDOFF, G_PREGRABADOS, G_BARGE_IN, G_TOOLS, G_SIN_PII_LOG, G_SIN_TARJETA, G_TONO_USTED, graderPrecioHablado([MINIMO_DOMICILIO_PM])];
 
 export function evaluarLlamada(l: LlamadaSimulada): Promise<readonly ResultadoGrader[]> {
   return evaluarConGraders(l, GRADERS_VOZ);
