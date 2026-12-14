@@ -186,6 +186,8 @@ describe("corrección planeada del cliente reactivo (ronda 95, V03 de la r4 de v
     const s = instruccionClienteReactivo(["Tres órdenes de bistec", "No, perdón, mejor de pastor, las mismas tres órdenes", "Sí, ahora sí"]);
     expect(s).toMatch(/correcci[oó]n/i);
     expect(s).toMatch(/antes de (?:decir que s[ií]|aceptar|dar cualquier otro dato)/i);
+    // V03 de la r5: la dijo antes de pedir lo que corregía y el agente nunca oyó «tres órdenes de bistec».
+    expect(s).toMatch(/despu[eé]s de haber dicho/i);
   });
 });
 
