@@ -68,8 +68,8 @@ export function tieneAsset(marca: LogoMarcaClave): marca is MarcaConAsset {
   return Object.prototype.hasOwnProperty.call(LOGOS_MARCA_GENERADOS, marca);
 }
 
-/** Fondo claro MAS OSCURO donde puede caer un logo `color`: `--sunken` del modo claro ds3 (HSL 240 3.7% 94.7%, un spec lo compara con index.css). En el tema oscuro el logo va sobre baldosa blanca, que contrasta mas que esto. */
-export const LOGO_MARCA_FONDO_CLARO_PEOR_HSL = [240, 3.7, 94.7] as const;
+/** Fondo claro MAS OSCURO donde puede caer un logo `color`: `--sunken` del modo claro ds3 (HSL 224 57% 97% desde el rediseño Skipper, un spec lo compara con index.css). En el tema oscuro el logo va sobre baldosa blanca, que contrasta mas que esto. */
+export const LOGO_MARCA_FONDO_CLARO_PEOR_HSL = [224, 57, 97] as const;
 
 function canalLineal(c: number): number {
   return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;

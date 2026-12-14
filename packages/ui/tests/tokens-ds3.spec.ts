@@ -100,6 +100,7 @@ const COLORES = [
   "--highlight", "--highlight-foreground", "--highlight-line", "--highlight-ink", "--highlight-soft",
   "--chart-bar", "--chart-accent", "--chart-seq-1", "--chart-seq-2", "--chart-seq-3", "--chart-seq-4", "--chart-seq-5",
   "--primary", "--primary-foreground", "--primary-soft", "--primary-soft-hover", "--primary-ink",
+  "--marino", "--marino-foreground", "--hielo-3", "--texto-cuerpo",
   "--solido", "--solido-foreground", "--menu-activo", "--menu-activo-foreground", "--marca-atiende",
   "--success-tint", "--success-ink", "--success", "--warning-tint", "--warning-ink", "--warning",
   "--danger-tint", "--danger-ink", "--destructive-tint", "--destructive", "--destructive-foreground",
@@ -154,13 +155,14 @@ describe("cada token de color existe y es un triplete HSL en claro y en oscuro",
 
 describe("hex de referencia del diseno (tolerancia <= 1/255 por canal)", () => {
   const claroHex: Array<[string, string]> = [
-    ["--background", "#f7f7f8"], ["--canvas", "#f7f7f8"], ["--card", "#ffffff"], ["--sunken", "#f1f1f2"], ["--soft", "#f1f1f2"],
-    ["--border", "#e6e6e8"], ["--border-strong", "#d6d6d9"], ["--input", "#818188"], ["--foreground", "#0e0e10"],
-    ["--secondary-foreground", "#3a3a40"], ["--muted-foreground", "#5a5a61"], ["--action", "#1d4fd7"], ["--action-hover", "#1a47c1"], ["--ring", "#1d4fd7"],
+    // Rediseño estilo Skipper (14-dic-2026): neutros de Skipper girados al matiz 224 del azul de Atiende.
+    ["--background", "#f4f6fc"], ["--canvas", "#f4f6fc"], ["--card", "#ffffff"], ["--sunken", "#f4f6fc"], ["--soft", "#e9eefc"],
+    ["--border", "#e0e5f0"], ["--border-strong", "#cbd1e2"], ["--input", "#767e93"], ["--foreground", "#121d3f"],
+    ["--secondary-foreground", "#45506e"], ["--muted-foreground", "#4e5874"], ["--marino", "#1f3266"], ["--hielo-3", "#f5f8ff"], ["--action", "#1d4fd7"], ["--action-hover", "#1a47c1"], ["--ring", "#1d4fd7"],
     ["--highlight", "#26b2f2"], ["--highlight-line", "#0b85bd"], ["--highlight-ink", "#09709f"], ["--highlight-soft", "#e7f6fe"],
     ["--primary", "#1d4fd7"], ["--primary-soft", "#e9eefc"], ["--primary-soft-hover", "#d7e0f9"], ["--primary-ink", "#163ba2"],
     ["--chart-1", "#1d4fd7"], ["--chart-2", "#f25d22"], ["--chart-3", "#1f7a55"], ["--chart-4", "#d9a441"], ["--chart-5", "#087b9b"],
-    ["--chart-6", "#a6264a"], ["--chart-7", "#7b5cd6"], ["--chart-8", "#0e0e10"],
+    ["--chart-6", "#a6264a"], ["--chart-7", "#7b5cd6"], ["--chart-8", "#121d3f"],
   ];
   const oscuroHex: Array<[string, string]> = [
     ["--background", "#0e0e10"], ["--sunken", "#0e0e10"], ["--card", "#17171a"], ["--soft", "#1f1f23"], ["--border", "#26262b"],
@@ -178,8 +180,8 @@ describe("hex de referencia del diseno (tolerancia <= 1/255 por canal)", () => {
     expect(ds3OscuroSolo["--primary"]).toBe("217 91% 68%");
   });
 
-  it("scrim: 40 % tinta en claro y 67 % negro en oscuro", () => {
-    expect(ds3Claro["--scrim"]).toBe("hsl(240 6.7% 5.9% / 0.4)");
+  it("scrim: 42 % tinta en claro (velo de Skipper) y 67 % negro en oscuro", () => {
+    expect(ds3Claro["--scrim"]).toBe("hsl(224 56% 16% / 0.42)");
     expect(ds3OscuroSolo["--scrim"]).toBe("hsl(0 0% 0% / 0.67)");
   });
 
@@ -254,14 +256,14 @@ describe("contraste WCAG de los pares de §2.1 (valores reales de index.css)", (
 
   it("ratios documentados en §2.1 (+-0,1 por redondeo del hex)", () => {
     const documentados: Array<[Record<string, string>, string, string, number]> = [
-      [claro, "--muted-foreground", "--background", 6.39],
+      [claro, "--muted-foreground", "--background", 6.51],
       [oscuro, "--muted-foreground", "--background", 7.7],
       [claro, "--primary", "--card", 6.66],
       [oscuro, "--primary", "--card", 6.51],
       [claro, "--primary-ink", "--primary-soft", 8.3],
       [oscuro, "--primary-ink", "--primary-soft", 9.14],
-      [claro, "--input", "--card", 3.87],
-      [claro, "--input", "--sunken", 3.43],
+      [claro, "--input", "--card", 4.07],
+      [claro, "--input", "--sunken", 3.8],
       [oscuro, "--input", "--card", 5.29],
       [claro, "--success-ink", "--success-tint", 5.04],
       [claro, "--warning-ink", "--warning-tint", 5.76],
@@ -316,7 +318,7 @@ describe("datos categoricos: texto sobre relleno solo si pasa 4,5 (excepciones m
   });
 
   // Ratios de §2.1 (columna «texto sobre relleno (claro)») y su medida real.
-  const claroDoc: Array<[number, number]> = [[1, 6.66], [2, 5.84], [3, 5.29], [4, 8.57], [5, 4.86], [6, 7.01], [7, 4.83]];
+  const claroDoc: Array<[number, number]> = [[1, 6.66], [2, 4.95], [3, 5.29], [4, 7.25], [5, 4.86], [6, 7.01], [7, 4.83]];
   it.each(claroDoc)("claro: serie %i, texto %f:1 o mejor (todas >= 4,5)", (n, documentado) => {
     const r = ratio(claro, `--on-chart-${n}`, `--chart-${n}`);
     expect(r).toBeGreaterThanOrEqual(4.5);
@@ -360,8 +362,8 @@ describe("datos categoricos: texto sobre relleno solo si pasa 4,5 (excepciones m
   });
 
   it("neutros de grafica: grid 8 % y eje 20 % de la tinta; el texto de marcas es muted-foreground", () => {
-    expect(ds3Claro["--chart-grid"]).toBe("hsl(240 6.7% 5.9% / 0.08)");
-    expect(ds3Claro["--chart-axis"]).toBe("hsl(240 6.7% 5.9% / 0.2)");
+    expect(ds3Claro["--chart-grid"]).toBe("hsl(224 56% 16% / 0.08)");
+    expect(ds3Claro["--chart-axis"]).toBe("hsl(224 56% 16% / 0.2)");
     expect(ds3OscuroSolo["--chart-grid"]).toBe("hsl(240 4.8% 95.9% / 0.08)");
     expect(ds3OscuroSolo["--chart-axis"]).toBe("hsl(240 4.8% 95.9% / 0.2)");
     expect(ds3Claro["--chart-tick"]).toBe(ds3Claro["--muted-foreground"]);
@@ -486,7 +488,7 @@ describe("escala tipografica (px / interlinea)", () => {
     });
     expect(reglasConFont).toBe(1);
     expect(Object.keys(decl).sort()).toEqual(["--font-body", "--font-display", "--font-mono", "--font-sans"]);
-    expect(decl["--font-sans"]).toMatch(/^"Hanken Grotesk", "Hanken Grotesk Ajuste", system-ui/);
+    expect(decl["--font-sans"]).toMatch(/^"Urbanist", "Hanken Grotesk", "Hanken Grotesk Ajuste", system-ui/);
     expect(decl["--font-body"]).toBe(decl["--font-sans"]);
     expect(decl["--font-display"]).toBe(decl["--font-sans"]);
     expect(decl["--font-mono"]).toMatch(/^"IBM Plex Mono DS3", "IBM Plex Mono DS3 Ajuste", ui-monospace/);
@@ -601,10 +603,12 @@ describe("espaciado y layout (§2.4)", () => {
 });
 
 describe("sombras (§2.5)", () => {
-  it("reposo y hover sin sombra; la tarjeta tampoco", () => {
+  it("reposo y hover sin sombra; la tarjeta lleva la sombra suave de Skipper y la destacada/menú la suya (rediseño 14-dic)", () => {
     expect(ds3Claro["--shadow-rest"]).toBe("none");
     expect(ds3Claro["--shadow-hover"]).toBe("none");
-    expect(ds3Claro["--shadow-card"]).toBe("none");
+    expect(ds3Claro["--shadow-card"]).toBe("0 1px 2px hsl(224 53% 26% / 0.05), 0 4px 14px hsl(224 53% 26% / 0.06)");
+    expect(ds3Claro["--shadow-destacada"]).toBe("0 18px 40px -18px hsl(224 53% 26% / 0.28)");
+    expect(ds3Claro["--shadow-menu"]).toBe("0 24px 50px -16px hsl(224 53% 26% / 0.32)");
   });
   it("--shadow-pop claro y oscuro son los del diseno y --shadow-elevated (flotantes existentes) lo iguala", () => {
     expect(ds3Claro["--shadow-pop"]).toBe("0 12px 32px -8px hsl(228 12% 10% / 0.18), 0 2px 6px hsl(228 12% 10% / 0.06)");
@@ -663,12 +667,20 @@ describe("paleta de Atiende (decision del dueno 6-nov): solo el color difiere de
       expect(t["--chart-accent"]).toBe(t["--highlight"]);
     }
   });
-  it("neutros = Vexa: fondo, card, bordes y textos no cambian de matiz (240, gris frio)", () => {
+  it("neutros del rediseño Skipper: en claro, fondo, bordes y textos van en el matiz 224 del azul de Atiende; en oscuro siguen en 240", () => {
+    for (const k of ["--background", "--card", "--border", "--border-strong", "--foreground", "--muted-foreground", "--marino", "--hielo-3", "--texto-cuerpo"]) {
+      const [h, s] = parseHsl(claro[k]!);
+      if (s > 0) expect(h, k).toBe(224);
+    }
     for (const k of ["--background", "--card", "--border", "--border-strong", "--foreground", "--muted-foreground"]) {
-      for (const t of [claro, oscuro]) {
-        const [h, s] = parseHsl(t[k]!);
-        if (s > 0) expect(h, k).toBe(240);
-      }
+      const [h, s] = parseHsl(oscuro[k]!);
+      if (s > 0) expect(h, k).toBe(240);
+    }
+  });
+  it("tokens nuevos del rediseño: blanco sobre --marino >= 7:1 y --texto-cuerpo sobre --card >= 4.5:1 en los dos modos", () => {
+    for (const t of [claro, oscuro]) {
+      expect(ratio(t, "--marino-foreground", "--marino")).toBeGreaterThanOrEqual(7);
+      expect(ratio(t, "--texto-cuerpo", "--card")).toBeGreaterThanOrEqual(4.5);
     }
   });
   it("escala secuencial azul -> celeste: monotona en luminancia (claro decrece, oscuro crece) y dentro de la familia (matiz 195-225)", () => {

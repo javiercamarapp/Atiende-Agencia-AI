@@ -551,30 +551,37 @@
  */
 @layer base {
   html[data-diseno="ds3"] {
-    /* Neutros (matiz frio 240). */
-    --background: 240 6.7% 97.1%; /* #f7f7f8 */
-    --canvas: 240 6.7% 97.1%;
-    --sunken: 240 3.7% 94.7%; /* #f1f1f2 */
+    /* Neutros del rediseño estilo Skipper (decisión de Javier, 14-dic-2026): los tonos de Skipper girados al matiz 224 del azul de
+       Atiende conservando saturación y luminosidad (ver atiende-rediseno/sistema-visual.md §a.2). Fondo azul muy pálido, tarjetas
+       blancas y tinta azul marino. */
+    --background: 224 57% 97%; /* #f4f6fc */
+    --canvas: 224 57% 97%;
+    --sunken: 224 57% 97%;
     --card: 0 0% 100%;
-    --card-foreground: 240 6.7% 5.9%;
+    --card-foreground: 224 56% 16%;
     --popover: 0 0% 100%;
-    --popover-foreground: 240 6.7% 5.9%;
-    --soft: 240 3.7% 94.7%;
-    --border: 240 4.2% 90.6%; /* #e6e6e8 */
-    --border-strong: 240 3.8% 84.5%; /* #d6d6d9 */
-    --line2: 240 3.8% 84.5%;
-    --input: 240 3% 52%; /* #818188 (3,87 sobre card, 3,43 sobre sunken) */
-    --control-off: 240 3% 52%;
-    --foreground: 240 6.7% 5.9%;
-    --foreground-2: 240 4.9% 23.9%; /* #3a3a40 */
-    --secondary: 240 3.7% 94.7%;
-    --secondary-foreground: 240 4.9% 23.9%;
-    --muted: 240 3.7% 94.7%;
-    --muted-foreground: 240 3.7% 36.7%; /* #5a5a61 */
-    --faint: 240 3.7% 36.7%;
-    --accent: 240 3.7% 94.7%;
-    --accent-foreground: 240 6.7% 5.9%;
-    --scrim: hsl(240 6.7% 5.9% / 0.4);
+    --popover-foreground: 224 56% 16%;
+    --soft: 224 76% 95%; /* #e9eefc (hielo 2) */
+    --border: 224 33% 91%; /* #e2e7f3 */
+    --border-strong: 224 28% 84%; /* #cdd4e5 */
+    --line2: 224 28% 84%;
+    --input: 224 12% 52%; /* #7782a0 */
+    --control-off: 224 12% 52%;
+    --foreground: 224 56% 16%; /* #121e3f (tinta) */
+    --foreground-2: 224 23% 35%; /* #45506e (texto de cuerpo, 7:1 sobre card) */
+    --secondary: 224 76% 95%;
+    --secondary-foreground: 224 23% 35%;
+    --muted: 224 76% 95%;
+    --muted-foreground: 224 20% 38%; /* #4e5874 */
+    --faint: 224 20% 38%;
+    --accent: 224 76% 95%;
+    --accent-foreground: 224 56% 16%;
+    /* Familias nuevas del rediseño: oscuro de marca (tarjeta destacada, riel, dock), claro 3 (degradado héroe) y texto de cuerpo. */
+    --marino: 224 53% 26%; /* #1f3266 */
+    --marino-foreground: 0 0% 100%;
+    --hielo-3: 224 100% 98%; /* #f5f8ff */
+    --texto-cuerpo: 224 21% 39%; /* #4f5a79 */
+    --scrim: hsl(224 56% 16% / 0.42);
 
     /* Accion solida y foco: azul de Atiende (decision del dueno 6-nov: solo la paleta difiere de Vexa; donde Vexa usa
        tinta solida, ds3 usa el azul). Blanco sobre azul 6,65:1; anillo sobre fondo 6,22 y sobre sunken 5,89. */
@@ -587,7 +594,7 @@
        seleccionados, el dato resaltado de una grafica. SOLO relleno, borde o indicador: sobre blanco mide 2,41:1 y nunca
        es texto. Trazo fino o icono sobre blanco -> --highlight-line (4,13:1, >= 3:1); texto -> --highlight-ink (5,51:1). */
     --highlight: 199 89% 55%; /* #26b2f2 */
-    --highlight-foreground: 240 6.7% 5.9%; /* texto sobre el relleno celeste: 8,0:1 */
+    --highlight-foreground: 224 56% 16%; /* texto sobre el relleno celeste: 8,0:1 */
     --highlight-line: 199 89% 39.2%; /* #0b85bd */
     --highlight-ink: 199 89% 33%; /* #09709f */
     --highlight-soft: 199 89% 95%; /* #e7f6fe */
@@ -632,7 +639,7 @@
     --chart-5: 193 90% 32%; /* #087b9b */
     --chart-6: 343 62.7% 40%; /* #a6264a */
     --chart-7: 255 59.8% 60%; /* #7b5cd6 */
-    --chart-8: 240 6.7% 5.9%;
+    --chart-8: 224 56% 16%;
     --chart-soft-1: 224 70.2% 95.3%;
     --chart-soft-2: 17 88.9% 95.9%;
     --chart-soft-3: 156 25.5% 93.7%;
@@ -640,18 +647,18 @@
     --chart-soft-5: 193 42.4% 93.9%;
     --chart-soft-6: 343 41.8% 94.6%;
     --chart-soft-7: 255 59.8% 96.4%;
-    --chart-soft-8: 240 3.7% 94.7%;
+    --chart-soft-8: 224 76% 95%;
     --on-chart-1: 0 0% 100%;
-    --on-chart-2: 240 6.7% 5.9%;
+    --on-chart-2: 224 56% 16%;
     --on-chart-3: 0 0% 100%;
-    --on-chart-4: 240 6.7% 5.9%;
+    --on-chart-4: 224 56% 16%;
     --on-chart-5: 0 0% 100%;
     --on-chart-6: 0 0% 100%;
     --on-chart-7: 0 0% 100%;
     --on-chart-8: 0 0% 100%;
-    --chart-grid: hsl(240 6.7% 5.9% / 0.08);
-    --chart-axis: hsl(240 6.7% 5.9% / 0.2);
-    --chart-tick: 240 3.7% 36.7%;
+    --chart-grid: hsl(224 56% 16% / 0.08);
+    --chart-axis: hsl(224 56% 16% / 0.2);
+    --chart-tick: 224 20% 38%;
     /* Serie unica y escalas secuenciales: familia azul -> celeste (las categoricas 2..8 conservan los tonos de Vexa por
        legibilidad). seq-1 (menos) -> seq-5 (mas): luminancia estrictamente decreciente en claro. */
     --chart-bar: 224 76% 48%;
@@ -664,12 +671,12 @@
 
     /* Sidebar: misma superficie que card. */
     --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 240 6.7% 5.9%;
+    --sidebar-foreground: 224 56% 16%;
     --sidebar-primary: 224 76% 48%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 3.7% 94.7%;
-    --sidebar-accent-foreground: 240 6.7% 5.9%;
-    --sidebar-border: 240 4.2% 90.6%;
+    --sidebar-accent: 224 76% 95%;
+    --sidebar-accent-foreground: 224 56% 16%;
+    --sidebar-border: 224 33% 91%;
     --sidebar-ring: 224 76% 48%;
 
     /* Tipografia: las 4 --font-* de ds3 viven en apps/web/src/fuentes-ds3.css (se importa despues de esta hoja). */
@@ -737,7 +744,9 @@
     /* Sombras casi nulas: --shadow-pop solo en flotantes, siempre con borde de 1 px. */
     --shadow-rest: none;
     --shadow-hover: none;
-    --shadow-card: none;
+    --shadow-card: 0 1px 2px hsl(224 53% 26% / 0.05), 0 4px 14px hsl(224 53% 26% / 0.06);
+    --shadow-destacada: 0 18px 40px -18px hsl(224 53% 26% / 0.28);
+    --shadow-menu: 0 24px 50px -16px hsl(224 53% 26% / 0.32);
     --shadow-boton: 0 0 0 0 transparent;
     --shadow-pop: 0 12px 32px -8px hsl(228 12% 10% / 0.18), 0 2px 6px hsl(228 12% 10% / 0.06);
     --shadow-elevated: 0 12px 32px -8px hsl(228 12% 10% / 0.18), 0 2px 6px hsl(228 12% 10% / 0.06);
@@ -776,6 +785,10 @@
     --accent: 240 6.1% 12.9%;
     --accent-foreground: 240 4.8% 95.9%;
     --scrim: hsl(0 0% 0% / 0.67);
+    --marino: 224 45% 18%;
+    --marino-foreground: 0 0% 100%;
+    --hielo-3: 224 30% 14%;
+    --texto-cuerpo: 224 20% 72%;
 
     /* Azul de Atiende en oscuro (#639cf8): tinta sobre azul 7,02:1; anillo sobre card 6,51 y sobre soft 5,99. */
     --action: 217 91% 68%;
