@@ -115,6 +115,7 @@ describe("RestaurantesShell — nav móvil (hallazgo ALTA)", () => {
       "Resumen general", // todas las sucursales en una vista (owner/admin: cfo.ver)
       "Copiloto",
       "Pedidos",
+      "Reparto", // reparto fase 1 (migracion 119)
       "Agregados", // 099: agregados por validar (pedidos.agregados)
       "Conversaciones",
       "Comandas al POS",

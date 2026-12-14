@@ -57,6 +57,8 @@ function stub(opts: { pedido?: OrderSummary | null; fallaDetalle?: boolean; reci
       return json({ order: opts.pedido ?? PEDIDO });
     }
     if (url.includes("/admin/orders")) return opts.fallaRecientes ? json({ message: "boom" }, false) : json({ orders: [opts.pedido ?? PEDIDO, ...(opts.recientes ?? [RECIENTE])], nextCursor: null });
+    // Reparto fase 1 (RepartoExterno): base sin la 119 -> aviso honesto; lo prueba restaurantes-reparto-externo.spec.tsx.
+    if (url.includes("/admin/reparto/")) return json({ disponible: false });
     throw new Error(`fetch inesperado: ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
