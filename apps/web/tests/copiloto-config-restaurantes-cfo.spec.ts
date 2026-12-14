@@ -30,6 +30,14 @@ describe("config del Copiloto de restaurantes: categoría CFO", () => {
     expect(tools).toEqual(["cfo_lo_mas_importante", "cfo_estado_resultados", "cfo_comparar_sucursales", "cfo_clientes", "cfo_agente"]);
   });
 
+  it("Menú, Operación y Clientes suman las preguntas que faltaban: platillos menos vendidos, día de la semana, colonias y clientes nuevos", () => {
+    const tools = (titulo: string) => COPILOTO_RESTAURANTES.categorias.find((c) => c.titulo === titulo)!.preguntas.map((q) => [COPILOTO_RESTAURANTES.directas[q]!.tool, COPILOTO_RESTAURANTES.directas[q]!.args?.["vista"] ?? null]);
+    expect(tools("Menú")).toEqual([["productos_mas_vendidos", null], ["cfo_platillos", "menos_vendidos"], ["promociones", null]]);
+    expect(tools("Operación")).toEqual([["pedidos_por_canal", null], ["horas_pico", null], ["cfo_patrones", "dia_semana"]]);
+    expect(tools("Clientes")).toEqual([["clientes_recurrentes", null], ["clientes_recurrentes", null], ["cfo_patrones", "colonias"]]);
+    expect(COPILOTO_RESTAURANTES.categorias.length).toBeLessThanOrEqual(5); // una fila de tarjetas en escritorio
+  });
+
   it("1 o 2 chips son del CFO y siguen siendo 5 como máximo", () => {
     const chips = COPILOTO_RESTAURANTES.sugerencias;
     expect(chips.length).toBeLessThanOrEqual(5);
@@ -57,7 +65,12 @@ describe("config del Copiloto de restaurantes: categoría CFO", () => {
     expect(c.sugerencias).toHaveLength(5);
     expect(c.sugerencias).toContain("¿Qué canal me trae más pedidos este mes?");
     expect(c.sugerencias).toContain("¿Cuántos clientes recurrentes tuve este mes?");
-    expect(c.categorias.map((x) => x.titulo)).toEqual(["Ventas", "Operación", "Clientes"]);
+    expect(c.categorias.map((x) => x.titulo)).toEqual(["Ventas", "Operación", "Menú", "Clientes"]);
+    // Ninguna pregunta de ningun tema apunta a una herramienta del CFO, y todo tema que queda tiene al menos dos preguntas.
+    for (const cat of c.categorias) {
+      expect(cat.preguntas.filter((q) => c.directas[q]?.tool.startsWith("cfo_")), cat.titulo).toEqual([]);
+      expect(cat.preguntas.length, cat.titulo).toBeGreaterThanOrEqual(2);
+    }
     expect(Object.values(c.directas).some((d) => d.tool.startsWith("cfo_"))).toBe(false);
     expect(Object.keys(c.etiquetasHerramienta).some((k) => k.startsWith("cfo_"))).toBe(false);
     expect(Object.keys(c.rutasFuente).some((k) => k.startsWith("cfo_"))).toBe(false);

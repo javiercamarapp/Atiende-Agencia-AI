@@ -119,7 +119,7 @@ describe("RestaurantesCopilotoPage", () => {
     expect(root.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("12");
   });
 
-  it("'Consulta' despliega las categorias de la config con sus preguntas (Ventas, Operación, Clientes, CFO)", async () => {
+  it("'Consulta' despliega las categorias de la config con sus preguntas (Ventas, Operación, Menú, Clientes, CFO)", async () => {
     instalarFetch(estadoOk);
     const root = await montar();
     click(porTexto(root, "Consulta")!);
@@ -128,7 +128,7 @@ describe("RestaurantesCopilotoPage", () => {
       expect(c.preguntas.length).toBeGreaterThanOrEqual(2);
       expect(c.preguntas.length).toBeLessThanOrEqual(c.titulo === "CFO" ? 5 : 3);
     }
-    expect(COPILOTO_RESTAURANTES.categorias.map((c) => c.titulo)).toEqual(["Ventas", "Operación", "Clientes", "CFO"]);
+    expect(COPILOTO_RESTAURANTES.categorias.map((c) => c.titulo)).toEqual(["Ventas", "Operación", "Menú", "Clientes", "CFO"]);
   });
 
   it("elegir un chip hace POST NDJSON de consulta DIRECTA (tool + args + label) + conversationId 'new' y pinta la respuesta con su fuente enlazada a la pantalla interna", async () => {
