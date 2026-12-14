@@ -233,6 +233,8 @@ export interface AgentToolContext {
   /** Ultimos mensajes (cliente y agente) de esta conversacion de WhatsApp. Solo lo fija el servidor; alimenta guardas que comparan lo que dijo el cliente, y si ya se le aclaro, con lo que cotiza el
    * modelo (p. ej. «guacamole» contra «Extra Guacamole»). Ausente (voz, camino legado) = esas guardas no opinan. */
   readonly conversacionReciente?: readonly { readonly role: "user" | "assistant"; readonly content: string; readonly at?: string }[];
+  /** El perfil exige que la forma de pago de crear_pedido la haya dicho el cliente aunque no corra el cerebro v2 (PM; ronda 95). */
+  readonly exigirPagoDicho?: boolean;
   /** Base https publica donde estan los PDF del menu por sucursal (`PM_MENU_PDF_BASE_URL`). Solo la fija el servidor. Ausente = `enviar_menu` comparte el enlace de la pagina oficial del menu. */
   readonly menuPdfBaseUrl?: string | null;
 }
@@ -1384,11 +1386,16 @@ export const PAGO_NO_DICHO_POR_EL_CLIENTE =
  * de WhatsApp exige que ALGUN mensaje del cliente de la conversacion reciente diga ESA forma de pago (tarjeta/terminal o efectivo/billete). Sin historial no se juzga.
  */
 function exigirPagoDichoPorElCliente(ctx: AgentToolContext, name: string, input: Record<string, unknown>): void {
-  if (name !== "crear_pedido" || !ctx.cerebroV2 || ctx.channel !== "whatsapp" || ctx.modo === "preview" || !ctx.conversacionReciente) return;
+  // Ronda 95: tambien fuera del cerebro v2 cuando el perfil lo pide (PM, `exigirPagoDicho`): en las corridas reales el modelo creo pedidos con «tarjeta» sin preguntar (L08).
+  if (name !== "crear_pedido" || !(ctx.cerebroV2 || ctx.exigirPagoDicho) || ctx.channel !== "whatsapp" || ctx.modo === "preview" || !ctx.conversacionReciente) return;
   const pago = input.payment_method;
   if (pago !== "efectivo" && pago !== "tarjeta") return; // sin forma de pago la validacion del pedido ya la pide
-  const hilo = ctx.conversacionReciente;
-  const dicha = hilo.some((m, i) => {
+  if (!pagoDichoPorElCliente(ctx.conversacionReciente, pago)) throw new OrderValidationError(PAGO_NO_DICHO_POR_EL_CLIENTE);
+}
+
+/** Algun mensaje del cliente de `hilo` dice ESA forma de pago (C3 PED-22 (a)). Pura: la usan la guarda de crear_pedido y el espejo del arnes de evals. */
+export function pagoDichoPorElCliente(hilo: readonly { readonly role: "user" | "assistant"; readonly content: string }[], pago: "efectivo" | "tarjeta"): boolean {
+  return hilo.some((m, i) => {
     if (m.role !== "user") return false;
     const texto = normalizar(m.content);
     const previo = hilo.slice(0, i).reverse().find((x) => x.role === "assistant");
@@ -1406,7 +1413,6 @@ function exigirPagoDichoPorElCliente(ctx: AgentToolContext, name: string, input:
     if (PALABRA_DE_PAGO.test(texto) || formaDePagoNombrada(texto) === pago) return true;
     return PREGUNTA_DE_PAGO.test(preguntaPrevia);
   });
-  if (!dicha) throw new OrderValidationError(PAGO_NO_DICHO_POR_EL_CLIENTE);
 }
 /** El mensaje del cliente nombra una forma de pago o un billete («tarjeta», «efectivo», «pago con 500», «billete de 200», «cambio de 500»). Texto normalizado. */
 const PALABRA_DE_PAGO = /\b(?:efectivo|cash|tarjeta|terminal|debito|credito|pago|pagar|pagare|paga|billete|cambio\s+de)\b/;
