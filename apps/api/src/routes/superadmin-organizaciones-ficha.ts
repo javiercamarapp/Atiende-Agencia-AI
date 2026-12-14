@@ -1,21 +1,21 @@
-// Tabla de Organizaciones con metricas (SA-L-20), Ficha 360 (SA-07) y onboarding medido (SA-18) del back office.
-//   GET /superadmin/organizaciones/resumen        -- una fila por organizacion: operaciones y costo de IA a 30 dias, plan y onboarding 'x/y'.
+// Tabla de Organizaciones con metricas (SA-L-20) y Ficha 360 (SA-07) del back office.
+//   GET /superadmin/organizaciones/resumen        -- una fila por organizacion: operaciones y costo de IA a 30 dias y plan.
 //                                                    Base sin la 0052: `disponible: false` y las columnas nuevas en null con su razon.
 //   GET /superadmin/organizaciones/margen         -- margen del mes por organizacion. Es una ruta de la ZONA CFO (RUTAS_FINANCIERAS: step-up si hay
 //                                                    MFA activo y bitacora de cada consulta en core.cfo_access_log); por eso va aparte y la pantalla la pide
 //                                                    por separado: el rechazo de step-up solo deja en blanco la columna Margen.
 //   GET /superadmin/organizaciones/:id/ficha      -- ficha 360 de una organizacion; inexistente -> 404 honesto.
 //
-// SOLO LECTURA: ninguna de las dos rutas escribe (el aviso 'organizacion lista' lo emite el cron de mantenimiento, nunca un GET).
+// SOLO LECTURA: ninguna de las rutas escribe.
 // La autorizacion (superadmin real, auth.uid() = p_caller_id) vive en las funciones SQL de 0052; el gateo de `/superadmin/*`
 // (owner, rate-limit, bitacora de denegaciones, step-up) ya corrio antes (routes/superadmin.ts).
 //
 // Compatibilidad con la base sin migrar: la lista de organizaciones, el staff y el plan salen de funciones que ya existen en
-// produccion; metricas, onboarding y ficha salen de la 0052 y cada una falla POR SEPARADO (SAVEPOINT en el repositorio). Un campo
+// produccion; metricas y ficha salen de la 0052 y cada una falla POR SEPARADO (SAVEPOINT en el repositorio). Un campo
 // no medible es `{ valor: null, razon }`, nunca 0.
 import { Hono } from "hono";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import type { OrgFicha, OrgMetricaRow, OrgOnboardingPaso, OrgOnboardingResumenRow } from "@atiende/db";
+import type { OrgFicha, OrgMetricaRow } from "@atiende/db";
 import { UMBRAL_MARGEN_PCT_DEFAULT } from "@atiende/billing";
 import { Errors } from "../errors.ts";
 import { construirFilasCostoMargen, elegirTipoCambio } from "./superadmin-costos.ts";
@@ -71,28 +71,18 @@ export function superadminOrganizacionesFichaRoutes(deps: AppDeps, opciones: { r
     const organizaciones = await deps.coreRepo.listAllOrganizationsForSuperadmin(callerId);
     const staff = await deps.coreRepo.countStaffByOrganizationForSuperadmin(callerId);
 
-    // Metricas y onboarding (0052): UNA sesion, cada fuente con su SAVEPOINT (el repositorio).
+    // Metricas (0052): su propio SAVEPOINT en el repositorio.
     const repo = deps.orgFichaRepo;
     let metricas: ReadonlyMap<string, OrgMetricaRow> | null = null;
-    let onboarding: ReadonlyMap<string, OrgOnboardingResumenRow> | null = null;
     let razonMetricas: "no_migrado" | "error" = "no_migrado";
-    let razonOnboarding: "no_migrado" | "error" = "no_migrado";
     if (repo) {
-      const { m, o } = await deps.engine.withAppSession({ userId: callerId }, async (db) => {
-        const r = repo(db);
-        const m = await r.metricas(callerId, hoy);
-        const o = await r.onboardingResumen(callerId);
-        return { m, o };
-      });
+      const m = await deps.engine.withAppSession({ userId: callerId }, async (db) => repo(db).metricas(callerId, hoy));
       if (m.ok) metricas = new Map(m.data.map((x) => [x.organizationId, x] as const));
       else razonMetricas = m.razon;
-      if (o.ok) onboarding = new Map(o.data.map((x) => [x.organizationId, x] as const));
-      else razonOnboarding = o.razon;
     }
 
     const filas = organizaciones.map((o) => {
       const met = metricas?.get(o.id) ?? null;
-      const onb = onboarding?.get(o.id) ?? null;
       return {
         id: o.id,
         nombre: o.name,
@@ -111,18 +101,12 @@ export function superadminOrganizacionesFichaRoutes(deps: AppDeps, opciones: { r
                 : nulo<{ id: string; nombre: string }>(met.planRazon ?? "sin_plan"),
         operaciones30d: metricas === null ? nulo<number>(razonMetricas) : met ? campoDeRazon(met.operaciones30d, met.operacionesRazon) : nulo<number>("error"),
         costoIa30dUsd: metricas === null ? nulo<number>(razonMetricas) : met && met.llm30dMicroUsd !== null ? ok(usd(met.llm30dMicroUsd)) : nulo<number>(met ? "fuente_no_migrada" : "error"),
-        onboarding:
-          onboarding === null
-            ? nulo<{ hechos: number; total: number; noMedibles: number }>(razonOnboarding)
-            : onb
-              ? ok({ hechos: onb.hechos, total: onb.total, noMedibles: onb.noMedibles })
-              : nulo<{ hechos: number; total: number; noMedibles: number }>("error"),
       };
     });
 
     return c.json({
-      disponible: metricas !== null || onboarding !== null,
-      mensaje: metricas === null && onboarding === null ? RAZONES[razonMetricas] : null,
+      disponible: metricas !== null,
+      mensaje: metricas === null ? RAZONES[razonMetricas] : null,
       ventanaDias: 30,
       organizaciones: filas,
     });
@@ -219,6 +203,5 @@ function armarFicha(ficha: OrgFicha, hoy: string) {
       crons: nulo<number>(ficha.errores.crons.razon ?? "sin_fuente_por_organizacion"),
     },
     facturacion: ficha.facturacion,
-    onboarding: ficha.onboarding.map((p: OrgOnboardingPaso) => ({ ...p, razonTexto: p.razon === null ? null : (RAZONES[p.razon] ?? p.razon) })),
   };
 }

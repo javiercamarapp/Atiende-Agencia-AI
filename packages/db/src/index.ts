@@ -265,9 +265,6 @@ export type {
   OrgFichaRepository,
   OrgFichaValor,
   OrgMetricaRow,
-  OrgOnboardingEstado,
-  OrgOnboardingPaso,
-  OrgOnboardingResumenRow,
 } from "./superadmin-organizaciones-ficha-repository.ts";
 export { InMemoryOrgFichaRepository, PostgresOrgFichaRepository } from "./superadmin-organizaciones-ficha-repository.ts";
 export type {

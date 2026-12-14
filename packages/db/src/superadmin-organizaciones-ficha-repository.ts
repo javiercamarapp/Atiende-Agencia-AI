@@ -1,8 +1,8 @@
-// Repositorio de la tabla de Organizaciones (SA-L-20), la Ficha 360 (SA-07) y el onboarding medido (SA-18) -- puerto contra las
+// Repositorio de la tabla de Organizaciones (SA-L-20) y la Ficha 360 (SA-07) -- puerto contra las
 // funciones de packages/db/migrations/0052_superadmin_organizaciones_ficha_onboarding.sql.
 //
-// SESIONES: los metodos de lectura son caller-bound (`withAppSession({ userId: callerId })`); `avisarListasForSystem` es de SOLO
-// SISTEMA (`withAppSession({ userId: null })`). Esta clase no elige la sesion, recibe el `TenantDbSession` ya abierto.
+// SESIONES: los metodos son caller-bound (`withAppSession({ userId: callerId })`). Esta clase no elige la sesion, recibe el
+// `TenantDbSession` ya abierto.
 //
 // CADA FUENTE FALLA POR SEPARADO (mismo criterio que superadmin-consola-repository.ts): cada metodo corre bajo
 // `runWithSavepointFallback`; un error SQL revierte SOLO su savepoint y devuelve `{ ok: false, razon }`:
@@ -13,23 +13,6 @@ import type { TenantDbSession } from "@atiende/core-tenancy";
 import { isMigrationPendingError } from "./sql-errors.ts";
 import { runWithSavepointFallback } from "./savepoint-fallback.ts";
 import type { FuenteConsola } from "./superadmin-consola-repository.ts";
-
-export type OrgOnboardingEstado = "hecho" | "pendiente" | "no_se_pudo_medir";
-
-export interface OrgOnboardingPaso {
-  readonly paso: string;
-  readonly titulo: string;
-  readonly estado: OrgOnboardingEstado;
-  /** Solo con `no_se_pudo_medir` (o un conteo con razon): `fuente_no_migrada` | `sin_fuente`. */
-  readonly razon: string | null;
-}
-
-export interface OrgOnboardingResumenRow {
-  readonly organizationId: string;
-  readonly hechos: number;
-  readonly total: number;
-  readonly noMedibles: number;
-}
 
 export interface OrgMetricaRow {
   readonly organizationId: string;
@@ -70,23 +53,13 @@ export interface OrgFicha {
     readonly cobro: { readonly estado: string; readonly periodoHasta: string | null; readonly asientos: number } | null;
     readonly contrato: { readonly contractId: string; readonly version: number | null } | null;
   };
-  readonly onboarding: readonly OrgOnboardingPaso[];
 }
 
 export interface OrgFichaRepository {
   /** CALLER. Operaciones y costo de IA a 30 dias de TODAS las organizaciones; `hoy` = `YYYY-MM-DD` (dia de Mexico). */
   metricas(callerId: string, hoy: string): Promise<FuenteConsola<readonly OrgMetricaRow[]>>;
-  /** CALLER. 'x/y' de onboarding de todas las organizaciones. */
-  onboardingResumen(callerId: string): Promise<FuenteConsola<readonly OrgOnboardingResumenRow[]>>;
-  /** CALLER. Checklist de una organizacion (vacio si no existe). */
-  onboarding(callerId: string, organizationId: string): Promise<FuenteConsola<readonly OrgOnboardingPaso[]>>;
   /** CALLER. Ficha 360; `data = null` = la organizacion no existe. */
   ficha(callerId: string, organizationId: string, hoy: string): Promise<FuenteConsola<OrgFicha | null>>;
-  /**
-   * SISTEMA. Marca (marcador persistente, una sola vez) las organizaciones con el checklist COMPLETO y devuelve los ids que hay que avisar.
-   * NO emite nada: el cron emite 'organizacion lista' con el productor compartido en la MISMA transaccion (si falla, revierte el marcador).
-   */
-  avisarListasForSystem(): Promise<FuenteConsola<readonly string[]>>;
 }
 
 let warned = false;
@@ -96,7 +69,7 @@ function warnOnce(): void {
   console.warn(
     "superadmin-organizaciones-ficha-repository: las funciones de 0052_superadmin_organizaciones_ficha_onboarding.sql no existen todavia " +
       "(SQLSTATE 42883/42P01/42703) -- degradando a 'no disponible aun' (nunca 500, nunca exito simulado). Aplica la migracion " +
-      "(o su espejo en supabase/migrations/) para habilitar las metricas, la ficha y el onboarding por organizacion.",
+      "(o su espejo en supabase/migrations/) para habilitar las metricas y la ficha por organizacion.",
   );
 }
 
@@ -152,26 +125,6 @@ export class PostgresOrgFichaRepository implements OrgFichaRepository {
     });
   }
 
-  onboardingResumen(callerId: string) {
-    return guarded(this.db, "onboarding_resumen", async () => {
-      const { rows } = await this.db.query<{ organization_id: string; hechos: string | number; total: string | number; no_medibles: string | number }>(
-        `select organization_id, hechos, total, no_medibles from core.get_orgs_onboarding_resumen_for_superadmin($1);`,
-        [callerId],
-      );
-      return rows.map((r) => ({ organizationId: r.organization_id, hechos: num(r.hechos), total: num(r.total), noMedibles: num(r.no_medibles) }));
-    });
-  }
-
-  onboarding(callerId: string, organizationId: string) {
-    return guarded(this.db, "onboarding", async () => {
-      const { rows } = await this.db.query<{ paso: string; titulo: string; estado: OrgOnboardingEstado; razon: string | null }>(
-        `select paso, titulo, estado, razon from core.get_org_onboarding_for_superadmin($1, $2::uuid) order by orden;`,
-        [callerId, organizationId],
-      );
-      return rows.map((r) => ({ paso: r.paso, titulo: r.titulo, estado: r.estado, razon: r.razon }));
-    });
-  }
-
   ficha(callerId: string, organizationId: string, hoy: string) {
     return guarded(this.db, "ficha", async () => {
       const { rows } = await this.db.query<{ ficha: OrgFicha }>(`select ficha from core.get_org_ficha_for_superadmin($1, $2::uuid, $3::date);`, [callerId, organizationId, hoy]);
@@ -179,21 +132,12 @@ export class PostgresOrgFichaRepository implements OrgFichaRepository {
     });
   }
 
-  avisarListasForSystem() {
-    return guarded(this.db, "avisar_listas", async () => {
-      const { rows } = await this.db.query<{ organization_id: string }>(`select organization_id from core.avisar_organizaciones_listas_for_system();`);
-      return rows.map((r) => r.organization_id);
-    });
-  }
 }
 
 type SeedFuente = {
   metricas: FuenteConsola<readonly OrgMetricaRow[]>;
-  onboardingResumen: FuenteConsola<readonly OrgOnboardingResumenRow[]>;
-  onboarding: FuenteConsola<readonly OrgOnboardingPaso[]>;
   /** Por organizacion; una organizacion sin entrada = no existe (`data: null`). */
   fichas: ReadonlyMap<string, OrgFicha> | "no_migrado";
-  avisar: FuenteConsola<readonly string[]>;
 };
 
 const NO_MIGRADO = { ok: false, razon: "no_migrado" } as const;
@@ -204,8 +148,8 @@ const NO_MIGRADO = { ok: false, razon: "no_migrado" } as const;
  */
 export class InMemoryOrgFichaRepository implements OrgFichaRepository {
   private readonly superadmins = new Set<string>();
-  private fuentes: SeedFuente = { metricas: NO_MIGRADO, onboardingResumen: NO_MIGRADO, onboarding: NO_MIGRADO, fichas: "no_migrado", avisar: NO_MIGRADO };
-  readonly llamadas = { metricas: [] as string[], ficha: [] as Array<{ organizationId: string; hoy: string }>, avisar: 0 };
+  private fuentes: SeedFuente = { metricas: NO_MIGRADO, fichas: "no_migrado" };
+  readonly llamadas = { metricas: [] as string[], ficha: [] as Array<{ organizationId: string; hoy: string }> };
 
   seedSuperadmin(userId: string): void {
     this.superadmins.add(userId);
@@ -223,20 +167,10 @@ export class InMemoryOrgFichaRepository implements OrgFichaRepository {
     this.llamadas.metricas.push(hoy);
     return this.lectura(callerId, this.fuentes.metricas);
   }
-  async onboardingResumen(callerId: string) {
-    return this.lectura(callerId, this.fuentes.onboardingResumen);
-  }
-  async onboarding(callerId: string, _organizationId: string) {
-    return this.lectura(callerId, this.fuentes.onboarding);
-  }
   async ficha(callerId: string, organizationId: string, hoy: string): Promise<FuenteConsola<OrgFicha | null>> {
     this.llamadas.ficha.push({ organizationId, hoy });
     if (this.fuentes.fichas === "no_migrado") return NO_MIGRADO;
     if (!this.superadmins.has(callerId)) return { ok: true, data: null };
     return { ok: true, data: this.fuentes.fichas.get(organizationId) ?? null };
-  }
-  async avisarListasForSystem() {
-    this.llamadas.avisar += 1;
-    return this.fuentes.avisar;
   }
 }
