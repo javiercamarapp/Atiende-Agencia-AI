@@ -61,7 +61,7 @@ export interface OrderFlowContext {
   readonly quotedCanal?: string;
   /** Forma de pago y monto de efectivo con los que se cotizo (no entran a `quoteHash`). Un cambio (cotizar sin pago y luego con pago) es OTRA cotizacion: el cliente debe ver el resumen con ese
    * pago antes de confirmar (la cotizacion temprana del paso 6 del prompt no puede dejar pasar un pedido sin resumen mostrado). Omitirlos al re-cotizar conserva los previos. */
-  readonly quotedPago?: "efectivo" | "tarjeta";
+  readonly quotedPago?: "efectivo" | "tarjeta" | "transferencia";
   readonly quotedEfectivoCon?: number;
   /** Huella del CARRITO (sucursal + canal + renglones) sin hora, pago ni salsas: sirve para reconocer "el mismo pedido" aunque el modelo cambie la hora (QA-PM-R3-whatsapp-03). */
   readonly cartHash?: string;

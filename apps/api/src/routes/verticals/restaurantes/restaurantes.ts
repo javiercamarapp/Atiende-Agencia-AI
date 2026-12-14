@@ -36,6 +36,7 @@ import { restaurantesWhatsappEmbeddedSignupRoutes } from "./whatsapp-embedded-si
 import { restaurantesAdminConocimientoRoutes } from "./admin-conocimiento.ts";
 import { restaurantesResumenConfigRoutes } from "./resumen-config.ts";
 import { restaurantesAvisoEnCaminoConfigRoutes } from "./aviso-en-camino-config.ts";
+import { restaurantesPagoTransferenciaRoutes } from "./pago-transferencia.ts";
 import { restaurantesAdminAgregadosRoutes } from "./admin-agregados.ts";
 import { restaurantesMapasRoutes } from "./mapas.ts";
 import { restaurantesAjustesAgenteRoutes, restaurantesAjustesLlamadaInternoRoutes } from "./ajustes-agente.ts";
@@ -121,6 +122,7 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   // Configuracion del Resumen (migración 096): minutos por conversacion (horas ahorradas) y metas de IA.
   app.route("/", restaurantesResumenConfigRoutes(deps));
   app.route("/", restaurantesAvisoEnCaminoConfigRoutes(deps));
+  app.route("/", restaurantesPagoTransferenciaRoutes(deps));
   app.route("/", restaurantesAjustesAgenteRoutes(deps));
   app.route("/", restaurantesAjustesLlamadaInternoRoutes(deps));
   // Worker de telefonía (migración 067): contexto de la llamada, costo por escalón, modo de entrada y KPI de desborde/latencia.

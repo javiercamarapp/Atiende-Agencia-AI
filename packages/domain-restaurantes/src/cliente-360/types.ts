@@ -47,7 +47,7 @@ export interface PastOrder {
   readonly items: readonly PersistedOrderItem[];
   readonly branch: string | null;
   readonly propertyId: string | null;
-  readonly paymentMethod: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null;
   readonly canal: "domicilio" | "recoger" | null;
   readonly propina: number | null;
   readonly source: string;

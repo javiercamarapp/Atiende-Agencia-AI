@@ -128,3 +128,33 @@ describe("jerga de salsas y de platillos de T7", () => {
     expect(tokenizeForProductSearch("coca grande")).toContain("grande");
   });
 });
+
+describe("perfil genérico con fila propia: sin tacos no se imprimen las 9 salsas de taquería (evals del grupo, 14-dic)", () => {
+  const crearCon = (f: ReturnType<typeof buildRestaurantFixture>, productId: string, tortilla?: string) =>
+    executeAgentToolSafely(f.repo, { organizationId: f.organizationId, phone: "9991234567", channel: "whatsapp" }, "crear_pedido", {
+      branch_slug: "fco-montejo",
+      customer_name: "Cliente Sintético",
+      customer_address: "Calle 50 #200",
+      colonia_entrega: "Centro",
+      payment_method: "efectivo",
+      canal: "domicilio",
+      items: [{ product_id: productId, requested_quantity: 1, ...(tortilla ? { tortilla } : {}) }],
+    });
+  const notasDe = async (f: ReturnType<typeof buildRestaurantFixture>, o: { orderId: string | null }) => String((await f.repo.findOrderById(f.organizationId, o.orderId ?? ""))?.notes ?? "");
+  const sinTaco = (f: ReturnType<typeof buildRestaurantFixture>) => f.products.cocaCola;
+
+  it("genérico configurado y pedido sin tacos: sin «Complementos incluidos»", async () => {
+    const g = buildRestaurantFixture();
+    await g.repo.upsertWhatsAppAgentConfig(g.organizationId, null, { perfil: "generico", agentName: null, businessName: null, toneStyle: null, deliveryTimeText: null });
+    const o = await crearCon(g, sinTaco(g));
+    expect(o.orderId).toBeTruthy();
+    expect(await notasDe(g, o)).not.toMatch(/Complementos incluidos:/);
+    expect(await notasDe(g, o)).not.toMatch(/^\n/);
+  });
+
+  it("sin configuración y pedido sin tacos: se conserva la línea de siempre", async () => {
+    const f = buildRestaurantFixture();
+    const o = await crearCon(f, sinTaco(f));
+    expect(await notasDe(f, o)).toMatch(/Complementos incluidos:/);
+  });
+});

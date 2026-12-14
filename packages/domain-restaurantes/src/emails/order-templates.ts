@@ -29,7 +29,7 @@ export interface PedidoCorreo {
   readonly items: readonly PedidoCorreoItem[];
   readonly total: number;
   readonly customerAddress: string | null;
-  readonly paymentMethod: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null;
 }
 
 export interface Correo {
@@ -46,7 +46,7 @@ function itemLineaTexto(item: PedidoCorreoItem): string {
   return `${item.quantity}x ${item.name} (${formatMxn(item.price * item.quantity)})`;
 }
 
-const PAYMENT_LABEL: Record<"efectivo" | "tarjeta", string> = { efectivo: "Efectivo", tarjeta: "Tarjeta" };
+const PAYMENT_LABEL: Record<"efectivo" | "tarjeta" | "transferencia", string> = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia (por verificar)" };
 
 export function correoConfirmacionPedido(c: PedidoCorreo): Correo {
   const nombre = escapeHtml(c.clienteNombre);

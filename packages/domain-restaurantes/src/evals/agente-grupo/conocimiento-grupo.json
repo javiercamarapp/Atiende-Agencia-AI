@@ -1,0 +1,119 @@
+{
+ "_nota": "Conocimiento del negocio del grupo: 'produccion' = entradas publicadas el 14-dic-2026 (sucursal null = general; con sucursal = solo visibles en el chat de esa sucursal); 'propuestas' = entradas nuevas de config-propuesta.sql (todas generales). Texto de politica del negocio, sin datos de clientes.",
+ "produccion": [
+  {
+   "titulo": "Costo del envío a domicilio",
+   "tipo": "politica",
+   "prioridad": 90,
+   "sucursal": null,
+   "texto": "Costo del envío a domicilio según la distancia: hasta 4 km, $40; cada kilómetro adicional suma $7 (5 km $47, 6 km $54, 7 km $61, 8 km $68, 9 km $75, 10 km $82). Con lluvia se suman $10 al envío. Más de 10 km: lo confirma el encargado."
+  },
+  {
+   "titulo": "Horarios",
+   "tipo": "faq",
+   "prioridad": 80,
+   "sucursal": null,
+   "texto": "Sandrito's y Dirty Chicken: todos los días de 13:00 a 22:00 en Plaza Paraíso. Salamanca Express: lunes a sábado de 10:30 a 17:30 y domingo de 10:30 a 17:00; el último pedido a domicilio sale media hora antes del cierre."
+  },
+  {
+   "titulo": "Pasta Alfredo con pollo búfalo",
+   "tipo": "politica",
+   "prioridad": 70,
+   "sucursal": "sandritos",
+   "texto": "La Pasta Alfredo con pollo búfalo cuesta $200 para recoger o pedido directo (en apps de reparto se publica a $250). Es pasta en salsa Alfredo con tender de pollo búfalo partido a la mitad."
+  },
+  {
+   "titulo": "Value Lunch: días y contenido",
+   "tipo": "politica",
+   "prioridad": 70,
+   "sucursal": "sandritos",
+   "texto": "El Value Lunch (Barra Italiana + Reca $99, Poc Chuc + Reca $85, Combo Poc Chuc Doble + Reca $119) se vende solo de lunes a viernes; sábado y domingo no hay. Son platos individuales con agua de sabor Reca (tamarindo, limón, jamaica o naranja). No aplica el descuento de convenio del 15 %; en el convenio de la plaza el Value Lunch lleva una galleta gratis."
+  },
+  {
+   "titulo": "Value Lunch: días y contenido",
+   "tipo": "politica",
+   "prioridad": 70,
+   "sucursal": "dirty-chicken",
+   "texto": "El Value Lunch se vende solo de lunes a viernes; sábado y domingo no hay. Es la hamburguesa de pollo normal (sin búfalo) y sin papas: $99 sola o $119 con refresco. No aplica el descuento de convenio del 15 %; en el convenio de la plaza el Value Lunch lleva una galleta gratis."
+  },
+  {
+   "titulo": "Dónde están",
+   "tipo": "faq",
+   "prioridad": 70,
+   "sucursal": null,
+   "texto": "Sandrito's y Dirty Chicken comparten cocina en Plaza Paraíso. Salamanca Express está en Hacienda Sodzil Norte; se puede recoger en el local o pedir a domicilio. (Dirección exacta omitida en este fixture.)"
+  }
+ ],
+ "propuestas": [
+  {
+   "titulo": "Cómo elegir la marca",
+   "tipo": "politica",
+   "prioridad": 95,
+   "texto": "Este WhatsApp atiende tres marcas: Sandrito's (sándwiches, burritos, pasta), Dirty Chicken (chicken tenders, hamburguesas de pollo, papas, elote, macarrones) y Salamanca Express (cortes por kilo, platillos de 250 g, pepitos, burros y hamburguesas de res). La marca la decide lo que pide el cliente: busque con buscar_producto en esa marca (branch_slug sandritos, dirty-chicken o salamanca-express). Si el producto existe en dos marcas o no dice qué quiere, pregunte una vez qué se le antoja; no mande listas. buscar_sucursal_cercana solo dice si hay reparto y a cuántos km; no decide la marca. Dos marcas = dos pedidos. Sandrito's y Dirty Chicken salen del mismo local: un solo envío; con Salamanca se cobra además el envío desde Sodzil Norte.",
+   "sucursal": null
+  },
+  {
+   "titulo": "Formas de pago por marca",
+   "tipo": "politica",
+   "prioridad": 95,
+   "texto": "Sandrito's y Dirty Chicken: para recoger efectivo o tarjeta; a domicilio efectivo o transferencia (el repartidor no lleva terminal). Salamanca Express: efectivo, tarjeta o transferencia. Para transferencia use payment_method transferencia en cotizar_pedido y crear_pedido: al registrar el pedido el sistema le manda al cliente los datos para pagar. Usted nunca escribe una CLABE ni un número de cuenta, y nunca da un pago por recibido: lo verifica el equipo.",
+   "sucursal": null
+  },
+  {
+   "titulo": "El envío se cobra aparte",
+   "tipo": "politica",
+   "prioridad": 90,
+   "texto": "El total de cotizar_pedido es solo de productos; el envío se suma aparte con la distancia de buscar_sucursal_cercana y la tabla 'Costo del envío a domicilio' (+$10 si el cliente dice que llueve). A domicilio diga los dos montos: productos y envío. Nunca diga que el envío es gratis. No hay pedido mínimo.",
+   "sucursal": null
+  },
+  {
+   "titulo": "Chicken Tenders de Dirty Chicken",
+   "tipo": "politica",
+   "prioridad": 85,
+   "texto": "Los Chicken Tenders (6, 8 o 10 piezas; solos, con papas o con 2 complementos) incluyen UNA salsa sin costo: jalapeño, sriracha, miel mostaza, cheddar o ranch; pregunte cuál y anótela en notes, no la cotice. Una salsa adicional sí se cobra y es producto del menú (normales $40; gourmet BBQ, búfalo o de la casa $55): búsquela con buscar_producto. Los de 2 complementos incluyen dos entre mac & cheese, papas clásicas o elote trufado: pregunte cuáles y anótelos en notes. Un complemento adicional se cobra aparte. Boneless y combos con refresco ya no se venden.",
+   "sucursal": null
+  },
+  {
+   "titulo": "Combos y Value Lunch",
+   "tipo": "faq",
+   "prioridad": 80,
+   "texto": "Sandrito's: el sándwich o burrito '+ Fries' incluye papas, no bebida. Value Lunch (Sandrito's y Dirty Chicken): de lunes a viernes en todo el horario; sábado y domingo no hay: dígale al cliente que el Value Lunch es solo de lunes a viernes y ofrezca el equivalente a precio normal. En Sandrito's lleva agua Reca (tamarindo, limón, jamaica o naranja): pregunte el sabor y anótelo en notes. En Dirty Chicken es la hamburguesa de pollo normal, sin búfalo y sin papas: $99 sola o $119 con refresco (normal: pollo $145, búfalo $155). Si pide búfalo o papas en Value Lunch, aclare que no las lleva y ofrezca la versión normal.",
+   "sucursal": null
+  },
+  {
+   "titulo": "Salamanca: cortes por kilo y término",
+   "tipo": "politica",
+   "prioridad": 85,
+   "texto": "Salamanca vende arrachera, picaña, sirloin y poc chuc por medio kilo (1 guarnición) o kilo (2 guarniciones): arroz, puré de papa, cebolla asada o elote. No hay 3/4 de kilo. Un kilo rinde para 3 o 4. Pregunte término (medio, 3/4 o bien cocido) y guarniciones y anótelos en notes. Un término o ajuste pedido para otro platillo (por ejemplo la hamburguesa) también va en notes; no es motivo para escalar. Picado en cuadritos o julianas: $40 por kilo y $30 por medio kilo, se suma aparte como el envío y va en notes. Vacío ($1,499 el kilo) no está en el menú: solo sujeto a disponibilidad, con una persona (pedido_especial).",
+   "sucursal": null
+  },
+  {
+   "titulo": "Eventos, pedidos grandes, convenios y promociones",
+   "tipo": "politica",
+   "prioridad": 85,
+   "texto": "Eventos o más de 10 personas: pida fecha, hora y personas y escale (pedido_especial). Convenio de empresa (15 % en todo menos Value Lunch; con convenio el Value Lunch lleva galleta gratis): pida el nombre de la empresa y escale (pedido_especial) para que una persona lo valide; usted no aplica el descuento. Salamanca: la única promoción es la hamburguesa del lunes a $149 (recoger o domicilio, envío aparte); otros días no ofrezca promociones. El menú no trae ese precio: anote 'promo lunes' en notes y escale (pedido_especial) para que lo apliquen.",
+   "sucursal": null
+  },
+  {
+   "titulo": "Congelados, carnicería y facturas",
+   "tipo": "politica",
+   "prioridad": 80,
+   "texto": "Cortes crudos o congelados, carne para hamburguesa y filetes de carnicería no están en el menú del agente: se encargan con un día de anticipación con una persona; use escalar_a_humano (motivo pedido_especial). Facturas: tome nombre y motivo con registrar_contacto; las emite la contadora y el equipo le escribe.",
+   "sucursal": null
+  },
+  {
+   "titulo": "Tiempos de entrega por marca",
+   "tipo": "faq",
+   "prioridad": 75,
+   "texto": "Para recoger: Sandrito's y Dirty Chicken 10 a 20 minutos; Salamanca 15 a 30. A domicilio 30 a 45 minutos. Con lluvia o mucha demanda hasta 1 hora. No prometa menos.",
+   "sucursal": null
+  },
+  {
+   "titulo": "Pasta Alfredo con pollo búfalo",
+   "tipo": "politica",
+   "prioridad": 75,
+   "texto": "La Pasta Alfredo con pollo búfalo de Sandrito's cuesta $200 por WhatsApp (domicilio o recoger). En apps de reparto aparece a $250, pero ese no es nuestro precio.",
+   "sucursal": null
+  }
+ ]
+}

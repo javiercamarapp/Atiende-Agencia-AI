@@ -26,6 +26,7 @@ import { extraerPackSize, matchesProductSearch, nombraElPlatilloDeMediaOrden, OR
 import type { RestaurantesRepository } from "./repository.ts";
 import type { Branch, CanalPedido, CreateOrderInput, DoubleSalsa, Order, OrderQuote, PersistedOrderItem, Promotion, ProductoEncontrado, PropinaPolitica, RequestedOrderItemInput } from "./types.ts";
 import { buscarSucursalParaClientes } from "./solo-venta-local.ts";
+import { NOTA_PAGO_TRANSFERENCIA_SIN_MIGRAR } from "./pago-transferencia.ts";
 
 /** Relleno exacto (tras normalizar) o remisiones a algo que el servidor no tiene como direccion («la de siempre», «ya te la di»): el agente debe volver a pedirla. */
 const DIRECCION_DE_RELLENO = /^(?:no\s*se|nose|n\/?a|na|ninguna?|nada|sin\s+(?:direccion|dato|datos)|desconocid[oa]|pendiente|despues|luego|ahorita|aqui|alla|x+|\?+|la\s+(?:de\s+siempre|misma|de\s+antes|que\s+(?:ya\s+)?(?:tienes|sabes|te\s+di))|ya\s+(?:la\s+sabes|te\s+la\s+(?:di|dije|mande|pase)|la\s+tienes)|donde\s+siempre|la\s+conoces)$/;
@@ -321,8 +322,10 @@ export function validateCreateOrderPayload(raw: CreateOrderInput): ValidatedCrea
   if (agentOrder && canal === "domicilio" && typeof raw.customerAddress !== "string") {
     throw new OrderValidationError("La dirección completa de entrega es requerida");
   }
+  // Transferencia: solo el agente de WhatsApp y solo si la cuenta la recibe (lo decide `crear_pedido` con el perfil; aqui solo se cierra el canal).
+  if (raw.paymentMethod === "transferencia" && raw.source !== "whatsapp") throw new OrderValidationError("La forma de pago debe ser efectivo o tarjeta");
   if (
-    (agentOrder && raw.paymentMethod !== "efectivo" && raw.paymentMethod !== "tarjeta") ||
+    (agentOrder && raw.paymentMethod !== "efectivo" && raw.paymentMethod !== "tarjeta" && raw.paymentMethod !== "transferencia") ||
     (!agentOrder && raw.paymentMethod !== undefined && raw.paymentMethod !== "efectivo" && raw.paymentMethod !== "tarjeta")
   ) {
     throw new OrderValidationError(FORMA_DE_PAGO_INVALIDA_MENSAJE);
@@ -676,12 +679,15 @@ export async function createOrder(
   if (payload.customerAddress) await repo.addCustomerAddressIfNew(customer.id, payload.customerAddress, payload.organizationId);
 
   const itemsOrdenados = [...orderItems].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  const complementNotes = buildComplementNotes(payload.notes, [...new Set(payload.requestedComplements ?? [])].sort(), [...new Set(payload.omitDefaultComplements ?? [])].sort(), payload.basicComplements);
-  const notesWithAlcohol = containsAlcohol ? [complementNotes, "Recepción de alcohol: mayoría de edad confirmada por el cliente."].join("\n") : complementNotes;
+  const sinLineaDeTaqueria = payload.sinComplementosDeTaqueria === true && !payload.basicComplements && !itemsOrdenados.some((item) => item.tortilla) && tortillasDeKilo.length === 0;
+  const complementNotes = sinLineaDeTaqueria
+    ? (payload.notes?.trim() ?? "")
+    : buildComplementNotes(payload.notes, [...new Set(payload.requestedComplements ?? [])].sort(), [...new Set(payload.omitDefaultComplements ?? [])].sort(), payload.basicComplements);
+  const notesWithAlcohol = containsAlcohol ? [complementNotes, "Recepción de alcohol: mayoría de edad confirmada por el cliente."].filter(Boolean).join("\n") : complementNotes;
   // Fase 11 — el descuento real ya está restado de `total` (ver prepareCreateOrder);
   // esta nota es solo auditoría legible por el staff en el panel de pedidos, nunca
   // la fuente de verdad del descuento (eso es `total` + `appliedPromotion`).
-  const notesWithPromotion = appliedPromotion ? [notesWithAlcohol, `Promoción aplicada: ${appliedPromotion.code} (-$${discount.toFixed(2)}).`].join("\n") : notesWithAlcohol;
+  const notesWithPromotion = appliedPromotion ? [notesWithAlcohol, `Promoción aplicada: ${appliedPromotion.code} (-$${discount.toFixed(2)}).`].filter(Boolean).join("\n") : notesWithAlcohol;
   // Canal y propina viajan en las notas (no hay columnas dedicadas en `orders`): solo se
   // agregan cuando el caller los manda, para no alterar el dedupe de pedidos historicos.
   const canalLines: string[] = [];
@@ -695,6 +701,8 @@ export async function createOrder(
   // PM R13: tarjeta a domicilio SIEMPRE lleva terminal (politica operativa; el repartidor la necesita para cobrar). Lo agrega el servidor aunque el modelo no mande
   // `llevarTerminal` (Luna lo omitia en 8 de 15 pedidos); una sola linea por pedido. Recoger, efectivo y las demas formas de pago no la llevan.
   if (payload.paymentMethod === "tarjeta" && (payload.canal ?? "domicilio") === "domicilio") canalLines.push("Llevar terminal.");
+  // Migracion 108: el pedido con transferencia lo dice tambien en la nota (la base sin la 108 lo guarda sin forma de pago y esta linea es lo unico que queda).
+  if (payload.paymentMethod === "transferencia") canalLines.push(`${NOTA_PAGO_TRANSFERENCIA_SIN_MIGRAR}.`);
   if (payload.indicacionesAcceso && (payload.canal ?? "domicilio") === "domicilio") canalLines.push(`Indicaciones de acceso: ${payload.indicacionesAcceso}.`);
   if (payload.telefonoAlterno) canalLines.push(`Teléfono alterno: ${payload.telefonoAlterno}.`);
   // Destino de entrega (pin de WhatsApp o link de Maps) para el repartidor; solo a domicilio (recoger no lo usa).
@@ -711,7 +719,7 @@ export async function createOrder(
     const zona = resolverZonaHorariaNegocio((await repo.findBranchZonaHoraria(branch.propertyId)).zonaHoraria);
     canalLines.push(`Pedido programado para: ${etiquetaHoraLocal(new Date(payload.programadoPara), zona)}.`);
   }
-  const finalNotes = canalLines.length > 0 ? [notesWithPromotion, ...canalLines].join("\n") : notesWithPromotion;
+  const finalNotes = canalLines.length > 0 ? [notesWithPromotion, ...canalLines].filter(Boolean).join("\n") : notesWithPromotion;
 
   const dedupeFingerprint = sha256Hex(
     JSON.stringify({
@@ -859,7 +867,7 @@ export async function quoteOrder(
     /** Pin compartido por el cliente y canal de origen (CR12, `pin-reparto.ts`); solo los pone el servidor. */
     readonly ubicacion?: { readonly lat: number; readonly lng: number };
     readonly source?: "web" | "voice" | "whatsapp" | "admin";
-    readonly paymentMethod?: "efectivo" | "tarjeta";
+    readonly paymentMethod?: "efectivo" | "tarjeta" | "transferencia";
     /** Doble porcion de salsas (extra cobrado, ver `buildDoubleSalsaLine`). */
     readonly doubleSalsas?: readonly DoubleSalsa[];
     /** R-11: hora programada (ISO con zona). Se valida con las MISMAS reglas que `createOrder`: ventana

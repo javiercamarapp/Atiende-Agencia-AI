@@ -184,6 +184,19 @@ export {
   textoAvisoEnCamino,
 } from "./aviso-en-camino.ts";
 export type { ContextoAvisoEnCamino, EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino, MotivoAvisoEnCaminoOmitido, PlantillaAvisoEnCamino, ResultadoAvisoEnCamino } from "./aviso-en-camino.ts";
+export {
+  ESTADOS_PAGO_TRANSFERENCIA,
+  PagoTransferenciaNoAplicaError,
+  PagoTransferenciaSinAccesoError,
+  TRANSFERENCIA_NO_ACEPTADA,
+  afirmaPagoRecibido,
+  quitarAfirmacionDePago,
+  quitarNumerosDeCuenta,
+  resolverDatosTransferencia,
+} from "./pago-transferencia.ts";
+export type { AvisoPagoTransferencia, EstadoPagoTransferencia, FormaPago, LecturaDatosTransferencia } from "./pago-transferencia.ts";
+export { MOTIVO_REPARTO_NO_DISPONIBLE, mensajeSolicitudReparto } from "./reparto/mensajes.ts";
+export type { DatosMensajeReparto, EstadoSolicitudReparto, SolicitudRepartoInput } from "./reparto/mensajes.ts";
 
 // Fase de correo — ver emails/layout.ts, emails/order-templates.ts,
 // emails/staff-invite-template.ts, email-dispatch.ts.

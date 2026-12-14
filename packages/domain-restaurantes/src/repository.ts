@@ -11,6 +11,8 @@ import type { Destino } from "./mapas/tipos.ts";
 import type { LecturaResumenConfig, ResumenConfig, VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
 import type { ClaveContadorAgente } from "./whatsapp/contadores-agente.ts";
 import type { EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino } from "./aviso-en-camino.ts";
+import type { AvisoPagoTransferencia, EstadoPagoTransferencia, LecturaDatosTransferencia } from "./pago-transferencia.ts";
+import type { SolicitudRepartoInput } from "./reparto/mensajes.ts";
 import type { ConocimientoEntrada, ConocimientoLectura, ConocimientoPatch, NuevaConocimientoEntrada } from "./conocimiento/types.ts";
 import type { OrderFlowContext, OrderFlowSnapshot, OrderFlowState, OrderFlowWriteResult } from "./agent-tools/order-flow.ts";
 import type {
@@ -111,7 +113,7 @@ export interface NewOrderRecord {
   readonly items: readonly PersistedOrderItem[];
   readonly source: "web" | "voice" | "whatsapp" | "admin";
   readonly notes: string | null;
-  readonly paymentMethod: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null;
   readonly callTranscript: string | null;
   readonly callRecordingUrl: string | null;
   /** Migracion 031: canal, propina y hora prometida de recogida. `create_order_idempotent` viejo
@@ -458,6 +460,23 @@ export interface RestaurantesRepository {
   fijarDestinoPedido?(organizationId: string, orderId: string, destino: Destino): Promise<"fijado" | "sin_cambio" | "no_disponible">;
   /** Migracion 112: link de Maps guardado en el domicilio del cliente (exacto, o el predeterminado si `address` es null). Base sin la 112: null. */
   mapsUrlDomicilioGuardado?(organizationId: string, customerId: string, address: string | null): Promise<string | null>;
+
+  // ---- Pago por transferencia y solicitud de reparto (migracion 108, pago-transferencia.ts / reparto/mensajes.ts). OPCIONALES: un doble sin ellos o la
+  // base sin la 108 se comportan como «no disponible» (sin datos: el agente escala; sin cola: no se encola). Cada una corre en su SAVEPOINT.
+  /** Datos para transferir de UN alcance (`propertyId` nulo = toda la cuenta). Nunca se registran en logs. */
+  leerDatosTransferencia?(organizationId: string, propertyId: string | null): Promise<LecturaDatosTransferencia>;
+  /** Guarda o borra (texto nulo) los datos de un alcance. La base exige al dueno de toda la organizacion (`PagoTransferenciaSinAccesoError`). */
+  guardarDatosTransferencia?(organizationId: string, propertyId: string | null, texto: string | null): Promise<LecturaDatosTransferencia>;
+  /** «Ya transferi»: el pedido abierto mas reciente con transferencia pendiente de ese telefono pasa a `por_verificar`. null = no habia; undefined = no disponible. */
+  avisarPagoTransferencia?(organizationId: string, phone10: string): Promise<AvisoPagoTransferencia | null | undefined>;
+  /** Estado del pago del pedido con transferencia mas reciente de ese telefono. null = no hay; undefined = no disponible. */
+  leerEstadoPagoTransferenciaReciente?(organizationId: string, phone10: string): Promise<EstadoPagoTransferencia | null | undefined>;
+  /** Una persona del equipo marca el pago verificado; devuelve el estado anterior. `disponible: false` = base sin la 108. */
+  verificarPagoTransferencia?(organizationId: string, orderId: string): Promise<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }>;
+  /** Encola la solicitud de reparto de un pedido (una por pedido). `no_disponible` = base sin la 108. */
+  encolarSolicitudReparto?(input: SolicitudRepartoInput): Promise<"encolada" | "duplicada" | "no_disponible">;
+  /** Notificacion in-app al gerente: avisar a mano al grupo de reparto (clave de dedupe = id del pedido; sin PII). */
+  notificarSolicitudRepartoManual?(organizationId: string, propertyId: string, orderId: string, folio: number | null): Promise<void>;
 
   // ---- Fase 9 — bandeja de notificaciones internas al staff (ver
   // order-notifications.ts, migrations/009_order_notifications.sql): sin push real

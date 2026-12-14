@@ -26,10 +26,12 @@ import {
   pgListarConocimiento,
   pgListarConocimientoPublicado,
 } from "./conocimiento/postgres.ts";
-import { OrderConflictError, WhatsAppAgentConfigConflictError, WhatsappNumberInUseError } from "./errors.ts";
+import { OrderConflictError, OrderValidationError, WhatsAppAgentConfigConflictError, WhatsappNumberInUseError } from "./errors.ts";
 import { AvisoEnCaminoConfigRechazadaError, mapearContextoAvisoEnCamino } from "./aviso-en-camino.ts";
 import { PostgresMapasRepository } from "./mapas/postgres-repository.ts";
 import type { Destino } from "./mapas/tipos.ts";
+import { PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError, type AvisoPagoTransferencia, type EstadoPagoTransferencia, type LecturaDatosTransferencia } from "./pago-transferencia.ts";
+import type { SolicitudRepartoInput } from "./reparto/mensajes.ts";
 import type { EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino } from "./aviso-en-camino.ts";
 import type { LecturaResumenConfig, ResumenConfig, VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
 import type {
@@ -1047,8 +1049,10 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     // `insertError?.code === "PT409"` en create-order-core.ts del origen: se traduce
     // aquí, en el punto real donde llega el error crudo de Postgres, al
     // OrderConflictError tipado que ya consume apps/api/src/routes/verticals/restaurantes/public.ts.
-    try {
-      const { rows } = await this.runWithRowSavepoint(() =>
+    // Migracion 108: contra la base SIN la 108 el CHECK viejo rechaza 'transferencia' (23514) — el savepoint de la fila lo deshace y se reintenta una
+    // vez sin forma de pago (las notas ya dicen «Pago: transferencia (por verificar)»), en vez de perder el pedido.
+    const insertar = (paymentMethod: NewOrderRecord["paymentMethod"]) =>
+      this.runWithRowSavepoint(() =>
         this.db.query<{ create_order_idempotent: OrderRow }>(`select restaurantes.create_order_idempotent($1::jsonb, $2, $3) as create_order_idempotent;`, [
           JSON.stringify({
             organization_id: order.organizationId,
@@ -1063,7 +1067,7 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
             items: order.items,
             source: order.source,
             notes: order.notes,
-            payment_method: order.paymentMethod,
+            payment_method: paymentMethod,
             call_transcript: order.callTranscript,
             call_recording_url: order.callRecordingUrl,
             // Migracion 031: el create_order_idempotent VIEJO ignora estas llaves del jsonb.
@@ -1078,7 +1082,27 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
           idempotencyKey,
         ]),
       );
-      const creado = mapOrder(rows[0]!.create_order_idempotent);
+    try {
+      let resultado;
+      try {
+        resultado = await insertar(order.paymentMethod);
+      } catch (err) {
+        if (order.paymentMethod !== "transferencia" || (err as { code?: unknown } | null)?.code !== "23514") throw err;
+        resultado = await insertar(null);
+      }
+      const creado = mapOrder(resultado.rows[0]!.create_order_idempotent);
+      // Migracion 108: el pedido con transferencia nace con su pago `pendiente`. Base sin la 108 = sin estado (no falla el pedido).
+      if (creado.paymentMethod === "transferencia") {
+        await runWithSavepointFallback<void>({
+          session: this.db,
+          savepointName: "sp_restaurantes_pago_transferencia_marcar",
+          primary: async () => {
+            await this.db.query(`select restaurantes.sistema_pago_transferencia_marcar($1::uuid, $2::uuid);`, [creado.organizationId, creado.id]);
+          },
+          isRecoverable: (err) => isMigrationPendingError(err),
+          fallback: async () => undefined,
+        });
+      }
       // Notificacion in-app (productor compartido, `restaurantes.pedido.nuevo`): un pedido que entra por el agente de WhatsApp/voz o
       // el checkout publico es "algo nuevo que atender". Uno por pedido (clave = id: un reintento idempotente que devuelve el mismo
       // pedido no vuelve a avisar), sin PII (titulo del catalogo), y los pedidos capturados por el propio staff (`admin`) no avisan.
@@ -1665,6 +1689,133 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
 
   async mapsUrlDomicilioGuardado(organizationId: string, customerId: string, address: string | null): Promise<string | null> {
     return new PostgresMapasRepository(this.db).mapsUrlGuardado(organizationId, customerId, address);
+  }
+
+  // ---- Pago por transferencia y solicitud de reparto (migracion 108). Cada llamada con SAVEPOINT propio; contra la base sin la 108 (42883/42P01/42703)
+  // responden «no disponible» y el llamador cae a su camino honesto (escalar, no encolar). Los datos para transferir nunca se registran en logs.
+  async leerDatosTransferencia(organizationId: string, propertyId: string | null): Promise<LecturaDatosTransferencia> {
+    try {
+      return await runWithSavepointFallback<LecturaDatosTransferencia>({
+        session: this.db,
+        savepointName: "sp_restaurantes_datos_transferencia_leer",
+        primary: async () => {
+          const { rows } = await this.db.query<{ texto: string | null }>(`select restaurantes.datos_transferencia_leer($1::uuid, $2::uuid) as texto;`, [organizationId, propertyId]);
+          const texto = rows[0]?.texto?.trim() ?? "";
+          return { disponible: true, texto: texto || null };
+        },
+        isRecoverable: (err) => isMigrationPendingError(err),
+        fallback: async () => ({ disponible: false, texto: null }),
+      });
+    } catch (err) {
+      if ((err as { code?: unknown })?.code === "42501") throw new PagoTransferenciaSinAccesoError("sin acceso a los datos para transferir");
+      throw err;
+    }
+  }
+
+  async guardarDatosTransferencia(organizationId: string, propertyId: string | null, texto: string | null): Promise<LecturaDatosTransferencia> {
+    try {
+      return await runWithSavepointFallback<LecturaDatosTransferencia>({
+        session: this.db,
+        savepointName: "sp_restaurantes_datos_transferencia_guardar",
+        primary: async () => {
+          const { rows } = await this.db.query<{ texto: string | null }>(`select restaurantes.datos_transferencia_guardar($1::uuid, $2::uuid, $3) as texto;`, [organizationId, propertyId, texto]);
+          return { disponible: true, texto: rows[0]?.texto ?? null };
+        },
+        isRecoverable: (err) => isMigrationPendingError(err),
+        fallback: async () => ({ disponible: false, texto: null }),
+      });
+    } catch (err) {
+      const code = (err as { code?: unknown })?.code;
+      if (code === "42501") throw new PagoTransferenciaSinAccesoError("solo el dueño de toda la cuenta guarda los datos para transferir");
+      if (code === "22023") throw new OrderValidationError("Los datos para transferir no pueden pasar de 1000 caracteres.");
+      throw err;
+    }
+  }
+
+  async avisarPagoTransferencia(organizationId: string, phone10: string): Promise<AvisoPagoTransferencia | null | undefined> {
+    return runWithSavepointFallback<AvisoPagoTransferencia | null | undefined>({
+      session: this.db,
+      savepointName: "sp_restaurantes_pago_transferencia_avisar",
+      primary: async () => {
+        const { rows } = await this.db.query<{ r: { order_id?: string; property_id?: string | null } | null }>(
+          `select restaurantes.sistema_pago_transferencia_avisar($1::uuid, $2, null) as r;`,
+          [organizationId, phone10],
+        );
+        const r = rows[0]?.r ?? null;
+        return r?.order_id ? { orderId: r.order_id, propertyId: r.property_id ?? null } : null;
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async () => undefined,
+    });
+  }
+
+  async leerEstadoPagoTransferenciaReciente(organizationId: string, phone10: string): Promise<EstadoPagoTransferencia | null | undefined> {
+    return runWithSavepointFallback<EstadoPagoTransferencia | null | undefined>({
+      session: this.db,
+      savepointName: "sp_restaurantes_pago_transferencia_reciente",
+      primary: async () => {
+        const { rows } = await this.db.query<{ e: string | null }>(`select restaurantes.sistema_pago_transferencia_reciente($1::uuid, $2, null) as e;`, [organizationId, phone10]);
+        const e = rows[0]?.e ?? null;
+        return e === "pendiente" || e === "por_verificar" || e === "verificado" ? e : null;
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async () => undefined,
+    });
+  }
+
+  async verificarPagoTransferencia(organizationId: string, orderId: string): Promise<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }> {
+    try {
+      return await runWithSavepointFallback<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }>({
+        session: this.db,
+        savepointName: "sp_restaurantes_pago_transferencia_verificar",
+        primary: async () => {
+          const { rows } = await this.db.query<{ e: string | null }>(`select restaurantes.pago_transferencia_verificar($1::uuid, $2::uuid) as e;`, [organizationId, orderId]);
+          const e = rows[0]?.e;
+          return { disponible: true, anterior: e === "por_verificar" || e === "verificado" ? e : "pendiente" };
+        },
+        isRecoverable: (err) => isMigrationPendingError(err),
+        fallback: async () => ({ disponible: false }) as const,
+      });
+    } catch (err) {
+      const code = (err as { code?: unknown })?.code;
+      if (code === "42501") throw new PagoTransferenciaSinAccesoError("sin acceso a este pedido");
+      if (code === "22023") throw new PagoTransferenciaNoAplicaError("el pedido no es un pago por transferencia");
+      throw err;
+    }
+  }
+
+  async encolarSolicitudReparto(input: SolicitudRepartoInput): Promise<"encolada" | "duplicada" | "no_disponible"> {
+    return runWithSavepointFallback<"encolada" | "duplicada" | "no_disponible">({
+      session: this.db,
+      savepointName: "sp_restaurantes_solicitud_reparto_encolar",
+      primary: async () => {
+        const { rows } = await this.db.query<{ ok: boolean }>(`select restaurantes.sistema_encolar_solicitud_reparto($1::uuid, $2::uuid, $3, $4, $5, $6, $7) as ok;`, [
+          input.organizationId,
+          input.orderId,
+          input.estado,
+          input.motivo,
+          input.mensaje,
+          input.folio,
+          input.colonia,
+        ]);
+        return rows[0]?.ok === true ? "encolada" : "duplicada";
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async () => "no_disponible",
+    });
+  }
+
+  async notificarSolicitudRepartoManual(organizationId: string, propertyId: string, orderId: string, folio: number | null): Promise<void> {
+    // Una por pedido (clave = id). Sin PII: solo el folio; colonia/direccion/telefono se ven en el pedido, con sus permisos.
+    await emitirNotificacion(this.db, {
+      evento: "restaurantes.reparto.solicitud_manual",
+      organizationId,
+      propertyId,
+      clave: `reparto:${orderId}`,
+      entidadTipo: "order",
+      entidadId: orderId,
+      parametros: { numero: folio ?? "sin_folio" },
+    });
   }
 
   // ---- Fase 9 — bandeja de notificaciones internas al staff (ver

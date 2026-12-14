@@ -31,15 +31,15 @@ import { fusionarRenglonesPorProducto } from "../promotions.ts";
 import { aclararGuacamoleExtra } from "../whatsapp/guards.ts";
 import { sanitizeInlineText } from "../text-sanitize.ts";
 import { OrderValidationError, RechazoConClaseError, esGuardaSqlDeNegocioDePedido } from "../errors.ts";
+import { TRANSFERENCIA_NO_ACEPTADA, type FormaPago } from "../pago-transferencia.ts";
 import { normalizePhone, toWhatsAppRecipient } from "../phone.ts";
 import { resolverMenuPdf } from "../menu-pdf.ts";
 import { mismosRenglones, VENTANA_PEDIDO_IGUAL_MIN } from "../pedido-igual-reciente.ts";
 import { PROPINA_PORCENTAJE_MAX } from "../whatsapp/guards.ts";
 import { composicionParaProducto, pesoPedidoEnConsulta } from "../peso-composicion.ts";
-import { pesoDeProductoEnGramos, unidadDeVenta } from "../product-search.ts";
+import { matchesProductSearch, pesoDeProductoEnGramos, tokenizeForProductSearch, unidadDeVenta } from "../product-search.ts";
 import { avisoUnidadPorTabla, ordenesInterpretadasSinPreguntar, piezasEsperadasDeGringaOMestiza, piezasEsperadasDePlatilloPorOrden, piezasPorOrdenDe } from "../unidades-pm.ts";
 import { canonicalRequestedComplement, complementosExcluidosEnNotas, COMPLEMENTOS_PEDIBLES, DEFAULT_COMPLEMENTS, etiquetaComplementoResumen, isTortillaChoice, normalizarTortilla, PM_BASIC_COMPLEMENTS } from "../order-quote.ts";
-import { matchKnownZone } from "../reglas-pedido.ts";
 import { componentesLocales, estaAbiertoAhora, aperturaConExcepciones, evaluarUltimoPedido, fechaLocal, fraseUltimoPedido, horaHablada, horaLegible, tieneUltimoPedidoPorTipo } from "../horarios.ts";
 import { evaluarDomicilioSucursal } from "../domicilio-sucursal.ts";
 import { resolverZonaHorariaNegocio } from "@atiende/core-tenancy";
@@ -51,7 +51,8 @@ import { GEOCERCAS_PM } from "../seed/geocercas-pm.ts";
 import { kmAproxTexto } from "../nearest-branch.ts";
 import { SUCURSALES_QUE_NO_REPARTEN_PM } from "../sugerencia-despacho.ts";
 import { formatUbicacionEntregaNota, type UbicacionEntrega } from "../whatsapp/location.ts";
-import { knownAmountsOfQuote, requierePinAntesDeCrear } from "../whatsapp/guards.ts";
+import { knownAmountsOfQuote, pareceCalleNoColonia, requierePinAntesDeCrear } from "../whatsapp/guards.ts";
+import { matchKnownZone, mensajeSoloEntreSemana, productoNoSeVendeEseDia } from "../reglas-pedido.ts";
 import { CATEGORIAS_SIN_SALSA, createOrder, prepareCreateOrder, quoteOrder, resolveBranchOrderItems, searchProducts, type PreparedOrder, type QuotePolicyInfo, type QuotePromotionInfo } from "../orders.ts";
 import { acumuladoReciente, evaluarPedidoGrande, motivoAvisoPedidoGrande, PEDIDO_GRANDE_KG, pesoTotalKg, PedidoGrandeRetenidoError, resumenPedidoGrande, type MotivoPedidoGrande } from "../pedido-grande.ts";
 import type { PedidoGrandeHook } from "../autopiloto/tipos.ts";
@@ -457,6 +458,7 @@ export const AGENT_TOOL_DEFINITIONS: readonly AgentToolDefinition[] = [
         omit_default_complements: { type: "array", items: { type: "string", enum: [...DEFAULT_COMPLEMENTS, "cebolla"] }, description: "Mismas salsas que el cliente quitó y que mandará en crear_pedido; mándelas AQUÍ para que el resumen las muestre." },
         notes: { type: "string", description: "Mismos ajustes que mandará en crear_pedido (por ejemplo «sin cebolla»); mándelos AQUÍ para que el resumen se los muestre al cliente. Sin teléfonos ni datos personales." },
         otro_pedido: { type: "boolean", description: "true SOLO si el cliente pidió expresamente OTRO pedido igual al que ya quedó registrado. Un 'sí' de más o repetir el resumen NO es otro pedido: no lo mande." },
+        descartar_cotizacion_anterior: { type: "boolean", description: "true SOLO si el cliente ya no quiere el pedido que se cotizó en OTRA sucursal (cambió de sucursal). No lo mande para un segundo pedido de otra marca." },
         efectivo_con: { type: "number", description: "Solo pago en efectivo: monto con el que paga el cliente ('cambio de 500' = 500). Mándelo AQUÍ en cuanto lo dé para que el resumen lo muestre." },
         propina: { type: "number", description: "Propina en pesos, SOLO si el cliente la dio por su cuenta y la política de la sucursal la registra (preguntar_propina true; en PM nunca: la terminal o el repartidor la manejan). Nunca pregunte por ella. No suma al total." },
         propina_porcentaje: { type: "number", description: "Propina como PORCENTAJE del total ('de propina 10%' = 10), solo con tarjeta y solo si la política de la sucursal la registra (preguntar_propina true). Nunca pregunte por ella." },
@@ -590,6 +592,36 @@ export function toolDefinitionsForChannel(channel: AgentChannel): readonly Agent
     if (t.name !== "cotizar_pedido") return t;
     const properties = Object.fromEntries(Object.entries(t.parameters.properties).filter(([k]) => !CAMPOS_DATOS_CLIENTE_EN_COTIZAR.has(k)));
     return { ...t, parameters: { ...t.parameters, properties } } as AgentToolDefinition;
+  });
+}
+
+/** Forma de pago que manda el modelo (lista cerrada); cualquier otra cosa = sin forma de pago. Si la cuenta acepta transferencia lo decide `aceptaTransferencia`. */
+function formaPagoDeEntrada(v: unknown): FormaPago | undefined {
+  return v === "efectivo" || v === "tarjeta" || v === "transferencia" ? v : undefined;
+}
+
+/** ¿Esta cuenta recibe transferencia por este canal? Solo WhatsApp, con fila de configuracion propia y perfil distinto de `taqueria_pm` (migracion 108). */
+export async function aceptaTransferencia(repo: RestaurantesRepository, ctx: Pick<AgentToolContext, "organizationId" | "channel" | "entryPropertyId" | "lockedPropertyId">): Promise<boolean> {
+  if (ctx.channel !== "whatsapp") return false;
+  const config = await repo.findWhatsAppAgentConfig(ctx.organizationId, ctx.entryPropertyId ?? ctx.lockedPropertyId ?? null);
+  return config !== null && (config.perfil ?? "generico") !== "taqueria_pm";
+}
+
+/**
+ * Definiciones de WhatsApp para una cuenta que SI recibe transferencia: `cotizar_pedido` y `crear_pedido` admiten `payment_method: "transferencia"`. Las de PM
+ * (y las de cualquier cuenta que no la recibe) son las de siempre, byte a byte. Nunca llevan los datos para transferir: esos los agrega el servidor a la respuesta.
+ */
+export function toolDefinitionsConTransferencia(defs: readonly AgentToolDefinition[]): readonly AgentToolDefinition[] {
+  return defs.map((t) => {
+    if (t.name !== "cotizar_pedido" && t.name !== "crear_pedido") return t;
+    const pm = t.parameters.properties.payment_method as Record<string, unknown> | undefined;
+    if (!pm) return t;
+    const payment_method = {
+      ...pm,
+      enum: ["efectivo", "tarjeta", "transferencia"],
+      description: "Forma de pago ya elegida: efectivo, tarjeta o transferencia. Con transferencia NO dicte datos bancarios: el sistema se los manda al cliente al registrar el pedido.",
+    };
+    return { ...t, parameters: { ...t.parameters, properties: { ...t.parameters.properties, payment_method } } } as AgentToolDefinition;
   });
 }
 
@@ -1104,7 +1136,7 @@ export function mapCreateOrderToolInput(ctx: AgentToolContext, input: Record<str
     items: toCreateOrderItems(input.items, lenient),
     source: ctx.channel === "voz" ? "voice" : "whatsapp",
     notes: str(input.notes),
-    paymentMethod: input.payment_method === "efectivo" || input.payment_method === "tarjeta" ? input.payment_method : undefined,
+    paymentMethod: formaPagoDeEntrada(input.payment_method),
     adultConfirmed: lenient ? input.adult_confirmed === true : typeof input.adult_confirmed === "boolean" ? input.adult_confirmed : undefined,
     requestedComplements: Array.isArray(input.requested_complements)
       ? input.requested_complements.map(canonicalRequestedComplement).filter((c): c is RequestedComplement => c !== null)
@@ -1116,7 +1148,7 @@ export function mapCreateOrderToolInput(ctx: AgentToolContext, input: Record<str
     ubicacionEntrega: ctx.ubicacionEntrega ?? undefined,
     // Los agentes rellenan los opcionales que no tienen con 0 o "" (efectivo_con 0, telefono_alterno ""): eso es "sin dato", no un dato invalido
     // (despues de fusionar efectivo_con y telefono_alterno, 15 crear_pedido de la medida fallaban por ese relleno y el cliente se quedaba sin pedido).
-    efectivoCon: typeof input.efectivo_con === "number" && (input.efectivo_con > 0 && input.payment_method !== "tarjeta") ? input.efectivo_con : undefined,
+    efectivoCon: typeof input.efectivo_con === "number" && (input.efectivo_con > 0 && input.payment_method !== "tarjeta" && input.payment_method !== "transferencia") ? input.efectivo_con : undefined,
     llevarTerminal: input.llevar_terminal === true ? true : undefined,
     indicacionesAcceso: str(input.indicaciones_acceso),
     telefonoAlterno: textoOpcional(input.telefono_alterno)?.trim() || undefined,
@@ -1236,6 +1268,11 @@ function sinPropina(entrada: Record<string, unknown>): Record<string, unknown> {
 export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentToolContext, name: string, rawInput: Record<string, unknown>, opts: InvokeAgentToolOpts = {}): Promise<AgentToolOutcome> {
   const def = AGENT_TOOL_DEFINITIONS.find((t) => t.name === name);
   if (!def || !def.channels.includes(ctx.channel)) throw new OrderValidationError(`Herramienta desconocida: ${name}`);
+  // Migracion 108: la transferencia solo la acepta el WhatsApp de una cuenta con su propia configuracion y perfil distinto de `taqueria_pm`. Se rechaza ANTES de
+  // cotizar o crear (el pedido no existe), con un mensaje que le dice al agente que ofrezca efectivo o tarjeta.
+  if ((name === "cotizar_pedido" || name === "crear_pedido" || name === "repetir_pedido") && rawInput.payment_method === "transferencia" && !(await aceptaTransferencia(repo, ctx))) {
+    throw new OrderValidationError(TRANSFERENCIA_NO_ACEPTADA);
+  }
   // `plazo_minutos_servidor` es un campo INTERNO que solo pone `conHoraDeRecogidaRelativa`: lo que mande el modelo se descarta.
   const { plazo_minutos_servidor: _interno, ...entradaCruda } = rawInput;
   // Cerebro v2 (default del dueño, 7-nov): la propina NUNCA se agrega al pedido (política PM «nunca»: voluntaria, directo al repartidor). Lo que mande el modelo se descarta.
@@ -1422,6 +1459,23 @@ const PREGUNTA_POR_LAS_OPCIONES = /\b(?:efectivo|tarjeta|cash|card)\s+(?:o|or)\s
 const PREGUNTA_CON_CUANTO = /\bcon\s+cuanto\b[^?]*\?/;
 /** El asistente acaba de preguntar por el pago. Texto normalizado. */
 const PREGUNTA_DE_PAGO = /\b(?:efectivo|tarjeta|forma\s+de\s+pago|con\s+cuanto|cuanto\s+(?:va\s+a\s+)?paga)/;
+
+/** Candado del Value Lunch (evals del grupo, 14-dic): un producto cuya descripcion dice «Solo de lunes a viernes» no se cotiza ni se crea en sabado o domingo
+ * (dia local de la sucursal; un pedido programado cuenta el dia programado). Se lee el producto del menu, nunca lo que diga el modelo. */
+async function assertProductosDelDia(repo: RestaurantesRepository, ctx: AgentToolContext, branchSlug: unknown, items: unknown, programadoPara?: string): Promise<void> {
+  if (!Array.isArray(items) || items.length === 0) return;
+  const zona = await zonaDeSucursal(repo, ctx, branchSlug);
+  if (!zona) return;
+  const instante = programadoPara && !Number.isNaN(Date.parse(programadoPara)) ? new Date(programadoPara) : new Date();
+  const { dia } = componentesLocales(instante, zona);
+  if (dia !== 0 && dia !== 6) return;
+  for (const it of items) {
+    const id = it && typeof it === "object" ? (it as { product_id?: unknown }).product_id : undefined;
+    if (typeof id !== "string" || id.trim() === "") continue;
+    const producto = await repo.findProduct(ctx.organizationId, id).catch(() => null);
+    if (producto && productoNoSeVendeEseDia(producto.description, dia)) throw new OrderValidationError(mensajeSoloEntreSemana(producto.name));
+  }
+}
 
 /** Zona horaria de la sucursal por su slug (la de plataforma si no hay dato o la base no tiene la migracion de zona). `null` = la sucursal no existe: otra regla se encarga del error. */
 async function zonaDeSucursal(repo: RestaurantesRepository, ctx: AgentToolContext, slug: unknown): Promise<string | null> {
@@ -1728,11 +1782,11 @@ async function writeFlow(
 }
 
 /** Forma de pago y efectivo_con de una cotizacion: lo que manda el modelo; si lo omite se conserva el de la cotizacion vigente. Tarjeta descarta el efectivo_con (es relleno). */
-function pagoDeCotizacion(input: Record<string, unknown>, previo: OrderFlowContext | undefined): { quotedPago?: "efectivo" | "tarjeta"; quotedEfectivoCon?: number } {
-  const dado = input.payment_method === "efectivo" || input.payment_method === "tarjeta" ? input.payment_method : undefined;
+function pagoDeCotizacion(input: Record<string, unknown>, previo: OrderFlowContext | undefined): { quotedPago?: FormaPago; quotedEfectivoCon?: number } {
+  const dado = formaPagoDeEntrada(input.payment_method);
   const quotedPago = dado ?? previo?.quotedPago;
   const efDado = typeof input.efectivo_con === "number" && input.efectivo_con > 0 ? input.efectivo_con : undefined;
-  const quotedEfectivoCon = quotedPago === "tarjeta" ? undefined : (efDado ?? previo?.quotedEfectivoCon);
+  const quotedEfectivoCon = quotedPago === "tarjeta" || quotedPago === "transferencia" ? undefined : (efDado ?? previo?.quotedEfectivoCon);
   return { ...(quotedPago ? { quotedPago } : {}), ...(quotedEfectivoCon !== undefined ? { quotedEfectivoCon } : {}) };
 }
 
@@ -1742,7 +1796,7 @@ function pagoDeCotizacion(input: Record<string, unknown>, previo: OrderFlowConte
  * que habla de pago: si ese no da un billete valido (lo niega, es menor al total, es implausible) se conserva el del modelo. Tambien se detiene en un resumen mostrado con OTRO total
  * (el carrito cambio y el billete anterior ya no vale). Con tarjeta, o sin billete, no se toca nada (no se inventa).
  */
-function billeteDelCliente(pago: { quotedPago?: "efectivo" | "tarjeta"; quotedEfectivoCon?: number }, ctx: AgentToolContext, total: number): { quotedPago?: "efectivo" | "tarjeta"; quotedEfectivoCon?: number } {
+function billeteDelCliente(pago: { quotedPago?: FormaPago; quotedEfectivoCon?: number }, ctx: AgentToolContext, total: number): { quotedPago?: FormaPago; quotedEfectivoCon?: number } {
   if (pago.quotedPago !== "efectivo" || ctx.channel !== "whatsapp" || !ctx.conversacionReciente) return pago;
   for (const m of [...ctx.conversacionReciente].reverse()) {
     if (m.role === "assistant") {
@@ -1797,6 +1851,24 @@ const PEDIDO_RETENIDO_AVISO =
   "Este pedido NO está registrado todavía: quedó pendiente de que la sucursal lo confirme (ya se le avisó y la sucursal contactará al cliente). Dígaselo así, de usted; NO diga que ya quedó registrado ni confirmado, no prometa hora, no lo cotice de nuevo ni llame confirmar_resumen ni crear_pedido.";
 
 /** Aplica la maquina de estados alrededor de cotizar/confirmar/crear. Base sin migrar => camino anterior. */
+/** Perfil generico con fila de configuracion propia (misma condicion que los demas candados de las evals del grupo): PM y cuentas sin fila no cambian. */
+async function cuentaGenericaPropia(repo: RestaurantesRepository, ctx: AgentToolContext): Promise<boolean> {
+  const config = await repo.findWhatsAppAgentConfig(ctx.organizationId, ctx.entryPropertyId ?? ctx.lockedPropertyId ?? null);
+  return config !== null && config.perfil !== "taqueria_pm";
+}
+
+async function mensajeUnPedidoALaVez(repo: RestaurantesRepository, ctx: AgentToolContext, previo: OrderFlowContext, nuevaSlug: string): Promise<string> {
+  const sucursales = await repo.listBranchesForOrganization(ctx.organizationId);
+  const nombre = (slug: string) => sucursales.find((b) => b.slug === slug)?.name ?? slug;
+  const anterior = nombre(previo.quotedBranchSlug ?? "");
+  const total = previo.quotedTotal !== undefined ? ` por $${previo.quotedTotal}` : "";
+  return (
+    `Ya hay una cotización vigente de ${anterior}${total} que todavía no se registra, y solo cabe una abierta. Los pedidos de dos sucursales o marcas se cierran UNO A LA VEZ: ` +
+    `muéstrele al cliente el resumen de ${anterior}, espere su sí y créelo; en cuanto quede creado, cotice el de ${nombre(nuevaSlug)} y muéstrele su resumen para un segundo sí. ` +
+    `Dígale al cliente que son dos pedidos y que van uno por uno. Solo si el cliente ya NO quiere el pedido de ${anterior}, vuelva a cotizar con descartar_cotizacion_anterior: true.`
+  );
+}
+
 async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolContext, flow: OrderFlowRef, name: string, input: Record<string, unknown>, opts: InvokeAgentToolOpts = {}): Promise<AgentToolOutcome> {
   const lenient = ctx.channel === "whatsapp";
   const canalOf = (raw: unknown) => (raw === "recoger" ? "recoger" : "domicilio");
@@ -1895,6 +1967,17 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
       // Pago y efectivo_con NO entran a la huella, pero son parte de lo que el cliente debe ver y aceptar: cotizar temprano (sin pago) y re-cotizar con pago en el turno del "confirmo" ya no
       // hereda el turno de la cotizacion anterior (si no, confirmar_resumen y crear_pedido pasaban sin que el cliente viera nunca el resumen con su pago). Omitirlos conserva los previos.
       const previoVigente = previo && (snap.state === "cotizado" || snap.state === "confirmado") && flowNow(flow) - previo.quotedAtMs <= QUOTE_TTL_MS ? previo : undefined;
+      // Evals del grupo (R4, G-MIX-01): el estado de cotizacion es UNO por conversacion. Con dos marcas el modelo cotizaba ambas seguidas, la segunda pisaba a la
+      // primera y al «sí» solo se podia crear la ultima (la otra se escalaba como falla). En una cuenta de perfil generico con fila propia, una cotizacion vigente
+      // de OTRA sucursal que aun no se registra no se pisa en silencio: los pedidos de dos marcas se cierran uno a la vez. PM y cuentas sin fila, igual que antes.
+      if (
+        previoVigente?.quotedBranchSlug &&
+        previoVigente.quotedBranchSlug !== String(input.branch_slug ?? "") &&
+        input.descartar_cotizacion_anterior !== true &&
+        (await cuentaGenericaPropia(repo, ctx))
+      ) {
+        throw new OrderValidationError(await mensajeUnPedidoALaVez(repo, ctx, previoVigente, String(input.branch_slug ?? "")));
+      }
       const pagoCotizado = billeteDelCliente(pagoDeCotizacion(input, previoVigente), ctx, quotedQuote.total);
       const propinaCotizada = propinaDeCotizacion(input, previoVigente);
       // R11: con la maquina de cierre activa el SERVIDOR arma el texto del resumen (renglones, entrega, pago, propina y total) y se lo entrega al modelo para que lo pegue tal cual.
@@ -2576,6 +2659,34 @@ async function dispatchTool(
                   mensaje: match.message,
                 }
               : { encontrada: false, estado: match.estado, mensaje: match.message };
+      // Evals del grupo (14-dic): el modelo mando la CALLE como colonia («Privada Del Sol, casa 21») y escalo «zona no reconocida» aunque ya habia ubicado la
+      // colonia. Fuera de PM, si no se encontro y el texto parece calle/numero, el resultado se lo dice para que siga con la colonia ya dada.
+      // Evals del grupo (14-dic): en una cuenta de varias marcas (perfil generico con fila propia) el modelo tomaba la sucursal mas cercana como la marca del pedido
+      // («Salamanca le atiende... no tenemos el Turkey Melt»). El resultado lo aclara: la cercana no decide la marca.
+      if (configAgente && perfilAgente !== "taqueria_pm" && (await repo.listBranchesForOrganization(organizationId)).length > 1 && result && typeof result === "object") {
+        // Cobertura de CADA sucursal para esa colonia (mismas zonas que valida cotizar_pedido): el modelo ya no tiene que adivinar si la marca del producto llega.
+        const zonaCliente = coloniaDicha ? matchKnownZone(await repo.listKnownZones(organizationId), String(input.colonia)) : null;
+        const cobertura: { branch_slug: string; branch_name: string; reparte_a_esta_colonia: boolean | null }[] = [];
+        if (zonaCliente) {
+          for (const b of await repo.listBranchesForOrganization(organizationId)) {
+            const zonas = await repo.listBranchDeliveryZoneIds(b.propertyId);
+            cobertura.push({ branch_slug: b.slug, branch_name: b.name, reparte_a_esta_colonia: zonas.length === 0 ? null : zonas.includes(zonaCliente.id) });
+          }
+        }
+        Object.assign(result as Record<string, unknown>, {
+          nota_marcas: "En esta cuenta cada sucursal vende su propio menú. La más cercana no decide dónde va el pedido: cada producto va a la sucursal que lo vende (búsquelo ahí). No le diga al cliente que un producto no existe porque la cercana no lo vende, ni le pregunte si «le parece» la sucursal cercana.",
+          ...(cobertura.length > 0
+            ? {
+                cobertura_por_sucursal: cobertura,
+                aviso_cobertura: "Use la fila de la sucursal que vende el producto: false = esa sucursal no reparte a esta colonia (dígalo y ofrezca recoger); true = sí reparte (cotice con colonia_entrega). No vuelva a llamar a buscar_sucursal_cercana para esta colonia.",
+              }
+            : {}),
+        });
+      }
+      if (perfilAgente !== "taqueria_pm" && match.estado !== "asignada" && match.estado !== "fuera_de_zona" && match.estado !== "sugerida" && coloniaDicha && pareceCalleNoColonia(String(input.colonia))) {
+        const conPista = { ...(result as Record<string, unknown>), parece_calle: true, mensaje: `«${String(input.colonia).trim()}» parece la calle o el número de casa, no la colonia. Si el cliente ya le dio su colonia y la ubicó, siga con esa y ponga la calle en customer_address; si no, pregúntele solo la colonia. No escale por esto.` };
+        return { result: conPista, raw: conPista, orderId: null, propertyId: null };
+      }
       return { result, raw: result, orderId: null, propertyId: null };
     }
     case "buscar_producto": {
@@ -2583,14 +2694,26 @@ async function dispatchTool(
       await assertBranchAllowed(repo, ctx, branchSlug);
       const branch = await buscarSucursalParaClientes(repo, organizationId, { slug: branchSlug });
       if (!branch) throw new OrderValidationError(`Sucursal '${branchSlug}' no encontrada`);
+      // Evals del grupo (14-dic): fuera de PM el resultado lleva la descripcion del menu («Estilos: Salamanca, Hawaiana o Mexicana»); sin ella el modelo decia que
+      // la hamburguesa estilo Mexicana no existe. PM conserva su resultado sin descripcion.
+      const conDescripcion = (await repo.findWhatsAppAgentConfig(organizationId, null).catch(() => null))?.perfil === "generico";
+      const descripcionDe = async (id: string): Promise<string | null> => (conDescripcion ? ((await repo.findProduct(organizationId, id).catch(() => null))?.description ?? null) : null);
       const buscarUna = async (consulta: string) => {
       const ultimoDelCliente = [...(ctx.conversacionReciente ?? [])].reverse().find((m) => m.role === "user")?.content;
-      const productos = await searchProducts(repo, { propertyId: branch.propertyId, query: consulta, ...(ctx.cerebroV2 ? { cerebroV2: true } : {}), ...(ultimoDelCliente ? { ultimoMensajeDelCliente: ultimoDelCliente } : {}) });
+      const productosSinDescripcion = await searchProducts(repo, { propertyId: branch.propertyId, query: consulta, ...(ctx.cerebroV2 ? { cerebroV2: true } : {}), ...(ultimoDelCliente ? { ultimoMensajeDelCliente: ultimoDelCliente } : {}) });
+      const descripciones = new Map<string, string>();
+      for (const p of productosSinDescripcion.slice(0, 12)) {
+        const d = await descripcionDe(p.id);
+        if (d && d.trim() !== "") descripciones.set(p.id, d.trim().slice(0, 240));
+      }
+      const productos = productosSinDescripcion;
       // QA-PM-R5-voz-01 / reglas-05: el modelo buscaba "arrachera kilo", veia solo "Arrachera — 1 kg" y cotizaba el kilo cuando el cliente pidio tres cuartos ($350 de mas), o decia que
       // "no existe" 1.25 kg. Cada renglon por peso lleva las presentaciones REALES del mismo platillo y la regla para fracciones que no existen.
       const hayPeso = productos.some((p) => pesoDeProductoEnGramos(p.name) !== null);
       const catalogo = hayPeso ? await repo.listAvailableProductsForBranch(branch.propertyId) : [];
-      const baseDePeso = (nombre: string) => nombre.replace(/[—–-]\s*\d+(?:[.,]\d+)?\s*(?:kg|g|gr)\b.*$/i, "").trim().toLowerCase();
+      // «Arrachera — 1 kg» y tambien «Arrachera 1/2 kilo» / «Arrachera medio kilo» (menus que escriben la palabra kilo): la base es «arrachera».
+      const baseDePeso = (nombre: string) =>
+        nombre.replace(/[—–-]\s*\d+(?:[.,]\d+)?\s*(?:kg|g|gr)\b.*$/i, "").replace(/\s+(?:\d+(?:[.,/]\d+)?|medio)\s+kilos?\b.*$/i, "").trim().toLowerCase();
       const presentaciones = (nombre: string): string[] =>
         catalogo
           .filter((c) => pesoDeProductoEnGramos(c.name) !== null && baseDePeso(c.name) === baseDePeso(nombre))
@@ -2607,6 +2730,7 @@ async function dispatchTool(
           price: p.price,
           pack_size: p.packSize,
           requires_adult_confirmation: p.requiresAdultConfirmation,
+          ...(descripciones.has(p.id) ? { descripcion: descripciones.get(p.id) } : {}),
           ...unidadDeVentaWire(p),
           ...(p.ambiguo === true ? { ambiguo: true } : {}),
           ...(otras.length > 1
@@ -2619,14 +2743,60 @@ async function dispatchTool(
         };
       });
       };
+      // Evals del grupo de tres marcas (14-dic): fuera de PM cada sucursal puede ser OTRA MARCA con otro menu. La sucursal «mas cercana» no vende los tenders o el
+      // Philly Melt y el modelo respondia «no lo tenemos». Sin resultados en la sucursal pedida (y sin chat fijado a una sucursal), el resultado dice que marca lo vende.
+      const configBusqueda = ctx.lockedPropertyId ? null : await repo.findWhatsAppAgentConfig(organizationId, null);
+      const buscarEnOtras = configBusqueda && configBusqueda.perfil !== "taqueria_pm";
+      const enOtrasSucursales = async (consulta: string) => {
+        const otras = (await repo.listBranchesForOrganization(organizationId)).filter((b) => b.propertyId !== branch.propertyId);
+        const hallazgos: { branch_slug: string; branch_name: string; productos: { id: string; name: string; price: number }[] }[] = [];
+        for (const b of otras) {
+          const ps = await searchProducts(repo, { propertyId: b.propertyId, query: consulta });
+          if (ps.length > 0) hallazgos.push({ branch_slug: b.slug, branch_name: b.name, productos: ps.slice(0, 6).map((p) => ({ id: p.id, name: p.name, price: p.price })) });
+        }
+        return hallazgos;
+      };
+      // Agotado (evals del grupo, 14-dic): «un kilo de sirloin» con el kilo y el medio sin existencia devolvia solo el «Platillo de Sirloin» y el modelo no sabia que
+      // el kilo existe pero no hay hoy. Productos del menu que casan con la consulta literal y no estan a la venta en ninguna sucursal = sin existencia ahora.
+      const sinExistencia = async (consulta: string): Promise<string[]> => {
+        const tokens = tokenizeForProductSearch(consulta);
+        if (tokens.length === 0) return [];
+        const disponibles = new Set<string>();
+        for (const b of await repo.listBranchesForOrganization(organizationId)) for (const p of await repo.listAvailableProductsForBranch(b.propertyId)) disponibles.add(p.id);
+        return (await repo.listProducts(organizationId))
+          .filter((p) => !disponibles.has(p.id) && matchesProductSearch(tokens, { name: p.name, description: p.description, categoryName: p.categoryName, searchKeywords: p.searchKeywords }))
+          .slice(0, 6)
+          .map((p) => p.name);
+      };
+      const conOtraMarca = async (consulta: string, productos: unknown[]) => {
+        if (!buscarEnOtras || consulta.trim() === "") return null;
+        const agotados = await sinExistencia(consulta);
+        const avisoAgotado = agotados.length > 0 ? `Sin existencia ahora: ${agotados.map((n) => `«${n}»`).join(", ")}. Dígale al cliente que hoy no hay y ofrézcale una alternativa del menú; no lo cotice.` : null;
+        const hallazgos = productos.length > 0 ? [] : await enOtrasSucursales(consulta);
+        if (hallazgos.length === 0) return avisoAgotado ? { productos, sin_existencia: agotados, aviso: avisoAgotado } : null;
+        return {
+          productos: [],
+          en_otra_sucursal: hallazgos,
+          ...(agotados.length > 0 ? { sin_existencia: agotados } : {}),
+          aviso: `«${branch.name}» no lo vende, pero sí ${hallazgos.map((h) => `«${h.branch_name}»`).join(" y ")}. No le diga al cliente que no lo hay: cotícelo con el branch_slug de la sucursal que lo vende (a domicilio, con la colonia del cliente; si esa sucursal no llega a su zona, ofrézcale recoger).${avisoAgotado ? ` ${avisoAgotado}` : ""}`,
+        };
+      };
       const result = await buscarUna(String(input.query ?? ""));
       // PM-R20: consultas extra del mismo pedido en UNA llamada (ahorra una vuelta al modelo por producto). Sin ellas la forma del resultado no cambia. Solo lecturas, en orden.
       const extras = Array.isArray(input.consultas_adicionales)
         ? input.consultas_adicionales.filter((c): c is string => typeof c === "string" && c.trim() !== "").map((c) => c.slice(0, MAX_LARGO_CONSULTA_BUSCAR_PRODUCTO)).slice(0, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO)
         : [];
-      if (extras.length === 0) return { result, raw: result, orderId: null, propertyId: null };
-      const porConsulta = [{ query: String(input.query ?? ""), productos: result }];
+      if (extras.length === 0) {
+        const otraMarca = await conOtraMarca(String(input.query ?? ""), result);
+        if (otraMarca) return { result: otraMarca, raw: otraMarca, orderId: null, propertyId: null };
+        return { result, raw: result, orderId: null, propertyId: null };
+      }
+      const porConsulta: { query: string; productos: unknown[]; en_otra_sucursal?: unknown; aviso?: string }[] = [{ query: String(input.query ?? ""), productos: result }];
       for (const consulta of extras) porConsulta.push({ query: consulta, productos: await buscarUna(consulta) });
+      for (const grupo of porConsulta) {
+        const otraMarca = await conOtraMarca(grupo.query, grupo.productos);
+        if (otraMarca) Object.assign(grupo, otraMarca);
+      }
       const agrupado = { resultados: porConsulta };
       return { result: agrupado, raw: agrupado, orderId: null, propertyId: null };
     }
@@ -2636,6 +2806,7 @@ async function dispatchTool(
       const branchSlug = String(input.branch_slug ?? "");
       await assertBranchAllowed(repo, ctx, branchSlug);
       await assertRecogerEnSucursalDeEntrada(repo, ctx, branchSlug, input.canal);
+      await assertProductosDelDia(repo, ctx, branchSlug, input.items, textoOpcional(input.programado_para));
       const quote = await quoteOrder(repo, {
         organizationId,
         branchSlug,
@@ -2645,7 +2816,7 @@ async function dispatchTool(
         colonia: typeof input.colonia_entrega === "string" ? input.colonia_entrega : undefined,
         source: ctx.channel === "voz" ? "voice" : "whatsapp",
         ...(ctx.sharedLocation && ctx.channel === "whatsapp" ? { ubicacion: { lat: ctx.sharedLocation.lat, lng: ctx.sharedLocation.lng } } : {}),
-        paymentMethod: input.payment_method === "efectivo" || input.payment_method === "tarjeta" ? input.payment_method : undefined,
+        paymentMethod: formaPagoDeEntrada(input.payment_method),
         doubleSalsas: toDoubleSalsas(input.doble_salsas),
         programadoPara: toProgramadoPara(input.programado_para),
         promoCode: await compensacionPendiente(repo, ctx),
@@ -2691,7 +2862,8 @@ async function dispatchTool(
       if (mappedBase.basicComplements) {
         const config = await repo.findWhatsAppAgentConfig(ctx.organizationId, ctx.entryPropertyId ?? ctx.lockedPropertyId ?? null);
         esPerfilPm = config?.perfil === "taqueria_pm";
-        if (!esPerfilPm) mapped = { ...mappedBase, basicComplements: undefined };
+        // Perfil generico CON fila propia: sin tacos en el pedido no se imprimen las 9 salsas de taqueria (evals del grupo, 14-dic). Sin config, igual que antes.
+        if (!esPerfilPm) mapped = { ...mappedBase, basicComplements: undefined, ...(config ? { sinComplementosDeTaqueria: true } : {}) };
       }
       // QA R2 features-07: el codigo de compensacion emitido a ESTE telefono se aplica solo (el modelo no lo dicta; ver `compensacionPendiente`).
       if (!mapped.promoCode) {
@@ -2699,6 +2871,7 @@ async function dispatchTool(
         if (compensacion) mapped = { ...mapped, promoCode: compensacion };
       }
       let createInput = mapped;
+      await assertProductosDelDia(repo, ctx, input.branch_slug, input.items, textoOpcional(input.programado_para));
       // La sucursal puede venir por slug o por nombre (contrato historico del checkout de voz).
       if (createInput.branchSlug || createInput.branchName) {
         await assertBranchAllowed(repo, ctx, createInput.branchSlug ?? "", createInput.branchName);

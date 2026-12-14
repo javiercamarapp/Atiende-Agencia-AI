@@ -212,7 +212,8 @@ export interface CreateOrderInput {
   readonly items: readonly CreateOrderItemInput[];
   readonly source: "web" | "voice" | "whatsapp" | "admin";
   readonly notes?: string;
-  readonly paymentMethod?: "efectivo" | "tarjeta";
+  /** `transferencia` solo la acepta el agente de WhatsApp de una cuenta que la recibe (migracion 108, ver pago-transferencia.ts). */
+  readonly paymentMethod?: "efectivo" | "tarjeta" | "transferencia";
   readonly idempotencyKey?: string;
   readonly adultConfirmed?: boolean;
   readonly requestedComplements?: readonly RequestedComplement[];
@@ -220,6 +221,9 @@ export interface CreateOrderInput {
   /** Perfil de básicas por omisión del negocio (PM: roja, verde, cebolla con cilantro y limones). Con valor, la comanda separa
    * «Básicas» de «Pedidas»; sin valor (web/checkout histórico) imprime las 9 como incluidas, igual que antes. */
   readonly basicComplements?: readonly DefaultComplement[];
+  /** Evals del grupo de tres marcas (14-dic): las 9 salsas «incluidas» son de taqueria y salian en la comanda de una hamburguesa. Con `true` (lo manda el agente
+   * de un perfil generico con fila de config propia) un pedido SIN renglones con tortilla no imprime esa linea; con tacos se imprime igual que antes. */
+  readonly sinComplementosDeTaqueria?: boolean;
   /** Destino de entrega que dio el cliente (pin de WhatsApp o link de Maps). Viaja en las notas del pedido (sin columna nueva)
    * y la vista del repartidor lo abre en Maps. Solo a domicilio. */
   readonly ubicacionEntrega?: UbicacionEntrega;
@@ -401,7 +405,7 @@ export interface Order {
   readonly items: readonly PersistedOrderItem[];
   readonly source: "web" | "voice" | "whatsapp" | "admin";
   readonly notes: string | null;
-  readonly paymentMethod: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null;
   readonly callTranscript: string | null;
   readonly callRecordingUrl: string | null;
   readonly dedupeFingerprint: string | null;
