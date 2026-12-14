@@ -88,13 +88,20 @@ export interface AgentesActividad {
   readonly ultimaCorrida: Campo<readonly CorridaCron[]>;
 }
 
-export interface OrganizacionConsola {
+/** Un dato por cuenta: `{ valor: null, razon }` cuando no se pudo medir (se pinta "—" con su razon, nunca 0). */
+export interface CampoCuenta<T> {
+  readonly valor: T | null;
+  readonly razon: string | null;
+}
+
+/** Una cuenta en el Resumen: lo que hoy se mide por cuenta. Ventas, agentes activos y alertas abiertas por cuenta aun no tienen fuente. */
+export interface CuentaResumen {
   readonly id: string;
-  readonly vertical: string;
   readonly name: string;
   readonly slug: string;
   readonly status: "trial" | "active" | "suspended";
-  readonly staffCount: number;
+  readonly pedidos30d: CampoCuenta<number>;
+  readonly gastoIaHoyUsd: CampoCuenta<number>;
 }
 
 async function getJson<T>(apiBaseUrl: string, token: string, ruta: string, mensajeError: string): Promise<T> {
@@ -112,9 +119,36 @@ export const fetchConsolaResumen = (apiBaseUrl: string, token: string) =>
 export const fetchAgentesActividad = (apiBaseUrl: string, token: string) =>
   getJson<AgentesActividad>(apiBaseUrl, token, "/superadmin/consola/agentes-actividad", tr("superadmin.consola.error.agentes"));
 
-export async function fetchOrganizacionesConsola(apiBaseUrl: string, token: string): Promise<readonly OrganizacionConsola[]> {
-  const body = await getJson<{ organizations: OrganizacionConsola[] }>(apiBaseUrl, token, "/superadmin/organizations", tr("superadmin.comun.error.organizaciones"));
-  return body.organizations;
+interface FilaResumenCuenta {
+  readonly id: string;
+  readonly nombre: string;
+  readonly slug: string;
+  readonly estado: "trial" | "active" | "suspended";
+  readonly operaciones30d: CampoCuenta<number>;
+}
+
+/**
+ * Las cuentas con sus cifras: pedidos de 30 dias (GET /superadmin/organizaciones/resumen) y gasto de IA de hoy
+ * (GET /superadmin/gasto-api/organizaciones del dia UTC, el mismo corte diario de core.llm_usage_daily). Si falla el gasto, la
+ * columna queda en "—" con su razon y la tabla sigue; una cuenta sin uso registrado hoy gasto US$0.00 (dato medido, no inventado).
+ */
+export async function fetchCuentasResumen(apiBaseUrl: string, token: string, ahora: Date = new Date()): Promise<readonly CuentaResumen[]> {
+  const dia = ahora.toISOString().slice(0, 10);
+  const [resumen, gasto] = await Promise.all([
+    getJson<{ organizaciones: FilaResumenCuenta[] }>(apiBaseUrl, token, "/superadmin/organizaciones/resumen", tr("superadmin.comun.error.organizaciones")),
+    getJson<{ organizaciones: { organizationId: string; costMicroUsd: number }[] }>(apiBaseUrl, token, `/superadmin/gasto-api/organizaciones?from=${dia}&to=${dia}`, tr("superadmin.consola.cuentas.sinGasto")).then(
+      (r) => new Map(r.organizaciones.map((o) => [o.organizationId, o.costMicroUsd / 1_000_000] as const)),
+      () => null,
+    ),
+  ]);
+  return resumen.organizaciones.map((o) => ({
+    id: o.id,
+    name: o.nombre,
+    slug: o.slug,
+    status: o.estado,
+    pedidos30d: o.operaciones30d,
+    gastoIaHoyUsd: gasto === null ? { valor: null, razon: tr("superadmin.consola.cuentas.sinGasto") } : { valor: gasto.get(o.id) ?? 0, razon: null },
+  }));
 }
 
 // ---- saludo en hora de Mexico ---------------------------------------------------------------------------------------
