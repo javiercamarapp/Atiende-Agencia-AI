@@ -39,6 +39,8 @@ import { restaurantesAvisoEnCaminoConfigRoutes } from "./aviso-en-camino-config.
 import { restaurantesPagoTransferenciaRoutes } from "./pago-transferencia.ts";
 import { restaurantesAdminAgregadosRoutes } from "./admin-agregados.ts";
 import { restaurantesMapasRoutes } from "./mapas.ts";
+import { restaurantesAdminCobrosRoutes } from "./admin-cobros.ts";
+import { restaurantesAdminPropuestasRoutes } from "./admin-propuestas.ts";
 import { restaurantesAjustesAgenteRoutes, restaurantesAjustesLlamadaInternoRoutes } from "./ajustes-agente.ts";
 import { restaurantesVozAdminRoutes } from "./voz-admin.ts";
 import { restaurantesAgentePreviewRoutes } from "./agente-preview.ts";
@@ -74,6 +76,9 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   // «Agregados por validar» (migración 099): listar / aceptar / rechazar lo que el cliente pide agregar a un pedido ya enviado.
   app.route("/", restaurantesAdminAgregadosRoutes(deps));
   app.route("/", restaurantesMapasRoutes(deps));
+  // Cobros y conciliacion (N4) y Automatizaciones con aprobacion humana (N8), migracion 117.
+  app.route("/", restaurantesAdminCobrosRoutes(deps));
+  app.route("/", restaurantesAdminPropuestasRoutes(deps));
   app.route("/", restaurantesAdminOrdersRoutes(deps));
   app.route("/", restaurantesAdminCustomersRoutes(deps));
   // Fase 8 — superficie real del rol "repartidor" (ver domain-restaurantes/src/

@@ -18,8 +18,8 @@
 // cancelado (la funcion SQL solo actualiza filas en `programado`). Abre su PROPIA sesion de sistema (la
 // funcion `restaurantes.promover_pedidos_programados` con organizacion nula solo la acepta esa sesion).
 import { Hono } from "hono";
-import { avisarProgramadosPromovidos, descripcionSeguraDeError, barrerAvisosOperativos, barrerAvisosPorCorreo, barrerAvisosUrgentesSinResolver, barrerSilencioWhatsapp, esPromocionAtrasada, generarBorradoresMarketing, promoverProgramadosTodasLasOrganizaciones } from "@atiende/domain-restaurantes";
-import type { ResultadoBarridoAvisos, ResultadoBorradores, ResultadoSilencio } from "@atiende/domain-restaurantes";
+import { avisarProgramadosPromovidos, descripcionSeguraDeError, barrerAvisosOperativos, barrerAvisosPorCorreo, barrerAvisosUrgentesSinResolver, barrerSilencioWhatsapp, detectarPropuestas, esPromocionAtrasada, generarBorradoresMarketing, promoverProgramadosTodasLasOrganizaciones } from "@atiende/domain-restaurantes";
+import type { ResultadoBarridoAvisos, ResultadoBorradores, ResultadoDeteccion, ResultadoSilencio } from "@atiende/domain-restaurantes";
 import { encolarComandasDePromovidos } from "@atiende/domain-restaurantes/softrestaurant";
 import { Errors } from "../../../errors.ts";
 import { internalOrCronSecretMatches } from "../../../http-security.ts";
@@ -132,6 +132,15 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
         logEvent(c, "error", "restaurantes_whatsapp_silencio_fallido", { error: descripcionSeguraDeError(err) });
       }
       logEvent(c, "info", "restaurantes_whatsapp_silencio", { ...silencio });
+      // Automatizaciones (migracion 117): los detectores PROPONEN (agotado, aviso de retraso, promocion, fechas especiales, conciliacion) y avisan
+      // en la campana; nunca ejecutan nada. Su PROPIA sesion de sistema: un fallo no toca la promocion ni el resto del tick. Sin la 117: disponible false.
+      let propuestas: ResultadoDeteccion = { disponible: false, nuevas: 0, avisos: { emitidas: 0, sinNuevas: 0, errores: 0 } };
+      try {
+        propuestas = await deps.engine.withAppSession({ userId: null }, (db) => detectarPropuestas(db, new Date()));
+      } catch (err) {
+        logEvent(c, "error", "restaurantes_propuestas_detectar_fallido", { error: descripcionSeguraDeError(err) });
+      }
+      logEvent(c, "info", "restaurantes_propuestas_detectadas", { disponible: propuestas.disponible, nuevas: propuestas.nuevas, ...propuestas.avisos });
       // Autopiloto (migracion 050): escalado de aprobaciones sin respuesta, estados sin clic, avance desde el POS, regreso de handoffs y agotados
       // por hoy. Cada paso en su propia sesion de sistema; sin la migracion cada uno responde `disponible: false` (sin error).
       let autopiloto: ResumenTickAutopiloto | null = null;
@@ -154,6 +163,7 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
         avisos,
         marketing,
         silencio,
+        propuestas,
         autopiloto,
       });
       // Una corrida con comandas que no se pudieron encolar NO es 'ok': el latido y la bitacora la marcan (el cron no
