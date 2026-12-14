@@ -2901,7 +2901,7 @@ export const MENSAJE_AGREGADO_RETIRADO = "Listo, no se agrega nada a su pedido. 
  */
 async function solicitarAgregadoPedido(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>, escalarComoSiempre: (resumen: string) => Promise<AgentToolOutcome>): Promise<AgentToolOutcome> {
   const hecho = (result: Record<string, unknown>, simulated = false): AgentToolOutcome => ({ result, raw: result, orderId: null, propertyId: null, ...(simulated ? { simulated: true } : {}) });
-  const instruccionDecir = `Dígale al cliente EXACTAMENTE el mensaje_al_cliente. La sucursal acepta o rechaza el agregado y le confirma: NO diga que ya quedó agregado, NO dé minutos ni horas y no cree otro pedido.`;
+  const instruccionDecir = INSTRUCCION_DECIR_AGREGADO;
   if (ctx.modo === "preview") return hecho({ ok: true, simulado: true, estado: "pendiente_de_validar", mensaje_al_cliente: MENSAJE_CAMBIO_PEDIDO_ENVIADO, instruccion: instruccionDecir }, true);
   if (!ctx.phone) throw new OrderValidationError("No se conoce el teléfono de esta conversación; no se puede agregar a un pedido.");
   if (ctx.phoneDeclared) throw new OrderValidationError("No hay un pedido de este teléfono que agregar en esta llamada: pase con una persona (escalar_a_humano).");
@@ -3006,6 +3006,7 @@ export const AVISO_SIN_ESTADO_DE_PEDIDO = "Este resultado NO trae el estado del 
 /** Lo que el agente de VOZ le dice al cliente tras escalar a una persona (SOLO la frase literal: `mensaje_al_cliente` se lee tal cual). */
 export const MENSAJE_ESCALACION_VOZ = "Ya avisé al gerente de la sucursal; le responden en cuanto puedan.";
 /** Decision del dueño (chats de voz y WhatsApp): agregados a un pedido ya enviado, SIN minutos. Misma frase en los dos canales. */
+export const INSTRUCCION_DECIR_AGREGADO = `Dígale al cliente EXACTAMENTE el mensaje_al_cliente. La sucursal acepta o rechaza el agregado y le confirma: NO diga que ya quedó agregado, NO dé minutos ni horas y no cree otro pedido.`;
 export const MENSAJE_CAMBIO_PEDIDO_ENVIADO = "Lo paso ahorita a la sucursal; ellos le confirman si alcanza a salir con su pedido, y si ya salió se lo pueden enviar aparte. Le confirmo en un momento.";
 /** Tras escalar un cambio (agregar, cancelar...) a un pedido ya enviado a cocina: el aviso ya salio; la hora la confirma el restaurante. */
 export const INSTRUCCION_CAMBIO_HORA_SUCURSAL = `Ya se avisó a la sucursal con el detalle. Dígale al cliente: «${MENSAJE_CAMBIO_PEDIDO_ENVIADO}» La hora y si alcanza a salir con su pedido los confirma la sucursal: NO dé minutos, horas ni «aproximadamente» y no prometa que ya quedó agregado.`;
