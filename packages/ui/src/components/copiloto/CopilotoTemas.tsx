@@ -11,7 +11,7 @@ import { useIdiomaCopiloto } from "./idioma";
 export function CopilotoTemas({ categorias, onElegir, ocupado = false }: { categorias: readonly CopilotoCategoria[]; onElegir: (pregunta: string) => void; ocupado?: boolean }) {
   const { t } = useIdiomaCopiloto();
   const [i, setI] = useState(0);
-  const temas = categorias.filter((c) => c.preguntas.length > 0).slice(0, 4);
+  const temas = categorias.filter((c) => c.preguntas.length > 0).slice(0, 5);
   const tema = temas[Math.min(i, temas.length - 1)];
   if (!tema) return null;
   return (
