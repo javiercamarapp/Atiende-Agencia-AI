@@ -27,6 +27,7 @@ import { ahoraEstricto, Cliente360Store, newMemAddress, type MemAddress } from "
 import type { ClosureObservation, CustomerAddressChanges, CustomerAddressDetail, CustomerFicha, CustomerMemory, CustomerPolicy, CustomerPreference, CustomerProfilePatch, OrderClosureInput, PastOrder, PreferenceAction } from "./cliente-360/types.ts";
 import { isPreferenceKind, POLITICA_POR_OMISION } from "./cliente-360/types.ts";
 import type { Destino } from "./mapas/tipos.ts";
+import type { ConfigEnvioSucursal, EnvioDePedido, LluviaSucursal, OrderEnvioInfo, TarifaEnvio } from "./tarifa-envio.ts";
 import type {
   CanalPedido,
   Branch,
@@ -362,6 +363,13 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
   private readonly orderPickupInfo = new Map<string, { canal: CanalPedido | null; propina: number | null; horaRecogida: string | null }>();
   // R-11 (migracion 034): `false` simula la base SIN migrar (los pedidos programados no estan disponibles).
   private scheduledOrdersSupported = true;
+  // Migracion 115 (costo de envio por distancia), espejo en memoria. `envioDisponible = false` simula la base sin la 115.
+  private envioDisponible = true;
+  private readonly tarifasEnvio = new Map<string, TarifaEnvio>();
+  private readonly lluvias = new Map<string, LluviaSucursal>();
+  private readonly enviosPedido = new Map<string, EnvioDePedido>();
+  /** Solo para pruebas: avisos de lluvia emitidos (evento + clave de dedupe), como los veria la campana. */
+  readonly avisosLluvia: { readonly evento: string; readonly organizationId: string; readonly propertyId: string; readonly clave: string }[] = [];
   private readonly whatsAppAgentConfigs = new Map<string, WhatsAppAgentConfigRow>();
   private readonly branchDeliveryZones = new Map<string, Set<string>>();
   private readonly whatsappBranchChannels = new Map<string, { organizationId: string; propertyId: string }>();
@@ -2799,6 +2807,57 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return this.orders
       .filter((o) => o.organizationId === organizationId && wanted.has(o.id) && this.orderPickupInfo.has(o.id))
       .map((o) => ({ orderId: o.id, ...this.orderPickupInfo.get(o.id)! }));
+  }
+
+  // ---- Costo de envio por distancia (migracion 115), espejo en memoria. NO reproduce la RLS (eso lo prueba
+  // scripts/verify-restaurantes-tarifa-envio contra Postgres real); si la organizacion de la sucursal. ----
+
+  /** Solo para pruebas: simula una base sin la migracion 115. */
+  setEnvioDisponible(disponible: boolean): void {
+    this.envioDisponible = disponible;
+  }
+
+  private sucursalDe(organizationId: string, propertyId: string): boolean {
+    return this.branches.get(propertyId)?.organizationId === organizationId;
+  }
+
+  async findConfigEnvio(organizationId: string, propertyId: string): Promise<ConfigEnvioSucursal | null> {
+    if (!this.envioDisponible) return null;
+    if (!this.sucursalDe(organizationId, propertyId)) return { tarifa: null, lloviendo: false, lluviaCambiadaAt: null };
+    const lluvia = this.lluvias.get(propertyId);
+    return { tarifa: this.tarifasEnvio.get(propertyId) ?? null, lloviendo: lluvia?.lloviendo ?? false, lluviaCambiadaAt: lluvia?.cambiadaAt ?? null };
+  }
+
+  async guardarTarifaEnvio(organizationId: string, propertyId: string, tarifa: TarifaEnvio | null): Promise<boolean> {
+    if (!this.envioDisponible) throw new RestaurantesConfigUnavailableError();
+    if (!this.sucursalDe(organizationId, propertyId)) return false;
+    if (tarifa) this.tarifasEnvio.set(propertyId, tarifa);
+    else this.tarifasEnvio.delete(propertyId);
+    return true;
+  }
+
+  async cambiarLluvia(organizationId: string, propertyId: string, lloviendo: boolean): Promise<LluviaSucursal> {
+    if (!this.envioDisponible) throw new RestaurantesConfigUnavailableError();
+    if (!this.sucursalDe(organizationId, propertyId)) throw new RestaurantesConfigUnavailableError();
+    const estado: LluviaSucursal = { lloviendo, cambiadaAt: new Date().toISOString() };
+    this.lluvias.set(propertyId, estado);
+    this.avisosLluvia.push({ evento: lloviendo ? "restaurantes.operacion.lluvia_encendida" : "restaurantes.operacion.lluvia_apagada", organizationId, propertyId, clave: `${propertyId}:${estado.cambiadaAt}` });
+    return estado;
+  }
+
+  async registrarEnvioPedido(organizationId: string, orderId: string, envio: EnvioDePedido): Promise<void> {
+    if (!this.envioDisponible) return;
+    const order = this.orders.find((o) => o.id === orderId && o.organizationId === organizationId);
+    if (!order || this.enviosPedido.has(orderId)) return;
+    this.enviosPedido.set(orderId, { monto: Math.round(envio.monto * 100) / 100, distanciaKm: Math.round(envio.distanciaKm * 100) / 100, conLluvia: envio.conLluvia });
+  }
+
+  async listOrderEnvioInfo(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderEnvioInfo[]> {
+    if (!this.envioDisponible) return [];
+    const wanted = new Set(orderIds);
+    return this.orders
+      .filter((o) => o.organizationId === organizationId && wanted.has(o.id) && this.enviosPedido.has(o.id))
+      .map((o) => ({ orderId: o.id, ...this.enviosPedido.get(o.id)! }));
   }
 
   // ---- Pedidos programados (migracion 034), espejo en memoria ----

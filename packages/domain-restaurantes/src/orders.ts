@@ -27,6 +27,7 @@ import type { RestaurantesRepository } from "./repository.ts";
 import type { Branch, CanalPedido, CreateOrderInput, DoubleSalsa, Order, OrderQuote, PersistedOrderItem, Promotion, ProductoEncontrado, PropinaPolitica, RequestedOrderItemInput } from "./types.ts";
 import { buscarSucursalParaClientes } from "./solo-venta-local.ts";
 import { NOTA_PAGO_TRANSFERENCIA_SIN_MIGRAR } from "./pago-transferencia.ts";
+import { cotizarEnvio, montoEnvio, notaEnvio, type EnvioCotizado } from "./envio-pedido.ts";
 
 /** Relleno exacto (tras normalizar) o remisiones a algo que el servidor no tiene como direccion («la de siempre», «ya te la di»): el agente debe volver a pedirla. */
 const DIRECCION_DE_RELLENO = /^(?:no\s*se|nose|n\/?a|na|ninguna?|nada|sin\s+(?:direccion|dato|datos)|desconocid[oa]|pendiente|despues|luego|ahorita|aqui|alla|x+|\?+|la\s+(?:de\s+siempre|misma|de\s+antes|que\s+(?:ya\s+)?(?:tienes|sabes|te\s+di))|ya\s+(?:la\s+sabes|te\s+la\s+(?:di|dije|mande|pase)|la\s+tienes)|donde\s+siempre|la\s+conoces)$/;
@@ -406,8 +407,10 @@ export interface PreparedOrder {
   readonly tortillasDeKilo: readonly string[];
   /** R22 (R4): una linea por renglon vendido por ordenes («Gringa: 1 orden (2 piezas)») para que la comanda diga cuantas piezas son. Vacio sin datos de piezas por orden. */
   readonly piezasPorRenglon: readonly string[];
-  /** D12: los renglones tal como se guardan, con las unidades regaladas por la promocion a $0 (la suma de renglones es el `total`). Sin promocion de unidades, son `orderItems`. */
+  /** D12: los renglones tal como se guardan, con las unidades regaladas por la promocion a $0 (la suma de renglones es el `total` sin envio). Sin promocion de unidades, son `orderItems`. */
   readonly renglonesPersistidos: readonly PersistedOrderItem[];
+  /** Migracion 115: envio por distancia de una sucursal CON tarifa (ya sumado a `total` si se cobro). Ausente = sin tarifa o para recoger: nada cambia. */
+  readonly envio?: EnvioCotizado;
 }
 
 /** Tolerancia (minutos) para una hora de recogida "de ahora mismo": el cliente dice "paso en 5 minutos" y el modelo la redondea hacia atras. */
@@ -614,7 +617,24 @@ export async function prepareCreateOrder(
   const payloadFinal: ValidatedCreateOrderInput =
     payload.propina === undefined && payload.propinaPorcentaje !== undefined ? { ...payload, propina: redondearACentavos((total * payload.propinaPorcentaje) / 100) } : payload;
 
-  return { payload: payloadFinal, branch, orderItems, total, containsAlcohol, appliedPromotion, discount, tortillasDeKilo, piezasPorRenglon, renglonesPersistidos: renglonesConPromocionAplicada(orderItems, appliedPromotion, total) };
+  // Migracion 115: costo de envio por distancia (solo sucursales con tarifa y pedidos a domicilio; ver envio-pedido.ts). Se suma DESPUES de la
+  // promocion y de la propina: el pedido minimo, el descuento y la propina siguen sobre la comida. Sin tarifa `envio` es null y nada cambia.
+  const envio = await cotizarEnvio(repo, { organizationId: payload.organizationId, branch, canal: normalizarCanal(payload.canal), colonia: payload.colonia, ubicacion: payload.ubicacion });
+  const totalAPagar = envio?.estado === "cobrado" ? redondearACentavos(total + montoEnvio(envio)) : total;
+
+  return {
+    payload: payloadFinal,
+    branch,
+    orderItems,
+    total: totalAPagar,
+    containsAlcohol,
+    appliedPromotion,
+    discount,
+    tortillasDeKilo,
+    piezasPorRenglon,
+    renglonesPersistidos: renglonesConPromocionAplicada(orderItems, appliedPromotion, total),
+    ...(envio ? { envio } : {}),
+  };
 }
 
 /**
@@ -671,7 +691,7 @@ export async function createOrder(
 ): Promise<Order> {
   const prepared = await prepareCreateOrder(repo, rawInput);
   await options.beforePersist?.(prepared);
-  const { payload, branch, orderItems, total, containsAlcohol, appliedPromotion, discount, tortillasDeKilo, piezasPorRenglon, renglonesPersistidos } = prepared;
+  const { payload, branch, orderItems, total, containsAlcohol, appliedPromotion, discount, tortillasDeKilo, piezasPorRenglon, renglonesPersistidos, envio } = prepared;
   // R-11: contra una base sin la migracion 034 el pedido programado se rechaza (503) en vez de crearse inmediato.
   if (payload.programadoPara) await assertProgramacionDisponible(repo);
 
@@ -693,6 +713,9 @@ export async function createOrder(
   const canalLines: string[] = [];
   if (payload.canal) canalLines.push(payload.canal === "recoger" ? "Canal: recoger en sucursal." : "Canal: domicilio.");
   if (payload.propina !== undefined && payload.propina > 0) canalLines.push(`Propina: $${payload.propina.toFixed(2)} (no incluida en el total).`);
+  // Migracion 115: el envio por distancia en la comanda (cocina, SoftRestaurant y panel lo leen de las notas) con el total que ya lo incluye.
+  const lineaEnvio = notaEnvio(envio, total);
+  if (lineaEnvio) canalLines.push(lineaEnvio);
   // Pago y acceso: lineas del servidor (sin columna dedicada). `efectivoCon` se valida contra el total YA calculado: pagar con menos que el total no es un pedido valido.
   if (payload.efectivoCon !== undefined) {
     if (payload.efectivoCon < total) throw new OrderValidationError(`El monto con el que paga ($${payload.efectivoCon.toFixed(2)}) es menor al total del pedido ($${total.toFixed(2)}): pregúntele con cuánto va a pagar.`);
@@ -796,6 +819,11 @@ export async function createOrder(
   // idempotente por (organizationId, orderId, eventType) -- un reintento real de
   // create_order_idempotent que devuelve el MISMO pedido (misma idempotencyKey o
   // dedupeFingerprint) nunca duplica la notificación.
+  // Migracion 115: desglose del envio en el pedido (cargo, distancia y lluvia). Best-effort con SAVEPOINT: el total y la nota ya lo llevan.
+  if (envio?.estado === "cobrado" && repo.registrarEnvioPedido) {
+    await repo.registrarEnvioPedido(payload.organizationId, order.id, { monto: envio.monto, distanciaKm: envio.distanciaKm, conLluvia: envio.conLluvia });
+  }
+
   const retenido = options.retener ? await options.retener(order, prepared) : false;
   if (!retenido) await tryNotifyStaffNewOrder(repo, order);
 
@@ -941,11 +969,14 @@ export async function quoteOrder(
       });
   const descuento = auto.applied?.discount ?? 0;
   const nombreDeProducto = (id: string) => resolved.products.find((p) => p.id === id)?.name ?? null;
+  // Migracion 115: envio por distancia (mismo calculo que `prepareCreateOrder`). Sin tarifa o para recoger es null y la cotizacion no cambia.
+  const envio = await cotizarEnvio(repo, { organizationId: args.organizationId, branch, canal, colonia: args.colonia, ubicacion: args.ubicacion });
+  const totalComida = auto.applied ? auto.applied.total : quote.total;
   return {
     ...quote,
     subtotal: quote.total,
     descuento,
-    total: auto.applied ? auto.applied.total : quote.total,
+    total: envio?.estado === "cobrado" ? redondearACentavos(totalComida + montoEnvio(envio)) : totalComida,
     promocionAplicada: auto.applied
       ? { code: auto.applied.promotion.code, name: auto.applied.promotion.name, type: auto.applied.promotion.type, descuento }
       : null,
@@ -971,6 +1002,7 @@ export async function quoteOrder(
     abiertoAhora: reglas.apertura ? reglas.apertura.abierto : null,
     cierraA: reglas.apertura?.cierraA ?? null,
     ...(programadoPara ? { programadoPara } : {}),
+    ...(envio ? { envio } : {}),
   };
 }
 
@@ -1049,4 +1081,7 @@ export interface QuotePolicyInfo {
   readonly cierraA: string | null;
   /** R-11: hora programada ya validada (ISO UTC); ausente en un pedido inmediato. */
   readonly programadoPara?: string;
+  /** Migracion 115: envio de una sucursal CON tarifa a domicilio. `cobrado` ya esta sumado a `total`; `por_confirmar` no (sin distancia confiable).
+   * Ausente = sin tarifa o para recoger (Los Taquitos de PM y toda cuenta sin tarifa: la cotizacion es la de siempre). */
+  readonly envio?: EnvioCotizado;
 }

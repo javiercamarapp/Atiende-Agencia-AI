@@ -69,6 +69,8 @@ async function solicitarReparto(repo: RestaurantesRepository, organizationId: st
   if (!repo.encolarSolicitudReparto) return;
   const colonia = typeof p.input.colonia_entrega === "string" && p.input.colonia_entrega.trim() ? p.input.colonia_entrega.trim().slice(0, 200) : null;
   const folio = typeof p.order.orderNumber === "number" && p.order.orderNumber > 0 ? p.order.orderNumber : null;
+  // Migracion 115: el envio por distancia ya va en `order.total`; el mensaje lo desglosa. Sin tarifa (o base sin la 115) no hay renglon.
+  const envio = repo.listOrderEnvioInfo ? ((await repo.listOrderEnvioInfo(organizationId, [p.order.id]).catch(() => []))[0]?.monto ?? null) : null;
   const mensaje = mensajeSolicitudReparto({
     colonia,
     folio,
@@ -77,6 +79,7 @@ async function solicitarReparto(repo: RestaurantesRepository, organizationId: st
     transferenciaVerificada: false,
     total: p.order.total,
     efectivoCon: typeof p.input.efectivo_con === "number" ? p.input.efectivo_con : null,
+    ...(envio !== null ? { envio } : {}),
   });
   try {
     const r = await repo.encolarSolicitudReparto({ organizationId, orderId: p.order.id, estado: "no_disponible", motivo: MOTIVO_REPARTO_NO_DISPONIBLE, mensaje, folio: folio === null ? null : String(folio), colonia });

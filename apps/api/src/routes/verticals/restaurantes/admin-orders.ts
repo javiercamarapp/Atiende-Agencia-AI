@@ -13,7 +13,7 @@ import type { Context } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { BUSQUEDA_PEDIDOS_MAX, MANAGER_ROLES, MOTIVOS_CANCELACION, normalizarBusquedaPedidos, assertOrderCanBeDispatched, cargaDeRepartidor, sugerirRepartidor, avisarProgramadosPromovidos, changeOrderStatus, esMotivoCancelacion, emitirAvisoProgramadoEnCocina, isOrderStatus, OrderStatusTransitionError, promoverProgramadosVencidos, RestaurantesConfigUnavailableError, tryNotifyStaffRepartidorAssigned } from "@atiende/domain-restaurantes";
-import type { CandidatoRepartidor, CargaRepartidor, Order, OrderPickupInfo, OrderScheduleInfo, RestaurantesRepository, StaffOrderNotificationRecord } from "@atiende/domain-restaurantes";
+import type { CandidatoRepartidor, CargaRepartidor, Order, OrderEnvioInfo, OrderPickupInfo, OrderScheduleInfo, RestaurantesRepository, StaffOrderNotificationRecord } from "@atiende/domain-restaurantes";
 import { cortarComandaDePedidoCancelado, encolarComandasDePromovidos } from "@atiende/domain-restaurantes/softrestaurant";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
@@ -43,10 +43,12 @@ async function serializeOrders(repo: RestaurantesRepository, organizationId: str
   // Secuencial a proposito: ambas lecturas llevan SAVEPOINT sobre la MISMA transaccion y no deben intercalarse.
   const pickup = await pickupInfoByOrder(repo, organizationId, orders);
   const schedule = await scheduleInfoByOrder(repo, organizationId, orders);
-  return orders.map((o) => serializeOrder(o, minima, pickup.get(o.id), schedule.get(o.id)));
+  // Migracion 115: envio por distancia guardado en el pedido. Repositorio sin el metodo o base sin migrar: sin desglose (el total ya lo incluye).
+  const envios = new Map((repo.listOrderEnvioInfo && orders.length > 0 ? await repo.listOrderEnvioInfo(organizationId, orders.map((o) => o.id)) : []).map((e) => [e.orderId, e]));
+  return orders.map((o) => serializeOrder(o, minima, pickup.get(o.id), schedule.get(o.id), envios.get(o.id)));
 }
 
-function serializeOrder(o: Order, minima: boolean, pickup?: OrderPickupInfo, schedule?: OrderScheduleInfo) {
+function serializeOrder(o: Order, minima: boolean, pickup?: OrderPickupInfo, schedule?: OrderScheduleInfo, envio?: OrderEnvioInfo) {
   return {
     id: o.id,
     // Folio corto («Venta 1001») = `orders.order_number` (columna de la migracion 001, sin SQL nuevo). `null` si el repositorio no lo trae (p. ej. el de memoria de los tests).
@@ -82,6 +84,8 @@ function serializeOrder(o: Order, minima: boolean, pickup?: OrderPickupInfo, sch
     assignedRepartidorId: o.assignedRepartidorId,
     estimatedDeliveryAt: o.estimatedDeliveryAt,
     incidentNote: o.incidentNote,
+    // Migracion 115: cargo de envio por distancia YA incluido en `total` (monto, km y si llevo el recargo por lluvia). `null` sin envio cobrado.
+    envio: envio ? { monto: envio.monto, distanciaKm: envio.distanciaKm, conLluvia: envio.conLluvia } : null,
   };
 }
 

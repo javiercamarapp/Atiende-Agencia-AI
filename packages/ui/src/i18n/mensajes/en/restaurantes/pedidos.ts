@@ -130,4 +130,6 @@ export const restaurantesPedidosEn: Traduccion<typeof restaurantesPedidos> = {
   "restaurantes.pedidos.mapa.aviso": "The branch location is real. The driver and customer positions are simulated — live GPS will be connected later.",
   "restaurantes.pedidos.mapa.direccionSimulada": "Customer address (simulated)",
   "restaurantes.pedidos.mapa.aria": "Delivery map",
+  "restaurantes.pedidos.detalle.envio": "Delivery ({km} km, included in the total)",
+  "restaurantes.pedidos.detalle.envioLluvia": "Delivery ({km} km, with rain, included in the total)",
 };

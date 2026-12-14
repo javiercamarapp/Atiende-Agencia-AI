@@ -54,6 +54,7 @@ import { formatUbicacionEntregaNota, type UbicacionEntrega } from "../whatsapp/l
 import { knownAmountsOfQuote, pareceCalleNoColonia, requierePinAntesDeCrear } from "../whatsapp/guards.ts";
 import { matchKnownZone, mensajeSoloEntreSemana, productoNoSeVendeEseDia } from "../reglas-pedido.ts";
 import { CATEGORIAS_SIN_SALSA, createOrder, prepareCreateOrder, quoteOrder, resolveBranchOrderItems, searchProducts, type PreparedOrder, type QuotePolicyInfo, type QuotePromotionInfo } from "../orders.ts";
+import { ENVIO_POR_CONFIRMAR_MENSAJE, type EnvioCotizado } from "../envio-pedido.ts";
 import { acumuladoReciente, evaluarPedidoGrande, motivoAvisoPedidoGrande, PEDIDO_GRANDE_KG, pesoTotalKg, PedidoGrandeRetenidoError, resumenPedidoGrande, type MotivoPedidoGrande } from "../pedido-grande.ts";
 import type { PedidoGrandeHook } from "../autopiloto/tipos.ts";
 import { pedidoAceptaAgregado } from "../agregados/tipos.ts";
@@ -763,6 +764,24 @@ export function quoteToWire(quote: OrderQuote & Partial<QuotePolicyInfo> & Parti
     ...(quote.propinaPolitica ? { propina_politica: quote.propinaPolitica, preguntar_propina: quote.preguntarPropina === true } : {}),
     ...(quote.programadoPara ? { programado_para: quote.programadoPara } : {}),
     ...(quote.abiertoAhora !== undefined && quote.abiertoAhora !== null ? { abierto_ahora: quote.abiertoAhora, cierra_a: quote.cierraA ?? null, cierra_a_texto: quote.cierraA ? horaLegible(quote.cierraA) : null } : {}),
+    // Migracion 115: envio por distancia SOLO de sucursales con tarifa (sin tarifa la forma no cambia). El monto lo calcula el servidor y ya va en `total`.
+    ...(quote.envio ? { envio: envioToWire(quote.envio) } : {}),
+  };
+}
+
+/** Envio de la cotizacion para el agente: el monto y el aviso son del servidor; el agente nunca lo calcula ni lo agrega a `items`. */
+export function envioToWire(envio: EnvioCotizado) {
+  if (envio.estado === "por_confirmar") {
+    return { concepto: envio.concepto, estado: "por_confirmar" as const, incluido_en_total: false, aviso: ENVIO_POR_CONFIRMAR_MENSAJE };
+  }
+  return {
+    concepto: envio.concepto,
+    estado: "cobrado" as const,
+    monto: envio.monto,
+    km: envio.kmCobrados,
+    con_lluvia: envio.conLluvia,
+    incluido_en_total: true,
+    aviso: `El total ya incluye el envío de $${envio.monto.toFixed(2)}${envio.conLluvia ? " (con recargo por lluvia)" : ""}. Dígale al cliente el envío y el total tal cual; no recalcule el envío ni lo mande en items de crear_pedido.`,
   };
 }
 
@@ -1882,7 +1901,7 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
 
   if (name === "cotizar_pedido") {
     const outcome = await dispatchTool(repo, ctx, name, input);
-    const quotedQuote = outcome.raw as OrderQuote & Partial<QuotePromotionInfo>;
+    const quotedQuote = outcome.raw as OrderQuote & Partial<QuotePromotionInfo> & Pick<Partial<QuotePolicyInfo>, "envio">;
     const quotedPrices = priceSignature(quotedQuote.lines);
     // La huella se calcula sobre los renglones RESUELTOS contra el catalogo (QA-PM-R3-whatsapp-01): un modelo que manda la tortilla de una bebida como "mixta" en un turno y
     // "maiz" en el siguiente, o el nombre en vez del id, ya no convierte en "nueva" una cotizacion que el cliente acaba de ver y de aceptar.
@@ -1993,6 +2012,8 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
               total: quotedQuote.total,
               descuento: quotedQuote.descuento,
               canal: canalOf(input.canal),
+              // Migracion 115: el envio por distancia (solo sucursales con tarifa) sale en el resumen antes del total que ya lo incluye.
+              ...(quotedQuote.envio ? { envio: quotedQuote.envio.estado === "cobrado" ? { monto: quotedQuote.envio.monto, kmCobrados: quotedQuote.envio.kmCobrados, conLluvia: quotedQuote.envio.conLluvia } : ("por_confirmar" as const) } : {}),
               ...(({ contradiceAlCliente: _c, ...resto }) => resto)(horaYDireccion),
               basicas: salsasBasicasDeResumen(input, previoVigente, quotedQuote.lines),
             }

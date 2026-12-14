@@ -491,3 +491,7 @@ export type { BorradorMenu, BorradorProducto, DudaImportacion, ProductoAGuardar 
 
 // Clasificador de frases que afirman el registro del pedido (lo usa tambien la cascada de voz: no se dice «quedó registrado» antes de crear_pedido).
 export { afirmaPedidoRegistrado } from "./whatsapp/guards.ts";
+
+// Migracion 115 -- costo de envio por distancia (tabulador por sucursal, lluvia y envio del pedido).
+export { calcularCargoEnvio, kmCobrables, tabuladorEnvio, tarifaEnvioValida, type CargoEnvio, type ConfigEnvioSucursal, type EnvioDePedido, type LluviaSucursal, type OrderEnvioInfo, type RenglonTabulador, type TarifaEnvio } from "./tarifa-envio.ts";
+export { cotizarEnvio, ENVIO_POR_CONFIRMAR_MENSAJE, mensajeFueraDeCobertura, montoEnvio, notaEnvio, resolverDistanciaEnvio, type DistanciaEnvio, type EnvioCotizado, type FuenteDistanciaEnvio } from "./envio-pedido.ts";

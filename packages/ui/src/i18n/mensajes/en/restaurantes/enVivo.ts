@@ -104,4 +104,13 @@ export const restaurantesEnVivoEn: Traduccion<typeof restaurantesEnVivo> = {
   "restaurantes.enVivo.horarios.error": "Couldn't load the hours.",
   "restaurantes.enVivo.horarios.soloGestion": "Only the owner or an admin can view and change the hours.",
   "restaurantes.enVivo.horarios.rango": "{desde} to {hasta}",
+  "restaurantes.enVivo.lluvia.etiqueta": "Rain",
+  "restaurantes.enVivo.lluvia.conRecargo": "On, the delivery fee adds a {monto} surcharge.",
+  "restaurantes.enVivo.lluvia.sinRecargo": "This branch's delivery rate has no rain surcharge.",
+  "restaurantes.enVivo.lluvia.sinTarifa": "This branch charges no delivery fee: rain changes no charge.",
+  "restaurantes.enVivo.lluvia.encendida": "Rain on: the delivery fee carries the surcharge.",
+  "restaurantes.enVivo.lluvia.apagada": "Rain off: the delivery fee is back to its normal price.",
+  "restaurantes.enVivo.lluvia.error": "Couldn't read or change the rain setting.",
+  "restaurantes.enVivo.lluvia.cargando": "Reading the rain setting…",
+  "restaurantes.enVivo.lluvia.noDisponible": "Rain: not available yet (requires migration 115).",
 };

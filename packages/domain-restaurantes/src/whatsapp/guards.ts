@@ -108,6 +108,8 @@ export function knownAmountsOfQuote(quote: {
   readonly subtotal?: unknown;
   readonly descuento?: unknown;
   readonly lines?: readonly { readonly price?: unknown; readonly line_total?: unknown; readonly lineTotal?: unknown }[];
+  /** Migracion 115: envio por distancia (solo sucursales con tarifa); su monto es una cifra que el agente puede decir. */
+  readonly envio?: unknown;
 }): number[] {
   const out: number[] = [];
   const push = (v: unknown) => {
@@ -121,6 +123,7 @@ export function knownAmountsOfQuote(quote: {
     push(line.line_total);
     push(line.lineTotal);
   }
+  if (quote.envio && typeof quote.envio === "object" && "monto" in quote.envio) push((quote.envio as { readonly monto?: unknown }).monto);
   return [...new Set(out)];
 }
 

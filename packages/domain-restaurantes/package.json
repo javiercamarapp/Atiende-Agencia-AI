@@ -10,7 +10,8 @@
     "./cfo": "./src/cfo/index.ts",
     "./cfo/postgres": "./src/cfo/repositorio-postgres.ts",
     "./operacion": "./src/operacion/index.ts",
-    "./voz-turno": "./src/voz/cerebro-v2-voz/index.ts"
+    "./voz-turno": "./src/voz/cerebro-v2-voz/index.ts",
+    "./tarifa-envio": "./src/tarifa-envio.ts"
   },
   "scripts": {
     "lint": "eslint .",

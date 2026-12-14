@@ -8,6 +8,7 @@
 // todas pasan por aquí, así que el mismo código de negocio corre igual en tests y
 // en producción.
 import type { Destino } from "./mapas/tipos.ts";
+import type { ConfigEnvioSucursal, EnvioDePedido, LluviaSucursal, OrderEnvioInfo, TarifaEnvio } from "./tarifa-envio.ts";
 import type { LecturaResumenConfig, ResumenConfig, VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
 import type { ClaveContadorAgente } from "./whatsapp/contadores-agente.ts";
 import type { EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino } from "./aviso-en-camino.ts";
@@ -804,6 +805,20 @@ export interface RestaurantesRepository {
   /** Canal, propina y hora de recogida (migracion 031) de varios pedidos. `[]` contra la base sin migrar:
    * los listados de pedidos NO seleccionan esas columnas para no romperse sin migrar. */
   listOrderPickupInfo(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderPickupInfo[]>;
+
+  // ---- Costo de envio por distancia (migracion 115). Opcionales: un repositorio que no los implementa se comporta como una base sin la 115
+  // (sin tarifa: sin envio). Las lecturas degradan con SAVEPOINT; las escrituras lanzan `RestaurantesConfigUnavailableError` sin migrar. ----
+
+  /** Tarifa y lluvia de la sucursal. `null` = no disponible aun (base sin la 115). */
+  findConfigEnvio?(organizationId: string, propertyId: string): Promise<ConfigEnvioSucursal | null>;
+  /** Guarda (o borra, con `null`) la tarifa. `false` si la RLS no dejo escribir (no es owner/admin de esa sucursal). */
+  guardarTarifaEnvio?(organizationId: string, propertyId: string, tarifa: TarifaEnvio | null): Promise<boolean>;
+  /** Prende o apaga la lluvia (owner/admin/staff con alcance) y avisa al equipo (notificacion in-app). */
+  cambiarLluvia?(organizationId: string, propertyId: string, lloviendo: boolean): Promise<LluviaSucursal>;
+  /** Sesion de sistema: guarda el envio cobrado de un pedido recien creado (best-effort: base sin la 115, no hace nada). */
+  registrarEnvioPedido?(organizationId: string, orderId: string, envio: EnvioDePedido): Promise<void>;
+  /** Envio guardado de varios pedidos. `[]` contra la base sin migrar. */
+  listOrderEnvioInfo?(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderEnvioInfo[]>;
 
   // ---- Pedidos programados (migracion 034). Toda LECTURA degrada contra la base sin migrar (SAVEPOINT) a
   // "no disponible aun" sin lanzar; nunca se crea un pedido programado contra una base vieja. ----

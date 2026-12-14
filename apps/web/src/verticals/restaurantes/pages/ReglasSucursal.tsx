@@ -7,6 +7,7 @@ import { Button, Checkbox, EstadoCargando, EstadoError, Input, Label, Selector, 
 import { restaurantesReglas } from "@atiende/ui/i18n/restaurantes/reglas";
 import { fetchKnownZones } from "../lib/config-client.ts";
 import { ColoniasAmbiguas } from "./ColoniasAmbiguas.tsx";
+import { EnvioDomicilioSucursal } from "./EnvioDomicilioSucursal.tsx";
 import type { KnownZone } from "../lib/config-client.ts";
 import {
   NOMBRES_DIAS,
@@ -408,6 +409,8 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
         </Button>
       </div>
       {falloDe("reglas")}
+
+      <EnvioDomicilioSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={branchId} />
 
       <section className="flex flex-col gap-2 border-t border-border pt-3" data-testid={`puentes-${branchId}`}>
         <h3 className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.reglas.puentes")}</h3>

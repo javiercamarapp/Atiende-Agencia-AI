@@ -96,6 +96,9 @@ export interface OrderSummary {
    * `null`/ausentes en pedidos normales, anteriores o contra una base sin migrar. */
   readonly programadoPara?: string | null;
   readonly promovidoAt?: string | null;
+  /** Migración 115: envío por distancia cobrado en el pedido (YA incluido en `total`). `null`/ausente sin envío, en pedidos anteriores,
+   * de sucursales sin tarifa o contra una base sin migrar. */
+  readonly envio?: { readonly monto: number; readonly distanciaKm: number; readonly conLluvia: boolean } | null;
 }
 
 export interface OrderListFilter {

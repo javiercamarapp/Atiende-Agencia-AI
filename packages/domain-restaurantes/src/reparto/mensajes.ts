@@ -35,6 +35,8 @@ export interface DatosMensajeReparto {
   readonly total: number | null;
   /** Solo efectivo: billete con el que paga el cliente. */
   readonly efectivoCon?: number | null;
+  /** Migracion 115: cargo de envio por distancia YA incluido en `total` (sin tarifa, ausente: el mensaje no cambia). */
+  readonly envio?: number | null;
 }
 
 /** «$1,250» / «$1,250.5»: mismo texto que es-MX sin otra llamada a toLocale (guard de formato unico PL-19, apps/web/tests/formato-unico-guard.spec.ts). */
@@ -75,6 +77,7 @@ export function mensajeSolicitudReparto(d: DatosMensajeReparto): string {
     `Pedido a domicilio para ${colonia ?? "colonia por confirmar"}`,
     `Folio ${folio ?? "por asignar"} · listo ${hora ?? "por confirmar"}`,
     lineaDeCobro(d),
+    ...(typeof d.envio === "number" && Number.isFinite(d.envio) && d.envio > 0 ? [`Envío: ${pesos(d.envio)} (incluido en el cobro)`] : []),
     `Para tomarlo, responda con el folio ${folio ?? ""}`.trim(),
   ].join("\n");
 }
