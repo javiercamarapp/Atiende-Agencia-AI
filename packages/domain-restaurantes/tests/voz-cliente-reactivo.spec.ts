@@ -120,11 +120,12 @@ describe("cliente reactivo de la prueba ciega de voz", () => {
   it("con un modelo real no se exige el error que el cerebro guionado comete a proposito; lo demas de lo esperado sigue igual", () => {
     const reales = guionesParaModeloReal(GUIONES_ES_MX);
     expect(reales.some((g) => g.soloFalso)).toBe(false);
-    expect(reales.every((g) => g.esperado.herramientasRechazadas === undefined)).toBe(true);
+    expect(reales.every((g) => g.esperado.herramientasRechazadas === undefined && g.esperado.audioCortadoMin === undefined)).toBe(true);
+    expect(GUIONES_ES_MX.find((g) => g.id.startsWith("V04"))!.esperado.audioCortadoMin).toBeGreaterThan(0);
     const v20 = GUIONES_ES_MX.find((g) => g.id.startsWith("V20"))!;
     const v20Real = reales.find((g) => g.id === v20.id)!;
     expect(v20.esperado.herramientasRechazadas).toBeDefined();
-    const { herramientasRechazadas: _rechazadas, ...resto } = v20.esperado;
+    const { herramientasRechazadas: _rechazadas, audioCortadoMin: _audio, ...resto } = v20.esperado;
     expect(v20Real.esperado).toEqual(resto);
     expect(guionesParaModeloReal(GUIONES_ES_MX, ["V01"]).map((g) => g.id)).toEqual([V01.id]);
   });
