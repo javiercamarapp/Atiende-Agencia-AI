@@ -44,6 +44,8 @@ export interface OpcionesClienteReactivo {
   /** Se llama con el costo real de cada respuesta del cliente (se suma al gasto de la corrida). */
   readonly alCosto?: (usd: number) => void;
   readonly baseUrl?: string;
+  /** Silencio del agente que se espera antes de contestar (por omision 1500 ms; 0 en pruebas). */
+  readonly quietudMs?: number;
 }
 
 export function crearClienteReactivoVoz(opts: OpcionesClienteReactivo): ClienteReactivo {
@@ -56,6 +58,8 @@ export function crearClienteReactivoVoz(opts: OpcionesClienteReactivo): ClienteR
     ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}),
   });
   return {
+    // Gemini Live entrega la transcripcion del agente por pedazos y algunos llegan despues de su fin de turno.
+    quietudMs: opts.quietudMs ?? 1500,
     async decir({ planeado, guionCliente, transcripcion }) {
       const conversacion = conversacionOida(transcripcion);
       const turno = planeado === null ? "No queda frase planeada: diga lo que falte de su guion o responda al agente; si no falta nada, " + FIN_CLIENTE + "." : `Frase PLANEADA para este turno: ${planeado}`;
@@ -65,6 +69,7 @@ export function crearClienteReactivoVoz(opts: OpcionesClienteReactivo): ClienteR
         maxOutputTokens: 200,
       });
       opts.alCosto?.(r.costUsd);
+      if (process.env.VOZ_EVALS_TRAZA_CLIENTE === "1") console.error(`[cliente-reactivo] planeado=${JSON.stringify(planeado)} -> ${JSON.stringify(r.text)}`);
       const texto = r.text.replace(/^["«]|["»]$/g, "").trim();
       if (!texto || texto.includes(FIN_CLIENTE)) return planeado;
       return texto;

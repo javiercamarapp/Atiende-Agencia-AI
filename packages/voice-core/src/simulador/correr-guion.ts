@@ -59,6 +59,25 @@ export interface ClienteReactivo {
   }): Promise<string | null>;
   /** Turnos extra como maximo despues del guion (por omision 4). */
   readonly turnosExtraMax?: number;
+  /** Con un proveedor real la transcripcion del agente puede llegar despues de su fin de turno: antes de contestar se espera hasta que pasen
+   *  estos ms sin texto nuevo del agente (por omision 0 = no espera; tope 10 s). */
+  readonly quietudMs?: number;
+}
+
+/** Espera a que `leer()` no cambie durante `quietudMs` (tope `maxMs`). */
+async function esperarQuietud(leer: () => number, quietudMs: number, maxMs = 10_000): Promise<void> {
+  if (quietudMs <= 0) return;
+  const inicio = Date.now();
+  let visto = leer();
+  let desde = Date.now();
+  while (Date.now() - inicio < maxMs) {
+    await new Promise<void>((r) => setTimeout(r, Math.min(250, quietudMs)));
+    const ahora = leer();
+    if (ahora !== visto) {
+      visto = ahora;
+      desde = Date.now();
+    } else if (Date.now() - desde >= quietudMs) return;
+  }
 }
 
 export interface OpcionesCorrida<R extends string, E extends object, M extends MemoriaObservable> {
@@ -155,6 +174,7 @@ export async function correrGuionConAdaptador<R extends string, E extends object
         case "voz": {
           if (t.interrumpe) await ctrl.usuarioHabla();
           // Un turno que interrumpe se dice tal cual: prueba el barge-in, no la conversacion.
+          if (reactivo && !t.interrumpe) await esperarQuietud(() => ctrl.transcripcion.length, reactivo.quietudMs ?? 0);
           const dicho = reactivo && !t.interrumpe ? await reactivo.decir({ guionId: guion.id, planeado: t.cliente, guionCliente, transcripcion: ctrl.transcripcion }) : t.cliente;
           if (dicho === null) break;
           await ctrl.usuarioDijo(dicho);
@@ -196,6 +216,7 @@ export async function correrGuionConAdaptador<R extends string, E extends object
   await sincronizar();
   if (iniciada && reactivo) {
     for (let extra = 0; extra < (reactivo.turnosExtraMax ?? 4) && ctrl.maquina.estadoActual !== "cerrada"; extra++) {
+      await esperarQuietud(() => ctrl.transcripcion.length, reactivo.quietudMs ?? 0);
       const dicho = await reactivo.decir({ guionId: guion.id, planeado: null, guionCliente, transcripcion: ctrl.transcripcion });
       if (dicho === null) break;
       await ctrl.usuarioDijo(dicho);
