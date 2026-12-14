@@ -2,6 +2,7 @@
 
 Fuente de verdad: `vercel.json::crons` (hoy **13** crons). Todos son rutas `GET|POST /internal/...` que
 Vercel invoca por GET con `Authorization: Bearer $CRON_SECRET` (mismo valor que `INTERNAL_SECRET`).
+Si cambias `vercel.json`, el merge a `main` despliega los crons nuevos: dilo en el PR.
 
 ## Reglas
 
@@ -9,16 +10,16 @@ Vercel invoca por GET con `Authorization: Bearer $CRON_SECRET` (mismo valor que 
   Pro permite hasta 40 crons por proyecto (el test `apps/api/tests/vercel-crons-contrato.spec.ts` falla si se pasa de 40)
   y 1 minuto como piso de frecuencia. Verifica el plan y los límites vigentes en el dashboard de Vercel; este repo no puede consultarlos.
 - Los horarios de Vercel son **UTC**. Los diarios están escalonados; "0 8" UTC = 02:00 CDMX.
-- Cada cron: rechaza con 401 sin secreto, corre dentro de `withHeartbeat` (latido en `/superadmin/salud` + kill switch) y
+- Cada cron: rechaza con 401 sin secreto, corre dentro de `withHeartbeat` (latido en superadmin → Operación → Salud + kill switch) y
   está en `SWITCHABLE_CRONS` (`apps/api/src/platform-switches.ts`). La cadencia esperada del panel se deriva de `vercel.json`.
 - Solapamiento: Vercel puede reintentar o solapar corridas. Las rutas son idempotentes (SQL que solo toca filas pendientes,
   `dedupe_key` en el outbox, marcas `*_sent_at`, o lease por comanda). Un cron que lanza deja latido `error`
   y alerta al superadmin; una unidad que falla no revierte a las demás (transacción por unidad).
 - Drenador de correo (`/internal/restaurantes/email-dispatch`): cada 15 minutos. Reclama el lote con `claim_email_outbox_batch`
   (`for update skip locked`, `attempts < 5`) y envía con `Idempotency-Key` por job, así que un solapamiento o reintento no duplica correos.
-- Kill switch: superadmin → Interruptores → cron `<path>` (o global `crons`). Pausado responde 200 `{"skipped":"kill_switch"}`.
+- Kill switch: superadmin → Operación → Interruptores → cron `<path>` (o global `crons`). Pausado responde 200 `{"skipped":"kill_switch"}`.
 - Verificar a mano: `curl -H "Authorization: Bearer $CRON_SECRET" https://<dominio><path>`; o `vercel crons run <path>`.
-  Revisa el latido en `/superadmin/salud/crons`. **No lo hagas contra producción con WhatsApp/correo reales sin querer enviar mensajes.**
+  Revisa el latido en superadmin → Operación → Salud. **No lo hagas contra producción con WhatsApp/correo reales sin querer enviar mensajes.**
 
 ## Tabla de crons
 
@@ -26,9 +27,9 @@ Vercel invoca por GET con `Authorization: Bearer $CRON_SECRET` (mismo valor que 
 |---|---|---|
 | `/internal/restaurantes/email-dispatch` | `*/15 * * * *` | Drena el outbox de correo |
 | `/internal/whatsapp/dispatch` | `*/5 * * * *` | Drena el outbox de WhatsApp (503 sin `WHATSAPP_ACCESS_TOKEN`) |
-| `/internal/superadmin/resumen-diario` | `0 15 * * *` | Resumen diario al superadmin |
-| `/internal/superadmin/mantenimiento` | `5 15 * * *` | Mantenimiento de plataforma |
-| `/internal/superadmin/alertas-cfo` | `15 15 * * *` | Alertas del CFO |
+| `/internal/superadmin/resumen-diario` | `0 15 * * *` | Resumen diario de plataforma al superadmin; también emite `superadmin.salud.cron_sin_latido` si un cron frecuente nunca dejó latido |
+| `/internal/superadmin/mantenimiento` | `5 15 * * *` | Automatizaciones seguras de plataforma, solo sesión de sistema e idempotentes: devuelve a `pending` las filas de outbox colgadas más de 30 min. Nunca envía nada por sí mismo |
+| `/internal/superadmin/alertas-cfo` | `15 15 * * *` | Foto mensual de ingreso y reglas proactivas de plataforma (margen bajo el umbral, voz sobre el tope del plan, cobranza vencida, cuenta en riesgo) enviadas por los canales de alertas. Nunca cambia un plan ni cobra |
 | `/internal/restaurantes/promover-programados` | `*/5 * * * *` | Promueve a `pending` los pedidos programados dentro de su anticipación. En el mismo tick, cada paso en su propia sesión de sistema: alertas de entrega tardía y de programado por vencer; autopiloto (escala aprobaciones sin respuesta sin aprobarlas, pasa `entregado` a `completado` y `listo_para_recoger` a `no_recogido` por tiempo, acepta `pending` con comanda capturada si la sucursal lo activó, avanza estados desde el POS, devuelve al agente los handoffs sin respuesta y repone los «agotado hasta mañana» al cambiar el día de negocio); avisos `sin_aceptar` (15 min) y `estancado` (6 h); alertas de voz; agregados por validar (aviso a los 10 min, cierre como `vencido` a los 20 min, nunca los acepta solos). La consulta al POS corre fuera de la transacción con tope de 3 s por consulta y 12 s por paso; un error en un paso deja el latido en `parcial`. Con tick de 5 min, el aviso de agregados sale entre el minuto 10 y el 15 |
 | `/internal/restaurantes/softrestaurant-dispatch` | `*/5 * * * *` | Drena el outbox de comandas a SoftRestaurant (503 sin adaptador real). Antes barre las comandas en `captura_manual` que pasaron el umbral de su sucursal (5 min por omisión) y emite `restaurantes.comanda.captura_manual_vencida` |
 | `/internal/restaurantes/voz-huerfanas` | `*/30 * * * *` | Cierra como `abandonado` las llamadas de voz abiertas hace más de 2 h (el worker murió antes de `/cerrar`) |
@@ -38,7 +39,7 @@ Vercel invoca por GET con `Authorization: Bearer $CRON_SECRET` (mismo valor que 
 | `/internal/restaurantes/repartidor-licencias` | `35 13 * * *` | Avisa a owner/admin las licencias de repartidor vencidas o a menos de 30 días (dedupe mensual por repartidor). Una transacción por repartidor |
 | `/internal/plataforma/prueba-avisos` | `0 14 * * *` | Avisos de fin de prueba a 7/3/1 días (campana + correo), cada aviso exactamente una vez, con el día contado en la zona de cada negocio |
 
-Todos tienen latido en el panel de salud (`/superadmin/salud/crons`), el interruptor global `crons` y el interruptor por path (`SWITCHABLE_CRONS`; el test de contrato exige que cada cron de `vercel.json` esté ahí).
+Todos tienen latido en el panel de salud (superadmin → Operación → Salud), el interruptor global `crons` y el interruptor por path (`SWITCHABLE_CRONS`; el test de contrato exige que cada cron de `vercel.json` esté ahí).
 
 Contra una base sin la migración correspondiente, cada ruta responde «no disponible» (`disponible:false`, `not_available` o `omitida: migracion_pendiente`) sin 500 y sin tocar datos.
 
@@ -52,10 +53,10 @@ Cuatro señales, de la más barata a la más detallada. Ninguna corre un cron ni
    - `atrasados`: algún latido lleva más de 3 veces la cadencia de su cron sin renovarse;
    - `sin_medir`: no se pudo leer la tabla de latidos (migración sin aplicar, error o más de 2 s de espera). Nunca se reporta `ok` por no poder medir.
    El código HTTP no cambia (200 si la base responde): un cron sin latido no tumba el smoke del deploy.
-   Un cron que corre pero termina en error **no** vuelve `crons` a `atrasados`: eso lo cubren `/superadmin/salud/crons` y la alerta `superadmin.cron.fallo`.
+   Un cron que corre pero termina en error **no** vuelve `crons` a `atrasados`: eso lo cubren el panel de salud y la alerta `superadmin.cron.fallo`.
 2. **Sondeo externo (`.github/workflows/prod-health.yml`, cada 15 min).** `scripts/health-check/check.ts` falla si `crons` no es `ok` en **dos sondeos seguidos** y el job queda en rojo. Con `PROD_HEALTH_OPEN_ISSUE=true` abre o comenta un issue "Salud de produccion". Sin la variable de repo `PROD_BASE_URL` no sondea y deja un `::warning::` visible.
 3. **Alerta en la campana de superadmin.** El cron diario de resumen emite `superadmin.salud.cron_sin_latido` (una por día) si algún cron de cadencia de 15 min o menos no tiene ningún latido.
-4. **Panel `/superadmin/salud/crons`:** estado, último latido y error de cada cron, con el kill switch.
+4. **Panel superadmin → Operación → Salud:** estado, último latido y error de cada cron; el kill switch está en la pestaña Interruptores.
 
 ## No agendados a propósito
 

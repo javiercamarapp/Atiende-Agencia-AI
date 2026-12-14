@@ -13,7 +13,7 @@ Contrato de API: `apps/api/src/routes/verticals/restaurantes/ajustes-agente.ts`.
 | Sonido de fondo de restaurante | Ambiente sintetizado con tres presets (`cocina-taqueria`, `sala-tranquila`, `calle-ocupada`), apagado por omisión, volumen 0 a 20 % (pico), baja bajo la voz | Llamadas reales: el worker lo mezcla en la salida (`MezcladorSalida`; sin probar contra LiveKit real). **No suena en la vista previa del panel** (la pantalla dice «No disponible aún») |
 | Tecleo al anotar | Clics de teclado/POS sintetizados mientras una herramienta está en vuelo (cotizar, confirmar, crear pedido, buscar cliente); se corta si el cliente habla; apagado por omisión, volumen 0 a 25 % | Igual que el fondo (migración 087) |
 | Naturalidad en español de México | Anexa al final de la instrucción el bloque de acento/léxico mexicano y de naturalidad (`BLOQUE_NATURALIDAD`) | Llamadas reales (llegan con el contexto de la llamada) y vista previa (migración 087) |
-| Preset «restaurante humano» | Rellena ritmo, estilo, temperatura, ambiente, tecleo y naturalidad (no guarda solo ni cambia la voz); ver `docs/VOZ-RESTAURANTE-HUMANO.md` | Ahora |
+| Preset «restaurante humano» | Rellena ritmo, estilo, temperatura, ambiente, tecleo y naturalidad (no guarda solo ni cambia la voz) | Ahora |
 | Voz y saludo por sucursal | Catálogo de 30 voces con muestra y frase de saludo (config de voz existente) | Ya |
 | Conocimiento automático | Documentos generados **al momento** de los datos (ver abajo) | Vista previa de voz ya; llamadas reales con el servicio de llamadas |
 | Clonación de voz | **No se construye**: Gemini no clona | Estado honesto "No disponible con el proveedor actual" |
@@ -26,12 +26,12 @@ de proveedores de EE.UU. (`routingForModel`) y comparten circuit breaker con el 
 interruptor de plataforma, el tope diario/mensual y el registro de uso siguen siendo los del rol. El reintento tras un fallo real de `crear_pedido` (rol escalado)
 no usa el modelo elegido.
 
-**Lista (6-nov-2026, modelos por actividad)**: solo modelos baratos con endpoint de retención cero (ZDR) en proveedores de EE.UU.: GPT-6 Luna (predeterminado),
+**Lista (modelos por actividad)**: solo modelos baratos con endpoint de retención cero (ZDR) en proveedores de EE.UU.: GPT-6 Luna (predeterminado),
 Claude Haiku 5.5, DeepSeek V4.1 Flash y Gemini 3.5 Flash-Lite. Salieron Claude Sonnet 5.5 (premium), Gemini 2.5 Flash-Lite y Muse Spark 1.3 (sin endpoint ZDR) y
 Gemini 3.8 Flash (gama media). Para la cascada de voz solo se ofrecen las filas con `vozZdr` (endpoint ZDR en Vertex/Bedrock/Azure, los proveedores del
 worker de voz): Luna, Haiku 5.5 y Gemini 3.5 Flash-Lite; DeepSeek V4.1 Flash queda solo para WhatsApp. La base acota los mismos ids con un CHECK por columna (migración 104). Antes, la 104 respalda las filas con un modelo retirado en
-`restaurantes.respaldo_104_modelos_agente` (privada) y luego: en WhatsApp las regresa a null (= Luna -> Haiku 5.5, decisión del dueño); en la cascada de voz las pasa a
-Gemini 3.5 Flash-Lite (el rápido decidido por el dueño), porque null en voz sería Gemini 3.8 Flash. Rollback manual:
+`restaurantes.respaldo_104_modelos_agente` (privada) y luego: en WhatsApp las regresa a null (= Luna -> Haiku 5.5, la ruta fija de WhatsApp); en la cascada de voz las pasa a
+Gemini 3.5 Flash-Lite (el escalón rápido de la cascada), porque null en voz sería Gemini 3.8 Flash. Rollback manual:
 `scripts/rollback/migraciones/104_modelos_agente_zdr_baratos.down.sql`. Cambiar la lista exige una migración nueva en el mismo PR. El respaldo por tope de tiempo es Luna <-> Haiku 5.5.
 
 **Temperatura**: `aceptaTemperatura` sale de `supported_parameters` de los endpoints ZDR permitidos de OpenRouter (leído el 2026-11-06): DeepSeek V4.1 Flash la
@@ -48,7 +48,7 @@ cercana** (con alerta cuando las dos más cercanas quedan a menos de 1 km de dif
 **no se guardan copias**: cada lectura sale de los datos vigentes, así que se "re-sincroniza" sola (la huella cambia cuando cambia un dato). El precio que se cobra sigue saliendo
 de `cotizar_pedido`.
 
-- **Ventas** y **personal** no se generan: el agente que atiende al cliente no necesita cifras de ventas (el Copiloto las responde con datos en vivo) y el personal es información
+- **Ventas** y **personal** no se generan: el agente que atiende al cliente no necesita cifras de ventas (el chat de datos del panel las responde en vivo) y el personal es información
   de personas. La pantalla lo dice con su razón.
 - Tope de 6,000 caracteres en la instrucción de voz, en orden de prioridad; un documento que no cabe **entero** se omite (nunca a medias) y el agente lo consulta en vivo con sus herramientas.
 - WhatsApp **no** recibe los documentos: ya consulta el menú y las sucursales en vivo con herramientas y el prompt de cada mensaje pagaría esos tokens en todos los turnos.

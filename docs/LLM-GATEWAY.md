@@ -1,6 +1,6 @@
 # Gateway LLM: OpenRouter como proveedor primario
 
-Decisión de Javier (1-oct-2026): **OpenRouter es el proveedor ÚNICO por defecto de modelos**. Una sola
+**OpenRouter es el proveedor ÚNICO por defecto de modelos**. Una sola
 llave (`OPENROUTER_API_KEY`), API compatible con OpenAI, modelos intercambiables por configuración y
 fallback entre laboratorios.
 
@@ -41,21 +41,18 @@ modelo sin ZDR o premium.
 
 | Actividad (roles) | Escalera (en orden) | Por qué |
 |---|---|---|
-| Agente de WhatsApp (`*:whatsapp_agent`) y escalado (`*:whatsapp_agent_escalated`) | `openai/gpt-6-luna` (`low`) -> `anthropic/claude-haiku-5.5` | Decisión del dueño (6-nov-2026). |
-| Pregúntale a tus datos (`*:data_chat`, 6 verticales) | `openai/gpt-6-luna` (`low`) -> `google/gemini-3.5-flash-lite` -> `anthropic/claude-haiku-5.5` | Bake-off del arnés del Copiloto (30 preguntas): Luna 76.7 % a US$0.00019/pregunta; Gemini 3.5 Flash-Lite 83.3 %, p95 2.4 s. |
+| Agente de WhatsApp (`*:whatsapp_agent`) y escalado (`*:whatsapp_agent_escalated`) | `openai/gpt-6-luna` (`low`) -> `anthropic/claude-haiku-5.5` | Elección por precio y calidad de conversación. |
+| Pregúntale a tus datos (`restaurantes:data_chat`) | `openai/gpt-6-luna` (`low`) -> `google/gemini-3.5-flash-lite` -> `anthropic/claude-haiku-5.5` | Bake-off del arnés del chat de datos (30 preguntas): Luna 76.7 % a US$0.00019/pregunta; Gemini 3.5 Flash-Lite 83.3 %, p95 2.4 s. |
 | Reintento por guardia de cifras (`*:data_chat_retry`) | `google/gemini-3.5-flash-lite` -> `anthropic/claude-haiku-5.5` | Otro modelo que el primario; DeepSeek V4 Pro salió el peor (62.1 %, 7 cifras inventadas). |
-| Copiloto de superadmin/CFO (`superadmin:copiloto`) | `openai/gpt-6-luna` (`low`) -> `google/gemini-3.5-flash-lite` -> `anthropic/claude-haiku-5.5` (piso 3000) | Antes Sonnet 5.5 -> DeepSeek V4 Pro (premium y el peor en cifras). Mismo motor que el chat de datos. |
 | Reportes, análisis (`reportes:analisis_*`) | `openai/gpt-6-luna` (`high` en financiero) -> `google/gemini-3.5-flash-lite` | Sin eval propio; se quitan Sonnet y DeepSeek V4 Pro. |
-| Reportes, redacción (`reportes:redaccion_*`) y resumen diario (`plataforma:resumen_diario`) | `google/gemini-3.8-flash` (`low`) -> `openai/gpt-6-luna` | Sin cambio (Gemini 3.8 Flash tiene ZDR en Vertex). Su precio se duplica el 1-ene-2027: reevaluar. |
+| Reportes, redacción (`reportes:redaccion_*`) y resumen diario (`plataforma:resumen_diario`) | `google/gemini-3.8-flash` (`low`) -> `openai/gpt-6-luna` | Sin cambio (Gemini 3.8 Flash tiene ZDR en Vertex). Revisar si cambia su precio. |
 | Tareas cortas (`plataforma:enrutador_turno`, `compuerta_escalamiento`, `titulos_resumenes`, `compactacion_historial`) | `openai/gpt-6-luna` (`low`) -> `google/gemini-3.5-flash-lite` | Salidas de 8 a 160 tokens; DeepSeek V4.1 Flash tuvo p95 de 9 s. |
 | Notas de voz (`restaurantes:transcripcion`) | `google/gemini-3.1-flash-lite` -> `google/gemini-3.5-flash-lite` | Bake-off con 10 notas sintéticas: WER 7.1 % y 10.0 %, ~US$0.00017 por nota. Gemini 2.5 Flash-Lite no tiene endpoint ZDR. |
-| Extracción de bases de licitación (`licitaciones:requirement_extractor`) | `openai/gpt-6-luna` (`low`) -> `deepseek/deepseek-v4.1-flash` | Texto extraído por página; contexto de 1M en ambos. |
-| Menú de restaurante en PDF o foto (`restaurantes:extraccion_menu`, alta autoservicio) | `google/gemini-3.5-flash-lite` -> `google/gemini-3.8-flash` (`low`), piso 12000 | Sin eval propio (decisión «precio»): los modelos baratos con ZDR que aceptan imagen y PDF (`MODELOS_CON_IMAGEN_PDF`). Salida json_schema; el dueño revisa el borrador antes de guardar. |
-| Borradores (`licitaciones:junta_question_agent`, `licitaciones:proposal_draft_agent`, `rentas:mensajeria_agent`) y conciliación (`despachos:conciliacion_llm_agent`) | `openai/gpt-6-luna` (`low`) -> `anthropic/claude-haiku-5.5` | Sin eval propio; mismo par que WhatsApp. |
+| Menú de restaurante en PDF o foto (`restaurantes:extraccion_menu`, alta autoservicio) | `google/gemini-3.5-flash-lite` -> `google/gemini-3.8-flash` (`low`), piso 12000 | Sin eval propio (elegido por precio): los modelos baratos con ZDR que aceptan imagen y PDF (`MODELOS_CON_IMAGEN_PDF`). Salida json_schema; el dueño revisa el borrador antes de guardar. |
 | Demo pública (`plataforma:demo_publica`) | `openai/gpt-6-luna` (`low`) -> `anthropic/claude-haiku-5.5` | |
 | Rol sin actividad (no debería existir) | `openai/gpt-6-luna` -> `google/gemini-3.5-flash-lite` -> `anthropic/claude-haiku-5.5` | |
 
-Fuera del gateway (no cambian en este PR): la voz (cascada del `voice-worker`: decisión del dueño, Gemini 3.5 Flash-Lite rápido y Luna
+Fuera del gateway: la voz (cascada del `voice-worker`: Gemini 3.5 Flash-Lite rápido y Luna
 preciso) y la transcripción/síntesis de la cascada v1. La cascada v1 todavía no manda `provider.zdr`.
 
 Parámetros por modelo en los defaults:
@@ -70,7 +67,7 @@ Parámetros por modelo en los defaults:
 
 ## Política de proveedores (allowlist) y laboratorios chinos
 
-Decisión de Javier (1-oct-2026, "sí acepta DeepSeek y Qwen"): la política ya **no es una lista negra de autores**
+Se aceptan modelos de cualquier laboratorio (incluidos DeepSeek y Qwen): la política **no es una lista negra de autores**
 sino una **lista blanca de proveedores** (`ALLOWED_PROVIDER_HOSTS` en `llm-models.ts`): un modelo de cualquier
 laboratorio entra a producción solo si TODOS sus proveedores son servidores en EE.UU. de esa lista (OpenAI,
 Azure, Google AI Studio/Vertex, Anthropic, Amazon Bedrock, Meta, DeepInfra, Together, Fireworks, Baseten,
@@ -103,17 +100,17 @@ Parasail, CoreWeave, Groq).
   con ZDR para `qwen/qwen3.7-flash`, basta cambiar su fila de `VERIFIED_MODEL_HOSTS` y poner el modelo primero
   en esas rutas (o hacerlo por `LLM_MODELS_JSON` tras actualizar la tabla).
 
-## Presupuesto del Copiloto y roles auxiliares (CHAT-07, MOD-12)
+## Presupuesto del chat de datos y roles auxiliares
 
 **Tope diario de turnos por rol.** Un turno es una llamada al gateway. `core.consume_llm_role_turn` cuenta por organización, rol y día de forma
-atómica (el turno N+1 se rechaza sin consumir). Defaults en `apps/api/src/production/llm-role-limits.ts` (Copiloto 400 llamadas/día, su reintento
+atómica (el turno N+1 se rechaza sin consumir). Defaults en `apps/api/src/production/llm-role-limits.ts` (chat de datos 400 llamadas/día, su reintento
 100, reportes 40 por rol, enrutador 600, compuerta 300, títulos 300, compactación 150); los agentes de WhatsApp no tienen tope diario. El superadmin
 puede dar un tope propio por organización y rol en Gasto de API (`PUT /superadmin/gasto-api/organizaciones/:id/topes-rol`, con step-up). Al agotarse, el
-Copiloto responde en modo sin IA (consultas directas). Un fallo de infraestructura al contar es *fail-open*: el tope mensual (fail-closed) sigue protegiendo el dinero.
+chat de datos responde en modo sin IA (consultas directas). Un fallo de infraestructura al contar es *fail-open*: el tope mensual (fail-closed) sigue protegiendo el dinero.
 
-**Subtope del Copiloto.** Los roles `*:data_chat` y `*:data_chat_retry` no pasan del 30 % del tope mensual de su organización
+**Subtope del chat de datos.** Los roles `*:data_chat` y `*:data_chat_retry` no pasan del 30 % del tope mensual de su organización
 (`core.copiloto_subtope_pct()`), reservado antes de gastar bajo el mismo candado que los topes de organización y plataforma
-(`reserve_llm_monthly_budget` de 4 argumentos). Agotado el subtope, el Copiloto cae a modo sin IA; el resto del tope sigue disponible para los demás roles.
+(`reserve_llm_monthly_budget` de 4 argumentos). Agotado el subtope, el chat de datos cae a modo sin IA; el resto del tope sigue disponible para los demás roles.
 
 **Costo por turno.** El motor escribe una fila de resumen del turno en `core.data_chat_query_log` con `costo_micro_usd` (suma exacta de lo que reportó
 el proveedor), `modelo`, `rol` y `route` (`llm`, `escalado`, `sin_ia`). El reporte de Gasto API por organización/rol/mes sale de `core.llm_usage_daily`
@@ -151,8 +148,7 @@ registra modelos elegibles que no entran a la escalera por defecto. Hoy lo usa e
         { "model": "google/gemini-3.8-flash", "reasoningEffort": "low", "temperature": "omit" }
       ],
       "routing": { "zdr": true, "only": ["openai", "azure"] }
-    },
-    "superadmin:copiloto": { "models": [{ "model": "anthropic/claude-sonnet-5.5", "reasoningEffort": "high" }] }
+    }
   }
 }
 ```
@@ -175,7 +171,7 @@ Otras variables: `OPENROUTER_ZDR` ya no cambia nada (ZDR obligatorio en todas la
 
 - Todas las peticiones llevan `provider.data_collection: "deny"` (solo proveedores que no retienen ni
   entrenan con el contenido) y `require_parameters: true`.
-- **ZDR (Zero Data Retention) OBLIGATORIO en el gateway de texto, falla cerrada (6-nov-2026)**: todas sus superficies tocan datos de clientes u
+- **ZDR (Zero Data Retention) OBLIGATORIO en el gateway de texto, falla cerrada**: todas sus superficies tocan datos de clientes u
   organizaciones, así que **todo** escalón del gateway sale con `provider.zdr: true` y `only` = los proveedores de EE.UU. que hoy sirven el
   endpoint ZDR del modelo (`VERIFIED_MODEL_HOSTS`, verificado en `https://openrouter.ai/api/v1/endpoints/zdr`). Ya no depende de
   `OPENROUTER_ZDR` ni se puede apagar con `LLM_MODELS_JSON` (`routing.zdr: false` se rechaza). Un modelo fuera del registro, sin
@@ -183,8 +179,8 @@ Otras variables: `OPENROUTER_ZDR` ya no cambia nada (ZDR obligatorio en todas la
   `PRECIO_MAXIMO_USD_POR_M`) se rechaza al validar. Si OpenRouter no encuentra endpoint ZDR en el momento, responde 404, el escalón
   falla y entra el respaldo; nunca se relaja la política. Sin `OPENROUTER_API_KEY` no hay escalera (el proveedor directo de OpenAI
   no garantiza ZDR): modo sin IA. **Fuera de alcance: la voz** (`apps/voice-worker`, cascadas v1 y v2, STT/TTS de la cascada OpenRouter) no
-  pasa por el gateway y todavía no manda `provider.zdr`; va en su propio cambio.
-- **`LLM_MODELS_JSON` tiene dos candados**: una actividad decidida por el dueño (WhatsApp) no toma rutas de la variable (ni clave exacta, ni
+  pasa por el gateway y todavía no manda `provider.zdr`.
+- **`LLM_MODELS_JSON` tiene dos candados**: una actividad con ruta fija (WhatsApp, `decision: "dueno"` en el código) no toma rutas de la variable (ni clave exacta, ni
   `*:whatsapp_agent`, ni el comodín `*`), y la transcripción solo toma una ruta cuyos modelos acepten audio (`MODELOS_CON_AUDIO`).
 - Los mensajes que viajan ya pasan por la redacción de PII del motor del data-chat.
 - La llave solo viaja en la cabecera `Authorization`; los errores recortan el cuerpo de respuesta y nunca
@@ -219,7 +215,7 @@ del rol apagado), `runDataChatTurn` responde con `noAi: { reason, options }` (`p
 catálogo de consultas deterministas (nombre y descripción). Nunca incluye cifras. El kill switch por rol sigue
 siendo `core.platform_switch` (`agente:<rol>`).
 
-Los clientes web (restaurantes, hoteles/rentas y la conexión genérica de despachos/licitaciones/citas) muestran
+El cliente web de restaurantes muestra
 `options` como botones. Cada botón llama al MISMO endpoint del chat con `{ "tool": "<nombre>" }` en lugar de
 `{ "question": ... }` (no ambos): el motor ejecuta esa herramienta del catálogo sin llamar al modelo, con su periodo
 por defecto (`ultimos_30_dias` o el primero disponible; el periodo resuelto aparece siempre en la fuente), con el
@@ -230,9 +226,8 @@ obligatorios que no sean de periodo responde `clarify`. Un nombre que no está e
 ## Reintento por guardia de cifras
 
 La narrativa del modelo solo se muestra si todas sus cifras existen en los resultados de las consultas. Si no, el
-motor hace UN reintento con el rol `<vertical>:data_chat_retry` (por defecto DeepSeek V4 Pro, EE.UU., luego Luna
-`high`) y, si tampoco pasa la guardia o el reintento falla, muestra el resumen determinista. El interruptor de
-plataforma del rol base (`agente:<vertical>:data_chat`) también detiene el rol de reintento.
+motor hace UN reintento con el rol `restaurantes:data_chat_retry` (escalera de la tabla de arriba) y, si tampoco pasa la guardia o el reintento falla, muestra el resumen determinista. El interruptor de
+plataforma del rol base (`agente:restaurantes:data_chat`) también detiene el rol de reintento.
 
 ## Salida estructurada y streaming
 
@@ -248,22 +243,20 @@ Precios de lista usados como respaldo y para reservar (USD por millón de tokens
 catálogo de OpenRouter 2026-10-01/02): GPT-6 Luna 0.10 / 0.50; Gemini 2.5 Flash-Lite 0.10 / 0.40; Gemini 3.5
 Flash-Lite 0.30 / 2.50; Gemini 3.8 Flash 0.75 / 3.75; Claude Sonnet 5.5 2 / 10; GPT-6 Sol 1 / 5; Muse Spark 1.3
 1.25 / 4.25; DeepSeek V4.1 Flash 0.60 / 2.40, DeepSeek V4 Pro 1.91 / 3.83 y Qwen3-235B 0.25 / 1 (estos tres con el
-precio MÁS CARO de sus proveedores de EE.UU., para no sub-reservar). La investigación
-(`investigacion-modelos-copiloto`) estima ~10 centavos MXN por conversación de data-chat con Luna `low`
-(estimación sin medir; se reemplaza con lo medido en evals). El costo **registrado** es el real de OpenRouter.
+precio MÁS CARO de sus proveedores de EE.UU., para no sub-reservar). Una estimación sin medir da ~10 centavos MXN por conversación del chat de datos con Luna `low`;
+se reemplaza con lo medido en evals. El costo **registrado** es el real de OpenRouter.
 
 `tokens_cached` y `tokens_reasoning` se guardan en `core.llm_usage_daily` (migración `0040`, espejo
 `20240101000260`; `core.record_llm_usage` pasa a 12 parámetros con `default 0`). Contra una base sin migrar,
 `recordUsage` cae a la función de 10 argumentos dentro de un SAVEPOINT (SQLSTATE 42883). La misma migración amplía
-el CHECK de `vertical` con `superadmin`, `plataforma` y `reportes` (roles `superadmin:copiloto`, `plataforma:*` y
-`reportes:*`).
+el CHECK de `vertical` con `superadmin`, `plataforma` y `reportes` (roles de plataforma y `reportes:*`).
 
 ## Evals en modo real
 
 El arnés de PM (`packages/domain-restaurantes/src/evals/agente-pm/real.ts`) usa el mismo `OpenRouterProvider`:
 
 ```
-PM_EVALS_REAL=1 OPENROUTER_API_KEY="$(cat ~/.atiende-secrets/OPENROUTER_API_KEY.txt)" \
+PM_EVALS_REAL=1 OPENROUTER_API_KEY="$(cat <archivo local con la llave, permisos 600>)" \
 PM_EVALS_MODEL=openai/gpt-6-luna PM_EVALS_MAX_USD=2 PM_EVALS_K=1 \
 npm run evals:pm:real -w @atiende/domain-restaurantes
 ```
@@ -274,9 +267,8 @@ modelo (`PM_EVALS_MODEL`), opcionalmente `PM_EVALS_REASONING` y `PM_EVALS_TEMPER
 ## Credenciales
 
 - `OPENROUTER_API_KEY`: variable sensible de producción en Vercel. Para evals locales,
-  `~/.atiende-secrets/OPENROUTER_API_KEY.txt` (permisos 600). **Nunca** se imprime ni se commitea.
-- Pendiente de Javier: límite de gasto mensual y política de datos (sin entrenamiento/retención, ZDR) en el
-  panel de OpenRouter, y rotar la llave que se compartió por chat.
+  un archivo fuera del repo con permisos 600. **Nunca** se imprime ni se commitea.
+- Configura en el panel de OpenRouter un límite de gasto mensual y la política de datos (sin entrenamiento ni retención, ZDR).
 - Los tests usan un servidor HTTP falso en loopback y llaves generadas en tiempo de ejecución: ninguna prueba
   toca la red real ni la llave.
 

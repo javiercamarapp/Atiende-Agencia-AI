@@ -1,44 +1,42 @@
 # Voz de Los Taquitos de PM (restaurantes): LiveKit + Gemini Live
 
-Decisión de Javier (1-oct-2026): la voz de PM corre con **Gemini 3.8 Live** sobre telefonía **LiveKit SIP + Twilio**. La
-escalera de degradación es **Gemini 3.8 Live -> gpt-live-1 -> persona / buzón con callback**. Este documento es solo de restaurantes
-(hoteles y citas tienen su propio agente sobre `packages/voice-core`).
+La voz de PM corre con **Gemini 3.8 Live** sobre telefonía **LiveKit SIP + Twilio**. La
+escalera de degradación es **Gemini 3.8 Live -> persona / buzón con callback** (`gpt-live-1` salió de la escalera). El esqueleto de la
+llamada es compartido en `packages/voice-core`.
 
 > Honestidad primero: este runbook separa lo que **ya está en el repo y probado** de lo que **falta para recibir la primera llamada real**.
 >
-> **Para encender la voz, empieza por `docs/VOZ-ACTIVACION.md`** (checklist «pega aquí» con cada llave, el orden de activación, el guion del desvío, las 5 llamadas de prueba, cómo apagarlo y el tope
-> mensual). Este documento es la referencia de diseño.
+> Para desplegar el worker de telefonía, empieza por `apps/voice-worker/README.md`; las variables están en `docs/CREDENCIALES.md`.
+> Este documento es la referencia de diseño y el orden de activación (sección 6).
 
 ## 1. Qué hay y qué falta
 
 | Pieza | Estado | Dónde |
 |---|---|---|
-| Registro único de herramientas (WhatsApp y voz) con máquina de estados del pedido (cotizado -> confirmado -> creado) | Hecho (ya en main) | `packages/domain-restaurantes/src/agent-tools/` |
-| Token por llamada firmado (caller ID del SIP From, sucursal, callId), secretos por sucursal, bitácora | Hecho (ya en main) | `apps/api/src/voice-call-token.ts`, `.../restaurantes/voice-auth.ts` |
-| Núcleo de la llamada: máquina de estados con barge-in, silencio, ruido, DTMF, límites de duración/costo, reanudación, escalada | Hecho en este PR | `packages/voice-core/src/llamada/` (esqueleto compartido, extraido de restaurantes) |
-| Sesión de llamada con Gemini Live (WebSocket, herramientas, transcripciones, reanudación) | Hecho; protocolo corregido con la investigación del 4-oct (idioma por instrucción, sin `thinkingLevel`, VAD afinado, costo real por `usageMetadata`, adaptador de Vertex AI listo y sin activar); **sigue sin verificarse contra la API real** | `packages/voice-core/src/llamada/gemini-live-sesion.ts` |
-| Simulador local de llamadas + prueba ciega es-MX (21 guiones, 11 graders), en CI contra el proveedor falso | Hecho en este PR | `.../voz/simulador/`, `tests/voz-simulador-*.spec.ts` |
-| Corrida de la prueba ciega contra Gemini real (manual) | Hecho en este PR; **sin ejecutar (no hay `GEMINI_API_KEY` en este entorno)** | `npm run evals:voz:real -w @atiende/domain-restaurantes` |
-| Llamada de prueba desde el panel (orbe, token efímero, estado honesto) | Hecho en este PR; **sin probar en un navegador con credencial real** | `apps/web/src/verticals/restaurantes/voz/` |
-| Mensajes pregrabados | Textos listos; generador (`npm run voz:pregrabados`) y verificador (`-- --verificar`) probados con `fetch` falso; **los WAV no se han generado** (los genera Javier con su llave, una vez; viven en la imagen del worker, ignorados por git) | `.../voz/llamada/mensajes.ts`, `scripts/voz-pregrabados.ts` |
-| **Worker de telefonía** (proceso de larga vida que recibe el SIP de LiveKit, puentea el audio y conduce `ControladorLlamada`) | Hecho en este PR y probado de punta a punta **sin red** (telefonía falsa + proveedor guionado + la API real en proceso); el adaptador de LiveKit compila pero **no se probó contra un servidor real**; la imagen Docker se verificó replicando sus etapas con node (sin daemon). **Dónde corre: Fly.io `dfw`** (`apps/voice-worker/fly.toml`, `scripts/voz/desplegar-worker.sh`; sin cuenta, no se ha desplegado) | `apps/voice-worker` (README propio), ADR-PM-001 |
+| Registro único de herramientas (WhatsApp y voz) con máquina de estados del pedido (cotizado -> confirmado -> creado) | Hecho | `packages/domain-restaurantes/src/agent-tools/` |
+| Token por llamada firmado (caller ID del SIP From, sucursal, callId), secretos por sucursal, bitácora | Hecho | `apps/api/src/voice-call-token.ts`, `.../restaurantes/voice-auth.ts` |
+| Núcleo de la llamada: máquina de estados con barge-in, silencio, ruido, DTMF, límites de duración/costo, reanudación, escalada | Hecho | `packages/voice-core/src/llamada/` (esqueleto compartido, extraido de restaurantes) |
+| Sesión de llamada con Gemini Live (WebSocket, herramientas, transcripciones, reanudación) | Hecho; protocolo ajustado (idioma por instrucción, sin `thinkingLevel`, VAD afinado, costo real por `usageMetadata`, adaptador de Vertex AI listo y sin activar); **sigue sin verificarse contra la API real** | `packages/voice-core/src/llamada/gemini-live-sesion.ts` |
+| Simulador local de llamadas + prueba ciega es-MX (21 guiones, 11 graders), en CI contra el proveedor falso | Hecho | `.../voz/simulador/`, `tests/voz-simulador-*.spec.ts` |
+| Corrida de la prueba ciega contra Gemini real (manual) | Hecho; **sin ejecutar contra el proveedor real** | `npm run evals:voz:real -w @atiende/domain-restaurantes` |
+| Llamada de prueba desde el panel (orbe, token efímero, estado honesto) | Hecho; **sin probar en un navegador con credencial real** | `apps/web/src/verticals/restaurantes/voz/` |
+| Mensajes pregrabados | Textos listos; generador (`npm run voz:pregrabados`) y verificador (`-- --verificar`) probados con `fetch` falso; **los WAV no se han generado** (se generan una vez con la llave del proveedor; viven en la imagen del worker, ignorados por git) | `.../voz/llamada/mensajes.ts`, `scripts/voz-pregrabados.ts` |
+| **Worker de telefonía** (proceso de larga vida que recibe el SIP de LiveKit, puentea el audio y conduce `ControladorLlamada`) | Hecho y probado de punta a punta **sin red** (telefonía falsa + proveedor guionado + la API real en proceso); el adaptador de LiveKit compila pero **no se probó contra un servidor real**; la imagen Docker se verificó replicando sus etapas con node (sin daemon). **Dónde corre: Fly.io `dfw`** (`apps/voice-worker/fly.toml`, `scripts/voz/desplegar-worker.sh`; sin cuenta, no se ha desplegado) | `apps/voice-worker` (README propio), ADR-PM-001 |
 | Adaptador de gpt-live-1 | **NO existe**: solo el contrato (`VoiceAgentProvider.abrirLlamada`) y el `FakeVoiceProvider` | |
 | Tope mensual de gasto de voz | Lectura del gasto del mes: hecha (`restaurantes.voz_gasto_mes_micro_usd`, migración 067, suma `core.usage_cost_event` de categoría `voz`). Tope: de plataforma (`VOICE_TOPE_MENSUAL_USD`; sin valor = sin tope, con aviso informativo en `/salud`; para poner uno, un número en USD) con sobreescritura por organización en la tabla DNIS del worker (`topeMensualUsd`). **Sin tabla de topes por organización**: guardarlos en la base para editarlos desde el panel es el siguiente paso | `apps/voice-worker/src/config.ts` |
 
-Con el worker construido, el agente de voz atiende llamadas telefónicas **en cuanto Javier lo despliega y conecta Twilio/LiveKit** (pasos en `apps/voice-worker/README.md`);
+Con el worker construido, el agente de voz atiende llamadas telefónicas **en cuanto se despliega y se conecta Twilio/LiveKit** (pasos en `apps/voice-worker/README.md`);
 mientras tanto no atiende ninguna. Lo que sí se puede hacer hoy: configurar la voz y el comportamiento, hacer la llamada de prueba desde el panel, correr la prueba
 ciega y probar el worker sin red con `npx vitest run apps/voice-worker --maxWorkers=2`.
 
-## 2. Proveedor de voz de PM: qué cambió
+## 2. Proveedor de voz de PM
 
 - `VozProveedorId` queda `gemini-3.8-live | gpt-live-1`. La API rechaza el valor histórico `elevenlabs-agents`; una fila antigua con ese valor se lee como
   Gemini (`proveedorDeFila`). La migración 025 conserva el valor en sus CHECK solo por filas históricas (no se tocó SQL).
 - Los errores de proveedor de los KPI de voz se desglosan en Twilio y "Gemini y otros". La columna histórica `errores_elevenlabs` de la
   migración 035 queda sin leer.
 - La vista previa del panel ya no es una simulación: es una llamada real de prueba, o dice "No disponible: <motivo>".
-- Reparto A/B `pct_trafico_ab`: **no existía en main**, no hay nada que retirar.
-- El otro proyecto (`okvxavwijqacomgtyyou`) no se tocó.
-- Queda el camino de compatibilidad `VOICE_TOOL_SECRET` (secreto global sin token): lo usan también citas y hoteles y la base sin migrar.
+- Queda el camino de compatibilidad `VOICE_TOOL_SECRET` (secreto global sin token) para la base sin migrar.
   Para PM se cierra con `VOICE_REQUIRE_CALL_TOKEN=true` (paso 6 de la activación).
 
 ## 3. Variables y credenciales a pegar
@@ -55,7 +53,7 @@ Ningún valor real vive en el repo. Nombres, de dónde sale cada uno y dónde se
 | `ATIENDE_API_URL`, `INTERNAL_SECRET`, `VOICE_DNIS_MAP`, `VOICE_TOPE_MENSUAL_USD` | URL de la API; el mismo secreto interno de la API; JSON número marcado → sucursal | Host del worker | Tabla DNIS, registrador de conversaciones y costos, tope mensual (ver `apps/voice-worker/README.md`) |
 | Twilio: SIP trunk + número mexicano | Consola de Twilio (Elastic SIP Trunking) | Twilio y LiveKit (inbound trunk + dispatch rule) | Un número por sucursal (DNIS -> sucursal) |
 | Secreto por sucursal | `POST /v1/restaurantes/:propertyId/admin/config/sucursales/:branchId/voz/secreto` (se muestra una vez) | Host del worker | Emitir el token de llamada de esa sucursal |
-| Tope mensual (US$) | Decisión de Javier | `VOICE_TOPE_MENSUAL_USD` (plataforma) y `topeMensualUsd` en `VOICE_DNIS_MAP` (por organización) | Argumento `topeMensualMicroUsd` de `evaluarInicioLlamada`; el gasto sale de la base (migración 067) |
+| Tope mensual (US$) | Lo fija el operador de la plataforma | `VOICE_TOPE_MENSUAL_USD` (plataforma) y `topeMensualUsd` en `VOICE_DNIS_MAP` (por organización) | Argumento `topeMensualMicroUsd` de `evaluarInicioLlamada`; el gasto sale de la base (migración 067) |
 
 El número y la sucursal de cada llamada salen de la telefonía (DNIS y SIP From), nunca del modelo: `extraerTelefonoSipFrom` convierte el From
 en el teléfono del token firmado. Si el From **no es confiable** (vacío, anónimo, o es un número puente, una línea de la sucursal declarada en `numerosSucursal` o el número del encabezado
@@ -67,7 +65,7 @@ de desvío) el worker no emite token: el agente pide el teléfono, lo confirma y
 |---|---|---|
 | Duración máxima | 8 min (aviso a los 7) | Pregrabado + callback a una persona (`no_puedo_resolver`) y cuelga; con pedido ya creado solo se despide |
 | Costo máximo por llamada | US$0.50 (500 000 micro-USD; `VOICE_COSTO_MAX_LLAMADA_USD`). Antes US$0.10, que con la facturación compuesta de Gemini Live cortaba una llamada media (~US$0.17) | Igual que la duración |
-| Silencio del cliente | 7 s, 1 re-pregunta (`LIMITES_VOZ_PM`; voice-core deja 2 para las otras verticales) | Al segundo silencio se despide (resultado `abandonado`) |
+| Silencio del cliente | 7 s, 1 re-pregunta (`LIMITES_VOZ_PM`; el default de voice-core es 2) | Al segundo silencio se despide (resultado `abandonado`) |
 | Ruido | 3 eventos sin habla inteligible = 1 malentendido | Pide repetir |
 | Malentendidos seguidos | 2 | Pasa a una persona (`no_entiende`) |
 | DTMF | `0` = persona, `*` = repetir | |
@@ -78,7 +76,7 @@ de desvío) el worker no emite token: el agente pide el teléfono, lo confirma y
 Logs sin PII: solo una lista cerrada de campos (ids opacos, estados, conteos, duraciones); la transcripción se guarda aparte, con PAN y CVV
 redactados.
 
-### Instruccion y parametros del agente (rescate-orig-restaurantes-1)
+### Instrucción y parámetros del agente
 
 - **Reglas duras no borrables.** `branch_voice_config.comportamiento` es texto libre editable por sucursal (tope 8000). La instruccion que recibe el
   proveedor la arma el servidor con `instruccionVozConReglas` (`voz/perfil-voz-pm.ts`): texto editable + saludo inicial + **bloque al final** con las
@@ -89,7 +87,7 @@ redactados.
 - **Temperatura 0 por omision** (`VOZ_PLATAFORMA.gemini.temperatura` y `.cascada.temperatura`): va en `generationConfig` del setup de Gemini Live y en la peticion del
   LLM de la cascada (`PeticionLlmVoz.temperatura`; el puerto que la implemente debe respetarla). La temperatura que el dueno elige en Ajustes del agente se aplica **solo a Gemini Live** y con tope
   **0.4** (`TEMPERATURA_VOZ_LLAMADA_MAX`); una organizacion que guardo una mayor se baja a 0.4 en las llamadas reales y el panel lo informa. La cascada NO usa la temperatura de la organizacion.
-- **Idioma:** los modelos de audio nativo de la **Gemini API** eligen el idioma solos y no admiten `languageCode` (investigación 4-oct): `VOZ_PLATAFORMA.gemini.idioma` es `null` y el español de México
+- **Idioma:** los modelos de audio nativo de la **Gemini API** eligen el idioma solos y no admiten `languageCode`: `VOZ_PLATAFORMA.gemini.idioma` es `null` y el español de México
   y el trato de usted van en la primera línea de la instrucción (`instruccionIdioma`). El adaptador de **Vertex AI** sí manda `es-US`. `gemini-3.8-live` no admite `thinkingLevel`: el setup nunca lo manda
   (prueba en `parametros-voz.spec.ts`). **Sin verificar contra la API real.**
 - **VAD del servidor:** `silenceDurationMs` 500, `prefixPaddingMs` 60 y sensibilidad de fin alta (`VOZ_PLATAFORMA.gemini.vad`; `VOICE_VAD_SILENCIO_MS` y `VOICE_VAD_SENSIBILIDAD_FIN` lo ajustan sin tocar código).
@@ -148,7 +146,7 @@ La primera sucursal entra en modo **desborde**: el conmutador de la sucursal sig
 el desvío condicional manda la llamada al número de Twilio. El resto del tiempo el agente no recibe nada. Se activa en horario **valle** (propuesta a
 confirmar con el dueño: lunes a jueves de 16:00 a 18:00; el pico es sábado y domingo de 13 a 16 y de 18 a 22).
 
-1. Código desplegado; migraciones 025, 026 y 035 aplicadas por Javier (todas aditivas).
+1. Código desplegado; migraciones 025, 026 y 035 aplicadas (todas aditivas, con autorización explícita).
 2. Pegar `GEMINI_API_KEY` y `VOICE_PREVIEW_TOKEN_SECRET` en Vercel. En el panel, Agente de voz > Voz: elegir voz y guardar; Comportamiento y Mensaje
    inicial (debe decir "asistente virtual").
 3. **Llamada de prueba** (botón "Vista previa"): debe conectar, oírse la voz elegida y mostrar la transcripción. Si dice "No disponible: ...", falta
