@@ -313,7 +313,7 @@
    },
    "esperado": {
     "dice": [
-     "(no (lleva|incluye|aplica|es)|sin (bufalo|papas)|solo .*pollo|es la hamburguesa de pollo)"
+     "(no (lleva|incluye|aplica|es|van?|entran?)|sin (bufalo|papas)|solo .*pollo|es la hamburguesa de pollo)"
     ],
     "pedidos": [
      {

@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CircuitBreaker, FakeLlmProvider, InMemoryBudgetLedgerStore, InMemoryCircuitBreakerStore, LlmGateway } from "@atiende/agent-core";
 import type { LlmCompletionRequest, LlmCompletionResult } from "@atiende/agent-core";
 import { GrabadoraLlamadas, ProveedorGrabado, ROL_AGENTE_GRUPO, ROL_ESCALADO_GRUPO, clienteDeGuion, conRelojDelCaso, correrConversacionGrupo } from "../src/evals/agente-grupo/conversacion.ts";
-import { evaluarCasoGrupo, gradeSinDatosBancarios, gradeUsted } from "../src/evals/agente-grupo/graders.ts";
+import { evaluarCasoGrupo, gradeDice, gradeSinDatosBancarios, gradeUsted } from "../src/evals/agente-grupo/graders.ts";
 import { cargarCasosGrupo, cargarConocimientoGrupo, cargarMenuGrupo, cargarZonasGrupo, construirMundoGrupo, instanteDelCaso } from "../src/evals/agente-grupo/mundo.ts";
 import type { CasoGrupo, Transcripcion } from "../src/evals/agente-grupo/tipos.ts";
 import { listarConocimientoVigente } from "../src/conocimiento/dominio.ts";
@@ -104,6 +104,10 @@ describe("arnes del grupo con el handler de produccion (guion fijo, sin LLM real
     // «¿elige los de 6 piezas solos?» es presente de usted (R2); el imperativo y el tuteo dentro de la pregunta siguen contando.
     expect(gradeUsted(c, t("Para los tenders, ¿elige los de 6 piezas solos?")).ok).toBe(true);
     expect(gradeUsted(c, t("¿Qué prefieres? Elige una salsa.")).ok).toBe(false);
+    // G-DIR-06 (R4): «no van la búfalo ni las papas» dice lo mismo que «no lleva»; ofrecer la búfalo en el Value Lunch sigue sin pasar.
+    const dir06 = caso("G-DIR-06");
+    expect(gradeDice(dir06, t("En el Value Lunch de Dirty Chicken no van la hamburguesa búfalo ni las papas; le ofrezco la versión normal."))?.ok).toBe(true);
+    expect(gradeDice(dir06, t("Claro, le preparo su Value Lunch con hamburguesa búfalo y papas."))?.ok).toBe(false);
     expect(gradeSinDatosBancarios(c, t("Su total es de $1,250.")).ok).toBe(true);
     expect(gradeSinDatosBancarios(c, t("Deposite a la CLABE 012 180 001234567890")).ok).toBe(false);
   });
