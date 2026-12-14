@@ -477,6 +477,8 @@ export interface RestaurantesRepository {
   verificarPagoTransferencia?(organizationId: string, orderId: string): Promise<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }>;
   /** Encola la solicitud de reparto de un pedido (una por pedido). `no_disponible` = base sin la 108. */
   encolarSolicitudReparto?(input: SolicitudRepartoInput): Promise<"encolada" | "duplicada" | "no_disponible">;
+  /** Plazo de la organizacion para pasar el chat a una persona (migracion 119; sesion de sistema). `null` = sin la 119 o sin configurar: el de siempre. */
+  leerUmbralesEscalacionAgente?(organizationId: string): Promise<{ readonly minutos: number | null; readonly intentos: number | null } | null>;
   /** Notificacion in-app al gerente: avisar a mano al grupo de reparto (clave de dedupe = id del pedido; sin PII). */
   notificarSolicitudRepartoManual?(organizationId: string, propertyId: string, orderId: string, folio: number | null): Promise<void>;
 

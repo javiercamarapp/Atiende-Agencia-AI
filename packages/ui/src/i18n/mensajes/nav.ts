@@ -157,6 +157,7 @@ export const nav = {
   "nav.costosIa": "Costos de IA",
   "nav.inicio": "Inicio",
   "nav.enVivo": "En vivo",
+  "nav.reparto": "Reparto",
   "nav.menuYClientes": "Menú y clientes",
   "nav.numeros": "Números",
   "nav.ajustes": "Ajustes",

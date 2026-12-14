@@ -12,6 +12,7 @@
 import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import {
+  Bike,
   BellRing,
   Building2,
   CalendarCheck,
@@ -148,6 +149,8 @@ export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolea
       title: t("nav.operacion"),
       items: [
         { to: `${base}/pedidos`, label: t("nav.pedidos"), icon: ClipboardList },
+        // Reparto fase 1 (migracion 119): repartidores externos, tiempos y vigilancia del agente (lee el equipo; cambia owner/admin, como el servidor).
+        { to: `${base}/reparto`, label: t("nav.reparto"), icon: Bike },
         // Agregados por validar (099): lo que un cliente pide agregar a un pedido ya enviado (`pedidos.agregados`).
         ...(canSeeAgregados ? [{ to: `${base}/operacion/agregados`, label: t("nav.agregados"), icon: ListPlus }] : []),
         // Panel movil del operador (cola, captura, viajes, turno): solo con el interruptor encendido y `pedidos.capturar`.

@@ -18,8 +18,8 @@
 // cancelado (la funcion SQL solo actualiza filas en `programado`). Abre su PROPIA sesion de sistema (la
 // funcion `restaurantes.promover_pedidos_programados` con organizacion nula solo la acepta esa sesion).
 import { Hono } from "hono";
-import { avisarProgramadosPromovidos, descripcionSeguraDeError, barrerAvisosOperativos, barrerAvisosPorCorreo, barrerAvisosUrgentesSinResolver, barrerSilencioWhatsapp, detectarPropuestas, esPromocionAtrasada, generarBorradoresMarketing, promoverProgramadosTodasLasOrganizaciones } from "@atiende/domain-restaurantes";
-import type { ResultadoBarridoAvisos, ResultadoBorradores, ResultadoDeteccion, ResultadoSilencio } from "@atiende/domain-restaurantes";
+import { avisarProgramadosPromovidos, descripcionSeguraDeError, barrerAvisosOperativos, barrerAvisosPorCorreo, barrerAvisosUrgentesSinResolver, barrerSilencioWhatsapp, detectarPropuestas, esPromocionAtrasada, generarBorradoresMarketing, promoverProgramadosTodasLasOrganizaciones, barrerAvisosReparto, barrerVigilanciaAgente } from "@atiende/domain-restaurantes";
+import type { ResultadoBarridoAvisos, ResultadoBorradores, ResultadoDeteccion, ResultadoSilencio, ResultadoBarrido } from "@atiende/domain-restaurantes";
 import { encolarComandasDePromovidos } from "@atiende/domain-restaurantes/softrestaurant";
 import { Errors } from "../../../errors.ts";
 import { internalOrCronSecretMatches } from "../../../http-security.ts";
@@ -141,6 +141,23 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
         logEvent(c, "error", "restaurantes_propuestas_detectar_fallido", { error: descripcionSeguraDeError(err) });
       }
       logEvent(c, "info", "restaurantes_propuestas_detectadas", { disponible: propuestas.disponible, nuevas: propuestas.nuevas, ...propuestas.avisos });
+      // Reparto fase 1 (migracion 119): pedido listo sin repartidor y que no sale (uno por pedido), y vigilancia del agente (sin canal no hay alarma;
+      // una por organizacion y hora de Merida). Cada barrido en su propia sesion de sistema; sin la 119 responden `disponible: false`. Como el silencio,
+      // una excepcion del barrido solo se registra; las emisiones fallidas si marcan la corrida.
+      const SIN_BARRIDO: ResultadoBarrido = { disponible: false, candidatos: 0, emitidas: 0, sinNuevas: 0, errores: 0 };
+      let reparto: ResultadoBarrido = SIN_BARRIDO;
+      try {
+        reparto = await deps.engine.withAppSession({ userId: null }, (db) => barrerAvisosReparto(db, { now: new Date() }));
+      } catch (err) {
+        logEvent(c, "error", "restaurantes_reparto_avisos_fallido", { error: descripcionSeguraDeError(err) });
+      }
+      let vigilancia: ResultadoBarrido = SIN_BARRIDO;
+      try {
+        vigilancia = await deps.engine.withAppSession({ userId: null }, (db) => barrerVigilanciaAgente(db, { now: new Date() }));
+      } catch (err) {
+        logEvent(c, "error", "restaurantes_agente_vigilancia_fallido", { error: descripcionSeguraDeError(err) });
+      }
+      logEvent(c, "info", "restaurantes_reparto_vigilancia", { reparto, vigilancia });
       // Autopiloto (migracion 050): escalado de aprobaciones sin respuesta, estados sin clic, avance desde el POS, regreso de handoffs y agotados
       // por hoy. Cada paso en su propia sesion de sistema; sin la migracion cada uno responde `disponible: false` (sin error).
       let autopiloto: ResumenTickAutopiloto | null = null;
@@ -164,6 +181,8 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
         marketing,
         silencio,
         propuestas,
+        reparto,
+        vigilancia,
         autopiloto,
       });
       // Una corrida con comandas que no se pudieron encolar NO es 'ok': el latido y la bitacora la marcan (el cron no
@@ -175,6 +194,7 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
       if (erroresComandas > 0) partes.push(`${erroresComandas} comanda(s) de pedidos promovidos no se pudieron encolar al POS`);
       if (avisos.errores > 0) partes.push(`${avisos.errores} alerta(s) operativa(s) fallaron`);
       if (avisosCocina.errores > 0) partes.push(`${avisosCocina.errores} aviso(s) de cocina fallaron`);
+      if (reparto.errores + vigilancia.errores > 0) partes.push(`${reparto.errores + vigilancia.errores} aviso(s) de reparto o vigilancia fallaron`);
       if (autopilotoFallo) partes.push("el autopiloto fallo");
       else if (autopiloto && autopiloto.errores > 0) partes.push(`${autopiloto.errores} paso(s) del autopiloto fallaron`);
       if (partes.length > 0) throw new CronPartialFailureError(partes.join("; "), respuesta);

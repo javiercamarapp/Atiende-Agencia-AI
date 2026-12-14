@@ -52,6 +52,8 @@ const RestaurantesDisponibilidadPage = cargaPerezosa(() => import("./verticals/r
 // Cobros y conciliacion (N4) y Automatizaciones con aprobacion humana (N8), migracion 117.
 const RestaurantesCobrosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Cobros.tsx"), "CobrosPage");
 const RestaurantesAutomatizacionesPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Automatizaciones.tsx"), "AutomatizacionesPage");
+// Reparto fase 1 (migracion 119): vigilancia del agente, tiempos de reparto, repartidores externos y su configuracion.
+const RestaurantesRepartoPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Reparto.tsx"), "RepartoPage");
 const RestaurantesAvisosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/AvisosStaff.tsx"), "AvisosStaffPage");
 const AceptarInvitacionPage = cargaPerezosa(() => import("./shell/AceptarInvitacion.tsx"), "AceptarInvitacionPage");
 const SeleccionarVerticalPage = cargaPerezosa(() => import("./shell/SeleccionarVertical.tsx"), "SeleccionarVerticalPage");
@@ -220,6 +222,7 @@ const RestaurantesSolicitudesRoute = shellRoute(RestaurantesShell, "/restaurante
 const RestaurantesDisponibilidadRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesDisponibilidadPage {...ctx} />);
 const RestaurantesCobrosRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesCobrosPage {...ctx} />);
 const RestaurantesAutomatizacionesRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesAutomatizacionesPage {...ctx} />);
+const RestaurantesRepartoRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesRepartoPage {...ctx} />);
 // R-16: avisos del staff (Mis avisos para todos; matriz del equipo y umbral de entrega tardia para owner/admin).
 const RestaurantesAvisosRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesAvisosPage {...ctx} />);
 // CHAT-08 -- Copiloto ("Pregúntale a tus datos"): pagina generica de @atiende/ui conectada al chat-datos real de restaurantes.
@@ -417,6 +420,7 @@ export function App() {
         <Route path="/restaurantes/:orgSlug/menu/disponibilidad" element={<RestaurantesDisponibilidadRoute />} />
         <Route path="/restaurantes/:orgSlug/finanzas/cobros" element={<RestaurantesCobrosRoute />} />
         <Route path="/restaurantes/:orgSlug/agentes/automatizaciones" element={<RestaurantesAutomatizacionesRoute />} />
+        <Route path="/restaurantes/:orgSlug/reparto" element={<RestaurantesRepartoRoute />} />
         <Route path="/restaurantes/:orgSlug/avisos" element={<RestaurantesAvisosRoute />} />
         <Route path="/restaurantes/:orgSlug/copiloto" element={<RestaurantesCopilotoRoute />} />
         <Route path="/restaurantes/:orgSlug/cfo/*" element={<RestaurantesCfoRoute />} />
