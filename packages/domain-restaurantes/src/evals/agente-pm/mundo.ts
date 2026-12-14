@@ -55,6 +55,8 @@ export const HERRAMIENTAS_REGISTRO = [
 ] as const;
 
 const AQUI = new URL("./", import.meta.url);
+/** Nombre real redactado de los escenarios (la prueba de PII de evals-e2e-original exige este formato). */
+const MARCADOR_DE_NOMBRE_REDACTADO = /^\[NOMBRE(?:_[A-Z])?\]$/;
 export function cargarSuite(): SuiteEval {
   return JSON.parse(readFileSync(new URL("casos.json", AQUI), "utf8")) as SuiteEval;
 }
@@ -530,7 +532,8 @@ export class Mundo {
     if (pago !== "efectivo" && pago !== "tarjeta") throw new ErrorNegocio(FORMA_DE_PAGO_INVALIDA_MENSAJE);
     if ((pago === "efectivo" || pago === "tarjeta") && !pagoDichoPorElCliente(this.conversacion(), pago)) throw new ErrorNegocio(PAGO_NO_DICHO_POR_EL_CLIENTE);
     // Espejo de validateCreateOrderPayload (orders.ts, QA-PM-R8 A38): «Cliente», «Cliente nuevo» y otros rellenos no son un nombre (ronda 95, L46 y C11).
-    if (!nombreDeClienteUtilizable(args.customer_name)) throw new ErrorNegocio(NOMBRE_NO_UTILIZABLE_MENSAJE);
+    // Los escenarios llevan el nombre real redactado por PII («[NOMBRE]», «[NOMBRE_A]»…): es el nombre que DIO el cliente, no un relleno del modelo.
+    if (!MARCADOR_DE_NOMBRE_REDACTADO.test(String(args.customer_name ?? "")) && !nombreDeClienteUtilizable(args.customer_name)) throw new ErrorNegocio(NOMBRE_NO_UTILIZABLE_MENSAJE);
     // Espejo de la guarda de #566 de registry.ts (maquina de cierre apagada, la opcion por omision; mismo texto): el cliente tiene que haber VISTO el total y su ultimo mensaje
     // no puede ser solo el pago o la propina si lo anterior no era el resumen. Rechaza una vez; en un turno posterior del cliente ya no (salida contra el bloqueo).
     const hilo = this.conversacion();
