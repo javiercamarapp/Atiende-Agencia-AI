@@ -489,8 +489,11 @@ export function piezasDeOrdenesDichas(mensajesDelCliente: readonly string[], nom
   if (palabras.length === 0) return null;
   const raices = palabras.map((w) => w.replace(/e?s$/, "")).join("|");
   const cantidad = new RegExp(`\\b(${NUMERO_HABLADO})\\s+(ordenes|orden|piezas?|tacos?)?\\s*(?:de\\s+)?(?:(?:tacos?|piezas?)\\s+(?:de\\s+|al\\s+)?)?(?:${raices})\\w*`);
+  // Ronda 95 (V03 de la r5 de voz): el producto puede ir ANTES de la cantidad («mejor de pastor, las mismas tres órdenes»).
+  const productoAntes = new RegExp(`(?:${raices})\\w*[^.?!]{0,40}?\\b(${NUMERO_HABLADO})\\s+(ordenes|orden|piezas?|tacos?)\\b(?!\\s+(?:de|al)\\s+[a-z])`);
   for (const mensaje of [...mensajesDelCliente].reverse()) {
-    const m = sinAcentos(mensaje).toLowerCase().match(cantidad);
+    const texto = sinAcentos(mensaje).toLowerCase();
+    const m = texto.match(cantidad) ?? texto.match(productoAntes);
     if (!m) continue;
     const n = numeroHablado(m[1]!);
     if (n === null || !m[2] || !m[2].startsWith("orden")) return null;
