@@ -11,8 +11,14 @@ describe("opciones del modo real", () => {
     expect(() => opcionesRealVozDesdeEntorno({})).toThrow(/VOZ_EVALS_REAL=1/);
     expect(() => opcionesRealVozDesdeEntorno({ VOZ_EVALS_REAL: "1" })).toThrow(/GEMINI_API_KEY/);
     expect(() => opcionesRealVozDesdeEntorno({ VOZ_EVALS_REAL: "1", GEMINI_API_KEY: "k", VOZ_EVALS_MAX_USD: "-1" })).toThrow(/MAX_USD/);
-    const o = opcionesRealVozDesdeEntorno({ VOZ_EVALS_REAL: "1", GEMINI_API_KEY: "k", VOZ_EVALS_GUIONES: "V01, V03" });
+    const o = opcionesRealVozDesdeEntorno({ VOZ_EVALS_REAL: "1", GEMINI_API_KEY: "k", OPENROUTER_API_KEY: "o", VOZ_EVALS_GUIONES: "V01, V03" });
     expect(o).toMatchObject({ maxUsd: 1, usdPorMin: 0.075, model: "gemini-3.8-live", guiones: ["V01", "V03"] });
+  });
+
+  it("el cliente es reactivo por omision (pide OPENROUTER_API_KEY); VOZ_EVALS_CLIENTE_FIJO=1 vuelve a los turnos fijos", () => {
+    expect(() => opcionesRealVozDesdeEntorno({ VOZ_EVALS_REAL: "1", GEMINI_API_KEY: "k" })).toThrow(/OPENROUTER_API_KEY/);
+    expect(opcionesRealVozDesdeEntorno({ VOZ_EVALS_REAL: "1", GEMINI_API_KEY: "k", OPENROUTER_API_KEY: "o" }).cliente).toEqual({ apiKey: "o", model: "openai/gpt-6-luna" });
+    expect(opcionesRealVozDesdeEntorno({ VOZ_EVALS_REAL: "1", GEMINI_API_KEY: "k", VOZ_EVALS_CLIENTE_FIJO: "1" }).cliente).toBeNull();
   });
 });
 
@@ -62,7 +68,7 @@ describe("corrida real con socket falso", () => {
 
 describe("VOZ_EVALS_HUMANIZAR: el preset restaurante-humano se puede evaluar con los mismos graders", () => {
   it("la bandera se lee del entorno (apagada por omision)", () => {
-    const base = { VOZ_EVALS_REAL: "1", GEMINI_API_KEY: "k" };
+    const base = { VOZ_EVALS_REAL: "1", GEMINI_API_KEY: "k", OPENROUTER_API_KEY: "o" };
     expect(opcionesRealVozDesdeEntorno(base).humanizar).toBe(false);
     expect(opcionesRealVozDesdeEntorno({ ...base, VOZ_EVALS_HUMANIZAR: "1" }).humanizar).toBe(true);
     expect(opcionesRealVozDesdeEntorno({ ...base, VOZ_EVALS_HUMANIZAR: "si" }).humanizar).toBe(false);
