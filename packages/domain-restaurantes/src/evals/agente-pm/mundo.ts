@@ -21,7 +21,7 @@ import {
 import type { OrderFlowContext } from "../../agent-tools/order-flow.ts";
 import { INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO, ERROR_INTERNO_CREAR_PEDIDO, INSTRUCCION_DECIR_AGREGADO, MENSAJE_CAMBIO_PEDIDO_ENVIADO, PAGO_NO_DICHO_POR_EL_CLIENTE, pagoDichoPorElCliente } from "../../agent-tools/registry.ts";
 import { piezasPorOrdenDe } from "../../unidades-pm.ts";
-import { NOMBRE_NO_UTILIZABLE_MENSAJE, nombreDeClienteUtilizable, primeroLoQueNombroElCliente } from "../../orders.ts";
+import { FORMA_DE_PAGO_INVALIDA_MENSAJE, NOMBRE_NO_UTILIZABLE_MENSAJE, nombreDeClienteUtilizable, primeroLoQueNombroElCliente } from "../../orders.ts";
 import { asistentePidioConfirmarResumen, esRespuestaDePagoOPropina, rechazaElResumen, resumenMostradoEnHistorial } from "../../agent-tools/order-flow.ts";
 import { readFileSync } from "node:fs";
 import type { CasoEval, ClienteConocido, ComandaRegistrada, EventoTraza, FixturesExtra, ProductoMenu, SuiteEval } from "./tipos.ts";
@@ -526,6 +526,8 @@ export class Mundo {
     const q = this.cotizacion;
     // Espejo de C3 PED-22 (registry.ts, exigirPagoDicho del perfil PM): la forma de pago la tuvo que decir el cliente; el modelo no la supone.
     const pago = args.payment_method;
+    // Espejo de validateCreateOrderPayload (orders.ts): el pedido del agente exige efectivo o tarjeta (ronda 95, C09 de la r7 creo un pedido sin forma de pago).
+    if (pago !== "efectivo" && pago !== "tarjeta") throw new ErrorNegocio(FORMA_DE_PAGO_INVALIDA_MENSAJE);
     if ((pago === "efectivo" || pago === "tarjeta") && !pagoDichoPorElCliente(this.conversacion(), pago)) throw new ErrorNegocio(PAGO_NO_DICHO_POR_EL_CLIENTE);
     // Espejo de validateCreateOrderPayload (orders.ts, QA-PM-R8 A38): «Cliente», «Cliente nuevo» y otros rellenos no son un nombre (ronda 95, L46 y C11).
     if (!nombreDeClienteUtilizable(args.customer_name)) throw new ErrorNegocio(NOMBRE_NO_UTILIZABLE_MENSAJE);
