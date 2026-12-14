@@ -3303,6 +3303,12 @@ export function municipioFueraDeCoberturaPm(colonia: string): { readonly lat: nu
   return MUNICIPIOS_FUERA_DE_COBERTURA_PM.find((m) => m.nombres.some((n) => new RegExp(`(?:^| )${n}(?: |$)`).test(plano))) ?? null;
 }
 
+/** Quita los puntos del final sin una expresion regular: «[.]+$» retrocede en cuadratico con muchos puntos seguidos (alerta de CodeQL). */
+function sinPuntosFinales(t: string): string {
+  let fin = t.length;
+  while (fin > 0 && t[fin - 1] === ".") fin--;
+  return t.slice(0, fin);
+}
 /**
  * Cerebro v2 (C4): las colonias candidatas dentro de una DIRECCION completa que el modelo mando como colonia: por cada trozo separado por coma / punto y coma /
  * salto, lo que va despues del ultimo numero o del ultimo «en / col. / colonia / fracc.» («calle 9 #120 x 2 y 4 cordemex» -> «cordemex»; «es en cordemex» ->
@@ -3310,7 +3316,7 @@ export function municipioFueraDeCoberturaPm(colonia: string): { readonly lat: nu
  */
 export function candidatosDeColonia(texto: string): string[] {
   // El punto y seguido también separa («Cordemex. Es casa blanca…»); el de una abreviatura («col. Cordemex») deja «col» y «Cordemex», que es justo la colonia.
-  const trozos = String(texto ?? "").split(/[,;\n]+|\.\s+/).map((t) => t.trim().replace(/[.]+$/, "")).filter(Boolean);
+  const trozos = String(texto ?? "").split(/[,;\n]+|\.\s+/).map((t) => sinPuntosFinales(t.trim())).filter(Boolean);
   const salida: string[] = [];
   const candidata = (palabras: readonly string[]): void => {
     let corte = -1;
