@@ -4,7 +4,7 @@
 // las 6 verticales ya con login/shell reales, la raíz necesita un selector
 // real: quien llega sin sesión (o sin saber a qué vertical pertenece su
 // cuenta) elige aquí, en vez de aterrizar siempre en restaurantes. Ninguna
-// vertical arbitrariamente "primero" -- las 6 en igualdad, orden alfabético.
+// vertical arbitrariamente "primero" -- todas en igualdad. Rentas y Transportes son productos hermanos (Arrendia, Likida).
 //
 // Rejilla de fotos (pedido real: "imagenes representativas minimalistas
 // elegantes... cuando pases el cursor una mini descripcion") -- reutiliza las
@@ -26,6 +26,8 @@ interface VerticalEntry {
   readonly slug: string;
   readonly nombre: string;
   readonly descripcion: string;
+  /** Producto hermano fuera de Atiende (orden de Javier, 14-dic): la tarjeta abre su sitio en vez de un login de este monorepo. */
+  readonly externo?: string;
 }
 
 const VERTICALES: readonly VerticalEntry[] = [
@@ -33,8 +35,9 @@ const VERTICALES: readonly VerticalEntry[] = [
   { slug: "citas", nombre: "Citas", descripcion: "Reservas y turnos sincronizados con Google Calendar, por WhatsApp." },
   { slug: "hoteles", nombre: "Hoteles", descripcion: "Reservas y operación de tu hotel boutique, por WhatsApp." },
   { slug: "licitaciones", nombre: "Licitaciones", descripcion: "Convocatorias públicas rastreadas, evaluadas y respondidas a tiempo." },
-  { slug: "rentas", nombre: "Rentas vacacionales", descripcion: "Calendarios multi-unidad, sincronía con Booking, Airbnb y Vrbo." },
+  { slug: "propiedades", nombre: "Administración de rentas y propiedades", descripcion: "Contratos, cobranza y propiedades en Arrendia.", externo: "https://arrendia.vercel.app" },
   { slug: "restaurantes", nombre: "Restaurantes", descripcion: "Tus meseros y tu agente de IA, tomando el mismo pedido." },
+  { slug: "transportes", nombre: "Transportes", descripcion: "Bitácoras, liquidaciones y flota en Likida.", externo: "https://likida.ai" },
 ];
 
 export function SeleccionarVerticalPage() {
@@ -62,13 +65,12 @@ export function SeleccionarVerticalPage() {
           pedido explícito: que la página quepa completa en un viewport de
           ~900px de alto sin scroll. Más corta = 6 tarjetas + header + título +
           footer caben sin recortar la descripción en hover. */}
-      <div className="login-entra [--retraso:120ms] grid w-full max-w-4xl grid-cols-2 gap-2.5 mt-5 sm:grid-cols-3">
-        {VERTICALES.map(({ slug, nombre, descripcion }) => (
-          <Link
-            key={slug}
-            to={`/${slug}/login`}
-            className="group relative block aspect-[4/3] overflow-hidden rounded-2xl border border-border/60 no-underline shadow-[0_10px_30px_-8px_rgb(0,0,0,0.12)]"
-          >
+      {/* 7 tarjetas: 4 columnas en escritorio (dos filas) para seguir cabiendo sin scroll. */}
+      <div className="login-entra [--retraso:120ms] grid w-full max-w-4xl grid-cols-2 gap-2.5 mt-5 sm:grid-cols-4">
+        {VERTICALES.map(({ slug, nombre, descripcion, externo }) => {
+          const clase = "group relative block aspect-[4/3] overflow-hidden rounded-2xl border border-border/60 no-underline shadow-[0_10px_30px_-8px_rgb(0,0,0,0.12)]";
+          const contenido = (
+            <>
             <img
               src={`${import.meta.env.BASE_URL}images/login-hero-${slug}.jpg`}
               alt=""
@@ -81,8 +83,18 @@ export function SeleccionarVerticalPage() {
                 <span className="overflow-hidden">{descripcion}</span>
               </span>
             </div>
-          </Link>
-        ))}
+            </>
+          );
+          return externo ? (
+            <a key={slug} href={externo} rel="noopener" className={clase}>
+              {contenido}
+            </a>
+          ) : (
+            <Link key={slug} to={`/${slug}/login`} className={clase}>
+              {contenido}
+            </Link>
+          );
+        })}
       </div>
 
       <p className="login-entra [--retraso:180ms] mt-6 text-pretty text-center text-xs leading-relaxed text-muted-foreground">

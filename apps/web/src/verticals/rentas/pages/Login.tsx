@@ -37,7 +37,7 @@ export function RentasLoginPage({ apiBaseUrl }: RentasLoginPageProps) {
         </>
       }
       hero={{
-        imagen: "images/login-hero-rentas.jpg",
+        imagen: "images/login-hero-propiedades.jpg",
         alt: "Casas victorianas de San Francisco al atardecer.",
         kicker: "Operación multi-propiedad",
         texto: (
