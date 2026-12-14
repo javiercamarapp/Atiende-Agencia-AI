@@ -337,7 +337,7 @@ export interface AppDeps {
    *  sesion del caller. OPCIONAL: ausente -> las rutas responden `disponible: false`/503. */
   readonly costosPlanesRepo?: (db: TenantDbSession) => CostosPlanesRepository;
   /** Dashboard ejecutivo CFO, foto mensual de ingreso (NRR) y entradas de las alertas CFO
-   *  (packages/db/migrations/0030_superadmin_cfo_dashboard.sql, ver routes/superadmin-cfo.ts y
+   *  (packages/db/migrations/0030_superadmin_cfo_dashboard.sql, ver routes/superadmin-pyl.ts y
    *  routes/internal/superadmin-alertas-cfo.ts). Fabrica por sesion: lectura del dashboard con la
    *  sesion del caller; el cron usa `withAppSession({ userId: null })` (SOLO sistema). OPCIONAL:
    *  ausente -> `disponible: false` / el cron responde `migracion_pendiente`. */

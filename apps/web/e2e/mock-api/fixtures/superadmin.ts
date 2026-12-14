@@ -316,24 +316,6 @@ function gastoApiOrganizaciones() {
   });
 }
 
-function dashboardCfo() {
-  return {
-    disponible: true,
-    mes: "2026-09",
-    tipoCambio: null,
-    supuestos: ["El MRR suma solo organizaciones con plan y precio conocidos."],
-    dashboard: {
-      mes: "2026-09",
-      ingresos: { mrrMxn: 48_900, arrMxn: 586_800, clientesConIngreso: 4, clientesSinPrecio: 2, porVertical: VERTICALES.map((v) => ({ vertical: v, mrrMxn: v === "restaurantes" ? 12_000 : 0, clientes: v === "restaurantes" ? 1 : 0, sinPrecio: 0 })), topClientes: [], concentracionTopPct: null },
-      nrr: { disponible: false, razon: "sin_foto_previa" },
-      margen: { disponible: false, razon: "sin_tipo_de_cambio" },
-      caja: { disponible: false, razon: "Todavía no hay una fuente de caja." },
-      cobranza: { pagoPendiente: 0, mrrEnRiesgoMxn: null },
-      alertas: [],
-    },
-  };
-}
-
 export const rutasSuperadmin: readonly Ruta[] = [
   { metodo: "GET", patron: "/superadmin/copiloto/estado", manejador: () => ({ disponible: true, permitido: true, motivo: null, rol: "superadmin", financierasDisponibles: true, stepUpRequerido: false, interruptor: { apagado: false, clave: null }, gastoMes: { usadoMicroUsd: 1000000, topeMicroUsd: 25000000, usoPct: 4, medidoEnBitacora: true }, acciones: { propone: true }, fijados: true, adjuntos: true, herramientas: [] }) },
   { metodo: "GET", patron: "/superadmin/copiloto/pins", manejador: () => ({ disponible: true, pins: [] }) },
@@ -433,7 +415,6 @@ export const rutasSuperadmin: readonly Ruta[] = [
   { metodo: "GET", patron: "/superadmin/gasto-api/organizaciones", manejador: () => ({ range: RANGO_GASTO, organizaciones: gastoApiOrganizaciones() }) },
   { metodo: "GET", patron: "/superadmin/gasto-api/desglose", manejador: () => ({ range: RANGO_GASTO, desglose: [{ vertical: "restaurantes", providerId: "openrouter:deepseek", model: "deepseek/deepseek-v4.1-flash", tokensIn: 12_000, tokensOut: 4_000, costMicroUsd: 9_000_000, callCount: 500 }] }) },
   { metodo: "GET", patron: "/superadmin/gasto-api/por-rol", manejador: () => ({ range: RANGO_GASTO, disponible: true, filas: [] }) },
-  { metodo: "GET", patron: "/superadmin/cfo/dashboard", manejador: () => dashboardCfo() },
   { metodo: "GET", patron: "/superadmin/consola/agentes-actividad", manejador: () => agentesConsola() },
   { metodo: "GET", patron: "/superadmin/organizations", manejador: () => ({ organizations: organizaciones() }) },
   { metodo: "GET", patron: "/superadmin/organizaciones/resumen", manejador: () => ({ disponible: true, mensaje: null, ventanaDias: 30, organizaciones: filasResumenOrg() }) },

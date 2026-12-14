@@ -42,7 +42,6 @@ export interface RutaFinanciera {
 
 /** Lecturas financieras (solo GET). Lo que esta aqui se registra SIEMPRE; `finanzas: true` ademas se le permite al rol de solo lectura. */
 export const RUTAS_FINANCIERAS: readonly RutaFinanciera[] = [
-  { pattern: /^\/superadmin\/cfo\/dashboard$/, recurso: "cfo/dashboard", finanzas: true },
   { pattern: /^\/superadmin\/pyl$/, recurso: "pyl", finanzas: true },
   { pattern: /^\/superadmin\/pyl\/export\.csv$/, recurso: "pyl/export.csv", finanzas: true, exportacion: true },
   { pattern: /^\/superadmin\/costos\/resumen$/, recurso: "costos/resumen", finanzas: true },

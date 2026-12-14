@@ -75,23 +75,23 @@ const send = (ctx: Ctx, method: string, path: string, body: unknown, token: stri
   ctx.app.request(path, { ...jsonRequestInit(body, bearer(token, stepUp ? { "x-stepup-token": stepUp } : {})), method });
 
 describe("zona CFO -- bitacora de cada consulta financiera", () => {
-  it("un superadmin sin MFA lee el dashboard (comportamiento anterior) y la consulta queda registrada con quien, rol, recurso y filtros", async () => {
+  it("un superadmin sin MFA lee el P&L (comportamiento anterior) y la consulta queda registrada con quien, rol, recurso y filtros", async () => {
     fakeTime(T0);
     const ctx = await setup();
     const sa = await ctx.superadmin();
-    const res = await get(ctx, "/superadmin/cfo/dashboard?mes=2026-09&umbralMargenPct=30", sa.token);
+    const res = await get(ctx, "/superadmin/pyl?mes=2026-09&umbralMargenPct=30", sa.token);
     expect(res.status).toBe(200);
     const [e, ...resto] = ctx.zona!.entries();
     expect(resto).toHaveLength(0);
-    expect(e).toMatchObject({ actorUserId: sa.id, actorRol: "superadmin", accion: "consulta", recurso: "cfo/dashboard", occurredAtMs: T0 });
-    expect(e!.filtros).toMatchObject({ mes: "2026-09", umbralMargenPct: "30", _ruta: "/superadmin/cfo/dashboard" });
+    expect(e).toMatchObject({ actorUserId: sa.id, actorRol: "superadmin", accion: "consulta", recurso: "pyl", occurredAtMs: T0 });
+    expect(e!.filtros).toMatchObject({ mes: "2026-09", umbralMargenPct: "30", _ruta: "/superadmin/pyl" });
   });
 
   it("los filtros guardan solo parametros de consulta saneados: nada con forma de secreto, claves invalidas ni valores largos", async () => {
     const ctx = await setup();
     const sa = await ctx.superadmin();
     const largo = "x".repeat(500);
-    await get(ctx, `/superadmin/cfo/dashboard?mes=2026-09&token=abc&api_key=zzz&Authorization=q&${encodeURIComponent("a b")}=1&largo=${largo}`, sa.token);
+    await get(ctx, `/superadmin/pyl?mes=2026-09&token=abc&api_key=zzz&Authorization=q&${encodeURIComponent("a b")}=1&largo=${largo}`, sa.token);
     const f = ctx.zona!.entries()[0]!.filtros;
     expect(Object.keys(f).sort()).toEqual(["_ruta", "largo", "mes"]);
     expect(String(f.largo)).toHaveLength(120);
@@ -134,7 +134,7 @@ describe("zona CFO -- bitacora de cada consulta financiera", () => {
     const ctx = await setup();
     const sa = await ctx.superadmin();
     ctx.zona!.fallarAlRegistrar = true;
-    const res = await get(ctx, "/superadmin/cfo/dashboard", sa.token);
+    const res = await get(ctx, "/superadmin/pyl", sa.token);
     expect(res.status).toBe(503);
     expect(ctx.dashboard).not.toHaveBeenCalled();
   });
@@ -143,7 +143,7 @@ describe("zona CFO -- bitacora de cada consulta financiera", () => {
     const ctx = await setup();
     const sa = await ctx.superadmin();
     ctx.zona!.fallarAlResolver = true;
-    const res = await get(ctx, "/superadmin/cfo/dashboard", sa.token);
+    const res = await get(ctx, "/superadmin/pyl", sa.token);
     expect(res.status).toBeGreaterThanOrEqual(500);
     expect(ctx.dashboard).not.toHaveBeenCalled();
   });
@@ -151,7 +151,7 @@ describe("zona CFO -- bitacora de cada consulta financiera", () => {
   it("un staff normal sigue en 403 por el gateo de superadmin y no deja huella en la bitacora de la zona", async () => {
     const ctx = await setup();
     const st = await ctx.s.staff();
-    expect((await get(ctx, "/superadmin/cfo/dashboard", st.token)).status).toBe(403);
+    expect((await get(ctx, "/superadmin/pyl", st.token)).status).toBe(403);
     expect(ctx.zona!.entries()).toHaveLength(0);
   });
 });
@@ -162,12 +162,12 @@ describe("zona CFO -- step-up en las lecturas financieras", () => {
     const ctx = await setup();
     const sa = await ctx.superadmin();
     const stepUp = await ctx.activarMfa(sa);
-    const sin = await get(ctx, "/superadmin/cfo/dashboard", sa.token);
+    const sin = await get(ctx, "/superadmin/pyl", sa.token);
     expect(sin.status).toBe(403);
     expect(await sin.json()).toMatchObject({ code: "stepup_required" });
     expect(ctx.zona!.entries().map((e) => e.accion)).toEqual(["denegado"]);
     expect(ctx.dashboard).not.toHaveBeenCalled();
-    expect((await get(ctx, "/superadmin/cfo/dashboard", sa.token, stepUp)).status).toBe(200);
+    expect((await get(ctx, "/superadmin/pyl", sa.token, stepUp)).status).toBe(200);
     expect(ctx.zona!.entries().map((e) => e.accion)).toEqual(["denegado", "consulta"]);
   });
 
@@ -194,26 +194,26 @@ describe("zona CFO -- step-up en las lecturas financieras", () => {
     const deBeto = await ctx.activarMfa(beto);
 
     // 1) el token de Ana presentado por Beto (finanzas)
-    const ajeno = await get(ctx, "/superadmin/cfo/dashboard", beto.token, deAna);
+    const ajeno = await get(ctx, "/superadmin/pyl", beto.token, deAna);
     expect(ajeno.status).toBe(403);
     expect(await ajeno.json()).toMatchObject({ code: "stepup_required" });
 
     // 2) el token de Beto con OTRO access token de Beto (sesion distinta)
     const otraSesion = await signAccessToken({ sub: beto.id, org_id: "", vertical: "restaurantes", property_ids: null, email: beto.email }, ctx.deps.env.jwtSecret, 901);
-    expect((await get(ctx, "/superadmin/cfo/dashboard", otraSesion, deBeto)).status).toBe(403);
+    expect((await get(ctx, "/superadmin/pyl", otraSesion, deBeto)).status).toBe(403);
 
     // 3) token manipulado
-    expect((await get(ctx, "/superadmin/cfo/dashboard", beto.token, "no.es.un-jwt")).status).toBe(403);
+    expect((await get(ctx, "/superadmin/pyl", beto.token, "no.es.un-jwt")).status).toBe(403);
 
     // 4) vencido (> 5 min) con el access token todavia vigente
-    expect((await get(ctx, "/superadmin/cfo/dashboard", beto.token, deBeto)).status).toBe(200);
+    expect((await get(ctx, "/superadmin/pyl", beto.token, deBeto)).status).toBe(200);
     fakeTime(T0 + 6 * 60_000);
-    const vencido = await get(ctx, "/superadmin/cfo/dashboard", beto.token, deBeto);
+    const vencido = await get(ctx, "/superadmin/pyl", beto.token, deBeto);
     expect(vencido.status).toBe(403);
     expect(await vencido.json()).toMatchObject({ code: "stepup_required" });
 
     // ningun intento fallido ejecuto el handler: solo la lectura valida
-    expect(ctx.dashboard).toHaveBeenCalledTimes(1);
+    expect(ctx.dashboard).toHaveBeenCalledTimes(2); // el P&L lee el mes y el previo
     expect(ctx.zona!.entries().filter((e) => e.accion === "consulta")).toHaveLength(1);
   });
 });
@@ -222,7 +222,7 @@ describe("zona CFO -- rol finanzas de solo lectura", () => {
   it("MFA OBLIGATORIA: sin factor activo el rol finanzas no entra (403 mfa_enrollment_required) aunque la MFA global no sea obligatoria", async () => {
     const ctx = await setup();
     const fin = await ctx.finanzas();
-    const res = await get(ctx, "/superadmin/cfo/dashboard", fin.token);
+    const res = await get(ctx, "/superadmin/pyl", fin.token);
     expect(res.status).toBe(403);
     expect(await res.json()).toMatchObject({ code: "mfa_enrollment_required" });
     expect(ctx.dashboard).not.toHaveBeenCalled();
@@ -233,7 +233,7 @@ describe("zona CFO -- rol finanzas de solo lectura", () => {
     const ctx = await setup();
     const fin = await ctx.finanzas();
     const app = buildApp({ ...ctx.deps, mfaRepo: undefined });
-    const res = await app.request("/superadmin/cfo/dashboard", { headers: bearer(fin.token) });
+    const res = await app.request("/superadmin/pyl", { headers: bearer(fin.token) });
     expect(res.status).toBe(503);
     expect(ctx.dashboard).not.toHaveBeenCalled();
   });
@@ -243,12 +243,12 @@ describe("zona CFO -- rol finanzas de solo lectura", () => {
     const ctx = await setup();
     const fin = await ctx.finanzas();
     const stepUp = await ctx.activarMfa(fin);
-    for (const p of ["/superadmin/cfo/dashboard?mes=2026-09", "/superadmin/pyl?mes=2026-09", "/superadmin/costos/resumen", "/superadmin/planes", "/superadmin/gasto-api/resumen"]) {
+    for (const p of ["/superadmin/pyl?mes=2026-09", "/superadmin/costos/resumen", "/superadmin/planes", "/superadmin/gasto-api/resumen"]) {
       const res = await get(ctx, p, fin.token, stepUp);
       expect(res.status, p).toBe(200);
     }
     const e = ctx.zona!.entries();
-    expect(e).toHaveLength(5);
+    expect(e).toHaveLength(4);
     expect(e.every((x) => x.actorUserId === fin.id && x.actorRol === "finanzas" && x.accion === "consulta")).toBe(true);
   });
 
@@ -366,7 +366,7 @@ describe("zona CFO -- asignar y retirar el rol finanzas", () => {
   it("la bitacora pagina con limite y antesDeSeq y valida sus parametros", async () => {
     const ctx = await setup();
     const sa = await ctx.superadmin();
-    for (let i = 0; i < 4; i++) await get(ctx, `/superadmin/cfo/dashboard?mes=2026-0${i + 1}`, sa.token);
+    for (let i = 0; i < 4; i++) await get(ctx, `/superadmin/pyl?mes=2026-0${i + 1}`, sa.token);
     const p1 = (await (await get(ctx, "/superadmin/zona-cfo/bitacora?limite=2", sa.token)).json()) as { entradas: Array<{ seq: number }>; siguienteAntesDeSeq: number | null };
     expect(p1.entradas).toHaveLength(2);
     expect(p1.siguienteAntesDeSeq).toBe(p1.entradas[1]!.seq);
@@ -382,7 +382,7 @@ describe("zona CFO -- compatibilidad con la base sin migrar", () => {
   it("0034 sin aplicar: el dashboard responde como antes (200), sin bitacora; estado/bitacora/roles dicen 'no disponible' y asignar es 503 (nunca 500)", async () => {
     const ctx = await setup({ zona: new InMemoryCfoZoneRepository({ migrado: false }) });
     const sa = await ctx.superadmin();
-    const dash = await get(ctx, "/superadmin/cfo/dashboard", sa.token);
+    const dash = await get(ctx, "/superadmin/pyl", sa.token);
     expect(dash.status).toBe(200);
     expect(await dash.json()).toMatchObject({ disponible: true });
     expect(ctx.zona!.entries()).toHaveLength(0);
@@ -395,7 +395,7 @@ describe("zona CFO -- compatibilidad con la base sin migrar", () => {
   it("sin cfoZoneRepo en el despliegue pasa lo mismo", async () => {
     const ctx = await setup({ zona: null });
     const sa = await ctx.superadmin();
-    expect((await get(ctx, "/superadmin/cfo/dashboard", sa.token)).status).toBe(200);
+    expect((await get(ctx, "/superadmin/pyl", sa.token)).status).toBe(200);
     expect(await (await get(ctx, "/superadmin/zona-cfo/estado", sa.token)).json()).toMatchObject({ disponible: false });
     expect((await send(ctx, "PUT", "/superadmin/zona-cfo/roles/00000000-0000-4000-8000-0000000000bb", { rol: "finanzas", motivo: MOTIVO }, sa.token)).status).toBe(503);
   });

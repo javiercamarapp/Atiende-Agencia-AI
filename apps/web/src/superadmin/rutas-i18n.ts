@@ -15,7 +15,6 @@ export const CLAVE_RUTA_SUPERADMIN: Readonly<Record<string, Clave>> = {
   "/superadmin/organizaciones|Organizaciones": "nav.organizaciones",
   "/superadmin/costos-facturacion|Costos y facturación": "nav.costosFacturacion",
   "/superadmin/consumo-ia|Consumo de IA": "nav.consumoIa",
-  "/superadmin/ejecutivo|Ejecutivo / Board": "nav.ejecutivo",
   "/superadmin/integraciones|Integraciones": "nav.integraciones",
   "/superadmin/seguridad|Seguridad (MFA)": "nav.seguridadMfa",
   "/superadmin/impersonacion|Impersonación": "nav.impersonacion",

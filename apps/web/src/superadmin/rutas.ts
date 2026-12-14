@@ -22,7 +22,6 @@ import {
   DollarSign,
   KeyRound,
   LayoutGrid,
-  LineChart,
   Lock,
   MessageCircle,
   Newspaper,
@@ -68,7 +67,6 @@ export const NEGOCIO: readonly RutaSuperadmin[] = [
   // (facturacion, costos-margen, pyl, contratos, gasto-api, cfo) siguen vivas como redireccion (REDIRECCIONES_SUPERADMIN).
   { to: "/superadmin/costos-facturacion", label: "Costos y facturación", icon: Coins },
   { to: "/superadmin/consumo-ia", label: "Consumo de IA", icon: DollarSign },
-  { to: "/superadmin/ejecutivo", label: "Ejecutivo / Board", icon: LineChart },
 ];
 
 export const PLATAFORMA: readonly RutaSuperadmin[] = [{ to: "/superadmin/integraciones", label: "Integraciones", icon: Plug }];
@@ -137,7 +135,8 @@ export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/contratos": "/superadmin/costos-facturacion?tab=contratos",
   // SA-L-22 y SA-L-24: renombradas como en Likida.
   "/superadmin/gasto-api": "/superadmin/consumo-ia",
-  "/superadmin/cfo": "/superadmin/ejecutivo",
+  "/superadmin/cfo": "/superadmin/costos-facturacion",
+  "/superadmin/ejecutivo": "/superadmin/costos-facturacion",
   // SA-L-20: la gestion de organizaciones es la pestana "Gestion" de Organizaciones (sin 404 en enlaces y notificaciones viejas).
   "/superadmin/gestion-organizaciones": "/superadmin/organizaciones?tab=gestion",
   // Cerebro de ventas y Mapa de prospectos se retiraron: sus rutas vuelven al Resumen.

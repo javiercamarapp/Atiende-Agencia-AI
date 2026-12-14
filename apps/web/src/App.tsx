@@ -71,7 +71,6 @@ const SuperAdminAgenteWhatsappPage = cargaPerezosa(() => import("./superadmin/pa
 const SuperAdminModelOpsPage = cargaPerezosa(() => import("./superadmin/pages/ModelOps.tsx"), "SuperAdminModelOpsPage");
 const PrivacidadOrganizacionPage = cargaPerezosa(() => import("./pages/PrivacidadOrganizacion.tsx"), "PrivacidadOrganizacionPage");
 const SuperAdminCostosFacturacionPage = cargaPerezosa(() => import("./superadmin/pages/CostosFacturacion.tsx"), "SuperAdminCostosFacturacionPage");
-const SuperAdminEjecutivoPage = cargaPerezosa(() => import("./superadmin/pages/Ejecutivo.tsx"), "SuperAdminEjecutivoPage");
 const SuperAdminZonaCfoPage = cargaPerezosa(() => import("./superadmin/pages/ZonaCfo.tsx"), "SuperAdminZonaCfoPage");
 const SuperAdminPlanesPage = cargaPerezosa(() => import("./superadmin/pages/Planes.tsx"), "SuperAdminPlanesPage");
 const NotificacionesPagina = cargaPerezosa(() => import("./components/NotificacionesPagina.tsx"), "NotificacionesPagina");
@@ -362,11 +361,6 @@ function SuperAdminModelOpsRoute() {
   return <SuperAdminModelOpsPage {...ctx} />;
 }
 
-function SuperAdminEjecutivoRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminEjecutivoPage {...ctx} />;
-}
-
 function SuperAdminZonaCfoRoute() {
   const ctx = useSuperAdminCtx();
   return <SuperAdminZonaCfoPage {...ctx} />;
@@ -504,7 +498,6 @@ export function App() {
           <Route path="/superadmin/agentes" element={<SuperAdminAgentesRoute />} />
           <Route path="/superadmin/agente-whatsapp" element={<SuperAdminAgenteWhatsappRoute />} />
           <Route path="/superadmin/model-ops" element={<SuperAdminModelOpsRoute />} />
-          <Route path="/superadmin/ejecutivo" element={<SuperAdminEjecutivoRoute />} />
           <Route path="/superadmin/zona-cfo" element={<SuperAdminZonaCfoRoute />} />
           <Route path="/superadmin/costos-facturacion" element={<SuperAdminCostosFacturacionRoute />} />
           <Route path="/superadmin/planes" element={<SuperAdminPlanesRoute />} />

@@ -190,7 +190,7 @@ export function costoPorAgente(filas: readonly AgenteActividad[]): readonly { et
 
 // ---- formatos -----------------------------------------------------------------------------------------------------
 
-/** Meta de MRR del tablero (el odometro del Resumen y del Ejecutivo se miden contra ella). */
+/** Meta de MRR del tablero (el odometro del Resumen se mide contra ella). */
 export const META_MRR_MXN = 1_000_000;
 
 export const usd = (n: number): string => `US$${formatMoney(n)}`;
