@@ -12,14 +12,11 @@ export const CLAVE_RUTA_SUPERADMIN: Readonly<Record<string, Clave>> = {
   "/superadmin/mapa-prospectos|Mapa de prospectos": "nav.mapaProspectos",
   "/superadmin/organizaciones|Cuentas": "nav.cuentas",
   "/superadmin/costos-facturacion|Consumo y costos": "nav.consumoCostos",
-  "/superadmin/integraciones|Integraciones": "nav.integraciones",
   "/superadmin/seguridad|Seguridad (MFA)": "nav.seguridadMfa",
   "/superadmin/auditoria-denegaciones|Auditoría de denegaciones": "nav.auditoriaDenegaciones",
   "/superadmin/privacidad|Privacidad": "nav.privacidad",
   "/superadmin/supresion|Supresión de contactos": "nav.supresion",
-  "/superadmin/interruptores|Interruptores": "nav.interruptores",
-  "/superadmin/salud|Salud operativa": "nav.saludOperativa",
-  "/superadmin/salud|Salud": "nav.salud",
+  "/superadmin/operacion|Operación": "nav.operacion",
   "/superadmin/costos-facturacion|Costos de IA": "nav.costosIa",
 };
 

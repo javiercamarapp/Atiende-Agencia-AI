@@ -99,7 +99,7 @@ function IconoSemaforo({ alertas }: { readonly alertas: readonly Alerta[] }) {
   return <AlertTriangle className="w-5 h-5 text-warning" strokeWidth={1.75} />;
 }
 
-export function SuperAdminSaludPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
+export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [crons, setCrons] = useState<readonly CronConEstado[] | null>(null);
   const [colas, setColas] = useState<readonly Cola[] | null>(null);
@@ -140,8 +140,8 @@ export function SuperAdminSaludPage({ apiBaseUrl, token }: { readonly apiBaseUrl
         <div className="flex items-center gap-2.5">
           <IconoSemaforo alertas={resumen.alertas} />
           <div>
-            <h1 className="text-2xl font-semibold text-foreground">Salud operativa</h1>
-            <p className="text-sm text-muted-foreground mt-1">Crons y colas de mensajería, en un solo lugar.</p>
+            {!incrustada && <h1 className="text-2xl font-semibold text-foreground">Salud operativa</h1>}
+            <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>Crons y colas de mensajería, en un solo lugar.</p>
           </div>
         </div>
       </div>

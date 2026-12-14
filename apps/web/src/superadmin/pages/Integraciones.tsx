@@ -71,7 +71,7 @@ function TarjetaIntegracion({ integracion }: { readonly integracion: Integracion
   );
 }
 
-export function SuperAdminIntegracionesPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
+export function SuperAdminIntegracionesPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
   const [integraciones, setIntegraciones] = useState<readonly Integracion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -103,8 +103,8 @@ export function SuperAdminIntegracionesPage({ apiBaseUrl, token }: { readonly ap
     <PageContainer padding="none" className="[&>*]:min-w-0">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground">Integraciones</h1>
-          <p className="text-sm text-muted-foreground mt-1">Qué está listo y qué falta pegar en el ambiente de despliegue — nunca se muestra un valor de secreto, solo nombres de variable.</p>
+          {!incrustada && <h1 className="text-2xl font-semibold text-foreground">Integraciones</h1>}
+          <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>Qué está listo y qué falta pegar en el ambiente de despliegue — nunca se muestra un valor de secreto, solo nombres de variable.</p>
         </div>
         <Button type="button" variant="outline" size="sm" onClick={() => void cargar()} disabled={cargando}>
           <RefreshCw className={cargando ? "animate-spin" : undefined} />

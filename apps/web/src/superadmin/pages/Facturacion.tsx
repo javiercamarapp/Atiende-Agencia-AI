@@ -257,7 +257,7 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
               Stripe no está configurado en este entorno
             </p>
             <p className="text-muted-foreground">No hay credenciales de Stripe (STRIPE_SECRET_KEY) para generar el checkout todavía.</p>
-            <a href="/superadmin/integraciones" className="inline-flex items-center gap-1 text-primary underline w-fit">
+            <a href="/superadmin/operacion?tab=integraciones" className="inline-flex items-center gap-1 text-primary underline w-fit">
               Ir a Integraciones <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
             </a>
           </div>

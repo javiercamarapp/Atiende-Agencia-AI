@@ -8,6 +8,7 @@ import type { ReactElement } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { SuperAdminAgentesPestanasPage } from "../src/superadmin/pages/AgentesPestanas.tsx";
+import { SuperAdminOperacionPage } from "../src/superadmin/pages/OperacionPestanas.tsx";
 import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -35,6 +36,16 @@ const CASOS: readonly Caso[] = [
       ["modelos", "Modelos"],
     ],
     pagina: () => <SuperAdminAgentesPestanasPage {...props} />,
+  },
+  {
+    ruta: "/superadmin/operacion",
+    titulo: "Operación",
+    pestanas: [
+      ["salud", "Salud"],
+      ["interruptores", "Interruptores"],
+      ["integraciones", "Integraciones"],
+    ],
+    pagina: () => <SuperAdminOperacionPage {...props} />,
   },
 ];
 
@@ -71,5 +82,12 @@ describe.each(CASOS)("$titulo", (caso) => {
   it("un ?tab= desconocido cae en la primera pestana", async () => {
     await montar(caso, "no-existe");
     expect(activa()).toBe(caso.pestanas[0]![1]);
+  });
+});
+
+describe("Operación", () => {
+  it("dice que la salud de los webhooks de Meta no está disponible aún, sin inventar cifras", async () => {
+    await montar(CASOS.find((c) => c.ruta === "/superadmin/operacion")!, null);
+    expect(rendered!.container.textContent).toContain("Salud de los webhooks de Meta: no disponible aún");
   });
 });

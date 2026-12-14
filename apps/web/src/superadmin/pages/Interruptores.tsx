@@ -43,7 +43,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
   return res.json() as Promise<T>;
 }
 
-export function SuperAdminInterruptoresPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
+export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
   const [datos, setDatos] = useState<Respuesta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cambio, setCambio] = useState<Cambio | null>(null);
@@ -141,11 +141,13 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token }: { readonly ap
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
-          <Power className="w-5 h-5" strokeWidth={1.75} />
-          Interruptores de plataforma
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
+        {!incrustada && (
+          <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
+            <Power className="w-5 h-5" strokeWidth={1.75} />
+            Interruptores de plataforma
+          </h1>
+        )}
+        <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>
           Detén un agente de WhatsApp, un cron o todo el LLM ante un incidente. Cada cambio exige motivo, pide tu código MFA y queda en la bitácora. Puede tardar hasta 10 segundos en aplicarse en todas las instancias del servidor.
         </p>
       </div>

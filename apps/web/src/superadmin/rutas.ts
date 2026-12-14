@@ -20,8 +20,6 @@ import {
   LayoutGrid,
   Lock,
   Newspaper,
-  Plug,
-  Power,
   ShieldOff,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -56,7 +54,7 @@ export const NEGOCIO: readonly RutaSuperadmin[] = [
   { to: "/superadmin/costos-facturacion", label: "Consumo y costos", icon: Coins },
 ];
 
-export const PLATAFORMA: readonly RutaSuperadmin[] = [{ to: "/superadmin/integraciones", label: "Integraciones", icon: Plug }];
+export const PLATAFORMA: readonly RutaSuperadmin[] = [];
 
 export const CONTROL: readonly RutaSuperadmin[] = [
   { to: "/superadmin/seguridad", label: "Seguridad (MFA)", icon: KeyRound },
@@ -65,10 +63,8 @@ export const CONTROL: readonly RutaSuperadmin[] = [
   { to: "/superadmin/supresion", label: "Supresión de contactos", icon: BellOff },
 ];
 
-export const SISTEMA: readonly RutaSuperadmin[] = [
-  { to: "/superadmin/interruptores", label: "Interruptores", icon: Power },
-  { to: "/superadmin/salud", label: "Salud operativa", icon: Activity },
-];
+// Operacion: salud operativa, interruptores e integraciones son pestanas de una sola pagina.
+export const SISTEMA: readonly RutaSuperadmin[] = [{ to: "/superadmin/operacion", label: "Operación", icon: Activity }];
 
 /** Las cinco secciones con el rotulo y el orden de Likida. Una seccion sin paginas reales no se pinta. */
 export const SECCIONES: readonly SeccionSuperadmin[] = [
@@ -93,7 +89,7 @@ export const PIE_SUPERADMIN: readonly { readonly label: string; readonly to: str
 export const MOVIL_SUPERADMIN: readonly RutaSuperadmin[] = [
   { to: "/superadmin", label: "Resumen", icon: Newspaper, end: true },
   { to: "/superadmin/organizaciones", label: "Cuentas", icon: Building2 },
-  { to: "/superadmin/salud", label: "Salud", icon: Activity },
+  { to: "/superadmin/operacion", label: "Operación", icon: Activity },
 ];
 
 /** El parte diario (antes en la raiz) vive aqui, sin item de menu: se llega por "Ver parte diario" del Resumen. */
@@ -108,6 +104,12 @@ export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/copiloto": "/superadmin",
   // Agentes: la ficha de WhatsApp y voz y Model Ops son pestanas de la misma pagina.
   "/superadmin/agente-whatsapp": "/superadmin/agentes?tab=whatsapp",
+  // Operacion: cada pagina vieja es una pestana. Las alertas de salud enlazan a /superadmin/salud/crons y /superadmin/salud/colas.
+  "/superadmin/salud": "/superadmin/operacion?tab=salud",
+  "/superadmin/salud/crons": "/superadmin/operacion?tab=salud",
+  "/superadmin/salud/colas": "/superadmin/operacion?tab=salud",
+  "/superadmin/interruptores": "/superadmin/operacion?tab=interruptores",
+  "/superadmin/integraciones": "/superadmin/operacion?tab=integraciones",
   "/superadmin/model-ops": "/superadmin/agentes?tab=modelos",
   "/superadmin/agente-extractor": "/superadmin/agentes",
   "/superadmin/agente-conciliacion": "/superadmin/agentes",

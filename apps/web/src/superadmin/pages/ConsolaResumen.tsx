@@ -450,7 +450,7 @@ function TarjetaCorrida({ corrida }: { corrida: CorridaCron }) {
         <>
           {cuando} · {NOMBRE_VERTICAL[corrida.vertical] ?? corrida.vertical} · {t("superadmin.consola.corrida.tareas")}
           {" — "}
-          <Link to="/superadmin/salud" className="font-medium underline">
+          <Link to="/superadmin/operacion?tab=salud" className="font-medium underline">
             {t("superadmin.consola.corrida.verDetalle")}
           </Link>
         </>

@@ -192,7 +192,7 @@ describe("SuperAdminFacturacionPage", () => {
     await submitForm(form);
 
     expect(document.body.textContent).toContain("Stripe no está configurado en este entorno");
-    expect(document.body.querySelector('a[href="/superadmin/integraciones"]')).not.toBeNull();
+    expect(document.body.querySelector('a[href="/superadmin/operacion?tab=integraciones"]')).not.toBeNull();
   });
 });
 
