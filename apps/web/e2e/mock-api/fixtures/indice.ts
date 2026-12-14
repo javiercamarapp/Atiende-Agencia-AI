@@ -14,6 +14,7 @@ import { rutasRestaurantesCfoB } from "./restaurantes-cfo-b.ts";
 import { rutasRestaurantesCfoAnalisis } from "./restaurantes-cfo-analisis.ts";
 import { rutasRestaurantesPanel } from "./restaurantes-panel.ts";
 import { rutasRestaurantesQaR2 } from "./restaurantes-qa-r2.ts";
+import { rutasRestaurantesMapas } from "./restaurantes-mapas.ts";
 import { rutasSuperadmin } from "./superadmin.ts";
 
-export const todasLasRutas: readonly Ruta[] = [...rutasComunes, ...rutasCuenta, ...rutasRestaurantes, ...rutasRestaurantesAutopiloto, ...rutasRestaurantesCfo, ...rutasRestaurantesCfoB, ...rutasRestaurantesCfoAnalisis, ...rutasOperacionEncargado, ...rutasRestaurantesAgregados, ...rutasOperacionChofer, ...rutasOperacionTurno, ...rutasRestaurantesPanel, ...rutasRestaurantesAlta, ...rutasRestaurantesQaR2, ...rutasSuperadmin];
+export const todasLasRutas: readonly Ruta[] = [...rutasComunes, ...rutasCuenta, ...rutasRestaurantes, ...rutasRestaurantesAutopiloto, ...rutasRestaurantesCfo, ...rutasRestaurantesCfoB, ...rutasRestaurantesCfoAnalisis, ...rutasOperacionEncargado, ...rutasRestaurantesAgregados, ...rutasOperacionChofer, ...rutasOperacionTurno, ...rutasRestaurantesPanel, ...rutasRestaurantesAlta, ...rutasRestaurantesQaR2, ...rutasRestaurantesMapas, ...rutasSuperadmin];
