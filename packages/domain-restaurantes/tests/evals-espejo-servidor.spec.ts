@@ -60,7 +60,7 @@ describe("espejo del servidor dentro del modo real", () => {
       const port = (server.address() as { port: number }).port;
       const r = await ejecutarSuiteReal({ apiKey: "k", model: "m", maxUsd: 1, k: 1, casos: ["L19"], baseUrl: `http://127.0.0.1:${port}/api/v1/chat/completions` });
       expect(cuerpos).toHaveLength(0);
-      const eventos = r.resultados[0]!.eventos;
+      const eventos = r.resultados[0]!.eventos!;
       expect(eventos.filter((e) => e.tipo === "herramienta" && e.nombre === "escalar_a_humano")).toHaveLength(1);
       expect(eventos.filter((e) => e.tipo === "cliente")).toHaveLength(1);
     } finally {
@@ -181,5 +181,55 @@ describe("mundo: guardas del cierre del servidor con la máquina apagada (opció
       expect(registro).toContain(frase);
       expect(mundo).toContain(frase);
     }
+  });
+});
+
+describe("mundo: máquina de cierre encendida (PM_EVALS_CIERRE_MAQUINA=1, espejo de RESTAURANTES_CIERRE_MAQUINA_ESTADOS)", () => {
+  const preparar = async () => {
+    const { Mundo, cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const m = new Mundo(cargarSuite().casos.find((x) => x.id === "C11")!);
+    m.cierreMaquina = true;
+    const q = m.ejecutar("buscar_producto", { query: "alambre de pastor", branch_slug: "t1" }) as { id: string }[];
+    const items = [{ product_id: q[0]!.id, requested_quantity: 5 }];
+    m.cliente("quiero una orden de alambre para recoger, pago con tarjeta");
+    const cot = m.ejecutar("cotizar_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", items }) as { resumen_canonico?: string; quote: { total: number } };
+    const crear = (pago = "tarjeta") => m.ejecutar("crear_pedido", { branch_slug: "t1", canal: "recoger", payment_method: pago, customer_name: "Luz Moo", items, hora_recogida: "15:30" }) as { error?: string };
+    return { m, cot, crear };
+  };
+
+  it("cotizar devuelve el resumen canónico con renglones, pago y total, como registry.ts", async () => {
+    const { cot } = await preparar();
+    expect(cot.resumen_canonico).toMatch(/^Resumen de su pedido:/);
+    expect(cot.resumen_canonico).toContain("Pago: tarjeta");
+    expect(cot.resumen_canonico).toContain(`Total a pagar: $${cot.quote.total}`);
+  });
+
+  it("sin el resumen a la vista el «sí» no confirma; con el resumen y un «sí», confirma y crea", async () => {
+    const { m, cot, crear } = await preparar();
+    m.agente("¿Confirma su pedido?");
+    m.cliente("sí");
+    expect((m.ejecutar("confirmar_resumen", {}) as { error?: string }).error).toBeTruthy();
+    m.agente(cot.resumen_canonico!);
+    m.cliente("Sí");
+    expect((m.ejecutar("confirmar_resumen", {}) as { error?: string }).error).toBeUndefined();
+    expect(crear().error).toBeUndefined();
+    expect(m.comandas).toHaveLength(1);
+  });
+
+  it("crear con un pago distinto al confirmado no crea: rearma el resumen y pide otro sí", async () => {
+    const { m, cot, crear } = await preparar();
+    m.agente(cot.resumen_canonico!);
+    m.cliente("Sí");
+    m.ejecutar("confirmar_resumen", {});
+    const r = crear("efectivo") as { error?: string; resumen_canonico?: string };
+    expect(r.error).toMatch(/NO son los del resumen que el cliente confirmó/);
+    expect(r.resumen_canonico).toContain("Pago: efectivo");
+    expect(m.comandas).toHaveLength(0);
+  });
+
+  it("el texto que pide confirmar sin el total se sustituye por el resumen canónico (componerRespuestaConResumen)", async () => {
+    const { componerRespuestaConResumen } = await import("../src/agent-tools/cierre-maquina.ts");
+    const { cot } = await preparar();
+    expect(componerRespuestaConResumen("Listo. ¿Confirma su pedido?", cot.resumen_canonico!, cot.quote.total)).toContain(`Total a pagar: $${cot.quote.total}`);
   });
 });
