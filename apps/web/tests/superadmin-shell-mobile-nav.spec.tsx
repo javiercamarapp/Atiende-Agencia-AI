@@ -12,7 +12,6 @@ import { MOVIL_SUPERADMIN, PAGINAS_SUPERADMIN } from "../src/superadmin/rutas.ts
 import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { installMatchMediaStub, installMemoryLocalStorage } from "./test-utils/memory-storage.ts";
 import { afirmarCampanaMovil } from "./test-utils/menu-cuenta-movil.ts";
-import { categoriasSidebar, linksSidebar, tarjetaUsuario } from "./test-utils/sidebar-estructura.ts";
 
 vi.mock("../src/lib/useNotifications.ts", () => ({
   useNotifications: () => ({ items: [], unreadCount: 0, loading: false, refetch: () => {}, onMarkRead: () => {}, onMarkAllRead: () => {} }),
@@ -48,10 +47,12 @@ async function renderShell(onRequireLogin: () => void = () => {}, ruta = "/super
 }
 
 describe("SuperAdminShell — nav móvil", () => {
-  it("agrega MobileHeader y BottomNav con los destinos diarios + «Más»; Sidebar y BarraPagina quedan solo para escritorio", async () => {
+  it("agrega MobileHeader y BottomNav con los destinos diarios + «Más»; barra superior y BarraPagina quedan solo para escritorio", async () => {
     rendered = await renderShell();
     const root = rendered.container;
-    expect(root.querySelector('aside[aria-label="Navegación principal"]')!.className).toContain("md:flex");
+    // Rediseño estilo Skipper: en escritorio la barra superior sustituye al Sidebar.
+    expect(root.querySelector('aside[aria-label="Navegación principal"]')).toBeNull();
+    expect(root.querySelector('[data-testid="barra-grupos"]')!.className).toContain("md:grid");
     const headers = [...root.querySelectorAll("header")];
     expect(headers.some((h) => h.className.includes("md:hidden") && h.textContent?.includes("atiende"))).toBe(true);
     // La cabecera de escritorio vive dentro de un contenedor `hidden md:block` (VerticalShell).
@@ -64,7 +65,7 @@ describe("SuperAdminShell — nav móvil", () => {
 
   it("el item raíz «Resumen» solo queda activo en /superadmin (no en cada pantalla hija)", async () => {
     rendered = await renderShell(() => {}, "/superadmin/operacion");
-    const activos = [...rendered.container.querySelectorAll('aside a[aria-current="page"]')].map((a) => a.getAttribute("href"));
+    const activos = [...rendered.container.querySelectorAll('[data-testid="barra-grupos"] a.ds3-grupo-btn[aria-current="page"]')].map((a) => a.getAttribute("href"));
     expect(activos).toEqual(["/superadmin/operacion"]);
   });
 
@@ -78,14 +79,17 @@ describe("SuperAdminShell — nav móvil", () => {
     expect(root.querySelector('a[href="#contenido-principal"]')).not.toBeNull();
   });
 
-  it("el Sidebar es el mapa de rutas: siete páginas planas sin categorías, Notificaciones en el pie y la tarjeta de usuario", async () => {
+  it("la barra superior es el mapa de rutas: siete páginas en línea sin grupos, campana con su ruta (Notificaciones ya no se repite en el menú) y el menú de cuenta con nombre y rol", async () => {
     rendered = await renderShell();
     const root = rendered.container;
-    expect(categoriasSidebar(root)).toEqual([]);
-    expect(linksSidebar(root)).toEqual(PAGINAS_SUPERADMIN.map((r) => r.label));
-    const pie = [...root.querySelectorAll<HTMLAnchorElement>('aside[aria-label="Navegación principal"] > div a')].map((a) => [a.getAttribute("aria-label"), a.getAttribute("href")]);
-    expect(pie).toEqual([["Notificaciones", "/superadmin/notificaciones"]]);
-    expect(tarjetaUsuario(root)).toEqual({ nombre: "Root", rol: "Superadmin" });
+    const barra = root.querySelector('[data-testid="barra-grupos"]')!;
+    expect(barra.querySelectorAll("button.ds3-grupo-btn")).toHaveLength(0);
+    expect([...barra.querySelectorAll("a.ds3-grupo-btn")].map((a) => a.textContent?.trim())).toEqual(PAGINAS_SUPERADMIN.map((r) => r.label));
+    expect(barra.querySelector('a[data-testid="barra-campana"]')!.getAttribute("href")).toBe("/superadmin/notificaciones");
+    click(barra.querySelector<HTMLButtonElement>("button.ds3-circulo-avatar")!);
+    const menu = document.body.querySelector(".ds3-cuenta-menu")!;
+    expect(menu.querySelector(".ds3-cuenta-nombre b")!.textContent).toBe("Root");
+    expect(menu.querySelector(".ds3-cuenta-nombre small")!.textContent).toBe("Superadmin");
   });
 
   it("«Más» abre las siete páginas más Notificaciones: sin entradas fantasma ni rutas retiradas", async () => {

@@ -142,6 +142,29 @@ describe("VerticalShell disposicion=superior", () => {
     expect(document.querySelector('a[href="/r/demo/pedidos"]')).not.toBeNull();
   });
 
+  it("una sola seccion (superadmin): sus destinos van en linea como enlaces directos, sin menu de un solo grupo", () => {
+    rendered = renderComponent(
+      <MemoryRouter initialEntries={["/sa/cuentas/x"]}>
+        <VerticalShell
+          vertical="superadmin"
+          sections={[{ title: "Resumen", items: [{ to: "/sa", label: "Resumen", icon: Package, end: true }, { to: "/sa/cuentas", label: "Cuentas", icon: Users }] }]}
+          mobileItems={[]}
+          user={{ email: "sa@example.test", nombre: "SA", rol: "superadmin" }}
+          onLogout={() => {}}
+          header={{ icon: <span />, title: "Consola" }}
+          disposicion="superior"
+        >
+          <h1>Pagina</h1>
+        </VerticalShell>
+      </MemoryRouter>,
+    );
+    const barra = rendered.container.querySelector('[data-testid="barra-grupos"]')!;
+    const enlaces = [...barra.querySelectorAll<HTMLAnchorElement>("a.ds3-grupo-btn")];
+    expect(enlaces.map((a) => a.getAttribute("href"))).toEqual(["/sa", "/sa/cuentas"]);
+    expect(enlaces[1]!.getAttribute("aria-current")).toBe("page");
+    expect(barra.querySelector("button.ds3-grupo-btn")).toBeNull();
+  });
+
   it("disposicion lateral (por omision): Sidebar y sin barra de grupos ni riel", () => {
     const { container } = renderShell({ disposicion: "lateral" });
     expect(container.querySelector('[data-testid="barra-grupos"]')).toBeNull();
