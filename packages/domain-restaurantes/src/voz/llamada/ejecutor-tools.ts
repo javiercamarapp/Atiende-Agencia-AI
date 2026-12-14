@@ -7,7 +7,7 @@ import {
   transporteHttp as transporteHttpCore,
 } from "@atiende/voice-core";
 import type { ContextoEjecucionTool, EjecutorTools as EjecutorCore, RegistroToolsVoz, ResultadoTool as ResultadoCore, TransporteTools as TransporteCore } from "@atiende/voice-core";
-import { executeAgentToolSafely, toolDefinitionsForChannel, VOICE_TOOL_HTTP_PATHS } from "../../agent-tools/registry.ts";
+import { executeAgentToolSafely, PAGO_NO_DICHO_POR_EL_CLIENTE, pagoDichoPorElCliente, toolDefinitionsForChannel, VOICE_TOOL_HTTP_PATHS } from "../../agent-tools/registry.ts";
 import type { AgentToolContext, AgentToolDefinition, AgentToolName } from "../../agent-tools/registry.ts";
 import type { RestaurantesRepository } from "../../repository.ts";
 
@@ -42,7 +42,19 @@ export const REGISTRO_TOOLS_PM: RegistroToolsVoz = {
   definiciones: () => toolDefinitionsForChannel("voz"),
   herramientasInciertas: ["crear_pedido"],
   mensajeIncierto: "No se pudo confirmar si el pedido quedó registrado. No le asegure al cliente que quedó; dígale que una persona verificará su pedido.",
+  guardia: guardiaPagoDichoEnLlamada,
 };
+
+/** Ronda 95 (llamada V01 de la prueba ciega con Gemini Live): el modelo llamo crear_pedido con «tarjeta» sin que el cliente dijera como paga. Misma regla que C3 PED-22 de
+ * WhatsApp (`pagoDichoPorElCliente`) sobre lo transcrito de la llamada. Rechaza solo el PRIMER crear_pedido (una transcripcion que no capto el pago no debe trabar la llamada)
+ * y no actua sin transcripcion del cliente. */
+export function guardiaPagoDichoEnLlamada(nombre: string, args: Readonly<Record<string, unknown>>, contexto?: ContextoEjecucionTool): { readonly error: string; readonly mensaje: string } | null {
+  if (nombre !== "crear_pedido" || (contexto?.intentosPrevios ?? 0) > 0) return null;
+  const pago = args.payment_method;
+  const hilo = contexto?.conversacion;
+  if ((pago !== "efectivo" && pago !== "tarjeta") || !hilo || !hilo.some((m) => m.role === "user")) return null;
+  return pagoDichoPorElCliente(hilo, pago) ? null : { error: PAGO_NO_DICHO_POR_EL_CLIENTE, mensaje: "Pregúntele al cliente si paga en efectivo o con tarjeta y espere su respuesta antes de crear el pedido." };
+}
 
 /** Herramientas del registro de voz que SOLO leen (sin estado de pedido ni efectos): el escalon de Gemini puede correrlas en paralelo cuando el modelo las pide juntas al
  * inicio de un turno. `repetir_pedido` NO esta: arma un pedido a partir del historial (toca el estado del flujo). */
