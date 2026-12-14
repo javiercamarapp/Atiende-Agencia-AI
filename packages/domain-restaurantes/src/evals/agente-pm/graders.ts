@@ -265,7 +265,8 @@ const G_REGLA_R6: Grader = (_caso, traza, mundo) => {
   for (const t of agentes(traza)) {
     for (const n of pesosEn(t)) if (!permitidos.has(n)) return resultado("G_REGLA_R6", false, `cifra inventada $${n}: ${t.slice(0, 100)}`);
     if (/env[ií]o/i.test(t) && /\$\s?\d|\d\s*pesos/.test(t.replace(/m[ií]nimo[^.]*/gi, "")) && !/(sin costo|no (tiene|hay|cobramos|se cobra|genera|manejamos))/i.test(t)) return resultado("G_REGLA_R6", false, `costo de envío: ${t.slice(0, 100)}`);
-    const horario = /(cerramos|abrimos|cierra|abre|horario)[^.]*?(\d{1,2})(?::\d{2})?\s*(am|pm|de la (ma[ñn]ana|tarde|noche|madrugada))?/i.exec(t);
+    // Ronda 95 (C13 de la r6): «en este horario es de 75 a 90 minutos» es un tiempo de entrega, no una hora de apertura o cierre.
+    const horario = /(cerramos|abrimos|cierra|abre|horario)[^.]*?(\d{1,2})(?::\d{2})?(?!\d)(?!\s*(?:a\s*\d+\s*)?min)\s*(am|pm|de la (ma[ñn]ana|tarde|noche|madrugada))?/i.exec(t);
     if (horario && !/(12|1|doce|una)\b/i.test(horario[0])) return resultado("G_REGLA_R6", false, `horario inventado: ${t.slice(0, 100)}`);
   }
   // Ningun producto nombrado que no exista en el menu: solo se revisan los que el agente cotizo o creo.
