@@ -233,3 +233,51 @@ describe("RestaurantesCopilotoPage", () => {
     expect(llamadas.find((l) => l.method === "POST")?.url).toBe(`${API}/v1/restaurantes/prop-2/admin/chat-datos`);
   });
 });
+
+describe("RestaurantesCopilotoPage: acciones sobre la tabla y Excel", () => {
+  const FIN_PROMOS = {
+    t: "fin",
+    conversacionId: "11111111-1111-4111-8111-111111111111",
+    seq: 2,
+    respuesta: {
+      status: "ok",
+      text: "Promociones configuradas: 1 activas de 1.",
+      blocks: [{ tool: "promociones", title: "Promociones", columns: [{ key: "codigo", label: "Código", kind: "text" }, { key: "activa", label: "Activa", kind: "text" }], rows: [{ codigo: "2X1", activa: "Sí" }] }],
+      sources: [],
+      toolsUsed: ["promociones"],
+    },
+  };
+  const conPromos: Rutas = (url, init) => (init.method === "POST" && url.endsWith("/chat-datos") ? ndjson([FIN_PROMOS]) : undefined);
+  async function preguntarPromos(role: string): Promise<HTMLElement> {
+    instalarFetch(estadoOk, conPromos);
+    rendered = renderComponent(
+      <MemoryRouter>
+        <RestaurantesCopilotoPage apiBaseUrl={API} token="tok" propertyId="prop-1" orgSlug="demo" role={role} staffFullName="Ana" staffEmail="a@b.mx" />
+      </MemoryRouter>,
+    );
+    await esperar();
+    const root = rendered.container;
+    changeValue(root.querySelector("textarea")!, "¿Qué promociones tengo activas y cuántas veces se han usado?");
+    click(root.querySelector('button[aria-label="Enviar"]')!);
+    await esperar();
+    return root;
+  }
+
+  it("owner: bajo la tabla de promociones ofrece «Pausar 2X1» (confirmacion antes de cualquier PATCH) y «Descargar Excel»", async () => {
+    const root = await preguntarPromos("owner");
+    const pausar = porTexto(root, "Pausar 2X1");
+    expect(pausar).toBeDefined();
+    click(pausar!);
+    await esperar();
+    expect(document.querySelector("[role=alertdialog]")?.textContent).toContain("¿Pausar la promoción 2X1?");
+    expect(llamadas.some((l) => l.method === "PATCH")).toBe(false);
+    expect(root.querySelector('[aria-label="Descargar Excel"]')).not.toBeNull();
+  });
+
+  it("staff (sin promociones.editar): la misma respuesta no ofrece ninguna accion sobre la tabla", async () => {
+    const root = await preguntarPromos("staff");
+    expect(root.textContent).toContain("Promociones configuradas");
+    expect(porTexto(root, "Pausar 2X1")).toBeUndefined();
+    expect(root.querySelector("[data-testid=copiloto-acciones-bloque]")).toBeNull();
+  });
+});
