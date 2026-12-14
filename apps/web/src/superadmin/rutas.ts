@@ -24,7 +24,6 @@ import {
   KeyRound,
   LayoutGrid,
   LineChart,
-  ListChecks,
   Lock,
   MapPinned,
   MessageCircle,
@@ -66,7 +65,6 @@ export const AGENTES: readonly RutaSuperadmin[] = [
 ];
 
 export const NEGOCIO: readonly RutaSuperadmin[] = [
-  { to: "/superadmin/acciones", label: "Acciones", icon: ListChecks },
   { to: "/superadmin/cerebro", label: "Cerebro de ventas", icon: Brain },
   // SA-L-42/43: el mundo virtual del Cerebro (mapa) y la ficha del prospecto, con el mismo nombre de ruta que Likida.
   { to: "/superadmin/mapa-prospectos", label: "Mapa de prospectos", icon: MapPinned },
@@ -122,7 +120,6 @@ export const MOVIL_SUPERADMIN: readonly RutaSuperadmin[] = [
   { to: "/superadmin", label: "Resumen", icon: Newspaper, end: true },
   { to: "/superadmin/organizaciones", label: "Orgs", icon: Building2 },
   { to: "/superadmin/salud", label: "Salud", icon: Activity },
-  { to: "/superadmin/acciones", label: "Acciones", icon: ListChecks },
 ];
 
 /** El parte diario (antes en la raiz) vive aqui, sin item de menu: se llega por "Ver parte diario" del Resumen. */
@@ -137,6 +134,7 @@ export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/copiloto": "/superadmin",
   "/superadmin/agente-extractor": "/superadmin/agentes",
   "/superadmin/agente-conciliacion": "/superadmin/agentes",
+  "/superadmin/acciones": "/superadmin",
   // SA-L-21: las cuatro paginas de costos son pestanas de una sola (la pestana activa va en `?tab=`).
   "/superadmin/facturacion": "/superadmin/costos-facturacion?tab=facturacion",
   "/superadmin/costos-margen": "/superadmin/costos-facturacion?tab=costos",

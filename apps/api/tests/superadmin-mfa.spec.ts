@@ -199,8 +199,8 @@ describe("step-up de acciones sensibles", () => {
     expect(isSensitiveRoute("GET", "/superadmin/interruptores")).toBe(false);
     expect(isSensitiveRoute("POST", "/superadmin/impersonacion/sesiones")).toBe(true);
     expect(isSensitiveRoute("POST", "/superadmin/impersonacion/sesiones/abc/terminar")).toBe(false);
-    expect(isSensitiveRoute("POST", "/superadmin/acciones/intents/abc/confirmar")).toBe(true);
-    expect(isSensitiveRoute("POST", "/superadmin/acciones/intents/abc/cancelar")).toBe(false);
+    expect(isSensitiveRoute("POST", "/superadmin/planes/asignaciones/abc/confirmar")).toBe(true);
+    expect(isSensitiveRoute("POST", "/superadmin/planes/asignaciones/abc/cancelar")).toBe(false);
     expect(isSensitiveRoute("PUT", "/superadmin/gasto-api/plataforma/tope")).toBe(true);
     expect(isSensitiveRoute("POST", "/superadmin/organizaciones/acciones")).toBe(false);
     expect(isSensitiveRoute("POST", "/superadmin/organizaciones/acciones/x/confirmar")).toBe(true);
@@ -302,15 +302,15 @@ describe("step-up de acciones sensibles", () => {
     };
     const blando = await seguridadSetup({ mfaRepo: () => notMigrated });
     const sa = await blando.superadmin();
-    // un endpoint sensible EXISTENTE (confirmar una accion sugerida) sigue su camino normal: 404/409 del propio handler, nunca el step-up ni un 500
-    const res = await blando.app.request("/superadmin/acciones/intents/no-existe/confirmar", jsonRequestInit({}, bearer(sa.token)));
+    // un endpoint sensible EXISTENTE (confirmar la gestion de una organizacion) sigue su camino normal: 404/409 del propio handler, nunca el step-up ni un 500
+    const res = await blando.app.request("/superadmin/organizaciones/acciones/no-existe/confirmar", jsonRequestInit({}, bearer(sa.token)));
     expect([404, 409]).toContain(res.status);
     expect(await (await blando.app.request("/superadmin/mfa/estado", { headers: bearer(sa.token) })).json()).toMatchObject({ disponible: false });
     expect((await post(blando.app, "/superadmin/mfa/enrolar", {}, bearer(sa.token))).status).toBe(503);
 
     const duro = await seguridadSetup({ mfaRepo: () => notMigrated, env: { superadminMfaRequired: true } });
     const sa2 = await duro.superadmin();
-    expect((await duro.app.request("/superadmin/acciones/intents/no-existe/confirmar", jsonRequestInit({}, bearer(sa2.token)))).status).toBe(503);
+    expect((await duro.app.request("/superadmin/organizaciones/acciones/no-existe/confirmar", jsonRequestInit({}, bearer(sa2.token)))).status).toBe(503);
   });
 });
 

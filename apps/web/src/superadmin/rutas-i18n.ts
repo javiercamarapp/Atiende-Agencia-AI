@@ -10,7 +10,6 @@ export const CLAVE_RUTA_SUPERADMIN: Readonly<Record<string, Clave>> = {
   "/superadmin/agente-conciliacion|Agente de conciliación": "nav.agenteConciliacion",
   "/superadmin/agente-whatsapp|Agente de WhatsApp y voz": "nav.agenteWhatsappVoz",
   "/superadmin/model-ops|Model Ops": "nav.modelOps",
-  "/superadmin/acciones|Acciones": "nav.acciones",
   "/superadmin/cerebro|Cerebro de ventas": "nav.cerebroVentas",
   "/superadmin/mapa-prospectos|Mapa de prospectos": "nav.mapaProspectos",
   "/superadmin/organizaciones|Organizaciones": "nav.organizaciones",

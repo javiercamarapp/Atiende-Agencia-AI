@@ -275,7 +275,7 @@ describe("superadmin-impersonacion", () => {
     // exactas) -- quedaban accesibles con normalidad mientras había una
     // impersonación activa, pese al requisito "toda escritura se rechaza".
     const rutasMutantesSinGuardAntes: ReadonlyArray<{ method: string; path: string; body?: unknown }> = [
-      { method: "POST", path: "/superadmin/acciones/intents", body: {} },
+      { method: "POST", path: "/superadmin/organizaciones/acciones", body: {} },
       { method: "PUT", path: "/superadmin/gasto-api/organizaciones/org-x/tope", body: {} },
       { method: "PUT", path: "/superadmin/gasto-api/plataforma/tope", body: {} },
       { method: "POST", path: "/superadmin/resumen/generar", body: {} },

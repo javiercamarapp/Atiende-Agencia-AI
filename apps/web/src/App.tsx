@@ -65,7 +65,6 @@ const SuperAdminIntegracionesPage = cargaPerezosa(() => import("./superadmin/pag
 const SuperAdminSaludPage = cargaPerezosa(() => import("./superadmin/pages/Salud.tsx"), "SuperAdminSaludPage");
 const SuperAdminResumenPage = cargaPerezosa(() => import("./superadmin/pages/Resumen.tsx"), "SuperAdminResumenPage");
 const SuperAdminConsolaResumenPage = cargaPerezosa(() => import("./superadmin/pages/ConsolaResumen.tsx"), "SuperAdminConsolaResumenPage");
-const SuperAdminAccionesPage = cargaPerezosa(() => import("./superadmin/pages/Acciones.tsx"), "SuperAdminAccionesPage");
 const SuperAdminSeguridadPage = cargaPerezosa(() => import("./superadmin/pages/Seguridad.tsx"), "SuperAdminSeguridadPage");
 const SuperAdminInterruptoresPage = cargaPerezosa(() => import("./superadmin/pages/Interruptores.tsx"), "SuperAdminInterruptoresPage");
 const SuperAdminPrivacidadPage = cargaPerezosa(() => import("./superadmin/pages/Privacidad.tsx"), "SuperAdminPrivacidadPage");
@@ -343,11 +342,6 @@ function SuperAdminSaludRoute() {
 }
 
 
-function SuperAdminAccionesRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminAccionesPage {...ctx} />;
-}
-
 function SuperAdminSeguridadRoute() {
   const ctx = useSuperAdminCtx();
   return <SuperAdminSeguridadPage {...ctx} />;
@@ -533,7 +527,6 @@ export function App() {
           <Route path="/superadmin/organizaciones" element={<SuperAdminOrganizacionesRoute />} />
           <Route path="/superadmin/organizaciones/:id" element={<SuperAdminOrganizacionFichaRoute />} />
           <Route path="/superadmin/organizaciones/:id/whatsapp" element={<SuperAdminWhatsappMetaRoute />} />
-          <Route path="/superadmin/acciones" element={<SuperAdminAccionesRoute />} />
           <Route path="/superadmin/seguridad" element={<SuperAdminSeguridadRoute />} />
           <Route path="/superadmin/interruptores" element={<SuperAdminInterruptoresRoute />} />
           <Route path="/superadmin/privacidad" element={<SuperAdminPrivacidadRoute />} />

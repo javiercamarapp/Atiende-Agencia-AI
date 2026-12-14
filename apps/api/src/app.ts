@@ -27,7 +27,6 @@ import { superadminImpersonacionRoutes } from "./routes/superadmin-impersonacion
 import { superadminFacturacionRoutes } from "./routes/superadmin-facturacion.ts";
 import { superadminSaludRoutes } from "./routes/superadmin-salud.ts";
 import { superadminResumenRoutes } from "./routes/superadmin-resumen.ts";
-import { superadminAccionesRoutes } from "./routes/superadmin-acciones.ts";
 import { superadminMfaRoutes } from "./routes/superadmin-mfa.ts";
 import { superadminInterruptoresRoutes } from "./routes/superadmin-interruptores.ts";
 import { superadminWhatsappMetaRoutes } from "./routes/superadmin-whatsapp-meta.ts";
@@ -121,7 +120,6 @@ export function buildApp(deps: AppDeps): Hono {
   app.route("/", superadminFacturacionRoutes(deps));
   app.route("/", superadminSaludRoutes(deps));
   app.route("/", superadminResumenRoutes(deps));
-  app.route("/", superadminAccionesRoutes(deps));
   // MFA TOTP + step-up, interruptores de plataforma y gestion de organizaciones del
   // superadmin (autenticacion/gateo/step-up montados una vez en routes/superadmin.ts).
   app.route("/", superadminMfaRoutes(deps));
