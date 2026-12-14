@@ -1,7 +1,7 @@
 // El modo REAL de la prueba ciega esta protegido: no arranca sin banderas ni credencial, corta por tope de gasto estimado y no
 // filtra la API key. Aqui se prueba con un WebSocket falso; la corrida contra Gemini real es manual (docs/VOZ-PM.md).
 import { describe, expect, it } from "vitest";
-import { ejecutarPruebaCiegaReal, opcionesRealVozDesdeEntorno } from "../src/voz/simulador/real.ts";
+import { ejecutarPruebaCiegaReal, opcionesRealVozDesdeEntorno, prepararEntornoPruebaCiega } from "../src/voz/simulador/real.ts";
 import { GUIONES_ES_MX } from "../src/voz/simulador/guiones-es-mx.ts";
 import { BLOQUE_NATURALIDAD } from "@atiende/voice-core";
 import type { SocketLive } from "../src/voz/llamada/gemini-live-sesion.ts";
@@ -86,5 +86,19 @@ describe("VOZ_EVALS_HUMANIZAR: el preset restaurante-humano se puede evaluar con
     const con = await instruccionEnviada(true);
     expect(con.endsWith(BLOQUE_NATURALIDAD)).toBe(true);
     expect(await instruccionEnviada(false)).not.toContain(BLOQUE_NATURALIDAD);
+  });
+});
+
+describe("entorno de la prueba ciega en modo real (ronda 95)", () => {
+  it("V22 necesita los umbrales de pedido grande con los que corre la prueba con proveedor falso: se ponen si faltan", () => {
+    const env: Record<string, string | undefined> = {};
+    const puestos = prepararEntornoPruebaCiega(env);
+    expect(env).toMatchObject({ PM_PEDIDO_GRANDE_TOTAL_MXN: "4000", PM_PEDIDO_GRANDE_KG: "5", PM_PEDIDO_GRANDE_SIN_HISTORIAL_EFECTIVO_MXN: "2500" });
+    expect(puestos).toHaveLength(3);
+  });
+  it("un valor ya definido se respeta", () => {
+    const env: Record<string, string | undefined> = { PM_PEDIDO_GRANDE_TOTAL_MXN: "6000" };
+    prepararEntornoPruebaCiega(env);
+    expect(env.PM_PEDIDO_GRANDE_TOTAL_MXN).toBe("6000");
   });
 });
