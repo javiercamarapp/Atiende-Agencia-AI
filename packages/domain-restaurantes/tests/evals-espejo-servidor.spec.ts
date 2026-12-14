@@ -275,3 +275,15 @@ describe("mundo: combo del martes como en promotions.ts (las aguas son renglones
     expect((await cotizar("t7", [{ nombre: "Agua de Jamaica", piezas: 1 }, { nombre: "Horchata", piezas: 1 }])).quote.total).toBe(328 + 120);
   });
 });
+
+describe("cliente simulado: no cambia el tipo de entrega de su guion (L33)", () => {
+  it("con direccion en sus datos o domicilio en la apertura, se queda a domicilio; y elige la primera opcion si su guion no dice", async () => {
+    const { sistemaClienteSimulado } = await import("../src/evals/agente-pm/real.ts");
+    const { cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const c = cargarSuite().casos.find((x) => x.id === "L33")!;
+    const s = sistemaClienteSimulado(c, "Prolongación Montejo");
+    expect(s).toContain("su pedido es A DOMICILIO: nunca cambie a recoger por su cuenta");
+    expect(s).toContain("elija la primera que le ofrezca");
+    expect(s).toContain("WhatsApp de la sucursal Prolongación Montejo");
+  });
+});
