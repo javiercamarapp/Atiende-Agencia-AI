@@ -12,7 +12,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { RestaurantesFijadosCopiloto } from "./Copiloto.tsx";
 import { GraficaTendencia } from "../components/GraficaTendencia.tsx";
-import { Navigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
+import { BarraEnVivoRestaurantes } from "../components/envivo/BarraEnVivoRestaurantes.tsx";
 import {
   AgentRunCard,
   Button,
@@ -150,6 +151,7 @@ export function RestaurantesDashboardPage({
   staffEmail,
 }: RestaurantesShellContext) {
   const { t, idioma } = useI18n(restaurantesResumen);
+  const navigate = useNavigate();
   const [period, setPeriod] = useState<StatsPeriod>("30");
   const [data, setData] = useState<DashboardData | null>(null);
   const [extras, setExtras] = useState<Extras>(EXTRAS_VACIOS);
@@ -469,6 +471,8 @@ export function RestaurantesDashboardPage({
 
   return (
     <PageContainer padding="none" size="xl" className="[&>*]:min-w-0">
+      {/* Rediseño estilo Skipper: franja «en vivo» de ancho completo; cada cifra abre su filtro en el mapa de En vivo. */}
+      <BarraEnVivoRestaurantes apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} alcance="sucursal" onFiltro={(f) => navigate(`${base}/en-vivo?filtro=${f}`)} />
       <ResumenLayout
         estadoDatos={estadoDatos}
         atencion={atencion}
