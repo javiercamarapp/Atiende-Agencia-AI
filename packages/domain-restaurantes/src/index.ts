@@ -197,6 +197,33 @@ export {
 export type { AvisoPagoTransferencia, EstadoPagoTransferencia, FormaPago, LecturaDatosTransferencia } from "./pago-transferencia.ts";
 export { MOTIVO_REPARTO_NO_DISPONIBLE, mensajeSolicitudReparto } from "./reparto/mensajes.ts";
 export type { DatosMensajeReparto, EstadoSolicitudReparto, SolicitudRepartoInput } from "./reparto/mensajes.ts";
+export { mensajeGrupoRepartidores, montoGrupo } from "./reparto/mensaje-grupo.ts";
+export type { DatosMensajeGrupo } from "./reparto/mensaje-grupo.ts";
+export {
+  CONFIG_REPARTO_POR_OMISION,
+  RepartoNoDisponibleError,
+  RepartoNoEncontradoError,
+  RepartoParametrosError,
+  RepartoSinAccesoError,
+  RepartoYaAsignadoError,
+  asignarRepartidorExterno,
+  barrerAvisosReparto,
+  barrerVigilanciaAgente,
+  estadoVigilancia,
+  guardarConfigReparto,
+  guardarRepartidorExterno,
+  leerConfigReparto,
+  leerMetricasReparto,
+  leerRepartoPedido,
+  leerUmbralesEscalacionAgente,
+  leerVigilanciaAgente,
+  liberarRepartidorExterno,
+  listarRepartidoresExternos,
+  resumirMetricasReparto,
+  validarConfigReparto,
+} from "./reparto/fase1.ts";
+export type { AsignacionReparto, ConfigReparto, ConfigRepartoInput, EstadoVigilancia, MedicionPedido, MetricasReparto, RepartidorExterno, RepartoPedido, ResultadoAsignacion, ResultadoBarrido, UmbralesEscalacionAgente, VigilanciaAgente } from "./reparto/fase1.ts";
+export { COPY_ESCALACION_PLAZO, debeEscalarPorPlazo } from "./whatsapp/escalacion-por-plazo.ts";
 
 // Fase de correo — ver emails/layout.ts, emails/order-templates.ts,
 // emails/staff-invite-template.ts, email-dispatch.ts.
