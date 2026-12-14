@@ -13,6 +13,7 @@ import { OpenRouterProvider } from "@atiende/agent-core";
 import type { LlmMessage, OpenRouterModelParams } from "@atiende/agent-core";
 import { VOZ_PLATAFORMA, crearProveedorCascadaLlamada } from "@atiende/voice-core";
 import type { PuertoLlmVoz } from "@atiende/voice-core";
+import { fetchSinAudio } from "@atiende/voice-core/simulador";
 import { percentil } from "../../evals/agente-pm/real.ts";
 import { crearClienteReactivoVoz, guionesParaModeloReal, trazaLlamada } from "./cliente-reactivo.ts";
 import { correrGuion } from "./correr-guion.ts";
@@ -68,9 +69,6 @@ export interface ResultadoCascadaReal {
 }
 
 class TopeDeGastoVoz extends Error {}
-
-/** `fetch` de la sintesis: audio vacio, sin red (la prueba mide al LLM, no al TTS). */
-const fetchSinAudio: typeof fetch = async () => new Response(new Uint8Array(0), { status: 200, headers: { "content-type": "audio/pcm" } });
 
 export async function ejecutarCascadaReal(opts: OpcionesCascadaReal): Promise<ResultadoCascadaReal> {
   const proveedor = new OpenRouterProvider({
