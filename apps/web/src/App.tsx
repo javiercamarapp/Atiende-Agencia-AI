@@ -42,7 +42,9 @@ const RestaurantesCampanasPage = cargaPerezosa(() => import("./verticals/restaur
 const RestaurantesPrivacidadPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Privacidad.tsx"), "PrivacidadPage");
 const RestaurantesConversacionesPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Conversaciones.tsx"), "ConversacionesPage");
 const RestaurantesTurnosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Turnos.tsx"), "TurnosPage");
+// Rediseño estilo Skipper (14-dic-2026): En vivo (mapa, repartidores, calor y recorrido) y Horarios (semana y puentes).
 const RestaurantesEnVivoPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/EnVivo.tsx"), "EnVivoPage");
+const RestaurantesHorariosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Horarios.tsx"), "HorariosPage");
 const RestaurantesAvisosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/AvisosStaff.tsx"), "AvisosStaffPage");
 const AceptarInvitacionPage = cargaPerezosa(() => import("./shell/AceptarInvitacion.tsx"), "AceptarInvitacionPage");
 const SeleccionarVerticalPage = cargaPerezosa(() => import("./shell/SeleccionarVertical.tsx"), "SeleccionarVerticalPage");
@@ -205,6 +207,7 @@ function AlPanelDeRestaurantes() {
 }
 const RestaurantesTurnosRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesTurnosPage {...ctx} />);
 const RestaurantesEnVivoRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesEnVivoPage {...ctx} />);
+const RestaurantesHorariosRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesHorariosPage {...ctx} />);
 // R-16: avisos del staff (Mis avisos para todos; matriz del equipo y umbral de entrega tardia para owner/admin).
 const RestaurantesAvisosRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesAvisosPage {...ctx} />);
 // CHAT-08 -- Copiloto ("Pregúntale a tus datos"): pagina generica de @atiende/ui conectada al chat-datos real de restaurantes.
@@ -396,6 +399,7 @@ export function App() {
         <Route path="/restaurantes/:orgSlug/conversaciones" element={<RestaurantesConversacionesRoute />} />
         <Route path="/restaurantes/:orgSlug/turnos" element={<RestaurantesTurnosRoute />} />
         <Route path="/restaurantes/:orgSlug/en-vivo" element={<RestaurantesEnVivoRoute />} />
+        <Route path="/restaurantes/:orgSlug/horarios" element={<RestaurantesHorariosRoute />} />
         <Route path="/restaurantes/:orgSlug/avisos" element={<RestaurantesAvisosRoute />} />
         <Route path="/restaurantes/:orgSlug/copiloto" element={<RestaurantesCopilotoRoute />} />
         <Route path="/restaurantes/:orgSlug/cfo/*" element={<RestaurantesCfoRoute />} />
