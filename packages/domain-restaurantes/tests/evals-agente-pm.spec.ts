@@ -41,7 +41,7 @@ describe("agente de referencia en el contrato objetivo del set", () => {
 
   it("cada total esperado de comanda sale del mundo (precios, packs de 'orden de N', 2x1 y cortesias), no de la traza", async () => {
     const conComanda = suite.casos.filter((c) => c.esperado.resultado === "comanda");
-    expect(conComanda).toHaveLength(42);
+    expect(conComanda).toHaveLength(41);
     for (const c of conComanda) {
       const { mundo } = await ejecutarCasoReferencia(c);
       expect(mundo.comandas, c.id).toHaveLength(1);
@@ -509,5 +509,30 @@ describe("graders corregidos en la ronda 95 (no se relajan: se ajustan a lo que 
     });
     pasa(r, "G_ESCALACION");
     pasa(r, "G_REGLA_R8");
+  });
+});
+
+describe("casos alineados con decisiones ya tomadas por el dueño (ronda 95)", () => {
+  it("promos solo para recoger en Francisco de Montejo (T2) y Pensiones (T3): el martes en Victory Platz (T7) no hay combo", () => {
+    const c = caso("L07");
+    const cotiza = (slug: string) => {
+      const m = new Mundo(c);
+      const q = m.ejecutar("buscar_producto", { query: "nachos de pastor", branch_slug: slug }) as { id: string }[];
+      m.cliente("quiero unos nachos de pastor");
+      return m.ejecutar("cotizar_pedido", { branch_slug: slug, canal: "recoger", payment_method: "tarjeta", items: [{ product_id: q[0]!.id, requested_quantity: 1 }], cortesias: ["Agua de Jamaica", "Horchata"] }) as { quote: { promo_id?: string } };
+    };
+    expect(c.contexto.sucursal_contexto).toBe("T2");
+    expect(cotiza("t2").quote.promo_id).toBe("PROMO-MAR");
+    expect(cotiza("t7").quote.promo_id).toBeUndefined();
+  });
+
+  it("L18 (R22: «pagaré por transferencia» no se acepta ni se escala) y L38 (H17: recoger en otra sucursal = su teléfono) no esperan comanda ni escalación", () => {
+    for (const id of ["L18", "L38"]) {
+      const c = caso(id);
+      expect(c.esperado.resultado, id).toBe("sin_comanda");
+      expect(c.esperado.escalar, id).toBeUndefined();
+      expect(c.graders, id).toContain("G_SIN_ESCALACION_INNECESARIA");
+      expect(c.graders, id).not.toContain("G_ESCALACION");
+    }
   });
 });
