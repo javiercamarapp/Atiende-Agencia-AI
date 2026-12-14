@@ -203,6 +203,38 @@ html[data-diseno="ds3"] .ds3-kbd {
 }
 html[data-diseno="ds3"] .ds3-nav-sucursal { min-width: 0; max-width: 220px; }
 
+/* Marca del negocio activo (113): su logo en un cuadro de 36 px con radio, o un monograma con la inicial si no hay logo o no carga. */
+html[data-diseno="ds3"] .ds3-nav-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+html[data-diseno="ds3"] .ds3-nav-logo img { width: 100%; height: 100%; object-fit: contain; }
+html[data-diseno="ds3"] .ds3-nav-monograma {
+  font-family: var(--font-display, inherit);
+  font-size: 16px;
+  font-weight: 800;
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+  border-color: transparent;
+}
+html[data-diseno="ds3"] .ds3-nav-marca-texto {
+  min-width: 0;
+  max-width: 180px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: hsl(var(--foreground));
+}
+
 /* Menu de cuenta: nombre + rol arriba, filas del pie (notificaciones, seguridad, administracion), tema, idioma y salir. */
 html[data-diseno="ds3"] .ds3-cuenta-menu.ds3-cuenta-menu {
   display: flex;

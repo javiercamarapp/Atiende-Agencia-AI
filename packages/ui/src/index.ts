@@ -282,6 +282,7 @@ export * from "./components/graficas-cfo.js";
 // i18n ES/EN (ds3): proveedor, `t()` con claves tipadas, plurales y formato es-MX / en-US. La preferencia vive en lib/idioma.
 export * from "./i18n/index.js";
 // Rediseño estilo Skipper (14-dic-2026): navegacion superior por grupos, riel de acciones rapidas y buscador Ctrl K.
+export { MarcaNegocio, inicialDe, type MarcaNegocioProps } from "./components/navegacion/MarcaNegocio.js";
 export { BarraGrupos, seccionActiva, moverFocoConFlechas, type BarraGruposProps, type CuentaBarra } from "./components/navegacion/BarraGrupos.js";
 export { RielAcciones, useAtajoBuscar, type AccionRiel, type MedidorRiel, type RielAccionesProps } from "./components/navegacion/RielAcciones.js";
 export {
