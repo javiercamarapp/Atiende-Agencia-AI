@@ -66,9 +66,12 @@ describe("terminal implicita: createOrder", () => {
 
   it("solo el valor exacto del enum dispara la nota: texto libre de pago se rechaza y nunca produce terminal", async () => {
     const f = buildRestaurantFixture();
-    for (const [i, metodo] of ["transferencia", "Tarjeta", "tarjeta de débito", "con terminal", "sin tarjeta", "tarjeta de regalo"].entries()) {
+    for (const [i, metodo] of ["Tarjeta", "tarjeta de débito", "con terminal", "sin tarjeta", "tarjeta de regalo"].entries()) {
       await expect(createOrder(f.repo, base(f, { customerPhone: `99900001${i}0`.slice(0, 10), paymentMethod: metodo as never }))).rejects.toThrow(OrderValidationError);
     }
+    // Migracion 108: «transferencia» es valor del enum (la cuenta que no la acepta la rechaza en el agente); nunca lleva terminal.
+    const trf = await createOrder(f.repo, base(f, { customerPhone: "9990000199", paymentMethod: "transferencia" }));
+    expect(trf.notes ?? "").not.toMatch(/Llevar terminal/);
   });
 
   it("la herramienta no reinterpreta la forma de pago: fuera del enum queda sin definir (se rechaza al crear), nunca tarjeta", () => {
