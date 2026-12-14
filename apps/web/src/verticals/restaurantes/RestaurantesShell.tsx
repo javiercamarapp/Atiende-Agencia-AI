@@ -65,6 +65,7 @@ import { shell } from "@atiende/ui/i18n/shell";
 import { consola } from "@atiende/ui/i18n/consola";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import { accionesRapidas } from "./acciones-rapidas.ts";
+import { useMedidorCocina } from "./components/envivo/useMedidorCocina.ts";
 import { buscarGlobal } from "./mapas-client.ts";
 import { etiquetaEstado } from "./lib/en-vivo-presentacion.ts";
 
@@ -240,6 +241,12 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
   // Ambito visual del repo suelto (UNI-R0b): tokens, botones en pildora y overlays; el sidebar conserva su paleta.
   useAmbitoVertical("restaurantes");
   const s = useVerticalSession({ adapter: RESTAURANTES_SESSION, apiBaseUrl, orgSlug, onRequireLogin });
+  // Medidor de carga de cocina del riel (114): solo roles con lectura de mapas y con la sesion lista; sin dato real no se dibuja.
+  const medidor = useMedidorCocina(
+    s.fase === "listo" && s.session && COPILOTO_ROLES.has(s.role)
+      ? { apiBaseUrl, token: s.session.token, propertyId: s.propertyId, to: `/restaurantes/${orgSlug}/pedidos` }
+      : null,
+  );
 
   if (s.fase === "resolviendo") return <VerticalShellEstado estado="cargando" mensaje={t("shell.cargando")} />;
   if (s.fase === "sin-sesion") return null; // onRequireLogin ya disparó la redirección
@@ -292,6 +299,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
   return (
     <VerticalShellConectado
       disposicion="superior"
+      medidor={medidor}
       marca={<MarcaNegocio nombre={activeBranch.name} logoUrl={activeBranch.logoUrl ?? null} />}
       accionesRapidas={accionesRapidas(orgSlug, { operacion, gestion: STAFF_NAV_ROLES.has(role) })}
       buscarRemoto={COPILOTO_ROLES.has(role) ? buscarRemoto : undefined}

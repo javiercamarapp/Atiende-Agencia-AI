@@ -134,6 +134,19 @@ export function fetchResumenMapas(fetchImpl: typeof fetch, apiBaseUrl: string, t
   return leer<ResumenMapas>(fetchImpl, `${raiz(apiBaseUrl, propertyId)}/admin/mapas/resumen?alcance=${alcance}`, token, signal);
 }
 
+/** 114: carga de cocina. `capacidadP90` null = historial insuficiente: el riel no dibuja el medidor. */
+export interface CargaCocina {
+  readonly abiertos: number;
+  readonly capacidadP90: number | null;
+  readonly muestras: number;
+  readonly horaLocal: number;
+  readonly generadoAt: string;
+}
+
+export function fetchCargaCocina(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, signal?: AbortSignal) {
+  return leer<CargaCocina>(fetchImpl, `${raiz(apiBaseUrl, propertyId)}/admin/mapas/carga-cocina`, token, signal);
+}
+
 export function fetchEnVivo(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, signal?: AbortSignal) {
   return leer<EnVivo>(fetchImpl, `${raiz(apiBaseUrl, propertyId)}/admin/mapas/en-vivo`, token, signal);
 }

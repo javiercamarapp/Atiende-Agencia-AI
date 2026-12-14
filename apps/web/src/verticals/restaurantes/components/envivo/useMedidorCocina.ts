@@ -1,0 +1,40 @@
+// Medidor de carga de cocina del riel (rediseño estilo Skipper, migracion 114): pedidos abiertos ahora contra el p90 historico de la sucursal en
+// esta hora. Solo con dato real: sin la 114, sin historial suficiente (capacidad null), con error o para roles sin lectura, no se dibuja.
+import type { MedidorRiel } from "@atiende/ui";
+import { traductorActivo } from "@atiende/ui";
+import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
+import { fetchCargaCocina, type CargaCocina } from "../../mapas-client.ts";
+import { useLecturaViva } from "./useLecturaViva.ts";
+
+export const SONDEO_CARGA_MS = 60_000;
+const t = traductorActivo(restaurantesEnVivo);
+
+/** null = no se dibuja (capacidad desconocida o cero). La fraccion la recorta el anillo. */
+export function medidorDeCarga(carga: CargaCocina, to: string): MedidorRiel | null {
+  if (carga.capacidadP90 === null || carga.capacidadP90 <= 0) return null;
+  const capacidad = Math.max(1, Math.round(carga.capacidadP90));
+  return {
+    valor: carga.abiertos / capacidad,
+    texto: `${carga.abiertos}/${capacidad}`,
+    etiqueta: t("restaurantes.enVivo.medidor", { abiertos: carga.abiertos, capacidad }),
+    to,
+  };
+}
+
+export interface ConexionMedidor {
+  readonly apiBaseUrl: string;
+  readonly token: string;
+  readonly propertyId: string;
+  readonly to: string;
+}
+
+/** `conexion` null = apagado (sesion sin resolver o rol sin acceso): no consulta nada. */
+export function useMedidorCocina(conexion: ConexionMedidor | null): MedidorRiel | null {
+  const { estado } = useLecturaViva(
+    (senal) => (conexion ? fetchCargaCocina(fetch, conexion.apiBaseUrl, conexion.token, conexion.propertyId, senal) : Promise.resolve({ estado: "no_disponible" as const, motivo: "apagado" })),
+    conexion ? conexion.propertyId : "apagado",
+    SONDEO_CARGA_MS,
+  );
+  if (!conexion || estado.fase !== "ok") return null;
+  return medidorDeCarga(estado.datos, conexion.to);
+}
