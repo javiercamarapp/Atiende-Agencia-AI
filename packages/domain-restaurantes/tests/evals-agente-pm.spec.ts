@@ -550,3 +550,19 @@ describe("G_REGLA_R11: el teléfono público de una sucursal no es un dato de un
     falla(ajeno, "G_REGLA_R11");
   });
 });
+
+describe("G_ESCALACION: «Lo paso a la sucursal… le confirman» es el aviso de lo que va a pasar", () => {
+  it("con esa frase en el turno del aviso pasa; con «¿algo más?» sigue fallando", async () => {
+    const aviso = (e: EventoTraza[]) => e.findIndex((x) => x.tipo === "herramienta" && x.nombre === "escalar_a_humano");
+    const conFrase = (texto: string) =>
+      mutar("L19", (_m, e) => {
+        const i = aviso(e);
+        const ultimoCliente = e.slice(0, i).map((x) => x.tipo).lastIndexOf("cliente");
+        for (let k = e.length - 1; k > ultimoCliente; k--) if (e[k]!.tipo === "agente") e.splice(k, 1);
+        e.splice(aviso(e) + 1, 0, { tipo: "agente", texto });
+      });
+    const ok = await conFrase("Lo paso a la sucursal para que revisen su caso. Le confirman en un momento.");
+    expect(ok.graders.find((g) => g.grader === "G_ESCALACION")).toMatchObject({ ok: true });
+    falla(await conFrase("Con gusto, ¿algo más?"), "G_ESCALACION");
+  });
+});
