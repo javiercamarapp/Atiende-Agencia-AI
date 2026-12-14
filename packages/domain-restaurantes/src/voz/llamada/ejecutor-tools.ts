@@ -44,6 +44,7 @@ export const REGISTRO_TOOLS_PM: RegistroToolsVoz = {
   definiciones: () => toolDefinitionsForChannel("voz"),
   herramientasInciertas: ["crear_pedido"],
   mensajeIncierto: "No se pudo confirmar si el pedido quedó registrado. No le asegure al cliente que quedó; dígale que una persona verificará su pedido.",
+  prepararArgs: conDireccionEnCifras,
   guardia: (nombre, args, contexto) => guardiaPagoDichoEnLlamada(nombre, args, contexto) ?? guardiaOrdenesDichasEnLlamada(nombre, args, contexto),
 };
 
@@ -92,7 +93,7 @@ export function crearEjecutorTools(opts: EjecutorToolsOpciones): EjecutorTools {
     timeoutMs: opts.timeoutMs,
     ...(opts.ahora ? { ahora: opts.ahora } : {}),
     transporte: async (nombre, args, senal, contexto) => {
-      const salida = await opts.transporte(nombre as AgentToolName, conDireccionEnCifras(nombre, args), senal, contexto);
+      const salida = await opts.transporte(nombre as AgentToolName, args, senal, contexto);
       return { resultado: salida.resultado, entidadId: salida.orderId };
     },
   });
