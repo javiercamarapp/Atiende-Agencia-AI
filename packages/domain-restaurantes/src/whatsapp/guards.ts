@@ -444,6 +444,14 @@ export function branchAlreadyKnown(entryBranchName: string | null, assistantText
   return assistantTexts.some((text) => names.some((name) => text.toLowerCase().includes(name)));
 }
 
+/**
+ * Aviso de una transferencia YA hecha fuera del perfil PM. La respuesta fija de la regla dice «solo aceptamos efectivo o tarjeta», que es la politica de PM: el grupo de tres
+ * marcas (perfil generico) si acepta transferencia (evals del grupo, 14-dic). Una cuenta generica CON su propia fila de configuracion recibe este aviso sin politica de pago;
+ * sin fila (configuracion por omision, la de la bateria original) y en PM se conserva la respuesta de la regla.
+ */
+export const TRANSFERENCIA_REPLY_SIN_POLITICA =
+  "Gracias por avisar. Ya avisé al equipo para que revise su pago y le confirme por aquí. Por favor no comparta datos de su tarjeta ni contraseñas en este chat.";
+
 export type HighRiskIntent = "cancelacion_modificacion" | "modificacion_pedido" | "cobro_duplicado" | "urgencia" | "privacidad_arco" | "transferencia" | "alergia_salud" | "queja" | "cliente_lo_pide";
 
 export interface HighRiskMatch {
