@@ -90,6 +90,8 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
     <>
       <VerticalShell
         vertical="superadmin"
+        // Rediseño estilo Skipper: en escritorio la barra superior con sus 7 destinos en linea y el riel con Buscar (Ctrl K, solo pantallas).
+        disposicion="superior"
         sections={SECTIONS}
         sidebarPie={pie}
         mobileItems={MOBILE_ITEMS}
