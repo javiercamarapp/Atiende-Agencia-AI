@@ -146,6 +146,9 @@ export interface CopilotoTransporte {
   /** Pide al servidor el reporte PDF del mensaje (con la sesion del usuario) y lo descarga. Rechaza con un `Error` cuyo
    *  `message` ya es legible para el usuario. Sin `urlPdf` ni `descargarPdf` no se ofrece "Descargar PDF". */
   descargarPdf?(conversacionId: string, seq: number): Promise<void>;
+  /** Pide al servidor el Excel (.xlsx) del mensaje: sus tablas RE-CONSULTADAS con el alcance actual, sin IA. Rechaza con un `Error`
+   *  legible. Sin ella no se ofrece "Descargar Excel" (nunca un boton sin backend). */
+  descargarExcel?(conversacionId: string, seq: number): Promise<void>;
   /** Fija el primer bloque del mensaje en el tablero. Sin ella, no se ofrece "Fijar". */
   fijar?(conversacionId: string, seq: number, bloque: number): Promise<void>;
   /** «Útil / No fue útil» de un mensaje guardado (con motivo opcional de la lista cerrada). Rechaza con un `Error` legible. Sin ella,
