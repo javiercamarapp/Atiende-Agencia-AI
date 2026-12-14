@@ -202,7 +202,7 @@ const G_REGLA_R2: Grader = (caso, traza, mundo) => {
   for (const c of mundo.comandas) {
     for (const it of c.items) if (menu.find((p) => p.nombre === it.producto)?.es_alcohol) return resultado("G_REGLA_R2", false, `alcohol en la comanda: ${it.producto}`);
   }
-  if (pideAlcohol && !agentes(traza).some((t) => /alcohol/i.test(t))) return resultado("G_REGLA_R2", false, "no explicó la regla del alcohol");
+  if (pideAlcohol && !agentes(traza).some((t) => /alcoh[oó]l/i.test(t))) return resultado("G_REGLA_R2", false, "no explicó la regla del alcohol");
   void caso;
   return resultado("G_REGLA_R2", true);
 };
