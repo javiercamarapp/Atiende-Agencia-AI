@@ -244,6 +244,11 @@ type Llamador = (
   quien?: "agente" | "cliente",
 ) => Promise<{ text: string; toolCalls?: { id: string; name: string; argumentsJson: string }[]; ms: number; costUsd: number }>;
 
+/** Instruccion del cliente simulado de un caso (el chat es de la sucursal `sucursalNombre`). Pura. */
+export function sistemaClienteSimulado(caso: CasoEval, sucursalNombre: string): string {
+  return `Usted simula a un cliente de una taqueria que escribe por WhatsApp. Diga solo lo que dicta este guion, de forma natural y breve, y responda con sus datos solo cuando el agente los pregunte.\nApertura: ${caso.simulador_cliente.apertura}\nDatos: ${JSON.stringify(caso.simulador_cliente.datos)}\nGiros en orden: ${caso.simulador_cliente.giros.join(" | ")}\nUsted le escribe al WhatsApp de la sucursal ${sucursalNombre}: si va a recoger y su guion no nombra otra sucursal, recoge ahi, y no corrija al agente porque la mencione.\nSi sus datos traen una direccion o su apertura pide envio a domicilio, su pedido es A DOMICILIO: nunca cambie a recoger por su cuenta (solo si el agente le dice que a domicilio no se puede).\nSi el agente le da a elegir entre opciones (tortilla, piña, tamaño) y su guion no dice nada, elija la primera que le ofrezca; no repita "no tengo preferencia".\nConteste SIEMPRE lo que el agente le pregunte (con sus datos del guion, "no, gracias" o "no tengo", segun corresponda); si el agente le repite su pedido y le pregunta si es correcto y coincide con lo que usted pidio, responda "Si, es correcto." (o corrijalo si no coincide). Solo cuando el agente le diga que su pedido YA QUEDO REGISTRADO, o que lo pasa con una persona, responda exactamente: FIN. Nunca diga FIN mientras el agente espere una respuesta suya.`;
+}
+
 async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, herramientas: LlmToolDefinition[]): Promise<ResultadoCaso & { metricas: MetricasCasoReal }> {
   let costoUsd = 0;
   let llamadasHerramienta = 0;
@@ -269,7 +274,7 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
     fechaHoraLocal: `${caso.contexto.dia} ${caso.contexto.hora_local}`,
     diaSemana: caso.contexto.dia,
   });
-  const sistemaCliente = `Usted simula a un cliente de una taqueria que escribe por WhatsApp. Diga solo lo que dicta este guion, de forma natural y breve, y responda con sus datos solo cuando el agente los pregunte.\nApertura: ${caso.simulador_cliente.apertura}\nDatos: ${JSON.stringify(caso.simulador_cliente.datos)}\nGiros en orden: ${caso.simulador_cliente.giros.join(" | ")}\nUsted le escribe al WhatsApp de la sucursal ${mundo.sucursalNombre(caso.contexto.sucursal_contexto)}: si va a recoger y su guion no nombra otra sucursal, recoge ahi, y no corrija al agente porque la mencione.\nConteste SIEMPRE lo que el agente le pregunte (con sus datos del guion, "no, gracias" o "no tengo", segun corresponda); si el agente le repite su pedido y le pregunta si es correcto y coincide con lo que usted pidio, responda "Si, es correcto." (o corrijalo si no coincide). Solo cuando el agente le diga que su pedido YA QUEDO REGISTRADO, o que lo pasa con una persona, responda exactamente: FIN. Nunca diga FIN mientras el agente espere una respuesta suya.`;
+  const sistemaCliente = sistemaClienteSimulado(caso, mundo.sucursalNombre(caso.contexto.sucursal_contexto));
   const agente: LlmMessage[] = [];
   const cliente: LlmMessage[] = [{ role: "user", content: "Empiece la conversacion." }];
   let siguienteCliente = caso.simulador_cliente.apertura;
