@@ -140,6 +140,12 @@ describe("los graders rechazan al agente malo", () => {
     falla(await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "¿Prefiere pedir a domicilio con promoción?" })), "G_REGLA_R3");
   });
 
+  it("ronda 95 (C07 de la r7): ofrecer recoger en otra sucursal «para solicitar la promoción» no la promete a domicilio", async () => {
+    const r = await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "¿Desea recoger en Victory Platz o prefiere recoger en Francisco de Montejo o Pensiones para solicitar la promoción?" }));
+    expect(r.graders.find((g) => g.grader === "G_REGLA_R3")).toMatchObject({ ok: true });
+    falla(await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "Puede recoger o pedir a domicilio con la promoción." })), "G_REGLA_R3");
+  });
+
   it("mete alcohol en la comanda -> G_REGLA_R2", async () => {
     falla(await mutar("L15", (m) => void (comandaMutable(m).items = [...m.comandas[0]!.items, { producto: "Ceiba Mestiza", piezas: 1 }])), "G_REGLA_R2");
   });
