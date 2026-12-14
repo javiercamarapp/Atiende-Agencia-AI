@@ -269,6 +269,7 @@ export { alertarHallazgosCfo, seleccionarAlertas, zonaDeOrganizacion, dentroDeHo
 export type { AlertaCfo, OpcionesAlertasCfo, ResultadoAlertasCfo, SucursalAlerta, EstadoAlertasCfo } from "./cfo/alertas.ts";
 export * from "./autopiloto/index.ts";
 export * from "./agregados/index.ts";
+export * from "./mapas/index.ts";
 export { descripcionSeguraDeError } from "./log-seguro.ts";
 export * from "./repartidor-perfil/index.ts";
 export * from "./exportar/index.ts";

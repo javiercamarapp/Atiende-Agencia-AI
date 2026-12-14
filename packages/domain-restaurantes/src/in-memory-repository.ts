@@ -24,6 +24,7 @@ import { haversineKm, normalizeZoneText } from "./nearest-branch.ts";
 import { ahoraEstricto, Cliente360Store, newMemAddress, type MemAddress } from "./cliente-360/in-memory.ts";
 import type { ClosureObservation, CustomerAddressChanges, CustomerAddressDetail, CustomerFicha, CustomerMemory, CustomerPolicy, CustomerPreference, CustomerProfilePatch, OrderClosureInput, PastOrder, PreferenceAction } from "./cliente-360/types.ts";
 import { isPreferenceKind, POLITICA_POR_OMISION } from "./cliente-360/types.ts";
+import type { Destino } from "./mapas/tipos.ts";
 import type {
   CanalPedido,
   Branch,
@@ -1351,6 +1352,27 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     if (!this.avisoEnCaminoConfigDisponible) return { disponible: false, activo: true };
     this.avisoEnCaminoActivo.set(organizationId, activo);
     return { disponible: true, activo };
+  }
+
+  // ---- Migracion 112: destino del pedido. Mismo orden de precision que restaurantes.pedido_destino_fijar. ----
+  /** false = base sin la 112. */
+  destinoPedidoDisponible = true;
+  readonly destinosPedido = new Map<string, Destino>();
+  /** Links de Maps guardados por `${customerId}|${address ?? ""}` (vacio = predeterminado). */
+  readonly mapsUrlDomicilios = new Map<string, string>();
+
+  async fijarDestinoPedido(organizationId: string, orderId: string, destino: Destino): Promise<"fijado" | "sin_cambio" | "no_disponible"> {
+    if (!this.destinoPedidoDisponible) return "no_disponible";
+    if (!this.orders.some((o) => o.id === orderId && o.organizationId === organizationId)) return "sin_cambio";
+    const rango = (f: Destino["fuente"] | undefined): number => (f === "cliente_ubicacion" ? 3 : f === "direccion_geocodificada" ? 2 : f === "zona_centroide" ? 1 : 0);
+    if (rango(destino.fuente) < rango(this.destinosPedido.get(orderId)?.fuente)) return "sin_cambio";
+    this.destinosPedido.set(orderId, destino);
+    return "fijado";
+  }
+
+  async mapsUrlDomicilioGuardado(_organizationId: string, customerId: string, address: string | null): Promise<string | null> {
+    if (!this.destinoPedidoDisponible) return null;
+    return this.mapsUrlDomicilios.get(`${customerId}|${address ?? ""}`) ?? null;
   }
 
   async marcarAvisoEnCamino(organizationId: string, orderId: string, estado: EstadoAvisoEnCamino): Promise<void> {

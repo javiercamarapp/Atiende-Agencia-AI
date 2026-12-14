@@ -7,6 +7,7 @@
 // función de negocio de customers.ts/orders.ts/whatsapp/* toca SQL directamente —
 // todas pasan por aquí, así que el mismo código de negocio corre igual en tests y
 // en producción.
+import type { Destino } from "./mapas/tipos.ts";
 import type { LecturaResumenConfig, ResumenConfig, VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
 import type { ClaveContadorAgente } from "./whatsapp/contadores-agente.ts";
 import type { EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino } from "./aviso-en-camino.ts";
@@ -422,6 +423,10 @@ export interface RestaurantesRepository {
   leerConfigAvisoEnCamino?(organizationId: string): Promise<LecturaConfigAvisoEnCamino>;
   /** Cambia el interruptor (la base exige owner/admin de toda la organizacion: `AvisoEnCaminoConfigRechazadaError`). */
   guardarConfigAvisoEnCamino?(organizationId: string, activo: boolean): Promise<LecturaConfigAvisoEnCamino>;
+  /** Migracion 112: fija el destino del pedido (una fuente menos precisa no pisa a una mas precisa). Base sin la 112: `no_disponible`. */
+  fijarDestinoPedido?(organizationId: string, orderId: string, destino: Destino): Promise<"fijado" | "sin_cambio" | "no_disponible">;
+  /** Migracion 112: link de Maps guardado en el domicilio del cliente (exacto, o el predeterminado si `address` es null). Base sin la 112: null. */
+  mapsUrlDomicilioGuardado?(organizationId: string, customerId: string, address: string | null): Promise<string | null>;
 
   // ---- Fase 9 — bandeja de notificaciones internas al staff (ver
   // order-notifications.ts, migrations/009_order_notifications.sql): sin push real
