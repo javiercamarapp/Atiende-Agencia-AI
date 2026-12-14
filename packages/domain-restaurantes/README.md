@@ -1,8 +1,6 @@
 # @atiende/domain-restaurantes
 
-Empezó como el port de Fase 1 del vertical restaurantes (ver
-`docs/REQUISITOS.md` para el detalle de diseño original), pero eso quedó
-desactualizado hace varias fases: hoy también incluye KPIs (`kpis.ts` +
+Dominio de restaurantes. Además del núcleo de pedidos, menú, sucursales y clientes, incluye KPIs (`kpis.ts` +
 `006_kpi_aggregates.sql`), promociones (`promotions.ts`), notificaciones
 reales de WhatsApp al cliente por cambio de estado de pedido
 (`order-notifications.ts`), asignación de repartidor, correo transaccional
@@ -20,20 +18,14 @@ plomería de WhatsApp) portados de `restaurantes/src` +
 `@atiende/core-tenancy` (`core.organization`/`core.property`, no una tabla
 `restaurants` aislada).
 
-Adaptadores duales (mismo patrón que `@atiende/core-conversation`):
+Adaptadores duales:
 `InMemoryRestaurantesRepository` (tests, dev sin Postgres real) y
 `PostgresRestaurantesRepository` (producción, sobre `TenantDbSession`).
 
 Migraciones SQL reales en `migrations/` (schema `restaurantes.*`, requiere
 `packages/db/migrations/0001_core_schema.sql` aplicada antes).
 
-Explícitamente fuera de alcance de este paquete todavía: agente de voz
-por teléfono (el núcleo de llamada y el simulador ya están en `src/voz/`; falta el worker de telefonía, ver `docs/VOZ-PM.md`), panel de superadmin propio (el back office cruzado de
-plataforma vive en `apps/api/src/routes/superadmin*.ts`/
-`apps/web/src/superadmin/`, no aquí). El agente de WhatsApp con LLM real y los
-dashboards de KPIs, que esta nota marcaba como "fuera de Fase 1", ya se
-construyeron en fases posteriores (ver arriba) — dejaron de estar fuera de
-alcance.
+El back office de plataforma vive en `apps/api/src/routes/superadmin*.ts` y `apps/web/src/superadmin/`, no aquí.
 
 ## Modelo por sucursal (primer cliente: Los Taquitos de PM) — migración 023
 
@@ -65,7 +57,7 @@ procedimiento con su asesor jurídico. Todo vive en `src/privacidad/` y en un `P
   antepone el aviso (`privacyNoticeWhatsApp`) una vez por teléfono-hash y versión del aviso
   (`restaurantes.privacy_notice_deliveries`, evidencia de entrega). Sin la 030 se usa "primer mensaje de la
   conversación".
-- **ARCO**: fast-path determinista antes del LLM (`runArcoFastPath`, mismo patrón que citas): el teléfono es el
+- **ARCO**: fast-path determinista antes del LLM (`runArcoFastPath`): el teléfono es el
   que escribe, confirmación explícita ("CONFIRMO") y plazos de 20 + 15 días desde la confirmación;
   `restaurantes.data_rights_requests/events` (bitácora append-only). Por voz el identificador de llamada puede
   falsearse: la solicitud queda con `identity_basis = 'llamada_identificador'` y el panel avisa que se verifique

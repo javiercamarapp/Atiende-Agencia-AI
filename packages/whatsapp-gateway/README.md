@@ -1,51 +1,21 @@
 # `@atiende/whatsapp-gateway`
 
-El dispatcher de WhatsApp saliente REAL que faltaba en las 3 verticales con agente
-de WhatsApp (citas/hoteles/restaurantes): cada webhook (`apps/api/src/routes/
-verticals/{citas,hoteles,restaurantes}/whatsapp.ts`) procesa el mensaje entrante y
-decide la respuesta correcta (`outcome.reply`), pero hasta este paquete esa
-respuesta nunca se enviaba de verdad — quedaba documentado como "responsabilidad
-del dispatcher de apps/worker (messaging_outbox), fuera de esta fase" en los 3
-webhooks. `apps/worker` nunca se construyó (ver `apps/worker/README.md`); el
-patrón real de trabajo periódico de este monorepo es una ruta interna gateada por
-`x-atiende-internal-secret` invocada por un scheduler externo (ver
-`apps/api/src/routes/verticals/citas/reminders.ts`) — este paquete sigue ese mismo
-patrón vía `apps/api/src/routes/internal/whatsapp-dispatch.ts`.
+Despachador de WhatsApp saliente. El webhook de restaurantes (`apps/api/src/routes/verticals/restaurantes/whatsapp.ts`) procesa el
+mensaje entrante y encola la respuesta en `messaging_outbox`; este paquete la envía por Meta Graph API desde la ruta interna
+`/internal/whatsapp/dispatch` (`apps/api/src/routes/internal/whatsapp-dispatch.ts`, cron de Vercel cada 5 minutos y disparo inline
+desde el webhook), autenticada con el secreto interno.
 
-## Por qué un paquete nuevo (y no extender `agent-core`)
+## Por qué un paquete propio (y no dentro de `agent-core`)
 
-`agent-core` es explícitamente el gateway **LLM** del monorepo (`LlmGateway`,
-escalera de proveedores, presupuesto por tokens). Un envío de WhatsApp no tiene
-escalera de fallback entre proveedores (solo existe Meta Graph API) ni presupuesto
-por tokens — meterlo ahí forzaría un concepto que no aplica. El paralelo
-estructural que motivó este diseño fue `packages/voice-gateway` (**retirado del
-árbol después, por falta de consumidor real — ver docs/CREDENCIALES.md §"Voz"**,
-pero la razón estructural sigue vigente): un paquete de canal hermano de
-`agent-core` que reutilizaba sus primitivas genéricas (`CircuitBreaker`, que es
-genérico por `providerId: string`, no atado a LLM) sin meterse dentro de
-`agent-core`. Este paquete sigue ese mismo patrón: reutiliza `@atiende/agent-core`'s
-`CircuitBreaker` (keyed por `phone_number_id` en vez de LLM provider id), sin
-duplicar su lógica.
+`agent-core` es el gateway **LLM** (escalera de proveedores, presupuesto por tokens). Un envío de WhatsApp no tiene escalera entre
+proveedores (solo existe Meta Graph API) ni presupuesto por tokens. Este paquete reutiliza el `CircuitBreaker` genérico de
+`@atiende/agent-core` (con clave `phone_number_id`) sin duplicar su lógica.
 
-## Por qué el shape de `messaging_outbox` se unificó en las 3 verticales
+## Puerto, no tabla compartida
 
-Antes de este cambio, solo `domain-citas` tenía una tabla `messaging_outbox` real
-(`migrations/003_waitlist_and_rate_limit.sql`, Fase 1). `domain-hoteles` y
-`domain-restaurantes` no tenían NINGÚN concepto de outbox — la respuesta del turn
-handler solo se persistía en el historial de la conversación (`whatsapp_append_turn`),
-nunca se encolaba para envío real. Este cambio agrega la misma tabla/funciones
-(`enqueue_messaging_outbox`, `claim_messaging_outbox_batch`,
-`complete_messaging_outbox_*`) a los 3 dominios — mismo shape de fila, mismo idioma
-de claim-con-lease-reclamable que ya usan `whatsapp_inbound_events`/
-`whatsapp_conversation_leases` en las 3 verticales.
-
-El punto de unificación real para este paquete es el puerto TS `MessagingOutboxPort`
-(`outbox-port.ts`), NO una tabla compartida entre schemas de Postgres — cada dominio
-sigue siendo dueño de su propio schema/clave de partición (`organization_id` en
-citas/restaurantes, `property_id` en hoteles, porque 1 número de WhatsApp = 1
-property ahí). Cada dominio expone su propio adaptador
-(`createXMessagingOutboxPort(repo)`, ver `packages/domain-*/src/whatsapp/outbox-adapter.ts`)
-que implementa ese puerto sobre su propio repositorio.
+El punto de unión es el puerto TS `MessagingOutboxPort` (`outbox-port.ts`), no una tabla común: cada dominio es dueño de su esquema y
+expone su adaptador (`packages/domain-restaurantes/src/whatsapp/outbox-adapter.ts`). La cola usa claim con lease reclamable
+(`claim_messaging_outbox_batch`, `complete_messaging_outbox_*`), el mismo patrón que `whatsapp_inbound_events`.
 
 ## Garantías
 
@@ -59,8 +29,7 @@ que implementa ese puerto sobre su propio repositorio.
   tabla — ver `tests/dispatcher.spec.ts::"un mensaje ya enviado nunca se reenvía en
   una segunda corrida"`.
 - **Aislamiento por mensaje**: un mensaje/número roto nunca tumba el resto del
-  batch ni de las otras verticales (la ruta interna aísla por vertical, igual que
-  `reminders.ts` aísla por tenant).
+  batch (la ruta interna aísla por organización).
 - **Fail-closed sin `WHATSAPP_ACCESS_TOKEN`**: `MetaGraphWhatsAppClient` lanza en
   el constructor si falta — nunca finge un envío.
 
@@ -68,26 +37,24 @@ que implementa ese puerto sobre su propio repositorio.
 
 ```ts
 import { MetaGraphWhatsAppClient, WhatsAppOutboundDispatcher } from "@atiende/whatsapp-gateway";
-import { createCitasMessagingOutboxPort } from "@atiende/domain-citas";
+import { createRestaurantesMessagingOutboxPort } from "@atiende/domain-restaurantes";
 
 const dispatcher = new WhatsAppOutboundDispatcher({
   graphClient: new MetaGraphWhatsAppClient({ accessToken: env.whatsappAccessToken! }),
 });
 
-const summary = await dispatcher.dispatchPending(createCitasMessagingOutboxPort(citasRepo), { limit: 25 });
+const summary = await dispatcher.dispatchPending(createRestaurantesMessagingOutboxPort(repo), { limit: 25 });
 ```
 
 En tests, sustituye `MetaGraphWhatsAppClient` por `FakeWhatsAppGraphClient` — nunca
 toca la red, deja que el test decida por llamada si falla y con qué error.
 
-## Plantillas HSM de WhatsApp (rubro 17 de la auditoría, R-27)
+## Plantillas HSM de WhatsApp
 
 La política de WhatsApp Business Platform exige una plantilla (HSM) PRE-APROBADA por
 Meta para cualquier mensaje que el negocio inicia FUERA de la ventana de 24 h que abre un
-mensaje entrante. Este monorepo encola varios envíos así (aviso de estado de un pedido de
-voz/web en `packages/domain-restaurantes/src/order-notifications.ts`; recordatorios y
-listas de espera de citas en `packages/domain-citas/src/reminders.ts`, que todavía NO
-declaran plantilla).
+mensaje entrante. Este monorepo encola envíos así (por ejemplo, el aviso de estado de un pedido de
+voz/web en `packages/domain-restaurantes/src/order-notifications.ts`).
 
 Soporte en el gateway:
 
@@ -104,8 +71,7 @@ Soporte en el gateway:
 - Ninguna prueba ni build de este paquete envía algo real: los tests usan `FakeWhatsAppGraphClient` o un
   `fetchImpl` falso.
 
-PL-31: el despachador acepta ademas un catalogo por organizacion (`dispatchPending(port, { plantillas })`, ver
-`docs/PLANTILLAS-WHATSAPP.md`): si la organizacion dueña del mensaje tiene esa plantilla en estado aprobada, el cliente la envia como
+Catalogo por organizacion: el despachador acepta ademas `dispatchPending(port, { plantillas })`: si la organizacion dueña del mensaje tiene esa plantilla en estado aprobada, el cliente la envia como
 `type: "template"` aunque no este en la lista global (`OutboundWhatsAppMessagePayload.templateApproved`). Una consulta fallida cae a la lista global.
 La deteccion determinista de BAJA/ALTA esta en `src/opt-out.ts` (`detectarOptOut`).
 
@@ -118,7 +84,7 @@ Manager de Meta, enviarla a revisión y esperar la aprobación; después agregar
 ## wamid y estados de entrega
 
 `WhatsAppSendResult.providerMessageId` (el `messages[0].id` que devuelve Graph API) ya no se descarta: el despachador lo entrega a
-`MessagingOutboxPort.markSent(id, { providerMessageId, enviadoComo })`. Un puerto que no lo guarda (citas, hoteles y licitaciones hoy) lo ignora; restaurantes lo
+`MessagingOutboxPort.markSent(id, { providerMessageId, enviadoComo })`. Un puerto que no lo guarda lo ignora; restaurantes lo
 persiste (migracion 066) para que los `statuses` del webhook encuentren el mensaje. `extractMetaStatuses` (puro, `src/statuses.ts`) extrae esos `statuses` sin texto
 de mensaje, y `avanzarEstadoEntrega`/`motivoFalloEntrega` fijan el orden de los estados y la clasificacion de los codigos de error de Meta.
 

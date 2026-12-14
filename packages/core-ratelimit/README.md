@@ -34,13 +34,8 @@ logging que este monorepo todavía no tiene un equivalente compartido.
 
 ## Cuándo usar este paquete vs. `packages/core-authz/src/rate-limiter.ts`
 
-> **Actualizado (barrido de documentación, rondas 13/14/16):** `packages/core-authz/
-> src/rate-limiter.ts` **ya existe** (`InMemoryRateLimiter`, mismo diseño in-memory/
-> por-llave que esta nota describía como pendiente el 11-sep-2026) y
-> `admin-middleware.ts` lo consume vía la interfaz `RateLimiter` inyectada
-> (`requireAdminAccess({ rateLimiter, ... })`). La tabla de abajo sigue siendo la
-> guía correcta para decidir cuál usar — no cambió nada de la comparación, solo
-> dejó de ser hipotética.
+`packages/core-authz/src/rate-limiter.ts` (`InMemoryRateLimiter`) lo consume `admin-middleware.ts` vía la interfaz
+`RateLimiter` inyectada (`requireAdminAccess({ rateLimiter, ... })`). La tabla decide cuál usar:
 
 | | `core-authz/rate-limiter.ts` | `core-ratelimit` (este paquete) |
 |---|---|---|
@@ -76,7 +71,7 @@ const limiter = new DistributedRateLimiter({
   onEvent: (e) => logger.warn('ratelimit', e), // nunca recibe la llave completa, solo category
 });
 
-const outcome = await limiter.check(`cfdi:timbrar:${tenantId}`, 30, 60_000, { category: 'mcp:cfdi' });
+const outcome = await limiter.check(`chat-datos:${userId}`, 30, 60_000, { category: 'data-chat:query' });
 // outcome: { allowed: boolean, backend: 'redis' | 'memory', degraded: boolean }
 ```
 
@@ -95,17 +90,11 @@ su razón documentada inline. Resumen:
 | `auth:password-reset` | **Cerrado** | Abrir sin freno es spam de correo/SMS a terceros. |
 | `auth:token-issue` | **Cerrado** | Emisión de tokens — es la puerta, no un endpoint conveniente. |
 | `auth:accept-invite` | **Cerrado** | Canje de invitación no autenticado — mismo riesgo de fuerza bruta que `auth:login`. |
-| `mcp:locks` | **Cerrado** | Controla cerraduras físicas reales. |
-| `mcp:cfdi` | **Cerrado** | Timbra ante el PAC — costo monetario y riesgo de duplicados ante el SAT. |
 | `billing:charge` | **Cerrado** | Dispara cargos/cobros — dinero real moviéndose. |
 | `admin` | **Cerrado** | Superficie de operador con privilegios elevados. |
 | `agent:gateway` | Abierto (acotado) | `agent-core/gateway` ya tiene `budget.ts` + `circuit-breaker.ts` como guardrail primario. |
-| `mcp:pms` | Abierto (acotado) | Tenant autenticado; la capa de datos/locks sostiene la integridad real. |
-| `mcp:channel-manager` | Abierto (acotado) | Tenant autenticado; el proveedor externo (OTA) trae su propio rate limit. |
-| `mcp:scheduling` | Abierto (acotado) | Mismo criterio que `mcp:pms`. |
-| `mcp:pos` | Abierto (acotado) | Mismo criterio que `mcp:pms`. |
+| `data-chat:query` | **Cerrado** | Chat de datos del panel: cada pregunta puede costar llamadas a un LLM de pago; ante una falla de Redis se niega la pregunta en vez de abrir gasto sin freno. |
 | `conversation:inbound-webhook` | Abierto (acotado)¹ | Tenant/canal autenticado — pero ver la nota ¹. |
-| `rentas:ical-feed-publico` | Abierto (acotado) | Feed `.ics` público de disponibilidad (`GET /rentas/.../feed.ics`, sin auth) — el límite es contra scraping/ráfaga (3+2N queries por request, hallazgo de auditoría rubro 10), nunca la última defensa de integridad: el contenido es solo disponibilidad, nunca dato sensible. Negar por completo un poll real de una OTA (Airbnb/Booking/VRBO) rompería su sincronización de calendario. |
 | *(sin categoría / categoría no listada)* | **Cerrado** | Default seguro — una categoría nueva se cataloga aquí, nunca se asume abierta. |
 
 ¹ **"Abierto" en esta tabla nunca significa "sin límite"** — degrada al backend en memoria

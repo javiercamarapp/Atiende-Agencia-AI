@@ -1,18 +1,10 @@
 # Wiring del gateway LLM
 
-Esta carpeta está vacía (solo este README) y así se queda a propósito — no es
-una carpeta reservada pendiente de construir. El wiring real por
-organización/carril ya existe, pero vive en
-`apps/api/src/production/llm-gateway.ts` (`buildProductionLlmGateway()`), no
-aquí: registra las escaleras de proveedor (roles) de las 6 verticales — los 3
-agentes de WhatsApp con IA (restaurantes/hoteles/citas, más su variante
-escalada), extracción de requisitos y redacción de propuesta de licitaciones,
-mensajería de rentas, conciliación de despachos — cada una con presupuesto
-por-organización real (`ProductionOrgMonthlyBudgetStore`, respaldado por
-`TenancyEngine`). Se construye dentro de `buildProductionDeps()`
-(`apps/api/src/production/deps.ts`) y se expone como `AppDeps.llmGateway`,
-consumido por los turn handlers reales de WhatsApp.
+Esta carpeta está vacía a propósito. El armado real del gateway vive en `apps/api/src/production/llm-gateway.ts`
+(`buildProductionLlmGateway()`): registra la escalera de modelos de cada rol (agente de WhatsApp de restaurantes y su variante escalada,
+chat de datos, reportes, transcripción, extracción de menú y roles auxiliares de plataforma) con presupuesto mensual por organización
+(`ProductionOrgMonthlyBudgetStore`). Se construye en `buildProductionDeps()` (`apps/api/src/production/deps.ts`) y se expone como
+`AppDeps.llmGateway`.
 
-La clase base que orquesta reintentos/fallback/circuit-breaker/presupuesto es
-`LlmGateway` (`packages/agent-core/src/gateway/gateway.ts`) — no existe
-ninguna clase `GatewayRouter` en este repo.
+La clase que orquesta reintentos, fallback, circuit breaker y presupuesto es `LlmGateway`
+(`packages/agent-core/src/gateway/gateway.ts`). Tabla de modelos y políticas: `docs/LLM-GATEWAY.md`.

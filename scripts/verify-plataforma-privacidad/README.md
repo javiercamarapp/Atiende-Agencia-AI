@@ -2,7 +2,7 @@
 
 Verificación contra Postgres real de `packages/db/migrations/0036_plataforma_arco_retencion_aviso.sql`
 (privacidad de plataforma: ARCO unificado, retención por organización, bloqueo y registro de purgas, aviso versionado).
-Ver `docs/PRIVACIDAD-PLATAFORMA.md`.
+Plazos de referencia: `apps/api/src/privacidad/plazos.ts`.
 
 - `run.sh` -- manual, con `initdb`/`pg_ctl`/`psql` locales.
 - El gate de CI (`scripts/verify-real-postgres-ci/run-gate.mjs`) la descubre sola (tiene `bootstrap.sql`,

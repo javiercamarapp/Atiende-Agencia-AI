@@ -14,7 +14,7 @@ Proceso de **larga vida** (Node) que atiende las llamadas reales de Los Taquitos
 | Protocolo de Gemini Live y TTS/STT de OpenRouter | Heredados de `voice-core`: probados contra dobles, **no** contra las APIs reales |
 | Imagen Docker | Etapas **replicadas con node** (`npm ci --workspace` + bundle de ~396 kB + instalación de runtime + arranque con `/salud` 503); sin `docker build` (daemon apagado); el binario nativo de LiveKit para Linux no se verificó |
 | Despliegue | `fly.toml` (Dallas, una máquina siempre encendida, latido en `/salud`) y `scripts/voz/desplegar-worker.sh` (ensayo por omisión), probados contra un `fly` falso; **sin cuenta de Fly no se ha desplegado** |
-| Audios pregrabados | Generador y verificador (`--verificar`) probados con `fetch` falso; **los 15 WAV no existen todavía** (los genera Javier con su llave, una sola vez; viven en `assets/*.wav`, ignorados por git, y viajan en la imagen) |
+| Audios pregrabados | Generador y verificador (`--verificar`) probados con `fetch` falso; **los 15 WAV no están en git** (los genera el operador con su llave, una sola vez; viven en `assets/*.wav`, ignorados por git, y viajan en la imagen) |
 
 Sin configuración completa el worker **arranca igual**, registra los motivos (nombres de variables, nunca valores), responde **503 en `/salud`** y **no
 contesta llamadas**: nunca atiende a medias.
@@ -62,7 +62,7 @@ Logs solo con `eventoSinPII` (lista cerrada de campos; la llamada se correlacion
 | `GEMINI_BACKEND`, `VERTEX_PROJECT`, `VERTEX_LOCATION`, `VERTEX_SERVICE_ACCOUNT_JSON` | no | `GEMINI_BACKEND=vertex` mueve el escalón 1 a Vertex AI (cuenta de servicio; sin verificar; **no activar** hasta ~10 restaurantes) |
 | `VOICE_DNIS_MAP` | sí | JSON `{ "<número>": { "orgSlug", "organizationId", "propertyId", "branchSlug", "secretoEnv", "topeMensualUsd"?, "modoEntrada"?, "numerosSucursal"? } }` (`numerosSucursal`: líneas de la sucursal que desvían al puente). `secretoEnv` **nombra** la variable que trae el secreto de la sucursal (nunca va en el JSON) |
 | `<secretoEnv>` | sí, una por sucursal | Secreto de la sucursal (`POST /v1/restaurantes/:propertyId/admin/config/sucursales/:branchId/voz/secreto`, se muestra una vez) |
-| `VOICE_TOPE_MENSUAL_USD` | no | Tope de gasto de voz **de plataforma** por organización y mes. **Sin valor (o `sin_tope`) = sin tope**: ninguna llamada se corta por gasto y `/salud` lo muestra en `avisos` (decisión de Omar, Ola 4 H4). Para poner un tope: un número en USD (p. ej. `100`). Un `topeMensualUsd` en la tabla DNIS lo sobreescribe por organización |
+| `VOICE_TOPE_MENSUAL_USD` | no | Tope de gasto de voz **de plataforma** por organización y mes. **Sin valor (o `sin_tope`) = sin tope**: ninguna llamada se corta por gasto y `/salud` lo muestra en `avisos`. Para poner un tope: un número en USD (p. ej. `100`). Un `topeMensualUsd` en la tabla DNIS lo sobreescribe por organización |
 | `VOICE_ROOM_PREFIX` | no | Prefijo de las salas SIP (por defecto `llamada-`) |
 | `VOICE_ASSETS_DIR` | no | Carpeta de los pregrabados (por defecto `assets/`) |
 | `PORT` | no | Puerto de `/salud` (por defecto 8080) |
@@ -98,7 +98,7 @@ Variables para encenderlo: `ELEVENLABS_API_KEY`, `DEEPGRAM_API_KEY`, `OPENROUTER
 
 ## Pasos para la primera llamada real
 
-Todo el recorrido, con cada llave, comando y verificación, está en **`docs/VOZ-ACTIVACION.md`** (checklist «pega aquí»). Resumen: pregrabados (`npm run voz:pregrabados`, luego `-- --verificar`) -> prueba ciega
+Variables en `docs/CREDENCIALES.md` y orden de activación por sucursal en `docs/VOZ-PM.md` (sección 6). Resumen: pregrabados (`npm run voz:pregrabados`, luego `-- --verificar`) -> prueba ciega
 contra Gemini real -> `npm run voz:livekit` y `npm run voz:twilio` (ensayo y `--ejecutar`) -> `VOICE_DNIS_MAP` -> `bash scripts/voz/desplegar-worker.sh --ejecutar` -> 5 llamadas de prueba -> desvío condicional.
 
 ## Dónde vive el proceso
@@ -128,7 +128,7 @@ node scripts/verify-real-postgres-ci/run-gate.mjs scripts/verify-restaurantes-vo
 
 - Latencia **por llamada** (p50/p95 de una conversación) solo queda en el log y como eventos ligados a la conversación; la vista por llamada en Conversaciones es el
   siguiente paso. El KPI por día sí está en el panel.
-- El costo del escalón de Gemini sale de `usageMetadata` (real, `costo_estimado = false`); su forma (por turno o acumulada) está **sin verificar** y se concilia contra la primera factura (`docs/VOZ-ACTIVACION.md`, sección 6).
+- El costo del escalón de Gemini sale de `usageMetadata` (real, `costo_estimado = false`); su forma (por turno o acumulada) está **sin verificar** y se concilia contra la primera factura del proveedor.
 - El turno del cliente (`x-atiende-call-turn`) **sí se reenvía** a la API en cada herramienta (cascada y Gemini Live): lo fija el controlador de la llamada (contador monótono de hablas inteligibles del cliente; el modelo no lo elige) y lo pone `transporteHttp`. Así el servidor rechaza `confirmar_resumen` en el mismo turno en que se cotizó (`confirmacion_mismo_turno`) y lo acepta en uno posterior; sin la cabecera (WhatsApp, workers anteriores) no cambia nada. **Sin verificar en llamada real**: si la transcripción del cliente llega a la sesión DESPUÉS de la herramienta, esa confirmación se rechaza por «mismo turno» (falla segura: el modelo vuelve a preguntar y la siguiente llega con el turno ya contado); conviene medirlo en la primera llamada real.
 - No se detecta ruido ni «no entendido» desde el audio (la máquina los admite, pero nadie los emite todavía); el silencio, el reloj, el barge-in y el DTMF sí.
 - WhatsApp Calling API como segundo canal de voz: idea de los informes 13/18, **no se construyó**.

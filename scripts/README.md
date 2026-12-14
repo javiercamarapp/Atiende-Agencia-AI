@@ -10,7 +10,7 @@ Empaqueta `apps/api` como la función serverless de Vercel (`api/index.ts` →
 `apps/api/src/vercel.ts`) — ver el comentario de cabecera del propio archivo y
 `docs/DEPLOY.md`.
 
-## `lint-ratchet/`, `health-check/`, `rollback/` (PL-12)
+## `lint-ratchet/`, `health-check/`, `rollback/`
 
 `lint-ratchet/ratchet.ts` (`npm run lint:ratchet`): falla si las advertencias de ESLint superan
 `baseline.json`. `health-check/check.ts`: sondeo de `/health` de una URL (lo usa `prod-health.yml`; no envía
@@ -32,7 +32,7 @@ Ver su propio `README.md`.
 variables de entorno reales hacen falta en ESTE entorno, sin imprimir valores.
 Ver `docs/CREDENCIALES.md` y su propio `README.md`.
 
-## `verify-outbox-grants/`, `verify-rentas-cron-rls/`, `verify-llm-usage-budget-guard/`, `verify-superadmin-caller-binding/`, `verify-caller-binding-fase2/`, `verify-rentas-break-glass/`, `verify-superadmin-facturacion/`, `verify-hoteles-sql-critico/`, `verify-restaurantes-sql/`, `verify-superadmin-salud/`, `verify-crons-transaccion-por-unidad/`, `verify-correo-inline-sesion-staff/`, `verify-whatsapp-inline-sesion-staff/`, `verify-rentas-bitacora-auditoria/`, `verify-restaurantes-audit-log/`, `verify-restaurantes-voz-seguridad/`, `verify-restaurantes-softrestaurant-outbox/`, `verify-restaurantes-privacidad-arco/`, `verify-restaurantes-conversaciones-handoff/`, `verify-restaurantes-voz-kpi/`, `verify-restaurantes-whatsapp-kpi/`, `verify-restaurantes-cierre-dia/`, `verify-restaurantes-canales-escritura/`, `verify-restaurantes-voz-huerfanas/`, `verify-restaurantes-repartidor-perfil/`, `verify-restaurantes-cliente-360/`, `verify-restaurantes-ajustes-agente/`, `verify-plataforma-privacidad/`
+## `verify-outbox-grants/`, `verify-llm-usage-budget-guard/`, `verify-superadmin-caller-binding/`, `verify-caller-binding-fase2/`, `verify-superadmin-facturacion/`, `verify-restaurantes-sql/`, `verify-superadmin-salud/`, `verify-crons-transaccion-por-unidad/`, `verify-correo-inline-sesion-staff/`, `verify-whatsapp-inline-sesion-staff/`, `verify-restaurantes-audit-log/`, `verify-restaurantes-voz-seguridad/`, `verify-restaurantes-softrestaurant-outbox/`, `verify-restaurantes-privacidad-arco/`, `verify-restaurantes-conversaciones-handoff/`, `verify-restaurantes-voz-kpi/`, `verify-restaurantes-whatsapp-kpi/`, `verify-restaurantes-cierre-dia/`, `verify-restaurantes-canales-escritura/`, `verify-restaurantes-voz-huerfanas/`, `verify-restaurantes-repartidor-perfil/`, `verify-restaurantes-cliente-360/`, `verify-restaurantes-ajustes-agente/`, `verify-plataforma-privacidad/`
 
 `verify-correo-inline-sesion-staff/` (auditoría a2, CRÍTICO) y
 `verify-whatsapp-inline-sesion-staff/` (auditoría a2b, CRÍTICO, mismo bug con el
@@ -56,7 +56,7 @@ de barrido (night-audit/cobranza-reminders/alert-notifications/etc.).
 
 Postgres real, mismo contrato de 3 archivos que los demás `verify-*/` (lo corre el gate de
 CI): backoff exponencial del correo del outbox y equidad por tenant de los
-`claim_*_outbox_batch` de las 6 verticales (PL-07, migración
+`claim_*_outbox_batch` (migración
 `packages/db/migrations/0031_outbox_backoff_y_equidad_por_tenant.sql`). Ver su `README.md`.
 
 ## `respaldo/` y `verify-respaldo-drill/`

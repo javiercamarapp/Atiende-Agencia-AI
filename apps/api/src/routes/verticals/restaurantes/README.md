@@ -1,35 +1,35 @@
 # Vertical: restaurantes (api)
 
-## Mapa vigente de archivos (4-oct-2026)
+## Mapa de archivos
 
-Las secciones de abajo cuentan cómo se fue construyendo por fases; esta tabla es la lista **actual**. Cada archivo documenta sus rutas exactas en el
-comentario de cabecera. Los efectos y casos de punta a punta están en `docs/CICLO-PUNTA-A-PUNTA-RESTAURANTES.md`.
+Esta tabla es la lista actual; las secciones de abajo detallan cada superficie. Cada archivo documenta sus rutas exactas en el
+comentario de cabecera.
 
 | Grupo | Archivos | Qué hacen |
 |---|---|---|
 | Canales públicos / de sistema (sin `authMiddleware`) | `public.ts`, `demo-widget.ts`, `whatsapp.ts`, `voice-tools.ts`, `voice-auth.ts`, `transcripcion-voz.ts` | `POST .../orders` y `customers/lookup` solo con credenciales de voz (el checkout web público ya no existe), widget demo, webhook de WhatsApp (HMAC), herramientas HTTP del agente de voz con token por llamada, notas de voz de WhatsApp |
 | Efectos tras el commit | `email-dispatch.ts`, `softrestaurant-dispatch.ts`, `softrestaurant-wiring.ts`, `programados-interno.ts` | drenado de correo y de comandas, promoción de programados (crons de `vercel.json`) |
-| Panel de staff (`MANAGER_ROLES` u owner/admin) | `restaurantes.ts` (agregador), `admin-scope.ts`, `admin-catalog.ts`, `admin-branches.ts`, `admin-orders.ts`, `admin-customers.ts`, `admin-promotions.ts`, `admin-staff.ts`, `admin-config.ts`, `admin-modelo-pm.ts`, `admin-avisos.ts`, `admin-onboarding.ts` (+ `onboarding-aviso.ts`, `onboarding-carga.ts`), `auditoria.ts`, `exportaciones.ts` (+ `exportar-pdf.ts`), `privacidad.ts` | catálogo, sucursales, pedidos y su máquina de estados, clientes, promociones, cuentas, configuración, avisos, checklist de onboarding, bitácora, exportaciones y derechos ARCO |
+| Panel de staff (`MANAGER_ROLES` u owner/admin) | `restaurantes.ts` (agregador), `admin-scope.ts`, `admin-catalog.ts`, `admin-branches.ts`, `admin-orders.ts`, `admin-customers.ts`, `admin-promotions.ts`, `admin-staff.ts`, `admin-config.ts`, `admin-modelo-pm.ts`, `admin-avisos.ts`, `auditoria.ts`, `exportaciones.ts` (+ `exportar-pdf.ts`), `privacidad.ts` | catálogo, sucursales, pedidos y su máquina de estados, clientes, promociones, cuentas, configuración, avisos, bitácora, exportaciones y derechos ARCO |
 | Agente, voz y conversaciones | `conversaciones-admin.ts`, `voz-admin.ts`, `admin-voice-secret.ts`, `voz-interno.ts`, `voz-kpi.ts`, `whatsapp-kpi.ts`, `admin-data-chat.ts`, `admin-softrestaurant.ts` | bandeja de handoff (tomar, responder, devolver, cerrar), callbacks y turnos; configuración y secreto de voz por sucursal; registro de llamadas; KPI; "Chatea con tus datos"; bandeja de comandas del POS |
 | Repartidor | `repartidor-orders.ts`, `repartidor-historial.ts`, `repartidor-perfil.ts`, `repartidor-licencias-interno.ts` | solo sus pedidos asignados (`en_camino`, `entregado`, `problema`), su día, su perfil y el barrido de licencias |
 | Cierres y privacidad (sistema) | `cierres.ts`, `cierres-interno.ts`, `privacidad-interno.ts` | cierre del día/semana (panel y barrido), retención de datos |
 
 
-Fase 1 construida: `public.ts` (`POST /v1/restaurantes/:orgSlug/orders`,
+Canales públicos: `public.ts` (`POST /v1/restaurantes/:orgSlug/orders`,
 `POST /v1/restaurantes/:orgSlug/customers/lookup` — sin `authMiddleware`, canales
-públicos/de sistema, ver diseño Fase 1 §3) y `whatsapp.ts`
+públicos/de sistema) y `whatsapp.ts`
 (`GET|POST /v1/restaurantes/whatsapp/webhook`, verificación HMAC sobre bytes crudos).
 
-**Sesión de sistema (verificado contra Postgres real, 4-oct-2026).** Estas rutas públicas corren con `withAppSession({userId: null})`. La policy de
+**Sesión de sistema.** Estas rutas públicas corren con `withAppSession({userId: null})`. La policy de
 `core.property` no contemplaba esa sesión y `findBranch()` devolvía `null`; lo corrige `packages/db/migrations/0015_core_rls_sesion_sistema.sql`. El recorrido
 completo de sistema (sucursal -> pedido idempotente) se verifica con `scripts/verify-restaurantes-sql` (24/24), en el gate de CI. Los tests de este directorio corren contra el repositorio en memoria (no aplican RLS): el SQL real lo cubren los `scripts/verify-restaurantes-*`.
 
-Fase 3 agregó las primeras rutas de staff autenticado: `admin-kpis.ts` (dashboards de
+KPIs de staff: `admin-kpis.ts` (dashboards de
 KPIs — ver `restaurantes-admin-kpis.spec.ts`).
 
-Fase 5 agrega el back-office CORE (CRUD real, con `authMiddleware` +
+Back-office (CRUD real, con `authMiddleware` +
 `requirePropertyMembership` + `assertVerticalRole(MANAGER_ROLES)`, mismo patrón que
-`admin-kpis.ts`; desde PL-23 `admin-catalog.ts`, `admin-promotions.ts` y `admin-branches.ts` piden una **acción** de la matriz de abajo con `assertAccion`):
+`admin-kpis.ts`;`admin-catalog.ts`, `admin-promotions.ts` y `admin-branches.ts` piden una **acción** de la matriz de abajo con `assertAccion`):
 
 - `admin-catalog.ts` — categorías (`GET/POST .../admin/categories`,
   `PATCH .../admin/categories/:categoryId`) y productos (`GET/POST
@@ -53,14 +53,7 @@ Fase 5 agrega el back-office CORE (CRUD real, con `authMiddleware` +
   SHA-256 del archivo, bitácora, 503 honesto sin la migración 054) y ficha (`GET .../admin/customers/:customerId`, mismo shape que `lookupCustomer`
   más la nota interna).
 
-Cuentas/accesos de staff, notificaciones, promociones/marketing, panel de
-superadmin, "pregunta a tus datos" y configuración del agente de voz/WhatsApp
-quedan explícitamente fuera de esta fase — ver el brief de Fase 5.
-
-Fase 8 agrega la superficie real del rol `repartidor` (ver
-`domain-restaurantes/src/roles.ts::REPARTIDOR_ROLES` — hasta esta fase el rol
-existía en el enum pero `assertVerticalRole(MANAGER_ROLES)` lo excluía de TODA
-ruta de este vertical por diseño, sin ninguna alternativa):
+Rol `repartidor` (`domain-restaurantes/src/roles.ts::REPARTIDOR_ROLES`; `MANAGER_ROLES` lo excluye del panel):
 
 - `repartidor-orders.ts` — acotado a SUS PROPIOS pedidos asignados, nunca
   gestión: `GET .../repartidor/orders` (lista, sin paginación — ver comentario
@@ -91,11 +84,7 @@ mínima y real (`RepartidorPedidosPage`, ver `apps/web/src/verticals/
 restaurantes/README.md` si existe o `pages/Repartidor.tsx`) para no dejar el
 endpoint sin ningún consumidor de UI, pero no reconstruye esa riqueza visual.
 
-Fase 12 — hallazgo de auditoría (severidad ALTA, "asignar repartidor a un pedido
-no tiene UI: el panel de repartidor siempre estará vacío"): `assign-repartidor`
-(Fase 8) era el ÚNICO lugar que despacha un pedido, pero no existía ni un
-endpoint para listar QUÉ staff tiene `verticalRole === "repartidor"` ni un
-selector real en `Pedidos.tsx` que lo consumiera. Se agrega:
+Asignación de repartidor: `assign-repartidor` es el único lugar que despacha un pedido; para elegir a quién:
 
 - `admin-staff.ts` — `GET .../admin/staff/repartidores` (`MANAGER_ROLES`, no
   `STAFF_INVITE_ROLES`: un manager "staff" despacha pedidos día a día y
@@ -117,11 +106,9 @@ selector real en `Pedidos.tsx` que lo consumiera. Se agrega:
   `lib/staff-client.ts::fetchRepartidores` — sin endpoint de "desasignar" en
   el backend, elegir "Sin asignar" es deliberadamente un no-op.
 
-FASE 3 (producto) — bitácora de auditoría del staff (copiada del patrón ya en
-`main` para rentas, `021_rentas_audit_log.sql`/`022_..._orden_determinista.sql`,
-PR #165/#173 — ver `packages/domain-restaurantes/migrations/
+Bitácora de auditoría del staff (ver `packages/domain-restaurantes/migrations/
 019_restaurantes_audit_log.sql` para el diseño completo, incluida la validación
-de rol que rentas dejó pendiente):
+de rol):
 
 - `auditoria.ts` — `GET .../admin/auditoria` (paginado, filtro `tipo`/`desde`/
   `hasta`), solo `owner`/`admin` de la organización (más estricto que
@@ -138,8 +125,7 @@ de rol que rentas dejó pendiente):
   `entityType="staff"`), `admin-config.ts` (**configuración de WhatsApp/zonas
   conocidas**, `entityType="configuracion"` — nuevo, ver abajo).
 
-FASE 3 (producto) — cierre de 2 de los 3 huecos que la ronda anterior dejaba
-documentados aquí mismo:
+Configuración de staff, WhatsApp y zonas:
 
 - **Baja de staff ya aceptado**: `admin-staff.ts::DELETE .../admin/staff/
   miembros/:userId`, mismo umbral que el `PATCH` de cambio de rol
@@ -156,21 +142,13 @@ documentados aquí mismo:
   (nuevo) — `GET`/`PUT .../admin/config/whatsapp` (conecta/rota el
   `phone_number_id`) y `GET`/`POST`/`DELETE .../admin/config/zonas` (alta/baja
   de zonas conocidas para `nearest_branch_by_colonia`). Ambas tablas
-  (`restaurantes.whatsapp_channel_config`/`restaurantes.known_zone`) YA
-  EXISTÍAN desde Fase 1/2 sin ninguna ruta de escritura — ver
+  (`restaurantes.whatsapp_channel_config`/`restaurantes.known_zone`) se editan aquí — ver
   `packages/domain-restaurantes/migrations/
   021_restaurantes_config_editable_y_search_path_fix.sql`. Solo owner/admin
   (`STAFF_INVITE_ROLES`), tanto en la policy RLS (SQL, autoridad real) como en
   `assertVerticalRole` (TS, defensa en profundidad) — deliberadamente MÁS
   angosto que `MANAGER_ROLES`.
-- Hueco conocido que SIGUE abierto (deliberado, no inventado sin dirección de
-  producto): horarios de atención editables — hoy NO existe ninguna
-  tabla/columna de horarios en el schema base de restaurantes (verificado
-  antes de escribir la migración de esta fase). Construirlo exige una decisión
-  de producto real (¿por organización o por sucursal? ¿excepciones, como
-  `citas`?) fuera del alcance de "conectar lo ya construido" de esta fase.
-  Configuración de voz tampoco tiene tabla (a diferencia de hoteles/citas),
-  mismo criterio.
+- Horarios por sucursal: migración 023 (`023_modelo_pm_horarios_minimos_zonas_whatsapp_sucursal.sql`).
 
 ## Voz propia (migración 025)
 
@@ -185,7 +163,7 @@ documentados aquí mismo:
 - Contrato `VoiceAgentProvider` (emitirSesionPreview / catalogoVoces / salud) en
   `packages/domain-restaurantes/src/voz/`: adaptador Gemini 3.8 Live y adaptador falso.
 
-## Privacidad (PM PR-9, migración 030)
+## Privacidad (migración 030)
 
 - `privacidad.ts` -- panel (owner/admin, sobre `:propertyId`): `GET .../admin/privacidad/solicitudes`,
   `GET .../solicitudes/:id/eventos`, `PATCH .../solicitudes/:id/estado`, `GET|PUT .../admin/privacidad/configuracion`.
@@ -195,7 +173,7 @@ documentados aquí mismo:
   `POST /internal/restaurantes/voz/arco`.
 - Base sin migrar: lecturas con `disponible:false`, escrituras 503; nunca 500.
 
-## Pedidos programados (R-11, migración 034)
+## Pedidos programados (migración 034)
 
 - Alta: `POST /v1/restaurantes/:orgSlug/orders` acepta `programado_para` (ISO 8601 CON zona). El pedido nace en
   estado `programado` (fuera de cocina y sin comanda al POS; los KPIs de la 006 no filtran por estado, así que el pedido cuenta en ingresos y conteo desde su creación, como cualquier pedido, incluidos los cancelados). Se rechaza (400) una hora sin zona, a
@@ -206,25 +184,24 @@ documentados aquí mismo:
   de la anticipación (30 min) o ya pasó. Idempotente; un pedido cancelado nunca se promueve. Un fallo al
   promover se registra y no rompe el listado. Base sin migrar: `disponible:false` y lista vacía.
 - Interno: `GET|POST /internal/restaurantes/promover-programados` (secreto interno o `Authorization: Bearer
-  <CRON_SECRET>`) barre TODAS las organizaciones (cron `*/5 * * * *` de `vercel.json`, ver docs/CRONS.md). R-16: en el mismo tick,
+  <CRON_SECRET>`) barre TODAS las organizaciones (cron `*/5 * * * *` de `vercel.json`, ver docs/CRONS.md). En el mismo tick,
   como unidad independiente, barre las alertas `restaurantes.pedido.entrega_tardia` y
   `restaurantes.pedido.programado_por_vencer`. Respuesta: `{ ok, status: "ok" | "not_available", promoted, orderIds,
   comandas, avisosCocina, avisos: { disponible, candidatos, emitidas, sinNuevas, errores } }` (`avisosCocina` = avisos de programados que entraron a cocina).
-- R-16 (migración 043), `admin-avisos.ts`: `GET .../admin/avisos` (Mis avisos; owner/admin ven además la matriz del equipo
+- Avisos (migración 043), `admin-avisos.ts`: `GET .../admin/avisos` (Mis avisos; owner/admin ven además la matriz del equipo
   y los umbrales), `PUT .../admin/avisos/preferencias` (propia, u owner/admin la de su equipo, con bitácora) y
   `PUT .../admin/avisos/umbral` (owner/admin, minutos de gracia de la entrega tardía por sucursal, 10 a 240).
-- Al promover (cron y panel): se encola la comanda al POS con su hora, **propina y canal** (R-29, `encolarComandasDePromovidos`) y se avisa al staff
+- Al promover (cron y panel): se encola la comanda al POS con su hora, **propina y canal** (`encolarComandasDePromovidos`) y se avisa al staff
   (`avisarProgramadosPromovidos`): bandeja `order.programado_promovido` y campana `restaurantes.pedido.programado_en_cocina`, un aviso por pedido, sin
   PII en la campana. Ambos van en su propia sesión de sistema tras el commit de la promoción y nunca la revierten. Un pedido programado **no** encola
   comanda al crearse por ningún canal (`encolarComandaParaPedido` lo omite).
-- Los agentes de WhatsApp y voz también pueden programar: `cotizar_pedido`/`crear_pedido` aceptan `programado_para` (mismas reglas; ver
-  `docs/restaurantes/agente-system-prompt.md`).
+- Los agentes de WhatsApp y voz también pueden programar: `cotizar_pedido`/`crear_pedido` aceptan `programado_para` (mismas reglas).
 
 ## Consentimiento del aviso de privacidad del checkout (migración 063) — retirado
 
 El checkout web ya no existe, así que el servidor ya no guarda esta evidencia. La tabla `restaurantes.order_privacy_consent` y su función SQL se conservan (datos históricos; migraciones intactas).
 
-## Cierre del día y resumen semanal (R-42, migración 041)
+## Cierre del día y resumen semanal (migración 041)
 
 - Panel (owner/admin, `cierres.ts`): `GET /v1/restaurantes/:propertyId/admin/cierres?tipo=dia|semana&limite=N` devuelve los cierres ya
   generados y los periodos terminados que aún no tienen cierre (`pendientes`); `POST .../admin/cierres/generar` `{ tipo, fecha }` genera el
@@ -253,7 +230,7 @@ El checkout web ya no existe, así que el servidor ya no guarda esta evidencia. 
   (`historial_pedidos`) y `POST .../orders/repeat` (`repetir_pedido`).
 - Pruebas: `apps/api/tests/restaurantes-admin-ficha-cliente.spec.ts`.
 
-## Perfil operativo del repartidor (R-15, migración 044)
+## Perfil operativo del repartidor (migración 044)
 
 - Propio (`repartidor-perfil.ts`, solo rol `repartidor`): `GET|PUT /v1/restaurantes/:propertyId/repartidor/perfil` lee y corrige SU perfil
   (tipo de vehículo, placas, disponibilidad, turno, licencia con vigencia y contacto de emergencia nombre + teléfono). PUT es reemplazo completo;
@@ -270,7 +247,7 @@ El checkout web ya no existe, así que el servidor ya no guarda esta evidencia. 
   `packages/domain-restaurantes/tests/repartidor-perfil.spec.ts`). SQL y permisos en `scripts/verify-restaurantes-repartidor-perfil/`. Pruebas HTTP:
   `apps/api/tests/restaurantes-repartidor-perfil.spec.ts`.
 
-## Exportar Historial y Clientes (R-17)
+## Exportar Historial y Clientes
 
 - `exportaciones.ts` (solo owner/admin: el archivo lleva teléfonos COMPLETOS de clientes, más angosto que las pantallas, que son de `MANAGER_ROLES`):
   `GET /v1/restaurantes/:propertyId/admin/exportar/historial?formato=csv|pdf&status=&dateFrom=&dateTo=&branchId=` y
@@ -281,18 +258,17 @@ El checkout web ya no existe, así que el servidor ya no guarda esta evidencia. 
   celdas de texto que empiezan con `=`, `+`, `-`, `@`, tabulador o retorno de carro llevan un apóstrofo delante (los nombres los escribe un tercero: defensa contra
   inyección de fórmulas). No hay dependencia `xlsx` en el repo (no se agregó ninguna): el CSV con BOM abre directo en Excel.
 - PDF (`exportar-pdf.ts`, pdf-lib): A4 horizontal, encabezado repetido en cada hoja y pie en CADA página con fecha de generación, zona horaria, alcance y "Página i de n".
-  No reutiliza `despachos/reporte-pdf.ts` porque ese está atado al modelo de reporte fiscal (contribuyente/RFC).
 - Bitácora (tipo `exportacion`, migración 044 amplía el CHECK de `audit_log.entity_type`): `historial.exportado` / `clientes.exportado` con formato y número de filas,
   nunca nombres, teléfonos ni el texto de búsqueda. Contra una base sin la 044 la fila de bitácora se omite (con aviso en el log) y la exportación funciona igual.
 - PII: teléfonos completos solo para owner/admin; el staff de piso y el repartidor reciben 403.
-- Aviso «va en camino» (`aviso-en-camino-config.ts`, migración 107): `GET|PUT .../admin/whatsapp/aviso-en-camino` — interruptor de la organización (encendido por omisión; PUT solo owner/admin de toda la organización, bitácora antes/después; base sin migrar: `disponible:false` / 503). Reglas del aviso: `docs/restaurantes/AVISO-EN-CAMINO.md`.
+- Aviso «va en camino» (`aviso-en-camino-config.ts`, migración 107): `GET|PUT .../admin/whatsapp/aviso-en-camino` — interruptor de la organización (encendido por omisión; PUT solo owner/admin de toda la organización, bitácora antes/después; base sin migrar: `disponible:false` / 503). Reglas del aviso: `packages/domain-restaurantes/src/aviso-en-camino.ts`.
 - Autopiloto (`autopiloto.ts`, migración 050; staff con alcance a la sucursal): `GET .../admin/autopiloto/solicitudes?estado=pendiente|resuelta` (aprobaciones «Por aprobar»),
   `POST .../admin/autopiloto/solicitudes/:id/resolver` `{ decision, motivo?, valor?, indices? }` (aprobar/rechazar/cancelar/mantener/compensar con un clic; idempotente; 400 motivo fuera de la lista
   cerrada; 403 sin alcance; 503 base sin migrar), `GET|PUT .../admin/autopiloto/config` (PUT solo owner/admin), `POST .../admin/autopiloto/agotado` (agotado hasta mañana),
   `GET .../admin/autopiloto/tiempo?canal=` (tiempo prometido hoy) y `GET .../admin/autopiloto/pedidos/:orderId/historial`. `PATCH .../admin/orders/:id/status` exige `motivo` (lista cerrada) al cancelar
   y rechaza mover un pedido `por_aprobar` (409). El tick `autopiloto-tick.ts` corre dentro de `/internal/restaurantes/promover-programados`.
 
-## Permisos por acción (PL-23)
+## Permisos por acción
 
 Fuente única: `ACCIONES_RESTAURANTES` en `packages/domain-restaurantes/src/roles.ts`; las rutas la aplican con `assertAccion` (`permisos-accion.ts`).
 Una acción fuera de la matriz se niega a todos y `restaurantes-permisos-accion-guard.spec.ts` impide listas sueltas de roles en estas rutas.
