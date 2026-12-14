@@ -6,7 +6,7 @@ import { accionesCopilotoRestaurantes, MAX_ACCIONES_POR_TABLA } from "../src/ver
 
 const API = "https://api.test";
 const PROP = "prop-1";
-const bloque = (rows: CopilotoBloque["rows"], tool = "promociones"): CopilotoBloque => ({ tool, title: "Promociones", columns: [], rows });
+const bloque = (rows: CopilotoBloque["rows"], tool = "promociones"): CopilotoBloque => ({ tool, title: "Promociones", columns: [], rows, truncated: false });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 function fetchFalso(promos: { id: string; code: string; isActive: boolean }[], patch: (status: number) => Response = () => json(200, { promotion: {} })) {

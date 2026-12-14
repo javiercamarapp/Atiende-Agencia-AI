@@ -18,6 +18,7 @@ const BLOQUE: CopilotoBloque = {
   title: "Promociones",
   columns: [{ key: "codigo", label: "Código", kind: "text" }],
   rows: [{ codigo: "2X1" }],
+  truncated: false,
 };
 
 function accion(ejecutar: CopilotoAccionFila["ejecutar"]): CopilotoAccionFila {
