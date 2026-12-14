@@ -36,7 +36,14 @@ export class ProveedorGrabado implements LlmProvider {
     return this.interno.effectiveMaxOutputTokens?.(req) ?? req.maxOutputTokens ?? 800;
   }
   async complete(req: LlmCompletionRequest): Promise<LlmCompletionResult> {
-    const r = await this.interno.complete(req);
+    let r: LlmCompletionResult;
+    try {
+      r = await this.interno.complete(req);
+    } catch (e) {
+      // Con traza se ve por que fallo el proveedor (sin esto una caida del endpoint parecia «problema tecnico» del agente). Solo el mensaje del error, sin el prompt.
+      if (process.env.GRUPO_EVALS_TRAZA === "1") console.error(`[proveedor ${this.id}] ${e instanceof Error ? e.message : String(e)}`.slice(0, 400));
+      throw e;
+    }
     this.grabadora.modelos.push(r.model);
     this.grabadora.costoUsd += r.costUsd ?? 0;
     for (const c of r.toolCalls ?? []) {
