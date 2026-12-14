@@ -1,5 +1,8 @@
 // CLI manual de la prueba ciega de voz contra Gemini real. Ver `real.ts` para las variables de entorno y el tope de gasto.
-import { ejecutarPruebaCiegaReal, opcionesRealVozDesdeEntorno } from "./real.ts";
+import { ejecutarPruebaCiegaReal, opcionesRealVozDesdeEntorno, prepararEntornoPruebaCiega } from "./real.ts";
+
+const puestos = prepararEntornoPruebaCiega();
+if (puestos.length > 0) console.log(`umbrales de la prueba ciega: ${puestos.join(", ")}`);
 
 const r = await ejecutarPruebaCiegaReal(opcionesRealVozDesdeEntorno());
 for (const x of r.resultados) {

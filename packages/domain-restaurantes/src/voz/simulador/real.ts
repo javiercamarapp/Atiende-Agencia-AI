@@ -36,6 +36,26 @@ export interface OpcionesRealVoz {
   readonly crearSocket?: CrearSocketLive;
 }
 
+/** Umbrales de pedido grande con los que corre la prueba ciega con proveedor falso (tests/support/pedido-grande-con-espera.ts). Produccion no los
+ * define (decision del 9-nov: sin espera por omision), pero V22 prueba la regla CUANDO se configura; sin ellos el modo real media otra cosa. */
+const UMBRALES_PEDIDO_GRANDE_PRUEBA_CIEGA: Readonly<Record<string, string>> = {
+  PM_PEDIDO_GRANDE_TOTAL_MXN: "4000",
+  PM_PEDIDO_GRANDE_KG: "5",
+  PM_PEDIDO_GRANDE_SIN_HISTORIAL_EFECTIVO_MXN: "2500",
+};
+
+/** Pone en `env` los umbrales que falten (respeta los ya definidos) y devuelve los nombres puestos. */
+export function prepararEntornoPruebaCiega(env: Record<string, string | undefined> = process.env): string[] {
+  const puestos: string[] = [];
+  for (const [k, v] of Object.entries(UMBRALES_PEDIDO_GRANDE_PRUEBA_CIEGA)) {
+    if (env[k] === undefined || env[k] === "") {
+      env[k] = v;
+      puestos.push(k);
+    }
+  }
+  return puestos;
+}
+
 export function opcionesRealVozDesdeEntorno(env: Readonly<Record<string, string | undefined>> = process.env): OpcionesRealVoz {
   if (env.VOZ_EVALS_REAL !== "1") throw new Error("Modo real apagado: define VOZ_EVALS_REAL=1 (cuesta dinero; nunca corre en CI).");
   if (!env.GEMINI_API_KEY) throw new Error("Falta GEMINI_API_KEY.");
