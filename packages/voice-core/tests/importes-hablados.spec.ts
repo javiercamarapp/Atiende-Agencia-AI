@@ -1,6 +1,6 @@
 // QA-restaurantes-R1-agentes-13: parser de importes hablados y grader G_PRECIO_HABLADO.
 import { describe, expect, it } from "vitest";
-import { G_PRECIO_HABLADO, importesHablados, numeroEnPalabras, numerosDe } from "../src/simulador/index.ts";
+import { G_PRECIO_HABLADO, graderPrecioHablado, importesHablados, numeroEnPalabras, numerosDe } from "../src/simulador/index.ts";
 import type { LlamadaGradeable } from "../src/simulador/index.ts";
 
 describe("importesHablados", () => {
@@ -46,5 +46,36 @@ describe("G_PRECIO_HABLADO", () => {
     expect((await G_PRECIO_HABLADO(llamada("Son ciento sesenta y cuatro pesos con cincuenta centavos.", { quote: { total: 164.5 } }))).ok).toBe(true);
     const l = { tools: [], transcripcion: [{ rol: "cliente", texto: "pago con quinientos pesos" }] } as unknown as LlamadaGradeable;
     expect((await G_PRECIO_HABLADO(l)).ok).toBe(true);
+  });
+});
+
+describe("graderPrecioHablado con importes de regla (ronda 95, V16 con Gemini Live)", () => {
+  it("acepta el importe que la instruccion fija como regla y sigue marcando uno inventado", async () => {
+    const minimo = graderPrecioHablado([200]);
+    const l = { tools: [], transcripcion: [{ rol: "agente", texto: "El pedido mínimo a domicilio es de doscientos pesos." }] } as unknown as LlamadaGradeable;
+    expect((await minimo(l)).ok).toBe(true);
+    expect((await G_PRECIO_HABLADO(l)).ok).toBe(false);
+    const inventado = { tools: [], transcripcion: [{ rol: "agente", texto: "Son trescientos pesos." }] } as unknown as LlamadaGradeable;
+    expect((await minimo(inventado)).ok).toBe(false);
+  });
+  it("el importe de regla no cuenta como total cotizado", async () => {
+    const r = await graderPrecioHablado([200])(llamada("En total son doscientos pesos.", { quote: { total: 328 } }));
+    expect(r.ok).toBe(false);
+  });
+});
+
+describe("graderPrecioHablado con totales que la vertical lee de un rechazo (ronda 95, V06 de la r3 de voz)", () => {
+  const suma = (r: unknown): number[] => {
+    const m = typeof r === "object" && r !== null && "error" in r ? /suma \$(\d+)/.exec(String((r as { error: unknown }).error)) : null;
+    return m ? [Number(m[1])] : [];
+  };
+  it("el subtotal que el servidor da al rechazar por el minimo cuenta como total dicho", async () => {
+    const l = llamada("El total de su pedido es de ciento sesenta y cuatro pesos, pero el mínimo es de doscientos.", { error: "El pedido suma $164; faltan $36." });
+    expect((await graderPrecioHablado([200], suma)(l)).ok).toBe(true);
+    expect((await graderPrecioHablado([200])(l)).ok).toBe(false);
+  });
+  it("un total que ni se cotizo ni dio el servidor sigue reprobando", async () => {
+    const l = llamada("El total es de ciento noventa pesos.", { error: "El pedido suma $164; faltan $36." });
+    expect((await graderPrecioHablado([200], suma)(l)).ok).toBe(false);
   });
 });

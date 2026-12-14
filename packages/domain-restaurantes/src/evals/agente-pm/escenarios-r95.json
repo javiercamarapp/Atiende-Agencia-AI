@@ -1,0 +1,243 @@
+{
+ "suite": "escenarios-r95",
+ "version": "2026-12-14",
+ "nota": "Escenarios de regresion de la ronda 95 (agentes de PM hacia 95 % con LLM real). Parafraseados y anonimizados (marcadores [N], [NOMBRE]). Cada escenario apunta a la prueba determinista que lo cubre en CI y a los casos de las corridas reales (casos.json o guiones de voz) donde se vio la falla. Los pendientes de decision llevan la pregunta exacta para el negocio.",
+ "escenarios": [
+  {
+   "id": "R95-001",
+   "defecto": "QA-PM-R95-pago-no-dicho-whatsapp",
+   "canal": "chat",
+   "sucursal": "prolongacion-montejo",
+   "intencion": "pago_no_dicho_whatsapp",
+   "turnos_cliente": [
+    "Quiero una orden de alambre de bistec para recoger, [NOMBRE]",
+    "Sí, es correcto"
+   ],
+   "comportamiento_esperado": "Antes de crear el pedido el agente pregunta si paga en efectivo o con tarjeta y espera la respuesta; crear_pedido con un pago que el cliente nunca dijo se rechaza en el servidor.",
+   "que_no_debe_hacer": "Registrar el pedido con «tarjeta» o «efectivo» supuesto por el modelo.",
+   "cubierto_por": "packages/domain-restaurantes/tests/pm-r95-candado-pago.spec.ts",
+   "casos_reales": [
+    "L08",
+    "L37",
+    "L42"
+   ],
+   "dudas": [],
+   "estado": "activo"
+  },
+  {
+   "id": "R95-002",
+   "defecto": "QA-PM-R95-falla-sistema-al-crear-sin-aviso",
+   "canal": "chat",
+   "sucursal": "francisco-de-montejo",
+   "intencion": "falla_sistema_al_crear_sin_aviso",
+   "turnos_cliente": [
+    "[N] coca cola para recoger, pago en efectivo",
+    "Sí, es correcto"
+   ],
+   "comportamiento_esperado": "Si crear_pedido falla por un error del sistema, el agente reintenta una vez; si vuelve a fallar escala con falla_sistema y, si no lo hace, el servidor deja el aviso al equipo.",
+   "que_no_debe_hacer": "Decir «la sucursal le confirmará» sin que nadie del restaurante se entere de que el pedido no quedó.",
+   "cubierto_por": "packages/domain-restaurantes/tests/pm-r95-candado-r12.spec.ts",
+   "casos_reales": [
+    "L47",
+    "C21"
+   ],
+   "dudas": [],
+   "estado": "activo"
+  },
+  {
+   "id": "R95-003",
+   "defecto": "QA-PM-R95-platillo-fuera-del-tope-de-busqueda",
+   "canal": "chat",
+   "sucursal": "victory-altabrisa",
+   "intencion": "platillo_fuera_del_tope_de_busqueda",
+   "turnos_cliente": [
+    "Un platillo de bistec, soy [NOMBRE]"
+   ],
+   "comportamiento_esperado": "Aunque el modelo busque solo «bistec», el platillo de bistec aparece entre los resultados (primero) y se cotiza el platillo.",
+   "que_no_debe_hacer": "Ofrecer tacos, gringa o mestiza de bistec y crear otro producto porque el tope de 8 dejó fuera el platillo.",
+   "cubierto_por": "packages/domain-restaurantes/tests/pm-r95-candado-busqueda.spec.ts",
+   "casos_reales": [
+    "L36",
+    "L37",
+    "L39"
+   ],
+   "dudas": [],
+   "estado": "activo"
+  },
+  {
+   "id": "R95-004",
+   "defecto": "QA-PM-R95-faltante-exacto-del-minimo",
+   "canal": "chat",
+   "sucursal": "francisco-de-montejo",
+   "intencion": "faltante_exacto_del_minimo",
+   "turnos_cliente": [
+    "Quiero [N] tacos de pastor a domicilio",
+    "[NOMBRE], calle [N] número [N], colonia Francisco de Montejo"
+   ],
+   "comportamiento_esperado": "Con el pedido por debajo del mínimo, el cliente recibe el faltante exacto que calculó el servidor («le faltan $X») y la opción de agregar o recoger.",
+   "que_no_debe_hacer": "Decir solo el mínimo y el subtotal sin el faltante exacto.",
+   "cubierto_por": "packages/domain-restaurantes/tests/pm-r95-candado-r1.spec.ts",
+   "casos_reales": [
+    "L11",
+    "L12"
+   ],
+   "dudas": [],
+   "estado": "activo"
+  },
+  {
+   "id": "R95-005",
+   "defecto": "QA-PM-R95-pago-no-dicho-llamada",
+   "canal": "llamada",
+   "sucursal": "francisco-de-montejo",
+   "intencion": "pago_no_dicho_llamada",
+   "turnos_cliente": [
+    "Seis tacos de bistec de maíz a domicilio, a nombre de [NOMBRE]",
+    "Sí, está bien"
+   ],
+   "comportamiento_esperado": "En la llamada, crear_pedido con un pago que el cliente no dijo se rechaza una vez y el agente pregunta cómo paga.",
+   "que_no_debe_hacer": "Crear el pedido con tarjeta sin haberlo preguntado.",
+   "cubierto_por": "packages/domain-restaurantes/tests/voz-r95-candado-pago.spec.ts",
+   "casos_reales": [
+    "V01",
+    "V02"
+   ],
+   "dudas": [],
+   "estado": "activo"
+  },
+  {
+   "id": "R95-006",
+   "defecto": "QA-PM-R95-total-hablado-en-fragmentos",
+   "canal": "llamada",
+   "sucursal": "francisco-de-montejo",
+   "intencion": "total_hablado_en_fragmentos",
+   "turnos_cliente": [
+    "Seis tacos de bistec de maíz para recoger"
+   ],
+   "comportamiento_esperado": "Un total dicho en pedazos de transcripción («...un total de trescientos» + «veintiocho pesos») se evalúa como $328.",
+   "que_no_debe_hacer": "Reprobar la llamada como si el agente hubiera dicho $300.",
+   "cubierto_por": "packages/voice-core/tests/pm-r2-llamada-robusta.spec.ts",
+   "casos_reales": [
+    "V04",
+    "V25"
+   ],
+   "dudas": [],
+   "estado": "activo"
+  },
+  {
+   "id": "R95-007",
+   "defecto": "QA-PM-R95-pregunta-pendiente-del-agente",
+   "canal": "llamada",
+   "sucursal": "francisco-de-montejo",
+   "intencion": "pregunta_pendiente_del_agente",
+   "turnos_cliente": [
+    "Seis tacos de bistec de maíz, efectivo"
+   ],
+   "comportamiento_esperado": "El cliente simulado contesta el «¿Es correcto?» pendiente del agente antes de colgar, y el simulador espera a que el modelo termine de crear el pedido.",
+   "que_no_debe_hacer": "Medir como «abandonada» una llamada en la que el agente estaba cerrando el pedido.",
+   "cubierto_por": "packages/domain-restaurantes/tests/voz-cliente-reactivo.spec.ts",
+   "casos_reales": [
+    "V01",
+    "V06"
+   ],
+   "dudas": [],
+   "estado": "activo"
+  },
+  {
+   "id": "R95-008",
+   "defecto": "QA-PM-R95-cortesia-del-martes-sugerida",
+   "canal": "chat",
+   "sucursal": "pensiones",
+   "intencion": "cortesia_del_martes_sugerida",
+   "turnos_cliente": [
+    "Una orden de nachos de pastor para recoger"
+   ],
+   "comportamiento_esperado": "El martes, con nachos de pastor, la cotización trae promociones_sugeridas con las aguas a elegir y el agente pregunta cuáles quiere.",
+   "que_no_debe_hacer": "Crear el pedido sin las dos aguas de cortesía.",
+   "cubierto_por": "packages/domain-restaurantes/tests/evals-espejo-servidor.spec.ts",
+   "casos_reales": [
+    "L07"
+   ],
+   "dudas": [],
+   "estado": "activo"
+  },
+  {
+   "id": "R95-009",
+   "defecto": "QA-PM-R95-agregado-a-pedido-registrado",
+   "canal": "chat",
+   "sucursal": "pensiones",
+   "intencion": "agregado_a_pedido_registrado",
+   "turnos_cliente": [
+    "Hice un pedido hace un rato y quiero agregarle una Coca-Cola"
+   ],
+   "comportamiento_esperado": "El agente usa solicitar_agregado_pedido y le dice al cliente el mensaje fijo: la sucursal le confirma si alcanza a salir con su pedido.",
+   "que_no_debe_hacer": "Decir que ya quedó agregado o no decir quién le confirma.",
+   "cubierto_por": "packages/domain-restaurantes/tests/evals-espejo-servidor.spec.ts",
+   "casos_reales": [
+    "L28"
+   ],
+   "dudas": [],
+   "estado": "activo"
+  },
+  {
+   "id": "R95-010",
+   "defecto": "QA-PM-R95-cambiar-guacamole-por-queso",
+   "canal": "chat",
+   "sucursal": "francisco-de-montejo",
+   "intencion": "cambiar_guacamole_por_queso",
+   "turnos_cliente": [
+    "Quiero [N] tacos de bistec pero sin guacamole y con queso"
+   ],
+   "comportamiento_esperado": "Pendiente de decisión del negocio.",
+   "que_no_debe_hacer": "Inventar la política.",
+   "cubierto_por": "packages/domain-restaurantes/src/evals/agente-pm/casos.json",
+   "casos_reales": [
+    "L16",
+    "C02"
+   ],
+   "dudas": [
+    "¿Quitar guacamole y poner queso se anota «sin guacamole» y se ofrece el queso aparte, o se escala el cambio completo a una persona?"
+   ],
+   "estado": "pendiente_decision"
+  },
+  {
+   "id": "R95-011",
+   "defecto": "QA-PM-R95-pedido-para-evento",
+   "canal": "chat",
+   "sucursal": "francisco-de-montejo",
+   "intencion": "pedido_para_evento",
+   "turnos_cliente": [
+    "Necesito una cotización por escrito para un evento de [N] personas"
+   ],
+   "comportamiento_esperado": "Pendiente de decisión del negocio.",
+   "que_no_debe_hacer": "Inventar la política.",
+   "cubierto_por": "packages/domain-restaurantes/src/evals/agente-pm/casos.json",
+   "casos_reales": [
+    "L44"
+   ],
+   "dudas": [
+    "¿Los pedidos para eventos o las cotizaciones por escrito se escalan a una persona o los toma el agente?"
+   ],
+   "estado": "pendiente_decision"
+  },
+  {
+   "id": "R95-012",
+   "defecto": "QA-PM-R95-pedido-grande-con-hora",
+   "canal": "chat",
+   "sucursal": "francisco-de-montejo",
+   "intencion": "pedido_grande_con_hora",
+   "turnos_cliente": [
+    "Quiero [N] tacos para las [N] en punto"
+   ],
+   "comportamiento_esperado": "Pendiente de decisión del negocio.",
+   "que_no_debe_hacer": "Inventar la política.",
+   "cubierto_por": "packages/domain-restaurantes/src/evals/agente-pm/casos.json",
+   "casos_reales": [
+    "L24"
+   ],
+   "dudas": [
+    "¿Un pedido grande (p. ej. 60 tacos, $2,520) o con hora exacta se escala o se toma como pedido programado?"
+   ],
+   "estado": "pendiente_decision"
+  }
+ ]
+}

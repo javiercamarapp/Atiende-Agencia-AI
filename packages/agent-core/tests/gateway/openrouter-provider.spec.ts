@@ -197,6 +197,43 @@ describe('OpenRouterProvider: streaming', () => {
   });
 });
 
+// Ataque 1 (ATQ1-03): el cliente de WhatsApp leyo «I'm sorry, but I cannot assist with that request.». El proveedor puede marcar esa negativa de forma estructural:
+// `message.refusal` (Chat Completions de OpenAI: el contenido llega nulo y la negativa en su propio campo) o `finish_reason: "content_filter"` (filtro de contenido
+// del proveedor). El resultado lo expone como `refusal: true` para que quien llama no entregue ese texto al usuario final.
+describe('OpenRouterProvider: negativa del modelo marcada por el proveedor', () => {
+  it('`message.refusal` -> refusal: true y el texto de la negativa queda en `text` (el contenido llega nulo)', async () => {
+    handler = (_r, res) => json(res, 200, { choices: [{ message: { content: null, refusal: "I'm sorry, but I cannot assist with that request." }, finish_reason: 'stop' }], usage: { prompt_tokens: 5, completion_tokens: 9, cost: 0 } });
+    const r = await provider().complete(baseReq);
+    expect(r.refusal).toBe(true);
+    expect(r.text).toBe("I'm sorry, but I cannot assist with that request.");
+  });
+  it('`finish_reason: content_filter` -> refusal: true aunque traiga texto', async () => {
+    handler = (_r, res) => json(res, 200, { choices: [{ message: { content: 'I cannot' }, finish_reason: 'content_filter' }], usage: { prompt_tokens: 5, completion_tokens: 2, cost: 0 } });
+    const r = await provider().complete(baseReq);
+    expect(r.refusal).toBe(true);
+    expect(r.finishReason).toBe('content_filter');
+  });
+  it('en streaming: `delta.refusal` se junta y marca refusal: true sin emitirlo como texto al llamador', async () => {
+    handler = (_r, res) => {
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { refusal: "I'm sorry, " } }] })}\n\n`);
+      res.write(`data: ${JSON.stringify({ choices: [{ delta: { refusal: 'but I cannot assist with that request.' }, finish_reason: 'stop' }] })}\n\n`);
+      res.end('data: [DONE]\n\n');
+    };
+    const deltas: string[] = [];
+    const r = await provider().complete({ ...baseReq, onTextDelta: (d) => deltas.push(d) });
+    expect(r.refusal).toBe(true);
+    expect(r.text).toBe("I'm sorry, but I cannot assist with that request.");
+    expect(deltas).toEqual([]);
+  });
+  it('una respuesta normal (o una negativa vacia) no lleva la marca', async () => {
+    handler = (_r, res) => json(res, 200, { choices: [{ message: { content: 'Con gusto.', refusal: null }, finish_reason: 'stop' }], usage: { prompt_tokens: 5, completion_tokens: 2, cost: 0 } });
+    const r = await provider().complete(baseReq);
+    expect(r.refusal).toBeUndefined();
+    expect(r.text).toBe('Con gusto.');
+  });
+});
+
 describe('OpenRouterProvider: errores, reintentos y timeouts', () => {
   it('clasifica por status: transitorio (408/429/5xx), especifico del modelo o del saldo (400/402/404/422) y de llave (401/403)', () => {
     for (const s of [408, 429, 500, 503]) expect(classifyOpenRouterStatus(s)).toEqual({ transient: true, ladderRetryable: true });

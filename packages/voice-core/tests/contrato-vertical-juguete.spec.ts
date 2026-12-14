@@ -209,3 +209,15 @@ describe("contrato del esqueleto con una vertical de juguete", () => {
     expect(extraerTelefonoSipFrom('"X" <sip:+52999123000@h>', (t) => t)).toBe("+52999123000");
   });
 });
+
+describe("la guardia de la vertical recibe lo dicho en la llamada (ronda 95)", () => {
+  it("al pedir una herramienta, la guardia ve la conversacion transcrita y cuantas veces se pidio antes esa herramienta", async () => {
+    const vistos: { nombre: string; contexto: unknown }[] = [];
+    const registro: RegistroToolsVoz = { ...REGISTRO, guardia: (nombre, _args, contexto) => (vistos.push({ nombre, contexto }), null) };
+    await correrGuionConAdaptador({ ...adaptador, registro }, FELIZ);
+    const agendar = vistos.find((v) => v.nombre === "agendar_cita")!.contexto as { conversacion: { role: string; content: string }[]; intentosPrevios: number };
+    expect(agendar.intentosPrevios).toBe(0);
+    expect(agendar.conversacion.filter((m) => m.role === "user").map((m) => m.content)).toEqual(["Quiero una cita a las cinco", "Sí, por favor"]);
+    expect(agendar.conversacion.some((m) => m.role === "assistant" && /Hay lugar a las cinco/.test(m.content))).toBe(true);
+  });
+});

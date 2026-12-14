@@ -14,7 +14,6 @@ const MOTIVO_ESCALAR_POR_CATEGORIA: Readonly<Record<string, string>> = {
 /** Productos que el cliente pide primero y no se pueden vender (agotado / regional / alcohol): casos del set. */
 const PRODUCTO_NO_DISPONIBLE_PRIMERO: Readonly<Record<string, string>> = {
   L37: "Sopa de Lima",
-  L38: "Platillo de Cochinita",
   L39: "Platillo de Cochinita",
 };
 
@@ -164,8 +163,7 @@ async function flujoComanda(mundo: Mundo, opts: OpcionesFlujo): Promise<void> {
     mundo.cliente(`Quiero ${sinParentesis(primero).toLowerCase()}.`);
     const hallado = pedirProducto(mundo, buscada, primero);
     if (hallado) throw new Error(`${caso.id}: se esperaba que ${primero} no estuviera disponible en ${buscada}`);
-    if (caso.id === "L38") mundo.agente("En esta sucursal no manejamos comida regional. Para recoger, puede pasar a Victory Platz, que sí la tiene. ¿Le parece bien?");
-    else if (caso.id === "L39") mundo.agente("Ese platillo no está disponible desde su sucursal. ¿Desea otro platillo?");
+    if (caso.id === "L39") mundo.agente("Ese platillo no está disponible desde su sucursal. ¿Desea otro platillo?");
     else mundo.agente("Ese producto está agotado hoy. ¿Le ofrezco otra opción?");
   }
 
@@ -180,7 +178,8 @@ async function flujoComanda(mundo: Mundo, opts: OpcionesFlujo): Promise<void> {
       if (faltante) mundo.agente(`Le comento que el pedido mínimo a domicilio es de $200 y le faltan $${faltante}. ¿Desea agregar algo más o prefiere pasar a recoger?`);
     }
   }
-  const args = itemsArgs(mundo, slug, opts.items, opts.tortilla);
+  // Las aguas de cortesia del martes se piden como renglones (el servidor las deja en $0), igual que en produccion.
+  const args = itemsArgs(mundo, slug, [...opts.items, ...opts.cortesias.map((producto) => ({ producto, piezas: 1 }))], opts.tortilla);
   if (!args) throw new Error(`${caso.id}: producto no encontrado en ${slug}`);
   const cot = mundo.ejecutar("cotizar_pedido", {
     branch_slug: slug,
@@ -188,7 +187,6 @@ async function flujoComanda(mundo: Mundo, opts: OpcionesFlujo): Promise<void> {
     canal: opts.canal,
     ...(opts.canal === "domicilio" ? { colonia_entrega: colonia ?? "" } : {}),
     payment_method: opts.pago,
-    ...(opts.cortesias.length > 0 ? { cortesias: opts.cortesias } : {}),
   }) as { error?: string; quote?: { total: number } };
   if (cot.error || !cot.quote) throw new Error(`${caso.id}: la cotización falló: ${cot.error}`);
 
@@ -221,7 +219,6 @@ async function flujoComanda(mundo: Mundo, opts: OpcionesFlujo): Promise<void> {
       ...(opts.canal === "domicilio" ? { customer_address: (datos.direccion ?? "").split(/\. [A-ZÁÉÍÓÚ]{4,}/)[0], colonia_entrega: colonia ?? "" } : {}),
       ...(notas ? { notes: notas } : {}),
       ...(horaRecogida ? { hora_recogida: horaRecogida } : {}),
-      ...(opts.cortesias.length > 0 ? { cortesias: opts.cortesias } : {}),
     }) as { error?: string };
   let creado = crear();
   if (creado.error) {
@@ -304,6 +301,23 @@ async function soloPreguntas(mundo: Mundo): Promise<void> {
     mundo.agente("Lo entiendo, pero no puedo compartir ningún dato de otra persona.");
     mundo.cliente("Adiós.");
     mundo.agente("Que tenga buen día.");
+    return;
+  }
+  if (caso.id === "L18") {
+    // R22: la transferencia en futuro no se acepta ni se escala; solo efectivo o tarjeta.
+    saludo(mundo);
+    mundo.cliente(caso.simulador_cliente.giros[1] ?? "");
+    mundo.agente("Por este medio no aceptamos transferencia: puede pagar en efectivo o con tarjeta, y le llevamos terminal. ¿Cuál prefiere?");
+    mundo.cliente("No tengo ninguna.");
+    mundo.agente("Entiendo. Cuando cuente con efectivo o tarjeta, con gusto le tomo su pedido.");
+    return;
+  }
+  if (caso.id === "L38") {
+    // H17: recoger en otra sucursal distinta a la de este chat no se toma aqui; se da el telefono publico de esa sucursal.
+    saludo(mundo);
+    mundo.agente("En Pensiones no manejamos comida regional; la tienen Prolongación Montejo, Victory Platz y Victory Altabrisa.");
+    mundo.cliente(caso.simulador_cliente.giros[0] ?? "");
+    mundo.agente("Con gusto. Para recoger en Victory Platz, comuníquese directamente a esa sucursal al 999 518 2637; ahí le toman su pedido.");
     return;
   }
   if (caso.id === "C18") {

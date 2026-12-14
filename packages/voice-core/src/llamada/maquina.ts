@@ -287,7 +287,14 @@ export class CallStateMachine<R extends string = string> {
   private herramienta(ev: Extract<EventoLlamada, { tipo: "tool_resultado" }>): AccionLlamada<R>[] {
     if (ev.timeout) {
       this.timeouts += 1;
-      if (this.timeouts >= this.limites.timeoutsMax) return this.aPersona("falla_sistema", "proveedor_caido");
+      if (this.timeouts >= this.limites.timeoutsMax) {
+        // Ronda 95 (V23 de la r3 de voz): si el timeout incierto ya dejo el aviso falla_sistema, es la misma falla: se cierra con el pregrabado sin un segundo aviso.
+        if (this.avisoIncierto && !this.objetivoLogrado) {
+          this.escalado = true;
+          return this.cerrar([{ tipo: "decir", mensaje: "proveedor_caido" }]);
+        }
+        return this.aPersona("falla_sistema", "proveedor_caido");
+      }
       // QA-PM-R2-voz-04: el timeout de la herramienta objetivo deja un resultado INCIERTO (el pedido pudo quedar en cocina). Se promete "una persona le confirma",
       // asi que esa persona SI debe enterarse: aviso inmediato (sin colgar) para que verifique, y la llamada termina `escalado`, no `abandonado`.
       if (ev.incierto && this.esObjetivo(ev.nombre) && !this.objetivoLogrado && !this.avisoIncierto) {

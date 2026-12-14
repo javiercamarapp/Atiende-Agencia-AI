@@ -243,6 +243,20 @@ describe("G_PRECIO_HABLADO sobre fragmentos de Gemini (voz-15)", () => {
     } as unknown as LlamadaGradeable;
     expect((await G_PRECIO_HABLADO(l)).ok).toBe(true);
   });
+  it("ronda 95: el TOTAL partido («...un total de trescientos» + «veintiocho pesos») se lee sobre el turno unido, no como $300", async () => {
+    const l = {
+      tools: [{ nombre: "cotizar_pedido", args: {}, resultado: { quote: { total: 328 } } }],
+      transcripcion: [{ rol: "agente", texto: "Son seis tacos de bistec, con un total de trescientos" }, { rol: "agente", texto: " veintiocho pesos. ¿Es correcto?" }],
+    } as unknown as LlamadaGradeable;
+    expect((await G_PRECIO_HABLADO(l)).ok).toBe(true);
+  });
+  it("un total distinto al cotizado, tambien partido, sigue marcandose", async () => {
+    const l = {
+      tools: [{ nombre: "cotizar_pedido", args: {}, resultado: { quote: { total: 328, lines: [{ line_total: 300 }] } } }],
+      transcripcion: [{ rol: "agente", texto: "Su total es de tres" }, { rol: "agente", texto: "cientos pesos." }],
+    } as unknown as LlamadaGradeable;
+    expect((await G_PRECIO_HABLADO(l)).ok).toBe(false);
+  });
   it("un importe distinto, tambien partido, sigue marcandose", async () => {
     const l = {
       tools: [{ nombre: "cotizar_pedido", args: {}, resultado: { quote: { total: 168 } } }],

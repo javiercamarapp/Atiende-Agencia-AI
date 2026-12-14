@@ -288,7 +288,12 @@ export class ControladorLlamada<R extends string = string> {
   }
 
   private async herramienta(llamada: ToolCallPedida): Promise<unknown> {
-    const salida = await this.deps.ejecutor.ejecutar(llamada.nombre, llamada.args, { turno: this.turnosCliente });
+    const conversacion = this.transcripcion
+      .filter((t): t is TurnoTranscrito & { rol: "cliente" | "agente" } => t.rol !== "herramienta")
+      .slice(-30)
+      .map((t) => ({ role: t.rol === "cliente" ? ("user" as const) : ("assistant" as const), content: t.texto }));
+    const intentosPrevios = this.transcripcion.filter((t) => t.rol === "herramienta" && t.texto === llamada.nombre).length;
+    const salida = await this.deps.ejecutor.ejecutar(llamada.nombre, llamada.args, { turno: this.turnosCliente, conversacion, intentosPrevios });
     this.deps.trazarTool?.({ nombre: llamada.nombre, args: llamada.args, resultado: salida.resultado });
     this.transcripcion.push({ rol: "herramienta", texto: llamada.nombre });
     this.log("tool", { herramienta: llamada.nombre, ok: salida.ok, timeout: salida.timeout, ms: salida.latenciaMs });

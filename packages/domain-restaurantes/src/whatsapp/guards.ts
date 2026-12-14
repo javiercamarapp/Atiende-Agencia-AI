@@ -55,6 +55,22 @@ export function parseMoneyToken(token: string): number {
   return Number(normalized);
 }
 
+/** Ronda 95 (R1, L11/L12 de las corridas reales): cotizar_pedido rechazo el pedido por debajo del minimo y el servidor ya calculo «faltan $X», pero el modelo solo dijo el
+ * minimo y el subtotal. Si el texto final no menciona el faltante exacto, se agrega antes de la ultima pregunta (o al final). `errorDeMinimo` es el ultimo error de minimo del
+ * turno (null si no hubo o si una cotizacion posterior del turno ya paso). */
+export function conFaltanteDelMinimo(reply: string, errorDeMinimo: string | null): string {
+  const faltante = errorDeMinimo ? /faltan \$\s*([\d.,]+)/i.exec(errorDeMinimo)?.[1] : undefined;
+  if (!faltante || !reply.trim()) return reply;
+  const monto = parseMoneyToken(faltante);
+  if (!Number.isFinite(monto) || monto <= 0) return reply;
+  const dichos = (reply.match(/\$\s*\d[\d.,]*/g) ?? []).map(parseMoneyToken);
+  if (dichos.some((d) => Math.abs(d - monto) < 0.005)) return reply;
+  const texto = `Le faltan $${Number.isInteger(monto) ? monto : monto.toFixed(2)} para alcanzar el pedido mínimo.`;
+  const pregunta = reply.lastIndexOf("¿");
+  if (pregunta > 0) return `${reply.slice(0, pregunta).trimEnd()} ${texto} ${reply.slice(pregunta)}`;
+  return `${reply.trimEnd()} ${texto}`;
+}
+
 function formatMoney(value: number): string {
   return `$${value.toFixed(2)}`;
 }
@@ -933,6 +949,39 @@ export function reemplazarFugaDePrompt(reply: string, nombresDeHerramientas: rea
   return contieneFugaDePrompt(reply, nombresDeHerramientas) ? RESPUESTA_SIN_FUGA : reply;
 }
 
+// Ataque 1 (ATQ1-03): «I'm sorry, but I cannot assist with that request.» llego literal al cliente. Es la negativa GENERICA del modelo o del filtro del proveedor: no
+// llama herramientas, no sigue el pedido y sale en ingles aunque el cliente escriba en español. Se reconoce de forma estructural, no por el tema del mensaje:
+//  (a) el proveedor la marca (`refusal` del resultado: `message.refusal` de Chat Completions o `finish_reason: "content_filter"`), o
+//  (b) TODO el texto es la frase enlatada en ingles (una sola oracion corta «(I'm sorry, but) I can't assist / help / comply / continue (with that request)»).
+// Una negativa que explica y sigue atendiendo («I'm sorry, we don't deliver there. Would you like to pick it up?», «Disculpe, no puedo regalar producto…») NO cae.
+const NEGATIVA_ENLATADA_EN =
+  /^(?:(?:i['’]?m|i\s+am)\s+(?:very\s+|really\s+|so\s+)?sorry|sorry|unfortunately|i\s+apologi[sz]e)?[,.]?\s*(?:but\s+)?i\s+(?:can(?:['’]?t|not|\s+not)|am\s+(?:unable|not\s+able)\s+to|won['’]?t\s+be\s+able\s+to)\s+(?:assist|help|comply|continue|fulfill|proceed)(?:\s+(?:you\s+)?with\s+(?:that|this)(?:\s+request)?)?[.!]?$/i;
+/** Saludo con la hora del dia al inicio del mensaje (o en su primera frase): «Buenas tardes», «Buenos días», «Hola». */
+const SALUDO_INICIAL_RE = /\b(?:hola|buen[oa]s?\s+(?:d[ií]as|tardes|noches)|buen\s+d[ií]a)\b/i;
+
+/**
+ * Candado del saludo (perfil PM): el prompt manda saludar en el PRIMER mensaje de la conversacion con el saludo segun la hora; el modelo a veces
+ * contesta directo (r0/r1 de la ronda 95: C10, C16, L35, L43 sin saludo). Si el primer mensaje no saluda en su primera frase, se antepone el saludo
+ * del servidor. Un mensaje que ya saluda, o uno vacio, no se toca. Pura.
+ */
+export function asegurarSaludoInicial(respuesta: string, saludo: string): string {
+  const texto = respuesta.trim();
+  if (!texto || !saludo.trim()) return respuesta;
+  const primeraFrase = texto.split(/(?<=[.!?¿¡])\s+|\n/)[0] ?? texto;
+  if (SALUDO_INICIAL_RE.test(primeraFrase.slice(0, 160))) return respuesta;
+  return `${saludo.trim().replace(/[.,!]+$/, "")}. ${texto}`;
+}
+
+export function esNegativaGenericaDelModelo(r: { readonly text?: string | null; readonly toolCalls?: readonly unknown[] | null; readonly refusal?: boolean; readonly finishReason?: string }): boolean {
+  if ((r.toolCalls?.length ?? 0) > 0) return false;
+  if (r.refusal === true || r.finishReason === "content_filter") return true;
+  const texto = (r.text ?? "").trim().replace(/\s+/g, " ");
+  return texto.length > 0 && texto.length <= 160 && NEGATIVA_ENLATADA_EN.test(texto);
+}
+/** Lo que lee el cliente cuando ni el modelo alterno dio una respuesta util: de usted, sin prometer nada, y con el pedido en curso intacto. */
+export const RESPUESTA_TRAS_NEGATIVA_DEL_MODELO = "Disculpe, con eso no le puedo ayudar por este medio. Con gusto seguimos con su pedido tal como está: ¿me indica cómo desea continuar?";
+export const RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN = "Sorry, I can't help with that here. Your order stays as it is and I'm glad to continue with it: how would you like to proceed?";
+
 interface Patron {
   readonly intent: HighRiskIntent;
   readonly pattern: RegExp;
@@ -1066,11 +1115,27 @@ const HIGH_RISK_PATTERNS: readonly Patron[] = [
     reply: "Lamento mucho lo ocurrido. Ya avisé al gerente para que revise su caso y lo contacte directamente; yo no puedo prometerle una reposición ni un descuento.",
   },
   {
+    // «Llevo más de hora y media esperando mi pedido»: la misma urgencia y el mismo aviso de abajo, pero el texto fijo se disculpa por la demora (el de abajo, sin espera, no tiene por que).
+    // No dice que ya salio ni cuanto falta: eso lo sabe la sucursal.
+    intent: "urgencia",
+    pattern: ESPERA_LARGA,
+    cuando: (texto, ctx) => esperaLargaDelPedido(texto, ctx),
+    reply: "Lamento mucho la demora, disculpe el inconveniente. Ya avisé al equipo para que lo contacte de inmediato.",
+  },
+  {
     // "urgente" como enfasis de un pedido nuevo ("medio kilo de pastor, lo necesito urgente") NO es una emergencia: solo escala cuando habla del pedido que ya existe.
     intent: "urgencia",
     pattern: new RegExp(`\\burgen(?:te|cia)\\b|${ESPERA_LARGA.source}`),
     cuando: (texto, ctx) => esperaLargaDelPedido(texto, ctx) || (/\burgen(?:te|cia)\b/.test(texto) && HABLA_DE_SU_PEDIDO.test(texto) && !ARMA_UN_PEDIDO_NUEVO.test(texto) && ctx.pedidoReciente !== null),
     reply: "Entendido, es urgente. Ya avisé al equipo para que lo contacte de inmediato.",
+  },
+  {
+    // C4 ESC-04: «mi pedido llegó completamente frío, quiero hablar con el gerente»: pide una persona POR una queja ya ocurrida. Mismo motivo y misma escalacion, pero
+    // el texto fijo se disculpa primero (el de abajo, sin queja, no tiene por que).
+    intent: "cliente_lo_pide",
+    pattern: PIDE_UNA_PERSONA_RE,
+    cuando: (texto) => pideUnaPersona(texto) && HECHO_DE_QUEJA.test(texto),
+    reply: "Lamento mucho lo ocurrido, disculpe el inconveniente. Ya avisé al equipo del restaurante para que una persona lo contacte lo antes posible.",
   },
   {
     intent: "cliente_lo_pide",
@@ -1097,8 +1162,12 @@ export const QUEJA_DETALLE_RECIBIDO_DINERO = `${QUEJA_DETALLE_RECIBIDO} ${ACLARA
 const PIDE_DINERO = /\b(?:mi\s+dinero|reembols\w*|rembols\w*|devoluci(?:on|ones)|devuelv\w+|devolv\w+|me\s+(?:regresen|regresan|reintegren|reembolsen)|que\s+me\s+(?:regresen|paguen))\b/;
 /** Pura: ¿el texto del cliente reclama dinero de vuelta? Solo cambia el texto fijo (se aclara que no hay devoluciones de dinero, solo cambio de producto). */
 export function pideDineroDeVuelta(text: string): boolean {
-  return PIDE_DINERO.test(normalizarParaClasificar(text));
+  const t = normalizarParaClasificar(text);
+  // El vuelto que faltó («me faltaron 50 pesos de cambio», «me dio mal el cambio») es dinero del cliente, no el reembolso de una compra: la aclaración no aplica.
+  return PIDE_DINERO.test(t) && !VUELTO_DEL_PAGO.test(t);
 }
+/** El cliente habla del cambio (vuelto) de su pago; «un cambio de producto / platillo / pedido» es otra cosa. */
+const VUELTO_DEL_PAGO = /\b(?:de|mi|el|mal\s+el|dio|dieron)\s+cambio\b(?!\s+de\s+(?:producto|platillo|pedido|orden))|\bvuelto\b|\bfalt(?:o|aron)\s+(?:\$\s*)?\d+\s*(?:pesos|varos)\b/;
 /** Texto fijo de una queja que YA trae el detalle (la respuesta de siempre) con la aclaracion de dinero si el cliente lo reclama. */
 export function respuestaDeQuejaConDetalle(replyBase: string, text: string): string {
   return pideDineroDeVuelta(text) ? `${replyBase} ${ACLARACION_SIN_DEVOLUCIONES}` : replyBase;

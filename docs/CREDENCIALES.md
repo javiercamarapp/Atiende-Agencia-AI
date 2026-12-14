@@ -77,6 +77,13 @@ Todas opcionales, sin secretos, leídas por `packages/domain-restaurantes/src/wh
 | `WHATSAPP_CIERRE_UNA_VUELTA` | **encendida** (ausente o vacía) | Ante un "sí" a un resumen vigente, el servidor confirma y crea el pedido con lo ya cotizado y el modelo solo redacta (1 llamada en vez de 3). Se apaga con `0`, `false`, `off` o `no` |
 | `WHATSAPP_LLM_HEDGE_MS` | apagada | Con un valor (≥ 1500 ms, probado con `5500`): si el modelo primario tarda más, se lanza en paralelo la misma petición al alterno y gana el primero; las herramientas nunca se repiten |
 | `WHATSAPP_PROMPT_PREFIJO_ESTABLE` | apagada (`1`, `true`, `on`, `si`) | Mueve fecha, hora y saludo al final del prompt para que el prefijo sea idéntico entre turnos y aproveche la caché del proveedor |
+| `WHATSAPP_TURNO_ASINCRONO` | apagada (`1`, `true`, `on`, `si`) | Turno asíncrono del webhook para **todas** las organizaciones (sin ella solo para las que tienen `cerebro_v2`): el webhook responde 200 a Meta al confirmar el mensaje y el turno corre después con `waitUntil` de Vercel y 60 s de vida (`maxDuration` 60) en vez de cortarse a los 18 s; el barredor `/internal/restaurantes/whatsapp/turnos-huerfanos` retoma los turnos que mueran (`docs/CRONS.md`). Fuera de Vercel el turno se espera antes de responder |
+| `WHATSAPP_RAFAGA_SILENCIO_MS` | 2500 (acepta 500-10000) | Ventana de silencio de la espera de ráfagas deslizante del turno asíncrono: se repite solo si llegó otro mensaje del mismo teléfono, sin pasar de `replyDebounceSeconds` del agente. El camino síncrono conserva la espera fija |
+| `CEREBRO_V2_LUNA_ESFUERZO` | `low` (`none`, `minimal` o `low`) | Esfuerzo de razonamiento de GPT-6 Luna en el cerebro v2 (solo organizaciones con `cerebro_v2`); perilla para medir latencia sin cambiar código |
+| `PM_PEDIDO_GRANDE_TOTAL_MXN` | sin umbral | Perfil PM. Decisión de Omar (9-nov-2026): ningún pedido queda en espera. Si se configura (entero 500-20000), un pedido por arriba de ese total queda `por_aprobar` con aviso a la sucursal |
+| `PM_PEDIDO_GRANDE_KG` | sin umbral | Igual que el anterior, por kilos (entero 1-500) |
+| `PM_PEDIDO_GRANDE_SIN_HISTORIAL_EFECTIVO_MXN` | sin umbral | Igual, por total de un número sin historial que paga en efectivo (entero 500-20000). **Debe quedar vacía** por la decisión del 9-nov; no la usa el aviso informativo |
+| `PM_PEDIDO_GRANDE_AVISO_MXN` | 2500 | Monto del aviso in-app `restaurantes.pedido.grande` (no retiene el pedido) cuando un número sin historial paga en efectivo por arriba de este total; todo pedido de más de $4,000 o 5 kg avisa igual. `off`/`0`/`no` = sin aviso |
 
 ## Google
 
