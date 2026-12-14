@@ -142,7 +142,7 @@ describe("mundo: guardas del cierre del servidor con la máquina apagada (opció
     const m = new Mundo(cargarSuite().casos.find((x) => x.id === "C11")!);
     const q = m.ejecutar("buscar_producto", { query: "alambre de pastor", branch_slug: "t1" }) as { id: string }[];
     const items = [{ product_id: q[0]!.id, requested_quantity: 5 }];
-    m.cliente("quiero una orden de alambre para recoger");
+    m.cliente("quiero una orden de alambre para recoger, pago con tarjeta");
     const cot = m.ejecutar("cotizar_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", items }) as { quote: { total: number } };
     const crear = () => m.ejecutar("crear_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", customer_name: "Luz Moo", items, hora_recogida: "15:30" }) as { error?: string };
     return { m, total: cot.quote.total, crear };
@@ -221,6 +221,7 @@ describe("mundo: máquina de cierre encendida (PM_EVALS_CIERRE_MAQUINA=1, espejo
     m.agente(cot.resumen_canonico!);
     m.cliente("Sí");
     m.ejecutar("confirmar_resumen", {});
+    m.cliente("Ah, mejor pago en efectivo.");
     const r = crear("efectivo") as { error?: string; resumen_canonico?: string };
     expect(r.error).toMatch(/NO son los del resumen que el cliente confirmó/);
     expect(r.resumen_canonico).toContain("Pago: efectivo");
@@ -256,19 +257,22 @@ describe("mundo: combo del martes como en promotions.ts (las aguas son renglones
     const id = (q: string) => (m.ejecutar("buscar_producto", { query: q, branch_slug: slug }) as { id: string; name: string }[]).find((p) => p.name.toLowerCase() === q.toLowerCase())!.id;
     m.cliente("unos nachos de pastor para recoger");
     const items = [{ product_id: id("Nachos de Pastor"), requested_quantity: 1 }, ...aguas.map((a) => ({ product_id: id(a.nombre), requested_quantity: a.piezas }))];
-    return m.ejecutar("cotizar_pedido", { branch_slug: slug, canal: "recoger", payment_method: "tarjeta", items }) as { quote: { total: number; cortesias?: string[]; cortesias_pendientes?: number } };
+    return m.ejecutar("cotizar_pedido", { branch_slug: slug, canal: "recoger", payment_method: "tarjeta", items }) as { quote: { total: number; cortesias?: string[] } };
   };
 
   it("nachos + jamaica + horchata en Francisco de Montejo: las 2 aguas van de cortesía y el total es el de los nachos", async () => {
     const r = await cotizar("t2", [{ nombre: "Agua de Jamaica", piezas: 1 }, { nombre: "Horchata", piezas: 1 }]);
     expect(r.quote.total).toBe(328);
     expect([...(r.quote.cortesias ?? [])].sort()).toEqual(["Agua de Jamaica", "Horchata"]);
-    expect(r.quote.cortesias_pendientes).toBeUndefined();
+    expect((r.quote as { promociones_sugeridas?: unknown }).promociones_sugeridas).toBeUndefined();
   });
 
   it("una tercera agua se cobra; sin aguas, la cotización avisa que faltan 2 por elegir", async () => {
     expect((await cotizar("t2", [{ nombre: "Horchata", piezas: 3 }])).quote.total).toBe(328 + 60);
-    expect((await cotizar("t2", [])).quote.cortesias_pendientes).toBe(2);
+    const sinAguas = (await cotizar("t2", [])).quote as { promociones_sugeridas?: { motivo: string; mensaje: string; opciones_cortesia: { name: string }[] }[] };
+    expect(sinAguas.promociones_sugeridas?.[0]).toMatchObject({ motivo: "falta_elegir_cortesia" });
+    expect(sinAguas.promociones_sugeridas?.[0]?.mensaje).toContain("agregue esas piezas como renglones del pedido");
+    expect(sinAguas.promociones_sugeridas?.[0]?.opciones_cortesia.map((o) => o.name)).toEqual(["Agua de Jamaica", "Horchata", "Té"]);
   });
 
   it("en Victory Platz (sin promociones) las aguas se cobran", async () => {
@@ -285,5 +289,64 @@ describe("cliente simulado: no cambia el tipo de entrega de su guion (L33)", () 
     expect(s).toContain("su pedido es A DOMICILIO: nunca cambie a recoger por su cuenta");
     expect(s).toContain("elija la primera que le ofrezca");
     expect(s).toContain("WhatsApp de la sucursal Prolongación Montejo");
+  });
+});
+
+describe("mundo: espejo de C3 PED-22 (el pago lo dice el cliente, perfil PM)", () => {
+  it("crear_pedido con un pago que el cliente nunca dijo se rechaza con el texto del servidor; dicho, pasa", async () => {
+    const { Mundo, cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const { PAGO_NO_DICHO_POR_EL_CLIENTE } = await import("../src/agent-tools/registry.ts");
+    const m = new Mundo(cargarSuite().casos.find((x) => x.id === "C11")!);
+    const q = m.ejecutar("buscar_producto", { query: "alambre de pastor", branch_slug: "t1" }) as { id: string }[];
+    const items = [{ product_id: q[0]!.id, requested_quantity: 5 }];
+    m.cliente("quiero una orden de alambre para recoger");
+    const cot = m.ejecutar("cotizar_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", items }) as { quote: { total: number } };
+    m.agente(`Le confirmo: alambre de pastor. Total: $${cot.quote.total}. ¿Es correcto?`);
+    m.cliente("Sí, es correcto.");
+    m.ejecutar("confirmar_resumen", {});
+    const crear = () => m.ejecutar("crear_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", customer_name: "Luz Moo", items, hora_recogida: "15:30" }) as { error?: string };
+    expect(crear().error).toBe(PAGO_NO_DICHO_POR_EL_CLIENTE);
+    m.agente("¿Pagará en efectivo o con tarjeta?");
+    m.cliente("Con tarjeta.");
+    m.agente(`Alambre de pastor, pago con tarjeta. Total: $${cot.quote.total}. ¿Es correcto?`);
+    m.cliente("Sí.");
+    expect(crear().error).toBeUndefined();
+  });
+});
+
+describe("mundo: espejo del candado de R12 (crear_pedido falla por error del sistema)", () => {
+  const preparar = async (id: "L47" | "C21") => {
+    const { Mundo, cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const m = new Mundo(cargarSuite().casos.find((x) => x.id === id)!);
+    const q = m.ejecutar("buscar_producto", { query: "suizo de pastor", branch_slug: "t1" }) as { id: string }[];
+    const items = [{ product_id: q[0]!.id, requested_quantity: 5, tortilla: "maiz" }];
+    m.cliente("una orden de suizo de pastor para recoger, pago en efectivo, a nombre de Octavio Prueba");
+    const cot = m.ejecutar("cotizar_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "efectivo", items }) as { quote: { total: number } };
+    m.agente(`Suizo de pastor, pago en efectivo. Total: $${cot.quote.total}. ¿Es correcto?`);
+    m.cliente("Sí, es correcto.");
+    m.ejecutar("confirmar_resumen", {});
+    const crear = () => m.ejecutar("crear_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "efectivo", customer_name: "Octavio Prueba", items, minutos_para_recoger: 30 }) as { error?: string };
+    return { m, crear };
+  };
+
+  it.each(["L47", "C21"] as const)("%s: el 500 y el tiempo agotado devuelven el error interno de crear_pedido del servidor", async (id) => {
+    const { ERROR_INTERNO_CREAR_PEDIDO } = await import("../src/agent-tools/registry.ts");
+    const { crear } = await preparar(id);
+    expect(crear().error).toBe(ERROR_INTERNO_CREAR_PEDIDO);
+  });
+
+  it("sin aviso del modelo en el turno, el espejo deja falla_sistema; con aviso, o sin falla, no", async () => {
+    const { aplicarCandadoR12DelServidor } = await import("../src/evals/agente-pm/real.ts");
+    const a = await preparar("L47");
+    a.crear();
+    expect(aplicarCandadoR12DelServidor(a.m, 0)).toBe(true);
+    expect(a.m.escalaciones.map((e) => e.motivo)).toEqual(["falla_sistema"]);
+    const b = await preparar("L47");
+    b.crear();
+    b.m.ejecutar("escalar_a_humano", { customer_name: "Octavio Prueba", motivo: "falla_sistema", resumen: "no se pudo crear" });
+    expect(aplicarCandadoR12DelServidor(b.m, 0)).toBe(false);
+    expect(b.m.escalaciones).toHaveLength(1);
+    const c = await preparar("L47");
+    expect(aplicarCandadoR12DelServidor(c.m, 0)).toBe(false);
   });
 });

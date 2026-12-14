@@ -333,7 +333,7 @@ describe("hora de recogida: el mundo lee solo el campo hora_recogida de crear_pe
     expect(conHora.mundo.comandas[0]!.horaRecogerMin).toBe(20);
     const mundo = new Mundo(c);
     const q = mundo.ejecutar("buscar_producto", { query: "alambre de pastor", branch_slug: "t1" }) as { id: string }[];
-    mundo.cliente("quiero una orden de alambre");
+    mundo.cliente("quiero una orden de alambre, pago con tarjeta");
     const cot = mundo.ejecutar("cotizar_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", items: [{ product_id: q[0]!.id, requested_quantity: 5 }] }) as { quote: { total: number } };
     mundo.agente(`Resumen: alambre de pastor, pago con tarjeta. Total: $${cot.quote.total}. ¿Es correcto?`);
     mundo.cliente("sí");
