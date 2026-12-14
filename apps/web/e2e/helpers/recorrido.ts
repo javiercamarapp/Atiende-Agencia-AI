@@ -45,6 +45,14 @@ export const DESTINOS: readonly Destino[] = [
   { sub: "/auditoria", nombre: "Auditoría", soloGestion: true },
   { sub: "/privacidad", nombre: "Privacidad", soloGestion: true },
   { sub: "/privacidad-organizacion", nombre: "Privacidad de la organización", soloGestion: true },
+  // Paginas nuevas del 14-dic (migraciones 116, 117 y 119). Staff: Disponibilidad (solo lectura), Reparto y Automatizaciones (decide las de
+  // operacion); Indicadores, Solicitudes y Cobros son solo de gestion.
+  { sub: "/menu/disponibilidad", nombre: "Disponibilidad", soloGestion: false },
+  { sub: "/reportes/operacion", nombre: "Indicadores de operación", soloGestion: true },
+  { sub: "/reportes/solicitudes", nombre: "Solicitudes", soloGestion: true },
+  { sub: "/finanzas/cobros", nombre: "Cobros y conciliación", soloGestion: true },
+  { sub: "/agentes/automatizaciones", nombre: "Automatizaciones", soloGestion: false },
+  { sub: "/reparto", nombre: "Reparto", soloGestion: false },
   { sub: "/seguridad", nombre: "Seguridad de la cuenta", soloGestion: false },
   // La campana salio del encabezado de la pagina: vive en la barra de grupos (escritorio) y en "Más" > "Cuenta" (movil).
   { sub: "/notificaciones", nombre: "Notificaciones", soloGestion: false },
