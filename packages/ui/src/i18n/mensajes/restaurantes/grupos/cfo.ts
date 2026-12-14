@@ -12,6 +12,7 @@ import type { restaurantesCfoOperacion } from "../cfoOperacion.ts";
 import type { restaurantesCfoAjustes } from "../cfoAjustes.ts";
 import type { restaurantesCfoAnalisis } from "../cfoAnalisis.ts";
 import type { restaurantesCfoSr } from "../cfoSr.ts";
+import type { restaurantesCobros } from "../cobros.ts";
 
 export interface ModulosRestaurantesCfo {
   readonly restaurantesCfo: typeof restaurantesCfo;
@@ -27,4 +28,5 @@ export interface ModulosRestaurantesCfo {
   readonly restaurantesCfoAjustes: typeof restaurantesCfoAjustes;
   readonly restaurantesCfoAnalisis: typeof restaurantesCfoAnalisis;
   readonly restaurantesCfoSr: typeof restaurantesCfoSr;
+  readonly restaurantesCobros: typeof restaurantesCobros;
 }
