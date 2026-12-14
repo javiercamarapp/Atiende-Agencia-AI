@@ -101,6 +101,10 @@ export class Mundo {
   readonly herramientasInvalidas: string[] = [];
   turnoCliente = 0;
   private estado: "ninguno" | "cotizado" | "confirmado" | "creado" = "ninguno";
+  /** Hay una cotizacion o confirmacion en curso (el `carritoEnCurso` con el que el servidor clasifica «agrega X a mi pedido»). */
+  get carritoEnCurso(): boolean {
+    return this.estado === "cotizado" || this.estado === "confirmado";
+  }
   private cotizacion: CotizacionVigente | null = null;
   private ordenCreada: ComandaRegistrada | null = null;
   readonly fixtures: FixturesExtra;

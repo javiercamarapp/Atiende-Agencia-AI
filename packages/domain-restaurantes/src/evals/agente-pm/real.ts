@@ -16,6 +16,7 @@ import type { LlmMessage, LlmToolDefinition, OpenRouterModelParams, OpenRouterRo
 import { AGENT_TOOL_DEFINITIONS } from "../../agent-tools/registry.ts";
 import { PM_CONFIG_POR_OMISION } from "../../whatsapp/llm-turn-handler.ts";
 import { buildPmSystemPrompt, saludoPorHora } from "../../whatsapp/perfil-pm.ts";
+import { riesgoAntesDelModelo, textoFinalDelServidor, type MensajeDelHilo } from "./espejo-servidor.ts";
 import { evaluarCaso } from "./graders.ts";
 import { CONTRATO_OBJETIVO, Mundo, cargarMenu, cargarSuite } from "./mundo.ts";
 import type { CasoEval, ResultadoCaso } from "./tipos.ts";
@@ -263,13 +264,27 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
   const agente: LlmMessage[] = [];
   const cliente: LlmMessage[] = [{ role: "user", content: "Empiece la conversacion." }];
   let siguienteCliente = caso.simulador_cliente.apertura;
+  const nombresDeHerramientas = herramientas.map((h) => h.name);
   for (let turno = 0; turno < MAX_TURNOS; turno++) {
+    const hilo: MensajeDelHilo[] = agente.flatMap((m) => ((m.role === "user" || m.role === "assistant") && m.content.trim() !== "" ? [{ role: m.role, content: m.content }] : []));
     mundo.cliente(siguienteCliente);
     agente.push({ role: "user", content: siguienteCliente });
     cliente.push({ role: "assistant", content: siguienteCliente });
     latenciaTurno = 0;
-    for (let paso = 0; paso < 8; paso++) {
-      const r = await llamar(sistema, agente, herramientas);
+    // Espejo del servidor (espejo-servidor.ts): los motivos de alto riesgo se avisan al equipo ANTES del modelo y se contestan con texto fijo.
+    const riesgo = riesgoAntesDelModelo(hilo, siguienteCliente, { carritoEnCurso: mundo.carritoEnCurso });
+    let tomaAbierta = false;
+    if (riesgo) {
+      mundo.ejecutar("escalar_a_humano", { customer_name: "Cliente", motivo: riesgo.motivo, resumen: riesgo.resumen });
+      mundo.agente(riesgo.reply);
+      agente.push({ role: "assistant", content: riesgo.reply });
+      tomaAbierta = riesgo.abreToma;
+    }
+    // R11-05b del servidor: una sola escalar_a_humano exitosa por turno; una exitosa abre la toma de handoff (R-21) y desde ahi atiende una persona.
+    let escalacionOkEnTurno = false;
+    for (let paso = 0; paso < 8 && !riesgo; paso++) {
+      const crudo = await llamar(sistema, agente, herramientas);
+      const r = { ...crudo, text: textoFinalDelServidor(crudo, nombresDeHerramientas) };
       const llamadas = r.toolCalls ?? [];
       if (r.text) mundo.agente(r.text);
       if (llamadas.length === 0) {
@@ -278,6 +293,11 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
       }
       agente.push({ role: "assistant", content: r.text ?? "", toolCalls: llamadas });
       for (const c of llamadas) {
+        if (c.name === "escalar_a_humano" && escalacionOkEnTurno) {
+          llamadasHerramienta += 1;
+          agente.push({ role: "tool", toolCallId: c.id, content: JSON.stringify({ error: "El equipo ya fue avisado en este turno; no se envía otro aviso." }) });
+          continue;
+        }
         let args: Record<string, unknown> = {};
         let argsIlegibles = false;
         llamadasHerramienta += 1;
@@ -291,10 +311,13 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
         const salida = mundo.ejecutar(c.name, args);
         if (argsIlegibles || mundo.herramientasInvalidas.length > invalidasAntes) herramientasInvalidas += 1;
         else if (typeof salida === "object" && salida !== null && "error" in salida) herramientasRechazadas += 1;
+        if (c.name === "escalar_a_humano" && !(typeof salida === "object" && salida !== null && "error" in salida)) escalacionOkEnTurno = true;
         agente.push({ role: "tool", toolCallId: c.id, content: JSON.stringify(salida) });
       }
     }
-    latenciasTurnoMs.push(latenciaTurno);
+    if (escalacionOkEnTurno) tomaAbierta = true;
+    if (!riesgo) latenciasTurnoMs.push(latenciaTurno);
+    if (tomaAbierta) break;
     const ultimoAgente = [...agente].reverse().find((m) => m.role === "assistant");
     cliente.push({ role: "user", content: ultimoAgente && ultimoAgente.role === "assistant" ? ultimoAgente.content : "" });
     let r = await llamar(sistemaCliente, cliente, undefined, "cliente");
