@@ -58,7 +58,7 @@ import { latestDeliveryPin, latestSharedLocation } from "./location.ts";
 import { PEDIDO_GRANDE_TOTAL_MXN, evaluarPedidoGrande, pesoTotalKg, resumenPedidoGrande } from "../pedido-grande.ts";
 import { confirmacionDePedido } from "./confirmacion-pedido.ts";
 import { normalizarFormatoWhatsApp } from "./formato-whatsapp.ts";
-import { afirmaCambioRegistrado, afirmaPedidoProgramado, afirmaPedidoRegistrado, normalizarParaClasificar, CAMBIO_AVISADO_SIN_REGISTRAR, CAMBIO_SIN_REGISTRAR_OFRECE_AVISO, corregirPromesaDeHorarioNocturno, porcentajePropinaDichoPorElCliente, afirmaHaberAvisado, afirmaSoloRegistroDePedido, branchAlreadyKnown, classifyHighRiskIntent, classifyHighRiskIntentInMessages, contextoDeCliente, esperaDetalleDeQueja, noEsDetalleDeQueja, QUEJA_DETALLE_RECIBIDO, QUEJA_PREGUNTA_DETALLE, quejaTraeDetalle, respuestaDeQuejaConDetalle, enforcePendingQuestion, enforceQuotedTotal, knownAmountsOfQuote, quitarAfirmacionDeAviso, quitarAfirmacionDePedidoRegistrado, quitarCortesiaNoRespaldada, quitarPromesaDeDinero, reemplazarFugaDePrompt, contieneFugaDePrompt, RESPUESTA_SIN_FUGA, TRANSFERENCIA_REPLY_SIN_POLITICA } from "./guards.ts";
+import { afirmaCambioRegistrado, afirmaPedidoProgramado, afirmaPedidoRegistrado, normalizarParaClasificar, CAMBIO_AVISADO_SIN_REGISTRAR, CAMBIO_SIN_REGISTRAR_OFRECE_AVISO, corregirPromesaDeHorarioNocturno, porcentajePropinaDichoPorElCliente, afirmaHaberAvisado, afirmaSoloRegistroDePedido, branchAlreadyKnown, classifyHighRiskIntent, classifyHighRiskIntentInMessages, contextoDeCliente, esperaDetalleDeQueja, noEsDetalleDeQueja, QUEJA_DETALLE_RECIBIDO, QUEJA_PREGUNTA_DETALLE, quejaTraeDetalle, respuestaDeQuejaConDetalle, enforcePendingQuestion, enforceQuotedTotal, knownAmountsOfQuote, quitarAfirmacionDeAviso, quitarAfirmacionDePedidoRegistrado, quitarCortesiaNoRespaldada, quitarPromesaDeDinero, reemplazarFugaDePrompt, contieneFugaDePrompt, RESPUESTA_SIN_FUGA, TRANSFERENCIA_REPLY_SIN_POLITICA, esPeticionFueraDeTema, quitarNegativaEnIngles, respuestaFueraDeTema } from "./guards.ts";
 import { COPY_LLAMADA_NO_RECIBIDA, COPY_LLAMADA_REPETIDA, COPY_SI_REPETIDO_SIN_REGISTRAR, MARCA_SI_SIN_REGISTRAR, esAvisoDeLlamada } from "./prompt-pm-paquete-c.ts";
 import { PM_AGENT_NAME_POR_OMISION, PM_COPY, buildPmSystemPrompt, saludoPorHora } from "./perfil-pm.ts";
 import { bloqueConocimientoPrompt, listarConocimientoVigente } from "../conocimiento/dominio.ts";
@@ -745,7 +745,9 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       cierre.preview = preview;
       cierre.customerName = !customer.isNew && customer.name ? customer.name : "Cliente";
       // El flujo de PM encadena mas llamadas por turno (cliente, zona, un producto por renglon, cotizar).
-      const maxToolUseTurns = options.maxToolUseTurns ?? (perfil === "taqueria_pm" ? 8 : 4);
+      // Perfil generico 6 (antes 4): en los evals del grupo de tres marcas (14-dic) un pedido de dos marcas o una zona con dos consultas agotaba las 4 vueltas y el
+      // cliente recibia «se me complicó». PM conserva sus 8.
+      const maxToolUseTurns = options.maxToolUseTurns ?? (perfil === "taqueria_pm" ? 8 : 6);
       const branches = await resumenSucursalesParaClientes(repo, organizationId);
       // Sucursal dueña del numero que recibio el mensaje (null = numero por defecto de la org).
       const entryBranch = entryPropertyId ? await repo.findBranchById(organizationId, entryPropertyId) : null;
@@ -957,6 +959,14 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
           if (marcado) mutoEnTurno = true;
         }
         return done({ reply: riesgo.intent === "transferencia" && perfil !== "taqueria_pm" && config !== FALLBACK_CONFIG ? TRANSFERENCIA_REPLY_SIN_POLITICA : riesgo.reply, orderId: null, propertyId });
+      }
+
+      // Evals del grupo (14-dic): una peticion claramente ajena al negocio (tarea escolar, «quién fue…», poema, traduccion) se contesta con un texto fijo sin
+      // llamar al modelo: el modelo contestaba la tarea. Solo cuentas no PM con fila de config propia; PM y la configuracion por omision no cambian.
+      const textoFueraDeTema = pendientes[pendientes.length - 1]?.content ?? "";
+      if (perfil !== "taqueria_pm" && config !== FALLBACK_CONFIG && pendientes.length === 1 && esPeticionFueraDeTema(textoFueraDeTema)) {
+        tele.resultado = "ok";
+        return done({ reply: respuestaFueraDeTema(config.businessName), orderId: null, propertyId });
       }
 
       // La cotizacion vigente vive en la maquina de estados del servidor (no en una variable del turno): un turno posterior
@@ -1306,7 +1316,9 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         if (!eraCierreDeterminista) tele.modeloRespondioLlm = idModeloDeListaCerrada(completion.model, completion.providerId);
         const toolCalls = completion.toolCalls ?? [];
         if (toolCalls.length === 0) {
-          let base = reemplazarFugaDePrompt(completion.text ?? "", TOOLS.map((t) => t.name)) || confirmacionDelTurno() || (perfil === "taqueria_pm" ? PM_COPY.repetirPedido : "¿Me puede repetir su pedido?");
+          // Evals del grupo (14-dic): fuera de PM se quita una negativa en ingles («I'm sorry, but I cannot assist…») que el modelo antepone a veces.
+          const textoDelModelo = perfil === "taqueria_pm" ? (completion.text ?? "") : quitarNegativaEnIngles(completion.text ?? "");
+          let base = reemplazarFugaDePrompt(textoDelModelo, TOOLS.map((t) => t.name)) || confirmacionDelTurno() || (perfil === "taqueria_pm" ? PM_COPY.repetirPedido : "¿Me puede repetir su pedido?");
           // R21: el pedido lo creo el SERVIDOR antes de la vuelta; si el texto del modelo lo contradice (dice que no lo registro, o cambia total u hora) manda la confirmacion del servidor.
           if (cierreAdelantado) {
             const delServidor = confirmacionDelTurno();

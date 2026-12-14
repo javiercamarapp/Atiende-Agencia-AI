@@ -44,7 +44,8 @@ import { GEOCERCAS_PM } from "../seed/geocercas-pm.ts";
 import { kmAproxTexto } from "../nearest-branch.ts";
 import { SUCURSALES_QUE_NO_REPARTEN_PM } from "../sugerencia-despacho.ts";
 import { formatUbicacionEntregaNota, type UbicacionEntrega } from "../whatsapp/location.ts";
-import { knownAmountsOfQuote, requierePinAntesDeCrear } from "../whatsapp/guards.ts";
+import { knownAmountsOfQuote, pareceCalleNoColonia, requierePinAntesDeCrear } from "../whatsapp/guards.ts";
+import { mensajeSoloEntreSemana, productoNoSeVendeEseDia } from "../reglas-pedido.ts";
 import { CATEGORIAS_SIN_SALSA, createOrder, prepareCreateOrder, quoteOrder, resolveBranchOrderItems, searchProducts, type PreparedOrder, type QuotePolicyInfo, type QuotePromotionInfo } from "../orders.ts";
 import { acumuladoReciente, evaluarPedidoGrande, PEDIDO_GRANDE_KG, pesoTotalKg, PedidoGrandeRetenidoError, resumenPedidoGrande } from "../pedido-grande.ts";
 import type { PedidoGrandeHook } from "../autopiloto/tipos.ts";
@@ -1123,6 +1124,23 @@ export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentTo
 }
 
 
+/** Candado del Value Lunch (evals del grupo, 14-dic): un producto cuya descripcion dice «Solo de lunes a viernes» no se cotiza ni se crea en sabado o domingo
+ * (dia local de la sucursal; un pedido programado cuenta el dia programado). Se lee el producto del menu, nunca lo que diga el modelo. */
+async function assertProductosDelDia(repo: RestaurantesRepository, ctx: AgentToolContext, branchSlug: unknown, items: unknown, programadoPara?: string): Promise<void> {
+  if (!Array.isArray(items) || items.length === 0) return;
+  const zona = await zonaDeSucursal(repo, ctx, branchSlug);
+  if (!zona) return;
+  const instante = programadoPara && !Number.isNaN(Date.parse(programadoPara)) ? new Date(programadoPara) : new Date();
+  const { dia } = componentesLocales(instante, zona);
+  if (dia !== 0 && dia !== 6) return;
+  for (const it of items) {
+    const id = it && typeof it === "object" ? (it as { product_id?: unknown }).product_id : undefined;
+    if (typeof id !== "string" || id.trim() === "") continue;
+    const producto = await repo.findProduct(ctx.organizationId, id).catch(() => null);
+    if (producto && productoNoSeVendeEseDia(producto.description, dia)) throw new OrderValidationError(mensajeSoloEntreSemana(producto.name));
+  }
+}
+
 /** Zona horaria de la sucursal por su slug (la de plataforma si no hay dato o la base no tiene la migracion de zona). `null` = la sucursal no existe: otra regla se encarga del error. */
 async function zonaDeSucursal(repo: RestaurantesRepository, ctx: AgentToolContext, slug: unknown): Promise<string | null> {
   if (typeof slug !== "string" || slug.trim() === "") return null;
@@ -2135,6 +2153,12 @@ async function dispatchTool(
                   mensaje: match.message,
                 }
               : { encontrada: false, estado: match.estado, mensaje: match.message };
+      // Evals del grupo (14-dic): el modelo mando la CALLE como colonia («Privada Del Sol, casa 21») y escalo «zona no reconocida» aunque ya habia ubicado la
+      // colonia. Fuera de PM, si no se encontro y el texto parece calle/numero, el resultado se lo dice para que siga con la colonia ya dada.
+      if (perfilAgente !== "taqueria_pm" && match.estado !== "asignada" && match.estado !== "fuera_de_zona" && match.estado !== "sugerida" && coloniaDicha && pareceCalleNoColonia(String(input.colonia))) {
+        const conPista = { ...(result as Record<string, unknown>), parece_calle: true, mensaje: `«${String(input.colonia).trim()}» parece la calle o el número de casa, no la colonia. Si el cliente ya le dio su colonia y la ubicó, siga con esa y ponga la calle en customer_address; si no, pregúntele solo la colonia. No escale por esto.` };
+        return { result: conPista, raw: conPista, orderId: null, propertyId: null };
+      }
       return { result, raw: result, orderId: null, propertyId: null };
     }
     case "buscar_producto": {
@@ -2196,6 +2220,7 @@ async function dispatchTool(
       const branchSlug = String(input.branch_slug ?? "");
       await assertBranchAllowed(repo, ctx, branchSlug);
       await assertRecogerEnSucursalDeEntrada(repo, ctx, branchSlug, input.canal);
+      await assertProductosDelDia(repo, ctx, branchSlug, input.items, textoOpcional(input.programado_para));
       const quote = await quoteOrder(repo, {
         organizationId,
         branchSlug,
@@ -2257,6 +2282,7 @@ async function dispatchTool(
         if (compensacion) mapped = { ...mapped, promoCode: compensacion };
       }
       const createInput = mapped;
+      await assertProductosDelDia(repo, ctx, input.branch_slug, input.items, textoOpcional(input.programado_para));
       // La sucursal puede venir por slug o por nombre (contrato historico del checkout de voz).
       if (createInput.branchSlug || createInput.branchName) {
         await assertBranchAllowed(repo, ctx, createInput.branchSlug ?? "", createInput.branchName);

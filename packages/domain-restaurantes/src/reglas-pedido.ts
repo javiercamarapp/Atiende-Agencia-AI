@@ -306,3 +306,16 @@ async function validarHoraRecogida(
     throw new OrderValidationError(`La hora de recogida (${etiquetaPickup}) no es de hoy (ahora son las ${etiquetaAhora}). Para otro día use un pedido programado (programado_para).`);
   }
 }
+
+/** Evals del grupo de tres marcas (14-dic): el Value Lunch solo se vende de lunes a viernes y el modelo lo vendio en domingo. La regla vive en el DATO del producto:
+ * una descripcion que dice «Solo de lunes a viernes» (o «solo entre semana») hace que cotizar_pedido / crear_pedido no lo vendan en sabado ni domingo. */
+export const DESCRIPCION_SOLO_ENTRE_SEMANA = /\bsolo\s+(?:de\s+)?lunes\s+a\s+viernes\b|\bsolo\s+entre\s+semana\b/i;
+
+/** `dia` 0 = domingo ... 6 = sabado, en la zona horaria del negocio. */
+export function productoNoSeVendeEseDia(descripcion: string | null | undefined, dia: number): boolean {
+  return (dia === 0 || dia === 6) && DESCRIPCION_SOLO_ENTRE_SEMANA.test(descripcion ?? "");
+}
+
+export function mensajeSoloEntreSemana(nombre: string): string {
+  return `«${nombre}» solo se vende de lunes a viernes; hoy no está disponible. Dígaselo al cliente y ofrezca el equivalente a precio normal.`;
+}

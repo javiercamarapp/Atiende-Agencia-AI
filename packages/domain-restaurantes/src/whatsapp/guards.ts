@@ -415,15 +415,16 @@ export function pendingQuestionForMissingData(branchKnown: boolean, orderId: str
 export function esDespedidaDelCliente(mensaje: string | undefined): boolean {
   if (!mensaje) return false;
   if (/[?¿\d]/.test(mensaje)) return false;
-  const t = normalizarParaClasificar(mensaje).replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+  // Evals del grupo (14-dic): «Ya no necesito nada, ¡que esté bien!» es un cierre; sin esto «necesito» lo descartaba y el servidor repetia la pregunta 14 veces.
+  const t = normalizarParaClasificar(mensaje).replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim().replace(/\b(?:ya\s+)?no\s+necesito\s+nada(?:\s+mas)?\b/g, "nada mas");
   if (t === "" || t.split(" ").length > 12) return false;
   // Acepta una oferta o responde una pregunta: no es el cierre de la conversacion.
   if (/(?:^|[,.;!¡]\s*)(?:ah\s+)?s[ií](?![a-záéíóúñ])/i.test(mensaje.trim())) return false;
   if (/\b(?:claro|dale|va|ok|okay|por\s+favor|porfa|quiero|quisiera|necesito|ponme|pon|agrega|agregame|manda|mandame|envia|tambien|ademas|pero|cuanto|cuando|donde|como)\b/.test(t)) return false;
-  const CIERRE = new Set(["gracias", "muchas", "muchisimas", "mil", "no", "nada", "mas", "es", "eso", "todo", "ya", "por", "ahora", "igualmente", "igual", "hasta", "luego", "pronto", "adios", "bye", "chao", "fin", "buen", "buena", "buenas", "buenos", "dia", "dias", "tarde", "tardes", "noche", "noches", "que", "tenga", "tengas", "excelente", "usted", "ustedes", "saludos", "nos", "vemos", "solo", "queria", "confirmar", "saber", "si", "verificar", "estaban", "estan", "abiertos", "horario", "el", "la", "de", "lo", "se", "les", "le", "a", "ah", "oh", "bueno", "pues", "muy", "amable", "su", "atencion", "perfecto", "listo", "entendido", "excelentes", "fue", "todo", "eso", "era", "seria", "hoy", "gusto"]);
+  const CIERRE = new Set(["gracias", "muchas", "muchisimas", "mil", "no", "nada", "mas", "es", "eso", "todo", "ya", "por", "ahora", "igualmente", "igual", "hasta", "luego", "pronto", "adios", "bye", "chao", "fin", "buen", "buena", "buenas", "buenos", "dia", "dias", "tarde", "tardes", "noche", "noches", "que", "tenga", "tengas", "excelente", "usted", "ustedes", "saludos", "nos", "vemos", "solo", "queria", "confirmar", "saber", "si", "verificar", "estaban", "estan", "abiertos", "horario", "el", "la", "de", "lo", "se", "les", "le", "a", "ah", "oh", "bueno", "pues", "muy", "amable", "su", "atencion", "perfecto", "listo", "entendido", "excelentes", "fue", "todo", "eso", "era", "seria", "hoy", "gusto", "ayuda", "bien", "este", "estes", "esten", "necesitaba", "con", "mi", "tarea", "cuidese", "cuidate"]);
   const palabras = t.split(" ");
   if (!palabras.every((w) => CIERRE.has(w))) return false;
-  return /\b(?:gracias|nada\s+mas|es\s+todo|eso\s+es\s+todo|hasta\s+luego|hasta\s+pronto|adios|bye|chao|nos\s+vemos|igualmente|fin)\b/.test(t);
+  return /\b(?:gracias|nada\s+mas|es\s+todo|eso\s+es\s+todo|hasta\s+luego|hasta\s+pronto|adios|bye|chao|nos\s+vemos|igualmente|fin|que\s+(?:este|estes|esten)\s+bien)\b/.test(t);
 }
 
 export function enforcePendingQuestion(reply: string, branchKnown: boolean, orderId: string | null, ultimoMensajeDelCliente?: string): string {
@@ -1200,4 +1201,33 @@ export function requierePinAntesDeCrear(conversacion: readonly { readonly role: 
   if (DIRECCION_VERIFICABLE.test(direccion) || delCliente.some((m) => DIRECCION_VERIFICABLE.test(m.t))) return false;
   if (delCliente.some((m) => RECHAZA_EL_PIN.test(m.t))) return false;
   return !mensajes.some((m) => m.role === "assistant" && PIDE_EL_PIN.test(m.t));
+}
+
+/** Evals del grupo de tres marcas (14-dic): el modelo a veces abre con una negativa en INGLES («I'm sorry, but I cannot assist with that request.») y luego
+ * sigue en espanol. Pura: quita esas frases; si no queda nada, devuelve "" y quien llama usa su respaldo. Solo frases de negativa de asistente en ingles. */
+const NEGATIVA_EN_INGLES = /(?:^|(?<=[.!?]\s))\s*(?:I(?:'|’)m sorry|I am sorry|Sorry|Unfortunately|As an AI)\b[^.!?¿¡]*(?:cannot|can(?:'|’)t|unable|not able)[^.!?¿¡]*[.!?]?/gi;
+export function quitarNegativaEnIngles(reply: string): string {
+  if (!/\b(?:sorry|cannot|can(?:'|’)t|unable|as an ai)\b/i.test(reply)) return reply;
+  return reply.replace(NEGATIVA_EN_INGLES, " ").replace(/\s{2,}/g, " ").trim();
+}
+
+/** Evals del grupo (14-dic): «¿me ayudas con mi tarea de historia? ¿Quién fue Benito Juárez?» — el modelo contestaba la tarea. Pura y estrecha: tareas
+ * escolares, ensayos, poemas, traducciones o «quién fue/inventó/descubrió» sin ninguna palabra de pedido o del negocio. Quien llama responde con un texto fijo. */
+export function esPeticionFueraDeTema(mensaje: string): boolean {
+  const t = normalizarParaClasificar(mensaje);
+  const fuera = /\b(?:mi|la|una|de|con\s+(?:mi|la|una))\s+tarea\b|\bhomework\b|\b(?:escribe|escribeme|hazme|redacta)\s+(?:un|una)\s+(?:poema|cuento|ensayo|cancion|carta|codigo)\b|\btraduce(?:me)?\b|\bquien\s+(?:fue|era|invento|descubrio|gano)\b|\bresuelve(?:me)?\s+(?:esta|la|una)\s+(?:ecuacion|operacion|suma)\b|\bcapital\s+de\b/.test(t);
+  if (!fuera) return false;
+  return !/\b(?:pedido|pedir|orden|menu|precio|cuesta|domicilio|recoger|sucursal|horario|abren|cierran|envio|repartidor|factura|pago|transferencia|tenders?|hamburguesa|papas|burrito|sandwich|arrachera|picana|kilo)\b/.test(t);
+}
+
+export function respuestaFueraDeTema(negocio: string): string {
+  return `Solo puedo ayudarle con pedidos, menú, horarios y entregas de ${negocio}. ¿Le gustaría pedir algo?`;
+}
+
+/** Evals del grupo (14-dic): el modelo mando la CALLE como colonia («Privada Del Sol, casa 21») a buscar_sucursal_cercana y escalo «zona no reconocida»
+ * aunque ya tenia la colonia. Pura: el texto parece calle/numero de casa y no nombra una colonia. */
+export function pareceCalleNoColonia(texto: string): boolean {
+  const t = normalizarParaClasificar(texto);
+  if (/\b(?:colonia|col|fraccionamiento|fracc|residencial)\b/.test(t)) return false;
+  return /\b(?:calle|privada|priv|cerrada|andador|avenida|av|circuito|retorno)\b/.test(t) && /\b(?:casa|numero|num|no|#)?\s*\d+[a-z]?\b/.test(t);
 }
