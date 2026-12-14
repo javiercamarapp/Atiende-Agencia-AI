@@ -48,7 +48,7 @@ import { MarcaNegocio, SelectorSucursal, useAmbitoVertical, useT, VarianteEstado
 import type { BottomNavItem, SidebarSection, Traductor } from "@atiende/ui";
 import { VerticalShellConectado } from "../../components/VerticalShellConectado.tsx";
 import type { ChatDatosConexion } from "../../components/PanelChateaConTusDatos.tsx";
-import { clearSession, logout, readPersistedSession } from "../../lib/auth-client.ts";
+import { clearSession, decideLandingPath, logout, readPersistedSession } from "../../lib/auth-client.ts";
 import { etiquetaRol } from "../../lib/roles.ts";
 import { OPERACION_PANEL_ACTIVO } from "./lib/operacion-flag.ts";
 import { puedeEn } from "./lib/permisos.ts";
@@ -250,6 +250,9 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
 
   if (s.fase === "resolviendo") return <VerticalShellEstado estado="cargando" mensaje={t("shell.cargando")} />;
   if (s.fase === "sin-sesion") return null; // onRequireLogin ya disparó la redirección
+  // Organización ajena en la URL (otra cuenta, p. ej. otro grupo): va a la propia (o al selector con la sesión, si tiene varias),
+  // sin pintar el panel ni pedir datos de la ajena.
+  if (s.fase === "sin-acceso") return <Navigate to={decideLandingPath(s.session)} state={{ session: s.session, vertical: "restaurantes" }} replace />;
   if (s.fase === "error") return <VerticalShellEstado estado="error" mensaje={s.error ?? undefined} onReintentar={s.reintentar} />;
   if (s.fase === "cargando") return <VerticalShellEstado estado="cargando" mensaje={t("consola.cargandoSucursales")} />;
   if (s.fase === "vacio") return <VerticalShellEstado estado="vacio" mensaje={t("consola.vacio.sinSucursal")} />;

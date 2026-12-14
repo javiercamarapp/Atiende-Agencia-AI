@@ -40,8 +40,9 @@ export interface UseVerticalSessionOptions<B extends VerticalBranch> {
   readonly defaultRole?: string;
 }
 
-/** `resolviendo`: leyendo la sesion persistida · `sin-sesion`: no hay sesion (ya se disparo onRequireLogin) · `cargando`: cargando sucursales. */
-export type VerticalSessionFase = "resolviendo" | "sin-sesion" | "cargando" | "error" | "vacio" | "listo";
+/** `resolviendo`: leyendo la sesion persistida · `sin-sesion`: no hay sesion (ya se disparo onRequireLogin) · `cargando`: cargando sucursales ·
+ * `sin-acceso`: la URL nombra una organizacion que no esta entre las de la sesion (no se pide nada de ella al servidor). */
+export type VerticalSessionFase = "resolviendo" | "sin-sesion" | "sin-acceso" | "cargando" | "error" | "vacio" | "listo";
 
 export interface VerticalSessionBase {
   readonly fase: VerticalSessionFase;
@@ -66,14 +67,20 @@ export interface VerticalSessionListo<B extends VerticalBranch> extends Vertical
   readonly hasRole: (allowed: Iterable<string>) => boolean;
 }
 
-type FasePendiente = Exclude<VerticalSessionFase, "listo">;
+type FasePendiente = Exclude<VerticalSessionFase, "listo" | "sin-acceso">;
+
+/** La URL nombra una organizacion ajena: hay sesion (para mandar a la propia) pero ningun dato de la ajena. */
+export interface VerticalSessionSinAcceso extends VerticalSessionBase {
+  readonly fase: "sin-acceso";
+  readonly session: LoginSession;
+}
 
 /** Una variante por fase (union discriminada real): al descartar cada `fase`, TypeScript estrecha hasta `VerticalSessionListo`. */
 export type VerticalSessionPendiente = {
   [F in FasePendiente]: VerticalSessionBase & { readonly fase: F; readonly session: LoginSession | null };
 }[FasePendiente];
 
-export type VerticalSession<B extends VerticalBranch = VerticalBranch> = VerticalSessionListo<B> | VerticalSessionPendiente;
+export type VerticalSession<B extends VerticalBranch = VerticalBranch> = VerticalSessionListo<B> | VerticalSessionSinAcceso | VerticalSessionPendiente;
 
 export function useVerticalSession<B extends VerticalBranch>({ adapter, apiBaseUrl, orgSlug, onRequireLogin, defaultRole = "staff" }: UseVerticalSessionOptions<B>): VerticalSession<B> {
   const [session, setSession] = useState<LoginSession | null | undefined>(undefined);
@@ -108,8 +115,12 @@ export function useVerticalSession<B extends VerticalBranch>({ adapter, apiBaseU
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
   }, [adapter, onRequireLogin]);
 
+  // Separacion de cuentas (defensa en profundidad; el servidor es la autoridad): con la lista de organizaciones de la sesion a la
+  // mano, una URL de otra organizacion no dispara ninguna lectura de ella. Sesiones viejas sin lista se dejan al servidor.
+  const ajena = Boolean(session && session.organizations.length > 0 && !session.organizations.some((o) => o.slug === orgSlug));
+
   useEffect(() => {
-    if (!session) return;
+    if (!session || ajena) return;
     let cancelado = false;
     setError(null);
     (async () => {
@@ -123,7 +134,7 @@ export function useVerticalSession<B extends VerticalBranch>({ adapter, apiBaseU
     return () => {
       cancelado = true;
     };
-  }, [adapter, session, apiBaseUrl, orgSlug, intento]);
+  }, [adapter, session, apiBaseUrl, orgSlug, intento, ajena]);
 
   const logout = useCallback(async () => {
     if (!session || cerrandoSesion.current) return;
@@ -163,6 +174,7 @@ export function useVerticalSession<B extends VerticalBranch>({ adapter, apiBaseU
 
   if (session === undefined) return { ...base, fase: "resolviendo", session: null };
   if (!session) return { ...base, fase: "sin-sesion", session: null };
+  if (ajena) return { ...base, fase: "sin-acceso", session };
   if (error) return { ...base, fase: "error", session };
   if (!branches) return { ...base, fase: "cargando", session };
   if (branches.length === 0) return { ...base, fase: "vacio", session };
