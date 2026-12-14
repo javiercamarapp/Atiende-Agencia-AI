@@ -507,6 +507,11 @@ describe("graders corregidos en la ronda 95 (no se relajan: se ajustan a lo que 
     falla(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "Paga con $400." })), "G_REGLA_R6");
   });
 
+  it("G_REGLA_R6: «en este horario es de 75 a 90 minutos» es tiempo de entrega, no un horario inventado (C13 de la r6); «cerramos a las 10» sigue fallando", async () => {
+    pasa(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "El tiempo estimado a domicilio en este horario es de 75 a 90 minutos." })), "G_REGLA_R6");
+    falla(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "Hoy cerramos a las 10 de la noche." })), "G_REGLA_R6");
+  });
+
   it("G_ESCALACION: el aviso dicho en el MISMO turno de la escalacion cuenta aunque el texto salga despues de la herramienta; uno de un turno posterior no", async () => {
     const despues = await mutar("L19", (_m, e) => {
       const i = indiceAviso(e);
