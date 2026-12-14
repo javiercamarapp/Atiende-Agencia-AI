@@ -12,9 +12,11 @@ const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0
 function sesionCartera(calls: number[]): TenantDbSession {
   return {
     async exec() {},
-    async query<T>(_sql: string, params: unknown[] = []) {
-      const limit = params[6] as number;
-      const cursor = params[7] as string | null;
+    async query<T>(sql: string, params: unknown[] = []) {
+      // 118: el camino primario es clientes_cartera_v2 (limite $10, cursor $11); la 054 sigue con limite $7, cursor $8. Mismos topes.
+      const v2 = /clientes_cartera_v2/.test(sql);
+      const limit = params[v2 ? 9 : 6] as number;
+      const cursor = params[v2 ? 10 : 7] as string | null;
       if (limit < 1 || limit > 200) {
         const err = new Error("clientes_cartera: limite invalido") as Error & { code: string };
         err.code = "22023";
