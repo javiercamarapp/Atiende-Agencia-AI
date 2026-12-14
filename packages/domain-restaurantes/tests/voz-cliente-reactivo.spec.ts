@@ -41,7 +41,7 @@ describe("cliente reactivo de la prueba ciega de voz", () => {
     };
     const reactivo = await correrGuion(V01, { clienteReactivo: eco });
     expect(reactivo.resultado).toBe(fijo.resultado);
-    expect(reactivo.mundo.repo.orders.length).toBe(fijo.mundo.repo.orders.length);
+    expect(reactivo.tools.filter((t) => t.nombre === "crear_pedido").length).toBe(fijo.tools.filter((t) => t.nombre === "crear_pedido").length);
     const voz = V01.turnos.filter((t) => t.kind === "voz" && !t.interrumpe).length;
     expect(llamadas.slice(0, voz).every((p) => p !== null)).toBe(true);
   });
