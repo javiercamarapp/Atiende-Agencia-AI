@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { classifyHighRiskIntent } from "../src/whatsapp/guards.ts";
 import { MARTES_14H, nuevoViaje, pedidosDe, TEL_CLIENTE, type Viaje } from "./qa-viaje/arnes-viaje.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -26,7 +27,7 @@ const motivos = (v: Viaje) => v.callbacks.map((c) => c.reason);
 async function conResumen(v: Viaje) {
   const items = renglones(v);
   v.guion([{ tools: [{ name: "cotizar_pedido", args: { branch_slug: "garcia-lavin", canal: "recoger", items } }] }, { texto: "Permítame repetirle su pedido: 2 Coca-Cola. Total $106.00. ¿Es correcto?" }]);
-  await v.escribe("dos cocas para recoger");
+  await v.escribe("dos cocas para recoger, pago en efectivo");
   return items;
 }
 

@@ -11,6 +11,7 @@ import { hashTelefonoParaLogs } from "../../src/whatsapp/observabilidad-turno.ts
 import type { EventoObservabilidadWhatsApp, EventoToolWhatsApp, EventoTurnoWhatsApp, ObservabilidadTurno } from "../../src/whatsapp/observabilidad-turno.ts";
 import { buildRestaurantFixture } from "../fixtures.ts";
 import { itemsCoca, llamada, ordenes, texto } from "../pm-r11-romper/arnes.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 const PHONE = "+5219991234567";
 const LUNA = MODELO_PREDETERMINADO_ID;
@@ -96,8 +97,8 @@ describe.each([
   beforeEach(() => { vi.stubEnv("WHATSAPP_CIERRE_UNA_VUELTA", "0"); vi.stubEnv(CIERRE_MAQUINA_ENV, flag); });
 
   async function resumen(m: Awaited<ReturnType<typeof armar>>) {
-    const r1 = await m.correr([{ role: "user", content: "dos coca para recoger, soy Ana" }]);
-    return [{ role: "user" as const, content: "dos coca para recoger, soy Ana" }, { role: "assistant" as const, content: r1.reply }];
+    const r1 = await m.correr([{ role: "user", content: "dos coca para recoger, soy Ana, pago en efectivo" }]);
+    return [{ role: "user" as const, content: "dos coca para recoger, soy Ana, pago en efectivo" }, { role: "assistant" as const, content: r1.reply }];
   }
 
   it("primer intento por tope -> respaldo tambien falla: UN pedido por el cierre determinista, telemetria del reintento intacta, e idempotente", async () => {

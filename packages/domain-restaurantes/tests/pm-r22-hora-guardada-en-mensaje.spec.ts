@@ -29,6 +29,7 @@ describe("R22: el mensaje final usa la hora guardada", () => {
 // De punta a punta: pedido para recoger en 40 min; el modelo redacta «en 20 minutos» y el cliente lee la hora guardada.
 import { afterEach, beforeEach, vi } from "vitest";
 import { MARTES_14H, nuevoViaje, pedidosDe } from "./qa-viaje/arnes-viaje.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 describe("R22: en el turno de WhatsApp el cierre usa la hora guardada", () => {
   beforeEach(() => {
@@ -44,7 +45,7 @@ describe("R22: en el turno de WhatsApp el cierre usa la hora guardada", () => {
       { tools: [{ name: "cotizar_pedido", args: { branch_slug: "garcia-lavin", canal: "recoger", payment_method: "efectivo", customer_name: "Ana Prueba", minutos_para_recoger: 40, items } }] },
       { texto: "Permítame repetirle su pedido: 2 Coca-Cola. Total $106.00. ¿Es correcto?" },
     ]);
-    await v.escribe("dos cocas para recoger en 40 minutos");
+    await v.escribe("dos cocas para recoger en 40 minutos, pago en efectivo");
     v.guion([{ texto: "Su pedido ya quedó registrado. Lo esperamos en 20 minutos." }]);
     const r = await v.escribe("Sí, es correcto");
     expect(await pedidosDe(v)).toHaveLength(1);

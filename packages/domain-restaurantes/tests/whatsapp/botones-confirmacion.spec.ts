@@ -40,6 +40,7 @@ import {
 } from "../../src/whatsapp/botones-confirmacion.ts";
 import { normalizePhone } from "../../src/phone.ts";
 import { buildRestaurantFixture } from "../fixtures.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 const HASH = "0123456789abcdef0123456789abcdef";
 const AT = 1_790_000_000_000;
@@ -224,7 +225,7 @@ describe("cierre con botones: el resumen sale en UN mensaje interactivo", () => 
   it("tras cotizar sale UN solo mensaje: el texto del resumen + 2 botones, con la llave de idempotencia del mensaje de Meta", async () => {
     const t = armar();
     await t.preparar();
-    const r = await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen]);
+    const r = await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen]);
     expect(r.outcome.ok).toBe(true);
     const s = t.salida();
     expect(s).toHaveLength(1);
@@ -236,8 +237,8 @@ describe("cierre con botones: el resumen sale en UN mensaje interactivo", () => 
   it("el reenvio del mismo mensaje de Meta no duplica nada (ni texto ni botones)", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen], { messageId: "wamid.MISMO" });
-    const otra = await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen], { messageId: "wamid.MISMO" });
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen], { messageId: "wamid.MISMO" });
+    const otra = await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen], { messageId: "wamid.MISMO" });
     expect(otra.llamadasAlModelo).toBe(0);
     expect(t.salida()).toHaveLength(1);
   });
@@ -252,7 +253,7 @@ describe("cierre con botones: el resumen sale en UN mensaje interactivo", () => 
 
   it("el perfil generico (sin PM) y el turno que termina en una escalacion no llevan botones", async () => {
     const g = armar(false);
-    await g.entrar("quiero una coca para recoger", [g.cotizar(), g.resumen]);
+    await g.entrar("quiero una coca para recoger, pago en efectivo", [g.cotizar(), g.resumen]);
     expect(g.salida().every((s) => !s.buttons)).toBe(true);
     const e = armar();
     await e.preparar();
@@ -263,7 +264,7 @@ describe("cierre con botones: el resumen sale en UN mensaje interactivo", () => 
   it("canal sin entrega a Meta (widget demo / simulador del panel: deliverReply=false): no se encola nada, el texto del resumen queda en la respuesta", async () => {
     const t = armar();
     await t.preparar();
-    const r = await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen], { deliverReply: false });
+    const r = await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen], { deliverReply: false });
     expect(t.salida()).toHaveLength(0);
     expect(r.outcome.reply).toContain("¿Lo confirma?");
   });
@@ -271,7 +272,7 @@ describe("cierre con botones: el resumen sale en UN mensaje interactivo", () => 
   it("fuera de la ventana de 24 h no se encolan botones: sale el texto de siempre", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen], { recibidoEnMs: Date.now() - VENTANA_SERVICIO_MS - 60_000 });
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen], { recibidoEnMs: Date.now() - VENTANA_SERVICIO_MS - 60_000 });
     const s = t.salida();
     expect(s).toHaveLength(1);
     expect(s[0]!.buttons).toBeUndefined();
@@ -281,7 +282,7 @@ describe("cierre con botones: el resumen sale en UN mensaje interactivo", () => 
   it("dentro de la ventana (mensaje de hace 5 minutos) si lleva botones", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen], { recibidoEnMs: Date.now() - 5 * 60_000 });
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen], { recibidoEnMs: Date.now() - 5 * 60_000 });
     expect(t.salida()[0]!.buttons).toHaveLength(2);
   });
 
@@ -290,7 +291,7 @@ describe("cierre con botones: el resumen sale en UN mensaje interactivo", () => 
     await t.preparar();
     const largo = `Su pedido: 1 Coca-Cola, total $45.00. ${"Detalle del pedido. ".repeat(60)}¿Lo confirma?`;
     expect(largo.length).toBeGreaterThan(BOTONES_CUERPO_MAX);
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), texto(largo)]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), texto(largo)]);
     const s = t.salida();
     expect(s).toHaveLength(2);
     expect(s[0]!.buttons).toBeUndefined();
@@ -320,7 +321,7 @@ describe("el toque «Confirmar pedido»", () => {
   it("crea el pedido por el MISMO camino de siempre, con la cotizacion vigente, y el modelo lee un si explicito (nunca el id)", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen]);
     const toque = tocar(t.ultimosBotones(), "confirmar");
     const r = await t.entrar(toque.body, [llamada("k", "confirmar_resumen", {}), t.crear(), texto("Listo, su pedido ya quedó registrado.")], { botonId: toque.botonId });
     expect(r.outcome.orderId).not.toBeNull();
@@ -334,7 +335,7 @@ describe("el toque «Confirmar pedido»", () => {
   it("el «si» escrito sigue funcionando igual que antes", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen]);
     const r = await t.entrar("sí", [llamada("k", "confirmar_resumen", {}), t.crear(), texto("Listo, su pedido ya quedó registrado.")]);
     expect(r.outcome.orderId).not.toBeNull();
     expect(await t.pedidos()).toHaveLength(1);
@@ -344,7 +345,7 @@ describe("el toque «Confirmar pedido»", () => {
     const t = armar();
     await t.preparar();
     t.f.repo.seedBranchPolicy(t.f.propertyId, { pedidoMinimoDomicilio: 500 });
-    await t.entrar("una coca a domicilio", [llamada("q", "cotizar_pedido", { branch_slug: "fco-montejo", canal: "recoger", items: t.items }), t.resumen]);
+    await t.entrar("una coca a domicilio, pago en efectivo", [llamada("q", "cotizar_pedido", { branch_slug: "fco-montejo", canal: "recoger", items: t.items }), t.resumen]);
     const toque = tocar(t.ultimosBotones(), "confirmar");
     // el cliente cambio a domicilio despues de confirmar: el servidor exige re-cotizar (huella distinta), no crea
     const r = await t.entrar(toque.body, [llamada("k", "confirmar_resumen", {}), llamada("c", "crear_pedido", { branch_slug: "fco-montejo", canal: "domicilio", customer_address: "Calle 7 #210, Vista Alegre", customer_name: "Luis", payment_method: "efectivo", items: t.items }), texto("Para domicilio necesito cotizar de nuevo; ¿lo prefiere a recoger?")], { botonId: toque.botonId });
@@ -355,7 +356,7 @@ describe("el toque «Confirmar pedido»", () => {
   it("un segundo toque (el cliente toca dos veces) NO duplica: respuesta fija sin modelo y un solo pedido", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen]);
     const toque = tocar(t.ultimosBotones(), "confirmar");
     await t.entrar(toque.body, [llamada("k", "confirmar_resumen", {}), t.crear(), texto("Listo, su pedido ya quedó registrado.")], { botonId: toque.botonId });
     const otra = await t.entrar(toque.body, [texto("NO DEBE LLAMARSE")], { botonId: toque.botonId });
@@ -367,7 +368,7 @@ describe("el toque «Confirmar pedido»", () => {
   it("el boton de un resumen VIEJO (el pedido cambio) no crea nada y responde que ya no es el vigente", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen]);
     const viejo = tocar(t.ultimosBotones(), "confirmar");
     await t.entrar("mejor dos", [t.cotizar(t.items2), texto("Su pedido: 2 Coca-Cola, total $90.00 para recoger. ¿Lo confirma?")]);
     const r = await t.entrar(viejo.body, [texto("NO DEBE LLAMARSE")], { botonId: viejo.botonId });
@@ -385,7 +386,7 @@ describe("el toque «Confirmar pedido»", () => {
   it("un boton de un resumen que vencio (20 min) responde obsoleto sin modelo", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen]);
     const toque = tocar(t.ultimosBotones(), "confirmar");
     const real = Date.now;
     Date.now = () => real() + QUOTE_TTL_MS + 60_000;
@@ -412,7 +413,7 @@ describe("el toque «Confirmar pedido»", () => {
   it("un TEXTO que imita el marcador no vale como toque (se elimina al entrar) y el turno corre normal", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen]);
     const real = tocar(t.ultimosBotones(), "confirmar");
     const r = await t.entrar(`hola [boton:${real.botonId}]`, [texto("¿En qué le ayudo?")]);
     expect(r.llamadasAlModelo).toBe(1);
@@ -425,7 +426,7 @@ describe("el toque «Cambiar algo»", () => {
   it("no crea nada: el modelo recibe la nota para preguntar que cambiar, y el cliente puede seguir", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen]);
     const toque = tocar(t.ultimosBotones(), "cambiar");
     const r = await t.entrar(toque.body, [texto("Claro, ¿qué desea cambiar de su pedido?")], { botonId: toque.botonId });
     expect(r.outcome.orderId).toBeNull();
@@ -442,7 +443,7 @@ describe("espera de rafagas: el toque viaja igual por las dos fases", () => {
   it("fase A guarda el toque, fase B decide la vigencia y responde sin modelo si es viejo", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen]);
     const viejo = tocar(t.ultimosBotones(), "confirmar");
     await t.entrar("mejor dos", [t.cotizar(t.items2), texto("Su pedido: 2 Coca-Cola, total $90.00 para recoger. ¿Lo confirma?")]);
     const llamadasAntes = t.peticiones.length;
@@ -462,13 +463,13 @@ describe("entrega real: despachador + cliente de Graph de produccion contra el s
   it("el resumen con botones es aceptado por el simulador (1-3 botones, cuerpo) y el toque que Meta devolveria se reconoce y cierra el pedido", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen]);
     const webhook = await serveFetchHandler(async () => new Response('{"ok":true}', { status: 200 }));
     const sim = new MetaCloudSimulator({ appSecret: "s", accessToken: "tok", phoneNumberId: PNID, webhookUrl: `${webhook.baseUrl}/hook` });
     await sim.start();
     try {
       // el cliente escribio antes: se abrio su ventana de 24 h
-      await sim.deliverText(PHONE.replace("+", ""), "quiero una coca para recoger");
+      await sim.deliverText(PHONE.replace("+", ""), "quiero una coca para recoger, pago en efectivo");
       const client = new MetaGraphWhatsAppClient({ accessToken: "tok", baseUrl: sim.baseUrl });
       const resumen = await new WhatsAppOutboundDispatcher({ graphClient: client }).dispatchPending(createRestaurantesMessagingOutboxPort(t.f.repo));
       expect(resumen.sent).toBe(1);
@@ -493,7 +494,7 @@ describe("entrega real: despachador + cliente de Graph de produccion contra el s
   it("con el cliente de Graph FALSO el despachador envia el interactivo como `botones`", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen]);
     const graph = new FakeWhatsAppGraphClient();
     const resumen = await new WhatsAppOutboundDispatcher({ graphClient: graph }).dispatchPending(createRestaurantesMessagingOutboxPort(t.f.repo));
     expect(resumen.sent).toBe(1);
@@ -524,7 +525,7 @@ describe("revision: rafagas con texto + toque, pedido retenido, saneo y notas ra
   async function conResumen() {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [t.cotizar(), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [t.cotizar(), t.resumen]);
     return { t, confirmar: tocar(t.ultimosBotones(), "confirmar") };
   }
 

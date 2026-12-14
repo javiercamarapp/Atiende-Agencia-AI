@@ -16,6 +16,7 @@ import type { ObservabilidadTurno } from "../../src/whatsapp/observabilidad-turn
 import { normalizePhone } from "../../src/phone.ts";
 import { buildRestaurantFixture } from "../fixtures.ts";
 import type { CustomerLookupResult } from "../../src/types.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 const texto = (text: string): LlmCompletionResult => ({ text, model: "fake", tokensIn: 1, tokensOut: 1, costUsd: 0 });
 const llamadas = (...calls: Array<readonly [string, string, object]>): LlmCompletionResult => ({
@@ -257,7 +258,7 @@ describe("guardas existentes con la bandera encendida", () => {
       const items = [{ product_id: t.f.products.cocaCola, product_name: "Coca-Cola", requested_quantity: 1 }];
       const cotizar = llamadas(["q", "cotizar_pedido", { branch_slug: "fco-montejo", canal: "recoger", items }]);
       const resumen = texto("Su pedido: 1 Coca-Cola, total $45.00 para recoger. ¿Lo confirma?");
-      await t.turno("quiero una coca para recoger", [cotizar, resumen]);
+      await t.turno("quiero una coca para recoger, pago en efectivo", [cotizar, resumen]);
       const crear = (id: string) => [id, "crear_pedido", { branch_slug: "fco-montejo", canal: "recoger", customer_name: "Luis Canul", payment_method: "efectivo", items }] as const;
       const r = await t.turno("si", [llamadas(["k", "confirmar_resumen", {}], crear("c1")), llamadas(crear("c2")), texto("Su pedido ya quedó registrado.")]);
       expect(r.outcome.orderId).not.toBeNull();
@@ -315,7 +316,7 @@ describe("vueltas del modelo por tipo de turno, bandera apagada vs encendida (mo
       await t.f.repo.upsertWhatsAppAgentConfig(t.f.organizationId, null, PM as never);
       const items = [{ product_id: t.f.products.cocaCola, product_name: "Coca-Cola", requested_quantity: 1 }];
       t.poner([llamadas(["q", "cotizar_pedido", { branch_slug: "fco-montejo", canal: "recoger", items }]), texto("Su pedido: 1 Coca-Cola, total $45.00 para recoger. ¿Lo confirma?")]);
-      await handleInboundWhatsAppMessage(t.f.repo, t.handler, { organizationId: t.f.organizationId, messageId: "wamid.S1", phone: PHONE, body: "quiero una coca para recoger", phoneNumberId: "pn-s" });
+      await handleInboundWhatsAppMessage(t.f.repo, t.handler, { organizationId: t.f.organizationId, messageId: "wamid.S1", phone: PHONE, body: "quiero una coca para recoger, pago en efectivo", phoneNumberId: "pn-s" });
       const crear = ["c", "crear_pedido", { branch_slug: "fco-montejo", canal: "recoger", customer_name: "Luis Canul", payment_method: "efectivo", items }] as const;
       // El modelo obediente: con la marca junta; sin ella, una herramienta por respuesta.
       t.poner(conMarca ? [llamadas(["k", "confirmar_resumen", {}], crear), texto("Su pedido ya quedó registrado.")] : [llamadas(["k", "confirmar_resumen", {}]), llamadas(crear), texto("Su pedido ya quedó registrado.")]);

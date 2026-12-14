@@ -8,6 +8,7 @@ import { handleInboundWhatsAppMessage, recibirMensajeConEspera, responderTrasEsp
 import { NOTA_TOQUE_CONFIRMAR, RESPUESTA_TOQUE_RETENIDO, RESPUESTA_TOQUE_YA_CREADO, parsearIdDeBoton } from "../../src/whatsapp/botones-confirmacion.ts";
 import { normalizePhone } from "../../src/phone.ts";
 import { buildRestaurantFixture } from "../fixtures.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 const texto = (text: string): LlmCompletionResult => ({ text, model: "fake", tokensIn: 1, tokensOut: 1, costUsd: 0 });
 const llamada = (id: string, name: string, args: object): LlmCompletionResult => ({ text: "", toolCalls: [{ id, name, argumentsJson: JSON.stringify(args) }], model: "fake", tokensIn: 1, tokensOut: 1, costUsd: 0 });
@@ -70,7 +71,7 @@ describe("#501 x #508: el toque con la huella sobre renglones resueltos y minuto
   it("el id del boton lleva la huella de la cotizacion: la misma cotizacion con renglones escritos distinto (tortilla en una bebida, id vacio) NO invalida el boton", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [quote(t, {}, [{ product_id: t.f.products.cocaCola, product_name: "Coca-Cola", requested_quantity: 1, tortilla: "mixta" }]), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [quote(t, {}, [{ product_id: t.f.products.cocaCola, product_name: "Coca-Cola", requested_quantity: 1, tortilla: "mixta" }]), t.resumen]);
     const toque = tocar(t.ultimosBotones(), "confirmar");
     // en el turno del toque el modelo escribe el carrito de OTRA forma (id vacio, sin tortilla) y aun asi el pedido se crea con el boton vigente
     const r = await t.entrar(toque.body, [llamada("k0", "cotizar_pedido", { branch_slug: "fco-montejo", canal: "recoger", items: [{ product_id: "", product_name: "coca cola", requested_quantity: 1 }] }), llamada("k", "confirmar_resumen", {}), llamada("c", "crear_pedido", { branch_slug: "fco-montejo", canal: "recoger", customer_name: "Luis Canul", payment_method: "efectivo", items: [{ product_id: "", product_name: "coca", requested_quantity: 1 }] }), texto("Listo, su pedido ya quedó registrado.")], { botonId: toque.botonId });
@@ -86,7 +87,7 @@ describe("#501 x #508: el toque con la huella sobre renglones resueltos y minuto
       await t.preparar();
       t.f.repo.seedBranchPolicy(t.f.propertyId, { horario: [{ dias: [0, 1, 2, 3, 4, 5, 6], abre: "00:00", cierra: "23:59" }] });
       const extra = minutos ? { minutos_para_recoger: 40 } : {};
-      await t.entrar("una coca para recoger en 40 minutos", [quote(t, extra), t.resumen]);
+      await t.entrar("una coca para recoger en 40 minutos, pago en efectivo", [quote(t, extra), t.resumen]);
       const botonesAntes = t.ultimosBotones();
       const toque = tocar(botonesAntes, "confirmar");
       vi.setSystemTime(new Date("2026-10-06T13:02:00-06:00"));
@@ -102,7 +103,7 @@ describe("#501 x #508: ya_registrado / otro_pedido contra el segundo toque y el 
   async function conPedidoCreado() {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [quote(t), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [quote(t), t.resumen]);
     const toque = tocar(t.ultimosBotones(), "confirmar");
     await t.entrar(toque.body, [...confirmarYCrear(t), texto("Listo, su pedido ya quedó registrado.")], { botonId: toque.botonId });
     return { t, toque };
@@ -157,7 +158,7 @@ describe("#501 x #508: pedido grande RETENIDO y la guardia de honestidad", () =>
   async function conRetenido() {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [quote(t), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [quote(t), t.resumen]);
     const toque = tocar(t.ultimosBotones(), "confirmar");
     const parsed = parsearIdDeBoton(toque.botonId)!;
     const snap = (await t.f.repo.readOrderFlow(t.f.organizationId, `wa:${PHONE}`))!;
@@ -191,7 +192,7 @@ describe("#508: la guardia de honestidad mira el pedido de ESTE flujo, no toda l
   it("SEGUNDO pedido: con un primero ya creado, un turno que cotiza otro y afirma «ya quedo registrado» sin crearlo pierde la afirmacion", async () => {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [quote(t), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [quote(t), t.resumen]);
     const toque = tocar(t.ultimosBotones(), "confirmar");
     await t.entrar(toque.body, [...confirmarYCrear(t), texto("Listo, su pedido ya quedó registrado.")], { botonId: toque.botonId });
     const r = await t.entrar("ahora otro pedido aparte: 2 cocas", [quote(t, {}, t.items2), texto("Agregué sus 2 Coca-Cola. Su pedido ya quedó registrado.")]);
@@ -215,7 +216,7 @@ describe("#501 x #508: ráfagas, edicion y cancelacion", () => {
   async function conResumen() {
     const t = armar();
     await t.preparar();
-    await t.entrar("quiero una coca para recoger", [quote(t), t.resumen]);
+    await t.entrar("quiero una coca para recoger, pago en efectivo", [quote(t), t.resumen]);
     return { t, confirmar: tocar(t.ultimosBotones(), "confirmar") };
   }
 
@@ -252,7 +253,7 @@ describe("#501 x #477: el codigo de compensacion GRACIAS se aplica una sola vez 
     const CODIGO = "GRACIAS-AB12CD34";
     await t.f.repo.createPromotion(t.f.organizationId, { code: CODIGO, name: "Compensacion", type: "percentage", value: 10, maxUses: 1, isActive: true, startsAt: new Date(Date.now() - 60_000).toISOString(), endsAt: new Date(Date.now() + 86_400_000).toISOString() });
     t.f.repo.seedCompensationCode(t.f.organizationId, PHONE, CODIGO);
-    await t.entrar("quiero 4 cocas para recoger", [quote(t, {}, [{ product_id: t.f.products.cocaCola, product_name: "Coca-Cola", requested_quantity: 4 }]), texto("Su pedido: 4 Coca-Cola, total $162.00 con su descuento. ¿Lo confirma?")]);
+    await t.entrar("quiero 4 cocas para recoger, pago en efectivo", [quote(t, {}, [{ product_id: t.f.products.cocaCola, product_name: "Coca-Cola", requested_quantity: 4 }]), texto("Su pedido: 4 Coca-Cola, total $162.00 con su descuento. ¿Lo confirma?")]);
     const toque = tocar(t.ultimosBotones(), "confirmar");
     const its = [{ product_id: t.f.products.cocaCola, product_name: "Coca-Cola", requested_quantity: 4 }];
     const r = await t.entrar(toque.body, [...confirmarYCrear(t, {}, its), texto("Listo, su pedido ya quedó registrado.")], { botonId: toque.botonId });

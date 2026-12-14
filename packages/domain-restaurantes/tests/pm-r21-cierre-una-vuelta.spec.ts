@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cierreUnaVueltaActivo } from "../src/whatsapp/llm-turn-handler.ts";
 import { contenidoDeMensajeConToque, idDeBoton } from "../src/whatsapp/botones-confirmacion.ts";
 import { MARTES_14H, nuevoViaje, pedidosDe, TEL_CLIENTE, type Viaje } from "./qa-viaje/arnes-viaje.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -20,7 +21,7 @@ async function conResumen(v: Viaje, extra: Record<string, unknown> = { customer_
     { tools: [{ name: "cotizar_pedido", args: { branch_slug: "garcia-lavin", canal: "recoger", payment_method: "efectivo", items: items(v), ...extra } }] },
     { texto: "Permítame repetirle su pedido: 2 Coca-Cola. Total $106.00. ¿Es correcto?" },
   ]);
-  await v.escribe("dos cocas");
+  await v.escribe("dos cocas, pago en efectivo");
 }
 /** Lo que haria el modelo SIN ayuda del servidor: confirmar, crear, texto (3 respuestas). */
 const guionSecuencial = (v: Viaje) => [
@@ -96,7 +97,7 @@ describe("R21: cierre del «si» en una sola llamada al modelo", () => {
       { tools: [{ name: "cotizar_pedido", args: { branch_slug: "garcia-lavin", canal: "recoger", payment_method: "efectivo", items: items(v) } }] },
       { texto: "Permítame repetirle su pedido: 2 Coca-Cola. Total $106.00. ¿Es correcto?" },
     ]);
-    await v.escribe("dos cocas", { phone: "+5219995550177" });
+    await v.escribe("dos cocas, pago en efectivo", { phone: "+5219995550177" });
     v.guion([{ texto: "¿A nombre de quién lo registro?" }]);
     const antes = v.requests.length;
     const r = await v.escribe("Sí, es correcto", { phone: "+5219995550177" });
@@ -131,7 +132,7 @@ describe("R21: cierre del «si» en una sola llamada al modelo", () => {
       { tools: [{ name: "cotizar_pedido", args: { branch_slug: "garcia-lavin", canal: "domicilio", colonia_entrega: "Temozón Norte", customer_address: "Calle 60 #123 entre 21 y 23", customer_name: "Ana Prueba", payment_method: "efectivo", doble_salsas: ["salsa_verde"], items: itemsSalsa } }] },
       { texto: "Permítame repetirle su pedido: 1/2 kg de pastor con doble salsa verde y 2 Coca-Cola. Total $575.00. ¿Es correcto?" },
     ]);
-    await v.escribe("dos cocas a domicilio con doble salsa verde");
+    await v.escribe("dos cocas a domicilio con doble salsa verde, pago en efectivo");
     const flow = await v.world.repo.readOrderFlow(v.world.organizationId, `wa:${TEL_CLIENTE}`);
     expect(flow?.context?.quotedTotal, JSON.stringify(v.requests.at(-1)!.messages.filter((m) => m.role === "tool").map((m) => m.content))).toBeTypeOf("number");
     v.guion([{ texto: "Su pedido ya quedó registrado." }]);
@@ -149,7 +150,7 @@ describe("R21: cierre del «si» en una sola llamada al modelo", () => {
     vi.setSystemTime(enMerida("2026-10-13", "23:10"));
     const v = await nuevoViaje();
     cotiza(v, "domicilio", { colonia_entrega: "Temozón Norte", customer_address: "Calle 60 #123" });
-    await v.escribe("dos cocas a domicilio");
+    await v.escribe("dos cocas a domicilio, pago en efectivo");
     const flow = await v.world.repo.readOrderFlow(v.world.organizationId, `wa:${TEL_CLIENTE}`);
     expect(flow?.context?.quotedTotal, JSON.stringify(v.requests.at(-1)!.messages.filter((m) => m.role === "tool").map((m) => m.content))).toBeTypeOf("number");
     vi.setSystemTime(enMerida("2026-10-13", "23:16"));
@@ -167,7 +168,7 @@ describe("R21: cierre del «si» en una sola llamada al modelo", () => {
     vi.setSystemTime(enMerida("2026-10-14", "00:20"));
     const v = await nuevoViaje();
     cotiza(v, "recoger");
-    await v.escribe("dos cocas para recoger");
+    await v.escribe("dos cocas para recoger, pago en efectivo");
     vi.setSystemTime(enMerida("2026-10-14", "00:29"));
     v.guion([{ texto: "Su pedido ya quedó registrado." }]);
     const ok = await vueltasDe(v, "Sí, es correcto");
@@ -177,7 +178,7 @@ describe("R21: cierre del «si» en una sola llamada al modelo", () => {
     const w = await nuevoViaje({ phone: "+5219995550177" });
     vi.setSystemTime(enMerida("2026-10-14", "00:20"));
     cotiza(w, "recoger");
-    await w.escribe("dos cocas para recoger", { phone: "+5219995550177" });
+    await w.escribe("dos cocas para recoger, pago en efectivo", { phone: "+5219995550177" });
     vi.setSystemTime(enMerida("2026-10-14", "00:31"));
     w.guion([{ texto: "Lo siento, ya pasó el último pedido para recoger." }]);
     const r = await w.escribe("Sí, es correcto", { phone: "+5219995550177" });

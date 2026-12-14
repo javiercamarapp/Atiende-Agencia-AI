@@ -31,6 +31,7 @@ import { handleInboundWhatsAppMessage } from "../../src/whatsapp/inbound.ts";
 import { MARCA_DATOS_YA_CONSULTADOS } from "../../src/whatsapp/datos-ya-consultados.ts";
 import { normalizePhone } from "../../src/phone.ts";
 import { buildRestaurantFixture } from "../fixtures.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 const texto = (text: string): LlmCompletionResult => ({ text, model: "fake", tokensIn: 1, tokensOut: 1, costUsd: 0 });
 const llamadas = (...calls: Array<readonly [string, string, object]>): LlmCompletionResult => ({
@@ -76,7 +77,7 @@ function armar() {
   const resumen = texto("Su pedido: 1 Coca-Cola, total $45.00 para recoger. ¿Lo confirma?");
   const preparar = async () => { await f.repo.upsertWhatsAppAgentConfig(f.organizationId, null, PM as never); };
   /** Deja el pedido cotizado con el resumen mostrado: el siguiente turno es el «si». */
-  const hastaElResumen = async () => { await preparar(); return turno("quiero una coca para recoger", [cotizar, resumen]); };
+  const hastaElResumen = async () => { await preparar(); return turno("quiero una coca para recoger, pago en efectivo", [cotizar, resumen]); };
   const herramientasDe = (req: LlmCompletionRequest) => req.messages.flatMap((m) => (m.role === "assistant" && m.toolCalls ? m.toolCalls.map((c) => c.name) : []));
   return { f, handler, turno, pedidos, cotizar, confirmar, crear, resumen, hastaElResumen, preparar, herramientasDe, peticiones };
 }

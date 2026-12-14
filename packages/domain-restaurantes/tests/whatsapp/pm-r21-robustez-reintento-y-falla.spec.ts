@@ -17,6 +17,7 @@ import type { EventoObservabilidadWhatsApp, EventoTurnoWhatsApp } from "../../sr
 import { buildRestaurantFixture } from "../fixtures.ts";
 import { seedConfirmedOrderFlow } from "../support/order-flow-seed.ts";
 import { itemsCoca, llamada, ordenes, pasoDelTurno, texto } from "../pm-r11-romper/arnes.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 const PHONE = "+5219991234567";
 const PM = { perfil: "taqueria_pm" as const, agentName: "Lupita", businessName: "Los Taquitos de PM", toneStyle: "formal_directo" as const, deliveryTimeText: "de 40 a 50 minutos" };
@@ -163,7 +164,7 @@ describe("H2: reanudar tras la falla NO duplica pedidos (rafagas)", () => {
   it("rafaga «si», «si», «si» tras la falla con un modelo que insiste en crear_pedido en cada vuelta: un solo pedido", async () => {
     const f = await sembrar();
     const m = await armar((_n, _modelo, req) => (pasoDelTurno(req) < 3 ? crear(f, `c${pasoDelTurno(req)}`) : texto("Listo.")), f);
-    const r = await m.correr([{ role: "user", content: "dos coca para recoger" }, { role: "assistant", content: "Total $90. ¿Confirma?" }, { role: "user", content: "si" }, falla, { role: "user", content: "si" }, { role: "user", content: "si" }, { role: "user", content: "si" }]);
+    const r = await m.correr([{ role: "user", content: "dos coca para recoger, pago en efectivo" }, { role: "assistant", content: "Total $90. ¿Confirma?" }, { role: "user", content: "si" }, falla, { role: "user", content: "si" }, { role: "user", content: "si" }, { role: "user", content: "si" }]);
     const creadas = await ordenes(f);
     expect(creadas.length).toBeLessThanOrEqual(1);
     expect(r.orderId === null || r.orderId === creadas[0]!.id).toBe(true);
@@ -172,7 +173,7 @@ describe("H2: reanudar tras la falla NO duplica pedidos (rafagas)", () => {
   it("dos turnos seguidos (la misma rafaga reentregada): en total un pedido", async () => {
     const f = await sembrar();
     const m = await armar((_n, _modelo, req) => (pasoDelTurno(req) === 0 ? crear(f, "c0") : texto("Listo.")), f);
-    const h: Msg[] = [{ role: "user", content: "dos coca para recoger" }, { role: "assistant", content: "Total $90. ¿Confirma?" }, { role: "user", content: "si" }, falla, { role: "user", content: "si" }];
+    const h: Msg[] = [{ role: "user", content: "dos coca para recoger, pago en efectivo" }, { role: "assistant", content: "Total $90. ¿Confirma?" }, { role: "user", content: "si" }, falla, { role: "user", content: "si" }];
     await m.correr(h);
     await m.correr([...h, { role: "assistant", content: "Listo." }, { role: "user", content: "si" }, { role: "user", content: "si" }]);
     expect((await ordenes(f)).length).toBe(1);
@@ -181,7 +182,7 @@ describe("H2: reanudar tras la falla NO duplica pedidos (rafagas)", () => {
   it("falla del proveedor en el turno del «si» con resumen vigente: el servidor cierra UNA vez y el reintento del cliente no crea otro", async () => {
     const f = await sembrar();
     const m = await armar(() => COLGADA(), f);
-    const h: Msg[] = [{ role: "user", content: "dos coca para recoger" }, { role: "assistant", content: "Total $90. ¿Confirma?" }, { role: "user", content: "si" }];
+    const h: Msg[] = [{ role: "user", content: "dos coca para recoger, pago en efectivo" }, { role: "assistant", content: "Total $90. ¿Confirma?" }, { role: "user", content: "si" }];
     await m.correr(h);
     const tras = (await ordenes(f)).length;
     await m.correr([...h, { role: "assistant", content: PM_COPY.sinAsistenteAvisoEquipo }, { role: "user", content: "si" }, { role: "user", content: "si" }]);

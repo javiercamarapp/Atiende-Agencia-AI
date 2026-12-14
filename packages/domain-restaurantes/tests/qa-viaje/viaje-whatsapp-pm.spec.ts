@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { changeOrderStatus } from "../../src/order-lifecycle.ts";
 import { getSalesKpis } from "../../src/kpis.ts";
 import { MARTES_14H, MIERCOLES_0230, nuevoViaje, pedidosDe, type Viaje } from "./arnes-viaje.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 const PASTOR_500 = "Pastor — 500 g";
 const EXTRA_PINA = "Extra Piña";
@@ -42,7 +43,7 @@ describe("viaje WhatsApp PM (T7): pedido para recoger de punta a punta", () => {
       { tools: [{ name: "cotizar_pedido", args: { branch_slug: "garcia-lavin", canal: "recoger", items, doble_salsas: ["salsa_verde"], payment_method: "efectivo" } }] },
       { texto: "Permítame repetirle su pedido: 1/2 kg de pastor, extra piña, doble salsa verde y 2 Coca-Cola. Total $594.00. ¿Es correcto?" },
     ]);
-    const r2 = await v.escribe("Para recoger. Medio kilo de pastor con extra piña, doble salsa verde y dos cocas");
+    const r2 = await v.escribe("Para recoger. Medio kilo de pastor con extra piña, doble salsa verde y dos cocas, pago en efectivo");
     expect(r2.ok).toBe(true);
     // Precio real: 450 (1/2 kg, proporcional del kilo de 900) + 19 (extra pina) + 19 (doble salsa) + 2 x 53 (coca) = 594.
     expect(r2.reply).toContain("594");
@@ -87,7 +88,7 @@ describe("viaje WhatsApp PM (T7): pedido para recoger de punta a punta", () => {
     const v = await nuevoViaje();
     const items = renglones(v);
     v.guion([{ tools: [{ name: "cotizar_pedido", args: { branch_slug: "garcia-lavin", canal: "recoger", items } }] }, { texto: "Total $575.00. ¿Es correcto?" }]);
-    await v.escribe("Medio kilo de pastor, extra piña y 2 cocas para recoger");
+    await v.escribe("Medio kilo de pastor, extra piña y 2 cocas para recoger, pago con tarjeta");
     const crear = { name: "crear_pedido", args: { branch_slug: "garcia-lavin", canal: "recoger", customer_name: "Cliente QA", items, payment_method: "tarjeta" } };
     v.guion([{ tools: [{ name: "confirmar_resumen", args: {} }] }, { tools: [crear, crear] }, { texto: "Listo." }]);
     await v.escribe("sí");
@@ -110,7 +111,7 @@ describe("viaje WhatsApp PM (T7): pedido para recoger de punta a punta", () => {
     const items = renglones(v);
     const crear = { name: "crear_pedido", args: { branch_slug: "garcia-lavin", canal: "recoger", customer_name: "Cliente QA", items, payment_method: "efectivo" } };
     v.guion([{ tools: [{ name: "cotizar_pedido", args: { branch_slug: "garcia-lavin", canal: "recoger", items } }] }, { texto: "Total $575.00. ¿Es correcto?" }]);
-    await v.escribe("lo mismo de siempre para recoger");
+    await v.escribe("lo mismo de siempre para recoger, pago en efectivo");
     v.guion([{ tools: [{ name: "confirmar_resumen", args: {} }] }, { tools: [crear] }, { texto: "Listo." }]);
     await v.escribe("sí");
     vi.setSystemTime(new Date(Date.parse(MARTES_14H) + 90 * 60_000));
