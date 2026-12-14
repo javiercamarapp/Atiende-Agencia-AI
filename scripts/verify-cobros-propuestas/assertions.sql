@@ -14,6 +14,9 @@
 \set ON_ERROR_STOP off
 \pset pager off
 
+-- Hora de las corridas del detector: los detectores pesados (promocion, fechas, conciliacion) corren en los primeros 5 minutos de cada hora UTC;
+-- para que los conteos no dependan de cuando corre el CI, las corridas «de ahora» se desplazan fuera de esa ventana (se suman 6 minutos).
+
 create or replace function public.t_esperar_error(p_sql text, p_estado text) returns void
 language plpgsql as $$
 declare
@@ -237,10 +240,10 @@ rollback;
 begin;
 set local role authenticated;
 select public.t_como('00000000-0000-0000-0000-0000000c1711');
-select public.t_esperar_error($$select * from restaurantes.agente_propuestas_detectar(now())$$, '42501');
+select public.t_esperar_error($$select * from restaurantes.agente_propuestas_detectar(now() + case when extract(minute from now() at time zone 'UTC') < 5 then interval '6 minutes' else interval '0 minutes' end)$$, '42501');
 reset role;
 set local role anon;
-select public.t_esperar_error($$select * from restaurantes.agente_propuestas_detectar(now())$$, '42501');
+select public.t_esperar_error($$select * from restaurantes.agente_propuestas_detectar(now() + case when extract(minute from now() at time zone 'UTC') < 5 then interval '6 minutes' else interval '0 minutes' end)$$, '42501');
 reset role;
 select count(*) as nada_deberia_ser_0 from restaurantes.agente_propuesta;
 rollback;
@@ -248,8 +251,8 @@ rollback;
 \echo '=== C2. el sistema propone agotar la cochinita en A1 y avisar el retraso; una segunda corrida no duplica ==='
 begin;
 set local role authenticated;
-select public.t_exigir((select count(*) from restaurantes.agente_propuestas_detectar(now()) where organization_id = '00000000-0000-0000-0000-0000000c1701') = 2, 'dos propuestas nuevas en A');
-select public.t_exigir((select count(*) from restaurantes.agente_propuestas_detectar(now()) where organization_id = '00000000-0000-0000-0000-0000000c1701') = 0, 'la segunda corrida no inserta');
+select public.t_exigir((select count(*) from restaurantes.agente_propuestas_detectar(now() + case when extract(minute from now() at time zone 'UTC') < 5 then interval '6 minutes' else interval '0 minutes' end) where organization_id = '00000000-0000-0000-0000-0000000c1701') = 2, 'dos propuestas nuevas en A');
+select public.t_exigir((select count(*) from restaurantes.agente_propuestas_detectar(now() + case when extract(minute from now() at time zone 'UTC') < 5 then interval '6 minutes' else interval '0 minutes' end) where organization_id = '00000000-0000-0000-0000-0000000c1701') = 0, 'la segunda corrida no inserta');
 reset role;
 select public.t_exigir((select count(*) from restaurantes.agente_propuesta where tipo = 'aviso_retraso' and organization_id = '00000000-0000-0000-0000-0000000c1702') = 1, 'B tiene su propio aviso');
 select public.t_exigir((select payload ->> 'borrador' from restaurantes.agente_propuesta where tipo = 'aviso_retraso' and organization_id = '00000000-0000-0000-0000-0000000c1701') not like '%Cliente%', 'el borrador no lleva el nombre del cliente');
@@ -291,7 +294,7 @@ rollback;
 \echo '=== D1. RLS: el staff de A1 ve las operativas de A1; staff de A2 y el owner de B no ven nada; el staff no ve fechas especiales ==='
 begin;
 set local role authenticated;
-select count(*) from restaurantes.agente_propuestas_detectar(now());
+select count(*) from restaurantes.agente_propuestas_detectar(now() + case when extract(minute from now() at time zone 'UTC') < 5 then interval '6 minutes' else interval '0 minutes' end);
 select count(*) from restaurantes.agente_propuestas_detectar(timestamptz '2027-02-08 15:01:00+00');
 select public.t_como('00000000-0000-0000-0000-0000000c1713');
 select public.t_exigir((select count(*) from restaurantes.agente_propuesta) = 0, 'staff de A2 no ve las de A1');
@@ -308,7 +311,7 @@ rollback;
 \echo '=== D2. el staff de A1 aprueba el agotado (se marca agotado hasta manana) y el aviso (NO se envia); decidir dos veces 55000 ==='
 begin;
 set local role authenticated;
-select count(*) from restaurantes.agente_propuestas_detectar(now());
+select count(*) from restaurantes.agente_propuestas_detectar(now() + case when extract(minute from now() at time zone 'UTC') < 5 then interval '6 minutes' else interval '0 minutes' end);
 select public.t_como('00000000-0000-0000-0000-0000000c1712');
 select public.t_exigir((select estado from restaurantes.agente_propuesta_decidir('00000000-0000-0000-0000-0000000c1701',
   (select id from restaurantes.agente_propuesta where tipo = 'agotado'), 'aprobar', null)) = 'aplicada', 'agotado aplicado');
@@ -325,7 +328,7 @@ rollback;
 \echo '=== D3. staff de otra sucursal, owner de otra organizacion y anon no deciden (42501); decision invalida 22023; nivel C 55000 ==='
 begin;
 set local role authenticated;
-select count(*) from restaurantes.agente_propuestas_detectar(now());
+select count(*) from restaurantes.agente_propuestas_detectar(now() + case when extract(minute from now() at time zone 'UTC') < 5 then interval '6 minutes' else interval '0 minutes' end);
 reset role;
 insert into restaurantes.agente_propuesta (id, organization_id, property_id, tipo, nivel, clave, titulo, vence_at) values
   ('00000000-0000-0000-0000-0000000c17d9', '00000000-0000-0000-0000-0000000c1701', '00000000-0000-0000-0000-0000000c17a1', 'diferencia_conciliacion', 'C', 'prueba-c', 'Mueve dinero', now() + interval '1 day');
@@ -362,7 +365,7 @@ select public.t_como('00000000-0000-0000-0000-0000000c1711');
 select public.t_esperar_error($$select * from restaurantes.agente_propuesta_decidir('00000000-0000-0000-0000-0000000c1701',
   '00000000-0000-0000-0000-0000000c17d8', 'aprobar', null)$$, '55000');
 select set_config('request.jwt.claim.sub', '', true);
-select count(*) from restaurantes.agente_propuestas_detectar(now());
+select count(*) from restaurantes.agente_propuestas_detectar(now() + case when extract(minute from now() at time zone 'UTC') < 5 then interval '6 minutes' else interval '0 minutes' end);
 reset role;
 select count(*) as vencida_deberia_ser_1 from restaurantes.agente_propuesta where id = '00000000-0000-0000-0000-0000000c17d8' and estado = 'vencida';
 rollback;
