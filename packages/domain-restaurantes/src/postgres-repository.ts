@@ -124,6 +124,7 @@ import type {
   WhatsAppConversationStatsRow,
 } from "./repository.ts";
 import { RestaurantesConfigUnavailableError } from "./repository.ts";
+import type { ConfigEnvioSucursal, EnvioDePedido, LluviaSucursal, OrderEnvioInfo, TarifaEnvio } from "./tarifa-envio.ts";
 
 interface BranchRow {
   readonly property_id: string;
@@ -4076,6 +4077,134 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
         return rows.map((r) => ({ orderId: r.id, canal: r.canal, propina: r.propina === null ? null : Number(r.propina), horaRecogida: r.hora_recogida }));
       },
       isRecoverable: esErrorCompatibilidadConfigBaseSinMigrar,
+      fallback: async () => [],
+    });
+  }
+
+  // ---- Costo de envio por distancia (migracion 115). Cada operacion lleva SAVEPOINT propio: corre dentro de la transaccion del request
+  // (o del turno del agente) y un 42703/42P01/42883 contra la base sin migrar la dejaria abortada (25P02). ----
+
+  async findConfigEnvio(organizationId: string, propertyId: string): Promise<ConfigEnvioSucursal | null> {
+    type Fila = {
+      envio_base: string | null;
+      envio_km_incluidos: string | null;
+      envio_precio_km_adicional: string | null;
+      envio_recargo_lluvia: string | null;
+      envio_km_maximo: string | null;
+      lloviendo: boolean | null;
+      cambiado_at: string | Date | null;
+    };
+    return runWithSavepointFallback<ConfigEnvioSucursal | null>({
+      session: this.db,
+      savepointName: "sp_restaurantes_config_envio",
+      primary: async () => {
+        const { rows } = await this.db.query<Fila>(
+          `select bd.envio_base, bd.envio_km_incluidos, bd.envio_precio_km_adicional, bd.envio_recargo_lluvia, bd.envio_km_maximo,
+                  bl.lloviendo, bl.cambiado_at
+             from restaurantes.branch_detail bd
+             left join restaurantes.branch_lluvia bl on bl.property_id = bd.property_id and bl.organization_id = bd.organization_id
+            where bd.organization_id = $1 and bd.property_id = $2
+            limit 1;`,
+          [organizationId, propertyId],
+        );
+        const r = rows[0];
+        if (!r) return { tarifa: null, lloviendo: false, lluviaCambiadaAt: null };
+        const num = (v: string | null) => (v === null ? null : Number(v));
+        const base = num(r.envio_base);
+        const kmIncluidos = num(r.envio_km_incluidos);
+        const precioKmAdicional = num(r.envio_precio_km_adicional);
+        const tarifa: TarifaEnvio | null =
+          base !== null && kmIncluidos !== null && precioKmAdicional !== null
+            ? { base, kmIncluidos, precioKmAdicional, recargoLluvia: num(r.envio_recargo_lluvia), kmMaximo: num(r.envio_km_maximo) }
+            : null;
+        return { tarifa, lloviendo: r.lloviendo === true, lluviaCambiadaAt: aIsoONull(r.cambiado_at) };
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async () => null,
+    });
+  }
+
+  async guardarTarifaEnvio(organizationId: string, propertyId: string, tarifa: TarifaEnvio | null): Promise<boolean> {
+    return runWithSavepointFallback<boolean>({
+      session: this.db,
+      savepointName: "sp_restaurantes_tarifa_envio_guardar",
+      primary: async () => {
+        // RLS (065): solo owner/admin con alcance a la sucursal actualizan branch_detail; cualquier otro actualiza 0 filas.
+        const { rows } = await this.db.query<{ property_id: string }>(
+          `update restaurantes.branch_detail
+              set envio_base = $3, envio_km_incluidos = $4, envio_precio_km_adicional = $5, envio_recargo_lluvia = $6, envio_km_maximo = $7
+            where organization_id = $1 and property_id = $2
+          returning property_id;`,
+          [organizationId, propertyId, tarifa?.base ?? null, tarifa?.kmIncluidos ?? null, tarifa?.precioKmAdicional ?? null, tarifa?.recargoLluvia ?? null, tarifa?.kmMaximo ?? null],
+        );
+        return rows.length > 0;
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async (err) => {
+        advertirConfigEscrituraNoDisponible("branch_detail.envio", err, "115_tarifa_envio_distancia.sql");
+        throw new RestaurantesConfigUnavailableError();
+      },
+    });
+  }
+
+  async cambiarLluvia(organizationId: string, propertyId: string, lloviendo: boolean): Promise<LluviaSucursal> {
+    const estado = await runWithSavepointFallback<LluviaSucursal>({
+      session: this.db,
+      savepointName: "sp_restaurantes_lluvia_cambiar",
+      primary: async () => {
+        // lluvia_cambiar (115) exige owner/admin/staff con alcance a ESA sucursal y registra quien y cuando; cualquier otro, 42501.
+        const { rows } = await this.db.query<{ r: { lloviendo: boolean; cambiado_at: string } }>(`select restaurantes.lluvia_cambiar($1, $2, $3) as r;`, [organizationId, propertyId, lloviendo]);
+        const r = rows[0]?.r;
+        return { lloviendo: r?.lloviendo === true, cambiadaAt: aIsoONull(r?.cambiado_at ?? null) ?? new Date().toISOString() };
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async (err) => {
+        advertirConfigEscrituraNoDisponible("branch_lluvia", err, "115_tarifa_envio_distancia.sql");
+        throw new RestaurantesConfigUnavailableError();
+      },
+    });
+    // Aviso in-app al equipo (catalogo `restaurantes.operacion.lluvia_*`): uno por cambio (clave = sucursal + instante del cambio), sin PII.
+    // emitirNotificacion lleva su propio SAVEPOINT: contra la base sin el catalogo no aborta la transaccion del request.
+    await emitirNotificacion(this.db, {
+      evento: estado.lloviendo ? "restaurantes.operacion.lluvia_encendida" : "restaurantes.operacion.lluvia_apagada",
+      organizationId,
+      propertyId,
+      clave: `${propertyId}:${estado.cambiadaAt}`,
+      entidadTipo: "sucursal",
+      entidadId: propertyId,
+    });
+    return estado;
+  }
+
+  async registrarEnvioPedido(organizationId: string, orderId: string, envio: EnvioDePedido): Promise<void> {
+    await runWithSavepointFallback<void>({
+      session: this.db,
+      savepointName: "sp_restaurantes_pedido_envio_registrar",
+      primary: async () => {
+        await this.db.query(`select restaurantes.sistema_pedido_envio_registrar($1, $2, $3, $4, $5);`, [organizationId, orderId, envio.monto, envio.distanciaKm, envio.conLluvia]);
+      },
+      // Best-effort: el total y la nota del pedido ya llevan el envio; nunca se revierte un pedido creado por no poder guardar el desglose.
+      isRecoverable: () => true,
+      fallback: async (err) => {
+        if (!isMigrationPendingError(err)) console.warn("restaurantes: no se pudo guardar el envio del pedido", descripcionSeguraDeError(err));
+      },
+    });
+  }
+
+  async listOrderEnvioInfo(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderEnvioInfo[]> {
+    if (orderIds.length === 0) return [];
+    return runWithSavepointFallback<readonly OrderEnvioInfo[]>({
+      session: this.db,
+      savepointName: "sp_restaurantes_order_envio_info",
+      primary: async () => {
+        const { rows } = await this.db.query<{ id: string; cargo_envio: string; envio_distancia_km: string | null; envio_con_lluvia: boolean | null }>(
+          `select id, cargo_envio, envio_distancia_km, envio_con_lluvia from restaurantes.orders
+            where organization_id = $1 and id = any($2::uuid[]) and cargo_envio is not null;`,
+          [organizationId, [...orderIds]],
+        );
+        return rows.map((r) => ({ orderId: r.id, monto: Number(r.cargo_envio), distanciaKm: r.envio_distancia_km === null ? 0 : Number(r.envio_distancia_km), conLluvia: r.envio_con_lluvia === true }));
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
       fallback: async () => [],
     });
   }
