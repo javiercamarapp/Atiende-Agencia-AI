@@ -4,7 +4,7 @@
 import { resolverFormato } from "@atiende/ui";
 import type { Campo } from "./consola-client.ts";
 
-export type FichaId = "extractor" | "conciliacion" | "whatsapp";
+export type FichaId = "whatsapp";
 
 export interface FichaModeloFila {
   readonly proveedor: string;
@@ -35,14 +35,6 @@ export interface FichaBase {
   readonly costoPorModelo: Campo<readonly FichaModeloFila[]>;
   readonly serie7d: Campo<readonly FichaPuntoDia[]>;
 }
-export interface FichaExtractor extends FichaBase {
-  readonly documentosExtraidos: Campo<{ documentos: number; requisitos: number; licitaciones: number }>;
-  readonly precision: Campo<number>;
-  readonly notas: readonly string[];
-}
-export interface FichaConciliacion extends FichaBase {
-  readonly movimientosConciliados: Campo<{ total: number; porMotor: number; porLlmAprobado: number; porManual: number; sugerenciasPendientes: number; sugerenciasTotal: number }>;
-}
 export interface FichaWhatsappVertical {
   readonly vertical: string;
   readonly llamadas: number;
@@ -59,8 +51,6 @@ export interface FichaWhatsapp extends FichaBase {
   readonly porVertical: Campo<readonly FichaWhatsappVertical[]>;
 }
 export interface FichaPorId {
-  readonly extractor: FichaExtractor;
-  readonly conciliacion: FichaConciliacion;
   readonly whatsapp: FichaWhatsapp;
 }
 

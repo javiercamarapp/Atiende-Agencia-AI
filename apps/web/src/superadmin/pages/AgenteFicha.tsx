@@ -1,15 +1,14 @@
-// Fichas de agente (SA-L-09): "Agente extractor", "Agente de conciliación" y "Agente de WhatsApp y voz". Backend real:
+// Ficha del agente de WhatsApp y voz. Backend real:
 // GET /superadmin/agentes/:ficha (apps/api/src/routes/superadmin-agentes-fichas.ts, migracion 0049). Solo lectura: ningun control
 // escribe; el interruptor de cada agente sigue en el Panel de agentes e Interruptores.
 // Cada bloque maneja cargando, error y "no disponible aun" (base sin la 0049); un campo `null` se pinta "—" con su razon, nunca 0.
-// Nombres de las fichas pendientes de confirmacion de Javier (ver cuerpo del PR).
 import type { ReactNode } from "react";
-import { BadgeDollarSign, FileSearch, MessageCircle, Phone, Scale, Workflow } from "lucide-react";
+import { BadgeDollarSign, MessageCircle, Phone, Workflow } from "lucide-react";
 import { BarChartSimple, Callout, ChartCard, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatCard } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { NOMBRE_VERTICAL } from "../lib/consola-client.ts";
 import { fetchFicha, fmtDecimal, fmtEntero, fmtPct, fmtUsd } from "../lib/fichas-client.ts";
-import type { FichaBase, FichaConciliacion, FichaExtractor, FichaModeloFila, FichaWhatsapp, FichaWhatsappVertical } from "../lib/fichas-client.ts";
+import type { FichaBase, FichaModeloFila, FichaWhatsapp, FichaWhatsappVertical } from "../lib/fichas-client.ts";
 import { useCarga } from "../lib/use-carga.ts";
 import type { Carga } from "../lib/use-carga.ts";
 
@@ -134,56 +133,11 @@ function Cabecera({ nombre, descripcion }: { readonly nombre: string; readonly d
   return <PageHeader titulo={nombre} descripcion={descripcion} />;
 }
 
-export function SuperAdminAgenteExtractorPage({ apiBaseUrl, token }: AgenteFichaProps) {
-  const { carga, recargar } = useCarga<FichaExtractor>(() => fetchFicha(apiBaseUrl, token, "extractor"), [apiBaseUrl, token], "No se pudo cargar la ficha del agente.");
-  return (
-    <PageContainer>
-      <Cabecera nombre="Agente extractor" descripcion="Lee los documentos de las bases de licitación y extrae sus requisitos. Cifras reales del gateway de modelos y de licitaciones." />
-      <Alerta ficha={carga} />
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {tarjeta(carga, "gastado", BadgeDollarSign, "Gastado", gastadoMedida)}
-        {tarjeta(carga, "llamadas", Workflow, "Llamadas", llamadasMedida)}
-        {tarjeta(carga, "documentos", FileSearch, "Documentos extraídos", (f) => {
-          const d = f.documentosExtraidos.valor;
-          if (!d) return nulo(f.documentosExtraidos.razon, "Sin dato de documentos extraídos.");
-          return { value: fmtEntero(d.documentos), nota: `${fmtEntero(d.requisitos)} requisitos · ${fmtEntero(d.licitaciones)} licitaciones` };
-        })}
-      </div>
-      <ChartCard titulo="Precisión del extractor" subtitulo="contra verdad de terreno" tamano="S">
-        <Bloque ficha={carga} onReintentar={recargar}>
-          {(f) => <EstadoVacio compacto titulo="Sin verdad de terreno todavía" mensaje={(f as FichaExtractor).precision.razon ?? "La precisión no está medida."} />}
-        </Bloque>
-      </ChartCard>
-      <Comunes ficha={carga} onReintentar={recargar} />
-    </PageContainer>
-  );
-}
-
-export function SuperAdminAgenteConciliacionPage({ apiBaseUrl, token }: AgenteFichaProps) {
-  const { carga, recargar } = useCarga<FichaConciliacion>(() => fetchFicha(apiBaseUrl, token, "conciliacion"), [apiBaseUrl, token], "No se pudo cargar la ficha del agente.");
-  return (
-    <PageContainer>
-      <Cabecera nombre="Agente de conciliación" descripcion="Sugiere la conciliación de movimientos bancarios con facturas cuando el motor determinista no alcanza. Cifras reales del gateway y de despachos." />
-      <Alerta ficha={carga} />
-      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-        {tarjeta(carga, "gastado", BadgeDollarSign, "Gastado", gastadoMedida)}
-        {tarjeta(carga, "llamadas", Workflow, "Llamadas", llamadasMedida)}
-        {tarjeta(carga, "movimientos", Scale, "Movimientos conciliados", (f) => {
-          const m = f.movimientosConciliados.valor;
-          if (!m) return nulo(f.movimientosConciliados.razon, "Sin dato de movimientos conciliados.");
-          return { value: fmtEntero(m.total), nota: `${fmtEntero(m.porMotor)} motor · ${fmtEntero(m.porLlmAprobado)} IA aprobada · ${fmtEntero(m.porManual)} manual · ${fmtEntero(m.sugerenciasPendientes)} sugerencias pendientes` };
-        })}
-      </div>
-      <Comunes ficha={carga} onReintentar={recargar} />
-    </PageContainer>
-  );
-}
-
 export function SuperAdminAgenteWhatsappPage({ apiBaseUrl, token }: AgenteFichaProps) {
   const { carga, recargar } = useCarga<FichaWhatsapp>(() => fetchFicha(apiBaseUrl, token, "whatsapp"), [apiBaseUrl, token], "No se pudo cargar la ficha del agente.");
   return (
     <PageContainer>
-      <Cabecera nombre="Agente de WhatsApp y voz" descripcion="Atiende las conversaciones de WhatsApp y las llamadas de voz de todas las verticales. Cifras reales del gateway y del consumo de voz." />
+      <Cabecera nombre="Agente de WhatsApp y voz" descripcion="Atiende las conversaciones de WhatsApp y las llamadas de voz de los restaurantes. Cifras reales del gateway y del consumo de voz." />
       <Alerta ficha={carga} />
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         {tarjeta(carga, "gastado", BadgeDollarSign, "Gastado", gastadoMedida)}

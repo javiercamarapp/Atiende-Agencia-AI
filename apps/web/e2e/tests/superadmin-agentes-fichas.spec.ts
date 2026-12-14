@@ -6,8 +6,6 @@ import { expect, test } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
 
 const FICHAS = [
-  { ruta: "/superadmin/agente-extractor", titulo: "Agente extractor", visible: ["Documentos extraídos", "Sin verdad de terreno todavía", "Costo por modelo"] },
-  { ruta: "/superadmin/agente-conciliacion", titulo: "Agente de conciliación", visible: ["Movimientos conciliados", "20 motor · 6 IA aprobada · 4 manual"] },
   { ruta: "/superadmin/agente-whatsapp", titulo: "Agente de WhatsApp y voz", visible: ["Minutos de voz", "Tasa de escalamiento", "Desglose por vertical"] },
 ] as const;
 

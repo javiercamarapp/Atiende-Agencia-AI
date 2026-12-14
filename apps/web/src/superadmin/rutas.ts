@@ -21,7 +21,6 @@ import {
   Coins,
   Cpu,
   DollarSign,
-  FileSearch,
   KeyRound,
   LayoutGrid,
   LineChart,
@@ -32,7 +31,6 @@ import {
   Newspaper,
   Plug,
   Power,
-  Scale,
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
@@ -63,8 +61,6 @@ export const RESUMEN: RutaSuperadmin = { to: "/superadmin", label: "Resumen", ic
  */
 export const AGENTES: readonly RutaSuperadmin[] = [
   { to: "/superadmin/agentes", label: "Panel de agentes", icon: Bot },
-  { to: "/superadmin/agente-extractor", label: "Agente extractor", icon: FileSearch },
-  { to: "/superadmin/agente-conciliacion", label: "Agente de conciliación", icon: Scale },
   { to: "/superadmin/agente-whatsapp", label: "Agente de WhatsApp y voz", icon: MessageCircle },
   { to: "/superadmin/model-ops", label: "Model Ops", icon: Cpu },
 ];
@@ -139,6 +135,8 @@ export const RUTAS_SIN_MENU: readonly string[] = [PARTE_DIARIO, "/superadmin/not
 export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/resumen": "/superadmin",
   "/superadmin/copiloto": "/superadmin",
+  "/superadmin/agente-extractor": "/superadmin/agentes",
+  "/superadmin/agente-conciliacion": "/superadmin/agentes",
   // SA-L-21: las cuatro paginas de costos son pestanas de una sola (la pestana activa va en `?tab=`).
   "/superadmin/facturacion": "/superadmin/costos-facturacion?tab=facturacion",
   "/superadmin/costos-margen": "/superadmin/costos-facturacion?tab=costos",

@@ -8,7 +8,7 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { SuperAdminAgenteConciliacionPage, SuperAdminAgenteExtractorPage, SuperAdminAgenteWhatsappPage } from "../src/superadmin/pages/AgenteFicha.tsx";
+import { SuperAdminAgenteWhatsappPage } from "../src/superadmin/pages/AgenteFicha.tsx";
 import { SuperAdminModelOpsPage } from "../src/superadmin/pages/ModelOps.tsx";
 import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -34,16 +34,6 @@ const base = (ficha: string, nombre: string) => ({
   fallbacks: { valor: { total: 30, tasaPct: 2 } },
   costoPorModelo: { valor: [{ proveedor: "prov-a", modelo: "modelo-uno", llamadas: 60, fallbacks: 3, costoUsd: 2, tokensEntrada: 600, tokensSalida: 300 }] },
   serie7d: { valor: DIAS.map((dia, i) => ({ dia, llamadas: i, costoUsd: i / 10 })) },
-});
-const extractor = (): Record<string, unknown> => ({
-  ...base("extractor", "Agente extractor"),
-  documentosExtraidos: { valor: { documentos: 6, requisitos: 41, licitaciones: 3 } },
-  precision: { valor: null, codigo: "sin_verdad_de_terreno", razon: "Sin verdad de terreno todavía: no hay un conjunto etiquetado." },
-  notas: [],
-});
-const conciliacion = (): Record<string, unknown> => ({
-  ...base("conciliacion", "Agente de conciliación"),
-  movimientosConciliados: { valor: { total: 30, porMotor: 20, porLlmAprobado: 6, porManual: 4, sugerenciasPendientes: 2, sugerenciasTotal: 9 } },
 });
 const whatsapp = (): Record<string, unknown> => ({
   ...base("whatsapp", "Agente de WhatsApp y voz"),
@@ -120,113 +110,8 @@ const tarjeta = (etiqueta: string): HTMLElement => {
   if (!el) throw new Error(`sin tarjeta ${etiqueta}`);
   return el;
 };
-const extractorPage = () => <SuperAdminAgenteExtractorPage apiBaseUrl="https://api.test" token="tok" />;
-const conciliacionPage = () => <SuperAdminAgenteConciliacionPage apiBaseUrl="https://api.test" token="tok" />;
 const whatsappPage = () => <SuperAdminAgenteWhatsappPage apiBaseUrl="https://api.test" token="tok" />;
 const modelOpsPage = () => <SuperAdminModelOpsPage apiBaseUrl="https://api.test" token="tok" />;
-
-describe("ficha del agente extractor", () => {
-  it("pide GET /superadmin/agentes/extractor con el token, un solo h1 y las tres StatCards con su cifra", async () => {
-    stubApi(extractor());
-    rendered = await montar(extractorPage());
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("https://api.test/superadmin/agentes/extractor");
-    expect((init.headers as Record<string, string>).authorization).toBe("Bearer tok");
-    expect(init.method).toBeUndefined();
-    expect(rendered.container.querySelectorAll("h1")).toHaveLength(1);
-    expect(rendered.container.querySelector("h1")!.textContent).toBe("Agente extractor");
-    expect(rendered.container.querySelectorAll('[data-testid="stat-card-chip"]')).toHaveLength(3);
-    expect(tarjeta("Gastado").textContent).toContain("US$8.50");
-    expect(tarjeta("Llamadas").textContent).toContain("1,500");
-    expect(tarjeta("Llamadas").textContent).toContain("30 con fallback");
-    expect(tarjeta("Documentos extraídos").textContent).toContain("6");
-    expect(tarjeta("Documentos extraídos").textContent).toContain("41 requisitos · 3 licitaciones");
-  });
-
-  it("la precision no medida es un estado vacio honesto (sin cifra ni grafica inventada)", async () => {
-    stubApi(extractor());
-    rendered = await montar(extractorPage());
-    expect(texto()).toContain("Sin verdad de terreno todavía");
-    expect(texto()).not.toMatch(/precisi[oó]n[^.]*\d+\s?%/i);
-  });
-
-  it("tabla de costo por modelo con sus filas y barras de 7 dias", async () => {
-    stubApi(extractor());
-    rendered = await montar(extractorPage());
-    expect(texto()).toContain("modelo-uno");
-    expect(texto()).toContain("prov-a");
-    expect(texto()).toContain("US$2.00");
-    expect(texto()).toContain("Llamadas al modelo por día");
-  });
-
-  it("documentos extraidos null: '—' con su razon (no 0) y el resto de la ficha sigue", async () => {
-    const f = extractor();
-    f.documentosExtraidos = { valor: null, codigo: "fuente_no_migrada", razon: "No disponible aún: la migración de esta vertical no está aplicada en este despliegue." };
-    stubApi(f);
-    rendered = await montar(extractorPage());
-    const t = tarjeta("Documentos extraídos");
-    expect(t.textContent).toContain("—");
-    expect(t.textContent).toContain("la migración de esta vertical no está aplicada");
-    expect(tarjeta("Llamadas").textContent).toContain("1,500");
-  });
-
-  it("base sin migrar (disponible:false): aviso, todas las tarjetas '—' con razon y cero cifras inventadas", async () => {
-    const f = extractor();
-    Object.assign(f, {
-      disponible: false,
-      mensaje: "No disponible aún: falta aplicar la migración 0049_superadmin_fichas_agente en este despliegue.",
-      gastado: { valor: null, codigo: "sin_consola", razon: "No disponible aún: falta aplicar la migración 0042." },
-      llamadas: { valor: null, codigo: "sin_consola", razon: "No disponible aún: falta aplicar la migración 0042." },
-      costoPorModelo: { valor: null, codigo: "no_migrado", razon: "No disponible aún: 0049." },
-      serie7d: { valor: null, codigo: "no_migrado", razon: "No disponible aún: 0049." },
-      documentosExtraidos: { valor: null, codigo: "no_migrado", razon: "No disponible aún: 0049." },
-    });
-    stubApi(f);
-    rendered = await montar(extractorPage());
-    expect(texto()).toContain("Todavía no disponible en esta base");
-    expect(texto()).toContain("0049_superadmin_fichas_agente");
-    expect(tarjeta("Gastado").textContent).toContain("—");
-    expect(tarjeta("Gastado").textContent).not.toContain("US$");
-    expect(rendered.container.querySelectorAll("table").length).toBe(0);
-  });
-
-  it("si el endpoint cae: error con Reintentar y al reintentar vuelve a pedir y pinta la ficha", async () => {
-    stubApi("fallo");
-    rendered = await montar(extractorPage());
-    expect(texto()).toContain("No se pudo cargar");
-    const reintentar = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Reintentar"));
-    expect(reintentar).toBeTruthy();
-    stubApi(extractor());
-    await act(async () => {
-      click(reintentar!);
-      for (let i = 0; i < 8; i++) await flushMicrotasks();
-    });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(tarjeta("Gastado").textContent).toContain("US$8.50");
-  });
-});
-
-describe("ficha del agente de conciliacion", () => {
-  it("StatCards con gasto, llamadas y movimientos conciliados desglosados por origen", async () => {
-    stubApi(conciliacion());
-    rendered = await montar(conciliacionPage());
-    expect((fetchMock.mock.calls[0] as [string])[0]).toBe("https://api.test/superadmin/agentes/conciliacion");
-    expect(rendered.container.querySelector("h1")!.textContent).toBe("Agente de conciliación");
-    const t = tarjeta("Movimientos conciliados");
-    expect(t.textContent).toContain("30");
-    expect(t.textContent).toContain("20 motor · 6 IA aprobada · 4 manual · 2 sugerencias pendientes");
-  });
-
-  it("movimientos null por error: '—' con razon y el resto sigue", async () => {
-    const f = conciliacion();
-    f.movimientosConciliados = { valor: null, codigo: "error", razon: "No se pudo leer esta fuente; el resto de la ficha sigue disponible." };
-    stubApi(f);
-    rendered = await montar(conciliacionPage());
-    expect(tarjeta("Movimientos conciliados").textContent).toContain("No se pudo leer esta fuente");
-    expect(tarjeta("Llamadas").textContent).toContain("1,500");
-  });
-});
 
 describe("ficha del agente de WhatsApp y voz", () => {
   it("cuatro StatCards (gasto LLM+voz, llamadas, conversaciones, minutos de voz), escalamiento y desglose por vertical", async () => {

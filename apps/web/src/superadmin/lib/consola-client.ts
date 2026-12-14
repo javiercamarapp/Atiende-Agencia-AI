@@ -157,28 +157,12 @@ export interface GrupoAgente {
 // `nombre` se lee en cada render (getter): sigue al idioma activo.
 export const GRUPOS_AGENTE: readonly GrupoAgente[] = [
   {
-    clave: "extractor",
-    get nombre() {
-      return tr("superadmin.consola.agente.extractor");
-    },
-    ruta: "/superadmin/agente-extractor",
-    incluye: (r) => r === "licitaciones:requirement_extractor",
-  },
-  {
-    clave: "conciliacion",
-    get nombre() {
-      return tr("superadmin.consola.agente.conciliacion");
-    },
-    ruta: "/superadmin/agente-conciliacion",
-    incluye: (r) => r === "despachos:conciliacion_llm_agent",
-  },
-  {
     clave: "whatsapp",
     get nombre() {
       return tr("superadmin.consola.agente.whatsapp");
     },
     ruta: "/superadmin/agente-whatsapp",
-    incluye: (r) => r.endsWith(":whatsapp_agent") || r.endsWith(":whatsapp_agent_escalated") || r === "rentas:mensajeria_agent",
+    incluye: (r) => r.endsWith(":whatsapp_agent") || r.endsWith(":whatsapp_agent_escalated"),
   },
 ];
 

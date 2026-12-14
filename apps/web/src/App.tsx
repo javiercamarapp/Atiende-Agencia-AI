@@ -72,8 +72,6 @@ const SuperAdminPrivacidadPage = cargaPerezosa(() => import("./superadmin/pages/
 const SuperAdminSupresionPage = cargaPerezosa(() => import("./superadmin/pages/Supresion.tsx"), "SuperAdminSupresionPage");
 const SuperAdminWhatsappMetaPage = cargaPerezosa(() => import("./superadmin/pages/WhatsappMeta.tsx"), "SuperAdminWhatsappMetaPage");
 const SuperAdminAgentesPage = cargaPerezosa(() => import("./superadmin/pages/Agentes.tsx"), "SuperAdminAgentesPage");
-const SuperAdminAgenteConciliacionPage = cargaPerezosa(() => import("./superadmin/pages/AgenteFicha.tsx"), "SuperAdminAgenteConciliacionPage");
-const SuperAdminAgenteExtractorPage = cargaPerezosa(() => import("./superadmin/pages/AgenteFicha.tsx"), "SuperAdminAgenteExtractorPage");
 const SuperAdminAgenteWhatsappPage = cargaPerezosa(() => import("./superadmin/pages/AgenteFicha.tsx"), "SuperAdminAgenteWhatsappPage");
 const SuperAdminModelOpsPage = cargaPerezosa(() => import("./superadmin/pages/ModelOps.tsx"), "SuperAdminModelOpsPage");
 const PrivacidadOrganizacionPage = cargaPerezosa(() => import("./pages/PrivacidadOrganizacion.tsx"), "PrivacidadOrganizacionPage");
@@ -386,16 +384,6 @@ function SuperAdminAgentesRoute() {
   return <SuperAdminAgentesPage {...ctx} />;
 }
 
-function SuperAdminAgenteExtractorRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminAgenteExtractorPage {...ctx} />;
-}
-
-function SuperAdminAgenteConciliacionRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminAgenteConciliacionPage {...ctx} />;
-}
-
 function SuperAdminAgenteWhatsappRoute() {
   const ctx = useSuperAdminCtx();
   return <SuperAdminAgenteWhatsappPage {...ctx} />;
@@ -551,8 +539,6 @@ export function App() {
           <Route path="/superadmin/privacidad" element={<SuperAdminPrivacidadRoute />} />
           <Route path="/superadmin/supresion" element={<SuperAdminSupresionRoute />} />
           <Route path="/superadmin/agentes" element={<SuperAdminAgentesRoute />} />
-          <Route path="/superadmin/agente-extractor" element={<SuperAdminAgenteExtractorRoute />} />
-          <Route path="/superadmin/agente-conciliacion" element={<SuperAdminAgenteConciliacionRoute />} />
           <Route path="/superadmin/agente-whatsapp" element={<SuperAdminAgenteWhatsappRoute />} />
           <Route path="/superadmin/model-ops" element={<SuperAdminModelOpsRoute />} />
           <Route path="/superadmin/ejecutivo" element={<SuperAdminEjecutivoRoute />} />
