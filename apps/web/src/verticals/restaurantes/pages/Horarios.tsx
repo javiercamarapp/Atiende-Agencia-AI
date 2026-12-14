@@ -92,7 +92,7 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
                       aria-current={esHoy ? "date" : undefined}
                       className={`flex min-h-24 flex-col gap-1 rounded-2xl border bg-card p-3 shadow-card ${esHoy ? "border-action" : "border-border"}`}
                     >
-                      <span className="flex items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      <span className="flex min-h-5 items-center justify-between text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                         {NOMBRES_DIAS[dia]}
                         {esHoy ? <span className="rounded-full bg-soft px-2 py-0.5 text-primary-ink normal-case tracking-normal">{t("restaurantes.enVivo.horarios.hoy")}</span> : null}
                       </span>
