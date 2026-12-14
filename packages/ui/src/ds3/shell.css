@@ -413,6 +413,8 @@ html[data-diseno="ds3"] .ds3-alcance-filtros.ds3-alcance-filtros { height: 32px;
 /* La raiz ds3 mide 13 px: las alturas en rem de Tailwind encogen, asi que los controles de la barra fijan su alto en px. */
 html[data-diseno="ds3"] .ds3-alcance-filtros.ds3-alcance-filtros { padding: 0 10px; font-size: 13px; }
 html[data-diseno="ds3"] .ds3-alcance-chip.ds3-alcance-chip { height: 28px; font-size: 12px; }
+/* Ambito restaurantes: el chip mide --control-chip (28; 44 con dedo, area de toque). */
+html[data-diseno="ds3"][data-ambito="restaurantes"] .ds3-alcance-chip.ds3-alcance-chip { height: var(--control-chip); }
 html[data-diseno="ds3"] .ds3-alcance-chip button { width: 24px; height: 24px; }
 
 /* ---- 4. Superposiciones: Drawer (420/480/640), Modal (440/560), Popover (340) -------------------------------------

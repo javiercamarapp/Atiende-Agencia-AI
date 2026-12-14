@@ -105,6 +105,21 @@ describe("paleta del repo suelto (valores del original, token a token)", () => {
     expect(AMBITO_CLARO["--scrim"]).toBe("hsl(0 0% 0% / 0.8)");
   });
 
+  it("compactacion de sistema-visual §a.3: pestaña 32 y chip 28 en el ambito, 44 con dedo; boton y campo conservan 36/40/48", () => {
+    expect(AMBITO_CLARO["--control-pestana"]).toBe("2rem");
+    expect(AMBITO_CLARO["--control-chip"]).toBe("1.75rem");
+    expect([AMBITO_CLARO["--control-sm"], AMBITO_CLARO["--control-md"], AMBITO_CLARO["--control-lg"]]).toEqual(["2.25rem", "2.5rem", "3rem"]);
+    // Tactil: un bloque propio bajo (pointer: coarse) / <768 que sube pestaña y chip a 44 px, y nada mas.
+    const tactil = /@media \(pointer: coarse\), \(max-width: 767\.98px\) \{\s*html\[data-ambito="restaurantes"\] body \{([^}]*)\}/.exec(css);
+    expect(tactil, "bloque tactil del ambito").not.toBeNull();
+    const decl = Object.fromEntries([...tactil![1]!.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)].map((m) => [m[1], m[2]!.trim()]));
+    expect(decl).toEqual({ "--control-pestana": "44px", "--control-chip": "44px" });
+    // La pestaña del ambito usa el token (fuera del sidebar), y el chip de alcance tambien.
+    expect(css).toMatch(/html\[data-diseno="ds3"\]\[data-ambito="restaurantes"\] \.ds3-tabs-list\.ds3-tabs-list:not\(\.flex-wrap\):where\(:not\(\[data-ambito-base\] \*\)\) \{ height: var\(--control-pestana\); \}/);
+    const shell = readFileSync(join(src, "ds3/shell.css"), "utf8");
+    expect(shell).toContain('html[data-diseno="ds3"][data-ambito="restaurantes"] .ds3-alcance-chip.ds3-alcance-chip { height: var(--control-chip); }');
+  });
+
   it("el azul solido (terracotta del original) es el mismo azul de marca en claro y oscuro", () => {
     expect(claro["--solido"]).toBe("224 76% 48%");
     expect(oscuro["--solido"]).toBe("224 76% 48%");

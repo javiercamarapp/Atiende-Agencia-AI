@@ -14,6 +14,7 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { AlertTriangle, Building2, Calendar, ChevronLeft, ChevronRight, Copy, ExternalLink, History, Link2, RefreshCw, ScaleIcon, TrendingDown, Webhook } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, Input, Label, NativeSelect, PageContainer, StatCard, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger, formatMoney, statusTone } from "@atiende/ui";
+import { NOMBRE_VERTICAL } from "../lib/organizaciones.ts";
 import { BILLING_ESTADO_TONES } from "../lib/status-tones.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
@@ -120,14 +121,6 @@ function badgeResultadoBitacora(result: ResultadoBitacora) {
   return <StatusBadge tone={tone}>{NOMBRE_RESULTADO_BITACORA[result]}</StatusBadge>;
 }
 
-const NOMBRE_VERTICAL: Record<string, string> = {
-  hoteles: "Hoteles",
-  restaurantes: "Restaurantes",
-  citas: "Citas",
-  licitaciones: "Licitaciones",
-  despachos: "Despachos",
-  rentas: "Rentas vacacionales",
-};
 
 const NOMBRE_ESTADO: Record<EstadoBilling, string> = {
   sin_suscripcion: "Sin suscripción",

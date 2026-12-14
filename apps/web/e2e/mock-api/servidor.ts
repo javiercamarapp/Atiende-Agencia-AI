@@ -143,8 +143,8 @@ export function iniciarServidor(opciones: OpcionesServidor): Promise<ServidorSim
     res.end(texto);
   }
 
-  function enviarCrudo(res: ServerResponse, status: number, tipo: string, texto: string, origen: string | undefined): void {
-    res.writeHead(status, { "content-type": tipo, "cache-control": "no-store", ...cabecerasCors(origen) });
+  function enviarCrudo(res: ServerResponse, status: number, tipo: string, texto: string | Uint8Array, origen: string | undefined, disposicion?: string): void {
+    res.writeHead(status, { "content-type": tipo, "cache-control": "no-store", ...(disposicion ? { "content-disposition": disposicion } : {}), ...cabecerasCors(origen) });
     res.end(texto);
   }
 
@@ -263,7 +263,7 @@ export function iniciarServidor(opciones: OpcionesServidor): Promise<ServidorSim
         const salida = await c.ruta.manejador({ metodo, ruta, query: url.searchParams, cuerpo, params, persona, cabeceras: req.headers, estado: estadoDe(e), estadoDeEscenario: (id) => estadoDe(escenario(id)) });
         if (esRespuestaMarcada(salida)) {
           registrar(salida.status, {});
-          if (salida.crudo) return enviarCrudo(res, salida.status, salida.crudo.tipo, salida.crudo.texto, origen);
+          if (salida.crudo) return enviarCrudo(res, salida.status, salida.crudo.tipo, salida.crudo.texto, origen, salida.crudo.disposicion);
           return enviar(res, salida.status, salida.cuerpo, origen);
         }
         registrar(200, {});

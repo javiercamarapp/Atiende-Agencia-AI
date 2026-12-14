@@ -63,12 +63,12 @@ export interface ReporteRoutesConfig {
   readonly resolve: (c: Context<CoreAuthHonoEnv>, db: TenantDbSession) => Promise<ReporteResolved | undefined>;
 }
 
-function sinCache(c: Context<CoreAuthHonoEnv>): void {
+export function sinCache(c: Context<CoreAuthHonoEnv>): void {
   c.header("cache-control", "no-store");
   c.header("x-content-type-options", "nosniff");
 }
 
-async function nombreOrganizacion(db: TenantDbSession, organizationId: string): Promise<string> {
+export async function nombreOrganizacion(db: TenantDbSession, organizationId: string): Promise<string> {
   return runWithSavepointFallback<string>({
     session: db,
     primary: async () => {
@@ -84,101 +84,155 @@ function nombreArchivo(vertical: string, ahora: Date): string {
   return `reporte-${vertical}-${ahora.toISOString().slice(0, 10)}.pdf`;
 }
 
-export function mountReporteRoutes(app: Hono<CoreAuthHonoEnv>, deps: AppDeps, cfg: ReporteRoutesConfig): void {
-  app.post(`${cfg.base}/conversaciones/:conversationId/reporte`, async (c) => {
-    assertVerticalRole(c, cfg.roles);
-    const id = c.req.param("conversationId") ?? "";
-    // Un id mal formado jamas llega a la base y es indistinguible de uno inexistente.
-    if (!UUID_RE.test(id)) throw Errors.notFound("Conversación no encontrada.");
-    const seqRaw = c.req.query("seq") ?? "";
-    const seq = /^\d{1,3}$/.test(seqRaw) ? Number(seqRaw) : NaN;
-    if (!Number.isInteger(seq) || seq < 1 || seq > 100) throw Errors.validation("seq: se esperaba la posición del mensaje (1 a 100).");
+/** Limites de uso de una descarga (por usuario y por organizacion, fail-closed) y los textos de sus errores. */
+export interface DescargaConfig {
+  /** Prefijo de las claves del limitador (`datachat:reporte`, `datachat:excel`). */
+  readonly clave: string;
+  readonly usuario: { readonly limit: number; readonly windowMs: number };
+  readonly organizacion: { readonly limit: number; readonly windowMs: number };
+  readonly textos: { readonly limite: string; readonly noActivado: string; readonly noDisponible: string; readonly sinCifras: string };
+  /** Etiqueta del log de errores (`data_chat_reporte_error`, `data_chat_excel_error`). */
+  readonly eventoError: string;
+}
 
-    const dataChat = deps.dataChat;
-    if (!dataChat) throw Errors.serviceUnavailable("Los reportes todavía no están activados para tu cuenta.");
-    const organizationId = c.get("organizationId");
-    const userId = c.get("userId");
-    const db = c.get("db");
+/** Lo que una descarga recibe ya validado: las tablas RE-CONSULTADAS con el alcance actual (nunca las cifras del texto del chat). */
+export interface FuenteEjecutada {
+  readonly tablas: Awaited<ReturnType<typeof ejecutarHerramientasReporte>>["tablas"];
+  readonly omitidas: Awaited<ReturnType<typeof ejecutarHerramientasReporte>>["omitidas"];
+  readonly resolved: ReporteResolved;
+  readonly organizationId: string;
+  readonly db: TenantDbSession;
+  readonly signal: AbortSignal;
+  readonly onError: (where: string, err: unknown) => void;
+}
 
-    // Limite de uso (por usuario y por organizacion), fail-closed: un reporte re-consulta datos y puede gastar IA.
-    let permitido = false;
-    try {
-      const u = await dataChat.rateLimiter.allow(`datachat:reporte:u:${organizationId}:${userId}`, USER_LIMIT.limit, USER_LIMIT.windowMs);
-      permitido = u && (await dataChat.rateLimiter.allow(`datachat:reporte:o:${organizationId}`, ORG_LIMIT.limit, ORG_LIMIT.windowMs));
-    } catch {
-      permitido = false;
+const DESCARGA_PDF: DescargaConfig = {
+  clave: "datachat:reporte",
+  usuario: USER_LIMIT,
+  organizacion: ORG_LIMIT,
+  textos: {
+    limite: "Has pedido muchos reportes en poco tiempo. Espera unos minutos e inténtalo de nuevo.",
+    noActivado: "Los reportes todavía no están activados para tu cuenta.",
+    noDisponible: "Los reportes todavía no están disponibles para tu cuenta.",
+    sinCifras: "Esta respuesta no tiene cifras para armar un reporte.",
+  },
+  eventoError: "data_chat_reporte_error",
+};
+
+/**
+ * Cadena comun de las descargas de un mensaje guardado (PDF y Excel): rol de la vertical, id y `seq` validos, limite de uso
+ * fail-closed, conversacion PROPIA (404 indistinguible), RE-EJECUCION de las herramientas del mensaje con el alcance ACTUAL
+ * (cada consulta en SAVEPOINT) y bitacora de cada consulta (sin resultados). 422 `report_no_data` si no queda ninguna tabla.
+ */
+export async function conTablasDelMensaje(
+  c: Context<CoreAuthHonoEnv>,
+  deps: AppDeps,
+  cfg: ReporteRoutesConfig,
+  descarga: DescargaConfig,
+  trabajo: (fuente: FuenteEjecutada) => Promise<Response>,
+): Promise<Response> {
+  assertVerticalRole(c, cfg.roles);
+  const id = c.req.param("conversationId") ?? "";
+  // Un id mal formado jamas llega a la base y es indistinguible de uno inexistente.
+  if (!UUID_RE.test(id)) throw Errors.notFound("Conversación no encontrada.");
+  const seqRaw = c.req.query("seq") ?? "";
+  const seq = /^\d{1,3}$/.test(seqRaw) ? Number(seqRaw) : NaN;
+  if (!Number.isInteger(seq) || seq < 1 || seq > 100) throw Errors.validation("seq: se esperaba la posición del mensaje (1 a 100).");
+
+  const dataChat = deps.dataChat;
+  if (!dataChat) throw Errors.serviceUnavailable(descarga.textos.noActivado);
+  const organizationId = c.get("organizationId");
+  const userId = c.get("userId");
+  const db = c.get("db");
+
+  // Limite de uso (por usuario y por organizacion), fail-closed: cada descarga re-consulta datos (y el PDF puede gastar IA).
+  let permitido = false;
+  try {
+    const u = await dataChat.rateLimiter.allow(`${descarga.clave}:u:${organizationId}:${userId}`, descarga.usuario.limit, descarga.usuario.windowMs);
+    permitido = u && (await dataChat.rateLimiter.allow(`${descarga.clave}:o:${organizationId}`, descarga.organizacion.limit, descarga.organizacion.windowMs));
+  } catch {
+    permitido = false;
+  }
+  if (!permitido) throw Errors.tooManyRequests(descarga.textos.limite);
+
+  const convScope: ConversacionScope = { organizationId, userId, vertical: cfg.vertical };
+  const repo = conversacionesRepo(deps, db);
+  if (!repo.cargarFuenteReporte) throw Errors.serviceUnavailable(descarga.textos.noDisponible);
+  const fuente = await repo.cargarFuenteReporte(convScope, id.toLowerCase(), seq);
+  if (!fuente) throw Errors.notFound("Conversación no encontrada.");
+  if (fuente.toolCalls.length === 0) throw new ApiError(422, "report_no_data", descarga.textos.sinCifras);
+
+  const resolved = await cfg.resolve(c, db);
+  if (!resolved) throw Errors.serviceUnavailable(descarga.textos.noDisponible);
+
+  const abort = new AbortController();
+  const raw = c.req.raw.signal;
+  const onAbort = (): void => abort.abort();
+  if (raw.aborted) abort.abort();
+  else raw.addEventListener("abort", onAbort, { once: true });
+
+  try {
+    const onError = (where: string, err: unknown): void =>
+      console.error(JSON.stringify({ level: "error", event: descarga.eventoError, vertical: cfg.vertical, where, message: err instanceof Error ? err.message.slice(0, 200) : "error" }));
+
+    // Codigo: tablas deterministas con el alcance ACTUAL. Cada consulta aislada con SAVEPOINT (transaccion unica).
+    const inicio = Date.now();
+    const { tablas, omitidas } = await ejecutarHerramientasReporte({
+      catalog: resolved.catalog,
+      scope: resolved.scope,
+      calls: fuente.toolCalls,
+      now: new Date(),
+      signal: abort.signal,
+      onError,
+      aislar: <T>(trabajo: () => Promise<T>) =>
+        runWithSavepointFallback<T>({
+          session: db,
+          primary: trabajo,
+          isRecoverable: () => false,
+          fallback: async (err) => {
+            throw err;
+          },
+        }),
+    });
+
+    // Bitacora de las consultas (sin resultados): quien, que herramienta, con que parametros, cuantas filas.
+    const durationMs = Date.now() - inicio;
+    for (const call of fuente.toolCalls) {
+      const tabla = tablas.find((t) => t.tool === call.tool);
+      const entry: DataChatAuditEntry = {
+        organizationId,
+        userId,
+        vertical: cfg.vertical,
+        tool: call.tool,
+        params: call.args,
+        outcome: tabla ? "ok" : "unavailable",
+        rowCount: tabla?.rows.length ?? 0,
+        durationMs,
+      };
+      try {
+        await dataChat.audit(db).record(entry);
+      } catch (err) {
+        onError("audit", err);
+      }
     }
-    if (!permitido) throw Errors.tooManyRequests("Has pedido muchos reportes en poco tiempo. Espera unos minutos e inténtalo de nuevo.");
 
-    const convScope: ConversacionScope = { organizationId, userId, vertical: cfg.vertical };
-    const repo = conversacionesRepo(deps, db);
-    if (!repo.cargarFuenteReporte) throw Errors.serviceUnavailable("Los reportes todavía no están disponibles para tu cuenta.");
-    const fuente = await repo.cargarFuenteReporte(convScope, id.toLowerCase(), seq);
-    if (!fuente) throw Errors.notFound("Conversación no encontrada.");
-    if (fuente.toolCalls.length === 0) throw new ApiError(422, "report_no_data", "Esta respuesta no tiene cifras para armar un reporte.");
+    if (tablas.length === 0) {
+      throw new ApiError(422, "report_no_data", omitidas[0]?.motivo ?? "No hay cifras para armar el reporte con tu alcance actual.");
+    }
+    return await trabajo({ tablas, omitidas, resolved, organizationId, db, signal: abort.signal, onError });
+  } finally {
+    raw.removeEventListener("abort", onAbort);
+  }
+}
 
-    const resolved = await cfg.resolve(c, db);
-    if (!resolved) throw Errors.serviceUnavailable("Los reportes todavía no están disponibles para tu cuenta.");
-
-    const abort = new AbortController();
-    const raw = c.req.raw.signal;
-    const onAbort = (): void => abort.abort();
-    if (raw.aborted) abort.abort();
-    else raw.addEventListener("abort", onAbort, { once: true });
-
-    try {
+export function mountReporteRoutes(app: Hono<CoreAuthHonoEnv>, deps: AppDeps, cfg: ReporteRoutesConfig): void {
+  app.post(`${cfg.base}/conversaciones/:conversationId/reporte`, (c) =>
+    conTablasDelMensaje(c, deps, cfg, DESCARGA_PDF, async ({ tablas, omitidas, resolved, organizationId, db, signal, onError }) => {
       const organizacion = await nombreOrganizacion(db, organizationId);
-      const onError = (where: string, err: unknown): void =>
-        console.error(JSON.stringify({ level: "error", event: "data_chat_reporte_error", vertical: cfg.vertical, where, message: err instanceof Error ? err.message.slice(0, 200) : "error" }));
-
-      // 1) Codigo: tablas deterministas con el alcance ACTUAL. Cada consulta aislada con SAVEPOINT (transaccion unica).
-      const inicio = Date.now();
-      const { tablas, omitidas } = await ejecutarHerramientasReporte({
-        catalog: resolved.catalog,
-        scope: resolved.scope,
-        calls: fuente.toolCalls,
-        now: new Date(),
-        signal: abort.signal,
-        onError,
-        aislar: <T>(trabajo: () => Promise<T>) =>
-          runWithSavepointFallback<T>({
-            session: db,
-            primary: trabajo,
-            isRecoverable: () => false,
-            fallback: async (err) => {
-              throw err;
-            },
-          }),
-      });
-
-      // Bitacora de las consultas (sin resultados): quien, que herramienta, con que parametros, cuantas filas.
-      const durationMs = Date.now() - inicio;
-      for (const call of fuente.toolCalls) {
-        const tabla = tablas.find((t) => t.tool === call.tool);
-        const entry: DataChatAuditEntry = {
-          organizationId,
-          userId,
-          vertical: cfg.vertical,
-          tool: call.tool,
-          params: call.args,
-          outcome: tabla ? "ok" : "unavailable",
-          rowCount: tabla?.rows.length ?? 0,
-          durationMs,
-        };
-        try {
-          await dataChat.audit(db).record(entry);
-        } catch (err) {
-          onError("audit", err);
-        }
-      }
-
-      if (tablas.length === 0) {
-        throw new ApiError(422, "report_no_data", omitidas[0]?.motivo ?? "No hay cifras para armar el reporte con tu alcance actual.");
-      }
 
       // 2-4) Analista + redactor + guardia numerica (o solo datos).
       const financiero = esReporteFinanciero(cfg.vertical, tablas);
-      const completion = dataChat.completion;
+      const completion = deps.dataChat?.completion;
       const contenido = await generarContenidoReporte({
         tablas,
         omitidas,
@@ -189,7 +243,7 @@ export function mountReporteRoutes(app: Hono<CoreAuthHonoEnv>, deps: AppDeps, cf
               redaccion: completion(organizationId, financiero ? REPORTE_REDACCION_FINANCIERO_ROLE : REPORTE_REDACCION_GENERAL_ROLE),
             }
           : {}),
-        signal: abort.signal,
+        signal,
         onError,
       });
 
@@ -215,8 +269,6 @@ export function mountReporteRoutes(app: Hono<CoreAuthHonoEnv>, deps: AppDeps, cf
       c.header("content-disposition", `attachment; filename="${nombreArchivo(cfg.vertical, generadoEn)}"`);
       c.header("x-reporte-narrativa", contenido.narrativa ? "ok" : "no_disponible");
       return c.body(bytes as unknown as ArrayBuffer);
-    } finally {
-      raw.removeEventListener("abort", onAbort);
-    }
-  });
+    }),
+  );
 }

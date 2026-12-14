@@ -16,7 +16,8 @@ import type { AppDeps } from "../../../deps.ts";
 import { resolveEffectivePropertyIds } from "./admin-scope.ts";
 import { parseDataChatRequest } from "../../../data-chat/body.ts";
 import { beginTurnPersistence, mountConversacionesRoutes } from "../../../data-chat/conversaciones.ts";
-import { mountReporteRoutes } from "../../../data-chat/reporte-routes.ts";
+import { mountReporteRoutes, type ReporteRoutesConfig } from "../../../data-chat/reporte-routes.ts";
+import { mountExcelRoutes } from "../../../data-chat/excel-routes.ts";
 import { mountAdjuntosRoutes } from "../../../data-chat/adjuntos-routes.ts";
 import { buildDataChatEstado } from "../../../data-chat/estado.ts";
 import { DATA_CHAT_NOT_ACTIVATED, respondDataChat, respondDataChatStatic } from "../../../data-chat/ndjson.ts";
@@ -106,8 +107,8 @@ export function restaurantesAdminDataChatRoutes(deps: AppDeps): Hono<CoreAuthHon
   mountPinsRoutes(app, deps, { base, vertical: "restaurantes", roles: MANAGER_ROLES, turnContext });
   // Adjuntar archivo (CSV / Excel / PDF): analisis determinista en el servidor, sin guardar el archivo.
   mountAdjuntosRoutes(app, deps, { base, vertical: "restaurantes", roles: MANAGER_ROLES, role: RESTAURANTES_DATA_CHAT_ROLE });
-  // CHAT-14: reporte PDF de un mensaje guardado, con el mismo alcance que el chat.
-  mountReporteRoutes(app, deps, {
+  // CHAT-14: reporte PDF de un mensaje guardado, con el mismo alcance que el chat; y su Excel (solo tablas, sin IA), con la misma cadena.
+  const descargas: ReporteRoutesConfig = {
     base,
     vertical: "restaurantes",
     roles: MANAGER_ROLES,
@@ -122,6 +123,8 @@ export function restaurantesAdminDataChatRoutes(deps: AppDeps): Hono<CoreAuthHon
         scope: { organizationId, userId: c.get("userId"), vertical: "restaurantes", verticalRole: c.get("verticalRole") ?? "", allowedPropertyIds, timezone: zona.zonaHoraria ?? DEFAULT_DATA_CHAT_TIMEZONE },
       };
     },
-  });
+  };
+  mountReporteRoutes(app, deps, descargas);
+  mountExcelRoutes(app, deps, descargas);
   return app;
 }

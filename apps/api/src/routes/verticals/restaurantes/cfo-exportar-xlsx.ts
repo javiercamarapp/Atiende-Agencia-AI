@@ -70,7 +70,7 @@ function xmlValido(cp: number): boolean {
   return cp === 0x9 || cp === 0xa || cp === 0xd || (cp >= 0x20 && cp <= 0xd7ff) || (cp >= 0xe000 && cp <= 0xfffd) || cp >= 0x10000;
 }
 
-function escXml(s: string): string {
+export function escXml(s: string): string {
   let limpio = "";
   for (const ch of s) if (xmlValido(ch.codePointAt(0)!)) limpio += ch;
   return limpio.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
@@ -81,7 +81,7 @@ export function textoSeguro(t: string): string {
   return /^[\t\r\n]|^[\s\u00a0]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(t) ? `'${t}` : t;
 }
 
-function nombreColumna(idx: number): string {
+export function nombreColumna(idx: number): string {
   let n = idx;
   let s = "";
   do {

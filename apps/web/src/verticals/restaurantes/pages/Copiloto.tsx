@@ -10,6 +10,7 @@ import { consultarEstadoCopiloto, crearTransporteCopiloto } from "../../../lib/c
 import type { CopilotoTransporteConfig } from "../../../lib/copiloto/transporte.ts";
 import { CopilotoPage } from "../../../pages/CopilotoPage.tsx";
 import { restaurantesAuthContext } from "../dashboard-client.ts";
+import { accionesCopilotoRestaurantes } from "../lib/copiloto-acciones.ts";
 import { puedeEn } from "../lib/permisos.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
@@ -28,7 +29,12 @@ export function RestaurantesCopilotoPage({ apiBaseUrl, token, propertyId, orgSlu
       conAuth: (hacer) => withAuthRefresh(fetchImpl, apiBaseUrlFromRequestUrl(baseUrl), restaurantesAuthContext(), token, hacer),
     };
   }, [apiBaseUrl, propertyId, token]);
-  const transporte = useMemo(() => crearTransporteCopiloto(cfg), [cfg]);
+  // Quien puede editar promociones ve, bajo la tabla de promociones, «Pausar / Reactivar» (confirmacion + PATCH real con bitacora).
+  const puedeEditarPromos = puedeEn(role, "promociones.editar");
+  const transporte = useMemo(() => {
+    const base = crearTransporteCopiloto(cfg);
+    return puedeEditarPromos ? { ...base, accionesDeBloque: accionesCopilotoRestaurantes({ fetchImpl: cfg.fetchImpl, apiBaseUrl, token, propertyId }) } : base;
+  }, [cfg, puedeEditarPromos, apiBaseUrl, token, propertyId]);
 
   return (
     <CopilotoPage

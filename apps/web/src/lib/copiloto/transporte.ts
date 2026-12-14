@@ -49,7 +49,7 @@ export interface CopilotoTransporteConfig {
   readonly token: string;
   /** Envoltorio de refresh de sesion de la vertical (`withAuthRefresh`): reintenta UNA vez ante un 401. Por defecto, sin refresh. */
   readonly conAuth?: (hacer: (token: string) => Promise<Response>) => Promise<Response>;
-  /** Entrega el PDF al usuario (por defecto, descarga del navegador). Inyectable: las pruebas nunca tocan el DOM. */
+  /** Entrega el PDF o el Excel al usuario (por defecto, descarga del navegador). Inyectable: las pruebas nunca tocan el DOM. */
   readonly guardarArchivo?: (blob: Blob, nombre: string) => void;
   /** `false` = esta ruta de chat NO tiene `/pins`: el transporte no ofrece "Fijar" (el boton no se pinta; nunca un boton que responde 404). Por defecto, `true`. */
   readonly fijados?: boolean;
@@ -72,6 +72,22 @@ function descargarEnNavegador(blob: Blob, nombre: string): void {
   enlace.click();
   enlace.remove();
   setTimeout(() => URL.revokeObjectURL(url), 0);
+}
+
+/** Nombre del Excel que sugiere el servidor, solo si es un `.xlsx` simple y seguro. */
+export function nombreArchivoXlsx(res: Pick<Response, "headers">): string {
+  const m = /filename="([A-Za-z0-9._-]{1,80}\.xlsx)"/.exec(res.headers.get("content-disposition") ?? "");
+  return m?.[1] ?? "copiloto.xlsx";
+}
+
+/** Mensaje legible de un fallo al pedir el Excel (mismos codigos que el reporte PDF; nunca se muestra un 500 crudo). */
+function errorExcel(res: Pick<Response, "status">): Error {
+  if (res.status === 403) return new Error(tr("errSinAcceso"));
+  if (res.status === 404) return new Error(tr("errConversacionNoExiste"));
+  if (res.status === 429) return new Error(tr("errExcelMuchos"));
+  if (res.status === 422) return new Error(tr("errExcelSinTabla"));
+  if (res.status === 503) return new Error(tr("errExcelNoDisponible"));
+  return new Error(tr("errExcel"));
 }
 
 /** Mensaje legible de un fallo al pedir el reporte (el servidor manda `{ code, message }`; nunca se muestra un 500 crudo). */
@@ -419,6 +435,14 @@ function crearTransporteCompleto(cfg: CopilotoTransporteConfig): CopilotoTranspo
       if (!(res.headers.get("content-type") ?? "").includes("application/pdf")) throw new Error(tr("errNoEsPdf"));
       const blob = await res.blob();
       (cfg.guardarArchivo ?? descargarEnNavegador)(blob, nombreArchivoPdf(res));
+    },
+
+    async descargarExcel(id, seq) {
+      const res = await llamar((t) => cfg.fetchImpl(`${idUrl(id)}/excel?seq=${encodeURIComponent(String(seq))}`, { method: "POST", headers: cabecera(t) }));
+      if (!res.ok) throw errorExcel(res);
+      if (!(res.headers.get("content-type") ?? "").includes("spreadsheetml")) throw new Error(tr("errNoEsExcel"));
+      const blob = await res.blob();
+      (cfg.guardarArchivo ?? descargarEnNavegador)(blob, nombreArchivoXlsx(res));
     },
 
     async borrar(id) {

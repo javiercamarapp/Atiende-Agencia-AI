@@ -28,6 +28,7 @@ const NO_DISPONIBLE = "La gestión de organizaciones todavía no está disponibl
 const NO_DISPONIBLE_DOBLE_CONTROL = "El doble control todavía no está disponible en este despliegue (falta aplicar la migración 0038_superadmin_gestion_organizaciones).";
 const MUTACION_RATE_LIMIT = { max: 30, windowMs: 5 * 60_000 } as const;
 const TIPOS = new Set<OrgActionTipo>(["alta", "suspender", "reactivar", "cambiar_plan"]);
+const VERTICAL_ALTA = "restaurantes";
 
 function serialize(a: OrgAdminActionRow, callerId: string) {
   return {
@@ -89,6 +90,9 @@ export function superadminOrganizacionesRoutes(deps: AppDeps): Hono<CoreAuthHono
     const organizationId = typeof raw.organizationId === "string" && raw.organizationId.trim().length > 0 ? raw.organizationId.trim() : null;
     if (tipo !== "alta" && organizationId === null) throw Errors.validation("organizationId requerido para este tipo de acción.");
     const payload = raw.payload !== null && typeof raw.payload === "object" && !Array.isArray(raw.payload) ? (raw.payload as Record<string, unknown>) : {};
+    // Atiende es solo restaurantes: un alta de cualquier otra vertical se rechaza aqui, antes de registrar la solicitud (la funcion SQL
+    // de la 0038 todavia acepta las verticales retiradas; esta ruta es la unica que la llama).
+    if (tipo === "alta" && payload.vertical !== VERTICAL_ALTA) throw Errors.validation("alta: la vertical debe ser restaurantes.");
     const motivo = typeof raw.motivo === "string" ? raw.motivo : "";
     if (motivo.trim().length < 20) throw Errors.validation("motivo obligatorio (mínimo 20 caracteres).");
 

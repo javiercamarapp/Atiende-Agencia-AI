@@ -9,7 +9,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 const ORGS = [
   { id: "o1", vertical: "restaurantes", name: "Los Taquitos de PM", slug: "taquitos", status: "active" },
-  { id: "o2", vertical: "citas", name: "Clinica Sur", slug: "clinica-sur", status: "suspended" },
+  { id: "o2", vertical: "restaurantes", name: "Cocina Sur", slug: "cocina-sur", status: "suspended" },
 ];
 
 async function esperar(): Promise<void> {
@@ -93,12 +93,32 @@ describe("SuperAdminGestionOrganizacionesPage", () => {
     rendered = render();
     await esperar();
     click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Alta de organización"))!);
-    changeValue(document.body.querySelector("#org-nombre") as HTMLInputElement, "Clinica Nueva");
+    changeValue(document.body.querySelector("#org-nombre") as HTMLInputElement, "Cocina Nueva");
     changeValue(document.body.querySelector("#org-slug") as HTMLInputElement, "Slug Malo!");
     changeValue(document.body.querySelector("#org-motivo") as HTMLTextAreaElement, "Cliente nuevo cerrado por ventas, se da de alta su organizacion.");
     await submitForm(document.body.querySelector("#form-solicitud-org") as HTMLFormElement);
     expect(document.body.textContent).toContain("slug en minúsculas");
     expect(fetchMock.mock.calls.every((c: unknown[]) => (c[1] as RequestInit | undefined)?.method !== "POST")).toBe(true);
+  });
+
+  it("alta: la vertical es siempre restaurantes (campo de solo lectura, sin selector de verticales retiradas)", async () => {
+    let post: { url: string; body: unknown } | undefined;
+    stub({ post: (url, body) => (post = { url, body }) });
+    rendered = render();
+    await esperar();
+    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Alta de organización"))!);
+    const campo = document.body.querySelector("#org-vertical") as HTMLInputElement;
+    expect(campo.tagName).toBe("INPUT");
+    expect(campo.readOnly).toBe(true);
+    expect(campo.value).toBe("Restaurantes");
+    expect(document.body.querySelector("select#org-vertical")).toBeNull();
+    for (const retirada of ["hoteles", "citas", "rentas", "licitaciones", "despachos"]) expect(document.body.querySelector(`option[value="${retirada}"]`)).toBeNull();
+    changeValue(document.body.querySelector("#org-nombre") as HTMLInputElement, "Cocina Nueva");
+    changeValue(document.body.querySelector("#org-slug") as HTMLInputElement, "cocina-nueva");
+    changeValue(document.body.querySelector("#org-motivo") as HTMLTextAreaElement, "Cliente nuevo cerrado por ventas, se da de alta su organizacion.");
+    await submitForm(document.body.querySelector("#form-solicitud-org") as HTMLFormElement);
+    await esperar();
+    expect(post).toMatchObject({ url: "https://api.test/superadmin/organizaciones/acciones", body: { tipo: "alta", payload: { vertical: "restaurantes", name: "Cocina Nueva", slug: "cocina-nueva" } } });
   });
 
   it("muestra las pendientes y confirmar / cancelar llaman a sus rutas", async () => {

@@ -216,6 +216,49 @@ describe("acciones de la respuesta", () => {
     expect(montado.container.querySelector("[aria-label='Descargar PDF']")).toBeNull();
   });
 
+  it("Descargar Excel: llama al transporte con conversacion y seq, muestra 'Generando Excel…', y si falla muestra el error legible", async () => {
+    const espera = pendiente<void>();
+    const descargarExcel = vi.fn().mockReturnValueOnce(espera.promesa).mockRejectedValueOnce(new Error("Pediste muchas descargas de Excel en poco tiempo."));
+    const fake = transporteFalso({
+      descargarExcel,
+      enviar: vi.fn(async (p) => {
+        p.onEvento({ t: "fin", respuesta: RESPUESTA_OK, conversacionId: "conv-9" });
+        return RESPUESTA_OK;
+      }),
+    });
+    montado = montar(<ChatDatosShell {...propsBase(fake.t)} />);
+    const c = montado.container;
+    escribir(c.querySelector("textarea") as HTMLTextAreaElement, "q");
+    clic(porEtiqueta(c, "Enviar"));
+    await microtareas();
+    const boton = porEtiqueta<HTMLButtonElement>(c, "Descargar Excel");
+    expect(boton.tagName).toBe("BUTTON");
+    clic(boton);
+    await microtareas();
+    expect(descargarExcel).toHaveBeenCalledWith("conv-9", 2);
+    expect(boton.textContent).toContain("Generando Excel");
+    expect(boton.disabled).toBe(true);
+    espera.resolver();
+    await microtareas();
+    expect(boton.disabled).toBe(false);
+    expect(c.querySelector("[role=alert]")).toBeNull();
+    clic(boton);
+    await microtareas();
+    expect(c.querySelector("[role=alert]")?.textContent).toBe("Pediste muchas descargas de Excel en poco tiempo.");
+  });
+
+  it("sin descargarExcel en el transporte, o sin conversacion guardada, no se ofrece Descargar Excel", async () => {
+    const { c } = await preguntarCon(RESPUESTA_OK);
+    expect(c.querySelector("[aria-label='Descargar Excel']")).toBeNull();
+    const sinGuardar = transporteFalso({ descargarExcel: vi.fn() });
+    montado?.unmount();
+    montado = montar(<ChatDatosShell {...propsBase(sinGuardar.t)} />);
+    escribir(montado.container.querySelector("textarea") as HTMLTextAreaElement, "q");
+    clic(porEtiqueta(montado.container, "Enviar"));
+    await microtareas();
+    expect(montado.container.querySelector("[aria-label='Descargar Excel']")).toBeNull();
+  });
+
   it("sin urlPdf, sin conversacion guardada o sin fijar en el transporte, esas acciones no aparecen", async () => {
     const { c } = await preguntarCon(RESPUESTA_OK);
     expect(c.querySelector("[aria-label='Descargar PDF']")).toBeNull();

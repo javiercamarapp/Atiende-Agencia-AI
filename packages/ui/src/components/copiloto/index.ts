@@ -8,6 +8,7 @@ export type {
   ChatDatosShellProps,
   CopilotoAccionEstado,
   CopilotoAccionFalla,
+  CopilotoAccionFila,
   CopilotoAccionPropuesta,
   CopilotoAccionVista,
   CopilotoAccionesCliente,

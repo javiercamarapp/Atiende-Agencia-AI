@@ -114,7 +114,7 @@ describe("restaurantes: Copiloto con encabezado y tarjetas en orden", () => {
     expect(c.querySelector('[data-testid="barra-pagina"] svg'), "icono de la pagina").not.toBeNull();
   });
 
-  it("las categorias de la config salen como VENTAS, OPERACION, CLIENTES, CFO", () => {
-    expect(COPILOTO_RESTAURANTES.categorias.map((k) => k.titulo)).toEqual(["Ventas", "Operación", "Clientes", "CFO"]);
+  it("las categorias de la config salen como VENTAS, OPERACION, MENU, CLIENTES, CFO", () => {
+    expect(COPILOTO_RESTAURANTES.categorias.map((k) => k.titulo)).toEqual(["Ventas", "Operación", "Menú", "Clientes", "CFO"]);
   });
 });
