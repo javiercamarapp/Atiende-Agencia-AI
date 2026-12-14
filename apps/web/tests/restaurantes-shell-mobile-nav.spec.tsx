@@ -17,12 +17,15 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { RestaurantesShell } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
+import { RestaurantesShell, buildSections } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import type { BranchOption } from "../src/verticals/restaurantes/dashboard-client.ts";
 import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { installMatchMediaStub, installMemoryLocalStorage } from "./test-utils/memory-storage.ts";
 import { cerrarSesionDesdeMenuMovil } from "./test-utils/menu-cuenta-movil.ts";
-import { abrirCategoria, categoriasAbiertas, categoriasSidebar, linksSidebar, tarjetaUsuario } from "./test-utils/sidebar-estructura.ts";
+import { traductorActivo } from "@atiende/ui";
+import { nav } from "@atiende/ui/i18n/nav";
+
+const gruposBarra = (root: HTMLElement) => [...root.querySelectorAll(".ds3-grupo-btn")].map((b) => b.textContent?.trim());
 
 const fetchBranchesMock = vi.fn<(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, orgSlug: string) => Promise<readonly BranchOption[]>>();
 
@@ -70,14 +73,16 @@ async function renderShell(rol = "owner"): Promise<RenderedComponent> {
 }
 
 describe("RestaurantesShell — nav móvil (hallazgo ALTA)", () => {
-  it("mantiene el Sidebar oculto en mobile (hidden md:flex) y agrega MobileHeader + BottomNav", async () => {
+  // Rediseño estilo Skipper (14-dic-2026): en escritorio la barra de grupos sustituye al Sidebar; en movil nada cambia.
+  it("la barra de grupos se oculta en mobile (hidden md:grid), no hay Sidebar y se conservan MobileHeader + BottomNav", async () => {
     rendered = await renderShell();
     const root = rendered.container;
 
-    const aside = root.querySelector('aside[aria-label="Navegación principal"]');
-    expect(aside).not.toBeNull();
-    expect(aside!.className).toContain("hidden");
-    expect(aside!.className).toContain("md:flex");
+    expect(root.querySelector('aside[aria-label="Navegación principal"]')).toBeNull();
+    const barra = root.querySelector('[data-testid="barra-grupos"]');
+    expect(barra).not.toBeNull();
+    expect(barra!.className).toContain("hidden");
+    expect(barra!.className).toContain("md:grid");
 
     const headers = [...root.querySelectorAll("header")];
     const mobileHeader = headers.find((h) => h.className.includes("md:hidden"));
@@ -106,28 +111,30 @@ describe("RestaurantesShell — nav móvil (hallazgo ALTA)", () => {
     const hoja = document.body.querySelector('[role="dialog"]')!;
     expect([...hoja.querySelectorAll("a")].map((a) => a.textContent)).toEqual([
       "Resumen",
+      "En vivo", // rediseño: mapa de pedidos abiertos y repartidores
       "Resumen general", // todas las sucursales en una vista (owner/admin: cfo.ver)
       "Copiloto",
-      "CFO", // CFO-07 (owner/admin: cfo.ver)
-      "Agregados", // 099: agregados por validar (pedidos.agregados), primero de Operación
       "Pedidos",
-      "Comandas al POS",
+      "Agregados", // 099: agregados por validar (pedidos.agregados)
       "Conversaciones",
+      "Comandas al POS",
       "Turnos",
-      "Historial",
-      "Cierre del día", // R-42 (owner/admin)
       "Productos",
       "Promociones",
       "Clientes",
       "Campañas", // autopiloto 2 (owner/admin)
-      "Sucursales",
-      "Agente de voz",
+      "CFO", // CFO-07 (owner/admin: cfo.ver)
+      "Cierre del día", // R-42 (owner/admin)
+      "Historial",
+      "Auditoría",
       "Agente de WhatsApp",
+      "Agente de voz",
       "Ajustes del agente",
+      "Sucursales",
+      "Horarios", // rediseño: semana y puentes (owner/admin, como el servidor)
       "Configuración",
       "Staff",
       "Avisos",
-      "Auditoría",
       "Privacidad",
       "Privacidad de la organización",
       "Notificaciones", // la campana salio del encabezado: vive en la seccion "Cuenta" de la hoja
@@ -135,44 +142,25 @@ describe("RestaurantesShell — nav móvil (hallazgo ALTA)", () => {
     ]);
   });
 
-  // UNI-6: marco de Likida -- "Resumen" raiz sin titulo, categorias en el orden de Likida, acordeon exclusivo y tarjeta de usuario con nombre + rol.
-  it("el Sidebar agrupa los destinos en el orden de Likida con acordeon exclusivo y tarjeta de usuario con nombre y rol legible", async () => {
+  // Rediseño estilo Skipper: seis grupos de 7 destinos o menos, mismas rutas que antes.
+  it("la barra agrupa los destinos en seis grupos (Inicio, Operación, Menú y clientes, Números, Agentes, Ajustes) de 7 o menos", async () => {
     rendered = await renderShell();
-    const root = rendered.container;
-    expect(categoriasSidebar(root)).toEqual(["Operación", "Catálogo", "Clientes", "Agente", "Configuración"]);
-    // Abre la primera categoria; "Resumen" (raiz) esta siempre, sin boton ni titulo.
-    expect(categoriasAbiertas(root)).toEqual(["Operación"]);
-    expect(linksSidebar(root)).toEqual(["Resumen", "Resumen general", "Copiloto", "CFO", "Agregados", "Pedidos", "Comandas al POS", "Conversaciones", "Turnos", "Historial", "Cierre del día"]);
-    abrirCategoria(root, "Catálogo");
-    expect(categoriasAbiertas(root)).toEqual(["Catálogo"]);
-    expect(linksSidebar(root)).toEqual(["Resumen", "Resumen general", "Copiloto", "CFO", "Productos", "Promociones"]);
-    expect(tarjetaUsuario(root)).toEqual({ nombre: "Manager Demo", rol: "Propietario" });
+    expect(gruposBarra(rendered.container)).toEqual(["Inicio", "Operación", "Menú y clientes", "Números", "Agentes", "Ajustes"]);
+    for (const seccion of buildSections(traductorActivo(nav), "demo", true, true, true, true, false, true)) expect(seccion.items.length, seccion.title).toBeLessThanOrEqual(7);
+    // Con el panel movil de operacion encendido, Operación sigue alcanzando sus rutas (el riel tambien las ofrece).
+    expect(buildSections(traductorActivo(nav), "demo", true, true, true, true, true, true).flatMap((x) => x.items.map((i) => i.to))).toContain("/restaurantes/demo/operacion/nuevo");
   });
 
-  it("un rol sin gestion (staff) no ve Agente ni Configuracion, pero conserva el resto", async () => {
-    installMatchMediaStub();
-    installMemoryLocalStorage().setItem("atiende.restaurantes.session", JSON.stringify({ ...SESSION, organizations: [{ ...SESSION.organizations[0], rol: "staff" }] }));
-    fetchBranchesMock.mockResolvedValue([{ propertyId: "prop-1", name: "Sucursal Centro", slug: "centro" }]);
-    rendered = renderComponent(
-      <MemoryRouter>
-        <RestaurantesShell apiBaseUrl="https://api.test" orgSlug="demo" onRequireLogin={() => {}}>
-          {() => <div>child</div>}
-        </RestaurantesShell>
-      </MemoryRouter>,
-    );
-    await act(async () => {
-      await flushMicrotasks();
-    });
-    expect(categoriasSidebar(rendered.container)).toEqual(["Operación", "Catálogo", "Clientes"]);
-    expect(tarjetaUsuario(rendered.container).rol).toBe("Equipo");
-    // CHAT-08: el staff (MANAGER_ROLES del servidor) SÍ tiene Copiloto, justo debajo de Resumen.
-    expect(linksSidebar(rendered.container).slice(0, 2)).toEqual(["Resumen", "Copiloto"]);
-    // CFO-07: el CFO es de owner/admin (`cfo.ver`): el staff no ve la entrada (el API le responde 403 igualmente).
-    expect(linksSidebar(rendered.container)).not.toContain("CFO");
-    // El Resumen general usa las cifras del CFO: mismo permiso (`cfo.ver`), el staff no ve la entrada.
-    expect(linksSidebar(rendered.container)).not.toContain("Resumen general");
-    // R-16: sin la categoria Configuración, el staff alcanza "Mis avisos" desde Operación (la misma pagina que owner/admin ven en Configuración).
-    expect(linksSidebar(rendered.container)).toContain("Avisos");
+  it("un rol sin gestion (staff) no ve Agentes, CFO ni Resumen general; conserva Copiloto y Mis avisos", async () => {
+    rendered = await renderShell("staff");
+    expect(gruposBarra(rendered.container)).toEqual(["Inicio", "Operación", "Menú y clientes", "Números", "Ajustes"]);
+    const secciones = buildSections(traductorActivo(nav), "demo", false, true, false, false, false, true);
+    const etiquetas = secciones.flatMap((x) => x.items.map((i) => i.label));
+    expect(secciones[0]!.items.map((i) => i.label)).toEqual(["Resumen", "En vivo", "Copiloto"]);
+    expect(etiquetas).not.toContain("CFO");
+    expect(etiquetas).not.toContain("Resumen general");
+    expect(etiquetas).not.toContain("Horarios");
+    expect(secciones.find((x) => x.title === "Operación")!.items.map((i) => i.label)).toContain("Avisos");
   });
 
   // CHAT-08: el Copiloto es una PÁGINA. Con el asistente activo, el botón del header y la píldora "Pregúntale a tus datos" del pie son
@@ -183,8 +171,8 @@ describe("RestaurantesShell — nav móvil (hallazgo ALTA)", () => {
     const root = rendered.container;
     const hrefs = (texto: string) => [...root.querySelectorAll("a")].filter((a) => a.textContent?.includes(texto)).map((a) => a.getAttribute("href"));
     expect(root.querySelector('[data-testid="barra-pagina"]')!.querySelector("a, button"), "el encabezado ya no lleva el boton de chat").toBeNull();
-    expect(hrefs("Pregúntale a tus datos")).toContain("/restaurantes/demo/copiloto");
-    expect(hrefs("Copiloto")).toContain("/restaurantes/demo/copiloto");
+    // En la disposicion superior, «Pregúntale» vive en el riel de acciones (el pie del Sidebar paso al menu de cuenta).
+    expect(hrefs("Pregúntale")).toContain("/restaurantes/demo/copiloto");
     // Y ya no abre el diálogo del chat viejo.
     expect(document.body.querySelector('[role="dialog"]')).toBeNull();
   });
@@ -218,14 +206,11 @@ describe("RestaurantesShell — nav móvil (hallazgo ALTA)", () => {
     expect([...root.querySelectorAll("a")].some((a) => a.textContent?.includes("Pregúntale a tus datos"))).toBe(false);
   });
 
-  it("expone skip link y <main> enfocable, y el Sidebar recuerda sus preferencias bajo la clave de la vertical restaurantes", async () => {
+  it("expone skip link y <main> enfocable", async () => {
     rendered = await renderShell();
     const root = rendered.container;
     expect(root.querySelector('a[href="#contenido-principal"]')).not.toBeNull();
     expect(root.querySelector("main#contenido-principal")!.getAttribute("tabindex")).toBe("-1");
-    const configuracion = [...root.querySelectorAll<HTMLButtonElement>("aside button[aria-expanded]")].find((b) => b.textContent?.includes("Configuración"))!;
-    click(configuracion);
-    expect(window.localStorage.getItem("atiende:restaurantes:sidebar:grupo")).toBe("Configuración");
   });
 
   it("el BarraPagina de escritorio se oculta en mobile (hidden md:block)", async () => {

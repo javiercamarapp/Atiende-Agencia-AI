@@ -104,7 +104,7 @@ describe("VerticalShell disposicion=superior", () => {
 
   it("Ctrl K abre el buscador; filtra pantallas sin acentos y pide al servidor tras la espera", async () => {
     vi.useFakeTimers();
-    const buscar = vi.fn(async (): Promise<RespuestaBusquedaRemota> => ({
+    const buscar = vi.fn(async (_q: string, _s: AbortSignal): Promise<RespuestaBusquedaRemota> => ({
       estado: "ok",
       grupos: { clientes: [{ id: "c1", titulo: "Cliente Uno", detalle: "3 pedidos", to: "/r/demo/clientes/c1" }] },
     }));
