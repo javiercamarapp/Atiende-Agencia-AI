@@ -233,3 +233,18 @@ describe("mundo: máquina de cierre encendida (PM_EVALS_CIERRE_MAQUINA=1, espejo
     expect(componerRespuestaConResumen("Listo. ¿Confirma su pedido?", cot.resumen_canonico!, cot.quote.total)).toContain(`Total a pagar: $${cot.quote.total}`);
   });
 });
+
+describe("mundo: buscar_producto con consultas_adicionales (PM-R20 de registry.ts)", () => {
+  it("devuelve un resultado por consulta, en orden; sin consultas extra la forma no cambia", async () => {
+    const { Mundo, cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const m = new Mundo(cargarSuite().casos.find((x) => x.id === "L15")!);
+    const sola = m.ejecutar("buscar_producto", { query: "quesobich de pastor", branch_slug: "t1" });
+    expect(Array.isArray(sola)).toBe(true);
+    const r = m.ejecutar("buscar_producto", { query: "quesobich de pastor", branch_slug: "t1", consultas_adicionales: ["piña colada"] }) as {
+      resultados: { query: string; productos: { name: string; requires_adult_confirmation: boolean }[] }[];
+    };
+    expect(r.resultados.map((x) => x.query)).toEqual(["quesobich de pastor", "piña colada"]);
+    expect(r.resultados[0]!.productos.some((p) => p.name === "Quesobich de Pastor")).toBe(true);
+    expect(r.resultados[1]!.productos.some((p) => /piña colada/i.test(p.name) && p.requires_adult_confirmation)).toBe(true);
+  });
+});
