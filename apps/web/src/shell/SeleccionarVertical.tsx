@@ -31,13 +31,9 @@ interface VerticalEntry {
 }
 
 const VERTICALES: readonly VerticalEntry[] = [
-  { slug: "despachos", nombre: "Despachos", descripcion: "CFDI, nómina, conciliación y cierres mensuales para tu despacho contable." },
-  { slug: "citas", nombre: "Citas", descripcion: "Reservas y turnos sincronizados con Google Calendar, por WhatsApp." },
-  { slug: "hoteles", nombre: "Hoteles", descripcion: "Reservas y operación de tu hotel boutique, por WhatsApp." },
-  { slug: "licitaciones", nombre: "Licitaciones", descripcion: "Convocatorias públicas rastreadas, evaluadas y respondidas a tiempo." },
-  { slug: "propiedades", nombre: "Administración de rentas y propiedades", descripcion: "Contratos, cobranza y propiedades en Arrendia.", externo: "https://arrendia.vercel.app" },
-  { slug: "restaurantes", nombre: "Restaurantes", descripcion: "Tus meseros y tu agente de IA, tomando el mismo pedido." },
-  { slug: "transportes", nombre: "Transportes", descripcion: "Bitácoras, liquidaciones y flota en Likida.", externo: "https://likida.ai" },
+  { slug: "restaurantes", nombre: "Atiende · Restaurantes", descripcion: "Tus meseros y tu agente de IA, tomando el mismo pedido." },
+  { slug: "propiedades", nombre: "Arrendia · Administración de rentas y propiedades", descripcion: "Contratos, cobranza y propiedades.", externo: "https://arrendia.vercel.app" },
+  { slug: "transportes", nombre: "Likida · Transportes", descripcion: "Bitácoras, liquidaciones y flota.", externo: "https://likida.ai" },
 ];
 
 export function SeleccionarVerticalPage() {
@@ -51,7 +47,7 @@ export function SeleccionarVerticalPage() {
         <p className="login-kicker">Bienvenido a atiende.ai</p>
         <h1 className="login-serif mt-2 text-xl sm:text-2xl text-foreground">¿A qué negocio quieres entrar?</h1>
         <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
-          Elige tu vertical para ir a su panel de acceso.{" "}
+          Elige tu producto para ir a su panel de acceso.{" "}
           {/* Alta autoservicio: hoy solo restaurantes tiene registro sin superadmin (rentas tiene el suyo en /rentas/registro). En la misma
               linea a proposito: el selector debe caber sin scroll en 1280x720 (e2e login-sin-scroll). */}
           ¿Tienes un restaurante?{" "}
@@ -65,8 +61,8 @@ export function SeleccionarVerticalPage() {
           pedido explícito: que la página quepa completa en un viewport de
           ~900px de alto sin scroll. Más corta = 6 tarjetas + header + título +
           footer caben sin recortar la descripción en hover. */}
-      {/* 7 tarjetas: 4 columnas en escritorio (dos filas) para seguir cabiendo sin scroll. */}
-      <div className="login-entra [--retraso:120ms] grid w-full max-w-4xl grid-cols-2 gap-2.5 mt-5 sm:grid-cols-4">
+      {/* Tres productos (orden de Javier, 14-dic): Atiende Restaurantes, Arrendia y Likida, en una fila. */}
+      <div className="login-entra [--retraso:120ms] grid w-full max-w-4xl grid-cols-1 gap-2.5 mt-5 sm:grid-cols-3">
         {VERTICALES.map(({ slug, nombre, descripcion, externo }) => {
           const clase = "group relative block aspect-[4/3] overflow-hidden rounded-2xl border border-border/60 no-underline shadow-[0_10px_30px_-8px_rgb(0,0,0,0.12)]";
           const contenido = (
