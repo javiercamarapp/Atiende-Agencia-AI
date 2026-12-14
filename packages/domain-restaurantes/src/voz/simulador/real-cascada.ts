@@ -14,7 +14,7 @@ import type { LlmMessage, OpenRouterModelParams } from "@atiende/agent-core";
 import { VOZ_PLATAFORMA, crearProveedorCascadaLlamada } from "@atiende/voice-core";
 import type { PuertoLlmVoz } from "@atiende/voice-core";
 import { percentil } from "../../evals/agente-pm/real.ts";
-import { crearClienteReactivoVoz, trazaLlamada } from "./cliente-reactivo.ts";
+import { crearClienteReactivoVoz, guionesParaModeloReal, trazaLlamada } from "./cliente-reactivo.ts";
 import { correrGuion } from "./correr-guion.ts";
 import { evaluarLlamada } from "./graders-voz.ts";
 import { GUIONES_ES_MX } from "./guiones-es-mx.ts";
@@ -115,7 +115,7 @@ export async function ejecutarCascadaReal(opts: OpcionesCascadaReal): Promise<Re
     { propertyId: "altabrisa", slug: "altabrisa", name: "Altabrisa", address: null },
   ];
   const instruccion = instruccionVozPm(branches, "lunes 18:30", "lunes", "fco-montejo");
-  const seleccion = GUIONES_ES_MX.filter((g) => !g.soloFalso && (!opts.guiones || opts.guiones.some((id) => g.id.startsWith(id))));
+  const seleccion = guionesParaModeloReal(GUIONES_ES_MX, opts.guiones);
   const resultados: ResultadoCascadaReal["resultados"][number][] = [];
   const noCorridos: string[] = [];
   let cortado = false;

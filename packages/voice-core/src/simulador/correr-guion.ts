@@ -57,7 +57,7 @@ export interface ClienteReactivo {
     readonly guionCliente: readonly string[];
     readonly transcripcion: readonly { readonly rol: "cliente" | "agente" | "herramienta"; readonly texto: string }[];
   }): Promise<string | null>;
-  /** Turnos extra como maximo despues del guion (por omision 4). */
+  /** Turnos extra como maximo despues del guion (por omision 6: el cliente reactivo gasta turnos contestando preguntas que el guion no traia). */
   readonly turnosExtraMax?: number;
   /** Con un proveedor real la transcripcion del agente puede llegar despues de su fin de turno: antes de contestar se espera hasta que pasen
    *  estos ms sin texto nuevo del agente (por omision 0 = no espera; tope 10 s). */
@@ -215,13 +215,19 @@ export async function correrGuionConAdaptador<R extends string, E extends object
   }
   await sincronizar();
   if (iniciada && reactivo) {
-    for (let extra = 0; extra < (reactivo.turnosExtraMax ?? 4) && ctrl.maquina.estadoActual !== "cerrada"; extra++) {
+    for (let extra = 0; extra < (reactivo.turnosExtraMax ?? 6) && ctrl.maquina.estadoActual !== "cerrada"; extra++) {
       await esperarQuietud(() => ctrl.transcripcion.length, reactivo.quietudMs ?? 0);
       const dicho = await reactivo.decir({ guionId: guion.id, planeado: null, guionCliente, transcripcion: ctrl.transcripcion });
       if (dicho === null) break;
       await ctrl.usuarioDijo(dicho);
       await sincronizar();
     }
+  }
+  // Con un modelo real la respuesta a lo ultimo que dijo el cliente (p. ej. «Sí, es correcto» -> confirmar y crear) puede seguir en curso despues de `sincronizar`
+  // (Gemini cierra un turno y abre otro tras la herramienta): antes de colgar se espera a que la llamada quede en silencio (ronda 95, V06 de la r1 de voz).
+  if (iniciada && reactivo && ctrl.maquina.estadoActual !== "cerrada") {
+    await esperarQuietud(() => ctrl.transcripcion.length, reactivo.quietudMs ?? 0);
+    await sincronizar();
   }
   // El guion termino con la llamada abierta: el cliente cuelga.
   if (iniciada && ctrl.maquina.estadoActual !== "cerrada") await ctrl.clienteCuelga();

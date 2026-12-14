@@ -13,7 +13,7 @@ import { crearProveedorGeminiLlamada } from "../llamada/gemini-live-sesion.ts";
 import type { CrearSocketLive } from "../llamada/gemini-live-sesion.ts";
 import { GEMINI_LIVE_MODELO } from "../gemini-live-provider.ts";
 import { VOZ_PLATAFORMA, conInstruccionHumana } from "@atiende/voice-core";
-import { crearClienteReactivoVoz, trazaLlamada } from "./cliente-reactivo.ts";
+import { crearClienteReactivoVoz, guionesParaModeloReal, trazaLlamada } from "./cliente-reactivo.ts";
 import { correrGuion } from "./correr-guion.ts";
 import { evaluarLlamada } from "./graders-voz.ts";
 import { GUIONES_ES_MX } from "./guiones-es-mx.ts";
@@ -72,7 +72,7 @@ export async function ejecutarPruebaCiegaReal(opts: OpcionesRealVoz, ahora: () =
     { propertyId: "altabrisa", slug: "altabrisa", name: "Altabrisa", address: null },
   ];
   const instruccion = conInstruccionHumana(instruccionVozPm(branches, "lunes 18:30", "lunes", "fco-montejo"), opts.humanizar === true);
-  const seleccion = GUIONES_ES_MX.filter((g) => !g.soloFalso && (!opts.guiones || opts.guiones.some((id) => g.id.startsWith(id))));
+  const seleccion = guionesParaModeloReal(GUIONES_ES_MX, opts.guiones);
   const resultados: ResultadoRealVoz["resultados"][number][] = [];
   const noCorridos: string[] = [];
   let gasto = 0;

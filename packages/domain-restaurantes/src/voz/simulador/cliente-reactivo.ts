@@ -42,8 +42,33 @@ export function instruccionClienteReactivo(guionCliente: readonly string[]): str
     "- Si en este turno hay una frase PLANEADA y responde lo que el agente pregunto, o el agente no pregunto nada concreto, diga la frase planeada tal cual.",
     "- Si el agente pregunto otra cosa, responda eso con el dato de su guion; lo planeado lo dira despues.",
     "- No cambie de opinion ni de pedido salvo que su guion lo haga.",
-    `- Si ya no tiene nada que agregar (el agente confirmo su pedido, le dijo que lo pasa con una persona o se despidio) y no hay frase planeada, responda exactamente ${FIN_CLIENTE}.`,
+    "- Si el ULTIMO mensaje del agente termina en una pregunta (¿es correcto?, ¿desea algo más?, ¿cómo paga?), contéstela SIEMPRE, aunque ya la haya contestado antes: si ya dio el dato o ya dijo que sí, repítalo («Sí, es correcto, es todo»).",
+    `- Solo cuando el agente ya no le pregunta nada (confirmo que su pedido quedo registrado, le dijo que lo pasa con una persona o se despidio) y no hay frase planeada, responda exactamente ${FIN_CLIENTE}.`,
   ].join("\n");
+}
+
+/** Guiones para un modelo REAL (prueba ciega): `herramientasRechazadas` describe el error que el cerebro guionado comete a proposito (cotizar chelas a domicilio, inventar
+ * `cobrar_tarjeta`, crear sin confirmar) para probar la guarda del servidor, que ya se prueba en CI con ese cerebro. Un modelo real que no comete el error no reprueba por eso;
+ * el resto de lo esperado (resultado, pedido, avisos) se sigue exigiendo igual. Sin `soloFalso` (dependen de provocar fallas del proveedor). */
+export function guionesParaModeloReal<G extends { readonly id: string; readonly soloFalso?: boolean; readonly esperado: { readonly herramientasRechazadas?: unknown } }>(guiones: readonly G[], filtro?: readonly string[]): G[] {
+  return guiones
+    .filter((g) => !g.soloFalso && (!filtro || filtro.some((id) => g.id.startsWith(id))))
+    .map((g) => {
+      if (!g.esperado.herramientasRechazadas) return g;
+      const { herramientasRechazadas: _omitida, ...esperado } = g.esperado;
+      return { ...g, esperado } as G;
+    });
+}
+
+/** La pregunta con la que termino de hablar el agente (su ultimo turno, unido), o null si su ultimo turno no pregunta nada o el ultimo en hablar fue el cliente. */
+export function preguntaPendienteDelAgente(transcripcion: readonly { readonly rol: string; readonly texto: string }[]): string | null {
+  const hablado = transcripcion.filter((t) => t.rol === "cliente" || t.rol === "agente");
+  const finales: string[] = [];
+  for (let i = hablado.length - 1; i >= 0 && hablado[i]!.rol === "agente"; i--) finales.unshift(hablado[i]!.texto);
+  const ultimo = finales.join("").trim();
+  if (!ultimo.endsWith("?")) return null;
+  const inicio = ultimo.lastIndexOf("¿");
+  return inicio >= 0 ? ultimo.slice(inicio) : ultimo;
 }
 
 export interface OpcionesClienteReactivo {
@@ -52,7 +77,7 @@ export interface OpcionesClienteReactivo {
   /** Se llama con el costo real de cada respuesta del cliente (se suma al gasto de la corrida). */
   readonly alCosto?: (usd: number) => void;
   readonly baseUrl?: string;
-  /** Silencio del agente que se espera antes de contestar (por omision 1500 ms; 0 en pruebas). */
+  /** Silencio del agente que se espera antes de contestar (por omision 2500 ms: con 1500 llegaban pedazos tardios de la transcripcion; 0 en pruebas). */
   readonly quietudMs?: number;
 }
 
@@ -67,18 +92,24 @@ export function crearClienteReactivoVoz(opts: OpcionesClienteReactivo): ClienteR
   });
   return {
     // Gemini Live entrega la transcripcion del agente por pedazos y algunos llegan despues de su fin de turno.
-    quietudMs: opts.quietudMs ?? 1500,
+    quietudMs: opts.quietudMs ?? 2500,
     async decir({ planeado, guionCliente, transcripcion }) {
       const conversacion = conversacionOida(transcripcion);
       const turno = planeado === null ? "No queda frase planeada: diga lo que falte de su guion o responda al agente; si no falta nada, " + FIN_CLIENTE + "." : `Frase PLANEADA para este turno: ${planeado}`;
-      const r = await proveedor.complete({
-        system: instruccionClienteReactivo(guionCliente),
-        messages: [{ role: "user", content: `${conversacion ? `Conversacion hasta ahora:\n${conversacion}\n\n` : "La llamada acaba de empezar.\n\n"}${turno}\n¿Que dice usted ahora?` }],
-        maxOutputTokens: 200,
-      });
-      opts.alCosto?.(r.costUsd);
-      if (process.env.VOZ_EVALS_TRAZA_CLIENTE === "1") console.error(`[cliente-reactivo] planeado=${JSON.stringify(planeado)} -> ${JSON.stringify(r.text)}`);
-      const texto = r.text.replace(/^["«]|["»]$/g, "").trim();
+      const preguntar = async (extra: string) => {
+        const r = await proveedor.complete({
+          system: instruccionClienteReactivo(guionCliente),
+          messages: [{ role: "user", content: `${conversacion ? `Conversacion hasta ahora:\n${conversacion}\n\n` : "La llamada acaba de empezar.\n\n"}${turno}${extra}\n¿Que dice usted ahora?` }],
+          maxOutputTokens: 200,
+        });
+        opts.alCosto?.(r.costUsd);
+        if (process.env.VOZ_EVALS_TRAZA_CLIENTE === "1") console.error(`[cliente-reactivo] planeado=${JSON.stringify(planeado)} -> ${JSON.stringify(r.text)}`);
+        return r.text.replace(/^["«]|["»]$/g, "").trim();
+      };
+      let texto = await preguntar("");
+      // Como el arnes de WhatsApp: el cliente no cuelga dejando sin respuesta la pregunta con la que termino el agente (V01 de la r1 de voz: «¿Es correcto?» sin contestar).
+      const pregunta = preguntaPendienteDelAgente(transcripcion);
+      if ((!texto || texto.includes(FIN_CLIENTE)) && planeado === null && pregunta) texto = await preguntar(`\nEl agente sigue esperando su respuesta a: «${pregunta}». Contéstela con los datos de su guion.`);
       if (!texto || texto.includes(FIN_CLIENTE)) return planeado;
       return texto;
     },
