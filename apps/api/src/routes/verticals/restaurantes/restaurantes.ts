@@ -32,6 +32,7 @@ import { restaurantesRepartidorLicenciasInternoRoutes } from "./repartidor-licen
 import { restaurantesAuditoriaRoutes } from "./auditoria.ts";
 import { restaurantesAdminConfigRoutes } from "./admin-config.ts";
 import { restaurantesAdminModeloPmRoutes } from "./admin-modelo-pm.ts";
+import { restaurantesAdminEnvioRoutes } from "./admin-envio.ts";
 import { restaurantesWhatsappEmbeddedSignupRoutes } from "./whatsapp-embedded-signup.ts";
 import { restaurantesAdminConocimientoRoutes } from "./admin-conocimiento.ts";
 import { restaurantesResumenConfigRoutes } from "./resumen-config.ts";
@@ -110,6 +111,8 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.route("/", restaurantesAdminConfigRoutes(deps));
   // Modelo PM (migración 023) — política/cobertura/WhatsApp por sucursal y marcas no_domicilio.
   app.route("/", restaurantesAdminModeloPmRoutes(deps));
+  // Costo de envio por distancia (migracion 115): tarifa por sucursal (owner/admin) e interruptor de lluvia (owner/admin/staff).
+  app.route("/", restaurantesAdminEnvioRoutes(deps));
   app.route("/", restaurantesWhatsappEmbeddedSignupRoutes(deps));
   app.route("/", restaurantesAdminConocimientoRoutes(deps));
   // Voz propia (migración 025): config por sucursal, preview, conversaciones (panel) y registrador
