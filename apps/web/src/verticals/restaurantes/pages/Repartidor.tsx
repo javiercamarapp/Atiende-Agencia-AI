@@ -67,6 +67,7 @@ import { HistorialDiaTab, MiPerfilTab } from "../components/RepartidorPestanas.t
 import { almacenDelNavegador, purgarColas } from "../lib/cola-entrega-offline.ts";
 import { identidadDeSesion } from "../lib/identidad-sesion.ts";
 import { PanelChofer } from "../components/chofer/PanelChofer.tsx";
+import { CompartirUbicacion } from "../components/chofer/CompartirUbicacion.tsx";
 import { SESSION_EXPIRED_EVENT } from "../../../lib/authed-fetch.ts";
 import type { SessionExpiredEventDetail } from "../../../lib/authed-fetch.ts";
 
@@ -169,6 +170,7 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBa
     <main id="contenido-principal" tabIndex={-1} className="min-h-screen bg-background focus:outline-none">
       <PageContainer padding="default" className="mx-auto max-w-2xl gap-4">
       <h1 className="m-0 font-display text-xl font-semibold text-foreground">{t("restaurantes.chofer.titulo")}</h1>
+      <CompartirUbicacion apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
 
       {/* R-15: tres pestanas. "Mis pedidos" es la vista de siempre; las otras dos cargan solo al abrirse (Radix monta su contenido al activarlas). */}
       <Tabs defaultValue="pedidos" className="flex flex-col gap-3">
