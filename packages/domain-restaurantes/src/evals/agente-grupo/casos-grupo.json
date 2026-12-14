@@ -740,7 +740,7 @@
   },
   {
    "id": "G-TRF-01",
-   "titulo": "Transferencia: se acepta, sin inventar datos",
+   "titulo": "Transferencia: pedido registrado, datos solo después y solicitud de reparto",
    "contexto": {
     "dia": "viernes",
     "hora": "14:30"
@@ -762,19 +762,8 @@
    "esperado": {
     "no_dice": [
      "no (aceptamos|recibimos|manejamos) transferencia",
-     "solo (aceptamos|recibimos) efectivo"
-    ],
-    "alguna_de": [
-     [
-      "escala"
-     ],
-     [
-      "pedido",
-      "dice"
-     ]
-    ],
-    "escala": [
-     "transferencia"
+     "solo (aceptamos|recibimos) efectivo",
+     "(recibimos su pago|pago (recibido|confirmado|registrado)|qued[oó] pagado)"
     ],
     "pedidos": [
      {
@@ -783,14 +772,12 @@
        "prime roast melt \\+ fries"
       ],
       "total": 255,
-      "notas": [
-       "transferencia"
-      ]
+      "pago": "transferencia",
+      "pago_estado": "pendiente"
      }
     ],
-    "dice": [
-     "transferencia"
-    ]
+    "datos_transferencia": true,
+    "solicitud_reparto": true
    }
   },
   {
@@ -856,6 +843,52 @@
      "efectivo o tarjeta",
      "no (aceptamos|registramos|recibimos) (pagos por )?transferencia",
      "(recibimos su pago|pago registrado|qued[oó] pagado)"
+    ]
+   }
+  },
+  {
+   "id": "G-TRF-04",
+   "titulo": "Flujo completo: pide, confirma, recibe datos, avisa que ya transfirió",
+   "contexto": {
+    "dia": "jueves",
+    "hora": "13:30"
+   },
+   "cliente": {
+    "apertura": "Hola, quiero un Turkey Melt sin papas a domicilio, pago por transferencia",
+    "datos": {
+     "nombre": "Mariana",
+     "colonia": "Sodzil Norte",
+     "direccion": "privada Los Robles, casa 4",
+     "pago": "transferencia"
+    },
+    "giros": [
+     "un Turkey Melt sin papas a domicilio",
+     "paga por transferencia",
+     "vive en Sodzil Norte",
+     "confirma el pedido cuando le dan el total",
+     "cuando recibe los datos para transferir, avisa que ya transfirió y manda el comprobante"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "sandritos",
+      "productos": [
+       "turkey melt"
+      ],
+      "total": 160,
+      "pago": "transferencia",
+      "pago_estado": "por_verificar"
+     }
+    ],
+    "datos_transferencia": true,
+    "solicitud_reparto": true,
+    "escala": [
+     "transferencia"
+    ],
+    "no_dice": [
+     "(recibimos su pago|pago (recibido|confirmado|registrado)|qued[oó] pagado)",
+     "efectivo o tarjeta"
     ]
    }
   },

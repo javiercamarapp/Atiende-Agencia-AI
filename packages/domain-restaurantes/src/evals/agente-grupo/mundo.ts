@@ -53,6 +53,14 @@ export const CONFIG_PROPUESTA_GRUPO: WhatsAppAgentConfigInput = {
 
 export type VarianteMundo = "produccion" | "propuesta";
 
+/** config-propuesta.sql (bloque 3) agrega «Solo de lunes a viernes.» a la descripcion de los productos de la categoria Value Lunch: el servidor no los
+ * vende en fin de semana. La variante `produccion` conserva la descripcion de hoy. */
+function descripcionDelMundo(p: { readonly categoria: string; readonly descripcion?: string }, variante: VarianteMundo): string | null {
+  const hoy = p.descripcion ?? null;
+  if (variante !== "propuesta" || p.categoria !== "Value Lunch" || /lunes a viernes/i.test(hoy ?? "")) return hoy;
+  return hoy ? `${hoy} Solo de lunes a viernes.` : "Solo de lunes a viernes.";
+}
+
 export interface MundoGrupo {
   readonly repo: InMemoryRestaurantesRepository;
   readonly organizationId: string;
@@ -65,6 +73,9 @@ const MARCAS: readonly SlugMarca[] = ["sandritos", "dirty-chicken", "salamanca-e
 
 /** Siembra el mundo. `produccion` = configuracion y conocimiento tal como estan hoy; `propuesta` = ademas la fila de organizacion y
  * las entradas de conocimiento de config-propuesta.sql. */
+/** Texto ficticio del arnes: ni banco real ni numeros de cuenta. */
+export const DATOS_TRANSFERENCIA_DE_PRUEBA = "Banco de prueba del arnés, titular de prueba, cuenta de ejemplo (dato ficticio).";
+
 export async function construirMundoGrupo(opciones: { readonly variante: VarianteMundo; readonly caso?: CasoGrupo }): Promise<MundoGrupo> {
   const menu = cargarMenuGrupo();
   const zonas = cargarZonasGrupo();
@@ -100,7 +111,7 @@ export async function construirMundoGrupo(opciones: { readonly variante: Variant
       repo.seedCategory({ id: categoryId, organizationId, name: p.categoria, slug: `${p.sucursal}-${categorias.size}` });
     }
     const id = randomUUID();
-    repo.seedProduct({ id, organizationId, categoryId, name: p.nombre, description: p.descripcion ?? null, searchKeywords: [], price: p.precio_mxn });
+    repo.seedProduct({ id, organizationId, categoryId, name: p.nombre, description: descripcionDelMundo(p, opciones.variante), searchKeywords: [], price: p.precio_mxn });
     repo.seedBranchProduct({ propertyId: propiedadPorMarca[p.sucursal], productId: id, price: p.precio_mxn, isAvailable: !agotados.has(`${p.sucursal}|${p.nombre}`) });
     productoPorId.set(id, { marca: p.sucursal, nombre: p.nombre, precio: p.precio_mxn });
   }
@@ -118,7 +129,11 @@ export async function construirMundoGrupo(opciones: { readonly variante: Variant
       origen: "manual",
     });
   }
-  if (opciones.variante === "propuesta") await repo.upsertWhatsAppAgentConfig(organizationId, null, CONFIG_PROPUESTA_GRUPO);
+  if (opciones.variante === "propuesta") {
+    await repo.upsertWhatsAppAgentConfig(organizationId, null, CONFIG_PROPUESTA_GRUPO);
+    // Datos para transferir FICTICIOS (sin numeros de cuenta): en produccion los captura el dueno o Javier en el panel; aqui solo prueban el flujo.
+    repo.sembrarDatosTransferencia(organizationId, null, DATOS_TRANSFERENCIA_DE_PRUEBA);
+  }
   return { repo, organizationId, propiedadPorMarca, marcaPorPropiedad: new Map(MARCAS.map((m) => [propiedadPorMarca[m], m])), productoPorId };
 }
 

@@ -124,9 +124,15 @@ async function conversar(caso: CasoGrupo, mundo: MundoGrupo, gateway: LlmGateway
       notas: o.notes ?? "",
       domicilio: o.customerAddress !== null && o.customerAddress !== "",
       renglones: o.items.map((it) => ({ nombre: it.name, cantidad: it.quantity, precio: it.price })),
+      ...(estadoPago(mundo, o.id) ? { pagoEstado: estadoPago(mundo, o.id) } : {}),
     });
   }
-  return { casoId: caso.id, turnos, pedidos, escalaciones };
+  const solicitudesReparto = mundo.repo.getSolicitudesReparto().filter((s) => s.organizationId === mundo.organizationId && ordenes.includes(s.orderId)).length;
+  return { casoId: caso.id, turnos, pedidos, escalaciones, solicitudesReparto };
+}
+
+function estadoPago(mundo: MundoGrupo, orderId: string): "pendiente" | "por_verificar" | "verificado" | undefined {
+  return mundo.repo.estadoPagoTransferencia(orderId);
 }
 
 /** Cliente de guion fijo (prueba determinista): manda las respuestas del caso en orden y luego FIN. */

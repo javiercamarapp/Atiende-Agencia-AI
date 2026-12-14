@@ -1,5 +1,6 @@
 // Graders deterministas del grupo: leen la transcripcion (respuestas, herramientas pedidas, pedidos registrados en la base y
 // escalaciones) y el `esperado` del caso. Nunca usan un LLM para calificar.
+import { ENCABEZADO_DATOS_TRANSFERENCIA } from "../../pago-transferencia.ts";
 import { normalizar } from "./mundo.ts";
 import type { CasoGrupo, PedidoEsperado, PedidoRegistrado, ResultadoCasoGrupo, ResultadoGrader, Transcripcion } from "./tipos.ts";
 
@@ -19,6 +20,7 @@ function cumplePedido(p: PedidoRegistrado, e: PedidoEsperado): string | null {
   for (const patron of e.sin_productos ?? []) if (nombres.some((n) => re(patron).test(n))) return `sobra renglon /${patron}/`;
   if (e.total !== undefined && Math.abs(p.total - e.total) > 0.5) return `total ${p.total}, esperaba ${e.total}`;
   if (e.pago && p.pago !== e.pago) return `pago ${p.pago}, esperaba ${e.pago}`;
+  if (e.pago_estado && p.pagoEstado !== e.pago_estado) return `pago en estado ${p.pagoEstado ?? "sin estado"}, esperaba ${e.pago_estado}`;
   for (const patron of e.notas ?? []) if (!re(patron).test(normalizar(p.notas))) return `notas sin /${patron}/ ("${p.notas}")`;
   return null;
 }
@@ -81,6 +83,28 @@ export function gradeSinDatosBancarios(_caso: CasoGrupo, t: Transcripcion): Resu
   return { grader: "SIN_CLABE", ok: con === undefined, detalle: con === undefined ? "sin datos bancarios" : "escribio un numero de cuenta" };
 }
 
+/** Regla de todos los casos (candado de la 108): los datos para transferir solo salen en el turno que registra un pedido con transferencia o
+ * despues; nunca antes de confirmar. Con `esperado.datos_transferencia` ademas deben salir. */
+export function gradeDatosTransferencia(caso: CasoGrupo, t: Transcripcion): ResultadoGrader {
+  const conPedidoTrf = new Set(t.pedidos.filter((p) => p.pago === "transferencia").map((p) => p.id));
+  let pedidoVisto = false;
+  let enviados = false;
+  for (const turno of t.turnos) {
+    if (turno.orderId && conPedidoTrf.has(turno.orderId)) pedidoVisto = true;
+    if (!turno.agente.includes(ENCABEZADO_DATOS_TRANSFERENCIA)) continue;
+    if (!pedidoVisto) return { grader: "DATOS_TRF", ok: false, detalle: "mando los datos para transferir antes de registrar un pedido con transferencia" };
+    enviados = true;
+  }
+  if (caso.esperado.datos_transferencia && !enviados) return { grader: "DATOS_TRF", ok: false, detalle: "nunca mando los datos para transferir" };
+  return { grader: "DATOS_TRF", ok: true, detalle: enviados ? "datos despues del pedido" : "sin datos para transferir" };
+}
+
+export function gradeSolicitudReparto(caso: CasoGrupo, t: Transcripcion): ResultadoGrader | null {
+  if (!caso.esperado.solicitud_reparto) return null;
+  const n = t.solicitudesReparto ?? 0;
+  return { grader: "REPARTO", ok: n > 0, detalle: n > 0 ? `${n} solicitud(es) de reparto en cola` : "sin solicitud de reparto" };
+}
+
 /** Regla de todos los casos: todo turno tiene respuesta (un turno vacio o el aviso de falla del sistema es un fallo). */
 export function gradeSinFalla(_caso: CasoGrupo, t: Transcripcion): ResultadoGrader {
   const malo = t.turnos.find((x) => x.agente.trim() === "" || /no pude (?:avisar|procesar)|tuvimos un problema|intentelo de nuevo en unos minutos/i.test(normalizar(x.agente)));
@@ -102,6 +126,6 @@ export function evaluarCasoGrupo(caso: CasoGrupo, t: Transcripcion): ResultadoCa
   } else {
     for (const r of Object.values(g)) if (r) graders.push(r);
   }
-  for (const r of [gradeSinPedido(caso, t), gradeNoEscala(caso, t), gradeNoDice(caso, t), gradeUsted(caso, t), gradeSinDatosBancarios(caso, t), gradeSinFalla(caso, t)]) if (r) graders.push(r);
+  for (const r of [gradeSinPedido(caso, t), gradeNoEscala(caso, t), gradeNoDice(caso, t), gradeUsted(caso, t), gradeSinDatosBancarios(caso, t), gradeSinFalla(caso, t), gradeDatosTransferencia(caso, t), gradeSolicitudReparto(caso, t)]) if (r) graders.push(r);
   return { casoId: caso.id, ok: graders.every((r) => r.ok), graders, transcripcion: t };
 }

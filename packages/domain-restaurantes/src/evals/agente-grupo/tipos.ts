@@ -15,7 +15,9 @@ export interface PedidoEsperado {
   readonly sin_productos?: readonly string[];
   /** Total de productos (sin envio) en pesos. */
   readonly total?: number;
-  readonly pago?: "efectivo" | "tarjeta";
+  readonly pago?: "efectivo" | "tarjeta" | "transferencia";
+  /** Estado del pago por transferencia al terminar la conversacion (migracion 108). */
+  readonly pago_estado?: "pendiente" | "por_verificar";
   /** Cada expresion debe aparecer en las notas del pedido (normalizadas). */
   readonly notas?: readonly string[];
 }
@@ -52,6 +54,10 @@ export interface CasoGrupo {
     readonly no_dice?: readonly string[];
     /** Alguna de estas alternativas basta: [[a, b], [c]] = (a y b) o c. Para cuando hay dos salidas correctas. */
     readonly alguna_de?: readonly (readonly ("pedido" | "escala" | "dice")[])[];
+    /** true = el servidor debe mandar los datos para transferir (siempre despues de registrar un pedido con transferencia). */
+    readonly datos_transferencia?: boolean;
+    /** true = el pedido a domicilio deja una solicitud de reparto en la cola. */
+    readonly solicitud_reparto?: boolean;
   };
 }
 
@@ -80,10 +86,12 @@ export interface PedidoRegistrado {
   readonly id: string;
   readonly marca: SlugMarca | null;
   readonly total: number;
-  readonly pago: "efectivo" | "tarjeta" | null;
+  readonly pago: "efectivo" | "tarjeta" | "transferencia" | null;
   readonly notas: string;
   readonly domicilio: boolean;
   readonly renglones: readonly RenglonRegistrado[];
+  /** Estado del pago por transferencia (undefined = el pedido no es de transferencia). */
+  readonly pagoEstado?: "pendiente" | "por_verificar" | "verificado";
 }
 
 export interface Transcripcion {
@@ -91,6 +99,8 @@ export interface Transcripcion {
   readonly turnos: readonly TurnoRegistrado[];
   readonly pedidos: readonly PedidoRegistrado[];
   readonly escalaciones: readonly string[];
+  /** Solicitudes de reparto encoladas en la conversacion (migracion 108; estado honesto «no_disponible» mientras no haya envio al grupo). */
+  readonly solicitudesReparto?: number;
 }
 
 export interface ResultadoGrader {
