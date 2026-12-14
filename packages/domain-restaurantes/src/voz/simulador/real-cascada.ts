@@ -1,0 +1,135 @@
+// MODO REAL de la prueba ciega de voz por la CASCADA (manual; NUNCA corre en CI ni en `npm test`): los mismos guiones y graders que la prueba
+// con Gemini Live, pero el agente es el LLM de texto de la cascada (`crearProveedorCascadaLlamada` de voice-core en modo texto) sobre OpenRouter,
+// con el enrutamiento de retencion cero de la voz (`provider.zdr` + `only` = Vertex/Bedrock/Azure, `VOZ_PLATAFORMA.cascadaV2.llm.proveedoresZdr`).
+// Sirve para comparar modelos de la cascada (bake-off). NO ejercita STT ni TTS: el texto del cliente entra tal cual y la sintesis va contra un
+// `fetch` falso que devuelve audio vacio (sin costo ni red). Protecciones:
+//   * exige VOZ_CASCADA_REAL=1, OPENROUTER_API_KEY y VOZ_CASCADA_MODEL (sin ellas lanza antes de cualquier red);
+//   * tope de gasto REAL (VOZ_CASCADA_MAX_USD, por omision 1): suma el `usage.cost` de OpenRouter de cada turno y corta al alcanzarlo;
+//   * se omiten los guiones `soloFalso` (dependen de provocar fallas del proveedor).
+// Uso: VOZ_CASCADA_REAL=1 OPENROUTER_API_KEY=... VOZ_CASCADA_MODEL=openai/gpt-6-luna npm run evals:voz:cascada:real -w @atiende/domain-restaurantes
+import { OpenRouterProvider } from "@atiende/agent-core";
+import type { LlmMessage, OpenRouterModelParams } from "@atiende/agent-core";
+import { VOZ_PLATAFORMA, crearProveedorCascadaLlamada } from "@atiende/voice-core";
+import type { PuertoLlmVoz } from "@atiende/voice-core";
+import { percentil } from "../../evals/agente-pm/real.ts";
+import { correrGuion } from "./correr-guion.ts";
+import { evaluarLlamada } from "./graders-voz.ts";
+import { GUIONES_ES_MX } from "./guiones-es-mx.ts";
+import { crearMundoVoz } from "./mundo-voz.ts";
+import { instruccionVozPm } from "./prompt-voz.ts";
+import type { ResultadoGrader } from "./tipos.ts";
+
+export interface OpcionesCascadaReal {
+  readonly apiKey: string;
+  readonly model: string;
+  readonly maxUsd: number;
+  readonly only: readonly string[];
+  readonly guiones?: readonly string[];
+  /** URL de chat/completions (solo pruebas con un servidor falso). */
+  readonly baseUrl?: string;
+}
+
+export function opcionesCascadaRealDesdeEntorno(env: Readonly<Record<string, string | undefined>> = process.env): OpcionesCascadaReal {
+  if (env.VOZ_CASCADA_REAL !== "1") throw new Error("Modo real apagado: define VOZ_CASCADA_REAL=1 (cuesta dinero; nunca corre en CI).");
+  if (!env.OPENROUTER_API_KEY) throw new Error("Falta OPENROUTER_API_KEY.");
+  if (!env.VOZ_CASCADA_MODEL) throw new Error("Falta VOZ_CASCADA_MODEL (modelo explicito; no se elige uno por omision).");
+  const maxUsd = Number(env.VOZ_CASCADA_MAX_USD ?? "1");
+  if (!Number.isFinite(maxUsd) || maxUsd <= 0) throw new Error("VOZ_CASCADA_MAX_USD debe ser un numero positivo.");
+  const only = (env.VOZ_CASCADA_ONLY?.split(",").map((s) => s.trim()).filter(Boolean) ?? []);
+  return {
+    apiKey: env.OPENROUTER_API_KEY,
+    model: env.VOZ_CASCADA_MODEL,
+    maxUsd,
+    only: only.length > 0 ? only : [...VOZ_PLATAFORMA.cascadaV2.llm.proveedoresZdr],
+    guiones: env.VOZ_EVALS_GUIONES?.split(",").map((s) => s.trim()).filter(Boolean),
+  };
+}
+
+/** Parametros del modelo en la cascada: sin temperatura (con `require_parameters` Luna y Haiku la rechazan) y esfuerzo bajo solo donde OpenRouter lo
+ *  admite (OpenAI y Anthropic, como el puerto v2 del worker). Pura. */
+export function paramsCascadaEvals(model: string): OpenRouterModelParams {
+  const conEsfuerzo = model.startsWith("openai/") || model.startsWith("anthropic/");
+  return { temperature: "omit", minMaxTokens: 1500, ...(conEsfuerzo ? { reasoningEffort: "low" as const } : {}) };
+}
+
+export interface ResultadoCascadaReal {
+  readonly resultados: readonly { readonly id: string; readonly ok: boolean; readonly graders: readonly ResultadoGrader[]; readonly error?: string; readonly costoUsd: number; readonly herramientasRechazadas: number }[];
+  readonly gastoUsd: number;
+  readonly latenciaMedianaMs: number | null;
+  readonly latenciaP95Ms: number | null;
+  readonly noCorridos: readonly string[];
+  readonly cortadoPorTope: boolean;
+}
+
+class TopeDeGastoVoz extends Error {}
+
+/** `fetch` de la sintesis: audio vacio, sin red (la prueba mide al LLM, no al TTS). */
+const fetchSinAudio: typeof fetch = async () => new Response(new Uint8Array(0), { status: 200, headers: { "content-type": "audio/pcm" } });
+
+export async function ejecutarCascadaReal(opts: OpcionesCascadaReal): Promise<ResultadoCascadaReal> {
+  const proveedor = new OpenRouterProvider({
+    apiKey: opts.apiKey,
+    model: opts.model,
+    appName: "Atiende evals voz",
+    params: paramsCascadaEvals(opts.model),
+    routing: { zdr: true, only: [...opts.only] },
+    ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}),
+  });
+  let gasto = 0;
+  let gastoGuion = 0;
+  const latencias: number[] = [];
+  const llm: PuertoLlmVoz = {
+    async completar(p) {
+      if (gasto >= opts.maxUsd) throw new TopeDeGastoVoz();
+      const mensajes: LlmMessage[] = p.mensajes.map((m) => {
+        if (m.role === "assistant") return { role: "assistant", content: m.content, ...(m.toolCalls ? { toolCalls: m.toolCalls.map((t) => ({ id: t.id, name: t.nombre, argumentsJson: t.argsJson })) } : {}) };
+        if (m.role === "tool") return { role: "tool", toolCallId: m.toolCallId, content: m.content };
+        return { role: "user", content: m.content };
+      });
+      const t0 = Date.now();
+      const r = await proveedor.complete({
+        system: p.system,
+        messages: mensajes,
+        tools: p.herramientas.map((h) => ({ name: h.name, description: h.description, parameters: h.parameters as unknown as Record<string, unknown> })),
+        maxOutputTokens: 400,
+        ...(p.senal ? { signal: p.senal } : {}),
+      });
+      latencias.push(Date.now() - t0);
+      gasto += r.costUsd;
+      gastoGuion += r.costUsd;
+      return { texto: r.text, toolCalls: (r.toolCalls ?? []).map((t) => ({ id: t.id, nombre: t.name, argsJson: t.argumentsJson })), costoMicroUsd: Math.max(0, Math.round(r.costUsd * 1_000_000)), costoReal: true };
+    },
+  };
+  const mundoRef = crearMundoVoz();
+  const branches = [
+    { propertyId: mundoRef.propertyId, slug: "fco-montejo", name: "Francisco de Montejo", address: null },
+    { propertyId: "altabrisa", slug: "altabrisa", name: "Altabrisa", address: null },
+  ];
+  const instruccion = instruccionVozPm(branches, "lunes 18:30", "lunes", "fco-montejo");
+  const seleccion = GUIONES_ES_MX.filter((g) => !g.soloFalso && (!opts.guiones || opts.guiones.some((id) => g.id.startsWith(id))));
+  const resultados: ResultadoCascadaReal["resultados"][number][] = [];
+  const noCorridos: string[] = [];
+  let cortado = false;
+  for (const guion of seleccion) {
+    if (cortado || gasto >= opts.maxUsd) {
+      cortado = true;
+      noCorridos.push(guion.id);
+      continue;
+    }
+    gastoGuion = 0;
+    try {
+      const llamada = await correrGuion(guion, { instruccion, proveedor: () => crearProveedorCascadaLlamada({ apiKey: "sin-uso-en-modo-texto", llm, fetchFn: fetchSinAudio }) });
+      const graders = await evaluarLlamada(llamada);
+      const herramientasRechazadas = llamada.tools.filter((t) => typeof t.resultado === "object" && t.resultado !== null && "error" in t.resultado).length;
+      resultados.push({ id: guion.id, ok: graders.every((g) => g.ok), graders, costoUsd: gastoGuion, herramientasRechazadas });
+    } catch (err) {
+      if (err instanceof TopeDeGastoVoz) {
+        cortado = true;
+        noCorridos.push(guion.id);
+        continue;
+      }
+      resultados.push({ id: guion.id, ok: false, graders: [], error: err instanceof Error ? err.message.slice(0, 200) : "error", costoUsd: gastoGuion, herramientasRechazadas: 0 });
+    }
+  }
+  return { resultados, gastoUsd: gasto, latenciaMedianaMs: percentil(latencias, 50), latenciaP95Ms: percentil(latencias, 95), noCorridos, cortadoPorTope: cortado };
+}
