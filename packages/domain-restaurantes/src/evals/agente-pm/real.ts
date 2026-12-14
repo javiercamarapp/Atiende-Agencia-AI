@@ -43,6 +43,8 @@ export interface OpcionesReal {
   /** Enrutamiento de OpenRouter del AGENTE (PM_EVALS_ZDR=1 y PM_EVALS_ONLY=prov1,prov2): el mismo `provider.zdr`/`only` que produccion. Un modelo
    *  sin endpoint de retencion cero en esos proveedores responde 404 y el caso cuenta como INFRA (no elegible). */
   readonly routing?: OpenRouterRouting;
+  /** Casos en paralelo dentro del mismo proceso (PM_EVALS_CONCURRENCIA, 1 a 8; por omision 1). La red es el cuello de botella, no la maquina. */
+  readonly concurrencia?: number;
 }
 
 /** Metricas de un caso del modo real: costo de la conversacion (agente + cliente), latencia del agente por turno del cliente (suma de sus llamadas
@@ -105,6 +107,8 @@ export function opcionesRealDesdeEntorno(env: Readonly<Record<string, string | u
     ...(effort ? { reasoningEffort: effort as OpenRouterModelParams["reasoningEffort"] } : {}),
     minMaxTokens: 1500,
   };
+  const concurrencia = Number(env.PM_EVALS_CONCURRENCIA ?? "1");
+  if (!Number.isInteger(concurrencia) || concurrencia < 1 || concurrencia > 8) throw new Error("PM_EVALS_CONCURRENCIA debe ser un entero de 1 a 8.");
   const only = env.PM_EVALS_ONLY?.split(",").map((s) => s.trim()).filter(Boolean);
   const routing: OpenRouterRouting | undefined = env.PM_EVALS_ZDR === "1" ? { zdr: true, ...(only && only.length > 0 ? { only } : {}) } : undefined;
   return {
@@ -117,6 +121,7 @@ export function opcionesRealDesdeEntorno(env: Readonly<Record<string, string | u
     traza: env.PM_EVALS_TRAZA === "1",
     ...(env.PM_EVALS_MODEL_CLIENTE ? { modeloCliente: env.PM_EVALS_MODEL_CLIENTE } : {}),
     ...(routing ? { routing } : {}),
+    ...(concurrencia > 1 ? { concurrencia } : {}),
   };
 }
 
@@ -176,10 +181,12 @@ export async function ejecutarSuiteReal(opts: OpcionesReal): Promise<ResultadoRe
   const noCorridos: string[] = [];
   let cortado = false;
 
-  for (const caso of seleccion) {
+  const porIndice: (ResultadoCasoReal | undefined)[] = [];
+  const noCorridosPorIndice: (string | undefined)[] = [];
+  const correrUno = async (caso: CasoEval, indice: number): Promise<void> => {
     if (cortado) {
-      noCorridos.push(caso.id);
-      continue;
+      noCorridosPorIndice[indice] = caso.id;
+      return;
     }
     let ok = true;
     let ultimo: (ResultadoCaso & { metricas?: MetricasCasoReal }) | null = null;
@@ -191,17 +198,29 @@ export async function ejecutarSuiteReal(opts: OpcionesReal): Promise<ResultadoRe
     } catch (err) {
       if (err instanceof TopeDeGasto) {
         cortado = true;
-        noCorridos.push(caso.id);
-        continue;
+        noCorridosPorIndice[indice] = caso.id;
+        return;
       }
       // El proveedor siguio fallando tras los reintentos: el caso cuenta como fallo de infraestructura y la corrida sigue.
       ultimo = { casoId: caso.id, ok: false, graders: [{ grader: "INFRA", ok: false, detalle: `el proveedor fallo tras reintentos: ${err instanceof Error ? err.message.slice(0, 160) : String(err)}` }] };
       ok = false;
     }
     const resultadoCaso = { ...(ultimo as ResultadoCaso), ok, repeticiones: opts.k };
-    resultados.push(resultadoCaso);
+    porIndice[indice] = resultadoCaso;
     opts.alTerminarCaso?.(resultadoCaso);
-  }
+  };
+  // Casos en paralelo dentro del MISMO proceso (PM_EVALS_CONCURRENCIA, por omision 1): cada caso tiene su propio mundo y su propia conversacion;
+  // solo se comparten el tope de gasto y el gateway. Los resultados se devuelven en el orden de la suite.
+  let siguiente = 0;
+  const trabajador = async (): Promise<void> => {
+    while (siguiente < seleccion.length) {
+      const indice = siguiente++;
+      await correrUno(seleccion[indice]!, indice);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.min(opts.concurrencia ?? 1, seleccion.length)) }, trabajador));
+  resultados.push(...porIndice.filter((r): r is ResultadoCasoReal => r !== undefined));
+  noCorridos.push(...noCorridosPorIndice.filter((id): id is string => id !== undefined));
   const metricas = resumirMetricas(resultados.flatMap((r) => (r.metricas ? [r.metricas] : [])));
   return { resultados, metricas, gastoUsd: gasto, noCorridos, cortadoPorTope: cortado };
 }
