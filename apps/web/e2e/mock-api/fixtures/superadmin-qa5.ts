@@ -326,6 +326,13 @@ const mesQuery = (q: URLSearchParams): string => {
 };
 
 export const rutasSuperadminQa5: readonly Ruta[] = [
+  // «Generar ahora» del parte diario: este entorno no tiene la tabla del resumen (la lista ya viene vacia), asi que responde el 503
+  // honesto de la API real sin la migracion; la pantalla muestra su error y no finge que se genero algo.
+  {
+    metodo: "POST",
+    patron: "/superadmin/resumen/generar",
+    manejador: () => fallo(503, "El resumen diario automático todavía no está disponible en este entorno -- falta aplicar una migración pendiente."),
+  },
   {
     metodo: "GET",
     patron: "/superadmin/authz-auditoria",
