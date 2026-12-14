@@ -166,6 +166,9 @@
     --control-sm: 2rem;
     --control-md: 2.25rem;
     --control-lg: 2.5rem;
+    /* Pestaña y chip: alturas propias (el ambito restaurantes las compacta a 32 / 28; con dedo, 44). */
+    --control-pestana: 2.25rem;
+    --control-chip: 1.75rem;
 
     /* Motion: easing de la landing + duraciones. */
     --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
@@ -426,6 +429,9 @@
     --control-sm: 2.25rem;
     --control-md: 2.5rem;
     --control-lg: 3rem;
+    /* Compactacion pedida (sistema-visual §a.3): boton y campo conservan 36/40/48; pestaña 32 y chip 28; con dedo, 44 (bloque tactil). */
+    --control-pestana: 2rem;
+    --control-chip: 1.75rem;
     --dur-fast: 200ms;
     --dur-base: 200ms;
     --ease-out: cubic-bezier(0, 0, 0.2, 1);
@@ -466,8 +472,10 @@
     --canvas: 240 9% 97.8%;
     --card: 0 0% 100%;
     --card-foreground: 18 27.8% 7.1%;
+    --control-chip: 1.75rem;
     --control-lg: 2.5rem;
     --control-md: 2.25rem;
+    --control-pestana: 2.25rem;
     --control-sm: 2rem;
     --destructive-foreground: 0 0% 100%;
     --dur-base: 250ms;
@@ -504,8 +512,10 @@
     --canvas: 240 10% 6.1%;
     --card: 240 7% 8%;
     --card-foreground: 240 4.8% 95.9%;
+    --control-chip: 1.75rem;
     --control-lg: 2.5rem;
     --control-md: 2.25rem;
+    --control-pestana: 2.25rem;
     --control-sm: 2rem;
     --destructive-foreground: 240 7% 8%;
     --dur-base: 250ms;
@@ -726,6 +736,8 @@
     --control-sm: 1.75rem;
     --control-md: 2rem;
     --control-lg: 2.25rem;
+    --control-pestana: 2rem;
+    --control-chip: 1.75rem;
     --target-min: 2.75rem;
 
     /* Espaciado y layout. */
@@ -893,6 +905,14 @@
       --control-lg: 44px;
     }
   }
+  /* Tactil del ambito restaurantes: pestaña y chip llegan a 44 (area de toque). Va en `body` (hereda a todo, portales incluidos) para no
+     tocar los bloques de tokens del ambito ni el bloque tactil ds3, que fijan sus pruebas. */
+  @media (pointer: coarse), (max-width: 767.98px) {
+    html[data-ambito="restaurantes"] body {
+      --control-pestana: 44px;
+      --control-chip: 44px;
+    }
+  }
   @media (max-width: 767.98px) {
     html[data-diseno="ds3"] {
       --pad-page: 1rem;
@@ -917,8 +937,10 @@
     --canvas: inherit;
     --card: inherit;
     --card-foreground: inherit;
+    --control-chip: inherit;
     --control-lg: inherit;
     --control-md: inherit;
+    --control-pestana: inherit;
     --control-sm: inherit;
     --destructive-foreground: inherit;
     --dur-base: inherit;
@@ -1707,6 +1729,8 @@
     box-shadow: inset 0 -2px 0 hsl(var(--action));
   }
   html[data-diseno="ds3"] .ds3-tabs-trigger.ds3-tabs-trigger:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
+  /* Ambito restaurantes: la pestaña compacta mide --control-pestana (32; 44 con dedo). Fuera del sidebar. */
+  html[data-diseno="ds3"][data-ambito="restaurantes"] .ds3-tabs-list.ds3-tabs-list:not(.flex-wrap):where(:not([data-ambito-base] *)) { height: var(--control-pestana); }
   html[data-diseno="ds3"] .ds3-tabs-content { margin-top: var(--gap-bloque); }
 }
 
