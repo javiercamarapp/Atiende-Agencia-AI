@@ -89,12 +89,11 @@ const CASOS: Caso[] = [
 ];
 
 // Casos del suelto que HOY fallan con el buscador del monorrepo (searchProducts). Observado el 6-nov-2026 al portar.
+// Trinquete: «horchata grande» y «coca cola grande» salen de la lista el 14-dic-2026 (el agente del grupo trata «grande/chica» como nota de tamaño).
 const FALLAN_EN_MONORREPO_HOY: readonly string[] = [
   "heineken 00",
   "bistec por kilo",
   "bistec normal por kilo",
-  "horchata grande",
-  "coca cola grande",
   "té frío",
   "mole",
   "sol",
