@@ -53,7 +53,6 @@ const SuperAdminShell = cargaPerezosa(() => import("./superadmin/SuperAdminShell
 const SuperAdminOrganizacionesPage = cargaPerezosa(() => import("./superadmin/pages/Organizaciones.tsx"), "SuperAdminOrganizacionesPage");
 const SuperAdminOrganizacionFichaPage = cargaPerezosa(() => import("./superadmin/pages/OrganizacionFicha.tsx"), "SuperAdminOrganizacionFichaPage");
 const SuperAdminConsumoIaPage = cargaPerezosa(() => import("./superadmin/pages/ConsumoIa.tsx"), "SuperAdminConsumoIaPage");
-const SuperAdminBreakGlassPage = cargaPerezosa(() => import("./superadmin/pages/BreakGlass.tsx"), "SuperAdminBreakGlassPage");
 const SuperAdminImpersonacionPage = cargaPerezosa(() => import("./superadmin/pages/Impersonacion.tsx"), "SuperAdminImpersonacionPage");
 const SuperAdminAuthzAuditoriaPage = cargaPerezosa(() => import("./superadmin/pages/AuthzAuditoria.tsx"), "SuperAdminAuthzAuditoriaPage");
 const SuperAdminIntegracionesPage = cargaPerezosa(() => import("./superadmin/pages/Integraciones.tsx"), "SuperAdminIntegracionesPage");
@@ -376,11 +375,6 @@ const RestaurantesPlanRoute = shellRoute(RestaurantesShell, "/restaurantes/login
 // Seguridad de la cuenta (PL-21): pagina compartida (correo, contrasena, Google, sesiones) en el shell de cada vertical.
 const RestaurantesSeguridadRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <SeguridadCuentaPagina apiBaseUrl={ctx.apiBaseUrl} token={ctx.token} orgSlug={ctx.orgSlug} vertical="restaurantes" />);
 
-function SuperAdminBreakGlassRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminBreakGlassPage {...ctx} />;
-}
-
 function SuperAdminImpersonacionRoute() {
   const ctx = useSuperAdminCtx();
   return <SuperAdminImpersonacionPage {...ctx} />;
@@ -488,7 +482,6 @@ export function App() {
           <Route path="/superadmin/costos-facturacion" element={<SuperAdminCostosFacturacionRoute />} />
           <Route path="/superadmin/planes" element={<SuperAdminPlanesRoute />} />
           <Route path="/superadmin/notificaciones" element={<SuperAdminNotificacionesRoute />} />
-          <Route path="/superadmin/break-glass" element={<SuperAdminBreakGlassRoute />} />
           <Route path="/superadmin/impersonacion" element={<SuperAdminImpersonacionRoute />} />
           <Route path="/superadmin/auditoria-denegaciones" element={<SuperAdminAuthzAuditoriaRoute />} />
           <Route path="/superadmin/integraciones" element={<SuperAdminIntegracionesRoute />} />

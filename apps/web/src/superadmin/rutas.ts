@@ -13,7 +13,6 @@
 import {
   Activity,
   Bot,
-  AlertOctagon,
   BellOff,
   Building2,
   Coins,
@@ -72,7 +71,6 @@ export const PLATAFORMA: readonly RutaSuperadmin[] = [{ to: "/superadmin/integra
 export const CONTROL: readonly RutaSuperadmin[] = [
   { to: "/superadmin/seguridad", label: "Seguridad (MFA)", icon: KeyRound },
   { to: "/superadmin/impersonacion", label: "Impersonación", icon: ShieldAlert },
-  { to: "/superadmin/break-glass", label: "Romper cristal", icon: AlertOctagon },
   { to: "/superadmin/auditoria-denegaciones", label: "Auditoría de denegaciones", icon: ShieldOff },
   { to: "/superadmin/privacidad", label: "Privacidad", icon: Lock },
   { to: "/superadmin/supresion", label: "Supresión de contactos", icon: BellOff },
@@ -134,6 +132,7 @@ export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/ejecutivo": "/superadmin/costos-facturacion",
   "/superadmin/zona-cfo": "/superadmin/seguridad",
   "/superadmin/paneles": "/superadmin",
+  "/superadmin/break-glass": "/superadmin/organizaciones",
   // SA-L-20: la gestion de organizaciones es la pestana "Gestion" de Organizaciones (sin 404 en enlaces y notificaciones viejas).
   "/superadmin/gestion-organizaciones": "/superadmin/organizaciones?tab=gestion",
   // Cerebro de ventas y Mapa de prospectos se retiraron: sus rutas vuelven al Resumen.
