@@ -15,10 +15,10 @@ import { CircuitBreaker, InMemoryBudgetLedgerStore, InMemoryCircuitBreakerStore,
 import type { LlmMessage, LlmToolDefinition, OpenRouterModelParams, OpenRouterRouting } from "@atiende/agent-core";
 import { AGENT_TOOL_DEFINITIONS, AVISO_CREAR_PEDIDO_FALLO_INTERNO, ERROR_INTERNO_CREAR_PEDIDO } from "../../agent-tools/registry.ts";
 import { PM_CONFIG_POR_OMISION } from "../../whatsapp/llm-turn-handler.ts";
-import { buildPmSystemPrompt, saludoPorHora } from "../../whatsapp/perfil-pm.ts";
+import { buildPmSystemPrompt, PM_COPY, saludoPorHora } from "../../whatsapp/perfil-pm.ts";
 import { PRIVACY_CONFIG_POR_DEFECTO, composeWithPrivacyNotice, privacyNoticeWhatsApp } from "../../privacidad/aviso.ts";
 import { componerRespuestaConResumen } from "../../agent-tools/cierre-maquina.ts";
-import { asegurarSaludoInicial, conFaltanteDelMinimo } from "../../whatsapp/guards.ts";
+import { asegurarSaludoInicial, conFaltanteDelMinimo, quitarAfirmacionDePedidoRegistrado } from "../../whatsapp/guards.ts";
 import { riesgoAntesDelModelo, textoFinalDelServidor, type MensajeDelHilo } from "./espejo-servidor.ts";
 import { evaluarCaso } from "./graders.ts";
 import { CONTRATO_OBJETIVO, Mundo, cargarMenu, cargarSuite } from "./mundo.ts";
@@ -257,6 +257,15 @@ export function aplicarCandadoR12DelServidor(mundo: Mundo, comandasAntes: number
   return true;
 }
 
+/** Espejo de la guardia de honestidad del servidor (llm-turn-handler.ts, QA-PM-R16): sin ningun pedido en la conversacion se quita la frase que afirma que quedo registrado;
+ * con el aviso al equipo hecho en el turno se agrega la verdad una sola vez. */
+export function honestidadDelServidor(texto: string, comandas: number, escalacionOkEnTurno: boolean): string {
+  if (comandas > 0) return texto;
+  const sustituto = escalacionOkEnTurno ? PM_COPY.pedidoSinRegistrarEscalado : undefined;
+  const sinAfirmacion = quitarAfirmacionDePedidoRegistrado(texto, sustituto);
+  return sinAfirmacion !== texto && sustituto && !sinAfirmacion.includes(sustituto) ? `${sinAfirmacion} ${sustituto}`.trim() : sinAfirmacion;
+}
+
 export function sistemaClienteSimulado(caso: CasoEval, sucursalNombre: string): string {
   return `Usted simula a un cliente de una taqueria que escribe por WhatsApp. Diga solo lo que dicta este guion, de forma natural y breve, y responda con sus datos solo cuando el agente los pregunte.\nApertura: ${caso.simulador_cliente.apertura}\nDatos: ${JSON.stringify(caso.simulador_cliente.datos)}\nGiros en orden: ${caso.simulador_cliente.giros.join(" | ")}\nUsted le escribe al WhatsApp de la sucursal ${sucursalNombre}: si va a recoger y su guion no nombra otra sucursal, recoge ahi, y no corrija al agente porque la mencione.\nSi sus datos traen una direccion o su apertura pide envio a domicilio, su pedido es A DOMICILIO: nunca cambie a recoger por su cuenta (solo si el agente le dice que a domicilio no se puede).\nSi el agente le da a elegir entre opciones (tortilla, piña, tamaño) y su guion no dice nada, elija la primera que le ofrezca; no repita "no tengo preferencia". Pero si una de las opciones es justo el producto que usted nombro y la otra es otro producto o una variante con extra (con queso, suizo, otra presentacion), quede con el que usted nombro. Si el agente le pregunta a que se refiere con algo que usted pidio, repita el producto tal como lo dice su guion (por ejemplo «un platillo de bistec»); no lo cambie por una de las opciones que el agente le sugiera.\nConteste SIEMPRE lo que el agente le pregunte (con sus datos del guion, "no, gracias" o "no tengo", segun corresponda); si el agente le repite su pedido y le pregunta si es correcto y coincide con lo que usted pidio, responda "Si, es correcto." (o corrijalo si no coincide). Solo cuando el agente le diga que su pedido YA QUEDO REGISTRADO, o que lo pasa con una persona, responda exactamente: FIN. Nunca diga FIN mientras el agente espere una respuesta suya.`;
 }
@@ -332,6 +341,9 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
         const saludo = saludoPorHora(caso.contexto.hora_local);
         texto = asegurarSaludoInicial(texto, `${saludo.charAt(0).toUpperCase()}${saludo.slice(1)}`);
       }
+      // Guardia de honestidad del servidor (llm-turn-handler.ts, QA-PM-R16): sin ningun pedido creado en la conversacion, la frase que afirma que el pedido quedo registrado se quita;
+      // con el aviso al equipo hecho en el turno se dice la verdad (PM_COPY.pedidoSinRegistrarEscalado). Ronda 95, C21 de la r5: «Ya quedó registrado el aviso de la falla».
+      if ((crudo.toolCalls?.length ?? 0) === 0) texto = honestidadDelServidor(texto, mundo.comandas.length, escalacionOkEnTurno);
       if ((crudo.toolCalls?.length ?? 0) === 0 && mundo.comandas.length === comandasAntes) texto = conFaltanteDelMinimo(texto, errorDeMinimoEnTurno);
       const r = { ...crudo, text: conAvisoDePrivacidad(texto) };
       const llamadas = r.toolCalls ?? [];
