@@ -75,7 +75,7 @@ test.describe("superadmin @humo", () => {
     await expect(fila).toBeVisible();
     if ((page.viewportSize()?.width ?? 0) >= 768) {
       const tabla = page.getByRole("table", { name: "Organizaciones" });
-      for (const col of ["Organización", "Plan", "Operaciones 30 d", "Costo IA 30 d", "Margen", "Onboarding"]) await expect(tabla.getByRole("columnheader", { name: new RegExp(col) })).toBeVisible();
+      for (const col of ["Organización", "Plan", "Operaciones 30 d", "Costo IA 30 d", "Margen"]) await expect(tabla.getByRole("columnheader", { name: new RegExp(col) })).toBeVisible();
     }
     await expect(page.getByTestId("hbars")).toBeVisible();
     if ((page.viewportSize()?.width ?? 0) >= 640) await expect(page.getByTestId("odometro")).toBeVisible();
@@ -97,8 +97,8 @@ test.describe("superadmin @humo", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Taqueria El Faro/);
     for (const titulo of ["Uso · últimos 30 días", "Costo"]) await expect(page.getByRole("heading", { level: 2, name: titulo, exact: true })).toBeVisible();
     for (const titulo of ["Membresías", "Últimos errores", "Facturación y contrato"]) await expect(page.getByText(titulo, { exact: true })).toBeVisible();
-    await expect(page.getByText(/^Onboarding · \d+\/\d+$/)).toBeVisible();
-    await expect(page.getByText("No se pudo medir").or(page.getByText("Pendiente")).first()).toBeVisible();
+    // 1df7f3a14: la ficha ya no pinta el checklist de onboarding (ni la tabla su columna).
+    await expect(page.getByText(/^Onboarding · \d+\/\d+$/)).toHaveCount(0);
 
     // Una organizacion inexistente: 404 honesto, no una pantalla en blanco.
     await page.goto("/superadmin/organizaciones/00000000-0000-4000-8000-000000000000");

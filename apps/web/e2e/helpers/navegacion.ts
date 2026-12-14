@@ -1,4 +1,5 @@
-// Navegacion por el Sidebar (escritorio) y la barra inferior + hoja "Más" (movil) de VerticalShell.
+// Navegacion de escritorio de VerticalShell -- la barra superior de grupos (rediseño estilo Skipper, 14-dic-2026; menus en Popover)
+// o el Sidebar del diseño legado -- y la barra inferior + hoja "Más" (movil).
 import { expect } from "@playwright/test";
 import type { Locator, Page } from "@playwright/test";
 
@@ -12,8 +13,80 @@ export function esMovil(page: Page): boolean {
   return v !== null && v.width < 768;
 }
 
+/** Navegacion de escritorio: la barra de grupos (ds3, por omision) o el Sidebar (diseño legado). */
 export function sidebar(page: Page): Locator {
-  return page.getByRole("complementary", { name: "Navegación principal" });
+  return page.getByRole("complementary", { name: "Navegación principal" }).or(barraGrupos(page));
+}
+
+/** La barra de grupos visible (en movil existe en el DOM pero va oculta: `hidden md:grid`). */
+export function barraGrupos(page: Page): Locator {
+  return page.getByTestId("barra-grupos").filter({ visible: true });
+}
+
+async function conBarraGrupos(page: Page): Promise<boolean> {
+  return (await barraGrupos(page).count()) > 0;
+}
+
+/** Abre un Popover de la barra (grupo o cuenta), espera su contenido y lo devuelve. */
+async function abrirPopover(page: Page, disparador: Locator, clase: string): Promise<Locator> {
+  await disparador.click();
+  const menu = page.locator(`.${clase}`).last();
+  await expect(menu).toBeVisible();
+  return menu;
+}
+
+async function cerrarPopover(page: Page, menu: Locator): Promise<void> {
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+}
+
+/** Botones de grupo de la barra superior (cada uno abre su menu). */
+function gruposDeBarra(page: Page): Locator {
+  return barraGrupos(page).locator("button.ds3-grupo-btn");
+}
+
+function cuentaDeBarra(page: Page): Locator {
+  return barraGrupos(page).locator("button.ds3-circulo-avatar");
+}
+
+/** Enlaces de la barra superior: enlaces directos, cada menu de grupo, campana y menu de cuenta (en ese orden). */
+async function enlacesBarra(page: Page): Promise<EnlaceNav[]> {
+  const unicos = new Map<string, EnlaceNav>();
+  const agregar = (lista: EnlaceNav[]) => {
+    for (const e of lista) if (!unicos.has(e.href)) unicos.set(e.href, e);
+  };
+  agregar(await leerEnlaces(barraGrupos(page).locator("nav")));
+  const grupos = gruposDeBarra(page);
+  const n = await grupos.count();
+  for (let i = 0; i < n; i++) {
+    const menu = await abrirPopover(page, grupos.nth(i), "ds3-grupo-menu");
+    agregar(await leerEnlaces(menu));
+    await cerrarPopover(page, menu);
+  }
+  agregar((await leerEnlaces(barraGrupos(page))).filter((e) => !e.href.startsWith("#")));
+  const cuenta = await abrirPopover(page, cuentaDeBarra(page), "ds3-cuenta-menu");
+  agregar(await leerEnlaces(cuenta));
+  await cerrarPopover(page, cuenta);
+  return [...unicos.values()];
+}
+
+/** Devuelve el enlace a `href` de la barra superior, abriendo el menu (grupo o cuenta) que lo contiene. */
+async function abrirEnBarra(page: Page, href: string): Promise<Locator> {
+  const directo = barraGrupos(page).locator(`a[href="${href}"]`).first();
+  if ((await directo.count()) > 0) return directo;
+  const grupos = gruposDeBarra(page);
+  const n = await grupos.count();
+  for (let i = 0; i < n; i++) {
+    const menu = await abrirPopover(page, grupos.nth(i), "ds3-grupo-menu");
+    const enlace = menu.locator(`a[href="${href}"]`).first();
+    if ((await enlace.count()) > 0) return enlace;
+    await cerrarPopover(page, menu);
+  }
+  const cuenta = await abrirPopover(page, cuentaDeBarra(page), "ds3-cuenta-menu");
+  const enlace = cuenta.locator(`a[href="${href}"]`).first();
+  if ((await enlace.count()) > 0) return enlace;
+  await cerrarPopover(page, cuenta);
+  throw new Error(`La barra superior no tiene ningun enlace a ${href}`);
 }
 
 export function barraMovil(page: Page): Locator {
@@ -22,7 +95,7 @@ export function barraMovil(page: Page): Locator {
 
 /** Botones de grupo del Sidebar (un acordeon: abrir uno cierra el anterior; los grupos "siempre abiertos" no tienen boton). */
 function botonesDeGrupo(page: Page): Locator {
-  return sidebar(page).locator("button[aria-expanded]");
+  return page.getByRole("complementary", { name: "Navegación principal" }).locator("button[aria-expanded]");
 }
 
 async function leerEnlaces(raiz: Locator): Promise<EnlaceNav[]> {
@@ -39,6 +112,7 @@ async function leerEnlaces(raiz: Locator): Promise<EnlaceNav[]> {
 
 /** Enlaces de seccion del Sidebar de escritorio: recorre cada grupo del acordeon y une lo que muestra cada uno. */
 export async function enlacesSidebar(page: Page): Promise<EnlaceNav[]> {
+  if (await conBarraGrupos(page)) return enlacesBarra(page);
   const unicos = new Map<string, EnlaceNav>();
   // Gana el PRIMER enlace de cada ruta y el menu (`<nav>`) va antes que las pildoras del pie, que pueden repetir un destino con
   // otro texto ("Pregúntale a tus datos" repite "Copiloto" en restaurantes). Si el grupo abierto por defecto no trae ese destino,
@@ -62,6 +136,7 @@ export async function enlacesSidebar(page: Page): Promise<EnlaceNav[]> {
 
 /** Abre el grupo del Sidebar que contiene `href` (si ya esta visible no hace nada). */
 async function abrirGrupoDe(page: Page, href: string): Promise<Locator> {
+  if (await conBarraGrupos(page)) return abrirEnBarra(page, href);
   const enlace = sidebar(page).locator(`a[href="${href}"]`).first();
   if ((await enlace.count()) > 0) return enlace;
   const botones = botonesDeGrupo(page);

@@ -2,7 +2,7 @@
 // (escritorio/movil, claro/oscuro: @oscuro) contra la API simulada. Comprueba lo que jsdom no ve: en escritorio, dos columnas
 // iguales con el panel oscuro a la IZQUIERDA (radio 24, a 12 px del borde) y la esfera de particulas en un canvas real; en
 // movil, una columna sin canvas; Fraunces/Instrument Sans/IBM Plex Mono; campo de 44 con radio 12; pildoras de 48 con el
-// boton de correo en tinta; columna de 470; ES/EN; SOLO enlace por correo y Google (sin contrasena); tema SIEMPRE claro.
+// boton de correo en tinta (marino muy oscuro); columna de 470; ES/EN; SOLO enlace por correo y Google (sin contrasena); tema SIEMPRE claro.
 // El medidor ds3 y axe viven en e2e-ds3/login.spec.ts (verificacion visual, con capturas).
 import type { Page } from "@playwright/test";
 import { VERTICALES } from "../mock-api/personas.ts";
@@ -53,7 +53,8 @@ for (const v of VERTICALES) {
     }
     const cta = await estilo(page, "form button[type=submit]");
     expect(parseFloat(cta.radio)).toBeGreaterThan(100);
-    expect(Math.max(...cta.fondo.match(/\d+/g)!.slice(0, 3).map(Number)), "boton de correo en tinta (casi negro)").toBeLessThan(40);
+    // Tinta del rediseño estilo Skipper (14-dic-2026): azul marino muy oscuro (#121e3f), ya no casi negro.
+    expect(Math.max(...cta.fondo.match(/\d+/g)!.slice(0, 3).map(Number)), "boton de correo en tinta (marino muy oscuro)").toBeLessThan(70);
     expect((await page.locator(".ld3-copia").boundingBox())!.width).toBeLessThanOrEqual(470.5);
     expect(await page.evaluate(() => document.scrollingElement!.scrollWidth <= window.innerWidth)).toBe(true);
 

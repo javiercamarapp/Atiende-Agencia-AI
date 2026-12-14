@@ -3,7 +3,7 @@
 // Se recorre el menu real con clics en las dos consolas (superadmin y restaurantes). La barra es de escritorio
 // (en movil la oculta el shell), por eso el movil se salta.
 // Tambien afirma que en CADA pagina la barra va delgada: sin campana, sin "Pregúntale a tus datos" y sin chip de fecha (orden del
-// dueno); la campana sigue accesible como pildora "Notificaciones" del pie del menu lateral.
+// dueno); la campana sigue accesible en la barra de grupos (rediseño estilo Skipper) con su ruta real.
 import { expect, test } from "../helpers/fixtures.ts";
 import type { ObjetivoLogin } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
@@ -56,7 +56,7 @@ test.describe("barra de pagina: cada pagina muestra su nombre @ds", () => {
         } else {
           expect(nombreEsperado(seccion.texto), `${objetivo}: la barra de ${seccion.href} debe llevar el nombre de la pagina`).toContain(texto);
         }
-        // La barra va delgada en CADA pagina: sin campana, sin chat, sin fecha. Las funciones siguen en el pie del menu lateral.
+        // La barra va delgada en CADA pagina: sin campana, sin chat, sin fecha. La campana vive en la barra de grupos.
         // Excepcion del diseno: la pantalla de chat (Copiloto de restaurantes) va sin encabezado en escritorio.
         const barraCompleta = page.getByTestId("barra-pagina");
         if (esCopilotoDeVertical(seccion.texto, objetivo)) await expect(barraCompleta, `${seccion.href}: la pantalla de chat va sin encabezado`).toBeHidden();
@@ -65,7 +65,7 @@ test.describe("barra de pagina: cada pagina muestra su nombre @ds", () => {
         await expect(barraCompleta.getByTestId("barra-pagina-fecha"), `${seccion.href}: sin chip de fecha en la barra`).toHaveCount(0);
         // (En el Copiloto el TITULO de la barra es ese nombre: lo que no debe haber es un boton o enlace de chat.)
         await expect(barraCompleta.getByRole("link", { name: /Pregúntale a tus datos/ }).or(barraCompleta.getByRole("button", { name: /Pregúntale a tus datos/ })), `${seccion.href}: sin boton de "Pregúntale a tus datos" en la barra`).toHaveCount(0);
-        await expect(page.locator("aside").getByRole("link", { name: "Notificaciones" }), `${seccion.href}: Notificaciones accesible en el pie del menu`).toHaveCount(1);
+        await expect(page.getByTestId("barra-campana"), `${seccion.href}: campana accesible en la barra de grupos`).toHaveAttribute("href", /\/notificaciones$/);
         nombres.add(texto);
         await expect(page.getByRole("heading", { level: 1 }), `${seccion.href}: un solo <h1> por pantalla`).toHaveCount(1);
       }

@@ -3,7 +3,7 @@
 // desde el historial. La respuesta sale de la fixture NDJSON de e2e/mock-api (jamas de la SPA).
 import { expect, test } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
-import { abrirMasMovil, esMovil, sidebar } from "../helpers/navegacion.ts";
+import { abrirMasMovil, esMovil, irASeccion } from "../helpers/navegacion.ts";
 import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 
 const RUTA = `/restaurantes/${restaurantes.orgSlug}/copiloto`;
@@ -18,7 +18,7 @@ test.describe("copiloto de restaurantes @copiloto", () => {
       const hoja = await abrirMasMovil(page);
       await hoja.getByRole("link", { name: "Copiloto" }).click();
     } else {
-      await sidebar(page).getByRole("link", { name: "Copiloto", exact: true }).click();
+      await irASeccion(page, { texto: "Copiloto", href: RUTA });
     }
     await expect(page).toHaveURL(new RegExp(`${RUTA}$`));
     await afirmarPantallaSana(page, "copiloto");
@@ -61,10 +61,10 @@ test.describe("copiloto de restaurantes @copiloto", () => {
     vigilante.verificar();
   });
 
-  test("la barra superior muestra el nombre de la pagina y la pildora del pie del menu es un enlace al Copiloto (el header ya no lleva el boton)", async ({ page, iniciarSesion }) => {
+  test("la barra superior muestra el nombre de la pagina y «Pregúntale» del riel es un enlace al Copiloto (el header ya no lleva el boton)", async ({ page, iniciarSesion }) => {
     test.skip(esMovil(page), "la barra superior es de escritorio");
     await iniciarSesion("restaurantes", "owner");
-    const enlace = sidebar(page).getByRole("link", { name: "Pregúntale a tus datos" });
+    const enlace = page.getByTestId("riel-acciones").getByRole("link", { name: "Pregúntale", exact: true });
     await expect(enlace).toHaveAttribute("href", RUTA);
     await enlace.click();
     // Decision del dueno: el nombre de la funcion NUNCA va en el encabezado; vive en el menu y en el unico h1 de la portada.

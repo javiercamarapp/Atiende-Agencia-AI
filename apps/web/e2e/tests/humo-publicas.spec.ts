@@ -1,6 +1,7 @@
 // Humo de paginas publicas (sin sesion): selector de vertical, login de restaurantes, legales y 404.
 import { ClienteMock } from "../mock-api/cliente.ts";
 import { orgDe, VERTICALES } from "../mock-api/personas.ts";
+import { irASeccion } from "../helpers/navegacion.ts";
 import { CONTRASENA_ACTUAL, TOKEN_RESTABLECER, TOKEN_VERIFICAR } from "../mock-api/fixtures/cuenta.ts";
 import { afirmarSinScrollHorizontal, afirmarUnSoloMain } from "../helpers/ds.ts";
 import { abrirDialogo, cerrarConCancelar, cerrarConEscape } from "../helpers/dialogos.ts";
@@ -177,7 +178,8 @@ test.describe("publicas @humo", () => {
   test("el menu del shell de restaurantes lleva a Seguridad de la cuenta", async ({ page, iniciarSesion, vigilante }, info) => {
     test.skip(info.project.name.startsWith("movil"), "En movil el destino vive en la hoja Más (lo cubre shells-categorias); este recorrido usa el pie del Sidebar de escritorio");
     await iniciarSesion("restaurantes", "owner");
-    await page.getByRole("complementary").getByRole("link", { name: "Seguridad de la cuenta" }).click();
+    // Rediseño estilo Skipper: el destino vive en el menu de cuenta de la barra de grupos.
+    await irASeccion(page, { texto: "Seguridad de la cuenta", href: `/restaurantes/${orgDe("restaurantes").slug}/seguridad` });
     await expect(page).toHaveURL(new RegExp(`/restaurantes/${orgDe("restaurantes").slug}/seguridad$`));
     await expect(page.getByRole("heading", { level: 1, name: "Seguridad de la cuenta" })).toBeVisible();
     vigilante.verificar();
