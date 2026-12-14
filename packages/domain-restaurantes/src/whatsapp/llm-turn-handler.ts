@@ -1590,7 +1590,9 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         const toolCalls = completion.toolCalls ?? [];
         if (toolCalls.length === 0) {
           // Evals del grupo (14-dic): fuera de PM se quita una negativa en ingles («I'm sorry, but I cannot assist…») que el modelo antepone a veces.
-          const textoDelModelo = perfil === "taqueria_pm" ? (completion.text ?? "") : quitarNegativaEnIngles(completion.text ?? "");
+          // El texto fijo del servidor tras una negativa generica (RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN) no es del modelo: se manda entero.
+          const textoFijoDelServidor = eraTextoDelServidor || completion.text === RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN;
+          const textoDelModelo = perfil === "taqueria_pm" || textoFijoDelServidor ? (completion.text ?? "") : quitarNegativaEnIngles(completion.text ?? "");
           let base = reemplazarFugaDePrompt(textoDelModelo, TOOLS.map((t) => t.name)) || confirmacionDelTurno() || (perfil === "taqueria_pm" ? PM_COPY.repetirPedido : "¿Me puede repetir su pedido?");
           // R21: el pedido lo creo el SERVIDOR antes de la vuelta; si el texto del modelo lo contradice (dice que no lo registro, o cambia total u hora) manda la confirmacion del servidor.
           if (cierreAdelantado) {
