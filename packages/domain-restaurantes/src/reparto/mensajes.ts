@@ -37,8 +37,10 @@ export interface DatosMensajeReparto {
   readonly efectivoCon?: number | null;
 }
 
+/** «$1,250» / «$1,250.5»: mismo texto que es-MX sin otra llamada a toLocale (guard de formato unico PL-19, apps/web/tests/formato-unico-guard.spec.ts). */
 function pesos(n: number): string {
-  return `$${n.toLocaleString("es-MX", { minimumFractionDigits: 0, maximumFractionDigits: 2 })}`;
+  const [entero = "0", decimales] = String(Math.round(n * 100) / 100).split(".");
+  return `$${entero.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${decimales ? `.${decimales}` : ""}`;
 }
 
 function limpio(texto: string | null | undefined, max: number): string | null {
