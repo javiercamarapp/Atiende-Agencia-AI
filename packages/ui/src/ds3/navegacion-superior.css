@@ -48,6 +48,19 @@
   }
 }
 
+/* Vistas previas a pantalla completa (llamada y WhatsApp) que se montan en el marco: en modo superior el marco ya no es la caja que las
+ * contiene (el documento hace el scroll), asi que pasan a cubrir la ventana por encima de la barra (40) y del riel (35). */
+@media (min-width: 768px) {
+  html[data-diseno="ds3"] .ds3-shell[data-disposicion="superior"] .ds3-shell-marco > [role="dialog"][aria-modal="true"] {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+  }
+}
+
 /* Con riel (>= 768 y alto >= 480): el contenido y las migas le dejan 112 px (60 del riel + 22 de margen + 30 de aire). */
 @media (min-width: 768px) and (min-height: 480px) {
   html[data-diseno="ds3"] .ds3-shell[data-con-riel] .ds3-shell-contenido.ds3-shell-contenido,
