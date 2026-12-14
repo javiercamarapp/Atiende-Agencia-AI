@@ -176,3 +176,11 @@ describe("cliente reactivo sin datos que dar (ronda 95, V18 y V19 de la r3 de vo
     }
   });
 });
+
+describe("corrección planeada del cliente reactivo (ronda 95, V03 de la r4 de voz)", () => {
+  it("la instrucción pide decir la corrección antes de aceptar el pedido que el agente repite", () => {
+    const s = instruccionClienteReactivo(["Tres órdenes de bistec", "No, perdón, mejor de pastor, las mismas tres órdenes", "Sí, ahora sí"]);
+    expect(s).toMatch(/correcci[oó]n/i);
+    expect(s).toMatch(/antes de (?:decir que s[ií]|aceptar|dar cualquier otro dato)/i);
+  });
+});
