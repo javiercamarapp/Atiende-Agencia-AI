@@ -2,6 +2,8 @@ Origen de las fuentes autoalojadas (licencia SIL OFL 1.1; ver OFL-*.txt)
 
 hankengrotesk-{400,500,600}.woff2  <- paquete npm @fontsource/hanken-grotesk 5.3.0, files/hanken-grotesk-latin-{400,500,600}-normal.woff2
   tarball sha256 d2d770507b6216cced24ff3cced1ce59dade9ae61a4ed2b940290386a2e11bc7
+urbanist-latin-wght.woff2          <- paquete npm @fontsource-variable/urbanist 5.3.1, files/urbanist-latin-wght-normal.woff2 (variable 100-900)
+  tarball sha256 d6edd1274ff2d39157609a6a025890284ae41035bf2d48d400a27f56426e1fab
 ibmplexmono-{400,500}.woff2        <- paquete npm @fontsource/ibm-plex-mono 5.3.0, files/ibm-plex-mono-latin-{400,500}-normal.woff2
   tarball sha256 60d3c0cfa549cb06fcb8867ee83f994d78e212abfac3bef3275436acb5c4d029
 
