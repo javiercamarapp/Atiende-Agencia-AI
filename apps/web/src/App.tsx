@@ -49,6 +49,9 @@ const RestaurantesHorariosPage = cargaPerezosa(() => import("./verticals/restaur
 const RestaurantesIndicadoresOperacionPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/IndicadoresOperacion.tsx"), "IndicadoresOperacionPage");
 const RestaurantesSolicitudesPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Solicitudes.tsx"), "SolicitudesPage");
 const RestaurantesDisponibilidadPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/DisponibilidadSucursales.tsx"), "DisponibilidadSucursalesPage");
+// Cobros y conciliacion (N4) y Automatizaciones con aprobacion humana (N8), migracion 117.
+const RestaurantesCobrosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Cobros.tsx"), "CobrosPage");
+const RestaurantesAutomatizacionesPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Automatizaciones.tsx"), "AutomatizacionesPage");
 const RestaurantesAvisosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/AvisosStaff.tsx"), "AvisosStaffPage");
 const AceptarInvitacionPage = cargaPerezosa(() => import("./shell/AceptarInvitacion.tsx"), "AceptarInvitacionPage");
 const SeleccionarVerticalPage = cargaPerezosa(() => import("./shell/SeleccionarVertical.tsx"), "SeleccionarVerticalPage");
@@ -215,6 +218,8 @@ const RestaurantesHorariosRoute = shellRoute(RestaurantesShell, "/restaurantes/l
 const RestaurantesIndicadoresOperacionRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesIndicadoresOperacionPage {...ctx} />);
 const RestaurantesSolicitudesRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesSolicitudesPage {...ctx} />);
 const RestaurantesDisponibilidadRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesDisponibilidadPage {...ctx} />);
+const RestaurantesCobrosRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesCobrosPage {...ctx} />);
+const RestaurantesAutomatizacionesRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesAutomatizacionesPage {...ctx} />);
 // R-16: avisos del staff (Mis avisos para todos; matriz del equipo y umbral de entrega tardia para owner/admin).
 const RestaurantesAvisosRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesAvisosPage {...ctx} />);
 // CHAT-08 -- Copiloto ("Pregúntale a tus datos"): pagina generica de @atiende/ui conectada al chat-datos real de restaurantes.
@@ -410,6 +415,8 @@ export function App() {
         <Route path="/restaurantes/:orgSlug/reportes/operacion" element={<RestaurantesIndicadoresOperacionRoute />} />
         <Route path="/restaurantes/:orgSlug/reportes/solicitudes" element={<RestaurantesSolicitudesRoute />} />
         <Route path="/restaurantes/:orgSlug/menu/disponibilidad" element={<RestaurantesDisponibilidadRoute />} />
+        <Route path="/restaurantes/:orgSlug/finanzas/cobros" element={<RestaurantesCobrosRoute />} />
+        <Route path="/restaurantes/:orgSlug/agentes/automatizaciones" element={<RestaurantesAutomatizacionesRoute />} />
         <Route path="/restaurantes/:orgSlug/avisos" element={<RestaurantesAvisosRoute />} />
         <Route path="/restaurantes/:orgSlug/copiloto" element={<RestaurantesCopilotoRoute />} />
         <Route path="/restaurantes/:orgSlug/cfo/*" element={<RestaurantesCfoRoute />} />

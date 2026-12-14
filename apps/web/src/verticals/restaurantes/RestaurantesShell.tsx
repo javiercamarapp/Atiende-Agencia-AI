@@ -32,6 +32,7 @@ import {
   MessageCircle,
   Mic,
   PlusCircle,
+  Receipt,
   Radio,
   Settings,
   ShieldCheck,
@@ -165,6 +166,8 @@ export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolea
         { to: `${base}/turnos`, label: t("nav.turnos"), icon: Clock },
         // R-16: "Mis avisos" para quien no ve Ajustes (el staff de piso); owner/admin lo tienen en Ajustes.
         ...(canSeeStaff ? [] : [{ to: `${base}/avisos`, label: t("nav.avisos"), icon: BellRing }]),
+        // N8 (117): el staff de piso decide agotados y avisos de retraso de su sucursal (owner/admin lo tienen en Agentes).
+        ...(canSeeStaff ? [] : [{ to: `${base}/agentes/automatizaciones`, label: t("nav.automatizaciones"), icon: Sparkles }]),
       ],
     },
     {
@@ -185,6 +188,8 @@ export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolea
       items: [
         // CFO-07: tablero financiero (solo owner/admin, `cfo.ver`).
         ...(canSeeCfo ? [{ to: `${base}/cfo`, label: t("nav.cfo"), icon: LineChart }] : []),
+        // N4 (117): cobros por metodo y conciliacion contra cierre, SoftRestaurant y plataformas (`cfo.ver`, igual que el servidor).
+        ...(canSeeCfo ? [{ to: `${base}/finanzas/cobros`, label: t("nav.cobros"), icon: Receipt }] : []),
         // R-42: cierre del día y resumen semanal (solo owner/admin).
         ...(canSeeStaff ? [{ to: `${base}/cierres`, label: t("nav.cierreDelDia"), icon: CalendarCheck }] : []),
         { to: `${base}/historial`, label: t("nav.historial"), icon: History },
@@ -208,6 +213,8 @@ export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolea
         { to: `${base}/agente-whatsapp`, label: t("nav.agenteWhatsapp"), icon: MessageCircle },
         { to: `${base}/agente-voz`, label: t("nav.agenteVoz"), icon: Mic },
         { to: `${base}/agente-ajustes`, label: t("nav.ajustesAgente"), icon: SlidersHorizontal },
+        // N8 (117): propuestas del agente que una persona aprueba o rechaza.
+        { to: `${base}/agentes/automatizaciones`, label: t("nav.automatizaciones"), icon: Sparkles },
       ],
     });
   }

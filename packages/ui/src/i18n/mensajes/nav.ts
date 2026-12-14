@@ -163,5 +163,7 @@ export const nav = {
   "nav.horarios": "Horarios",
   "nav.indicadoresOperacion": "Indicadores de operación",
   "nav.solicitudes": "Solicitudes",
+  "nav.cobros": "Cobros y conciliación",
+  "nav.automatizaciones": "Automatizaciones",
   "nav.otrosPaneles": "Ver los otros paneles",
 } as const satisfies ModuloEs;

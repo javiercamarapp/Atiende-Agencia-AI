@@ -4,6 +4,7 @@ import { restaurantesHistorialEn } from "../historial.ts";
 import { restaurantesComandasEn } from "../comandas.ts";
 import { restaurantesConversacionesEn } from "../conversaciones.ts";
 import { restaurantesAvisosEn } from "../avisos.ts";
+import { restaurantesAutomatizacionesEn } from "../automatizaciones.ts";
 
 export const EN_RESTAURANTES_AUTOPILOTO = {
   restaurantesAutopiloto: restaurantesAutopilotoEn,
@@ -11,4 +12,5 @@ export const EN_RESTAURANTES_AUTOPILOTO = {
   restaurantesComandas: restaurantesComandasEn,
   restaurantesConversaciones: restaurantesConversacionesEn,
   restaurantesAvisos: restaurantesAvisosEn,
+  restaurantesAutomatizaciones: restaurantesAutomatizacionesEn,
 } as const;

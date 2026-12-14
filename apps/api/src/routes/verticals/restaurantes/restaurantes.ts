@@ -41,6 +41,8 @@ import { restaurantesPagoTransferenciaRoutes } from "./pago-transferencia.ts";
 import { restaurantesAdminAgregadosRoutes } from "./admin-agregados.ts";
 import { restaurantesMapasRoutes } from "./mapas.ts";
 import { restaurantesReportesOpsRoutes } from "./reportes-ops.ts";
+import { restaurantesAdminCobrosRoutes } from "./admin-cobros.ts";
+import { restaurantesAdminPropuestasRoutes } from "./admin-propuestas.ts";
 import { restaurantesAjustesAgenteRoutes, restaurantesAjustesLlamadaInternoRoutes } from "./ajustes-agente.ts";
 import { restaurantesVozAdminRoutes } from "./voz-admin.ts";
 import { restaurantesAgentePreviewRoutes } from "./agente-preview.ts";
@@ -77,6 +79,9 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.route("/", restaurantesAdminAgregadosRoutes(deps));
   app.route("/", restaurantesMapasRoutes(deps));
   app.route("/", restaurantesReportesOpsRoutes(deps));
+  // Cobros y conciliacion (N4) y Automatizaciones con aprobacion humana (N8), migracion 117.
+  app.route("/", restaurantesAdminCobrosRoutes(deps));
+  app.route("/", restaurantesAdminPropuestasRoutes(deps));
   app.route("/", restaurantesAdminOrdersRoutes(deps));
   app.route("/", restaurantesAdminCustomersRoutes(deps));
   // Fase 8 — superficie real del rol "repartidor" (ver domain-restaurantes/src/

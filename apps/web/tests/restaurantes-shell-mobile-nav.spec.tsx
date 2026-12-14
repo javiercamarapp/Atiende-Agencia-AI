@@ -125,6 +125,7 @@ describe("RestaurantesShell — nav móvil (hallazgo ALTA)", () => {
       "Disponibilidad", // paginas ops (116): matriz producto x sucursal
       "Campañas", // autopiloto 2 (owner/admin)
       "CFO", // CFO-07 (owner/admin: cfo.ver)
+      "Cobros y conciliación", // N4, migracion 117 (owner/admin: cfo.ver)
       "Cierre del día", // R-42 (owner/admin)
       "Historial",
       "Auditoría",
@@ -133,6 +134,7 @@ describe("RestaurantesShell — nav móvil (hallazgo ALTA)", () => {
       "Agente de WhatsApp",
       "Agente de voz",
       "Ajustes del agente",
+      "Automatizaciones", // N8, migracion 117 (propuestas del agente con aprobacion humana)
       "Sucursales",
       "Horarios", // rediseño: semana y puentes (owner/admin, como el servidor)
       "Configuración",
@@ -164,6 +166,9 @@ describe("RestaurantesShell — nav móvil (hallazgo ALTA)", () => {
     expect(etiquetas).not.toContain("Resumen general");
     expect(etiquetas).not.toContain("Horarios");
     expect(secciones.find((x) => x.title === "Operación")!.items.map((i) => i.label)).toContain("Avisos");
+    // N8: el staff decide agotados y avisos de retraso de su sucursal desde Operación; Cobros es solo de owner/admin.
+    expect(secciones.find((x) => x.title === "Operación")!.items.map((i) => i.label)).toContain("Automatizaciones");
+    expect(etiquetas).not.toContain("Cobros y conciliación");
   });
 
   // CHAT-08: el Copiloto es una PÁGINA. Con el asistente activo, el botón del header y la píldora "Pregúntale a tus datos" del pie son

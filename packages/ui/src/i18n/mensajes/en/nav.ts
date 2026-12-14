@@ -151,5 +151,7 @@ export const navEn: Traduccion<typeof nav> = {
   "nav.horarios": "Hours",
   "nav.indicadoresOperacion": "Operations indicators",
   "nav.solicitudes": "Requests",
+  "nav.cobros": "Payments and reconciliation",
+  "nav.automatizaciones": "Automations",
   "nav.otrosPaneles": "Switch console",
 };
