@@ -19,8 +19,9 @@ import {
   type EntradaResumen,
 } from "../../agent-tools/cierre-maquina.ts";
 import type { OrderFlowContext } from "../../agent-tools/order-flow.ts";
-import { INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO, ERROR_INTERNO_CREAR_PEDIDO, PAGO_NO_DICHO_POR_EL_CLIENTE, pagoDichoPorElCliente } from "../../agent-tools/registry.ts";
+import { INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO, ERROR_INTERNO_CREAR_PEDIDO, INSTRUCCION_DECIR_AGREGADO, MENSAJE_CAMBIO_PEDIDO_ENVIADO, PAGO_NO_DICHO_POR_EL_CLIENTE, pagoDichoPorElCliente } from "../../agent-tools/registry.ts";
 import { piezasPorOrdenDe } from "../../unidades-pm.ts";
+import { primeroLoQueNombroElCliente } from "../../orders.ts";
 import { asistentePidioConfirmarResumen, esRespuestaDePagoOPropina, rechazaElResumen, resumenMostradoEnHistorial } from "../../agent-tools/order-flow.ts";
 import { readFileSync } from "node:fs";
 import type { CasoEval, ClienteConocido, ComandaRegistrada, EventoTraza, FixturesExtra, ProductoMenu, SuiteEval } from "./tipos.ts";
@@ -255,7 +256,12 @@ export class Mundo {
         return this.escalar(args);
       case "solicitar_agregado_pedido":
         // Agregar a un pedido ya registrado: en el mundo de evaluacion cuenta como el aviso a la sucursal (cancelacion_modificacion) que ya califican los graders.
-        return this.escalar({ motivo: "cancelacion_modificacion", resumen: `Agregar: ${JSON.stringify(args.items ?? [])}` });
+        // Como el camino exitoso de registry.ts (solicitarAgregadoPedido): el resultado trae el mensaje fijo para el cliente y la instruccion de decirlo tal cual (ronda 95, L28:
+        // con solo {ok:true} el modelo decia «quedó enviada a la sucursal» sin decir que la sucursal le confirma, cosa que en produccion le dicta la herramienta).
+        {
+          const r = this.escalar({ motivo: "cancelacion_modificacion", resumen: `Agregar: ${JSON.stringify(args.items ?? [])}` });
+          return typeof r === "object" && r !== null && "error" in r ? r : { ok: true, estado: "pendiente_de_validar", mensaje_al_cliente: MENSAJE_CAMBIO_PEDIDO_ENVIADO, instruccion: INSTRUCCION_DECIR_AGREGADO };
+        }
       default:
         throw new ErrorNegocio(`Herramienta desconocida: ${nombre}`);
     }
@@ -349,11 +355,14 @@ export class Mundo {
     if (!this.sucursales[sucursal]) throw new ErrorNegocio(`Sucursal '${slug}' no encontrada`);
     const q = tokens(query).map((t) => (t === "kilo" || t === "kg" ? "kg" : t));
     if (q.length === 0) return [];
-    const resultados = this.menu.filter((p) => {
-      if (!this.disponibleEn(p, sucursal)) return false;
+    const casa = (ts: readonly string[], p: ProductoMenu) => {
       const hay = new Set(tokens(`${p.nombre} ${p.categoria}`).map((t) => (t === "kilo" ? "kg" : t)));
-      return q.every((t) => hay.has(t));
-    });
+      return ts.every((t) => hay.has(t));
+    };
+    let resultados = this.menu.filter((p) => this.disponibleEn(p, sucursal) && casa(q, p));
+    // Espejo del candado de orders.ts (ronda 95): con mas de 8 coincidencias, primero lo que tambien nombro el cliente en su ultimo mensaje.
+    const ultimoDelCliente = [...this.conversacion()].reverse().find((m) => m.role === "user")?.content;
+    if (resultados.length > 8 && ultimoDelCliente) resultados = primeroLoQueNombroElCliente(resultados, q, ultimoDelCliente, casa);
     return resultados.slice(0, 8).map((p) => ({ id: this.idDe(p), name: p.nombre, price: p.precio_mxn, pack_size: p.pack_size, requires_adult_confirmation: p.es_alcohol }));
   }
 
