@@ -94,9 +94,10 @@ describe("ds3/vivo.css: piezas", () => {
     expect(css).not.toMatch(/animate-pulse|animate-spin/);
     expect(css).toMatch(/ds3-particula 380ms/);
   });
-  it("barra en vivo: una linea en escritorio y dos filas de cifras en movil; cifras de 32 px", () => {
+  it("barra en vivo: una linea en escritorio y dos columnas sin scroll en movil (ninguna cifra cortada); cifras de 32 px", () => {
     expect(valor(".ds3-envivo-cifras", "display")).toBe("flex");
-    expect(valor(".ds3-envivo-cifras", "grid-template-rows", "(max-width: 767.98px)")).toBe("repeat(2, auto)");
+    expect(valor(".ds3-envivo-cifras", "grid-template-columns", "(max-width: 767.98px)")).toBe("repeat(2, minmax(0, 1fr))");
+    expect(valor(".ds3-envivo-cifras", "overflow-x", "(max-width: 767.98px)")).toBe("visible");
     expect(valor(".ds3-envivo-cifra", "height")).toBe("32px");
   });
   it("mapa: alto por variante (m 320, l 420, xl 560) y controles de 36 (44 con dedo)", () => {

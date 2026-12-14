@@ -97,7 +97,11 @@ describe("ds3/navegacion-superior.css: medidas de la referencia (Skipper)", () =
   });
   it("barra sticky en rejilla marca | pildora | acciones; botones de grupo de 34 en pildora; menu de 248 con radio 20", () => {
     expect(valor(".ds3-nav-sup.ds3-nav-sup", "position")).toBe("sticky");
-    expect(valor(".ds3-nav-sup.ds3-nav-sup", "grid-template-columns")).toBe("minmax(0, 1fr) auto minmax(0, 1fr)");
+    // Marca y acciones a su ancho; la pildora toma el resto y se desliza si no cabe (nunca se encima con Buscar).
+    expect(valor(".ds3-nav-sup.ds3-nav-sup", "grid-template-columns")).toBe("auto minmax(0, 1fr) auto");
+    expect(valor(".ds3-nav-pildora", "overflow-x")).toBe("auto");
+    expect(valor(".ds3-nav-pildora", "min-width")).toBe("0");
+    expect(valor(".ds3-grupo-btn", "flex")).toBe("none");
     expect(valor(".ds3-grupo-btn", "height")).toBe("34px");
     expect(valor(".ds3-grupo-btn", "border-radius")).toBe("999px");
     expect(valor(".ds3-grupo-menu.ds3-grupo-menu", "min-width")).toBe("248px");
