@@ -45,7 +45,6 @@ const RUTAS = [
   "/avisos",
   "/copiloto",
   "/cfo",
-  "/primeros-pasos",
   "/notificaciones",
   "/plan",
   "/seguridad",

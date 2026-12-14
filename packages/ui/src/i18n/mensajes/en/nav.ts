@@ -18,7 +18,6 @@ export const navEn: Traduccion<typeof nav> = {
   "nav.auditoria": "Audit log",
   "nav.privacidad": "Privacy",
   "nav.privacidadOrganizacion": "Organization privacy",
-  "nav.primerosPasos": "Getting started",
   "nav.conversaciones": "Conversations",
   "nav.avisos": "Alerts",
   "nav.agenteWhatsapp": "WhatsApp agent",

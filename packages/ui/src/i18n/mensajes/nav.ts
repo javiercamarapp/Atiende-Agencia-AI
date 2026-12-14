@@ -23,7 +23,6 @@ export const nav = {
   "nav.auditoria": "Auditoría",
   "nav.privacidad": "Privacidad",
   "nav.privacidadOrganizacion": "Privacidad de la organización",
-  "nav.primerosPasos": "Primeros pasos",
   "nav.conversaciones": "Conversaciones",
   "nav.avisos": "Avisos",
   "nav.agenteWhatsapp": "Agente de WhatsApp",

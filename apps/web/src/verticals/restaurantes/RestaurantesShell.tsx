@@ -24,7 +24,6 @@ import {
   Inbox,
   LayoutDashboard,
   LineChart,
-  ListChecks,
   ListPlus,
   Lock,
   Megaphone,
@@ -58,7 +57,6 @@ import { fetchBranches, resolveActivePropertyId } from "./dashboard-client.ts";
 import type { BranchOption } from "./dashboard-client.ts";
 import { SUGERENCIAS_RESTAURANTES, ejecutarConsultaDirecta, fetchDataChatDisponible, preguntarDatos } from "./data-chat-client.ts";
 import { persistPropertyId, readPersistedPropertyId } from "./lib/property-selection.ts";
-import { PuertaOnboarding } from "./PuertaOnboarding.tsx";
 import { BannerAgregados } from "./components/operacion/BannerAgregados.tsx";
 import { nav } from "@atiende/ui/i18n/nav";
 import { shell } from "@atiende/ui/i18n/shell";
@@ -199,8 +197,6 @@ export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolea
     sections.push({
       title: t("nav.configuracion"),
       items: [
-        // R-33: checklist de onboarding calculado con datos reales (mismo umbral owner/admin).
-        { to: `${base}/primeros-pasos`, label: t("nav.primerosPasos"), icon: ListChecks },
         // FASE 3 (producto) — configuración de WhatsApp/zonas conocidas.
         { to: `${base}/configuracion`, label: t("nav.configuracion"), icon: Settings },
         { to: `${base}/staff`, label: t("nav.staff"), icon: UserCog },
@@ -293,20 +289,12 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       branchSelector={sucursalSelector("restaurantes-sucursal-activa")}
       mobileSelector={branches.length > 1 ? sucursalSelector("restaurantes-sucursal-activa-movil") : null}
       contentKey={propertyId}
-      guia={{
-        // Contenido diferido: solo se descarga con la bandera ds3 (GuiaDiferida).
-        cargar: () => import("./guia-restaurantes.ts").then((m) => ({ contenido: m.GUIA_RESTAURANTES, esenciales: m.esencialesRestaurantes(role) })),
-        primerosPasosHref: STAFF_NAV_ROLES.has(role) ? `/restaurantes/${orgSlug}/primeros-pasos` : undefined,
-      }}
     >
-      {/* R-33: gate de onboarding (aterrizaje en "Primeros pasos" + banner en el Resumen) solo para owner/admin. */}
-      <PuertaOnboarding apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} orgSlug={orgSlug} role={role}>
-        <VarianteEstadoVacioProvider value="centrado">
-          {/* Banner persistente de agregados por validar en cualquier pantalla (solo con permiso; se oculta en la propia pantalla de Agregados). */}
-          <BannerAgregados apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} orgSlug={orgSlug} activo={puedeEn(role, "pedidos.agregados")} />
-          {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name })}
-        </VarianteEstadoVacioProvider>
-      </PuertaOnboarding>
+      <VarianteEstadoVacioProvider value="centrado">
+        {/* Banner persistente de agregados por validar en cualquier pantalla (solo con permiso; se oculta en la propia pantalla de Agregados). */}
+        <BannerAgregados apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} orgSlug={orgSlug} activo={puedeEn(role, "pedidos.agregados")} />
+        {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name })}
+      </VarianteEstadoVacioProvider>
     </VerticalShellConectado>
   );
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// i18n ES/EN — restaurantes: configuracion, primeros pasos, puerta de onboarding y probador de WhatsApp. En espanol el DOM es identico
+// i18n ES/EN — restaurantes: configuracion y probador de WhatsApp. En espanol el DOM es identico
 // con y sin IdiomaProvider; en ingles sale en ingles natural, sin claves crudas.
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,7 +11,6 @@ import type { RestaurantesShellContext } from "../src/verticals/restaurantes/Res
 import { TarjetaPedidoSimulado } from "../src/verticals/restaurantes/preview/TarjetaPedidoSimulado.tsx";
 import { WidgetWhatsApp } from "../src/verticals/restaurantes/preview/WidgetWhatsApp.tsx";
 import { agruparMensajes } from "../src/verticals/restaurantes/preview/agrupar-mensajes.ts";
-import { ESTADO_LABEL, RESPONSABLE_LABEL } from "../src/verticals/restaurantes/lib/onboarding-client.ts";
 import type { PedidoSimulado } from "../src/verticals/restaurantes/lib/voz-client.ts";
 import { renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -85,13 +84,9 @@ describe("ajustes ES/EN", () => {
 
 describe("etiquetas de lib/", () => {
   it("espanol de siempre e ingles con el idioma activo", () => {
-    expect(ESTADO_LABEL.externo).toBe("Depende de un tercero");
-    expect(RESPONSABLE_LABEL.dueno).toBe("Dueño");
     const ahora = new Date("2026-10-02T18:00:00Z");
     expect(agruparMensajes([{ rol: "cliente", hora: ahora }], "America/Mexico_City", ahora)[0]?.separador).toBe("Hoy");
     fijarIdiomaActivo("en");
-    expect(ESTADO_LABEL.hecho).toBe("Done");
-    expect(RESPONSABLE_LABEL.distribuidor_pos).toBe("POS distributor");
     expect(agruparMensajes([{ rol: "cliente", hora: ahora }], "America/Mexico_City", ahora)[0]?.separador).toBe("Today");
   });
 });
