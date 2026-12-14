@@ -2,6 +2,7 @@
 // (alto riesgo antes del LLM, negativa enlatada, toma de handoff tras una escalacion) se mide igual que en produccion. Sin red: servidor falso en loopback.
 import { describe, expect, it } from "vitest";
 import { riesgoAntesDelModelo, textoFinalDelServidor } from "../src/evals/agente-pm/espejo-servidor.ts";
+import { PRIVACY_CONFIG_POR_DEFECTO, privacyNoticeWhatsApp } from "../src/privacidad/aviso.ts";
 import { QUEJA_PREGUNTA_MARCA, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO } from "../src/whatsapp/guards.ts";
 
 describe("espejo del servidor: alto riesgo antes del modelo", () => {
@@ -62,6 +63,39 @@ describe("espejo del servidor dentro del modo real", () => {
       const eventos = r.resultados[0]!.eventos;
       expect(eventos.filter((e) => e.tipo === "herramienta" && e.nombre === "escalar_a_humano")).toHaveLength(1);
       expect(eventos.filter((e) => e.tipo === "cliente")).toHaveLength(1);
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+
+  it("el primer mensaje lleva el aviso de privacidad una sola vez y los graders juzgan solo lo que dijo el modelo", async () => {
+    const { createServer } = await import("node:http");
+    const { ejecutarSuiteReal } = await import("../src/evals/agente-pm/real.ts");
+    let turnoAgente = 0;
+    const server = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { messages: { role: string; content: string }[] };
+        const esCliente = body.messages.some((m) => m.role === "system" && /simula a un cliente/.test(m.content));
+        if (!esCliente) turnoAgente += 1;
+        const content = esCliente ? (turnoAgente >= 2 ? "FIN" : "¿Y a qué hora cierran?") : turnoAgente === 1 ? "Hola." : "Cerramos a la 1 de la madrugada, con gusto.";
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ choices: [{ message: { content } }], usage: { prompt_tokens: 1, completion_tokens: 1, cost: 0 } }));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const port = (server.address() as { port: number }).port;
+      const r = await ejecutarSuiteReal({ apiKey: "k", model: "m", maxUsd: 1, k: 1, casos: ["L31"], baseUrl: `http://127.0.0.1:${port}/api/v1/chat/completions` });
+      const caso = r.resultados[0]!;
+      const textos = caso.eventos!.flatMap((e) => (e.tipo === "agente" ? [e.texto] : []));
+      const aviso = privacyNoticeWhatsApp(PRIVACY_CONFIG_POR_DEFECTO);
+      expect(textos[0]).toBe(`${aviso}\n\nHola.`);
+      expect(textos.slice(1).some((t) => t.includes(aviso))).toBe(false);
+      // El aviso dice «su nombre» y «sus datos»: no cuenta como saludo de usted del agente.
+      expect(caso.graders.find((g) => g.grader === "G_TONO_USTED")).toMatchObject({ ok: false });
     } finally {
       server.closeAllConnections?.();
       await new Promise<void>((resolve) => server.close(() => resolve()));
