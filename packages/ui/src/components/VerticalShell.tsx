@@ -30,6 +30,7 @@ import { BarraGrupos } from "./navegacion/BarraGrupos";
 import { RielAcciones, useAtajoBuscar, type AccionRiel, type MedidorRiel } from "./navegacion/RielAcciones";
 import { BuscadorGlobal, type BuscadorGlobalProps } from "./navegacion/BuscadorGlobal";
 import { CapaParticulas } from "./vivo/CapaParticulas";
+import { leerDisenoDs3 } from "../lib/diseno";
 
 export const VERTICAL_SHELL_MAIN_ID = "contenido-principal";
 
@@ -302,7 +303,8 @@ export function VerticalShell({
   children,
 }: VerticalShellProps) {
   const t = useT(shell);
-  const superior = disposicion === "superior";
+  // Con el interruptor de emergencia del diseno anterior no hay hoja ds3 que acomode la barra: se queda el Sidebar.
+  const superior = disposicion === "superior" && leerDisenoDs3();
   const [buscadorAbierto, setBuscadorAbierto] = React.useState(false);
   const abrirBuscador = React.useCallback(() => setBuscadorAbierto(true), []);
   useAtajoBuscar(abrirBuscador, superior);

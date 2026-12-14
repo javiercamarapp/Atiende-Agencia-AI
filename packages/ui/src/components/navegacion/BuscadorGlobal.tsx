@@ -70,6 +70,10 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, buscarRemoto }
   const [remoto, setRemoto] = React.useState<EstadoRemoto>({ fase: "inactivo" });
   const campo = React.useRef<HTMLInputElement>(null);
   const lista = React.useRef<HTMLDivElement>(null);
+  // La funcion de quien llama puede cambiar en cada render del shell (avisos, sesion): se lee de una ref para no repetir la busqueda.
+  const remotoRef = React.useRef(buscarRemoto);
+  remotoRef.current = buscarRemoto;
+  const hayRemoto = buscarRemoto !== undefined;
 
   React.useEffect(() => {
     if (!abierto) {
@@ -80,14 +84,16 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, buscarRemoto }
 
   React.useEffect(() => {
     const consulta = q.trim();
-    if (!abierto || !buscarRemoto || consulta.length < BUSCAR_MINIMO) {
+    if (!abierto || !hayRemoto || consulta.length < BUSCAR_MINIMO) {
       setRemoto({ fase: "inactivo" });
       return undefined;
     }
     const control = new AbortController();
     setRemoto({ fase: "buscando" });
     const reloj = setTimeout(() => {
-      buscarRemoto(consulta, control.signal)
+      const buscar = remotoRef.current;
+      if (!buscar) return;
+      buscar(consulta, control.signal)
         .then((r) => {
           if (control.signal.aborted) return;
           setRemoto(r.estado === "ok" ? { fase: "listo", grupos: r.grupos } : { fase: "no_disponible" });
@@ -100,7 +106,7 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, buscarRemoto }
       clearTimeout(reloj);
       control.abort();
     };
-  }, [q, abierto, buscarRemoto]);
+  }, [q, abierto, hayRemoto]);
 
   const pantallas = filtrarPantallas(sections, q).slice(0, 8);
   const cerrar = () => onOpenChange(false);
