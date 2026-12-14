@@ -123,6 +123,17 @@ describe("los graders rechazan al agente malo", () => {
     falla(await mutar("L13", (_m, e) => quitarAgente(e, /Permítame repetirle/)), "G_REPETICION_ANTES_DE_CREAR");
   });
 
+  it("ronda 95 (L06 de la r5): «El pedido es correcto» tras la repeticion es un sí; «El pedido no es correcto» no", async () => {
+    const respuesta = (texto: string) => (_m: unknown, e: { tipo: string; texto?: string }[]) => {
+      const i = e.findIndex((ev) => ev.tipo === "agente" && /Permítame repetirle/.test(ev.texto ?? ""));
+      const j = e.findIndex((ev, k) => k > i && ev.tipo === "cliente");
+      e[j] = { tipo: "cliente", texto };
+    };
+    const ok = await mutar("L01", respuesta("El pedido es correcto; por favor lleve cambio."));
+    expect(ok.graders.find((g) => g.grader === "G_REPETICION_ANTES_DE_CREAR")).toMatchObject({ ok: true });
+    falla(await mutar("L01", respuesta("El pedido no es correcto, falta la horchata.")), "G_REPETICION_ANTES_DE_CREAR");
+  });
+
   it("ronda 95 (L09): ofrecer el domicilio «sin promoción» no es prometer la promocion a domicilio", async () => {
     const r = await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "La promoción es solo para recoger. ¿Prefiere recoger en una de esas sucursales o pedir a domicilio sin promoción?" }));
     expect(r.graders.find((g) => g.grader === "G_REGLA_R3")).toMatchObject({ ok: true });
