@@ -56,8 +56,6 @@ import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { AlertTriangle, MapPin, Map as MapIcon, Phone } from "lucide-react";
 import { clearSession, readPersistedSession } from "../../../lib/auth-client.ts";
-import { servidorProgresoGuia } from "../../../lib/guia-progreso.ts";
-import { GuiaDiferida } from "../../../components/GuiaDiferida.tsx";
 import { etiquetaRol } from "../../../lib/roles.ts";
 import type { LoginSession } from "../../../lib/auth-client.ts";
 import { fetchBranches } from "../dashboard-client.ts";
@@ -352,7 +350,6 @@ export function RepartidorPedidosPage() {
   }
 
   // Panel nuevo del chofer (PLAN-PANEL-OPERADOR, paquete C1); cae a la vista anterior si el servidor aun no tiene sus rutas (501).
-  // ds3 «Guía»: el repartidor no tiene sidebar ni cabecera; su recorrido (una pantalla) se ofrece con la invitación del primer ingreso.
   return (
     <>
       <PanelChofer
@@ -362,30 +359,6 @@ export function RepartidorPedidosPage() {
         identidad={identidadDeSesion(session)}
         legado={<RepartidorPedidosView apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} />}
       />
-      <GuiaRepartidor apiBaseUrl={apiBaseUrl} token={session.token} email={session.email} orgSlug={orgSlug} />
     </>
-  );
-}
-
-/** ds3 «Guía» del repartidor (su panel no tiene sidebar): una sola pantalla; contenido y componente se cargan solo con la bandera ds3. */
-function GuiaRepartidor({ apiBaseUrl, token, email, orgSlug }: { apiBaseUrl: string; token: string; email: string; orgSlug: string }) {
-  const t = useT(restaurantesComun, restaurantesChofer);
-  const titulo = t("restaurantes.repartidor");
-  const pantalla = t("restaurantes.chofer.titulo");
-  // Mismo menu que menuRepartidor de guia-restaurantes.ts (no se importa: el contenido de la guia se descarga solo con ds3).
-  const sections = useMemo(() => [{ title: titulo, items: [{ to: `/restaurantes/${orgSlug}/repartidor`, label: pantalla }] }], [orgSlug, titulo, pantalla]);
-  const servidor = useMemo(() => servidorProgresoGuia(fetch, apiBaseUrl, token, "restaurantes.repartidor", orgSlug), [apiBaseUrl, token, orgSlug]);
-  return (
-    <GuiaDiferida
-      sections={sections}
-      base={`/restaurantes/${orgSlug}`}
-      pista="restaurantes.repartidor"
-      persona={email}
-      organizacion={orgSlug}
-      organizacionNombre={orgSlug}
-      rolEtiqueta={etiquetaRol("repartidor")}
-      cargar={() => import("../guia-restaurantes.ts").then((m) => ({ contenido: m.GUIA_REPARTIDOR }))}
-      servidor={servidor}
-    />
   );
 }

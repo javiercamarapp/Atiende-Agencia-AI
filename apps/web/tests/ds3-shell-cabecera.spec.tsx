@@ -1,13 +1,12 @@
 // @vitest-environment jsdom
 //
-// ds3 / lote 5.1 (encabezado, PageHeader y barra de alcance). El boton «Guía» existe OCULTO sin la bandera y FUERA de la barra
-// del diseno actual (que sigue sin botones propios); anuncia GUIA_ABRIR_EVENTO o llama a `onGuia` (enganche del recorrido, otro carril).
-// PageHeader suma eyebrow y la guia «¿Cómo leer esto?» solo cuando se pasan. Solo AÑADE: no toca ningun spec existente.
+// ds3: encabezado del shell, PageHeader y barra de alcance. La barra del diseno actual sigue sin botones propios; PageHeader suma
+// eyebrow y la guia de lectura «¿Cómo leer esto?» solo cuando se pasan.
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { CalendarCheck } from "lucide-react";
-import { BarraAlcance, BarraAlcanceEspaciador, BotonFiltros, ChipFiltro, GUIA_ABRIR_EVENTO, PageHeader, VerticalShell } from "@atiende/ui";
+import { BarraAlcance, BarraAlcanceEspaciador, BotonFiltros, ChipFiltro, PageHeader, VerticalShell } from "@atiende/ui";
 import { click, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { installMatchMediaStub, installMemoryLocalStorage } from "./test-utils/memory-storage.ts";
 
@@ -23,7 +22,7 @@ afterEach(() => {
   document.body.innerHTML = "";
 });
 
-function renderShell(onGuia?: () => void): RenderedComponent {
+function renderShell(): RenderedComponent {
   return renderComponent(
     <MemoryRouter initialEntries={["/v/demo/agenda"]}>
       <VerticalShell
@@ -33,7 +32,6 @@ function renderShell(onGuia?: () => void): RenderedComponent {
         user={{ email: "a@b.mx" }}
         onLogout={() => {}}
         header={{ icon: <span />, title: "Demo" }}
-        onGuia={onGuia}
       >
         <p>contenido</p>
       </VerticalShell>
@@ -43,47 +41,15 @@ function renderShell(onGuia?: () => void): RenderedComponent {
 
 const q = (sel: string) => rendered!.container.querySelector<HTMLElement>(sel);
 
-describe("ds3 — encabezado: boton «Guía»", () => {
-  it("vive oculto en la zona del encabezado, fuera de la barra del diseno actual", () => {
+describe("ds3 — encabezado del shell", () => {
+  it("la zona del encabezado envuelve la barra del diseno actual, que sigue sin botones propios", () => {
     rendered = renderShell();
-    const guia = q('[data-testid="barra-guia"]')!;
-    expect(guia.hidden).toBe(true);
-    expect(guia.textContent).toBe("Guía");
-    expect(guia.closest(".ds3-cabecera-zona")).not.toBeNull();
+    expect(q('[data-testid="barra-pagina"]')!.closest(".ds3-cabecera-zona")).not.toBeNull();
     expect(q('[data-testid="barra-pagina"]')!.querySelector("a, button")).toBeNull();
     expect(q('[data-testid="barra-pagina"]')!.classList.contains("ds3-cabecera")).toBe(true);
     expect(q(".ds3-cabecera-titulo [data-testid='barra-pagina-titulo']")!.textContent).toBe("Agenda");
-  });
-
-  it("sin onGuia anuncia GUIA_ABRIR_EVENTO con la ruta; con onGuia la llama", () => {
-    rendered = renderShell();
-    const rutas: string[] = [];
-    const oyente = (e: Event) => rutas.push((e as CustomEvent<{ ruta: string }>).detail.ruta);
-    window.addEventListener(GUIA_ABRIR_EVENTO, oyente);
-    click(q('[data-testid="barra-guia"]')!);
-    window.removeEventListener(GUIA_ABRIR_EVENTO, oyente);
-    expect(rutas).toEqual(["/v/demo/agenda"]);
-    rendered.unmount();
-    const onGuia = vi.fn();
-    rendered = renderShell(onGuia);
-    click(q('[data-testid="barra-guia"]')!);
-    expect(onGuia).toHaveBeenCalledTimes(1);
-  });
-
-  // Auditoria R2 #3: en 390 no habia forma de abrir la Guía (el boton solo vivia en la barra de escritorio).
-  it("en la cabecera movil hay un «Guía» de 44 que hace lo mismo", () => {
-    rendered = renderShell();
-    const guia = q('[data-testid="movil-guia"]')!;
-    expect(guia.hidden).toBe(true);
-    expect(guia.classList.contains("ds3-solo")).toBe(true);
-    expect(guia.getAttribute("aria-label")).toBe("Guía");
-    expect(guia.closest('[data-testid="mobile-header"]')).not.toBeNull();
-    const rutas: string[] = [];
-    const oyente = (e: Event) => rutas.push((e as CustomEvent<{ ruta: string }>).detail.ruta);
-    window.addEventListener(GUIA_ABRIR_EVENTO, oyente);
-    click(guia);
-    window.removeEventListener(GUIA_ABRIR_EVENTO, oyente);
-    expect(rutas).toEqual(["/v/demo/agenda"]);
+    expect(q('[data-testid="barra-guia"]')).toBeNull();
+    expect(q('[data-testid="movil-guia"]')).toBeNull();
   });
 });
 

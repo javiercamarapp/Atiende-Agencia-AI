@@ -30,7 +30,6 @@ export const shellEn: Traduccion<typeof shell> = {
   "shell.noEncontrada.titulo": "Page not found",
   "shell.noEncontrada.mensaje": "The address you opened doesn't exist in this console or has moved.",
   "shell.volverAlPanel": "Back to console",
-  "shell.guia": "Guide",
   "shell.administracionAtiende": "Atiende administration",
   "shell.idioma": "Interface language",
   "shell.idioma.es": "Español (ES)",

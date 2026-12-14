@@ -30,7 +30,6 @@ export const shell = {
   "shell.noEncontrada.titulo": "Página no encontrada",
   "shell.noEncontrada.mensaje": "La dirección que abriste no existe en este panel o cambió de lugar.",
   "shell.volverAlPanel": "Volver al panel",
-  "shell.guia": "Guía",
   "shell.administracionAtiende": "Administración de Atiende",
   "shell.idioma": "Idioma de la interfaz",
   "shell.idioma.es": "Español (ES)",

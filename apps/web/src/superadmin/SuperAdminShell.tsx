@@ -8,10 +8,9 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Bell, LayoutGrid } from "lucide-react";
-import { limpiarProgresoGuia, useT, vaciarGuardadoGuia, VerticalShell, VerticalShellEstado } from "@atiende/ui";
+import { useT, VerticalShell, VerticalShellEstado } from "@atiende/ui";
 import type { BottomNavItem, SidebarPiePildora, SidebarSection, Traductor } from "@atiende/ui";
 import { logout } from "../lib/auth-client.ts";
-import { servidorProgresoGuia } from "../lib/guia-progreso.ts";
 import { useNotifications } from "../lib/useNotifications.ts";
 import { clearSuperadminSession, readPersistedSuperadminSession } from "./lib/auth-client.ts";
 import type { LoginSession } from "./lib/auth-client.ts";
@@ -20,15 +19,9 @@ import { StepUpDialog } from "./components/StepUpDialog.tsx";
 import { MOVIL_SUPERADMIN, PAGINAS_SUPERADMIN } from "./rutas.ts";
 import { claveRutaSuperadmin } from "./rutas-i18n.ts";
 import { limpiarStepUp } from "./lib/stepup.ts";
-import { GuiaDiferida } from "../components/GuiaDiferida.tsx";
 import { nav } from "@atiende/ui/i18n/nav";
 import { shell } from "@atiende/ui/i18n/shell";
 import { consola } from "@atiende/ui/i18n/consola";
-
-/** ds3 «Guía» de la consola: clave local de la plataforma y nombre de la marca (no se traduce). */
-const ORG_PLATAFORMA = "plataforma";
-const MARCA_PLATAFORMA = "Atiende";
-const cargarGuiaSuperadmin = () => import("./guia-superadmin.ts").then((m) => ({ contenido: m.GUIA_SUPERADMIN, esenciales: m.ESENCIALES_SUPERADMIN }));
 
 export interface SuperAdminShellProps {
   readonly apiBaseUrl: string;
@@ -67,13 +60,10 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
   async function handleLogout() {
     if (!session) return;
     setLoggingOut(true);
-    // ds3 «Guía»: lo pendiente del progreso sale ANTES de revocar la sesion.
-    vaciarGuardadoGuia();
     try {
       await logout(fetch, apiBaseUrl, session.refreshToken);
     } finally {
       limpiarStepUp();
-      limpiarProgresoGuia(window.localStorage);
       clearSuperadminSession(window.localStorage);
       setSession(null);
       onRequireLogin();
@@ -85,8 +75,6 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
   // `session?.token ?? ""` deja montar el hook mientras la sesión resuelve/no
   // existe; useNotifications ya tolera un token vacío (ver su cabecera).
   const notif = useNotifications(apiBaseUrl, session?.token ?? "");
-  // ds3 «Guía»: puente del progreso con el servidor, memorizado (igual que VerticalShellConectado) para no recrearlo en cada render.
-  const servidorGuia = useMemo(() => (session ? servidorProgresoGuia(fetch, apiBaseUrl, session.token, "superadmin", null) : null), [apiBaseUrl, session]);
 
   if (!resuelto) return <VerticalShellEstado estado="cargando" mensaje={t("shell.cargando")} />;
   if (!session) return null; // onRequireLogin ya disparó la redirección
@@ -118,18 +106,6 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
           {children({ apiBaseUrl, token: session.token, staffFullName: session.fullName, staffEmail: session.email })}
         </div>
       </VerticalShell>
-      {/* ds3 «Guía»: el recorrido sale del mismo menu (SECTIONS); el progreso se guarda por persona con la pista «superadmin». */}
-      {/* Sin `rolEtiqueta`: la guía pone «Superadmin» desde su diccionario ES/EN. Contenido y componente se cargan solo con ds3. */}
-      <GuiaDiferida
-        sections={SECTIONS}
-        base="/superadmin"
-        pista="superadmin"
-        persona={session.email}
-        organizacion={ORG_PLATAFORMA}
-        organizacionNombre={MARCA_PLATAFORMA}
-        cargar={cargarGuiaSuperadmin}
-        servidor={servidorGuia}
-      />
     </>
   );
 }
