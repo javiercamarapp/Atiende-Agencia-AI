@@ -20,6 +20,12 @@ describe("piezasDeOrdenesDichas", () => {
     expect(piezasDeOrdenesDichas(["quiero cuarenta y cinco ordenes de tacos de bistec para una fiesta"], BISTEC, 3, 45)).toBe(135);
     expect(piezasDeOrdenesDichas(["dos órdenes de pastor"], "Tacos al Pastor (orden de 3)", 3, 2)).toBe(6);
   });
+  it("el producto ANTES de la cantidad también cuenta (V03 de la r5: «mejor de pastor, las mismas tres órdenes» cotizado como 3 piezas)", () => {
+    expect(piezasDeOrdenesDichas(["No, perdón, mejor de pastor, las mismas tres órdenes"], "Tacos al Pastor (orden de 3)", 3, 3)).toBe(9);
+    expect(piezasDeOrdenesDichas(["de pastor, tres órdenes"], "Tacos al Pastor (orden de 3)", 3, 9)).toBeNull();
+    expect(piezasDeOrdenesDichas(["de pastor, tres tacos"], "Tacos al Pastor (orden de 3)", 3, 3)).toBeNull();
+    expect(piezasDeOrdenesDichas(["dos de pastor y dos órdenes de bistec"], "Tacos al Pastor (orden de 3)", 3, 2)).toBeNull();
+  });
   it("no actua si la cantidad ya son las piezas, si el cliente dijo tacos o no dijo unidad, o si despues se corrigio", () => {
     expect(piezasDeOrdenesDichas(["3 órdenes de bistec"], BISTEC, 3, 9)).toBeNull();
     expect(piezasDeOrdenesDichas(["quiero 6 tacos de bistec"], BISTEC, 3, 6)).toBeNull();
