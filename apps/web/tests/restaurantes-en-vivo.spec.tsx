@@ -11,6 +11,7 @@ import { cifrasDeResumen } from "../src/verticals/restaurantes/components/envivo
 import { geometria, pedidoEnFiltro } from "../src/verticals/restaurantes/pages/EnVivo.tsx";
 import { puentesProximos, turnosDelDia } from "../src/verticals/restaurantes/pages/Horarios.tsx";
 import { accionesRapidas } from "../src/verticals/restaurantes/acciones-rapidas.ts";
+import { medidorDeCarga } from "../src/verticals/restaurantes/components/envivo/useMedidorCocina.ts";
 import { etiquetaEstado, textoAntiguedad, textoCentavos } from "../src/verticals/restaurantes/lib/en-vivo-presentacion.ts";
 
 const t = (clave: string, p?: Record<string, string | number>) => (p ? `${clave}${JSON.stringify(p)}` : clave);
@@ -154,5 +155,21 @@ describe("acciones rapidas del riel", () => {
   it("con el panel de operacion: nuevo, cola y turno; sin el: pedidos y en vivo; el cierre solo con gestion", () => {
     expect(accionesRapidas("demo", { operacion: true, gestion: false }).map((a) => a.to)).toEqual(["/restaurantes/demo/operacion/nuevo", "/restaurantes/demo/operacion", "/restaurantes/demo/operacion/turno"]);
     expect(accionesRapidas("demo", { operacion: false, gestion: true }).map((a) => a.id)).toEqual(["pedidos", "en-vivo", "cierre"]);
+  });
+});
+
+describe("medidor de carga de cocina (114)", () => {
+  const base = { abiertos: 6, muestras: 30, horaLocal: 14, generadoAt: "x" };
+  it("sin historial suficiente o capacidad 0 no se dibuja (nunca una capacidad inventada)", () => {
+    expect(medidorDeCarga({ ...base, capacidadP90: null }, "/x")).toBeNull();
+    expect(medidorDeCarga({ ...base, capacidadP90: 0 }, "/x")).toBeNull();
+  });
+  it("abiertos contra el p90 redondeado, con texto corto y nombre accesible", () => {
+    expect(medidorDeCarga({ ...base, capacidadP90: 8.6 }, "/restaurantes/demo/pedidos")).toEqual({
+      valor: 6 / 9,
+      texto: "6/9",
+      etiqueta: "Cocina: 6 de 9 pedidos abiertos",
+      to: "/restaurantes/demo/pedidos",
+    });
   });
 });

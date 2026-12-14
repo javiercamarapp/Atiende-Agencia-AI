@@ -117,6 +117,27 @@ describe("GET admin/mapas/resumen", () => {
   });
 });
 
+describe("GET admin/mapas/carga-cocina (114)", () => {
+  it("sin historial: capacidadP90 null (no se inventa); con historial viaja el p90; base sin la 114: disponible false", async () => {
+    const { ctx, app, mapas, p } = await montar();
+    const r = await app.request(`${p(ctx.propertyIdA)}/admin/mapas/carga-cocina`, authedGet(ctx.staff.owner.token));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toMatchObject({ disponible: true, capacidadP90: null });
+    expect(mapas.llamadas.at(-1)).toMatchObject({ metodo: "cargaCocina", args: [ctx.propertyIdA] });
+    mapas.carga = { abiertos: 6, capacidadP90: 9, muestras: 30, horaLocal: 14, generadoAt: "x" };
+    expect(await (await app.request(`${p(ctx.propertyIdA)}/admin/mapas/carga-cocina`, authedGet(ctx.staff.owner.token))).json()).toMatchObject({ abiertos: 6, capacidadP90: 9 });
+    mapas.disponible = false;
+    expect(await (await app.request(`${p(ctx.propertyIdA)}/admin/mapas/carga-cocina`, authedGet(ctx.staff.owner.token))).json()).toMatchObject({ disponible: false });
+  });
+
+  it("repartidor 403; la base niega la sucursal: 403", async () => {
+    const { ctx, app, mapas, p } = await montar();
+    expect((await app.request(`${p(ctx.propertyIdA)}/admin/mapas/carga-cocina`, authedGet(ctx.staff.repartidor.token))).status).toBe(403);
+    mapas.rechazoSiguiente = new MapasRechazadoError("sin_acceso", "x");
+    expect((await app.request(`${p(ctx.propertyIdA)}/admin/mapas/carga-cocina`, authedGet(ctx.staff.owner.token))).status).toBe(403);
+  });
+});
+
 describe("GET admin/mapas/pedidos/:orderId/linea-de-tiempo", () => {
   it("200 con la linea de tiempo; pedido inexistente 404; id invalido 400", async () => {
     const { ctx, app, mapas, p } = await montar();
