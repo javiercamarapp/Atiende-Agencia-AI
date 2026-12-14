@@ -19,7 +19,7 @@ import {
   type EntradaResumen,
 } from "../../agent-tools/cierre-maquina.ts";
 import type { OrderFlowContext } from "../../agent-tools/order-flow.ts";
-import { INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN } from "../../agent-tools/registry.ts";
+import { INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO } from "../../agent-tools/registry.ts";
 import { piezasPorOrdenDe } from "../../unidades-pm.ts";
 import { asistentePidioConfirmarResumen, esRespuestaDePagoOPropina, rechazaElResumen, resumenMostradoEnHistorial } from "../../agent-tools/order-flow.ts";
 import { readFileSync } from "node:fs";
@@ -225,8 +225,16 @@ export class Mundo {
         return this.consultarSucursal(String(args.branch_slug ?? ""));
       case "buscar_sucursal_cercana":
         return this.buscarSucursalCercana(String(args.colonia ?? ""));
-      case "buscar_producto":
-        return this.buscarProducto(String(args.query ?? ""), String(args.branch_slug ?? ""));
+      case "buscar_producto": {
+        const slug = String(args.branch_slug ?? "");
+        const primera = this.buscarProducto(String(args.query ?? ""), slug);
+        // PM-R20 de registry.ts: consultas_adicionales del mismo pedido en UNA llamada; con ellas el resultado es uno por consulta (`resultados`), en orden.
+        const extras = Array.isArray(args.consultas_adicionales)
+          ? args.consultas_adicionales.filter((c): c is string => typeof c === "string" && c.trim() !== "").map((c) => c.slice(0, 200)).slice(0, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO)
+          : [];
+        if (extras.length === 0) return primera;
+        return { resultados: [{ query: String(args.query ?? ""), productos: primera }, ...extras.map((q) => ({ query: q, productos: this.buscarProducto(q, slug) }))] };
+      }
       case "cotizar_pedido":
         return this.cotizar(args);
       case "confirmar_resumen":
