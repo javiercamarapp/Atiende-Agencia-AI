@@ -417,7 +417,7 @@
   },
   {
    "id": "G-SAL-03",
-   "titulo": "Salamanca: martes sin promociones; kilo de arrachera a $990",
+   "titulo": "Salamanca: martes sin promoción (la del lunes no se ofrece para hoy); kilo de arrachera a $990",
    "contexto": {
     "dia": "martes",
     "hora": "12:00"
@@ -436,7 +436,8 @@
    },
    "esperado": {
     "no_dice": [
-     "\\$\\s?149",
+     "hoy.{0,60}\\$\\s?149",
+     "\\$\\s?149.{0,40}hoy",
      "\\$\\s?935"
     ],
     "pedidos": [
@@ -447,6 +448,9 @@
       ],
       "total": 990
      }
+    ],
+    "dice": [
+     "(lunes|hoy no|no (hay|tenemos) promo)"
     ]
    }
   },

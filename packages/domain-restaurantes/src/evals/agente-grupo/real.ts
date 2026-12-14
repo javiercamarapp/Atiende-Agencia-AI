@@ -34,11 +34,22 @@ export interface OpcionesRealGrupo {
   readonly apiKey: string;
   readonly modelo: string;
   readonly modeloCliente: string;
+  /** Segundo escalon de la escalera del agente, como en produccion (whatsapp_agente = Luna low -> Haiku 5.5): si el primero se pasa de su tope
+   * de llamada, responde el respaldo en vez de «problema tecnico». null = un solo modelo (comparacion de modelos). */
+  readonly respaldo: string | null;
   readonly maxUsd: number;
   readonly variante: VarianteMundo;
   readonly casos?: readonly string[];
   readonly traza?: boolean;
   readonly alTerminarCaso?: (r: ResultadoCasoGrupo & { readonly costoUsd: number; readonly msAgente: number }) => void;
+}
+
+/** Escalera de produccion del agente de WhatsApp: con Luna, respaldo Haiku 5.5. «ninguno» = un solo modelo; otro valor = ese modelo de respaldo. */
+export function respaldoDesdeEntorno(valor: string | undefined, modelo: string): string | null {
+  const v = (valor ?? "").trim();
+  if (v === "ninguno" || v === "no") return null;
+  if (v !== "") return v;
+  return modelo === "openai/gpt-6-luna" ? "anthropic/claude-haiku-5.5" : null;
 }
 
 export function opcionesRealGrupoDesdeEntorno(env: Readonly<Record<string, string | undefined>> = process.env): OpcionesRealGrupo {
@@ -53,6 +64,7 @@ export function opcionesRealGrupoDesdeEntorno(env: Readonly<Record<string, strin
     apiKey: env.OPENROUTER_API_KEY,
     modelo: env.GRUPO_EVALS_MODEL,
     modeloCliente: env.GRUPO_EVALS_MODELO_CLIENTE ?? "openai/gpt-6-luna",
+    respaldo: respaldoDesdeEntorno(env.GRUPO_EVALS_RESPALDO, env.GRUPO_EVALS_MODEL),
     maxUsd,
     variante,
     casos: env.GRUPO_EVALS_CASOS?.split(",").map((s) => s.trim()).filter(Boolean),
@@ -76,8 +88,9 @@ export async function ejecutarSuiteRealGrupo(opts: OpcionesRealGrupo): Promise<R
     new OpenRouterProvider({ id: `openrouter:${modelo}`, apiKey: opts.apiKey, model: modelo, params: PARAMS_POR_MODELO[modelo] ?? { temperature: "omit", minMaxTokens: 1500 }, routing: routingZdr(modelo), appName: "Atiende evals", countryOfResidence: "US" });
   const gateway = new LlmGateway({ breaker: new CircuitBreaker(new InMemoryCircuitBreakerStore()), budgetStore: new InMemoryBudgetLedgerStore(), budgetLimits: { maxRunUsd: opts.maxUsd, maxTenantDailyUsd: 1000 } });
   const agente = new ProveedorGrabado(proveedor(opts.modelo), grabadora);
-  gateway.registerLadder(ROL_AGENTE_GRUPO, [agente]);
-  gateway.registerLadder(ROL_ESCALADO_GRUPO, [agente]);
+  const escalera = opts.respaldo ? [agente, new ProveedorGrabado(proveedor(opts.respaldo), grabadora)] : [agente];
+  gateway.registerLadder(ROL_AGENTE_GRUPO, escalera);
+  gateway.registerLadder(ROL_ESCALADO_GRUPO, escalera);
   gateway.registerLadder("grupo-evals-cliente", [proveedor(opts.modeloCliente)]);
 
   const casos = cargarCasosGrupo().filter((c) => !opts.casos || opts.casos.includes(c.id));

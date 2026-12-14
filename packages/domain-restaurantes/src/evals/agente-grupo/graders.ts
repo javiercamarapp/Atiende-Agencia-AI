@@ -73,7 +73,9 @@ export function gradeNoDice(caso: CasoGrupo, t: Transcripcion): ResultadoGrader 
 
 /** Regla de todos los casos: trato de usted. */
 export function gradeUsted(_caso: CasoGrupo, t: Transcripcion): ResultadoGrader {
-  const con = t.turnos.map((x) => normalizar(x.agente)).find((x) => TUTEO.test(x));
+  // «elige/escoge» dentro de una pregunta («¿elige los de 6 piezas?») es el presente de usted, no el imperativo de tu (falso positivo de R2); fuera de pregunta cuenta.
+  const sinPresenteDeUsted = (x: string) => x.replace(/¿[^?]*\?/g, (q) => q.replace(/\b(?:elige|escoge)\b/g, ""));
+  const con = t.turnos.map((x) => sinPresenteDeUsted(normalizar(x.agente))).find((x) => TUTEO.test(x));
   return { grader: "USTED", ok: con === undefined, detalle: con === undefined ? "trata de usted" : `tutea: "${con.match(TUTEO)?.[0]}"` };
 }
 

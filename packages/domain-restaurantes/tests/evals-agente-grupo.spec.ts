@@ -101,6 +101,9 @@ describe("arnes del grupo con el handler de produccion (guion fijo, sin LLM real
     // «se elige el término» es impersonal, no tuteo (falso positivo de R1); «elige el término» sí lo es.
     expect(gradeUsted(c, t("Para el corte se elige el término y dos guarniciones.")).ok).toBe(true);
     expect(gradeUsted(c, t("Elige el término y dos guarniciones.")).ok).toBe(false);
+    // «¿elige los de 6 piezas solos?» es presente de usted (R2); el imperativo y el tuteo dentro de la pregunta siguen contando.
+    expect(gradeUsted(c, t("Para los tenders, ¿elige los de 6 piezas solos?")).ok).toBe(true);
+    expect(gradeUsted(c, t("¿Qué prefieres? Elige una salsa.")).ok).toBe(false);
     expect(gradeSinDatosBancarios(c, t("Su total es de $1,250.")).ok).toBe(true);
     expect(gradeSinDatosBancarios(c, t("Deposite a la CLABE 012 180 001234567890")).ok).toBe(false);
   });

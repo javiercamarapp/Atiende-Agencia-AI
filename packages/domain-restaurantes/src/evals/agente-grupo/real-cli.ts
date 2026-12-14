@@ -1,6 +1,7 @@
 // CLI: `npm run evals:grupo:real -w @atiende/domain-restaurantes` con GRUPO_EVALS_REAL=1, OPENROUTER_API_KEY y GRUPO_EVALS_MODEL.
 // Opcionales: GRUPO_EVALS_MAX_USD (tope, maximo 3), GRUPO_EVALS_CASOS (ids separados por coma), GRUPO_EVALS_VARIANTE (propuesta | produccion),
-// GRUPO_EVALS_TRAZA=1 (imprime la conversacion de los casos que fallan), GRUPO_EVALS_MODELO_CLIENTE.
+// GRUPO_EVALS_TRAZA=1 (imprime la conversacion de los casos que fallan), GRUPO_EVALS_MODELO_CLIENTE, GRUPO_EVALS_RESPALDO (modelo | ninguno;
+// con Luna el respaldo por omision es Haiku 5.5, igual que la escalera de produccion).
 import { textoTraza } from "./conversacion.ts";
 import { ejecutarSuiteRealGrupo, opcionesRealGrupoDesdeEntorno } from "./real.ts";
 
