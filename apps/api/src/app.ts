@@ -46,7 +46,6 @@ import { superadminPlanesRoutes } from "./routes/superadmin-planes.ts";
 import { superadminZonaCfoRoutes } from "./routes/superadmin-zona-cfo.ts";
 import { superadminPrivacidadRoutes } from "./routes/superadmin-privacidad.ts";
 import { superadminSupresionRoutes } from "./routes/superadmin-supresion.ts";
-import { superadminCerebroRoutes } from "./routes/superadmin-cerebro.ts";
 import { privacidadOrgRoutes } from "./routes/privacidad-org.ts";
 import { notificationsRoutes } from "./routes/notifications.ts";
 import { onboardingProgresoRoutes } from "./routes/onboarding-progreso.ts";
@@ -142,7 +141,6 @@ export function buildApp(deps: AppDeps): Hono {
   app.route("/", superadminSupresionRoutes(deps));
   // Credenciales de Meta por organizacion (varias apps de WhatsApp a la vez, migracion 0090).
   app.route("/", superadminWhatsappMetaRoutes(deps));
-  app.route("/", superadminCerebroRoutes(deps));
   app.route("/", privacidadOrgRoutes(deps));
   app.route("/", notificationsRoutes(deps));
   // ds3 «Guía»: progreso del recorrido guiado por persona (comun a las verticales y a la consola de plataforma).

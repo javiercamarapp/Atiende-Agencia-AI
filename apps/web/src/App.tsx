@@ -52,10 +52,6 @@ const PrivacidadPage = cargaPerezosa(() => import("./pages/Privacidad.tsx"), "Pr
 const SuperAdminShell = cargaPerezosa(() => import("./superadmin/SuperAdminShell.tsx"), "SuperAdminShell");
 const SuperAdminOrganizacionesPage = cargaPerezosa(() => import("./superadmin/pages/Organizaciones.tsx"), "SuperAdminOrganizacionesPage");
 const SuperAdminOrganizacionFichaPage = cargaPerezosa(() => import("./superadmin/pages/OrganizacionFicha.tsx"), "SuperAdminOrganizacionFichaPage");
-const SuperAdminProspectosPage = cargaPerezosa(() => import("./superadmin/pages/Prospectos.tsx"), "SuperAdminProspectosPage");
-const SuperAdminTaxonomiaPage = cargaPerezosa(() => import("./superadmin/pages/Taxonomia.tsx"), "SuperAdminTaxonomiaPage");
-const SuperAdminCerebroMapaPage = cargaPerezosa(() => import("./superadmin/cerebro/CerebroMapa.tsx"), "SuperAdminCerebroMapaPage");
-const SuperAdminFichaProspectoPage = cargaPerezosa(() => import("./superadmin/cerebro/FichaProspecto.tsx"), "SuperAdminFichaProspectoPage");
 const SuperAdminPanelesPage = cargaPerezosa(() => import("./superadmin/pages/Paneles.tsx"), "SuperAdminPanelesPage");
 const SuperAdminConsumoIaPage = cargaPerezosa(() => import("./superadmin/pages/ConsumoIa.tsx"), "SuperAdminConsumoIaPage");
 const SuperAdminBreakGlassPage = cargaPerezosa(() => import("./superadmin/pages/BreakGlass.tsx"), "SuperAdminBreakGlassPage");
@@ -304,23 +300,6 @@ function SuperAdminOrganizacionFichaRoute() {
   return <SuperAdminOrganizacionFichaPage {...ctx} />;
 }
 
-function SuperAdminProspectosRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminProspectosPage {...ctx} />;
-}
-
-/** SA-L-42: el mapa del Cerebro de ventas (el mundo virtual de la cartera). */
-function SuperAdminCerebroMapaRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminCerebroMapaPage {...ctx} />;
-}
-
-/** SA-L-43: la ficha de un prospecto del Cerebro. */
-function SuperAdminFichaProspectoRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminFichaProspectoPage {...ctx} />;
-}
-
 function SuperAdminPanelesRoute() {
   const ctx = useSuperAdminCtx();
   return <SuperAdminPanelesPage {...ctx} />;
@@ -355,11 +334,6 @@ function SuperAdminInterruptoresRoute() {
 function SuperAdminPrivacidadRoute() {
   const ctx = useSuperAdminCtx();
   return <SuperAdminPrivacidadPage {...ctx} />;
-}
-
-function SuperAdminTaxonomiaRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminTaxonomiaPage {...ctx} />;
 }
 
 function SuperAdminSupresionRoute() {
@@ -517,10 +491,6 @@ export function App() {
         <Route element={<SuperAdminLayoutRoute />}>
           <Route path="/superadmin" element={<SuperAdminRoute />} />
           <Route path="/superadmin/parte-diario" element={<SuperAdminParteDiarioRoute />} />
-          <Route path="/superadmin/cerebro" element={<SuperAdminProspectosRoute />} />
-          <Route path="/superadmin/cerebro/taxonomia" element={<SuperAdminTaxonomiaRoute />} />
-          <Route path="/superadmin/mapa-prospectos" element={<SuperAdminCerebroMapaRoute />} />
-          <Route path="/superadmin/mapa-prospectos/:id" element={<SuperAdminFichaProspectoRoute />} />
           <Route path="/superadmin/paneles" element={<SuperAdminPanelesRoute />} />
           <Route path="/superadmin/consumo-ia" element={<SuperAdminConsumoIaRoute />} />
           <Route path="/superadmin/salud" element={<SuperAdminSaludRoute />} />

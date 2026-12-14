@@ -2,7 +2,6 @@
 import { conStatus, fallo, ndjson } from "../respuestas.ts";
 import { orgDe } from "../personas.ts";
 import type { Ruta, Vertical } from "../tipos.ts";
-import { rutasCerebro } from "./cerebro.ts";
 
 const VERTICALES: readonly Vertical[] = ["restaurantes", "hoteles", "rentas", "despachos", "licitaciones", "citas"];
 
@@ -444,31 +443,6 @@ export const rutasSuperadmin: readonly Ruta[] = [
     }) },
   { metodo: "GET", patron: "/superadmin/organizaciones/acciones", manejador: () => ({ disponible: true, acciones: [] }) },
   { metodo: "GET", patron: "/superadmin/organizaciones/:id/ficha", manejador: (p) => fichaOrg(String(p.params["id"])) ?? fallo(404, "Organización no encontrada.") },
-  { metodo: "GET", patron: "/superadmin/prospectos", manejador: (p) => ({ prospectos: p.estado.obtener("sa.prospectos", () => structuredClone(PROSPECTOS)) }) },
-  // Cerebro de ventas (SA-L-37/38/41/42/43): lista con ubicacion, scores y supresion, detalle y rastro de exportaciones (fixtures/cerebro.ts).
-  ...rutasCerebro,
-  { metodo: "GET", patron: "/superadmin/cerebro/taxonomia", manejador: () => ({
-      disponible: true,
-      verticales: ["restaurantes"],
-      versiones: [{
-        vertical: "restaurantes", version: 1, vigente: true, estadoValidacion: "propuesta", planNombre: null,
-        precio: { estado: "por_definir", texto: "Precio por definir" },
-        subtipos: [{ clave: "taqueria", nombre: "Taquería" }],
-        rangosTamano: { unidad: "empleados", rangos: [{ clave: "1_5", etiqueta: "1 a 5" }] },
-        senales: [{ tipo: "sin_menu_en_linea", nombre: "Sin menú en línea", dimension: "ajuste", puntos: 30, comoConseguirla: "Revisar su sitio web." }],
-        icp: { descripcion: "Restaurantes independientes.", subtiposObjetivo: ["taqueria"], tamanosObjetivo: ["1_5"] },
-        objeciones: [{ objecion: "Ya uso WhatsApp", respuesta: "Se integra con el que ya tienes." }],
-        mensajesBase: [{ canal: "correo", variante: "A", texto: "Hola, platiquemos de tus pedidos." }],
-      }],
-    }) },
-  { metodo: "POST", patron: "/superadmin/prospectos", manejador: (p) => {
-      const cuerpo = (p.cuerpo ?? {}) as Partial<Prospecto>;
-      if (!cuerpo.empresa) return fallo(400, "La empresa es requerida");
-      const lista = p.estado.obtener("sa.prospectos", () => structuredClone(PROSPECTOS));
-      const nuevo: Prospecto = { id: `prs-${lista.length + 1}`, empresa: cuerpo.empresa, vertical: cuerpo.vertical ?? "restaurantes", ciudad: cuerpo.ciudad ?? null, contactoNombre: cuerpo.contactoNombre ?? null, telefono: cuerpo.telefono ?? null, correo: cuerpo.correo ?? null, estado: "nuevo", fuente: cuerpo.fuente ?? null, notas: cuerpo.notas ?? null, createdAt: "2026-09-30T16:00:00.000Z", updatedAt: "2026-09-30T16:00:00.000Z" };
-      lista.push(nuevo);
-      return { prospecto: nuevo };
-    } },
   { metodo: "GET", patron: "/superadmin/agentes", manejador: (p) => {
       const sw = p.estado.obtener("sa.interruptores", () => [] as Array<Record<string, unknown>>);
       return {

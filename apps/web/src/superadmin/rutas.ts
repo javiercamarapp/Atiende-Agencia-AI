@@ -16,7 +16,6 @@ import {
   AlertOctagon,
   ArrowLeftRight,
   BellOff,
-  Brain,
   Building2,
   Coins,
   Cpu,
@@ -25,7 +24,6 @@ import {
   LayoutGrid,
   LineChart,
   Lock,
-  MapPinned,
   MessageCircle,
   Newspaper,
   Plug,
@@ -65,9 +63,6 @@ export const AGENTES: readonly RutaSuperadmin[] = [
 ];
 
 export const NEGOCIO: readonly RutaSuperadmin[] = [
-  { to: "/superadmin/cerebro", label: "Cerebro de ventas", icon: Brain },
-  // SA-L-42/43: el mundo virtual del Cerebro (mapa) y la ficha del prospecto, con el mismo nombre de ruta que Likida.
-  { to: "/superadmin/mapa-prospectos", label: "Mapa de prospectos", icon: MapPinned },
   { to: "/superadmin/organizaciones", label: "Organizaciones", icon: Building2 },
   // SA-L-21/22/24: en Likida Costos & Facturacion, Consumo de IA y Ejecutivo / Board son UNA entrada cada uno. Las rutas viejas
   // (facturacion, costos-margen, pyl, contratos, gasto-api, cfo) siguen vivas como redireccion (REDIRECCIONES_SUPERADMIN).
@@ -126,7 +121,7 @@ export const MOVIL_SUPERADMIN: readonly RutaSuperadmin[] = [
 export const PARTE_DIARIO = "/superadmin/parte-diario";
 
 /** Rutas con pagina real que NO tienen item de menu (se llega por un enlace). Cuentan como existentes para las pildoras. */
-export const RUTAS_SIN_MENU: readonly string[] = [PARTE_DIARIO, "/superadmin/notificaciones", "/superadmin/cerebro/taxonomia"];
+export const RUTAS_SIN_MENU: readonly string[] = [PARTE_DIARIO, "/superadmin/notificaciones"];
 
 /** Rutas web que cambiaron de lugar: la vieja redirige a la nueva (sin 404). */
 export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
@@ -145,8 +140,11 @@ export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/cfo": "/superadmin/ejecutivo",
   // SA-L-20: la gestion de organizaciones es la pestana "Gestion" de Organizaciones (sin 404 en enlaces y notificaciones viejas).
   "/superadmin/gestion-organizaciones": "/superadmin/organizaciones?tab=gestion",
-  // Prospectos pasa a "Cerebro de ventas" (SA-L-37): la ruta vieja redirige a la nueva.
-  "/superadmin/prospectos": "/superadmin/cerebro",
+  // Cerebro de ventas y Mapa de prospectos se retiraron: sus rutas vuelven al Resumen.
+  "/superadmin/prospectos": "/superadmin",
+  "/superadmin/cerebro": "/superadmin",
+  "/superadmin/cerebro/taxonomia": "/superadmin",
+  "/superadmin/mapa-prospectos": "/superadmin",
 };
 
 export interface PendienteSuperadmin {

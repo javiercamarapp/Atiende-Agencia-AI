@@ -227,11 +227,11 @@ describe("superadmin-impersonacion", () => {
     );
     expect(resStart.status).toBe(201);
 
-    // POST /superadmin/prospectos es una escritura REAL preexistente de
+    // POST /superadmin/organizaciones/acciones es una escritura REAL de
     // /superadmin/* -- debe quedar bloqueada mientras la sesión sigue activa.
     const resProspecto = await app.request(
-      "/superadmin/prospectos",
-      jsonRequestInit({ empresa: "Cliente de prueba", vertical: "restaurantes" }, { authorization: `Bearer ${token}` }),
+      "/superadmin/organizaciones/acciones",
+      jsonRequestInit({ tipo: "invalido" }, { authorization: `Bearer ${token}` }),
     );
     expect(resProspecto.status).toBe(403);
     const body = (await resProspecto.json()) as { code: string; message: string };
@@ -248,15 +248,15 @@ describe("superadmin-impersonacion", () => {
     const resTerminar = await app.request(`/superadmin/impersonacion/sesiones/${session.id}/terminar`, jsonRequestInit({}, { authorization: `Bearer ${token}` }));
     expect(resTerminar.status).toBe(200);
 
-    // Una vez terminada, la escritura vuelve a funcionar.
+    // Una vez terminada, la escritura vuelve a pasar el guard (llega al handler: lo que responda el, nunca el 403 del guard).
     const resProspectoDespues = await app.request(
-      "/superadmin/prospectos",
-      jsonRequestInit({ empresa: "Cliente de prueba", vertical: "restaurantes" }, { authorization: `Bearer ${token}` }),
+      "/superadmin/organizaciones/acciones",
+      jsonRequestInit({ tipo: "invalido" }, { authorization: `Bearer ${token}` }),
     );
-    expect(resProspectoDespues.status).toBe(201);
+    expect(resProspectoDespues.status).not.toBe(403);
   });
 
-  it("write-guard fail-closed (Bloqueante 1): bloquea TODA la superficie mutante de /superadmin/*, no solo prospectos/paneles -- acciones, gasto-api, resumen, facturación, break-glass", async () => {
+  it("write-guard fail-closed (Bloqueante 1): bloquea TODA la superficie mutante de /superadmin/*, no solo paneles -- gestion de organizaciones, gasto-api, resumen, facturación, break-glass", async () => {
     const base = await buildTestDeps();
     const { superadminId, email, impersonationRepo } = await seedSuperadmin(base);
     impersonationRepo.seedOrganization(base.organizationId);
@@ -337,9 +337,10 @@ describe("superadmin-impersonacion -- base SIN MIGRAR (Bloqueante 5)", () => {
     const app = buildApp({ ...base.deps, impersonationRepo: () => new NotMigratedImpersonationRepository() });
 
     const res = await app.request(
-      "/superadmin/prospectos",
-      jsonRequestInit({ empresa: "Cliente de prueba", vertical: "restaurantes" }, { authorization: `Bearer ${token}` }),
+      "/superadmin/organizaciones/acciones",
+      jsonRequestInit({ tipo: "invalido" }, { authorization: `Bearer ${token}` }),
     );
-    expect(res.status).toBe(201);
+    // Llega al handler (lo que responda el), nunca el 403 del guard.
+    expect(res.status).not.toBe(403);
   });
 });
