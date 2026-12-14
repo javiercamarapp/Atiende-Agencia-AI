@@ -2,9 +2,6 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Ficha 360 de una organizacion (SA-07): uso, costo, membresias, errores, facturacion y onboarding (roles, rutas y titulos de pasos del servidor no se traducen). Ingles: `en/superadmin/ficha.ts`. */
 export const superadminFicha = {
-  "superadmin.ficha.paso.hecho": "Hecho",
-  "superadmin.ficha.paso.pendiente": "Pendiente",
-  "superadmin.ficha.paso.no_se_pudo_medir": "No se pudo medir",
   "superadmin.ficha.cobro.activa": "Activa",
   "superadmin.ficha.cobro.pago_pendiente": "Pago pendiente",
   "superadmin.ficha.cobro.sin_suscripcion": "Sin suscripción",
@@ -42,5 +39,4 @@ export const superadminFicha = {
   "superadmin.ficha.contratoVigente": "Contrato vigente",
   "superadmin.ficha.version": "Versión {v}",
   "superadmin.ficha.sinContrato": "Sin contrato vigente",
-  "superadmin.ficha.checklist": "Checklist de onboarding",
 } as const satisfies ModuloEs;

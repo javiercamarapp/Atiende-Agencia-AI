@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// Ficha 360 de una organizacion (SA-07): uso, costo, membresias, errores, facturacion y checklist de onboarding. Efectos observables con la
+// Ficha 360 de una organizacion (SA-07): uso, costo, membresias, errores y facturacion. Efectos observables con la
 // API simulada por ruta; 404 honesto, base sin migrar y 'no se pudo medir' distinto de 'pendiente'.
 import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
@@ -28,11 +28,6 @@ const FICHA = {
     crons: sinDato("Sin fuente por organización: los crons se miden para toda la plataforma (ver Salud operativa)."),
   },
   facturacion: { plan: { id: "p1", nombre: "Restaurantes" }, cobro: { estado: "pago_pendiente", periodoHasta: "2026-10-30T00:00:00.000Z", asientos: 3 }, contrato: { contractId: "c1", version: 2 } },
-  onboarding: [
-    { paso: "whatsapp", titulo: "WhatsApp configurado", estado: "hecho", razon: null, razonTexto: null },
-    { paso: "primera_operacion", titulo: "Primera operación real", estado: "no_se_pudo_medir", razon: "sin_fuente", razonTexto: "Sin fuente: despachos no guarda un registro de operaciones." },
-    { paso: "plan_asignado", titulo: "Plan asignado", estado: "pendiente", razon: null, razonTexto: null },
-  ],
 };
 const MARGEN = { disponible: true, mes: "2026-09", mensaje: null, margenes: { o1: campo({ mxn: 1498, pct: 93.7, ingresoMxn: 1598 }) } };
 
@@ -70,14 +65,14 @@ afterEach(() => {
 });
 
 describe("SuperAdminOrganizacionFichaPage", () => {
-  it("pinta las secciones con los datos reales: uso, costo con margen, membresias, errores, facturacion y onboarding", async () => {
+  it("pinta las secciones con los datos reales: uso, costo con margen, membresias, errores y facturacion", async () => {
     stub();
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(rendered.container.querySelectorAll("h1")).toHaveLength(1);
     expect(rendered.container.querySelector("h1")?.textContent).toContain("Los Taquitos de PM");
-    for (const s of ["Uso · últimos 30 días", "Costo", "Membresías", "Últimos errores", "Facturación y contrato", "Onboarding · 1/3"]) expect(t).toContain(s);
+    for (const s of ["Uso · últimos 30 días", "Costo", "Membresías", "Últimos errores", "Facturación y contrato"]) expect(t).toContain(s);
     expect(t).toContain("120");
     expect(t).toContain("340");
     expect(t).toContain("US$41.50");
@@ -89,20 +84,6 @@ describe("SuperAdminOrganizacionFichaPage", () => {
     expect(t).toContain("/v1/restaurantes/x/admin/config");
     expect(t).toContain("Pago pendiente");
     expect(t).toContain("Versión 2");
-  });
-
-  it("'No se pudo medir' es DISTINTO de 'Pendiente' y trae su razon; lo hecho dice 'Hecho'", async () => {
-    stub();
-    rendered = render();
-    await esperar();
-    const paso = (p: string) => rendered!.container.querySelector(`li[data-paso="${p}"]`) as HTMLElement;
-    expect(paso("whatsapp").dataset.estado).toBe("hecho");
-    expect(paso("whatsapp").textContent).toContain("Hecho");
-    expect(paso("primera_operacion").dataset.estado).toBe("no_se_pudo_medir");
-    expect(paso("primera_operacion").textContent).toContain("No se pudo medir");
-    expect(paso("primera_operacion").textContent).not.toContain("Pendiente");
-    expect(paso("primera_operacion").textContent).toContain("Sin fuente: despachos no guarda un registro de operaciones.");
-    expect(paso("plan_asignado").textContent).toContain("Pendiente");
   });
 
   it("un dato no medible es '—' con su razon (crons sin fuente por organizacion), no 0", async () => {

@@ -1,6 +1,6 @@
 // Cuentas: las cuentas de restaurantes con la composicion de "Flotas / Clientes" de Likida y los colores de Atiende.
 //   * odometro con el total de organizaciones;
-//   * DataTable: Organizacion, Usuarios, Sucursales (no disponible aun), Estado, Plan, Operaciones y Costo de IA a 30 dias, Margen del mes, Onboarding x/y, "Entrar" y "Ficha";
+//   * DataTable: Organizacion, Usuarios, Sucursales (no disponible aun), Estado, Plan, Operaciones y Costo de IA a 30 dias, Margen del mes, "Entrar" y "Ficha";
 //   * HBars "Top por costo de IA" (30 dias);
 //   * pestana "Gestion": el GestionOrganizaciones de siempre (alta, suspender, reactivar, plan; doble control y step-up intactos);
 //   * pestana "Entradas como la cuenta": las sesiones de impersonacion de solo lectura y su bitacora (Impersonacion.tsx).
@@ -158,18 +158,6 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       alinear: "right",
       valorOrden: (f) => margenDe(f.id)?.valor?.mxn ?? null,
       celda: (f) => <CeldaCampo campo={margenDe(f.id)} formato={(m) => `${mxn(m.mxn)} · ${Math.round(m.pct)}%`} />,
-    },
-    {
-      id: "onboarding",
-      encabezado: t("superadmin.organizaciones.col.onboarding"),
-      alinear: "right",
-      valorOrden: (f) => (f.onboarding.valor && f.onboarding.valor.total > 0 ? f.onboarding.valor.hechos / f.onboarding.valor.total : null),
-      celda: (f) => (
-        <CeldaCampo
-          campo={f.onboarding}
-          formato={(o) => `${o.hechos}/${o.total}${o.noMedibles > 0 ? ` ${t("superadmin.organizaciones.sinMedir", { n: String(o.noMedibles) })}` : ""}`}
-        />
-      ),
     },
     {
       id: "acciones",

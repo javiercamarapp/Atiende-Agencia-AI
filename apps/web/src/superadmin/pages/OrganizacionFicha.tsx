@@ -1,14 +1,12 @@
 // Ficha 360 de una organizacion (SA-07), /superadmin/organizaciones/:id. Backend real: GET /superadmin/organizaciones/:id/ficha (uso, costo,
-// membresias, ultimos errores, facturacion y contrato, checklist de onboarding; funciones core.get_org_ficha_for_superadmin y
-// core.get_org_onboarding_for_superadmin) y GET /superadmin/organizaciones/margen (zona CFO: step-up y bitacora; se pide aparte).
-// Honesto: un dato que no se pudo medir es "—" con su razon; un paso de onboarding "No se pudo medir" NO es "Pendiente". Una organizacion
+// membresias, ultimos errores, facturacion y contrato; funcion core.get_org_ficha_for_superadmin) y GET /superadmin/organizaciones/margen (zona CFO: step-up y bitacora; se pide aparte).
+// Honesto: un dato que no se pudo medir es "—" con su razon. Una organizacion
 // inexistente da un 404 honesto (estado vacio con enlace de regreso), no una pantalla en blanco. Un solo <h1> (PageHeader).
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Activity, AlertOctagon, Boxes, CircleDollarSign, DoorOpen, Gauge, KeyRound, MessageSquare, Mic, ShieldAlert, TrendingUp, Users } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatCard, StatusBadge, etiquetasTraducidas, statusTone, traductorActivo, useT } from "@atiende/ui";
 import { waMeta } from "@atiende/ui/i18n/waMeta";
-import type { StatusTone } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminFicha } from "@atiende/ui/i18n/superadmin/ficha";
@@ -17,14 +15,13 @@ import { fechaHoraEsMx } from "../../lib/formato-fecha.ts";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 import { BILLING_ESTADO_TONES, ORG_STATUS_TONES } from "../lib/status-tones.ts";
-import { NOMBRE_ESTADO_ORG, NOMBRE_ESTADO_PASO, entero, mxn, usd } from "../lib/organizaciones.ts";
-import type { CampoOrg, EstadoPasoOnboarding, FichaNoDisponible, FichaOrganizacion, MargenOrg, RespuestaMargen } from "../lib/organizaciones.ts";
+import { NOMBRE_ESTADO_ORG, entero, mxn, usd } from "../lib/organizaciones.ts";
+import type { CampoOrg, FichaNoDisponible, FichaOrganizacion, MargenOrg, RespuestaMargen } from "../lib/organizaciones.ts";
 import { useEntrarOrganizacion } from "../components/EntrarOrganizacion.tsx";
 import { EquipoOrganizacion } from "../components/EquipoOrganizacion.tsx";
 
 type Carga = { readonly estado: "cargando" } | { readonly estado: "error"; readonly mensaje: string } | { readonly estado: "no_encontrada" } | { readonly estado: "ok"; readonly ficha: FichaOrganizacion | FichaNoDisponible };
 
-const TONO_PASO: Readonly<Record<EstadoPasoOnboarding, StatusTone>> = { hecho: "success", pendiente: "warning", no_se_pudo_medir: "neutral" };
 
 // Textos fuera de React (etiquetas de cobro, tarjetas, error de carga): siguen al idioma activo; la pagina usa `useT` y se repinta al cambiarlo.
 const tr = traductorActivo(comun, superadminComun, superadminFicha);
@@ -148,7 +145,6 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
   }
 
   const margenCampo = margen.estado === "listo" ? margen.campo : undefined;
-  const hechos = f.onboarding.filter((p) => p.estado === "hecho").length;
 
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
@@ -283,27 +279,6 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
           </CardContent>
         </Card>
 
-        <Card className="min-w-0">
-          <CardHeader>
-            <CardTitle>
-              {/* // i18n-ignorar: «Onboarding» se dice igual en ingles */}
-              Onboarding · {hechos}/{f.onboarding.length}
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <ul className="divide-y divide-dashed divide-line2" aria-label={t("superadmin.ficha.checklist")}>
-              {f.onboarding.map((p) => (
-                <li key={p.paso} className="flex items-start justify-between gap-3 py-1.5 text-ui" data-paso={p.paso} data-estado={p.estado}>
-                  <span className="min-w-0">
-                    <span className="block text-foreground">{p.titulo}</span>
-                    {p.estado === "no_se_pudo_medir" && p.razonTexto && <span className="block text-xs text-muted-foreground">{p.razonTexto}</span>}
-                  </span>
-                  <StatusBadge tone={TONO_PASO[p.estado]}>{NOMBRE_ESTADO_PASO[p.estado]}</StatusBadge>
-                </li>
-              ))}
-            </ul>
-          </CardContent>
-        </Card>
       </div>
       {dialogo}
     </PageContainer>

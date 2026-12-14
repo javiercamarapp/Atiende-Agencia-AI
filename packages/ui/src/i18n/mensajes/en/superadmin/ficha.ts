@@ -2,9 +2,6 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { superadminFicha } from "../../superadmin/ficha.ts";
 
 export const superadminFichaEn: Traduccion<typeof superadminFicha> = {
-  "superadmin.ficha.paso.hecho": "Done",
-  "superadmin.ficha.paso.pendiente": "Pending",
-  "superadmin.ficha.paso.no_se_pudo_medir": "Couldn't measure",
   "superadmin.ficha.cobro.activa": "Active",
   "superadmin.ficha.cobro.pago_pendiente": "Payment pending",
   "superadmin.ficha.cobro.sin_suscripcion": "No subscription",
@@ -42,5 +39,4 @@ export const superadminFichaEn: Traduccion<typeof superadminFicha> = {
   "superadmin.ficha.contratoVigente": "Active contract",
   "superadmin.ficha.version": "Version {v}",
   "superadmin.ficha.sinContrato": "No active contract",
-  "superadmin.ficha.checklist": "Onboarding checklist",
 };

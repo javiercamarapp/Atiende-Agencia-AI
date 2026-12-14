@@ -16,16 +16,16 @@ const sinDato = (razon: string) => ({ valor: null, razon });
 const FILAS = [
   {
     id: "o1", nombre: "Los Taquitos de PM", slug: "taquitos", vertical: "restaurantes", estado: "active", creadaEn: "2026-09-01T00:00:00.000Z", staff: 3,
-    plan: campo({ id: "p1", nombre: "Restaurantes" }), operaciones30d: campo(120), costoIa30dUsd: campo(41.5), onboarding: campo({ hechos: 6, total: 6, noMedibles: 0 }),
+    plan: campo({ id: "p1", nombre: "Restaurantes" }), operaciones30d: campo(120), costoIa30dUsd: campo(41.5),
   },
   {
     id: "o2", nombre: "Despacho Peña", slug: "despacho-pena", vertical: "despachos", estado: "trial", creadaEn: "2026-09-02T00:00:00.000Z", staff: 1,
     plan: sinDato("Sin plan asignado: no hay ingreso esperado contra el cual calcular el margen."), operaciones30d: sinDato("Sin fuente: despachos no guarda un registro de operaciones."),
-    costoIa30dUsd: campo(0), onboarding: campo({ hechos: 1, total: 4, noMedibles: 1 }),
+    costoIa30dUsd: campo(0),
   },
   {
     id: "o3", nombre: "Hotel Mar", slug: "hotel-mar", vertical: "hoteles", estado: "suspended", creadaEn: "2026-09-03T00:00:00.000Z", staff: 2,
-    plan: campo({ id: "p2", nombre: "Hoteles" }), operaciones30d: campo(0), costoIa30dUsd: campo(8), onboarding: campo({ hechos: 0, total: 6, noMedibles: 0 }),
+    plan: campo({ id: "p2", nombre: "Hoteles" }), operaciones30d: campo(0), costoIa30dUsd: campo(8),
   },
 ];
 
@@ -103,14 +103,13 @@ describe("SuperAdminOrganizacionesPage", () => {
     const t = rendered.container.textContent ?? "";
     expect(rendered.container.querySelectorAll("h1")).toHaveLength(1);
     expect(rendered.container.querySelector('[data-testid="odometro"]')?.getAttribute("aria-label")).toContain("3");
-    for (const col of ["Organización", "Usuarios", "Sucursales", "Estado", "Plan", "Operaciones 30 d", "Costo IA 30 d", "Margen", "Onboarding", "Acciones"]) expect(t).toContain(col);
+    for (const col of ["Organización", "Usuarios", "Sucursales", "Estado", "Plan", "Operaciones 30 d", "Costo IA 30 d", "Margen", "Acciones"]) expect(t).toContain(col);
     const taquitos = filaDe("o1").textContent ?? "";
     expect(taquitos).toContain("Los Taquitos de PM");
     expect(taquitos).toContain("Restaurantes");
     expect(taquitos).toContain("120");
     expect(taquitos).toContain("US$41.50");
     expect(taquitos).toContain("$1,498 · 94%");
-    expect(taquitos).toContain("6/6");
     expect(filaDe("o3").textContent).toContain("Suspendida");
     // Top por costo de IA: ordenado de mayor a menor, y el de costo 0 no aparece.
     const barras = rendered.container.querySelector('[data-testid="hbars"]')?.textContent ?? "";
@@ -127,7 +126,6 @@ describe("SuperAdminOrganizacionesPage", () => {
     expect(fila.textContent).toContain("—");
     expect(fila.textContent).toContain("Sin fuente: despachos no guarda un registro de operaciones.");
     expect(fila.textContent).toContain("Sin plan asignado");
-    expect(fila.textContent).toContain("1/4 (1 sin medir)");
     expect(fila.querySelector('[title="Sin fuente: despachos no guarda un registro de operaciones."]')).not.toBeNull();
     // La operacion de despachos no se pinta como "0".
     const celdas = [...fila.querySelectorAll("td")].map((c) => c.textContent?.trim());
@@ -148,7 +146,7 @@ describe("SuperAdminOrganizacionesPage", () => {
     const sin = (r: string) => sinDato(r);
     const resumen = {
       disponible: false, mensaje: "No disponible aún: falta aplicar la migración 0052_superadmin_organizaciones_ficha_onboarding en este despliegue.", ventanaDias: 30,
-      organizaciones: FILAS.map((f) => ({ ...f, plan: sin("No disponible aún: 0052"), operaciones30d: sin("No disponible aún: 0052"), costoIa30dUsd: sin("No disponible aún: 0052"), onboarding: sin("No disponible aún: 0052") })),
+      organizaciones: FILAS.map((f) => ({ ...f, plan: sin("No disponible aún: 0052"), operaciones30d: sin("No disponible aún: 0052"), costoIa30dUsd: sin("No disponible aún: 0052") })),
     };
     stub({ resumen });
     rendered = render();
