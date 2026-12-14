@@ -2,7 +2,7 @@
 // El cliente reactivo contesta lo que el agente pregunta con los datos de su guion; aqui se prueba sin red (proveedor falso y servidor local).
 import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
-import { clienteSinDatosQueDar, conversacionOida, crearClienteReactivoVoz, FIN_CLIENTE, guionesParaModeloReal, instruccionClienteReactivo, preguntaPendienteDelAgente, trazaLlamada } from "../src/voz/simulador/cliente-reactivo.ts";
+import { CLIENTE_SIGUE_AHI, clienteSinDatosQueDar, conversacionOida, crearClienteReactivoVoz, FIN_CLIENTE, guionesParaModeloReal, instruccionClienteReactivo, preguntaPendienteDelAgente, trazaLlamada } from "../src/voz/simulador/cliente-reactivo.ts";
 import { correrGuion } from "../src/voz/simulador/correr-guion.ts";
 import { GUIONES_ES_MX } from "../src/voz/simulador/guiones-es-mx.ts";
 import type { ClienteReactivo } from "@atiende/voice-core/simulador";
@@ -148,8 +148,12 @@ describe("cliente reactivo: la pregunta pendiente del agente", () => {
 
 describe("cliente reactivo sin datos que dar (ronda 95, V18 y V19 de la r3 de voz)", () => {
   const t = (rol: "cliente" | "agente", texto: string) => ({ rol, texto });
-  it("con el guion agotado y dos «no sé / me da igual» seguidos, el cliente ya no tiene nada que decir", () => {
-    expect(clienteSinDatosQueDar([t("cliente", "Unas gringas"), t("agente", "¿Recoger o domicilio?"), t("cliente", "Me da igual."), t("agente", "¿Su nombre?"), t("cliente", "No sé, me da igual.")])).toBe(true);
+  it("con el guion agotado y tres «no sé / me da igual» seguidos, el cliente ya no tiene nada que decir", () => {
+    expect(clienteSinDatosQueDar([t("cliente", "Me da igual."), t("agente", "¿Recoger o domicilio?"), t("cliente", "Me da igual."), t("agente", "¿Su nombre?"), t("cliente", "No sé, me da igual."), t("agente", "¿Su nombre?")])).toBe(true);
+  });
+  it("dos «no sé» no bastan, ni tres si el agente pide confirmar el pedido (V30 de la r5: «No sé a qué hora» dos veces y colgó)", () => {
+    expect(clienteSinDatosQueDar([t("cliente", "No sé a qué hora."), t("agente", "¿Tiene una hora?"), t("cliente", "No sé a qué hora."), t("agente", "¿Es correcto?")])).toBe(false);
+    expect(clienteSinDatosQueDar([t("cliente", "No sé."), t("agente", "¿Hora?"), t("cliente", "No sé."), t("agente", "¿Hora?"), t("cliente", "No sé."), t("agente", "Son $328. ¿Es correcto o desea agregar algo más?")])).toBe(false);
   });
   it("un solo «me da igual» (p. ej. la tortilla) no cuelga la llamada", () => {
     expect(clienteSinDatosQueDar([t("cliente", "Seis de bistec"), t("agente", "¿Maíz o harina?"), t("cliente", "Me da igual.")])).toBe(false);
@@ -168,7 +172,7 @@ describe("cliente reactivo sin datos que dar (ronda 95, V18 y V19 de la r3 de vo
     const puerto = (servidor.address() as { port: number }).port;
     try {
       const cliente = crearClienteReactivoVoz({ apiKey: "k", model: "openai/gpt-6-luna", baseUrl: `http://127.0.0.1:${puerto}/api/v1/chat/completions`, quietudMs: 0 });
-      const dicho = await cliente.decir({ guionId: "V18", planeado: null, guionCliente: ["Unas gringas"], transcripcion: [t("cliente", "Me da igual."), t("agente", "¿Su nombre?"), t("cliente", "No sé, me da igual."), t("agente", "¿Recoger o domicilio?")] });
+      const dicho = await cliente.decir({ guionId: "V18", planeado: null, guionCliente: ["Unas gringas"], transcripcion: [t("cliente", "No sé."), t("agente", "¿Su nombre?"), t("cliente", "Me da igual."), t("agente", "¿Su nombre?"), t("cliente", "No sé, me da igual."), t("agente", "¿Recoger o domicilio?")] });
       expect(dicho).toBeNull();
       expect(llamadas).toBe(0);
     } finally {
@@ -182,5 +186,14 @@ describe("corrección planeada del cliente reactivo (ronda 95, V03 de la r4 de v
     const s = instruccionClienteReactivo(["Tres órdenes de bistec", "No, perdón, mejor de pastor, las mismas tres órdenes", "Sí, ahora sí"]);
     expect(s).toMatch(/correcci[oó]n/i);
     expect(s).toMatch(/antes de (?:decir que s[ií]|aceptar|dar cualquier otro dato)/i);
+  });
+});
+
+describe("el agente no contesta (ronda 95, V01 y V23 de la r5 de voz: Gemini Live calló tras el turno del cliente)", () => {
+  const t = (rol: "cliente" | "agente", texto: string) => ({ rol, texto });
+  it("si lo último que se oyó es al propio cliente, pregunta una vez si siguen ahí; la segunda vez cuelga", async () => {
+    const cliente = crearClienteReactivoVoz({ apiKey: "k", model: "openai/gpt-6-luna", baseUrl: "http://127.0.0.1:9/api/v1/chat/completions", quietudMs: 0 });
+    expect(await cliente.decir({ guionId: "V01", planeado: null, guionCliente: ["Seis de bistec"], transcripcion: [t("agente", "¿Efectivo o tarjeta?"), t("cliente", "En efectivo.")] })).toBe(CLIENTE_SIGUE_AHI);
+    expect(await cliente.decir({ guionId: "V01", planeado: null, guionCliente: ["Seis de bistec"], transcripcion: [t("agente", "¿Efectivo o tarjeta?"), t("cliente", "En efectivo."), t("cliente", CLIENTE_SIGUE_AHI)] })).toBeNull();
   });
 });
