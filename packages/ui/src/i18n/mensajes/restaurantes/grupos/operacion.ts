@@ -6,6 +6,7 @@ import type { restaurantesAgregados } from "../agregados.ts";
 import type { restaurantesChofer } from "../chofer.ts";
 import type { restaurantesAccesoChofer } from "../accesoChofer.ts";
 import type { restaurantesEnVivo } from "../enVivo.ts";
+import type { restaurantesReparto } from "../reparto.ts";
 
 export interface ModulosRestaurantesOperacion {
   readonly restaurantesOperacion: typeof restaurantesOperacion;
@@ -15,4 +16,5 @@ export interface ModulosRestaurantesOperacion {
   readonly restaurantesChofer: typeof restaurantesChofer;
   readonly restaurantesAccesoChofer: typeof restaurantesAccesoChofer;
   readonly restaurantesEnVivo: typeof restaurantesEnVivo;
+  readonly restaurantesReparto: typeof restaurantesReparto;
 }
