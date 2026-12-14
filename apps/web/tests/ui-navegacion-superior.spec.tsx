@@ -102,6 +102,44 @@ describe("VerticalShell disposicion=superior", () => {
     expect(medidor.querySelector(".ds3-anillo-avance")?.getAttribute("stroke-dasharray")).toBe("67 100");
   });
 
+  it("hover y clic no se pelean: el clic tras abrir por hover deja el menu abierto y Escape no lo reabre el reloj", async () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = renderShell();
+      const boton = container.querySelector<HTMLButtonElement>("button.ds3-grupo-btn")!;
+      const puntero = (tipo: string) => {
+        const e = new MouseEvent(tipo, { bubbles: true, relatedTarget: document.body });
+        Object.defineProperty(e, "pointerType", { value: "mouse" });
+        boton.dispatchEvent(e);
+      };
+      const abiertos = () => document.body.querySelectorAll('.ds3-grupo-menu[data-state="open"]').length;
+      await act(async () => {
+        puntero("pointerover");
+        vi.advanceTimersByTime(100);
+      });
+      expect(abiertos(), "abre por hover").toBe(1);
+      await act(async () => boton.click());
+      expect(abiertos(), "el clic no cierra lo que abrio el hover").toBe(1);
+      // Clic + Escape antes de que venza el reloj de hover: el reloj no reabre el menu.
+      await act(async () => {
+        boton.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+      await act(async () => {
+        puntero("pointerover");
+        boton.click();
+        vi.advanceTimersByTime(10);
+      });
+      await act(async () => {
+        document.activeElement?.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+        vi.advanceTimersByTime(200);
+      });
+      expect(abiertos(), "Escape cierra y el reloj pendiente no lo reabre").toBe(0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("Ctrl K abre el buscador; filtra pantallas sin acentos y pide al servidor tras la espera", async () => {
     vi.useFakeTimers();
     const buscar = vi.fn(async (_q: string, _s: AbortSignal): Promise<RespuestaBusquedaRemota> => ({
