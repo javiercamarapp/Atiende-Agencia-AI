@@ -121,7 +121,7 @@ jobs:
   #   citas        -> base o packages/domain-citas/ (citas-concurrencia, solo SQL).
   #   licitaciones -> base o packages/domain-licitaciones/ (datos-empresa y step-up, solo SQL).
   #   restaurantes -> base o packages/domain-restaurantes/ (restaurantes-whatsapp-concurrencia, solo SQL).
-  #   backend      -> base o cualquier codigo de servidor: apps/api, apps/worker, apps/voice-worker,
+  #   backend      -> base o cualquier codigo de servidor: apps/api, apps/voice-worker,
   #                   packages/** salvo packages/ui, tsconfig*.json, vitest*.ts, test-setup/ (gates que
   #                   ejecutan codigo TS real: whatsapp-concurrencia, preview de agente/voz, eval del
   #                   Copiloto y rentas-concurrencia; importan apps/api y varios packages).
@@ -171,7 +171,7 @@ jobs:
           fi
           echo "Archivos del PR: $(wc -l < "$lista")"
           BASE='^(package\.json|package-lock\.json|\.github/workflows/postgres-real-gate\.yml|\.github/actions/|supabase/|packages/[^/]+/migrations/|packages/db/|scripts/verify-|scripts/eval-copiloto/)'
-          BACKEND='^(apps/(api|worker|voice-worker)/|packages/|tsconfig[^/]*\.json$|vitest[^/]*\.ts$|test-setup/)'
+          BACKEND='^(apps/(api|voice-worker)/|packages/|tsconfig[^/]*\.json$|vitest[^/]*\.ts$|test-setup/)'
           base=false; grep -qE "$BASE" "$lista" && base=true
           decide() {
             local v=$base

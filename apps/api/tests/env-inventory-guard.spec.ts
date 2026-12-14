@@ -9,12 +9,10 @@
 //      `import.meta.env.NAME` / `import.meta.env["NAME"]`.
 //   2. `requireEnv("NAME")` (apps/api/src/env.ts::requireEnv).
 //   3. `checkEnvCredentials(IDENT)` donde `IDENT` es un array `const IDENT = [...]`
-//      declarado en el MISMO archivo (packages/mcp-servers/cfdi/src/adapters/*).
+//      declarado en el MISMO archivo.
 //   4. Acceso dinámico `process.env[identificador]` (no un string literal) — en
 //      ese caso, como el nombre real no es estático, se listan como candidatos
-//      TODOS los strings en mayúsculas-con-guion-bajo del propio archivo (cubre
-//      packages/domain-rentas/src/mensajeria/canalMensajeria.ts, que arma la
-//      variable a partir de una tabla `Record<canal, nombreDeVariable>`).
+//      TODOS los strings en mayúsculas-con-guion-bajo del propio archivo.
 //
 // Deliberadamente NO recorre `scripts/` (el inventario de credenciales, por
 // instrucción explícita de la tarea que originó este guard, cubre solo apps/ y
@@ -54,7 +52,7 @@ const EXCLUSIONS: ReadonlySet<string> = new Set([
   "R11_VER_FALLAS",
 ]);
 
-const SOURCE_ROOTS = ["apps/api/src", "apps/api/tests", "apps/worker/src", "apps/web/src", "packages"];
+const SOURCE_ROOTS = ["apps/api/src", "apps/api/tests", "apps/web/src", "packages"];
 const FILE_EXTENSIONS = new Set([".ts", ".tsx"]);
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".git"]);
 // Este propio archivo documenta los patrones que busca usando ejemplos como

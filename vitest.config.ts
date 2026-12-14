@@ -23,7 +23,6 @@ export default defineConfig({
     include: [
       "packages/*/tests/**/*.spec.ts",
       "packages/*/tests/**/*.spec.tsx",
-      "packages/mcp-servers/*/tests/**/*.spec.ts",
       "apps/*/tests/**/*.spec.ts",
       "apps/*/tests/**/*.spec.tsx",
     ],
@@ -45,7 +44,6 @@ export default defineConfig({
       include: [
         "apps/*/src/**",
         "packages/*/src/**",
-        "packages/mcp-servers/*/src/**",
       ],
       exclude: [
         ...coverageConfigDefaults.exclude,
@@ -60,7 +58,6 @@ export default defineConfig({
         // Verificado archivo por archivo (no por nombre "index.ts" a ciegas):
         // apps/api/src/index.ts SÍ tiene lógica real (valida env, define
         // main()) y por eso NO está en esta lista.
-        "apps/worker/src/index.ts",
         "packages/agent-core/src/index.ts",
         "packages/agent-core/src/gateway/index.ts",
         "packages/agent-core/src/gateway/providers/index.ts",
@@ -68,44 +65,25 @@ export default defineConfig({
         "packages/core-auth/src/index.ts",
         "packages/core-authz/src/index.ts",
         "packages/core-authz/src/impersonation/index.ts",
-        "packages/core-conversation/src/index.ts",
         "packages/core-email/src/index.ts",
         "packages/core-pii/src/index.ts",
         "packages/core-ratelimit/src/index.ts",
         "packages/core-tenancy/src/index.ts",
         "packages/db/src/index.ts",
-        "packages/domain-citas/src/index.ts",
-        "packages/domain-despachos/src/index.ts",
-        "packages/domain-despachos/src/contabilidad-electronica/index.ts",
-        "packages/domain-despachos/src/nomina/index.ts",
-        "packages/domain-hoteles/src/index.ts",
-        "packages/domain-licitaciones/src/index.ts",
-        "packages/domain-rentas/src/index.ts",
-        "packages/domain-rentas/src/agentes/index.ts",
-        "packages/domain-rentas/src/break-glass/index.ts",
-        "packages/domain-rentas/src/limpieza/index.ts",
-        "packages/domain-rentas/src/mensajeria/index.ts",
         "packages/domain-restaurantes/src/index.ts",
-        "packages/mcp-servers/cfdi/src/index.ts",
         "packages/ui/src/index.ts",
         "packages/whatsapp-gateway/src/index.ts",
         // Tipos puros (solo `interface`/`type`, sin lógica en tiempo de
-        // ejecución) -- distintos de packages/core-tenancy/src/types.ts y
-        // packages/domain-licitaciones/src/types.ts, que SÍ tienen funciones
-        // reales (type guards, parseo de fechas) y por eso no están aquí.
+        // ejecución) -- distinto de packages/core-tenancy/src/types.ts, que SÍ
+        // tiene funciones reales (type guards) y por eso no está aquí.
         "packages/whatsapp-gateway/src/types.ts",
-        "packages/domain-despachos/src/types.ts",
         "packages/core-auth/src/types.ts",
-        "packages/domain-citas/src/types.ts",
-        "packages/domain-hoteles/src/types.ts",
         "packages/billing/src/types.ts",
         "packages/domain-restaurantes/src/types.ts",
-        "packages/domain-rentas/src/types.ts",
         // Dobles de prueba deterministas para servicios externos (nunca tocan
         // la red) -- simuladores, no lógica de negocio.
         "packages/whatsapp-gateway/src/providers/fake-graph-client.ts",
         "packages/agent-core/src/gateway/providers/fake-provider.ts",
-        "packages/mcp-servers/cfdi/src/adapters/fake-pac-adapter.ts",
       ],
       // Trinquete anti-regresión, no meta aspiracional -- ver docs/COBERTURA.md
       // para el detalle y cómo subir el umbral cuando la cobertura real suba de
