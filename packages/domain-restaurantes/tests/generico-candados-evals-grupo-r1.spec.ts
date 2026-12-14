@@ -4,7 +4,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { randomUUID } from "node:crypto";
 import { CircuitBreaker, FakeLlmProvider, InMemoryBudgetLedgerStore, InMemoryCircuitBreakerStore, LlmGateway } from "@atiende/agent-core";
-import { createLlmWhatsAppTurnHandler } from "../src/whatsapp/llm-turn-handler.ts";
+import { buildSystemPrompt, createLlmWhatsAppTurnHandler, FALLBACK_CONFIG } from "../src/whatsapp/llm-turn-handler.ts";
 import { esDespedidaDelCliente, esPeticionFueraDeTema, pareceCalleNoColonia, quitarNegativaEnIngles } from "../src/whatsapp/guards.ts";
 import { productoNoSeVendeEseDia } from "../src/reglas-pedido.ts";
 import { InMemoryRestaurantesRepository } from "../src/in-memory-repository.ts";
@@ -126,5 +126,21 @@ describe("Value Lunch: solo de lunes a viernes por el dato del producto", () => 
     vi.setSystemTime(new Date("2026-12-14T19:00:00Z")); // lunes 13:00 en Merida
     const ok = await cotizar();
     expect((ok.result as { quote: { total: number } }).quote.total).toBe(99);
+  });
+});
+
+describe("prompt del perfil generico con fila propia (R3): sin salsas de taqueria y con el dia", () => {
+  const sucursales = [{ propertyId: "p1", name: "Marca A", slug: "marca-a", address: null }];
+  const lunes = new Date("2026-12-14T19:00:00Z");
+  const prompt = (cuentaPropia: boolean) => buildSystemPrompt({ ...FALLBACK_CONFIG, perfil: "generico" }, sucursales, { isNew: true }, lunes, null, "", "", false, cuentaPropia);
+
+  it("cuenta propia: sin las 9 salsas y con «hoy es lunes»", () => {
+    expect(prompt(true)).not.toMatch(/9 salsas/);
+    expect(prompt(true)).toMatch(/hoy es lunes/);
+  });
+
+  it("configuracion por omision: el prompt de siempre", () => {
+    expect(prompt(false)).toMatch(/9 salsas/);
+    expect(prompt(false)).not.toMatch(/hoy es lunes/);
   });
 });
