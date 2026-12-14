@@ -110,17 +110,17 @@ html[data-diseno="ds3"] .ds3-envivo-cifra:focus-visible { outline: 2px solid hsl
 html[data-diseno="ds3"] .ds3-envivo-hora { flex: none; font-size: 11.5px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
 @media (max-width: 767.98px) {
   html[data-diseno="ds3"] .ds3-envivo { flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-radius: 16px; }
+  /* En movil, dos columnas sin scroll: ninguna cifra queda cortada a la mitad (la de la orilla se veia sin su valor). */
   html[data-diseno="ds3"] .ds3-envivo-cifras {
     display: grid;
     flex-basis: 100%;
-    grid-auto-columns: max-content;
-    grid-auto-flow: column;
-    grid-template-rows: repeat(2, auto);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2px 4px;
+    overflow-x: visible;
     order: 3;
   }
   html[data-diseno="ds3"] .ds3-envivo-hora { margin-left: auto; }
-  html[data-diseno="ds3"] .ds3-envivo-cifra { height: 30px; padding: 0 8px; }
+  html[data-diseno="ds3"] .ds3-envivo-cifra { justify-content: space-between; width: 100%; min-width: 0; height: 30px; padding: 0 8px; }
   html[data-diseno="ds3"] .ds3-envivo-cifra b { line-height: 30px; }
 }
 
