@@ -173,6 +173,29 @@ describe("barridos con el productor de notificaciones", () => {
   });
 });
 
+describe("envio cobrado en el mensaje del grupo (migracion 115)", () => {
+  const FILA = { marca: "Sandrito's", order_number: 12, colonia: "Centro", referencia: null, forma_pago: "efectivo", pago_transferencia_estado: null, total: 347, paga_con: 500, cliente_nombre: null, cliente_direccion: null, estado: "listo", canal: "domicilio", datos_completos: false };
+  const sesion = (envio: () => unknown) =>
+    new AbortAwareFakeSession([
+      { match: /reparto_datos_mensaje/, respond: () => [FILA] },
+      { match: /asignacion_reparto/, respond: () => [] },
+      { match: /cargo_envio/, respond: envio },
+      { match: /select 1 as vivo/, respond: () => [{ vivo: 1 }] },
+    ]);
+  it("con la 115 el mensaje lleva el envio cobrado del pedido", async () => {
+    const r = await leerRepartoPedido(sesion(() => [{ cargo_envio: "47.00" }]), IDS);
+    expect(r.disponible).toBe(true);
+    expect(r.mensaje).toContain("Envío: $47");
+  });
+  it("sin la 115 (42703) el mensaje sale sin envio y la sesion sigue usable", async () => {
+    const s = sesion(() => pgError("42703"));
+    const r = await leerRepartoPedido(s, IDS);
+    expect(r.disponible).toBe(true);
+    expect(r.mensaje).not.toContain("Envío");
+    expect((await s.query("select 1 as vivo")).rows).toEqual([{ vivo: 1 }]);
+  });
+});
+
 describe("base sin la 119 y errores de la base", () => {
   it("lecturas y barridos devuelven disponible:false y la sesion sigue usable (SAVEPOINT)", async () => {
     const s = new AbortAwareFakeSession([
