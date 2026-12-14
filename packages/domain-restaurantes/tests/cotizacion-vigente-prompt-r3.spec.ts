@@ -45,10 +45,13 @@ describe("cotizacion vigente en el prompt", () => {
     expect(ultimo).toContain("branch_slug fco-montejo, canal recoger, total a pagar $90");
   });
 
-  it("perfil generico: el prompt no cambia", async () => {
+  it("perfil generico (grupo de tres marcas): tambien lleva la cotizacion vigente tras cotizar; el turno que cotiza no", async () => {
     const m = await mundo(false);
     await m.turno([{ role: "user", content: "dos coca para recoger" }]);
+    expect(m.sistemas[0]).not.toContain("COTIZACIÓN VIGENTE");
     await m.turno([{ role: "user", content: "dos coca para recoger" }, { role: "assistant", content: "Son $90.00. ¿Es correcto?" }, { role: "user", content: "si" }]);
-    expect(m.sistemas.every((s) => !s.includes("COTIZACIÓN VIGENTE"))).toBe(true);
+    const ultimo = m.sistemas.at(-1)!;
+    expect(ultimo).toContain("COTIZACIÓN VIGENTE DE ESTA CONVERSACIÓN");
+    expect(ultimo).toContain(`product_id ${m.f.products.cocaCola} | Coca-Cola | requested_quantity 2`);
   });
 });
