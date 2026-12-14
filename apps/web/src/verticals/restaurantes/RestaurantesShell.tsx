@@ -44,7 +44,7 @@ import {
   Users,
   UtensilsCrossed,
 } from "lucide-react";
-import { SelectorSucursal, useAmbitoVertical, useT, VarianteEstadoVacioProvider, VerticalShellEstado } from "@atiende/ui";
+import { MarcaNegocio, SelectorSucursal, useAmbitoVertical, useT, VarianteEstadoVacioProvider, VerticalShellEstado } from "@atiende/ui";
 import type { BottomNavItem, SidebarSection, Traductor } from "@atiende/ui";
 import { VerticalShellConectado } from "../../components/VerticalShellConectado.tsx";
 import type { ChatDatosConexion } from "../../components/PanelChateaConTusDatos.tsx";
@@ -292,6 +292,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
   return (
     <VerticalShellConectado
       disposicion="superior"
+      marca={<MarcaNegocio nombre={activeBranch.name} logoUrl={activeBranch.logoUrl ?? null} />}
       accionesRapidas={accionesRapidas(orgSlug, { operacion, gestion: STAFF_NAV_ROLES.has(role) })}
       buscarRemoto={COPILOTO_ROLES.has(role) ? buscarRemoto : undefined}
       apiBaseUrl={apiBaseUrl}

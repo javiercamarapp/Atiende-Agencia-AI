@@ -29,6 +29,8 @@ export interface BranchOption {
   readonly propertyId: string;
   readonly name: string;
   readonly slug: string;
+  /** 113: logo publico de la sucursal; ausente/null (base sin migrar o sin logo) = monograma. */
+  readonly logoUrl?: string | null;
 }
 
 export interface SalesKpis {
