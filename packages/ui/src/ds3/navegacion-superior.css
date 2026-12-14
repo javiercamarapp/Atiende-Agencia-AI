@@ -63,7 +63,8 @@ html[data-diseno="ds3"] .ds3-nav-sup.ds3-nav-sup {
   top: 0;
   z-index: 40;
   align-items: center;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* Marca y acciones a su ancho; la pildora ocupa el resto centrada y, si no cabe, se desliza en horizontal: nunca se encima. */
+  grid-template-columns: auto minmax(0, 1fr) auto;
   gap: 16px;
   padding: 10px 28px 8px;
   background: linear-gradient(180deg, hsl(var(--background) / 0.97) 72%, hsl(var(--background) / 0));
@@ -79,6 +80,11 @@ html[data-diseno="ds3"] .ds3-nav-marca {
 }
 html[data-diseno="ds3"] .ds3-nav-pildora {
   display: flex;
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
   gap: 2px;
   padding: 4px;
   border-radius: 999px;
@@ -87,6 +93,7 @@ html[data-diseno="ds3"] .ds3-nav-pildora {
 }
 html[data-diseno="ds3"] .ds3-grupo-btn {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 6px;
   height: 34px;
@@ -199,9 +206,19 @@ html[data-diseno="ds3"] .ds3-kbd {
   font-size: 11px;
   font-weight: 650;
   line-height: 1;
+  white-space: nowrap;
   color: hsl(var(--muted-foreground));
 }
 html[data-diseno="ds3"] .ds3-nav-sucursal { min-width: 0; max-width: 220px; }
+/* En la barra el selector va en una sola linea: su rotulo «Sucursal activa» queda solo para lectores de pantalla. */
+html[data-diseno="ds3"] .ds3-nav-sucursal p:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 /* Marca del negocio activo (113): su logo en un cuadro de 36 px con radio, o un monograma con la inicial si no hay logo o no carga. */
 html[data-diseno="ds3"] .ds3-nav-logo {
@@ -251,7 +268,7 @@ html[data-diseno="ds3"] .ds3-cuenta-nombre small { font-size: 11.5px; color: hsl
 html[data-diseno="ds3"] .ds3-cuenta-ajustes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid hsl(var(--border)); margin-top: 4px; }
 
 /* Puntos de corte de la referencia: la barra se encoge antes de envolver; en < 768 la sustituyen MobileHeader y BottomNav. */
-@media (max-width: 1180px) {
+@media (max-width: 1360px) {
   html[data-diseno="ds3"] .ds3-buscar-btn .ds3-buscar-texto,
   html[data-diseno="ds3"] .ds3-buscar-btn .ds3-kbd { display: none; }
   html[data-diseno="ds3"] .ds3-buscar-btn { width: 36px; padding: 0; justify-content: center; }
