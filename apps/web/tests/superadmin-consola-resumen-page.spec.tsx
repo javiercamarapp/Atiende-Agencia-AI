@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { SuperAdminConsolaResumenPage } from "../src/superadmin/pages/ConsolaResumen.tsx";
 import { actividadPorGrupo, costoPorAgente, rutaExiste, saludoMexico, ventanaSerie } from "../src/superadmin/lib/consola-client.ts";
-import { PARTE_DIARIO, PIE_SUPERADMIN, RUTAS_SIN_MENU, TODAS_LAS_RUTAS } from "../src/superadmin/rutas.ts";
+import { PAGINAS_SUPERADMIN, PARTE_DIARIO, RUTAS_SIN_MENU } from "../src/superadmin/rutas.ts";
 import { changeValue, click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -336,7 +336,7 @@ describe("orquestacion y ultima corrida", () => {
     expect(copiloto.textContent).toContain("Sin corridas registradas.");
   });
 
-  it("cada cron es una AgentRunCard con badge OK/Fallo, fecha, vertical, 'tareas: no medido' y 'ver detalle' hacia /superadmin/salud", async () => {
+  it("cada cron es una AgentRunCard con badge OK/Fallo, fecha, vertical, 'tareas: no medido' y 'ver detalle' hacia la pestana Salud de Operacion", async () => {
     stubApi();
     rendered = await montar();
     const region = rendered.container.querySelector('[aria-labelledby="resumen-ultima-corrida"]')!;
@@ -348,7 +348,7 @@ describe("orquestacion y ultima corrida", () => {
     expect(enlaces.length).toBe(2); // el cron sin fecha no tiene corrida: sin enlace
     for (const a of enlaces) {
       expect(a.textContent).toBe("ver detalle");
-      expect(a.getAttribute("href")).toBe("/superadmin/salud");
+      expect(a.getAttribute("href")).toBe("/superadmin/operacion?tab=salud");
     }
     expect(region.textContent).toContain("Sin corridas registradas.");
   });
@@ -368,20 +368,22 @@ describe("enlaces solo a rutas reales", () => {
   it("todo enlace de la pagina apunta a una ruta de rutas.ts; sin 'Ver analitica' (no existe); con 'Ver costos de IA' y 'Ver parte diario'", async () => {
     stubApi();
     rendered = await montar();
-    const conocidas = new Set([...TODAS_LAS_RUTAS.map((r) => r.to), ...PIE_SUPERADMIN.map((p) => p.to), ...RUTAS_SIN_MENU]);
+    const conocidas = new Set([...PAGINAS_SUPERADMIN.map((r) => r.to), ...RUTAS_SIN_MENU]);
     const hrefs = [...rendered.container.querySelectorAll("a")].map((a) => a.getAttribute("href")!.split("?")[0]!);
     expect(hrefs.length).toBeGreaterThan(0);
     for (const h of hrefs) expect(conocidas.has(h), h).toBe(true);
     expect(texto()).not.toContain("Ver analítica");
-    expect(hrefs).toContain("/superadmin/consumo-ia");
+    expect(hrefs).toContain("/superadmin/costos-facturacion");
     expect(hrefs).toContain(PARTE_DIARIO);
   });
 
   it("rutaExiste solo acepta lo que esta en rutas.ts", () => {
-    expect(rutaExiste("/superadmin/consumo-ia")).toBe(true);
+    expect(rutaExiste("/superadmin/costos-facturacion")).toBe(true);
+    expect(rutaExiste("/superadmin/operacion?tab=salud")).toBe(true);
     expect(rutaExiste(PARTE_DIARIO)).toBe(true);
     expect(rutaExiste("/superadmin/analitica")).toBe(false);
-    expect(rutaExiste("/superadmin/copiloto")).toBe(true);
+    expect(rutaExiste("/superadmin/consumo-ia")).toBe(false);
+    expect(rutaExiste("/superadmin/copiloto")).toBe(false);
   });
 
   it("el filtro 7/30/todo recorta la serie a 7 dias o muestra los 14 que entrega el endpoint", () => {

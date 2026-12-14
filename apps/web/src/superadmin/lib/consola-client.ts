@@ -8,7 +8,7 @@
 import { etiquetasTraducidas, formatMoney, localeActivo, traductorActivo } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminConsola } from "@atiende/ui/i18n/superadmin/consola";
-import { PIE_SUPERADMIN, RUTAS_SIN_MENU, TODAS_LAS_RUTAS } from "../rutas.ts";
+import { PAGINAS_SUPERADMIN, RUTAS_SIN_MENU } from "../rutas.ts";
 
 export interface Campo<T> {
   readonly valor: T | null;
@@ -137,7 +137,7 @@ export function saludoMexico(fecha: Date = new Date()): string {
 
 // ---- rutas --------------------------------------------------------------------------------------------------------
 
-const RUTAS_CONOCIDAS: ReadonlySet<string> = new Set([...TODAS_LAS_RUTAS.map((r) => r.to), ...PIE_SUPERADMIN.map((p) => p.to), ...RUTAS_SIN_MENU]);
+const RUTAS_CONOCIDAS: ReadonlySet<string> = new Set([...PAGINAS_SUPERADMIN.map((r) => r.to), ...RUTAS_SIN_MENU]);
 
 /** Una pildora o flecha solo se pinta si su destino existe en `rutas.ts`: cero botones muertos. La pestana (`?tab=`) no cuenta. */
 export function rutaExiste(to: string): boolean {

@@ -1,5 +1,4 @@
-// Shell del back office de plataforma. PR-10 del plan de diseno-ux (DS v2): igual que las
-// verticales (restaurantes, hoteles, rentas, despachos, licitaciones) el chrome -- Sidebar,
+// Shell del back office de plataforma. Igual que restaurantes, el chrome -- Sidebar,
 // MobileHeader + menu de cuenta, BottomNav con "Mas", cabecera de escritorio y UN solo <main>
 // con "Saltar al contenido" -- vive en `VerticalShell` de @atiende/ui. Lo propio de la
 // plataforma se queda aqui: la sesion del superadmin (`atiende.superadmin.session`, sin
@@ -18,8 +17,8 @@ import { clearSuperadminSession, readPersistedSuperadminSession } from "./lib/au
 import type { LoginSession } from "./lib/auth-client.ts";
 import { ImpersonacionBanner } from "./components/ImpersonacionBanner.tsx";
 import { StepUpDialog } from "./components/StepUpDialog.tsx";
-import { MOVIL_SUPERADMIN, PIE_SUPERADMIN, RESUMEN, SECCIONES } from "./rutas.ts";
-import { CLAVE_SECCION_SUPERADMIN, claveRutaSuperadmin } from "./rutas-i18n.ts";
+import { MOVIL_SUPERADMIN, PAGINAS_SUPERADMIN } from "./rutas.ts";
+import { claveRutaSuperadmin } from "./rutas-i18n.ts";
 import { limpiarStepUp } from "./lib/stepup.ts";
 import { GuiaDiferida } from "../components/GuiaDiferida.tsx";
 import { nav } from "@atiende/ui/i18n/nav";
@@ -37,7 +36,7 @@ export interface SuperAdminShellProps {
   readonly children: (ctx: { readonly apiBaseUrl: string; readonly token: string; readonly staffFullName?: string; readonly staffEmail?: string }) => ReactNode;
 }
 
-// Resumen arriba (raiz, sin cabecera) + las secciones de Likida con paginas reales (rutas.ts, fuente unica).
+// Las siete paginas planas, sin grupos (rutas.ts, fuente unica): una sola seccion raiz, sin cabecera ni acordeon.
 // i18n ES/EN: rutas.ts guarda el nombre canonico en espanol; rutas-i18n.ts le asocia su clave y aqui se pinta `t(clave)`.
 const etiqueta = (t: Traductor, r: { readonly to: string; readonly label: string }) => {
   const clave = claveRutaSuperadmin(r.to, r.label);
@@ -45,18 +44,10 @@ const etiqueta = (t: Traductor, r: { readonly to: string; readonly label: string
 };
 
 export function construirSecciones(t: Traductor): SidebarSection[] {
-  return [
-    { title: t("nav.resumen"), siempreAbierto: true, items: [{ ...RESUMEN, label: etiqueta(t, RESUMEN) }] },
-    ...SECCIONES.map((s) => {
-      const clave = CLAVE_SECCION_SUPERADMIN[s.title];
-      return { title: clave ? t(clave) : s.title, items: s.items.map((i) => ({ ...i, label: etiqueta(t, i) })) };
-    }),
-  ];
+  return [{ title: t("nav.resumen"), siempreAbierto: true, items: PAGINAS_SUPERADMIN.map((i) => ({ ...i, label: etiqueta(t, i) })) }];
 }
 
-const construirPie = (t: Traductor): SidebarPiePildora[] => PIE_SUPERADMIN.map((p) => ({ ...p, label: etiqueta(t, p) }));
-
-/** Barra inferior móvil: los 4 destinos de uso diario; el 5.º lugar es "Más" (lo agrega `VerticalShell`) y lista TODAS las secciones. */
+/** Barra inferior móvil: los destinos de uso diario; el último lugar es "Más" (lo agrega `VerticalShell`) y lista el menú completo. */
 const construirMovil = (t: Traductor): BottomNavItem[] => MOVIL_SUPERADMIN.map((i) => ({ ...i, label: etiqueta(t, i) }));
 
 export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperAdminShellProps) {
@@ -65,7 +56,6 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
   const [resuelto, setResuelto] = useState(false);
   const t = useT(nav, shell, consola);
   const SECTIONS = useMemo(() => construirSecciones(t), [t]);
-  const PIE_BASE = useMemo(() => construirPie(t), [t]);
   const MOBILE_ITEMS = useMemo(() => construirMovil(t), [t]);
   useEffect(() => {
     const s = readPersistedSuperadminSession(window.localStorage);
@@ -105,7 +95,6 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
   const user = { email: session.email, rol: rotuloRol, nombre: session.fullName, rolEtiqueta: rotuloRol };
   // La campana del encabezado se quito: la pildora "Notificaciones" del pie (escritorio y "Mas" > "Cuenta" en movil) lleva el punto de sin leer.
   const pie: SidebarPiePildora[] = [
-    ...PIE_BASE,
     { label: t("nav.notificaciones"), to: "/superadmin/notificaciones", icon: Bell, indicador: notif.hayNoLeidas },
   ];
 

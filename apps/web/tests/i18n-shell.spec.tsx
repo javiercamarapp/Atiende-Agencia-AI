@@ -10,8 +10,8 @@ import { LayoutDashboard, Wrench } from "lucide-react";
 import { BottomNav, IdiomaProvider, Sidebar, cargarIdioma, crearTraductor, registrarModuloEs, traducir, type SidebarSection } from "@atiende/ui";
 import { guardarIdioma } from "../../../packages/ui/src/lib/idioma.ts";
 import { CLAVES_ROL, etiquetaRol } from "../src/lib/roles.ts";
-import { COPILOTO, MOVIL_SUPERADMIN, PIE_SUPERADMIN, RESUMEN, SECCIONES } from "../src/superadmin/rutas.ts";
-import { CLAVE_SECCION_SUPERADMIN, claveRutaSuperadmin } from "../src/superadmin/rutas-i18n.ts";
+import { MOVIL_SUPERADMIN, PAGINAS_SUPERADMIN } from "../src/superadmin/rutas.ts";
+import { claveRutaSuperadmin } from "../src/superadmin/rutas-i18n.ts";
 import { nav } from "@atiende/ui/i18n/nav";
 import { rol } from "@atiende/ui/i18n/rol";
 import { renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
@@ -85,23 +85,17 @@ describe("shell en ingles", () => {
 });
 
 describe("superadmin: etiqueta canonica y clave", () => {
-  it("cada ruta del menu, del pie y de la barra movil tiene clave y su texto en espanol es la etiqueta de siempre", () => {
-    const rutas = [RESUMEN, COPILOTO, ...SECCIONES.flatMap((s) => s.items), ...MOVIL_SUPERADMIN, ...PIE_SUPERADMIN];
-    for (const r of rutas) {
+  it("cada ruta del menu y de la barra movil tiene clave y su texto en espanol es la etiqueta de siempre", () => {
+    for (const r of [...PAGINAS_SUPERADMIN, ...MOVIL_SUPERADMIN]) {
       const clave = claveRutaSuperadmin(r.to, r.label);
       expect(clave, `${r.to} ${r.label}`).toBeDefined();
       if (clave) expect(traducir("es", clave), r.label).toBe(r.label);
     }
-    for (const s of SECCIONES) {
-      const clave = CLAVE_SECCION_SUPERADMIN[s.title];
-      expect(clave, s.title).toBeDefined();
-      if (clave) expect(traducir("es", clave)).toBe(s.title);
-    }
   });
 
-  it("en ingles ninguna etiqueta del menu queda igual que en espanol salvo nombres propios", () => {
-    const iguales = [RESUMEN, COPILOTO, ...SECCIONES.flatMap((s) => s.items)].filter((r) => traducir("en", claveRutaSuperadmin(r.to, r.label)!) === r.label).map((r) => r.label);
-    expect(iguales).toEqual(["Model Ops"]);
+  it("en ingles ninguna etiqueta del menu queda igual que en espanol", () => {
+    const iguales = PAGINAS_SUPERADMIN.filter((r) => traducir("en", claveRutaSuperadmin(r.to, r.label)!) === r.label).map((r) => r.label);
+    expect(iguales).toEqual([]);
   });
 });
 
