@@ -285,6 +285,7 @@ export type { AlertaCfo, OpcionesAlertasCfo, ResultadoAlertasCfo, SucursalAlerta
 export * from "./autopiloto/index.ts";
 export * from "./agregados/index.ts";
 export * from "./mapas/index.ts";
+export * from "./reportes-ops/index.ts";
 export { descripcionSeguraDeError } from "./log-seguro.ts";
 export * from "./repartidor-perfil/index.ts";
 export * from "./exportar/index.ts";
