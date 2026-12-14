@@ -26,6 +26,10 @@ import { I18nContexto, useT, type ContextoI18n } from "../i18n/proveedor";
 import { shell } from "../i18n/mensajes/shell.ts";
 import { GrupoNavContext } from "./PageHeader";
 import { RanuraAvisosProvider, useRanuraAvisosShell } from "./AvisoPagina";
+import { BarraGrupos } from "./navegacion/BarraGrupos";
+import { RielAcciones, useAtajoBuscar, type AccionRiel, type MedidorRiel } from "./navegacion/RielAcciones";
+import { BuscadorGlobal, type BuscadorGlobalProps } from "./navegacion/BuscadorGlobal";
+import { CapaParticulas } from "./vivo/CapaParticulas";
 
 export const VERTICAL_SHELL_MAIN_ID = "contenido-principal";
 
@@ -254,6 +258,20 @@ export interface VerticalShellProps {
    * entre los destinos curados y «Más». Solo para roles con acceso; sin ella no se pinta. Sin la bandera existe oculto.
    */
   readonly preguntarHref?: string;
+  /**
+   * Rediseño estilo Skipper (14-dic-2026): `"superior"` cambia el Sidebar por la barra de grupos arriba (mismas `sections`, mismas
+   * rutas), el riel marino de acciones rapidas a la izquierda y el buscador Ctrl K. En movil no cambia nada (MobileHeader + barra
+   * inferior). Por omision `"lateral"`: las demas consolas (superadmin) quedan igual.
+   */
+  readonly disposicion?: "lateral" | "superior";
+  /** Solo en `"superior"`: logo y nombre del negocio a la izquierda de la barra (sin el, el logo de Atiende). */
+  readonly marca?: React.ReactNode;
+  /** Solo en `"superior"`: acciones rapidas del rol en el riel (rutas que ya existen). */
+  readonly accionesRapidas?: readonly AccionRiel[];
+  /** Solo en `"superior"`: medidor del riel (carga de cocina) con dato real; null/ausente = no se pinta. */
+  readonly medidor?: MedidorRiel | null;
+  /** Solo en `"superior"`: busqueda de clientes, pedidos y productos del buscador Ctrl K (endpoint real con RLS). */
+  readonly buscarRemoto?: BuscadorGlobalProps["buscarRemoto"];
   readonly children: React.ReactNode;
 }
 
@@ -276,9 +294,18 @@ export function VerticalShell({
   adminHref,
   notificaciones,
   preguntarHref,
+  disposicion = "lateral",
+  marca,
+  accionesRapidas,
+  medidor,
+  buscarRemoto,
   children,
 }: VerticalShellProps) {
   const t = useT(shell);
+  const superior = disposicion === "superior";
+  const [buscadorAbierto, setBuscadorAbierto] = React.useState(false);
+  const abrirBuscador = React.useCallback(() => setBuscadorAbierto(true), []);
+  useAtajoBuscar(abrirBuscador, superior);
   const pie: SidebarPiePildora[] | undefined = adminHref
     ? [...(sidebarPie ?? []), { label: t("shell.administracionAtiende"), to: adminHref, icon: ShieldCheck }]
     : sidebarPie;
@@ -329,7 +356,12 @@ export function VerticalShell({
     ) : undefined;
 
   return (
-    <div data-vertical={vertical} className="ds3-shell min-h-[100dvh] bg-background flex w-full">
+    <div
+      data-vertical={vertical}
+      data-disposicion={superior ? "superior" : undefined}
+      data-con-riel={superior ? "" : undefined}
+      className="ds3-shell min-h-[100dvh] bg-background flex w-full"
+    >
       <a
         href={`#${VERTICAL_SHELL_MAIN_ID}`}
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-elevated"
@@ -337,9 +369,25 @@ export function VerticalShell({
         {t("shell.saltarAlContenido")}
       </a>
 
-      <div className="ds3-shell-lateral hidden md:block md:p-4 md:pr-0">
-        <Sidebar sections={sections} user={user} onLogout={onLogout} hotelSelector={selectores} storageScope={vertical} pie={pie} organizacion={organizacion} />
-      </div>
+      {superior ? (
+        <>
+          <BarraGrupos
+            sections={sections}
+            marca={marca ?? <AtiendeWordmark variante="ds3" tamano="sidebar" />}
+            sucursal={selectores}
+            notificaciones={notificaciones}
+            onBuscar={abrirBuscador}
+            cuenta={{ user, organizacion, pie: (pie ?? []).filter((p) => !notificaciones || p.to !== notificaciones.to), onLogout, loggingOut }}
+          />
+          <RielAcciones onBuscar={abrirBuscador} preguntarHref={preguntarHref} acciones={accionesRapidas ?? []} medidor={medidor} />
+          <BuscadorGlobal abierto={buscadorAbierto} onOpenChange={setBuscadorAbierto} sections={sections} buscarRemoto={buscarRemoto} />
+          <CapaParticulas />
+        </>
+      ) : (
+        <div className="ds3-shell-lateral hidden md:block md:p-4 md:pr-0">
+          <Sidebar sections={sections} user={user} onLogout={onLogout} hotelSelector={selectores} storageScope={vertical} pie={pie} organizacion={organizacion} />
+        </div>
+      )}
 
       <MobileHeader
         title={<AtiendeWordmark className="scale-90 origin-left" />}
