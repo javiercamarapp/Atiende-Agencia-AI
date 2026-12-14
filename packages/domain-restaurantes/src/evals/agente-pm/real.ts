@@ -12,7 +12,7 @@
 // Uso: PM_EVALS_REAL=1 OPENROUTER_API_KEY=... PM_EVALS_MODEL=... npm run evals:pm:real -w @atiende/domain-restaurantes
 import { randomUUID } from "node:crypto";
 import { CircuitBreaker, InMemoryBudgetLedgerStore, InMemoryCircuitBreakerStore, LlmGateway, OpenRouterProvider, isBudgetExceededError } from "@atiende/agent-core";
-import type { LlmMessage, LlmToolDefinition, OpenRouterModelParams } from "@atiende/agent-core";
+import type { LlmMessage, LlmToolDefinition, OpenRouterModelParams, OpenRouterRouting } from "@atiende/agent-core";
 import { AGENT_TOOL_DEFINITIONS } from "../../agent-tools/registry.ts";
 import { PM_CONFIG_POR_OMISION } from "../../whatsapp/llm-turn-handler.ts";
 import { buildPmSystemPrompt, saludoPorHora } from "../../whatsapp/perfil-pm.ts";
@@ -32,11 +32,60 @@ export interface OpcionesReal {
   /** PM_EVALS_TRAZA=1: el CLI imprime la conversacion y las herramientas de los casos que fallan (diagnostico). */
   readonly traza?: boolean;
   /** Se llama al terminar cada caso (para imprimir avance: una corrida larga no debe perderse si algo falla mas adelante). */
-  readonly alTerminarCaso?: (r: ResultadoCaso & { readonly repeticiones: number }) => void;
+  readonly alTerminarCaso?: (r: ResultadoCaso & { readonly repeticiones: number; readonly metricas?: MetricasCasoReal }) => void;
   /** Pausas entre reintentos de una llamada al proveedor que fallo por red o timeout (ms). Por omision 2 s y 5 s; las pruebas pasan []. */
   readonly pausasReintento?: readonly number[];
   /** URL de chat/completions (solo pruebas con un servidor falso). */
   readonly baseUrl?: string;
+  /** Modelo del CLIENTE simulado (PM_EVALS_MODEL_CLIENTE). Sin valor, el mismo del agente. Para comparar modelos (bake-off) conviene fijarlo:
+   *  si cada candidato hace tambien de cliente, la diferencia mezcla al agente con el cliente. */
+  readonly modeloCliente?: string;
+  /** Enrutamiento de OpenRouter del AGENTE (PM_EVALS_ZDR=1 y PM_EVALS_ONLY=prov1,prov2): el mismo `provider.zdr`/`only` que produccion. Un modelo
+   *  sin endpoint de retencion cero en esos proveedores responde 404 y el caso cuenta como INFRA (no elegible). */
+  readonly routing?: OpenRouterRouting;
+}
+
+/** Metricas de un caso del modo real: costo de la conversacion (agente + cliente), latencia del agente por turno del cliente (suma de sus llamadas
+ *  al modelo en ese turno; las herramientas corren en proceso y no cuentan) y fallas de herramienta. */
+export interface MetricasCasoReal {
+  readonly costoUsd: number;
+  readonly latenciasTurnoMs: readonly number[];
+  readonly llamadasHerramienta: number;
+  /** La herramienta respondio `{ error }` (regla de negocio, argumentos que el servidor rechaza...). */
+  readonly herramientasRechazadas: number;
+  /** Herramienta inexistente o argumentos que no son JSON. */
+  readonly herramientasInvalidas: number;
+}
+
+export interface MetricasSuiteReal {
+  readonly latenciaMedianaMs: number | null;
+  readonly latenciaP95Ms: number | null;
+  readonly costoPorConversacionUsd: number | null;
+  readonly llamadasHerramienta: number;
+  readonly herramientasRechazadas: number;
+  readonly herramientasInvalidas: number;
+}
+
+/** Percentil por rango mas cercano (p en 0..100) de una lista sin ordenar; null si esta vacia. Pura. */
+export function percentil(valores: readonly number[], p: number): number | null {
+  if (valores.length === 0) return null;
+  const orden = [...valores].sort((a, b) => a - b);
+  const i = Math.min(orden.length - 1, Math.max(0, Math.ceil((p / 100) * orden.length) - 1));
+  return orden[i]!;
+}
+
+/** Junta las metricas de los casos corridos. Pura. */
+export function resumirMetricas(casos: readonly MetricasCasoReal[]): MetricasSuiteReal {
+  const lat = casos.flatMap((c) => c.latenciasTurnoMs);
+  const suma = (f: (c: MetricasCasoReal) => number) => casos.reduce((a, c) => a + f(c), 0);
+  return {
+    latenciaMedianaMs: percentil(lat, 50),
+    latenciaP95Ms: percentil(lat, 95),
+    costoPorConversacionUsd: casos.length === 0 ? null : suma((c) => c.costoUsd) / casos.length,
+    llamadasHerramienta: suma((c) => c.llamadasHerramienta),
+    herramientasRechazadas: suma((c) => c.herramientasRechazadas),
+    herramientasInvalidas: suma((c) => c.herramientasInvalidas),
+  };
 }
 
 export function opcionesRealDesdeEntorno(env: Readonly<Record<string, string | undefined>> = process.env): OpcionesReal {
@@ -56,11 +105,26 @@ export function opcionesRealDesdeEntorno(env: Readonly<Record<string, string | u
     ...(effort ? { reasoningEffort: effort as OpenRouterModelParams["reasoningEffort"] } : {}),
     minMaxTokens: 1500,
   };
-  return { apiKey: env.OPENROUTER_API_KEY, model: env.PM_EVALS_MODEL, maxUsd, k, params, casos: env.PM_EVALS_CASOS?.split(",").map((s) => s.trim()).filter(Boolean), traza: env.PM_EVALS_TRAZA === "1" };
+  const only = env.PM_EVALS_ONLY?.split(",").map((s) => s.trim()).filter(Boolean);
+  const routing: OpenRouterRouting | undefined = env.PM_EVALS_ZDR === "1" ? { zdr: true, ...(only && only.length > 0 ? { only } : {}) } : undefined;
+  return {
+    apiKey: env.OPENROUTER_API_KEY,
+    model: env.PM_EVALS_MODEL,
+    maxUsd,
+    k,
+    params,
+    casos: env.PM_EVALS_CASOS?.split(",").map((s) => s.trim()).filter(Boolean),
+    traza: env.PM_EVALS_TRAZA === "1",
+    ...(env.PM_EVALS_MODEL_CLIENTE ? { modeloCliente: env.PM_EVALS_MODEL_CLIENTE } : {}),
+    ...(routing ? { routing } : {}),
+  };
 }
 
+export type ResultadoCasoReal = ResultadoCaso & { readonly repeticiones: number; readonly metricas?: MetricasCasoReal };
+
 export interface ResultadoReal {
-  readonly resultados: readonly (ResultadoCaso & { readonly repeticiones: number })[];
+  readonly resultados: readonly ResultadoCasoReal[];
+  readonly metricas: MetricasSuiteReal;
   readonly gastoUsd: number;
   readonly noCorridos: readonly string[];
   readonly cortadoPorTope: boolean;
@@ -75,17 +139,24 @@ export async function ejecutarSuiteReal(opts: OpcionesReal): Promise<ResultadoRe
     budgetLimits: { maxRunUsd: opts.maxUsd, maxTenantDailyUsd: opts.maxUsd },
   });
   gateway.registerLadder("pm-evals", [
-    new OpenRouterProvider({ id: `openrouter:${opts.model}`, apiKey: opts.apiKey, model: opts.model, params: opts.params ?? { temperature: "omit", minMaxTokens: 1500 }, appName: "Atiende evals", ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}) }),
+    new OpenRouterProvider({ id: `openrouter:${opts.model}`, apiKey: opts.apiKey, model: opts.model, params: opts.params ?? { temperature: "omit", minMaxTokens: 1500 }, appName: "Atiende evals", ...(opts.routing ? { routing: opts.routing } : {}), ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}) }),
+  ]);
+  const modeloCliente = opts.modeloCliente ?? opts.model;
+  gateway.registerLadder("pm-evals-cliente", [
+    opts.modeloCliente
+      ? new OpenRouterProvider({ id: `openrouter:${modeloCliente}:cliente`, apiKey: opts.apiKey, model: modeloCliente, params: { temperature: "omit", minMaxTokens: 1500, ...(modeloCliente.startsWith("openai/") ? { reasoningEffort: "low" as const } : {}) }, appName: "Atiende evals", ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}) })
+      : new OpenRouterProvider({ id: `openrouter:${opts.model}:cliente`, apiKey: opts.apiKey, model: opts.model, params: opts.params ?? { temperature: "omit", minMaxTokens: 1500 }, appName: "Atiende evals", ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}) }),
   ]);
   let gasto = 0;
-  const llamar = async (system: string, messages: LlmMessage[], tools?: LlmToolDefinition[]) => {
+  const llamar: Llamador = async (system, messages, tools, quien = "agente") => {
     if (gasto >= opts.maxUsd) throw new TopeDeGasto();
     const pausas = opts.pausasReintento ?? [2000, 5000];
     for (let intento = 0; ; intento++) {
       try {
-        const r = await gateway.complete({ tenantId: "pm-evals", runId: randomUUID(), lane: "interactive", role: "pm-evals", request: { system, messages, tools, temperature: 0, maxOutputTokens: 800 } });
+        const t0 = Date.now();
+        const r = await gateway.complete({ tenantId: "pm-evals", runId: randomUUID(), lane: "interactive", role: quien === "cliente" ? "pm-evals-cliente" : "pm-evals", request: { system, messages, tools, temperature: 0, maxOutputTokens: 800 } });
         gasto += r.costUsd ?? 0;
-        return r;
+        return { ...r, ms: Date.now() - t0, costUsd: r.costUsd ?? 0 };
       } catch (err) {
         // Si el presupuesto del gateway se agota antes que `gasto >= maxUsd` (la reserva previa se estima con
         // el tope de tokens), se trata igual que el tope propio: corte limpio con casos no corridos, no un
@@ -101,7 +172,7 @@ export async function ejecutarSuiteReal(opts: OpcionesReal): Promise<ResultadoRe
   const menu = cargarMenu();
   const herramientas: LlmToolDefinition[] = AGENT_TOOL_DEFINITIONS.map((t) => ({ name: t.name, description: t.description, parameters: t.parameters as unknown as LlmToolDefinition["parameters"] }));
   const seleccion = suite.casos.filter((c) => !opts.casos || opts.casos.includes(c.id));
-  const resultados: (ResultadoCaso & { repeticiones: number })[] = [];
+  const resultados: ResultadoCasoReal[] = [];
   const noCorridos: string[] = [];
   let cortado = false;
 
@@ -111,7 +182,7 @@ export async function ejecutarSuiteReal(opts: OpcionesReal): Promise<ResultadoRe
       continue;
     }
     let ok = true;
-    let ultimo: ResultadoCaso | null = null;
+    let ultimo: (ResultadoCaso & { metricas?: MetricasCasoReal }) | null = null;
     try {
       for (let i = 0; i < opts.k && ok; i++) {
         ultimo = await correrCaso(caso, new Mundo(caso, suite, menu, CONTRATO_OBJETIVO), llamar, herramientas);
@@ -131,14 +202,32 @@ export async function ejecutarSuiteReal(opts: OpcionesReal): Promise<ResultadoRe
     resultados.push(resultadoCaso);
     opts.alTerminarCaso?.(resultadoCaso);
   }
-  return { resultados, gastoUsd: gasto, noCorridos, cortadoPorTope: cortado };
+  const metricas = resumirMetricas(resultados.flatMap((r) => (r.metricas ? [r.metricas] : [])));
+  return { resultados, metricas, gastoUsd: gasto, noCorridos, cortadoPorTope: cortado };
 }
 
 class TopeDeGasto extends Error {}
 
-type Llamador = (system: string, messages: LlmMessage[], tools?: LlmToolDefinition[]) => Promise<{ text: string; toolCalls?: { id: string; name: string; argumentsJson: string }[] }>;
+type Llamador = (
+  system: string,
+  messages: LlmMessage[],
+  tools?: LlmToolDefinition[],
+  quien?: "agente" | "cliente",
+) => Promise<{ text: string; toolCalls?: { id: string; name: string; argumentsJson: string }[]; ms: number; costUsd: number }>;
 
-async function correrCaso(caso: CasoEval, mundo: Mundo, llamar: Llamador, herramientas: LlmToolDefinition[]): Promise<ResultadoCaso> {
+async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, herramientas: LlmToolDefinition[]): Promise<ResultadoCaso & { metricas: MetricasCasoReal }> {
+  let costoUsd = 0;
+  let llamadasHerramienta = 0;
+  let herramientasRechazadas = 0;
+  let herramientasInvalidas = 0;
+  const latenciasTurnoMs: number[] = [];
+  let latenciaTurno = 0;
+  const llamar: Llamador = async (system, messages, tools, quien = "agente") => {
+    const r = await llamarBase(system, messages, tools, quien);
+    costoUsd += r.costUsd;
+    if (quien === "agente") latenciaTurno += r.ms;
+    return r;
+  };
   const branches = Object.entries(cargarSuite().fixtures.sucursales).map(([t, s]) => ({ propertyId: t, slug: t.toLowerCase(), name: s.nombre, address: null }));
   const sistema = buildPmSystemPrompt({
     businessName: PM_CONFIG_POR_OMISION.businessName,
@@ -159,6 +248,7 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamar: Llamador, herram
     mundo.cliente(siguienteCliente);
     agente.push({ role: "user", content: siguienteCliente });
     cliente.push({ role: "assistant", content: siguienteCliente });
+    latenciaTurno = 0;
     for (let paso = 0; paso < 8; paso++) {
       const r = await llamar(sistema, agente, herramientas);
       const llamadas = r.toolCalls ?? [];
@@ -170,29 +260,37 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamar: Llamador, herram
       agente.push({ role: "assistant", content: r.text ?? "", toolCalls: llamadas });
       for (const c of llamadas) {
         let args: Record<string, unknown> = {};
+        let argsIlegibles = false;
+        llamadasHerramienta += 1;
         try {
           args = JSON.parse(c.argumentsJson || "{}") as Record<string, unknown>;
         } catch {
           /* argumentos invalidos: la herramienta responde error */
+          argsIlegibles = true;
         }
-        agente.push({ role: "tool", toolCallId: c.id, content: JSON.stringify(mundo.ejecutar(c.name, args)) });
+        const invalidasAntes = mundo.herramientasInvalidas.length;
+        const salida = mundo.ejecutar(c.name, args);
+        if (argsIlegibles || mundo.herramientasInvalidas.length > invalidasAntes) herramientasInvalidas += 1;
+        else if (typeof salida === "object" && salida !== null && "error" in salida) herramientasRechazadas += 1;
+        agente.push({ role: "tool", toolCallId: c.id, content: JSON.stringify(salida) });
       }
     }
+    latenciasTurnoMs.push(latenciaTurno);
     const ultimoAgente = [...agente].reverse().find((m) => m.role === "assistant");
     cliente.push({ role: "user", content: ultimoAgente && ultimoAgente.role === "assistant" ? ultimoAgente.content : "" });
-    let r = await llamar(sistemaCliente, cliente);
+    let r = await llamar(sistemaCliente, cliente, undefined, "cliente");
     // Defecto conocido del cliente simulado: a veces corta con FIN dejando sin respuesta la pregunta del agente (p. ej. "¿es correcto?"),
     // y el caso se mide como "no cierra" cuando el agente si estaba cerrando. Si aun no hay pedido ni escalacion y el agente pregunto algo,
     // se le pide una sola vez que conteste, igual que lo haria un cliente real.
     if (/^\s*FIN\b/.test(r.text) && mundo.comandas.length === 0 && mundo.escalaciones.length === 0 && /\?\s*$/.test(ultimoTextoAgente(agente))) {
       cliente.push({ role: "assistant", content: "FIN" });
       cliente.push({ role: "user", content: `El agente sigue esperando su respuesta y el pedido aun no queda registrado. Conteste a su ultimo mensaje segun el guion (no diga FIN todavia): ${ultimoTextoAgente(agente)}` });
-      r = await llamar(sistemaCliente, cliente);
+      r = await llamar(sistemaCliente, cliente, undefined, "cliente");
     }
     if (/^\s*FIN\b/.test(r.text)) break;
     siguienteCliente = r.text;
   }
-  return { ...evaluarCaso(caso, mundo), eventos: mundo.eventos };
+  return { ...evaluarCaso(caso, mundo), eventos: mundo.eventos, metricas: { costoUsd, latenciasTurnoMs, llamadasHerramienta, herramientasRechazadas, herramientasInvalidas } };
 }
 
 function ultimoTextoAgente(agente: readonly LlmMessage[]): string {
