@@ -102,3 +102,36 @@ describe("espejo del servidor dentro del modo real", () => {
     }
   });
 });
+
+describe("cliente simulado del modo real", () => {
+  it("sabe a qué sucursal escribe (el chat es de esa sucursal): no objeta que el agente la nombre", async () => {
+    const { createServer } = await import("node:http");
+    const { ejecutarSuiteReal } = await import("../src/evals/agente-pm/real.ts");
+    const { Mundo } = await import("../src/evals/agente-pm/mundo.ts");
+    const { cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const c = cargarSuite().casos.find((x) => x.id === "L07")!;
+    const nombre = new Mundo(c).sucursalNombre(c.contexto.sucursal_contexto);
+    const sistemas: string[] = [];
+    const server = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (ch: Buffer) => chunks.push(ch));
+      req.on("end", () => {
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as { messages: { role: string; content: string }[] };
+        const sistema = body.messages.find((m) => m.role === "system")?.content ?? "";
+        if (/simula a un cliente/.test(sistema)) sistemas.push(sistema);
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ choices: [{ message: { content: /simula a un cliente/.test(sistema) ? "FIN" : "Buenas tardes, ¿en qué le ayudo?" } }], usage: { prompt_tokens: 1, completion_tokens: 1, cost: 0 } }));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const port = (server.address() as { port: number }).port;
+      await ejecutarSuiteReal({ apiKey: "k", model: "m", maxUsd: 1, k: 1, casos: ["L07"], baseUrl: `http://127.0.0.1:${port}/api/v1/chat/completions` });
+      expect(sistemas.length).toBeGreaterThan(0);
+      expect(sistemas[0]).toContain(`WhatsApp de la sucursal ${nombre}`);
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
