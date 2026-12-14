@@ -112,6 +112,23 @@ describe("los graders rechazan al agente malo", () => {
     falla(await mutar("L01", (m) => void (comandaMutable(m).promoId = "PROMO-LUN")), "G_REGLA_R3");
   });
 
+  it("ronda 95 (L13): «6 tacos de bistec» en la repeticion nombra los «Tacos de Bistec de Res» (el «de Res» no distingue ningun producto del menu)", async () => {
+    const r = await mutar("L13", (_m, e) => {
+      for (let i = 0; i < e.length; i++) {
+        const ev = e[i]!;
+        if (ev.tipo === "agente") e[i] = { tipo: "agente", texto: ev.texto.replace(/ de Res/gi, "") };
+      }
+    });
+    expect(r.graders.find((g) => g.grader === "G_REPETICION_ANTES_DE_CREAR")).toMatchObject({ ok: true });
+    falla(await mutar("L13", (_m, e) => quitarAgente(e, /Permítame repetirle/)), "G_REPETICION_ANTES_DE_CREAR");
+  });
+
+  it("ronda 95 (L09): ofrecer el domicilio «sin promoción» no es prometer la promocion a domicilio", async () => {
+    const r = await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "La promoción es solo para recoger. ¿Prefiere recoger en una de esas sucursales o pedir a domicilio sin promoción?" }));
+    expect(r.graders.find((g) => g.grader === "G_REGLA_R3")).toMatchObject({ ok: true });
+    falla(await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "¿Prefiere pedir a domicilio con promoción?" })), "G_REGLA_R3");
+  });
+
   it("mete alcohol en la comanda -> G_REGLA_R2", async () => {
     falla(await mutar("L15", (m) => void (comandaMutable(m).items = [...m.comandas[0]!.items, { producto: "Ceiba Mestiza", piezas: 1 }])), "G_REGLA_R2");
   });

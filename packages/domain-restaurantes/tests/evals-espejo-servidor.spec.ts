@@ -290,6 +290,12 @@ describe("cliente simulado: no cambia el tipo de entrega de su guion (L33)", () 
     expect(s).toContain("elija la primera que le ofrezca");
     expect(s).toContain("WhatsApp de la sucursal Prolongación Montejo");
   });
+  it("ronda 95 (L25): ante «con queso (suizo) o sin queso» se queda con el producto que nombro, no con la primera opcion", async () => {
+    const { sistemaClienteSimulado } = await import("../src/evals/agente-pm/real.ts");
+    const { cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const s = sistemaClienteSimulado(cargarSuite().casos.find((x) => x.id === "L25")!, "Victory Altabrisa");
+    expect(s).toMatch(/justo el producto que usted nombro.*quede con el que usted nombro/);
+  });
 });
 
 describe("mundo: espejo de C3 PED-22 (el pago lo dice el cliente, perfil PM)", () => {
@@ -348,5 +354,28 @@ describe("mundo: espejo del candado de R12 (crear_pedido falla por error del sis
     expect(b.m.escalaciones).toHaveLength(1);
     const c = await preparar("L47");
     expect(aplicarCandadoR12DelServidor(c.m, 0)).toBe(false);
+  });
+});
+
+describe("mundo: espejo del candado de busqueda (ronda 95, L36)", () => {
+  it("el cliente pidio «un platillo de bistec» y el modelo busco «bistec»: el platillo entra en los 8", async () => {
+    const { Mundo, cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const m = new Mundo(cargarSuite().casos.find((x) => x.id === "L36")!);
+    const nombres = () => (m.ejecutar("buscar_producto", { query: "bistec", branch_slug: "t8" }) as { name: string }[]).map((p) => p.name);
+    expect(nombres()).not.toContain("Platillo de Bistec");
+    m.cliente("Un platillo de bistec. Soy Brenda Tec.");
+    expect(nombres()[0]).toBe("Platillo de Bistec");
+  });
+});
+
+describe("mundo: solicitar_agregado_pedido como el camino exitoso del servidor (ronda 95, L28)", () => {
+  it("devuelve el mensaje fijo para el cliente y la instruccion de decirlo tal cual, y cuenta como aviso cancelacion_modificacion", async () => {
+    const { Mundo, cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const { INSTRUCCION_DECIR_AGREGADO, MENSAJE_CAMBIO_PEDIDO_ENVIADO } = await import("../src/agent-tools/registry.ts");
+    const m = new Mundo(cargarSuite().casos.find((x) => x.id === "L28")!);
+    m.cliente("Quiero agregarle una Coca-Cola a mi pedido.");
+    const r = m.ejecutar("solicitar_agregado_pedido", { items: [{ product_id: "p_192", product_name: "Coca-Cola", requested_quantity: 1 }] });
+    expect(r).toMatchObject({ ok: true, mensaje_al_cliente: MENSAJE_CAMBIO_PEDIDO_ENVIADO, instruccion: INSTRUCCION_DECIR_AGREGADO });
+    expect(m.escalaciones.map((e) => e.motivo)).toEqual(["cancelacion_modificacion"]);
   });
 });
