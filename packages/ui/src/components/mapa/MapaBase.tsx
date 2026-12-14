@@ -2,7 +2,10 @@
 // (gratis, sin llave; datos de OpenStreetMap) retocadas con los tokens de Atiende, y satelite de EOX Sentinel-2 cloudless 2016
 // (CC-BY 4.0, atribucion visible). Ofrece 2D / 3D (edificios extruidos y camara inclinada), estilos Mapa / Claro / Oscuro / Satelite,
 // controles flotantes de cristal, filtros en una linea, leyenda plegable, ficha al tocar, mapa de calor y repartidores que se deslizan
-// a su nueva posicion. Se crea UNA vez: los datos cambian con setData. Carga perezosa (import dinamico): no pesa en la primera carga.
+// a su nueva posicion. Como Skipper (15-dic-2026): marcadores con glifo por tipo, pedidos y clientes agrupados en cumulos
+// (clusterRadius 46; tocar un cumulo acerca), y recorridos trazados POR CALLE con flechas de sentido (calles.ts, sin proveedor de
+// ruteo: red armada de las mismas teselas de OpenFreeMap; si no hay red, el tramo se dibuja recto y punteado, nunca inventado).
+// Se crea UNA vez: los datos cambian con setData. Carga perezosa (import dinamico): no pesa en la primera carga.
 // El worker se sirve del mismo origen (RUTA_MOTOR_MAPA; CSP worker-src 'self'). Colores: SIEMPRE de los tokens (getComputedStyle),
 // nunca literales. El mapa nunca es la unica forma de llegar a un dato: cada pantalla que lo usa conserva su lista.
 import "maplibre-gl/dist/maplibre-gl.css";
@@ -13,6 +16,8 @@ import { CargandoLogo } from "../CargandoLogo";
 import { EstadoError } from "../EstadoError";
 import { useT } from "../../i18n/proveedor";
 import { shell } from "../../i18n/mensajes/shell.ts";
+import { trazarRuta, type Trazo } from "./calles.ts";
+import { registrarIconos } from "./iconos.ts";
 
 export const RUTA_MOTOR_MAPA = "/mapa/maplibre-gl-worker.mjs";
 export const URL_ESTILOS = {
@@ -174,20 +179,30 @@ function geoPuntos(puntos: readonly PuntoMapa[]) {
       type: "Feature" as const,
       id: p.id,
       geometry: { type: "Point" as const, coordinates: [p.lng, p.lat] },
-      properties: { id: p.id, tipo: p.tipo, titulo: p.titulo, aprox: p.aproximado === true, viejo: p.desactualizado === true },
+      properties: { id: p.id, tipo: p.tipo, icono: `at-ico-${p.tipo}`, titulo: p.titulo, aprox: p.aproximado === true, viejo: p.desactualizado === true },
     })),
   };
 }
-function geoLineas(lineas: readonly LineaMapa[]) {
+/** Clave de un recorrido (sus extremos): el trazo por calle se guarda por clave para no recalcularlo en cada sondeo. */
+export function claveLinea(l: LineaMapa): string {
+  return [l.desde.lng, l.desde.lat, l.hasta.lng, l.hasta.lat].map((n) => n.toFixed(5)).join(",");
+}
+/** Recorridos -> lineas: con trazo por calle, un tramo por cada parte (`calle` dice si siguio calles); sin trazo, la recta. */
+export function geoLineas(lineas: readonly LineaMapa[], trazos: ReadonlyMap<string, Trazo> = new Map()) {
   return {
     type: "FeatureCollection" as const,
-    features: lineas.map((l) => ({
-      type: "Feature" as const,
-      geometry: { type: "LineString" as const, coordinates: [[l.desde.lng, l.desde.lat], [l.hasta.lng, l.hasta.lat]] },
-      properties: { id: l.id },
-    })),
+    features: lineas.flatMap((l) => {
+      const trazo = trazos.get(claveLinea(l));
+      if (!trazo || trazo.tramos.length === 0) {
+        return [{ type: "Feature" as const, geometry: { type: "LineString" as const, coordinates: [[l.desde.lng, l.desde.lat], [l.hasta.lng, l.hasta.lat]] }, properties: { id: l.id, calle: false } }];
+      }
+      return trazo.tramos.map((tr) => ({ type: "Feature" as const, geometry: { type: "LineString" as const, coordinates: tr.coords }, properties: { id: l.id, calle: tr.porCalle } }));
+    }),
   };
 }
+/** Pedidos y clientes se agrupan en cumulos; sucursal y repartidores, nunca. */
+const agrupable = (p: PuntoMapa) => p.tipo === "pedido" || p.tipo === "cliente";
+const ceder = () => new Promise<void>((r) => setTimeout(r, 0));
 function geoCalor(celdas: readonly CeldaCalor[]) {
   return {
     type: "FeatureCollection" as const,
@@ -197,6 +212,7 @@ function geoCalor(celdas: readonly CeldaCalor[]) {
 
 interface Datos {
   puntos: ReturnType<typeof geoPuntos>;
+  pedidos: ReturnType<typeof geoPuntos>;
   lineas: ReturnType<typeof geoLineas>;
   calor: ReturnType<typeof geoCalor>;
 }
@@ -223,11 +239,13 @@ function montar(map: MapaML, tres: boolean, datos: Datos, base: BaseMapa) {
       primeraEtiqueta,
     );
   }
-  const fuente = (id: string, data: unknown) => {
-    if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: data as never });
+  const fuente = (id: string, data: unknown, extra: Record<string, unknown> = {}) => {
+    if (!map.getSource(id)) map.addSource(id, { type: "geojson", data: data as never, ...extra });
   };
+  registrarIconos(map, colorDeToken);
   fuente("at-calor", datos.calor);
   fuente("at-lineas", datos.lineas);
+  fuente("at-pedidos", datos.pedidos, { cluster: true, clusterRadius: 46, clusterMaxZoom: 14 });
   fuente("at-puntos", datos.puntos);
   const capa = (l: Parameters<MapaML["addLayer"]>[0]) => {
     if (!map.getLayer(l.id)) map.addLayer(l);
@@ -259,24 +277,46 @@ function montar(map: MapaML, tres: boolean, datos: Datos, base: BaseMapa) {
       ],
     } as never,
   });
+  const ancho = (a: number, b: number) => ["interpolate", ["linear"], ["zoom"], 10, a, 16, b] as never;
+  capa({
+    id: "at-lineas-casco",
+    type: "line",
+    source: "at-lineas",
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": colorDeToken("--card"), "line-width": ancho(5, 11), "line-opacity": 0.95 },
+  });
   capa({
     id: "at-lineas",
     type: "line",
     source: "at-lineas",
-    layout: { "line-cap": "round" },
-    paint: { "line-color": colorDeToken("--primary-ink"), "line-width": 2.5, "line-opacity": 0.7, "line-dasharray": [1.2, 1.4] },
+    filter: ["==", ["get", "calle"], true],
+    layout: { "line-cap": "round", "line-join": "round" },
+    paint: { "line-color": colorDeToken("--action"), "line-width": ancho(3, 6.5) },
   });
-  const colorTipo = [
-    "match",
-    ["get", "tipo"],
-    "sucursal",
-    colorDeToken("--marino"),
-    "repartidor",
-    colorDeToken("--primary-ink"),
-    "cliente",
-    colorDeToken("--chart-3"),
-    colorDeToken("--action"),
-  ] as never;
+  capa({
+    id: "at-lineas-recta",
+    type: "line",
+    source: "at-lineas",
+    filter: ["==", ["get", "calle"], false],
+    layout: { "line-cap": "butt", "line-join": "round" },
+    paint: { "line-color": colorDeToken("--action"), "line-width": ancho(2.5, 4.5), "line-dasharray": [1.4, 1.2] },
+  });
+  capa({
+    id: "at-lineas-flechas",
+    type: "symbol",
+    source: "at-lineas",
+    minzoom: 11,
+    layout: {
+      "symbol-placement": "line",
+      "symbol-spacing": 80,
+      "icon-image": "at-flecha",
+      "icon-size": ["interpolate", ["linear"], ["zoom"], 11, 0.55, 16, 0.95] as never,
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+      "icon-rotation-alignment": "map",
+      "icon-pitch-alignment": "map",
+    },
+  });
   capa({
     id: "at-halo-repartidor",
     type: "circle",
@@ -284,20 +324,66 @@ function montar(map: MapaML, tres: boolean, datos: Datos, base: BaseMapa) {
     filter: ["all", ["==", ["get", "tipo"], "repartidor"], ["!", ["get", "viejo"]]],
     paint: { "circle-radius": 16, "circle-color": colorDeToken("--primary-ink"), "circle-opacity": 0.16 },
   });
+  // Cumulos de pedidos/clientes (numero al centro; tocar uno acerca el mapa).
   capa({
-    id: "at-puntos",
+    id: "at-cumulos",
     type: "circle",
-    source: "at-puntos",
+    source: "at-pedidos",
+    filter: ["has", "point_count"],
     paint: {
-      "circle-radius": ["match", ["get", "tipo"], "sucursal", 9, "repartidor", 8, 6.5] as never,
-      "circle-color": ["case", ["get", "aprox"], colorDeToken("--card"), colorTipo] as never,
-      "circle-stroke-color": ["case", ["get", "aprox"], colorDeToken("--warning-ink"), colorDeToken("--card")] as never,
-      "circle-stroke-width": ["case", ["get", "aprox"], 2.5, 2.5] as never,
-      "circle-opacity": ["case", ["get", "viejo"], 0.45, 1] as never,
-      "circle-stroke-opacity": ["case", ["get", "viejo"], 0.6, 1] as never,
+      "circle-color": colorDeToken("--action"),
+      "circle-opacity": 0.92,
+      "circle-radius": ["step", ["get", "point_count"], 15, 10, 19, 50, 24, 200, 30] as never,
+      "circle-stroke-color": colorDeToken("--card"),
+      "circle-stroke-width": 3,
     },
   });
+  capa({
+    id: "at-cumulos-n",
+    type: "symbol",
+    source: "at-pedidos",
+    filter: ["has", "point_count"],
+    layout: { "text-field": ["get", "point_count_abbreviated"] as never, "text-font": ["Noto Sans Bold"], "text-size": 12, "text-allow-overlap": true },
+    paint: { "text-color": colorDeToken("--card") },
+  });
+  // Punto con ubicacion aproximada: anillo (la ficha lo dice); el resto, marcador con glifo por tipo.
+  const aprox = (id: string, fuenteId: string, extra: unknown[] = []) =>
+    capa({
+      id,
+      type: "circle",
+      source: fuenteId,
+      filter: ["all", ["==", ["get", "aprox"], true], ...extra] as never,
+      paint: {
+        "circle-radius": 7,
+        "circle-color": colorDeToken("--card"),
+        "circle-stroke-color": colorDeToken("--warning-ink"),
+        "circle-stroke-width": 2.5,
+        "circle-opacity": ["case", ["get", "viejo"], 0.45, 1] as never,
+      },
+    });
+  const marcadores = (id: string, fuenteId: string, extra: unknown[] = []) =>
+    capa({
+      id,
+      type: "symbol",
+      source: fuenteId,
+      filter: ["all", ["!=", ["get", "aprox"], true], ...extra] as never,
+      layout: {
+        "icon-image": ["get", "icono"] as never,
+        "icon-size": ["interpolate", ["linear"], ["zoom"], 9, ["match", ["get", "tipo"], "sucursal", 0.8, 0.62], 15, ["match", ["get", "tipo"], "sucursal", 1, 0.9]] as never,
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true,
+        "symbol-sort-key": ["match", ["get", "tipo"], "sucursal", 0, "pedido", 1, "cliente", 1, 2] as never,
+      },
+      paint: { "icon-opacity": ["case", ["get", "viejo"], 0.45, 1] as never },
+    });
+  aprox("at-pedidos-aprox", "at-pedidos", [["!", ["has", "point_count"]]]);
+  marcadores("at-pedidos", "at-pedidos", [["!", ["has", "point_count"]]]);
+  aprox("at-puntos-aprox", "at-puntos");
+  marcadores("at-puntos", "at-puntos");
 }
+
+/** Capas que se pueden tocar (ficha) y el cumulo (acerca). */
+const TOCABLES = ["at-cumulos", "at-puntos", "at-puntos-aprox", "at-pedidos", "at-pedidos-aprox"];
 
 export function MapaBase({
   etiqueta,
@@ -327,12 +413,36 @@ export function MapaBase({
   const [tocado, setTocado] = React.useState<string | null>(null);
   const [seguir, setSeguir] = React.useState(seguirInicial);
 
-  const datosPuntos = React.useMemo(() => geoPuntos(puntos), [puntos]);
-  const datosLineas = React.useMemo(() => geoLineas(lineas), [lineas]);
+  const datosPuntos = React.useMemo(() => geoPuntos(puntos.filter((p) => !agrupable(p))), [puntos]);
+  const datosPedidos = React.useMemo(() => geoPuntos(puntos.filter(agrupable)), [puntos]);
+  // Recorridos por calle: se trazan en segundo plano (cediendo el hilo) y se guardan por extremos; mientras, la recta punteada.
+  const [trazos, setTrazos] = React.useState<ReadonlyMap<string, Trazo>>(() => new Map());
+  React.useEffect(() => {
+    let vivo = true;
+    const faltan = lineas.filter((l) => !trazos.has(claveLinea(l)));
+    if (faltan.length === 0) return undefined;
+    void (async () => {
+      for (const l of faltan) {
+        const trazo = await trazarRuta(
+          [
+            [l.desde.lng, l.desde.lat],
+            [l.hasta.lng, l.hasta.lat],
+          ],
+          { ceder },
+        );
+        if (!vivo) return;
+        setTrazos((previo) => new Map(previo).set(claveLinea(l), trazo));
+      }
+    })();
+    return () => {
+      vivo = false;
+    };
+  }, [lineas, trazos]);
+  const datosLineas = React.useMemo(() => geoLineas(lineas, trazos), [lineas, trazos]);
   const datosCalor = React.useMemo(() => geoCalor(calor), [calor]);
   const ultimos = React.useRef(new Map<string, [number, number]>());
-  const datos = React.useRef<Datos>({ puntos: geoPuntos([]), lineas: geoLineas([]), calor: geoCalor([]) });
-  datos.current = { puntos: datosPuntos, lineas: datosLineas, calor: datosCalor };
+  const datos = React.useRef<Datos>({ puntos: geoPuntos([]), pedidos: geoPuntos([]), lineas: geoLineas([]), calor: geoCalor([]) });
+  datos.current = { puntos: datosPuntos, pedidos: datosPedidos, lineas: datosLineas, calor: datosCalor };
   const ajustes = React.useRef({ base, tres });
   ajustes.current = { base, tres };
   const todos = React.useRef<readonly { lat: number; lng: number }[]>([]);
@@ -412,19 +522,31 @@ export function MapaBase({
           if (vivo && !map.isStyleLoaded()) setEstado("error");
         });
         map.on("mousemove", (e) => {
-          const hay = map.getLayer("at-puntos") ? map.queryRenderedFeatures(e.point, { layers: ["at-puntos"] }).length > 0 : false;
+          const capas = TOCABLES.filter((c) => map.getLayer(c));
+          const hay = capas.length > 0 ? map.queryRenderedFeatures(e.point, { layers: capas }).length > 0 : false;
           map.getCanvas().style.cursor = hay ? "pointer" : "";
         });
         map.on("click", (e) => {
           setMenu(false);
-          if (!map.getLayer("at-puntos")) return;
+          const capas = TOCABLES.filter((c) => map.getLayer(c));
+          if (capas.length === 0) return;
           const f = map.queryRenderedFeatures(
             [
               [e.point.x - 6, e.point.y - 6],
               [e.point.x + 6, e.point.y + 6],
             ],
-            { layers: ["at-puntos"] },
+            { layers: capas },
           )[0];
+          if (f && f.layer.id === "at-cumulos") {
+            const pr = f.properties as { cluster_id?: number };
+            const [lng, lat] = (f.geometry as unknown as { coordinates: [number, number] }).coordinates;
+            (map.getSource("at-pedidos") as GeoJSONSource | undefined)
+              ?.getClusterExpansionZoom(Number(pr.cluster_id))
+              .then((z) => map.easeTo({ center: [lng, lat], zoom: z + 0.3, duration: menosMovimiento() ? 0 : 500 }))
+              .catch(() => undefined);
+            setTocado(null);
+            return;
+          }
           setTocado(f ? String((f.properties as { id?: string }).id ?? "") || null : null);
         });
         map.once("load", () => {
@@ -450,6 +572,7 @@ export function MapaBase({
     if (!map || estado !== "listo") return undefined;
     (map.getSource("at-calor") as GeoJSONSource | undefined)?.setData(datosCalor as never);
     (map.getSource("at-lineas") as GeoJSONSource | undefined)?.setData(datosLineas as never);
+    (map.getSource("at-pedidos") as GeoJSONSource | undefined)?.setData(datosPedidos as never);
     const fuente = map.getSource("at-puntos") as GeoJSONSource | undefined;
     if (!fuente) return undefined;
     const previos = ultimos.current;
@@ -482,7 +605,7 @@ export function MapaBase({
     }
     if (seguir) encuadrarRef.current(true, true);
     return undefined;
-  }, [datosPuntos, datosLineas, datosCalor, estado, seguir]);
+  }, [datosPuntos, datosPedidos, datosLineas, datosCalor, estado, seguir]);
 
   // Cambio de estilo base: se rehace el estilo y `style.load` vuelve a montar las capas propias.
   const primeraBase = React.useRef(true);
