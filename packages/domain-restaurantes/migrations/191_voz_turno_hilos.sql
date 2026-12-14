@@ -28,7 +28,7 @@
 -- ---------------------------------------------------------------------------
 -- 1) restaurantes.voz_turno_hilo
 -- ---------------------------------------------------------------------------
-create table restaurantes.voz_turno_hilo (
+create table if not exists restaurantes.voz_turno_hilo (
   organization_id uuid not null references core.organization(id) on delete cascade,
   -- Mismo formato que valida el worker (normalizarCallId): [A-Za-z0-9_.:-]{6,128}.
   call_id text not null check (call_id ~ '^[A-Za-z0-9_.:-]{6,128}$'),
@@ -55,8 +55,8 @@ create table restaurantes.voz_turno_hilo (
   check ((en_proceso_seq is null) = (en_proceso_desde is null))
 );
 -- Purga por antiguedad y consulta/borrado por telefono (derechos ARCO).
-create index restaurantes_voz_turno_hilo_updated_idx on restaurantes.voz_turno_hilo (updated_at);
-create index restaurantes_voz_turno_hilo_telefono_idx on restaurantes.voz_turno_hilo (organization_id, telefono);
+create index if not exists restaurantes_voz_turno_hilo_updated_idx on restaurantes.voz_turno_hilo (updated_at);
+create index if not exists restaurantes_voz_turno_hilo_telefono_idx on restaurantes.voz_turno_hilo (organization_id, telefono);
 
 comment on table restaurantes.voz_turno_hilo is
   'Hilo del agente por llamada de voz (turno de voz del cerebro v2). Contiene transcripcion de la llamada: dato personal; solo la sesion de sistema lo toca.';
@@ -65,12 +65,15 @@ alter table restaurantes.voz_turno_hilo enable row level security;
 revoke all on restaurantes.voz_turno_hilo from public, anon, authenticated;
 
 -- Solo la sesion de sistema (auth.uid() NULL) lee el hilo: un staff autenticado no ve transcripciones por PostgREST.
+drop policy if exists "sistema lee el hilo de voz" on restaurantes.voz_turno_hilo;
 create policy "sistema lee el hilo de voz" on restaurantes.voz_turno_hilo for select
   using (auth.uid() is null);
 -- Solo la sesion de sistema crea el hilo (la ruta de voz, autenticada por el secreto de sucursal).
+drop policy if exists "sistema crea el hilo de voz" on restaurantes.voz_turno_hilo;
 create policy "sistema crea el hilo de voz" on restaurantes.voz_turno_hilo for insert
   with check (auth.uid() is null);
 -- Solo la sesion de sistema avanza el hilo (compare-and-swap por version en el codigo).
+drop policy if exists "sistema actualiza el hilo de voz" on restaurantes.voz_turno_hilo;
 create policy "sistema actualiza el hilo de voz" on restaurantes.voz_turno_hilo for update
   using (auth.uid() is null)
   with check (auth.uid() is null);

@@ -14,7 +14,7 @@
 --  * SIN GRANT de insert/update a `authenticated`: encender el cerebro v2 es una decision de plataforma (se mide antes), no un ajuste que el dueno cambie desde el
 --    panel. Solo `service_role` (que ya tiene todos los privilegios de la tabla) puede escribirla. La columna no guarda texto libre ni PII.
 alter table restaurantes.agent_runtime_settings
-  add column cerebro_v2 boolean not null default false;
+  add column if not exists cerebro_v2 boolean not null default false;
 
 comment on column restaurantes.agent_runtime_settings.cerebro_v2 is
   'Cerebro v2 del agente de WhatsApp (reglas medidas del repo suelto + Luna/Haiku con ZDR). Apagado por omision; solo service_role lo enciende.';
