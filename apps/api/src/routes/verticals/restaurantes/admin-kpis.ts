@@ -167,7 +167,7 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
     }
 
     const branches = await repo.listBranchesForOrganization(org.id);
-    if (branches.length > 0) return c.json({ branches: branches.map((b) => ({ propertyId: b.propertyId, name: b.name, slug: b.slug, status: "active" as const })) });
+    if (branches.length > 0) return c.json({ branches: branches.map((b) => ({ propertyId: b.propertyId, name: b.name, slug: b.slug, status: "active" as const, logoUrl: b.logoUrl ?? null })) });
     // Alta autoservicio: una organizacion recien registrada solo tiene su primera sucursal INACTIVA (0071/0077). Sin este respaldo el
     // panel quedaba en «no tiene ninguna sucursal configurada» y el dueño no podia ni configurarla. Solo cuando NO hay ninguna activa
     // (las organizaciones que ya operan no cambian) y solo para owner/admin; la sucursal sigue sin recibir pedidos hasta activarla.

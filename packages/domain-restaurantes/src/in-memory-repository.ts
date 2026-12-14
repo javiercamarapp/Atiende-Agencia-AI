@@ -515,7 +515,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     const result: BranchSummary[] = [];
     for (const branch of this.branches.values()) {
       if (branch.organizationId !== organizationId || branch.status !== "active") continue;
-      result.push({ propertyId: branch.propertyId, name: branch.name, slug: branch.slug, address: branch.address });
+      result.push({ propertyId: branch.propertyId, name: branch.name, slug: branch.slug, address: branch.address, logoUrl: branch.logoUrl ?? null });
     }
     return result.sort((a, b) => a.name.localeCompare(b.name, "es-MX"));
   }

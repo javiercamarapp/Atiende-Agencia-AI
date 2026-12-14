@@ -22,6 +22,8 @@ export interface Branch {
    * (ver nearest-branch.ts). null si la sucursal nunca capturó coordenadas. */
   readonly lat: number | null;
   readonly lng: number | null;
+  /** 113: logo publico de la sucursal (https). Ausente/null = sin logo (la interfaz pinta un monograma). */
+  readonly logoUrl?: string | null;
 }
 
 /** Forma resumida de sucursal para el bloque dinámico "SUCURSALES REALES" del
@@ -33,6 +35,8 @@ export interface BranchSummary {
   readonly name: string;
   readonly slug: string;
   readonly address: string | null;
+  /** 113: logo publico (https) o null. Contra la base sin migrar siempre null. */
+  readonly logoUrl?: string | null;
 }
 
 /** Resultado real de emparejar una colonia/zona contra `known_zone` y

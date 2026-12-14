@@ -668,15 +668,22 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   }
 
   async listBranchesForOrganization(organizationId: string): Promise<readonly BranchSummary[]> {
-    const { rows } = await this.db.query<{ property_id: string; name: string; slug: string; address: string | null }>(
-      `select p.id as property_id, p.name, bd.slug, bd.address
+    type Fila = { property_id: string; name: string; slug: string; address: string | null; logo_url?: string | null };
+    const consulta = (logo: boolean) =>
+      `select p.id as property_id, p.name, bd.slug, bd.address${logo ? ", bd.logo_url" : ""}
        from core.property p
        join restaurantes.branch_detail bd on bd.property_id = p.id
        where p.organization_id = $1 and p.status = 'active'
-       order by bd.display_order asc, p.name asc;`,
-      [organizationId],
-    );
-    return rows.map((row) => ({ propertyId: row.property_id, name: row.name, slug: row.slug, address: row.address }));
+       order by bd.display_order asc, p.name asc;`;
+    // 113 agrega `logo_url`. Corre dentro de la transaccion del request: contra la base sin migrar (42703) el respaldo exige SAVEPOINT.
+    const rows = await runWithSavepointFallback<readonly Fila[]>({
+      session: this.db,
+      savepointName: "sp_restaurantes_sucursales_logo",
+      primary: async () => (await this.db.query<Fila>(consulta(true), [organizationId])).rows,
+      isRecoverable: esErrorBaseSinMigrarProgramados,
+      fallback: async () => (await this.db.query<Fila>(consulta(false), [organizationId])).rows,
+    });
+    return rows.map((row) => ({ propertyId: row.property_id, name: row.name, slug: row.slug, address: row.address, logoUrl: row.logo_url ?? null }));
   }
 
   async findNearestBranchByColonia(organizationId: string, colonia: string): Promise<NearestBranchMatch | null> {
