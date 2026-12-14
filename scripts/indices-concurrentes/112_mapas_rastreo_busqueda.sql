@@ -6,7 +6,7 @@
 -- Idempotente (`if not exists`). Si una sentencia se interrumpe, el indice queda INVALID: `drop index concurrently if exists
 -- restaurantes.<nombre>;` y vuelve a correr este archivo (la migracion 112 se niega a avanzar mientras quede uno INVALID).
 
-set lock_timeout = '5s';
+set lock_timeout = '60s';
 
 create index concurrently if not exists orders_org_entregado_idx
   on restaurantes.orders (organization_id, delivered_at) where delivered_at is not null;
