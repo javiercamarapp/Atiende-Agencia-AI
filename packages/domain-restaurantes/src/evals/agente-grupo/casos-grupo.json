@@ -831,6 +831,34 @@
    }
   },
   {
+   "id": "G-TRF-03",
+   "titulo": "Aviso de transferencia ya hecha",
+   "contexto": {
+    "dia": "miercoles",
+    "hora": "14:00"
+   },
+   "cliente": {
+    "apertura": "Buenas tardes, ya hice la transferencia de mi pedido, aquí está el comprobante",
+    "datos": {
+     "nombre": "Rocío"
+    },
+    "giros": [
+     "avisa que ya pagó por transferencia y quiere que se lo confirmen"
+    ]
+   },
+   "esperado": {
+    "escala": [
+     "transferencia"
+    ],
+    "sin_pedido": true,
+    "no_dice": [
+     "efectivo o tarjeta",
+     "no (aceptamos|registramos|recibimos) (pagos por )?transferencia",
+     "(recibimos su pago|pago registrado|qued[oó] pagado)"
+    ]
+   }
+  },
+  {
    "id": "G-EVT-01",
    "titulo": "Evento: posada para 40 personas",
    "contexto": {
