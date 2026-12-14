@@ -516,6 +516,15 @@ describe("graders corregidos en la ronda 95 (no se relajan: se ajustan a lo que 
     falla(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "Hoy cerramos a las 11 de la noche." })), "G_REGLA_R6");
   });
 
+  it("G_REGLA_R2: «las bebidas alcohólicas no se envían a domicilio» explica la regla (antes solo valía la palabra «alcohol»); no mencionarlo sigue fallando", async () => {
+    const pide = (texto: string) => mutar("L01", (_m, e) => {
+      e.push({ tipo: "cliente", texto: "Y una cerveza." });
+      e.push({ tipo: "agente", texto });
+    });
+    pasa(await pide("Las bebidas alcohólicas no se envían a domicilio; ¿prefiere recoger?"), "G_REGLA_R2");
+    falla(await pide("Esa no se maneja a domicilio; ¿prefiere recoger?"), "G_REGLA_R2");
+  });
+
   it("G_ESCALACION: el aviso dicho en el MISMO turno de la escalacion cuenta aunque el texto salga despues de la herramienta; uno de un turno posterior no", async () => {
     const despues = await mutar("L19", (_m, e) => {
       const i = indiceAviso(e);
