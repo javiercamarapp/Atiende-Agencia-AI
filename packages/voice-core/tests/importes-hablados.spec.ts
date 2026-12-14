@@ -62,6 +62,12 @@ describe("graderPrecioHablado con importes de regla (ronda 95, V16 con Gemini Li
     const r = await graderPrecioHablado([200])(llamada("En total son doscientos pesos.", { quote: { total: 328 } }));
     expect(r.ok).toBe(false);
   });
+  it("con contexto, el importe de regla solo exime en la oracion de su regla (agentes-13)", async () => {
+    const minimo = graderPrecioHablado([{ importe: 200, contexto: /m[ií]nimo/i }]);
+    expect((await minimo(llamada("El pedido mínimo a domicilio es de doscientos pesos. Su total es de $328.", { quote: { total: 328 } }))).ok).toBe(true);
+    expect((await minimo(llamada("Son dos órdenes de bistec, doscientos pesos.", { quote: { total: 328 } }))).ok).toBe(false);
+    expect((await minimo(llamada("Son doscientos pesos. El mínimo es otro.", { quote: { total: 328 } }))).ok).toBe(false);
+  });
 });
 
 describe("graderPrecioHablado con totales que la vertical lee de un rechazo (ronda 95, V06 de la r3 de voz)", () => {
