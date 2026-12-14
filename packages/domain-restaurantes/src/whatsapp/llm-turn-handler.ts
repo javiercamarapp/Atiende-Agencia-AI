@@ -59,7 +59,7 @@ import { latestDeliveryPin, latestSharedLocation } from "./location.ts";
 import { evaluarPedidoGrande, pesoTotalKg, resumenPedidoGrande, umbralesPedidoGrande } from "../pedido-grande.ts";
 import { confirmacionDePedido } from "./confirmacion-pedido.ts";
 import { normalizarFormatoWhatsApp } from "./formato-whatsapp.ts";
-import { afirmaCambioRegistrado, afirmaPedidoProgramado, afirmaPedidoRegistrado, normalizarParaClasificar, CAMBIO_AVISADO_SIN_REGISTRAR, CAMBIO_SIN_REGISTRAR_OFRECE_AVISO, corregirPromesaDeHorarioNocturno, porcentajePropinaDichoPorElCliente, afirmaHaberAvisado, afirmaSoloRegistroDePedido, branchAlreadyKnown, classifyHighRiskIntent, classifyHighRiskIntentInMessages, contextoDeCliente, esperaDetalleDeQueja, noEsDetalleDeQueja, QUEJA_DETALLE_RECIBIDO, QUEJA_PREGUNTA_DETALLE, quejaTraeDetalle, respuestaDeQuejaConDetalle, enforcePendingQuestion, enforceQuotedTotal, knownAmountsOfQuote, quitarAfirmacionDeAviso, quitarAfirmacionDePedidoRegistrado, quitarCortesiaNoRespaldada, quitarPromesaDeDinero, reemplazarFugaDePrompt, contieneFugaDePrompt, RESPUESTA_SIN_FUGA, esNegativaGenericaDelModelo, asegurarSaludoInicial, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN } from "./guards.ts";
+import { afirmaCambioRegistrado, afirmaPedidoProgramado, afirmaPedidoRegistrado, normalizarParaClasificar, CAMBIO_AVISADO_SIN_REGISTRAR, CAMBIO_SIN_REGISTRAR_OFRECE_AVISO, corregirPromesaDeHorarioNocturno, porcentajePropinaDichoPorElCliente, afirmaHaberAvisado, afirmaSoloRegistroDePedido, branchAlreadyKnown, classifyHighRiskIntent, classifyHighRiskIntentInMessages, contextoDeCliente, esperaDetalleDeQueja, noEsDetalleDeQueja, QUEJA_DETALLE_RECIBIDO, QUEJA_PREGUNTA_DETALLE, quejaTraeDetalle, respuestaDeQuejaConDetalle, enforcePendingQuestion, enforceQuotedTotal, knownAmountsOfQuote, quitarAfirmacionDeAviso, quitarAfirmacionDePedidoRegistrado, quitarCortesiaNoRespaldada, quitarPromesaDeDinero, reemplazarFugaDePrompt, contieneFugaDePrompt, RESPUESTA_SIN_FUGA, esNegativaGenericaDelModelo, asegurarSaludoInicial, conFaltanteDelMinimo, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN } from "./guards.ts";
 import { COPY_LLAMADA_NO_RECIBIDA, COPY_LLAMADA_REPETIDA, COPY_SI_REPETIDO_SIN_REGISTRAR, MARCA_SI_SIN_REGISTRAR, esAvisoDeLlamada } from "./prompt-pm-paquete-c.ts";
 import { decidirAntesDelModelo, respuestaFinalV2 } from "./cerebro-v2/antes-del-modelo.ts";
 import { enforcePromoPolicy, stripUnpromptedTip } from "./cerebro-v2/politicas-pm.ts";
@@ -808,6 +808,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       // (el texto lo arma el servidor y se deja el aviso operativo:pedido_no_registrado); `crearRechazadoEnTurno` = algun crear_pedido del turno fallo o se rechazo;
       // `porAprobarEnTurno` = el pedido creado quedo por_aprobar (pedido grande con autopiloto).
       let crearFalloInternoEnTurno = false;
+      // Ronda 95 (candado de R1): ultimo rechazo de cotizar_pedido por el pedido minimo en el turno («faltan $X»); una cotizacion posterior que pasa lo limpia.
+      let errorDeMinimoEnTurno: string | null = null;
       let crearRechazadoEnTurno = false;
       // El ultimo crear_pedido rechazado del turno con su CLASE (suelto R84-1/R85-1: interno, nada, alergia, cotizar, aparte, existente, otro) y si una cotizacion o la zona lo resolvio.
       let crearFallidoV2: CrearPedidoFallido | null = null;
@@ -1719,6 +1721,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             );
             if (!isToolErrorResult(aviso.result)) escalarMotivo = "falla_sistema";
           }
+          // Ronda 95 (candado de R1, L11/L12 de las corridas reales): el minimo rechazo la cotizacion y el texto no dice el faltante exacto: el servidor lo agrega.
+          if (perfil === "taqueria_pm" && orderId === null) respuesta = conFaltanteDelMinimo(respuesta, errorDeMinimoEnTurno);
           const replyFinal = safeReply(respuesta);
           // B03: resumen por confirmar (cotizacion de ESTE turno, aun sin pedido): el webhook agrega los botones. Si no se puede comprobar la cotizacion vigente en el
           // servidor (base sin la maquina de estados) o no hay resumen con total, el cliente recibe el texto de siempre y contesta «si».
@@ -1827,6 +1831,10 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
                 if (comanda) result = { ...(result as object), comanda };
               }
             }
+          }
+          if (call.name === "cotizar_pedido") {
+            const error = isToolErrorResult(result) ? (result as { error?: unknown }).error : null;
+            errorDeMinimoEnTurno = typeof error === "string" && /pedido m[ií]nimo/i.test(error) && /faltan \$/i.test(error) ? error : null;
           }
           if (call.name === "crear_pedido") {
             if (isToolErrorResult(result)) {

@@ -55,6 +55,22 @@ export function parseMoneyToken(token: string): number {
   return Number(normalized);
 }
 
+/** Ronda 95 (R1, L11/L12 de las corridas reales): cotizar_pedido rechazo el pedido por debajo del minimo y el servidor ya calculo «faltan $X», pero el modelo solo dijo el
+ * minimo y el subtotal. Si el texto final no menciona el faltante exacto, se agrega antes de la ultima pregunta (o al final). `errorDeMinimo` es el ultimo error de minimo del
+ * turno (null si no hubo o si una cotizacion posterior del turno ya paso). */
+export function conFaltanteDelMinimo(reply: string, errorDeMinimo: string | null): string {
+  const faltante = errorDeMinimo ? /faltan \$\s*([\d.,]+)/i.exec(errorDeMinimo)?.[1] : undefined;
+  if (!faltante || !reply.trim()) return reply;
+  const monto = parseMoneyToken(faltante);
+  if (!Number.isFinite(monto) || monto <= 0) return reply;
+  const dichos = (reply.match(/\$\s*\d[\d.,]*/g) ?? []).map(parseMoneyToken);
+  if (dichos.some((d) => Math.abs(d - monto) < 0.005)) return reply;
+  const texto = `Le faltan $${Number.isInteger(monto) ? monto : monto.toFixed(2)} para alcanzar el pedido mínimo.`;
+  const pregunta = reply.lastIndexOf("¿");
+  if (pregunta > 0) return `${reply.slice(0, pregunta).trimEnd()} ${texto} ${reply.slice(pregunta)}`;
+  return `${reply.trimEnd()} ${texto}`;
+}
+
 function formatMoney(value: number): string {
   return `$${value.toFixed(2)}`;
 }
