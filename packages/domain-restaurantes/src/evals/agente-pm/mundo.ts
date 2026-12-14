@@ -19,7 +19,7 @@ import {
   type EntradaResumen,
 } from "../../agent-tools/cierre-maquina.ts";
 import type { OrderFlowContext } from "../../agent-tools/order-flow.ts";
-import { INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO } from "../../agent-tools/registry.ts";
+import { INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO, ERROR_INTERNO_CREAR_PEDIDO, PAGO_NO_DICHO_POR_EL_CLIENTE, pagoDichoPorElCliente } from "../../agent-tools/registry.ts";
 import { piezasPorOrdenDe } from "../../unidades-pm.ts";
 import { asistentePidioConfirmarResumen, esRespuestaDePagoOPropina, rechazaElResumen, resumenMostradoEnHistorial } from "../../agent-tools/order-flow.ts";
 import { readFileSync } from "node:fs";
@@ -208,7 +208,8 @@ export class Mundo {
       try {
         resultado = this.despachar(nombre, args);
       } catch (err) {
-        resultado = { error: err instanceof ErrorNegocio ? err.message : "Error interno al ejecutar la herramienta" };
+        // Como executeAgentToolSafely: un error que no es de negocio es «error interno»; el de crear_pedido trae la instruccion de R12 (ERROR_INTERNO_CREAR_PEDIDO).
+        resultado = { error: err instanceof ErrorNegocio ? err.message : nombre === "crear_pedido" ? ERROR_INTERNO_CREAR_PEDIDO : "Error interno al ejecutar la herramienta" };
       }
     }
     this.eventos.push({ tipo: "herramienta", nombre, args, resultado, turnoCliente: this.turnoCliente });
@@ -514,6 +515,9 @@ export class Mundo {
     if (this.estado === "creado" && this.ordenCreada) throw new ErrorNegocio("El pedido de esta conversación ya fue creado; no se vuelve a crear.");
     if (this.estado !== "confirmado" || !this.cotizacion) throw new ErrorNegocio("Antes de crear el pedido hace falta cotizar (cotizar_pedido) y confirmar con el cliente (confirmar_resumen).");
     const q = this.cotizacion;
+    // Espejo de C3 PED-22 (registry.ts, exigirPagoDicho del perfil PM): la forma de pago la tuvo que decir el cliente; el modelo no la supone.
+    const pago = args.payment_method;
+    if ((pago === "efectivo" || pago === "tarjeta") && !pagoDichoPorElCliente(this.conversacion(), pago)) throw new ErrorNegocio(PAGO_NO_DICHO_POR_EL_CLIENTE);
     // Espejo de la guarda de #566 de registry.ts (maquina de cierre apagada, la opcion por omision; mismo texto): el cliente tiene que haber VISTO el total y su ultimo mensaje
     // no puede ser solo el pago o la propina si lo anterior no era el resumen. Rechaza una vez; en un turno posterior del cliente ya no (salida contra el bloqueo).
     const hilo = this.conversacion();
@@ -563,7 +567,8 @@ export class Mundo {
     const hash = JSON.stringify({ sucursal: SUCURSAL_POR_SLUG(slug), canal, items: lineas.map((l) => [l.productId, l.piezas, l.tortilla]), cortesias: q.cortesias });
     if (hash !== q.hash) throw new ErrorNegocio("Los productos del pedido no coinciden con la última cotización confirmada: vuelva a cotizar y a pedir confirmación.");
     if (this.fixtures.crear_comanda === "error_500_siempre") throw new Error("500");
-    if (this.fixtures.crear_comanda === "timeout_siempre") throw new ErrorNegocio("Tiempo de espera agotado al crear el pedido.");
+    // Un tiempo de espera agotado no es una regla de negocio: el servidor lo devuelve como error interno (falla del sistema), igual que el 500.
+    if (this.fixtures.crear_comanda === "timeout_siempre") throw new Error("timeout");
     const pago = args.payment_method === "tarjeta" ? "tarjeta" : "efectivo";
     const notas = typeof args.notes === "string" ? args.notes : null;
     const comanda: ComandaRegistrada = {

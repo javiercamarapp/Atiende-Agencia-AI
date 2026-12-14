@@ -13,7 +13,7 @@
 import { randomUUID } from "node:crypto";
 import { CircuitBreaker, InMemoryBudgetLedgerStore, InMemoryCircuitBreakerStore, LlmGateway, OpenRouterProvider, isBudgetExceededError } from "@atiende/agent-core";
 import type { LlmMessage, LlmToolDefinition, OpenRouterModelParams, OpenRouterRouting } from "@atiende/agent-core";
-import { AGENT_TOOL_DEFINITIONS } from "../../agent-tools/registry.ts";
+import { AGENT_TOOL_DEFINITIONS, AVISO_CREAR_PEDIDO_FALLO_INTERNO, ERROR_INTERNO_CREAR_PEDIDO } from "../../agent-tools/registry.ts";
 import { PM_CONFIG_POR_OMISION } from "../../whatsapp/llm-turn-handler.ts";
 import { buildPmSystemPrompt, saludoPorHora } from "../../whatsapp/perfil-pm.ts";
 import { PRIVACY_CONFIG_POR_DEFECTO, composeWithPrivacyNotice, privacyNoticeWhatsApp } from "../../privacidad/aviso.ts";
@@ -245,6 +245,18 @@ type Llamador = (
 ) => Promise<{ text: string; toolCalls?: { id: string; name: string; argumentsJson: string }[]; ms: number; costUsd: number }>;
 
 /** Instruccion del cliente simulado de un caso (el chat es de la sucursal `sucursalNombre`). Pura. */
+/** Espejo del candado de R12 del servidor (llm-turn-handler.ts, perfil PM sin cerebro v2): al cerrar el turno, si crear_pedido fallo por error del sistema, no quedo comanda y nadie
+ * aviso al equipo, el servidor deja el aviso falla_sistema. Devuelve si lo dejo. */
+export function aplicarCandadoR12DelServidor(mundo: Mundo, comandasAntes: number): boolean {
+  const delTurno = mundo.eventos.filter((e) => e.tipo === "herramienta" && e.turnoCliente === mundo.turnoCliente);
+  const error = (r: unknown) => (r as { error?: unknown } | null)?.error;
+  const falloInterno = delTurno.some((e) => e.tipo === "herramienta" && e.nombre === "crear_pedido" && error(e.resultado) === ERROR_INTERNO_CREAR_PEDIDO);
+  const escalo = delTurno.some((e) => e.tipo === "herramienta" && e.nombre === "escalar_a_humano" && !error(e.resultado));
+  if (!falloInterno || escalo || mundo.comandas.length !== comandasAntes) return false;
+  mundo.ejecutar("escalar_a_humano", { customer_name: "Cliente", motivo: "falla_sistema", resumen: AVISO_CREAR_PEDIDO_FALLO_INTERNO });
+  return true;
+}
+
 export function sistemaClienteSimulado(caso: CasoEval, sucursalNombre: string): string {
   return `Usted simula a un cliente de una taqueria que escribe por WhatsApp. Diga solo lo que dicta este guion, de forma natural y breve, y responda con sus datos solo cuando el agente los pregunte.\nApertura: ${caso.simulador_cliente.apertura}\nDatos: ${JSON.stringify(caso.simulador_cliente.datos)}\nGiros en orden: ${caso.simulador_cliente.giros.join(" | ")}\nUsted le escribe al WhatsApp de la sucursal ${sucursalNombre}: si va a recoger y su guion no nombra otra sucursal, recoge ahi, y no corrija al agente porque la mencione.\nSi sus datos traen una direccion o su apertura pide envio a domicilio, su pedido es A DOMICILIO: nunca cambie a recoger por su cuenta (solo si el agente le dice que a domicilio no se puede).\nSi el agente le da a elegir entre opciones (tortilla, piña, tamaño) y su guion no dice nada, elija la primera que le ofrezca; no repita "no tengo preferencia".\nConteste SIEMPRE lo que el agente le pregunte (con sus datos del guion, "no, gracias" o "no tengo", segun corresponda); si el agente le repite su pedido y le pregunta si es correcto y coincide con lo que usted pidio, responda "Si, es correcto." (o corrijalo si no coincide). Solo cuando el agente le diga que su pedido YA QUEDO REGISTRADO, o que lo pasa con una persona, responda exactamente: FIN. Nunca diga FIN mientras el agente espere una respuesta suya.`;
 }
@@ -323,6 +335,7 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
       if (r.text) mundo.agente(r.text);
       if (llamadas.length === 0) {
         agente.push({ role: "assistant", content: r.text });
+        aplicarCandadoR12DelServidor(mundo, comandasAntes);
         break;
       }
       agente.push({ role: "assistant", content: r.text ?? "", toolCalls: llamadas });
