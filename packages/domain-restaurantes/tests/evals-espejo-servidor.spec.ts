@@ -135,3 +135,51 @@ describe("cliente simulado del modo real", () => {
     }
   });
 });
+
+describe("mundo: guardas del cierre del servidor con la máquina apagada (opción por omisión)", () => {
+  const preparar = async () => {
+    const { Mundo, cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const m = new Mundo(cargarSuite().casos.find((x) => x.id === "C11")!);
+    const q = m.ejecutar("buscar_producto", { query: "alambre de pastor", branch_slug: "t1" }) as { id: string }[];
+    const items = [{ product_id: q[0]!.id, requested_quantity: 5 }];
+    m.cliente("quiero una orden de alambre para recoger");
+    const cot = m.ejecutar("cotizar_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", items }) as { quote: { total: number } };
+    const crear = () => m.ejecutar("crear_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", customer_name: "Luz Moo", items, hora_recogida: "15:30" }) as { error?: string };
+    return { m, total: cot.quote.total, crear };
+  };
+
+  it("confirmar_resumen no procede si el último mensaje del cliente rechaza el resumen (mismo texto que registry.ts)", async () => {
+    const { m, total } = await preparar();
+    m.agente(`Resumen: alambre de pastor. Total: $${total}. ¿Es correcto?`);
+    m.cliente("No, así no.");
+    expect((m.ejecutar("confirmar_resumen", {}) as { error?: string }).error).toMatch(/rechaza o corrige el resumen/);
+  });
+
+  it("guarda de #566: sin el total a la vista crear_pedido se rechaza una vez y en un turno posterior del cliente pasa", async () => {
+    const { m, crear } = await preparar();
+    m.agente("¿Confirma su pedido?");
+    m.cliente("sí");
+    m.ejecutar("confirmar_resumen", {});
+    expect(crear().error).toMatch(/todavía no ha visto el resumen final con el total/);
+    m.cliente("sí, ya");
+    expect(crear().error).toBeUndefined();
+  });
+
+  it("con el total mostrado y un «sí», crea a la primera", async () => {
+    const { m, total, crear } = await preparar();
+    m.agente(`Le confirmo: alambre de pastor, pago con tarjeta. Total: $${total}. ¿Es correcto?`);
+    m.cliente("Sí, es correcto.");
+    m.ejecutar("confirmar_resumen", {});
+    expect(crear().error).toBeUndefined();
+  });
+
+  it("los textos del espejo son los de registry.ts (si el servidor cambia el texto, este test avisa)", async () => {
+    const { readFileSync } = await import("node:fs");
+    const registro = readFileSync(new URL("../src/agent-tools/registry.ts", import.meta.url), "utf8");
+    const mundo = readFileSync(new URL("../src/evals/agente-pm/mundo.ts", import.meta.url), "utf8");
+    for (const frase of ["El último mensaje del cliente rechaza o corrige el resumen: NO confirmes ni crees el pedido.", "El cliente todavía no ha visto el resumen final con el total, o su último mensaje es solo el pago o la propina (eso NO es el sí)."]) {
+      expect(registro).toContain(frase);
+      expect(mundo).toContain(frase);
+    }
+  });
+});
