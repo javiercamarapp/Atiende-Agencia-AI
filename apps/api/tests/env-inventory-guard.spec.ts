@@ -50,6 +50,14 @@ const EXCLUSIONS: ReadonlySet<string> = new Set([
   // Bandera de pruebas de la suite «romper» R11 (packages/domain-restaurantes/tests/pm-r11-romper/arnes.ts y el spec del gateway): con R11_VER_FALLAS=1 los
   // hallazgos abiertos (it.fails) corren como pruebas normales para ver el mensaje real del defecto; no es una credencial.
   "R11_VER_FALLAS",
+  // Banderas de los arneses de evaluacion que se corren a mano contra un modelo real (npm run evals:pm:real / evals:grupo:real / evals:voz:real /
+  // evals:voz:cascada:real, en packages/domain-restaurantes/src/evals y src/voz/simulador): imprimen la traza de los casos que fallan o escriben las
+  // metricas a un archivo local. No las lee la API ni el worker en produccion y no son credenciales.
+  "PM_EVALS_SALIDA_JSON",
+  "GRUPO_EVALS_TRAZA",
+  "VOZ_EVALS_TRAZA",
+  "VOZ_EVALS_TRAZA_CLIENTE",
+  "VOZ_CASCADA_SALIDA_JSON",
 ]);
 
 const SOURCE_ROOTS = ["apps/api/src", "apps/api/tests", "apps/web/src", "packages"];
