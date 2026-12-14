@@ -206,3 +206,56 @@ describe("base SIN migrar: sin donde contar el agente sigue funcionando (SAVEPOI
     }
   });
 });
+
+describe("plazo de la organizacion para pasar el chat a una persona (migracion 119)", () => {
+  const pideRepetirTexto = "Disculpe, no le entendí bien. ¿Me puede repetir su pedido, por favor?";
+  const conUmbrales = (repo: object, u: { minutos: number | null; intentos: number | null } | null) => {
+    (repo as { leerUmbralesEscalacionAgente?: () => Promise<typeof u> }).leerUmbralesEscalacionAgente = async () => u;
+  };
+
+  it("con 1 intento configurado, el primer «no entiendo» ya escala con el texto fijo", async () => {
+    const { f, preparar, turno } = armar(() => texto(pideRepetirTexto));
+    await preparar();
+    conUmbrales(f.repo, { minutos: null, intentos: 1 });
+    const t1 = await turno("asdf qwer");
+    expect(t1.reply).toBe(COPY_ESCALACION_CONTADOR.no_entiende);
+    expect((t1 as { escalacion?: { motivo: string } }).escalacion).toEqual({ motivo: "no_entiende" });
+  });
+
+  it("sin configurar (null) sigue el umbral de siempre", async () => {
+    const { f, preparar, turno } = armar(() => texto(pideRepetirTexto));
+    await preparar();
+    conUmbrales(f.repo, null);
+    const t1 = await turno("asdf qwer");
+    expect((t1 as { escalacion?: unknown }).escalacion).toBeUndefined();
+    expect(CONTADOR_AGENTE_UMBRAL).toBe(2);
+  });
+
+  it("con plazo en minutos, la conversacion sin pedido que lo cruza escala una vez con motivo del sistema y no llama al modelo", async () => {
+    let llamadasAlModelo = 0;
+    const { f, preparar, handler } = armar(() => {
+      llamadasAlModelo += 1;
+      return texto("¿Qué le preparo?");
+    });
+    await preparar();
+    conUmbrales(f.repo, { minutos: 15, intentos: null });
+    const spy = vi.spyOn(f.repo, "createCallbackRequest");
+    const ahora = Date.now();
+    const at = (min: number) => new Date(ahora - min * 60_000).toISOString();
+    const r = await handler.handleInboundMessage({
+      organizationId: f.organizationId,
+      phone: PHONE,
+      messages: [
+        { role: "user", content: "hola", at: at(20) },
+        { role: "assistant", content: "¿Qué le preparo?", at: at(19) },
+        { role: "user", content: "mmm déjeme ver", at: at(0) },
+      ],
+      customer: { isNew: true },
+      propertyId: null,
+      messageId: "wamid.plazo.1",
+    });
+    expect((r as { escalacion?: { motivo: string } }).escalacion).toEqual({ motivo: "no_puedo_resolver" });
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(llamadasAlModelo).toBe(0);
+  });
+});
