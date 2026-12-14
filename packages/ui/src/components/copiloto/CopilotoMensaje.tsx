@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { AtiendeMark } from "../AtiendeLogo";
 import { Card, CardContent } from "../ui/card";
 import { CopilotoAcciones } from "./CopilotoAcciones";
+import { CopilotoAccionesBloque } from "./CopilotoAccionesBloque";
 import { CopilotoComoSeCalculo } from "./CopilotoComoSeCalculo";
 import { CopilotoTraza } from "./CopilotoTraza";
 import { CopilotoTarjetaAccion, TOOL_PROPONER_ACCION, propuestaDeBloque } from "./CopilotoTarjetaAccion";
@@ -224,6 +225,7 @@ export function CopilotoMensajeVista({
             return (
               <div key={`${b.tool}-${i}`} data-ds3="bloque" className="ml-6">
                 <BloqueDatos bloque={b} />
+                <CopilotoAccionesBloque bloque={b} transporte={transporte} />
               </div>
             );
           })

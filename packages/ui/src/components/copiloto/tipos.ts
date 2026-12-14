@@ -122,6 +122,22 @@ export interface CopilotoAdjuntosConfig {
   readonly maxBytes: number;
 }
 
+/** Accion sobre una fila de una tabla del Copiloto, con su vista previa: nunca se ejecuta sin que la persona confirme el dialogo. */
+export interface CopilotoAccionFila {
+  /** Estable y unico en la tabla (p. ej. `promocion:pausar:2X1`). */
+  readonly id: string;
+  /** Texto del boton. */
+  readonly etiqueta: string;
+  /** Titulo y efecto exacto que muestra el dialogo de confirmacion. */
+  readonly titulo: string;
+  readonly descripcion: string;
+  /** Texto del boton que confirma. */
+  readonly confirmar: string;
+  readonly tono?: "default" | "danger";
+  /** Ejecuta la accion (endpoint real) y resuelve con el mensaje de exito; rechaza con un `Error` legible. */
+  ejecutar(): Promise<string>;
+}
+
 export interface CopilotoTransporte {
   /** Envia una pregunta. Debe reportar `paso`/`fin`/`error` por `onEvento` (NDJSON) y/o devolver la respuesta final.
    *  Con `directa`, `pregunta` es la etiqueta del chip y la consulta se resuelve sin modelo. */
@@ -149,6 +165,9 @@ export interface CopilotoTransporte {
   /** Pide al servidor el Excel (.xlsx) del mensaje: sus tablas RE-CONSULTADAS con el alcance actual, sin IA. Rechaza con un `Error`
    *  legible. Sin ella no se ofrece "Descargar Excel" (nunca un boton sin backend). */
   descargarExcel?(conversacionId: string, seq: number): Promise<void>;
+  /** Acciones que la vertical ofrece sobre las filas de una tabla (p. ej. pausar una promocion). Cada una se confirma en un dialogo antes de
+   *  ejecutarse y llama a un endpoint real con su rol, validacion y bitacora. Sin ella (o con `[]`) no se pinta ninguna. */
+  accionesDeBloque?(bloque: CopilotoBloque): readonly CopilotoAccionFila[];
   /** Fija el primer bloque del mensaje en el tablero. Sin ella, no se ofrece "Fijar". */
   fijar?(conversacionId: string, seq: number, bloque: number): Promise<void>;
   /** «Útil / No fue útil» de un mensaje guardado (con motivo opcional de la lista cerrada). Rechaza con un `Error` legible. Sin ella,
