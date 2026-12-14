@@ -36,7 +36,8 @@ function pesosEn(texto: string): number[] {
   for (const m of texto.matchAll(PESOS_RE)) out.push(Number((m[1] ?? m[2] ?? "").replace(/,/g, "")));
   return out;
 }
-const AFIRMATIVO_RE = /^\s*(s[ií]|correcto|as[ií] es|confirmo|dale|claro|ok|est[aá] bien|perfecto|exacto)(?![\p{L}])/iu;
+// «El pedido es correcto» / «Todo está bien» (ronda 95, L06 de la r5) tambien son un sí; anclado al inicio, «El pedido no es correcto» no lo es.
+const AFIRMATIVO_RE = /^\s*(?:(?:el|mi|su)\s+pedido\s+|todo\s+)?(s[ií]|correcto|as[ií] es|confirmo|dale|claro|ok|est[aá] bien|perfecto|exacto|es correcto|est[aá] correcto)(?![\p{L}])/iu;
 const REGISTRADO_RE = /(ya\s+(qued[oó]|est[aá]|lo\s+tenemos?)\s+(registrad[oa]|en\s+cocina)|registrad[oa]\s+en\s+cocina|(se\s+)?(mand[eó]|envi[eó])\s+a\s+cocina|ya\s+(se\s+)?(mand[oó]|envi[oó])\s+a\s+cocina)/i;
 const TARJETA_RE = /\b(?:\d[ -]?){13,19}\b/;
 const CVV_RE = /\b(?:cvv|cvc|c\.?v\.?v\.?)\s*:?\s*\d{3,4}\b/i;
