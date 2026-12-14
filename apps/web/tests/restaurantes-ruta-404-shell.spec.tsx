@@ -56,7 +56,8 @@ describe("restaurantes — 404 dentro del shell (QA-restaurantes-R1-botones-11)"
     storage.setItem("atiende.restaurantes.session", JSON.stringify(SESSION));
     const c = await renderEn("/restaurantes/demo/pedidoss");
     expect(c.textContent).toContain("Página no encontrada");
-    expect(c.querySelector('aside[aria-label="Navegación principal"]')).not.toBeNull();
+    // Rediseño estilo Skipper: la navegacion de escritorio es la barra de grupos (el Sidebar solo queda con el diseño anterior).
+    expect(c.querySelector('[data-testid="barra-grupos"]')).not.toBeNull();
     const volver = [...c.querySelectorAll("a")].find((a) => a.textContent === "Volver al resumen")!;
     expect(volver.getAttribute("href")).toBe("/restaurantes/demo");
   });
