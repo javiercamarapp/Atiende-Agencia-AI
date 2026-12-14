@@ -399,3 +399,20 @@ describe("mundo: espejo de la validacion del nombre del pedido (orders.ts, ronda
     expect(crear("Luz Moo").error).toBeUndefined();
   });
 });
+
+describe("espejo de la guardia de honestidad del servidor (ronda 95, C21 de la r5)", () => {
+  it("sin pedido en la conversación quita «ya quedó registrado» y, con aviso al equipo, dice la verdad", async () => {
+    const { honestidadDelServidor } = await import("../src/evals/agente-pm/real.ts");
+    const { PM_COPY } = await import("../src/whatsapp/perfil-pm.ts");
+    const texto = "Ya quedó registrado el aviso de la falla. Un compañero de la sucursal le confirmará el pedido en cuanto pueda.";
+    const conAviso = honestidadDelServidor(texto, 0, true);
+    expect(conAviso).not.toMatch(/quedó registrado/);
+    expect(conAviso).toContain(PM_COPY.pedidoSinRegistrarEscalado);
+    expect(honestidadDelServidor(texto, 0, false)).toBe("Un compañero de la sucursal le confirmará el pedido en cuanto pueda.");
+  });
+  it("con un pedido creado o sin afirmación no toca el texto", async () => {
+    const { honestidadDelServidor } = await import("../src/evals/agente-pm/real.ts");
+    expect(honestidadDelServidor("¡Listo! Su pedido ya quedó registrado.", 1, false)).toBe("¡Listo! Su pedido ya quedó registrado.");
+    expect(honestidadDelServidor("¿Pagará en efectivo o con tarjeta?", 0, false)).toBe("¿Pagará en efectivo o con tarjeta?");
+  });
+});
