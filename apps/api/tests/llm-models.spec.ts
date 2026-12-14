@@ -62,8 +62,8 @@ describe("defaults versionados de rol -> modelos", () => {
   });
 
   it("los modelos de laboratorios chinos de los defaults salen SOLO por proveedores de EE.UU. con ZDR, data_collection deny y require_parameters", () => {
-    const chinese = new Set(allRoutes.flatMap((r) => r.models.map((m) => m.model)).filter(isChinese));
-    expect([...chinese].sort()).toEqual(["deepseek/deepseek-v4.1-flash"]);
+    // Hoy ningun rol por omision usa un modelo chino; si alguno vuelve, debe cumplir lo mismo que DeepSeek Flash.
+    const chinese = new Set([...allRoutes.flatMap((r) => r.models.map((m) => m.model)).filter(isChinese), "deepseek/deepseek-v4.1-flash"]);
     for (const model of chinese) {
       const wire = buildOpenRouterProviderPrefs(routingForModel(DEFAULT_ROUTE, model, false));
       expect(wire, model).toMatchObject({ data_collection: "deny", require_parameters: true, zdr: true });
