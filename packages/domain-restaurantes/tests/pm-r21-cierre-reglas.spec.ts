@@ -139,7 +139,8 @@ describe("T7-043 (P0): nunca «quedó registrado» de un agregado sin pedido nue
   });
   it("una respuesta que no afirma nada se deja tal cual", async () => {
     const { t } = await turnoConPedidoPrevio("Con gusto lo revisamos, ¿algo más?");
-    expect(t.reply).toBe("Con gusto lo revisamos, ¿algo más?");
+    // Primer mensaje de la conversacion: el candado del saludo (ronda 95) antepone el saludo segun la hora; el resto queda tal cual.
+    expect(t.reply).toMatch(/^(?:Buenos días|Buenas tardes|Buenas noches)\. Con gusto lo revisamos, ¿algo más\?$/);
   });
 });
 
