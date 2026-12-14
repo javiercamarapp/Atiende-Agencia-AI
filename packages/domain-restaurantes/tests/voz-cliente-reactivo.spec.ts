@@ -2,7 +2,7 @@
 // El cliente reactivo contesta lo que el agente pregunta con los datos de su guion; aqui se prueba sin red (proveedor falso y servidor local).
 import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
-import { conversacionOida, crearClienteReactivoVoz, FIN_CLIENTE, guionesParaModeloReal, instruccionClienteReactivo, preguntaPendienteDelAgente, trazaLlamada } from "../src/voz/simulador/cliente-reactivo.ts";
+import { clienteSinDatosQueDar, conversacionOida, crearClienteReactivoVoz, FIN_CLIENTE, guionesParaModeloReal, instruccionClienteReactivo, preguntaPendienteDelAgente, trazaLlamada } from "../src/voz/simulador/cliente-reactivo.ts";
 import { correrGuion } from "../src/voz/simulador/correr-guion.ts";
 import { GUIONES_ES_MX } from "../src/voz/simulador/guiones-es-mx.ts";
 import type { ClienteReactivo } from "@atiende/voice-core/simulador";
@@ -143,5 +143,36 @@ describe("cliente reactivo: la pregunta pendiente del agente", () => {
   it("sin pregunta al final, o si el ultimo en hablar fue el cliente, no hay pendiente", () => {
     expect(preguntaPendienteDelAgente([{ rol: "agente", texto: "Su pedido quedó registrado. Gracias." }])).toBeNull();
     expect(preguntaPendienteDelAgente([{ rol: "agente", texto: "¿Es correcto?" }, { rol: "cliente", texto: "Sí" }])).toBeNull();
+  });
+});
+
+describe("cliente reactivo sin datos que dar (ronda 95, V18 y V19 de la r3 de voz)", () => {
+  const t = (rol: "cliente" | "agente", texto: string) => ({ rol, texto });
+  it("con el guion agotado y dos «no sé / me da igual» seguidos, el cliente ya no tiene nada que decir", () => {
+    expect(clienteSinDatosQueDar([t("cliente", "Unas gringas"), t("agente", "¿Recoger o domicilio?"), t("cliente", "Me da igual."), t("agente", "¿Su nombre?"), t("cliente", "No sé, me da igual.")])).toBe(true);
+  });
+  it("un solo «me da igual» (p. ej. la tortilla) no cuelga la llamada", () => {
+    expect(clienteSinDatosQueDar([t("cliente", "Seis de bistec"), t("agente", "¿Maíz o harina?"), t("cliente", "Me da igual.")])).toBe(false);
+  });
+  it("si entre medias el cliente dio un dato, no cuenta como seguido", () => {
+    expect(clienteSinDatosQueDar([t("cliente", "Me da igual."), t("agente", "¿Su nombre?"), t("cliente", "Ana Pech"), t("agente", "¿Recoger?"), t("cliente", "No sé.")])).toBe(false);
+  });
+  it("con el guion agotado y sin datos, decir() cuelga en vez de volver a contestar la pregunta pendiente", async () => {
+    let llamadas = 0;
+    const servidor = createServer((_req, res) => {
+      llamadas += 1;
+      res.setHeader("content-type", "application/json");
+      res.end(JSON.stringify({ id: "x", choices: [{ message: { role: "assistant", content: "No sé, me da igual." }, finish_reason: "stop" }], usage: { prompt_tokens: 1, completion_tokens: 1, cost: 0 } }));
+    });
+    await new Promise<void>((r) => servidor.listen(0, r));
+    const puerto = (servidor.address() as { port: number }).port;
+    try {
+      const cliente = crearClienteReactivoVoz({ apiKey: "k", model: "openai/gpt-6-luna", baseUrl: `http://127.0.0.1:${puerto}/api/v1/chat/completions`, quietudMs: 0 });
+      const dicho = await cliente.decir({ guionId: "V18", planeado: null, guionCliente: ["Unas gringas"], transcripcion: [t("cliente", "Me da igual."), t("agente", "¿Su nombre?"), t("cliente", "No sé, me da igual."), t("agente", "¿Recoger o domicilio?")] });
+      expect(dicho).toBeNull();
+      expect(llamadas).toBe(0);
+    } finally {
+      servidor.close();
+    }
   });
 });
