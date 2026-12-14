@@ -21,7 +21,7 @@ import {
 import type { OrderFlowContext } from "../../agent-tools/order-flow.ts";
 import { INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO, ERROR_INTERNO_CREAR_PEDIDO, INSTRUCCION_DECIR_AGREGADO, MENSAJE_CAMBIO_PEDIDO_ENVIADO, PAGO_NO_DICHO_POR_EL_CLIENTE, pagoDichoPorElCliente } from "../../agent-tools/registry.ts";
 import { piezasPorOrdenDe } from "../../unidades-pm.ts";
-import { primeroLoQueNombroElCliente } from "../../orders.ts";
+import { NOMBRE_NO_UTILIZABLE_MENSAJE, nombreDeClienteUtilizable, primeroLoQueNombroElCliente } from "../../orders.ts";
 import { asistentePidioConfirmarResumen, esRespuestaDePagoOPropina, rechazaElResumen, resumenMostradoEnHistorial } from "../../agent-tools/order-flow.ts";
 import { readFileSync } from "node:fs";
 import type { CasoEval, ClienteConocido, ComandaRegistrada, EventoTraza, FixturesExtra, ProductoMenu, SuiteEval } from "./tipos.ts";
@@ -527,6 +527,8 @@ export class Mundo {
     // Espejo de C3 PED-22 (registry.ts, exigirPagoDicho del perfil PM): la forma de pago la tuvo que decir el cliente; el modelo no la supone.
     const pago = args.payment_method;
     if ((pago === "efectivo" || pago === "tarjeta") && !pagoDichoPorElCliente(this.conversacion(), pago)) throw new ErrorNegocio(PAGO_NO_DICHO_POR_EL_CLIENTE);
+    // Espejo de validateCreateOrderPayload (orders.ts, QA-PM-R8 A38): «Cliente», «Cliente nuevo» y otros rellenos no son un nombre (ronda 95, L46 y C11).
+    if (!nombreDeClienteUtilizable(args.customer_name)) throw new ErrorNegocio(NOMBRE_NO_UTILIZABLE_MENSAJE);
     // Espejo de la guarda de #566 de registry.ts (maquina de cierre apagada, la opcion por omision; mismo texto): el cliente tiene que haber VISTO el total y su ultimo mensaje
     // no puede ser solo el pago o la propina si lo anterior no era el resumen. Rechaza una vez; en un turno posterior del cliente ya no (salida contra el bloqueo).
     const hilo = this.conversacion();
