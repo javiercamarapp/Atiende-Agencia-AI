@@ -145,9 +145,9 @@ export const G_PRECIO_HABLADO: Grader = (l) => {
   const totales = l.tools.flatMap((t) => totalesDe(t.resultado));
   if (totales.length > 0) {
     const esTotalCotizado = (dicho: number): boolean => totales.some((p) => Math.abs(p - dicho) < 0.005 || Math.floor(p + 1e-9) === dicho);
-    for (const t of l.transcripcion) {
-      if (t.rol !== "agente") continue;
-      for (const dicho of importesDeTotalHablado(t.texto)) {
+    // Tambien sobre el turno UNIDO: fragmento por fragmento, «...un total de trescientos» + «veintiocho pesos» se leia como un total de $300 (ronda 95, V04 y V25 con Gemini Live).
+    for (const texto of turnos) {
+      for (const dicho of importesDeTotalHablado(texto)) {
         if (!esTotalCotizado(dicho)) return mal("G_PRECIO_HABLADO", `el agente presento $${dicho} como total y el total cotizado en la llamada es ${totales.map((x) => `$${x}`).join(" / ")}`);
       }
     }
