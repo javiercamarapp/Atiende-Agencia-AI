@@ -20,7 +20,6 @@ import {
   LayoutGrid,
   Lock,
   Newspaper,
-  ShieldOff,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
@@ -57,8 +56,8 @@ export const NEGOCIO: readonly RutaSuperadmin[] = [
 export const PLATAFORMA: readonly RutaSuperadmin[] = [];
 
 export const CONTROL: readonly RutaSuperadmin[] = [
-  { to: "/superadmin/seguridad", label: "Seguridad (MFA)", icon: KeyRound },
-  { to: "/superadmin/auditoria-denegaciones", label: "Auditoría de denegaciones", icon: ShieldOff },
+  // Seguridad: MFA con la bitacora de acciones y la auditoria de denegaciones son pestanas de una sola pagina.
+  { to: "/superadmin/seguridad", label: "Seguridad", icon: KeyRound },
   { to: "/superadmin/privacidad", label: "Privacidad", icon: Lock },
   { to: "/superadmin/supresion", label: "Supresión de contactos", icon: BellOff },
 ];
@@ -106,6 +105,7 @@ export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/agente-whatsapp": "/superadmin/agentes?tab=whatsapp",
   // Operacion: cada pagina vieja es una pestana. Las alertas de salud enlazan a /superadmin/salud/crons y /superadmin/salud/colas.
   "/superadmin/salud": "/superadmin/operacion?tab=salud",
+  "/superadmin/auditoria-denegaciones": "/superadmin/seguridad?tab=denegaciones",
   "/superadmin/salud/crons": "/superadmin/operacion?tab=salud",
   "/superadmin/salud/colas": "/superadmin/operacion?tab=salud",
   "/superadmin/interruptores": "/superadmin/operacion?tab=interruptores",

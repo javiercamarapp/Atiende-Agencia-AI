@@ -50,14 +50,13 @@ const TerminosPage = cargaPerezosa(() => import("./pages/Terminos.tsx"), "Termin
 const NotFoundPage = cargaPerezosa(() => import("./pages/NotFound.tsx"), "NotFoundPage");
 const PrivacidadPage = cargaPerezosa(() => import("./pages/Privacidad.tsx"), "PrivacidadPage");
 const SuperAdminShell = cargaPerezosa(() => import("./superadmin/SuperAdminShell.tsx"), "SuperAdminShell");
+const SuperAdminSeguridadPestanasPage = cargaPerezosa(() => import("./superadmin/pages/SeguridadPestanas.tsx"), "SuperAdminSeguridadPestanasPage");
 const SuperAdminOperacionPage = cargaPerezosa(() => import("./superadmin/pages/OperacionPestanas.tsx"), "SuperAdminOperacionPage");
 const SuperAdminAgentesPestanasPage = cargaPerezosa(() => import("./superadmin/pages/AgentesPestanas.tsx"), "SuperAdminAgentesPestanasPage");
 const SuperAdminOrganizacionesPage = cargaPerezosa(() => import("./superadmin/pages/Organizaciones.tsx"), "SuperAdminOrganizacionesPage");
 const SuperAdminOrganizacionFichaPage = cargaPerezosa(() => import("./superadmin/pages/OrganizacionFicha.tsx"), "SuperAdminOrganizacionFichaPage");
-const SuperAdminAuthzAuditoriaPage = cargaPerezosa(() => import("./superadmin/pages/AuthzAuditoria.tsx"), "SuperAdminAuthzAuditoriaPage");
 const SuperAdminResumenPage = cargaPerezosa(() => import("./superadmin/pages/Resumen.tsx"), "SuperAdminResumenPage");
 const SuperAdminConsolaResumenPage = cargaPerezosa(() => import("./superadmin/pages/ConsolaResumen.tsx"), "SuperAdminConsolaResumenPage");
-const SuperAdminSeguridadPage = cargaPerezosa(() => import("./superadmin/pages/Seguridad.tsx"), "SuperAdminSeguridadPage");
 const SuperAdminPrivacidadPage = cargaPerezosa(() => import("./superadmin/pages/Privacidad.tsx"), "SuperAdminPrivacidadPage");
 const SuperAdminSupresionPage = cargaPerezosa(() => import("./superadmin/pages/Supresion.tsx"), "SuperAdminSupresionPage");
 const SuperAdminWhatsappMetaPage = cargaPerezosa(() => import("./superadmin/pages/WhatsappMeta.tsx"), "SuperAdminWhatsappMetaPage");
@@ -290,11 +289,6 @@ function SuperAdminOrganizacionFichaRoute() {
 }
 
 
-function SuperAdminSeguridadRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminSeguridadPage {...ctx} />;
-}
-
 function SuperAdminPrivacidadRoute() {
   const ctx = useSuperAdminCtx();
   return <SuperAdminPrivacidadPage {...ctx} />;
@@ -321,6 +315,11 @@ function SuperAdminOperacionRoute() {
   return <SuperAdminOperacionPage {...ctx} />;
 }
 
+function SuperAdminSeguridadPestanasRoute() {
+  const ctx = useSuperAdminCtx();
+  return <SuperAdminSeguridadPestanasPage {...ctx} />;
+}
+
 function SuperAdminCostosFacturacionRoute() {
   const ctx = useSuperAdminCtx();
   return <SuperAdminCostosFacturacionPage {...ctx} />;
@@ -337,11 +336,6 @@ const RestaurantesNotificacionesRoute = shellRoute(RestaurantesShell, "/restaura
 const RestaurantesPlanRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <PlanYUsoPagina apiBaseUrl={ctx.apiBaseUrl} token={ctx.token} />);
 // Seguridad de la cuenta (PL-21): pagina compartida (correo, contrasena, Google, sesiones) en el shell de cada vertical.
 const RestaurantesSeguridadRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <SeguridadCuentaPagina apiBaseUrl={ctx.apiBaseUrl} token={ctx.token} orgSlug={ctx.orgSlug} vertical="restaurantes" />);
-
-function SuperAdminAuthzAuditoriaRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminAuthzAuditoriaPage {...ctx} />;
-}
 
 /** R-37: con pantallas perezosas, React Router cambia la URL al instante pero confirma la ruta (contenido, barra superior, h1)
  * cuando baja el chunk. Este marcador invisible refleja la ruta ya confirmada, para que las pruebas E2E esperen a la pantalla
@@ -428,14 +422,13 @@ export function App() {
           <Route path="/superadmin/organizaciones" element={<SuperAdminOrganizacionesRoute />} />
           <Route path="/superadmin/organizaciones/:id" element={<SuperAdminOrganizacionFichaRoute />} />
           <Route path="/superadmin/organizaciones/:id/whatsapp" element={<SuperAdminWhatsappMetaRoute />} />
-          <Route path="/superadmin/seguridad" element={<SuperAdminSeguridadRoute />} />
           <Route path="/superadmin/privacidad" element={<SuperAdminPrivacidadRoute />} />
           <Route path="/superadmin/supresion" element={<SuperAdminSupresionRoute />} />
           <Route path="/superadmin/costos-facturacion" element={<SuperAdminCostosFacturacionRoute />} />
           <Route path="/superadmin/agentes" element={<SuperAdminAgentesPestanasRoute />} />
           <Route path="/superadmin/operacion" element={<SuperAdminOperacionRoute />} />
+          <Route path="/superadmin/seguridad" element={<SuperAdminSeguridadPestanasRoute />} />
           <Route path="/superadmin/notificaciones" element={<SuperAdminNotificacionesRoute />} />
-          <Route path="/superadmin/auditoria-denegaciones" element={<SuperAdminAuthzAuditoriaRoute />} />
         </Route>
         {/* Rutas que cambiaron de lugar (SA-L-01): la vieja redirige a la nueva, sin 404. */}
         {Object.entries(REDIRECCIONES_SUPERADMIN).map(([desde, hacia]) => (

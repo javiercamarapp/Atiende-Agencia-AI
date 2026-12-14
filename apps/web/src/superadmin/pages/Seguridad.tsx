@@ -57,7 +57,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
 
 const fechaHora = (ms: number) => new Date(ms).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" });
 
-export function SuperAdminSeguridadPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
+export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
   const [estado, setEstado] = useState<MfaEstado | null>(null);
   const [eventos, setEventos] = useState<readonly EventoSeguridad[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -151,12 +151,14 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token }: { readonly apiBas
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
       <div>
-        <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
-          <ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
-          Seguridad (MFA)
-        </h1>
-        <p className="text-sm text-muted-foreground mt-1">
-          Autenticador TOTP para el superadmin. Las acciones sensibles (impersonar, romper cristal, cambiar topes, interruptores, gestionar organizaciones) piden tu código.
+        {!incrustada && (
+          <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
+            Seguridad (MFA)
+          </h1>
+        )}
+        <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>
+          Autenticador TOTP para el superadmin. Las acciones sensibles (entrar como una cuenta, cambiar topes, interruptores, gestionar organizaciones) piden tu código.
         </p>
       </div>
 

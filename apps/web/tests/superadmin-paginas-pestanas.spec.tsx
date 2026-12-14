@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { SuperAdminAgentesPestanasPage } from "../src/superadmin/pages/AgentesPestanas.tsx";
 import { SuperAdminOperacionPage } from "../src/superadmin/pages/OperacionPestanas.tsx";
+import { SuperAdminSeguridadPestanasPage } from "../src/superadmin/pages/SeguridadPestanas.tsx";
 import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -46,6 +47,15 @@ const CASOS: readonly Caso[] = [
       ["integraciones", "Integraciones"],
     ],
     pagina: () => <SuperAdminOperacionPage {...props} />,
+  },
+  {
+    ruta: "/superadmin/seguridad",
+    titulo: "Seguridad",
+    pestanas: [
+      ["mfa", "MFA y bitácora de acciones"],
+      ["denegaciones", "Accesos denegados"],
+    ],
+    pagina: () => <SuperAdminSeguridadPestanasPage {...props} />,
   },
 ];
 
