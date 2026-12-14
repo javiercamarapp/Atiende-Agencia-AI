@@ -48,9 +48,9 @@ export function VerticalLoginLegado({ apiBaseUrl, vertical, nombre, descripcion,
   const en = locale === "en";
   const escritorio = useEscritorio();
   const tr = (es: string, english: string) => en ? english : es;
-  const englishNames: Record<string, string> = { restaurantes: "restaurants", hoteles: "hotels", rentas: "vacation rentals", despachos: "accounting firms", licitaciones: "tenders", citas: "appointments" };
+  const englishNames: Record<string, string> = { restaurantes: "restaurants" };
   const englishDescriptions: Record<string, string> = {
-    restaurantes: "Your restaurant’s operations, in one place.", hoteles: "Your hotel’s reservations, guests and daily operations.", rentas: "Your properties, stays and teams, connected.", despachos: "Your clients, documents and accounting workflows.", licitaciones: "Your opportunities, requirements and deadlines.", citas: "Your availability, bookings and customer follow-up.",
+    restaurantes: "Your restaurant’s operations, in one place.",
   };
   function changeLocale(next: "es" | "en") {
     const params = new URLSearchParams(searchParams);
@@ -123,11 +123,6 @@ export function VerticalLoginLegado({ apiBaseUrl, vertical, nombre, descripcion,
   const story = LOGIN_STORIES[vertical];
   const englishStories: Record<string, { title: string; description: string }> = {
     restaurantes: { title: "Every order. Your whole operation.", description: "Conversations, orders and customers in one place. Your team has the context to carry every service through to completion." },
-    hoteles: { title: "A coordinated stay, from start to finish.", description: "Reservations, reception and service connected. Every request reaches the right team, with each guest’s history at hand." },
-    rentas: { title: "Your properties. One connected operation.", description: "Calendars, guests and maintenance share the same context. Follow every stay with visibility across your portfolio." },
-    despachos: { title: "Fewer loose ends. More clarity for your firm.", description: "Documents, reconciliations and closing in one workflow. Your team reviews exceptions and stays in control of every client." },
-    licitaciones: { title: "From opportunity to the next step.", description: "Requirements, documents and dates with clear owners. Follow every tender with the information your team needs to decide." },
-    citas: { title: "Your schedule, organized. Your customers, cared for.", description: "Availability, appointments and follow-up connected. Coordinate your team and keep the context of every visit." },
   };
   const displayStory = en ? englishStories[vertical] ?? story : story;
 

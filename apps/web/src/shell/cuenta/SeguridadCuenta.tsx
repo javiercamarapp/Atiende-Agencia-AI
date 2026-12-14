@@ -1,4 +1,4 @@
-// Tarjetas de "Seguridad de la cuenta" compartidas por las 6 verticales (PL-21; nacieron en licitaciones, L-02):
+// Tarjetas de "Seguridad de la cuenta":
 // correo, contrasena, Google y sesiones activas. El servidor es SIEMPRE la autoridad (tokens de un solo uso,
 // expiracion, revocacion de refresh tokens, contrasena actual para desvincular Google); esto solo conduce el
 // flujo y, con la base sin migrar (`available: false`), lo dice honestamente en vez de fingir que funciona.

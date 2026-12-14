@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// Inicio de sesion identico al de Rovaq AI en las 6 verticales (paleta de Atiende), por omision y sin bandera. Monta la
+// Inicio de sesion identico al de Rovaq AI en restaurantes (paleta de Atiende), por omision y sin bandera. Monta la
 // PAGINA real de cada vertical y comprueba el orden de Rovaq, los metodos que Atiende ya tenia (Google, enlace por
 // correo, ¿Olvidaste tu contraseña?), el copy por vertical en ES/EN, la espera de 60 s para reenviar y el tema claro.
 import type { ReactElement } from "react";
@@ -22,11 +22,6 @@ vi.mock("../src/components/LoginArtwork.tsx", async (importOriginal) => {
 });
 vi.mock("../src/verticals/restaurantes/lib/login-telefono-client.ts", () => ({ consultarDisponibilidadLoginCelular: async () => false }));
 
-const { CitasLoginPage } = await import("../src/verticals/citas/pages/Login.tsx");
-const { DespachosLoginPage } = await import("../src/verticals/despachos/pages/Login.tsx");
-const { HotelesLoginPage } = await import("../src/verticals/hoteles/pages/Login.tsx");
-const { LicitacionesLoginPage } = await import("../src/verticals/licitaciones/pages/Login.tsx");
-const { RentasLoginPage } = await import("../src/verticals/rentas/pages/Login.tsx");
 const { RestaurantesLoginPage } = await import("../src/verticals/restaurantes/pages/Login.tsx");
 const { COPIA_LOGIN_DS3 } = await import("../src/components/login-ds3-copia.ts");
 const { ESPERA_REENVIO_S } = await import("../src/components/VerticalLoginDs3.tsx");
@@ -36,11 +31,6 @@ const API = "https://api.test";
 const noop = () => undefined;
 const PAGINAS: ReadonlyArray<readonly [string, () => ReactElement]> = [
   ["restaurantes", () => <RestaurantesLoginPage apiBaseUrl={API} onLoggedIn={noop} />],
-  ["hoteles", () => <HotelesLoginPage apiBaseUrl={API} onLoggedIn={noop} />],
-  ["rentas", () => <RentasLoginPage apiBaseUrl={API} onLoggedIn={noop} />],
-  ["despachos", () => <DespachosLoginPage apiBaseUrl={API} onLoggedIn={noop} />],
-  ["licitaciones", () => <LicitacionesLoginPage apiBaseUrl={API} onLoggedIn={noop} />],
-  ["citas", () => <CitasLoginPage apiBaseUrl={API} onLoggedIn={noop} />],
 ];
 
 let rendered: RenderedComponent | undefined;
@@ -156,22 +146,22 @@ describe("login · pantalla por omision e interruptor de emergencia", () => {
   });
 
   it("el build de pruebas (sin VITE_DISENO_LEGADO) pinta la pantalla de Rovaq en la pagina real", async () => {
-    const c = await montar(PAGINAS[5]![1], "/citas/login");
+    const c = await montar(PAGINAS[0]![1], "/restaurantes/login");
     expect(c.querySelector("main.login-ds3")).not.toBeNull();
     expect(c.querySelector(".login-editorial")).toBeNull();
   });
 });
 
 describe("login ds3 · comportamiento", () => {
-  const citas = PAGINAS.find(([v]) => v === "citas")![1];
+  const restaurantes = PAGINAS[0]![1];
 
   it("enlace por correo: aviso en la ranura role=status y espera de 60 s antes de reenviar («Reintentar en N s»)", async () => {
     vi.useFakeTimers();
     iniciarMagicLink.mockResolvedValue({ ok: true });
-    const c = await montar(citas, "/citas/login");
+    const c = await montar(restaurantes, "/restaurantes/login");
     changeValue(correo(c), " dueno@negocio.com ");
     await submitForm(c.querySelector("form")!);
-    expect(iniciarMagicLink).toHaveBeenCalledWith(API, "dueno@negocio.com", "citas");
+    expect(iniciarMagicLink).toHaveBeenCalledWith(API, "dueno@negocio.com", "restaurantes");
     const estado = c.querySelector(".ld3-estado")!;
     expect(estado.getAttribute("data-estado")).toBe("enviado");
     expect(c.querySelectorAll('[role="status"]')).toHaveLength(1);
@@ -196,7 +186,7 @@ describe("login ds3 · comportamiento", () => {
   });
 
   it("correo invalido: error accesible en la misma ranura, sin llamar a la API ni iniciar la espera", async () => {
-    const c = await montar(citas, "/citas/login");
+    const c = await montar(restaurantes, "/restaurantes/login");
     changeValue(correo(c), "no-es-correo");
     await submitForm(c.querySelector("form")!);
     expect(iniciarMagicLink).not.toHaveBeenCalled();
@@ -209,7 +199,7 @@ describe("login ds3 · comportamiento", () => {
 
   it("Google sin configurar: boton deshabilitado y el aviso ocupa el lugar de la «o» (como Rovaq), ligado por aria-describedby", async () => {
     verificarGoogle.mockResolvedValue(false);
-    const c = await montar(citas, "/citas/login");
+    const c = await montar(restaurantes, "/restaurantes/login");
     const google = boton(c, /Continuar con Google/);
     expect(google.disabled).toBe(true);
     const aviso = c.querySelector(".ld3-separador p")!;
@@ -222,16 +212,16 @@ describe("login ds3 · comportamiento", () => {
     const original = window.location;
     Object.defineProperty(window, "location", { configurable: true, value: { ...original, set href(v: string) { asignar(v); } } });
     try {
-      const c = await montar(citas, "/citas/login");
+      const c = await montar(restaurantes, "/restaurantes/login");
       click(boton(c, /Continuar con Google/));
-      expect(asignar).toHaveBeenCalledWith(`${API}/auth/google/iniciar?vertical=citas`);
+      expect(asignar).toHaveBeenCalledWith(`${API}/auth/google/iniciar?vertical=restaurantes`);
     } finally {
       Object.defineProperty(window, "location", { configurable: true, value: original });
     }
   });
 
   it("un error que llega por la URL se muestra como alerta bajo el filete", async () => {
-    const c = await montar(citas, "/citas/login?google_error=access_denied");
+    const c = await montar(restaurantes, "/restaurantes/login?google_error=access_denied");
     const alerta = c.querySelector(".ld3-mensaje[role=alert]")!;
     expect(alerta).not.toBeNull();
     expect(alerta.textContent!.length).toBeGreaterThan(0);
@@ -240,18 +230,15 @@ describe("login ds3 · comportamiento", () => {
   it("siempre en tema claro: quita `dark` mientras vive y lo repone al salir", async () => {
     window.localStorage.setItem("atiende-tema", "oscuro");
     document.documentElement.classList.add("dark");
-    await montar(citas, "/citas/login");
+    await montar(restaurantes, "/restaurantes/login");
     expect(document.documentElement.classList.contains("dark")).toBe(false);
     rendered!.unmount();
     rendered = undefined;
     expect(document.documentElement.classList.contains("dark")).toBe(true);
   });
 
-  it("restaurantes: el pie propio de la vertical se conserva; rentas: el alta autoservicio sigue enlazada", async () => {
+  it("restaurantes: el pie propio de la vertical se conserva", async () => {
     const r = await montar(PAGINAS[0]![1], "/restaurantes/login");
     expect(r.querySelector(".ld3-invitacion")!.textContent).toContain("Pídele a tu restaurante que te dé de alta.");
-    rendered!.unmount();
-    const rentas = await montar(PAGINAS[2]![1], "/rentas/login");
-    expect(rentas.querySelector('.ld3-invitacion a[href="/rentas/registro"]')).not.toBeNull();
   });
 });

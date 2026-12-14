@@ -11,16 +11,11 @@
 // `/<vertical>/<slug>`).
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeftRight, BedDouble, Calculator, CalendarCheck, Gavel, Home, UtensilsCrossed } from "lucide-react";
+import { ArrowLeftRight, UtensilsCrossed } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Button, Card, CardContent, CardHeader, CardTitle, PageContainer, useTituloBarra } from "@atiende/ui";
 import type { LoginSession } from "../../lib/auth-client.ts";
 import { persistSession } from "../../lib/auth-client.ts";
-import { persistHotelesSession } from "../../verticals/hoteles/lib/auth-client.ts";
-import { persistCitasSession } from "../../verticals/citas/lib/auth-client.ts";
-import { persistLicitacionesSession } from "../../verticals/licitaciones/lib/auth-client.ts";
-import { persistDespachosSession } from "../../verticals/despachos/lib/auth-client.ts";
-import { persistRentasSession } from "../../verticals/rentas/lib/auth-client.ts";
 
 interface VerticalEntry {
   readonly slug: string;
@@ -34,11 +29,6 @@ interface VerticalEntry {
 // para que un superadmin reconozca de inmediato cada tarjeta.
 const VERTICALES: readonly VerticalEntry[] = [
   { slug: "restaurantes", nombre: "Restaurantes", descripcion: "Tus meseros y tu agente de IA, tomando el mismo pedido.", icon: UtensilsCrossed },
-  { slug: "hoteles", nombre: "Hoteles", descripcion: "Reservas y operación de tu hotel boutique, por WhatsApp.", icon: BedDouble },
-  { slug: "rentas", nombre: "Rentas vacacionales", descripcion: "Calendarios multi-unidad, sincronía con Booking, Airbnb y Vrbo.", icon: Home },
-  { slug: "licitaciones", nombre: "Licitaciones", descripcion: "Convocatorias públicas rastreadas, evaluadas y respondidas a tiempo.", icon: Gavel },
-  { slug: "despachos", nombre: "Despachos", descripcion: "CFDI, nómina, conciliación y cierres mensuales para tu despacho contable.", icon: Calculator },
-  { slug: "citas", nombre: "Citas", descripcion: "Reservas y turnos sincronizados con Google Calendar, por WhatsApp.", icon: CalendarCheck },
 ];
 
 // Mismo mapa que `shell/GoogleCallback.tsx::POR_VERTICAL`, pero solo la mitad de
@@ -47,11 +37,6 @@ const VERTICALES: readonly VerticalEntry[] = [
 // "decide" que ese puente sí necesita.
 const PERSISTIR_POR_VERTICAL: Record<string, (storage: Storage, session: LoginSession) => void> = {
   restaurantes: persistSession,
-  hoteles: persistHotelesSession,
-  citas: persistCitasSession,
-  licitaciones: persistLicitacionesSession,
-  despachos: persistDespachosSession,
-  rentas: persistRentasSession,
 };
 
 export function SuperAdminPanelesPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {

@@ -30,7 +30,7 @@ async function renderEn(ruta: string): Promise<RenderedComponent> {
 }
 
 describe("App — ruta 404", () => {
-  it.each(["/configuracion", "/no-existe", "/hoteles/demo/ruta-que-no-existe"])("%s muestra la pantalla 404 con enlace real de vuelta", async (ruta) => {
+  it.each(["/configuracion", "/no-existe"])("%s muestra la pantalla 404 con enlace real de vuelta", async (ruta) => {
     rendered = await renderEn(ruta);
     const h1 = rendered.container.querySelector("h1");
     expect(h1?.textContent).toBe("No encontramos esta página");

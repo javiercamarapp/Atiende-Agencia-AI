@@ -1,19 +1,9 @@
-// CHAT-06: cada chip y pregunta de tarjeta del Copiloto de las SEIS verticales tiene una consulta DIRECTA que (a) apunta a una
+// CHAT-06: cada chip y pregunta de tarjeta del Copiloto de restaurantes tiene una consulta DIRECTA que (a) apunta a una
 // herramienta que EXISTE en el catalogo real de su vertical y (b) tiene argumentos que el esquema real de esa herramienta ACEPTA.
 // Si un catalogo renombra una herramienta o cambia sus parametros, este test falla en vez de dejar un chip roto en silencio.
 import { describe, expect, it } from "vitest";
 import { parseArgs, type DataChatCatalog } from "@atiende/agent-core/data-chat";
-import { buildCitasDataChatCatalog } from "@atiende/domain-citas";
-import { buildDespachosDataChatCatalog } from "@atiende/domain-despachos";
-import { buildHotelesDataChatCatalog } from "@atiende/domain-hoteles";
-import { buildLicitacionesDataChatCatalog } from "@atiende/domain-licitaciones";
-import { buildRentasDataChatCatalog } from "@atiende/domain-rentas";
 import { buildRestaurantesDataChatCatalog } from "@atiende/domain-restaurantes";
-import { COPILOTO_CITAS } from "../src/lib/copiloto/config/citas.ts";
-import { COPILOTO_DESPACHOS } from "../src/lib/copiloto/config/despachos.ts";
-import { COPILOTO_HOTELES } from "../src/lib/copiloto/config/hoteles.ts";
-import { COPILOTO_LICITACIONES } from "../src/lib/copiloto/config/licitaciones.ts";
-import { COPILOTO_RENTAS } from "../src/lib/copiloto/config/rentas.ts";
 import { COPILOTO_RESTAURANTES, COPILOTO_RESTAURANTES_SIN_CFO } from "../src/lib/copiloto/config/restaurantes.ts";
 import type { CopilotoConfigVertical } from "../src/lib/copiloto/config/tipos.ts";
 
@@ -21,11 +11,6 @@ const stub = {} as never;
 const CASOS: readonly [string, CopilotoConfigVertical, DataChatCatalog][] = [
   ["restaurantes", COPILOTO_RESTAURANTES, buildRestaurantesDataChatCatalog(stub, { verticalRole: "owner" })],
   ["restaurantes (sin cfo.ver)", COPILOTO_RESTAURANTES_SIN_CFO, buildRestaurantesDataChatCatalog(stub, { verticalRole: "staff" })],
-  ["hoteles", COPILOTO_HOTELES, buildHotelesDataChatCatalog(stub)],
-  ["rentas", COPILOTO_RENTAS, buildRentasDataChatCatalog(stub)],
-  ["citas", COPILOTO_CITAS, buildCitasDataChatCatalog(stub)],
-  ["despachos", COPILOTO_DESPACHOS, buildDespachosDataChatCatalog(stub)],
-  ["licitaciones", COPILOTO_LICITACIONES, buildLicitacionesDataChatCatalog(stub)],
 ];
 
 describe.each(CASOS)("chips directos de %s", (_vertical, config, catalog) => {

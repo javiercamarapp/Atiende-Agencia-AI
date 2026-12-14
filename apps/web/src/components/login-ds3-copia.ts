@@ -30,41 +30,6 @@ export const COPIA_LOGIN_DS3: Readonly<Record<string, CopiaLoginDs3>> = {
     nombreEn: "restaurants",
     introEn: "Your restaurant’s operations, in one place.",
   },
-  hoteles: {
-    kicker: { es: "Atiende · Hoteles", en: "Atiende · Hotels" },
-    titulo: { es: historia("hoteles").title, en: "A coordinated stay, from start to finish." },
-    descripcion: { es: historia("hoteles").description, en: "Reservations, reception and service connected. Every request reaches the right team, with each guest’s history at hand." },
-    nombreEn: "hotels",
-    introEn: "Your hotel’s reservations, guests and daily operations.",
-  },
-  rentas: {
-    kicker: { es: "Atiende · Rentas", en: "Atiende · Vacation rentals" },
-    titulo: { es: historia("rentas").title, en: "Your properties. One connected operation." },
-    descripcion: { es: historia("rentas").description, en: "Calendars, guests and maintenance share the same context. Follow every stay with visibility across your portfolio." },
-    nombreEn: "vacation rentals",
-    introEn: "Your properties, stays and teams, connected.",
-  },
-  despachos: {
-    kicker: { es: "Atiende · Despachos", en: "Atiende · Accounting firms" },
-    titulo: { es: historia("despachos").title, en: "Fewer loose ends. More clarity for your firm." },
-    descripcion: { es: historia("despachos").description, en: "Documents, reconciliations and closing in one workflow. Your team reviews exceptions and stays in control of every client." },
-    nombreEn: "accounting firms",
-    introEn: "Your clients, documents and accounting workflows.",
-  },
-  licitaciones: {
-    kicker: { es: "Atiende · Licitaciones", en: "Atiende · Tenders" },
-    titulo: { es: historia("licitaciones").title, en: "From opportunity to the next step." },
-    descripcion: { es: historia("licitaciones").description, en: "Requirements, documents and dates with clear owners. Follow every tender with the information your team needs to decide." },
-    nombreEn: "tenders",
-    introEn: "Your opportunities, requirements and deadlines.",
-  },
-  citas: {
-    kicker: { es: "Atiende · Citas", en: "Atiende · Appointments" },
-    titulo: { es: historia("citas").title, en: "Your schedule, organized. Your customers, cared for." },
-    descripcion: { es: historia("citas").description, en: "Availability, appointments and follow-up connected. Coordinate your team and keep the context of every visit." },
-    nombreEn: "appointments",
-    introEn: "Your availability, bookings and customer follow-up.",
-  },
 };
 
 /** Copy de la vertical; una vertical sin entrada (nueva) usa lo que la pagina le pasa en props, igual en los dos idiomas. */

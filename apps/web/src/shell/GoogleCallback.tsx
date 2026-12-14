@@ -2,12 +2,8 @@
 // (`apps/api/src/routes/auth-google.ts`) redirige aquí (`/${vertical}/auth/google/
 // callback?code=...`) tras un login exitoso. Mismo puente para magic-link
 // (`apps/api/src/routes/auth-magic-link.ts::GET /auth/magic-link/verify` redirige
-// exactamente aquí también, ver su propio comentario de cabecera). Compartida por
-// las 6 verticales (una sola implementación, en vez de duplicar este mismo puente en
-// cada Login.tsx) porque la única diferencia real entre verticales es QUÉ función
-// persist/decide-landing-path usar — ver el switch de abajo, que importa las 6 sin
-// ningún efecto secundario en el import en sí (funciones puras, mismo criterio que
-// ya documenta `hoteles/lib/auth-client.ts`).
+// exactamente aquí también, ver su propio comentario de cabecera). La ruta conserva
+// el segmento `:vertical`; solo `restaurantes` tiene sesión que persistir.
 //
 // Hallazgo de auditoría (P2, "tokens de sesión completos en query params de URL --
 // riesgo de filtración vía Referer/historial/logs") — ver el comentario de cabecera
@@ -22,20 +18,10 @@ import { EstadoCargando, EstadoError } from "@atiende/ui";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
 import type { LoginSession } from "../lib/auth-client.ts";
 import { decideLandingPath, persistSession } from "../lib/auth-client.ts";
-import { decideHotelesLandingPath, persistHotelesSession } from "../verticals/hoteles/lib/auth-client.ts";
-import { decideCitasLandingPath, persistCitasSession } from "../verticals/citas/lib/auth-client.ts";
-import { decideLicitacionesLandingPath, persistLicitacionesSession } from "../verticals/licitaciones/lib/auth-client.ts";
-import { decideDespachosLandingPath, persistDespachosSession } from "../verticals/despachos/lib/auth-client.ts";
-import { decideRentasLandingPath, persistRentasSession } from "../verticals/rentas/lib/auth-client.ts";
 import { persistSuperadminSession } from "../superadmin/lib/auth-client.ts";
 
 const POR_VERTICAL: Record<string, { decide: (s: LoginSession) => string; persist: (storage: Storage, s: LoginSession) => void }> = {
   restaurantes: { decide: decideLandingPath, persist: persistSession },
-  hoteles: { decide: decideHotelesLandingPath, persist: persistHotelesSession },
-  citas: { decide: decideCitasLandingPath, persist: persistCitasSession },
-  licitaciones: { decide: decideLicitacionesLandingPath, persist: persistLicitacionesSession },
-  despachos: { decide: decideDespachosLandingPath, persist: persistDespachosSession },
-  rentas: { decide: decideRentasLandingPath, persist: persistRentasSession },
 };
 
 export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string }) {
