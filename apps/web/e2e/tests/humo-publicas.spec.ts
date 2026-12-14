@@ -1,4 +1,4 @@
-// Humo de paginas publicas (sin sesion): selector de vertical, login de las 6 verticales, legales y 404.
+// Humo de paginas publicas (sin sesion): selector de vertical, login de restaurantes, legales y 404.
 import { ClienteMock } from "../mock-api/cliente.ts";
 import { orgDe, VERTICALES } from "../mock-api/personas.ts";
 import { CONTRASENA_ACTUAL, TOKEN_RESTABLECER, TOKEN_VERIFICAR } from "../mock-api/fixtures/cuenta.ts";
@@ -8,7 +8,7 @@ import { esperarAnimaciones } from "../helpers/esperas.ts";
 import { expect, test, URL_API } from "../helpers/fixtures.ts";
 
 test.describe("publicas @humo", () => {
-  test("selector de vertical: ofrece las 6 verticales y enlaza a su login", async ({ page, vigilante }) => {
+  test("selector de vertical: enlaza al login de restaurantes y al alta", async ({ page, vigilante }) => {
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "¿A qué negocio quieres entrar?" })).toBeVisible();
     for (const v of VERTICALES) {
@@ -39,7 +39,7 @@ test.describe("publicas @humo", () => {
 
   test("magic link: correo invalido se rechaza en el cliente; uno valido muestra el aviso y hace un POST", async ({ page, vigilante }) => {
     const correo = `prueba.${Date.now().toString(36)}@example.test`;
-    await page.goto("/citas/login");
+    await page.goto("/restaurantes/login");
     const campo = page.getByRole("textbox", { name: /correo/i });
     await campo.fill("no-es-un-correo");
     await page.getByRole("button", { name: "Continuar con correo" }).click();
@@ -67,9 +67,9 @@ test.describe("publicas @humo", () => {
     vigilante.verificar();
   });
 
-  // --- PL-21: cuenta de staff en las 6 verticales (API simulada de e2e/mock-api/fixtures/cuenta.ts) ----------------
+  // --- PL-21: cuenta de staff de restaurantes (API simulada de e2e/mock-api/fixtures/cuenta.ts) ----------------------
 
-  // Decision del dueno (6-nov): el login es como el de Rovaq, SOLO enlace por correo y Google, sin contrasena. Quien tiene
+  // El login es como el de Rovaq: SOLO enlace por correo y Google, sin contrasena. Quien tiene
   // contrasena entra con el enlace a su mismo correo; el restablecer sigue vivo para los enlaces que ya salieron por correo.
   for (const v of VERTICALES) {
     test(`login de ${v}: sin contrasena; el enlace por correo pide POST /auth/magic-link/iniciar con la vertical`, async ({ page, vigilante }) => {
@@ -105,7 +105,7 @@ test.describe("publicas @humo", () => {
   }
 
   test("restablecer contrasena: contrasenas distintas no llegan al servidor; un enlace vencido muestra el error del servidor", async ({ page, vigilante }) => {
-    await page.goto("/citas/restablecer-contrasena?token=token-vencido");
+    await page.goto("/restaurantes/restablecer-contrasena?token=token-vencido");
     await page.getByLabel(/Contraseña nueva/).fill("nueva-clave-e2e-456");
     await page.getByLabel(/Repite la contraseña nueva/).fill("otra-cosa-e2e-789");
     await page.getByRole("button", { name: "Guardar contraseña" }).click();
@@ -113,7 +113,7 @@ test.describe("publicas @humo", () => {
     await page.getByLabel(/Repite la contraseña nueva/).fill("nueva-clave-e2e-456");
     await page.getByRole("button", { name: "Guardar contraseña" }).click();
     await expect(page.getByText("ya se usó o expiró")).toBeVisible();
-    await page.goto("/citas/restablecer-contrasena");
+    await page.goto("/restaurantes/restablecer-contrasena");
     await expect(page.getByRole("heading", { level: 1, name: "Enlace incompleto" })).toBeVisible();
     await expect(page.getByLabel(/Contraseña nueva/)).toHaveCount(0);
     vigilante.verificar();
@@ -129,20 +129,20 @@ test.describe("publicas @humo", () => {
   }
 
   test("verificar correo: un enlace invalido muestra el error del servidor", async ({ page, vigilante }) => {
-    await page.goto("/hoteles/verificar-correo?token=token-invalido");
+    await page.goto("/restaurantes/verificar-correo?token=token-invalido");
     await expect(page.getByText("ya se usó o expiró")).toBeVisible();
     await expect(page.getByText("Tu correo quedó verificado.")).toHaveCount(0);
     vigilante.verificar();
   });
 
-  test("seguridad de la cuenta (citas): sesiones activas, cerrar una pide confirmacion y Cancelar no escribe", async ({ page, mock, iniciarSesion, vigilante }) => {
-    await iniciarSesion("citas");
-    await page.goto(`/citas/${orgDe("citas").slug}/seguridad`);
+  test("seguridad de la cuenta (restaurantes): sesiones activas, cerrar una pide confirmacion y Cancelar no escribe", async ({ page, mock, iniciarSesion, vigilante }) => {
+    await iniciarSesion("restaurantes");
+    await page.goto(`/restaurantes/${orgDe("restaurantes").slug}/seguridad`);
     await expect(page.getByRole("heading", { level: 1, name: "Seguridad de la cuenta" })).toBeVisible();
     await expect(page.getByText("Chrome en macOS")).toBeVisible();
     await expect(page.getByText("Este dispositivo")).toBeVisible();
     await expect(page.getByText("Safari en iOS")).toBeVisible();
-    // Verificacion en dos pasos solo existe en licitaciones: aqui no se finge.
+    // La verificacion en dos pasos no existe en esta pantalla: no se finge.
     await expect(page.getByText("Verificación en dos pasos")).toHaveCount(0);
     await afirmarSinScrollHorizontal(page);
 
@@ -160,9 +160,9 @@ test.describe("publicas @humo", () => {
     vigilante.verificar();
   });
 
-  test("seguridad de la cuenta (citas): cambiar la contrasena con la actual incorrecta muestra el error real; con la correcta confirma", async ({ page, iniciarSesion, vigilante }) => {
-    await iniciarSesion("citas");
-    await page.goto(`/citas/${orgDe("citas").slug}/seguridad`);
+  test("seguridad de la cuenta (restaurantes): cambiar la contrasena con la actual incorrecta muestra el error real; con la correcta confirma", async ({ page, iniciarSesion, vigilante }) => {
+    await iniciarSesion("restaurantes");
+    await page.goto(`/restaurantes/${orgDe("restaurantes").slug}/seguridad`);
     await page.getByLabel("Contraseña actual").fill("equivocada-e2e");
     await page.getByLabel(/Contraseña nueva \(mínimo/).fill("nueva-clave-e2e-456");
     await page.getByLabel("Repite la contraseña nueva").fill("nueva-clave-e2e-456");
@@ -174,20 +174,18 @@ test.describe("publicas @humo", () => {
     vigilante.verificar();
   });
 
-  for (const v of ["restaurantes", "hoteles", "rentas", "despachos", "citas"] as const) {
-    test(`el menu del shell de ${v} lleva a Seguridad de la cuenta`, async ({ page, iniciarSesion, vigilante }, info) => {
-      test.skip(info.project.name.startsWith("movil"), "En movil el destino vive en la hoja Más (lo cubre shells-categorias); este recorrido usa el pie del Sidebar de escritorio");
-      await iniciarSesion(v, v === "rentas" ? "admin" : "owner");
-      await page.getByRole("complementary").getByRole("link", { name: "Seguridad de la cuenta" }).click();
-      await expect(page).toHaveURL(new RegExp(`/${v}/${orgDe(v).slug}/seguridad$`));
-      await expect(page.getByRole("heading", { level: 1, name: "Seguridad de la cuenta" })).toBeVisible();
-      vigilante.verificar();
-    });
-  }
+  test("el menu del shell de restaurantes lleva a Seguridad de la cuenta", async ({ page, iniciarSesion, vigilante }, info) => {
+    test.skip(info.project.name.startsWith("movil"), "En movil el destino vive en la hoja Más (lo cubre shells-categorias); este recorrido usa el pie del Sidebar de escritorio");
+    await iniciarSesion("restaurantes", "owner");
+    await page.getByRole("complementary").getByRole("link", { name: "Seguridad de la cuenta" }).click();
+    await expect(page).toHaveURL(new RegExp(`/restaurantes/${orgDe("restaurantes").slug}/seguridad$`));
+    await expect(page.getByRole("heading", { level: 1, name: "Seguridad de la cuenta" })).toBeVisible();
+    vigilante.verificar();
+  });
 
   test("capturas: login y 404 en claro, oscuro y movil (adjuntas) @oscuro", async ({ page, vigilante }, info) => {
-    await page.goto("/citas/login");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("atiende citas");
+    await page.goto("/restaurantes/login");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("atiende restaurantes");
     await afirmarSinScrollHorizontal(page);
     await esperarAnimaciones(page); // la entrada escalonada termina (login-entra)
     await info.attach(`login-${info.project.name}.png`, { body: await page.screenshot({ fullPage: true }), contentType: "image/png" });

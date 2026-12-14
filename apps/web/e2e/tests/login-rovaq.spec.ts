@@ -1,4 +1,4 @@
-// Login de las 6 verticales = el de Rovaq AI (decision del dueno, 6-nov), por omision y sin bandera. Corre en los 4 proyectos
+// Login de restaurantes = el de Rovaq AI, por omision y sin bandera. Corre en los 4 proyectos
 // (escritorio/movil, claro/oscuro: @oscuro) contra la API simulada. Comprueba lo que jsdom no ve: en escritorio, dos columnas
 // iguales con el panel oscuro a la IZQUIERDA (radio 24, a 12 px del borde) y la esfera de particulas en un canvas real; en
 // movil, una columna sin canvas; Fraunces/Instrument Sans/IBM Plex Mono; campo de 44 con radio 12; pildoras de 48 con el
@@ -79,8 +79,8 @@ for (const v of VERTICALES) {
 }
 
 test("login en ingles: copy del formulario y del panel", async ({ page }) => {
-  await abrir(page, "/hoteles/login?lang=en");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome to atiende hotels");
+  await abrir(page, "/restaurantes/login?lang=en");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Welcome to atiende restaurants");
   await expect(page.getByRole("button", { name: "Continue with email" })).toBeVisible();
   await expect(page.locator("main")).toHaveAttribute("lang", "en");
 });
