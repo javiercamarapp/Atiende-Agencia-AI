@@ -102,6 +102,10 @@ describe("ds3/navegacion-superior.css: medidas de la referencia (Skipper)", () =
     expect(valor(".ds3-nav-pildora", "overflow-x")).toBe("auto");
     expect(valor(".ds3-nav-pildora", "min-width")).toBe("0");
     expect(valor(".ds3-grupo-btn", "flex")).toBe("none");
+    // Las vistas previas montadas en el marco cubren la ventana por encima de la barra y el riel.
+    const previa = '.ds3-shell[data-disposicion="superior"] .ds3-shell-marco > [role="dialog"][aria-modal="true"]';
+    expect(valor(previa, "position", "(min-width: 768px)")).toBe("fixed");
+    expect(valor(previa, "z-index", "(min-width: 768px)")).toBe("50");
     expect(valor(".ds3-grupo-btn", "height")).toBe("34px");
     expect(valor(".ds3-grupo-btn", "border-radius")).toBe("999px");
     expect(valor(".ds3-grupo-menu.ds3-grupo-menu", "min-width")).toBe("248px");
