@@ -109,11 +109,23 @@ const comandasMock = (p: { estado: { obtener<T>(k: string, s: () => T): T } }) =
     },
   ]);
 const DIA_MS = 86_400_000;
-interface ClienteMock { id: string; name: string | null; phone: string; orderCount: number; tier: string | null; lastOrderAt: string | null }
+interface ClienteMock {
+  id: string;
+  name: string | null;
+  phone: string;
+  orderCount: number;
+  tier: string | null;
+  lastOrderAt: string | null;
+  /** Migracion 118: procedencia, gasto y pedidos vigentes, sucursales donde ha pedido. */
+  procedencia?: string[] | null;
+  totalGastado?: number;
+  pedidosVigentes?: number;
+  marcas?: Array<{ propertyId: string; nombre: string | null; pedidos: number }>;
+}
 const clientesMock = (p: { estado: { obtener<T>(k: string, s: () => T): T } }) =>
   p.estado.obtener<ClienteMock[]>("rest.clientes", () => [
-    { id: "cli-1", name: "Marisol Pech", phone: "+529995550101", orderCount: 9, tier: "BLACK", lastOrderAt: new Date(Date.now() - 2 * DIA_MS).toISOString() },
-    { id: "cli-2", name: "Jorge Canul", phone: "+529995550102", orderCount: 3, tier: "BLUE", lastOrderAt: new Date(Date.now() - 5 * DIA_MS).toISOString() },
+    { id: "cli-1", name: "Marisol Pech", phone: "+529995550101", orderCount: 9, tier: "BLACK", lastOrderAt: new Date(Date.now() - 2 * DIA_MS).toISOString(), procedencia: ["gym", "whatsapp_centro"], totalGastado: 1728, pedidosVigentes: 9, marcas: [{ propertyId: PROP.id, nombre: PROP.nombre, pedidos: 9 }] },
+    { id: "cli-2", name: "Jorge Canul", phone: "+529995550102", orderCount: 3, tier: "BLUE", lastOrderAt: new Date(Date.now() - 5 * DIA_MS).toISOString(), procedencia: ["whatsapp_centro"], totalGastado: 540, pedidosVigentes: 3, marcas: [{ propertyId: PROP.id, nombre: PROP.nombre, pedidos: 3 }] },
   ]);
 /** Misma regla que el servidor (canonicalizeMexicanPhone): 10 digitos; +52 y 521 se aceptan; 11 digitos se rechaza. */
 function telefonoMock(crudo: unknown): string | null {
@@ -202,7 +214,14 @@ export const rutasRestaurantes: readonly Ruta[] = [
       const frecuencia = p.query.get("frecuencia");
       const dias = Number(p.query.get("inactivoDias") ?? 0);
       const buscar = (p.query.get("search") ?? "").toLowerCase();
-      const customers = clientesMock(p).filter((c) => {
+      // Migracion 118: procedencia, segmento del gym y ranking (mismas reglas que clientes_cartera_v2).
+      const procedencia = p.query.get("procedencia");
+      const segmento = p.query.get("segmento");
+      const orden = p.query.get("orden");
+      const filtrados = clientesMock(p).filter((c) => {
+        if (procedencia && !(c.procedencia ?? []).includes(procedencia)) return false;
+        if (segmento === "gym" && !(c.procedencia ?? []).includes("gym")) return false;
+        if (segmento === "sin_gym" && (c.procedencia ?? []).includes("gym")) return false;
         if (nivel && c.tier !== nivel) return false;
         if (frecuencia === "una_vez" && c.orderCount !== 1) return false;
         if (frecuencia === "recurrentes" && c.orderCount < 2) return false;
@@ -210,7 +229,33 @@ export const rutasRestaurantes: readonly Ruta[] = [
         if (buscar && !`${c.name ?? ""} ${c.phone}`.toLowerCase().includes(buscar)) return false;
         return true;
       });
+      const customers =
+        orden === "gastado" ? [...filtrados].sort((a, b) => (b.totalGastado ?? 0) - (a.totalGastado ?? 0)) : orden === "pedidos" ? [...filtrados].sort((a, b) => (b.pedidosVigentes ?? 0) - (a.pedidosVigentes ?? 0)) : filtrados;
       return { customers, nextCursor: null, filtrosDisponibles: true };
+    } },
+  { metodo: "GET", patron: `${B}/customers/procedencias`, manejador: (p) => {
+      const conteo = new Map<string, number>();
+      for (const c of clientesMock(p)) for (const v of c.procedencia ?? []) conteo.set(v, (conteo.get(v) ?? 0) + 1);
+      return { disponible: true, procedencias: [...conteo.entries()].map(([valor, clientes]) => ({ valor, clientes })).sort((a, b) => b.clientes - a.clientes) };
+    } },
+  { metodo: "GET", patron: `${B}/customers/:customerId/metricas`, manejador: (p) => {
+      const c = clientesMock(p).find((x) => x.id === p.params["customerId"]);
+      if (!c) return fallo(404, "Cliente no encontrado.");
+      const pedidos = c.pedidosVigentes ?? 0;
+      const total = c.totalGastado ?? 0;
+      return {
+        metricas: {
+          pedidos,
+          totalGastado: total,
+          ticketPromedio: pedidos > 0 ? Math.round((total / pedidos) * 100) / 100 : null,
+          primeraCompra: pedidos > 0 ? new Date(Date.now() - 60 * DIA_MS).toISOString() : null,
+          ultimaCompra: c.lastOrderAt,
+          frecuenciaDias: pedidos > 1 ? 7 : null,
+          marcas: c.marcas ?? [],
+          procedencia: c.procedencia ?? null,
+          procedenciaDisponible: true,
+        },
+      };
     } },
   { metodo: "GET", patron: `${B}/customers/kpis`, manejador: (p) => {
       const todos = clientesMock(p);

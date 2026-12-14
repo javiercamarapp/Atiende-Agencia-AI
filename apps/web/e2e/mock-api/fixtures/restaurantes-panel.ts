@@ -145,6 +145,17 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
     },
   },
   {
+    // «Quien lo metio» (migracion 118): el agente segun la fuente del pedido; sin telefonos.
+    metodo: "GET",
+    patron: `${B}/orders/:orderId/origen`,
+    manejador: (p) => {
+      const o = ordenes(p).find((x) => x.id === p.params["orderId"]) as { source?: string; createdAt?: string } | undefined;
+      if (!o) return fallo(404, "Ese pedido no existe");
+      const quien = o.source === "voice" ? "agente_voz" : o.source === "web" ? "tienda_web" : o.source === "admin" ? "staff" : "agente_whatsapp";
+      return { origen: { quien, fuente: o.source ?? null, canalCaptura: null, capturadoPorNombre: null, creadoEn: o.createdAt ?? new Date().toISOString() } };
+    },
+  },
+  {
     metodo: "PATCH",
     patron: `${B}/orders/:orderId/status`,
     manejador: (p) => {

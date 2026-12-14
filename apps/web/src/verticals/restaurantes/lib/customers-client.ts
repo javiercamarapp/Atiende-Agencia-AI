@@ -16,6 +16,17 @@ export interface CustomerSummary {
   /** Migracion 054; `null` si la base aun no la tiene o no hay datos suficientes. */
   readonly tier: CustomerTier | null;
   readonly lastOrderAt: string | null;
+  /** Migracion 118 (ausentes sin ella): fuentes de procedencia, gasto y pedidos vigentes, sucursales donde ha pedido. */
+  readonly procedencia?: readonly string[] | null;
+  readonly totalGastado?: number;
+  readonly pedidosVigentes?: number;
+  readonly marcas?: readonly MarcaCliente[];
+}
+
+export interface MarcaCliente {
+  readonly propertyId: string;
+  readonly nombre: string | null;
+  readonly pedidos: number;
 }
 
 export interface CustomerListPage {
@@ -38,6 +49,9 @@ export async function fetchCustomers(
   if (opts.frecuencia) params.set("frecuencia", opts.frecuencia);
   if (opts.inactivoDias) params.set("inactivoDias", String(opts.inactivoDias));
   if (opts.branchId) params.set("branchId", opts.branchId);
+  if (opts.procedencia) params.set("procedencia", opts.procedencia);
+  if (opts.segmento) params.set("segmento", opts.segmento);
+  if (opts.orden) params.set("orden", opts.orden);
   if (opts.limit) params.set("limit", String(opts.limit));
   if (opts.cursor) params.set("cursor", opts.cursor);
   const qs = params.toString();
@@ -237,11 +251,70 @@ export async function borrarMemoriaCliente(fetchImpl: typeof fetch, apiBaseUrl: 
 
 export type FrecuenciaCliente = "una_vez" | "recurrentes";
 
+export type SegmentoCliente = "gym" | "sin_gym";
+export type OrdenCartera = "gastado" | "pedidos";
+
 export interface CarteraFiltros {
   readonly nivel?: CustomerTier;
   readonly frecuencia?: FrecuenciaCliente;
   readonly inactivoDias?: number;
   readonly branchId?: string;
+  /** Migracion 118. */
+  readonly procedencia?: string;
+  readonly segmento?: SegmentoCliente;
+  readonly orden?: OrdenCartera;
+}
+
+// ---- Procedencia y metricas (migracion 118) ----
+
+export type ProcedenciasWire =
+  | { readonly disponible: false }
+  | { readonly disponible: true; readonly procedencias: readonly { readonly valor: string; readonly clientes: number }[] };
+
+export async function fetchProcedencias(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<ProcedenciasWire> {
+  return fetchJson<ProcedenciasWire>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/customers/procedencias`, token);
+}
+
+export interface MetricasCliente {
+  readonly pedidos: number;
+  readonly totalGastado: number;
+  readonly ticketPromedio: number | null;
+  readonly primeraCompra: string | null;
+  readonly ultimaCompra: string | null;
+  readonly frecuenciaDias: number | null;
+  readonly marcas: readonly MarcaCliente[];
+  readonly procedencia: readonly string[] | null;
+  readonly procedenciaDisponible: boolean;
+}
+
+export async function fetchMetricasCliente(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, customerId: string): Promise<MetricasCliente> {
+  const body = await fetchJson<{ metricas?: MetricasCliente }>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/customers/${encodeURIComponent(customerId)}/metricas`, token);
+  const m = body?.metricas;
+  // Una respuesta sin la forma esperada (servidor viejo) es un error honesto, nunca cifras inventadas.
+  if (!m || typeof m.pedidos !== "number" || !Array.isArray(m.marcas)) throw new Error(traductorActivo(restaurantesClienteFicha)("restaurantes.clienteFicha.comprasError"));
+  return m;
+}
+
+/** Fuentes con nombre propio; el resto se arma del prefijo (`whatsapp_<negocio>`, `contactos_<negocio>`) o de la palabra tal cual. */
+const PROCEDENCIAS_CONOCIDAS = ["gym", "punto_de_venta", "base_clientes", "rappi", "uber", "softrestaurant", "manual", "contactos_telefono"] as const;
+type ProcedenciaConocida = (typeof PROCEDENCIAS_CONOCIDAS)[number];
+const PALABRAS_MENORES: ReadonlySet<string> = new Set(["y", "de", "del", "la", "las", "los", "el"]);
+
+function nombreDeSlug(slug: string): string {
+  return slug
+    .split("_")
+    .filter(Boolean)
+    .map((w, i) => (i > 0 && PALABRAS_MENORES.has(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
+/** Etiqueta legible de una fuente de procedencia en el idioma activo (los nombres de negocio no se traducen). */
+export function etiquetaProcedencia(valor: string): string {
+  const t = traductorActivo(restaurantesClientes);
+  if ((PROCEDENCIAS_CONOCIDAS as readonly string[]).includes(valor)) return t(`restaurantes.clientes.proc.${valor as ProcedenciaConocida}`);
+  if (valor.startsWith("whatsapp_")) return t("restaurantes.clientes.proc.whatsapp", { nombre: nombreDeSlug(valor.slice("whatsapp_".length)) });
+  if (valor.startsWith("contactos_")) return t("restaurantes.clientes.proc.contactos", { nombre: nombreDeSlug(valor.slice("contactos_".length)) });
+  return nombreDeSlug(valor);
 }
 
 export interface CarteraKpisWire {
