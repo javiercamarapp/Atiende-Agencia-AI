@@ -60,10 +60,25 @@ function GrupoNav({ seccion, activo, rutaActual }: { seccion: SidebarSection; ac
   const conRaton = (e: React.PointerEvent) => e.pointerType === "mouse";
 
   return (
-    <Popover open={abierto} onOpenChange={(v) => { porHover.current = false; setAbierto(v); }}>
+    <Popover
+      open={abierto}
+      onOpenChange={(v) => {
+        // Un cambio explicito (clic, Escape, clic fuera) anula la apertura/cierre por hover pendiente: si no, el reloj reabre el menu recien cerrado.
+        if (reloj.current) clearTimeout(reloj.current);
+        porHover.current = false;
+        setAbierto(v);
+      }}
+    >
       <PopoverTrigger
         type="button"
         data-particulas=""
+        onClick={(e) => {
+          // El hover ya abrio el menu: el clic lo fija abierto en vez de cerrarlo (hover y clic no se pelean).
+          if (abierto && porHover.current) {
+            e.preventDefault();
+            porHover.current = false;
+          }
+        }}
         data-activo={activo ? "" : undefined}
         className="ds3-grupo-btn"
         onPointerEnter={(e) => conRaton(e) && programar(true, ABRIR_MS)}
