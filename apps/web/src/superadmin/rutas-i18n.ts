@@ -28,7 +28,6 @@ export const CLAVE_RUTA_SUPERADMIN: Readonly<Record<string, Clave>> = {
   "/superadmin/organizaciones|Orgs": "nav.orgs",
   "/superadmin/salud|Salud": "nav.salud",
   "/superadmin/costos-facturacion|Costos de IA": "nav.costosIa",
-  "/superadmin/paneles|Ver los otros paneles": "nav.otrosPaneles",
 };
 
 export const CLAVE_SECCION_SUPERADMIN: Readonly<Record<string, Clave>> = {

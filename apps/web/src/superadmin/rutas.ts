@@ -14,7 +14,6 @@ import {
   Activity,
   Bot,
   AlertOctagon,
-  ArrowLeftRight,
   BellOff,
   Building2,
   Coins,
@@ -98,13 +97,11 @@ export const SECCIONES: readonly SeccionSuperadmin[] = [
 export const TODAS_LAS_RUTAS: readonly RutaSuperadmin[] = [RESUMEN, ...SECCIONES.flatMap((s) => s.items)];
 
 /**
- * Pie fijo del sidebar. Cada pildora lleva a una pagina real: "Costos de IA" abre Costos y facturacion
- * (gasto historico de IA y costo por operacion) y "Ver los otros paneles" el selector de paneles (`Paneles.tsx`).
+ * Pie fijo del sidebar. "Costos de IA" abre Costos y facturacion (gasto historico de IA y costo por operacion).
  */
-export const PIE_SUPERADMIN = [
+export const PIE_SUPERADMIN: readonly { readonly label: string; readonly to: string; readonly icon?: LucideIcon }[] = [
   { label: "Costos de IA", to: "/superadmin/costos-facturacion" },
-  { label: "Ver los otros paneles", to: "/superadmin/paneles", icon: ArrowLeftRight },
-] as const;
+];
 
 /** Barra inferior movil: destinos de uso diario; el 5.o lugar es "Mas" (lo agrega el shell). */
 export const MOVIL_SUPERADMIN: readonly RutaSuperadmin[] = [
@@ -136,6 +133,7 @@ export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/cfo": "/superadmin/costos-facturacion",
   "/superadmin/ejecutivo": "/superadmin/costos-facturacion",
   "/superadmin/zona-cfo": "/superadmin/seguridad",
+  "/superadmin/paneles": "/superadmin",
   // SA-L-20: la gestion de organizaciones es la pestana "Gestion" de Organizaciones (sin 404 en enlaces y notificaciones viejas).
   "/superadmin/gestion-organizaciones": "/superadmin/organizaciones?tab=gestion",
   // Cerebro de ventas y Mapa de prospectos se retiraron: sus rutas vuelven al Resumen.

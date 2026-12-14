@@ -256,7 +256,7 @@ describe("superadmin-impersonacion", () => {
     expect(resProspectoDespues.status).not.toBe(403);
   });
 
-  it("write-guard fail-closed (Bloqueante 1): bloquea TODA la superficie mutante de /superadmin/*, no solo paneles -- gestion de organizaciones, gasto-api, resumen, facturación, break-glass", async () => {
+  it("write-guard fail-closed (Bloqueante 1): bloquea TODA la superficie mutante de /superadmin/*, no solo una ruta -- gestion de organizaciones, gasto-api, resumen, facturación, break-glass", async () => {
     const base = await buildTestDeps();
     const { superadminId, email, impersonationRepo } = await seedSuperadmin(base);
     impersonationRepo.seedOrganization(base.organizationId);

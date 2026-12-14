@@ -52,7 +52,6 @@ const PrivacidadPage = cargaPerezosa(() => import("./pages/Privacidad.tsx"), "Pr
 const SuperAdminShell = cargaPerezosa(() => import("./superadmin/SuperAdminShell.tsx"), "SuperAdminShell");
 const SuperAdminOrganizacionesPage = cargaPerezosa(() => import("./superadmin/pages/Organizaciones.tsx"), "SuperAdminOrganizacionesPage");
 const SuperAdminOrganizacionFichaPage = cargaPerezosa(() => import("./superadmin/pages/OrganizacionFicha.tsx"), "SuperAdminOrganizacionFichaPage");
-const SuperAdminPanelesPage = cargaPerezosa(() => import("./superadmin/pages/Paneles.tsx"), "SuperAdminPanelesPage");
 const SuperAdminConsumoIaPage = cargaPerezosa(() => import("./superadmin/pages/ConsumoIa.tsx"), "SuperAdminConsumoIaPage");
 const SuperAdminBreakGlassPage = cargaPerezosa(() => import("./superadmin/pages/BreakGlass.tsx"), "SuperAdminBreakGlassPage");
 const SuperAdminImpersonacionPage = cargaPerezosa(() => import("./superadmin/pages/Impersonacion.tsx"), "SuperAdminImpersonacionPage");
@@ -298,11 +297,6 @@ function SuperAdminOrganizacionFichaRoute() {
   return <SuperAdminOrganizacionFichaPage {...ctx} />;
 }
 
-function SuperAdminPanelesRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminPanelesPage {...ctx} />;
-}
-
 function SuperAdminConsumoIaRoute() {
   const ctx = useSuperAdminCtx();
   return <SuperAdminConsumoIaPage {...ctx} />;
@@ -479,7 +473,6 @@ export function App() {
         <Route element={<SuperAdminLayoutRoute />}>
           <Route path="/superadmin" element={<SuperAdminRoute />} />
           <Route path="/superadmin/parte-diario" element={<SuperAdminParteDiarioRoute />} />
-          <Route path="/superadmin/paneles" element={<SuperAdminPanelesRoute />} />
           <Route path="/superadmin/consumo-ia" element={<SuperAdminConsumoIaRoute />} />
           <Route path="/superadmin/salud" element={<SuperAdminSaludRoute />} />
           <Route path="/superadmin/organizaciones" element={<SuperAdminOrganizacionesRoute />} />
