@@ -256,7 +256,7 @@ describe("etiquetas de lib/ (traducen al idioma activo)", () => {
     expect(Object.keys(NOMBRE_VERTICAL)).toHaveLength(7);
     expect(NOMBRE_ESTADO_ORG.trial).toBe("Prueba");
     expect(NOMBRE_ESTADO_PASO.no_se_pudo_medir).toBe("No se pudo medir");
-    expect(GRUPOS_AGENTE.map((g) => g.nombre)).toEqual(["Agente extractor", "Agente de conciliación", "Agente de WhatsApp y voz", "Copiloto"]);
+    expect(GRUPOS_AGENTE.map((g) => g.nombre)).toEqual(["Agente de WhatsApp y voz"]);
     expect(costoPorAgente([{ vertical: "x", role: "x:data_chat", historico: { llamadas: 1, costoUsd: 1, fallbacks: 0 }, ultimos30Dias: { llamadas: 1, costoUsd: 1, fallbacks: 0 } }])).toEqual([{ etiqueta: "Otros roles", valor: 1 }]);
     expect(rolesEquipoDe("rentas").map((r) => r.nombre)).toContain("Operador (solo calendario)");
     expect(NOMBRE_ROL_EQUIPO.owner).toBe("Dueño");
@@ -269,7 +269,7 @@ describe("etiquetas de lib/ (traducen al idioma activo)", () => {
     expect(NOMBRE_VERTICAL.rentas).toBe("Vacation rentals");
     expect(NOMBRE_ESTADO_ORG.trial).toBe("Trial");
     expect(NOMBRE_ESTADO_PASO.no_se_pudo_medir).toBe("Couldn't measure");
-    expect(GRUPOS_AGENTE[1]?.nombre).toBe("Reconciliation agent");
+    expect(GRUPOS_AGENTE[0]?.nombre).toBe("WhatsApp and voice agent");
     expect(rolesEquipoDe("rentas").map((r) => r.nombre)).toContain("Operator (calendar only)");
     expect(NOMBRE_ROL_EQUIPO.owner).toBe("Owner");
     expect(nombreRolEquipo("despachos", "admin")).toBe("Firm owner (admin)");
