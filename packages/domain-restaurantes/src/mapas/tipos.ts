@@ -168,6 +168,15 @@ export interface ResultadoBusqueda {
   readonly productos: readonly { readonly id: string; readonly nombre: string; readonly categoria: string | null; readonly disponible: boolean }[];
 }
 
+/** 114: carga de cocina de una sucursal. `capacidadP90` null = historial insuficiente (no se dibuja el medidor). */
+export interface CargaCocina {
+  readonly abiertos: number;
+  readonly capacidadP90: number | null;
+  readonly muestras: number;
+  readonly horaLocal: number;
+  readonly generadoAt: string;
+}
+
 export interface MapasRepository {
   /** Fija el destino del pedido (una fuente menos precisa nunca pisa a una mas precisa). */
   fijarDestino(organizationId: string, orderId: string, destino: Destino): Promise<"fijado" | "sin_cambio" | "no_disponible">;
@@ -181,6 +190,8 @@ export interface MapasRepository {
   lineaTiempo(organizationId: string, orderId: string): Promise<LecturaMapas<LineaTiempoPedido | null>>;
   calorEntregas(organizationId: string, consulta: ConsultaCalor): Promise<LecturaMapas<readonly CeldaCalor[]>>;
   buscar(organizationId: string, q: string, limite: number): Promise<LecturaMapas<ResultadoBusqueda>>;
+  /** 114: no_disponible contra una base sin la 114. */
+  cargaCocina(organizationId: string, propertyId: string): Promise<LecturaMapas<CargaCocina>>;
   /** Solo sesion de sistema. null = base sin la 112. */
   purgarUbicaciones(limite: number): Promise<number | null>;
 }

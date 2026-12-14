@@ -109,6 +109,18 @@ Entregas (`entregado`/`completado` con destino) por celda redondeada. Por omisi�
 
 `aproximadas` = cuántas vienen del centro de la colonia.
 
+### GET `/v1/restaurantes/:propertyId/admin/mapas/carga-cocina` (migración 114)
+
+Medidor de carga de cocina del riel. `abiertos` = pedidos en `pending`/`por_aprobar`/`preparando`. `capacidadP90` = percentil 90 de los
+pedidos que la cocina tuvo abiertos a la vez en esta sucursal, a la misma hora local, en las últimas 8 semanas (muestreo cada 15 min; un pedido
+cuenta desde su creación hasta `listo_at`, `salio_at` o `delivered_at`; cancelados y programados fuera; solo instantes con al menos un pedido).
+Con menos de 12 instantes así, `capacidadP90` es `null` y el riel no dibuja el medidor. Mismo alcance que el resto (owner/admin/staff con la
+sucursal; repartidor 403). Sin la 114: `{ "disponible": false }`.
+
+```json
+{ "disponible": true, "abiertos": 6, "capacidadP90": 9, "muestras": 31, "horaLocal": 14, "generadoAt": "..." }
+```
+
 ### GET `/v1/restaurantes/:propertyId/admin/buscar?q=`
 
 Buscador global (Ctrl K; el frontend espera 250 ms de pausa entre teclas). `q` de 2 a 80 caracteres. Máximo 8 resultados por tipo.
@@ -139,6 +151,9 @@ El código es compatible con la base sin migrar, así que el orden no rompe nada
 3. Código (merge). Si el código llega antes que la 112, las pantallas muestran «no disponible aún» y el ping responde 503.
 
 Reversa: el bloque `REVERSA` al inicio de la migración.
+
+Las migraciones 113 (logo por sucursal y bucket `logos-sucursales`) y 114 (`mapas_carga_cocina`, depende de la 112) son aditivas y van
+después de la 112; sin ellas, el logo cae al monograma y el medidor no se dibuja. Los logos se suben con `scripts/logos-sucursales/`.
 
 ## Huecos conocidos
 

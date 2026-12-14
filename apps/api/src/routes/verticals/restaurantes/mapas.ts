@@ -103,7 +103,7 @@ export function restaurantesMapasRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const ping = "/v1/restaurantes/:propertyId/repartidor/ubicacion";
   const base = "/v1/restaurantes/:propertyId/admin/mapas";
   const buscar = "/v1/restaurantes/:propertyId/admin/buscar";
-  for (const path of [ping, `${base}/en-vivo`, `${base}/resumen`, `${base}/pedidos/:orderId/linea-de-tiempo`, `${base}/calor`, buscar]) {
+  for (const path of [ping, `${base}/en-vivo`, `${base}/resumen`, `${base}/pedidos/:orderId/linea-de-tiempo`, `${base}/calor`, `${base}/carga-cocina`, buscar]) {
     app.use(path, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
   }
 
@@ -132,6 +132,13 @@ export function restaurantesMapasRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const alcance = leerAlcance(c.req.query("alcance"));
     const propertyIds = alcance === "cuenta" ? null : [c.req.param("propertyId")];
     const lectura = await conRechazos(() => repoMapas(deps, c).resumenEnVivo(c.get("organizationId"), propertyIds), "Sin acceso a esta sucursal.");
+    return c.json(respuesta(lectura));
+  });
+
+  // 114: carga de cocina de ESTA sucursal (abiertos ahora y p90 historico en la misma hora); la base decide el alcance.
+  app.get(`${base}/carga-cocina`, async (c) => {
+    assertVerticalRole(c, MANAGER_ROLES);
+    const lectura = await conRechazos(() => repoMapas(deps, c).cargaCocina(c.get("organizationId"), c.req.param("propertyId")), "Sin acceso a esta sucursal.");
     return c.json(respuesta(lectura));
   });
 

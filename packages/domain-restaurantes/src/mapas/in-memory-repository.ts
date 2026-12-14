@@ -1,7 +1,7 @@
 // Doble en memoria de MapasRepository para tests de rutas. NO reproduce los permisos de la base (eso lo prueba scripts/verify-mapas contra Postgres
 // real): guarda lo que recibe, devuelve lo sembrado y permite simular la base sin la 112 (`disponible = false`) o un rechazo de la base.
 import type {
-  CeldaCalor, ConsultaCalor, Destino, LecturaMapas, LineaTiempoPedido, MapasRepository, OperacionEnVivo, ResultadoBusqueda, ResultadoUbicacion, ResumenEnVivo,
+  CargaCocina, CeldaCalor, ConsultaCalor, Destino, LecturaMapas, LineaTiempoPedido, MapasRepository, OperacionEnVivo, ResultadoBusqueda, ResultadoUbicacion, ResumenEnVivo,
   UbicacionNueva,
 } from "./tipos.ts";
 import { INTERVALO_MIN_PING_S, RETENCION_UBICACION_DIAS } from "./tipos.ts";
@@ -26,6 +26,7 @@ export class InMemoryMapasRepository implements MapasRepository {
   readonly lineas = new Map<string, LineaTiempoPedido>();
   calor: readonly CeldaCalor[] = [];
   busqueda: ResultadoBusqueda = { clientes: [], pedidos: [], productos: [] };
+  carga: CargaCocina | null = null;
   private ultimoPing: number | null = null;
 
   constructor(private readonly reloj: () => number = () => Date.now()) {}
@@ -104,6 +105,11 @@ export class InMemoryMapasRepository implements MapasRepository {
   async buscar(organizationId: string, q: string, limite: number): Promise<LecturaMapas<ResultadoBusqueda>> {
     this.registrar("buscar", organizationId, [q, limite]);
     return this.lectura(this.busqueda);
+  }
+
+  async cargaCocina(organizationId: string, propertyId: string): Promise<LecturaMapas<CargaCocina>> {
+    this.registrar("cargaCocina", organizationId, [propertyId]);
+    return this.lectura(this.carga ?? { abiertos: 0, capacidadP90: null, muestras: 0, horaLocal: 0, generadoAt: new Date(this.reloj()).toISOString() });
   }
 
   async purgarUbicaciones(limite: number): Promise<number | null> {

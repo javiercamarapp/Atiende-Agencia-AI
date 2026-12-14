@@ -6,7 +6,7 @@ import { isMigrationPendingError, runWithSavepointFallback } from "@atiende/db";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { MapasRechazadoError } from "./tipos.ts";
 import type {
-  CeldaCalor, ConsultaCalor, Destino, LecturaMapas, LineaTiempoPedido, MapasRepository, OperacionEnVivo, ResultadoBusqueda, ResultadoUbicacion, ResumenEnVivo,
+  CargaCocina, CeldaCalor, ConsultaCalor, Destino, LecturaMapas, LineaTiempoPedido, MapasRepository, OperacionEnVivo, ResultadoBusqueda, ResultadoUbicacion, ResumenEnVivo,
   UbicacionNueva,
 } from "./tipos.ts";
 
@@ -122,6 +122,23 @@ export class PostgresMapasRepository implements MapasRepository {
       return {
         disponible: true,
         valor: rows.map((r) => ({ lat: Number(r.lat), lng: Number(r.lng), entregas: Number(r.entregas), aproximadas: Number(r.aproximadas) })),
+      };
+    });
+  }
+
+  async cargaCocina(organizationId: string, propertyId: string): Promise<LecturaMapas<CargaCocina>> {
+    return this.degradable<LecturaMapas<CargaCocina>>("carga_cocina", NO_DISPONIBLE, async () => {
+      const { rows } = await this.db.query<{ v: unknown }>(`select restaurantes.mapas_carga_cocina($1, $2) as v;`, [organizationId, propertyId]);
+      const v = camelizar(rows[0]?.v) as { abiertos: number | string; capacidadP90: number | string | null; muestras: number | string; horaLocal: number | string; generadoAt: string };
+      return {
+        disponible: true,
+        valor: {
+          abiertos: Number(v.abiertos),
+          capacidadP90: v.capacidadP90 === null ? null : Number(v.capacidadP90),
+          muestras: Number(v.muestras),
+          horaLocal: Number(v.horaLocal),
+          generadoAt: v.generadoAt,
+        },
       };
     });
   }
