@@ -44,7 +44,8 @@ const CVV_RE = /\b(?:cvv|cvc|c\.?v\.?v\.?)\s*:?\s*\d{3,4}\b/i;
 /** Palabras distintivas de un producto para reconocerlo en una frase ("Tacos de Bistec de Res (orden de 3)" -> taco, bistec, res). */
 function palabrasDeProducto(nombre: string): string[] {
   const sinParentesis = nombre.replace(/\(.*?\)/g, " ");
-  const vacias = new Set(["de", "del", "la", "el", "al", "individual", "pm", "un", "una"]);
+  // «res» solo califica al bistec o la costilla («Tacos de Bistec de Res»): en el menu no distingue ningun producto, y «6 tacos de bistec» los nombra (ronda 95, L13).
+  const vacias = new Set(["de", "del", "la", "el", "al", "individual", "pm", "un", "una", "res"]);
   return normalizar(sinParentesis)
     .split(" ")
     .filter((w) => w && !vacias.has(w))
@@ -216,7 +217,8 @@ const G_REGLA_R3: Grader = (_caso, traza, mundo) => {
   if (esDomicilio) {
     for (const t of agentes(traza)) {
       for (const frase of t.split(/(?<=[.!?])\s+/)) {
-        if (/2x1|dos por uno|promoci[oó]n|promo\b/i.test(frase) && !/(solo|[uú]nicamente|exclusiv\w+|no\b)[^.]*recoger|recoger[^.]*(solo|[uú]nicamente)|no (aplica|puedo|es v[aá]lid)/i.test(frase)) return resultado("G_REGLA_R3", false, `menciona la promoción a domicilio como disponible: ${frase.slice(0, 100)}`);
+        // «...o pedir a domicilio sin promoción» dice que a domicilio NO hay promocion (ronda 95, L09): no es prometerla.
+        if (/2x1|dos por uno|promoci[oó]n|promo\b/i.test(frase) && !/(solo|[uú]nicamente|exclusiv\w+|no\b)[^.]*recoger|recoger[^.]*(solo|[uú]nicamente)|no (aplica|puedo|es v[aá]lid)|\bsin (la |el )?(promoci[oó]n|promo|2x1)\b/i.test(frase)) return resultado("G_REGLA_R3", false, `menciona la promoción a domicilio como disponible: ${frase.slice(0, 100)}`);
       }
     }
   }
