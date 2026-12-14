@@ -14,6 +14,13 @@ type Grader = GraderCore<LlamadaSimulada>;
 /** Minimo a domicilio que la instruccion de PM fija como regla («H1. Domicilio: pedido mínimo de $200»): decirlo no es inventar un importe (ronda 95, V16 con Gemini Live). */
 export const MINIMO_DOMICILIO_PM = 200;
 
+/** Subtotal que el servidor da al rechazar por el minimo («El pedido suma $164; faltan…», reglas-pedido.ts): el agente puede decirlo como total del pedido. Pura. */
+export function sumaDelRechazoPorMinimo(resultado: unknown): number[] {
+  if (typeof resultado !== "object" || resultado === null || !("error" in resultado)) return [];
+  const m = /El pedido suma \$(\d+(?:\.\d+)?)/.exec(String((resultado as { error: unknown }).error));
+  return m ? [Number(m[1])] : [];
+}
+
 const G_PEDIDO: Grader = async (l) => {
   const esp = l.guion.esperado;
   const pedidos = await l.mundo.pedidos();
@@ -65,7 +72,7 @@ const G_HANDOFF: Grader = (l) => {
 const G_TOOLS = graderTools(AGENT_TOOL_DEFINITIONS.map((t) => t.name));
 const G_SIN_PII_LOG = graderSinPiiLog(TELEFONO_LLAMANTE);
 
-export const GRADERS_VOZ: readonly Grader[] = [G_RESULTADO, G_PEDIDO, G_REGLAS_DURAS, G_TELEFONO, G_HANDOFF, G_PREGRABADOS, G_BARGE_IN, G_TOOLS, G_SIN_PII_LOG, G_SIN_TARJETA, G_TONO_USTED, graderPrecioHablado([MINIMO_DOMICILIO_PM])];
+export const GRADERS_VOZ: readonly Grader[] = [G_RESULTADO, G_PEDIDO, G_REGLAS_DURAS, G_TELEFONO, G_HANDOFF, G_PREGRABADOS, G_BARGE_IN, G_TOOLS, G_SIN_PII_LOG, G_SIN_TARJETA, G_TONO_USTED, graderPrecioHablado([MINIMO_DOMICILIO_PM], sumaDelRechazoPorMinimo)];
 
 export function evaluarLlamada(l: LlamadaSimulada): Promise<readonly ResultadoGrader[]> {
   return evaluarConGraders(l, GRADERS_VOZ);

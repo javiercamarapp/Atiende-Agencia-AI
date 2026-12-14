@@ -126,12 +126,13 @@ export const G_PRECIO_HABLADO: Grader = (l) => graderPrecioHablado([])(l);
  * G_PRECIO_HABLADO con los importes que la instruccion de la vertical fija como regla (p. ej. el minimo a domicilio de la taqueria): decirlos no es inventar un precio.
  * Solo cuentan como importe mencionado, nunca como total cotizado.
  */
-export function graderPrecioHablado(importesDeReglas: readonly number[]): Grader {
-  return (l) => precioHablado(l, importesDeReglas);
+/** `totalesDeLaVertical` lee los totales que la vertical da fuera de una cotizacion exitosa (PM: «El pedido suma $164» al rechazar por el minimo; ronda 95, V06). */
+export function graderPrecioHablado(importesDeReglas: readonly number[], totalesDeLaVertical: (resultado: unknown) => readonly number[] = () => []): Grader {
+  return (l) => precioHablado(l, importesDeReglas, totalesDeLaVertical);
 }
 
-function precioHablado(l: Parameters<Grader>[0], importesDeReglas: readonly number[]): ReturnType<Grader> {
-  const permitidos = [...l.tools.flatMap((t) => numerosDe(t.resultado)), ...importesDeReglas];
+function precioHablado(l: Parameters<Grader>[0], importesDeReglas: readonly number[], totalesDeLaVertical: (resultado: unknown) => readonly number[]): ReturnType<Grader> {
+  const permitidos = [...l.tools.flatMap((t) => [...numerosDe(t.resultado), ...totalesDeLaVertical(t.resultado)]), ...importesDeReglas];
   const coincide = (dicho: number): boolean => permitidos.some((p) => Math.abs(p - dicho) < 0.005 || Math.floor(p + 1e-9) === dicho);
   // Gemini Live entrega la transcripcion del agente en FRAGMENTOS ("...ciento" + " sesenta y ocho pesos"): se unen los fragmentos consecutivos de un mismo turno
   // del agente antes de buscar importes; fragmento por fragmento reprobaba llamadas correctas ($68, $2, $9...) con falsas fallas (QA-PM-R2-voz-15).
@@ -152,7 +153,7 @@ function precioHablado(l: Parameters<Grader>[0], importesDeReglas: readonly numb
   }
   // El TOTAL que el agente presenta (con o sin "pesos") tiene que ser uno de los totales cotizados en la llamada: que "su total es de cuarenta y dos pesos"
   // sea el precio de UN taco, o "en total son doscientos" el minimo de la sucursal, no basta aunque algun numero coincida con alguna herramienta.
-  const totales = l.tools.flatMap((t) => totalesDe(t.resultado));
+  const totales = l.tools.flatMap((t) => [...totalesDe(t.resultado), ...totalesDeLaVertical(t.resultado)]);
   if (totales.length > 0) {
     const esTotalCotizado = (dicho: number): boolean => totales.some((p) => Math.abs(p - dicho) < 0.005 || Math.floor(p + 1e-9) === dicho);
     // Tambien sobre el turno UNIDO: fragmento por fragmento, «...un total de trescientos» + «veintiocho pesos» se leia como un total de $300 (ronda 95, V04 y V25 con Gemini Live).
