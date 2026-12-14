@@ -213,8 +213,9 @@ export function tokenizeForProductSearch(query: string): string[] {
 /** Palabras de PREPARACION o nota que el cliente pega al platillo ("flautas doradas", "pastor planchado", "pollo bien picada"): no son parte del nombre de ningun
  * producto. Solo se descartan en el segundo intento de la busqueda (ver `variantesMasPermisivas`), nunca de entrada: "Ceiba Dorada Premium" si las lleva. */
 // «solo(s)/sola(s)» («tenders de 6 solos», «la hamburguesa sola»; evals del grupo de tres marcas, 14-dic) dice que va SIN acompanamiento, no es parte del nombre: como
-// palabra obligatoria vaciaba la busqueda y el agente decia que no habia tenders.
-const NOTAS_DE_PREPARACION = new Set(["dorado", "dorada", "doradito", "doradita", "planchado", "planchada", "picado", "picada", "bien", "solo", "sola"]);
+// palabra obligatoria vaciaba la busqueda y el agente decia que no habia tenders. Igual el tamano dicho a la ligera («papas grandes con queso y tocino») cuando el
+// menu no lo nombra asi («Papas con Queso y Tocino (1 orden)»): sin el, la busqueda devuelve los tamanos y el agente pregunta cual.
+const NOTAS_DE_PREPARACION = new Set(["dorado", "dorada", "doradito", "doradita", "planchado", "planchada", "picado", "picada", "bien", "solo", "sola", "grande", "chica", "chico", "mediana", "mediano"]);
 
 /** Sinonimos de UNA palabra que se prueban solo cuando la busqueda literal no encuentra nada: "pollo" es la "pechuga" del menu ("flauta de pollo" = "Flauta de
  * Pechuga") y "empanizada" es el alias "empanizado" de los Crujientes. Nunca se mapea a un platillo distinto (pastor/bistec) ni a algo que el menu no tiene (BBQ). */
