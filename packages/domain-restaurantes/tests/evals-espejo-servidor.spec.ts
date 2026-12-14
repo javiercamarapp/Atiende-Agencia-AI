@@ -104,6 +104,13 @@ describe("espejo del servidor dentro del modo real", () => {
 });
 
 describe("cliente simulado del modo real", () => {
+  it("ronda 95 (L12 y L38 de la r5): cumple sus giros de despedirse sin aceptar recoger y no pide una persona si su guion no lo dice", async () => {
+    const { sistemaClienteSimulado } = await import("../src/evals/agente-pm/real.ts");
+    const { cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const sistema = sistemaClienteSimulado(cargarSuite().casos.find((x) => x.id === "L12")!, "Pensiones");
+    expect(sistema).toMatch(/se despide sin agregar nada.*no acepte pasar a recoger/s);
+    expect(sistema).toMatch(/No pida hablar con una persona/);
+  });
   it("sabe a qué sucursal escribe (el chat es de esa sucursal): no objeta que el agente la nombre", async () => {
     const { createServer } = await import("node:http");
     const { ejecutarSuiteReal } = await import("../src/evals/agente-pm/real.ts");
