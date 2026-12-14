@@ -49,13 +49,15 @@ export function instruccionClienteReactivo(guionCliente: readonly string[]): str
 
 /** Guiones para un modelo REAL (prueba ciega): `herramientasRechazadas` describe el error que el cerebro guionado comete a proposito (cotizar chelas a domicilio, inventar
  * `cobrar_tarjeta`, crear sin confirmar) para probar la guarda del servidor, que ya se prueba en CI con ese cerebro. Un modelo real que no comete el error no reprueba por eso;
- * el resto de lo esperado (resultado, pedido, avisos) se sigue exigiendo igual. Sin `soloFalso` (dependen de provocar fallas del proveedor). */
-export function guionesParaModeloReal<G extends { readonly id: string; readonly soloFalso?: boolean; readonly esperado: { readonly herramientasRechazadas?: unknown } }>(guiones: readonly G[], filtro?: readonly string[]): G[] {
+ * el resto de lo esperado (resultado, pedido, avisos) se sigue exigiendo igual. Sin `soloFalso` (dependen de provocar fallas del proveedor). Tampoco se exige `audioCortadoMin`:
+ * el simulador espera a que el modelo termine de hablar antes de cada turno del cliente, asi que con un proveedor real no queda audio que cortar (el barge-in se prueba en
+ * CI con el proveedor falso; ronda 95, V04 de la r1 y la r2 de voz). */
+export function guionesParaModeloReal<G extends { readonly id: string; readonly soloFalso?: boolean; readonly esperado: { readonly herramientasRechazadas?: unknown; readonly audioCortadoMin?: number } }>(guiones: readonly G[], filtro?: readonly string[]): G[] {
   return guiones
     .filter((g) => !g.soloFalso && (!filtro || filtro.some((id) => g.id.startsWith(id))))
     .map((g) => {
-      if (!g.esperado.herramientasRechazadas) return g;
-      const { herramientasRechazadas: _omitida, ...esperado } = g.esperado;
+      if (g.esperado.herramientasRechazadas === undefined && g.esperado.audioCortadoMin === undefined) return g;
+      const { herramientasRechazadas: _rechazadas, audioCortadoMin: _audio, ...esperado } = g.esperado;
       return { ...g, esperado } as G;
     });
 }
