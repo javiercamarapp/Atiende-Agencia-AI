@@ -18,6 +18,7 @@ import { PM_CONFIG_POR_OMISION } from "../../whatsapp/llm-turn-handler.ts";
 import { buildPmSystemPrompt, saludoPorHora } from "../../whatsapp/perfil-pm.ts";
 import { PRIVACY_CONFIG_POR_DEFECTO, composeWithPrivacyNotice, privacyNoticeWhatsApp } from "../../privacidad/aviso.ts";
 import { componerRespuestaConResumen } from "../../agent-tools/cierre-maquina.ts";
+import { asegurarSaludoInicial } from "../../whatsapp/guards.ts";
 import { riesgoAntesDelModelo, textoFinalDelServidor, type MensajeDelHilo } from "./espejo-servidor.ts";
 import { evaluarCaso } from "./graders.ts";
 import { CONTRATO_OBJETIVO, Mundo, cargarMenu, cargarSuite } from "./mundo.ts";
@@ -306,6 +307,11 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
       let texto = textoFinalDelServidor(crudo, nombresDeHerramientas);
       if ((crudo.toolCalls?.length ?? 0) === 0 && mundo.cierreMaquina && resumenDelTurno && mundo.comandas.length === comandasAntes && !escalacionOkEnTurno) {
         texto = componerRespuestaConResumen(texto, resumenDelTurno.texto, resumenDelTurno.total);
+      }
+      // Candado del saludo (llm-turn-handler.ts): el primer mensaje del asistente en la conversacion saluda segun la hora.
+      if ((crudo.toolCalls?.length ?? 0) === 0 && !mundo.eventos.some((e) => e.tipo === "agente")) {
+        const saludo = saludoPorHora(caso.contexto.hora_local);
+        texto = asegurarSaludoInicial(texto, `${saludo.charAt(0).toUpperCase()}${saludo.slice(1)}`);
       }
       const r = { ...crudo, text: conAvisoDePrivacidad(texto) };
       const llamadas = r.toolCalls ?? [];
