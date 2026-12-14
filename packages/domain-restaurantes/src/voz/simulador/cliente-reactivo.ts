@@ -76,11 +76,22 @@ export function preguntaPendienteDelAgente(transcripcion: readonly { readonly ro
 
 const SIN_DATO_RE = /^\s*(?:no\s+s[eé]|me\s+da\s+igual|lo\s+que\s+sea)(?![\p{L}])/iu;
 
-/** ¿Las dos ultimas respuestas del cliente fueron «no sé / me da igual»? Con el guion agotado, un cliente asi ya no tiene nada que decir: en la prueba con
- * turnos fijos cuelga al acabar su guion (V18, V19 `abandonado`); el reactivo repetia «me da igual» seis veces hasta que el agente escalaba (r3 de voz). Pura. */
+/** ¿Las tres ultimas respuestas del cliente fueron «no sé / me da igual» y el agente no le pide confirmar el pedido? Con el guion agotado, un cliente asi ya no tiene
+ * nada que decir: en la prueba con turnos fijos cuelga al acabar su guion (V18, V19 `abandonado`); el reactivo repetia «me da igual» seis veces hasta que el agente
+ * escalaba (r3 de voz). Con dos bastaba para colgar a quien contesto dos veces «no sé a qué hora» y despues tenia que confirmar (V30 de la r5). Pura. */
 export function clienteSinDatosQueDar(transcripcion: readonly { readonly rol: string; readonly texto: string }[]): boolean {
-  const delCliente = transcripcion.filter((t) => t.rol === "cliente").slice(-2);
-  return delCliente.length === 2 && delCliente.every((t) => SIN_DATO_RE.test(t.texto));
+  const delCliente = transcripcion.filter((t) => t.rol === "cliente").slice(-3);
+  if (delCliente.length < 3 || !delCliente.every((t) => SIN_DATO_RE.test(t.texto))) return false;
+  const pregunta = preguntaPendienteDelAgente(transcripcion);
+  return !(pregunta && /(es correcto|est[aá] bien|confirma|le parece)/i.test(pregunta));
+}
+
+/** Lo que dice el cliente cuando el agente no contesto a su ultimo turno (Gemini Live a veces calla; V01 y V23 de la r5 de voz). Una sola vez. */
+export const CLIENTE_SIGUE_AHI = "¿Bueno? ¿Sigue ahí?";
+
+function agenteNoContesto(transcripcion: readonly { readonly rol: string; readonly texto: string }[]): boolean {
+  const hablado = transcripcion.filter((t) => t.rol === "cliente" || t.rol === "agente");
+  return hablado.length > 0 && hablado[hablado.length - 1]!.rol === "cliente";
 }
 
 export interface OpcionesClienteReactivo {
@@ -106,6 +117,11 @@ export function crearClienteReactivoVoz(opts: OpcionesClienteReactivo): ClienteR
     // Gemini Live entrega la transcripcion del agente por pedazos y algunos llegan despues de su fin de turno.
     quietudMs: opts.quietudMs ?? 2500,
     async decir({ planeado, guionCliente, transcripcion }) {
+      if (agenteNoContesto(transcripcion)) {
+        const ultimo = transcripcion.filter((t) => t.rol === "cliente").at(-1)?.texto;
+        if (ultimo === CLIENTE_SIGUE_AHI) return null;
+        return CLIENTE_SIGUE_AHI;
+      }
       if (planeado === null && clienteSinDatosQueDar(transcripcion)) return null;
       const conversacion = conversacionOida(transcripcion);
       const turno = planeado === null ? "No queda frase planeada: diga lo que falte de su guion o responda al agente; si no falta nada, " + FIN_CLIENTE + "." : `Frase PLANEADA para este turno: ${planeado}`;
