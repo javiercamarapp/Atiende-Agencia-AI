@@ -4,6 +4,7 @@
 // (`promocion.activada` / `promocion.desactivada` con el usuario). El boton solo existe para quien puede editar promociones, y el
 // componente de @atiende/ui lo ejecuta UNICAMENTE despues de que la persona confirma el dialogo.
 import { leerIdioma, traductorCopiloto } from "@atiende/ui";
+import { PROMOCION_ACTIVA_NO, PROMOCION_ACTIVA_SI } from "@atiende/domain-restaurantes/data-chat/valores-promocion";
 import type { CopilotoAccionFila, CopilotoBloque } from "@atiende/ui";
 import { fetchPromotions, setPromotionActive } from "./promotions-client.ts";
 
@@ -26,8 +27,8 @@ export function accionesCopilotoRestaurantes(deps: AccionesCopilotoDeps): (bloqu
     for (const fila of bloque.rows) {
       const codigo = fila["codigo"];
       const activa = fila["activa"];
-      if (typeof codigo !== "string" || !codigo.trim() || (activa !== "Sí" && activa !== "No")) continue;
-      const pausar = activa === "Sí";
+      if (typeof codigo !== "string" || !codigo.trim() || (activa !== PROMOCION_ACTIVA_SI && activa !== PROMOCION_ACTIVA_NO)) continue;
+      const pausar = activa === PROMOCION_ACTIVA_SI;
       const c = { c: codigo };
       acciones.push({
         id: `promocion:${pausar ? "pausar" : "reactivar"}:${codigo}`,

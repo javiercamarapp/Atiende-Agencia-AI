@@ -15,6 +15,7 @@ import {
   type ParsedArgs,
   type ResolvedPeriod,
 } from "@atiende/agent-core/data-chat";
+import { PROMOCION_ACTIVA_NO, PROMOCION_ACTIVA_SI } from "./valores-promocion.ts";
 import { puedeEjecutar } from "../roles.ts";
 import { buildCfoDataChatTools } from "./cfo-tools.ts";
 import { DataChatUnavailableError, type DataChatWindow, type RestaurantesDataChatReader, type SalesGranularity, type VisibleBranch } from "./reader.ts";
@@ -329,7 +330,7 @@ export function buildRestaurantesDataChatTools(reader: RestaurantesDataChatReade
             { key: "activa", label: "Activa", kind: "text" },
             { key: "usos", label: "Usos", kind: "integer" },
           ],
-          rows: rows.map((r) => ({ codigo: r.code, nombre: r.name, valor: formatPromotionValue(r.type, r.value), activa: r.isActive ? "Sí" : "No", usos: r.timesUsed })),
+          rows: rows.map((r) => ({ codigo: r.code, nombre: r.name, valor: formatPromotionValue(r.type, r.value), activa: r.isActive ? PROMOCION_ACTIVA_SI : PROMOCION_ACTIVA_NO, usos: r.timesUsed })),
           summary: `Promociones configuradas: ${rows.filter((r) => r.isActive).length} activas de ${rows.length}.`,
         };
       } catch (err) {

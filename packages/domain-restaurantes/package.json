@@ -11,7 +11,8 @@
     "./cfo/postgres": "./src/cfo/repositorio-postgres.ts",
     "./operacion": "./src/operacion/index.ts",
     "./voz-turno": "./src/voz/cerebro-v2-voz/index.ts",
-    "./tarifa-envio": "./src/tarifa-envio.ts"
+    "./tarifa-envio": "./src/tarifa-envio.ts",
+    "./data-chat/valores-promocion": "./src/data-chat/valores-promocion.ts"
   },
   "scripts": {
     "lint": "eslint .",
