@@ -42,11 +42,32 @@ export interface AdaptadorSimulador<R extends string, M extends MemoriaObservabl
   transporte(mundo: W, ctx: { readonly callId: string; readonly telefono: string | null }): TransporteTools;
 }
 
+/**
+ * Cliente REACTIVO (solo corridas contra un modelo real): con el agente guionado los turnos del cliente coinciden por construccion con lo que el
+ * agente pregunta; con un modelo real no (pide la direccion antes que los productos, confirma en otro orden) y el guion fijo terminaba
+ * «abandonado» sin que el modelo estuviera mal. Un cliente reactivo responde a lo que el agente pregunto con los datos de SU guion (nunca inventa)
+ * y, si el guion se acaba con la llamada abierta, puede seguir unos turnos mas. `null` = no tiene nada mas que decir.
+ */
+export interface ClienteReactivo {
+  decir(entrada: {
+    readonly guionId: string;
+    /** Lo que el guion tenia previsto para este turno; `null` en los turnos extra despues del guion. */
+    readonly planeado: string | null;
+    /** Todo lo que el cliente del guion dice en la llamada, en orden (su objetivo y sus datos). */
+    readonly guionCliente: readonly string[];
+    readonly transcripcion: readonly { readonly rol: "cliente" | "agente" | "herramienta"; readonly texto: string }[];
+  }): Promise<string | null>;
+  /** Turnos extra como maximo despues del guion (por omision 4). */
+  readonly turnosExtraMax?: number;
+}
+
 export interface OpcionesCorrida<R extends string, E extends object, M extends MemoriaObservable> {
   /** Fabrica del proveedor; por omision el falso con el agente guionado del propio guion. */
   readonly proveedor?: (guion: GuionLlamada<R, E, M>) => ProveedorSimulable;
   readonly instruccion?: string;
   readonly voiceId?: string;
+  /** Solo con un proveedor real: los turnos `voz` (salvo los que interrumpen) los dice un cliente reactivo en lugar del texto fijo. */
+  readonly clienteReactivo?: ClienteReactivo;
 }
 
 export function proveedorFalsoGuionado<R extends string, E extends object, M extends MemoriaObservable>(guion: GuionLlamada<R, E, M>, memoria: M): ProveedorSimulable {
@@ -126,14 +147,20 @@ export async function correrGuionConAdaptador<R extends string, E extends object
     await proveedor.inactivo();
     await ctrl.vacio();
   };
+  const reactivo = opciones.clienteReactivo;
+  const guionCliente = guion.turnos.flatMap((t) => (t.kind === "voz" || t.kind === "confuso" ? [t.cliente] : []));
   if (iniciada) {
     for (const t of guion.turnos) {
       switch (t.kind) {
-        case "voz":
+        case "voz": {
           if (t.interrumpe) await ctrl.usuarioHabla();
-          await ctrl.usuarioDijo(t.cliente);
+          // Un turno que interrumpe se dice tal cual: prueba el barge-in, no la conversacion.
+          const dicho = reactivo && !t.interrumpe ? await reactivo.decir({ guionId: guion.id, planeado: t.cliente, guionCliente, transcripcion: ctrl.transcripcion }) : t.cliente;
+          if (dicho === null) break;
+          await ctrl.usuarioDijo(dicho);
           await sincronizar();
           break;
+        }
         case "confuso":
           await ctrl.usuarioDijo(t.cliente, false);
           break;
@@ -167,6 +194,14 @@ export async function correrGuionConAdaptador<R extends string, E extends object
     }
   }
   await sincronizar();
+  if (iniciada && reactivo) {
+    for (let extra = 0; extra < (reactivo.turnosExtraMax ?? 4) && ctrl.maquina.estadoActual !== "cerrada"; extra++) {
+      const dicho = await reactivo.decir({ guionId: guion.id, planeado: null, guionCliente, transcripcion: ctrl.transcripcion });
+      if (dicho === null) break;
+      await ctrl.usuarioDijo(dicho);
+      await sincronizar();
+    }
+  }
   // El guion termino con la llamada abierta: el cliente cuelga.
   if (iniciada && ctrl.maquina.estadoActual !== "cerrada") await ctrl.clienteCuelga();
   const resultado = iniciada ? (ctrl.maquina.resultado ?? "abandonado") : "no_iniciada";
