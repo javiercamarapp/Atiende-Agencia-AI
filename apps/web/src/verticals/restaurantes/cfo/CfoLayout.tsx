@@ -26,7 +26,7 @@ export type CfoLayoutProps = RestaurantesShellContext & {
 
 export function CfoLayout(props: CfoLayoutProps) {
   // Rol sin `cfo.ver` (o desconocido): ni siquiera se piden datos.
-  if (!puedeEn(props.role, "cfo.ver")) return <SinAccesoCfo />;
+  if (!puedeEn(props.role, "cfo.ver")) return <SinAccesoCfo pantallaCompleta />;
   return <CfoLayoutConAcceso {...props} />;
 }
 

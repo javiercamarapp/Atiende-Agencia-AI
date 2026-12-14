@@ -45,7 +45,7 @@ export function ResumenGeneralPage(props: ResumenGeneralPageProps) {
   if (!puedeEn(props.role, "cfo.ver")) {
     return (
       <PageContainer>
-        <EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} />
+        <EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} tituloNivel1 />
       </PageContainer>
     );
   }
@@ -103,7 +103,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
   const rango = filtros.desde === filtros.hasta ? fecha(filtros.hasta, "media") : `${fecha(filtros.desde, "diaMes")} – ${fecha(filtros.hasta, "media")}`;
 
   if (carga.fase === "cargando") return <PageContainer><EstadoCargando etiqueta={t("general.cargando")} /></PageContainer>;
-  if (carga.fase === "sin_acceso") return <PageContainer><EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} /></PageContainer>;
+  if (carga.fase === "sin_acceso") return <PageContainer><EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} tituloNivel1 /></PageContainer>;
   if (carga.fase === "no_disponible") return <PageContainer><EstadoVacio icon={Store} titulo={t("general.noDisponible.titulo")} mensaje={t("general.noDisponible.mensaje")} /></PageContainer>;
   if (carga.fase === "error") return <PageContainer><EstadoError titulo={t("general.error.titulo")} mensaje={t("general.error.mensaje")} onReintentar={() => setIntento((n) => n + 1)} /></PageContainer>;
 
