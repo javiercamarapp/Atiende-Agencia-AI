@@ -319,6 +319,20 @@ export async function leerRepartoPedido(session: TenantDbSession, ids: { readonl
           where order_id = $1::uuid and organization_id = $2::uuid;`,
         [ids.orderId, ids.organizationId],
       );
+      // Envio cobrado (migracion 115): lectura aparte con su propio SAVEPOINT; sin la 115 (42703) el mensaje sale sin renglon de envio.
+      const costoEnvio = await runWithSavepointFallback<number | null>({
+        session,
+        savepointName: "sp_reparto_pedido_envio",
+        primary: async () => {
+          const { rows: envio } = await session.query<{ cargo_envio: string | null }>(
+            `select cargo_envio from restaurantes.orders where id = $1::uuid and organization_id = $2::uuid;`,
+            [ids.orderId, ids.organizationId],
+          );
+          return numero(envio[0]?.cargo_envio ?? null);
+        },
+        isRecoverable: (err) => isMigrationPendingError(err),
+        fallback: async () => null,
+      });
       const mensaje = mensajeGrupoRepartidores({
         marca: String(d["marca"] ?? ""),
         folio: numero(d["order_number"]),
@@ -328,7 +342,7 @@ export async function leerRepartoPedido(session: TenantDbSession, ids: { readonl
         pagoTransferenciaEstado: (d["pago_transferencia_estado"] as string | null) ?? null,
         total: numero(d["total"]) ?? 0,
         pagaCon: numero(d["paga_con"]),
-        costoEnvio: null,
+        costoEnvio,
         clienteNombre: (d["cliente_nombre"] as string | null) ?? null,
         clienteDireccion: (d["cliente_direccion"] as string | null) ?? null,
       });
