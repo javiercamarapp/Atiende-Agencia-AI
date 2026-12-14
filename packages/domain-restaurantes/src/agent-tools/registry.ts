@@ -3420,6 +3420,13 @@ function conMarcaUrgente(mensaje: string | undefined): string {
   return sin ? `${MARCA_AVISO_URGENTE}\n${sin}` : MARCA_AVISO_URGENTE;
 }
 
+/** Error del sistema al crear el pedido (ronda 95, R12): ademas del aviso generico, le dice al modelo que NO hay pedido, que reintente una vez y que despues escale; en las corridas
+ * reales el modelo solo decia «la sucursal le confirmara» sin reintentar ni avisar. Empieza con el texto generico para quien lo compare por prefijo. */
+export const ERROR_INTERNO_CREAR_PEDIDO =
+  "Error interno al ejecutar la herramienta: NO se creó el pedido. Reintente crear_pedido UNA sola vez con los mismos datos. Si vuelve a fallar, llame escalar_a_humano con motivo falla_sistema y dígale al cliente que un compañero de la sucursal registra su pedido y le confirma; nunca diga que ya quedó registrado.";
+/** Resumen del aviso falla_sistema que deja el servidor cuando crear_pedido fallo por un error del sistema y el modelo no escalo (candado de R12, perfil PM sin cerebro v2). */
+export const AVISO_CREAR_PEDIDO_FALLO_INTERNO = "crear_pedido falló por un error del sistema y el pedido NO quedó registrado: contactar al cliente y registrarlo a mano una sola vez.";
+
 /**
  * Variante para turnos dentro de una transaccion compartida (WhatsApp): SAVEPOINT propio por tool
  * call y errores de negocio convertidos en una respuesta `{error}` normal, nunca en una
@@ -3438,7 +3445,7 @@ export async function executeAgentToolSafely(repo: RestaurantesRepository, ctx: 
       console.error(`[agent-tools] ${name} fallo con error interno: ${descripcionSeguraDeError(err)}`);
     }
     return {
-      result: { error: esRegla ? (err as Error).message : "Error interno al ejecutar la herramienta" },
+      result: { error: esRegla ? (err as Error).message : name === "crear_pedido" ? ERROR_INTERNO_CREAR_PEDIDO : "Error interno al ejecutar la herramienta" },
       orderId: null,
       propertyId: null,
       ...(esRegla ? {} : { fallaSistema: true }),

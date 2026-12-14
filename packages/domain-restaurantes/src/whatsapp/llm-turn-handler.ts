@@ -37,7 +37,7 @@ import type { AutopilotoTurnoHooks } from "./autopiloto-turno.ts";
 import type { AgregadosHook } from "../agregados/tipos.ts";
 import { asistentePidioConfirmarResumen, bloqueCotizacionVigente, QUOTE_TTL_MS, resumenMostradoEnHistorial } from "../agent-tools/order-flow.ts";
 import { cierreMaquinaActiva, clasificarRespuestaCierre, componerRespuestaConResumen, corregirHoraDeRecogidaEnRespuesta, datosDeCierreDeContexto, estadoDeCierre, pagoConVistoBuenoAlResumen, type DatosDeCierre } from "../agent-tools/cierre-maquina.ts";
-import { INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO, MARCA_AVISO_DEL_SERVIDOR, MENSAJE_PEDIDO_GRANDE_PENDIENTE, executeAgentToolSafely, toolDefinitionsForChannel } from "../agent-tools/registry.ts";
+import { AVISO_CREAR_PEDIDO_FALLO_INTERNO, INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO, MARCA_AVISO_DEL_SERVIDOR, MENSAJE_PEDIDO_GRANDE_PENDIENTE, executeAgentToolSafely, toolDefinitionsForChannel } from "../agent-tools/registry.ts";
 import { armarBloquePedidoParaAviso } from "../aviso-pedido-gerente.ts";
 import type { AgentToolOutcome } from "../agent-tools/registry.ts";
 import { planCierreDeterminista } from "../agent-tools/cierre-determinista.ts";
@@ -1707,6 +1707,17 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
                 { customer_name: !customer.isNew && customer.name ? customer.name : "Cliente", reason: MOTIVO_PEDIDO_NO_REGISTRADO, message: "No se pudo registrar el pedido del cliente por un error del sistema (crear_pedido). Contáctelo para tomarlo." },
               );
             }
+          }
+          // Ronda 95 (candado de R12 sin cerebro v2, L47/C21 de las corridas reales): crear_pedido fallo por un error del sistema, no quedo pedido y el modelo no aviso al equipo
+          // (dijo «la sucursal le confirmara» sin escalar): el servidor deja el aviso falla_sistema para que una persona lo registre. Con cerebro v2 lo cubre R81-G (arriba).
+          if (perfil === "taqueria_pm" && !cerebroV2 && !preview && crearFalloInternoEnTurno && orderId === null && !escalarMotivo) {
+            const aviso = await executeAgentToolSafely(
+              repo,
+              { organizationId, channel: "whatsapp", phone, entryPropertyId: activeEntryBranch?.propertyId ?? null, sourceEventId: messageId ?? null, ...modoCtx },
+              "escalar_a_humano",
+              { customer_name: !customer.isNew && customer.name ? customer.name : "Cliente", motivo: "falla_sistema", resumen: AVISO_CREAR_PEDIDO_FALLO_INTERNO },
+            );
+            if (!isToolErrorResult(aviso.result)) escalarMotivo = "falla_sistema";
           }
           const replyFinal = safeReply(respuesta);
           // B03: resumen por confirmar (cotizacion de ESTE turno, aun sin pedido): el webhook agrega los botones. Si no se puede comprobar la cotizacion vigente en el
