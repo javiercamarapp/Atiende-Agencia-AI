@@ -295,6 +295,7 @@ describe("cliente simulado: no cambia el tipo de entrega de su guion (L33)", () 
     const { cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
     const s = sistemaClienteSimulado(cargarSuite().casos.find((x) => x.id === "L25")!, "Victory Altabrisa");
     expect(s).toMatch(/justo el producto que usted nombro.*quede con el que usted nombro/);
+    expect(s).toContain("repita el producto tal como lo dice su guion");
   });
 });
 
@@ -377,5 +378,24 @@ describe("mundo: solicitar_agregado_pedido como el camino exitoso del servidor (
     const r = m.ejecutar("solicitar_agregado_pedido", { items: [{ product_id: "p_192", product_name: "Coca-Cola", requested_quantity: 1 }] });
     expect(r).toMatchObject({ ok: true, mensaje_al_cliente: MENSAJE_CAMBIO_PEDIDO_ENVIADO, instruccion: INSTRUCCION_DECIR_AGREGADO });
     expect(m.escalaciones.map((e) => e.motivo)).toEqual(["cancelacion_modificacion"]);
+  });
+});
+
+describe("mundo: espejo de la validacion del nombre del pedido (orders.ts, ronda 95 L46 y C11)", () => {
+  it("crear_pedido a nombre de «Cliente nuevo» se rechaza con el texto del servidor; con el nombre del cliente pasa", async () => {
+    const { Mundo, cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const { NOMBRE_NO_UTILIZABLE_MENSAJE } = await import("../src/orders.ts");
+    const m = new Mundo(cargarSuite().casos.find((x) => x.id === "C11")!);
+    const q = m.ejecutar("buscar_producto", { query: "alambre de pastor", branch_slug: "t1" }) as { id: string }[];
+    const items = [{ product_id: q[0]!.id, requested_quantity: 5 }];
+    m.cliente("quiero una orden de alambre para recoger, pago con tarjeta");
+    const cot = m.ejecutar("cotizar_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", items }) as { quote: { total: number } };
+    m.agente(`Le confirmo: alambre de pastor, pago con tarjeta. Total: $${cot.quote.total}. ¿Es correcto?`);
+    m.cliente("Sí, es correcto.");
+    m.ejecutar("confirmar_resumen", {});
+    const crear = (customer_name: string) => m.ejecutar("crear_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", customer_name, items, hora_recogida: "15:30" }) as { error?: string };
+    expect(crear("Cliente nuevo").error).toBe(NOMBRE_NO_UTILIZABLE_MENSAJE);
+    expect(m.comandas).toHaveLength(0);
+    expect(crear("Luz Moo").error).toBeUndefined();
   });
 });
