@@ -43,6 +43,9 @@ import {
   UserCog,
   Users,
   UtensilsCrossed,
+  Activity,
+  LayoutGrid,
+  ListChecks,
 } from "lucide-react";
 import { MarcaNegocio, SelectorSucursal, useAmbitoVertical, useT, VarianteEstadoVacioProvider, VerticalShellEstado } from "@atiende/ui";
 import type { BottomNavItem, SidebarSection, Traductor } from "@atiende/ui";
@@ -171,6 +174,8 @@ export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolea
         // PL-23: las promociones son de owner/admin (el servidor las rechaza con 403 para staff).
         ...(canSeePromociones ? [{ to: `${base}/promociones`, label: t("nav.promociones"), icon: Tag }] : []),
         { to: `${base}/clientes`, label: t("nav.clientes"), icon: Users },
+        // Paginas ops (migracion 116): matriz producto x sucursal; la edicion es de owner/admin y el staff general la lee.
+        { to: `${base}/menu/disponibilidad`, label: t("nav.disponibilidad"), icon: LayoutGrid },
         // Autopiloto 2: campañas de reactivación (solo owner/admin: el servidor exige el mismo umbral).
         ...(canSeeStaff ? [{ to: `${base}/campanas`, label: t("nav.campanas"), icon: Megaphone }] : []),
       ],
@@ -185,6 +190,13 @@ export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolea
         { to: `${base}/historial`, label: t("nav.historial"), icon: History },
         // FASE 3: bitácora de auditoría, lectura SOLO owner/admin (mismo mandato que el servidor).
         ...(canSeeStaff ? [{ to: `${base}/auditoria`, label: t("nav.auditoria"), icon: ClipboardCheck }] : []),
+        // Paginas ops (migracion 116): indicadores de operacion y solicitudes (owner/admin, igual que el servidor).
+        ...(canSeeStaff
+          ? [
+              { to: `${base}/reportes/operacion`, label: t("nav.indicadoresOperacion"), icon: Activity },
+              { to: `${base}/reportes/solicitudes`, label: t("nav.solicitudes"), icon: ListChecks },
+            ]
+          : []),
       ],
     },
   ];
