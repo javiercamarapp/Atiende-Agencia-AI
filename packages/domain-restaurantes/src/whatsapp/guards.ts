@@ -940,6 +940,22 @@ export function reemplazarFugaDePrompt(reply: string, nombresDeHerramientas: rea
 // Una negativa que explica y sigue atendiendo («I'm sorry, we don't deliver there. Would you like to pick it up?», «Disculpe, no puedo regalar producto…») NO cae.
 const NEGATIVA_ENLATADA_EN =
   /^(?:(?:i['’]?m|i\s+am)\s+(?:very\s+|really\s+|so\s+)?sorry|sorry|unfortunately|i\s+apologi[sz]e)?[,.]?\s*(?:but\s+)?i\s+(?:can(?:['’]?t|not|\s+not)|am\s+(?:unable|not\s+able)\s+to|won['’]?t\s+be\s+able\s+to)\s+(?:assist|help|comply|continue|fulfill|proceed)(?:\s+(?:you\s+)?with\s+(?:that|this)(?:\s+request)?)?[.!]?$/i;
+/** Saludo con la hora del dia al inicio del mensaje (o en su primera frase): «Buenas tardes», «Buenos días», «Hola». */
+const SALUDO_INICIAL_RE = /\b(?:hola|buen[oa]s?\s+(?:d[ií]as|tardes|noches)|buen\s+d[ií]a)\b/i;
+
+/**
+ * Candado del saludo (perfil PM): el prompt manda saludar en el PRIMER mensaje de la conversacion con el saludo segun la hora; el modelo a veces
+ * contesta directo (r0/r1 de la ronda 95: C10, C16, L35, L43 sin saludo). Si el primer mensaje no saluda en su primera frase, se antepone el saludo
+ * del servidor. Un mensaje que ya saluda, o uno vacio, no se toca. Pura.
+ */
+export function asegurarSaludoInicial(respuesta: string, saludo: string): string {
+  const texto = respuesta.trim();
+  if (!texto || !saludo.trim()) return respuesta;
+  const primeraFrase = texto.split(/(?<=[.!?¿¡])\s+|\n/)[0] ?? texto;
+  if (SALUDO_INICIAL_RE.test(primeraFrase.slice(0, 160))) return respuesta;
+  return `${saludo.trim().replace(/[.,!]+$/, "")}. ${texto}`;
+}
+
 export function esNegativaGenericaDelModelo(r: { readonly text?: string | null; readonly toolCalls?: readonly unknown[] | null; readonly refusal?: boolean; readonly finishReason?: string }): boolean {
   if ((r.toolCalls?.length ?? 0) > 0) return false;
   if (r.refusal === true || r.finishReason === "content_filter") return true;
