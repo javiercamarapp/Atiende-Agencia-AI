@@ -459,3 +459,44 @@ select public.t_como('');
 select public.t_exigir(restaurantes.pedido_destino_maps_url_guardado('00000000-0000-0000-0000-0000000e9801', '00000000-0000-0000-0000-0000000e98d1', 'Otra calle') is null, 'otro domicilio: null');
 select (restaurantes.pedido_destino_maps_url_guardado('00000000-0000-0000-0000-0000000e9801', '00000000-0000-0000-0000-0000000e98d1', 'Calle 60 #500, Centro') like 'https://%')::int as sistema_deberia_ser_1;
 rollback;
+
+-- ===================================================================================================================================
+-- J. Carga de cocina (114): abiertos ahora + p90 historico de pedidos abiertos a la vez en la misma hora local
+-- ===================================================================================================================================
+\echo '=== J1. sin historial suficiente (< 12 instantes; c3 cuenta solo hoy): capacidad null (no se inventa); abiertos = pendientes/preparando de A1 ==='
+begin;
+set local role authenticated;
+select public.t_como('00000000-0000-0000-0000-0000000e9812');
+select (r->'capacidad_p90' = 'null'::jsonb and (r->>'abiertos')::int = 1 and (r->>'muestras')::int < 12)::int as sin_historial_deberia_ser_1
+from (select restaurantes.mapas_carga_cocina('00000000-0000-0000-0000-0000000e9801', '00000000-0000-0000-0000-0000000e98a1') r) x;
+rollback;
+
+\echo '=== J2. con 8 semanas de historial en esta hora (2 pedidos a la vez): p90 = 2; cancelados y programados no cuentan ==='
+begin;
+insert into restaurantes.orders (organization_id, property_id, customer_name, customer_phone, total, status, items, source, canal, order_number, created_at, listo_at)
+select '00000000-0000-0000-0000-0000000e9801', '00000000-0000-0000-0000-0000000e98a1', 'Hist', '+52 999 555 0000', 100, 'completado', '[]', 'whatsapp', 'domicilio',
+       988000 + (d * 10) + k, date_trunc('hour', now()) - (d || ' days')::interval + interval '1 minute', date_trunc('hour', now()) - (d || ' days')::interval + interval '50 minutes'
+from generate_series(1, 20) d, generate_series(1, 2) k;
+insert into restaurantes.orders (organization_id, property_id, customer_name, customer_phone, total, status, items, source, canal, order_number, created_at, listo_at)
+select '00000000-0000-0000-0000-0000000e9801', '00000000-0000-0000-0000-0000000e98a1', 'Cancelado', '+52 999 555 0001', 100, 'cancelado', '[]', 'whatsapp', 'domicilio',
+       989000 + d, date_trunc('hour', now()) - (d || ' days')::interval + interval '2 minutes', date_trunc('hour', now()) - (d || ' days')::interval + interval '55 minutes'
+from generate_series(1, 20) d;
+set local role authenticated;
+select public.t_como('00000000-0000-0000-0000-0000000e9811');
+select ((r->>'capacidad_p90')::numeric = 2 and (r->>'muestras')::int >= 12)::int as p90_deberia_ser_1
+from (select restaurantes.mapas_carga_cocina('00000000-0000-0000-0000-0000000e9801', '00000000-0000-0000-0000-0000000e98a1') r) x;
+rollback;
+
+\echo '=== J3. staff de otra sucursal, repartidor, owner B y anon: 42501 ==='
+begin;
+set local role authenticated;
+select public.t_como('00000000-0000-0000-0000-0000000e9813');
+select public.t_esperar_error($$select restaurantes.mapas_carga_cocina('00000000-0000-0000-0000-0000000e9801', '00000000-0000-0000-0000-0000000e98a1')$$, '42501');
+select public.t_como('00000000-0000-0000-0000-0000000e9814');
+select public.t_esperar_error($$select restaurantes.mapas_carga_cocina('00000000-0000-0000-0000-0000000e9801', '00000000-0000-0000-0000-0000000e98a1')$$, '42501');
+select public.t_como('00000000-0000-0000-0000-0000000e9817');
+select public.t_esperar_error($$select restaurantes.mapas_carga_cocina('00000000-0000-0000-0000-0000000e9802', '00000000-0000-0000-0000-0000000e98a1')$$, '42501');
+set local role anon;
+select public.t_esperar_error($$select restaurantes.mapas_carga_cocina('00000000-0000-0000-0000-0000000e9801', '00000000-0000-0000-0000-0000000e98a1')$$, '42501');
+select 0 as anon_deberia_ser_0;
+rollback;
