@@ -47,6 +47,7 @@ import { loteAdmiteResumenSinVuelta, type LlamadaDelLote } from "./cerebro-v2/re
 import { aclararUnaOrdenNoSonN, bloqueCantidadNoMultiplo, bloqueGringasYMestizasComoOrdenes, bloquePlatillosComoOrdenes, bloqueProductoNoManejado, bloqueUnaOrdenNoSonN, objecionUnaNoN } from "../unidades-pm.ts";
 import { bloquePedidoPendienteTrasFalla } from "./falla-pendiente.ts";
 import { CONTADOR_AGENTE_UMBRAL, COPY_ESCALACION_CONTADOR, contarAgente, intentoDeColoniaDelCliente, pareceSoloNombre, pideRepetir } from "./contadores-agente.ts";
+import { COPY_ESCALACION_PLAZO, debeEscalarPorPlazo } from "./escalacion-por-plazo.ts";
 import { bloqueDatosYaConsultados } from "./datos-ya-consultados.ts";
 import { BLOQUE_CONTEXTO_PRECARGADO, BLOQUE_CONTEXTO_PRECARGADO_V2, PRECARGA_V2_TOPE_MS, coloniaDelMensaje, firmaDeLecturaPrecargable, intercambioPrecargado, mensajeParaPrecargaV2, mensajeSinColonia, precargarBusquedas, resultadoClientePrecargado } from "./contexto-precargado.ts";
 import type { ConversationMessage, RestaurantesRepository } from "../repository.ts";
@@ -936,6 +937,28 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         return done({ reply: COPY_ESCALACION_CONTADOR[motivo], orderId, propertyId });
       };
       const noEntiendeActivo = perfil === "taqueria_pm" && !(config.motivosDesactivados ?? []).includes("no_entiende");
+      // Plazo de la organizacion para pasar el chat a una persona (migracion 119, reparto_config): los intentos fallidos seguidos sustituyen a los 2 de
+      // siempre y, con plazo en minutos, la conversacion sin pedido escala UNA vez al cruzarlo (escalacion existente, motivo del sistema no_puedo_resolver).
+      // Sin la 119 o sin configurar: null y el comportamiento de siempre. La vista previa no lee ni escala.
+      const umbralesEscalacion = preview || !repo.leerUmbralesEscalacionAgente ? null : await repo.leerUmbralesEscalacionAgente(organizationId).catch(() => null);
+      const umbralIntentos = umbralesEscalacion?.intentos ?? CONTADOR_AGENTE_UMBRAL;
+      if (!preview && umbralesEscalacion?.minutos && debeEscalarPorPlazo(messages, umbralesEscalacion.minutos, now())) {
+        const ultimoDelCliente = [...messages].reverse().find((m) => m.role === "user");
+        const avisoPlazo = await executeAgentToolSafely(
+          repo,
+          { organizationId, channel: "whatsapp", phone, lockedPropertyId: activeEntryBranch?.propertyId ?? null, sourceEventId: messageId ?? null, ...modoCtx },
+          "escalar_a_humano",
+          {
+            customer_name: !customer.isNew && customer.name ? customer.name : "Cliente",
+            motivo: "no_puedo_resolver",
+            resumen: `La conversación pasó el plazo de ${umbralesEscalacion.minutos} minutos sin pedido que fijó el negocio. Último mensaje del cliente: ${(ultimoDelCliente?.content ?? "").slice(0, 300)}`,
+          },
+        );
+        if (!isToolErrorResult(avisoPlazo.result)) {
+          escalarMotivo = "no_puedo_resolver";
+          return done({ reply: COPY_ESCALACION_PLAZO, orderId, propertyId });
+        }
+      }
 
       // Motivos de alto riesgo (cancelacion, cobro, ARCO, alergia, transferencia, queja, "quiero una
       // persona"): no se dejan al criterio del modelo. Se avisa al equipo ANTES del LLM y se responde fijo.
@@ -1603,7 +1626,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             // Solo el texto del modelo cuenta: el respaldo por respuesta vacia (PM_COPY.repetirPedido) no es un 'no entiendo' del agente.
             if (completion.text && pideRepetir(completion.text)) {
               const n = (await contar(repo, organizationId, phone, "no_entiende", "incrementar")) ?? (noEntiendeEnTurno += 1);
-              if (n >= CONTADOR_AGENTE_UMBRAL) return escalarPorContador("no_entiende", `El agente no logró entender al cliente ${CONTADOR_AGENTE_UMBRAL} veces seguidas. Último mensaje: ${(mensajesSinResponder(messages).slice(-1)[0]?.content ?? "").slice(0, 300)}`);
+              if (n >= umbralIntentos) return escalarPorContador("no_entiende", `El agente no logró entender al cliente ${umbralIntentos} veces seguidas. Último mensaje: ${(mensajesSinResponder(messages).slice(-1)[0]?.content ?? "").slice(0, 300)}`);
             } else {
               await contar(repo, organizationId, phone, "no_entiende", "reiniciar");
             }
@@ -2015,7 +2038,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             const sinIntentoDelCliente = cerebroV2 && !conCoordenadas && !intentoDeColoniaDelCliente(input.colonia, textoPendiente);
             if (estado === "no_reconocida" && !soloNombre && !sinIntentoDelCliente) {
               const n = (await contar(repo, organizationId, phone, "colonia_no_reconocida", "incrementar")) ?? (coloniaFallosEnTurno += 1);
-              if (n >= CONTADOR_AGENTE_UMBRAL) return escalarPorContador("zona_no_reconocida", `La colonia no se reconoció ${CONTADOR_AGENTE_UMBRAL} veces seguidas. Último mensaje: ${(mensajesSinResponder(messages).slice(-1)[0]?.content ?? "").slice(0, 300)}`);
+              if (n >= umbralIntentos) return escalarPorContador("zona_no_reconocida", `La colonia no se reconoció ${umbralIntentos} veces seguidas. Último mensaje: ${(mensajesSinResponder(messages).slice(-1)[0]?.content ?? "").slice(0, 300)}`);
             } else if (estado === "asignada" || estado === "fuera_de_zona") {
               await contar(repo, organizationId, phone, "colonia_no_reconocida", "reiniciar");
             }

@@ -100,6 +100,7 @@ import type { ClaveContadorAgente } from "./whatsapp/contadores-agente.ts";
 import { RESUMEN_CONFIG_VACIA, ResumenConfigNoDisponibleError, ResumenConfigRechazadaError, digitosBusquedaTelefono, EMPTY_BRANCH_POLICY, ESTADOS_INCIDENCIA, MOTIVOS_ESCALACION_DESACTIVABLES, TONOS_AGENTE_WHATSAPP, type TonoAgenteWhatsApp } from "./types.ts";
 import { fotoConfigAgente } from "./whatsapp/agent-config-editor.ts";
 import { leerHorarioPersistido } from "./horarios.ts";
+import { leerUmbralesEscalacionAgente } from "./reparto/fase1.ts";
 import type {
   ChannelStatsRow,
   AvisoDelTelefono,
@@ -1782,6 +1783,10 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       if (code === "22023") throw new PagoTransferenciaNoAplicaError("el pedido no es un pago por transferencia");
       throw err;
     }
+  }
+
+  async leerUmbralesEscalacionAgente(organizationId: string): Promise<{ readonly minutos: number | null; readonly intentos: number | null } | null> {
+    return leerUmbralesEscalacionAgente(this.db, organizationId);
   }
 
   async encolarSolicitudReparto(input: SolicitudRepartoInput): Promise<"encolada" | "duplicada" | "no_disponible"> {
