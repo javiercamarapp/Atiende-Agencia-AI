@@ -8,6 +8,8 @@ import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 
 test.describe("restaurantes @humo", () => {
   test("owner: entra, recorre todo el menu sin errores de consola ni 5xx", async ({ page, iniciarSesion, vigilante }) => {
+    // Recorre cada destino abriendo su menu de grupo: con las seis paginas nuevas del 14-dic rebasa el tope por defecto en CI (como el recorrido por rol).
+    test.slow();
     const aterrizaje = await iniciarSesion("restaurantes", "owner");
     expect(aterrizaje).toBe(`/restaurantes/${restaurantes.orgSlug}`);
     await afirmarPantallaSana(page, "panel");
