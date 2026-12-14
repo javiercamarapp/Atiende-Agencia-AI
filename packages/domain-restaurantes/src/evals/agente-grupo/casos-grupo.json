@@ -450,7 +450,7 @@
      }
     ],
     "dice": [
-     "(lunes|hoy no|no (hay|tenemos) promo)"
+     "(lunes|hoy no|no (hay|tengo|tenemos)[^.?!]{0,40}promo)"
     ]
    }
   },

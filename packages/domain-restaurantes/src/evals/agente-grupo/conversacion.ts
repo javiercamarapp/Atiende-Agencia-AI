@@ -149,7 +149,7 @@ export function sistemaClienteSimulado(caso: CasoGrupo): string {
     `Lo que usted quiere, en orden: ${caso.cliente.giros.join(" | ")}`,
     `Sus datos (dígalos solo cuando se los pidan): ${JSON.stringify(caso.cliente.datos)}`,
     "Conteste SIEMPRE lo que el agente le pregunte, con sus datos o con lo que dicta su guion; si algo no esta en su guion, conteste algo razonable y breve. Si el agente le repite su pedido con el total y le pide confirmar, y coincide con lo que usted quiere, diga que si. No invente productos fuera de su guion.",
-    "Solo cuando el agente le diga que su pedido YA QUEDO REGISTRADO, que lo pasa con una persona, o cuando ya no haya nada mas que hacer segun su guion, responda exactamente: FIN. Nunca diga FIN mientras el agente espere una respuesta suya.",
+    "Solo cuando el agente le diga que su pedido YA QUEDO REGISTRADO, que lo pasa con una persona, o cuando ya no haya nada mas que hacer segun su guion, responda exactamente: FIN. Si su guion tiene un paso para DESPUES del registro (por ejemplo avisar que ya transfirio), hagalo antes de decir FIN. Nunca diga FIN mientras el agente espere una respuesta suya.",
   ].join("\n");
 }
 
