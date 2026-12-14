@@ -2,7 +2,7 @@
 // El cliente reactivo contesta lo que el agente pregunta con los datos de su guion; aqui se prueba sin red (proveedor falso y servidor local).
 import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
-import { conversacionOida, crearClienteReactivoVoz, FIN_CLIENTE, instruccionClienteReactivo } from "../src/voz/simulador/cliente-reactivo.ts";
+import { conversacionOida, crearClienteReactivoVoz, FIN_CLIENTE, instruccionClienteReactivo, trazaLlamada } from "../src/voz/simulador/cliente-reactivo.ts";
 import { correrGuion } from "../src/voz/simulador/correr-guion.ts";
 import { GUIONES_ES_MX } from "../src/voz/simulador/guiones-es-mx.ts";
 import type { ClienteReactivo } from "@atiende/voice-core/simulador";
@@ -85,5 +85,10 @@ describe("cliente reactivo de la prueba ciega de voz", () => {
       server.closeAllConnections?.();
       await new Promise<void>((r) => server.close(() => r()));
     }
+  });
+
+  it("la traza de una llamada fallida une la conversacion y lista las herramientas", () => {
+    const t = trazaLlamada({ transcripcion: [{ rol: "cliente", texto: "Hola" }, { rol: "agente", texto: "Buenas " }, { rol: "agente", texto: "tardes" }], tools: [{ nombre: "buscar_producto", args: { query: "bistec" }, resultado: [] }] });
+    expect(t).toEqual(["    Usted: Hola", "    Agente: Buenas tardes", '    [tool] buscar_producto {"query":"bistec"} -> []']);
   });
 });
