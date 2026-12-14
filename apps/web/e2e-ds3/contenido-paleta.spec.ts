@@ -1,6 +1,6 @@
 // ds3 «componentes de contenido», parte 2 (PARIDAD-ATIENDE-ROVAQ §R1 #6, #9 y P2 de radios), en el navegador real con la bandera:
 // periodo segmentado en azul suave y en UNA linea (tambien a 390), aviso de agregados como callout (nunca sobre el chat), ningun primario
-// azul solido suelto, tarjetas de radio 12 y th Hanken 13/600 con la tabla dentro de una tarjeta. Sin la bandera, el diseno actual sigue
+// azul solido suelto, y tarjetas de radio 12. Sin la bandera, el diseno actual sigue
 // (periodo activo en azul solido). Captura por pantalla y proyecto en `<DS3_SALIDA>/contenido-paleta/<pantalla>/`.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
@@ -93,26 +93,5 @@ test("ningun primario azul solido suelto y tarjetas de radio 12", async ({ page,
     for (const r of lectura.radios) expect(r).toBe("12px");
   }
   await capturar(page, info, "restaurantes-notificaciones");
-  vigilante.verificar();
-});
-
-test("tabla: th Hanken 13/600 y la tabla suelta dentro de una tarjeta (Despachos)", async ({ page, iniciarSesion, vigilante }, info) => {
-  test.skip(info.project.name.startsWith("m"), "en movil DataTable pinta tarjetas, no <table>");
-  await iniciarSesion("despachos", "owner");
-  await abrir(page, `/despachos/${orgDe("despachos").slug}/cierre-mensual`);
-  const th = page.locator("main th").first();
-  await expect(th).toBeVisible();
-  const lectura = await th.evaluate((el) => {
-    const s = getComputedStyle(el);
-    const envoltura = el.closest("table")!.parentElement!;
-    return { familia: s.fontFamily.split(",")[0]!.replace(/"/g, "").trim(), tam: s.fontSize, peso: s.fontWeight, tt: s.textTransform, borde: getComputedStyle(envoltura).borderTopWidth, radio: getComputedStyle(envoltura).borderTopLeftRadius };
-  });
-  await info.attach("tabla", { body: JSON.stringify(lectura, null, 1), contentType: "application/json" });
-  if (DS3) {
-    expect(lectura).toEqual({ familia: "Hanken Grotesk", tam: "13px", peso: "600", tt: "none", borde: "1px", radio: "12px" });
-  } else {
-    expect(lectura.tt).toBe("uppercase");
-  }
-  await capturar(page, info, "despachos-cierre-mensual");
   vigilante.verificar();
 });

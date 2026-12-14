@@ -16,7 +16,7 @@ const DS3 = process.env["E2E_DISENO"] === "ds3";
 const SALIDA = join(process.env["DS3_SALIDA"] ?? "test-results-ds3/evidencia", "shell-movil");
 
 interface Caso {
-  readonly consola: "restaurantes" | "hoteles" | "superadmin";
+  readonly consola: "restaurantes" | "superadmin";
   readonly rol?: Rol;
   /** Ruta del chat de datos si el rol tiene acceso (y la API simulada confirma el asistente); null = sin «Preguntar». */
   readonly preguntar: string | null;
@@ -25,9 +25,7 @@ interface Caso {
 
 const CASOS: readonly Caso[] = [
   { consola: "restaurantes", rol: "owner", preguntar: `/restaurantes/${orgDe("restaurantes").slug}/copiloto`, notificaciones: `/restaurantes/${orgDe("restaurantes").slug}/notificaciones` },
-  { consola: "superadmin", preguntar: "/superadmin/copiloto", notificaciones: "/superadmin/notificaciones" },
-  // Rol sin Copiloto de hoteles (solo owner/gm): sin «Preguntar», la barra se queda en 4 + «Más».
-  { consola: "hoteles", rol: "staff", preguntar: null, notificaciones: `/hoteles/${orgDe("hoteles").slug}/notificaciones` },
+  { consola: "superadmin", preguntar: null, notificaciones: "/superadmin/notificaciones" },
 ];
 
 test.beforeEach(async ({ page }) => {

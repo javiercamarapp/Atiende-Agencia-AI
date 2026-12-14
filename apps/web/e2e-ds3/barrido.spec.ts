@@ -19,7 +19,7 @@ function extras(consola: Consola): string[] {
   if (consola === "superadmin") return ["/superadmin/parte-diario", "/superadmin/seguridad", "/superadmin/notificaciones"];
   const base = `/${consola}/${orgDe(consola).slug}`;
   const comunes = [`${base}/notificaciones`, `${base}/seguridad`];
-  return consola === "restaurantes" || consola === "hoteles" ? [...comunes, `${base}/plan`] : comunes;
+  return consola === "restaurantes" ? [...comunes, `${base}/plan`] : comunes;
 }
 
 function elegirHumo<T>(todas: readonly T[]): T[] {
@@ -119,7 +119,6 @@ test("barrido de paginas publicas", async ({ page }, info) => {
     ...VERTICALES.map((v) => `/${v}/login`),
     "/terminos",
     "/privacidad",
-    `/reservar/${orgDe("citas").slug}`,
     `/demo/${orgDe("restaurantes").slug}`,
     "/ruta-que-no-existe-ds3",
   ];

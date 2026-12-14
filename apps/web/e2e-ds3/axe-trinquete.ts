@@ -7,7 +7,7 @@
 export const ETIQUETAS_WCAG = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] as const;
 
 export interface EntradaAxe {
-  /** Pantalla y proyecto de Playwright: `"/citas/login @d1440-claro"` (el contraste cambia con el tema y el ancho). */
+  /** Pantalla y proyecto de Playwright: `"/restaurantes/login @d1440-claro"` (el contraste cambia con el tema y el ancho). */
   readonly ruta: string;
   /** Id de la regla de axe (`color-contrast`, `label`, ...). */
   readonly regla: string;

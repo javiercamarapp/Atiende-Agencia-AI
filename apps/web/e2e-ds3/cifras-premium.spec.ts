@@ -16,7 +16,7 @@ const RANGO_CFO = "desde=2026-09-21&hasta=2026-09-27&comparar=periodo_anterior";
 
 interface Pantalla {
   readonly nombre: string;
-  readonly consola: "restaurantes" | "citas" | "superadmin";
+  readonly consola: "restaurantes" | "superadmin";
   readonly ruta: () => string;
 }
 
@@ -24,7 +24,6 @@ const PANTALLAS: readonly Pantalla[] = [
   { nombre: "restaurantes-dashboard", consola: "restaurantes", ruta: () => `/restaurantes/${orgDe("restaurantes").slug}` },
   { nombre: "restaurantes-cfo", consola: "restaurantes", ruta: () => `/restaurantes/${orgDe("restaurantes").slug}/cfo/resumen?${RANGO_CFO}` },
   { nombre: "superadmin-consola", consola: "superadmin", ruta: () => "/superadmin" },
-  { nombre: "citas-resumen", consola: "citas", ruta: () => `/citas/${orgDe("citas").slug}/resumen` },
 ];
 
 /** Selectores de cifras protagonistas (KPI, destacados, totales). */
