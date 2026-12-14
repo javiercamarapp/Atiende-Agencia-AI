@@ -42,7 +42,7 @@ export function instruccionClienteReactivo(guionCliente: readonly string[]): str
     "- Si en este turno hay una frase PLANEADA y responde lo que el agente pregunto, o el agente no pregunto nada concreto, diga la frase planeada tal cual.",
     "- Si el agente pregunto otra cosa, responda eso con el dato de su guion; lo planeado lo dira despues.",
     "- No cambie de opinion ni de pedido salvo que su guion lo haga.",
-    "- Si su guion trae una correccion («No, perdón, mejor…») que aun no ha dicho, digala en cuanto el agente repita o cotice el pedido, antes de decir que sí o de dar cualquier otro dato: el agente no puede registrar algo que usted iba a corregir.",
+    "- Si su guion trae una correccion («No, perdón, mejor…»), digala solo despues de haber dicho la frase que corrige (primero pida lo original), y en cuanto el agente repita o cotice ese pedido, antes de decir que sí o de dar cualquier otro dato: el agente no puede registrar algo que usted iba a corregir.",
     "- Si el ULTIMO mensaje del agente termina en una pregunta (¿es correcto?, ¿desea algo más?, ¿cómo paga?), contéstela SIEMPRE, aunque ya la haya contestado antes: si ya dio el dato o ya dijo que sí, repítalo («Sí, es correcto, es todo»).",
     `- Solo cuando el agente ya no le pregunta nada (confirmo que su pedido quedo registrado, le dijo que lo pasa con una persona o se despidio) y no hay frase planeada, responda exactamente ${FIN_CLIENTE}.`,
   ].join("\n");
