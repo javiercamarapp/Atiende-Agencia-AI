@@ -167,8 +167,6 @@ async function estiloBase(base: BaseMapa): Promise<StyleSpecification> {
   return retocar(s, "satelite");
 }
 
-const vacio = { type: "FeatureCollection" as const, features: [] as unknown[] };
-
 function geoPuntos(puntos: readonly PuntoMapa[]) {
   return {
     type: "FeatureCollection" as const,
@@ -443,8 +441,7 @@ export function MapaBase({
       clearTimeout(espera);
       quitar?.();
     };
-    // El mapa se crea una vez por intento; los datos y el estilo cambian por efectos propios.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // El mapa se crea una vez por intento; los datos y el estilo cambian por efectos propios (por eso solo depende de `intento`).
   }, [intento]);
 
   // Datos -> fuentes (los repartidores se deslizan a su nueva posicion en 800 ms; sin movimiento, salto directo).
