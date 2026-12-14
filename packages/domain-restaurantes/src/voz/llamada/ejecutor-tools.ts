@@ -11,6 +11,7 @@ import { executeAgentToolSafely, PAGO_NO_DICHO_POR_EL_CLIENTE, pagoDichoPorElCli
 import type { AgentToolContext, AgentToolDefinition, AgentToolName } from "../../agent-tools/registry.ts";
 import type { RestaurantesRepository } from "../../repository.ts";
 import { piezasDeOrdenesDichas, piezasPorOrdenDe } from "../../unidades-pm.ts";
+import { conDireccionEnCifras } from "./direccion-hablada.ts";
 
 export { sanearArgumentos };
 
@@ -91,7 +92,7 @@ export function crearEjecutorTools(opts: EjecutorToolsOpciones): EjecutorTools {
     timeoutMs: opts.timeoutMs,
     ...(opts.ahora ? { ahora: opts.ahora } : {}),
     transporte: async (nombre, args, senal, contexto) => {
-      const salida = await opts.transporte(nombre as AgentToolName, args, senal, contexto);
+      const salida = await opts.transporte(nombre as AgentToolName, conDireccionEnCifras(nombre, args), senal, contexto);
       return { resultado: salida.resultado, entidadId: salida.orderId };
     },
   });
