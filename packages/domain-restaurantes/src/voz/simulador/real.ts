@@ -5,12 +5,15 @@
 //     (por omision US$0.075, el punto medio de la facturacion compuesta); se corta al alcanzarlo y lista los guiones sin correr;
 //   * el modelo sale de GEMINI_LIVE_MODEL (por omision el del ADR, SIN verificar contra la API real);
 //   * se omiten los guiones `soloFalso` (dependen de provocar fallas del proveedor).
+//   * el cliente es REACTIVO (cliente-reactivo.ts, OPENROUTER_API_KEY y VOZ_EVALS_MODEL_CLIENTE, por omision openai/gpt-6-luna con ZDR): responde a lo
+//     que el modelo pregunta con los datos del guion; su costo real se suma al tope. VOZ_EVALS_CLIENTE_FIJO=1 vuelve a los turnos fijos;
 //   * VOZ_EVALS_HUMANIZAR=1 anexa el bloque de naturalidad del preset restaurante-humano a la instruccion (los mismos graders deben seguir en 0 violaciones).
 // Uso: VOZ_EVALS_REAL=1 GEMINI_API_KEY=... npm run evals:voz:real -w @atiende/domain-restaurantes
 import { crearProveedorGeminiLlamada } from "../llamada/gemini-live-sesion.ts";
 import type { CrearSocketLive } from "../llamada/gemini-live-sesion.ts";
 import { GEMINI_LIVE_MODELO } from "../gemini-live-provider.ts";
 import { VOZ_PLATAFORMA, conInstruccionHumana } from "@atiende/voice-core";
+import { crearClienteReactivoVoz } from "./cliente-reactivo.ts";
 import { correrGuion } from "./correr-guion.ts";
 import { evaluarLlamada } from "./graders-voz.ts";
 import { GUIONES_ES_MX } from "./guiones-es-mx.ts";
@@ -27,6 +30,8 @@ export interface OpcionesRealVoz {
   readonly voiceId: string;
   /** Anexa el bloque de naturalidad del preset restaurante-humano (VOZ_EVALS_HUMANIZAR=1): para comprobar con el LLM real que no rompe ninguna regla dura. */
   readonly humanizar?: boolean;
+  /** Cliente reactivo (por omision) o turnos fijos del guion (`null`, VOZ_EVALS_CLIENTE_FIJO=1). */
+  readonly cliente?: { readonly apiKey: string; readonly model: string; readonly baseUrl?: string } | null;
   /** Solo pruebas: socket falso en lugar del WebSocket real. */
   readonly crearSocket?: CrearSocketLive;
 }
@@ -39,6 +44,8 @@ export function opcionesRealVozDesdeEntorno(env: Readonly<Record<string, string 
   const usdPorMin = Number(env.VOZ_EVALS_USD_POR_MIN ?? String(VOZ_PLATAFORMA.gemini.precioMicroUsdPorMinuto / 1_000_000));
   if (!Number.isFinite(maxUsd) || maxUsd <= 0) throw new Error("VOZ_EVALS_MAX_USD debe ser un numero positivo.");
   if (!Number.isFinite(usdPorMin) || usdPorMin <= 0) throw new Error("VOZ_EVALS_USD_POR_MIN debe ser un numero positivo.");
+  const clienteFijo = env.VOZ_EVALS_CLIENTE_FIJO === "1";
+  if (!clienteFijo && !env.OPENROUTER_API_KEY) throw new Error("Falta OPENROUTER_API_KEY para el cliente reactivo (o define VOZ_EVALS_CLIENTE_FIJO=1).");
   return {
     apiKey: env.GEMINI_API_KEY,
     model: env.GEMINI_LIVE_MODEL || GEMINI_LIVE_MODELO,
@@ -47,6 +54,7 @@ export function opcionesRealVozDesdeEntorno(env: Readonly<Record<string, string 
     guiones: env.VOZ_EVALS_GUIONES?.split(",").map((s) => s.trim()).filter(Boolean),
     voiceId: env.VOZ_EVALS_VOZ || "Kore",
     humanizar: env.VOZ_EVALS_HUMANIZAR === "1",
+    cliente: clienteFijo ? null : { apiKey: env.OPENROUTER_API_KEY!, model: env.VOZ_EVALS_MODEL_CLIENTE || "openai/gpt-6-luna" },
   };
 }
 
@@ -69,6 +77,7 @@ export async function ejecutarPruebaCiegaReal(opts: OpcionesRealVoz, ahora: () =
   const noCorridos: string[] = [];
   let gasto = 0;
   let cortado = false;
+  const clienteReactivo = opts.cliente ? crearClienteReactivoVoz({ ...opts.cliente, alCosto: (usd) => void (gasto += usd) }) : undefined;
   for (const guion of seleccion) {
     if (cortado || gasto >= opts.maxUsd) {
       cortado = true;
@@ -80,6 +89,7 @@ export async function ejecutarPruebaCiegaReal(opts: OpcionesRealVoz, ahora: () =
       const llamada = await correrGuion(guion, {
         instruccion,
         voiceId: opts.voiceId,
+        ...(clienteReactivo ? { clienteReactivo } : {}),
         proveedor: () => crearProveedorGeminiLlamada({ apiKey: opts.apiKey, model: opts.model, ...(opts.crearSocket ? { crearSocket: opts.crearSocket } : {}) }),
       });
       const graders = await evaluarLlamada(llamada);

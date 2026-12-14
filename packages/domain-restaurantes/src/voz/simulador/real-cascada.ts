@@ -5,6 +5,8 @@
 // `fetch` falso que devuelve audio vacio (sin costo ni red). Protecciones:
 //   * exige VOZ_CASCADA_REAL=1, OPENROUTER_API_KEY y VOZ_CASCADA_MODEL (sin ellas lanza antes de cualquier red);
 //   * tope de gasto REAL (VOZ_CASCADA_MAX_USD, por omision 1): suma el `usage.cost` de OpenRouter de cada turno y corta al alcanzarlo;
+//   * el cliente es REACTIVO (cliente-reactivo.ts, VOZ_EVALS_MODEL_CLIENTE, por omision openai/gpt-6-luna con ZDR; su costo cuenta en el tope);
+//     VOZ_EVALS_CLIENTE_FIJO=1 vuelve a los turnos fijos del guion;
 //   * se omiten los guiones `soloFalso` (dependen de provocar fallas del proveedor).
 // Uso: VOZ_CASCADA_REAL=1 OPENROUTER_API_KEY=... VOZ_CASCADA_MODEL=openai/gpt-6-luna npm run evals:voz:cascada:real -w @atiende/domain-restaurantes
 import { OpenRouterProvider } from "@atiende/agent-core";
@@ -12,6 +14,7 @@ import type { LlmMessage, OpenRouterModelParams } from "@atiende/agent-core";
 import { VOZ_PLATAFORMA, crearProveedorCascadaLlamada } from "@atiende/voice-core";
 import type { PuertoLlmVoz } from "@atiende/voice-core";
 import { percentil } from "../../evals/agente-pm/real.ts";
+import { crearClienteReactivoVoz } from "./cliente-reactivo.ts";
 import { correrGuion } from "./correr-guion.ts";
 import { evaluarLlamada } from "./graders-voz.ts";
 import { GUIONES_ES_MX } from "./guiones-es-mx.ts";
@@ -27,6 +30,8 @@ export interface OpcionesCascadaReal {
   readonly guiones?: readonly string[];
   /** URL de chat/completions (solo pruebas con un servidor falso). */
   readonly baseUrl?: string;
+  /** Modelo del cliente reactivo; `null` = turnos fijos del guion (VOZ_EVALS_CLIENTE_FIJO=1). */
+  readonly modeloCliente?: string | null;
 }
 
 export function opcionesCascadaRealDesdeEntorno(env: Readonly<Record<string, string | undefined>> = process.env): OpcionesCascadaReal {
@@ -42,6 +47,7 @@ export function opcionesCascadaRealDesdeEntorno(env: Readonly<Record<string, str
     maxUsd,
     only: only.length > 0 ? only : [...VOZ_PLATAFORMA.cascadaV2.llm.proveedoresZdr],
     guiones: env.VOZ_EVALS_GUIONES?.split(",").map((s) => s.trim()).filter(Boolean),
+    modeloCliente: env.VOZ_EVALS_CLIENTE_FIJO === "1" ? null : env.VOZ_EVALS_MODEL_CLIENTE || "openai/gpt-6-luna",
   };
 }
 
@@ -100,6 +106,9 @@ export async function ejecutarCascadaReal(opts: OpcionesCascadaReal): Promise<Re
       return { texto: r.text, toolCalls: (r.toolCalls ?? []).map((t) => ({ id: t.id, nombre: t.name, argsJson: t.argumentsJson })), costoMicroUsd: Math.max(0, Math.round(r.costUsd * 1_000_000)), costoReal: true };
     },
   };
+  const clienteReactivo = opts.modeloCliente
+    ? crearClienteReactivoVoz({ apiKey: opts.apiKey, model: opts.modeloCliente, alCosto: (usd) => void ((gasto += usd), (gastoGuion += usd)), ...(opts.baseUrl ? { baseUrl: opts.baseUrl } : {}) })
+    : undefined;
   const mundoRef = crearMundoVoz();
   const branches = [
     { propertyId: mundoRef.propertyId, slug: "fco-montejo", name: "Francisco de Montejo", address: null },
@@ -118,7 +127,7 @@ export async function ejecutarCascadaReal(opts: OpcionesCascadaReal): Promise<Re
     }
     gastoGuion = 0;
     try {
-      const llamada = await correrGuion(guion, { instruccion, proveedor: () => crearProveedorCascadaLlamada({ apiKey: "sin-uso-en-modo-texto", llm, fetchFn: fetchSinAudio }) });
+      const llamada = await correrGuion(guion, { instruccion, ...(clienteReactivo ? { clienteReactivo } : {}), proveedor: () => crearProveedorCascadaLlamada({ apiKey: "sin-uso-en-modo-texto", llm, fetchFn: fetchSinAudio }) });
       const graders = await evaluarLlamada(llamada);
       const herramientasRechazadas = llamada.tools.filter((t) => typeof t.resultado === "object" && t.resultado !== null && "error" in t.resultado).length;
       resultados.push({ id: guion.id, ok: graders.every((g) => g.ok), graders, costoUsd: gastoGuion, herramientasRechazadas });

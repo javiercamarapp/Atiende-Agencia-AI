@@ -135,8 +135,11 @@ VOZ_EVALS_REAL=1 GEMINI_API_KEY=... VOZ_EVALS_MAX_USD=1 npm run evals:voz:real -
   `VOZ_EVALS_GUIONES=V01,V03`, `VOZ_EVALS_VOZ`, `VOZ_EVALS_USD_POR_MIN` (por defecto 0.04, la estimación del ADR).
 - El tope de gasto es **estimado** (minutos de pared x USD por minuto): corta al alcanzarlo y lista los guiones sin correr.
 - Omite los guiones `soloFalso` (V11, V12: dependen de provocar caídas del proveedor).
-- Los turnos del cliente son fijos; si el modelo pregunta algo distinto a lo esperado, el guion puede fallar sin que el modelo esté mal. Revise la
-  traza antes de concluir, y repita con `VOZ_EVALS_GUIONES` el guion dudoso.
+- El cliente es **reactivo** por omisión (`src/voz/simulador/cliente-reactivo.ts`): un LLM por OpenRouter con ZDR (`OPENROUTER_API_KEY`,
+  `VOZ_EVALS_MODEL_CLIENTE`, por omisión `openai/gpt-6-luna`) contesta lo que el agente pregunta con los datos de su guion, sin inventar, y dice la
+  frase planeada tal cual cuando ya responde. Su costo real se suma al tope. Con turnos fijos (`VOZ_EVALS_CLIENTE_FIJO=1`) un modelo que pregunta en
+  otro orden deja la llamada «abandonada» sin estar mal: en la ronda 95 fueron 18 de 21 fallas de Gemini Live. Lo mismo aplica a
+  `evals:voz:cascada:real`. Los turnos que interrumpen (barge-in) y los eventos de telefonía siguen fijos.
 - **La primera corrida real es también la verificación del protocolo de `gemini-live-sesion.ts`.** Si falla al abrir (código de cierre del
   WebSocket), el problema es del protocolo/modelo, no de los guiones.
 

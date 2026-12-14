@@ -2,7 +2,7 @@
 // herramientas del registro unico sobre el mundo sembrado de Los Taquitos de PM. El proveedor es intercambiable: el FALSO guionado (CI, sin
 // red ni credenciales) o uno real (Gemini, manual, con GEMINI_API_KEY).
 import { correrGuionConAdaptador, proveedorFalsoGuionado as proveedorFalsoCore } from "@atiende/voice-core/simulador";
-import type { AdaptadorSimulador, ProveedorSimulable } from "@atiende/voice-core/simulador";
+import type { AdaptadorSimulador, ClienteReactivo, ProveedorSimulable } from "@atiende/voice-core/simulador";
 import { canonicalizeMexicanPhone } from "../../phone.ts";
 import { evaluarPersonaVoz } from "../guardia-persona.ts";
 import { REGISTRO_TOOLS_PM, transporteEnProceso } from "../llamada/ejecutor-tools.ts";
@@ -19,6 +19,8 @@ export interface OpcionesCorrida {
   readonly proveedor?: (guion: GuionLlamada) => ProveedorSimulable;
   readonly instruccion?: string;
   readonly voiceId?: string;
+  /** Solo corridas contra un modelo real: el cliente responde a lo que el agente pregunta con los datos de su guion (cliente-reactivo.ts). */
+  readonly clienteReactivo?: ClienteReactivo;
 }
 
 export const ADAPTADOR_SIMULADOR_PM: AdaptadorSimulador<"pedido_creado", MemoriaTools, MundoVoz> = {
