@@ -1,7 +1,7 @@
 // Cerebro v2: el cliente cambia el peso que pidió y el modelo cotiza DOS renglones (1 kg + 500 g) aunque el menú tiene la presentación de 1.5 kg al mismo
 // precio. La cocina recibía dos renglones de la misma carne para un solo pedido. Si los renglones por peso de una misma carne suman exactamente una
 // presentación del menú de esa sucursal y cuesta lo mismo, el servidor cotiza y crea ESA presentación en un solo renglón.
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { executeAgentToolSafely } from "../src/agent-tools/registry.ts";
 import { nuevoViaje, TEL_CLIENTE, type Viaje } from "./qa-viaje/arnes-viaje.ts";
 
@@ -14,7 +14,16 @@ function ctx(v: Viaje, cerebroV2: boolean) {
 }
 const item = (v: Viaje, nombre: string, n = 1, extra: Record<string, unknown> = {}) => ({ product_id: v.producto(nombre), product_name: nombre, requested_quantity: n, ...extra });
 
+// Hora fija con la sucursal abierta: con el reloj real, antes de las 12:00 (Mérida) cotizar_pedido responde «cerrada» y la prueba no mide nada.
+const T0 = new Date("2026-10-13T19:00:00-06:00");
+
 describe("renglones por peso de la misma carne que suman una presentación del menú", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(T0);
+  });
+  afterEach(() => vi.useRealTimers());
+
   it("con cerebro v2: 1 kg + 500 g de pastor se cotiza como «Pastor — 1.5 kg», mismo total", async () => {
     const v = await nuevoViaje({ cerebroV2: true });
     const r = await executeAgentToolSafely(v.world.repo, ctx(v, true), "cotizar_pedido", { branch_slug: "garcia-lavin", canal: "recoger", items: [item(v, "Pastor — 1 kg", 1, { tortilla: "maiz" }), item(v, "Pastor — 500 g", 1, { tortilla: "maiz" }), item(v, "Coca-Cola", 2)] });
