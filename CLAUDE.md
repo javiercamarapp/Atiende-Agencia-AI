@@ -1,6 +1,6 @@
 # Reglas de la casa (Atiende-Agencia-AI)
 
-Monorepo npm workspaces: `apps/{web,api,worker}` + `packages/*`. Repo **público**. Reglas cortas y verificables; el detalle vive en los
+Monorepo npm workspaces de una plataforma de **restaurantes** (pedidos por WhatsApp y voz) con superadmin: `apps/web`, `apps/api`, `apps/voice-worker` + `packages/*`. Repo **público**. Reglas cortas y verificables; el detalle vive en los
 documentos enlazados. Si una regla choca con una petición explícita de Javier, gana Javier.
 
 ## Dato duro
@@ -38,9 +38,9 @@ documentos enlazados. Si una regla choca con una petición explícita de Javier,
   (`packages/db/src/notificaciones/catalogo.ts`). Ver `docs/NOTIFICACIONES.md`.
 - **Diseño idéntico a Likida**: toda pantalla, botón, pop-up y recuadro nuevo o tocado usa los componentes de `packages/ui` y el mismo lenguaje de Likida (tipografía, tamaños, márgenes, composición compacta,
   tarjetas, barra superior por página con icono + nombre), **conservando el azul de Atiende**; excepciones: el título de categoría del sidebar (mono de Atiende) y el logo. Sin estilos nuevos inventados.
-  Guards: `docs/diseno-ux-guard.md` (`web-ds-v2-guard`, formato único `es-MX` con trinquete).
+  Guards: `apps/web/tests/web-ds-v2-guard.spec.ts` (reglas en `apps/web/tests/test-utils/ds-v2-guard-reglas.ts`; formato único `es-MX` con trinquete).
   **Overlays (UNI-R0)**: pop-ups, listas desplegables, toasts, campana y estados salen de `@atiende/ui` (`Dialog`/`FormDialog`/`FormDialogElegante`/`ConfirmDialog`, `Selector`, `notify`, `CentroNotificaciones`, `Panel`, `EstadoVacio`); nunca Radix/sonner directo, `alert()`, `role="dialog"` ni `fixed inset-0` a mano. Catálogo vivo: `/dev/catalogo` (solo `vite dev`).
-  **Ámbito visual de restaurantes (UNI-R0b)**: `RestaurantesShell` llama `useAmbitoVertical("restaurantes")` (pone `data-ambito` en `<html>`) y `index.css` sobrescribe SOLO bajo `html[data-ambito="restaurantes"]` la paleta del repo suelto (claro y azul marino oscuro), radios de diálogo/campo/menú, alto de controles (40/36/48), movimiento (200 ms, `ease-out`), botones en píldora (`ambito-boton*`), campos (`ambito-campo`), menú/lista azul, toast azul sólido y velo negro 80 % sin desenfoque. El `<aside>` del `Sidebar` lleva `data-ambito-base` y conserva la paleta de Likida (tokens y `color`; `rest:` y `ambito-*` lo excluyen y el portal del selector de sucursal también); las demás verticales NO ponen el atributo y no cambian. Las clases del ámbito en primitivos usan la variante `rest:` (plugin `@atiende/ui/tailwind-ambito`, registrada en `apps/web/tailwind.config.ts`); `Button` marca `ambito-ov-*` para respetar el `className` de quien llama; el rojo sólido es solo de la confirmación destructiva (`danger` en filas = contorno rojo con tinte, como el original); sin `text-[Npx]`, paleta cruda ni colores literales (guard + `packages/ui/tests/tokens-restaurantes.spec.ts`). Inventario token a token: `pm/paridad-visual/tokens-original-vs-monorepo.md` (fuera del repo). Nunca pongas `rest:` ni `data-ambito` en `apps/web/src`: pertenecen a `@atiende/ui`.
+  **Ámbito visual de restaurantes (UNI-R0b)**: `RestaurantesShell` llama `useAmbitoVertical("restaurantes")` (pone `data-ambito` en `<html>`) y `index.css` sobrescribe SOLO bajo `html[data-ambito="restaurantes"]` la paleta del repo suelto (claro y azul marino oscuro), radios de diálogo/campo/menú, alto de controles (40/36/48), movimiento (200 ms, `ease-out`), botones en píldora (`ambito-boton*`), campos (`ambito-campo`), menú/lista azul, toast azul sólido y velo negro 80 % sin desenfoque. El `<aside>` del `Sidebar` lleva `data-ambito-base` y conserva la paleta de Likida (tokens y `color`; `rest:` y `ambito-*` lo excluyen y el portal del selector de sucursal también); el superadmin y las páginas públicas NO ponen el atributo y no cambian. Las clases del ámbito en primitivos usan la variante `rest:` (plugin `@atiende/ui/tailwind-ambito`, registrada en `apps/web/tailwind.config.ts`); `Button` marca `ambito-ov-*` para respetar el `className` de quien llama; el rojo sólido es solo de la confirmación destructiva (`danger` en filas = contorno rojo con tinte, como el original); sin `text-[Npx]`, paleta cruda ni colores literales (guard + `packages/ui/tests/tokens-restaurantes.spec.ts`). Inventario token a token: `pm/paridad-visual/tokens-original-vs-monorepo.md` (fuera del repo). Nunca pongas `rest:` ni `data-ambito` en `apps/web/src`: pertenecen a `@atiende/ui`.
 - **Nada de maquetas**: ningún control sin backend real detrás (endpoint con RLS/roles/validación/bitácora, estados de carga, error y vacío, y prueba). Lo que dependa de credenciales u otro PR se oculta o
   muestra un estado honesto "no disponible aún: requiere X" y se declara como hueco conocido. Los dobles solo existen en tests y en la API simulada de e2e.
 
@@ -54,5 +54,6 @@ documentos enlazados. Si una regla choca con una petición explícita de Javier,
 
 ## Documentos clave
 
-`README.md` · `docs/DEPLOY.md` · `docs/CRONS.md` · `docs/CREDENCIALES.md` · `docs/NOTIFICACIONES.md` · `docs/PRIVACIDAD-PLATAFORMA.md` · `docs/ROLLBACK.md` ·
-`docs/RESPALDO-Y-RESTAURACION.md` · `docs/QA-E2E.md` · `docs/runbooks/INCIDENTES.md` · `docs/runbooks/ROTACION-DE-LLAVES.md` · `docs/runbooks/DR.md`
+`README.md` · `docs/DEPLOY.md` · `docs/CRONS.md` · `docs/CREDENCIALES.md` · `docs/NOTIFICACIONES.md` · `docs/ROLLBACK.md` ·
+`docs/RESPALDO-Y-RESTAURACION.md` · `docs/QA-E2E.md` · `docs/runbooks/INCIDENTES.md` · `docs/runbooks/ROTACION-DE-LLAVES.md` · `docs/runbooks/DR.md` ·
+`docs/VOZ-PM.md` · `docs/AJUSTES-AGENTE-RESTAURANTES.md` · `docs/LLM-GATEWAY.md` · `supabase/migrations/README.md`
