@@ -423,3 +423,22 @@ describe("espejo de la guardia de honestidad del servidor (ronda 95, C21 de la r
     expect(honestidadDelServidor("¿Pagará en efectivo o con tarjeta?", 0, false)).toBe("¿Pagará en efectivo o con tarjeta?");
   });
 });
+
+describe("mundo: espejo de la forma de pago obligatoria del pedido del agente (orders.ts, ronda 95, C09 de la r7)", () => {
+  it("crear_pedido sin payment_method se rechaza con el texto del servidor; con la forma de pago que dijo el cliente pasa", async () => {
+    const { Mundo, cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const { FORMA_DE_PAGO_INVALIDA_MENSAJE } = await import("../src/orders.ts");
+    const m = new Mundo(cargarSuite().casos.find((x) => x.id === "C11")!);
+    const q = m.ejecutar("buscar_producto", { query: "alambre de pastor", branch_slug: "t1" }) as { id: string }[];
+    const items = [{ product_id: q[0]!.id, requested_quantity: 5 }];
+    m.cliente("quiero una orden de alambre para recoger, pago con tarjeta");
+    const cot = m.ejecutar("cotizar_pedido", { branch_slug: "t1", canal: "recoger", items }) as { quote: { total: number } };
+    m.agente(`Le confirmo: alambre de pastor. Total: $${cot.quote.total}. ¿Es correcto?`);
+    m.cliente("Sí, es correcto.");
+    m.ejecutar("confirmar_resumen", {});
+    const crear = (extra: Record<string, unknown>) => m.ejecutar("crear_pedido", { branch_slug: "t1", canal: "recoger", customer_name: "Luz Moo", items, hora_recogida: "15:30", ...extra }) as { error?: string };
+    expect(crear({}).error).toBe(FORMA_DE_PAGO_INVALIDA_MENSAJE);
+    expect(m.comandas).toHaveLength(0);
+    expect(crear({ payment_method: "tarjeta" }).error).toBeUndefined();
+  });
+});
