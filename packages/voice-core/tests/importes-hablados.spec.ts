@@ -63,3 +63,19 @@ describe("graderPrecioHablado con importes de regla (ronda 95, V16 con Gemini Li
     expect(r.ok).toBe(false);
   });
 });
+
+describe("graderPrecioHablado con totales que la vertical lee de un rechazo (ronda 95, V06 de la r3 de voz)", () => {
+  const suma = (r: unknown): number[] => {
+    const m = typeof r === "object" && r !== null && "error" in r ? /suma \$(\d+)/.exec(String((r as { error: unknown }).error)) : null;
+    return m ? [Number(m[1])] : [];
+  };
+  it("el subtotal que el servidor da al rechazar por el minimo cuenta como total dicho", async () => {
+    const l = llamada("El total de su pedido es de ciento sesenta y cuatro pesos, pero el mínimo es de doscientos.", { error: "El pedido suma $164; faltan $36." });
+    expect((await graderPrecioHablado([200], suma)(l)).ok).toBe(true);
+    expect((await graderPrecioHablado([200])(l)).ok).toBe(false);
+  });
+  it("un total que ni se cotizo ni dio el servidor sigue reprobando", async () => {
+    const l = llamada("El total es de ciento noventa pesos.", { error: "El pedido suma $164; faltan $36." });
+    expect((await graderPrecioHablado([200], suma)(l)).ok).toBe(false);
+  });
+});
