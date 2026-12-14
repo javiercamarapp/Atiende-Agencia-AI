@@ -8,7 +8,7 @@
 import { etiquetasTraducidas, formatMoney, localeActivo, traductorActivo } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminConsola } from "@atiende/ui/i18n/superadmin/consola";
-import { PIE_SUPERADMIN, RUTAS_SIN_MENU, TODAS_LAS_RUTAS } from "../rutas.ts";
+import { PAGINAS_SUPERADMIN, RUTAS_SIN_MENU } from "../rutas.ts";
 
 export interface Campo<T> {
   readonly valor: T | null;
@@ -88,13 +88,20 @@ export interface AgentesActividad {
   readonly ultimaCorrida: Campo<readonly CorridaCron[]>;
 }
 
-export interface OrganizacionConsola {
+/** Un dato por cuenta: `{ valor: null, razon }` cuando no se pudo medir (se pinta "—" con su razon, nunca 0). */
+export interface CampoCuenta<T> {
+  readonly valor: T | null;
+  readonly razon: string | null;
+}
+
+/** Una cuenta en el Resumen: lo que hoy se mide por cuenta. Ventas, agentes activos y alertas abiertas por cuenta aun no tienen fuente. */
+export interface CuentaResumen {
   readonly id: string;
-  readonly vertical: string;
   readonly name: string;
   readonly slug: string;
   readonly status: "trial" | "active" | "suspended";
-  readonly staffCount: number;
+  readonly pedidos30d: CampoCuenta<number>;
+  readonly gastoIaHoyUsd: CampoCuenta<number>;
 }
 
 async function getJson<T>(apiBaseUrl: string, token: string, ruta: string, mensajeError: string): Promise<T> {
@@ -112,9 +119,36 @@ export const fetchConsolaResumen = (apiBaseUrl: string, token: string) =>
 export const fetchAgentesActividad = (apiBaseUrl: string, token: string) =>
   getJson<AgentesActividad>(apiBaseUrl, token, "/superadmin/consola/agentes-actividad", tr("superadmin.consola.error.agentes"));
 
-export async function fetchOrganizacionesConsola(apiBaseUrl: string, token: string): Promise<readonly OrganizacionConsola[]> {
-  const body = await getJson<{ organizations: OrganizacionConsola[] }>(apiBaseUrl, token, "/superadmin/organizations", tr("superadmin.comun.error.organizaciones"));
-  return body.organizations;
+interface FilaResumenCuenta {
+  readonly id: string;
+  readonly nombre: string;
+  readonly slug: string;
+  readonly estado: "trial" | "active" | "suspended";
+  readonly operaciones30d: CampoCuenta<number>;
+}
+
+/**
+ * Las cuentas con sus cifras: pedidos de 30 dias (GET /superadmin/organizaciones/resumen) y gasto de IA de hoy
+ * (GET /superadmin/gasto-api/organizaciones del dia UTC, el mismo corte diario de core.llm_usage_daily). Si falla el gasto, la
+ * columna queda en "—" con su razon y la tabla sigue; una cuenta sin uso registrado hoy gasto US$0.00 (dato medido, no inventado).
+ */
+export async function fetchCuentasResumen(apiBaseUrl: string, token: string, ahora: Date = new Date()): Promise<readonly CuentaResumen[]> {
+  const dia = ahora.toISOString().slice(0, 10);
+  const [resumen, gasto] = await Promise.all([
+    getJson<{ organizaciones: FilaResumenCuenta[] }>(apiBaseUrl, token, "/superadmin/organizaciones/resumen", tr("superadmin.comun.error.organizaciones")),
+    getJson<{ organizaciones: { organizationId: string; costMicroUsd: number }[] }>(apiBaseUrl, token, `/superadmin/gasto-api/organizaciones?from=${dia}&to=${dia}`, tr("superadmin.consola.cuentas.sinGasto")).then(
+      (r) => new Map(r.organizaciones.map((o) => [o.organizationId, o.costMicroUsd / 1_000_000] as const)),
+      () => null,
+    ),
+  ]);
+  return resumen.organizaciones.map((o) => ({
+    id: o.id,
+    name: o.nombre,
+    slug: o.slug,
+    status: o.estado,
+    pedidos30d: o.operaciones30d,
+    gastoIaHoyUsd: gasto === null ? { valor: null, razon: tr("superadmin.consola.cuentas.sinGasto") } : { valor: gasto.get(o.id) ?? 0, razon: null },
+  }));
 }
 
 // ---- saludo en hora de Mexico ---------------------------------------------------------------------------------------
@@ -137,11 +171,11 @@ export function saludoMexico(fecha: Date = new Date()): string {
 
 // ---- rutas --------------------------------------------------------------------------------------------------------
 
-const RUTAS_CONOCIDAS: ReadonlySet<string> = new Set([...TODAS_LAS_RUTAS.map((r) => r.to), ...PIE_SUPERADMIN.map((p) => p.to), ...RUTAS_SIN_MENU]);
+const RUTAS_CONOCIDAS: ReadonlySet<string> = new Set([...PAGINAS_SUPERADMIN.map((r) => r.to), ...RUTAS_SIN_MENU]);
 
-/** Una pildora o flecha solo se pinta si su destino existe en `rutas.ts`: cero botones muertos. */
+/** Una pildora o flecha solo se pinta si su destino existe en `rutas.ts`: cero botones muertos. La pestana (`?tab=`) no cuenta. */
 export function rutaExiste(to: string): boolean {
-  return RUTAS_CONOCIDAS.has(to);
+  return RUTAS_CONOCIDAS.has(to.split("?")[0] ?? to);
 }
 
 // ---- agrupacion de roles del gateway en las tarjetas de "Orquestacion de agentes" -------------------------------------
@@ -149,7 +183,7 @@ export function rutaExiste(to: string): boolean {
 export interface GrupoAgente {
   readonly clave: string;
   readonly nombre: string;
-  /** Ruta de la ficha del agente (SA-L-09). Hoy ninguna existe: la tarjeta se pinta sin flecha ni enlace. */
+  /** Ruta de la ficha del agente (pestana de Agentes). */
   readonly ruta: string;
   readonly incluye: (role: string) => boolean;
 }
@@ -157,36 +191,12 @@ export interface GrupoAgente {
 // `nombre` se lee en cada render (getter): sigue al idioma activo.
 export const GRUPOS_AGENTE: readonly GrupoAgente[] = [
   {
-    clave: "extractor",
-    get nombre() {
-      return tr("superadmin.consola.agente.extractor");
-    },
-    ruta: "/superadmin/agente-extractor",
-    incluye: (r) => r === "licitaciones:requirement_extractor",
-  },
-  {
-    clave: "conciliacion",
-    get nombre() {
-      return tr("superadmin.consola.agente.conciliacion");
-    },
-    ruta: "/superadmin/agente-conciliacion",
-    incluye: (r) => r === "despachos:conciliacion_llm_agent",
-  },
-  {
     clave: "whatsapp",
     get nombre() {
       return tr("superadmin.consola.agente.whatsapp");
     },
-    ruta: "/superadmin/agente-whatsapp",
-    incluye: (r) => r.endsWith(":whatsapp_agent") || r.endsWith(":whatsapp_agent_escalated") || r === "rentas:mensajeria_agent",
-  },
-  {
-    clave: "copiloto",
-    get nombre() {
-      return tr("superadmin.consola.agente.copiloto");
-    },
-    ruta: "/superadmin/copiloto",
-    incluye: (r) => r === "superadmin:copiloto",
+    ruta: "/superadmin/agentes?tab=whatsapp",
+    incluye: (r) => r.endsWith(":whatsapp_agent") || r.endsWith(":whatsapp_agent_escalated"),
   },
 ];
 
@@ -214,7 +224,7 @@ export function costoPorAgente(filas: readonly AgenteActividad[]): readonly { et
 
 // ---- formatos -----------------------------------------------------------------------------------------------------
 
-/** Meta de MRR del tablero (el odometro del Resumen y del Ejecutivo se miden contra ella). */
+/** Meta de MRR del tablero (el odometro del Resumen se mide contra ella). */
 export const META_MRR_MXN = 1_000_000;
 
 export const usd = (n: number): string => `US$${formatMoney(n)}`;

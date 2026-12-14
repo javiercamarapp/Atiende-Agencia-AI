@@ -13,6 +13,9 @@ const texto = (text: string): LlmCompletionResult => ({ text, model: "fake", tok
 const llamada = (name: string, args: object): LlmCompletionResult => ({ text: "", toolCalls: [{ id: "c1", name, argumentsJson: JSON.stringify(args) }], model: "fake", tokensIn: 1, tokensOut: 1, costUsd: 0 });
 const PM = { perfil: "taqueria_pm" as const, agentName: "Lupita", businessName: "Los Taquitos de PM", toneStyle: "formal_directo" as const, deliveryTimeText: "de 40 a 50 minutos" };
 const PHONE = "+5219990007777";
+// 717558e85: el primer mensaje del asistente de PM abre con el saludo de la hora; estas conversaciones no traen mensaje previo del asistente.
+const SALUDO_INICIAL = "(?:Buenos días|Buenas tardes|Buenas noches)\\. ";
+const literal = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 async function turno(mensaje: string, respuestas: LlmCompletionResult[], opts: { status?: string | null; horasAtras?: number;  }) {
   const f = buildRestaurantFixture();
@@ -45,11 +48,11 @@ describe("«¿ya salio mi pedido?» con un pedido activo reciente", () => {
   it.each(VERDADERAS)("la respuesta verdadera pasa intacta: %s", async (resp) => {
     const { t, customer } = await turno("¿ya salió mi pedido?", [texto(resp)], { status: "preparando" });
     expect(customer.isNew).toBe(false);
-    expect(t.reply.startsWith(resp)).toBe(true);
+    expect(t.reply).toMatch(new RegExp(`^${SALUDO_INICIAL}${literal(resp)}`));
   });
   it("pedido de hace mas de 2 h (el flujo ya vencio) tambien pasa", async () => {
     const { t } = await turno("¿ya salió mi pedido?", [texto(VERDADERAS[1]!)], { status: "en_camino", horasAtras: 3 });
-    expect(t.reply.startsWith(VERDADERAS[1]!)).toBe(true);
+    expect(t.reply).toMatch(new RegExp(`^${SALUDO_INICIAL}${literal(VERDADERAS[1]!)}`));
   });
   it("sin NINGUN pedido: la afirmacion falsa se quita (no hay nada que respaldar)", async () => {
     const { t } = await turno("¿ya salió mi pedido?", [texto(VERDADERAS[1]!)], { status: null });

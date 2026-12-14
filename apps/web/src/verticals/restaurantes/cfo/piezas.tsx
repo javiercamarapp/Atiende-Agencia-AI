@@ -68,9 +68,10 @@ export function AvisoNoSustitucion({ texto }: { readonly texto?: string }) {
   );
 }
 
-export function SinAccesoCfo() {
+/** `pantallaCompleta`: sustituye a toda la pagina CFO (sin su encabezado), asi que su titulo es el nivel 1 de la pantalla. */
+export function SinAccesoCfo({ pantallaCompleta = false }: { readonly pantallaCompleta?: boolean }) {
   const t = useT(restaurantesCfo);
-  return <EstadoVacio icon={LockKeyhole} titulo={t("restaurantes.cfo.sinAcceso")} mensaje={t("restaurantes.cfo.sinAccesoMensaje")} />;
+  return <EstadoVacio icon={LockKeyhole} titulo={t("restaurantes.cfo.sinAcceso")} mensaje={t("restaurantes.cfo.sinAccesoMensaje")} tituloNivel1={pantallaCompleta} />;
 }
 
 export function NoDisponibleCfo() {

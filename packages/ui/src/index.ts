@@ -1,4 +1,5 @@
 export { cn } from "./lib/utils.js";
+export { useAnchoMedido } from "./lib/ancho-medido.js";
 export { GRAFICA_TEMA, duracionEntradaGrafica } from "./lib/graficas-tema.js";
 export { formatMoney } from "./lib/formatMoney.js";
 export { Cifra, CifraTexto, type CifraProps, type CifraTextoProps, type CifraTamano } from "./components/Cifra.js";
@@ -96,7 +97,6 @@ export {
   RutaBoundary,
   construirMigas,
   VERTICAL_SHELL_MAIN_ID,
-  GUIA_ABRIR_EVENTO,
   type VerticalMiga,
   type VerticalNoEncontradoProps,
   type VerticalShellEstadoProps,
@@ -280,18 +280,22 @@ export { VistaPreviaLlamada, type VistaPreviaLlamadaProps } from "./components/v
 export * from "./components/resumen-piezas.js";
 export * from "./components/consola-kit.js";
 export * from "./components/graficas-cfo.js";
-// ds3 «Guía»: recorrido guiado animado (menu, foco que no tapa, tarjeta, viaje entre pantallas), progreso por persona y «Primeros pasos».
-// El componente de la guia (GuiaRecorrido) NO va en el barril: se importa diferido desde `@atiende/ui/guia` y solo con la bandera ds3.
-export { GUIA_ABRIR_EVENTO_RECORRIDO, GUIA_RECORRIDO_EVENTO, GUIA_VACIAR_EVENTO, abrirMenuGuia, iniciarRecorridoGuia, vaciarGuardadoGuia } from "./components/guia/eventos";
-export type { GuiaRecorridoProps } from "./components/guia/GuiaRecorrido";
-export { PrimerosPasos, resumirPrimerosPasos, hitosNuevos } from "./components/guia/PrimerosPasos";
-export type { PrimerPaso, PrimerosPasosProps, EstadoPrimerPaso } from "./components/guia/PrimerosPasos";
-export { construirTour, contarPasos, colocarTarjeta, pantallasDelMenu, rutaRelativa, slugDe } from "./components/guia/motor";
-export type { ContenidoConsola, ContenidoPantalla, ModoTour, PasoTour, SeccionMenu, TextoBilingue } from "./components/guia/motor";
-export { limpiarProgresoGuia, normalizar as normalizarProgresoGuia } from "./components/guia/estado";
-export type { ProgresoLocal, ServidorProgreso } from "./components/guia/estado";
-export { TEXTOS_GUIA, traductorGuia, useIdiomaGuia } from "./components/guia/textos";
-export type { ClaveGuia, IdiomaGuia } from "./components/guia/textos";
-export { Ilustracion as IlustracionGuia, TIPOS_ILUSTRACION } from "./components/guia/ilustraciones";
 // i18n ES/EN (ds3): proveedor, `t()` con claves tipadas, plurales y formato es-MX / en-US. La preferencia vive en lib/idioma.
 export * from "./i18n/index.js";
+// Rediseño estilo Skipper (14-dic-2026): navegacion superior por grupos, riel de acciones rapidas y buscador Ctrl K.
+export { MarcaNegocio, inicialDe, type MarcaNegocioProps } from "./components/navegacion/MarcaNegocio.js";
+export { BarraGrupos, seccionActiva, moverFocoConFlechas, type BarraGruposProps, type CuentaBarra } from "./components/navegacion/BarraGrupos.js";
+export { RielAcciones, useAtajoBuscar, type AccionRiel, type MedidorRiel, type RielAccionesProps } from "./components/navegacion/RielAcciones.js";
+export {
+  BuscadorGlobal,
+  filtrarPantallas,
+  sinAcentos,
+  BUSCAR_ESPERA_MS,
+  BUSCAR_MINIMO,
+  type BuscadorGlobalProps,
+  type GrupoRemoto,
+  type RespuestaBusquedaRemota,
+  type ResultadoBusqueda,
+} from "./components/navegacion/BuscadorGlobal.js";
+export { BarraEnVivo, type BarraEnVivoProps, type CifraEnVivo } from "./components/vivo/BarraEnVivo.js";
+export { CapaParticulas } from "./components/vivo/CapaParticulas.js";

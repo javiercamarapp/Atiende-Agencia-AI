@@ -16,6 +16,9 @@ const texto = (text: string): LlmCompletionResult => ({ text, model: "fake", tok
 const llamada = (name: string, args: object): LlmCompletionResult => ({ text: "", toolCalls: [{ id: "c1", name, argumentsJson: JSON.stringify(args) }], model: "fake", tokensIn: 1, tokensOut: 1, costUsd: 0 });
 const PM = { perfil: "taqueria_pm" as const, agentName: "Lupita", businessName: "Los Taquitos de PM", toneStyle: "formal_directo" as const, deliveryTimeText: "de 40 a 50 minutos" };
 const PHONE = "+5219990008888";
+// 717558e85: el primer mensaje del asistente de PM abre con el saludo de la hora; estas conversaciones no traen mensaje previo del asistente.
+const SALUDO_INICIAL = "(?:Buenos días|Buenas tardes|Buenas noches)\\. ";
+const literal = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 async function turno(mensaje: string, respuestas: LlmCompletionResult[]) {
   const f = buildRestaurantFixture();
@@ -67,7 +70,7 @@ describe("escalada sin pedido: el turno no miente (NU-4 / T7-026)", () => {
 describe("matices de la guardia (revision de #616)", () => {
   it("la respuesta era SOLO «quedó con $126» y hubo escalada: dice la verdad una vez, sin pedir otro «sí»", async () => {
     const { t } = await turno("Sí, correcto.", [ESCALA, texto("Carlos, el pedido quedó con un total de $126.")]);
-    expect(t.reply).toBe(PM_COPY.pedidoSinRegistrarEscalado);
+    expect(t.reply).toMatch(new RegExp(`^${SALUDO_INICIAL}${literal(PM_COPY.pedidoSinRegistrarEscalado)}$`));
     expect(t.reply).not.toMatch(/me confirma con un/i);
   });
   async function conFlujo(estado: "creado-con-id" | "creado-sin-id", respuestas: LlmCompletionResult[]) {
@@ -91,7 +94,7 @@ describe("matices de la guardia (revision de #616)", () => {
   });
   it("con pedido retenido vigente no se añade la frase de «no registrado» (manda el aviso de retenido)", async () => {
     const t = await conFlujo("creado-sin-id", [ESCALA, texto("Carlos, el pedido quedó con un total de $126.")]);
-    expect(t.reply).toBe(RESPUESTA_TOQUE_RETENIDO);
+    expect(t.reply).toMatch(new RegExp(`^${SALUDO_INICIAL}${literal(RESPUESTA_TOQUE_RETENIDO)}$`));
     expect(t.reply).not.toContain(PM_COPY.pedidoSinRegistrarEscalado);
   });
 });

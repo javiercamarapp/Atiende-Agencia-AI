@@ -24,11 +24,11 @@ function setup(overrides: Partial<DemoAgentsDeps> = {}) {
 }
 
 describe("Public agent sandbox", () => {
-  it("has precisely the nine published scenarios and independent scenario instructions", () => {
-    expect(Object.keys(DEMO_PROFILES)).toEqual(["restaurantes", "hoteles", "rentas-vacacionales", "despachos", "licitaciones", "citas-reservaciones", "cobranzas", "ventas", "atencion-cliente"]);
-    expect(new Set(Object.keys(DEMO_PROFILES).map(s => DEMO_PROFILES[s as keyof typeof DEMO_PROFILES].scenario)).size).toBe(9);
-    expect(demoInstruction("hoteles", "en")).toContain("Speak natural English");
-    expect(demoInstruction("hoteles", "en")).toContain("No tienes herramientas");
+  it("has precisely the four published scenarios and independent scenario instructions", () => {
+    expect(Object.keys(DEMO_PROFILES)).toEqual(["restaurantes", "cobranzas", "ventas", "atencion-cliente"]);
+    expect(new Set(Object.keys(DEMO_PROFILES).map(s => DEMO_PROFILES[s as keyof typeof DEMO_PROFILES].scenario)).size).toBe(4);
+    expect(demoInstruction("restaurantes", "en")).toContain("Speak natural English");
+    expect(demoInstruction("restaurantes", "en")).toContain("No tienes herramientas");
   });
   it("is mounted in the actual app without auth and retains the existing private routes", async () => {
     const { deps } = await buildTestDeps();
@@ -114,7 +114,7 @@ describe("Public agent sandbox", () => {
   });
   it("returns voice tokens only after quota checks with an explicit demo context", async () => {
     const { post, consume } = setup();
-    const res = await post("hoteles/voz/sesion");
+    const res = await post("restaurantes/voz/sesion");
     expect(res.status).toBe(201);
     expect(await res.json()).toMatchObject({ tokenProveedor: "ephemeral-demo", duracionMaxSegundos: 60, entorno: "demostracion", accionesReales: false });
     expect(consume.mock.calls).toHaveLength(4);

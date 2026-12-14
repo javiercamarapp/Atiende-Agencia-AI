@@ -67,7 +67,7 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
     id: "voice-tool-secret",
     nombre: "Server Tools de voz (secreto propio)",
     habilita:
-      "Autentica llamadas ENTRANTES a las herramientas de voz (header x-atiende-tool-secret) de citas (el worker de `voice-core` ejecuta las herramientas contra /v1/citas/:orgSlug/voz/:herramienta) y de restaurantes (camino de compatibilidad y emisión del token por llamada). Hoteles NO lo usa: su secreto es por property (hoteles.voice_agent_config). Ninguna vertical requiere ya una API key de ElevenLabs (ver docs/CREDENCIALES.md). Sin esto, loadApiEnv() lanza y la API entera no arranca.",
+      "Autentica llamadas ENTRANTES a las herramientas de voz (header x-atiende-tool-secret) de restaurantes (camino de compatibilidad y emisión del token por llamada). Restaurantes no requiere ya una API key de ElevenLabs (ver docs/CREDENCIALES.md). Sin esto, loadApiEnv() lanza y la API entera no arranca.",
     variables: ["VOICE_TOOL_SECRET"],
   },
   {
@@ -76,13 +76,6 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
     habilita:
       "Autentica las ~17 rutas /internal/* que Vercel Cron invoca a diario (Authorization: Bearer $CRON_SECRET) o que se llaman a mano (header x-atiende-internal-secret). Sin esto, loadApiEnv() lanza y la API entera no arranca.",
     variables: ["INTERNAL_SECRET"],
-  },
-  {
-    id: "rentas-owner-jwt",
-    nombre: "JWT del portal de propietario de rentas (secreto propio)",
-    habilita:
-      "Firma/verificación de tokens del portal de propietario de rentas — secreto de firma DISTINTO al de staff a propósito (defensa en profundidad). Sin esto, loadApiEnv() lanza y la API entera no arranca.",
-    variables: ["RENTAS_OWNER_JWT_SECRET"],
   },
   {
     id: "database",
@@ -96,36 +89,12 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
     id: "whatsapp-meta",
     nombre: "WhatsApp / Meta",
     habilita:
-      "Verificación del webhook ENTRANTE de WhatsApp (verify token + firma HMAC del app secret, citas/hoteles/restaurantes) y envío SALIENTE real vía Graph API (POST/GET /internal/whatsapp/dispatch). WHATSAPP_VERIFY_TOKEN/WHATSAPP_APP_SECRET son obligatorias para arrancar la API (requireEnv); WHATSAPP_ACCESS_TOKEN es opcional — sin ella, el dispatcher de salida queda sin configurar y esa ruta responde 503 explícito.",
+      "Verificación del webhook ENTRANTE de WhatsApp (verify token + firma HMAC del app secret, restaurantes) y envío SALIENTE real vía Graph API (POST/GET /internal/whatsapp/dispatch). WHATSAPP_VERIFY_TOKEN/WHATSAPP_APP_SECRET son obligatorias para arrancar la API (requireEnv); WHATSAPP_ACCESS_TOKEN es opcional — sin ella, el dispatcher de salida queda sin configurar y esa ruta responde 503 explícito.",
     variables: ["WHATSAPP_VERIFY_TOKEN", "WHATSAPP_APP_SECRET", "WHATSAPP_ACCESS_TOKEN"],
   },
 
-  // ---- Licitaciones: WhatsApp (L-05) ----
-  {
-    id: "whatsapp-licitaciones",
-    nombre: "WhatsApp de licitaciones",
-    habilita:
-      "Avisos de plazos y decisión go/no-go por botón de licitaciones (L-05): número remitente (`phone_number_id` de Meta) del webhook /v1/licitaciones/whatsapp/webhook y del envío por /internal/whatsapp/dispatch. Opcional: sin ella el webhook acusa recibo sin procesar y el envío de licitaciones se omite (sin error). Usa también WHATSAPP_VERIFY_TOKEN/WHATSAPP_APP_SECRET/WHATSAPP_ACCESS_TOKEN de arriba.",
-    variables: ["LICITACIONES_WHATSAPP_PHONE_NUMBER_ID"],
-  },
 
-  // ---- Hoteles: bóveda de identidad (H-01) ----
-  {
-    id: "hoteles-boveda-identidad",
-    nombre: "Hoteles — bóveda de identidad (llave de cifrado)",
-    habilita:
-      "Cifrado AES-256-GCM de los documentos de identidad de huéspedes de hoteles (routes/verticals/hoteles/identidad.ts). Opcional para arrancar: sin HOTELES_IDENTITY_KEY, capturar y revelar una identidad responde 503 explícito (nunca se guarda en claro) y la lista avisa llaveConfigurada:false. Perder la llave vuelve ilegibles las identidades ya capturadas.",
-    variables: ["HOTELES_IDENTITY_KEY"],
-  },
 
-  // ---- Rentas: cifrado de las instrucciones de acceso al huésped (Rn-29) ----
-  {
-    id: "rentas-acceso-cifrado",
-    nombre: "Rentas — cifrado del acceso al huésped (llave de cifrado)",
-    habilita:
-      "Cifrado AES-256-GCM en reposo de la dirección exacta, el código de acceso y las indicaciones de cada unidad (routes/verticals/rentas/acceso-huesped.ts, migración rentas 028). Opcional para arrancar: sin RENTAS_ACCESS_KEY, leer o guardar instrucciones responde 503 explícito 'no disponible: falta RENTAS_ACCESS_KEY' (nunca texto plano) y la liberación al huésped no entrega nada y queda como error del cron. Perder la llave vuelve ilegibles las instrucciones ya cifradas.",
-    variables: ["RENTAS_ACCESS_KEY"],
-  },
   {
     id: "whatsapp-credenciales-por-organizacion",
     nombre: "WhatsApp — credenciales de Meta por organización (llave de cifrado)",
@@ -138,14 +107,7 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
   {
     id: "google-staff-login",
     nombre: "Google OAuth — \"Iniciar sesión con Google\" de staff",
-    habilita: "Login de staff vía Google (routes/auth-google.ts). Comparte credenciales con \"google-calendar-citas\" (un solo proyecto OAuth de Google para toda la plataforma).",
-    variables: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_BASE_URL"],
-  },
-  {
-    id: "google-calendar-citas",
-    nombre: "Google Calendar (citas)",
-    habilita:
-      "Sincronización real de citas con Google Calendar del proveedor (packages/domain-citas/src/google-calendar-factory.ts). Mismas 3 variables que \"google-staff-login\" arriba (mismo proyecto OAuth); sin ellas, el resolver de citas devuelve \"sin conectar\" de inmediato (nunca un error) y las rutas de conexión responden 503.",
+    habilita: "Login de staff vía Google (routes/auth-google.ts).",
     variables: ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_OAUTH_REDIRECT_BASE_URL"],
   },
 
@@ -154,7 +116,7 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
     id: "resend-correo",
     nombre: "Resend (correo transaccional)",
     habilita:
-      "Envío real de correo — drena el canal 'email' de messaging_outbox de citas/hoteles/restaurantes/despachos/licitaciones/rentas. Sin RESEND_API_KEY, ningún job se reclama (queda 'pending' intacto, cero intentos quemados, ver fix a2b); con la key configurada, cada job falla explícito si Resend lo rechaza (nunca se marca 'sent' sin que Resend lo haya aceptado de verdad).",
+      "Envío real de correo — drena el canal 'email' de messaging_outbox de restaurantes. Sin RESEND_API_KEY, ningún job se reclama (queda 'pending' intacto, cero intentos quemados, ver fix a2b); con la key configurada, cada job falla explícito si Resend lo rechaza (nunca se marca 'sent' sin que Resend lo haya aceptado de verdad).",
     variables: ["RESEND_API_KEY"],
   },
 
@@ -184,40 +146,26 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
   // ---- Stripe ----
   {
     id: "stripe",
-    nombre: "Stripe (suscripción SaaS de Atiende + cobro a huésped en hoteles)",
+    nombre: "Stripe (suscripción SaaS de Atiende)",
     habilita:
-      "DOS productos de la MISMA cuenta de Stripe: (1) checkout/webhook de la suscripción SaaS de Atiende a sus organizaciones clientes (POST /billing/checkout, /billing/webhook) y (2) cobro con tarjeta al huésped de un folio de hoteles (PaymentIntents, hotelesPaymentsPort). STRIPE_SECRET_KEY habilita ambos; STRIPE_WEBHOOK_SECRET solo el webhook de (1).",
+      "Checkout/webhook de la suscripción SaaS de Atiende a sus organizaciones clientes (POST /billing/checkout, /billing/webhook). STRIPE_SECRET_KEY habilita el checkout; STRIPE_WEBHOOK_SECRET el webhook.",
     variables: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
   },
 
-  // ---- PACs de CFDI (hoteles) ----
-  {
-    id: "pac-finkok",
-    nombre: "PAC de CFDI — Finkok",
-    habilita:
-      "Timbrado/cancelación/consulta real de CFDI 4.0 de hospedaje vía Finkok (uno de los 2 PAC de DualPacCfdiPort, ver apps/api/src/routes/verticals/hoteles/cfdi.ts). Los *_CSD_CERT_PATH/*_CSD_KEY_PATH son RUTAS de archivo (.cer/.key del Certificado de Sello Digital del SAT), no el contenido — el archivo debe existir en el filesystem del runtime.",
-    variables: ["FINKOK_USERNAME", "FINKOK_PASSWORD", "FINKOK_CSD_CERT_PATH", "FINKOK_CSD_KEY_PATH", "FINKOK_CSD_PASSWORD", "FINKOK_WEBHOOK_SECRET"],
-  },
-  {
-    id: "pac-sw-sapien",
-    nombre: "PAC de CFDI — SW Sapien",
-    habilita: "Mismo timbrado de CFDI de hospedaje que \"pac-finkok\", vía el segundo PAC (SW Sapien) de DualPacCfdiPort — basta con configurar UNO de los dos para timbrar de verdad.",
-    variables: ["SW_API_TOKEN", "SW_CSD_CERT_PATH", "SW_CSD_KEY_PATH", "SW_CSD_PASSWORD", "SW_WEBHOOK_SECRET"],
-  },
 
-  // ---- Voz de restaurantes y hoteles (Gemini 3.8 Live; respaldo cascada OpenRouter) ----
+  // ---- Voz de restaurantes (Gemini 3.8 Live; respaldo cascada OpenRouter) ----
   {
     id: "voz-gemini-live",
-    nombre: "Voz de restaurantes y hoteles — Gemini 3.8 Live (preview del panel)",
+    nombre: "Voz de restaurantes — Gemini 3.8 Live (preview del panel)",
     habilita:
-      "Emisión de la sesión de preview de voz del panel (POST /v1/restaurantes/:propertyId/admin/voz/preview/sesion y POST /hoteles/:propertyId/voz/preview/sesion): GEMINI_API_KEY pide a Gemini un token efímero de un solo uso (la llave nunca sale del servidor) y VOICE_PREVIEW_TOKEN_SECRET (mínimo 16 caracteres, lo generas tú) firma el token propio ligado a organización+sucursal+sesión. Sin cualquiera de las dos, la ruta responde 503 \"voz no configurada\" (nunca un falso éxito); la configuración de voz y las conversaciones siguen disponibles. La escalera de voz de la plataforma (@atiende/voice-core) usa además OPENROUTER_API_KEY (la misma del texto, ver \"llm-openrouter\") para la cascada de respaldo STT -> LLM -> TTS cuando Gemini falla o no hay GEMINI_API_KEY; GET /hoteles/:propertyId/voz/estado muestra qué escalones tienen credencial.",
+      "Emisión de la sesión de preview de voz del panel (POST /v1/restaurantes/:propertyId/admin/voz/preview/sesion): GEMINI_API_KEY pide a Gemini un token efímero de un solo uso (la llave nunca sale del servidor) y VOICE_PREVIEW_TOKEN_SECRET (mínimo 16 caracteres, lo generas tú) firma el token propio ligado a organización+sucursal+sesión. Sin cualquiera de las dos, la ruta responde 503 \"voz no configurada\" (nunca un falso éxito); la configuración de voz y las conversaciones siguen disponibles. La escalera de voz de la plataforma (@atiende/voice-core) usa además OPENROUTER_API_KEY (la misma del texto, ver \"llm-openrouter\") para la cascada de respaldo STT -> LLM -> TTS cuando Gemini falla o no hay GEMINI_API_KEY.",
     variables: ["GEMINI_API_KEY", "VOICE_PREVIEW_TOKEN_SECRET"],
   },
   {
     id: "voz-cascada-v2",
-    nombre: "Voz de restaurantes y hoteles — cascada v2 en streaming (Deepgram STT y TTS + LLM por OpenRouter)",
+    nombre: "Voz de restaurantes — cascada v2 en streaming (Deepgram STT y TTS + LLM por OpenRouter)",
     habilita:
-      "Escalón `cascada-v2` de la escalera de voz de la plataforma (@atiende/voice-core): Deepgram Nova-3 (STT en streaming por WebSocket) -> LLM por OpenRouter -> Deepgram Aura-2 (TTS en streaming, voz femenina mexicana). La corre el worker de voz (Fly) con UNA sola DEEPGRAM_API_KEY para el STT y el TTS, más OPENROUTER_API_KEY (ver \"llm-openrouter\"). En la API la variable solo alimenta el estado honesto: GET /hoteles/:propertyId/voz/estado y el equivalente de citas dicen \"No disponible aún: requiere DEEPGRAM_API_KEY\" si falta (nunca un falso éxito). Sin ella la escalera salta ese escalón y sigue con Gemini Live o la cascada de respaldo. VOZ_CASCADA_V2_HABILITADA es el interruptor (apagado por omisión): aunque exista la llave, el escalón no abre hasta que alguien lo encienda tras la prueba real (scripts/voz-cascada-v2-smoke).",
+      "Escalón `cascada-v2` de la escalera de voz de la plataforma (@atiende/voice-core): Deepgram Nova-3 (STT en streaming por WebSocket) -> LLM por OpenRouter -> Deepgram Aura-2 (TTS en streaming, voz femenina mexicana). La corre el worker de voz (Fly) con UNA sola DEEPGRAM_API_KEY para el STT y el TTS, más OPENROUTER_API_KEY (ver \"llm-openrouter\"). Sin ella la escalera salta ese escalón y sigue con Gemini Live o la cascada de respaldo. VOZ_CASCADA_V2_HABILITADA es el interruptor (apagado por omisión): aunque exista la llave, el escalón no abre hasta que alguien lo encienda tras la prueba real (scripts/voz-cascada-v2-smoke).",
     variables: ["DEEPGRAM_API_KEY", "VOZ_CASCADA_V2_HABILITADA"],
   },
   {
@@ -251,52 +199,9 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
       "Límites de tasa COMPARTIDOS entre instancias serverless (packages/core-ratelimit, sí está conectado — ver rateLimit() en varias rutas). Sin estas variables, cada instancia cuenta localmente en memoria (sigue protegiendo, pero no de forma global).",
     variables: ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"],
   },
-  {
-    id: "redis-conversation-lock",
-    nombre: "Lock distribuido de conversación de WhatsApp — citas (Upstash Redis)",
-    habilita:
-      "Candado distribuido para que 2 mensajes casi-simultáneos del mismo cliente del vertical de citas (packages/core-conversation::RedisLockStore, conectado en apps/api/src/production/deps.ts::citasConversationGuard vía createDefaultConversationGuard) NUNCA disparen 2 llamadas al LLM en paralelo entre instancias de Vercel Fluid Compute (costo doble, respuestas duplicadas). MISMAS variables que 'redis-ratelimit' — antes leía un par con nombre distinto (sin '_REST_') que nadie tenía configurado; unificado (fix/conversation-lock-upstash). Solo citas usa este lock: restaurantes/hoteles ya serializan su conversación con una lease atómica real en Postgres (claim_whatsapp_conversation), que protege entre instancias por sí sola sin necesitar Redis. Sin estas variables, citasConversationGuard degrada a un lock en memoria — sigue serializando DENTRO de una instancia, no entre instancias.",
-    variables: ["UPSTASH_REDIS_REST_URL", "UPSTASH_REDIS_REST_TOKEN"],
-  },
 
-  // ---- Mensajería de partners de rentas (Airbnb/Vrbo/Booking.com) ----
-  {
-    id: "rentas-mensajeria-airbnb",
-    nombre: "Mensajería de rentas — Airbnb",
-    habilita:
-      "Con la credencial presente, CanalMensajeriaPartnerPendiente.obtenerEstadoConexion() pasa de 'partner_pendiente' a 'sandbox' — PERO enviarMensajeAprobado() SIGUE lanzando siempre: no existe todavía ningún cliente HTTP real de la Messaging API de Airbnb en este monorepo. Configurar esta variable NO habilita el envío real todavía.",
-    variables: ["AIRBNB_MESSAGING_API_TOKEN"],
-  },
-  {
-    id: "rentas-mensajeria-vrbo",
-    nombre: "Mensajería de rentas — Vrbo",
-    habilita: "Mismo criterio y misma limitación que \"rentas-mensajeria-airbnb\" (canal Vrbo).",
-    variables: ["VRBO_MESSAGING_API_TOKEN"],
-  },
-  {
-    id: "rentas-mensajeria-booking",
-    nombre: "Mensajería de rentas — Booking.com",
-    habilita: "Mismo criterio y misma limitación que \"rentas-mensajeria-airbnb\" (canal Booking.com).",
-    variables: ["BOOKING_MESSAGING_API_TOKEN"],
-  },
 
-  // ---- Licitaciones: agregador comercial de licitaciones (Fase 9, "API por pegar") ----
-  {
-    id: "licitaciones-aggregator",
-    nombre: "Licitaciones — agregador comercial (API por pegar)",
-    habilita:
-      "Con AMBAS presentes, `connectors/aggregator.ts::createAggregatorConnector().discover()` deja de lanzar `SourceNotConfiguredError` (`source_run.state = 'not_configured'`) y empieza a paginar contra `${LICITACIONES_AGGREGATOR_BASE_URL}/tenders` con `Authorization: Bearer ${LICITACIONES_AGGREGATOR_API_KEY}`. Sin proveedor elegido todavía en este monorepo -- el contrato de entrada esperado (JSON paginado por cursor) está documentado en `AggregatorTenderItem`/`AggregatorPageResponse` (packages/domain-licitaciones/src/connectors/aggregator.ts); es la única vía realista a cobertura NACIONAL amplia de licitaciones (las fuentes OCDS estatales reales, `nl_ocds`/`cdmx_ocds`, cubren solo Nuevo León/CDMX -- ver README de la vertical).",
-    variables: ["LICITACIONES_AGGREGATOR_API_KEY", "LICITACIONES_AGGREGATOR_BASE_URL"],
-  },
 
-  // ---- apps/web (Vite, build-time) ----
-  {
-    id: "web-supabase-realtime",
-    nombre: "Supabase Realtime — panel de Agenda (citas)",
-    habilita:
-      "Actualización en vivo del panel de Agenda de citas (apps/web/src/verticals/citas/lib/realtime-client.ts). Sin ellas, el panel sigue funcionando con fetch manual (getRealtimeClient() devuelve null, no rompe nada). Nota: estas 2 variables las lee Vite en BUILD TIME del bundle de apps/web, no esta función de apps/api en cada request — el estado que se reporta aquí refleja el env del proyecto de Vercel al momento de este chequeo, que es el mismo que usará el próximo build.",
-    variables: ["VITE_SUPABASE_URL", "VITE_SUPABASE_ANON_KEY"],
-  },
 ];
 
 /**
@@ -346,18 +251,11 @@ export const OPERATIONAL_ENV_VARS: readonly string[] = [
   // bloquean el arranque.
   "SUPERADMIN_MFA_REQUIRED",
   "SUPERADMIN_MFA_ENCRYPTION_KEY",
-  "RENTAS_OWNER_ACCESS_TOKEN_TTL_SECONDS",
-  "RENTAS_OWNER_REFRESH_TOKEN_TTL_SECONDS",
   "RESEND_FROM_EMAIL",
   // PL-04 alertas salientes: opcionales, nunca bloquean el arranque (ver integraciones
   // "alertas-correo", "alertas-webhook" y "sentry" arriba).
   "ALERTAS_WEBHOOK_SECRETO",
   "ALERTAS_LIMITE_POR_HORA",
-  // H-01 -- version de la llave de la boveda de identidad (default 1): metadato que se
-  // escribe en cada sobre para la rotacion futura, nunca bloquea nada.
-  "HOTELES_IDENTITY_KEY_VERSION",
-  // Rn-29 -- version de la llave del cifrado del acceso de rentas (default 1): metadato por fila para la rotacion futura.
-  "RENTAS_ACCESS_KEY_VERSION",
   // Credenciales de Meta por organizacion (0090) -- version de la llave (default 1), escrita en cada sobre para la rotacion futura.
   "WHATSAPP_CREDENTIALS_KEY_VERSION",
   "OPENROUTER_COUNTRY_OF_RESIDENCE",
@@ -371,10 +269,23 @@ export const OPERATIONAL_ENV_VARS: readonly string[] = [
   "GOOGLE_STAFF_TOKEN_URL",
   "GOOGLE_STAFF_JWKS_URL",
   "GOOGLE_STAFF_ISSUER",
-  // D-28 -- URL del CSV publico 69-B del SAT; opcional, con valor oficial por defecto (NO VERIFICADO), ver apps/api/src/env.ts.
-  "EFOS_69B_URL",
   // apps/web (Vite) — tiene default de desarrollo razonable, nunca bloquea nada.
   "VITE_API_BASE_URL",
+  // Cerebro v2 de WhatsApp (PM): esfuerzo de razonamiento de Luna (none|minimal|low; ausente = low). Perilla de medicion, no es credencial.
+  "CEREBRO_V2_LUNA_ESFUERZO",
+  // Hedging de la llamada al modelo del agente de WhatsApp de restaurantes (ms; documentado en docs/CREDENCIALES.md). No es credencial.
+  "WHATSAPP_LLM_HEDGE_MS",
+  // Turno asincrono del webhook de WhatsApp de restaurantes para TODAS las organizaciones (1/true/on/si); sin ella solo las de cerebro_v2. No es credencial.
+  "WHATSAPP_TURNO_ASINCRONO",
+  // Ventana de silencio (ms, 500-10000; ausente = 2500) de la espera de rafagas deslizante del turno asincrono de WhatsApp de restaurantes. No es credencial.
+  "WHATSAPP_RAFAGA_SILENCIO_MS",
+  // Pedido grande (perfil PM, decision de Omar 9-nov): SIN espera por omision. Cada espera se activa solo con su umbral (vacio = sin umbral):
+  // total (MXN), kilos y total de un numero sin historial que paga en efectivo. No son credenciales.
+  "PM_PEDIDO_GRANDE_TOTAL_MXN",
+  "PM_PEDIDO_GRANDE_KG",
+  "PM_PEDIDO_GRANDE_SIN_HISTORIAL_EFECTIVO_MXN",
+  // Monto informativo (MXN; ausente = 2500; off/0/no = sin aviso) del aviso in-app `restaurantes.pedido.grande` (sin espera). No es credencial.
+  "PM_PEDIDO_GRANDE_AVISO_MXN",
 ];
 
 /** Unión de toda variable "conocida" por este inventario (integraciones +
@@ -386,7 +297,7 @@ export const KNOWN_ENV_VARS: ReadonlySet<string> = new Set([...INTEGRATIONS.flat
  *  `buildProductionDeps()` lanzan) — usada por `verify:env` para decidir el código
  *  de salida. Lista corta y explícita a propósito (ver apps/api/src/env.ts::requireEnv
  *  y apps/api/src/production/deps.ts para la fuente real de cada una). */
-export const STARTUP_REQUIRED_ENV_VARS: readonly string[] = ["JWT_SECRET", "VOICE_TOOL_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_APP_SECRET", "INTERNAL_SECRET", "RENTAS_OWNER_JWT_SECRET", "DATABASE_URL"];
+export const STARTUP_REQUIRED_ENV_VARS: readonly string[] = ["JWT_SECRET", "VOICE_TOOL_SECRET", "WHATSAPP_VERIFY_TOKEN", "WHATSAPP_APP_SECRET", "INTERNAL_SECRET", "DATABASE_URL"];
 
 /** Calcula el estado de cada integración a partir de un snapshot de env ya leído
  *  por el caller. Nunca lanza, nunca devuelve un valor — solo nombres y booleanos. */

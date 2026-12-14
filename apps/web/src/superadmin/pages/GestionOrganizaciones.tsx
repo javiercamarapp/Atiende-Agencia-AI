@@ -6,10 +6,11 @@
 // "Plan de cuenta" NO es el plan de cobro: no toca Stripe ni la facturacion.
 import { useEffect, useState, type FormEvent } from "react";
 import { Building2, Plus } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, Input, Label, NativeSelect, PageContainer, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea, etiquetasTraducidas, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, Input, Label, PageContainer, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea, etiquetasTraducidas, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminGestion } from "@atiende/ui/i18n/superadmin/gestion";
+import { NOMBRE_VERTICAL } from "../lib/organizaciones.ts";
 import { ACCION_ESTADO_TONES, ORG_STATUS_TONES } from "../lib/status-tones.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
@@ -47,7 +48,8 @@ interface Solicitud {
   readonly payload: Record<string, unknown>;
 }
 
-const VERTICALES = ["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"] as const;
+// Atiende es solo restaurantes: el alta crea siempre una organizacion de restaurantes (el servidor rechaza cualquier otra vertical).
+const VERTICAL_ALTA = "restaurantes";
 // Etiquetas en el idioma activo (traducen en cada lectura; la pagina usa `useT` y se repinta al cambiarlo).
 const ETIQUETA_TIPO: Readonly<Record<Tipo, string>> = etiquetasTraducidas(["alta", "suspender", "reactivar", "cambiar_plan"] as const, (k) => `superadmin.gestion.tipo.${k}` as const, superadminGestion);
 const ETIQUETA_ESTADO: Readonly<Record<Estado, string>> = etiquetasTraducidas(["pending", "executed", "cancelled", "expired"] as const, (k) => `superadmin.gestion.estado.${k}` as const, superadminGestion);
@@ -84,7 +86,6 @@ export function SuperAdminGestionOrganizacionesPage({ apiBaseUrl, token, embebid
 
   const [solicitud, setSolicitud] = useState<Solicitud | null>(null);
   const [alta, setAlta] = useState(false);
-  const [vertical, setVertical] = useState<string>(VERTICALES[0]);
   const [nombre, setNombre] = useState("");
   const [slug, setSlug] = useState("");
   const [motivo, setMotivo] = useState("");
@@ -122,7 +123,6 @@ export function SuperAdminGestionOrganizacionesPage({ apiBaseUrl, token, embebid
     setAlta(true);
     setNombre("");
     setSlug("");
-    setVertical(VERTICALES[0]);
     setMotivo("");
     setFormError(null);
   }
@@ -134,7 +134,7 @@ export function SuperAdminGestionOrganizacionesPage({ apiBaseUrl, token, embebid
       setFormError(t("superadmin.gestion.error.motivoCorto"));
       return;
     }
-    const payload = solicitud.tipo === "alta" ? { vertical, name: nombre.trim(), slug: slug.trim() } : solicitud.payload;
+    const payload = solicitud.tipo === "alta" ? { vertical: VERTICAL_ALTA, name: nombre.trim(), slug: slug.trim() } : solicitud.payload;
     if (solicitud.tipo === "alta" && (nombre.trim().length < 2 || !/^[a-z0-9]([a-z0-9-]*[a-z0-9])?$/u.test(slug.trim()))) {
       setFormError(t("superadmin.gestion.error.nombreSlug"));
       return;
@@ -407,13 +407,7 @@ export function SuperAdminGestionOrganizacionesPage({ apiBaseUrl, token, embebid
             <>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="org-vertical">{t("superadmin.comun.col.vertical")}</Label>
-                <NativeSelect id="org-vertical" value={vertical} onChange={(e) => setVertical(e.target.value)}>
-                  {VERTICALES.map((v) => (
-                    <option key={v} value={v}>
-                      {v}
-                    </option>
-                  ))}
-                </NativeSelect>
+                <Input id="org-vertical" value={NOMBRE_VERTICAL[VERTICAL_ALTA] ?? VERTICAL_ALTA} readOnly />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label htmlFor="org-nombre">{t("superadmin.comun.col.nombre")}</Label>

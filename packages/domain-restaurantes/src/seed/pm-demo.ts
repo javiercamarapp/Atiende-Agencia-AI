@@ -235,7 +235,7 @@ export interface PmSeedData {
    * consultan. Nunca precios ni productos (los valida `validarEntradaConocimiento`). El seed solo AGREGA lo que falta por titulo; no pisa lo que el dueño edito.
    * No toca el documento [Auto] de colonias: ese se genera en vivo y no vive en esta tabla. */
   readonly conocimiento?: readonly PmSeedConocimiento[];
-  /** Datos que el dueño (o un tercero) aun no entrego y que NO se inventan: alimentan el checklist de onboarding (R-33). */
+  /** Datos que el dueño (o un tercero) aun no entrego y que NO se inventan. */
   readonly pendientes_dueno: readonly PmSeedPendiente[];
 }
 

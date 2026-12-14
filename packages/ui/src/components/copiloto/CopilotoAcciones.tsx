@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy, FileDown, Pin, RotateCcw, Sheet, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Check, Copy, FileDown, FileSpreadsheet, Pin, RotateCcw, Sheet, ThumbsDown, ThumbsUp } from "lucide-react";
 import { bloqueACsv, bloqueATsv, nombreArchivoCsv } from "./formato";
 import { useIdiomaCopiloto } from "./idioma";
 import { MOTIVOS_VALORACION_COPILOTO, type CopilotoBloque, type CopilotoMensaje, type CopilotoTransporte, type MotivoValoracionCopiloto } from "./tipos";
@@ -35,8 +35,8 @@ export function descargarCsv(bloque: CopilotoBloque, vertical: string | undefine
 
 /**
  * Acciones de una respuesta, con el estilo del "Descargar PDF" de atiende-restaurantes. Cada una llama a algo real:
- * el portapapeles, la URL de PDF del servidor, `transporte.fijar` o el reenvio de la pregunta. Si el transporte no
- * ofrece PDF o fijar, esa accion simplemente no se muestra.
+ * el portapapeles, la URL de PDF del servidor, `transporte.descargarExcel`, `transporte.fijar` o el reenvio de la pregunta. Si el
+ * transporte no ofrece PDF, Excel o fijar, esa accion simplemente no se muestra.
  */
 export function CopilotoAcciones({
   mensaje,
@@ -103,6 +103,20 @@ export function CopilotoAcciones({
     }
   };
 
+  // Excel: mismo mensaje guardado que el PDF; el servidor re-consulta las tablas con el alcance actual.
+  const [excel, setExcel] = useState<{ estado: "libre" | "generando" | "error"; mensaje?: string }>({ estado: "libre" });
+  const puedeExcel = Boolean(transporte.descargarExcel && conversacionId && mensaje.seq !== undefined && mensaje.blocks?.length);
+  const descargarExcel = async () => {
+    if (!transporte.descargarExcel || !conversacionId || mensaje.seq === undefined || excel.estado === "generando") return;
+    setExcel({ estado: "generando" });
+    try {
+      await transporte.descargarExcel(conversacionId, mensaje.seq);
+      setExcel({ estado: "libre" });
+    } catch (e) {
+      setExcel({ estado: "error", mensaje: e instanceof Error && e.message ? e.message : t("errorExcel") });
+    }
+  };
+
   const bloquesCsv = (mensaje.blocks ?? []).filter((b) => b.columns.length > 0 && b.rows.length > 0);
   const csv = (b: CopilotoBloque) => setErrorCsv(!descargarCsv(b, vertical));
 
@@ -149,6 +163,12 @@ export function CopilotoAcciones({
         <button type="button" className={BOTON} onClick={() => void descargarPdf()} disabled={pdf.estado === "generando"} aria-label={t("descargarPdf")}>
           <FileDown className="w-3.5 h-3.5" aria-hidden />
           {pdf.estado === "generando" ? t("generandoPdf") : t("descargarPdf")}
+        </button>
+      ) : null}
+      {puedeExcel ? (
+        <button type="button" className={BOTON} onClick={() => void descargarExcel()} disabled={excel.estado === "generando"} aria-label={t("descargarExcel")}>
+          <FileSpreadsheet className="w-3.5 h-3.5" aria-hidden />
+          {excel.estado === "generando" ? t("generandoExcel") : t("descargarExcel")}
         </button>
       ) : null}
       {bloquesFijables.map(({ b, i }) => (
@@ -200,6 +220,11 @@ export function CopilotoAcciones({
       {pdf.estado === "error" ? (
         <span role="alert" className="text-xs text-destructive">
           {pdf.mensaje}
+        </span>
+      ) : null}
+      {excel.estado === "error" ? (
+        <span role="alert" className="text-xs text-destructive">
+          {excel.mensaje}
         </span>
       ) : null}
       {Object.values(fijados).includes("error") ? (

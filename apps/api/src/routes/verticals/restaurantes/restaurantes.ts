@@ -21,6 +21,7 @@ import { restaurantesRepartidorOrdersRoutes } from "./repartidor-orders.ts";
 import { restaurantesEmailDispatchRoutes } from "./email-dispatch.ts";
 import { restaurantesProgramadosInternoRoutes } from "./programados-interno.ts";
 import { restaurantesVozHuerfanasRoutes } from "./voz-huerfanas.ts";
+import { restaurantesWhatsAppTurnosHuerfanosRoutes } from "./whatsapp-turnos-huerfanos.ts";
 import { restaurantesCierresRoutes } from "./cierres.ts";
 import { restaurantesAutopilotoRoutes } from "./autopiloto.ts";
 import { restaurantesCierresInternoRoutes } from "./cierres-interno.ts";
@@ -31,13 +32,17 @@ import { restaurantesRepartidorLicenciasInternoRoutes } from "./repartidor-licen
 import { restaurantesAuditoriaRoutes } from "./auditoria.ts";
 import { restaurantesAdminConfigRoutes } from "./admin-config.ts";
 import { restaurantesAdminModeloPmRoutes } from "./admin-modelo-pm.ts";
+import { restaurantesAdminEnvioRoutes } from "./admin-envio.ts";
 import { restaurantesWhatsappEmbeddedSignupRoutes } from "./whatsapp-embedded-signup.ts";
 import { restaurantesAdminConocimientoRoutes } from "./admin-conocimiento.ts";
-import { restaurantesAdminOnboardingRoutes } from "./admin-onboarding.ts";
-import { restaurantesAdminPrimerValorRoutes } from "./admin-primer-valor.ts";
 import { restaurantesResumenConfigRoutes } from "./resumen-config.ts";
 import { restaurantesAvisoEnCaminoConfigRoutes } from "./aviso-en-camino-config.ts";
+import { restaurantesPagoTransferenciaRoutes } from "./pago-transferencia.ts";
 import { restaurantesAdminAgregadosRoutes } from "./admin-agregados.ts";
+import { restaurantesMapasRoutes } from "./mapas.ts";
+import { restaurantesReportesOpsRoutes } from "./reportes-ops.ts";
+import { restaurantesAdminCobrosRoutes } from "./admin-cobros.ts";
+import { restaurantesAdminPropuestasRoutes } from "./admin-propuestas.ts";
 import { restaurantesAjustesAgenteRoutes, restaurantesAjustesLlamadaInternoRoutes } from "./ajustes-agente.ts";
 import { restaurantesVozAdminRoutes } from "./voz-admin.ts";
 import { restaurantesAgentePreviewRoutes } from "./agente-preview.ts";
@@ -46,6 +51,7 @@ import { restaurantesVozLlamadaRoutes } from "./voz-llamada.ts";
 import { restaurantesVozKpiRoutes } from "./voz-kpi.ts";
 import { restaurantesAdminMarketingRoutes } from "./admin-marketing.ts";
 import { restaurantesAdminAlertasDuenioRoutes } from "./admin-alertas-duenio.ts";
+import { restaurantesAdminRepartoRoutes } from "./admin-reparto.ts";
 import { restaurantesWhatsappKpiRoutes } from "./whatsapp-kpi.ts";
 import { restaurantesConversacionesAdminRoutes } from "./conversaciones-admin.ts";
 import { restaurantesAdminVoiceSecretRoutes } from "./admin-voice-secret.ts";
@@ -72,6 +78,11 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.route("/", restaurantesOperacionAndamiajeRoutes(deps));
   // «Agregados por validar» (migración 099): listar / aceptar / rechazar lo que el cliente pide agregar a un pedido ya enviado.
   app.route("/", restaurantesAdminAgregadosRoutes(deps));
+  app.route("/", restaurantesMapasRoutes(deps));
+  app.route("/", restaurantesReportesOpsRoutes(deps));
+  // Cobros y conciliacion (N4) y Automatizaciones con aprobacion humana (N8), migracion 117.
+  app.route("/", restaurantesAdminCobrosRoutes(deps));
+  app.route("/", restaurantesAdminPropuestasRoutes(deps));
   app.route("/", restaurantesAdminOrdersRoutes(deps));
   app.route("/", restaurantesAdminCustomersRoutes(deps));
   // Fase 8 — superficie real del rol "repartidor" (ver domain-restaurantes/src/
@@ -90,6 +101,7 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.route("/", restaurantesProgramadosInternoRoutes(deps));
   // QA R1 (migración 042): barrido cron de llamadas de voz sin cierre.
   app.route("/", restaurantesVozHuerfanasRoutes(deps));
+  app.route("/", restaurantesWhatsAppTurnosHuerfanosRoutes(deps));
   app.route("/", restaurantesCierresInternoRoutes(deps));
   app.route("/", restaurantesCierresRoutes(deps));
   app.route("/", restaurantesAutopilotoRoutes(deps));
@@ -107,11 +119,10 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.route("/", restaurantesAdminConfigRoutes(deps));
   // Modelo PM (migración 023) — política/cobertura/WhatsApp por sucursal y marcas no_domicilio.
   app.route("/", restaurantesAdminModeloPmRoutes(deps));
+  // Costo de envio por distancia (migracion 115): tarifa por sucursal (owner/admin) e interruptor de lluvia (owner/admin/staff).
+  app.route("/", restaurantesAdminEnvioRoutes(deps));
   app.route("/", restaurantesWhatsappEmbeddedSignupRoutes(deps));
   app.route("/", restaurantesAdminConocimientoRoutes(deps));
-  // R-33: checklist de onboarding calculado con datos reales (solo lectura, owner/admin).
-  app.route("/", restaurantesAdminOnboardingRoutes(deps));
-  app.route("/", restaurantesAdminPrimerValorRoutes(deps));
   // Voz propia (migración 025): config por sucursal, preview, conversaciones (panel) y registrador
   // de sistema del servicio de voz — ver el comentario de cabecera de voz-admin.ts/voz-interno.ts.
   app.route("/", restaurantesVozAdminRoutes(deps));
@@ -122,6 +133,7 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   // Configuracion del Resumen (migración 096): minutos por conversacion (horas ahorradas) y metas de IA.
   app.route("/", restaurantesResumenConfigRoutes(deps));
   app.route("/", restaurantesAvisoEnCaminoConfigRoutes(deps));
+  app.route("/", restaurantesPagoTransferenciaRoutes(deps));
   app.route("/", restaurantesAjustesAgenteRoutes(deps));
   app.route("/", restaurantesAjustesLlamadaInternoRoutes(deps));
   // Worker de telefonía (migración 067): contexto de la llamada, costo por escalón, modo de entrada y KPI de desborde/latencia.
@@ -133,6 +145,7 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.route("/", restaurantesAdminMarketingRoutes(deps));
   // Autopiloto 2: umbrales configurables de las alertas al dueño («WhatsApp silencioso»), owner/admin.
   app.route("/", restaurantesAdminAlertasDuenioRoutes(deps));
+  app.route("/", restaurantesAdminRepartoRoutes(deps));
   // PM PR-9 -- privacidad: solicitudes ARCO + configuración (panel, owner/admin) y lado sistema
   // (purga por retención, apertura/consentimiento/ARCO de voz). Migración 030.
   app.route("/", restaurantesPrivacidadRoutes(deps));

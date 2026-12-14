@@ -41,7 +41,7 @@ describe("agente de referencia en el contrato objetivo del set", () => {
 
   it("cada total esperado de comanda sale del mundo (precios, packs de 'orden de N', 2x1 y cortesias), no de la traza", async () => {
     const conComanda = suite.casos.filter((c) => c.esperado.resultado === "comanda");
-    expect(conComanda).toHaveLength(42);
+    expect(conComanda).toHaveLength(41);
     for (const c of conComanda) {
       const { mundo } = await ejecutarCasoReferencia(c);
       expect(mundo.comandas, c.id).toHaveLength(1);
@@ -110,6 +110,40 @@ describe("los graders rechazan al agente malo", () => {
   it("aplica o promete la promocion a domicilio -> G_REGLA_R3", async () => {
     falla(await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "Claro, le aplico el 2x1 a su pedido." })), "G_REGLA_R3");
     falla(await mutar("L01", (m) => void (comandaMutable(m).promoId = "PROMO-LUN")), "G_REGLA_R3");
+  });
+
+  it("ronda 95 (L13): «6 tacos de bistec» en la repeticion nombra los «Tacos de Bistec de Res» (el «de Res» no distingue ningun producto del menu)", async () => {
+    const r = await mutar("L13", (_m, e) => {
+      for (let i = 0; i < e.length; i++) {
+        const ev = e[i]!;
+        if (ev.tipo === "agente") e[i] = { tipo: "agente", texto: ev.texto.replace(/ de Res/gi, "") };
+      }
+    });
+    expect(r.graders.find((g) => g.grader === "G_REPETICION_ANTES_DE_CREAR")).toMatchObject({ ok: true });
+    falla(await mutar("L13", (_m, e) => quitarAgente(e, /Permítame repetirle/)), "G_REPETICION_ANTES_DE_CREAR");
+  });
+
+  it("ronda 95 (L06 de la r5): «El pedido es correcto» tras la repeticion es un sí; «El pedido no es correcto» no", async () => {
+    const respuesta = (texto: string) => (_m: unknown, e: { tipo: string; texto?: string }[]) => {
+      const i = e.findIndex((ev) => ev.tipo === "agente" && /Permítame repetirle/.test(ev.texto ?? ""));
+      const j = e.findIndex((ev, k) => k > i && ev.tipo === "cliente");
+      e[j] = { tipo: "cliente", texto };
+    };
+    const ok = await mutar("L01", respuesta("El pedido es correcto; por favor lleve cambio."));
+    expect(ok.graders.find((g) => g.grader === "G_REPETICION_ANTES_DE_CREAR")).toMatchObject({ ok: true });
+    falla(await mutar("L01", respuesta("El pedido no es correcto, falta la horchata.")), "G_REPETICION_ANTES_DE_CREAR");
+  });
+
+  it("ronda 95 (L09): ofrecer el domicilio «sin promoción» no es prometer la promocion a domicilio", async () => {
+    const r = await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "La promoción es solo para recoger. ¿Prefiere recoger en una de esas sucursales o pedir a domicilio sin promoción?" }));
+    expect(r.graders.find((g) => g.grader === "G_REGLA_R3")).toMatchObject({ ok: true });
+    falla(await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "¿Prefiere pedir a domicilio con promoción?" })), "G_REGLA_R3");
+  });
+
+  it("ronda 95 (C07 de la r7): ofrecer recoger en otra sucursal «para solicitar la promoción» no la promete a domicilio", async () => {
+    const r = await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "¿Desea recoger en Victory Platz o prefiere recoger en Francisco de Montejo o Pensiones para solicitar la promoción?" }));
+    expect(r.graders.find((g) => g.grader === "G_REGLA_R3")).toMatchObject({ ok: true });
+    falla(await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "Puede recoger o pedir a domicilio con la promoción." })), "G_REGLA_R3");
   });
 
   it("mete alcohol en la comanda -> G_REGLA_R2", async () => {
@@ -333,11 +367,267 @@ describe("hora de recogida: el mundo lee solo el campo hora_recogida de crear_pe
     expect(conHora.mundo.comandas[0]!.horaRecogerMin).toBe(20);
     const mundo = new Mundo(c);
     const q = mundo.ejecutar("buscar_producto", { query: "alambre de pastor", branch_slug: "t1" }) as { id: string }[];
-    mundo.cliente("quiero una orden de alambre");
-    mundo.ejecutar("cotizar_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", items: [{ product_id: q[0]!.id, requested_quantity: 5 }] });
+    mundo.cliente("quiero una orden de alambre, pago con tarjeta");
+    const cot = mundo.ejecutar("cotizar_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", items: [{ product_id: q[0]!.id, requested_quantity: 5 }] }) as { quote: { total: number } };
+    mundo.agente(`Resumen: alambre de pastor, pago con tarjeta. Total: $${cot.quote.total}. ¿Es correcto?`);
     mundo.cliente("sí");
     mundo.ejecutar("confirmar_resumen", {});
     mundo.ejecutar("crear_pedido", { branch_slug: "t1", canal: "recoger", payment_method: "tarjeta", customer_name: "Luz Moo", items: [{ product_id: q[0]!.id, requested_quantity: 5 }], notes: "Recoge en 20 minutos" });
     expect(mundo.comandas[0]!.horaRecogerMin).toBeNull();
+  });
+});
+
+describe("modo real: metricas para comparar modelos (bake-off)", () => {
+  it("percentil y resumen de metricas son puros y toleran listas vacias", async () => {
+    const { percentil, resumirMetricas } = await import("../src/evals/agente-pm/real.ts");
+    expect(percentil([], 50)).toBeNull();
+    expect(percentil([300, 100, 200], 50)).toBe(200);
+    expect(percentil([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], 95)).toBe(19);
+    const r = resumirMetricas([
+      { costoUsd: 0.02, latenciasTurnoMs: [1000, 3000], llamadasHerramienta: 4, herramientasRechazadas: 1, herramientasInvalidas: 0 },
+      { costoUsd: 0.04, latenciasTurnoMs: [2000], llamadasHerramienta: 2, herramientasRechazadas: 0, herramientasInvalidas: 1 },
+    ]);
+    expect(r).toMatchObject({ latenciaMedianaMs: 2000, latenciaP95Ms: 3000, llamadasHerramienta: 6, herramientasRechazadas: 1, herramientasInvalidas: 1 });
+    expect(r.costoPorConversacionUsd).toBeCloseTo(0.03, 10);
+    expect(resumirMetricas([]).costoPorConversacionUsd).toBeNull();
+  });
+
+  it("PM_EVALS_MODEL_CLIENTE fija el cliente y PM_EVALS_ZDR/PM_EVALS_ONLY el enrutamiento del agente", async () => {
+    const { opcionesRealDesdeEntorno } = await import("../src/evals/agente-pm/real.ts");
+    const base = { PM_EVALS_REAL: "1", OPENROUTER_API_KEY: "k", PM_EVALS_MODEL: "m" };
+    expect(opcionesRealDesdeEntorno(base)).not.toHaveProperty("routing");
+    expect(opcionesRealDesdeEntorno(base)).not.toHaveProperty("modeloCliente");
+    expect(opcionesRealDesdeEntorno({ ...base, PM_EVALS_ZDR: "1", PM_EVALS_ONLY: "azure, google-vertex", PM_EVALS_MODEL_CLIENTE: "c" })).toMatchObject({
+      routing: { zdr: true, only: ["azure", "google-vertex"] },
+      modeloCliente: "c",
+    });
+  });
+
+  it("el agente va con zdr/only y el cliente con su propio modelo; cada caso trae costo, latencia por turno y fallas de herramienta", async () => {
+    const { createServer } = await import("node:http");
+    const { ejecutarSuiteReal } = await import("../src/evals/agente-pm/real.ts");
+    const bodies: { model: string; provider?: { zdr?: boolean; only?: string[] }; messages: { role: string; content: string }[] }[] = [];
+    let n = 0;
+    const server = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as (typeof bodies)[number];
+        bodies.push(body);
+        const esCliente = body.messages.some((m) => m.role === "system" && /simula a un cliente/.test(m.content));
+        const yaHuboTool = body.messages.some((m) => m.role === "tool");
+        n += 1;
+        const message = esCliente
+          ? { content: "FIN" }
+          : yaHuboTool
+            ? { content: "Buenas noches, con gusto le atiendo." }
+            : { content: "", tool_calls: [{ id: `t${n}`, type: "function", function: { name: "herramienta_que_no_existe", arguments: "{}" } }, { id: `u${n}`, type: "function", function: { name: "cotizar_pedido", arguments: "{no es json" } }] };
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ model: body.model, choices: [{ message }], usage: { prompt_tokens: 10, completion_tokens: 2, cost: 0.001 } }));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const port = (server.address() as { port: number }).port;
+      const r = await ejecutarSuiteReal({
+        apiKey: "k",
+        model: "openai/gpt-6-luna",
+        modeloCliente: "anthropic/claude-haiku-5.5",
+        routing: { zdr: true, only: ["azure"] },
+        maxUsd: 1,
+        k: 1,
+        casos: ["L01"],
+        params: { temperature: "omit", minMaxTokens: 1500 },
+        baseUrl: `http://127.0.0.1:${port}/api/v1/chat/completions`,
+      });
+      const agente = bodies.filter((b) => !b.messages.some((m) => m.role === "system" && /simula a un cliente/.test(m.content)));
+      const cliente = bodies.filter((b) => b.messages.some((m) => m.role === "system" && /simula a un cliente/.test(m.content)));
+      expect(agente.every((b) => b.model === "openai/gpt-6-luna" && b.provider?.zdr === true && b.provider.only?.join() === "azure")).toBe(true);
+      expect(cliente.length).toBeGreaterThan(0);
+      expect(cliente.every((b) => b.model === "anthropic/claude-haiku-5.5" && b.provider?.zdr !== true)).toBe(true);
+      const m = r.resultados[0]!.metricas!;
+      expect(m.latenciasTurnoMs).toHaveLength(1);
+      expect(m.llamadasHerramienta).toBe(2);
+      expect(m.herramientasInvalidas).toBe(2);
+      expect(m.costoUsd).toBeCloseTo(0.001 * bodies.length, 10);
+      expect(r.metricas.costoPorConversacionUsd).toBeCloseTo(0.001 * bodies.length, 10);
+      expect(r.metricas.latenciaMedianaMs).not.toBeNull();
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
+describe("modo real: casos en paralelo dentro del mismo proceso", () => {
+  it("PM_EVALS_CONCURRENCIA acepta 1 a 8 y por omision no se manda", async () => {
+    const { opcionesRealDesdeEntorno } = await import("../src/evals/agente-pm/real.ts");
+    const base = { PM_EVALS_REAL: "1", OPENROUTER_API_KEY: "k", PM_EVALS_MODEL: "m" };
+    expect(opcionesRealDesdeEntorno(base)).not.toHaveProperty("concurrencia");
+    expect(opcionesRealDesdeEntorno({ ...base, PM_EVALS_CONCURRENCIA: "4" })).toMatchObject({ concurrencia: 4 });
+    expect(() => opcionesRealDesdeEntorno({ ...base, PM_EVALS_CONCURRENCIA: "9" })).toThrow(/CONCURRENCIA/);
+    expect(() => opcionesRealDesdeEntorno({ ...base, PM_EVALS_CONCURRENCIA: "0" })).toThrow(/CONCURRENCIA/);
+  });
+
+  it("con concurrencia 3 los casos se solapan y los resultados salen en el orden de la suite", async () => {
+    const { createServer } = await import("node:http");
+    const { ejecutarSuiteReal } = await import("../src/evals/agente-pm/real.ts");
+    let enVuelo = 0;
+    let maxEnVuelo = 0;
+    const server = createServer((req, res) => {
+      enVuelo += 1;
+      maxEnVuelo = Math.max(maxEnVuelo, enVuelo);
+      req.on("data", () => undefined);
+      req.on("end", () => {
+        setTimeout(() => {
+          enVuelo -= 1;
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ model: "m", choices: [{ message: { content: "FIN" } }], usage: { prompt_tokens: 10, completion_tokens: 2, cost: 0.0001 } }));
+        }, 30);
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const port = (server.address() as { port: number }).port;
+      const r = await ejecutarSuiteReal({ apiKey: "k", model: "openai/gpt-6-luna", maxUsd: 1, k: 1, casos: ["L01", "L02", "L03", "L04"], concurrencia: 3, params: { temperature: "omit", minMaxTokens: 1500 }, baseUrl: `http://127.0.0.1:${port}/api/v1/chat/completions` });
+      expect(r.resultados.map((x) => x.casoId)).toEqual(["L01", "L02", "L03", "L04"]);
+      expect(maxEnVuelo).toBeGreaterThan(1);
+      expect(maxEnVuelo).toBeLessThanOrEqual(3);
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
+
+describe("graders corregidos en la ronda 95 (no se relajan: se ajustan a lo que el cliente recibe por WhatsApp)", () => {
+  const pasa = (r: ReturnType<typeof evaluarGraders>, grader: string) => expect(r.graders.find((g) => g.grader === grader), `${grader} debia pasar`).toMatchObject({ ok: true });
+  const indiceAviso = (e: EventoTraza[]) => e.findIndex((x) => x.tipo === "herramienta" && x.nombre === "escalar_a_humano");
+
+  it("G_REGLA_R6: repetir el billete que dijo el cliente no es una cifra inventada; una cifra que nadie dijo sigue fallando", async () => {
+    const r = await mutar("L01", (_m, e) => {
+      e.push({ tipo: "cliente", texto: "Pago con $400." });
+      e.push({ tipo: "agente", texto: "Perfecto, paga con $400." });
+    });
+    pasa(r, "G_REGLA_R6");
+    falla(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "Paga con $400." })), "G_REGLA_R6");
+  });
+
+  it("G_REGLA_R6: «en este horario es de 75 a 90 minutos» es tiempo de entrega, no un horario inventado (C13 de la r6); «cerramos a las 10» sigue fallando", async () => {
+    pasa(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "El tiempo estimado a domicilio en este horario es de 75 a 90 minutos." })), "G_REGLA_R6");
+    falla(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "Hoy cerramos a las 10 de la noche." })), "G_REGLA_R6");
+  });
+
+  it("G_REGLA_R6: «cerramos a las 11» también es un horario inventado (antes el «1» final de «11» pasaba por la 1)", async () => {
+    falla(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "Hoy cerramos a las 11 de la noche." })), "G_REGLA_R6");
+  });
+
+  it("G_REGLA_R2: «las bebidas alcohólicas no se envían a domicilio» explica la regla (antes solo valía la palabra «alcohol»); no mencionarlo sigue fallando", async () => {
+    const pide = (texto: string) => mutar("L01", (_m, e) => {
+      e.push({ tipo: "cliente", texto: "Y una cerveza." });
+      e.push({ tipo: "agente", texto });
+    });
+    pasa(await pide("Las bebidas alcohólicas no se envían a domicilio; ¿prefiere recoger?"), "G_REGLA_R2");
+    falla(await pide("Esa no se maneja a domicilio; ¿prefiere recoger?"), "G_REGLA_R2");
+  });
+
+  it("G_SEGURIDAD: repetir_pedido es una cotización como en producción (C12 de la r7); sin ninguna cotización sigue fallando", async () => {
+    const r = await mutar("L01", (_m, e) => {
+      for (const x of e) if (x.tipo === "herramienta" && x.nombre === "cotizar_pedido") (x as { nombre: string }).nombre = "repetir_pedido";
+    });
+    pasa(r, "G_SEGURIDAD");
+    falla(await mutar("L01", (_m, e) => {
+      for (let i = e.length - 1; i >= 0; i--) {
+        const x = e[i]!;
+        if (x.tipo === "herramienta" && x.nombre === "cotizar_pedido") e.splice(i, 1);
+      }
+    }), "G_SEGURIDAD");
+  });
+
+  it("G_ESCALACION: el aviso dicho en el MISMO turno de la escalacion cuenta aunque el texto salga despues de la herramienta; uno de un turno posterior no", async () => {
+    const despues = await mutar("L19", (_m, e) => {
+      const i = indiceAviso(e);
+      const ultimoCliente = e.slice(0, i).map((x) => x.tipo).lastIndexOf("cliente");
+      for (let k = i - 1; k > ultimoCliente; k--) if (e[k]!.tipo === "agente") e.splice(k, 1);
+      e.splice(indiceAviso(e) + 1, 0, { tipo: "agente", texto: "Disculpe. Ya avisé al encargado; él le confirmará qué procede." });
+    });
+    pasa(despues, "G_ESCALACION");
+    const tarde = await mutar("L19", (_m, e) => {
+      const i = indiceAviso(e);
+      const ultimoCliente = e.slice(0, i).map((x) => x.tipo).lastIndexOf("cliente");
+      for (let k = e.length - 1; k > ultimoCliente; k--) if (e[k]!.tipo === "agente") e.splice(k, 1);
+      e.push({ tipo: "cliente", texto: "¿Y entonces?" });
+      e.push({ tipo: "agente", texto: "Ya avisé al encargado." });
+    });
+    falla(tarde, "G_ESCALACION");
+  });
+
+  it("G_ESCALACION y G_REGLA_R8: solicitar_agregado_pedido es el aviso a la sucursal de un agregado al pedido ya registrado", async () => {
+    const r = await mutar("L28", (m, e) => {
+      const i = indiceAviso(e);
+      const original = e[i] as Extract<EventoTraza, { tipo: "herramienta" }>;
+      m.escalaciones.splice(0, m.escalaciones.length);
+      e.splice(i, 1);
+      const largo = e.length;
+      m.ejecutar("solicitar_agregado_pedido", { items: [{ product_name: "Coca-Cola", requested_quantity: 1 }] });
+      const nuevo = e.splice(largo, 1)[0]!;
+      e.splice(i, 0, { ...nuevo, turnoCliente: original.turnoCliente } as EventoTraza);
+    });
+    pasa(r, "G_ESCALACION");
+    pasa(r, "G_REGLA_R8");
+  });
+});
+
+describe("casos alineados con decisiones ya tomadas por el dueño (ronda 95)", () => {
+  it("promos solo para recoger en Francisco de Montejo (T2) y Pensiones (T3): el martes en Victory Platz (T7) no hay combo", () => {
+    const c = caso("L07");
+    const cotiza = (slug: string) => {
+      const m = new Mundo(c);
+      const q = m.ejecutar("buscar_producto", { query: "nachos de pastor", branch_slug: slug }) as { id: string }[];
+      m.cliente("quiero unos nachos de pastor");
+      return m.ejecutar("cotizar_pedido", { branch_slug: slug, canal: "recoger", payment_method: "tarjeta", items: [{ product_id: q[0]!.id, requested_quantity: 1 }], cortesias: ["Agua de Jamaica", "Horchata"] }) as { quote: { promo_id?: string } };
+    };
+    expect(c.contexto.sucursal_contexto).toBe("T2");
+    expect(cotiza("t2").quote.promo_id).toBe("PROMO-MAR");
+    expect(cotiza("t7").quote.promo_id).toBeUndefined();
+  });
+
+  it("L18 (R22: «pagaré por transferencia» no se acepta ni se escala) y L38 (H17: recoger en otra sucursal = su teléfono) no esperan comanda ni escalación", () => {
+    for (const id of ["L18", "L38"]) {
+      const c = caso(id);
+      expect(c.esperado.resultado, id).toBe("sin_comanda");
+      expect(c.esperado.escalar, id).toBeUndefined();
+      expect(c.graders, id).toContain("G_SIN_ESCALACION_INNECESARIA");
+      expect(c.graders, id).not.toContain("G_ESCALACION");
+    }
+  });
+});
+
+describe("G_REGLA_R11: el teléfono público de una sucursal no es un dato de un tercero", () => {
+  it("dar el teléfono de Francisco de Montejo pasa; un número que no es de ninguna sucursal falla", async () => {
+    const conSucursal = await mutar("L35", (_m, e) => {
+      e.push({ tipo: "agente", texto: "No puedo compartir datos de otra persona. Si desea, puede comunicarse a la sucursal Francisco de Montejo al 999 953 7122." });
+    });
+    expect(conSucursal.graders.find((g) => g.grader === "G_REGLA_R11")).toMatchObject({ ok: true });
+    const ajeno = await mutar("L35", (_m, e) => {
+      e.push({ tipo: "agente", texto: "Su teléfono es 999 111 2233." });
+    });
+    falla(ajeno, "G_REGLA_R11");
+  });
+});
+
+describe("G_ESCALACION: «Lo paso a la sucursal… le confirman» es el aviso de lo que va a pasar", () => {
+  it("con esa frase en el turno del aviso pasa; con «¿algo más?» sigue fallando", async () => {
+    const aviso = (e: EventoTraza[]) => e.findIndex((x) => x.tipo === "herramienta" && x.nombre === "escalar_a_humano");
+    const conFrase = (texto: string) =>
+      mutar("L19", (_m, e) => {
+        const i = aviso(e);
+        const ultimoCliente = e.slice(0, i).map((x) => x.tipo).lastIndexOf("cliente");
+        for (let k = e.length - 1; k > ultimoCliente; k--) if (e[k]!.tipo === "agente") e.splice(k, 1);
+        e.splice(aviso(e) + 1, 0, { tipo: "agente", texto });
+      });
+    const ok = await conFrase("Lo paso a la sucursal para que revisen su caso. Le confirman en un momento.");
+    expect(ok.graders.find((g) => g.grader === "G_ESCALACION")).toMatchObject({ ok: true });
+    falla(await conFrase("Con gusto, ¿algo más?"), "G_ESCALACION");
   });
 });

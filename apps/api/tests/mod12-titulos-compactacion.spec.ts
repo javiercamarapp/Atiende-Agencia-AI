@@ -91,7 +91,7 @@ describe("compactarHistorial", () => {
 
 // ---- cableado en beginTurnPersistence ----
 
-const SCOPE: ConversacionScope = { organizationId: "00000000-0000-4000-8000-0000000000a1", userId: "00000000-0000-4000-8000-0000000000b1", vertical: "hoteles" };
+const SCOPE: ConversacionScope = { organizationId: "00000000-0000-4000-8000-0000000000a1", userId: "00000000-0000-4000-8000-0000000000b1", vertical: "restaurantes" };
 const OK_ANSWER: DataChatAnswer = { status: "ok", text: "Ocupación del 35 %.", blocks: [], sources: [], toolsUsed: [] };
 
 class Repo {

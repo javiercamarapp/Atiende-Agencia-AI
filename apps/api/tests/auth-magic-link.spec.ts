@@ -109,7 +109,7 @@ describe("POST /auth/magic-link/iniciar + GET /auth/magic-link/verify", () => {
   it("token de magic-link que nunca existió -- rechazo honesto", async () => {
     const { deps } = await buildTestDeps();
     const app = buildApp(deps);
-    const verify = await app.request(`/auth/magic-link/verify?token=un-token-que-nunca-se-emitio&vertical=hoteles`);
+    const verify = await app.request(`/auth/magic-link/verify?token=un-token-que-nunca-se-emitio&vertical=restaurantes`);
     expect(verify.status).toBe(302);
     expect(new URL(verify.headers.get("location")!).searchParams.get("magic_link_error")).toBe("invalido_o_expirado");
   });

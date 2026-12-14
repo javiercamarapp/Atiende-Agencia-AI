@@ -2,7 +2,7 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { superadminOrganizaciones } from "../../superadmin/organizaciones.ts";
 
 export const superadminOrganizacionesEn: Traduccion<typeof superadminOrganizaciones> = {
-  "superadmin.organizaciones.descripcion": "Customers across Atiende's 6 verticals: usage, AI cost, margin and onboarding progress.",
+  "superadmin.organizaciones.descripcion": "Restaurant accounts: status, plan, users, usage, AI cost and margin. In each account's profile: sign in as the account and break glass, each with its own log.",
   "superadmin.organizaciones.odometro": "ORGANIZATIONS",
   "superadmin.organizaciones.tabs": "Organizations sections",
   "superadmin.organizaciones.tab.clientes": "Customers",
@@ -10,9 +10,7 @@ export const superadminOrganizacionesEn: Traduccion<typeof superadminOrganizacio
   "superadmin.organizaciones.col.operaciones": "Operations 30 d",
   "superadmin.organizaciones.col.costoIa": "AI cost 30 d",
   "superadmin.organizaciones.col.margen": "Margin",
-  "superadmin.organizaciones.col.onboarding": "Onboarding",
   "superadmin.organizaciones.col.acciones": "Actions",
-  "superadmin.organizaciones.sinMedir": "({n} not measured)",
   "superadmin.organizaciones.ficha": "Profile",
   "superadmin.organizaciones.srDe": "for {nombre}",
   "superadmin.organizaciones.metricasNoDisponibles": "Per-organization metrics aren't available in this deployment yet.",

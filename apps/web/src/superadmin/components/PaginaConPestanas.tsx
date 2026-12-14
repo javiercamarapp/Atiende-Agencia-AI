@@ -1,0 +1,58 @@
+// Pagina del superadmin que junta varias pantallas en pestanas. Cada pestana MONTA la pantalla existente con `incrustada` (sin h1
+// propio), sin duplicar su logica, sus permisos ni sus confirmaciones. La pestana activa vive en la URL (`?tab=`) para poder
+// enlazarla y para que las rutas viejas redirijan a su pestana; un valor desconocido cae en la primera.
+import type { ReactNode } from "react";
+import { useSearchParams } from "react-router-dom";
+import { PageContainer, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger, useT } from "@atiende/ui";
+import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
+
+export interface PestanaPagina {
+  readonly valor: string;
+  readonly etiqueta: string;
+  readonly contenido: ReactNode;
+}
+
+/** La pestana pedida en `?tab=`, o la primera si no existe. */
+export function pestanaActiva(pestanas: readonly Pick<PestanaPagina, "valor">[], valor: string | null): string {
+  return pestanas.find((p) => p.valor === valor)?.valor ?? pestanas[0]?.valor ?? "";
+}
+
+export function PaginaConPestanas({
+  titulo,
+  descripcion,
+  acciones,
+  cabecera,
+  pestanas,
+}: {
+  readonly titulo: string;
+  readonly descripcion: string;
+  readonly acciones?: ReactNode;
+  /** Bloque entre el encabezado y las pestanas (p. ej. indicadores comunes a todas). */
+  readonly cabecera?: ReactNode;
+  readonly pestanas: readonly PestanaPagina[];
+}) {
+  const t = useT(superadminPaginas);
+  const [params, setParams] = useSearchParams();
+  const activa = pestanaActiva(pestanas, params.get("tab"));
+
+  return (
+    <PageContainer padding="none" className="[&>*]:min-w-0">
+      <PageHeader titulo={titulo} descripcion={descripcion} acciones={acciones} />
+      {cabecera}
+      <Tabs value={activa} onValueChange={(v) => setParams({ tab: pestanaActiva(pestanas, v) }, { replace: true })} className="grid gap-2.5">
+        <TabsList aria-label={t("superadmin.paginas.secciones", { pagina: titulo })}>
+          {pestanas.map((p) => (
+            <TabsTrigger key={p.valor} value={p.valor}>
+              {p.etiqueta}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        {pestanas.map((p) => (
+          <TabsContent key={p.valor} value={p.valor} className="mt-0">
+            {p.contenido}
+          </TabsContent>
+        ))}
+      </Tabs>
+    </PageContainer>
+  );
+}

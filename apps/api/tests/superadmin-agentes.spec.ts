@@ -141,7 +141,7 @@ describe("GET /superadmin/agentes", () => {
 
   it("la palanca refleja el estado REAL de platform_switch: bloqueado con su motivo, y el resto libre", async () => {
     const t = await setup();
-    t.repo!.seedPanel({ ok: true, data: [fila("restaurantes:whatsapp_agent"), fila("hoteles:whatsapp_agent")] });
+    t.repo!.seedPanel({ ok: true, data: [fila("restaurantes:whatsapp_agent"), fila("restaurantes:data_chat")] });
     const sa = await t.superadmin();
     const antes = await cuerpo(await get(t.app, "/superadmin/agentes", sa.token));
     expect(antes.interruptoresDisponible).toBe(true);
@@ -155,7 +155,7 @@ describe("GET /superadmin/agentes", () => {
 
     const despues = await cuerpo(await get(t.app, "/superadmin/agentes", sa.token));
     const r = despues.agentes.find((a: { id: string }) => a.id === "restaurantes:whatsapp_agent");
-    const h = despues.agentes.find((a: { id: string }) => a.id === "hoteles:whatsapp_agent");
+    const h = despues.agentes.find((a: { id: string }) => a.id === "restaurantes:data_chat");
     expect(r.interruptor).toMatchObject({ bloqueado: true, motivo: MOTIVO });
     expect(h.interruptor.bloqueado).toBe(false);
   });
@@ -174,11 +174,11 @@ describe("GET /superadmin/agentes", () => {
 
   it("un agente del catalogo cuyo rol no esta en el catalogo de interruptores no muestra palanca (el PUT lo rechazaria)", async () => {
     const t = await setup();
-    t.repo!.seedPanel({ ok: true, data: [fila("citas:recordatorios_agent"), fila("citas:whatsapp_agent")] });
+    t.repo!.seedPanel({ ok: true, data: [fila("restaurantes:recordatorios_agent"), fila("restaurantes:whatsapp_agent")] });
     const sa = await t.superadmin();
     const b = await cuerpo(await get(t.app, "/superadmin/agentes", sa.token));
-    expect(b.agentes.find((a: { id: string }) => a.id === "citas:recordatorios_agent").interruptor).toBeNull();
-    expect(b.agentes.find((a: { id: string }) => a.id === "citas:whatsapp_agent").interruptor).toEqual({ bloqueado: false, motivo: null, actualizadoEnMs: null });
+    expect(b.agentes.find((a: { id: string }) => a.id === "restaurantes:recordatorios_agent").interruptor).toBeNull();
+    expect(b.agentes.find((a: { id: string }) => a.id === "restaurantes:whatsapp_agent").interruptor).toEqual({ bloqueado: false, motivo: null, actualizadoEnMs: null });
   });
 
   it("sin repositorio de interruptores el interruptor es null (no 'libre' por omision) y el panel sigue", async () => {

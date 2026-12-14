@@ -247,24 +247,13 @@ export class PostgresOrgEquipoRepository implements OrgEquipoRepository {
 // scripts/verify-superadmin-alta-equipo/, aqui solo se necesita el mismo contrato para probar el cableado HTTP).
 // ---------------------------------------------------------------------------------------------------------------------------------
 /**
- * Lista blanca de roles que el superadmin puede invitar, por vertical, con su platform_role FIJO. Espejo exacto del CASE de
- * core.superadmin_invite_staff (migracion 0070) y de PLATFORM_ROLE_BY_VERTICAL_ROLE de cada packages/domain-<vertical>/src/roles.ts.
+ * Lista blanca de roles que el superadmin puede invitar, por vertical, con su platform_role FIJO. Espejo de la rama de restaurantes del
+ * CASE de core.superadmin_invite_staff (migracion 0070) y de PLATFORM_ROLE_BY_VERTICAL_ROLE de packages/domain-restaurantes/src/roles.ts;
+ * la base aun acepta las verticales retiradas, el doble ya no.
  * La autoridad es la base; esta tabla solo la usan el doble en memoria y la validacion de forma de la ruta.
  */
 export const ROLES_INVITABLES_POR_VERTICAL: Readonly<Record<string, Readonly<Record<string, "owner" | "admin" | "member" | "viewer">>>> = {
   restaurantes: { owner: "owner", admin: "admin", staff: "member", repartidor: "member" },
-  citas: { owner: "owner", admin: "admin", staff: "member" },
-  hoteles: { owner: "owner", gm: "admin", frontdesk: "member", reservations: "member", housekeeping: "member", maintenance: "member", fnb: "member", accountant: "member" },
-  despachos: { admin: "owner", contador: "admin", auditor: "viewer", readonly: "viewer" },
-  licitaciones: { owner: "owner", admin: "admin", analyst: "member", writer: "member", reviewer: "member", viewer: "viewer" },
-  rentas: {
-    admin_gestora: "owner",
-    "operador:acceso_total": "member",
-    "operador:calendario_mensajeria": "member",
-    "operador:solo_calendario": "member",
-    limpieza: "member",
-    contador: "viewer",
-  },
 };
 
 /** ¿Es un rol invitable en ALGUNA vertical? (la ruta valida la forma; la base decide segun la vertical real de la organizacion). */

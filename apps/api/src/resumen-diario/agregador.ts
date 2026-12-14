@@ -28,7 +28,7 @@ async function leer<T>(fn: () => Promise<T>): Promise<T | null> {
   }
 }
 
-/** Lee las 10 fuentes de la fecha dada, cada una independiente (ver el
+/** Lee las 8 fuentes de la fecha dada, cada una independiente (ver el
  *  comentario de cabecera). Pura respecto al reloj: `ahora` se recibe como
  *  parámetro (el umbral de "prospectos sin movimiento" es relativo a
  *  `ahora`, no a `fecha` -- un prospecto puede llevar meses sin movimiento
@@ -37,10 +37,9 @@ export async function leerFuentesDiarias(deps: AppDeps, fecha: string, ahora: Da
   const ventana = ventanaDiaMexico(fecha);
   const repo = deps.resumenDiarioRepo;
 
-  const [crons, colas, licitacionesFuentes, llmPlatformBudget, gastoLlmHoy, topOrganizacionesGastoLlm, organizacionesStaffNuevos, prospectos, facturacion, breakGlassAbiertos] = await Promise.all([
+  const [crons, colas, llmPlatformBudget, gastoLlmHoy, topOrganizacionesGastoLlm, organizacionesStaffNuevos, prospectos, facturacion] = await Promise.all([
     leer(() => repo.listCronHeartbeatsForSystem()),
     leer(() => repo.getOutboxHealthForSystem(ventana)),
-    leer(() => repo.listLicitacionesFuenteRunsForSystem()),
     leer(() => repo.getLlmPlatformBudgetForSystem()),
     leer(async () => {
       const t = await repo.getLlmUsageTotalForSystem(fecha);
@@ -50,10 +49,9 @@ export async function leerFuentesDiarias(deps: AppDeps, fecha: string, ahora: Da
     leer(() => repo.getOrganizacionesStaffNuevosForSystem(ventana)),
     leer(() => repo.getProspectosAgregadoForSystem(ventana, umbralSinMovimiento(ahora, PROSPECTOS_SIN_MOVIMIENTO_DIAS))),
     leer(() => repo.getFacturacionAgregadoForSystem(ventana)),
-    leer(() => repo.countBreakGlassAbiertosForSystem(ventana)),
   ]);
 
-  return { fecha, crons, colas, licitacionesFuentes, llmPlatformBudget, gastoLlmHoy, topOrganizacionesGastoLlm, organizacionesStaffNuevos, prospectos, facturacion, breakGlassAbiertos };
+  return { fecha, crons, colas, llmPlatformBudget, gastoLlmHoy, topOrganizacionesGastoLlm, organizacionesStaffNuevos, prospectos, facturacion };
 }
 
 /** Trae el `DiarioAgregados` YA persistido del día calendario anterior a

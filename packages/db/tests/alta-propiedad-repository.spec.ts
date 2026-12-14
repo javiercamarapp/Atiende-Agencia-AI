@@ -70,16 +70,14 @@ describe("slugSucursal", () => {
 });
 
 describe("tope de sucursales/propiedades (tope temporal hasta ligarlo al plan)", () => {
-  it("licitaciones 1, demas verticales 50", () => {
-    expect(topePropiedadesPorOrganizacion("licitaciones")).toBe(1);
+  it("restaurantes: 50 sucursales", () => {
     expect(topePropiedadesPorOrganizacion("restaurantes")).toBe(50);
-    expect(topePropiedadesPorOrganizacion("hoteles")).toBe(TOPE_PROPIEDADES_POR_ORGANIZACION.porOmision);
   });
 
   it("la constante TS es espejo exacto de core.propiedad_tope_por_organizacion y la base no repite el numero en otro lado", () => {
     const sql = readFileSync(MIGRACION, "utf8");
     expect(sql).toContain(
-      `select case p_vertical when 'licitaciones' then ${TOPE_PROPIEDADES_POR_ORGANIZACION.licitaciones} else ${TOPE_PROPIEDADES_POR_ORGANIZACION.porOmision} end;`,
+      `else ${TOPE_PROPIEDADES_POR_ORGANIZACION.porOmision} end;`,
     );
     expect(sql).toContain("v_tope := core.propiedad_tope_por_organizacion(v_org.vertical);");
     // El numero vive en un solo lugar del SQL (la funcion del tope), no repetido en el cuerpo del alta.
@@ -88,10 +86,12 @@ describe("tope de sucursales/propiedades (tope temporal hasta ligarlo al plan)",
 
   it("el doble en memoria usa el mismo tope", async () => {
     const repo = new InMemoryAltaPropiedadRepository();
-    repo.seedOrganizacion({ id: "o1", slug: "lici", vertical: "licitaciones" });
+    repo.seedOrganizacion({ id: "o1", slug: "taq", vertical: "restaurantes" });
     repo.seedGestor("o1", "u1");
-    await repo.crearComoDueno("u1", { orgSlug: "lici", vertical: "licitaciones", nombre: "Empresa", zonaHoraria: null });
-    await expect(repo.crearComoDueno("u1", { orgSlug: "lici", vertical: "licitaciones", nombre: "Otra", zonaHoraria: null })).rejects.toMatchObject({ codigo: "tope" });
+    for (let i = 0; i < TOPE_PROPIEDADES_POR_ORGANIZACION.porOmision; i += 1) {
+      await repo.crearComoDueno("u1", { orgSlug: "taq", vertical: "restaurantes", nombre: `Sucursal ${i}`, zonaHoraria: null });
+    }
+    await expect(repo.crearComoDueno("u1", { orgSlug: "taq", vertical: "restaurantes", nombre: "Otra", zonaHoraria: null })).rejects.toMatchObject({ codigo: "tope" });
   });
 });
 

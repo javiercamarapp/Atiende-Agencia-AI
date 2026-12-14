@@ -12,7 +12,7 @@
 // Huecos declarados (ver cuerpo del PR): fichas de agente (SA-L-09: las tarjetas no llevan enlace), tareas x/y de las
 // corridas (SA-L-07: "no medido"), plan/operaciones/costo de IA POR organizacion (sin endpoint), y la politica del MRR
 // sin step-up (la decide Javier).
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -33,7 +33,6 @@ import {
   PillLink,
   ResumenLayout,
   ResumenSeccion,
-  SeccionFijadosCopiloto,
   SectionLabel,
   StatCard,
   StatusBadge,
@@ -78,16 +77,15 @@ import {
   costoPorAgente,
   fetchAgentesActividad,
   fetchConsolaResumen,
-  fetchOrganizacionesConsola,
+  fetchCuentasResumen,
   fechaHoraCorta,
   rutaExiste,
   saludoMexico,
   usd,
   ventanaSerie,
 } from "../lib/consola-client.ts";
-import type { AgentesActividad, CorridaCron, ConsolaResumen, OrganizacionConsola } from "../lib/consola-client.ts";
+import type { AgentesActividad, CorridaCron, ConsolaResumen, CuentaResumen } from "../lib/consola-client.ts";
 import { fetchImpersonacionJson } from "./Impersonacion.tsx";
-import { crearClienteFijadosSuperadmin } from "../lib/copiloto-cliente.ts";
 
 const MOTIVO_MINIMO = 20;
 
@@ -159,13 +157,12 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
   const t = useT(comun, superadminComun, superadminConsola);
   const { carga: resumen, recargar: recargarResumen } = useCarga<ConsolaResumen>(() => fetchConsolaResumen(apiBaseUrl, token), dep, t("superadmin.consola.error.resumen"));
   const { carga: agentes, recargar: recargarAgentes } = useCarga<AgentesActividad>(() => fetchAgentesActividad(apiBaseUrl, token), dep, t("superadmin.consola.error.agentes"));
-  const { carga: organizaciones, recargar: recargarOrganizaciones } = useCarga<readonly OrganizacionConsola[]>(() => fetchOrganizacionesConsola(apiBaseUrl, token), dep, t("superadmin.comun.error.organizaciones"));
+  const { carga: organizaciones, recargar: recargarOrganizaciones } = useCarga<readonly CuentaResumen[]>(() => fetchCuentasResumen(apiBaseUrl, token), dep, t("superadmin.comun.error.organizaciones"));
 
   const [params] = useSearchParams();
   const r = resolverRango(params.get("rango"), "30");
 
-  const [entrando, setEntrando] = useState<OrganizacionConsola | null>(null);
-  const clienteFijados = useMemo(() => crearClienteFijadosSuperadmin(apiBaseUrl, token), [apiBaseUrl, token]);
+  const [entrando, setEntrando] = useState<CuentaResumen | null>(null);
 
   async function entrar(motivo?: string): Promise<void> {
     if (!entrando) return;
@@ -264,7 +261,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
   const acciones = (
     <>
       {rutaExiste("/superadmin/analitica") && <PillLink to="/superadmin/analitica">{t("superadmin.consola.pill.analitica")}</PillLink>}
-      {rutaExiste("/superadmin/consumo-ia") && <PillLink to="/superadmin/consumo-ia">{t("superadmin.consola.pill.costos")}</PillLink>}
+      {rutaExiste("/superadmin/costos-facturacion") && <PillLink to="/superadmin/costos-facturacion?tab=consumo">{t("superadmin.consola.pill.costos")}</PillLink>}
       <PillLink to={PARTE_DIARIO}>{t("superadmin.consola.pill.parte")}</PillLink>
     </>
   );
@@ -290,10 +287,9 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
         kpis={kpis}
         acciones={acciones}
       >
+        <BloqueOrganizaciones organizaciones={organizaciones} onReintentar={recargarOrganizaciones} onEntrar={setEntrando} />
         <BloqueOrquestacion agentes={agentes} onReintentar={recargarAgentes} />
         <BloqueCorridas agentes={agentes} onReintentar={recargarAgentes} />
-        {/* CHAT-17: tablero de fijados del Copiloto de plataforma (personal; se re-ejecuta con tu rol y tu step-up de ahora; `finanzas` no lo ve). */}
-        <SeccionFijadosCopiloto cliente={clienteFijados} sinCompartir rutaCopiloto="/superadmin/copiloto" />
 
         <ChartCard
           titulo={t("superadmin.consola.grafica.operaciones")}
@@ -340,7 +336,6 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
           </ChartCard>
         </div>
 
-        <BloqueOrganizaciones organizaciones={organizaciones} onReintentar={recargarOrganizaciones} onEntrar={setEntrando} />
 
         <ChartCard titulo={t("superadmin.consola.grafica.whatsapp")} subtitulo={t("superadmin.consola.grafica.soloConteo")} tamano="S">
           {resumen.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoConversaciones")}</p>}
@@ -455,7 +450,7 @@ function TarjetaCorrida({ corrida }: { corrida: CorridaCron }) {
         <>
           {cuando} · {NOMBRE_VERTICAL[corrida.vertical] ?? corrida.vertical} · {t("superadmin.consola.corrida.tareas")}
           {" — "}
-          <Link to="/superadmin/salud" className="font-medium underline">
+          <Link to="/superadmin/operacion?tab=salud" className="font-medium underline">
             {t("superadmin.consola.corrida.verDetalle")}
           </Link>
         </>
@@ -464,11 +459,24 @@ function TarjetaCorrida({ corrida }: { corrida: CorridaCron }) {
   );
 }
 
-function BloqueOrganizaciones({ organizaciones, onReintentar, onEntrar }: { organizaciones: Carga<readonly OrganizacionConsola[]>; onReintentar: () => void; onEntrar: (o: OrganizacionConsola) => void }) {
+function CeldaCuenta({ campo, formato }: { campo: { readonly valor: number | null; readonly razon: string | null }; formato: (n: number) => string }) {
+  if (campo.valor === null) {
+    return (
+      <span className="text-muted-foreground" title={campo.razon ?? undefined}>
+        —
+      </span>
+    );
+  }
+  return <span className="tabular-nums">{formato(campo.valor)}</span>;
+}
+
+/** Todas las cuentas de un vistazo: lo que se mide por cuenta; lo que aun no tiene fuente va en "—" con su razon. */
+function BloqueOrganizaciones({ organizaciones, onReintentar, onEntrar }: { organizaciones: Carga<readonly CuentaResumen[]>; onReintentar: () => void; onEntrar: (o: CuentaResumen) => void }) {
   const t = useT(superadminComun, superadminConsola);
+  const sinFuente = { valor: null, razon: t("superadmin.consola.cuentas.noDisponible") };
   return (
     <Card className="p-3" role="region" aria-labelledby="resumen-organizaciones">
-      <SectionLabel id="resumen-organizaciones">{t("superadmin.comun.organizaciones")}</SectionLabel>
+      <SectionLabel id="resumen-organizaciones">{t("superadmin.consola.cuentas.titulo")}</SectionLabel>
       <div className="mt-2">
         {organizaciones.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.comun.cargandoOrganizaciones")}</p>}
         {organizaciones.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: organizaciones.mensaje })} onReintentar={onReintentar} />}
@@ -482,23 +490,39 @@ function BloqueOrganizaciones({ organizaciones, onReintentar, onEntrar }: { orga
                 <TableHeader>
                   <TableRow>
                     <TableHead>{t("superadmin.comun.col.organizacion")}</TableHead>
-                    <TableHead>{t("superadmin.comun.col.vertical")}</TableHead>
                     <TableHead>{t("superadmin.comun.col.estado")}</TableHead>
-                    <TableHead className="text-right">{t("superadmin.comun.col.usuarios")}</TableHead>
+                    <TableHead className="text-right">{t("superadmin.consola.cuentas.col.pedidos")}</TableHead>
+                    <TableHead className="text-right">{t("superadmin.consola.cuentas.col.ventas")}</TableHead>
+                    <TableHead className="text-right">{t("superadmin.consola.cuentas.col.agentes")}</TableHead>
+                    <TableHead className="text-right">{t("superadmin.consola.cuentas.col.alertas")}</TableHead>
+                    <TableHead className="text-right">{t("superadmin.consola.cuentas.col.gastoHoy")}</TableHead>
                     <TableHead />
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {organizaciones.data.map((o) => (
-                    <TableRow key={o.id}>
+                    <TableRow key={o.id} data-cuenta={o.slug}>
                       <TableCell className="max-w-[160px] truncate font-medium text-foreground sm:max-w-[260px]" title={o.name}>
                         {o.name}
                       </TableCell>
-                      <TableCell className="text-muted-foreground">{NOMBRE_VERTICAL[o.vertical] ?? o.vertical}</TableCell>
                       <TableCell>
                         <StatusBadge tone={statusTone(ORG_STATUS_TONES, o.status)}>{t(o.status === "active" ? "superadmin.comun.estadoOrg.active" : o.status === "suspended" ? "superadmin.comun.estadoOrg.suspended" : "superadmin.comun.estadoOrg.trial")}</StatusBadge>
                       </TableCell>
-                      <TableCell className="text-right tabular-nums text-muted-foreground">{o.staffCount}</TableCell>
+                      <TableCell className="text-right" data-col="pedidos">
+                        <CeldaCuenta campo={o.pedidos30d} formato={entero} />
+                      </TableCell>
+                      <TableCell className="text-right" data-col="ventas">
+                        <CeldaCuenta campo={sinFuente} formato={entero} />
+                      </TableCell>
+                      <TableCell className="text-right" data-col="agentes">
+                        <CeldaCuenta campo={sinFuente} formato={entero} />
+                      </TableCell>
+                      <TableCell className="text-right" data-col="alertas">
+                        <CeldaCuenta campo={sinFuente} formato={entero} />
+                      </TableCell>
+                      <TableCell className="text-right" data-col="gasto-hoy">
+                        <CeldaCuenta campo={o.gastoIaHoyUsd} formato={usd} />
+                      </TableCell>
                       <TableCell className="text-right">
                         <Button variant="outline" size="sm" className="gap-1.5 rounded-full" aria-label={t("superadmin.comun.entrarA", { nombre: o.name })} onClick={() => onEntrar(o)}>
                           <LogIn className="size-3.5" strokeWidth={1.75} />
@@ -510,9 +534,7 @@ function BloqueOrganizaciones({ organizaciones, onReintentar, onEntrar }: { orga
                 </TableBody>
               </Table>
             </div>
-            <p className="mt-2 text-xs text-faint">
-              {t("superadmin.consola.orgs.nota")}
-            </p>
+            <p className="mt-2 text-xs text-faint">{t("superadmin.consola.orgs.nota")}</p>
           </>
         )}
       </div>

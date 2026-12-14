@@ -5,9 +5,11 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-import { RestaurantesShell } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
+import { RestaurantesShell, buildSections } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
+import { traductorActivo } from "@atiende/ui";
+import { nav } from "@atiende/ui/i18n/nav";
 import type { BranchOption } from "../src/verticals/restaurantes/dashboard-client.ts";
-import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { installMatchMediaStub, installMemoryLocalStorage } from "./test-utils/memory-storage.ts";
 
 const fetchBranchesMock = vi.fn<(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, orgSlug: string) => Promise<readonly BranchOption[]>>();
@@ -47,15 +49,20 @@ async function renderShell(rol: string): Promise<HTMLElement> {
   return rendered.container;
 }
 
-const enlaceVoz = (root: HTMLElement) => [...root.querySelectorAll<HTMLAnchorElement>("aside a")].find((a) => a.textContent?.includes("Agente de voz"));
+// Rediseño estilo Skipper (14-dic-2026): la navegacion de escritorio es la barra de grupos (menus en Popover, cerrados al montar).
+// La barra se comprueba por sus grupos y los destinos por `buildSections` (las mismas sections que pinta).
+const grupos = (root: HTMLElement) => [...root.querySelectorAll(".ds3-grupo-btn")].map((b) => b.textContent?.trim());
+const enlace = (rol: string, etiqueta: string) =>
+  buildSections(traductorActivo(nav), "demo", rol === "owner" || rol === "admin", true)
+    .flatMap((x) => x.items)
+    .find((i) => i.label === etiqueta);
 
 describe("RestaurantesShell — entrada Agente de voz", () => {
-  it("owner y admin la ven y apunta a la ruta del agente", async () => {
+  it("owner y admin la ven en el grupo Agentes y apunta a la ruta del agente", async () => {
     for (const rol of ["owner", "admin"]) {
       const root = await renderShell(rol);
-      // El Sidebar es un acordeón: la categoría "Agente" (solo owner/admin) arranca cerrada.
-      click([...root.querySelectorAll<HTMLButtonElement>("aside button")].find((b) => b.textContent?.trim() === "Agente")!);
-      expect(enlaceVoz(root)?.getAttribute("href")).toBe("/restaurantes/demo/agente-voz");
+      expect(grupos(root)).toContain("Agentes");
+      expect(enlace(rol, "Agente de voz")?.to).toBe("/restaurantes/demo/agente-voz");
       rendered!.unmount();
       rendered = undefined;
     }
@@ -63,8 +70,8 @@ describe("RestaurantesShell — entrada Agente de voz", () => {
 
   it("el staff de operación no la ve", async () => {
     const root = await renderShell("staff");
-    expect([...root.querySelectorAll("aside button")].some((b) => b.textContent?.trim() === "Agente")).toBe(false); // sin categoría Agente, sin la entrada
-    expect(enlaceVoz(root)).toBeUndefined();
-    expect([...root.querySelectorAll("aside a")].some((a) => a.textContent?.includes("Pedidos"))).toBe(true);
+    expect(grupos(root)).not.toContain("Agentes");
+    expect(enlace("staff", "Agente de voz")).toBeUndefined();
+    expect(enlace("staff", "Pedidos")?.to).toBe("/restaurantes/demo/pedidos");
   });
 });

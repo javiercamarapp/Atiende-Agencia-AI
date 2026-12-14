@@ -69,14 +69,14 @@ test.describe("restaurantes: Resumen @recorrido", () => {
     vigilante.verificar();
   });
 
-  test("staff ve el Resumen y llega al Copiloto desde el pie del menu (la barra ya no lleva el chat; sin pildora repetida en el cuerpo)", async ({ page, iniciarSesion }) => {
+  test("staff ve el Resumen y llega al Copiloto desde «Pregúntale» del riel (la barra ya no lleva el chat; sin pildora repetida en el cuerpo)", async ({ page, iniciarSesion }) => {
     await iniciarSesion("restaurantes", "staff");
     await ir(page, "");
     await expect(main(page).getByRole("link", { name: "Pregúntale a tus datos" })).toHaveCount(0);
-    // La barra es de escritorio y va sin chat; el acceso vive en la pildora del pie del menu lateral (en movil, "Mas" > "Cuenta": lo cubre restaurantes-uni-marco.spec.ts).
+    // La barra es de escritorio y va sin chat; el acceso vive en el riel marino (en movil, "Mas" > "Cuenta": lo cubre restaurantes-uni-marco.spec.ts).
     if (!esMovil(page)) {
       await expect(page.getByTestId("barra-pagina").getByText(/Pregúntale a tus datos/)).toHaveCount(0);
-      await expect(page.locator("aside").getByRole("link", { name: "Pregúntale a tus datos" })).toHaveAttribute("href", `${BASE}/copiloto`);
+      await expect(page.getByTestId("riel-acciones").getByRole("link", { name: "Pregúntale", exact: true })).toHaveAttribute("href", `${BASE}/copiloto`);
     }
   });
 });

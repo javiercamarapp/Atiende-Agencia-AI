@@ -2,7 +2,7 @@
 //
 //   POST <base>/adjuntos   { nombre, contenidoBase64 }   -> respuesta con la forma de DataChatAnswer (perfil del archivo)
 //
-// `<base>` es la ruta de chat de cada vertical (`/hoteles/:propertyId/chat-datos`) o `/superadmin/copiloto`. MISMA cadena de autorizacion que el chat (JWT -> sesion RLS ->
+// `<base>` es la ruta de chat de cada vertical (`/v1/restaurantes/:propertyId/admin/chat-datos`) o `/superadmin/copiloto`. MISMA cadena de autorizacion que el chat (JWT -> sesion RLS ->
 // membership -> rol de la vertical; en plataforma la cadena de /superadmin/*, donde el rol `finanzas` no tiene esta ruta). El analisis es DETERMINISTA y vive en
 // adjuntos-analisis.ts: sin modelo, sin gasto de IA, sin guardar el archivo ni sus filas. Limite: 5 MB por archivo y 10 archivos por 10 minutos por persona (fail-closed).
 // Cada archivo deja una fila en la bitacora del Copiloto (herramienta `archivo_adjunto`, solo el tipo y el numero de filas; nunca el nombre ni el contenido).
@@ -81,7 +81,7 @@ export async function procesarAdjunto(c: Context<CoreAuthHonoEnv>, p: ProcesoAdj
 }
 
 export interface AdjuntosRoutesConfig {
-  /** Ruta base del chat de la vertical, p.ej. `/hoteles/:propertyId/chat-datos`. */
+  /** Ruta base del chat de la vertical, p.ej. `/v1/restaurantes/:propertyId/admin/chat-datos`. */
   readonly base: string;
   readonly vertical: string;
   readonly roles: readonly string[];

@@ -2,7 +2,7 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Organizaciones / Clientes (SA-L-20) y el dialogo de Entrar (impersonacion de solo lectura). Ingles: `en/superadmin/organizaciones.ts`. */
 export const superadminOrganizaciones = {
-  "superadmin.organizaciones.descripcion": "Clientes de las 6 verticales de Atiende: uso, costo de IA, margen y avance de onboarding.",
+  "superadmin.organizaciones.descripcion": "Las cuentas de restaurantes: estado, plan, usuarios, uso, costo de IA y margen. En la ficha de cada una: entrar como la cuenta y romper cristal, cada uno con su registro.",
   "superadmin.organizaciones.odometro": "ORGANIZACIONES",
   "superadmin.organizaciones.tabs": "Secciones de Organizaciones",
   "superadmin.organizaciones.tab.clientes": "Clientes",
@@ -10,9 +10,7 @@ export const superadminOrganizaciones = {
   "superadmin.organizaciones.col.operaciones": "Operaciones 30 d",
   "superadmin.organizaciones.col.costoIa": "Costo IA 30 d",
   "superadmin.organizaciones.col.margen": "Margen",
-  "superadmin.organizaciones.col.onboarding": "Onboarding",
   "superadmin.organizaciones.col.acciones": "Acciones",
-  "superadmin.organizaciones.sinMedir": "({n} sin medir)",
   "superadmin.organizaciones.ficha": "Ficha",
   "superadmin.organizaciones.srDe": "de {nombre}",
   "superadmin.organizaciones.metricasNoDisponibles": "Las métricas por organización todavía no están disponibles en este despliegue.",

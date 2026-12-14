@@ -18,11 +18,10 @@ variable** — ni completo, ni truncado, ni su longitud.
 
 - `0` — siempre, salvo que falte alguna variable obligatoria para arrancar la API
   entera (`JWT_SECRET`, `VOICE_TOOL_SECRET`, `WHATSAPP_VERIFY_TOKEN`,
-  `WHATSAPP_APP_SECRET`, `INTERNAL_SECRET`, `RENTAS_OWNER_JWT_SECRET`,
-  `DATABASE_URL` — ver `STARTUP_REQUIRED_ENV_VARS` en `integrations-status.ts`).
+  `WHATSAPP_APP_SECRET`, `INTERNAL_SECRET`, `DATABASE_URL` — ver `STARTUP_REQUIRED_ENV_VARS` en `integrations-status.ts`).
 - `1` — en ese caso.
 
-Una integración de terceros sin configurar (Stripe, un PAC de CFDI, un proveedor
+Una integración de terceros sin configurar (Stripe, Resend, un proveedor
 LLM, etc.) es un estado normal en desarrollo y **nunca** hace fallar este script —
 mismo criterio "503 honesto, nunca un arranque roto" que ya usa el resto del
 código real (ver `docs/CREDENCIALES.md`).

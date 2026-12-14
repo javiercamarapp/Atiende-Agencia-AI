@@ -31,8 +31,8 @@ const plan = (...a: string[]) => construirPlan(parsearArgs(a), casos);
 const LLAVE_FALSA = "llave-falsa-de-prueba-para-el-arnes";
 
 describe("plan de corrida (fases)", () => {
-  it("hay 360 casos: 6 verticales x 60", () => {
-    expect(casos).toHaveLength(360);
+  it("hay 60 casos de restaurantes", () => {
+    expect(casos).toHaveLength(60);
     expect(new Set(casos.map((c) => c.vertical))).toEqual(new Set(VERTICALES_EVAL));
   });
 
@@ -46,9 +46,9 @@ describe("plan de corrida (fases)", () => {
     expect(proyeccion(p).totalUsd).toBeLessThan(0.05);
   });
 
-  it("piloto: 30 casos por vertical (180) x K=1 con los candidatos del piloto, calibracion incluida", () => {
+  it("piloto: 30 casos x K=1 con los candidatos del piloto, calibracion incluida", () => {
     const p = plan("--fase=piloto");
-    expect(p.casos).toHaveLength(180);
+    expect(p.casos).toHaveLength(30);
     expect(p.k).toBe(1);
     const ids = p.modelos.map((m) => m.id);
     expect(ids).toContain("anthropic/claude-haiku-4.5");
@@ -64,13 +64,13 @@ describe("plan de corrida (fases)", () => {
     const reporte = {
       reporte: {
         resumenes: [
-          { modelo: "anthropic/claude-haiku-4.5", evaluados: 180 },
-          { modelo: "openai/gpt-6-luna", evaluados: 180 },
-          { modelo: "deepseek/deepseek-v4.1-flash", evaluados: 180 },
+          { modelo: "anthropic/claude-haiku-4.5", evaluados: 30 },
+          { modelo: "openai/gpt-6-luna", evaluados: 30 },
+          { modelo: "deepseek/deepseek-v4.1-flash", evaluados: 30 },
           { modelo: "qwen/qwen3.7-flash", evaluados: 0 },
-          { modelo: "meta/muse-spark-1.3-contributor", evaluados: 180 }, // no elegible: nunca finalista aunque traiga casos
-          { modelo: "meta-llama/llama-4-maverick", evaluados: 180 },
-          { modelo: "openai/gpt-5-nano", evaluados: 180 },
+          { modelo: "meta/muse-spark-1.3-contributor", evaluados: 30 }, // no elegible: nunca finalista aunque traiga casos
+          { modelo: "meta-llama/llama-4-maverick", evaluados: 30 },
+          { modelo: "openai/gpt-5-nano", evaluados: 30 },
         ],
       },
     };
@@ -79,7 +79,7 @@ describe("plan de corrida (fases)", () => {
     expect(finalistasDe(f, 3).map((m) => m.id)).toEqual(["openai/gpt-6-luna", "deepseek/deepseek-v4.1-flash"]);
     const p = plan("--fase=barrido", `--finalistas-de=${f}`, "--top=2");
     expect(p.k).toBe(3);
-    expect(p.casos).toHaveLength(360);
+    expect(p.casos).toHaveLength(60);
     expect(p.modelos).toHaveLength(2);
   });
 

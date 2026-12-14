@@ -19,6 +19,32 @@ const CLAVE_RECARGA = "atiende:recarga-por-chunk";
 export const VENTANA_RECARGA_MS = 30_000;
 const ESPERA_REINTENTO_MS = 400;
 
+/**
+ * La página se está yendo (otra ruta escrita a mano, un enlace externo, un reload). Safari aborta entonces los chunks en
+ * vuelo y emite `vite:preloadError`: recargar ahí devolvía a la persona a la página que estaba dejando (QA fase 5, WebKit).
+ * Un fallo durante la salida no es un chunk perdido: se ignora. `pageshow` lo limpia al volver desde la caché de historial.
+ */
+let saliendo = false;
+
+/** Pone la marca de salida con los eventos del navegador. Devuelve la función que quita los oyentes. */
+export function vigilarSalida(destino: Window = window): () => void {
+  const sale = () => {
+    saliendo = true;
+  };
+  const vuelve = () => {
+    saliendo = false;
+  };
+  destino.addEventListener("beforeunload", sale);
+  destino.addEventListener("pagehide", sale);
+  destino.addEventListener("pageshow", vuelve);
+  return () => {
+    destino.removeEventListener("beforeunload", sale);
+    destino.removeEventListener("pagehide", sale);
+    destino.removeEventListener("pageshow", vuelve);
+    saliendo = false;
+  };
+}
+
 /** Marca de tiempo de la última recarga automática, o null. Tolera sessionStorage bloqueado. */
 function leerMarca(): number | null {
   try {
@@ -34,6 +60,7 @@ function leerMarca(): number | null {
  * poco (o sessionStorage no permite recordarlo, caso en el que NO recarga: sin memoria no hay garantía anti-bucle).
  */
 export function recargarUnaVez(ahora: number = Date.now(), recargar: () => void = () => window.location.reload()): boolean {
+  if (saliendo) return false;
   const previa = leerMarca();
   if (previa !== null && Number.isFinite(previa) && ahora - previa < VENTANA_RECARGA_MS) return false;
   try {
@@ -46,14 +73,24 @@ export function recargarUnaVez(ahora: number = Date.now(), recargar: () => void 
 }
 
 /** Importa con un reintento corto; si vuelve a fallar intenta la recarga protegida y, si no procede, relanza el error. */
-export async function importarConRecuperacion<T>(cargar: () => Promise<T>, opciones?: { esperaMs?: number; recargar?: () => void }): Promise<T> {
+export async function importarConRecuperacion<T>(cargarCrudo: () => Promise<T>, opciones?: { esperaMs?: number; recargar?: () => void }): Promise<T> {
+  // Con `vite:preloadError` cancelado (manejador de arriba), el helper de Vite resuelve `undefined` en vez de rechazar: es un fallo.
+  const cargar = async (): Promise<T> => {
+    const m = await cargarCrudo();
+    if (m === undefined) throw new Error("No se pudo cargar el modulo de la pantalla.");
+    return m;
+  };
+  const pendiente = () => new Promise<T>(() => {});
   try {
     return await cargar();
   } catch {
+    // La pagina se va: el fallo lo provoco la propia navegacion; no pintar un error en la pagina que se esta dejando.
+    if (saliendo) return pendiente();
     await new Promise<void>((r) => setTimeout(r, opciones?.esperaMs ?? ESPERA_REINTENTO_MS));
     try {
       return await cargar();
     } catch (err) {
+      if (saliendo) return pendiente();
       if (recargarUnaVez(Date.now(), opciones?.recargar)) {
         // La página se está recargando: no resolver ni rechazar, para no pintar un error un instante antes del reload.
         return new Promise<T>(() => {});
@@ -72,10 +109,15 @@ export function cargaPerezosa<M extends Record<string, any>, K extends keyof M &
 /** Vite emite `vite:preloadError` cuando falla la precarga de un chunk (p. ej. tras un despliegue): recarga protegida. */
 export function instalarManejadorPreloadError(destino: Window = window): () => void {
   const manejador = (evento: Event) => {
-    if (recargarUnaVez()) evento.preventDefault();
+    // Saliendo: el chunk lo abortó la navegación misma; ni recarga ni error (preventDefault evita que Vite lo relance).
+    if (saliendo || recargarUnaVez()) evento.preventDefault();
   };
+  const quitarSalida = vigilarSalida(destino);
   destino.addEventListener("vite:preloadError", manejador);
-  return () => destino.removeEventListener("vite:preloadError", manejador);
+  return () => {
+    destino.removeEventListener("vite:preloadError", manejador);
+    quitarSalida();
+  };
 }
 
 /** Último límite de error de la app: cubre páginas públicas, logins, 404 y shells, que no tienen RutaBoundary. */

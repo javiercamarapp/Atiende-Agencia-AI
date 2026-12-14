@@ -1,10 +1,12 @@
 // Tipos del servidor de API simulada para las pruebas E2E de apps/web.
 // Sin dependencias externas: solo Node. NUNCA apunta a la base ni a Supabase reales y no usa secretos.
 
+/** Solo `restaurantes` tiene API simulada (ver `VERTICALES` en personas.ts). Las demas siguen en el tipo porque specs de
+ *  apps/web/e2e-ds3 aun las nombran; sus pruebas no tienen fixtures. */
 export type Vertical = "restaurantes" | "hoteles" | "rentas" | "despachos" | "licitaciones" | "citas";
 
-/** Roles de organizacion que usan las fixtures. `finanzas` aplica a despachos/hoteles/rentas; `repartidor` solo a restaurantes. */
-export type Rol = "owner" | "admin" | "staff" | "finanzas" | "repartidor";
+/** Roles de organizacion de restaurantes que usan las fixtures. */
+export type Rol = "owner" | "admin" | "staff" | "repartidor";
 
 export interface Persona {
   readonly id: string;
@@ -37,7 +39,7 @@ export interface RegistroPeticion {
 /** Falla inyectable: responde `status` (y `cuerpo`) a las peticiones que coincidan, `veces` veces (0/omitido = siempre). */
 export interface Falla {
   readonly metodo?: string;
-  /** Subcadena de la ruta, o expresion regular entre barras: "/^\\/v1\\/hoteles\\//". */
+  /** Subcadena de la ruta, o expresion regular entre barras: "/^\\/v1\\/restaurantes\\//". */
   readonly ruta: string;
   readonly status: number;
   readonly cuerpo?: unknown;

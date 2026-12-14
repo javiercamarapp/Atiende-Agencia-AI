@@ -229,14 +229,53 @@ export function montoDePago(t: string): number | undefined {
   return undefined;
 }
 
+// Formas de pago como las escribe un cliente con prisa: la palabra exacta, a UNA falta de ella («efectibo», «efetivo», «targeta», «tarjta») o abreviada («en efe», «tdc»).
+// Antes de comparar se igualan las letras que suenan igual (b/v, k/c, g/j). Solo palabras de 6+ letras que empiezan como la original: «afectivo», «defecto» o «carpeta» no cuentan.
+const PALABRAS_EFECTIVO = /\b(?:efectivo|cash)\b|\b(?:en|con|de)\s+efe\b|^efe\b/;
+const PALABRAS_TARJETA = /\b(?:tarjeta|terminal|debito|credito|tdc|tdd|card|debit|credit)\b/;
+// La forma que el cliente DESCARTA no es la suya: «no quiero efectivo», «sin efectivo», «nada de efectivo», «no traigo tarjeta», «not cash», «no card», «tarjeta no».
+// Solo «no» pegado a la forma (con un verbo de pago y una preposición de por medio a lo más): «no, con tarjeta» y «no tengo cambio, pago en efectivo» no descartan nada.
+const FORMA_DE_PAGO = "(?:efectivo|efe|cash|tarjeta|terminal|debito|credito|card)";
+const FORMA_DESCARTADA = new RegExp(
+  String.raw`\b(?:no|ni|sin|nada\s+de|not)\s+(?:(?:quiero|ando|traigo|tengo|manejo|cuento|uso|llevo|pago|pagare|voy\s+a\s+pagar|es|sera|necesito|paying|pay|have|want)\s+)?(?:(?:con|en|de|nada\s+de|la|el|with|in|by|any)\s+){0,2}${FORMA_DE_PAGO}\b` +
+    String.raw`|\b${FORMA_DE_PAGO}\s+no\s*(?=[.,;!?]|$)`,
+  "g",
+);
+const sonido = (w: string): string => w.replace(/b/g, "v").replace(/k/g, "c").replace(/g/g, "j");
+
+/** ¿`a` y `b` difieren en a lo más una letra (cambiada, de más o de menos)? */
+function aUnaFalta(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);
+  return a.length > b.length ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+
+function palabraConFalta(t: string, palabra: string): boolean {
+  const objetivo = sonido(palabra);
+  return t.split(/[^a-zñ]+/).some((w) => w.length >= 6 && w[0] === palabra[0] && aUnaFalta(sonido(w.replace(/s$/, "")), objetivo));
+}
+
+/** Forma de pago que NOMBRA el mensaje (texto ya normalizado), tolerando una falta de ortografía, en español o en inglés; la forma que el cliente descarta («no quiero efectivo») no cuenta. `undefined` si no nombra ninguna o nombra las dos. Pura. */
+export function formaDePagoNombrada(t: string): "efectivo" | "tarjeta" | undefined {
+  const { efectivo, tarjeta } = formasDePagoMencionadas(t);
+  return efectivo === tarjeta ? undefined : efectivo ? "efectivo" : "tarjeta";
+}
+
+/** Formas de pago que el mensaje (texto ya normalizado) nombra SIN descartarlas; puede nombrar las dos («con tarjeta… y la diferencia en efectivo»). Pura. */
+export function formasDePagoMencionadas(t: string): { readonly efectivo: boolean; readonly tarjeta: boolean } {
+  const queda = t.replace(FORMA_DESCARTADA, " ");
+  return { efectivo: PALABRAS_EFECTIVO.test(queda) || palabraConFalta(queda, "efectivo"), tarjeta: PALABRAS_TARJETA.test(queda) || palabraConFalta(queda, "tarjeta") };
+}
+
 /** Extrae pago / efectivo / propina del texto del cliente. Un monto solo cuenta como «efectivo con» si alcanza el total (si se conoce). */
 export function datosDelMensaje(mensaje: string, total?: number): DatosDelMensaje {
   const t = normalizar(mensaje);
   const out: { -readonly [K in keyof DatosDelMensaje]: DatosDelMensaje[K] } = {};
-  const tarjeta = /\b(?:tarjeta|terminal|debito|credito)\b/.test(t);
-  const efectivoPalabra = /\b(?:efectivo|cash)\b/.test(t);
-  if (tarjeta && !efectivoPalabra) out.pago = "tarjeta";
-  else if (efectivoPalabra && !tarjeta) out.pago = "efectivo";
+  const nombrada = formaDePagoNombrada(t);
+  if (nombrada) out.pago = nombrada;
   const dicePropina = /\bpropina\b|\d\s*%|\bpor\s*ciento\b/.test(t);
   if (/\bsin\s+propina\b|\bno\s+(?:quiero|dejo|voy\s+a\s+dejar|le\s+(?:quiero|dejo))\s+(?:dejar\s+)?propina\b|\bno\s+propina\b/.test(t)) out.sinPropina = true;
   else {
@@ -363,9 +402,17 @@ export function terminaEnPreguntaDeConfirmacion(texto: string | undefined): bool
   return !PREGUNTA_DE_PROPINA_O_PAGO.test(q) && PREGUNTA_DE_CONFIRMACION.test(q);
 }
 
+/**
+ * C3 PED-14 (maquina de cierre ON): el asistente AFIRMA haber cambiado algo («Actualizo la dirección…», «agregué…») sin pegar el resumen del servidor. El total puede no moverse, pero lo que
+ * el cliente confirmaria (la direccion, una nota) ya no es lo que el servidor guardo: ese mensaje no es el resumen para confirmar; hay que re-cotizar y mostrar el resumen nuevo.
+ */
+const AFIRMA_CAMBIO_SIN_RESUMEN = /\b(?:actualiz[oe]|actualic[eé]|corrij[oa]|correg[ií]|cambi[eé]|modific[oa]|modifiqu[eé]|agrego|agregu[eé]|quito|quit[eé]|anot[eé])(?![a-záéíóúñ])/i;
+const ES_RESUMEN_DEL_SERVIDOR = /resumen de su pedido/i;
+
 /** El mensaje del asistente ES el resumen vigente: trae el total de la cotizacion y termina pidiendo la confirmacion. */
 export function esResumenParaConfirmar(total: number | undefined, mensajeAsistente: string | undefined): boolean {
   if (!mensajeAsistente || typeof total !== "number") return false;
+  if (!ES_RESUMEN_DEL_SERVIDOR.test(mensajeAsistente) && AFIRMA_CAMBIO_SIN_RESUMEN.test(sinMarcadores(mensajeAsistente))) return false;
   const trae = resumenMostradoEnHistorial(total, [{ role: "assistant", content: mensajeAsistente }]);
   return trae === true && terminaEnPreguntaDeConfirmacion(mensajeAsistente);
 }
@@ -396,7 +443,7 @@ export function estadoDeCierre(snap: OrderFlowSnapshot | null, historial: readon
 // ---------------------------------------------------------------------------------------------------------------------
 
 export interface DatosDeCierre {
-  readonly pago?: "efectivo" | "tarjeta";
+  readonly pago?: "efectivo" | "tarjeta" | "transferencia";
   readonly efectivoCon?: number;
   readonly propinaMxn?: number;
   readonly propinaPct?: number;
@@ -418,6 +465,8 @@ export interface LineaResumen {
   readonly tortilla?: string | null;
   /** R22 (R4): piezas por orden del catalogo (`packSize`) cuando el renglon se vende por ordenes; el resumen muestra «1 orden (2 piezas)». Ausente = sin dato: se muestra «N × nombre». */
   readonly piezasPorOrden?: number | null;
+  /** C3 PED-28 (cerebro v2): gringa o mestiza pedida por platillo: el renglón dice «2 órdenes (2 tacos cada una)», nunca las piezas («4 piezas» se leía como 4 mestizas). */
+  readonly tacosCadaUna?: boolean;
 }
 
 export interface EntradaResumen {
@@ -438,6 +487,8 @@ export interface EntradaResumen {
   readonly basicas?: readonly string[];
   /** R15: notas ya capturadas (ajustes como «sin cebolla»), saneadas por `sanearNotaDeResumen`: una linea, sin telefonos ni correos, acotada. */
   readonly notas?: string;
+  /** Migracion 115: envio por distancia de una sucursal con tarifa (ya incluido en `total`), o «por confirmar» sin distancia confiable. Ausente = sin tarifa. */
+  readonly envio?: { readonly monto: number; readonly kmCobrados: number; readonly conLluvia: boolean } | "por_confirmar";
 }
 
 const DIAS_CORTOS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"] as const;
@@ -545,6 +596,19 @@ export function horaDichaPorElCliente(historial: readonly MensajeHistorial[]): {
   return null;
 }
 
+/**
+ * Cerebro v2: el instante (ISO) de la hora que dijo el cliente (`horaDichaPorElCliente`): la SIGUIENTE vez que el reloj de la sucursal la marca a partir de `ahoraMs`
+ * (sin meridiano, la que llegue primero de am/pm: «a las 10:20» dicho a las 21:40 son las 22:20). `null` si queda a mas de 12 horas (el tope de una recogida de hoy):
+ * no se adivina otro dia. Pura.
+ */
+export function instanteDeHoraDicha(dicha: { readonly minuto12: number; readonly meridiano: "am" | "pm" | null }, ahoraMs: number, zonaHoraria: string): string | null {
+  const ahoraAlMinuto = Math.floor(ahoraMs / 60_000) * 60_000;
+  const { minutos: minutosAhora } = componentesLocales(new Date(ahoraAlMinuto), zonaHoraria);
+  const objetivos = dicha.meridiano === "am" ? [dicha.minuto12] : dicha.meridiano === "pm" ? [dicha.minuto12 + 720] : [dicha.minuto12, dicha.minuto12 + 720];
+  const faltan = Math.min(...objetivos.map((m) => (m - minutosAhora + 1440) % 1440));
+  return faltan > 12 * 60 ? null : new Date(ahoraAlMinuto + faltan * 60_000).toISOString();
+}
+
 /** R21 (T7-026): ¿la hora cotizada (ms, zona de la sucursal) contradice la que el cliente dijo por ultima vez? Solo cuenta si hay una hora clara del cliente; con meridiano, tambien am/pm. */
 export function horaCotizadaContradiceAlCliente(instanteMs: number, zonaHoraria: string, historial: readonly MensajeHistorial[]): { readonly dicha: string } | null {
   const dicha = horaDichaPorElCliente(historial);
@@ -637,7 +701,12 @@ function acotarLista(items: readonly string[]): string {
 export function resumenCanonico(e: EntradaResumen): string {
   // Un nombre que ya dice sus piezas («Tacos de Bistec (orden de 3)») no se repite: sale «1 × nombre» como siempre.
   const piezasEnElNombre = (l: LineaResumen): boolean => new RegExp(String.raw`\(orden de ${l.piezasPorOrden ?? 0}\)`, "i").test(l.name);
-  const etiquetaDe = (l: LineaResumen): string | null => (piezasEnElNombre(l) ? null : etiquetaOrdenConPiezas(l.quantity, l.piezasPorOrden));
+  const etiquetaDe = (l: LineaResumen): string | null =>
+    piezasEnElNombre(l)
+      ? null
+      : l.tacosCadaUna && l.piezasPorOrden && l.piezasPorOrden > 1 && Number.isInteger(l.quantity) && l.quantity >= 1
+        ? `${l.quantity} ${l.quantity === 1 ? `orden (${l.piezasPorOrden} tacos)` : `órdenes (${l.piezasPorOrden} tacos cada una)`}`
+        : etiquetaOrdenConPiezas(l.quantity, l.piezasPorOrden);
   const renglones = e.lineas.map((l) => `• ${etiquetaDe(l) ? `${etiquetaDe(l)} de` : `${l.quantity} ×`} ${l.name}${l.tortilla ? ` (${l.tortilla})` : ""}${typeof l.lineTotal === "number" ? ` — ${pesos(l.lineTotal)}` : ""}`);
   const detalles: string[] = [];
   if (e.basicas && e.basicas.length > 0) detalles.push(`Salsas básicas incluidas: ${acotarLista(e.basicas)}`);
@@ -651,10 +720,14 @@ export function resumenCanonico(e: EntradaResumen): string {
   const d = e.datos;
   if (d.pago === "efectivo") detalles.push(`Pago: efectivo${d.efectivoCon ? ` (paga con ${pesos(d.efectivoCon)})` : ""}`);
   else if (d.pago === "tarjeta") detalles.push("Pago: tarjeta");
+  // Migracion 108: los datos para transferir NO van en el resumen; el servidor los manda al registrar el pedido.
+  else if (d.pago === "transferencia") detalles.push("Pago: transferencia (le enviamos los datos al registrar su pedido)");
   // Politica operativa (#598) y decision NU-3: con tarjeta SIEMPRE se lleva terminal (a domicilio y al recoger); el cliente debe verlo antes de aceptar. Va en `detalles`, que nunca se recorta.
   if (d.pago === "tarjeta") detalles.push(e.canal === "recoger" ? "Tendremos terminal para cobrar con tarjeta al recoger" : "Llevará terminal para cobrar con tarjeta");
   if (d.propinaMxn) detalles.push(`Propina: ${pesos(d.propinaMxn)} (no suma al total)`);
   else if (d.propinaPct) detalles.push(`Propina: ${d.propinaPct}% (no suma al total)`);
+  if (e.envio === "por_confirmar") detalles.push("Envío: la sucursal le confirma el costo (no incluido en el total)");
+  else if (e.envio) detalles.push(`Envío (${e.envio.kmCobrados} km${e.envio.conLluvia ? ", con lluvia" : ""}): ${pesos(e.envio.monto)}`);
   detalles.push(`Total a pagar: ${pesos(e.total)}`);
   const cola = ["", PREGUNTA_CANONICA_DE_CONFIRMACION];
   const armar = (visibles: readonly string[]): string => ["Resumen de su pedido:", ...visibles, ...detalles, ...cola].join("\n");
@@ -688,13 +761,45 @@ export function componerRespuestaConResumen(respuesta: string, canonico: string,
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// C3 PED-16 (cerebro v2): pago pedido por el resumen + visto bueno a lo demas
+// ---------------------------------------------------------------------------------------------------------------------
+
+// El resumen completo (con el total vigente) terminaba preguntando la forma de pago; el cliente contesta el pago y en el mismo mensaje afirma que lo demas esta bien. El cierre de siempre
+// lo trata como «dato» (no es el si) y obliga a repetir el resumen con «¿Es correcto?»: el cliente ya lo vio completo y ya dijo que si. Solo con cerebro v2.
+const ULTIMA_PREGUNTA_PIDE_PAGO = /efectivo|tarjeta|con\s+cu[aá]nto\s+(?:paga|pagar)|forma\s+de\s+pago|m[eé]todo\s+de\s+pago|c[oó]mo\s+(?:desea|va\s+a|quiere|prefiere)\s+pagar/i;
+const VISTO_BUENO_A_LO_DEMAS = /\b(?:si|todo\s+(?:lo\s+demas\s+)?(?:esta\s+)?(?:bien|correcto)|lo\s+demas\s+(?:esta\s+)?(?:bien|correcto)|asi\s+esta\s+bien|esta\s+bien|es\s+correcto|correcto|de\s+acuerdo|perfecto)\b/;
+
+/**
+ * Datos de cierre que el cliente fija con «Tarjeta… Sí, todo lo demás está bien» en respuesta a un resumen VIGENTE (trae el total cotizado) cuya ultima pregunta pide la forma de pago;
+ * `null` si no aplica. El mensaje debe traer la forma de pago y un visto bueno explicito, sin preguntas, titubeos, negaciones, cambios, direcciones ni cantidades. Efectivo a domicilio
+ * exige el billete («con cuanto paga»). Pura.
+ */
+export function pagoConVistoBuenoAlResumen(
+  mensajeAsistente: string | undefined,
+  mensajeCliente: string | undefined,
+  e: { readonly total: number | undefined; readonly canal?: string; readonly datosCotizados: DatosDeCierre },
+): DatosDeCierre | null {
+  if (!mensajeAsistente || !mensajeCliente || typeof e.total !== "number") return null;
+  if (resumenMostradoEnHistorial(e.total, [{ role: "assistant", content: mensajeAsistente }]) !== true) return null;
+  if (!ULTIMA_PREGUNTA_PIDE_PAGO.test(ultimaPregunta(mensajeAsistente))) return null;
+  const t = normalizar(mensajeCliente);
+  if (!t || t.includes("?") || TITUBEO.test(t) || /\bno\b/.test(t) || rechazaElResumen(mensajeCliente)) return null;
+  if (MARCADORES_DE_CAMBIO.test(t) || DIRECCION.test(t) || CANTIDAD.test(t)) return null;
+  if (!VISTO_BUENO_A_LO_DEMAS.test(t)) return null;
+  const d = datosDelMensaje(mensajeCliente, e.total);
+  if (d.pago === undefined) return null;
+  if (d.pago === "efectivo" && e.canal !== "recoger" && d.efectivoCon === undefined) return null;
+  return aplicarDatosDelMensaje(e.datosCotizados, d);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // Decision de confirmar
 // ---------------------------------------------------------------------------------------------------------------------
 
 export type CodigoCierre = "cierre_resumen_no_mostrado" | "cierre_sin_si_explicito" | "cierre_datos_cambiaron";
 
 export type DecisionConfirmacion =
-  | { readonly ok: true }
+  | { readonly ok: true; /** C3 PED-16 (cerebro v2): pago que el cliente dio junto con su visto bueno; el llamador lo guarda antes de confirmar. */ readonly datosAdoptados?: DatosDeCierre }
   | {
       readonly ok: false;
       readonly code: CodigoCierre;
@@ -712,6 +817,8 @@ export interface EntradaDecision {
   readonly historial: readonly MensajeHistorial[];
   readonly turn: string | null;
   readonly canonico?: string;
+  /** C3 PED-16 (cerebro v2): «Tarjeta… sí, todo lo demás está bien» a un resumen que pedía el pago confirma (ver `pagoConVistoBuenoAlResumen`). */
+  readonly pagoConVistoBueno?: boolean;
 }
 
 const COMO_MOSTRAR = (canonico: string | undefined): string =>
@@ -719,16 +826,45 @@ const COMO_MOSTRAR = (canonico: string | undefined): string =>
     ? ` Muéstrele AHORA este resumen, copiado tal cual, y espere su respuesta en el mensaje siguiente:\n${canonico}`
     : " Muéstrele ahora el resumen completo (renglones, entrega, pago y total a pagar), pregúntele si está correcto y espere su sí en el mensaje siguiente.";
 
+const PIDE_EL_SI = /\bresponda\b[^.\n]{0,30}\bs[ií](?![a-záéíóúñ])/i;
+const CIFRAS = (t: string): number[] => Array.from(t.matchAll(/\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.\d{1,2})?/g), (m) => Number(m[1]!.replace(/,/g, "")));
+
+/**
+ * C3 PED-05 (maquina de cierre ON): historial «resumen vigente -> cliente (sin rechazo) -> asistente que solo pide el sí a ESE resumen». El recordatorio no afirma cambios, toda cifra que
+ * menciona ya estaba en el resumen y el resumen trae el total vigente. Sin esto el «sí» se rechazaba como «resumen no mostrado» y el cliente recibía el resumen otra vez. Pura.
+ */
+function recordatorioDelResumenAnterior(ctx: OrderFlowContext, historial: readonly MensajeHistorial[]): boolean {
+  const asistentes = historial.map((m, i) => ({ m, i })).filter(({ m }) => m.role === "assistant");
+  const ultimo = asistentes.at(-1);
+  const anterior = asistentes.at(-2);
+  if (!ultimo || !anterior) return false;
+  const recordatorio = sinMarcadores(ultimo.m.content);
+  if (!esResumenParaConfirmar(ctx.quotedTotal, anterior.m.content)) return false;
+  if (!(PIDE_EL_SI.test(recordatorio) || terminaEnPreguntaDeConfirmacion(recordatorio)) || AFIRMA_CAMBIO_SIN_RESUMEN.test(recordatorio)) return false;
+  const cifrasDelResumen = new Set(CIFRAS(anterior.m.content));
+  if (CIFRAS(recordatorio).some((c) => !cifrasDelResumen.has(c))) return false;
+  const enMedio = historial.slice(anterior.i + 1, ultimo.i).filter((m) => m.role === "user");
+  return enMedio.every((m) => clasificarRespuestaCierre(m.content, { despuesDelResumen: true, datosCotizados: datosDeCierreDeContexto(ctx), total: ctx.quotedTotal }) !== "no");
+}
+
 /** ¿Puede confirmarse el resumen con lo que el cliente vio y dijo? Pura: no escribe nada. El llamador persiste `marcarAmbiguo`. */
 export function decidirConfirmacion(e: EntradaDecision): DecisionConfirmacion {
   const ultimoAsistente = ultimoDe(e.historial, "assistant");
   const ultimoCliente = ultimoDe(e.historial, "user");
+  if (e.pagoConVistoBueno) {
+    const adoptados = pagoConVistoBuenoAlResumen(ultimoAsistente, ultimoCliente, { total: e.ctx.quotedTotal, canal: e.ctx.quotedCanal, datosCotizados: datosDeCierreDeContexto(e.ctx) });
+    if (adoptados) return { ok: true, datosAdoptados: adoptados };
+  }
   const salidaNoVisto = e.ctx.cierreNoVistoTurn !== undefined && e.turn !== null && e.ctx.cierreNoVistoTurn !== e.turn;
   // SALIDA SEGURA contra la heuristica de texto (falso negativo: el resumen salio con el total en letras, otra pregunta final o fuera de la ventana de historial): si ya se rechazo UNA vez por
   // «resumen no mostrado» y en un turno POSTERIOR el cliente contesta un «si» claro, se acepta. El cierre se retrasa a lo mucho un turno y nunca se queda trabado.
   if (salidaNoVisto && !esResumenParaConfirmar(e.ctx.quotedTotal, ultimoAsistente)) {
     const totalVisto = resumenMostradoEnHistorial(e.ctx.quotedTotal, [{ role: "assistant", content: ultimoAsistente ?? "" }]) === true;
     if (clasificarRespuestaCierre(ultimoCliente, { despuesDelResumen: totalVisto, datosCotizados: datosDeCierreDeContexto(e.ctx), total: e.ctx.quotedTotal }) === "si") return { ok: true };
+  }
+  if (!esResumenParaConfirmar(e.ctx.quotedTotal, ultimoAsistente) && recordatorioDelResumenAnterior(e.ctx, e.historial)) {
+    // C3 PED-05 (ON): entre el resumen y este «sí» el asistente solo pidio confirmar ESE resumen (sin cambiar nada ni dar otra cifra): el «sí» responde al resumen anterior.
+    if (clasificarRespuestaCierre(ultimoCliente, { despuesDelResumen: true, datosCotizados: datosDeCierreDeContexto(e.ctx), total: e.ctx.quotedTotal }) === "si") return { ok: true };
   }
   if (!esResumenParaConfirmar(e.ctx.quotedTotal, ultimoAsistente)) {
     // El cliente contesto un dato de pago / propina antes de ver el resumen: el servidor lo adopta para que el resumen que se le muestre ya lo lleve.
@@ -779,8 +915,8 @@ export function decidirConfirmacion(e: EntradaDecision): DecisionConfirmacion {
  * traba el cierre (ni crea el pedido sin la propina que el cliente ya vio en el resumen).
  */
 export function datosDeCierreDeEntrada(input: Record<string, unknown>, ctx: OrderFlowContext): DatosDeCierre & { readonly heredaPropina: boolean } {
-  const pago = input.payment_method === "efectivo" || input.payment_method === "tarjeta" ? input.payment_method : ctx.quotedPago;
-  const efectivoCon = pago === "tarjeta" ? undefined : typeof input.efectivo_con === "number" && input.efectivo_con > 0 ? input.efectivo_con : ctx.quotedEfectivoCon;
+  const pago = input.payment_method === "efectivo" || input.payment_method === "tarjeta" || input.payment_method === "transferencia" ? input.payment_method : ctx.quotedPago;
+  const efectivoCon = pago === "tarjeta" || pago === "transferencia" ? undefined : typeof input.efectivo_con === "number" && input.efectivo_con > 0 ? input.efectivo_con : ctx.quotedEfectivoCon;
   let propinaMxn = typeof input.propina === "number" && input.propina > 0 ? input.propina : undefined;
   let propinaPct: number | undefined;
   const crudo = input.propina_porcentaje;

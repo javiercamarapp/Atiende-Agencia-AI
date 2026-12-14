@@ -35,15 +35,13 @@ const RESUMEN_VACIO = {
   resumen: {
     crons: { total: 0, ok: 0, vencido: 0, sinLatido: 0, error: 0 },
     colas: { total: 0, muertos: 0, pendientes: 0 },
-    licitacionesFuentes: { total: 0, conAlerta: 0 },
   },
 };
 
-function stubFetch(handlers: { salud?: unknown; crons?: unknown; colas?: unknown; fuentes?: unknown }) {
+function stubFetch(handlers: { salud?: unknown; crons?: unknown; colas?: unknown }) {
   fetchMock = vi.fn(async (url: string) => {
     if (url.includes("/superadmin/salud/crons")) return jsonResponse(handlers.crons ?? { crons: [] });
     if (url.includes("/superadmin/salud/colas")) return jsonResponse(handlers.colas ?? { colas: [] });
-    if (url.includes("/superadmin/salud/licitaciones-fuentes")) return jsonResponse(handlers.fuentes ?? { fuentes: [] });
     if (url.includes("/superadmin/salud")) return jsonResponse(handlers.salud ?? RESUMEN_VACIO);
     throw new Error(`fetch inesperado en el test: ${url}`);
   });
@@ -112,26 +110,21 @@ describe("SuperAdminSaludPage", () => {
 
   it("renderiza una cola real con mensajes muertos", async () => {
     stubFetch({
-      colas: { colas: [{ queueName: "hoteles", pendingCount: 1, processingCount: 0, sentCount: 10, failedCount: 0, deadCount: 3, oldestPendingSeconds: 7200, lastSentAt: null }] },
+      colas: { colas: [{ queueName: "restaurantes", pendingCount: 1, processingCount: 0, sentCount: 10, failedCount: 0, deadCount: 3, oldestPendingSeconds: 7200, lastSentAt: null }] },
     });
     rendered = renderPage();
     await esperarCarga();
 
-    expect(rendered.container.textContent).toContain("Hoteles");
+    expect(rendered.container.textContent).toContain("restaurantes");
     expect(rendered.container.textContent).toContain("3");
   });
 
-  it("renderiza una fuente de licitaciones real con su organización y estado", async () => {
-    stubFetch({
-      fuentes: {
-        fuentes: [{ organizationId: "org-1", organizationName: "Org Uno", source: "compras_mx_historico", state: "captcha_detected", finishedAt: "2026-09-19T00:00:00.000Z", message: "403 Access Denied" }],
-      },
-    });
+  it("solo pide salud, crons y colas: las fuentes de licitaciones ya no existen", async () => {
+    stubFetch({});
     rendered = renderPage();
     await esperarCarga();
-
-    expect(rendered.container.textContent).toContain("Org Uno");
-    expect(rendered.container.textContent).toContain("compras_mx_historico");
-    expect(rendered.container.textContent).toContain("captcha_detected");
+    const urls = fetchMock.mock.calls.map(([u]) => String(u));
+    expect(urls.map((u) => u.replace("https://api.test", "")).sort()).toEqual(["/superadmin/salud", "/superadmin/salud/colas", "/superadmin/salud/crons"]);
+    expect(rendered.container.textContent).not.toContain("licitaciones");
   });
 });

@@ -13,13 +13,10 @@ describe("ds3 — encabezado de 44 px", () => {
     expect(valorCss(".ds3-cabecera.ds3-cabecera", "display", ESCRITORIO)).toBe("contents");
   });
 
-  it("titulo 13/500 con icono de 15 gris; «Guía» es una pildora de 28 junto al titulo y las acciones van a la derecha", () => {
+  it("titulo 13/500 con icono de 15 gris y las acciones van a la derecha", () => {
     expect(valorCss(".ds3-cabecera-titulo.ds3-cabecera-titulo", "font-size", ESCRITORIO)).toBe("13px");
     expect(valorCss(".ds3-cabecera-titulo.ds3-cabecera-titulo", "font-weight", ESCRITORIO)).toBe("500");
     expect(valorCss(".ds3-cabecera-titulo svg", "width", ESCRITORIO)).toBe("15px");
-    expect(valorCss(".ds3-guia.ds3-solo[hidden]", "height", ESCRITORIO)).toBe("28px");
-    expect(valorCss(".ds3-guia.ds3-solo[hidden]", "border-radius", ESCRITORIO)).toBe("999px");
-    expect(valorCss(".ds3-guia.ds3-solo[hidden]", "order", ESCRITORIO)).toBe("1");
     expect(valorCss(".ds3-cabecera-acciones.ds3-cabecera-acciones", "margin-left", ESCRITORIO)).toBe("auto");
   });
 });

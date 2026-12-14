@@ -89,7 +89,7 @@ function parsePrecio(raw: string): number | null | undefined {
   return Number.isFinite(n) && n >= 0 ? n : undefined;
 }
 
-export function SuperAdminPlanesPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
+export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
   const { confirmar, dialogo } = useConfirm();
   const [planes, setPlanes] = useState<readonly Plan[] | null>(null);
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
@@ -284,12 +284,14 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token }: { readonly apiBaseUr
     <PageContainer padding="none" className="[&>*]:min-w-0">
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
-          <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
-            <Tags className="w-5 h-5" strokeWidth={1.75} />
-            Planes y precios
-          </h1>
-          <p className="text-sm text-muted-foreground mt-1">
-            Catálogo por vertical, límites de cada plan y asignación a organizaciones. Asignar un plan se solicita con motivo y se confirma con tu código MFA. Un plan no cobra: define el ingreso esperado con el que se calcula el margen.
+          {!incrustada && (
+            <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
+              <Tags className="w-5 h-5" strokeWidth={1.75} />
+              Planes y precios
+            </h1>
+          )}
+          <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>
+            Catálogo, límites de cada plan y asignación a organizaciones. Asignar un plan se solicita con motivo y se confirma con tu código MFA. Un plan no cobra: define el ingreso esperado con el que se calcula el margen.
           </p>
         </div>
         {disponible && (

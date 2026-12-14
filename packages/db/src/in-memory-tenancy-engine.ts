@@ -50,8 +50,6 @@ export class InMemoryTenancyEngine implements TenancyEngine {
   /** SA-L-46: lista de supresion de plataforma (core.supresion_contacto), solo `tipo:hash` (como la real). */
   private readonly suprimidos = new Set<string>();
   private readonly plantillasAprobadas = new Set<string>();
-  /** Onboarding P0: hitos de core.onboarding_evento (migracion 0073), `organizacion:vertical:tipo:sucursal`. Modelo minimo: sin RLS. */
-  readonly onboardingEventos = new Set<string>();
 
   seedProperty(property: SeedTenancyProperty): void {
     this.properties.set(property.id, property);
@@ -104,26 +102,6 @@ export class InMemoryTenancyEngine implements TenancyEngine {
         if (sql.includes("core.whatsapp_plantilla_aprobada")) {
           const [organizationId, nombre] = params as [string, string];
           return { rows: [{ aprobada: this.plantillasAprobadas.has(`${organizationId}:${nombre}`) }] as unknown as R[] };
-        }
-        if (sql.includes("core.registrar_onboarding_evento")) {
-          const [organizationId, vertical, tipo, propertyId] = params as [string, string, string, string | null];
-          const clave = `${organizationId}:${vertical}:${tipo}:${propertyId ?? ""}`;
-          const insertado = !this.onboardingEventos.has(clave);
-          this.onboardingEventos.add(clave);
-          return { rows: [{ insertado }] as unknown as R[] };
-        }
-        if (sql.includes("from core.onboarding_evento")) {
-          const [organizationId, vertical, tipo] = params as [string, string, string];
-          const prefijo = `${organizationId}:${vertical}:${tipo}:`;
-          return { rows: [{ hay: [...this.onboardingEventos].some((k) => k.startsWith(prefijo)) }] as unknown as R[] };
-        }
-        // H-20: las funciones de la bandeja de conversaciones (migracion 043) no existen en este motor de alcance angosto: se comporta como una
-        // base SIN la 043 (SQLSTATE 42883, funcion inexistente), el camino que el codigo ya degrada. Asi el webhook de hoteles armado con este motor
-        // sigue respondiendo como antes; las pruebas de la bandeja inyectan `InMemoryConversacionesRepository`.
-        if (sql.includes("hoteles.conversacion")) {
-          const err = new Error(`function ${sql.match(/hoteles\.conversacion\w*/)?.[0] ?? "hoteles.conversacion_"}() does not exist`) as Error & { code: string };
-          err.code = "42883";
-          throw err;
         }
         // QA R2 automatizacion-06: el tick de restaurantes cuenta como error de la corrida un barrido de avisos que LANZA. Este motor no tiene la
         // migracion 043 (candidatos de avisos operativos, core.emit_notification): se comporta como una base sin migrar (42883 => `disponible: false`, sin error), igual que arriba.

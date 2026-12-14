@@ -9,12 +9,10 @@
 //      `import.meta.env.NAME` / `import.meta.env["NAME"]`.
 //   2. `requireEnv("NAME")` (apps/api/src/env.ts::requireEnv).
 //   3. `checkEnvCredentials(IDENT)` donde `IDENT` es un array `const IDENT = [...]`
-//      declarado en el MISMO archivo (packages/mcp-servers/cfdi/src/adapters/*).
+//      declarado en el MISMO archivo.
 //   4. Acceso dinámico `process.env[identificador]` (no un string literal) — en
 //      ese caso, como el nombre real no es estático, se listan como candidatos
-//      TODOS los strings en mayúsculas-con-guion-bajo del propio archivo (cubre
-//      packages/domain-rentas/src/mensajeria/canalMensajeria.ts, que arma la
-//      variable a partir de una tabla `Record<canal, nombreDeVariable>`).
+//      TODOS los strings en mayúsculas-con-guion-bajo del propio archivo.
 //
 // Deliberadamente NO recorre `scripts/` (el inventario de credenciales, por
 // instrucción explícita de la tarea que originó este guard, cubre solo apps/ y
@@ -52,9 +50,17 @@ const EXCLUSIONS: ReadonlySet<string> = new Set([
   // Bandera de pruebas de la suite «romper» R11 (packages/domain-restaurantes/tests/pm-r11-romper/arnes.ts y el spec del gateway): con R11_VER_FALLAS=1 los
   // hallazgos abiertos (it.fails) corren como pruebas normales para ver el mensaje real del defecto; no es una credencial.
   "R11_VER_FALLAS",
+  // Banderas de los arneses de evaluacion que se corren a mano contra un modelo real (npm run evals:pm:real / evals:grupo:real / evals:voz:real /
+  // evals:voz:cascada:real, en packages/domain-restaurantes/src/evals y src/voz/simulador): imprimen la traza de los casos que fallan o escriben las
+  // metricas a un archivo local. No las lee la API ni el worker en produccion y no son credenciales.
+  "PM_EVALS_SALIDA_JSON",
+  "GRUPO_EVALS_TRAZA",
+  "VOZ_EVALS_TRAZA",
+  "VOZ_EVALS_TRAZA_CLIENTE",
+  "VOZ_CASCADA_SALIDA_JSON",
 ]);
 
-const SOURCE_ROOTS = ["apps/api/src", "apps/api/tests", "apps/worker/src", "apps/web/src", "packages"];
+const SOURCE_ROOTS = ["apps/api/src", "apps/api/tests", "apps/web/src", "packages"];
 const FILE_EXTENSIONS = new Set([".ts", ".tsx"]);
 const SKIP_DIR_NAMES = new Set(["node_modules", "dist", ".git"]);
 // Este propio archivo documenta los patrones que busca usando ejemplos como

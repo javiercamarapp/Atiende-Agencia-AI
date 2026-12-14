@@ -1,18 +1,17 @@
-// Organizaciones / Clientes (SA-L-20), Ficha 360 (SA-07) y onboarding medido (SA-18): rutas de punta a punta contra los repos en memoria.
+// Organizaciones / Clientes (SA-L-20), Ficha 360 (SA-07): rutas de punta a punta contra los repos en memoria.
 // La autorizacion real y los conteos en SQL se verifican en scripts/verify-superadmin-organizaciones-ficha/ (Postgres real).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryCfoZoneRepository, InMemoryCoreRepository, InMemoryCostosPlanesRepository, InMemoryOrgFichaRepository } from "@atiende/db";
 import type { OrgFicha } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
-import { conEmisiones } from "./support/emisiones.ts";
 
 afterEach(() => vi.useRealTimers());
 
 const T = new Date("2026-09-30T18:00:00.000Z");
 const ORG_A = "11111111-1111-4111-8111-111111111111"; // restaurantes, completa, con plan
-const ORG_B = "22222222-2222-4222-8222-222222222222"; // despachos: la primera operacion no se puede medir
-const ORG_C = "33333333-3333-4333-8333-333333333333"; // hoteles, vacia
+const ORG_B = "22222222-2222-4222-8222-222222222222"; // la primera operacion no se puede medir
+const ORG_C = "33333333-3333-4333-8333-333333333333"; // vacia
 const INEXISTENTE = "99999999-9999-4999-8999-999999999999";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -30,11 +29,6 @@ function fichaDe(id: string, nombre: string, vertical: string, parche: Partial<O
       crons: { valor: null, razon: "sin_fuente_por_organizacion" },
     },
     facturacion: { plan: { id: "restaurantes-estandar", nombre: "Restaurantes" }, cobro: { estado: "activa", periodoHasta: "2026-10-30T00:00:00.000Z", asientos: 3 }, contrato: { contractId: "c-1", version: 2 } },
-    onboarding: [
-      { paso: "whatsapp", titulo: "WhatsApp configurado", estado: "hecho", razon: null },
-      { paso: "primera_operacion", titulo: "Primera operación real", estado: "no_se_pudo_medir", razon: "sin_fuente" },
-      { paso: "plan_asignado", titulo: "Plan asignado", estado: "pendiente", razon: null },
-    ],
     ...parche,
   };
 }
@@ -43,8 +37,8 @@ async function setup(opciones: { ficha?: InMemoryOrgFichaRepository | null; cost
   const s = await seguridadSetup();
   const core = s.base.deps.coreRepo as InMemoryCoreRepository;
   core.addOrganization({ id: ORG_A, slug: "org-a", name: "Org A", vertical: "restaurantes", status: "active", createdAt: "2026-09-01T00:00:00.000Z" });
-  core.addOrganization({ id: ORG_B, slug: "org-b", name: "Org B", vertical: "despachos", status: "trial", createdAt: "2026-09-02T00:00:00.000Z" });
-  core.addOrganization({ id: ORG_C, slug: "org-c", name: "Org C", vertical: "hoteles", status: "active", createdAt: "2026-09-03T00:00:00.000Z" });
+  core.addOrganization({ id: ORG_B, slug: "org-b", name: "Org B", vertical: "restaurantes", status: "trial", createdAt: "2026-09-02T00:00:00.000Z" });
+  core.addOrganization({ id: ORG_C, slug: "org-c", name: "Org C", vertical: "restaurantes", status: "active", createdAt: "2026-09-03T00:00:00.000Z" });
   const ficha = opciones.ficha === undefined ? new InMemoryOrgFichaRepository() : opciones.ficha;
   const costos = opciones.costos === undefined ? new InMemoryCostosPlanesRepository() : opciones.costos;
   const zona = opciones.zona === undefined ? new InMemoryCfoZoneRepository() : opciones.zona;
@@ -71,14 +65,6 @@ function sembrarResumen(r: InMemoryOrgFichaRepository): void {
         { organizationId: ORG_A, operaciones30d: 12, operacionesRazon: null, llm30dMicroUsd: 3_500_000, eventos30dMicroUsd: 900_000, planId: "restaurantes-estandar", planNombre: "Restaurantes", planRazon: null },
         { organizationId: ORG_B, operaciones30d: null, operacionesRazon: "sin_fuente", llm30dMicroUsd: 0, eventos30dMicroUsd: 0, planId: null, planNombre: null, planRazon: null },
         { organizationId: ORG_C, operaciones30d: 0, operacionesRazon: null, llm30dMicroUsd: 8_000_000, eventos30dMicroUsd: 0, planId: null, planNombre: null, planRazon: null },
-      ],
-    },
-    onboardingResumen: {
-      ok: true,
-      data: [
-        { organizationId: ORG_A, hechos: 6, total: 6, noMedibles: 0 },
-        { organizationId: ORG_B, hechos: 1, total: 4, noMedibles: 1 },
-        { organizationId: ORG_C, hechos: 0, total: 6, noMedibles: 0 },
       ],
     },
   });
@@ -120,7 +106,7 @@ describe("seguridad", () => {
 });
 
 describe("GET /superadmin/organizaciones/resumen", () => {
-  it("compone la tabla: operaciones, costo de IA en USD, plan y onboarding x/y; la lista de organizaciones sale de la funcion que ya existe", async () => {
+  it("compone la tabla: operaciones, costo de IA en USD, y plan; la lista de organizaciones sale de la funcion que ya existe", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(T);
     const t = await setup();
@@ -134,19 +120,17 @@ describe("GET /superadmin/organizaciones/resumen", () => {
     expect(a.operaciones30d).toEqual({ valor: 12, razon: null });
     expect(a.costoIa30dUsd).toEqual({ valor: 3.5, razon: null });
     expect(a.plan.valor).toEqual({ id: "restaurantes-estandar", nombre: "Restaurantes" });
-    expect(a.onboarding.valor).toEqual({ hechos: 6, total: 6, noMedibles: 0 });
     expect(t.ficha!.llamadas.metricas).toEqual(["2026-09-30"]);
   });
 
-  it("lo que no se puede medir es null con su razon, nunca 0 (despachos sin operaciones; organizacion sin plan)", async () => {
+  it("lo que no se puede medir es null con su razon, nunca 0 (sin registro de operaciones; organizacion sin plan)", async () => {
     const t = await setup();
     sembrarResumen(t.ficha!);
     const sa = await t.superadmin();
     const b = (await (await get(t.app, "/superadmin/organizaciones/resumen", sa.token)).json()) as Json;
-    const despachos = b.organizaciones.find((o: Json) => o.id === ORG_B);
-    expect(despachos.operaciones30d.valor).toBeNull();
-    expect(despachos.operaciones30d.razon).toContain("Sin fuente");
-    expect(despachos.onboarding.valor).toEqual({ hechos: 1, total: 4, noMedibles: 1 });
+    const sinFuente = b.organizaciones.find((o: Json) => o.id === ORG_B);
+    expect(sinFuente.operaciones30d.valor).toBeNull();
+    expect(sinFuente.operaciones30d.razon).toContain("Sin fuente");
     const sinPlan = b.organizaciones.find((o: Json) => o.id === ORG_C);
     expect(sinPlan.plan).toEqual({ valor: null, razon: expect.stringContaining("plan") });
     expect(sinPlan.operaciones30d).toEqual({ valor: 0, razon: null });
@@ -166,8 +150,6 @@ describe("GET /superadmin/organizaciones/resumen", () => {
     for (const o of b.organizaciones) {
       expect(o.operaciones30d.valor).toBeNull();
       expect(o.costoIa30dUsd.valor).toBeNull();
-      expect(o.onboarding.valor).toBeNull();
-      expect(o.onboarding.razon).toContain("0052");
     }
   });
 
@@ -179,16 +161,6 @@ describe("GET /superadmin/organizaciones/resumen", () => {
     expect(((await res.json()) as Json).disponible).toBe(false);
   });
 
-  it("una fuente que falla (error SQL) deja ese campo en null sin tumbar la otra", async () => {
-    const t = await setup();
-    t.ficha!.seed({ metricas: { ok: false, razon: "error" }, onboardingResumen: { ok: true, data: [{ organizationId: ORG_A, hechos: 2, total: 6, noMedibles: 0 }] } });
-    const sa = await t.superadmin();
-    const b = (await (await get(t.app, "/superadmin/organizaciones/resumen", sa.token)).json()) as Json;
-    expect(b.disponible).toBe(true);
-    const a = b.organizaciones.find((o: Json) => o.id === ORG_A);
-    expect(a.operaciones30d.valor).toBeNull();
-    expect(a.onboarding.valor).toEqual({ hechos: 2, total: 6, noMedibles: 0 });
-  });
 });
 
 describe("GET /superadmin/organizaciones/margen", () => {
@@ -199,7 +171,7 @@ describe("GET /superadmin/organizaciones/margen", () => {
     const t = await setup({ costos });
     const sa = await t.superadmin();
     costos.seedOrganization(ORG_A, { vertical: "restaurantes", name: "Org A", slug: "org-a", sucursalesActivas: 3 });
-    costos.seedOrganization(ORG_C, { vertical: "hoteles", name: "Org C", slug: "org-c", sucursalesActivas: 2 });
+    costos.seedOrganization(ORG_C, { vertical: "restaurantes", name: "Org C", slug: "org-c", sucursalesActivas: 2 });
     await costos.setFxRate(sa.id, "2026-09-01", 20, "Banxico FIX");
     const sol = await costos.requestAssignment(sa.id, ORG_A, "restaurantes-estandar", "Plan inicial acordado con el cliente.");
     await costos.confirmAssignment(sa.id, sol.assignment!.id);
@@ -242,7 +214,7 @@ describe("GET /superadmin/organizaciones/margen", () => {
 });
 
 describe("GET /superadmin/organizaciones/:id/ficha", () => {
-  it("devuelve la ficha 360: uso, costo (con costo por evento), membresias, errores, facturacion y onboarding", async () => {
+  it("devuelve la ficha 360: uso, costo (con costo por evento), membresias, errores y facturacion", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(T);
     const t = await setup();
@@ -269,20 +241,9 @@ describe("GET /superadmin/organizaciones/:id/ficha", () => {
     expect(t.ficha!.llamadas.ficha).toEqual([{ organizationId: ORG_A, hoy: "2026-09-30" }]);
   });
 
-  it("un paso no medible sale 'no_se_pudo_medir' con su razon, DISTINTO de 'pendiente'", async () => {
-    const t = await setup();
-    t.ficha!.seed({ fichas: new Map([[ORG_B, fichaDe(ORG_B, "Org B", "despachos")]]) });
-    const sa = await t.superadmin();
-    const b = (await (await get(t.app, `/superadmin/organizaciones/${ORG_B}/ficha`, sa.token)).json()) as Json;
-    const noMedible = b.onboarding.find((p: Json) => p.paso === "primera_operacion");
-    expect(noMedible).toMatchObject({ estado: "no_se_pudo_medir", razon: "sin_fuente" });
-    expect(noMedible.razonTexto).toContain("Sin fuente");
-    expect(b.onboarding.find((p: Json) => p.paso === "plan_asignado").estado).toBe("pendiente");
-  });
-
   it("sin eventos de costo en 30 dias el costo por evento es null con razon (no 0 ni division por cero)", async () => {
     const t = await setup();
-    t.ficha!.seed({ fichas: new Map([[ORG_C, fichaDe(ORG_C, "Org C", "hoteles", { costo: { llm30dMicroUsd: 0, eventos30dMicroUsd: 0, eventos30dTotal: 0, razon: null } })]]) });
+    t.ficha!.seed({ fichas: new Map([[ORG_C, fichaDe(ORG_C, "Org C", "restaurantes", { costo: { llm30dMicroUsd: 0, eventos30dMicroUsd: 0, eventos30dTotal: 0, razon: null } })]]) });
     const sa = await t.superadmin();
     const b = (await (await get(t.app, `/superadmin/organizaciones/${ORG_C}/ficha`, sa.token)).json()) as Json;
     expect(b.costo.costoPorEventoUsd.valor).toBeNull();
@@ -318,75 +279,5 @@ describe("GET /superadmin/organizaciones/:id/ficha", () => {
     expect(texto).not.toMatch(/@/u);
     // Sin telefonos: se descuentan los uuid (cuyo ultimo grupo tiene 12 digitos) antes de buscar rachas largas de digitos.
     expect(texto.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/giu, "")).not.toMatch(/\+?\d{10,}/u);
-  });
-});
-
-describe("cron de mantenimiento: aviso 'organizacion lista' (nunca desde un GET)", () => {
-  const CRON = "/internal/superadmin/mantenimiento";
-  const cron = (app: ReturnType<typeof buildApp>, secreto: string) => app.request(CRON, { method: "POST", headers: { "x-atiende-internal-secret": secreto } });
-
-  it("el cron emite UNA notificacion de plataforma por organizacion marcada (clave = id, enlace a su ficha, sin PII); los GET de la pantalla no emiten nada", async () => {
-    const t = await setup();
-    t.ficha!.seed({ avisar: { ok: true, data: [ORG_A, ORG_C] }, fichas: new Map([[ORG_A, fichaDe(ORG_A, "Org A", "restaurantes")]]) });
-    sembrarResumen(t.ficha!);
-    const { deps, emisiones } = conEmisiones(t.deps);
-    const app = buildApp(deps);
-    const sa = await t.superadmin();
-    for (const ruta of ["/superadmin/organizaciones/resumen", `/superadmin/organizaciones/${ORG_A}/ficha`]) await get(app, ruta, sa.token);
-    expect(t.ficha!.llamadas.avisar).toBe(0);
-    expect(emisiones).toHaveLength(0);
-
-    const res = await cron(app, deps.env.internalSecret);
-    expect(res.status).toBe(200);
-    const b = (await res.json()) as Json;
-    expect(b.ok).toBe(true);
-    expect(b.organizacionesAvisadas).toBe(2);
-    expect(t.ficha!.llamadas.avisar).toBe(1);
-    expect(emisiones).toHaveLength(2);
-    expect(emisiones[0]).toMatchObject({
-      evento: "superadmin.organizacion.onboarding_listo",
-      organizationId: null,
-      categoria: "onboarding",
-      severidad: "info",
-      enlace: `/superadmin/organizaciones/${ORG_A}`,
-      dedupeKey: `superadmin.organizacion.onboarding_listo:${ORG_A}`,
-    });
-    expect(emisiones[1]?.dedupeKey).toBe(`superadmin.organizacion.onboarding_listo:${ORG_C}`);
-    expect(JSON.stringify(emisiones)).not.toContain("Org A");
-  });
-
-  it("sin organizaciones nuevas listas no emite nada", async () => {
-    const t = await setup();
-    t.ficha!.seed({ avisar: { ok: true, data: [] } });
-    const { deps, emisiones } = conEmisiones(t.deps);
-    const res = await cron(buildApp(deps), deps.env.internalSecret);
-    expect(((await res.json()) as Json).organizacionesAvisadas).toBe(0);
-    expect(emisiones).toHaveLength(0);
-  });
-
-  it("si la emision falla el cron lanza dentro de la transaccion (revierte el marcador) y responde 200 sin inventar avisos; el resto del cron sigue", async () => {
-    const t = await setup();
-    t.ficha!.seed({ avisar: { ok: true, data: [ORG_A] } });
-    const { deps } = conEmisiones(t.deps, {
-      alEmitir: () => {
-        throw Object.assign(new Error("statement timeout"), { code: "57014" });
-      },
-    });
-    const res = await cron(buildApp(deps), deps.env.internalSecret);
-    expect(res.status).toBe(200);
-    const b = (await res.json()) as Json;
-    expect(b.ok).toBe(true);
-    expect(b.organizacionesAvisadas).toBeNull();
-  });
-
-  it("base sin la 0052: el cron sigue 200 ok y no inventa avisos", async () => {
-    const t = await setup(); // avisar = no_migrado
-    const { deps, emisiones } = conEmisiones(t.deps);
-    const res = await cron(buildApp(deps), deps.env.internalSecret);
-    expect(res.status).toBe(200);
-    const b = (await res.json()) as Json;
-    expect(b.ok).toBe(true);
-    expect(b.organizacionesAvisadas).toBeNull();
-    expect(emisiones).toHaveLength(0);
   });
 });

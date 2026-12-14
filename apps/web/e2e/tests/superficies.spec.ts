@@ -1,4 +1,4 @@
-// UNI-3b (superficies de Likida): en 5 pantallas representativas con tablas, ninguna tabla se sale del
+// UNI-3b (superficies de Likida): en pantallas representativas con tablas, ninguna tabla se sale del
 // viewport (min-w-0) y las tablas anchas hacen scroll DENTRO de su contenedor, no de la pagina.
 // Ademas mide la receta (radio de tarjeta, tipografia y relleno de tabla) con getComputedStyle, tolerancia 1 px,
 // y adjunta una captura por pantalla (claro/oscuro/movil segun el proyecto) para la comparacion contra Likida.
@@ -6,7 +6,6 @@ import { afirmarSinScrollHorizontal } from "../helpers/ds.ts";
 import { expect, test } from "../helpers/fixtures.ts";
 import type { ObjetivoLogin } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
-import { citas } from "../mock-api/fixtures/citas.ts";
 import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 
 interface Pantalla {
@@ -19,11 +18,9 @@ interface Pantalla {
 
 // Solo pantallas con tabla Y fixture en la API simulada (si no, la pagina muestra un estado de error sin tabla).
 const PANTALLAS: readonly Pantalla[] = [
-  { nombre: "citas-clientes", objetivo: "citas", ruta: `/citas/${citas.orgSlug}/clientes` },
   { nombre: "restaurantes-productos", objetivo: "restaurantes", ruta: `/restaurantes/${restaurantes.orgSlug}/productos`, lista: "catálogo de productos de esta sucursal" },
   { nombre: "restaurantes-historial", objetivo: "restaurantes", ruta: `/restaurantes/${restaurantes.orgSlug}/historial`, lista: "Historial de órdenes de esta sucursal" },
-  { nombre: "superadmin-cerebro", objetivo: "superadmin", ruta: "/superadmin/cerebro" },
-  { nombre: "superadmin-cerebro-taxonomia", objetivo: "superadmin", ruta: "/superadmin/cerebro/taxonomia" },
+  { nombre: "superadmin-resumen", objetivo: "superadmin", ruta: "/superadmin" },
   { nombre: "superadmin-organizaciones", objetivo: "superadmin", ruta: "/superadmin/organizaciones" },
 ];
 
@@ -78,9 +75,10 @@ test.describe("superficies de Likida @ds @oscuro", () => {
   // Receta ds3 (el diseno por omision). La cabecera ya no es la mono de 10 px en MAYUSCULAS de Likida: desde #754 (paridad Rovaq,
   // packages/ui/src/ds3/contenido.css §5 «Tablas») es Hanken 13/600 sin mayusculas, con relleno de 12 x 10. Las celdas no cambiaron.
   test("receta medida: tarjeta de radio 12 con hairline, cabecera de 13 px/600 sin mayusculas (12 x 10) y celdas de 12 x 8 px (tolerancia 1 px)", async ({ page, iniciarSesion, vigilante }) => {
-    await iniciarSesion("citas", "owner");
-    await page.goto(`/citas/${citas.orgSlug}/clientes`);
-    await afirmarPantallaSana(page, "citas clientes");
+    // La tabla de cuentas del Resumen del superadmin es una <table> en todos los anchos (con scroll interno en movil).
+    await iniciarSesion("superadmin");
+    await page.goto("/superadmin");
+    await afirmarPantallaSana(page, "resumen de superadmin");
     await expect(page.locator("html")).toHaveAttribute("data-diseno", "ds3");
     const tabla = page.locator("main table").first();
     await expect(tabla).toBeVisible();

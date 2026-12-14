@@ -6,6 +6,7 @@ import type { superadminOrganizaciones } from "../organizaciones.ts";
 import type { superadminGestion } from "../gestion.ts";
 import type { superadminFicha } from "../ficha.ts";
 import type { superadminEquipo } from "../equipo.ts";
+import type { superadminPaginas } from "../paginas.ts";
 
 export interface ModulosSuperadminBase {
   readonly superadminComun: typeof superadminComun;
@@ -15,4 +16,5 @@ export interface ModulosSuperadminBase {
   readonly superadminGestion: typeof superadminGestion;
   readonly superadminFicha: typeof superadminFicha;
   readonly superadminEquipo: typeof superadminEquipo;
+  readonly superadminPaginas: typeof superadminPaginas;
 }

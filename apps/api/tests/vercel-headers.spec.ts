@@ -60,6 +60,10 @@ describe("vercel.json headers", () => {
     expect(directiva("font-src")).toContain("https://fonts.gstatic.com");
     expect(directiva("connect-src")).toContain("https://*.supabase.co");
     expect(directiva("connect-src")).toContain("wss://*.supabase.co");
+    // Mapas (rediseño 14-dic): estilos y teselas de OpenFreeMap y satelite de EOX (CC-BY); el worker de maplibre se sirve del mismo origen.
+    expect(directiva("connect-src")).toContain("https://tiles.openfreemap.org");
+    expect(directiva("connect-src")).toContain("https://tiles.maps.eox.at");
+    expect(directiva("worker-src")).toBe("worker-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
   });

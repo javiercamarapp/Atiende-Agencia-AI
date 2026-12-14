@@ -116,8 +116,6 @@ export function redactarPlantillaDeterminista(a: DiarioAgregados): string {
       : `Mensajería: ${a.mensajeria.reduce((s, c) => s + c.fallidosHoy, 0)} fallido(s) y ${a.mensajeria.reduce((s, c) => s + c.muertosHoy, 0)} muerto(s) hoy entre las ${a.mensajeria.length} colas.`,
   );
 
-  lineas.push(a.breakGlassAbiertos === null ? "Break-glass: no se pudo leer." : `Break-glass: ${a.breakGlassAbiertos} acceso(s) de emergencia abierto(s) hoy.`);
-
   return lineas.join("\n");
 }
 

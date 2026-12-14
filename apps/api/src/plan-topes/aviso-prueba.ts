@@ -19,22 +19,12 @@ import type { AppDeps } from "../deps.ts";
 
 /** Ids del catalogo, literales (el catalogo y su prueba verifican que este archivo los emite). */
 const EVENTO_PRUEBA: Readonly<Record<string, string>> = {
-  hoteles: "hoteles.plan.prueba_por_vencer",
   restaurantes: "restaurantes.plan.prueba_por_vencer",
-  rentas: "rentas.plan.prueba_por_vencer",
-  licitaciones: "licitaciones.plan.prueba_por_vencer",
-  citas: "citas.plan.prueba_por_vencer",
-  despachos: "despachos.plan.prueba_por_vencer",
 };
 
 /** Aviso "su prueba termino, elija un plan" (dias 0). */
 const EVENTO_PRUEBA_TERMINADA: Readonly<Record<string, string>> = {
-  hoteles: "hoteles.plan.prueba_terminada",
   restaurantes: "restaurantes.plan.prueba_terminada",
-  rentas: "rentas.plan.prueba_terminada",
-  licitaciones: "licitaciones.plan.prueba_terminada",
-  citas: "citas.plan.prueba_terminada",
-  despachos: "despachos.plan.prueba_terminada",
 };
 
 /** Alerta de plataforma: la prueba de una organizacion termino (sigue operando; superadmin decide el seguimiento). */

@@ -129,11 +129,12 @@ describe("E.11 LLM caído, lento o con basura", () => {
     expect((await f.repo.listOrders(f.organizationId, { propertyIds: null, limit: 10 })).orders).toHaveLength(0);
   });
 
-  it("un modelo que se pasa de largo con tool calls infinitos agota el tope (4) y no itera sin fin", async () => {
+  // El fixture es de perfil generico: su tope paso de 4 a 6 vueltas con el agente del grupo de tres marcas (14-dic, llm-turn-handler.ts); PM conserva 8.
+  it("un modelo que se pasa de largo con tool calls infinitos agota el tope (6 del perfil generico) y no itera sin fin", async () => {
     const f = buildRestaurantFixture();
     const { handler, requests } = scriptedHandler(f.repo, [{ calls: [{ name: "buscar_producto", args: { query: "coca", branch_slug: "fco-montejo" } }] }]);
     const r = await turn(f, handler);
-    expect(requests.length).toBe(4);
+    expect(requests.length).toBe(6);
     expect(r.reply).toMatch(/se me complicó/i);
   });
 });

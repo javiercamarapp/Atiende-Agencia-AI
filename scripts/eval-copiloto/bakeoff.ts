@@ -6,7 +6,7 @@ import type { ArchivoCongelado, CategoriaCaso, DataChatCompletionAlias, TareaBak
 import { VERTICALES_EVAL, type VerticalEval } from "./mundos.ts";
 
 /** Cuantas tareas por vertical (6 verticales = 40) y de que categorias de caso salen, en orden de preferencia. */
-export const TAREAS_POR_VERTICAL: Readonly<Record<VerticalEval, number>> = { restaurantes: 7, hoteles: 7, rentas: 7, despachos: 7, licitaciones: 6, citas: 6 };
+export const TAREAS_POR_VERTICAL: Readonly<Record<VerticalEval, number>> = { restaurantes: 7 };
 const PREFERENCIA: readonly CategoriaCaso[] = ["multi", "multi", "multi", "directa", "directa", "periodo", "redaccion", "directa"];
 
 export function seleccionarTareas(congelados: ReadonlyMap<VerticalEval, ArchivoCongelado>): TareaBakeoff[] {

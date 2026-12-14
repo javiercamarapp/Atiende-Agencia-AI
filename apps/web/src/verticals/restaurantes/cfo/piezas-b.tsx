@@ -34,10 +34,14 @@ export function BotonPedidos({ etiqueta, onClick, ariaLabel }: { readonly etique
   );
 }
 
-/** Intensidad (0..8) de una celda de tabla con relleno de un solo tono: clases fijas de Tailwind (sin `style` inline). */
-const RELLENO = ["bg-primary/5", "bg-primary/10", "bg-primary/20", "bg-primary/30", "bg-primary/40", "bg-primary/50", "bg-primary/60", "bg-primary/70", "bg-primary/80"] as const;
+/**
+ * Intensidad (0..8) de una celda de tabla con relleno de un solo tono: clases fijas de Tailwind (sin `style` inline).
+ * Contraste AA (4.5:1) en ambos tramos: texto oscuro hasta /60 (>= 5.6:1) y texto blanco en /90 y sólido (>= 5.4:1). Los tonos
+ * medios /70-/80 no pasan con ninguno de los dos colores (blanco 2.9-4.4, oscuro 3.7-4.6), por eso la escala salta de /60 a /90.
+ */
+const RELLENO = ["bg-primary/5", "bg-primary/10", "bg-primary/20", "bg-primary/30", "bg-primary/40", "bg-primary/50", "bg-primary/60", "bg-primary/90", "bg-primary"] as const;
 export function rellenoCelda(valor: number | null, max: number): { readonly clase: string; readonly fuerte: boolean } {
   if (valor === null || !Number.isFinite(valor) || max <= 0) return { clase: "", fuerte: false };
   const paso = Math.min(RELLENO.length - 1, Math.max(0, Math.round((valor / max) * (RELLENO.length - 1))));
-  return { clase: RELLENO[paso]!, fuerte: paso >= 6 };
+  return { clase: RELLENO[paso]!, fuerte: paso >= 7 };
 }

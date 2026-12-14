@@ -1,5 +1,5 @@
 // Valoraciones «Útil / No fue útil» del Copiloto (migracion 0079): (1) validacion del cuerpo y suma de conteos; (2) rutas por HTTP real
-// (app.request) sobre la ruta compartida de hoteles con un repositorio EN MEMORIA que aplica el mismo alcance que la RLS (autor +
+// (app.request) sobre la ruta de chat de restaurantes con un repositorio EN MEMORIA que aplica el mismo alcance que la RLS (autor +
 // organizacion + vertical): la organizacion y la vertical salen de la sesion, nunca del cuerpo; (3) el repositorio Postgres contra una
 // sesion que reproduce la transaccion abortada de Postgres (base sin migrar y rechazo de RLS con SAVEPOINT); (4) el agrupado del back office.
 // El aislamiento real (RLS, GRANT, cross-tenant, anon) lo prueba scripts/verify-copiloto-valoraciones/ contra Postgres real.
@@ -20,7 +20,7 @@ import {
 } from "../src/data-chat/valoraciones.ts";
 import { agruparPorOrganizacion } from "../src/routes/superadmin-copiloto-valoraciones.ts";
 import { AbortAwareFakeSession, type FakeSessionHandler } from "../../../packages/domain-restaurantes/tests/support/aborting-fake-session.ts";
-import { buildHotelesTestContext } from "./hoteles-fixtures.ts";
+import { buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
 
 const pgError = (code: string, message = code): Error & { code: string } => Object.assign(new Error(message), { code });
 
@@ -79,19 +79,19 @@ class MemoriaValoraciones implements ValoracionesRepository {
 }
 
 async function harness() {
-  const ctx = await buildHotelesTestContext(buildApp);
+  const ctx = await buildRestaurantesKpiTestContext(buildApp);
   const conv = randomUUID();
-  const convGm = randomUUID();
+  const convAdmin = randomUUID();
   const ownerId = ctx.staff.owner.id;
-  const gmId = ctx.staff.gm.id;
+  const adminId = ctx.staff.admin.id;
   const mensajes: Mensaje[] = [
-    { scope: { organizationId: ctx.organizationId, userId: ownerId, vertical: "hoteles" }, conversationId: conv, seq: 2 },
-    { scope: { organizationId: ctx.organizationId, userId: gmId, vertical: "hoteles" }, conversationId: convGm, seq: 2 },
+    { scope: { organizationId: ctx.organizationId, userId: ownerId, vertical: "restaurantes" }, conversationId: conv, seq: 2 },
+    { scope: { organizationId: ctx.organizationId, userId: adminId, vertical: "restaurantes" }, conversationId: convAdmin, seq: 2 },
   ];
   const repo = new MemoriaValoraciones(mensajes, new Set([ctx.organizationId]));
   const dataChat: DataChatDeps = {
     restaurantesReader: () => {
-      throw new Error("no se usa en hoteles");
+      throw new Error("la valoracion no consulta datos");
     },
     audit: () => ({ record: async () => undefined }),
     rateLimiter: { allow: async () => true },
@@ -99,12 +99,12 @@ async function harness() {
     valoraciones: () => repo,
   };
   const app = buildApp({ ...ctx.deps, dataChat });
-  const url = (id: string, seq: number | string = 2) => `/hoteles/${ctx.propertyId}/chat-datos/conversaciones/${id}/mensajes/${seq}/valoracion`;
+  const url = (id: string, seq: number | string = 2) => `/v1/restaurantes/${ctx.propertyIdA}/admin/chat-datos/conversaciones/${id}/mensajes/${seq}/valoracion`;
   const put = (token: string, body: unknown): RequestInit => ({ method: "PUT", headers: { authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(body) });
-  return { ctx, app, repo, conv, convGm, url, put, ownerToken: ctx.staff.owner.token, gmToken: ctx.staff.gm.token };
+  return { ctx, app, repo, conv, convAdmin, url, put, ownerToken: ctx.staff.owner.token, adminToken: ctx.staff.admin.token };
 }
 
-describe("rutas de valoracion (hoteles)", () => {
+describe("rutas de valoracion (restaurantes)", () => {
   it("el autor valora su respuesta y puede cambiarla; la organizacion y la vertical salen de la sesion", async () => {
     const h = await harness();
     const r1 = await h.app.request(h.url(h.conv), h.put(h.ownerToken, { util: true }));
@@ -115,12 +115,12 @@ describe("rutas de valoracion (hoteles)", () => {
     expect(h.repo.guardadas.size).toBe(1);
     const g = [...h.repo.guardadas.values()][0]!;
     expect(g.v).toEqual({ util: false, motivo: "incompleta" });
-    expect(g.scope).toEqual({ organizationId: h.ctx.organizationId, userId: h.ctx.staff.owner.id, vertical: "hoteles" });
+    expect(g.scope).toEqual({ organizationId: h.ctx.organizationId, userId: h.ctx.staff.owner.id, vertical: "restaurantes" });
   });
 
   it("la respuesta de OTRA persona (aunque sea su staff), un id mal formado o un seq fuera de rango responden 404", async () => {
     const h = await harness();
-    expect((await h.app.request(h.url(h.convGm), h.put(h.ownerToken, { util: true }))).status).toBe(404);
+    expect((await h.app.request(h.url(h.convAdmin), h.put(h.ownerToken, { util: true }))).status).toBe(404);
     expect((await h.app.request(h.url("no-es-uuid"), h.put(h.ownerToken, { util: true }))).status).toBe(404);
     expect((await h.app.request(h.url(h.conv, 0), h.put(h.ownerToken, { util: true }))).status).toBe(404);
     expect((await h.app.request(h.url(h.conv, "2;x"), h.put(h.ownerToken, { util: true }))).status).toBe(404);
@@ -140,22 +140,21 @@ describe("rutas de valoracion (hoteles)", () => {
   it("el resumen de la organizacion: conteos para el owner, 403 para quien la funcion rechaza", async () => {
     const h = await harness();
     await h.app.request(h.url(h.conv), h.put(h.ownerToken, { util: false, motivo: "dato_incorrecto" }));
-    await h.app.request(h.url(h.convGm), h.put(h.gmToken, { util: true }));
-    const r = await h.app.request(`/hoteles/${h.ctx.propertyId}/chat-datos/valoraciones/resumen?dias=7`, { headers: { authorization: `Bearer ${h.ownerToken}` } });
+    await h.app.request(h.url(h.convAdmin), h.put(h.adminToken, { util: true }));
+    const r = await h.app.request(`/v1/restaurantes/${h.ctx.propertyIdA}/admin/chat-datos/valoraciones/resumen?dias=7`, { headers: { authorization: `Bearer ${h.ownerToken}` } });
     expect(r.status).toBe(200);
     expect(await r.json()).toEqual({ disponible: true, dias: 7, utiles: 1, noUtiles: 1, motivos: { dato_incorrecto: 1, incompleta: 0, no_entendio: 0, otro: 0, sin_motivo: 0 } });
     (h.repo.admins as Set<string>).clear();
-    expect((await h.app.request(`/hoteles/${h.ctx.propertyId}/chat-datos/valoraciones/resumen`, { headers: { authorization: `Bearer ${h.gmToken}` } })).status).toBe(403);
+    expect((await h.app.request(`/v1/restaurantes/${h.ctx.propertyIdA}/admin/chat-datos/valoraciones/resumen`, { headers: { authorization: `Bearer ${h.adminToken}` } })).status).toBe(403);
   });
 
-  it("las 6 verticales exponen la valoracion y el resumen bajo la misma base que su chat de datos", async () => {
+  it("restaurantes expone la valoracion y el resumen bajo la misma base que su chat de datos", async () => {
     const h = await harness();
     const put = new Set(h.app.routes.filter((r) => r.method === "PUT").map((r) => r.path));
     const get = new Set(h.app.routes.filter((r) => r.method === "GET").map((r) => r.path));
-    for (const base of ["/v1/restaurantes/:propertyId/admin/chat-datos", "/hoteles/:propertyId/chat-datos", "/rentas/:propertyId/chat-datos", "/despachos/:propertyId/chat-datos", "/licitaciones/:propertyId/chat-datos", "/citas/:propertyId/chat-datos"]) {
-      expect(put.has(`${base}/conversaciones/:conversationId/mensajes/:seq/valoracion`), `valoracion ${base}`).toBe(true);
-      expect(get.has(`${base}/valoraciones/resumen`), `resumen ${base}`).toBe(true);
-    }
+    const base = "/v1/restaurantes/:propertyId/admin/chat-datos";
+    expect(put.has(`${base}/conversaciones/:conversationId/mensajes/:seq/valoracion`)).toBe(true);
+    expect(get.has(`${base}/valoraciones/resumen`)).toBe(true);
     expect(get.has("/superadmin/copiloto/valoraciones")).toBe(true);
   });
 });
@@ -196,7 +195,7 @@ describe("repositorio Postgres con la transaccion real de Postgres (SAVEPOINT)",
 describe("back office: agrupado por vertical y organizacion", () => {
   it("una fila por organizacion, primero las que tienen mas «No fue útil»; plataforma sin organizacion", () => {
     const filas = agruparPorOrganizacion([
-      { vertical: "hoteles", organization_id: "a", organization_name: "Hotel A", util: true, motivo: null, total: "3" },
+      { vertical: "restaurantes", organization_id: "a", organization_name: "Otro Restaurante", util: true, motivo: null, total: "3" },
       { vertical: "restaurantes", organization_id: "b", organization_name: "PM", util: false, motivo: "dato_incorrecto", total: "2" },
       { vertical: "restaurantes", organization_id: "b", organization_name: "PM", util: true, motivo: null, total: "4" },
       { vertical: "plataforma", organization_id: null, organization_name: null, util: false, motivo: null, total: "1" },
@@ -204,7 +203,7 @@ describe("back office: agrupado por vertical y organizacion", () => {
     expect(filas.map((f) => [f.vertical, f.organizacion, f.utiles, f.noUtiles])).toEqual([
       ["restaurantes", "PM", 4, 2],
       ["plataforma", null, 0, 1],
-      ["hoteles", "Hotel A", 3, 0],
+      ["restaurantes", "Otro Restaurante", 3, 0],
     ]);
   });
 });

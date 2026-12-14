@@ -10,6 +10,9 @@ const href = (sub: string): string => `${BASE}${sub}`;
 test.describe("restaurantes: recorrido por rol @recorrido", () => {
   for (const rol of ["owner", "admin"] as const) {
     test(`${rol}: el menu lista todos los destinos y cada uno pinta sano`, async ({ page, iniciarSesion, vigilante }) => {
+      // Con la barra superior cada destino se alcanza abriendo el menu de su grupo (hasta seis popovers por clic real); con todos los
+      // destinos de gestion el recorrido rebasa el tope por defecto.
+      test.slow();
       await iniciarSesion("restaurantes", rol);
       const secciones = await seccionesDelPanel(page);
       expect(secciones.map((s) => s.href).sort()).toEqual(DESTINOS.map((d) => href(d.sub)).sort());

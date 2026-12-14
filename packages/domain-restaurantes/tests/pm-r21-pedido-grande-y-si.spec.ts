@@ -5,6 +5,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { INSTRUCCION_PEDIDO_GRANDE_SOLO_SERVIDOR, solicitudEsPedidoGrande, toolDefinitionsForChannel } from "../src/agent-tools/registry.ts";
 import { ACUSE_HANDOFF_REPETIDO } from "../src/whatsapp/inbound.ts";
 import { MARTES_14H, nuevoViaje, pedidosDe, type Viaje } from "./qa-viaje/arnes-viaje.ts";
+import { activarEsperaPedidoGrande } from "./support/pedido-grande-con-espera.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
+
+// Prueba de la espera por pedido grande CONFIGURADA (decisión de Omar, 9-nov: sin espera por omisión).
+activarEsperaPedidoGrande();
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -32,7 +37,7 @@ describe("T7-061: pedido_grande solo lo fija el servidor", () => {
       { tools: [{ name: "escalar_a_humano", args: { motivo: "pedido_grande", resumen: "Solicitud de 1/4 kg de pechuga" } }] },
       { texto: "Permítame repetirle su pedido. ¿Es correcto?" },
     ]);
-    await v.escribe("quiero medio kilo de pastor para recoger");
+    await v.escribe("quiero medio kilo de pastor para recoger, pago en efectivo");
     expect(motivos(v)).not.toContain("escalada:pedido_grande");
     expect(v.conversaciones.handoffs).toHaveLength(0);
     // La herramienta le dijo al modelo por que (error de regla) y le indico el camino.
@@ -57,7 +62,7 @@ describe("T7-061: el «sí» al resumen con una toma pendiente crea el pedido (s
   async function cotizadoConTomaPendiente(motivo = "modificacion_platillo"): Promise<Viaje> {
     const v = await nuevoViaje();
     v.guion([{ tools: [cotizar(v)] }, { tools: [{ name: "escalar_a_humano", args: { motivo, resumen: "Nota de acceso: tocar timbre" } }] }, { texto: "Permítame repetirle su pedido:\n- 1 Pastor — 500 g\nTotal a pagar: $450.00 en efectivo, para recoger.\n¿Es correcto?" }]);
-    await v.escribe("quiero medio kilo de pastor para recoger");
+    await v.escribe("quiero medio kilo de pastor para recoger, pago en efectivo");
     expect(v.conversaciones.handoffs[0]?.estado).toBe("pendiente");
     return v;
   }

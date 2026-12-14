@@ -43,7 +43,7 @@ import type { AppDeps } from "../deps.ts";
 
 const CALLBACK_PATH = "/auth/google/callback";
 
-const VERTICALS = ["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"] as const;
+const VERTICALS = ["restaurantes"] as const;
 type Vertical = (typeof VERTICALS)[number];
 function isVertical(v: unknown): v is Vertical {
   return typeof v === "string" && (VERTICALS as readonly string[]).includes(v);
@@ -112,17 +112,16 @@ export function authGoogleRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   // Vincular Google a la cuenta YA autenticada (Seguridad de la cuenta). Con sesion: el `state` firmado
   // lleva la cuenta (`staffId`) y el slug de la organizacion (validado contra SUS membresias); el callback
   // no confia en nada que venga del navegador salvo `code`/`state`. Devuelve la URL (JSON) en vez de un 302
-  // porque el cliente llama con `Authorization: Bearer` por fetch. Cualquiera de las 6 verticales (`vertical` en el cuerpo; licitaciones si se omite).
+  // porque el cliente llama con `Authorization: Bearer` por fetch. `vertical` en el cuerpo (restaurantes si se omite).
   app.use("/auth/google/vincular/iniciar", authMiddleware(deps.env));
   app.post("/auth/google/vincular/iniciar", async (c) => {
     const google = deps.env.googleOAuth;
     if (!google) throw noConfigurado();
     const body = await readJsonCapped<{ orgSlug?: unknown; vertical?: unknown }>(c.req.raw, 1024);
     if (typeof body.orgSlug !== "string" || !SLUG_RE.test(body.orgSlug)) throw Errors.validation("orgSlug inválido o ausente.");
-    // PL-21: las 6 verticales vinculan desde su "Seguridad de la cuenta". Sin `vertical` se conserva el valor
-    // anterior (licitaciones), para que un cliente web viejo siga funcionando.
+    // Se vincula desde "Seguridad de la cuenta" de restaurantes; sin `vertical` se asume restaurantes.
     if (body.vertical !== undefined && !isVertical(body.vertical)) throw Errors.validation("vertical inválida.");
-    const vertical: Vertical = body.vertical ?? "licitaciones";
+    const vertical: Vertical = body.vertical ?? "restaurantes";
     const userId = c.get("userId");
     const allowed = await rateLimit(`auth:google-vincular:${requestActor(c.req.raw, userId)}`, VINCULAR_RATE_LIMIT.max, VINCULAR_RATE_LIMIT.windowMs, { category: "auth:token-issue" });
     if (!allowed) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
@@ -173,7 +172,7 @@ export function authGoogleRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
 
     const { vertical } = oauthState;
     // El `state` va firmado por el servidor, pero el retorno de "vincular" solo arma rutas de la lista cerrada.
-    const verticalVinculo: Vertical = isVertical(vertical) ? vertical : "licitaciones";
+    const verticalVinculo: Vertical = isVertical(vertical) ? vertical : "restaurantes";
 
     try {
       const { idToken } = await exchangeAuthorizationCode({

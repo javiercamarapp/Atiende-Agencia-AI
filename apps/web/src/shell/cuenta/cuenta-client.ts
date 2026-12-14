@@ -1,13 +1,10 @@
-// Cliente web de la cuenta de staff, COMPARTIDO por las 6 verticales (PL-21; antes vivia solo en
-// verticals/licitaciones/lib/cuenta-client.ts): estado de la cuenta, verificacion de correo, cambio y
-// restablecimiento de contrasena, sesiones activas y vinculos de Google. Rutas del servidor:
-// apps/api/src/routes/auth-cuenta.ts, auth-account.ts y auth-google.ts (el JWT propio es el unico mecanismo
-// de sesion y las 6 verticales lo comparten).
+// Cliente web de la cuenta de staff: estado de la cuenta, verificacion de correo, cambio y restablecimiento de
+// contrasena, sesiones activas y vinculos de Google. Rutas del servidor: apps/api/src/routes/auth-cuenta.ts,
+// auth-account.ts y auth-google.ts (el JWT propio es el unico mecanismo de sesion).
 //
-// Lo unico que cambia por vertical es DONDE vive la sesion persistida (`atiende.<vertical>.session`, la misma
-// llave que ya usa el auth-client de cada vertical): de ahi salen el refresh ante un 401 y el reemplazo de la
-// sesion cuando el servidor emite una nueva (cambio de contrasena / "cerrar las demas"). Por eso las llamadas
-// autenticadas se obtienen de `clienteCuenta(vertical)`.
+// La sesion persistida vive en `atiende.<vertical>.session` (la misma llave que usa lib/auth-client.ts): de ahi
+// salen el refresh ante un 401 y el reemplazo de la sesion cuando el servidor emite una nueva (cambio de
+// contrasena / "cerrar las demas"). Por eso las llamadas autenticadas se obtienen de `clienteCuenta(vertical)`.
 //
 // COMPATIBILIDAD con la base sin migrar: `fetchCuentaEstado`/`fetchSesiones` NUNCA lanzan por un backend sin la
 // migracion 0033 ni por un fallo de red (devuelven "no disponible"): la pantalla sigue mostrando lo que SI
@@ -17,7 +14,7 @@ import { apiBaseUrlFromRequestUrl, defaultBrowserStorage, readErrorMessage, read
 import type { AuthedFetchContext } from "../../lib/authed-fetch.ts";
 import type { LoginSession } from "../../lib/auth-client.ts";
 
-export const VERTICALES_CUENTA = ["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"] as const;
+export const VERTICALES_CUENTA = ["restaurantes"] as const;
 export type VerticalCuenta = (typeof VERTICALES_CUENTA)[number];
 
 export function esVerticalCuenta(valor: string): valor is VerticalCuenta {
@@ -112,20 +109,6 @@ export async function solicitarRestablecerContrasena(fetchImpl: typeof fetch, ap
     body: JSON.stringify({ email: email.trim(), vertical }),
   });
   if (!res.ok) throw new CuentaError(await readWriteErrorMessage(res, "No se pudo solicitar el enlace. Intenta de nuevo en unos minutos."));
-}
-
-/**
- * Reenvio PUBLICO (sin sesion) del correo de verificacion: POST /auth/email-verification/reenviar. El servidor responde el mismo 200
- * exista o no la cuenta (anti-enumeracion), asi que aqui no hay nada que distinguir en el exito. 429 -> DemasiadosIntentosError.
- */
-export async function reenviarVerificacionCorreoPublico(fetchImpl: typeof fetch, apiBaseUrl: string, email: string, vertical: VerticalCuenta): Promise<void> {
-  const res = await fetchImpl(`${apiBaseUrl}/auth/email-verification/reenviar`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ email: email.trim(), vertical }),
-  });
-  if (res.status === 429) throw new DemasiadosIntentosError(await readWriteErrorMessage(res, "Demasiados intentos. Intenta de nuevo en unos minutos."));
-  if (!res.ok) throw new CuentaError(await readWriteErrorMessage(res, "No se pudo reenviar el correo. Intenta de nuevo en unos minutos."));
 }
 
 export async function confirmarRestablecerContrasena(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, newPassword: string): Promise<void> {

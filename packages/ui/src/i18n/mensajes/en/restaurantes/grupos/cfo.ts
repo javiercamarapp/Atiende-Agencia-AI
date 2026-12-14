@@ -12,6 +12,7 @@ import { restaurantesCfoOperacionEn } from "../cfoOperacion.ts";
 import { restaurantesCfoAjustesEn } from "../cfoAjustes.ts";
 import { restaurantesCfoAnalisisEn } from "../cfoAnalisis.ts";
 import { restaurantesCfoSrEn } from "../cfoSr.ts";
+import { restaurantesCobrosEn } from "../cobros.ts";
 
 export const EN_RESTAURANTES_CFO = {
   restaurantesCfo: restaurantesCfoEn,
@@ -27,4 +28,5 @@ export const EN_RESTAURANTES_CFO = {
   restaurantesCfoAjustes: restaurantesCfoAjustesEn,
   restaurantesCfoAnalisis: restaurantesCfoAnalisisEn,
   restaurantesCfoSr: restaurantesCfoSrEn,
+  restaurantesCobros: restaurantesCobrosEn,
 } as const;

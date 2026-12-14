@@ -36,7 +36,6 @@ runs:
           node_modules
           apps/*/node_modules
           packages/*/node_modules
-          packages/mcp-servers/*/node_modules
         key: ${{ steps.llave.outputs.key }}
 
     - name: npm ci (sin cache de node_modules)
@@ -55,5 +54,4 @@ runs:
           node_modules
           apps/*/node_modules
           packages/*/node_modules
-          packages/mcp-servers/*/node_modules
         key: ${{ steps.llave.outputs.key }}

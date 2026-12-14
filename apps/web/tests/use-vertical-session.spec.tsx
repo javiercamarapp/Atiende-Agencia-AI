@@ -95,8 +95,15 @@ describe("useVerticalSession", () => {
     expect(s.hasRole(["owner"])).toBe(false);
   });
 
-  it("una organizacion que no esta en la sesion cae a rol 'staff' y orgId vacio", async () => {
+  it("una organizacion que no esta en la sesion: fase sin-acceso y no se pide nada de ella (separacion de cuentas)", async () => {
     storage.setItem(SESSION_KEY, JSON.stringify(SESSION));
+    await montar("desconocida");
+    expect(ultimo!.fase).toBe("sin-acceso");
+    expect(fetchBranches).not.toHaveBeenCalled();
+  });
+
+  it("sesion vieja sin lista de organizaciones: la decide el servidor, cae a rol 'staff' y orgId vacio", async () => {
+    storage.setItem(SESSION_KEY, JSON.stringify({ ...SESSION, organizations: [] }));
     await montar("desconocida");
     const s = ultimo!;
     if (s.fase !== "listo") throw new Error("fase " + s.fase);

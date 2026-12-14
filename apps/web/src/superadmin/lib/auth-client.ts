@@ -1,7 +1,7 @@
-// Sesión del back office de plataforma — mismo mecanismo que cada vertical
-// (`persistXSession`/`readPersistedXSession`, ver `verticals/hoteles/lib/
-// auth-client.ts`), llave de localStorage propia para no chocar con la sesión
-// de ninguna vertical abierta en el mismo navegador.
+// Sesión del back office de plataforma — mismo mecanismo que restaurantes
+// (`persistSession`/`readPersistedSession` de `lib/auth-client.ts`, que usa
+// `verticals/restaurantes/dashboard-client.ts`), llave de localStorage propia para
+// no chocar con la sesión del panel abierta en el mismo navegador.
 import type { LoginSession, SessionStorageLike } from "../../lib/auth-client.ts";
 
 export type { LoginSession, SessionStorageLike };

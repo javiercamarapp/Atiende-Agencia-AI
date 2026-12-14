@@ -38,7 +38,6 @@
 //      bootstrap.sql + post-migrations.sql + assertions.sql — incluye
 //      automáticamente cualquier verify-* nuevo que se agregue después)
 //   node scripts/verify-real-postgres-ci/run-gate.mjs scripts/verify-outbox-grants
-//   node scripts/verify-real-postgres-ci/run-gate.mjs scripts/verify-rentas-cron-rls
 //   node scripts/verify-real-postgres-ci/run-gate.mjs --shard 2/6 --report r.json
 //     (CI: corre solo la parte i de N del conjunto descubierto; ver "Shards")
 //   node scripts/verify-real-postgres-ci/run-gate.mjs --list-shards 6
@@ -159,8 +158,7 @@ function applyMigrations(dbName) {
 // --- parseo de assertions.sql ------------------------------------------------
 //
 // Convenciones YA presentes en el archivo (no inventadas por este script, ver
-// scripts/verify-outbox-grants/assertions.sql y scripts/verify-rentas-cron-rls/
-// assertions.sql):
+// scripts/verify-outbox-grants/assertions.sql):
 //   - Cada escenario vive en su propio bloque `begin; ... rollback;` en líneas
 //     propias (columna 0), sin anidar.
 //   - Un escenario que DEBE terminar en ERROR usa el alias de columna
@@ -204,8 +202,7 @@ function isolateTargetStatement(innerText, matchIndex) {
 // Esa lista es la fuente de verdad definitiva y anula al heurístico de alias
 // (que no detecta un escenario esperado-a-fallar cuando la consulta no usa
 // "select *"/una llamada sin alias posible, como los escenarios 4/14/16). Si
-// el archivo no trae una línea así (p. ej. verify-rentas-cron-rls/, que solo
-// describe el criterio en prosa), esta función no encuentra nada y el
+// el archivo no trae una línea así (solo describe el criterio en prosa), esta función no encuentra nada y el
 // heurístico de alias por bloque sigue siendo la única fuente.
 function parseExplicitErrorList(sql) {
   const re = /(\d+(?:\/\d+)+)\s+deben\s+terminar\s+en\s+ERROR/i;

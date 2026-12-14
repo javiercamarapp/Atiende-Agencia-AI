@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 const solicitud = (id: string, estadoPlazo: "vencida" | "en_plazo" | "cerrada", extra: Record<string, unknown> = {}) => ({
-  vertical: "hoteles",
+  vertical: "restaurantes",
   id,
   referencia: id.slice(0, 8).toUpperCase(),
   derecho: "acceso",
@@ -47,7 +47,7 @@ const RESUMEN_ORG = {
   arco: { total: 2, solicitudes: [solicitud("aaaaaaaa-1111-4111-8111-111111111111", "vencida"), solicitud("bbbbbbbb-2222-4222-8222-222222222222", "en_plazo")] },
   retencion: [
     { claseDato: "restaurantes_whatsapp_conversaciones", vertical: "restaurantes", descripcion: "Mensajes de WhatsApp.", ejecuta: "plataforma", defectoDias: 180, minimoDias: 30, maximoDias: 1095, diasEfectivos: 180, origen: "defecto" },
-    { claseDato: "hoteles_identidad_documento", vertical: "hoteles", descripcion: "Documento del huésped.", ejecuta: "vertical", defectoDias: 30, minimoDias: 0, maximoDias: 365, diasEfectivos: 30, origen: "defecto" },
+    { claseDato: "restaurantes_clase_del_vertical", vertical: "restaurantes", descripcion: "Clase que purga el propio vertical.", ejecuta: "vertical", defectoDias: 30, minimoDias: 0, maximoDias: 365, diasEfectivos: 30, origen: "defecto" },
   ],
   bloqueos: [{ id: "h1", claseDato: null, motivo: "Requerimiento de autoridad", colocadoEnMs: Date.UTC(2026, 8, 2), liberadoEnMs: null, notaLiberacion: null, activo: true }],
   purgas: [{ seq: 1, claseDato: "restaurantes_whatsapp_conversaciones", estado: "bloqueada", retencionDias: 180, corteEnMs: null, filasAfectadas: 0, filasAnonimizadas: 0, filasProtegidas: 0, motivoBloqueo: "retencion_legal_activa", ocurrioEnMs: Date.UTC(2026, 8, 3) }],
@@ -191,34 +191,13 @@ describe("PrivacidadOrganizacionPage", () => {
   });
 });
 
-describe("PrivacidadOrganizacionPage con rentas (Rn-07 / Rn-30)", () => {
-  it("muestra la solicitud ARCO de rentas y las dos clases de retencion de rentas con su etiqueta, sin datos del titular", async () => {
-    const rentas = {
-      ...RESUMEN_ORG,
-      arco: { total: 1, solicitudes: [solicitud("cccccccc-3333-4333-8333-333333333333", "vencida", { vertical: "rentas", canal: "correo" })] },
-      retencion: [
-        { claseDato: "rentas_huesped_pii", vertical: "rentas", descripcion: "Nombre y contacto del huesped.", ejecuta: "plataforma", defectoDias: 90, minimoDias: 30, maximoDias: 730, diasEfectivos: 90, origen: "defecto" },
-        { claseDato: "rentas_acceso_instrucciones", vertical: "rentas", descripcion: "Sobres cifrados de acceso.", ejecuta: "plataforma", defectoDias: 90, minimoDias: 30, maximoDias: 730, diasEfectivos: 90, origen: "defecto" },
-      ],
-    };
-    stubOrg(rentas);
-    rendered = renderComponent(<PrivacidadOrganizacionPage apiBaseUrl="https://api.test" token="tok" />);
-    await esperar();
-    const texto = rendered.container.textContent ?? "";
-    expect(texto).toContain("Rentas");
-    expect(texto).toContain("Nombre y contacto del huésped (rentas)");
-    expect(texto).toContain("Instrucciones de acceso a la unidad (rentas)");
-    expect(texto).not.toContain("titular1@example.com");
-  });
-});
-
 describe("SuperAdminPrivacidadPage", () => {
   const RESUMEN_SA = {
     disponible: true,
     total: 2,
     organizaciones: [
       { organizacionId: "o1", organizacion: "Org Uno", vertical: "restaurantes", arcoAbiertas: 3, arcoVencidas: 2, avisoVersion: null, avisoAceptaciones: 0, bloqueosActivos: 1, ultimaPurgaEnMs: Date.UTC(2026, 8, 3), ultimaPurgaEstado: "ok" },
-      { organizacionId: "o2", organizacion: "Org Dos", vertical: "hoteles", arcoAbiertas: 0, arcoVencidas: 0, avisoVersion: 3, avisoAceptaciones: 2, bloqueosActivos: 0, ultimaPurgaEnMs: null, ultimaPurgaEstado: null },
+      { organizacionId: "o2", organizacion: "Org Dos", vertical: "restaurantes", arcoAbiertas: 0, arcoVencidas: 0, avisoVersion: 3, avisoAceptaciones: 2, bloqueosActivos: 0, ultimaPurgaEnMs: null, ultimaPurgaEstado: null },
     ],
   };
   const ARCO_SA = {

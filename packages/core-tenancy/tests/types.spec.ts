@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { VERTICALS, isVertical } from "../src/index.ts";
+import { VERTICALES_RETIRADAS, VERTICALS, isVertical } from "../src/index.ts";
 
 describe("isVertical", () => {
-  it("acepta exactamente las 6 verticales (despachos incorporada en su propia Fase 1, ver packages/domain-despachos/)", () => {
-    expect(VERTICALS).toEqual(["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"]);
+  it("acepta solo restaurantes", () => {
+    expect(VERTICALS).toEqual(["restaurantes"]);
     for (const v of VERTICALS) {
       expect(isVertical(v)).toBe(true);
     }
@@ -11,6 +11,7 @@ describe("isVertical", () => {
 
   it("rechaza cualquier string arbitrario que no sea una vertical soportada", () => {
     expect(isVertical("otra-cosa")).toBe(false);
+    for (const v of VERTICALES_RETIRADAS) expect(isVertical(v)).toBe(false);
     expect(isVertical("")).toBe(false);
   });
 });

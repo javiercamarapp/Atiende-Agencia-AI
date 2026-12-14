@@ -1,5 +1,5 @@
 // Viaje completo ENCADENADO de un dia de restaurante, con DOS sesiones (owner y repartidor) contra el mismo escenario del mock:
-// owner revisa Primeros pasos -> crea un producto -> toma el pedido nuevo (preparando) -> asigna repartidor -> el repartidor (otra
+// owner crea un producto -> toma el pedido nuevo (preparando) -> asigna repartidor -> el repartidor (otra
 // sesion) lo marca en camino y entregado -> el owner lo ve en Historial -> consulta el Copiloto -> cierra sesion.
 import { expect, test } from "../../helpers/fixtures.ts";
 import type { Page } from "../../helpers/fixtures.ts";
@@ -14,11 +14,7 @@ test.describe("restaurantes: viaje completo de un pedido @viaje", () => {
   test("owner y repartidor: del producto nuevo a la entrega, el Historial y el Copiloto", async ({ page, browser, iniciarSesion, mock, vigilante }, info) => {
     await iniciarSesion("restaurantes", "owner");
 
-    // 1. Primeros pasos: la lista de arranque dice que falta (checklist real del mock) y enlaza a la pantalla de origen.
-    await ir(page, "/primeros-pasos");
-    await expect(page.getByText("Faltan puntos obligatorios")).toBeVisible();
-
-    // 2. Crea un producto: POST real y aparece en el catalogo.
+    // 1. Crea un producto: POST real y aparece en el catalogo.
     await ir(page, "/productos");
     await main(page).getByRole("button", { name: "Nuevo producto" }).click();
     const form = page.getByRole("dialog", { name: "Nuevo producto" });
@@ -29,7 +25,7 @@ test.describe("restaurantes: viaje completo de un pedido @viaje", () => {
     expect(cuerpoDe(creado)).toMatchObject({ name: "Taco de cochinita", price: 38 });
     await expect(main(page).getByText("Taco de cochinita")).toBeVisible();
 
-    // 3. Pedido nuevo (fixture ord-1001, pendiente): lo pasa a preparando y lo envia con repartidor.
+    // 2. Pedido nuevo (fixture ord-1001, pendiente): lo pasa a preparando y lo envia con repartidor.
     await ir(page, "/pedidos");
     const tarjeta = main(page).locator('[data-testid^="pedido-"]').filter({ hasText: "Marisol Pech" }).first();
     await expect(tarjeta).toBeVisible();
@@ -47,7 +43,7 @@ test.describe("restaurantes: viaje completo de un pedido @viaje", () => {
     await expect.poll(async () => (await mock.buscar({ metodo: "PATCH", ruta: "/orders/ord-1001/status" })).length).toBe(2);
     expect(cuerpoDe((await mock.buscar({ metodo: "PATCH", ruta: "/orders/ord-1001/status" }))[1])).toEqual({ status: "en_camino" });
 
-    // 4. Otra sesion: el repartidor ve el pedido ya en camino en Mis entregas y lo marca entregado.
+    // 3. Otra sesion: el repartidor ve el pedido ya en camino en Mis entregas y lo marca entregado.
     const contexto = await browser.newContext({ baseURL: info.project.use.baseURL ?? "", locale: "es-MX", timezoneId: "America/Merida", viewport: info.project.use.viewport ?? null, colorScheme: info.project.use.colorScheme ?? "light" });
     try {
       const otra = await contexto.newPage();
@@ -65,24 +61,25 @@ test.describe("restaurantes: viaje completo de un pedido @viaje", () => {
       await contexto.close();
     }
 
-    // 5. El owner lo ve entregado en el Historial (el mismo pedido, visto desde el panel).
+    // 4. El owner lo ve entregado en el Historial (el mismo pedido, visto desde el panel).
     await ir(page, "/historial");
     await elegirValor(page.getByLabel("Estado"), "entregado");
     await expect(main(page).getByText("Marisol Pech").first()).toBeVisible();
     await expect(main(page).getByText("Jorge Canul")).toHaveCount(0);
 
-    // 6. Consulta el Copiloto.
+    // 5. Consulta el Copiloto.
     await ir(page, "/copiloto");
     await page.getByRole("button", { name: "¿Cuánto vendí por día en los últimos 7 días?" }).click();
     await expect(page.getByText("En los últimos 7 días vendiste")).toBeVisible();
 
-    // 7. Cierra sesion y vuelve al login de restaurantes.
-    // En movil la cuenta vive al pie de la hoja «Más» («Salir»); en escritorio, al pie del menu lateral («Cerrar sesión»).
+    // 6. Cierra sesion y vuelve al login de restaurantes.
+    // En movil la cuenta vive al pie de la hoja «Más» («Salir»); en escritorio, en el menu de cuenta de la barra de grupos («Cerrar sesión»).
     if (esMovil(page)) {
       const hoja = await abrirMasMovil(page);
       await hoja.getByTestId("mas-cuenta").getByRole("button", { name: "Salir" }).click();
     } else {
-      await page.getByRole("button", { name: "Cerrar sesión" }).click();
+      await page.getByTestId("barra-grupos").locator("button.ds3-circulo-avatar").click();
+      await page.locator(".ds3-cuenta-menu").getByRole("button", { name: "Cerrar sesión" }).click();
     }
     await expect(page).toHaveURL(/\/restaurantes\/login/);
     vigilante.verificar();

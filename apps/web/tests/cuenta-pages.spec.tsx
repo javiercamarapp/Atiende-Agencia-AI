@@ -1,16 +1,14 @@
 // @vitest-environment jsdom
 //
 // Smoke tests reales de las tarjetas de Seguridad de la cuenta (L-02: sesiones, contrasena, Google,
-// correo) dentro de <SeguridadPage />, y de las paginas publicas de los enlaces del correo.
+// correo) dentro de <SeguridadCuentaPagina />, y de las paginas publicas de los enlaces del correo.
 import { randomUUID } from "node:crypto";
 import { act } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { SeguridadPage } from "../src/verticals/licitaciones/pages/Seguridad.tsx";
 import { RestablecerContrasenaPage, VerificarCorreoPage } from "../src/shell/cuenta/CuentaEnlaces.tsx";
 import { SeguridadCuentaPagina } from "../src/shell/cuenta/SeguridadCuentaPagina.tsx";
 import { VERTICALES_CUENTA } from "../src/shell/cuenta/cuenta-client.ts";
-import type { LicitacionesShellContext } from "../src/verticals/licitaciones/LicitacionesShell.tsx";
 import { changeValue, click, renderComponent, submitForm, type RenderedComponent } from "./test-utils/render.tsx";
 import { installMemoryLocalStorage } from "./test-utils/memory-storage.ts";
 
@@ -34,16 +32,6 @@ const TOKEN = u("t");
 const ENLACE = u("e");
 const PW_ACTUAL = u("a");
 const PW_NUEVA = u("n");
-
-const CTX: LicitacionesShellContext = {
-  apiBaseUrl: "https://api.test",
-  token: TOKEN,
-  propertyId: "prop-1",
-  orgSlug: "demo",
-  role: "owner",
-  staffFullName: "Ana",
-  staffEmail: "ana@example.com",
-};
 
 function res(body: unknown, status = 200): Response {
   return { ok: status < 400, status, json: async () => body } as unknown as Response;
@@ -69,7 +57,7 @@ function api(over: Record<string, (init?: RequestInit) => Response> = {}) {
 }
 
 async function mountSeguridad() {
-  rendered = renderComponent(<SeguridadPage {...CTX} />);
+  rendered = renderComponent(<SeguridadCuentaPagina apiBaseUrl="https://api.test" token={TOKEN} orgSlug="demo" vertical="restaurantes" />);
   await settle();
   return rendered;
 }
@@ -211,7 +199,7 @@ describe("Seguridad de la cuenta: contrasena", () => {
     const r = await mountSeguridad();
     click(boton(r, "No recuerdo la actual")!);
     await settle();
-    expect(cuerpos).toEqual([{ email: "ana@example.com", vertical: "licitaciones" }]);
+    expect(cuerpos).toEqual([{ email: "ana@example.com", vertical: "restaurantes" }]);
     expect(r.container.textContent).toContain("Si ana@example.com tiene una cuenta");
   });
 });
@@ -269,7 +257,7 @@ describe("Seguridad de la cuenta: correo y Google", () => {
   });
 
   it("regreso del flujo de Google: ?google_link=ok muestra el aviso y limpia la URL; un error muestra el mensaje", async () => {
-    window.history.replaceState(null, "", "/licitaciones/demo/seguridad?google_link=google_ya_vinculada");
+    window.history.replaceState(null, "", "/restaurantes/demo/seguridad?google_link=google_ya_vinculada");
     vi.stubGlobal("fetch", api());
     const r = await mountSeguridad();
     expect(r.container.textContent).toContain("ya está vinculada a otra cuenta");
@@ -284,7 +272,7 @@ describe("paginas publicas de los enlaces del correo", () => {
   }
 
   it("restablecer: lee el token, lo quita de la URL, valida y canjea por POST; luego avisa que se cerraron las sesiones", async () => {
-    window.history.replaceState(null, "", `/licitaciones/restablecer-contrasena?token=${ENLACE}`);
+    window.history.replaceState(null, "", `/restaurantes/restablecer-contrasena?token=${ENLACE}`);
     const cuerpos: unknown[] = [];
     vi.stubGlobal(
       "fetch",
@@ -293,7 +281,7 @@ describe("paginas publicas de los enlaces del correo", () => {
         return res({ ok: true });
       }),
     );
-    const r = montarPublica(<RestablecerContrasenaPage apiBaseUrl="https://api.test" vertical="licitaciones" />);
+    const r = montarPublica(<RestablecerContrasenaPage apiBaseUrl="https://api.test" vertical="restaurantes" />);
     await settle();
     expect(window.location.search).toBe(""); // token fuera de la URL
     changeValue(r.container.querySelector<HTMLInputElement>("#restablecer-nueva")!, PW_NUEVA);
@@ -310,9 +298,9 @@ describe("paginas publicas de los enlaces del correo", () => {
   });
 
   it("restablecer: enlace vencido/usado muestra el mensaje del servidor; sin token no ofrece formulario", async () => {
-    window.history.replaceState(null, "", `/licitaciones/restablecer-contrasena?token=${u("v")}`);
+    window.history.replaceState(null, "", `/restaurantes/restablecer-contrasena?token=${u("v")}`);
     vi.stubGlobal("fetch", vi.fn(async () => res({ message: "El enlace es inválido, ya se usó o expiró." }, 400)));
-    const r = montarPublica(<RestablecerContrasenaPage apiBaseUrl="https://api.test" vertical="licitaciones" />);
+    const r = montarPublica(<RestablecerContrasenaPage apiBaseUrl="https://api.test" vertical="restaurantes" />);
     await settle();
     changeValue(r.container.querySelector<HTMLInputElement>("#restablecer-nueva")!, PW_NUEVA);
     changeValue(r.container.querySelector<HTMLInputElement>("#restablecer-confirmar")!, PW_NUEVA);
@@ -320,17 +308,17 @@ describe("paginas publicas de los enlaces del correo", () => {
     await settle();
     expect(r.container.textContent).toContain("ya se usó o expiró");
     r.unmount();
-    window.history.replaceState(null, "", "/licitaciones/restablecer-contrasena");
-    const sin = montarPublica(<RestablecerContrasenaPage apiBaseUrl="https://api.test" vertical="licitaciones" />);
+    window.history.replaceState(null, "", "/restaurantes/restablecer-contrasena");
+    const sin = montarPublica(<RestablecerContrasenaPage apiBaseUrl="https://api.test" vertical="restaurantes" />);
     expect(sin.container.querySelector("form")).toBeNull();
     expect(sin.container.textContent).toContain("Enlace incompleto");
   });
 
   it("verificar correo: canjea UNA sola vez por POST al montar (aunque el efecto corra dos veces) y confirma", async () => {
-    window.history.replaceState(null, "", `/licitaciones/verificar-correo?token=${ENLACE}`);
+    window.history.replaceState(null, "", `/restaurantes/verificar-correo?token=${ENLACE}`);
     const f = vi.fn(async () => res({ ok: true }));
     vi.stubGlobal("fetch", f);
-    const r = montarPublica(<VerificarCorreoPage apiBaseUrl="https://api.test" vertical="licitaciones" />);
+    const r = montarPublica(<VerificarCorreoPage apiBaseUrl="https://api.test" vertical="restaurantes" />);
     await settle();
     expect(f).toHaveBeenCalledTimes(1);
     expect(JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string)).toEqual({ token: ENLACE });
@@ -338,16 +326,16 @@ describe("paginas publicas de los enlaces del correo", () => {
   });
 
   it("verificar correo: enlace invalido muestra el error del servidor", async () => {
-    window.history.replaceState(null, "", `/licitaciones/verificar-correo?token=${u("m")}`);
+    window.history.replaceState(null, "", `/restaurantes/verificar-correo?token=${u("m")}`);
     vi.stubGlobal("fetch", vi.fn(async () => res({ message: "El enlace es inválido, ya se usó o expiró." }, 400)));
-    const r = montarPublica(<VerificarCorreoPage apiBaseUrl="https://api.test" vertical="licitaciones" />);
+    const r = montarPublica(<VerificarCorreoPage apiBaseUrl="https://api.test" vertical="restaurantes" />);
     await settle();
     expect(r.container.textContent).toContain("ya se usó o expiró");
     expect(r.container.textContent).not.toContain("Tu correo quedó verificado.");
   });
 });
 
-describe("Seguridad de la cuenta compartida: montada en las 6 verticales (PL-21)", () => {
+describe("Seguridad de la cuenta compartida", () => {
   async function mountVertical(vertical: (typeof VERTICALES_CUENTA)[number]) {
     rendered = renderComponent(<SeguridadCuentaPagina apiBaseUrl="https://api.test" token={TOKEN} orgSlug="demo" vertical={vertical} />);
     await settle();
@@ -360,7 +348,7 @@ describe("Seguridad de la cuenta compartida: montada en las 6 verticales (PL-21)
     expect(r.container.querySelectorAll("h1")).toHaveLength(1);
     expect(r.container.querySelector("h1")!.textContent).toBe("Seguridad de la cuenta");
     for (const titulo of ["Correo", "Contraseña", "Google", "Sesiones activas"]) expect(r.container.textContent).toContain(titulo);
-    // Solo licitaciones tiene verificacion en dos pasos: las demas no fingen una tarjeta que no existe.
+    // Sin verificacion en dos pasos: no se finge una tarjeta que no existe.
     expect(r.container.textContent).not.toContain("Verificación en dos pasos");
     expect(r.container.textContent).toContain("ana@example.com");
   });
@@ -383,7 +371,7 @@ describe("Seguridad de la cuenta compartida: montada en las 6 verticales (PL-21)
     expect(r.container.textContent).toContain("Si ana@example.com tiene una cuenta");
   });
 
-  it.each(["restaurantes", "hoteles", "rentas", "citas", "despachos"] as const)("%s: cerrar sesiones pide confirmacion y Cancelar NUNCA ejecuta", async (v) => {
+  it.each(VERTICALES_CUENTA)("%s: cerrar sesiones pide confirmacion y Cancelar NUNCA ejecuta", async (v) => {
     const llamadas: string[] = [];
     vi.stubGlobal(
       "fetch",
@@ -411,21 +399,21 @@ describe("Seguridad de la cuenta compartida: montada en las 6 verticales (PL-21)
     expect(llamadas).toEqual([]);
   });
 
-  it("cambiar la contraseña guarda la sesion NUEVA solo bajo la llave de ESA vertical", async () => {
+  it("cambiar la contraseña guarda la sesion NUEVA solo bajo su llave", async () => {
     installMemoryLocalStorage();
     const vieja = { token: "t-viejo", refreshToken: "r-viejo", email: "ana@example.com", organizations: [] };
-    window.localStorage.setItem("atiende.citas.session", JSON.stringify(vieja));
-    window.localStorage.setItem("atiende.hoteles.session", JSON.stringify({ ...vieja, token: "t-hoteles" }));
+    window.localStorage.setItem("atiende.restaurantes.session", JSON.stringify(vieja));
+    window.localStorage.setItem("atiende.otra.session", JSON.stringify({ ...vieja, token: "t-otra" }));
     vi.stubGlobal("fetch", api({ "/auth/change-password": () => res({ token: "t-nuevo", refreshToken: "r-nuevo" }) }));
-    const r = await mountVertical("citas");
+    const r = await mountVertical("restaurantes");
     changeValue(r.container.querySelector<HTMLInputElement>("#cuenta-pass-actual")!, PW_ACTUAL);
     changeValue(r.container.querySelector<HTMLInputElement>("#cuenta-pass-nueva")!, PW_NUEVA);
     changeValue(r.container.querySelector<HTMLInputElement>("#cuenta-pass-confirmar")!, PW_NUEVA);
     await submitForm(r.container.querySelector<HTMLInputElement>("#cuenta-pass-actual")!.closest("form")!);
     await settle();
     expect(r.container.textContent).toContain("Contraseña actualizada");
-    expect(JSON.parse(window.localStorage.getItem("atiende.citas.session")!)).toMatchObject({ token: "t-nuevo", refreshToken: "r-nuevo", email: "ana@example.com" });
-    expect(JSON.parse(window.localStorage.getItem("atiende.hoteles.session")!).token).toBe("t-hoteles");
+    expect(JSON.parse(window.localStorage.getItem("atiende.restaurantes.session")!)).toMatchObject({ token: "t-nuevo", refreshToken: "r-nuevo", email: "ana@example.com" });
+    expect(JSON.parse(window.localStorage.getItem("atiende.otra.session")!).token).toBe("t-otra");
   });
 
   it("vincular Google manda la vertical y el error del servidor se ve", async () => {
@@ -439,23 +427,23 @@ describe("Seguridad de la cuenta compartida: montada en las 6 verticales (PL-21)
         },
       }),
     );
-    const r = await mountVertical("rentas");
+    const r = await mountVertical("restaurantes");
     click(boton(r, "Vincular una cuenta de Google")!);
     await settle();
-    expect(cuerpos).toEqual([{ orgSlug: "demo", vertical: "rentas" }]);
+    expect(cuerpos).toEqual([{ orgSlug: "demo", vertical: "restaurantes" }]);
     expect(r.container.textContent).toContain("No perteneces a esa organización.");
   });
 
   it("sin base migrada: ni 'enviar verificacion' ni Google ofrecen nada que no puedan cumplir", async () => {
     vi.stubGlobal("fetch", api({ "/auth/account/estado": () => res({ message: "x" }, 503), "/auth/sessions/listar": () => res({ message: "x" }, 503) }));
-    const r = await mountVertical("despachos");
+    const r = await mountVertical("restaurantes");
     expect(r.container.textContent).not.toContain("Enviar correo de verificación");
     expect(r.container.textContent).toContain("todavía no está disponible");
     expect(boton(r, "Vincular una cuenta de Google")).toBeUndefined();
   });
 });
 
-describe("enlaces del correo: las 6 verticales vuelven a SU login", () => {
+describe("enlaces del correo: vuelven al login", () => {
   it.each(VERTICALES_CUENTA)("%s: restablecer y verificar ofrecen 'Ir a iniciar sesión' hacia el login de su vertical", async (v) => {
     window.history.replaceState(null, "", `/${v}/verificar-correo?token=${ENLACE}`);
     vi.stubGlobal("fetch", vi.fn(async () => res({ ok: true })));

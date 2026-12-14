@@ -83,8 +83,8 @@ async function afirmarMismoLugar(page: Page, base: Awaited<ReturnType<typeof caj
 test.describe("login sin scroll @humo", () => {
   for (const v of VIEWPORTS) {
     for (const tema of TEMAS) {
-      test(`login de las 6 verticales, selector y portal de propietario caben sin scroll en ${v.nombre} (${tema})`, async ({ page }) => {
-        const rutas = [...VERTICALES.map((x) => `/${x}/login`), "/", "/rentas/portal-propietario/login"];
+      test(`login de restaurantes y selector caben sin scroll en ${v.nombre} (${tema})`, async ({ page }) => {
+        const rutas = [...VERTICALES.map((x) => `/${x}/login`), "/"];
         for (const ruta of rutas) {
           await abrir(page, ruta, tema, v);
           const { contenido, ventana, ancho, anchoVentana } = await altoPagina(page);
@@ -110,7 +110,7 @@ test.describe("login sin saltos @humo", () => {
         // Movimiento reducido: la esfera de particulas queda quieta y adelantar el reloj no pinta 60 s de cuadros.
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.clock.install();
-        await abrir(page, "/citas/login", tema, v);
+        await abrir(page, "/restaurantes/login", tema, v);
         const base = await cajas(page);
         const campo = page.getByRole("textbox", { name: /correo/i });
         // Se envia con Enter en el campo: pasar el mouse sobre el boton despliega el glifo de Likida (gesto de hover,
@@ -168,7 +168,7 @@ test.describe("login sin saltos @humo", () => {
         ? ruta.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" } })
         : ruta.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: "{}" }),
     );
-    await abrir(page, "/citas/login", "light", { width: 375, height: 667 });
+    await abrir(page, "/restaurantes/login", "light", { width: 375, height: 667 });
     await page.getByRole("textbox", { name: /correo/i }).fill("a@b.com");
     await page.keyboard.press("Enter");
     await expect(page.getByRole("status")).toBeVisible();
@@ -196,7 +196,7 @@ test.describe("login: carga con fuentes lentas @humo", () => {
           for (const e of lista.getEntries() as unknown as Array<{ value: number; hadRecentInput: boolean }>) if (!e.hadRecentInput) w.__cls += e.value;
         }).observe({ type: "layout-shift", buffered: true });
       });
-      await page.goto("/citas/login");
+      await page.goto("/restaurantes/login");
       await expect(page.locator("main")).toHaveCount(1);
       // Ya pinto con la fuente de respaldo: el pie (lo mas bajo de la pagina) no puede moverse cuando llegue la real.
       const pieAntes = await page.locator(".login-pie").first().boundingBox();

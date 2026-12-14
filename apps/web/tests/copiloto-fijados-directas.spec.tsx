@@ -1,18 +1,13 @@
 // @vitest-environment jsdom
 //
 // CHAT-06 / CHAT-15 en apps/web: el transporte manda la consulta DIRECTA (tool + args + label, sin `question`) y fija por POST /pins
-// con SOLO conversacion + posicion; el cliente de fijados traduce cada respuesta del servidor al estado honesto correcto; y el
-// tablero montado en el Resumen de una vertical respeta el rol (sin llamar al servidor si el rol no tiene Copiloto). Sin red: `fetch` inyectado.
-import { act } from "react";
-import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+// con SOLO conversacion + posicion; el cliente de fijados traduce cada respuesta del servidor al estado honesto correcto. Sin red: `fetch` inyectado.
+import { describe, expect, it, vi } from "vitest";
 import { CopilotoErrorTransporte, FijadosErrorCliente } from "@atiende/ui";
 import { crearClienteFijados } from "../src/lib/copiloto/fijados.ts";
 import { crearTransporteCopiloto } from "../src/lib/copiloto/transporte.ts";
-import { HotelesFijadosCopiloto } from "../src/verticals/hoteles/pages/Copiloto.tsx";
-import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
-const BASE = "https://api.example.test/hoteles/p1/chat-datos";
+const BASE = "https://api.example.test/restaurantes/p1/chat-datos";
 const ndjson = (lineas: unknown[]) => new Response(lineas.map((l) => JSON.stringify(l)).join("\n") + "\n", { status: 200, headers: { "content-type": "application/x-ndjson" } });
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const FIN = { t: "fin", respuesta: { status: "ok", text: "ok", blocks: [], sources: [], toolsUsed: [] }, conversacionId: "c-1", seq: 2 };
@@ -25,18 +20,18 @@ describe("transporte: consulta directa y fijar", () => {
   it("con `directa` el cuerpo lleva tool + args + label y NO la pregunta; sin `directa` sigue siendo solo la pregunta", async () => {
     const fetchImpl = vi.fn(async () => ndjson([FIN]));
     const t = crearTransporteCopiloto({ baseUrl: BASE, fetchImpl: fetchImpl as never, token: "tok" });
-    await t.enviar({ pregunta: "¿Cómo va la ocupación esta semana?", directa: { tool: "ocupacion_adr_revpar", args: { periodo: "esta_semana" } }, senal: new AbortController().signal, onEvento: () => undefined });
+    await t.enviar({ pregunta: "¿Cómo van las ventas esta semana?", directa: { tool: "ventas_periodo", args: { periodo: "esta_semana" } }, senal: new AbortController().signal, onEvento: () => undefined });
     await t.enviar({ pregunta: "otra", conversacionId: "c-1", senal: new AbortController().signal, onEvento: () => undefined });
     const [directa, libre] = llamadas(fetchImpl);
-    expect(directa!.body).toEqual({ tool: "ocupacion_adr_revpar", args: { periodo: "esta_semana" }, label: "¿Cómo va la ocupación esta semana?", conversationId: "new" });
+    expect(directa!.body).toEqual({ tool: "ventas_periodo", args: { periodo: "esta_semana" }, label: "¿Cómo van las ventas esta semana?", conversationId: "new" });
     expect(libre!.body).toEqual({ question: "otra", conversationId: "c-1" });
   });
 
-  it("una consulta directa sin argumentos (p. ej. tickets) no manda `args`", async () => {
+  it("una consulta directa sin argumentos (p. ej. pedidos abiertos) no manda `args`", async () => {
     const fetchImpl = vi.fn(async () => ndjson([FIN]));
     const t = crearTransporteCopiloto({ baseUrl: BASE, fetchImpl: fetchImpl as never, token: "tok" });
-    await t.enviar({ pregunta: "q", directa: { tool: "tickets_abiertos_sla" }, senal: new AbortController().signal, onEvento: () => undefined });
-    expect(llamadas(fetchImpl)[0]!.body).toEqual({ tool: "tickets_abiertos_sla", label: "q", conversationId: "new" });
+    await t.enviar({ pregunta: "q", directa: { tool: "pedidos_abiertos" }, senal: new AbortController().signal, onEvento: () => undefined });
+    expect(llamadas(fetchImpl)[0]!.body).toEqual({ tool: "pedidos_abiertos", label: "q", conversationId: "new" });
   });
 
   it("fijar hace POST /pins con SOLO conversacion, seq y bloque (el servidor deriva herramienta y argumentos)", async () => {
@@ -89,52 +84,5 @@ describe("cliente de fijados", () => {
   it("un status desconocido del servidor se normaliza a 'unavailable' (nunca un estado inventado)", async () => {
     const f = vi.fn(async () => json(200, { id: "a", titulo: "T", status: "inventado", text: "", blocks: "no", sources: null }));
     expect(await cliente(f).resultado("a", senal)).toMatchObject({ status: "unavailable", blocks: [], sources: [] });
-  });
-});
-
-describe("tablero montado en el Resumen de hoteles", () => {
-  let rendered: RenderedComponent | undefined;
-  afterEach(() => {
-    rendered?.unmount();
-    rendered = undefined;
-    vi.unstubAllGlobals();
-  });
-  const CTX = { apiBaseUrl: "https://api.example.test", token: "tok", propertyId: "p1", orgSlug: "demo" };
-  async function esperar() {
-    await act(async () => {
-      await flushMicrotasks();
-      await flushMicrotasks();
-    });
-  }
-
-  it("un rol SIN Copiloto (recepcion) no llama al servidor ni pinta nada", async () => {
-    const f = vi.fn(async () => json(200, { disponible: true, pins: [] }));
-    vi.stubGlobal("fetch", f);
-    rendered = renderComponent(<MemoryRouter><HotelesFijadosCopiloto {...CTX} role="frontdesk" /></MemoryRouter>);
-    await esperar();
-    expect(f).not.toHaveBeenCalled();
-    expect(rendered.container.textContent).toBe("");
-  });
-
-  it("owner: lee los fijados de SU hotel y re-ejecuta cada uno por la ruta de resultado", async () => {
-    const f = vi.fn(async (url: unknown) =>
-      String(url).endsWith("/resultado")
-        ? json(200, { id: "a", titulo: "Ocupación", status: "ok", text: "x", blocks: [{ tool: "ocupacion_adr_revpar", title: "Ocupación, ADR y RevPAR", columns: [{ key: "ocupacion", label: "Ocupación", kind: "percent" }], rows: [{ ocupacion: 35 }], truncated: false }], sources: [{ tool: "ocupacion_adr_revpar", source: "Reservas", periodLabel: "últimos 30 días", scopeLabel: "todos tus hoteles" }] })
-        : json(200, { disponible: true, pins: [{ id: "a", titulo: "Ocupación", herramienta: "ocupacion_adr_revpar", compartido: false, propio: true }] }),
-    );
-    vi.stubGlobal("fetch", f);
-    rendered = renderComponent(<MemoryRouter><HotelesFijadosCopiloto {...CTX} role="owner" /></MemoryRouter>);
-    await esperar();
-    await esperar();
-    expect(llamadas(f).map((l) => l.url)).toEqual([`${CTX.apiBaseUrl}/hoteles/p1/chat-datos/pins`, `${CTX.apiBaseUrl}/hoteles/p1/chat-datos/pins/a/resultado`]);
-    expect(rendered.container.textContent).toContain("Fijados del Copiloto");
-    expect(rendered.container.textContent).toContain("Reservas · últimos 30 días · todos tus hoteles");
-  });
-
-  it("el servidor responde 403 (rol sin Copiloto que el cliente no conocia): la seccion no se pinta", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => json(403, {})));
-    rendered = renderComponent(<MemoryRouter><HotelesFijadosCopiloto {...CTX} /></MemoryRouter>);
-    await esperar();
-    expect(rendered.container.textContent).toBe("");
   });
 });

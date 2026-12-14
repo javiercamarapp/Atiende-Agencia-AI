@@ -44,7 +44,7 @@ describe("PUT /superadmin/interruptores", () => {
     expect(await res.json()).toMatchObject({ interruptor: { scope: "agente", target: "restaurantes:whatsapp_agent", bloqueado: true, actualizadoPor: sa.id } });
     expect(await s.deps.platformSwitchGuard!.agentBlockedBy("restaurantes:whatsapp_agent")).toBe("agente:restaurantes:whatsapp_agent");
     expect(await s.deps.platformSwitchGuard!.agentBlockedBy("restaurantes:whatsapp_agent_escalated")).toBe("agente:restaurantes:whatsapp_agent");
-    expect(await s.deps.platformSwitchGuard!.agentBlockedBy("hoteles:whatsapp_agent")).toBeNull();
+    expect(await s.deps.platformSwitchGuard!.agentBlockedBy("restaurantes:data_chat")).toBeNull();
 
     const lista = (await (await s.app.request("/superadmin/interruptores", { headers: bearer(sa.token) })).json()) as { interruptores: Array<{ target: string; bloqueado: boolean }> };
     expect(lista.interruptores).toEqual([expect.objectContaining({ target: "restaurantes:whatsapp_agent", bloqueado: true })]);
@@ -56,8 +56,8 @@ describe("PUT /superadmin/interruptores", () => {
   it("bloquear un cron lo detiene en el guard; el global crons detiene todos", async () => {
     const s = await seguridadSetup();
     const sa = await s.superadmin();
-    await put(s.app, { scope: "cron", target: "/internal/hoteles/night-audit", bloqueado: true, motivo: MOTIVO }, bearer(sa.token));
-    expect(await s.deps.platformSwitchGuard!.cronBlockedBy("/internal/hoteles/night-audit")).toBe("cron:/internal/hoteles/night-audit");
+    await put(s.app, { scope: "cron", target: "/internal/restaurantes/cierres-dia", bloqueado: true, motivo: MOTIVO }, bearer(sa.token));
+    expect(await s.deps.platformSwitchGuard!.cronBlockedBy("/internal/restaurantes/cierres-dia")).toBe("cron:/internal/restaurantes/cierres-dia");
     expect(await s.deps.platformSwitchGuard!.cronBlockedBy("/internal/whatsapp/dispatch")).toBeNull();
     await put(s.app, { scope: "global", target: "crons", bloqueado: true, motivo: MOTIVO }, bearer(sa.token));
     expect(await s.deps.platformSwitchGuard!.cronBlockedBy("/internal/whatsapp/dispatch")).toBe("global:crons");

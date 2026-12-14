@@ -13,22 +13,6 @@ import { isMigrationPendingError } from "./sql-errors.ts";
 import { runWithSavepointFallback } from "./savepoint-fallback.ts";
 import type { FuenteConsola } from "./superadmin-consola-repository.ts";
 
-export interface FichaDocumentosExtraidosRow {
-  /** Documentos de bases distintos con al menos un requisito extraido por el LLM (no invalidado). `null` + `razon` = sin fuente. */
-  readonly documentos: number | null;
-  readonly requisitos: number | null;
-  readonly licitaciones: number | null;
-  readonly razon: "fuente_no_migrada" | null;
-}
-export interface FichaConciliadosRow {
-  readonly movimientosConciliados: number | null;
-  readonly porMotor: number | null;
-  readonly porLlmAprobado: number | null;
-  readonly porManual: number | null;
-  readonly sugerenciasPendientes: number | null;
-  readonly sugerenciasTotal: number | null;
-  readonly razon: "fuente_no_migrada" | null;
-}
 export interface FichaVozVerticalRow {
   readonly vertical: string;
   readonly minutosVoz: number;
@@ -58,10 +42,6 @@ export interface FichaModeloRolRow {
 }
 
 export interface FichasAgenteRepository {
-  /** CALLER. Documentos y requisitos extraidos por el LLM (licitaciones). */
-  documentosExtraidos(callerId: string): Promise<FuenteConsola<FichaDocumentosExtraidosRow>>;
-  /** CALLER. Movimientos conciliados vigentes por origen y sugerencias del nivel 4 (despachos). */
-  conciliados(callerId: string): Promise<FuenteConsola<FichaConciliadosRow>>;
   /** CALLER. Minutos y costo de voz por vertical (solo verticales con eventos de voz). */
   vozPorVertical(callerId: string): Promise<FuenteConsola<readonly FichaVozVerticalRow[]>>;
   /** CALLER. Serie diaria por vertical y rol; `desde`/`hasta` = `YYYY-MM-DD` inclusivos, maximo 400 dias. */
@@ -103,53 +83,9 @@ async function guarded<T>(db: TenantDbSession, fuente: string, run: () => Promis
 }
 
 const num = (v: string | number | null | undefined): number => Number(v ?? 0);
-const numOrNull = (v: string | number | null | undefined): number | null => (v === null || v === undefined ? null : Number(v));
-const sinFilas = (fn: string): Error => Object.assign(new Error(`${fn} devolvio cero filas`), { code: "sin_filas" });
 
 export class PostgresFichasAgenteRepository implements FichasAgenteRepository {
   constructor(private readonly db: TenantDbSession) {}
-
-  documentosExtraidos(callerId: string) {
-    return guarded(this.db, "documentos_extraidos", async () => {
-      const { rows } = await this.db.query<{ documentos: string | number | null; requisitos: string | number | null; licitaciones: string | number | null; razon: FichaDocumentosExtraidosRow["razon"] }>(
-        `select documentos, requisitos, licitaciones, razon from core.get_fichas_documentos_extraidos_for_superadmin($1);`,
-        [callerId],
-      );
-      const r = rows[0];
-      // Cero filas = el SQL no reconocio al caller como superadmin: no es "0 documentos", es una lectura fallida.
-      if (!r) throw sinFilas("get_fichas_documentos_extraidos_for_superadmin");
-      return { documentos: numOrNull(r.documentos), requisitos: numOrNull(r.requisitos), licitaciones: numOrNull(r.licitaciones), razon: r.razon };
-    });
-  }
-
-  conciliados(callerId: string) {
-    return guarded(this.db, "conciliados", async () => {
-      const { rows } = await this.db.query<{
-        movimientos_conciliados: string | number | null;
-        por_motor: string | number | null;
-        por_llm_aprobado: string | number | null;
-        por_manual: string | number | null;
-        sugerencias_pendientes: string | number | null;
-        sugerencias_total: string | number | null;
-        razon: FichaConciliadosRow["razon"];
-      }>(
-        `select movimientos_conciliados, por_motor, por_llm_aprobado, por_manual, sugerencias_pendientes, sugerencias_total, razon
-           from core.get_fichas_conciliados_for_superadmin($1);`,
-        [callerId],
-      );
-      const r = rows[0];
-      if (!r) throw sinFilas("get_fichas_conciliados_for_superadmin");
-      return {
-        movimientosConciliados: numOrNull(r.movimientos_conciliados),
-        porMotor: numOrNull(r.por_motor),
-        porLlmAprobado: numOrNull(r.por_llm_aprobado),
-        porManual: numOrNull(r.por_manual),
-        sugerenciasPendientes: numOrNull(r.sugerencias_pendientes),
-        sugerenciasTotal: numOrNull(r.sugerencias_total),
-        razon: r.razon,
-      };
-    });
-  }
 
   vozPorVertical(callerId: string) {
     return guarded(this.db, "voz_por_vertical", async () => {
@@ -206,8 +142,6 @@ export class PostgresFichasAgenteRepository implements FichasAgenteRepository {
 }
 
 type SeedFuente = {
-  documentosExtraidos: FuenteConsola<FichaDocumentosExtraidosRow>;
-  conciliados: FuenteConsola<FichaConciliadosRow>;
   vozPorVertical: FuenteConsola<readonly FichaVozVerticalRow[]>;
   actividadDiaria: FuenteConsola<readonly FichaActividadDiariaRow[]>;
   modelosPorRol: FuenteConsola<readonly FichaModeloRolRow[]>;
@@ -223,8 +157,6 @@ const NO_MIGRADO = { ok: false, razon: "no_migrado" } as const;
 export class InMemoryFichasAgenteRepository implements FichasAgenteRepository {
   private readonly superadmins = new Set<string>();
   private fuentes: SeedFuente = {
-    documentosExtraidos: NO_MIGRADO,
-    conciliados: NO_MIGRADO,
     vozPorVertical: NO_MIGRADO,
     actividadDiaria: NO_MIGRADO,
     modelosPorRol: NO_MIGRADO,
@@ -245,17 +177,7 @@ export class InMemoryFichasAgenteRepository implements FichasAgenteRepository {
     if (!f.ok) return f;
     return this.superadmins.has(callerId) ? f : { ok: true, data: [] as unknown as T };
   }
-  private unica<T>(callerId: string, f: FuenteConsola<T>): FuenteConsola<T> {
-    if (!f.ok) return f;
-    return this.superadmins.has(callerId) ? f : { ok: false, razon: "error" };
-  }
 
-  async documentosExtraidos(callerId: string) {
-    return this.unica(callerId, this.fuentes.documentosExtraidos);
-  }
-  async conciliados(callerId: string) {
-    return this.unica(callerId, this.fuentes.conciliados);
-  }
   async vozPorVertical(callerId: string) {
     return this.lectura(callerId, this.fuentes.vozPorVertical);
   }

@@ -44,7 +44,7 @@ describe("PostgresCostosPlanesRepository -- base sin migrar", () => {
     await expect(repo.listFxRates("u1")).resolves.toEqual({ availability: "not_migrated", rates: [] });
     await expect(repo.setFxRate("u1", "2026-09-01", 18, "Banxico FIX")).resolves.toEqual({ availability: "not_migrated" });
     await expect(repo.listPlans("u1")).resolves.toEqual({ availability: "not_migrated", plans: [] });
-    await expect(repo.upsertPlan("u1", { id: "plan-x", nombre: "Plan X", vertical: "citas", precioBaseCentavos: null, precioAsientoCentavos: null, asientosIncluidos: 0, activo: true })).resolves.toEqual({ availability: "not_migrated" });
+    await expect(repo.upsertPlan("u1", { id: "plan-x", nombre: "Plan X", vertical: "restaurantes", precioBaseCentavos: null, precioAsientoCentavos: null, asientosIncluidos: 0, activo: true })).resolves.toEqual({ availability: "not_migrated" });
     await expect(repo.setPlanLimit("u1", "plan-x", "mensajes_mes", 5, "avisar")).resolves.toEqual({ availability: "not_migrated" });
     await expect(repo.deletePlanLimit("u1", "plan-x", "mensajes_mes")).resolves.toEqual({ availability: "not_migrated" });
     await expect(repo.requestAssignment("u1", "o1", "plan-x", "motivo suficientemente largo")).resolves.toEqual({ availability: "not_migrated", assignment: null });
@@ -141,7 +141,7 @@ describe("InMemoryCostosPlanesRepository", () => {
     const repo = new InMemoryCostosPlanesRepository();
     repo.seedOrganization("o1", { vertical: "restaurantes", name: "Org", slug: "org" });
     await expect(repo.setFxRate("intruso", "2026-09-01", 18, "Banxico FIX")).rejects.toBeInstanceOf(SuperadminSeguridadError);
-    await expect(repo.upsertPlan("intruso", { id: "plan-x", nombre: "Plan X", vertical: "citas", precioBaseCentavos: 0, precioAsientoCentavos: 0, asientosIncluidos: 0, activo: true })).rejects.toMatchObject({ code: "forbidden" });
+    await expect(repo.upsertPlan("intruso", { id: "plan-x", nombre: "Plan X", vertical: "restaurantes", precioBaseCentavos: 0, precioAsientoCentavos: 0, asientosIncluidos: 0, activo: true })).rejects.toMatchObject({ code: "forbidden" });
     expect((await repo.getReport("intruso", null)).rows).toEqual([]);
     expect((await repo.listPlans("intruso")).plans).toEqual([]);
     expect((await repo.listAssignments("intruso")).assignments).toEqual([]);
@@ -158,14 +158,5 @@ describe("InMemoryCostosPlanesRepository", () => {
     expect(marzo).toMatchObject({ vozMicroUsd: 500_000, minutosVoz: 2, eventosTotal: 1 });
     const abril = (await repo.getReport("sa", "2026-04-20")).rows[0]!;
     expect(abril).toMatchObject({ vozMicroUsd: 500_000, minutosVoz: 9 });
-  });
-
-  it("la vertical de un plan con organizaciones asignadas no cambia", async () => {
-    const repo = new InMemoryCostosPlanesRepository();
-    repo.seedSuperadmin("sa");
-    repo.seedOrganization("o1", { vertical: "restaurantes", name: "Org", slug: "org" });
-    const sol = await repo.requestAssignment("sa", "o1", "restaurantes-estandar", "Motivo suficientemente largo para la prueba");
-    await repo.confirmAssignment("sa", sol.assignment!.id);
-    await expect(repo.upsertPlan("sa", { id: "restaurantes-estandar", nombre: "Restaurantes", vertical: "hoteles", precioBaseCentavos: 0, precioAsientoCentavos: 0, asientosIncluidos: 0, activo: true })).rejects.toMatchObject({ code: "conflict" });
   });
 });

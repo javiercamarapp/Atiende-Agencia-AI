@@ -35,7 +35,7 @@ Con ~35 PRs abiertos, cada push disparaba 6-8 workflows y la cola se saturaba. R
   (llave: lockfile + todos los `package.json` + versión de Node) y se salta `npm ci`; si no hay
   cache, corre `npm ci`. Solo `main` guarda el cache; los PRs solo lo leen.
 
-## Workflows de plataforma agregados en PL-11
+## Workflows de plataforma: secretos, cobertura y smoke
 
 Todos son seguros ante forks: ninguno usa `pull_request_target`, ninguno usa secretos,
 todos declaran `permissions: contents: read`, y ninguno despliega ni toca Vercel/Supabase.
@@ -62,9 +62,9 @@ Fuera de workflows: `/.github/CODEOWNERS` (rutas sensibles; solo obliga revisió
 protección de `main` exige "Code Owners") y `/.github/dependabot.yml` (npm y Actions, semanal,
 agrupado, tope de 3 y 2 PRs abiertos; ningún PR se fusiona solo).
 
-## Workflows de plataforma agregados en PL-12
+## Workflows de plataforma: CodeQL, reloj, salud y E2E
 
-Mismas reglas que PL-11: ninguno usa `pull_request_target`, ninguno usa secretos, ninguno despliega ni toca
+Mismas reglas que la sección anterior: ninguno usa `pull_request_target`, ninguno usa secretos, ninguno despliega ni toca
 Vercel/Supabase, todos declaran `permissions: contents: read` (con las dos excepciones indicadas abajo).
 
 - `codeql.yml` — CodeQL (`javascript-typescript`, `build-mode: none`, suite `security-extended`) en cada PR, en
@@ -73,8 +73,8 @@ Vercel/Supabase, todos declaran `permissions: contents: read` (con las dos excep
   "Resource not accessible by integration"); en un PR desde un fork el token es de solo lectura, el análisis corre y la subida se omite.
   No activar a la vez el "default setup" de code scanning desde la UI (hoy está sin configurar).
 - `clock-guard.yml` — guard anti-bombas de tiempo: `npm run test:clock-guard` (config
-  `vitest.clock-guard.config.ts`, 19 specs con relojes simulados: `hoyFechaNegocio`, `servidor-hoy` de
-  rentas/hoteles/despachos/licitaciones/citas, zona horaria, fin de mes) bajo `TZ` = `UTC`, `America/Merida`,
+  `vitest.clock-guard.config.ts`, specs con relojes simulados: `hoyFechaNegocio`, `servidor-hoy`,
+  zona horaria, fin de mes) bajo `TZ` = `UTC`, `America/Merida`,
   `America/Mexico_City` y `Pacific/Kiritimati`. Dispara en PR/push a `main` con `paths` de código, semanal
   (domingo 08:43 UTC) y a mano. Para agregar una spec sensible al reloj, súmala a `SPECS_SENSIBLES_AL_RELOJ`;
   un test de `packages/db/tests/ci-pl12-guards.spec.ts` verifica que cada ruta listada exista. Local:
@@ -90,7 +90,7 @@ Vercel/Supabase, todos declaran `permissions: contents: read` (con las dos excep
   (hoy 0). El baseline solo baja: `node --experimental-strip-types scripts/lint-ratchet/ratchet.ts --update`
   lo baja si hay menos, nunca lo sube.
 - Fuera de workflows: `docs/ROLLBACK.md` + `scripts/rollback/rollback.sh` (rollback MANUAL de Vercel por
-  Javier, nunca desde CI).
+  el operador, nunca desde CI).
 - `e2e.yml` — pruebas de navegador (Playwright, solo chromium con cache) de `apps/web` contra el build estatico
   y una API simulada en loopback (`apps/web/e2e/mock-api`): `pull_request` (con `paths`) y `workflow_dispatch`,
   sin secretos, `permissions: contents: read`, `timeout-minutes: 40`, reporte y trazas como artefacto 7 dias.
@@ -178,60 +178,16 @@ manualmente (`workflow_dispatch`).
 
 ### Qué cubre
 
-Cierra el hallazgo de la auditoría final de 20 rubros (rubros 9 y 20): el 0% de
-la suite de tests de este monorepo (4089+ specs) ejercitaba Postgres real — todo
-corría contra el repositorio en memoria de cada `domain-<vertical>`, que nunca
-aplica RLS ni GRANT. Este job:
+La suite de `test:unit` corre contra repositorios en memoria, que nunca aplican RLS
+ni GRANT; este gate ejercita Postgres real. Este job:
 
 1. Levanta un Postgres real (servicio `postgres:16` de GitHub Actions).
 2. Aplica, en orden, las migraciones reales de `supabase/migrations/`.
 3. Corre `scripts/verify-real-postgres-ci/run-gate.mjs`, que ejecuta como gate
    automático (pass/fail por escenario, sin lectura humana de salida) cada
    `scripts/verify-*/assertions.sql` existente — se descubren solos (ver
-   "Agregar un `verify-*` nuevo" abajo), así que esta lista se desactualiza
-   fácil; al 19-sep-2026 son:
-   - `scripts/verify-outbox-grants/` (GRANT + autorización del email outbox,
-     6 verticales).
-   - `scripts/verify-rentas-cron-rls/` (escape hatch de sesión-de-sistema en
-     RLS para los crons de `domain-rentas`).
-   - `scripts/verify-llm-usage-budget-guard/` (control de gasto de LLM del
-     superadmin).
-   - `scripts/verify-superadmin-caller-binding/` (12 funciones
-     `*_for_superadmin` atadas a `auth.uid()`).
-   - `scripts/verify-caller-binding-fase2/` (14 funciones más de `core` con el
-     mismo patrón).
-   - `scripts/verify-rentas-break-glass/` (acceso auditado de superadmin a
-     reservas de rentas).
-   - `scripts/verify-superadmin-facturacion/` (lecturas de MRR/reconciliación
-     de la suscripción SaaS).
-   - `scripts/verify-hoteles-sql-critico/` (trigger del gate de revenue,
-     índice anti-doble-captura de night-audit, `mark_charge_reversed()`, RLS
-     de reputación).
-   - `scripts/verify-restaurantes-sql/` (RPC/reglas SQL que el repositorio
-     Postgres real de restaurantes usa, incluida la zona conocida sin
-     GRANT/policy que esta verificación encontró).
-   - `scripts/verify-restaurantes-canales-escritura/` (el rol y la sesion exactos de
-     produccion -- `authenticated`, `auth.uid()` NULL -- crean cliente, direccion, aviso y
-     pedido por cada canal; el INSERT/UPDATE directo sigue denegado; migracion 048).
-   - `scripts/verify-superadmin-salud/` (latidos de crons, salud de colas
-     `messaging_outbox`, última corrida por fuente de licitaciones).
-   - `scripts/verify-superadmin-mfa-switches-orgs/` (MFA TOTP del superadmin con
-     funciones solo-sistema, interruptores de plataforma y gestión de organizaciones
-     en dos pasos; ver `docs/SUPERADMIN_SEGURIDAD.md`).
-   - `scripts/verify-superadmin-costos-planes/` (costo por evento por organización,
-     tipo de cambio, catálogo de planes y asignación en dos pasos; ver
-     `docs/SUPERADMIN_COSTOS_PLANES.md`).
-   - `scripts/verify-superadmin-cfo/` (dashboard ejecutivo CFO: lectura con
-     caller-binding, entradas de alerta y foto mensual de solo-sistema, formula
-     de ingreso sin inventar precios; ver `docs/SUPERADMIN_CFO.md`).
-   - `scripts/verify-superadmin-contratos/` (contrato por cliente: versiones
-     inmutables, vigencias traslapadas rechazadas en la base, enmiendas, rol
-     `finanzas` de solo lectura y sin acceso directo; ver
-     `docs/SUPERADMIN_CONTRATOS.md`).
-   - `scripts/verify-superadmin-gestion-organizaciones/` (doble control para
-     suspender con contrato vigente, cambio de plan atado al contrato, un solo
-     uso y vencimiento, bitácora append-only; ver
-     `docs/SUPERADMIN_ORGANIZACIONES.md`).
+   "Agregar un `verify-*` nuevo" abajo). Para la lista vigente:
+   `ls -d scripts/verify-*/` y el `README.md` de cada uno.
 
 Ver `scripts/verify-real-postgres-ci/README.md` para el detalle de cómo el
 runner deriva el resultado esperado de cada escenario, y el `README.md` de cada
@@ -276,7 +232,7 @@ era el cuello de botella del loop.
 
 **Si cambias N** (hoy 6): edita la matrix `shard: [1..N]` y el `/N` del paso; el agregador lo detecta
 solo (exige los N reportes que declaran los propios shards, y cobertura exacta). Los otros jobs del
-workflow (concurrencia, savepoint, eval-copiloto, …) no cambian.
+workflow no cambian.
 
 **Revertir**: revertir el commit del PR restaura el job único (la ejecución local sin argumentos
 sigue funcionando igual en ambos casos).
@@ -291,7 +247,7 @@ sigue funcionando igual en ambos casos).
   hace el cambio. Agregarlo es una decisión de plataforma más amplia (qué
   runner, si necesita su propio servicio de Postgres o Redis, tiempo de
   corrida), fuera del alcance del hallazgo que motivó `ci-checks.yml`.
-- No ejercita ninguna tabla/función/policy de las 6 verticales que no esté ya
+- No ejercita ninguna tabla/función/policy que no esté ya
   cubierta por un `scripts/verify-*/assertions.sql` existente. No es un fuzz ni
   un test de regresión general del esquema — es exactamente, y solamente, lo
   que cada `assertions.sql` documenta que verifica.

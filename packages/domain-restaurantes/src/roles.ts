@@ -45,6 +45,9 @@ export const REPARTIDOR_ROLES: readonly RestaurantesRole[] = ["repartidor"];
  */
 export const STAFF_INVITE_ROLES: readonly RestaurantesRole[] = ["owner", "admin"];
 
+/** Solo el dueño: datos bancarios para transferencias (migracion 108; la base exige lo mismo en su funcion de guardado). */
+export const OWNER_ROLES: readonly RestaurantesRole[] = ["owner"];
+
 export function isRestaurantesRole(value: string): value is RestaurantesRole {
   return (RESTAURANTES_ROLES as readonly string[]).includes(value);
 }

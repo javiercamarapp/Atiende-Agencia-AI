@@ -68,7 +68,7 @@ describe("vigilarTokenMeta", () => {
     expect(e[0]).toBeNull();
     expect(e[2]).toBe("superadmin.whatsapp.token_por_vencer");
     expect(e[5]).toBe("El token de WhatsApp (Meta) vence en 7 día(s)");
-    expect(e[7]).toBe("/superadmin/salud");
+    expect(e[7]).toBe("/superadmin/operacion?tab=salud");
     expect(e[10]).toBe("superadmin.whatsapp.token_por_vencer:u7:2026-10-14");
   });
 

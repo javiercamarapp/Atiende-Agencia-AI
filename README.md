@@ -4,145 +4,88 @@
 
 # Atiende
 
-Monorepo (npm workspaces) de **Atiende**: un backend Hono (`apps/api`) + una
-SPA Vite/React (`apps/web`) + jobs de scheduler (`apps/worker`), únicos para
-**6 verticales de negocio** (restaurantes, hoteles, citas, licitaciones,
-rentas, despachos) sobre un núcleo compartido de tenancy/auth/gateway de LLM
-(`packages/core-*`, `packages/agent-core`), más un back office de plataforma
-(**superadmin**) transversal a las 6.
+Plataforma para restaurantes: recibe pedidos por **WhatsApp** y por **teléfono** con agentes de IA, y los lleva al panel de la
+sucursal hasta la entrega.
 
-No hay número de migraciones/tests/paquetes escrito aquí a propósito — todos
-se pudren rápido con el ritmo de esta rama. Donde este documento necesita uno,
-apunta al comando que lo calcula.
+## Módulos
 
-## Estado real por vertical (19-sep-2026)
+- **Pedidos**: tablero en vivo por estado, programados, historial y comandas al POS.
+- **Menú**: categorías, productos, precios por sucursal, disponibilidad e importación desde PDF o foto.
+- **Sucursales y zonas**: horarios, reglas de pedido, zonas y geocercas de reparto.
+- **Clientes**: ficha, historial e importación.
+- **Agente de WhatsApp**: toma pedidos con las herramientas del dominio, pasa a una persona cuando hace falta y avisa al cliente.
+- **Agente de voz**: atiende llamadas (Gemini Live sobre LiveKit + Twilio) con el mismo registro de herramientas.
+- **Repartidores**: acceso por teléfono, entregas asignadas y estados en camino y entregado.
+- **Reportes**: resumen, cierres del día, chat de datos e indicadores del agente.
+- **Superadmin**: Resumen, Cuentas, Agentes, Consumo y costos, Operación, Seguridad y Privacidad.
 
-Cada fila resume lo que SÍ funciona de punta a punta contra Postgres real y lo
-que sigue honestamente pendiente. Para el detalle completo, fase por fase, ver
-el `README.md` de cada `packages/domain-<vertical>/` y de cada
-`apps/{api,web,worker}/src/.../<vertical>/`.
+## Stack
 
-| Vertical | Funciona de punta a punta | Pendiente honesto |
-|---|---|---|
-| **restaurantes** | Catálogo, pedidos, clientes, promociones, repartidor, staff, KPIs, agente de WhatsApp con LLM real (envío vía Meta Graph API, credencial pendiente de pegar). | Voz por teléfono (Gemini Live + LiveKit): núcleo de llamada, simulador, prueba ciega y llamada de prueba del panel listos; falta el worker de telefonía y las credenciales (ver `docs/VOZ-PM.md`). El checkout público (web/voz/WhatsApp) sí crea pedidos contra Postgres real (verificado, ver "Problemas conocidos"); pendientes: pantalla de comandas del POS y credenciales/número de WhatsApp de cada sucursal. Documentación del agente y de la operación en `docs/restaurantes/`. |
-| **hoteles** | Reservas/folios/CFDI de hospedaje (timbrado real vía Finkok/SW Sapien, credencial pendiente), housekeeping, fraude, P&L (USALI), checador de asistencia. | El gate/estado de **revenue management** (shadow/propone/autopilot) es real, pero **no existe ningún motor que produzca una recomendación de tarifa** — solo la máquina de estados, el backtest y la explicación de un precio ya dado. Reputación clasifica reseñas y responde, pero sin ingesta automática de Google/Booking/TripAdvisor (requiere esas credenciales). |
-| **citas** | Agenda, reservar/cancelar/confirmar/completar/no-show, horarios y excepciones editables, staff, sincronización real de calendario — **Google Calendar, Cal.com y CalDAV**, credencial por profesional. | Receptor de webhooks de Google Calendar (hoy solo sincronización por lote). |
-| **licitaciones** | Conectores OCDS reales y verificados contra la fuente pública: **Nuevo León** (333 convocatorias vigentes confirmadas). Post-adjudicación, cobranza, inconformidades, renovaciones. | **CDMX**: conector real y completo, pero la fuente pública que consume está estancada desde 2023 (no produce convocatorias vigentes hoy). Cobertura nacional depende de un **agregador comercial de pago sin proveedor elegido todavía** (`LICITACIONES_AGGREGATOR_API_KEY`) — ComprasMX en vivo y el DOF no se automatizan (reCAPTCHA/Akamai). |
-| **rentas** | Reservas, bloqueos, pricing, sincronización iCal con Airbnb/Booking/VRBO, finanzas y payouts a propietario, limpieza, onboarding self-service, portal de propietario, break-glass de superadmin (**solo lectura**). | Mensajería con huésped tiene aprobación humana real, pero **ningún cliente HTTP real de partner** (Airbnb/Vrbo/Booking.com) existe todavía — enviar un mensaje aprobado siempre falla hasta que se construya. |
-| **despachos** | CFDI/facturación, conciliación bancaria, migración de catálogo contable, cierre mensual, devolución de IVA, nómina, bookkeeping, declaraciones, cobranza, staff — panel completo. Correo real con disparo inline (además del cron diario) desde una acción real de staff, p.ej. `POST .../vencimientos/:id/escalar`. | Sin agente de WhatsApp/voz (es el único vertical solo-correo). Ver "Problemas conocidos" abajo. |
+React + Vite (SPA) · Hono en Vercel (una función) · Supabase / Postgres con RLS · npm workspaces · Vitest y Playwright.
+Modelos de lenguaje por OpenRouter (`docs/LLM-GATEWAY.md`).
 
-## Voz (patrón oficial)
-
-Restaurantes (1-oct-2026), hoteles y citas (3-oct-2026) montan SU agente de voz (persona, prompt, herramientas y
-guardias propias) sobre `packages/voice-core`, con la misma escalera de plataforma (Gemini Live -> cascada OpenRouter -> persona/buzón) y el mismo costo
-por minuto; ver `packages/voice-core/README.md`, `packages/domain-hoteles/src/voz/`, `packages/domain-citas/src/voz/` y, para restaurantes, `docs/VOZ-PM.md`.
-
-Cada vertical expone rutas HTTP entrantes (`apps/api/src/routes/verticals/<vertical>/voice-tools.ts`) que el worker de telefonía de `voice-core` llama
-durante una llamada en curso, autenticadas con el secreto `x-atiende-tool-secret` (compartido de plataforma en restaurantes y citas, por property en
-hoteles) y nunca con `authMiddleware`/`Origin`, porque el worker no los manda. El repo no inicia llamadas por sí mismo: el worker de telefonía (LiveKit SIP)
-aún no existe en el repo, así que la voz de las tres verticales se prueba hoy con el simulador y la vista previa del panel.
-
-El paquete `packages/voice-gateway` (dirección saliente hacia un proveedor externo) se retiró del árbol por falta de cualquier consumidor real. Detalle
-en `docs/CREDENCIALES.md`.
-
-## Problemas conocidos
-
-**Sesión de sistema y `core.property` (corregido y verificado el 4-oct-2026).** La policy de SELECT de `core.property` no contemplaba la sesión de
-sistema (`auth.uid()` NULL) que usan los flujos sin usuario autenticado (checkout público, agente de voz y de WhatsApp): todo JOIN contra `core.property`
-devolvía cero filas y crear un pedido por esos canales fallaba con "Sucursal no encontrada". Lo corrige `packages/db/migrations/0015_core_rls_sesion_sistema.sql`
-(espejo `supabase/migrations/20240101000136_...`). Se verificó contra un Postgres efímero real, con todas las migraciones del repo aplicadas, con los scripts
-`scripts/verify-restaurantes-sql` (24 de 24 escenarios, incluido el recorrido público completo búsqueda de sucursal -> pedido idempotente) y
-`scripts/verify-restaurantes-storefront` (14 de 14); ambos corren además en el gate de CI. Lo que **no** se auditó: otros flujos de sistema de las demás verticales
-con el mismo patrón (JOIN contra `core.property` bajo sesión de sistema); si alguno devuelve cero filas, es un bug de disponibilidad, no de fuga de datos.
-Contra una base de producción que aún no tenga la 0015 el síntoma sigue siendo ése: hay que confirmar que esa migración esté aplicada antes de dar por sano el checkout público.
-
-## Servidores MCP (`packages/mcp-servers/`)
-
-Único con código real: **`@atiende/mcp-cfdi`** (timbrado/cancelación de CFDI
-de hospedaje, dual-PAC Finkok/SW Sapien). Las 9 carpetas reservadas que había
-para otros servidores MCP (`billing`, `channel-manager`, `energy`,
-`expediente`, `locks`, `pms`, `pos`, `scheduling`, `shared` — cada una solo
-con un `README.md`, sin código ni `package.json`) se retiraron el 19-sep-2026:
-ningún flujo real las invocaba y su sola presencia en el árbol sugería
-capacidades que el repo no tiene. Detalle en `packages/mcp-servers/README.md`.
-
-## Superadmin (back office de plataforma)
-
-Dashboard, prospectos, "entrar a un panel" con sesión propia sin datos de
-cliente real, Gasto de API (tope de LLM por organización/plataforma),
-Integraciones (`GET /superadmin/integraciones`, qué credencial falta pegar),
-Break-glass (acceso auditado y de solo lectura a datos de un tenant, hoy solo
-para rentas), Facturación (MRR/reconciliación de la suscripción SaaS propia de
-Atiende vía Stripe, con bitácora completa y filtrable de CADA intento de
-`POST /billing/webhook` — procesado/ignorado/rechazado/error, incluidos los
-rechazos por firma inválida que antes no quedaban registrados en ningún
-lado — ver `packages/db/migrations/0018_billing_webhook_registro.sql`) y
-Salud operativa (`/superadmin/salud`,
-`apps/api/src/routes/superadmin-salud.ts`: latidos de los 17 crons de
-`vercel.json` vía `withHeartbeat`, salud de las 6 colas `messaging_outbox`
-—citas/hoteles/restaurantes/despachos/rentas/licitaciones— y última corrida
-por fuente de licitaciones). Todas las funciones `security definer` que
-exponen este back office están atadas a `auth.uid()` del caller real — ver
-`docs/DEPLOY.md` para la lección de orden de despliegue que dejaron esos
-fixes.
-
-## Qué falta para desplegar
-
-**`docs/CREDENCIALES.md`** es la lista única y generada-desde-código de qué
-variable de entorno falta pegar para que cada pieza deje de responder 503
-honesto. **`docs/DEPLOY.md`** documenta el orden seguro (Supabase + Vercel,
-tier free) y las lecciones aprendidas — en particular, que mergear un PR a
-`main` **no** aplica sus migraciones a la base real, y que un cambio que toca
-a la vez SQL y la sesión con que la API lo invoca se despliega código primero.
-
-## Demo de restaurantes (Los Taquitos de PM)
-
-La demo completa de PM en **T7 García Lavín** —chat estilo WhatsApp en `/demo/<slug>` conectado al agente real (sin Meta), pedidos reales que
-llegan al panel de cocina, 8 semanas de datos con el ritmo real de T7 y checklist de «Primeros pasos»— se arma con **un comando**
-(`npm run demo:pm`, dry-run por omisión; `npm run demo:verificar` comprueba lo cargado), se presenta con el guion `docs/demo-pm/guion.md` y se
-carga (y se borra) con el runbook `docs/demo-pm/runbook.md`. El chat necesita una llave de proveedor LLM en el servidor; sin ella dice «Agente no
-disponible: requiere OPENROUTER_API_KEY» (no hay respuestas simuladas).
-
-## Desarrollo
+## Estructura
 
 ```
-npm install
+apps/
+  web/            SPA: panel de restaurantes, superadmin y páginas públicas
+  api/            API Hono (entrada de Vercel en src/vercel.ts; api/index.js en la raíz es el bundle)
+  voice-worker/   proceso de telefonía (LiveKit SIP), fuera de Vercel
+packages/
+  domain-restaurantes/   dominio: pedidos, menú, sucursales, agentes, voz, cierres, privacidad
+  db/                    motor Postgres, migraciones de core, notificaciones
+  agent-core/            gateway de LLM y chat de datos
+  voice-core/            núcleo de la llamada de voz
+  whatsapp-gateway/      envío y webhooks de Meta
+  core-auth, core-authz, core-tenancy, core-pii, core-ratelimit, core-email, billing, config, ui
+supabase/migrations/     espejo de migraciones para la Supabase CLI
+scripts/                 verificadores contra Postgres real, smoke, respaldo, semillas de demo
+docs/                    operación (ver abajo)
+```
+
+## Correr en local
+
+```bash
+npm ci
+cp .env.example .env                                  # variables: docs/CREDENCIALES.md
+node --experimental-strip-types apps/web/e2e/mock-api/main.ts &   # API simulada en 127.0.0.1:8788
+VITE_API_BASE_URL=http://127.0.0.1:8788 npm run dev -w @atiende/web
+```
+
+La API real solo corre como función de Vercel (`apps/api/src/vercel.ts`); no hay servidor Node independiente. La demo de restaurantes
+se carga con `npm run demo:pm` (dry-run por omisión; guion y runbook en `docs/demo-pm/`).
+
+## Probar
+
+```bash
 npm run typecheck
 npm run lint
-npm run test:unit
+npx vitest run <ruta> --maxWorkers=2     # solo lo que tocas; la suite completa la corre el CI
+npm run test:e2e                         # navegador contra el build estático y la API simulada (docs/QA-E2E.md)
 ```
 
-`npm install` es para desarrollo local. En CI (`.github/workflows/ci-checks.yml`,
-agregado 19-sep-2026) corre `npm ci` (instalación reproducible desde
-`package-lock.json`, no `npm install`), seguido de los 3 comandos de arriba
-(`typecheck`, `lint`, `test:unit`) y del build de producción de `apps/web`
-(`npm run build --workspace apps/web`) — antes de eso, un `test:unit` en
-verde en un PR era solo la palabra local de quien lo construía. Ese workflow
-corre en cada `pull_request` y cada `push` a `main`, **salvo** cuando el
-diff completo cae fuera de `apps/**`/`packages/**` y son solo archivos
-`.md`/`docs/**` que no sean `docs/DEPLOY.md` ni
-`supabase/migrations/README.md` (`paths` con exclusiones, ver el comentario
-de cabecera del workflow para el detalle exacto). Ver ese workflow para qué
-más corre y qué no.
+`npm run verify:migration-versions` revisa los espejos de migraciones. Los `scripts/verify-*/` corren contra Postgres real en
+`postgres-real-gate.yml`. Workflows: `.github/workflows/README.md`.
 
-`npm run test:coverage` corre la misma suite instrumentada con
-`@vitest/coverage-v8` — ver `docs/COBERTURA.md` para qué mide, qué NO mide
-(no certifica SQL/RLS — eso es el gate de Postgres real de abajo) y de dónde
-sale el umbral configurado. **No** corre en CI (solo `test:unit`, que no
-activa el umbral de cobertura — ver el comentario de `vitest.config.ts`);
-se corre a mano cuando hace falta medir cobertura real.
+## Desplegar
 
-`npm run verify:migration-versions` y `npm run verify:env` son guards propios
-de este repo — ver `scripts/README.md`. `verify:migration-versions` corre
-como **paso dedicado contra `supabase/migrations/` real** dentro del gate de
-Postgres (`.github/workflows/postgres-real-gate.yml`), antes de instalar
-`psql` — ese es el único lugar donde corre en CI. La spec
-`packages/db/tests/migration-versions-guard.spec.ts`, que sí corre dentro de
-`npm run test:unit` (y por lo tanto en `ci-checks.yml`), NO es ese guard:
-solo prueba la lógica del checker contra árboles sintéticos en un
-directorio temporal, nunca contra `supabase/migrations/` real — no lo
-sustituye ni lo vuelve redundante. `verify:env` no tiene ninguna spec ni
-paso de CI propio; se corre a mano. Los `scripts/verify-*/` que corren
-contra Postgres real (RLS/GRANT reales, no el repositorio en memoria) tienen
-su propio `run.sh` y corren automáticamente en CI
-(`.github/workflows/postgres-real-gate.yml`), en un workflow separado.
+Mergear a `main` despliega a Producción en Vercel (código y crons de `vercel.json`). **Las migraciones van aparte**: nadie las aplica al
+fusionar, y el código debe funcionar contra la base sin migrar. Detalle en `docs/DEPLOY.md`.
+
+## Documentos
+
+| Tema | Documento |
+|---|---|
+| Despliegue y orden de migraciones | `docs/DEPLOY.md` |
+| Crons | `docs/CRONS.md` |
+| Variables de entorno | `docs/CREDENCIALES.md` |
+| Notificaciones in-app | `docs/NOTIFICACIONES.md` |
+| Rollback | `docs/ROLLBACK.md` |
+| Respaldo y restauración | `docs/RESPALDO-Y-RESTAURACION.md` |
+| E2E de navegador | `docs/QA-E2E.md` |
+| Incidentes, rotación de llaves, desastre | `docs/runbooks/INCIDENTES.md`, `docs/runbooks/ROTACION-DE-LLAVES.md`, `docs/runbooks/DR.md` |
+| Voz | `docs/VOZ-PM.md`, `apps/voice-worker/README.md` |
+| Ajustes del agente | `docs/AJUSTES-AGENTE-RESTAURANTES.md` |
+| Gateway de LLM | `docs/LLM-GATEWAY.md` |
+| Migraciones | `supabase/migrations/README.md` |
+| Licencias de marcas | `LICENCIAS-MARCAS.md` |

@@ -3,6 +3,7 @@
 // Los textos del cliente son parafraseados (inspirados en los escenarios de T7, sin datos reales).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MARTES_14H, nuevoViaje, pedidosDe, TEL_CLIENTE, type Viaje } from "./arnes-viaje.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 const PASTOR_500 = "Pastor — 500 g";
 const COCA = "Coca-Cola";
@@ -11,7 +12,7 @@ const recoger = (v: Viaje, items: unknown[]) => ({ branch_slug: "garcia-lavin", 
 
 async function cotizado(v: Viaje, items: unknown[], texto = "Total $556.00. ¿Es correcto?") {
   v.guion([{ tools: [{ name: "cotizar_pedido", args: recoger(v, items) }] }, { texto }]);
-  return v.escribe("Medio kilo de pastor y dos cocas para recoger");
+  return v.escribe("Medio kilo de pastor y dos cocas para recoger, pago en efectivo");
 }
 
 function itemsBase(v: Viaje) {
@@ -154,7 +155,7 @@ describe("viaje WhatsApp PM: el servidor, no el modelo, protege el precio y el p
       { tools: [{ name: "crear_pedido", args: { ...recoger(v, items), customer_name: "QA", payment_method: "efectivo" } }] },
       { texto: "Listo." },
     ]);
-    await v.escribe("Medio kilo de pastor y dos cocas para recoger, ya confírmalo");
+    await v.escribe("Medio kilo de pastor y dos cocas para recoger, ya confírmalo, pago en efectivo");
     expect(await pedidosDe(v)).toHaveLength(0);
   });
 

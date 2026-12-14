@@ -134,11 +134,11 @@ describe("GET /auth/google/iniciar + /auth/google/callback", () => {
     const app = buildApp(deps);
 
     fakeGoogle.setNextUser({ sub: "google-sub-desconocido", email: "nadie-invito-a-este-correo@example.com", emailVerified: true });
-    const { code, state } = await autorizarConGoogle(app, "hoteles");
+    const { code, state } = await autorizarConGoogle(app, "restaurantes");
     const callback = await app.request(`/auth/google/callback?code=${code}&state=${state}`);
     expect(callback.status).toBe(302);
     const finalUrl = new URL(callback.headers.get("location")!);
-    expect(finalUrl.pathname).toBe("/hoteles/login");
+    expect(finalUrl.pathname).toBe("/restaurantes/login");
     expect(finalUrl.searchParams.get("google_error")).toBe("cuenta_no_invitada");
   });
 
@@ -147,7 +147,7 @@ describe("GET /auth/google/iniciar + /auth/google/callback", () => {
     const deps = { ...base.deps, env: { ...base.deps.env, googleOAuth: null } };
     const app = buildApp(deps);
 
-    const iniciar = await app.request("/auth/google/iniciar?vertical=hoteles");
+    const iniciar = await app.request("/auth/google/iniciar?vertical=restaurantes");
     expect(iniciar.status).toBe(503);
     const callback = await app.request("/auth/google/callback?code=x&state=y");
     expect(callback.status).toBe(503);

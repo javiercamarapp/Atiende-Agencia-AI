@@ -50,10 +50,10 @@ describe("clock-guard (seleccion de specs sensibles al reloj)", () => {
     expect(faltan).toEqual([]);
   });
 
-  it("no hay duplicados y cubre los casos que motivaron el guard (rentas-pricing, hoteles night-audit, fin de mes)", () => {
+  it("no hay duplicados y cubre las fronteras de fecha del negocio y del reloj simulado", () => {
     expect(new Set(SPECS_SENSIBLES_AL_RELOJ).size).toBe(SPECS_SENSIBLES_AL_RELOJ.length);
     const texto = SPECS_SENSIBLES_AL_RELOJ.join("\n");
-    for (const requerida of ["rentas-pricing-servidor-hoy", "hoteles-night-audit-servidor-hoy", "reloj-simulado-fronteras", "despachos-cierre-mensual-servidor-hoy"]) {
+    for (const requerida of ["fecha-negocio", "reloj-simulado-fronteras", "zona-horaria-branch-savepoint"]) {
       expect(texto).toContain(requerida);
     }
   });

@@ -131,14 +131,20 @@ describe("SinOrganizacionPage y SeleccionarVerticalPage", () => {
     expect(rendered.container.textContent).toContain("de citas");
   });
 
-  it("SeleccionarVertical ofrece las 6 verticales con enlace a su login y los textos legales", () => {
+  it("SeleccionarVertical ofrece Atiende Restaurantes, Arrendia y Likida, y los textos legales", () => {
     rendered = renderComponent(
       <MemoryRouter>
         <SeleccionarVerticalPage />
       </MemoryRouter>,
     );
     const hrefs = [...rendered.container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    for (const v of ["despachos", "citas", "hoteles", "licitaciones", "rentas", "restaurantes"]) expect(hrefs).toContain(`/${v}/login`);
+    expect(hrefs).toContain("/restaurantes/login");
+    // Solo Atiende Restaurantes vive aquí: rentas abre Arrendia y transportes abre Likida; las demás verticales ya no existen.
+    for (const v of ["despachos", "citas", "hoteles", "licitaciones", "rentas"]) expect(hrefs).not.toContain(`/${v}/login`);
+    expect(hrefs).toContain("https://arrendia.vercel.app");
+    expect(hrefs).toContain("https://likida.ai");
+    expect(rendered.container.textContent).toContain("Arrendia");
+    expect(rendered.container.textContent).toContain("Likida");
     expect(hrefs).toContain("/terminos");
     expect(hrefs).toContain("/privacidad");
     // Alta autoservicio: CTA de registro de restaurantes.

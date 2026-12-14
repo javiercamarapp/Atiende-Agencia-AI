@@ -5,6 +5,7 @@ import { textoContradiceConfirmacion } from "../src/whatsapp/llm-turn-handler.ts
 import { idDeBoton } from "../src/whatsapp/botones-confirmacion.ts";
 import { recibirMensajeConEspera, responderTrasEspera } from "../src/whatsapp/inbound.ts";
 import { MARTES_14H, nuevoViaje, pedidosDe, TEL_CLIENTE, type Viaje } from "./qa-viaje/arnes-viaje.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -21,7 +22,7 @@ async function conResumen(v: Viaje) {
     { tools: [{ name: "cotizar_pedido", args: { branch_slug: "garcia-lavin", canal: "recoger", payment_method: "efectivo", items: items(v), customer_name: "Ana Prueba" } }] },
     { texto: "Permítame repetirle su pedido: 2 Coca-Cola. Total $106.00. ¿Es correcto?" },
   ]);
-  await v.escribe("dos cocas");
+  await v.escribe("dos cocas, pago en efectivo");
 }
 async function toques(v: Viaje) {
   const flow = await v.world.repo.readOrderFlow(v.world.organizationId, `wa:${TEL_CLIENTE}`);

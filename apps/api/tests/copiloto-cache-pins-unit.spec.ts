@@ -4,11 +4,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { DataChatToolResult } from "@atiende/agent-core/data-chat";
 import type { TenancyEngine, TenantDbSession } from "@atiende/core-tenancy";
-import { buildCitasDataChatCatalog } from "@atiende/domain-citas";
-import { buildDespachosDataChatCatalog } from "@atiende/domain-despachos";
-import { buildHotelesDataChatCatalog } from "@atiende/domain-hoteles";
-import { buildLicitacionesDataChatCatalog } from "@atiende/domain-licitaciones";
-import { buildRentasDataChatCatalog } from "@atiende/domain-rentas";
 import { buildRestaurantesDataChatCatalog } from "@atiende/domain-restaurantes";
 import { parseDataChatBody } from "../src/data-chat/body.ts";
 import { CACHEABLE_TOOLS, PostgresDataChatCacheStore, UpstashDataChatCacheStore, createDataChatCacheStore } from "../src/data-chat/cache.ts";
@@ -17,7 +12,7 @@ import { redactQuestionForStorage } from "../src/data-chat/conversaciones.ts";
 import { PostgresPinsRepository, parseCreatePin, parsePatchPin, type PinScope } from "../src/data-chat/pins.ts";
 import { AbortAwareFakeSession } from "../../../packages/db/tests/support/aborting-fake-session.ts";
 
-const SCOPE: PinScope = { organizationId: "00000000-0000-0000-0000-0000000000a1", userId: "00000000-0000-0000-0000-0000000000b1", vertical: "hoteles" };
+const SCOPE: PinScope = { organizationId: "00000000-0000-0000-0000-0000000000a1", userId: "00000000-0000-0000-0000-0000000000b1", vertical: "restaurantes" };
 const ID = "00000000-0000-0000-0000-0000000000c1";
 
 function pgError(code: string, message: string): Error & { code: string } {
@@ -77,11 +72,11 @@ describe("fijados contra la base SIN MIGRAR (0045 pendiente): vacio honesto y se
     const session = new AbortAwareFakeSession([
       {
         match: /from core\.data_chat_message/i,
-        respond: () => [{ blocks: [{ tool: "ocupacion_adr_revpar", title: "Ocupación de ana@x.mx" }], tool_calls: [{ tool: "ocupacion_adr_revpar", args: { periodo: "hoy", extra: { x: 1 } } }] }],
+        respond: () => [{ blocks: [{ tool: "ventas_por_dia", title: "Ventas de ana@x.mx" }], tool_calls: [{ tool: "ventas_por_dia", args: { periodo: "hoy", extra: { x: 1 } } }] }],
       },
     ]);
     const origin = await new PostgresPinsRepository(session).origin(SCOPE, ID, 2, 0);
-    expect(origin).toEqual({ tool: "ocupacion_adr_revpar", args: { periodo: "hoy" }, title: "Ocupación de [correo]" });
+    expect(origin).toEqual({ tool: "ventas_por_dia", args: { periodo: "hoy" }, title: "Ventas de [correo]" });
   });
 
   it("origin: bloque inexistente o sin llamada registrada -> null", async () => {
@@ -102,7 +97,7 @@ describe("cuerpos de los fijados", () => {
 
   it("edicion: compartido y/o titulo; vacio o campo ajeno se rechaza", () => {
     expect(parsePatchPin({ compartido: true })).toEqual({ compartido: true });
-    expect(parsePatchPin({ titulo: "  Ocupación   del mes " })).toEqual({ titulo: "Ocupación del mes" });
+    expect(parsePatchPin({ titulo: "  Ventas   del mes " })).toEqual({ titulo: "Ventas del mes" });
     for (const bad of [{}, { compartido: "si" }, { titulo: "   " }, { autor: "x" }]) expect(() => parsePatchPin(bad as Record<string, unknown>)).toThrow();
   });
 
@@ -131,7 +126,7 @@ function fakeEngine(session: TenantDbSession, seen: unknown[] = []): TenancyEngi
   };
 }
 
-const RESULT: DataChatToolResult = { status: "ok", source: "Reservas", scopeLabel: "todos tus hoteles", columns: [{ key: "a", label: "A", kind: "integer" }], rows: [{ a: 1 }] };
+const RESULT: DataChatToolResult = { status: "ok", source: "Pedidos de restaurantes", scopeLabel: "todas tus sucursales", columns: [{ key: "a", label: "A", kind: "integer" }], rows: [{ a: 1 }] };
 
 describe("cache en Postgres: sesion de sistema propia y degradacion a miss", () => {
   it("get/set usan una sesion de sistema (userId null) y las funciones definer; el ttl va en segundos", async () => {
@@ -205,7 +200,7 @@ describe("cache en Upstash", () => {
 });
 
 describe("bitacora con ruta contra la base SIN MIGRAR", () => {
-  const entry = { organizationId: SCOPE.organizationId, userId: SCOPE.userId, vertical: "hoteles", tool: "ocupacion_adr_revpar", params: { periodo: "hoy" }, outcome: "ok" as const, rowCount: 1, durationMs: 5, route: "cache" as const };
+  const entry = { organizationId: SCOPE.organizationId, userId: SCOPE.userId, vertical: "restaurantes", tool: "ventas_por_dia", params: { periodo: "hoy" }, outcome: "ok" as const, rowCount: 1, durationMs: 5, route: "cache" as const };
 
   it("con 0045: una sola llamada de 8 argumentos con la ruta", async () => {
     const session = new AbortAwareFakeSession([{ match: /record_data_chat_query/i, respond: () => [{}] }]);
@@ -236,29 +231,11 @@ describe("bitacora con ruta contra la base SIN MIGRAR", () => {
 });
 
 describe("lista blanca de cache", () => {
-  it("cada herramienta cacheable existe en el catalogo REAL de su vertical (un renombre no la deja fuera en silencio)", () => {
-    const stub = {} as never;
-    const catalogs = {
-      restaurantes: buildRestaurantesDataChatCatalog(stub),
-      hoteles: buildHotelesDataChatCatalog(stub),
-      rentas: buildRentasDataChatCatalog(stub),
-      citas: buildCitasDataChatCatalog(stub),
-      despachos: buildDespachosDataChatCatalog(stub),
-      licitaciones: buildLicitacionesDataChatCatalog(stub),
-    };
+  it("cada herramienta cacheable existe en el catalogo REAL de restaurantes (un renombre no la deja fuera en silencio)", () => {
+    const real = new Set(buildRestaurantesDataChatCatalog({} as never).tools.map((t) => t.name));
     for (const [vertical, names] of Object.entries(CACHEABLE_TOOLS)) {
-      const real = new Set(catalogs[vertical as keyof typeof catalogs].tools.map((t) => t.name));
+      expect(vertical).toBe("restaurantes");
       for (const name of names) expect(real.has(name), `${vertical}.${name}`).toBe(true);
     }
-  });
-
-  it("las herramientas con nombres de personas NO estan en la lista (propietarios, profesionales, clientes con RFC, emisores)", () => {
-    const excluidas: Record<string, string[]> = {
-      rentas: ["ingresos_por_propietario", "liquidaciones_propietarios"],
-      citas: ["ocupacion", "no_shows_y_cancelaciones", "huecos_libres"],
-      despachos: ["cartera_por_cliente", "impuestos_del_mes", "obligaciones_fiscales", "cierres_pendientes", "alertas_efos", "carga_de_trabajo"],
-      licitaciones: ["preguntas_junta_pendientes", "go_no_go", "renovaciones"],
-    };
-    for (const [vertical, names] of Object.entries(excluidas)) for (const n of names) expect(CACHEABLE_TOOLS[vertical]!.has(n), `${vertical}.${n}`).toBe(false);
   });
 });

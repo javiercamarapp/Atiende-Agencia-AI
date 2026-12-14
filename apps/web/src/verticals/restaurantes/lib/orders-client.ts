@@ -96,6 +96,9 @@ export interface OrderSummary {
    * `null`/ausentes en pedidos normales, anteriores o contra una base sin migrar. */
   readonly programadoPara?: string | null;
   readonly promovidoAt?: string | null;
+  /** Migración 115: envío por distancia cobrado en el pedido (YA incluido en `total`). `null`/ausente sin envío, en pedidos anteriores,
+   * de sucursales sin tarifa o contra una base sin migrar. */
+  readonly envio?: { readonly monto: number; readonly distanciaKm: number; readonly conLluvia: boolean } | null;
 }
 
 export interface OrderListFilter {
@@ -134,6 +137,25 @@ export async function fetchOrders(fetchImpl: typeof fetch, apiBaseUrl: string, t
 export async function fetchOrder(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, orderId: string): Promise<OrderSummary> {
   const body = await fetchJson<{ order: OrderSummary }>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/orders/${encodeURIComponent(orderId)}`, token);
   return body.order;
+}
+
+/** «Quien lo metio» (migracion 118 / 090): lo calcula el servidor; sin telefonos ni correos, solo el nombre de quien lo capturo. */
+export type QuienCapturoPedido = "agente_whatsapp" | "agente_voz" | "staff" | "tienda_web" | "plataforma" | "importacion" | "desconocido";
+
+export interface OrigenPedidoWire {
+  readonly quien: QuienCapturoPedido;
+  readonly fuente: "web" | "voice" | "whatsapp" | "admin" | "rappi" | "uber" | null;
+  readonly canalCaptura: "llamada" | "mostrador" | "whatsapp_manual" | null;
+  readonly capturadoPorNombre: string | null;
+  readonly creadoEn: string;
+}
+
+export async function fetchOrigenPedido(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, orderId: string): Promise<OrigenPedidoWire> {
+  const body = await fetchJson<{ origen?: OrigenPedidoWire }>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/orders/${encodeURIComponent(orderId)}/origen`, token);
+  const o = body?.origen;
+  // Sin la forma esperada (servidor viejo): error honesto; el detalle muestra «No disponible», nunca un origen inventado.
+  if (!o || typeof o.quien !== "string" || typeof o.creadoEn !== "string") throw new Error("origen no disponible");
+  return o;
 }
 
 /** Id corto del pedido para mostrar («a1b2c3d4»): los primeros 8 caracteres del uuid. */

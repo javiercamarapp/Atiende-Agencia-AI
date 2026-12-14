@@ -13,16 +13,11 @@ import type { TenantDbSession } from "@atiende/core-tenancy";
 import { decidirEnvio, emitirNotificacion, registrarMensaje } from "@atiende/db";
 import type { MedidorMensajes } from "@atiende/whatsapp-gateway";
 
-export type VerticalMedidor = "citas" | "hoteles" | "restaurantes" | "rentas" | "licitaciones" | "despachos";
+export type VerticalMedidor = "restaurantes";
 
 /** Ids del catalogo, literales (el catalogo y su prueba verifican que este archivo los emite). */
 const EVENTOS_ORGANIZACION = {
-  hoteles: { aviso80: "hoteles.plan.mensajes_80", excedido: "hoteles.plan.mensajes_excedido" },
   restaurantes: { aviso80: "restaurantes.plan.mensajes_80", excedido: "restaurantes.plan.mensajes_excedido" },
-  rentas: { aviso80: "rentas.plan.mensajes_80", excedido: "rentas.plan.mensajes_excedido" },
-  licitaciones: { aviso80: "licitaciones.plan.mensajes_80", excedido: "licitaciones.plan.mensajes_excedido" },
-  citas: { aviso80: "citas.plan.mensajes_80", excedido: "citas.plan.mensajes_excedido" },
-  despachos: { aviso80: "despachos.plan.mensajes_80", excedido: "despachos.plan.mensajes_excedido" },
 } as const satisfies Record<VerticalMedidor, { aviso80: string; excedido: string }>;
 
 const EVENTOS_SUPERADMIN = { aviso80: "superadmin.plan.mensajes_80", excedido: "superadmin.plan.mensajes_excedido" } as const;

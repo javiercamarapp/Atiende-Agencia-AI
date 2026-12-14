@@ -9,8 +9,8 @@
 import { Hono } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { CUSTOMER_FRECUENCIAS, CUSTOMER_TIERS, ClienteMemoriaNoDisponibleError, IMPORTACION_MAX_FILAS, MANAGER_ROLES, STAFF_INVITE_ROLES, UUID_PATTERN, getCustomerDetailById, maskPhone, prepararImportacionClientes } from "@atiende/domain-restaurantes";
-import type { CustomerAddressChanges, CustomerFrecuencia, CustomerListItem, CustomerProfilePatch, CustomerTier, PreferenceAction } from "@atiende/domain-restaurantes";
+import { CUSTOMER_FRECUENCIAS, CUSTOMER_ORDENES, CUSTOMER_SEGMENTOS, CUSTOMER_TIERS, ClienteMemoriaNoDisponibleError, esProcedenciaValida, IMPORTACION_MAX_FILAS, MANAGER_ROLES, STAFF_INVITE_ROLES, UUID_PATTERN, getCustomerDetailById, maskPhone, prepararImportacionClientes } from "@atiende/domain-restaurantes";
+import type { CustomerAddressChanges, CustomerFrecuencia, CustomerListItem, CustomerOrdenCartera, CustomerSegmento, CustomerProfilePatch, CustomerTier, PreferenceAction } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
@@ -25,7 +25,37 @@ const ERRORES_MAX_EN_RESPUESTA = 100;
 const HUELLA_PATTERN = /^[0-9a-f]{64}$/;
 
 function serializeCustomer(cust: CustomerListItem, minima: boolean) {
-  return { id: cust.id, name: cust.name, phone: telefonoDeCliente(minima, cust.phone), orderCount: cust.orderCount, tier: cust.tier, lastOrderAt: cust.lastOrderAt };
+  return {
+    id: cust.id,
+    name: cust.name,
+    phone: telefonoDeCliente(minima, cust.phone),
+    orderCount: cust.orderCount,
+    tier: cust.tier,
+    lastOrderAt: cust.lastOrderAt,
+    // Migracion 118 (sin ella no viajan): procedencia, gasto y pedidos vigentes, sucursales donde ha pedido. Sin PII.
+    ...(cust.procedencia !== undefined ? { procedencia: cust.procedencia } : {}),
+    ...(cust.totalGastado !== undefined ? { totalGastado: cust.totalGastado } : {}),
+    ...(cust.pedidosVigentes !== undefined ? { pedidosVigentes: cust.pedidosVigentes } : {}),
+    ...(cust.marcas !== undefined ? { marcas: cust.marcas } : {}),
+  };
+}
+
+function parseProcedencia(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  if (!esProcedenciaValida(raw)) throw Errors.validation("procedencia: se esperaba una fuente en minusculas (letras, numeros y guion bajo).");
+  return raw;
+}
+
+function parseSegmento(raw: string | undefined): CustomerSegmento | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  if (!(CUSTOMER_SEGMENTOS as readonly string[]).includes(raw)) throw Errors.validation(`segmento: se esperaba uno de ${CUSTOMER_SEGMENTOS.join(", ")}.`);
+  return raw as CustomerSegmento;
+}
+
+function parseOrden(raw: string | undefined): CustomerOrdenCartera | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  if (!(CUSTOMER_ORDENES as readonly string[]).includes(raw)) throw Errors.validation(`orden: se esperaba uno de ${CUSTOMER_ORDENES.join(", ")}.`);
+  return raw as CustomerOrdenCartera;
 }
 
 function parseNivel(raw: string | undefined): CustomerTier | undefined {
@@ -144,7 +174,10 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
     // La sucursal se valida contra las del staff (un staff acotado no ve otra); la cartera en si es de toda la organizacion.
     const propertyId = branchId === null ? undefined : (await resolveEffectivePropertyIds(deps, c, c.get("organizationId"), branchId))?.[0];
 
-    const page = await repo.listCustomers(c.get("organizationId"), { search, limit, cursor, nivel, frecuencia, inactivoDias, propertyId });
+    const procedencia = parseProcedencia(c.req.query("procedencia"));
+    const segmento = parseSegmento(c.req.query("segmento"));
+    const orden = parseOrden(c.req.query("orden"));
+    const page = await repo.listCustomers(c.get("organizationId"), { search, limit, cursor, nivel, frecuencia, inactivoDias, propertyId, procedencia, segmento, orden });
     return c.json({ customers: page.customers.map((cust) => serializeCustomer(cust, vistaMinimaPii(c))), nextCursor: page.nextCursor, filtrosDisponibles: page.filtrosDisponibles });
   });
 
@@ -169,6 +202,13 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
       }
     }
     return c.json({ disponible: true, total: kpis.total, recurrentes: kpis.recurrentes, ticketPromedio: kpis.ticketPromedio, masFrecuente });
+  });
+
+  // Fuentes de procedencia con su numero de clientes (migracion 118), para el filtro. Sin la migracion: `{ disponible: false }`.
+  app.get("/v1/restaurantes/:propertyId/admin/customers/procedencias", async (c) => {
+    assertVerticalRole(c, MANAGER_ROLES);
+    const r = await deps.restaurantesRepo(c.get("db")).listProcedenciasCartera(c.get("organizationId"));
+    return c.json(r.disponible ? { disponible: true, procedencias: r.procedencias } : { disponible: false });
   });
 
   // Importar cartera (CSV/Excel ya leido en el navegador). La vista previa NO escribe nada.
@@ -270,6 +310,16 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
     } catch (err) {
       return traducirErrorCliente(err);
     }
+  });
+
+  // Metricas de la ficha calculadas de los pedidos de ESTA organizacion (no de notas): ticket promedio, frecuencia, primera/ultima compra,
+  // sucursales donde ha pedido y procedencia (118). Sin PII: importes, fechas y nombres de sucursal.
+  app.get("/v1/restaurantes/:propertyId/admin/customers/:customerId/metricas", async (c) => {
+    assertVerticalRole(c, MANAGER_ROLES);
+    const customerId = requireUuid(c.req.param("customerId"), "customerId");
+    const metricas = await deps.restaurantesRepo(c.get("db")).getCustomerMetricas(c.get("organizationId"), customerId);
+    if (!metricas) throw Errors.notFound("Cliente no encontrado.");
+    return c.json({ metricas });
   });
 
   app.patch("/v1/restaurantes/:propertyId/admin/customers/:customerId", async (c) => {

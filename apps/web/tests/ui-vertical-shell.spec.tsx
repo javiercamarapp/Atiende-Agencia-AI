@@ -371,4 +371,14 @@ describe("RutaBoundary, estados y 404", () => {
     expect(rendered.container.textContent).toContain("Página no encontrada");
     expect(rendered.container.querySelector("a")!.getAttribute("href")).toBe("/v/demo/agenda");
   });
+
+  it("VerticalNoEncontrado es el nivel 1 de la pantalla (el shell no le pone el nombre de la ruta mas cercana)", () => {
+    rendered = renderComponent(
+      <MemoryRouter>
+        <VerticalNoEncontrado volverA="/v/demo/agenda" />
+      </MemoryRouter>,
+    );
+    const h = rendered.container.querySelector('[role="heading"][aria-level="1"]');
+    expect(h?.textContent).toBe("Página no encontrada");
+  });
 });

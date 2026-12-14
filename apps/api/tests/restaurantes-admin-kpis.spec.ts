@@ -174,6 +174,14 @@ describe("GET /v1/restaurantes/:orgSlug/admin/branches — helper de descubrimie
     expect(body.branches.map((b) => b.slug).sort()).toEqual(["centro", "fco-montejo"]);
   });
 
+  it("113: cada sucursal trae su logoUrl (null sin logo: la interfaz pinta un monograma)", async () => {
+    const ctx = await buildRestaurantesKpiTestContext(buildApp);
+    const app = buildApp(ctx.deps);
+    const res = await app.request("/v1/restaurantes/los-taquitos-de-pm/admin/branches", authedGet(ctx.staff.owner.token));
+    const body = (await res.json()) as { branches: Array<{ logoUrl: string | null }> };
+    expect(body.branches.map((b) => b.logoUrl)).toEqual([null, null]);
+  });
+
   it("staff sin membership en esa organización -> 403", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
     const app = buildApp(ctx.deps);

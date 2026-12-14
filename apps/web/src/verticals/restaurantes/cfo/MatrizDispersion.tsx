@@ -2,7 +2,7 @@
 // mediana de cada eje y dividen los cuadrantes Estrella / Caballo / Puzzle / Perro (la misma regla que usa el servicio). SIN margen: el cuadrante
 // no usa el costo del platillo hasta que se capture (fase 2); el rótulo lo dice. Cada punto lleva su nombre en `<title>` y en el texto cuando cabe.
 import type { PuntoMatriz } from "@atiende/domain-restaurantes/cfo";
-import { cn, etiquetasTraducidas, useT } from "@atiende/ui";
+import { cn, etiquetasTraducidas, useAnchoMedido, useT } from "@atiende/ui";
 import { restaurantesCfoPlatillos } from "@atiende/ui/i18n/restaurantes/cfoPlatillos";
 
 type Cuadrante = PuntoMatriz["cuadrante"];
@@ -11,7 +11,8 @@ const CUADRANTES: readonly Cuadrante[] = ["estrella", "popular", "rentable", "re
 export const ETIQUETA_CUADRANTE: Readonly<Record<Cuadrante, string>> = etiquetasTraducidas<Cuadrante>(CUADRANTES, (c) => `restaurantes.cfoPlatillos.cuadrante.${c}` as const, restaurantesCfoPlatillos);
 const DESCRIPCION: Readonly<Record<Cuadrante, string>> = etiquetasTraducidas<Cuadrante>(CUADRANTES, (c) => `restaurantes.cfoPlatillos.desc.${c}` as const, restaurantesCfoPlatillos);
 
-const ANCHO = 520;
+// viewBox = ancho real medido (1:1): rotulos de 11.5 px tambien en el movil (sistema-visual R17).
+const ANCHO_INICIAL = 520;
 const ALTO = 300;
 const MARGEN = { izq: 56, der: 16, arr: 16, abajo: 34 } as const;
 const TENUE = "hsl(var(--muted-foreground))";
@@ -34,6 +35,7 @@ export interface MatrizDispersionProps {
 
 export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinDatos }: MatrizDispersionProps) {
   const t = useT(restaurantesCfoPlatillos);
+  const [refSvg, ancho] = useAnchoMedido<SVGSVGElement>(ANCHO_INICIAL);
   if (puntos.length === 0) {
     return (
       <p role="status" data-testid="grafica-sin-datos" className="py-6 text-center text-xs text-faint">
@@ -45,7 +47,7 @@ export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinD
   const maxY = Math.max(...puntos.map((p) => p.ingresoCentavos), 1);
   const medX = mediana(puntos.map((p) => p.unidades));
   const medY = mediana(puntos.map((p) => p.ingresoCentavos));
-  const w = ANCHO - MARGEN.izq - MARGEN.der;
+  const w = ancho - MARGEN.izq - MARGEN.der;
   const h = ALTO - MARGEN.arr - MARGEN.abajo;
   // Escala de raíz cuadrada: un platillo que domina las ventas no aplasta a los demás contra el origen (los ejes lo dicen).
   const x = (v: number): number => MARGEN.izq + Math.sqrt(v / maxX) * w;
@@ -56,26 +58,26 @@ export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinD
     .join("; ");
   return (
     <div data-testid="matriz-dispersion" className="min-w-0">
-      <svg viewBox={`0 0 ${ANCHO} ${ALTO}`} role="img" aria-label={t("restaurantes.cfoPlatillos.matrizAria", { resumen })} className="block h-auto w-full">
+      <svg ref={refSvg} viewBox={`0 0 ${ancho} ${ALTO}`} role="img" aria-label={t("restaurantes.cfoPlatillos.matrizAria", { resumen })} className="block h-auto w-full">
         <rect x={MARGEN.izq} y={MARGEN.arr} width={w} height={h} fill="none" stroke={TENUE} strokeOpacity={0.3} />
         <line x1={x(medX)} x2={x(medX)} y1={MARGEN.arr} y2={MARGEN.arr + h} stroke={TENUE} strokeOpacity={0.5} strokeDasharray="4 3" data-testid="matriz-mediana-x" />
         <line x1={MARGEN.izq} x2={MARGEN.izq + w} y1={y(medY)} y2={y(medY)} stroke={TENUE} strokeOpacity={0.5} strokeDasharray="4 3" data-testid="matriz-mediana-y" />
-        <text x={MARGEN.izq + w - 4} y={MARGEN.arr + 12} textAnchor="end" fontSize={10} fill={TENUE}>
+        <text x={MARGEN.izq + w - 4} y={MARGEN.arr + 12} textAnchor="end" fontSize={11.5} fill={TENUE}>
           {ETIQUETA_CUADRANTE.estrella}
         </text>
-        <text x={MARGEN.izq + w - 4} y={MARGEN.arr + h - 6} textAnchor="end" fontSize={10} fill={TENUE}>
+        <text x={MARGEN.izq + w - 4} y={MARGEN.arr + h - 6} textAnchor="end" fontSize={11.5} fill={TENUE}>
           {ETIQUETA_CUADRANTE.popular}
         </text>
-        <text x={MARGEN.izq + 4} y={MARGEN.arr + 12} fontSize={10} fill={TENUE}>
+        <text x={MARGEN.izq + 4} y={MARGEN.arr + 12} fontSize={11.5} fill={TENUE}>
           {ETIQUETA_CUADRANTE.rentable}
         </text>
-        <text x={MARGEN.izq + 4} y={MARGEN.arr + h - 6} fontSize={10} fill={TENUE}>
+        <text x={MARGEN.izq + 4} y={MARGEN.arr + h - 6} fontSize={11.5} fill={TENUE}>
           {ETIQUETA_CUADRANTE.revisar}
         </text>
-        <text x={MARGEN.izq + w / 2} y={ALTO - 6} textAnchor="middle" fontSize={10} fill={TENUE}>
+        <text x={MARGEN.izq + w / 2} y={ALTO - 6} textAnchor="middle" fontSize={11.5} fill={TENUE}>
           {t("restaurantes.cfoPlatillos.ejeX", { max: formatoUnidades(maxX) })}
         </text>
-        <text x={12} y={MARGEN.arr + h / 2} textAnchor="middle" fontSize={10} fill={TENUE} transform={`rotate(-90 12 ${MARGEN.arr + h / 2})`}>
+        <text x={12} y={MARGEN.arr + h / 2} textAnchor="middle" fontSize={11.5} fill={TENUE} transform={`rotate(-90 12 ${MARGEN.arr + h / 2})`}>
           {t("restaurantes.cfoPlatillos.ejeY", { max: formatoIngreso(maxY) })}
         </text>
         {puntos.map((p) => {
@@ -86,7 +88,7 @@ export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinD
                 <title>{t("restaurantes.cfoPlatillos.puntoTitulo", { nombre: p.nombre, unidades: formatoUnidades(p.unidades), ingreso: formatoIngreso(p.ingresoCentavos), cuadrante: ETIQUETA_CUADRANTE[p.cuadrante], descripcion: DESCRIPCION[p.cuadrante] })}</title>
               </circle>
               {conEtiqueta.has(p.productoRef) && (
-                <text x={Math.min(x(p.unidades) + 8, ANCHO - 70)} y={y(p.ingresoCentavos) + 3} fontSize={9} fill={TENUE}>
+                <text x={Math.min(x(p.unidades) + 8, ancho - 70)} y={y(p.ingresoCentavos) + 3} fontSize={11.5} fill={TENUE}>
                   {p.nombre.length > 18 ? `${p.nombre.slice(0, 17)}…` : p.nombre}
                 </text>
               )}

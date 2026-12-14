@@ -27,11 +27,11 @@ import {
   FormField,
   NativeSelect,
   PageContainer,
-  PageHeader,
   StatusBadge,
   notify,
   statusTone,
 } from "@atiende/ui";
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import type { DataTableColumna } from "@atiende/ui";
 import { fetchConStepUp } from "../lib/stepup.ts";
 import { AGENTE_ESTADO_TONES, CORRIDA_ESTADO_TONES } from "../lib/status-tones.ts";
@@ -130,7 +130,7 @@ function Dato({ etiqueta, children }: { readonly etiqueta: string; readonly chil
   );
 }
 
-export function SuperAdminAgentesPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
+export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
   const [panel, setPanel] = useState<RespuestaPanel | null>(null);
   const [errorPanel, setErrorPanel] = useState<string | null>(null);
   const [corridas, setCorridas] = useState<RespuestaCorridas | null>(null);
@@ -307,8 +307,9 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token }: { readonly apiBaseU
   if (!panel) return <EstadoCargando etiqueta="Cargando agentes…" />;
 
   return (
-    <PageContainer>
-      <PageHeader
+    <PageContainer padding={incrustada ? "none" : undefined}>
+      <EncabezadoPagina
+        incrustada={incrustada}
         titulo="Panel de agentes"
         descripcion="Cada agente de la plataforma con su modelo, su última corrida, su éxito y costo de los últimos 30 días y su interruptor. Detener o reactivar un agente exige un motivo de al menos 20 caracteres y verificación MFA."
       />

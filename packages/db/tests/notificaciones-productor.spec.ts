@@ -25,44 +25,23 @@ describe("emitirNotificacion", () => {
       return original(sql, p);
     }) as typeof session.query;
 
-    const r = await emitirNotificacion(session, { evento: "hoteles.ticket.sla_vencido", organizationId: ORG, propertyId: null, clave: "prop-1:2026-10-01", parametros: { cantidad: 2 } });
+    const r = await emitirNotificacion(session, { evento: "restaurantes.whatsapp.entregas_fallidas_varias", organizationId: ORG, propertyId: null, clave: "org-1:2026-10-01T10", parametros: { cantidad: 6 } });
 
     expect(r).toEqual({ estado: "emitida", destinatarios: 3 });
-    expect(params[2]).toBe("hoteles.ticket.sla_vencido");
-    expect(params[4]).toBe("atencion");
-    expect(params[5]).toBe("Tickets de huéspedes con SLA vencido");
-    expect(params[6]).toBe("Escalados: 2.");
-    expect(params[7]).toBe("/hoteles/{orgSlug}/tickets");
-    expect(params[10]).toBe("hoteles.ticket.sla_vencido:prop-1:2026-10-01");
-    expect(params[11]).toEqual(["gm", "frontdesk"]);
+    expect(params[2]).toBe("restaurantes.whatsapp.entregas_fallidas_varias");
+    expect(params[4]).toBe("critica");
+    expect(params[5]).toBe("Varios WhatsApp al cliente no se entregaron en la última hora");
+    expect(params[6]).toBe("Van 6 entregas fallidas en la última hora. Revise el indicador de entrega en Agente de WhatsApp.");
+    expect(params[7]).toBe("/restaurantes/{orgSlug}/agente-whatsapp");
+    expect(params[10]).toBe("restaurantes.whatsapp.entregas_fallidas_varias:org-1:2026-10-01T10");
+    expect(params[11]).toEqual(["staff"]);
     expect(session.calls.some((c) => c.startsWith("savepoint sp_fallback_"))).toBe(true);
     expect(session.calls.some((c) => c.startsWith("release savepoint sp_fallback_"))).toBe(true);
   });
 
-  it("el enlace con {entidadId} (detalle de una entidad) se resuelve con el entidadId de la emision; sin id valido se rechaza sin tocar la base", async () => {
-    const UUID = "6129984c-4f5e-4a0f-9b7e-0d4d8a1b2c3d";
-    let enlace: unknown;
-    const session = new AbortAwareFakeSession([{ match: emit, respond: () => [{ emit_notification: 1 }] }]);
-    const original = session.query.bind(session);
-    session.query = (async (sql: string, p?: unknown[]) => {
-      if (emit.test(sql)) enlace = (p ?? [])[7];
-      return original(sql, p);
-    }) as typeof session.query;
-
-    expect(await emitirNotificacion(session, { evento: "despachos.cfdi.cancelado", organizationId: ORG, clave: UUID, entidadTipo: "invoice", entidadId: UUID })).toEqual({ estado: "emitida", destinatarios: 1 });
-    expect(enlace).toBe(`/despachos/{orgSlug}/cfdi/${UUID}`);
-
-    enlace = undefined;
-    for (const malo of [undefined, "", "../../admin", "a/b", "x?y=1"]) {
-      const r = await emitirNotificacion(session, { evento: "despachos.cfdi.cancelado", organizationId: ORG, clave: UUID, entidadId: malo });
-      expect(r.estado, String(malo)).toBe("invalida");
-    }
-    expect(enlace).toBeUndefined();
-  });
-
   it("0 filas = sin_nuevas (dedupe, sin destinatarios o tope), no es un error", async () => {
     const session = new AbortAwareFakeSession([{ match: emit, respond: () => [{ emit_notification: 0 }] }]);
-    expect(await emitirNotificacion(session, { evento: "hoteles.aprobacion.expirada", organizationId: ORG, clave: "x", parametros: { cantidad: 1 } })).toEqual({ estado: "sin_nuevas", destinatarios: 0 });
+    expect(await emitirNotificacion(session, { evento: "restaurantes.demo.tope_diario_alcanzado", organizationId: ORG, clave: "x", parametros: { cantidad: 1 } })).toEqual({ estado: "sin_nuevas", destinatarios: 0 });
   });
 
   it("base sin migrar: no_disponible y la transaccion queda utilizable (sin 25P02 en la consulta siguiente)", async () => {
@@ -70,7 +49,7 @@ describe("emitirNotificacion", () => {
       { match: emit, respond: () => pgError("42883", "function core.emit_notification(uuid, uuid, text) does not exist") },
       { match: /select 1/, respond: () => [{ ok: 1 }] },
     ]);
-    const r = await emitirNotificacion(session, { evento: "hoteles.aprobacion.expirada", organizationId: ORG, clave: "x", parametros: { cantidad: 1 } });
+    const r = await emitirNotificacion(session, { evento: "restaurantes.demo.tope_diario_alcanzado", organizationId: ORG, clave: "x", parametros: { cantidad: 1 } });
     expect(r.estado).toBe("no_disponible");
     // Si el helper hubiera dejado la transaccion abortada, esta consulta de negocio fallaria con 25P02.
     await expect(session.query("select 1;")).resolves.toEqual({ rows: [{ ok: 1 }] });
@@ -80,7 +59,7 @@ describe("emitirNotificacion", () => {
   it("tabla o columna inexistente (42P01/42703) tambien degrada a no_disponible", async () => {
     for (const code of ["42P01", "42703"]) {
       const session = new AbortAwareFakeSession([{ match: emit, respond: () => pgError(code, "boom") }]);
-      expect((await emitirNotificacion(session, { evento: "hoteles.aprobacion.expirada", organizationId: ORG, clave: "x", parametros: { cantidad: 1 } })).estado).toBe("no_disponible");
+      expect((await emitirNotificacion(session, { evento: "restaurantes.demo.tope_diario_alcanzado", organizationId: ORG, clave: "x", parametros: { cantidad: 1 } })).estado).toBe("no_disponible");
     }
   });
 
@@ -89,7 +68,7 @@ describe("emitirNotificacion", () => {
       { match: emit, respond: () => pgError("42501", "el usuario no pertenece a la organizacion") },
       { match: /select 1/, respond: () => [{ ok: 1 }] },
     ]);
-    const r = await emitirNotificacion(session, { evento: "hoteles.aprobacion.expirada", organizationId: ORG, clave: "x", parametros: { cantidad: 1 } });
+    const r = await emitirNotificacion(session, { evento: "restaurantes.demo.tope_diario_alcanzado", organizationId: ORG, clave: "x", parametros: { cantidad: 1 } });
     expect(r.estado).toBe("error");
     expect(r.detalle).toContain("42501");
     await expect(session.query("select 1;")).resolves.toEqual({ rows: [{ ok: 1 }] });
@@ -98,8 +77,8 @@ describe("emitirNotificacion", () => {
   it("rechaza antes de tocar la base: evento fuera de catalogo, clave invalida, ambito/organizacion incoherentes", async () => {
     const session = new AbortAwareFakeSession([]);
     expect((await emitirNotificacion(session, { evento: "no.existe", organizationId: ORG, clave: "x" })).estado).toBe("invalida");
-    expect((await emitirNotificacion(session, { evento: "hoteles.aprobacion.expirada", organizationId: ORG, clave: "tiene espacios", parametros: { cantidad: 1 } })).estado).toBe("invalida");
-    expect((await emitirNotificacion(session, { evento: "hoteles.aprobacion.expirada", organizationId: null, clave: "x", parametros: { cantidad: 1 } })).estado).toBe("invalida");
+    expect((await emitirNotificacion(session, { evento: "restaurantes.demo.tope_diario_alcanzado", organizationId: ORG, clave: "tiene espacios", parametros: { cantidad: 1 } })).estado).toBe("invalida");
+    expect((await emitirNotificacion(session, { evento: "restaurantes.demo.tope_diario_alcanzado", organizationId: null, clave: "x", parametros: { cantidad: 1 } })).estado).toBe("invalida");
     expect((await emitirNotificacion(session, { evento: "superadmin.cfo.alerta", organizationId: ORG, clave: "x", parametros: { regla: "margen_bajo", cantidad: 1 } })).estado).toBe("invalida");
     expect(session.calls).toEqual([]);
   });
@@ -115,7 +94,7 @@ describe("emitirNotificacion", () => {
 
   it("falta un parametro de la plantilla: invalida (no emite un texto con la llave sin resolver)", async () => {
     const session = new AbortAwareFakeSession([]);
-    const r = await emitirNotificacion(session, { evento: "hoteles.aprobacion.expirada", organizationId: ORG, clave: "x" });
+    const r = await emitirNotificacion(session, { evento: "restaurantes.demo.tope_diario_alcanzado", organizationId: ORG, clave: "x" });
     expect(r.estado).toBe("invalida");
   });
 });

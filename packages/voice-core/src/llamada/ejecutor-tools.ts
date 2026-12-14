@@ -33,7 +33,9 @@ export interface RegistroToolsVoz {
   readonly mensajeIncierto: string;
   /** Maquina de estados de la vertical (defensa en profundidad; el servidor vuelve a aplicar sus reglas): se consulta ANTES de ejecutar y,
    * si devuelve un rechazo, la herramienta NO se ejecuta y el modelo recibe ese error (p. ej. "no se puede apartar sin cotizar y confirmar"). */
-  guardia?(nombre: string, args: Readonly<Record<string, unknown>>): { readonly error: string; readonly mensaje: string } | null;
+  guardia?(nombre: string, args: Readonly<Record<string, unknown>>, contexto?: ContextoEjecucionTool): { readonly error: string; readonly mensaje: string } | null;
+  /** Normaliza los argumentos ya saneados antes de la guardia y del transporte (p. ej. restaurantes: la direccion dictada en palabras pasa a cifras). */
+  prepararArgs?(nombre: string, args: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>>;
   /** Se avisa de cada herramienta ya ejecutada (`ok` = el servidor no devolvio error) para que la maquina de la vertical avance. */
   alResultado?(nombre: string, args: Readonly<Record<string, unknown>>, resultado: unknown, ok: boolean): void;
 }
@@ -53,6 +55,10 @@ export interface ResultadoTool {
  * habla inteligible del cliente en esta llamada). Permite al servidor exigir que la confirmacion llegue en un turno posterior a la cotizacion. */
 export interface ContextoEjecucionTool {
   readonly turno: number | null;
+  /** Lo dicho en la llamada hasta ahora (transcripcion ya redactada; cliente = `user`, agente = `assistant`): solo para la guardia de la vertical, nunca viaja al servidor. */
+  readonly conversacion?: readonly { readonly role: "user" | "assistant"; readonly content: string }[];
+  /** Cuantas veces se llamo ESTA misma herramienta antes en la llamada (la guardia puede rechazar solo el primer intento y dejar pasar el siguiente). */
+  readonly intentosPrevios?: number;
 }
 
 /** Cabecera con la que el transporte HTTP informa el turno del cliente al servidor (la pone el worker, nunca el modelo). */
@@ -97,8 +103,9 @@ export function crearEjecutorTools(opts: EjecutorToolsOpciones): EjecutorTools {
       if (!permitidas.has(nombre)) {
         return { resultado: { error: `Herramienta desconocida: ${nombre}` }, ok: false, timeout: false, entidadId: null, latenciaMs: 0 };
       }
-      const limpios = sanearArgumentos(args);
-      const rechazo = opts.registro.guardia?.(nombre, limpios) ?? null;
+      const saneados = sanearArgumentos(args);
+      const limpios = opts.registro.prepararArgs ? opts.registro.prepararArgs(nombre, saneados) : saneados;
+      const rechazo = opts.registro.guardia?.(nombre, limpios, contexto) ?? null;
       if (rechazo) return { resultado: { ...rechazo, bloqueada_por_flujo: true }, ok: false, timeout: false, entidadId: null, latenciaMs: 0 };
       const control = new AbortController();
       let temporizador: ReturnType<typeof setTimeout> | undefined;

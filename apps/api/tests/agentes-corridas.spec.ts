@@ -39,7 +39,8 @@ describe("redactarErrorCorrida", () => {
 
 describe("verticalDeCron", () => {
   it("toma la vertical de la ruta y cae a plataforma para lo transversal", () => {
-    expect(verticalDeCron("/internal/hoteles/night-audit")).toBe("hoteles");
+    expect(verticalDeCron("/internal/restaurantes/email-dispatch")).toBe("restaurantes");
+    expect(verticalDeCron("/internal/hoteles/night-audit")).toBe("plataforma");
     expect(verticalDeCron("/internal/whatsapp/dispatch")).toBe("plataforma");
     expect(verticalDeCron("/internal/superadmin/mantenimiento")).toBe("plataforma");
     expect(verticalDeCron("/otra/cosa")).toBe("plataforma");
@@ -50,19 +51,19 @@ describe("withHeartbeat -> core.agent_run", () => {
   it("un cron envuelto deja UNA fila 'ok' con su estado, vertical, disparo cron y duracion; devuelve la MISMA response", async () => {
     const { deps, repo } = armar();
     const real = new Response("{}", { status: 200 });
-    expect(await withHeartbeat(deps, "/internal/hoteles/night-audit", async () => real)()).toBe(real);
+    expect(await withHeartbeat(deps, "/internal/restaurantes/email-dispatch", async () => real)()).toBe(real);
     expect(repo.registradas).toHaveLength(1);
     const f = repo.registradas[0]!;
-    expect(f).toMatchObject({ agente: "/internal/hoteles/night-audit", vertical: "hoteles", disparo: "cron", estado: "ok", error: null, organizationId: null, tareasHechas: null, tareasTotal: null, costoMicroUsd: null });
+    expect(f).toMatchObject({ agente: "/internal/restaurantes/email-dispatch", vertical: "restaurantes", disparo: "cron", estado: "ok", error: null, organizationId: null, tareasHechas: null, tareasTotal: null, costoMicroUsd: null });
     expect(f.terminadoEn.getTime()).toBeGreaterThanOrEqual(f.iniciadoEn.getTime());
   });
 
   it("un cron que lanza deja 'fallo' con el error REDACTADO y relanza la MISMA excepcion", async () => {
     const { deps, repo } = armar();
     const err = new Error("no se pudo notificar a cliente@correo.com con token Bearer zzzzzzzz12345678");
-    await expect(withHeartbeat(deps, "/internal/citas/confirmacion-cita", async () => { throw err; })()).rejects.toBe(err);
+    await expect(withHeartbeat(deps, "/internal/restaurantes/promover-programados", async () => { throw err; })()).rejects.toBe(err);
     expect(repo.registradas).toHaveLength(1);
-    expect(repo.registradas[0]).toMatchObject({ estado: "fallo", vertical: "citas" });
+    expect(repo.registradas[0]).toMatchObject({ estado: "fallo", vertical: "restaurantes" });
     expect(repo.registradas[0]!.error).not.toMatch(/cliente@correo|zzzzzzzz/);
     expect(repo.registradas[0]!.error!.length).toBeLessThanOrEqual(500);
   });
@@ -70,9 +71,9 @@ describe("withHeartbeat -> core.agent_run", () => {
   it("una falla parcial (CronPartialFailureError) queda 'parcial' y la Response original llega al caller", async () => {
     const { deps, repo } = armar();
     const respuesta = new Response(JSON.stringify({ ok: false }), { status: 200 });
-    const r = await withHeartbeat(deps, "/internal/rentas/ical-sync", async () => { throw new CronPartialFailureError("1 propiedad fallo", respuesta); })();
+    const r = await withHeartbeat(deps, "/internal/restaurantes/softrestaurant-dispatch", async () => { throw new CronPartialFailureError("1 sucursal fallo", respuesta); })();
     expect(r).toBe(respuesta);
-    expect(repo.registradas[0]).toMatchObject({ estado: "parcial", vertical: "rentas", error: "1 propiedad fallo" });
+    expect(repo.registradas[0]).toMatchObject({ estado: "parcial", vertical: "restaurantes", error: "1 sucursal fallo" });
   });
 
   it("si la bitacora FALLA al escribir, el cron devuelve su respuesta intacta y su error original sigue siendo el mismo", async () => {
@@ -137,17 +138,17 @@ describe("conBitacoraDeTurno (punto unico de salida del turno de WhatsApp)", () 
   it("un turno que lanza deja 'fallo' redactado y relanza la MISMA excepcion", async () => {
     const { deps, repo } = armar();
     const err = new Error("el proveedor rechazo el mensaje de +5215500000000");
-    const h = conBitacoraDeTurno(turno(async () => { throw err; }), { deps, agente: "hoteles:whatsapp_agent", vertical: "hoteles" });
+    const h = conBitacoraDeTurno(turno(async () => { throw err; }), { deps, agente: "restaurantes:whatsapp_agent", vertical: "restaurantes" });
     await expect(h.handleInboundMessage(args)).rejects.toBe(err);
-    expect(repo.registradas[0]).toMatchObject({ estado: "fallo", agente: "hoteles:whatsapp_agent" });
+    expect(repo.registradas[0]).toMatchObject({ estado: "fallo", agente: "restaurantes:whatsapp_agent" });
     expect(repo.registradas[0]!.error).not.toContain("5500000000");
   });
 
   it("un fallo de un agente VIVO emite UN aviso superadmin.agente.fallo (sin PII, dedupe por agente y dia); uno no vivo no avisa", async () => {
     const repo = new InMemoryAgentRunRepository();
-    repo.vivos.add("citas:whatsapp_agent");
+    repo.vivos.add("restaurantes:whatsapp_agent");
     const { deps, emisiones } = armar({ repo });
-    const fallar = () => conBitacoraDeTurno(turno(async () => { throw new Error("boom de cliente@correo.com"); }), { deps, agente: "citas:whatsapp_agent", vertical: "citas" });
+    const fallar = () => conBitacoraDeTurno(turno(async () => { throw new Error("boom de cliente@correo.com"); }), { deps, agente: "restaurantes:whatsapp_agent", vertical: "restaurantes" });
     await expect(fallar().handleInboundMessage(args)).rejects.toThrow();
     expect(emisiones).toHaveLength(1);
     expect(emisiones[0]).toMatchObject({
@@ -155,22 +156,22 @@ describe("conBitacoraDeTurno (punto unico de salida del turno de WhatsApp)", () 
       organizationId: null,
       severidad: "critica",
       enlace: "/superadmin/agentes",
-      cuerpo: "Agente: citas:whatsapp_agent.",
-      dedupeKey: `superadmin.agente.fallo:citas:whatsapp_agent:${new Date().toISOString().slice(0, 10)}`,
+      cuerpo: "Agente: restaurantes:whatsapp_agent.",
+      dedupeKey: `superadmin.agente.fallo:restaurantes:whatsapp_agent:${new Date().toISOString().slice(0, 10)}`,
     });
     expect(`${emisiones[0]!.titulo} ${emisiones[0]!.cuerpo}`).not.toMatch(/boom|correo/);
 
     const noVivo = armar();
-    const h = conBitacoraDeTurno(turno(async () => { throw new Error("x"); }), { deps: noVivo.deps, agente: "citas:whatsapp_agent", vertical: "citas" });
+    const h = conBitacoraDeTurno(turno(async () => { throw new Error("x"); }), { deps: noVivo.deps, agente: "restaurantes:whatsapp_agent", vertical: "restaurantes" });
     await expect(h.handleInboundMessage(args)).rejects.toThrow();
     expect(noVivo.emisiones).toHaveLength(0);
   });
 
   it("un turno ok no emite aviso", async () => {
     const repo = new InMemoryAgentRunRepository();
-    repo.vivos.add("citas:whatsapp_agent");
+    repo.vivos.add("restaurantes:whatsapp_agent");
     const { deps, emisiones } = armar({ repo });
-    await conBitacoraDeTurno(turno(async () => ({ reply: "ok" })), { deps, agente: "citas:whatsapp_agent", vertical: "citas" }).handleInboundMessage(args);
+    await conBitacoraDeTurno(turno(async () => ({ reply: "ok" })), { deps, agente: "restaurantes:whatsapp_agent", vertical: "restaurantes" }).handleInboundMessage(args);
     expect(emisiones).toHaveLength(0);
   });
 
@@ -187,6 +188,6 @@ describe("conBitacoraDeTurno (punto unico de salida del turno de WhatsApp)", () 
   });
 
   it("registrarCorridaBestEffort sin repositorio no hace nada ni lanza", async () => {
-    await expect(registrarCorridaBestEffort({ engine: {} as never }, { agente: "x:y", vertical: "citas", disparo: "manual", estado: "ok", iniciadoEn: new Date(), terminadoEn: new Date() })).resolves.toBeUndefined();
+    await expect(registrarCorridaBestEffort({ engine: {} as never }, { agente: "x:y", vertical: "restaurantes", disparo: "manual", estado: "ok", iniciadoEn: new Date(), terminadoEn: new Date() })).resolves.toBeUndefined();
   });
 });

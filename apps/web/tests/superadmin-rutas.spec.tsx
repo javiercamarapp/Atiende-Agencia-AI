@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 //
-// SA-L-01: el menu del superadmin sale de UN mapa de rutas plano (`superadmin/rutas.ts`) con el orden
-// de Likida (Resumen arriba + Agentes, Negocio, Plataforma, Control, Sistema en acordeon). Estas pruebas
-// fijan las reglas que el diff promete: orden de secciones, unicidad, solo paginas reales (ninguna ruta
-// pendiente se pinta), redirecciones y que el sidebar renderizado ES el mapa (no una lista paralela).
+// El menu del superadmin sale de UN mapa de rutas plano (`superadmin/rutas.ts`): siete paginas, sin grupos. Estas pruebas fijan
+// el orden, la unicidad, que cada entrada tenga pagina real, que las rutas viejas redirijan a una que existe y que el sidebar
+// renderizado ES el mapa (no una lista paralela).
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,7 +10,7 @@ import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { SuperAdminShell } from "../src/superadmin/SuperAdminShell.tsx";
-import { COPILOTO, MOVIL_SUPERADMIN, PARTE_DIARIO, PENDIENTES, PIE_SUPERADMIN, REDIRECCIONES_SUPERADMIN, RESUMEN, RUTAS_SIN_MENU, SECCIONES, TODAS_LAS_RUTAS } from "../src/superadmin/rutas.ts";
+import { MOVIL_SUPERADMIN, PAGINAS_SUPERADMIN, PARTE_DIARIO, REDIRECCIONES_SUPERADMIN, RUTAS_SIN_MENU } from "../src/superadmin/rutas.ts";
 import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { installMatchMediaStub, installMemoryLocalStorage } from "./test-utils/memory-storage.ts";
 
@@ -46,128 +45,103 @@ async function renderShell(ruta: string, sesion: object = SESSION): Promise<Rend
   return result;
 }
 
+const MENU = [
+  ["/superadmin", "Resumen"],
+  ["/superadmin/organizaciones", "Cuentas"],
+  ["/superadmin/agentes", "Agentes"],
+  ["/superadmin/costos-facturacion", "Consumo y costos"],
+  ["/superadmin/operacion", "Operación"],
+  ["/superadmin/seguridad", "Seguridad"],
+  ["/superadmin/privacidad", "Privacidad"],
+];
+
 describe("mapa de rutas del superadmin (rutas.ts)", () => {
-  it("las secciones salen en el orden de Likida y no hay rotulos duplicados", () => {
-    const orden = ["Agentes", "Negocio", "Plataforma", "Control", "Sistema"];
-    const titulos = SECCIONES.map((s) => s.title);
-    expect(titulos).toEqual(orden.filter((t) => titulos.includes(t)));
-    expect(new Set(titulos).size).toBe(titulos.length);
+  it("son exactamente siete paginas planas, en este orden, sin duplicados", () => {
+    expect(PAGINAS_SUPERADMIN.map((r) => [r.to, r.label])).toEqual(MENU);
+    expect(new Set(PAGINAS_SUPERADMIN.map((r) => r.to)).size).toBe(7);
   });
 
-  it("una seccion sin paginas reales no se pinta; Agentes ya no tiene el Copiloto (CHAT-17 lo pone bajo Resumen): el Panel (SA-L-08), las tres fichas (SA-L-09) y Model Ops (SA-L-10)", () => {
-    expect(SECCIONES.every((s) => s.items.length > 0)).toBe(true);
-    const agentes = SECCIONES.find((s) => s.title === "Agentes");
-    expect(agentes?.items.map((i) => i.to)).toEqual([
-      "/superadmin/agentes",
-      "/superadmin/agente-extractor",
-      "/superadmin/agente-conciliacion",
-      "/superadmin/agente-whatsapp",
-      "/superadmin/model-ops",
-    ]);
+  it("toda ruta del menu y de la barra movil tiene una <Route> real en App.tsx", () => {
+    for (const ruta of new Set([...PAGINAS_SUPERADMIN, ...MOVIL_SUPERADMIN].map((r) => r.to))) expect(appSrc, ruta).toContain(`path="${ruta}"`);
   });
 
-  it("cada ruta es unica, cuelga de /superadmin y Resumen va primero con el Copiloto justo debajo", () => {
-    const rutas = TODAS_LAS_RUTAS.map((r) => r.to);
-    expect(rutas[0]).toBe(RESUMEN.to);
-    expect(rutas[1]).toBe("/superadmin/copiloto");
-    expect(COPILOTO.label).toBe("Copiloto");
-    expect(new Set(rutas).size).toBe(rutas.length);
-    expect(rutas.every((r) => r === "/superadmin" || r.startsWith("/superadmin/"))).toBe(true);
+  it("las paginas retiradas ya no tienen Route propia en App.tsx", () => {
+    const retiradas = [
+      "/superadmin/copiloto", "/superadmin/agente-extractor", "/superadmin/agente-conciliacion", "/superadmin/acciones", "/superadmin/cerebro",
+      "/superadmin/mapa-prospectos", "/superadmin/prospectos", "/superadmin/ejecutivo", "/superadmin/cfo", "/superadmin/zona-cfo",
+    ];
+    for (const ruta of retiradas) expect(appSrc, ruta).not.toContain(`path="${ruta}"`);
   });
 
-  it("toda ruta del menu, del pie y de la barra movil tiene una <Route> real en App.tsx", () => {
-    const todas = [...TODAS_LAS_RUTAS, ...MOVIL_SUPERADMIN, ...PIE_SUPERADMIN].map((r) => r.to);
-    for (const ruta of new Set(todas)) expect(appSrc, ruta).toContain(`path="${ruta}"`);
-  });
-
-  it("ninguna ruta pendiente aparece en el menu, el pie ni la barra movil (sin entradas fantasma)", () => {
-    const pintadas = new Set([...TODAS_LAS_RUTAS, ...MOVIL_SUPERADMIN, ...PIE_SUPERADMIN].map((r) => r.to));
-    expect(PENDIENTES.length).toBeGreaterThan(0);
-    for (const p of PENDIENTES) {
-      expect(pintadas.has(p.ruta), p.ruta).toBe(false);
-      expect(appSrc, p.ruta).not.toContain(`path="${p.ruta}"`);
-      expect(p.ticket.length).toBeGreaterThan(0);
-    }
-    const rutasPendientes = PENDIENTES.map((p) => p.ruta);
-    expect(new Set(rutasPendientes).size).toBe(rutasPendientes.length);
-  });
-
-  it("las rutas viejas que cambian de lugar redirigen a una ruta que existe", () => {
+  it("las rutas viejas redirigen a una de las siete paginas (la consulta `?tab=` solo elige la pestana)", () => {
+    const paginas = PAGINAS_SUPERADMIN.map((r) => r.to);
     for (const [desde, hacia] of Object.entries(REDIRECCIONES_SUPERADMIN)) {
       expect(desde).not.toBe(hacia);
-      // La consulta (`?tab=gestion`) solo elige una pestana: la ruta destino es la de antes del `?`.
-      expect(TODAS_LAS_RUTAS.map((r) => r.to)).toContain(hacia.split("?")[0]);
+      expect(paginas, desde).toContain(hacia.split("?")[0]);
+      expect(appSrc, desde).not.toContain(`path="${desde}"`);
     }
     expect(REDIRECCIONES_SUPERADMIN["/superadmin/gestion-organizaciones"]).toBe("/superadmin/organizaciones?tab=gestion");
-    // El listado de organizaciones ya no es la raiz: el Resumen lo es.
-    expect(TODAS_LAS_RUTAS.map((r) => r.to)).toContain("/superadmin/organizaciones");
-    expect(REDIRECCIONES_SUPERADMIN["/superadmin/resumen"]).toBe("/superadmin");
+    expect(REDIRECCIONES_SUPERADMIN["/superadmin/impersonacion"]).toBe("/superadmin/organizaciones?tab=entradas");
+    expect(REDIRECCIONES_SUPERADMIN["/superadmin/model-ops"]).toBe("/superadmin/agentes?tab=modelos");
+    expect(REDIRECCIONES_SUPERADMIN["/superadmin/planes"]).toBe("/superadmin/costos-facturacion?tab=planes");
+    expect(REDIRECCIONES_SUPERADMIN["/superadmin/interruptores"]).toBe("/superadmin/operacion?tab=interruptores");
+    expect(REDIRECCIONES_SUPERADMIN["/superadmin/auditoria-denegaciones"]).toBe("/superadmin/seguridad?tab=denegaciones");
+    expect(REDIRECCIONES_SUPERADMIN["/superadmin/supresion"]).toBe("/superadmin/privacidad?tab=supresion");
   });
 
-  it("el parte diario vive en /superadmin/parte-diario con Route real y SIN item de menu, pie ni barra movil (UNI-RES-superadmin)", () => {
+  it("el parte diario vive en /superadmin/parte-diario con Route real y SIN item de menu ni barra movil", () => {
     expect(PARTE_DIARIO).toBe("/superadmin/parte-diario");
     expect(RUTAS_SIN_MENU).toContain(PARTE_DIARIO);
     for (const ruta of RUTAS_SIN_MENU) expect(appSrc, ruta).toContain(`path="${ruta}"`);
-    const pintadas = new Set([...TODAS_LAS_RUTAS, ...MOVIL_SUPERADMIN, ...PIE_SUPERADMIN].map((r) => r.to));
+    const pintadas = new Set([...PAGINAS_SUPERADMIN, ...MOVIL_SUPERADMIN].map((r) => r.to));
     expect(pintadas.has(PARTE_DIARIO)).toBe(false);
-    // La raiz es el Resumen de la consola; el parte diario ya no la ocupa.
     expect(appSrc).toContain("<SuperAdminConsolaResumenPage {...ctx} />");
   });
 
-  it("nada de las 22 entradas del menu anterior se pierde: cada ruta vieja sigue en el mapa, en el pie o redirige", () => {
+  it("nada de las entradas del menu anterior da 404: cada ruta vieja sigue en el mapa o redirige", () => {
     const viejas = [
       "/superadmin/gestion-organizaciones", "/superadmin/interruptores", "/superadmin/seguridad", "/superadmin/salud", "/superadmin/acciones",
       "/superadmin/prospectos", "/superadmin/gasto-api", "/superadmin/zona-cfo", "/superadmin/privacidad", "/superadmin/cfo", "/superadmin/pyl",
       "/superadmin/costos-margen", "/superadmin/planes", "/superadmin/contratos", "/superadmin/facturacion", "/superadmin/break-glass",
       "/superadmin/impersonacion", "/superadmin/auditoria-denegaciones", "/superadmin/integraciones", "/superadmin/paneles", "/superadmin/resumen",
+      "/superadmin/copiloto", "/superadmin/agente-whatsapp", "/superadmin/model-ops", "/superadmin/consumo-ia", "/superadmin/supresion",
+      "/superadmin/agente-extractor", "/superadmin/agente-conciliacion", "/superadmin/cerebro", "/superadmin/mapa-prospectos", "/superadmin/ejecutivo",
     ];
-    const vivas = new Set([...TODAS_LAS_RUTAS.map((r) => r.to), ...PIE_SUPERADMIN.map((p) => p.to), ...Object.keys(REDIRECCIONES_SUPERADMIN)]);
+    const vivas = new Set([...PAGINAS_SUPERADMIN.map((r) => r.to), ...Object.keys(REDIRECCIONES_SUPERADMIN)]);
     for (const v of viejas) expect(vivas.has(v), v).toBe(true);
   });
 });
 
-describe("sidebar del superadmin (SuperAdminShell)", () => {
-  it("pinta Resumen arriba y SOLO las secciones del mapa, en orden, con una sola abierta (la de la ruta activa)", async () => {
-    rendered = await renderShell("/superadmin/planes");
-    const aside = rendered.container.querySelector('aside[aria-label="Navegación principal"]')!;
-    const cabeceras = [...aside.querySelectorAll("button[aria-expanded]")].map((b) => b.textContent?.trim());
-    expect(cabeceras).toEqual(SECCIONES.map((s) => s.title));
-    const abiertas = [...aside.querySelectorAll('button[aria-expanded="true"]')].map((b) => b.textContent?.trim());
-    expect(abiertas).toEqual(["Control"]);
-    const enlaces = [...aside.querySelectorAll("nav a")].map((a) => a.getAttribute("href"));
-    // Resumen y, justo debajo, el Copiloto (CHAT-17): primera seccion, siempre visibles.
-    expect(enlaces.slice(0, 2)).toEqual(["/superadmin", "/superadmin/copiloto"]);
-    const control = SECCIONES.find((s) => s.title === "Control")!;
-    expect(enlaces.slice(2)).toEqual(control.items.map((i) => i.to));
+describe("barra superior del superadmin (SuperAdminShell)", () => {
+  // Rediseño estilo Skipper: una sola seccion => los siete destinos van en linea como enlaces directos (sin menus ni acordeon).
+  const barra = (root: HTMLElement) => root.querySelector('[data-testid="barra-grupos"]')!;
+  it("pinta las siete paginas planas, sin menus de grupo", async () => {
+    rendered = await renderShell("/superadmin/operacion");
+    expect(barra(rendered.container).querySelectorAll("button.ds3-grupo-btn")).toHaveLength(0);
+    const enlaces = [...barra(rendered.container).querySelectorAll("a.ds3-grupo-btn")].map((a) => [a.getAttribute("href"), a.textContent?.trim()]);
+    expect(enlaces).toEqual(MENU);
   });
 
-  it("el acordeon es exclusivo: abrir Sistema cierra Control", async () => {
-    rendered = await renderShell("/superadmin/planes");
-    const aside = rendered.container.querySelector('aside[aria-label="Navegación principal"]')!;
-    const sistema = [...aside.querySelectorAll("button[aria-expanded]")].find((b) => b.textContent?.trim() === "Sistema")!;
-    click(sistema);
-    const abiertas = [...aside.querySelectorAll('button[aria-expanded="true"]')].map((b) => b.textContent?.trim());
-    expect(abiertas).toEqual(["Sistema"]);
-  });
-
-  it("el pie lleva 'Costos de IA' y 'Ver los otros paneles' a paginas reales; el selector de paneles ya no es un item del menu", async () => {
+  it("fuera del menu solo esta la campana de Notificaciones (Costos de IA es la pagina Consumo y costos del menu)", async () => {
     rendered = await renderShell("/superadmin");
-    const aside = rendered.container.querySelector('aside[aria-label="Navegación principal"]')!;
-    const pie = [...aside.querySelectorAll("a")].filter((a) => ["Costos de IA", "Ver los otros paneles"].includes(a.getAttribute("aria-label") ?? ""));
-    expect(pie.map((a) => a.getAttribute("href"))).toEqual(["/superadmin/costos-facturacion", "/superadmin/paneles"]);
-    const navHrefs = [...aside.querySelectorAll("nav a")].map((a) => a.getAttribute("href"));
-    expect(navHrefs).not.toContain("/superadmin/paneles");
+    const b = barra(rendered.container);
+    const navHrefs = new Set([...b.querySelectorAll("a.ds3-grupo-btn")].map((a) => a.getAttribute("href")));
+    const fuera = [...b.querySelectorAll("a")].map((a) => a.getAttribute("href")).filter((h) => !navHrefs.has(h));
+    expect(fuera).toEqual(["/superadmin/notificaciones"]);
   });
 
-  it("la tarjeta de usuario muestra el nombre (no el correo) y SUPERADMIN; sin nombre cae al correo", async () => {
+  it("el menu de cuenta muestra el nombre (no el correo) y SUPERADMIN; sin nombre cae al correo", async () => {
     rendered = await renderShell("/superadmin");
-    let aside = rendered.container.querySelector('aside[aria-label="Navegación principal"]')!;
-    expect(aside.textContent).toContain("Ana Root");
-    expect(aside.textContent).not.toContain("root@example.com");
-    expect(aside.textContent?.toLowerCase()).toContain("superadmin");
+    click(barra(rendered.container).querySelector<HTMLButtonElement>("button.ds3-circulo-avatar")!);
+    let menu = document.body.querySelector(".ds3-cuenta-menu")!;
+    expect(menu.textContent).toContain("Ana Root");
+    expect(menu.textContent).not.toContain("root@example.com");
+    expect(menu.textContent?.toLowerCase()).toContain("superadmin");
     rendered.unmount();
     rendered = await renderShell("/superadmin", { token: "tok", refreshToken: "reftok", email: "root@example.com" });
-    aside = rendered.container.querySelector('aside[aria-label="Navegación principal"]')!;
-    expect(aside.textContent).toContain("root@example.com");
+    click(barra(rendered.container).querySelector<HTMLButtonElement>("button.ds3-circulo-avatar")!);
+    menu = document.body.querySelector(".ds3-cuenta-menu")!;
+    expect(menu.textContent).toContain("root@example.com");
   });
 });
+

@@ -8,8 +8,7 @@
 // Politica:
 //   - Rol `finanzas` (superadmin restringido, solo lectura): SOLO puede (a) las lecturas financieras de
 //     RUTAS_FINANCIERAS marcadas `finanzas` y (b) las rutas de autoservicio para enrolar/verificar su MFA
-//     y ver su propio estado. TODO lo demas (cualquier escritura, impersonacion, break-glass, prospectos,
-//     bitacora de consultas...) responde 403 `rol_finanzas_solo_lectura` y deja un `denegado`. Es una
+//     y ver su propio estado. TODO lo demas (cualquier escritura, impersonacion, break-glass, bitacoras...) responde 403 `rol_finanzas_solo_lectura` y deja un `denegado`. Es una
 //     lista blanca: una ruta nueva queda cerrada para `finanzas` hasta que alguien la agregue aqui.
 //     Cada lectura financiera EXIGE step-up y no admite degradarse: sin MFA activa -> 403
 //     `mfa_enrollment_required`; sin repositorio MFA o migracion 0025 sin aplicar -> 503.
@@ -42,7 +41,6 @@ export interface RutaFinanciera {
 
 /** Lecturas financieras (solo GET). Lo que esta aqui se registra SIEMPRE; `finanzas: true` ademas se le permite al rol de solo lectura. */
 export const RUTAS_FINANCIERAS: readonly RutaFinanciera[] = [
-  { pattern: /^\/superadmin\/cfo\/dashboard$/, recurso: "cfo/dashboard", finanzas: true },
   { pattern: /^\/superadmin\/pyl$/, recurso: "pyl", finanzas: true },
   { pattern: /^\/superadmin\/pyl\/export\.csv$/, recurso: "pyl/export.csv", finanzas: true, exportacion: true },
   { pattern: /^\/superadmin\/costos\/resumen$/, recurso: "costos/resumen", finanzas: true },
@@ -58,8 +56,6 @@ export const RUTAS_FINANCIERAS: readonly RutaFinanciera[] = [
   { pattern: /^\/superadmin\/gasto-api\/por-rol$/, recurso: "gasto-api/por-rol", finanzas: true },
   { pattern: /^\/superadmin\/facturacion\/(resumen|organizaciones)$/, recurso: "facturacion", finanzas: true },
   { pattern: /^\/superadmin\/facturacion\/(webhooks-recientes|webhooks-bitacora)$/, recurso: "facturacion/webhooks", finanzas: false },
-  { pattern: /^\/superadmin\/zona-cfo\/bitacora$/, recurso: "zona-cfo/bitacora", finanzas: false },
-  { pattern: /^\/superadmin\/zona-cfo\/roles$/, recurso: "zona-cfo/roles", finanzas: false },
 ];
 
 interface RutaAutoservicio {
@@ -72,18 +68,6 @@ const AUTOSERVICIO_FINANZAS: readonly RutaAutoservicio[] = [
   { method: "GET", pattern: /^\/superadmin\/mfa\/estado$/ },
   { method: "POST", pattern: /^\/superadmin\/mfa\/enrolar$/ },
   { method: "POST", pattern: /^\/superadmin\/mfa\/verificar$/ },
-  { method: "GET", pattern: /^\/superadmin\/zona-cfo\/estado$/ },
-];
-
-/** Copiloto de superadmin (CHAT-16): el rol `finanzas` puede abrir el chat y ver sus propias conversaciones. La RUTA es quien aplica la politica de la zona:
- *  el catalogo del rol `finanzas` contiene SOLO herramientas financieras, todas exigen step-up (obligatorio, sin degradarse) y cada llamada deja una fila en
- *  core.cfo_access_log. El reporte PDF de un mensaje propio (POST .../conversaciones/:id/reporte) tambien: la ruta exige step-up obligatorio a `finanzas` y re-ejecuta
- *  SOLO herramientas de su catalogo. Renombrar o borrar conversaciones (PATCH/DELETE) NO esta aqui: sigue siendo solo del superadmin completo. */
-const COPILOTO_FINANZAS: readonly RutaAutoservicio[] = [
-  { method: "GET", pattern: /^\/superadmin\/copiloto\/estado$/ },
-  { method: "POST", pattern: /^\/superadmin\/copiloto$/ },
-  { method: "GET", pattern: /^\/superadmin\/copiloto\/conversaciones(\/[^/]+)?$/ },
-  { method: "POST", pattern: /^\/superadmin\/copiloto\/conversaciones\/[^/]+\/reporte$/ },
 ];
 
 export function rutaFinanciera(method: string, path: string): RutaFinanciera | null {
@@ -94,7 +78,7 @@ export function rutaFinanciera(method: string, path: string): RutaFinanciera | n
 
 function esAutoservicio(method: string, path: string): boolean {
   const m = method.toUpperCase() === "HEAD" ? "GET" : method.toUpperCase();
-  return [...AUTOSERVICIO_FINANZAS, ...COPILOTO_FINANZAS].some((r) => r.method === m && r.pattern.test(path));
+  return AUTOSERVICIO_FINANZAS.some((r) => r.method === m && r.pattern.test(path));
 }
 
 const CLAVE_VALIDA = /^[A-Za-z0-9_]{1,40}$/u;

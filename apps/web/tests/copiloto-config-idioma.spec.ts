@@ -1,24 +1,14 @@
-// i18n ES/EN de la config del Copiloto de cada vertical. En espanol `configEnIdioma` devuelve la MISMA config (ni un byte cambia);
+// i18n ES/EN de la config del Copiloto de restaurantes. En espanol `configEnIdioma` devuelve la MISMA config (ni un byte cambia);
 // en ingles cada texto de la portada, tema, chip, pregunta de tarjeta y paso «en vivo» tiene su traduccion, y cada chip en ingles
 // apunta a la MISMA consulta directa que su original (misma herramienta y argumentos: el servidor ejecuta lo mismo).
 import { describe, expect, it } from "vitest";
-import { COPILOTO_CITAS } from "../src/lib/copiloto/config/citas.ts";
-import { COPILOTO_DESPACHOS } from "../src/lib/copiloto/config/despachos.ts";
-import { COPILOTO_HOTELES } from "../src/lib/copiloto/config/hoteles.ts";
 import { configEnIdioma, textoSinAccesoEn } from "../src/lib/copiloto/config/idioma.ts";
-import { COPILOTO_LICITACIONES } from "../src/lib/copiloto/config/licitaciones.ts";
-import { COPILOTO_RENTAS } from "../src/lib/copiloto/config/rentas.ts";
 import { COPILOTO_RESTAURANTES, COPILOTO_RESTAURANTES_SIN_CFO } from "../src/lib/copiloto/config/restaurantes.ts";
 import type { CopilotoConfigVertical } from "../src/lib/copiloto/config/tipos.ts";
 
 const CASOS: readonly [string, CopilotoConfigVertical][] = [
   ["restaurantes", COPILOTO_RESTAURANTES],
   ["restaurantes (sin cfo.ver)", COPILOTO_RESTAURANTES_SIN_CFO],
-  ["hoteles", COPILOTO_HOTELES],
-  ["rentas", COPILOTO_RENTAS],
-  ["citas", COPILOTO_CITAS],
-  ["despachos", COPILOTO_DESPACHOS],
-  ["licitaciones", COPILOTO_LICITACIONES],
 ];
 
 /** Rastros de espanol que no deberian quedar en un texto «en ingles» (acentos, ¿¡ y palabras muy frecuentes). */

@@ -27,7 +27,6 @@ import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
-import { conAvisoOnboardingListo } from "./onboarding-aviso.ts";
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
@@ -380,7 +379,7 @@ export function restaurantesAdminCatalogRoutes(deps: AppDeps): Hono<CoreAuthHono
     const price = raw.price !== undefined ? requirePrice(raw.price) : (existing?.price ?? product.price);
     const isAvailable = raw.isAvailable !== undefined ? requireBoolean(raw.isAvailable, "isAvailable") : (existing?.isAvailable ?? true);
 
-    let state = await conAvisoOnboardingListo(deps, c, organizationId, () => repo.upsertBranchProductState(propertyId, productId, price, isAvailable));
+    let state = await repo.upsertBranchProductState(propertyId, productId, price, isAvailable);
     // «Dejar de venderlo» a propósito: si estaba agotado «solo por hoy» (autopiloto, migración 050), el cron `agotados_reponer` lo
     // volvería a poner a la venta al siguiente día de negocio. Apagarlo ya apagado no dispara el trigger de la base, así que se cancela
     // la reposición programada de forma explícita. Contra una base sin la 050 es un no-op.

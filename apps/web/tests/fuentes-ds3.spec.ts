@@ -11,6 +11,8 @@ const FUENTES = join(RAIZ, "apps/web/public/fonts");
 const CSS_FUENTES = join(RAIZ, "apps/web/src/fuentes-ds3.css");
 const SANS = ["hankengrotesk-400.woff2", "hankengrotesk-500.woff2", "hankengrotesk-600.woff2"];
 const MONO = ["ibmplexmono-400.woff2", "ibmplexmono-500.woff2"];
+// Rediseño estilo Skipper (14-dic-2026): Urbanist variable (100-900) es la fuente de todo el texto bajo ds3.
+const URBANIST = "urbanist-latin-wght.woff2";
 
 // Orden fijo de las etiquetas conocidas del directorio de tablas WOFF2 (especificacion W3C, tabla 1).
 const ETIQUETAS = "cmap head hhea hmtx maxp name OS/2 post cvt_ fpgm glyf loca prep CFF_ VORG EBDT EBLC gasp hdmx kern LTSH PCLT VDMX vhea vmtx BASE GDEF GPOS GSUB EBSC JSTF MATH CBDT CBLC COLR CPAL SVG_ sbix acnt avar bdat bloc bsln cvar fdsc feat fmtx fvar gvar hsty just lcar mort morx opbd prop trak Zapf Silf Glat Gloc Feat Sill".split(" ").map((t) => t.replace("_", " "));
@@ -102,6 +104,19 @@ describe("fuentes autoalojadas ds3", () => {
     expect(faltan.join("")).toBe("");
     const sinPropio = [...SIN_GLIFO_PROPIO].filter((ch) => !cm.has(ch.codePointAt(0)!));
     expect(sinPropio.join("")).toBe(SIN_GLIFO_PROPIO);
+  });
+
+  it("Urbanist: existe, pesa 40 KB o menos, cubre los glifos obligatorios y es la primera familia de --font-sans/--font-display", () => {
+    expect(statSync(join(FUENTES, URBANIST)).size).toBeLessThanOrEqual(40 * 1024);
+    const cm = codigosDeFuente(URBANIST);
+    expect([...OBLIGATORIOS].filter((ch) => !cm.has(ch.codePointAt(0)!)).join("")).toBe("");
+    expect(readFileSync(join(FUENTES, "OFL-Urbanist.txt"), "utf8")).toContain("SIL OPEN FONT LICENSE Version 1.1");
+    expect(readFileSync(join(FUENTES, "ORIGEN-ds3.txt"), "utf8")).toContain("@fontsource-variable/urbanist");
+    const css = readFileSync(CSS_FUENTES, "utf8");
+    expect(css).toContain(`url("/fonts/${URBANIST}")`);
+    for (const token of ["--font-sans", "--font-body", "--font-display"]) {
+      expect(css).toMatch(new RegExp(`${token}: "Urbanist", "Hanken Grotesk"`));
+    }
   });
 
   it("incluye licencia OFL y origen documentado", () => {

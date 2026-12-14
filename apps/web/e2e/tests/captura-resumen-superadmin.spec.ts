@@ -13,7 +13,7 @@ test.describe("captura del Resumen de superadmin @captura", () => {
     await afirmarPantallaSana(page, "resumen de superadmin");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await expect(page.getByText("Agentes de las verticales — última corrida")).toBeVisible();
-    await expect(page.getByText("Sincronización iCal de rentas")).toBeVisible();
+    await expect(page.getByText("Cierre del día")).toBeVisible();
     await afirmarSinScrollHorizontal(page);
     await afirmarModo(page, info.project.name.endsWith("oscuro") ? "oscuro" : "claro");
     vigilante.verificar();

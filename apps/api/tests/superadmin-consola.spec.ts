@@ -27,9 +27,9 @@ function fila(id: string, parche: Partial<CfoOrgRow> = {}): CfoOrgRow {
 }
 const FILAS: CfoOrgRow[] = [
   fila("a"),
-  fila("b", { vertical: "hoteles", planId: "hoteles-estandar", precioAsientoCentavos: 8900, asientosIncluidos: 5, sucursalesActivas: 15 }), // 890 MXN
-  fila("d", { vertical: "rentas", planId: "rentas-estandar", precioBaseCentavos: null, precioAsientoCentavos: null, asientosIncluidos: 0 }), // sin precio
-  fila("e", { vertical: "despachos", planId: null, planNombre: null, precioBaseCentavos: null, precioAsientoCentavos: null, asientosIncluidos: null }), // sin plan -> sin precio
+  fila("b", { sucursalesActivas: 2 }), // (2 - 1) x 799 = 799 MXN
+  fila("d", { precioBaseCentavos: null, precioAsientoCentavos: null, asientosIncluidos: 0 }), // sin precio
+  fila("e", { planId: null, planNombre: null, precioBaseCentavos: null, precioAsientoCentavos: null, asientosIncluidos: null }), // sin plan -> sin precio
   fila("f", { orgStatus: "trial" }), // en prueba: no cuenta
 ];
 
@@ -61,7 +61,7 @@ const get = (app: ReturnType<typeof buildApp>, path: string, token: string) => a
 
 function sembrarTodo(c: InMemoryConsolaRepository): void {
   c.seed({
-    organizaciones: { ok: true, data: [{ vertical: "restaurantes", total: 3, demo: 1, activas: 2 }, { vertical: "hoteles", total: 1, demo: 0, activas: 1 }] },
+    organizaciones: { ok: true, data: [{ vertical: "restaurantes", total: 4, demo: 1, activas: 3 }] },
     costoDiario: { ok: true, data: [dia("2026-09-30", 2_000_000, 500_000, 150)] },
     costoHistorico: {
       ok: true,
@@ -76,19 +76,13 @@ function sembrarTodo(c: InMemoryConsolaRepository): void {
       data: [
         { vertical: "restaurantes", dia: null, cantidad: 30, razon: null },
         { vertical: "restaurantes", dia: "2026-09-30", cantidad: 4, razon: null },
-        { vertical: "hoteles", dia: null, cantidad: 5, razon: null },
-        { vertical: "hoteles", dia: "2026-09-30", cantidad: 1, razon: null },
-        { vertical: "citas", dia: null, cantidad: null, razon: "fuente_no_migrada" },
-        { vertical: "despachos", dia: null, cantidad: null, razon: "sin_fuente" },
       ],
     },
     alcance: { ok: true, data: { sucursalesActivas: 7, staffConMembresia: 9, superadmins: 2, usuariosConAcceso: 10 } },
     conversacionesWa: {
       ok: true,
       data: [
-        { vertical: "restaurantes", total: 20, razon: null },
-        { vertical: "hoteles", total: 5, razon: null },
-        { vertical: "rentas", total: null, razon: "sin_whatsapp" },
+        { vertical: "restaurantes", total: 25, razon: null },
       ],
     },
     resueltasSinHumano: { ok: true, data: { total: 8, resueltasSinHumano: 6, razon: null } },
@@ -140,7 +134,7 @@ describe("GET /superadmin/consola/resumen", () => {
     expect(b.hoy).toBe("2026-09-30");
     expect(b.organizaciones.valor.total).toBe(4);
     expect(b.organizaciones.valor.demo).toBe(1);
-    expect(b.organizaciones.valor.porVertical).toHaveLength(6);
+    expect(b.organizaciones.valor.porVertical).toEqual([{ vertical: "restaurantes", total: 4, demo: 1 }]);
     expect(b.gastoIa.valor.totalUsd).toBe(5);
     expect(b.gastoIa.valor.llmUsd).toBe(4);
     expect(b.gastoIa.valor.porCategoria).toEqual([{ categoria: "voz", usd: 0.6 }, { categoria: "whatsapp", usd: 0.4 }]);
@@ -150,15 +144,12 @@ describe("GET /superadmin/consola/resumen", () => {
     expect(b.usuarios.valor).toEqual({ total: 10, staff: 9, superadmins: 2 });
     expect(b.conversacionesWa.valor.total).toBe(25);
     expect(b.resueltasSinHumano.valor).toMatchObject({ resueltas: 6, total: 8, porcentaje: 75, nota: "medido solo en restaurantes" });
-    // Operaciones: suma solo las verticales con fuente y marca el resto con su razon (nunca un 0).
-    expect(b.operaciones.valor.total).toBe(35);
-    expect(b.operaciones.valor.verticalesSinFuente.sort()).toEqual(["citas", "despachos", "licitaciones", "rentas"]);
-    const despachos = b.operaciones.valor.porVertical.find((v: { vertical: string }) => v.vertical === "despachos");
-    expect(despachos).toMatchObject({ total: null, codigo: "sin_fuente" });
+    expect(b.operaciones.valor.total).toBe(30);
+    expect(b.operaciones.valor.verticalesSinFuente).toEqual([]);
     expect(b.operaciones.valor.serie14d).toHaveLength(14);
-    expect(b.operaciones.valor.serie14d.at(-1)).toEqual({ dia: "2026-09-30", cantidad: 5 });
-    // MRR: solo el total; 1,598 + 890; rentas y despachos sin precio se cuentan aparte; el trial no cuenta.
-    expect(b.mrr.valor).toEqual({ totalMxn: 2488, organizacionesConPrecio: 2, organizacionesSinPrecio: 2 });
+    expect(b.operaciones.valor.serie14d.at(-1)).toEqual({ dia: "2026-09-30", cantidad: 4 });
+    // MRR: solo el total; 1,598 + 799; sin precio y sin plan se cuentan aparte; el trial no cuenta.
+    expect(b.mrr.valor).toEqual({ totalMxn: 2397, organizacionesConPrecio: 2, organizacionesSinPrecio: 2 });
     expect(texto).not.toMatch(/Org Secreta/);
     expect(b.politicaMrr).toEqual({ requiereStepUp: false, recursoBitacora: "resumen_mrr", desglosePorCliente: false });
   });
@@ -174,9 +165,9 @@ describe("GET /superadmin/consola/resumen", () => {
     for (const campo of ["gastoIa", "tokens", "vozMinutos"]) expect(b[campo]).toMatchObject({ valor: null, codigo: "error" });
     for (const campo of ["sucursales", "usuarios"]) expect(b[campo]).toMatchObject({ valor: null, codigo: "no_migrado" });
     expect(b.organizaciones.valor.total).toBe(4);
-    expect(b.operaciones.valor.total).toBe(35);
+    expect(b.operaciones.valor.total).toBe(30);
     expect(b.conversacionesWa.valor.total).toBe(25);
-    expect(b.mrr.valor.totalMxn).toBe(2488);
+    expect(b.mrr.valor.totalMxn).toBe(2397);
     expect(b.disponible).toBe(true);
   });
 
@@ -214,7 +205,7 @@ describe("GET /superadmin/consola/resumen", () => {
     expect(b.disponible).toBe(false);
     expect(b.mensaje).toMatch(/0042_superadmin_consola_resumen/);
     expect(b.organizaciones.valor).toBeNull();
-    expect(b.mrr.valor).toMatchObject({ totalMxn: 2488 });
+    expect(b.mrr.valor).toMatchObject({ totalMxn: 2397 });
   });
 
   it("conversaciones resueltas: sin conversaciones hoy no hay porcentaje (null), nunca 0%", async () => {
@@ -278,7 +269,7 @@ describe("MRR del Resumen", () => {
     sembrarTodo(t.consola!);
     const sa = await t.superadmin();
     const a = await cuerpo(await get(t.app, "/superadmin/consola/resumen", sa.token));
-    expect(a.mrr.valor).toEqual({ totalMxn: 2488, organizacionesConPrecio: 2, organizacionesSinPrecio: 2 });
+    expect(a.mrr.valor).toEqual({ totalMxn: 2397, organizacionesConPrecio: 2, organizacionesSinPrecio: 2 });
     await get(t.app, "/superadmin/consola/resumen", sa.token);
     const filas = t.zona!.entries().filter((e) => e.recurso === POLITICA_MRR_RESUMEN.recursoBitacora);
     expect(filas).toHaveLength(2);
@@ -339,8 +330,8 @@ describe("GET /superadmin/consola/agentes-actividad", () => {
     });
     const sa = await t.superadmin();
     const salud = t.deps.saludRepo as InMemorySaludRepository;
-    await salud.recordCronHeartbeat({ cronName: "/internal/citas/confirmacion-cita", status: "ok", error: null, startedAt: "2026-09-30T17:00:00.000Z", finishedAt: "2026-09-30T17:00:02.000Z", durationMs: 2000 });
-    await salud.recordCronHeartbeat({ cronName: "/internal/rentas/ical-sync", status: "error", error: "x", startedAt: "2026-09-30T17:00:00.000Z", finishedAt: "2026-09-30T17:00:01.000Z", durationMs: 1000 });
+    await salud.recordCronHeartbeat({ cronName: "/internal/restaurantes/cierres-dia", status: "ok", error: null, startedAt: "2026-09-30T17:00:00.000Z", finishedAt: "2026-09-30T17:00:02.000Z", durationMs: 2000 });
+    await salud.recordCronHeartbeat({ cronName: "/internal/whatsapp/dispatch", status: "error", error: "x", startedAt: "2026-09-30T17:00:00.000Z", finishedAt: "2026-09-30T17:00:01.000Z", durationMs: 1000 });
     await salud.recordCronHeartbeat({ cronName: "/internal/cron/inexistente", status: "ok", error: null, startedAt: "2026-09-30T17:00:00.000Z", finishedAt: "2026-09-30T17:00:01.000Z", durationMs: 1000 });
     const b = await cuerpo(await get(t.app, "/superadmin/consola/agentes-actividad", sa.token));
     expect(b.disponible).toBe(true);
@@ -349,8 +340,8 @@ describe("GET /superadmin/consola/agentes-actividad", () => {
       { vertical: "restaurantes", role: "restaurantes:whatsapp_agent", historico: { llamadas: 100, costoUsd: 2.5, fallbacks: 4 }, ultimos30Dias: { llamadas: 40, costoUsd: 1, fallbacks: 1 } },
     ]);
     const corridas = b.ultimaCorrida.valor as Array<{ cron: string; nombre: string; vertical: string; estado: string; tareas: string }>;
-    expect(corridas.find((c) => c.cron === "/internal/citas/confirmacion-cita")).toMatchObject({ nombre: "Recordatorios de citas", vertical: "citas", estado: "ok", tareas: "no medido" });
-    expect(corridas.find((c) => c.cron === "/internal/rentas/ical-sync")).toMatchObject({ nombre: "Sincronización iCal de rentas", estado: "error" });
+    expect(corridas.find((c) => c.cron === "/internal/restaurantes/cierres-dia")).toMatchObject({ nombre: "Cierre del día y resumen semanal", vertical: "restaurantes", estado: "ok", tareas: "no medido" });
+    expect(corridas.find((c) => c.cron === "/internal/whatsapp/dispatch")).toMatchObject({ nombre: "Despacho de WhatsApp", estado: "error" });
     expect(corridas.find((c) => c.cron === "/internal/cron/inexistente")).toMatchObject({ vertical: "plataforma", nombre: "/internal/cron/inexistente" });
   });
 
@@ -367,7 +358,6 @@ describe("GET /superadmin/consola/agentes-actividad", () => {
   it("todo cron declarado en vercel.json tiene nombre humano (un cron nuevo obliga a nombrarlo)", () => {
     const sinNombre = rutasDeCronDeclaradas().filter((r) => !(r in AGENTES_CRON));
     expect(sinNombre).toEqual([]);
-    expect(AGENTES_CRON["/internal/licitaciones/discover-tenders"]?.nombre).toBe("Descubrimiento de convocatorias");
     expect(AGENTES_CRON["/internal/superadmin/resumen-diario"]?.nombre).toBe("Parte diario");
   });
 });

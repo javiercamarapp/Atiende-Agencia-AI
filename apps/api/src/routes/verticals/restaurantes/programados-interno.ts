@@ -18,8 +18,8 @@
 // cancelado (la funcion SQL solo actualiza filas en `programado`). Abre su PROPIA sesion de sistema (la
 // funcion `restaurantes.promover_pedidos_programados` con organizacion nula solo la acepta esa sesion).
 import { Hono } from "hono";
-import { avisarProgramadosPromovidos, descripcionSeguraDeError, barrerAvisosOperativos, barrerSilencioWhatsapp, esPromocionAtrasada, generarBorradoresMarketing, promoverProgramadosTodasLasOrganizaciones } from "@atiende/domain-restaurantes";
-import type { ResultadoBarridoAvisos, ResultadoBorradores, ResultadoSilencio } from "@atiende/domain-restaurantes";
+import { avisarProgramadosPromovidos, descripcionSeguraDeError, barrerAvisosOperativos, barrerAvisosPorCorreo, barrerAvisosUrgentesSinResolver, barrerSilencioWhatsapp, detectarPropuestas, esPromocionAtrasada, generarBorradoresMarketing, promoverProgramadosTodasLasOrganizaciones, barrerAvisosReparto, barrerVigilanciaAgente } from "@atiende/domain-restaurantes";
+import type { ResultadoBarridoAvisos, ResultadoBorradores, ResultadoDeteccion, ResultadoSilencio, ResultadoBarrido } from "@atiende/domain-restaurantes";
 import { encolarComandasDePromovidos } from "@atiende/domain-restaurantes/softrestaurant";
 import { Errors } from "../../../errors.ts";
 import { internalOrCronSecretMatches } from "../../../http-security.ts";
@@ -27,6 +27,7 @@ import { logEvent } from "../../../logger.ts";
 import { CronPartialFailureError, withHeartbeat } from "../../../salud/with-heartbeat.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { softRestaurantComandaDeps } from "./softrestaurant-wiring.ts";
+import { INLINE_BATCH_SIZE, runRestaurantesEmailDispatch } from "./email-dispatch.ts";
 import { barrerAutopilotoTick } from "./autopiloto-tick.ts";
 import type { ResumenTickAutopiloto } from "./autopiloto-tick.ts";
 
@@ -94,6 +95,24 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
         avisos = { ...avisos, errores: 1 };
       }
       logEvent(c, "info", "restaurantes_avisos_operativos", { ...avisos });
+      // Cerebro v2 (suelto B7): repeticion por nivel (cada 10 min, tope 3) de los avisos URGENTES sin resolver. Va en ESTE tick (cada 5 min) porque
+      // vercel.json esta en el tope de crons; su PROPIA sesion de sistema: un fallo no toca la promocion ni las alertas de pedidos.
+      try {
+        const urgentes = await deps.engine.withAppSession({ userId: null }, (db) => barrerAvisosUrgentesSinResolver(db, new Date()));
+        logEvent(c, "info", "restaurantes_avisos_urgentes_v2", { ...urgentes });
+      } catch (err) {
+        logEvent(c, "error", "restaurantes_avisos_urgentes_v2_fallidos", { error: descripcionSeguraDeError(err) });
+      }
+      // Cerebro v2 (suelto alertas-operativas + alertas-ruteo): los avisos sin atender salen del panel por CORREO con la escalera del suelto (sucursal ->
+      // recordatorio -> dueño), solo en organizaciones con cerebro_v2 y `avisos_correo_escalera` (migracion 194). Encola en el outbox de correo existente y, si
+      // encolo algo, drena un lote corto (el cron diario de correo sigue de red). Su PROPIA sesion de sistema: un fallo no toca el resto del tick.
+      try {
+        const correo = await deps.engine.withAppSession({ userId: null }, (db) => barrerAvisosPorCorreo(db, new Date()));
+        logEvent(c, "info", "restaurantes_avisos_correo_v2", { ...correo });
+        if (correo.encolados > 0) await runRestaurantesEmailDispatch(deps, INLINE_BATCH_SIZE);
+      } catch (err) {
+        logEvent(c, "error", "restaurantes_avisos_correo_v2_fallidos", { error: descripcionSeguraDeError(err) });
+      }
       // Reactivacion de inactivos (autopiloto 2): arma los BORRADORES de campana (nunca envia: aprobar es un clic del dueño) y avisa en la
       // campana. Misma regla que el resto de unidades del tick: su PROPIA sesion de sistema, un fallo no toca la promocion ni las comandas.
       // Apagado por omision (solo organizaciones con marketing_config.activo); idempotente por organizacion + segmento + dia.
@@ -113,6 +132,32 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
         logEvent(c, "error", "restaurantes_whatsapp_silencio_fallido", { error: descripcionSeguraDeError(err) });
       }
       logEvent(c, "info", "restaurantes_whatsapp_silencio", { ...silencio });
+      // Automatizaciones (migracion 117): los detectores PROPONEN (agotado, aviso de retraso, promocion, fechas especiales, conciliacion) y avisan
+      // en la campana; nunca ejecutan nada. Su PROPIA sesion de sistema: un fallo no toca la promocion ni el resto del tick. Sin la 117: disponible false.
+      let propuestas: ResultadoDeteccion = { disponible: false, nuevas: 0, avisos: { emitidas: 0, sinNuevas: 0, errores: 0 } };
+      try {
+        propuestas = await deps.engine.withAppSession({ userId: null }, (db) => detectarPropuestas(db, new Date()));
+      } catch (err) {
+        logEvent(c, "error", "restaurantes_propuestas_detectar_fallido", { error: descripcionSeguraDeError(err) });
+      }
+      logEvent(c, "info", "restaurantes_propuestas_detectadas", { disponible: propuestas.disponible, nuevas: propuestas.nuevas, ...propuestas.avisos });
+      // Reparto fase 1 (migracion 119): pedido listo sin repartidor y que no sale (uno por pedido), y vigilancia del agente (sin canal no hay alarma;
+      // una por organizacion y hora de Merida). Cada barrido en su propia sesion de sistema; sin la 119 responden `disponible: false`. Como el silencio,
+      // una excepcion del barrido solo se registra; las emisiones fallidas si marcan la corrida.
+      const SIN_BARRIDO: ResultadoBarrido = { disponible: false, candidatos: 0, emitidas: 0, sinNuevas: 0, errores: 0 };
+      let reparto: ResultadoBarrido = SIN_BARRIDO;
+      try {
+        reparto = await deps.engine.withAppSession({ userId: null }, (db) => barrerAvisosReparto(db, { now: new Date() }));
+      } catch (err) {
+        logEvent(c, "error", "restaurantes_reparto_avisos_fallido", { error: descripcionSeguraDeError(err) });
+      }
+      let vigilancia: ResultadoBarrido = SIN_BARRIDO;
+      try {
+        vigilancia = await deps.engine.withAppSession({ userId: null }, (db) => barrerVigilanciaAgente(db, { now: new Date() }));
+      } catch (err) {
+        logEvent(c, "error", "restaurantes_agente_vigilancia_fallido", { error: descripcionSeguraDeError(err) });
+      }
+      logEvent(c, "info", "restaurantes_reparto_vigilancia", { reparto, vigilancia });
       // Autopiloto (migracion 050): escalado de aprobaciones sin respuesta, estados sin clic, avance desde el POS, regreso de handoffs y agotados
       // por hoy. Cada paso en su propia sesion de sistema; sin la migracion cada uno responde `disponible: false` (sin error).
       let autopiloto: ResumenTickAutopiloto | null = null;
@@ -135,6 +180,9 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
         avisos,
         marketing,
         silencio,
+        propuestas,
+        reparto,
+        vigilancia,
         autopiloto,
       });
       // Una corrida con comandas que no se pudieron encolar NO es 'ok': el latido y la bitacora la marcan (el cron no
@@ -146,6 +194,7 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
       if (erroresComandas > 0) partes.push(`${erroresComandas} comanda(s) de pedidos promovidos no se pudieron encolar al POS`);
       if (avisos.errores > 0) partes.push(`${avisos.errores} alerta(s) operativa(s) fallaron`);
       if (avisosCocina.errores > 0) partes.push(`${avisosCocina.errores} aviso(s) de cocina fallaron`);
+      if (reparto.errores + vigilancia.errores > 0) partes.push(`${reparto.errores + vigilancia.errores} aviso(s) de reparto o vigilancia fallaron`);
       if (autopilotoFallo) partes.push("el autopiloto fallo");
       else if (autopiloto && autopiloto.errores > 0) partes.push(`${autopiloto.errores} paso(s) del autopiloto fallaron`);
       if (partes.length > 0) throw new CronPartialFailureError(partes.join("; "), respuesta);

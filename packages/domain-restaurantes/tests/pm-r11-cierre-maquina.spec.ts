@@ -661,7 +661,8 @@ describe("manejador de WhatsApp con la maquina de cierre", () => {
       return texto("Entendido.");
     });
     const t1 = await m.turno([{ role: "user", content: "dos cocas para recoger, soy Nora, pago con 500" }]);
-    expect(t1.reply).toBe("Perfecto. ¿Desea agregar propina?");
+    // Primer mensaje de la conversacion: el candado del saludo (ronda 95) antepone el saludo segun la hora.
+    expect(t1.reply).toMatch(/^(?:Buenos días|Buenas tardes|Buenas noches)\. Perfecto\. ¿Desea agregar propina\?$/);
     const t2 = await m.turno([
       { role: "user", content: "dos cocas para recoger, soy Nora, pago con 500" },
       { role: "assistant", content: t1.reply },

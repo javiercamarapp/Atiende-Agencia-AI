@@ -11,25 +11,7 @@ import {
   InMemoryTenancyEngine,
 } from "@atiende/db";
 import { InMemoryRestaurantesRepository, acknowledgeOnlyTurnHandler } from "@atiende/domain-restaurantes";
-import { InMemoryHotelesRepository, InMemoryPaymentsPort, acknowledgeOnlyTurnHandler as hotelesAcknowledgeOnlyTurnHandler } from "@atiende/domain-hoteles";
-import { DualPacCfdiPort, FakeFinkokAdapter, FakeSwSapienAdapter } from "@atiende/mcp-cfdi";
-import { acknowledgeOnlyTurnHandler as acknowledgeOnlyCitasTurnHandler, createDefaultConversationGuard, createCalendarSyncPortResolver, RealCalComPort, RealCalDavPort, createGoogleCalendarPortResolver, InMemoryCitasRepository } from "@atiende/domain-citas";
-import { InMemoryLicitacionesRepository } from "@atiende/domain-licitaciones";
-import { InMemoryDespachosRepository } from "@atiende/domain-despachos";
 import { InMemoryAuditSink } from "@atiende/core-authz";
-import {
-  FakeIcalFeedPort,
-  InMemoryBreakGlassAuditRepository,
-  InMemoryBreakGlassRentasDataRepository,
-  InMemoryBreakGlassSessionRepository,
-  InMemoryRentasCalendarStore,
-  InMemoryRentasCalendarSyncRepository,
-  InMemoryRentasMensajeriaRepository,
-  InMemoryRentasOnboardingRepository,
-  InMemoryRentasOwnerPortalRepository,
-  InMemoryRentasRepository,
-  SimuladorCanalMensajeria,
-} from "@atiende/domain-rentas";
 import type { AppDeps } from "../src/deps.ts";
 import type { ApiEnv } from "../src/env.ts";
 
@@ -46,10 +28,6 @@ export const TEST_ENV: ApiEnv = {
   // `AppDeps.whatsAppDispatcher` con un `FakeWhatsAppGraphClient` — nunca tocan la
   // red real, nunca usan un WHATSAPP_ACCESS_TOKEN real.
   whatsappAccessToken: null,
-  hotelesIdentityKey: null,
-  hotelesIdentityKeyVersion: 1,
-  rentasAccessKey: null,
-  rentasAccessKeyVersion: 1,
   internalSecret: "test-internal-secret",
   allowedOrigins: ["http://localhost:5173"],
   googleOAuth: { clientId: "test-google-client-id", clientSecret: "test-google-client-secret", redirectBaseUrl: "https://api.test.invalid" },
@@ -63,15 +41,11 @@ export const TEST_ENV: ApiEnv = {
     jwksUrl: "https://www.googleapis.com/oauth2/v3/certs",
     issuer: "https://accounts.google.com",
   },
-  // Fase 6 §3 — sin RESEND_API_KEY en tests por defecto (fail-closed real, ver
-  // domain-citas/src/email-dispatch.ts); las pruebas que sí necesitan un envío
+  // Sin RESEND_API_KEY en tests por defecto (fail-closed real); las pruebas que sí necesitan un envío
   // exitoso construyen su propio AppDeps con `resend.apiKey` fijo.
   resend: { apiKey: null, from: "atiende <notificaciones@atiende.ai>" },
   stripe: { secretKey: null, webhookSecret: null },
   appBaseUrl: "https://app.test.invalid",
-  rentasOwnerJwtSecret: "test-rentas-owner-jwt-secret",
-  rentasOwnerAccessTokenTtlSeconds: 900,
-  rentasOwnerRefreshTokenTtlSeconds: 60 * 60 * 24 * 30,
   llmProviders: { openai: null, openrouter: null },
 };
 
@@ -134,25 +108,9 @@ export async function buildTestDeps(): Promise<{ deps: AppDeps; restaurantesRepo
   coreRepo.addMembership({ userId: ownerId, organizationId, platformRole: "owner", verticalRole: "owner", propertyIds: null });
   llmUsageRepo.seedOrganization({ id: organizationId, slug: "los-taquitos-de-pm", name: "Los Taquitos de PM", vertical: "restaurantes" });
 
-  const hotelesRepo = new InMemoryHotelesRepository();
-  const citasRepo = new InMemoryCitasRepository();
-  const licitacionesRepo = new InMemoryLicitacionesRepository();
-  const despachosRepo = new InMemoryDespachosRepository();
-  const rentasCalendarStore = new InMemoryRentasCalendarStore();
-  const rentasRepo = new InMemoryRentasRepository(rentasCalendarStore);
-  const rentasOwnerPortalRepo = new InMemoryRentasOwnerPortalRepository();
-  const rentasCalendarSyncRepo = new InMemoryRentasCalendarSyncRepository(rentasCalendarStore);
-  // Fase 10b -- una sola instancia compartida por contexto de test (NUNCA una nueva
-  // por llamada a la fábrica): la ventana abierta en un request debe seguir visible
-  // en el siguiente request del mismo test (open -> list -> close -> read son pasos
-  // separados de un mismo flujo), mismo criterio que `rentasRepo`/
-  // `rentasCalendarSyncRepo` arriba.
-  const rentasBreakGlassSessionRepo = new InMemoryBreakGlassSessionRepository();
-  const rentasBreakGlassAuditRepo = new InMemoryBreakGlassAuditRepository();
-  const rentasBreakGlassDataRepo = new InMemoryBreakGlassRentasDataRepository(new Map());
-  // Bloque C -- impersonación de superadmin con bitácora. Una sola instancia
-  // compartida por contexto de test (mismo criterio que las 3 de arriba: abrir
-  // -> listar -> terminar -> bitácora son pasos separados de un mismo flujo).
+  // Impersonación de superadmin con bitácora. Una sola instancia compartida por
+  // contexto de test (abrir -> listar -> terminar -> bitácora son pasos separados
+  // de un mismo flujo).
   // Sembrada con la organización seedeada arriba (`organizationId`) para que
   // los tests que impersonan esa organización no tengan que resembrarla.
   const impersonationRepo = new InMemoryImpersonationRepository();
@@ -173,44 +131,6 @@ export async function buildTestDeps(): Promise<{ deps: AppDeps; restaurantesRepo
     // ../src/deps.ts para por qué el campo es una fábrica y no la instancia directa).
     restaurantesRepo: (_db) => restaurantesRepo,
     turnHandler: acknowledgeOnlyTurnHandler(restaurantesRepo),
-    hotelesRepo: (_db) => hotelesRepo,
-    hotelesPaymentsPort: new InMemoryPaymentsPort(),
-    hotelesTurnHandler: hotelesAcknowledgeOnlyTurnHandler(hotelesRepo),
-    hotelesCfdiPort: new DualPacCfdiPort(new FakeFinkokAdapter(), new FakeSwSapienAdapter()),
-    hotelesFraudeAuditSink: new InMemoryAuditSink(),
-    citasRepo: (_db) => citasRepo,
-    citasTurnHandler: acknowledgeOnlyCitasTurnHandler(),
-    citasConversationGuard: createDefaultConversationGuard(),
-    // Fase 3 — sin credenciales de Google configuradas en este fixture genérico
-    // (no relacionado con citas): el resolver real ya devuelve `null` siempre
-    // (config: null), y el exchange nunca debería llamarse aquí.
-    citasGoogleCalendarPortResolver: createGoogleCalendarPortResolver(citasRepo, null),
-    citasCalendarSyncPortResolver: createCalendarSyncPortResolver(citasRepo, null),
-    citasCalComPortFactory: (cfg) => new RealCalComPort(cfg),
-    citasCalDavPortFactory: (cfg) => new RealCalDavPort(cfg),
-    citasGoogleTokenExchange: async () => {
-      throw new Error("citasGoogleTokenExchange no está configurado en este fixture de pruebas genérico.");
-    },
-    citasCaldavUrlValidator: async () => {
-      throw new Error("citasCaldavUrlValidator no está configurado en este fixture de pruebas genérico.");
-    },
-    licitacionesRepo: (_db) => licitacionesRepo,
-    despachosRepo: (_db) => despachosRepo,
-    despachosAuditSink: new InMemoryAuditSink(),
-    rentasRepo: (_db) => rentasRepo,
-    rentasOwnerPortalRepo: (_db) => rentasOwnerPortalRepo,
-    rentasOnboardingRepo: (_db) => new InMemoryRentasOnboardingRepository(),
-    rentasCalendarSyncRepo: (_db) => rentasCalendarSyncRepo,
-    rentasMensajeriaRepo: (_db) => new InMemoryRentasMensajeriaRepository(),
-    rentasCanalMensajeria: (canal) => new SimuladorCanalMensajeria(canal),
-    rentasIcalFeedPort: new FakeIcalFeedPort(),
-    // Fase 10b -- "romper cristal". Mapa vacío por defecto (sin reservas sembradas) --
-    // los tests que necesitan datos concretos construyen su propio AppDeps con
-    // `rentasBreakGlassDataRepo: (_db) => new InMemoryBreakGlassRentasDataRepository(new Map([...]))`,
-    // mismo criterio que `citasGoogleCalendarPortResolver` arriba.
-    rentasBreakGlassSessionRepo: (_db) => rentasBreakGlassSessionRepo,
-    rentasBreakGlassAuditRepo: (_db) => rentasBreakGlassAuditRepo,
-    rentasBreakGlassDataRepo: (_db) => rentasBreakGlassDataRepo,
     impersonationRepo: (_db) => impersonationRepo,
     // Bitácora persistente de denegaciones de /superadmin/* -- `InMemoryAuditSink`
     // liso en tests (mismo comportamiento que el `export const` module-level que

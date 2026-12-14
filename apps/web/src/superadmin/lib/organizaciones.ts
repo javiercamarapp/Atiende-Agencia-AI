@@ -3,7 +3,6 @@
 // pinta "—" con su razon, nunca como 0.
 import { etiquetasTraducidas, formatMoney } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
-import { superadminFicha } from "@atiende/ui/i18n/superadmin/ficha";
 
 export interface CampoOrg<T> {
   readonly valor: T | null;
@@ -27,7 +26,6 @@ export interface FilaOrganizacion {
   readonly plan: CampoOrg<{ readonly id: string; readonly nombre: string }>;
   readonly operaciones30d: CampoOrg<number>;
   readonly costoIa30dUsd: CampoOrg<number>;
-  readonly onboarding: CampoOrg<{ readonly hechos: number; readonly total: number; readonly noMedibles: number }>;
 }
 
 export interface RespuestaResumen {
@@ -42,16 +40,6 @@ export interface RespuestaMargen {
   readonly mes: string;
   readonly mensaje: string | null;
   readonly margenes: Readonly<Record<string, CampoOrg<MargenOrg>>>;
-}
-
-export type EstadoPasoOnboarding = "hecho" | "pendiente" | "no_se_pudo_medir";
-
-export interface PasoOnboardingFicha {
-  readonly paso: string;
-  readonly titulo: string;
-  readonly estado: EstadoPasoOnboarding;
-  readonly razon: string | null;
-  readonly razonTexto: string | null;
 }
 
 export interface FichaOrganizacion {
@@ -74,7 +62,6 @@ export interface FichaOrganizacion {
     readonly cobro: { readonly estado: string; readonly periodoHasta: string | null; readonly asientos: number } | null;
     readonly contrato: { readonly contractId: string; readonly version: number | null } | null;
   };
-  readonly onboarding: readonly PasoOnboardingFicha[];
 }
 
 export interface FichaNoDisponible {
@@ -84,14 +71,13 @@ export interface FichaNoDisponible {
 }
 
 // Etiquetas en el idioma activo de la consola (traducen en cada lectura; en espanol, los textos de siempre).
-const VERTICALES = ["hoteles", "restaurantes", "citas", "licitaciones", "despachos", "rentas"] as const;
+// Atiende es solo restaurantes; una organizacion historica de otra vertical se muestra con su clave tal cual (`?? org.vertical`).
+const VERTICALES = ["restaurantes"] as const;
 export const NOMBRE_VERTICAL: Readonly<Record<string, string>> = etiquetasTraducidas(VERTICALES, (v) => `superadmin.comun.vertical.${v}` as const, superadminComun);
 
 const ESTADOS_ORG = ["active", "suspended", "trial"] as const;
 export const NOMBRE_ESTADO_ORG: Readonly<Record<string, string>> = etiquetasTraducidas(ESTADOS_ORG, (e) => `superadmin.comun.estadoOrg.${e}` as const, superadminComun);
 
-const ESTADOS_PASO = ["hecho", "pendiente", "no_se_pudo_medir"] as const satisfies readonly EstadoPasoOnboarding[];
-export const NOMBRE_ESTADO_PASO: Readonly<Record<EstadoPasoOnboarding, string>> = etiquetasTraducidas(ESTADOS_PASO, (p) => `superadmin.ficha.paso.${p}` as const, superadminFicha);
 
 /** Motivo minimo de una sesion de impersonacion (igual que la base: core.impersonation_session.reason). */
 export const MOTIVO_IMPERSONACION_MINIMO = 20;

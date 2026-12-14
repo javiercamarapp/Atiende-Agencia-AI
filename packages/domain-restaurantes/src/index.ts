@@ -104,7 +104,7 @@ export { normalizePhone, canonicalizeMexicanPhone, toWhatsAppRecipient, maskPhon
 export { prepararImportacionClientes, IMPORTACION_MAX_FILAS } from "./clientes-importacion.ts";
 export type { ErrorRenglonImportacion, PreparacionImportacion } from "./clientes-importacion.ts";
 
-export { RESTAURANTES_ROLES, MANAGER_ROLES, REPARTIDOR_ROLES, STAFF_INVITE_ROLES, PLATFORM_ROLE_BY_VERTICAL_ROLE, isRestaurantesRole, ACCIONES_RESTAURANTES, ACCIONES_RESTAURANTES_LISTA, rolesParaAccion, puedeEjecutar, permisosEfectivos, ACCIONES_PERFIL_OPERATIVO, perfilPuede } from "./roles.ts";
+export { RESTAURANTES_ROLES, MANAGER_ROLES, REPARTIDOR_ROLES, STAFF_INVITE_ROLES, OWNER_ROLES, PLATFORM_ROLE_BY_VERTICAL_ROLE, isRestaurantesRole, ACCIONES_RESTAURANTES, ACCIONES_RESTAURANTES_LISTA, rolesParaAccion, puedeEjecutar, permisosEfectivos, ACCIONES_PERFIL_OPERATIVO, perfilPuede } from "./roles.ts";
 export type { PerfilOperativoStaff, AccionPerfilOperativo } from "./roles.ts";
 export type { RestaurantesRole, AccionRestaurantes } from "./roles.ts";
 
@@ -184,6 +184,46 @@ export {
   textoAvisoEnCamino,
 } from "./aviso-en-camino.ts";
 export type { ContextoAvisoEnCamino, EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino, MotivoAvisoEnCaminoOmitido, PlantillaAvisoEnCamino, ResultadoAvisoEnCamino } from "./aviso-en-camino.ts";
+export {
+  ESTADOS_PAGO_TRANSFERENCIA,
+  PagoTransferenciaNoAplicaError,
+  PagoTransferenciaSinAccesoError,
+  TRANSFERENCIA_NO_ACEPTADA,
+  afirmaPagoRecibido,
+  quitarAfirmacionDePago,
+  quitarNumerosDeCuenta,
+  resolverDatosTransferencia,
+} from "./pago-transferencia.ts";
+export type { AvisoPagoTransferencia, EstadoPagoTransferencia, FormaPago, LecturaDatosTransferencia } from "./pago-transferencia.ts";
+export { MOTIVO_REPARTO_NO_DISPONIBLE, mensajeSolicitudReparto } from "./reparto/mensajes.ts";
+export type { DatosMensajeReparto, EstadoSolicitudReparto, SolicitudRepartoInput } from "./reparto/mensajes.ts";
+export { mensajeGrupoRepartidores, montoGrupo } from "./reparto/mensaje-grupo.ts";
+export type { DatosMensajeGrupo } from "./reparto/mensaje-grupo.ts";
+export {
+  CONFIG_REPARTO_POR_OMISION,
+  RepartoNoDisponibleError,
+  RepartoNoEncontradoError,
+  RepartoParametrosError,
+  RepartoSinAccesoError,
+  RepartoYaAsignadoError,
+  asignarRepartidorExterno,
+  barrerAvisosReparto,
+  barrerVigilanciaAgente,
+  estadoVigilancia,
+  guardarConfigReparto,
+  guardarRepartidorExterno,
+  leerConfigReparto,
+  leerMetricasReparto,
+  leerRepartoPedido,
+  leerUmbralesEscalacionAgente,
+  leerVigilanciaAgente,
+  liberarRepartidorExterno,
+  listarRepartidoresExternos,
+  resumirMetricasReparto,
+  validarConfigReparto,
+} from "./reparto/fase1.ts";
+export type { AsignacionReparto, ConfigReparto, ConfigRepartoInput, EstadoVigilancia, MedicionPedido, MetricasReparto, RepartidorExterno, RepartoPedido, ResultadoAsignacion, ResultadoBarrido, UmbralesEscalacionAgente, VigilanciaAgente } from "./reparto/fase1.ts";
+export { COPY_ESCALACION_PLAZO, debeEscalarPorPlazo } from "./whatsapp/escalacion-por-plazo.ts";
 
 // Fase de correo — ver emails/layout.ts, emails/order-templates.ts,
 // emails/staff-invite-template.ts, email-dispatch.ts.
@@ -228,8 +268,10 @@ export { splitMetaPayloadByChannel } from "./whatsapp/batch-routing.ts";
 export { extractMetaEchoes, registrarEcoDeApp } from "./whatsapp/eco-app.ts";
 export type { EcoDeApp, ExtraccionDeEcos, ResultadoEco } from "./whatsapp/eco-app.ts";
 export type { MetaChannelBatch } from "./whatsapp/batch-routing.ts";
-export { redactSensitiveInfo, handleInboundWhatsAppMessage, recibirMensajeConEspera, responderTrasEspera, mensajesSinResponder, usuariosRespondidos, analizarHistorial, MAX_PASADAS_RAFAGA, esperaEfectivaMs, FUNCION_MAX_MS, MARGEN_CIERRE_TURNO_MS, PASADA_ESTIMADA_MS, liberarTurnoTrasFalloDeFaseB } from "./whatsapp/inbound.ts";
+export { redactSensitiveInfo, handleInboundWhatsAppMessage, recibirMensajeConEspera, responderTrasEspera, mensajesSinResponder, usuariosRespondidos, analizarHistorial, MAX_PASADAS_RAFAGA, esperaEfectivaMs, FUNCION_MAX_MS, FUNCION_ASINCRONA_MAX_MS, LEASE_TURNO_ASINCRONO_SEGUNDOS, MARGEN_CIERRE_TURNO_MS, PASADA_ESTIMADA_MS, liberarTurnoTrasFalloDeFaseB } from "./whatsapp/inbound.ts";
 export type { RecepcionConEspera } from "./whatsapp/inbound.ts";
+export { reclamarTurnosHuerfanos, retomarTurnoHuerfano, HUERFANOS_POR_BARRIDO, CLASE_HUERFANO_SIN_CONVERSACION, CLASE_HUERFANO_TURNO_OCUPADO } from "./whatsapp/turnos-huerfanos.ts";
+export type { TurnoHuerfano } from "./whatsapp/turnos-huerfanos.ts";
 export type { InboundMessageOutcome } from "./whatsapp/inbound.ts";
 export { createRestaurantesMessagingOutboxPort } from "./whatsapp/outbox-adapter.ts";
 export { UMBRAL_AVISOS_AGRUPADOS, procesarEstadosEntrega } from "./whatsapp/estados-entrega.ts";
@@ -269,6 +311,8 @@ export { alertarHallazgosCfo, seleccionarAlertas, zonaDeOrganizacion, dentroDeHo
 export type { AlertaCfo, OpcionesAlertasCfo, ResultadoAlertasCfo, SucursalAlerta, EstadoAlertasCfo } from "./cfo/alertas.ts";
 export * from "./autopiloto/index.ts";
 export * from "./agregados/index.ts";
+export * from "./mapas/index.ts";
+export * from "./reportes-ops/index.ts";
 export { descripcionSeguraDeError } from "./log-seguro.ts";
 export * from "./repartidor-perfil/index.ts";
 export * from "./exportar/index.ts";
@@ -326,9 +370,6 @@ export type { DiferenciaCampo, LineaDiff, ResultadoValidacion } from "./whatsapp
 export * from "./conversaciones/index.ts";
 // R-19/R-20: organizacion demo (marca, widget publico de chat sin Meta, telefonos ficticios).
 export * from "./demo/index.ts";
-// R-33: checklist de onboarding calculado con datos reales.
-export * from "./onboarding.ts";
-
 export {
   AGENT_TOOL_DEFINITIONS,
   MOTIVOS_ESCALACION,
@@ -396,8 +437,8 @@ export {
   listarUmbralesEntrega,
 } from "./avisos-preferencias.ts";
 export type { EventoAviso, PreferenciaAviso, UmbralSucursal } from "./avisos-preferencias.ts";
-export { barrerAvisosOperativos, listarCandidatosAvisos } from "./avisos-operativos.ts";
-export type { CandidatoAviso, ResultadoBarridoAvisos, TipoAvisoOperativo } from "./avisos-operativos.ts";
+export { barrerAvisosOperativos, barrerAvisosPorCorreo, barrerAvisosUrgentesSinResolver, listarCandidatosAvisos } from "./avisos-operativos.ts";
+export type { CandidatoAviso, ResultadoBarridoAvisos, ResultadoBarridoCorreo, TipoAvisoOperativo } from "./avisos-operativos.ts";
 export { diaMerida } from "./alertas-duenio/dia.ts";
 export { emitirAlertasProveedor, evaluarSaludProveedor, GRAPH_CODIGO_TOKEN_INVALIDO, UMBRAL_FALLAS_PROVEEDOR } from "./alertas-duenio/proveedor.ts";
 export type { DiagnosticoProveedorOrg, ItemDespachoOrg, ResultadoAlertasProveedor } from "./alertas-duenio/proveedor.ts";
@@ -459,8 +500,6 @@ export { AlertasDuenioNoDisponibleError, AlertasDuenioParametrosError, AlertasDu
 export type { CandidatoSilencio, ResultadoSilencio, UmbralesAlertasDuenio } from "./alertas-duenio/silencio.ts";
 export { avisarPresupuestoIaAlDuenio } from "./alertas-duenio/presupuesto.ts";
 export type { ResultadoAvisoPresupuesto, UmbralPresupuestoIa } from "./alertas-duenio/presupuesto.ts";
-export { calcularPrimerValor } from "./primer-valor.ts";
-export type { EstadoPasoPrimerValor, LecturasPrimerValor, PasoPrimerValor, PasoPrimerValorId, PrimerValor } from "./primer-valor.ts";
 export {
   CATEGORIA_PAQUETES,
   CATEGORIA_SIN_CLASIFICAR,
@@ -480,3 +519,10 @@ export type { BorradorMenu, BorradorProducto, DudaImportacion, ProductoAGuardar 
 
 // Clasificador de frases que afirman el registro del pedido (lo usa tambien la cascada de voz: no se dice «quedó registrado» antes de crear_pedido).
 export { afirmaPedidoRegistrado } from "./whatsapp/guards.ts";
+
+// Migracion 115 -- costo de envio por distancia (tabulador por sucursal, lluvia y envio del pedido).
+export { calcularCargoEnvio, kmCobrables, tabuladorEnvio, tarifaEnvioValida, type CargoEnvio, type ConfigEnvioSucursal, type EnvioDePedido, type LluviaSucursal, type OrderEnvioInfo, type RenglonTabulador, type TarifaEnvio } from "./tarifa-envio.ts";
+export { cotizarEnvio, ENVIO_POR_CONFIRMAR_MENSAJE, mensajeFueraDeCobertura, montoEnvio, notaEnvio, resolverDistanciaEnvio, type DistanciaEnvio, type EnvioCotizado, type FuenteDistanciaEnvio } from "./envio-pedido.ts";
+export * from "./cobros/index.ts";
+export * from "./propuestas/index.ts";
+export * from "./clientes-procedencia.ts";

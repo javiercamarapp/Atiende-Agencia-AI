@@ -1,9 +1,8 @@
 // Fixtures de restaurantes (Taqueria El Faro). Forma de cada respuesta = tipos de apps/web/src/verticals/restaurantes/lib.
 // Rutas por `:id` = propertyId (la lista de sucursales cuelga del slug de la organizacion).
-import { conStatus, fallo, ndjson } from "../respuestas.ts";
+import { archivo, conStatus, fallo, ndjson } from "../respuestas.ts";
 import { orgDe, propiedadDe } from "../personas.ts";
 import type { Ruta } from "../tipos.ts";
-import { CLAVES_ALTA } from "./restaurantes-alta.ts";
 
 const PROP = propiedadDe("restaurantes");
 const ORG = orgDe("restaurantes");
@@ -110,11 +109,23 @@ const comandasMock = (p: { estado: { obtener<T>(k: string, s: () => T): T } }) =
     },
   ]);
 const DIA_MS = 86_400_000;
-interface ClienteMock { id: string; name: string | null; phone: string; orderCount: number; tier: string | null; lastOrderAt: string | null }
+interface ClienteMock {
+  id: string;
+  name: string | null;
+  phone: string;
+  orderCount: number;
+  tier: string | null;
+  lastOrderAt: string | null;
+  /** Migracion 118: procedencia, gasto y pedidos vigentes, sucursales donde ha pedido. */
+  procedencia?: string[] | null;
+  totalGastado?: number;
+  pedidosVigentes?: number;
+  marcas?: Array<{ propertyId: string; nombre: string | null; pedidos: number }>;
+}
 const clientesMock = (p: { estado: { obtener<T>(k: string, s: () => T): T } }) =>
   p.estado.obtener<ClienteMock[]>("rest.clientes", () => [
-    { id: "cli-1", name: "Marisol Pech", phone: "+529995550101", orderCount: 9, tier: "BLACK", lastOrderAt: new Date(Date.now() - 2 * DIA_MS).toISOString() },
-    { id: "cli-2", name: "Jorge Canul", phone: "+529995550102", orderCount: 3, tier: "BLUE", lastOrderAt: new Date(Date.now() - 5 * DIA_MS).toISOString() },
+    { id: "cli-1", name: "Marisol Pech", phone: "+529995550101", orderCount: 9, tier: "BLACK", lastOrderAt: new Date(Date.now() - 2 * DIA_MS).toISOString(), procedencia: ["gym", "whatsapp_centro"], totalGastado: 1728, pedidosVigentes: 9, marcas: [{ propertyId: PROP.id, nombre: PROP.nombre, pedidos: 9 }] },
+    { id: "cli-2", name: "Jorge Canul", phone: "+529995550102", orderCount: 3, tier: "BLUE", lastOrderAt: new Date(Date.now() - 5 * DIA_MS).toISOString(), procedencia: ["whatsapp_centro"], totalGastado: 540, pedidosVigentes: 3, marcas: [{ propertyId: PROP.id, nombre: PROP.nombre, pedidos: 3 }] },
   ]);
 /** Misma regla que el servidor (canonicalizeMexicanPhone): 10 digitos; +52 y 521 se aceptan; 11 digitos se rechaza. */
 function telefonoMock(crudo: unknown): string | null {
@@ -189,6 +200,22 @@ export const rutasRestaurantes: readonly Ruta[] = [
       return conStatus(204, undefined);
     },
   },
+  // Excel de una respuesta guardada (POST .../conversaciones/:cid/excel?seq=N). El doble entrega un ZIP vacio con el Content-Type de
+  // xlsx: el cliente solo descarga lo que llega; el libro real (portada + hojas) lo prueba apps/api/tests/excel-copiloto-rutas.spec.ts.
+  {
+    metodo: "POST",
+    patron: `${B}/chat-datos/conversaciones/:cid/excel`,
+    roles: MOCK_ROLES_COPILOTO,
+    manejador: (p) => {
+      const c = conversacionesMock(p).find((x) => x.id === p.params["cid"]);
+      if (!c) return fallo(404, "Conversación no encontrada.");
+      const seq = Number(p.query.get("seq") ?? NaN);
+      const m = c.mensajes.find((x) => x.seq === seq && x.role === "assistant");
+      if (!m) return fallo(404, "Conversación no encontrada.");
+      if (!m.blocks?.length) return conStatus(422, { code: "report_no_data", message: "Esta respuesta no tiene una tabla para descargar en Excel." });
+      return archivo("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "copiloto-restaurantes.xlsx", new Uint8Array([0x50, 0x4b, 0x05, 0x06, ...new Array<number>(18).fill(0)]));
+    },
+  },
   // Lista en el estado del escenario: una prueba puede sembrar una segunda sucursal con `mock.agregarAEstado("rest.branches", ...)` y recargar.
   { metodo: "GET", patron: "/v1/restaurantes/:org/admin/branches", manejador: (p) => ({ branches: p.estado.obtener("rest.branches", () => [{ propertyId: PROP.id, name: PROP.nombre, slug: "centro" }]) }) },
   { metodo: "GET", patron: `${B}/kpis/sales`, manejador: () => kpisVentas },
@@ -203,7 +230,14 @@ export const rutasRestaurantes: readonly Ruta[] = [
       const frecuencia = p.query.get("frecuencia");
       const dias = Number(p.query.get("inactivoDias") ?? 0);
       const buscar = (p.query.get("search") ?? "").toLowerCase();
-      const customers = clientesMock(p).filter((c) => {
+      // Migracion 118: procedencia, segmento del gym y ranking (mismas reglas que clientes_cartera_v2).
+      const procedencia = p.query.get("procedencia");
+      const segmento = p.query.get("segmento");
+      const orden = p.query.get("orden");
+      const filtrados = clientesMock(p).filter((c) => {
+        if (procedencia && !(c.procedencia ?? []).includes(procedencia)) return false;
+        if (segmento === "gym" && !(c.procedencia ?? []).includes("gym")) return false;
+        if (segmento === "sin_gym" && (c.procedencia ?? []).includes("gym")) return false;
         if (nivel && c.tier !== nivel) return false;
         if (frecuencia === "una_vez" && c.orderCount !== 1) return false;
         if (frecuencia === "recurrentes" && c.orderCount < 2) return false;
@@ -211,7 +245,33 @@ export const rutasRestaurantes: readonly Ruta[] = [
         if (buscar && !`${c.name ?? ""} ${c.phone}`.toLowerCase().includes(buscar)) return false;
         return true;
       });
+      const customers =
+        orden === "gastado" ? [...filtrados].sort((a, b) => (b.totalGastado ?? 0) - (a.totalGastado ?? 0)) : orden === "pedidos" ? [...filtrados].sort((a, b) => (b.pedidosVigentes ?? 0) - (a.pedidosVigentes ?? 0)) : filtrados;
       return { customers, nextCursor: null, filtrosDisponibles: true };
+    } },
+  { metodo: "GET", patron: `${B}/customers/procedencias`, manejador: (p) => {
+      const conteo = new Map<string, number>();
+      for (const c of clientesMock(p)) for (const v of c.procedencia ?? []) conteo.set(v, (conteo.get(v) ?? 0) + 1);
+      return { disponible: true, procedencias: [...conteo.entries()].map(([valor, clientes]) => ({ valor, clientes })).sort((a, b) => b.clientes - a.clientes) };
+    } },
+  { metodo: "GET", patron: `${B}/customers/:customerId/metricas`, manejador: (p) => {
+      const c = clientesMock(p).find((x) => x.id === p.params["customerId"]);
+      if (!c) return fallo(404, "Cliente no encontrado.");
+      const pedidos = c.pedidosVigentes ?? 0;
+      const total = c.totalGastado ?? 0;
+      return {
+        metricas: {
+          pedidos,
+          totalGastado: total,
+          ticketPromedio: pedidos > 0 ? Math.round((total / pedidos) * 100) / 100 : null,
+          primeraCompra: pedidos > 0 ? new Date(Date.now() - 60 * DIA_MS).toISOString() : null,
+          ultimaCompra: c.lastOrderAt,
+          frecuenciaDias: pedidos > 1 ? 7 : null,
+          marcas: c.marcas ?? [],
+          procedencia: c.procedencia ?? null,
+          procedenciaDisponible: true,
+        },
+      };
     } },
   { metodo: "GET", patron: `${B}/customers/kpis`, manejador: (p) => {
       const todos = clientesMock(p);
@@ -349,8 +409,7 @@ export const rutasRestaurantes: readonly Ruta[] = [
       if ((c.mensajes ?? []).length > 40) return fallo(400, "mensajes: se esperaba una lista de 1 a 40 mensajes.");
       const ultimo = [...(c.mensajes ?? [])].reverse().find((m) => m.rol === "usuario")?.texto ?? "";
       if (/pedido|quiero|tacos/i.test(ultimo)) {
-        // Como agente-preview.ts: la prueba llego a un pedido simulado (PRUEBA-xxxx) => hito `prueba_agente_whatsapp` (lo lee el «primer valor»).
-        p.estado.guardar(CLAVES_ALTA.pruebaAgente, true);
+        // Como agente-preview.ts: la prueba llego a un pedido simulado (PRUEBA-xxxx).
         return { respuesta: "Listo, le anoto 3 tacos al pastor y una horchata para recoger. Son $183.00. ¿Confirmo su pedido?", escalado: false, pedidoSimulado: { id: "PRUEBA-AB12", branch: PROP.nombre, total: 183, status: "simulado", payment_method: "efectivo", simulado: true, items: [{ name: "Tacos al pastor (orden)", quantity: 3, price: 45 }, { name: "Horchata", quantity: 1, price: 48 }] } };
       }
       return { respuesta: "Hola, bienvenido a Taquería El Faro. ¿En qué le puedo ayudar hoy?", escalado: false, pedidoSimulado: null };

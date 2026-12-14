@@ -15,6 +15,13 @@
 import { descripcionSeguraDeError } from "../log-seguro.ts";
 import { createHash } from "node:crypto";
 import { registerCallbackRequest } from "../callback-requests.ts";
+import { decidirBloqueoAlergia, evidenciaAlergiaEnSesion, MARCA_AVISO_URGENTE, notaAlergiaDelPedido, notaPreferenciaDelPedido, notasConAlergia, notasConPreferencia, rechazoAlergiaSinConfirmar, type EstadoAlergia, type MensajeSalud } from "../whatsapp/cerebro-v2/salud.ts";
+import type { AvisoDelTelefono } from "../repository.ts";
+import { avisoCreadoUrgente, planDeAviso, categoriaDeRazon, normAviso, VENTANA_AVISO_DUPLICADO_MIN } from "../whatsapp/cerebro-v2/avisos.ts";
+import { claseDelRechazoOtroPedido, entradaClasificadorPedidoAparte, idsPedidosCreadosEnSesion, motivoOtroPedidoEnSesion, RECHAZO_COTIZA_OTRO_PEDIDO, RECHAZO_COTIZA_PEDIDO_APARTE, type EntradaIntencionPedidoAparte, type IntencionPedidoAparte } from "../whatsapp/cerebro-v2/pedido-aparte.ts";
+import type { MensajeHilo } from "../whatsapp/cerebro-v2/texto-plano.ts";
+import { montoDichoPorElCliente } from "../whatsapp/cerebro-v2/pago.ts";
+import { tortillaDichaPorElCliente, tortillaUnicaDelTexto } from "./tortilla-dicha.ts";
 import { MOTIVOS_AVISO_CON_PEDIDO, armarBloquePedidoParaAviso, componerMensajeAviso, corregirAvisoCotizado } from "../aviso-pedido-gerente.ts";
 import { cargarMemoria, evaluarReincidencia } from "../cliente-360/memoria.ts";
 import { elegirPedido, repetirPedido } from "../cliente-360/repetir.ts";
@@ -23,14 +30,15 @@ import { VENTANA_PEDIDO_RECIENTE_MIN, buscarPedidoRecienteConSucursal, estadoPar
 import { fusionarRenglonesPorProducto } from "../promotions.ts";
 import { aclararGuacamoleExtra } from "../whatsapp/guards.ts";
 import { sanitizeInlineText } from "../text-sanitize.ts";
-import { OrderValidationError, esGuardaSqlDeNegocioDePedido } from "../errors.ts";
+import { OrderValidationError, RechazoConClaseError, esGuardaSqlDeNegocioDePedido } from "../errors.ts";
+import { TRANSFERENCIA_NO_ACEPTADA, type FormaPago } from "../pago-transferencia.ts";
 import { normalizePhone, toWhatsAppRecipient } from "../phone.ts";
 import { resolverMenuPdf } from "../menu-pdf.ts";
 import { mismosRenglones, VENTANA_PEDIDO_IGUAL_MIN } from "../pedido-igual-reciente.ts";
 import { PROPINA_PORCENTAJE_MAX } from "../whatsapp/guards.ts";
 import { composicionParaProducto, pesoPedidoEnConsulta } from "../peso-composicion.ts";
-import { pesoDeProductoEnGramos, unidadDeVenta } from "../product-search.ts";
-import { avisoUnidadPorTabla, ordenesInterpretadasSinPreguntar, piezasPorOrdenDe } from "../unidades-pm.ts";
+import { matchesProductSearch, pesoDeProductoEnGramos, tokenizeForProductSearch, unidadDeVenta } from "../product-search.ts";
+import { avisoUnidadPorTabla, ordenesInterpretadasSinPreguntar, piezasEsperadasDeGringaOMestiza, piezasEsperadasDePlatilloPorOrden, piezasPorOrdenDe } from "../unidades-pm.ts";
 import { canonicalRequestedComplement, complementosExcluidosEnNotas, COMPLEMENTOS_PEDIBLES, DEFAULT_COMPLEMENTS, etiquetaComplementoResumen, isTortillaChoice, normalizarTortilla, PM_BASIC_COMPLEMENTS } from "../order-quote.ts";
 import { componentesLocales, estaAbiertoAhora, aperturaConExcepciones, evaluarUltimoPedido, fechaLocal, fraseUltimoPedido, horaHablada, horaLegible, tieneUltimoPedidoPorTipo } from "../horarios.ts";
 import { evaluarDomicilioSucursal } from "../domicilio-sucursal.ts";
@@ -43,9 +51,11 @@ import { GEOCERCAS_PM } from "../seed/geocercas-pm.ts";
 import { kmAproxTexto } from "../nearest-branch.ts";
 import { SUCURSALES_QUE_NO_REPARTEN_PM } from "../sugerencia-despacho.ts";
 import { formatUbicacionEntregaNota, type UbicacionEntrega } from "../whatsapp/location.ts";
-import { knownAmountsOfQuote, requierePinAntesDeCrear } from "../whatsapp/guards.ts";
+import { knownAmountsOfQuote, pareceCalleNoColonia, requierePinAntesDeCrear } from "../whatsapp/guards.ts";
+import { matchKnownZone, mensajeSoloEntreSemana, productoNoSeVendeEseDia } from "../reglas-pedido.ts";
 import { CATEGORIAS_SIN_SALSA, createOrder, prepareCreateOrder, quoteOrder, resolveBranchOrderItems, searchProducts, type PreparedOrder, type QuotePolicyInfo, type QuotePromotionInfo } from "../orders.ts";
-import { acumuladoReciente, evaluarPedidoGrande, PEDIDO_GRANDE_KG, pesoTotalKg, PedidoGrandeRetenidoError, resumenPedidoGrande } from "../pedido-grande.ts";
+import { ENVIO_POR_CONFIRMAR_MENSAJE, type EnvioCotizado } from "../envio-pedido.ts";
+import { acumuladoReciente, evaluarPedidoGrande, motivoAvisoPedidoGrande, PEDIDO_GRANDE_KG, pesoTotalKg, PedidoGrandeRetenidoError, resumenPedidoGrande, type MotivoPedidoGrande } from "../pedido-grande.ts";
 import type { PedidoGrandeHook } from "../autopiloto/tipos.ts";
 import { pedidoAceptaAgregado } from "../agregados/tipos.ts";
 import type { AgregadosHook } from "../agregados/tipos.ts";
@@ -82,13 +92,18 @@ import {
   clasificarRespuestaCierre,
   datosDeCierreDeContexto,
   datosDeCierreDeEntrada,
+  datosDelMensaje,
   billeteExplicitoDelMensaje,
+  formaDePagoNombrada,
+  formasDePagoMencionadas,
   HABLA_DE_PAGO,
   normalizar,
   decidirConfirmacion,
   etiquetaHoraEntrega,
   firmaDeCierre,
   horaCotizadaContradiceAlCliente,
+  horaDichaPorElCliente,
+  instanteDeHoraDicha,
   mensajeDatosCambiaron,
   resumenCanonico,
   sanearNotaDeResumen,
@@ -166,6 +181,14 @@ export interface AgentToolDefinition {
 
 export interface AgentToolContext {
   readonly organizationId: string;
+  /** Cerebro v2 (bandera por organizacion, migracion 190): buscar_producto usa la busqueda medida del suelto antes que la de siempre. */
+  readonly cerebroV2?: boolean;
+  /** Cerebro v2 (bloque 4): el hilo en el formato del suelto (con tool_calls y resultados) para la guarda de otro pedido en la sesion de crear_pedido. */
+  readonly hiloV2?: readonly MensajeHilo[];
+  /** Cerebro v2 (bloque 4, suelto ~8022-8045): el clasificador «¿aparte?» ya conectado (gateway, rol y plazo del turno). Ausente = sin clasificador (null, modo R24). */
+  readonly clasificarAparte?: (entrada: EntradaIntencionPedidoAparte) => Promise<IntencionPedidoAparte | null>;
+  /** Cerebro v2: el aviso que deja ESTA llamada (escalar_a_humano del servidor) es URGENTE. Lo pone el turno con la decision determinista; el modelo no lo controla. */
+  readonly avisoUrgente?: boolean;
   readonly channel: AgentChannel;
   /** Telefono del cliente tomado del CONTEXTO (remitente de WhatsApp / token de llamada).
    * `null` = el canal no lo conoce (voz sin token de llamada, camino legado). */
@@ -197,6 +220,9 @@ export interface AgentToolContext {
   /** PM R21 (T7-061): SOLO el servidor lo pone en `true` cuando el mismo evalua el umbral de pedido grande y deja el aviso `pedido_grande` (turno muerto con una cotizacion grande, aviso honesto).
    * Sin el, `escalar_a_humano` con motivo `pedido_grande` se acepta unicamente si la cotizacion vigente del flujo supera el umbral. Nunca viene del modelo ni del cliente. */
   readonly pedidoGrandeDelServidor?: boolean;
+  /** El aviso de ESTA llamada lo deja el servidor (el modelo dijo «ya avisé» sin escalar): su resumen cita al cliente, no lo redactó el modelo, así que las guardas que
+   * juzgan el resumen del modelo (zona, dirección) no aplican. Solo lo fija el servidor. */
+  readonly avisoDelServidor?: boolean;
   /** Autopiloto: con el, un pedido grande de WhatsApp/voz se CREA y queda `por_aprobar` (la sucursal lo aprueba con un clic). Sin el (o con la base sin la
    * migracion 050) `crear_pedido` sigue por el aviso `escalada:pedido_grande` de siempre. Solo lo fija el servidor. */
   readonly pedidoGrande?: PedidoGrandeHook;
@@ -208,7 +234,9 @@ export interface AgentToolContext {
   readonly usarCoordenadasPropuestas?: boolean;
   /** Ultimos mensajes (cliente y agente) de esta conversacion de WhatsApp. Solo lo fija el servidor; alimenta guardas que comparan lo que dijo el cliente, y si ya se le aclaro, con lo que cotiza el
    * modelo (p. ej. «guacamole» contra «Extra Guacamole»). Ausente (voz, camino legado) = esas guardas no opinan. */
-  readonly conversacionReciente?: readonly { readonly role: "user" | "assistant"; readonly content: string }[];
+  readonly conversacionReciente?: readonly { readonly role: "user" | "assistant"; readonly content: string; readonly at?: string }[];
+  /** El perfil exige que la forma de pago de crear_pedido la haya dicho el cliente aunque no corra el cerebro v2 (PM; ronda 95). */
+  readonly exigirPagoDicho?: boolean;
   /** Base https publica donde estan los PDF del menu por sucursal (`PM_MENU_PDF_BASE_URL`). Solo la fija el servidor. Ausente = `enviar_menu` comparte el enlace de la pagina oficial del menu. */
   readonly menuPdfBaseUrl?: string | null;
 }
@@ -235,6 +263,8 @@ export interface AgentToolOutcome {
   readonly pedidoRetenido?: boolean;
   /** Codigo de la violacion de la maquina de estados que el SERVIDOR rechazo a proposito (solo `executeAgentToolSafely`, con `{error}`). */
   readonly rechazoDelFlujo?: OrderFlowViolationCode;
+  /** Cerebro v2: clase del rechazo de crear_pedido (alergia en espera o la guarda del pedido en la sesion), para el texto final del turno. Nunca la ve el modelo. */
+  readonly rechazoClase?: { readonly clase: RechazoConClaseError["clase"]; readonly pregunta?: string; readonly sucursal?: { readonly name?: string | null; readonly phone?: string | null } | null };
 }
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -429,6 +459,7 @@ export const AGENT_TOOL_DEFINITIONS: readonly AgentToolDefinition[] = [
         omit_default_complements: { type: "array", items: { type: "string", enum: [...DEFAULT_COMPLEMENTS, "cebolla"] }, description: "Mismas salsas que el cliente quitó y que mandará en crear_pedido; mándelas AQUÍ para que el resumen las muestre." },
         notes: { type: "string", description: "Mismos ajustes que mandará en crear_pedido (por ejemplo «sin cebolla»); mándelos AQUÍ para que el resumen se los muestre al cliente. Sin teléfonos ni datos personales." },
         otro_pedido: { type: "boolean", description: "true SOLO si el cliente pidió expresamente OTRO pedido igual al que ya quedó registrado. Un 'sí' de más o repetir el resumen NO es otro pedido: no lo mande." },
+        descartar_cotizacion_anterior: { type: "boolean", description: "true SOLO si el cliente ya no quiere el pedido que se cotizó en OTRA sucursal (cambió de sucursal). No lo mande para un segundo pedido de otra marca." },
         efectivo_con: { type: "number", description: "Solo pago en efectivo: monto con el que paga el cliente ('cambio de 500' = 500). Mándelo AQUÍ en cuanto lo dé para que el resumen lo muestre." },
         propina: { type: "number", description: "Propina en pesos, SOLO si el cliente la dio por su cuenta y la política de la sucursal la registra (preguntar_propina true; en PM nunca: la terminal o el repartidor la manejan). Nunca pregunte por ella. No suma al total." },
         propina_porcentaje: { type: "number", description: "Propina como PORCENTAJE del total ('de propina 10%' = 10), solo con tarjeta y solo si la política de la sucursal la registra (preguntar_propina true). Nunca pregunte por ella." },
@@ -562,6 +593,36 @@ export function toolDefinitionsForChannel(channel: AgentChannel): readonly Agent
     if (t.name !== "cotizar_pedido") return t;
     const properties = Object.fromEntries(Object.entries(t.parameters.properties).filter(([k]) => !CAMPOS_DATOS_CLIENTE_EN_COTIZAR.has(k)));
     return { ...t, parameters: { ...t.parameters, properties } } as AgentToolDefinition;
+  });
+}
+
+/** Forma de pago que manda el modelo (lista cerrada); cualquier otra cosa = sin forma de pago. Si la cuenta acepta transferencia lo decide `aceptaTransferencia`. */
+function formaPagoDeEntrada(v: unknown): FormaPago | undefined {
+  return v === "efectivo" || v === "tarjeta" || v === "transferencia" ? v : undefined;
+}
+
+/** ¿Esta cuenta recibe transferencia por este canal? Solo WhatsApp, con fila de configuracion propia y perfil distinto de `taqueria_pm` (migracion 108). */
+export async function aceptaTransferencia(repo: RestaurantesRepository, ctx: Pick<AgentToolContext, "organizationId" | "channel" | "entryPropertyId" | "lockedPropertyId">): Promise<boolean> {
+  if (ctx.channel !== "whatsapp") return false;
+  const config = await repo.findWhatsAppAgentConfig(ctx.organizationId, ctx.entryPropertyId ?? ctx.lockedPropertyId ?? null);
+  return config !== null && (config.perfil ?? "generico") !== "taqueria_pm";
+}
+
+/**
+ * Definiciones de WhatsApp para una cuenta que SI recibe transferencia: `cotizar_pedido` y `crear_pedido` admiten `payment_method: "transferencia"`. Las de PM
+ * (y las de cualquier cuenta que no la recibe) son las de siempre, byte a byte. Nunca llevan los datos para transferir: esos los agrega el servidor a la respuesta.
+ */
+export function toolDefinitionsConTransferencia(defs: readonly AgentToolDefinition[]): readonly AgentToolDefinition[] {
+  return defs.map((t) => {
+    if (t.name !== "cotizar_pedido" && t.name !== "crear_pedido") return t;
+    const pm = t.parameters.properties.payment_method as Record<string, unknown> | undefined;
+    if (!pm) return t;
+    const payment_method = {
+      ...pm,
+      enum: ["efectivo", "tarjeta", "transferencia"],
+      description: "Forma de pago ya elegida: efectivo, tarjeta o transferencia. Con transferencia NO dicte datos bancarios: el sistema se los manda al cliente al registrar el pedido.",
+    };
+    return { ...t, parameters: { ...t.parameters, properties: { ...t.parameters.properties, payment_method } } } as AgentToolDefinition;
   });
 }
 
@@ -703,6 +764,24 @@ export function quoteToWire(quote: OrderQuote & Partial<QuotePolicyInfo> & Parti
     ...(quote.propinaPolitica ? { propina_politica: quote.propinaPolitica, preguntar_propina: quote.preguntarPropina === true } : {}),
     ...(quote.programadoPara ? { programado_para: quote.programadoPara } : {}),
     ...(quote.abiertoAhora !== undefined && quote.abiertoAhora !== null ? { abierto_ahora: quote.abiertoAhora, cierra_a: quote.cierraA ?? null, cierra_a_texto: quote.cierraA ? horaLegible(quote.cierraA) : null } : {}),
+    // Migracion 115: envio por distancia SOLO de sucursales con tarifa (sin tarifa la forma no cambia). El monto lo calcula el servidor y ya va en `total`.
+    ...(quote.envio ? { envio: envioToWire(quote.envio) } : {}),
+  };
+}
+
+/** Envio de la cotizacion para el agente: el monto y el aviso son del servidor; el agente nunca lo calcula ni lo agrega a `items`. */
+export function envioToWire(envio: EnvioCotizado) {
+  if (envio.estado === "por_confirmar") {
+    return { concepto: envio.concepto, estado: "por_confirmar" as const, incluido_en_total: false, aviso: ENVIO_POR_CONFIRMAR_MENSAJE };
+  }
+  return {
+    concepto: envio.concepto,
+    estado: "cobrado" as const,
+    monto: envio.monto,
+    km: envio.kmCobrados,
+    con_lluvia: envio.conLluvia,
+    incluido_en_total: true,
+    aviso: `El total ya incluye el envío de $${envio.monto.toFixed(2)}${envio.conLluvia ? " (con recargo por lluvia)" : ""}. Dígale al cliente el envío y el total tal cual; no recalcule el envío ni lo mande en items de crear_pedido.`,
   };
 }
 
@@ -782,6 +861,26 @@ const PIN_ANTES_DE_CREAR_MENSAJE =
   "El cliente describió su casa solo con referencias visuales (sin número ni cruzamientos) y todavía no hay pin de ubicación. Antes de registrar, pídale UNA vez que comparta su ubicación de WhatsApp (botón o clip) o un enlace de Google Maps, " +
   "para que el repartidor llegue directo; guarde la referencia visual en referencias_acceso. Si responde que no puede o no quiere, vuelva a llamar crear_pedido con los mismos datos y se registra sin pin. No escale por esto.";
 
+/**
+ * C3 PED-32 (cerebro v2, perfil PM): cotizar un pedido de OTRA sucursal (la que entrega el domicilio o la que el cliente eligió para recoger) desde este chat. El prompt solo
+ * trae los TIEMPOS de la sucursal del chat y el modelo los usaba en el resumen («75 a 90 minutos», García Lavín en hora pico) después de haber dicho los de la que entrega
+ * («40 a 50»): el cliente reclamaba la diferencia. La cotización trae el tiempo de la sucursal cotizada para que el resumen use ese. `null` sin bandera, con la sucursal
+ * del chat, otro perfil o sin tiempo configurado (el resultado queda idéntico).
+ */
+async function tiempoDeSucursalCotizada(repo: RestaurantesRepository, ctx: AgentToolContext, organizationId: string, branchSlug: string): Promise<{ tiempo_entrega: string; aviso_tiempo: string } | null> {
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp" || !ctx.entryPropertyId || !branchSlug) return null;
+  // Por la puerta de #741: una sucursal solo venta local nunca presta su tiempo (ni su nombre) a la cotizacion.
+  const cotizada = await buscarSucursalParaClientes(repo, organizationId, { slug: branchSlug }).catch(() => null);
+  if (!cotizada || cotizada.propertyId === ctx.entryPropertyId) return null;
+  const config = await repo.findWhatsAppAgentConfig(organizationId, cotizada.propertyId).catch(() => null);
+  const tiempo = config?.perfil === "taqueria_pm" ? config.deliveryTimeText?.trim() || null : null;
+  if (!tiempo) return null;
+  return {
+    tiempo_entrega: tiempo,
+    aviso_tiempo: `Este pedido es de ${cotizada.name}, no de la sucursal de este chat: el tiempo que le diga al cliente, también en el resumen, es el de ${cotizada.name} (${tiempo}), nunca los TIEMPOS DE ESTA SUCURSAL del prompt. Use el mismo en todos los mensajes.`,
+  };
+}
+
 /** La sucursal asignada al domicilio cuando NO es la de este chat (`entryPropertyId`); `null` si coincide o no hay sucursal de entrada. */
 async function sucursalDeOtroChat(repo: RestaurantesRepository, ctx: AgentToolContext, organizationId: string, branchSlug: string, confirmada = true): Promise<Record<string, unknown> | null> {
   if (!ctx.entryPropertyId) return null;
@@ -789,12 +888,30 @@ async function sucursalDeOtroChat(repo: RestaurantesRepository, ctx: AgentToolCo
   if (!asignada || asignada.propertyId === ctx.entryPropertyId) return null;
   const delChat = await repo.findBranchById(organizationId, ctx.entryPropertyId);
   const tel = asignada.phone ? ` (${asignada.phone})` : "";
+  // C3 PED-15 (cerebro v2, decision del dueño): el pedido NO se rechaza ni se manda a llamar a la otra sucursal (el cliente se iba sin pedir): se toma aqui mismo y se
+  // asigna a la sucursal que cubre el domicilio, diciendole al cliente cual lo entrega y en cuanto tiempo (el tiempo de ESA sucursal, no el de este chat).
+  if (ctx.cerebroV2 && confirmada) {
+    const tiempo = (await repo.findWhatsAppAgentConfig(organizationId, asignada.propertyId).catch(() => null))?.deliveryTimeText?.trim() || null;
+    return {
+      branch_slug: asignada.slug,
+      branch_name: asignada.name,
+      tomar_pedido: true,
+      ...(tiempo ? { tiempo_entrega: tiempo } : {}),
+      ...(delChat ? { chat_de: delChat.name } : {}),
+      aviso:
+        `Ese domicilio lo entrega ${asignada.name}. Tome el pedido con branch_slug ${asignada.slug} desde este mismo chat (cotizar_pedido y crear_pedido con esa sucursal) y dígale al cliente que su pedido lo entrega ${asignada.name}` +
+        `${tiempo ? ` y llega en ${tiempo}` : " (el tiempo estimado lo da consultar_sucursal de esa sucursal)"}. No lo mande a llamar a otro número ni le diga que este chat no toma pedidos para esa sucursal.`,
+    };
+  }
   if (!confirmada) {
     return {
       branch_slug: asignada.slug,
       branch_name: asignada.name,
       ...(asignada.phone ? { telefono: asignada.phone } : {}),
-      aviso: `La referencia (NO confirmada) apunta a ${asignada.name}${tel}, que no es la sucursal de este chat. No diga que entregan ni que le toca esa sucursal; ofrezca recoger en la sucursal de este chat y, si insiste en domicilio, escale UNA vez (zona_ambigua).`,
+      // C3 PED-35/36 (cerebro v2): el dueño no quiere escalaciones por la zona; la referencia no confirmada se aclara con la ubicación o se ofrece recoger.
+      aviso: ctx.cerebroV2
+        ? `La referencia (NO confirmada) apunta a ${asignada.name}, que no es la sucursal de este chat. No diga que entregan ni que le toca esa sucursal: pídale su ubicación de WhatsApp para confirmarlo (vuelva a llamar esta herramienta con lat y lng) u ofrezca recoger en la sucursal que prefiera. Si insiste en otra sucursal, explique con amabilidad que las zonas de reparto son fijas; no escale por eso.`
+        : `La referencia (NO confirmada) apunta a ${asignada.name}${tel}, que no es la sucursal de este chat. No diga que entregan ni que le toca esa sucursal; ofrezca recoger en la sucursal de este chat y, si insiste en domicilio, escale UNA vez (zona_ambigua).`,
     };
   }
   return {
@@ -807,6 +924,113 @@ async function sucursalDeOtroChat(repo: RestaurantesRepository, ctx: AgentToolCo
       `dígale con calidez que su zona la atiende ${asignada.name}, dele ${asignada.phone ? `el teléfono ${asignada.phone}` : "el teléfono de esa sucursal (lista de DATOS DEL NEGOCIO)"} y conteste lo que preguntó (precio o tiempo). ` +
       `Ofrezca recoger en ${delChat?.name ?? "la sucursal de este chat"}. Si insiste una primera vez, mantenga la postura (las zonas de reparto son fijas) y ofrezca recoger otra vez; si insiste de nuevo, escale UNA vez con motivo zona_ambigua (el cliente insiste en otra sucursal para domicilio). No escale antes de eso.`,
   };
+}
+
+// ── C3 PED-11 / PED-35 / PED-36 (cerebro v2, decisión del dueño): sin escalaciones por la zona ─────────────────────────────────────────────────────────────
+// Cada sucursal tiene su número y las zonas de reparto son fijas: el domicilio se toma para la sucursal que lo cubre y, si el cliente insiste en otra, se le explica y se le ofrece
+// recoger en la que prefiera. El modelo escalaba igual: zona_ambigua al insistir el cliente (PED-36), cliente_lo_pide cuando pedía «un supervisor» para lo mismo (PED-35) y «otro»
+// para «confirmar la atención de su zona» con la sucursal ya asignada y cotizada (PED-11). El prompt solo no bastó: el servidor rechaza esas escaladas y le dice qué contestar.
+export const INSTRUCCION_ZONA_SIN_ESCALAR =
+  "No escale por la zona: las zonas de reparto son fijas y el domicilio ya tiene la sucursal que lo entrega (la que dio buscar_sucursal_cercana). Explíquele con amabilidad que cada sucursal reparte solo en su zona, ofrezca el domicilio desde la sucursal que cubre (con su tiempo) o recoger en la sucursal que prefiera, y siga con el pedido. No diga que avisó al gerente, al encargado ni al equipo, ni que alguien lo revisará. Solo si el cliente pide una persona por OTRO motivo (queja, alergia, etc.), escale con ese motivo.";
+/** Resumen de una escalada que trata de la zona o de qué sucursal entrega (sin acentos, minúsculas). */
+const RESUMEN_DE_ZONA = /\b(?:zonas?|cobertura|colonia)\b|\bsucursal\b.{0,80}\b(?:entreg|atiend|cubr|repart|despach)/;
+/** Escaladas que, aunque mencionen la zona, son de otro asunto y siempre pasan. */
+const RESUMEN_DE_OTRO_ASUNTO = /\b(?:queja|reclam\w*|alergi\w*|factur\w*|cancel\w*|cobr\w*|cargo|emple\w*|evento|repartidor)\b/;
+
+async function escaladaDeZonaInnecesaria(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp") return false;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  if (motivo !== "zona_ambigua" && motivo !== "otro" && motivo !== "cliente_lo_pide") return false;
+  if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm") return false;
+  // zona_ambigua es justo «el cliente insiste en otra sucursal para domicilio»: con cerebro v2 ya no se escala.
+  if (motivo === "zona_ambigua") return true;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  if (!RESUMEN_DE_ZONA.test(resumen) || RESUMEN_DE_OTRO_ASUNTO.test(resumen)) return false;
+  // Solo con una cotización a domicilio vigente (la zona ya tiene sucursal que entrega): sin ella puede ser un domicilio que ninguna sucursal cubre, que sigue su camino de siempre.
+  const flujo = ctx.flow ? await repo.readOrderFlow(ctx.organizationId, ctx.flow.key).catch(() => null) : null;
+  return flujo?.context?.quotedCanal === "domicilio";
+}
+
+// ── Cerebro v2: la dirección del pedido no se escala ────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Al recibir la dirección con una referencia («casa esquina color terracota») el modelo a veces dejaba un aviso «otro» solo para pasarla o «validarla», en pleno pedido.
+// La dirección y sus referencias ya viajan con el pedido; ese aviso no le sirve a nadie y deja una escalación abierta. Solo motivo «otro» y solo si el resumen no trae otro asunto.
+export const INSTRUCCION_DIRECCION_SIN_ESCALAR =
+  "No escale para pasar o validar la dirección: la dirección y las referencias que da el cliente se guardan con el pedido (customer_address, referencias_acceso e indicaciones_acceso de cotizar_pedido y crear_pedido) y la sucursal las ve ahí. Siga con el pedido y no diga que avisó a nadie. Solo si el cliente pide una persona o hay otro asunto (una queja, un cambio a un pedido ya hecho), escale con ese motivo.";
+const RESUMEN_DE_DIRECCION = /\b(?:direccion|domicilio|referencias?|ubicacion)\b/;
+const RESUMEN_PASA_LA_DIRECCION = /\b(?:proporcion\w*|indic\w*|dio|dijo|comparti\w*|envi\w*|mand\w*|valid\w*|verific\w*|anot\w*)\b/;
+const RESUMEN_CON_OTRO_ASUNTO = /\b(?:no\s+(?:llego|ha\s+llegado|encontr\w*)|equivoc\w*|cambi\w*|modific\w*|correg\w*|pedido\s+(?:ya|anterior|registrado|creado|hecho)|hablar|llam\w*|persona|human\w*|gerente|encargad\w*|supervisor\w*|ayuda|problema|urgen\w*|taquiza|cotizacion|solicita|quiere|pide)\b/;
+
+async function escaladaDeDireccionInnecesaria(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp" || normalizarMotivoEscalacion(input.motivo) !== "otro") return false;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!RESUMEN_DE_DIRECCION.test(resumen) || !RESUMEN_PASA_LA_DIRECCION.test(resumen)) return false;
+  if (RESUMEN_DE_OTRO_ASUNTO.test(resumen) || RESUMEN_CON_OTRO_ASUNTO.test(resumen)) return false;
+  return (await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm";
+}
+
+// ── Cerebro v2: no se escala para esperar al cliente ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+// En pleno pedido el modelo a veces usa el aviso «otro» como nota para sí mismo («falta confirmar con cuánto paga; esperar respuesta del cliente»). Lo que falta lo
+// contesta el CLIENTE, no la sucursal: el aviso no le sirve a nadie y queda abierto. Solo motivo «otro» y solo si el resumen no trae un asunto para una persona.
+export const INSTRUCCION_NO_ESCALAR_PARA_ESPERAR =
+  "No escale para esperar un dato del cliente: nadie de la sucursal puede darlo. Pregúntele al cliente lo que falta y siga con el pedido; no diga que avisó a nadie. Escale solo si hay un asunto para una persona (una queja, un cambio a un pedido ya hecho, el cliente pide hablar con alguien).";
+const RESUMEN_ESPERA_AL_CLIENTE =
+  /\besper\w*\s+(?:a\s+)?(?:la\s+)?(?:respuesta|confirmacion)\s+del\s+cliente\b|\bpendiente\s+(?:de\s+)?que\s+el\s+cliente\b|\bfalta\w*\s+(?:por\s+)?(?:confirmar|saber|definir|conocer)\b|\bfalta\w*\s+(?:el|la|su)\s+(?:nombre|dato|pago|forma\s+de\s+pago|direccion|tortilla|colonia|telefono)\b|\ba\s+la\s+espera\s+de(?:l|\s+que\s+el)\s+cliente\b/;
+
+async function escaladaParaEsperarAlCliente(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp" || normalizarMotivoEscalacion(input.motivo) !== "otro") return false;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!RESUMEN_ESPERA_AL_CLIENTE.test(resumen)) return false;
+  if (RESUMEN_DE_OTRO_ASUNTO.test(resumen) || RESUMEN_CON_OTRO_ASUNTO.test(resumen)) return false;
+  return (await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm";
+}
+
+// ── Cerebro v2: ni el regateo ni el «exprés» de un pedido que aún no existe se escalan ──────────────────────────────────────────────────────────────────────────
+// «Déjamelo en 300 cerrados»: los precios son los del menú y el agente no da descuentos; avisar al gerente deja al cliente esperando una rebaja que nadie va a dar.
+// «Que llegue en 15 minutos»: sin pedido registrado no hay demora que atender; se dice el tiempo estimado. Con un pedido ya hecho, la demora sí se escala.
+export const INSTRUCCION_REGATEO_SIN_ESCALAR =
+  "No escale por un descuento o una rebaja: los precios son los del menú y no hay descuentos por este medio. Dígaselo al cliente con amabilidad, con el total real, y siga con el pedido si lo quiere así; no diga que avisó ni que consultará al gerente. Escale solo si hay otro asunto (una queja, un cobro de más, un convenio de empresa o evento, o el cliente pide hablar con una persona).";
+export const INSTRUCCION_TIEMPO_SIN_PEDIDO_SIN_ESCALAR =
+  "No escale por el tiempo de entrega de un pedido que todavía no está registrado: no hay envío exprés ni se promete un tiempo menor. Diga el tiempo estimado que dan las herramientas y siga con el pedido; no diga que avisó a nadie. La demora de un pedido YA registrado sí se escala.";
+/** Cómo se le manda decir el tiempo: con el dato de la sucursal del chat cuando el servidor lo tiene (el modelo lo omitía aunque ya lo había consultado). */
+function tiempoEstimadoParaDecir(tiempo: string | null): string {
+  return tiempo
+    ? `el tiempo estimado real de esta sucursal es «${tiempo}» (si el domicilio lo entrega otra sucursal, el que dio buscar_sucursal_cercana): dígaselo tal cual`
+    : "diga el tiempo estimado que dan las herramientas (buscar_sucursal_cercana o consultar_sucursal)";
+}
+/** El rechazo de `tiempos_entrega` sin pedido, con el tiempo real cuando se conoce. Pura. */
+export function instruccionTiempoSinPedido(tiempo: string | null): string {
+  if (!tiempo) return INSTRUCCION_TIEMPO_SIN_PEDIDO_SIN_ESCALAR;
+  return `No escale por el tiempo de entrega de un pedido que todavía no está registrado: no hay envío exprés ni se promete un tiempo menor. En este mismo mensaje, ${tiempoEstimadoParaDecir(tiempo)}, y siga con el pedido; no diga que avisó a nadie. La demora de un pedido YA registrado sí se escala.`;
+}
+/** El rechazo de `urgencia` sin pedido: la prisa del cliente por un pedido que aún no existe no la resuelve nadie de la sucursal, y la toma que abre el aviso calla al agente. Pura. */
+export function instruccionUrgenciaSinPedido(tiempo: string | null): string {
+  return (
+    "No escale por la prisa o la urgencia de un pedido que todavía no está registrado: nadie de la sucursal puede acortar la entrega y el aviso deja al cliente esperando sin respuesta. " +
+    `En este mismo mensaje, con empatía: ${tiempoEstimadoParaDecir(tiempo)}; dígale que no puede prometerle un tiempo menor y ofrézcale tomarle el pedido con ese tiempo (o para recoger, si le sirve). No diga que avisó a nadie. ` +
+    "Si el asunto es OTRO y sí necesita a una persona, escale con su motivo: queja, cliente_lo_pide (pide hablar con alguien, una amenaza, un accidente) o alergia_salud (alergia o malestar). La urgencia de un pedido YA registrado sí se escala."
+  );
+}
+const RESUMEN_DE_REGATEO = /\b(?:descuentos?|rebajas?|regate\w*|precio\s+(?:especial|mas\s+bajo|menor))\b|\bdej\w+\s+(?:\w+\s+){0,4}en\s+\$?\s?\d+/;
+const RESUMEN_DE_REGATEO_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|cobr\w+\s+de\s+mas|promet\w*|convenio|empresa|credito|mayoreo|evento|taquiza|factur\w*|hablar|persona|gerente|encargad\w*|cupon|promo\w*)\b/;
+
+async function escaladaPorRegateoOTiempoSinPedido(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<string | null> {
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp" || !ctx.phone) return null;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  // tiempos_entrega y urgencia son, por definición, del pedido: sin pedido registrado no hay nada que la sucursal pueda atender (el clasificador del servidor tampoco
+  // trata como urgencia el «lo necesito urgente» de un pedido nuevo). Los demás asuntos (queja, pide a una persona, salud) tienen su motivo y no pasan por aquí.
+  const porTiempo = motivo === "tiempos_entrega" || motivo === "urgencia";
+  if (motivo !== "otro" && motivo !== "cliente_lo_pide" && !porTiempo) return null;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  const regateo = !porTiempo && RESUMEN_DE_REGATEO.test(resumen) && !RESUMEN_DE_REGATEO_CON_OTRO_ASUNTO.test(resumen);
+  if (!regateo && !porTiempo) return null;
+  if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm") return null;
+  if (regateo) return INSTRUCCION_REGATEO_SIN_ESCALAR;
+  // Solo se rechaza si el cliente no tiene un pedido reciente (si no se puede leer, se deja pasar).
+  const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
+  if (hayPedido) return null;
+  // El tiempo real viaja en el rechazo: el de la sucursal del chat (con la precedencia sucursal > organización de la config).
+  const tiempo = (await repo.findWhatsAppAgentConfig(ctx.organizationId, ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null).catch(() => null))?.deliveryTimeText?.trim() || null;
+  return motivo === "urgencia" ? instruccionUrgenciaSinPedido(tiempo) : instruccionTiempoSinPedido(tiempo);
 }
 
 /** Una tool apunta a otra sucursal que la fijada por el contexto -> se rechaza (aislamiento entre sucursales). */
@@ -825,7 +1049,8 @@ async function assertBranchAllowed(repo: RestaurantesRepository, ctx: AgentToolC
  * limita aqui: la sucursal la decide la zona (`buscar_sucursal_cercana`). Sin sucursal de entrada (numero unico, vista previa del dueno) no hay nada que comparar.
  */
 async function assertRecogerEnSucursalDeEntrada(repo: RestaurantesRepository, ctx: AgentToolContext, branchSlug: string, canal: unknown): Promise<void> {
-  if (ctx.channel !== "whatsapp" || ctx.modo === "preview" || !ctx.entryPropertyId || canal !== "recoger") return;
+  // C3 PED-15 (cerebro v2): el pedido para recoger se toma para la sucursal que el cliente elija (el modelo le dice donde recoge); H17 ya no rechaza.
+  if (ctx.cerebroV2 || ctx.channel !== "whatsapp" || ctx.modo === "preview" || !ctx.entryPropertyId || canal !== "recoger") return;
   const branch = await buscarSucursalParaClientes(repo, ctx.organizationId, { slug: branchSlug });
   if (!branch || branch.propertyId === ctx.entryPropertyId) return;
   // H17 es una regla del perfil `taqueria_pm`: otro perfil conserva el comportamiento de siempre (T-ZS06/P29: entrar por el numero de la sucursal A y pedir en la B).
@@ -925,11 +1150,12 @@ export function mapCreateOrderToolInput(ctx: AgentToolContext, input: Record<str
     // R12-16: en WhatsApp solo un TEXTO es un nombre. `String({})`, `String(["Ana","Beto"])` o `String(true)` daban «[object Object]», «Ana,Beto» o «true» como nombre del cliente en la comanda.
     customerName: lenient ? (typeof input.customer_name === "string" ? input.customer_name : "") : (str(input.customer_name) ?? ""),
     customerPhone: ctx.phone ?? (lenient ? "" : (str(input.customer_phone) ?? "")),
-    customerAddress: str(input.customer_address),
+    // Cerebro v2: recoger no tiene dirección de entrega. El modelo a veces manda ahí el nombre de la sucursal o la dirección guardada del cliente y la comanda la mostraba como entrega.
+    customerAddress: ctx.cerebroV2 && ctx.channel === "whatsapp" && input.canal === "recoger" ? undefined : str(input.customer_address),
     items: toCreateOrderItems(input.items, lenient),
     source: ctx.channel === "voz" ? "voice" : "whatsapp",
     notes: str(input.notes),
-    paymentMethod: input.payment_method === "efectivo" || input.payment_method === "tarjeta" ? input.payment_method : undefined,
+    paymentMethod: formaPagoDeEntrada(input.payment_method),
     adultConfirmed: lenient ? input.adult_confirmed === true : typeof input.adult_confirmed === "boolean" ? input.adult_confirmed : undefined,
     requestedComplements: Array.isArray(input.requested_complements)
       ? input.requested_complements.map(canonicalRequestedComplement).filter((c): c is RequestedComplement => c !== null)
@@ -941,7 +1167,7 @@ export function mapCreateOrderToolInput(ctx: AgentToolContext, input: Record<str
     ubicacionEntrega: ctx.ubicacionEntrega ?? undefined,
     // Los agentes rellenan los opcionales que no tienen con 0 o "" (efectivo_con 0, telefono_alterno ""): eso es "sin dato", no un dato invalido
     // (despues de fusionar efectivo_con y telefono_alterno, 15 crear_pedido de la medida fallaban por ese relleno y el cliente se quedaba sin pedido).
-    efectivoCon: typeof input.efectivo_con === "number" && (input.efectivo_con > 0 && input.payment_method !== "tarjeta") ? input.efectivo_con : undefined,
+    efectivoCon: typeof input.efectivo_con === "number" && (input.efectivo_con > 0 && input.payment_method !== "tarjeta" && input.payment_method !== "transferencia") ? input.efectivo_con : undefined,
     llevarTerminal: input.llevar_terminal === true ? true : undefined,
     indicacionesAcceso: str(input.indicaciones_acceso),
     telefonoAlterno: textoOpcional(input.telefono_alterno)?.trim() || undefined,
@@ -1053,11 +1279,23 @@ async function exigirOffsetDeLaSucursal(repo: RestaurantesRepository, ctx: Agent
   }
 }
 
+function sinPropina(entrada: Record<string, unknown>): Record<string, unknown> {
+  const { propina: _propina, propina_porcentaje: _pct, ...resto } = entrada;
+  return resto;
+}
+
 export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentToolContext, name: string, rawInput: Record<string, unknown>, opts: InvokeAgentToolOpts = {}): Promise<AgentToolOutcome> {
   const def = AGENT_TOOL_DEFINITIONS.find((t) => t.name === name);
   if (!def || !def.channels.includes(ctx.channel)) throw new OrderValidationError(`Herramienta desconocida: ${name}`);
+  // Migracion 108: la transferencia solo la acepta el WhatsApp de una cuenta con su propia configuracion y perfil distinto de `taqueria_pm`. Se rechaza ANTES de
+  // cotizar o crear (el pedido no existe), con un mensaje que le dice al agente que ofrezca efectivo o tarjeta.
+  if ((name === "cotizar_pedido" || name === "crear_pedido" || name === "repetir_pedido") && rawInput.payment_method === "transferencia" && !(await aceptaTransferencia(repo, ctx))) {
+    throw new OrderValidationError(TRANSFERENCIA_NO_ACEPTADA);
+  }
   // `plazo_minutos_servidor` es un campo INTERNO que solo pone `conHoraDeRecogidaRelativa`: lo que mande el modelo se descarta.
-  const { plazo_minutos_servidor: _interno, ...entrada } = rawInput;
+  const { plazo_minutos_servidor: _interno, ...entradaCruda } = rawInput;
+  // Cerebro v2 (default del dueño, 7-nov): la propina NUNCA se agrega al pedido (política PM «nunca»: voluntaria, directo al repartidor). Lo que mande el modelo se descarta.
+  const entrada = ctx.cerebroV2 && (name === "cotizar_pedido" || name === "crear_pedido") ? sinPropina(entradaCruda) : entradaCruda;
   // QA-PM-R4-reglas-11: una hora_recogida que no es texto (un epoch numerico) se ignoraba en silencio y el pedido salia sin hora (cocina lo trata como "para ya").
   if ((name === "cotizar_pedido" || name === "crear_pedido") && entrada.hora_recogida !== undefined && entrada.hora_recogida !== null && typeof entrada.hora_recogida !== "string") {
     throw new OrderValidationError("hora_recogida debe ser texto en ISO 8601 con zona (por ejemplo 2026-09-30T20:30:00-06:00), no un número. Si el cliente dio un plazo (\"en 40 minutos\"), mande minutos_para_recoger.");
@@ -1077,15 +1315,186 @@ export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentTo
       throw new OrderValidationError("programado_para y hora_recogida son distintas: en recoger son la misma hora. Mande solo la hora que dijo el cliente (programado_para) o la misma en las dos, tanto en cotizar_pedido como en crear_pedido.");
     }
   }
-  const input = await conHoraDeRecogidaRelativa(repo, ctx, name, entrada);
+  const input = await conColoniaDeLaDireccion(repo, ctx, name, conTortillaYaDicha(ctx, name, await conHoraDeRecogidaRelativa(repo, ctx, name, await conPresentacionDePesoUnica(repo, ctx, name, entrada))));
   await exigirMinimoDeRecogida(repo, ctx, name, input);
   await exigirAclararOrdenesOPiezas(repo, ctx, name, input);
-  if (!ctx.flow || (name !== "cotizar_pedido" && name !== "confirmar_resumen" && name !== "crear_pedido" && name !== "repetir_pedido")) {
-    return dispatchTool(repo, ctx, name, input);
+  exigirPagoDichoPorElCliente(ctx, name, input);
+  const correr = () =>
+    !ctx.flow || (name !== "cotizar_pedido" && name !== "confirmar_resumen" && name !== "crear_pedido" && name !== "repetir_pedido") ? dispatchTool(repo, ctx, name, input) : runWithOrderFlow(repo, ctx, ctx.flow, name, input, opts);
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp" || (name !== "cotizar_pedido" && name !== "crear_pedido")) return correr();
+  try {
+    return await correr();
+  } catch (err) {
+    // El rechazo «confirma si X va con tortilla…» llevaba al modelo a preguntarle al cliente lo que ya había contestado (omitía el campo o lo ponía en una nota).
+    if (err instanceof OrderValidationError && err.constructor === OrderValidationError && FALTA_TORTILLA.test(err.message)) throw new OrderValidationError(`${err.message}${AVISO_TORTILLA_YA_DICHA}`);
+    throw err;
   }
-  return runWithOrderFlow(repo, ctx, ctx.flow, name, input, opts);
 }
 
+/**
+ * Cerebro v2: al cotizar o crear a domicilio, si `colonia_entrega` viene vacía o no es una colonia conocida («cerca de la iglesia») pero la dirección que mandó el modelo
+ * (`customer_address`) sí nombra una, se usa esa. Antes la cotización contestaba «no reconozco esa colonia», el agente pedía otra referencia y acababa escalando
+ * zona_no_reconocida con una colonia que el cliente ya había escrito. Una `colonia_entrega` reconocida nunca se pisa; sin colonia conocida en la dirección, nada cambia.
+ */
+async function conColoniaDeLaDireccion(repo: RestaurantesRepository, ctx: AgentToolContext, name: string, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if ((name !== "cotizar_pedido" && name !== "crear_pedido") || !ctx.cerebroV2 || ctx.channel !== "whatsapp" || input.canal === "recoger") return input;
+  const direccion = textoOpcional(input.customer_address)?.trim();
+  if (!direccion) return input;
+  try {
+    const zonas = await repo.listKnownZones(ctx.organizationId);
+    const colonia = textoOpcional(input.colonia_entrega)?.trim() ?? "";
+    if (colonia && matchKnownZone(zonas, colonia)) return input;
+    const enLaDireccion = matchKnownZone(zonas, direccion);
+    return enLaDireccion ? { ...input, colonia_entrega: enLaDireccion.name } : input;
+  } catch {
+    return input;
+  }
+}
+
+const FALTA_TORTILLA = /^Antes de continuar, confirma si .+ va con tortilla de maíz, harina o mixta\.$/;
+const AVISO_TORTILLA_YA_DICHA = " Si el cliente ya la dijo para ese platillo, NO se la pregunte otra vez: vuelva a llamar con el campo tortilla (\"maiz\", \"harina\" o \"mixta\") en ese renglón de items; escribirla en una nota no basta. Pregúntela solo si de verdad no la ha dicho.";
+
+/**
+ * Cerebro v2: completa la tortilla de los renglones que llegan sin ella con lo que el cliente YA dijo para ese platillo, o con la que el modelo escribió en la nota del
+ * renglón. Nunca pisa una tortilla que el modelo sí mandó ni adivina (ver tortilla-dicha.ts); los renglones que no llevan tortilla la descartan después, como siempre.
+ */
+function conTortillaYaDicha(ctx: AgentToolContext, name: string, input: Record<string, unknown>): Record<string, unknown> {
+  if ((name !== "cotizar_pedido" && name !== "crear_pedido") || !ctx.cerebroV2 || ctx.channel !== "whatsapp" || !Array.isArray(input.items)) return input;
+  const items = input.items as unknown[];
+  if (items.length < 1 || items.length > 100 || !items.every((i) => i !== null && typeof i === "object")) return input;
+  const renglones = items as Record<string, unknown>[];
+  const carrito = renglones.map((i) => (typeof i.product_name === "string" ? i.product_name : ""));
+  const delCliente = (ctx.conversacionReciente ?? []).filter((m) => m.role === "user").map((m) => m.content);
+  let cambio = false;
+  const completos = renglones.map((i, idx) => {
+    if (isTortillaChoice(normalizarTortilla(i.tortilla)) || carrito[idx] === "") return i;
+    const nota = [i.notes, i.nota, i.note].find((n): n is string => typeof n === "string" && n.trim() !== "");
+    const tortilla = (nota ? tortillaUnicaDelTexto(nota) : undefined) ?? tortillaDichaPorElCliente(carrito[idx]!, carrito, delCliente);
+    if (!tortilla) return i;
+    cambio = true;
+    return { ...i, tortilla };
+  });
+  return cambio ? { ...input, items: completos } : input;
+}
+
+
+/** «Pastor — 1.5 kg» -> «Pastor»: la carne de un renglón que se vende por peso (nombre «<carne> — <peso>»); null si el nombre no es de esa forma. */
+function carneDeRenglonPorPeso(nombre: string): string | null {
+  const corte = nombre.lastIndexOf(" — ");
+  return corte > 0 && pesoDeProductoEnGramos(nombre.slice(corte)) !== null ? nombre.slice(0, corte).trim() : null;
+}
+
+/**
+ * Cerebro v2: el cliente cambia el peso que pidió y el modelo cotiza DOS renglones de la misma carne (1 kg + 500 g) aunque el menú de la sucursal tiene la presentación de 1.5 kg
+ * al mismo precio; cocina recibía dos renglones de la misma carne. Si los renglones por peso de UNA carne (misma tortilla) suman exactamente una presentación del menú
+ * y esa presentación cuesta lo mismo que la suma, se cotiza y se crea esa presentación en un solo renglón. Se aplica igual en cotizar_pedido y en crear_pedido (la
+ * huella del pedido es la misma). Cualquier duda (producto no resuelto, sin presentación, otro precio) deja la entrada como llegó. Nunca lanza.
+ */
+async function conPresentacionDePesoUnica(repo: RestaurantesRepository, ctx: AgentToolContext, name: string, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if ((name !== "cotizar_pedido" && name !== "crear_pedido") || !ctx.cerebroV2 || ctx.channel !== "whatsapp" || !Array.isArray(input.items) || typeof input.branch_slug !== "string") return input;
+  const items = input.items as unknown[];
+  if (items.length < 1 || items.length > 100 || !items.every((i) => i !== null && typeof i === "object")) return input;
+  try {
+    const renglones = items as Record<string, unknown>[];
+    const posibles = renglones.filter((i) => typeof i.product_name === "string" && carneDeRenglonPorPeso(i.product_name) !== null);
+    if (posibles.length === 0 || (posibles.length === 1 && posibles[0]!.requested_quantity === 1)) return input;
+    const branch = await buscarSucursalParaClientes(repo, ctx.organizationId, { slug: input.branch_slug });
+    if (!branch) return input;
+    const catalogo = await repo.listAvailableProductsForBranch(branch.propertyId);
+    const producto = (i: Record<string, unknown>) => catalogo.find((p) => p.id === i.product_id) ?? catalogo.find((p) => p.name === i.product_name);
+    // Por carne (y tortilla): índices de sus renglones, gramos y precio sumados.
+    const grupos = new Map<string, { indices: number[]; gramos: number; precio: number; carne: string }>();
+    renglones.forEach((i, idx) => {
+      const p = producto(i);
+      const carne = p ? carneDeRenglonPorPeso(p.name) : null;
+      const gramos = p ? pesoDeProductoEnGramos(p.name) : null;
+      const n = i.requested_quantity;
+      if (!p || carne === null || gramos === null || typeof n !== "number" || !Number.isInteger(n) || n < 1) return;
+      const clave = `${carne}|${typeof i.tortilla === "string" ? i.tortilla : ""}`;
+      const g = grupos.get(clave) ?? { indices: [], gramos: 0, precio: 0, carne };
+      g.indices.push(idx);
+      g.gramos += gramos * n;
+      g.precio += p.price * n;
+      grupos.set(clave, g);
+    });
+    const reemplazo = new Map<number, Record<string, unknown> | null>();
+    for (const g of grupos.values()) {
+      const unSoloRenglon = g.indices.length === 1 && renglones[g.indices[0]!]!.requested_quantity === 1;
+      if (unSoloRenglon) continue;
+      const unica = catalogo.find((p) => carneDeRenglonPorPeso(p.name) === g.carne && pesoDeProductoEnGramos(p.name) === g.gramos);
+      if (!unica || Math.abs(unica.price - g.precio) > 0.005) continue;
+      const { product_id: _id, product_name: _nombre, requested_quantity: _n, ...resto } = renglones[g.indices[0]!]!;
+      g.indices.forEach((idx, k) => reemplazo.set(idx, k === 0 ? { ...resto, product_id: unica.id, product_name: unica.name, requested_quantity: 1 } : null));
+    }
+    if (reemplazo.size === 0) return input;
+    return { ...input, items: renglones.flatMap((i, idx) => (reemplazo.has(idx) ? (reemplazo.get(idx) ? [reemplazo.get(idx)!] : []) : [i])) };
+  } catch {
+    return input;
+  }
+}
+
+/** C3 PED-22 (a): mensaje cuando el modelo registra una forma de pago que el cliente no dijo. */
+export const PAGO_NO_DICHO_POR_EL_CLIENTE =
+  "NO se creó el pedido: el cliente todavía no ha dicho cómo va a pagar (o dijo otra forma de pago) y no se puede suponer. Pregúntele «¿Pagará en efectivo o con tarjeta?» y espere su respuesta; si es efectivo a domicilio, pregunte también con cuánto paga. Después vuelva a crear el pedido con la forma de pago que él dijo.";
+
+/**
+ * C3 PED-22 (a), solo cerebro v2: el pedido se creaba con «tarjeta» aunque el cliente nunca dijo la forma de pago (el modelo la inventaba y el resumen ni la mostraba). `crear_pedido`
+ * de WhatsApp exige que ALGUN mensaje del cliente de la conversacion reciente diga ESA forma de pago (tarjeta/terminal o efectivo/billete). Sin historial no se juzga.
+ */
+function exigirPagoDichoPorElCliente(ctx: AgentToolContext, name: string, input: Record<string, unknown>): void {
+  // Ronda 95: tambien fuera del cerebro v2 cuando el perfil lo pide (PM, `exigirPagoDicho`): en las corridas reales el modelo creo pedidos con «tarjeta» sin preguntar (L08).
+  if (name !== "crear_pedido" || !(ctx.cerebroV2 || ctx.exigirPagoDicho) || ctx.channel !== "whatsapp" || ctx.modo === "preview" || !ctx.conversacionReciente) return;
+  const pago = input.payment_method;
+  if (pago !== "efectivo" && pago !== "tarjeta") return; // sin forma de pago la validacion del pedido ya la pide
+  if (!pagoDichoPorElCliente(ctx.conversacionReciente, pago)) throw new OrderValidationError(PAGO_NO_DICHO_POR_EL_CLIENTE);
+}
+
+/** Algun mensaje del cliente de `hilo` dice ESA forma de pago (C3 PED-22 (a)). Pura: la usan la guarda de crear_pedido y el espejo del arnes de evals. */
+export function pagoDichoPorElCliente(hilo: readonly { readonly role: "user" | "assistant"; readonly content: string }[], pago: "efectivo" | "tarjeta"): boolean {
+  return hilo.some((m, i) => {
+    if (m.role !== "user") return false;
+    const texto = normalizar(m.content);
+    const previo = hilo.slice(0, i).reverse().find((x) => x.role === "assistant");
+    const preguntaPrevia = previo === undefined ? "" : normalizar(String(previo.content ?? ""));
+    // «con uno de 600», «con de 600 k me dan cambio»: el monto que contesta «¿con cuánto paga?» es efectivo aunque no traiga la palabra (y aunque el «efectivo» de antes
+    // viniera ilegible). Sin esto el pedido se rechazaba con «falta saber con cuánto paga» y la pregunta se repetía sin salida.
+    if (pago === "efectivo" && formaDePagoNombrada(texto) !== "tarjeta" && PREGUNTA_CON_CUANTO.test(preguntaPrevia) && montoDichoPorElCliente([m.content]) !== null) return true;
+    // «Con tarjeta… cóbreme 500 y que me den la diferencia en efectivo»: nombra las dos sin descartar ninguna, pero SÍ dijo la suya. Cuenta como dicha salvo que solo
+    // pregunte por las opciones («¿efectivo o tarjeta?»): la guarda evita que el modelo invente la forma de pago, no decide entre dos que el cliente sí escribió.
+    const mencionadas = formasDePagoMencionadas(texto);
+    if (mencionadas.efectivo && mencionadas.tarjeta && mencionadas[pago] && !PREGUNTA_POR_LAS_OPCIONES.test(texto)) return true;
+    if (datosDelMensaje(m.content).pago !== pago) return false;
+    // `datosDelMensaje` toma una cifra que cierra el mensaje como «paga con N» (efectivo): «paso a las 7:45» o «cocas, 2» no hablan de pago. La cifra suelta
+    // solo es evidencia si el mensaje habla de pago o contesta una pregunta de pago del asistente («¿efectivo o tarjeta?», «¿con cuánto paga?»).
+    if (PALABRA_DE_PAGO.test(texto) || formaDePagoNombrada(texto) === pago) return true;
+    return PREGUNTA_DE_PAGO.test(preguntaPrevia);
+  });
+}
+/** El mensaje del cliente nombra una forma de pago o un billete («tarjeta», «efectivo», «pago con 500», «billete de 200», «cambio de 500»). Texto normalizado. */
+const PALABRA_DE_PAGO = /\b(?:efectivo|cash|tarjeta|terminal|debito|credito|pago|pagar|pagare|paga|billete|cambio\s+de)\b/;
+/** El cliente pregunta qué formas de pago hay («¿efectivo o tarjeta?», «aceptan tarjeta o solo efectivo»): no dice cuál es la suya. Texto normalizado. */
+const PREGUNTA_POR_LAS_OPCIONES = /\b(?:efectivo|tarjeta|cash|card)\s+(?:o|or)\s+(?:(?:solo|con|en|only|by)\s+)*(?:efectivo|tarjeta|cash|card)\b|\bacepta[ns]?\b|\b(?:do|can)\s+(?:you|i)\b/;
+/** El asistente acaba de preguntar con cuánto paga el cliente (el billete). Texto normalizado. */
+const PREGUNTA_CON_CUANTO = /\bcon\s+cuanto\b[^?]*\?/;
+/** El asistente acaba de preguntar por el pago. Texto normalizado. */
+const PREGUNTA_DE_PAGO = /\b(?:efectivo|tarjeta|forma\s+de\s+pago|con\s+cuanto|cuanto\s+(?:va\s+a\s+)?paga)/;
+
+/** Candado del Value Lunch (evals del grupo, 14-dic): un producto cuya descripcion dice «Solo de lunes a viernes» no se cotiza ni se crea en sabado o domingo
+ * (dia local de la sucursal; un pedido programado cuenta el dia programado). Se lee el producto del menu, nunca lo que diga el modelo. */
+async function assertProductosDelDia(repo: RestaurantesRepository, ctx: AgentToolContext, branchSlug: unknown, items: unknown, programadoPara?: string): Promise<void> {
+  if (!Array.isArray(items) || items.length === 0) return;
+  const zona = await zonaDeSucursal(repo, ctx, branchSlug);
+  if (!zona) return;
+  const instante = programadoPara && !Number.isNaN(Date.parse(programadoPara)) ? new Date(programadoPara) : new Date();
+  const { dia } = componentesLocales(instante, zona);
+  if (dia !== 0 && dia !== 6) return;
+  for (const it of items) {
+    const id = it && typeof it === "object" ? (it as { product_id?: unknown }).product_id : undefined;
+    if (typeof id !== "string" || id.trim() === "") continue;
+    const producto = await repo.findProduct(ctx.organizationId, id).catch(() => null);
+    if (producto && productoNoSeVendeEseDia(producto.description, dia)) throw new OrderValidationError(mensajeSoloEntreSemana(producto.name));
+  }
+}
 
 /** Zona horaria de la sucursal por su slug (la de plataforma si no hay dato o la base no tiene la migracion de zona). `null` = la sucursal no existe: otra regla se encarga del error. */
 async function zonaDeSucursal(repo: RestaurantesRepository, ctx: AgentToolContext, slug: unknown): Promise<string | null> {
@@ -1180,6 +1589,32 @@ function avisoHoraDistinta(dicha: string): string {
   return `La última hora que dijo el cliente es ${dicha}, pero esta cotización quedó con otra. NO muestre este resumen todavía: vuelva a llamar cotizar_pedido con la hora del cliente (hora_recogida o programado_para; en recoger la misma hora en las dos llamadas). Si el cliente hablaba de otra cosa y la hora cotizada es la correcta, ignore este aviso.`;
 }
 
+/**
+ * Cerebro v2: el cliente dice una hora de reloj sin «am/pm» («a las 5:30» a las 16:40, «a las 12:15» a las 23:30) y el modelo manda `hora_recogida` con la otra mitad del
+ * día o con la fecha de hoy cuando ya toca la madrugada siguiente: la hora llega en el PASADO y el pedido se rechazaba con «esa hora ya pasó». Una hora de recoger en el
+ * pasado nunca es lo que quiso el cliente: se toma la siguiente vez que el reloj de la sucursal marca esa hora (la misma regla de `instanteDeHoraDicha` cuando el modelo
+ * la omite), respetando el «de la mañana / tarde» que el cliente sí haya dicho. Si la siguiente queda a más de 6 horas no se adivina: queda como vino y la rechazan las reglas de siempre.
+ */
+async function conHoraDelModeloYaPasada(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<Record<string, unknown>> {
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp") return input;
+  const texto = textoOpcional(input.hora_recogida)?.trim() ?? "";
+  if (!ISO_CON_ZONA_DEL_MODELO.test(texto)) return input;
+  const delModelo = Date.parse(texto);
+  const ahora = ctx.flow?.now ? ctx.flow.now() : Date.now();
+  if (Number.isNaN(delModelo) || delModelo > ahora) return input;
+  const zona = (await zonaDeSucursal(repo, ctx, input.branch_slug).catch(() => null)) ?? resolverZonaHorariaNegocio(null);
+  const { minutos } = componentesLocales(new Date(delModelo), zona);
+  const minuto12 = (Math.floor(minutos / 60) % 12) * 60 + (minutos % 60);
+  const dicha = ctx.conversacionReciente ? horaDichaPorElCliente(ctx.conversacionReciente) : null;
+  const meridiano = dicha && dicha.minuto12 === minuto12 ? dicha.meridiano : null;
+  const siguiente = instanteDeHoraDicha({ minuto12, meridiano }, ahora, zona);
+  // Una hora recién pasada («a las 6» dicho a las 6:10) daría la de 12 horas después: eso no es un tropiezo de am/pm. Solo se corrige si la siguiente queda cerca.
+  if (!siguiente || Date.parse(siguiente) - ahora > HORA_PASADA_CORREGIBLE_MAX_MIN * 60_000) return input;
+  return { ...input, hora_recogida: siguiente };
+}
+/** Hasta cuántos minutos adelante puede quedar la hora corregida de `conHoraDelModeloYaPasada`. */
+const HORA_PASADA_CORREGIBLE_MAX_MIN = 6 * 60;
+
 /** Maximo de `minutos_para_recoger` (misma cota que la recogida de hoy: `HORA_RECOGIDA_MAX_HORAS`). */
 const MINUTOS_PARA_RECOGER_MAX = 12 * 60;
 
@@ -1191,6 +1626,7 @@ const MINUTOS_PARA_RECOGER_MAX = 12 * 60;
  */
 async function conHoraDeRecogidaRelativa(repo: RestaurantesRepository, ctx: AgentToolContext, name: string, input: Record<string, unknown>): Promise<Record<string, unknown>> {
   if (name !== "cotizar_pedido" && name !== "crear_pedido") return input;
+  if (textoOpcional(input.hora_recogida) && !textoOpcional(input.programado_para) && input.canal === "recoger") return conHoraDelModeloYaPasada(repo, ctx, input);
   if (textoOpcional(input.hora_recogida) || textoOpcional(input.programado_para) || input.canal !== "recoger") return input;
   const crudo = input.minutos_para_recoger;
   const minutos = typeof crudo === "number" ? crudo : typeof crudo === "string" && crudo.trim() !== "" ? Number(crudo) : NaN;
@@ -1201,6 +1637,16 @@ async function conHoraDeRecogidaRelativa(repo: RestaurantesRepository, ctx: Agen
     throw new OrderValidationError(`minutos_para_recoger debe ser un número entero de minutos entre 1 y ${MINUTOS_PARA_RECOGER_MAX} (por ejemplo 40). Si el cliente no dio un plazo ("en cuanto esté"), no mande el campo; si dio una hora exacta, mande hora_recogida.`);
   }
   const { minutos_para_recoger: _omitido, ...resto } = input;
+  // Cerebro v2: el cliente dijo la hora («paso a las 8:10») y el modelo cotiza sin hora ni plazo. Antes quedaba el plazo por omisión (ahora + 30) o la hora ya cotizada,
+  // el resumen del modelo decía la hora del cliente y el pedido se registraba a otra. Manda la hora del cliente; el mínimo de 25 min y el horario se validan igual.
+  if (name === "cotizar_pedido" && sinDato && ctx.cerebroV2 && ctx.channel === "whatsapp" && ctx.conversacionReciente) {
+    const dicha = horaDichaPorElCliente(ctx.conversacionReciente);
+    if (dicha) {
+      const zona = (await zonaDeSucursal(repo, ctx, input.branch_slug).catch(() => null)) ?? resolverZonaHorariaNegocio(null);
+      const hora = instanteDeHoraDicha(dicha, ctx.flow?.now ? ctx.flow.now() : Date.now(), zona);
+      if (hora) return { ...resto, hora_recogida: hora };
+    }
+  }
   // R22 (G3): al RE-cotizar (p. ej. el cliente corrige con cuanto paga) sin hora ni plazo, la hora ya cotizada y todavia futura se conserva; antes se perdia y el pedido salia sin hora de recogida.
   if (name === "cotizar_pedido" && ctx.flow && sinDato && ctx.channel === "whatsapp") {
     const contexto = (await repo.readOrderFlow(ctx.organizationId, ctx.flow.key))?.context;
@@ -1219,6 +1665,12 @@ async function conHoraDeRecogidaRelativa(repo: RestaurantesRepository, ctx: Agen
     const plazoCambio = plazoValido && contexto?.minutosPlazo !== undefined && contexto.minutosPlazo !== Math.round(minutos);
     if (!plazoCambio && cotizada && !Number.isNaN(Date.parse(`${cotizada}:00.000Z`))) return { ...resto, hora_recogida: `${cotizada}:00.000Z` };
   }
+  // Cerebro v2 (suelto, pm-policies validarRecoger): recoger SIN hora ni plazo nunca queda «para ya»: el plazo es RECOGER_ESPERA_POR_OMISION_MIN (30) y se marca como plazo
+  // del servidor (crear_pedido lo vuelve a contar desde que se crea el pedido, ver revalidarRecogerAlCrear).
+  if (!plazoValido && sinDato && ctx.cerebroV2 && ctx.channel === "whatsapp") {
+    const ahoraOmision = ctx.flow?.now ? ctx.flow.now() : Date.now();
+    return { ...resto, hora_recogida: new Date(ahoraOmision + RECOGER_ESPERA_POR_OMISION_MIN * 60_000).toISOString(), ...(name === "cotizar_pedido" ? { plazo_minutos_servidor: RECOGER_ESPERA_POR_OMISION_MIN } : {}) };
+  }
   if (!plazoValido) return input;
   const ahora = ctx.flow?.now ? ctx.flow.now() : Date.now();
   // En cotizar se marca el plazo (campo interno, no lo manda el modelo) para que `runWithOrderFlow` reconozca una re-cotizacion identica con el mismo plazo.
@@ -1227,6 +1679,27 @@ async function conHoraDeRecogidaRelativa(repo: RestaurantesRepository, ctx: Agen
 
 /** R22 (R3): minutos minimos entre «ahora» y la hora de recogida de hoy: cocina no alcanza a preparar antes (SIM 114, 118, 119 aceptaban 20 min). */
 export const MINUTOS_MINIMOS_RECOGER = 25;
+/** Cerebro v2 (suelto RECOGER_ESPERA_POR_OMISION_MIN): plazo de recoger cuando el cliente no da hora. */
+export const RECOGER_ESPERA_POR_OMISION_MIN = 30;
+
+/**
+ * Cerebro v2 (suelto: createOrderCore valida la hora de recoger AL CREAR con validarRecoger): la hora cotizada puede haber quedado a menos de 25 min (el pedido se crea un turno
+ * despues). Un PLAZO (minutos_para_recoger o el de omision) se cuenta desde que se crea el pedido; una hora EXACTA del cliente que ya quedo muy pronto se rechaza con el texto del
+ * suelto («Esa hora es muy pronto… Lo más temprano es HH:MM») para pedirle otra hora. Devuelve la hora (ISO) con la que se crea el pedido.
+ */
+async function revalidarRecogerAlCrear(repo: RestaurantesRepository, ctx: AgentToolContext, horaRecogida: string): Promise<string> {
+  const ms = Date.parse(horaRecogida);
+  if (Number.isNaN(ms)) return horaRecogida;
+  const ahora = ctx.flow?.now ? ctx.flow.now() : Date.now();
+  const faltan = Math.floor(ms / 60_000) - Math.floor(ahora / 60_000);
+  if (faltan >= MINUTOS_MINIMOS_RECOGER) return horaRecogida;
+  const plazo = ctx.flow ? (await repo.readOrderFlow(ctx.organizationId, ctx.flow.key).catch(() => null))?.context?.minutosPlazo : undefined;
+  if (typeof plazo === "number" && plazo >= MINUTOS_MINIMOS_RECOGER) return new Date(ahora + plazo * 60_000).toISOString();
+  const masTemprano = new Intl.DateTimeFormat("es-MX", { timeZone: "America/Merida", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(ahora + MINUTOS_MINIMOS_RECOGER * 60_000));
+  throw new OrderValidationError(
+    `Esa hora es muy pronto: para recoger se necesitan al menos ${MINUTOS_MINIMOS_RECOGER} minutos. Lo más temprano es ${masTemprano}. NO se creó el pedido: pídale al cliente otra hora (${masTemprano} o más tarde), vuelva a cotizar con esa hora y léale el resumen.`,
+  );
+}
 
 /**
  * R22 (R3): al COTIZAR un pedido para recoger por WhatsApp, la hora (dicha como hora exacta o como plazo en `minutos_para_recoger`) debe quedar a >= 25 minutos del reloj del flujo
@@ -1277,6 +1750,21 @@ async function exigirAclararOrdenesOPiezas(repo: RestaurantesRepository, ctx: Ag
       const p = products.find((x) => x.id === r.productId);
       if (!p) continue;
       const porOrden = piezasPorOrdenDe(p.name, p.packSize);
+      // C3 PED-13 (cerebro v2): «dos gringas de costilla» / «una mestiza de pastor» son ordenes (platillos), no piezas: sin pregunta; si el modelo cotizo las piezas tal cual, se corrige.
+      const esperadoGringa = ctx.cerebroV2 && porOrden !== null ? piezasEsperadasDeGringaOMestiza(ultimo, p.name, products.map((x) => x.name)) : null;
+      // Cerebro v2: lo mismo para los demás platillos por orden (alambres, suizos, quesadillas…) cuando la cantidad dicha no puede ser piezas.
+      const esperado = esperadoGringa ?? (ctx.cerebroV2 ? piezasEsperadasDePlatilloPorOrden(ultimo, p.name, porOrden) : null);
+      if (esperado !== null) {
+        const pedido = items[idx]!.requested_quantity as number;
+        if (pedido !== esperado) {
+          const ordenes = esperado / porOrden!;
+          const cada = esperadoGringa !== null ? `cada gringa o mestiza que nombra es un platillo de ${porOrden} tacos` : `cada platillo de estos que nombra es una orden de ${porOrden} piezas al precio de la orden`;
+          throw new OrderValidationError(
+            `El cliente pidió ${ordenes} ${ordenes === 1 ? "orden" : "órdenes"} de ${p.name} (${cada}): cotice ${p.name} con requested_quantity ${esperado} y dígalo como ${ordenes} ${ordenes === 1 ? "orden" : "órdenes"}. NO pregunte si son piezas u órdenes ni diga que no se vende suelta.`,
+          );
+        }
+        continue;
+      }
       const n = ordenesInterpretadasSinPreguntar(ultimo, p.name, porOrden, items[idx]!.requested_quantity as number);
       if (n !== null && porOrden !== null) {
         throw new OrderValidationError(
@@ -1285,7 +1773,7 @@ async function exigirAclararOrdenesOPiezas(repo: RestaurantesRepository, ctx: Ag
       }
     }
   } catch (e) {
-    if (e instanceof OrderValidationError && e.message.startsWith("El cliente dijo «")) throw e;
+    if (e instanceof OrderValidationError && (e.message.startsWith("El cliente dijo «") || e.message.startsWith("El cliente pidió "))) throw e;
   }
 }
 
@@ -1313,11 +1801,11 @@ async function writeFlow(
 }
 
 /** Forma de pago y efectivo_con de una cotizacion: lo que manda el modelo; si lo omite se conserva el de la cotizacion vigente. Tarjeta descarta el efectivo_con (es relleno). */
-function pagoDeCotizacion(input: Record<string, unknown>, previo: OrderFlowContext | undefined): { quotedPago?: "efectivo" | "tarjeta"; quotedEfectivoCon?: number } {
-  const dado = input.payment_method === "efectivo" || input.payment_method === "tarjeta" ? input.payment_method : undefined;
+function pagoDeCotizacion(input: Record<string, unknown>, previo: OrderFlowContext | undefined): { quotedPago?: FormaPago; quotedEfectivoCon?: number } {
+  const dado = formaPagoDeEntrada(input.payment_method);
   const quotedPago = dado ?? previo?.quotedPago;
   const efDado = typeof input.efectivo_con === "number" && input.efectivo_con > 0 ? input.efectivo_con : undefined;
-  const quotedEfectivoCon = quotedPago === "tarjeta" ? undefined : (efDado ?? previo?.quotedEfectivoCon);
+  const quotedEfectivoCon = quotedPago === "tarjeta" || quotedPago === "transferencia" ? undefined : (efDado ?? previo?.quotedEfectivoCon);
   return { ...(quotedPago ? { quotedPago } : {}), ...(quotedEfectivoCon !== undefined ? { quotedEfectivoCon } : {}) };
 }
 
@@ -1327,7 +1815,7 @@ function pagoDeCotizacion(input: Record<string, unknown>, previo: OrderFlowConte
  * que habla de pago: si ese no da un billete valido (lo niega, es menor al total, es implausible) se conserva el del modelo. Tambien se detiene en un resumen mostrado con OTRO total
  * (el carrito cambio y el billete anterior ya no vale). Con tarjeta, o sin billete, no se toca nada (no se inventa).
  */
-function billeteDelCliente(pago: { quotedPago?: "efectivo" | "tarjeta"; quotedEfectivoCon?: number }, ctx: AgentToolContext, total: number): { quotedPago?: "efectivo" | "tarjeta"; quotedEfectivoCon?: number } {
+function billeteDelCliente(pago: { quotedPago?: FormaPago; quotedEfectivoCon?: number }, ctx: AgentToolContext, total: number): { quotedPago?: FormaPago; quotedEfectivoCon?: number } {
   if (pago.quotedPago !== "efectivo" || ctx.channel !== "whatsapp" || !ctx.conversacionReciente) return pago;
   for (const m of [...ctx.conversacionReciente].reverse()) {
     if (m.role === "assistant") {
@@ -1355,7 +1843,7 @@ function propinaDeCotizacion(input: Record<string, unknown>, previo: OrderFlowCo
 }
 
 /** Texto que acompana a `resumen_canonico` (solo con la maquina de cierre activa). */
-const INSTRUCCION_RESUMEN_CANONICO =
+export const INSTRUCCION_RESUMEN_CANONICO =
   "Cuando ya tenga todos los datos (producto, entrega y pago), muéstrele al cliente el RESUMEN COPIANDO `resumen_canonico` TAL CUAL (puede anteponer una frase corta y amable; no cambie renglones, cifras ni la pregunta final). No llame confirmar_resumen en este turno: espere el «sí» del cliente en su mensaje siguiente. El resumen solo muestra las salsas pedidas (requested_complements), las quitadas (omit_default_complements) y las notas (notes) que usted mandó en cotizar_pedido: mándelos ahí con los mismos valores que mandará en crear_pedido. Si el cliente quita o cambia una salsa o una nota, mande la lista completa (incluso vacía) en cotizar_pedido; omitir el campo conserva lo anterior. Un dato de pago o propina NO es el «sí»: guárdelo, vuelva a llamar cotizar_pedido con ese dato (payment_method, efectivo_con, propina o propina_porcentaje) y muestre el resumen nuevo.";
 
 const CONFLICT_MESSAGE ="La conversación se está procesando en otro lugar; vuelve a intentar en un momento.";
@@ -1382,6 +1870,24 @@ const PEDIDO_RETENIDO_AVISO =
   "Este pedido NO está registrado todavía: quedó pendiente de que la sucursal lo confirme (ya se le avisó y la sucursal contactará al cliente). Dígaselo así, de usted; NO diga que ya quedó registrado ni confirmado, no prometa hora, no lo cotice de nuevo ni llame confirmar_resumen ni crear_pedido.";
 
 /** Aplica la maquina de estados alrededor de cotizar/confirmar/crear. Base sin migrar => camino anterior. */
+/** Perfil generico con fila de configuracion propia (misma condicion que los demas candados de las evals del grupo): PM y cuentas sin fila no cambian. */
+async function cuentaGenericaPropia(repo: RestaurantesRepository, ctx: AgentToolContext): Promise<boolean> {
+  const config = await repo.findWhatsAppAgentConfig(ctx.organizationId, ctx.entryPropertyId ?? ctx.lockedPropertyId ?? null);
+  return config !== null && config.perfil !== "taqueria_pm";
+}
+
+async function mensajeUnPedidoALaVez(repo: RestaurantesRepository, ctx: AgentToolContext, previo: OrderFlowContext, nuevaSlug: string): Promise<string> {
+  const sucursales = await repo.listBranchesForOrganization(ctx.organizationId);
+  const nombre = (slug: string) => sucursales.find((b) => b.slug === slug)?.name ?? slug;
+  const anterior = nombre(previo.quotedBranchSlug ?? "");
+  const total = previo.quotedTotal !== undefined ? ` por $${previo.quotedTotal}` : "";
+  return (
+    `Ya hay una cotización vigente de ${anterior}${total} que todavía no se registra, y solo cabe una abierta. Los pedidos de dos sucursales o marcas se cierran UNO A LA VEZ: ` +
+    `muéstrele al cliente el resumen de ${anterior}, espere su sí y créelo; en cuanto quede creado, cotice el de ${nombre(nuevaSlug)} y muéstrele su resumen para un segundo sí. ` +
+    `Dígale al cliente que son dos pedidos y que van uno por uno. Solo si el cliente ya NO quiere el pedido de ${anterior}, vuelva a cotizar con descartar_cotizacion_anterior: true.`
+  );
+}
+
 async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolContext, flow: OrderFlowRef, name: string, input: Record<string, unknown>, opts: InvokeAgentToolOpts = {}): Promise<AgentToolOutcome> {
   const lenient = ctx.channel === "whatsapp";
   const canalOf = (raw: unknown) => (raw === "recoger" ? "recoger" : "domicilio");
@@ -1395,7 +1901,7 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
 
   if (name === "cotizar_pedido") {
     const outcome = await dispatchTool(repo, ctx, name, input);
-    const quotedQuote = outcome.raw as OrderQuote & Partial<QuotePromotionInfo>;
+    const quotedQuote = outcome.raw as OrderQuote & Partial<QuotePromotionInfo> & Pick<Partial<QuotePolicyInfo>, "envio">;
     const quotedPrices = priceSignature(quotedQuote.lines);
     // La huella se calcula sobre los renglones RESUELTOS contra el catalogo (QA-PM-R3-whatsapp-01): un modelo que manda la tortilla de una bebida como "mixta" en un turno y
     // "maiz" en el siguiente, o el nombre en vez del id, ya no convierte en "nueva" una cotizacion que el cliente acaba de ver y de aceptar.
@@ -1480,6 +1986,17 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
       // Pago y efectivo_con NO entran a la huella, pero son parte de lo que el cliente debe ver y aceptar: cotizar temprano (sin pago) y re-cotizar con pago en el turno del "confirmo" ya no
       // hereda el turno de la cotizacion anterior (si no, confirmar_resumen y crear_pedido pasaban sin que el cliente viera nunca el resumen con su pago). Omitirlos conserva los previos.
       const previoVigente = previo && (snap.state === "cotizado" || snap.state === "confirmado") && flowNow(flow) - previo.quotedAtMs <= QUOTE_TTL_MS ? previo : undefined;
+      // Evals del grupo (R4, G-MIX-01): el estado de cotizacion es UNO por conversacion. Con dos marcas el modelo cotizaba ambas seguidas, la segunda pisaba a la
+      // primera y al «sí» solo se podia crear la ultima (la otra se escalaba como falla). En una cuenta de perfil generico con fila propia, una cotizacion vigente
+      // de OTRA sucursal que aun no se registra no se pisa en silencio: los pedidos de dos marcas se cierran uno a la vez. PM y cuentas sin fila, igual que antes.
+      if (
+        previoVigente?.quotedBranchSlug &&
+        previoVigente.quotedBranchSlug !== String(input.branch_slug ?? "") &&
+        input.descartar_cotizacion_anterior !== true &&
+        (await cuentaGenericaPropia(repo, ctx))
+      ) {
+        throw new OrderValidationError(await mensajeUnPedidoALaVez(repo, ctx, previoVigente, String(input.branch_slug ?? "")));
+      }
       const pagoCotizado = billeteDelCliente(pagoDeCotizacion(input, previoVigente), ctx, quotedQuote.total);
       const propinaCotizada = propinaDeCotizacion(input, previoVigente);
       // R11: con la maquina de cierre activa el SERVIDOR arma el texto del resumen (renglones, entrega, pago, propina y total) y se lo entrega al modelo para que lo pegue tal cual.
@@ -1488,12 +2005,15 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
       const resumenBase =
         cierreMaquinaActiva() && ctx.channel === "whatsapp"
           ? {
+              // C3 PED-28 (cerebro v2): las gringas y mestizas se dicen «N órdenes (2 tacos cada una)», no «(4 piezas)» (ver `tacosCadaUna`).
               // R15/T7-001: la tortilla de un KILO no vive en el renglon cotizado (`tortilla` es null): sale de lo que el cliente eligio (`quotedItems[idx].tortillaKilo`, por indice: dos renglones del mismo producto con tortillas distintas no se mezclan).
-              lineas: quotedQuote.lines.map((l, idx) => ({ name: l.name, quantity: l.quantity, piezasPorOrden: piezasPorOrdenDe(l.name, l.packSize), lineTotal: l.lineTotal, tortilla: l.tortilla ?? (quotedItems?.[idx]?.id === l.productId ? quotedItems[idx]!.tortillaKilo : undefined) ?? null })),
+              lineas: quotedQuote.lines.map((l, idx) => ({ name: l.name, quantity: l.quantity, piezasPorOrden: piezasPorOrdenDe(l.name, l.packSize), ...(ctx.cerebroV2 && /^(?:gringa|mestiza)/i.test(l.name) ? { tacosCadaUna: true } : {}), lineTotal: l.lineTotal, tortilla: l.tortilla ?? (quotedItems?.[idx]?.id === l.productId ? quotedItems[idx]!.tortillaKilo : undefined) ?? null })),
               ...detallesDeResumen(input, previoVigente?.resumenBase),
               total: quotedQuote.total,
               descuento: quotedQuote.descuento,
               canal: canalOf(input.canal),
+              // Migracion 115: el envio por distancia (solo sucursales con tarifa) sale en el resumen antes del total que ya lo incluye.
+              ...(quotedQuote.envio ? { envio: quotedQuote.envio.estado === "cobrado" ? { monto: quotedQuote.envio.monto, kmCobrados: quotedQuote.envio.kmCobrados, conLluvia: quotedQuote.envio.conLluvia } : ("por_confirmar" as const) } : {}),
               ...(({ contradiceAlCliente: _c, ...resto }) => resto)(horaYDireccion),
               basicas: salsasBasicasDeResumen(input, previoVigente, quotedQuote.lines),
             }
@@ -1505,7 +2025,10 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
       // Tope: UNA sola vez por turno. Si ya hubo una cotizacion en ESTE turno (la que disparo el aviso), la re-cotizacion no lo repite: evita ciclos de recotizacion si el modelo insiste en la hora cotizada.
       const yaCotizadoEnEsteTurno = flow.turn !== null && previo?.quotedTurn === flow.turn;
       const avisoHora = !yaCotizadoEnEsteTurno && "contradiceAlCliente" in horaYDireccion && horaYDireccion.contradiceAlCliente ? { hora_distinta_a_la_del_cliente: true, aviso_hora: avisoHoraDistinta(horaYDireccion.contradiceAlCliente) } : {};
-      const conCanonico = (r: object, texto: string | undefined = canonico): object => (texto ? { ...r, ...avisoHora, resumen_canonico: texto, instruccion_resumen: INSTRUCCION_RESUMEN_CANONICO } : { ...r, ...avisoHora });
+      // C3 PED-18 (cerebro v2, maquina de cierre ON): sin forma de pago el resumen no es el final (le falta el pago y a veces la direccion completa); devolverlo hacia que el modelo
+      // (o `componerRespuestaConResumen`) lo pegara antes de preguntar el pago y el cliente lo corrigiera. El flujo lo sigue guardando: solo no se le ofrece al modelo todavia.
+      const resumenOfrecible = !ctx.cerebroV2 || pagoCotizado.quotedPago !== undefined;
+      const conCanonico = (r: object, texto: string | undefined = canonico): object => (texto && resumenOfrecible ? { ...r, ...avisoHora, resumen_canonico: texto, instruccion_resumen: INSTRUCCION_RESUMEN_CANONICO } : { ...r, ...avisoHora });
       if (
         previo &&
         (snap.state === "cotizado" || snap.state === "confirmado") &&
@@ -1594,8 +2117,21 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
       // R11: cierre como maquina de estados. Con historial de WhatsApp el servidor exige que el ULTIMO mensaje del asistente sea el resumen vigente y que el ultimo del cliente sea un «si»
       // explicito. La negativa se devuelve como RESULTADO (no como excepcion): el SAVEPOINT revertiria la marca de «ambiguo» que habilita la salida segura del turno siguiente.
       const cierreOn = cierreMaquinaActiva() && ctx.channel === "whatsapp" && ctx.conversacionReciente !== undefined;
+      let confirmable: OrderFlowContext = current;
       if (cierreOn) {
-        const decision = decidirConfirmacion({ ctx: current, historial: ctx.conversacionReciente!, turn: flow.turn, canonico: current.resumenCanonico });
+        const decision = decidirConfirmacion({ ctx: current, historial: ctx.conversacionReciente!, turn: flow.turn, canonico: current.resumenCanonico, ...(ctx.cerebroV2 ? { pagoConVistoBueno: true } : {}) });
+        // C3 PED-16 (cerebro v2): el pago que el cliente dio junto con su visto bueno se guarda en la cotizacion antes de confirmar (la firma confirmada ya lo lleva).
+        if (decision.ok && decision.datosAdoptados) {
+          const d = decision.datosAdoptados;
+          confirmable = {
+            ...current,
+            ...(d.pago ? { quotedPago: d.pago } : {}),
+            quotedEfectivoCon: d.efectivoCon,
+            quotedPropinaMxn: d.propinaMxn,
+            quotedPropinaPct: d.propinaPct,
+            ...(current.resumenBase ? { resumenCanonico: resumenCanonico({ ...current.resumenBase, datos: d }) } : {}),
+          };
+        }
         if (!decision.ok) {
           // Respuesta de pago / propina: el servidor ADOPTA el dato (avanza), vuelve a `cotizado` y rearma el resumen; el modelo solo lo muestra. Nunca confirma.
           if (decision.datosNuevos && current.resumenBase) {
@@ -1626,9 +2162,9 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
         }
       }
       const res = await writeFlow(repo, ctx, flow, snap.version, "confirmado", {
-        ...current,
+        ...confirmable,
         confirmedAtMs: flowNow(flow),
-        ...(cierreOn ? { confirmedFirma: firmaDeCierre(datosDeCierreDeContexto(current)), ...(flow.turn !== null ? { confirmedTurn: flow.turn } : {}) } : {}),
+        ...(cierreOn ? { confirmedFirma: firmaDeCierre(datosDeCierreDeContexto(confirmable)), ...(flow.turn !== null ? { confirmedTurn: flow.turn } : {}) } : {}),
       });
       if (res === "written") return { result: { confirmado: true, quote_hash: current.quoteHash, instruccion: INSTRUCCION_TRAS_CONFIRMAR_RESUMEN }, orderId: null, propertyId: null, quoteHash: current.quoteHash };
       if (res === "unavailable") return { result: { confirmado: true }, orderId: null, propertyId: null };
@@ -1885,7 +2421,11 @@ async function dispatchTool(
       }
       const consulta = await lookupCustomerConPedidoReciente(repo, organizationId, ctx.phone);
       // QA-PM-R5-voz-04: sin `pedidoReciente` el resultado NO trae el estado de cocina y el modelo lo inventaba por voz («ya se esta preparando»). El servidor se lo dice en el propio resultado.
-      const result = !consulta.isNew && consulta.pedidoReciente === undefined ? { ...consulta, aviso_estado_pedido: AVISO_SIN_ESTADO_DE_PEDIDO } : consulta;
+      const base = !consulta.isNew && consulta.pedidoReciente === undefined ? { ...consulta, aviso_estado_pedido: AVISO_SIN_ESTADO_DE_PEDIDO } : consulta;
+      // Cerebro v2: con el pedido ya registrado el cliente pregunta el total, el desglose, la forma de pago o si quedó su dirección. El resultado solo traía estado y hora,
+      // y el agente escalaba «no puedo verificar el total» (o registraba un cambio de algo que ya estaba así). Van los datos registrados (los mismos del aviso a la sucursal).
+      const registrado = ctx.cerebroV2 && ctx.channel === "whatsapp" && !consulta.isNew && consulta.pedidoReciente ? await armarBloquePedidoParaAviso(repo, organizationId, ctx.phone) : null;
+      const result = registrado ? { ...base, pedido_reciente_registrado: registrado, instruccion_pedido_reciente: INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO } : base;
       return { result, raw: result, orderId: null, propertyId: null };
     }
     case "historial_pedidos": {
@@ -2004,7 +2544,7 @@ async function dispatchTool(
       const perfilAgente = configAgente?.perfil ?? "generico";
       // Pines de Google de las sucursales (opt-in, APAGADO por omision: activarlo es decision de Javier; ver coordenadas-sucursales.ts).
       const usarPropuestas = ctx.usarCoordenadasPropuestas ?? coordenadasPropuestasActivas();
-      const match = await assignBranch(repo, {
+      let match = await assignBranch(repo, {
         organizationId,
         radioMaximoKm: radioRepartoDelPerfil(perfilAgente, configAgente?.radioRepartoKm),
         ...(usarPropuestas ? { coordenadasPropuestas: COORDENADAS_PROPUESTAS_PM } : {}),
@@ -2015,6 +2555,38 @@ async function dispatchTool(
         ...(lat !== undefined || lng !== undefined ? { lat, lng } : {}),
         ...(typeof input.max_km === "number" && Number.isFinite(input.max_km) && input.max_km > 0 ? { maxKm: input.max_km } : {}),
       });
+      // Cerebro v2 (suelto, C3 S-NEW-016/017): un municipio conocido fuera de Merida (Kanasin, Uman, Progreso…) no es «colonia no reconocida»: se mide desde su
+      // coordenada, como el suelto (merida_colonias), y queda `fuera_de_zona` para ofrecer recoger, sin pedir otra referencia ni escalar zona_no_reconocida.
+      const municipio = ctx.cerebroV2 && perfilAgente === "taqueria_pm" && match.estado === "no_reconocida" && coloniaDicha && !coordenadasValidas ? municipioFueraDeCoberturaPm(String(input.colonia)) : null;
+      if (municipio) {
+        match = await assignBranch(repo, {
+          organizationId,
+          radioMaximoKm: radioRepartoDelPerfil(perfilAgente, configAgente?.radioRepartoKm),
+          ...(usarPropuestas ? { coordenadasPropuestas: COORDENADAS_PROPUESTAS_PM } : {}),
+          sucursalesQueNoReparten: SUCURSALES_QUE_NO_REPARTEN_PM,
+          lat: municipio.lat,
+          lng: municipio.lng,
+        });
+      }
+      // Cerebro v2 (C4 POL-08/PED-22): el modelo manda a veces la DIRECCION completa como colonia («calle 9 #120 x 2 y 4 cordemex, casa amarilla…») y no se reconocia,
+      // lo que sumaba al contador de colonia no reconocida hasta escalar. Se prueba con la colonia que trae la direccion (candidatosDeColonia), la primera que se reconozca.
+      if (ctx.cerebroV2 && perfilAgente === "taqueria_pm" && match.estado === "no_reconocida" && coloniaDicha && !coordenadasValidas) {
+        for (const candidata of candidatosDeColonia(String(input.colonia))) {
+          const otra = await assignBranch(repo, {
+            organizationId,
+            radioMaximoKm: radioRepartoDelPerfil(perfilAgente, configAgente?.radioRepartoKm),
+            ...(usarPropuestas ? { coordenadasPropuestas: COORDENADAS_PROPUESTAS_PM } : {}),
+            sucursalesQueNoReparten: SUCURSALES_QUE_NO_REPARTEN_PM,
+            ...(geocercasActivas() ? { geocercas: GEOCERCAS_PM } : {}),
+            ...(ctx.entryPropertyId ? { sucursalDeEntregaPreferidaPropertyId: ctx.entryPropertyId } : {}),
+            colonia: candidata,
+          });
+          if (otra.estado !== "no_reconocida") {
+            match = otra;
+            break;
+          }
+        }
+      }
       // QA-PM-R5-whatsapp-08: una colonia ESCRITA manda sobre el pin compartido (la colonia dicha despues del pin es una correccion), pero el servidor no sabe en que orden llegaron.
       // Si el pin compartido cae en OTRA sucursal que la de la colonia, se avisa al modelo para que le pregunte al cliente cual vale en vez de asignar en silencio.
       let conflictoPin: { readonly slug: string; readonly nombre: string } | null = null;
@@ -2034,6 +2606,14 @@ async function dispatchTool(
       // «si, entregamos» desde la sucursal equivocada ni omita el telefono.
       const otraSucursal = match.estado === "asignada" ? await sucursalDeOtroChat(repo, ctx, organizationId, match.branchSlug) : null;
       const otraReferencia = match.estado === "sugerida" && match.sugerida ? await sucursalDeOtroChat(repo, ctx, organizationId, match.sugerida.slug, false) : null;
+      // Cerebro v2 (C4 POL-11): POLITICAS v2 manda decir SOLO el tiempo que dan las herramientas; con la sucursal asignada igual a la del chat no venia ninguno y el agente
+      // contestaba «la sucursal le confirma el tiempo». Se manda el de esa sucursal (el mismo deliveryTimeText que ya usa atiende_otra_sucursal).
+      const tiempoAsignada = ctx.cerebroV2 && match.estado === "asignada" && !otraSucursal
+        ? await (async () => {
+            const b = await buscarSucursalParaClientes(repo, organizationId, { slug: match.branchSlug }).catch(() => null);
+            return b ? ((await repo.findWhatsAppAgentConfig(organizationId, b.propertyId).catch(() => null))?.deliveryTimeText?.trim() || null) : null;
+          })()
+        : null;
       const result =
         match.estado === "asignada"
           ? {
@@ -2050,6 +2630,7 @@ async function dispatchTool(
                 : {}),
               branch_slug: match.branchSlug,
               branch_name: match.branchName,
+              ...(tiempoAsignada ? { tiempo_entrega: tiempoAsignada } : {}),
               distancia_km: match.distanceKm,
               ...(match.distanceKm === null && match.kmReferencia !== null ? { distancia_aprox_km: match.kmReferencia } : {}),
               distancia_texto: match.distanceKm !== null ? kmAproxTexto(match.distanceKm) : match.kmReferencia !== null ? kmAproxTexto(match.kmReferencia) : null,
@@ -2099,6 +2680,34 @@ async function dispatchTool(
                   mensaje: match.message,
                 }
               : { encontrada: false, estado: match.estado, mensaje: match.message };
+      // Evals del grupo (14-dic): el modelo mando la CALLE como colonia («Privada Del Sol, casa 21») y escalo «zona no reconocida» aunque ya habia ubicado la
+      // colonia. Fuera de PM, si no se encontro y el texto parece calle/numero, el resultado se lo dice para que siga con la colonia ya dada.
+      // Evals del grupo (14-dic): en una cuenta de varias marcas (perfil generico con fila propia) el modelo tomaba la sucursal mas cercana como la marca del pedido
+      // («Salamanca le atiende... no tenemos el Turkey Melt»). El resultado lo aclara: la cercana no decide la marca.
+      if (configAgente && perfilAgente !== "taqueria_pm" && (await repo.listBranchesForOrganization(organizationId)).length > 1 && result && typeof result === "object") {
+        // Cobertura de CADA sucursal para esa colonia (mismas zonas que valida cotizar_pedido): el modelo ya no tiene que adivinar si la marca del producto llega.
+        const zonaCliente = coloniaDicha ? matchKnownZone(await repo.listKnownZones(organizationId), String(input.colonia)) : null;
+        const cobertura: { branch_slug: string; branch_name: string; reparte_a_esta_colonia: boolean | null }[] = [];
+        if (zonaCliente) {
+          for (const b of await repo.listBranchesForOrganization(organizationId)) {
+            const zonas = await repo.listBranchDeliveryZoneIds(b.propertyId);
+            cobertura.push({ branch_slug: b.slug, branch_name: b.name, reparte_a_esta_colonia: zonas.length === 0 ? null : zonas.includes(zonaCliente.id) });
+          }
+        }
+        Object.assign(result as Record<string, unknown>, {
+          nota_marcas: "En esta cuenta cada sucursal vende su propio menú. La más cercana no decide dónde va el pedido: cada producto va a la sucursal que lo vende (búsquelo ahí). No le diga al cliente que un producto no existe porque la cercana no lo vende, ni le pregunte si «le parece» la sucursal cercana.",
+          ...(cobertura.length > 0
+            ? {
+                cobertura_por_sucursal: cobertura,
+                aviso_cobertura: "Use la fila de la sucursal que vende el producto: false = esa sucursal no reparte a esta colonia (dígalo y ofrezca recoger); true = sí reparte (cotice con colonia_entrega). No vuelva a llamar a buscar_sucursal_cercana para esta colonia.",
+              }
+            : {}),
+        });
+      }
+      if (perfilAgente !== "taqueria_pm" && match.estado !== "asignada" && match.estado !== "fuera_de_zona" && match.estado !== "sugerida" && coloniaDicha && pareceCalleNoColonia(String(input.colonia))) {
+        const conPista = { ...(result as Record<string, unknown>), parece_calle: true, mensaje: `«${String(input.colonia).trim()}» parece la calle o el número de casa, no la colonia. Si el cliente ya le dio su colonia y la ubicó, siga con esa y ponga la calle en customer_address; si no, pregúntele solo la colonia. No escale por esto.` };
+        return { result: conPista, raw: conPista, orderId: null, propertyId: null };
+      }
       return { result, raw: result, orderId: null, propertyId: null };
     }
     case "buscar_producto": {
@@ -2106,13 +2715,26 @@ async function dispatchTool(
       await assertBranchAllowed(repo, ctx, branchSlug);
       const branch = await buscarSucursalParaClientes(repo, organizationId, { slug: branchSlug });
       if (!branch) throw new OrderValidationError(`Sucursal '${branchSlug}' no encontrada`);
+      // Evals del grupo (14-dic): fuera de PM el resultado lleva la descripcion del menu («Estilos: Salamanca, Hawaiana o Mexicana»); sin ella el modelo decia que
+      // la hamburguesa estilo Mexicana no existe. PM conserva su resultado sin descripcion.
+      const conDescripcion = (await repo.findWhatsAppAgentConfig(organizationId, null).catch(() => null))?.perfil === "generico";
+      const descripcionDe = async (id: string): Promise<string | null> => (conDescripcion ? ((await repo.findProduct(organizationId, id).catch(() => null))?.description ?? null) : null);
       const buscarUna = async (consulta: string) => {
-      const productos = await searchProducts(repo, { propertyId: branch.propertyId, query: consulta });
+      const ultimoDelCliente = [...(ctx.conversacionReciente ?? [])].reverse().find((m) => m.role === "user")?.content;
+      const productosSinDescripcion = await searchProducts(repo, { propertyId: branch.propertyId, query: consulta, ...(ctx.cerebroV2 ? { cerebroV2: true } : {}), ...(ultimoDelCliente ? { ultimoMensajeDelCliente: ultimoDelCliente } : {}) });
+      const descripciones = new Map<string, string>();
+      for (const p of productosSinDescripcion.slice(0, 12)) {
+        const d = await descripcionDe(p.id);
+        if (d && d.trim() !== "") descripciones.set(p.id, d.trim().slice(0, 240));
+      }
+      const productos = productosSinDescripcion;
       // QA-PM-R5-voz-01 / reglas-05: el modelo buscaba "arrachera kilo", veia solo "Arrachera — 1 kg" y cotizaba el kilo cuando el cliente pidio tres cuartos ($350 de mas), o decia que
       // "no existe" 1.25 kg. Cada renglon por peso lleva las presentaciones REALES del mismo platillo y la regla para fracciones que no existen.
       const hayPeso = productos.some((p) => pesoDeProductoEnGramos(p.name) !== null);
       const catalogo = hayPeso ? await repo.listAvailableProductsForBranch(branch.propertyId) : [];
-      const baseDePeso = (nombre: string) => nombre.replace(/[—–-]\s*\d+(?:[.,]\d+)?\s*(?:kg|g|gr)\b.*$/i, "").trim().toLowerCase();
+      // «Arrachera — 1 kg» y tambien «Arrachera 1/2 kilo» / «Arrachera medio kilo» (menus que escriben la palabra kilo): la base es «arrachera».
+      const baseDePeso = (nombre: string) =>
+        nombre.replace(/[—–-]\s*\d+(?:[.,]\d+)?\s*(?:kg|g|gr)\b.*$/i, "").replace(/\s+(?:\d+(?:[.,/]\d+)?|medio)\s+kilos?\b.*$/i, "").trim().toLowerCase();
       const presentaciones = (nombre: string): string[] =>
         catalogo
           .filter((c) => pesoDeProductoEnGramos(c.name) !== null && baseDePeso(c.name) === baseDePeso(nombre))
@@ -2129,6 +2751,7 @@ async function dispatchTool(
           price: p.price,
           pack_size: p.packSize,
           requires_adult_confirmation: p.requiresAdultConfirmation,
+          ...(descripciones.has(p.id) ? { descripcion: descripciones.get(p.id) } : {}),
           ...unidadDeVentaWire(p),
           ...(p.ambiguo === true ? { ambiguo: true } : {}),
           ...(otras.length > 1
@@ -2141,14 +2764,60 @@ async function dispatchTool(
         };
       });
       };
+      // Evals del grupo de tres marcas (14-dic): fuera de PM cada sucursal puede ser OTRA MARCA con otro menu. La sucursal «mas cercana» no vende los tenders o el
+      // Philly Melt y el modelo respondia «no lo tenemos». Sin resultados en la sucursal pedida (y sin chat fijado a una sucursal), el resultado dice que marca lo vende.
+      const configBusqueda = ctx.lockedPropertyId ? null : await repo.findWhatsAppAgentConfig(organizationId, null);
+      const buscarEnOtras = configBusqueda && configBusqueda.perfil !== "taqueria_pm";
+      const enOtrasSucursales = async (consulta: string) => {
+        const otras = (await repo.listBranchesForOrganization(organizationId)).filter((b) => b.propertyId !== branch.propertyId);
+        const hallazgos: { branch_slug: string; branch_name: string; productos: { id: string; name: string; price: number }[] }[] = [];
+        for (const b of otras) {
+          const ps = await searchProducts(repo, { propertyId: b.propertyId, query: consulta });
+          if (ps.length > 0) hallazgos.push({ branch_slug: b.slug, branch_name: b.name, productos: ps.slice(0, 6).map((p) => ({ id: p.id, name: p.name, price: p.price })) });
+        }
+        return hallazgos;
+      };
+      // Agotado (evals del grupo, 14-dic): «un kilo de sirloin» con el kilo y el medio sin existencia devolvia solo el «Platillo de Sirloin» y el modelo no sabia que
+      // el kilo existe pero no hay hoy. Productos del menu que casan con la consulta literal y no estan a la venta en ninguna sucursal = sin existencia ahora.
+      const sinExistencia = async (consulta: string): Promise<string[]> => {
+        const tokens = tokenizeForProductSearch(consulta);
+        if (tokens.length === 0) return [];
+        const disponibles = new Set<string>();
+        for (const b of await repo.listBranchesForOrganization(organizationId)) for (const p of await repo.listAvailableProductsForBranch(b.propertyId)) disponibles.add(p.id);
+        return (await repo.listProducts(organizationId))
+          .filter((p) => !disponibles.has(p.id) && matchesProductSearch(tokens, { name: p.name, description: p.description, categoryName: p.categoryName, searchKeywords: p.searchKeywords }))
+          .slice(0, 6)
+          .map((p) => p.name);
+      };
+      const conOtraMarca = async (consulta: string, productos: unknown[]) => {
+        if (!buscarEnOtras || consulta.trim() === "") return null;
+        const agotados = await sinExistencia(consulta);
+        const avisoAgotado = agotados.length > 0 ? `Sin existencia ahora: ${agotados.map((n) => `«${n}»`).join(", ")}. Dígale al cliente que hoy no hay y ofrézcale una alternativa del menú; no lo cotice.` : null;
+        const hallazgos = productos.length > 0 ? [] : await enOtrasSucursales(consulta);
+        if (hallazgos.length === 0) return avisoAgotado ? { productos, sin_existencia: agotados, aviso: avisoAgotado } : null;
+        return {
+          productos: [],
+          en_otra_sucursal: hallazgos,
+          ...(agotados.length > 0 ? { sin_existencia: agotados } : {}),
+          aviso: `«${branch.name}» no lo vende, pero sí ${hallazgos.map((h) => `«${h.branch_name}»`).join(" y ")}. No le diga al cliente que no lo hay: cotícelo con el branch_slug de la sucursal que lo vende (a domicilio, con la colonia del cliente; si esa sucursal no llega a su zona, ofrézcale recoger).${avisoAgotado ? ` ${avisoAgotado}` : ""}`,
+        };
+      };
       const result = await buscarUna(String(input.query ?? ""));
       // PM-R20: consultas extra del mismo pedido en UNA llamada (ahorra una vuelta al modelo por producto). Sin ellas la forma del resultado no cambia. Solo lecturas, en orden.
       const extras = Array.isArray(input.consultas_adicionales)
         ? input.consultas_adicionales.filter((c): c is string => typeof c === "string" && c.trim() !== "").map((c) => c.slice(0, MAX_LARGO_CONSULTA_BUSCAR_PRODUCTO)).slice(0, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO)
         : [];
-      if (extras.length === 0) return { result, raw: result, orderId: null, propertyId: null };
-      const porConsulta = [{ query: String(input.query ?? ""), productos: result }];
+      if (extras.length === 0) {
+        const otraMarca = await conOtraMarca(String(input.query ?? ""), result);
+        if (otraMarca) return { result: otraMarca, raw: otraMarca, orderId: null, propertyId: null };
+        return { result, raw: result, orderId: null, propertyId: null };
+      }
+      const porConsulta: { query: string; productos: unknown[]; en_otra_sucursal?: unknown; aviso?: string }[] = [{ query: String(input.query ?? ""), productos: result }];
       for (const consulta of extras) porConsulta.push({ query: consulta, productos: await buscarUna(consulta) });
+      for (const grupo of porConsulta) {
+        const otraMarca = await conOtraMarca(grupo.query, grupo.productos);
+        if (otraMarca) Object.assign(grupo, otraMarca);
+      }
       const agrupado = { resultados: porConsulta };
       return { result: agrupado, raw: agrupado, orderId: null, propertyId: null };
     }
@@ -2158,6 +2827,7 @@ async function dispatchTool(
       const branchSlug = String(input.branch_slug ?? "");
       await assertBranchAllowed(repo, ctx, branchSlug);
       await assertRecogerEnSucursalDeEntrada(repo, ctx, branchSlug, input.canal);
+      await assertProductosDelDia(repo, ctx, branchSlug, input.items, textoOpcional(input.programado_para));
       const quote = await quoteOrder(repo, {
         organizationId,
         branchSlug,
@@ -2167,7 +2837,7 @@ async function dispatchTool(
         colonia: typeof input.colonia_entrega === "string" ? input.colonia_entrega : undefined,
         source: ctx.channel === "voz" ? "voice" : "whatsapp",
         ...(ctx.sharedLocation && ctx.channel === "whatsapp" ? { ubicacion: { lat: ctx.sharedLocation.lat, lng: ctx.sharedLocation.lng } } : {}),
-        paymentMethod: input.payment_method === "efectivo" || input.payment_method === "tarjeta" ? input.payment_method : undefined,
+        paymentMethod: formaPagoDeEntrada(input.payment_method),
         doubleSalsas: toDoubleSalsas(input.doble_salsas),
         programadoPara: toProgramadoPara(input.programado_para),
         promoCode: await compensacionPendiente(repo, ctx),
@@ -2186,9 +2856,11 @@ async function dispatchTool(
       const sinPromocion = !quote.promocionAplicada && (quote.promocionesSugeridas?.length ?? 0) === 0;
       // QA-PM-R4-reglas-02 (P0): con MEDIA orden de nachos el modelo de voz prometia "las 2 aguas de cortesia" y cotizaba 4 horchatas (+$120). La explicacion va como frase LITERAL de la herramienta.
       const mediaOrdenConBebida = sinPromocion && quote.lines.some((l) => /nachos/i.test(l.name) && /\(1\/2 orden\)/.test(l.name)) && quote.lines.some((l) => ES_BEBIDA_POR_NOMBRE.test(l.name));
+      const tiempoDeOtra = await tiempoDeSucursalCotizada(repo, ctx, organizationId, branchSlug);
       return {
         result: {
           quote: quoteToWire(quote),
+          ...(tiempoDeOtra ?? {}),
           ...(sinPromocion ? { sin_cortesias: SIN_CORTESIAS_AVISO } : {}),
           ...(mediaOrdenConBebida ? { mensaje_media_orden_nachos: MENSAJE_MEDIA_ORDEN_NACHOS } : {}),
           ...(dobleGuacamole ? { aviso_guacamole: AVISO_DOBLE_GUACAMOLERA } : {}),
@@ -2211,14 +2883,16 @@ async function dispatchTool(
       if (mappedBase.basicComplements) {
         const config = await repo.findWhatsAppAgentConfig(ctx.organizationId, ctx.entryPropertyId ?? ctx.lockedPropertyId ?? null);
         esPerfilPm = config?.perfil === "taqueria_pm";
-        if (!esPerfilPm) mapped = { ...mappedBase, basicComplements: undefined };
+        // Perfil generico CON fila propia: sin tacos en el pedido no se imprimen las 9 salsas de taqueria (evals del grupo, 14-dic). Sin config, igual que antes.
+        if (!esPerfilPm) mapped = { ...mappedBase, basicComplements: undefined, ...(config ? { sinComplementosDeTaqueria: true } : {}) };
       }
       // QA R2 features-07: el codigo de compensacion emitido a ESTE telefono se aplica solo (el modelo no lo dicta; ver `compensacionPendiente`).
       if (!mapped.promoCode) {
         const compensacion = await compensacionPendiente(repo, ctx);
         if (compensacion) mapped = { ...mapped, promoCode: compensacion };
       }
-      const createInput = mapped;
+      let createInput = mapped;
+      await assertProductosDelDia(repo, ctx, input.branch_slug, input.items, textoOpcional(input.programado_para));
       // La sucursal puede venir por slug o por nombre (contrato historico del checkout de voz).
       if (createInput.branchSlug || createInput.branchName) {
         await assertBranchAllowed(repo, ctx, createInput.branchSlug ?? "", createInput.branchName);
@@ -2236,17 +2910,41 @@ async function dispatchTool(
         throw new OrderValidationError(PIN_ANTES_DE_CREAR_MENSAJE);
       }
       if (ctx.modo === "preview") return simulatePreviewOrder(repo, ctx, createInput, expectedPrices, expectedTotal);
+      // Cerebro v2 (suelto R25-R28, whatsapp-agent-core.ts ~7961-7985 y ~8156): alergia avisada y sin confirmar -> no se toma el pedido (rechazo con el
+      // telefono de la sucursal y aviso URGENTE); pasada la ventana o resuelto el aviso, el pedido lleva «ALERGIA declarada: …» (y la preferencia) en las notas.
+      if (ctx.cerebroV2 && ctx.channel === "whatsapp" && ctx.phone && ctx.conversacionReciente) {
+        const notas = await guardaAlergiaV2(repo, ctx, createInput);
+        if (notas !== createInput.notes) createInput = { ...createInput, notes: notas };
+      }
+      // Cerebro v2 (bloque 4, suelto ~8022-8075): con un pedido creado en la sesion (90 min), otro crear_pedido es una modificacion (va a la sucursal) salvo el
+      // si al pedido aparte con su cotizacion posterior. Sin clasificador «¿aparte?» (intencionAparte null: el modo degradado del suelto, R24).
+      if (ctx.cerebroV2 && ctx.channel === "whatsapp" && ctx.hiloV2) {
+        const motivo = await motivoOtroPedidoV2(repo, ctx.organizationId, ctx.hiloV2, input, ctx.clasificarAparte);
+        if (motivo) {
+          const c = claseDelRechazoOtroPedido(motivo);
+          throw new RechazoConClaseError(motivo, c.clase === "cotizar" || c.clase === "aparte" ? c.clase : "existente", c.pregunta ? { pregunta: c.pregunta } : {});
+        }
+      }
+      if (ctx.cerebroV2 && ctx.channel === "whatsapp" && createInput.canal === "recoger" && !createInput.programadoPara && createInput.horaRecogida) {
+        const hora = await revalidarRecogerAlCrear(repo, ctx, createInput.horaRecogida);
+        if (hora !== createInput.horaRecogida) createInput = { ...createInput, horaRecogida: hora };
+      }
       const retenido = await retenerPedidoDeReincidente(repo, ctx, createInput);
       if (retenido) return retenido;
       let order: Order;
       // Pedido grande con autopiloto disponible: se crea y se deja `por_aprobar` (ver `retener` abajo); si no, se lanza el aviso de siempre.
       const grandeAprobable: { error: PedidoGrandeRetenidoError | null } = { error: null };
+      const avisoGrande: { motivo: MotivoPedidoGrande | null; total: number } = { motivo: null, total: 0 };
       const idsEnMemoria = new Set<string>();
       // El ultimo pedido de la sesion puede NO estar en la memoria (la memoria excluye `programado`) y aun asi `create_order_idempotent` lo deduplica ("otro igual"
       // en < 5 min): se marca como ya aceptado para que `retener` no lo pase de `programado` a `por_aprobar`.
       if (sesionPrevia?.ultimoPedidoId) idsEnMemoria.add(sesionPrevia.ultimoPedidoId);
       try {
         order = await createOrder(repo, createInput, {
+          // Cerebro v2 (turno asincrono): un turno re-ejecutado para el MISMO mensaje de Meta no duplica el pedido aunque cambien las notas. Si la sesion ya creo
+          // un pedido no se usa: la deduplicacion por contenido de create_order_idempotent (5 min) es la que reconoce «otro igual» de un mensaje posterior
+          // (QA-PM-R2-reglas-15) y con llave esa rama no corre.
+          ...(ctx.cerebroV2 && ctx.channel === "whatsapp" && ctx.sourceEventId && !sesionPrevia?.ultimoPedidoId ? { idempotenciaDeMensaje: ctx.sourceEventId } : {}),
           beforePersist: async (prepared) => {
             // El precio lo fija SIEMPRE el catalogo vigente, pero el cliente solo acepto los precios que vio: si
             // cambiaron entre confirmar y crear, se pide re-cotizar en vez de cobrar un total distinto.
@@ -2255,7 +2953,7 @@ async function dispatchTool(
             }
             assertTotalNoSubio(prepared, expectedTotal);
             // Pedido grande (decision de PM, 2-oct): lo hace cumplir el SERVIDOR aunque el modelo olvide escalar.
-            const grande = await evaluarPedidoGrandeDelPedido(repo, prepared, idsEnMemoria, sesionPrevia);
+            const grande = await evaluarPedidoGrandeDelPedido(repo, prepared, idsEnMemoria, sesionPrevia, avisoGrande);
             if (!grande) return;
             if (ctx.pedidoGrande && (await ctx.pedidoGrande.disponible(prepared.payload.organizationId, prepared.branch.propertyId))) grandeAprobable.error = grande;
             else throw grande;
@@ -2304,6 +3002,10 @@ async function dispatchTool(
         };
         return { result, raw: order, orderId: order.id, propertyId: order.propertyId, pedidoRetenido: true };
       }
+      // Decision de Omar (9-nov): el pedido grande entra normal a cocina y la sucursal recibe un aviso in-app (uno por pedido; no en un reintento que devuelve el mismo).
+      if (avisoGrande.motivo && !idsEnMemoria.has(order.id) && repo.notificarPedidoGrande) {
+        await repo.notificarPedidoGrande({ organizationId: order.organizationId, propertyId: order.propertyId, orderId: order.id, orderNumber: order.orderNumber ?? null, total: avisoGrande.total, motivo: avisoGrande.motivo });
+      }
       return { result: { order: orderToWire(order) }, raw: order, orderId: order.id, propertyId: order.propertyId };
     }
     case "enviar_menu":
@@ -2324,6 +3026,11 @@ async function dispatchTool(
       if (!ctx.phone) throw new OrderValidationError("No se conoce el teléfono de esta conversación; no se puede dejar aviso.");
       const esEscalada = def.name === "escalar_a_humano";
       if (esEscalada && input.motivo === "pedido_grande" && !(await servidorConfirmaPedidoGrande(repo, ctx))) throw new OrderValidationError(INSTRUCCION_PEDIDO_GRANDE_SOLO_SERVIDOR);
+      if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeZonaInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_ZONA_SIN_ESCALAR);
+      if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeDireccionInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_DIRECCION_SIN_ESCALAR);
+      if (esEscalada && !ctx.avisoDelServidor && (await escaladaParaEsperarAlCliente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_NO_ESCALAR_PARA_ESPERAR);
+      const sinEscalar = esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente ? await escaladaPorRegateoOTiempoSinPedido(repo, ctx, input) : null;
+      if (sinEscalar) throw new OrderValidationError(sinEscalar);
       if (!esEscalada && input.reason === "cliente_llego") return avisarLlegadaDelCliente(repo, ctx, input);
       if (!esEscalada && input.reason === "pedido_telefonico") return pasarNotaDePedidoTelefonico(repo, ctx, input);
       const reason = esEscalada ? `escalada:${normalizarMotivoEscalacion(input.motivo)}` : typeof input.reason === "string" ? input.reason : undefined;
@@ -2334,15 +3041,20 @@ async function dispatchTool(
       // T7-038: si ya hay una cotizacion vigente el aviso no puede decir «no se ha cotizado».
       const totalCotizado = esEscalada && ctx.flow && detalleDelModelo ? (await repo.readOrderFlow(ctx.organizationId, ctx.flow.key).catch(() => null))?.context?.quotedTotal : undefined;
       const detalleModelo = corregirAvisoCotizado(detalleDelModelo, totalCotizado);
-      await registerCallbackRequest(repo, {
+      const mensajeAviso = ctx.avisoUrgente ? conMarcaUrgente(componerMensajeAviso(bloquePedido, detalleModelo, motivoEscalada ?? "")) : componerMensajeAviso(bloquePedido, detalleModelo, motivoEscalada ?? "");
+      // Cerebro v2 (suelto B7): dedupe por CATEGORIA contra los avisos abiertos del telefono (30 min, misma sucursal). «cubierto» = no se registra nada;
+      // «anexar» = se registra con la razon del aviso abierto para que callback_registrar_agente (047) le agregue la nota en vez de crear otro.
+      const plan = esEscalada && ctx.cerebroV2 && ctx.channel === "whatsapp" ? await planDeAvisoV2(repo, ctx, reason ?? "", mensajeAviso ?? "") : null;
+      if (plan?.accion !== "cubierto") await registerCallbackRequest(repo, {
         organizationId,
         propertyId: ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null,
         customerName: textoOpcional(input.customer_name)?.trim() || "Cliente", // "" (el modelo no sabe el nombre) -> "Cliente": antes lanzaba y el cliente leia "Error interno"
         customerPhone: ctx.phone,
-        reason,
+        reason: plan?.accion === "anexar" ? plan.razonAbierta : reason,
         sourceEventId: ctx.sourceEventId ? `${ctx.sourceEventId}:${reason ?? ""}`.slice(0, 255) : null,
-        message: componerMensajeAviso(bloquePedido, detalleModelo, motivoEscalada ?? ""),
+        message: plan?.accion === "anexar" && plan.razonAbierta !== reason ? `[${reason ?? ""}] ${mensajeAviso}` : mensajeAviso,
         source: ctx.channel === "voz" ? "voice" : "whatsapp",
+        ...(ctx.avisoUrgente ? { urgente: true } : {}),
       });
       // QA-PM-R5-voz-05: por voz el agente escalaba y colgaba SIN decirle nada al cliente. El resultado trae la frase que debe decir (en WhatsApp el agente ya la escribe en el mismo turno).
       // Cancelar NO es agregar: la frase de agregados («alcanza a salir») no aplica. Cancelacion = el `resumen` del modelo habla de cancelar/anular (la herramienta no tiene otro campo).
@@ -2383,7 +3095,7 @@ export const MENSAJE_AGREGADO_RETIRADO = "Listo, no se agrega nada a su pedido. 
  */
 async function solicitarAgregadoPedido(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>, escalarComoSiempre: (resumen: string) => Promise<AgentToolOutcome>): Promise<AgentToolOutcome> {
   const hecho = (result: Record<string, unknown>, simulated = false): AgentToolOutcome => ({ result, raw: result, orderId: null, propertyId: null, ...(simulated ? { simulated: true } : {}) });
-  const instruccionDecir = `Dígale al cliente EXACTAMENTE el mensaje_al_cliente. La sucursal acepta o rechaza el agregado y le confirma: NO diga que ya quedó agregado, NO dé minutos ni horas y no cree otro pedido.`;
+  const instruccionDecir = INSTRUCCION_DECIR_AGREGADO;
   if (ctx.modo === "preview") return hecho({ ok: true, simulado: true, estado: "pendiente_de_validar", mensaje_al_cliente: MENSAJE_CAMBIO_PEDIDO_ENVIADO, instruccion: instruccionDecir }, true);
   if (!ctx.phone) throw new OrderValidationError("No se conoce el teléfono de esta conversación; no se puede agregar a un pedido.");
   if (ctx.phoneDeclared) throw new OrderValidationError("No hay un pedido de este teléfono que agregar en esta llamada: pase con una persona (escalar_a_humano).");
@@ -2478,12 +3190,17 @@ async function enviarMenuPdf(repo: RestaurantesRepository, ctx: AgentToolContext
   return hecho({ ok: true, enviado: "pdf", branch_slug: branch.slug, archivo: menu.archivo, instruccion: `Ya se le manda el menú en PDF de ${menu.etiqueta}. Dígaselo en una frase (llegará como documento) y pregunte qué se le antoja; no pegue el menú.` });
 }
 
+/** Cerebro v2: qué hacer con `pedido_reciente_registrado` de buscar_cliente. */
+export const INSTRUCCION_PEDIDO_RECIENTE_REGISTRADO =
+  "pedido_reciente_registrado son los datos tal como quedaron guardados en el pedido de este cliente. Si pregunta por el total, el desglose, la forma de pago, los productos o si quedó su dirección o referencia, contéstele con estos datos (el total es lo que se le cobra); no escale ni avise a la sucursal por eso. Solo si pide CAMBIAR algo que aquí aparece distinto es un cambio de pedido.";
+
 /** Resultado de buscar_cliente sin `pedidoReciente`: no hay dato del estado en cocina. */
 export const AVISO_SIN_ESTADO_DE_PEDIDO = "Este resultado NO trae el estado del pedido en cocina ni si ya salió. Si el cliente pregunta si ya está en cocina o si se está preparando, diga solo que el pedido figura registrado (con su total y hora, si los tiene) y que la sucursal le confirma el estado; NUNCA «ya se está preparando» ni «ya salió».";
 
 /** Lo que el agente de VOZ le dice al cliente tras escalar a una persona (SOLO la frase literal: `mensaje_al_cliente` se lee tal cual). */
 export const MENSAJE_ESCALACION_VOZ = "Ya avisé al gerente de la sucursal; le responden en cuanto puedan.";
 /** Decision del dueño (chats de voz y WhatsApp): agregados a un pedido ya enviado, SIN minutos. Misma frase en los dos canales. */
+export const INSTRUCCION_DECIR_AGREGADO = `Dígale al cliente EXACTAMENTE el mensaje_al_cliente. La sucursal acepta o rechaza el agregado y le confirma: NO diga que ya quedó agregado, NO dé minutos ni horas y no cree otro pedido.`;
 export const MENSAJE_CAMBIO_PEDIDO_ENVIADO = "Lo paso ahorita a la sucursal; ellos le confirman si alcanza a salir con su pedido, y si ya salió se lo pueden enviar aparte. Le confirmo en un momento.";
 /** Tras escalar un cambio (agregar, cancelar...) a un pedido ya enviado a cocina: el aviso ya salio; la hora la confirma el restaurante. */
 export const INSTRUCCION_CAMBIO_HORA_SUCURSAL = `Ya se avisó a la sucursal con el detalle. Dígale al cliente: «${MENSAJE_CAMBIO_PEDIDO_ENVIADO}» La hora y si alcanza a salir con su pedido los confirma la sucursal: NO dé minutos, horas ni «aproximadamente» y no prometa que ya quedó agregado.`;
@@ -2629,6 +3346,8 @@ async function evaluarPedidoGrandeDelPedido(
   prepared: PreparedOrder,
   idsEnMemoria?: Set<string>,
   sesionPrevia?: { readonly total: number; readonly pesoKg: number; readonly pedidos: number },
+  /** Decision de Omar (9-nov): si el pedido NO queda en espera pero amerita el aviso informativo, aqui se deja el motivo y el total (lo notifica quien crea). */
+  aviso?: { motivo: MotivoPedidoGrande | null; total: number },
 ): Promise<PedidoGrandeRetenidoError | null> {
   const config = await repo.findWhatsAppAgentConfig(prepared.payload.organizationId, prepared.branch.propertyId);
   if (!config || config.perfil !== "taqueria_pm" || (config.escalationReasonsOff ?? []).includes("pedido_grande")) return null;
@@ -2647,14 +3366,20 @@ async function evaluarPedidoGrandeDelPedido(
   const pedidosPrevios = cliente?.orderCount ?? 0;
   const total = Math.round((prepared.total + previos.total) * 100) / 100;
   const pesoAcumulado = pesoKg + previos.pesoKg;
+  const pagaEfectivo = prepared.payload.paymentMethod === "efectivo";
+  const sinHistorial = memoria ? pedidosPrevios <= previos.cuantos : !cliente || cliente.orderCount - (sesionPrevia?.pedidos ?? 0) <= 0;
+  if (aviso) {
+    aviso.motivo = motivoAvisoPedidoGrande({ total, pesoKg: pesoAcumulado, pagaEfectivo, sinHistorial });
+    aviso.total = total;
+  }
   const motivo = evaluarPedidoGrande({
     total,
     pesoKg: pesoAcumulado,
-    pagaEfectivo: prepared.payload.paymentMethod === "efectivo",
+    pagaEfectivo,
     // Con la memoria: "sin historial" = todo lo que el numero ha pedido cae dentro de la ventana (no hay pedidos anteriores a ella). Los pedidos creados
     // en ESTA sesion tampoco son historial (R90: un pedido de $126 de hace segundos no apaga la regla de $2,500 en efectivo).
     // Limitacion conocida: `orderCount` puede incluir cancelados que `previos.cuantos` no cuenta.
-    sinHistorial: memoria ? pedidosPrevios <= previos.cuantos : !cliente || cliente.orderCount - (sesionPrevia?.pedidos ?? 0) <= 0,
+    sinHistorial,
   });
   if (!motivo) return null;
   const resumen = resumenPedidoGrande({
@@ -2712,6 +3437,193 @@ async function retenerPedidoGrande(repo: RestaurantesRepository, ctx: AgentToolC
 }
 
 /**
+ * Cerebro v2: la razon del monorrepo (`escalada:<motivo>`) con el vocabulario del suelto para avisoAbiertoQueCubre/planDeAviso: alergia/salud y
+ * transferencia son `alto_riesgo:*`; una cancelacion (el resumen habla de cancelar) es `alto_riesgo:cancelacion` y el resto de cancelacion_modificacion es
+ * `modificacion_pedido` (post-venta, como la queja). Pura.
+ */
+export function razonDelSueltoParaDedupe(reason: string | null | undefined, mensaje: string | null | undefined): string {
+  const r = String(reason ?? "");
+  if (r === "escalada:alergia_salud") return /alerg/i.test(String(mensaje ?? "").normalize("NFD")) ? "alto_riesgo:alergia" : "alto_riesgo:salud";
+  if (r === "escalada:transferencia") return "alto_riesgo:transferencia_realizada";
+  if (r === "escalada:cancelacion_modificacion") return ES_CANCELACION.test(String(mensaje ?? "")) ? "alto_riesgo:cancelacion" : "modificacion_pedido";
+  return r;
+}
+
+/** Texto fijo con el que empieza el aviso que deja el servidor cuando el modelo dice «ya avisé» sin escalar (llm-turn-handler). */
+export const MARCA_AVISO_DEL_SERVIDOR = "El asistente le dijo al cliente que avisaria al equipo";
+
+type PlanAvisoV2 = { readonly accion: "registrar" } | { readonly accion: "cubierto" } | { readonly accion: "anexar"; readonly razonAbierta: string };
+
+/** planDeAviso del suelto sobre los avisos del telefono (migracion 193). Sin la lectura (base sin migrar): «registrar», como siempre. Un aviso URGENTE no se
+ * anexa a uno abierto que no lo era (perderia la notificacion critica): se registra. */
+async function planDeAvisoV2(repo: RestaurantesRepository, ctx: AgentToolContext, reason: string, mensaje: string): Promise<PlanAvisoV2> {
+  if (!repo.listarAvisosDelTelefono || !ctx.phone || !reason) return { accion: "registrar" };
+  const filas = await repo.listarAvisosDelTelefono(ctx.organizationId, ctx.phone, 1);
+  if (!filas) return { accion: "registrar" };
+  const original = new Map(filas.map((f) => [f.id, f.reason ?? ""]));
+  // La ventana de 30 minutos se mide con el reloj que fechó los avisos (el de la base, que viaja en la lectura), no con el del proceso: si no coinciden, un aviso
+  // de hace dos minutos parecía viejo (y se abría otro por el mismo asunto) o uno viejo parecía recién creado. Sin el dato (doble de prueba), el reloj del proceso.
+  const ahoraDeLosAvisos = Date.parse(String(filas[0]?.ahora_bd ?? ""));
+  const ahoraMs = Number.isFinite(ahoraDeLosAvisos) ? ahoraDeLosAvisos : Date.now();
+  const plan = planDeAviso(
+    filas.map((f) => ({ id: f.id, reason: razonDelSueltoParaDedupe(f.reason, f.message), message: f.message, branch_id: f.property_id, created_at: f.created_at, resolved: f.resolved })),
+    razonDelSueltoParaDedupe(reason, mensaje),
+    ahoraMs,
+    // Un aviso genérico («otro»: el del servidor cuando el modelo dice «ya avisé», o el del modelo sin motivo propio) no abre otra fila si el cliente ya tiene un aviso
+    // abierto: se le anexa. Los de alta prioridad (alergia, cobro, cancelación…) conservan sus reglas por categoría.
+    { branchId: ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null, message: mensaje, ...(reason === "escalada:otro" ? { cualquierAbierto: true } : {}) },
+  );
+  if (plan.accion === "registrar") {
+    // Al revés del «otro» que se anexa: si lo único abierto es el aviso «otro» que dejó el SERVIDOR un turno antes («el asistente dijo que avisaría») y ahora el modelo
+    // escala el mismo asunto con su motivo, es el mismo aviso: se le anexa. Un alto riesgo (alergia, cobro, cancelación, pago) o un aviso urgente siempre abre el suyo.
+    const nueva = razonDelSueltoParaDedupe(reason, mensaje);
+    if (ctx.avisoUrgente || nueva.startsWith("alto_riesgo:") || categoriaDeRazon(normAviso(nueva)) !== null) return plan;
+    const branchId = ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null;
+    const delServidor = filas.find((f) => !f.resolved && (f.property_id ?? null) === branchId && f.reason === "escalada:otro" && String(f.message ?? "").includes(MARCA_AVISO_DEL_SERVIDOR) && ahoraMs - Date.parse(String(f.created_at ?? "")) <= VENTANA_AVISO_DUPLICADO_MIN * 60_000);
+    return delServidor ? { accion: "anexar", razonAbierta: "escalada:otro" } : plan;
+  }
+  if (ctx.avisoUrgente && !avisoCreadoUrgente(plan.fila.message)) return { accion: "registrar" };
+  if (plan.accion === "cubierto") return { accion: "cubierto" };
+  return { accion: "anexar", razonAbierta: original.get(String(plan.fila.id)) ?? reason };
+}
+
+/**
+ * Cerebro v2: municipios y localidades conocidos FUERA de la cobertura de PM, con su coordenada aproximada (la del suelto: merida_colonias / COLONIAS_APROX
+ * del banco de medicion). No son colonias de known_zone, asi que sin esta lista salian `no_reconocida`. Sin acentos, minusculas.
+ */
+const MUNICIPIOS_FUERA_DE_COBERTURA_PM: ReadonlyArray<{ readonly nombres: readonly string[]; readonly lat: number; readonly lng: number }> = [
+  { nombres: ["kanasin"], lat: 20.934, lng: -89.558 },
+  { nombres: ["uman"], lat: 20.885, lng: -89.748 },
+  { nombres: ["progreso", "puerto progreso"], lat: 21.282, lng: -89.664 },
+  { nombres: ["chicxulub puerto", "chicxulub"], lat: 21.296, lng: -89.602 },
+];
+
+/** El municipio conocido fuera de cobertura que nombra la colonia dicha («Kanasín», «en Umán», «Kanasin centro»), o null. Pura. */
+export function municipioFueraDeCoberturaPm(colonia: string): { readonly lat: number; readonly lng: number } | null {
+  const plano = colonia.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim();
+  if (!plano) return null;
+  return MUNICIPIOS_FUERA_DE_COBERTURA_PM.find((m) => m.nombres.some((n) => new RegExp(`(?:^| )${n}(?: |$)`).test(plano))) ?? null;
+}
+
+/** Quita los puntos del final sin una expresion regular: «[.]+$» retrocede en cuadratico con muchos puntos seguidos (alerta de CodeQL). */
+function sinPuntosFinales(t: string): string {
+  let fin = t.length;
+  while (fin > 0 && t[fin - 1] === ".") fin--;
+  return t.slice(0, fin);
+}
+/**
+ * Cerebro v2 (C4): las colonias candidatas dentro de una DIRECCION completa que el modelo mando como colonia: por cada trozo separado por coma / punto y coma /
+ * salto, lo que va despues del ultimo numero o del ultimo «en / col. / colonia / fracc.» («calle 9 #120 x 2 y 4 cordemex» -> «cordemex»; «es en cordemex» ->
+ * «cordemex»), y el trozo entero si no tiene numeros («Itzimná»). Sin el texto original completo; a lo mas 4. [] si el texto es un solo trozo sin nada que quitar. Pura.
+ */
+export function candidatosDeColonia(texto: string): string[] {
+  // El punto y seguido también separa («Cordemex. Es casa blanca…»); el de una abreviatura («col. Cordemex») deja «col» y «Cordemex», que es justo la colonia.
+  const trozos = String(texto ?? "").split(/[,;\n]+|\.\s+/).map((t) => sinPuntosFinales(t.trim())).filter(Boolean);
+  const salida: string[] = [];
+  const candidata = (palabras: readonly string[]): void => {
+    let corte = -1;
+    palabras.forEach((p, i) => {
+      if (/\d/.test(p) || /^(?:en|col\.?|colonia|fracc\.?|fraccionamiento)$/i.test(p)) corte = i;
+    });
+    const resto = palabras.slice(corte + 1).join(" ").replace(/^(?:x|y|e|entre)\s+/i, "").trim();
+    if (resto && /[\p{L}]{3,}/u.test(resto) && resto !== String(texto).trim() && !salida.includes(resto)) salida.push(resto);
+  };
+  for (const trozo of trozos) {
+    const palabras = trozo.split(/\s+/);
+    candidata(palabras);
+    // Direccion SIN comas («… colonia X casa verde con reja negra», «… colonia X casa 12»): la referencia de la casa va pegada a la colonia.
+    // Se prueba tambien con el trozo cortado en la primera palabra que describe la casa.
+    const referencia = palabras.findIndex((p, i) => i > 0 && REFERENCIA_DE_CASA.test(p));
+    if (referencia > 0) candidata(palabras.slice(0, referencia));
+  }
+  return salida.slice(0, 4);
+}
+/** Palabra que empieza la descripcion de la casa dentro de una direccion (despues de la colonia). */
+const REFERENCIA_DE_CASA = /^(?:casa|depto\.?|departamento|edificio|edif\.?|local|port[oó]n|reja|fachada|frente|junto|cerca|atr[aá]s|referencias?)$/i;
+
+/** motivoOtroPedidoEnSesion del suelto con los cancelados/entregados que sabe la base (findOrderById de los pedidos de la sesion; un fallo de lectura = no se sabe). */
+async function motivoOtroPedidoV2(
+  repo: RestaurantesRepository,
+  organizationId: string,
+  hilo: readonly MensajeHilo[],
+  input: Record<string, unknown>,
+  clasificarAparte?: (entrada: EntradaIntencionPedidoAparte) => Promise<IntencionPedidoAparte | null>,
+): Promise<string | null> {
+  const ids = idsPedidosCreadosEnSesion(hilo);
+  if (ids.length === 0) return null;
+  // Suelto ~8022-8045: primero sin intencion; si rechaza (no por cotizar) y hay respuesta a «¿Quiere hacer un pedido aparte?», el clasificador lee lo que
+  // dijo el cliente y la guarda se recalcula con esa intencion (sin clasificador, falla o «indefinido»: null, conservador).
+  let intencionAparte: IntencionPedidoAparte | null | undefined;
+  const primero = motivoOtroPedidoEnSesion(hilo, input, { ahoraMs: Date.now() });
+  if (primero && primero !== RECHAZO_COTIZA_OTRO_PEDIDO && primero !== RECHAZO_COTIZA_PEDIDO_APARTE) {
+    const entrada = entradaClasificadorPedidoAparte(hilo);
+    if (entrada) intencionAparte = clasificarAparte ? await clasificarAparte(entrada).catch(() => null) : null;
+  }
+  if (primero === null) return null;
+  const cancelados = new Set<string>();
+  const entregados = new Set<string>();
+  for (const id of ids) {
+    const o = await repo.findOrderById(organizationId, id).catch(() => null);
+    if (o?.status === "cancelado" || o?.status === "no_recogido") cancelados.add(id);
+    if (o?.status === "entregado" || o?.status === "completado") entregados.add(id);
+  }
+  return motivoOtroPedidoEnSesion(hilo, input, { ahoraMs: Date.now(), intencionAparte, cancelados, entregados });
+}
+
+/** Razones de callback que son aviso de alergia (monorrepo: escalar_a_humano con motivo alergia_salud; suelto: alto_riesgo:alergia). */
+const RAZONES_AVISO_ALERGIA = new Set(["escalada:alergia_salud", "alto_riesgo:alergia"]);
+
+/**
+ * Cerebro v2: estadoAlergiaSinConfirmar del suelto con lo que hay en el monorrepo: la evidencia del hilo (evidenciaAlergiaEnSesion) y el aviso de alergia
+ * MAS RECIENTE del telefono (`filas` de listarAvisosDelTelefono; null = consulta no disponible, como la base caida del suelto). Pura.
+ */
+export function estadoAlergiaParaCrear(hilo: readonly MensajeSalud[], filas: readonly AvisoDelTelefono[] | null, ahoraMs: number): EstadoAlergia {
+  const fila = filas === null ? null : (filas.find((f) => RAZONES_AVISO_ALERGIA.has(String(f.reason ?? ""))) ?? null);
+  return decidirBloqueoAlergia(evidenciaAlergiaEnSesion(hilo), filas === null ? { ok: false, fila: null } : { ok: true, fila: fila ? { ...fila } : null }, ahoraMs);
+}
+
+/** La guarda de alergia de crear_pedido (cerebro v2). Lanza el rechazo si el pedido espera la confirmacion; si no, devuelve las notas con alergia/preferencia. */
+async function guardaAlergiaV2(repo: RestaurantesRepository, ctx: AgentToolContext, createInput: ReturnType<typeof mapCreateOrderToolInput>): Promise<string | undefined> {
+  const hilo = ctx.conversacionReciente ?? [];
+  const filas = repo.listarAvisosDelTelefono ? await repo.listarAvisosDelTelefono(ctx.organizationId, ctx.phone!, 48) : null;
+  const estado = estadoAlergiaParaCrear(hilo, filas, Date.now());
+  if (estado.bloquear) {
+    // Declaracion sin aviso registrado (el registro fallo o llego con el agente apagado): se registra YA, URGENTE (dueño: toda alergia escala urgente).
+    if (estado.sinAviso) {
+      const textos = evidenciaAlergiaEnSesion(hilo).pendiente?.textos ?? [];
+      await registerCallbackRequest(repo, {
+        organizationId: ctx.organizationId,
+        propertyId: ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null,
+        customerName: textoOpcional(createInput.customerName)?.trim() || "Cliente",
+        customerPhone: ctx.phone!,
+        reason: "escalada:alergia_salud",
+        sourceEventId: ctx.sourceEventId ? `${ctx.sourceEventId}:alergia-bloqueo`.slice(0, 255) : null,
+        message: conMarcaUrgente(`El cliente quiere hacer un pedido y declaró una alergia que nadie ha confirmado: ${textos.join(" / ") || "ver la conversación"}`),
+        source: "whatsapp",
+        urgente: true,
+      });
+    }
+    const branch = createInput.branchSlug ? await repo.findBranch(ctx.organizationId, { slug: createInput.branchSlug }).catch(() => null) : null;
+    const sucursal = branch ? { name: branch.name, phone: branch.phone } : null;
+    throw new RechazoConClaseError(rechazoAlergiaSinConfirmar(sucursal), "alergia", { sucursal });
+  }
+  return notasConAlergia(notaAlergiaDelPedido(hilo), notasConPreferencia(notaPreferenciaDelPedido(hilo), createInput.notes));
+}
+
+/** Cerebro v2: la marca URGENTE del suelto (MARCA_AVISO_URGENTE) va al INICIO del aviso, aunque el servidor anteponga el bloque del pedido. Pura. */
+function conMarcaUrgente(mensaje: string | undefined): string {
+  const sin = String(mensaje ?? "").split(MARCA_AVISO_URGENTE).join("").replace(/^\s+/, "");
+  return sin ? `${MARCA_AVISO_URGENTE}\n${sin}` : MARCA_AVISO_URGENTE;
+}
+
+/** Error del sistema al crear el pedido (ronda 95, R12): ademas del aviso generico, le dice al modelo que NO hay pedido, que reintente una vez y que despues escale; en las corridas
+ * reales el modelo solo decia «la sucursal le confirmara» sin reintentar ni avisar. Empieza con el texto generico para quien lo compare por prefijo. */
+export const ERROR_INTERNO_CREAR_PEDIDO =
+  "Error interno al ejecutar la herramienta: NO se creó el pedido. Reintente crear_pedido UNA sola vez con los mismos datos. Si vuelve a fallar, llame escalar_a_humano con motivo falla_sistema y dígale al cliente que un compañero de la sucursal registra su pedido y le confirma; nunca diga que ya quedó registrado.";
+/** Resumen del aviso falla_sistema que deja el servidor cuando crear_pedido fallo por un error del sistema y el modelo no escalo (candado de R12, perfil PM sin cerebro v2). */
+export const AVISO_CREAR_PEDIDO_FALLO_INTERNO = "crear_pedido falló por un error del sistema y el pedido NO quedó registrado: contactar al cliente y registrarlo a mano una sola vez.";
+
+/**
  * Variante para turnos dentro de una transaccion compartida (WhatsApp): SAVEPOINT propio por tool
  * call y errores de negocio convertidos en una respuesta `{error}` normal, nunca en una
  * transaccion abortada ni en una excepcion que tumbe el resto del turno.
@@ -2729,11 +3641,12 @@ export async function executeAgentToolSafely(repo: RestaurantesRepository, ctx: 
       console.error(`[agent-tools] ${name} fallo con error interno: ${descripcionSeguraDeError(err)}`);
     }
     return {
-      result: { error: esRegla ? (err as Error).message : "Error interno al ejecutar la herramienta" },
+      result: { error: esRegla ? (err as Error).message : name === "crear_pedido" ? ERROR_INTERNO_CREAR_PEDIDO : "Error interno al ejecutar la herramienta" },
       orderId: null,
       propertyId: null,
       ...(esRegla ? {} : { fallaSistema: true }),
       ...(err instanceof OrderFlowViolationError ? { rechazoDelFlujo: err.code } : {}),
+      ...(err instanceof RechazoConClaseError ? { rechazoClase: { clase: err.clase, ...err.extra } } : {}),
     };
   }
 }

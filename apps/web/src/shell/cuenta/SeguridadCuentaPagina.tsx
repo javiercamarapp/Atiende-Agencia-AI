@@ -1,7 +1,6 @@
-// Pagina "Seguridad de la cuenta" de las 6 consolas (PL-21): una sola pagina compartida, montada en el shell de
-// cada vertical en `/<vertical>/:orgSlug/seguridad` (mismo patron que Notificaciones y Plan y uso). Reune las
-// tarjetas de correo, contrasena, Google y sesiones activas; `extra` permite a una vertical anteponer lo suyo
-// (licitaciones: verificacion en dos pasos, que es la unica que hoy tiene 2FA). Todo sale de endpoints reales
+// Pagina "Seguridad de la cuenta", montada en `/restaurantes/:orgSlug/seguridad` (mismo patron que Notificaciones y
+// Plan y uso). Reune las tarjetas de correo, contrasena, Google y sesiones activas; `extra` permite anteponer otra
+// tarjeta. Todo sale de endpoints reales
 // (`/auth/account/estado`, `/auth/sessions/*`, `/auth/change-password`, `/auth/google/*`); con la base sin migrar
 // las tarjetas lo dicen honestamente.
 import { useCallback, useEffect, useState } from "react";
@@ -21,7 +20,7 @@ export interface SeguridadCuentaPaginaProps {
   readonly token: string;
   readonly orgSlug: string;
   readonly vertical: VerticalCuenta;
-  /** Nombre de la barra superior. `null` deja el del item activo del Sidebar (licitaciones ya la trae como "Seguridad"). @default "Seguridad de la cuenta" */
+  /** Nombre de la barra superior. `null` deja el del item activo del Sidebar. @default "Seguridad de la cuenta" */
   readonly tituloBarra?: string | null;
   /** Tarjetas propias de la vertical, antes de las comunes; reciben los avisos globales de la pantalla. */
   readonly extra?: (avisos: { readonly onAviso: (mensaje: string | null) => void; readonly onError: (mensaje: string | null) => void }) => ReactNode;

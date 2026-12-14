@@ -18,6 +18,8 @@ export interface Destino {
 
 export const DESTINOS: readonly Destino[] = [
   { sub: "", nombre: "Resumen", soloGestion: false },
+  // Rediseño estilo Skipper + Rappi (14-dic-2026): En vivo (todos) y Horarios (gestion).
+  { sub: "/en-vivo", nombre: "En vivo", soloGestion: false },
   { sub: "/copiloto", nombre: "Copiloto", soloGestion: false },
   { sub: "/general", nombre: "Resumen general", soloGestion: true },
   { sub: "/cfo", nombre: "CFO", soloGestion: true },
@@ -34,17 +36,25 @@ export const DESTINOS: readonly Destino[] = [
   { sub: "/clientes", nombre: "Clientes", soloGestion: false },
   { sub: "/campanas", nombre: "Campañas", soloGestion: true },
   { sub: "/sucursales", nombre: "Sucursales", soloGestion: false },
+  { sub: "/horarios", nombre: "Horarios", soloGestion: true },
   { sub: "/agente-voz", nombre: "Agente de voz", soloGestion: true },
   { sub: "/agente-whatsapp", nombre: "Agente de WhatsApp", soloGestion: true },
   { sub: "/agente-ajustes", nombre: "Ajustes del agente", soloGestion: true },
-  { sub: "/primeros-pasos", nombre: "Primeros pasos", soloGestion: true },
   { sub: "/configuracion", nombre: "Configuración", soloGestion: true },
   { sub: "/staff", nombre: "Staff", soloGestion: true },
   { sub: "/auditoria", nombre: "Auditoría", soloGestion: true },
   { sub: "/privacidad", nombre: "Privacidad", soloGestion: true },
   { sub: "/privacidad-organizacion", nombre: "Privacidad de la organización", soloGestion: true },
+  // Paginas nuevas del 14-dic (migraciones 116, 117 y 119). Staff: Disponibilidad (solo lectura), Reparto y Automatizaciones (decide las de
+  // operacion); Indicadores, Solicitudes y Cobros son solo de gestion.
+  { sub: "/menu/disponibilidad", nombre: "Disponibilidad", soloGestion: false },
+  { sub: "/reportes/operacion", nombre: "Indicadores de operación", soloGestion: true },
+  { sub: "/reportes/solicitudes", nombre: "Solicitudes", soloGestion: true },
+  { sub: "/finanzas/cobros", nombre: "Cobros y conciliación", soloGestion: true },
+  { sub: "/agentes/automatizaciones", nombre: "Automatizaciones", soloGestion: false },
+  { sub: "/reparto", nombre: "Reparto", soloGestion: false },
   { sub: "/seguridad", nombre: "Seguridad de la cuenta", soloGestion: false },
-  // La campana salio del encabezado: ahora es la pildora "Notificaciones" del pie del menu (un destino mas del panel).
+  // La campana salio del encabezado de la pagina: vive en la barra de grupos (escritorio) y en "Más" > "Cuenta" (movil).
   { sub: "/notificaciones", nombre: "Notificaciones", soloGestion: false },
 ];
 

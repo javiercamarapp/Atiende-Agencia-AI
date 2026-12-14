@@ -1,5 +1,5 @@
 /*
- * Fuentes autoalojadas del sistema de diseno (ds3): solo se DECLARAN; ningun token las usa todavia y no hay precarga. Las familias llevan nombres propios (Hanken Grotesk, IBM Plex Mono DS3)
+ * Fuentes autoalojadas del sistema de diseno (ds3). Urbanist (variable 100-900) es la del rediseño estilo Skipper. Las familias llevan nombres propios (Hanken Grotesk, IBM Plex Mono DS3)
  * para no redeclarar ninguna que produccion use hoy (--font-mono sigue sirviendose desde Google). El unicode-range
  * (subconjunto latin) deja que el resto de caracteres siga resolviendose como hasta ahora.
  * Origen y licencia (OFL): apps/web/public/fonts/ORIGEN-ds3.txt. Los fallbacks ajustan metricas para evitar saltos de layout.
@@ -45,6 +45,14 @@
   unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
+  font-family: "Urbanist";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("/fonts/urbanist-latin-wght.woff2") format("woff2-variations"), url("/fonts/urbanist-latin-wght.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
   font-family: "Hanken Grotesk Ajuste";
   src: local("Arial");
   size-adjust: 101.05%;
@@ -65,8 +73,9 @@
    DESPUES de la hoja de @atiende/ui (apps/web/src/index.css) y fuentes-ds3.spec.ts exige que esa hoja no nombre familias ds3.
    Sin capa: gana a los :root/.dark y a los bloques de ambito de la hoja compartida (todos en @layer base). */
 html[data-diseno="ds3"] {
-  --font-sans: "Hanken Grotesk", "Hanken Grotesk Ajuste", system-ui, sans-serif;
-  --font-body: "Hanken Grotesk", "Hanken Grotesk Ajuste", system-ui, sans-serif;
-  --font-display: "Hanken Grotesk", "Hanken Grotesk Ajuste", system-ui, sans-serif;
+  /* Rediseño Skipper (decisión de Javier, 14-dic-2026): Urbanist en todo el texto; Hanken queda de respaldo mientras carga. */
+  --font-sans: "Urbanist", "Hanken Grotesk", "Hanken Grotesk Ajuste", system-ui, sans-serif;
+  --font-body: "Urbanist", "Hanken Grotesk", "Hanken Grotesk Ajuste", system-ui, sans-serif;
+  --font-display: "Urbanist", "Hanken Grotesk", "Hanken Grotesk Ajuste", system-ui, sans-serif;
   --font-mono: "IBM Plex Mono DS3", "IBM Plex Mono DS3 Ajuste", ui-monospace, monospace;
 }

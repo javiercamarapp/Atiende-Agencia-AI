@@ -47,20 +47,15 @@ function sembrar(t: Awaited<ReturnType<typeof setup>>): void {
       data: [
         act("restaurantes", "restaurantes:whatsapp_agent", 100, 4_000_000, 5),
         act("restaurantes", "restaurantes:whatsapp_agent_escalated", 20, 3_000_000),
-        act("rentas", "rentas:mensajeria_agent", 30, 1_000_000),
         act("restaurantes", "restaurantes:data_chat", 999, 9_000_000),
-        act("licitaciones", "licitaciones:requirement_extractor", 50, 2_500_000),
-        act("despachos", "despachos:conciliacion_llm_agent", 12, 600_000),
       ],
     },
     conversacionesWa: {
       ok: true,
-      data: [{ vertical: "restaurantes", total: 40, razon: null }, { vertical: "rentas", total: 8, razon: null }, { vertical: "hoteles", total: null, razon: "fuente_no_migrada" }],
+      data: [{ vertical: "restaurantes", total: 40, razon: null }],
     },
   });
   t.fichas!.seed({
-    documentosExtraidos: { ok: true, data: { documentos: 6, requisitos: 41, licitaciones: 3, razon: null } },
-    conciliados: { ok: true, data: { movimientosConciliados: 30, porMotor: 20, porLlmAprobado: 6, porManual: 4, sugerenciasPendientes: 2, sugerenciasTotal: 9, razon: null } },
     vozPorVertical: { ok: true, data: [{ vertical: "restaurantes", minutosVoz: 12.5, costoMicroUsd: 500_000, eventos: 3 }] },
     actividadDiaria: {
       ok: true,
@@ -77,7 +72,6 @@ function sembrar(t: Awaited<ReturnType<typeof setup>>): void {
         modelo("restaurantes", "restaurantes:whatsapp_agent", "prov-b", "m2", "batch", 10, 5, 400_000),
         modelo("restaurantes", "restaurantes:whatsapp_agent_escalated", "prov-a", "m1", "interactive", 5, 0, 500_000),
         modelo("restaurantes", "restaurantes:data_chat", "prov-a", "m9", "interactive", 100, 0, 9_000_000),
-        modelo("licitaciones", "licitaciones:requirement_extractor", "prov-a", "m1", "background", 8, 0, 300_000),
       ],
     },
   });
@@ -87,12 +81,12 @@ describe("seguridad", () => {
   it("sin sesion 401, staff normal 403, y el superadmin lee sin step-up", async () => {
     const t = await setup();
     const st = await t.s.staff();
-    for (const ruta of ["/superadmin/agentes/extractor", "/superadmin/agentes/conciliacion", "/superadmin/agentes/whatsapp", "/superadmin/model-ops"]) {
+    for (const ruta of ["/superadmin/agentes/whatsapp", "/superadmin/model-ops"]) {
       expect((await t.app.request(ruta)).status).toBe(401);
       expect((await get(t.app, ruta, st.token)).status).toBe(403);
     }
     const sa = await t.superadmin();
-    for (const ruta of ["/superadmin/agentes/extractor", "/superadmin/agentes/conciliacion", "/superadmin/agentes/whatsapp", "/superadmin/model-ops"]) {
+    for (const ruta of ["/superadmin/agentes/whatsapp", "/superadmin/model-ops"]) {
       expect((await get(t.app, ruta, sa.token)).status).toBe(200);
     }
   });
@@ -119,8 +113,7 @@ describe("seguridad", () => {
     sembrar(t);
     const sa = await t.s.superadmin(); // superadmin de la API, pero NO sembrado en las fuentes de datos
     (t.s.deps.saludRepo as InMemorySaludRepository).addPlatformSuperadmin(sa.id);
-    const b = await cuerpo(await get(t.app, "/superadmin/agentes/extractor", sa.token));
-    expect(b.documentosExtraidos).toMatchObject({ valor: null, codigo: "error" });
+    const b = await cuerpo(await get(t.app, "/superadmin/agentes/whatsapp", sa.token));
     expect(b.serie7d.valor.every((d: { llamadas: number }) => d.llamadas === 0)).toBe(true);
     expect(b.costoPorModelo.valor).toEqual([]);
   });
@@ -130,7 +123,7 @@ describe("GET /superadmin/agentes/:ficha", () => {
   it("base sin migrar: 200 con disponible:false y cada campo null con su razon (nunca 0)", async () => {
     const t = await setup({ fichas: null, consola: null });
     const sa = await t.superadmin();
-    for (const ficha of ["extractor", "conciliacion", "whatsapp"]) {
+    for (const ficha of ["whatsapp"]) {
       const b = await cuerpo(await get(t.app, `/superadmin/agentes/${ficha}`, sa.token));
       expect(b.disponible).toBe(false);
       expect(b.mensaje).toMatch(/0049/);
@@ -142,73 +135,32 @@ describe("GET /superadmin/agentes/:ficha", () => {
     }
   });
 
-  it("extractor: solo cuenta su rol, documentos extraidos de la fuente y precision con estado vacio honesto", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
-    vi.setSystemTime(T_MEDIODIA);
-    const t = await setup();
-    sembrar(t);
-    const sa = await t.superadmin();
-    const b = await cuerpo(await get(t.app, "/superadmin/agentes/extractor", sa.token));
-    expect(b.disponible).toBe(true);
-    expect(b.nombre).toBe("Agente extractor");
-    expect(b.nombreConfirmado).toBe(false);
-    expect(b.roles).toEqual(["licitaciones:requirement_extractor"]);
-    expect(b.gastado.valor).toEqual({ totalUsd: 2.5, llmUsd: 2.5, vozUsd: null });
-    expect(b.llamadas.valor).toBe(50);
-    expect(b.documentosExtraidos.valor).toEqual({ documentos: 6, requisitos: 41, licitaciones: 3 });
-    expect(b.precision.valor).toBeNull();
-    expect(b.precision.razon).toMatch(/verdad de terreno/);
-    expect(b.costoPorModelo.valor).toEqual([{ proveedor: "prov-a", modelo: "m1", llamadas: 8, fallbacks: 0, costoUsd: 0.3, tokensEntrada: 80, tokensSalida: 40 }]);
-    expect(t.fichas!.llamadas.actividadDiaria).toEqual([{ desde: "2026-09-24", hasta: "2026-09-30" }]);
-    expect(t.fichas!.llamadas.modelosPorRol).toEqual([{ desde: "2026-09-01", hasta: "2026-09-30" }]);
-  });
-
-  it("extractor: sin la tabla de requisitos, documentos extraidos es null con razon (no 0) y el resto de la ficha sigue", async () => {
-    const t = await setup();
-    sembrar(t);
-    t.fichas!.seed({ documentosExtraidos: { ok: true, data: { documentos: null, requisitos: null, licitaciones: null, razon: "fuente_no_migrada" } } });
-    const sa = await t.superadmin();
-    const b = await cuerpo(await get(t.app, "/superadmin/agentes/extractor", sa.token));
-    expect(b.documentosExtraidos.valor).toBeNull();
-    expect(b.documentosExtraidos.codigo).toBe("fuente_no_migrada");
-    expect(b.llamadas.valor).toBe(50);
-  });
-
-  it("conciliacion: movimientos conciliados por origen y sugerencias; fuente caida -> null con razon", async () => {
-    const t = await setup();
-    sembrar(t);
-    const sa = await t.superadmin();
-    let b = await cuerpo(await get(t.app, "/superadmin/agentes/conciliacion", sa.token));
-    expect(b.roles).toEqual(["despachos:conciliacion_llm_agent"]);
-    expect(b.llamadas.valor).toBe(12);
-    expect(b.movimientosConciliados.valor).toEqual({ total: 30, porMotor: 20, porLlmAprobado: 6, porManual: 4, sugerenciasPendientes: 2, sugerenciasTotal: 9 });
-    t.fichas!.seed({ conciliados: { ok: false, razon: "error" } });
-    b = await cuerpo(await get(t.app, "/superadmin/agentes/conciliacion", sa.token));
-    expect(b.movimientosConciliados.valor).toBeNull();
-    expect(b.movimientosConciliados.codigo).toBe("error");
-    expect(b.llamadas.valor).toBe(12);
-  });
-
-  it("whatsapp: LLM (3 roles de agente, sin data_chat) mas voz, escalamiento, desglose por vertical y serie de 7 dias rellena", async () => {
+  it("whatsapp: LLM (roles de agente, sin data_chat) mas voz, escalamiento, desglose por vertical y serie de 7 dias rellena", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(T_MEDIODIA);
     const t = await setup();
     sembrar(t);
     const sa = await t.superadmin();
     const b = await cuerpo(await get(t.app, "/superadmin/agentes/whatsapp", sa.token));
-    expect(b.roles).toEqual(["rentas:mensajeria_agent", "restaurantes:whatsapp_agent", "restaurantes:whatsapp_agent_escalated"]);
-    expect(b.llamadas.valor).toBe(150);
-    expect(b.gastado.valor).toEqual({ totalUsd: 8.5, llmUsd: 8, vozUsd: 0.5 });
-    expect(b.conversaciones.valor).toBe(48);
+    expect(b.disponible).toBe(true);
+    expect(b.nombre).toBe("Agente de WhatsApp y voz");
+    expect(b.nombreConfirmado).toBe(false);
+    expect(b.roles).toEqual(["restaurantes:whatsapp_agent", "restaurantes:whatsapp_agent_escalated"]);
+    expect(b.llamadas.valor).toBe(120);
+    expect(b.gastado.valor).toEqual({ totalUsd: 7.5, llmUsd: 7, vozUsd: 0.5 });
+    expect(b.conversaciones.valor).toBe(40);
     expect(b.minutosVoz.valor).toBe(12.5);
-    expect(b.escalamiento.valor).toEqual({ escaladas: 20, total: 150, tasaPct: 13.3 });
-    expect(b.fallbacks.valor).toEqual({ total: 5, tasaPct: 3.3 });
+    expect(b.escalamiento.valor).toEqual({ escaladas: 20, total: 120, tasaPct: 16.7 });
+    expect(b.fallbacks.valor).toEqual({ total: 5, tasaPct: 4.2 });
+    expect(b.costoPorModelo.valor).toEqual([
+      { proveedor: "prov-a", modelo: "m1", llamadas: 65, fallbacks: 3, costoUsd: 2.5, tokensEntrada: 650, tokensSalida: 325 },
+      { proveedor: "prov-b", modelo: "m2", llamadas: 10, fallbacks: 5, costoUsd: 0.4, tokensEntrada: 100, tokensSalida: 50 },
+    ]);
+    expect(t.fichas!.llamadas.actividadDiaria).toEqual([{ desde: "2026-09-24", hasta: "2026-09-30" }]);
+    expect(t.fichas!.llamadas.modelosPorRol).toEqual([{ desde: "2026-09-01", hasta: "2026-09-30" }]);
     const rest = b.porVertical.valor.find((v: { vertical: string }) => v.vertical === "restaurantes");
     expect(rest).toMatchObject({ llamadas: 120, escaladas: 20, costoLlmUsd: 7, conversaciones: { valor: 40 }, minutosVoz: { valor: 12.5 }, costoVozUsd: { valor: 0.5 } });
-    const rentas = b.porVertical.valor.find((v: { vertical: string }) => v.vertical === "rentas");
-    expect(rentas).toMatchObject({ llamadas: 30, conversaciones: { valor: 8 }, minutosVoz: { valor: 0 } });
-    const hoteles = b.porVertical.valor.find((v: { vertical: string }) => v.vertical === "hoteles");
-    expect(hoteles.conversaciones).toMatchObject({ valor: null, codigo: "fuente_no_migrada" });
+    expect(b.porVertical.valor).toHaveLength(1);
     expect(b.serie7d.valor).toHaveLength(7);
     expect(b.serie7d.valor[0]).toEqual({ dia: "2026-09-24", llamadas: 0, costoUsd: 0 });
     expect(b.serie7d.valor.find((d: { dia: string }) => d.dia === "2026-09-28")).toEqual({ dia: "2026-09-28", llamadas: 2, costoUsd: 0.2 });
@@ -224,8 +176,8 @@ describe("GET /superadmin/agentes/:ficha", () => {
     expect(b.gastado.valor).toBeNull();
     expect(b.gastado.codigo).toBe("no_migrado");
     expect(b.minutosVoz.valor).toBeNull();
-    expect(b.llamadas.valor).toBe(150);
-    expect(b.escalamiento.valor.tasaPct).toBe(13.3);
+    expect(b.llamadas.valor).toBe(120);
+    expect(b.escalamiento.valor.tasaPct).toBe(16.7);
   });
 
   it("tasa de escalamiento con cero llamadas es null (no 0 %)", async () => {
@@ -273,7 +225,7 @@ describe("GET /superadmin/model-ops", () => {
     expect(wa.costo30dUsd.valor).toBe(2.4);
     expect(wa.tasaFallbackPct.valor).toBe(11.4);
     expect(wa.circuitBreaker).toMatchObject({ valor: null, codigo: "breaker_no_legible" });
-    const sinUso = b.fichas.find((x: { role: string }) => x.role === "citas:data_chat");
+    const sinUso = b.fichas.find((x: { role: string }) => x.role === "restaurantes:transcripcion");
     expect(sinUso.llamadas30d.valor).toBe(0);
     expect(sinUso.tasaFallbackPct).toMatchObject({ valor: null, codigo: "sin_llamadas" });
     expect(b.porAgente.valor[0]).toEqual({ role: "restaurantes:data_chat", costoUsd: 9 });
@@ -300,14 +252,10 @@ describe("GET /superadmin/model-ops", () => {
 });
 
 describe("helpers puros", () => {
-  it("esRolDeFicha separa los tres agentes y deja fuera data_chat", () => {
-    expect(esRolDeFicha("whatsapp", "citas:whatsapp_agent")).toBe(true);
-    expect(esRolDeFicha("whatsapp", "hoteles:whatsapp_agent_escalated")).toBe(true);
-    expect(esRolDeFicha("whatsapp", "rentas:mensajeria_agent")).toBe(true);
+  it("esRolDeFicha cuenta los roles del agente de WhatsApp y deja fuera data_chat", () => {
+    expect(esRolDeFicha("whatsapp", "restaurantes:whatsapp_agent")).toBe(true);
+    expect(esRolDeFicha("whatsapp", "restaurantes:whatsapp_agent_escalated")).toBe(true);
     expect(esRolDeFicha("whatsapp", "restaurantes:data_chat")).toBe(false);
-    expect(esRolDeFicha("extractor", "licitaciones:requirement_extractor")).toBe(true);
-    expect(esRolDeFicha("conciliacion", "despachos:conciliacion_llm_agent")).toBe(true);
-    expect(esRolDeFicha("extractor", "despachos:conciliacion_llm_agent")).toBe(false);
   });
   it("rolesDelGateway incluye los de produccion sin duplicados", () => {
     const r = rolesDelGateway();

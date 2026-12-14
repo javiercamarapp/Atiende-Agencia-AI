@@ -1,3 +1,4 @@
+import type { CustomerOrdenCartera, CustomerSegmento, MarcaCliente } from "./clientes-procedencia.ts";
 import type { CustomerAddressDetail, TasteProposal } from "./cliente-360/types.ts";
 // Tipos de dominio de restaurantes — port de las formas de
 // restaurantes/supabase/functions/_shared/create-order-core.ts, renombrando
@@ -22,6 +23,8 @@ export interface Branch {
    * (ver nearest-branch.ts). null si la sucursal nunca capturó coordenadas. */
   readonly lat: number | null;
   readonly lng: number | null;
+  /** 113: logo publico de la sucursal (https). Ausente/null = sin logo (la interfaz pinta un monograma). */
+  readonly logoUrl?: string | null;
 }
 
 /** Forma resumida de sucursal para el bloque dinámico "SUCURSALES REALES" del
@@ -33,6 +36,8 @@ export interface BranchSummary {
   readonly name: string;
   readonly slug: string;
   readonly address: string | null;
+  /** 113: logo publico (https) o null. Contra la base sin migrar siempre null. */
+  readonly logoUrl?: string | null;
 }
 
 /** Resultado real de emparejar una colonia/zona contra `known_zone` y
@@ -208,7 +213,8 @@ export interface CreateOrderInput {
   readonly items: readonly CreateOrderItemInput[];
   readonly source: "web" | "voice" | "whatsapp" | "admin";
   readonly notes?: string;
-  readonly paymentMethod?: "efectivo" | "tarjeta";
+  /** `transferencia` solo la acepta el agente de WhatsApp de una cuenta que la recibe (migracion 108, ver pago-transferencia.ts). */
+  readonly paymentMethod?: "efectivo" | "tarjeta" | "transferencia";
   readonly idempotencyKey?: string;
   readonly adultConfirmed?: boolean;
   readonly requestedComplements?: readonly RequestedComplement[];
@@ -216,6 +222,9 @@ export interface CreateOrderInput {
   /** Perfil de básicas por omisión del negocio (PM: roja, verde, cebolla con cilantro y limones). Con valor, la comanda separa
    * «Básicas» de «Pedidas»; sin valor (web/checkout histórico) imprime las 9 como incluidas, igual que antes. */
   readonly basicComplements?: readonly DefaultComplement[];
+  /** Evals del grupo de tres marcas (14-dic): las 9 salsas «incluidas» son de taqueria y salian en la comanda de una hamburguesa. Con `true` (lo manda el agente
+   * de un perfil generico con fila de config propia) un pedido SIN renglones con tortilla no imprime esa linea; con tacos se imprime igual que antes. */
+  readonly sinComplementosDeTaqueria?: boolean;
   /** Destino de entrega que dio el cliente (pin de WhatsApp o link de Maps). Viaja en las notas del pedido (sin columna nueva)
    * y la vista del repartidor lo abre en Maps. Solo a domicilio. */
   readonly ubicacionEntrega?: UbicacionEntrega;
@@ -397,7 +406,7 @@ export interface Order {
   readonly items: readonly PersistedOrderItem[];
   readonly source: "web" | "voice" | "whatsapp" | "admin";
   readonly notes: string | null;
-  readonly paymentMethod: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null;
   readonly callTranscript: string | null;
   readonly callRecordingUrl: string | null;
   readonly dedupeFingerprint: string | null;
@@ -627,12 +636,23 @@ export interface CustomerListFilter {
   readonly inactivoDias?: number;
   /** Clientes que han pedido en esa sucursal. */
   readonly propertyId?: string;
+  /** Migracion 118: una fuente de procedencia (`PROCEDENCIA_RE`). Sin la migracion: `filtrosDisponibles: false`. */
+  readonly procedencia?: string;
+  /** Migracion 118: socios del gimnasio o el resto. */
+  readonly segmento?: CustomerSegmento;
+  /** Migracion 118: ranking por gasto o por pedidos (el cursor es entonces `o:<desplazamiento>`). Por omision `id`. */
+  readonly orden?: CustomerOrdenCartera;
 }
 
 /** Un cliente del listado de cartera. `tier`/`lastOrderAt` salen de la migracion 054; sin ella son `null`. */
 export interface CustomerListItem extends Customer {
   readonly tier: CustomerTier | null;
   readonly lastOrderAt: string | null;
+  /** Migracion 118 (ausentes sin ella): procedencia, gasto y pedidos vigentes, y sucursales donde ha pedido (misma organizacion). */
+  readonly procedencia?: readonly string[] | null;
+  readonly totalGastado?: number;
+  readonly pedidosVigentes?: number;
+  readonly marcas?: readonly MarcaCliente[];
 }
 
 export interface CustomerListPage {
@@ -688,6 +708,9 @@ export interface CallbackRequestInput {
   /** Id opaco del evento que origino el aviso (id del mensaje de Meta o de la llamada, mas el motivo): el mismo evento nunca crea dos
    * avisos (migracion 047). Solo lo usan los avisos del agente (`voice`/`whatsapp`). */
   readonly sourceEventId?: string | null;
+  /** Cerebro v2: el aviso es URGENTE (alergia, emergencia de salud, el cliente pide atencion inmediata). Lo decide el SERVIDOR, nunca el modelo.
+   * No es columna: la marca va al inicio del mensaje y la notificacion in-app sale con severidad `critica`. */
+  readonly urgente?: boolean;
 }
 
 /** Que paso con un aviso del agente: `nuevo` = se creo; `evento_repetido` = el mismo evento ya estaba registrado (no se hizo nada);

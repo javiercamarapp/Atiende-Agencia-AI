@@ -4,7 +4,6 @@
 // `.connect()`/query real, así que esto no intenta una conexión de red) y llama al
 // `default export` exactamente como Vercel lo invoca: `(req: Request) => Response`.
 import { beforeAll, describe, expect, it } from "vitest";
-import { centavos } from "@atiende/domain-hoteles";
 
 const REQUIRED_ENV = {
   JWT_SECRET: "test-jwt-secret",
@@ -12,9 +11,6 @@ const REQUIRED_ENV = {
   WHATSAPP_VERIFY_TOKEN: "test-verify-token",
   WHATSAPP_APP_SECRET: "test-whatsapp-app-secret",
   INTERNAL_SECRET: "test-internal-secret",
-  // Fase 3 rentas — portal de propietario: secreto de firma independiente del de staff
-  // (ver diseño Fase 3 §1.2/§3), también exigido por loadApiEnv().
-  RENTAS_OWNER_JWT_SECRET: "test-rentas-owner-jwt-secret",
   // Cadena sintácticamente válida pero que nunca se disca de verdad en este test —
   // ver comentario de arriba.
   DATABASE_URL: "postgres://user:pass@localhost:5432/postgres",
@@ -57,79 +53,22 @@ describe("apps/api/src/vercel.ts — handler exportado para Vercel", () => {
     expect(typeof deps.engine.withAppSession).toBe("function");
   });
 
-  // Rama feat/fusion-produccion-repos-por-request: restaurantesRepo/hotelesRepo/
-  // citasRepo/licitacionesRepo/despachosRepo/rentasRepo/rentasOwnerPortalRepo dejaron
-  // de ser `notProductionReady` (ver production/deps.ts) — ahora son fábricas reales
-  // `(db) => new PostgresXRepository(db)`. Esta prueba confirma justo eso: la fábrica
-  // construye un `PostgresRestaurantesRepository`/`PostgresHotelesRepository` real
-  // (nunca el Proxy que lanza "sin adaptador de producción todavía"), aunque el
-  // `TenantDbSession` que se le pase aquí sea uno de mentira (`{}` — no hace falta un
-  // Postgres real para verificar QUÉ CLASE se construyó).
-  it("restaurantesRepo/hotelesRepo son fábricas reales de Postgres*Repository -- ya NO son notProductionReady", async () => {
+  // `restaurantesRepo` es una fábrica real `(db) => new PostgresRestaurantesRepository(db)` (nunca el Proxy de
+  // `notProductionReady`), aunque el `TenantDbSession` que se le pase aquí sea uno de mentira (`{}`).
+  it("restaurantesRepo es una fábrica real de PostgresRestaurantesRepository -- no es notProductionReady", async () => {
     const { buildProductionDeps } = await import("../src/production/deps.ts");
     const deps = buildProductionDeps();
     const fakeDb = {} as Parameters<typeof deps.restaurantesRepo>[0];
     expect(deps.restaurantesRepo(fakeDb).constructor.name).toBe("PostgresRestaurantesRepository");
-    expect(deps.hotelesRepo(fakeDb).constructor.name).toBe("PostgresHotelesRepository");
   });
 
-  // El gap de arquitectura de `production/not-ready.ts` sigue vivo para las
-  // integraciones sin adaptador/credenciales (no relacionadas con sesión-por-request,
-  // ver comentario de ese archivo) — `hotelesPaymentsPort` sigue fallando explícito.
-  it("hotelesPaymentsPort SÍ sigue notProductionReady (gap distinto: sin credenciales de Stripe/Conekta, ver production/not-ready.ts)", async () => {
-    const { buildProductionDeps } = await import("../src/production/deps.ts");
-    const deps = buildProductionDeps();
-    expect(() => deps.hotelesPaymentsPort.charge({ idempotencyKey: "test", amountCentavos: centavos(100), currency: "MXN", paymentMethodToken: "tok_test" })).toThrow(/sin adaptador de producción todavía/);
-  });
-
-  // Rama feat/fusion-produccion-gateway-llm: turnHandler/hotelesTurnHandler/
-  // citasTurnHandler dejan de ser SIEMPRE `notProductionReady` (ver
-  // production/llm-gateway.ts + production/deps.ts) — pero en ESTE proceso de
-  // prueba ninguna variable ANTHROPIC_API_KEY/OPENAI_API_KEY/OPENROUTER_API_KEY
-  // está configurada (ver REQUIRED_ENV de arriba), así que siguen siendo el
-  // mismo placeholder explícito que `hotelesPaymentsPort` — fail-closed, nunca
-  // un gateway que finge funcionar sin credenciales reales.
-  it("turnHandler/hotelesTurnHandler/citasTurnHandler SIGUEN notProductionReady sin ninguna API key de proveedor LLM configurada", async () => {
+  // Sin ninguna API key de proveedor LLM configurada (ver REQUIRED_ENV de arriba) el turnHandler sigue siendo el
+  // placeholder explícito: fail-closed, nunca un gateway que finge funcionar sin credenciales reales.
+  it("turnHandler SIGUE notProductionReady sin ninguna API key de proveedor LLM configurada", async () => {
     const { buildProductionDeps } = await import("../src/production/deps.ts");
     const deps = buildProductionDeps();
     expect(deps.llmGateway).toBeUndefined();
     expect(() => deps.turnHandler.handleInboundMessage({} as never)).toThrow(/sin adaptador de producción todavía/);
-    expect(() => deps.hotelesTurnHandler.handleInboundMessage({} as never)).toThrow(/sin adaptador de producción todavía/);
-    expect(() => deps.citasTurnHandler.handleInboundMessage({} as never)).toThrow(/sin adaptador de producción todavía/);
-  });
-
-  // Corrige una regresión real de la Ronda 12 (ver packages/domain-despachos/
-  // migrations/008_despachos_audit_log.sql para el análisis completo):
-  // cierre-mensual.ts/migracion-catalogo.ts ya llamaban a
-  // `deps.despachosAuditSink.record(...)` en 5 endpoints de escritura
-  // (completar-tarea/cerrar-periodo/auto-check/aprobar/rechazar/editar) mientras el
-  // puerto seguía siendo `notProductionReady` -- SIEMPRE lanzaba, DESPUÉS de que la
-  // escritura de negocio de esos handlers ya había hecho commit en la misma
-  // transacción de request. Esta prueba confirma que ninguno de los puertos que esas
-  // rutas de escritura usan (`despachosRepo`/`despachosAuditSink`) sigue siendo el
-  // Proxy de `notProductionReady` -- mismo criterio de verificación por
-  // `constructor.name` que la prueba de restaurantesRepo/hotelesRepo de arriba,
-  // nunca invoca `.record()` de verdad (evitaría un intento de red real contra el
-  // DATABASE_URL de mentira de este archivo).
-  it("despachosRepo/despachosAuditSink -- ningún puerto usado por las rutas de escritura de cierre-mensual/migracion-catalogo sigue siendo notProductionReady", async () => {
-    const { buildProductionDeps } = await import("../src/production/deps.ts");
-    const deps = buildProductionDeps();
-    const fakeDb = {} as Parameters<typeof deps.despachosRepo>[0];
-    expect(deps.despachosRepo(fakeDb).constructor.name).toBe("PostgresDespachosRepository");
-    expect(deps.despachosAuditSink.constructor.name).toBe("ProductionDespachosAuditSink");
-  });
-
-  // `hotelesFraudeAuditSink` YA NO es el gap distinto que documentaba esta prueba --
-  // cerrado por `packages/domain-hoteles/migrations/017_fraude_audit_log.sql` +
-  // `production/hoteles-fraude-audit-sink.ts` (`ProductionHotelesFraudeAuditSink`),
-  // mismo patrón exacto que `ProductionDespachosAuditSink` de la prueba de arriba.
-  // Confirma que el puerto ya NO es el Proxy de `notProductionReady` -- nunca invoca
-  // `.record()` de verdad (evitaría un intento de red real contra el DATABASE_URL
-  // de mentira de este archivo).
-  it("hotelesFraudeAuditSink -- ya NO sigue notProductionReady (cierra el gap propio de hoteles que despachosAuditSink dejaba pendiente)", async () => {
-    const { buildProductionDeps } = await import("../src/production/deps.ts");
-    const deps = buildProductionDeps();
-    expect(deps.hotelesFraudeAuditSink.constructor.name).toBe("ProductionHotelesFraudeAuditSink");
   });
 
   it("un request HTTP real que golpea restaurantesRepo con un DATABASE_URL de mentira falla 500 (intento real de conexión, ya no un error de 'no implementado')", async () => {

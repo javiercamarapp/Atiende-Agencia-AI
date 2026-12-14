@@ -47,7 +47,7 @@ export interface PlazosReferencia {
 
 export const DERECHO_ETIQUETA: Readonly<Record<string, string>> = { acceso: "Acceso", rectificacion: "Rectificación", cancelacion: "Cancelación", oposicion: "Oposición" };
 
-export const VERTICAL_ETIQUETA: Readonly<Record<string, string>> = { citas: "Citas", restaurantes: "Restaurantes", hoteles: "Hoteles", despachos: "Despachos", licitaciones: "Licitaciones", rentas: "Rentas" };
+export const VERTICAL_ETIQUETA: Readonly<Record<string, string>> = { restaurantes: "Restaurantes" };
 
 export const ESTADO_ARCO_ETIQUETA: Readonly<Record<string, string>> = {
   por_confirmar: "Por confirmar",
@@ -70,9 +70,6 @@ export const PURGA_TONO: Readonly<Record<string, StatusTone>> = { ok: "success",
 export const CLASE_DATO_ETIQUETA: Readonly<Record<string, string>> = {
   restaurantes_whatsapp_conversaciones: "Conversaciones de WhatsApp (restaurantes)",
   restaurantes_voz_transcripciones: "Transcripciones de voz (restaurantes)",
-  hoteles_identidad_documento: "Documento de identidad del huésped (hoteles)",
-  rentas_huesped_pii: "Nombre y contacto del huésped (rentas)",
-  rentas_acceso_instrucciones: "Instrucciones de acceso a la unidad (rentas)",
 };
 
 export const ORIGEN_ETIQUETA: Readonly<Record<string, string>> = { organizacion: "Política de la organización", vertical: "Configuración del vertical", defecto: "Valor por defecto" };

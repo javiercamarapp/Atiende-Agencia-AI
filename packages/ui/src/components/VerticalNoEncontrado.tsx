@@ -18,6 +18,8 @@ export function VerticalNoEncontrado({ volverA, volverEtiqueta }: VerticalNoEnco
     <EstadoVacio
       icon={Compass}
       titulo={t("shell.noEncontrada.titulo")}
+      // Nivel 1 de la pantalla: sin el, el encabezado del shell tomaba el nombre de la ruta mas cercana («Resumen»).
+      tituloNivel1
       mensaje={t("shell.noEncontrada.mensaje")}
       accion={
         <Button asChild variant="outline" size="sm">

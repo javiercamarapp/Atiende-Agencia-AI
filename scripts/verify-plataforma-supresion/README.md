@@ -1,7 +1,7 @@
 # verify-plataforma-supresion
 
 Verificación contra Postgres real de `packages/db/migrations/0043_supresion_contacto_plataforma.sql`
-(SA-L-46, lista de supresión de plataforma `core.supresion_contacto`). Ver `docs/SUPRESION.md`.
+(lista de supresión de plataforma `core.supresion_contacto`).
 
 - `run.sh` -- manual, con `initdb`/`pg_ctl`/`psql` locales.
 - El gate de CI (`scripts/verify-real-postgres-ci/run-gate.mjs`) la descubre sola (tiene `bootstrap.sql`,

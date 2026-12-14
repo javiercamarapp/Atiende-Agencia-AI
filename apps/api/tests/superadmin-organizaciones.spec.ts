@@ -55,12 +55,12 @@ describe("gestion de organizaciones -- ciclo de vida", () => {
     await confirmar(s.app, plan.accion.id, bearer(sa.token));
     expect(s.orgs.organizationStatus(org)).toBe("trial");
 
-    const alta = await solicitar(s.app, { tipo: "alta", payload: { vertical: "citas", name: "Clinica Nueva", slug: "clinica-nueva" }, motivo: "Cliente nuevo cerrado por ventas, se da de alta su organizacion." }, bearer(sa.token));
+    const alta = await solicitar(s.app, { tipo: "alta", payload: { vertical: "restaurantes", name: "Taqueria Nueva", slug: "taqueria-nueva" }, motivo: "Cliente nuevo cerrado por ventas, se da de alta su organizacion." }, bearer(sa.token));
     expect(alta.status).toBe(201);
-    expect(s.orgs.organizationBySlug("clinica-nueva")).toBeUndefined();
+    expect(s.orgs.organizationBySlug("taqueria-nueva")).toBeUndefined();
     const { accion } = (await alta.json()) as { accion: Accion };
     await confirmar(s.app, accion.id, bearer(sa.token));
-    const nuevo = s.orgs.organizationBySlug("clinica-nueva")!;
+    const nuevo = s.orgs.organizationBySlug("taqueria-nueva")!;
     expect(s.orgs.organizationStatus(nuevo)).toBe("trial");
   });
 
@@ -97,8 +97,15 @@ describe("gestion de organizaciones -- ciclo de vida", () => {
     expect((await solicitar(s.app, { tipo: "reactivar", organizationId: org, motivo: MOTIVO }, h)).status).toBe(409); // no esta suspendida
     expect((await solicitar(s.app, { tipo: "cambiar_plan", organizationId: org, payload: { plan: "enterprise" }, motivo: MOTIVO }, h)).status).toBe(400);
     expect((await solicitar(s.app, { tipo: "cambiar_plan", organizationId: org, payload: { plan: "active" }, motivo: MOTIVO }, h)).status).toBe(409); // ya es active
-    expect((await solicitar(s.app, { tipo: "alta", payload: { vertical: "citas", name: "X", slug: "Slug Malo" }, motivo: MOTIVO }, h)).status).toBe(400);
-    expect((await solicitar(s.app, { tipo: "alta", payload: { vertical: "citas", name: "Otra", slug: "los-taquitos-de-pm" }, motivo: MOTIVO }, h)).status).toBe(409); // slug repetido
+    expect((await solicitar(s.app, { tipo: "alta", payload: { vertical: "restaurantes", name: "X", slug: "Slug Malo" }, motivo: MOTIVO }, h)).status).toBe(400);
+    expect((await solicitar(s.app, { tipo: "alta", payload: { vertical: "restaurantes", name: "Otra", slug: "los-taquitos-de-pm" }, motivo: MOTIVO }, h)).status).toBe(409); // slug repetido
+    // Atiende es solo restaurantes: un alta de una vertical retirada (o sin vertical) se rechaza en la ruta, sin registrar nada.
+    for (const vertical of ["hoteles", "citas", "rentas", "licitaciones", "despachos", "", undefined]) {
+      const res = await solicitar(s.app, { tipo: "alta", payload: { vertical, name: "Hotel Nuevo", slug: "hotel-nuevo" }, motivo: MOTIVO }, h);
+      expect(res.status, String(vertical)).toBe(400);
+      expect(JSON.stringify(await res.json())).toContain("restaurantes");
+    }
+    expect(s.orgs.organizationBySlug("hotel-nuevo")).toBeUndefined();
     expect((await confirmar(s.app, "no-existe", h)).status).toBe(404);
     expect(s.orgs.organizationStatus(org)).toBe("active");
     expect(((await (await s.app.request("/superadmin/organizaciones/acciones", { headers: h })).json()) as { acciones: unknown[] }).acciones).toEqual([]);

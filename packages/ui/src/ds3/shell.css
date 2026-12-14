@@ -355,26 +355,6 @@ html[data-diseno="ds3"] .ds3-shell-pagina.ds3-shell-pagina {
     color: hsl(var(--foreground));
   }
   html[data-diseno="ds3"] .ds3-cabecera-titulo svg { width: 15px; height: 15px; flex: none; color: hsl(var(--muted-foreground)); }
-  html[data-diseno="ds3"] .ds3-guia.ds3-solo[hidden] {
-    order: 1;
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    gap: 5px;
-    height: 28px;
-    padding: 0 10px 0 8px;
-    border: 1px solid hsl(var(--border));
-    border-radius: 999px;
-    background-color: hsl(var(--card));
-    color: hsl(var(--foreground-2));
-    font-size: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background-color var(--dur-fast, 120ms) cubic-bezier(0.22, 1, 0.36, 1), color var(--dur-fast, 120ms) cubic-bezier(0.22, 1, 0.36, 1);
-  }
-  html[data-diseno="ds3"] .ds3-guia.ds3-solo[hidden]:hover { background-color: hsl(var(--soft)); color: hsl(var(--foreground)); }
-  html[data-diseno="ds3"] .ds3-guia.ds3-solo[hidden]:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
-  html[data-diseno="ds3"] .ds3-guia svg { width: 14px; height: 14px; }
   html[data-diseno="ds3"] .ds3-cabecera-acciones.ds3-cabecera-acciones { order: 2; margin-left: auto; }
   /* Nombre de la pagina tambien en el Resumen (la barra del diseno actual lleva ahi el titulo de la consola). */
   html[data-diseno="ds3"] .ds3-cabecera-titulo-ds3.ds3-solo[hidden] { display: block; min-width: 0; }
@@ -433,6 +413,8 @@ html[data-diseno="ds3"] .ds3-alcance-filtros.ds3-alcance-filtros { height: 32px;
 /* La raiz ds3 mide 13 px: las alturas en rem de Tailwind encogen, asi que los controles de la barra fijan su alto en px. */
 html[data-diseno="ds3"] .ds3-alcance-filtros.ds3-alcance-filtros { padding: 0 10px; font-size: 13px; }
 html[data-diseno="ds3"] .ds3-alcance-chip.ds3-alcance-chip { height: 28px; font-size: 12px; }
+/* Ambito restaurantes: el chip mide --control-chip (28; 44 con dedo, area de toque). */
+html[data-diseno="ds3"][data-ambito="restaurantes"] .ds3-alcance-chip.ds3-alcance-chip { height: var(--control-chip); }
 html[data-diseno="ds3"] .ds3-alcance-chip button { width: 24px; height: 24px; }
 
 /* ---- 4. Superposiciones: Drawer (420/480/640), Modal (440/560), Popover (340) -------------------------------------
@@ -602,9 +584,7 @@ html[data-diseno="ds3"] [data-carga-tamano="pantalla"] .carga-logo { visibility:
     color: hsl(var(--foreground));
   }
   /* «Más» de 44 (borde, radio 12) a la derecha de la cabecera. */
-  /* «Guía» de 44 (icono, mismo marco que «Más»): en 390 tambien se abre la guia de la pantalla (auditoria R2 #3). */
-  html[data-diseno="ds3"] .ds3-movil-mas.ds3-solo[hidden],
-  html[data-diseno="ds3"] .ds3-movil-guia.ds3-solo[hidden] {
+  html[data-diseno="ds3"] .ds3-movil-mas.ds3-solo[hidden] {
     position: relative;
     display: inline-flex;
     flex: none;
@@ -615,10 +595,8 @@ html[data-diseno="ds3"] [data-carga-tamano="pantalla"] .carga-logo { visibility:
     border-radius: 12px;
     color: hsl(var(--foreground));
   }
-  html[data-diseno="ds3"] .ds3-movil-mas.ds3-solo[hidden],
-  html[data-diseno="ds3"] .ds3-movil-guia.ds3-solo[hidden] { border: 1px solid hsl(var(--border)); background-color: hsl(var(--card)); }
-  html[data-diseno="ds3"] .ds3-movil-mas svg,
-  html[data-diseno="ds3"] .ds3-movil-guia svg { width: 20px; height: 20px; }
+  html[data-diseno="ds3"] .ds3-movil-mas.ds3-solo[hidden] { border: 1px solid hsl(var(--border)); background-color: hsl(var(--card)); }
+  html[data-diseno="ds3"] .ds3-movil-mas svg { width: 20px; height: 20px; }
   html[data-diseno="ds3"] .ds3-movil-acciones.ds3-movil-acciones { gap: 8px; }
   html[data-diseno="ds3"] .ds3-movil-campana.ds3-solo[hidden] {
     display: inline-flex;

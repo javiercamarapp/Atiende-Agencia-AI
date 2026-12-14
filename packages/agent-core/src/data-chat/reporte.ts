@@ -198,9 +198,9 @@ export async function ejecutarHerramientasReporte(opts: EjecutarHerramientasOpti
   return { tablas, omitidas };
 }
 
-/** "Todo lo que mueve dinero": despachos siempre, y cualquier tabla con una columna en MXN. */
+/** "Todo lo que mueve dinero": cualquier tabla con una columna en MXN. */
 export function esReporteFinanciero(vertical: string, tablas: readonly ReporteTabla[]): boolean {
-  return vertical === "despachos" || tablas.some((t) => t.columns.some((c) => c.kind === "mxn"));
+  return tablas.some((t) => t.columns.some((c) => c.kind === "mxn"));
 }
 
 // ---------------------------------------------------------------------------------------------------------------

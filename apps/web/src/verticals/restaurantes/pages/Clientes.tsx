@@ -32,8 +32,8 @@ import { restaurantesClientes } from "@atiende/ui/i18n/restaurantes/clientes";
 import { Crown, Receipt, Repeat, Search, Upload, Users } from "lucide-react";
 import { fetchBranches } from "../dashboard-client.ts";
 import type { BranchOption } from "../dashboard-client.ts";
-import { fetchCarteraKpis, fetchCustomers, fetchDistribucionTier } from "../lib/customers-client.ts";
-import type { CarteraKpisWire, CustomerSummary, DistribucionTierWire, CustomerTier, FrecuenciaCliente } from "../lib/customers-client.ts";
+import { etiquetaProcedencia, fetchCarteraKpis, fetchCustomers, fetchDistribucionTier, fetchProcedencias } from "../lib/customers-client.ts";
+import type { CarteraKpisWire, CustomerSummary, DistribucionTierWire, CustomerTier, FrecuenciaCliente, OrdenCartera, ProcedenciasWire, SegmentoCliente } from "../lib/customers-client.ts";
 import { ImportarClientesDialog } from "../components/ImportarClientesDialog.tsx";
 import { CUSTOMER_TIER_META, CUSTOMER_TIER_TONES, tierBadgeClase } from "../lib/status-tones.ts";
 import { BotonExportar } from "../components/BotonExportar.tsx";
@@ -55,6 +55,11 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
   const [frecuencia, setFrecuencia] = useState<FrecuenciaCliente | "">("");
   const [inactivoDias, setInactivoDias] = useState<number | "">("");
   const [branchId, setBranchId] = useState("");
+  // Migracion 118: procedencia, segmento del gym y ranking. Las opciones de procedencia salen de la cartera real (GET .../procedencias).
+  const [procedencia, setProcedencia] = useState("");
+  const [segmento, setSegmento] = useState<SegmentoCliente | "">("");
+  const [orden, setOrden] = useState<OrdenCartera | "">("");
+  const [procedencias, setProcedencias] = useState<ProcedenciasWire | null>(null);
   const [sucursales, setSucursales] = useState<readonly BranchOption[]>([]);
   const [customers, setCustomers] = useState<readonly CustomerSummary[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
@@ -67,7 +72,16 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
   const [version, setVersion] = useState(0);
   const puedeImportar = ADMIN_ROLES.has(role);
 
-  const filtrosActivos = { nivel: nivel || undefined, frecuencia: frecuencia || undefined, inactivoDias: inactivoDias || undefined, branchId: branchId || undefined };
+  const filtrosActivos = {
+    nivel: nivel || undefined,
+    frecuencia: frecuencia || undefined,
+    inactivoDias: inactivoDias || undefined,
+    branchId: branchId || undefined,
+    procedencia: procedencia || undefined,
+    segmento: segmento || undefined,
+    orden: orden || undefined,
+  };
+  const pidioFiltro118 = procedencia !== "" || segmento !== "" || orden !== "";
 
   useEffect(() => {
     let cancelado = false;
@@ -78,6 +92,17 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       cancelado = true;
     };
   }, [apiBaseUrl, token, orgSlug]);
+
+  // Fuentes de procedencia de la cartera (118). Sin la migracion o si falla, los filtros de procedencia no se muestran (nunca tumba la lista).
+  useEffect(() => {
+    let cancelado = false;
+    fetchProcedencias(fetch, apiBaseUrl, token, propertyId)
+      .then((p) => !cancelado && setProcedencias(p && p.disponible === true && Array.isArray(p.procedencias) ? p : { disponible: false }))
+      .catch(() => !cancelado && setProcedencias({ disponible: false }));
+    return () => {
+      cancelado = true;
+    };
+  }, [apiBaseUrl, token, propertyId, version]);
 
   // KPIs de cartera (no dependen de los filtros). Sin respuesta no se pintan: nunca tumban la lista.
   useEffect(() => {
@@ -115,7 +140,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
     return () => {
       cancelado = true;
     };
-  }, [apiBaseUrl, token, propertyId, search, nivel, frecuencia, inactivoDias, branchId, version]);
+  }, [apiBaseUrl, token, propertyId, search, nivel, frecuencia, inactivoDias, branchId, procedencia, segmento, orden, version]);
 
   async function verMas() {
     if (!nextCursor) return;
@@ -131,7 +156,9 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
     }
   }
 
-  const hayFiltros = nivel !== "" || frecuencia !== "" || inactivoDias !== "" || branchId !== "" || search !== "";
+  const hayFiltros = nivel !== "" || frecuencia !== "" || inactivoDias !== "" || branchId !== "" || search !== "" || procedencia !== "" || segmento !== "";
+  const fuentes = procedencias && procedencias.disponible ? procedencias.procedencias : [];
+  const hayGym = fuentes.some((f) => f.valor === "gym");
   const k = kpis && kpis.disponible ? kpis : null;
 
   return (
@@ -254,8 +281,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           ))}
         </Selector>
         {sucursales.length > 1 && (
-          <Selector id="restaurantes-clientes-sucursal" aria-label={t("restaurantes.clientes.filtro.sucursal")} size="sm" value={branchId} onChange={(e) => setBranchId(e.target.value)} wrapperClassName="w-auto" className="rounded-full">
-            <option value="">{t("restaurantes.clientes.filtro.todasSucursales")}</option>
+          <Selector id="restaurantes-clientes-sucursal" aria-label={t("restaurantes.clientes.filtro.pidioEn")} size="sm" value={branchId} onChange={(e) => setBranchId(e.target.value)} wrapperClassName="w-auto" className="rounded-full">
+            <option value="">{t("restaurantes.clientes.filtro.todasMarcas")}</option>
             {sucursales.map((b) => (
               <option key={b.propertyId} value={b.propertyId}>
                 {b.name}
@@ -263,11 +290,35 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
             ))}
           </Selector>
         )}
+        {fuentes.length > 0 && (
+          <Selector id="restaurantes-clientes-procedencia" aria-label={t("restaurantes.clientes.filtro.procedencia")} size="sm" value={procedencia} onChange={(e) => setProcedencia(e.target.value)} wrapperClassName="w-auto" className="rounded-full">
+            <option value="">{t("restaurantes.clientes.filtro.todasProcedencias")}</option>
+            {fuentes.map((f) => (
+              <option key={f.valor} value={f.valor}>
+                {etiquetaProcedencia(f.valor)} · {f.clientes}
+              </option>
+            ))}
+          </Selector>
+        )}
+        {hayGym && (
+          <Selector id="restaurantes-clientes-segmento" aria-label={t("restaurantes.clientes.filtro.segmento")} size="sm" value={segmento} onChange={(e) => setSegmento(e.target.value as SegmentoCliente | "")} wrapperClassName="w-auto" className="rounded-full">
+            <option value="">{t("restaurantes.clientes.filtro.todosSegmentos")}</option>
+            <option value="gym">{t("restaurantes.clientes.filtro.soloGym")}</option>
+            <option value="sin_gym">{t("restaurantes.clientes.filtro.sinGym")}</option>
+          </Selector>
+        )}
+        {procedencias?.disponible && (
+          <Selector id="restaurantes-clientes-orden" aria-label={t("restaurantes.clientes.filtro.orden")} size="sm" value={orden} onChange={(e) => setOrden(e.target.value as OrdenCartera | "")} wrapperClassName="w-auto" className="rounded-full">
+            <option value="">{t("restaurantes.clientes.filtro.ordenNormal")}</option>
+            <option value="gastado">{t("restaurantes.clientes.filtro.ordenGasto")}</option>
+            <option value="pedidos">{t("restaurantes.clientes.filtro.ordenPedidos")}</option>
+          </Selector>
+        )}
       </div>
 
       {!filtrosDisponibles && (
         <Callout tone="neutral" titulo={t("restaurantes.clientes.filtrosNoDisponibles")} data-testid="clientes-filtros-sin-migracion">
-          {t("restaurantes.clientes.filtrosRequieren")}
+          {t(pidioFiltro118 ? "restaurantes.clientes.filtrosRequieren118" : "restaurantes.clientes.filtrosRequieren")}
         </Callout>
       )}
       {error && <EstadoError mensaje={error} onReintentar={() => setVersion((v) => v + 1)} />}
@@ -300,6 +351,21 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
                         <span className="block truncate text-ui font-medium text-foreground">{c.name ?? c.phone}</span>
                         <span className="block truncate text-xs text-muted-foreground">{c.phone}</span>
                         <span className="block truncate text-xs text-muted-foreground sm:hidden">{resumenPedidos}</span>
+                        {((c.procedencia?.length ?? 0) > 0 || (c.totalGastado ?? 0) > 0 || (c.marcas?.length ?? 0) > 0) && (
+                          <span className="mt-1 flex flex-wrap items-center gap-1" data-testid="cliente-procedencia">
+                            {(c.totalGastado ?? 0) > 0 && (
+                              <span className="text-xs font-medium text-foreground">{t("restaurantes.clientes.gastado", { monto: `$${formatMoney(c.totalGastado ?? 0)}` })}</span>
+                            )}
+                            {c.procedencia?.map((p) => (
+                              <StatusBadge key={p} dot={false} tone="neutral" className="px-2 py-0.5">
+                                {etiquetaProcedencia(p)}
+                              </StatusBadge>
+                            ))}
+                            {c.marcas && c.marcas.length > 0 && (
+                              <span className="truncate text-xs text-muted-foreground">{t("restaurantes.clientes.pidioEnMarcas", { marcas: c.marcas.map((m) => m.nombre ?? "—").join(", ") })}</span>
+                            )}
+                          </span>
+                        )}
                       </span>
                       <span className="hidden shrink-0 text-xs text-muted-foreground sm:block">{resumenPedidos}</span>
                       {c.tier && (

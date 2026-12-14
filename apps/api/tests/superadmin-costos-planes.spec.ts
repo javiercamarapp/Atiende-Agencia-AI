@@ -49,7 +49,7 @@ describe("superadmin costos y planes -- gateo", () => {
       expect((await t.app.request(path)).status, path).toBe(401);
     }
     expect((await req(t.app, "PUT", "/superadmin/costos/tipo-cambio", { fecha: "2026-09-01", mxnPorUsd: 18, fuente: "Banxico" }, bearer(st.token))).status).toBe(403);
-    expect((await req(t.app, "PUT", "/superadmin/planes/plan-x", { nombre: "Plan X", vertical: "citas" }, bearer(st.token))).status).toBe(403);
+    expect((await req(t.app, "PUT", "/superadmin/planes/plan-x", { nombre: "Plan X", vertical: "restaurantes" }, bearer(st.token))).status).toBe(403);
     expect((await req(t.app, "POST", "/superadmin/planes/asignaciones", { organizationId: t.org, planId: "restaurantes-estandar", motivo: MOTIVO }, bearer(st.token))).status).toBe(403);
   });
 });
@@ -153,7 +153,7 @@ describe("GET /superadmin/costos/resumen", () => {
     expect(await (await get(appNoMig, "/superadmin/costos/resumen", sa.token)).json()).toMatchObject({ disponible: false, organizaciones: [], resumen: null });
     expect(await (await get(appNoMig, "/superadmin/planes", sa.token)).json()).toMatchObject({ disponible: false, planes: [] });
     expect((await req(appNoMig, "PUT", "/superadmin/costos/tipo-cambio", { fecha: "2026-09-01", mxnPorUsd: 18, fuente: "Banxico" }, bearer(sa.token))).status).toBe(503);
-    expect((await req(appNoMig, "PUT", "/superadmin/planes/plan-x", { nombre: "Plan X", vertical: "citas" }, bearer(sa.token))).status).toBe(503);
+    expect((await req(appNoMig, "PUT", "/superadmin/planes/plan-x", { nombre: "Plan X", vertical: "restaurantes" }, bearer(sa.token))).status).toBe(503);
     expect((await req(appNoMig, "POST", "/superadmin/planes/asignaciones", { organizationId: "00000000-0000-4000-8000-000000000001", planId: "plan-x", motivo: MOTIVO }, bearer(sa.token))).status).toBe(503);
   });
 });
@@ -195,28 +195,27 @@ describe("eventos y tipo de cambio", () => {
 });
 
 describe("catalogo de planes", () => {
-  it("lista los seeds de las 6 verticales; las 3 sin precio conocido quedan en null", async () => {
+  it("lista el plan de restaurantes con su precio por asiento", async () => {
     const t = await setup();
     const sa = await t.superadmin();
     const body = (await (await get(t.app, "/superadmin/planes", sa.token)).json()) as { disponible: boolean; planes: Array<{ id: string; vertical: string; precioAsientoMxn: number | null }>; catalogo: { verticales: string[] } };
     expect(body.disponible).toBe(true);
-    expect(body.planes.map((p) => p.vertical).sort()).toEqual(["citas", "despachos", "hoteles", "licitaciones", "rentas", "restaurantes"]);
-    expect(body.planes.find((p) => p.id === "hoteles-estandar")?.precioAsientoMxn).toBe(89);
-    expect(body.planes.find((p) => p.id === "rentas-estandar")?.precioAsientoMxn).toBeNull();
-    expect(body.catalogo.verticales).toHaveLength(6);
+    expect(body.planes.map((p) => p.vertical)).toEqual(["restaurantes"]);
+    expect(body.planes.find((p) => p.id === "restaurantes-estandar")?.precioAsientoMxn).toBe(799);
+    expect(body.catalogo.verticales).toEqual(["restaurantes"]);
   });
 
   it("PUT plan valida id, vertical, decimales y negativos; guarda en pesos y los muestra en pesos", async () => {
     const t = await setup();
     const sa = await t.superadmin();
     const put = (id: string, body: unknown) => req(t.app, "PUT", `/superadmin/planes/${id}`, body, bearer(sa.token));
-    expect((await put("X", { nombre: "Plan X", vertical: "citas" })).status).toBe(400);
-    expect((await put("plan-x", { nombre: "P", vertical: "citas" })).status).toBe(400);
+    expect((await put("X", { nombre: "Plan X", vertical: "restaurantes" })).status).toBe(400);
+    expect((await put("plan-x", { nombre: "P", vertical: "restaurantes" })).status).toBe(400);
     expect((await put("plan-x", { nombre: "Plan X", vertical: "gimnasios" })).status).toBe(400);
-    expect((await put("plan-x", { nombre: "Plan X", vertical: "citas", precioBaseMxn: -5 })).status).toBe(400);
-    expect((await put("plan-x", { nombre: "Plan X", vertical: "citas", precioBaseMxn: 10.123 })).status).toBe(400);
-    expect((await put("plan-x", { nombre: "Plan X", vertical: "citas", asientosIncluidos: 1.5 })).status).toBe(400);
-    expect((await put("plan-x", { nombre: "Plan X", vertical: "citas", precioBaseMxn: 1999.5, precioAsientoMxn: 599 })).status).toBe(200);
+    expect((await put("plan-x", { nombre: "Plan X", vertical: "restaurantes", precioBaseMxn: -5 })).status).toBe(400);
+    expect((await put("plan-x", { nombre: "Plan X", vertical: "restaurantes", precioBaseMxn: 10.123 })).status).toBe(400);
+    expect((await put("plan-x", { nombre: "Plan X", vertical: "restaurantes", asientosIncluidos: 1.5 })).status).toBe(400);
+    expect((await put("plan-x", { nombre: "Plan X", vertical: "restaurantes", precioBaseMxn: 1999.5, precioAsientoMxn: 599 })).status).toBe(200);
     const body = (await (await get(t.app, "/superadmin/planes", sa.token)).json()) as { planes: Array<{ id: string; precioBaseMxn: number | null; precioAsientoMxn: number | null; activo: boolean }> };
     expect(body.planes.find((p) => p.id === "plan-x")).toMatchObject({ precioBaseMxn: 1999.5, precioAsientoMxn: 599, activo: true });
   });
@@ -275,10 +274,9 @@ describe("asignacion de plan en dos pasos", () => {
     expect((await solicitar(t, sa.token, { organizationId: t.org, planId: "restaurantes-estandar", motivo: "corto" })).status).toBe(400);
   });
 
-  it("reglas de negocio: vertical distinta 400, plan inexistente 404, una pendiente por organizacion 409, mismo plan 409", async () => {
+  it("reglas de negocio: plan inexistente 404, una pendiente por organizacion 409, mismo plan 409", async () => {
     const t = await setup();
     const sa = await t.superadmin();
-    expect((await solicitar(t, sa.token, { organizationId: t.org, planId: "hoteles-estandar", motivo: MOTIVO })).status).toBe(400);
     expect((await solicitar(t, sa.token, { organizationId: t.org, planId: "plan-que-no-existe", motivo: MOTIVO })).status).toBe(404);
     const ok = await solicitar(t, sa.token, { organizationId: t.org, planId: "restaurantes-estandar", motivo: MOTIVO });
     expect(ok.status).toBe(201);
@@ -317,8 +315,8 @@ describe("asignacion de plan en dos pasos", () => {
   it("organizacion suspendida: no se le asigna plan", async () => {
     const t = await setup();
     const sa = await t.superadmin();
-    t.costos.seedOrganization("00000000-0000-4000-8000-0000000000aa", { vertical: "citas", name: "Clinica suspendida", slug: "clinica-suspendida", status: "suspended" });
-    expect((await solicitar(t, sa.token, { organizationId: "00000000-0000-4000-8000-0000000000aa", planId: "citas-estandar", motivo: MOTIVO })).status).toBe(409);
+    t.costos.seedOrganization("00000000-0000-4000-8000-0000000000aa", { vertical: "restaurantes", name: "Taqueria suspendida", slug: "taqueria-suspendida", status: "suspended" });
+    expect((await solicitar(t, sa.token, { organizationId: "00000000-0000-4000-8000-0000000000aa", planId: "restaurantes-estandar", motivo: MOTIVO })).status).toBe(409);
   });
 });
 
@@ -340,7 +338,7 @@ describe("step-up en las acciones sensibles del catalogo", () => {
 
     for (const [method, path, body] of [
       ["PUT", "/superadmin/costos/tipo-cambio", { fecha: "2026-09-01", mxnPorUsd: 18, fuente: "Banxico FIX" }],
-      ["PUT", "/superadmin/planes/plan-x", { nombre: "Plan X", vertical: "citas" }],
+      ["PUT", "/superadmin/planes/plan-x", { nombre: "Plan X", vertical: "restaurantes" }],
       ["PUT", "/superadmin/planes/restaurantes-estandar/limites/mensajes_mes", { limite: 5, accion: "avisar" }],
       ["DELETE", "/superadmin/planes/restaurantes-estandar/limites/mensajes_mes", {}],
     ] as const) {

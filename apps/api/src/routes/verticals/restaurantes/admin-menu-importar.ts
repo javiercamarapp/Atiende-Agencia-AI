@@ -39,7 +39,6 @@ import type { AppDeps } from "../../../deps.ts";
 import { RESTAURANTES_EXTRACCION_MENU_ROLE } from "../../../production/llm-models.ts";
 import { assertAccion } from "./permisos-accion.ts";
 import { assertAdminGeneral } from "./admin-scope.ts";
-import { conAvisoOnboardingListo } from "./onboarding-aviso.ts";
 
 export const IMPORTADOR_MENU_LIMITES = {
   archivoMaxBytes: 3 * 1024 * 1024,
@@ -161,27 +160,25 @@ export function restaurantesAdminMenuImportarRoutes(deps: AppDeps): Hono<CoreAut
     let creados = 0;
     let omitidos = 0;
 
-    await conAvisoOnboardingListo(deps, c, organizationId, async () => {
-      for (const p of aprobados) {
-        const slug = slugCategoria(p.categoria);
-        let categoria = categoriaPorSlug.get(slug);
-        if (!categoria) {
-          categoria = await repo.createCategory(organizationId, { name: p.categoria, slug, displayOrder: orden++ });
-          categoriaPorSlug.set(slug, categoria);
-          nombreCategoriaPorId.set(categoria.id, categoria.name);
-          categoriasCreadas += 1;
-        }
-        const clave = claveProductoImportacion(p.nombre, categoria.name);
-        if (existentes.has(clave)) {
-          omitidos += 1;
-          continue;
-        }
-        existentes.add(clave);
-        const producto = await repo.createProduct(organizationId, { name: p.nombre, price: p.precio, description: p.descripcion, categoryId: categoria.id, isAvailable: true });
-        await repo.upsertBranchProductState(propertyId, producto.id, p.precio, true);
-        creados += 1;
+    for (const p of aprobados) {
+      const slug = slugCategoria(p.categoria);
+      let categoria = categoriaPorSlug.get(slug);
+      if (!categoria) {
+        categoria = await repo.createCategory(organizationId, { name: p.categoria, slug, displayOrder: orden++ });
+        categoriaPorSlug.set(slug, categoria);
+        nombreCategoriaPorId.set(categoria.id, categoria.name);
+        categoriasCreadas += 1;
       }
-    });
+      const clave = claveProductoImportacion(p.nombre, categoria.name);
+      if (existentes.has(clave)) {
+        omitidos += 1;
+        continue;
+      }
+      existentes.add(clave);
+      const producto = await repo.createProduct(organizationId, { name: p.nombre, price: p.precio, description: p.descripcion, categoryId: categoria.id, isAvailable: true });
+      await repo.upsertBranchProductState(propertyId, producto.id, p.precio, true);
+      creados += 1;
+    }
 
     await repo.registrarAuditoria({
       organizationId,

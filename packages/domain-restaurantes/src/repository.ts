@@ -1,3 +1,4 @@
+import type { CustomerMetricas, DatosOrigenPedido, ProcedenciasCartera } from "./clientes-procedencia.ts";
 // Puerto de acceso a datos de domain-restaurantes — mismo patrón dual de adaptador
 // que ya usa @atiende/core-conversation (InMemoryStateStore/RedisLockStore
 // implementando cada uno su propio puerto, StateStore/LockStore): un puerto TS
@@ -7,9 +8,13 @@
 // función de negocio de customers.ts/orders.ts/whatsapp/* toca SQL directamente —
 // todas pasan por aquí, así que el mismo código de negocio corre igual en tests y
 // en producción.
+import type { Destino } from "./mapas/tipos.ts";
+import type { ConfigEnvioSucursal, EnvioDePedido, LluviaSucursal, OrderEnvioInfo, TarifaEnvio } from "./tarifa-envio.ts";
 import type { LecturaResumenConfig, ResumenConfig, VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
 import type { ClaveContadorAgente } from "./whatsapp/contadores-agente.ts";
 import type { EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino } from "./aviso-en-camino.ts";
+import type { AvisoPagoTransferencia, EstadoPagoTransferencia, LecturaDatosTransferencia } from "./pago-transferencia.ts";
+import type { SolicitudRepartoInput } from "./reparto/mensajes.ts";
 import type { ConocimientoEntrada, ConocimientoLectura, ConocimientoPatch, NuevaConocimientoEntrada } from "./conocimiento/types.ts";
 import type { OrderFlowContext, OrderFlowSnapshot, OrderFlowState, OrderFlowWriteResult } from "./agent-tools/order-flow.ts";
 import type {
@@ -110,7 +115,7 @@ export interface NewOrderRecord {
   readonly items: readonly PersistedOrderItem[];
   readonly source: "web" | "voice" | "whatsapp" | "admin";
   readonly notes: string | null;
-  readonly paymentMethod: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null;
   readonly callTranscript: string | null;
   readonly callRecordingUrl: string | null;
   /** Migracion 031: canal, propina y hora prometida de recogida. `create_order_idempotent` viejo
@@ -122,6 +127,19 @@ export interface NewOrderRecord {
    * lo crea en estado `programado`. El create_order_idempotent VIEJO ignora la llave y lo crearia inmediato:
    * `createOrder` por eso verifica `supportsScheduledOrders()` antes de mandarla. */
   readonly programadoPara?: string | null;
+}
+
+/** Fila de `restaurantes.avisos_del_telefono` (migracion 193), con los nombres de columna del suelto (FilaAviso / FilaAvisoAlergia). */
+export interface AvisoDelTelefono {
+  readonly id: string;
+  readonly property_id: string | null;
+  readonly reason: string | null;
+  readonly message: string | null;
+  readonly resolved: boolean;
+  readonly created_at: string;
+  /** El «ahora» de quien fechó `created_at` (el now() de la base al leer). La edad de un aviso se mide contra este instante, nunca contra el reloj del proceso:
+   * los dos relojes pueden no coincidir (desfase entre la función y la base, reloj simulado de la medición). Ausente = el llamador usa su propio reloj. */
+  readonly ahora_bd?: string;
 }
 
 export interface ConversationMessage {
@@ -138,6 +156,18 @@ export interface ConversationMessage {
   readonly at?: string;
   /** Persona del panel que contesto (`autor: "humano"`). */
   readonly staffId?: string;
+  /** Cerebro v2 (bloque 4): las herramientas del turno que leen las guardas de sesion del suelto (cotizar/crear/estado), con el resultado recortado. Solo en el
+   * mensaje del asistente; metadato del hilo (no se manda al modelo ni se muestra). Ver whatsapp/cerebro-v2/hilo-herramientas.ts. */
+  readonly herramientas?: readonly HerramientaDelHilo[];
+}
+
+/** Una llamada de herramienta guardada en el hilo (cerebro v2): `argumentos` y `resultado` son JSON (el resultado, recortado). */
+export interface HerramientaDelHilo {
+  readonly id: string;
+  readonly nombre: string;
+  readonly argumentos: string;
+  readonly resultado: string;
+  readonly at: string;
 }
 
 // ---- KPIs de admin (Fase 3, ver diseño §2) ----
@@ -276,8 +306,14 @@ export interface RestaurantesRepository {
    * `pending`), serializados — nunca dos filas reales por una sola intención real de
    * pedido. */
   createOrderIdempotent(order: NewOrderRecord, dedupeFingerprint: string, idempotencyKey: string | null): Promise<Order>;
+  /** Aviso in-app de pedido grande (decision de Omar, 9-nov): el pedido ya entro normal a cocina; la sucursal recibe `restaurantes.pedido.grande`. Opcional (otros repos). */
+  notificarPedidoGrande?(a: { readonly organizationId: string; readonly propertyId: string; readonly orderId: string; readonly orderNumber: number | null; readonly total: number; readonly motivo: string }): Promise<void>;
 
   createCallbackRequest(input: CallbackRequestInput): Promise<CallbackRequest>;
+  /** Cerebro v2 (migracion 193): avisos al equipo (callback_requests) de ESTE telefono en las ultimas `horas` (1..48), del mas reciente al mas viejo, a lo
+   * mas 20. Lo leen la guarda de alergia de crear_pedido y el dedupe por categoria. `null` = no disponible (base sin la 193 o sin el metodo): el llamador
+   * degrada a lo que sabe el hilo, nunca falla. Opcional: los dobles de prueba que no lo implementan se comportan como base sin migrar. */
+  listarAvisosDelTelefono?(organizationId: string, phone: string, horas: number): Promise<readonly AvisoDelTelefono[] | null>;
 
   consumeRateLimit(scope: string, actorHash: string, maxRequests: number, windowSeconds: number): Promise<boolean>;
 
@@ -422,6 +458,29 @@ export interface RestaurantesRepository {
   leerConfigAvisoEnCamino?(organizationId: string): Promise<LecturaConfigAvisoEnCamino>;
   /** Cambia el interruptor (la base exige owner/admin de toda la organizacion: `AvisoEnCaminoConfigRechazadaError`). */
   guardarConfigAvisoEnCamino?(organizationId: string, activo: boolean): Promise<LecturaConfigAvisoEnCamino>;
+  /** Migracion 112: fija el destino del pedido (una fuente menos precisa no pisa a una mas precisa). Base sin la 112: `no_disponible`. */
+  fijarDestinoPedido?(organizationId: string, orderId: string, destino: Destino): Promise<"fijado" | "sin_cambio" | "no_disponible">;
+  /** Migracion 112: link de Maps guardado en el domicilio del cliente (exacto, o el predeterminado si `address` es null). Base sin la 112: null. */
+  mapsUrlDomicilioGuardado?(organizationId: string, customerId: string, address: string | null): Promise<string | null>;
+
+  // ---- Pago por transferencia y solicitud de reparto (migracion 108, pago-transferencia.ts / reparto/mensajes.ts). OPCIONALES: un doble sin ellos o la
+  // base sin la 108 se comportan como «no disponible» (sin datos: el agente escala; sin cola: no se encola). Cada una corre en su SAVEPOINT.
+  /** Datos para transferir de UN alcance (`propertyId` nulo = toda la cuenta). Nunca se registran en logs. */
+  leerDatosTransferencia?(organizationId: string, propertyId: string | null): Promise<LecturaDatosTransferencia>;
+  /** Guarda o borra (texto nulo) los datos de un alcance. La base exige al dueno de toda la organizacion (`PagoTransferenciaSinAccesoError`). */
+  guardarDatosTransferencia?(organizationId: string, propertyId: string | null, texto: string | null): Promise<LecturaDatosTransferencia>;
+  /** «Ya transferi»: el pedido abierto mas reciente con transferencia pendiente de ese telefono pasa a `por_verificar`. null = no habia; undefined = no disponible. */
+  avisarPagoTransferencia?(organizationId: string, phone10: string): Promise<AvisoPagoTransferencia | null | undefined>;
+  /** Estado del pago del pedido con transferencia mas reciente de ese telefono. null = no hay; undefined = no disponible. */
+  leerEstadoPagoTransferenciaReciente?(organizationId: string, phone10: string): Promise<EstadoPagoTransferencia | null | undefined>;
+  /** Una persona del equipo marca el pago verificado; devuelve el estado anterior. `disponible: false` = base sin la 108. */
+  verificarPagoTransferencia?(organizationId: string, orderId: string): Promise<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }>;
+  /** Encola la solicitud de reparto de un pedido (una por pedido). `no_disponible` = base sin la 108. */
+  encolarSolicitudReparto?(input: SolicitudRepartoInput): Promise<"encolada" | "duplicada" | "no_disponible">;
+  /** Plazo de la organizacion para pasar el chat a una persona (migracion 119; sesion de sistema). `null` = sin la 119 o sin configurar: el de siempre. */
+  leerUmbralesEscalacionAgente?(organizationId: string): Promise<{ readonly minutos: number | null; readonly intentos: number | null } | null>;
+  /** Notificacion in-app al gerente: avisar a mano al grupo de reparto (clave de dedupe = id del pedido; sin PII). */
+  notificarSolicitudRepartoManual?(organizationId: string, propertyId: string, orderId: string, folio: number | null): Promise<void>;
 
   // ---- Fase 9 — bandeja de notificaciones internas al staff (ver
   // order-notifications.ts, migrations/009_order_notifications.sql): sin push real
@@ -517,11 +576,22 @@ export interface RestaurantesRepository {
   /** `incidentNote` (opcional): nota libre de la incidencia; solo se guarda cuando `toStatus === "problema"`
    * (columna `incident_note`, migracion 008: no requiere SQL nuevo). */
   updateOrderStatus(organizationId: string, orderId: string, fromStatus: OrderStatus, toStatus: OrderStatus, incidentNote?: string | null): Promise<Order | null>;
+  /** C3 PED-22 (cerebro v2): el cliente cambia SOLO la forma de pago de un pedido aun no despachado (`pending`, `programado` o `por_aprobar`). Actualiza `payment_method` y AGREGA
+   * `notaPago` a las notas del pedido (rastro visible para la sucursal en el panel y la comanda; no se borra nada). Sin SQL nuevo (columnas de siempre). `null` si el pedido no existe,
+   * no es de la organizacion o ya no esta en esos estados. Opcional: un repositorio que no lo implemente deja el cambio al camino de siempre (aviso a la sucursal). */
+  actualizarFormaDePagoPedido?(organizationId: string, orderId: string, paymentMethod: "efectivo" | "tarjeta", notaPago: string): Promise<Order | null>;
 
   findCustomerById(organizationId: string, customerId: string): Promise<Customer | null>;
   listCustomers(organizationId: string, filter: CustomerListFilter): Promise<CustomerListPage>;
   /** Migracion 054. Sin ella: `{ disponible: false }` (nunca un error). */
   getCarteraKpis(organizationId: string): Promise<CarteraKpis>;
+  /** Migracion 118: clientes por fuente de procedencia (facetas del filtro). Sin ella: `{ disponible: false }`. */
+  listProcedenciasCartera(organizationId: string): Promise<ProcedenciasCartera>;
+  /** Ficha: ticket promedio, frecuencia, ultima compra y marcas, calculados de los pedidos de ESTA organizacion (no de notas). `null` si el
+   * cliente no es de la organizacion. La procedencia (118) viene `null` con `procedenciaDisponible: false` en la base sin migrar. */
+  getCustomerMetricas(organizationId: string, customerId: string): Promise<CustomerMetricas | null>;
+  /** Como entro un pedido: fuente, canal y quien lo capturo (090) y el primer evento del historial (050). `null` si no es de la organizacion. */
+  getOrderOrigen(organizationId: string, orderId: string): Promise<DatosOrigenPedido | null>;
   /**
    * Migracion 054: importa la cartera (filas ya normalizadas, hasta 5,000), upsert por (organizacion, telefono) que NO pisa el nombre ni la nota
    * conocidos, SIN crear pedidos y SIN mandar mensajes. Idempotente por `huella` (sha-256 hex del archivo). Sin la migracion: `{ disponible: false }`.
@@ -745,6 +815,20 @@ export interface RestaurantesRepository {
   /** Canal, propina y hora de recogida (migracion 031) de varios pedidos. `[]` contra la base sin migrar:
    * los listados de pedidos NO seleccionan esas columnas para no romperse sin migrar. */
   listOrderPickupInfo(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderPickupInfo[]>;
+
+  // ---- Costo de envio por distancia (migracion 115). Opcionales: un repositorio que no los implementa se comporta como una base sin la 115
+  // (sin tarifa: sin envio). Las lecturas degradan con SAVEPOINT; las escrituras lanzan `RestaurantesConfigUnavailableError` sin migrar. ----
+
+  /** Tarifa y lluvia de la sucursal. `null` = no disponible aun (base sin la 115). */
+  findConfigEnvio?(organizationId: string, propertyId: string): Promise<ConfigEnvioSucursal | null>;
+  /** Guarda (o borra, con `null`) la tarifa. `false` si la RLS no dejo escribir (no es owner/admin de esa sucursal). */
+  guardarTarifaEnvio?(organizationId: string, propertyId: string, tarifa: TarifaEnvio | null): Promise<boolean>;
+  /** Prende o apaga la lluvia (owner/admin/staff con alcance) y avisa al equipo (notificacion in-app). */
+  cambiarLluvia?(organizationId: string, propertyId: string, lloviendo: boolean): Promise<LluviaSucursal>;
+  /** Sesion de sistema: guarda el envio cobrado de un pedido recien creado (best-effort: base sin la 115, no hace nada). */
+  registrarEnvioPedido?(organizationId: string, orderId: string, envio: EnvioDePedido): Promise<void>;
+  /** Envio guardado de varios pedidos. `[]` contra la base sin migrar. */
+  listOrderEnvioInfo?(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderEnvioInfo[]>;
 
   // ---- Pedidos programados (migracion 034). Toda LECTURA degrada contra la base sin migrar (SAVEPOINT) a
   // "no disponible aun" sin lanzar; nunca se crea un pedido programado contra una base vieja. ----

@@ -4,7 +4,8 @@
 // apps/api/src/routes/superadmin-privacidad.ts (ver docs/PRIVACIDAD-PLATAFORMA.md). Referencia operativa,
 // no asesoria legal. Las solicitudes no traen telefono, correo ni nombre del titular.
 import { useCallback, useEffect, useState } from "react";
-import { Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@atiende/ui";
+import { Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@atiende/ui";
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import {
   DERECHO_ETIQUETA,
   ESTADO_ARCO_ETIQUETA,
@@ -60,7 +61,7 @@ interface Datos {
   readonly purgas: RespuestaPurgas;
 }
 
-export function SuperAdminPrivacidadPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
+export function SuperAdminPrivacidadPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
   const base = `${apiBaseUrl.replace(/\/$/, "")}/superadmin/privacidad`;
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,7 +89,8 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token }: { readonly apiBa
   if (!datos) return <EstadoCargando etiqueta="Cargando privacidad…" />;
 
   const encabezado = (
-    <PageHeader
+    <EncabezadoPagina
+      incrustada={incrustada}
       titulo="Privacidad de plataforma"
       descripcion="Solicitudes de derechos ARCO de todas las organizaciones con sus plazos, avisos de privacidad vigentes y registro de purgas por retención. Solo lectura; referencia operativa, no asesoría legal."
     />
@@ -96,7 +98,7 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token }: { readonly apiBa
 
   if (!datos.resumen.disponible) {
     return (
-      <PageContainer>
+      <PageContainer padding={incrustada ? "none" : undefined}>
         {encabezado}
         <Callout tone="warning" titulo="Todavía no disponible en esta base">
           La privacidad de plataforma aún no está habilitada (migración 0036 pendiente de aplicar). Nada se ha purgado ni registrado.
@@ -111,7 +113,7 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token }: { readonly apiBa
   const plazos = datos.arco.plazos;
 
   return (
-    <PageContainer>
+    <PageContainer padding={incrustada ? "none" : undefined}>
       {encabezado}
       {vencidasTotal > 0 && (
         <Callout tone="danger" titulo={`${vencidasTotal} solicitud${vencidasTotal === 1 ? "" : "es"} ARCO vencida${vencidasTotal === 1 ? "" : "s"}`}>

@@ -1,4 +1,5 @@
-import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { defineConfig, loadEnv } from "vite";
@@ -40,8 +41,28 @@ export function interruptorDisenoLegado(valor: string | undefined): Plugin {
   };
 }
 
+// Rediseño estilo Skipper (mapas): maplibre corre sus calculos en un worker. Se sirve desde el mismo origen en RUTA_MOTOR_MAPA
+// (asi la CSP solo necesita worker-src 'self', sin blob:) y se toma del paquete instalado (misma version que la libreria, sin copia
+// versionada en public/). En dev lo sirve un middleware; en build se emite como archivo estatico.
+export const RUTA_MOTOR_MAPA = "/mapa/maplibre-gl-worker.mjs";
+function motorDeMapa(): Plugin {
+  const leer = () => readFileSync(createRequire(resolve(aqui, "../../packages/ui/package.json")).resolve("maplibre-gl/dist/maplibre-gl-worker.mjs"));
+  return {
+    name: "motor-de-mapa",
+    configureServer(server) {
+      server.middlewares.use(RUTA_MOTOR_MAPA, (_req, res) => {
+        res.setHeader("Content-Type", "text/javascript; charset=utf-8");
+        res.end(leer());
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: "asset", fileName: RUTA_MOTOR_MAPA.slice(1), source: leer() });
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
-  plugins: [react(), manifiestoFueraDeDist(), interruptorDisenoLegado(process.env.VITE_DISENO_LEGADO ?? loadEnv(mode, aqui, "VITE_").VITE_DISENO_LEGADO)],
+  plugins: [react(), manifiestoFueraDeDist(), motorDeMapa(), interruptorDisenoLegado(process.env.VITE_DISENO_LEGADO ?? loadEnv(mode, aqui, "VITE_").VITE_DISENO_LEGADO)],
   server: { port: 5173 },
   build: { manifest: true },
 }));

@@ -1,0 +1,407 @@
+/* ds3 / navegacion superior (rediseño estilo Skipper, 14-dic-2026): barra de grupos en pildora, riel marino de acciones rapidas,
+ * menu de cuenta y buscador Ctrl K. Solo aplica con `VerticalShell disposicion="superior"` (restaurantes) y bajo
+ * html[data-diseno="ds3"]: sin la bandera nada coincide. Sin colores literales (solo tokens), sin !important y con movimiento
+ * <= 400 ms; las animaciones viven bajo prefers-reduced-motion: no-preference. Guard: tests/ds3-navegacion-superior-css.spec.ts.
+ *
+ * Medidas de la referencia (Skipper `src/ui/estilos/navegacion.css` y `riel.css`): barra sticky en rejilla marca | pildora | acciones,
+ * botones de grupo de 34 en pildora, menu de 248 con radio 20, riel de 60 a 22 px del borde con botones de 44 y el contenido a 112.
+ */
+
+/* ---- 1. Lienzo en modo superior (escritorio >= 768) ----------------------------------------------------------------
+ * Sin sidebar: el documento hace el scroll (no el marco), la barra queda pegada arriba y el contenido va sobre el lienzo azul palido
+ * (las tarjetas blancas encima). El marco deja de ser tarjeta. */
+@media (min-width: 768px) {
+  html[data-diseno="ds3"] .ds3-shell[data-disposicion="superior"] {
+    display: block;
+    padding: 0;
+    gap: 0;
+    background-color: hsl(var(--background));
+  }
+  html[data-diseno="ds3"] .ds3-shell[data-disposicion="superior"] .ds3-shell-marco.ds3-shell-marco {
+    position: static;
+    top: auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    background-color: transparent;
+    overflow: visible;
+  }
+  html[data-diseno="ds3"] .ds3-shell[data-disposicion="superior"] .ds3-shell-contenido.ds3-shell-contenido {
+    padding: 4px 28px 32px;
+    background-color: transparent;
+    overflow: visible;
+    scrollbar-gutter: auto;
+  }
+  /* Encabezado de la pantalla: fila baja de migas (12.5/600) sobre el contenido; las acciones de la pagina a la derecha. */
+  html[data-diseno="ds3"] .ds3-shell[data-disposicion="superior"] .ds3-cabecera-zona.ds3-cabecera-zona {
+    height: 32px;
+    padding: 0 28px;
+    border-bottom: 0;
+    background-color: transparent;
+  }
+  html[data-diseno="ds3"] .ds3-shell[data-disposicion="superior"] .ds3-cabecera-titulo.ds3-cabecera-titulo {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: hsl(var(--muted-foreground));
+  }
+}
+
+/* Vistas previas a pantalla completa (llamada y WhatsApp) que se montan en el marco: en modo superior el marco ya no es la caja que las
+ * contiene (el documento hace el scroll), asi que pasan a cubrir la ventana por encima de la barra (40) y del riel (35). */
+@media (min-width: 768px) {
+  html[data-diseno="ds3"] .ds3-shell[data-disposicion="superior"] .ds3-shell-marco > [role="dialog"][aria-modal="true"] {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 50;
+  }
+}
+
+/* Con riel (>= 768 y alto >= 480): el contenido y las migas le dejan 112 px (60 del riel + 22 de margen + 30 de aire). */
+@media (min-width: 768px) and (min-height: 480px) {
+  html[data-diseno="ds3"] .ds3-shell[data-con-riel] .ds3-shell-contenido.ds3-shell-contenido,
+  html[data-diseno="ds3"] .ds3-shell[data-con-riel] .ds3-cabecera-zona.ds3-cabecera-zona { padding-left: 112px; }
+}
+@media (min-width: 1200px) and (min-height: 480px) {
+  html[data-diseno="ds3"] .ds3-shell[data-con-riel] .ds3-nav-sup.ds3-nav-sup { padding-left: 112px; }
+}
+
+/* ---- 2. Barra superior ---------------------------------------------------------------------------------------------- */
+html[data-diseno="ds3"] .ds3-nav-sup.ds3-nav-sup {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  align-items: center;
+  /* Marca y acciones a su ancho; la pildora ocupa el resto centrada y, si no cabe, se desliza en horizontal: nunca se encima. */
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 16px;
+  padding: 10px 28px 8px;
+  background: linear-gradient(180deg, hsl(var(--background) / 0.97) 72%, hsl(var(--background) / 0));
+  backdrop-filter: blur(8px);
+}
+html[data-diseno="ds3"] .ds3-nav-marca {
+  justify-self: start;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 36px;
+}
+html[data-diseno="ds3"] .ds3-nav-pildora {
+  display: flex;
+  justify-self: center;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 2px;
+  padding: 4px;
+  border-radius: 999px;
+  background-color: hsl(var(--card));
+  box-shadow: var(--shadow-card);
+}
+html[data-diseno="ds3"] .ds3-grupo-btn {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: hsl(var(--foreground));
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+html[data-diseno="ds3"] .ds3-grupo-btn svg { width: 14px; height: 14px; opacity: 0.6; transition: transform 180ms var(--ease-out); }
+html[data-diseno="ds3"] .ds3-grupo-btn:hover,
+html[data-diseno="ds3"] .ds3-grupo-btn[data-state="open"] { background-color: hsl(var(--primary-soft)); }
+html[data-diseno="ds3"] .ds3-grupo-btn[data-state="open"] svg { transform: rotate(180deg); }
+html[data-diseno="ds3"] .ds3-grupo-btn[data-activo] {
+  background-color: hsl(var(--primary-ink));
+  color: hsl(var(--primary-foreground));
+  box-shadow: 0 4px 12px hsl(var(--primary-ink) / 0.3);
+}
+html[data-diseno="ds3"] .ds3-grupo-btn[data-activo] svg { opacity: 0.85; }
+html[data-diseno="ds3"] .ds3-grupo-btn:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+
+/* Menu de un grupo (Popover de @atiende/ui): 248 px, radio 20, sombra de menu, enlaces de 36. */
+html[data-diseno="ds3"] .ds3-grupo-menu.ds3-grupo-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: auto;
+  min-width: 248px;
+  padding: 8px;
+  border-radius: 20px;
+  box-shadow: var(--shadow-menu);
+}
+html[data-diseno="ds3"] .ds3-grupo-enlace {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 12px;
+  border-radius: 13px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: hsl(var(--foreground));
+}
+html[data-diseno="ds3"] .ds3-grupo-enlace svg { width: 16px; height: 16px; flex: none; color: hsl(var(--action)); }
+html[data-diseno="ds3"] .ds3-grupo-enlace:hover,
+html[data-diseno="ds3"] .ds3-grupo-enlace:focus-visible { background-color: hsl(var(--primary-soft)); outline: none; }
+html[data-diseno="ds3"] .ds3-grupo-enlace[aria-current="page"] { background-color: hsl(var(--primary-soft-hover)); color: hsl(var(--primary-ink)); }
+html[data-diseno="ds3"] .ds3-grupo-aqui { margin-left: auto; font-size: 11.5px; font-weight: 650; color: hsl(var(--primary-ink)); }
+
+/* Acciones de la derecha: buscar, campana y cuenta (circulos de 36 con la sombra de tarjeta). */
+html[data-diseno="ds3"] .ds3-nav-acciones { justify-self: end; display: flex; align-items: center; gap: 10px; min-width: 0; }
+html[data-diseno="ds3"] .ds3-circulo {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex: none;
+  border-radius: 999px;
+  background-color: hsl(var(--card));
+  color: hsl(var(--foreground));
+  box-shadow: var(--shadow-card);
+  transition: background-color 180ms var(--ease-out);
+}
+html[data-diseno="ds3"] .ds3-circulo svg { width: 17px; height: 17px; }
+html[data-diseno="ds3"] .ds3-circulo:hover { background-color: hsl(var(--primary-soft)); }
+html[data-diseno="ds3"] .ds3-circulo[aria-current="page"] { background-color: hsl(var(--primary-ink)); color: hsl(var(--primary-foreground)); }
+html[data-diseno="ds3"] .ds3-circulo:focus-visible,
+html[data-diseno="ds3"] .ds3-buscar-btn:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+html[data-diseno="ds3"] .ds3-circulo-avatar { font-size: 14px; font-weight: 700; color: hsl(var(--primary-ink)); background-color: hsl(var(--primary-soft)); }
+html[data-diseno="ds3"] .ds3-contador {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border: 2px solid hsl(var(--card));
+  border-radius: 999px;
+  background-color: hsl(var(--action));
+  color: hsl(var(--action-foreground));
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+html[data-diseno="ds3"] .ds3-buscar-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 36px;
+  padding: 0 6px 0 12px;
+  border-radius: 999px;
+  background-color: hsl(var(--card));
+  color: hsl(var(--muted-foreground));
+  box-shadow: var(--shadow-card);
+  font-size: 13px;
+  font-weight: 600;
+  transition: background-color 180ms var(--ease-out);
+}
+html[data-diseno="ds3"] .ds3-buscar-btn svg { width: 16px; height: 16px; }
+html[data-diseno="ds3"] .ds3-buscar-btn:hover { background-color: hsl(var(--primary-soft)); }
+html[data-diseno="ds3"] .ds3-kbd {
+  padding: 4px 6px;
+  border: 1px solid hsl(var(--border-strong));
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1;
+  white-space: nowrap;
+  color: hsl(var(--muted-foreground));
+}
+html[data-diseno="ds3"] .ds3-nav-sucursal { min-width: 0; max-width: 220px; }
+/* En la barra el selector va en una sola linea: su rotulo «Sucursal activa» queda solo para lectores de pantalla. */
+html[data-diseno="ds3"] .ds3-nav-sucursal p:first-child {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Marca del negocio activo (113): su logo en un cuadro de 36 px con radio, o un monograma con la inicial si no hay logo o no carga. */
+html[data-diseno="ds3"] .ds3-nav-logo {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  overflow: hidden;
+  border-radius: 10px;
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--card));
+}
+html[data-diseno="ds3"] .ds3-nav-logo img { width: 100%; height: 100%; object-fit: contain; }
+html[data-diseno="ds3"] .ds3-nav-monograma {
+  font-family: var(--font-display, inherit);
+  font-size: 16px;
+  font-weight: 800;
+  color: hsl(var(--primary-foreground));
+  background: hsl(var(--primary));
+  border-color: transparent;
+}
+html[data-diseno="ds3"] .ds3-nav-marca-texto {
+  min-width: 0;
+  max-width: 180px;
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 750;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: hsl(var(--foreground));
+}
+
+/* Menu de cuenta: nombre + rol arriba, filas del pie (notificaciones, seguridad, administracion), tema, idioma y salir. */
+html[data-diseno="ds3"] .ds3-cuenta-menu.ds3-cuenta-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 264px;
+  padding: 8px;
+  border-radius: 20px;
+  box-shadow: var(--shadow-menu);
+}
+html[data-diseno="ds3"] .ds3-cuenta-nombre { padding: 8px 12px 10px; margin-bottom: 4px; border-bottom: 1px solid hsl(var(--border)); }
+html[data-diseno="ds3"] .ds3-cuenta-nombre b { display: block; font-size: 13px; color: hsl(var(--foreground)); }
+html[data-diseno="ds3"] .ds3-cuenta-nombre small { font-size: 11.5px; color: hsl(var(--muted-foreground)); }
+html[data-diseno="ds3"] .ds3-cuenta-ajustes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-top: 1px solid hsl(var(--border)); margin-top: 4px; }
+
+/* Puntos de corte de la referencia: la barra se encoge antes de envolver; en < 768 la sustituyen MobileHeader y BottomNav. */
+@media (max-width: 1360px) {
+  html[data-diseno="ds3"] .ds3-buscar-btn .ds3-buscar-texto,
+  html[data-diseno="ds3"] .ds3-buscar-btn .ds3-kbd { display: none; }
+  html[data-diseno="ds3"] .ds3-buscar-btn { width: 36px; padding: 0; justify-content: center; }
+  html[data-diseno="ds3"] .ds3-nav-sucursal { max-width: 168px; }
+}
+@media (max-width: 1100px) {
+  html[data-diseno="ds3"] .ds3-nav-marca-texto { display: none; }
+  html[data-diseno="ds3"] .ds3-grupo-btn { padding: 0 11px; }
+}
+@media (max-width: 920px) {
+  html[data-diseno="ds3"] .ds3-grupo-btn { padding: 0 9px; }
+  html[data-diseno="ds3"] .ds3-grupo-btn svg { display: none; }
+  html[data-diseno="ds3"] .ds3-nav-sup.ds3-nav-sup { gap: 10px; padding-left: 16px; padding-right: 16px; }
+}
+
+/* ---- 3. Riel marino de acciones rapidas ----------------------------------------------------------------------------
+ * Fijo a 22 px del borde, centrado en vertical; no cubre nada: el contenido le deja 112 px (seccion 1). Botones de 44 con su nombre
+ * flotante al hover y al foco (texto real del enlace: nombre accesible, no tooltip). Solo >= 768 y con alto >= 480. */
+html[data-diseno="ds3"] .ds3-riel {
+  position: fixed;
+  left: 22px;
+  top: 50%;
+  z-index: 35;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 60px;
+  padding: 10px 0;
+  border-radius: 30px;
+  background-color: hsl(var(--marino));
+  box-shadow: var(--shadow-destacada);
+  transform: translateY(-50%);
+}
+@media (min-width: 768px) and (min-height: 480px) {
+  html[data-diseno="ds3"] .ds3-riel { display: flex; }
+}
+html[data-diseno="ds3"] .ds3-riel-lista { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+html[data-diseno="ds3"] .ds3-riel-btn {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  color: hsl(var(--marino-foreground) / 0.82);
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+html[data-diseno="ds3"] .ds3-riel-btn svg { width: 19px; height: 19px; }
+html[data-diseno="ds3"] .ds3-riel-btn:hover,
+html[data-diseno="ds3"] .ds3-riel-btn[aria-current="page"] { background-color: hsl(var(--marino-foreground) / 0.14); color: hsl(var(--marino-foreground)); }
+html[data-diseno="ds3"] .ds3-riel-btn:focus-visible { outline: 2px solid hsl(var(--marino-foreground)); outline-offset: 1px; }
+html[data-diseno="ds3"] .ds3-riel-etq {
+  position: absolute;
+  left: calc(100% + 16px);
+  top: 50%;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background-color: hsl(var(--marino));
+  color: hsl(var(--marino-foreground));
+  font-size: 12.5px;
+  font-weight: 650;
+  white-space: nowrap;
+  box-shadow: var(--shadow-destacada);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-4px, -50%);
+  transition: opacity 180ms var(--ease-out), transform 180ms var(--ease-out);
+}
+html[data-diseno="ds3"] .ds3-riel-btn:hover .ds3-riel-etq,
+html[data-diseno="ds3"] .ds3-riel-btn:focus-visible .ds3-riel-etq { opacity: 1; transform: translate(0, -50%); }
+html[data-diseno="ds3"] .ds3-riel-sep { width: 30px; margin: 2px 0; border: 0; border-top: 1px solid hsl(var(--marino-foreground) / 0.2); }
+
+/* Medidor de carga de cocina (anillo de 40): solo existe con dato real; el avance es stroke-dasharray sobre pathLength 100. */
+html[data-diseno="ds3"] .ds3-anillo { width: 40px; height: 40px; overflow: visible; }
+html[data-diseno="ds3"] .ds3-anillo circle { fill: none; stroke-width: 4; }
+html[data-diseno="ds3"] .ds3-anillo-fondo { stroke: hsl(var(--marino-foreground) / 0.22); }
+html[data-diseno="ds3"] .ds3-anillo-avance { stroke: hsl(var(--marino-foreground)); stroke-linecap: round; transition: stroke-dasharray 400ms var(--ease-out); }
+html[data-diseno="ds3"] .ds3-anillo-avance[data-nivel="alto"] { stroke: hsl(var(--highlight)); }
+html[data-diseno="ds3"] .ds3-anillo text { fill: hsl(var(--marino-foreground)); font-size: 9.5px; font-weight: 700; }
+
+/* ---- 4. Buscador Ctrl K (dentro del Modal md de @atiende/ui) --------------------------------------------------------- */
+html[data-diseno="ds3"] .ds3-buscador-grupo { display: flex; flex-direction: column; gap: 2px; }
+html[data-diseno="ds3"] .ds3-buscador-titulo {
+  padding: 4px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: hsl(var(--muted-foreground));
+}
+html[data-diseno="ds3"] .ds3-buscador-lista { display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 0; list-style: none; }
+html[data-diseno="ds3"] .ds3-buscador-enlace {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 13px;
+  color: hsl(var(--foreground));
+}
+html[data-diseno="ds3"] .ds3-buscador-enlace svg { width: 16px; height: 16px; flex: none; color: hsl(var(--action)); }
+html[data-diseno="ds3"] .ds3-buscador-enlace small { margin-left: auto; font-size: 11.5px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+html[data-diseno="ds3"] .ds3-buscador-enlace:hover,
+html[data-diseno="ds3"] .ds3-buscador-enlace:focus-visible { background-color: hsl(var(--primary-soft)); outline: none; }
+html[data-diseno="ds3"] .ds3-buscador-nota { padding: 4px 8px; font-size: 12px; color: hsl(var(--muted-foreground)); }
+
+@media (prefers-reduced-motion: no-preference) {
+  html[data-diseno="ds3"] .ds3-grupo-menu[data-state="open"],
+  html[data-diseno="ds3"] .ds3-cuenta-menu[data-state="open"] { animation: ds3-nav-caer 180ms var(--ease-out); }
+  @keyframes ds3-nav-caer {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: none; }
+  }
+}
+
+/* Alto contraste: el riel y la pildora conservan su contorno con el color del sistema. */
+@media (forced-colors: active) {
+  html[data-diseno="ds3"] .ds3-riel,
+  html[data-diseno="ds3"] .ds3-nav-pildora { border: 1px solid CanvasText; }
+  html[data-diseno="ds3"] .ds3-grupo-btn[data-activo] { outline: 2px solid Highlight; }
+}

@@ -1,6 +1,6 @@
 // Motor puro de "Salud operativa" -- SIN I/O, 100% testeable. Traduce el
 // estado crudo que llega de `@atiende/db::SaludRepository` (latidos de
-// cron, salud de colas, últimas corridas de fuentes de licitaciones) y del
+// cron y salud de colas) y del
 // gasto de LLM (`@atiende/db::LlmPlatformBudgetRow`, ya expuesto por
 // `apps/api/src/routes/superadmin-llm-usage.ts` -- reutilizado, NUNCA
 // duplicado aquí) en un veredicto DETERMINISTA: nunca un LLM opinando sobre
@@ -82,15 +82,6 @@ export interface OutboxQueueHealthRow {
  *  esperando se vuelve una señal real de atasco. */
 export const OLDEST_PENDING_ALERT_HOURS = 2;
 
-export interface LicitacionesFuenteRunRow {
-  readonly organizationId: string;
-  readonly organizationName: string;
-  readonly source: string;
-  readonly state: string;
-  readonly finishedAt: string;
-  readonly message: string;
-}
-
 export interface LlmPlatformBudgetSalud {
   readonly monthlyCapMicroUsd: number;
   readonly alertThresholdPct: number;
@@ -118,13 +109,11 @@ export interface CronConEstado {
 export interface CalcularAlertasInput {
   readonly crons: readonly CronConEstado[] | null;
   readonly colas: readonly OutboxQueueHealthRow[] | null;
-  readonly licitacionesFuentes: readonly LicitacionesFuenteRunRow[] | null;
   readonly llmPlatformBudget: LlmPlatformBudgetSalud | null;
 }
 
 const HREF_CRONS = "/superadmin/salud/crons";
 const HREF_COLAS = "/superadmin/salud/colas";
-const HREF_LICITACIONES_FUENTES = "/superadmin/salud/licitaciones-fuentes";
 const HREF_GASTO_API = "/superadmin/consumo-ia";
 
 function alertasCrons(crons: readonly CronConEstado[] | null): Alerta[] {
@@ -187,30 +176,6 @@ function alertasColas(colas: readonly OutboxQueueHealthRow[] | null): Alerta[] {
   return alertas;
 }
 
-/** Estados de `licitaciones.source_run` que NO son una alerta: `ok` (sano) y
- *  `not_configured` (fuente registrada en el connector-registry pero sin
- *  credenciales/acceso -- una decisión de producto conocida, no una falla
- *  operativa nueva, ver `packages/domain-licitaciones/src/connector-registry.ts`). */
-const ESTADOS_FUENTE_SIN_ALERTA = new Set(["ok", "not_configured"]);
-
-function alertasLicitacionesFuentes(fuentes: readonly LicitacionesFuenteRunRow[] | null): Alerta[] {
-  if (fuentes === null) {
-    return [{ severidad: "alta", titulo: "No se pudo leer el estado de las fuentes de licitaciones", detalle: "La lectura de licitaciones.source_run falló.", href: HREF_LICITACIONES_FUENTES }];
-  }
-  const alertas: Alerta[] = [];
-  for (const fuente of fuentes) {
-    if (!ESTADOS_FUENTE_SIN_ALERTA.has(fuente.state)) {
-      alertas.push({
-        severidad: "media",
-        titulo: `Fuente de licitaciones "${fuente.source}" (${fuente.organizationName}): ${fuente.state}`,
-        detalle: fuente.message,
-        href: HREF_LICITACIONES_FUENTES,
-      });
-    }
-  }
-  return alertas;
-}
-
 function alertasGastoLlm(budget: LlmPlatformBudgetSalud | null): Alerta[] {
   if (budget === null) {
     return [{ severidad: "alta", titulo: "No se pudo leer el gasto de API de LLM", detalle: "La lectura del tope de plataforma (core.get_llm_platform_budget_for_superadmin) falló.", href: HREF_GASTO_API }];
@@ -228,10 +193,10 @@ function alertasGastoLlm(budget: LlmPlatformBudgetSalud | null): Alerta[] {
   ];
 }
 
-/** Junta las 4 secciones en una sola lista de alertas accionables, cada una
+/** Junta las 3 secciones en una sola lista de alertas accionables, cada una
  *  clasificada de forma DETERMINISTA (nunca un LLM opinando). Orden: crons,
- *  colas, fuentes de licitaciones, gasto de LLM -- mismo orden que las
+ *  colas, gasto de LLM -- mismo orden que las
  *  tablas de la pantalla `/superadmin/salud`. */
 export function calcularAlertas(input: CalcularAlertasInput): Alerta[] {
-  return [...alertasCrons(input.crons), ...alertasColas(input.colas), ...alertasLicitacionesFuentes(input.licitacionesFuentes), ...alertasGastoLlm(input.llmPlatformBudget)];
+  return [...alertasCrons(input.crons), ...alertasColas(input.colas), ...alertasGastoLlm(input.llmPlatformBudget)];
 }

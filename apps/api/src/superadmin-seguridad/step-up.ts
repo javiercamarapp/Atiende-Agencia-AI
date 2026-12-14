@@ -27,8 +27,6 @@ interface SensitiveRoute {
 
 export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: "POST", pattern: /^\/superadmin\/impersonacion\/sesiones$/, label: "iniciar impersonacion" },
-  { method: "POST", pattern: /^\/superadmin\/break-glass\/sesiones$/, label: "abrir break-glass" },
-  { method: "POST", pattern: /^\/superadmin\/acciones\/intents\/[^/]+\/confirmar$/, label: "confirmar accion sugerida" },
   { method: "PUT", pattern: /^\/superadmin\/gasto-api\/organizaciones\/[^/]+\/tope$/, label: "cambiar tope de gasto de una organizacion" },
   { method: "PUT", pattern: /^\/superadmin\/gasto-api\/plataforma\/tope$/, label: "cambiar tope de gasto de plataforma" },
   // Gasto de IA por organizacion y rol (CHAT-07): leer el reporte y ver o cambiar el tope diario de turnos por rol.
@@ -39,8 +37,6 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: "POST", pattern: /^\/superadmin\/facturacion\/organizaciones\/[^/]+\/checkout$/, label: "crear checkout de suscripcion" },
   { method: "POST", pattern: /^\/superadmin\/mfa\/reset$/, label: "resetear MFA de otro superadmin" },
   { method: "PUT", pattern: /^\/superadmin\/interruptores$/, label: "cambiar un interruptor de plataforma" },
-  // Copiloto de superadmin (CHAT-17): confirmar la propuesta de apagar/encender un agente es el mismo efecto que PUT /superadmin/interruptores.
-  { method: "POST", pattern: /^\/superadmin\/copiloto\/acciones\/confirmar$/, label: "confirmar una accion propuesta por el Copiloto" },
   { method: "POST", pattern: /^\/superadmin\/organizaciones\/acciones\/[^/]+\/confirmar$/, label: "confirmar gestion de organizacion" },
   { method: "POST", pattern: /^\/superadmin\/organizaciones\/acciones\/[^/]+\/aprobar$/, label: "aprobar (doble control) la gestion de una organizacion" },
   // Alta del equipo inicial (SA-L-26): invitar, reenviar (token nuevo) y revocar dan o quitan acceso al panel de una organizacion.
@@ -58,15 +54,10 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   // Contrato por cliente (SA-43): cambiar las condiciones comerciales de una organizacion.
   { method: "POST", pattern: /^\/superadmin\/contratos$/, label: "dar de alta el contrato de una organizacion" },
   { method: "POST", pattern: /^\/superadmin\/contratos\/[^/]+\/enmiendas$/, label: "enmendar el contrato de una organizacion" },
-  // Zona CFO (SA-41): exportar datos financieros, asignar o retirar el rol `finanzas` y leer la bitacora de consultas.
+  // Exportar datos financieros.
   { method: "GET", pattern: /^\/superadmin\/pyl\/export\.csv$/, label: "exportar el P&L en CSV" },
-  { method: "PUT", pattern: /^\/superadmin\/zona-cfo\/roles\/[^/]+$/, label: "asignar o retirar el rol finanzas" },
-  { method: "GET", pattern: /^\/superadmin\/zona-cfo\/bitacora$/, label: "leer la bitacora de consultas financieras" },
-  { method: "GET", pattern: /^\/superadmin\/zona-cfo\/roles$/, label: "listar los roles de la zona CFO" },
   // Lista de supresion de plataforma (SA-L-46): agregar un contacto como "no contactar".
   { method: "POST", pattern: /^\/superadmin\/supresion\/no-contactar$/, label: "agregar un contacto a la lista de no contactar" },
-  // Cerebro de ventas (SA-L-38): editar la taxonomia de una vertical crea una version nueva de las reglas del scoring y del mensaje base.
-  { method: "PUT", pattern: /^\/superadmin\/cerebro\/taxonomia\/[^/]+$/, label: "editar la taxonomia de una vertical del cerebro de ventas" },
   // Credenciales de Meta por organizacion (migracion 0090): registrar, rotar y revocar el token y el secreto de una app de Meta y decidir
   // con que app sale y se verifica cada numero.
   { method: "POST", pattern: /^\/superadmin\/organizaciones\/[^/]+\/whatsapp-meta\/credenciales$/, label: "registrar las credenciales de Meta de una organizacion" },

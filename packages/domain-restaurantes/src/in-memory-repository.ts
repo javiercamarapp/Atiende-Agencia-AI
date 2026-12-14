@@ -6,6 +6,19 @@
 // fallback dev/CI sin Postgres real — mismo rol que InMemoryStateStore en
 // @atiende/core-conversation.
 import { normalizePhone } from "./phone.ts";
+import {
+  ESTADOS_PEDIDO_VIGENTE,
+  cursorDeRanking,
+  desplazamientoDeCursor,
+  frecuenciaEnDias,
+  redondearPesos,
+  type CustomerMetricas,
+  type DatosOrigenPedido,
+  type MarcaCliente,
+  type ProcedenciasCartera,
+} from "./clientes-procedencia.ts";
+import { PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError, type AvisoPagoTransferencia, type EstadoPagoTransferencia, type LecturaDatosTransferencia } from "./pago-transferencia.ts";
+import type { SolicitudRepartoInput } from "./reparto/mensajes.ts";
 import { avanzarEstadoEntrega } from "@atiende/whatsapp-gateway";
 import type { VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
 import type { OrderFlowContext, OrderFlowSnapshot, OrderFlowState, OrderFlowWriteResult } from "./agent-tools/order-flow.ts";
@@ -24,6 +37,8 @@ import { haversineKm, normalizeZoneText } from "./nearest-branch.ts";
 import { ahoraEstricto, Cliente360Store, newMemAddress, type MemAddress } from "./cliente-360/in-memory.ts";
 import type { ClosureObservation, CustomerAddressChanges, CustomerAddressDetail, CustomerFicha, CustomerMemory, CustomerPolicy, CustomerPreference, CustomerProfilePatch, OrderClosureInput, PastOrder, PreferenceAction } from "./cliente-360/types.ts";
 import { isPreferenceKind, POLITICA_POR_OMISION } from "./cliente-360/types.ts";
+import type { Destino } from "./mapas/tipos.ts";
+import type { ConfigEnvioSucursal, EnvioDePedido, LluviaSucursal, OrderEnvioInfo, TarifaEnvio } from "./tarifa-envio.ts";
 import type {
   CanalPedido,
   Branch,
@@ -85,6 +100,7 @@ import type {
 } from "./types.ts";
 import type {
   ChannelStatsRow,
+  AvisoDelTelefono,
   ConversationMessage,
   CustomerOverviewRow,
   EmailOutboxJobRow,
@@ -323,6 +339,11 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
   private readonly branchProducts: StoredBranchProduct[] = [];
   private readonly promotions = new Map<string, StoredPromotion>();
   private readonly customers = new Map<string, Customer>();
+  /** Migracion 118: procedencia por cliente (`seedCustomerProcedencia`). `procedenciaNoDisponible = true` simula la base sin la 118. */
+  private readonly procedenciaPorCliente = new Map<string, readonly string[]>();
+  procedenciaNoDisponible = false;
+  /** Captura y primer evento de cada pedido (090/050) para `getOrderOrigen` (`seedOrderOrigen`). */
+  private readonly origenPorPedido = new Map<string, Pick<DatosOrigenPedido, "capturadoPor" | "canalCaptura" | "primerActor" | "importado">>();
   private readonly customerIdByOrgPhone = new Map<string, string>();
   private readonly addresses = new Map<string, MemAddress[]>();
   // Cliente 360 (migracion 049): espejo en memoria de las columnas/tablas nuevas.
@@ -358,6 +379,13 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
   private readonly orderPickupInfo = new Map<string, { canal: CanalPedido | null; propina: number | null; horaRecogida: string | null }>();
   // R-11 (migracion 034): `false` simula la base SIN migrar (los pedidos programados no estan disponibles).
   private scheduledOrdersSupported = true;
+  // Migracion 115 (costo de envio por distancia), espejo en memoria. `envioDisponible = false` simula la base sin la 115.
+  private envioDisponible = true;
+  private readonly tarifasEnvio = new Map<string, TarifaEnvio>();
+  private readonly lluvias = new Map<string, LluviaSucursal>();
+  private readonly enviosPedido = new Map<string, EnvioDePedido>();
+  /** Solo para pruebas: avisos de lluvia emitidos (evento + clave de dedupe), como los veria la campana. */
+  readonly avisosLluvia: { readonly evento: string; readonly organizationId: string; readonly propertyId: string; readonly clave: string }[] = [];
   private readonly whatsAppAgentConfigs = new Map<string, WhatsAppAgentConfigRow>();
   private readonly branchDeliveryZones = new Map<string, Set<string>>();
   private readonly whatsappBranchChannels = new Map<string, { organizationId: string; propertyId: string }>();
@@ -514,7 +542,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     const result: BranchSummary[] = [];
     for (const branch of this.branches.values()) {
       if (branch.organizationId !== organizationId || branch.status !== "active") continue;
-      result.push({ propertyId: branch.propertyId, name: branch.name, slug: branch.slug, address: branch.address });
+      result.push({ propertyId: branch.propertyId, name: branch.name, slug: branch.slug, address: branch.address, logoUrl: branch.logoUrl ?? null });
     }
     return result.sort((a, b) => a.name.localeCompare(b.name, "es-MX"));
   }
@@ -1169,6 +1197,14 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return { metric: metrica, ...distribucion, withoutTier: 0 };
   }
 
+  /** Avisos in-app de pedido grande emitidos (solo pruebas; en Postgres van a core.notification por emitirNotificacion). Dedupe por pedido. */
+  readonly notificacionesPedidoGrande: Array<{ readonly organizationId: string; readonly propertyId: string; readonly orderId: string; readonly orderNumber: number | null; readonly total: number; readonly motivo: string }> = [];
+
+  async notificarPedidoGrande(a: { readonly organizationId: string; readonly propertyId: string; readonly orderId: string; readonly orderNumber: number | null; readonly total: number; readonly motivo: string }): Promise<void> {
+    if (this.notificacionesPedidoGrande.some((n) => n.orderId === a.orderId)) return;
+    this.notificacionesPedidoGrande.push({ ...a });
+  }
+
   async createOrderIdempotent(order: NewOrderRecord, dedupeFingerprint: string, idempotencyKey: string | null): Promise<Order> {
     return this.orderLock.run(`${order.organizationId}:${idempotencyKey ?? dedupeFingerprint}`, async () => {
       if (idempotencyKey) {
@@ -1214,7 +1250,8 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
         items: order.items,
         source: order.source,
         notes: order.notes,
-        paymentMethod: order.paymentMethod,
+        // Espejo de la base SIN la 108 (`pagoTransferenciaDisponible = false`): el CHECK viejo no admite 'transferencia' y el repositorio Postgres reintenta sin forma de pago.
+        paymentMethod: order.paymentMethod === "transferencia" && !this.pagoTransferenciaDisponible ? null : order.paymentMethod,
         callTranscript: order.callTranscript,
         callRecordingUrl: order.callRecordingUrl,
         dedupeFingerprint,
@@ -1230,6 +1267,8 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
       };
       this.orders.push(created);
       this.orderPickupInfo.set(created.id, { canal: order.canal ?? null, propina: order.propina ?? null, horaRecogida: order.horaRecogida ?? null });
+      // Migracion 108: el pedido con transferencia nace `pendiente` (sistema_pago_transferencia_marcar).
+      if (created.paymentMethod === "transferencia") this.pagosTransferencia.set(created.id, { estado: "pendiente", avisoAt: null });
       if (order.customerId) {
         const customer = this.customers.get(order.customerId);
         if (customer) this.customers.set(customer.id, { ...customer, orderCount: customer.orderCount + 1 });
@@ -1250,6 +1289,17 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
 
   /** Mismas reglas que `restaurantes.callback_registrar_agente` (migracion 047) para los avisos del agente (`voice`/`whatsapp`): el mismo
    * evento no se repite y un aviso abierto del mismo canal, telefono y motivo recibe una nota en vez de crear otro. */
+  async listarAvisosDelTelefono(organizationId: string, phone: string, horas: number): Promise<readonly AvisoDelTelefono[] | null> {
+    const ahora = Date.now();
+    const desde = ahora - Math.min(48, Math.max(1, Math.trunc(horas))) * 3_600_000;
+    const ahora_bd = new Date(ahora).toISOString();
+    return this.callbackRequests
+      .filter((c) => c.organizationId === organizationId && c.customerPhone === phone && Date.parse(c.createdAt) >= desde)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
+      .slice(0, 20)
+      .map((c) => ({ id: c.id, property_id: c.propertyId ?? null, reason: c.reason ?? null, message: c.message ?? null, resolved: c.resolved, created_at: c.createdAt, ahora_bd }));
+  }
+
   async createCallbackRequest(input: CallbackRequestInput): Promise<CallbackRequest> {
     if (input.source === "voice" || input.source === "whatsapp") {
       const evento = input.sourceEventId ?? null;
@@ -1353,6 +1403,27 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return { disponible: true, activo };
   }
 
+  // ---- Migracion 112: destino del pedido. Mismo orden de precision que restaurantes.pedido_destino_fijar. ----
+  /** false = base sin la 112. */
+  destinoPedidoDisponible = true;
+  readonly destinosPedido = new Map<string, Destino>();
+  /** Links de Maps guardados por `${customerId}|${address ?? ""}` (vacio = predeterminado). */
+  readonly mapsUrlDomicilios = new Map<string, string>();
+
+  async fijarDestinoPedido(organizationId: string, orderId: string, destino: Destino): Promise<"fijado" | "sin_cambio" | "no_disponible"> {
+    if (!this.destinoPedidoDisponible) return "no_disponible";
+    if (!this.orders.some((o) => o.id === orderId && o.organizationId === organizationId)) return "sin_cambio";
+    const rango = (f: Destino["fuente"] | undefined): number => (f === "cliente_ubicacion" ? 3 : f === "direccion_geocodificada" ? 2 : f === "zona_centroide" ? 1 : 0);
+    if (rango(destino.fuente) < rango(this.destinosPedido.get(orderId)?.fuente)) return "sin_cambio";
+    this.destinosPedido.set(orderId, destino);
+    return "fijado";
+  }
+
+  async mapsUrlDomicilioGuardado(_organizationId: string, customerId: string, address: string | null): Promise<string | null> {
+    if (!this.destinoPedidoDisponible) return null;
+    return this.mapsUrlDomicilios.get(`${customerId}|${address ?? ""}`) ?? null;
+  }
+
   async marcarAvisoEnCamino(organizationId: string, orderId: string, estado: EstadoAvisoEnCamino): Promise<void> {
     if (!this.orders.some((o) => o.id === orderId && o.organizationId === organizationId)) return;
     const actual = this.avisoEnCaminoMarcas.get(orderId);
@@ -1364,6 +1435,96 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     // Mismo dedupe que core.emit_notification: una por (organizacion, clave).
     if (this.notificacionesFaltaPlantillaEnCamino.some((n) => n.organizationId === organizationId && n.clave === "falta_plantilla")) return;
     this.notificacionesFaltaPlantillaEnCamino.push({ organizationId, propertyId, clave: "falta_plantilla" });
+  }
+
+  // ---- Pago por transferencia y solicitud de reparto (migracion 108) ----
+  /** `false` simula la base sin la 108: el pedido con transferencia se guarda sin forma de pago, sin estado, sin datos ni cola. */
+  pagoTransferenciaDisponible = true;
+  private readonly pagosTransferencia = new Map<string, { estado: EstadoPagoTransferencia; avisoAt: string | null }>();
+  private readonly datosTransferencia = new Map<string, { texto: string; organizationId: string; propertyId: string | null }>();
+  private readonly solicitudesReparto: Array<SolicitudRepartoInput & { readonly propertyId: string }> = [];
+  readonly notificacionesSolicitudReparto: Array<{ readonly organizationId: string; readonly propertyId: string; readonly clave: string; readonly folio: number | null }> = [];
+
+  /** Solo pruebas (y el arnes de evals): siembra los datos para transferir de un alcance (`propertyId` nulo = toda la cuenta). */
+  sembrarDatosTransferencia(organizationId: string, propertyId: string | null, texto: string): void {
+    this.datosTransferencia.set(`${organizationId}:${propertyId ?? ""}`, { texto, organizationId, propertyId });
+  }
+
+  /** Solo pruebas: estado del pago por transferencia de un pedido (undefined = el pedido no es de transferencia). */
+  estadoPagoTransferencia(orderId: string): EstadoPagoTransferencia | undefined {
+    return this.pagosTransferencia.get(orderId)?.estado;
+  }
+
+  /** Solo pruebas: la cola de solicitudes de reparto. */
+  getSolicitudesReparto(): ReadonlyArray<SolicitudRepartoInput & { readonly propertyId: string }> {
+    return this.solicitudesReparto;
+  }
+
+  async leerDatosTransferencia(organizationId: string, propertyId: string | null): Promise<LecturaDatosTransferencia> {
+    if (!this.pagoTransferenciaDisponible) return { disponible: false, texto: null };
+    return { disponible: true, texto: this.datosTransferencia.get(`${organizationId}:${propertyId ?? ""}`)?.texto ?? null };
+  }
+
+  async guardarDatosTransferencia(organizationId: string, propertyId: string | null, texto: string | null): Promise<LecturaDatosTransferencia> {
+    if (!this.pagoTransferenciaDisponible) return { disponible: false, texto: null };
+    if (propertyId && this.branches.get(propertyId)?.organizationId !== organizationId) throw new PagoTransferenciaSinAccesoError("la sucursal no es de esta organizacion");
+    const limpio = (texto ?? "").trim();
+    if (!limpio) {
+      this.datosTransferencia.delete(`${organizationId}:${propertyId ?? ""}`);
+      return { disponible: true, texto: null };
+    }
+    this.sembrarDatosTransferencia(organizationId, propertyId, limpio);
+    return { disponible: true, texto: limpio };
+  }
+
+  /** Misma regla que `sistema_pago_transferencia_avisar`: pedido abierto mas reciente con transferencia pendiente (7 dias) de ese telefono. */
+  async avisarPagoTransferencia(organizationId: string, phone10: string): Promise<AvisoPagoTransferencia | null | undefined> {
+    if (!this.pagoTransferenciaDisponible) return undefined;
+    const desde = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const candidato = this.orders
+      .filter((o) => o.organizationId === organizationId && o.customerPhone.replace(/\D/g, "").slice(-10) === phone10 && o.paymentMethod === "transferencia")
+      .filter((o) => !["cancelado", "entregado", "completado", "no_recogido"].includes(o.status) && Date.parse(o.createdAt) >= desde)
+      .filter((o) => { const e = this.pagosTransferencia.get(o.id)?.estado; return e === "pendiente" || e === "por_verificar"; })
+      .sort((a, b) => (a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt)))[0];
+    if (!candidato) return null;
+    const actual = this.pagosTransferencia.get(candidato.id)!;
+    if (actual.estado === "pendiente") this.pagosTransferencia.set(candidato.id, { estado: "por_verificar", avisoAt: new Date().toISOString() });
+    return { orderId: candidato.id, propertyId: candidato.propertyId };
+  }
+
+  async leerEstadoPagoTransferenciaReciente(organizationId: string, phone10: string): Promise<EstadoPagoTransferencia | null | undefined> {
+    if (!this.pagoTransferenciaDisponible) return undefined;
+    const desde = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const o = this.orders
+      .filter((x) => x.organizationId === organizationId && x.customerPhone.replace(/\D/g, "").slice(-10) === phone10 && x.paymentMethod === "transferencia" && x.status !== "cancelado" && Date.parse(x.createdAt) >= desde)
+      .sort((a, b) => (a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt)))[0];
+    return o ? (this.pagosTransferencia.get(o.id)?.estado ?? null) : null;
+  }
+
+  async verificarPagoTransferencia(organizationId: string, orderId: string): Promise<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }> {
+    if (!this.pagoTransferenciaDisponible) return { disponible: false };
+    const o = this.orders.find((x) => x.id === orderId && x.organizationId === organizationId);
+    if (!o) throw new PagoTransferenciaSinAccesoError("pedido inexistente");
+    const actual = this.pagosTransferencia.get(orderId);
+    if (o.paymentMethod !== "transferencia" || !actual) throw new PagoTransferenciaNoAplicaError("el pedido no es un pago por transferencia");
+    this.pagosTransferencia.set(orderId, { ...actual, estado: "verificado" });
+    return { disponible: true, anterior: actual.estado };
+  }
+
+  async encolarSolicitudReparto(input: SolicitudRepartoInput): Promise<"encolada" | "duplicada" | "no_disponible"> {
+    if (!this.pagoTransferenciaDisponible) return "no_disponible";
+    const o = this.orders.find((x) => x.id === input.orderId && x.organizationId === input.organizationId);
+    if (!o) return "duplicada";
+    if (this.solicitudesReparto.some((s) => s.orderId === input.orderId)) return "duplicada";
+    this.solicitudesReparto.push({ ...input, propertyId: o.propertyId });
+    return "encolada";
+  }
+
+  async notificarSolicitudRepartoManual(organizationId: string, propertyId: string, orderId: string, folio: number | null): Promise<void> {
+    // Mismo dedupe que core.emit_notification: una por (organizacion, clave).
+    const clave = `reparto:${orderId}`;
+    if (this.notificacionesSolicitudReparto.some((n) => n.organizationId === organizationId && n.clave === clave)) return;
+    this.notificacionesSolicitudReparto.push({ organizationId, propertyId, clave, folio });
   }
 
   /** Misma regla que `restaurantes.whatsapp_contador_agente` (migracion 047): un contador de mas de 2 h cuenta como 0. */
@@ -2095,6 +2256,16 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return updated;
   }
 
+  async actualizarFormaDePagoPedido(organizationId: string, orderId: string, paymentMethod: "efectivo" | "tarjeta", notaPago: string): Promise<Order | null> {
+    // Misma guarda de estado que el UPDATE de Postgres (solo pedidos aun no despachados).
+    const index = this.orders.findIndex((o) => o.id === orderId && o.organizationId === organizationId && (o.status === "pending" || o.status === "programado" || o.status === "por_aprobar"));
+    if (index === -1) return null;
+    const existing = this.orders[index]!;
+    const updated: Order = { ...existing, paymentMethod, notes: existing.notes ? `${existing.notes}\n${notaPago}` : notaPago };
+    this.orders[index] = updated;
+    return updated;
+  }
+
   // ---- Fase 8 — superficie real del rol "repartidor" (ver repository.ts para el
   // contrato completo de cada método; mismo criterio de scoping que el adaptador de
   // Postgres, ver postgres-repository.ts). ----
@@ -2178,7 +2349,35 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return ultimo;
   }
 
+  seedCustomerProcedencia(customerId: string, procedencia: readonly string[] | null): void {
+    if (procedencia && procedencia.length > 0) this.procedenciaPorCliente.set(customerId, [...procedencia]);
+    else this.procedenciaPorCliente.delete(customerId);
+  }
+
+  seedOrderOrigen(orderId: string, origen: Partial<Pick<DatosOrigenPedido, "capturadoPor" | "canalCaptura" | "primerActor" | "importado">>): void {
+    this.origenPorPedido.set(orderId, { capturadoPor: origen.capturadoPor ?? null, canalCaptura: origen.canalCaptura ?? null, primerActor: origen.primerActor ?? null, importado: origen.importado ?? false });
+  }
+
+  /** Pedidos vigentes del cliente en esta organizacion (mismo criterio que la 118 y `cartera_kpis`). */
+  private pedidosVigentesDe(organizationId: string, customerId: string): StoredOrder[] {
+    return this.orders.filter((o) => o.organizationId === organizationId && o.customerId === customerId && ESTADOS_PEDIDO_VIGENTE.includes(o.status));
+  }
+
+  private marcasDe(organizationId: string, pedidos: readonly StoredOrder[]): MarcaCliente[] {
+    const porSucursal = new Map<string, number>();
+    for (const o of pedidos) porSucursal.set(o.propertyId, (porSucursal.get(o.propertyId) ?? 0) + 1);
+    return [...porSucursal.entries()]
+      .map(([propertyId, n]) => {
+        const b = this.branches.get(propertyId);
+        return { propertyId, nombre: b && b.organizationId === organizationId ? b.name : null, pedidos: n };
+      })
+      .sort((a, b) => b.pedidos - a.pedidos || (a.nombre ?? "").localeCompare(b.nombre ?? ""));
+  }
+
   async listCustomers(organizationId: string, filter: CustomerListFilter): Promise<CustomerListPage> {
+    const orden = filter.orden ?? "id";
+    const pidioFiltro118 = filter.procedencia !== undefined || filter.segmento !== undefined || orden !== "id";
+    if (this.procedenciaNoDisponible && pidioFiltro118) return { customers: [], nextCursor: null, filtrosDisponibles: false };
     const search = filter.search?.trim().toLowerCase();
     const tiers = this.tiersDeOrganizacion(organizationId);
     const limiteInactivoMs = filter.inactivoDias === undefined ? null : Date.now() - filter.inactivoDias * 86_400_000;
@@ -2194,21 +2393,92 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
         if (ultimo !== null && Date.parse(ultimo) >= limiteInactivoMs) return false;
       }
       if (filter.propertyId !== undefined && !this.orders.some((o) => o.customerId === c.id && o.propertyId === filter.propertyId)) return false;
+      const procedencia = this.procedenciaPorCliente.get(c.id) ?? null;
+      if (filter.procedencia !== undefined && !procedencia?.includes(filter.procedencia)) return false;
+      if (filter.segmento === "gym" && !procedencia?.includes("gym")) return false;
+      if (filter.segmento === "sin_gym" && procedencia?.includes("gym")) return false;
       return true;
     });
     // Orden por `id asc` — mismo criterio (y mismo formato de cursor: el último id
     // visto) que PostgresRestaurantesRepository.listCustomers, para que ambos
     // adaptadores paginen de forma idéntica (ver comentario de ese método).
+    const extra = (c: Customer) => {
+      const vigentes = this.pedidosVigentesDe(organizationId, c.id);
+      return { pedidos: vigentes.length, gastado: redondearPesos(vigentes.reduce((suma, o) => suma + o.total, 0)), marcas: this.marcasDe(organizationId, vigentes) };
+    };
     matching = matching.sort((a, b) => a.id.localeCompare(b.id));
-
-    const cursorBoundary = filter.cursor;
-    if (cursorBoundary) {
-      matching = matching.filter((c) => c.id > cursorBoundary);
+    let desplazamiento = 0;
+    if (orden === "id") {
+      const cursorBoundary = filter.cursor;
+      if (cursorBoundary) matching = matching.filter((c) => c.id > cursorBoundary);
+    } else {
+      // Mismo orden que clientes_cartera_v2: gasto (o pedidos y luego gasto) descendente, desempate por id.
+      const m = new Map(matching.map((c) => [c.id, extra(c)] as const));
+      matching = matching.sort((a, b) => {
+        const ea = m.get(a.id)!;
+        const eb = m.get(b.id)!;
+        if (orden === "pedidos" && eb.pedidos !== ea.pedidos) return eb.pedidos - ea.pedidos;
+        return eb.gastado - ea.gastado || a.id.localeCompare(b.id);
+      });
+      desplazamiento = desplazamientoDeCursor(filter.cursor);
+      matching = matching.slice(desplazamiento);
     }
 
-    const page = matching.slice(0, filter.limit).map((c) => ({ ...c, tier: tiers.get(c.id) ?? null, lastOrderAt: this.ultimoPedidoDeCliente(c.id) }));
-    const nextCursor = matching.length > filter.limit ? page[page.length - 1]!.id : null;
+    const page = matching.slice(0, filter.limit).map((c) => {
+      const e = extra(c);
+      const base = { ...c, tier: tiers.get(c.id) ?? null, lastOrderAt: this.ultimoPedidoDeCliente(c.id) };
+      if (this.procedenciaNoDisponible) return base;
+      return { ...base, procedencia: this.procedenciaPorCliente.get(c.id) ?? null, totalGastado: e.gastado, pedidosVigentes: e.pedidos, marcas: e.marcas };
+    });
+    const hayMas = matching.length > filter.limit;
+    const nextCursor = !hayMas ? null : orden === "id" ? page[page.length - 1]!.id : cursorDeRanking(desplazamiento + page.length);
     return { customers: page, nextCursor, filtrosDisponibles: true };
+  }
+
+  async listProcedenciasCartera(organizationId: string): Promise<ProcedenciasCartera> {
+    if (this.procedenciaNoDisponible) return { disponible: false };
+    const conteo = new Map<string, number>();
+    for (const c of this.customers.values()) {
+      if (c.organizationId !== organizationId) continue;
+      for (const v of this.procedenciaPorCliente.get(c.id) ?? []) conteo.set(v, (conteo.get(v) ?? 0) + 1);
+    }
+    const procedencias = [...conteo.entries()].map(([valor, clientes]) => ({ valor, clientes })).sort((a, b) => b.clientes - a.clientes || a.valor.localeCompare(b.valor));
+    return { disponible: true, procedencias: procedencias.slice(0, 100) };
+  }
+
+  async getCustomerMetricas(organizationId: string, customerId: string): Promise<CustomerMetricas | null> {
+    const c = this.customers.get(customerId);
+    if (!c || c.organizationId !== organizationId) return null;
+    const vigentes = this.pedidosVigentesDe(organizationId, customerId);
+    const totalGastado = redondearPesos(vigentes.reduce((suma, o) => suma + o.total, 0));
+    const fechas = vigentes.map((o) => o.createdAt).sort();
+    const primeraCompra = fechas[0] ?? null;
+    const ultimaCompra = fechas[fechas.length - 1] ?? null;
+    return {
+      pedidos: vigentes.length,
+      totalGastado,
+      ticketPromedio: vigentes.length > 0 ? redondearPesos(totalGastado / vigentes.length) : null,
+      primeraCompra,
+      ultimaCompra,
+      frecuenciaDias: frecuenciaEnDias(primeraCompra, ultimaCompra, vigentes.length),
+      marcas: this.marcasDe(organizationId, vigentes),
+      procedencia: this.procedenciaNoDisponible ? null : (this.procedenciaPorCliente.get(customerId) ?? null),
+      procedenciaDisponible: !this.procedenciaNoDisponible,
+    };
+  }
+
+  async getOrderOrigen(organizationId: string, orderId: string): Promise<DatosOrigenPedido | null> {
+    const o = this.orders.find((x) => x.id === orderId && x.organizationId === organizationId);
+    if (!o) return null;
+    const semilla = this.origenPorPedido.get(orderId);
+    return {
+      source: o.source,
+      createdAt: o.createdAt,
+      capturadoPor: semilla?.capturadoPor ?? null,
+      canalCaptura: semilla?.canalCaptura ?? null,
+      primerActor: semilla?.primerActor ?? null,
+      importado: semilla?.importado ?? false,
+    };
   }
 
   async getCarteraKpis(organizationId: string): Promise<CarteraKpis> {
@@ -2652,6 +2922,57 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return this.orders
       .filter((o) => o.organizationId === organizationId && wanted.has(o.id) && this.orderPickupInfo.has(o.id))
       .map((o) => ({ orderId: o.id, ...this.orderPickupInfo.get(o.id)! }));
+  }
+
+  // ---- Costo de envio por distancia (migracion 115), espejo en memoria. NO reproduce la RLS (eso lo prueba
+  // scripts/verify-restaurantes-tarifa-envio contra Postgres real); si la organizacion de la sucursal. ----
+
+  /** Solo para pruebas: simula una base sin la migracion 115. */
+  setEnvioDisponible(disponible: boolean): void {
+    this.envioDisponible = disponible;
+  }
+
+  private sucursalDe(organizationId: string, propertyId: string): boolean {
+    return this.branches.get(propertyId)?.organizationId === organizationId;
+  }
+
+  async findConfigEnvio(organizationId: string, propertyId: string): Promise<ConfigEnvioSucursal | null> {
+    if (!this.envioDisponible) return null;
+    if (!this.sucursalDe(organizationId, propertyId)) return { tarifa: null, lloviendo: false, lluviaCambiadaAt: null };
+    const lluvia = this.lluvias.get(propertyId);
+    return { tarifa: this.tarifasEnvio.get(propertyId) ?? null, lloviendo: lluvia?.lloviendo ?? false, lluviaCambiadaAt: lluvia?.cambiadaAt ?? null };
+  }
+
+  async guardarTarifaEnvio(organizationId: string, propertyId: string, tarifa: TarifaEnvio | null): Promise<boolean> {
+    if (!this.envioDisponible) throw new RestaurantesConfigUnavailableError();
+    if (!this.sucursalDe(organizationId, propertyId)) return false;
+    if (tarifa) this.tarifasEnvio.set(propertyId, tarifa);
+    else this.tarifasEnvio.delete(propertyId);
+    return true;
+  }
+
+  async cambiarLluvia(organizationId: string, propertyId: string, lloviendo: boolean): Promise<LluviaSucursal> {
+    if (!this.envioDisponible) throw new RestaurantesConfigUnavailableError();
+    if (!this.sucursalDe(organizationId, propertyId)) throw new RestaurantesConfigUnavailableError();
+    const estado: LluviaSucursal = { lloviendo, cambiadaAt: new Date().toISOString() };
+    this.lluvias.set(propertyId, estado);
+    this.avisosLluvia.push({ evento: lloviendo ? "restaurantes.operacion.lluvia_encendida" : "restaurantes.operacion.lluvia_apagada", organizationId, propertyId, clave: `${propertyId}:${estado.cambiadaAt}` });
+    return estado;
+  }
+
+  async registrarEnvioPedido(organizationId: string, orderId: string, envio: EnvioDePedido): Promise<void> {
+    if (!this.envioDisponible) return;
+    const order = this.orders.find((o) => o.id === orderId && o.organizationId === organizationId);
+    if (!order || this.enviosPedido.has(orderId)) return;
+    this.enviosPedido.set(orderId, { monto: Math.round(envio.monto * 100) / 100, distanciaKm: Math.round(envio.distanciaKm * 100) / 100, conLluvia: envio.conLluvia });
+  }
+
+  async listOrderEnvioInfo(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderEnvioInfo[]> {
+    if (!this.envioDisponible) return [];
+    const wanted = new Set(orderIds);
+    return this.orders
+      .filter((o) => o.organizationId === organizationId && wanted.has(o.id) && this.enviosPedido.has(o.id))
+      .map((o) => ({ orderId: o.id, ...this.enviosPedido.get(o.id)! }));
   }
 
   // ---- Pedidos programados (migracion 034), espejo en memoria ----

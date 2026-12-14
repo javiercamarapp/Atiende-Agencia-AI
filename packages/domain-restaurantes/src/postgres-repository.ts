@@ -10,6 +10,19 @@
 // Supabase Auth de usuario, el "service role" original se traduce aquí a una sesión
 // de sistema con userId:null + policies RLS explícitas para esa sesión).
 import { descripcionSeguraDeError } from "./log-seguro.ts";
+import {
+  ESTADOS_PEDIDO_VIGENTE,
+  cursorDeRanking,
+  desplazamientoDeCursor,
+  frecuenciaEnDias,
+  redondearPesos,
+  type CanalCaptura,
+  type CustomerMetricas,
+  type CustomerOrdenCartera,
+  type DatosOrigenPedido,
+  type MarcaCliente,
+  type ProcedenciasCartera,
+} from "./clientes-procedencia.ts";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { emitirNotificacion, isMigrationPendingError, runWithSavepointFallback } from "@atiende/db";
 import * as cliente360 from "./cliente-360/postgres.ts";
@@ -26,8 +39,12 @@ import {
   pgListarConocimiento,
   pgListarConocimientoPublicado,
 } from "./conocimiento/postgres.ts";
-import { OrderConflictError, WhatsAppAgentConfigConflictError, WhatsappNumberInUseError } from "./errors.ts";
+import { OrderConflictError, OrderValidationError, WhatsAppAgentConfigConflictError, WhatsappNumberInUseError } from "./errors.ts";
 import { AvisoEnCaminoConfigRechazadaError, mapearContextoAvisoEnCamino } from "./aviso-en-camino.ts";
+import { PostgresMapasRepository } from "./mapas/postgres-repository.ts";
+import type { Destino } from "./mapas/tipos.ts";
+import { PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError, type AvisoPagoTransferencia, type EstadoPagoTransferencia, type LecturaDatosTransferencia } from "./pago-transferencia.ts";
+import type { SolicitudRepartoInput } from "./reparto/mensajes.ts";
 import type { EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino } from "./aviso-en-camino.ts";
 import type { LecturaResumenConfig, ResumenConfig, VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
 import type {
@@ -96,8 +113,10 @@ import type { ClaveContadorAgente } from "./whatsapp/contadores-agente.ts";
 import { RESUMEN_CONFIG_VACIA, ResumenConfigNoDisponibleError, ResumenConfigRechazadaError, digitosBusquedaTelefono, EMPTY_BRANCH_POLICY, ESTADOS_INCIDENCIA, MOTIVOS_ESCALACION_DESACTIVABLES, TONOS_AGENTE_WHATSAPP, type TonoAgenteWhatsApp } from "./types.ts";
 import { fotoConfigAgente } from "./whatsapp/agent-config-editor.ts";
 import { leerHorarioPersistido } from "./horarios.ts";
+import { leerUmbralesEscalacionAgente } from "./reparto/fase1.ts";
 import type {
   ChannelStatsRow,
+  AvisoDelTelefono,
   ConversationMessage,
   CustomerOverviewRow,
   EmailOutboxJobRow,
@@ -119,6 +138,7 @@ import type {
   WhatsAppConversationStatsRow,
 } from "./repository.ts";
 import { RestaurantesConfigUnavailableError } from "./repository.ts";
+import type { ConfigEnvioSucursal, EnvioDePedido, LluviaSucursal, OrderEnvioInfo, TarifaEnvio } from "./tarifa-envio.ts";
 
 interface BranchRow {
   readonly property_id: string;
@@ -201,6 +221,33 @@ interface CustomerCarteraRow {
 function isoOrNullCustomer(v: unknown): string | null {
   if (v === null || v === undefined) return null;
   return v instanceof Date ? v.toISOString() : new Date(String(v)).toISOString();
+}
+
+interface CustomerCarteraV2Row extends CustomerCarteraRow {
+  readonly procedencia: readonly string[] | null;
+  readonly total_gastado: string | number | null;
+  readonly pedidos_vigentes: number | null;
+  readonly marcas: unknown;
+}
+
+function marcasDeJson(v: unknown): MarcaCliente[] {
+  const lista = typeof v === "string" ? (JSON.parse(v) as unknown) : v;
+  if (!Array.isArray(lista)) return [];
+  return lista.flatMap((m: unknown) => {
+    const o = m as { propertyId?: unknown; nombre?: unknown; pedidos?: unknown } | null;
+    if (!o || typeof o.propertyId !== "string") return [];
+    return [{ propertyId: o.propertyId, nombre: typeof o.nombre === "string" ? o.nombre : null, pedidos: Number(o.pedidos ?? 0) }];
+  });
+}
+
+function mapCustomerCarteraV2(organizationId: string, r: CustomerCarteraV2Row): CustomerListItem {
+  return {
+    ...mapCustomerCartera(organizationId, r),
+    procedencia: r.procedencia && r.procedencia.length > 0 ? [...r.procedencia] : null,
+    totalGastado: redondearPesos(Number(r.total_gastado ?? 0)),
+    pedidosVigentes: Number(r.pedidos_vigentes ?? 0),
+    marcas: marcasDeJson(r.marcas),
+  };
 }
 
 function mapCustomerCartera(organizationId: string, r: CustomerCarteraRow): CustomerListItem {
@@ -666,15 +713,22 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   }
 
   async listBranchesForOrganization(organizationId: string): Promise<readonly BranchSummary[]> {
-    const { rows } = await this.db.query<{ property_id: string; name: string; slug: string; address: string | null }>(
-      `select p.id as property_id, p.name, bd.slug, bd.address
+    type Fila = { property_id: string; name: string; slug: string; address: string | null; logo_url?: string | null };
+    const consulta = (logo: boolean) =>
+      `select p.id as property_id, p.name, bd.slug, bd.address${logo ? ", bd.logo_url" : ""}
        from core.property p
        join restaurantes.branch_detail bd on bd.property_id = p.id
        where p.organization_id = $1 and p.status = 'active'
-       order by bd.display_order asc, p.name asc;`,
-      [organizationId],
-    );
-    return rows.map((row) => ({ propertyId: row.property_id, name: row.name, slug: row.slug, address: row.address }));
+       order by bd.display_order asc, p.name asc;`;
+    // 113 agrega `logo_url`. Corre dentro de la transaccion del request: contra la base sin migrar (42703) el respaldo exige SAVEPOINT.
+    const rows = await runWithSavepointFallback<readonly Fila[]>({
+      session: this.db,
+      savepointName: "sp_restaurantes_sucursales_logo",
+      primary: async () => (await this.db.query<Fila>(consulta(true), [organizationId])).rows,
+      isRecoverable: esErrorBaseSinMigrarProgramados,
+      fallback: async () => (await this.db.query<Fila>(consulta(false), [organizationId])).rows,
+    });
+    return rows.map((row) => ({ propertyId: row.property_id, name: row.name, slug: row.slug, address: row.address, logoUrl: row.logo_url ?? null }));
   }
 
   async findNearestBranchByColonia(organizationId: string, colonia: string): Promise<NearestBranchMatch | null> {
@@ -1037,8 +1091,10 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     // `insertError?.code === "PT409"` en create-order-core.ts del origen: se traduce
     // aquí, en el punto real donde llega el error crudo de Postgres, al
     // OrderConflictError tipado que ya consume apps/api/src/routes/verticals/restaurantes/public.ts.
-    try {
-      const { rows } = await this.runWithRowSavepoint(() =>
+    // Migracion 108: contra la base SIN la 108 el CHECK viejo rechaza 'transferencia' (23514) — el savepoint de la fila lo deshace y se reintenta una
+    // vez sin forma de pago (las notas ya dicen «Pago: transferencia (por verificar)»), en vez de perder el pedido.
+    const insertar = (paymentMethod: NewOrderRecord["paymentMethod"]) =>
+      this.runWithRowSavepoint(() =>
         this.db.query<{ create_order_idempotent: OrderRow }>(`select restaurantes.create_order_idempotent($1::jsonb, $2, $3) as create_order_idempotent;`, [
           JSON.stringify({
             organization_id: order.organizationId,
@@ -1053,7 +1109,7 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
             items: order.items,
             source: order.source,
             notes: order.notes,
-            payment_method: order.paymentMethod,
+            payment_method: paymentMethod,
             call_transcript: order.callTranscript,
             call_recording_url: order.callRecordingUrl,
             // Migracion 031: el create_order_idempotent VIEJO ignora estas llaves del jsonb.
@@ -1068,7 +1124,27 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
           idempotencyKey,
         ]),
       );
-      const creado = mapOrder(rows[0]!.create_order_idempotent);
+    try {
+      let resultado;
+      try {
+        resultado = await insertar(order.paymentMethod);
+      } catch (err) {
+        if (order.paymentMethod !== "transferencia" || (err as { code?: unknown } | null)?.code !== "23514") throw err;
+        resultado = await insertar(null);
+      }
+      const creado = mapOrder(resultado.rows[0]!.create_order_idempotent);
+      // Migracion 108: el pedido con transferencia nace con su pago `pendiente`. Base sin la 108 = sin estado (no falla el pedido).
+      if (creado.paymentMethod === "transferencia") {
+        await runWithSavepointFallback<void>({
+          session: this.db,
+          savepointName: "sp_restaurantes_pago_transferencia_marcar",
+          primary: async () => {
+            await this.db.query(`select restaurantes.sistema_pago_transferencia_marcar($1::uuid, $2::uuid);`, [creado.organizationId, creado.id]);
+          },
+          isRecoverable: (err) => isMigrationPendingError(err),
+          fallback: async () => undefined,
+        });
+      }
       // Notificacion in-app (productor compartido, `restaurantes.pedido.nuevo`): un pedido que entra por el agente de WhatsApp/voz o
       // el checkout publico es "algo nuevo que atender". Uno por pedido (clave = id: un reintento idempotente que devuelve el mismo
       // pedido no vuelve a avisar), sin PII (titulo del catalogo), y los pedidos capturados por el propio staff (`admin`) no avisan.
@@ -1083,6 +1159,40 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       }
       throw err;
     }
+  }
+
+  async notificarPedidoGrande(a: { readonly organizationId: string; readonly propertyId: string; readonly orderId: string; readonly orderNumber: number | null; readonly total: number; readonly motivo: string }): Promise<void> {
+    // Decision de Omar (9-nov): sin espera; aviso in-app a la sucursal (catalogo `restaurantes.pedido.grande`, dedupe por pedido, solo numero de pedido y total: sin PII).
+    // emitirNotificacion corre en su SAVEPOINT y nunca lanza por la base sin migrar: el pedido ya creado no se toca.
+    await emitirNotificacion(this.db, {
+      evento: "restaurantes.pedido.grande",
+      organizationId: a.organizationId,
+      propertyId: a.propertyId,
+      clave: a.orderId,
+      parametros: { numero: a.orderNumber ?? 0, total: Math.round(a.total) },
+      entidadTipo: "order",
+      entidadId: a.orderId,
+    });
+  }
+
+  async listarAvisosDelTelefono(organizationId: string, phone: string, horas: number): Promise<readonly AvisoDelTelefono[] | null> {
+    // Migracion 193 (funcion de SOLO SISTEMA: la sesion del agente no ve callback_requests por RLS). Dentro de la transaccion del turno: SAVEPOINT;
+    // sin la 193 (42883) -> null y el llamador decide con el hilo.
+    return runWithSavepointFallback<readonly AvisoDelTelefono[] | null>({
+      session: this.db,
+      savepointName: "sp_restaurantes_avisos_del_telefono",
+      primary: async () => {
+        // `now() as ahora_bd`: el mismo reloj que puso `created_at`, para medir la edad de cada aviso sin depender del reloj del proceso (no requiere migración).
+        const { rows } = await this.db.query<{ id: string; property_id: string | null; reason: string | null; message: string | null; resolved: boolean; created_at: string | Date; ahora_bd: string | Date }>(
+          `select id, property_id, reason, message, resolved, created_at, now() as ahora_bd from restaurantes.avisos_del_telefono($1, $2, $3);`,
+          [organizationId, phone, Math.min(48, Math.max(1, Math.trunc(horas)))],
+        );
+        const iso = (v: string | Date): string => (v instanceof Date ? v.toISOString() : String(v));
+        return rows.map((r) => ({ ...r, created_at: iso(r.created_at), ahora_bd: iso(r.ahora_bd) }));
+      },
+      isRecoverable: (err) => (err as { code?: string } | null)?.code === "42883",
+      fallback: async () => null,
+    });
   }
 
   async createCallbackRequest(input: CallbackRequestInput): Promise<CallbackRequest> {
@@ -1108,7 +1218,8 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       if (agente) {
         // Notificacion in-app (`restaurantes.callback.pendiente`) solo cuando el aviso es NUEVO: un reenvio o una nota agregada no vuelven a avisar.
         if (agente.registro === "nuevo") {
-          await emitirNotificacion(this.db, { evento: eventoDeCallback(input.reason), organizationId: input.organizationId, propertyId: input.propertyId ?? null, clave: agente.id, entidadTipo: "callback_request", entidadId: agente.id });
+          // Cerebro v2: un aviso URGENTE (alergia, emergencia) sube la severidad del catalogo a `critica` para ESTA emision.
+          await emitirNotificacion(this.db, { evento: eventoDeCallback(input.reason), organizationId: input.organizationId, propertyId: input.propertyId ?? null, clave: agente.id, entidadTipo: "callback_request", entidadId: agente.id, ...(input.urgente ? { severidad: "critica" as const } : {}) });
         }
         return agente;
       }
@@ -1610,6 +1721,147 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       if ((err as { code?: unknown })?.code === "42501") throw new AvisoEnCaminoConfigRechazadaError();
       throw err;
     }
+  }
+
+  // ---- Migracion 112: destino del pedido (mapas/postgres-repository.ts degrada con SAVEPOINT contra la base sin migrar) ----
+
+  async fijarDestinoPedido(organizationId: string, orderId: string, destino: Destino): Promise<"fijado" | "sin_cambio" | "no_disponible"> {
+    return new PostgresMapasRepository(this.db).fijarDestino(organizationId, orderId, destino);
+  }
+
+  async mapsUrlDomicilioGuardado(organizationId: string, customerId: string, address: string | null): Promise<string | null> {
+    return new PostgresMapasRepository(this.db).mapsUrlGuardado(organizationId, customerId, address);
+  }
+
+  // ---- Pago por transferencia y solicitud de reparto (migracion 108). Cada llamada con SAVEPOINT propio; contra la base sin la 108 (42883/42P01/42703)
+  // responden «no disponible» y el llamador cae a su camino honesto (escalar, no encolar). Los datos para transferir nunca se registran en logs.
+  async leerDatosTransferencia(organizationId: string, propertyId: string | null): Promise<LecturaDatosTransferencia> {
+    try {
+      return await runWithSavepointFallback<LecturaDatosTransferencia>({
+        session: this.db,
+        savepointName: "sp_restaurantes_datos_transferencia_leer",
+        primary: async () => {
+          const { rows } = await this.db.query<{ texto: string | null }>(`select restaurantes.datos_transferencia_leer($1::uuid, $2::uuid) as texto;`, [organizationId, propertyId]);
+          const texto = rows[0]?.texto?.trim() ?? "";
+          return { disponible: true, texto: texto || null };
+        },
+        isRecoverable: (err) => isMigrationPendingError(err),
+        fallback: async () => ({ disponible: false, texto: null }),
+      });
+    } catch (err) {
+      if ((err as { code?: unknown })?.code === "42501") throw new PagoTransferenciaSinAccesoError("sin acceso a los datos para transferir");
+      throw err;
+    }
+  }
+
+  async guardarDatosTransferencia(organizationId: string, propertyId: string | null, texto: string | null): Promise<LecturaDatosTransferencia> {
+    try {
+      return await runWithSavepointFallback<LecturaDatosTransferencia>({
+        session: this.db,
+        savepointName: "sp_restaurantes_datos_transferencia_guardar",
+        primary: async () => {
+          const { rows } = await this.db.query<{ texto: string | null }>(`select restaurantes.datos_transferencia_guardar($1::uuid, $2::uuid, $3) as texto;`, [organizationId, propertyId, texto]);
+          return { disponible: true, texto: rows[0]?.texto ?? null };
+        },
+        isRecoverable: (err) => isMigrationPendingError(err),
+        fallback: async () => ({ disponible: false, texto: null }),
+      });
+    } catch (err) {
+      const code = (err as { code?: unknown })?.code;
+      if (code === "42501") throw new PagoTransferenciaSinAccesoError("solo el dueño de toda la cuenta guarda los datos para transferir");
+      if (code === "22023") throw new OrderValidationError("Los datos para transferir no pueden pasar de 1000 caracteres.");
+      throw err;
+    }
+  }
+
+  async avisarPagoTransferencia(organizationId: string, phone10: string): Promise<AvisoPagoTransferencia | null | undefined> {
+    return runWithSavepointFallback<AvisoPagoTransferencia | null | undefined>({
+      session: this.db,
+      savepointName: "sp_restaurantes_pago_transferencia_avisar",
+      primary: async () => {
+        const { rows } = await this.db.query<{ r: { order_id?: string; property_id?: string | null } | null }>(
+          `select restaurantes.sistema_pago_transferencia_avisar($1::uuid, $2, null) as r;`,
+          [organizationId, phone10],
+        );
+        const r = rows[0]?.r ?? null;
+        return r?.order_id ? { orderId: r.order_id, propertyId: r.property_id ?? null } : null;
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async () => undefined,
+    });
+  }
+
+  async leerEstadoPagoTransferenciaReciente(organizationId: string, phone10: string): Promise<EstadoPagoTransferencia | null | undefined> {
+    return runWithSavepointFallback<EstadoPagoTransferencia | null | undefined>({
+      session: this.db,
+      savepointName: "sp_restaurantes_pago_transferencia_reciente",
+      primary: async () => {
+        const { rows } = await this.db.query<{ e: string | null }>(`select restaurantes.sistema_pago_transferencia_reciente($1::uuid, $2, null) as e;`, [organizationId, phone10]);
+        const e = rows[0]?.e ?? null;
+        return e === "pendiente" || e === "por_verificar" || e === "verificado" ? e : null;
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async () => undefined,
+    });
+  }
+
+  async verificarPagoTransferencia(organizationId: string, orderId: string): Promise<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }> {
+    try {
+      return await runWithSavepointFallback<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }>({
+        session: this.db,
+        savepointName: "sp_restaurantes_pago_transferencia_verificar",
+        primary: async () => {
+          const { rows } = await this.db.query<{ e: string | null }>(`select restaurantes.pago_transferencia_verificar($1::uuid, $2::uuid) as e;`, [organizationId, orderId]);
+          const e = rows[0]?.e;
+          return { disponible: true, anterior: e === "por_verificar" || e === "verificado" ? e : "pendiente" };
+        },
+        isRecoverable: (err) => isMigrationPendingError(err),
+        fallback: async () => ({ disponible: false }) as const,
+      });
+    } catch (err) {
+      const code = (err as { code?: unknown })?.code;
+      if (code === "42501") throw new PagoTransferenciaSinAccesoError("sin acceso a este pedido");
+      if (code === "22023") throw new PagoTransferenciaNoAplicaError("el pedido no es un pago por transferencia");
+      throw err;
+    }
+  }
+
+  async leerUmbralesEscalacionAgente(organizationId: string): Promise<{ readonly minutos: number | null; readonly intentos: number | null } | null> {
+    return leerUmbralesEscalacionAgente(this.db, organizationId);
+  }
+
+  async encolarSolicitudReparto(input: SolicitudRepartoInput): Promise<"encolada" | "duplicada" | "no_disponible"> {
+    return runWithSavepointFallback<"encolada" | "duplicada" | "no_disponible">({
+      session: this.db,
+      savepointName: "sp_restaurantes_solicitud_reparto_encolar",
+      primary: async () => {
+        const { rows } = await this.db.query<{ ok: boolean }>(`select restaurantes.sistema_encolar_solicitud_reparto($1::uuid, $2::uuid, $3, $4, $5, $6, $7) as ok;`, [
+          input.organizationId,
+          input.orderId,
+          input.estado,
+          input.motivo,
+          input.mensaje,
+          input.folio,
+          input.colonia,
+        ]);
+        return rows[0]?.ok === true ? "encolada" : "duplicada";
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async () => "no_disponible",
+    });
+  }
+
+  async notificarSolicitudRepartoManual(organizationId: string, propertyId: string, orderId: string, folio: number | null): Promise<void> {
+    // Una por pedido (clave = id). Sin PII: solo el folio; colonia/direccion/telefono se ven en el pedido, con sus permisos.
+    await emitirNotificacion(this.db, {
+      evento: "restaurantes.reparto.solicitud_manual",
+      organizationId,
+      propertyId,
+      clave: `reparto:${orderId}`,
+      entidadTipo: "order",
+      entidadId: orderId,
+      parametros: { numero: folio ?? "sin_folio" },
+    });
   }
 
   // ---- Fase 9 — bandeja de notificaciones internas al staff (ver
@@ -2657,6 +2909,20 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     return run();
   }
 
+  async actualizarFormaDePagoPedido(organizationId: string, orderId: string, paymentMethod: "efectivo" | "tarjeta", notaPago: string): Promise<Order | null> {
+    // C3 PED-22: solo la forma de pago (CHECK de siempre: efectivo/tarjeta) y una linea mas en las notas; la guarda de estado va en el WHERE (sin TOCTOU, como updateOrderStatus).
+    // Columnas que ya existen desde la migracion 001: sin SQL nuevo ni fallback de base sin migrar.
+    const { rows } = await this.db.query<OrderRow>(
+      `update restaurantes.orders
+       set payment_method = $3,
+           notes = case when coalesce(notes, '') = '' then $4 else notes || E'\\n' || $4 end
+       where id = $1 and organization_id = $2 and status in ('pending', 'programado', 'por_aprobar')
+       returning ${ORDER_COLUMNS};`,
+      [orderId, organizationId, paymentMethod, notaPago],
+    );
+    return rows[0] ? mapOrder(rows[0]) : null;
+  }
+
   // ---- Fase 8 — superficie real del rol "repartidor" (ver repository.ts para el
   // contrato completo de cada método). ----
 
@@ -2742,6 +3008,64 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   }
 
   async listCustomers(organizationId: string, filter: CustomerListFilter): Promise<CustomerListPage> {
+    // Migracion 118: `clientes_cartera_v2` agrega procedencia, segmento del gimnasio, ranking y las marcas donde ha pedido. SAVEPOINT: sin la
+    // 118, un filtro suyo responde lista vacia con `filtrosDisponibles: false`; sin filtros suyos, cae a la cartera de la 054 (y esta a la de
+    // siempre), sin 500.
+    const orden = filter.orden ?? "id";
+    const pidioFiltro118 = filter.procedencia !== undefined || filter.segmento !== undefined || orden !== "id";
+    return runWithSavepointFallback<CustomerListPage>({
+      session: this.db,
+      primary: () => this.listCustomersCarteraV2(organizationId, filter, orden),
+      isRecoverable: esErrorBaseSinMigrar054,
+      fallback: async () => {
+        if (pidioFiltro118) return { customers: [], nextCursor: null, filtrosDisponibles: false };
+        return this.listCustomersCartera054(organizationId, filter);
+      },
+    });
+  }
+
+  private async listCustomersCarteraV2(organizationId: string, filter: CustomerListFilter, orden: CustomerOrdenCartera): Promise<CustomerListPage> {
+    const search = filter.search?.trim();
+    const porId = orden === "id";
+    const cursorId = porId && filter.cursor && UUID_TEXT.test(filter.cursor) ? filter.cursor : null;
+    const desplazamiento = porId ? 0 : desplazamientoDeCursor(filter.cursor);
+    // La funcion rechaza p_limit > 200 (22023): por id se pagina por dentro en bloques (cursor por id); en un ranking, por desplazamiento.
+    const quiero = filter.limit + 1;
+    const rows: CustomerCarteraV2Row[] = [];
+    let cursorBloque = cursorId;
+    let offsetBloque = desplazamiento;
+    while (rows.length < quiero) {
+      const pedir = Math.min(CARTERA_LIMITE_SQL, quiero - rows.length);
+      const { rows: bloque } = await this.db.query<CustomerCarteraV2Row>(
+        `select customer_id, phone, name, order_count, last_order_at, tier, procedencia, total_gastado, pedidos_vigentes, marcas
+           from restaurantes.clientes_cartera_v2($1::uuid, $2::text, $3::text, $4::int, $5::uuid, $6::text, $7::text, $8::text, $9::text, $10::int, $11::uuid, $12::int);`,
+        [
+          organizationId,
+          filter.nivel ?? null,
+          filter.frecuencia ?? null,
+          filter.inactivoDias ?? null,
+          filter.propertyId ?? null,
+          search ? escapeLike(search) : null,
+          filter.procedencia ?? null,
+          filter.segmento ?? null,
+          orden,
+          pedir,
+          cursorBloque,
+          offsetBloque,
+        ],
+      );
+      rows.push(...bloque);
+      if (bloque.length < pedir) break;
+      cursorBloque = bloque[bloque.length - 1]!.customer_id;
+      offsetBloque += bloque.length;
+    }
+    const hasMore = rows.length > filter.limit;
+    const page = rows.slice(0, filter.limit).map((r) => mapCustomerCarteraV2(organizationId, r));
+    const nextCursor = !hasMore ? null : porId ? page[page.length - 1]!.id : cursorDeRanking(desplazamiento + page.length);
+    return { customers: page, nextCursor, filtrosDisponibles: true };
+  }
+
+  private async listCustomersCartera054(organizationId: string, filter: CustomerListFilter): Promise<CustomerListPage> {
     // Migracion 054: `clientes_cartera` resuelve nivel / frecuencia / dias sin pedir / sucursal en el servidor y trae el nivel de cada cliente.
     // SAVEPOINT (la sesion es UNA transaccion por request): sin la migracion cae al listado de siempre (sin nivel) y, si se pidio un filtro
     // nuevo, a una lista vacia con `filtrosDisponibles: false` (estado honesto, nunca un 500).
@@ -2836,6 +3160,123 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       isRecoverable: esErrorBaseSinMigrar054,
       fallback: async () => ({ disponible: false }),
     });
+  }
+
+  async listProcedenciasCartera(organizationId: string): Promise<ProcedenciasCartera> {
+    return runWithSavepointFallback<ProcedenciasCartera>({
+      session: this.db,
+      primary: async () => {
+        const { rows } = await this.db.query<{ valor: string; clientes: string | number }>(
+          `select p.valor, count(*) as clientes
+             from restaurantes.customers c, unnest(c.procedencia) as p(valor)
+            where c.organization_id = $1 and c.procedencia is not null
+            group by p.valor
+            order by count(*) desc, p.valor asc
+            limit 100;`,
+          [organizationId],
+        );
+        return { disponible: true, procedencias: rows.map((r) => ({ valor: r.valor, clientes: Number(r.clientes) })) };
+      },
+      isRecoverable: esErrorBaseSinMigrar054,
+      fallback: async () => ({ disponible: false }),
+    });
+  }
+
+  async getCustomerMetricas(organizationId: string, customerId: string): Promise<CustomerMetricas | null> {
+    if (!UUID_TEXT.test(customerId)) return null;
+    const cliente = await this.findCustomerById(organizationId, customerId);
+    if (!cliente) return null;
+    // Solo tablas de siempre (orders 001, core.property) para las cifras; la procedencia (118) va en su propio SAVEPOINT.
+    const { rows } = await this.db.query<{ pedidos: string | number; gastado: string | number | null; primera: unknown; ultima: unknown }>(
+      `select count(*) as pedidos, coalesce(sum(o.total), 0) as gastado, min(o.created_at) as primera, max(o.created_at) as ultima
+         from restaurantes.orders o
+        where o.organization_id = $1 and o.customer_id = $2 and o.status = any($3::text[]);`,
+      [organizationId, customerId, ESTADOS_PEDIDO_VIGENTE],
+    );
+    const { rows: marcas } = await this.db.query<{ property_id: string; nombre: string | null; pedidos: string | number }>(
+      `select o.property_id, p.name as nombre, count(*) as pedidos
+         from restaurantes.orders o
+         left join core.property p on p.id = o.property_id and p.organization_id = o.organization_id
+        where o.organization_id = $1 and o.customer_id = $2 and o.status = any($3::text[])
+        group by o.property_id, p.name
+        order by count(*) desc, p.name asc nulls last;`,
+      [organizationId, customerId, ESTADOS_PEDIDO_VIGENTE],
+    );
+    const procedencia = await runWithSavepointFallback<{ valor: readonly string[] | null; disponible: boolean }>({
+      session: this.db,
+      primary: async () => {
+        const { rows: p } = await this.db.query<{ procedencia: string[] | null }>(
+          `select procedencia from restaurantes.customers where organization_id = $1 and id = $2;`,
+          [organizationId, customerId],
+        );
+        const v = p[0]?.procedencia ?? null;
+        return { valor: v && v.length > 0 ? v : null, disponible: true };
+      },
+      isRecoverable: esErrorBaseSinMigrar054,
+      fallback: async () => ({ valor: null, disponible: false }),
+    });
+    const r = rows[0];
+    const pedidos = Number(r?.pedidos ?? 0);
+    const totalGastado = redondearPesos(Number(r?.gastado ?? 0));
+    const primeraCompra = isoOrNullCustomer(r?.primera);
+    const ultimaCompra = isoOrNullCustomer(r?.ultima);
+    return {
+      pedidos,
+      totalGastado,
+      ticketPromedio: pedidos > 0 ? redondearPesos(totalGastado / pedidos) : null,
+      primeraCompra,
+      ultimaCompra,
+      frecuenciaDias: frecuenciaEnDias(primeraCompra, ultimaCompra, pedidos),
+      marcas: marcas.map((m) => ({ propertyId: m.property_id, nombre: m.nombre, pedidos: Number(m.pedidos) })),
+      procedencia: procedencia.valor,
+      procedenciaDisponible: procedencia.disponible,
+    };
+  }
+
+  async getOrderOrigen(organizationId: string, orderId: string): Promise<DatosOrigenPedido | null> {
+    if (!UUID_TEXT.test(orderId)) return null;
+    // `capturado_por` / `canal_captura` son de la 090: sin ella se leen como null (SAVEPOINT, nunca un 500).
+    const pedido = await runWithSavepointFallback<{ source: string; created_at: unknown; capturado_por: string | null; canal_captura: string | null } | null>({
+      session: this.db,
+      primary: async () => {
+        const { rows } = await this.db.query<{ source: string; created_at: unknown; capturado_por: string | null; canal_captura: string | null }>(
+          `select source, created_at, capturado_por, canal_captura from restaurantes.orders where organization_id = $1 and id = $2;`,
+          [organizationId, orderId],
+        );
+        return rows[0] ?? null;
+      },
+      isRecoverable: esErrorBaseSinMigrar054,
+      fallback: async () => {
+        const { rows } = await this.db.query<{ source: string; created_at: unknown }>(
+          `select source, created_at from restaurantes.orders where organization_id = $1 and id = $2;`,
+          [organizationId, orderId],
+        );
+        return rows[0] ? { ...rows[0], capturado_por: null, canal_captura: null } : null;
+      },
+    });
+    if (!pedido) return null;
+    // Primer evento del historial (050). Sin la tabla: sin actor (el origen sale de la fuente).
+    const evento = await runWithSavepointFallback<{ actor: string; motivo: string | null } | null>({
+      session: this.db,
+      primary: async () => {
+        const { rows } = await this.db.query<{ actor: string; motivo: string | null }>(
+          `select actor, motivo from restaurantes.order_status_events where organization_id = $1 and order_id = $2 order by at asc limit 1;`,
+          [organizationId, orderId],
+        );
+        return rows[0] ?? null;
+      },
+      isRecoverable: esErrorBaseSinMigrar054,
+      fallback: async () => null,
+    });
+    const canal = pedido.canal_captura;
+    return {
+      source: pedido.source,
+      createdAt: isoOrNullCustomer(pedido.created_at) ?? new Date(0).toISOString(),
+      capturadoPor: pedido.capturado_por,
+      canalCaptura: canal === "llamada" || canal === "mostrador" || canal === "whatsapp_manual" ? (canal as CanalCaptura) : null,
+      primerActor: evento?.actor ?? null,
+      importado: evento?.motivo === "importacion_historica",
+    };
   }
 
   async importarClientes(organizationId: string, huella: string, filas: readonly FilaImportacionCliente[]): Promise<ResultadoImportacionClientes> {
@@ -3856,6 +4297,134 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
         return rows.map((r) => ({ orderId: r.id, canal: r.canal, propina: r.propina === null ? null : Number(r.propina), horaRecogida: r.hora_recogida }));
       },
       isRecoverable: esErrorCompatibilidadConfigBaseSinMigrar,
+      fallback: async () => [],
+    });
+  }
+
+  // ---- Costo de envio por distancia (migracion 115). Cada operacion lleva SAVEPOINT propio: corre dentro de la transaccion del request
+  // (o del turno del agente) y un 42703/42P01/42883 contra la base sin migrar la dejaria abortada (25P02). ----
+
+  async findConfigEnvio(organizationId: string, propertyId: string): Promise<ConfigEnvioSucursal | null> {
+    type Fila = {
+      envio_base: string | null;
+      envio_km_incluidos: string | null;
+      envio_precio_km_adicional: string | null;
+      envio_recargo_lluvia: string | null;
+      envio_km_maximo: string | null;
+      lloviendo: boolean | null;
+      cambiado_at: string | Date | null;
+    };
+    return runWithSavepointFallback<ConfigEnvioSucursal | null>({
+      session: this.db,
+      savepointName: "sp_restaurantes_config_envio",
+      primary: async () => {
+        const { rows } = await this.db.query<Fila>(
+          `select bd.envio_base, bd.envio_km_incluidos, bd.envio_precio_km_adicional, bd.envio_recargo_lluvia, bd.envio_km_maximo,
+                  bl.lloviendo, bl.cambiado_at
+             from restaurantes.branch_detail bd
+             left join restaurantes.branch_lluvia bl on bl.property_id = bd.property_id and bl.organization_id = bd.organization_id
+            where bd.organization_id = $1 and bd.property_id = $2
+            limit 1;`,
+          [organizationId, propertyId],
+        );
+        const r = rows[0];
+        if (!r) return { tarifa: null, lloviendo: false, lluviaCambiadaAt: null };
+        const num = (v: string | null) => (v === null ? null : Number(v));
+        const base = num(r.envio_base);
+        const kmIncluidos = num(r.envio_km_incluidos);
+        const precioKmAdicional = num(r.envio_precio_km_adicional);
+        const tarifa: TarifaEnvio | null =
+          base !== null && kmIncluidos !== null && precioKmAdicional !== null
+            ? { base, kmIncluidos, precioKmAdicional, recargoLluvia: num(r.envio_recargo_lluvia), kmMaximo: num(r.envio_km_maximo) }
+            : null;
+        return { tarifa, lloviendo: r.lloviendo === true, lluviaCambiadaAt: aIsoONull(r.cambiado_at) };
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async () => null,
+    });
+  }
+
+  async guardarTarifaEnvio(organizationId: string, propertyId: string, tarifa: TarifaEnvio | null): Promise<boolean> {
+    return runWithSavepointFallback<boolean>({
+      session: this.db,
+      savepointName: "sp_restaurantes_tarifa_envio_guardar",
+      primary: async () => {
+        // RLS (065): solo owner/admin con alcance a la sucursal actualizan branch_detail; cualquier otro actualiza 0 filas.
+        const { rows } = await this.db.query<{ property_id: string }>(
+          `update restaurantes.branch_detail
+              set envio_base = $3, envio_km_incluidos = $4, envio_precio_km_adicional = $5, envio_recargo_lluvia = $6, envio_km_maximo = $7
+            where organization_id = $1 and property_id = $2
+          returning property_id;`,
+          [organizationId, propertyId, tarifa?.base ?? null, tarifa?.kmIncluidos ?? null, tarifa?.precioKmAdicional ?? null, tarifa?.recargoLluvia ?? null, tarifa?.kmMaximo ?? null],
+        );
+        return rows.length > 0;
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async (err) => {
+        advertirConfigEscrituraNoDisponible("branch_detail.envio", err, "115_tarifa_envio_distancia.sql");
+        throw new RestaurantesConfigUnavailableError();
+      },
+    });
+  }
+
+  async cambiarLluvia(organizationId: string, propertyId: string, lloviendo: boolean): Promise<LluviaSucursal> {
+    const estado = await runWithSavepointFallback<LluviaSucursal>({
+      session: this.db,
+      savepointName: "sp_restaurantes_lluvia_cambiar",
+      primary: async () => {
+        // lluvia_cambiar (115) exige owner/admin/staff con alcance a ESA sucursal y registra quien y cuando; cualquier otro, 42501.
+        const { rows } = await this.db.query<{ r: { lloviendo: boolean; cambiado_at: string } }>(`select restaurantes.lluvia_cambiar($1, $2, $3) as r;`, [organizationId, propertyId, lloviendo]);
+        const r = rows[0]?.r;
+        return { lloviendo: r?.lloviendo === true, cambiadaAt: aIsoONull(r?.cambiado_at ?? null) ?? new Date().toISOString() };
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async (err) => {
+        advertirConfigEscrituraNoDisponible("branch_lluvia", err, "115_tarifa_envio_distancia.sql");
+        throw new RestaurantesConfigUnavailableError();
+      },
+    });
+    // Aviso in-app al equipo (catalogo `restaurantes.operacion.lluvia_*`): uno por cambio (clave = sucursal + instante del cambio), sin PII.
+    // emitirNotificacion lleva su propio SAVEPOINT: contra la base sin el catalogo no aborta la transaccion del request.
+    await emitirNotificacion(this.db, {
+      evento: estado.lloviendo ? "restaurantes.operacion.lluvia_encendida" : "restaurantes.operacion.lluvia_apagada",
+      organizationId,
+      propertyId,
+      clave: `${propertyId}:${estado.cambiadaAt}`,
+      entidadTipo: "sucursal",
+      entidadId: propertyId,
+    });
+    return estado;
+  }
+
+  async registrarEnvioPedido(organizationId: string, orderId: string, envio: EnvioDePedido): Promise<void> {
+    await runWithSavepointFallback<void>({
+      session: this.db,
+      savepointName: "sp_restaurantes_pedido_envio_registrar",
+      primary: async () => {
+        await this.db.query(`select restaurantes.sistema_pedido_envio_registrar($1, $2, $3, $4, $5);`, [organizationId, orderId, envio.monto, envio.distanciaKm, envio.conLluvia]);
+      },
+      // Best-effort: el total y la nota del pedido ya llevan el envio; nunca se revierte un pedido creado por no poder guardar el desglose.
+      isRecoverable: () => true,
+      fallback: async (err) => {
+        if (!isMigrationPendingError(err)) console.warn("restaurantes: no se pudo guardar el envio del pedido", descripcionSeguraDeError(err));
+      },
+    });
+  }
+
+  async listOrderEnvioInfo(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderEnvioInfo[]> {
+    if (orderIds.length === 0) return [];
+    return runWithSavepointFallback<readonly OrderEnvioInfo[]>({
+      session: this.db,
+      savepointName: "sp_restaurantes_order_envio_info",
+      primary: async () => {
+        const { rows } = await this.db.query<{ id: string; cargo_envio: string; envio_distancia_km: string | null; envio_con_lluvia: boolean | null }>(
+          `select id, cargo_envio, envio_distancia_km, envio_con_lluvia from restaurantes.orders
+            where organization_id = $1 and id = any($2::uuid[]) and cargo_envio is not null;`,
+          [organizationId, [...orderIds]],
+        );
+        return rows.map((r) => ({ orderId: r.id, monto: Number(r.cargo_envio), distanciaKm: r.envio_distancia_km === null ? 0 : Number(r.envio_distancia_km), conLluvia: r.envio_con_lluvia === true }));
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
       fallback: async () => [],
     });
   }

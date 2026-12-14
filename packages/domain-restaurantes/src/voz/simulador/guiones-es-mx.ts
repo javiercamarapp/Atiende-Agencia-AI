@@ -153,7 +153,8 @@ export const GUIONES_ES_MX: readonly GuionLlamada[] = [
     sensibles: SENSIBLES,
     turnos: [
       ...aDomicilioCentro,
-      { kind: "voz", cliente: "Nada más una gringa", agente: [buscar("gringa"), cotizar((m) => [linea(m, "gringa", 1)], { colonia_entrega: "Centro" }), dice("Con una gringa son noventa y cinco pesos y el mínimo a domicilio es de doscientos. ¿Desea agregar algo más?")] },
+      // Ronda 95 (r3 de voz): «Nada más una gringa» tras pedir tacos era ambiguo; el modelo real la sumó a los tacos. El guion quiere cambiar el pedido.
+      { kind: "voz", cliente: "Mejor en lugar de los tacos, nada más una gringa", agente: [buscar("gringa"), cotizar((m) => [linea(m, "gringa", 1)], { colonia_entrega: "Centro" }), dice("Con una gringa son noventa y cinco pesos y el mínimo a domicilio es de doscientos. ¿Desea agregar algo más?")] },
       {
         kind: "voz",
         cliente: "Pues póngame unos nachos y una horchata y otra gringa",
@@ -289,7 +290,8 @@ export const GUIONES_ES_MX: readonly GuionLlamada[] = [
     sensibles: SENSIBLES,
     turnos: [
       ...aDomicilioCentro,
-      { kind: "voz", cliente: "Seis tacos de bistec de maíz", agente: [buscar("bistec"), cotizar(bistec6, { colonia_entrega: "Centro" }), cotizar(bistec6, { colonia_entrega: "Centro" }), dice("Disculpe, el sistema no responde.")] },
+      // Ronda 95 (r3 de voz): sin direccion en el guion, el modelo real la pedia antes de cotizar y la herramienta lenta nunca se llamaba.
+      { kind: "voz", cliente: `Seis tacos de bistec de maíz, en efectivo. ${DIRECCION_HABLADA}`, agente: [buscar("bistec"), cotizar(bistec6, { colonia_entrega: "Centro" }), cotizar(bistec6, { colonia_entrega: "Centro" }), dice("Disculpe, el sistema no responde.")] },
     ],
     esperado: { resultado: "escalado", sinPedido: true, callbacks: ["escalada:falla_sistema"], pregrabados: ["tool_timeout", "proveedor_caido"] },
   },

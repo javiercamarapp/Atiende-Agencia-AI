@@ -1,21 +1,16 @@
-// Mundos del arnes: por vertical, el alcance fijado por el servidor, el catalogo REAL de produccion y como abrirlo,
+// Mundos del arnes (restaurantes): el alcance fijado por el servidor, el catalogo REAL de produccion y como abrirlo,
 // ya sea contra Postgres sembrado (sesion RLS del usuario, como en la API) o contra la REPETICION congelada (CI sin base).
 import { openManagedPostgres, type ManagedPostgresEngine } from "@atiende/db";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import type { DataChatCatalog, DataChatScope, DataChatTool, DataChatToolResult } from "@atiende/agent-core/data-chat";
 import type { ArchivoCongelado, MundoVertical } from "@atiende/agent-core/data-chat/evals";
-import { buildCitasDataChatCatalog, PostgresCitasDataChatReader } from "@atiende/domain-citas";
-import { buildDespachosDataChatCatalog, PostgresDespachosDataChatReader } from "@atiende/domain-despachos";
-import { buildHotelesDataChatCatalog, PostgresHotelesDataChatReader } from "@atiende/domain-hoteles";
-import { buildLicitacionesDataChatCatalog, PostgresLicitacionesDataChatReader } from "@atiende/domain-licitaciones";
-import { buildRentasDataChatCatalog, PostgresRentasDataChatReader } from "@atiende/domain-rentas";
 import { buildRestaurantesDataChatCatalog, PostgresRestaurantesDataChatReader } from "@atiende/domain-restaurantes";
 
 /** Instante fijo del arnes: miercoles 30-sep-2026 12:00 hora de Merida (UTC-6). Las semillas viven alrededor de esa fecha. */
 export const AHORA_EVAL = new Date("2026-09-30T18:00:00.000Z");
 export const ZONA_EVAL = "America/Merida";
 
-export const VERTICALES_EVAL = ["restaurantes", "hoteles", "rentas", "despachos", "licitaciones", "citas"] as const;
+export const VERTICALES_EVAL = ["restaurantes"] as const;
 export type VerticalEval = (typeof VERTICALES_EVAL)[number];
 
 interface ConfigVertical {
@@ -37,51 +32,12 @@ export const CONFIG: Readonly<Record<VerticalEval, ConfigVertical>> = {
     conSesion: (db) => buildRestaurantesDataChatCatalog(new PostgresRestaurantesDataChatReader(db)),
     sinBase: () => buildRestaurantesDataChatCatalog(lectorVacio()),
   },
-  hoteles: {
-    organizationId: "00000000-0000-0000-0000-00000000d101",
-    userId: "00000000-0000-0000-0000-000000000141",
-    verticalRole: "owner",
-    conSesion: (db) => buildHotelesDataChatCatalog(new PostgresHotelesDataChatReader(db)),
-    sinBase: () => buildHotelesDataChatCatalog(lectorVacio()),
-  },
-  rentas: {
-    organizationId: "00000000-0000-0000-0000-00000000d201",
-    userId: "00000000-0000-0000-0000-000000000241",
-    verticalRole: "admin_gestora",
-    conSesion: (db) => buildRentasDataChatCatalog(new PostgresRentasDataChatReader(db)),
-    sinBase: () => buildRentasDataChatCatalog(lectorVacio()),
-  },
-  despachos: {
-    organizationId: "00000000-0000-0000-0000-00000000d301",
-    userId: "00000000-0000-0000-0000-000000000061",
-    verticalRole: "admin",
-    conSesion: (db) => buildDespachosDataChatCatalog(new PostgresDespachosDataChatReader(db)),
-    sinBase: () => buildDespachosDataChatCatalog(lectorVacio()),
-  },
-  licitaciones: {
-    organizationId: "00000000-0000-0000-0000-00000000d401",
-    userId: "00000000-0000-0000-0000-000000000071",
-    verticalRole: "owner",
-    conSesion: (db) => buildLicitacionesDataChatCatalog(new PostgresLicitacionesDataChatReader(db)),
-    sinBase: () => buildLicitacionesDataChatCatalog(lectorVacio()),
-  },
-  citas: {
-    organizationId: "00000000-0000-0000-0000-000000c10100",
-    userId: "00000000-0000-0000-0000-000000c11001",
-    verticalRole: "owner",
-    conSesion: (db) => buildCitasDataChatCatalog(new PostgresCitasDataChatReader(db)),
-    sinBase: () => buildCitasDataChatCatalog(lectorVacio()),
-  },
 };
 
 /** Valores por omision de parametros opcionales (leidos del codigo de los catalogos): mandarlos explicitos == omitirlos. */
 export const POR_OMISION: Readonly<Record<string, Readonly<Record<string, string | number>>>> = {
   productos_mas_vendidos: { ordenar_por: "cantidad", limite: 10 },
   horas_pico: { limite: 5 },
-  convocatorias_abiertas: { limite: 20 },
-  renovaciones: { dentro_de_dias: 90 },
-  tareas_pendientes: { tipo: "limpieza" },
-  ocupacion: { agrupar_por: "profesional" },
 };
 
 export function alcanceDe(v: VerticalEval): DataChatScope {

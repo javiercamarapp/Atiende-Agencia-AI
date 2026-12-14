@@ -13,7 +13,7 @@
 import * as React from "react";
 import { flushSync } from "react-dom";
 import { useLocation } from "react-router-dom";
-import { CircleHelp, Compass, Ellipsis, ShieldCheck } from "lucide-react";
+import { Compass, Ellipsis, ShieldCheck } from "lucide-react";
 import { AtiendeWordmark } from "./AtiendeLogo";
 import { BottomNav, CampanaMovil, MAS_ABRIR_EVENTO, MobileHeader, type BottomNavItem, type CampanaMovilProps } from "./BottomNav";
 import { BarraPagina } from "./BarraPagina";
@@ -26,14 +26,13 @@ import { I18nContexto, useT, type ContextoI18n } from "../i18n/proveedor";
 import { shell } from "../i18n/mensajes/shell.ts";
 import { GrupoNavContext } from "./PageHeader";
 import { RanuraAvisosProvider, useRanuraAvisosShell } from "./AvisoPagina";
+import { BarraGrupos } from "./navegacion/BarraGrupos";
+import { RielAcciones, useAtajoBuscar, type AccionRiel, type MedidorRiel } from "./navegacion/RielAcciones";
+import { BuscadorGlobal, type BuscadorGlobalProps } from "./navegacion/BuscadorGlobal";
+import { CapaParticulas } from "./vivo/CapaParticulas";
+import { leerDisenoDs3 } from "../lib/diseno";
 
 export const VERTICAL_SHELL_MAIN_ID = "contenido-principal";
-
-/**
- * Evento que anuncia «abrir la guia de esta pantalla» (boton «Guía» del encabezado ds3). El recorrido guiado es de otro carril:
- * se engancha escuchando este evento en `window` (`detail.ruta` = pathname) o pasando `onGuia` al shell.
- */
-export const GUIA_ABRIR_EVENTO = "atiende:guia:abrir";
 
 // ---- Migas ----------------------------------------------------------------
 
@@ -251,11 +250,6 @@ export interface VerticalShellProps {
    */
   readonly adminHref?: string;
   /**
-   * Accion del boton «Guía» del encabezado ds3 (punto de enganche del recorrido guiado). Sin ella el boton anuncia
-   * `GUIA_ABRIR_EVENTO` en `window`. Sin la bandera ds3 el boton existe oculto.
-   */
-  readonly onGuia?: () => void;
-  /**
    * ds3 (decision de Omar 7-nov-2026): campana con contador en la cabecera movil, enlace a la pagina de notificaciones. Sin la bandera
    * existe oculta (las notificaciones siguen en la pildora del pie / hoja «Más»).
    */
@@ -265,6 +259,20 @@ export interface VerticalShellProps {
    * entre los destinos curados y «Más». Solo para roles con acceso; sin ella no se pinta. Sin la bandera existe oculto.
    */
   readonly preguntarHref?: string;
+  /**
+   * Rediseño estilo Skipper (14-dic-2026): `"superior"` cambia el Sidebar por la barra de grupos arriba (mismas `sections`, mismas
+   * rutas), el riel marino de acciones rapidas a la izquierda y el buscador Ctrl K. En movil no cambia nada (MobileHeader + barra
+   * inferior). Por omision `"lateral"`: las demas consolas (superadmin) quedan igual.
+   */
+  readonly disposicion?: "lateral" | "superior";
+  /** Solo en `"superior"`: logo y nombre del negocio a la izquierda de la barra (sin el, el logo de Atiende). */
+  readonly marca?: React.ReactNode;
+  /** Solo en `"superior"`: acciones rapidas del rol en el riel (rutas que ya existen). */
+  readonly accionesRapidas?: readonly AccionRiel[];
+  /** Solo en `"superior"`: medidor del riel (carga de cocina) con dato real; null/ausente = no se pinta. */
+  readonly medidor?: MedidorRiel | null;
+  /** Solo en `"superior"`: busqueda de clientes, pedidos y productos del buscador Ctrl K (endpoint real con RLS). */
+  readonly buscarRemoto?: BuscadorGlobalProps["buscarRemoto"];
   readonly children: React.ReactNode;
 }
 
@@ -285,12 +293,21 @@ export function VerticalShell({
   historialChat,
   organizacion,
   adminHref,
-  onGuia,
   notificaciones,
   preguntarHref,
+  disposicion = "lateral",
+  marca,
+  accionesRapidas,
+  medidor,
+  buscarRemoto,
   children,
 }: VerticalShellProps) {
   const t = useT(shell);
+  // Con el interruptor de emergencia del diseno anterior no hay hoja ds3 que acomode la barra: se queda el Sidebar.
+  const superior = disposicion === "superior" && leerDisenoDs3();
+  const [buscadorAbierto, setBuscadorAbierto] = React.useState(false);
+  const abrirBuscador = React.useCallback(() => setBuscadorAbierto(true), []);
+  useAtajoBuscar(abrirBuscador, superior);
   const pie: SidebarPiePildora[] | undefined = adminHref
     ? [...(sidebarPie ?? []), { label: t("shell.administracionAtiende"), to: adminHref, icon: ShieldCheck }]
     : sidebarPie;
@@ -314,7 +331,6 @@ export function VerticalShell({
   const [accionesBarra, fijarAcciones] = React.useState<React.ReactNode>(null);
   const [marco, fijarMarco] = React.useState<HTMLElement | null>(null);
   const ranuraAvisos = useRanuraAvisosShell();
-  const abrirGuia = () => (onGuia ? onGuia() : window.dispatchEvent(new CustomEvent(GUIA_ABRIR_EVENTO, { detail: { ruta: pathname } })));
   // Los destinos del pie del Sidebar ("Ver los otros paneles") tambien son paginas del panel aunque no esten en `sections`:
   // la barra les pone su nombre en vez del titulo de la consola. Van DESPUES de `sections`, asi un destino que ya es de una
   // categoria (p. ej. "Costos de IA" -> "Costos y margen") conserva el nombre de su categoria.
@@ -342,7 +358,12 @@ export function VerticalShell({
     ) : undefined;
 
   return (
-    <div data-vertical={vertical} className="ds3-shell min-h-[100dvh] bg-background flex w-full">
+    <div
+      data-vertical={vertical}
+      data-disposicion={superior ? "superior" : undefined}
+      data-con-riel={superior ? "" : undefined}
+      className="ds3-shell min-h-[100dvh] bg-background flex w-full"
+    >
       <a
         href={`#${VERTICAL_SHELL_MAIN_ID}`}
         className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-elevated"
@@ -350,9 +371,25 @@ export function VerticalShell({
         {t("shell.saltarAlContenido")}
       </a>
 
-      <div className="ds3-shell-lateral hidden md:block md:p-4 md:pr-0">
-        <Sidebar sections={sections} user={user} onLogout={onLogout} hotelSelector={selectores} storageScope={vertical} pie={pie} organizacion={organizacion} />
-      </div>
+      {superior ? (
+        <>
+          <BarraGrupos
+            sections={sections}
+            marca={marca ?? <AtiendeWordmark variante="ds3" tamano="sidebar" />}
+            sucursal={selectores}
+            notificaciones={notificaciones}
+            onBuscar={abrirBuscador}
+            cuenta={{ user, organizacion, pie: (pie ?? []).filter((p) => !notificaciones || p.to !== notificaciones.to), onLogout, loggingOut }}
+          />
+          <RielAcciones onBuscar={abrirBuscador} preguntarHref={preguntarHref} acciones={accionesRapidas ?? []} medidor={medidor} />
+          <BuscadorGlobal abierto={buscadorAbierto} onOpenChange={setBuscadorAbierto} sections={sections} buscarRemoto={buscarRemoto} />
+          <CapaParticulas />
+        </>
+      ) : (
+        <div className="ds3-shell-lateral hidden md:block md:p-4 md:pr-0">
+          <Sidebar sections={sections} user={user} onLogout={onLogout} hotelSelector={selectores} storageScope={vertical} pie={pie} organizacion={organizacion} />
+        </div>
+      )}
 
       <MobileHeader
         title={<AtiendeWordmark className="scale-90 origin-left" />}
@@ -363,10 +400,6 @@ export function VerticalShell({
             {/* ds3 (decision de Omar 7-nov-2026, igual que Rovaq): campana con contador y «Más» de 44 que abre la hoja con el sidebar
                 completo (cuenta, tema y salir incluidos); el menu de cuenta del diseno actual se oculta. El chat de datos no va aqui: es
                 «Preguntar» de la barra inferior. */}
-            {/* «Guía» tambien en movil (auditoria R2 #3): en escritorio vive junto al titulo de la barra, que en movil no existe. */}
-            <button type="button" hidden data-testid="movil-guia" aria-label={t("shell.guia")} onClick={abrirGuia} className="ds3-solo ds3-movil-guia">
-              <CircleHelp aria-hidden="true" strokeWidth={1.75} />
-            </button>
             {notificaciones ? <CampanaMovil {...notificaciones} /> : null}
             <button
               type="button"
@@ -388,8 +421,7 @@ export function VerticalShell({
       {/* Marco de Likida: columna de contenido gris tenue (--sunken = --g1) con hairline y esquinas
           redondeadas; la barra queda dentro, blanca, y las tarjetas blancas encima. */}
       <div ref={fijarMarco} data-pantalla={barraDeConsola ? "chat" : undefined} className="ds3-shell-marco relative flex min-w-0 flex-1 flex-col bg-sunken md:sticky md:top-4 md:m-4 md:h-[calc(100dvh-2rem)] md:overflow-hidden md:rounded-2xl md:border md:border-border">
-        {/* ds3: la zona es la barra de 44 px (la cabecera interna se aplana con display:contents) y el boton «Guía» queda junto al
-            titulo; vive FUERA de [data-testid="barra-pagina"] para que la barra del diseno actual siga sin botones propios. */}
+        {/* ds3: la zona es la barra de 44 px (la cabecera interna se aplana con display:contents). */}
         <div className="ds3-cabecera-zona hidden md:block shrink-0" data-sin-cabecera={barraDeConsola ? "" : undefined}>
           {/* Sin <h1> de la pagina, bajo ds3 el nivel 1 es el encabezado de respaldo del contenido (no la barra): la barra pinta su nombre
               con la pieza ds3 (que nunca es encabezado) y la del diseno actual, que si lo es, queda apagada por ds3-no. */}
@@ -402,16 +434,6 @@ export function VerticalShell({
             comoH1Ds3={false}
             className="ds3-cabecera"
           />
-          <button
-            type="button"
-            hidden
-            data-testid="barra-guia"
-            onClick={abrirGuia}
-            className="ds3-solo ds3-guia"
-          >
-            <CircleHelp aria-hidden="true" strokeWidth={1.75} />
-            {t("shell.guia")}
-          </button>
         </div>
         {/* `key` fuerza el remontaje de las paginas hijas cuando cambia la sucursal activa. */}
         <main

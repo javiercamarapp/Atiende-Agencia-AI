@@ -19,11 +19,6 @@ import { isMigrationPendingError } from "@atiende/db";
  */
 export const CACHEABLE_TOOLS: Readonly<Record<string, ReadonlySet<string>>> = {
   restaurantes: new Set(["ventas_por_dia", "ventas_por_sucursal", "productos_mas_vendidos", "ticket_medio", "pedidos_por_canal", "horas_pico", "clientes_recurrentes", "promociones"]),
-  hoteles: new Set(["ocupacion_adr_revpar", "ingresos_por_periodo", "llegadas_y_salidas", "cancelaciones", "tickets_abiertos_sla", "housekeeping_pendiente"]),
-  rentas: new Set(["ocupacion_por_unidad", "ingresos_por_canal", "conflictos_calendario_abiertos", "tareas_pendientes", "pagos_de_canal"]),
-  citas: new Set(["citas_por_dia", "ingresos_por_periodo", "ingresos_por_servicio", "clientes_nuevos_vs_recurrentes", "recordatorios"]),
-  despachos: new Set(["cobranza_antiguedad", "cfdi_por_periodo"]),
-  licitaciones: new Set(["convocatorias_abiertas", "plazos_semaforo", "propuestas_por_estado", "fallos"]),
 };
 
 export function isCacheableTool(tool: DataChatTool, vertical: string): boolean {

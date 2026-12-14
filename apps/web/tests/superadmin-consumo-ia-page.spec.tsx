@@ -1,21 +1,15 @@
 // @vitest-environment jsdom
 //
-// SA-L-22: /superadmin/consumo-ia = Gasto de API de LLM (pagina existente, incrustada) + insights deterministas, costo diario y
+// Consumo de IA (pestana de Consumo y costos) = Gasto de API de LLM (pagina existente, incrustada) + insights deterministas, costo diario y
 // tabla por rol de hoy contra su techo. Backend simulado a nivel `fetch`; la logica de los insights vive en la API (su prueba:
 // apps/api/tests/superadmin-consumo-ia.spec.ts): aqui se verifica que la pagina pinte lo que el endpoint entrega, ni mas ni menos.
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
-import { REDIRECCIONES_SUPERADMIN } from "../src/superadmin/rutas.ts";
+import { MemoryRouter } from "react-router-dom";
 import { SuperAdminConsumoIaPage } from "../src/superadmin/pages/ConsumoIa.tsx";
 import type { RespuestaConsumoIa } from "../src/superadmin/pages/ConsumoIa.tsx";
 import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
-const aqui = dirname(fileURLToPath(import.meta.url));
-const appSrc = readFileSync(join(aqui, "../src/App.tsx"), "utf8");
 
 let rendered: RenderedComponent | undefined;
 afterEach(() => {
@@ -159,37 +153,5 @@ describe("SuperAdminConsumoIaPage", () => {
     expect(texto()).toContain("No se pudo cargar");
     expect(texto()).toContain("Reintentar");
     expect(texto()).toContain("Tope global de plataforma");
-  });
-});
-
-describe("rutas viejas de gasto de API y CFO", () => {
-  it("gasto-api redirige a consumo-ia (ruta real en App.tsx) y cfo a ejecutivo", () => {
-    expect(REDIRECCIONES_SUPERADMIN["/superadmin/gasto-api"]).toBe("/superadmin/consumo-ia");
-    expect(REDIRECCIONES_SUPERADMIN["/superadmin/cfo"]).toBe("/superadmin/ejecutivo");
-    expect(appSrc).toContain('path="/superadmin/consumo-ia"');
-    expect(appSrc).toContain('path="/superadmin/ejecutivo"');
-    expect(appSrc).not.toContain('path="/superadmin/gasto-api"');
-    expect(appSrc).not.toContain('path="/superadmin/cfo"');
-  });
-
-  it("al visitar /superadmin/gasto-api se llega a /superadmin/consumo-ia", async () => {
-    function Ubicacion() {
-      return <output data-testid="u">{useLocation().pathname}</output>;
-    }
-    const r = renderComponent(
-      <MemoryRouter initialEntries={["/superadmin/gasto-api"]}>
-        <Routes>
-          {Object.entries(REDIRECCIONES_SUPERADMIN).map(([desde, hacia]) => (
-            <Route key={desde} path={desde} element={<Navigate to={hacia} replace />} />
-          ))}
-          <Route path="/superadmin/consumo-ia" element={<Ubicacion />} />
-        </Routes>
-      </MemoryRouter>,
-    );
-    await act(async () => {
-      await flushMicrotasks();
-    });
-    expect(r.container.querySelector('[data-testid="u"]')?.textContent).toBe("/superadmin/consumo-ia");
-    r.unmount();
   });
 });

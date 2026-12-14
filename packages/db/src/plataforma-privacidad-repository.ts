@@ -592,7 +592,6 @@ export class InMemoryPlataformaPrivacidadRepository implements PlataformaPrivaci
   readonly classes: readonly Omit<RetentionPolicyRow, "effectiveDays" | "source" | "updatedAtMs">[] = [
     { dataClass: "restaurantes_whatsapp_conversaciones", vertical: "restaurantes", description: "Mensajes de conversaciones de WhatsApp de comensales.", executor: "plataforma", defaultDays: 180, minDays: 30, maxDays: 1095 },
     { dataClass: "restaurantes_voz_transcripciones", vertical: "restaurantes", description: "Transcripciones de llamadas de voz.", executor: "plataforma", defaultDays: 30, minDays: 0, maxDays: 365 },
-    { dataClass: "hoteles_identidad_documento", vertical: "hoteles", description: "Documento de identidad del huesped.", executor: "vertical", defaultDays: 30, minDays: 0, maxDays: 365 },
   ];
 
   constructor(private readonly opciones: { readonly migrado?: boolean; readonly now?: () => number } = {}) {}

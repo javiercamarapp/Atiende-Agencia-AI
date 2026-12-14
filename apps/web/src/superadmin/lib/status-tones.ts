@@ -26,9 +26,6 @@ export const SEVERIDAD_CFO_TONES: Tabla = { critica: "danger", alta: "danger", m
 /** Estado del latido de un cron. */
 export const CRON_ESTADO_TONES: Tabla = { ok: "success", vencido: "warning", error: "danger" };
 
-/** Estado de una corrida de fuente de licitaciones: ok verde, sin configurar neutro, cualquier otro rojo (via `fallback`). */
-export const FUENTE_ESTADO_TONES: Tabla = { ok: "success", not_configured: "neutral" };
-
 /** Etapa de un prospecto. */
 export const PROSPECTO_ESTADO_TONES: Tabla = { nuevo: "info", ganado: "success", perdido: "danger", descartado: "danger" };
 

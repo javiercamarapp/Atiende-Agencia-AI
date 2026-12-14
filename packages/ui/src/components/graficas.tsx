@@ -6,6 +6,7 @@
 // Sin datos no se dibuja una grafica plana de relleno: se pinta un aviso honesto (`sinDatos`). Con una sola
 // categoria la dona ocupa el anillo completo; con total 0 dice que no hay nada que repartir.
 import { cn } from "../lib/utils";
+import { useAnchoMedido } from "../lib/ancho-medido";
 import { resolverFormato, type FormatoPreset } from "../lib/formato-preset";
 
 export interface PuntoSerie {
@@ -95,16 +96,17 @@ export interface AreaChartSimpleProps {
 
 /** Area + linea de UNA metrica en el tiempo, un solo eje a proposito (nunca doble eje). */
 export function AreaChartSimple({ datos: datosCrudos, etiquetaValor, comparativa: comparativaCruda, etiquetaComparativa = "periodo anterior", sinDatos = "Sin datos en este periodo" }: AreaChartSimpleProps) {
+  // viewBox = ancho real (1:1): las fechas del eje miden 11.5 px tambien en el movil (R17), no 6-9 px por el escalado.
+  const [refSvg, ANCHO] = useAnchoMedido<SVGSVGElement>(640);
   if (datosCrudos.length === 0) return <SinDatos texto={sinDatos} />;
   // Por encima del trimestre se agrupa por semana y el rotulo lo DICE: un punto que suma 7 dias no debe leerse como un dia.
   const agrupada = datosCrudos.length > UMBRAL_AGRUPAR_SEMANA;
   const datos = agrupada ? agruparPorSemana(datosCrudos) : datosCrudos;
   // La comparativa se agrupa con el mismo criterio: dos granularidades mentirian la comparacion igual que dos escalas.
   const comparativa = comparativaCruda && agrupada ? agruparPorSemana(comparativaCruda) : comparativaCruda;
-  const ANCHO = 640;
   const ALTO = 240;
-  const PAD_IZQ = 8;
-  const PAD_DER = 8;
+  const PAD_IZQ = 20;
+  const PAD_DER = 20;
   const PAD_SUP = 16;
   const PAD_INF = 28;
   const w = ANCHO - PAD_IZQ - PAD_DER;
@@ -137,7 +139,7 @@ export function AreaChartSimple({ datos: datosCrudos, etiquetaValor, comparativa
           </span>
         </div>
       )}
-      <svg data-testid="area-chart" viewBox={`0 0 ${ANCHO} ${ALTO}`} className="h-auto w-full" role="img" aria-label="Gráfica de área">
+      <svg ref={refSvg} data-testid="area-chart" viewBox={`0 0 ${ANCHO} ${ALTO}`} className="h-auto w-full" role="img" aria-label="Gráfica de área">
         {[0, 0.5, 1].map((t) => (
           <line key={t} x1={PAD_IZQ} x2={ANCHO - PAD_DER} y1={PAD_SUP + h * t} y2={PAD_SUP + h * t} stroke={LINEA} strokeWidth={1} />
         ))}
@@ -149,13 +151,13 @@ export function AreaChartSimple({ datos: datosCrudos, etiquetaValor, comparativa
             <circle cx={x} cy={y} r={9} fill="transparent" />
             <circle cx={x} cy={y} r={3.5} fill={TRAZO} stroke="hsl(var(--card))" strokeWidth={2} className="opacity-0 transition-opacity group-hover:opacity-100" />
             {mostrarEtiqueta(i) && (
-              <text x={x} y={ALTO - 6} textAnchor="middle" fontSize={10} fill={TENUE}>
+              <text x={x} y={ALTO - 6} textAnchor="middle" fontSize={11.5} fill={TENUE}>
                 {datos[i]!.dia.slice(5)}
               </text>
             )}
             <g className="pointer-events-none opacity-0 transition-opacity group-hover:opacity-100">
-              <rect x={x - 34} y={y - 30} width={68} height={20} rx={5} fill={TRAZO} />
-              <text x={x} y={y - 16} textAnchor="middle" fontSize={11} fill="hsl(var(--primary-foreground))" fontWeight={600}>
+              <rect x={Math.min(Math.max(x, 34), ANCHO - 34) - 34} y={Math.max(y, 32) - 30} width={68} height={20} rx={5} fill={TRAZO} />
+              <text x={Math.min(Math.max(x, 34), ANCHO - 34)} y={Math.max(y, 32) - 16} textAnchor="middle" fontSize={12} fill="hsl(var(--primary-foreground))" fontWeight={600}>
                 {etiquetaValor(datos[i]!.valor)}
               </text>
             </g>

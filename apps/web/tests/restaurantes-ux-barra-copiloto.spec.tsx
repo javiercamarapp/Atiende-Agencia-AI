@@ -45,7 +45,6 @@ const RUTAS = [
   "/avisos",
   "/copiloto",
   "/cfo",
-  "/primeros-pasos",
   "/notificaciones",
   "/plan",
   "/seguridad",
@@ -88,7 +87,7 @@ async function renderEn(ruta: string): Promise<HTMLElement> {
 }
 
 describe("restaurantes: la barra superior esta en cada ruta del panel", () => {
-  it.each(RUTAS)("/restaurantes/demo%s lleva la barra delgada: titulo, sin boton de chat, campana ni fecha; la campana sigue en el pie del menu", async (ruta) => {
+  it.each(RUTAS)("/restaurantes/demo%s lleva la barra delgada: titulo, sin boton de chat, campana ni fecha; la campana vive en la barra de grupos", async (ruta) => {
     const c = await renderEn(ruta);
     const barras = c.querySelectorAll('[data-testid="barra-pagina"]');
     expect(barras, "una sola barra por pantalla").toHaveLength(1);
@@ -96,9 +95,9 @@ describe("restaurantes: la barra superior esta en cada ruta del panel", () => {
     expect(barra.querySelector("a, button"), "la barra no lleva boton de chat ni enlaces").toBeNull();
     expect(barra.querySelector('[aria-label^="Notificaciones"]'), "sin campana en la barra").toBeNull();
     expect(barra.querySelector('[data-testid="barra-pagina-fecha"]'), "sin fecha en la barra").toBeNull();
-    // Las funciones siguen accesibles: pildora "Notificaciones" en el pie del Sidebar (con su ruta real).
-    const notif = c.querySelector<HTMLAnchorElement>('aside a[aria-label="Notificaciones"]');
-    expect(notif?.getAttribute("href"), "pildora Notificaciones del pie").toMatch(/\/notificaciones$/);
+    // Las funciones siguen accesibles: en la disposicion superior (rediseño estilo Skipper) la campana vive en la barra de grupos, con su ruta real.
+    const notif = c.querySelector<HTMLAnchorElement>('[data-testid="barra-grupos"] a[data-testid="barra-campana"]');
+    expect(notif?.getAttribute("href"), "campana de la barra de grupos").toMatch(/\/notificaciones$/);
     expect((barra.querySelector('[data-testid="barra-pagina-titulo"]')?.textContent ?? "").trim().length).toBeGreaterThan(0);
     // Mismo lugar y estilo siempre: es el primer hijo de la columna de contenido (la barra no vive dentro de la pagina).
     expect(barra.closest("main"), "la barra va fuera del <main> de la pagina").toBeNull();
@@ -115,7 +114,7 @@ describe("restaurantes: Copiloto con encabezado y tarjetas en orden", () => {
     expect(c.querySelector('[data-testid="barra-pagina"] svg'), "icono de la pagina").not.toBeNull();
   });
 
-  it("las categorias de la config salen como VENTAS, OPERACION, CLIENTES, CFO", () => {
-    expect(COPILOTO_RESTAURANTES.categorias.map((k) => k.titulo)).toEqual(["Ventas", "Operación", "Clientes", "CFO"]);
+  it("las categorias de la config salen como VENTAS, OPERACION, MENU, CLIENTES, CFO", () => {
+    expect(COPILOTO_RESTAURANTES.categorias.map((k) => k.titulo)).toEqual(["Ventas", "Operación", "Menú", "Clientes", "CFO"]);
   });
 });

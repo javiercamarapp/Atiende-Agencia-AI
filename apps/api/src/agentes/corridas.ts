@@ -102,7 +102,7 @@ export async function registrarCorridaBestEffort(deps: DepsBitacora, c: CorridaM
 export function verticalDeCron(cronName: string): string {
   const m = /^\/internal\/([a-z0-9_-]+)\//.exec(cronName);
   const v = m?.[1] ?? "plataforma";
-  return ["restaurantes", "hoteles", "rentas", "citas", "despachos", "licitaciones"].includes(v) ? v : "plataforma";
+  return v === "restaurantes" ? v : "plataforma";
 }
 
 /**

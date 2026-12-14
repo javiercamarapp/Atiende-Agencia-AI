@@ -6,14 +6,13 @@
 //
 // Puerto APARTE de `LlmUsageRepository`/`CoreRepository` a propósito (mismo
 // criterio que ese puerto, ver su comentario de cabecera): tabla nueva
-// (`core.cron_heartbeat`) + lecturas agregadas que cruzan esquemas de
-// vertical (`get_outbox_health_for_superadmin`/
-// `list_licitaciones_source_runs_for_superadmin`), sin acoplar este concern
+// (`core.cron_heartbeat`) + la lectura agregada de colas
+// (`get_outbox_health_for_superadmin`), sin acoplar este concern
 // al repositorio gigante de auth/organizaciones.
 //
 // Objeto FIJO (no una fábrica por-request), mismo patrón que
 // `LlmUsageRepository`: `recordCronHeartbeat` es de SISTEMA (sesión
-// `userId: null`), las 3 lecturas `*ForSuperadmin` abren sesión COMO el
+// `userId: null`), las 2 lecturas `*ForSuperadmin` abren sesión COMO el
 // caller autenticado (ver `apps/api/src/production/salud-repository.ts`).
 import type { TenantDbSession } from "@atiende/core-tenancy";
 
@@ -21,7 +20,7 @@ export type CronHeartbeatStatus = "ok" | "error";
 
 export interface RecordCronHeartbeatInput {
   /** Path EXACTO de `vercel.json::crons` (p. ej.
-   *  "/internal/licitaciones/discover-tenders") -- ver
+   *  "/internal/restaurantes/email-dispatch") -- ver
    *  `apps/api/src/salud/cadencia.ts`. */
   readonly cronName: string;
   readonly status: CronHeartbeatStatus;
@@ -54,20 +53,10 @@ export interface OutboxQueueHealthRow {
    *  confundiría "no hay pendientes" con "el pendiente más viejo tiene 0
    *  segundos"). */
   readonly oldestPendingSeconds: number | null;
-  /** `null` cuando la cola nunca marcó un envío exitoso, O cuando la tabla
-   *  de esa vertical no tiene columna `sent_at` (citas/despachos/licitaciones,
-   *  ver el comentario de la migración) -- ambos casos son honestos "no se
-   *  sabe", nunca se infiere de `created_at`. */
+  /** `null` cuando la cola nunca marcó un envío exitoso, O cuando su tabla
+   *  no tiene columna `sent_at` (ver el comentario de la migración) -- ambos
+   *  casos son honestos "no se sabe", nunca se infiere de `created_at`. */
   readonly lastSentAt: string | null;
-}
-
-export interface LicitacionesFuenteRunRow {
-  readonly organizationId: string;
-  readonly organizationName: string;
-  readonly source: string;
-  readonly state: string;
-  readonly finishedAt: string;
-  readonly message: string;
 }
 
 export interface SaludRepository {
@@ -77,7 +66,6 @@ export interface SaludRepository {
   recordCronHeartbeat(input: RecordCronHeartbeatInput): Promise<void>;
   listCronHeartbeatsForSuperadmin(callerId: string): Promise<readonly CronHeartbeatRow[]>;
   getOutboxHealthForSuperadmin(callerId: string): Promise<readonly OutboxQueueHealthRow[]>;
-  listLicitacionesFuenteRunsForSuperadmin(callerId: string): Promise<readonly LicitacionesFuenteRunRow[]>;
 }
 
 interface CronHeartbeatRawRow {
@@ -99,15 +87,6 @@ interface OutboxQueueHealthRawRow {
   dead_count: string;
   oldest_pending_seconds: string | null;
   last_sent_at: string | null;
-}
-
-interface LicitacionesFuenteRunRawRow {
-  organization_id: string;
-  organization_name: string;
-  source: string;
-  state: string;
-  finished_at: string;
-  message: string;
 }
 
 function n(v: string | number | null | undefined): number {
@@ -162,22 +141,6 @@ export class PostgresSaludRepository implements SaludRepository {
       lastSentAt: r.last_sent_at,
     }));
   }
-
-  async listLicitacionesFuenteRunsForSuperadmin(callerId: string): Promise<readonly LicitacionesFuenteRunRow[]> {
-    const { rows } = await this.db.query<LicitacionesFuenteRunRawRow>(
-      `select organization_id, organization_name, source, state, finished_at, message
-       from core.list_licitaciones_source_runs_for_superadmin($1);`,
-      [callerId],
-    );
-    return rows.map((r) => ({
-      organizationId: r.organization_id,
-      organizationName: r.organization_name,
-      source: r.source,
-      state: r.state,
-      finishedAt: r.finished_at,
-      message: r.message,
-    }));
-  }
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -191,7 +154,6 @@ export class PostgresSaludRepository implements SaludRepository {
 export class InMemorySaludRepository implements SaludRepository {
   private readonly heartbeats = new Map<string, CronHeartbeatRow>();
   private outboxQueues: readonly OutboxQueueHealthRow[] = [];
-  private licitacionesFuentes: readonly LicitacionesFuenteRunRow[] = [];
   private readonly isSuperadmin = new Set<string>();
 
   addPlatformSuperadmin(staffId: string): void {
@@ -203,11 +165,6 @@ export class InMemorySaludRepository implements SaludRepository {
    *  outbox). */
   seedOutboxHealth(rows: readonly OutboxQueueHealthRow[]): void {
     this.outboxQueues = rows;
-  }
-
-  /** Solo para tests -- mismo criterio que `seedOutboxHealth`. */
-  seedLicitacionesFuenteRuns(rows: readonly LicitacionesFuenteRunRow[]): void {
-    this.licitacionesFuentes = rows;
   }
 
   async recordCronHeartbeat(input: RecordCronHeartbeatInput): Promise<void> {
@@ -235,10 +192,5 @@ export class InMemorySaludRepository implements SaludRepository {
   async getOutboxHealthForSuperadmin(callerId: string): Promise<readonly OutboxQueueHealthRow[]> {
     if (!this.isSuperadmin.has(callerId)) return [];
     return this.outboxQueues;
-  }
-
-  async listLicitacionesFuenteRunsForSuperadmin(callerId: string): Promise<readonly LicitacionesFuenteRunRow[]> {
-    if (!this.isSuperadmin.has(callerId)) return [];
-    return this.licitacionesFuentes;
   }
 }

@@ -3,6 +3,7 @@
 // re-cotiza server-side contra el catálogo real de la sucursal — nunca se confía en
 // un total mandado por el cliente/LLM (guardia anti-alucinación de precio, ver
 // product-search.ts::resolveOrderItemsAgainstProducts).
+import { buscarEnCatalogo } from "./whatsapp/cerebro-v2/busqueda.ts";
 import { descripcionSeguraDeError } from "./log-seguro.ts";
 import { createHash } from "node:crypto";
 import { resolverZonaHorariaNegocio } from "@atiende/core-tenancy";
@@ -12,6 +13,7 @@ import { normalizePhone, canonicalizeMexicanPhone } from "./phone.ts";
 import { ADDRESS_MASK_MARKER, ADDRESS_OMITTED_MARKER, sanitizeInlineText, sanitizeNotes } from "./text-sanitize.ts";
 import { formatUbicacionEntregaNota } from "./whatsapp/location.ts";
 import { cerrarCicloDelCliente } from "./cliente-360/memoria.ts";
+import { fijarDestinoDelPedido } from "./mapas/destino.ts";
 import { piezasPorOrdenDe } from "./unidades-pm.ts";
 import { buildComplementNotes, buildDoubleSalsaLine, buildOrderQuoteFromProducts, DEFAULT_COMPLEMENTS, etiquetaOrdenConPiezas, isTortillaChoice, MAX_PIEZAS_POR_RENGLON, mensajeCantidadInvalida } from "./order-quote.ts";
 import { assignBranch } from "./branch-assignment.ts";
@@ -24,6 +26,8 @@ import { extraerPackSize, matchesProductSearch, nombraElPlatilloDeMediaOrden, OR
 import type { RestaurantesRepository } from "./repository.ts";
 import type { Branch, CanalPedido, CreateOrderInput, DoubleSalsa, Order, OrderQuote, PersistedOrderItem, Promotion, ProductoEncontrado, PropinaPolitica, RequestedOrderItemInput } from "./types.ts";
 import { buscarSucursalParaClientes } from "./solo-venta-local.ts";
+import { NOTA_PAGO_TRANSFERENCIA_SIN_MIGRAR } from "./pago-transferencia.ts";
+import { cotizarEnvio, montoEnvio, notaEnvio, type EnvioCotizado } from "./envio-pedido.ts";
 
 /** Relleno exacto (tras normalizar) o remisiones a algo que el servidor no tiene como direccion («la de siempre», «ya te la di»): el agente debe volver a pedirla. */
 const DIRECCION_DE_RELLENO = /^(?:no\s*se|nose|n\/?a|na|ninguna?|nada|sin\s+(?:direccion|dato|datos)|desconocid[oa]|pendiente|despues|luego|ahorita|aqui|alla|x+|\?+|la\s+(?:de\s+siempre|misma|de\s+antes|que\s+(?:ya\s+)?(?:tienes|sabes|te\s+di))|ya\s+(?:la\s+sabes|te\s+la\s+(?:di|dije|mande|pase)|la\s+tienes)|donde\s+siempre|la\s+conoces)$/;
@@ -85,9 +89,20 @@ export function assertDobleSalsaAplica(products: readonly ProductoEncontrado[], 
 /** Búsqueda real de productos disponibles en una sucursal — port literal de
  * buscarProductosCore, incluyendo el fix real del 4-sep-2026 (match contra name,
  * description, categoría Y search_keywords, no solo name). */
-export async function searchProducts(repo: RestaurantesRepository, args: { readonly propertyId: string; readonly query: string }): Promise<ProductoEncontrado[]> {
+export async function searchProducts(
+  repo: RestaurantesRepository,
+  args: { readonly propertyId: string; readonly query: string; readonly cerebroV2?: boolean; readonly ultimoMensajeDelCliente?: string },
+): Promise<ProductoEncontrado[]> {
   let tokens = tokenizeForProductSearch(args.query);
   const catalog = await repo.listAvailableProductsForBranch(args.propertyId);
+  // Cerebro v2: la busqueda medida del suelto (cero cero / sin alcohol, platillo vs pieza, relevancia, varias partes) ordena el MISMO catalogo de la sucursal; los
+  // datos de cada renglon (precio, paquete, no_domicilio) siguen saliendo del catalogo del monorrepo. Si no encuentra nada, sigue la busqueda de siempre.
+  if (args.cerebroV2) {
+    const porId = new Map(catalog.map((p) => [p.id, p] as const));
+    const v2 = buscarEnCatalogo(args.query, catalog.map((p) => ({ id: p.id, name: p.name, category: p.categoryName ?? null, description: p.description ?? null, price: Number(p.price), searchKeywords: p.searchKeywords ?? null })), { conExtras: false });
+    const elegidos = v2.flatMap((r) => { const p = porId.get(r.id); return p ? [p] : []; });
+    if (elegidos.length > 0) return elegidos.slice(0, 8).map((p) => toProductoEncontrado(p));
+  }
   const buscar = (ts: readonly string[]) => catalog.filter((p) => matchesProductSearch(ts, { name: p.name, description: p.description, categoryName: p.categoryName, searchKeywords: p.searchKeywords }));
   let encontrados = buscar(tokens);
   // R8 (T7-032/045/064/031/005/061): "torta de bistek sin queso", "frijol sin tostada", "pastor planchado", "flautas de pollo doradas", "1/4 de pollo bien picada" daban lista vacia
@@ -156,7 +171,18 @@ export async function searchProducts(repo: RestaurantesRepository, args: { reado
   let ordenados = ordenarPorRelevancia(tokens, encontrados, args.query);
   // En la duda "media orden o medio kilo" la presentacion de 500 g va primero (es la unica por peso que se ofrece) para que el tope de 8 no la deje fuera.
   if (mediaOrdenODeMedioKilo) ordenados = [...ordenados.filter((p) => pesoDeProductoEnGramos(p.name) !== null), ...ordenados.filter((p) => pesoDeProductoEnGramos(p.name) === null)];
+  if (ordenados.length > 8 && args.ultimoMensajeDelCliente) ordenados = primeroLoQueNombroElCliente(ordenados, tokens, args.ultimoMensajeDelCliente, (ts, p) => matchesProductSearch(ts, { name: p.name, description: p.description, categoryName: p.categoryName, searchKeywords: p.searchKeywords }, true));
   return ordenados.slice(0, 8).map((p) => (ambiguo ? { ...toProductoEncontrado(p), ambiguo: true } : toProductoEncontrado(p)));
+}
+
+/** Ronda 95 (L36, L37 y L39 de las corridas reales): el cliente pidio «un platillo de bistec», el modelo busco solo «bistec» y, con mas de 8 coincidencias, el tope dejo fuera
+ * el platillo: el agente ofrecio tacos, gringa o mestiza. Cuando la busqueda se corta, van primero los productos que TAMBIEN casan con otra palabra del ultimo mensaje del
+ * cliente (consulta + esa palabra, en estricto); el resto sigue en su orden. No agrega nada que la consulta no encontrara. */
+export function primeroLoQueNombroElCliente<T>(ordenados: readonly T[], tokens: readonly string[], mensaje: string, casa: (tokens: readonly string[], p: T) => boolean): T[] {
+  const extras = [...new Set(tokenizeForProductSearch(mensaje))].filter((w) => !tokens.includes(w) && !w.startsWith("peso:") && w.length > 2);
+  const primero: T[] = [];
+  for (const w of extras) for (const p of ordenados) if (!primero.includes(p) && casa([...tokens, w], p)) primero.push(p);
+  return primero.length === 0 ? [...ordenados] : [...primero, ...ordenados.filter((p) => !primero.includes(p))];
 }
 
 /**
@@ -226,6 +252,9 @@ export function nombreDeClienteUtilizable(valor: unknown): boolean {
   return !NOMBRES_GENERICOS.has(comparable);
 }
 
+/** Pedido del agente sin forma de pago valida (efectivo o tarjeta). Exportado para el espejo del arnes de evals. */
+export const FORMA_DE_PAGO_INVALIDA_MENSAJE = "La forma de pago debe ser efectivo o tarjeta";
+
 export const NOMBRE_NO_UTILIZABLE_MENSAJE =
   "Falta el nombre del cliente: el que llegó está vacío, es genérico (por ejemplo «Cliente») o trae caracteres que no son de un nombre. Pregúntele UNA vez a nombre de quién va el pedido y use exactamente lo que responda; " +
   "NO invente un nombre ni use «Cliente». No es motivo para escalar: pida el nombre, repita el resumen y cree el pedido en cuanto lo tenga.";
@@ -294,11 +323,13 @@ export function validateCreateOrderPayload(raw: CreateOrderInput): ValidatedCrea
   if (agentOrder && canal === "domicilio" && typeof raw.customerAddress !== "string") {
     throw new OrderValidationError("La dirección completa de entrega es requerida");
   }
+  // Transferencia: solo el agente de WhatsApp y solo si la cuenta la recibe (lo decide `crear_pedido` con el perfil; aqui solo se cierra el canal).
+  if (raw.paymentMethod === "transferencia" && raw.source !== "whatsapp") throw new OrderValidationError("La forma de pago debe ser efectivo o tarjeta");
   if (
-    (agentOrder && raw.paymentMethod !== "efectivo" && raw.paymentMethod !== "tarjeta") ||
+    (agentOrder && raw.paymentMethod !== "efectivo" && raw.paymentMethod !== "tarjeta" && raw.paymentMethod !== "transferencia") ||
     (!agentOrder && raw.paymentMethod !== undefined && raw.paymentMethod !== "efectivo" && raw.paymentMethod !== "tarjeta")
   ) {
-    throw new OrderValidationError("La forma de pago debe ser efectivo o tarjeta");
+    throw new OrderValidationError(FORMA_DE_PAGO_INVALIDA_MENSAJE);
   }
   const voicePhone = raw.source === "voice" ? canonicalizeMexicanPhone(raw.customerPhone) : null;
   if (raw.source === "voice" && !voicePhone) {
@@ -376,8 +407,10 @@ export interface PreparedOrder {
   readonly tortillasDeKilo: readonly string[];
   /** R22 (R4): una linea por renglon vendido por ordenes («Gringa: 1 orden (2 piezas)») para que la comanda diga cuantas piezas son. Vacio sin datos de piezas por orden. */
   readonly piezasPorRenglon: readonly string[];
-  /** D12: los renglones tal como se guardan, con las unidades regaladas por la promocion a $0 (la suma de renglones es el `total`). Sin promocion de unidades, son `orderItems`. */
+  /** D12: los renglones tal como se guardan, con las unidades regaladas por la promocion a $0 (la suma de renglones es el `total` sin envio). Sin promocion de unidades, son `orderItems`. */
   readonly renglonesPersistidos: readonly PersistedOrderItem[];
+  /** Migracion 115: envio por distancia de una sucursal CON tarifa (ya sumado a `total` si se cobro). Ausente = sin tarifa o para recoger: nada cambia. */
+  readonly envio?: EnvioCotizado;
 }
 
 /** Tolerancia (minutos) para una hora de recogida "de ahora mismo": el cliente dice "paso en 5 minutos" y el modelo la redondea hacia atras. */
@@ -584,7 +617,24 @@ export async function prepareCreateOrder(
   const payloadFinal: ValidatedCreateOrderInput =
     payload.propina === undefined && payload.propinaPorcentaje !== undefined ? { ...payload, propina: redondearACentavos((total * payload.propinaPorcentaje) / 100) } : payload;
 
-  return { payload: payloadFinal, branch, orderItems, total, containsAlcohol, appliedPromotion, discount, tortillasDeKilo, piezasPorRenglon, renglonesPersistidos: renglonesConPromocionAplicada(orderItems, appliedPromotion, total) };
+  // Migracion 115: costo de envio por distancia (solo sucursales con tarifa y pedidos a domicilio; ver envio-pedido.ts). Se suma DESPUES de la
+  // promocion y de la propina: el pedido minimo, el descuento y la propina siguen sobre la comida. Sin tarifa `envio` es null y nada cambia.
+  const envio = await cotizarEnvio(repo, { organizationId: payload.organizationId, branch, canal: normalizarCanal(payload.canal), colonia: payload.colonia, ubicacion: payload.ubicacion });
+  const totalAPagar = envio?.estado === "cobrado" ? redondearACentavos(total + montoEnvio(envio)) : total;
+
+  return {
+    payload: payloadFinal,
+    branch,
+    orderItems,
+    total: totalAPagar,
+    containsAlcohol,
+    appliedPromotion,
+    discount,
+    tortillasDeKilo,
+    piezasPorRenglon,
+    renglonesPersistidos: renglonesConPromocionAplicada(orderItems, appliedPromotion, total),
+    ...(envio ? { envio } : {}),
+  };
 }
 
 /**
@@ -632,11 +682,16 @@ export async function createOrder(
      * `por_aprobar`): no sale el aviso "nuevo pedido" ni el correo de confirmacion (todavia no esta confirmado) y el pedido devuelto lleva ese estado. Si lanza,
      * la transaccion (o el SAVEPOINT de la herramienta) revierte tambien el pedido: nunca queda un pedido grande en `pending` rumbo a cocina. */
     readonly retener?: (order: Order, prepared: PreparedOrder) => Promise<boolean>;
+    /** Turno asincrono de WhatsApp (cerebro v2): id del mensaje de Meta que disparo el turno. Con el, la llave de idempotencia y la huella salen de
+     * (mensaje, sucursal, renglones canonicos del catalogo: producto, cantidad y tortilla), NO del texto libre: un turno re-ejecutado para el mismo mensaje
+     * (reintento de Meta o barredor de turnos huerfanos) devuelve el MISMO pedido aunque el modelo redacte distinto las notas o la direccion. Una llave
+     * explicita del payload (voz) manda sobre esta. Ausente = la huella por contenido de siempre. */
+    readonly idempotenciaDeMensaje?: string;
   } = {},
 ): Promise<Order> {
   const prepared = await prepareCreateOrder(repo, rawInput);
   await options.beforePersist?.(prepared);
-  const { payload, branch, orderItems, total, containsAlcohol, appliedPromotion, discount, tortillasDeKilo, piezasPorRenglon, renglonesPersistidos } = prepared;
+  const { payload, branch, orderItems, total, containsAlcohol, appliedPromotion, discount, tortillasDeKilo, piezasPorRenglon, renglonesPersistidos, envio } = prepared;
   // R-11: contra una base sin la migracion 034 el pedido programado se rechaza (503) en vez de crearse inmediato.
   if (payload.programadoPara) await assertProgramacionDisponible(repo);
 
@@ -644,17 +699,23 @@ export async function createOrder(
   if (payload.customerAddress) await repo.addCustomerAddressIfNew(customer.id, payload.customerAddress, payload.organizationId);
 
   const itemsOrdenados = [...orderItems].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  const complementNotes = buildComplementNotes(payload.notes, [...new Set(payload.requestedComplements ?? [])].sort(), [...new Set(payload.omitDefaultComplements ?? [])].sort(), payload.basicComplements);
-  const notesWithAlcohol = containsAlcohol ? [complementNotes, "Recepción de alcohol: mayoría de edad confirmada por el cliente."].join("\n") : complementNotes;
+  const sinLineaDeTaqueria = payload.sinComplementosDeTaqueria === true && !payload.basicComplements && !itemsOrdenados.some((item) => item.tortilla) && tortillasDeKilo.length === 0;
+  const complementNotes = sinLineaDeTaqueria
+    ? (payload.notes?.trim() ?? "")
+    : buildComplementNotes(payload.notes, [...new Set(payload.requestedComplements ?? [])].sort(), [...new Set(payload.omitDefaultComplements ?? [])].sort(), payload.basicComplements);
+  const notesWithAlcohol = containsAlcohol ? [complementNotes, "Recepción de alcohol: mayoría de edad confirmada por el cliente."].filter(Boolean).join("\n") : complementNotes;
   // Fase 11 — el descuento real ya está restado de `total` (ver prepareCreateOrder);
   // esta nota es solo auditoría legible por el staff en el panel de pedidos, nunca
   // la fuente de verdad del descuento (eso es `total` + `appliedPromotion`).
-  const notesWithPromotion = appliedPromotion ? [notesWithAlcohol, `Promoción aplicada: ${appliedPromotion.code} (-$${discount.toFixed(2)}).`].join("\n") : notesWithAlcohol;
+  const notesWithPromotion = appliedPromotion ? [notesWithAlcohol, `Promoción aplicada: ${appliedPromotion.code} (-$${discount.toFixed(2)}).`].filter(Boolean).join("\n") : notesWithAlcohol;
   // Canal y propina viajan en las notas (no hay columnas dedicadas en `orders`): solo se
   // agregan cuando el caller los manda, para no alterar el dedupe de pedidos historicos.
   const canalLines: string[] = [];
   if (payload.canal) canalLines.push(payload.canal === "recoger" ? "Canal: recoger en sucursal." : "Canal: domicilio.");
   if (payload.propina !== undefined && payload.propina > 0) canalLines.push(`Propina: $${payload.propina.toFixed(2)} (no incluida en el total).`);
+  // Migracion 115: el envio por distancia en la comanda (cocina, SoftRestaurant y panel lo leen de las notas) con el total que ya lo incluye.
+  const lineaEnvio = notaEnvio(envio, total);
+  if (lineaEnvio) canalLines.push(lineaEnvio);
   // Pago y acceso: lineas del servidor (sin columna dedicada). `efectivoCon` se valida contra el total YA calculado: pagar con menos que el total no es un pedido valido.
   if (payload.efectivoCon !== undefined) {
     if (payload.efectivoCon < total) throw new OrderValidationError(`El monto con el que paga ($${payload.efectivoCon.toFixed(2)}) es menor al total del pedido ($${total.toFixed(2)}): pregúntele con cuánto va a pagar.`);
@@ -663,6 +724,8 @@ export async function createOrder(
   // PM R13: tarjeta a domicilio SIEMPRE lleva terminal (politica operativa; el repartidor la necesita para cobrar). Lo agrega el servidor aunque el modelo no mande
   // `llevarTerminal` (Luna lo omitia en 8 de 15 pedidos); una sola linea por pedido. Recoger, efectivo y las demas formas de pago no la llevan.
   if (payload.paymentMethod === "tarjeta" && (payload.canal ?? "domicilio") === "domicilio") canalLines.push("Llevar terminal.");
+  // Migracion 108: el pedido con transferencia lo dice tambien en la nota (la base sin la 108 lo guarda sin forma de pago y esta linea es lo unico que queda).
+  if (payload.paymentMethod === "transferencia") canalLines.push(`${NOTA_PAGO_TRANSFERENCIA_SIN_MIGRAR}.`);
   if (payload.indicacionesAcceso && (payload.canal ?? "domicilio") === "domicilio") canalLines.push(`Indicaciones de acceso: ${payload.indicacionesAcceso}.`);
   if (payload.telefonoAlterno) canalLines.push(`Teléfono alterno: ${payload.telefonoAlterno}.`);
   // Destino de entrega (pin de WhatsApp o link de Maps) para el repartidor; solo a domicilio (recoger no lo usa).
@@ -679,7 +742,7 @@ export async function createOrder(
     const zona = resolverZonaHorariaNegocio((await repo.findBranchZonaHoraria(branch.propertyId)).zonaHoraria);
     canalLines.push(`Pedido programado para: ${etiquetaHoraLocal(new Date(payload.programadoPara), zona)}.`);
   }
-  const finalNotes = canalLines.length > 0 ? [notesWithPromotion, ...canalLines].join("\n") : notesWithPromotion;
+  const finalNotes = canalLines.length > 0 ? [notesWithPromotion, ...canalLines].filter(Boolean).join("\n") : notesWithPromotion;
 
   const dedupeFingerprint = sha256Hex(
     JSON.stringify({
@@ -702,7 +765,20 @@ export async function createOrder(
       ...(payload.programadoPara ? { programado_para: payload.programadoPara } : {}),
     }),
   );
-  const idempotencyKey = payload.idempotencyKey ? sha256Hex(`${payload.organizationId}:${payload.idempotencyKey}`) : null;
+  // La huella de la llave por mensaje es la misma base canonica: misma llave => misma huella, asi create_order_idempotent devuelve el pedido existente
+  // en vez de rechazarlo como «misma llave, contenido distinto» (PT409) cuando solo cambiaron las notas.
+  const huellaDeMensaje =
+    options.idempotenciaDeMensaje && !payload.idempotencyKey
+      ? sha256Hex(
+          JSON.stringify({
+            organization_id: payload.organizationId,
+            mensaje: options.idempotenciaDeMensaje,
+            property_id: branch.propertyId,
+            items: itemsOrdenados.map((item) => [item.id, item.quantity, item.tortilla ?? null]).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))),
+          }),
+        )
+      : null;
+  const idempotencyKey = payload.idempotencyKey ? sha256Hex(`${payload.organizationId}:${payload.idempotencyKey}`) : huellaDeMensaje ? sha256Hex(`${payload.organizationId}:wa-mensaje:${huellaDeMensaje}`) : null;
 
   // create_order_idempotent (ver migrations/003) nunca lanza en el camino feliz de un
   // reintento: si ya existe un pedido con la misma idempotencyKey o el mismo
@@ -734,7 +810,7 @@ export async function createOrder(
       // Migracion 034: con valor, create_order_idempotent lo crea en `programado` (ya verificado arriba).
       programadoPara: payload.programadoPara ?? null,
     },
-    dedupeFingerprint,
+    huellaDeMensaje ?? dedupeFingerprint,
     idempotencyKey,
   );
 
@@ -743,6 +819,11 @@ export async function createOrder(
   // idempotente por (organizationId, orderId, eventType) -- un reintento real de
   // create_order_idempotent que devuelve el MISMO pedido (misma idempotencyKey o
   // dedupeFingerprint) nunca duplica la notificación.
+  // Migracion 115: desglose del envio en el pedido (cargo, distancia y lluvia). Best-effort con SAVEPOINT: el total y la nota ya lo llevan.
+  if (envio?.estado === "cobrado" && repo.registrarEnvioPedido) {
+    await repo.registrarEnvioPedido(payload.organizationId, order.id, { monto: envio.monto, distanciaKm: envio.distanciaKm, conLluvia: envio.conLluvia });
+  }
+
   const retenido = options.retener ? await options.retener(order, prepared) : false;
   if (!retenido) await tryNotifyStaffNewOrder(repo, order);
 
@@ -757,6 +838,10 @@ export async function createOrder(
   // se actualizan a partir de lo que el cliente CONFIRMO en este pedido; idempotente por pedido (un reintento que devuelve
   // el mismo pedido no cuenta dos veces) y best-effort con SAVEPOINT: nunca revierte un pedido ya creado.
   await cerrarCicloDelCliente(repo, order, payload);
+
+  // Migracion 112: destino geocodificado del pedido (pin > link de Maps > centro de la colonia; sin dato, null). Best-effort con SAVEPOINT:
+  // nunca revierte un pedido ya creado; base sin la 112, no hace nada.
+  await fijarDestinoDelPedido(repo, order, payload);
 
   // Fase 11 — registra el uso real de la promoción DESPUÉS de persistir el pedido
   // (nunca antes: un pedido que falla al crearse no debe consumir un uso). Igual
@@ -810,7 +895,7 @@ export async function quoteOrder(
     /** Pin compartido por el cliente y canal de origen (CR12, `pin-reparto.ts`); solo los pone el servidor. */
     readonly ubicacion?: { readonly lat: number; readonly lng: number };
     readonly source?: "web" | "voice" | "whatsapp" | "admin";
-    readonly paymentMethod?: "efectivo" | "tarjeta";
+    readonly paymentMethod?: "efectivo" | "tarjeta" | "transferencia";
     /** Doble porcion de salsas (extra cobrado, ver `buildDoubleSalsaLine`). */
     readonly doubleSalsas?: readonly DoubleSalsa[];
     /** R-11: hora programada (ISO con zona). Se valida con las MISMAS reglas que `createOrder`: ventana
@@ -884,11 +969,14 @@ export async function quoteOrder(
       });
   const descuento = auto.applied?.discount ?? 0;
   const nombreDeProducto = (id: string) => resolved.products.find((p) => p.id === id)?.name ?? null;
+  // Migracion 115: envio por distancia (mismo calculo que `prepareCreateOrder`). Sin tarifa o para recoger es null y la cotizacion no cambia.
+  const envio = await cotizarEnvio(repo, { organizationId: args.organizationId, branch, canal, colonia: args.colonia, ubicacion: args.ubicacion });
+  const totalComida = auto.applied ? auto.applied.total : quote.total;
   return {
     ...quote,
     subtotal: quote.total,
     descuento,
-    total: auto.applied ? auto.applied.total : quote.total,
+    total: envio?.estado === "cobrado" ? redondearACentavos(totalComida + montoEnvio(envio)) : totalComida,
     promocionAplicada: auto.applied
       ? { code: auto.applied.promotion.code, name: auto.applied.promotion.name, type: auto.applied.promotion.type, descuento }
       : null,
@@ -914,6 +1002,7 @@ export async function quoteOrder(
     abiertoAhora: reglas.apertura ? reglas.apertura.abierto : null,
     cierraA: reglas.apertura?.cierraA ?? null,
     ...(programadoPara ? { programadoPara } : {}),
+    ...(envio ? { envio } : {}),
   };
 }
 
@@ -992,4 +1081,7 @@ export interface QuotePolicyInfo {
   readonly cierraA: string | null;
   /** R-11: hora programada ya validada (ISO UTC); ausente en un pedido inmediato. */
   readonly programadoPara?: string;
+  /** Migracion 115: envio de una sucursal CON tarifa a domicilio. `cobrado` ya esta sumado a `total`; `por_confirmar` no (sin distancia confiable).
+   * Ausente = sin tarifa o para recoger (Los Taquitos de PM y toda cuenta sin tarifa: la cotizacion es la de siempre). */
+  readonly envio?: EnvioCotizado;
 }

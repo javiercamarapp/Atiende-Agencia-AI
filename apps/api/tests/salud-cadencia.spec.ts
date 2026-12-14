@@ -66,8 +66,8 @@ describe("cadenciaMinutosPorRuta / rutasDeCronDeclaradas", () => {
   it("incluye el cron de whatsapp/dispatch (el hueco documentado que dio origen a esta pantalla)", () => {
     const mapa = cadenciaMinutosPorRuta();
     expect(mapa["/internal/whatsapp/dispatch"]).toBe(5);
-    expect(mapa["/internal/citas/confirmacion-cita"]).toBe(30);
-    expect(mapa["/internal/rentas/ical-sync"]).toBe(15);
-    expect(mapa["/internal/hoteles/night-audit"]).toBe(24 * 60);
+    expect(mapa["/internal/restaurantes/voz-huerfanas"]).toBe(30);
+    expect(mapa["/internal/restaurantes/email-dispatch"]).toBe(15);
+    expect(mapa["/internal/restaurantes/cierres-dia"]).toBe(24 * 60);
   });
 });

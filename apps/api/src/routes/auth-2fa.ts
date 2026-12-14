@@ -1,11 +1,10 @@
-// Segundo factor TOTP del staff (L-01): alta, confirmacion, estado, step-up, regenerar
-// codigos de respaldo y desactivacion. Las mismas rutas sirven a las 6 verticales (el JWT
-// propio es el unico mecanismo de sesion), igual que `routes/auth.ts`.
+// Segundo factor TOTP del staff (L-01): alta, confirmacion, estado, regenerar codigos de
+// respaldo y desactivacion (el JWT propio es el unico mecanismo de sesion), igual que `routes/auth.ts`.
 //
 // Todas autenticadas (`authMiddleware`) y SIN `dbSession`: cada metodo de
 // `StaffSecurityRepository` abre su propia transaccion (ver `second-factor.ts`).
 //
-// Respuestas de error: 422 (codigo incorrecto), 429 (bloqueo), 403 (step-up requerido), 503
+// Respuestas de error: 422 (codigo incorrecto), 429 (bloqueo), 503
 // (migracion pendiente) -- nunca 401, que el cliente interpreta como sesion vencida.
 import { Hono } from "hono";
 import {
@@ -16,11 +15,9 @@ import {
   generateTotpSecret,
   hashBackupCode,
   decryptStaffTotpSecret,
-  signContractStepUpToken,
-  STEP_UP_TTL_SECONDS,
   verifyStaffTotp,
 } from "@atiende/core-auth";
-import type { CoreAuthHonoEnv, StepUpScope } from "@atiende/core-auth";
+import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { StaffSecurityUnavailableError, TotpAlreadyEnrolledError, TotpNoPendingEnrollmentError, TotpNotEnrolledError, verifyPassword } from "@atiende/db";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { Errors } from "../errors.ts";
@@ -31,7 +28,6 @@ import type { AppDeps } from "../deps.ts";
 
 const ISSUER = "Atiende";
 const TWO_FACTOR_RATE_LIMIT = { max: 12, windowMs: 5 * 60_000 } as const;
-const STEP_UP_SCOPES: readonly StepUpScope[] = ["contract_sensitive", "expediente_approval", "despachos_sensitive", "company_rate_approval"];
 
 interface CodeBody {
   readonly code?: unknown;
@@ -52,7 +48,6 @@ function pickSecondFactor(body: CodeBody): SecondFactorInput {
 export function auth2faRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
   app.use("/auth/2fa/*", authMiddleware(deps.env));
-  app.use("/auth/step-up", authMiddleware(deps.env));
 
   async function throttle(c: { req: { raw: Request }; get: (k: "userId") => string }): Promise<void> {
     const ok = await rateLimit(`auth:2fa:${requestActor(c.req.raw, c.get("userId"))}`, TWO_FACTOR_RATE_LIMIT.max, TWO_FACTOR_RATE_LIMIT.windowMs, { category: "auth:login" });
@@ -115,24 +110,6 @@ export function auth2faRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       throw err;
     }
     return c.json({ enabled: true, backupCodes }, 200);
-  });
-
-  /** Step-up: prueba un segundo factor vigente y emite un token de 5 min para UNA clase de accion. */
-  app.post("/auth/step-up", async (c) => {
-    requireSecurityRepo(deps);
-    const body = await readJsonCapped<CodeBody>(c.req.raw, 2 * 1024);
-    const scope = body.scope;
-    if (typeof scope !== "string" || !(STEP_UP_SCOPES as readonly string[]).includes(scope)) throw Errors.validation("scope desconocido.");
-    const input = pickSecondFactor(body);
-    await throttle(c);
-    const userId = c.get("userId");
-    const result = await orUnavailable(() => checkSecondFactor(deps, userId, input));
-    if (result !== "ok") {
-      const status = result === "locked" ? await orUnavailable(() => requireSecurityRepo(deps).getTotpStatus(userId)) : null;
-      throwForSecondFactor(result, status?.lockedUntil ?? undefined);
-    }
-    const token = await signContractStepUpToken({ userId, organizationId: c.get("organizationId"), scope: scope as StepUpScope }, deps.env.jwtSecret);
-    return c.json({ stepUpToken: token, expiresInSeconds: STEP_UP_TTL_SECONDS }, 200);
   });
 
   /** Regenera los codigos de respaldo (los anteriores dejan de servir). Exige un segundo factor vigente. */

@@ -1,7 +1,6 @@
 // Seguridad de la cuenta de staff (L-02, paridad de auth), parte "estado": sesiones activas (listar,
 // cerrar una, cerrar todas las demas), estado de verificacion de correo y vinculos de Google
-// (listar/desvincular; vincular vive en `auth-google.ts` porque comparte el flujo OAuth). Mismas rutas
-// para las 6 verticales; hoy solo licitaciones tiene pantalla.
+// (listar/desvincular; vincular vive en `auth-google.ts` porque comparte el flujo OAuth).
 //
 // Compatibilidad con la base sin migrar (migracion 0033): cada llamada a `staffSecurityRepo` abre SU
 // PROPIA transaccion, asi que un SQLSTATE de "migracion pendiente" se traduce a

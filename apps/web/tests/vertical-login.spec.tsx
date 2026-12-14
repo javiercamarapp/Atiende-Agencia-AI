@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // PR-4 del plan de diseno-ux: <VerticalLogin> unico (Google + magic link) que
-// sustituye al Login.tsx de cada vertical; primer cliente: citas.
+// sustituye al Login.tsx de cada vertical; se monta con restaurantes.
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -19,10 +19,10 @@ vi.mock("../src/lib/google-auth.ts", async (importOriginal) => {
 
 const BASE: VerticalLoginProps = {
   apiBaseUrl: "https://api.test",
-  vertical: "citas",
-  nombre: "citas",
-  descripcion: "El panel de operación de tu negocio de citas.",
-  hero: { imagen: "images/login-hero-citas.jpg", alt: "Sala vacía", kicker: "Citas y turnos por WhatsApp", texto: "El agente agenda." },
+  vertical: "restaurantes",
+  nombre: "restaurantes",
+  descripcion: "El panel de operación de tu restaurante.",
+  hero: { imagen: "images/login-hero-restaurantes.jpg", alt: "Cocina de un restaurante", kicker: "Pedidos por WhatsApp", texto: "El agente toma el pedido." },
 };
 
 let rendered: RenderedComponent | undefined;
@@ -35,7 +35,7 @@ beforeEach(() => {
   verificarGoogle.mockReset().mockResolvedValue(true);
 });
 
-async function montar(props: Partial<VerticalLoginProps> = {}, ruta = "/citas/login") {
+async function montar(props: Partial<VerticalLoginProps> = {}, ruta = "/restaurantes/login") {
   rendered = renderComponent(
     <MemoryRouter initialEntries={[ruta]}>
       <VerticalLogin {...BASE} {...props} />
@@ -61,11 +61,11 @@ describe("VerticalLogin", () => {
   it("pinta el titulo de la vertical, un solo h1, landmark main y el campo de correo etiquetado", async () => {
     const c = await montar();
     expect(c.querySelectorAll("h1")).toHaveLength(1);
-    expect(c.querySelector("h1")!.textContent).toContain("atiende citas");
+    expect(c.querySelector("h1")!.textContent).toContain("atiende restaurantes");
     expect(c.querySelectorAll("main")).toHaveLength(1);
     const input = correo(c);
     expect(c.querySelector(`label[for="${input.id}"]`)!.textContent).toContain("Tu correo");
-    expect(c.querySelector("aside")!.getAttribute("aria-label")).toBe("Atiende citas");
+    expect(c.querySelector("aside")!.getAttribute("aria-label")).toBe("Atiende restaurantes");
     expect(c.querySelector("canvas")!.closest('[aria-hidden="true"]')).not.toBeNull();
   });
 
@@ -96,7 +96,7 @@ describe("VerticalLogin", () => {
     const google = [...c.querySelectorAll("button")].find((b) => b.textContent?.includes("Continuar con Google"))!;
     expect(google.disabled).toBe(false);
     click(google);
-    expect(asignar).toHaveBeenCalledWith("https://api.test/auth/google/iniciar?vertical=citas");
+    expect(asignar).toHaveBeenCalledWith("https://api.test/auth/google/iniciar?vertical=restaurantes");
     Object.defineProperty(window, "location", { configurable: true, value: original });
   });
 
@@ -116,7 +116,7 @@ describe("VerticalLogin", () => {
     const c = await montar();
     changeValue(correo(c), " dueno@negocio.com ");
     await submitForm(c.querySelector("form")!);
-    expect(iniciarMagicLink).toHaveBeenCalledWith("https://api.test", "dueno@negocio.com", "citas");
+    expect(iniciarMagicLink).toHaveBeenCalledWith("https://api.test", "dueno@negocio.com", "restaurantes");
     expect(c.querySelector('[role="status"]')!.textContent).toContain("dueno@negocio.com");
     expect(c.querySelector('[role="status"]')!.textContent).toContain("Te mandamos un enlace a tu correo.");
     // Un dedazo en el correo no deja sin salida: el campo sigue ahi para volver a escribirlo.
@@ -198,11 +198,11 @@ describe("VerticalLogin", () => {
   });
 
   it("muestra el mensaje humano de ?google_error= y de ?magic_link_error= (nunca el codigo crudo)", async () => {
-    let c = await montar({}, "/citas/login?google_error=state_expirado");
+    let c = await montar({}, "/restaurantes/login?google_error=state_expirado");
     expect(c.querySelector('[role="alert"]')!.textContent).toContain("venció");
     expect(c.textContent).not.toContain("state_expirado");
     rendered!.unmount();
-    c = await montar({}, "/citas/login?magic_link_error=cualquiera");
+    c = await montar({}, "/restaurantes/login?magic_link_error=cualquiera");
     expect(c.querySelector('p[role="alert"]')).not.toBeNull();
   });
 
@@ -255,7 +255,7 @@ describe("VerticalLogin — ¿Olvidaste tu contraseña? (PL-21)", () => {
     });
     const [url, init] = solicitar.mock.calls[0] as [string, RequestInit];
     expect(url).toBe("https://api.test/auth/password-reset/solicitar");
-    expect(JSON.parse(init.body as string)).toEqual({ email: "dueno@negocio.com", vertical: "citas" });
+    expect(JSON.parse(init.body as string)).toEqual({ email: "dueno@negocio.com", vertical: "restaurantes" });
     const aviso = c.querySelector('[role="status"]')!.textContent!;
     expect(aviso).toContain("Si dueno@negocio.com tiene una cuenta");
     expect(aviso).not.toMatch(/no existe|no encontr/i);

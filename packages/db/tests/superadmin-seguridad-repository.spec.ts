@@ -192,8 +192,8 @@ describe("InMemoryOrgAdminRepository", () => {
     const repo = new InMemoryOrgAdminRepository();
     repo.seedSuperadmin("u1");
     repo.seedSuperadmin("u2");
-    repo.seedOrganization("oa", { vertical: "citas", name: "A", slug: "a", status: "active" });
-    repo.seedOrganization("ob", { vertical: "citas", name: "B", slug: "b", status: "trial" });
+    repo.seedOrganization("oa", { vertical: "restaurantes", name: "A", slug: "a", status: "active" });
+    repo.seedOrganization("ob", { vertical: "restaurantes", name: "B", slug: "b", status: "trial" });
     return repo;
   }
   it("suspender solo cambia al confirmar, y solo el solicitante confirma; reactivar restaura el estado previo", async () => {
@@ -212,7 +212,7 @@ describe("InMemoryOrgAdminRepository", () => {
     let now = 0;
     const repo = new InMemoryOrgAdminRepository({ now: () => now });
     repo.seedSuperadmin("u1");
-    repo.seedOrganization("oa", { vertical: "citas", name: "A", slug: "a", status: "active" });
+    repo.seedOrganization("oa", { vertical: "restaurantes", name: "A", slug: "a", status: "active" });
     const first = await repo.request("u1", "suspender", "oa", {}, motivo);
     await expect(repo.request("u1", "cambiar_plan", "oa", { plan: "trial" }, motivo)).rejects.toMatchObject({ code: "conflict" });
     await repo.cancel("u1", first.action!.id);
@@ -225,10 +225,10 @@ describe("InMemoryOrgAdminRepository", () => {
   });
   it("alta crea la organizacion en trial al confirmar; valida slug/vertical/duplicados", async () => {
     const repo = build();
-    await expect(repo.request("u1", "alta", null, { vertical: "citas", name: "Nueva", slug: "Bad Slug" }, motivo)).rejects.toMatchObject({ code: "invalid" });
+    await expect(repo.request("u1", "alta", null, { vertical: "restaurantes", name: "Nueva", slug: "Bad Slug" }, motivo)).rejects.toMatchObject({ code: "invalid" });
     await expect(repo.request("u1", "alta", null, { vertical: "pizzas", name: "Nueva", slug: "nueva" }, motivo)).rejects.toMatchObject({ code: "invalid" });
-    await expect(repo.request("u1", "alta", null, { vertical: "citas", name: "Nueva", slug: "a" }, motivo)).rejects.toMatchObject({ code: "conflict" });
-    const { action } = await repo.request("u1", "alta", null, { vertical: "citas", name: "Nueva", slug: "nueva" }, motivo);
+    await expect(repo.request("u1", "alta", null, { vertical: "restaurantes", name: "Nueva", slug: "a" }, motivo)).rejects.toMatchObject({ code: "conflict" });
+    const { action } = await repo.request("u1", "alta", null, { vertical: "restaurantes", name: "Nueva", slug: "nueva" }, motivo);
     expect(repo.organizationBySlug("nueva")).toBeUndefined();
     await repo.confirm("u1", action!.id);
     const id = repo.organizationBySlug("nueva")!;
@@ -238,7 +238,7 @@ describe("InMemoryOrgAdminRepository", () => {
     let now = 0;
     const repo = new InMemoryOrgAdminRepository({ now: () => now });
     for (const u of ["u1", "u2", "u3"]) repo.seedSuperadmin(u);
-    repo.seedOrganization("oa", { vertical: "citas", name: "A", slug: "a", status: "active" });
+    repo.seedOrganization("oa", { vertical: "restaurantes", name: "A", slug: "a", status: "active" });
     repo.seedContract("oa", { contractId: "c1", version: 2 });
     const { action } = await repo.request("u1", "suspender", "oa", {}, motivo);
     expect(action).toMatchObject({ requiereDobleControl: true, contratoId: "c1", contratoVersion: 2, venceEnMs: 60 * 60_000 });
@@ -261,7 +261,7 @@ describe("InMemoryOrgAdminRepository", () => {
     const repo = new InMemoryOrgAdminRepository({ now: () => now });
     repo.seedSuperadmin("u1");
     repo.seedSuperadmin("u2");
-    repo.seedOrganization("oa", { vertical: "citas", name: "A", slug: "a", status: "active" });
+    repo.seedOrganization("oa", { vertical: "restaurantes", name: "A", slug: "a", status: "active" });
     const simple = await repo.request("u1", "suspender", "oa", {}, motivo);
     expect(simple.action).toMatchObject({ requiereDobleControl: false, contratoId: null, venceEnMs: 10 * 60_000 });
     await expect(repo.approve("u2", simple.action!.id)).rejects.toMatchObject({ code: "conflict" });
@@ -279,7 +279,7 @@ describe("InMemoryOrgAdminRepository", () => {
     const repo = new InMemoryOrgAdminRepository({ now: () => now });
     repo.seedSuperadmin("u1");
     repo.seedSuperadmin("u2");
-    repo.seedOrganization("oa", { vertical: "citas", name: "A", slug: "a", status: "active" });
+    repo.seedOrganization("oa", { vertical: "restaurantes", name: "A", slug: "a", status: "active" });
     const vieja = await repo.request("u1", "suspender", "oa", {}, motivo);
     now += 11 * 60_000;
     const nueva = await repo.request("u2", "cambiar_plan", "oa", { plan: "trial" }, motivo);

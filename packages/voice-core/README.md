@@ -1,9 +1,9 @@
 # @atiende/voice-core
 
-Esqueleto de voz compartido por las verticales con agente de voz. Cada vertical (restaurantes, hoteles y, despues, citas y licitaciones) tiene
-SU propio agente (persona, prompt, herramientas y guardias propias), pero todos corren sobre el mismo esqueleto: **LiveKit + Gemini Live
+Esqueleto de voz sobre el que corre el agente de voz de restaurantes (persona, prompt, herramientas y guardias propias en
+`packages/domain-restaurantes/src/voz/`): **LiveKit + Gemini Live
 (`gemini-3.8-live`)**, escalera **Gemini Live -> cascada OpenRouter -> persona/buzon con callback**, **sin ElevenLabs ni gpt-live**. Sin dependencias de otros
-paquetes del monorepo: el core no sabe de pedidos, menus, reservas ni citas.
+paquetes del monorepo: el core no sabe de pedidos ni de menus.
 
 ## Que contiene
 
@@ -39,7 +39,7 @@ paquetes del monorepo: el core no sabe de pedidos, menus, reservas ni citas.
    guionado, transporte en proceso) y los graders propios mas los genericos (`G_RESULTADO`, `G_PREGRABADOS`, `G_BARGE_IN`, `graderTools`,
    `graderSinPiiLog`, `G_SIN_TARJETA`, `G_TONO_USTED`). Corren en CI con el proveedor falso y, a mano, contra Gemini real.
 
-Ejemplos reales: `packages/domain-restaurantes/src/voz/` (pedido) y `packages/domain-hoteles/src/voz/` (reserva). El test de contrato
+Uso real: `packages/domain-restaurantes/src/voz/` (pedido). El test de contrato
 `tests/contrato-vertical-juguete.spec.ts` monta una vertical de juguete con 2 tools y corre guiones de punta a punta.
 
 ## Contrato de costos (SA-02, `core.usage_cost_event`)
@@ -57,7 +57,7 @@ Ejemplos reales: `packages/domain-restaurantes/src/voz/` (pedido) y `packages/do
 - La telefonia se registra aparte con `categoria = 'telefonia'`; el KPI suma voz y telefonia por sucursal (`kpi.ts`, `VozKpiDia`) y NO suma
   la categoria `voz` de `usage_cost_event` si ya viene en `voice_conversation` (seria contarla dos veces).
 
-## Escalera de proveedores (decision de Javier, 3-oct: hibrida)
+## Escalera de proveedores (hibrida)
 
 1. **Gemini Live directo** (`GEMINI_API_KEY`, `gemini-3.8-live`): principal. El protocolo se escribio segun la documentacion publica y esta probado
    contra un WebSocket falso, **no contra la API real**.

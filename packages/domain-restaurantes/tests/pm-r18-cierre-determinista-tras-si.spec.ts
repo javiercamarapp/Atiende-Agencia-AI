@@ -5,6 +5,7 @@ import { datosCierreDeCotizacion, planCierreDeterminista } from "../src/agent-to
 import { toolDefinitionsForChannel } from "../src/agent-tools/registry.ts";
 import type { OrderFlowSnapshot } from "../src/agent-tools/order-flow.ts";
 import { MARTES_14H, nuevoViaje, pedidosDe, TEL_CLIENTE, type Viaje } from "./qa-viaje/arnes-viaje.ts";
+// 89130d918: PM solo crea el pedido con la forma de pago que dijo el cliente, asi que el cliente de estos guiones la dice («pago en efectivo» / «con tarjeta»).
 
 beforeEach(() => {
   // Cubre el cierre determinista como RESPALDO tras la falla del proveedor; el cierre antes de la primera vuelta (R21) tiene su propia prueba (pm-r21-cierre-una-vuelta.spec.ts).
@@ -31,7 +32,7 @@ function renglones(v: Viaje, canal: "recoger" | "domicilio") {
 async function conResumen(v: Viaje, extra: Record<string, unknown> = {}, canal: "recoger" | "domicilio" = "recoger") {
   const items = renglones(v, canal);
   v.guion([{ tools: [{ name: "cotizar_pedido", args: { branch_slug: "garcia-lavin", canal, payment_method: "efectivo", items, ...(canal === "domicilio" ? { colonia_entrega: "Santa Gertrudis Copó" } : {}), ...extra } }] }, { texto: `Permítame repetirle su pedido: ${items[0]!.requested_quantity} Coca-Cola. Total $${TOTAL[canal]}.00. ¿Es correcto?` }]);
-  await v.escribe("dos cocas");
+  await v.escribe("dos cocas, pago en efectivo");
   return items;
 }
 function proveedorCaido(v: Viaje) {

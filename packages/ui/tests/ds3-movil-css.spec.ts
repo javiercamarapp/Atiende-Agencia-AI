@@ -58,13 +58,6 @@ describe("ds3 — movil", () => {
     expect(valorCss('.ds3-barra-inferior:has(.ds3-barra-preguntar [aria-current="page"]) .ds3-barra-mas.ds3-barra-mas[data-activo]', "background-color", MOVIL)).toBe("transparent");
   });
 
-  // Auditoria R2 #3/#4: «Guía» de 44 en la cabecera movil y sin banners sobre el chat tambien en movil (antes la regla vivia en >= 768).
-  it("«Guía» de 44 con el marco de «Más»", () => {
-    expect(valorCss(".ds3-movil-guia.ds3-solo[hidden]", "width", MOVIL)).toBe("44px");
-    expect(valorCss(".ds3-movil-guia.ds3-solo[hidden]", "height", MOVIL)).toBe("44px");
-    expect(valorCss(".ds3-movil-guia.ds3-solo[hidden]", "border-radius", MOVIL)).toBe("12px");
-  });
-
   it("los banners se ocultan en el chat en cualquier ancho (regla fuera de los @media)", () => {
     for (const banner of ["banner-agregados-global", "banner-plan"]) {
       const b = BLOQUES.find((x) => x.selector.includes(`.ds3-shell-marco[data-pantalla="chat"] [data-testid="${banner}"]`));

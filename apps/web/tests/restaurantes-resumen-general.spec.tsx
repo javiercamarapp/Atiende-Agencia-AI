@@ -163,5 +163,7 @@ describe("resumen general: pagina", () => {
     r = await montar(f, "staff");
     expect(r.container.textContent).toContain("Solo para dueño o administrador");
     expect(f).not.toHaveBeenCalled();
+    // El aviso es toda la pantalla: es su nivel 1 (si no, el shell la titulaba «Resumen»).
+    expect(r.container.querySelector('[role="heading"][aria-level="1"]')?.textContent).toBe("Solo para dueño o administrador");
   });
 });

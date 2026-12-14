@@ -12,9 +12,11 @@
 import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import {
+  Bike,
   BellRing,
   Building2,
   CalendarCheck,
+  CalendarClock,
   ClipboardCheck,
   ClipboardList,
   ClipboardPaste,
@@ -24,7 +26,6 @@ import {
   Inbox,
   LayoutDashboard,
   LineChart,
-  ListChecks,
   ListPlus,
   Lock,
   Megaphone,
@@ -32,6 +33,8 @@ import {
   MessageCircle,
   Mic,
   PlusCircle,
+  Receipt,
+  Radio,
   Settings,
   ShieldCheck,
   SlidersHorizontal,
@@ -42,12 +45,15 @@ import {
   UserCog,
   Users,
   UtensilsCrossed,
+  Activity,
+  LayoutGrid,
+  ListChecks,
 } from "lucide-react";
-import { SelectorSucursal, useAmbitoVertical, useT, VarianteEstadoVacioProvider, VerticalShellEstado } from "@atiende/ui";
+import { MarcaNegocio, SelectorSucursal, useAmbitoVertical, useT, VarianteEstadoVacioProvider, VerticalShellEstado } from "@atiende/ui";
 import type { BottomNavItem, SidebarSection, Traductor } from "@atiende/ui";
 import { VerticalShellConectado } from "../../components/VerticalShellConectado.tsx";
 import type { ChatDatosConexion } from "../../components/PanelChateaConTusDatos.tsx";
-import { clearSession, logout, readPersistedSession } from "../../lib/auth-client.ts";
+import { clearSession, decideLandingPath, logout, readPersistedSession } from "../../lib/auth-client.ts";
 import { etiquetaRol } from "../../lib/roles.ts";
 import { OPERACION_PANEL_ACTIVO } from "./lib/operacion-flag.ts";
 import { puedeEn } from "./lib/permisos.ts";
@@ -58,11 +64,15 @@ import { fetchBranches, resolveActivePropertyId } from "./dashboard-client.ts";
 import type { BranchOption } from "./dashboard-client.ts";
 import { SUGERENCIAS_RESTAURANTES, ejecutarConsultaDirecta, fetchDataChatDisponible, preguntarDatos } from "./data-chat-client.ts";
 import { persistPropertyId, readPersistedPropertyId } from "./lib/property-selection.ts";
-import { PuertaOnboarding } from "./PuertaOnboarding.tsx";
 import { BannerAgregados } from "./components/operacion/BannerAgregados.tsx";
 import { nav } from "@atiende/ui/i18n/nav";
 import { shell } from "@atiende/ui/i18n/shell";
 import { consola } from "@atiende/ui/i18n/consola";
+import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
+import { accionesRapidas } from "./acciones-rapidas.ts";
+import { useMedidorCocina } from "./components/envivo/useMedidorCocina.ts";
+import { buscarGlobal } from "./mapas-client.ts";
+import { etiquetaEstado } from "./lib/en-vivo-presentacion.ts";
 
 /** Adaptador de sesión de restaurantes. DEBE ser una constante de módulo (el hook lo usa como dependencia de sus efectos). */
 const RESTAURANTES_SESSION: VerticalSessionAdapter<BranchOption> = {
@@ -116,31 +126,34 @@ const STAFF_NAV_ROLES: ReadonlySet<string> = new Set(["owner", "admin"]);
  * (admin-data-chat.ts); nunca es la única barrera. Un repartidor ya es redirigido a `/repartidor` antes de pintar el nav. */
 const COPILOTO_ROLES: ReadonlySet<string> = new Set(["owner", "admin", "staff"]);
 
-// UNI-6: categorías en el orden de Likida (Operación, Catálogo, Clientes y, solo owner/admin, Agente y Configuración) con
-// "Resumen" como raíz sin título. Mismos destinos y roles que antes: ningún link se agrega ni se quita, solo se reagrupan
-// (Agente de voz y los de gestión siguen detrás de STAFF_NAV_ROLES).
+// Rediseño estilo Skipper (14-dic-2026): seis grupos de la barra superior (Inicio, Operación, Menú y clientes, Números, Agentes,
+// Ajustes), cada uno de 7 destinos o menos. Mismas rutas y mismos filtros de rol que antes: ningún enlace nuevo salvo En vivo y
+// Horarios (pantallas nuevas con backend real); solo se reagrupan. Agentes y los de gestión siguen detrás de STAFF_NAV_ROLES.
 export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolean, canSeeCopiloto: boolean, canSeePromociones = true, canSeeCfo = false, canSeeOperacion = false, canSeeAgregados = false): SidebarSection[] {
   const base = `/restaurantes/${orgSlug}`;
   const sections: SidebarSection[] = [
     {
-      title: t("nav.resumen"),
+      title: t("nav.inicio"),
       siempreAbierto: true,
-      // CHAT-08: el Copiloto ("Pregúntale a tus datos") va justo debajo de Resumen, como en las demás consolas (spec de diseño §203).
       items: [
         { to: base, label: t("nav.resumen"), icon: LayoutDashboard, end: true },
+        // En vivo: pedidos abiertos y repartidores en el mapa (lecturas de MANAGER_ROLES, igual que el servidor).
+        { to: `${base}/en-vivo`, label: t("nav.enVivo"), icon: Radio },
         // Resumen general: todas las sucursales en una vista (mismo permiso que el CFO, `cfo.ver`: dueño/admin; el API responde 403 a los demás).
         ...(canSeeCfo ? [{ to: `${base}/general`, label: t("nav.resumenGeneral"), icon: Building2 }] : []),
+        // CHAT-08: el Copiloto ("Pregúntale a tus datos").
         ...(canSeeCopiloto ? [{ to: `${base}/copiloto`, label: t("nav.copiloto"), icon: Sparkles }] : []),
-        // CFO-07: tablero financiero (solo owner/admin, `cfo.ver`; staff y repartidor no lo ven y el API les responde 403).
-        ...(canSeeCfo ? [{ to: `${base}/cfo`, label: t("nav.cfo"), icon: LineChart }] : []),
       ],
     },
     {
       title: t("nav.operacion"),
       items: [
-        // Agregados por validar (099): lo que un cliente pide agregar a un pedido ya enviado. Visible para quien tiene `pedidos.agregados` (owner/admin/staff), con o sin el panel movil.
+        { to: `${base}/pedidos`, label: t("nav.pedidos"), icon: ClipboardList },
+        // Reparto fase 1 (migracion 119): repartidores externos, tiempos y vigilancia del agente (lee el equipo; cambia owner/admin, como el servidor).
+        { to: `${base}/reparto`, label: t("nav.reparto"), icon: Bike },
+        // Agregados por validar (099): lo que un cliente pide agregar a un pedido ya enviado (`pedidos.agregados`).
         ...(canSeeAgregados ? [{ to: `${base}/operacion/agregados`, label: t("nav.agregados"), icon: ListPlus }] : []),
-        // Panel movil del operador (cola, captura, viajes, turno): solo con el interruptor encendido y para quien el servidor deja pasar (`pedidos.capturar`).
+        // Panel movil del operador (cola, captura, viajes, turno): solo con el interruptor encendido y `pedidos.capturar`.
         ...(canSeeOperacion
           ? [
               { to: `${base}/operacion`, label: t("nav.cola"), icon: Inbox, end: true },
@@ -149,71 +162,84 @@ export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolea
               { to: `${base}/operacion/turno`, label: t("nav.turno"), icon: Gauge },
             ]
           : []),
-        { to: `${base}/pedidos`, label: t("nav.pedidos"), icon: ClipboardList },
-        // Captura asistida de SoftRestaurant: la cola de comandas que alguien teclea en el POS (MANAGER_ROLES, igual que el servidor).
-        { to: `${base}/comandas-pos`, label: t("nav.comandasPos"), icon: ClipboardPaste },
         // R-21: bandeja de conversaciones (WhatsApp y llamadas) con toma por una persona, y turnos de personal.
         { to: `${base}/conversaciones`, label: t("nav.conversaciones"), icon: MessageSquare },
+        // Captura asistida de SoftRestaurant (MANAGER_ROLES, igual que el servidor).
+        { to: `${base}/comandas-pos`, label: t("nav.comandasPos"), icon: ClipboardPaste },
         { to: `${base}/turnos`, label: t("nav.turnos"), icon: Clock },
-        { to: `${base}/historial`, label: t("nav.historial"), icon: History },
-        // R-16: "Mis avisos" para quien no ve la categoria Configuración (el staff de piso); owner/admin lo tienen allí.
+        // R-16: "Mis avisos" para quien no ve Ajustes (el staff de piso); owner/admin lo tienen en Ajustes.
         ...(canSeeStaff ? [] : [{ to: `${base}/avisos`, label: t("nav.avisos"), icon: BellRing }]),
-        // R-42: cierre del día y resumen semanal (solo owner/admin: el servidor exige el mismo umbral).
-        ...(canSeeStaff ? [{ to: `${base}/cierres`, label: t("nav.cierreDelDia"), icon: CalendarCheck }] : []),
+        // N8 (117): el staff de piso decide agotados y avisos de retraso de su sucursal (owner/admin lo tienen en Agentes).
+        ...(canSeeStaff ? [] : [{ to: `${base}/agentes/automatizaciones`, label: t("nav.automatizaciones"), icon: Sparkles }]),
       ],
     },
     {
-      title: t("nav.catalogo"),
+      title: t("nav.menuYClientes"),
       items: [
         { to: `${base}/productos`, label: t("nav.productos"), icon: UtensilsCrossed },
-        // PL-23: las promociones son de owner/admin (el servidor las rechaza con 403 para staff): no se muestra el enlace.
+        // PL-23: las promociones son de owner/admin (el servidor las rechaza con 403 para staff).
         ...(canSeePromociones ? [{ to: `${base}/promociones`, label: t("nav.promociones"), icon: Tag }] : []),
+        { to: `${base}/clientes`, label: t("nav.clientes"), icon: Users },
+        // Paginas ops (migracion 116): matriz producto x sucursal; la edicion es de owner/admin y el staff general la lee.
+        { to: `${base}/menu/disponibilidad`, label: t("nav.disponibilidad"), icon: LayoutGrid },
+        // Autopiloto 2: campañas de reactivación (solo owner/admin: el servidor exige el mismo umbral).
+        ...(canSeeStaff ? [{ to: `${base}/campanas`, label: t("nav.campanas"), icon: Megaphone }] : []),
       ],
     },
     {
-      title: t("nav.clientes"),
+      title: t("nav.numeros"),
       items: [
-        { to: `${base}/clientes`, label: t("nav.clientes"), icon: Users },
-        // Autopiloto 2: campañas de reactivación de clientes inactivos (solo owner/admin: el servidor exige el mismo umbral).
-        ...(canSeeStaff ? [{ to: `${base}/campanas`, label: t("nav.campanas"), icon: Megaphone }] : []),
-        { to: `${base}/sucursales`, label: t("nav.sucursales"), icon: Store },
+        // CFO-07: tablero financiero (solo owner/admin, `cfo.ver`).
+        ...(canSeeCfo ? [{ to: `${base}/cfo`, label: t("nav.cfo"), icon: LineChart }] : []),
+        // N4 (117): cobros por metodo y conciliacion contra cierre, SoftRestaurant y plataformas (`cfo.ver`, igual que el servidor).
+        ...(canSeeCfo ? [{ to: `${base}/finanzas/cobros`, label: t("nav.cobros"), icon: Receipt }] : []),
+        // R-42: cierre del día y resumen semanal (solo owner/admin).
+        ...(canSeeStaff ? [{ to: `${base}/cierres`, label: t("nav.cierreDelDia"), icon: CalendarCheck }] : []),
+        { to: `${base}/historial`, label: t("nav.historial"), icon: History },
+        // FASE 3: bitácora de auditoría, lectura SOLO owner/admin (mismo mandato que el servidor).
+        ...(canSeeStaff ? [{ to: `${base}/auditoria`, label: t("nav.auditoria"), icon: ClipboardCheck }] : []),
+        // Paginas ops (migracion 116): indicadores de operacion y solicitudes (owner/admin, igual que el servidor).
+        ...(canSeeStaff
+          ? [
+              { to: `${base}/reportes/operacion`, label: t("nav.indicadoresOperacion"), icon: Activity },
+              { to: `${base}/reportes/solicitudes`, label: t("nav.solicitudes"), icon: ListChecks },
+            ]
+          : []),
       ],
     },
   ];
   if (canSeeStaff) {
-    // Agente de voz (config, vista previa, conversaciones) -- mismo umbral owner/admin: la configuración del agente es
-    // de gestión, no de operación.
+    // Agente de voz y de WhatsApp: configuración de gestión (owner/admin).
     sections.push({
-      title: t("nav.agente"),
+      title: t("nav.agentes"),
       items: [
-        { to: `${base}/agente-voz`, label: t("nav.agenteVoz"), icon: Mic },
-        // R-31: indicadores del agente de WhatsApp (conversaciones, conversión, handoff y costo LLM por día).
         { to: `${base}/agente-whatsapp`, label: t("nav.agenteWhatsapp"), icon: MessageCircle },
-        // Modelo, temperatura, voz, sonido de fondo y conocimiento automatico del agente (owner/admin).
+        { to: `${base}/agente-voz`, label: t("nav.agenteVoz"), icon: Mic },
         { to: `${base}/agente-ajustes`, label: t("nav.ajustesAgente"), icon: SlidersHorizontal },
-      ],
-    });
-    // FASE 3 (producto) — la bitácora de auditoría es de lectura SOLO owner/admin (mismo mandato que el servidor exige,
-    // ver apps/api/src/routes/verticals/restaurantes/auditoria.ts) -- reusa el mismo `canSeeStaff`
-    // (STAFF_NAV_ROLES = {"owner","admin"}) en vez de una lista nueva: todos estos links comparten el mismo umbral de rol.
-    sections.push({
-      title: t("nav.configuracion"),
-      items: [
-        // R-33: checklist de onboarding calculado con datos reales (mismo umbral owner/admin).
-        { to: `${base}/primeros-pasos`, label: t("nav.primerosPasos"), icon: ListChecks },
-        // FASE 3 (producto) — configuración de WhatsApp/zonas conocidas.
-        { to: `${base}/configuracion`, label: t("nav.configuracion"), icon: Settings },
-        { to: `${base}/staff`, label: t("nav.staff"), icon: UserCog },
-        // R-16: avisos por persona (matriz del equipo) y tiempo de gracia de la entrega tardía por sucursal.
-        { to: `${base}/avisos`, label: t("nav.avisos"), icon: BellRing },
-        { to: `${base}/auditoria`, label: t("nav.auditoria"), icon: ClipboardCheck },
-        // PM PR-9 -- solicitudes ARCO y configuración de privacidad (owner/admin).
-        { to: `${base}/privacidad`, label: t("nav.privacidad"), icon: Lock },
-        // PL-13 -- privacidad de TODA la organizacion (ARCO de todos los verticales, retención, purgas, aviso versionado).
-        { to: `${base}/privacidad-organizacion`, label: t("nav.privacidadOrganizacion"), icon: ShieldCheck },
+        // N8 (117): propuestas del agente que una persona aprueba o rechaza.
+        { to: `${base}/agentes/automatizaciones`, label: t("nav.automatizaciones"), icon: Sparkles },
       ],
     });
   }
+  sections.push({
+    title: t("nav.ajustes"),
+    items: [
+      { to: `${base}/sucursales`, label: t("nav.sucursales"), icon: Store },
+      // Horario semanal y puentes (política de sucursal: owner/admin, igual que el servidor en admin-modelo-pm.ts).
+      ...(canSeeStaff
+        ? [
+            { to: `${base}/horarios`, label: t("nav.horarios"), icon: CalendarClock },
+            { to: `${base}/configuracion`, label: t("nav.configuracion"), icon: Settings },
+            { to: `${base}/staff`, label: t("nav.staff"), icon: UserCog },
+            // R-16: avisos por persona y tiempo de gracia de la entrega tardía por sucursal.
+            { to: `${base}/avisos`, label: t("nav.avisos"), icon: BellRing },
+            // PM PR-9 -- solicitudes ARCO y privacidad (owner/admin); PL-13 -- privacidad de TODA la organización.
+            { to: `${base}/privacidad`, label: t("nav.privacidad"), icon: Lock },
+            { to: `${base}/privacidad-organizacion`, label: t("nav.privacidadOrganizacion"), icon: ShieldCheck },
+          ]
+        : []),
+    ],
+  });
   return sections;
 }
 
@@ -232,14 +258,23 @@ function buildMobileItems(t: Traductor, orgSlug: string): BottomNavItem[] {
 
 export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, children }: RestaurantesShellProps) {
   // Título de pestaña por vertical/organización (ver use-document-title.ts). El hook va ANTES de los returns condicionales.
-  const t = useT(nav, shell, consola);
+  const t = useT(nav, shell, consola, restaurantesEnVivo);
   useDocumentTitle(t("consola.vertical.restaurantes"), orgSlug);
   // Ambito visual del repo suelto (UNI-R0b): tokens, botones en pildora y overlays; el sidebar conserva su paleta.
   useAmbitoVertical("restaurantes");
   const s = useVerticalSession({ adapter: RESTAURANTES_SESSION, apiBaseUrl, orgSlug, onRequireLogin });
+  // Medidor de carga de cocina del riel (114): solo roles con lectura de mapas y con la sesion lista; sin dato real no se dibuja.
+  const medidor = useMedidorCocina(
+    s.fase === "listo" && s.session && COPILOTO_ROLES.has(s.role)
+      ? { apiBaseUrl, token: s.session.token, propertyId: s.propertyId, to: `/restaurantes/${orgSlug}/pedidos` }
+      : null,
+  );
 
   if (s.fase === "resolviendo") return <VerticalShellEstado estado="cargando" mensaje={t("shell.cargando")} />;
   if (s.fase === "sin-sesion") return null; // onRequireLogin ya disparó la redirección
+  // Organización ajena en la URL (otra cuenta, p. ej. otro grupo): va a la propia (o al selector con la sesión, si tiene varias),
+  // sin pintar el panel ni pedir datos de la ajena.
+  if (s.fase === "sin-acceso") return <Navigate to={decideLandingPath(s.session)} state={{ session: s.session, vertical: "restaurantes" }} replace />;
   if (s.fase === "error") return <VerticalShellEstado estado="error" mensaje={s.error ?? undefined} onReintentar={s.reintentar} />;
   if (s.fase === "cargando") return <VerticalShellEstado estado="cargando" mensaje={t("consola.cargandoSucursales")} />;
   if (s.fase === "vacio") return <VerticalShellEstado estado="vacio" mensaje={t("consola.vacio.sinSucursal")} />;
@@ -275,8 +310,24 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
     <SelectorSucursal id={idSelect} etiqueta={t("consola.selector.sucursal")} valor={propertyId} onCambia={s.selectBranch} opciones={branches.map((b) => ({ valor: b.propertyId, etiqueta: b.name }))} />
   );
 
+  // Buscador Ctrl K: clientes, pedidos y productos del endpoint real (`/admin/buscar`, MANAGER_ROLES y alcance por sucursal en la base).
+  const buscarRemoto = (q: string, senal: AbortSignal) =>
+    buscarGlobal(fetch, apiBaseUrl, session.token, propertyId, orgSlug, q, {
+      pedidos: (n) => t("restaurantes.enVivo.buscar.pedidos", { count: n }),
+      pedido: (numero) => t("restaurantes.enVivo.pedido", { numero }),
+      estado: (estado) => etiquetaEstado(estado),
+      agotado: t("restaurantes.enVivo.buscar.agotado"),
+      sinNombre: t("restaurantes.enVivo.buscar.sinNombre"),
+    }, senal);
+  const operacion = OPERACION_PANEL_ACTIVO && puedeEn(role, "pedidos.capturar");
+
   return (
     <VerticalShellConectado
+      disposicion="superior"
+      medidor={medidor}
+      marca={<MarcaNegocio nombre={activeBranch.name} logoUrl={activeBranch.logoUrl ?? null} />}
+      accionesRapidas={accionesRapidas(orgSlug, { operacion, gestion: STAFF_NAV_ROLES.has(role) })}
+      buscarRemoto={COPILOTO_ROLES.has(role) ? buscarRemoto : undefined}
       apiBaseUrl={apiBaseUrl}
       token={session.token}
       notificacionesHref={`/restaurantes/${orgSlug}/notificaciones`}
@@ -284,7 +335,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       vertical="restaurantes"
       copilotoHref={`/restaurantes/${orgSlug}/copiloto`}
       ocultarChat={!COPILOTO_ROLES.has(role)}
-      sections={buildSections(t, orgSlug, STAFF_NAV_ROLES.has(role), COPILOTO_ROLES.has(role), puedeEn(role, "promociones.ver"), puedeEn(role, "cfo.ver"), OPERACION_PANEL_ACTIVO && puedeEn(role, "pedidos.capturar"), puedeEn(role, "pedidos.agregados"))}
+      sections={buildSections(t, orgSlug, STAFF_NAV_ROLES.has(role), COPILOTO_ROLES.has(role), puedeEn(role, "promociones.ver"), puedeEn(role, "cfo.ver"), operacion, puedeEn(role, "pedidos.agregados"))}
       mobileItems={buildMobileItems(t, orgSlug)}
       user={{ email: session.email, rol: role, nombre: session.fullName, rolEtiqueta: etiquetaRol(role, t) }}
       onLogout={() => void s.logout()}
@@ -293,20 +344,12 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       branchSelector={sucursalSelector("restaurantes-sucursal-activa")}
       mobileSelector={branches.length > 1 ? sucursalSelector("restaurantes-sucursal-activa-movil") : null}
       contentKey={propertyId}
-      guia={{
-        // Contenido diferido: solo se descarga con la bandera ds3 (GuiaDiferida).
-        cargar: () => import("./guia-restaurantes.ts").then((m) => ({ contenido: m.GUIA_RESTAURANTES, esenciales: m.esencialesRestaurantes(role) })),
-        primerosPasosHref: STAFF_NAV_ROLES.has(role) ? `/restaurantes/${orgSlug}/primeros-pasos` : undefined,
-      }}
     >
-      {/* R-33: gate de onboarding (aterrizaje en "Primeros pasos" + banner en el Resumen) solo para owner/admin. */}
-      <PuertaOnboarding apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} orgSlug={orgSlug} role={role}>
-        <VarianteEstadoVacioProvider value="centrado">
-          {/* Banner persistente de agregados por validar en cualquier pantalla (solo con permiso; se oculta en la propia pantalla de Agregados). */}
-          <BannerAgregados apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} orgSlug={orgSlug} activo={puedeEn(role, "pedidos.agregados")} />
-          {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name })}
-        </VarianteEstadoVacioProvider>
-      </PuertaOnboarding>
+      <VarianteEstadoVacioProvider value="centrado">
+        {/* Banner persistente de agregados por validar en cualquier pantalla (solo con permiso; se oculta en la propia pantalla de Agregados). */}
+        <BannerAgregados apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} orgSlug={orgSlug} activo={puedeEn(role, "pedidos.agregados")} />
+        {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name })}
+      </VarianteEstadoVacioProvider>
     </VerticalShellConectado>
   );
 }

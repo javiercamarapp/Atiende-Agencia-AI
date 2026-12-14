@@ -121,14 +121,6 @@ export const REGLAS_DELEGACION: ReadonlyArray<ReglaDelegacion> = [
       ...(/toLocaleString\("es-MX",\s*\{\s*minimumFractionDigits/.test(c) ? ["reimplementa el formato con toLocaleString"] : []),
     ],
   },
-  {
-    nombre: "despachos/lib/format.ts delega el formato numerico en @atiende/ui",
-    ruta: "verticals/despachos/lib/format.ts",
-    evaluar: (c) => [
-      ...(c.includes('from "@atiende/ui"') ? [] : ["no importa de @atiende/ui"]),
-      ...(c.includes("Intl.NumberFormat") ? ["reimplementa el formato con Intl.NumberFormat"] : []),
-    ],
-  },
 ];
 
 export function violacionesDelegacion(fuentes: ReadonlyArray<Fuente>, regla: ReglaDelegacion): string[] {

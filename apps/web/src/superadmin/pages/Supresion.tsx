@@ -3,7 +3,8 @@
 // (ver docs/SUPRESION.md). Base sin migrar: aviso honesto y sin controles que no funcionarian.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { BellOff } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, NativeSelect, PageContainer, PageHeader, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, NativeSelect, PageContainer, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@atiende/ui";
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
 interface Conteo {
@@ -52,7 +53,7 @@ function fecha(ms: number | null): string {
   return ms === null ? "—" : new Date(ms).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
 }
 
-export function SuperAdminSupresionPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
+export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
   const [datos, setDatos] = useState<Respuesta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -107,10 +108,11 @@ export function SuperAdminSupresionPage({ apiBaseUrl, token }: { readonly apiBas
   if (!datos) return <EstadoCargando etiqueta="Cargando supresión…" />;
 
   return (
-    <PageContainer>
-      <PageHeader
+    <PageContainer padding={incrustada ? "none" : undefined}>
+      <EncabezadoPagina
+        incrustada={incrustada}
         titulo="Supresión de contactos"
-        descripcion="Contactos que no deben recibir recordatorios ni avisos proactivos de ninguna vertical. Siguen recibiendo solo las confirmaciones de lo que ellos mismos piden (su cita, reserva o pedido). Solo se guardan huellas (hash), nunca el teléfono ni el correo; aquí ves conteos, no valores."
+        descripcion="Contactos que no deben recibir recordatorios ni avisos proactivos. Siguen recibiendo solo las confirmaciones de lo que ellos mismos piden (su pedido). Solo se guardan huellas (hash), nunca el teléfono ni el correo; aquí ves conteos, no valores."
         acciones={
           datos.disponible ? (
             <Button className="rounded-full gap-1.5" onClick={abrirDialogo}>

@@ -119,7 +119,7 @@ describe("RestaurantesCopilotoPage", () => {
     expect(root.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("12");
   });
 
-  it("'Consulta' despliega las categorias de la config con sus preguntas (Ventas, Operación, Clientes, CFO)", async () => {
+  it("'Consulta' despliega las categorias de la config con sus preguntas (Ventas, Operación, Menú, Clientes, CFO)", async () => {
     instalarFetch(estadoOk);
     const root = await montar();
     click(porTexto(root, "Consulta")!);
@@ -128,7 +128,7 @@ describe("RestaurantesCopilotoPage", () => {
       expect(c.preguntas.length).toBeGreaterThanOrEqual(2);
       expect(c.preguntas.length).toBeLessThanOrEqual(c.titulo === "CFO" ? 5 : 3);
     }
-    expect(COPILOTO_RESTAURANTES.categorias.map((c) => c.titulo)).toEqual(["Ventas", "Operación", "Clientes", "CFO"]);
+    expect(COPILOTO_RESTAURANTES.categorias.map((c) => c.titulo)).toEqual(["Ventas", "Operación", "Menú", "Clientes", "CFO"]);
   });
 
   it("elegir un chip hace POST NDJSON de consulta DIRECTA (tool + args + label) + conversationId 'new' y pinta la respuesta con su fuente enlazada a la pantalla interna", async () => {
@@ -231,5 +231,53 @@ describe("RestaurantesCopilotoPage", () => {
     click(porTexto(root, "¿Cuánto vendí esta semana?")!);
     await esperar();
     expect(llamadas.find((l) => l.method === "POST")?.url).toBe(`${API}/v1/restaurantes/prop-2/admin/chat-datos`);
+  });
+});
+
+describe("RestaurantesCopilotoPage: acciones sobre la tabla y Excel", () => {
+  const FIN_PROMOS = {
+    t: "fin",
+    conversacionId: "11111111-1111-4111-8111-111111111111",
+    seq: 2,
+    respuesta: {
+      status: "ok",
+      text: "Promociones configuradas: 1 activas de 1.",
+      blocks: [{ tool: "promociones", title: "Promociones", columns: [{ key: "codigo", label: "Código", kind: "text" }, { key: "activa", label: "Activa", kind: "text" }], rows: [{ codigo: "2X1", activa: "Sí" }] }],
+      sources: [],
+      toolsUsed: ["promociones"],
+    },
+  };
+  const conPromos: Rutas = (url, init) => (init.method === "POST" && url.endsWith("/chat-datos") ? ndjson([FIN_PROMOS]) : undefined);
+  async function preguntarPromos(role: string): Promise<HTMLElement> {
+    instalarFetch(estadoOk, conPromos);
+    rendered = renderComponent(
+      <MemoryRouter>
+        <RestaurantesCopilotoPage apiBaseUrl={API} token="tok" propertyId="prop-1" orgSlug="demo" role={role} staffFullName="Ana" staffEmail="a@b.mx" />
+      </MemoryRouter>,
+    );
+    await esperar();
+    const root = rendered.container;
+    changeValue(root.querySelector("textarea")!, "¿Qué promociones tengo activas y cuántas veces se han usado?");
+    click(root.querySelector('button[aria-label="Enviar"]')!);
+    await esperar();
+    return root;
+  }
+
+  it("owner: bajo la tabla de promociones ofrece «Pausar 2X1» (confirmacion antes de cualquier PATCH) y «Descargar Excel»", async () => {
+    const root = await preguntarPromos("owner");
+    const pausar = porTexto(root, "Pausar 2X1");
+    expect(pausar).toBeDefined();
+    click(pausar!);
+    await esperar();
+    expect(document.querySelector("[role=alertdialog]")?.textContent).toContain("¿Pausar la promoción 2X1?");
+    expect(llamadas.some((l) => l.method === "PATCH")).toBe(false);
+    expect(root.querySelector('[aria-label="Descargar Excel"]')).not.toBeNull();
+  });
+
+  it("staff (sin promociones.editar): la misma respuesta no ofrece ninguna accion sobre la tabla", async () => {
+    const root = await preguntarPromos("staff");
+    expect(root.textContent).toContain("Promociones configuradas");
+    expect(porTexto(root, "Pausar 2X1")).toBeUndefined();
+    expect(root.querySelector("[data-testid=copiloto-acciones-bloque]")).toBeNull();
   });
 });

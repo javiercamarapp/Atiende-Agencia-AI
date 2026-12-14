@@ -83,7 +83,6 @@ export type {
   RecordCronHeartbeatInput,
   CronHeartbeatRow,
   OutboxQueueHealthRow,
-  LicitacionesFuenteRunRow,
 } from "./salud-repository.ts";
 export { PostgresSaludRepository, InMemorySaludRepository } from "./salud-repository.ts";
 export type {
@@ -91,7 +90,6 @@ export type {
   VentanaDia,
   CronHeartbeatSystemRow,
   OutboxDiarioRow,
-  LicitacionesFuenteRunSystemRow,
   LlmPlatformBudgetSystemRow,
   LlmUsageTotalRow,
   LlmUsageTopOrganizacionRow,
@@ -226,8 +224,6 @@ export type {
 export { InMemoryConsolaRepository, PostgresConsolaRepository } from "./superadmin-consola-repository.ts";
 export type {
   FichaActividadDiariaRow,
-  FichaConciliadosRow,
-  FichaDocumentosExtraidosRow,
   FichaModeloRolRow,
   FichaVozVerticalRow,
   FichasAgenteRepository,
@@ -269,9 +265,6 @@ export type {
   OrgFichaRepository,
   OrgFichaValor,
   OrgMetricaRow,
-  OrgOnboardingEstado,
-  OrgOnboardingPaso,
-  OrgOnboardingResumenRow,
 } from "./superadmin-organizaciones-ficha-repository.ts";
 export { InMemoryOrgFichaRepository, PostgresOrgFichaRepository } from "./superadmin-organizaciones-ficha-repository.ts";
 export type {
@@ -327,13 +320,3 @@ export type {
   RegistroCompletado,
   SolicitudRegistroInput,
 } from "./registro-autoservicio-repository.ts";
-export { hayOnboardingEvento, registrarOnboardingEvento } from "./onboarding-evento.ts";
-export type { OnboardingEventoInput, ResultadoRegistroEvento, TipoOnboardingEvento } from "./onboarding-evento.ts";
-export type { GuardarProgresoGuia, ModoRecorrido, OnboardingProgresoRepository, ProgresoGuia } from "./onboarding-progreso-repository.ts";
-export {
-  InMemoryOnboardingProgresoRepository,
-  OnboardingProgresoInvalidoError,
-  OnboardingProgresoProhibidoError,
-  PostgresOnboardingProgresoRepository,
-  validarProgresoGuia,
-} from "./onboarding-progreso-repository.ts";

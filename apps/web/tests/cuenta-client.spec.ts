@@ -10,15 +10,12 @@ import {
   confirmarVerificacionCorreo,
   describirDispositivo,
   esVerticalCuenta,
-  CuentaError,
-  DemasiadosIntentosError,
-  reenviarVerificacionCorreoPublico,
   solicitarRestablecerContrasena,
   validarNuevaContrasena,
 } from "../src/shell/cuenta/cuenta-client.ts";
 
 const API = "http://api.local";
-const cuenta = clienteCuenta("licitaciones");
+const cuenta = clienteCuenta("restaurantes");
 const { fetchCuentaEstado, fetchSesiones, cerrarSesion, desvincularGoogle, cambiarContrasena, enviarVerificacionCorreo, iniciarVinculoGoogle } = cuenta;
 
 // Credenciales y tokens de prueba generados en cada corrida: ningun literal con forma de secreto en el repo.
@@ -77,31 +74,15 @@ describe("acciones", () => {
 
   it("restablecer: solicitar y confirmar son POST sin Authorization; el error del servidor se propaga", async () => {
     const f = vi.fn(async () => json({ ok: true })) as unknown as typeof fetch;
-    await solicitarRestablecerContrasena(f, API, "a@x.mx", "licitaciones");
+    await solicitarRestablecerContrasena(f, API, "a@x.mx", "restaurantes");
     await confirmarRestablecerContrasena(f, API, ENLACE, PW_NUEVA);
     const calls = (f as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls;
-    expect(JSON.parse(calls[0]![1].body as string)).toEqual({ email: "a@x.mx", vertical: "licitaciones" });
+    expect(JSON.parse(calls[0]![1].body as string)).toEqual({ email: "a@x.mx", vertical: "restaurantes" });
     expect(JSON.parse(calls[1]![1].body as string)).toEqual({ token: ENLACE, newPassword: PW_NUEVA });
     expect(JSON.stringify(calls[1]![1].headers)).not.toMatch(/authorization/i);
     const malo = vi.fn(async () => json({ message: "El enlace es inválido, ya se usó o expiró." }, 400)) as unknown as typeof fetch;
     await expect(confirmarRestablecerContrasena(malo, API, TOKEN, PW_NUEVA)).rejects.toThrow("ya se usó o expiró");
     await expect(confirmarVerificacionCorreo(malo, API, TOKEN)).rejects.toThrow("ya se usó o expiró");
-  });
-
-  it("reenvio publico de verificacion: POST sin Authorization con correo y vertical; 429 -> DemasiadosIntentosError; otro error -> CuentaError", async () => {
-    const f = vi.fn(async () => json({ ok: true })) as unknown as typeof fetch;
-    await reenviarVerificacionCorreoPublico(f, API, "  ana@x.mx ", "rentas");
-    const [url, init] = (f as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls[0]!;
-    expect(url).toBe(`${API}/auth/email-verification/reenviar`);
-    expect(init.method).toBe("POST");
-    expect(JSON.parse(init.body as string)).toEqual({ email: "ana@x.mx", vertical: "rentas" });
-    expect(JSON.stringify(init.headers)).not.toMatch(/authorization/i);
-    const tope = vi.fn(async () => json({ message: "Demasiados intentos." }, 429)) as unknown as typeof fetch;
-    await expect(reenviarVerificacionCorreoPublico(tope, API, "ana@x.mx", "rentas")).rejects.toBeInstanceOf(DemasiadosIntentosError);
-    const caido = vi.fn(async () => json({ message: "falla" }, 503)) as unknown as typeof fetch;
-    const err = await reenviarVerificacionCorreoPublico(caido, API, "ana@x.mx", "rentas").catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(CuentaError);
-    expect(err).not.toBeInstanceOf(DemasiadosIntentosError);
   });
 
   it("enviar verificacion: sent es honesto", async () => {
@@ -114,7 +95,7 @@ describe("acciones", () => {
   it("vincular Google devuelve la URL del servidor", async () => {
     const f = vi.fn(async () => json({ url: "https://accounts.google.com/o/oauth2/v2/auth?x=1" })) as unknown as typeof fetch;
     expect(await iniciarVinculoGoogle(f, API, TOKEN, "demo")).toContain("accounts.google.com");
-    expect(JSON.parse((f as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls[0]![1].body as string)).toEqual({ orgSlug: "demo", vertical: "licitaciones" });
+    expect(JSON.parse((f as unknown as { mock: { calls: Array<[string, RequestInit]> } }).mock.calls[0]![1].body as string)).toEqual({ orgSlug: "demo", vertical: "restaurantes" });
   });
 });
 
@@ -148,7 +129,7 @@ describe("describirDispositivo", () => {
 
 describe("compartido por las 6 verticales (PL-21)", () => {
   it("la lista cerrada de verticales coincide con las 6 del servidor y esVerticalCuenta rechaza el resto", () => {
-    expect([...VERTICALES_CUENTA].sort()).toEqual(["citas", "despachos", "hoteles", "licitaciones", "rentas", "restaurantes"]);
+    expect([...VERTICALES_CUENTA]).toEqual(["restaurantes"]);
     for (const v of VERTICALES_CUENTA) expect(esVerticalCuenta(v)).toBe(true);
     for (const malo of ["", "superadmin", "../x", "Citas"]) expect(esVerticalCuenta(malo)).toBe(false);
   });
@@ -171,7 +152,7 @@ describe("compartido por las 6 verticales (PL-21)", () => {
 
   it("solicitar el restablecimiento: un error del servidor (p. ej. demasiados intentos) SI llega, nunca se traga", async () => {
     const f = vi.fn(async () => json({ message: "Demasiados intentos. Intenta de nuevo en unos minutos." }, 429)) as unknown as typeof fetch;
-    await expect(solicitarRestablecerContrasena(f, API, "a@x.mx", "citas")).rejects.toThrow("Demasiados intentos");
+    await expect(solicitarRestablecerContrasena(f, API, "a@x.mx", "restaurantes")).rejects.toThrow("Demasiados intentos");
   });
 
   it("cerrar las demas por corte (base sin migrar) llama a /auth/revoke-sessions y falla con el estado real", async () => {

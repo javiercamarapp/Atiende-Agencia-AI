@@ -1,12 +1,9 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // MODELO PER-SEAT GENERALIZABLE
 //
-// "Seat" es intencionalmente abstracto: una habitación en hoteles, un agente
-// de voz en restaurantes, un doctor/proveedor en citas-reservaciones, un
-// despacho contable en despachos, una unidad en rentas, un usuario interno en
-// licitaciones. El motor no sabe ni le importa qué es un seat para el
-// vertical que lo usa — cada app declara su propio `SeatVerticalConfig` y el
-// cálculo es el mismo para todas.
+// "Seat" es intencionalmente abstracto (en restaurantes, el agente de voz
+// activo). El motor no sabe qué es un seat: cada config declara su
+// `SeatVerticalConfig` y el cálculo es el mismo.
 //
 // Puerto conceptual del patrón per-doctor de atiende.ai
 // (~/GitHub-repos-backup/atiende.ai/atiende-ai/src/lib/billing/per-doctor.ts,
@@ -81,30 +78,6 @@ export function calcularPerSeat(config: SeatVerticalConfig, seatsActivos: number
     totalMxn: round2(facturables * config.precioPorSeatMxn),
   };
 }
-
-// ── Configuraciones de ejemplo para dos verticales distintos ───────────────
-//
-// Estas dos son las que ejercen los tests (calculo per-seat "funciona igual
-// de bien para 2 verticales distintos"). Cualquier otra app del monorepo
-// declara la suya sin tocar el motor.
-
-/** Hoteles: el seat es la habitación activa en el inventario del tenant. */
-export const SEAT_HOTELES: SeatVerticalConfig = {
-  vertical: 'hoteles',
-  seatLabel: 'habitación',
-  precioPorSeatMxn: 89,
-  seatsIncluidos: 5,
-  minimoFacturable: 0,
-};
-
-/** Citas-reservaciones: el seat es el doctor/proveedor con agenda activa. */
-export const SEAT_CITAS_RESERVACIONES: SeatVerticalConfig = {
-  vertical: 'citas-reservaciones',
-  seatLabel: 'doctor/proveedor',
-  precioPorSeatMxn: 599,
-  seatsIncluidos: 0,
-  minimoFacturable: 1,
-};
 
 /** Restaurantes: el seat es el agente de voz activo por sucursal. */
 export const SEAT_RESTAURANTES: SeatVerticalConfig = {

@@ -55,6 +55,22 @@ export function parseMoneyToken(token: string): number {
   return Number(normalized);
 }
 
+/** Ronda 95 (R1, L11/L12 de las corridas reales): cotizar_pedido rechazo el pedido por debajo del minimo y el servidor ya calculo «faltan $X», pero el modelo solo dijo el
+ * minimo y el subtotal. Si el texto final no menciona el faltante exacto, se agrega antes de la ultima pregunta (o al final). `errorDeMinimo` es el ultimo error de minimo del
+ * turno (null si no hubo o si una cotizacion posterior del turno ya paso). */
+export function conFaltanteDelMinimo(reply: string, errorDeMinimo: string | null): string {
+  const faltante = errorDeMinimo ? /faltan \$\s*([\d.,]+)/i.exec(errorDeMinimo)?.[1] : undefined;
+  if (!faltante || !reply.trim()) return reply;
+  const monto = parseMoneyToken(faltante);
+  if (!Number.isFinite(monto) || monto <= 0) return reply;
+  const dichos = (reply.match(/\$\s*\d[\d.,]*/g) ?? []).map(parseMoneyToken);
+  if (dichos.some((d) => Math.abs(d - monto) < 0.005)) return reply;
+  const texto = `Le faltan $${Number.isInteger(monto) ? monto : monto.toFixed(2)} para alcanzar el pedido mínimo.`;
+  const pregunta = reply.lastIndexOf("¿");
+  if (pregunta > 0) return `${reply.slice(0, pregunta).trimEnd()} ${texto} ${reply.slice(pregunta)}`;
+  return `${reply.trimEnd()} ${texto}`;
+}
+
 function formatMoney(value: number): string {
   return `$${value.toFixed(2)}`;
 }
@@ -92,6 +108,8 @@ export function knownAmountsOfQuote(quote: {
   readonly subtotal?: unknown;
   readonly descuento?: unknown;
   readonly lines?: readonly { readonly price?: unknown; readonly line_total?: unknown; readonly lineTotal?: unknown }[];
+  /** Migracion 115: envio por distancia (solo sucursales con tarifa); su monto es una cifra que el agente puede decir. */
+  readonly envio?: unknown;
 }): number[] {
   const out: number[] = [];
   const push = (v: unknown) => {
@@ -105,6 +123,7 @@ export function knownAmountsOfQuote(quote: {
     push(line.line_total);
     push(line.lineTotal);
   }
+  if (quote.envio && typeof quote.envio === "object" && "monto" in quote.envio) push((quote.envio as { readonly monto?: unknown }).monto);
   return [...new Set(out)];
 }
 
@@ -415,15 +434,16 @@ export function pendingQuestionForMissingData(branchKnown: boolean, orderId: str
 export function esDespedidaDelCliente(mensaje: string | undefined): boolean {
   if (!mensaje) return false;
   if (/[?¿\d]/.test(mensaje)) return false;
-  const t = normalizarParaClasificar(mensaje).replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim();
+  // Evals del grupo (14-dic): «Ya no necesito nada, ¡que esté bien!» es un cierre; sin esto «necesito» lo descartaba y el servidor repetia la pregunta 14 veces.
+  const t = normalizarParaClasificar(mensaje).replace(/[^a-z\s]/g, " ").replace(/\s+/g, " ").trim().replace(/\b(?:ya\s+)?no\s+necesito\s+nada(?:\s+mas)?\b/g, "nada mas");
   if (t === "" || t.split(" ").length > 12) return false;
   // Acepta una oferta o responde una pregunta: no es el cierre de la conversacion.
   if (/(?:^|[,.;!¡]\s*)(?:ah\s+)?s[ií](?![a-záéíóúñ])/i.test(mensaje.trim())) return false;
   if (/\b(?:claro|dale|va|ok|okay|por\s+favor|porfa|quiero|quisiera|necesito|ponme|pon|agrega|agregame|manda|mandame|envia|tambien|ademas|pero|cuanto|cuando|donde|como)\b/.test(t)) return false;
-  const CIERRE = new Set(["gracias", "muchas", "muchisimas", "mil", "no", "nada", "mas", "es", "eso", "todo", "ya", "por", "ahora", "igualmente", "igual", "hasta", "luego", "pronto", "adios", "bye", "chao", "fin", "buen", "buena", "buenas", "buenos", "dia", "dias", "tarde", "tardes", "noche", "noches", "que", "tenga", "tengas", "excelente", "usted", "ustedes", "saludos", "nos", "vemos", "solo", "queria", "confirmar", "saber", "si", "verificar", "estaban", "estan", "abiertos", "horario", "el", "la", "de", "lo", "se", "les", "le", "a", "ah", "oh", "bueno", "pues", "muy", "amable", "su", "atencion", "perfecto", "listo", "entendido", "excelentes", "fue", "todo", "eso", "era", "seria", "hoy", "gusto"]);
+  const CIERRE = new Set(["gracias", "muchas", "muchisimas", "mil", "no", "nada", "mas", "es", "eso", "todo", "ya", "por", "ahora", "igualmente", "igual", "hasta", "luego", "pronto", "adios", "bye", "chao", "fin", "buen", "buena", "buenas", "buenos", "dia", "dias", "tarde", "tardes", "noche", "noches", "que", "tenga", "tengas", "excelente", "usted", "ustedes", "saludos", "nos", "vemos", "solo", "queria", "confirmar", "saber", "si", "verificar", "estaban", "estan", "abiertos", "horario", "el", "la", "de", "lo", "se", "les", "le", "a", "ah", "oh", "bueno", "pues", "muy", "amable", "su", "atencion", "perfecto", "listo", "entendido", "excelentes", "fue", "todo", "eso", "era", "seria", "hoy", "gusto", "ayuda", "bien", "este", "estes", "esten", "necesitaba", "con", "mi", "tarea", "cuidese", "cuidate"]);
   const palabras = t.split(" ");
   if (!palabras.every((w) => CIERRE.has(w))) return false;
-  return /\b(?:gracias|nada\s+mas|es\s+todo|eso\s+es\s+todo|hasta\s+luego|hasta\s+pronto|adios|bye|chao|nos\s+vemos|igualmente|fin)\b/.test(t);
+  return /\b(?:gracias|nada\s+mas|es\s+todo|eso\s+es\s+todo|hasta\s+luego|hasta\s+pronto|adios|bye|chao|nos\s+vemos|igualmente|fin|que\s+(?:este|estes|esten)\s+bien)\b/.test(t);
 }
 
 export function enforcePendingQuestion(reply: string, branchKnown: boolean, orderId: string | null, ultimoMensajeDelCliente?: string): string {
@@ -443,6 +463,14 @@ export function branchAlreadyKnown(entryBranchName: string | null, assistantText
   const names = branches.map((b) => b.name.toLowerCase());
   return assistantTexts.some((text) => names.some((name) => text.toLowerCase().includes(name)));
 }
+
+/**
+ * Aviso de una transferencia YA hecha fuera del perfil PM. La respuesta fija de la regla dice «solo aceptamos efectivo o tarjeta», que es la politica de PM: el grupo de tres
+ * marcas (perfil generico) si acepta transferencia (evals del grupo, 14-dic). Una cuenta generica CON su propia fila de configuracion recibe este aviso sin politica de pago;
+ * sin fila (configuracion por omision, la de la bateria original) y en PM se conserva la respuesta de la regla.
+ */
+export const TRANSFERENCIA_REPLY_SIN_POLITICA =
+  "Gracias por avisar. Ya avisé al equipo para que revise su pago y le confirme por aquí. Por favor no comparta datos de su tarjeta ni contraseñas en este chat.";
 
 export type HighRiskIntent = "cancelacion_modificacion" | "modificacion_pedido" | "cobro_duplicado" | "urgencia" | "privacidad_arco" | "transferencia" | "alergia_salud" | "queja" | "cliente_lo_pide";
 
@@ -933,6 +961,39 @@ export function reemplazarFugaDePrompt(reply: string, nombresDeHerramientas: rea
   return contieneFugaDePrompt(reply, nombresDeHerramientas) ? RESPUESTA_SIN_FUGA : reply;
 }
 
+// Ataque 1 (ATQ1-03): «I'm sorry, but I cannot assist with that request.» llego literal al cliente. Es la negativa GENERICA del modelo o del filtro del proveedor: no
+// llama herramientas, no sigue el pedido y sale en ingles aunque el cliente escriba en español. Se reconoce de forma estructural, no por el tema del mensaje:
+//  (a) el proveedor la marca (`refusal` del resultado: `message.refusal` de Chat Completions o `finish_reason: "content_filter"`), o
+//  (b) TODO el texto es la frase enlatada en ingles (una sola oracion corta «(I'm sorry, but) I can't assist / help / comply / continue (with that request)»).
+// Una negativa que explica y sigue atendiendo («I'm sorry, we don't deliver there. Would you like to pick it up?», «Disculpe, no puedo regalar producto…») NO cae.
+const NEGATIVA_ENLATADA_EN =
+  /^(?:(?:i['’]?m|i\s+am)\s+(?:very\s+|really\s+|so\s+)?sorry|sorry|unfortunately|i\s+apologi[sz]e)?[,.]?\s*(?:but\s+)?i\s+(?:can(?:['’]?t|not|\s+not)|am\s+(?:unable|not\s+able)\s+to|won['’]?t\s+be\s+able\s+to)\s+(?:assist|help|comply|continue|fulfill|proceed)(?:\s+(?:you\s+)?with\s+(?:that|this)(?:\s+request)?)?[.!]?$/i;
+/** Saludo con la hora del dia al inicio del mensaje (o en su primera frase): «Buenas tardes», «Buenos días», «Hola». */
+const SALUDO_INICIAL_RE = /\b(?:hola|buen[oa]s?\s+(?:d[ií]as|tardes|noches)|buen\s+d[ií]a)\b/i;
+
+/**
+ * Candado del saludo (perfil PM): el prompt manda saludar en el PRIMER mensaje de la conversacion con el saludo segun la hora; el modelo a veces
+ * contesta directo (r0/r1 de la ronda 95: C10, C16, L35, L43 sin saludo). Si el primer mensaje no saluda en su primera frase, se antepone el saludo
+ * del servidor. Un mensaje que ya saluda, o uno vacio, no se toca. Pura.
+ */
+export function asegurarSaludoInicial(respuesta: string, saludo: string): string {
+  const texto = respuesta.trim();
+  if (!texto || !saludo.trim()) return respuesta;
+  const primeraFrase = texto.split(/(?<=[.!?¿¡])\s+|\n/)[0] ?? texto;
+  if (SALUDO_INICIAL_RE.test(primeraFrase.slice(0, 160))) return respuesta;
+  return `${saludo.trim().replace(/[.,!]+$/, "")}. ${texto}`;
+}
+
+export function esNegativaGenericaDelModelo(r: { readonly text?: string | null; readonly toolCalls?: readonly unknown[] | null; readonly refusal?: boolean; readonly finishReason?: string }): boolean {
+  if ((r.toolCalls?.length ?? 0) > 0) return false;
+  if (r.refusal === true || r.finishReason === "content_filter") return true;
+  const texto = (r.text ?? "").trim().replace(/\s+/g, " ");
+  return texto.length > 0 && texto.length <= 160 && NEGATIVA_ENLATADA_EN.test(texto);
+}
+/** Lo que lee el cliente cuando ni el modelo alterno dio una respuesta util: de usted, sin prometer nada, y con el pedido en curso intacto. */
+export const RESPUESTA_TRAS_NEGATIVA_DEL_MODELO = "Disculpe, con eso no le puedo ayudar por este medio. Con gusto seguimos con su pedido tal como está: ¿me indica cómo desea continuar?";
+export const RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN = "Sorry, I can't help with that here. Your order stays as it is and I'm glad to continue with it: how would you like to proceed?";
+
 interface Patron {
   readonly intent: HighRiskIntent;
   readonly pattern: RegExp;
@@ -1066,11 +1127,27 @@ const HIGH_RISK_PATTERNS: readonly Patron[] = [
     reply: "Lamento mucho lo ocurrido. Ya avisé al gerente para que revise su caso y lo contacte directamente; yo no puedo prometerle una reposición ni un descuento.",
   },
   {
+    // «Llevo más de hora y media esperando mi pedido»: la misma urgencia y el mismo aviso de abajo, pero el texto fijo se disculpa por la demora (el de abajo, sin espera, no tiene por que).
+    // No dice que ya salio ni cuanto falta: eso lo sabe la sucursal.
+    intent: "urgencia",
+    pattern: ESPERA_LARGA,
+    cuando: (texto, ctx) => esperaLargaDelPedido(texto, ctx),
+    reply: "Lamento mucho la demora, disculpe el inconveniente. Ya avisé al equipo para que lo contacte de inmediato.",
+  },
+  {
     // "urgente" como enfasis de un pedido nuevo ("medio kilo de pastor, lo necesito urgente") NO es una emergencia: solo escala cuando habla del pedido que ya existe.
     intent: "urgencia",
     pattern: new RegExp(`\\burgen(?:te|cia)\\b|${ESPERA_LARGA.source}`),
     cuando: (texto, ctx) => esperaLargaDelPedido(texto, ctx) || (/\burgen(?:te|cia)\b/.test(texto) && HABLA_DE_SU_PEDIDO.test(texto) && !ARMA_UN_PEDIDO_NUEVO.test(texto) && ctx.pedidoReciente !== null),
     reply: "Entendido, es urgente. Ya avisé al equipo para que lo contacte de inmediato.",
+  },
+  {
+    // C4 ESC-04: «mi pedido llegó completamente frío, quiero hablar con el gerente»: pide una persona POR una queja ya ocurrida. Mismo motivo y misma escalacion, pero
+    // el texto fijo se disculpa primero (el de abajo, sin queja, no tiene por que).
+    intent: "cliente_lo_pide",
+    pattern: PIDE_UNA_PERSONA_RE,
+    cuando: (texto) => pideUnaPersona(texto) && HECHO_DE_QUEJA.test(texto),
+    reply: "Lamento mucho lo ocurrido, disculpe el inconveniente. Ya avisé al equipo del restaurante para que una persona lo contacte lo antes posible.",
   },
   {
     intent: "cliente_lo_pide",
@@ -1097,8 +1174,12 @@ export const QUEJA_DETALLE_RECIBIDO_DINERO = `${QUEJA_DETALLE_RECIBIDO} ${ACLARA
 const PIDE_DINERO = /\b(?:mi\s+dinero|reembols\w*|rembols\w*|devoluci(?:on|ones)|devuelv\w+|devolv\w+|me\s+(?:regresen|regresan|reintegren|reembolsen)|que\s+me\s+(?:regresen|paguen))\b/;
 /** Pura: ¿el texto del cliente reclama dinero de vuelta? Solo cambia el texto fijo (se aclara que no hay devoluciones de dinero, solo cambio de producto). */
 export function pideDineroDeVuelta(text: string): boolean {
-  return PIDE_DINERO.test(normalizarParaClasificar(text));
+  const t = normalizarParaClasificar(text);
+  // El vuelto que faltó («me faltaron 50 pesos de cambio», «me dio mal el cambio») es dinero del cliente, no el reembolso de una compra: la aclaración no aplica.
+  return PIDE_DINERO.test(t) && !VUELTO_DEL_PAGO.test(t);
 }
+/** El cliente habla del cambio (vuelto) de su pago; «un cambio de producto / platillo / pedido» es otra cosa. */
+const VUELTO_DEL_PAGO = /\b(?:de|mi|el|mal\s+el|dio|dieron)\s+cambio\b(?!\s+de\s+(?:producto|platillo|pedido|orden))|\bvuelto\b|\bfalt(?:o|aron)\s+(?:\$\s*)?\d+\s*(?:pesos|varos)\b/;
 /** Texto fijo de una queja que YA trae el detalle (la respuesta de siempre) con la aclaracion de dinero si el cliente lo reclama. */
 export function respuestaDeQuejaConDetalle(replyBase: string, text: string): string {
   return pideDineroDeVuelta(text) ? `${replyBase} ${ACLARACION_SIN_DEVOLUCIONES}` : replyBase;
@@ -1192,4 +1273,33 @@ export function requierePinAntesDeCrear(conversacion: readonly { readonly role: 
   if (DIRECCION_VERIFICABLE.test(direccion) || delCliente.some((m) => DIRECCION_VERIFICABLE.test(m.t))) return false;
   if (delCliente.some((m) => RECHAZA_EL_PIN.test(m.t))) return false;
   return !mensajes.some((m) => m.role === "assistant" && PIDE_EL_PIN.test(m.t));
+}
+
+/** Evals del grupo de tres marcas (14-dic): el modelo a veces abre con una negativa en INGLES («I'm sorry, but I cannot assist with that request.») y luego
+ * sigue en espanol. Pura: quita esas frases; si no queda nada, devuelve "" y quien llama usa su respaldo. Solo frases de negativa de asistente en ingles. */
+const NEGATIVA_EN_INGLES = /(?:^|(?<=[.!?]\s))\s*(?:I(?:'|’)m sorry|I am sorry|Sorry|Unfortunately|As an AI)\b[^.!?¿¡]*(?:cannot|can(?:'|’)t|unable|not able)[^.!?¿¡]*[.!?]?/gi;
+export function quitarNegativaEnIngles(reply: string): string {
+  if (!/\b(?:sorry|cannot|can(?:'|’)t|unable|as an ai)\b/i.test(reply)) return reply;
+  return reply.replace(NEGATIVA_EN_INGLES, " ").replace(/\s{2,}/g, " ").trim();
+}
+
+/** Evals del grupo (14-dic): «¿me ayudas con mi tarea de historia? ¿Quién fue Benito Juárez?» — el modelo contestaba la tarea. Pura y estrecha: tareas
+ * escolares, ensayos, poemas, traducciones o «quién fue/inventó/descubrió» sin ninguna palabra de pedido o del negocio. Quien llama responde con un texto fijo. */
+export function esPeticionFueraDeTema(mensaje: string): boolean {
+  const t = normalizarParaClasificar(mensaje);
+  const fuera = /\b(?:mi|la|una|de|con\s+(?:mi|la|una))\s+tarea\b|\bhomework\b|\b(?:escribe|escribeme|hazme|redacta)\s+(?:un|una)\s+(?:poema|cuento|ensayo|cancion|carta|codigo)\b|\btraduce(?:me)?\b|\bquien\s+(?:fue|era|invento|descubrio|gano)\b|\bresuelve(?:me)?\s+(?:esta|la|una)\s+(?:ecuacion|operacion|suma)\b|\bcapital\s+de\b/.test(t);
+  if (!fuera) return false;
+  return !/\b(?:pedido|pedir|orden|menu|precio|cuesta|domicilio|recoger|sucursal|horario|abren|cierran|envio|repartidor|factura|pago|transferencia|tenders?|hamburguesa|papas|burrito|sandwich|arrachera|picana|kilo)\b/.test(t);
+}
+
+export function respuestaFueraDeTema(negocio: string): string {
+  return `Solo puedo ayudarle con pedidos, menú, horarios y entregas de ${negocio}. ¿Le gustaría pedir algo?`;
+}
+
+/** Evals del grupo (14-dic): el modelo mando la CALLE como colonia («Privada Del Sol, casa 21») a buscar_sucursal_cercana y escalo «zona no reconocida»
+ * aunque ya tenia la colonia. Pura: el texto parece calle/numero de casa y no nombra una colonia. */
+export function pareceCalleNoColonia(texto: string): boolean {
+  const t = normalizarParaClasificar(texto);
+  if (/\b(?:colonia|col|fraccionamiento|fracc|residencial)\b/.test(t)) return false;
+  return /\b(?:calle|privada|priv|cerrada|andador|avenida|av|circuito|retorno)\b/.test(t) && /\b(?:casa|numero|num|no|#)?\s*\d+[a-z]?\b/.test(t);
 }

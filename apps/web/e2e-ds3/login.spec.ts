@@ -143,6 +143,6 @@ test("login ds3 · movimiento reducido: la esfera queda quieta", async ({ page }
   // Solo escritorio con la bandera (en movil no hay canvas, lo cubre la prueba de arriba).
   if (ANTES || (page.viewportSize()?.width ?? 0) < 1024) return;
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await abrir(page, "citas");
+  await abrir(page, "restaurantes");
   await expect(page.locator(".ld3-visual canvas")).toHaveAttribute("data-motion", "reduced");
 });

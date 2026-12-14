@@ -35,7 +35,7 @@ export function normalizarCanal(raw: unknown): CanalPedido {
 }
 
 /** PM: propina SOLO con tarjeta. Sin politica configurada nunca se pregunta. */
-export function debePreguntarPropina(politica: PropinaPolitica | null, paymentMethod: "efectivo" | "tarjeta" | null | undefined): boolean {
+export function debePreguntarPropina(politica: PropinaPolitica | null, paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null | undefined): boolean {
   if (politica === "siempre") return true;
   if (politica === "solo_tarjeta") return paymentMethod === "tarjeta";
   return false;
@@ -97,7 +97,7 @@ export interface ReglasSucursalArgs {
    * se reconoce (calle sin nombre de colonia, "casa blanca") no se rechaza por eso (QA-PM-R3-whatsapp-05). Una colonia que SI se reconoce y NINGUNA
    * cobertura la incluye sigue rechazada. */
   readonly pinEnEstaSucursal?: () => Promise<boolean>;
-  readonly paymentMethod?: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod?: "efectivo" | "tarjeta" | "transferencia" | null;
   readonly propina?: number;
   /** "admin" (captura manual del staff) no se bloquea por horario. */
   readonly source?: "web" | "voice" | "whatsapp" | "admin";
@@ -305,4 +305,17 @@ async function validarHoraRecogida(
   } else if (fechaPickup !== hoyLocal) {
     throw new OrderValidationError(`La hora de recogida (${etiquetaPickup}) no es de hoy (ahora son las ${etiquetaAhora}). Para otro día use un pedido programado (programado_para).`);
   }
+}
+
+/** Evals del grupo de tres marcas (14-dic): el Value Lunch solo se vende de lunes a viernes y el modelo lo vendio en domingo. La regla vive en el DATO del producto:
+ * una descripcion que dice «Solo de lunes a viernes» (o «solo entre semana») hace que cotizar_pedido / crear_pedido no lo vendan en sabado ni domingo. */
+export const DESCRIPCION_SOLO_ENTRE_SEMANA = /\bsolo\s+(?:de\s+)?lunes\s+a\s+viernes\b|\bsolo\s+entre\s+semana\b/i;
+
+/** `dia` 0 = domingo ... 6 = sabado, en la zona horaria del negocio. */
+export function productoNoSeVendeEseDia(descripcion: string | null | undefined, dia: number): boolean {
+  return (dia === 0 || dia === 6) && DESCRIPCION_SOLO_ENTRE_SEMANA.test(descripcion ?? "");
+}
+
+export function mensajeSoloEntreSemana(nombre: string): string {
+  return `«${nombre}» solo se vende de lunes a viernes; hoy no está disponible. Dígaselo al cliente y ofrezca el equivalente a precio normal.`;
 }

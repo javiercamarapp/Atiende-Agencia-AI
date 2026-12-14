@@ -12,7 +12,7 @@ Namespace aislado `/v1/demo-agentes/:solution`. Los nueve perfiles son negocios/
 
 ## Contrato cliente
 
-Soluciones: `restaurantes`, `hoteles`, `rentas-vacacionales`, `despachos`, `licitaciones`, `citas-reservaciones`, `cobranzas`, `ventas`, `atencion-cliente`.
+Soluciones: `restaurantes`, `cobranzas`, `ventas`, `atencion-cliente`.
 
 `GET /estado` -> `{ solution, entorno: "demostracion", accionesReales: false, chat: {disponible,motivo}, voz: {disponible,motivo}, limites: {caracteresPorMensaje:600,mensajesPorConversacion:12,vozDuracionSegundos:60} }`.
 La disponibilidad indica que el canal tiene configuración y su contador duradero responde; el proveedor puede fallar al iniciar. No se abre una conversación ni se gasta en LLM al consultar estado.

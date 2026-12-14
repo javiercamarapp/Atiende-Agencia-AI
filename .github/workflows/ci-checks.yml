@@ -52,7 +52,7 @@ name: CI (typecheck, lint, tests, build)
 #   servicio de Postgres. Mezclar ambos en un solo job encadenaría el tiempo
 #   de instalar Postgres + aplicar 100+ migraciones detrás de typecheck/lint,
 #   cuando hoy corren en paralelo.
-# - NO hace build de apps/api ni apps/worker (no tienen paso de `build` propio
+# - NO hace build de apps/api (no tiene paso de `build` propio
 #   en package.json — son funciones/entry points de Node que Vercel invoca
 #   directo con `tsx`/`node --experimental-strip-types`, no un bundle previo;
 #   sí quedan cubiertos por `npm run typecheck`).

@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { afirmarModo, afirmarSinScrollHorizontal } from "../helpers/ds.ts";
 import { expect, test } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
-import { esMovil, sidebar } from "../helpers/navegacion.ts";
+import { esMovil, seccionesDelPanel } from "../helpers/navegacion.ts";
 import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 import { esperarValor } from "../helpers/listas.ts";
 
@@ -30,7 +30,7 @@ test.describe("restaurantes CFO @humo", () => {
     await page.goto(`${BASE}/resumen?${RANGO}`);
     await afirmarPantallaSana(page, "CFO · Resumen");
     await expect(page.getByRole("heading", { level: 1, name: "CFO" })).toBeVisible();
-    if (!esMovil(page)) await expect(sidebar(page).getByRole("link", { name: "CFO", exact: true })).toBeVisible();
+    if (!esMovil(page)) expect((await seccionesDelPanel(page)).map((s) => s.texto)).toContain("CFO");
 
     await expect(page.getByRole("heading", { name: "Lo más importante" })).toBeAttached();
     const tarjetas = page.getByTestId("hallazgo");
@@ -170,7 +170,7 @@ test.describe("restaurantes CFO @humo", () => {
 
   test("staff de piso: no ve la entrada CFO, la URL directa dice «Tu rol no tiene acceso al CFO» y no se pide ninguna cifra", async ({ page, iniciarSesion, mock }) => {
     await iniciarSesion("restaurantes", "staff");
-    if (!esMovil(page)) await expect(sidebar(page).getByRole("link", { name: "CFO", exact: true })).toHaveCount(0);
+    if (!esMovil(page)) expect((await seccionesDelPanel(page)).map((s) => s.texto)).not.toContain("CFO");
     await page.goto(`${BASE}/resumen?${RANGO}`);
     await expect(page.getByText("Tu rol no tiene acceso al CFO")).toBeVisible();
     await expect(page.getByTestId("kpi-cfo")).toHaveCount(0);

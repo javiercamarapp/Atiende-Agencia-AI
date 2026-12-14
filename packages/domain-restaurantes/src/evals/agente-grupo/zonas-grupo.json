@@ -1,0 +1,488 @@
+{
+ "_nota": "Colonias de reparto del grupo tal como estan en produccion (14-dic-2026): centroide publico de cada colonia y que marcas la cubren. Geografia publica, sin direcciones de clientes.",
+ "colonias": [
+  {
+   "colonia": "Algarrobos",
+   "lat": 21.04813,
+   "lng": -89.59376,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Altabrisa",
+   "lat": 21.02014,
+   "lng": -89.58961,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Altabrisa Residencial",
+   "lat": 21.02282,
+   "lng": -89.58144,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Ampliación Revolución",
+   "lat": 21.04351,
+   "lng": -89.62795,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Benito Juárez Norte",
+   "lat": 21.0266,
+   "lng": -89.61164,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Campestre",
+   "lat": 21.00761,
+   "lng": -89.6153,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Carretera a Cholul",
+   "lat": 21.03102,
+   "lng": -89.56419,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Casonas Temozón",
+   "lat": 21.07584,
+   "lng": -89.6171,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Caucel",
+   "lat": 21.02043,
+   "lng": -89.68877,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Cholul",
+   "lat": 21.03752,
+   "lng": -89.55527,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Chuburná de Hidalgo",
+   "lat": 21.00818,
+   "lng": -89.62672,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Club de Golf La Ceiba",
+   "lat": 21.09366,
+   "lng": -89.61763,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Colonial Buenavista",
+   "lat": 21.00161,
+   "lng": -89.62315,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Conkal",
+   "lat": 21.06245,
+   "lng": -89.52891,
+   "cubren": [
+    "salamanca-express"
+   ]
+  },
+  {
+   "colonia": "Del Arco",
+   "lat": 21.06132,
+   "lng": -89.57859,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Díaz Ordaz",
+   "lat": 21.00268,
+   "lng": -89.59718,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Dzityá",
+   "lat": 21.05805,
+   "lng": -89.65329,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Francisco de Montejo",
+   "lat": 21.03768,
+   "lng": -89.64631,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Francisco de Montejo II",
+   "lat": 21.04252,
+   "lng": -89.64268,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Gran San Pedro Cholul",
+   "lat": 21.01865,
+   "lng": -89.54332,
+   "cubren": [
+    "salamanca-express"
+   ]
+  },
+  {
+   "colonia": "Hacienda Sodzil Norte",
+   "lat": 21.04093,
+   "lng": -89.62174,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Jardines de Conkal",
+   "lat": 21.06245,
+   "lng": -89.52891,
+   "cubren": [
+    "salamanca-express"
+   ]
+  },
+  {
+   "colonia": "Jardines de Vista Alegre",
+   "lat": 21.00964,
+   "lng": -89.58223,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Komchén",
+   "lat": 21.10711,
+   "lng": -89.64903,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "La Castellana",
+   "lat": 21.03986,
+   "lng": -89.63763,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Las Américas",
+   "lat": 21.06951,
+   "lng": -89.65794,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Las Fincas",
+   "lat": 21.06643,
+   "lng": -89.5999,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Manantiales de Cocoyoles",
+   "lat": 21.05257,
+   "lng": -89.59805,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "México",
+   "lat": 21.00519,
+   "lng": -89.61322,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "México Norte",
+   "lat": 21.00987,
+   "lng": -89.60934,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Montebello",
+   "lat": 21.03258,
+   "lng": -89.59045,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Montecarlo",
+   "lat": 21.02779,
+   "lng": -89.58006,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Montecarlo Norte",
+   "lat": 21.02863,
+   "lng": -89.58316,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Montecristo",
+   "lat": 21.00997,
+   "lng": -89.59559,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Monterreal",
+   "lat": 21.03737,
+   "lng": -89.59551,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Montes de Amé",
+   "lat": 21.03427,
+   "lng": -89.61468,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Nortemérida",
+   "lat": 21.11053,
+   "lng": -89.65189,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Paraíso 4",
+   "lat": 21.01216,
+   "lng": -89.72383,
+   "cubren": [
+    "dirty-chicken",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Paraíso Cholul",
+   "lat": 21.03549,
+   "lng": -89.5671,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Pinos Norte",
+   "lat": 21.00664,
+   "lng": -89.56273,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "San Ramón Norte",
+   "lat": 21.02482,
+   "lng": -89.60588,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Santa Gertrudis Copó",
+   "lat": 21.05147,
+   "lng": -89.5957,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Santa Rita Cholul",
+   "lat": 21.02847,
+   "lng": -89.57271,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Sodzil Norte",
+   "lat": 21.04545,
+   "lng": -89.62361,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Tecnohotel Norte",
+   "lat": 21.06333,
+   "lng": -89.63181,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Temozón",
+   "lat": 21.04898,
+   "lng": -89.60752,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Temozón Norte",
+   "lat": 21.05257,
+   "lng": -89.61343,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Villas del Sol",
+   "lat": 21.01887,
+   "lng": -89.62363,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  },
+  {
+   "colonia": "Xcanatun",
+   "lat": 21.06993,
+   "lng": -89.62652,
+   "cubren": [
+    "dirty-chicken",
+    "salamanca-express",
+    "sandritos"
+   ]
+  }
+ ]
+}

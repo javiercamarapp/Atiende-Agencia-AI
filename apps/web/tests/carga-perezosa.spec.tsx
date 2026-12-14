@@ -3,7 +3,7 @@
 // R-37: un chunk perezoso que no baja (despliegue a mitad de sesión, red móvil) no puede dejar la app en blanco.
 import { Suspense } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cargaPerezosa, ErrorBoundaryRaiz, importarConRecuperacion, recargarUnaVez, VENTANA_RECARGA_MS } from "../src/lib/carga-perezosa.tsx";
+import { cargaPerezosa, ErrorBoundaryRaiz, importarConRecuperacion, instalarManejadorPreloadError, recargarUnaVez, VENTANA_RECARGA_MS } from "../src/lib/carga-perezosa.tsx";
 import { esperarHasta, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { installMatchMediaStub } from "./test-utils/memory-storage.ts";
 
@@ -51,6 +51,46 @@ describe("importarConRecuperacion", () => {
     const recargar = vi.fn();
     await expect(importarConRecuperacion(() => Promise.reject(new Error("chunk viejo")), { esperaMs: 0, recargar })).rejects.toThrow("chunk viejo");
     expect(recargar).not.toHaveBeenCalled();
+  });
+});
+
+describe("salida de la pagina (WebKit aborta los chunks en vuelo al navegar)", () => {
+  it("un preloadError durante la salida no recarga y se cancela; al volver por la cache de historial se recarga de nuevo", () => {
+    const quitar = instalarManejadorPreloadError(window);
+    try {
+      window.dispatchEvent(new Event("beforeunload"));
+      const durante = new Event("vite:preloadError", { cancelable: true });
+      window.dispatchEvent(durante);
+      expect(durante.defaultPrevented).toBe(true);
+      expect(window.sessionStorage.getItem("atiende:recarga-por-chunk")).toBeNull();
+      const recargar = vi.fn();
+      expect(recargarUnaVez(Date.now(), recargar)).toBe(false);
+      window.dispatchEvent(new Event("pageshow"));
+      expect(recargarUnaVez(Date.now(), recargar)).toBe(true);
+      expect(recargar).toHaveBeenCalledTimes(1);
+    } finally {
+      quitar();
+    }
+  });
+
+  it("un import que falla durante la salida queda pendiente: ni error pintado ni recarga", async () => {
+    const quitar = instalarManejadorPreloadError(window);
+    try {
+      window.dispatchEvent(new Event("pagehide"));
+      const recargar = vi.fn();
+      const resultado = importarConRecuperacion(() => Promise.reject(new Error("abortado")), { esperaMs: 0, recargar });
+      const gano = await Promise.race([resultado.then(() => "resolvio", () => "rechazo"), new Promise((r) => setTimeout(() => r("pendiente"), 50))]);
+      expect(gano).toBe("pendiente");
+      expect(recargar).not.toHaveBeenCalled();
+    } finally {
+      quitar();
+    }
+  });
+
+  it("un modulo `undefined` (preload cancelado) cuenta como fallo y se reintenta", async () => {
+    const cargar = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValueOnce({ ok: 2 });
+    await expect(importarConRecuperacion(cargar, { esperaMs: 0 })).resolves.toEqual({ ok: 2 });
+    expect(cargar).toHaveBeenCalledTimes(2);
   });
 });
 

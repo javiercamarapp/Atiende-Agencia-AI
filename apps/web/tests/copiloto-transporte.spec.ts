@@ -2,7 +2,7 @@
 // cuerpo sin identidad, hilo local cuando el servidor no guarda, CRUD de conversaciones y /estado. `fetch` inyectado: sin red.
 import { describe, expect, it } from "vitest";
 import { CopilotoErrorTransporte, type CopilotoEvento } from "@atiende/ui";
-import { consultarEstadoCopiloto, crearTransporteCopiloto, leerNdjson, nombreArchivoPdf, normalizarRespuesta, parsearLinea, TEXTO_SIN_ACCESO } from "../src/lib/copiloto/transporte.ts";
+import { consultarEstadoCopiloto, crearTransporteCopiloto, leerNdjson, nombreArchivoPdf, nombreArchivoXlsx, normalizarRespuesta, parsearLinea, TEXTO_SIN_ACCESO } from "../src/lib/copiloto/transporte.ts";
 
 const BASE = "https://api.example.test/v1/restaurantes/p1/admin/chat-datos";
 const enc = new TextEncoder();
@@ -283,6 +283,48 @@ describe("descargarPdf (reporte PDF del mensaje)", () => {
     expect(nombreArchivoPdf(con('attachment; filename="../../etc/passwd"'))).toBe("reporte.pdf");
     expect(nombreArchivoPdf(con('attachment; filename="x.exe"'))).toBe("reporte.pdf");
     expect(nombreArchivoPdf(con(null))).toBe("reporte.pdf");
+  });
+});
+
+describe("descargarExcel (Excel del mensaje)", () => {
+  const xlsx = (nombre = "copiloto-restaurantes-2026-12-14.xlsx") =>
+    new Response(new Blob(["PK"]), { status: 200, headers: { "content-type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "content-disposition": `attachment; filename="${nombre}"` } });
+
+  it("hace POST autenticado a .../conversaciones/:id/excel?seq=N y entrega el archivo con el nombre del servidor", async () => {
+    const llamadas: { url: string; method: string; auth: string | null }[] = [];
+    const guardados: string[] = [];
+    const t = crearTransporteCopiloto({
+      baseUrl: BASE,
+      token: "tok",
+      fetchImpl: (async (url: string, init: RequestInit) => {
+        llamadas.push({ url, method: String(init.method), auth: new Headers(init.headers).get("authorization") });
+        return xlsx();
+      }) as unknown as typeof fetch,
+      guardarArchivo: (_blob, nombre) => guardados.push(nombre),
+    });
+    await t.descargarExcel?.("conv/1", 2);
+    expect(llamadas).toEqual([{ url: `${BASE}/conversaciones/conv%2F1/excel?seq=2`, method: "POST", auth: "Bearer tok" }]);
+    expect(guardados).toEqual(["copiloto-restaurantes-2026-12-14.xlsx"]);
+  });
+
+  it("errores honestos: 403, 404, 429, 422, 503 y 500 (nunca el cuerpo crudo); 200 que no es Excel se rechaza", async () => {
+    const intento = async (res: Response) => crear((async () => res) as unknown as typeof fetch).descargarExcel?.("c", 2).then(() => "no fallo", (e: Error) => e.message);
+    expect(await intento(json(403, {}))).toBe(TEXTO_SIN_ACCESO);
+    expect(await intento(json(404, {}))).toContain("No encontré esa conversación");
+    expect(await intento(json(429, {}))).toContain("muchas descargas de Excel");
+    expect(await intento(json(422, { code: "report_no_data" }))).toContain("no tiene una tabla");
+    expect(await intento(json(503, {}))).toContain("todavía no está disponible");
+    expect(await intento(json(500, { stack: "secreto" }))).toContain("No pude generar el Excel");
+    expect(await intento(json(500, { stack: "secreto" }))).not.toContain("secreto");
+    expect(await intento(json(200, { ok: true }))).toMatch(/no es un archivo de Excel/);
+  });
+
+  it("nombreArchivoXlsx solo acepta nombres .xlsx simples", () => {
+    const con = (cd: string | null) => ({ headers: new Headers(cd ? { "content-disposition": cd } : {}) });
+    expect(nombreArchivoXlsx(con('attachment; filename="copiloto-restaurantes-2026-12-14.xlsx"'))).toBe("copiloto-restaurantes-2026-12-14.xlsx");
+    expect(nombreArchivoXlsx(con('attachment; filename="../x.xlsx"'))).toBe("copiloto.xlsx");
+    expect(nombreArchivoXlsx(con('attachment; filename="x.exe"'))).toBe("copiloto.xlsx");
+    expect(nombreArchivoXlsx(con(null))).toBe("copiloto.xlsx");
   });
 });
 

@@ -2,7 +2,7 @@
 // sucursales, clientes, platillos, operación, SoftRestaurant y UNA HOJA POR SUCURSAL (estado de resultados + KPIs de esa sucursal).
 //
 // Reglas:
-//  - Reusa `crearZipStored` y `nombreHojaSeguro` de `@atiende/domain-despachos` (no se copian); las partes SpreadsheetML son propias.
+//  - El ZIP y los nombres de hoja salen de `./xlsx-zip.ts`; las partes SpreadsheetML son propias.
 //  - Texto SIEMPRE como `inlineStr` y, además, un texto de origen que empiece con = + - @ (o tab / retorno) se neutraliza con un apóstrofo
 //    visible: nunca se escribe una fórmula desde un texto de origen (nombre de platillo, de sucursal, colonia...).
 //  - Fórmulas vivas SOLO donde las generamos nosotros (subtotales y columna Total del estado de resultados), con el valor cacheado en `<v>` para que
@@ -10,7 +10,7 @@
 //  - Las cifras `null` (sin dato) se escriben como el texto «—», NUNCA como 0. `estimado` y `capturado` llevan fondo suave (leyenda en la portada).
 //  - Determinista: la fecha de generación es un parámetro; mismos datos + mismo `generadoEn` = mismos bytes.
 //  - Sin PII: las vistas del CFO no traen datos personales de clientes (el contrato de CFO-05 lo garantiza).
-import { crearZipStored, nombreHojaSeguro, XLSX_CONTENT_TYPE } from "@atiende/domain-despachos";
+import { crearZipStored, nombreHojaSeguro, XLSX_CONTENT_TYPE } from "./xlsx-zip.ts";
 import { AVISO_CFO } from "@atiende/domain-restaurantes/cfo";
 import type {
   AlcanceApi,
@@ -70,7 +70,7 @@ function xmlValido(cp: number): boolean {
   return cp === 0x9 || cp === 0xa || cp === 0xd || (cp >= 0x20 && cp <= 0xd7ff) || (cp >= 0xe000 && cp <= 0xfffd) || cp >= 0x10000;
 }
 
-function escXml(s: string): string {
+export function escXml(s: string): string {
   let limpio = "";
   for (const ch of s) if (xmlValido(ch.codePointAt(0)!)) limpio += ch;
   return limpio.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
@@ -81,7 +81,7 @@ export function textoSeguro(t: string): string {
   return /^[\t\r\n]|^[\s\u00a0]*[=+\-@\uFF1D\uFF0B\uFF0D\uFF20]/.test(t) ? `'${t}` : t;
 }
 
-function nombreColumna(idx: number): string {
+export function nombreColumna(idx: number): string {
   let n = idx;
   let s = "";
   do {

@@ -1,25 +1,25 @@
-# Respaldo y restauración (PL-05)
+# Respaldo y restauración
 
 Runbook del respaldo lógico de la base Supabase y del drill de restauración. Código en
 `scripts/respaldo/`, prueba automática en `scripts/verify-respaldo-drill/`, ensayo
 semanal en `.github/workflows/respaldo-drill.yml`.
 
 > **Regla de oro.** Nada de este repo ni de su CI se conecta a la base real. El respaldo real
-> lo corre Javier desde su máquina con su cuenta. El CI solo ensaya el procedimiento sobre una
+> lo corre a mano el operador de la plataforma desde su máquina, con su cuenta. El CI solo ensaya el procedimiento sobre una
 > base sintética.
 
 ## 1. Qué cubre y qué no
 
 | Cubre | No cubre |
 |---|---|
-| Datos y definiciones (tablas, RLS, políticas, GRANTs, funciones) de los esquemas `core`, `citas`, `hoteles`, `rentas`, `licitaciones`, `despachos`, `restaurantes` | Esquemas de plataforma (`auth`, `storage`, `realtime`, `vault`...): `BACKUP_EXTRA_SCHEMAS` los agrega, pero no están ensayados |
+| Datos y definiciones (tablas, RLS, políticas, GRANTs, funciones) de los esquemas de `BACKUP_SCHEMAS` (por omisión `core`, `restaurantes` y los esquemas heredados que la base todavía conserva; ver `scripts/respaldo/backup.sh`) | Esquemas de plataforma (`auth`, `storage`, `realtime`, `vault`...): `BACKUP_EXTRA_SCHEMAS` los agrega, pero no están ensayados |
 | Una foto consistente (un solo snapshot de Postgres) con su huella para verificar la restauración | Recuperación a un instante exacto (PITR): el RPO es el intervalo entre respaldos |
 | Restaurar a una base NUEVA y local para el drill | Variables de entorno de Vercel, secretos, DNS, archivos de Storage, roles/contraseñas de Postgres |
 
 Es un complemento, no un reemplazo, de los respaldos gestionados de Supabase: revisa en el
 panel qué respaldos/PITR incluye el plan del proyecto (no se asume aquí).
 
-## 2. Objetivos (propuestos, pendientes del OK de Javier)
+## 2. Objetivos (propuestos)
 
 | Objetivo | Valor propuesto | Cómo se mide |
 |---|---|---|
@@ -36,11 +36,11 @@ mensual sobre un respaldo real (sección 5).
 
 | Tarea | Responsable | Frecuencia |
 |---|---|---|
-| Correr `backup.sh` contra producción y guardar el resultado | Javier | Diaria (sección 4.3) |
-| Custodiar la llave privada de cifrado (copia fuera de la Mac) | Javier | Una vez; revisar al rotar |
-| Drill sobre el último respaldo real y archivar el reporte | Javier | Mensual y tras cada tanda grande de migraciones |
+| Correr `backup.sh` contra producción y guardar el resultado | Operador | Diaria (sección 4.3) |
+| Custodiar la llave privada de cifrado (copia fuera de la máquina de trabajo) | Operador | Una vez; revisar al rotar |
+| Drill sobre el último respaldo real y archivar el reporte | Operador | Mensual y tras cada tanda grande de migraciones |
 | Drill sintético y gate de casos negativos | CI (workflow `respaldo-drill`) | Semanal y en cada cambio de estos scripts o de `supabase/migrations/` |
-| Atender un fallo del workflow o un FAIL del drill | Javier, con ayuda de Claude | Al aviso |
+| Atender un fallo del workflow o un FAIL del drill | Operador | Al aviso |
 
 ## 4. Respaldo
 
@@ -79,9 +79,9 @@ borra y solo se tocan carpetas `atiende-*` con `manifest.json`.
 
 ### 4.3 Programarlo (propuesta, no instalada)
 
-Un `cron`/`launchd` en la Mac de Javier que exporte las variables desde el llavero y llame a
-`backup.sh`. Mientras no esté programado, el RPO real es "desde la última vez que Javier lo
-corrió", no 24 h. Instalar la programación es una acción de Javier.
+Un `cron`/`launchd` en la máquina del operador que exporte las variables desde el llavero y llame a
+`backup.sh`. Mientras no esté programado, el RPO real es "desde la última vez que se
+corrió", no 24 h. Instalar la programación es una acción manual del operador.
 
 ## 5. Drill de restauración
 
@@ -139,12 +139,12 @@ paso manual y supervisado que **no está ensayado por el CI**:
 3. Crear un proyecto Supabase NUEVO y vacío; aplicar la plataforma que no está en el dump (roles,
    extensiones: `scripts/respaldo/platform-bootstrap.sql` es la referencia mínima).
 4. Restaurar con `pg_restore --no-owner --single-transaction --exit-on-error -d <proyecto-nuevo> dump.pgdump`
-   (descifrar antes con `age -d -i <llave>`), desde la máquina de Javier y solo contra el proyecto
+   (descifrar antes con `age -d -i <llave>`), desde la máquina del operador y solo contra el proyecto
    nuevo.
 5. Correr la huella contra el proyecto nuevo y compararla con `catalog.json` del respaldo
    (misma consulta que usa el drill: `scripts/respaldo/catalog-snapshot.sql`).
 6. Repuntar variables de Vercel a la base nueva, rotar las llaves de servicio y verificar a mano:
-   `/health`, login de un usuario, un flujo por vertical y que los crons escriben.
+   `/health`, login de un usuario, un pedido de restaurante de punta a punta y que los crons escriben.
 7. Aplicar las migraciones posteriores al respaldo, si las hubiera, y anotar el RPO/RTO reales.
 
 ## 8. Limitaciones conocidas

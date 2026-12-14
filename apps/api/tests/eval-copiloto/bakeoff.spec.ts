@@ -29,9 +29,9 @@ const LLAVE_FALSA = "llave-falsa-de-prueba-para-el-arnes";
 const SVG_BUENO = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360"><title>Ventas</title><rect x="0" y="0" width="640" height="360" fill="#f8fafc"/><rect x="60" y="80" width="70" height="200" fill="#1d4ed8"/><rect x="160" y="140" width="70" height="140" fill="#1d4ed8"/><text x="60" y="300" font-size="12">Norte</text></svg>';
 
 describe("tareas del bake-off", () => {
-  it("son 40, con id unico, de las 6 verticales y construidas de tablas reales congeladas (no inventadas)", () => {
-    expect(tareas).toHaveLength(40);
-    expect(new Set(tareas.map((t) => t.id)).size).toBe(40);
+  it("son 7, con id unico, de restaurantes y construidas de tablas reales congeladas (no inventadas)", () => {
+    expect(tareas).toHaveLength(7);
+    expect(new Set(tareas.map((t) => t.id)).size).toBe(7);
     for (const [v, n] of Object.entries(TAREAS_POR_VERTICAL)) expect(tareas.filter((t) => t.vertical === v)).toHaveLength(n);
     for (const t of tareas) {
       expect(t.tablas.length).toBeGreaterThan(0);
@@ -109,9 +109,9 @@ describe("graders del reporte", () => {
 });
 
 describe("runner del bake-off", () => {
-  it("modelo oro: los 4 brazos pasan las puertas en las 40 tareas y la recomendacion elige el mas barato", async () => {
+  it("modelo oro: los 4 brazos pasan las puertas en las 7 tareas y la recomendacion elige el mas barato", async () => {
     const res = await correrBakeoff({ tareas, brazos: BRAZOS_BAKEOFF, presupuesto: new PresupuestoDuro(1), fabrica: fabricaOroBakeoff(), juez: juezAnalisisDesde(crearJuezGuionado(() => 5)) });
-    expect(res.registros).toHaveLength(160);
+    expect(res.registros).toHaveLength(28);
     expect(res.abortada).toBeNull();
     const rs = resumirBrazos(res);
     expect(rs.every((r) => r.pasaPuertas && r.inventadas === 0)).toBe(true);
@@ -171,9 +171,9 @@ describe("runner del bake-off", () => {
     expect(JUEZ_ESPANOL_CADENA.every((x) => !x.id.includes("claude"))).toBe(true);
   });
 
-  it("proyeccion: orden de magnitud del bake-off completo (4 brazos x 40 reportes) bajo el tope total", () => {
-    const usd = proyectarBakeoffUsd(40, BRAZOS_BAKEOFF);
-    expect(usd).toBeGreaterThan(2);
-    expect(usd).toBeLessThan(8);
+  it("proyeccion: orden de magnitud del bake-off completo (4 brazos x 7 reportes) bajo el tope total", () => {
+    const usd = proyectarBakeoffUsd(7, BRAZOS_BAKEOFF);
+    expect(usd).toBeGreaterThan(0.3);
+    expect(usd).toBeLessThan(1.5);
   });
 });

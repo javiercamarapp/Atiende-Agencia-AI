@@ -162,7 +162,7 @@ test.describe("restaurantes R2 botones: shell y sucursal activa @recorrido", () 
     await page.goto(`${BASE}/pedidoss`);
     await expect(page.locator("main#contenido-principal")).toBeVisible();
     await expect(page.getByRole("link", { name: "Volver al resumen" }).or(page.getByRole("button", { name: "Volver al resumen" }))).toBeVisible();
-    if (!esMovil(page)) await expect(page.getByRole("complementary", { name: "Navegación principal" })).toBeVisible();
+    if (!esMovil(page)) await expect(page.getByTestId("barra-grupos")).toBeVisible();
     else await expect(page.getByRole("navigation", { name: "Navegación móvil" })).toBeVisible();
     vigilante.verificar();
   });

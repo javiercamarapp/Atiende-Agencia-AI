@@ -1,7 +1,7 @@
 // UNI-MARCO (restaurantes): UNA sola barra superior del marco en CADA ruta del panel, sin controles repetidos.
 // Convencion: la barra (`BarraPagina`, montada una vez por el `VerticalShell`) lleva SOLO el titulo de la pagina (y las acciones propias de
 // la pagina): sin "Pregúntale a tus datos", campana ni fecha (orden del dueno). Ninguna pagina los repite en su cuerpo.
-// En las 29 rutas con shell, en claro, oscuro y 375 px, exige EXACTAMENTE UNA instancia visible de cada control:
+// En las 28 rutas con shell, en claro, oscuro y 375 px, exige EXACTAMENTE UNA instancia visible de cada control:
 //   escritorio: barra delgada solo con titulo; campana y chat accesibles desde el pie del menu lateral.
 //   movil (375 px): la barra de escritorio no existe; el encabezado movil (logo + campana + fila con el titulo) la sustituye;
 //   la cuenta y el chat viven en la hoja "Mas".
@@ -18,7 +18,7 @@ import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 
 const BASE = `/restaurantes/${restaurantes.orgSlug}`;
 
-// [archivo de captura, ruta]. Son las 29 rutas del panel con shell de `App.tsx` (sin /repartidor, otro panel, ni el login).
+// [archivo de captura, ruta]. Son las 28 rutas del panel con shell de `App.tsx` (sin /repartidor, otro panel, ni el login).
 export const RUTAS_RESTAURANTES: ReadonlyArray<readonly [string, string]> = [
   ["resumen", ""],
   ["productos", "/productos"],
@@ -44,7 +44,6 @@ export const RUTAS_RESTAURANTES: ReadonlyArray<readonly [string, string]> = [
   ["avisos", "/avisos"],
   ["copiloto", "/copiloto"],
   ["cfo", "/cfo"],
-  ["primeros-pasos", "/primeros-pasos"],
   ["notificaciones", "/notificaciones"],
   ["plan", "/plan"],
   ["seguridad", "/seguridad"],
@@ -72,11 +71,11 @@ async function contarChat(page: Page): Promise<{ total: number; enMain: number; 
 
 
 test.describe("UNI-MARCO restaurantes: una sola barra, un solo juego de controles @oscuro", () => {
-  test("las 29 rutas llevan exactamente una barra delgada (solo titulo; sin chat, campana ni fecha)", async ({ page, iniciarSesion, vigilante }, info) => {
+  test("las 28 rutas llevan exactamente una barra delgada (solo titulo; sin chat, campana ni fecha)", async ({ page, iniciarSesion, vigilante }, info) => {
     test.setTimeout(240_000);
     await iniciarSesion("restaurantes", "owner");
     const dir = destino();
-    expect(RUTAS_RESTAURANTES).toHaveLength(29);
+    expect(RUTAS_RESTAURANTES).toHaveLength(28);
     for (const [nombre, ruta] of RUTAS_RESTAURANTES) {
       await page.goto(`${BASE}${ruta}`);
       await afirmarPantallaSana(page, nombre);
@@ -96,16 +95,16 @@ test.describe("UNI-MARCO restaurantes: una sola barra, un solo juego de controle
         const chat = await contarChat(page);
         const entradaChat = (raiz: Locator) => raiz.getByRole("link", { name: NOMBRE_CHAT }).or(raiz.getByRole("button", { name: NOMBRE_CHAT }));
         await expect(entradaChat(barra), `${nombre}: la barra no lleva boton de "Pregúntale a tus datos"`).toHaveCount(0);
-        // UNA sola entrada con ese nombre en toda la pantalla: la pildora del pie del menu lateral (el titulo de la barra del Copiloto es texto, no control).
-        expect(chat.total, `${nombre}: UNA sola entrada "Pregúntale a tus datos" visible`).toBe(1);
-        await expect(entradaChat(page.locator("aside")), `${nombre}: la entrada vive en el pie del menu`).toHaveCount(1);
+        // Rediseño estilo Skipper: la UNICA entrada al chat es «Pregúntale» del riel marino (enlace al Copiloto); ningun control repite el rotulo largo.
+        expect(chat.total, `${nombre}: ningun control "Pregúntale a tus datos" visible`).toBe(0);
+        await expect(page.getByTestId("riel-acciones").getByRole("link", { name: "Pregúntale", exact: true }), `${nombre}: la entrada vive en el riel`).toHaveAttribute("href", /\/copiloto$/);
         expect(chat.enMain, `${nombre}: ningun "Pregúntale a tus datos" dentro del cuerpo de la pagina`).toBe(0);
         await expect(barra.locator('[aria-label^="Notificaciones"]'), `${nombre}: sin campana en la barra`).toHaveCount(0);
         await expect(page.getByTestId("barra-pagina-fecha"), `${nombre}: sin chip de fecha`).toHaveCount(0);
         // La barra se aplana (display: contents) dentro de la zona del encabezado del marco: se mide la zona (44 px).
         if (!sinCabecera) expect(((await page.locator(".ds3-cabecera-zona").boundingBox())?.height ?? 99), `${nombre}: barra delgada (~44 px)`).toBeLessThanOrEqual(48);
-        // Las funciones siguen accesibles desde el pie del menu lateral.
-        await expect(page.locator("aside").getByRole("link", { name: "Notificaciones" }), `${nombre}: Notificaciones en el pie del menu`).toHaveCount(1);
+        // Las funciones siguen accesibles: la campana vive en la barra de grupos.
+        await expect(page.getByTestId("barra-campana"), `${nombre}: campana en la barra de grupos`).toHaveAttribute("href", /\/notificaciones$/);
         await expect(page.getByTestId("mobile-header"), `${nombre}: el encabezado movil no se ve en escritorio`).toBeHidden();
       } else {
         await expect(page.getByTestId("barra-pagina"), `${nombre}: la barra de escritorio no se ve en movil`).toBeHidden();

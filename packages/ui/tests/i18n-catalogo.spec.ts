@@ -61,10 +61,18 @@ const IGUALES_PERMITIDOS = new Set<string>([
   "CFDI",
   "P&L",
   "WhatsApp",
+  // Procedencia de clientes y origen del pedido (migracion 118): marcas de plataformas y canales.
+  "WhatsApp {nombre}",
+  "Rappi",
+  "Uber Eats",
+  "Soft Restaurant",
   "Model Ops",
   "Orgs",
   "Radar",
   "{vertical} · {nombre}",
+  // Atajo de teclado y unidad de minutos: se escriben igual en ingles.
+  "Ctrl K",
+  "{n} min",
   // Prestamos del ingles que el espanol de la consola ya usa tal cual.
   "Staff",
   "Housekeeping",

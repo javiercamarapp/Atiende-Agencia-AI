@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { SuperAdminConsolaResumenPage } from "../src/superadmin/pages/ConsolaResumen.tsx";
 import { actividadPorGrupo, costoPorAgente, rutaExiste, saludoMexico, ventanaSerie } from "../src/superadmin/lib/consola-client.ts";
-import { PARTE_DIARIO, PIE_SUPERADMIN, RUTAS_SIN_MENU, TODAS_LAS_RUTAS } from "../src/superadmin/rutas.ts";
+import { PAGINAS_SUPERADMIN, PARTE_DIARIO, RUTAS_SIN_MENU } from "../src/superadmin/rutas.ts";
 import { changeValue, click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -97,9 +97,13 @@ function agentesBase(): Record<string, unknown> {
 }
 
 const ORGS = [
-  { id: "org-1", vertical: "restaurantes", name: "Taquería El Faro con un nombre larguísimo que debe truncarse en móvil", slug: "faro", status: "active", createdAt: "2026-03-01T00:00:00Z", staffCount: 5 },
-  { id: "org-2", vertical: "hoteles", name: "Hotel Casa Azul", slug: "azul", status: "trial", createdAt: "2026-03-02T00:00:00Z", staffCount: 3 },
+  { id: "org-1", nombre: "Taquería El Faro con un nombre larguísimo que debe truncarse en móvil", slug: "faro", estado: "active", operaciones30d: { valor: 412, razon: null } },
+  { id: "org-2", nombre: "Cocina Casa Azul", slug: "azul", estado: "trial", operaciones30d: { valor: null, razon: "Sin fuente: esta cuenta no tiene un registro de operaciones medible." } },
 ];
+/** Gasto de IA de hoy por cuenta (micro-USD): org-2 no tiene uso registrado hoy. */
+const GASTO_HOY = [{ organizationId: "org-1", costMicroUsd: 1_250_000 }];
+/** Las dos cuentas con gasto hoy: para las pruebas que exigen que ningun "US$0" aparezca por un dato faltante. */
+const GASTO_HOY_AMBAS = [...GASTO_HOY, { organizationId: "org-2", costMicroUsd: 3_300_000 }];
 
 function json(body: unknown, status = 200): Response {
   return { ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body) } as unknown as Response;
@@ -109,9 +113,8 @@ interface Opciones {
   resumen?: Record<string, unknown> | "fallo";
   agentes?: Record<string, unknown> | "fallo";
   organizaciones?: unknown[] | "fallo";
+  gastoHoy?: unknown[] | "fallo";
   post?: (cuerpo: unknown) => Response;
-  /** Tablero de fijados del Copiloto de plataforma: lista de `GET /superadmin/copiloto/pins`, o el estado HTTP con que responde (403 = sin tablero). Por defecto, sin fijados. */
-  fijados?: unknown[] | number;
 }
 
 function stubApi(o: Opciones = {}) {
@@ -121,11 +124,10 @@ function stubApi(o: Opciones = {}) {
       if (ruta !== "/superadmin/impersonacion/sesiones") throw new Error(`POST inesperado: ${ruta}`);
       return o.post ? o.post(JSON.parse(String(init.body))) : json({ session: { id: "s1" } }, 201);
     }
-    if (ruta === "/superadmin/copiloto/pins") return typeof o.fijados === "number" ? json({ message: "x" }, o.fijados) : json({ disponible: true, pins: o.fijados ?? [] });
-    if (/^\/superadmin\/copiloto\/pins\/[^/]+\/resultado$/.test(ruta)) return json({ id: "p1", titulo: "Actividad por negocio", status: "ok", text: "3 organizaciones, 2 con actividad", blocks: [], sources: [] });
     if (ruta === "/superadmin/consola/resumen") return o.resumen === "fallo" ? json({ message: "boom" }, 500) : json(o.resumen ?? resumenBase());
     if (ruta === "/superadmin/consola/agentes-actividad") return o.agentes === "fallo" ? json({ message: "boom" }, 500) : json(o.agentes ?? agentesBase());
-    if (ruta === "/superadmin/organizations") return o.organizaciones === "fallo" ? json({ message: "boom" }, 500) : json({ organizations: o.organizaciones ?? ORGS });
+    if (ruta === "/superadmin/organizaciones/resumen") return o.organizaciones === "fallo" ? json({ message: "boom" }, 500) : json({ disponible: true, organizaciones: o.organizaciones ?? ORGS });
+    if (ruta === "/superadmin/gasto-api/organizaciones") return o.gastoHoy === "fallo" ? json({ message: "boom" }, 500) : json({ organizaciones: o.gastoHoy ?? GASTO_HOY });
     throw new Error(`fetch inesperado en el test: ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -181,34 +183,35 @@ describe("saludo en hora de Mexico (reloj fijo)", () => {
   });
 });
 
-describe("tablero de fijados del Copiloto de plataforma", () => {
-  it("pide GET /superadmin/copiloto/pins con el token, re-ejecuta cada fijado y NO ofrece Compartir (el tablero es personal)", async () => {
-    const m = stubApi({ fijados: [{ id: "p1", titulo: "Actividad por negocio", herramienta: "ranking_actividad", args: {}, compartido: false, propio: true }] });
+describe("cuentas de un vistazo", () => {
+  it("una fila por cuenta con pedidos de 30 dias y gasto de IA de hoy; lo que no se mide va en '—' con su razon, nunca 0", async () => {
+    const m = stubApi();
     rendered = await montar();
-    const urls = m.mock.calls.map((c) => new URL(c[0] as string).pathname);
-    expect(urls).toContain("/superadmin/copiloto/pins");
-    expect(urls).toContain("/superadmin/copiloto/pins/p1/resultado");
-    const headers = (m.mock.calls.find((c) => String(c[0]).endsWith("/superadmin/copiloto/pins"))![1] as RequestInit).headers as Record<string, string>;
-    expect(headers["authorization"]).toBe("Bearer tok-123");
-    expect(texto()).toContain("Fijados del Copiloto");
-    expect(texto()).toContain("3 organizaciones, 2 con actividad");
-    expect(rendered.container.querySelector("[aria-label='Quitar Actividad por negocio del tablero']")).not.toBeNull();
-    expect(rendered.container.querySelector("[aria-label^='Compartir']")).toBeNull();
+    const urls = m.mock.calls.map((c) => String(c[0]));
+    expect(urls).toContain("https://api.test/superadmin/gasto-api/organizaciones?from=2026-10-02&to=2026-10-02");
+    const region = rendered.container.querySelector('[aria-labelledby="resumen-organizaciones"]')!;
+    expect(region.textContent).toContain("Cuentas");
+    const celda = (slug: string, col: string) => region.querySelector(`[data-cuenta="${slug}"] [data-col="${col}"]`)!;
+    expect(celda("faro", "pedidos").textContent).toBe("412");
+    expect(celda("faro", "gasto-hoy").textContent).toBe("US$1.25");
+    expect(celda("azul", "gasto-hoy").textContent).toBe("US$0.00");
+    expect(celda("azul", "pedidos").textContent).toBe("—");
+    expect(celda("azul", "pedidos").querySelector("[title]")?.getAttribute("title")).toContain("Sin fuente");
+    for (const col of ["ventas", "agentes", "alertas"]) {
+      expect(celda("faro", col).textContent, col).toBe("—");
+      expect(celda("faro", col).querySelector("[title]")?.getAttribute("title"), col).toContain("No disponible aún");
+    }
+    expect(region.textContent).toContain("Ventas, agentes activos y alertas abiertas por cuenta: no disponible aún");
   });
 
-  it("sin fijados lo dice y enlaza al Copiloto; con 403 (rol finanzas) o 409 (impersonando) la seccion no se pinta", async () => {
-    stubApi({ fijados: [] });
+  it("si falla el gasto de hoy, la columna queda en '—' con su razon y la tabla sigue", async () => {
+    stubApi({ gastoHoy: "fallo" });
     rendered = await montar();
-    expect(texto()).toContain("Aún no fijas nada");
-    expect([...rendered.container.querySelectorAll("a")].some((a) => a.getAttribute("href") === "/superadmin/copiloto")).toBe(true);
-    rendered.unmount();
-    stubApi({ fijados: 403 });
-    rendered = await montar();
-    expect(texto()).not.toContain("Fijados del Copiloto");
-    rendered.unmount();
-    stubApi({ fijados: 409 });
-    rendered = await montar();
-    expect(texto()).not.toContain("Fijados del Copiloto");
+    const region = rendered.container.querySelector('[aria-labelledby="resumen-organizaciones"]')!;
+    const gasto = region.querySelector('[data-cuenta="faro"] [data-col="gasto-hoy"]')!;
+    expect(gasto.textContent).toBe("—");
+    expect(gasto.querySelector("[title]")?.getAttribute("title")).toContain("No se pudo leer el gasto de IA de hoy");
+    expect(region.querySelector('[data-cuenta="faro"] [data-col="pedidos"]')!.textContent).toBe("412");
   });
 });
 
@@ -233,7 +236,7 @@ describe("cifras reales, nulos honestos", () => {
     r.gastoIa = { valor: null, codigo: "no_migrado", razon: "No disponible aún: falta aplicar la migración 0042." };
     r.mrr = { valor: null, codigo: "mrr_sin_repositorio", razon: "No disponible aún: falta la migración 0030." };
     r.sucursales = { valor: null, codigo: "error", razon: "No se pudo leer esta fuente." };
-    stubApi({ resumen: r });
+    stubApi({ resumen: r, gastoHoy: GASTO_HOY_AMBAS });
     rendered = await montar();
     expect(texto()).toContain("No disponible aún: falta aplicar la migración 0042.");
     expect(texto()).toContain("No disponible aún: falta la migración 0030.");
@@ -275,7 +278,7 @@ describe("cifras reales, nulos honestos", () => {
 
     const r = resumenBase();
     (r.gastoIa as { valor: { delta7d: unknown } }).valor.delta7d = { valor: { actualUsd: 3, previoUsd: 0, deltaUsd: 3, pct: null } };
-    stubApi({ resumen: r });
+    stubApi({ resumen: r, gastoHoy: GASTO_HOY_AMBAS });
     rendered = await montar();
     expect(tarjeta("Gastado en IA").textContent).toContain("sin periodo comparable");
   });
@@ -295,17 +298,17 @@ describe("error por bloque", () => {
     rendered = await montar();
     expect(rendered.container.querySelectorAll('[role="alert"]').length).toBeGreaterThanOrEqual(3); // orquestacion, corridas y dona
     expect(texto()).toContain("US$41.82");
-    expect(texto()).toContain("Hotel Casa Azul");
+    expect(texto()).toContain("Cocina Casa Azul");
     expect(texto()).toContain("2 organizaciones sin precio");
   });
 
   it("si cae el resumen, las 9 tarjetas dicen que no se pudo cargar y los agentes y organizaciones siguen", async () => {
-    stubApi({ resumen: "fallo" });
+    stubApi({ resumen: "fallo", gastoHoy: GASTO_HOY_AMBAS });
     rendered = await montar();
     expect(rendered.container.querySelectorAll('[data-testid="stat-card-chip"]')).toHaveLength(9);
     expect(texto()).toContain("No se pudo cargar: No se pudo cargar el resumen de la consola.");
     expect(texto()).toContain("Recordatorios de citas");
-    expect(texto()).toContain("Hotel Casa Azul");
+    expect(texto()).toContain("Cocina Casa Azul");
     expect(texto()).not.toContain("US$0");
   });
 
@@ -320,23 +323,16 @@ describe("error por bloque", () => {
 });
 
 describe("orquestacion y ultima corrida", () => {
-  it("las 4 tarjetas dan su linea real; las 3 fichas (SA-L-09) enlazan a su ruta y el Copiloto (CHAT-17, ya con pagina) tambien", async () => {
+  it("la tarjeta del agente de WhatsApp da su linea real y enlaza a su pestana en Agentes", async () => {
     stubApi();
     rendered = await montar();
-    const enlaces = [...rendered.container.querySelectorAll<HTMLAnchorElement>('a[href^="/superadmin/agente-"]')];
-    expect(enlaces.map((a) => a.getAttribute("href")).sort()).toEqual(["/superadmin/agente-conciliacion", "/superadmin/agente-extractor", "/superadmin/agente-whatsapp"]);
-    const por = (n: string) => enlaces.find((t) => t.textContent?.includes(n))!;
-    expect(por("Agente de WhatsApp y voz").textContent).toContain("2,000 llamadas al modelo · US$22.50 — histórico");
-    expect(por("Agente de conciliación").textContent).toContain("140 llamadas al modelo · US$2.20 — histórico");
-    expect(por("Agente extractor").textContent).toContain("Sin corridas registradas.");
-    // CHAT-17: el Copiloto ya tiene pagina real, asi que su tarjeta es un enlace (ninguna tarjeta queda sin ruta).
-    expect(rendered.container.querySelectorAll('[data-testid="tarjeta-agente"]')).toHaveLength(0);
-    const copiloto = rendered.container.querySelector<HTMLAnchorElement>('a[href="/superadmin/copiloto"]')!;
-    expect(copiloto.textContent).toContain("Copiloto");
-    expect(copiloto.textContent).toContain("Sin corridas registradas.");
+    const enlace = rendered.container.querySelector<HTMLAnchorElement>('a[href="/superadmin/agentes?tab=whatsapp"]')!;
+    expect(enlace.textContent).toContain("Agente de WhatsApp y voz");
+    expect(enlace.textContent).toContain("2,000 llamadas al modelo · US$22.50 — histórico");
+    expect(rendered.container.querySelector('a[href="/superadmin/copiloto"]')).toBeNull();
   });
 
-  it("cada cron es una AgentRunCard con badge OK/Fallo, fecha, vertical, 'tareas: no medido' y 'ver detalle' hacia /superadmin/salud", async () => {
+  it("cada cron es una AgentRunCard con badge OK/Fallo, fecha, vertical, 'tareas: no medido' y 'ver detalle' hacia la pestana Salud de Operacion", async () => {
     stubApi();
     rendered = await montar();
     const region = rendered.container.querySelector('[aria-labelledby="resumen-ultima-corrida"]')!;
@@ -348,7 +344,7 @@ describe("orquestacion y ultima corrida", () => {
     expect(enlaces.length).toBe(2); // el cron sin fecha no tiene corrida: sin enlace
     for (const a of enlaces) {
       expect(a.textContent).toBe("ver detalle");
-      expect(a.getAttribute("href")).toBe("/superadmin/salud");
+      expect(a.getAttribute("href")).toBe("/superadmin/operacion?tab=salud");
     }
     expect(region.textContent).toContain("Sin corridas registradas.");
   });
@@ -356,11 +352,10 @@ describe("orquestacion y ultima corrida", () => {
   it("la dona agrupa por agente/rol y suma 'Otros roles'", () => {
     const filas = (agentesBase().agentes as { valor: Parameters<typeof costoPorAgente>[0] }).valor;
     expect(costoPorAgente(filas)).toEqual([
-      { etiqueta: "Agente de conciliación", valor: 2.2 },
       { etiqueta: "Agente de WhatsApp y voz", valor: 22.5 },
-      { etiqueta: "Otros roles", valor: 0.5 },
+      { etiqueta: "Otros roles", valor: 2.7 },
     ]);
-    expect(actividadPorGrupo(filas).find((a) => a.grupo.clave === "copiloto")!.llamadas).toBe(0);
+    expect(actividadPorGrupo(filas).map((a) => a.grupo.clave)).toEqual(["whatsapp"]);
   });
 });
 
@@ -368,20 +363,22 @@ describe("enlaces solo a rutas reales", () => {
   it("todo enlace de la pagina apunta a una ruta de rutas.ts; sin 'Ver analitica' (no existe); con 'Ver costos de IA' y 'Ver parte diario'", async () => {
     stubApi();
     rendered = await montar();
-    const conocidas = new Set([...TODAS_LAS_RUTAS.map((r) => r.to), ...PIE_SUPERADMIN.map((p) => p.to), ...RUTAS_SIN_MENU]);
+    const conocidas = new Set([...PAGINAS_SUPERADMIN.map((r) => r.to), ...RUTAS_SIN_MENU]);
     const hrefs = [...rendered.container.querySelectorAll("a")].map((a) => a.getAttribute("href")!.split("?")[0]!);
     expect(hrefs.length).toBeGreaterThan(0);
     for (const h of hrefs) expect(conocidas.has(h), h).toBe(true);
     expect(texto()).not.toContain("Ver analítica");
-    expect(hrefs).toContain("/superadmin/consumo-ia");
+    expect(hrefs).toContain("/superadmin/costos-facturacion");
     expect(hrefs).toContain(PARTE_DIARIO);
   });
 
   it("rutaExiste solo acepta lo que esta en rutas.ts", () => {
-    expect(rutaExiste("/superadmin/consumo-ia")).toBe(true);
+    expect(rutaExiste("/superadmin/costos-facturacion")).toBe(true);
+    expect(rutaExiste("/superadmin/operacion?tab=salud")).toBe(true);
     expect(rutaExiste(PARTE_DIARIO)).toBe(true);
     expect(rutaExiste("/superadmin/analitica")).toBe(false);
-    expect(rutaExiste("/superadmin/copiloto")).toBe(true);
+    expect(rutaExiste("/superadmin/consumo-ia")).toBe(false);
+    expect(rutaExiste("/superadmin/copiloto")).toBe(false);
   });
 
   it("el filtro 7/30/todo recorta la serie a 7 dias o muestra los 14 que entrega el endpoint", () => {
@@ -394,7 +391,7 @@ describe("enlaces solo a rutas reales", () => {
 
 describe("Entrar (impersonacion con motivo)", () => {
   async function abrirEntrar(): Promise<void> {
-    click(rendered!.container.querySelector('button[aria-label="Entrar a Hotel Casa Azul"]')!);
+    click(rendered!.container.querySelector('button[aria-label="Entrar a Cocina Casa Azul"]')!);
     await esperar();
   }
 

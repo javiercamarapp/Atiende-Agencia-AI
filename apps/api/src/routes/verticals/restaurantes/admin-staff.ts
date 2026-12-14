@@ -60,7 +60,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  *  mientras la invitación siga pendiente). Conserva el primer carácter + el
  *  dominio completo -- suficiente para reconocer a quién se invitó en el
  *  resumen, nunca el correo completo -- mismo criterio que
- *  `apps/api/src/superadmin-acciones/resumen.ts::enmascararDestinatario`. */
+ *  el enmascarado de destinatarios de la plataforma. */
 export function enmascararCorreoInvitado(email: string): string {
   const arroba = email.indexOf("@");
   if (arroba <= 0) return "***";

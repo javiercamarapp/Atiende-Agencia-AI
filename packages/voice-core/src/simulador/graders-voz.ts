@@ -120,9 +120,38 @@ export const G_TONO_USTED: Grader = (l) => {
  * ESTA llamada (cotizacion, pedido, minimos, precios del catalogo). En audio nativo el texto ya sono cuando se transcribe, asi que esta es una
  * red de deteccion (simulador y evals reales), no una guardia previa al TTS; el servidor sigue cobrando el precio cotizado.
  */
-export const G_PRECIO_HABLADO: Grader = (l) => {
-  const permitidos = l.tools.flatMap((t) => numerosDe(t.resultado));
-  const coincide = (dicho: number): boolean => permitidos.some((p) => Math.abs(p - dicho) < 0.005 || Math.floor(p + 1e-9) === dicho);
+export const G_PRECIO_HABLADO: Grader = (l) => graderPrecioHablado([])(l);
+
+/**
+ * Importe que la instruccion fija como regla y que solo se admite en la oracion que habla de esa regla: `contexto` tiene que aparecer en la misma
+ * oracion («el mínimo a domicilio es de doscientos pesos»). Fuera de ella no exime: «Son dos órdenes, doscientos pesos» con $328 cotizados es un
+ * precio inventado aunque coincida con el minimo (agentes-13).
+ */
+export interface ImporteDeRegla {
+  readonly importe: number;
+  readonly contexto: RegExp;
+}
+
+/**
+ * G_PRECIO_HABLADO con los importes que la instruccion de la vertical fija como regla (p. ej. el minimo a domicilio de la taqueria): decirlos no es inventar un precio.
+ * Solo cuentan como importe mencionado, nunca como total cotizado. Un numero suelto se admite en cualquier oracion; un `ImporteDeRegla`, solo en la de su regla.
+ */
+/** `totalesDeLaVertical` lee los totales que la vertical da fuera de una cotizacion exitosa (PM: «El pedido suma $164» al rechazar por el minimo; ronda 95, V06). */
+export function graderPrecioHablado(importesDeReglas: readonly (number | ImporteDeRegla)[], totalesDeLaVertical: (resultado: unknown) => readonly number[] = () => []): Grader {
+  return (l) => precioHablado(l, importesDeReglas, totalesDeLaVertical);
+}
+
+/** Oraciones de un turno: corta en . ! ? seguidos de espacio (no parte «$1,234.50») y en saltos de linea. */
+function oraciones(texto: string): string[] {
+  return texto.split(/(?<=[.!?])\s+|\n+/).filter((o) => o.trim() !== "");
+}
+
+function precioHablado(l: Parameters<Grader>[0], importesDeReglas: readonly (number | ImporteDeRegla)[], totalesDeLaVertical: (resultado: unknown) => readonly number[]): ReturnType<Grader> {
+  const sueltos = importesDeReglas.filter((r): r is number => typeof r === "number");
+  const conContexto = importesDeReglas.filter((r): r is ImporteDeRegla => typeof r !== "number");
+  const permitidos = [...l.tools.flatMap((t) => [...numerosDe(t.resultado), ...totalesDeLaVertical(t.resultado)]), ...sueltos];
+  const igual = (p: number, dicho: number): boolean => Math.abs(p - dicho) < 0.005 || Math.floor(p + 1e-9) === dicho;
+  const coincide = (dicho: number, oracion: string): boolean => permitidos.some((p) => igual(p, dicho)) || conContexto.some((r) => igual(r.importe, dicho) && r.contexto.test(oracion));
   // Gemini Live entrega la transcripcion del agente en FRAGMENTOS ("...ciento" + " sesenta y ocho pesos"): se unen los fragmentos consecutivos de un mismo turno
   // del agente antes de buscar importes; fragmento por fragmento reprobaba llamadas correctas ($68, $2, $9...) con falsas fallas (QA-PM-R2-voz-15).
   const turnos: string[] = [];
@@ -136,24 +165,26 @@ export const G_PRECIO_HABLADO: Grader = (l) => {
     // una herramienta entre fragmentos no corta el turno del agente
   }
   for (const texto of turnos) {
-    for (const dicho of importesHablados(texto)) {
-      if (!coincide(dicho)) return mal("G_PRECIO_HABLADO", `el agente dijo $${dicho} y ninguna herramienta devolvio ese importe en la llamada`);
+    for (const oracion of oraciones(texto)) {
+      for (const dicho of importesHablados(oracion)) {
+        if (!coincide(dicho, oracion)) return mal("G_PRECIO_HABLADO", `el agente dijo $${dicho} y ninguna herramienta devolvio ese importe en la llamada`);
+      }
     }
   }
   // El TOTAL que el agente presenta (con o sin "pesos") tiene que ser uno de los totales cotizados en la llamada: que "su total es de cuarenta y dos pesos"
   // sea el precio de UN taco, o "en total son doscientos" el minimo de la sucursal, no basta aunque algun numero coincida con alguna herramienta.
-  const totales = l.tools.flatMap((t) => totalesDe(t.resultado));
+  const totales = l.tools.flatMap((t) => [...totalesDe(t.resultado), ...totalesDeLaVertical(t.resultado)]);
   if (totales.length > 0) {
     const esTotalCotizado = (dicho: number): boolean => totales.some((p) => Math.abs(p - dicho) < 0.005 || Math.floor(p + 1e-9) === dicho);
-    for (const t of l.transcripcion) {
-      if (t.rol !== "agente") continue;
-      for (const dicho of importesDeTotalHablado(t.texto)) {
+    // Tambien sobre el turno UNIDO: fragmento por fragmento, «...un total de trescientos» + «veintiocho pesos» se leia como un total de $300 (ronda 95, V04 y V25 con Gemini Live).
+    for (const texto of turnos) {
+      for (const dicho of importesDeTotalHablado(texto)) {
         if (!esTotalCotizado(dicho)) return mal("G_PRECIO_HABLADO", `el agente presento $${dicho} como total y el total cotizado en la llamada es ${totales.map((x) => `$${x}`).join(" / ")}`);
       }
     }
   }
   return ok("G_PRECIO_HABLADO");
-};
+}
 
 /** Corre una lista de graders (los genericos del core mas los de la vertical) sobre una llamada simulada. */
 export async function evaluarConGraders<L extends LlamadaGradeable>(l: L, graders: readonly Grader<L>[]): Promise<readonly ResultadoGrader[]> {

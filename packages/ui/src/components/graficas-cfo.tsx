@@ -130,8 +130,9 @@ export function Heatmap({ celdas, etiquetasFilas = DIAS_CORTOS, filas = 7, colum
   if (conDato.length === 0) return <SinDatos texto={sinDatos} />;
   const max = Math.max(...conDato.map((c) => c.valor), 0);
   const porClave = new Map(conDato.map((c) => [`${c.fila}:${c.columna}`, c.valor] as const));
-  const IZQ = 34;
-  const TOP = 16;
+  // El SVG nunca baja de 34rem (544 px) y su viewBox mide ~610: escala >= 0.89, asi 13 unidades = >= 11.5 px (R17).
+  const IZQ = 36;
+  const TOP = 18;
   const LADO = 22;
   const GAP = 2;
   const ancho = IZQ + columnas * (LADO + GAP);
@@ -143,14 +144,14 @@ export function Heatmap({ celdas, etiquetasFilas = DIAS_CORTOS, filas = 7, colum
       <svg viewBox={`0 0 ${ancho} ${alto}`} role="img" aria-label={etiqueta} className="block h-auto min-w-[34rem] w-full">
         {Array.from({ length: columnas }, (_, c) =>
           c % 3 === 0 ? (
-            <text key={`h${c}`} x={IZQ + c * (LADO + GAP) + LADO / 2} y={10} textAnchor="middle" fontSize={9} fill={TENUE}>
+            <text key={`h${c}`} x={IZQ + c * (LADO + GAP) + LADO / 2} y={12} textAnchor="middle" fontSize={13} fill={TENUE}>
               {c}
             </text>
           ) : null,
         )}
         {Array.from({ length: filas }, (_, f) => (
           <g key={`f${f}`}>
-            <text x={IZQ - 6} y={TOP + f * (LADO + GAP) + LADO / 2 + 3} textAnchor="end" fontSize={10} fill={TENUE}>
+            <text x={IZQ - 6} y={TOP + f * (LADO + GAP) + LADO / 2 + 4} textAnchor="end" fontSize={13} fill={TENUE}>
               {etiquetasFilas[f] ?? String(f + 1)}
             </text>
             {Array.from({ length: columnas }, (_, c) => {

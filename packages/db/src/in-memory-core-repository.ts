@@ -693,12 +693,7 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
   // core.ensure_demo_access_for_superadmin (ver la migración 0014) -- nunca un rol
   // inventado solo para esto.
   private static readonly ROL_DEMO_POR_VERTICAL: Record<string, string> = {
-    hoteles: "owner",
     restaurantes: "owner",
-    citas: "owner",
-    licitaciones: "owner",
-    despachos: "admin",
-    rentas: "admin_gestora",
   };
 
   async ensureDemoAccessForSuperadmin(callerId: string, vertical: string): Promise<{ readonly organizationId: string; readonly slug: string }> {

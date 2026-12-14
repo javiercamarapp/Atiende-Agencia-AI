@@ -73,26 +73,26 @@ describe("assertPlatformRole", () => {
 
 describe("buildTenantSessionClaims", () => {
   it("sin propertyId explícito, propaga el propertyIds completo de la membership", () => {
-    const claims = buildTenantSessionClaims(membership(), "hoteles");
+    const claims = buildTenantSessionClaims(membership(), "restaurantes");
     expect(claims).toEqual({
       userId: "user-1",
       organizationId: "org-1",
-      vertical: "hoteles",
+      vertical: "restaurantes",
       propertyIds: ["prop-1", "prop-2"],
     });
   });
 
   it("con propertyId explícito y acceso válido, acota los claims a ESA sola property", () => {
-    const claims = buildTenantSessionClaims(membership(), "hoteles", "prop-1");
+    const claims = buildTenantSessionClaims(membership(), "restaurantes", "prop-1");
     expect(claims.propertyIds).toEqual(["prop-1"]);
   });
 
   it("con propertyId explícito y SIN acceso, rechaza antes de construir los claims (fail-closed)", () => {
-    expect(() => buildTenantSessionClaims(membership(), "hoteles", "prop-ajena")).toThrow(PropertyAccessDeniedError);
+    expect(() => buildTenantSessionClaims(membership(), "restaurantes", "prop-ajena")).toThrow(PropertyAccessDeniedError);
   });
 
   it("un owner/admin (propertyIds:null) acotado a una property concreta de ruta SOLO ve esa property en los claims, nunca todas", () => {
-    const claims = buildTenantSessionClaims(membership({ propertyIds: null, platformRole: "owner" }), "hoteles", "prop-9");
+    const claims = buildTenantSessionClaims(membership({ propertyIds: null, platformRole: "owner" }), "restaurantes", "prop-9");
     expect(claims.propertyIds).toEqual(["prop-9"]);
   });
 });

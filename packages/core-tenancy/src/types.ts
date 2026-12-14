@@ -1,25 +1,16 @@
-// Modelo de tenancy de dos niveles (organización → property), generalizado del par
-// `hotel_staff`/`location`/`org_id` que ya existe y opera en producción en
-// `hoteles/packages/db/migrations/0001_extensions_and_auth.sql` y
-// `hoteles/apps/api/src/middleware.ts` (`requireHotelMembership`). No es un modelo
-// nuevo inventado desde cero: hoteles ya tenía exactamente esta jerarquía de dos
-// niveles, solo que con nombres propios de la vertical hotelera.
+// Modelo de tenancy de dos niveles (organización → property).
 
-/** Vertical soportada. "despachos" (SaaS contable/fiscal mexicano — CFDI, DIOT,
- * vencimientos SAT) se incorpora en su propia Fase 1 (ver packages/domain-despachos/)
- * sobre el mismo prerequisito bloqueante que ya se ejerció para hoteles/restaurantes:
- * primero el enum aquí, luego el check de `core.organization`/`core.property` en
- * packages/db/migrations/0001_core_schema.sql, luego recién el paquete de dominio. */
-export type Vertical = "hoteles" | "restaurantes" | "rentas" | "licitaciones" | "citas" | "despachos";
+/** Vertical soportada. Atiende opera solo restaurantes (decisión del 14-dic-2026).
+ * La base conserva el CHECK histórico de `core.organization.vertical` con las
+ * verticales retiradas; el código ya no crea ni sirve organizaciones de otra
+ * vertical. */
+export type Vertical = "restaurantes";
 
-export const VERTICALS: readonly Vertical[] = [
-  "hoteles",
-  "restaurantes",
-  "rentas",
-  "licitaciones",
-  "citas",
-  "despachos",
-] as const;
+export const VERTICALS: readonly Vertical[] = ["restaurantes"] as const;
+
+/** Verticales retiradas: pueden existir filas históricas con estos valores en la
+ * base, pero ninguna ruta las crea ni las sirve. */
+export const VERTICALES_RETIRADAS = ["hoteles", "rentas", "licitaciones", "citas", "despachos"] as const;
 
 export function isVertical(value: string): value is Vertical {
   return (VERTICALS as readonly string[]).includes(value);
@@ -34,24 +25,7 @@ export interface Organization {
   // Campos de plan/facturación deliberadamente AUSENTES — ver packages/billing.
 }
 
-/**
- * Unidad operativa dentro de una organización. Cada vertical le da su propio
- * significado de negocio a esta misma fila genérica:
- *   hoteles       -> propiedad/hotel      (hoy: tabla `location` en hoteles)
- *   restaurantes  -> restaurante/sucursal
- *   citas         -> negocio/sucursal de citas
- *   rentas        -> unidad rentable (listing)
- *   licitaciones  -> CASO ESPECIAL: una org de licitaciones normalmente opera como una
- *                    sola Property implícita (la empresa participante) — las tablas de
- *                    licitación/expediente cuelgan de organizationId directo. Property
- *                    sigue existiendo por consistencia de modelo, pero
- *                    domain-licitaciones puede tratarla como singleton por org.
- *   despachos     -> MISMO CASO ESPECIAL que licitaciones: un despacho contable/fiscal
- *                    no tiene "propiedades" físicas relevantes al dominio (a diferencia
- *                    de hoteles/restaurantes). Fase 1 crea UNA property implícita por
- *                    organización al alta y domain-despachos la trata como singleton
- *                    (mismo criterio ya documentado para licitaciones, no inventado).
- */
+/** Unidad operativa (sucursal) dentro de una organización. */
 export interface Property {
   readonly id: string;
   readonly organizationId: string;
@@ -61,10 +35,7 @@ export interface Property {
 }
 
 /** Techo común de rol que core-auth/middleware necesitan para autorizar SIN conocer el
- * detalle de cada vertical. El rol fino y con significado de negocio (los 8 roles de
- * HOTEL_ROLES hoy en hoteles/apps/api/src/domain/roles.ts, o su equivalente en cada
- * domain-<vertical>) sigue viviendo en el paquete de dominio correspondiente —
- * core-tenancy nunca conoce "frontdesk" ni "housekeeping". */
+ * detalle de la vertical. El rol fino vive en packages/domain-restaurantes. */
 export type PlatformRole = "owner" | "admin" | "member" | "viewer";
 
 export const PLATFORM_ROLES: readonly PlatformRole[] = ["owner", "admin", "member", "viewer"] as const;

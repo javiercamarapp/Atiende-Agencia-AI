@@ -10,13 +10,13 @@ describe('ENDPOINT_POLICIES — tabla explícita fail-open/fail-closed', () => {
   });
 
   it('las superficies no-autenticadas o con efecto físico/fiscal/monetario están CERRADAS', () => {
-    for (const category of ['auth:login', 'auth:password-reset', 'auth:token-issue', 'auth:accept-invite', 'mcp:locks', 'mcp:cfdi', 'billing:charge', 'admin', 'data-chat:query']) {
+    for (const category of ['auth:login', 'auth:password-reset', 'auth:token-issue', 'auth:accept-invite', 'billing:charge', 'admin', 'data-chat:query']) {
       expect(resolvePolicy(category).failMode, category).toBe('closed');
     }
   });
 
   it('las acciones de un tenant ya autenticado, con otra capa como defensa real, están ABIERTAS (acotadas)', () => {
-    for (const category of ['agent:gateway', 'mcp:pms', 'mcp:channel-manager', 'mcp:scheduling', 'mcp:pos', 'conversation:inbound-webhook']) {
+    for (const category of ['agent:gateway', 'conversation:inbound-webhook']) {
       expect(resolvePolicy(category).failMode, category).toBe('open');
     }
   });
@@ -28,6 +28,6 @@ describe('ENDPOINT_POLICIES — tabla explícita fail-open/fail-closed', () => {
 
   it('failClosed es la inversa exacta de failMode', () => {
     expect(resolvePolicy('auth:login').failClosed).toBe(true);
-    expect(resolvePolicy('mcp:pms').failClosed).toBe(false);
+    expect(resolvePolicy('agent:gateway').failClosed).toBe(false);
   });
 });

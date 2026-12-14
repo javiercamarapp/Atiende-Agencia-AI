@@ -13,14 +13,14 @@ const SECRET = "test-secret-do-not-use-in-prod";
 describe("access token", () => {
   it("firma y verifica un roundtrip real con jose (HS256)", async () => {
     const token = await signAccessToken(
-      { sub: "user-1", org_id: "org-1", vertical: "hoteles", property_ids: ["p1"], email: "a@b.com" },
+      { sub: "user-1", org_id: "org-1", vertical: "restaurantes", property_ids: ["p1"], email: "a@b.com" },
       SECRET,
       60,
     );
     const claims = await verifyAccessToken(token, SECRET);
     expect(claims.sub).toBe("user-1");
     expect(claims.org_id).toBe("org-1");
-    expect(claims.vertical).toBe("hoteles");
+    expect(claims.vertical).toBe("restaurantes");
     expect(claims.property_ids).toEqual(["p1"]);
     expect(claims.email).toBe("a@b.com");
     expect(claims.type).toBe("access");
@@ -28,7 +28,7 @@ describe("access token", () => {
 
   it("property_ids:null (acceso a toda la organización) sobrevive el roundtrip", async () => {
     const token = await signAccessToken(
-      { sub: "user-1", org_id: "org-1", vertical: "rentas", property_ids: null, email: "a@b.com" },
+      { sub: "user-1", org_id: "org-1", vertical: "restaurantes", property_ids: null, email: "a@b.com" },
       SECRET,
       60,
     );
@@ -38,7 +38,7 @@ describe("access token", () => {
 
   it("rechaza un token expirado con TokenExpiredError", async () => {
     const token = await signAccessToken(
-      { sub: "user-1", org_id: "org-1", vertical: "hoteles", property_ids: null, email: "a@b.com" },
+      { sub: "user-1", org_id: "org-1", vertical: "restaurantes", property_ids: null, email: "a@b.com" },
       SECRET,
       -1,
     );
@@ -47,7 +47,7 @@ describe("access token", () => {
 
   it("rechaza un token firmado con OTRO secreto con TokenInvalidError", async () => {
     const token = await signAccessToken(
-      { sub: "user-1", org_id: "org-1", vertical: "hoteles", property_ids: null, email: "a@b.com" },
+      { sub: "user-1", org_id: "org-1", vertical: "restaurantes", property_ids: null, email: "a@b.com" },
       SECRET,
       60,
     );
@@ -85,7 +85,7 @@ describe("refresh token", () => {
 
   it("rechaza un access token pasado a verifyRefreshToken (type mismatch)", async () => {
     const access = await signAccessToken(
-      { sub: "user-1", org_id: "org-1", vertical: "hoteles", property_ids: null, email: "a@b.com" },
+      { sub: "user-1", org_id: "org-1", vertical: "restaurantes", property_ids: null, email: "a@b.com" },
       SECRET,
       60,
     );

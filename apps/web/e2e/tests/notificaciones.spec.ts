@@ -1,5 +1,5 @@
-// Notificaciones de punta a punta contra la API simulada, en las 7 consolas (6 verticales + superadmin):
-// la campana YA NO va en el encabezado (orden del dueno): es la pildora "Notificaciones" del pie del menu lateral (escritorio) y de
+// Notificaciones de punta a punta contra la API simulada, en las dos consolas (restaurantes y superadmin):
+// la campana YA NO va en el encabezado (orden del dueno): es la campana de la barra de grupos (escritorio) y de
 // "Mas" > Cuenta (movil). Su aviso (punto rojo, o el contador de sin leer cuando la consola lo da, pintado por CSS: la fila no gana
 // texto) se enciende con avisos sin leer y se APAGA al leerlos, lleva a
 // la pagina (lista, filtros, marcar leida / todas, 'Resolver' a la pantalla origen) y una notificacion que llega
@@ -7,33 +7,34 @@
 import { expect, test } from "../helpers/fixtures.ts";
 import type { ObjetivoLogin } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
-import { abrirMasMovil, barraMovil, esMovil, sidebar } from "../helpers/navegacion.ts";
+import { abrirMasMovil, barraMovil, esMovil } from "../helpers/navegacion.ts";
 import type { Locator, Page } from "@playwright/test";
 
 const CONSOLAS: ReadonlyArray<{ objetivo: ObjetivoLogin; destino: RegExp }> = [
-  { objetivo: "superadmin", destino: /\/superadmin\/salud$/ },
+  // El enlace del aviso es la ruta vieja /superadmin/salud: la SPA la redirige a la pestana Salud de Operacion.
+  { objetivo: "superadmin", destino: /\/superadmin\/operacion\?tab=salud$/ },
   { objetivo: "restaurantes", destino: /\/restaurantes\/[^/]+\/pedidos$/ },
-  { objetivo: "hoteles", destino: /\/hoteles\/[^/]+\/tickets$/ },
-  { objetivo: "rentas", destino: /\/rentas\/[^/]+\/calendario$/ },
-  { objetivo: "despachos", destino: /\/despachos\/[^/]+\/cola-cobranza$/ },
-  { objetivo: "licitaciones", destino: /\/licitaciones\/[^/]+\/seguimiento$/ },
-  { objetivo: "citas", destino: /\/citas\/[^/]+\/agenda$/ },
 ];
 
-/** Abre la pagina de notificaciones desde donde vive ahora el acceso: pildora del pie (escritorio) u hoja "Mas" (movil). */
+/** Abre la pagina de notificaciones desde donde vive ahora el acceso: campana de la barra de grupos (escritorio) u hoja "Mas" (movil). */
 async function irANotificaciones(page: Page): Promise<void> {
   if (esMovil(page)) {
     const hoja = await abrirMasMovil(page);
     await hoja.getByRole("link", { name: "Notificaciones" }).click();
   } else {
-    await sidebar(page).getByRole("link", { name: "Notificaciones" }).click();
+    await campana(page).click();
   }
   await expect(page).toHaveURL(/\/notificaciones$/);
 }
 
-/** Aviso de sin leer de la pildora: el punto rojo o, si la consola da el numero, el contador (uno de los dos esta visible). */
-function avisoDePildora(pildora: Locator): Locator {
-  return pildora.locator('[data-testid="pildora-indicador"]:visible, [data-testid="pildora-contador"]:visible');
+/** Campana de la barra de grupos (escritorio; rediseño estilo Skipper): lleva a Notificaciones y su contador marca los sin leer. */
+function campana(page: Page): Locator {
+  return page.getByTestId("barra-grupos").getByTestId("barra-campana");
+}
+
+/** Aviso de sin leer de la campana: su contador visible (sin avisos no se pinta). */
+function avisoDeCampana(c: Locator): Locator {
+  return c.locator(".ds3-contador:visible");
 }
 
 for (const { objetivo, destino } of CONSOLAS) {
@@ -44,14 +45,12 @@ for (const { objetivo, destino } of CONSOLAS) {
       // El encabezado de escritorio no trae campana, chat ni fecha. Decision de Omar 7-nov-2026: la cabecera movil SI lleva la campana.
       await expect(page.getByTestId("barra-pagina").locator('[aria-label^="Notificaciones"]')).toHaveCount(0);
       if (esMovil(page)) await expect(page.getByTestId("mobile-header").locator('[aria-label^="Notificaciones"]:visible')).toHaveCount(1);
-      const pildora = sidebar(page).getByRole("link", { name: "Notificaciones" });
-      const punto = avisoDePildora(pildora);
+      const punto = avisoDeCampana(campana(page));
 
-      // Hay dos sin leer en la semilla: punto rojo o contador, sin numero en el texto de la fila (escritorio; en movil la pildora esta
-      // dentro de "Mas").
+      // Hay dos sin leer en la semilla: el contador de la campana lo dice (escritorio; en movil la pildora esta dentro de "Mas").
       if (!esMovil(page)) {
-        await expect(punto).toBeVisible();
-        expect(((await pildora.textContent()) ?? "").trim()).not.toMatch(/\d/);
+        await expect(punto).toHaveText("2");
+        await expect(campana(page)).toHaveAttribute("aria-label", /2/);
       }
       // Movil: el aviso se ve en la pestana "Mas" (donde vive la pildora) y el estado va en el aria-label.
       const puntoMas = barraMovil(page).getByRole("button", { name: /^Más/ }).locator('[data-testid="mas-indicador"]');
@@ -97,7 +96,7 @@ for (const { objetivo, destino } of CONSOLAS) {
       // "Todas" muestra tambien lo leido; un filtro de categoria sin resultados lo dice.
       await page.getByRole("button", { name: "Todas", exact: true }).click();
       await expect(tarjetas).toHaveCount(4);
-      // Dentro de <main>: el Sidebar de despachos tambien tiene una categoria "Fiscal".
+      // Dentro de <main>: el filtro de categoria vive en el contenido, no en el menu lateral.
       await page.locator("main").getByRole("button", { name: "Fiscal", exact: true }).click();
       await expect(page.getByText("Sin resultados.")).toBeVisible();
       vigilante.verificar();
@@ -124,7 +123,7 @@ for (const { objetivo, destino } of CONSOLAS) {
       await page.getByTestId("notificacion").filter({ hasText: "Hay algo nuevo por atender" }).getByRole("button", { name: "Marcar leído" }).click();
       await expect(page.getByRole("alert")).toContainText("El servidor no pudo atender la solicitud");
       await expect(page.getByTestId("notificacion")).toHaveCount(2);
-      await expect(avisoDePildora(sidebar(page).getByRole("link", { name: "Notificaciones" }))).toBeVisible();
+      await expect(avisoDeCampana(campana(page))).toBeVisible();
       vigilante.verificar();
     });
   });

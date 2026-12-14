@@ -1,14 +1,13 @@
 // Back office de plataforma — "Salud operativa": el superadmin hoy no tiene
 // forma de saber si los 17 crons de `vercel.json` corrieron, si una cola de
-// mensajería está atascada/con muertos, o si una fuente de licitaciones está
-// caída (ver comentario de cabecera de
+// mensajería está atascada/con muertos (ver comentario de cabecera de
 // `packages/db/migrations/0014_superadmin_salud_operativa.sql` para el hueco
 // real que esto cierra). Archivo NUEVO a propósito — mismo criterio que
 // `superadmin-integraciones.ts`/`superadmin-llm-usage.ts`/
 // `superadmin-facturacion.ts`: cada concern de plataforma en su propio
 // archivo, montado por separado en `app.ts`.
 //
-// Autorización real: las 3 funciones SQL que `deps.saludRepo` consume
+// Autorización real: las 2 funciones SQL que `deps.saludRepo` consume
 // (`core.list_cron_heartbeats_for_superadmin`/etc.) YA verifican
 // `auth.uid() = p_caller_id` + `core.is_platform_superadmin(p_caller_id)` por
 // dentro -- el middleware de aquí (`requireSuperadmin`, MISMO patrón que el
@@ -25,7 +24,7 @@ import { authMiddleware } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { Errors } from "../errors.ts";
 import { cadenciaMinutosPorRuta, rutasDeCronDeclaradas } from "../salud/cadencia.ts";
-import { calcularAlertas, juzgarLatido, type CronConEstado, type CronHeartbeatRow, type LicitacionesFuenteRunRow, type OutboxQueueHealthRow } from "../salud/motor.ts";
+import { calcularAlertas, juzgarLatido, type CronConEstado, type CronHeartbeatRow, type OutboxQueueHealthRow } from "../salud/motor.ts";
 import type { AppDeps } from "../deps.ts";
 
 /** Combina los latidos reales con los paths DECLARADOS en `vercel.json`
@@ -66,14 +65,6 @@ async function leerColas(deps: AppDeps, callerId: string): Promise<readonly Outb
   }
 }
 
-async function leerLicitacionesFuentes(deps: AppDeps, callerId: string): Promise<readonly LicitacionesFuenteRunRow[] | null> {
-  try {
-    return await deps.saludRepo.listLicitacionesFuenteRunsForSuperadmin(callerId);
-  } catch {
-    return null;
-  }
-}
-
 /** Gasto de LLM -- reutiliza `deps.llmUsageRepo` (ya expuesto en
  *  `superadmin-llm-usage.ts`), NUNCA se duplica esa lectura aquí. */
 async function leerGastoLlm(deps: AppDeps, callerId: string) {
@@ -104,31 +95,26 @@ export function superadminSaludRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
 
   app.get("/superadmin/salud", async (c) => {
     const callerId = c.get("userId");
-    const [crons, colas, licitacionesFuentes, llmPlatformBudget] = await Promise.all([
+    const [crons, colas, llmPlatformBudget] = await Promise.all([
       leerCronsConEstado(deps, callerId),
       leerColas(deps, callerId),
-      leerLicitacionesFuentes(deps, callerId),
       leerGastoLlm(deps, callerId),
     ]);
 
-    const alertas = calcularAlertas({ crons, colas, licitacionesFuentes, llmPlatformBudget });
+    const alertas = calcularAlertas({ crons, colas, llmPlatformBudget });
 
     return c.json({
       alertas,
       resumen: {
         crons: crons === null ? null : { total: crons.length, ok: crons.filter((x) => x.estado === "ok").length, vencido: crons.filter((x) => x.estado === "vencido").length, sinLatido: crons.filter((x) => x.estado === "sin_latido").length, error: crons.filter((x) => x.estado === "error").length },
         colas: colas === null ? null : { total: colas.length, muertos: colas.reduce((sum, c2) => sum + c2.deadCount, 0), pendientes: colas.reduce((sum, c2) => sum + c2.pendingCount, 0) },
-        licitacionesFuentes:
-          licitacionesFuentes === null
-            ? null
-            : { total: licitacionesFuentes.length, conAlerta: licitacionesFuentes.filter((f) => f.state !== "ok" && f.state !== "not_configured").length },
       },
     });
   });
 
-  // Las 3 rutas de detalle de abajo NO envuelven la lectura en try/catch --
+  // Las 2 rutas de detalle de abajo NO envuelven la lectura en try/catch --
   // a diferencia de `/superadmin/salud` (que degrada sección por sección
-  // porque junta 4 lecturas independientes en una sola respuesta), aquí un
+  // porque junta 3 lecturas independientes en una sola respuesta), aquí un
   // fallo real de lectura es simplemente un 500 (`app.onError` de app.ts),
   // igual que cualquier otra ruta de este backend.
   app.get("/superadmin/salud/crons", async (c) => {
@@ -140,11 +126,6 @@ export function superadminSaludRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.get("/superadmin/salud/colas", async (c) => {
     const colas = await deps.saludRepo.getOutboxHealthForSuperadmin(c.get("userId"));
     return c.json({ colas });
-  });
-
-  app.get("/superadmin/salud/licitaciones-fuentes", async (c) => {
-    const fuentes = await deps.saludRepo.listLicitacionesFuenteRunsForSuperadmin(c.get("userId"));
-    return c.json({ fuentes });
   });
 
   return app;

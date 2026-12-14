@@ -59,7 +59,7 @@ function buildApp(opts: {
 }
 
 async function tokenFor(userId: string): Promise<string> {
-  return signAccessToken({ sub: userId, org_id: "org-claim", vertical: "hoteles", property_ids: null, email: "a@b.com" }, SECRET, 60);
+  return signAccessToken({ sub: userId, org_id: "org-claim", vertical: "restaurantes", property_ids: null, email: "a@b.com" }, SECRET, 60);
 }
 
 describe("isAdminRoute", () => {

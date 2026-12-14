@@ -30,7 +30,7 @@
 // (repartidor-client.ts) y, si aplica, `clearSession` + `navigate("/restaurantes/
 // login", { replace: true })` — igual que el `useEffect` de "sin sesión" que ya tenía
 // esta página unas líneas abajo.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import {
   Button,
@@ -56,9 +56,6 @@ import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { AlertTriangle, MapPin, Map as MapIcon, Phone } from "lucide-react";
 import { clearSession, readPersistedSession } from "../../../lib/auth-client.ts";
-import { servidorProgresoGuia } from "../../../lib/guia-progreso.ts";
-import { GuiaDiferida } from "../../../components/GuiaDiferida.tsx";
-import { etiquetaRol } from "../../../lib/roles.ts";
 import type { LoginSession } from "../../../lib/auth-client.ts";
 import { fetchBranches } from "../dashboard-client.ts";
 import { fetchAssignedOrders, isSessionExpiredEventForRepartidor, nuevaLlaveIdempotencia, pedirTelefonoCliente, REPARTIDOR_NEXT_STATUS, updateAssignedOrderStatus } from "../lib/repartidor-client.ts";
@@ -70,6 +67,7 @@ import { HistorialDiaTab, MiPerfilTab } from "../components/RepartidorPestanas.t
 import { almacenDelNavegador, purgarColas } from "../lib/cola-entrega-offline.ts";
 import { identidadDeSesion } from "../lib/identidad-sesion.ts";
 import { PanelChofer } from "../components/chofer/PanelChofer.tsx";
+import { CompartirUbicacion } from "../components/chofer/CompartirUbicacion.tsx";
 import { SESSION_EXPIRED_EVENT } from "../../../lib/authed-fetch.ts";
 import type { SessionExpiredEventDetail } from "../../../lib/authed-fetch.ts";
 
@@ -172,6 +170,7 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBa
     <main id="contenido-principal" tabIndex={-1} className="min-h-screen bg-background focus:outline-none">
       <PageContainer padding="default" className="mx-auto max-w-2xl gap-4">
       <h1 className="m-0 font-display text-xl font-semibold text-foreground">{t("restaurantes.chofer.titulo")}</h1>
+      <CompartirUbicacion apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
 
       {/* R-15: tres pestanas. "Mis pedidos" es la vista de siempre; las otras dos cargan solo al abrirse (Radix monta su contenido al activarlas). */}
       <Tabs defaultValue="pedidos" className="flex flex-col gap-3">
@@ -352,7 +351,6 @@ export function RepartidorPedidosPage() {
   }
 
   // Panel nuevo del chofer (PLAN-PANEL-OPERADOR, paquete C1); cae a la vista anterior si el servidor aun no tiene sus rutas (501).
-  // ds3 «Guía»: el repartidor no tiene sidebar ni cabecera; su recorrido (una pantalla) se ofrece con la invitación del primer ingreso.
   return (
     <>
       <PanelChofer
@@ -362,30 +360,6 @@ export function RepartidorPedidosPage() {
         identidad={identidadDeSesion(session)}
         legado={<RepartidorPedidosView apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} />}
       />
-      <GuiaRepartidor apiBaseUrl={apiBaseUrl} token={session.token} email={session.email} orgSlug={orgSlug} />
     </>
-  );
-}
-
-/** ds3 «Guía» del repartidor (su panel no tiene sidebar): una sola pantalla; contenido y componente se cargan solo con la bandera ds3. */
-function GuiaRepartidor({ apiBaseUrl, token, email, orgSlug }: { apiBaseUrl: string; token: string; email: string; orgSlug: string }) {
-  const t = useT(restaurantesComun, restaurantesChofer);
-  const titulo = t("restaurantes.repartidor");
-  const pantalla = t("restaurantes.chofer.titulo");
-  // Mismo menu que menuRepartidor de guia-restaurantes.ts (no se importa: el contenido de la guia se descarga solo con ds3).
-  const sections = useMemo(() => [{ title: titulo, items: [{ to: `/restaurantes/${orgSlug}/repartidor`, label: pantalla }] }], [orgSlug, titulo, pantalla]);
-  const servidor = useMemo(() => servidorProgresoGuia(fetch, apiBaseUrl, token, "restaurantes.repartidor", orgSlug), [apiBaseUrl, token, orgSlug]);
-  return (
-    <GuiaDiferida
-      sections={sections}
-      base={`/restaurantes/${orgSlug}`}
-      pista="restaurantes.repartidor"
-      persona={email}
-      organizacion={orgSlug}
-      organizacionNombre={orgSlug}
-      rolEtiqueta={etiquetaRol("repartidor")}
-      cargar={() => import("../guia-restaurantes.ts").then((m) => ({ contenido: m.GUIA_REPARTIDOR }))}
-      servidor={servidor}
-    />
   );
 }

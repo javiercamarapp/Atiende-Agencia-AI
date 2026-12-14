@@ -15,7 +15,7 @@ import { SuperAdminOrganizacionesPage } from "../src/superadmin/pages/Organizaci
 import { SuperAdminGestionOrganizacionesPage } from "../src/superadmin/pages/GestionOrganizaciones.tsx";
 import { SuperAdminOrganizacionFichaPage } from "../src/superadmin/pages/OrganizacionFicha.tsx";
 import { GRUPOS_AGENTE, NOMBRE_VERTICAL, costoPorAgente, saludoMexico } from "../src/superadmin/lib/consola-client.ts";
-import { NOMBRE_ESTADO_ORG, NOMBRE_ESTADO_PASO } from "../src/superadmin/lib/organizaciones.ts";
+import { NOMBRE_ESTADO_ORG } from "../src/superadmin/lib/organizaciones.ts";
 import { NOMBRE_ROL_EQUIPO, nombreRolEquipo, rolesEquipoDe } from "../src/superadmin/lib/equipo.ts";
 import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -77,7 +77,7 @@ const ORGS = [{ id: "o1", vertical: "restaurantes", name: "Los Taquitos de PM", 
 const FILAS = [
   {
     id: "o1", nombre: "Los Taquitos de PM", slug: "taquitos", vertical: "restaurantes", estado: "active", creadaEn: "2026-09-01T00:00:00.000Z", staff: 3,
-    plan: campo({ id: "p1", nombre: "Restaurantes" }), operaciones30d: campo(120), costoIa30dUsd: campo(41.5), onboarding: campo({ hechos: 5, total: 6, noMedibles: 1 }),
+    plan: campo({ id: "p1", nombre: "Restaurantes" }), operaciones30d: campo(120), costoIa30dUsd: campo(41.5),
   },
 ];
 
@@ -94,10 +94,6 @@ const FICHA = {
   membresias: { porRol: [{ rol: "owner / staff", cantidad: 1 }], ultimosAccesos: campo([{ rol: "owner", ultimoAcceso: null }]) },
   errores: { outboxMuerto: campo(2), denegaciones30d: { valor: 0, razon: null, ultimas: [] }, crons: sinDato("Sin fuente por organización.") },
   facturacion: { plan: null, cobro: { estado: "pago_pendiente", periodoHasta: null, asientos: 3 }, contrato: { contractId: "c1", version: 2 } },
-  onboarding: [
-    { paso: "whatsapp", titulo: "WhatsApp configurado", estado: "hecho", razon: null, razonTexto: null },
-    { paso: "plan_asignado", titulo: "Plan asignado", estado: "pendiente", razon: null, razonTexto: null },
-  ],
 };
 const MARGEN = { disponible: true, mes: "2026-09", mensaje: null, margenes: { o1: campo({ mxn: 1498, pct: 93.7, ingresoMxn: 1598 }) } };
 const EQUIPO = {
@@ -201,9 +197,9 @@ const PANTALLAS: ReadonlyArray<{
         </Routes>
       </MemoryRouter>
     ),
-    es: ["Todas las organizaciones", "Top por costo de IA", "5/6 (1 sin medir)", "Gestión"],
-    en: ["All organizations", "Top by AI cost", "5/6 (1 not measured)", "Management", "Customers", "Profile"],
-    fuera: ["Todas las organizaciones", "sin medir", "Gestión"],
+    es: ["Todas las organizaciones", "Top por costo de IA", "Gestión"],
+    en: ["All organizations", "Top by AI cost", "Management", "Customers", "Profile"],
+    fuera: ["Todas las organizaciones", "Gestión"],
     datos: ["Los Taquitos de PM", "taquitos"],
   },
   {
@@ -224,9 +220,9 @@ const PANTALLAS: ReadonlyArray<{
       </MemoryRouter>
     ),
     es: ["Uso · últimos 30 días", "Pago pendiente", "Versión 2", "Miembros · 1", "Todas las sucursales", "Vencida"],
-    en: ["Usage · last 30 days", "Payment pending", "Version 2", "Members · 1", "All branches", "Expired", "Owner", "Done", "Pending", "No plan assigned"],
+    en: ["Usage · last 30 days", "Payment pending", "Version 2", "Members · 1", "All branches", "Expired", "Owner", "No plan assigned"],
     fuera: ["Uso · últimos 30 días", "Membresías", "Invitaciones pendientes", "Sin plan asignado", "Dueño"],
-    datos: ["Los Taquitos de PM", "WhatsApp configurado", "a***@taquitos.mx", "Centro", "No disponible aún: la migración de esta vertical no está aplicada."],
+    datos: ["Los Taquitos de PM", "a***@taquitos.mx", "Centro", "No disponible aún: la migración de esta vertical no está aplicada."],
   },
 ];
 
@@ -255,8 +251,7 @@ describe("etiquetas de lib/ (traducen al idioma activo)", () => {
     expect(NOMBRE_VERTICAL.rentas).toBe("Rentas vacacionales");
     expect(Object.keys(NOMBRE_VERTICAL)).toHaveLength(7);
     expect(NOMBRE_ESTADO_ORG.trial).toBe("Prueba");
-    expect(NOMBRE_ESTADO_PASO.no_se_pudo_medir).toBe("No se pudo medir");
-    expect(GRUPOS_AGENTE.map((g) => g.nombre)).toEqual(["Agente extractor", "Agente de conciliación", "Agente de WhatsApp y voz", "Copiloto"]);
+    expect(GRUPOS_AGENTE.map((g) => g.nombre)).toEqual(["Agente de WhatsApp y voz"]);
     expect(costoPorAgente([{ vertical: "x", role: "x:data_chat", historico: { llamadas: 1, costoUsd: 1, fallbacks: 0 }, ultimos30Dias: { llamadas: 1, costoUsd: 1, fallbacks: 0 } }])).toEqual([{ etiqueta: "Otros roles", valor: 1 }]);
     expect(rolesEquipoDe("rentas").map((r) => r.nombre)).toContain("Operador (solo calendario)");
     expect(NOMBRE_ROL_EQUIPO.owner).toBe("Dueño");
@@ -268,8 +263,7 @@ describe("etiquetas de lib/ (traducen al idioma activo)", () => {
     expect(saludoMexico(new Date("2026-10-02T15:00:00.000Z"))).toBe("Good morning");
     expect(NOMBRE_VERTICAL.rentas).toBe("Vacation rentals");
     expect(NOMBRE_ESTADO_ORG.trial).toBe("Trial");
-    expect(NOMBRE_ESTADO_PASO.no_se_pudo_medir).toBe("Couldn't measure");
-    expect(GRUPOS_AGENTE[1]?.nombre).toBe("Reconciliation agent");
+    expect(GRUPOS_AGENTE[0]?.nombre).toBe("WhatsApp and voice agent");
     expect(rolesEquipoDe("rentas").map((r) => r.nombre)).toContain("Operator (calendar only)");
     expect(NOMBRE_ROL_EQUIPO.owner).toBe("Owner");
     expect(nombreRolEquipo("despachos", "admin")).toBe("Firm owner (admin)");

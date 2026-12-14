@@ -45,7 +45,7 @@ describe("el turno no afirma un pedido que no existe", () => {
   it("PM sin pedido: la afirmacion falsa se quita y se pide el si", async () => {
     const t = await turnoConRespuesta("El pedido ya quedó confirmado.", { perfilPm: true });
     expect(t.reply).not.toMatch(/qued[oó] confirmado/);
-    expect(t.reply).toMatch(/^¿/); // queda la pregunta del paso pendiente que anexa el servidor, sin la mentira
+    expect(t.reply).toMatch(/^(?:(?:Buenos días|Buenas tardes|Buenas noches)\. )?¿/); // queda la pregunta del paso pendiente que anexa el servidor, sin la mentira (con el saludo del primer mensaje, ronda 95)
     expect(t.orderId).toBeNull();
   });
   it("PM con un pedido ya creado en la conversacion: puede decirlo", async () => {

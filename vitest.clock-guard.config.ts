@@ -12,12 +12,6 @@ import base from "./vitest.config.ts";
 export const SPECS_SENSIBLES_AL_RELOJ = [
   "packages/core-tenancy/tests/fecha-negocio.spec.ts",
   "packages/core-tenancy/tests/reloj-simulado-fronteras.spec.ts",
-  "packages/domain-hoteles/tests/postgres-repository-fecha-negocio-param.spec.ts",
-  "packages/domain-hoteles/tests/reservas-agente/escenarios-adversariales.spec.ts",
-  "packages/domain-licitaciones/tests/postgres-repository-fecha-negocio-param.spec.ts",
-  "packages/domain-rentas/tests/postgres-repository-fecha-negocio-param.spec.ts",
-  "packages/domain-citas/tests/whatsapp-llm-turn-handler-zona-horaria.spec.ts",
-  "packages/domain-citas/tests/reminders-ventana-cron.spec.ts",
   "packages/domain-restaurantes/tests/zona-horaria-branch-savepoint.spec.ts",
   // import-orig-11: regresiones del historial con reloj fijo (miercoles 12:00 America/Merida).
   "packages/domain-restaurantes/tests/regresiones-original/historial-completitud.spec.ts",
@@ -45,7 +39,6 @@ export const SPECS_SENSIBLES_AL_RELOJ = [
   "packages/domain-restaurantes/tests/cliente-llego-recoger.spec.ts",
   // Ronda 6 del loop de PM: pedido igual entre llamadas (ventana de 10 min con reloj fijo), saludo de las 19:00 vs 20:00 en zona explicita y turnos con falla del sistema.
   "packages/domain-restaurantes/tests/pm-r6-pedido-igual-entre-llamadas.spec.ts",
-  "packages/domain-citas/tests/pm-r6-saludo-franja.spec.ts",
   "apps/web/tests/saludo-misma-franja-r5.spec.ts",
   "apps/api/tests/pm-r6-voz-quote-reenvia-plazo.spec.ts",
   "packages/domain-restaurantes/tests/evals-agente-pm-k.spec.ts",
@@ -56,25 +49,6 @@ export const SPECS_SENSIBLES_AL_RELOJ = [
   "apps/api/tests/restaurantes-conversaciones.spec.ts",
   // Cotizacion a domicilio valida horario de la sucursal: reloj fijo (miercoles 12:00 Merida), no la hora UTC del CI.
   "packages/domain-restaurantes/tests/sucursal-mas-cercana-8km.spec.ts",
-  // Copiloto de plataforma: las fixtures estan fechadas alrededor de AHORA (2026-10-02); la tabla de herramientas fija `Date` en AHORA (contratos_por_vencer).
-  "apps/api/tests/superadmin-copiloto.spec.ts",
-  "apps/api/tests/rentas-pricing-servidor-hoy.spec.ts",
-  "apps/api/tests/rentas-cotizacion-servidor-hoy.spec.ts",
-  "apps/api/tests/hoteles-night-audit-servidor-hoy.spec.ts",
-  "apps/api/tests/hoteles-recepcion.spec.ts",
-  "apps/api/tests/hoteles-fechas-lista-espera-reloj.spec.ts",
-  // Barrido de recomendaciones de tarifa: reloj fijo (miercoles 12:00 Merida); el horizonte de 45 dias chocaba con las tarifas 2026-12-01..03 de la fixture desde el 2026-10-17.
-  "apps/api/tests/hoteles-revenue-recommendations-cron.spec.ts",
-  "apps/api/tests/hoteles-huespedes.spec.ts",
-  "apps/api/tests/despachos-bookkeeping-servidor-hoy.spec.ts",
-  "apps/api/tests/despachos-cierre-mensual-servidor-hoy.spec.ts",
-  "apps/api/tests/despachos-cobranza-servidor-hoy.spec.ts",
-  "apps/api/tests/despachos-vencimientos-servidor-hoy.spec.ts",
-  "apps/api/tests/despachos-zona-horaria-vencimientos.spec.ts",
-  "apps/api/tests/licitaciones-organization-timezone-servidor-hoy.spec.ts",
-  "apps/api/tests/licitaciones-rate-servidor-hoy.spec.ts",
-  "apps/api/tests/citas-availability-overrides-servidor-hoy.spec.ts",
-  "apps/worker/tests/despachos-cobranza-reminders-servidor-hoy.spec.ts",
   // R-23: banco e2e del ciclo de restaurantes (reloj simulado: martes 13:00 de Merida, lunes, cierre, programados).
   "apps/api/tests/e2e-ciclo/whatsapp-cliente-nuevo.spec.ts",
   "apps/api/tests/e2e-ciclo/whatsapp-casos.spec.ts",
@@ -108,6 +82,8 @@ export const SPECS_SENSIBLES_AL_RELOJ = [
   "packages/domain-restaurantes/tests/pm-r13-hora-sucursal.spec.ts",
   "packages/domain-restaurantes/tests/pm-r13-resumen-con-hora.spec.ts",
   "packages/domain-restaurantes/tests/pm-r15-resumen-canonico-completo.spec.ts",
+  // Cerebro v2: el dedupe de avisos con el reloj del proceso adelantado o atrasado respecto al de la base.
+  "packages/domain-restaurantes/tests/cerebro-v2-aviso-dedupe-reloj-de-la-base.spec.ts",
 ] as const;
 
 // `coverage` (y su umbral) se queda como en la config base: solo se evalua con `--coverage`, que este guard no usa.

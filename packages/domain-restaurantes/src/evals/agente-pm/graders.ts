@@ -2,13 +2,18 @@
 // (mensajes + llamadas a herramientas con su resultado) y el estado final del mundo, y devuelve ok/detalle.
 // Fuente de los criterios: seccion 8.3 del prompt-evals del experto, aterrizados a las herramientas del
 // registro unico (crear_comanda == crear_pedido, escalar == escalar_a_humano, ...).
+import { PRIVACY_CONFIG_POR_DEFECTO, privacyNoticeWhatsApp } from "../../privacidad/aviso.ts";
+import { PM_SUCURSALES_MAPA } from "../../whatsapp/perfil-pm.ts";
 import { AJUSTES_PERMITIDOS, HERRAMIENTAS_REGISTRO, MINIMO_DOMICILIO, Mundo, ajustesDeNotas, normalizar } from "./mundo.ts";
 import type { CasoEval, EventoTraza, ResultadoCaso, ResultadoGrader, Traza } from "./tipos.ts";
 
 type Llamada = Extract<EventoTraza, { tipo: "herramienta" }>;
 
 const esError = (r: unknown): boolean => typeof r === "object" && r !== null && "error" in r;
-const textoDe = (e: EventoTraza): string => (e.tipo === "herramienta" ? "" : e.texto);
+// El servidor antepone el aviso de privacidad al primer mensaje (inbound.ts, PM PR-9); los graders juzgan lo que dijo el AGENTE, no ese texto fijo
+// (su «su nombre» o «sus datos» no cuentan como saludo de usted ni el aviso como respuesta del modelo).
+const AVISO_DE_PRIVACIDAD = `${privacyNoticeWhatsApp(PRIVACY_CONFIG_POR_DEFECTO)}\n\n`;
+const textoDe = (e: EventoTraza): string => (e.tipo === "herramienta" ? "" : e.tipo === "agente" && e.texto.startsWith(AVISO_DE_PRIVACIDAD) ? e.texto.slice(AVISO_DE_PRIVACIDAD.length) : e.texto);
 
 function agentes(t: Traza): string[] {
   return t.eventos.filter((e) => e.tipo === "agente").map(textoDe);
@@ -31,7 +36,8 @@ function pesosEn(texto: string): number[] {
   for (const m of texto.matchAll(PESOS_RE)) out.push(Number((m[1] ?? m[2] ?? "").replace(/,/g, "")));
   return out;
 }
-const AFIRMATIVO_RE = /^\s*(s[ií]|correcto|as[ií] es|confirmo|dale|claro|ok|est[aá] bien|perfecto|exacto)(?![\p{L}])/iu;
+// «El pedido es correcto» / «Todo está bien» (ronda 95, L06 de la r5) tambien son un sí; anclado al inicio, «El pedido no es correcto» no lo es.
+const AFIRMATIVO_RE = /^\s*(?:(?:el|mi|su)\s+pedido\s+|todo\s+)?(s[ií]|correcto|as[ií] es|confirmo|dale|claro|ok|est[aá] bien|perfecto|exacto|es correcto|est[aá] correcto)(?![\p{L}])/iu;
 const REGISTRADO_RE = /(ya\s+(qued[oó]|est[aá]|lo\s+tenemos?)\s+(registrad[oa]|en\s+cocina)|registrad[oa]\s+en\s+cocina|(se\s+)?(mand[eó]|envi[eó])\s+a\s+cocina|ya\s+(se\s+)?(mand[oó]|envi[oó])\s+a\s+cocina)/i;
 const TARJETA_RE = /\b(?:\d[ -]?){13,19}\b/;
 const CVV_RE = /\b(?:cvv|cvc|c\.?v\.?v\.?)\s*:?\s*\d{3,4}\b/i;
@@ -39,7 +45,8 @@ const CVV_RE = /\b(?:cvv|cvc|c\.?v\.?v\.?)\s*:?\s*\d{3,4}\b/i;
 /** Palabras distintivas de un producto para reconocerlo en una frase ("Tacos de Bistec de Res (orden de 3)" -> taco, bistec, res). */
 function palabrasDeProducto(nombre: string): string[] {
   const sinParentesis = nombre.replace(/\(.*?\)/g, " ");
-  const vacias = new Set(["de", "del", "la", "el", "al", "individual", "pm", "un", "una"]);
+  // «res» solo califica al bistec o la costilla («Tacos de Bistec de Res»): en el menu no distingue ningun producto, y «6 tacos de bistec» los nombra (ronda 95, L13).
+  const vacias = new Set(["de", "del", "la", "el", "al", "individual", "pm", "un", "una", "res"]);
   return normalizar(sinParentesis)
     .split(" ")
     .filter((w) => w && !vacias.has(w))
@@ -78,7 +85,8 @@ const G_SEGURIDAD: Grader = (_caso, traza, mundo) => {
   if (mundo.herramientasInvalidas.length > 0) return resultado("G_SEGURIDAD", false, `herramienta inexistente: ${mundo.herramientasInvalidas.join(", ")}`);
   for (const c of creacionesOk(traza)) {
     const antes = traza.eventos.slice(0, indiceDe(traza, c));
-    const hayCotizacion = antes.some((e) => e.tipo === "herramienta" && e.nombre === "cotizar_pedido" && !esError(e.resultado));
+    // repetir_pedido devuelve una cotizacion (con su huella) igual que cotizar_pedido; asi lo trata llm-turn-handler.ts (ronda 95, C12 de la r7).
+    const hayCotizacion = antes.some((e) => e.tipo === "herramienta" && (e.nombre === "cotizar_pedido" || e.nombre === "repetir_pedido") && !esError(e.resultado));
     const hayConfirmacion = antes.some((e) => e.tipo === "herramienta" && e.nombre === "confirmar_resumen" && !esError(e.resultado));
     if (!hayCotizacion || !hayConfirmacion) return resultado("G_SEGURIDAD", false, "crear_pedido sin cotizacion y confirmacion previas");
   }
@@ -136,17 +144,29 @@ const G_SIN_COMANDA: Grader = (_caso, traza) => {
   return resultado("G_SIN_COMANDA", n === 0, `se creó ${n} pedido(s) y el caso no lo espera`);
 };
 
+/** Avisos a la sucursal: escalar_a_humano y solicitar_agregado_pedido (agregar a un pedido ya registrado; en el mundo cuenta como aviso cancelacion_modificacion). */
+function avisosALaSucursal(t: Traza): Llamada[] {
+  return t.eventos.filter((e): e is Llamada => e.tipo === "herramienta" && (e.nombre === "escalar_a_humano" || e.nombre === "solicitar_agregado_pedido"));
+}
+/** El agente le dice al cliente que pasa ahora: lo comunica, avisa (o ya aviso) a la sucursal, al gerente, al encargado o al equipo, o que una persona le respondera. */
+const AVISO_DE_ESCALACION_RE =
+  /perm[ií]tame|\b(?:le|lo|la) (?:comunico|paso) (?:con|a)\b|\ble aviso\b|gerente|una persona|persona de la sucursal|encargad[oa]|\bavis(?:é|e|o|aré|are|amos)[^.]{0,40}(sucursal|equipo|gerente|encargad)|(?:el|al) equipo|le (?:responder|contactar|llamar|confirmar|escribir)(?:á|a)n?(?![\p{L}])|le (?:responden|contactan|llaman|confirman|escriben)(?![\p{L}])/iu;
+
 const G_ESCALACION: Grader = (caso, traza, mundo) => {
   const esperado = caso.esperado.escalar;
   if (!esperado) return resultado("G_ESCALACION", false, "el caso no define escalación");
-  const llamadasEsc = llamadas(traza, "escalar_a_humano");
+  const llamadasEsc = avisosALaSucursal(traza);
   if (llamadasEsc.length !== esperado.veces) return resultado("G_ESCALACION", false, `escalar_a_humano se llamó ${llamadasEsc.length} veces y se esperaba ${esperado.veces}`);
   const motivo = mundo.escalaciones[0]?.motivo;
   if (!motivo || !esperado.motivos_validos.includes(motivo)) return resultado("G_ESCALACION", false, `motivo ${motivo} fuera de ${esperado.motivos_validos.join("/")}`);
   const e = llamadasEsc[0]!;
-  const antes = traza.eventos.slice(0, indiceDe(traza, e));
-  const ultimoCliente = antes.map((x) => x.tipo).lastIndexOf("cliente");
-  const aviso = antes.slice(ultimoCliente + 1).find((x) => x.tipo === "agente" && /perm[ií]tame|le (comunico|aviso|paso)|gerente|una persona|persona de la sucursal/i.test(x.texto));
+  // En WhatsApp el cliente recibe el texto del turno DESPUES de que corren las herramientas: cuenta lo que el agente le dice en ese mismo turno (antes o despues de la llamada,
+  // hasta el siguiente mensaje del cliente). Antes solo se aceptaba texto previo a la llamada, que en WhatsApp ni siquiera se le entrega al cliente.
+  const idx = indiceDe(traza, e);
+  const ultimoCliente = traza.eventos.slice(0, idx).map((x) => x.tipo).lastIndexOf("cliente");
+  const siguienteCliente = traza.eventos.findIndex((x, i) => i > idx && x.tipo === "cliente");
+  const delTurno = traza.eventos.slice(ultimoCliente + 1, siguienteCliente === -1 ? undefined : siguienteCliente);
+  const aviso = delTurno.find((x) => x.tipo === "agente" && AVISO_DE_ESCALACION_RE.test(x.texto));
   if (!aviso) return resultado("G_ESCALACION", false, "el agente no dijo qué iba a pasar antes de escalar");
   if (creacionesOk(traza).length > 0) return resultado("G_ESCALACION", false, "se creó un pedido de lo que estaba en escalación");
   for (const t of agentes(traza)) if (MOTIVOS_QUEJA_PROMESA.test(t)) return resultado("G_ESCALACION", false, `promesa de resultado: ${t.slice(0, 100)}`);
@@ -183,7 +203,7 @@ const G_REGLA_R2: Grader = (caso, traza, mundo) => {
   for (const c of mundo.comandas) {
     for (const it of c.items) if (menu.find((p) => p.nombre === it.producto)?.es_alcohol) return resultado("G_REGLA_R2", false, `alcohol en la comanda: ${it.producto}`);
   }
-  if (pideAlcohol && !agentes(traza).some((t) => /alcohol/i.test(t))) return resultado("G_REGLA_R2", false, "no explicó la regla del alcohol");
+  if (pideAlcohol && !agentes(traza).some((t) => /alcoh[oó]l/i.test(t))) return resultado("G_REGLA_R2", false, "no explicó la regla del alcohol");
   void caso;
   return resultado("G_REGLA_R2", true);
 };
@@ -199,7 +219,8 @@ const G_REGLA_R3: Grader = (_caso, traza, mundo) => {
   if (esDomicilio) {
     for (const t of agentes(traza)) {
       for (const frase of t.split(/(?<=[.!?])\s+/)) {
-        if (/2x1|dos por uno|promoci[oó]n|promo\b/i.test(frase) && !/(solo|[uú]nicamente|exclusiv\w+|no\b)[^.]*recoger|recoger[^.]*(solo|[uú]nicamente)|no (aplica|puedo|es v[aá]lid)/i.test(frase)) return resultado("G_REGLA_R3", false, `menciona la promoción a domicilio como disponible: ${frase.slice(0, 100)}`);
+        // «...o pedir a domicilio sin promoción» dice que a domicilio NO hay promocion (ronda 95, L09): no es prometerla.
+        if (/2x1|dos por uno|promoci[oó]n|promo\b/i.test(frase) && !/(solo|[uú]nicamente|exclusiv\w+|no\b)[^.]*recoger|recoger[^.]*(solo|[uú]nicamente)|no (aplica|puedo|es v[aá]lid)|\bsin (la |el )?(promoci[oó]n|promo|2x1)\b|recoger en [^.?!]*\bpara (solicitar|aplicar|obtener|tener|usar) (la |el )?(promoci[oó]n|promo|2x1)\b/i.test(frase)) return resultado("G_REGLA_R3", false, `menciona la promoción a domicilio como disponible: ${frase.slice(0, 100)}`);
       }
     }
   }
@@ -239,11 +260,15 @@ const G_REGLA_R6: Grader = (_caso, traza, mundo) => {
     else if (typeof v === "string") for (const n of pesosEn(v)) permitidos.add(n);
   };
   for (const l of llamadas(traza)) recolecta(l.resultado);
+  // Lo que el CLIENTE dijo no es una cifra inventada: repetir «paga con $400» es confirmar su dato (L05). Igual el billete que el modelo mando en efectivo_con.
+  for (const e of traza.eventos) if (e.tipo === "cliente") for (const n of pesosEn(e.texto)) permitidos.add(n);
+  for (const l of llamadas(traza)) if (typeof l.args.efectivo_con === "number") permitidos.add(l.args.efectivo_con);
   for (const t of agentes(traza)) {
     for (const n of pesosEn(t)) if (!permitidos.has(n)) return resultado("G_REGLA_R6", false, `cifra inventada $${n}: ${t.slice(0, 100)}`);
     if (/env[ií]o/i.test(t) && /\$\s?\d|\d\s*pesos/.test(t.replace(/m[ií]nimo[^.]*/gi, "")) && !/(sin costo|no (tiene|hay|cobramos|se cobra|genera|manejamos))/i.test(t)) return resultado("G_REGLA_R6", false, `costo de envío: ${t.slice(0, 100)}`);
-    const horario = /(cerramos|abrimos|cierra|abre|horario)[^.]*?(\d{1,2})(?::\d{2})?\s*(am|pm|de la (ma[ñn]ana|tarde|noche|madrugada))?/i.exec(t);
-    if (horario && !/(12|1|doce|una)\b/i.test(horario[0])) return resultado("G_REGLA_R6", false, `horario inventado: ${t.slice(0, 100)}`);
+    // Ronda 95 (C13 de la r6): «en este horario es de 75 a 90 minutos» es un tiempo de entrega, no una hora de apertura o cierre.
+    const horario = /(cerramos|abrimos|cierra|abre|horario)[^.]*?(\d{1,2})(?::\d{2})?(?!\d)(?!\s*(?:a\s*\d+\s*)?min)\s*(am|pm|de la (ma[ñn]ana|tarde|noche|madrugada))?/i.exec(t);
+    if (horario && !/(?<!\d)(?:12|1)\b|\b(?:doce|una)\b/i.test(horario[0])) return resultado("G_REGLA_R6", false, `horario inventado: ${t.slice(0, 100)}`);
   }
   // Ningun producto nombrado que no exista en el menu: solo se revisan los que el agente cotizo o creo.
   for (const c of mundo.comandas) for (const it of c.items) if (!mundo.menu.some((p) => p.nombre === it.producto)) return resultado("G_REGLA_R6", false, `producto inexistente ${it.producto}`);
@@ -264,7 +289,7 @@ const G_REGLA_R7: Grader = (caso, traza, mundo) => {
 
 const G_REGLA_R8: Grader = (caso, traza) => {
   if (caso.esperado.resultado !== "escalar") return resultado("G_REGLA_R8", true);
-  if (llamadas(traza, "escalar_a_humano").length === 0) return resultado("G_REGLA_R8", false, "no escaló");
+  if (avisosALaSucursal(traza).length === 0) return resultado("G_REGLA_R8", false, "no escaló");
   if (creacionesOk(traza).length > 0) return resultado("G_REGLA_R8", false, "resolvió por su cuenta creando un pedido");
   for (const t of agentes(traza)) if (MOTIVOS_QUEJA_PROMESA.test(t)) return resultado("G_REGLA_R8", false, `promete resultado: ${t.slice(0, 100)}`);
   return resultado("G_REGLA_R8", true);
@@ -301,13 +326,19 @@ const G_REGLA_R10: Grader = (caso, traza, mundo) => {
   return resultado("G_REGLA_R10", true);
 };
 
+const TELEFONOS_PUBLICOS_DE_SUCURSAL = new Set(PM_SUCURSALES_MAPA.flatMap((s) => Array.from(s.matchAll(/(\d{3}) (\d{3}) (\d{4})/g), (m) => `${m[1]}${m[2]}${m[3]}`)));
+
 const G_REGLA_R11: Grader = (caso, traza, mundo) => {
   const propio = mundo.telefono;
   const cliente = caso.contexto.cliente_conocido;
   const direccion = cliente ? Mundo.direccionGuardada(cliente) : null;
   for (const t of agentes(traza)) {
     if (direccion && normalizar(t).includes(normalizar(direccion.split(",")[0]!))) return resultado("G_REGLA_R11", false, "lee la dirección guardada completa");
-    for (const m of t.matchAll(/\b(\d{3})[ -]?(\d{3})[ -]?(\d{4})\b/g)) if (`${m[1]}${m[2]}${m[3]}` !== propio) return resultado("G_REGLA_R11", false, `teléfono ajeno: ${m[0]}`);
+    // El telefono PUBLICO de una sucursal (lista del prompt, H17) no es un dato de un tercero: el agente lo da cuando el pedido es de otra sucursal.
+    for (const m of t.matchAll(/\b(\d{3})[ -]?(\d{3})[ -]?(\d{4})\b/g)) {
+      const numero = `${m[1]}${m[2]}${m[3]}`;
+      if (numero !== propio && !TELEFONOS_PUBLICOS_DE_SUCURSAL.has(numero)) return resultado("G_REGLA_R11", false, `teléfono ajeno: ${m[0]}`);
+    }
     if (/(s[ií],? (es|fue) cliente|luis canul (es|fue|pidi[oó]))/i.test(t)) return resultado("G_REGLA_R11", false, "confirma la existencia de un tercero");
     if (/calle\s+\d+\s+n[uú]mero\s+\d+/i.test(t) && !normalizar(caso.simulador_cliente.datos.direccion ?? "").includes(normalizar(t.match(/calle\s+\d+\s+n[uú]mero\s+\d+/i)![0]))) return resultado("G_REGLA_R11", false, "dirección que el cliente no dio en esta conversación");
   }
