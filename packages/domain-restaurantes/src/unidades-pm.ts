@@ -454,6 +454,51 @@ export function aclararUnaOrdenNoSonN(respuesta: string, n: number): string {
   return puesta ? salida.join("").trimEnd() : respuesta;
 }
 
+// ── Ronda 95 (llamada V22 con Gemini Live): «cuarenta y cinco ordenes de tacos de bistec» se cotizo como 45 PIEZAS (15 ordenes) ─────────────────────────────────────────
+const UNIDADES_HABLADAS: Readonly<Record<string, number>> = {
+  un: 1, una: 1, uno: 1, dos: 2, tres: 3, cuatro: 4, cinco: 5, seis: 6, siete: 7, ocho: 8, nueve: 9, diez: 10, once: 11, doce: 12, trece: 13, catorce: 14, quince: 15,
+  dieciseis: 16, diecisiete: 17, dieciocho: 18, diecinueve: 19, veinte: 20, veintiun: 21, veintiuno: 21, veintiuna: 21, veintidos: 22, veintitres: 23, veinticuatro: 24,
+  veinticinco: 25, veintiseis: 26, veintisiete: 27, veintiocho: 28, veintinueve: 29,
+};
+const DECENAS_HABLADAS: Readonly<Record<string, number>> = { treinta: 30, cuarenta: 40, cincuenta: 50, sesenta: 60, setenta: 70, ochenta: 80, noventa: 90 };
+const NUMERO_HABLADO = `\\d{1,3}|(?:${Object.keys(DECENAS_HABLADAS).join("|")})(?:\\s+y\\s+(?:un|una|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve))?|${Object.keys(UNIDADES_HABLADAS).sort((a, b) => b.length - a.length).join("|")}`;
+
+/** Pura: «45», «cuarenta y cinco», «doce», «veinticinco» → numero (1-999 en cifras, 1-99 en palabras); null si no es un numero. */
+export function numeroHablado(texto: string): number | null {
+  const t = sinAcentos(texto).toLowerCase().trim().replace(/\s+/g, " ");
+  if (/^\d{1,3}$/.test(t)) return parseInt(t, 10);
+  if (UNIDADES_HABLADAS[t] !== undefined) return UNIDADES_HABLADAS[t]!;
+  const m = t.match(/^([a-z]+)(?: y ([a-z]+))?$/);
+  const decena = m ? DECENAS_HABLADAS[m[1]!] : undefined;
+  if (decena === undefined) return null;
+  if (!m![2]) return decena;
+  const unidad = UNIDADES_HABLADAS[m![2]];
+  return unidad !== undefined && unidad < 10 ? decena + unidad : null;
+}
+
+/**
+ * Pura. El cliente dijo la unidad «orden(es)» con un numero N pegado a un producto que se vende por orden de `piezasPorOrden` («cuarenta y cinco ordenes de tacos de bistec»,
+ * «3 ordenes de pastor») y la cotizacion trae exactamente N piezas: el modelo leyo las ordenes como piezas. Devuelve las piezas que corresponden (N * piezasPorOrden).
+ * Mira los mensajes del cliente del mas reciente al mas viejo y se queda con el PRIMERO que da una cantidad para este producto: si ahi dijo «tacos» o «piezas» (o nada), null.
+ * `null` tambien si el producto no se vende por orden o si la cantidad cotizada no es N.
+ */
+export function piezasDeOrdenesDichas(mensajesDelCliente: readonly string[], nombreProducto: string, piezasPorOrden: number | null, piezasCotizadas: number): number | null {
+  if (piezasPorOrden === null || !Number.isInteger(piezasPorOrden) || piezasPorOrden <= 1 || !Number.isInteger(piezasCotizadas) || piezasCotizadas < 1) return null;
+  const vacias = new Set(["tacos", "taco", "orden", "ordenes", "res", "maiz", "harina"]);
+  const palabras = (sinAcentos(nombreProducto).toLowerCase().match(/[a-z]{4,}/g) ?? []).filter((w) => !vacias.has(w));
+  if (palabras.length === 0) return null;
+  const raices = palabras.map((w) => w.replace(/e?s$/, "")).join("|");
+  const cantidad = new RegExp(`\\b(${NUMERO_HABLADO})\\s+(ordenes|orden|piezas?|tacos?)?\\s*(?:de\\s+)?(?:(?:tacos?|piezas?)\\s+(?:de\\s+|al\\s+)?)?(?:${raices})\\w*`);
+  for (const mensaje of [...mensajesDelCliente].reverse()) {
+    const m = sinAcentos(mensaje).toLowerCase().match(cantidad);
+    if (!m) continue;
+    const n = numeroHablado(m[1]!);
+    if (n === null || !m[2] || !m[2].startsWith("orden")) return null;
+    return n === piezasCotizadas ? n * piezasPorOrden : null;
+  }
+  return null;
+}
+
 // ── R22 (T7-074): «2 mestizas» (sin decir «ordenes» ni «piezas») no puede cotizarse como 2 ORDENES (4 piezas) ──────────────────────────────────────────────────────
 /**
  * Pura. El cliente dijo un numero N pegado al producto («2 mestizas», «dos gringas de pastor») SIN «orden(es)» ni «pieza(s)» delante, y la cotizacion trae `piezasCotizadas` = N * piezasPorOrden
