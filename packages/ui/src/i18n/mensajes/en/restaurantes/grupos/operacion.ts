@@ -5,6 +5,7 @@ import { restaurantesViajesEn } from "../viajes.ts";
 import { restaurantesAgregadosEn } from "../agregados.ts";
 import { restaurantesChoferEn } from "../chofer.ts";
 import { restaurantesAccesoChoferEn } from "../accesoChofer.ts";
+import { restaurantesEnVivoEn } from "../enVivo.ts";
 
 export const EN_RESTAURANTES_OPERACION = {
   restaurantesOperacion: restaurantesOperacionEn,
@@ -13,4 +14,5 @@ export const EN_RESTAURANTES_OPERACION = {
   restaurantesAgregados: restaurantesAgregadosEn,
   restaurantesChofer: restaurantesChoferEn,
   restaurantesAccesoChofer: restaurantesAccesoChoferEn,
+  restaurantesEnVivo: restaurantesEnVivoEn,
 } as const;

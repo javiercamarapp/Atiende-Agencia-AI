@@ -155,5 +155,11 @@ export const nav = {
   "nav.consumoCostos": "Consumo y costos",
   "nav.orgs": "Orgs",
   "nav.costosIa": "Costos de IA",
+  "nav.inicio": "Inicio",
+  "nav.enVivo": "En vivo",
+  "nav.menuYClientes": "Menú y clientes",
+  "nav.numeros": "Números",
+  "nav.ajustes": "Ajustes",
+  "nav.horarios": "Horarios",
   "nav.otrosPaneles": "Ver los otros paneles",
 } as const satisfies ModuloEs;

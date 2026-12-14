@@ -143,5 +143,11 @@ export const navEn: Traduccion<typeof nav> = {
   "nav.consumoCostos": "Usage and costs",
   "nav.orgs": "Orgs",
   "nav.costosIa": "AI costs",
+  "nav.inicio": "Home",
+  "nav.enVivo": "Live",
+  "nav.menuYClientes": "Menu and customers",
+  "nav.numeros": "Numbers",
+  "nav.ajustes": "Settings",
+  "nav.horarios": "Hours",
   "nav.otrosPaneles": "Switch console",
 };
