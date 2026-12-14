@@ -2,7 +2,7 @@
 // El cliente reactivo contesta lo que el agente pregunta con los datos de su guion; aqui se prueba sin red (proveedor falso y servidor local).
 import { createServer } from "node:http";
 import { describe, expect, it } from "vitest";
-import { conversacionOida, crearClienteReactivoVoz, FIN_CLIENTE, instruccionClienteReactivo, trazaLlamada } from "../src/voz/simulador/cliente-reactivo.ts";
+import { conversacionOida, crearClienteReactivoVoz, FIN_CLIENTE, guionesParaModeloReal, instruccionClienteReactivo, preguntaPendienteDelAgente, trazaLlamada } from "../src/voz/simulador/cliente-reactivo.ts";
 import { correrGuion } from "../src/voz/simulador/correr-guion.ts";
 import { GUIONES_ES_MX } from "../src/voz/simulador/guiones-es-mx.ts";
 import type { ClienteReactivo } from "@atiende/voice-core/simulador";
@@ -87,8 +87,60 @@ describe("cliente reactivo de la prueba ciega de voz", () => {
     }
   });
 
+  it("con [FIN] y una pregunta del agente sin contestar, se le recuerda una vez la pregunta al cliente (ronda 95, V01)", async () => {
+    const cuerpos: string[] = [];
+    const server = createServer((req, res) => {
+      const partes: Buffer[] = [];
+      req.on("data", (c: Buffer) => partes.push(c));
+      req.on("end", () => {
+        const cuerpo = Buffer.concat(partes).toString("utf8");
+        cuerpos.push(cuerpo);
+        const texto = /sigue esperando su respuesta/.test(cuerpo) ? "Sí, es correcto, es todo." : FIN_CLIENTE;
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ choices: [{ message: { content: texto } }], usage: { prompt_tokens: 1, completion_tokens: 1, cost: 0.001 } }));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const port = (server.address() as { port: number }).port;
+      const c = crearClienteReactivoVoz({ apiKey: "k", model: "openai/gpt-6-luna", baseUrl: `http://127.0.0.1:${port}/api/v1/chat/completions` });
+      const transcripcion = [{ rol: "cliente" as const, texto: "Sí, está bien. En efectivo" }, { rol: "agente" as const, texto: "El total es de trescientos veintiocho pesos. ¿Es correcto o desea agregar algo más?" }];
+      expect(await c.decir({ guionId: "V01", guionCliente: ["Quiero tacos"], transcripcion, planeado: null })).toBe("Sí, es correcto, es todo.");
+      expect(cuerpos).toHaveLength(2);
+      expect(cuerpos[1]).toContain("¿Es correcto o desea agregar algo más?");
+      cuerpos.length = 0;
+      expect(await c.decir({ guionId: "V01", guionCliente: ["Quiero tacos"], transcripcion: [...transcripcion, { rol: "agente" as const, texto: " Su pedido quedó registrado." }], planeado: null })).toBeNull();
+      expect(cuerpos).toHaveLength(1);
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise<void>((r) => server.close(() => r()));
+    }
+  });
+
+  it("con un modelo real no se exige el error que el cerebro guionado comete a proposito; lo demas de lo esperado sigue igual", () => {
+    const reales = guionesParaModeloReal(GUIONES_ES_MX);
+    expect(reales.some((g) => g.soloFalso)).toBe(false);
+    expect(reales.every((g) => g.esperado.herramientasRechazadas === undefined)).toBe(true);
+    const v20 = GUIONES_ES_MX.find((g) => g.id.startsWith("V20"))!;
+    const v20Real = reales.find((g) => g.id === v20.id)!;
+    expect(v20.esperado.herramientasRechazadas).toBeDefined();
+    const { herramientasRechazadas: _rechazadas, ...resto } = v20.esperado;
+    expect(v20Real.esperado).toEqual(resto);
+    expect(guionesParaModeloReal(GUIONES_ES_MX, ["V01"]).map((g) => g.id)).toEqual([V01.id]);
+  });
+
   it("la traza de una llamada fallida une la conversacion y lista las herramientas", () => {
     const t = trazaLlamada({ transcripcion: [{ rol: "cliente", texto: "Hola" }, { rol: "agente", texto: "Buenas " }, { rol: "agente", texto: "tardes" }], tools: [{ nombre: "buscar_producto", args: { query: "bistec" }, resultado: [] }] });
     expect(t).toEqual(["    Usted: Hola", "    Agente: Buenas tardes", '    [tool] buscar_producto {"query":"bistec"} -> []']);
+  });
+});
+
+describe("cliente reactivo: la pregunta pendiente del agente", () => {
+  it("une los pedazos del ultimo turno del agente y devuelve su ultima pregunta", () => {
+    expect(preguntaPendienteDelAgente([{ rol: "cliente", texto: "Sí, está bien." }, { rol: "agente", texto: "El total es de trescientos veintiocho pesos. " }, { rol: "herramienta", texto: "cotizar_pedido" }, { rol: "agente", texto: "¿Es correcto o desea agregar algo más?" }])).toBe("¿Es correcto o desea agregar algo más?");
+  });
+  it("sin pregunta al final, o si el ultimo en hablar fue el cliente, no hay pendiente", () => {
+    expect(preguntaPendienteDelAgente([{ rol: "agente", texto: "Su pedido quedó registrado. Gracias." }])).toBeNull();
+    expect(preguntaPendienteDelAgente([{ rol: "agente", texto: "¿Es correcto?" }, { rol: "cliente", texto: "Sí" }])).toBeNull();
   });
 });
