@@ -29,6 +29,7 @@ export const COPILOTO_RESTAURANTES_EN: CopilotoConfigIngles = {
   temas: {
     "Ventas": "Sales",
     "Operación": "Operations",
+    "Menú": "Menu",
     "Clientes": "Customers",
     "CFO": "CFO",
   },
@@ -48,6 +49,10 @@ export const COPILOTO_RESTAURANTES_EN: CopilotoConfigIngles = {
     "¿Qué porcentaje de mis clientes son frecuentes en los últimos 30 días?": "What share of my customers are frequent in the last 30 days?",
     "¿Cuánto me cuesta el agente por pedido este mes?": "How much does the agent cost me per order this month?",
     "¿Qué canal me trae más pedidos este mes?": "Which channel brings me the most orders this month?",
+    "¿Cuántos clientes nuevos tuve este mes?": "How many new customers did I have this month?",
+    "¿Qué día de la semana vendo más este mes?": "Which day of the week do I sell the most this month?",
+    "¿Qué platillos se venden menos este mes?": "Which dishes sell the least this month?",
+    "¿De qué colonias vienen más pedidos este mes?": "Which neighborhoods do most orders come from this month?",
   },
   etiquetasHerramienta: {
     ventas_por_dia: "Reading sales per day",
@@ -86,6 +91,8 @@ export const COPILOTO_RESTAURANTES: CopilotoConfigVertical = {
     ],
   },
   sugerencias: SUGERENCIAS_COPILOTO_RESTAURANTES,
+  // Temas alineados con los grupos del panel (equivalencias §3): Ventas, Operación, Menú, Clientes y CFO (5 = una fila en escritorio). Las
+  // preguntas `cfo_*` fuera de la tarjeta CFO tambien exigen `cfo.ver`: a quien no lo tiene se le quitan (ver COPILOTO_RESTAURANTES_SIN_CFO).
   categorias: [
     {
       titulo: "Ventas",
@@ -93,11 +100,15 @@ export const COPILOTO_RESTAURANTES: CopilotoConfigVertical = {
     },
     {
       titulo: "Operación",
-      preguntas: ["¿Cuántos pedidos tengo por canal este mes?", "¿A qué horas tengo más pedidos en los últimos 30 días?", "¿Cuáles son mis productos más vendidos este mes?"],
+      preguntas: ["¿Cuántos pedidos tengo por canal este mes?", "¿A qué horas tengo más pedidos en los últimos 30 días?", "¿Qué día de la semana vendo más este mes?"],
+    },
+    {
+      titulo: "Menú",
+      preguntas: ["¿Cuáles son mis productos más vendidos este mes?", "¿Qué platillos se venden menos este mes?", "¿Qué promociones tengo activas y cuántas veces se han usado?"],
     },
     {
       titulo: "Clientes",
-      preguntas: ["¿Cuántos clientes recurrentes tuve este mes?", "¿Qué promociones tengo activas y cuántas veces se han usado?"],
+      preguntas: ["¿Cuántos clientes recurrentes tuve este mes?", "¿Cuántos clientes nuevos tuve este mes?", "¿De qué colonias vienen más pedidos este mes?"],
     },
     {
       titulo: "CFO",
@@ -125,6 +136,10 @@ export const COPILOTO_RESTAURANTES: CopilotoConfigVertical = {
     "¿Cuánto vendió cada sucursal este mes?": { tool: "ventas_por_sucursal", args: { periodo: "este_mes" } },
     "¿Cuántos pedidos tengo por canal este mes?": { tool: "pedidos_por_canal", args: { periodo: "este_mes" } },
     "¿Qué promociones tengo activas y cuántas veces se han usado?": { tool: "promociones" },
+    "¿Cuántos clientes nuevos tuve este mes?": { tool: "clientes_recurrentes", args: { periodo: "este_mes" } },
+    "¿Qué día de la semana vendo más este mes?": { tool: "cfo_patrones", args: { periodo: "este_mes", vista: "dia_semana" } },
+    "¿Qué platillos se venden menos este mes?": { tool: "cfo_platillos", args: { periodo: "este_mes", vista: "menos_vendidos" } },
+    "¿De qué colonias vienen más pedidos este mes?": { tool: "cfo_patrones", args: { periodo: "este_mes", vista: "colonias" } },
   },
   etiquetasHerramienta: {
     ventas_por_dia: "Leyendo las ventas por día",
@@ -191,7 +206,11 @@ export const COPILOTO_RESTAURANTES_SIN_CFO: CopilotoConfigVertical = {
     textos: { ...COPILOTO_RESTAURANTES_EN.textos, nota: "Answers only with figures already calculated on the server and tells you where they come from; if there's no data, it says so. It never makes up numbers." },
   },
   sugerencias: SUGERENCIAS_COPILOTO_RESTAURANTES_SIN_CFO,
-  categorias: COPILOTO_RESTAURANTES.categorias.filter((c) => c.titulo !== "CFO"),
+  // Sin la tarjeta CFO y sin las preguntas `cfo_*` de los demas temas; un tema que se queda sin preguntas no se pinta.
+  categorias: COPILOTO_RESTAURANTES.categorias
+    .filter((c) => c.titulo !== "CFO")
+    .map((c) => ({ ...c, preguntas: c.preguntas.filter((q) => !COPILOTO_RESTAURANTES.directas[q]?.tool.startsWith("cfo_")) }))
+    .filter((c) => c.preguntas.length > 0),
   directas: {
     ...Object.fromEntries(Object.entries(COPILOTO_RESTAURANTES.directas).filter(([, d]) => !d.tool.startsWith("cfo_"))),
     "¿Qué canal me trae más pedidos este mes?": { tool: "pedidos_por_canal", args: { periodo: "este_mes" } },
