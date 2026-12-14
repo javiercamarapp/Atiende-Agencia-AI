@@ -147,7 +147,7 @@ function avisosALaSucursal(t: Traza): Llamada[] {
 }
 /** El agente le dice al cliente que pasa ahora: lo comunica, avisa (o ya aviso) a la sucursal, al gerente, al encargado o al equipo, o que una persona le respondera. */
 const AVISO_DE_ESCALACION_RE =
-  /perm[ií]tame|le (comunico|aviso|paso)|gerente|una persona|persona de la sucursal|encargad[oa]|\bavis(?:é|e|o|aré|are|amos)[^.]{0,40}(sucursal|equipo|gerente|encargad)|(?:el|al) equipo|le (?:responder|contactar|llamar|confirmar|escribir)(?:á|a)n?(?![\p{L}])/iu;
+  /perm[ií]tame|\b(?:le|lo|la) (?:comunico|paso) (?:con|a)\b|\ble aviso\b|gerente|una persona|persona de la sucursal|encargad[oa]|\bavis(?:é|e|o|aré|are|amos)[^.]{0,40}(sucursal|equipo|gerente|encargad)|(?:el|al) equipo|le (?:responder|contactar|llamar|confirmar|escribir)(?:á|a)n?(?![\p{L}])|le (?:responden|contactan|llaman|confirman|escriben)(?![\p{L}])/iu;
 
 const G_ESCALACION: Grader = (caso, traza, mundo) => {
   const esperado = caso.esperado.escalar;
