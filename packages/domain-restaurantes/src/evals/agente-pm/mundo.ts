@@ -127,7 +127,7 @@ export class Mundo {
   }
   private cotizacion: CotizacionVigente | null = null;
   /**
-   * Maquina de cierre (R11, docs/CIERRE-MAQUINA-ESTADOS.md; en produccion la bandera RESTAURANTES_CIERRE_MAQUINA_ESTADOS, apagada por omision).
+   * Maquina de cierre (R11, src/agent-tools/cierre-maquina.ts; en produccion la bandera RESTAURANTES_CIERRE_MAQUINA_ESTADOS, apagada por omision).
    * Encendida: cotizar devuelve `resumen_canonico`, confirmar_resumen decide con `decidirConfirmacion` y crear_pedido exige el pago confirmado (en vez de la guarda de #566).
    * Espejo parcial: el resumen no lleva hora, direccion ni salsas basicas (el mundo no las modela).
    */

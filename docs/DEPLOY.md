@@ -24,7 +24,8 @@ de `apps/api` como una función). El worker de voz (`apps/voice-worker`) es un p
 5. **Vercel**: `npx vercel link`; carga las mismas variables en Project → Settings → Environment Variables (Vercel nunca lee tu `.env`)
    y agrega **`CRON_SECRET` con el mismo valor que `INTERNAL_SECRET`**.
 6. **Build**: lo define `vercel.json` (`npm run build --workspace apps/web && node scripts/build-vercel-function.mjs`, salida
-   `apps/web/dist`, función `api/index.js` con `maxDuration` 30). Las rutas `/health`, `/auth/*`, `/v1/*`, `/internal/*` y
+   `apps/web/dist`, función `api/index.js` con `maxDuration` 60: el camino síncrono del webhook de WhatsApp se sigue dimensionando a
+   ~30 s por POST, mensajes por lote x latencia del LLM, y solo el turno asíncrono del cerebro v2 usa los 60). Las rutas `/health`, `/auth/*`, `/v1/*`, `/internal/*` y
    `/superadmin/*` se reescriben a la función; el resto es la SPA.
 
 ## Crons

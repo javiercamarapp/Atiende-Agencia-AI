@@ -1,6 +1,6 @@
 // R-36 — prueba de carga de hora pico del webhook de Meta, por HTTP real (app.request)
 // sobre repositorios en memoria. Corre en el gate normal con una carga chica (rapida y sin flakiness); para la corrida
-// grande de capacidad (docs/CAPACIDAD-Y-COSTO.md):
+// grande de capacidad (presupuesto por POST en docs/DEPLOY.md, «Build»):
 //     CARGA_CLIENTES=500 CARGA_MENSAJES_META=200 npx vitest run apps/api/tests/carga-hora-pico.spec.ts --maxWorkers=2
 // Mide la capa de aplicacion (Hono + reglas + limites de tasa), NO Postgres, red, Vercel ni Meta. Cero envios reales.
 import { createHmac, randomUUID } from "node:crypto";
@@ -74,7 +74,7 @@ describe(`hora pico: ${CLIENTES} clientes simultaneos, lote Meta de ${MENSAJES_M
     const { muestra } = await medido(() => app.request("/v1/restaurantes/whatsapp/webhook", loteMeta(N)));
     expect(muestra.status).toBe(200);
     // Serie: no puede bajar de N x latencia. Si algun dia se paraleliza, este assert falla a proposito y obliga a
-    // actualizar docs/CAPACIDAD-Y-COSTO.md (limite de ~30 s por POST => mensajes por lote x latencia del LLM).
+    // actualizar docs/DEPLOY.md, «Build» (limite de ~30 s por POST => mensajes por lote x latencia del LLM).
     expect(muestra.ms).toBeGreaterThanOrEqual(N * LATENCIA_MS * 0.9);
   });
 });

@@ -50,7 +50,7 @@ export interface OpcionesReal {
   /** Casos en paralelo dentro del mismo proceso (PM_EVALS_CONCURRENCIA, 1 a 8; por omision 1). La red es el cuello de botella, no la maquina. */
   readonly concurrencia?: number;
   /** PM_EVALS_CIERRE_MAQUINA=1: mide con la maquina de cierre del servidor ENCENDIDA (bandera RESTAURANTES_CIERRE_MAQUINA_ESTADOS de produccion,
-   *  apagada por omision; docs/CIERRE-MAQUINA-ESTADOS.md). Sin ella el mundo aplica las guardas de la bandera apagada. */
+   *  apagada por omision; src/agent-tools/cierre-maquina.ts). Sin ella el mundo aplica las guardas de la bandera apagada. */
   readonly cierreMaquina?: boolean;
 }
 
