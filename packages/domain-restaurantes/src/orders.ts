@@ -86,7 +86,10 @@ export function assertDobleSalsaAplica(products: readonly ProductoEncontrado[], 
 /** Búsqueda real de productos disponibles en una sucursal — port literal de
  * buscarProductosCore, incluyendo el fix real del 4-sep-2026 (match contra name,
  * description, categoría Y search_keywords, no solo name). */
-export async function searchProducts(repo: RestaurantesRepository, args: { readonly propertyId: string; readonly query: string; readonly cerebroV2?: boolean }): Promise<ProductoEncontrado[]> {
+export async function searchProducts(
+  repo: RestaurantesRepository,
+  args: { readonly propertyId: string; readonly query: string; readonly cerebroV2?: boolean; readonly ultimoMensajeDelCliente?: string },
+): Promise<ProductoEncontrado[]> {
   let tokens = tokenizeForProductSearch(args.query);
   const catalog = await repo.listAvailableProductsForBranch(args.propertyId);
   // Cerebro v2: la busqueda medida del suelto (cero cero / sin alcohol, platillo vs pieza, relevancia, varias partes) ordena el MISMO catalogo de la sucursal; los
@@ -165,7 +168,18 @@ export async function searchProducts(repo: RestaurantesRepository, args: { reado
   let ordenados = ordenarPorRelevancia(tokens, encontrados, args.query);
   // En la duda "media orden o medio kilo" la presentacion de 500 g va primero (es la unica por peso que se ofrece) para que el tope de 8 no la deje fuera.
   if (mediaOrdenODeMedioKilo) ordenados = [...ordenados.filter((p) => pesoDeProductoEnGramos(p.name) !== null), ...ordenados.filter((p) => pesoDeProductoEnGramos(p.name) === null)];
+  if (ordenados.length > 8 && args.ultimoMensajeDelCliente) ordenados = primeroLoQueNombroElCliente(ordenados, tokens, args.ultimoMensajeDelCliente, (ts, p) => matchesProductSearch(ts, { name: p.name, description: p.description, categoryName: p.categoryName, searchKeywords: p.searchKeywords }, true));
   return ordenados.slice(0, 8).map((p) => (ambiguo ? { ...toProductoEncontrado(p), ambiguo: true } : toProductoEncontrado(p)));
+}
+
+/** Ronda 95 (L36, L37 y L39 de las corridas reales): el cliente pidio «un platillo de bistec», el modelo busco solo «bistec» y, con mas de 8 coincidencias, el tope dejo fuera
+ * el platillo: el agente ofrecio tacos, gringa o mestiza. Cuando la busqueda se corta, van primero los productos que TAMBIEN casan con otra palabra del ultimo mensaje del
+ * cliente (consulta + esa palabra, en estricto); el resto sigue en su orden. No agrega nada que la consulta no encontrara. */
+export function primeroLoQueNombroElCliente<T>(ordenados: readonly T[], tokens: readonly string[], mensaje: string, casa: (tokens: readonly string[], p: T) => boolean): T[] {
+  const extras = [...new Set(tokenizeForProductSearch(mensaje))].filter((w) => !tokens.includes(w) && !w.startsWith("peso:") && w.length > 2);
+  const primero: T[] = [];
+  for (const w of extras) for (const p of ordenados) if (!primero.includes(p) && casa([...tokens, w], p)) primero.push(p);
+  return primero.length === 0 ? [...ordenados] : [...primero, ...ordenados.filter((p) => !primero.includes(p))];
 }
 
 /**

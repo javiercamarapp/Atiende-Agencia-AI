@@ -2584,7 +2584,8 @@ async function dispatchTool(
       const branch = await buscarSucursalParaClientes(repo, organizationId, { slug: branchSlug });
       if (!branch) throw new OrderValidationError(`Sucursal '${branchSlug}' no encontrada`);
       const buscarUna = async (consulta: string) => {
-      const productos = await searchProducts(repo, { propertyId: branch.propertyId, query: consulta, ...(ctx.cerebroV2 ? { cerebroV2: true } : {}) });
+      const ultimoDelCliente = [...(ctx.conversacionReciente ?? [])].reverse().find((m) => m.role === "user")?.content;
+      const productos = await searchProducts(repo, { propertyId: branch.propertyId, query: consulta, ...(ctx.cerebroV2 ? { cerebroV2: true } : {}), ...(ultimoDelCliente ? { ultimoMensajeDelCliente: ultimoDelCliente } : {}) });
       // QA-PM-R5-voz-01 / reglas-05: el modelo buscaba "arrachera kilo", veia solo "Arrachera — 1 kg" y cotizaba el kilo cuando el cliente pidio tres cuartos ($350 de mas), o decia que
       // "no existe" 1.25 kg. Cada renglon por peso lleva las presentaciones REALES del mismo platillo y la regla para fracciones que no existen.
       const hayPeso = productos.some((p) => pesoDeProductoEnGramos(p.name) !== null);
