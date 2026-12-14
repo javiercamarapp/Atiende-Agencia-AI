@@ -122,11 +122,6 @@ const KNOWN_INTERNAL_NUMBER_DUPLICATES: ReadonlySet<string> = new Set([
   "packages/db/migrations:0013",
   "packages/db/migrations:0014",
   "packages/db/migrations:0015",
-  "packages/domain-citas/migrations:007",
-  "packages/domain-citas/migrations:015",
-  "packages/domain-hoteles/migrations:008",
-  "packages/domain-hoteles/migrations:017",
-  "packages/domain-hoteles/migrations:018",
   "packages/domain-restaurantes/migrations:007",
 ]);
 
@@ -139,12 +134,18 @@ const KNOWN_INTERNAL_NUMBER_DUPLICATES: ReadonlySet<string> = new Set([
 // exige que sigan siendo byte-idénticos. Cualquier otro espejo sin fuente por nombre
 // base es un HUÉRFANO y hace fallar el guard (Ola 4, G1).
 export const RENAMED_MIRRORS: Readonly<Record<string, string>> = {
-  "20240101000037_002_despachos_migracion_catalogo_schema.sql": "packages/domain-despachos/migrations/002_migracion_catalogo_schema.sql",
-  "20240101000048_003_despachos_cierre_mensual_schema.sql": "packages/domain-despachos/migrations/003_cierre_mensual_schema.sql",
   "20240101000246_035_restaurantes_voz_kpi_alertas_costo.sql": "packages/domain-restaurantes/migrations/035_voz_kpi_alertas_costo.sql",
   "20240101000253_037_restaurantes_demo_organization.sql": "packages/domain-restaurantes/migrations/037_demo_organization.sql",
   "20240101000255_036_restaurantes_kpis_veraces.sql": "packages/domain-restaurantes/migrations/036_kpis_veraces.sql",
 };
+
+// Espejos de paquetes RETIRADOS (citas, hoteles, rentas, despachos, licitaciones, core-conversation y el
+// servidor MCP de CFDI): su fuente se borró del árbol, pero el SQL ya está aplicado en producción y la
+// historia de `supabase/migrations/` no se reescribe. La lista es cerrada: un espejo nuevo sin fuente sigue
+// siendo huérfano, y una prueba exige que cada entrada exista en el espejo y no tenga fuente viva.
+export const RETIRED_MIRRORS: ReadonlySet<string> = new Set(
+  JSON.parse(readFileSync(new URL("./espejos-retirados.json", import.meta.url), "utf8")) as string[],
+);
 
 function listSqlFiles(dir: string): string[] {
   return readdirSync(dir).filter((f) => f.endsWith(".sql"));
@@ -281,9 +282,10 @@ export function findNewInternalNumberDuplicates(duplicates: InternalNumberDuplic
 export function findOrphanMirrors(
   migrationsDir: string,
   packageSearchRoots: string[],
-  options: { readonly repoRoot: string; readonly renamed?: Readonly<Record<string, string>> },
+  options: { readonly repoRoot: string; readonly renamed?: Readonly<Record<string, string>>; readonly retired?: ReadonlySet<string> },
 ): OrphanMirrorResult {
   const renamed = options.renamed ?? RENAMED_MIRRORS;
+  const retired = options.retired ?? RETIRED_MIRRORS;
   const basenames = new Set<string>();
   for (const dir of findMigrationsDirs(packageSearchRoots)) {
     if (path.resolve(dir) === path.resolve(migrationsDir)) continue;
@@ -295,6 +297,7 @@ export function findOrphanMirrors(
     const m = f.match(MIRROR_BASENAME_RE);
     if (!m) continue;
     if (basenames.has(m[1] as string)) continue;
+    if (retired.has(f)) continue;
     const declared = renamed[f];
     if (!declared) {
       orphans.push(f);

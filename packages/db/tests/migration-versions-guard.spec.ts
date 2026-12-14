@@ -1,4 +1,4 @@
-import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +11,7 @@ import {
   findOrphanMirrors,
   formatGuardReport,
   RENAMED_MIRRORS,
+  RETIRED_MIRRORS,
   hasProblems,
   runMigrationVersionGuard,
 } from "../../../scripts/verify-migration-versions/check-migration-versions.ts";
@@ -286,6 +287,7 @@ describe("findOrphanMirrors", () => {
 
     const result = findOrphanMirrors(migrationsDir, [path.join(repoRoot, "packages")], {
       repoRoot,
+      retired: new Set(),
       renamed: { "20240101000048_003_despachos_cierre_mensual_schema.sql": "packages/domain-despachos/migrations/003_cierre_mensual_schema.sql" },
     });
 
@@ -302,6 +304,7 @@ describe("findOrphanMirrors", () => {
 
     const result = findOrphanMirrors(migrationsDir, [path.join(repoRoot, "packages")], {
       repoRoot,
+      retired: new Set(),
       renamed: { "20240101000037_002_despachos_migracion_catalogo_schema.sql": "packages/domain-despachos/migrations/002_migracion_catalogo_schema.sql" },
     });
 
@@ -318,10 +321,26 @@ describe("findOrphanMirrors", () => {
 
     const result = findOrphanMirrors(migrationsDir, [path.join(repoRoot, "packages")], {
       repoRoot,
+      retired: new Set(),
       renamed: { "20240101000253_037_restaurantes_demo_organization.sql": "packages/domain-restaurantes/migrations/037_demo_organization.sql" },
     });
 
     expect(result.orphans).toEqual(["20240101000253_037_restaurantes_demo_organization.sql"]);
+  });
+
+  it("un espejo de un paquete retirado (declarado en la lista cerrada) no es huérfano; uno no declarado sí", () => {
+    const migrationsDir = makeTempDir("retired-");
+    const packagesRoot = makeTempDir("packages-retired-");
+    writeSql(migrationsDir, "20240101000289_031_citas_conversaciones_handoff.sql", "select 31;");
+    writeSql(migrationsDir, "20240101000999_040_nueva_sin_fuente.sql", "select 40;");
+
+    const result = findOrphanMirrors(migrationsDir, [packagesRoot], {
+      repoRoot: packagesRoot,
+      renamed: {},
+      retired: new Set(["20240101000289_031_citas_conversaciones_handoff.sql"]),
+    });
+
+    expect(result.orphans).toEqual(["20240101000999_040_nueva_sin_fuente.sql"]);
   });
 
   it("runMigrationVersionGuard falla (hasProblems) ante un espejo huérfano y el reporte lo nombra", () => {
@@ -361,6 +380,23 @@ describe("árbol real del repo (supabase/migrations <-> packages/*/migrations)",
       const a = readFileSync(path.join(repoRoot, "supabase", "migrations", espejo));
       const b = readFileSync(path.join(repoRoot, "packages", "db", "migrations", fuente));
       expect(b.equals(a), `${fuente} debe ser byte-idéntico a ${espejo}`).toBe(true);
+    }
+  });
+
+  it("cada espejo retirado existe en supabase/migrations y no tiene fuente viva (la lista no tapa huérfanos nuevos)", () => {
+    const vivas = new Set<string>();
+    const recorrer = (dir: string): void => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        if (e.name === "node_modules") continue;
+        const ruta = path.join(dir, e.name);
+        if (e.isDirectory()) recorrer(ruta);
+        else if (path.basename(dir) === "migrations" && e.name.endsWith(".sql")) vivas.add(e.name);
+      }
+    };
+    recorrer(path.join(repoRoot, "packages"));
+    for (const espejo of RETIRED_MIRRORS) {
+      expect(existsSync(path.join(repoRoot, "supabase", "migrations", espejo)), espejo).toBe(true);
+      expect(vivas.has(espejo.replace(/^\d+_/, "")), `${espejo} tiene fuente viva: sácalo de la lista`).toBe(false);
     }
   });
 
