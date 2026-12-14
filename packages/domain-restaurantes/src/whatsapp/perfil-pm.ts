@@ -183,7 +183,7 @@ function branchesBlockPm(branches: readonly BranchSummary[]): string {
 /** Sucursales del mapa de Javier (T1-T8, no existe T6) con el telefono PUBLICO (del dueno y de la web). Es lo unico que el agente
  * puede dar cuando el pedido es de otra sucursal (fase 1, cerebro 6.8). Los WhatsApp por sucursal siguen pendientes (P2).
  * Galerias (T4) NO va: es solo venta local (decision del dueno 6-nov-2026, migracion 105); el agente nunca la nombra. */
-const PM_SUCURSALES_MAPA = [
+export const PM_SUCURSALES_MAPA = [
   "Prolongación Montejo (999 944 0342)",
   "Francisco de Montejo (999 953 7122)",
   "Pensiones (999 987 5410)",
