@@ -5,11 +5,9 @@ import type { Clave } from "@atiende/ui";
 
 export const CLAVE_RUTA_SUPERADMIN: Readonly<Record<string, Clave>> = {
   "/superadmin|Resumen": "nav.resumen",
-  "/superadmin/agentes|Panel de agentes": "nav.panelAgentes",
+  "/superadmin/agentes|Agentes": "nav.agentes",
   "/superadmin/agente-extractor|Agente extractor": "nav.agenteExtractor",
   "/superadmin/agente-conciliacion|Agente de conciliación": "nav.agenteConciliacion",
-  "/superadmin/agente-whatsapp|Agente de WhatsApp y voz": "nav.agenteWhatsappVoz",
-  "/superadmin/model-ops|Model Ops": "nav.modelOps",
   "/superadmin/cerebro|Cerebro de ventas": "nav.cerebroVentas",
   "/superadmin/mapa-prospectos|Mapa de prospectos": "nav.mapaProspectos",
   "/superadmin/organizaciones|Cuentas": "nav.cuentas",

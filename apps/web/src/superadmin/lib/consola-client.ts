@@ -139,9 +139,9 @@ export function saludoMexico(fecha: Date = new Date()): string {
 
 const RUTAS_CONOCIDAS: ReadonlySet<string> = new Set([...TODAS_LAS_RUTAS.map((r) => r.to), ...PIE_SUPERADMIN.map((p) => p.to), ...RUTAS_SIN_MENU]);
 
-/** Una pildora o flecha solo se pinta si su destino existe en `rutas.ts`: cero botones muertos. */
+/** Una pildora o flecha solo se pinta si su destino existe en `rutas.ts`: cero botones muertos. La pestana (`?tab=`) no cuenta. */
 export function rutaExiste(to: string): boolean {
-  return RUTAS_CONOCIDAS.has(to);
+  return RUTAS_CONOCIDAS.has(to.split("?")[0] ?? to);
 }
 
 // ---- agrupacion de roles del gateway en las tarjetas de "Orquestacion de agentes" -------------------------------------
@@ -149,7 +149,7 @@ export function rutaExiste(to: string): boolean {
 export interface GrupoAgente {
   readonly clave: string;
   readonly nombre: string;
-  /** Ruta de la ficha del agente (SA-L-09). Hoy ninguna existe: la tarjeta se pinta sin flecha ni enlace. */
+  /** Ruta de la ficha del agente (pestana de Agentes). */
   readonly ruta: string;
   readonly incluye: (role: string) => boolean;
 }
@@ -161,7 +161,7 @@ export const GRUPOS_AGENTE: readonly GrupoAgente[] = [
     get nombre() {
       return tr("superadmin.consola.agente.whatsapp");
     },
-    ruta: "/superadmin/agente-whatsapp",
+    ruta: "/superadmin/agentes?tab=whatsapp",
     incluye: (r) => r.endsWith(":whatsapp_agent") || r.endsWith(":whatsapp_agent_escalated"),
   },
 ];

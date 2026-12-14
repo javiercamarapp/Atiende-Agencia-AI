@@ -50,6 +50,7 @@ const TerminosPage = cargaPerezosa(() => import("./pages/Terminos.tsx"), "Termin
 const NotFoundPage = cargaPerezosa(() => import("./pages/NotFound.tsx"), "NotFoundPage");
 const PrivacidadPage = cargaPerezosa(() => import("./pages/Privacidad.tsx"), "PrivacidadPage");
 const SuperAdminShell = cargaPerezosa(() => import("./superadmin/SuperAdminShell.tsx"), "SuperAdminShell");
+const SuperAdminAgentesPestanasPage = cargaPerezosa(() => import("./superadmin/pages/AgentesPestanas.tsx"), "SuperAdminAgentesPestanasPage");
 const SuperAdminOrganizacionesPage = cargaPerezosa(() => import("./superadmin/pages/Organizaciones.tsx"), "SuperAdminOrganizacionesPage");
 const SuperAdminOrganizacionFichaPage = cargaPerezosa(() => import("./superadmin/pages/OrganizacionFicha.tsx"), "SuperAdminOrganizacionFichaPage");
 const SuperAdminConsumoIaPage = cargaPerezosa(() => import("./superadmin/pages/ConsumoIa.tsx"), "SuperAdminConsumoIaPage");
@@ -63,9 +64,6 @@ const SuperAdminInterruptoresPage = cargaPerezosa(() => import("./superadmin/pag
 const SuperAdminPrivacidadPage = cargaPerezosa(() => import("./superadmin/pages/Privacidad.tsx"), "SuperAdminPrivacidadPage");
 const SuperAdminSupresionPage = cargaPerezosa(() => import("./superadmin/pages/Supresion.tsx"), "SuperAdminSupresionPage");
 const SuperAdminWhatsappMetaPage = cargaPerezosa(() => import("./superadmin/pages/WhatsappMeta.tsx"), "SuperAdminWhatsappMetaPage");
-const SuperAdminAgentesPage = cargaPerezosa(() => import("./superadmin/pages/Agentes.tsx"), "SuperAdminAgentesPage");
-const SuperAdminAgenteWhatsappPage = cargaPerezosa(() => import("./superadmin/pages/AgenteFicha.tsx"), "SuperAdminAgenteWhatsappPage");
-const SuperAdminModelOpsPage = cargaPerezosa(() => import("./superadmin/pages/ModelOps.tsx"), "SuperAdminModelOpsPage");
 const PrivacidadOrganizacionPage = cargaPerezosa(() => import("./pages/PrivacidadOrganizacion.tsx"), "PrivacidadOrganizacionPage");
 const SuperAdminCostosFacturacionPage = cargaPerezosa(() => import("./superadmin/pages/CostosFacturacion.tsx"), "SuperAdminCostosFacturacionPage");
 const SuperAdminPlanesPage = cargaPerezosa(() => import("./superadmin/pages/Planes.tsx"), "SuperAdminPlanesPage");
@@ -337,19 +335,9 @@ function SuperAdminWhatsappMetaRoute() {
   return <SuperAdminWhatsappMetaPage {...ctx} />;
 }
 
-function SuperAdminAgentesRoute() {
+function SuperAdminAgentesPestanasRoute() {
   const ctx = useSuperAdminCtx();
-  return <SuperAdminAgentesPage {...ctx} />;
-}
-
-function SuperAdminAgenteWhatsappRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminAgenteWhatsappPage {...ctx} />;
-}
-
-function SuperAdminModelOpsRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminModelOpsPage {...ctx} />;
+  return <SuperAdminAgentesPestanasPage {...ctx} />;
 }
 
 function SuperAdminCostosFacturacionRoute() {
@@ -470,11 +458,9 @@ export function App() {
           <Route path="/superadmin/interruptores" element={<SuperAdminInterruptoresRoute />} />
           <Route path="/superadmin/privacidad" element={<SuperAdminPrivacidadRoute />} />
           <Route path="/superadmin/supresion" element={<SuperAdminSupresionRoute />} />
-          <Route path="/superadmin/agentes" element={<SuperAdminAgentesRoute />} />
-          <Route path="/superadmin/agente-whatsapp" element={<SuperAdminAgenteWhatsappRoute />} />
-          <Route path="/superadmin/model-ops" element={<SuperAdminModelOpsRoute />} />
           <Route path="/superadmin/costos-facturacion" element={<SuperAdminCostosFacturacionRoute />} />
           <Route path="/superadmin/planes" element={<SuperAdminPlanesRoute />} />
+          <Route path="/superadmin/agentes" element={<SuperAdminAgentesPestanasRoute />} />
           <Route path="/superadmin/notificaciones" element={<SuperAdminNotificacionesRoute />} />
           <Route path="/superadmin/auditoria-denegaciones" element={<SuperAdminAuthzAuditoriaRoute />} />
           <Route path="/superadmin/integraciones" element={<SuperAdminIntegracionesRoute />} />

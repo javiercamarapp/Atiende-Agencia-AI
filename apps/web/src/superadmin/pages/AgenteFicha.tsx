@@ -4,7 +4,8 @@
 // Cada bloque maneja cargando, error y "no disponible aun" (base sin la 0049); un campo `null` se pinta "—" con su razon, nunca 0.
 import type { ReactNode } from "react";
 import { BadgeDollarSign, MessageCircle, Phone, Workflow } from "lucide-react";
-import { BarChartSimple, Callout, ChartCard, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatCard } from "@atiende/ui";
+import { BarChartSimple, Callout, ChartCard, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatCard } from "@atiende/ui";
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import type { DataTableColumna } from "@atiende/ui";
 import { NOMBRE_VERTICAL } from "../lib/consola-client.ts";
 import { fetchFicha, fmtDecimal, fmtEntero, fmtPct, fmtUsd } from "../lib/fichas-client.ts";
@@ -127,17 +128,15 @@ const gastadoMedida = (f: FichaBase): Medida => {
 export interface AgenteFichaProps {
   readonly apiBaseUrl: string;
   readonly token: string;
+  /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */
+  readonly incrustada?: boolean;
 }
 
-function Cabecera({ nombre, descripcion }: { readonly nombre: string; readonly descripcion: string }) {
-  return <PageHeader titulo={nombre} descripcion={descripcion} />;
-}
-
-export function SuperAdminAgenteWhatsappPage({ apiBaseUrl, token }: AgenteFichaProps) {
+export function SuperAdminAgenteWhatsappPage({ apiBaseUrl, token, incrustada = false }: AgenteFichaProps) {
   const { carga, recargar } = useCarga<FichaWhatsapp>(() => fetchFicha(apiBaseUrl, token, "whatsapp"), [apiBaseUrl, token], "No se pudo cargar la ficha del agente.");
   return (
-    <PageContainer>
-      <Cabecera nombre="Agente de WhatsApp y voz" descripcion="Atiende las conversaciones de WhatsApp y las llamadas de voz de los restaurantes. Cifras reales del gateway y del consumo de voz." />
+    <PageContainer padding={incrustada ? "none" : undefined}>
+      <EncabezadoPagina incrustada={incrustada} titulo="Agente de WhatsApp y voz" descripcion="Atiende las conversaciones de WhatsApp y las llamadas de voz de los restaurantes. Cifras reales del gateway y del consumo de voz." />
       <Alerta ficha={carga} />
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
         {tarjeta(carga, "gastado", BadgeDollarSign, "Gastado", gastadoMedida)}

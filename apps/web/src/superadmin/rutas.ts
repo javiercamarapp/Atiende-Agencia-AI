@@ -16,12 +16,10 @@ import {
   BellOff,
   Building2,
   Coins,
-  Cpu,
   DollarSign,
   KeyRound,
   LayoutGrid,
   Lock,
-  MessageCircle,
   Newspaper,
   Plug,
   Power,
@@ -51,11 +49,7 @@ export const RESUMEN: RutaSuperadmin = { to: "/superadmin", label: "Resumen", ic
  * Agentes: el Panel de agentes (SA-L-08), las tres fichas de agente (SA-L-09)
  * y Model Ops (SA-L-10). Los demas (Evals, Playground, QA) estan en `PENDIENTES`. Las palancas por agente viven en el Panel y tambien en Interruptores (Sistema).
  */
-export const AGENTES: readonly RutaSuperadmin[] = [
-  { to: "/superadmin/agentes", label: "Panel de agentes", icon: Bot },
-  { to: "/superadmin/agente-whatsapp", label: "Agente de WhatsApp y voz", icon: MessageCircle },
-  { to: "/superadmin/model-ops", label: "Model Ops", icon: Cpu },
-];
+export const AGENTES: readonly RutaSuperadmin[] = [{ to: "/superadmin/agentes", label: "Agentes", icon: Bot }];
 
 export const NEGOCIO: readonly RutaSuperadmin[] = [
   { to: "/superadmin/organizaciones", label: "Cuentas", icon: Building2 },
@@ -116,6 +110,9 @@ export const RUTAS_SIN_MENU: readonly string[] = [PARTE_DIARIO, "/superadmin/not
 export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/resumen": "/superadmin",
   "/superadmin/copiloto": "/superadmin",
+  // Agentes: la ficha de WhatsApp y voz y Model Ops son pestanas de la misma pagina.
+  "/superadmin/agente-whatsapp": "/superadmin/agentes?tab=whatsapp",
+  "/superadmin/model-ops": "/superadmin/agentes?tab=modelos",
   "/superadmin/agente-extractor": "/superadmin/agentes",
   "/superadmin/agente-conciliacion": "/superadmin/agentes",
   "/superadmin/acciones": "/superadmin",

@@ -4,7 +4,8 @@
 // cambia con LLM_MODELS_JSON y un despliegue de configuracion; ver docs/LLM-GATEWAY.md). Ningun secreto sale del endpoint.
 // Un campo `null` se pinta "—" con su razon, nunca 0; el circuit breaker se muestra "no legible" porque este endpoint no lo consulta.
 import { Cpu } from "lucide-react";
-import { Callout, ChartCard, DataTable, Dona, EstadoCargando, EstadoError, HBars, PageContainer, PageHeader, StatCard } from "@atiende/ui";
+import { Callout, ChartCard, DataTable, Dona, EstadoCargando, EstadoError, HBars, PageContainer, StatCard } from "@atiende/ui";
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import type { DataTableColumna } from "@atiende/ui";
 import { fetchModelOps, fmtEntero, fmtPct, fmtUsd } from "../lib/fichas-client.ts";
 import type { ModelOps, ModelOpsFicha } from "../lib/fichas-client.ts";
@@ -37,11 +38,11 @@ const COLUMNAS: readonly DataTableColumna<ModelOpsFicha>[] = [
   { id: "breaker", encabezado: "Circuit breaker", celda: (f) => <span className="text-xs text-muted-foreground" title={f.circuitBreaker.razon}>no legible</span> },
 ];
 
-export function SuperAdminModelOpsPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
+export function SuperAdminModelOpsPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
   const { carga, recargar } = useCarga<ModelOps>(() => fetchModelOps(apiBaseUrl, token), [apiBaseUrl, token], "No se pudo cargar Model Ops.");
   return (
-    <PageContainer>
-      <PageHeader titulo="Model Ops" descripcion="Qué modelo y qué proveedores usa cada rol del gateway, cuánto consume y con qué tasa de fallback, en los últimos 30 días." />
+    <PageContainer padding={incrustada ? "none" : undefined}>
+      <EncabezadoPagina incrustada={incrustada} titulo="Model Ops" descripcion="Qué modelo y qué proveedores usa cada rol del gateway, cuánto consume y con qué tasa de fallback, en los últimos 30 días." />
       {carga.estado === "cargando" && <EstadoCargando etiqueta="Cargando Model Ops…" />}
       {carga.estado === "error" && <EstadoError mensaje={`No se pudo cargar: ${carga.mensaje}`} onReintentar={recargar} />}
       {carga.estado === "ok" && <Contenido d={carga.data} />}
