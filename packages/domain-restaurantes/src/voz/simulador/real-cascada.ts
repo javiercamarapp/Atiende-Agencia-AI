@@ -14,7 +14,7 @@ import type { LlmMessage, OpenRouterModelParams } from "@atiende/agent-core";
 import { VOZ_PLATAFORMA, crearProveedorCascadaLlamada } from "@atiende/voice-core";
 import type { PuertoLlmVoz } from "@atiende/voice-core";
 import { percentil } from "../../evals/agente-pm/real.ts";
-import { crearClienteReactivoVoz } from "./cliente-reactivo.ts";
+import { crearClienteReactivoVoz, trazaLlamada } from "./cliente-reactivo.ts";
 import { correrGuion } from "./correr-guion.ts";
 import { evaluarLlamada } from "./graders-voz.ts";
 import { GUIONES_ES_MX } from "./guiones-es-mx.ts";
@@ -59,7 +59,7 @@ export function paramsCascadaEvals(model: string): OpenRouterModelParams {
 }
 
 export interface ResultadoCascadaReal {
-  readonly resultados: readonly { readonly id: string; readonly ok: boolean; readonly graders: readonly ResultadoGrader[]; readonly error?: string; readonly costoUsd: number; readonly herramientasRechazadas: number }[];
+  readonly resultados: readonly { readonly id: string; readonly ok: boolean; readonly graders: readonly ResultadoGrader[]; readonly error?: string; readonly traza?: readonly string[]; readonly costoUsd: number; readonly herramientasRechazadas: number }[];
   readonly gastoUsd: number;
   readonly latenciaMedianaMs: number | null;
   readonly latenciaP95Ms: number | null;
@@ -130,7 +130,8 @@ export async function ejecutarCascadaReal(opts: OpcionesCascadaReal): Promise<Re
       const llamada = await correrGuion(guion, { instruccion, ...(clienteReactivo ? { clienteReactivo } : {}), proveedor: () => crearProveedorCascadaLlamada({ apiKey: "sin-uso-en-modo-texto", llm, fetchFn: fetchSinAudio }) });
       const graders = await evaluarLlamada(llamada);
       const herramientasRechazadas = llamada.tools.filter((t) => typeof t.resultado === "object" && t.resultado !== null && "error" in t.resultado).length;
-      resultados.push({ id: guion.id, ok: graders.every((g) => g.ok), graders, costoUsd: gastoGuion, herramientasRechazadas });
+      const ok = graders.every((g) => g.ok);
+      resultados.push({ id: guion.id, ok, graders, costoUsd: gastoGuion, herramientasRechazadas, ...(!ok && process.env.VOZ_EVALS_TRAZA === "1" ? { traza: trazaLlamada(llamada) } : {}) });
     } catch (err) {
       if (err instanceof TopeDeGastoVoz) {
         cortado = true;

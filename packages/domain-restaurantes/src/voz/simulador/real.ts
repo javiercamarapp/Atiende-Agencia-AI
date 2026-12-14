@@ -13,7 +13,7 @@ import { crearProveedorGeminiLlamada } from "../llamada/gemini-live-sesion.ts";
 import type { CrearSocketLive } from "../llamada/gemini-live-sesion.ts";
 import { GEMINI_LIVE_MODELO } from "../gemini-live-provider.ts";
 import { VOZ_PLATAFORMA, conInstruccionHumana } from "@atiende/voice-core";
-import { crearClienteReactivoVoz } from "./cliente-reactivo.ts";
+import { crearClienteReactivoVoz, trazaLlamada } from "./cliente-reactivo.ts";
 import { correrGuion } from "./correr-guion.ts";
 import { evaluarLlamada } from "./graders-voz.ts";
 import { GUIONES_ES_MX } from "./guiones-es-mx.ts";
@@ -59,7 +59,7 @@ export function opcionesRealVozDesdeEntorno(env: Readonly<Record<string, string 
 }
 
 export interface ResultadoRealVoz {
-  readonly resultados: readonly { readonly id: string; readonly ok: boolean; readonly graders: readonly ResultadoGrader[]; readonly error?: string }[];
+  readonly resultados: readonly { readonly id: string; readonly ok: boolean; readonly graders: readonly ResultadoGrader[]; readonly error?: string; readonly traza?: readonly string[] }[];
   readonly gastoUsdEstimado: number;
   readonly noCorridos: readonly string[];
   readonly cortadoPorTope: boolean;
@@ -93,7 +93,8 @@ export async function ejecutarPruebaCiegaReal(opts: OpcionesRealVoz, ahora: () =
         proveedor: () => crearProveedorGeminiLlamada({ apiKey: opts.apiKey, model: opts.model, ...(opts.crearSocket ? { crearSocket: opts.crearSocket } : {}) }),
       });
       const graders = await evaluarLlamada(llamada);
-      resultados.push({ id: guion.id, ok: graders.every((g) => g.ok), graders });
+      const ok = graders.every((g) => g.ok);
+      resultados.push({ id: guion.id, ok, graders, ...(!ok && process.env.VOZ_EVALS_TRAZA === "1" ? { traza: trazaLlamada(llamada) } : {}) });
     } catch (err) {
       resultados.push({ id: guion.id, ok: false, graders: [], error: err instanceof Error ? err.message.replace(/key=[^&\s]+/g, "key=***") : "error" });
     }

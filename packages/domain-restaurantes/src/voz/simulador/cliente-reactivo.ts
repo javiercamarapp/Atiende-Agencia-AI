@@ -22,6 +22,14 @@ export function conversacionOida(transcripcion: readonly { readonly rol: "client
   return lineas.map((l) => l.replace(/\s+/g, " ").trim()).join("\n");
 }
 
+/** Traza legible de una llamada (VOZ_EVALS_TRAZA=1): conversacion unida y cada herramienta con su resultado recortado. Pura. */
+export function trazaLlamada(llamada: { readonly transcripcion: Parameters<typeof conversacionOida>[0]; readonly tools: readonly { readonly nombre: string; readonly args: unknown; readonly resultado: unknown }[] }): string[] {
+  return [
+    ...conversacionOida(llamada.transcripcion).split("\n").map((l) => `    ${l.slice(0, 400)}`),
+    ...llamada.tools.map((t) => `    [tool] ${t.nombre} ${JSON.stringify(t.args).slice(0, 220)} -> ${JSON.stringify(t.resultado).slice(0, 220)}`),
+  ];
+}
+
 /** Instruccion del cliente simulado. Pura. */
 export function instruccionClienteReactivo(guionCliente: readonly string[]): string {
   return [

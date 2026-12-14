@@ -7,6 +7,7 @@ const r = await ejecutarCascadaReal(opciones);
 for (const x of r.resultados) {
   const fallos = x.graders.filter((g) => !g.ok).map((g) => `${g.grader}: ${g.detalle}`).join(" | ");
   console.log(`${x.ok ? "OK   " : "FALLA"} ${x.id} ${x.error ?? fallos}`);
+  for (const l of x.traza ?? []) console.log(l);
 }
 const seg = (v: number | null) => (v === null ? "-" : `${(v / 1000).toFixed(2)} s`);
 const rechazadas = r.resultados.reduce((a, x) => a + x.herramientasRechazadas, 0);
