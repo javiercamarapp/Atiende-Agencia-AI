@@ -647,12 +647,15 @@ export async function createOrder(
   if (payload.customerAddress) await repo.addCustomerAddressIfNew(customer.id, payload.customerAddress, payload.organizationId);
 
   const itemsOrdenados = [...orderItems].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)));
-  const complementNotes = buildComplementNotes(payload.notes, [...new Set(payload.requestedComplements ?? [])].sort(), [...new Set(payload.omitDefaultComplements ?? [])].sort(), payload.basicComplements);
-  const notesWithAlcohol = containsAlcohol ? [complementNotes, "Recepción de alcohol: mayoría de edad confirmada por el cliente."].join("\n") : complementNotes;
+  const sinLineaDeTaqueria = payload.sinComplementosDeTaqueria === true && !payload.basicComplements && !itemsOrdenados.some((item) => item.tortilla) && tortillasDeKilo.length === 0;
+  const complementNotes = sinLineaDeTaqueria
+    ? (payload.notes?.trim() ?? "")
+    : buildComplementNotes(payload.notes, [...new Set(payload.requestedComplements ?? [])].sort(), [...new Set(payload.omitDefaultComplements ?? [])].sort(), payload.basicComplements);
+  const notesWithAlcohol = containsAlcohol ? [complementNotes, "Recepción de alcohol: mayoría de edad confirmada por el cliente."].filter(Boolean).join("\n") : complementNotes;
   // Fase 11 — el descuento real ya está restado de `total` (ver prepareCreateOrder);
   // esta nota es solo auditoría legible por el staff en el panel de pedidos, nunca
   // la fuente de verdad del descuento (eso es `total` + `appliedPromotion`).
-  const notesWithPromotion = appliedPromotion ? [notesWithAlcohol, `Promoción aplicada: ${appliedPromotion.code} (-$${discount.toFixed(2)}).`].join("\n") : notesWithAlcohol;
+  const notesWithPromotion = appliedPromotion ? [notesWithAlcohol, `Promoción aplicada: ${appliedPromotion.code} (-$${discount.toFixed(2)}).`].filter(Boolean).join("\n") : notesWithAlcohol;
   // Canal y propina viajan en las notas (no hay columnas dedicadas en `orders`): solo se
   // agregan cuando el caller los manda, para no alterar el dedupe de pedidos historicos.
   const canalLines: string[] = [];
@@ -684,7 +687,7 @@ export async function createOrder(
     const zona = resolverZonaHorariaNegocio((await repo.findBranchZonaHoraria(branch.propertyId)).zonaHoraria);
     canalLines.push(`Pedido programado para: ${etiquetaHoraLocal(new Date(payload.programadoPara), zona)}.`);
   }
-  const finalNotes = canalLines.length > 0 ? [notesWithPromotion, ...canalLines].join("\n") : notesWithPromotion;
+  const finalNotes = canalLines.length > 0 ? [notesWithPromotion, ...canalLines].filter(Boolean).join("\n") : notesWithPromotion;
 
   const dedupeFingerprint = sha256Hex(
     JSON.stringify({

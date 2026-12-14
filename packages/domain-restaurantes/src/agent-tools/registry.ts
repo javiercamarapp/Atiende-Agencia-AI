@@ -2274,7 +2274,8 @@ async function dispatchTool(
       if (mappedBase.basicComplements) {
         const config = await repo.findWhatsAppAgentConfig(ctx.organizationId, ctx.entryPropertyId ?? ctx.lockedPropertyId ?? null);
         esPerfilPm = config?.perfil === "taqueria_pm";
-        if (!esPerfilPm) mapped = { ...mappedBase, basicComplements: undefined };
+        // Perfil generico CON fila propia: sin tacos en el pedido no se imprimen las 9 salsas de taqueria (evals del grupo, 14-dic). Sin config, igual que antes.
+        if (!esPerfilPm) mapped = { ...mappedBase, basicComplements: undefined, ...(config ? { sinComplementosDeTaqueria: true } : {}) };
       }
       // QA R2 features-07: el codigo de compensacion emitido a ESTE telefono se aplica solo (el modelo no lo dicta; ver `compensacionPendiente`).
       if (!mapped.promoCode) {

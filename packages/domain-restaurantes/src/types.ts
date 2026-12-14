@@ -217,6 +217,9 @@ export interface CreateOrderInput {
   /** Perfil de básicas por omisión del negocio (PM: roja, verde, cebolla con cilantro y limones). Con valor, la comanda separa
    * «Básicas» de «Pedidas»; sin valor (web/checkout histórico) imprime las 9 como incluidas, igual que antes. */
   readonly basicComplements?: readonly DefaultComplement[];
+  /** Evals del grupo de tres marcas (14-dic): las 9 salsas «incluidas» son de taqueria y salian en la comanda de una hamburguesa. Con `true` (lo manda el agente
+   * de un perfil generico con fila de config propia) un pedido SIN renglones con tortilla no imprime esa linea; con tacos se imprime igual que antes. */
+  readonly sinComplementosDeTaqueria?: boolean;
   /** Destino de entrega que dio el cliente (pin de WhatsApp o link de Maps). Viaja en las notas del pedido (sin columna nueva)
    * y la vista del repartidor lo abre en Maps. Solo a domicilio. */
   readonly ubicacionEntrega?: UbicacionEntrega;
