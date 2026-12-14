@@ -1,6 +1,6 @@
 // UNI-4 (contrato de pagina): la barra superior de CADA pagina del panel muestra el nombre de esa pagina (el del
 // item de navegacion activo), no un titulo fijo. Solo el Resumen conserva el titulo de la consola.
-// Se recorre el menu real con clics en las 7 consolas (superadmin y las 6 verticales). La barra es de escritorio
+// Se recorre el menu real con clics en las dos consolas (superadmin y restaurantes). La barra es de escritorio
 // (en movil la oculta el shell), por eso el movil se salta.
 // Tambien afirma que en CADA pagina la barra va delgada: sin campana, sin "Pregúntale a tus datos" y sin chip de fecha (orden del
 // dueno); la campana sigue accesible como pildora "Notificaciones" del pie del menu lateral.
@@ -9,8 +9,8 @@ import type { ObjetivoLogin } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
 import { esMovil, irASeccion, seccionesDelPanel } from "../helpers/navegacion.ts";
 
-// «Pregúntale a tus datos» NUNCA va en el encabezado: en el Copiloto de las 6 verticales la barra lleva el titulo de la consola (como el Resumen)
-// y el nombre vive en el menu y en el unico h1 de la portada. El superadmin tiene su propia pagina del Copiloto (rotulo "Copiloto").
+// «Pregúntale a tus datos» NUNCA va en el encabezado: en el Copiloto de restaurantes la barra lleva el titulo de la consola (como el Resumen)
+// y el nombre vive en el menu y en el unico h1 de la portada. El superadmin no tiene Copiloto.
 const NOMBRE_FUNCION = "Pregúntale a tus datos";
 const esCopilotoDeVertical = (texto: string, objetivo: ObjetivoLogin): boolean => texto === "Copiloto" && objetivo !== "superadmin";
 const nombreEsperado = (texto: string): string[] => [texto];
@@ -18,12 +18,7 @@ const nombreEsperado = (texto: string): string[] => [texto];
 
 const CONSOLAS: ReadonlyArray<{ objetivo: ObjetivoLogin; titulo: RegExp }> = [
   { objetivo: "superadmin", titulo: /^Consola de Atiende$/ },
-  { objetivo: "citas", titulo: /^Citas · / },
   { objetivo: "restaurantes", titulo: /^Restaurantes · / },
-  { objetivo: "hoteles", titulo: /^Hoteles · / },
-  { objetivo: "rentas", titulo: / · / },
-  { objetivo: "despachos", titulo: /^Despachos · / },
-  { objetivo: "licitaciones", titulo: /^Licitaciones · / },
 ];
 
 test.describe("barra de pagina: cada pagina muestra su nombre @ds", () => {
@@ -62,7 +57,7 @@ test.describe("barra de pagina: cada pagina muestra su nombre @ds", () => {
           expect(nombreEsperado(seccion.texto), `${objetivo}: la barra de ${seccion.href} debe llevar el nombre de la pagina`).toContain(texto);
         }
         // La barra va delgada en CADA pagina: sin campana, sin chat, sin fecha. Las funciones siguen en el pie del menu lateral.
-        // Excepcion del diseno: la pantalla de chat (Copiloto de las verticales) va sin encabezado en escritorio.
+        // Excepcion del diseno: la pantalla de chat (Copiloto de restaurantes) va sin encabezado en escritorio.
         const barraCompleta = page.getByTestId("barra-pagina");
         if (esCopilotoDeVertical(seccion.texto, objetivo)) await expect(barraCompleta, `${seccion.href}: la pantalla de chat va sin encabezado`).toBeHidden();
         else await expect(barraCompleta, `${seccion.href}: la barra superior debe estar visible`).toBeVisible();

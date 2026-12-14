@@ -15,7 +15,8 @@ test.describe("superadmin @humo", () => {
     await page.goto("/superadmin/organizaciones");
     await afirmarPantallaSana(page, "organizaciones");
     await expect(page.locator("[data-org-id]").filter({ hasText: "Taqueria El Faro" })).toBeVisible();
-    await recorrerSecciones(page, { minimo: 18 });
+    // Siete paginas planas mas la pildora «Notificaciones» del pie.
+    await recorrerSecciones(page, { minimo: 8 });
     vigilante.verificar();
   });
 
@@ -37,31 +38,30 @@ test.describe("superadmin @humo", () => {
     vigilante.verificar();
   });
 
-  test("costos y facturacion, consumo de IA y ejecutivo: pestanas por URL, redirecciones de las rutas viejas y un solo h1 por pagina", async ({ page, iniciarSesion, vigilante }) => {
+  test("consumo y costos: pestanas por URL, redirecciones de las rutas viejas y un solo h1", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("superadmin");
-    // SA-L-21: las cuatro paginas de costos son pestanas; la activa vive en ?tab= y las rutas viejas redirigen a su pestana.
+    // SA-L-21: las paginas de costos son pestanas; la activa vive en ?tab= y las rutas viejas redirigen a su pestana.
     await page.goto("/superadmin/costos-facturacion");
-    await afirmarPantallaSana(page, "costos y facturacion");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Costos y facturación");
+    await afirmarPantallaSana(page, "consumo y costos");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Consumo y costos");
     await expect(page.getByText("Gasto de IA histórico")).toBeVisible();
     await page.getByRole("tab", { name: "P&L" }).click();
     await expect(page).toHaveURL(/\/superadmin\/costos-facturacion\?tab=pyl$/);
     await page.goto("/superadmin/contratos");
     await expect(page).toHaveURL(/\/superadmin\/costos-facturacion\?tab=contratos$/);
     await expect(page.getByRole("tab", { name: "Contratos" })).toHaveAttribute("aria-selected", "true");
-    // SA-L-22: Gasto de API de LLM pasa a Consumo de IA, con la tabla por rol y las alertas.
+    // SA-L-22: Gasto de API de LLM es la pestana Consumo de IA, con la tabla por rol y las alertas.
     await page.goto("/superadmin/gasto-api");
-    await expect(page).toHaveURL(/\/superadmin\/consumo-ia$/);
+    await expect(page).toHaveURL(/\/superadmin\/costos-facturacion\?tab=consumo$/);
     await afirmarPantallaSana(page, "consumo de IA");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Consumo de IA");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+    await expect(page.getByRole("tab", { name: "Consumo de IA" })).toHaveAttribute("aria-selected", "true");
     await expect(page.getByText("Gasto de hoy por rol / agente")).toBeVisible();
     await expect(page.getByText("sin techo").first()).toBeVisible();
-    // SA-L-24: Dashboard CFO pasa a Ejecutivo / Board.
+    // El Dashboard CFO se retiro: su ruta vieja vuelve a Consumo y costos.
     await page.goto("/superadmin/cfo");
-    await expect(page).toHaveURL(/\/superadmin\/ejecutivo$/);
-    await afirmarPantallaSana(page, "ejecutivo");
-    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ejecutivo / Board");
-    await expect(page.getByText("Lo que este panel todavía no puede mostrar")).toBeVisible();
+    await expect(page).toHaveURL(/\/superadmin\/costos-facturacion$/);
+    await afirmarPantallaSana(page, "consumo y costos");
     vigilante.verificar();
   });
 
@@ -70,14 +70,13 @@ test.describe("superadmin @humo", () => {
     await page.goto("/superadmin/organizaciones");
     await afirmarPantallaSana(page, "organizaciones");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    // Tabla (tarjetas en movil): una fila por organizacion con las columnas reales; despachos no tiene operaciones medibles ("—", no "0").
+    // Tabla (tarjetas en movil): una fila por organizacion con las columnas reales.
     const fila = page.locator("[data-org-id]").filter({ hasText: "Taqueria El Faro" });
     await expect(fila).toBeVisible();
     if ((page.viewportSize()?.width ?? 0) >= 768) {
       const tabla = page.getByRole("table", { name: "Organizaciones" });
       for (const col of ["Organización", "Plan", "Operaciones 30 d", "Costo IA 30 d", "Margen", "Onboarding"]) await expect(tabla.getByRole("columnheader", { name: new RegExp(col) })).toBeVisible();
     }
-    await expect(page.locator('[data-org-id]:has-text("Sin fuente: despachos")').first()).toBeAttached();
     await expect(page.getByTestId("hbars")).toBeVisible();
     if ((page.viewportSize()?.width ?? 0) >= 640) await expect(page.getByTestId("odometro")).toBeVisible();
 
@@ -115,6 +114,7 @@ test.describe("superadmin @humo", () => {
   test("interruptores: Cancelar y Escape no escriben; aplicar hace un PUT", async ({ page, iniciarSesion, mock, vigilante }) => {
     await iniciarSesion("superadmin");
     await page.goto("/superadmin/interruptores");
+    await expect(page).toHaveURL(/\/superadmin\/operacion\?tab=interruptores$/);
     const detener = page.getByRole("button", { name: "Detener" }).first();
     await expect(detener).toBeVisible();
 
@@ -148,9 +148,9 @@ test.describe("superadmin @humo", () => {
   test("panel de agentes: una corrida abre su traza con el error redactado", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("superadmin");
     await page.goto("/superadmin/agentes");
-    await page.getByText("/internal/rentas/ical-sync").first().click();
+    await page.getByText("/internal/restaurantes/promover-programados").first().click();
     const traza = page.getByRole("dialog", { name: "Traza de la corrida" });
-    await expect(traza.getByText("timeout del proveedor de calendario")).toBeVisible();
+    await expect(traza.getByText("timeout de la base al promover pedidos programados")).toBeVisible();
     vigilante.verificar();
   });
 });

@@ -1,4 +1,4 @@
-// UNI-1 (marco y barra movil): en el proyecto movil, las 7 consolas (superadmin y las 6 verticales) alcanzan TODOS
+// UNI-1 (marco y barra movil): en el proyecto movil, las dos consolas (superadmin y restaurantes) alcanzan TODOS
 // sus destinos con la barra inferior (pildora de 64 px, maximo 6 lugares) y la hoja "Más"; cada pantalla muestra el nombre de
 // la pagina y tiene un solo <h1> accesible, sin desborde horizontal ni contenido tapado por la barra fija.
 // Las pruebas marcadas @oscuro corren tambien en movil-oscuro.
@@ -8,7 +8,7 @@ import { afirmarModo, afirmarSinScrollHorizontal } from "../helpers/ds.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
 import { abrirMasMovil, barraMovil, enlacesMasMovil, esMovil, irASeccion } from "../helpers/navegacion.ts";
 
-const CONSOLAS: readonly ObjetivoLogin[] = ["superadmin", "citas", "restaurantes", "hoteles", "rentas", "despachos", "licitaciones"];
+const CONSOLAS: readonly ObjetivoLogin[] = ["superadmin", "restaurantes"];
 
 test.describe("marco y barra movil @movil", () => {
   for (const objetivo of CONSOLAS) {
@@ -71,11 +71,11 @@ test.describe("marco y barra movil @movil", () => {
 
   test("la hoja Más cierra con un boton de 44 px y 'Más' queda activo en un destino que solo vive en la hoja @oscuro", async ({ page, iniciarSesion, vigilante }, info) => {
     test.skip(!esMovil(page), "la barra inferior es solo de movil");
-    await iniciarSesion("citas", "owner");
+    await iniciarSesion("restaurantes", "owner");
     const secciones = await enlacesMasMovil(page);
     const enBarra = new Set(await barraMovil(page).locator("a").evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? "")));
     const soloHoja = secciones.find((s) => !enBarra.has(s.href));
-    expect(soloHoja, "citas tiene destinos que solo estan en la hoja Más").toBeDefined();
+    expect(soloHoja, "restaurantes tiene destinos que solo estan en la hoja Más").toBeDefined();
     await irASeccion(page, soloHoja!);
     const mas = barraMovil(page).getByRole("button", { name: "Más" });
     expect(await mas.locator("span:not([data-testid])").evaluate((e) => getComputedStyle(e).fontWeight)).toBe("600");

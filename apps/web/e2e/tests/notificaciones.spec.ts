@@ -1,4 +1,4 @@
-// Notificaciones de punta a punta contra la API simulada, en las 7 consolas (6 verticales + superadmin):
+// Notificaciones de punta a punta contra la API simulada, en las dos consolas (restaurantes y superadmin):
 // la campana YA NO va en el encabezado (orden del dueno): es la pildora "Notificaciones" del pie del menu lateral (escritorio) y de
 // "Mas" > Cuenta (movil). Su aviso (punto rojo, o el contador de sin leer cuando la consola lo da, pintado por CSS: la fila no gana
 // texto) se enciende con avisos sin leer y se APAGA al leerlos, lleva a
@@ -11,13 +11,9 @@ import { abrirMasMovil, barraMovil, esMovil, sidebar } from "../helpers/navegaci
 import type { Locator, Page } from "@playwright/test";
 
 const CONSOLAS: ReadonlyArray<{ objetivo: ObjetivoLogin; destino: RegExp }> = [
-  { objetivo: "superadmin", destino: /\/superadmin\/salud$/ },
+  // El enlace del aviso es la ruta vieja /superadmin/salud: la SPA la redirige a la pestana Salud de Operacion.
+  { objetivo: "superadmin", destino: /\/superadmin\/operacion\?tab=salud$/ },
   { objetivo: "restaurantes", destino: /\/restaurantes\/[^/]+\/pedidos$/ },
-  { objetivo: "hoteles", destino: /\/hoteles\/[^/]+\/tickets$/ },
-  { objetivo: "rentas", destino: /\/rentas\/[^/]+\/calendario$/ },
-  { objetivo: "despachos", destino: /\/despachos\/[^/]+\/cola-cobranza$/ },
-  { objetivo: "licitaciones", destino: /\/licitaciones\/[^/]+\/seguimiento$/ },
-  { objetivo: "citas", destino: /\/citas\/[^/]+\/agenda$/ },
 ];
 
 /** Abre la pagina de notificaciones desde donde vive ahora el acceso: pildora del pie (escritorio) u hoja "Mas" (movil). */
@@ -97,7 +93,7 @@ for (const { objetivo, destino } of CONSOLAS) {
       // "Todas" muestra tambien lo leido; un filtro de categoria sin resultados lo dice.
       await page.getByRole("button", { name: "Todas", exact: true }).click();
       await expect(tarjetas).toHaveCount(4);
-      // Dentro de <main>: el Sidebar de despachos tambien tiene una categoria "Fiscal".
+      // Dentro de <main>: el filtro de categoria vive en el contenido, no en el menu lateral.
       await page.locator("main").getByRole("button", { name: "Fiscal", exact: true }).click();
       await expect(page.getByText("Sin resultados.")).toBeVisible();
       vigilante.verificar();

@@ -41,9 +41,9 @@ async function leerEnlaces(raiz: Locator): Promise<EnlaceNav[]> {
 export async function enlacesSidebar(page: Page): Promise<EnlaceNav[]> {
   const unicos = new Map<string, EnlaceNav>();
   // Gana el PRIMER enlace de cada ruta y el menu (`<nav>`) va antes que las pildoras del pie, que pueden repetir un destino con
-  // otro texto ("Costos de IA" repite "Gasto de API de LLM"). Antes bastaba con leer todo el Sidebar porque el grupo abierto por
-  // defecto (el primero) ya traia ese destino; si el primer grupo es otro, la pildora ganaba. Por eso el menu se lee aparte y el
-  // pie se une al final (solo agrega destinos que el menu no tiene, p. ej. "Ver los otros paneles").
+  // otro texto ("Pregúntale a tus datos" repite "Copiloto" en restaurantes). Si el grupo abierto por defecto no trae ese destino,
+  // la pildora ganaria. Por eso el menu se lee aparte y el pie se une al final (solo agrega destinos que el menu no tiene, p. ej.
+  // "Notificaciones").
   const agregar = async (soloMenu: boolean): Promise<void> => {
     const raiz = soloMenu ? sidebar(page).locator("nav") : sidebar(page);
     for (const e of await leerEnlaces(raiz)) if (!unicos.has(e.href)) unicos.set(e.href, e);
@@ -105,7 +105,7 @@ export async function seccionesDelPanel(page: Page): Promise<EnlaceNav[]> {
 export async function irASeccion(page: Page, enlace: EnlaceNav): Promise<void> {
   if (esMovil(page)) {
     const hoja = await abrirMasMovil(page);
-    // `.first()`: una pildora de la seccion "Cuenta" puede repetir un destino del menu (p. ej. "Costos de IA" del superadmin).
+    // `.first()`: una pildora de la seccion "Cuenta" puede repetir un destino del menu (p. ej. "Pregúntale a tus datos" de restaurantes).
     await hoja.locator(`a[href="${enlace.href}"]`).first().click();
     await expect(hoja).toBeHidden();
   } else {
