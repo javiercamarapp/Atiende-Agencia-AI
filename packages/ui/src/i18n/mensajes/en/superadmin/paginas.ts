@@ -16,7 +16,7 @@ export const superadminPaginasEn: Traduccion<typeof superadminPaginas> = {
   "superadmin.paginas.acceso.romperNoDisponible": "Not available yet: requires restaurant emergency access (a session with a reason, data reads and its own log), which does not exist yet.",
   "superadmin.paginas.agentes.titulo": "Agents",
   "superadmin.paginas.agentes.descripcion": "Agent health by account and channel (turns, timeouts, errors and escalations) and the model each one uses.",
-  "superadmin.paginas.agentes.tab.panel": "Panel",
+  "superadmin.paginas.agentes.tab.panel": "Overview",
   "superadmin.paginas.agentes.tab.whatsapp": "WhatsApp and voice",
   "superadmin.paginas.agentes.tab.modelos": "Models",
   "superadmin.paginas.costos.titulo": "Usage and costs",
