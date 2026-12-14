@@ -224,7 +224,8 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
             </Callout>
           )}
 
-          <div className="grid gap-2.5 lg:grid-cols-[minmax(0,1fr)_320px]">
+          {/* El ranking va a un lado solo desde 2xl: a 1440 px, con 320 px fuera, la tabla se desplazaba y «Entrar»/«Ficha» quedaban cortados. */}
+          <div className="grid gap-2.5 2xl:grid-cols-[minmax(0,1fr)_320px]">
             <Card className="min-w-0">
               <CardHeader>
                 <CardTitle>{t("superadmin.organizaciones.todas")}</CardTitle>
