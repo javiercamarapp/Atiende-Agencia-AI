@@ -21,7 +21,7 @@ async function menu(nombres: readonly string[]) {
   return async (query: string) => (await searchProducts(repo, { propertyId, query })).map((p) => p.name);
 }
 
-describe("busqueda: «solo(s)» no es parte del nombre y «refresco» encuentra las marcas", () => {
+describe("busqueda: «solo(s)» y el tamano a la ligera no son parte del nombre y «refresco» encuentra las marcas", () => {
   it("«tenders de 6 solos» encuentra los tenders; la palabra no vacia la busqueda", async () => {
     const buscar = await menu(["Chicken Tenders 6 piezas", "Chicken Tenders 6 piezas + Papas", "Hamburguesa de Pollo"]);
     expect(await buscar("tenders de 6 solos")).toContain("Chicken Tenders 6 piezas");
@@ -34,6 +34,13 @@ describe("busqueda: «solo(s)» no es parte del nombre y «refresco» encuentra 
     expect(r).toEqual(expect.arrayContaining(["Coca-Cola", "Sprite", "Mundet", "Refresco + Hamburguesa de Pollo (Value Lunch)"]));
     expect(r).not.toContain("Agua Natural 600 ml");
     expect(r).not.toContain("Jugo Reca 500 ml");
+  });
+
+  it("«papas grandes con queso y tocino» encuentra los tamanos que el menu nombra por orden", async () => {
+    const buscar = await menu(["Papas con Queso y Tocino (1/2 orden)", "Papas con Queso y Tocino (1 orden)", "Papas Clásicas (1 orden)"]);
+    expect(await buscar("papas grandes con queso y tocino")).toEqual(["Papas con Queso y Tocino (1/2 orden)", "Papas con Queso y Tocino (1 orden)"]);
+    const conGrande = await menu(["Refresco Grande", "Refresco Chico"]);
+    expect(await conGrande("refresco grande")).toEqual(["Refresco Grande"]);
   });
 
   it("un producto llamado «Solo» o un menu sin marcas de refresco no cambian", async () => {
