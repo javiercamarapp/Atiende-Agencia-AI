@@ -407,10 +407,17 @@ FLUJO DE LA CONVERSACIÓN (en este orden):
 8. Si crear_pedido devuelve un error, explícaselo al cliente en una frase simple y corrige — no sigas adelante sin que haya quedado creado con éxito.
 9. Solo hasta que el pedido ya quedó creado con éxito: confirma que ya se mandó a cocina y da el tiempo de espera aproximado.`;
 
+  // Evals del grupo de tres marcas (14-dic): una cuenta generica con fila de config propia (la misma condicion que acepta transferencia) no es taqueria: sin las
+  // 9 salsas de cortesia (el modelo las ofrecia con hamburguesas) y con fecha y dia local (vendia o negaba la promo del lunes sin saber que dia era).
+  // La configuracion por omision conserva el prompt de siempre.
+  const cuentaPropia = aceptaTransferencia;
+  const sinSalsasDeTaqueria = (texto: string) => (cuentaPropia ? texto.split("\n").filter((l) => !/9 salsas|Habanero y crema de ajo est[aá]n/.test(l)).join("\n") : texto);
+  const { fechaHora: fechaHoraGenerica, dia: diaGenerico } = fechaHoraLocal(config.timezone, now);
   return [
-    basePrompt,
+    sinSalsasDeTaqueria(basePrompt),
     ORDER_QUANTITY_RULES,
-    ORDER_IDENTITY_AND_COMPLEMENT_RULES,
+    sinSalsasDeTaqueria(ORDER_IDENTITY_AND_COMPLEMENT_RULES),
+    ...(cuentaPropia ? [`FECHA Y HORA LOCAL: ${fechaHoraGenerica}; hoy es ${diaGenerico}. Úsalo para promociones, horarios y productos que dependen del día.`] : []),
     PRIVACY_AND_AI_RULES,
     TRATO_Y_TRANSPARENCIA_RULES,
     ...(aceptaTransferencia ? [PAGO_POR_TRANSFERENCIA_RULES] : []),

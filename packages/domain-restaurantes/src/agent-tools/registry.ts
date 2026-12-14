@@ -45,7 +45,7 @@ import { kmAproxTexto } from "../nearest-branch.ts";
 import { SUCURSALES_QUE_NO_REPARTEN_PM } from "../sugerencia-despacho.ts";
 import { formatUbicacionEntregaNota, type UbicacionEntrega } from "../whatsapp/location.ts";
 import { knownAmountsOfQuote, pareceCalleNoColonia, requierePinAntesDeCrear } from "../whatsapp/guards.ts";
-import { mensajeSoloEntreSemana, productoNoSeVendeEseDia } from "../reglas-pedido.ts";
+import { matchKnownZone, mensajeSoloEntreSemana, productoNoSeVendeEseDia } from "../reglas-pedido.ts";
 import { CATEGORIAS_SIN_SALSA, createOrder, prepareCreateOrder, quoteOrder, resolveBranchOrderItems, searchProducts, type PreparedOrder, type QuotePolicyInfo, type QuotePromotionInfo } from "../orders.ts";
 import { acumuladoReciente, evaluarPedidoGrande, PEDIDO_GRANDE_KG, pesoTotalKg, PedidoGrandeRetenidoError, resumenPedidoGrande } from "../pedido-grande.ts";
 import type { PedidoGrandeHook } from "../autopiloto/tipos.ts";
@@ -2158,8 +2158,23 @@ async function dispatchTool(
       // Evals del grupo (14-dic): en una cuenta de varias marcas (perfil generico con fila propia) el modelo tomaba la sucursal mas cercana como la marca del pedido
       // («Salamanca le atiende... no tenemos el Turkey Melt»). El resultado lo aclara: la cercana no decide la marca.
       if (configAgente && perfilAgente !== "taqueria_pm" && (await repo.listBranchesForOrganization(organizationId)).length > 1 && result && typeof result === "object") {
+        // Cobertura de CADA sucursal para esa colonia (mismas zonas que valida cotizar_pedido): el modelo ya no tiene que adivinar si la marca del producto llega.
+        const zonaCliente = coloniaDicha ? matchKnownZone(await repo.listKnownZones(organizationId), String(input.colonia)) : null;
+        const cobertura: { branch_slug: string; branch_name: string; reparte_a_esta_colonia: boolean | null }[] = [];
+        if (zonaCliente) {
+          for (const b of await repo.listBranchesForOrganization(organizationId)) {
+            const zonas = await repo.listBranchDeliveryZoneIds(b.propertyId);
+            cobertura.push({ branch_slug: b.slug, branch_name: b.name, reparte_a_esta_colonia: zonas.length === 0 ? null : zonas.includes(zonaCliente.id) });
+          }
+        }
         Object.assign(result as Record<string, unknown>, {
-          nota_marcas: "En esta cuenta cada sucursal vende su propio menú. La más cercana no decide dónde va el pedido: cada producto va a la sucursal que lo vende (búsquelo ahí), y cotizar_pedido con la colonia del cliente dice si esa sucursal llega y cuánto cuesta el envío. No le diga al cliente que un producto no existe porque la cercana no lo vende.",
+          nota_marcas: "En esta cuenta cada sucursal vende su propio menú. La más cercana no decide dónde va el pedido: cada producto va a la sucursal que lo vende (búsquelo ahí). No le diga al cliente que un producto no existe porque la cercana no lo vende, ni le pregunte si «le parece» la sucursal cercana.",
+          ...(cobertura.length > 0
+            ? {
+                cobertura_por_sucursal: cobertura,
+                aviso_cobertura: "Use la fila de la sucursal que vende el producto: false = esa sucursal no reparte a esta colonia (dígalo y ofrezca recoger); true = sí reparte (cotice con colonia_entrega). No vuelva a llamar a buscar_sucursal_cercana para esta colonia.",
+              }
+            : {}),
         });
       }
       if (perfilAgente !== "taqueria_pm" && match.estado !== "asignada" && match.estado !== "fuera_de_zona" && match.estado !== "sugerida" && coloniaDicha && pareceCalleNoColonia(String(input.colonia))) {
@@ -2173,8 +2188,18 @@ async function dispatchTool(
       await assertBranchAllowed(repo, ctx, branchSlug);
       const branch = await buscarSucursalParaClientes(repo, organizationId, { slug: branchSlug });
       if (!branch) throw new OrderValidationError(`Sucursal '${branchSlug}' no encontrada`);
+      // Evals del grupo (14-dic): fuera de PM el resultado lleva la descripcion del menu («Estilos: Salamanca, Hawaiana o Mexicana»); sin ella el modelo decia que
+      // la hamburguesa estilo Mexicana no existe. PM conserva su resultado sin descripcion.
+      const conDescripcion = (await repo.findWhatsAppAgentConfig(organizationId, null).catch(() => null))?.perfil === "generico";
+      const descripcionDe = async (id: string): Promise<string | null> => (conDescripcion ? ((await repo.findProduct(organizationId, id).catch(() => null))?.description ?? null) : null);
       const buscarUna = async (consulta: string) => {
-      const productos = await searchProducts(repo, { propertyId: branch.propertyId, query: consulta });
+      const productosSinDescripcion = await searchProducts(repo, { propertyId: branch.propertyId, query: consulta });
+      const descripciones = new Map<string, string>();
+      for (const p of productosSinDescripcion.slice(0, 12)) {
+        const d = await descripcionDe(p.id);
+        if (d && d.trim() !== "") descripciones.set(p.id, d.trim().slice(0, 240));
+      }
+      const productos = productosSinDescripcion;
       // QA-PM-R5-voz-01 / reglas-05: el modelo buscaba "arrachera kilo", veia solo "Arrachera — 1 kg" y cotizaba el kilo cuando el cliente pidio tres cuartos ($350 de mas), o decia que
       // "no existe" 1.25 kg. Cada renglon por peso lleva las presentaciones REALES del mismo platillo y la regla para fracciones que no existen.
       const hayPeso = productos.some((p) => pesoDeProductoEnGramos(p.name) !== null);
@@ -2198,6 +2223,7 @@ async function dispatchTool(
           price: p.price,
           pack_size: p.packSize,
           requires_adult_confirmation: p.requiresAdultConfirmation,
+          ...(descripciones.has(p.id) ? { descripcion: descripciones.get(p.id) } : {}),
           ...unidadDeVentaWire(p),
           ...(p.ambiguo === true ? { ambiguo: true } : {}),
           ...(otras.length > 1
