@@ -12,7 +12,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { BUSQUEDA_PEDIDOS_MAX, MANAGER_ROLES, MOTIVOS_CANCELACION, normalizarBusquedaPedidos, assertOrderCanBeDispatched, cargaDeRepartidor, sugerirRepartidor, avisarProgramadosPromovidos, changeOrderStatus, esMotivoCancelacion, emitirAvisoProgramadoEnCocina, isOrderStatus, OrderStatusTransitionError, promoverProgramadosVencidos, RestaurantesConfigUnavailableError, tryNotifyStaffRepartidorAssigned } from "@atiende/domain-restaurantes";
+import { BUSQUEDA_PEDIDOS_MAX, MANAGER_ROLES, MOTIVOS_CANCELACION, normalizarBusquedaPedidos, assertOrderCanBeDispatched, cargaDeRepartidor, sugerirRepartidor, avisarProgramadosPromovidos, changeOrderStatus, esMotivoCancelacion, emitirAvisoProgramadoEnCocina, isOrderStatus, OrderStatusTransitionError, promoverProgramadosVencidos, RestaurantesConfigUnavailableError, tryNotifyStaffRepartidorAssigned, origenPedido, staffQueCapturo } from "@atiende/domain-restaurantes";
 import type { CandidatoRepartidor, CargaRepartidor, Order, OrderEnvioInfo, OrderPickupInfo, OrderScheduleInfo, RestaurantesRepository, StaffOrderNotificationRecord } from "@atiende/domain-restaurantes";
 import { cortarComandaDePedidoCancelado, encolarComandasDePromovidos } from "@atiende/domain-restaurantes/softrestaurant";
 import { Errors } from "../../../errors.ts";
@@ -254,6 +254,34 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     const scope = await resolveEffectivePropertyIds(deps, c, organizationId, null);
     if (scope !== null && !scope.includes(order.propertyId)) throw Errors.forbidden("No tienes acceso a este pedido.");
     return c.json({ order: (await serializeOrders(repo, organizationId, [order], vistaMinimaPii(c)))[0] });
+  });
+
+  // «Quien lo metio»: agente de WhatsApp, agente de voz, staff (con su nombre), tienda en linea, plataforma o importacion, con hora y canal.
+  // Mismo alcance por sucursal que el detalle. Sin telefonos ni correos: solo el nombre del miembro del equipo que lo capturo.
+  app.get("/v1/restaurantes/:propertyId/admin/orders/:orderId/origen", async (c) => {
+    assertVerticalRole(c, MANAGER_ROLES);
+    const repo = deps.restaurantesRepo(c.get("db"));
+    const organizationId = c.get("organizationId");
+    const orderId = c.req.param("orderId");
+    const order = await repo.findOrderById(organizationId, orderId);
+    if (!order) throw Errors.notFound("Pedido no encontrado.");
+    const scope = await resolveEffectivePropertyIds(deps, c, organizationId, null);
+    if (scope !== null && !scope.includes(order.propertyId)) throw Errors.forbidden("No tienes acceso a este pedido.");
+    const datos = await repo.getOrderOrigen(organizationId, orderId);
+    if (!datos) throw Errors.notFound("Pedido no encontrado.");
+    const staffId = staffQueCapturo(datos);
+    let nombre: string | null = null;
+    if (staffId) {
+      const staffRepo = deps.coreStaffRepo(c.get("db"));
+      for (const rol of ["owner", "admin", "staff"] as const) {
+        const m = (await staffRepo.listMembersByVerticalRole(organizationId, rol)).find((x) => x.userId === staffId);
+        if (m) {
+          nombre = m.fullName;
+          break;
+        }
+      }
+    }
+    return c.json({ origen: origenPedido(datos, nombre) });
   });
 
   app.patch("/v1/restaurantes/:propertyId/admin/orders/:orderId/status", async (c) => {

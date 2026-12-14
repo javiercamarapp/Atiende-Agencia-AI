@@ -498,3 +498,4 @@ export { calcularCargoEnvio, kmCobrables, tabuladorEnvio, tarifaEnvioValida, typ
 export { cotizarEnvio, ENVIO_POR_CONFIRMAR_MENSAJE, mensajeFueraDeCobertura, montoEnvio, notaEnvio, resolverDistanciaEnvio, type DistanciaEnvio, type EnvioCotizado, type FuenteDistanciaEnvio } from "./envio-pedido.ts";
 export * from "./cobros/index.ts";
 export * from "./propuestas/index.ts";
+export * from "./clientes-procedencia.ts";

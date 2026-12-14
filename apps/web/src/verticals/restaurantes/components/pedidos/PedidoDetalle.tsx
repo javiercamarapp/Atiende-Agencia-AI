@@ -3,14 +3,14 @@
 // EN VEZ de la lista mientras haya un pedido abierto; «Volver» regresa a la lista. Lo propio del monorepo: el estado real, el repartidor
 // asignado, la propina, la hora de recogida / programacion y el boton «Historial» (bitacora de transiciones).
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, Banknote, Bike, Clock, CreditCard, Globe, History, MapPin, MessageCircle, Mic, Phone, ShoppingCart, StickyNote, Store, Truck, User, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Banknote, Bike, Clock, CreditCard, Globe, History, MapPin, MessageCircle, Mic, Phone, ShoppingCart, StickyNote, Store, Truck, User, UserCheck, Wallet } from "lucide-react";
 import { Button, DataTable, RegionCargando, StatusBadge, cn, formatMoney, statusTone, useT } from "@atiende/ui";
-import type { Clave } from "@atiende/ui";
+import type { Clave, Traductor } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
 import { fechaAnioHoraEsMx, fechaCortaHoraEsMx, hora24EsMx } from "../../../../lib/formato-fecha.ts";
-import { etiquetaVenta, fetchOrder, fetchOrders, ORDER_STATUS_LABELS } from "../../lib/orders-client.ts";
-import type { OrderItem, OrderSummary } from "../../lib/orders-client.ts";
+import { etiquetaVenta, fetchOrder, fetchOrders, fetchOrigenPedido, ORDER_STATUS_LABELS } from "../../lib/orders-client.ts";
+import type { OrderItem, OrderSummary, OrigenPedidoWire } from "../../lib/orders-client.ts";
 import type { RepartidorMember } from "../../lib/staff-client.ts";
 import { ORDER_STATUS_TONES } from "../../lib/status-tones.ts";
 import "./mapa-entrega.css";
@@ -25,6 +25,30 @@ const ETIQUETA_FUENTE: Record<OrderSummary["source"], Clave> = {
 };
 /** Formas de pago conocidas: se traducen; otra (dato libre) se muestra tal cual. */
 const ETIQUETA_PAGO: Readonly<Record<string, Clave>> = { efectivo: "restaurantes.pago.efectivo", tarjeta: "restaurantes.pago.tarjeta", transferencia: "restaurantes.pago.transferencia" };
+
+const ETIQUETA_QUIEN: Record<OrigenPedidoWire["quien"], Clave> = {
+  agente_whatsapp: "restaurantes.pedidos.origen.agente_whatsapp",
+  agente_voz: "restaurantes.pedidos.origen.agente_voz",
+  staff: "restaurantes.pedidos.origen.staff",
+  tienda_web: "restaurantes.pedidos.origen.tienda_web",
+  plataforma: "restaurantes.pedidos.origen.plataforma",
+  importacion: "restaurantes.pedidos.origen.importacion",
+  desconocido: "restaurantes.pedidos.origen.desconocido",
+};
+const ETIQUETA_CANAL_CAPTURA: Record<NonNullable<OrigenPedidoWire["canalCaptura"]>, Clave> = {
+  llamada: "restaurantes.pedidos.origen.canal.llamada",
+  mostrador: "restaurantes.pedidos.origen.canal.mostrador",
+  whatsapp_manual: "restaurantes.pedidos.origen.canal.whatsapp_manual",
+};
+
+/** «Quien lo metio»: agente (WhatsApp o voz), la persona del equipo, la tienda, una plataforma o la importacion; con canal y hora. */
+function textoOrigen(o: OrigenPedidoWire, t: Traductor): string {
+  const quien = o.quien === "staff" && o.capturadoPorNombre ? t("restaurantes.pedidos.origen.staffNombre", { nombre: o.capturadoPorNombre }) : t(ETIQUETA_QUIEN[o.quien]);
+  const partes = [quien];
+  if (o.canalCaptura) partes.push(t(ETIQUETA_CANAL_CAPTURA[o.canalCaptura]));
+  if (o.fuente === "rappi" || o.fuente === "uber") partes.push(t(o.fuente === "rappi" ? "restaurantes.pedidos.origen.fuente.rappi" : "restaurantes.pedidos.origen.fuente.uber"));
+  return `${partes.join(" · ")} · ${hora24EsMx(o.creadoEn)}`;
+}
 
 function IconoFuente({ source, className }: { readonly source: OrderSummary["source"]; readonly className: string }) {
   if (source === "voice") return <Mic className={className} strokeWidth={1.75} aria-hidden="true" />;
@@ -63,6 +87,8 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
   const [reintento, setReintento] = useState(0);
   const [recientes, setRecientes] = useState<readonly OrderSummary[]>([]);
   const [cargandoRecientes, setCargandoRecientes] = useState(true);
+  // «Quien lo metio» (GET .../origen): `null` = consultando; "error" = no disponible (nunca tumba el detalle).
+  const [origen, setOrigen] = useState<OrigenPedidoWire | "error" | null>(null);
 
   useEffect(() => {
     let cancelado = false;
@@ -73,6 +99,17 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
       .then((o) => !cancelado && setDetalle(o))
       .catch((err: unknown) => !cancelado && setErrorDetalle(err instanceof Error ? err.message : t("restaurantes.pedidos.detalle.errorConsulta")))
       .finally(() => !cancelado && setCargando(false));
+    return () => {
+      cancelado = true;
+    };
+  }, [apiBaseUrl, token, propertyId, orderId, reintento]);
+
+  useEffect(() => {
+    let cancelado = false;
+    setOrigen(null);
+    fetchOrigenPedido(fetch, apiBaseUrl, token, propertyId, orderId)
+      .then((o) => !cancelado && setOrigen(o))
+      .catch(() => !cancelado && setOrigen("error"));
     return () => {
       cancelado = true;
     };
@@ -150,7 +187,12 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                 {detalle.customerPhone}
               </Dato>
               <Dato icono={<IconoFuente source={detalle.source} className="h-4 w-4" />} etiqueta={t("restaurantes.pedidos.detalle.canal")}>
-                {t(ETIQUETA_FUENTE[detalle.source])}
+                {ETIQUETA_FUENTE[detalle.source] ? t(ETIQUETA_FUENTE[detalle.source]) : detalle.source}
+              </Dato>
+              <Dato icono={<UserCheck className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.origen.titulo")}>
+                <span data-testid="pedido-origen" role={origen === null ? "status" : undefined}>
+                  {origen === null ? t("restaurantes.pedidos.origen.cargando") : origen === "error" ? t("restaurantes.pedidos.origen.noDisponible") : textoOrigen(origen, t)}
+                </span>
               </Dato>
               {detalle.customerAddress && (
                 <Dato icono={<MapPin className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.direccion")} className="min-[420px]:col-span-2">

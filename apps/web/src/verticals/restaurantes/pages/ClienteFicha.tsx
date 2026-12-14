@@ -38,7 +38,9 @@ import {
   actualizarPerfilCliente,
   borrarDomicilio,
   borrarMemoriaCliente,
+  etiquetaProcedencia,
   exportarDatosCliente,
+  fetchMetricasCliente,
   fetchCustomerDetail,
   fetchFichaCliente,
   fetchPoliticaReincidencia,
@@ -46,7 +48,7 @@ import {
   guardarPoliticaReincidencia,
   marcarPedidoFalso,
 } from "../lib/customers-client.ts";
-import type { CustomerDetail, DomicilioFicha, FichaCliente, GustoFicha, PoliticaReincidencia, TipoGusto } from "../lib/customers-client.ts";
+import type { CustomerDetail, DomicilioFicha, FichaCliente, GustoFicha, MetricasCliente, PoliticaReincidencia, TipoGusto } from "../lib/customers-client.ts";
 import { CUSTOMER_TIER_META, CUSTOMER_TIER_TONES, ORDER_STATUS_TONES, tierBadgeClase } from "../lib/status-tones.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
@@ -180,7 +182,12 @@ export function ClienteFichaPage({ apiBaseUrl, token, propertyId, orgSlug, role,
         </p>
       )}
 
-      {noDisponible && basica && <FichaBasica detalle={basica} />}
+      {noDisponible && basica && (
+        <>
+          <FichaBasica detalle={basica} />
+          <Compras api={{ apiBaseUrl, token, propertyId, customerId }} />
+        </>
+      )}
       {ficha && (
         <OcupadoContext.Provider value={ocupado}>
           <FichaCompleta
@@ -300,6 +307,8 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
         </dd>
       </dl>
 
+      <Compras api={api} />
+
       {ficha.notes && (
         <Seccion titulo={t("restaurantes.clienteFicha.notaCliente")}>
           <p className="m-0 text-ui text-foreground" data-testid="cliente-nota">
@@ -336,6 +345,94 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
       {puedeAdministrar && <Arco api={api} ejecutar={ejecutar} confirmar={confirmar} />}
       {dialogo}
     </>
+  );
+}
+
+/** Compras del cliente (migracion 118): ticket promedio, frecuencia, ultima compra, marcas y procedencia, calculadas en el servidor de los
+ * pedidos vigentes de ESTA organizacion (GET .../metricas). Un fallo aqui no tumba la ficha: ofrece reintentar. */
+function Compras({ api }: { readonly api: Api }) {
+  const t = useT(restaurantesClienteFicha);
+  const [metricas, setMetricas] = useState<MetricasCliente | "error" | null>(null);
+  const [intento, setIntento] = useState(0);
+
+  useEffect(() => {
+    let cancelado = false;
+    setMetricas(null);
+    fetchMetricasCliente(fetch, api.apiBaseUrl, api.token, api.propertyId, api.customerId)
+      .then((m) => !cancelado && setMetricas(m))
+      .catch(() => !cancelado && setMetricas("error"));
+    return () => {
+      cancelado = true;
+    };
+  }, [api.apiBaseUrl, api.token, api.propertyId, api.customerId, intento]);
+
+  return (
+    <Seccion titulo={t("restaurantes.clienteFicha.compras")}>
+      <div data-testid="cliente-compras" className="flex flex-col gap-3">
+        {metricas === null && (
+          <p role="status" className="m-0 text-ui text-muted-foreground">
+            {t("restaurantes.clienteFicha.comprasCargando")}
+          </p>
+        )}
+        {metricas === "error" && <EstadoError mensaje={t("restaurantes.clienteFicha.comprasError")} onReintentar={() => setIntento((n) => n + 1)} />}
+        {metricas !== null && metricas !== "error" && (
+          <>
+            {metricas.pedidos === 0 ? (
+              <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.clienteFicha.sinCompras")}</p>
+            ) : (
+              <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
+                <div>
+                  <dt className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.ticketPromedio")}</dt>
+                  <dd className="m-0 text-ui font-medium text-foreground" data-testid="compras-ticket">
+                    {metricas.ticketPromedio === null ? "—" : `$${formatMoney(metricas.ticketPromedio)}`}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.totalGastado")}</dt>
+                  <dd className="m-0 text-ui font-medium text-foreground">${formatMoney(metricas.totalGastado)}</dd>
+                  <dd className="m-0 text-xs text-muted-foreground">{t("restaurantes.clienteFicha.pedidosVigentes", { n: metricas.pedidos })}</dd>
+                </div>
+                <div>
+                  <dt className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.frecuencia")}</dt>
+                  <dd className="m-0 text-ui font-medium text-foreground" data-testid="compras-frecuencia">
+                    {metricas.frecuenciaDias === null ? t("restaurantes.clienteFicha.unaCompra") : t("restaurantes.clienteFicha.cadaDias", { dias: metricas.frecuenciaDias })}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.ultimaCompra")}</dt>
+                  <dd className="m-0 text-ui font-medium text-foreground">{metricas.ultimaCompra ? fechaHoraEsMx(metricas.ultimaCompra) : "—"}</dd>
+                </div>
+              </dl>
+            )}
+            {metricas.marcas.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5" data-testid="compras-marcas">
+                <span className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.pidioEn")}</span>
+                {metricas.marcas.map((m) => (
+                  <StatusBadge key={m.propertyId} dot={false} tone="info" className="px-2 py-0.5">
+                    {m.nombre ?? "—"} · {m.pedidos}
+                  </StatusBadge>
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5" data-testid="compras-procedencia">
+              <span className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.procedencia")}</span>
+              {!metricas.procedenciaDisponible ? (
+                <span className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.procedenciaNoDisponible")}</span>
+              ) : metricas.procedencia && metricas.procedencia.length > 0 ? (
+                metricas.procedencia.map((p) => (
+                  <StatusBadge key={p} dot={false} tone="neutral" className="px-2 py-0.5">
+                    {etiquetaProcedencia(p)}
+                  </StatusBadge>
+                ))
+              ) : (
+                <span className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.sinProcedencia")}</span>
+              )}
+            </div>
+            <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.clienteFicha.comprasNota")}</p>
+          </>
+        )}
+      </div>
+    </Seccion>
   );
 }
 

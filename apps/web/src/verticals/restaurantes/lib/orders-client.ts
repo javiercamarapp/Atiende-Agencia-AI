@@ -139,6 +139,25 @@ export async function fetchOrder(fetchImpl: typeof fetch, apiBaseUrl: string, to
   return body.order;
 }
 
+/** «Quien lo metio» (migracion 118 / 090): lo calcula el servidor; sin telefonos ni correos, solo el nombre de quien lo capturo. */
+export type QuienCapturoPedido = "agente_whatsapp" | "agente_voz" | "staff" | "tienda_web" | "plataforma" | "importacion" | "desconocido";
+
+export interface OrigenPedidoWire {
+  readonly quien: QuienCapturoPedido;
+  readonly fuente: "web" | "voice" | "whatsapp" | "admin" | "rappi" | "uber" | null;
+  readonly canalCaptura: "llamada" | "mostrador" | "whatsapp_manual" | null;
+  readonly capturadoPorNombre: string | null;
+  readonly creadoEn: string;
+}
+
+export async function fetchOrigenPedido(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, orderId: string): Promise<OrigenPedidoWire> {
+  const body = await fetchJson<{ origen?: OrigenPedidoWire }>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/orders/${encodeURIComponent(orderId)}/origen`, token);
+  const o = body?.origen;
+  // Sin la forma esperada (servidor viejo): error honesto; el detalle muestra «No disponible», nunca un origen inventado.
+  if (!o || typeof o.quien !== "string" || typeof o.creadoEn !== "string") throw new Error("origen no disponible");
+  return o;
+}
+
 /** Id corto del pedido para mostrar («a1b2c3d4»): los primeros 8 caracteres del uuid. */
 export function idCortoPedido(id: string): string {
   return id.slice(0, 8);

@@ -34,11 +34,12 @@ async function esperar(): Promise<void> {
 
 const TIERS = { metric: "gasto", BLACK: 1, PLATINUM: 2, GOLD: 3, BLUE: 4, withoutTier: 1 };
 
-function stub(opts: { lista?: unknown; kpis?: unknown; branches?: unknown; tiers?: unknown | "falla" | "ausente"; fallosLista?: number } = {}) {
+function stub(opts: { lista?: unknown; kpis?: unknown; branches?: unknown; tiers?: unknown | "falla" | "ausente"; fallosLista?: number; procedencias?: unknown } = {}) {
   let fallos = opts.fallosLista ?? 0;
   fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     if (url.endsWith("/admin/customers/kpis")) return json(opts.kpis ?? KPIS);
+    if (url.endsWith("/admin/customers/procedencias")) return json(opts.procedencias ?? { disponible: false });
     if (url.endsWith("/admin/kpis/customers")) return opts.tiers === "falla" ? json({ error: "x" }, 503) : opts.tiers === "ausente" ? json({}) : json({ tierDistribution: opts.tiers ?? TIERS });
     if (url === "https://api.test/v1/restaurantes/demo/admin/branches") return json(opts.branches ?? { branches: [{ propertyId: "prop-1", name: "Centro", slug: "c" }, { propertyId: "prop-2", name: "Norte", slug: "n" }] });
     if (url.endsWith("/customers/import/preview") && method === "POST") return json({ total: 3, validos: 2, duplicadosEnArchivo: 0, totalErrores: 1, errores: [{ renglon: 3, motivo: "Telefono invalido: se esperan 10 digitos (se acepta +52 o 521 al inicio)." }], muestra: [{ nombre: "Ana", telefonoEnmascarado: "******0001", direccion: null, notas: null }] });
@@ -52,7 +53,7 @@ function stub(opts: { lista?: unknown; kpis?: unknown; branches?: unknown; tiers
   });
   vi.stubGlobal("fetch", fetchMock);
 }
-const listados = () => fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith(BASE) && !u.includes("/kpis") && !u.includes("/import"));
+const listados = () => fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith(BASE) && !u.includes("/kpis") && !u.includes("/import") && !u.includes("/procedencias"));
 const q = (sel: string) => rendered!.container.querySelector<HTMLElement>(sel);
 const montar = (ctx: RestaurantesShellContext = CTX) => {
   rendered = renderComponent(
