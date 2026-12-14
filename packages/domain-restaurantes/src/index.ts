@@ -104,7 +104,7 @@ export { normalizePhone, canonicalizeMexicanPhone, toWhatsAppRecipient, maskPhon
 export { prepararImportacionClientes, IMPORTACION_MAX_FILAS } from "./clientes-importacion.ts";
 export type { ErrorRenglonImportacion, PreparacionImportacion } from "./clientes-importacion.ts";
 
-export { RESTAURANTES_ROLES, MANAGER_ROLES, REPARTIDOR_ROLES, STAFF_INVITE_ROLES, PLATFORM_ROLE_BY_VERTICAL_ROLE, isRestaurantesRole, ACCIONES_RESTAURANTES, ACCIONES_RESTAURANTES_LISTA, rolesParaAccion, puedeEjecutar, permisosEfectivos, ACCIONES_PERFIL_OPERATIVO, perfilPuede } from "./roles.ts";
+export { RESTAURANTES_ROLES, MANAGER_ROLES, REPARTIDOR_ROLES, STAFF_INVITE_ROLES, OWNER_ROLES, PLATFORM_ROLE_BY_VERTICAL_ROLE, isRestaurantesRole, ACCIONES_RESTAURANTES, ACCIONES_RESTAURANTES_LISTA, rolesParaAccion, puedeEjecutar, permisosEfectivos, ACCIONES_PERFIL_OPERATIVO, perfilPuede } from "./roles.ts";
 export type { PerfilOperativoStaff, AccionPerfilOperativo } from "./roles.ts";
 export type { RestaurantesRole, AccionRestaurantes } from "./roles.ts";
 

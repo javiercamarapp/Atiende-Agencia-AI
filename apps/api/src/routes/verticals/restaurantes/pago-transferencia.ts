@@ -7,7 +7,7 @@
 import { Hono } from "hono";
 import { assertVerticalRole, authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { MANAGER_ROLES, OrderValidationError, PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError } from "@atiende/domain-restaurantes";
+import { MANAGER_ROLES, OWNER_ROLES, OrderValidationError, PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError } from "@atiende/domain-restaurantes";
 import type { LecturaDatosTransferencia } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
@@ -65,7 +65,7 @@ export function restaurantesPagoTransferenciaRoutes(deps: AppDeps): Hono<CoreAut
 
   app.put(datosPath, async (c) => {
     // Datos bancarios del negocio: solo el dueño, y con alcance de toda la organizacion (la base exige lo mismo).
-    assertVerticalRole(c, ["owner"]);
+    assertVerticalRole(c, OWNER_ROLES);
     await assertAdminGeneral(deps, c);
     const organizationId = c.get("organizationId");
     const propertyId = c.req.param("propertyId");
