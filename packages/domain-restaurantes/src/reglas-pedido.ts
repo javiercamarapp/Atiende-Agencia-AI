@@ -35,7 +35,7 @@ export function normalizarCanal(raw: unknown): CanalPedido {
 }
 
 /** PM: propina SOLO con tarjeta. Sin politica configurada nunca se pregunta. */
-export function debePreguntarPropina(politica: PropinaPolitica | null, paymentMethod: "efectivo" | "tarjeta" | null | undefined): boolean {
+export function debePreguntarPropina(politica: PropinaPolitica | null, paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null | undefined): boolean {
   if (politica === "siempre") return true;
   if (politica === "solo_tarjeta") return paymentMethod === "tarjeta";
   return false;
@@ -97,7 +97,7 @@ export interface ReglasSucursalArgs {
    * se reconoce (calle sin nombre de colonia, "casa blanca") no se rechaza por eso (QA-PM-R3-whatsapp-05). Una colonia que SI se reconoce y NINGUNA
    * cobertura la incluye sigue rechazada. */
   readonly pinEnEstaSucursal?: () => Promise<boolean>;
-  readonly paymentMethod?: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod?: "efectivo" | "tarjeta" | "transferencia" | null;
   readonly propina?: number;
   /** "admin" (captura manual del staff) no se bloquea por horario. */
   readonly source?: "web" | "voice" | "whatsapp" | "admin";

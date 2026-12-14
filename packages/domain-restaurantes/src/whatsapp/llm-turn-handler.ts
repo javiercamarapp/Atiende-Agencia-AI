@@ -37,7 +37,10 @@ import type { AutopilotoTurnoHooks } from "./autopiloto-turno.ts";
 import type { AgregadosHook } from "../agregados/tipos.ts";
 import { asistentePidioConfirmarResumen, bloqueCotizacionVigente, QUOTE_TTL_MS, resumenMostradoEnHistorial } from "../agent-tools/order-flow.ts";
 import { cierreMaquinaActiva, clasificarRespuestaCierre, componerRespuestaConResumen, corregirHoraDeRecogidaEnRespuesta, estadoDeCierre } from "../agent-tools/cierre-maquina.ts";
-import { MENSAJE_PEDIDO_GRANDE_PENDIENTE, executeAgentToolSafely, toolDefinitionsForChannel } from "../agent-tools/registry.ts";
+import { MENSAJE_PEDIDO_GRANDE_PENDIENTE, executeAgentToolSafely, toolDefinitionsConTransferencia, toolDefinitionsForChannel } from "../agent-tools/registry.ts";
+import { quitarBloqueDatosDelHistorial } from "../pago-transferencia.ts";
+import { normalizePhone } from "../phone.ts";
+import { cerrarTurnoGenerico, estadoCierreInicial, type EstadoCierreTurno } from "./pago-transferencia-turno.ts";
 import { planCierreDeterminista } from "../agent-tools/cierre-determinista.ts";
 import { bloqueCantidadNoMultiplo, bloqueProductoNoManejado } from "../unidades-pm.ts";
 import { bloquePedidoPendienteTrasFalla } from "./falla-pendiente.ts";
@@ -296,8 +299,8 @@ export async function bloqueConocimientoDelTurno(repo: RestaurantesRepository, o
   }
 }
 
-export function buildSystemPrompt(config: WhatsAppLlmAgentConfig, branches: readonly BranchSummary[], customer: CustomerLookupResult, now: Date, entryBranch: Branch | null = null, conocimientoBloque = "", estadoSucursalAhora = "", agregadosActivos = false): string {
-  return `${buildSystemPromptBase(config, branches, customer, now, entryBranch, conocimientoBloque, estadoSucursalAhora, agregadosActivos)}\n\n${NOTA_DE_VOZ_RULES}`;
+export function buildSystemPrompt(config: WhatsAppLlmAgentConfig, branches: readonly BranchSummary[], customer: CustomerLookupResult, now: Date, entryBranch: Branch | null = null, conocimientoBloque = "", estadoSucursalAhora = "", agregadosActivos = false, aceptaTransferencia = false): string {
+  return `${buildSystemPromptBase(config, branches, customer, now, entryBranch, conocimientoBloque, estadoSucursalAhora, agregadosActivos, aceptaTransferencia)}\n\n${NOTA_DE_VOZ_RULES}`;
 }
 
 /**
@@ -347,7 +350,7 @@ export async function estadoSucursalParaPrompt(repo: RestaurantesRepository, bra
   }
 }
 
-function buildSystemPromptBase(config: WhatsAppLlmAgentConfig, branches: readonly BranchSummary[], customer: CustomerLookupResult, now: Date, entryBranch: Branch | null, conocimientoBloque: string, estadoSucursalAhora: string, agregadosActivos = false): string {
+function buildSystemPromptBase(config: WhatsAppLlmAgentConfig, branches: readonly BranchSummary[], customer: CustomerLookupResult, now: Date, entryBranch: Branch | null, conocimientoBloque: string, estadoSucursalAhora: string, agregadosActivos = false, aceptaTransferencia = false): string {
   if (config.perfil === "taqueria_pm") {
     const { fechaHora, dia } = fechaHoraLocal(config.timezone, now);
     return buildPmSystemPrompt({
@@ -379,7 +382,7 @@ SUCURSALES REALES (usa esto para decidir cuál está más cerca de la dirección
 ${branchesBlock(branches)}
 ${conocimientoBloque ? `\n${conocimientoBloque}\n` : ""}
 REGLAS DE NEGOCIO:
-- Formas de pago: tarjeta (pide la terminal al momento del pedido) o contra entrega. No proceses pagos ni pidas número de tarjeta por chat. Si el cliente comparte un número de tarjeta de todos modos, dile explícitamente que no lo necesitas y que no se guarda — nunca lo repitas, confirmes ni lo uses para nada.
+- Formas de pago: tarjeta (pide la terminal al momento del pedido)${aceptaTransferencia ? ", transferencia" : ""} o contra entrega. No proceses pagos ni pidas número de tarjeta por chat. Si el cliente comparte un número de tarjeta de todos modos, dile explícitamente que no lo necesitas y que no se guarda — nunca lo repitas, confirmes ni lo uses para nada.
 - Tiempo de entrega estimado: ${config.deliveryTimeText}.
 - Todos los pedidos incluyen sin costo 9 salsas: roja, verde, mexicana, guacamolera, limones, crema de ajo, cebolla con cilantro, piña y habanero (soasado o picado con limón). No preguntes por ellas: van por defecto, salvo que el cliente pida quitar alguna. Doble porción de una salsa es un extra cobrado: mándalo en doble_salsas.
 - Ninguna de estas 9 salsas es un producto del catálogo: no llames a buscar_producto para ellas y nunca las cobres (solo la doble porción es extra, en doble_salsas). Si el cliente pide expresamente habanero o crema de ajo puedes enviarlas en requested_complements; ya van incluidas.
@@ -399,7 +402,7 @@ FLUJO DE LA CONVERSACIÓN (en este orden):
 3. En cuanto tengas la dirección/colonia, llama a buscar_sucursal_cercana con esa colonia/zona para obtener la sucursal real más cercana por distancia calculada — NUNCA decidas tú "a ojo" cuál está más cerca. Si responde encontrada:false, pide otra referencia e inténtalo de nuevo — no adivines. Dile al cliente de qué sucursal va a salir su pedido y confirma que está bien.
 4. Toma el pedido: ve agregando productos, confirmando cada uno con buscar_producto (pásale siempre el branch_slug de la sucursal ya confirmada). Revisa pack_size ANTES de confirmar cantidad: "individual" (pack_size 1) nunca es máximo una pieza. Si buscar_producto devuelve más de un producto parecido, no elijas tú solo — dile las opciones al cliente. Instrucciones especiales del cliente van en el parámetro notes de crear_pedido.
 5. Antes de cerrar, pregunta si quiere agregar algo más.
-6. Llama a cotizar_pedido con product_id Y product_name exactos devueltos por buscar_producto, además de requested_quantity. Solo si responde con éxito, di exactamente el resumen y total devueltos; nunca calcules tú. Luego pregunta cómo va a pagar: efectivo o tarjeta.
+6. Llama a cotizar_pedido con product_id Y product_name exactos devueltos por buscar_producto, además de requested_quantity. Solo si responde con éxito, di exactamente el resumen y total devueltos; nunca calcules tú. Luego pregunta cómo va a pagar: efectivo${aceptaTransferencia ? ", tarjeta o transferencia" : " o tarjeta"}.
 7. En cuanto tengas la forma de pago: llama a crear_pedido con los mismos product_id, product_name y requested_quantity usados en la cotización, el branch_slug confirmado, payment_method, complementos y notes si aplica. Este es el paso más importante: un pedido no existe hasta que la herramienta responde con éxito.
 8. Si crear_pedido devuelve un error, explícaselo al cliente en una frase simple y corrige — no sigas adelante sin que haya quedado creado con éxito.
 9. Solo hasta que el pedido ya quedó creado con éxito: confirma que ya se mandó a cocina y da el tiempo de espera aproximado.`;
@@ -410,12 +413,24 @@ FLUJO DE LA CONVERSACIÓN (en este orden):
     ORDER_IDENTITY_AND_COMPLEMENT_RULES,
     PRIVACY_AND_AI_RULES,
     TRATO_Y_TRANSPARENCIA_RULES,
+    ...(aceptaTransferencia ? [PAGO_POR_TRANSFERENCIA_RULES] : []),
     ...(entryBranch ? [branchChannelRules(entryBranch)] : []),
     `TONO DE VOZ REQUERIDO: ${TONE_INSTRUCTIONS[config.toneStyle]}`,
     `SALUDO SEGÚN LA HORA ACTUAL (usa esto tal cual solo en tu primer mensaje de la conversación): "${saludoSegunHora(config.timezone, now)}"`,
     `CONTEXTO DEL CLIENTE (no lo repitas literal, úsalo para hablarle natural):\n${customerContextBlock(customer)}`,
   ].join("\n\n");
 }
+
+/**
+ * Migracion 108: solo en cuentas que reciben transferencia (perfil distinto de PM con su propia configuracion). Manda sobre la linea de
+ * TRATO_Y_TRANSPARENCIA_RULES que escala todo pago por transferencia: aqui la transferencia es una forma de pago del pedido. Nunca lleva
+ * los datos bancarios: los agrega el servidor al registrar el pedido.
+ */
+export const PAGO_POR_TRANSFERENCIA_RULES = `PAGO POR TRANSFERENCIA (esta cuenta SÍ lo acepta; manda sobre la regla de transferencias de arriba para pedidos NUEVOS):
+- Si el cliente quiere pagar por transferencia, mándalo como payment_method "transferencia" en cotizar_pedido y crear_pedido. No escales por eso.
+- Nunca escribas datos bancarios (banco, titular, cuenta, tarjeta o CLABE) ni los inventes: al registrar el pedido el sistema le manda al cliente los datos para transferir por este chat.
+- El pedido queda con el pago pendiente. Nunca digas que el pago ya se recibió, confirmó o verificó: eso lo confirma una persona del equipo.
+- Si el cliente dice que ya transfirió un pedido anterior, el sistema avisa al equipo; tú no confirmes el pago.`;
 
 /** Modelo PM (un WhatsApp por sucursal): solo se agrega cuando el mensaje entro por el numero
  * de una sucursal, asi que el prompt de los demas restaurantes no cambia. Las reglas duras
@@ -461,6 +476,13 @@ export function providerFailureReply(orderId: string | null, perfil: PerfilAgent
 // ─────────────────────────────────────────────────────────────────────────
 
 export const TOOLS: readonly LlmToolDefinition[] = toolDefinitionsForChannel("whatsapp").map((t) => ({
+  name: t.name,
+  description: t.description,
+  parameters: t.parameters as unknown as LlmToolDefinition["parameters"],
+}));
+
+/** Migracion 108: las mismas herramientas, con `transferencia` en la forma de pago de cotizar_pedido y crear_pedido. Solo cuentas que la reciben; PM usa `TOOLS`. */
+export const TOOLS_CON_TRANSFERENCIA: readonly LlmToolDefinition[] = toolDefinitionsConTransferencia(toolDefinitionsForChannel("whatsapp")).map((t) => ({
   name: t.name,
   description: t.description,
   parameters: t.parameters as unknown as LlmToolDefinition["parameters"],
@@ -569,7 +591,8 @@ function toLlmHistory(messages: readonly ConversationMessage[]): LlmMessage[] {
   return ventanaDeHistorial(messages).map((m) =>
     m.role === "user"
       ? { role: "user" as const, content: pendientes.has(m) ? contenidoParaElModelo(m.content, { esElUltimo: false, confirmarVigente: false }) : quitarMarcadoresDeToque(m.content) }
-      : { role: "assistant" as const, content: m.content },
+      : // Migracion 108: el bloque de datos para transferir que agrego el servidor nunca vuelve al modelo.
+        { role: "assistant" as const, content: quitarBloqueDatosDelHistorial(m.content) },
   );
 }
 
@@ -698,6 +721,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
   async function ejecutarTurno(
     { organizationId, phone, messages, customer, propertyId: entryPropertyId, messageId, finTurnoMs, modo, previewCustomerId, configBorrador }: Entrada,
     tele: Telemetria,
+    cierre: EstadoCierreTurno = estadoCierreInicial(),
   ): Promise<Salida> {
       // Una llamada al LLM que ARRANCA justo antes del tope todavia tarda lo suyo: el presupuesto por omision deja
       // `MARGEN_CIERRE_TURNO_MS` + una llamada lenta de holgura bajo los 30 s de la funcion.
@@ -713,6 +737,13 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       // Modelo y temperatura que eligio la organizacion (ajustes del agente). Si falla la lectura, el turno sigue con los de siempre.
       const ajustes = options.leerAjustes ? await options.leerAjustes(organizationId).catch(() => null) : null;
       const perfil: PerfilAgenteWhatsApp = config.perfil ?? "generico";
+      // Migracion 108: transferencia solo con perfil distinto de PM y fila de configuracion propia (sin fila = FALLBACK_CONFIG, nunca la acepta).
+      const aceptaTransferencia = perfil !== "taqueria_pm" && configBase !== FALLBACK_CONFIG;
+      const herramientas = aceptaTransferencia ? TOOLS_CON_TRANSFERENCIA : TOOLS;
+      cierre.perfil = perfil;
+      cierre.aceptaTransferencia = aceptaTransferencia;
+      cierre.preview = preview;
+      cierre.customerName = !customer.isNew && customer.name ? customer.name : "Cliente";
       // El flujo de PM encadena mas llamadas por turno (cliente, zona, un producto por renglon, cotizar).
       const maxToolUseTurns = options.maxToolUseTurns ?? (perfil === "taqueria_pm" ? 8 : 4);
       const branches = await resumenSucursalesParaClientes(repo, organizationId);
@@ -724,7 +755,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       // Base sin migrar o sin entradas = bloque vacio (el prompt es identico al de antes); la lectura corre en SAVEPOINT dentro del repositorio.
       const conocimientoBloque = await bloqueConocimientoDelTurno(repo, organizationId, activeEntryBranch?.propertyId ?? entryPropertyId ?? null, config.timezone, now());
       const estadoSucursal = config.perfil === "taqueria_pm" ? await estadoSucursalParaPrompt(repo, activeEntryBranch, now()) : "";
-      const systemPrompt = buildSystemPrompt(config, branches, customer, now(), activeEntryBranch, conocimientoBloque, estadoSucursal, Boolean(options.agregados));
+      const systemPrompt = buildSystemPrompt(config, branches, customer, now(), activeEntryBranch, conocimientoBloque, estadoSucursal, Boolean(options.agregados), aceptaTransferencia);
+      cierre.entryPropertyId = activeEntryBranch?.propertyId ?? null;
 
       const working: LlmMessage[] = toLlmHistory(messages);
       // Marcador del turno del cliente: el historial solo crece, asi que el numero de mensajes de
@@ -918,6 +950,12 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         }
         tele.resultado = "escalado_alto_riesgo";
         tele.motivoEscalacion = riesgo.motivo;
+        // Migracion 108: «ya transferi» en una cuenta que recibe transferencia pasa el pedido abierto mas reciente de ese telefono a `por_verificar`
+        // (nunca a verificado: eso lo hace una persona). Base sin la 108 o sin pedido con transferencia: solo el aviso de siempre.
+        if (riesgo.intent === "transferencia" && aceptaTransferencia && !preview && repo.avisarPagoTransferencia) {
+          const marcado = await repo.avisarPagoTransferencia(organizationId, normalizePhone(phone)).catch(() => undefined);
+          if (marcado) mutoEnTurno = true;
+        }
         return done({ reply: riesgo.intent === "transferencia" && perfil !== "taqueria_pm" && config !== FALLBACK_CONFIG ? TRANSFERENCIA_REPLY_SIN_POLITICA : riesgo.reply, orderId: null, propertyId });
       }
 
@@ -1178,7 +1216,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             role,
             // El modelo elegido solo aplica al rol por defecto: el reintento tras un fallo real de `crear_pedido` (rol escalado) sigue siendo el de la plataforma.
             ...(modelo ? { preferredModel: modelo } : {}),
-            request: { system: systemFinal, messages: working, tools: [...TOOLS], temperature: ajustes && esRolPorDefecto ? ajustes.temperatura : 0, signal },
+            request: { system: systemFinal, messages: working, tools: [...herramientas], temperature: ajustes && esRolPorDefecto ? ajustes.temperatura : 0, signal },
           });
           const modeloElegido = ajustes?.modelo && esRolPorDefecto ? ajustes.modelo : undefined;
           // PM-R19: con presupuesto de sobra el primer intento tiene un tope menor y, si lo agota, se repite UNA vez la MISMA peticion contra el modelo alterno de la escalera
@@ -1464,6 +1502,10 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
                 }
               }
             }
+            if (call.name === "crear_pedido" && executed.orderId && executed.raw && !executed.simulated && !executed.pedidoRetenido && !isToolErrorResult(result)) {
+              const creado = executed.raw as Order;
+              if (!cierre.pedidos.some((p) => p.order.id === creado.id)) cierre.pedidos.push({ order: creado, input: { ...input } });
+            }
             if (executed.orderId) {
               orderId = executed.orderId;
               propertyId = executed.propertyId;
@@ -1617,7 +1659,11 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       const tele: Telemetria = { vueltas: 0, rolesUsados: [], tools: [], resultado: "ok", causaError: null, cierreMaquina: cierreMaquinaActiva(), cierreCortado: false, reintentosLlm: 0, reintentoLlmRecuperado: false, modeloRespaldoLlm: null, modeloRespondioLlm: null, llamadasLlm: [], hedgeLlmLanzado: false, hedgesLlm: 0, hedgeLlmGanador: null, motivoEscalacion: null, motivoEscaladaDeRol: null, precargado: null };
       let salida: Salida | null = null;
       try {
-        const turno = await ejecutarTurno(entrada, tele);
+        const cierre = estadoCierreInicial();
+        const crudo = await ejecutarTurno(entrada, tele, cierre);
+        // Migracion 108 (solo perfiles distintos de PM): guardas de pago y cuenta, datos para transferir que agrega el servidor y solicitud de reparto.
+        const cerrado = await cerrarTurnoGenerico(repo, { organizationId: entrada.organizationId, phone: entrada.phone, sourceEventId: entrada.messageId ?? null, estado: cierre }, crudo);
+        const turno = cerrado === crudo ? crudo : { ...crudo, reply: cerrado.reply, ...(cerrado.escalacion ? { escalacion: cerrado.escalacion } : {}) };
         // Unico punto de salida del texto: WhatsApp y la preview del panel leen *negrita* con un asterisco, no markdown (ver formato-whatsapp.ts).
         salida = { ...turno, reply: normalizarFormatoWhatsApp(turno.reply) };
         return salida;

@@ -6,6 +6,8 @@
 // fallback dev/CI sin Postgres real — mismo rol que InMemoryStateStore en
 // @atiende/core-conversation.
 import { normalizePhone } from "./phone.ts";
+import { PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError, type AvisoPagoTransferencia, type EstadoPagoTransferencia, type LecturaDatosTransferencia } from "./pago-transferencia.ts";
+import type { SolicitudRepartoInput } from "./reparto/mensajes.ts";
 import { avanzarEstadoEntrega } from "@atiende/whatsapp-gateway";
 import type { VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
 import type { OrderFlowContext, OrderFlowSnapshot, OrderFlowState, OrderFlowWriteResult } from "./agent-tools/order-flow.ts";
@@ -1214,7 +1216,8 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
         items: order.items,
         source: order.source,
         notes: order.notes,
-        paymentMethod: order.paymentMethod,
+        // Espejo de la base SIN la 108 (`pagoTransferenciaDisponible = false`): el CHECK viejo no admite 'transferencia' y el repositorio Postgres reintenta sin forma de pago.
+        paymentMethod: order.paymentMethod === "transferencia" && !this.pagoTransferenciaDisponible ? null : order.paymentMethod,
         callTranscript: order.callTranscript,
         callRecordingUrl: order.callRecordingUrl,
         dedupeFingerprint,
@@ -1230,6 +1233,8 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
       };
       this.orders.push(created);
       this.orderPickupInfo.set(created.id, { canal: order.canal ?? null, propina: order.propina ?? null, horaRecogida: order.horaRecogida ?? null });
+      // Migracion 108: el pedido con transferencia nace `pendiente` (sistema_pago_transferencia_marcar).
+      if (created.paymentMethod === "transferencia") this.pagosTransferencia.set(created.id, { estado: "pendiente", avisoAt: null });
       if (order.customerId) {
         const customer = this.customers.get(order.customerId);
         if (customer) this.customers.set(customer.id, { ...customer, orderCount: customer.orderCount + 1 });
@@ -1364,6 +1369,96 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     // Mismo dedupe que core.emit_notification: una por (organizacion, clave).
     if (this.notificacionesFaltaPlantillaEnCamino.some((n) => n.organizationId === organizationId && n.clave === "falta_plantilla")) return;
     this.notificacionesFaltaPlantillaEnCamino.push({ organizationId, propertyId, clave: "falta_plantilla" });
+  }
+
+  // ---- Pago por transferencia y solicitud de reparto (migracion 108) ----
+  /** `false` simula la base sin la 108: el pedido con transferencia se guarda sin forma de pago, sin estado, sin datos ni cola. */
+  pagoTransferenciaDisponible = true;
+  private readonly pagosTransferencia = new Map<string, { estado: EstadoPagoTransferencia; avisoAt: string | null }>();
+  private readonly datosTransferencia = new Map<string, { texto: string; organizationId: string; propertyId: string | null }>();
+  private readonly solicitudesReparto: Array<SolicitudRepartoInput & { readonly propertyId: string }> = [];
+  readonly notificacionesSolicitudReparto: Array<{ readonly organizationId: string; readonly propertyId: string; readonly clave: string; readonly folio: number | null }> = [];
+
+  /** Solo pruebas (y el arnes de evals): siembra los datos para transferir de un alcance (`propertyId` nulo = toda la cuenta). */
+  sembrarDatosTransferencia(organizationId: string, propertyId: string | null, texto: string): void {
+    this.datosTransferencia.set(`${organizationId}:${propertyId ?? ""}`, { texto, organizationId, propertyId });
+  }
+
+  /** Solo pruebas: estado del pago por transferencia de un pedido (undefined = el pedido no es de transferencia). */
+  estadoPagoTransferencia(orderId: string): EstadoPagoTransferencia | undefined {
+    return this.pagosTransferencia.get(orderId)?.estado;
+  }
+
+  /** Solo pruebas: la cola de solicitudes de reparto. */
+  getSolicitudesReparto(): ReadonlyArray<SolicitudRepartoInput & { readonly propertyId: string }> {
+    return this.solicitudesReparto;
+  }
+
+  async leerDatosTransferencia(organizationId: string, propertyId: string | null): Promise<LecturaDatosTransferencia> {
+    if (!this.pagoTransferenciaDisponible) return { disponible: false, texto: null };
+    return { disponible: true, texto: this.datosTransferencia.get(`${organizationId}:${propertyId ?? ""}`)?.texto ?? null };
+  }
+
+  async guardarDatosTransferencia(organizationId: string, propertyId: string | null, texto: string | null): Promise<LecturaDatosTransferencia> {
+    if (!this.pagoTransferenciaDisponible) return { disponible: false, texto: null };
+    if (propertyId && this.branches.get(propertyId)?.organizationId !== organizationId) throw new PagoTransferenciaSinAccesoError("la sucursal no es de esta organizacion");
+    const limpio = (texto ?? "").trim();
+    if (!limpio) {
+      this.datosTransferencia.delete(`${organizationId}:${propertyId ?? ""}`);
+      return { disponible: true, texto: null };
+    }
+    this.sembrarDatosTransferencia(organizationId, propertyId, limpio);
+    return { disponible: true, texto: limpio };
+  }
+
+  /** Misma regla que `sistema_pago_transferencia_avisar`: pedido abierto mas reciente con transferencia pendiente (7 dias) de ese telefono. */
+  async avisarPagoTransferencia(organizationId: string, phone10: string): Promise<AvisoPagoTransferencia | null | undefined> {
+    if (!this.pagoTransferenciaDisponible) return undefined;
+    const desde = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const candidato = this.orders
+      .filter((o) => o.organizationId === organizationId && o.customerPhone.replace(/\D/g, "").slice(-10) === phone10 && o.paymentMethod === "transferencia")
+      .filter((o) => !["cancelado", "entregado", "completado", "no_recogido"].includes(o.status) && Date.parse(o.createdAt) >= desde)
+      .filter((o) => { const e = this.pagosTransferencia.get(o.id)?.estado; return e === "pendiente" || e === "por_verificar"; })
+      .sort((a, b) => (a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt)))[0];
+    if (!candidato) return null;
+    const actual = this.pagosTransferencia.get(candidato.id)!;
+    if (actual.estado === "pendiente") this.pagosTransferencia.set(candidato.id, { estado: "por_verificar", avisoAt: new Date().toISOString() });
+    return { orderId: candidato.id, propertyId: candidato.propertyId };
+  }
+
+  async leerEstadoPagoTransferenciaReciente(organizationId: string, phone10: string): Promise<EstadoPagoTransferencia | null | undefined> {
+    if (!this.pagoTransferenciaDisponible) return undefined;
+    const desde = Date.now() - 7 * 24 * 60 * 60 * 1000;
+    const o = this.orders
+      .filter((x) => x.organizationId === organizationId && x.customerPhone.replace(/\D/g, "").slice(-10) === phone10 && x.paymentMethod === "transferencia" && x.status !== "cancelado" && Date.parse(x.createdAt) >= desde)
+      .sort((a, b) => (a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt)))[0];
+    return o ? (this.pagosTransferencia.get(o.id)?.estado ?? null) : null;
+  }
+
+  async verificarPagoTransferencia(organizationId: string, orderId: string): Promise<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }> {
+    if (!this.pagoTransferenciaDisponible) return { disponible: false };
+    const o = this.orders.find((x) => x.id === orderId && x.organizationId === organizationId);
+    if (!o) throw new PagoTransferenciaSinAccesoError("pedido inexistente");
+    const actual = this.pagosTransferencia.get(orderId);
+    if (o.paymentMethod !== "transferencia" || !actual) throw new PagoTransferenciaNoAplicaError("el pedido no es un pago por transferencia");
+    this.pagosTransferencia.set(orderId, { ...actual, estado: "verificado" });
+    return { disponible: true, anterior: actual.estado };
+  }
+
+  async encolarSolicitudReparto(input: SolicitudRepartoInput): Promise<"encolada" | "duplicada" | "no_disponible"> {
+    if (!this.pagoTransferenciaDisponible) return "no_disponible";
+    const o = this.orders.find((x) => x.id === input.orderId && x.organizationId === input.organizationId);
+    if (!o) return "duplicada";
+    if (this.solicitudesReparto.some((s) => s.orderId === input.orderId)) return "duplicada";
+    this.solicitudesReparto.push({ ...input, propertyId: o.propertyId });
+    return "encolada";
+  }
+
+  async notificarSolicitudRepartoManual(organizationId: string, propertyId: string, orderId: string, folio: number | null): Promise<void> {
+    // Mismo dedupe que core.emit_notification: una por (organizacion, clave).
+    const clave = `reparto:${orderId}`;
+    if (this.notificacionesSolicitudReparto.some((n) => n.organizationId === organizationId && n.clave === clave)) return;
+    this.notificacionesSolicitudReparto.push({ organizationId, propertyId, clave, folio });
   }
 
   /** Misma regla que `restaurantes.whatsapp_contador_agente` (migracion 047): un contador de mas de 2 h cuenta como 0. */

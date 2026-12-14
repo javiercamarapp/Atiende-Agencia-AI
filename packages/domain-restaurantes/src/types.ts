@@ -208,7 +208,8 @@ export interface CreateOrderInput {
   readonly items: readonly CreateOrderItemInput[];
   readonly source: "web" | "voice" | "whatsapp" | "admin";
   readonly notes?: string;
-  readonly paymentMethod?: "efectivo" | "tarjeta";
+  /** `transferencia` solo la acepta el agente de WhatsApp de una cuenta que la recibe (migracion 108, ver pago-transferencia.ts). */
+  readonly paymentMethod?: "efectivo" | "tarjeta" | "transferencia";
   readonly idempotencyKey?: string;
   readonly adultConfirmed?: boolean;
   readonly requestedComplements?: readonly RequestedComplement[];
@@ -397,7 +398,7 @@ export interface Order {
   readonly items: readonly PersistedOrderItem[];
   readonly source: "web" | "voice" | "whatsapp" | "admin";
   readonly notes: string | null;
-  readonly paymentMethod: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null;
   readonly callTranscript: string | null;
   readonly callRecordingUrl: string | null;
   readonly dedupeFingerprint: string | null;

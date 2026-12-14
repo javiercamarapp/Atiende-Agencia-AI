@@ -24,6 +24,7 @@ import { fusionarRenglonesPorProducto } from "../promotions.ts";
 import { aclararGuacamoleExtra } from "../whatsapp/guards.ts";
 import { sanitizeInlineText } from "../text-sanitize.ts";
 import { OrderValidationError, esGuardaSqlDeNegocioDePedido } from "../errors.ts";
+import { TRANSFERENCIA_NO_ACEPTADA, type FormaPago } from "../pago-transferencia.ts";
 import { normalizePhone, toWhatsAppRecipient } from "../phone.ts";
 import { resolverMenuPdf } from "../menu-pdf.ts";
 import { mismosRenglones, VENTANA_PEDIDO_IGUAL_MIN } from "../pedido-igual-reciente.ts";
@@ -565,6 +566,36 @@ export function toolDefinitionsForChannel(channel: AgentChannel): readonly Agent
   });
 }
 
+/** Forma de pago que manda el modelo (lista cerrada); cualquier otra cosa = sin forma de pago. Si la cuenta acepta transferencia lo decide `aceptaTransferencia`. */
+function formaPagoDeEntrada(v: unknown): FormaPago | undefined {
+  return v === "efectivo" || v === "tarjeta" || v === "transferencia" ? v : undefined;
+}
+
+/** ¿Esta cuenta recibe transferencia por este canal? Solo WhatsApp, con fila de configuracion propia y perfil distinto de `taqueria_pm` (migracion 108). */
+export async function aceptaTransferencia(repo: RestaurantesRepository, ctx: Pick<AgentToolContext, "organizationId" | "channel" | "entryPropertyId" | "lockedPropertyId">): Promise<boolean> {
+  if (ctx.channel !== "whatsapp") return false;
+  const config = await repo.findWhatsAppAgentConfig(ctx.organizationId, ctx.entryPropertyId ?? ctx.lockedPropertyId ?? null);
+  return config !== null && (config.perfil ?? "generico") !== "taqueria_pm";
+}
+
+/**
+ * Definiciones de WhatsApp para una cuenta que SI recibe transferencia: `cotizar_pedido` y `crear_pedido` admiten `payment_method: "transferencia"`. Las de PM
+ * (y las de cualquier cuenta que no la recibe) son las de siempre, byte a byte. Nunca llevan los datos para transferir: esos los agrega el servidor a la respuesta.
+ */
+export function toolDefinitionsConTransferencia(defs: readonly AgentToolDefinition[]): readonly AgentToolDefinition[] {
+  return defs.map((t) => {
+    if (t.name !== "cotizar_pedido" && t.name !== "crear_pedido") return t;
+    const pm = t.parameters.properties.payment_method as Record<string, unknown> | undefined;
+    if (!pm) return t;
+    const payment_method = {
+      ...pm,
+      enum: ["efectivo", "tarjeta", "transferencia"],
+      description: "Forma de pago ya elegida: efectivo, tarjeta o transferencia. Con transferencia NO dicte datos bancarios: el sistema se los manda al cliente al registrar el pedido.",
+    };
+    return { ...t, parameters: { ...t.parameters, properties: { ...t.parameters.properties, payment_method } } } as AgentToolDefinition;
+  });
+}
+
 /** Campos de `cotizar_pedido` que solo existen en WhatsApp (los guarda el flujo para el cierre determinista). */
 const CAMPOS_DATOS_CLIENTE_EN_COTIZAR: ReadonlySet<string> = new Set(["customer_name", "customer_address", "indicaciones_acceso", "referencias_acceso", "direccion_etiqueta", "maps_url", "usar_ubicacion_compartida"]);
 
@@ -929,7 +960,7 @@ export function mapCreateOrderToolInput(ctx: AgentToolContext, input: Record<str
     items: toCreateOrderItems(input.items, lenient),
     source: ctx.channel === "voz" ? "voice" : "whatsapp",
     notes: str(input.notes),
-    paymentMethod: input.payment_method === "efectivo" || input.payment_method === "tarjeta" ? input.payment_method : undefined,
+    paymentMethod: formaPagoDeEntrada(input.payment_method),
     adultConfirmed: lenient ? input.adult_confirmed === true : typeof input.adult_confirmed === "boolean" ? input.adult_confirmed : undefined,
     requestedComplements: Array.isArray(input.requested_complements)
       ? input.requested_complements.map(canonicalRequestedComplement).filter((c): c is RequestedComplement => c !== null)
@@ -941,7 +972,7 @@ export function mapCreateOrderToolInput(ctx: AgentToolContext, input: Record<str
     ubicacionEntrega: ctx.ubicacionEntrega ?? undefined,
     // Los agentes rellenan los opcionales que no tienen con 0 o "" (efectivo_con 0, telefono_alterno ""): eso es "sin dato", no un dato invalido
     // (despues de fusionar efectivo_con y telefono_alterno, 15 crear_pedido de la medida fallaban por ese relleno y el cliente se quedaba sin pedido).
-    efectivoCon: typeof input.efectivo_con === "number" && (input.efectivo_con > 0 && input.payment_method !== "tarjeta") ? input.efectivo_con : undefined,
+    efectivoCon: typeof input.efectivo_con === "number" && (input.efectivo_con > 0 && input.payment_method !== "tarjeta" && input.payment_method !== "transferencia") ? input.efectivo_con : undefined,
     llevarTerminal: input.llevar_terminal === true ? true : undefined,
     indicacionesAcceso: str(input.indicaciones_acceso),
     telefonoAlterno: textoOpcional(input.telefono_alterno)?.trim() || undefined,
@@ -1056,6 +1087,11 @@ async function exigirOffsetDeLaSucursal(repo: RestaurantesRepository, ctx: Agent
 export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentToolContext, name: string, rawInput: Record<string, unknown>, opts: InvokeAgentToolOpts = {}): Promise<AgentToolOutcome> {
   const def = AGENT_TOOL_DEFINITIONS.find((t) => t.name === name);
   if (!def || !def.channels.includes(ctx.channel)) throw new OrderValidationError(`Herramienta desconocida: ${name}`);
+  // Migracion 108: la transferencia solo la acepta el WhatsApp de una cuenta con su propia configuracion y perfil distinto de `taqueria_pm`. Se rechaza ANTES de
+  // cotizar o crear (el pedido no existe), con un mensaje que le dice al agente que ofrezca efectivo o tarjeta.
+  if ((name === "cotizar_pedido" || name === "crear_pedido" || name === "repetir_pedido") && rawInput.payment_method === "transferencia" && !(await aceptaTransferencia(repo, ctx))) {
+    throw new OrderValidationError(TRANSFERENCIA_NO_ACEPTADA);
+  }
   // `plazo_minutos_servidor` es un campo INTERNO que solo pone `conHoraDeRecogidaRelativa`: lo que mande el modelo se descarta.
   const { plazo_minutos_servidor: _interno, ...entrada } = rawInput;
   // QA-PM-R4-reglas-11: una hora_recogida que no es texto (un epoch numerico) se ignoraba en silencio y el pedido salia sin hora (cocina lo trata como "para ya").
@@ -1313,11 +1349,11 @@ async function writeFlow(
 }
 
 /** Forma de pago y efectivo_con de una cotizacion: lo que manda el modelo; si lo omite se conserva el de la cotizacion vigente. Tarjeta descarta el efectivo_con (es relleno). */
-function pagoDeCotizacion(input: Record<string, unknown>, previo: OrderFlowContext | undefined): { quotedPago?: "efectivo" | "tarjeta"; quotedEfectivoCon?: number } {
-  const dado = input.payment_method === "efectivo" || input.payment_method === "tarjeta" ? input.payment_method : undefined;
+function pagoDeCotizacion(input: Record<string, unknown>, previo: OrderFlowContext | undefined): { quotedPago?: FormaPago; quotedEfectivoCon?: number } {
+  const dado = formaPagoDeEntrada(input.payment_method);
   const quotedPago = dado ?? previo?.quotedPago;
   const efDado = typeof input.efectivo_con === "number" && input.efectivo_con > 0 ? input.efectivo_con : undefined;
-  const quotedEfectivoCon = quotedPago === "tarjeta" ? undefined : (efDado ?? previo?.quotedEfectivoCon);
+  const quotedEfectivoCon = quotedPago === "tarjeta" || quotedPago === "transferencia" ? undefined : (efDado ?? previo?.quotedEfectivoCon);
   return { ...(quotedPago ? { quotedPago } : {}), ...(quotedEfectivoCon !== undefined ? { quotedEfectivoCon } : {}) };
 }
 
@@ -1327,7 +1363,7 @@ function pagoDeCotizacion(input: Record<string, unknown>, previo: OrderFlowConte
  * que habla de pago: si ese no da un billete valido (lo niega, es menor al total, es implausible) se conserva el del modelo. Tambien se detiene en un resumen mostrado con OTRO total
  * (el carrito cambio y el billete anterior ya no vale). Con tarjeta, o sin billete, no se toca nada (no se inventa).
  */
-function billeteDelCliente(pago: { quotedPago?: "efectivo" | "tarjeta"; quotedEfectivoCon?: number }, ctx: AgentToolContext, total: number): { quotedPago?: "efectivo" | "tarjeta"; quotedEfectivoCon?: number } {
+function billeteDelCliente(pago: { quotedPago?: FormaPago; quotedEfectivoCon?: number }, ctx: AgentToolContext, total: number): { quotedPago?: FormaPago; quotedEfectivoCon?: number } {
   if (pago.quotedPago !== "efectivo" || ctx.channel !== "whatsapp" || !ctx.conversacionReciente) return pago;
   for (const m of [...ctx.conversacionReciente].reverse()) {
     if (m.role === "assistant") {
@@ -2169,7 +2205,7 @@ async function dispatchTool(
         colonia: typeof input.colonia_entrega === "string" ? input.colonia_entrega : undefined,
         source: ctx.channel === "voz" ? "voice" : "whatsapp",
         ...(ctx.sharedLocation && ctx.channel === "whatsapp" ? { ubicacion: { lat: ctx.sharedLocation.lat, lng: ctx.sharedLocation.lng } } : {}),
-        paymentMethod: input.payment_method === "efectivo" || input.payment_method === "tarjeta" ? input.payment_method : undefined,
+        paymentMethod: formaPagoDeEntrada(input.payment_method),
         doubleSalsas: toDoubleSalsas(input.doble_salsas),
         programadoPara: toProgramadoPara(input.programado_para),
         promoCode: await compensacionPendiente(repo, ctx),

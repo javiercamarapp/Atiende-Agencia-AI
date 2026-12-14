@@ -59,6 +59,8 @@ export function confirmacionDePedido(pedido: unknown, opciones: OpcionesConfirma
   // `Order.total` NO incluye la propina (se cobra aparte, solo con tarjeta): se muestra para que el cliente sepa lo que se le cobrara.
   if (typeof p.propina === "number" && Number.isFinite(p.propina) && p.propina > 0) lineas.push(`*Propina:* ${dinero(p.propina)} (aparte del total)`);
   if (pago === "efectivo" || pago === "tarjeta") lineas.push(`*Pago:* ${pago}`);
+  // Migracion 108 (solo cuentas que reciben transferencia): nunca «pagado»; lo marca verificado una persona del equipo.
+  else if (pago === "transferencia") lineas.push("*Pago:* transferencia (pendiente de verificar)");
   if (esTexto(p.branch)) lineas.push(`*Sucursal:* ${p.branch.trim()}`);
   if (programado) lineas.push(`*Programado para:* ${programado}`);
   else if (recoger) lineas.push(`*Recoger a las:* ${recoger}`);

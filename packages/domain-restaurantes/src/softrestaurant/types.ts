@@ -19,7 +19,9 @@ export const SUCURSALES_POS = ["T1", "T2", "T3", "T4", "T5", "T6", "T7", "T8"] a
 export type SucursalPos = (typeof SUCURSALES_POS)[number];
 
 export type TipoComanda = "domicilio" | "recoger";
-export type FormaPagoComanda = "efectivo" | "tarjeta";
+// `transferencia`: solo cuentas cuyo agente la acepta (migracion 108). El contrato del POS aun no la define: `validarComandaInput` la rechaza y la comanda
+// queda para captura manual (con la nota «Pago: transferencia (por verificar)»), nunca se manda como efectivo.
+export type FormaPagoComanda = "efectivo" | "tarjeta" | "transferencia";
 
 export interface ModificadorComanda {
   /** Codigo del modificador en el POS (p. ej. "MOD-SIN-CEBOLLA"). */

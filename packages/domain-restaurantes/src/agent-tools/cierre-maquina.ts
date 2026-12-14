@@ -396,7 +396,7 @@ export function estadoDeCierre(snap: OrderFlowSnapshot | null, historial: readon
 // ---------------------------------------------------------------------------------------------------------------------
 
 export interface DatosDeCierre {
-  readonly pago?: "efectivo" | "tarjeta";
+  readonly pago?: "efectivo" | "tarjeta" | "transferencia";
   readonly efectivoCon?: number;
   readonly propinaMxn?: number;
   readonly propinaPct?: number;
@@ -651,6 +651,8 @@ export function resumenCanonico(e: EntradaResumen): string {
   const d = e.datos;
   if (d.pago === "efectivo") detalles.push(`Pago: efectivo${d.efectivoCon ? ` (paga con ${pesos(d.efectivoCon)})` : ""}`);
   else if (d.pago === "tarjeta") detalles.push("Pago: tarjeta");
+  // Migracion 108: los datos para transferir NO van en el resumen; el servidor los manda al registrar el pedido.
+  else if (d.pago === "transferencia") detalles.push("Pago: transferencia (le enviamos los datos al registrar su pedido)");
   // Politica operativa (#598) y decision NU-3: con tarjeta SIEMPRE se lleva terminal (a domicilio y al recoger); el cliente debe verlo antes de aceptar. Va en `detalles`, que nunca se recorta.
   if (d.pago === "tarjeta") detalles.push(e.canal === "recoger" ? "Tendremos terminal para cobrar con tarjeta al recoger" : "Llevará terminal para cobrar con tarjeta");
   if (d.propinaMxn) detalles.push(`Propina: ${pesos(d.propinaMxn)} (no suma al total)`);
@@ -779,8 +781,8 @@ export function decidirConfirmacion(e: EntradaDecision): DecisionConfirmacion {
  * traba el cierre (ni crea el pedido sin la propina que el cliente ya vio en el resumen).
  */
 export function datosDeCierreDeEntrada(input: Record<string, unknown>, ctx: OrderFlowContext): DatosDeCierre & { readonly heredaPropina: boolean } {
-  const pago = input.payment_method === "efectivo" || input.payment_method === "tarjeta" ? input.payment_method : ctx.quotedPago;
-  const efectivoCon = pago === "tarjeta" ? undefined : typeof input.efectivo_con === "number" && input.efectivo_con > 0 ? input.efectivo_con : ctx.quotedEfectivoCon;
+  const pago = input.payment_method === "efectivo" || input.payment_method === "tarjeta" || input.payment_method === "transferencia" ? input.payment_method : ctx.quotedPago;
+  const efectivoCon = pago === "tarjeta" || pago === "transferencia" ? undefined : typeof input.efectivo_con === "number" && input.efectivo_con > 0 ? input.efectivo_con : ctx.quotedEfectivoCon;
   let propinaMxn = typeof input.propina === "number" && input.propina > 0 ? input.propina : undefined;
   let propinaPct: number | undefined;
   const crudo = input.propina_porcentaje;
