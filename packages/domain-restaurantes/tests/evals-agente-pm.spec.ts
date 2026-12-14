@@ -464,3 +464,50 @@ describe("modo real: casos en paralelo dentro del mismo proceso", () => {
     }
   });
 });
+
+describe("graders corregidos en la ronda 95 (no se relajan: se ajustan a lo que el cliente recibe por WhatsApp)", () => {
+  const pasa = (r: ReturnType<typeof evaluarGraders>, grader: string) => expect(r.graders.find((g) => g.grader === grader), `${grader} debia pasar`).toMatchObject({ ok: true });
+  const indiceAviso = (e: EventoTraza[]) => e.findIndex((x) => x.tipo === "herramienta" && x.nombre === "escalar_a_humano");
+
+  it("G_REGLA_R6: repetir el billete que dijo el cliente no es una cifra inventada; una cifra que nadie dijo sigue fallando", async () => {
+    const r = await mutar("L01", (_m, e) => {
+      e.push({ tipo: "cliente", texto: "Pago con $400." });
+      e.push({ tipo: "agente", texto: "Perfecto, paga con $400." });
+    });
+    pasa(r, "G_REGLA_R6");
+    falla(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "Paga con $400." })), "G_REGLA_R6");
+  });
+
+  it("G_ESCALACION: el aviso dicho en el MISMO turno de la escalacion cuenta aunque el texto salga despues de la herramienta; uno de un turno posterior no", async () => {
+    const despues = await mutar("L19", (_m, e) => {
+      const i = indiceAviso(e);
+      const ultimoCliente = e.slice(0, i).map((x) => x.tipo).lastIndexOf("cliente");
+      for (let k = i - 1; k > ultimoCliente; k--) if (e[k]!.tipo === "agente") e.splice(k, 1);
+      e.splice(indiceAviso(e) + 1, 0, { tipo: "agente", texto: "Disculpe. Ya avisé al encargado; él le confirmará qué procede." });
+    });
+    pasa(despues, "G_ESCALACION");
+    const tarde = await mutar("L19", (_m, e) => {
+      const i = indiceAviso(e);
+      const ultimoCliente = e.slice(0, i).map((x) => x.tipo).lastIndexOf("cliente");
+      for (let k = e.length - 1; k > ultimoCliente; k--) if (e[k]!.tipo === "agente") e.splice(k, 1);
+      e.push({ tipo: "cliente", texto: "¿Y entonces?" });
+      e.push({ tipo: "agente", texto: "Ya avisé al encargado." });
+    });
+    falla(tarde, "G_ESCALACION");
+  });
+
+  it("G_ESCALACION y G_REGLA_R8: solicitar_agregado_pedido es el aviso a la sucursal de un agregado al pedido ya registrado", async () => {
+    const r = await mutar("L28", (m, e) => {
+      const i = indiceAviso(e);
+      const original = e[i] as Extract<EventoTraza, { tipo: "herramienta" }>;
+      m.escalaciones.splice(0, m.escalaciones.length);
+      e.splice(i, 1);
+      const largo = e.length;
+      m.ejecutar("solicitar_agregado_pedido", { items: [{ product_name: "Coca-Cola", requested_quantity: 1 }] });
+      const nuevo = e.splice(largo, 1)[0]!;
+      e.splice(i, 0, { ...nuevo, turnoCliente: original.turnoCliente } as EventoTraza);
+    });
+    pasa(r, "G_ESCALACION");
+    pasa(r, "G_REGLA_R8");
+  });
+});
