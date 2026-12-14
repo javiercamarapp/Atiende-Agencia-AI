@@ -73,12 +73,13 @@ test.describe("restaurantes: viaje completo de un pedido @viaje", () => {
     await expect(page.getByText("En los últimos 7 días vendiste")).toBeVisible();
 
     // 6. Cierra sesion y vuelve al login de restaurantes.
-    // En movil la cuenta vive al pie de la hoja «Más» («Salir»); en escritorio, al pie del menu lateral («Cerrar sesión»).
+    // En movil la cuenta vive al pie de la hoja «Más» («Salir»); en escritorio, en el menu de cuenta de la barra de grupos («Cerrar sesión»).
     if (esMovil(page)) {
       const hoja = await abrirMasMovil(page);
       await hoja.getByTestId("mas-cuenta").getByRole("button", { name: "Salir" }).click();
     } else {
-      await page.getByRole("button", { name: "Cerrar sesión" }).click();
+      await page.getByTestId("barra-grupos").locator("button.ds3-circulo-avatar").click();
+      await page.locator(".ds3-cuenta-menu").getByRole("button", { name: "Cerrar sesión" }).click();
     }
     await expect(page).toHaveURL(/\/restaurantes\/login/);
     vigilante.verificar();

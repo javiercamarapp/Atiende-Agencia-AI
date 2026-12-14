@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { afirmarModo, afirmarSinScrollHorizontal } from "../helpers/ds.ts";
 import { expect, test } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
-import { esMovil, sidebar } from "../helpers/navegacion.ts";
+import { esMovil, seccionesDelPanel } from "../helpers/navegacion.ts";
 import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 
 const BASE = `/restaurantes/${restaurantes.orgSlug}`;
@@ -20,7 +20,7 @@ test.describe("restaurantes resumen general @humo", () => {
     await page.goto(URL_GENERAL);
     await afirmarPantallaSana(page, "Resumen general");
     await expect(page.getByRole("heading", { level: 1, name: "Resumen general" })).toBeVisible();
-    if (!esMovil(page)) await expect(sidebar(page).getByRole("link", { name: "Resumen general", exact: true })).toBeVisible();
+    if (!esMovil(page)) expect((await seccionesDelPanel(page)).map((s) => s.texto)).toContain("Resumen general");
     await expect(page.getByTestId("resumen-general-datos")).toContainText("3 de 4");
     await expect(page.getByTestId("resumen-general-datos")).toContainText("SoftRestaurant");
     await expect(page.getByTestId("resumen-general-aviso")).toHaveCount(3);
@@ -64,7 +64,7 @@ test.describe("restaurantes resumen general @humo", () => {
     await iniciarSesion("restaurantes", "staff");
     await page.goto(URL_GENERAL);
     await expect(page.getByText("Solo para dueño o administrador")).toBeVisible();
-    if (!esMovil(page)) await expect(sidebar(page).getByRole("link", { name: "Resumen general", exact: true })).toHaveCount(0);
+    if (!esMovil(page)) expect((await seccionesDelPanel(page)).map((s) => s.texto)).not.toContain("Resumen general");
     vigilante.verificar();
   });
 

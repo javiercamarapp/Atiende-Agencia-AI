@@ -95,16 +95,16 @@ test.describe("UNI-MARCO restaurantes: una sola barra, un solo juego de controle
         const chat = await contarChat(page);
         const entradaChat = (raiz: Locator) => raiz.getByRole("link", { name: NOMBRE_CHAT }).or(raiz.getByRole("button", { name: NOMBRE_CHAT }));
         await expect(entradaChat(barra), `${nombre}: la barra no lleva boton de "Pregúntale a tus datos"`).toHaveCount(0);
-        // UNA sola entrada con ese nombre en toda la pantalla: la pildora del pie del menu lateral (el titulo de la barra del Copiloto es texto, no control).
-        expect(chat.total, `${nombre}: UNA sola entrada "Pregúntale a tus datos" visible`).toBe(1);
-        await expect(entradaChat(page.locator("aside")), `${nombre}: la entrada vive en el pie del menu`).toHaveCount(1);
+        // Rediseño estilo Skipper: la UNICA entrada al chat es «Pregúntale» del riel marino (enlace al Copiloto); ningun control repite el rotulo largo.
+        expect(chat.total, `${nombre}: ningun control "Pregúntale a tus datos" visible`).toBe(0);
+        await expect(page.getByTestId("riel-acciones").getByRole("link", { name: "Pregúntale", exact: true }), `${nombre}: la entrada vive en el riel`).toHaveAttribute("href", /\/copiloto$/);
         expect(chat.enMain, `${nombre}: ningun "Pregúntale a tus datos" dentro del cuerpo de la pagina`).toBe(0);
         await expect(barra.locator('[aria-label^="Notificaciones"]'), `${nombre}: sin campana en la barra`).toHaveCount(0);
         await expect(page.getByTestId("barra-pagina-fecha"), `${nombre}: sin chip de fecha`).toHaveCount(0);
         // La barra se aplana (display: contents) dentro de la zona del encabezado del marco: se mide la zona (44 px).
         if (!sinCabecera) expect(((await page.locator(".ds3-cabecera-zona").boundingBox())?.height ?? 99), `${nombre}: barra delgada (~44 px)`).toBeLessThanOrEqual(48);
-        // Las funciones siguen accesibles desde el pie del menu lateral.
-        await expect(page.locator("aside").getByRole("link", { name: "Notificaciones" }), `${nombre}: Notificaciones en el pie del menu`).toHaveCount(1);
+        // Las funciones siguen accesibles: la campana vive en la barra de grupos.
+        await expect(page.getByTestId("barra-campana"), `${nombre}: campana en la barra de grupos`).toHaveAttribute("href", /\/notificaciones$/);
         await expect(page.getByTestId("mobile-header"), `${nombre}: el encabezado movil no se ve en escritorio`).toBeHidden();
       } else {
         await expect(page.getByTestId("barra-pagina"), `${nombre}: la barra de escritorio no se ve en movil`).toBeHidden();

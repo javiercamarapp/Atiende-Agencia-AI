@@ -63,10 +63,15 @@ async function enlacesBarra(page: Page): Promise<EnlaceNav[]> {
     agregar(await leerEnlaces(menu));
     await cerrarPopover(page, menu);
   }
-  agregar((await leerEnlaces(barraGrupos(page))).filter((e) => !e.href.startsWith("#")));
   const cuenta = await abrirPopover(page, cuentaDeBarra(page), "ds3-cuenta-menu");
   agregar(await leerEnlaces(cuenta));
   await cerrarPopover(page, cuenta);
+  // La campana es solo icono: su nombre accesible cambia con el contador ("2 sin leer"); la pagina a la que lleva se llama Notificaciones.
+  const campana = barraGrupos(page).getByTestId("barra-campana");
+  if ((await campana.count()) > 0) {
+    const href = await campana.getAttribute("href");
+    if (href) agregar([{ texto: "Notificaciones", href }]);
+  }
   return [...unicos.values()];
 }
 
@@ -105,7 +110,13 @@ async function leerEnlaces(raiz: Locator): Promise<EnlaceNav[]> {
   for (let i = 0; i < n; i++) {
     const e = enlaces.nth(i);
     const href = await e.getAttribute("href");
-    if (href) salida.push({ texto: ((await e.innerText()) || (await e.getAttribute("aria-label")) || "").trim(), href });
+    // El enlace de la pagina actual en un menu de grupo lleva la marca "Aquí" (`.ds3-grupo-aqui`): no es parte del nombre del destino.
+    const texto = await e.evaluate((el) => {
+      const marca = el.querySelector<HTMLElement>(".ds3-grupo-aqui")?.innerText.trim() ?? "";
+      const todo = (el as HTMLElement).innerText.trim();
+      return marca && todo.endsWith(marca) ? todo.slice(0, -marca.length) : todo;
+    });
+    if (href) salida.push({ texto: (texto.trim() || (await e.getAttribute("aria-label")) || "").trim(), href });
   }
   return salida;
 }
