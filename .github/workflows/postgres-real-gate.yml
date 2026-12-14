@@ -4,9 +4,8 @@ name: Postgres real (gate)
 # ------------------------------------------------------------------------------
 # Auditoría final de 20 rubros (fable-5.1) sobre atiende-fusion, rubros 9 y 20:
 # el 0% de la suite de tests (4089+ specs) ejercita Postgres real — TODO corre
-# contra el repositorio en memoria de cada domain-<vertical>, que nunca aplica
-# RLS ni GRANT. `scripts/verify-outbox-grants/` y `scripts/verify-rentas-cron-rls/`
-# ya demostraban (a mano) que levantar un Postgres efímero real, aplicar las
+# contra el repositorio en memoria de cada paquete de dominio, que nunca aplica
+# RLS ni GRANT. `scripts/verify-outbox-grants/` ya demostraba (a mano) que levantar un Postgres efímero real, aplicar las
 # migraciones reales de supabase/migrations/, y correr las aserciones de RLS/GRANT
 # ahí es barato y funciona — pero eran scripts que un humano/agente corría
 # puntualmente, nunca un gate de CI. Este workflow institucionaliza eso: cualquier
@@ -31,13 +30,6 @@ name: Postgres real (gate)
 # - Es auto-descubrible: cualquier scripts/verify-<algo>/ nuevo que tenga
 #   bootstrap.sql + post-migrations.sql + assertions.sql queda cubierto por este
 #   mismo job sin tener que editar este archivo.
-# - Hoy cubre exactamente lo mismo que los dos scripts existentes:
-#     * scripts/verify-outbox-grants/  — GRANT EXECUTE + autorización interna de
-#       enqueue/claim/complete del email outbox (6 verticales) y
-#       organization_notification_recipients (despachos/licitaciones).
-#     * scripts/verify-rentas-cron-rls/ — el escape hatch de sesión-de-sistema en
-#       las policies RLS que tocan checkout-sweep-cron / ical-sync-cron /
-#       checkin-recordatorio / ical-feed-publico de rentas.
 # - ANTES de instalar psql/esperar a Postgres, corre
 #   `npm run verify:migration-versions` (scripts/verify-migration-versions/) — el
 #   guard agregado tras el bug real de #119/#120 (dos archivos de
@@ -62,7 +54,7 @@ name: Postgres real (gate)
 #   supabase/migrations/README.md) que este workflow no tiene. Deliberadamente
 #   separado de este job para no encadenar typecheck/lint/tests detrás de
 #   instalar Postgres real + aplicar 100+ migraciones.
-# - NO ejercita ninguna tabla/función/policy de las 6 verticales que no esté ya
+# - NO ejercita ninguna tabla/función/policy que no esté ya
 #   cubierta por un scripts/verify-*/assertions.sql existente — esto NO es un
 #   test de regresión general de todo el esquema, es exactamente el alcance que
 #   cada assertions.sql documenta en su propio README.
@@ -118,13 +110,11 @@ jobs:
   #                   package-lock.json, este workflow, .github/actions/, supabase/, packages/*/migrations/,
   #                   packages/db/, scripts/verify-*/ y scripts/eval-copiloto/ (los run.sh se leen archivos
   #                   entre carpetas verify-*, asi que cualquier cambio ahi corre todo).
-  #   citas        -> base o packages/domain-citas/ (citas-concurrencia, solo SQL).
-  #   licitaciones -> base o packages/domain-licitaciones/ (datos-empresa y step-up, solo SQL).
   #   restaurantes -> base o packages/domain-restaurantes/ (restaurantes-whatsapp-concurrencia, solo SQL).
   #   backend      -> base o cualquier codigo de servidor: apps/api, apps/voice-worker,
   #                   packages/** salvo packages/ui, tsconfig*.json, vitest*.ts, test-setup/ (gates que
   #                   ejecutan codigo TS real: whatsapp-concurrencia, preview de agente/voz, eval del
-  #                   Copiloto y rentas-concurrencia; importan apps/api y varios packages).
+  #                   Copiloto; importan apps/api y varios packages).
   cambios:
     name: Gates de Postgres que aplican a este cambio
     runs-on: ubuntu-latest
@@ -135,8 +125,6 @@ jobs:
     outputs:
       borrador: ${{ steps.f.outputs.borrador }}
       base: ${{ steps.f.outputs.base }}
-      citas: ${{ steps.f.outputs.citas }}
-      licitaciones: ${{ steps.f.outputs.licitaciones }}
       restaurantes: ${{ steps.f.outputs.restaurantes }}
       backend: ${{ steps.f.outputs.backend }}
     steps:
@@ -151,7 +139,7 @@ jobs:
           CAMBIADOS: ${{ github.event.pull_request.changed_files || 0 }}
         run: |
           set -uo pipefail
-          SALIDAS="base citas licitaciones restaurantes backend"
+          SALIDAS="base restaurantes backend"
           todos() { for k in $SALIDAS; do echo "$k=$1" >> "$GITHUB_OUTPUT"; done; echo "todos los gates=$1"; }
           echo "borrador=$BORRADOR" >> "$GITHUB_OUTPUT"
           if [ "$EVENTO" != "pull_request" ]; then
@@ -182,8 +170,6 @@ jobs:
           # Sin `grep -q` al final del tubo: con pipefail, el SIGPIPE del primer grep daria un falso "no".
           toca_backend() { [ -n "$(grep -E "$BACKEND" "$lista" | grep -vE '^packages/ui/')" ]; }
           decide base false
-          decide citas toca '^packages/domain-citas/'
-          decide licitaciones toca '^packages/domain-licitaciones/'
           decide restaurantes toca '^packages/domain-restaurantes/'
           decide backend toca_backend
 
@@ -296,12 +282,8 @@ jobs:
       - fallback-savepoint-gate
       - whatsapp-concurrencia-gate
       - restaurantes-agente-preview-pg-real-gate
-      - citas-concurrencia-gate
-      - datos-empresa-concurrencia-gate
-      - stepup-concurrencia-gate
       - restaurantes-whatsapp-concurrencia-gate
       - eval-copiloto-congelado
-      - rentas-concurrencia-gate
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -311,20 +293,14 @@ jobs:
           CAMBIOS: ${{ needs.cambios.result }}
           BORRADOR: ${{ needs.cambios.outputs.borrador }}
           E_BASE: ${{ needs.cambios.outputs.base }}
-          E_CITAS: ${{ needs.cambios.outputs.citas }}
-          E_LICITACIONES: ${{ needs.cambios.outputs.licitaciones }}
           E_RESTAURANTES: ${{ needs.cambios.outputs.restaurantes }}
           E_BACKEND: ${{ needs.cambios.outputs.backend }}
           R_SHARDS: ${{ needs.postgres-real-gate-shard.result }}
           R_SAVEPOINT: ${{ needs.fallback-savepoint-gate.result }}
           R_WA: ${{ needs.whatsapp-concurrencia-gate.result }}
           R_PREVIEW: ${{ needs.restaurantes-agente-preview-pg-real-gate.result }}
-          R_CITAS: ${{ needs.citas-concurrencia-gate.result }}
-          R_DATOS_EMPRESA: ${{ needs.datos-empresa-concurrencia-gate.result }}
-          R_STEPUP: ${{ needs.stepup-concurrencia-gate.result }}
           R_REST_WA: ${{ needs.restaurantes-whatsapp-concurrencia-gate.result }}
           R_COPILOTO: ${{ needs.eval-copiloto-congelado.result }}
-          R_RENTAS: ${{ needs.rentas-concurrencia-gate.result }}
         run: |
           if [ "$CAMBIOS" != "success" ]; then
             echo "::error::El job cambios no terminó en success ($CAMBIOS): no hay veredicto confiable"
@@ -344,12 +320,8 @@ jobs:
           revisar "fallback-savepoint" "$E_BASE" "$R_SAVEPOINT"
           revisar "whatsapp-concurrencia" "$E_BACKEND" "$R_WA"
           revisar "restaurantes-agente-preview" "$E_BACKEND" "$R_PREVIEW"
-          revisar "citas-concurrencia" "$E_CITAS" "$R_CITAS"
-          revisar "datos-empresa-concurrencia" "$E_LICITACIONES" "$R_DATOS_EMPRESA"
-          revisar "stepup-concurrencia" "$E_LICITACIONES" "$R_STEPUP"
           revisar "restaurantes-whatsapp-concurrencia" "$E_RESTAURANTES" "$R_REST_WA"
           revisar "eval-copiloto" "$E_BACKEND" "$R_COPILOTO"
-          revisar "rentas-concurrencia" "$E_BACKEND" "$R_RENTAS"
           if [ "$BORRADOR" = "true" ]; then
             echo "::notice::PR en borrador: gates omitidos; corren al marcarlo como listo para revision"
           fi
@@ -508,175 +480,6 @@ jobs:
       - name: scripts/verify-restaurantes-agente-preview-rate-limit/run.sh
         run: bash scripts/verify-restaurantes-agente-preview-rate-limit/run.sh
 
-  citas-concurrencia-gate:
-    name: Doble cita con 2+ conexiones simultaneas (scripts/verify-citas-concurrencia)
-    needs: cambios
-    if: needs.cambios.outputs.citas == 'true'
-    runs-on: ubuntu-latest
-    # Job APARTE (mismo servicio postgres que el gate de arriba): el runner generico run-gate.mjs ejecuta cada escenario de
-    # assertions.sql en UNA conexion, y esta verificacion necesita varias conexiones SIMULTANEAS (C-17). scripts/verify-citas-
-    # concurrencia/run.sh aplica las migraciones reales, dispara N conexiones con una "pistola de salida" (advisory lock) y comprueba
-    # sobre las RPC reales de citas que el EXCLUDE y la idempotencia aguantan la carrera: exactamente una gana, nunca dos citas activas.
-    # Sin assertions.sql a proposito: asi el auto-descubrimiento de run-gate.mjs no lo toma como un verify de una sola conexion.
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U postgres"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-    env:
-      PGHOST: 127.0.0.1
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      VERIFY_USE_EXISTING_PG: "1"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Confirmar cliente psql disponible
-        run: |
-          if ! command -v psql >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends postgresql-client
-          fi
-          psql --version
-
-      - name: Esperar a que el servicio Postgres acepte conexiones
-        run: |
-          for i in $(seq 1 30); do
-            if pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" >/dev/null 2>&1; then
-              echo "Postgres listo"
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "Postgres nunca quedó listo" >&2
-          exit 1
-
-      - name: scripts/verify-citas-concurrencia/run.sh
-        run: bash scripts/verify-citas-concurrencia/run.sh
-
-  datos-empresa-concurrencia-gate:
-    name: Decision de datos de empresa con 2 conexiones simultaneas (scripts/verify-licitaciones-aprobacion-datos-empresa/concurrencia.sh)
-    needs: cambios
-    if: needs.cambios.outputs.licitaciones == 'true'
-    runs-on: ubuntu-latest
-    # Job APARTE (mismo servicio postgres que el gate de arriba): el runner generico run-gate.mjs ejecuta cada escenario de assertions.sql en UNA
-    # conexion, y la transicion condicional de `licitaciones.decide_company_item` (migracion 036, WI-04) necesita DOS conexiones SIMULTANEAS: una
-    # retiene la decision sin confirmar y se comprueba que la otra espera un Lock; despues, 10 rondas con "pistola de salida" -- exactamente un
-    # ok y un conflict, una sola fila de bitacora. El concurrencia.sh vive junto a assertions.sql pero NO se llama run.sh, asi que el
-    # auto-descubrimiento de run-gate.mjs sigue corriendo solo el assertions.sql de ese directorio.
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U postgres"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-    env:
-      PGHOST: 127.0.0.1
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      VERIFY_USE_EXISTING_PG: "1"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Confirmar cliente psql disponible
-        run: |
-          if ! command -v psql >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends postgresql-client
-          fi
-          psql --version
-
-      - name: Esperar a que el servicio Postgres acepte conexiones
-        run: |
-          for i in $(seq 1 30); do
-            if pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" >/dev/null 2>&1; then
-              echo "Postgres listo"
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "Postgres nunca quedó listo" >&2
-          exit 1
-
-      - name: scripts/verify-licitaciones-aprobacion-datos-empresa/concurrencia.sh
-        run: bash scripts/verify-licitaciones-aprobacion-datos-empresa/concurrencia.sh
-
-  stepup-concurrencia-gate:
-    name: Consumo del step-up con 2 conexiones simultaneas (scripts/verify-licitaciones-stepup-y-bitacora/concurrencia.sh)
-    needs: cambios
-    if: needs.cambios.outputs.licitaciones == 'true'
-    runs-on: ubuntu-latest
-    # Job APARTE (mismo servicio postgres que el gate de arriba): el consumo de un solo uso del step-up (`core.consume_step_up`, migracion 038) necesita
-    # DOS conexiones SIMULTANEAS con el mismo jti: una retiene el consumo sin confirmar y se comprueba que la otra espera un Lock; despues, 10 rondas con
-    # "pistola de salida": exactamente una pasa. El concurrencia.sh NO se llama run.sh, asi que run-gate.mjs solo corre el assertions.sql de ese directorio.
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U postgres"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-    env:
-      PGHOST: 127.0.0.1
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      VERIFY_USE_EXISTING_PG: "1"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Confirmar cliente psql disponible
-        run: |
-          if ! command -v psql >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends postgresql-client
-          fi
-          psql --version
-
-      - name: Esperar a que el servicio Postgres acepte conexiones
-        run: |
-          for i in $(seq 1 30); do
-            if pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" >/dev/null 2>&1; then
-              echo "Postgres listo"
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "Postgres nunca quedó listo" >&2
-          exit 1
-
-      - name: scripts/verify-licitaciones-stepup-y-bitacora/concurrencia.sh
-        run: bash scripts/verify-licitaciones-stepup-y-bitacora/concurrencia.sh
-
   restaurantes-whatsapp-concurrencia-gate:
     name: WhatsApp y pedidos de restaurantes con 2+ conexiones simultaneas (scripts/verify-restaurantes-whatsapp-concurrencia)
     needs: cambios
@@ -786,60 +589,3 @@ jobs:
         run: |
           export COPILOTO_EVAL_DATABASE_URL="postgresql://${PGUSER}:${PGPASSWORD}@${PGHOST}:${PGPORT}/atiende_eval_copiloto"
           npx vite-node scripts/eval-copiloto/congelar.ts -- --check
-
-  rentas-concurrencia-gate:
-    name: Concurrencia real de rentas con N conexiones (scripts/verify-rentas-concurrencia)
-    needs: cambios
-    if: needs.cambios.outputs.backend == 'true'
-    runs-on: ubuntu-latest
-    # Job APARTE (mismo servicio postgres que el gate de arriba), mismo patron que citas-concurrencia-gate: el runner generico run-gate.mjs
-    # ejecuta cada escenario en UNA conexion y esta verificacion necesita N conexiones SIMULTANEAS (Rn-P3-12). run.sh aplica las
-    # migraciones reales, dispara las conexiones con una "pistola de salida" (advisory lock) y comprueba: 30 reservas misma unidad/fechas
-    # (1 gana, 0 deadlocks), back-to-back, statements concurrentes, claim/lease del lote iCal y aceptacion de invitaciones de staff.
-    # Sin assertions.sql a proposito: asi el auto-descubrimiento de run-gate.mjs no lo toma como un verify de una sola conexion.
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U postgres"
-          --health-interval=10s
-          --health-timeout=5s
-          --health-retries=5
-    env:
-      PGHOST: 127.0.0.1
-      PGPORT: 5432
-      PGUSER: postgres
-      PGPASSWORD: postgres
-      VERIFY_USE_EXISTING_PG: "1"
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Confirmar cliente psql disponible
-        run: |
-          if ! command -v psql >/dev/null 2>&1; then
-            sudo apt-get update
-            sudo apt-get install -y --no-install-recommends postgresql-client
-          fi
-          psql --version
-
-      - name: Esperar a que el servicio Postgres acepte conexiones
-        run: |
-          for i in $(seq 1 30); do
-            if pg_isready -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" >/dev/null 2>&1; then
-              echo "Postgres listo"
-              exit 0
-            fi
-            sleep 1
-          done
-          echo "Postgres nunca quedó listo" >&2
-          exit 1
-
-      - name: scripts/verify-rentas-concurrencia/run.sh
-        run: bash scripts/verify-rentas-concurrencia/run.sh
