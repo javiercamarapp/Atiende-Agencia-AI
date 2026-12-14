@@ -65,6 +65,9 @@ const IGUALES_PERMITIDOS = new Set<string>([
   "Orgs",
   "Radar",
   "{vertical} · {nombre}",
+  // Atajo de teclado y unidad de minutos: se escriben igual en ingles.
+  "Ctrl K",
+  "{n} min",
   // Prestamos del ingles que el espanol de la consola ya usa tal cual.
   "Staff",
   "Housekeeping",
