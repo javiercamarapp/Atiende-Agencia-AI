@@ -30,7 +30,7 @@ import { resolverMenuPdf } from "../menu-pdf.ts";
 import { mismosRenglones, VENTANA_PEDIDO_IGUAL_MIN } from "../pedido-igual-reciente.ts";
 import { PROPINA_PORCENTAJE_MAX } from "../whatsapp/guards.ts";
 import { composicionParaProducto, pesoPedidoEnConsulta } from "../peso-composicion.ts";
-import { pesoDeProductoEnGramos, unidadDeVenta } from "../product-search.ts";
+import { matchesProductSearch, pesoDeProductoEnGramos, tokenizeForProductSearch, unidadDeVenta } from "../product-search.ts";
 import { avisoUnidadPorTabla, ordenesInterpretadasSinPreguntar, piezasPorOrdenDe } from "../unidades-pm.ts";
 import { canonicalRequestedComplement, complementosExcluidosEnNotas, COMPLEMENTOS_PEDIBLES, DEFAULT_COMPLEMENTS, etiquetaComplementoResumen, isTortillaChoice, normalizarTortilla, PM_BASIC_COMPLEMENTS } from "../order-quote.ts";
 import { componentesLocales, estaAbiertoAhora, aperturaConExcepciones, evaluarUltimoPedido, fechaLocal, fraseUltimoPedido, horaHablada, horaLegible, tieneUltimoPedidoPorTipo } from "../horarios.ts";
@@ -2155,6 +2155,13 @@ async function dispatchTool(
               : { encontrada: false, estado: match.estado, mensaje: match.message };
       // Evals del grupo (14-dic): el modelo mando la CALLE como colonia («Privada Del Sol, casa 21») y escalo «zona no reconocida» aunque ya habia ubicado la
       // colonia. Fuera de PM, si no se encontro y el texto parece calle/numero, el resultado se lo dice para que siga con la colonia ya dada.
+      // Evals del grupo (14-dic): en una cuenta de varias marcas (perfil generico con fila propia) el modelo tomaba la sucursal mas cercana como la marca del pedido
+      // («Salamanca le atiende... no tenemos el Turkey Melt»). El resultado lo aclara: la cercana no decide la marca.
+      if (configAgente && perfilAgente !== "taqueria_pm" && (await repo.listBranchesForOrganization(organizationId)).length > 1 && result && typeof result === "object") {
+        Object.assign(result as Record<string, unknown>, {
+          nota_marcas: "En esta cuenta cada sucursal vende su propio menú. La más cercana no decide dónde va el pedido: cada producto va a la sucursal que lo vende (búsquelo ahí), y cotizar_pedido con la colonia del cliente dice si esa sucursal llega y cuánto cuesta el envío. No le diga al cliente que un producto no existe porque la cercana no lo vende.",
+        });
+      }
       if (perfilAgente !== "taqueria_pm" && match.estado !== "asignada" && match.estado !== "fuera_de_zona" && match.estado !== "sugerida" && coloniaDicha && pareceCalleNoColonia(String(input.colonia))) {
         const conPista = { ...(result as Record<string, unknown>), parece_calle: true, mensaje: `«${String(input.colonia).trim()}» parece la calle o el número de casa, no la colonia. Si el cliente ya le dio su colonia y la ubicó, siga con esa y ponga la calle en customer_address; si no, pregúntele solo la colonia. No escale por esto.` };
         return { result: conPista, raw: conPista, orderId: null, propertyId: null };
@@ -2203,14 +2210,60 @@ async function dispatchTool(
         };
       });
       };
+      // Evals del grupo de tres marcas (14-dic): fuera de PM cada sucursal puede ser OTRA MARCA con otro menu. La sucursal «mas cercana» no vende los tenders o el
+      // Philly Melt y el modelo respondia «no lo tenemos». Sin resultados en la sucursal pedida (y sin chat fijado a una sucursal), el resultado dice que marca lo vende.
+      const configBusqueda = ctx.lockedPropertyId ? null : await repo.findWhatsAppAgentConfig(organizationId, null);
+      const buscarEnOtras = configBusqueda && configBusqueda.perfil !== "taqueria_pm";
+      const enOtrasSucursales = async (consulta: string) => {
+        const otras = (await repo.listBranchesForOrganization(organizationId)).filter((b) => b.propertyId !== branch.propertyId);
+        const hallazgos: { branch_slug: string; branch_name: string; productos: { id: string; name: string; price: number }[] }[] = [];
+        for (const b of otras) {
+          const ps = await searchProducts(repo, { propertyId: b.propertyId, query: consulta });
+          if (ps.length > 0) hallazgos.push({ branch_slug: b.slug, branch_name: b.name, productos: ps.slice(0, 6).map((p) => ({ id: p.id, name: p.name, price: p.price })) });
+        }
+        return hallazgos;
+      };
+      // Agotado (evals del grupo, 14-dic): «un kilo de sirloin» con el kilo y el medio sin existencia devolvia solo el «Platillo de Sirloin» y el modelo no sabia que
+      // el kilo existe pero no hay hoy. Productos del menu que casan con la consulta literal y no estan a la venta en ninguna sucursal = sin existencia ahora.
+      const sinExistencia = async (consulta: string): Promise<string[]> => {
+        const tokens = tokenizeForProductSearch(consulta);
+        if (tokens.length === 0) return [];
+        const disponibles = new Set<string>();
+        for (const b of await repo.listBranchesForOrganization(organizationId)) for (const p of await repo.listAvailableProductsForBranch(b.propertyId)) disponibles.add(p.id);
+        return (await repo.listProducts(organizationId))
+          .filter((p) => !disponibles.has(p.id) && matchesProductSearch(tokens, { name: p.name, description: p.description, categoryName: p.categoryName, searchKeywords: p.searchKeywords }))
+          .slice(0, 6)
+          .map((p) => p.name);
+      };
+      const conOtraMarca = async (consulta: string, productos: unknown[]) => {
+        if (!buscarEnOtras || consulta.trim() === "") return null;
+        const agotados = await sinExistencia(consulta);
+        const avisoAgotado = agotados.length > 0 ? `Sin existencia ahora: ${agotados.map((n) => `«${n}»`).join(", ")}. Dígale al cliente que hoy no hay y ofrézcale una alternativa del menú; no lo cotice.` : null;
+        const hallazgos = productos.length > 0 ? [] : await enOtrasSucursales(consulta);
+        if (hallazgos.length === 0) return avisoAgotado ? { productos, sin_existencia: agotados, aviso: avisoAgotado } : null;
+        return {
+          productos: [],
+          en_otra_sucursal: hallazgos,
+          ...(agotados.length > 0 ? { sin_existencia: agotados } : {}),
+          aviso: `«${branch.name}» no lo vende, pero sí ${hallazgos.map((h) => `«${h.branch_name}»`).join(" y ")}. No le diga al cliente que no lo hay: cotícelo con el branch_slug de la sucursal que lo vende (a domicilio, con la colonia del cliente; si esa sucursal no llega a su zona, ofrézcale recoger).${avisoAgotado ? ` ${avisoAgotado}` : ""}`,
+        };
+      };
       const result = await buscarUna(String(input.query ?? ""));
       // PM-R20: consultas extra del mismo pedido en UNA llamada (ahorra una vuelta al modelo por producto). Sin ellas la forma del resultado no cambia. Solo lecturas, en orden.
       const extras = Array.isArray(input.consultas_adicionales)
         ? input.consultas_adicionales.filter((c): c is string => typeof c === "string" && c.trim() !== "").map((c) => c.slice(0, MAX_LARGO_CONSULTA_BUSCAR_PRODUCTO)).slice(0, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO)
         : [];
-      if (extras.length === 0) return { result, raw: result, orderId: null, propertyId: null };
-      const porConsulta = [{ query: String(input.query ?? ""), productos: result }];
+      if (extras.length === 0) {
+        const otraMarca = await conOtraMarca(String(input.query ?? ""), result);
+        if (otraMarca) return { result: otraMarca, raw: otraMarca, orderId: null, propertyId: null };
+        return { result, raw: result, orderId: null, propertyId: null };
+      }
+      const porConsulta: { query: string; productos: unknown[]; en_otra_sucursal?: unknown; aviso?: string }[] = [{ query: String(input.query ?? ""), productos: result }];
       for (const consulta of extras) porConsulta.push({ query: consulta, productos: await buscarUna(consulta) });
+      for (const grupo of porConsulta) {
+        const otraMarca = await conOtraMarca(grupo.query, grupo.productos);
+        if (otraMarca) Object.assign(grupo, otraMarca);
+      }
       const agrupado = { resultados: porConsulta };
       return { result: agrupado, raw: agrupado, orderId: null, propertyId: null };
     }
