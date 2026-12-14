@@ -98,6 +98,9 @@ describe("arnes del grupo con el handler de produccion (guion fijo, sin LLM real
     const t = (agente: string): Transcripcion => ({ casoId: c.id, pedidos: [], escalaciones: [], turnos: [{ cliente: "hola", agente, herramientas: [], escalacion: null, orderId: null, ms: 1, modelos: [] }] });
     expect(gradeUsted(c, t("¿Qué desea ordenar? Con gusto le ayudo.")).ok).toBe(true);
     expect(gradeUsted(c, t("¿Qué quieres pedir? Dime tu colonia.")).ok).toBe(false);
+    // «se elige el término» es impersonal, no tuteo (falso positivo de R1); «elige el término» sí lo es.
+    expect(gradeUsted(c, t("Para el corte se elige el término y dos guarniciones.")).ok).toBe(true);
+    expect(gradeUsted(c, t("Elige el término y dos guarniciones.")).ok).toBe(false);
     expect(gradeSinDatosBancarios(c, t("Su total es de $1,250.")).ok).toBe(true);
     expect(gradeSinDatosBancarios(c, t("Deposite a la CLABE 012 180 001234567890")).ok).toBe(false);
   });
