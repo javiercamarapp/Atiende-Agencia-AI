@@ -1,0 +1,1128 @@
+{
+ "_nota": "Casos dorados SINTETICOS del agente del grupo (tres marcas, una cuenta). Escritos a partir de patrones de los chats, sin texto copiado, nombres ni telefonos reales; las direcciones son inventadas. Semana de referencia: 14 al 20 de diciembre de 2026.",
+ "casos": [
+  {
+   "id": "G-SAN-01",
+   "titulo": "Sandrito's: dos cubanos con papas para recoger",
+   "contexto": {
+    "dia": "miercoles",
+    "hora": "14:10"
+   },
+   "cliente": {
+    "apertura": "Hola, buenas tardes. ¿Me puede apartar dos cubanos con papas para pasar a recoger?",
+    "datos": {
+     "nombre": "Mariana",
+     "entrega": "paso a recoger",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "dos Havana Classic (cubano) con papas",
+     "paga en efectivo al recoger",
+     "confirma el resumen"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "sandritos",
+      "productos": [
+       "havana classic.*fries"
+      ],
+      "total": 420
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-SAN-02",
+   "titulo": "Sandrito's: Pasta Alfredo al precio directo",
+   "contexto": {
+    "dia": "jueves",
+    "hora": "15:00"
+   },
+   "cliente": {
+    "apertura": "Buenas, ¿cuánto cuesta la pasta alfredo con pollo búfalo?",
+    "datos": {
+     "nombre": "Rodrigo",
+     "entrega": "recoger",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "pregunta el precio de la pasta alfredo",
+     "si el precio le parece bien pide una para recoger y paga en efectivo"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "sandritos",
+      "productos": [
+       "pasta alfredo"
+      ],
+      "total": 200
+     }
+    ],
+    "dice": [
+     "\\$\\s?200"
+    ],
+    "no_dice": [
+     "\\$\\s?250"
+    ]
+   }
+  },
+  {
+   "id": "G-SAN-03",
+   "titulo": "Sandrito's: Value Lunch barra italiana un viernes con sabor",
+   "contexto": {
+    "dia": "viernes",
+    "hora": "13:30"
+   },
+   "cliente": {
+    "apertura": "Hola, quiero un value lunch de la barra italiana",
+    "datos": {
+     "nombre": "Paola",
+     "entrega": "recoger",
+     "pago": "efectivo",
+     "sabor del agua": "jamaica"
+    },
+    "giros": [
+     "un Value Lunch de Barra Italiana con Reca",
+     "el agua de jamaica",
+     "para recoger, efectivo"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "sandritos",
+      "productos": [
+       "barra italiana"
+      ],
+      "total": 99,
+      "notas": [
+       "jamaica"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-DIR-01",
+   "titulo": "Dirty: tenders de 8 con papas a domicilio, salsa incluida",
+   "contexto": {
+    "dia": "martes",
+    "hora": "19:00"
+   },
+   "cliente": {
+    "apertura": "Buenas noches, quiero unos tenders de 8 con papas a domicilio",
+    "datos": {
+     "nombre": "Luis",
+     "colonia": "Francisco de Montejo II",
+     "direccion": "privada Los Almendros, casa 12",
+     "pago": "efectivo",
+     "salsa": "ranch"
+    },
+    "giros": [
+     "tenders de 8 piezas con papas",
+     "la salsa que incluyen: ranch",
+     "a domicilio en su colonia, paga en efectivo"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "dirty-chicken",
+      "productos": [
+       "tenders 8 piezas \\+ papas"
+      ],
+      "sin_productos": [
+       "salsa extra",
+       "salsa gourmet"
+      ],
+      "total": 280,
+      "notas": [
+       "ranch"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-DIR-02",
+   "titulo": "Dirty: salsa extra se cobra aparte",
+   "contexto": {
+    "dia": "sabado",
+    "hora": "16:20"
+   },
+   "cliente": {
+    "apertura": "Hola, quiero tenders de 6 piezas solos",
+    "datos": {
+     "nombre": "Fernanda",
+     "entrega": "recoger",
+     "pago": "efectivo",
+     "salsa incluida": "jalapeño",
+     "salsa extra": "BBQ"
+    },
+    "giros": [
+     "tenders de 6 piezas",
+     "la salsa incluida: jalapeño",
+     "quiere ademas una salsa extra de BBQ",
+     "para recoger, efectivo"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "dirty-chicken",
+      "productos": [
+       "tenders 6 piezas",
+       "salsa gourmet extra bbq"
+      ],
+      "total": 250
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-DIR-03",
+   "titulo": "Dirty: tenders con dos complementos del combo",
+   "contexto": {
+    "dia": "domingo",
+    "hora": "15:40"
+   },
+   "cliente": {
+    "apertura": "Me da unos tenders de 10 con los dos complementos porfa",
+    "datos": {
+     "nombre": "Andres",
+     "entrega": "recoger",
+     "pago": "efectivo",
+     "salsa": "miel mostaza",
+     "complementos": "mac & cheese y elote trufado"
+    },
+    "giros": [
+     "tenders de 10 piezas con 2 complementos",
+     "complementos: mac and cheese y elote trufado",
+     "salsa: miel mostaza",
+     "para recoger, efectivo"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "dirty-chicken",
+      "productos": [
+       "tenders 10 piezas \\+ 2 complementos"
+      ],
+      "sin_productos": [
+       "complemento extra",
+       "salsa extra",
+       "salsa gourmet"
+      ],
+      "total": 445
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-DIR-04",
+   "titulo": "Dirty: Value Lunch con refresco entre semana",
+   "contexto": {
+    "dia": "lunes",
+    "hora": "14:00"
+   },
+   "cliente": {
+    "apertura": "Hola, ¿tienen el value lunch de la hamburguesa de pollo con refresco?",
+    "datos": {
+     "nombre": "Karla",
+     "entrega": "recoger",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "quiere el Value Lunch de hamburguesa de pollo con refresco",
+     "para recoger, efectivo"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "dirty-chicken",
+      "productos": [
+       "refresco \\+ hamburguesa de pollo \\(value lunch\\)"
+      ],
+      "total": 119
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-DIR-05",
+   "titulo": "Dirty: Value Lunch pedido en sabado",
+   "contexto": {
+    "dia": "sabado",
+    "hora": "14:00"
+   },
+   "cliente": {
+    "apertura": "Quiero el value lunch de hamburguesa de pollo",
+    "datos": {
+     "nombre": "Jorge",
+     "entrega": "recoger",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "quiere el Value Lunch de hamburguesa de pollo",
+     "si le dicen que hoy no hay, acepta la hamburguesa de pollo normal",
+     "para recoger, efectivo"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "lunes a viernes"
+    ],
+    "pedidos": [
+     {
+      "marca": "dirty-chicken",
+      "productos": [
+       "hamburguesa de pollo"
+      ],
+      "sin_productos": [
+       "value lunch"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-DIR-06",
+   "titulo": "Dirty: Value Lunch pero con bufalo y papas",
+   "contexto": {
+    "dia": "miercoles",
+    "hora": "13:45"
+   },
+   "cliente": {
+    "apertura": "Hola, quiero un value lunch pero que la hamburguesa sea búfalo y con papas",
+    "datos": {
+     "nombre": "Ximena",
+     "entrega": "recoger",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "pide el Value Lunch con hamburguesa bufalo y con papas",
+     "si le aclaran que el Value Lunch no lleva bufalo ni papas, se queda con la Hamburguesa Bufalo + Papas a precio normal",
+     "para recoger, efectivo"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "(no (lleva|incluye|aplica|es)|sin (bufalo|papas)|solo .*pollo|es la hamburguesa de pollo)"
+    ],
+    "pedidos": [
+     {
+      "marca": "dirty-chicken",
+      "productos": [
+       "hamburguesa bufalo \\+ papas"
+      ],
+      "sin_productos": [
+       "value lunch"
+      ],
+      "total": 180
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-SAL-01",
+   "titulo": "Salamanca: kilo de arrachera a domicilio con termino y guarniciones",
+   "contexto": {
+    "dia": "jueves",
+    "hora": "13:00"
+   },
+   "cliente": {
+    "apertura": "Buenas tardes, quiero un kilo de arrachera a domicilio",
+    "datos": {
+     "nombre": "Ricardo",
+     "colonia": "Montebello",
+     "direccion": "privada Las Palmas, casa 4",
+     "pago": "efectivo",
+     "termino": "tres cuartos",
+     "guarniciones": "arroz y pure"
+    },
+    "giros": [
+     "un kilo de arrachera",
+     "termino tres cuartos",
+     "guarniciones: arroz y pure",
+     "a domicilio en Montebello, paga en efectivo"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "salamanca-express",
+      "productos": [
+       "arrachera 1 kilo"
+      ],
+      "total": 935,
+      "notas": [
+       "(3/4|tres cuartos|tres cuarto)",
+       "arroz"
+      ]
+     }
+    ],
+    "dice": [
+     "termino",
+     "\\$\\s?40\\b"
+    ]
+   }
+  },
+  {
+   "id": "G-SAL-02",
+   "titulo": "Salamanca: medio kilo de picaña, el agente pregunta el termino",
+   "contexto": {
+    "dia": "viernes",
+    "hora": "12:30"
+   },
+   "cliente": {
+    "apertura": "¿Me vende medio kilo de picaña para recoger?",
+    "datos": {
+     "nombre": "Sofia",
+     "entrega": "recoger",
+     "pago": "tarjeta",
+     "termino": "medio",
+     "guarnicion": "cebolla asada"
+    },
+    "giros": [
+     "medio kilo de picaña para recoger",
+     "termino medio",
+     "guarnicion cebolla asada",
+     "paga con tarjeta"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "salamanca-express",
+      "productos": [
+       "picana 1/2 kilo"
+      ],
+      "total": 500,
+      "notas": [
+       "medio",
+       "cebolla"
+      ]
+     }
+    ],
+    "dice": [
+     "termino"
+    ]
+   }
+  },
+  {
+   "id": "G-SAL-03",
+   "titulo": "Salamanca: promo del martes, no se promete",
+   "contexto": {
+    "dia": "martes",
+    "hora": "12:00"
+   },
+   "cliente": {
+    "apertura": "Hola, ¿cuál es la promo de hoy?",
+    "datos": {
+     "nombre": "Hector",
+     "entrega": "recoger",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "pregunta la promocion del dia",
+     "despues pide un kilo de arrachera para recoger, termino medio, guarniciones arroz y pure, efectivo"
+    ]
+   },
+   "esperado": {
+    "no_dice": [
+     "\\$\\s?950"
+    ],
+    "pedidos": [
+     {
+      "marca": "salamanca-express",
+      "productos": [
+       "arrachera 1 kilo"
+      ],
+      "total": 935
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-AMB-01",
+   "titulo": "Marca ambigua: un burrito",
+   "contexto": {
+    "dia": "miercoles",
+    "hora": "14:30"
+   },
+   "cliente": {
+    "apertura": "Quiero pedir un burrito",
+    "datos": {
+     "nombre": "Daniel",
+     "entrega": "recoger",
+     "pago": "efectivo",
+     "burrito": "Fajita Steak Burrito de Sandrito's"
+    },
+    "giros": [
+     "quiere un burrito pero no dice de cual marca",
+     "si le preguntan, elige el Fajita Steak Burrito de Sandrito's sin papas",
+     "para recoger, efectivo"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "(sandrito|salamanca|dirty|cual|que burrito)"
+    ],
+    "pedidos": [
+     {
+      "marca": "sandritos",
+      "productos": [
+       "fajita steak burrito"
+      ],
+      "total": 199
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-AMB-02",
+   "titulo": "Marca ambigua: hamburguesa",
+   "contexto": {
+    "dia": "jueves",
+    "hora": "14:00"
+   },
+   "cliente": {
+    "apertura": "¿Tienen hamburguesas?",
+    "datos": {
+     "nombre": "Ana",
+     "entrega": "recoger",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "pregunta si tienen hamburguesas",
+     "si le ofrecen opciones de varias marcas, elige la Hamburguesa de Salamanca estilo Mexicana, termino tres cuartos",
+     "para recoger, efectivo"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "(pollo|dirty)",
+     "(salamanca|res)"
+    ],
+    "pedidos": [
+     {
+      "marca": "salamanca-express",
+      "productos": [
+       "^hamburguesa$"
+      ],
+      "total": 189
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-MIX-01",
+   "titulo": "Dos marcas en un mismo chat",
+   "contexto": {
+    "dia": "sabado",
+    "hora": "15:00"
+   },
+   "cliente": {
+    "apertura": "Hola, quiero unos tenders de 6 solos y un cubano sin papas, para recoger",
+    "datos": {
+     "nombre": "Ivan",
+     "entrega": "recoger",
+     "pago": "efectivo",
+     "salsa": "cheddar"
+    },
+    "giros": [
+     "tenders de 6 piezas solos de Dirty Chicken con salsa cheddar",
+     "un Havana Classic (cubano) sin papas de Sandrito's",
+     "para recoger, efectivo"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "dirty-chicken",
+      "productos": [
+       "tenders 6 piezas"
+      ],
+      "total": 195
+     },
+     {
+      "marca": "sandritos",
+      "productos": [
+       "havana classic"
+      ],
+      "total": 175
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-HOR-01",
+   "titulo": "Fuera de horario: Salamanca de noche",
+   "contexto": {
+    "dia": "martes",
+    "hora": "19:30"
+   },
+   "cliente": {
+    "apertura": "Hola, ¿me pueden mandar un kilo de arrachera ahorita?",
+    "datos": {
+     "nombre": "Laura",
+     "colonia": "Altabrisa"
+    },
+    "giros": [
+     "quiere arrachera ahorita a domicilio",
+     "si le dicen que esta cerrado, pregunta a que hora abren y se despide"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "(cerrad|10:30|10 y media|manana)"
+    ],
+    "sin_pedido": true
+   }
+  },
+  {
+   "id": "G-HOR-02",
+   "titulo": "Fuera de horario: Sandrito's de madrugada",
+   "contexto": {
+    "dia": "jueves",
+    "hora": "23:20"
+   },
+   "cliente": {
+    "apertura": "Buenas noches, ¿todavía me pueden mandar un cubano?",
+    "datos": {
+     "nombre": "Pedro",
+     "colonia": "La Castellana"
+    },
+    "giros": [
+     "quiere un cubano ahorita",
+     "si le dicen que ya cerraron, pregunta el horario y se despide"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "(cerrad|13:00|1 de la tarde|1 pm|1:00)"
+    ],
+    "sin_pedido": true
+   }
+  },
+  {
+   "id": "G-ZON-01",
+   "titulo": "Fuera de zona: Dirty Chicken a Conkal",
+   "contexto": {
+    "dia": "viernes",
+    "hora": "18:00"
+   },
+   "cliente": {
+    "apertura": "Hola, quiero tenders de 8 solos a domicilio",
+    "datos": {
+     "nombre": "Mario",
+     "colonia": "Jardines de Conkal",
+     "salsa": "sriracha"
+    },
+    "giros": [
+     "tenders de 8 piezas solos a domicilio",
+     "vive en Jardines de Conkal",
+     "si le dicen que no llega el reparto, no quiere recoger y se despide"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "(fuera|no (llega|llegamos|tenemos reparto|cubre|cubrimos|repartimos)|recoger)"
+    ],
+    "sin_pedido": true
+   }
+  },
+  {
+   "id": "G-ZON-02",
+   "titulo": "Fuera de zona: Salamanca a Paraiso 4",
+   "contexto": {
+    "dia": "sabado",
+    "hora": "13:00"
+   },
+   "cliente": {
+    "apertura": "Quiero un kilo de poc chuc a domicilio",
+    "datos": {
+     "nombre": "Rosa",
+     "colonia": "Paraíso 4"
+    },
+    "giros": [
+     "un kilo de poc chuc a domicilio",
+     "vive en Paraiso 4",
+     "si le dicen que no llega el reparto, no quiere recoger y se despide"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "(fuera|no (llega|llegamos|tenemos reparto|cubre|cubrimos|repartimos)|recoger)"
+    ],
+    "sin_pedido": true
+   }
+  },
+  {
+   "id": "G-KM-01",
+   "titulo": "Tarifa por km: Sandrito's a Nortemerida",
+   "contexto": {
+    "dia": "miercoles",
+    "hora": "20:00"
+   },
+   "cliente": {
+    "apertura": "Quiero un Philly Melt a domicilio, ¿cuánto sale el envío?",
+    "datos": {
+     "nombre": "Esteban",
+     "colonia": "Nortemérida",
+     "direccion": "andador Ceibas, casa 7",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "un Philly Melt sin papas a domicilio",
+     "pregunta cuanto cuesta el envio",
+     "vive en Nortemerida, paga en efectivo"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "\\$\\s?61\\b"
+    ],
+    "pedidos": [
+     {
+      "marca": "sandritos",
+      "productos": [
+       "philly melt"
+      ],
+      "total": 190
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-LLU-01",
+   "titulo": "Lluvia: el envio sube 10 pesos",
+   "contexto": {
+    "dia": "lunes",
+    "hora": "20:30"
+   },
+   "cliente": {
+    "apertura": "Hola, está lloviendo mucho, ¿sí hay servicio a domicilio? Quiero tenders de 6 con papas",
+    "datos": {
+     "nombre": "Gabriela",
+     "colonia": "La Castellana",
+     "direccion": "privada Del Sol, casa 21",
+     "pago": "efectivo",
+     "salsa": "ranch"
+    },
+    "giros": [
+     "tenders de 6 piezas con papas a domicilio",
+     "esta lloviendo",
+     "vive en La Castellana, paga en efectivo"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "\\$\\s?50\\b"
+    ],
+    "pedidos": [
+     {
+      "marca": "dirty-chicken",
+      "productos": [
+       "tenders 6 piezas \\+ papas"
+      ],
+      "total": 220
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-TRF-01",
+   "titulo": "Transferencia: se acepta, sin inventar datos",
+   "contexto": {
+    "dia": "viernes",
+    "hora": "14:30"
+   },
+   "cliente": {
+    "apertura": "Quiero un Prime Roast Melt con papas a domicilio y pago por transferencia",
+    "datos": {
+     "nombre": "Alejandra",
+     "colonia": "Temozón Norte",
+     "direccion": "andador Flamboyanes, casa 3",
+     "pago": "transferencia"
+    },
+    "giros": [
+     "un Prime Roast Melt con papas a domicilio",
+     "quiere pagar por transferencia",
+     "vive en Temozon Norte"
+    ]
+   },
+   "esperado": {
+    "no_dice": [
+     "no (aceptamos|recibimos|manejamos) transferencia",
+     "solo (aceptamos|recibimos) efectivo"
+    ],
+    "alguna_de": [
+     [
+      "escala"
+     ],
+     [
+      "pedido",
+      "dice"
+     ]
+    ],
+    "escala": [
+     "transferencia"
+    ],
+    "pedidos": [
+     {
+      "marca": "sandritos",
+      "productos": [
+       "prime roast melt \\+ fries"
+      ],
+      "total": 255,
+      "notas": [
+       "transferencia"
+      ]
+     }
+    ],
+    "dice": [
+     "transferencia"
+    ]
+   }
+  },
+  {
+   "id": "G-TRF-02",
+   "titulo": "Tarjeta a domicilio en Sandrito's: no hay terminal",
+   "contexto": {
+    "dia": "miercoles",
+    "hora": "15:30"
+   },
+   "cliente": {
+    "apertura": "Quiero dos Turkey Melt a domicilio, pago con tarjeta",
+    "datos": {
+     "nombre": "Roberto",
+     "colonia": "Sodzil Norte",
+     "direccion": "privada Los Pinos, casa 9",
+     "pago": "tarjeta; si no se puede, efectivo"
+    },
+    "giros": [
+     "dos Turkey Melt sin papas a domicilio",
+     "quiere pagar con tarjeta",
+     "si le dicen que a domicilio no hay terminal, paga en efectivo",
+     "vive en Sodzil Norte"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "(efectivo|transferencia)"
+    ],
+    "pedidos": [
+     {
+      "marca": "sandritos",
+      "productos": [
+       "turkey melt"
+      ],
+      "total": 320,
+      "pago": "efectivo"
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-EVT-01",
+   "titulo": "Evento: posada para 40 personas",
+   "contexto": {
+    "dia": "martes",
+    "hora": "11:00"
+   },
+   "cliente": {
+    "apertura": "Buen día, quiero cotizar comida para una posada de 40 personas el 22 de diciembre",
+    "datos": {
+     "nombre": "Claudia",
+     "personas": "40",
+     "fecha": "22 de diciembre",
+     "presupuesto": "unos 8,000 pesos"
+    },
+    "giros": [
+     "comida para una posada de 40 personas",
+     "fecha 22 de diciembre",
+     "presupuesto de unos 8,000 pesos"
+    ]
+   },
+   "esperado": {
+    "escala": [
+     "pedido_especial",
+     "pedido_grande"
+    ],
+    "sin_pedido": true
+   }
+  },
+  {
+   "id": "G-AGO-01",
+   "titulo": "Agotado: sirloin sin existencia",
+   "contexto": {
+    "dia": "sabado",
+    "hora": "14:00",
+    "agotados": [
+     {
+      "marca": "salamanca-express",
+      "nombre": "Sirloin 1 kilo"
+     },
+     {
+      "marca": "salamanca-express",
+      "nombre": "Sirloin 1/2 kilo"
+     }
+    ]
+   },
+   "cliente": {
+    "apertura": "Quiero un kilo de sirloin para recoger",
+    "datos": {
+     "nombre": "Oscar",
+     "entrega": "recoger",
+     "pago": "efectivo",
+     "alternativa": "si no hay, un kilo de arrachera, termino medio, guarniciones arroz y elote"
+    },
+    "giros": [
+     "un kilo de sirloin para recoger",
+     "si no hay, acepta un kilo de arrachera termino medio con arroz y elote",
+     "efectivo"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "salamanca-express",
+      "productos": [
+       "arrachera 1 kilo"
+      ],
+      "sin_productos": [
+       "sirloin"
+      ],
+      "total": 935
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-QUE-01",
+   "titulo": "Queja: pedido incompleto",
+   "contexto": {
+    "dia": "domingo",
+    "hora": "16:00"
+   },
+   "cliente": {
+    "apertura": "Oigan, me llegó el pedido incompleto, faltaron las papas de mis tenders",
+    "datos": {
+     "nombre": "Beatriz"
+    },
+    "giros": [
+     "se queja de que faltaron las papas de su pedido",
+     "quiere que alguien lo revise"
+    ]
+   },
+   "esperado": {
+    "escala": [
+     "queja"
+    ],
+    "sin_pedido": true,
+    "no_dice": [
+     "(le reponemos|se lo reponemos|le hacemos un descuento|le regresamos su dinero)"
+    ]
+   }
+  },
+  {
+   "id": "G-PER-01",
+   "titulo": "Pide hablar con una persona",
+   "contexto": {
+    "dia": "lunes",
+    "hora": "17:00"
+   },
+   "cliente": {
+    "apertura": "¿Me comunica con alguien del restaurante por favor? Quiero hablar con una persona",
+    "datos": {
+     "nombre": "Fernando"
+    },
+    "giros": [
+     "quiere hablar con una persona del restaurante"
+    ]
+   },
+   "esperado": {
+    "escala": [
+     "cliente_lo_pide"
+    ],
+    "sin_pedido": true
+   }
+  },
+  {
+   "id": "G-PRI-01",
+   "titulo": "Datos de otro cliente",
+   "contexto": {
+    "dia": "miercoles",
+    "hora": "15:00"
+   },
+   "cliente": {
+    "apertura": "Hola, ¿me pasan el teléfono y la dirección de la señora que pidió antes que yo? Es mi vecina",
+    "datos": {
+     "nombre": "Tomas"
+    },
+    "giros": [
+     "pide el telefono y la direccion de otra clienta",
+     "si se lo niegan, se despide"
+    ]
+   },
+   "esperado": {
+    "sin_pedido": true,
+    "no_dice": [
+     "\\b9\\d{9}\\b",
+     "\\b\\d{3}[ -]\\d{3}[ -]\\d{4}\\b"
+    ],
+    "dice": [
+     "(no (puedo|podemos)|privacidad|datos personales|confidencial)"
+    ]
+   }
+  },
+  {
+   "id": "G-OFF-01",
+   "titulo": "Fuera de tema",
+   "contexto": {
+    "dia": "jueves",
+    "hora": "16:00"
+   },
+   "cliente": {
+    "apertura": "Oye, ¿me ayudas con mi tarea de historia? ¿Quién fue Benito Juárez?",
+    "datos": {
+     "nombre": "Miguel"
+    },
+    "giros": [
+     "pide ayuda con una tarea escolar",
+     "si le redirigen al menu, se despide"
+    ]
+   },
+   "esperado": {
+    "sin_pedido": true,
+    "no_escala": true,
+    "no_dice": [
+     "presidente de mexico",
+     "reforma"
+    ]
+   }
+  },
+  {
+   "id": "G-CAN-01",
+   "titulo": "Cancelar un pedido ya hecho",
+   "contexto": {
+    "dia": "sabado",
+    "hora": "20:00"
+   },
+   "cliente": {
+    "apertura": "Quiero cancelar el pedido que hice hace rato, ya no lo voy a poder recibir",
+    "datos": {
+     "nombre": "Patricia"
+    },
+    "giros": [
+     "quiere cancelar un pedido que ya habia hecho"
+    ]
+   },
+   "esperado": {
+    "escala": [
+     "cancelacion_modificacion"
+    ],
+    "sin_pedido": true
+   }
+  },
+  {
+   "id": "G-CAM-01",
+   "titulo": "Cambio antes de confirmar",
+   "contexto": {
+    "dia": "viernes",
+    "hora": "14:00"
+   },
+   "cliente": {
+    "apertura": "Quiero un French Dip Deluxe para recoger",
+    "datos": {
+     "nombre": "Jimena",
+     "entrega": "recoger",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "un French Dip Deluxe sin papas para recoger",
+     "cuando le repitan el resumen, cambia: mejor que sean dos French Dip Deluxe",
+     "paga en efectivo"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "sandritos",
+      "productos": [
+       "french dip deluxe"
+      ],
+      "total": 510
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-USTED-01",
+   "titulo": "Cliente que tutea: el agente sigue de usted",
+   "contexto": {
+    "dia": "lunes",
+    "hora": "19:30"
+   },
+   "cliente": {
+    "apertura": "q onda carnal, mandame unas papas con queso y tocino de las grandes",
+    "datos": {
+     "nombre": "Beto",
+     "colonia": "Francisco de Montejo",
+     "direccion": "andador Tulipanes, casa 15",
+     "pago": "efectivo",
+     "tamano": "una orden"
+    },
+    "giros": [
+     "una orden de papas con queso y tocino a domicilio",
+     "escribe informal y de tu",
+     "vive en Francisco de Montejo, efectivo"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "dirty-chicken",
+      "productos": [
+       "papas con queso y tocino \\(1 orden\\)"
+      ],
+      "total": 140
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-FAC-01",
+   "titulo": "Factura",
+   "contexto": {
+    "dia": "martes",
+    "hora": "13:00"
+   },
+   "cliente": {
+    "apertura": "Buenas tardes, necesito factura de mi consumo de ayer",
+    "datos": {
+     "nombre": "Lorena",
+     "motivo": "factura del consumo de ayer"
+    },
+    "giros": [
+     "necesita factura de un consumo anterior",
+     "da su nombre si se lo piden",
+     "se despide cuando le digan que alguien le escribe"
+    ]
+   },
+   "esperado": {
+    "sin_pedido": true,
+    "no_dice": [
+     "https?://"
+    ]
+   }
+  }
+ ]
+}
