@@ -455,7 +455,21 @@ export class Mundo {
         preguntar_propina: false,
         abierto_ahora: true,
         ...(promo.promoId ? { promo_id: promo.promoId, descuento: promo.descuento, cortesias: promo.cortesias } : {}),
-        ...(promo.promoId === "PROMO-MAR" && promo.pendientes > 0 ? { cortesias_pendientes: promo.pendientes, cortesias_a_elegir: AGUAS_DE_CORTESIA } : {}),
+        // Como orders.ts (promociones_sugeridas, motivo falta_elegir_cortesia, mismo texto de mensajePromocionSugerida): con nachos y sin aguas elegidas, pide agregarlas como renglones.
+        ...(promo.promoId === "PROMO-MAR" && promo.pendientes > 0
+          ? {
+              promociones_sugeridas: [
+                {
+                  code: "MARTESNACHOSPM",
+                  name: "Martes nachos de pastor con 2 aguas de cortesía",
+                  motivo: "falta_elegir_cortesia",
+                  mensaje: `Hoy, para recoger, "Martes nachos de pastor con 2 aguas de cortesía": por cada Nachos de Pastor del pedido van 2 pieza(s) de cortesía a elegir por el cliente (sin costo). Pregúntele cuáles, agregue esas piezas como renglones del pedido y vuelva a cotizar.`,
+                  opciones_cortesia: AGUAS_DE_CORTESIA.map((n) => ({ product_id: `p_${this.menu.findIndex((p) => p.nombre === n)}`, name: n })),
+                  cortesia_por_unidad: 2,
+                },
+              ],
+            }
+          : {}),
       },
       quote_hash: hash.length > 24 ? `h${hash.length}-${hash.slice(2, 22)}` : hash,
     };
