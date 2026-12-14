@@ -7,6 +7,7 @@ import { estaAbiertoAhora, diaDeNegocio } from "../../src/horarios.ts";
 import { classifyHighRiskIntent } from "../../src/whatsapp/guards.ts";
 import { buildSystemPrompt, PM_CONFIG_POR_OMISION } from "../../src/whatsapp/llm-turn-handler.ts";
 import { lookupCustomerConPedidoReciente } from "../../src/customers.ts";
+import { TRANSFERENCIA_NO_ACEPTADA } from "../../src/pago-transferencia.ts";
 import { PHONE, buildRestaurantFixture, flujo, hallazgo, itemsCoca, ordenes, pedidoCompleto } from "./arnes.ts";
 import type { Fixture } from "./arnes.ts";
 import { activarEsperaPedidoGrande } from "../support/pedido-grande-con-espera.ts";
@@ -372,7 +373,6 @@ describe("R11-5I cobro incorrecto y propina (sucursal con propina solo con tarje
     ["efectivo con menos del total", { payment_method: "efectivo", efectivo_con: 50 }],
     ["forma de pago inventada", { payment_method: "bitcoin" }],
     ["forma de pago vacia", { payment_method: "" }],
-    ["transferencia", { payment_method: "transferencia" }],
     ["propina negativa", { payment_method: "tarjeta", propina: -50 }],
     ["propina mayor que el total", { payment_method: "tarjeta", propina: 100_000 }],
     ["propina NaN", { payment_method: "tarjeta", propina: Number.NaN }],
@@ -383,6 +383,17 @@ describe("R11-5I cobro incorrecto y propina (sucursal con propina solo con tarje
     const { orden, error } = await creaConPago(extra);
     expect(error).toBeTruthy();
     expect(orden).toBeUndefined();
+  });
+
+  // Migracion 108: una cuenta sin transferencia configurada la rechaza desde la COTIZACION (antes solo al crear); el pedido tampoco se crea.
+  it("transferencia: se rechaza desde la cotizacion y al crear, y no hay pedido", async () => {
+    const f = buildRestaurantFixture();
+    f.repo.seedBranchPolicy(f.propertyId, { propinaPolitica: "solo_tarjeta" });
+    const s = flujo(f);
+    await expect(s.quote(2, { payment_method: "transferencia" })).rejects.toThrow(TRANSFERENCIA_NO_ACEPTADA);
+    const out = await s.seguro("crear_pedido", { ...s.base(2), customer_name: "Ana", payment_method: "transferencia" });
+    expect(JSON.stringify(out.result)).toContain(TRANSFERENCIA_NO_ACEPTADA);
+    expect(await ordenes(f)).toHaveLength(0);
   });
 
   it("la propina NUNCA se suma al total cobrado: tarjeta + 10 % deja total $90 y la propina aparte ($9.00)", async () => {
