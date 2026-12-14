@@ -43,9 +43,14 @@ test.describe("copiloto ds3 de restaurantes: roles y aislamiento @copiloto @ds3"
     // «No perteneces a esta organización» en GET /v1/restaurantes/:orgSlug/admin/branches; se reproduce aqui esa respuesta.
     await mock.inyectarFalla({ metodo: "GET", ruta: "/v1/restaurantes/otra-organizacion-ajena/admin/branches", status: 403, cuerpo: { message: "No perteneces a esta organización." } });
     await page.goto("/restaurantes/otra-organizacion-ajena/copiloto");
+    // Desde QA fase 5 (9788adceb) la URL ajena ni pinta el panel ni pide nada de esa organizacion: regresa al panel PROPIO, que si
+    // pide SUS graficas fijadas. Lo que se exige es que ninguna peticion apunte a la organizacion ajena y que su chat nunca aparezca.
+    await expect(page).toHaveURL(new RegExp(`/restaurantes/${restaurantes.orgSlug}(/|$)`));
     await expect(page.getByTestId("copiloto-temas")).toHaveCount(0);
     await expect(page.getByRole("form", { name: "Preguntar al Copiloto" })).toHaveCount(0);
-    expect((await mock.buscar({ ruta: /chat-datos/ })).length).toBe(antes);
+    const nuevas = (await mock.buscar({ ruta: /chat-datos/ })).slice(antes);
+    expect(nuevas.filter((r) => r.ruta.includes("otra-organizacion-ajena"))).toEqual([]);
+    expect(await mock.buscar({ ruta: /otra-organizacion-ajena/ })).toEqual([]);
   });
 
   test("el historial es de cada usuario: el staff no ve los chats del dueño (y el dueño sí)", async ({ page, iniciarSesion, mock }) => {
