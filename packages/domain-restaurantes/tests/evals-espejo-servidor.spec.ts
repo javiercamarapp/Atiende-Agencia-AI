@@ -248,3 +248,30 @@ describe("mundo: buscar_producto con consultas_adicionales (PM-R20 de registry.t
     expect(r.resultados[1]!.productos.some((p) => /piña colada/i.test(p.name) && p.requires_adult_confirmation)).toBe(true);
   });
 });
+
+describe("mundo: combo del martes como en promotions.ts (las aguas son renglones y el servidor deja 2 en $0)", () => {
+  const cotizar = async (slug: string, aguas: { nombre: string; piezas: number }[]) => {
+    const { Mundo, cargarSuite } = await import("../src/evals/agente-pm/mundo.ts");
+    const m = new Mundo(cargarSuite().casos.find((x) => x.id === "L07")!);
+    const id = (q: string) => (m.ejecutar("buscar_producto", { query: q, branch_slug: slug }) as { id: string; name: string }[]).find((p) => p.name.toLowerCase() === q.toLowerCase())!.id;
+    m.cliente("unos nachos de pastor para recoger");
+    const items = [{ product_id: id("Nachos de Pastor"), requested_quantity: 1 }, ...aguas.map((a) => ({ product_id: id(a.nombre), requested_quantity: a.piezas }))];
+    return m.ejecutar("cotizar_pedido", { branch_slug: slug, canal: "recoger", payment_method: "tarjeta", items }) as { quote: { total: number; cortesias?: string[]; cortesias_pendientes?: number } };
+  };
+
+  it("nachos + jamaica + horchata en Francisco de Montejo: las 2 aguas van de cortesía y el total es el de los nachos", async () => {
+    const r = await cotizar("t2", [{ nombre: "Agua de Jamaica", piezas: 1 }, { nombre: "Horchata", piezas: 1 }]);
+    expect(r.quote.total).toBe(328);
+    expect([...(r.quote.cortesias ?? [])].sort()).toEqual(["Agua de Jamaica", "Horchata"]);
+    expect(r.quote.cortesias_pendientes).toBeUndefined();
+  });
+
+  it("una tercera agua se cobra; sin aguas, la cotización avisa que faltan 2 por elegir", async () => {
+    expect((await cotizar("t2", [{ nombre: "Horchata", piezas: 3 }])).quote.total).toBe(328 + 60);
+    expect((await cotizar("t2", [])).quote.cortesias_pendientes).toBe(2);
+  });
+
+  it("en Victory Platz (sin promociones) las aguas se cobran", async () => {
+    expect((await cotizar("t7", [{ nombre: "Agua de Jamaica", piezas: 1 }, { nombre: "Horchata", piezas: 1 }])).quote.total).toBe(328 + 120);
+  });
+});
