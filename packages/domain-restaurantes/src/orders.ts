@@ -12,6 +12,7 @@ import { normalizePhone, canonicalizeMexicanPhone } from "./phone.ts";
 import { ADDRESS_MASK_MARKER, ADDRESS_OMITTED_MARKER, sanitizeInlineText, sanitizeNotes } from "./text-sanitize.ts";
 import { formatUbicacionEntregaNota } from "./whatsapp/location.ts";
 import { cerrarCicloDelCliente } from "./cliente-360/memoria.ts";
+import { fijarDestinoDelPedido } from "./mapas/destino.ts";
 import { piezasPorOrdenDe } from "./unidades-pm.ts";
 import { buildComplementNotes, buildDoubleSalsaLine, buildOrderQuoteFromProducts, DEFAULT_COMPLEMENTS, etiquetaOrdenConPiezas, isTortillaChoice, MAX_PIEZAS_POR_RENGLON, mensajeCantidadInvalida } from "./order-quote.ts";
 import { assignBranch } from "./branch-assignment.ts";
@@ -757,6 +758,10 @@ export async function createOrder(
   // se actualizan a partir de lo que el cliente CONFIRMO en este pedido; idempotente por pedido (un reintento que devuelve
   // el mismo pedido no cuenta dos veces) y best-effort con SAVEPOINT: nunca revierte un pedido ya creado.
   await cerrarCicloDelCliente(repo, order, payload);
+
+  // Migracion 112: destino geocodificado del pedido (pin > link de Maps > centro de la colonia; sin dato, null). Best-effort con SAVEPOINT:
+  // nunca revierte un pedido ya creado; base sin la 112, no hace nada.
+  await fijarDestinoDelPedido(repo, order, payload);
 
   // Fase 11 — registra el uso real de la promoción DESPUÉS de persistir el pedido
   // (nunca antes: un pedido que falla al crearse no debe consumir un uso). Igual

@@ -30,7 +30,7 @@ import type {
 import type { TenancyEngine, TenantDbSession } from "@atiende/core-tenancy";
 import type { AuditSink } from "@atiende/core-authz";
 import type { DataChatDeps } from "./data-chat/deps.ts";
-import type { AgregadosRepository, AutopilotoRepository, CierreRepository, ResultadoAlertasVozSistema, ConversacionesRepository, RepartidorPerfilRepository, DemoRepository, HandoffAgentGate, PrivacidadRepository, PuertoNotasDeVoz, RestaurantesRepository, VoiceAgentProvider, VozKpiRepository, VozLlamadaRepository, VozRepository, WhatsAppTurnHandler, WhatsappKpiRepository, AjustesAgenteRepository } from "@atiende/domain-restaurantes";
+import type { AgregadosRepository, MapasRepository, AutopilotoRepository, CierreRepository, ResultadoAlertasVozSistema, ConversacionesRepository, RepartidorPerfilRepository, DemoRepository, HandoffAgentGate, PrivacidadRepository, PuertoNotasDeVoz, RestaurantesRepository, VoiceAgentProvider, VozKpiRepository, VozLlamadaRepository, VozRepository, WhatsAppTurnHandler, WhatsappKpiRepository, AjustesAgenteRepository } from "@atiende/domain-restaurantes";
 import type { CfoRepository as CfoRestaurantesRepository } from "@atiende/domain-restaurantes/cfo";
 import type { ComandaOutboxStore, ResolverCodigosPos, ResolverSucursalPos, SoftRestaurantPort } from "@atiende/domain-restaurantes/softrestaurant";
 import type { LlmGateway } from "@atiende/agent-core";
@@ -159,6 +159,9 @@ export interface AppDeps {
   /** Agregados por validar (migración 099): lo que un cliente pide agregar a un pedido ya enviado a la sucursal. OPCIONAL: sin él las rutas responden 503 honesto, el agente cae a
    * la escalada de siempre (escalar_a_humano) y el tick lo omite. En producción es `(db) => new PostgresAgregadosRepository(db)` (degrada con SAVEPOINT a "no disponible"). */
   readonly agregadosRepo?: (db: TenantDbSession) => AgregadosRepository;
+  /** Mapas, rastreo de repartidores y buscador global (migración 112). OPCIONAL: sin él las rutas responden 503 honesto y la purga de ubicaciones se omite.
+   * En producción es `(db) => new PostgresMapasRepository(db)` (degrada con SAVEPOINT a "no disponible" contra la base sin migrar). */
+  readonly mapasRepo?: (db: TenantDbSession) => MapasRepository;
   /** R-15 (migración 044): perfil operativo del repartidor. OPCIONAL: sin él las rutas responden 503 honesto. En producción es
    * `(db) => new PostgresRepartidorPerfilRepository(db)` (degrada con SAVEPOINT a "no disponible" contra la base sin migrar). */
   readonly repartidorPerfilRepo?: (db: TenantDbSession) => RepartidorPerfilRepository;

@@ -28,6 +28,8 @@ import {
 } from "./conocimiento/postgres.ts";
 import { OrderConflictError, WhatsAppAgentConfigConflictError, WhatsappNumberInUseError } from "./errors.ts";
 import { AvisoEnCaminoConfigRechazadaError, mapearContextoAvisoEnCamino } from "./aviso-en-camino.ts";
+import { PostgresMapasRepository } from "./mapas/postgres-repository.ts";
+import type { Destino } from "./mapas/tipos.ts";
 import type { EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino } from "./aviso-en-camino.ts";
 import type { LecturaResumenConfig, ResumenConfig, VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
 import type {
@@ -1610,6 +1612,16 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       if ((err as { code?: unknown })?.code === "42501") throw new AvisoEnCaminoConfigRechazadaError();
       throw err;
     }
+  }
+
+  // ---- Migracion 112: destino del pedido (mapas/postgres-repository.ts degrada con SAVEPOINT contra la base sin migrar) ----
+
+  async fijarDestinoPedido(organizationId: string, orderId: string, destino: Destino): Promise<"fijado" | "sin_cambio" | "no_disponible"> {
+    return new PostgresMapasRepository(this.db).fijarDestino(organizationId, orderId, destino);
+  }
+
+  async mapsUrlDomicilioGuardado(organizationId: string, customerId: string, address: string | null): Promise<string | null> {
+    return new PostgresMapasRepository(this.db).mapsUrlGuardado(organizationId, customerId, address);
   }
 
   // ---- Fase 9 — bandeja de notificaciones internas al staff (ver

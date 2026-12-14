@@ -36,6 +36,7 @@ import { restaurantesAdminConocimientoRoutes } from "./admin-conocimiento.ts";
 import { restaurantesResumenConfigRoutes } from "./resumen-config.ts";
 import { restaurantesAvisoEnCaminoConfigRoutes } from "./aviso-en-camino-config.ts";
 import { restaurantesAdminAgregadosRoutes } from "./admin-agregados.ts";
+import { restaurantesMapasRoutes } from "./mapas.ts";
 import { restaurantesAjustesAgenteRoutes, restaurantesAjustesLlamadaInternoRoutes } from "./ajustes-agente.ts";
 import { restaurantesVozAdminRoutes } from "./voz-admin.ts";
 import { restaurantesAgentePreviewRoutes } from "./agente-preview.ts";
@@ -70,6 +71,7 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.route("/", restaurantesOperacionAndamiajeRoutes(deps));
   // «Agregados por validar» (migración 099): listar / aceptar / rechazar lo que el cliente pide agregar a un pedido ya enviado.
   app.route("/", restaurantesAdminAgregadosRoutes(deps));
+  app.route("/", restaurantesMapasRoutes(deps));
   app.route("/", restaurantesAdminOrdersRoutes(deps));
   app.route("/", restaurantesAdminCustomersRoutes(deps));
   // Fase 8 — superficie real del rol "repartidor" (ver domain-restaurantes/src/

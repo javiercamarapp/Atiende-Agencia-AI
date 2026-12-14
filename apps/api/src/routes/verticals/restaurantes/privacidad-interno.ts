@@ -4,7 +4,8 @@
 //   GET|POST /internal/restaurantes/privacidad-retencion
 //        purga por retencion de conversaciones de WhatsApp y transcripciones de voz (cron diario en
 //        vercel.json, envuelto en `withHeartbeat`). Solo tiene efecto despues de aplicar la migracion 030
-//        (sin ella responde `disponible:false` y no toca nada).
+//        (sin ella responde `disponible:false` y no toca nada). Desde la 112 tambien borra los pings del GPS del repartidor de mas de 7 dias
+//        (`ubicacionesRepartidor` en la respuesta; sin la 112, `disponible:false`).
 //   POST /internal/restaurantes/voz/privacidad/apertura
 //        guion de apertura de la llamada (asistente virtual + aviso simplificado + pregunta de
 //        grabacion) y registro de la evidencia de entrega del aviso por telefono-hash.
@@ -55,6 +56,31 @@ function telefonoDeLlamada(value: unknown): string {
   return `+${digitos}`;
 }
 
+/**
+ * Migracion 112: retencion de 7 dias de los pings del GPS del repartidor. Corre dentro de este cron diario (no hay cron nuevo: vercel.json esta en el tope
+ * de 40) y despues de la purga de privacidad, con su propia transaccion de sistema POR lote. Sin `mapasRepo` o sin la 112 no toca nada. Un fallo aqui
+ * no tumba la respuesta de la purga de privacidad (que ya se confirmo): se registra sin datos personales y se reporta.
+ */
+async function purgarUbicacionesRepartidor(deps: AppDeps): Promise<{ disponible: boolean; borradas: number; lotes: number; error?: true }> {
+  const mapasRepo = deps.mapasRepo;
+  if (!mapasRepo) return { disponible: false, borradas: 0, lotes: 0 };
+  let borradas = 0;
+  let lotes = 0;
+  try {
+    for (let i = 0; i < PURGE_MAX_BATCHES; i++) {
+      const n = await deps.engine.withAppSession({ userId: null }, (db) => mapasRepo(db).purgarUbicaciones(PURGE_BATCH));
+      lotes += 1;
+      if (n === null) return { disponible: false, borradas, lotes };
+      borradas += n;
+      if (n < PURGE_BATCH) break;
+    }
+    return { disponible: true, borradas, lotes };
+  } catch (err) {
+    console.error("privacidad-retencion: fallo la purga de ubicaciones de repartidor", { code: (err as { code?: string } | null)?.code ?? "desconocido", lotes });
+    return { disponible: true, borradas, lotes, error: true };
+  }
+}
+
 export function restaurantesPrivacidadInternoRoutes(deps: AppDeps): Hono {
   const app = new Hono();
 
@@ -93,7 +119,8 @@ export function restaurantesPrivacidadInternoRoutes(deps: AppDeps): Hono {
         const llenoElLote = [outcome.conversationsCleared, outcome.voiceCallsAnonymized, outcome.ordersVoiceCleared ?? 0, outcome.outboxPayloadsErased ?? 0, outcome.staffNotificationsErased ?? 0].some((n) => n >= PURGE_BATCH);
         if (!llenoElLote) break;
       }
-      return c.json({ ok: true, disponible, lotes, conversacionesVaciadas: conversaciones, turnosDeVozBorrados: turnosVoz, llamadasAnonimizadas, pedidosConVozLimpiados, payloadsOutboxBorrados, avisosStaffBorrados });
+      const ubicaciones = await purgarUbicacionesRepartidor(deps);
+      return c.json({ ok: true, disponible, lotes, conversacionesVaciadas: conversaciones, turnosDeVozBorrados: turnosVoz, llamadasAnonimizadas, pedidosConVozLimpiados, payloadsOutboxBorrados, avisosStaffBorrados, ubicacionesRepartidor: ubicaciones });
     })();
   });
 
