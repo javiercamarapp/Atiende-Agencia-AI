@@ -341,3 +341,85 @@ describe("hora de recogida: el mundo lee solo el campo hora_recogida de crear_pe
     expect(mundo.comandas[0]!.horaRecogerMin).toBeNull();
   });
 });
+
+describe("modo real: metricas para comparar modelos (bake-off)", () => {
+  it("percentil y resumen de metricas son puros y toleran listas vacias", async () => {
+    const { percentil, resumirMetricas } = await import("../src/evals/agente-pm/real.ts");
+    expect(percentil([], 50)).toBeNull();
+    expect(percentil([300, 100, 200], 50)).toBe(200);
+    expect(percentil([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20], 95)).toBe(19);
+    const r = resumirMetricas([
+      { costoUsd: 0.02, latenciasTurnoMs: [1000, 3000], llamadasHerramienta: 4, herramientasRechazadas: 1, herramientasInvalidas: 0 },
+      { costoUsd: 0.04, latenciasTurnoMs: [2000], llamadasHerramienta: 2, herramientasRechazadas: 0, herramientasInvalidas: 1 },
+    ]);
+    expect(r).toMatchObject({ latenciaMedianaMs: 2000, latenciaP95Ms: 3000, llamadasHerramienta: 6, herramientasRechazadas: 1, herramientasInvalidas: 1 });
+    expect(r.costoPorConversacionUsd).toBeCloseTo(0.03, 10);
+    expect(resumirMetricas([]).costoPorConversacionUsd).toBeNull();
+  });
+
+  it("PM_EVALS_MODEL_CLIENTE fija el cliente y PM_EVALS_ZDR/PM_EVALS_ONLY el enrutamiento del agente", async () => {
+    const { opcionesRealDesdeEntorno } = await import("../src/evals/agente-pm/real.ts");
+    const base = { PM_EVALS_REAL: "1", OPENROUTER_API_KEY: "k", PM_EVALS_MODEL: "m" };
+    expect(opcionesRealDesdeEntorno(base)).not.toHaveProperty("routing");
+    expect(opcionesRealDesdeEntorno(base)).not.toHaveProperty("modeloCliente");
+    expect(opcionesRealDesdeEntorno({ ...base, PM_EVALS_ZDR: "1", PM_EVALS_ONLY: "azure, google-vertex", PM_EVALS_MODEL_CLIENTE: "c" })).toMatchObject({
+      routing: { zdr: true, only: ["azure", "google-vertex"] },
+      modeloCliente: "c",
+    });
+  });
+
+  it("el agente va con zdr/only y el cliente con su propio modelo; cada caso trae costo, latencia por turno y fallas de herramienta", async () => {
+    const { createServer } = await import("node:http");
+    const { ejecutarSuiteReal } = await import("../src/evals/agente-pm/real.ts");
+    const bodies: { model: string; provider?: { zdr?: boolean; only?: string[] }; messages: { role: string; content: string }[] }[] = [];
+    let n = 0;
+    const server = createServer((req, res) => {
+      const chunks: Buffer[] = [];
+      req.on("data", (c: Buffer) => chunks.push(c));
+      req.on("end", () => {
+        const body = JSON.parse(Buffer.concat(chunks).toString("utf8")) as (typeof bodies)[number];
+        bodies.push(body);
+        const esCliente = body.messages.some((m) => m.role === "system" && /simula a un cliente/.test(m.content));
+        const yaHuboTool = body.messages.some((m) => m.role === "tool");
+        n += 1;
+        const message = esCliente
+          ? { content: "FIN" }
+          : yaHuboTool
+            ? { content: "Buenas noches, con gusto le atiendo." }
+            : { content: "", tool_calls: [{ id: `t${n}`, type: "function", function: { name: "herramienta_que_no_existe", arguments: "{}" } }, { id: `u${n}`, type: "function", function: { name: "cotizar_pedido", arguments: "{no es json" } }] };
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ model: body.model, choices: [{ message }], usage: { prompt_tokens: 10, completion_tokens: 2, cost: 0.001 } }));
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const port = (server.address() as { port: number }).port;
+      const r = await ejecutarSuiteReal({
+        apiKey: "k",
+        model: "openai/gpt-6-luna",
+        modeloCliente: "anthropic/claude-haiku-5.5",
+        routing: { zdr: true, only: ["azure"] },
+        maxUsd: 1,
+        k: 1,
+        casos: ["L01"],
+        params: { temperature: "omit", minMaxTokens: 1500 },
+        baseUrl: `http://127.0.0.1:${port}/api/v1/chat/completions`,
+      });
+      const agente = bodies.filter((b) => !b.messages.some((m) => m.role === "system" && /simula a un cliente/.test(m.content)));
+      const cliente = bodies.filter((b) => b.messages.some((m) => m.role === "system" && /simula a un cliente/.test(m.content)));
+      expect(agente.every((b) => b.model === "openai/gpt-6-luna" && b.provider?.zdr === true && b.provider.only?.join() === "azure")).toBe(true);
+      expect(cliente.length).toBeGreaterThan(0);
+      expect(cliente.every((b) => b.model === "anthropic/claude-haiku-5.5" && b.provider?.zdr !== true)).toBe(true);
+      const m = r.resultados[0]!.metricas!;
+      expect(m.latenciasTurnoMs).toHaveLength(1);
+      expect(m.llamadasHerramienta).toBe(2);
+      expect(m.herramientasInvalidas).toBe(2);
+      expect(m.costoUsd).toBeCloseTo(0.001 * bodies.length, 10);
+      expect(r.metricas.costoPorConversacionUsd).toBeCloseTo(0.001 * bodies.length, 10);
+      expect(r.metricas.latenciaMedianaMs).not.toBeNull();
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
