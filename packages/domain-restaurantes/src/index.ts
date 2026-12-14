@@ -326,9 +326,6 @@ export type { DiferenciaCampo, LineaDiff, ResultadoValidacion } from "./whatsapp
 export * from "./conversaciones/index.ts";
 // R-19/R-20: organizacion demo (marca, widget publico de chat sin Meta, telefonos ficticios).
 export * from "./demo/index.ts";
-// R-33: checklist de onboarding calculado con datos reales.
-export * from "./onboarding.ts";
-
 export {
   AGENT_TOOL_DEFINITIONS,
   MOTIVOS_ESCALACION,
@@ -459,8 +456,6 @@ export { AlertasDuenioNoDisponibleError, AlertasDuenioParametrosError, AlertasDu
 export type { CandidatoSilencio, ResultadoSilencio, UmbralesAlertasDuenio } from "./alertas-duenio/silencio.ts";
 export { avisarPresupuestoIaAlDuenio } from "./alertas-duenio/presupuesto.ts";
 export type { ResultadoAvisoPresupuesto, UmbralPresupuestoIa } from "./alertas-duenio/presupuesto.ts";
-export { calcularPrimerValor } from "./primer-valor.ts";
-export type { EstadoPasoPrimerValor, LecturasPrimerValor, PasoPrimerValor, PasoPrimerValorId, PrimerValor } from "./primer-valor.ts";
 export {
   CATEGORIA_PAQUETES,
   CATEGORIA_SIN_CLASIFICAR,
