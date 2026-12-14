@@ -17,8 +17,10 @@ const errorSinMigrar = () => {
 };
 
 describe("licitaciones.plazo.por_vencer", () => {
+  // Sin la convocatoria fija del fixture (cierra el 15-dic-2026): con el reloj real entraba en la ventana de «por vencer»
+  // y la prueba de «sin convocatorias» fallaba según la fecha del CI.
   async function setup(opciones: { alEmitir?: () => number } = {}) {
-    const ctx = await buildLicitacionesTestContext(buildApp);
+    const ctx = await buildLicitacionesTestContext(buildApp, { submissionDeadline: null });
     const { deps, emisiones } = conEmisiones(ctx.deps, opciones);
     return { ctx, emisiones, app: buildApp(deps) };
   }
