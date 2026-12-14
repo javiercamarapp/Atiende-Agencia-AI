@@ -9,7 +9,7 @@
 // valores parecen datos personales (nombre, telefono, correo, direccion, RFC...) se reporta SOLO como "personal" con su conteo de celdas con dato; nunca se
 // listan valores, ni distintos, ni sumas. Ninguna fila del archivo viaja en la respuesta.
 import { redactPii } from "@atiende/agent-core/data-chat";
-import { extractDocumentText } from "@atiende/domain-licitaciones";
+import { extractDocumentText } from "./text-extraction.ts";
 import JSZip from "jszip";
 
 export const ADJUNTO_MAX_BYTES = 5 * 1024 * 1024;
