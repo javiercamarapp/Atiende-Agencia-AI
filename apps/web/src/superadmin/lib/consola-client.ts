@@ -180,14 +180,6 @@ export const GRUPOS_AGENTE: readonly GrupoAgente[] = [
     ruta: "/superadmin/agente-whatsapp",
     incluye: (r) => r.endsWith(":whatsapp_agent") || r.endsWith(":whatsapp_agent_escalated") || r === "rentas:mensajeria_agent",
   },
-  {
-    clave: "copiloto",
-    get nombre() {
-      return tr("superadmin.consola.agente.copiloto");
-    },
-    ruta: "/superadmin/copiloto",
-    incluye: (r) => r === "superadmin:copiloto",
-  },
 ];
 
 export interface ActividadGrupo {

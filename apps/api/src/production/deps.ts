@@ -64,11 +64,9 @@ import { conBitacoraDeTurno } from "../agentes/corridas.ts";
 import { avisosTechoPostgres, conTechoDeGastoWhatsApp, lectorTechoPostgres } from "../costos/techo-whatsapp.ts";
 import { resolveRoleRoute } from "./llm-models.ts";
 import { buildProductionDataChat } from "../data-chat/deps.ts";
-import { buildProductionSuperadminCopiloto } from "../superadmin-copiloto/deps.ts";
 import {
   buildProductionLlmGateway,
   buildResumenDiarioLlmGateway,
-  buildSuperadminCopilotoLlmGateway,
   loadLlmModelsConfig,
   RESTAURANTES_WHATSAPP_AGENT_ESCALATED_ROLE,
   RESTAURANTES_WHATSAPP_AGENT_ROLE,
@@ -195,8 +193,6 @@ export function buildProductionDeps(): AppDeps {
   // fail-closed: `undefined` sin ningún proveedor configurado.
   const resumenDiarioLlmGateway = buildResumenDiarioLlmGateway(env, gatewayKillSwitch);
 
-  // Gateway DEDICADO del Copiloto de superadmin (CHAT-16): gasto de plataforma, nunca de una organizacion (ver `./llm-gateway.ts`).
-  const superadminCopilotoLlmGateway = buildSuperadminCopilotoLlmGateway(env, engine, gatewayKillSwitch);
 
   // Dispatcher real de WhatsApp saliente — `undefined` si `WHATSAPP_ACCESS_TOKEN` no
   // está configurado (ver env.ts), mismo criterio fail-closed que `llmGateway`
@@ -346,7 +342,6 @@ export function buildProductionDeps(): AppDeps {
     // de arriba, ver ./superadmin-acciones-repository.ts.
     accionesRepo: new ProductionSuperadminAccionesRepository(engine),
     resumenDiarioLlmGateway,
-    superadminCopiloto: buildProductionSuperadminCopiloto(superadminCopilotoLlmGateway),
     whatsAppDispatcher,
     saludMeta,
     notasDeVoz,

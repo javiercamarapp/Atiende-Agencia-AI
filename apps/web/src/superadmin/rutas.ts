@@ -36,7 +36,6 @@ import {
   ShieldAlert,
   ShieldCheck,
   ShieldOff,
-  Sparkles,
   Tags,
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
@@ -57,8 +56,6 @@ export interface SeccionSuperadmin {
 /** "Resumen": arriba y fuera de las secciones (en Likida, `Inicio`). La pagina es el Resumen de la consola (UNI-RES-superadmin). */
 export const RESUMEN: RutaSuperadmin = { to: "/superadmin", label: "Resumen", icon: LayoutGrid, end: true };
 
-/** "Copiloto" (CHAT-17): el chat con los datos de la plataforma para el superadmin CFO. Va JUSTO DEBAJO de Resumen, en la misma primera seccion (orden de Javier, 4-oct). */
-export const COPILOTO: RutaSuperadmin = { to: "/superadmin/copiloto", label: "Copiloto", icon: Sparkles };
 
 /**
  * Agentes: el Panel de agentes (SA-L-08), las tres fichas de agente (SA-L-09)
@@ -113,7 +110,7 @@ export const SECCIONES: readonly SeccionSuperadmin[] = [
 ].filter((s) => s.items.length > 0);
 
 /** Lista plana con Resumen y Copiloto primero (la usaran la paleta, el rail y la rejilla del Resumen). */
-export const TODAS_LAS_RUTAS: readonly RutaSuperadmin[] = [RESUMEN, COPILOTO, ...SECCIONES.flatMap((s) => s.items)];
+export const TODAS_LAS_RUTAS: readonly RutaSuperadmin[] = [RESUMEN, ...SECCIONES.flatMap((s) => s.items)];
 
 /**
  * Pie fijo del sidebar. Cada pildora lleva a una pagina real: "Costos de IA" abre Costos y facturacion
@@ -141,6 +138,7 @@ export const RUTAS_SIN_MENU: readonly string[] = [PARTE_DIARIO, "/superadmin/not
 /** Rutas web que cambiaron de lugar: la vieja redirige a la nueva (sin 404). */
 export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/resumen": "/superadmin",
+  "/superadmin/copiloto": "/superadmin",
   // SA-L-21: las cuatro paginas de costos son pestanas de una sola (la pestana activa va en `?tab=`).
   "/superadmin/facturacion": "/superadmin/costos-facturacion?tab=facturacion",
   "/superadmin/costos-margen": "/superadmin/costos-facturacion?tab=costos",

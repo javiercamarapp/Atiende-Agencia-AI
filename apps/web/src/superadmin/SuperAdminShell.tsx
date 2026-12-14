@@ -4,15 +4,11 @@
 // con "Saltar al contenido" -- vive en `VerticalShell` de @atiende/ui. Lo propio de la
 // plataforma se queda aqui: la sesion del superadmin (`atiende.superadmin.session`, sin
 // organizacion ni sucursal activa: el superadmin ve TODAS a la vez), el mapa de navegacion,
-// el banner de impersonacion, el dialogo de step-up y el Copiloto de plataforma (CHAT-17): el panel
-// lateral Cmd+J (el boton "Pregúntale a tus datos" y la campana ya no van en el encabezado: el panel se abre con la pildora
-// "Pregúntale a tus datos" del pie y el atajo; las notificaciones, con la pildora "Notificaciones" del pie). El shell es un LAYOUT (App.tsx lo monta una
-// sola vez para todas las rutas /superadmin/*), asi que el panel no se desmonta al navegar y conserva su
-// conversacion.
-import { useCallback, useEffect, useMemo, useState } from "react";
+// el banner de impersonacion y el dialogo de step-up. Las notificaciones se abren con la pildora "Notificaciones" del pie.
+// El shell es un LAYOUT: App.tsx lo monta una sola vez para todas las rutas /superadmin/*.
+import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { useLocation } from "react-router-dom";
-import { Bell, LayoutGrid, MessageCircle } from "lucide-react";
+import { Bell, LayoutGrid } from "lucide-react";
 import { limpiarProgresoGuia, useT, vaciarGuardadoGuia, VerticalShell, VerticalShellEstado } from "@atiende/ui";
 import type { BottomNavItem, SidebarPiePildora, SidebarSection, Traductor } from "@atiende/ui";
 import { logout } from "../lib/auth-client.ts";
@@ -20,11 +16,9 @@ import { servidorProgresoGuia } from "../lib/guia-progreso.ts";
 import { useNotifications } from "../lib/useNotifications.ts";
 import { clearSuperadminSession, readPersistedSuperadminSession } from "./lib/auth-client.ts";
 import type { LoginSession } from "./lib/auth-client.ts";
-import { CopilotoPanel, ID_PANEL_COPILOTO } from "./components/CopilotoPanel.tsx";
 import { ImpersonacionBanner } from "./components/ImpersonacionBanner.tsx";
 import { StepUpDialog } from "./components/StepUpDialog.tsx";
-import { RUTA_COPILOTO } from "./lib/copiloto-cliente.ts";
-import { COPILOTO, MOVIL_SUPERADMIN, PIE_SUPERADMIN, RESUMEN, SECCIONES } from "./rutas.ts";
+import { MOVIL_SUPERADMIN, PIE_SUPERADMIN, RESUMEN, SECCIONES } from "./rutas.ts";
 import { CLAVE_SECCION_SUPERADMIN, claveRutaSuperadmin } from "./rutas-i18n.ts";
 import { limpiarStepUp } from "./lib/stepup.ts";
 import { GuiaDiferida } from "../components/GuiaDiferida.tsx";
@@ -52,7 +46,7 @@ const etiqueta = (t: Traductor, r: { readonly to: string; readonly label: string
 
 export function construirSecciones(t: Traductor): SidebarSection[] {
   return [
-    { title: t("nav.resumen"), siempreAbierto: true, items: [{ ...RESUMEN, label: etiqueta(t, RESUMEN) }, { ...COPILOTO, label: etiqueta(t, COPILOTO) }] },
+    { title: t("nav.resumen"), siempreAbierto: true, items: [{ ...RESUMEN, label: etiqueta(t, RESUMEN) }] },
     ...SECCIONES.map((s) => {
       const clave = CLAVE_SECCION_SUPERADMIN[s.title];
       return { title: clave ? t(clave) : s.title, items: s.items.map((i) => ({ ...i, label: etiqueta(t, i) })) };
@@ -69,30 +63,10 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
   const [session, setSession] = useState<LoginSession | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [resuelto, setResuelto] = useState(false);
-  const [copilotoAbierto, setCopilotoAbierto] = useState(false);
-  const { pathname } = useLocation();
   const t = useT(nav, shell, consola);
   const SECTIONS = useMemo(() => construirSecciones(t), [t]);
   const PIE_BASE = useMemo(() => construirPie(t), [t]);
   const MOBILE_ITEMS = useMemo(() => construirMovil(t), [t]);
-  // En la pagina completa del Copiloto el panel sobra (seria el mismo chat dos veces): ni boton, ni atajo, ni panel.
-  const enPaginaCopiloto = pathname === RUTA_COPILOTO;
-  const alternarCopiloto = useCallback(() => setCopilotoAbierto((v) => !v), []);
-  const cerrarCopiloto = useCallback(() => setCopilotoAbierto(false), []);
-
-  // Cmd+J (macOS) / Ctrl+J abre y cierra el panel desde cualquier pagina del back office.
-  useEffect(() => {
-    if (enPaginaCopiloto) return undefined;
-    const alTeclear = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "j") {
-        e.preventDefault();
-        alternarCopiloto();
-      }
-    };
-    window.addEventListener("keydown", alTeclear);
-    return () => window.removeEventListener("keydown", alTeclear);
-  }, [enPaginaCopiloto, alternarCopiloto]);
-
   useEffect(() => {
     const s = readPersistedSuperadminSession(window.localStorage);
     setSession(s);
@@ -130,11 +104,9 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
   const rotuloRol = loggingOut ? t("shell.saliendo") : t("consola.superadmin");
   const user = { email: session.email, rol: rotuloRol, nombre: session.fullName, rolEtiqueta: rotuloRol };
   // La campana del encabezado se quito: la pildora "Notificaciones" del pie (escritorio y "Mas" > "Cuenta" en movil) lleva el punto de sin leer.
-  // El panel lateral del Copiloto (antes el boton "Pregúntale a tus datos" de la barra) se abre desde la pildora del pie (y con Cmd+J).
   const pie: SidebarPiePildora[] = [
     ...PIE_BASE,
     { label: t("nav.notificaciones"), to: "/superadmin/notificaciones", icon: Bell, indicador: notif.hayNoLeidas },
-    ...(enPaginaCopiloto ? [] : [{ label: t("nav.preguntaleATusDatos"), onClick: alternarCopiloto, icon: MessageCircle, ariaControls: ID_PANEL_COPILOTO, ariaPressed: copilotoAbierto }]),
   ];
 
   return (
@@ -148,11 +120,8 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
         onLogout={() => void handleLogout()}
         loggingOut={loggingOut}
         header={{ icon: <LayoutGrid className="size-[15px] text-muted-foreground" strokeWidth={1.75} />, title: t("consola.consolaAtiende"), resumenTo: "/superadmin" }}
-        // ds3 (decision de Omar 7-nov-2026): campana con contador en la cabecera movil y «Preguntar» (el Copiloto de plataforma) como
-        // destino fijo de la barra inferior. Sin la bandera existen ocultos.
+        // Campana con contador en la cabecera movil.
         notificaciones={{ to: "/superadmin/notificaciones", contador: notif.unreadCount, hayNoLeidas: notif.hayNoLeidas }}
-        preguntarHref={RUTA_COPILOTO}
-        panelLateral={<CopilotoPanel abierto={copilotoAbierto && !enPaginaCopiloto} onCerrar={cerrarCopiloto} apiBaseUrl={apiBaseUrl} token={session.token} />}
       >
         <div className="grid min-w-0 gap-4">
           <ImpersonacionBanner apiBaseUrl={apiBaseUrl} token={session.token} />

@@ -33,7 +33,6 @@ import {
   PillLink,
   ResumenLayout,
   ResumenSeccion,
-  SeccionFijadosCopiloto,
   SectionLabel,
   StatCard,
   StatusBadge,
@@ -87,7 +86,6 @@ import {
 } from "../lib/consola-client.ts";
 import type { AgentesActividad, CorridaCron, ConsolaResumen, OrganizacionConsola } from "../lib/consola-client.ts";
 import { fetchImpersonacionJson } from "./Impersonacion.tsx";
-import { crearClienteFijadosSuperadmin } from "../lib/copiloto-cliente.ts";
 
 const MOTIVO_MINIMO = 20;
 
@@ -165,7 +163,6 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
   const r = resolverRango(params.get("rango"), "30");
 
   const [entrando, setEntrando] = useState<OrganizacionConsola | null>(null);
-  const clienteFijados = useMemo(() => crearClienteFijadosSuperadmin(apiBaseUrl, token), [apiBaseUrl, token]);
 
   async function entrar(motivo?: string): Promise<void> {
     if (!entrando) return;
@@ -292,8 +289,6 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
       >
         <BloqueOrquestacion agentes={agentes} onReintentar={recargarAgentes} />
         <BloqueCorridas agentes={agentes} onReintentar={recargarAgentes} />
-        {/* CHAT-17: tablero de fijados del Copiloto de plataforma (personal; se re-ejecuta con tu rol y tu step-up de ahora; `finanzas` no lo ve). */}
-        <SeccionFijadosCopiloto cliente={clienteFijados} sinCompartir rutaCopiloto="/superadmin/copiloto" />
 
         <ChartCard
           titulo={t("superadmin.consola.grafica.operaciones")}

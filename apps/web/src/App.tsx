@@ -66,7 +66,6 @@ const SuperAdminSaludPage = cargaPerezosa(() => import("./superadmin/pages/Salud
 const SuperAdminResumenPage = cargaPerezosa(() => import("./superadmin/pages/Resumen.tsx"), "SuperAdminResumenPage");
 const SuperAdminConsolaResumenPage = cargaPerezosa(() => import("./superadmin/pages/ConsolaResumen.tsx"), "SuperAdminConsolaResumenPage");
 const SuperAdminAccionesPage = cargaPerezosa(() => import("./superadmin/pages/Acciones.tsx"), "SuperAdminAccionesPage");
-const SuperAdminCopilotoPage = cargaPerezosa(() => import("./superadmin/pages/Copiloto.tsx"), "SuperAdminCopilotoPage");
 const SuperAdminSeguridadPage = cargaPerezosa(() => import("./superadmin/pages/Seguridad.tsx"), "SuperAdminSeguridadPage");
 const SuperAdminInterruptoresPage = cargaPerezosa(() => import("./superadmin/pages/Interruptores.tsx"), "SuperAdminInterruptoresPage");
 const SuperAdminPrivacidadPage = cargaPerezosa(() => import("./superadmin/pages/Privacidad.tsx"), "SuperAdminPrivacidadPage");
@@ -267,7 +266,7 @@ function useSuperAdminCtx(): SuperAdminCtx {
   return useOutletContext<SuperAdminCtx>();
 }
 
-/** Layout de TODAS las rutas /superadmin/*: el shell (sidebar, barra, banner de impersonacion, dialogo de step-up y el panel Cmd+J del Copiloto) se monta UNA
+/** Layout de TODAS las rutas /superadmin/*: el shell (sidebar, barra, banner de impersonacion y dialogo de step-up) se monta UNA
  * sola vez y las paginas entran por el `Outlet`; navegar no lo desmonta, asi el panel conserva su conversacion (CHAT-17). */
 function SuperAdminLayoutRoute() {
   const navigate = useNavigate();
@@ -345,10 +344,6 @@ function SuperAdminSaludRoute() {
   return <SuperAdminSaludPage {...ctx} />;
 }
 
-function SuperAdminCopilotoRoute() {
-  const ctx = useSuperAdminCtx();
-  return <SuperAdminCopilotoPage apiBaseUrl={ctx.apiBaseUrl} token={ctx.token} />;
-}
 
 function SuperAdminAccionesRoute() {
   const ctx = useSuperAdminCtx();
@@ -569,7 +564,6 @@ export function App() {
           <Route path="/superadmin/impersonacion" element={<SuperAdminImpersonacionRoute />} />
           <Route path="/superadmin/auditoria-denegaciones" element={<SuperAdminAuthzAuditoriaRoute />} />
           <Route path="/superadmin/integraciones" element={<SuperAdminIntegracionesRoute />} />
-          <Route path="/superadmin/copiloto" element={<SuperAdminCopilotoRoute />} />
         </Route>
         {/* Rutas que cambiaron de lugar (SA-L-01): la vieja redirige a la nueva, sin 404. */}
         {Object.entries(REDIRECCIONES_SUPERADMIN).map(([desde, hacia]) => (
