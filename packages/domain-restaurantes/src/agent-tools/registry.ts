@@ -1764,7 +1764,7 @@ function propinaDeCotizacion(input: Record<string, unknown>, previo: OrderFlowCo
 }
 
 /** Texto que acompana a `resumen_canonico` (solo con la maquina de cierre activa). */
-const INSTRUCCION_RESUMEN_CANONICO =
+export const INSTRUCCION_RESUMEN_CANONICO =
   "Cuando ya tenga todos los datos (producto, entrega y pago), muéstrele al cliente el RESUMEN COPIANDO `resumen_canonico` TAL CUAL (puede anteponer una frase corta y amable; no cambie renglones, cifras ni la pregunta final). No llame confirmar_resumen en este turno: espere el «sí» del cliente en su mensaje siguiente. El resumen solo muestra las salsas pedidas (requested_complements), las quitadas (omit_default_complements) y las notas (notes) que usted mandó en cotizar_pedido: mándelos ahí con los mismos valores que mandará en crear_pedido. Si el cliente quita o cambia una salsa o una nota, mande la lista completa (incluso vacía) en cotizar_pedido; omitir el campo conserva lo anterior. Un dato de pago o propina NO es el «sí»: guárdelo, vuelva a llamar cotizar_pedido con ese dato (payment_method, efectivo_con, propina o propina_porcentaje) y muestre el resumen nuevo.";
 
 const CONFLICT_MESSAGE ="La conversación se está procesando en otro lugar; vuelve a intentar en un momento.";

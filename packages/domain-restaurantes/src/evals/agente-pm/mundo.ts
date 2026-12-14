@@ -8,6 +8,19 @@
 // automaticas): con `contratoObjetivo` el mundo se comporta como lo pide el set dorado; con `contratoActual`
 // se comporta como el registro de hoy (rechaza "mixta", no aplica promociones).
 import { resolverMenuPdf } from "../../menu-pdf.ts";
+import {
+  clasificarRespuestaCierre,
+  datosDeCierreDeEntrada,
+  decidirConfirmacion,
+  firmaDeCierre,
+  mensajeDatosCambiaron,
+  resumenCanonico,
+  type DatosDeCierre,
+  type EntradaResumen,
+} from "../../agent-tools/cierre-maquina.ts";
+import type { OrderFlowContext } from "../../agent-tools/order-flow.ts";
+import { INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN } from "../../agent-tools/registry.ts";
+import { piezasPorOrdenDe } from "../../unidades-pm.ts";
 import { asistentePidioConfirmarResumen, esRespuestaDePagoOPropina, rechazaElResumen, resumenMostradoEnHistorial } from "../../agent-tools/order-flow.ts";
 import { readFileSync } from "node:fs";
 import type { CasoEval, ClienteConocido, ComandaRegistrada, EventoTraza, FixturesExtra, ProductoMenu, SuiteEval } from "./tipos.ts";
@@ -110,6 +123,21 @@ export class Mundo {
     return this.estado === "cotizado" || this.estado === "confirmado";
   }
   private cotizacion: CotizacionVigente | null = null;
+  /**
+   * Maquina de cierre (R11, docs/CIERRE-MAQUINA-ESTADOS.md; en produccion la bandera RESTAURANTES_CIERRE_MAQUINA_ESTADOS, apagada por omision).
+   * Encendida: cotizar devuelve `resumen_canonico`, confirmar_resumen decide con `decidirConfirmacion` y crear_pedido exige el pago confirmado (en vez de la guarda de #566).
+   * Espejo parcial: el resumen no lleva hora, direccion ni salsas basicas (el mundo no las modela).
+   */
+  cierreMaquina = false;
+  private cierre: {
+    base: Omit<EntradaResumen, "datos">;
+    datos: DatosDeCierre;
+    canonico: string;
+    noVistoTurno?: number;
+    ambiguoTurno?: number;
+    confirmadoFirma?: string;
+    confirmadoTurno?: number;
+  } | null = null;
   /** Guarda de #566: turno del cliente en que crear_pedido se rechazo por «resumen no visto / solo pago» (en un turno POSTERIOR ya no se rechaza). */
   private resumenRechazadoTurno: number | null = null;
   private ordenCreada: ComandaRegistrada | null = null;
@@ -393,7 +421,9 @@ export class Mundo {
     const hash = JSON.stringify({ sucursal, canal, items: lineas.map((l) => [l.productId, l.piezas, l.tortilla]), cortesias: promo.cortesias });
     this.cotizacion = { hash, turnoCliente: this.turnoCliente, sucursal, canal, lineas, total, promoId: promo.promoId, cortesias: promo.cortesias, colonia: colonia || null };
     this.estado = "cotizado";
+    const canonico = this.cierreMaquina ? this.armarResumen(lineas, total, promo.descuento, canal, args) : null;
     return {
+      ...(canonico ? { resumen_canonico: canonico, instruccion_resumen: INSTRUCCION_RESUMEN_CANONICO } : {}),
       quote: {
         lines: lineas.map((l) => ({ product_id: l.productId, name: l.producto.nombre, price: l.producto.precio_mxn, requested_quantity: l.piezas, pack_size: l.producto.pack_size, quantity: l.cantidad, tortilla: l.tortilla, requires_adult_confirmation: l.producto.es_alcohol, line_total: l.lineTotal })),
         total,
@@ -421,8 +451,28 @@ export class Mundo {
     if (this.cotizacion.turnoCliente === this.turnoCliente) {
       throw new ErrorNegocio("El cliente todavía no confirmó: repítale el resumen y espere su sí en un mensaje posterior.");
     }
+    if (this.cierreMaquina && this.cierre) {
+      const c = this.cierre;
+      const turno = String(this.turnoCliente);
+      const ctx = this.contextoDeCierre();
+      const d = decidirConfirmacion({ ctx, historial: this.conversacion(), turn: turno, canonico: c.canonico });
+      if (!d.ok) {
+        if (d.datosNuevos) {
+          // Respuesta de pago / efectivo: el servidor ADOPTA el dato, rearma el resumen y pide mostrarlo (no confirma).
+          c.datos = d.datosNuevos;
+          c.canonico = resumenCanonico({ ...c.base, datos: c.datos });
+          c.ambiguoTurno = undefined;
+          return { error: `${d.mensaje} El sistema ya guardó el dato (pago / efectivo / propina) y actualizó el resumen. Muéstreselo AHORA al cliente, copiado tal cual, y espere su sí en el mensaje siguiente:\n${c.canonico}`, resumen_canonico: c.canonico };
+        }
+        if (d.marcarAmbiguo && c.ambiguoTurno === undefined) c.ambiguoTurno = this.turnoCliente;
+        else if (d.marcarNoVisto && c.noVistoTurno === undefined) c.noVistoTurno = this.turnoCliente;
+        return { error: d.mensaje, resumen_canonico: c.canonico, resumen_total: this.cotizacion.total };
+      }
+      c.confirmadoFirma = firmaDeCierre(c.datos);
+      c.confirmadoTurno = this.turnoCliente;
+    }
     this.estado = "confirmado";
-    return { confirmado: true, quote_hash: this.cotizacion.hash };
+    return { confirmado: true, quote_hash: this.cotizacion.hash, ...(this.cierreMaquina ? { instruccion: INSTRUCCION_TRAS_CONFIRMAR_RESUMEN } : {}) };
   }
 
   private crear(args: Readonly<Record<string, unknown>>): unknown {
@@ -432,6 +482,31 @@ export class Mundo {
     // Espejo de la guarda de #566 de registry.ts (maquina de cierre apagada, la opcion por omision; mismo texto): el cliente tiene que haber VISTO el total y su ultimo mensaje
     // no puede ser solo el pago o la propina si lo anterior no era el resumen. Rechaza una vez; en un turno posterior del cliente ya no (salida contra el bloqueo).
     const hilo = this.conversacion();
+    if (this.cierreMaquina && this.cierre?.confirmadoFirma !== undefined) {
+      const c = this.cierre;
+      const datos = datosDeCierreDeEntrada(args as Record<string, unknown>, this.contextoDeCierre());
+      if (firmaDeCierre(datos) !== c.confirmadoFirma) {
+        c.datos = { pago: datos.pago, efectivoCon: datos.efectivoCon };
+        c.canonico = resumenCanonico({ ...c.base, datos: c.datos });
+        c.confirmadoFirma = undefined;
+        c.confirmadoTurno = undefined;
+        this.estado = "cotizado";
+        this.cotizacion = { ...q, turnoCliente: this.turnoCliente };
+        return { error: mensajeDatosCambiaron(c.canonico), resumen_canonico: c.canonico, resumen_total: q.total };
+      }
+      if (c.confirmadoTurno !== this.turnoCliente) {
+        const ultimo = [...hilo].reverse().find((m) => m.role === "user")?.content;
+        const clase = clasificarRespuestaCierre(ultimo, { despuesDelResumen: false });
+        if (clase === "no" || clase === "cambio") {
+          c.confirmadoFirma = undefined;
+          c.confirmadoTurno = undefined;
+          this.estado = "cotizado";
+          this.cotizacion = { ...q, turnoCliente: this.turnoCliente };
+          return { error: "NO se creó el pedido: después de confirmar, el cliente rechazó o quiere cambiar algo. Aplique el cambio, vuelva a llamar cotizar_pedido, muéstrele el resumen nuevo y espere su sí.", resumen_canonico: c.canonico };
+        }
+      }
+      return this.registrarComanda(args, q);
+    }
     const ultimoCliente = [...hilo].reverse().find((m) => m.role === "user")?.content;
     const ultimoAsistente = [...hilo].reverse().find((m) => m.role === "assistant")?.content;
     const soloPago = esRespuestaDePagoOPropina(ultimoCliente) && !asistentePidioConfirmarResumen(q.total, ultimoAsistente);
@@ -443,6 +518,10 @@ export class Mundo {
         "El cliente todavía no ha visto el resumen final con el total, o su último mensaje es solo el pago o la propina (eso NO es el sí). NO se creó el pedido. Muéstrele ahora el resumen completo en lista (renglones, total a pagar, forma de pago) y pregúntele si confirma; espere su sí en el mensaje siguiente y entonces llame crear_pedido.",
       );
     }
+    return this.registrarComanda(args, q);
+  }
+
+  private registrarComanda(args: Readonly<Record<string, unknown>>, q: CotizacionVigente): unknown {
     const slug = String(args.branch_slug ?? "");
     const canal: "domicilio" | "recoger" = args.canal === "recoger" ? "recoger" : "domicilio";
     const lineas = this.resolverItems(SUCURSAL_POR_SLUG(slug), canal, args.items, args.adult_confirmed === true);
@@ -478,6 +557,41 @@ export class Mundo {
       order: { id: comanda.orderId, branch: this.sucursales[comanda.sucursal]?.nombre, total: q.total, status: "pending", payment_method: pago, items: comanda.items },
       comanda: { estado: "pendiente_de_confirmar", folio: null, mensaje: "Su pedido quedo registrado y la sucursal lo esta capturando; le llamamos si hay cualquier detalle." },
     };
+  }
+
+  /** Resumen canonico de la cotizacion (mismas piezas que registry.ts: renglones, descuento, entrega, pago y total). */
+  private armarResumen(lineas: readonly LineaCotizada[], total: number, descuento: number, canal: "domicilio" | "recoger", args: Readonly<Record<string, unknown>>): string {
+    const base: Omit<EntradaResumen, "datos"> = {
+      lineas: lineas.map((l) => ({ name: l.producto.nombre, quantity: l.cantidad, piezasPorOrden: piezasPorOrdenDe(l.producto.nombre, l.producto.pack_size), lineTotal: l.lineTotal, tortilla: l.tortilla })),
+      total,
+      ...(descuento > 0 ? { descuento } : {}),
+      canal,
+    };
+    // Omitir el pago al re-cotizar conserva el anterior (como quotedPago en el flujo del servidor).
+    const previo = this.cierre?.datos ?? {};
+    const pago = args.payment_method === "efectivo" || args.payment_method === "tarjeta" ? args.payment_method : previo.pago;
+    const efectivoCon = pago === "tarjeta" ? undefined : typeof args.efectivo_con === "number" && args.efectivo_con > 0 ? args.efectivo_con : previo.efectivoCon;
+    const datos: DatosDeCierre = { pago, efectivoCon };
+    const canonico = resumenCanonico({ ...base, datos });
+    this.cierre = { base, datos, canonico };
+    return canonico;
+  }
+
+  private contextoDeCierre(): OrderFlowContext {
+    const q = this.cotizacion!;
+    const c = this.cierre!;
+    return {
+      quoteHash: q.hash,
+      quotedAtMs: 0,
+      quotedTurn: String(q.turnoCliente),
+      quotedTotal: q.total,
+      quotedCanal: q.canal,
+      ...(c.datos.pago ? { quotedPago: c.datos.pago } : {}),
+      ...(c.datos.efectivoCon !== undefined ? { quotedEfectivoCon: c.datos.efectivoCon } : {}),
+      resumenCanonico: c.canonico,
+      ...(c.noVistoTurno !== undefined ? { cierreNoVistoTurn: String(c.noVistoTurno) } : {}),
+      ...(c.ambiguoTurno !== undefined ? { cierreAmbiguoTurn: String(c.ambiguoTurno) } : {}),
+    } as OrderFlowContext;
   }
 
   private escalar(args: Readonly<Record<string, unknown>>): unknown {

@@ -17,6 +17,7 @@ import { AGENT_TOOL_DEFINITIONS } from "../../agent-tools/registry.ts";
 import { PM_CONFIG_POR_OMISION } from "../../whatsapp/llm-turn-handler.ts";
 import { buildPmSystemPrompt, saludoPorHora } from "../../whatsapp/perfil-pm.ts";
 import { PRIVACY_CONFIG_POR_DEFECTO, composeWithPrivacyNotice, privacyNoticeWhatsApp } from "../../privacidad/aviso.ts";
+import { componerRespuestaConResumen } from "../../agent-tools/cierre-maquina.ts";
 import { riesgoAntesDelModelo, textoFinalDelServidor, type MensajeDelHilo } from "./espejo-servidor.ts";
 import { evaluarCaso } from "./graders.ts";
 import { CONTRATO_OBJETIVO, Mundo, cargarMenu, cargarSuite } from "./mundo.ts";
@@ -47,6 +48,9 @@ export interface OpcionesReal {
   readonly routing?: OpenRouterRouting;
   /** Casos en paralelo dentro del mismo proceso (PM_EVALS_CONCURRENCIA, 1 a 8; por omision 1). La red es el cuello de botella, no la maquina. */
   readonly concurrencia?: number;
+  /** PM_EVALS_CIERRE_MAQUINA=1: mide con la maquina de cierre del servidor ENCENDIDA (bandera RESTAURANTES_CIERRE_MAQUINA_ESTADOS de produccion,
+   *  apagada por omision; docs/CIERRE-MAQUINA-ESTADOS.md). Sin ella el mundo aplica las guardas de la bandera apagada. */
+  readonly cierreMaquina?: boolean;
 }
 
 /** Metricas de un caso del modo real: costo de la conversacion (agente + cliente), latencia del agente por turno del cliente (suma de sus llamadas
@@ -124,6 +128,7 @@ export function opcionesRealDesdeEntorno(env: Readonly<Record<string, string | u
     ...(env.PM_EVALS_MODEL_CLIENTE ? { modeloCliente: env.PM_EVALS_MODEL_CLIENTE } : {}),
     ...(routing ? { routing } : {}),
     ...(concurrencia > 1 ? { concurrencia } : {}),
+    ...(env.PM_EVALS_CIERRE_MAQUINA === "1" ? { cierreMaquina: true } : {}),
   };
 }
 
@@ -194,7 +199,9 @@ export async function ejecutarSuiteReal(opts: OpcionesReal): Promise<ResultadoRe
     let ultimo: (ResultadoCaso & { metricas?: MetricasCasoReal }) | null = null;
     try {
       for (let i = 0; i < opts.k && ok; i++) {
-        ultimo = await correrCaso(caso, new Mundo(caso, suite, menu, CONTRATO_OBJETIVO), llamar, herramientas);
+        const mundo = new Mundo(caso, suite, menu, CONTRATO_OBJETIVO);
+        mundo.cierreMaquina = opts.cierreMaquina === true;
+        ultimo = await correrCaso(caso, mundo, llamar, herramientas);
         ok = ultimo.ok;
       }
     } catch (err) {
@@ -291,9 +298,16 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
     }
     // R11-05b del servidor: una sola escalar_a_humano exitosa por turno; una exitosa abre la toma de handoff (R-21) y desde ahi atiende una persona.
     let escalacionOkEnTurno = false;
+    // Maquina de cierre encendida (llm-turn-handler.ts): resumen canonico de la cotizacion de este turno; si el texto final pide confirmar sin el total, el cliente recibe ese resumen.
+    let resumenDelTurno: { texto: string; total: number } | null = null;
+    const comandasAntes = mundo.comandas.length;
     for (let paso = 0; paso < 8 && !riesgo; paso++) {
       const crudo = await llamar(sistema, agente, herramientas);
-      const r = { ...crudo, text: conAvisoDePrivacidad(textoFinalDelServidor(crudo, nombresDeHerramientas)) };
+      let texto = textoFinalDelServidor(crudo, nombresDeHerramientas);
+      if ((crudo.toolCalls?.length ?? 0) === 0 && mundo.cierreMaquina && resumenDelTurno && mundo.comandas.length === comandasAntes && !escalacionOkEnTurno) {
+        texto = componerRespuestaConResumen(texto, resumenDelTurno.texto, resumenDelTurno.total);
+      }
+      const r = { ...crudo, text: conAvisoDePrivacidad(texto) };
       const llamadas = r.toolCalls ?? [];
       if (r.text) mundo.agente(r.text);
       if (llamadas.length === 0) {
@@ -321,6 +335,9 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
         if (argsIlegibles || mundo.herramientasInvalidas.length > invalidasAntes) herramientasInvalidas += 1;
         else if (typeof salida === "object" && salida !== null && "error" in salida) herramientasRechazadas += 1;
         if (c.name === "escalar_a_humano" && !(typeof salida === "object" && salida !== null && "error" in salida)) escalacionOkEnTurno = true;
+        const rc = salida as { resumen_canonico?: unknown; resumen_total?: unknown; quote?: { total?: unknown } } | null;
+        const totalRc = typeof rc?.quote?.total === "number" ? rc.quote.total : typeof rc?.resumen_total === "number" ? rc.resumen_total : null;
+        if (typeof rc?.resumen_canonico === "string" && totalRc !== null) resumenDelTurno = { texto: rc.resumen_canonico, total: totalRc };
         agente.push({ role: "tool", toolCallId: c.id, content: JSON.stringify(salida) });
       }
     }
