@@ -2,13 +2,10 @@
 //
 // CHAT-06 / CHAT-15 en apps/web: el transporte manda la consulta DIRECTA (tool + args + label, sin `question`) y fija por POST /pins
 // con SOLO conversacion + posicion; el cliente de fijados traduce cada respuesta del servidor al estado honesto correcto. Sin red: `fetch` inyectado.
-import { act } from "react";
-import { MemoryRouter } from "react-router-dom";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { CopilotoErrorTransporte, FijadosErrorCliente } from "@atiende/ui";
 import { crearClienteFijados } from "../src/lib/copiloto/fijados.ts";
 import { crearTransporteCopiloto } from "../src/lib/copiloto/transporte.ts";
-import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 const BASE = "https://api.example.test/restaurantes/p1/chat-datos";
 const ndjson = (lineas: unknown[]) => new Response(lineas.map((l) => JSON.stringify(l)).join("\n") + "\n", { status: 200, headers: { "content-type": "application/x-ndjson" } });

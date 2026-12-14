@@ -10,8 +10,6 @@ import {
   confirmarVerificacionCorreo,
   describirDispositivo,
   esVerticalCuenta,
-  CuentaError,
-  DemasiadosIntentosError,
   solicitarRestablecerContrasena,
   validarNuevaContrasena,
 } from "../src/shell/cuenta/cuenta-client.ts";

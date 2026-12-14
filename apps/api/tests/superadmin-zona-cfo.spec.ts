@@ -14,7 +14,6 @@ import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 afterEach(() => vi.useRealTimers());
 
 const T0 = new Date("2026-09-30T12:00:00.000Z").getTime();
-const MOTIVO = "Rol de solo lectura para la contadora externa del trimestre.";
 
 function fakeTime(ms: number): void {
   vi.useFakeTimers({ toFake: ["Date"] });

@@ -7,7 +7,7 @@ import { Suspense, useCallback } from "react";
 import type { ComponentProps, ComponentType, LazyExoticComponent, ReactElement, ReactNode } from "react";
 import { REDIRECCIONES_SUPERADMIN } from "./superadmin/rutas.ts";
 import { cargaPerezosa, ErrorBoundaryRaiz } from "./lib/carga-perezosa.tsx";
-import { EstadoCargando, EstadoError, Toaster, VerticalNoEncontrado } from "@atiende/ui/arranque";
+import { EstadoCargando, Toaster, VerticalNoEncontrado } from "@atiende/ui/arranque";
 
 // R-37: cada pantalla es su propio chunk (ver lib/carga-perezosa.tsx: reintento, recarga protegida y ErrorBoundary raíz).
 // UNI-R0: catalogo de overlays, SOLO en `vite dev` (import.meta.env.DEV es false y el chunk se descarta en el build).

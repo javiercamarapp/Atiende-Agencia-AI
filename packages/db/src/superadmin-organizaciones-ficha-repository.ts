@@ -94,7 +94,6 @@ async function guarded<T>(db: TenantDbSession, fuente: string, run: () => Promis
   });
 }
 
-const num = (v: string | number | null | undefined): number => Number(v ?? 0);
 const numOrNull = (v: string | number | null | undefined): number | null => (v === null || v === undefined ? null : Number(v));
 
 export class PostgresOrgFichaRepository implements OrgFichaRepository {

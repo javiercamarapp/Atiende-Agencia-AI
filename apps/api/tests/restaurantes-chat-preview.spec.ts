@@ -7,8 +7,7 @@ import type { LlmCompletionRequest, LlmCompletionResult } from "@atiende/agent-c
 import { createLlmWhatsAppTurnHandler } from "@atiende/domain-restaurantes";
 import { buildApp } from "../src/app.ts";
 import type { AppDeps } from "../src/deps.ts";
-import { InMemoryTenancyEngine } from "@atiende/db";
-import { authedGet, authedJson, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
+import { authedJson, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Resp = Omit<Response, "json"> & { json(): Promise<any> };

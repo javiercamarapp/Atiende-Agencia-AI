@@ -1,10 +1,7 @@
 // Productor de notificaciones in-app del latido de crons (superadmin): un cron que falla emite un aviso de
 // plataforma, y una emision que falla (p. ej. base sin la 0039) nunca cambia el resultado del cron.
-import { randomUUID } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
-import { hoyFechaNegocio } from "@atiende/core-tenancy";
 import { InMemorySaludRepository } from "@atiende/db";
-import { buildApp } from "../src/app.ts";
 import type { AppDeps } from "../src/deps.ts";
 import { withHeartbeat } from "../src/salud/with-heartbeat.ts";
 import { conEmisiones } from "./support/emisiones.ts";
