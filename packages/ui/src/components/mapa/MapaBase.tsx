@@ -412,6 +412,14 @@ export function MapaBase({
   const [menu, setMenu] = React.useState(false);
   const [tocado, setTocado] = React.useState<string | null>(null);
   const [seguir, setSeguir] = React.useState(seguirInicial);
+  // Leyenda abierta de inicio solo si el mapa tiene sitio (como Skipper: alto >= 420; aqui ademas ancho >= 640). En un mapa
+  // angosto (movil) la leyenda abierta tapaba la atribucion de OpenStreetMap y media vista: arranca plegada.
+  const [leyendaAbierta, setLeyendaAbierta] = React.useState<boolean | null>(null);
+  React.useLayoutEffect(() => {
+    const el = caja.current;
+    if (leyendaAbierta !== null || !el) return;
+    setLeyendaAbierta(el.clientHeight >= 420 && el.clientWidth >= 640);
+  }, [leyendaAbierta, estado]);
 
   const datosPuntos = React.useMemo(() => geoPuntos(puntos.filter((p) => !agrupable(p))), [puntos]);
   const datosPedidos = React.useMemo(() => geoPuntos(puntos.filter(agrupable)), [puntos]);
@@ -725,7 +733,11 @@ export function MapaBase({
           </div>
         ) : null}
         {estado === "listo" && leyenda && leyenda.length > 0 ? (
-          <details className="ds3-mapa-ley ds3-mapa-vidrio" open>
+          <details
+            className="ds3-mapa-ley ds3-mapa-vidrio"
+            open={leyendaAbierta ?? false}
+            onToggle={(e) => setLeyendaAbierta((e.currentTarget as HTMLDetailsElement).open)}
+          >
             <summary>{t("shell.mapa.leyenda")}</summary>
             <ul>
               {leyenda.map((l) => (
