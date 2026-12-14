@@ -19,13 +19,13 @@ const FILAS = [
     plan: campo({ id: "p1", nombre: "Restaurantes" }), operaciones30d: campo(120), costoIa30dUsd: campo(41.5),
   },
   {
-    id: "o2", nombre: "Despacho Peña", slug: "despacho-pena", vertical: "despachos", estado: "trial", creadaEn: "2026-09-02T00:00:00.000Z", staff: 1,
-    plan: sinDato("Sin plan asignado: no hay ingreso esperado contra el cual calcular el margen."), operaciones30d: sinDato("Sin fuente: despachos no guarda un registro de operaciones."),
+    id: "o2", nombre: "Cocina Peña", slug: "cocina-pena", vertical: "restaurantes", estado: "trial", creadaEn: "2026-09-02T00:00:00.000Z", staff: 1,
+    plan: sinDato("Sin plan asignado: no hay ingreso esperado contra el cual calcular el margen."), operaciones30d: sinDato("Sin fuente: la cuenta todavía no registra operaciones."),
     costoIa30dUsd: campo(0),
   },
   {
-    id: "o3", nombre: "Hotel Mar", slug: "hotel-mar", vertical: "hoteles", estado: "suspended", creadaEn: "2026-09-03T00:00:00.000Z", staff: 2,
-    plan: campo({ id: "p2", nombre: "Hoteles" }), operaciones30d: campo(0), costoIa30dUsd: campo(8),
+    id: "o3", nombre: "Mariscos del Mar", slug: "mariscos-mar", vertical: "restaurantes", estado: "suspended", creadaEn: "2026-09-03T00:00:00.000Z", staff: 2,
+    plan: campo({ id: "p2", nombre: "Restaurantes Pro" }), operaciones30d: campo(0), costoIa30dUsd: campo(8),
   },
 ];
 
@@ -114,20 +114,20 @@ describe("SuperAdminOrganizacionesPage", () => {
     // Top por costo de IA: ordenado de mayor a menor, y el de costo 0 no aparece.
     const barras = rendered.container.querySelector('[data-testid="hbars"]')?.textContent ?? "";
     expect(barras.indexOf("Los Taquitos de PM")).toBeGreaterThanOrEqual(0);
-    expect(barras.indexOf("Los Taquitos de PM")).toBeLessThan(barras.indexOf("Hotel Mar"));
-    expect(barras).not.toContain("Despacho Peña");
+    expect(barras.indexOf("Los Taquitos de PM")).toBeLessThan(barras.indexOf("Mariscos del Mar"));
+    expect(barras).not.toContain("Cocina Peña");
   });
 
-  it("un dato no medible es '—' con su razon accesible, nunca 0 (despachos sin operaciones, plan y margen sin dato)", async () => {
+  it("un dato no medible es '—' con su razon accesible, nunca 0 (cuenta sin operaciones, plan y margen sin dato)", async () => {
     stub();
     rendered = render();
     await esperar();
     const fila = filaDe("o2");
     expect(fila.textContent).toContain("—");
-    expect(fila.textContent).toContain("Sin fuente: despachos no guarda un registro de operaciones.");
+    expect(fila.textContent).toContain("Sin fuente: la cuenta todavía no registra operaciones.");
     expect(fila.textContent).toContain("Sin plan asignado");
-    expect(fila.querySelector('[title="Sin fuente: despachos no guarda un registro de operaciones."]')).not.toBeNull();
-    // La operacion de despachos no se pinta como "0".
+    expect(fila.querySelector('[title="Sin fuente: la cuenta todavía no registra operaciones."]')).not.toBeNull();
+    // La operacion sin fuente no se pinta como "0".
     const celdas = [...fila.querySelectorAll("td")].map((c) => c.textContent?.trim());
     expect(celdas.some((c) => c?.startsWith("—") && c.includes("Sin fuente"))).toBe(true);
   });

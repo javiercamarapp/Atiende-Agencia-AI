@@ -42,7 +42,7 @@ const RESUMEN_VACIO = {
 
 const ORG_HOTELES = {
   organizationId: "org-1",
-  vertical: "hoteles",
+  vertical: "restaurantes",
   name: "Hotel Test",
   slug: "hotel-test",
   orgStatus: "active",

@@ -109,7 +109,7 @@ describe("SuperAdminGastoApiPage", () => {
             organizationId: "org-1",
             organizationName: "Hotel Test",
             organizationSlug: "hotel-test",
-            vertical: "hoteles",
+            vertical: "restaurantes",
             tokensIn: 1500,
             tokensOut: 900,
             costMicroUsd: 42_000_000,
@@ -121,7 +121,7 @@ describe("SuperAdminGastoApiPage", () => {
           },
         ],
       },
-      desglose: { desglose: [{ vertical: "hoteles", providerId: "anthropic", model: "claude-x", tokensIn: 1500, tokensOut: 900, costMicroUsd: 42_000_000, callCount: 12 }] },
+      desglose: { desglose: [{ vertical: "restaurantes", providerId: "anthropic", model: "claude-x", tokensIn: 1500, tokensOut: 900, costMicroUsd: 42_000_000, callCount: 12 }] },
     });
     rendered = renderPage();
     await esperarCarga();
@@ -142,7 +142,7 @@ describe("SuperAdminGastoApiPage", () => {
             organizationId: "org-1",
             organizationName: "Hotel Test",
             organizationSlug: "hotel-test",
-            vertical: "hoteles",
+            vertical: "restaurantes",
             tokensIn: 0,
             tokensOut: 0,
             costMicroUsd: 0,
