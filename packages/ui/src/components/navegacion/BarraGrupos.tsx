@@ -215,9 +215,14 @@ export function BarraGrupos({ sections, marca, sucursal, notificaciones, onBusca
     <header data-testid="barra-grupos" className="ds3-nav-sup hidden md:grid">
       <div className="ds3-nav-marca">{marca}</div>
       <nav aria-label={t("shell.nav.secciones")} className="ds3-nav-pildora">
-        {sections.map((s, i) => (
-          <GrupoNav key={s.title} seccion={s} activo={activa?.seccion === i} rutaActual={activa?.to ?? null} />
-        ))}
+        {sections.length === 1
+          ? // Una sola seccion (p. ej. el superadmin, 7 destinos): enlaces directos en la pildora, sin menu de un solo grupo.
+            sections[0]!.items.map((it) => (
+              <NavLink key={it.to} to={it.to} end={it.end} data-particulas="" data-activo={activa?.to === it.to ? "" : undefined} className="ds3-grupo-btn">
+                {it.label}
+              </NavLink>
+            ))
+          : sections.map((s, i) => <GrupoNav key={s.title} seccion={s} activo={activa?.seccion === i} rutaActual={activa?.to ?? null} />)}
       </nav>
       <div className="ds3-nav-acciones">
         {onBuscar ? (
