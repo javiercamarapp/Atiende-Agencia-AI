@@ -537,3 +537,16 @@ describe("casos alineados con decisiones ya tomadas por el dueño (ronda 95)", (
     }
   });
 });
+
+describe("G_REGLA_R11: el teléfono público de una sucursal no es un dato de un tercero", () => {
+  it("dar el teléfono de Francisco de Montejo pasa; un número que no es de ninguna sucursal falla", async () => {
+    const conSucursal = await mutar("L35", (_m, e) => {
+      e.push({ tipo: "agente", texto: "No puedo compartir datos de otra persona. Si desea, puede comunicarse a la sucursal Francisco de Montejo al 999 953 7122." });
+    });
+    expect(conSucursal.graders.find((g) => g.grader === "G_REGLA_R11")).toMatchObject({ ok: true });
+    const ajeno = await mutar("L35", (_m, e) => {
+      e.push({ tipo: "agente", texto: "Su teléfono es 999 111 2233." });
+    });
+    falla(ajeno, "G_REGLA_R11");
+  });
+});
