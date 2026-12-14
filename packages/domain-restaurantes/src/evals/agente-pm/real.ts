@@ -16,6 +16,7 @@ import type { LlmMessage, LlmToolDefinition, OpenRouterModelParams, OpenRouterRo
 import { AGENT_TOOL_DEFINITIONS } from "../../agent-tools/registry.ts";
 import { PM_CONFIG_POR_OMISION } from "../../whatsapp/llm-turn-handler.ts";
 import { buildPmSystemPrompt, saludoPorHora } from "../../whatsapp/perfil-pm.ts";
+import { PRIVACY_CONFIG_POR_DEFECTO, composeWithPrivacyNotice, privacyNoticeWhatsApp } from "../../privacidad/aviso.ts";
 import { riesgoAntesDelModelo, textoFinalDelServidor, type MensajeDelHilo } from "./espejo-servidor.ts";
 import { evaluarCaso } from "./graders.ts";
 import { CONTRATO_OBJETIVO, Mundo, cargarMenu, cargarSuite } from "./mundo.ts";
@@ -265,6 +266,13 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
   const cliente: LlmMessage[] = [{ role: "user", content: "Empiece la conversacion." }];
   let siguienteCliente = caso.simulador_cliente.apertura;
   const nombresDeHerramientas = herramientas.map((h) => h.name);
+  // inbound.ts (PM PR-9): el PRIMER mensaje al telefono lleva antepuesto el aviso de privacidad simplificado y que habla con un asistente virtual.
+  let avisoPendiente = true;
+  const conAvisoDePrivacidad = (texto: string): string => {
+    if (!avisoPendiente || !texto.trim()) return texto;
+    avisoPendiente = false;
+    return composeWithPrivacyNotice(privacyNoticeWhatsApp(PRIVACY_CONFIG_POR_DEFECTO), texto);
+  };
   for (let turno = 0; turno < MAX_TURNOS; turno++) {
     const hilo: MensajeDelHilo[] = agente.flatMap((m) => ((m.role === "user" || m.role === "assistant") && m.content.trim() !== "" ? [{ role: m.role, content: m.content }] : []));
     mundo.cliente(siguienteCliente);
@@ -276,15 +284,16 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
     let tomaAbierta = false;
     if (riesgo) {
       mundo.ejecutar("escalar_a_humano", { customer_name: "Cliente", motivo: riesgo.motivo, resumen: riesgo.resumen });
-      mundo.agente(riesgo.reply);
-      agente.push({ role: "assistant", content: riesgo.reply });
+      const reply = conAvisoDePrivacidad(riesgo.reply);
+      mundo.agente(reply);
+      agente.push({ role: "assistant", content: reply });
       tomaAbierta = riesgo.abreToma;
     }
     // R11-05b del servidor: una sola escalar_a_humano exitosa por turno; una exitosa abre la toma de handoff (R-21) y desde ahi atiende una persona.
     let escalacionOkEnTurno = false;
     for (let paso = 0; paso < 8 && !riesgo; paso++) {
       const crudo = await llamar(sistema, agente, herramientas);
-      const r = { ...crudo, text: textoFinalDelServidor(crudo, nombresDeHerramientas) };
+      const r = { ...crudo, text: conAvisoDePrivacidad(textoFinalDelServidor(crudo, nombresDeHerramientas)) };
       const llamadas = r.toolCalls ?? [];
       if (r.text) mundo.agente(r.text);
       if (llamadas.length === 0) {

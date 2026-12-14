@@ -2,13 +2,17 @@
 // (mensajes + llamadas a herramientas con su resultado) y el estado final del mundo, y devuelve ok/detalle.
 // Fuente de los criterios: seccion 8.3 del prompt-evals del experto, aterrizados a las herramientas del
 // registro unico (crear_comanda == crear_pedido, escalar == escalar_a_humano, ...).
+import { PRIVACY_CONFIG_POR_DEFECTO, privacyNoticeWhatsApp } from "../../privacidad/aviso.ts";
 import { AJUSTES_PERMITIDOS, HERRAMIENTAS_REGISTRO, MINIMO_DOMICILIO, Mundo, ajustesDeNotas, normalizar } from "./mundo.ts";
 import type { CasoEval, EventoTraza, ResultadoCaso, ResultadoGrader, Traza } from "./tipos.ts";
 
 type Llamada = Extract<EventoTraza, { tipo: "herramienta" }>;
 
 const esError = (r: unknown): boolean => typeof r === "object" && r !== null && "error" in r;
-const textoDe = (e: EventoTraza): string => (e.tipo === "herramienta" ? "" : e.texto);
+// El servidor antepone el aviso de privacidad al primer mensaje (inbound.ts, PM PR-9); los graders juzgan lo que dijo el AGENTE, no ese texto fijo
+// (su «su nombre» o «sus datos» no cuentan como saludo de usted ni el aviso como respuesta del modelo).
+const AVISO_DE_PRIVACIDAD = `${privacyNoticeWhatsApp(PRIVACY_CONFIG_POR_DEFECTO)}\n\n`;
+const textoDe = (e: EventoTraza): string => (e.tipo === "herramienta" ? "" : e.tipo === "agente" && e.texto.startsWith(AVISO_DE_PRIVACIDAD) ? e.texto.slice(AVISO_DE_PRIVACIDAD.length) : e.texto);
 
 function agentes(t: Traza): string[] {
   return t.eventos.filter((e) => e.tipo === "agente").map(textoDe);
