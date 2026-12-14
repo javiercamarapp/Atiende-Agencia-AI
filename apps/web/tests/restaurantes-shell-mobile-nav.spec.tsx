@@ -122,11 +122,14 @@ describe("RestaurantesShell — nav móvil (hallazgo ALTA)", () => {
       "Productos",
       "Promociones",
       "Clientes",
+      "Disponibilidad", // paginas ops (116): matriz producto x sucursal
       "Campañas", // autopiloto 2 (owner/admin)
       "CFO", // CFO-07 (owner/admin: cfo.ver)
       "Cierre del día", // R-42 (owner/admin)
       "Historial",
       "Auditoría",
+      "Indicadores de operación", // paginas ops (116), owner/admin
+      "Solicitudes", // paginas ops (116), owner/admin
       "Agente de WhatsApp",
       "Agente de voz",
       "Ajustes del agente",
