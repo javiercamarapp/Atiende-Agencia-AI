@@ -2112,7 +2112,9 @@ async function dispatchTool(
       // "no existe" 1.25 kg. Cada renglon por peso lleva las presentaciones REALES del mismo platillo y la regla para fracciones que no existen.
       const hayPeso = productos.some((p) => pesoDeProductoEnGramos(p.name) !== null);
       const catalogo = hayPeso ? await repo.listAvailableProductsForBranch(branch.propertyId) : [];
-      const baseDePeso = (nombre: string) => nombre.replace(/[—–-]\s*\d+(?:[.,]\d+)?\s*(?:kg|g|gr)\b.*$/i, "").trim().toLowerCase();
+      // «Arrachera — 1 kg» y tambien «Arrachera 1/2 kilo» / «Arrachera medio kilo» (menus que escriben la palabra kilo): la base es «arrachera».
+      const baseDePeso = (nombre: string) =>
+        nombre.replace(/[—–-]\s*\d+(?:[.,]\d+)?\s*(?:kg|g|gr)\b.*$/i, "").replace(/\s+(?:\d+(?:[.,/]\d+)?|medio)\s+kilos?\b.*$/i, "").trim().toLowerCase();
       const presentaciones = (nombre: string): string[] =>
         catalogo
           .filter((c) => pesoDeProductoEnGramos(c.name) !== null && baseDePeso(c.name) === baseDePeso(nombre))

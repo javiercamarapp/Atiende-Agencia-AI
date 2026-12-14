@@ -96,9 +96,16 @@ export function normalizarPesosEnConsulta(textoSinAcentos: string): string {
 /** Peso en gramos que declara el NOMBRE de un producto ("Pastor — 500 g" -> 500; "Pastor — 1.5 kg" -> 1500); null si no trae. */
 export function pesoDeProductoEnGramos(nombre: string): number | null {
   const m = sinAcentos(nombre).match(/(\d+(?:[.,]\d+)?)\s*(kg|g|gr)\b/);
-  if (!m) return null;
-  const n = Number(m[1]!.replace(",", "."));
-  return Math.round(m[2] === "kg" ? n * 1000 : n);
+  if (m) {
+    const n = Number(m[1]!.replace(",", "."));
+    return Math.round(m[2] === "kg" ? n * 1000 : n);
+  }
+  // Menus que escriben el peso con la PALABRA kilo («Arrachera 1 kilo», «Picaña 1/2 kilo», «medio kilo»; evals del grupo de tres marcas, 14-dic): sin esto el nombre no
+  // declaraba peso y «un kilo de arrachera» solo encontraba los pepitos de 200 g. Se lee con el mismo normalizador de pesos de la consulta; solo si el nombre dice «kilo».
+  const minusculas = sinAcentos(nombre).toLowerCase();
+  if (!/\bkilos?\b/.test(minusculas)) return null;
+  const peso = normalizarPesosEnConsulta(minusculas).match(/\bpeso:(\d+)\b/);
+  return peso ? Number(peso[1]) : null;
 }
 
 /**
