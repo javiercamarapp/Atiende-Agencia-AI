@@ -73,6 +73,15 @@ export function preguntaPendienteDelAgente(transcripcion: readonly { readonly ro
   return inicio >= 0 ? ultimo.slice(inicio) : ultimo;
 }
 
+const SIN_DATO_RE = /^\s*(?:no\s+s[eé]|me\s+da\s+igual|lo\s+que\s+sea)(?![\p{L}])/iu;
+
+/** ¿Las dos ultimas respuestas del cliente fueron «no sé / me da igual»? Con el guion agotado, un cliente asi ya no tiene nada que decir: en la prueba con
+ * turnos fijos cuelga al acabar su guion (V18, V19 `abandonado`); el reactivo repetia «me da igual» seis veces hasta que el agente escalaba (r3 de voz). Pura. */
+export function clienteSinDatosQueDar(transcripcion: readonly { readonly rol: string; readonly texto: string }[]): boolean {
+  const delCliente = transcripcion.filter((t) => t.rol === "cliente").slice(-2);
+  return delCliente.length === 2 && delCliente.every((t) => SIN_DATO_RE.test(t.texto));
+}
+
 export interface OpcionesClienteReactivo {
   readonly apiKey: string;
   readonly model: string;
@@ -96,6 +105,7 @@ export function crearClienteReactivoVoz(opts: OpcionesClienteReactivo): ClienteR
     // Gemini Live entrega la transcripcion del agente por pedazos y algunos llegan despues de su fin de turno.
     quietudMs: opts.quietudMs ?? 2500,
     async decir({ planeado, guionCliente, transcripcion }) {
+      if (planeado === null && clienteSinDatosQueDar(transcripcion)) return null;
       const conversacion = conversacionOida(transcripcion);
       const turno = planeado === null ? "No queda frase planeada: diga lo que falte de su guion o responda al agente; si no falta nada, " + FIN_CLIENTE + "." : `Frase PLANEADA para este turno: ${planeado}`;
       const preguntar = async (extra: string) => {
