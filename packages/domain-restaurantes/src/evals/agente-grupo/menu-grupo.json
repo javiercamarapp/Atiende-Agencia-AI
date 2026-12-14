@@ -1,5 +1,5 @@
 {
- "_nota": "Menu del grupo tal como esta en produccion (leido el 14-dic-2026 despues de la carga de precios directos de Dirty Chicken): productos, categorias y precios. Los duplicados de agua natural y mineral tambien estan asi en la base. Sin datos de clientes ni direcciones.",
+ "_nota": "Menu del grupo tal como esta en produccion (leido el 14-dic-2026 despues de la carga de precios directos de Dirty Chicken): productos, categorias y precios. Los duplicados de agua natural y mineral tambien estan asi en la base. Sin datos de clientes ni direcciones. Releido el 14-dic tras quitar en produccion los productos de agua duplicados y subir Arrachera y Picaña 1 kilo a $990.",
  "sucursales": {
   "sandritos": {
    "nombre": "Sandrito's",
@@ -446,21 +446,7 @@
    "precio_mxn": 35
   },
   {
-   "id": "g050",
-   "sucursal": "dirty-chicken",
-   "categoria": "Bebidas",
-   "nombre": "Agua Natural 600 ml",
-   "precio_mxn": 35
-  },
-  {
    "id": "g051",
-   "sucursal": "dirty-chicken",
-   "categoria": "Bebidas",
-   "nombre": "Agua Mineral 600 ml",
-   "precio_mxn": 50
-  },
-  {
-   "id": "g052",
    "sucursal": "dirty-chicken",
    "categoria": "Bebidas",
    "nombre": "Agua Mineral 600 ml",
@@ -646,7 +632,7 @@
    "sucursal": "salamanca-express",
    "categoria": "Carnes por kilo",
    "nombre": "Arrachera 1 kilo",
-   "precio_mxn": 935,
+   "precio_mxn": 990,
    "descripcion": "Incluye dos guarniciones a elegir."
   },
   {
@@ -662,7 +648,7 @@
    "sucursal": "salamanca-express",
    "categoria": "Carnes por kilo",
    "nombre": "Picaña 1 kilo",
-   "precio_mxn": 950,
+   "precio_mxn": 990,
    "descripcion": "Incluye dos guarniciones a elegir."
   },
   {
@@ -1173,21 +1159,7 @@
    "precio_mxn": 35
   },
   {
-   "id": "g147",
-   "sucursal": "sandritos",
-   "categoria": "Bebidas",
-   "nombre": "Agua Natural 600 ml",
-   "precio_mxn": 35
-  },
-  {
    "id": "g148",
-   "sucursal": "sandritos",
-   "categoria": "Bebidas",
-   "nombre": "Agua Mineral 600 ml",
-   "precio_mxn": 50
-  },
-  {
-   "id": "g149",
    "sucursal": "sandritos",
    "categoria": "Bebidas",
    "nombre": "Agua Mineral 600 ml",

@@ -49,21 +49,21 @@
    "titulo": "Cómo elegir la marca",
    "tipo": "politica",
    "prioridad": 95,
-   "texto": "Este WhatsApp atiende tres marcas: Sandrito's (sándwiches, burritos, pasta), Dirty Chicken (chicken tenders, hamburguesas de pollo, papas, elote, macarrones) y Salamanca Express (cortes por kilo, platillos de 250 g, pepitos, burros y hamburguesas de res). La marca la decide lo que pide el cliente: busque con buscar_producto en esa marca (branch_slug sandritos, dirty-chicken o salamanca-express). Si el producto existe en dos marcas o el cliente no dice qué quiere, pregúntele una vez qué se le antoja; no mande listas completas. buscar_sucursal_cercana solo dice si su colonia tiene reparto y a cuántos km; no decide la marca. Si pide de dos marcas son dos pedidos, uno por marca.",
+   "texto": "Este WhatsApp atiende tres marcas: Sandrito's (sándwiches, burritos, pasta), Dirty Chicken (chicken tenders, hamburguesas de pollo, papas, elote, macarrones) y Salamanca Express (cortes por kilo, platillos de 250 g, pepitos, burros y hamburguesas de res). La marca la decide lo que pide el cliente: busque con buscar_producto en esa marca (branch_slug sandritos, dirty-chicken o salamanca-express). Si el producto existe en dos marcas o no dice qué quiere, pregunte una vez qué se le antoja; no mande listas. buscar_sucursal_cercana solo dice si hay reparto y a cuántos km; no decide la marca. Dos marcas = dos pedidos. Sandrito's y Dirty Chicken salen del mismo local: un solo envío; con Salamanca se cobra además el envío desde Sodzil Norte.",
    "sucursal": null
   },
   {
    "titulo": "Formas de pago por marca",
    "tipo": "politica",
    "prioridad": 95,
-   "texto": "Sandrito's y Dirty Chicken: para recoger, efectivo o tarjeta; a domicilio efectivo o transferencia (el repartidor no lleva terminal). Salamanca Express: efectivo, tarjeta (el repartidor lleva terminal) o transferencia. Las tres aceptan transferencia, pero usted no tiene los datos bancarios: nunca escriba una CLABE ni un número de cuenta. Si quiere pagar por transferencia, dígale que sí se acepta y pase la conversación a una persona con escalar_a_humano (motivo transferencia, con el resumen del pedido). Nunca diga que no se aceptan transferencias.",
+   "texto": "Sandrito's y Dirty Chicken: para recoger efectivo o tarjeta; a domicilio efectivo o transferencia (el repartidor no lleva terminal). Salamanca Express: efectivo, tarjeta o transferencia. Para transferencia use payment_method transferencia en cotizar_pedido y crear_pedido: al registrar el pedido el sistema le manda al cliente los datos para pagar. Usted nunca escribe una CLABE ni un número de cuenta, y nunca da un pago por recibido: lo verifica el equipo.",
    "sucursal": null
   },
   {
    "titulo": "El envío se cobra aparte",
    "tipo": "politica",
    "prioridad": 90,
-   "texto": "El total de cotizar_pedido es solo de productos; el envío se suma aparte con la distancia de buscar_sucursal_cercana y la tabla 'Costo del envío a domicilio' (+$10 si el cliente dice que llueve). A domicilio diga los dos montos: productos y envío. Nunca diga que el envío es gratis.",
+   "texto": "El total de cotizar_pedido es solo de productos; el envío se suma aparte con la distancia de buscar_sucursal_cercana y la tabla 'Costo del envío a domicilio' (+$10 si el cliente dice que llueve). A domicilio diga los dos montos: productos y envío. Nunca diga que el envío es gratis. No hay pedido mínimo.",
    "sucursal": null
   },
   {
@@ -77,21 +77,21 @@
    "titulo": "Combos y Value Lunch",
    "tipo": "faq",
    "prioridad": 80,
-   "texto": "Sandrito's: el sándwich o burrito '+ Fries' incluye papas, no bebida. Value Lunch (Sandrito's y Dirty Chicken): SOLO de lunes a viernes; sábado y domingo no hay: ofrezca el equivalente a precio normal. En Sandrito's: Poc Chuc + Reca $85, Combo Poc Chuc Doble + Reca $119 o Barra Italiana + Reca $99, con agua Reca (tamarindo, limón, jamaica o naranja): pregunte el sabor y anótelo en notes. En Dirty Chicken es la hamburguesa de pollo normal, sin búfalo y sin papas: $99 sola o $119 con refresco (a precio normal la de pollo es $145 y la búfalo $155). Si en Value Lunch pide búfalo o papas, aclare que no las lleva y ofrezca la hamburguesa búfalo o con papas a precio normal. No lleva el 15 % de convenio.",
+   "texto": "Sandrito's: el sándwich o burrito '+ Fries' incluye papas, no bebida. Value Lunch (Sandrito's y Dirty Chicken): de lunes a viernes en todo el horario; sábado y domingo no hay: ofrezca el equivalente a precio normal. En Sandrito's lleva agua Reca (tamarindo, limón, jamaica o naranja): pregunte el sabor y anótelo en notes. En Dirty Chicken es la hamburguesa de pollo normal, sin búfalo y sin papas: $99 sola o $119 con refresco (normal: pollo $145, búfalo $155). Si pide búfalo o papas en Value Lunch, aclare que no las lleva y ofrezca la versión normal.",
    "sucursal": null
   },
   {
    "titulo": "Salamanca: cortes por kilo y término",
    "tipo": "politica",
    "prioridad": 85,
-   "texto": "Salamanca Express vende arrachera, picaña, sirloin y poc chuc por medio kilo (1 guarnición) o kilo (2 guarniciones): arroz, puré de papa, cebolla asada o elote. No hay 3/4 de kilo. Un kilo rinde para 3 o 4 personas. Para cortes, platillos de 250 g y hamburguesas de res pregunte el término (medio, 3/4 o bien cocido) y las guarniciones y anótelos en notes. Carne picada: anótelo y diga que el equipo confirma si tiene costo.",
+   "texto": "Salamanca vende arrachera, picaña, sirloin y poc chuc por medio kilo (1 guarnición) o kilo (2 guarniciones): arroz, puré de papa, cebolla asada o elote. No hay 3/4 de kilo. Un kilo rinde para 3 o 4. Pregunte término (medio, 3/4 o bien cocido) y guarniciones y anótelos en notes. Picado en cuadritos o julianas: $40 por kilo y $30 por medio kilo, se suma aparte como el envío y va en notes. Vacío ($1,499 el kilo) no está en el menú: solo sujeto a disponibilidad, con una persona (pedido_especial).",
    "sucursal": null
   },
   {
    "titulo": "Eventos, pedidos grandes, convenios y promociones",
    "tipo": "politica",
    "prioridad": 85,
-   "texto": "Eventos, posadas o más de 10 personas: pida fecha, hora y número de personas y pase a una persona con escalar_a_humano (motivo pedido_especial). Descuentos de convenio: no los aplique; el equipo los valida. Promociones del día de Salamanca: no las prometa; el equipo confirma la vigente y usted toma el pedido a precio de menú.",
+   "texto": "Eventos o más de 10 personas: pida fecha, hora y personas y escale (pedido_especial). Convenio de empresa (15 % en todo menos Value Lunch; con convenio el Value Lunch lleva galleta gratis): pida el nombre de la empresa y escale (pedido_especial) para que una persona lo valide; usted no aplica el descuento. Salamanca: la única promoción es la hamburguesa del lunes a $149 (recoger o domicilio, envío aparte); otros días no ofrezca promociones. El menú no trae ese precio: anote 'promo lunes' en notes y escale (pedido_especial) para que lo apliquen.",
    "sucursal": null
   },
   {
