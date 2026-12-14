@@ -61,10 +61,11 @@ export function SeleccionarVerticalPage() {
           pedido explícito: que la página quepa completa en un viewport de
           ~900px de alto sin scroll. Más corta = 6 tarjetas + header + título +
           footer caben sin recortar la descripción en hover. */}
-      {/* Tres productos (orden de Javier, 14-dic): Atiende Restaurantes, Arrendia y Likida, en una fila. */}
+      {/* Tres productos (orden de Javier, 14-dic): Atiende Restaurantes, Arrendia y Likida, en una fila. En celular van apiladas como
+          franjas de 112 px (no 4:3): tres tarjetas 4:3 a lo ancho miden ~735 px y la portada hacia scroll (e2e login-sin-scroll). */}
       <div className="login-entra [--retraso:120ms] grid w-full max-w-4xl grid-cols-1 gap-2.5 mt-5 sm:grid-cols-3">
         {VERTICALES.map(({ slug, nombre, descripcion, externo }) => {
-          const clase = "group relative block aspect-[4/3] overflow-hidden rounded-2xl border border-border/60 no-underline shadow-[0_10px_30px_-8px_rgb(0,0,0,0.12)]";
+          const clase = "group relative block h-28 overflow-hidden sm:h-auto sm:aspect-[4/3] rounded-2xl border border-border/60 no-underline shadow-[0_10px_30px_-8px_rgb(0,0,0,0.12)]";
           const contenido = (
             <>
             <img
