@@ -26,6 +26,7 @@ export function EstadoVacio({
   accion,
   compacto = false,
   variante: varianteProp,
+  tituloNivel1 = false,
   className,
 }: {
   icon?: IconType;
@@ -39,17 +40,20 @@ export function EstadoVacio({
    * "fila": chip de icono a la izquierda y texto a la derecha, para vacios dentro de una lista o celda.
    */
   variante?: "centrado" | "fila";
+  /** El titulo es el nivel 1 de la pantalla (p. ej. el 404 dentro del shell): el encabezado del shell cede su nombre de ruta. */
+  tituloNivel1?: boolean;
   className?: string;
 }) {
   const t = useT(comun);
   const titulo = tituloProp ?? t("comun.sinDatos");
   const porDefecto = useContext(VarianteEstadoVacioContext);
   const variante = varianteProp ?? porDefecto;
+  const nivel = tituloNivel1 ? ({ role: "heading", "aria-level": 1 } as const) : {};
   if (variante === "centrado") {
     return (
       <div role="status" className={cn("card grid min-w-0 justify-items-center gap-1 rounded-lg border border-border bg-card px-4 text-center", compacto ? "py-6" : "py-10", className)}>
         <Icon aria-hidden="true" className="mb-2 size-10 text-muted-foreground/40" strokeWidth={1.5} />
-        <p className="text-sm font-medium text-foreground">{titulo}</p>
+        <p {...nivel} className="text-sm font-medium text-foreground">{titulo}</p>
         <p className="max-w-sm text-ui text-muted-foreground">{mensaje}</p>
         {accion ? <div className="mt-3">{accion}</div> : null}
       </div>
@@ -61,7 +65,7 @@ export function EstadoVacio({
         <Icon className="size-[17px] text-primary" strokeWidth={1.75} />
       </div>
       <div className="min-w-0 flex-1 pt-1 text-sm">
-        <p className="font-medium text-foreground">{titulo}</p>
+        <p {...nivel} className="font-medium text-foreground">{titulo}</p>
         <p className="mt-0.5 text-muted-foreground">{mensaje}</p>
         {accion ? <div className="mt-2">{accion}</div> : null}
       </div>
