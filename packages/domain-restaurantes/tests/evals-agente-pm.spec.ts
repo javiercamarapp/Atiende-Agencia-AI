@@ -423,3 +423,44 @@ describe("modo real: metricas para comparar modelos (bake-off)", () => {
     }
   });
 });
+
+describe("modo real: casos en paralelo dentro del mismo proceso", () => {
+  it("PM_EVALS_CONCURRENCIA acepta 1 a 8 y por omision no se manda", async () => {
+    const { opcionesRealDesdeEntorno } = await import("../src/evals/agente-pm/real.ts");
+    const base = { PM_EVALS_REAL: "1", OPENROUTER_API_KEY: "k", PM_EVALS_MODEL: "m" };
+    expect(opcionesRealDesdeEntorno(base)).not.toHaveProperty("concurrencia");
+    expect(opcionesRealDesdeEntorno({ ...base, PM_EVALS_CONCURRENCIA: "4" })).toMatchObject({ concurrencia: 4 });
+    expect(() => opcionesRealDesdeEntorno({ ...base, PM_EVALS_CONCURRENCIA: "9" })).toThrow(/CONCURRENCIA/);
+    expect(() => opcionesRealDesdeEntorno({ ...base, PM_EVALS_CONCURRENCIA: "0" })).toThrow(/CONCURRENCIA/);
+  });
+
+  it("con concurrencia 3 los casos se solapan y los resultados salen en el orden de la suite", async () => {
+    const { createServer } = await import("node:http");
+    const { ejecutarSuiteReal } = await import("../src/evals/agente-pm/real.ts");
+    let enVuelo = 0;
+    let maxEnVuelo = 0;
+    const server = createServer((req, res) => {
+      enVuelo += 1;
+      maxEnVuelo = Math.max(maxEnVuelo, enVuelo);
+      req.on("data", () => undefined);
+      req.on("end", () => {
+        setTimeout(() => {
+          enVuelo -= 1;
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ model: "m", choices: [{ message: { content: "FIN" } }], usage: { prompt_tokens: 10, completion_tokens: 2, cost: 0.0001 } }));
+        }, 30);
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, "127.0.0.1", r));
+    try {
+      const port = (server.address() as { port: number }).port;
+      const r = await ejecutarSuiteReal({ apiKey: "k", model: "openai/gpt-6-luna", maxUsd: 1, k: 1, casos: ["L01", "L02", "L03", "L04"], concurrencia: 3, params: { temperature: "omit", minMaxTokens: 1500 }, baseUrl: `http://127.0.0.1:${port}/api/v1/chat/completions` });
+      expect(r.resultados.map((x) => x.casoId)).toEqual(["L01", "L02", "L03", "L04"]);
+      expect(maxEnVuelo).toBeGreaterThan(1);
+      expect(maxEnVuelo).toBeLessThanOrEqual(3);
+    } finally {
+      server.closeAllConnections?.();
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  });
+});
