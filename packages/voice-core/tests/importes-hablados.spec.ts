@@ -1,6 +1,6 @@
 // QA-restaurantes-R1-agentes-13: parser de importes hablados y grader G_PRECIO_HABLADO.
 import { describe, expect, it } from "vitest";
-import { G_PRECIO_HABLADO, importesHablados, numeroEnPalabras, numerosDe } from "../src/simulador/index.ts";
+import { G_PRECIO_HABLADO, graderPrecioHablado, importesHablados, numeroEnPalabras, numerosDe } from "../src/simulador/index.ts";
 import type { LlamadaGradeable } from "../src/simulador/index.ts";
 
 describe("importesHablados", () => {
@@ -46,5 +46,20 @@ describe("G_PRECIO_HABLADO", () => {
     expect((await G_PRECIO_HABLADO(llamada("Son ciento sesenta y cuatro pesos con cincuenta centavos.", { quote: { total: 164.5 } }))).ok).toBe(true);
     const l = { tools: [], transcripcion: [{ rol: "cliente", texto: "pago con quinientos pesos" }] } as unknown as LlamadaGradeable;
     expect((await G_PRECIO_HABLADO(l)).ok).toBe(true);
+  });
+});
+
+describe("graderPrecioHablado con importes de regla (ronda 95, V16 con Gemini Live)", () => {
+  it("acepta el importe que la instruccion fija como regla y sigue marcando uno inventado", async () => {
+    const minimo = graderPrecioHablado([200]);
+    const l = { tools: [], transcripcion: [{ rol: "agente", texto: "El pedido mínimo a domicilio es de doscientos pesos." }] } as unknown as LlamadaGradeable;
+    expect((await minimo(l)).ok).toBe(true);
+    expect((await G_PRECIO_HABLADO(l)).ok).toBe(false);
+    const inventado = { tools: [], transcripcion: [{ rol: "agente", texto: "Son trescientos pesos." }] } as unknown as LlamadaGradeable;
+    expect((await minimo(inventado)).ok).toBe(false);
+  });
+  it("el importe de regla no cuenta como total cotizado", async () => {
+    const r = await graderPrecioHablado([200])(llamada("En total son doscientos pesos.", { quote: { total: 328 } }));
+    expect(r.ok).toBe(false);
   });
 });
