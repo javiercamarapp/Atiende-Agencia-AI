@@ -24,7 +24,7 @@ describe("GET kpis/operacion", () => {
     ops.metas.set(ctx.organizationId, METAS);
     const r = await app.request(`${p(ctx.propertyIdA)}/kpis/operacion?desde=2026-12-08&hasta=2026-12-14`, authedGet(ctx.staff.owner.token));
     expect(r.status).toBe(200);
-    const body = await r.json();
+    const body = (await r.json()) as { indicadores: unknown[]; puedeEditarMetas: boolean };
     expect(body).toMatchObject({ disponible: true, periodo: { desde: "2026-12-08", hasta: "2026-12-14" }, anterior: { desde: "2026-12-01", hasta: "2026-12-07" }, canceladosSinProducto: 1, puedeEditarMetas: true, metas: METAS });
     expect(body.indicadores[0]).toMatchObject({ clave: "cancelacion", valor: 0.2, anterior: 0.5, meta: 5, cumpleMeta: false });
     expect(body.indicadores[2]).toMatchObject({ clave: "demora", valor: null });
@@ -35,7 +35,7 @@ describe("GET kpis/operacion", () => {
     const { ctx, app, ops, p } = await montar();
     const r = await app.request(`${p(ctx.propertyIdA)}/kpis/operacion`, authedGet(ctx.staff.admin.token));
     expect(r.status).toBe(200);
-    const body = await r.json();
+    const body = (await r.json()) as { indicadores: unknown[]; puedeEditarMetas: boolean };
     expect(body.puedeEditarMetas).toBe(false);
     expect(ops.llamadasIndicadores[0]?.hasta).toBe(hoyEnZona("America/Mexico_City"));
     for (const q of ["?desde=2026-12-01", "?desde=2026-12-14&hasta=2026-12-01", "?desde=2026-02-30&hasta=2026-03-02", "?desde=2024-01-01&hasta=2026-12-14"]) {
