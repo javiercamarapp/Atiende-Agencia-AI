@@ -1,6 +1,10 @@
 // CLI manual de la prueba ciega de voz por la cascada (LLM de texto sobre OpenRouter con ZDR). Ver `real-cascada.ts`.
 import { writeFileSync } from "node:fs";
 import { ejecutarCascadaReal, opcionesCascadaRealDesdeEntorno } from "./real-cascada.ts";
+import { prepararEntornoPruebaCiega } from "./real.ts";
+
+const puestos = prepararEntornoPruebaCiega();
+if (puestos.length > 0) console.log(`umbrales de la prueba ciega: ${puestos.join(", ")}`);
 
 const opciones = opcionesCascadaRealDesdeEntorno();
 const r = await ejecutarCascadaReal(opciones);
