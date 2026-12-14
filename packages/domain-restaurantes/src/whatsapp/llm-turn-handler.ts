@@ -1689,10 +1689,6 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             respuesta = quitarAfirmacionDePedidoRegistrado(respuesta, sustitutoCambio, (f) => afirmaCambioRegistrado(f, { soloAgregado: pedidoAnteriorVigente && !pideCambio }));
             if (respuesta !== antesDeCambio && !respuesta.includes(sustitutoCambio)) respuesta = `${respuesta} ${sustitutoCambio}`.trim();
           }
-          // Candado del saludo: el primer mensaje del asistente en la conversacion saluda con la hora del dia aunque el modelo lo omita (guards.ts, asegurarSaludoInicial).
-          if (perfil === "taqueria_pm" && !messages.some((m) => m.role === "assistant")) {
-            respuesta = asegurarSaludoInicial(respuesta, saludoSegunHora(config.timezone, now()));
-          }
           // R11: si el modelo cerro pidiendo la confirmacion SIN el total de la cotizacion, el servidor pone su resumen canonico (no toca mensajes que preguntan otra cosa).
           if (perfil === "taqueria_pm" && !orderId && !escalarMotivo && resumenCanonicoDelTurno && cierreMaquinaActiva()) {
             respuesta = componerRespuestaConResumen(respuesta, resumenCanonicoDelTurno.texto, resumenCanonicoDelTurno.total);
@@ -1782,6 +1778,11 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
           }
           // Ronda 95 (candado de R1, L11/L12 de las corridas reales): el minimo rechazo la cotizacion y el texto no dice el faltante exacto: el servidor lo agrega.
           if (perfil === "taqueria_pm" && orderId === null) respuesta = conFaltanteDelMinimo(respuesta, errorDeMinimoEnTurno);
+          // Candado del saludo: el primer mensaje del asistente en la conversacion saluda con la hora del dia aunque el modelo lo omita (guards.ts, asegurarSaludoInicial).
+          // Va al final, despues de los candados que anteponen o reemplazan texto (disculpa por queja, guardia del texto final): el saludo abre el mensaje, no queda en medio.
+          if (perfil === "taqueria_pm" && !messages.some((m) => m.role === "assistant")) {
+            respuesta = asegurarSaludoInicial(respuesta, saludoSegunHora(config.timezone, now()));
+          }
           const replyFinal = safeReply(respuesta);
           // B03: resumen por confirmar (cotizacion de ESTE turno, aun sin pedido): el webhook agrega los botones. Si no se puede comprobar la cotizacion vigente en el
           // servidor (base sin la maquina de estados) o no hay resumen con total, el cliente recibe el texto de siempre y contesta «si».
