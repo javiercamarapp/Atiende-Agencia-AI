@@ -152,6 +152,8 @@ export const nav = {
   "nav.interruptores": "Interruptores",
   "nav.saludOperativa": "Salud operativa",
   "nav.salud": "Salud",
+  "nav.cuentas": "Cuentas",
+  "nav.consumoCostos": "Consumo y costos",
   "nav.orgs": "Orgs",
   "nav.costosIa": "Costos de IA",
   "nav.otrosPaneles": "Ver los otros paneles",

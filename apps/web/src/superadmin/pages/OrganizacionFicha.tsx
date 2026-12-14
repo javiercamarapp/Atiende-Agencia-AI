@@ -4,19 +4,20 @@
 // Honesto: un dato que no se pudo medir es "—" con su razon; un paso de onboarding "No se pudo medir" NO es "Pendiente". Una organizacion
 // inexistente da un 404 honesto (estado vacio con enlace de regreso), no una pantalla en blanco. Un solo <h1> (PageHeader).
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-import { Activity, Boxes, CircleDollarSign, DoorOpen, Gauge, KeyRound, MessageSquare, Mic, ShieldAlert, TrendingUp, Users } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { Activity, AlertOctagon, Boxes, CircleDollarSign, DoorOpen, Gauge, KeyRound, MessageSquare, Mic, ShieldAlert, TrendingUp, Users } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatCard, StatusBadge, etiquetasTraducidas, statusTone, traductorActivo, useT } from "@atiende/ui";
 import { waMeta } from "@atiende/ui/i18n/waMeta";
 import type { StatusTone } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminFicha } from "@atiende/ui/i18n/superadmin/ficha";
+import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
 import { fechaHoraEsMx } from "../../lib/formato-fecha.ts";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 import { BILLING_ESTADO_TONES, ORG_STATUS_TONES } from "../lib/status-tones.ts";
-import { NOMBRE_ESTADO_ORG, NOMBRE_ESTADO_PASO, NOMBRE_VERTICAL, entero, mxn, usd } from "../lib/organizaciones.ts";
+import { NOMBRE_ESTADO_ORG, NOMBRE_ESTADO_PASO, entero, mxn, usd } from "../lib/organizaciones.ts";
 import type { CampoOrg, EstadoPasoOnboarding, FichaNoDisponible, FichaOrganizacion, MargenOrg, RespuestaMargen } from "../lib/organizaciones.ts";
 import { useEntrarOrganizacion } from "../components/EntrarOrganizacion.tsx";
 import { EquipoOrganizacion } from "../components/EquipoOrganizacion.tsx";
@@ -37,7 +38,7 @@ function datoCard<T>(campo: CampoOrg<T> | undefined, formato: (v: T) => string, 
 }
 
 export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
-  const t = useT(comun, superadminComun, superadminFicha, waMeta);
+  const t = useT(comun, superadminComun, superadminFicha, waMeta, superadminPaginas);
   const { id = "" } = useParams<{ id: string }>();
   const [carga, setCarga] = useState<Carga>({ estado: "cargando" });
   const [margen, setMargen] = useState<{ readonly estado: "cargando" } | { readonly estado: "listo"; readonly campo: CampoOrg<MargenOrg> }>({ estado: "cargando" });
@@ -67,7 +68,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
   if (carga.estado === "no_encontrada") {
     return (
       <PageContainer padding="none">
-        <PageHeader titulo={t("superadmin.ficha.noEncontrada")} atras={{ to: "/superadmin/organizaciones", etiqueta: t("superadmin.comun.organizaciones") }} />
+        <PageHeader titulo={t("superadmin.ficha.noEncontrada")} atras={{ to: "/superadmin/organizaciones", etiqueta: t("superadmin.paginas.cuentas.titulo") }} />
         <EstadoVacio titulo={t("superadmin.ficha.noEncontradaTitulo")} mensaje={t("superadmin.ficha.noEncontradaMensaje")} />
       </PageContainer>
     );
@@ -78,8 +79,8 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
   const cabecera = (
     <PageHeader
       titulo={org.nombre}
-      descripcion={`${NOMBRE_VERTICAL[org.vertical] ?? org.vertical} · ${org.slug}`}
-      atras={{ to: "/superadmin/organizaciones", etiqueta: t("superadmin.comun.organizaciones") }}
+      descripcion={org.slug}
+      atras={{ to: "/superadmin/organizaciones", etiqueta: t("superadmin.paginas.cuentas.titulo") }}
       meta={<StatusBadge tone={statusTone(ORG_STATUS_TONES, org.estado)}>{NOMBRE_ESTADO_ORG[org.estado] ?? org.estado}</StatusBadge>}
       acciones={
         <>
@@ -88,20 +89,54 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
             <KeyRound className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
             {t("waMeta.boton.ficha")}
           </Button>
-          <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => entrar({ id: org.id, nombre: org.nombre })}>
-            <DoorOpen className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-            {t("superadmin.comun.entrar")}
-            <span className="sr-only"> {t("superadmin.comun.srA", { nombre: org.nombre })}</span>
-          </Button>
         </>
       }
     />
+  );
+
+  // Las dos acciones sobre la cuenta, cada una con su registro. «Entrar como la cuenta» abre la impersonacion de solo lectura (motivo
+  // obligatorio, 15 minutos, bitacora inmutable). «Romper cristal» no tiene backend para restaurantes: se dice, sin boton.
+  const acceso = (
+    <Card className="min-w-0">
+      <CardHeader>
+        <CardTitle>{t("superadmin.paginas.acceso.titulo")}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3 sm:grid-cols-2">
+        <div className="grid content-start gap-1.5" data-accion="entrar">
+          <p className="flex items-center gap-2 text-ui font-medium text-foreground">
+            <DoorOpen className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            {t("superadmin.paginas.acceso.entrar")}
+          </p>
+          <p className="text-xs text-muted-foreground">{t("superadmin.paginas.acceso.entrarNota")}</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => entrar({ id: org.id, nombre: org.nombre })}>
+              <DoorOpen className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+              {t("superadmin.paginas.acceso.entrar")}
+              <span className="sr-only"> {t("superadmin.comun.srA", { nombre: org.nombre })}</span>
+            </Button>
+            <Link to="/superadmin/organizaciones?tab=entradas" className="text-xs text-primary underline-offset-2 hover:underline">
+              {t("superadmin.paginas.acceso.verRegistro")}
+            </Link>
+          </div>
+        </div>
+        <div className="grid content-start gap-1.5" data-accion="romper-cristal">
+          <p className="flex items-center gap-2 text-ui font-medium text-foreground">
+            <AlertOctagon className="size-4" strokeWidth={1.75} aria-hidden="true" />
+            {t("superadmin.paginas.acceso.romper")}
+          </p>
+          <p className="text-xs text-muted-foreground" role="status">
+            {t("superadmin.paginas.acceso.romperNoDisponible")}
+          </p>
+        </div>
+      </CardContent>
+    </Card>
   );
 
   if (!f.disponible) {
     return (
       <PageContainer padding="none" className="[&>*]:min-w-0">
         {cabecera}
+        {acceso}
         <Callout tone="warning" role="status">
           {f.mensaje}
         </Callout>
@@ -118,6 +153,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
       {cabecera}
+      {acceso}
 
       <section aria-labelledby="ficha-uso" className="grid gap-2.5">
         <h2 id="ficha-uso" className="text-ui font-semibold uppercase tracking-wide text-muted-foreground">

@@ -1,8 +1,9 @@
-// Organizaciones / Clientes (SA-L-20): la composicion de "Flotas / Clientes" de Likida con los colores de Atiende.
+// Cuentas: las cuentas de restaurantes con la composicion de "Flotas / Clientes" de Likida y los colores de Atiende.
 //   * odometro con el total de organizaciones;
-//   * DataTable: Organizacion, Vertical, Estado, Plan, Operaciones y Costo de IA a 30 dias, Margen del mes, Onboarding x/y, "Entrar" y "Ficha";
+//   * DataTable: Organizacion, Usuarios, Sucursales (no disponible aun), Estado, Plan, Operaciones y Costo de IA a 30 dias, Margen del mes, Onboarding x/y, "Entrar" y "Ficha";
 //   * HBars "Top por costo de IA" (30 dias);
-//   * pestana "Gestion": el GestionOrganizaciones de siempre (alta, suspender, reactivar, plan; doble control y step-up intactos).
+//   * pestana "Gestion": el GestionOrganizaciones de siempre (alta, suspender, reactivar, plan; doble control y step-up intactos);
+//   * pestana "Entradas como la cuenta": las sesiones de impersonacion de solo lectura y su bitacora (Impersonacion.tsx).
 // Cada cifra sale de un endpoint real (GET /superadmin/organizaciones/resumen y /margen; apps/api/src/routes/superadmin-organizaciones-ficha.ts).
 // Un dato que no se pudo medir se pinta "—" con su razon, nunca 0. El margen es de la zona CFO (step-up y bitacora): se pide APARTE y, si se
 // rechaza, solo esa columna queda en blanco. Base sin la migracion 0052: aviso honesto y las columnas nuevas en "—".
@@ -34,12 +35,14 @@ import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminOrganizaciones } from "@atiende/ui/i18n/superadmin/organizaciones";
+import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { ORG_STATUS_TONES } from "../lib/status-tones.ts";
-import { NOMBRE_ESTADO_ORG, NOMBRE_VERTICAL, entero, mxn, usd } from "../lib/organizaciones.ts";
+import { NOMBRE_ESTADO_ORG, entero, mxn, usd } from "../lib/organizaciones.ts";
 import type { CampoOrg, FilaOrganizacion, MargenOrg, RespuestaMargen, RespuestaResumen } from "../lib/organizaciones.ts";
 import { useEntrarOrganizacion } from "../components/EntrarOrganizacion.tsx";
 import { SuperAdminGestionOrganizacionesPage } from "./GestionOrganizaciones.tsx";
+import { SuperAdminImpersonacionPage } from "./Impersonacion.tsx";
 
 type Carga<T> = { readonly estado: "cargando" } | { readonly estado: "error"; readonly mensaje: string } | { readonly estado: "ok"; readonly data: T };
 
@@ -57,10 +60,18 @@ export function CeldaCampo<T>({ campo, formato }: { readonly campo: CampoOrg<T> 
   return <span className="tabular-nums">{formato(campo.valor)}</span>;
 }
 
+const PESTANAS_CUENTAS = ["clientes", "gestion", "entradas"] as const;
+type PestanaCuentas = (typeof PESTANAS_CUENTAS)[number];
+
+/** La pestana de Cuentas pedida en `?tab=`; un valor desconocido cae en «Clientes». */
+export function pestanaCuentas(valor: string | null): PestanaCuentas {
+  return PESTANAS_CUENTAS.find((p) => p === valor) ?? "clientes";
+}
+
 export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
-  const t = useT(comun, superadminComun, superadminOrganizaciones);
+  const t = useT(comun, superadminComun, superadminOrganizaciones, superadminPaginas);
   const [params, setParams] = useSearchParams();
-  const tab = params.get("tab") === "gestion" ? "gestion" : "clientes";
+  const tab = pestanaCuentas(params.get("tab"));
   const [resumen, setResumen] = useState<Carga<RespuestaResumen>>({ estado: "cargando" });
   const [margen, setMargen] = useState<Carga<RespuestaMargen>>({ estado: "cargando" });
   const { entrar, dialogo } = useEntrarOrganizacion(apiBaseUrl, token);
@@ -113,7 +124,13 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
         </span>
       ),
     },
-    { id: "vertical", encabezado: t("superadmin.comun.col.vertical"), valorOrden: (f) => NOMBRE_VERTICAL[f.vertical] ?? f.vertical, celda: (f) => NOMBRE_VERTICAL[f.vertical] ?? f.vertical },
+    { id: "usuarios", encabezado: t("superadmin.paginas.cuentas.col.usuarios"), alinear: "right", valorOrden: (f) => f.staff, celda: (f) => <span className="tabular-nums">{entero(f.staff)}</span> },
+    {
+      id: "sucursales",
+      encabezado: t("superadmin.paginas.cuentas.col.sucursales"),
+      alinear: "right",
+      celda: () => <CeldaCampo campo={{ valor: null, razon: t("superadmin.paginas.cuentas.sucursalesNoDisponible") }} formato={entero} />,
+    },
     {
       id: "estado",
       encabezado: t("superadmin.comun.col.estado"),
@@ -185,7 +202,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
       <PageHeader
-        titulo={t("superadmin.comun.organizaciones")}
+        titulo={t("superadmin.paginas.cuentas.titulo")}
         descripcion={t("superadmin.organizaciones.descripcion")}
         acciones={<Odometro valor={total} digitos={3} etiqueta={t("superadmin.organizaciones.odometro")} sinDato={resumen.estado === "error" ? resumen.mensaje : t("comun.cargando")} tamano="md" />}
       />
@@ -195,10 +212,11 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
         </p>
       )}
 
-      <Tabs value={tab} onValueChange={(v) => setParams(v === "gestion" ? { tab: "gestion" } : {}, { replace: true })} className="grid gap-2.5">
+      <Tabs value={tab} onValueChange={(v) => setParams(pestanaCuentas(v) === "clientes" ? {} : { tab: pestanaCuentas(v) }, { replace: true })} className="grid gap-2.5">
         <TabsList aria-label={t("superadmin.organizaciones.tabs")}>
           <TabsTrigger value="clientes">{t("superadmin.organizaciones.tab.clientes")}</TabsTrigger>
           <TabsTrigger value="gestion">{t("superadmin.organizaciones.tab.gestion")}</TabsTrigger>
+          <TabsTrigger value="entradas">{t("superadmin.paginas.cuentas.tab.entradas")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="clientes" className="mt-0 grid gap-2.5">
@@ -256,6 +274,10 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
 
         <TabsContent value="gestion" className="mt-0">
           <SuperAdminGestionOrganizacionesPage apiBaseUrl={apiBaseUrl} token={token} embebida />
+        </TabsContent>
+
+        <TabsContent value="entradas" className="mt-0">
+          <SuperAdminImpersonacionPage apiBaseUrl={apiBaseUrl} token={token} incrustada />
         </TabsContent>
       </Tabs>
       {dialogo}

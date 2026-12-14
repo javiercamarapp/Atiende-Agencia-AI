@@ -2,7 +2,7 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { superadminOrganizaciones } from "../../superadmin/organizaciones.ts";
 
 export const superadminOrganizacionesEn: Traduccion<typeof superadminOrganizaciones> = {
-  "superadmin.organizaciones.descripcion": "Customers across Atiende's 6 verticals: usage, AI cost, margin and onboarding progress.",
+  "superadmin.organizaciones.descripcion": "Restaurant accounts: status, plan, users, usage, AI cost and margin. In each account's profile: sign in as the account and break glass, each with its own log.",
   "superadmin.organizaciones.odometro": "ORGANIZATIONS",
   "superadmin.organizaciones.tabs": "Organizations sections",
   "superadmin.organizaciones.tab.clientes": "Customers",

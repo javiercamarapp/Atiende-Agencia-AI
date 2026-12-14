@@ -1,6 +1,6 @@
 // "Entrar" a una organizacion (SA-L-20 / SA-07): abre una sesion de impersonacion de SOLO LECTURA con motivo obligatorio de 20 o mas caracteres.
 // Backend real: POST /superadmin/impersonacion/sesiones (core.start_impersonation_session: 15 minutos, bitacora inmutable). Cancelar y Escape
-// NUNCA llaman al servidor; un motivo corto no se envia. Tras abrir la sesion se lleva a /superadmin/impersonacion (alli se ve y se termina).
+// NUNCA llaman al servidor; un motivo corto no se envia. Tras abrir la sesion se lleva a la pestana «Entradas como la cuenta» de Cuentas (alli se ve y se termina).
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
@@ -34,7 +34,7 @@ export function useEntrarOrganizacion(apiBaseUrl: string, token: string): { read
       }
       notify.success(t("superadmin.organizaciones.entrar.abierta", { nombre: objetivo.nombre }));
       setObjetivo(null);
-      navigate("/superadmin/impersonacion");
+      navigate("/superadmin/organizaciones?tab=entradas");
     },
     [apiBaseUrl, token, objetivo, navigate, t],
   );

@@ -6,6 +6,7 @@ import { superadminOrganizacionesEn } from "../organizaciones.ts";
 import { superadminGestionEn } from "../gestion.ts";
 import { superadminFichaEn } from "../ficha.ts";
 import { superadminEquipoEn } from "../equipo.ts";
+import { superadminPaginasEn } from "../paginas.ts";
 
 export const EN_SUPERADMIN_BASE = {
   superadminComun: superadminComunEn,
@@ -15,4 +16,5 @@ export const EN_SUPERADMIN_BASE = {
   superadminGestion: superadminGestionEn,
   superadminFicha: superadminFichaEn,
   superadminEquipo: superadminEquipoEn,
+  superadminPaginas: superadminPaginasEn,
 } as const;

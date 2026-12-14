@@ -2,7 +2,7 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Organizaciones / Clientes (SA-L-20) y el dialogo de Entrar (impersonacion de solo lectura). Ingles: `en/superadmin/organizaciones.ts`. */
 export const superadminOrganizaciones = {
-  "superadmin.organizaciones.descripcion": "Clientes de las 6 verticales de Atiende: uso, costo de IA, margen y avance de onboarding.",
+  "superadmin.organizaciones.descripcion": "Las cuentas de restaurantes: estado, plan, usuarios, uso, costo de IA y margen. En la ficha de cada una: entrar como la cuenta y romper cristal, cada uno con su registro.",
   "superadmin.organizaciones.odometro": "ORGANIZACIONES",
   "superadmin.organizaciones.tabs": "Secciones de Organizaciones",
   "superadmin.organizaciones.tab.clientes": "Clientes",

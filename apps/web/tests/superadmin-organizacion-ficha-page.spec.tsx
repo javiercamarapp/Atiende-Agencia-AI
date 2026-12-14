@@ -180,4 +180,18 @@ describe("SuperAdminOrganizacionFichaPage", () => {
     expect(post[0]).toBe("https://api.test/superadmin/impersonacion/sesiones");
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ organizationId: "o1", reason: "Revisar por que el cliente no recibe mensajes." });
   });
+
+  it("acceso a la cuenta: «Entrar como la cuenta» enlaza a su registro; «Romper cristal» dice que no esta disponible y no ofrece boton", async () => {
+    fetchMock = vi.fn(async (url: string) => (url.includes("/ficha") ? json(FICHA) : json(MARGEN)));
+    vi.stubGlobal("fetch", fetchMock);
+    rendered = render();
+    await esperar();
+    const entrar = rendered.container.querySelector('[data-accion="entrar"]')!;
+    expect(entrar.querySelector("button")?.textContent).toContain("Entrar como la cuenta");
+    expect(entrar.querySelector("a")?.getAttribute("href")).toBe("/superadmin/organizaciones?tab=entradas");
+    const romper = rendered.container.querySelector('[data-accion="romper-cristal"]')!;
+    expect(romper.textContent).toContain("Romper cristal");
+    expect(romper.textContent).toContain("No disponible aún");
+    expect(romper.querySelector("button")).toBeNull();
+  });
 });

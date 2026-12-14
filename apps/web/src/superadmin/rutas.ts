@@ -25,7 +25,6 @@ import {
   Newspaper,
   Plug,
   Power,
-  ShieldAlert,
   ShieldOff,
   Tags,
 } from "lucide-react";
@@ -59,7 +58,7 @@ export const AGENTES: readonly RutaSuperadmin[] = [
 ];
 
 export const NEGOCIO: readonly RutaSuperadmin[] = [
-  { to: "/superadmin/organizaciones", label: "Organizaciones", icon: Building2 },
+  { to: "/superadmin/organizaciones", label: "Cuentas", icon: Building2 },
   // SA-L-21/22/24: en Likida Costos & Facturacion, Consumo de IA y Ejecutivo / Board son UNA entrada cada uno. Las rutas viejas
   // (facturacion, costos-margen, pyl, contratos, gasto-api, cfo) siguen vivas como redireccion (REDIRECCIONES_SUPERADMIN).
   { to: "/superadmin/costos-facturacion", label: "Costos y facturación", icon: Coins },
@@ -70,7 +69,6 @@ export const PLATAFORMA: readonly RutaSuperadmin[] = [{ to: "/superadmin/integra
 
 export const CONTROL: readonly RutaSuperadmin[] = [
   { to: "/superadmin/seguridad", label: "Seguridad (MFA)", icon: KeyRound },
-  { to: "/superadmin/impersonacion", label: "Impersonación", icon: ShieldAlert },
   { to: "/superadmin/auditoria-denegaciones", label: "Auditoría de denegaciones", icon: ShieldOff },
   { to: "/superadmin/privacidad", label: "Privacidad", icon: Lock },
   { to: "/superadmin/supresion", label: "Supresión de contactos", icon: BellOff },
@@ -104,7 +102,7 @@ export const PIE_SUPERADMIN: readonly { readonly label: string; readonly to: str
 /** Barra inferior movil: destinos de uso diario; el 5.o lugar es "Mas" (lo agrega el shell). */
 export const MOVIL_SUPERADMIN: readonly RutaSuperadmin[] = [
   { to: "/superadmin", label: "Resumen", icon: Newspaper, end: true },
-  { to: "/superadmin/organizaciones", label: "Orgs", icon: Building2 },
+  { to: "/superadmin/organizaciones", label: "Cuentas", icon: Building2 },
   { to: "/superadmin/salud", label: "Salud", icon: Activity },
 ];
 
@@ -135,6 +133,8 @@ export const REDIRECCIONES_SUPERADMIN: Readonly<Record<string, string>> = {
   "/superadmin/break-glass": "/superadmin/organizaciones",
   // SA-L-20: la gestion de organizaciones es la pestana "Gestion" de Organizaciones (sin 404 en enlaces y notificaciones viejas).
   "/superadmin/gestion-organizaciones": "/superadmin/organizaciones?tab=gestion",
+  // Cuentas: la impersonacion es la pestana «Entradas como la cuenta».
+  "/superadmin/impersonacion": "/superadmin/organizaciones?tab=entradas",
   // Cerebro de ventas y Mapa de prospectos se retiraron: sus rutas vuelven al Resumen.
   "/superadmin/prospectos": "/superadmin",
   "/superadmin/cerebro": "/superadmin",

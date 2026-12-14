@@ -54,6 +54,8 @@ function stub(o: Opciones = {}) {
     if (url.endsWith("/superadmin/organizaciones/margen")) return (o.margen ?? (() => json(MARGEN)))();
     if (url.endsWith("/superadmin/organizations")) return json({ organizations: [] });
     if (url.endsWith("/superadmin/organizaciones/acciones")) return json({ disponible: true, acciones: [] });
+    if (url.endsWith("/superadmin/impersonacion/sesiones")) return json({ available: true, sessions: [] });
+    if (url.endsWith("/superadmin/impersonacion/bitacora")) return json({ available: true, entries: [] });
     throw new Error(`fetch inesperado: ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -61,13 +63,21 @@ function stub(o: Opciones = {}) {
 
 function Ubicacion() {
   const l = useLocation();
-  return <p data-testid="ubicacion">{l.pathname}</p>;
+  return <p data-testid="ubicacion">{`${l.pathname}${l.search}`}</p>;
 }
 const render = (ruta = "/superadmin/organizaciones") =>
   renderComponent(
     <MemoryRouter initialEntries={[ruta]}>
       <Routes>
-        <Route path="/superadmin/organizaciones" element={<SuperAdminOrganizacionesPage apiBaseUrl="https://api.test" token="tok" />} />
+        <Route
+          path="/superadmin/organizaciones"
+          element={
+            <>
+              <SuperAdminOrganizacionesPage apiBaseUrl="https://api.test" token="tok" />
+              <Ubicacion />
+            </>
+          }
+        />
         <Route path="*" element={<Ubicacion />} />
       </Routes>
     </MemoryRouter>,
@@ -93,7 +103,7 @@ describe("SuperAdminOrganizacionesPage", () => {
     const t = rendered.container.textContent ?? "";
     expect(rendered.container.querySelectorAll("h1")).toHaveLength(1);
     expect(rendered.container.querySelector('[data-testid="odometro"]')?.getAttribute("aria-label")).toContain("3");
-    for (const col of ["Organización", "Vertical", "Estado", "Plan", "Operaciones 30 d", "Costo IA 30 d", "Margen", "Onboarding", "Acciones"]) expect(t).toContain(col);
+    for (const col of ["Organización", "Usuarios", "Sucursales", "Estado", "Plan", "Operaciones 30 d", "Costo IA 30 d", "Margen", "Onboarding", "Acciones"]) expect(t).toContain(col);
     const taquitos = filaDe("o1").textContent ?? "";
     expect(taquitos).toContain("Los Taquitos de PM");
     expect(taquitos).toContain("Restaurantes");
@@ -203,7 +213,7 @@ describe("Entrar (impersonacion de solo lectura)", () => {
     expect(posts()).toHaveLength(0);
   });
 
-  it("con un motivo valido llama al POST real de impersonacion con la organizacion y el motivo, y lleva a /superadmin/impersonacion", async () => {
+  it("con un motivo valido llama al POST real de impersonacion con la organizacion y el motivo, y lleva a la pestana de entradas de Cuentas", async () => {
     stub();
     rendered = render();
     await esperar();
@@ -215,7 +225,7 @@ describe("Entrar (impersonacion de solo lectura)", () => {
     expect(posts()).toHaveLength(1);
     expect(posts()[0]![0]).toBe("https://api.test/superadmin/impersonacion/sesiones");
     expect(JSON.parse(String((posts()[0]![1] as RequestInit).body))).toEqual({ organizationId: "o1", reason: "Revisar por que el cliente no recibe mensajes." });
-    expect(rendered.container.querySelector('[data-testid="ubicacion"]')?.textContent).toBe("/superadmin/impersonacion");
+    expect(rendered.container.querySelector('[data-testid="ubicacion"]')?.textContent).toBe("/superadmin/organizaciones?tab=entradas");
   });
 
   it("si el servidor rechaza la sesion el dialogo queda abierto (no navega)", async () => {
@@ -229,7 +239,7 @@ describe("Entrar (impersonacion de solo lectura)", () => {
     await esperar();
     expect(posts()).toHaveLength(1);
     expect(dialogo()).not.toBeNull();
-    expect(rendered.container.querySelector('[data-testid="ubicacion"]')).toBeNull();
+    expect(rendered.container.querySelector('[data-testid="ubicacion"]')?.textContent).toBe("/superadmin/organizaciones");
   });
 });
 

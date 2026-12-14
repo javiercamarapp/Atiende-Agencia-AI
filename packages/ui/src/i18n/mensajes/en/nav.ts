@@ -140,6 +140,8 @@ export const navEn: Traduccion<typeof nav> = {
   "nav.interruptores": "Kill switches",
   "nav.saludOperativa": "Operational health",
   "nav.salud": "Health",
+  "nav.cuentas": "Accounts",
+  "nav.consumoCostos": "Usage and costs",
   "nav.orgs": "Orgs",
   "nav.costosIa": "AI costs",
   "nav.otrosPaneles": "Switch console",
