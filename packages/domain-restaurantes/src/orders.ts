@@ -249,6 +249,9 @@ export function nombreDeClienteUtilizable(valor: unknown): boolean {
   return !NOMBRES_GENERICOS.has(comparable);
 }
 
+/** Pedido del agente sin forma de pago valida (efectivo o tarjeta). Exportado para el espejo del arnes de evals. */
+export const FORMA_DE_PAGO_INVALIDA_MENSAJE = "La forma de pago debe ser efectivo o tarjeta";
+
 export const NOMBRE_NO_UTILIZABLE_MENSAJE =
   "Falta el nombre del cliente: el que llegó está vacío, es genérico (por ejemplo «Cliente») o trae caracteres que no son de un nombre. Pregúntele UNA vez a nombre de quién va el pedido y use exactamente lo que responda; " +
   "NO invente un nombre ni use «Cliente». No es motivo para escalar: pida el nombre, repita el resumen y cree el pedido en cuanto lo tenga.";
@@ -321,7 +324,7 @@ export function validateCreateOrderPayload(raw: CreateOrderInput): ValidatedCrea
     (agentOrder && raw.paymentMethod !== "efectivo" && raw.paymentMethod !== "tarjeta") ||
     (!agentOrder && raw.paymentMethod !== undefined && raw.paymentMethod !== "efectivo" && raw.paymentMethod !== "tarjeta")
   ) {
-    throw new OrderValidationError("La forma de pago debe ser efectivo o tarjeta");
+    throw new OrderValidationError(FORMA_DE_PAGO_INVALIDA_MENSAJE);
   }
   const voicePhone = raw.source === "voice" ? canonicalizeMexicanPhone(raw.customerPhone) : null;
   if (raw.source === "voice" && !voicePhone) {
