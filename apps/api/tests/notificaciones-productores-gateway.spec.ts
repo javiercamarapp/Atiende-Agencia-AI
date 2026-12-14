@@ -20,7 +20,7 @@ function motor(alEmitir?: () => number) {
 const dia = new Date("2026-10-02T15:00:00Z");
 
 describe("superadmin.llm.modelo_caido", () => {
-  it("emite UN aviso de plataforma con el id del modelo (sin PII), clave por modelo y dia, severidad critica y enlace a salud", async () => {
+  it("emite UN aviso de plataforma con el id del modelo (sin PII), clave por modelo y dia, severidad critica y enlace a operacion (salud)", async () => {
     const { engine, emisiones } = motor();
     await notificarModeloCaidoBestEffort(engine, "openrouter:deepseek/deepseek-v4.1-flash", dia);
     expect(emisiones).toHaveLength(1);
@@ -28,7 +28,7 @@ describe("superadmin.llm.modelo_caido", () => {
       evento: "superadmin.llm.modelo_caido",
       organizationId: null,
       severidad: "critica",
-      enlace: "/superadmin/salud",
+      enlace: "/superadmin/operacion?tab=salud",
       cuerpo: "Modelo: deepseek:deepseek-v4.1-flash. El gateway pasa al siguiente modelo de la escalera.",
       dedupeKey: "superadmin.llm.modelo_caido:deepseek:deepseek-v4.1-flash:2026-10-02",
     });
@@ -71,7 +71,7 @@ describe("CircuitBreaker.onOpen", () => {
 });
 
 describe("superadmin.costo.ia_umbral (tope mensual agotado)", () => {
-  it("emite UN aviso de plataforma con porcentaje 100, clave por mes, atencion y enlace a gasto-api", async () => {
+  it("emite UN aviso de plataforma con porcentaje 100, clave por mes, atencion y enlace a consumo", async () => {
     const { engine, emisiones } = motor();
     await notificarTopeIaAgotadoBestEffort(engine, new Set(), dia);
     expect(emisiones).toHaveLength(1);
@@ -79,7 +79,7 @@ describe("superadmin.costo.ia_umbral (tope mensual agotado)", () => {
       evento: "superadmin.costo.ia_umbral",
       organizationId: null,
       severidad: "atencion",
-      enlace: "/superadmin/consumo-ia",
+      enlace: "/superadmin/costos-facturacion?tab=consumo",
       cuerpo: "Uso: 100 por ciento del presupuesto.",
       dedupeKey: "superadmin.costo.ia_umbral:100:2026-10",
     });

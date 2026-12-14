@@ -86,17 +86,12 @@ describe("alta de equipo -- gateo y validacion", () => {
 });
 
 describe("alta de equipo -- organizacion de una vertical retirada", () => {
-  it("citas: la invitacion se crea (201) pero no se encola correo; el token sigue en la respuesta", async () => {
+  it("citas: el doble en memoria solo acepta roles de restaurantes, asi que la invitacion se rechaza (400) y no se encola correo", async () => {
     const c = await setup();
     const sa = await c.superadmin();
     const res = await post(c, ORG_CITAS, valido({ email: "duena@consultorio.mx" }), sa.token);
-    expect(res.status).toBe(201);
-    const cuerpo = (await res.json()) as Json;
-    expect(cuerpo.correoEncolado).toBe(false);
-    expect(typeof cuerpo.inviteToken).toBe("string");
+    expect(res.status).toBe(400);
     expect(correoDe(c).find((o) => o.organizationId === ORG_CITAS)).toBeUndefined();
-    const lectura = (await (await c.app.request(ruta(ORG_CITAS), { headers: bearer(sa.token) })).json()) as Json;
-    expect(lectura.vertical).toBe("citas");
   });
 });
 

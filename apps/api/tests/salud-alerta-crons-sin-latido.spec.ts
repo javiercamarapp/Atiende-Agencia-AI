@@ -50,7 +50,7 @@ describe("alertarCronsSinLatidoBestEffort", () => {
     expect(p[2]).toBe("superadmin.salud.cron_sin_latido");
     expect(p[4]).toBe("critica");
     expect(p[6]).toBe(`Crons de alta frecuencia sin ningún latido: ${ALTA_FRECUENCIA.length}. Revisa Salud operativa y la configuración de crons en Vercel.`);
-    expect(p[7]).toBe("/superadmin/salud");
+    expect(p[7]).toBe("/superadmin/operacion?tab=salud");
     expect(p[10]).toBe("superadmin.salud.cron_sin_latido:2026-10-05");
     expect(JSON.stringify(p)).not.toMatch(/\/internal\//);
   });

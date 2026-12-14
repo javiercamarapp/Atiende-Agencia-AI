@@ -300,9 +300,9 @@ describe("salud/health.ts", () => {
   it("evaluarCrons reutiliza juzgarLatido: ok / vencido / error / sin_latido contra los crons de vercel.json", async () => {
     const res = await evaluarCrons(
       async () => [
-        fila("/internal/licitaciones/discover-tenders"),
-        fila("/internal/licitaciones/deadline-reminders", { lastFinishedAt: "2026-09-27T06:00:00Z" }),
-        fila("/internal/licitaciones/alert-notifications", { lastStatus: "error", lastError: "boom" }),
+        fila("/internal/restaurantes/repartidor-licencias"),
+        fila("/internal/restaurantes/cierres-dia", { lastFinishedAt: "2026-09-27T06:00:00Z" }),
+        fila("/internal/restaurantes/voz-huerfanas", { lastStatus: "error", lastError: "boom" }),
       ],
       ahora,
     );
@@ -312,7 +312,7 @@ describe("salud/health.ts", () => {
     expect(res.vencido).toBe(1);
     expect(res.error).toBe(1);
     expect(res.sinLatido).toBe(res.total - 3);
-    expect(res.conProblema).toContainEqual({ cronName: "/internal/licitaciones/deadline-reminders", estado: "vencido" });
+    expect(res.conProblema).toContainEqual({ cronName: "/internal/restaurantes/cierres-dia", estado: "vencido" });
     expect(JSON.stringify(res)).not.toContain("boom");
   });
 

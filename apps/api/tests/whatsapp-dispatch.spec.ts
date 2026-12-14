@@ -201,7 +201,7 @@ describe("POST /internal/whatsapp/dispatch: salud de Meta y del agente", () => {
     expect(res.status).toBe(200);
     expect(((await res.json()) as { ok: boolean }).ok).toBe(true);
     expect(emisiones.map((e) => e.evento).sort()).toEqual(["superadmin.agente.timeouts_altos", "superadmin.whatsapp.token_por_vencer"]);
-    expect(emisiones.every((e) => e.organizationId === null && e.enlace === "/superadmin/salud")).toBe(true);
+    expect(emisiones.every((e) => e.organizationId === null && e.enlace === "/superadmin/operacion?tab=salud")).toBe(true);
   });
 
   it("un lector del token que lanza y un lector de turnos que lanza NO alteran la respuesta del cron", async () => {

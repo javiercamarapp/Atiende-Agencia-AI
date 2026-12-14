@@ -247,8 +247,9 @@ export class PostgresOrgEquipoRepository implements OrgEquipoRepository {
 // scripts/verify-superadmin-alta-equipo/, aqui solo se necesita el mismo contrato para probar el cableado HTTP).
 // ---------------------------------------------------------------------------------------------------------------------------------
 /**
- * Lista blanca de roles que el superadmin puede invitar, por vertical, con su platform_role FIJO. Espejo exacto del CASE de
- * core.superadmin_invite_staff (migracion 0070) y de PLATFORM_ROLE_BY_VERTICAL_ROLE de packages/domain-restaurantes/src/roles.ts.
+ * Lista blanca de roles que el superadmin puede invitar, por vertical, con su platform_role FIJO. Espejo de la rama de restaurantes del
+ * CASE de core.superadmin_invite_staff (migracion 0070) y de PLATFORM_ROLE_BY_VERTICAL_ROLE de packages/domain-restaurantes/src/roles.ts;
+ * la base aun acepta las verticales retiradas, el doble ya no.
  * La autoridad es la base; esta tabla solo la usan el doble en memoria y la validacion de forma de la ruta.
  */
 export const ROLES_INVITABLES_POR_VERTICAL: Readonly<Record<string, Readonly<Record<string, "owner" | "admin" | "member" | "viewer">>>> = {

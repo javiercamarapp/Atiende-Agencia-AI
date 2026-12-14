@@ -27,16 +27,11 @@ const fuentes = archivos(SRC).map((r) => ({ ruta: relative(SRC, r).split("\\").j
 
 const SHELLS = [
   "verticals/restaurantes/RestaurantesShell.tsx",
-  "verticals/citas/CitasShell.tsx",
-  "verticals/hoteles/HotelesShell.tsx",
-  "verticals/despachos/DespachosShell.tsx",
-  "verticals/licitaciones/LicitacionesShell.tsx",
-  "verticals/rentas/RentasShell.tsx",
   "superadmin/SuperAdminShell.tsx",
 ];
 
 describe("ds3 — el shell unico cubre todas las consolas", () => {
-  it("las 6 verticales y superadmin montan VerticalShell (directo o conectado)", () => {
+  it("restaurantes y superadmin montan VerticalShell (directo o conectado)", () => {
     for (const ruta of SHELLS) {
       const f = fuentes.find((x) => x.ruta === ruta);
       expect(f, ruta).toBeDefined();

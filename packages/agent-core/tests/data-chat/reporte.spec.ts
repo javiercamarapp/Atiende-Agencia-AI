@@ -198,11 +198,11 @@ describe("generarContenidoReporte: pipeline verificado", () => {
 });
 
 describe("rol financiero y graficas del catalogo", () => {
-  it("despachos y cualquier tabla con MXN usan el rol financiero; lo demas, el general", () => {
-    expect(esReporteFinanciero("despachos", [])).toBe(true);
+  it("cualquier tabla con MXN usa el rol financiero; lo demas, el general", () => {
+    expect(esReporteFinanciero("restaurantes", [])).toBe(false);
     expect(esReporteFinanciero("restaurantes", [TABLA])).toBe(true);
     const sinDinero: ReporteTabla = { ...TABLA, columns: [{ key: "dia", label: "Día", kind: "text" }, { key: "n", label: "N", kind: "integer" }], rows: [{ dia: "a", n: 1 }] };
-    expect(esReporteFinanciero("citas", [sinDinero])).toBe(false);
+    expect(esReporteFinanciero("restaurantes", [sinDinero])).toBe(false);
   });
 
   it("solo propone graficas con columnas reales y al menos 2 filas", () => {

@@ -124,7 +124,6 @@ describe("RestaurantesShell — nav móvil (hallazgo ALTA)", () => {
       "Agente de voz",
       "Agente de WhatsApp",
       "Ajustes del agente",
-      "Primeros pasos",
       "Configuración",
       "Staff",
       "Avisos",

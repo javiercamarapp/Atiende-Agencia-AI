@@ -7,7 +7,7 @@ import { ACTIVIDADES_LLM, DATA_CHAT_RETRY_SUFFIX, ALLOWED_PROVIDER_HOSTS, VERIFI
 import { TEST_ENV } from "./fixtures.ts";
 import type { ApiEnv } from "../src/env.ts";
 
-const VERTICALES = ["restaurantes", "hoteles", "rentas", "despachos", "licitaciones", "citas"];
+const VERTICALES = ["restaurantes"];
 const OPENROUTER = { apiKey: `test-${randomBytes(8).toString("hex")}`, countryOfResidence: null, modelsJson: null as string | null, zdr: false, sharedBreaker: null };
 const envConJson = (modelsJson: string | null): ApiEnv => ({ ...TEST_ENV, llmProviders: { openai: null, openrouter: { ...OPENROUTER, modelsJson } } });
 
@@ -27,7 +27,7 @@ const PILOTO = {
 };
 
 describe("sin LLM_MODELS_JSON: la escalera actual", () => {
-  it("el chat de datos de las 6 verticales usa la ruta de la actividad (Luna primero, sin modelos sin ZDR) y el reintento Gemini 3.5 Flash-Lite", () => {
+  it("el chat de datos de restaurantes usa la ruta de la actividad (Luna primero, sin modelos sin ZDR) y el reintento Gemini 3.5 Flash-Lite", () => {
     for (const env of [envConJson(null), envConJson("")]) {
       const cfg = loadLlmModelsConfig(env);
       expect(cfg).toEqual({ roles: {} });
@@ -38,7 +38,7 @@ describe("sin LLM_MODELS_JSON: la escalera actual", () => {
     }
   });
 
-  it("hay un rol de reintento por cada rol de chat de datos (las 6 verticales)", () => {
+  it("hay un rol de reintento por cada rol de chat de datos (solo restaurantes)", () => {
     expect([...DATA_CHAT_RETRY_ROLES].sort()).toEqual(VERTICALES.map((v) => `${v}:data_chat_retry`).sort());
   });
 });
