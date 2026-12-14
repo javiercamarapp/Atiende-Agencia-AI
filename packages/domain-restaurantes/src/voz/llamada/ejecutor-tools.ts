@@ -74,7 +74,7 @@ export function guardiaOrdenesDichasEnLlamada(nombre: string, args: Readonly<Rec
     const piezas = piezasDeOrdenesDichas(delCliente, nombreProducto, porOrden, cantidad);
     if (piezas === null) continue;
     return {
-      error: `El cliente pidió ${cantidad} órdenes de ${nombreProducto} (cada orden trae ${porOrden} piezas), no ${cantidad} piezas: cotice requested_quantity ${piezas} y dígalo como ${cantidad} órdenes.`,
+      error: `requested_quantity va en PIEZAS, no en órdenes: el cliente pidió ${cantidad} órdenes de ${nombreProducto} (cada orden trae ${porOrden} piezas), no ${cantidad} piezas: cotice requested_quantity ${piezas} y dígalo como ${cantidad} órdenes.`,
       mensaje: `Vuelva a cotizar ${nombreProducto} con requested_quantity ${piezas} (${cantidad} órdenes).`,
     };
   }
