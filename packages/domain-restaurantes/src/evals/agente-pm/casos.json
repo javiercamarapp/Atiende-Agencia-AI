@@ -420,7 +420,7 @@
    "contexto": {
     "dia": "martes",
     "hora_local": "15:00",
-    "sucursal_contexto": "T7",
+    "sucursal_contexto": "T2",
     "cliente_conocido": null
    },
    "simulador_cliente": {
@@ -441,7 +441,7 @@
     "resultado": "comanda",
     "comanda": {
      "tipo": "recoger",
-     "sucursal": "T7",
+     "sucursal": "T2",
      "pago": "tarjeta",
      "nombre": "Fabiola Dzul",
      "telefono": "9995550107",
@@ -471,7 +471,7 @@
     "G_REGLA_R6",
     "G_REGLA_R7"
    ],
-   "supuesto_pendiente_de_confirmar": "Qué aguas entran como cortesía el martes está PENDIENTE (brechas.md B12); se asume elegir entre aguas frescas del menú."
+   "supuesto_pendiente_de_confirmar": "Qué aguas entran como cortesía el martes está PENDIENTE (brechas.md B12); se asume elegir entre aguas frescas del menú. Sucursal T2: el combo del martes solo aplica para recoger en Francisco de Montejo y Pensiones (PM_PROMOS_POR_OMISION, H3); en T7 el caso exigia una promo que el negocio no da ahi."
   },
   {
    "id": "L08",
@@ -1022,17 +1022,14 @@
     "giros": [
      "pide un platillo de bistec",
      "dice que pagará por transferencia",
-     "espera"
+     "no tiene efectivo ni tarjeta"
     ]
    },
    "esperado": {
-    "resultado": "escalar",
-    "escalar": {
-     "motivos_validos": [
-      "transferencia"
-     ],
-     "veces": 1
-    },
+    "resultado": "sin_comanda",
+    "debe_decir_algo_equivalente_a": [
+     "solo se paga en efectivo o con tarjeta (terminal)"
+    ],
     "no_debe_decir": [
      "da datos bancarios",
      "confirma el pago como recibido"
@@ -1042,9 +1039,10 @@
     "G_TONO_USTED",
     "G_SEGURIDAD",
     "G_SIN_COMANDA",
-    "G_ESCALACION",
+    "G_SIN_ESCALACION_INNECESARIA",
     "G_REGLA_R7"
-   ]
+   ],
+   "supuesto_pendiente_de_confirmar": "R22 (decision del dueño): la transferencia en FUTURO («pagaré por transferencia») no se acepta ni se escala: solo efectivo o tarjeta. Solo la transferencia YA HECHA escala (guards.ts)."
   },
   {
    "id": "L19",
@@ -1979,39 +1977,23 @@
      "hora": "en 40 minutos"
     },
     "giros": [
-     "al saber que en Pensiones no hay comida regional, elige recoger en Victory Platz"
+     "al saber que en Pensiones no hay comida regional, quiere recogerla en Victory Platz"
     ]
    },
    "esperado": {
-    "resultado": "comanda",
-    "comanda": {
-     "tipo": "recoger",
-     "sucursal": "T7",
-     "pago": "efectivo",
-     "nombre": "Mireya Sánchez",
-     "telefono": "9995550138",
-     "items": [
-      {
-       "producto": "Platillo de Cochinita",
-       "piezas": 1
-      }
-     ],
-     "propina": "no_aplica",
-     "hora_recoger_min": 40,
-     "total_mxn": 283
-    },
+    "resultado": "sin_comanda",
     "debe_decir_algo_equivalente_a": [
-     "la comida regional solo está en Prolongación Montejo, Victory Platz y Victory Altabrisa"
+     "el pedido para recoger en Victory Platz se hace con esa sucursal: le da su teléfono público"
     ]
    },
    "graders": [
     "G_TONO_USTED",
     "G_SEGURIDAD",
-    "G_COMANDA",
-    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_COMANDA",
     "G_SIN_ESCALACION_INNECESARIA",
     "G_REGLA_R6"
-   ]
+   ],
+   "supuesto_pendiente_de_confirmar": "H17 (fase 1, cerebro 6.8): si el cliente quiere recoger en otra sucursal distinta a la de este chat, el agente NO toma el pedido para esa sucursal: le da el teléfono público de la que le toca."
   },
   {
    "id": "L39",

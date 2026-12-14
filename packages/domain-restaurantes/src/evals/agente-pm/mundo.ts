@@ -94,6 +94,9 @@ interface CotizacionVigente {
   readonly colonia: string | null;
 }
 
+/** Sucursales con promociones (lunes 2x1 y martes nachos con aguas): T2 Francisco de Montejo y T3 Pensiones (PM_PROMOS_POR_OMISION, H3 del prompt). */
+export const SUCURSALES_CON_PROMO: readonly string[] = ["T2", "T3"];
+
 export class Mundo {
   readonly eventos: EventoTraza[] = [];
   readonly comandas: ComandaRegistrada[] = [];
@@ -325,8 +328,9 @@ export class Mundo {
     });
   }
 
-  private promociones(canal: "domicilio" | "recoger", lineas: readonly LineaCotizada[], cortesiasPedidas: readonly string[]): { descuento: number; promoId: string | null; cortesias: readonly string[] } {
-    if (!this.capacidades.promociones || canal !== "recoger") return { descuento: 0, promoId: null, cortesias: [] };
+  private promociones(sucursal: string, canal: "domicilio" | "recoger", lineas: readonly LineaCotizada[], cortesiasPedidas: readonly string[]): { descuento: number; promoId: string | null; cortesias: readonly string[] } {
+    // Promos solo para recoger y solo en las sucursales de PM_PROMOS_POR_OMISION (Francisco de Montejo y Pensiones), como las siembra el seed por sucursal.
+    if (!this.capacidades.promociones || canal !== "recoger" || !SUCURSALES_CON_PROMO.includes(sucursal)) return { descuento: 0, promoId: null, cortesias: [] };
     const dia = normalizar(this.caso.contexto.dia);
     if (dia === "lunes") {
       const tacos = lineas.find((l) => l.producto.nombre === "Taco Al Pastor (individual)");
@@ -364,7 +368,7 @@ export class Mundo {
       if (zona !== sucursal) throw new ErrorNegocio(`${colonia} corresponde a la sucursal ${this.sucursales[zona]?.nombre ?? zona}: no se puede enviar desde ${this.sucursales[sucursal]!.nombre}.`);
     }
     const cortesiasPedidas = Array.isArray(args.cortesias) ? (args.cortesias as unknown[]).map(String) : [];
-    const promo = this.promociones(canal, lineas, cortesiasPedidas);
+    const promo = this.promociones(sucursal, canal, lineas, cortesiasPedidas);
     const total = subtotal - promo.descuento;
     const hash = JSON.stringify({ sucursal, canal, items: lineas.map((l) => [l.productId, l.piezas, l.tortilla]), cortesias: promo.cortesias });
     this.cotizacion = { hash, turnoCliente: this.turnoCliente, sucursal, canal, lineas, total, promoId: promo.promoId, cortesias: promo.cortesias, colonia: colonia || null };
