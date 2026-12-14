@@ -431,6 +431,7 @@ export const AGENT_TOOL_DEFINITIONS: readonly AgentToolDefinition[] = [
         omit_default_complements: { type: "array", items: { type: "string", enum: [...DEFAULT_COMPLEMENTS, "cebolla"] }, description: "Mismas salsas que el cliente quitó y que mandará en crear_pedido; mándelas AQUÍ para que el resumen las muestre." },
         notes: { type: "string", description: "Mismos ajustes que mandará en crear_pedido (por ejemplo «sin cebolla»); mándelos AQUÍ para que el resumen se los muestre al cliente. Sin teléfonos ni datos personales." },
         otro_pedido: { type: "boolean", description: "true SOLO si el cliente pidió expresamente OTRO pedido igual al que ya quedó registrado. Un 'sí' de más o repetir el resumen NO es otro pedido: no lo mande." },
+        descartar_cotizacion_anterior: { type: "boolean", description: "true SOLO si el cliente ya no quiere el pedido que se cotizó en OTRA sucursal (cambió de sucursal). No lo mande para un segundo pedido de otra marca." },
         efectivo_con: { type: "number", description: "Solo pago en efectivo: monto con el que paga el cliente ('cambio de 500' = 500). Mándelo AQUÍ en cuanto lo dé para que el resumen lo muestre." },
         propina: { type: "number", description: "Propina en pesos, SOLO si el cliente la dio por su cuenta y la política de la sucursal la registra (preguntar_propina true; en PM nunca: la terminal o el repartidor la manejan). Nunca pregunte por ella. No suma al total." },
         propina_porcentaje: { type: "number", description: "Propina como PORCENTAJE del total ('de propina 10%' = 10), solo con tarjeta y solo si la política de la sucursal la registra (preguntar_propina true). Nunca pregunte por ella." },
@@ -1436,6 +1437,24 @@ const PEDIDO_RETENIDO_AVISO =
   "Este pedido NO está registrado todavía: quedó pendiente de que la sucursal lo confirme (ya se le avisó y la sucursal contactará al cliente). Dígaselo así, de usted; NO diga que ya quedó registrado ni confirmado, no prometa hora, no lo cotice de nuevo ni llame confirmar_resumen ni crear_pedido.";
 
 /** Aplica la maquina de estados alrededor de cotizar/confirmar/crear. Base sin migrar => camino anterior. */
+/** Perfil generico con fila de configuracion propia (misma condicion que los demas candados de las evals del grupo): PM y cuentas sin fila no cambian. */
+async function cuentaGenericaPropia(repo: RestaurantesRepository, ctx: AgentToolContext): Promise<boolean> {
+  const config = await repo.findWhatsAppAgentConfig(ctx.organizationId, ctx.entryPropertyId ?? ctx.lockedPropertyId ?? null);
+  return config !== null && config.perfil !== "taqueria_pm";
+}
+
+async function mensajeUnPedidoALaVez(repo: RestaurantesRepository, ctx: AgentToolContext, previo: OrderFlowContext, nuevaSlug: string): Promise<string> {
+  const sucursales = await repo.listBranchesForOrganization(ctx.organizationId);
+  const nombre = (slug: string) => sucursales.find((b) => b.slug === slug)?.name ?? slug;
+  const anterior = nombre(previo.quotedBranchSlug ?? "");
+  const total = previo.quotedTotal !== undefined ? ` por $${previo.quotedTotal}` : "";
+  return (
+    `Ya hay una cotización vigente de ${anterior}${total} que todavía no se registra, y solo cabe una abierta. Los pedidos de dos sucursales o marcas se cierran UNO A LA VEZ: ` +
+    `muéstrele al cliente el resumen de ${anterior}, espere su sí y créelo; en cuanto quede creado, cotice el de ${nombre(nuevaSlug)} y muéstrele su resumen para un segundo sí. ` +
+    `Dígale al cliente que son dos pedidos y que van uno por uno. Solo si el cliente ya NO quiere el pedido de ${anterior}, vuelva a cotizar con descartar_cotizacion_anterior: true.`
+  );
+}
+
 async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolContext, flow: OrderFlowRef, name: string, input: Record<string, unknown>, opts: InvokeAgentToolOpts = {}): Promise<AgentToolOutcome> {
   const lenient = ctx.channel === "whatsapp";
   const canalOf = (raw: unknown) => (raw === "recoger" ? "recoger" : "domicilio");
@@ -1534,6 +1553,17 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
       // Pago y efectivo_con NO entran a la huella, pero son parte de lo que el cliente debe ver y aceptar: cotizar temprano (sin pago) y re-cotizar con pago en el turno del "confirmo" ya no
       // hereda el turno de la cotizacion anterior (si no, confirmar_resumen y crear_pedido pasaban sin que el cliente viera nunca el resumen con su pago). Omitirlos conserva los previos.
       const previoVigente = previo && (snap.state === "cotizado" || snap.state === "confirmado") && flowNow(flow) - previo.quotedAtMs <= QUOTE_TTL_MS ? previo : undefined;
+      // Evals del grupo (R4, G-MIX-01): el estado de cotizacion es UNO por conversacion. Con dos marcas el modelo cotizaba ambas seguidas, la segunda pisaba a la
+      // primera y al «sí» solo se podia crear la ultima (la otra se escalaba como falla). En una cuenta de perfil generico con fila propia, una cotizacion vigente
+      // de OTRA sucursal que aun no se registra no se pisa en silencio: los pedidos de dos marcas se cierran uno a la vez. PM y cuentas sin fila, igual que antes.
+      if (
+        previoVigente?.quotedBranchSlug &&
+        previoVigente.quotedBranchSlug !== String(input.branch_slug ?? "") &&
+        input.descartar_cotizacion_anterior !== true &&
+        (await cuentaGenericaPropia(repo, ctx))
+      ) {
+        throw new OrderValidationError(await mensajeUnPedidoALaVez(repo, ctx, previoVigente, String(input.branch_slug ?? "")));
+      }
       const pagoCotizado = billeteDelCliente(pagoDeCotizacion(input, previoVigente), ctx, quotedQuote.total);
       const propinaCotizada = propinaDeCotizacion(input, previoVigente);
       // R11: con la maquina de cierre activa el SERVIDOR arma el texto del resumen (renglones, entrega, pago, propina y total) y se lo entrega al modelo para que lo pegue tal cual.
