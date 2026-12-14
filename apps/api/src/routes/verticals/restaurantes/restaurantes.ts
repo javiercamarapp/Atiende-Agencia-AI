@@ -47,6 +47,7 @@ import { restaurantesVozLlamadaRoutes } from "./voz-llamada.ts";
 import { restaurantesVozKpiRoutes } from "./voz-kpi.ts";
 import { restaurantesAdminMarketingRoutes } from "./admin-marketing.ts";
 import { restaurantesAdminAlertasDuenioRoutes } from "./admin-alertas-duenio.ts";
+import { restaurantesAdminRepartoRoutes } from "./admin-reparto.ts";
 import { restaurantesWhatsappKpiRoutes } from "./whatsapp-kpi.ts";
 import { restaurantesConversacionesAdminRoutes } from "./conversaciones-admin.ts";
 import { restaurantesAdminVoiceSecretRoutes } from "./admin-voice-secret.ts";
@@ -134,6 +135,7 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.route("/", restaurantesAdminMarketingRoutes(deps));
   // Autopiloto 2: umbrales configurables de las alertas al dueño («WhatsApp silencioso»), owner/admin.
   app.route("/", restaurantesAdminAlertasDuenioRoutes(deps));
+  app.route("/", restaurantesAdminRepartoRoutes(deps));
   // PM PR-9 -- privacidad: solicitudes ARCO + configuración (panel, owner/admin) y lado sistema
   // (purga por retención, apertura/consentimiento/ARCO de voz). Migración 030.
   app.route("/", restaurantesPrivacidadRoutes(deps));
