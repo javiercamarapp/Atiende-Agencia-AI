@@ -319,7 +319,8 @@ export async function leerRepartoPedido(session: TenantDbSession, ids: { readonl
           where order_id = $1::uuid and organization_id = $2::uuid;`,
         [ids.orderId, ids.organizationId],
       );
-      // Envio cobrado (migracion 115): lectura aparte con su propio SAVEPOINT; sin la 115 (42703) el mensaje sale sin renglon de envio.
+      // Envio cobrado (migracion 115): lectura aparte con su propio SAVEPOINT y de mejor esfuerzo. Sin la 115 (42703) o ante cualquier fallo de esta
+      // lectura el mensaje sale sin renglon de envio: es un dato informativo y nunca debe tumbar el mensaje para el grupo.
       const costoEnvio = await runWithSavepointFallback<number | null>({
         session,
         savepointName: "sp_reparto_pedido_envio",
@@ -330,7 +331,7 @@ export async function leerRepartoPedido(session: TenantDbSession, ids: { readonl
           );
           return numero(envio[0]?.cargo_envio ?? null);
         },
-        isRecoverable: (err) => isMigrationPendingError(err),
+        isRecoverable: () => true,
         fallback: async () => null,
       });
       const mensaje = mensajeGrupoRepartidores({
