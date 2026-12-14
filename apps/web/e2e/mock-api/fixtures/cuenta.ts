@@ -8,7 +8,7 @@ import type { Peticion, Ruta } from "../tipos.ts";
 export const TOKEN_RESTABLECER = "token-restablecer-e2e";
 export const TOKEN_VERIFICAR = "token-verificar-e2e";
 export const CONTRASENA_ACTUAL = "clave-actual-e2e-123";
-const VERTICALES = ["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"];
+const VERTICALES = ["restaurantes"];
 const ENLACE_INVALIDO = "El enlace es inválido, ya se usó o expiró. Pide uno nuevo desde «Olvidé mi contraseña».";
 
 interface SesionSim {

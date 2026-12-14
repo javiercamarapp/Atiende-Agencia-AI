@@ -1,5 +1,5 @@
 // Fixtures del PANEL de restaurantes para el recorrido completo (qa-e2e-restaurantes): las lecturas que el humo no cubria
-// (onboarding, config, conversaciones, turnos, voz, privacidad, promociones, auditoria, WhatsApp) y las ESCRITURAS reales de
+// (config, conversaciones, turnos, voz, privacidad, promociones, auditoria, WhatsApp) y las ESCRITURAS reales de
 // cada control (pedidos, productos, promociones, staff, config...) con estado por escenario: un POST/PATCH se refleja en el
 // GET siguiente. La forma de cada respuesta copia los tipos de apps/web/src/verticals/restaurantes/lib/*-client.ts.
 // Solo existe en la API simulada de e2e: jamas se usa contra el backend ni la base reales.
@@ -43,19 +43,6 @@ const PROMOCIONES_SEMILLA = [
   { id: "promo-1", code: "BIENVENIDA10", name: "Bienvenida 10%", description: "Descuento para clientes nuevos", type: "percentage", value: 10, minOrderTotal: 150, startsAt: null, endsAt: "2027-12-31T23:59:00.000Z", daysOfWeek: null, startTime: null, endTime: null, maxUses: 100, timesUsed: 12, isActive: true, channels: ["domicilio", "recoger"], productIds: null, autoApply: false, courtesyProductIds: null, courtesyQuantity: null, createdAt: "2026-09-01T15:00:00.000Z", updatedAt: "2026-09-01T15:00:00.000Z" },
 ];
 
-const CHECKLIST = {
-  items: [
-    { id: "sucursales", titulo: "Sucursal con direccion y coordenadas", estado: "hecho", obligatorio: true, detalle: "1 de 1 sucursal lista.", faltantes: [], responsable: "dueno", pantalla: "sucursales" },
-    { id: "menu", titulo: "Menu con al menos un producto disponible", estado: "hecho", obligatorio: true, detalle: "2 productos disponibles.", faltantes: [], responsable: "dueno", pantalla: "productos" },
-    { id: "whatsapp", titulo: "Numero de WhatsApp Business conectado", estado: "pendiente", obligatorio: true, detalle: "Falta registrar el identificador del numero.", faltantes: ["Sucursal Centro"], responsable: "meta", pantalla: "configuracion" },
-    { id: "pedidos", titulo: "Primer pedido recibido", estado: "externo", obligatorio: false, detalle: "Depende de que los clientes empiecen a pedir.", faltantes: [], responsable: "dueno", pantalla: "pedidos" },
-  ],
-  resumen: { hechos: 2, total: 4, obligatoriosPendientes: 1 },
-  listoParaOperar: false,
-  // R-33: fetchOnboarding exige `gate` (fuente unica de la puerta); sin pedidos y con 1 obligatorio pendiente el servidor real lo calcula igual.
-  gate: { bloquea: false, obligatoriosPendientes: 1, operaConPedidos: true },
-};
-
 const COBERTURA = { sinCobertura: false, turnosVigentes: [{ id: "turno-1", nombre: "Comida", inicia: "12:00", termina: "01:00" }], guardia: [{ userId: "usr-1", nombre: "Lucia Xool", turno: "Comida", orden: 1 }] };
 
 const ZONAS_SEMILLA = [{ id: "zona-1", name: "Centro", lat: 20.9674, lng: -89.6237, createdAt: "2026-09-01T15:00:00.000Z" }];
@@ -78,9 +65,6 @@ function ordenes(p: { estado: { obtener<T>(k: string, s: () => T): T } }): Orden
 }
 function entregas(p: { estado: { obtener<T>(k: string, s: () => T): T } }): Entrega[] {
   return p.estado.obtener<Entrega[]>("rest.entregas", () => structuredClone(ENTREGAS_SEMILLA));
-}
-function gateActual(p: { estado: { obtener<T2>(k: string, s: () => T2): T2 } }): typeof CHECKLIST.gate {
-  return { ...CHECKLIST.gate, bloquea: p.estado.obtener<boolean[]>("rest.gate.bloqueo", () => []).length > 0 };
 }
 function lista<T>(p: { estado: { obtener<T2>(k: string, s: () => T2): T2 } }, clave: string, semilla: readonly T[]): T[] {
   return p.estado.obtener<T[]>(clave, () => structuredClone([...semilla]));
@@ -414,16 +398,7 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
     },
   },
 
-  // ---------- Onboarding, auditoria, privacidad ----------
-  { metodo: "GET", patron: `${B}/onboarding`, roles: ["owner", "admin"], manejador: (p) => ({ ...CHECKLIST, gate: gateActual(p) }) },
-  {
-    // R-33: la puerta del Resumen. Por defecto NO bloquea (para no desviar el recorrido); una prueba la enciende agregando un
-    // elemento a `rest.gate.bloqueo` (mock.agregarAEstado) tras haber visitado el Resumen una vez, que es quien crea la lista.
-    metodo: "GET",
-    patron: `${B}/onboarding/gate`,
-    roles: ["owner", "admin"],
-    manejador: (p) => ({ ...gateActual(p), listoParaOperar: false }),
-  },
+  // ---------- Auditoria, privacidad ----------
   {
     metodo: "GET",
     patron: `${B}/auditoria`,

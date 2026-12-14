@@ -1,21 +1,16 @@
-// Alta autoservicio de restaurantes y «primer valor en <30 min» en la API simulada de e2e. Mismo contrato que las rutas reales:
+// Alta autoservicio de restaurantes en la API simulada de e2e. Mismo contrato que las rutas reales:
 //   - apps/api/src/routes/registro-restaurantes.ts    GET  /auth/registro/restaurantes/estado
 //                                                     POST /auth/registro/restaurantes/iniciar   (202 generico; trampa de bots)
 //                                                     POST /auth/registro/restaurantes/confirmar (201 con codigo de intercambio)
-//   - apps/api/src/routes/verticals/restaurantes/admin-primer-valor.ts
-//                                                     GET  /v1/restaurantes/:id/admin/primer-valor
-//                                                     POST /v1/restaurantes/:id/admin/primer-valor/metodos-pago
 //   - apps/api/src/routes/alta-sucursal.ts            POST /v1/restaurantes/:orgSlug/admin/alta-sucursal/:propertyId/activar (409 con faltantes)
-// El calculo es el MISMO codigo puro del dominio (packages/domain-restaurantes/src/primer-valor.ts); las lecturas salen del estado del
-// escenario que ya usan las pantallas (productos, politica, zonas de reparto, sucursal), asi lo que la prueba hace en Productos o
-// Sucursales se refleja aqui. La prueba del agente la marca el preview de WhatsApp al llegar a un pedido simulado (restaurantes.ts).
+// Las lecturas de la activacion salen del estado del escenario que ya usan las pantallas (productos, politica, zonas de reparto,
+// sucursal), asi lo que la prueba hace en Productos o Sucursales se refleja aqui.
 //
 // Lo que el mock NO puede ser: no hay correo. El «buzon» es `enlaceDeRegistroSimulado(correo)`: el token que el servidor real mandaria
 // por correo se deriva del propio correo, y la prueba lo arma igual. La cuenta nueva nace en el escenario que va como subdireccion del
 // correo (`dueno+<escenario>@example.test`), para que el estado quede aislado por prueba; la persona es `restaurantes-owner` (su
 // organizacion simulada), con la sucursal sembrada VACIA e INACTIVA y con el nombre que se capturo en el registro.
 // Solo existe en la API simulada de e2e: jamas se usa contra el backend ni la base reales.
-import { calcularPrimerValor } from "../../../../../packages/domain-restaurantes/src/primer-valor.ts";
 import { conStatus, fallo } from "../respuestas.ts";
 import { personaDe, propiedadDe, resolverPersona, VERTICALES, ROLES } from "../personas.ts";
 import type { EstadoEscenario, Peticion, Ruta } from "../tipos.ts";
@@ -24,11 +19,9 @@ const PROP = propiedadDe("restaurantes");
 const DUENO = personaDe("restaurantes", "owner");
 const GESTION = ["owner", "admin"] as const;
 
-/** Claves del estado del escenario que lee el «primer valor» (las mismas que escriben las pantallas en restaurantes-panel.ts). */
+/** Claves del estado del escenario del alta (las lee tambien restaurantes-panel.ts). */
 export const CLAVES_ALTA = {
   solicitudes: "alta.registro.solicitudes",
-  metodosPago: "alta.metodos-pago-confirmados",
-  pruebaAgente: "alta.prueba-agente-whatsapp",
   /** true en una cuenta recien registrada: el producto nuevo nace sin fila en la sucursal (hay que activarlo en «Disponible aquí»). */
   productoNaceSinSucursal: "alta.producto-nace-sin-sucursal",
 } as const;
@@ -105,8 +98,6 @@ function sembrarRestauranteNuevo(estado: EstadoEscenario, s: Solicitud): void {
   estado.guardar("rest.politica", { horario: null, pedidoMinimoDomicilio: null, pedidoMinimoRecoger: null, propinaPolitica: null });
   estado.guardar("rest.zonas", []);
   estado.guardar("rest.zonasreparto", []);
-  estado.guardar(CLAVES_ALTA.metodosPago, false);
-  estado.guardar(CLAVES_ALTA.pruebaAgente, false);
   estado.guardar(CLAVES_ALTA.productoNaceSinSucursal, true);
 }
 
@@ -139,11 +130,6 @@ function lecturas(p: Peticion) {
     aceptaDomicilio: politica.aceptaDomicilio !== false,
     coloniasConCobertura: zonas.length,
   };
-}
-
-function sucursalDe(p: Peticion): SucursalEstado | ReturnType<typeof fallo> {
-  const l = lecturas(p);
-  return p.params["id"] === l.sucursal.propertyId ? l.sucursal : conStatus(404, { code: "not_found", message: "Sucursal no encontrada." });
 }
 
 export const rutasRestaurantesAlta: readonly Ruta[] = [
@@ -198,35 +184,6 @@ export const rutasRestaurantesAlta: readonly Ruta[] = [
     },
   },
 
-  // ---------- Primer valor en <30 min (owner/admin: STAFF_INVITE_ROLES) ----------
-  {
-    metodo: "GET",
-    patron: "/v1/restaurantes/:id/admin/primer-valor",
-    roles: GESTION,
-    manejador: (p) => {
-      const s = sucursalDe(p);
-      if (!("propertyId" in s)) return s;
-      const l = lecturas(p);
-      return calcularPrimerValor({
-        ...l,
-        sucursal: { propertyId: s.propertyId, nombre: s.name, status: s.status },
-        metodosPagoConfirmados: p.estado.obtener<boolean>(CLAVES_ALTA.metodosPago, () => false),
-        agenteProbado: p.estado.obtener<boolean>(CLAVES_ALTA.pruebaAgente, () => false),
-      });
-    },
-  },
-  {
-    metodo: "POST",
-    patron: "/v1/restaurantes/:id/admin/primer-valor/metodos-pago",
-    roles: GESTION,
-    manejador: (p) => {
-      const s = sucursalDe(p);
-      if (!("propertyId" in s)) return s;
-      const yaEstaba = p.estado.obtener<boolean>(CLAVES_ALTA.metodosPago, () => false);
-      p.estado.guardar(CLAVES_ALTA.metodosPago, true);
-      return { ok: true, yaEstaba };
-    },
-  },
   {
     metodo: "POST",
     patron: "/v1/restaurantes/:orgSlug/admin/alta-sucursal/:propertyId/activar",
