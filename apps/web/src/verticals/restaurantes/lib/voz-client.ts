@@ -94,6 +94,20 @@ export async function pedir<T>(fetchImpl: typeof fetch, url: string, token: stri
   return (await res.json()) as T;
 }
 
+/**
+ * GET de un recurso cuya base sin migrar se anuncia con 200 `disponible: false` (cobros y propuestas, migracion 117): ahi un 503 de la lectura es una
+ * caida pasajera, no «falta la migracion», y se lanza como error comun para que la pantalla ofrezca Reintentar. El 404 (API anterior a la ruta)
+ * sigue siendo `VozNoDisponibleError`.
+ */
+export async function pedirLecturaConBandera<T>(fetchImpl: typeof fetch, url: string, token: string): Promise<T> {
+  try {
+    return await pedir<T>(fetchImpl, url, token, { method: "GET" });
+  } catch (err) {
+    if (err instanceof VozNoDisponibleError && err.status === 503) throw new RestaurantesAdminError("");
+    throw err;
+  }
+}
+
 interface ConfigWire {
   readonly disponible: boolean;
   readonly configurada: boolean;

@@ -70,16 +70,7 @@ insert into restaurantes.promotions (id, organization_id, code, name, type, valu
   ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-0000000000ea', 'F3PROMO', 'Promo F3', 'percentage', 10, 5, 0)
 on conflict do nothing;
 
-insert into rentas.owner (id, name, email) values
-  ('00000000-0000-0000-0000-0000000000f5', 'Owner F3', 'owner-f3@example.com')
-on conflict do nothing;
-
--- password_hash construido (nunca un literal con forma de hash real, ver
--- restricciones de fixtures del encargo) -- 60 caracteres, mismo largo que un
--- hash scrypt/bcrypt real, sin parecer uno.
-insert into rentas.owner_credential (owner_id, password_hash) values
-  ('00000000-0000-0000-0000-0000000000f5', repeat('x', 60))
-on conflict do nothing;
+-- owner-f3 (rentas.owner/owner_credential) ya no se siembra: el esquema rentas se retiro en la 0104.
 
 -- ═══ 0011_login_lookup_security_definer.sql — core.find_staff_by_email (Clase A/B, solo sistema) ═══
 
@@ -305,53 +296,5 @@ set local role anon;
 select restaurantes.increment_promotion_uses('00000000-0000-0000-0000-0000000000ea', '00000000-0000-0000-0000-0000000000f4') as should_fail;
 rollback;
 
--- ═══ 013_owner_portal_security_definer.sql — rentas.find_owner_credential_by_email (Clase A, pre-auth, solo sistema) ═══
-
-\echo '=== 31. find_owner_credential_by_email: sesion de SISTEMA (login real del portal de propietario) SI resuelve la credencial (1 fila) ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '', true);
-select count(*) as deberia_ser_1 from rentas.find_owner_credential_by_email('owner-f3@example.com');
-rollback;
-
-\echo '=== 32. find_owner_credential_by_email: una sesion AUTENTICADA real es RECHAZADA -- el hueco real: antes de esta fase, cualquier authenticated podia leer password_hash de CUALQUIER propietario por RPC directo ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', true);
-select * from rentas.find_owner_credential_by_email('owner-f3@example.com') as should_fail;
-rollback;
-
-\echo '=== 33. find_owner_credential_by_email: anon no puede ni ejecutar la funcion ==='
-begin;
-set local role anon;
-select * from rentas.find_owner_credential_by_email('owner-f3@example.com') as should_fail;
-rollback;
-
--- ═══ 017_owner_portal_refresh_revocation.sql — rentas.revoke_owner_refresh_token (Clase C, self) ═══
-
-\echo '=== 34. revoke_owner_refresh_token: owner-f3, con SU PROPIA sesion (auth.uid() = owner_id, exactamente el patron real de POST .../owner-portal/auth/logout), SI revoca su jti ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f5', true);
-select rentas.revoke_owner_refresh_token('00000000-0000-0000-0000-0000000000d1', '00000000-0000-0000-0000-0000000000f5', now() + interval '30 days');
-rollback;
-
-\echo '=== 35. revoke_owner_refresh_token: staff-f3-owner-a (sesion real, pero OTRA identidad -- ni siquiera un owner, un staff) pasando el id de owner-f3 es RECHAZADO -- el hueco real: antes de esta fase, cualquier authenticated podia revocar el refresh token de CUALQUIER propietario por RPC directo ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e1', true);
-select rentas.revoke_owner_refresh_token('00000000-0000-0000-0000-0000000000d2', '00000000-0000-0000-0000-0000000000f5', now() + interval '30 days') as should_fail;
-rollback;
-
-\echo '=== 36. revoke_owner_refresh_token: sesion de SISTEMA (auth.uid() null) pasando el id de owner-f3 tambien es RECHAZADA -- self-binding real, nunca alcanzable sin ser exactamente ese propietario autenticado ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '', true);
-select rentas.revoke_owner_refresh_token('00000000-0000-0000-0000-0000000000d3', '00000000-0000-0000-0000-0000000000f5', now() + interval '30 days') as should_fail;
-rollback;
-
-\echo '=== 37. revoke_owner_refresh_token: anon no puede ni ejecutar la funcion ==='
-begin;
-set local role anon;
-select rentas.revoke_owner_refresh_token('00000000-0000-0000-0000-0000000000d4', '00000000-0000-0000-0000-0000000000f5', now() + interval '30 days') as should_fail;
-rollback;
+-- ═══ 31-37 (rentas.find_owner_credential_by_email, rentas.revoke_owner_refresh_token) ═══
+-- (Retiro de rentas, migracion 0104: el esquema rentas ya no existe; sus escenarios se quitaron de este verify.)

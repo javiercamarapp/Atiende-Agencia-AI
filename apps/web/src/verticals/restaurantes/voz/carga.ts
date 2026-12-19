@@ -10,5 +10,6 @@ export type Carga<T> =
 
 export function desdeError<T>(err: unknown, fallback: string): Carga<T> {
   if (err instanceof VozNoDisponibleError) return { estado: "no_disponible" };
-  return { estado: "error", mensaje: err instanceof Error ? err.message : fallback };
+  // Un error sin mensaje propio (p. ej. la caida pasajera de pedirLecturaConBandera) muestra el texto de la pantalla.
+  return { estado: "error", mensaje: err instanceof Error && err.message !== "" ? err.message : fallback };
 }

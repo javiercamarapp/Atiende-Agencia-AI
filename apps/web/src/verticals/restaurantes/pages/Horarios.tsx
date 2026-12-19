@@ -3,6 +3,7 @@
 // debajo. Datos: GET/PUT .../admin/config/sucursales/:id/politica y GET/POST/DELETE .../admin/config/puentes (owner/admin, como el
 // servidor). Sin horario cargado se dice tal cual.
 import { useEffect, useState } from "react";
+import { Lock } from "lucide-react";
 import { Button, CargandoLogo, EstadoError, EstadoVacio, PageContainer, PageHeader, useT } from "@atiende/ui";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
@@ -73,7 +74,7 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
           ) : null
         }
       />
-      {!gestion ? <EstadoVacio mensaje={t("restaurantes.enVivo.horarios.soloGestion")} /> : null}
+      {!gestion ? <EstadoVacio icon={Lock} titulo={t("restaurantes.enVivo.horarios.sinAcceso")} mensaje={t("restaurantes.enVivo.horarios.soloGestion")} /> : null}
       {gestion && estado.fase === "cargando" ? <CargandoLogo tamano="panel" etiqueta={t("restaurantes.enVivo.horarios.titulo")} /> : null}
       {gestion && estado.fase === "error" ? <EstadoError titulo={t("restaurantes.enVivo.horarios.error")} mensaje={estado.mensaje} onReintentar={() => setVuelta((n) => n + 1)} /> : null}
       {gestion && estado.fase === "ok" ? (

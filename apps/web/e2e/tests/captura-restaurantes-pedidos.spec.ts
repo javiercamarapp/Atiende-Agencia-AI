@@ -1,8 +1,8 @@
 // Capturas de Pedidos de restaurantes para la aceptacion de UNI-R1 (paridad con el repo suelto): lista con mapa, enviadas (Demorado), programadas,
 // vacio, detalle y dialogos, en claro/oscuro y movil 375 px (las pruebas @oscuro corren en los 4 proyectos). Las comprobaciones (modo, un solo h1,
 // sin desborde horizontal, mapa cargado, sin errores de consola) corren siempre; el PNG solo se escribe si CAPTURAS_RESTAURANTES_DIR apunta a una
-// carpeta (CI no genera nada). El mapa «Entrega en curso» esta oculto (MAPA_ENTREGA_HABILITADO=false, ver
-// mapa-entrega-config.ts): estas pruebas afirman que no hay mapa, «Simulado» ni peticiones a las teselas; el mapa encendido lo cubre una prueba de componente.
+// carpeta (CI no genera nada). El mapa «Entrega en curso» ya usa datos reales (MapaBase + linea de tiempo del pedido): aqui solo se afirma que la
+// tarjeta esta y que nada queda «Simulado» ni pide teselas de Leaflet/OpenStreetMap; el mapa en si lo cubre mapa-entrega-pedidos.spec.ts.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
@@ -22,7 +22,7 @@ async function foto(page: Page, nombre: string, proyecto: string): Promise<void>
   if (!destino) return;
   mkdirSync(destino, { recursive: true });
   await page.evaluate(() => document.querySelector("main")?.scrollTo(0, 0));
-  await esperarAnimaciones(page); // asienta animaciones de entrada (el mapa con teselas esta oculto)
+  await esperarAnimaciones(page); // asienta animaciones de entrada
   await page.screenshot({ path: join(destino, `${nombre}-${proyecto}.png`), fullPage: true });
 }
 
@@ -63,7 +63,7 @@ test.describe("captura de Pedidos de restaurantes @captura", () => {
     await iniciarSesion("restaurantes", "owner");
   });
 
-  test("Recibidas: la lista ocupa todo el ancho y el mapa «Entrega en curso» esta oculto (sin Simulado ni teselas) @oscuro", async ({ page, vigilante }, info) => {
+  test("Recibidas: lista y tarjeta «Entrega en curso» con datos reales (sin Simulado ni teselas de Leaflet) @oscuro", async ({ page, vigilante }, info) => {
     const oscuro = info.project.name.endsWith("oscuro");
     const teselas: string[] = [];
     page.on("request", (r) => {
@@ -72,14 +72,13 @@ test.describe("captura de Pedidos de restaurantes @captura", () => {
     await ir(page, "/pedidos");
     await expect(main(page).getByText("Marisol Pech").first()).toBeVisible();
     await expect(page.locator(".leaflet-container")).toHaveCount(0);
-    await expect(main(page).getByTestId("mapa-entrega")).toHaveCount(0);
+    await expect(main(page).getByTestId("mapa-entrega")).toBeVisible();
     await expect(main(page).getByText("Simulado")).toHaveCount(0);
-    await expect(main(page).getByText("Entrega en curso")).toHaveCount(0);
     await expect(main(page).getByRole("tab", { name: "Órdenes recibidas" })).toHaveAttribute("aria-selected", "true");
     await expect(main(page).getByTestId("total-pedidos")).toHaveText("2 en total");
     await sana(page, "pedidos recibidas", oscuro);
     vigilante.verificar();
-    expect(teselas, "sin mapa no se pide ninguna tesela a tile.openstreetmap.org").toEqual([]);
+    expect(teselas, "el mapa real usa OpenFreeMap: ninguna tesela de tile.openstreetmap.org (Leaflet retirado)").toEqual([]);
     await foto(page, "pedidos-recibidas", info.project.name);
   });
 

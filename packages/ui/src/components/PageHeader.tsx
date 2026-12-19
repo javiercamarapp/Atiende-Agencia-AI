@@ -102,7 +102,7 @@ export function PageHeader({ titulo, descripcion, acciones, migas, atras, meta, 
               </p>
             ) : null}
             <h1 className="ds3-encabezado-titulo font-display text-xl font-semibold truncate text-foreground">{titulo}</h1>
-            {descripcion !== undefined && <p className="ds3-encabezado-descripcion text-ui text-muted-foreground mt-1 truncate">{descripcion}</p>}
+            {descripcion !== undefined && <p className="ds3-encabezado-descripcion text-ui text-muted-foreground mt-1 sm:truncate">{descripcion}</p>}
             {guia && guia.length > 0 && (
               <Popover>
                 <PopoverTrigger className="ds3-encabezado-guia mt-1 inline-flex items-center gap-1 rounded-sm text-xs font-medium text-muted-foreground transition-colors duration-fast ease-brand hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

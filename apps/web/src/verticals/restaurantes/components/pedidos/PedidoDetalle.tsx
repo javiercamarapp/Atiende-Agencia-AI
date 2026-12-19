@@ -2,7 +2,7 @@
 // tabla de productos, notas, incidencia, entrega y «Pedidos recientes». Autosuficiente (pide el pedido y los recientes por su cuenta) y se monta
 // EN VEZ de la lista mientras haya un pedido abierto; «Volver» regresa a la lista. Lo propio del monorepo: el estado real, el repartidor
 // asignado, la propina, la hora de recogida / programacion y el boton «Historial» (bitacora de transiciones). Reparto fase 1: mensaje para el grupo y
-// repartidor externo (RepartoExterno) en pedidos que no son para recoger.
+// repartidor externo (RepartoExterno) en pedidos que no son para recoger. Entrega a domicilio: mapa real de origen, destino y repartidor (MapaEntrega).
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowLeft, Banknote, Bike, Clock, CreditCard, Globe, History, MapPin, MessageCircle, Mic, Phone, ShoppingCart, StickyNote, Store, Truck, User, UserCheck, Wallet } from "lucide-react";
 import { Button, DataTable, RegionCargando, StatusBadge, cn, formatMoney, statusTone, useT } from "@atiende/ui";
@@ -14,6 +14,7 @@ import { etiquetaVenta, fetchOrder, fetchOrders, fetchOrigenPedido, ORDER_STATUS
 import type { OrderItem, OrderSummary, OrigenPedidoWire } from "../../lib/orders-client.ts";
 import type { RepartidorMember } from "../../lib/staff-client.ts";
 import { RepartoExterno } from "./RepartoExterno.tsx";
+import { MapaEntrega } from "./MapaEntrega.tsx";
 import { ORDER_STATUS_TONES } from "../../lib/status-tones.ts";
 import "./mapa-entrega.css";
 
@@ -300,6 +301,10 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
 
             {detalle.deliveredAt && <p className="text-pill text-muted-foreground">{t("restaurantes.pedidos.detalle.entregadoEl", { fecha: fechaAnioHoraEsMx(detalle.deliveredAt) })}</p>}
           </div>
+
+          {detalle.canal !== "recoger" ? (
+            <MapaEntrega variante="detalle" apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={detalle} repartidorNombre={repartidor ? repartidor.fullName || repartidor.email : null} />
+          ) : null}
 
           {detalle.canal !== "recoger" ? <RepartoExterno apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orderId={detalle.id} /> : null}
 

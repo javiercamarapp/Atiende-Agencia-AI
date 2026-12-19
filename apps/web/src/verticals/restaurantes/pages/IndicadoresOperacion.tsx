@@ -2,7 +2,7 @@
 // tarde, tiempo de preparacion y catalogo agotado, contra el periodo anterior de igual duracion y las metas de la cuenta. Sin denominador: «sin dato».
 // Las metas las edita solo el dueno (PUT kpis/operacion/metas, con bitacora). API: lib/reportes-ops-client.ts.
 import { useEffect, useState } from "react";
-import { ChefHat, Clock, MessageSquareWarning, PackageX, Target, XCircle } from "lucide-react";
+import { ChefHat, Clock, Lock, MessageSquareWarning, PackageX, Target, XCircle } from "lucide-react";
 import { Button, CargandoLogo, EstadoError, EstadoVacio, FormDialog, FormField, Input, PageContainer, PageHeader, StatCard, notify, useT } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesReportesOps } from "@atiende/ui/i18n/restaurantes/reportesOps";
@@ -67,7 +67,7 @@ export function IndicadoresOperacionPage({ apiBaseUrl, token, propertyId, role, 
           ) : null
         }
       />
-      {!gestion ? <EstadoVacio mensaje={t("restaurantes.reportesOps.ind.soloGestion")} /> : null}
+      {!gestion ? <EstadoVacio icon={Lock} titulo={t("restaurantes.reportesOps.sinAcceso")} mensaje={t("restaurantes.reportesOps.ind.soloGestion")} /> : null}
       {gestion ? (
         <div role="group" aria-label={t("restaurantes.reportesOps.ind.periodo")} className="flex flex-wrap items-center gap-2">
           {PERIODOS.map((p) => (

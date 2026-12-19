@@ -31,6 +31,8 @@ function stub(estados: Response | Record<string, string>) {
     if (url.includes("/admin/softrestaurant/estados")) return estados instanceof Object && "ok" in estados ? (estados as Response) : json({ disponible: true, estados });
     if (url.includes("/admin/staff/repartidores")) return json({ repartidores: [] });
     if (url.includes("/admin/orders")) return json({ orders: PEDIDOS, nextCursor: null });
+    // Mapa «Entrega en curso»: base sin la 112 -> aviso honesto (lo prueba restaurantes-pedidos-mapa.spec.tsx).
+    if (url.includes("/admin/mapas/")) return json({ disponible: false });
     throw new Error(`fetch inesperado en el test: ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);

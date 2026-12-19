@@ -64,11 +64,11 @@ begin
   end loop;
   for k in 1..3 loop
     o := org_ids[k];
-    if v in ('hoteles', 'rentas') then
+    if v = 'hoteles' then
       insert into core.property (organization_id, vertical, name) values (o, v, 'prop') returning id into prop;
     end if;
     for i in 1..counts[k] loop
-      if v in ('hoteles', 'rentas') then
+      if v = 'hoteles' then
         execute format('insert into %I.messaging_outbox (organization_id, property_id, channel, event_type, dedupe_key, payload, created_at) values ($1, $2, $3, ''t'', $4, ''{}''::jsonb, $5)', v)
           using o, prop, p_channel, 'k' || i, now() - edad[k] + i * interval '1 minute';
       else
@@ -78,7 +78,7 @@ begin
     end loop;
   end loop;
 end $f$;
-select pg_temp.seed(v, 'email', 12, 2, 1) from unnest(array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes']) as v;
+select pg_temp.seed(v, 'email', 12, 2, 1) from unnest(array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes']) as v;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 do $$
@@ -86,7 +86,7 @@ declare
   v text;
   na integer; nb integer; nc integer;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     execute format($q$
       select count(*) filter (where o.slug like 'eq-%%-a-%%'), count(*) filter (where o.slug like 'eq-%%-b-%%'), count(*) filter (where o.slug like 'eq-%%-c-%%')
       from %I.claim_email_outbox_batch(6) r join core.organization o on o.id = r.organization_id
@@ -108,24 +108,24 @@ language plpgsql as $f$
 declare o uuid; prop uuid; i integer;
 begin
   insert into core.organization (vertical, name, slug) values (v, 'uno ' || v, 'uno-' || v) returning id into o;
-  if v in ('hoteles', 'rentas') then
+  if v = 'hoteles' then
     insert into core.property (organization_id, vertical, name) values (o, v, 'prop') returning id into prop;
   end if;
   for i in 1..n loop
-    if v in ('hoteles', 'rentas') then
+    if v = 'hoteles' then
       execute format('insert into %I.messaging_outbox (organization_id, property_id, channel, event_type, dedupe_key, payload) values ($1, $2, ''email'', ''t'', $3, ''{}''::jsonb)', v) using o, prop, 'k' || i;
     else
       execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload) values ($1, ''email'', ''t'', $2, ''{}''::jsonb)', v) using o, 'k' || i;
     end if;
   end loop;
 end $f$;
-select pg_temp.seed_one(v, 10) from unnest(array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes']) as v;
+select pg_temp.seed_one(v, 10) from unnest(array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes']) as v;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 do $$
 declare v text; n integer;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     execute format('select count(*) from %I.claim_email_outbox_batch(6)', v) into n;
     if n <> 6 then raise exception '% correo: un solo tenant deberia llenar el lote de 6, obtuvo %', v, n; end if;
     execute format('select count(*) from %I.claim_email_outbox_batch(0)', v) into n;
@@ -141,24 +141,24 @@ language plpgsql as $f$
 declare o uuid; prop uuid; i integer;
 begin
   insert into core.organization (vertical, name, slug) values (v, 'uno ' || v, 'uno-' || v) returning id into o;
-  if v in ('hoteles', 'rentas') then
+  if v = 'hoteles' then
     insert into core.property (organization_id, vertical, name) values (o, v, 'prop') returning id into prop;
   end if;
   for i in 1..n loop
-    if v in ('hoteles', 'rentas') then
+    if v = 'hoteles' then
       execute format('insert into %I.messaging_outbox (organization_id, property_id, channel, event_type, dedupe_key, payload) values ($1, $2, ''email'', ''t'', $3, ''{}''::jsonb)', v) using o, prop, 'k' || i;
     else
       execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload) values ($1, ''email'', ''t'', $2, ''{}''::jsonb)', v) using o, 'k' || i;
     end if;
   end loop;
 end $f$;
-select pg_temp.seed_one(v, 1) from unnest(array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes']) as v;
+select pg_temp.seed_one(v, 1) from unnest(array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes']) as v;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 do $$
 declare v text; n integer; j uuid;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     execute format('select id from %I.claim_email_outbox_batch(5)', v) into j;
     if j is null then raise exception '% correo: el primer claim debio reclamar la fila', v; end if;
     execute format('select %I.complete_email_outbox_job($1, ''failed'', ''boom'')', v) using j;
@@ -170,7 +170,7 @@ reset role;
 do $$
 declare v text; n integer; esperado integer;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     execute format('select count(*) from %I.messaging_outbox where status = ''failed'' and attempts = 1 and next_attempt_at = now() + interval ''60 seconds''', v) into n;
     if n <> 1 then raise exception '% correo: next_attempt_at no quedo en now()+60 s tras el primer fallo', v; end if;
     -- simula que ya paso la espera
@@ -181,7 +181,7 @@ set local role authenticated;
 do $$
 declare v text; n integer; j uuid;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     execute format('select id from %I.claim_email_outbox_batch(5)', v) into j;
     if j is null then raise exception '% correo: vencida la espera la fila debio ser reclamable', v; end if;
     execute format('select %I.complete_email_outbox_job($1, ''failed'', ''boom'')', v) using j;
@@ -191,7 +191,7 @@ reset role;
 do $$
 declare v text; n integer; j uuid;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     execute format('select count(*) from %I.messaging_outbox where attempts = 2 and next_attempt_at = now() + interval ''120 seconds''', v) into n;
     if n <> 1 then raise exception '% correo: el segundo fallo debio duplicar la espera a 120 s', v; end if;
     -- 'sent' y 'dead' no mueven next_attempt_at
@@ -204,7 +204,7 @@ set local role authenticated;
 do $$
 declare v text; n integer; j uuid;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     j := current_setting('app.job_' || v)::uuid;
     execute format('select %I.complete_email_outbox_job($1, ''sent'', null)', v) using j;
   end loop;
@@ -213,7 +213,7 @@ reset role;
 do $$
 declare v text; n integer;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     execute format('select count(*) from %I.messaging_outbox where status = ''sent'' and next_attempt_at < now()', v) into n;
     if n <> 1 then raise exception '% correo: completar como sent no debe mover next_attempt_at', v; end if;
   end loop;
@@ -227,24 +227,24 @@ language plpgsql as $f$
 declare o uuid; prop uuid; i integer;
 begin
   insert into core.organization (vertical, name, slug) values (v, 'uno ' || v, 'uno-' || v) returning id into o;
-  if v in ('hoteles', 'rentas') then
+  if v = 'hoteles' then
     insert into core.property (organization_id, vertical, name) values (o, v, 'prop') returning id into prop;
   end if;
   for i in 1..n loop
-    if v in ('hoteles', 'rentas') then
+    if v = 'hoteles' then
       execute format('insert into %I.messaging_outbox (organization_id, property_id, channel, event_type, dedupe_key, payload, status, attempts, next_attempt_at) values ($1, $2, ''email'', ''t'', $3, ''{}''::jsonb, ''failed'', $4, now() - interval ''1 hour'')', v) using o, prop, 'k' || i, case when i = 1 then 3 else 5 end;
     else
       execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload, status, attempts, next_attempt_at) values ($1, ''email'', ''t'', $2, ''{}''::jsonb, ''failed'', $3, now() - interval ''1 hour'')', v) using o, 'k' || i, case when i = 1 then 3 else 5 end;
     end if;
   end loop;
 end $f$;
-select pg_temp.seed_one(v, 2) from unnest(array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes']) as v;
+select pg_temp.seed_one(v, 2) from unnest(array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes']) as v;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 do $$
 declare v text; n integer;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     execute format('select count(*) from %I.claim_email_outbox_batch(10)', v) into n;
     if n <> 1 then raise exception '% correo: debio reclamar solo la fila failed con attempts 3 (obtuvo %)', v, n; end if;
   end loop;
@@ -272,11 +272,11 @@ begin
   end loop;
   for k in 1..3 loop
     o := org_ids[k];
-    if v in ('hoteles', 'rentas') then
+    if v = 'hoteles' then
       insert into core.property (organization_id, vertical, name) values (o, v, 'prop') returning id into prop;
     end if;
     for i in 1..counts[k] loop
-      if v in ('hoteles', 'rentas') then
+      if v = 'hoteles' then
         execute format('insert into %I.messaging_outbox (organization_id, property_id, channel, event_type, dedupe_key, payload, created_at) values ($1, $2, $3, ''t'', $4, ''{}''::jsonb, $5)', v)
           using o, prop, p_channel, 'k' || i, now() - edad[k] + i * interval '1 minute';
       else
@@ -349,7 +349,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1
 do $$
 declare v text;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     begin
       execute format('select count(*) from %I.claim_email_outbox_batch(5)', v);
       raise exception '% staff pudo reclamar correo', v;
@@ -376,7 +376,7 @@ set local role anon;
 do $$
 declare v text;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     begin
       execute format('select count(*) from %I.claim_email_outbox_batch(5)', v);
       raise exception '% anon pudo reclamar correo', v;
@@ -405,7 +405,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1
 do $$
 declare v text;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     begin
       execute format('select count(*) from %I.messaging_outbox', v);
       raise exception '% staff pudo leer el outbox directamente', v;
@@ -420,7 +420,7 @@ set local role anon;
 do $$
 declare v text;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'rentas', 'restaurantes'] loop
+  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
     begin
       execute format('select count(*) from %I.messaging_outbox', v);
       raise exception '% anon pudo leer el outbox directamente', v;

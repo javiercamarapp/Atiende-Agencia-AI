@@ -73,12 +73,19 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01
 select count(*)::int as filas_deberia_ser_6 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02','00000000-0000-0000-0000-0000000a5d03','00000000-0000-0000-0000-0000000a5d04','00000000-0000-0000-0000-0000000a5d05','00000000-0000-0000-0000-0000000a5d06');
 rollback;
 
-\echo '1b. las 6 verticales se leen de verdad: ninguna organizacion sembrada cae a razon = fuente_no_migrada (un error de columna no se degrada en silencio)'
+\echo '1b. las verticales con fuente se leen de verdad: ninguna organizacion sembrada cae a razon = fuente_no_migrada (un error de columna no se degrada en silencio); RE1 (rentas, retirada en la 0103) ya no produce fila: ver 1c'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
-select count(*)::int as sin_razon_deberia_ser_8 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02','00000000-0000-0000-0000-0000000a5d03','00000000-0000-0000-0000-0000000a5d04','00000000-0000-0000-0000-0000000a5d05','00000000-0000-0000-0000-0000000a5d06','00000000-0000-0000-0000-0000000a5d07','00000000-0000-0000-0000-0000000a5d08') and razon is null;
+select count(*)::int as sin_razon_deberia_ser_7 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02','00000000-0000-0000-0000-0000000a5d03','00000000-0000-0000-0000-0000000a5d04','00000000-0000-0000-0000-0000000a5d05','00000000-0000-0000-0000-0000000a5d06','00000000-0000-0000-0000-0000000a5d08') and razon is null;
 select count(*)::int as con_razon_deberia_ser_0 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where razon is not null;
+rollback;
+
+\echo '1c. RE1 (vertical rentas, retirada en la 0103): ninguna fila, ni siquiera fuente_no_migrada; la funcion ya no lee el esquema rentas'
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
+select count(*)::int as filas_rentas_deberia_ser_0 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id = '00000000-0000-0000-0000-0000000a5d07' or vertical = 'rentas';
 rollback;
 
 \echo '2. R1: 2 pedidos (los cancelados no cuentan), ingresos 300, 1 escalacion y 1 pedido abierto'

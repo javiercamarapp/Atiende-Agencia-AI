@@ -4,6 +4,7 @@ import type { ModuloEs } from "../../tipos.ts";
 export const restaurantesCobros = {
   "restaurantes.cobros.titulo": "Cobros y conciliación",
   "restaurantes.cobros.descripcion": "Lo cobrado por método y sucursal, contra el cierre, SoftRestaurant y las plataformas.",
+  "restaurantes.cobros.alcance": "Alcance",
   "restaurantes.cobros.alcance.sucursal": "Esta sucursal",
   "restaurantes.cobros.alcance.cuenta": "Todas mis sucursales",
   "restaurantes.cobros.desde": "Desde",
@@ -37,6 +38,7 @@ export const restaurantesCobros = {
   "restaurantes.cobros.noDisponible": "Requiere la migración 117 en la base de datos.",
   "restaurantes.cobros.error": "No se pudieron cargar los cobros.",
   "restaurantes.cobros.soloGestion": "Solo el dueño o un administrador ve los cobros.",
+  "restaurantes.cobros.sinAcceso": "Solo para dueño o administrador",
   "restaurantes.cobros.plataformas.titulo": "Liquidaciones de plataformas",
   "restaurantes.cobros.plataformas.etiqueta": "Totales por plataforma",
   "restaurantes.cobros.plataformas.vacio": "Sin liquidaciones importadas",

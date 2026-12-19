@@ -111,6 +111,9 @@ describe("<IndicadoresOperacionPage />", () => {
     await settle();
     expect(nada).not.toHaveBeenCalled();
     expect(texto()).toContain("Solo el dueño o un administrador");
+    // Un aviso de permiso, no «Sin datos aún».
+    expect(texto()).toContain("Solo para dueño o administrador");
+    expect(texto()).not.toContain("Sin datos aún");
   });
 });
 
@@ -129,9 +132,34 @@ describe("<SolicitudesPage />", () => {
     expect(texto()).toContain("Ana Dueña");
     expect(texto()).toContain("Automático");
     expect(texto()).toContain("Toda la cuenta");
+    expect(texto()).toContain("Creados: 3 · Rechazados: 2");
+    expect(texto()).toContain("Día 13 dic 2026");
     elegirValor(document.body.querySelector("#solicitudes-tipo"), "cierre");
     await settle();
     expect(f.mock.calls.some(([u]) => String(u).endsWith("/solicitudes?tipo=cierre"))).toBe(true);
+  });
+
+  it("el detalle se lee como texto para personas: sin «clave=valor», sin huella del archivo ni identificadores, fechas en es-MX", async () => {
+    const detalles = [
+      "archivo=0123456789ab creados=120 actualizados=4 sin_cambios=0 rechazados=3",
+      "renglones=310;aceptados=310;rechazados=0;dias=7",
+      "formato=xlsx",
+      "2026-12-18",
+      "semana 2026-12-07 a 2026-12-13",
+      "5 productos nuevos (1 omitidos por repetidos), 2 categorías nuevas, sucursal 11111111-2222-3333-4444-555555555555",
+    ];
+    const items = detalles.map((detalle, i) => ({ ...ITEMS[0], id: `d${i}`, detalle }));
+    const f = stub({ [`GET ${API}/solicitudes`]: { status: 200, body: { disponible: true, items } } });
+    rendered = renderComponent(<SolicitudesPage {...ctx("owner")} fetchImpl={f as unknown as typeof fetch} />);
+    await settle();
+    const t = texto();
+    expect(t).toContain("Creados: 120 · Actualizados: 4 · Sin cambios: 0 · Rechazados: 3");
+    expect(t).toContain("Renglones: 310 · Aceptados: 310 · Rechazados: 0 · Días: 7");
+    expect(t).toContain("Formato: XLSX");
+    expect(t).toContain("18 dic 2026");
+    expect(t).toContain("Semana del 7 dic 2026 al 13 dic 2026");
+    expect(t).toContain("5 productos nuevos (1 omitidos por repetidos), 2 categorías nuevas");
+    expect(t).not.toMatch(/=|0123456789ab|11111111-2222/);
   });
 
   it("vacio, base sin migrar y staff", async () => {
@@ -149,6 +177,7 @@ describe("<SolicitudesPage />", () => {
     rendered = renderComponent(<SolicitudesPage {...ctx("staff")} fetchImpl={nada as unknown as typeof fetch} />);
     await settle();
     expect(nada).not.toHaveBeenCalled();
+    expect(texto()).toContain("Solo para dueño o administrador");
   });
 });
 

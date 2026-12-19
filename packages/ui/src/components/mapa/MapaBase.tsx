@@ -516,6 +516,11 @@ export function MapaBase({
           map.remove();
           mapa.current = null;
         };
+        // En un mapa angosto (tarjeta de pedido, movil) la atribucion compacta abierta tapaba la esquina y el boton «Leyenda»: arranca plegada
+        // y sigue a un toque de distancia (el boton «i» de maplibre). En mapas anchos se queda como la deja maplibre.
+        map.once("load", () => {
+          if (nodo.clientWidth < 640) nodo.querySelector(".maplibregl-ctrl-attrib")?.classList.remove("maplibregl-compact-show");
+        });
         map.on("style.load", () => montar(map, ajustes.current.tres, datos.current, ajustes.current.base));
         map.on("rotate", () => {
           if (brujula.current) brujula.current.style.transform = `rotate(${-map.getBearing()}deg)`;

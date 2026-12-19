@@ -121,16 +121,20 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
         acciones={
           <div className="flex flex-wrap items-center gap-3">
             {ROLES_LLUVIA.has(role) ? <InterruptorLluvia apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} /> : null}
-            <RadioSegmentado
-              name="en-vivo-alcance"
-              label={t("restaurantes.enVivo.alcance")}
-              value={alcance}
-              onChange={setAlcance}
-              opciones={[
-                { id: "sucursal", rotulo: t("restaurantes.enVivo.alcance.sucursal") },
-                { id: "cuenta", rotulo: t("restaurantes.enVivo.alcance.cuenta") },
-              ]}
-            />
+            {/* Envoltura propia: la hoja ds3 pone en una sola linea al padre directo del segmentado; sin ella, a 390 px el interruptor
+                «Lluvia» y el alcance compartian renglon y «Todas mis sucursales» quedaba cortado. Asi la fila se parte en dos. */}
+            <div className="max-w-full">
+              <RadioSegmentado
+                name="en-vivo-alcance"
+                label={t("restaurantes.enVivo.alcance")}
+                value={alcance}
+                onChange={setAlcance}
+                opciones={[
+                  { id: "sucursal", rotulo: t("restaurantes.enVivo.alcance.sucursal") },
+                  { id: "cuenta", rotulo: t("restaurantes.enVivo.alcance.cuenta") },
+                ]}
+              />
+            </div>
           </div>
         }
       />
