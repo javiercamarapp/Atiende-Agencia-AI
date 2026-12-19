@@ -38,6 +38,7 @@ export const restaurantesCobros = {
   "restaurantes.cobros.noDisponible": "Requiere la migración 117 en la base de datos.",
   "restaurantes.cobros.error": "No se pudieron cargar los cobros.",
   "restaurantes.cobros.soloGestion": "Solo el dueño o un administrador ve los cobros.",
+  "restaurantes.cobros.sinAcceso": "Solo para dueño o administrador",
   "restaurantes.cobros.plataformas.titulo": "Liquidaciones de plataformas",
   "restaurantes.cobros.plataformas.etiqueta": "Totales por plataforma",
   "restaurantes.cobros.plataformas.vacio": "Sin liquidaciones importadas",

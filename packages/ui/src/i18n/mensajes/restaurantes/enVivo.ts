@@ -103,6 +103,7 @@ export const restaurantesEnVivo = {
   "restaurantes.enVivo.horarios.editar": "Editar horario, mínimos y puentes",
   "restaurantes.enVivo.horarios.error": "No se pudo cargar el horario.",
   "restaurantes.enVivo.horarios.soloGestion": "Solo el dueño o un administrador puede ver y cambiar el horario.",
+  "restaurantes.enVivo.horarios.sinAcceso": "Solo para dueño o administrador",
   "restaurantes.enVivo.horarios.rango": "{desde} a {hasta}",
   "restaurantes.enVivo.lluvia.etiqueta": "Lluvia",
   "restaurantes.enVivo.lluvia.conRecargo": "Encendida, el envío a domicilio suma {monto} de recargo.",

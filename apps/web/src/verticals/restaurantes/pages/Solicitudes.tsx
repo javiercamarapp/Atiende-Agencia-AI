@@ -1,6 +1,7 @@
 // Solicitudes (`/reportes/solicitudes`, owner y admin de alcance general): bitacora de solo lectura de importaciones (clientes, SoftRestaurant, menu),
 // cierres (incluidos los automaticos) y exportaciones de toda la cuenta, con tipo, estado, quien y cuando. API: GET admin/solicitudes (migracion 116).
 import { useEffect, useMemo, useState } from "react";
+import { Lock } from "lucide-react";
 import { DataTable, EstadoVacio, FormField, PageContainer, PageHeader, Selector, StatusBadge, useT, type DataTableColumna, type StatusTone, type Traductor } from "@atiende/ui";
 import { useFormatos, type Formatos } from "@atiende/ui/i18n/formato";
 import { restaurantesReportesOps } from "@atiende/ui/i18n/restaurantes/reportesOps";
@@ -98,7 +99,7 @@ export function SolicitudesPage({ apiBaseUrl, token, propertyId, role, fetchImpl
   return (
     <PageContainer padding="none" className="gap-3">
       <PageHeader titulo={t("restaurantes.reportesOps.sol.titulo")} descripcion={t("restaurantes.reportesOps.sol.descripcion")} />
-      {!gestion ? <EstadoVacio mensaje={t("restaurantes.reportesOps.sol.soloGestion")} /> : null}
+      {!gestion ? <EstadoVacio icon={Lock} titulo={t("restaurantes.reportesOps.sinAcceso")} mensaje={t("restaurantes.reportesOps.sol.soloGestion")} /> : null}
       {gestion ? (
         <div className="max-w-xs">
           <FormField label={t("restaurantes.reportesOps.sol.tipo")}>

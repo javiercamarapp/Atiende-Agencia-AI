@@ -103,6 +103,7 @@ export const restaurantesEnVivoEn: Traduccion<typeof restaurantesEnVivo> = {
   "restaurantes.enVivo.horarios.editar": "Edit hours, minimums and special dates",
   "restaurantes.enVivo.horarios.error": "Couldn't load the hours.",
   "restaurantes.enVivo.horarios.soloGestion": "Only the owner or an admin can view and change the hours.",
+  "restaurantes.enVivo.horarios.sinAcceso": "Owners and admins only",
   "restaurantes.enVivo.horarios.rango": "{desde} to {hasta}",
   "restaurantes.enVivo.lluvia.etiqueta": "Rain",
   "restaurantes.enVivo.lluvia.conRecargo": "On, the delivery fee adds a {monto} surcharge.",

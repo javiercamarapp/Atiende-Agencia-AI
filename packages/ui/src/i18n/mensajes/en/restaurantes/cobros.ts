@@ -38,6 +38,7 @@ export const restaurantesCobrosEn: Traduccion<typeof restaurantesCobros> = {
   "restaurantes.cobros.noDisponible": "Requires migration 117 in the database.",
   "restaurantes.cobros.error": "Could not load payments.",
   "restaurantes.cobros.soloGestion": "Only the owner or an admin can see payments.",
+  "restaurantes.cobros.sinAcceso": "Owners and admins only",
   "restaurantes.cobros.plataformas.titulo": "Delivery app settlements",
   "restaurantes.cobros.plataformas.etiqueta": "Totals by platform",
   "restaurantes.cobros.plataformas.vacio": "No settlements imported",

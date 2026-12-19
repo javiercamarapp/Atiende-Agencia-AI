@@ -3,7 +3,7 @@
 // Una comparacion sin dato del otro lado se pinta «—» (nunca 0). La importacion pasa por una vista previa que muestra la organizacion y la
 // sucursal destino antes de guardar; solo viajan fecha, numero de pedido y montos.
 import { useCallback, useEffect, useState } from "react";
-import { Receipt, Upload } from "lucide-react";
+import { Lock, Receipt, Upload } from "lucide-react";
 import {
   Button,
   Card,
@@ -106,7 +106,7 @@ export function CobrosPage({ apiBaseUrl, token, propertyId, role, orgSlug, fetch
         }
       />
       {!puedeVer ? (
-        <EstadoVacio mensaje={t("restaurantes.cobros.soloGestion")} />
+        <EstadoVacio icon={Lock} titulo={t("restaurantes.cobros.sinAcceso")} mensaje={t("restaurantes.cobros.soloGestion")} />
       ) : (
         <>
           <form

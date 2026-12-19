@@ -32,6 +32,7 @@ export const restaurantesReportesOps = {
   "restaurantes.reportesOps.ind.agotados.nota": "{hoy} solo por hoy · {disponibles} disponibles",
   "restaurantes.reportesOps.ind.error": "No se pudieron cargar los indicadores",
   "restaurantes.reportesOps.ind.soloGestion": "Solo el dueño o un administrador ve los indicadores de operación.",
+  "restaurantes.reportesOps.sinAcceso": "Solo para dueño o administrador",
   "restaurantes.reportesOps.metas.editar": "Editar metas",
   "restaurantes.reportesOps.metas.titulo": "Metas de operación",
   "restaurantes.reportesOps.metas.subtitulo": "Porcentaje máximo aceptable para toda la cuenta. Deja un campo vacío para no fijar meta.",

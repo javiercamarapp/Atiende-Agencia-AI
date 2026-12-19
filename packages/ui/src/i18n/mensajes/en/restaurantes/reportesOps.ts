@@ -32,6 +32,7 @@ export const restaurantesReportesOpsEn: Traduccion<typeof restaurantesReportesOp
   "restaurantes.reportesOps.ind.agotados.nota": "{hoy} just for today · {disponibles} available",
   "restaurantes.reportesOps.ind.error": "The indicators could not be loaded",
   "restaurantes.reportesOps.ind.soloGestion": "Only the owner or an administrator sees the operations indicators.",
+  "restaurantes.reportesOps.sinAcceso": "Owners and admins only",
   "restaurantes.reportesOps.metas.editar": "Edit targets",
   "restaurantes.reportesOps.metas.titulo": "Operations targets",
   "restaurantes.reportesOps.metas.subtitulo": "Highest acceptable percentage for the whole account. Leave a field empty for no target.",
