@@ -111,6 +111,9 @@ describe("<IndicadoresOperacionPage />", () => {
     await settle();
     expect(nada).not.toHaveBeenCalled();
     expect(texto()).toContain("Solo el dueño o un administrador");
+    // Un aviso de permiso, no «Sin datos aún».
+    expect(texto()).toContain("Solo para dueño o administrador");
+    expect(texto()).not.toContain("Sin datos aún");
   });
 });
 
@@ -174,6 +177,7 @@ describe("<SolicitudesPage />", () => {
     rendered = renderComponent(<SolicitudesPage {...ctx("staff")} fetchImpl={nada as unknown as typeof fetch} />);
     await settle();
     expect(nada).not.toHaveBeenCalled();
+    expect(texto()).toContain("Solo para dueño o administrador");
   });
 });
 

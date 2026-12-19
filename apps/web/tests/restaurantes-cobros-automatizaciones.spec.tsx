@@ -101,6 +101,8 @@ describe("CobrosPage", () => {
     rendered = renderComponent(<CobrosPage {...CTX} role="staff" />);
     await esperar();
     expect(rendered.container.textContent).toContain("Solo el dueño o un administrador");
+    expect(rendered.container.textContent).toContain("Solo para dueño o administrador");
+    expect(rendered.container.textContent).not.toContain("Sin datos aún");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
