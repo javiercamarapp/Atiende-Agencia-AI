@@ -180,7 +180,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       />
 
       {k && (
-        <section aria-label={t("restaurantes.clientes.kpis.aria")} className="grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(210px,1fr))]" data-testid="cartera-kpis">
+        <section aria-label={t("restaurantes.clientes.kpis.aria")} className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(160px,1fr))]" data-testid="cartera-kpis">
           <StatCard icon={Users} label={t("restaurantes.clientes.kpis.clientes")} value={String(k.total ?? 0)} nota={t("restaurantes.clientes.kpis.carteraTotal")} variante="neutra" />
           <StatCard icon={Repeat} label={t("restaurantes.clientes.kpis.recurrentes")} value={String(k.recurrentes ?? 0)} nota={t("restaurantes.clientes.kpis.recurrentesNota")} variante="neutra" />
           <StatCard
