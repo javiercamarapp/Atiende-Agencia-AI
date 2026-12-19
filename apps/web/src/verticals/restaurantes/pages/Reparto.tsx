@@ -209,7 +209,8 @@ function SeccionConfig({ ctx, gestion, carga, reintentar }: { readonly ctx: Rest
             {t("restaurantes.reparto.config.vigilancia")}
             <Switch checked={vigilancia} disabled={!gestion} onCheckedChange={setVigilancia} />
           </label>
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          {/* items-end: una etiqueta de dos renglones no baja su campo respecto al de al lado. */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:items-end">
             {CAMPOS_NUMERICOS.map((c) => (
               <div key={c.clave} className="flex flex-col gap-1">
                 <Label htmlFor={`reparto-config-${c.clave}`}>{t(c.etiqueta)}</Label>
@@ -336,10 +337,14 @@ export function RepartoPage(ctx: RestaurantesShellContext) {
   return (
     <PageContainer padding="none" className="gap-3">
       <PageHeader titulo={t("restaurantes.reparto.pagina.titulo")} descripcion={t("restaurantes.reparto.pagina.descripcion")} />
-      <div className="grid grid-cols-1 gap-3 min-[1100px]:grid-cols-2">
-        <SeccionVigilancia carga={vigilancia} reintentar={reintentarVigilancia} />
-        <SeccionMetricas carga={metricas} reintentar={reintentarMetricas} />
-        <SeccionExternos ctx={ctx} gestion={gestion} carga={externos} reintentar={reintentarExternos} />
+      {/* Dos columnas que crecen por su cuenta (no una rejilla de filas iguales): la configuracion es alta y estiraba la vigilancia y la
+          lista de repartidores con un hueco vacio debajo. En movil el orden de lectura es el mismo. */}
+      <div className="grid grid-cols-1 items-start gap-3 min-[1100px]:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-3">
+          <SeccionVigilancia carga={vigilancia} reintentar={reintentarVigilancia} />
+          <SeccionMetricas carga={metricas} reintentar={reintentarMetricas} />
+          <SeccionExternos ctx={ctx} gestion={gestion} carga={externos} reintentar={reintentarExternos} />
+        </div>
         <SeccionConfig ctx={ctx} gestion={gestion} carga={config} reintentar={reintentarConfig} />
       </div>
     </PageContainer>
