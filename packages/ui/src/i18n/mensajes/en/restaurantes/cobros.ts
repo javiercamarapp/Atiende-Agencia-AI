@@ -4,6 +4,7 @@ import type { restaurantesCobros } from "../../restaurantes/cobros.ts";
 export const restaurantesCobrosEn: Traduccion<typeof restaurantesCobros> = {
   "restaurantes.cobros.titulo": "Payments and reconciliation",
   "restaurantes.cobros.descripcion": "What was collected by method and branch, against the close, SoftRestaurant and the delivery apps.",
+  "restaurantes.cobros.alcance": "Scope",
   "restaurantes.cobros.alcance.sucursal": "This branch",
   "restaurantes.cobros.alcance.cuenta": "All my branches",
   "restaurantes.cobros.desde": "From",

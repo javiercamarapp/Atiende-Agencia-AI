@@ -119,7 +119,7 @@ export function CobrosPage({ apiBaseUrl, token, propertyId, role, orgSlug, fetch
             <FormField label={t("restaurantes.cobros.desde")}>{(p) => <Input {...p} type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)} />}</FormField>
             <FormField label={t("restaurantes.cobros.hasta")}>{(p) => <Input {...p} type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)} />}</FormField>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="cobros-alcance">{t("restaurantes.cobros.alcance.sucursal")}</Label>
+              <Label htmlFor="cobros-alcance">{t("restaurantes.cobros.alcance")}</Label>
               <Selector id="cobros-alcance" value={alcance} onChange={(e) => setAlcance(e.target.value === "cuenta" ? "cuenta" : "sucursal")}>
                 <option value="sucursal">{t("restaurantes.cobros.alcance.sucursal")}</option>
                 <option value="cuenta">{t("restaurantes.cobros.alcance.cuenta")}</option>
