@@ -1,213 +1,176 @@
 // @vitest-environment jsdom
 //
-// «Entrega en curso» (UNI-R1): MapaEntrega + MapaLeaflet con Leaflet SIMULADO (vi.mock): sin red ni tiles. Se afirma lo que el original promete:
-// insignia «Simulado», placeholder sin pedido, marcador REAL de la sucursal + cliente y repartidor simulados con sus tooltips, encuadre, animacion solo
-// en camino, estado vacio sin coordenadas y que los textos del cliente nunca entran como HTML.
+// «Entrega en curso» con datos reales (migracion 112): MapaEntrega lee la linea de tiempo del pedido (origen = sucursal, destino del
+// pedido) y, en camino, la ultima posicion de su repartidor de En vivo. MapaBase (maplibre) se sustituye por un doble que expone los
+// puntos y recorridos que recibe: sin red ni WebGL. Se afirma: sin destino = «Sin ubicacion de entrega» y ningun mapa (nunca un punto
+// inventado); centro de colonia = punto aproximado; en camino = repartidor + recorrido repartidor -> destino; GPS viejo atenuado; sin la
+// 112 = aviso honesto; recoger = sin consultas; y la geometria pura.
 import { act } from "react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { MapaEntrega } from "../src/verticals/restaurantes/components/pedidos/MapaEntrega.tsx";
-import { CICLO_ANIMACION_MS, DESPLAZAMIENTO_CLIENTE_SIMULADO, progresoIdaYVuelta } from "../src/verticals/restaurantes/components/pedidos/MapaLeaflet.tsx";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { LineaMapa, MapaBaseProps, PuntoMapa } from "@atiende/ui/mapa";
+import { geometriaEntrega, MapaEntrega, repartidorDelPedido } from "../src/verticals/restaurantes/components/pedidos/MapaEntrega.tsx";
 import type { OrderSummary } from "../src/verticals/restaurantes/lib/orders-client.ts";
-import { esperarHasta, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import type { EnVivo, LineaDeTiempo, RepartidorVivo } from "../src/verticals/restaurantes/mapas-client.ts";
+import { esperarHasta, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
-interface Marcador {
-  readonly latlng: [number, number];
-  readonly clase: string;
-  tooltip: HTMLElement | string | null;
-  removido: boolean;
-  setLatLng: ReturnType<typeof vi.fn>;
-}
-const marcadores: Marcador[] = [];
-const fitBounds = vi.fn();
-const mapaRemove = vi.fn();
-const mapaStop = vi.fn();
-const tileLayer = vi.fn();
-
-vi.mock("leaflet", () => {
-  const L = {
-    map: () => {
-      const m = { setView: () => m, fitBounds: (...a: unknown[]) => fitBounds(...a), stop: () => mapaStop(), remove: () => mapaRemove() };
-      return m;
-    },
-    tileLayer: (url: string, opts: unknown) => {
-      tileLayer(url, opts);
-      return { addTo: () => undefined };
-    },
-    divIcon: (o: { html: string }) => ({ html: o.html }),
-    latLngBounds: (pts: unknown) => ({ pts }),
-    marker: (latlng: [number, number], o: { icon: { html: string } }) => {
-      const mk: Marcador & { addTo: () => unknown; bindTooltip: (t: HTMLElement | string) => unknown; remove: () => void } = {
-        latlng,
-        clase: o.icon.html,
-        tooltip: null,
-        removido: false,
-        setLatLng: vi.fn(),
-        addTo: () => mk,
-        bindTooltip: (t) => {
-          mk.tooltip = t;
-          return mk;
-        },
-        remove: () => {
-          mk.removido = true;
-        },
-      };
-      marcadores.push(mk);
-      return mk;
-    },
-  };
-  return { default: L };
-});
+const recibido: { puntos: readonly PuntoMapa[]; lineas: readonly LineaMapa[] }[] = [];
+vi.mock("@atiende/ui/mapa", () => ({
+  MapaBase: (p: MapaBaseProps) => {
+    recibido.push({ puntos: p.puntos ?? [], lineas: p.lineas ?? [] });
+    return (
+      <figure data-testid="mapa-base-doble" aria-label={p.etiqueta}>
+        {(p.puntos ?? []).map((pt) => (
+          <span key={pt.id} data-punto={pt.tipo} data-aprox={pt.aproximado ? "si" : "no"} data-viejo={pt.desactualizado ? "si" : "no"}>
+            {pt.titulo}
+          </span>
+        ))}
+        {(p.lineas ?? []).map((l) => (
+          <i key={l.id} data-linea={`${l.desde.lat},${l.desde.lng}>${l.hasta.lat},${l.hasta.lng}`} />
+        ))}
+      </figure>
+    );
+  },
+}));
 
 let rendered: RenderedComponent | undefined;
-let rafCallbacks: Array<(t: number) => void> = [];
-
-beforeEach(() => {
-  marcadores.length = 0;
-  fitBounds.mockClear();
-  mapaRemove.mockClear();
-  mapaStop.mockClear();
-  tileLayer.mockClear();
-  rafCallbacks = [];
-  vi.stubGlobal("requestAnimationFrame", (cb: (t: number) => void) => {
-    rafCallbacks.push(cb);
-    return rafCallbacks.length;
-  });
-  vi.stubGlobal("cancelAnimationFrame", vi.fn());
-});
-
 afterEach(() => {
   rendered?.unmount();
   rendered = undefined;
+  recibido.length = 0;
   vi.unstubAllGlobals();
 });
 
-const PEDIDO: OrderSummary = {
-  id: "ord-1",
-  propertyId: "prop-1",
-  branch: "Centro",
-  customerId: null,
-  customerName: "Marisol Pech",
-  customerPhone: "5511112222",
-  customerAddress: "Calle 60 #412, Centro",
-  total: 286,
-  status: "pending",
-  items: [],
-  source: "whatsapp",
-  notes: null,
-  paymentMethod: null,
-  createdAt: "2026-10-08T19:30:00.000Z",
-  assignedRepartidorId: null,
-  estimatedDeliveryAt: null,
-  incidentNote: null,
-};
-const SUCURSAL = { nombre: "Sucursal Centro", lat: 20.9671, lng: -89.6237 };
-const textoDe = (m: Marcador) => (typeof m.tooltip === "string" ? m.tooltip : m.tooltip?.textContent);
+const respuesta = (cuerpo: unknown, status = 200) => new Response(JSON.stringify(cuerpo), { status, headers: { "content-type": "application/json" } });
 
-async function montar(order: OrderSummary | null, sucursal: typeof SUCURSAL | null = SUCURSAL, repartidor: string | null = null) {
-  rendered = renderComponent(<MapaEntrega order={order} sucursal={sucursal} repartidorNombre={repartidor} />);
-  if (order && sucursal && sucursal.lat !== null) await esperarHasta(() => marcadores.length === 3, "el mapa pinta sucursal, cliente y repartidor");
+const PEDIDO: OrderSummary = {
+  id: "ord-1", orderNumber: 1001, propertyId: "prop-1", branch: "Centro", customerId: "cust-1", customerName: "Juan Pérez", customerPhone: "5511112222",
+  customerAddress: "Calle Falsa 123", total: 345.5, status: "en_camino", items: [], source: "web", notes: null, paymentMethod: "efectivo",
+  createdAt: "2026-10-08T19:30:00.000Z", assignedRepartidorId: "rep-1", estimatedDeliveryAt: null, incidentNote: null, canal: "domicilio",
+};
+const ORIGEN = { lat: 20.9671, lng: -89.6237 };
+const DESTINO = { lat: 20.9815, lng: -89.6071, fuente: "cliente_ubicacion" as const };
+const LINEA: LineaDeTiempo = {
+  orderId: "ord-1", numero: 1001, propertyId: "prop-2", estado: "en_camino", canal: "domicilio", createdAt: "x", listoAt: null, salioAt: "x", deliveredAt: null,
+  estimatedDeliveryAt: null, origen: ORIGEN, destino: DESTINO, repartidor: { userId: "rep-1", nombre: "Ramón Uc" }, eventos: [],
+};
+const REP: RepartidorVivo = { userId: "rep-1", nombre: "Ramón Uc", pedidosAbiertos: 1, estadoUbicacion: "reciente", ubicacion: { lat: 20.9742, lng: -89.6155, precisionM: 12, orderId: "ord-1", recordedAt: "x", antiguedadS: 30 } };
+const VIVO = (r: RepartidorVivo): EnVivo => ({ propertyId: "prop-2", generadoAt: "x", sucursal: ORIGEN, pedidos: [], repartidores: [r] });
+
+function stub(linea: unknown, vivo: unknown = VIVO(REP)) {
+  const f = vi.fn(async (url: string) => {
+    if (url.includes("/linea-de-tiempo")) return respuesta(linea);
+    if (url.includes("/mapas/en-vivo")) return respuesta(vivo);
+    throw new Error(`fetch inesperado: ${url}`);
+  });
+  vi.stubGlobal("fetch", f);
+  return f;
+}
+const montar = (order: OrderSummary | null) => {
+  rendered = renderComponent(<MapaEntrega apiBaseUrl="https://api.test" token="tok" propertyId="prop-1" order={order} repartidorNombre="Respaldo" />);
+};
+const tarjeta = () => rendered!.container.querySelector('[data-testid="mapa-entrega"]')!;
+async function asentar() {
+  await act(async () => {
+    for (let i = 0; i < 6; i++) await flushMicrotasks();
+  });
 }
 
-describe("MapaEntrega", () => {
-  it("cabecera «Entrega en curso» con la insignia «Simulado» (nunca se quita)", async () => {
-    await montar(null);
-    const t = rendered!.container.textContent!;
-    expect(t).toContain("Entrega en curso");
-    expect(t).toContain("Simulado");
+describe("MapaEntrega con datos reales", () => {
+  it("sin pedido seleccionado pide elegir uno y no consulta nada", async () => {
+    const f = stub({ disponible: true, ...LINEA });
+    montar(null);
+    await asentar();
+    expect(tarjeta().textContent).toContain("Selecciona un pedido de la lista");
+    expect(f).not.toHaveBeenCalled();
   });
 
-  it("sin pedido: placeholder con el texto del original y ningun mapa (Leaflet ni se pide)", async () => {
-    await montar(null);
-    expect(rendered!.container.textContent).toContain("Selecciona un pedido de la lista para ver su entrega en el mapa");
-    expect(rendered!.container.querySelector('[data-testid="mapa-entrega-leaflet"]')).toBeNull();
-    expect(marcadores).toHaveLength(0);
+  it("pedido para recoger: estado honesto y ninguna consulta de mapas", async () => {
+    const f = stub({ disponible: true, ...LINEA });
+    montar({ ...PEDIDO, canal: "recoger" });
+    await asentar();
+    expect(tarjeta().textContent).toContain("Es para recoger en la sucursal");
+    expect(f).not.toHaveBeenCalled();
   });
 
-  it("con pedido: marcador REAL de la sucursal y cliente/repartidor simulados a ~900 m, con sus tooltips", async () => {
-    await montar(PEDIDO, SUCURSAL, "Pedro Chan");
-    const [sucursal, cliente, repartidor] = marcadores as [Marcador, Marcador, Marcador];
-    expect(sucursal.latlng).toEqual([20.9671, -89.6237]);
-    expect(sucursal.clase).toContain("pedido-pin-sucursal");
-    expect(textoDe(sucursal)).toBe("Sucursal Centro");
-    expect(cliente.latlng[0]).toBeCloseTo(20.9671 + DESPLAZAMIENTO_CLIENTE_SIMULADO.dLat, 6);
-    expect(cliente.latlng[1]).toBeCloseTo(-89.6237 + DESPLAZAMIENTO_CLIENTE_SIMULADO.dLng, 6);
-    expect(textoDe(cliente)).toBe("Calle 60 #412, Centro");
-    expect(repartidor.latlng).toEqual([20.9671, -89.6237]);
-    expect(textoDe(repartidor)).toBe("Pedro Chan");
-    expect(fitBounds).toHaveBeenCalledTimes(1);
-    expect(fitBounds.mock.calls[0]![1]).toMatchObject({ animate: false });
-    // Tiles de OpenStreetMap, sin llave.
-    expect(tileLayer.mock.calls[0]![0]).toBe("https://tile.openstreetmap.org/{z}/{x}/{y}.png");
+  it("en camino: sucursal, cliente y repartidor reales; recorrido del repartidor al destino y la antiguedad del GPS", async () => {
+    const f = stub({ disponible: true, ...LINEA });
+    montar(PEDIDO);
+    await esperarHasta(() => rendered!.container.querySelector('[data-testid="mapa-base-doble"]') !== null, "el mapa carga bajo demanda");
+    await asentar();
+    const mapa = rendered!.container.querySelector('[data-testid="mapa-base-doble"]')!;
+    expect([...mapa.querySelectorAll("[data-punto]")].map((e) => e.getAttribute("data-punto"))).toEqual(["sucursal", "cliente", "repartidor"]);
+    expect(mapa.querySelector('[data-punto="repartidor"]')?.getAttribute("data-viejo")).toBe("no");
+    expect(mapa.querySelector("[data-linea]")?.getAttribute("data-linea")).toBe("20.9742,-89.6155>20.9815,-89.6071");
+    expect(tarjeta().querySelector('[data-testid="mapa-entrega-estado"]')?.textContent).toBe("Ramón Uc · ubicación de hace 30 s");
+    const urls = f.mock.calls.map(([u]) => String(u));
+    expect(urls).toContain("https://api.test/v1/restaurantes/prop-1/admin/mapas/pedidos/ord-1/linea-de-tiempo");
+    // La posicion se lee de la sucursal DEL PEDIDO (alcance por sucursal en el servidor), no de la sucursal de la ruta.
+    expect(urls).toContain("https://api.test/v1/restaurantes/prop-2/admin/mapas/en-vivo");
   });
 
-  it("sin direccion del cliente el tooltip dice «Dirección del cliente (simulada)»; sin repartidor, «Repartidor»", async () => {
-    await montar({ ...PEDIDO, customerAddress: null });
-    expect(textoDe(marcadores[1]!)).toBe("Dirección del cliente (simulada)");
-    expect(textoDe(marcadores[2]!)).toBe("Repartidor");
+  it("GPS viejo: el repartidor se pinta atenuado y el texto dice «ultima ubicacion»", async () => {
+    stub({ disponible: true, ...LINEA }, VIVO({ ...REP, estadoUbicacion: "desactualizada", ubicacion: { ...REP.ubicacion!, antiguedadS: 1320 } }));
+    montar(PEDIDO);
+    await esperarHasta(() => rendered!.container.querySelector('[data-punto="repartidor"]') !== null, "repartidor en el mapa");
+    expect(rendered!.container.querySelector('[data-punto="repartidor"]')?.getAttribute("data-viejo")).toBe("si");
+    expect(tarjeta().querySelector('[data-testid="mapa-entrega-estado"]')?.textContent).toBe("Ramón Uc · última ubicación hace 22 min");
   });
 
-  it("un texto con HTML del cliente se muestra como texto, nunca como marcado (tooltip por textContent)", async () => {
-    await montar({ ...PEDIDO, customerAddress: '<img src=x onerror="alert(1)">' });
-    const tip = marcadores[1]!.tooltip as HTMLElement;
-    expect(tip.querySelector("img")).toBeNull();
-    expect(tip.textContent).toBe('<img src=x onerror="alert(1)">');
+  it("repartidor sin ubicacion: no se dibuja, el recorrido sale de la sucursal y se dice «sin ubicacion reciente»", async () => {
+    stub({ disponible: true, ...LINEA }, VIVO({ ...REP, estadoUbicacion: "sin_ubicacion", ubicacion: null }));
+    montar(PEDIDO);
+    await esperarHasta(() => tarjeta().textContent?.includes("sin ubicación reciente") === true, "texto sin ubicacion");
+    expect(rendered!.container.querySelector('[data-punto="repartidor"]')).toBeNull();
+    expect(rendered!.container.querySelector("[data-linea]")?.getAttribute("data-linea")).toBe("20.9671,-89.6237>20.9815,-89.6071");
   });
 
-  it("pie sin enviar: «Aún no sale a reparto» y el repartidor NO se anima", async () => {
-    await montar(PEDIDO);
-    const t = rendered!.container.textContent!;
-    expect(t).toContain("Marisol Pech");
-    expect(t).toContain("Aún no sale a reparto — el repartidor se muestra en la sucursal");
-    expect(t).toContain("La ubicación de la sucursal es real. La posición del repartidor y del cliente son simuladas — la integración con GPS en vivo se conecta más adelante.");
-    expect(rafCallbacks).toHaveLength(0);
+  it("sin destino: «Sin ubicacion de entrega», ningun mapa y ningun punto inventado", async () => {
+    stub({ disponible: true, ...LINEA, estado: "preparando", destino: null });
+    montar({ ...PEDIDO, status: "preparando" });
+    await esperarHasta(() => tarjeta().textContent?.includes("Sin ubicación de entrega") === true, "estado sin ubicacion");
+    expect(rendered!.container.querySelector('[data-testid="mapa-base-doble"]')).toBeNull();
+    expect(recibido).toHaveLength(0);
+    expect(tarjeta().querySelector('[data-testid="mapa-entrega-estado"]')?.textContent).toBe("Aún no sale a reparto");
   });
 
-  it("en camino: pie «posición simulada en tránsito» y el repartidor va y vuelve entre sucursal y cliente", async () => {
-    await montar({ ...PEDIDO, status: "en_camino" }, SUCURSAL, "Pedro Chan");
-    expect(rendered!.container.textContent).toContain("Pedro Chan — posición simulada en tránsito");
-    expect(rafCallbacks.length).toBeGreaterThan(0);
-    const repartidor = marcadores[2]!;
-    const inicio = performance.now();
-    await act(async () => {
-      rafCallbacks[0]!(inicio + CICLO_ANIMACION_MS / 2); // a medio ciclo llego al cliente
-    });
-    const [lat, lng] = repartidor.setLatLng.mock.calls.at(-1)![0] as [number, number];
-    expect(lat).toBeCloseTo(20.9671 + DESPLAZAMIENTO_CLIENTE_SIMULADO.dLat, 4);
-    expect(lng).toBeCloseTo(-89.6237 + DESPLAZAMIENTO_CLIENTE_SIMULADO.dLng, 4);
+  it("centro de colonia: el destino va marcado aproximado y la tarjeta lo dice", async () => {
+    stub({ disponible: true, ...LINEA, estado: "pending", destino: { ...DESTINO, fuente: "zona_centroide" } });
+    montar({ ...PEDIDO, status: "pending" });
+    await esperarHasta(() => rendered!.container.querySelector('[data-punto="cliente"]') !== null, "cliente en el mapa");
+    expect(rendered!.container.querySelector('[data-punto="cliente"]')?.getAttribute("data-aprox")).toBe("si");
+    expect(tarjeta().textContent).toContain("Ubicación aproximada: centro de la colonia del cliente.");
   });
 
-  it("sin lat/lng de la sucursal: estado vacio elegante con el aviso, sin Leaflet ni marcadores", async () => {
-    await montar(PEDIDO, { nombre: "Sucursal Centro", lat: null as unknown as number, lng: null as unknown as number });
-    const vacio = rendered!.container.querySelector('[data-testid="mapa-sin-ubicacion"]')!;
-    expect(vacio.textContent).toContain("Esta sucursal aún no tiene ubicación en el mapa");
-    expect(marcadores).toHaveLength(0);
-    expect(rendered!.container.textContent).toContain("Simulado");
+  it("sin la migracion 112: aviso honesto (nunca un mapa vacio ni ceros)", async () => {
+    stub({ disponible: false, motivo: "migracion_112_pendiente" });
+    montar(PEDIDO);
+    await esperarHasta(() => tarjeta().textContent?.includes("requiere la actualización de mapas") === true, "aviso sin 112");
+    expect(rendered!.container.querySelector('[data-testid="mapa-base-doble"]')).toBeNull();
   });
 
-  it("al cambiar de pedido se rehacen los marcadores (los anteriores se quitan) sin recrear el mapa", async () => {
-    await montar(PEDIDO);
-    rendered!.rerender(<MapaEntrega order={{ ...PEDIDO, id: "ord-2", customerAddress: "Calle 45 #210" }} sucursal={SUCURSAL} repartidorNombre={null} />);
-    await esperarHasta(() => marcadores.length === 6, "se pintan los marcadores del segundo pedido");
-    expect(marcadores.slice(0, 3).every((m) => m.removido)).toBe(true);
-    expect(textoDe(marcadores[4]!)).toBe("Calle 45 #210");
-    expect(mapaRemove).not.toHaveBeenCalled();
-  });
-
-  it("al desmontar se destruye el mapa", async () => {
-    await montar(PEDIDO);
-    rendered!.unmount();
-    rendered = undefined;
-    expect(mapaStop).toHaveBeenCalled(); // corta animaciones en vuelo antes de destruir el mapa
-    expect(mapaRemove).toHaveBeenCalled();
+  it("403 del servidor (fuera de alcance): error con Reintentar, sin mapa", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => respuesta({ message: "Sin acceso a esta sucursal." }, 403)));
+    montar(PEDIDO);
+    await esperarHasta(() => tarjeta().textContent?.includes("No se pudo consultar la entrega") === true, "error");
+    expect(tarjeta().textContent).toContain("Sin acceso a esta sucursal.");
+    expect(rendered!.container.querySelector('[data-testid="mapa-base-doble"]')).toBeNull();
   });
 });
 
-describe("progresoIdaYVuelta", () => {
-  it("ida en la primera mitad del ciclo y vuelta en la segunda, sin detenerse", () => {
-    expect(progresoIdaYVuelta(0)).toBe(0);
-    expect(progresoIdaYVuelta(CICLO_ANIMACION_MS / 4)).toBeCloseTo(0.5, 5);
-    expect(progresoIdaYVuelta(CICLO_ANIMACION_MS / 2)).toBeCloseTo(1, 5);
-    expect(progresoIdaYVuelta((CICLO_ANIMACION_MS * 3) / 4)).toBeCloseTo(0.5, 5);
-    expect(progresoIdaYVuelta(CICLO_ANIMACION_MS * 2.25)).toBeCloseTo(0.5, 5);
+describe("geometriaEntrega / repartidorDelPedido (puras)", () => {
+  const textos = { sucursal: "Centro", cliente: "Juan", repartidor: "Ramón", aproximado: "aprox" };
+  it("fuera de camino no dibuja al repartidor aunque tenga ubicacion; sin origen ni repartidor no hay recorrido", () => {
+    expect(geometriaEntrega({ ...LINEA, estado: "preparando" }, REP, textos).puntos.map((p) => p.tipo)).toEqual(["sucursal", "cliente"]);
+    expect(geometriaEntrega({ ...LINEA, origen: null, estado: "preparando" }, null, textos)).toEqual({
+      puntos: [{ id: "destino", tipo: "cliente", lat: DESTINO.lat, lng: DESTINO.lng, titulo: "Juan", detalle: undefined, aproximado: false }],
+      lineas: [],
+    });
+  });
+  it("el repartidor del pedido gana; si no viene en el pedido, se busca por usuario; si no esta, null", () => {
+    const otro = { ...REP, ubicacion: null };
+    const d: EnVivo = { ...VIVO(REP), pedidos: [{ id: "ord-1", numero: 1, estado: "en_camino", canal: "domicilio", cliente: null, createdAt: "x", listoAt: null, salioAt: null, estimatedDeliveryAt: null, destino: null, repartidor: otro }] };
+    expect(repartidorDelPedido(d, "ord-1", "rep-1")).toBe(otro);
+    expect(repartidorDelPedido(VIVO(REP), "ord-1", "rep-1")).toBe(REP);
+    expect(repartidorDelPedido(VIVO(REP), "ord-1", "rep-9")).toBeNull();
   });
 });
