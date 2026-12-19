@@ -32,7 +32,7 @@ async function foto(page: Page, nombre: string, ancho: string, conMapa: boolean)
   if (conMapa) {
     await expect(page.locator(".maplibregl-canvas")).toBeVisible({ timeout: 25_000 });
     await expect(page.locator(".ds3-mapa-estado")).toHaveCount(0, { timeout: 25_000 });
-    await page.waitForTimeout(2_500); // teselas y trazo por calle
+    await page.waitForLoadState("networkidle"); // teselas y trazo por calle: espera a que la red quede quieta, no un tiempo fijo
   }
   await esperarAnimaciones(page);
   await page.screenshot({ path: join(DIR, `${nombre}-${ancho}.png`), fullPage: true });
