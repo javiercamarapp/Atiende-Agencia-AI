@@ -51,7 +51,37 @@ function resumen(alcance: string) {
   };
 }
 
+/** Lo propio de cada pedido del tablero de Pedidos (fixtures de restaurantes.ts y captura de Pedidos): estado, destino y repartidor. Sin entrada:
+ * el pedido en camino de En vivo. ord-0999 y ord-3002 no tienen coordenadas (solo direccion escrita): «Sin ubicacion de entrega». */
+const PEDIDOS_LINEA: Readonly<Record<string, { numero: number; estado: string; canal: string; destino: { lat: number; lng: number; fuente: string } | null; repartidor: { userId: string; nombre: string } | null }>> = {
+  "ord-1001": { numero: 1001, estado: "pending", canal: "domicilio", destino: { lat: 20.9612, lng: -89.6302, fuente: "zona_centroide" }, repartidor: null },
+  "ord-1002": { numero: 1002, estado: "preparando", canal: "recoger", destino: null, repartidor: null },
+  "ord-0999": { numero: 999, estado: "completado", canal: "domicilio", destino: null, repartidor: null },
+  "ord-3002": { numero: 1006, estado: "pending", canal: "domicilio", destino: null, repartidor: null },
+  "ord-3001": { numero: 1005, estado: "en_camino", canal: "domicilio", destino: { lat: 20.9815, lng: -89.6071, fuente: "cliente_ubicacion" }, repartidor: { userId: "usr-2", nombre: "Ramon Uc" } },
+};
+
 function lineaDeTiempo(orderId: string) {
+  const propio = PEDIDOS_LINEA[orderId];
+  if (propio) {
+    return {
+      disponible: true,
+      orderId,
+      numero: propio.numero,
+      propertyId: PROP.id,
+      estado: propio.estado,
+      canal: propio.canal,
+      createdAt: hace(34),
+      listoAt: null,
+      salioAt: propio.estado === "en_camino" ? hace(9) : null,
+      deliveredAt: propio.estado === "completado" ? hace(5) : null,
+      estimatedDeliveryAt: null,
+      origen: SUCURSAL,
+      destino: propio.destino,
+      repartidor: propio.repartidor,
+      eventos: [{ de: null, a: "pending", actor: "agente", actorNombre: null, motivo: null, at: hace(34) }],
+    };
+  }
   return {
     disponible: true,
     orderId,
