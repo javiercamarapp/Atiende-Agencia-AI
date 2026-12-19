@@ -108,13 +108,13 @@ rollback;
 
 -- ═══ core.get_outbox_health_for_superadmin ═══
 
-\echo '=== 8. get_outbox_health_for_superadmin: superadmin-salud ve las 6 colas reales (una fila por vertical, incluso vacias) Y el conteo real de un mensaje recien encolado en citas.messaging_outbox ==='
+\echo '=== 8. get_outbox_health_for_superadmin: superadmin-salud ve las 5 colas reales (una fila por vertical, incluso vacias; la de rentas se retiro en la 0103) Y el conteo real de un mensaje recien encolado en citas.messaging_outbox ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 select citas.enqueue_messaging_outbox('00000000-0000-0000-0000-0000000000e9', 'email', 'test.event', 'dedupe-salud-verify-1', '{}'::jsonb);
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e3', true);
-select count(*) as deberia_ser_6 from core.get_outbox_health_for_superadmin('00000000-0000-0000-0000-0000000000e3');
+select count(*) as deberia_ser_5 from core.get_outbox_health_for_superadmin('00000000-0000-0000-0000-0000000000e3');
 select pending_count as deberia_ser_al_menos_1 from core.get_outbox_health_for_superadmin('00000000-0000-0000-0000-0000000000e3') where queue_name = 'citas';
 rollback;
 
