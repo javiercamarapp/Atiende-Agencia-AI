@@ -4,5 +4,5 @@
 -- tablas de bitacora se puedan ejercitar como `service_role` / `anon` sin que un
 -- "permission denied for schema" incidental enmascare el resultado que se
 -- verifica (el trigger de bloqueo append-only, el search_path fijado).
-grant usage on schema core, citas, hoteles, restaurantes, licitaciones, rentas
+grant usage on schema core, citas, hoteles, restaurantes, licitaciones
   to authenticated, anon, service_role;

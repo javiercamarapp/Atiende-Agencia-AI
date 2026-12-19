@@ -105,11 +105,11 @@ rollback;
 
 -- ═══ core.get_outbox_health_for_system ═══
 
-\echo '=== 4. get_outbox_health_for_system: sesion de sistema ve las 6 colas reales (count = 6) ==='
+\echo '=== 4. get_outbox_health_for_system: sesion de sistema ve las 5 colas reales (count = 5; la de rentas se retiro en la 0103) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select count(*) as deberia_ser_6 from core.get_outbox_health_for_system(now() - interval '1 day', now() + interval '1 day');
+select count(*) as deberia_ser_5 from core.get_outbox_health_for_system(now() - interval '1 day', now() + interval '1 day');
 rollback;
 
 \echo '=== 5. get_outbox_health_for_system: una sesion REAL es RECHAZADA -- 42501 ==='
@@ -233,20 +233,13 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f3
 select * from core.get_facturacion_agregado_for_system('2026-06-15T00:00:00Z', '2026-06-16T00:00:00Z') as should_fail;
 rollback;
 
--- ═══ core.count_break_glass_abiertos_for_system -- cruza a rentas.break_glass_session ═══
+-- ═══ core.count_break_glass_abiertos_for_system -- el break-glass solo existio en rentas (retirada; 0103) ═══
 
-\echo '=== 21. count_break_glass_abiertos_for_system: 1 acceso abierto DENTRO de la ventana ==='
+\echo '=== 21. count_break_glass_abiertos_for_system: sesion de sistema corre y da 0 (no hay break-glass en ninguna vertical desde la 0103) ==='
 begin;
 set local role authenticated;
--- La policy real de INSERT de rentas.break_glass_session exige `actor_user_id =
--- auth.uid()` + `rentas.is_platform_superadmin(auth.uid())` -- el insert real de
--- este fixture se hace con la sesión del PROPIO superadmin (nunca de sistema,
--- que violaría esa policy), antes de cambiar a sesión de sistema para leer.
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f3', true);
-insert into rentas.break_glass_session (actor_user_id, actor_email, organization_id, reason, opened_at, expires_at) values
-  ('00000000-0000-0000-0000-0000000000f3', 'superadmin-resumen@example.com', '00000000-0000-0000-0000-0000000000f9', 'verificacion automatizada del resumen diario', '2026-06-15T13:00:00Z', '2026-06-15T15:00:00Z');
 select set_config('request.jwt.claim.sub', '', true);
-select core.count_break_glass_abiertos_for_system('2026-06-15T00:00:00Z', '2026-06-16T00:00:00Z') as deberia_ser_1;
+select core.count_break_glass_abiertos_for_system('2026-06-15T00:00:00Z', '2026-06-16T00:00:00Z') as deberia_ser_0;
 rollback;
 
 \echo '=== 22. count_break_glass_abiertos_for_system: una sesion REAL es RECHAZADA -- 42501 ==='

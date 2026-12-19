@@ -50,15 +50,7 @@ join pg_namespace n on n.oid = ct.relnamespace
 where n.nspname = 'licitaciones' and ct.relname = 'messaging_outbox' and ci.relname = 'messaging_outbox_email_reintento_idx' and x.indisvalid and x.indisready;
 rollback;
 
--- I5) rentas.messaging_outbox_email_reintento_idx existe y es válido sobre rentas.messaging_outbox.
-begin;
-select count(*) as deberia_ser_1
-from pg_index x
-join pg_class ci on ci.oid = x.indexrelid
-join pg_class ct on ct.oid = x.indrelid
-join pg_namespace n on n.oid = ct.relnamespace
-where n.nspname = 'rentas' and ct.relname = 'messaging_outbox' and ci.relname = 'messaging_outbox_email_reintento_idx' and x.indisvalid and x.indisready;
-rollback;
+-- I5) retirado con el esquema rentas (migracion 0104).
 
 -- I6) restaurantes.messaging_outbox_email_reintento_idx existe y es válido sobre restaurantes.messaging_outbox.
 begin;
@@ -70,15 +62,7 @@ join pg_namespace n on n.oid = ct.relnamespace
 where n.nspname = 'restaurantes' and ct.relname = 'messaging_outbox' and ci.relname = 'messaging_outbox_email_reintento_idx' and x.indisvalid and x.indisready;
 rollback;
 
--- I7) rentas.mensaje_conversacion_creado_idx existe y es válido sobre rentas.mensaje.
-begin;
-select count(*) as deberia_ser_1
-from pg_index x
-join pg_class ci on ci.oid = x.indexrelid
-join pg_class ct on ct.oid = x.indrelid
-join pg_namespace n on n.oid = ct.relnamespace
-where n.nspname = 'rentas' and ct.relname = 'mensaje' and ci.relname = 'mensaje_conversacion_creado_idx' and x.indisvalid and x.indisready;
-rollback;
+-- I7) retirado con el esquema rentas (migracion 0104).
 
 -- I8) core.authz_audit_log_org_denegado_idx existe y es válido sobre core.authz_audit_log.
 begin;
@@ -138,17 +122,7 @@ end $f$;
 select pg_temp.usa_indice($q$select id from licitaciones.messaging_outbox e where e.channel = 'email' and e.status in ('pending', 'failed') and e.attempts < 5 and e.next_attempt_at <= now()$q$, 'messaging_outbox_email_reintento_idx') as deberia_ser_1;
 rollback;
 
--- P13) el claim de correo de rentas (status in ('pending','failed'), channel='email', next_attempt_at <= now()) puede usar el índice parcial.
-begin;
-set local enable_seqscan = off;
-create function pg_temp.usa_indice(p_sql text, p_indice text) returns int language plpgsql as $f$
-declare r record; v text := '';
-begin
-  for r in execute 'explain ' || p_sql loop v := v || r."QUERY PLAN" || chr(10); end loop;
-  return case when position(p_indice in v) > 0 then 1 else 0 end;
-end $f$;
-select pg_temp.usa_indice($q$select id from rentas.messaging_outbox e where e.channel = 'email' and e.status in ('pending', 'failed') and e.attempts < 5 and e.next_attempt_at <= now()$q$, 'messaging_outbox_email_reintento_idx') as deberia_ser_1;
-rollback;
+-- P13) retirado con el esquema rentas (migracion 0104).
 
 -- P14) el claim de correo de restaurantes (status in ('pending','failed'), channel='email', next_attempt_at <= now()) puede usar el índice parcial.
 begin;
@@ -162,17 +136,7 @@ end $f$;
 select pg_temp.usa_indice($q$select id from restaurantes.messaging_outbox e where e.channel = 'email' and e.status in ('pending', 'failed') and e.attempts < 5 and e.next_attempt_at <= now()$q$, 'messaging_outbox_email_reintento_idx') as deberia_ser_1;
 rollback;
 
--- P15) el historial de una conversación de rentas (where conversacion_id = $1 order by creado_en) usa el índice compuesto.
-begin;
-set local enable_seqscan = off;
-create function pg_temp.usa_indice(p_sql text, p_indice text) returns int language plpgsql as $f$
-declare r record; v text := '';
-begin
-  for r in execute 'explain ' || p_sql loop v := v || r."QUERY PLAN" || chr(10); end loop;
-  return case when position(p_indice in v) > 0 then 1 else 0 end;
-end $f$;
-select pg_temp.usa_indice($q$select id from rentas.mensaje where conversacion_id = '00000000-0000-0000-0000-000000000001' order by creado_en asc$q$, 'mensaje_conversacion_creado_idx') as deberia_ser_1;
-rollback;
+-- P15) retirado con el esquema rentas (migracion 0104).
 
 -- P16) los accesos denegados de una organización (ficha de superadmin, 0052) usan el índice parcial.
 begin;
