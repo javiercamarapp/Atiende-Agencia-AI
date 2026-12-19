@@ -14,11 +14,10 @@ import { elegirValor, prepararJsdomParaRadix, valorDe } from "./test-utils/selec
 
 beforeAll(prepararJsdomParaRadix);
 
-vi.mock("leaflet", () => {
-  const capa = { addTo: () => capa, bindTooltip: () => capa, remove: () => undefined, setLatLng: () => undefined };
-  const mapa = { setView: () => mapa, fitBounds: () => undefined, stop: () => undefined, remove: () => undefined };
-  return { default: { map: () => mapa, tileLayer: () => capa, divIcon: () => ({}), marker: () => capa, latLngBounds: () => ({}) } };
-});
+// MapaBase (maplibre) no corre en jsdom: un doble que solo cuenta los puntos que recibe (el componente del mapa tiene su propia prueba).
+vi.mock("@atiende/ui/mapa", () => ({
+  MapaBase: (p: { readonly puntos?: readonly { readonly tipo: string }[] }) => <figure data-testid="mapa-base-doble" data-puntos={(p.puntos ?? []).map((x) => x.tipo).join(",")} />,
+}));
 
 let rendered: RenderedComponent | undefined;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -78,6 +77,8 @@ interface Handlers {
   sucursales?: readonly (typeof SUCURSAL)[];
   /** Pedido que devuelve GET .../admin/orders/:id (detalle). */
   porId?: OrderSummary;
+  /** Cuerpo de GET .../mapas/pedidos/:id/linea-de-tiempo; por omision, base sin la migracion 112. */
+  linea?: Record<string, unknown>;
 }
 
 function stubFetch(handlers: Handlers) {
@@ -87,6 +88,7 @@ function stubFetch(handlers: Handlers) {
     if (method === "GET" && url.includes("/admin/sucursales")) return jsonResponse({ branches: handlers.sucursales ?? [SUCURSAL] });
     if (method === "GET" && url.includes("/admin/repartidor-sugerido")) return jsonResponse({ sugerencias: handlers.sugerencias ?? {} }, handlers.sugerenciasOk ?? true);
     if (method === "GET" && url.includes("/admin/scheduled-orders")) return jsonResponse({ disponible: true, orders: handlers.programados ?? [], promovidos: [], serverNow: AHORA.toISOString() });
+    if (method === "GET" && url.includes("/admin/mapas/pedidos/")) return jsonResponse(handlers.linea ?? { disponible: false, motivo: "migracion_112_pendiente" });
     if (method === "GET" && /\/admin\/orders\/[^/?]+$/.test(url)) return handlers.porId ? jsonResponse({ order: handlers.porId }) : jsonResponse({ message: "Pedido no encontrado." }, false, 404);
     if (method === "GET" && url.includes("/admin/orders")) {
       const statusParam = new URL(url).searchParams.get("status") ?? "";
@@ -511,16 +513,31 @@ describe("PedidosPage: programadas", () => {
 });
 
 describe("PedidosPage: mapa y detalle", () => {
-  it("el mapa «Entrega en curso» esta apagado por omision: sin tarjeta, sin «Simulado», sin Leaflet y sin pedir sucursales", async () => {
+  it("«Entrega en curso» encendido con datos reales: el primer pedido, su linea de tiempo y el mapa con sucursal y cliente; sin «Simulado»", async () => {
+    stubFetch({
+      byStatus: { pending: [PEDIDO_PENDING] },
+      linea: { disponible: true, orderId: "ord-1", numero: 1001, propertyId: "prop-1", estado: "pending", canal: "domicilio", createdAt: "x", listoAt: null, salioAt: null, deliveredAt: null, estimatedDeliveryAt: null, origen: { lat: 20.9671, lng: -89.6237 }, destino: { lat: 20.98, lng: -89.61, fuente: "cliente_ubicacion" }, repartidor: null, eventos: [] },
+    });
+    rendered = renderPage();
+    await esperarCarga();
+    const tarjeta = rendered.container.querySelector('[data-testid="mapa-entrega"]')!;
+    expect(tarjeta.textContent).toContain("Entrega en curso");
+    expect(tarjeta.textContent).toContain("Juan Pérez");
+    expect(rendered.container.textContent).not.toContain("Simulado");
+    expect(llamadas("GET", "/admin/mapas/pedidos/ord-1/linea-de-tiempo")).toHaveLength(1);
+    // Pedido sin salir: no se consulta la posicion de ningun repartidor.
+    expect(llamadas("GET", "/admin/mapas/en-vivo")).toHaveLength(0);
+    for (let i = 0; i < 20 && !rendered.container.querySelector('[data-testid="mapa-base-doble"]'); i++) await esperarCarga();
+    expect(rendered.container.querySelector('[data-testid="mapa-base-doble"]')?.getAttribute("data-puntos")).toBe("sucursal,cliente");
+  });
+
+  it("base sin la migracion 112: la tarjeta lo dice y la lista sigue intacta", async () => {
     stubFetch({ byStatus: { pending: [PEDIDO_PENDING] } });
     rendered = renderPage();
     await esperarCarga();
     expect(rendered.container.querySelector('[data-testid="pedido-ord-1"]')).not.toBeNull();
-    expect(rendered.container.querySelector('[data-testid="mapa-entrega"]')).toBeNull();
-    expect(rendered.container.querySelector('[data-testid="mapa-entrega-leaflet"]')).toBeNull();
-    expect(rendered.container.textContent).not.toContain("Entrega en curso");
-    expect(rendered.container.textContent).not.toContain("Simulado");
-    expect(llamadas("GET", "/admin/sucursales")).toHaveLength(0);
+    expect(rendered.container.querySelector('[data-testid="mapa-entrega"]')?.textContent).toContain("requiere la actualización de mapas de la base");
+    expect(rendered.container.querySelector('[data-testid="mapa-base-doble"]')).toBeNull();
   });
 
   it("clic en una fila abre el detalle a pagina completa (GET .../orders/:id) y «Volver» regresa a la lista", async () => {
@@ -534,7 +551,9 @@ describe("PedidosPage: mapa y detalle", () => {
     expect(detalle.textContent).toContain("Venta 1001");
     expect(detalle.textContent).toContain("Tacos al pastor");
     expect(detalle.textContent).toContain("$345.50");
-    expect(rendered.container.querySelector('[data-testid="mapa-entrega"]')).toBeNull();
+    // A domicilio: el detalle trae su propia tarjeta de entrega (una sola: la columna del tablero no se monta con el detalle abierto).
+    expect(rendered.container.querySelectorAll('[data-testid="mapa-entrega"]')).toHaveLength(1);
+    expect(detalle.querySelector('[data-testid="mapa-entrega"]')).not.toBeNull();
     expect(llamadas("GET", "/admin/orders/ord-1")).toHaveLength(1);
     click(boton("Volver")!);
     await esperarCarga();

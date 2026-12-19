@@ -97,6 +97,11 @@ Resumen en vivo para consultarse a menudo (una RPC con índices; sin caché). `a
 
 Pedido de otra organización o inexistente: **404**. Pedido de una sucursal fuera del alcance: **403**.
 
+Lo usan la hoja «Recorrido» de En vivo y la tarjeta «Entrega en curso» de Pedidos (columna del tablero y detalle del pedido a domicilio,
+`components/pedidos/MapaEntrega.tsx`): origen y destino salen de aquí; con el pedido `en_camino`, la posición del repartidor sale de
+`en-vivo` **de la sucursal del pedido** (`propertyId` de esta respuesta), sondeado cada 15 s. Sin destino, la tarjeta dice «Sin ubicación de
+entrega» y no dibuja mapa.
+
 ### GET `/v1/restaurantes/:propertyId/admin/mapas/calor?desde&hasta&precision=2|3&alcance=sucursal|cuenta`
 
 Entregas (`entregado`/`completado` con destino) por celda redondeada. Por omisión: últimos 30 días, `precision=3` (~110 m; `2` ≈ 1.1 km),

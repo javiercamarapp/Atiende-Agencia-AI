@@ -15,8 +15,6 @@ import type { Clave, TicketCocina } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
 import { fetchAvisos, sonidoPedidoNuevoPermitido } from "../lib/avisos-client.ts";
-import { fetchAdminBranches } from "../lib/branches-client.ts";
-import type { BranchDetail } from "../lib/branches-client.ts";
 import { fetchAutopilotoConfig, fetchSolicitudes, fetchTiempoPrometido, registrarTicketImpreso } from "../lib/autopiloto-client.ts";
 import type { AutopilotoConfigRespuesta, MotivoCancelacion, SolicitudesRespuesta, TiempoPrometido } from "../lib/autopiloto-client.ts";
 import { assignRepartidor, etiquetaFolio, fetchOrders, fetchRepartidorSugerido, fetchScheduledOrders, updateOrderStatus } from "../lib/orders-client.ts";
@@ -32,7 +30,6 @@ import { FilaPedido } from "../components/pedidos/FilaPedido.tsx";
 import { HerramientasPedidos } from "../components/pedidos/HerramientasPedidos.tsx";
 import { IncidenciaDialogo } from "../components/pedidos/IncidenciaDialogo.tsx";
 import { MapaEntrega } from "../components/pedidos/MapaEntrega.tsx";
-import { MAPA_ENTREGA_HABILITADO } from "../components/pedidos/mapa-entrega-config.ts";
 import { PedidoDetalle } from "../components/pedidos/PedidoDetalle.tsx";
 import { fetchEstadosComandaPorPedido } from "../lib/pos-comandas-client.ts";
 import type { EstadoComandaWire } from "../lib/pos-comandas-client.ts";
@@ -94,8 +91,6 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
   const [orders, setOrders] = useState<readonly OrderSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [changingId, setChangingId] = useState<string | null>(null);
-  // Sucursales con lat/lng reales para el mapa (un fallo solo deja el mapa en su estado vacio: nunca tumba la lista).
-  const [branches, setBranches] = useState<readonly BranchDetail[]>([]);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   // Detalle a pagina completa (como el original: estado local, «Volver» regresa a la lista).
   const [detalleId, setDetalleId] = useState<string | null>(null);
@@ -487,18 +482,6 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
     void loadRepartidores();
   }, [apiBaseUrl, token, propertyId]);
 
-  // Ubicacion REAL de las sucursales (lat/lng) para el mapa «Entrega en curso». Sin respuesta, el mapa muestra su estado vacio.
-  useEffect(() => {
-    if (!MAPA_ENTREGA_HABILITADO) return;
-    let cancelado = false;
-    fetchAdminBranches(fetch, apiBaseUrl, token, propertyId)
-      .then((b) => !cancelado && setBranches(Array.isArray(b) ? b : []))
-      .catch(() => !cancelado && setBranches([]));
-    return () => {
-      cancelado = true;
-    };
-  }, [apiBaseUrl, token, propertyId]);
-
   // Pide las sugerencias de los pedidos visibles que las admiten (a domicilio, preparando, sin repartidor) cada vez que cambia la lista.
   useEffect(() => {
     const ids = (orders ?? []).filter((o) => o.status === "preparando" && o.canal !== "recoger" && !o.assignedRepartidorId).map((o) => o.id);
@@ -609,12 +592,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
   // ---- Derivados de la vista ----
   const listaVisible: readonly OrderSummary[] = vista === "programadas" ? (programados ?? []).filter((o) => sigueProgramado(o, ahoraMs)) : (orders ?? []);
   const conteo = status === "por_aprobar" ? (aprobaciones?.solicitudes.length ?? 0) : listaVisible.length;
-  // La fila seleccionada solo alimenta el mapa (apagado por omision): sin mapa no hay seleccion.
-  const seleccionado = MAPA_ENTREGA_HABILITADO ? (listaVisible.find((o) => o.id === selectedOrderId) ?? listaVisible[0] ?? null) : null;
-  const sucursalDe = (o: OrderSummary | null) => {
-    const b = o ? branches.find((x) => x.propertyId === o.propertyId) : undefined;
-    return b ? { nombre: b.name, lat: b.lat, lng: b.lng } : null;
-  };
+  // La fila seleccionada (la ultima abierta o despachada; si no, la primera) alimenta el mapa «Entrega en curso».
+  const seleccionado = listaVisible.find((o) => o.id === selectedOrderId) ?? listaVisible[0] ?? null;
   const repartidorDe = (o: OrderSummary | null): string | null => {
     const r = o?.assignedRepartidorId ? repartidores?.find((x) => x.id === o.assignedRepartidorId) : undefined;
     return r ? r.fullName || r.email : null;
@@ -770,7 +749,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
               onCancelar={(o) => void handleChangeStatus(o, "cancelado")}
             />
           ) : (
-            <div className={cn("grid grid-cols-1 items-start gap-3", MAPA_ENTREGA_HABILITADO && "xl:grid-cols-[minmax(0,1fr)_380px]")}>
+            <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
               <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
                 {listaVisible.length === 0 ? (
                   <div role="status" className="py-12 text-center">
@@ -817,7 +796,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
                   </div>
                 )}
               </div>
-              {MAPA_ENTREGA_HABILITADO && <MapaEntrega order={seleccionado} sucursal={sucursalDe(seleccionado)} repartidorNombre={repartidorDe(seleccionado)} />}
+              <MapaEntrega apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={seleccionado} repartidorNombre={repartidorDe(seleccionado)} />
             </div>
           )}
         </>
