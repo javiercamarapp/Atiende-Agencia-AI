@@ -86,6 +86,16 @@ describe("CobrosPage", () => {
     expect(rendered.container.textContent).toContain("falla");
   });
 
+  it("un 503 de la lectura es una caida pasajera: error con Reintentar, no «falta la migracion 117»", async () => {
+    stubCobros(() => respuesta({ error: "upstream" }, 503));
+    rendered = renderComponent(<CobrosPage {...CTX} />);
+    await esperar();
+    const texto = rendered.container.textContent ?? "";
+    expect(texto).toContain("No se pudieron cargar los cobros.");
+    expect(texto).not.toContain("Cobros no disponible aún");
+    expect([...rendered.container.querySelectorAll("button")].some((b) => b.textContent?.includes("Reintentar"))).toBe(true);
+  });
+
   it("el staff no ve cobros ni llama al servidor", async () => {
     stubCobros(() => respuesta(RESUMEN));
     rendered = renderComponent(<CobrosPage {...CTX} role="staff" />);
@@ -172,6 +182,13 @@ describe("AutomatizacionesPage", () => {
     rendered = renderComponent(<AutomatizacionesPage {...CTX} />);
     await esperar();
     expect(rendered.container.textContent).toContain("Automatizaciones no disponible aún");
+    rendered.unmount();
+    fetchMock = vi.fn(async () => respuesta({ error: "upstream" }, 503));
+    vi.stubGlobal("fetch", fetchMock);
+    rendered = renderComponent(<AutomatizacionesPage {...CTX} />);
+    await esperar();
+    expect(rendered.container.textContent).toContain("No se pudieron cargar las propuestas.");
+    expect(rendered.container.textContent).not.toContain("Automatizaciones no disponible aún");
   });
 
   it("textoResultado: el aviso aprobado dice que no se envio; el agotado su fecha", () => {
