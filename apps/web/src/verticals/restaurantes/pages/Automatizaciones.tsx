@@ -4,7 +4,7 @@
 // Datos: GET/POST .../admin/propuestas (owner/admin/staff; la base filtra: el staff ve solo agotados y avisos de su sucursal).
 import { useCallback, useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
-import { Button, Callout, Card, CardContent, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, Tabs, TabsList, TabsTrigger, notify, useConfirm, useT } from "@atiende/ui";
+import { Button, Callout, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, Tabs, TabsList, TabsTrigger, notify, useConfirm, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesAutomatizaciones } from "@atiende/ui/i18n/restaurantes/automatizaciones";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
@@ -138,79 +138,77 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
       ) : datos.estado === "error" ? (
         <EstadoError mensaje={datos.mensaje} onReintentar={recargar} />
       ) : (
-        <Card>
-          <CardContent className="p-0">
-            <DataTable<Propuesta>
-              etiqueta={t("restaurantes.automatizaciones.tabla")}
-              filas={[...datos.datos]}
-              obtenerId={(p) => p.id}
-              atributosFila={(p) => ({ "data-propuesta": p.id, "data-tipo": p.tipo, "data-estado": p.estado })}
-              vacio={
-                vista === "pendientes"
-                  ? { titulo: t("restaurantes.automatizaciones.vacioPendientes"), mensaje: t("restaurantes.automatizaciones.vacioPendientesMensaje") }
-                  : { titulo: t("restaurantes.automatizaciones.vacioHistorial"), mensaje: "" }
-              }
-              paginacion={false}
-              columnas={[
-                {
-                  id: "propuesta",
-                  encabezado: t("restaurantes.automatizaciones.col.propuesta"),
-                  principal: true,
-                  celda: (p) => (
-                    <div className="flex flex-col gap-0.5">
-                      <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(`restaurantes.automatizaciones.tipo.${p.tipo}`)}</span>
-                      <span className="text-sm font-semibold text-foreground">{p.titulo}</span>
-                      {p.tipo === "aviso_retraso" && typeof p.payload.borrador === "string" ? (
-                        <span className="text-xs text-muted-foreground">
-                          {t("restaurantes.automatizaciones.borrador")}: «{p.payload.borrador}»
-                        </span>
-                      ) : null}
-                    </div>
-                  ),
-                },
-                {
-                  id: "detalle",
-                  encabezado: t("restaurantes.automatizaciones.col.detalle"),
-                  celda: (p) => (
-                    <div className="flex flex-col gap-0.5 text-xs">
-                      {textoEvidencia(p, t) ? <span>{textoEvidencia(p, t)}</span> : null}
-                      {textoResultado(p, t) ? <span className="font-medium text-foreground">{textoResultado(p, t)}</span> : null}
-                      {p.motivo ? <span className="text-muted-foreground">{p.motivo}</span> : null}
-                      <span className="text-muted-foreground">
-                        {p.decididaAt
-                          ? t("restaurantes.automatizaciones.decidida", { fecha: fechaHoraEsMx(p.decididaAt, "America/Merida") })
-                          : t("restaurantes.automatizaciones.vence", { fecha: fechaHoraEsMx(p.venceAt, "America/Merida") })}
-                      </span>
-                    </div>
-                  ),
-                },
-                {
-                  id: "estado",
-                  encabezado: t("restaurantes.automatizaciones.col.estado"),
-                  celda: (p) => <StatusBadge tone={TONO[p.estado]}>{t(`restaurantes.automatizaciones.estado.${p.estado}`)}</StatusBadge>,
-                },
-                {
-                  id: "acciones",
-                  encabezado: "",
-                  alinear: "right",
-                  celda: (p) =>
-                    p.estado !== "pendiente" ? null : p.nivel === "C" ? (
-                      <span className="text-xs text-muted-foreground">{t("restaurantes.automatizaciones.nivel.C")}</span>
-                    ) : (
-                      <div className="flex justify-end gap-1.5">
-                        <Button type="button" size="sm" variant="outline" disabled={decidiendo !== null} onClick={() => void decidir(p, "rechazar")} aria-label={t("restaurantes.automatizaciones.rechazarAria", { titulo: p.titulo })}>
-                          {t("restaurantes.automatizaciones.rechazar")}
-                        </Button>
-                        <Button type="button" size="sm" loading={decidiendo === p.id} disabled={decidiendo !== null} onClick={() => void decidir(p, "aprobar")} aria-label={t("restaurantes.automatizaciones.aprobarAria", { titulo: p.titulo })}>
-                          {t("restaurantes.automatizaciones.aprobar")}
-                        </Button>
-                      </div>
-                    ),
-                },
-              ]}
-            />
-          </CardContent>
-        </Card>
+        // La tabla ya es su propia tarjeta (y en movil, una tarjeta por propuesta): envuelta en otra Card quedaban tarjetas dentro de
+        // tarjeta, sin margen arriba, y el vacio con doble borde.
+        <DataTable<Propuesta>
+          etiqueta={t("restaurantes.automatizaciones.tabla")}
+          filas={[...datos.datos]}
+          obtenerId={(p) => p.id}
+          atributosFila={(p) => ({ "data-propuesta": p.id, "data-tipo": p.tipo, "data-estado": p.estado })}
+          vacio={
+            vista === "pendientes"
+              ? { titulo: t("restaurantes.automatizaciones.vacioPendientes"), mensaje: t("restaurantes.automatizaciones.vacioPendientesMensaje") }
+              : { titulo: t("restaurantes.automatizaciones.vacioHistorial"), mensaje: "" }
+          }
+          paginacion={false}
+          columnas={[
+            {
+              id: "propuesta",
+              encabezado: t("restaurantes.automatizaciones.col.propuesta"),
+              principal: true,
+              celda: (p) => (
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(`restaurantes.automatizaciones.tipo.${p.tipo}`)}</span>
+                  <span className="text-sm font-semibold text-foreground">{p.titulo}</span>
+                  {p.tipo === "aviso_retraso" && typeof p.payload.borrador === "string" ? (
+                    <span className="text-xs text-muted-foreground">
+                      {t("restaurantes.automatizaciones.borrador")}: «{p.payload.borrador}»
+                    </span>
+                  ) : null}
+                </div>
+              ),
+            },
+            {
+              id: "detalle",
+              encabezado: t("restaurantes.automatizaciones.col.detalle"),
+              celda: (p) => (
+                <div className="flex flex-col gap-0.5 text-xs">
+                  {textoEvidencia(p, t) ? <span>{textoEvidencia(p, t)}</span> : null}
+                  {textoResultado(p, t) ? <span className="font-medium text-foreground">{textoResultado(p, t)}</span> : null}
+                  {p.motivo ? <span className="text-muted-foreground">{p.motivo}</span> : null}
+                  <span className="text-muted-foreground">
+                    {p.decididaAt
+                      ? t("restaurantes.automatizaciones.decidida", { fecha: fechaHoraEsMx(p.decididaAt, "America/Merida") })
+                      : t("restaurantes.automatizaciones.vence", { fecha: fechaHoraEsMx(p.venceAt, "America/Merida") })}
+                  </span>
+                </div>
+              ),
+            },
+            {
+              id: "estado",
+              encabezado: t("restaurantes.automatizaciones.col.estado"),
+              celda: (p) => <StatusBadge tone={TONO[p.estado]}>{t(`restaurantes.automatizaciones.estado.${p.estado}`)}</StatusBadge>,
+            },
+            {
+              id: "acciones",
+              encabezado: "",
+              alinear: "right",
+              celda: (p) =>
+                p.estado !== "pendiente" ? null : p.nivel === "C" ? (
+                  <span className="text-xs text-muted-foreground">{t("restaurantes.automatizaciones.nivel.C")}</span>
+                ) : (
+                  <div className="flex justify-end gap-1.5">
+                    <Button type="button" size="sm" variant="outline" disabled={decidiendo !== null} onClick={() => void decidir(p, "rechazar")} aria-label={t("restaurantes.automatizaciones.rechazarAria", { titulo: p.titulo })}>
+                      {t("restaurantes.automatizaciones.rechazar")}
+                    </Button>
+                    <Button type="button" size="sm" loading={decidiendo === p.id} disabled={decidiendo !== null} onClick={() => void decidir(p, "aprobar")} aria-label={t("restaurantes.automatizaciones.aprobarAria", { titulo: p.titulo })}>
+                      {t("restaurantes.automatizaciones.aprobar")}
+                    </Button>
+                  </div>
+                ),
+            },
+          ]}
+        />
       )}
       {dialogo}
     </PageContainer>
