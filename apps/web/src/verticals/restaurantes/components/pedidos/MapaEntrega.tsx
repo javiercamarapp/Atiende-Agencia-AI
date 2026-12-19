@@ -1,83 +1,196 @@
-// Tarjeta «ENTREGA EN CURSO» (columna derecha de Pedidos): replica el MapaEntrega del repo suelto. El mapa Leaflet se carga bajo demanda
-// (MapaLeaflet.tsx, chunk aparte). Sucursal REAL; cliente y repartidor SIMULADOS (insignia «Simulado» que nunca se quita).
-import { lazy, Suspense } from "react";
-import { MapPinOff, Bike, Package, Radar, User } from "lucide-react";
-import { RegionCargando, StatusBadge, useT } from "@atiende/ui";
+// Tarjeta «Entrega en curso» de Pedidos (columna derecha del tablero y detalle del pedido) con datos REALES de la migracion 112
+// (docs/MAPAS-Y-RASTREO.md): origen = sucursal del pedido y destino = `orders.destino_*` de `GET .../mapas/pedidos/:id/linea-de-tiempo`;
+// con el pedido en camino, la ultima posicion de su repartidor de `GET .../mapas/en-vivo` (sondeo cada 15 s). Mapa = MapaBase (maplibre +
+// OpenFreeMap, carga perezosa). Sin destino: estado «sin ubicacion», nunca un punto inventado. Centro de colonia = anillo «aproximado».
+// Sin la 112: aviso honesto. Las lecturas son de MANAGER_ROLES con alcance por sucursal en la base (403 se muestra como error).
+import { lazy, Suspense, useMemo } from "react";
+import { Bike, MapPinOff, Package, Radar, User } from "lucide-react";
+import { EstadoError, EstadoVacio, RegionCargando, cn, useT } from "@atiende/ui";
+import type { Traductor } from "@atiende/ui";
+import type { EntradaLeyenda, LineaMapa, PuntoMapa } from "@atiende/ui/mapa";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
 import type { OrderSummary } from "../../lib/orders-client.ts";
-import "./mapa-entrega.css";
+import { etiquetaEstado, textoAntiguedad } from "../../lib/en-vivo-presentacion.ts";
+import { fetchEnVivo, fetchLineaDeTiempo, type EnVivo, type LineaDeTiempo, type RepartidorVivo } from "../../mapas-client.ts";
+import { useLecturaViva, type EstadoLectura } from "../envivo/useLecturaViva.ts";
 
-const MapaLeaflet = lazy(() => import("./MapaLeaflet.tsx"));
+const MapaBase = lazy(() => import("@atiende/ui/mapa").then((m) => ({ default: m.MapaBase })));
 
-export interface SucursalMapa {
-  readonly nombre: string;
-  readonly lat: number | null;
-  readonly lng: number | null;
+/** La linea de tiempo cambia poco (el estado ya llega por el sondeo de Pedidos y reinicia la lectura): un repaso por minuto. */
+const SONDEO_LINEA_MS = 60_000;
+/** Misma cadencia que En vivo para la posicion del repartidor. */
+const SONDEO_POSICION_MS = 15_000;
+/** Estados en los que el pedido aun no sale del restaurante. */
+const ANTES_DE_SALIR = new Set(["pending", "por_aprobar", "preparando", "listo_para_recoger"]);
+
+export interface TextosEntrega {
+  readonly sucursal: string;
+  readonly cliente: string;
+  readonly repartidor: string;
+  readonly aproximado: string;
 }
 
-const ALTO_MAPA = "h-[360px]";
+/**
+ * Puntos y recorrido del mapa (puro: con test). Solo coordenadas que vienen del servidor: sucursal (origen), cliente (destino; el centro
+ * de colonia va marcado aproximado) y, en camino, el repartidor con su ultima ubicacion (atenuada si ya no es reciente). El recorrido
+ * va del repartidor (si hay ubicacion) o de la sucursal al destino; sin destino no hay recorrido.
+ */
+export function geometriaEntrega(
+  linea: Pick<LineaDeTiempo, "estado" | "origen" | "destino">,
+  repartidor: RepartidorVivo | null,
+  textos: TextosEntrega,
+): { readonly puntos: PuntoMapa[]; readonly lineas: LineaMapa[] } {
+  const puntos: PuntoMapa[] = [];
+  const lineas: LineaMapa[] = [];
+  const { origen, destino } = linea;
+  if (origen) puntos.push({ id: "sucursal", tipo: "sucursal", lat: origen.lat, lng: origen.lng, titulo: textos.sucursal });
+  if (destino) {
+    const aproximado = destino.fuente === "zona_centroide";
+    puntos.push({ id: "destino", tipo: "cliente", lat: destino.lat, lng: destino.lng, titulo: textos.cliente, detalle: aproximado ? textos.aproximado : undefined, aproximado });
+  }
+  const u = linea.estado === "en_camino" && repartidor && repartidor.estadoUbicacion !== "sin_ubicacion" ? repartidor.ubicacion : null;
+  if (u) {
+    puntos.push({ id: "repartidor", tipo: "repartidor", lat: u.lat, lng: u.lng, titulo: textos.repartidor, desactualizado: repartidor?.estadoUbicacion !== "reciente" });
+  }
+  const desde = u ?? origen;
+  if (destino && desde) lineas.push({ id: "entrega", desde: { lat: desde.lat, lng: desde.lng }, hasta: { lat: destino.lat, lng: destino.lng } });
+  return { puntos, lineas };
+}
 
-export function MapaEntrega({ order, sucursal, repartidorNombre }: { readonly order: OrderSummary | null; readonly sucursal: SucursalMapa | null; readonly repartidorNombre: string | null }) {
+/** El repartidor del pedido en la operacion en vivo: primero el que trae el propio pedido, si no, por su usuario (puro: con test). */
+export function repartidorDelPedido(d: EnVivo, orderId: string, userId: string): RepartidorVivo | null {
+  const delPedido = d.pedidos.find((p) => p.id === orderId)?.repartidor ?? null;
+  if (delPedido && delPedido.userId === userId) return delPedido;
+  return d.repartidores.find((r) => r.userId === userId) ?? null;
+}
+
+interface PropsBase {
+  readonly apiBaseUrl: string;
+  readonly token: string;
+  /** Sucursal de la ruta (desde la que se consulta, como el resto del panel). */
+  readonly propertyId: string;
+}
+
+export interface MapaEntregaProps extends PropsBase {
+  readonly order: OrderSummary | null;
+  /** Nombre del repartidor asignado segun la lista de staff (respaldo si el servidor no lo trae). */
+  readonly repartidorNombre: string | null;
+  /** «columna»: tarjeta fija a la derecha del tablero; «detalle»: dentro del detalle del pedido. */
+  readonly variante?: "columna" | "detalle";
+}
+
+export function MapaEntrega({ order, repartidorNombre, variante = "columna", ...base }: MapaEntregaProps) {
   const t = useT(restaurantesComun, restaurantesPedidos);
-  const enCamino = order?.status === "en_camino";
-  const conUbicacion = sucursal !== null && sucursal.lat !== null && sucursal.lng !== null;
-  const nombreRepartidor = repartidorNombre || t("restaurantes.repartidor");
   return (
-    <div className="space-y-3 rounded-2xl border border-border bg-card p-4 xl:sticky xl:top-4" data-testid="mapa-entrega">
-      <div className="flex items-center justify-between">
-        <p className="flex items-center gap-1.5 font-mono text-eyebrow uppercase tracking-[0.08em] text-muted-foreground">
-          <Radar className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> {t("restaurantes.pedidos.mapa.titulo")}
-        </p>
-        <StatusBadge tone="warning" dot={false} className="px-2 py-0.5 text-2xs font-semibold uppercase tracking-wide">
-          {t("restaurantes.pedidos.mapa.simulado")}
-        </StatusBadge>
-      </div>
-
+    <section
+      className={cn("space-y-3 rounded-2xl border border-border bg-card p-4", variante === "columna" && "xl:sticky xl:top-4")}
+      aria-label={t("restaurantes.pedidos.mapa.titulo")}
+      data-testid="mapa-entrega"
+    >
+      <p className="flex items-center gap-1.5 font-mono text-eyebrow uppercase tracking-[0.08em] text-muted-foreground">
+        <Radar className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> {t("restaurantes.pedidos.mapa.titulo")}
+      </p>
       {!order ? (
-        <div className={`${ALTO_MAPA} flex items-center justify-center rounded-xl border border-dashed border-border`}>
-          <p className="px-6 text-center text-pill text-muted-foreground">{t("restaurantes.pedidos.mapa.seleccionar")}</p>
-        </div>
-      ) : !conUbicacion ? (
-        <div role="status" data-testid="mapa-sin-ubicacion" className={`${ALTO_MAPA} flex flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border px-6 text-center`}>
-          <MapPinOff className="h-10 w-10 text-muted-foreground/30" strokeWidth={1.5} aria-hidden="true" />
-          <p className="text-ui text-foreground">{t("restaurantes.pedidos.mapa.sinUbicacion")}</p>
-          <p className="text-pill text-muted-foreground">{t("restaurantes.pedidos.mapa.agregarUbicacion")}</p>
-        </div>
+        <EstadoVacio variante="centrado" compacto icon={Radar} titulo={t("restaurantes.pedidos.mapa.titulo")} mensaje={t("restaurantes.pedidos.mapa.seleccionar")} />
+      ) : order.canal === "recoger" ? (
+        <EstadoVacio variante="centrado" compacto icon={Package} titulo={order.customerName} mensaje={t("restaurantes.pedidos.mapa.recoger")} />
       ) : (
-        <Suspense fallback={<RegionCargando ocupado etiqueta={t("restaurantes.pedidos.mapa.cargando")} pulso className={`${ALTO_MAPA} rounded-xl border border-border bg-canvas`} claseDs3={`${ALTO_MAPA} rounded-xl border border-border`} />}>
-          <MapaLeaflet
-            sucursal={{ nombre: sucursal.nombre, lat: sucursal.lat as number, lng: sucursal.lng as number }}
-            direccionCliente={order.customerAddress}
-            repartidorNombre={nombreRepartidor}
-            enCamino={enCamino}
-            pedidoId={order.id}
-          />
-        </Suspense>
+        <EntregaDePedido key={order.id} order={order} repartidorNombre={repartidorNombre} {...base} />
       )}
-
-      {order && (
-        <div className="space-y-1.5 pt-1">
-          <div className="flex items-center gap-1.5 text-xs text-foreground">
-            <User className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
-            {order.customerName}
-          </div>
-          {enCamino ? (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Bike className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              {t("restaurantes.pedidos.mapa.enTransito", { repartidor: repartidorNombre || t("restaurantes.repartidorAsignado") })}
-            </div>
-          ) : (
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <Package className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
-              {t("restaurantes.pedidos.mapa.aunNoSale")}
-            </div>
-          )}
-          <p className="pt-1 text-eyebrow leading-snug text-muted-foreground">
-            {t("restaurantes.pedidos.mapa.aviso")}
-          </p>
-        </div>
-      )}
-    </div>
+    </section>
   );
+}
+
+function EntregaDePedido({ order, repartidorNombre, apiBaseUrl, token, propertyId }: PropsBase & { readonly order: OrderSummary; readonly repartidorNombre: string | null }) {
+  const t = useT(restaurantesComun, restaurantesPedidos);
+  // El estado del pedido entra en la clave: al despacharlo (o entregarlo) la lectura se rehace al momento.
+  const linea = useLecturaViva((senal) => fetchLineaDeTiempo(fetch, apiBaseUrl, token, propertyId, order.id, senal), `${order.id}:${order.status}`, SONDEO_LINEA_MS);
+  const e = linea.estado;
+  if (e.fase === "cargando") {
+    return <RegionCargando ocupado pulso etiqueta={t("restaurantes.pedidos.mapa.cargando")} className="min-h-40 rounded-xl border border-border bg-canvas" claseDs3="min-h-40 rounded-xl border border-border" />;
+  }
+  if (e.fase === "no_disponible") return <EstadoVacio variante="centrado" compacto icon={MapPinOff} titulo={t("restaurantes.pedidos.mapa.titulo")} mensaje={t("restaurantes.pedidos.mapa.noDisponible")} />;
+  if (e.fase === "error") return <EstadoError compacto titulo={t("restaurantes.pedidos.mapa.error")} mensaje={e.mensaje} onReintentar={linea.refrescar} />;
+  const datos = e.datos;
+  const nombre = datos.repartidor?.nombre || repartidorNombre || t("restaurantes.repartidorAsignado");
+  if (datos.estado === "en_camino" && datos.repartidor) {
+    return <ConPosicion order={order} linea={datos} repartidorUserId={datos.repartidor.userId} nombreRepartidor={nombre} apiBaseUrl={apiBaseUrl} token={token} />;
+  }
+  return <Vista order={order} linea={datos} posicion={null} nombreRepartidor={nombre} />;
+}
+
+/** Pedido en camino con repartidor: sondea En vivo de la sucursal DEL PEDIDO (la ruta exige membresia ahi; fuera de alcance = 403). */
+function ConPosicion({ order, linea, repartidorUserId, nombreRepartidor, apiBaseUrl, token }: { readonly order: OrderSummary; readonly linea: LineaDeTiempo; readonly repartidorUserId: string; readonly nombreRepartidor: string; readonly apiBaseUrl: string; readonly token: string }) {
+  const vivo = useLecturaViva((senal) => fetchEnVivo(fetch, apiBaseUrl, token, linea.propertyId, senal), `${linea.propertyId}:${order.id}:${repartidorUserId}`, SONDEO_POSICION_MS);
+  return <Vista order={order} linea={linea} posicion={vivo.estado} repartidorUserId={repartidorUserId} nombreRepartidor={nombreRepartidor} />;
+}
+
+function Vista({
+  order,
+  linea,
+  posicion,
+  repartidorUserId,
+  nombreRepartidor,
+}: {
+  readonly order: OrderSummary;
+  readonly linea: LineaDeTiempo;
+  /** null = el pedido no va en camino (no se consulta la posicion). */
+  readonly posicion: EstadoLectura<EnVivo> | null;
+  readonly repartidorUserId?: string;
+  readonly nombreRepartidor: string;
+}) {
+  const t = useT(restaurantesComun, restaurantesPedidos);
+  const repartidor = posicion?.fase === "ok" && repartidorUserId ? repartidorDelPedido(posicion.datos, order.id, repartidorUserId) : null;
+  const textos: TextosEntrega = useMemo(
+    () => ({ sucursal: order.branch || t("restaurantes.pedidos.mapa.ley.sucursal"), cliente: order.customerName, repartidor: nombreRepartidor, aproximado: t("restaurantes.pedidos.mapa.aproximado") }),
+    [order.branch, order.customerName, nombreRepartidor, t],
+  );
+  const { puntos, lineas } = useMemo(() => geometriaEntrega(linea, repartidor, textos), [linea, repartidor, textos]);
+  const leyenda: EntradaLeyenda[] = useMemo(
+    () => [
+      { id: "sucursal", texto: t("restaurantes.pedidos.mapa.ley.sucursal"), token: "--marino" },
+      { id: "cliente", texto: t("restaurantes.pedidos.mapa.ley.cliente"), token: "--chart-3" },
+      { id: "repartidor", texto: t("restaurantes.pedidos.mapa.ley.repartidor"), token: "--primary-ink" },
+      { id: "aprox", texto: t("restaurantes.pedidos.mapa.ley.aproximado"), token: "--warning-ink", forma: "anillo" },
+    ],
+    [t],
+  );
+  const centro = linea.origen ?? linea.destino;
+
+  return (
+    <>
+      {linea.destino ? (
+        <Suspense fallback={<RegionCargando ocupado pulso etiqueta={t("restaurantes.pedidos.mapa.cargando")} className="min-h-40 rounded-xl border border-border bg-canvas" claseDs3="min-h-40 rounded-xl border border-border" />}>
+          <MapaBase etiqueta={t("restaurantes.pedidos.mapa.aria")} alto="m" puntos={puntos} lineas={lineas} leyenda={leyenda} centro={centro ? { lat: centro.lat, lng: centro.lng } : null} />
+        </Suspense>
+      ) : (
+        <EstadoVacio variante="centrado" compacto icon={MapPinOff} titulo={t("restaurantes.pedidos.mapa.sinDestino.titulo")} mensaje={t("restaurantes.pedidos.mapa.sinDestino.mensaje")} />
+      )}
+      <div className="space-y-1.5 pt-1" data-testid="mapa-entrega-datos">
+        <p className="flex items-center gap-1.5 text-xs text-foreground">
+          <User className="h-3.5 w-3.5 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
+          {order.customerName}
+        </p>
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="mapa-entrega-estado">
+          {linea.estado === "en_camino" ? <Bike className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> : <Package className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
+          {linea.estado === "en_camino" ? textoRepartidor(t, nombreRepartidor, posicion, repartidor) : ANTES_DE_SALIR.has(linea.estado) ? t("restaurantes.pedidos.mapa.aunNoSale") : etiquetaEstado(linea.estado)}
+        </p>
+        {linea.destino?.fuente === "zona_centroide" ? <p className="text-eyebrow leading-snug text-muted-foreground">{t("restaurantes.pedidos.mapa.aproximado")}</p> : null}
+        {linea.destino && !linea.origen ? (
+          <p className="text-eyebrow leading-snug text-muted-foreground">
+            {t("restaurantes.pedidos.mapa.sinUbicacion")}. {t("restaurantes.pedidos.mapa.agregarUbicacion")}
+          </p>
+        ) : null}
+      </div>
+    </>
+  );
+}
+
+function textoRepartidor(t: Traductor, nombre: string, posicion: EstadoLectura<EnVivo> | null, r: RepartidorVivo | null): string {
+  if (posicion === null || posicion.fase === "cargando") return t("restaurantes.pedidos.mapa.rep.consultando", { repartidor: nombre });
+  if (posicion.fase === "error") return t("restaurantes.pedidos.mapa.rep.error", { repartidor: nombre });
+  if (posicion.fase === "no_disponible" || !r || !r.ubicacion || r.estadoUbicacion === "sin_ubicacion") return t("restaurantes.pedidos.mapa.rep.sinUbicacion", { repartidor: nombre });
+  const tiempo = textoAntiguedad(r.ubicacion.antiguedadS);
+  return t(r.estadoUbicacion === "reciente" ? "restaurantes.pedidos.mapa.rep.reciente" : "restaurantes.pedidos.mapa.rep.desactualizada", { repartidor: nombre, tiempo });
 }
