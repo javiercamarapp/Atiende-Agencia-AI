@@ -25,6 +25,7 @@ import {
   notify,
   useT,
 } from "@atiende/ui";
+import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesCobros } from "@atiende/ui/i18n/restaurantes/cobros";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { CAMPOS_MAPEO, NOMBRE_PLATAFORMA, PLATAFORMAS_COBRO, fetchCobros, fetchLotes, importarLiquidacion, vistaPreviaLiquidacion } from "../lib/cobros-client.ts";
@@ -155,8 +156,15 @@ export function CobrosPage({ apiBaseUrl, token, propertyId, role, orgSlug, fetch
   );
 }
 
+/** Un dia `YYYY-MM-DD` del servidor en el formato del idioma (al mediodia: sin corrimiento de zona). */
+function useDia(): (iso: string, estilo?: "diaMes" | "media") => string {
+  const f = useFormatos();
+  return (iso, estilo = "media") => f.fecha(`${iso}T12:00:00`, estilo);
+}
+
 function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVista; readonly lotes: readonly LoteLiquidacion[]; readonly nombreSucursal: (id: string) => string }) {
   const t = useT(restaurantesCobros);
+  const dia = useDia();
   const { totales, canales } = vista;
   return (
     <div className="flex flex-col gap-3" data-testid="cobros">
@@ -191,7 +199,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
             vacio={{ titulo: t("restaurantes.cobros.vacio"), mensaje: t("restaurantes.cobros.vacioMensaje") }}
             paginacion={false}
             columnas={[
-              { id: "dia", encabezado: t("restaurantes.cobros.col.dia"), principal: true, className: "tabular-nums", celda: (d) => d.dia },
+              { id: "dia", encabezado: t("restaurantes.cobros.col.dia"), principal: true, className: "tabular-nums", celda: (d) => dia(d.dia, "diaMes"), valorOrden: (d) => d.dia },
               { id: "sucursal", encabezado: t("restaurantes.cobros.col.sucursal"), celda: (d) => nombreSucursal(d.propertyId) },
               { id: "efectivo", encabezado: t("restaurantes.cobros.col.efectivo"), alinear: "right", className: "tabular-nums", celda: (d) => formatoMxn(d.porMetodo.efectivo) },
               { id: "tarjeta", encabezado: t("restaurantes.cobros.col.tarjeta"), alinear: "right", className: "tabular-nums", celda: (d) => formatoMxn(d.porMetodo.tarjeta) },
@@ -245,7 +253,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
               { id: "archivo", encabezado: t("restaurantes.cobros.col.archivo"), principal: true, celda: (l) => l.archivoNombre },
               { id: "plataforma", encabezado: t("restaurantes.cobros.col.plataforma"), celda: (l) => NOMBRE_PLATAFORMA[l.plataforma] },
               { id: "sucursal", encabezado: t("restaurantes.cobros.col.sucursal"), celda: (l) => nombreSucursal(l.propertyId) },
-              { id: "periodo", encabezado: t("restaurantes.cobros.col.periodo"), className: "tabular-nums", celda: (l) => t("restaurantes.cobros.periodo", { desde: l.periodoDesde, hasta: l.periodoHasta }) },
+              { id: "periodo", encabezado: t("restaurantes.cobros.col.periodo"), className: "tabular-nums", celda: (l) => t("restaurantes.cobros.periodo", { desde: dia(l.periodoDesde), hasta: dia(l.periodoHasta) }) },
               { id: "neto", encabezado: t("restaurantes.cobros.col.neto"), alinear: "right", className: "tabular-nums", celda: (l) => formatoMxn(l.netoCentavos) },
               { id: "importado", encabezado: t("restaurantes.cobros.col.importado"), alinear: "right", celda: (l) => fechaHoraEsMx(l.importadoAt, "America/Merida") },
             ]}
@@ -268,6 +276,7 @@ interface ImportarDialogoProps {
 
 function ImportarDialogo({ abierto, onCerrar, onTerminado, sucursales, sucursalInicial, orgSlug, enviar }: ImportarDialogoProps) {
   const t = useT(restaurantesCobros);
+  const dia = useDia();
   const [plataforma, setPlataforma] = useState<Plataforma>("rappi");
   const [sucursal, setSucursal] = useState(sucursales.some((s) => s.propertyId === sucursalInicial) ? sucursalInicial : (sucursales[0]?.propertyId ?? ""));
   const [archivo, setArchivo] = useState<{ nombre: string; contenido: string } | null>(null);
@@ -408,7 +417,7 @@ function ImportarDialogo({ abierto, onCerrar, onTerminado, sucursales, sucursalI
               {t("restaurantes.cobros.importar.destino", { organizacion: vista.organizacion.nombre, sucursal: vista.sucursal.nombre })}
             </p>
             <p className="m-0 text-sm">
-              {t("restaurantes.cobros.importar.resumen", { aceptados: vista.aceptados, rechazados: vista.rechazados, desde: vista.periodoDesde ?? "—", hasta: vista.periodoHasta ?? "—" })}
+              {t("restaurantes.cobros.importar.resumen", { aceptados: vista.aceptados, rechazados: vista.rechazados, desde: vista.periodoDesde ? dia(vista.periodoDesde) : "—", hasta: vista.periodoHasta ? dia(vista.periodoHasta) : "—" })}
             </p>
             <p className="m-0 text-sm tabular-nums text-muted-foreground">
               {t("restaurantes.cobros.importar.totales", { bruto: formatoMxn(vista.totales.bruto), comision: formatoMxn(vista.totales.comision), neto: formatoMxn(vista.totales.neto) })}
