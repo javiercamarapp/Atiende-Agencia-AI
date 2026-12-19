@@ -5,7 +5,7 @@
 #
 #   1) Gate estándar: base con TODAS las migraciones + assertions.sql vía run-gate.mjs
 #      (índices válidos y aplicables a las consultas reales).
-#   2) Orden de producción: base con todas las migraciones MENOS la 0100; corre el script
+#   2) Orden de producción: base con las migraciones ANTERIORES a la 0100; corre el script
 #      concurrente con psql -f (autocommit, fuera de transacción); después la migración
 #      0100 debe aplicar como no-op y dejar los índices válidos.
 #   3) El script concurrente NO puede ir dentro de una transacción (psql -1 debe fallar).
@@ -39,8 +39,10 @@ PGHOST="$WORKDIR" PGPORT="$PGPORT" PGUSER=postgres PGPASSWORD=x node "$REPO_ROOT
 echo "==> 2) orden de producción: script concurrente primero, migración después"
 "${PSQL[@]}" -d postgres -c "create database orden;"
 "${PSQL[@]}" -d orden -f "$HERE/bootstrap.sql" >/dev/null
+# Solo las migraciones ANTERIORES a la 0100 (orden real de producción): las posteriores no hacen falta aquí y la 0104
+# borra el esquema rentas, que el script concurrente todavía indexa.
 for f in "$REPO_ROOT"/supabase/migrations/*.sql; do
-  [ "$(basename "$f")" = "$MIG" ] && continue
+  [[ "$(basename "$f")" < "$MIG" ]] || continue
   "${PSQL[@]}" -d orden -f "$f" >/dev/null
 done
 "${PSQL[@]}" -d orden -f "$CONC"
@@ -57,7 +59,7 @@ fi
 grep -q "cannot run inside a transaction block" "$WORKDIR/e3" && echo "    OK: $(grep -m1 -o 'CREATE INDEX CONCURRENTLY cannot run inside a transaction block' "$WORKDIR/e3")"
 
 echo "==> 4) índice INVALID (build concurrente interrumpido) -> la migración aborta"
-"${PSQL[@]}" -d orden -c "update pg_index set indisvalid = false where indexrelid = 'rentas.mensaje_conversacion_creado_idx'::regclass;"
+"${PSQL[@]}" -d orden -c "update pg_index set indisvalid = false where indexrelid = 'restaurantes.messaging_outbox_email_reintento_idx'::regclass;"
 if "${PSQL[@]}" -d orden -f "$REPO_ROOT/supabase/migrations/$MIG" >/dev/null 2>"$WORKDIR/e4"; then
   echo "FALLA 4: la migración aceptó un índice INVALID" >&2; exit 1
 fi

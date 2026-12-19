@@ -51,16 +51,6 @@ insert into core.property (id, organization_id, vertical, name) values
 on conflict do nothing;
 
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-0000000000f0', 'rentas', 'Rentas de Prueba SA', 'rentas-verify-fecha-negocio')
-on conflict do nothing;
-insert into core.property (id, organization_id, vertical, name) values
-  ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f0', 'rentas', 'Depa Centro')
-on conflict do nothing;
-insert into rentas.unidad (id, organization_id, property_id, name) values
-  ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000f0', '00000000-0000-0000-0000-0000000000f1', 'Depa 101')
-on conflict do nothing;
-
-insert into core.organization (id, vertical, name, slug) values
   ('00000000-0000-0000-0000-0000000000c0', 'licitaciones', 'Consultoria de Prueba SA', 'lic-verify-fecha-negocio')
 on conflict do nothing;
 
@@ -87,57 +77,7 @@ select count(*) as reclamadas_con_current_date_deberia_ser_1
  where property_id = '00000000-0000-0000-0000-0000000000e1' and status = 'confirmada' and check_in_date <= current_date::date;
 rollback;
 
-\echo '=== 3. rentas.tarifa_base -- loadPricingContext: tarifa nueva vigente_desde = current_date de la sesion, parametro = dia de negocio (current_date - 1) -> usa la tarifa VIEJA, nunca la nueva ==='
-begin;
-set local role service_role;
-set local timezone to 'Etc/GMT-12';
-insert into rentas.tarifa_base (id, organization_id, property_id, unidad_id, precio_noche_centavos, moneda, vigente_desde) values
-  ('00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-0000000000f0', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2', 100000, 'MXN', current_date - 30),
-  ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-0000000000f0', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2', 200000, 'MXN', current_date);
-select precio_noche_centavos as precio_con_dia_de_negocio_deberia_ser_100000
-  from rentas.tarifa_base
- where unidad_id = '00000000-0000-0000-0000-0000000000f2' and vigente_desde <= (current_date - 1)::date
- order by vigente_desde desc limit 1;
-rollback;
-
-\echo '=== 4. ... CONTROL: mismas 2 tarifas, parametro = current_date (mismo dia que la nueva) -> SI usa la nueva ==='
-begin;
-set local role service_role;
-set local timezone to 'Etc/GMT-12';
-insert into rentas.tarifa_base (id, organization_id, property_id, unidad_id, precio_noche_centavos, moneda, vigente_desde) values
-  ('00000000-0000-0000-0000-0000000000f5', '00000000-0000-0000-0000-0000000000f0', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2', 100000, 'MXN', current_date - 30),
-  ('00000000-0000-0000-0000-0000000000f6', '00000000-0000-0000-0000-0000000000f0', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2', 200000, 'MXN', current_date);
-select precio_noche_centavos as precio_con_current_date_deberia_ser_200000
-  from rentas.tarifa_base
- where unidad_id = '00000000-0000-0000-0000-0000000000f2' and vigente_desde <= current_date::date
- order by vigente_desde desc limit 1;
-rollback;
-
-\echo '=== 5. rentas.ocupacion -- procesarCheckoutsPendientes: checkout (upper(rango)) = current_date de la sesion, parametro = dia de negocio (current_date - 1) -> NUNCA lo procesa todavia ==='
-begin;
-set local role service_role;
-set local timezone to 'Etc/GMT-12';
-insert into rentas.ocupacion (id, organization_id, property_id, unidad_id, rango, capa, razon, estado, bloqueante) values
-  ('00000000-0000-0000-0000-0000000000f7', '00000000-0000-0000-0000-0000000000f0', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2', daterange(current_date - 3, current_date, '[)'), 'reserva', 'RESERVA_CANAL', 'confirmado', true);
-select count(*) as checkouts_pendientes_con_dia_de_negocio_deberia_ser_0
-  from rentas.ocupacion o
- where o.capa = 'reserva' and o.estado = 'confirmado' and o.bloqueante
-   and upper(o.rango) <= (current_date - 1)::date
-   and not exists (select 1 from rentas.tarea_operativa t where t.ocupacion_unidad_id = o.id and t.tipo = 'limpieza');
-rollback;
-
-\echo '=== 6. ... CONTROL: mismo checkout, parametro = current_date (mismo dia) -> SI lo procesa ==='
-begin;
-set local role service_role;
-set local timezone to 'Etc/GMT-12';
-insert into rentas.ocupacion (id, organization_id, property_id, unidad_id, rango, capa, razon, estado, bloqueante) values
-  ('00000000-0000-0000-0000-0000000000f8', '00000000-0000-0000-0000-0000000000f0', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000f2', daterange(current_date - 3, current_date, '[)'), 'reserva', 'RESERVA_CANAL', 'confirmado', true);
-select count(*) as checkouts_pendientes_con_current_date_deberia_ser_1
-  from rentas.ocupacion o
- where o.capa = 'reserva' and o.estado = 'confirmado' and o.bloqueante
-   and upper(o.rango) <= current_date::date
-   and not exists (select 1 from rentas.tarea_operativa t where t.ocupacion_unidad_id = o.id and t.tipo = 'limpieza');
-rollback;
+-- Escenarios 3-6 (rentas.tarifa_base / rentas.ocupacion): retirados con el esquema rentas (migracion 0104).
 
 \echo '=== 7. licitaciones.approved_rate -- createApprovedRate: el INSERT ya NO hace coalesce(valid_from, current_date) -- un valid_from NULL debe FALLAR fuerte (columna not null), nunca caer en silencio al dia de la sesion ==='
 begin;

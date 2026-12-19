@@ -3,4 +3,4 @@
 -- cambian los schemas cubiertos: rentas + despachos + licitaciones, las 3
 -- verticales de esta Parte 2, más `core` para los helpers de membership que las 3
 -- usan).
-grant usage on schema rentas, despachos, licitaciones, core to authenticated, anon;
+grant usage on schema despachos, licitaciones, core to authenticated, anon;

@@ -89,11 +89,9 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000002
 select hoteles.enqueue_messaging_outbox('00000000-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000000b', 'email', 'test.event', 'dedupe-hotel-2', '{}'::jsonb) as should_fail;
 rollback;
 
-\echo '=== 8. rentas.enqueue_messaging_outbox (property-scoped, mismo criterio que hoteles) ==='
+\echo '=== 8. (retiro de rentas, 0104) ya no existe la cola de rentas: el esquema no esta (se conserva el numero para la lista de ERROR del final) ==='
 begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000001', true);
-select rentas.enqueue_messaging_outbox('00000000-0000-0000-0000-0000000000c1', '00000000-0000-0000-0000-00000000000c', 'email', 'test.event', 'dedupe-rentas-1', '{}'::jsonb) as enqueued_id;
+select count(*) as esquema_rentas_deberia_ser_0 from pg_namespace where nspname = 'rentas';
 rollback;
 
 \echo '=== 9. restaurantes.enqueue_messaging_outbox: staff CON membership SI puede ==='

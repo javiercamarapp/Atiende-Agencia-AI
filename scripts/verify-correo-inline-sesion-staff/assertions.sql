@@ -163,46 +163,7 @@ select count(*) as citas_despues_fila_persiste_deberia_ser_1 from citas.provider
 rollback;
 
 -- =============================================================================
--- RENTAS — rentas.guest_minimo (grant insert + policy "staff inserta huéspedes
--- mínimos de su property", ver packages/domain-rentas/migrations/
--- 001_rentas_schema.sql)
+-- RENTAS: retirada (migracion 0104); sus 4 escenarios se quitaron.
 -- =============================================================================
 
-\echo '=== rentas ANTES (sin SAVEPOINT): fila de negocio + claim_email_outbox_batch (42501) + commit -- reproduce el bug ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c1', true);
-insert into rentas.guest_minimo (id, organization_id, property_id, nombre, contacto)
-values ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000b3', 'Huésped ANTES (rentas)', '5500000001');
-\set ON_ERROR_STOP off
-select * from rentas.claim_email_outbox_batch(5);
-\set ON_ERROR_STOP on
-commit;
-rollback;
-
-\echo '=== rentas ANTES: la fila de negocio se PERDIÓ (prueba el bug -- deberia_ser_0) ==='
-begin;
-select count(*) as rentas_antes_fila_perdida_deberia_ser_0 from rentas.guest_minimo where id = '00000000-0000-0000-0000-0000000000f1';
-rollback;
-
-\echo '=== rentas DESPUES (con SAVEPOINT/ROLLBACK TO SAVEPOINT/RELEASE): fila de negocio persiste tras commit ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000c1', true);
-insert into rentas.guest_minimo (id, organization_id, property_id, nombre, contacto)
-values ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-0000000000b3', 'Huésped DESPUES (rentas)', '5500000002');
-savepoint sp_inline_email_dispatch;
-\set ON_ERROR_STOP off
-select * from rentas.claim_email_outbox_batch(5);
-\set ON_ERROR_STOP on
-rollback to savepoint sp_inline_email_dispatch;
-release savepoint sp_inline_email_dispatch;
-commit;
-rollback;
-
-\echo '=== rentas DESPUES: la fila de negocio PERSISTE (prueba el fix -- deberia_ser_1) ==='
-begin;
-select count(*) as rentas_despues_fila_persiste_deberia_ser_1 from rentas.guest_minimo where id = '00000000-0000-0000-0000-0000000000f2';
-rollback;
-
-\echo '=== FIN — 12 escenarios: los 3 *_antes_*_deberia_ser_0 y los 3 *_despues_*_deberia_ser_1 son las verificaciones de valor; los 6 bloques ANTES/DESPUES de arriba deben completar sin ERROR (la excepción 42501 se absorbe con \set ON_ERROR_STOP off, a propósito). ==='
+\echo '=== FIN — 8 escenarios: los 2 *_antes_*_deberia_ser_0 y los 2 *_despues_*_deberia_ser_1 son las verificaciones de valor; los 4 bloques ANTES/DESPUES de arriba deben completar sin ERROR (la excepción 42501 se absorbe con \set ON_ERROR_STOP off, a propósito). ==='

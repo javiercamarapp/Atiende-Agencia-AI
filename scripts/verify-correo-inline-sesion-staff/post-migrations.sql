@@ -4,4 +4,4 @@
 -- vía PostgREST, no una migración de este repo. Mismo criterio que
 -- scripts/verify-outbox-grants/post-migrations.sql — solo los 3 schemas que este
 -- verify realmente ejercita (hoteles, citas, rentas, ver README.md).
-grant usage on schema hoteles, citas, rentas, core to authenticated, anon;
+grant usage on schema hoteles, citas, core to authenticated, anon;

@@ -69,15 +69,11 @@ insert into restaurantes.voice_tool_audit (id, organization_id, tool, outcome) v
   ('00000000-0000-0000-0000-0000000d9a32', '00000000-0000-0000-0000-0000000d9a00', 'verify_tool', 'ok')
 on conflict do nothing;
 
-insert into rentas.break_glass_access_log (id, actor_user_id, organization_id, reason, resource_type) values
-  ('00000000-0000-0000-0000-0000000d9a33', '00000000-0000-0000-0000-0000000d9a01', '00000000-0000-0000-0000-0000000d9a00', 'Motivo de prueba con al menos veinte caracteres.', 'otro')
-on conflict do nothing;
-
 -- ═══════════════════════════════════════════════════════════════════════════
 
-\echo '=== 1. proconfig es exactamente el search_path esperado en las 14 funciones ==='
+\echo '=== 1. proconfig es exactamente el search_path esperado en las 13 funciones (la de rentas se fue con el esquema, 0104) ==='
 begin;
-select count(*) as proconfig_exacto_deberia_ser_14
+select count(*) as proconfig_exacto_deberia_ser_13
 from (values
   ('public',       'get_conversation_state',                       'search_path=public, pg_temp'),
   ('public',       'set_conversation_state_cas',                   'search_path=public, pg_temp'),
@@ -91,15 +87,14 @@ from (values
   ('hoteles',      'staff_schedule_validate_staff',                'search_path=hoteles, pg_temp'),
   ('restaurantes', 'nearest_branch_by_colonia',                    'search_path=restaurantes, public, extensions, pg_temp'),
   ('restaurantes', 'voice_tool_audit_block_mutation',              'search_path=restaurantes, pg_temp'),
-  ('licitaciones', 'protect_inconformidad_draft_content',          'search_path=licitaciones, pg_temp'),
-  ('rentas',       'break_glass_access_log_block_mutation',        'search_path=rentas, pg_temp')
+  ('licitaciones', 'protect_inconformidad_draft_content',          'search_path=licitaciones, pg_temp')
 ) as e(schema_name, fn_name, expected)
 join pg_namespace n on n.nspname = e.schema_name
 join pg_proc p on p.pronamespace = n.oid and p.proname = e.fn_name
 where p.proconfig = array[e.expected];
 rollback;
 
-\echo '=== 2. ninguna de las 14 queda sin search_path fijo ==='
+\echo '=== 2. ninguna de las 13 queda sin search_path fijo ==='
 begin;
 select count(*) as sin_search_path_deberia_ser_0
 from pg_proc p
@@ -111,7 +106,7 @@ where (n.nspname, p.proname) in (
   ('hoteles','reservation_validate_transition'), ('hoteles','release_availability'),
   ('hoteles','attendance_log_block_mutation'), ('hoteles','staff_schedule_validate_staff'),
   ('restaurantes','nearest_branch_by_colonia'), ('restaurantes','voice_tool_audit_block_mutation'),
-  ('licitaciones','protect_inconformidad_draft_content'), ('rentas','break_glass_access_log_block_mutation')
+  ('licitaciones','protect_inconformidad_draft_content')
 )
   and not exists (select 1 from unnest(coalesce(p.proconfig, '{}')) c where c like 'search_path=%');
 rollback;
@@ -188,11 +183,7 @@ set local search_path = pg_catalog;
 update restaurantes.voice_tool_audit set detail = 'manipulada' where id = '00000000-0000-0000-0000-0000000d9a32' returning 1 as should_fail;
 rollback;
 
-\echo '=== 15. rentas.break_glass_access_log: DELETE sigue bloqueado ==='
-begin;
-set local search_path = pg_catalog;
-delete from rentas.break_glass_access_log where id = '00000000-0000-0000-0000-0000000d9a33' returning 1 as should_fail;
-rollback;
+-- 15. (rentas.break_glass_access_log) retirado con el esquema rentas (migracion 0104).
 
 \echo '=== 16. hoteles.staff_schedule: staff ajeno a la property sigue rechazado (trigger de validacion) ==='
 begin;
