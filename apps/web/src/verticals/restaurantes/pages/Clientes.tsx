@@ -243,8 +243,9 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       )}
 
       {/* Filtros en una sola linea de pildoras (Rovaq); las etiquetas quedan para lectores de pantalla. */}
-      <div role="group" aria-label={t("restaurantes.clientes.filtrosAria")} className="flex flex-wrap items-center gap-2">
-        <div className="w-full max-w-xs">
+      {/* Movil: buscador a todo el ancho y filtros en dos columnas parejas; desde sm, una fila de pildoras que se envuelve. */}
+      <div role="group" aria-label={t("restaurantes.clientes.filtrosAria")} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <div className="col-span-2 w-full sm:max-w-xs">
           <Label htmlFor="restaurantes-clientes-buscar" className="sr-only">
             {t("restaurantes.clientes.buscar")}
           </Label>
@@ -259,7 +260,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
             />
           </div>
         </div>
-        <Selector id="restaurantes-clientes-nivel" aria-label={t("restaurantes.clientes.filtro.nivel")} size="sm" value={nivel} onChange={(e) => setNivel(e.target.value as CustomerTier | "")} wrapperClassName="w-auto" className="rounded-full">
+        <Selector id="restaurantes-clientes-nivel" aria-label={t("restaurantes.clientes.filtro.nivel")} size="sm" value={nivel} onChange={(e) => setNivel(e.target.value as CustomerTier | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
           <option value="">{t("restaurantes.clientes.filtro.todosNiveles")}</option>
           {NIVELES.map((n) => (
             <option key={n} value={n}>
@@ -267,12 +268,12 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
             </option>
           ))}
         </Selector>
-        <Selector id="restaurantes-clientes-frecuencia" aria-label={t("restaurantes.clientes.filtro.frecuencia")} size="sm" value={frecuencia} onChange={(e) => setFrecuencia(e.target.value as FrecuenciaCliente | "")} wrapperClassName="w-auto" className="rounded-full">
+        <Selector id="restaurantes-clientes-frecuencia" aria-label={t("restaurantes.clientes.filtro.frecuencia")} size="sm" value={frecuencia} onChange={(e) => setFrecuencia(e.target.value as FrecuenciaCliente | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
           <option value="">{t("restaurantes.clientes.filtro.cualquiera")}</option>
           <option value="una_vez">{t("restaurantes.clientes.filtro.unaVez")}</option>
           <option value="recurrentes">{t("restaurantes.clientes.filtro.recurrentes")}</option>
         </Selector>
-        <Selector id="restaurantes-clientes-inactivo" aria-label={t("restaurantes.clientes.filtro.sinPedirEn")} size="sm" value={String(inactivoDias)} onChange={(e) => setInactivoDias(e.target.value === "" ? "" : Number(e.target.value))} wrapperClassName="w-auto" className="rounded-full">
+        <Selector id="restaurantes-clientes-inactivo" aria-label={t("restaurantes.clientes.filtro.sinPedirEn")} size="sm" value={String(inactivoDias)} onChange={(e) => setInactivoDias(e.target.value === "" ? "" : Number(e.target.value))} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
           <option value="">{t("restaurantes.clientes.filtro.cualquierMomento")}</option>
           {DIAS_SIN_PEDIR.map((d) => (
             <option key={d} value={d}>
@@ -281,7 +282,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           ))}
         </Selector>
         {sucursales.length > 1 && (
-          <Selector id="restaurantes-clientes-sucursal" aria-label={t("restaurantes.clientes.filtro.pidioEn")} size="sm" value={branchId} onChange={(e) => setBranchId(e.target.value)} wrapperClassName="w-auto" className="rounded-full">
+          <Selector id="restaurantes-clientes-sucursal" aria-label={t("restaurantes.clientes.filtro.pidioEn")} size="sm" value={branchId} onChange={(e) => setBranchId(e.target.value)} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
             <option value="">{t("restaurantes.clientes.filtro.todasMarcas")}</option>
             {sucursales.map((b) => (
               <option key={b.propertyId} value={b.propertyId}>
@@ -291,7 +292,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           </Selector>
         )}
         {fuentes.length > 0 && (
-          <Selector id="restaurantes-clientes-procedencia" aria-label={t("restaurantes.clientes.filtro.procedencia")} size="sm" value={procedencia} onChange={(e) => setProcedencia(e.target.value)} wrapperClassName="w-auto" className="rounded-full">
+          <Selector id="restaurantes-clientes-procedencia" aria-label={t("restaurantes.clientes.filtro.procedencia")} size="sm" value={procedencia} onChange={(e) => setProcedencia(e.target.value)} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
             <option value="">{t("restaurantes.clientes.filtro.todasProcedencias")}</option>
             {fuentes.map((f) => (
               <option key={f.valor} value={f.valor}>
@@ -301,14 +302,14 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           </Selector>
         )}
         {hayGym && (
-          <Selector id="restaurantes-clientes-segmento" aria-label={t("restaurantes.clientes.filtro.segmento")} size="sm" value={segmento} onChange={(e) => setSegmento(e.target.value as SegmentoCliente | "")} wrapperClassName="w-auto" className="rounded-full">
+          <Selector id="restaurantes-clientes-segmento" aria-label={t("restaurantes.clientes.filtro.segmento")} size="sm" value={segmento} onChange={(e) => setSegmento(e.target.value as SegmentoCliente | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
             <option value="">{t("restaurantes.clientes.filtro.todosSegmentos")}</option>
             <option value="gym">{t("restaurantes.clientes.filtro.soloGym")}</option>
             <option value="sin_gym">{t("restaurantes.clientes.filtro.sinGym")}</option>
           </Selector>
         )}
         {procedencias?.disponible && (
-          <Selector id="restaurantes-clientes-orden" aria-label={t("restaurantes.clientes.filtro.orden")} size="sm" value={orden} onChange={(e) => setOrden(e.target.value as OrdenCartera | "")} wrapperClassName="w-auto" className="rounded-full">
+          <Selector id="restaurantes-clientes-orden" aria-label={t("restaurantes.clientes.filtro.orden")} size="sm" value={orden} onChange={(e) => setOrden(e.target.value as OrdenCartera | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
             <option value="">{t("restaurantes.clientes.filtro.ordenNormal")}</option>
             <option value="gastado">{t("restaurantes.clientes.filtro.ordenGasto")}</option>
             <option value="pedidos">{t("restaurantes.clientes.filtro.ordenPedidos")}</option>
