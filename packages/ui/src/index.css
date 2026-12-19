@@ -1596,6 +1596,9 @@
     color: hsl(var(--foreground));
   }
   html[data-diseno="ds3"] .ds3-campo.ds3-textarea { min-height: 4rem; padding-block: 0.5rem; }
+  /* Campo con icono a la izquierda (buscador de Clientes, filtros de Historial): quien llama pide el hueco con `pl-9`; el pad-x de arriba
+     lo pisaba y la lupa quedaba encima del texto. */
+  html[data-diseno="ds3"] .ds3-campo.ds3-campo.pl-9 { padding-left: 2.25rem; }
   html[data-diseno="ds3"] .ds3-native-select.ds3-native-select { padding-right: 2rem; }
   html[data-diseno="ds3"] .ds3-native-chevron { right: 0.625rem; width: 0.875rem; height: 0.875rem; }
   @media (pointer: coarse), (max-width: 767.98px) {
