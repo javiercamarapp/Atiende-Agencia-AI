@@ -185,7 +185,7 @@ const VERIFICACIONES: Readonly<Record<string, () => Promise<void> | void>> = {
     expect(sinAlcohol.error).toBeUndefined();
     expect(sinAlcohol.quote?.total).toBe(273);
     const conAlcohol = m.ejecutar("cotizar_pedido", { branch_slug: "t8", canal: "domicilio", colonia_entrega: "Vista Alegre", payment_method: "efectivo", adult_confirmed: true, items: [{ product_name: "Heineken", requested_quantity: 2 }, { product_name: "Papas a la Francesa", requested_quantity: 1 }] }) as { error?: string };
-    expect(conAlcohol.error).toMatch(/no se vende a domicilio/);
+    expect(conAlcohol.error).toMatch(/no se toma por teléfono ni por WhatsApp/);
     // Servidor real: la regla del 0.0 vive en requiresAdultConfirmation.
     expect(requiresAdultConfirmation("Heineken 0.0", "Cervezas")).toBe(false);
     expect(requiresAdultConfirmation("Heineken", "Cervezas")).toBe(true);

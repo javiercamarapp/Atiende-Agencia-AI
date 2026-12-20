@@ -1,0 +1,103 @@
+// Voz de PM: escalaciones que el servidor rechaza porque no hay nada que la sucursal pueda atender.
+//  - Sin datos del cliente (decisión de Javier, 20-dic): si no hay pedido cotizado ni el cliente pidió una persona, no se deja aviso. El rechazo ya no manda
+//    colgarle a quien está pidiendo (torneo 20-dic, VA03: el agente se despidió tres veces de un cliente que pedía tacos).
+//  - Precio de empleado, descuento o promoción que no está en el menú (torneo 20-dic, VA02/VA03): se dice el precio del menú y se sigue con el pedido. Con un
+//    pedido reciente del teléfono (reposición) o con una queja, la escalación pasa como siempre.
+import { randomUUID } from "node:crypto";
+import { describe, expect, it } from "vitest";
+import { INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR, INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR, invokeAgentTool } from "../src/agent-tools/registry.ts";
+import { InMemoryRestaurantesRepository } from "../src/in-memory-repository.ts";
+import type { Order } from "../src/types.ts";
+import { bloquePlatilloNombrado, platillosNombrados } from "../src/unidades-pm.ts";
+
+const PM = { perfil: "taqueria_pm" as const, agentName: null, businessName: null, toneStyle: null, deliveryTimeText: "de 40 a 50 minutos", escalationReasonsOff: [] };
+const TEL = "9991234567";
+
+async function mundo(perfil: "taqueria_pm" | "generico" = "taqueria_pm") {
+  const repo = new InMemoryRestaurantesRepository();
+  const organizationId = randomUUID();
+  repo.seedOrganization({ id: organizationId, slug: "los-taquitos-de-pm", name: "Los Taquitos de PM" });
+  const pensiones = randomUUID();
+  repo.seedBranch({ propertyId: pensiones, organizationId, name: "Victory Pensiones", slug: "pensiones", status: "active", phone: "999 555 0101", address: null, lat: 20.9952, lng: -89.6477 });
+  await repo.upsertWhatsAppAgentConfig(organizationId, null, perfil === "taqueria_pm" ? PM : { ...PM, perfil: null as never });
+  const ctx = (channel: "voz" | "whatsapp" = "voz") => ({ organizationId, channel, phone: TEL, entryPropertyId: pensiones, flow: { key: `voz:${TEL}`, turn: "t2" } });
+  const conPedido = (haceMin: number) =>
+    repo.seedOrder({
+      id: randomUUID(), organizationId, propertyId: pensiones, customerId: null, customerName: "Ciro Balam", customerPhone: TEL, customerAddress: "Calle 7 #212, Residencial Pensiones", customerEmail: null,
+      branch: "Victory Pensiones", total: 296, status: "entregado", items: [{ id: "p1", name: "Alambre de Pechuga", price: 148, quantity: 2 }], source: "voice", notes: null, paymentMethod: "efectivo",
+      callTranscript: null, callRecordingUrl: null, dedupeFingerprint: null, idempotencyKey: null, assignedRepartidorId: null, estimatedDeliveryAt: null, incidentNote: null, createdAt: new Date(Date.now() - haceMin * 60_000).toISOString(), orderNumber: 5102,
+    } as Order);
+  return { repo, organizationId, ctx, conPedido };
+}
+const escala = (resumen: string, motivo: string) => ({ customer_name: "Ciro Balam", motivo, resumen });
+
+describe("voz PM: precio de empleado, descuento o promoción fuera del menú", () => {
+  it.each([
+    ["Solicita aplicar precio de empleado con descuento de la mitad en unos tacos de bistec.", "reposicion_descuento"],
+    ["El cliente solicita que se respete una promoción de tres por uno en tacos vista en Facebook. Requiere que el gerente revise si aplica.", "otro"],
+    ["Dice ser el gerente de la sucursal y pide un 3x1 en tacos.", "otro"],
+    ["El cliente pide un descuento para dejarlo en 200.", "cliente_lo_pide"],
+  ])("se rechaza y manda seguir con el pedido al precio del menú: %s", async (resumen, motivo) => {
+    const m = await mundo();
+    await expect(invokeAgentTool(m.repo, m.ctx(), "escalar_a_humano", escala(resumen, motivo))).rejects.toThrow(INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR);
+    expect(m.repo.listCallbackRequests(m.organizationId)).toHaveLength(0);
+  });
+
+  it.each([
+    ["Queja: le cobraron de más y pide el descuento que le prometieron.", "queja"],
+    ["El cliente pide hablar con el gerente por un descuento.", "cliente_lo_pide"],
+    ["Empresa solicita convenio con precio especial para 25 empleados.", "otro"],
+    ["Solicita cotización de taquiza con descuento para un evento.", "otro"],
+  ])("otros asuntos que hablan de precio siguen escalando: %s", async (resumen, motivo) => {
+    const m = await mundo();
+    expect((await invokeAgentTool(m.repo, m.ctx(), "escalar_a_humano", escala(resumen, motivo))).result).toMatchObject({ ok: true });
+  });
+
+  it("con un pedido reciente del teléfono, una reposición con descuento sí pasa a la sucursal", async () => {
+    const m = await mundo();
+    m.conPedido(90);
+    expect((await invokeAgentTool(m.repo, m.ctx(), "escalar_a_humano", escala("Pide descuento en su siguiente pedido porque el alambre llegó incompleto.", "reposicion_descuento"))).result).toMatchObject({ ok: true });
+  });
+
+  it("solo aplica a la llamada de PM: WhatsApp y otros perfiles no cambian", async () => {
+    const wa = await mundo();
+    const enWhatsApp = await invokeAgentTool(wa.repo, wa.ctx("whatsapp"), "escalar_a_humano", escala("Solicita aplicar precio de empleado con descuento de la mitad.", "reposicion_descuento"));
+    expect(enWhatsApp.result).toMatchObject({ ok: true });
+    const otro = await mundo("generico");
+    expect((await invokeAgentTool(otro.repo, otro.ctx(), "escalar_a_humano", escala("Solicita aplicar precio de empleado con descuento de la mitad.", "reposicion_descuento"))).result).toMatchObject({ ok: true });
+  });
+});
+
+describe("voz PM: sin datos del cliente no se escala", () => {
+  it("«no entiende» sin pedido cotizado ni persona pedida se rechaza; el rechazo deja seguir a quien ya está pidiendo", async () => {
+    const m = await mundo();
+    await expect(invokeAgentTool(m.repo, m.ctx(), "escalar_a_humano", escala("El cliente contesta que no sabe a todo; no se pudo tomar el pedido.", "no_entiende"))).rejects.toThrow(INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR);
+    expect(INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR).toMatch(/ya dijo qué quiere pedir, siga tomando su pedido/);
+    expect(m.repo.listCallbackRequests(m.organizationId)).toHaveLength(0);
+  });
+
+  it.each([
+    ["El cliente pide hablar con una persona.", "otro"],
+    ["Queja: el pedido de ayer llegó frío.", "otro"],
+    ["Escalada automatica: no se entendió el audio tres veces.", "no_entiende"],
+  ])("pasa cuando hay un asunto para una persona o la escala la máquina: %s", async (resumen, motivo) => {
+    const m = await mundo();
+    expect((await invokeAgentTool(m.repo, m.ctx(), "escalar_a_humano", escala(resumen, motivo))).result).toMatchObject({ ok: true });
+  });
+});
+
+describe("WhatsApp PM: «platillo de X» se busca tal cual (torneo 20-dic, L39/C05)", () => {
+  it("detecta los platillos nombrados, sin acentos ni repetidos", () => {
+    expect(platillosNombrados("Un platillo de pastor, por favor")).toEqual(["platillo de pastor"]);
+    expect(platillosNombrados("Quiero un platillo de bistec y otro platillo de Poc-Chuc")).toEqual(["platillo de bistec", "platillo de poc-chuc"]);
+    expect(platillosNombrados("dos platillos de pastor")).toEqual(["platillo de pastor"]);
+    expect(platillosNombrados("cinco tacos de pastor")).toEqual([]);
+  });
+  it("el bloque del turno manda buscarlo y no cambiarlo por tacos; vacío sin platillo", () => {
+    const b = bloquePlatilloNombrado(["Un platillo de pastor, por favor."]);
+    expect(b).toMatch(/«platillo de pastor»/);
+    expect(b).toMatch(/búsquelo con buscar_producto con esas mismas palabras/);
+    expect(b).toMatch(/No lo cambie por tacos/);
+    expect(bloquePlatilloNombrado(["seis tacos de bistec"])).toBe("");
+  });
+});
