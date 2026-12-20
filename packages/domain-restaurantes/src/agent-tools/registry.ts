@@ -952,6 +952,26 @@ async function escaladaDeZonaInnecesaria(repo: RestaurantesRepository, ctx: Agen
   return flujo?.context?.quotedCanal === "domicilio";
 }
 
+// ── Voz de PM (decisión de Javier, 20-dic): sin datos del cliente no se escala ─────────────────────────────────────────────────────────────────────────────
+// Si el cliente contesta «no sé» a todo y no pide hablar con nadie, el agente se despide; no deja un aviso al gerente por una llamada sin pedido (V18/V19).
+export const INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR =
+  "No escale: el cliente no ha pedido nada ni pidió hablar con una persona. Dígale con amabilidad que con gusto le toma su pedido cuando lo tenga listo y despídase; no diga que avisó a nadie.";
+const RESUMEN_PIDE_PERSONA = /\b(?:pide|pidio|quiere|solicita|exige|insiste en)\b.{0,40}\b(?:hablar|persona|alguien|gerente|encargad\w*|supervisor\w*|humano)\b/;
+const RESUMEN_ASUNTO_PARA_PERSONA = /\b(?:queja|reclam\w*|alergi\w*|factur\w*|cancel\w*|emple\w*|evento|repartidor|demora|tarda\w*|reembols\w*|pedido\s+(?:ya|anterior|registrado|creado|hecho))\b/;
+
+async function escaladaDeVozSinDatos(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (ctx.channel !== "voz") return false;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  if (motivo !== "no_entiende" && motivo !== "otro") return false;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  // Las escalaciones de la máquina de la llamada (ruido sin entender, tope mensual, falla) siempre pasan.
+  if (/^(?:escalada automatica|llamada no atendida por el agente)/.test(resumen) || RESUMEN_PIDE_PERSONA.test(resumen) || RESUMEN_ASUNTO_PARA_PERSONA.test(resumen)) return false;
+  // Con una cotización vigente sí hay un pedido en curso: esa escalación sigue su camino de siempre.
+  const flujo = ctx.flow ? await repo.readOrderFlow(ctx.organizationId, ctx.flow.key).catch(() => null) : null;
+  if (typeof flujo?.context?.quotedTotal === "number") return false;
+  return (await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm";
+}
+
 // ── Cerebro v2: la dirección del pedido no se escala ────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Al recibir la dirección con una referencia («casa esquina color terracota») el modelo a veces dejaba un aviso «otro» solo para pasarla o «validarla», en pleno pedido.
 // La dirección y sus referencias ya viajan con el pedido; ese aviso no le sirve a nadie y deja una escalación abierta. Solo motivo «otro» y solo si el resumen no trae otro asunto.
@@ -3047,6 +3067,7 @@ async function dispatchTool(
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeZonaInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_ZONA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeDireccionInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_DIRECCION_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaParaEsperarAlCliente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_NO_ESCALAR_PARA_ESPERAR);
+      if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozSinDatos(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR);
       const sinEscalar = esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente ? await escaladaPorRegateoOTiempoSinPedido(repo, ctx, input) : null;
       if (sinEscalar) throw new OrderValidationError(sinEscalar);
       if (!esEscalada && input.reason === "cliente_llego") return avisarLlegadaDelCliente(repo, ctx, input);
