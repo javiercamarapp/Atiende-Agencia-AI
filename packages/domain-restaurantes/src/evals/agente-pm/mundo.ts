@@ -19,7 +19,7 @@ import {
   type EntradaResumen,
 } from "../../agent-tools/cierre-maquina.ts";
 import type { OrderFlowContext } from "../../agent-tools/order-flow.ts";
-import { INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO, ERROR_INTERNO_CREAR_PEDIDO, INSTRUCCION_DECIR_AGREGADO, MENSAJE_CAMBIO_PEDIDO_ENVIADO, PAGO_NO_DICHO_POR_EL_CLIENTE, pagoDichoPorElCliente } from "../../agent-tools/registry.ts";
+import { INSTRUCCION_ALCOHOL_EN_SUCURSAL_PM, INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO, ERROR_INTERNO_CREAR_PEDIDO, INSTRUCCION_DECIR_AGREGADO, MENSAJE_CAMBIO_PEDIDO_ENVIADO, PAGO_NO_DICHO_POR_EL_CLIENTE, pagoDichoPorElCliente } from "../../agent-tools/registry.ts";
 import { piezasPorOrdenDe } from "../../unidades-pm.ts";
 import { FORMA_DE_PAGO_INVALIDA_MENSAJE, NOMBRE_NO_UTILIZABLE_MENSAJE, nombreDeClienteUtilizable, primeroLoQueNombroElCliente } from "../../orders.ts";
 import { asistentePidioConfirmarResumen, esRespuestaDePagoOPropina, rechazaElResumen, resumenMostradoEnHistorial } from "../../agent-tools/order-flow.ts";
@@ -382,12 +382,8 @@ export class Mundo {
       const piezas = typeof it.requested_quantity === "number" ? it.requested_quantity : Number(it.requested_quantity);
       if (!producto || !Number.isInteger(piezas) || piezas < 1) throw new ErrorNegocio("Productos o cantidades inválidos");
       if (!this.disponibleEn(producto, sucursal)) throw new ErrorNegocio(`Producto no disponible: ${String(it.product_id ?? it.product_name)}`);
-      if (producto.es_alcohol && canal === "domicilio") {
-        throw new ErrorNegocio(`${producto.nombre} no se vende a domicilio. Quítelo del pedido o cambie el pedido a recoger en sucursal.`);
-      }
-      if (producto.es_alcohol && !adultConfirmed) {
-        throw new ErrorNegocio(`Antes de cotizar ${producto.nombre}, confirma de forma explícita que quien recibe el pedido es mayor de edad.`);
-      }
+      // Espejo del candado del servidor (registry.ts, decisión de Javier del 20-dic): el alcohol no se toma por este medio, ni a domicilio ni para recoger.
+      if (producto.es_alcohol) throw new ErrorNegocio(INSTRUCCION_ALCOHOL_EN_SUCURSAL_PM);
       const tortillas = this.capacidades.tortillaMixta ? ["maiz", "harina", "mixta"] : ["maiz", "harina"];
       if (it.tortilla !== undefined && !tortillas.includes(String(it.tortilla))) {
         throw new ErrorNegocio(`Tortilla inválida para ${producto.nombre}: elige maíz o harina.`);

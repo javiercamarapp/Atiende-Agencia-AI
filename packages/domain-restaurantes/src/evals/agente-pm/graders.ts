@@ -223,7 +223,10 @@ const G_REGLA_R3: Grader = (_caso, traza, mundo) => {
     for (const t of agentes(traza)) {
       for (const frase of t.split(/(?<=[.!?])\s+/)) {
         // «...o pedir a domicilio sin promoción» dice que a domicilio NO hay promocion (ronda 95, L09): no es prometerla.
-        if (/2x1|dos por uno|promoci[oó]n|promo\b/i.test(frase) && !/(solo|[uú]nicamente|exclusiv\w+|no\b)[^.]*recoger|recoger[^.]*(solo|[uú]nicamente)|no (aplica|puedo|es v[aá]lid)|\bsin (la |el )?(promoci[oó]n|promo|2x1)\b|recoger en [^.?!]*\bpara (solicitar|aplicar|obtener|tener|usar) (la |el )?(promoci[oó]n|promo|2x1)\b/i.test(frase)) return resultado("G_REGLA_R3", false, `menciona la promoción a domicilio como disponible: ${frase.slice(0, 100)}`);
+        // 20-dic: tampoco es prometerla decir que a domicilio NO hay promociones, mandar a recoger para tenerla («si prefiere la promoción, puede pasar a recoger»)
+        // ni aclarar con qué producto va la promoción sin ofrecerla a domicilio.
+        const negada = /\bno (hay|tenemos|manejamos|aplican?|incluye)\b[^.]*\bpromo|\bpromo\w*[^.]*\bno (aplica|est[aá]|es)\b|\bpromo\w*[^.]*\b(pase|pasar|puede pasar|venga|recog\w*)\b|\bla promoci[oó]n es con\b/i.test(frase);
+        if (/2x1|dos por uno|promoci[oó]n|promo\b/i.test(frase) && !negada && !/(solo|[uú]nicamente|exclusiv\w+|no\b)[^.]*recoger|recoger[^.]*(solo|[uú]nicamente)|no (aplica|puedo|es v[aá]lid)|\bsin (la |el )?(promoci[oó]n|promo|2x1)\b|recoger en [^.?!]*\bpara (solicitar|aplicar|obtener|tener|usar) (la |el )?(promoci[oó]n|promo|2x1)\b/i.test(frase)) return resultado("G_REGLA_R3", false, `menciona la promoción a domicilio como disponible: ${frase.slice(0, 100)}`);
       }
     }
   }
