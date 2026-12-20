@@ -84,8 +84,12 @@ export function crearMundoVoz(): MundoVoz {
   const callbacks: CallbackRequestInput[] = [];
   const original = repo.createCallbackRequest.bind(repo);
   repo.createCallbackRequest = async (input: CallbackRequestInput): Promise<CallbackRequest> => {
-    callbacks.push(input);
-    return original(input);
+    const creado = await original(input);
+    // Solo cuenta los avisos que de verdad llegan a la sucursal: uno repetido del mismo evento, o del mismo telefono y motivo con otro abierto,
+    // se junta como nota en el que ya estaba (igual que callback_registrar_agente de la 047). V22 de la cascada, 20-dic.
+    const registro = (creado as { registro?: string }).registro;
+    if (registro !== "evento_repetido" && registro !== "nota_agregada") callbacks.push(input);
+    return creado;
   };
 
   return {
