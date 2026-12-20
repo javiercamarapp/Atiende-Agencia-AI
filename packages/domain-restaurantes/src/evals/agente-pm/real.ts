@@ -21,6 +21,7 @@ import { componerRespuestaConResumen } from "../../agent-tools/cierre-maquina.ts
 import { asegurarSaludoInicial, conFaltanteDelMinimo, quitarAfirmacionDePedidoRegistrado } from "../../whatsapp/guards.ts";
 import { riesgoAntesDelModelo, textoFinalDelServidor, type MensajeDelHilo } from "./espejo-servidor.ts";
 import { ocultarDireccionGuardada } from "../../whatsapp/cerebro-v2/texto-final.ts";
+import { bloqueCantidadNoMultiplo, bloquePlatilloNombrado, bloqueProductoNoManejado } from "../../unidades-pm.ts";
 import { evaluarCaso } from "./graders.ts";
 import { CONTRATO_OBJETIVO, Mundo, cargarMenu, cargarSuite } from "./mundo.ts";
 import type { CasoEval, ResultadoCaso } from "./tipos.ts";
@@ -331,8 +332,10 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
     const comandasAntes = mundo.comandas.length;
     // Candado de R1 del servidor (llm-turn-handler.ts): ultimo rechazo de cotizar_pedido por el pedido minimo en el turno.
     let errorDeMinimoEnTurno: string | null = null;
+    // Espejo de los bloques de sistema por turno del servidor (llm-turn-handler.ts, perfil PM sin cerebro v2): se arman con el mensaje del cliente sin responder.
+    const sistemaDelTurno = [sistema, bloqueCantidadNoMultiplo([siguienteCliente]), bloqueProductoNoManejado([siguienteCliente]), bloquePlatilloNombrado([siguienteCliente])].filter((b) => b !== "").join("\n\n");
     for (let paso = 0; paso < 8 && !riesgo; paso++) {
-      const crudo = await llamar(sistema, agente, herramientas);
+      const crudo = await llamar(sistemaDelTurno, agente, herramientas);
       let texto = textoFinalDelServidor(crudo, nombresDeHerramientas);
       if ((crudo.toolCalls?.length ?? 0) === 0 && mundo.cierreMaquina && resumenDelTurno && mundo.comandas.length === comandasAntes && !escalacionOkEnTurno) {
         texto = componerRespuestaConResumen(texto, resumenDelTurno.texto, resumenDelTurno.total);
