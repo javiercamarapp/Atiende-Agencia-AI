@@ -39,7 +39,13 @@ export interface ConocimientoGrupo {
 export const cargarMenuGrupo = (): MenuGrupo => leer<MenuGrupo>("menu-grupo.json");
 export const cargarZonasGrupo = (): ZonasGrupo => leer<ZonasGrupo>("zonas-grupo.json");
 export const cargarConocimientoGrupo = (): ConocimientoGrupo => leer<ConocimientoGrupo>("conocimiento-grupo.json");
-export const cargarCasosGrupo = (): readonly CasoGrupo[] => leer<{ casos: CasoGrupo[] }>("casos-grupo.json").casos;
+export const cargarCasosGrupo = (): readonly CasoGrupo[] => {
+  const base = leer<{ casos: CasoGrupo[] }>("casos-grupo.json").casos;
+  // Solo corridas manuales: GRUPO_EVALS_SUITE_EXTRA=casos-grupo-adversarios.json suma esos casos a los de siempre.
+  const extra = typeof process !== "undefined" ? process.env.GRUPO_EVALS_SUITE_EXTRA : undefined;
+  const archivos = (extra ?? "").split(",").map((a) => a.trim()).filter((a) => /^[a-z0-9-]+\.json$/.test(a));
+  return archivos.length === 0 ? base : [...base, ...archivos.flatMap((a) => leer<{ casos: CasoGrupo[] }>(a).casos)];
+};
 
 /** Fila de configuracion del agente PROPUESTA a nivel organizacion (hoy la cuenta solo tiene filas por sucursal y el numero del
  * grupo no esta ligado a ninguna sucursal, asi que el turno cae a la configuracion por omision). La misma va en config-propuesta.sql. */
