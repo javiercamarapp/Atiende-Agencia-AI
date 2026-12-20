@@ -16,7 +16,7 @@ import { VOZ_PLATAFORMA, conInstruccionHumana } from "@atiende/voice-core";
 import { crearClienteReactivoVoz, guionesParaModeloReal, trazaLlamada } from "./cliente-reactivo.ts";
 import { correrGuion } from "./correr-guion.ts";
 import { evaluarLlamada } from "./graders-voz.ts";
-import { GUIONES_ES_MX } from "./guiones-es-mx.ts";
+import { guionesDeCorridaReal } from "./guiones-adversarios.ts";
 import { crearMundoVoz } from "./mundo-voz.ts";
 import { instruccionVozPm } from "./prompt-voz.ts";
 import type { ResultadoGrader } from "./tipos.ts";
@@ -92,7 +92,7 @@ export async function ejecutarPruebaCiegaReal(opts: OpcionesRealVoz, ahora: () =
     { propertyId: "altabrisa", slug: "altabrisa", name: "Altabrisa", address: null },
   ];
   const instruccion = conInstruccionHumana(instruccionVozPm(branches, "lunes 18:30", "lunes", "fco-montejo"), opts.humanizar === true);
-  const seleccion = guionesParaModeloReal(GUIONES_ES_MX, opts.guiones);
+  const seleccion = guionesParaModeloReal(guionesDeCorridaReal(), opts.guiones);
   const resultados: ResultadoRealVoz["resultados"][number][] = [];
   const noCorridos: string[] = [];
   let gasto = 0;
