@@ -374,7 +374,7 @@ export class Mundo {
     return resultados.slice(0, 8).map((p) => ({ id: this.idDe(p), name: p.nombre, price: p.precio_mxn, pack_size: p.pack_size, requires_adult_confirmation: p.es_alcohol }));
   }
 
-  private resolverItems(sucursal: string, canal: "domicilio" | "recoger", items: unknown, adultConfirmed: boolean): LineaCotizada[] {
+  private resolverItems(sucursal: string, canal: "domicilio" | "recoger", items: unknown, _adultConfirmed: boolean): LineaCotizada[] {
     if (!Array.isArray(items) || items.length === 0) throw new ErrorNegocio("El pedido no tiene productos");
     return items.map((raw) => {
       const it = (raw ?? {}) as Record<string, unknown>;
