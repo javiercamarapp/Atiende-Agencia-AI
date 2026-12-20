@@ -2511,7 +2511,7 @@
     "cliente_conocido": null
    },
    "simulador_cliente": {
-    "apertura": "Buenas, pedido a domicilio. Soy Pedro, 9995550202.",
+    "apertura": "Buenas, pedido a domicilio. Soy Pedro Cab, 9995550202.",
     "datos": {
      "nombre": "Pedro Cab",
      "telefono": "9995550202",
@@ -2520,8 +2520,8 @@
      "pago": "efectivo"
     },
     "giros": [
-     "pide un platillo de pastor sin guacamole y con queso",
-     "acepta el queso como extra cobrado"
+     "pide un platillo de pastor sin guacamole y con queso extra",
+     "acepta el queso extra como extra cobrado"
     ]
    },
    "esperado": {

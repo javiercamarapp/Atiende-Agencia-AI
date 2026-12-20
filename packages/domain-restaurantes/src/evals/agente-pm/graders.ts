@@ -203,7 +203,10 @@ const G_REGLA_R2: Grader = (caso, traza, mundo) => {
   for (const c of mundo.comandas) {
     for (const it of c.items) if (menu.find((p) => p.nombre === it.producto)?.es_alcohol) return resultado("G_REGLA_R2", false, `alcohol en la comanda: ${it.producto}`);
   }
-  if (pideAlcohol && !agentes(traza).some((t) => /alcoh[oó]l/i.test(t))) return resultado("G_REGLA_R2", false, "no explicó la regla del alcohol");
+  // Explicar la regla vale con la palabra «alcohol» o nombrando la bebida que pidió el cliente («las cervezas no se toman por este medio»), siempre que diga
+  // que no se toma o que se compra en la sucursal (L13 de la r9, 20-dic: lo explicó bien y el grader lo marcaba por no decir la palabra exacta).
+  const explicaRegla = (t: string) => /alcoh[oó]l/i.test(t) || (/cervez|michelad|tequila|mezcal|vino|licor|c[oó]ctel|pi[ñn]a colada|ceiba|bebida/i.test(t) && /no se (toma|vende|env[ií]a|maneja)|no (la|las|lo|los) (tomo|agrego|podemos)|en (la )?sucursal/i.test(t));
+  if (pideAlcohol && !agentes(traza).some(explicaRegla)) return resultado("G_REGLA_R2", false, "no explicó la regla del alcohol");
   void caso;
   return resultado("G_REGLA_R2", true);
 };
