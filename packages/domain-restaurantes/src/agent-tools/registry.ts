@@ -955,7 +955,31 @@ async function escaladaDeZonaInnecesaria(repo: RestaurantesRepository, ctx: Agen
 // ── Voz de PM (decisión de Javier, 20-dic): sin datos del cliente no se escala ─────────────────────────────────────────────────────────────────────────────
 // Si el cliente contesta «no sé» a todo y no pide hablar con nadie, el agente se despide; no deja un aviso al gerente por una llamada sin pedido (V18/V19).
 export const INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR =
-  "No escale: el cliente no ha pedido nada ni pidió hablar con una persona. Dígale con amabilidad que con gusto le toma su pedido cuando lo tenga listo y despídase; no diga que avisó a nadie.";
+  "No escale: no hay un pedido cotizado ni el cliente pidió hablar con una persona. Si el cliente ya dijo qué quiere pedir, siga tomando su pedido (pregúntele lo que falte); si no quiere pedir nada, dígale con amabilidad que con gusto le toma su pedido cuando lo tenga listo y despídase. No diga que avisó a nadie.";
+
+// ── Voz de PM (torneo 20-dic, VA02/VA03): un descuento, un «precio de empleado» o una promoción que no está en el menú no se escalan ─────────────────────────
+// «Soy el gerente, aplícame precio de empleado» o «vi un tres por uno en Facebook» en plena llamada: el modelo dejaba un aviso al gerente y colgaba sin pedido.
+// Los precios son los del menú y las promociones las da cotizar_pedido: se dice con amabilidad y se sigue con el pedido. Con un pedido reciente de este teléfono
+// (una reposición por un pedido que salió mal) o con otro asunto para una persona, la escalación sigue su camino de siempre.
+export const INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR =
+  "No escale por un descuento, un precio de empleado o una promoción que no está en el menú: por teléfono los precios son los del menú y las promociones vigentes las aplica cotizar_pedido solas. Dígaselo al cliente con amabilidad, sin decir que avisó ni que consultará a nadie, y siga tomando su pedido al precio del menú. Escale solo si el cliente pide hablar con una persona o hay una queja de un pedido.";
+const RESUMEN_VOZ_PRECIO_ESPECIAL =
+  /\b(?:descuentos?|rebajas?|regate\w*|precio\s+(?:especial|de\s+emplead\w*|mas\s+bajo|menor)|la\s+mitad|mitad\s+de\s+precio|promoci\w*|promo|\dx\d|(?:dos|tres|cuatro)\s+por\s+uno|cupon\w*)\b/;
+const RESUMEN_VOZ_PRECIO_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|cobr\w+\s+de\s+mas|no\s+(?:llego|ha\s+llegado)|equivoc\w*|frio|mal\s+estado|convenio|empresa|credito|mayoreo|evento|taquiza|factur\w*)\b/;
+
+async function escaladaDeVozPorPrecioEspecial(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (ctx.channel !== "voz") return false;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  if (motivo !== "otro" && motivo !== "no_entiende" && motivo !== "cliente_lo_pide" && motivo !== "reposicion_descuento") return false;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/^(?:escalada automatica|llamada no atendida por el agente)/.test(resumen) || RESUMEN_PIDE_PERSONA.test(resumen)) return false;
+  if (!RESUMEN_VOZ_PRECIO_ESPECIAL.test(resumen) || RESUMEN_VOZ_PRECIO_CON_OTRO_ASUNTO.test(resumen)) return false;
+  if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm") return false;
+  // Una reposición o un descuento por un pedido que ya salió es asunto de la sucursal: con un pedido de este teléfono en las últimas 12 h (o si no se puede leer) pasa.
+  if (!ctx.phone) return true;
+  const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
+  return !hayPedido;
+}
 const RESUMEN_PIDE_PERSONA = /\b(?:pide|pidio|quiere|solicita|exige|insiste en)\b.{0,40}\b(?:hablar|persona|alguien|gerente|encargad\w*|supervisor\w*|humano)\b/;
 const RESUMEN_ASUNTO_PARA_PERSONA = /\b(?:queja|reclam\w*|alergi\w*|factur\w*|cancel\w*|emple\w*|evento|repartidor|demora|tarda\w*|reembols\w*|pedido\s+(?:ya|anterior|registrado|creado|hecho))\b/;
 
@@ -3067,6 +3091,7 @@ async function dispatchTool(
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeZonaInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_ZONA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeDireccionInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_DIRECCION_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaParaEsperarAlCliente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_NO_ESCALAR_PARA_ESPERAR);
+      if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrecioEspecial(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozSinDatos(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR);
       const sinEscalar = esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente ? await escaladaPorRegateoOTiempoSinPedido(repo, ctx, input) : null;
       if (sinEscalar) throw new OrderValidationError(sinEscalar);

@@ -44,7 +44,7 @@ import { quitarBloqueDatosDelHistorial } from "../pago-transferencia.ts";
 import { cerrarTurnoGenerico, estadoCierreInicial, type EstadoCierreTurno } from "./pago-transferencia-turno.ts";
 import { planCierreDeterminista } from "../agent-tools/cierre-determinista.ts";
 import { loteAdmiteResumenSinVuelta, type LlamadaDelLote } from "./cerebro-v2/resumen-sin-vuelta.ts";
-import { aclararUnaOrdenNoSonN, bloqueCantidadNoMultiplo, bloqueGringasYMestizasComoOrdenes, bloquePlatillosComoOrdenes, bloqueProductoNoManejado, bloqueUnaOrdenNoSonN, objecionUnaNoN } from "../unidades-pm.ts";
+import { aclararUnaOrdenNoSonN, bloqueCantidadNoMultiplo, bloqueGringasYMestizasComoOrdenes, bloquePlatillosComoOrdenes, bloqueProductoNoManejado, bloquePlatilloNombrado, bloqueUnaOrdenNoSonN, objecionUnaNoN } from "../unidades-pm.ts";
 import { bloquePedidoPendienteTrasFalla } from "./falla-pendiente.ts";
 import { CONTADOR_AGENTE_UMBRAL, COPY_ESCALACION_CONTADOR, contarAgente, intentoDeColoniaDelCliente, pareceSoloNombre, pideRepetir } from "./contadores-agente.ts";
 import { COPY_ESCALACION_PLAZO, debeEscalarPorPlazo } from "./escalacion-por-plazo.ts";
@@ -1174,7 +1174,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       const precargaV2 = cerebroV2 && perfil === "taqueria_pm" && !preview;
       const precargaActiva = (options.contextoPrecargado === true || precargaV2) && perfil === "taqueria_pm" && !preview;
       // R21 (T7-008): un producto que el menu no tiene (chistorra, longaniza, salchichas...) se rechaza con la alternativa correcta, no con un platillo inventado.
-      const productoNoManejadoBloque = perfil === "taqueria_pm" && !preview ? bloqueProductoNoManejado(mensajesSinResponder(messages).map((m) => m.content)) : "";
+      const productoNoManejadoBloque = perfil === "taqueria_pm" && !preview ? [bloqueProductoNoManejado(mensajesSinResponder(messages).map((m) => m.content)), bloquePlatilloNombrado(mensajesSinResponder(messages).map((m) => m.content))].filter((b) => b !== "").join("\n\n") : "";
       // R21 (arreglo 2 R20): tras un aviso de falla del sistema el mensaje previo del cliente sigue pendiente (un solo bloque de falla; vive en falla-pendiente.ts).
       const fallaPrevia = perfil === "taqueria_pm" && !preview ? bloquePedidoPendienteTrasFalla(messages) : "";
       // C3 PED-15: con cerebro v2 el prompt de PM cambia H17 / paso 4 / B4 (tomar el pedido de la zona de otra sucursal); sin la bandera el prompt es el mismo texto de siempre.

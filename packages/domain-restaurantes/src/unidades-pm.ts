@@ -558,3 +558,24 @@ export function bloqueProductoNoManejado(mensajes: readonly string[]): string {
     `El cliente mencionó ${nombres.join(", ")}. SIEMPRE verifique con buscar_producto antes de contestar (esta lista puede estar desactualizada: si buscar_producto SÍ lo devuelve, cotícelo normalmente). Si no aparece, diga que NO lo manejamos (sin inventarlo ni cotizarlo) y ofrezca como alternativa los CRUJIENTES DE POLLO (busque «crujientes» para dar el nombre y el precio reales). No ofrezca como sustituto tacos de chorizo ni ningún otro platillo que buscar_producto no devuelva. Los productos válidos del pedido se conservan y se cotizan normalmente.`,
   ].join("\n");
 }
+
+// ── «Platillo de X» es un producto del menú (torneo 20-dic, L39 y C05) ─────────────────────────────────────────────────────────────────────────────────────────
+// «Un platillo de pastor» / «un platillo de bistec»: el menú trae «Platillo de Pastor» ($335), un plato servido. Todos los modelos lo cambiaban por tacos sueltos u
+// órdenes de tacos sin buscarlo (reusaban una búsqueda anterior de «tacos») y el cliente terminaba con otro pedido. El servidor le fija que lo busque tal cual.
+const PLATILLO_NOMBRADO = /\bplatillos?\s+de\s+(?:la\s+|el\s+)?([a-z]+(?:[ -]chuc)?)\b/g;
+
+/** Pura: los «platillo de X» que nombra el cliente (sin acentos, en minúsculas), sin repetir. */
+export function platillosNombrados(texto: string): string[] {
+  const t = sinAcentos(texto).toLowerCase();
+  return [...new Set([...t.matchAll(PLATILLO_NOMBRADO)].map((m) => `platillo de ${m[1]!}`))];
+}
+
+/** Bloque de sistema del turno (perfil PM): cada «platillo de X» que nombró el cliente se busca con esas palabras. Vacío si no nombró ninguno. */
+export function bloquePlatilloNombrado(mensajes: readonly string[]): string {
+  const nombres = [...new Set(mensajes.flatMap((m) => platillosNombrados(m)))];
+  if (nombres.length === 0) return "";
+  return [
+    "REGLA DEL SERVIDOR PARA ESTE TURNO (platillo del menú):",
+    `El cliente pidió ${nombres.map((n) => `«${n}»`).join(", ")}. «Platillo de …» es un producto del menú (un plato servido), no tacos sueltos ni una orden de tacos: búsquelo con buscar_producto con esas mismas palabras y, si existe, cotícelo como UN platillo por cada uno que pidió. No lo cambie por tacos, gringas ni suizos ni le ofrezca esas opciones en su lugar. Solo si buscar_producto no lo devuelve en esta sucursal, dígalo y ofrezca 2 o 3 opciones.`,
+  ].join("\n");
+}
