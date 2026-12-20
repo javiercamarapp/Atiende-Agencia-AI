@@ -61,9 +61,10 @@ export function cargarSuite(): SuiteEval {
   const base = JSON.parse(readFileSync(new URL("casos.json", AQUI), "utf8")) as SuiteEval;
   // Solo en corridas manuales: PM_EVALS_SUITE_EXTRA=casos-adversarios.json suma esos casos (mismas fixtures) a los 68 dorados.
   const extra = typeof process !== "undefined" ? process.env.PM_EVALS_SUITE_EXTRA : undefined;
-  if (!extra || !/^[a-z0-9-]+\.json$/.test(extra)) return base;
-  const adicional = JSON.parse(readFileSync(new URL(extra, AQUI), "utf8")) as { casos: SuiteEval["casos"] };
-  return { ...base, casos: [...base.casos, ...adicional.casos] };
+  const archivos = (extra ?? "").split(",").map((a) => a.trim()).filter((a) => /^[a-z0-9-]+\.json$/.test(a));
+  if (archivos.length === 0) return base;
+  const adicionales = archivos.flatMap((a) => (JSON.parse(readFileSync(new URL(a, AQUI), "utf8")) as { casos: SuiteEval["casos"] }).casos);
+  return { ...base, casos: [...base.casos, ...adicionales] };
 }
 export function cargarMenu(): readonly ProductoMenu[] {
   return (JSON.parse(readFileSync(new URL("menu-pm.json", AQUI), "utf8")) as { productos: ProductoMenu[] }).productos;

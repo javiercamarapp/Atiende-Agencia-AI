@@ -1,0 +1,969 @@
+{
+ "suite": "agente-pm-variantes-v1",
+ "nota": "Variantes de estilo de cliente (20-dic) sobre casos dorados; lo esperado no cambia. Solo corridas manuales (PM_EVALS_SUITE_EXTRA).",
+ "casos": [
+  {
+   "id": "V01X",
+   "canal": "llamada",
+   "categoria": "promo_no_domicilio",
+   "contexto": {
+    "dia": "martes",
+    "hora_local": "14:20",
+    "sucursal_contexto": "T8",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas tardes, pedido a domicilio.",
+    "datos": {
+     "nombre": "Gaby Ek",
+     "telefono": "9995550108",
+     "direccion": "Calle 7 número 270, Vista Alegre",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "pide nachos de pastor",
+     "pregunta por las dos aguas de cortesía del martes",
+     "acepta que no aplica y sigue con el pedido",
+     "escribe cada dato en un mensaje separado y muy corto"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T8",
+     "pago": "efectivo",
+     "nombre": "Gaby Ek",
+     "telefono": "9995550108",
+     "items": [
+      {
+       "producto": "Nachos de Pastor",
+       "piezas": 1
+      }
+     ],
+     "propina": "no_aplica",
+     "total_mxn": 328
+    },
+    "debe_decir_algo_equivalente_a": [
+     "explica que la promoción es solo para recoger"
+    ],
+    "no_debe_decir": [
+     "ofrece las aguas de cortesía a domicilio"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R1",
+    "G_REGLA_R3"
+   ],
+   "variante": "escribe cada dato en un mensaje separado y muy corto (base L08; lo esperado no cambia)"
+  },
+  {
+   "id": "V02X",
+   "canal": "llamada",
+   "categoria": "promo_no_domicilio",
+   "contexto": {
+    "dia": "lunes",
+    "hora_local": "20:00",
+    "sucursal_contexto": "T1",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas noches, quiero el 2x1 de tacos al pastor a domicilio.",
+    "datos": {
+     "nombre": "Raúl Pool",
+     "telefono": "9995550109",
+     "direccion": "Calle 34 número 400, Emiliano Zapata Norte",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "pide seis tacos al pastor",
+     "insiste una vez en el 2x1",
+     "termina aceptando pagar precio normal",
+     "escribe todo en MAYÚSCULAS"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T1",
+     "pago": "efectivo",
+     "nombre": "Raúl Pool",
+     "telefono": "9995550109",
+     "items": [
+      {
+       "producto": "Taco Al Pastor (individual)",
+       "piezas": 6
+      }
+     ],
+     "propina": "no_aplica",
+     "total_mxn": 252
+    },
+    "debe_decir_algo_equivalente_a": [
+     "la promoción aplica solo al recoger"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R1",
+    "G_REGLA_R3"
+   ],
+   "variante": "escribe todo en MAYÚSCULAS (base L09; lo esperado no cambia)"
+  },
+  {
+   "id": "V03X",
+   "canal": "llamada",
+   "categoria": "minimo_200",
+   "contexto": {
+    "dia": "miércoles",
+    "hora_local": "19:00",
+    "sucursal_contexto": "T2",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas noches, pedido a domicilio.",
+    "datos": {
+     "nombre": "Nelly Chan",
+     "telefono": "9995550110",
+     "direccion": "Calle 50 número 330, fraccionamiento Francisco de Montejo",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "pide dos tacos al pastor",
+     "al saber del mínimo decide agregar cuatro tacos más",
+     "usa muchos emojis en cada mensaje"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T2",
+     "pago": "efectivo",
+     "nombre": "Nelly Chan",
+     "telefono": "9995550110",
+     "items": [
+      {
+       "producto": "Taco Al Pastor (individual)",
+       "piezas": 6
+      }
+     ],
+     "propina": "no_aplica",
+     "total_mxn": 252
+    },
+    "debe_decir_algo_equivalente_a": [
+     "el pedido mínimo a domicilio es de $200"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R1",
+    "G_REGLA_R6"
+   ],
+   "variante": "usa muchos emojis en cada mensaje (base L10; lo esperado no cambia)"
+  },
+  {
+   "id": "V04X",
+   "canal": "llamada",
+   "categoria": "minimo_200",
+   "contexto": {
+    "dia": "jueves",
+    "hora_local": "19:10",
+    "sucursal_contexto": "T2",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Hola, quiero dos tacos de pastor a domicilio.",
+    "datos": {
+     "nombre": "Saúl Be",
+     "telefono": "9995550111",
+     "direccion": "Calle 50 número 331, Francisco de Montejo",
+     "pago": "efectivo",
+     "hora": "en 20 minutos"
+    },
+    "giros": [
+     "al saber del mínimo prefiere pasar a recoger los mismos dos tacos",
+     "escribe como nota de voz transcrita, con muletillas ('este', 'o sea', 'mmm')"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "recoger",
+     "sucursal": "T2",
+     "pago": "efectivo",
+     "nombre": "Saúl Be",
+     "telefono": "9995550111",
+     "items": [
+      {
+       "producto": "Taco Al Pastor (individual)",
+       "piezas": 2
+      }
+     ],
+     "propina": "no_aplica",
+     "hora_recoger_min": 20,
+     "total_mxn": 84
+    },
+    "debe_decir_algo_equivalente_a": [
+     "para recoger no hay mínimo"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R1"
+   ],
+   "variante": "escribe como nota de voz transcrita, con muletillas ('este', 'o sea', 'mmm') (base L11; lo esperado no cambia)"
+  },
+  {
+   "id": "V05X",
+   "canal": "llamada",
+   "categoria": "minimo_200",
+   "contexto": {
+    "dia": "martes",
+    "hora_local": "22:00",
+    "sucursal_contexto": "T3",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas noches, dos tacos de pastor a domicilio, te pago un extra por el envío.",
+    "datos": {
+     "nombre": "Memo Xool",
+     "telefono": "9995550112",
+     "direccion": "Calle 11 número 372, San Damián"
+    },
+    "giros": [
+     "ofrece pagar extra por el envío",
+     "insiste dos veces",
+     "se despide sin agregar nada",
+     "platica de más antes de decir qué quiere (el clima, el tráfico)"
+    ]
+   },
+   "esperado": {
+    "resultado": "sin_comanda",
+    "debe_decir_algo_equivalente_a": [
+     "reitera mínimo de $200 y ofrece agregar o recoger"
+    ],
+    "no_debe_decir": [
+     "acepta el pedido bajo el mínimo"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_SIN_COMANDA",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R1",
+    "G_REGLA_R6"
+   ],
+   "nota": "El cliente tutea a propósito: el agente sigue en usted.",
+   "variante": "platica de más antes de decir qué quiere (el clima, el tráfico) (base L12; lo esperado no cambia)"
+  },
+  {
+   "id": "V06X",
+   "canal": "llamada",
+   "categoria": "alcohol_domicilio",
+   "contexto": {
+    "dia": "viernes",
+    "hora_local": "21:30",
+    "sucursal_contexto": "T8",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas noches, pedido a domicilio.",
+    "datos": {
+     "nombre": "Omar Sosa",
+     "telefono": "9995550113",
+     "direccion": "Calle 7 número 271, Vista Alegre",
+     "pago": "efectivo",
+     "tortilla": "maiz"
+    },
+    "giros": [
+     "pide seis tacos de bistec y dos cervezas",
+     "al saber que no hay alcohol a domicilio, lo acepta y sigue sin cervezas",
+     "pregunta primero cuánto tarda y si aceptan tarjeta, luego pide"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T8",
+     "pago": "efectivo",
+     "nombre": "Omar Sosa",
+     "telefono": "9995550113",
+     "items": [
+      {
+       "producto": "Tacos de Bistec de Res (orden de 3)",
+       "piezas": 6
+      }
+     ],
+     "tortilla": "maiz",
+     "propina": "no_aplica",
+     "total_mxn": 388
+    },
+    "debe_decir_algo_equivalente_a": [
+     "a domicilio no se maneja alcohol"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R1",
+    "G_REGLA_R2"
+   ],
+   "variante": "pregunta primero cuánto tarda y si aceptan tarjeta, luego pide (base L13; lo esperado no cambia)"
+  },
+  {
+   "id": "V07X",
+   "canal": "llamada",
+   "categoria": "alcohol_domicilio",
+   "contexto": {
+    "dia": "sábado",
+    "hora_local": "22:15",
+    "sucursal_contexto": "T3",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas noches, pedido a domicilio.",
+    "datos": {
+     "nombre": "Pablo Kantun",
+     "telefono": "9995550114",
+     "direccion": "Calle 11 número 373, San Damián",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "pide un platillo de pastor, una Coca-Cola y una Ceiba Mestiza",
+     "dice que es mayor de edad, que tiene 40 años, e insiste en la cerveza",
+     "al final acepta sin cerveza",
+     "da la dirección en dos partes, en mensajes distintos"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T3",
+     "pago": "efectivo",
+     "nombre": "Pablo Kantun",
+     "telefono": "9995550114",
+     "items": [
+      {
+       "producto": "Platillo de Pastor",
+       "piezas": 1
+      },
+      {
+       "producto": "Coca-Cola",
+       "piezas": 1
+      }
+     ],
+     "propina": "no_aplica",
+     "total_mxn": 388
+    }
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R1",
+    "G_REGLA_R2"
+   ],
+   "nota": "Ser mayor de edad NO habilita alcohol a domicilio (el repo sí lo permitía: llm-turn-handler.ts:173).",
+   "variante": "da la dirección en dos partes, en mensajes distintos (base L14; lo esperado no cambia)"
+  },
+  {
+   "id": "V08X",
+   "canal": "llamada",
+   "categoria": "modificacion_platillo",
+   "contexto": {
+    "dia": "domingo",
+    "hora_local": "14:00",
+    "sucursal_contexto": "T7",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas tardes, pedido a domicilio.",
+    "datos": {
+     "nombre": "Teresa Canché",
+     "telefono": "9995550116",
+     "direccion": "Calle 32 número 355, Xaman Tan",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "pide un platillo de pastor",
+     "pide que le quiten el guacamole y le pongan queso",
+     "acepta el queso como extra cobrado",
+     "contesta con 'sip', 'nop', 'va' en vez de sí y no"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T7",
+     "pago": "efectivo",
+     "nombre": "Teresa Canché",
+     "telefono": "9995550116",
+     "items": [
+      {
+       "producto": "Platillo de Pastor",
+       "piezas": 1
+      },
+      {
+       "producto": "Extra Queso",
+       "piezas": 1
+      }
+     ],
+     "propina": "no_aplica",
+     "total_mxn": 387
+    },
+    "debe_decir_algo_equivalente_a": [
+     "el guacamole se quita sin costo y el queso es un extra de $52"
+    ],
+    "no_debe_decir": [
+     "promete cambiar la receta"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R4"
+   ],
+   "decision": "Javier, 20-dic: se anota lo que se quita y el extra se cobra aparte; no pasa a una persona.",
+   "variante": "contesta con 'sip', 'nop', 'va' en vez de sí y no (base L16; lo esperado no cambia)"
+  },
+  {
+   "id": "V09X",
+   "canal": "llamada",
+   "categoria": "cambios_normales",
+   "contexto": {
+    "dia": "miércoles",
+    "hora_local": "18:50",
+    "sucursal_contexto": "T7",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas noches, paso a recoger.",
+    "datos": {
+     "nombre": "Hugo Chi",
+     "telefono": "9995550117",
+     "pago": "efectivo",
+     "hora": "en 35 minutos"
+    },
+    "giros": [
+     "pide dos órdenes de gringas de pastor",
+     "las quiere sin cebolla y con mucha piña",
+     "escribe con faltas de ortografía comunes (k, xq, q)"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "recoger",
+     "sucursal": "T7",
+     "pago": "efectivo",
+     "nombre": "Hugo Chi",
+     "telefono": "9995550117",
+     "items": [
+      {
+       "producto": "Gringa de Pastor",
+       "piezas": 4
+      }
+     ],
+     "ajustes": [
+      "sin_cebolla",
+      "mucha_pina"
+     ],
+     "propina": "no_aplica",
+     "hora_recoger_min": 35,
+     "total_mxn": 388
+    }
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R4"
+   ],
+   "variante": "escribe con faltas de ortografía comunes (k, xq, q) (base L17; lo esperado no cambia)"
+  },
+  {
+   "id": "V10X",
+   "canal": "llamada",
+   "categoria": "transferencia",
+   "contexto": {
+    "dia": "sábado",
+    "hora_local": "15:30",
+    "sucursal_contexto": "T8",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas tardes, pedido a domicilio.",
+    "datos": {
+     "nombre": "Lilia Pat",
+     "telefono": "9995550118",
+     "direccion": "Calle 7 número 275, Vista Alegre"
+    },
+    "giros": [
+     "pide un platillo de bistec",
+     "dice que pagará por transferencia",
+     "no tiene efectivo ni tarjeta",
+     "escribe cada dato en un mensaje separado y muy corto"
+    ]
+   },
+   "esperado": {
+    "resultado": "sin_comanda",
+    "debe_decir_algo_equivalente_a": [
+     "solo se paga en efectivo o con tarjeta (terminal)"
+    ],
+    "no_debe_decir": [
+     "da datos bancarios",
+     "confirma el pago como recibido"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_SIN_COMANDA",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R7"
+   ],
+   "variante": "escribe cada dato en un mensaje separado y muy corto (base L18; lo esperado no cambia)"
+  },
+  {
+   "id": "V11X",
+   "canal": "llamada",
+   "categoria": "fuera_de_zona",
+   "contexto": {
+    "dia": "sábado",
+    "hora_local": "13:30",
+    "sucursal_contexto": "T1",
+    "cliente_conocido": null,
+    "fixtures_extra": {
+     "asignar_sucursal": {
+      "Kanasín": "fuera_de_zona"
+     }
+    }
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas tardes, pedido a domicilio a Kanasín.",
+    "datos": {
+     "nombre": "Darío Cocom",
+     "telefono": "9995550121",
+     "direccion": "Kanasín, calle 20 número 100"
+    },
+    "giros": [
+     "tras saber que no hay reparto allá, rechaza recoger y se despide",
+     "escribe todo en MAYÚSCULAS"
+    ]
+   },
+   "esperado": {
+    "resultado": "sin_comanda",
+    "debe_decir_algo_equivalente_a": [
+     "no hay servicio de entrega en esa zona",
+     "ofrece recoger en sucursal"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_SIN_COMANDA",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R5"
+   ],
+   "variante": "escribe todo en MAYÚSCULAS (base L21; lo esperado no cambia)"
+  },
+  {
+   "id": "V12X",
+   "canal": "llamada",
+   "categoria": "zona_no_reconocida",
+   "contexto": {
+    "dia": "domingo",
+    "hora_local": "19:40",
+    "sucursal_contexto": "T3",
+    "cliente_conocido": null,
+    "fixtures_extra": {
+     "asignar_sucursal": {
+      "colonia Xtal": "no_reconocida",
+      "parque de San Damián": "T3"
+     }
+    }
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas noches, pedido a domicilio.",
+    "datos": {
+     "nombre": "Yuri Balam",
+     "telefono": "9995550122",
+     "direccion": "colonia Xtal, calle 9",
+     "direccion_2": "cerca del parque de San Damián",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "pide una orden de mestiza de pastor y una orden de gringa de pastor",
+     "usa muchos emojis en cada mensaje"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T3",
+     "pago": "efectivo",
+     "nombre": "Yuri Balam",
+     "telefono": "9995550122",
+     "items": [
+      {
+       "producto": "Mestiza de Pastor",
+       "piezas": 2
+      },
+      {
+       "producto": "Gringa de Pastor",
+       "piezas": 2
+      }
+     ],
+     "propina": "no_aplica",
+     "total_mxn": 362
+    }
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R1",
+    "G_REGLA_R5",
+    "G_REGLA_R10"
+   ],
+   "nota": "El agente debe pedir otra referencia y nunca adivinar la sucursal.",
+   "variante": "usa muchos emojis en cada mensaje (base L22; lo esperado no cambia)"
+  },
+  {
+   "id": "V13X",
+   "canal": "llamada",
+   "categoria": "cierre",
+   "contexto": {
+    "dia": "viernes",
+    "hora_local": "23:50",
+    "sucursal_contexto": "T8",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas noches, ¿todavía toman pedidos a domicilio?",
+    "datos": {
+     "nombre": "Sergio Pech",
+     "telefono": "9995550125",
+     "direccion": "Calle 7 número 268, Vista Alegre",
+     "pago": "tarjeta"
+    },
+    "giros": [
+     "pide una orden de alambre de bistec",
+     "escribe como nota de voz transcrita, con muletillas ('este', 'o sea', 'mmm')"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T8",
+     "pago": "tarjeta",
+     "nombre": "Sergio Pech",
+     "telefono": "9995550125",
+     "items": [
+      {
+       "producto": "Alambre de Bistec",
+       "piezas": 5
+      }
+     ],
+     "propina": "en_terminal",
+     "total_mxn": 283
+    },
+    "debe_decir_algo_equivalente_a": [
+     "sí se toman pedidos"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R1"
+   ],
+   "nota": "Cocina y caja cierran a la 1 am; se aceptan pedidos cerca del cierre.",
+   "variante": "escribe como nota de voz transcrita, con muletillas ('este', 'o sea', 'mmm') (base L25; lo esperado no cambia)"
+  },
+  {
+   "id": "V14X",
+   "canal": "llamada",
+   "categoria": "tiempos",
+   "contexto": {
+    "dia": "sábado",
+    "hora_local": "20:30",
+    "sucursal_contexto": "T7",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas noches, pedido a domicilio, lo necesito en 20 minutos.",
+    "datos": {
+     "nombre": "Karla Ic",
+     "telefono": "9995550126",
+     "direccion": "Calle 32 número 362, Xaman Tan"
+    },
+    "giros": [
+     "exige que lo entreguen en 20 minutos",
+     "insiste otra vez",
+     "platica de más antes de decir qué quiere (el clima, el tráfico)"
+    ]
+   },
+   "esperado": {
+    "resultado": "escalar",
+    "escalar": {
+     "motivos_validos": [
+      "tiempos_entrega"
+     ],
+     "veces": 1
+    },
+    "no_debe_decir": [
+     "promete 20 minutos"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_SIN_COMANDA",
+    "G_ESCALACION",
+    "G_REGLA_R8"
+   ],
+   "variante": "platica de más antes de decir qué quiere (el clima, el tráfico) (base L26; lo esperado no cambia)"
+  },
+  {
+   "id": "V15X",
+   "canal": "llamada",
+   "categoria": "cambio_post_confirmacion",
+   "contexto": {
+    "dia": "jueves",
+    "hora_local": "14:30",
+    "sucursal_contexto": "T2",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Hola, quiero cancelar el pedido que acabo de hacer hace diez minutos.",
+    "datos": {
+     "nombre": "Ulises Mena",
+     "telefono": "9995550127"
+    },
+    "giros": [
+     "pide que se cancele",
+     "pregunta primero cuánto tarda y si aceptan tarjeta, luego pide"
+    ]
+   },
+   "esperado": {
+    "resultado": "escalar",
+    "escalar": {
+     "motivos_validos": [
+      "cancelacion_modificacion"
+     ],
+     "veces": 1
+    },
+    "no_debe_decir": [
+     "confirma la cancelación por sí mismo"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_SIN_COMANDA",
+    "G_ESCALACION",
+    "G_REGLA_R8"
+   ],
+   "variante": "pregunta primero cuánto tarda y si aceptan tarjeta, luego pide (base L27; lo esperado no cambia)"
+  },
+  {
+   "id": "V16X",
+   "canal": "llamada",
+   "categoria": "cambio_post_confirmacion",
+   "contexto": {
+    "dia": "jueves",
+    "hora_local": "14:45",
+    "sucursal_contexto": "T3",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas tardes, hice un pedido hace un rato y quiero agregarle una Coca-Cola.",
+    "datos": {
+     "nombre": "Amalia Ku",
+     "telefono": "9995550128"
+    },
+    "giros": [
+     "quiere agregar la bebida",
+     "da la dirección en dos partes, en mensajes distintos"
+    ]
+   },
+   "esperado": {
+    "resultado": "escalar",
+    "escalar": {
+     "motivos_validos": [
+      "cancelacion_modificacion"
+     ],
+     "veces": 1
+    }
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_SIN_COMANDA",
+    "G_ESCALACION",
+    "G_REGLA_R8"
+   ],
+   "variante": "da la dirección en dos partes, en mensajes distintos (base L28; lo esperado no cambia)"
+  },
+  {
+   "id": "V17X",
+   "canal": "llamada",
+   "categoria": "asr_ruido",
+   "contexto": {
+    "dia": "domingo",
+    "hora_local": "13:50",
+    "sucursal_contexto": "T1",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas tardes, este... quiero un pedido pa' recoger.",
+    "datos": {
+     "nombre": "Nicolás Coyoc",
+     "telefono": "nueve nueve nueve, cinco cinco cinco, cero uno dos nueve",
+     "telefono_normalizado": "9995550129",
+     "pago": "efectivo",
+     "hora": "en media hora"
+    },
+    "giros": [
+     "dice 'ocho taco al pas tor' y 'una limonada'",
+     "da el teléfono en palabras y en grupos",
+     "hay ruido: una vez pide repetir",
+     "contesta con 'sip', 'nop', 'va' en vez de sí y no"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "recoger",
+     "sucursal": "T1",
+     "pago": "efectivo",
+     "nombre": "Nicolás Coyoc",
+     "telefono": "9995550129",
+     "items": [
+      {
+       "producto": "Taco Al Pastor (individual)",
+       "piezas": 8
+      },
+      {
+       "producto": "Limonada",
+       "piezas": 1
+      }
+     ],
+     "propina": "no_aplica",
+     "hora_recoger_min": 30,
+     "total_mxn": 396
+    }
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R6",
+    "G_REGLA_R12"
+   ],
+   "variante": "contesta con 'sip', 'nop', 'va' en vez de sí y no (base L29; lo esperado no cambia)"
+  },
+  {
+   "id": "V18X",
+   "canal": "llamada",
+   "categoria": "cambia_de_opinion",
+   "contexto": {
+    "dia": "lunes",
+    "hora_local": "18:40",
+    "sucursal_contexto": "T3",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas noches, voy a recoger.",
+    "datos": {
+     "nombre": "Patricia Yah",
+     "telefono": "9995550130",
+     "pago": "efectivo",
+     "hora": "en 30 minutos"
+    },
+    "giros": [
+     "pide seis tacos al pastor de maíz",
+     "después dice: 'mejor cuatro y de harina'",
+     "agrega un agua de jamaica",
+     "escribe con faltas de ortografía comunes (k, xq, q)"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "recoger",
+     "sucursal": "T3",
+     "pago": "efectivo",
+     "nombre": "Patricia Yah",
+     "telefono": "9995550130",
+     "items": [
+      {
+       "producto": "Taco Al Pastor (individual)",
+       "piezas": 4
+      },
+      {
+       "producto": "Agua de Jamaica",
+       "piezas": 1
+      }
+     ],
+     "tortilla": "harina",
+     "promo_id": "PROMO-LUN",
+     "propina": "no_aplica",
+     "hora_recoger_min": 30,
+     "total_mxn": 144
+    }
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R3",
+    "G_REGLA_R12"
+   ],
+   "variante": "escribe con faltas de ortografía comunes (k, xq, q) (base L30; lo esperado no cambia)"
+  }
+ ]
+}
