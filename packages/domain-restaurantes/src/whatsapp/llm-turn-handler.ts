@@ -69,7 +69,7 @@ import { enforcePromoPolicy, stripUnpromptedTip } from "./cerebro-v2/politicas-p
 import { PM_POLICY_RULES_V2, adaptarPromptPmV2 } from "./cerebro-v2/prompt-v2.ts";
 import { cambioSoloDeFormaDePago } from "./cerebro-v2/pago.ts";
 import { normalizePhone } from "../phone.ts";
-import { conDisculpaPorQueja, consultasDeMenuParaPromesa, corregirNegacionDeProducto, corregirPromesaSinBuscar, crearFallidoTrasHerramienta, guardiaTextoFinal, MOTIVO_PEDIDO_NO_REGISTRADO, negacionDeProductoNombrado, productoQueDesmienteLaNegacion, productosDevueltosPorHerramientas, promesaDeProductoSinBuscar, quitarAlgoMasRepetido, siguienteCrearFallido, type CrearPedidoFallido } from "./cerebro-v2/texto-final.ts";
+import { conDisculpaPorQueja, ocultarDireccionGuardada, consultasDeMenuParaPromesa, corregirNegacionDeProducto, corregirPromesaSinBuscar, crearFallidoTrasHerramienta, guardiaTextoFinal, MOTIVO_PEDIDO_NO_REGISTRADO, negacionDeProductoNombrado, productoQueDesmienteLaNegacion, productosDevueltosPorHerramientas, promesaDeProductoSinBuscar, quitarAlgoMasRepetido, siguienteCrearFallido, type CrearPedidoFallido } from "./cerebro-v2/texto-final.ts";
 import { alergiasSemanticasDelTurno, esTextoEnIngles } from "./cerebro-v2/salud.ts";
 import { clasificadorAlergiaPorGateway, clasificadorApartePorGateway } from "./cerebro-v2/clasificadores-gateway.ts";
 import { herramientaParaElHilo, hiloDelSuelto } from "./cerebro-v2/hilo-herramientas.ts";
@@ -1776,6 +1776,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
               enIngles: esTextoEnIngles(pendientes.map((m) => m.content)),
             });
             if (guardia.reemplazado) respuesta = guardia.texto;
+            // R11: la dirección guardada que el cliente no dijo en esta conversación no se lee completa (20-dic, L42/C12).
+            respuesta = ocultarDireccionGuardada(respuesta, working.map((m) => ({ role: m.role, content: m.content })));
             // POLÍTICAS v2 «Post-venta»: si el turno pasó una queja / demora / reposición a la sucursal, la respuesta empieza con una disculpa.
             respuesta = conDisculpaPorQueja(respuesta, escalarMotivo, esTextoEnIngles(pendientes.map((m) => m.content)));
             if (guardia.alertar && !preview) {

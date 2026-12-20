@@ -20,6 +20,7 @@ import { PRIVACY_CONFIG_POR_DEFECTO, composeWithPrivacyNotice, privacyNoticeWhat
 import { componerRespuestaConResumen } from "../../agent-tools/cierre-maquina.ts";
 import { asegurarSaludoInicial, conFaltanteDelMinimo, quitarAfirmacionDePedidoRegistrado } from "../../whatsapp/guards.ts";
 import { riesgoAntesDelModelo, textoFinalDelServidor, type MensajeDelHilo } from "./espejo-servidor.ts";
+import { ocultarDireccionGuardada } from "../../whatsapp/cerebro-v2/texto-final.ts";
 import { evaluarCaso } from "./graders.ts";
 import { CONTRATO_OBJETIVO, Mundo, cargarMenu, cargarSuite } from "./mundo.ts";
 import type { CasoEval, ResultadoCaso } from "./tipos.ts";
@@ -345,6 +346,8 @@ async function correrCaso(caso: CasoEval, mundo: Mundo, llamarBase: Llamador, he
       // con el aviso al equipo hecho en el turno se dice la verdad (PM_COPY.pedidoSinRegistrarEscalado). Ronda 95, C21 de la r5: «Ya quedó registrado el aviso de la falla».
       if ((crudo.toolCalls?.length ?? 0) === 0) texto = honestidadDelServidor(texto, mundo.comandas.length, escalacionOkEnTurno);
       if ((crudo.toolCalls?.length ?? 0) === 0 && mundo.comandas.length === comandasAntes) texto = conFaltanteDelMinimo(texto, errorDeMinimoEnTurno);
+      // Espejo del candado R11 del servidor (llm-turn-handler.ts): la dirección guardada no se lee completa.
+      if ((crudo.toolCalls?.length ?? 0) === 0) texto = ocultarDireccionGuardada(texto, agente.map((m) => ({ role: m.role, content: m.content })));
       const r = { ...crudo, text: conAvisoDePrivacidad(texto) };
       const llamadas = r.toolCalls ?? [];
       if (r.text) mundo.agente(r.text);
