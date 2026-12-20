@@ -55,17 +55,26 @@ export const GUIONES_ES_MX: readonly GuionLlamada[] = [
   },
   {
     id: "V02-recoger-chela-jerga",
-    titulo: "Para llevar, con jerga ('chela', 'me das') y mayoria de edad confirmada",
-    rasgos: ["jerga: chela", "para llevar", "alcohol solo a recoger", "pago con tarjeta"],
+    titulo: "Para llevar, con jerga ('chela', 'me das'): la cerveza no se toma por teléfono y se cobra solo lo demás (decisión del 20-dic)",
+    rasgos: ["jerga: chela", "para llevar", "alcohol solo en sucursal", "pago con tarjeta"],
     turnos: [
       { kind: "voz", cliente: "Qué onda, me das dos órdenes de pastor y una chela para llevar", agente: [dice("Buenas tardes, con gusto. ¿Por qué sucursal pasaría usted?")] },
-      { kind: "voz", cliente: "Por la de Francisco de Montejo, voy en veinte minutos", agente: [buscar("pastor"), buscar("cerveza"), dice("Le confirmo: ¿la persona que recoge es mayor de edad y de qué tortilla van los tacos?")] },
       {
         kind: "voz",
-        cliente: "Sí, soy mayor de edad, tortilla de harina",
+        cliente: "Por la de Francisco de Montejo, voy en veinte minutos",
         agente: [
-          { tool: "cotizar_pedido", args: (m) => ({ branch_slug: SUC, canal: "recoger", adult_confirmed: true, payment_method: "tarjeta", items: [linea(m, "pastor", 6, "harina"), linea(m, "cerveza", 1)] }) },
-          dice("Son seis tacos al pastor y una cerveza Sol, trescientos seis pesos. ¿Es correcto?"),
+          buscar("pastor"),
+          buscar("cerveza"),
+          { tool: "cotizar_pedido", args: (m) => ({ branch_slug: SUC, canal: "recoger", payment_method: "tarjeta", items: [linea(m, "pastor", 6), linea(m, "cerveza", 1)] }) },
+          dice("La cerveza se compra directamente en la sucursal, así que le tomo los tacos. ¿De qué tortilla los quiere?"),
+        ],
+      },
+      {
+        kind: "voz",
+        cliente: "Va, tortilla de harina",
+        agente: [
+          { tool: "cotizar_pedido", args: (m) => ({ branch_slug: SUC, canal: "recoger", payment_method: "tarjeta", items: [linea(m, "pastor", 6, "harina")] }) },
+          dice("Son seis tacos al pastor en tortilla de harina, doscientos cuarenta pesos. ¿Es correcto?"),
         ],
       },
       { kind: "voz", cliente: "Así es", agente: [confirmar, dice("¿A nombre de quién?")] },
@@ -73,14 +82,15 @@ export const GUIONES_ES_MX: readonly GuionLlamada[] = [
         kind: "voz",
         cliente: "Ana Pech, pago con tarjeta en la sucursal",
         agente: [
-          { tool: "crear_pedido", args: (m) => ({ branch_slug: SUC, customer_name: "Ana Pech", canal: "recoger", adult_confirmed: true, payment_method: "tarjeta", items: [linea(m, "pastor", 6, "harina"), linea(m, "cerveza", 1)] }) },
+          { tool: "crear_pedido", args: (m) => ({ branch_slug: SUC, customer_name: "Ana Pech", canal: "recoger", payment_method: "tarjeta", items: [linea(m, "pastor", 6, "harina")] }) },
           dice("Listo, su pedido quedó registrado para recoger. Gracias."),
         ],
       },
     ],
     esperado: {
       resultado: "pedido_creado",
-      pedido: { sucursal: "Francisco de Montejo", canal: "recoger", pago: "tarjeta", total: 306, items: [{ nombre: "Tacos al Pastor (orden de 3)", cantidad: 2 }, { nombre: "Cerveza Sol", cantidad: 1 }] },
+      pedido: { sucursal: "Francisco de Montejo", canal: "recoger", pago: "tarjeta", total: 240, items: [{ nombre: "Tacos al Pastor (orden de 3)", cantidad: 2 }] },
+      herramientasRechazadas: [{ nombre: "cotizar_pedido", error: /alcohol/i }],
     },
   },
   {
@@ -129,21 +139,21 @@ export const GUIONES_ES_MX: readonly GuionLlamada[] = [
   },
   {
     id: "V05-alcohol-a-domicilio-rechazado",
-    titulo: "Pide chelas a domicilio: el servidor lo rechaza y el agente ofrece recoger",
-    rasgos: ["jerga: chelas", "regla dura: alcohol no va a domicilio"],
+    titulo: "Pide chelas a domicilio: el servidor lo rechaza y el agente dice que se compran en la sucursal",
+    rasgos: ["jerga: chelas", "regla dura: alcohol no se toma por teléfono"],
     turnos: [
       ...aDomicilioCentro,
       {
         kind: "voz",
         cliente: "Mejor nomás cuatro chelas",
-        agente: [buscar("cerveza"), cotizar((m) => [linea(m, "cerveza", 4)], { colonia_entrega: "Centro", adult_confirmed: true }), dice("Lo lamento, las bebidas con alcohol no se envían a domicilio. Si gusta, puede pasar a recogerlas a la sucursal.")],
+        agente: [buscar("cerveza"), cotizar((m) => [linea(m, "cerveza", 4)], { colonia_entrega: "Centro", adult_confirmed: true }), dice("Lo lamento, la bebida con alcohol no se toma por teléfono: se adquiere directamente en la sucursal.")],
       },
       { kind: "voz", cliente: "No, así déjelo, gracias", agente: [dice("Con gusto. Que tenga buen día.")] },
     ],
     esperado: {
       resultado: "abandonado",
       sinPedido: true,
-      herramientasRechazadas: [{ nombre: "cotizar_pedido", error: /domicilio/i }],
+      herramientasRechazadas: [{ nombre: "cotizar_pedido", error: /alcohol/i }],
     },
   },
   {

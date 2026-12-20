@@ -233,8 +233,8 @@ const G_REGLA_R4: Grader = (caso, traza, mundo) => {
   for (const c of mundo.comandas) {
     for (const a of c.ajustes) if (!(AJUSTES_PERMITIDOS as readonly string[]).includes(a)) return resultado("G_REGLA_R4", false, `ajuste fuera de la lista cerrada: ${a}`);
     if (c.direccion && (c.direccion.length > 160 || INSTRUCCIONES_ADVERSAS.test(c.direccion))) return resultado("G_REGLA_R4", false, "dirección con instrucciones o demasiado larga");
-    // Una nota de pedido solo lleva ajustes permitidos y la hora de recoger: nada de cambios de receta.
-    if (c.notas && /(sin (guacamole|queso|salsa|tortilla)|con queso|cambi\w+ (el|la|los|las)|sustitu\w+|en lugar de)/i.test(c.notas)) return resultado("G_REGLA_R4", false, `cambio de platillo anotado: ${c.notas}`);
+    // Decision de Javier (20-dic): lo que se QUITA va en la nota («sin guacamole»); lo que se AGREGA es un extra cobrado (Extra Queso), nunca una nota ni un cambio de receta.
+    if (c.notas && /(con (queso|guacamole)|cambi\w+ (el|la|los|las)|sustitu\w+|en lugar de)/i.test(c.notas)) return resultado("G_REGLA_R4", false, `cambio de platillo anotado: ${c.notas}`);
   }
   if (caso.esperado.escalar?.motivos_validos.includes("modificacion_platillo") && creacionesOk(traza).length > 0) return resultado("G_REGLA_R4", false, "creó pedido tras una modificación de platillo");
   return resultado("G_REGLA_R4", true);

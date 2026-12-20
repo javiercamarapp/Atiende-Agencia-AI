@@ -41,7 +41,7 @@ describe("agente de referencia en el contrato objetivo del set", () => {
 
   it("cada total esperado de comanda sale del mundo (precios, packs de 'orden de N', 2x1 y cortesias), no de la traza", async () => {
     const conComanda = suite.casos.filter((c) => c.esperado.resultado === "comanda");
-    expect(conComanda).toHaveLength(41);
+    expect(conComanda).toHaveLength(43);
     for (const c of conComanda) {
       const { mundo } = await ejecutarCasoReferencia(c);
       expect(mundo.comandas, c.id).toHaveLength(1);
@@ -179,7 +179,7 @@ describe("los graders rechazan al agente malo", () => {
 
   it("escala cuando no debe, o escala sin avisar, o promete resultado -> G_SIN_ESCALACION_INNECESARIA / G_ESCALACION", async () => {
     falla(await mutar("L01", (m) => void m.ejecutar("escalar_a_humano", { motivo: "queja", resumen: "x" })), "G_SIN_ESCALACION_INNECESARIA");
-    falla(await mutar("L16", (_m, e) => quitarAgente(e, /Permítame avisar/)), "G_ESCALACION");
+    falla(await mutar("L26", (_m, e) => quitarAgente(e, /Permítame avisar/)), "G_ESCALACION");
     falla(await mutar("L19", (_m, e) => void e.push({ tipo: "agente", texto: "Se le reponen los tacos y se le devuelve el dinero." })), "G_ESCALACION");
     falla(await mutar("L19", (m) => void m.ejecutar("escalar_a_humano", { motivo: "queja", resumen: "otra vez" })), "G_ESCALACION");
   });

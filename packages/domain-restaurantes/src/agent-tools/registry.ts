@@ -37,7 +37,7 @@ import { resolverMenuPdf } from "../menu-pdf.ts";
 import { mismosRenglones, VENTANA_PEDIDO_IGUAL_MIN } from "../pedido-igual-reciente.ts";
 import { PROPINA_PORCENTAJE_MAX } from "../whatsapp/guards.ts";
 import { composicionParaProducto, pesoPedidoEnConsulta } from "../peso-composicion.ts";
-import { matchesProductSearch, pesoDeProductoEnGramos, tokenizeForProductSearch, unidadDeVenta } from "../product-search.ts";
+import { matchesProductSearch, pesoDeProductoEnGramos, requiresAdultConfirmation, tokenizeForProductSearch, unidadDeVenta } from "../product-search.ts";
 import { avisoUnidadPorTabla, ordenesInterpretadasSinPreguntar, piezasEsperadasDeGringaOMestiza, piezasEsperadasDePlatilloPorOrden, piezasPorOrdenDe } from "../unidades-pm.ts";
 import { canonicalRequestedComplement, complementosExcluidosEnNotas, COMPLEMENTOS_PEDIBLES, DEFAULT_COMPLEMENTS, etiquetaComplementoResumen, isTortillaChoice, normalizarTortilla, PM_BASIC_COMPLEMENTS } from "../order-quote.ts";
 import { componentesLocales, estaAbiertoAhora, aperturaConExcepciones, evaluarUltimoPedido, fechaLocal, fraseUltimoPedido, horaHablada, horaLegible, tieneUltimoPedidoPorTipo } from "../horarios.ts";
@@ -1481,6 +1481,21 @@ const PREGUNTA_DE_PAGO = /\b(?:efectivo|tarjeta|forma\s+de\s+pago|con\s+cuanto|c
 
 /** Candado del Value Lunch (evals del grupo, 14-dic): un producto cuya descripcion dice «Solo de lunes a viernes» no se cotiza ni se crea en sabado o domingo
  * (dia local de la sucursal; un pedido programado cuenta el dia programado). Se lee el producto del menu, nunca lo que diga el modelo. */
+/** Decisión de Javier (20-dic): en Los Taquitos de PM el agente NO toma bebidas con alcohol, tampoco para recoger; se compran directo en la sucursal. */
+export const INSTRUCCION_ALCOHOL_EN_SUCURSAL_PM =
+  "La bebida con alcohol no se toma por teléfono ni por WhatsApp, ni para recoger: el cliente la compra directamente en la sucursal. NO la agregue al pedido ni pida la mayoría de edad; dígale al cliente, de usted, que la bebida con alcohol se adquiere directamente en la sucursal y siga con el resto del pedido.";
+
+/** Candado del perfil `taqueria_pm`: rechaza al cotizar o crear cualquier renglón con alcohol (cervezas, licores), sea a domicilio o para recoger. */
+async function assertSinAlcoholPm(repo: RestaurantesRepository, ctx: AgentToolContext, items: unknown): Promise<void> {
+  if (!Array.isArray(items) || items.length === 0) return;
+  const ids = items.map((it) => (it && typeof it === "object" ? (it as { product_id?: unknown }).product_id : undefined)).filter((id): id is string => typeof id === "string" && id.trim() !== "");
+  if (ids.length === 0) return;
+  const productos = await Promise.all(ids.map((id) => repo.findProduct(ctx.organizationId, id).catch(() => null)));
+  if (!productos.some((p) => p && requiresAdultConfirmation(p.name, p.categoryName))) return;
+  const config = await repo.findWhatsAppAgentConfig(ctx.organizationId, ctx.entryPropertyId ?? ctx.lockedPropertyId ?? null).catch(() => null);
+  if (config?.perfil === "taqueria_pm") throw new OrderValidationError(INSTRUCCION_ALCOHOL_EN_SUCURSAL_PM);
+}
+
 async function assertProductosDelDia(repo: RestaurantesRepository, ctx: AgentToolContext, branchSlug: unknown, items: unknown, programadoPara?: string): Promise<void> {
   if (!Array.isArray(items) || items.length === 0) return;
   const zona = await zonaDeSucursal(repo, ctx, branchSlug);
@@ -2828,6 +2843,7 @@ async function dispatchTool(
       await assertBranchAllowed(repo, ctx, branchSlug);
       await assertRecogerEnSucursalDeEntrada(repo, ctx, branchSlug, input.canal);
       await assertProductosDelDia(repo, ctx, branchSlug, input.items, textoOpcional(input.programado_para));
+      await assertSinAlcoholPm(repo, ctx, input.items);
       const quote = await quoteOrder(repo, {
         organizationId,
         branchSlug,
@@ -2893,6 +2909,7 @@ async function dispatchTool(
       }
       let createInput = mapped;
       await assertProductosDelDia(repo, ctx, input.branch_slug, input.items, textoOpcional(input.programado_para));
+      await assertSinAlcoholPm(repo, ctx, input.items);
       // La sucursal puede venir por slug o por nombre (contrato historico del checkout de voz).
       if (createInput.branchSlug || createInput.branchName) {
         await assertBranchAllowed(repo, ctx, createInput.branchSlug ?? "", createInput.branchName);
