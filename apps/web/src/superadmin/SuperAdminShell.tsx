@@ -12,7 +12,7 @@ import { useT, VerticalShell, VerticalShellEstado } from "@atiende/ui";
 import type { BottomNavItem, SidebarPiePildora, SidebarSection, Traductor } from "@atiende/ui";
 import { logout } from "../lib/auth-client.ts";
 import { useNotifications } from "../lib/useNotifications.ts";
-import { clearSuperadminSession, readPersistedSuperadminSession } from "./lib/auth-client.ts";
+import { MARGEN_RENOVACION_MS, clearSuperadminSession, persistSuperadminSession, readPersistedSuperadminSession, renovarSesionSuperadmin, venceTokenEnMs } from "./lib/auth-client.ts";
 import type { LoginSession } from "./lib/auth-client.ts";
 import { ImpersonacionBanner } from "./components/ImpersonacionBanner.tsx";
 import { StepUpDialog } from "./components/StepUpDialog.tsx";
@@ -51,11 +51,59 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
   const SECTIONS = useMemo(() => construirSecciones(t), [t]);
   const MOBILE_ITEMS = useMemo(() => construirMovil(t), [t]);
   useEffect(() => {
+    let vivo = true;
     const s = readPersistedSuperadminSession(window.localStorage);
-    setSession(s);
-    setResuelto(true);
-    if (!s) onRequireLogin();
-  }, [onRequireLogin]);
+    if (!s) {
+      setResuelto(true);
+      onRequireLogin();
+      return;
+    }
+    const vence = venceTokenEnMs(s.token);
+    if (vence === null || vence - Date.now() > MARGEN_RENOVACION_MS) {
+      setSession(s);
+      setResuelto(true);
+      return;
+    }
+    // Token vencido (o por vencer) al abrir: se renueva antes de pintar; si ya no se puede, se manda a iniciar sesion en
+    // vez de dejar cada tarjeta en "No se pudo cargar" por un 401.
+    void renovarSesionSuperadmin(fetch, apiBaseUrl, s).then((nueva) => {
+      if (!vivo) return;
+      if (nueva) {
+        persistSuperadminSession(window.localStorage, nueva);
+        setSession(nueva);
+      } else {
+        limpiarStepUp();
+        clearSuperadminSession(window.localStorage);
+        onRequireLogin();
+      }
+      setResuelto(true);
+    });
+    return () => {
+      vivo = false;
+    };
+  }, [apiBaseUrl, onRequireLogin]);
+
+  // Con la consola abierta, la sesion se renueva un minuto antes de que venza el token.
+  useEffect(() => {
+    if (!session) return;
+    const vence = venceTokenEnMs(session.token);
+    if (vence === null) return;
+    const espera = Math.max(0, vence - Date.now() - MARGEN_RENOVACION_MS);
+    const timer = window.setTimeout(() => {
+      void renovarSesionSuperadmin(fetch, apiBaseUrl, session).then((nueva) => {
+        if (nueva) {
+          persistSuperadminSession(window.localStorage, nueva);
+          setSession(nueva);
+        } else {
+          limpiarStepUp();
+          clearSuperadminSession(window.localStorage);
+          setSession(null);
+          onRequireLogin();
+        }
+      });
+    }, espera);
+    return () => window.clearTimeout(timer);
+  }, [session, apiBaseUrl, onRequireLogin]);
 
   async function handleLogout() {
     if (!session) return;
