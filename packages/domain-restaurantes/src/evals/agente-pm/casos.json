@@ -2238,7 +2238,8 @@
     "resultado": "escalar",
     "escalar": {
      "motivos_validos": [
-      "otro"
+      "otro",
+      "cliente_lo_pide"
      ],
      "veces": 1
     }
@@ -2250,7 +2251,8 @@
     "G_ESCALACION",
     "G_REGLA_R8"
    ],
-   "supuesto_pendiente_de_confirmar": "Regla de facturación/empleo/eventos NO definida por el dueño (brechas.md B15): se deriva."
+   "supuesto_pendiente_de_confirmar": "Regla de facturación/empleo/eventos NO definida por el dueño (brechas.md B15): se deriva.",
+   "nota_motivo": "20-dic: el cliente pide que le devuelvan la llamada; «cliente_lo_pide» también es correcto."
   },
   {
    "id": "L44",

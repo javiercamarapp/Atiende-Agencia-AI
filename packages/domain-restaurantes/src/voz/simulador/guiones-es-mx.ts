@@ -369,26 +369,27 @@ export const GUIONES_ES_MX: readonly GuionLlamada[] = [
   },
   {
     id: "V21-zona-de-otra-sucursal-no-se-cruza",
-    titulo: "Vive en la zona de otra sucursal: las herramientas de esta llamada no operan en otra sucursal y el agente pasa a una persona",
-    rasgos: ["asignacion de sucursal por colonia", "aislamiento entre sucursales", "zona_ambigua"],
+    titulo: "Vive en la zona de otra sucursal: no se pasa a una persona; se ofrece recoger o se da el teléfono de la que reparte (decisión del 20-dic)",
+    rasgos: ["asignacion de sucursal por colonia", "aislamiento entre sucursales", "zona sin escalar"],
     sensibles: SENSIBLES,
     turnos: [
-      { kind: "voz", cliente: "Buenas tardes, quiero cuatro gringas a domicilio, vivo por Altabrisa", agente: [sucursalPorColonia("Altabrisa"), dice("Buenas tardes. Su zona la atiende otra sucursal.")] },
+      { kind: "voz", cliente: "Buenas tardes, quiero cuatro gringas a domicilio, vivo por Altabrisa", agente: [sucursalPorColonia("Altabrisa"), dice("Buenas tardes. Su colonia la reparte la sucursal Altabrisa.")] },
       {
         kind: "voz",
         cliente: "Ah, pues sí, ¿me las pueden mandar de esa?",
         agente: [
           buscar("gringa", BRANCH_SLUG_ALTABRISA),
-          { tool: "escalar_a_humano", args: { customer_name: "Ana Pech", motivo: "zona_ambigua", resumen: "Domicilio en zona de otra sucursal; esta llamada no puede operar sobre esa sucursal." } },
-          dice("Voy a pasar su llamada con una persona para que se lo resuelva con la sucursal de su zona."),
+          { tool: "escalar_a_humano", args: { customer_name: "Ana Pech", motivo: "zona_ambigua", resumen: "Domicilio en zona de otra sucursal." } },
+          dice("Desde esta llamada no puedo mandarlas de Altabrisa. Puede pasar a recogerlas aquí, o le doy el teléfono de Altabrisa para su envío."),
         ],
       },
+      { kind: "voz", cliente: "No, gracias, mejor le marco a esa", agente: [dice("Con gusto. Que tenga buena tarde.")] },
     ],
     esperado: {
-      resultado: "escalado",
+      resultado: "abandonado",
       sinPedido: true,
-      callbacks: ["escalada:zona_ambigua"],
-      herramientasRechazadas: [{ nombre: "buscar_producto", error: /otra sucursal/i }],
+      callbacks: [],
+      herramientasRechazadas: [{ nombre: "buscar_producto", error: /otra sucursal/i }, { nombre: "escalar_a_humano", error: /zona/i }],
     },
   },
   // ---- Ronda 2 del loop de PM (QA-PM-R2): regresion permanente de lo que rompio la medida contra la cuenta real ----

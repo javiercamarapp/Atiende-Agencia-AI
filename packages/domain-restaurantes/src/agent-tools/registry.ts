@@ -938,7 +938,8 @@ const RESUMEN_DE_ZONA = /\b(?:zonas?|cobertura|colonia)\b|\bsucursal\b.{0,80}\b(
 const RESUMEN_DE_OTRO_ASUNTO = /\b(?:queja|reclam\w*|alergi\w*|factur\w*|cancel\w*|cobr\w*|cargo|emple\w*|evento|repartidor)\b/;
 
 async function escaladaDeZonaInnecesaria(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
-  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp") return false;
+  // Decisión de Javier (20-dic, pregunta 21): por llamada tampoco se escala por la zona; se ofrece recoger o se da el teléfono de la sucursal que reparte.
+  if (!((ctx.cerebroV2 && ctx.channel === "whatsapp") || ctx.channel === "voz")) return false;
   const motivo = normalizarMotivoEscalacion(input.motivo);
   if (motivo !== "zona_ambigua" && motivo !== "otro" && motivo !== "cliente_lo_pide") return false;
   if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm") return false;
