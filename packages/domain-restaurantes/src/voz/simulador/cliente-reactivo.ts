@@ -102,6 +102,8 @@ export interface OpcionesClienteReactivo {
   readonly baseUrl?: string;
   /** Silencio del agente que se espera antes de contestar (por omision 2500 ms: con 1500 llegaban pedazos tardios de la transcripcion; 0 en pruebas). */
   readonly quietudMs?: number;
+  /** Tope de espera a que el agente hable tras una herramienta antes de contestar (por omision 8 s). */
+  readonly maxTrasHerramientaMs?: number;
 }
 
 export function crearClienteReactivoVoz(opts: OpcionesClienteReactivo): ClienteReactivo {
@@ -116,6 +118,7 @@ export function crearClienteReactivoVoz(opts: OpcionesClienteReactivo): ClienteR
   return {
     // Gemini Live entrega la transcripcion del agente por pedazos y algunos llegan despues de su fin de turno.
     quietudMs: opts.quietudMs ?? 2500,
+    ...(opts.maxTrasHerramientaMs ? { maxTrasHerramientaMs: opts.maxTrasHerramientaMs } : {}),
     async decir({ planeado, guionCliente, transcripcion }) {
       if (agenteNoContesto(transcripcion)) {
         const ultimo = transcripcion.filter((t) => t.rol === "cliente").at(-1)?.texto;

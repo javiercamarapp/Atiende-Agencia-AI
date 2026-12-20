@@ -31,7 +31,7 @@ export interface OpcionesRealVoz {
   /** Anexa el bloque de naturalidad del preset restaurante-humano (VOZ_EVALS_HUMANIZAR=1): para comprobar con el LLM real que no rompe ninguna regla dura. */
   readonly humanizar?: boolean;
   /** Cliente reactivo (por omision) o turnos fijos del guion (`null`, VOZ_EVALS_CLIENTE_FIJO=1). */
-  readonly cliente?: { readonly apiKey: string; readonly model: string; readonly baseUrl?: string } | null;
+  readonly cliente?: { readonly apiKey: string; readonly model: string; readonly baseUrl?: string; readonly maxTrasHerramientaMs?: number } | null;
   /** Solo pruebas: socket falso en lugar del WebSocket real. */
   readonly crearSocket?: CrearSocketLive;
 }
@@ -74,7 +74,7 @@ export function opcionesRealVozDesdeEntorno(env: Readonly<Record<string, string 
     guiones: env.VOZ_EVALS_GUIONES?.split(",").map((s) => s.trim()).filter(Boolean),
     voiceId: env.VOZ_EVALS_VOZ || "Kore",
     humanizar: env.VOZ_EVALS_HUMANIZAR === "1",
-    cliente: clienteFijo ? null : { apiKey: env.OPENROUTER_API_KEY!, model: env.VOZ_EVALS_MODEL_CLIENTE || "openai/gpt-6-luna" },
+    cliente: clienteFijo ? null : { apiKey: env.OPENROUTER_API_KEY!, model: env.VOZ_EVALS_MODEL_CLIENTE || "openai/gpt-6-luna", ...(Number(env.VOZ_EVALS_MAX_TRAS_HERRAMIENTA_MS) > 0 ? { maxTrasHerramientaMs: Number(env.VOZ_EVALS_MAX_TRAS_HERRAMIENTA_MS) } : {}) },
   };
 }
 
