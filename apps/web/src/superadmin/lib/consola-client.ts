@@ -236,7 +236,8 @@ export function fechaHoraCorta(iso: string | null): string | null {
   return d.toLocaleString(localeActivo(), { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-const VERTICALES_CONSOLA = ["hoteles", "restaurantes", "citas", "licitaciones", "despachos", "rentas", "plataforma"] as const;
+// Atiende solo opera restaurantes; una fila historica de una vertical retirada se muestra con su clave tal cual (`?? vertical`).
+const VERTICALES_CONSOLA = ["restaurantes", "plataforma"] as const;
 /** Nombre visible de cada vertical, en el idioma activo (traduce en cada lectura). */
 export const NOMBRE_VERTICAL: Readonly<Record<string, string>> = etiquetasTraducidas(VERTICALES_CONSOLA, (v) => `superadmin.comun.vertical.${v}` as const, superadminComun);
 

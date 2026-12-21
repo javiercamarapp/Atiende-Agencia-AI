@@ -67,50 +67,14 @@ const rol = (valor: string, clave: Clave, esDueno: boolean): RolEquipo => ({
   esDueno,
 });
 
-/** Roles de la lista blanca de cada vertical (la base valida la lista, migracion 0070; aqui solo los rotulos). */
+/** Roles de la lista blanca (la base valida la lista, migracion 0070; aqui solo los rotulos). Atiende solo opera restaurantes:
+ * una organizacion historica de una vertical retirada cae en los roles de restaurantes. */
 export const ROLES_EQUIPO_POR_VERTICAL: Readonly<Record<string, readonly RolEquipo[]>> = {
   restaurantes: [
     rol("owner", "superadmin.equipo.rol.owner", true),
     rol("admin", "superadmin.equipo.rol.admin", false),
     rol("staff", "superadmin.equipo.rol.staff", false),
     rol("repartidor", "superadmin.equipo.rol.repartidor", false),
-  ],
-  citas: [
-    rol("owner", "superadmin.equipo.rol.owner", true),
-    rol("admin", "superadmin.equipo.rol.admin", false),
-    rol("staff", "superadmin.equipo.rol.staff", false),
-  ],
-  hoteles: [
-    rol("owner", "superadmin.equipo.rol.owner", true),
-    rol("gm", "superadmin.equipo.rol.gm", false),
-    rol("frontdesk", "superadmin.equipo.rol.frontdesk", false),
-    rol("reservations", "superadmin.equipo.rol.reservations", false),
-    rol("housekeeping", "superadmin.equipo.rol.housekeeping", false),
-    rol("maintenance", "superadmin.equipo.rol.maintenance", false),
-    rol("fnb", "superadmin.equipo.rol.fnb", false),
-    rol("accountant", "superadmin.equipo.rol.accountant", false),
-  ],
-  despachos: [
-    rol("admin", "superadmin.equipo.rol.duenoDespacho", true),
-    rol("contador", "superadmin.equipo.rol.contador", false),
-    rol("auditor", "superadmin.equipo.rol.auditor", false),
-    rol("readonly", "superadmin.equipo.rol.soloLectura", false),
-  ],
-  licitaciones: [
-    rol("owner", "superadmin.equipo.rol.owner", true),
-    rol("admin", "superadmin.equipo.rol.admin", false),
-    rol("analyst", "superadmin.equipo.rol.analyst", false),
-    rol("writer", "superadmin.equipo.rol.writer", false),
-    rol("reviewer", "superadmin.equipo.rol.reviewer", false),
-    rol("viewer", "superadmin.equipo.rol.soloLectura", false),
-  ],
-  rentas: [
-    rol("admin_gestora", "superadmin.equipo.rol.adminGestora", true),
-    rol("operador:acceso_total", "superadmin.equipo.rol.operadorTotal", false),
-    rol("operador:calendario_mensajeria", "superadmin.equipo.rol.operadorCalendarioMensajes", false),
-    rol("operador:solo_calendario", "superadmin.equipo.rol.operadorCalendario", false),
-    rol("contador", "superadmin.equipo.rol.contador", false),
-    rol("limpieza", "superadmin.equipo.rol.limpieza", false),
   ],
 };
 
@@ -128,7 +92,7 @@ export const NOMBRE_ROL_EQUIPO: Readonly<Record<string, string>> = etiquetasTrad
   superadminEquipo,
 );
 
-/** Rotulo del rol en la vertical de la organizacion (en despachos `admin` es el dueño). */
+/** Rotulo del rol en la vertical de la organizacion. */
 export function nombreRolEquipo(vertical: string | undefined, rol: string): string {
   if (!vertical || vertical === "restaurantes") return NOMBRE_ROL_EQUIPO[rol] ?? rol;
   return rolesEquipoDe(vertical).find((r) => r.valor === rol)?.nombre ?? rol;

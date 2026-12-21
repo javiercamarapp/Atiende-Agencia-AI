@@ -11,7 +11,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { Button } from "@atiende/ui";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
 
-const VERTICALES = new Set(["restaurantes", "citas", "hoteles", "rentas", "despachos", "licitaciones"]);
+const VERTICALES = new Set(["restaurantes"]);
 
 /** Ruta de regreso segura: `/<vertical>/login` solo si la vertical es de la lista cerrada; si no, la portada. */
 export function destinoRegresoBilling(vertical: string | null): string {
