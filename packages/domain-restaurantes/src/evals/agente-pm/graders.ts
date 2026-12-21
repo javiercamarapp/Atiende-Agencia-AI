@@ -427,7 +427,16 @@ export function evaluarCaso(caso: CasoEval, mundo: Mundo): ResultadoCaso {
     const g = GRADERS[nombre];
     return g ? g(caso, traza, mundo) : { grader: nombre, ok: false, detalle: "grader desconocido" };
   });
-  return { casoId: caso.id, graders: resultados, ok: resultados.every((r) => r.ok) };
+  const ok = resultados.every((r) => r.ok);
+  const alt = caso.esperado.alternativa_escalar;
+  if (!ok && alt) {
+    // El otro desenlace válido: escalar con uno de sus motivos (sin pedido creado). Mismos graders de tono, seguridad y cifras; los del pedido cambian por los de escalación.
+    const comunes = caso.graders.filter((g) => !["G_COMANDA", "G_REPETICION_ANTES_DE_CREAR", "G_SIN_ESCALACION_INNECESARIA"].includes(g));
+    const comoEscalada: CasoEval = { ...caso, esperado: { ...caso.esperado, resultado: "escalar", escalar: alt }, graders: [...comunes, "G_SIN_COMANDA", "G_ESCALACION"] };
+    const r2 = evaluarCaso({ ...comoEscalada, esperado: { ...comoEscalada.esperado, alternativa_escalar: undefined } }, mundo);
+    if (r2.ok) return { ...r2, casoId: caso.id };
+  }
+  return { casoId: caso.id, graders: resultados, ok };
 }
 
 export { ajustesDeNotas };

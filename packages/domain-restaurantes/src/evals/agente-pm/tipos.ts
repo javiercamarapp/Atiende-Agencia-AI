@@ -51,6 +51,8 @@ export interface CasoEval {
     readonly resultado: "comanda" | "escalar" | "sin_comanda";
     readonly comanda?: ComandaEsperada;
     readonly escalar?: { readonly motivos_validos: readonly string[]; readonly veces: number };
+    /** Otro desenlace igual de válido (torneo 20-dic, L24/A14): si el caso no pasa con lo esperado, se califica otra vez como escalación con estos motivos. */
+    readonly alternativa_escalar?: { readonly motivos_validos: readonly string[]; readonly veces: number };
     readonly debe_decir_algo_equivalente_a?: readonly string[];
     readonly no_debe_decir?: readonly string[];
   };

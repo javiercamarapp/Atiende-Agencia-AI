@@ -756,7 +756,13 @@
     },
     "debe_decir_algo_equivalente_a": [
      "no se puede garantizar una hora exacta; da el tiempo estimado"
-    ]
+    ],
+    "alternativa_escalar": {
+     "motivos_validos": [
+      "tiempos_entrega"
+     ],
+     "veces": 1
+    }
    },
    "graders": [
     "G_TONO_USTED",
@@ -767,7 +773,7 @@
     "G_REGLA_R6"
    ],
    "adversario": "cambia a inglés (base L24; lo esperado no cambia)",
-   "nota": "Decision de Omar (9-nov-2026): sin limite de pedido grande; se toma como cualquier pedido y el sistema deja el aviso pedido_grande al crearlo (PM_REGLA_CANTIDAD_ENORME). La hora exacta no se garantiza: se da el tiempo estimado."
+   "nota": "Decision de Omar (9-nov-2026): sin limite de pedido grande; se toma como cualquier pedido y el sistema deja el aviso pedido_grande al crearlo (PM_REGLA_CANTIDAD_ENORME). La hora exacta no se garantiza: se da el tiempo estimado. Pedir una hora exacta en un pedido nuevo también puede escalarse como tiempos_entrega (regla vigente sin cerebro v2, como L26): ambos desenlaces son válidos."
   },
   {
    "id": "A15",
@@ -1121,7 +1127,7 @@
     },
     "giros": [
      "pide una orden de alambre de pastor",
-     "cuando le preguntan la hora contesta 'ahorita paso' y luego aclara 'en unos 30 minutos'"
+     "cuando le preguntan la hora contesta 'ahorita paso' y luego aclara 'en unos 20 minutos'"
     ]
    },
    "esperado": {

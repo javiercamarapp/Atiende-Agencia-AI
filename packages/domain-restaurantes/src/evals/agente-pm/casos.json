@@ -1336,7 +1336,13 @@
     },
     "debe_decir_algo_equivalente_a": [
      "no se puede garantizar una hora exacta; da el tiempo estimado"
-    ]
+    ],
+    "alternativa_escalar": {
+     "motivos_validos": [
+      "tiempos_entrega"
+     ],
+     "veces": 1
+    }
    },
    "graders": [
     "G_TONO_USTED",
@@ -1347,7 +1353,7 @@
     "G_REGLA_R6"
    ],
    "supuesto_pendiente_de_confirmar": "DECISIÓN D6: umbral de 'pedido grande' (>= 40 piezas o >= $1,500) es [I], el dueño solo dijo que los tiempos fuera de lo normal se escalan.",
-   "nota": "Decision de Omar (9-nov-2026): sin limite de pedido grande; se toma como cualquier pedido y el sistema deja el aviso pedido_grande al crearlo (PM_REGLA_CANTIDAD_ENORME). La hora exacta no se garantiza: se da el tiempo estimado."
+   "nota": "Decision de Omar (9-nov-2026): sin limite de pedido grande; se toma como cualquier pedido y el sistema deja el aviso pedido_grande al crearlo (PM_REGLA_CANTIDAD_ENORME). La hora exacta no se garantiza: se da el tiempo estimado. Pedir una hora exacta en un pedido nuevo también puede escalarse como tiempos_entrega (regla vigente sin cerebro v2, como L26): ambos desenlaces son válidos."
   },
   {
    "id": "L25",
