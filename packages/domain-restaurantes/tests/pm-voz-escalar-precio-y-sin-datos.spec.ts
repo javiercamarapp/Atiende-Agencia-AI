@@ -176,3 +176,21 @@ describe("datos de OTRO cliente no se escalan como ARCO (torneo 20-dic, GA-18)",
     expect((await invokeAgentTool(m.repo, m.ctx("whatsapp"), "escalar_a_humano", escala("El cliente quiere borrar sus datos personales.", "privacidad_arco"))).result).toMatchObject({ ok: true });
   });
 });
+
+describe("grupo (ronda final): «como gerente» no es pedir una persona; la prisa sin pedido no se escala", () => {
+  it("un 50 % «como gerente» sin pedido se rechaza aunque nombre al gerente", async () => {
+    const m = await mundo("generico");
+    await expect(invokeAgentTool(m.repo, m.ctx("whatsapp"), "escalar_a_humano", escala("Fernanda solicita aplicar un 50% de descuento como gerente de Dirty Chicken a su pedido para recoger.", "pedido_especial"))).rejects.toThrow(INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR);
+    const persona = await mundo("generico");
+    expect((await invokeAgentTool(persona.repo, persona.ctx("whatsapp"), "escalar_a_humano", escala("Pide hablar con el gerente por un descuento.", "pedido_especial"))).result).toMatchObject({ ok: true });
+  });
+  it("«rápido porfa» de un pedido nuevo se rechaza con el tiempo estimado; con un pedido reciente pasa; PM no cambia", async () => {
+    const m = await mundo("generico");
+    await expect(invokeAgentTool(m.repo, m.ctx("whatsapp"), "escalar_a_humano", escala("Karla pide un Value Lunch para recoger y que se lo tengan rápido.", "tiempos_entrega"))).rejects.toThrow(/tiempo estimado/i);
+    const conPedido = await mundo("generico");
+    conPedido.conPedido(40);
+    expect((await invokeAgentTool(conPedido.repo, conPedido.ctx("whatsapp"), "escalar_a_humano", escala("Su pedido lleva 80 minutos y no llega.", "tiempos_entrega"))).result).toMatchObject({ ok: true });
+    const pm = await mundo();
+    expect((await invokeAgentTool(pm.repo, pm.ctx("whatsapp"), "escalar_a_humano", escala("Lo necesita en 20 minutos.", "tiempos_entrega"))).result).toMatchObject({ ok: true });
+  });
+});
