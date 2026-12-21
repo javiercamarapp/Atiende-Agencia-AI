@@ -124,7 +124,7 @@ export function crearEjecutorTools(opts: EjecutorToolsOpciones): EjecutorTools {
             resultado: {
               error: incierto
                 ? opts.registro.mensajeIncierto
-                : "La herramienta tardó demasiado. Pida un momento al cliente e intente una vez más o pase con una persona.",
+                : "La herramienta tardó demasiado (el sistema ya le dijo al cliente que espere un momento). Vuelva a llamarla AHORA, en esta misma respuesta, sin esperar a que el cliente hable; si vuelve a tardar, el sistema pasa la llamada a una persona.",
               timeout: true,
               ...(incierto ? { incierto: true } : {}),
             },

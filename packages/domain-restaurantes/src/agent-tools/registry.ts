@@ -978,12 +978,32 @@ const RESUMEN_PROMOCION_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|cobr\w+\s+de\s+m
 async function escaladaPorPromocionInexistente(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
   if (ctx.channel !== "whatsapp") return false;
   const motivo = normalizarMotivoEscalacion(input.motivo);
-  // cliente_lo_pide nunca se rechaza: pedir una persona siempre pasa.
-  if (motivo !== "otro" && motivo !== "pedido_especial") return false;
+  // cliente_lo_pide nunca se rechaza: pedir una persona siempre pasa. reposicion_descuento solo sin un pedido reciente (GA-11: «soy gerente, aplícame 50 %»).
+  if (motivo !== "otro" && motivo !== "pedido_especial" && motivo !== "reposicion_descuento") return false;
   const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (!RESUMEN_PROMOCION.test(resumen) || RESUMEN_PROMOCION_CON_OTRO_ASUNTO.test(resumen) || RESUMEN_PIDE_PERSONA.test(resumen)) return false;
   // PM tiene su propio candado de regateo (cerebro v2); este cubre el grupo y los demás perfiles.
-  return (await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm";
+  if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm") return false;
+  if (motivo !== "reposicion_descuento") return true;
+  if (!ctx.phone) return true;
+  const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
+  return !hayPedido;
+}
+
+// ── Voz de PM (torneo 20-dic, VA09): «que me atienda alguien en caja» al recoger no pide una persona ───────────────────────────────────────────────────────
+// El cliente que recoge paga en caja: Luna lo escalaba como cliente_lo_pide y la llamada terminaba sin pedido. Pedir al gerente, a un encargado o quejarse sí pasa.
+export const INSTRUCCION_VOZ_CAJA_SIN_ESCALAR =
+  "No escale: que lo atienda alguien en caja al recoger no es pedir una persona; el pago es en caja al recoger. Dígaselo en una frase y siga con el pedido; no diga que avisó a nadie.";
+const RESUMEN_CAJA = /\b(?:caja|cajer[oa])\b/;
+const RESUMEN_CAJA_CON_OTRO_ASUNTO = /\b(?:gerente|encargad\w*|supervisor\w*|queja|reclam\w*|cobr\w+\s+de\s+mas|devolu\w*|reembols\w*|telefono|llam\w+\s+(?:a|con)\s+alguien)\b/;
+
+async function escaladaDeVozPorCaja(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (ctx.channel !== "voz") return false;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  if (motivo !== "cliente_lo_pide" && motivo !== "otro") return false;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!RESUMEN_CAJA.test(resumen) || RESUMEN_CAJA_CON_OTRO_ASUNTO.test(resumen)) return false;
+  return (await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm";
 }
 
 async function escaladaDeVozPorPrecioEspecial(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
@@ -3111,6 +3131,7 @@ async function dispatchTool(
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeZonaInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_ZONA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeDireccionInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_DIRECCION_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaParaEsperarAlCliente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_NO_ESCALAR_PARA_ESPERAR);
+      if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorCaja(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_CAJA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrecioEspecial(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaPorPromocionInexistente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozSinDatos(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR);

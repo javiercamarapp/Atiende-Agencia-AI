@@ -215,7 +215,9 @@ export function tokenizeForProductSearch(query: string): string[] {
 // «solo(s)/sola(s)» («tenders de 6 solos», «la hamburguesa sola»; evals del grupo de tres marcas, 14-dic) dice que va SIN acompanamiento, no es parte del nombre: como
 // palabra obligatoria vaciaba la busqueda y el agente decia que no habia tenders. Igual el tamano dicho a la ligera («papas grandes con queso y tocino») cuando el
 // menu no lo nombra asi («Papas con Queso y Tocino (1 orden)»): sin el, la busqueda devuelve los tamanos y el agente pregunta cual.
-const NOTAS_DE_PREPARACION = new Set(["dorado", "dorada", "doradito", "doradita", "planchado", "planchada", "picado", "picada", "bien", "solo", "sola", "grande", "chica", "chico", "mediana", "mediano"]);
+const NOTAS_DE_PREPARACION = new Set(["dorado", "dorada", "doradito", "doradita", "planchado", "planchada", "picado", "picada", "bien", "solo", "sola", "grande", "chica", "chico", "mediana", "mediano",
+  // Torneo 20-dic (GA-08): «la hamburguesa de pollo normal» / «la sencilla» / «la regular» no nombran otro producto; solo se relajan si la búsqueda literal no halla nada.
+  "normal", "normales", "sencilla", "sencillo", "regular", "clasica", "clasico", "tradicional"]);
 
 /** Sinonimos de UNA palabra que se prueban solo cuando la busqueda literal no encuentra nada: "pollo" es la "pechuga" del menu ("flauta de pollo" = "Flauta de
  * Pechuga") y "empanizada" es el alias "empanizado" de los Crujientes. Nunca se mapea a un platillo distinto (pastor/bistec) ni a algo que el menu no tiene (BBQ). */
