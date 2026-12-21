@@ -11,7 +11,7 @@ const SECCIONES: readonly SeccionLegal[] = [
   {
     titulo: "1. Alcance",
     parrafos: [
-      "Estos términos rigen el uso de los paneles de atiende.ai (hoteles, restaurantes, citas y reservaciones, licitaciones, despachos y rentas vacacionales) por parte del personal autorizado de una organización cliente.",
+      "Estos términos rigen el uso de los paneles de atiende.ai para restaurantes por parte del personal autorizado de una organización cliente.",
     ],
   },
   {
