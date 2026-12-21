@@ -1,7 +1,6 @@
-// Paleta de color por VERTICAL del Cerebro de ventas: los 6 tokens --vertical-* de index.css, leidos tal cual
-// (no una tabla copiada a mano). Afirma (1) que existen en claro y en oscuro, (2) contraste no textual >= 3:1
-// (WCAG 1.4.11) contra --card y --canvas en los dos temas y (3) que dos verticales distintas nunca se parecen
-// demasiado (separacion de matiz >= 25 grados), para que el filtro por color sea legible.
+// Color de la vertical en index.css (--vertical-restaurantes), leido tal cual (no una tabla copiada a mano). Atiende solo opera
+// restaurantes (21-dic-2026): los tokens de las verticales retiradas ya no existen. Afirma (1) que existe en claro y en oscuro y
+// (2) contraste no textual >= 3:1 (WCAG 1.4.11) contra --card y --canvas en los dos temas.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -23,13 +22,13 @@ function tokens(selector: string): Record<string, string> {
   return salida;
 }
 
-const VERTICALES = ["restaurantes", "hoteles", "rentas", "licitaciones", "despachos", "citas"] as const;
+const VERTICALES = ["restaurantes"] as const;
 const claro = tokens(":root");
 const oscuro = { ...claro, ...tokens(".dark") };
 
 describe("paleta por vertical (Cerebro)", () => {
   for (const [tema, t] of [["claro", claro], ["oscuro", oscuro]] as const) {
-    it(`${tema}: los 6 tokens existen y llegan a 3:1 sobre --card y --canvas`, () => {
+    it(`${tema}: el token existe y llega a 3:1 sobre --card y --canvas`, () => {
       for (const v of VERTICALES) {
         const valor = t[`--vertical-${v}`];
         expect(valor, `--vertical-${v} (${tema})`).toBeDefined();
@@ -38,14 +37,9 @@ describe("paleta por vertical (Cerebro)", () => {
         expect(contraste(hsl, parseHsl(t["--canvas"]!)), `${v} sobre canvas (${tema})`).toBeGreaterThanOrEqual(3);
       }
     });
-    it(`${tema}: dos verticales distintas se separan >= 25 grados de matiz`, () => {
-      const matices = VERTICALES.map((v) => parseHsl(t[`--vertical-${v}`]!)[0]);
-      for (let i = 0; i < matices.length; i++) {
-        for (let j = i + 1; j < matices.length; j++) {
-          const d = Math.abs(matices[i]! - matices[j]!);
-          expect(Math.min(d, 360 - d), `${VERTICALES[i]} vs ${VERTICALES[j]} (${tema})`).toBeGreaterThanOrEqual(25);
-        }
-      }
-    });
   }
+});
+
+it("las verticales retiradas ya no tienen token", () => {
+  for (const v of ["hoteles", "rentas", "licitaciones", "despachos", "citas"]) expect(css).not.toContain(`--vertical-${v}:`);
 });
