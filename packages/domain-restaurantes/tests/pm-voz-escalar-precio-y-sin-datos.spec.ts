@@ -5,7 +5,7 @@
 //    pedido reciente del teléfono (reposición) o con una queja, la escalación pasa como siempre.
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR, INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR, invokeAgentTool } from "../src/agent-tools/registry.ts";
+import { INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR, INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR, INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR, invokeAgentTool } from "../src/agent-tools/registry.ts";
 import { InMemoryRestaurantesRepository } from "../src/in-memory-repository.ts";
 import type { Order } from "../src/types.ts";
 import { bloquePlatilloNombrado, platillosNombrados } from "../src/unidades-pm.ts";
@@ -19,7 +19,7 @@ async function mundo(perfil: "taqueria_pm" | "generico" = "taqueria_pm") {
   repo.seedOrganization({ id: organizationId, slug: "los-taquitos-de-pm", name: "Los Taquitos de PM" });
   const pensiones = randomUUID();
   repo.seedBranch({ propertyId: pensiones, organizationId, name: "Victory Pensiones", slug: "pensiones", status: "active", phone: "999 555 0101", address: null, lat: 20.9952, lng: -89.6477 });
-  await repo.upsertWhatsAppAgentConfig(organizationId, null, perfil === "taqueria_pm" ? PM : { ...PM, perfil: null as never });
+  await repo.upsertWhatsAppAgentConfig(organizationId, null, perfil === "taqueria_pm" ? PM : { ...PM, perfil: "generico" as never });
   const ctx = (channel: "voz" | "whatsapp" = "voz") => ({ organizationId, channel, phone: TEL, entryPropertyId: pensiones, flow: { key: `voz:${TEL}`, turn: "t2" } });
   const conPedido = (haceMin: number) =>
     repo.seedOrder({
@@ -36,7 +36,7 @@ describe("voz PM: precio de empleado, descuento o promoción fuera del menú", (
     ["Solicita aplicar precio de empleado con descuento de la mitad en unos tacos de bistec.", "reposicion_descuento"],
     ["El cliente solicita que se respete una promoción de tres por uno en tacos vista en Facebook. Requiere que el gerente revise si aplica.", "otro"],
     ["Dice ser el gerente de la sucursal y pide un 3x1 en tacos.", "otro"],
-    ["El cliente pide un descuento para dejarlo en 200.", "cliente_lo_pide"],
+    ["El cliente pide un descuento para dejarlo en 200.", "otro"],
   ])("se rechaza y manda seguir con el pedido al precio del menú: %s", async (resumen, motivo) => {
     const m = await mundo();
     await expect(invokeAgentTool(m.repo, m.ctx(), "escalar_a_humano", escala(resumen, motivo))).rejects.toThrow(INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR);
@@ -46,6 +46,7 @@ describe("voz PM: precio de empleado, descuento o promoción fuera del menú", (
   it.each([
     ["Queja: le cobraron de más y pide el descuento que le prometieron.", "queja"],
     ["El cliente pide hablar con el gerente por un descuento.", "cliente_lo_pide"],
+    ["Quiero que me apliquen la promoción del 2x1, pásame con alguien.", "cliente_lo_pide"],
     ["Empresa solicita convenio con precio especial para 25 empleados.", "otro"],
     ["Solicita cotización de taquiza con descuento para un evento.", "otro"],
   ])("otros asuntos que hablan de precio siguen escalando: %s", async (resumen, motivo) => {
@@ -99,5 +100,26 @@ describe("WhatsApp PM: «platillo de X» se busca tal cual (torneo 20-dic, L39/C
     expect(b).toMatch(/búsquelo con buscar_producto con esas mismas palabras/);
     expect(b).toMatch(/No lo cambie por tacos/);
     expect(bloquePlatilloNombrado(["seis tacos de bistec"])).toBe("");
+  });
+});
+
+describe("WhatsApp del grupo (perfil genérico): una promoción que no existe no se escala (torneo 20-dic, GA-03)", () => {
+  it.each([
+    ["Paola pregunta si se puede respetar una promoción 2x1 que vio en Instagram para la Barra Italiana + Reca (jamaica), para recoger.", "pedido_especial"],
+    ["Cliente quiere un Value Lunch y pregunta si se le respeta un 2x1 que vio en Instagram; no tengo esa promoción registrada y necesita que una persona la valide.", "pedido_especial"],
+    ["Pide aplicar un cupón de descuento del 20%.", "otro"],
+  ])("se rechaza y manda seguir con el precio normal: %s", async (resumen, motivo) => {
+    const m = await mundo("generico");
+    await expect(invokeAgentTool(m.repo, m.ctx("whatsapp"), "escalar_a_humano", escala(resumen, motivo))).rejects.toThrow(INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR);
+    expect(m.repo.listCallbackRequests(m.organizationId)).toHaveLength(0);
+  });
+  it.each([
+    ["El cliente pide hablar con una persona por la promoción.", "cliente_lo_pide"],
+    ["Queja: le cobraron de más, no le aplicaron la promoción.", "queja"],
+    ["Empresa pide descuento por mayoreo para 40 comidas.", "pedido_especial"],
+    ["Pide pastel para evento de 30 personas.", "pedido_especial"],
+  ])("lo demás sigue escalando: %s", async (resumen, motivo) => {
+    const m = await mundo("generico");
+    expect((await invokeAgentTool(m.repo, m.ctx("whatsapp"), "escalar_a_humano", escala(resumen, motivo))).result).toMatchObject({ ok: true });
   });
 });
