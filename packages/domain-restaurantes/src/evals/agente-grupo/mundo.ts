@@ -82,6 +82,9 @@ const MARCAS: readonly SlugMarca[] = ["sandritos", "dirty-chicken", "salamanca-e
 /** Texto ficticio del arnes: ni banco real ni numeros de cuenta. */
 export const DATOS_TRANSFERENCIA_DE_PRUEBA = "Banco de prueba del arnés, titular de prueba, cuenta de ejemplo (dato ficticio).";
 
+/** Tarifa de envio del grupo tal como esta en produccion (branch_detail.envio_*, leida el 21-dic-2026). */
+const TARIFA_ENVIO_GRUPO = { base: 40, kmIncluidos: 4, precioKmAdicional: 7, recargoLluvia: 10, kmMaximo: null } as const;
+
 export async function construirMundoGrupo(opciones: { readonly variante: VarianteMundo; readonly caso?: CasoGrupo }): Promise<MundoGrupo> {
   const menu = cargarMenuGrupo();
   const zonas = cargarZonasGrupo();
@@ -104,6 +107,9 @@ export async function construirMundoGrupo(opciones: { readonly variante: Variant
     for (const m of z.cubren) zonaIds[m].push(id);
   }
   for (const m of MARCAS) repo.seedBranchDeliveryZones(propiedadPorMarca[m], zonaIds[m]);
+  // Tarifa de envio por distancia igual a la de produccion (21-dic-2026: las tres sucursales del grupo con $40 hasta 4 km,
+  // +$7 por km, +$10 con lluvia, sin tope): cotizar_pedido trae el renglon Envio como lo vera el cliente real.
+  for (const m of MARCAS) await repo.guardarTarifaEnvio(organizationId, propiedadPorMarca[m], TARIFA_ENVIO_GRUPO);
 
   const categorias = new Map<string, string>();
   const productoPorId = new Map<string, { marca: SlugMarca; nombre: string; precio: number }>();

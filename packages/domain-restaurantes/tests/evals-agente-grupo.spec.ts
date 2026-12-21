@@ -87,7 +87,7 @@ describe("arnes del grupo con el handler de produccion (guion fijo, sin LLM real
 
   it("un pedido en la marca equivocada no pasa el grader de pedido", async () => {
     const c = caso("G-SAN-01");
-    const t: Transcripcion = { casoId: c.id, turnos: [], escalaciones: [], pedidos: [{ id: "x", marca: "dirty-chicken", total: 420, pago: "efectivo", notas: "", domicilio: false, renglones: [{ nombre: "Havana Classic (Cubano) + Fries", cantidad: 2, precio: 210 }] }] };
+    const t: Transcripcion = { casoId: c.id, turnos: [], escalaciones: [], pedidos: [{ id: "x", marca: "dirty-chicken", total: 420, envio: 0, pago: "efectivo", notas: "", domicilio: false, renglones: [{ nombre: "Havana Classic (Cubano) + Fries", cantidad: 2, precio: 210 }] }] };
     const r = evaluarCasoGrupo(c, t);
     expect(r.ok).toBe(false);
     expect(r.graders.find((g) => g.grader === "PEDIDO")?.detalle).toMatch(/marca dirty-chicken/);

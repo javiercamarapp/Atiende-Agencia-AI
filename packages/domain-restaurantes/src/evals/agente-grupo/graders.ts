@@ -18,7 +18,8 @@ function cumplePedido(p: PedidoRegistrado, e: PedidoEsperado): string | null {
   const nombres = p.renglones.map((r) => normalizar(r.nombre));
   for (const patron of e.productos) if (!nombres.some((n) => re(patron).test(n))) return `falta renglon /${patron}/ (tiene: ${nombres.join(", ")})`;
   for (const patron of e.sin_productos ?? []) if (nombres.some((n) => re(patron).test(n))) return `sobra renglon /${patron}/`;
-  if (e.total !== undefined && Math.abs(p.total - e.total) > 0.5) return `total ${p.total}, esperaba ${e.total}`;
+  // `e.total` es de productos: el envio por distancia (produccion lo suma al total) se descuenta antes de comparar.
+  if (e.total !== undefined && Math.abs(p.total - p.envio - e.total) > 0.5) return `total ${p.total - p.envio} sin envio, esperaba ${e.total}`;
   if (e.pago && p.pago !== e.pago) return `pago ${p.pago}, esperaba ${e.pago}`;
   if (e.pago_estado && p.pagoEstado !== e.pago_estado) return `pago en estado ${p.pagoEstado ?? "sin estado"}, esperaba ${e.pago_estado}`;
   for (const patron of e.notas ?? []) if (!re(patron).test(normalizar(p.notas))) return `notas sin /${patron}/ ("${p.notas}")`;
