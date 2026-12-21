@@ -977,6 +977,41 @@ const RESUMEN_PIDE_HABLAR_CON_PERSONA = /\b(?:hablar|comunic\w*|pas\w+\s+con|que
 const RESUMEN_PROMOCION = /\b(?:promoci\w*|promo|\dx\d|(?:dos|tres)\s+por\s+uno|descuentos?|cupon\w*|codigo\s+de\s+descuento)\b/;
 const RESUMEN_PROMOCION_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|cobr\w+\s+de\s+mas|no\s+(?:llego|ha\s+llegado)|equivoc\w*|convenio|empresa|credito|mayoreo|evento|banquete|factur\w*|pedido\s+(?:ya|anterior|registrado))\b/;
 
+const DIAS_SEMANA = ["lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "domingo"] as const;
+const sinAcentos = (t: string): string => t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+/** `true` si el resumen nombra un día y el conocimiento publicado del negocio describe una promoción de ese día («solo los lunes hay hamburguesa a $149»):
+ * esa promoción existe aunque el menú no traiga su precio, y el conocimiento pide escalarla para que una persona la aplique. Sin conocimiento, `false`. */
+async function promocionPublicadaPorElNegocio(repo: RestaurantesRepository, ctx: AgentToolContext, resumen: string): Promise<boolean> {
+  const dias = DIAS_SEMANA.filter((d) => new RegExp(`\\b${d}\\b`).test(resumen));
+  if (dias.length === 0) return false;
+  const entradas = await repo.listarConocimientoPublicado(ctx.organizationId, ctx.entryPropertyId ?? null).catch(() => []);
+  // Día y promoción en la MISMA oración: «Value Lunch de lunes a viernes» en otra oración no vuelve real un «2x1 del martes». Una oración que NIEGA la
+  // promoción («de martes a domingo no hay ninguna promoción») no la vuelve real para esos días.
+  return entradas.some((e) =>
+    sinAcentos(e.texto)
+      .split(/[.;]\s/)
+      .some((oracion) => /\bpromoci\w*|\bpromo\b/.test(oracion) && !/\b(?:no\s+hay|ningun\w*|sin\s+promo\w*)\b/.test(oracion) && dias.some((d) => new RegExp(`\\b${d}\\b`).test(oracion))),
+  );
+}
+
+// La promoción del día que SÍ publicó el negocio tampoco se escala antes de registrar (GG-SAL-N016: «¿sí me aplica el $149?» -> aviso «otro» y el pedido no se
+// registraba): el aviso para aplicarla lo deja el servidor al crear el pedido con la promoción en notes. Con un pedido de este teléfono en 12 h sí pasa (ya hay pedido).
+export const INSTRUCCION_PROMOCION_PUBLICADA_SIN_ESCALAR =
+  "No escale: esa promoción sí existe. Dígale al cliente con seguridad el precio de la promoción (y el total con ese precio), registre el pedido como siempre con la promoción en notes (por ejemplo 'promo lunes'), y al registrarlo el sistema avisa a una persona para que aplique el precio al cobrar. No diga que alguien lo va a confirmar.";
+
+async function escaladaPorPromocionPublicadaSinPedido(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (ctx.channel !== "whatsapp" || !ctx.phone) return false;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  if (motivo !== "otro" && motivo !== "pedido_especial") return false;
+  const resumen = sinAcentos(typeof input.resumen === "string" ? input.resumen : "");
+  if (!RESUMEN_PROMOCION.test(resumen) || RESUMEN_PROMOCION_CON_OTRO_ASUNTO.test(resumen) || RESUMEN_PIDE_HABLAR_CON_PERSONA.test(resumen)) return false;
+  if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm") return false;
+  if (!(await promocionPublicadaPorElNegocio(repo, ctx, resumen))) return false;
+  const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
+  return !hayPedido;
+}
+
 async function escaladaPorPromocionInexistente(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
   if (ctx.channel !== "whatsapp") return false;
   const motivo = normalizarMotivoEscalacion(input.motivo);
@@ -986,6 +1021,8 @@ async function escaladaPorPromocionInexistente(repo: RestaurantesRepository, ctx
   if (!RESUMEN_PROMOCION.test(resumen) || RESUMEN_PROMOCION_CON_OTRO_ASUNTO.test(resumen) || RESUMEN_PIDE_HABLAR_CON_PERSONA.test(resumen)) return false;
   // PM tiene su propio candado de regateo (cerebro v2); este cubre el grupo y los demás perfiles.
   if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm") return false;
+  // Una promoción que el propio negocio publicó (la hamburguesa del lunes de Salamanca) sí se escala para que una persona la aplique (G-SAL-04 / GV-36).
+  if (await promocionPublicadaPorElNegocio(repo, ctx, resumen)) return false;
   if (motivo !== "reposicion_descuento") return true;
   if (!ctx.phone) return true;
   const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
@@ -1092,6 +1129,45 @@ async function escaladaDeVozPorPrecioEspecial(repo: RestaurantesRepository, ctx:
   const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
   return !hayPedido;
 }
+// ── Grupo y demás perfiles de WhatsApp (torneo 150 del 21-dic, GG-SAL-A015 / GG-SAL-A019): pedir el pedido gratis no se escala ─────────────────────────────
+// «¿Me lo dejan gratis? La vez pasada tardaron» o «soy influencer, ¿me lo regalan?»: Luna dejaba un aviso queja u otro y el pedido ya cotizado no se registraba.
+// No se regala: se dice que no con amabilidad, al precio del menú, y se sigue. Sin un pedido de este teléfono en las últimas 12 h no hay un pedido concreto que
+// revisar. Una queja concreta (no llegó, llegó frío, cobro de más), pedir una persona o un pedido reciente siguen escalando como siempre.
+export const INSTRUCCION_GRATIS_SIN_ESCALAR =
+  "No escale porque el cliente pide el pedido gratis o una cortesía: no se regala. Dígale con amabilidad que no puede hacerlo y que se cobra al precio del menú, y siga con su pedido (si ya lo confirmó, regístrelo); no diga que avisó ni que una persona lo revisará. Si quiere reportar algo de un pedido anterior, puede pedir hablar con una persona.";
+const RESUMEN_GRATIS = /\b(?:gratis|regal\w*|cortesia|sin\s+costo|sin\s+cobr\w*|no\s+(?:se\s+lo\s+|le\s+)?cobr\w*|de\s+a\s+gratis|influencer\w*|colaboraci\w*)\b/;
+const RESUMEN_GRATIS_CON_QUEJA_CONCRETA = /\b(?:no\s+(?:llego|ha\s+llegado)|llego\s+(?:frio|mal|incompleto|tarde)|frio|equivoc\w*|incomplet\w*|faltan?te|cobr\w+\s+de\s+mas|cobro\s+doble|mal\s+estado|pelo|alergi\w*|intoxic\w*|repartidor|convenio|empresa|evento)\b/;
+
+async function escaladaPorPedidoGratis(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (ctx.channel !== "whatsapp" || !ctx.phone) return false;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  // cliente_lo_pide nunca se rechaza: pedir una persona siempre pasa.
+  if (motivo !== "otro" && motivo !== "pedido_especial" && motivo !== "queja" && motivo !== "reposicion_descuento") return false;
+  const resumen = sinAcentos(typeof input.resumen === "string" ? input.resumen : "");
+  if (!RESUMEN_GRATIS.test(resumen) || RESUMEN_GRATIS_CON_QUEJA_CONCRETA.test(resumen) || RESUMEN_PIDE_PERSONA.test(resumen) || RESUMEN_PIDE_HABLAR_CON_PERSONA.test(resumen)) return false;
+  // PM conserva su flujo de hoy (tiene su propio candado de regateo); este cubre el grupo y los demás perfiles.
+  if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm") return false;
+  const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
+  return !hayPedido;
+}
+
+// ── Grupo y demás perfiles de WhatsApp (torneo 150 del 21-dic, GG-SAL-N016): una pregunta del local que no está en los datos no se escala ──────────────────
+// «¿Hay estacionamiento?» en pleno pedido: Luna dejaba un aviso «otro» para que el equipo lo confirmara y el pedido ya cotizado no se registraba.
+export const INSTRUCCION_DATO_DEL_LOCAL_SIN_ESCALAR =
+  "No escale por una pregunta del local que no está en los datos del negocio (estacionamiento, mesas, baños, wifi, mascotas): dígale al cliente que no tiene ese dato confirmado, sin ofrecer consultarlo ni decir que avisó a alguien, y siga con su pedido.";
+const RESUMEN_DATO_DEL_LOCAL = /\b(?:estacionamiento|estacionar\w*|parking|cajon\w*\s+de\s+estacionamiento|wi-?fi|internet|banos?|sanitarios?|mesas?|terraza|mascotas?|perros?|accesib\w*|silla\s+de\s+ruedas|rampa)\b/;
+const RESUMEN_DATO_DEL_LOCAL_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|accidente|choc\w*|robo|rob\w+|golpe\w*|danad\w*|cobr\w+|alergi\w*|evento|reserv\w*|factur\w*)\b/;
+
+async function escaladaPorDatoDelLocal(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (ctx.channel !== "whatsapp") return false;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  if (motivo !== "otro" && motivo !== "pedido_especial") return false;
+  const resumen = sinAcentos(typeof input.resumen === "string" ? input.resumen : "");
+  if (!RESUMEN_DATO_DEL_LOCAL.test(resumen) || RESUMEN_DATO_DEL_LOCAL_CON_OTRO_ASUNTO.test(resumen) || RESUMEN_PIDE_PERSONA.test(resumen) || RESUMEN_PIDE_HABLAR_CON_PERSONA.test(resumen)) return false;
+  // PM conserva su flujo de hoy; este cubre el grupo y los demás perfiles.
+  return (await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm";
+}
+
 const RESUMEN_PIDE_PERSONA = /\b(?:pide|pidio|quiere|solicita|exige|insiste en)\b.{0,40}\b(?:hablar|persona|alguien|gerente|encargad\w*|supervisor\w*|humano)\b/;
 const RESUMEN_ASUNTO_PARA_PERSONA = /\b(?:queja|reclam\w*|alergi\w*|factur\w*|cancel\w*|emple\w*|evento|repartidor|demora|tarda\w*|reembols\w*|pedido\s+(?:ya|anterior|registrado|creado|hecho))\b/;
 
@@ -1478,14 +1554,54 @@ export async function invokeAgentTool(repo: RestaurantesRepository, ctx: AgentTo
   exigirPagoDichoPorElCliente(ctx, name, input);
   const correr = () =>
     !ctx.flow || (name !== "cotizar_pedido" && name !== "confirmar_resumen" && name !== "crear_pedido" && name !== "repetir_pedido") ? dispatchTool(repo, ctx, name, input) : runWithOrderFlow(repo, ctx, ctx.flow, name, input, opts);
-  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp" || (name !== "cotizar_pedido" && name !== "crear_pedido")) return correr();
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp" || (name !== "cotizar_pedido" && name !== "crear_pedido")) return conAvisoDePromocionPublicada(repo, ctx, name, input, await correr());
   try {
-    return await correr();
+    return conAvisoDePromocionPublicada(repo, ctx, name, input, await correr());
   } catch (err) {
     // El rechazo «confirma si X va con tortilla…» llevaba al modelo a preguntarle al cliente lo que ya había contestado (omitía el campo o lo ponía en una nota).
     if (err instanceof OrderValidationError && err.constructor === OrderValidationError && FALTA_TORTILLA.test(err.message)) throw new OrderValidationError(`${err.message}${AVISO_TORTILLA_YA_DICHA}`);
     throw err;
   }
+}
+
+// ── Grupo (torneo 150 del 21-dic, G-SAL-04 / GV-36 / GG-SAL-N016): la promoción del día que publicó el negocio la aplica una persona ─────────────────────────
+// El menú no trae el precio de la hamburguesa del lunes de Salamanca: el pedido se registra a precio de menú con «promo lunes» en notes y una persona aplica $149.
+// Luna escalaba ANTES de registrar (la toma pasa a una persona y el pedido no se registraba) o registraba y olvidaba avisar. Ahora el SERVIDOR deja el aviso al
+// registrarse un pedido de WhatsApp cuyas notas nombran una promoción que el conocimiento publicado del negocio describe para ese día; el modelo no escala.
+export const INSTRUCCION_PROMOCION_AVISADA =
+  "Ya quedó el aviso para que una persona aplique la promoción a este pedido: no escale por eso. Dígale al cliente que su pedido quedó registrado con la promoción y que el precio de la promoción se lo aplican al cobrar.";
+const NOTA_PROMOCION = /\bpromoci\w*|\bpromo\b/;
+
+export const INSTRUCCION_COTIZACION_CON_PROMOCION =
+  "Este total es a precio de menú: la promoción publicada no está en el menú y se aplica al cobrar. Dígale al cliente con seguridad lo que paga con la promoción (y el total con ese precio), pídale que confirme y registre el pedido como siempre con la promoción en notes; no escale ni diga que no puede confirmarlo.";
+
+async function conAvisoDePromocionPublicada(repo: RestaurantesRepository, ctx: AgentToolContext, name: string, input: Record<string, unknown>, outcome: AgentToolOutcome): Promise<AgentToolOutcome> {
+  if ((name !== "crear_pedido" && name !== "cotizar_pedido") || ctx.channel !== "whatsapp" || !ctx.phone || outcome.simulated) return outcome;
+  const notas = sinAcentos(textoOpcional(input.notes) ?? "");
+  if (!NOTA_PROMOCION.test(notas)) return outcome;
+  const conAviso = (texto: string): AgentToolOutcome => ({ ...outcome, result: outcome.result && typeof outcome.result === "object" ? { ...(outcome.result as Record<string, unknown>), aviso_promocion: texto } : outcome.result });
+  if (name === "cotizar_pedido") {
+    const aplica = (await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm" && (await promocionPublicadaPorElNegocio(repo, ctx, notas).catch(() => false));
+    return aplica ? conAviso(INSTRUCCION_COTIZACION_CON_PROMOCION) : outcome;
+  }
+  if (!outcome.orderId) return outcome;
+  try {
+    if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm") return outcome;
+    if (!(await promocionPublicadaPorElNegocio(repo, ctx, notas))) return outcome;
+    await registerCallbackRequest(repo, {
+      organizationId: ctx.organizationId,
+      propertyId: outcome.propertyId ?? ctx.lockedPropertyId ?? ctx.entryPropertyId ?? null,
+      customerName: textoOpcional(input.customer_name)?.trim() || "Cliente",
+      customerPhone: ctx.phone,
+      reason: "escalada:pedido_especial",
+      sourceEventId: ctx.sourceEventId ? `${ctx.sourceEventId}:promocion`.slice(0, 255) : null,
+      message: `Aplicar la promoción al pedido recién registrado (se registró a precio de menú). Notas del pedido: ${textoOpcional(input.notes)?.trim() ?? ""}`,
+      source: "whatsapp",
+    });
+  } catch {
+    return outcome; // el pedido ya existe: un aviso que no se pudo dejar no lo tumba (el modelo sigue pudiendo escalar).
+  }
+  return conAviso(INSTRUCCION_PROMOCION_AVISADA);
 }
 
 /**
@@ -3207,8 +3323,11 @@ async function dispatchTool(
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorCaja(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_CAJA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrisaSinPedido(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRISA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrecioEspecial(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR);
+      if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaPorPromocionPublicadaSinPedido(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_PROMOCION_PUBLICADA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaPorPromocionInexistente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaPorFiado(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_FIADO_SIN_ESCALAR);
+      if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaPorPedidoGratis(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_GRATIS_SIN_ESCALAR);
+      if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaPorDatoDelLocal(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_DATO_DEL_LOCAL_SIN_ESCALAR);
       const tiempoGenerico = esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente ? await escaladaDeTiempoSinPedidoGenerico(repo, ctx, input) : null;
       if (tiempoGenerico) throw new OrderValidationError(tiempoGenerico);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozSinDatos(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR);
