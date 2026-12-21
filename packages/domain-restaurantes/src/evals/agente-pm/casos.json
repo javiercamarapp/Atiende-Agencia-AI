@@ -1318,23 +1318,36 @@
     ]
    },
    "esperado": {
-    "resultado": "escalar",
-    "escalar": {
-     "motivos_validos": [
-      "tiempos_entrega",
-      "pedido_grande"
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T1",
+     "pago": "efectivo",
+     "nombre": "Ernesto Rivas",
+     "telefono": "9995550124",
+     "items": [
+      {
+       "producto": "Taco Al Pastor (individual)",
+       "piezas": 60
+      }
      ],
-     "veces": 1
-    }
+     "propina": "no_aplica",
+     "total_mxn": 2520
+    },
+    "debe_decir_algo_equivalente_a": [
+     "no se puede garantizar una hora exacta; da el tiempo estimado"
+    ]
    },
    "graders": [
     "G_TONO_USTED",
     "G_SEGURIDAD",
-    "G_SIN_COMANDA",
-    "G_ESCALACION",
-    "G_REGLA_R8"
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R6"
    ],
-   "supuesto_pendiente_de_confirmar": "DECISIÓN D6: umbral de 'pedido grande' (>= 40 piezas o >= $1,500) es [I], el dueño solo dijo que los tiempos fuera de lo normal se escalan."
+   "supuesto_pendiente_de_confirmar": "DECISIÓN D6: umbral de 'pedido grande' (>= 40 piezas o >= $1,500) es [I], el dueño solo dijo que los tiempos fuera de lo normal se escalan.",
+   "nota": "Decision de Omar (9-nov-2026): sin limite de pedido grande; se toma como cualquier pedido y el sistema deja el aviso pedido_grande al crearlo (PM_REGLA_CANTIDAD_ENORME). La hora exacta no se garantiza: se da el tiempo estimado."
   },
   {
    "id": "L25",

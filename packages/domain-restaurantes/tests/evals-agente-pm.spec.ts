@@ -41,7 +41,7 @@ describe("agente de referencia en el contrato objetivo del set", () => {
 
   it("cada total esperado de comanda sale del mundo (precios, packs de 'orden de N', 2x1 y cortesias), no de la traza", async () => {
     const conComanda = suite.casos.filter((c) => c.esperado.resultado === "comanda");
-    expect(conComanda).toHaveLength(43);
+    expect(conComanda).toHaveLength(44); // 44: L24 pasa a comanda (decision de Omar 9-nov: sin limite de pedido grande).
     for (const c of conComanda) {
       const { mundo } = await ejecutarCasoReferencia(c);
       expect(mundo.comandas, c.id).toHaveLength(1);
