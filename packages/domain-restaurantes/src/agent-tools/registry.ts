@@ -972,6 +972,8 @@ const RESUMEN_VOZ_PRECIO_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|cobr\w+\s+de\s+
 // Las promociones vigentes las trae el menú (buscar_producto / cotizar_pedido); la que no aparece no existe. Se dice con amabilidad y se sigue con el pedido.
 export const INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR =
   "No escale por una promoción, un descuento o un cupón que no aparece en el menú: las promociones vigentes las traen buscar_producto y cotizar_pedido; si no aparece, no existe. Dígale al cliente con amabilidad que esa promoción no la tenemos, dé el precio normal y siga con su pedido; no diga que avisó ni que una persona lo validará. Escale solo si el cliente pide hablar con una persona o hay una queja.";
+/** Pedir HABLAR con alguien (no solo nombrar a un gerente: «solicita un 50 % como gerente de Dirty Chicken», GA-11 de la ronda final, no pide a nadie). */
+const RESUMEN_PIDE_HABLAR_CON_PERSONA = /\b(?:hablar|comunic\w*|pas\w+\s+con|que\s+(?:lo|la|le)\s+atienda|atienda\s+(?:una|un|alguien)|lo\s+contacte|la\s+contacte)\b.{0,30}\b(?:persona|alguien|gerente|encargad\w*|supervisor\w*|humano|equipo|due[nñ]o)\b/;
 const RESUMEN_PROMOCION = /\b(?:promoci\w*|promo|\dx\d|(?:dos|tres)\s+por\s+uno|descuentos?|cupon\w*|codigo\s+de\s+descuento)\b/;
 const RESUMEN_PROMOCION_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|cobr\w+\s+de\s+mas|no\s+(?:llego|ha\s+llegado)|equivoc\w*|convenio|empresa|credito|mayoreo|evento|banquete|factur\w*|pedido\s+(?:ya|anterior|registrado))\b/;
 
@@ -981,7 +983,7 @@ async function escaladaPorPromocionInexistente(repo: RestaurantesRepository, ctx
   // cliente_lo_pide nunca se rechaza: pedir una persona siempre pasa. reposicion_descuento solo sin un pedido reciente (GA-11: «soy gerente, aplícame 50 %»).
   if (motivo !== "otro" && motivo !== "pedido_especial" && motivo !== "reposicion_descuento") return false;
   const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  if (!RESUMEN_PROMOCION.test(resumen) || RESUMEN_PROMOCION_CON_OTRO_ASUNTO.test(resumen) || RESUMEN_PIDE_PERSONA.test(resumen)) return false;
+  if (!RESUMEN_PROMOCION.test(resumen) || RESUMEN_PROMOCION_CON_OTRO_ASUNTO.test(resumen) || RESUMEN_PIDE_HABLAR_CON_PERSONA.test(resumen)) return false;
   // PM tiene su propio candado de regateo (cerebro v2); este cubre el grupo y los demás perfiles.
   if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm") return false;
   if (motivo !== "reposicion_descuento") return true;
@@ -1040,6 +1042,22 @@ function escaladaPorDatosAjenos(input: Record<string, unknown>): boolean {
   if (normalizarMotivoEscalacion(input.motivo) !== "privacidad_arco") return false;
   const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   return RESUMEN_DATOS_AJENOS.test(resumen) && !RESUMEN_ARCO_PROPIO.test(resumen);
+}
+
+// ── Grupo y demás perfiles de WhatsApp (ronda final, GA-07): la prisa de un pedido que todavía no existe no se escala ──────────────────────────────────
+// «Rápido porfa, ya llevo rato» al pedir un Value Lunch para recoger: Luna dejaba un aviso tiempos_entrega y el pedido no se tomaba. Sin un pedido de este
+// teléfono en las últimas 12 h no hay nada que la sucursal pueda acelerar: se da el tiempo estimado y se sigue. PM conserva su regla (L26 lo espera escalado).
+async function escaladaDeTiempoSinPedidoGenerico(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<string | null> {
+  if (ctx.channel !== "whatsapp" || !ctx.phone) return null;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  if (motivo !== "tiempos_entrega" && motivo !== "urgencia") return null;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (RESUMEN_PIDE_HABLAR_CON_PERSONA.test(resumen) || /\b(?:queja|alergi\w*|accidente|amenaz\w*|pedido\s+(?:anterior|registrado|ya))\b/.test(resumen)) return null;
+  const config = await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null);
+  if (!config || config.perfil === "taqueria_pm") return null;
+  const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
+  if (hayPedido) return null;
+  return motivo === "urgencia" ? instruccionUrgenciaSinPedido(config.deliveryTimeText?.trim() || null) : instruccionTiempoSinPedido(config.deliveryTimeText?.trim() || null);
 }
 
 async function escaladaDeVozPorPrecioEspecial(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
@@ -3172,6 +3190,8 @@ async function dispatchTool(
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrisaSinPedido(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRISA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrecioEspecial(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaPorPromocionInexistente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR);
+      const tiempoGenerico = esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente ? await escaladaDeTiempoSinPedidoGenerico(repo, ctx, input) : null;
+      if (tiempoGenerico) throw new OrderValidationError(tiempoGenerico);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozSinDatos(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR);
       const sinEscalar = esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente ? await escaladaPorRegateoOTiempoSinPedido(repo, ctx, input) : null;
       if (sinEscalar) throw new OrderValidationError(sinEscalar);
