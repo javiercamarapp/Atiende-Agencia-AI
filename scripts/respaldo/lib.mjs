@@ -7,18 +7,11 @@
 import { createHash } from "node:crypto";
 import { createReadStream } from "node:fs";
 
-// Esquemas de aplicación que se respaldan. `mcp_cfdi` NO está: es un esquema de
-// utilería de un MCP, no datos de negocio de los tenants (si Javier lo quiere,
+// Esquemas de aplicación que se respaldan. Atiende es solo restaurantes (21-dic-2026): los esquemas de las verticales
+// retiradas (rentas, citas, hoteles, licitaciones, despachos) ya no existen tras las migraciones 0104 y 0107. `mcp_cfdi`
+// NO está: es un esquema de utilería de un MCP, no datos de negocio de los tenants (si Javier lo quiere,
 // BACKUP_SCHEMAS lo reemplaza o BACKUP_EXTRA_SCHEMAS lo agrega).
-export const DEFAULT_SCHEMAS = [
-  "core",
-  "citas",
-  "hoteles",
-  "rentas",
-  "licitaciones",
-  "despachos",
-  "restaurantes",
-];
+export const DEFAULT_SCHEMAS = ["core", "restaurantes"];
 
 const SCHEMA_RE = /^[a-z_][a-z0-9_]{0,62}$/;
 

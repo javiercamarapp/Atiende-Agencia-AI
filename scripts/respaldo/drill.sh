@@ -58,7 +58,7 @@ if [ "$MODE" = synthetic ]; then
     n=$((n + 1))
   done
   # Lo que en Supabase real hace la plataforma (mismo GRANT que scripts/verify-fallback-savepoint/pg-post-migrations.sql).
-  "${SRC_PSQL[@]}" -c "grant usage on schema citas, core to authenticated, anon" >/dev/null
+  "${SRC_PSQL[@]}" -c "grant usage on schema restaurantes, core to authenticated, anon" >/dev/null
   "${SRC_PSQL[@]}" -f "$RESPALDO_DIR/seed-sintetico.sql" >/dev/null 2> >(redact >&2) || die "falló el seed sintético"
   log "origen listo: $n migraciones + semilla"
   BACKUP_DEST_SYN="$(mktemp -d "${DRILL_TMPDIR:-/tmp}/atiende-bk.XXXXXX")"

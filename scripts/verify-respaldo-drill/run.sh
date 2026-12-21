@@ -115,8 +115,8 @@ expect_rc 0 "backup.sh sobre origen local" $rc
 grep -q "$PW" "$T/bk-plain.log" && bad "la contraseña apareció en la salida de backup.sh" || ok "sin contraseña en la salida de backup.sh"
 grep -rq "$PW" "$T/bk-plain" && bad "la contraseña quedó escrita en el respaldo" || ok "sin contraseña dentro del respaldo"
 OUT="$(ls -d "$T"/bk-plain/atiende-*)"
-node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1]+"/manifest.json"));process.exit(m.schemas.join()==="core"&&m.schemas_missing.length===6&&/^\d{4}-/.test(m.created_at)?0:1)' "$OUT" \
-  && ok "base atrasada: solo respalda 'core' y declara los 6 esquemas ausentes" || bad "manifest inesperado"
+node -e 'const m=JSON.parse(require("fs").readFileSync(process.argv[1]+"/manifest.json"));process.exit(m.schemas.join()==="core"&&m.schemas_missing.length===1&&/^\d{4}-/.test(m.created_at)?0:1)' "$OUT" \
+  && ok "base atrasada: solo respalda 'core' y declara el esquema ausente (restaurantes)" || bad "manifest inesperado"
 DRILL_REPORT_DIR="$T/rep-tiny" bash "$R/drill.sh" --latest "$T/bk-plain" >"$T/tiny.log" 2>&1; rc=$?
 expect_rc 0 "drill --latest sobre ese respaldo" $rc
 
