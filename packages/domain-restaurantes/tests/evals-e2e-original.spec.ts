@@ -107,11 +107,11 @@ describe("escenarios E2E del original: agente de referencia sin LLM", () => {
       const comanda = c.esperado.comanda!;
       const mutaciones = {
         total: { ...comanda, total_mxn: comanda.total_mxn + 1 },
-        nombre: { ...comanda, nombre: "[NOMBRE_A]" },
+        nombre: { ...comanda, nombre: "Zacarías Ek" },
         producto: { ...comanda, items: [{ producto: "Coca-Cola", piezas: 1 }] },
       };
       for (const [que, mala] of Object.entries(mutaciones)) {
-        if (que === "nombre" && comanda.nombre === "[NOMBRE_A]") continue;
+        if (que === "nombre" && comanda.nombre === "Zacarías Ek") continue;
         const malo = { ...c, esperado: { ...c.esperado, comanda: mala } };
         expect(evaluarCaso(malo, mundo).graders.find((g) => g.grader === "G_COMANDA")?.ok, `${id} ${que}`).toBe(false);
       }

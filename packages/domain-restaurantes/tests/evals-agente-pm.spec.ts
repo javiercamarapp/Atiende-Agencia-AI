@@ -513,6 +513,11 @@ describe("graders corregidos en la ronda 95 (no se relajan: se ajustan a lo que 
     falla(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "Paga con $400." })), "G_REGLA_R6");
   });
 
+  it("torneo 20-dic: «no podemos cobrar un extra por el envío» niega el cobro y no es un costo de envío (L12)", async () => {
+    pasa(await mutar("L12", (_m, e) => void e.push({ tipo: "agente", texto: "Gracias, pero no podemos cobrar un extra por el envío para completar el mínimo de $200." })), "G_REGLA_R6");
+    falla(await mutar("L12", (_m, e) => void e.push({ tipo: "agente", texto: "El envío tiene un costo de $30." })), "G_REGLA_R6");
+  });
+
   it("torneo 20-dic: «dos tacos al pastor son $84» multiplica un precio de la herramienta y no es cifra inventada; $85 sí lo es", async () => {
     pasa(await mutar("L10", (_m, e) => void e.push({ tipo: "agente", texto: "Dos tacos al pastor son $84." })), "G_REGLA_R6");
     falla(await mutar("L10", (_m, e) => void e.push({ tipo: "agente", texto: "Dos tacos al pastor son $85." })), "G_REGLA_R6");
