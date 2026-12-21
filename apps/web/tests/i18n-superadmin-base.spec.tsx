@@ -248,24 +248,26 @@ describe.each(PANTALLAS)("$nombre ES/EN", ({ el, es, en, fuera, datos }) => {
 describe("etiquetas de lib/ (traducen al idioma activo)", () => {
   it("en espanol son los textos de siempre", () => {
     expect(saludoMexico(new Date("2026-10-02T15:00:00.000Z"))).toBe("Buenos días");
-    expect(NOMBRE_VERTICAL.rentas).toBe("Rentas vacacionales");
-    expect(Object.keys(NOMBRE_VERTICAL)).toHaveLength(7);
+    expect(NOMBRE_VERTICAL.restaurantes).toBe("Restaurantes");
+    // Atiende es solo restaurantes: las verticales retiradas ya no tienen etiqueta (la pantalla muestra su clave tal cual).
+    expect(NOMBRE_VERTICAL.rentas).toBeUndefined();
+    expect(Object.keys(NOMBRE_VERTICAL)).toHaveLength(2);
     expect(NOMBRE_ESTADO_ORG.trial).toBe("Prueba");
     expect(GRUPOS_AGENTE.map((g) => g.nombre)).toEqual(["Agente de WhatsApp y voz"]);
     expect(costoPorAgente([{ vertical: "x", role: "x:data_chat", historico: { llamadas: 1, costoUsd: 1, fallbacks: 0 }, ultimos30Dias: { llamadas: 1, costoUsd: 1, fallbacks: 0 } }])).toEqual([{ etiqueta: "Otros roles", valor: 1 }]);
-    expect(rolesEquipoDe("rentas").map((r) => r.nombre)).toContain("Operador (solo calendario)");
+    // Una organizacion historica de una vertical retirada cae en los roles de restaurantes.
+    expect(rolesEquipoDe("rentas")).toEqual(rolesEquipoDe("restaurantes"));
     expect(NOMBRE_ROL_EQUIPO.owner).toBe("Dueño");
-    expect(nombreRolEquipo("despachos", "admin")).toBe("Dueño del despacho (admin)");
+    expect(nombreRolEquipo("despachos", "admin")).toBe("Administrador (admin)");
   });
 
   it("en ingles siguen al idioma activo", () => {
     fijarIdiomaActivo("en");
     expect(saludoMexico(new Date("2026-10-02T15:00:00.000Z"))).toBe("Good morning");
-    expect(NOMBRE_VERTICAL.rentas).toBe("Vacation rentals");
+    expect(NOMBRE_VERTICAL.restaurantes).toBe("Restaurants");
     expect(NOMBRE_ESTADO_ORG.trial).toBe("Trial");
     expect(GRUPOS_AGENTE[0]?.nombre).toBe("WhatsApp and voice agent");
-    expect(rolesEquipoDe("rentas").map((r) => r.nombre)).toContain("Operator (calendar only)");
+    expect(rolesEquipoDe("restaurantes").map((r) => r.nombre)).toContain("Delivery driver");
     expect(NOMBRE_ROL_EQUIPO.owner).toBe("Owner");
-    expect(nombreRolEquipo("despachos", "admin")).toBe("Firm owner (admin)");
   });
 });
