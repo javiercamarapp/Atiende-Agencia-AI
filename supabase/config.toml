@@ -24,8 +24,8 @@ project_id = "atiende-fusion-PENDIENTE-DE-REEMPLAZAR"
 [api]
 enabled = true
 port = 54321
-schemas = ["public", "core", "restaurantes", "hoteles"]
-extra_search_path = ["public", "core", "restaurantes", "hoteles"]
+schemas = ["public", "core", "restaurantes"]
+extra_search_path = ["public", "core", "restaurantes"]
 max_rows = 1000
 
 [db]

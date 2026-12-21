@@ -101,3 +101,7 @@ begin
   update core.organization o set status = 'suspended' where o.id = any(v_orgs) and o.status <> 'suspended';
 end;
 $$;
+
+-- Latidos de las tareas programadas de las verticales retiradas (26 en produccion el 21-dic-2026): sus rutas ya no existen y el
+-- panel de Salud las marcaria como caidas para siempre. Los latidos de restaurantes y de core no se tocan.
+delete from core.cron_heartbeat where cron_name ~ '^/internal/(citas|despachos|hoteles|licitaciones|rentas)/';
