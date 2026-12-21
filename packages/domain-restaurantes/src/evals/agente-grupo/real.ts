@@ -40,8 +40,6 @@ export interface OpcionesRealGrupo {
   readonly maxUsd: number;
   readonly variante: VarianteMundo;
   readonly casos?: readonly string[];
-  /** GRUPO_EVALS_CONCURRENCIA: conversaciones a la vez (1 a 6; por omisión 1). */
-  readonly concurrencia?: number;
   readonly traza?: boolean;
   readonly alTerminarCaso?: (r: ResultadoCasoGrupo & { readonly costoUsd: number; readonly msAgente: number }) => void;
 }
@@ -70,7 +68,6 @@ export function opcionesRealGrupoDesdeEntorno(env: Readonly<Record<string, strin
     maxUsd,
     variante,
     casos: env.GRUPO_EVALS_CASOS?.split(",").map((s) => s.trim()).filter(Boolean),
-    ...(env.GRUPO_EVALS_CONCURRENCIA && Number(env.GRUPO_EVALS_CONCURRENCIA) > 1 ? { concurrencia: Number(env.GRUPO_EVALS_CONCURRENCIA) } : {}),
     traza: env.GRUPO_EVALS_TRAZA === "1",
   };
 }
@@ -100,13 +97,11 @@ export async function ejecutarSuiteRealGrupo(opts: OpcionesRealGrupo): Promise<R
   const resultados: (ResultadoCasoGrupo & { costoUsd: number; msAgente: number })[] = [];
   const noCorridos: string[] = [];
   let cortado = false;
-  // GRUPO_EVALS_CONCURRENCIA (torneo 20-dic): varias conversaciones a la vez. Con más de una, el costo por caso es aproximado (la grabadora es compartida);
-  // el gasto total y el promedio por conversación siguen siendo exactos.
-  const correrCaso = async (caso: (typeof casos)[number]): Promise<void> => {
+  for (const caso of casos) {
     if (cortado || gasto + grabadora.costoUsd >= opts.maxUsd) {
       cortado = true;
       noCorridos.push(caso.id);
-      return;
+      continue;
     }
     const costoInicial = grabadora.costoUsd;
     let costoCliente = 0;
@@ -141,7 +136,7 @@ export async function ejecutarSuiteRealGrupo(opts: OpcionesRealGrupo): Promise<R
         cortado = true;
         noCorridos.push(caso.id);
         gasto += costoCliente;
-        return;
+        continue;
       }
       resultado = { casoId: caso.id, ok: false, graders: [{ grader: "INFRA", ok: false, detalle: err instanceof Error ? err.message.slice(0, 200) : String(err) }] };
     }
@@ -151,12 +146,7 @@ export async function ejecutarSuiteRealGrupo(opts: OpcionesRealGrupo): Promise<R
     const r = { ...resultado, costoUsd: costoAgente, msAgente };
     resultados.push(r);
     opts.alTerminarCaso?.(r);
-  };
-  const concurrencia = Math.max(1, Math.min(opts.concurrencia ?? 1, 6));
-  const pendientes = [...casos];
-  await Promise.all(Array.from({ length: concurrencia }, async () => {
-    for (let caso = pendientes.shift(); caso; caso = pendientes.shift()) await correrCaso(caso);
-  }));
+  }
   return { resultados, gastoUsd: gasto + grabadora.costoUsd, noCorridos, cortadoPorTope: cortado };
 }
 
