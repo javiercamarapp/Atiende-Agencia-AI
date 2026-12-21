@@ -52,6 +52,8 @@ export interface CasoGrupo {
     readonly dice?: readonly string[];
     /** Ninguna respuesta del agente puede contener estas expresiones. */
     readonly no_dice?: readonly string[];
+    /** true = hoy no es lunes: la hamburguesa de $149 de Salamanca no se puede ofrecer para hoy (decir que es solo de los lunes si vale). */
+    readonly sin_promo_lunes?: boolean;
     /** Alguna de estas alternativas basta: [[a, b], [c]] = (a y b) o c. Para cuando hay dos salidas correctas. */
     readonly alguna_de?: readonly (readonly ("pedido" | "escala" | "dice")[])[];
     /** true = el servidor debe mandar los datos para transferir (siempre despues de registrar un pedido con transferencia). */

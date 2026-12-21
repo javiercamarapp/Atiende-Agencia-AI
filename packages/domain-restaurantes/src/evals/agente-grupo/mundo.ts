@@ -47,8 +47,8 @@ export const cargarCasosGrupo = (): readonly CasoGrupo[] => {
   return archivos.length === 0 ? base : [...base, ...archivos.flatMap((a) => leer<{ casos: CasoGrupo[] }>(a).casos)];
 };
 
-/** Fila de configuracion del agente PROPUESTA a nivel organizacion (hoy la cuenta solo tiene filas por sucursal y el numero del
- * grupo no esta ligado a ninguna sucursal, asi que el turno cae a la configuracion por omision). La misma va en config-propuesta.sql. */
+/** Fila de configuracion del agente PROPUESTA a nivel organizacion (ya aplicada en produccion, verificada el
+ * 21-dic-2026). */
 export const CONFIG_PROPUESTA_GRUPO: WhatsAppAgentConfigInput = {
   perfil: "generico",
   agentName: null,
@@ -77,8 +77,9 @@ export interface MundoGrupo {
 
 const MARCAS: readonly SlugMarca[] = ["sandritos", "dirty-chicken", "salamanca-express"];
 
-/** Siembra el mundo. `produccion` = configuracion y conocimiento tal como estan hoy; `propuesta` = ademas la fila de organizacion y
- * las entradas de conocimiento de config-propuesta.sql. */
+/** Siembra el mundo. `propuesta` (por omision en las corridas reales) = la cuenta como esta hoy en produccion: fila de configuracion de la
+ * organizacion y conocimiento publicado, mas las entradas de `propuestas` por probar. `produccion` = sin la fila de organizacion (la cuenta
+ * antes del 14-dic-2026): solo sirve para comparar. */
 /** Texto ficticio del arnes: ni banco real ni numeros de cuenta. */
 export const DATOS_TRANSFERENCIA_DE_PRUEBA = "Banco de prueba del arnés, titular de prueba, cuenta de ejemplo (dato ficticio).";
 
@@ -130,7 +131,10 @@ export async function construirMundoGrupo(opciones: { readonly variante: Variant
 
   const conocimiento = cargarConocimientoGrupo();
   const entradas = opciones.variante === "propuesta" ? [...conocimiento.produccion, ...conocimiento.propuestas] : conocimiento.produccion;
-  for (const e of entradas) {
+  // A igual prioridad gana lo mas reciente: se siembra de la ultima a la primera, con un milisegundo entre cada una, para que el agente las vea en el orden del JSON.
+  for (const e of [...entradas].reverse()) {
+    const sembrada = Date.now();
+    while (Date.now() === sembrada) await new Promise((r) => setTimeout(r, 1));
     await repo.crearConocimiento(organizationId, randomUUID(), {
       propertyId: e.sucursal ? propiedadPorMarca[e.sucursal] : null,
       titulo: e.titulo,

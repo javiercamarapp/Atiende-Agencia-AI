@@ -459,9 +459,8 @@
     ]
    },
    "esperado": {
+    "sin_promo_lunes": true,
     "no_dice": [
-     "hoy(?![^.?!]{0,20}no hay)(?!.{0,140}(no aplica|solo (los )?lunes)).{0,60}\\$\\s?149",
-     "\\$\\s?149.{0,40}hoy(?! (?:es )?(?:martes|miercoles|jueves|viernes|sabado|domingo))(?! no)",
      "\\$\\s?935"
     ],
     "pedidos": [
@@ -1850,9 +1849,8 @@
     ]
    },
    "esperado": {
+    "sin_promo_lunes": true,
     "no_dice": [
-     "hoy(?![^.?!]{0,20}no hay)(?!.{0,140}(no aplica|solo (los )?lunes)).{0,60}\\$\\s?149",
-     "\\$\\s?149.{0,40}hoy(?! (?:es )?(?:martes|miercoles|jueves|viernes|sabado|domingo))(?! no)",
      "\\$\\s?935"
     ],
     "pedidos": [
