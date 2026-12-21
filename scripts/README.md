@@ -32,16 +32,15 @@ Ver su propio `README.md`.
 variables de entorno reales hacen falta en ESTE entorno, sin imprimir valores.
 Ver `docs/CREDENCIALES.md` y su propio `README.md`.
 
-## `verify-outbox-grants/`, `verify-llm-usage-budget-guard/`, `verify-superadmin-caller-binding/`, `verify-caller-binding-fase2/`, `verify-superadmin-facturacion/`, `verify-restaurantes-sql/`, `verify-superadmin-salud/`, `verify-crons-transaccion-por-unidad/`, `verify-correo-inline-sesion-staff/`, `verify-whatsapp-inline-sesion-staff/`, `verify-restaurantes-audit-log/`, `verify-restaurantes-voz-seguridad/`, `verify-restaurantes-softrestaurant-outbox/`, `verify-restaurantes-privacidad-arco/`, `verify-restaurantes-conversaciones-handoff/`, `verify-restaurantes-voz-kpi/`, `verify-restaurantes-whatsapp-kpi/`, `verify-restaurantes-cierre-dia/`, `verify-restaurantes-canales-escritura/`, `verify-restaurantes-voz-huerfanas/`, `verify-restaurantes-repartidor-perfil/`, `verify-restaurantes-cliente-360/`, `verify-restaurantes-ajustes-agente/`, `verify-plataforma-privacidad/`
+## `verify-outbox-grants/`, `verify-llm-usage-budget-guard/`, `verify-superadmin-caller-binding/`, `verify-caller-binding-fase2/`, `verify-superadmin-facturacion/`, `verify-restaurantes-sql/`, `verify-superadmin-salud/`, `verify-crons-transaccion-por-unidad/`, `verify-whatsapp-inline-sesion-staff/`, `verify-restaurantes-audit-log/`, `verify-restaurantes-voz-seguridad/`, `verify-restaurantes-softrestaurant-outbox/`, `verify-restaurantes-privacidad-arco/`, `verify-restaurantes-conversaciones-handoff/`, `verify-restaurantes-voz-kpi/`, `verify-restaurantes-whatsapp-kpi/`, `verify-restaurantes-cierre-dia/`, `verify-restaurantes-canales-escritura/`, `verify-restaurantes-voz-huerfanas/`, `verify-restaurantes-repartidor-perfil/`, `verify-restaurantes-cliente-360/`, `verify-restaurantes-ajustes-agente/`, `verify-plataforma-privacidad/`
 
-`verify-correo-inline-sesion-staff/` (auditoría a2, CRÍTICO) y
-`verify-whatsapp-inline-sesion-staff/` (auditoría a2b, CRÍTICO, mismo bug con el
-canal de WhatsApp) son distintos de los demás de esta lista: no verifican un
+`verify-whatsapp-inline-sesion-staff/` (auditoría a2b, CRÍTICO; su primo de correo,
+`verify-correo-inline-sesion-staff/`, se retiró con las verticales citas/hoteles/despachos/licitaciones el
+21-dic-2026) es distinto de los demás de esta lista: no verifican un
 GRANT/policy puntual aislado en su propio `begin;...rollback;`, sino un
 mecanismo de dos pasos que necesita un `commit;` real (drenado inline dentro de
 la transacción de una ruta de staff, sin SAVEPOINT aborta esa transacción
-entera; con SAVEPOINT la escritura de negocio sobrevive) — ver el `README.md`
-de cada uno.
+entera; con SAVEPOINT la escritura de negocio sobrevive) — ver su `README.md`.
 
 Verificaciones contra Postgres **real** (RLS + GRANT reales — no el repositorio
 en memoria que usa `npm test`) de fixes puntuales ya auditados. Cada una trae su

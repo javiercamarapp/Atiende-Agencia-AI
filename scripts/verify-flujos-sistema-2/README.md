@@ -1,5 +1,9 @@
 # verify-flujos-sistema-2
 
+> **Actualización 21-dic-2026 (Atiende solo restaurantes):** la migración 0107 borró los esquemas hoteles, despachos, licitaciones
+> y citas. Los escenarios y fixtures que los ejercitaban se quitaron de `assertions.sql`; lo que queda prueba lo mismo sobre
+> `restaurantes` y `core`. Lo que este documento cuenta de esas verticales es historia (ver `scripts/verify-verticales-retiro/`).
+
 Segunda parte de `scripts/verify-flujos-sistema/` (léelo primero -- ahí vive el
 inventario completo, por vertical, de los flujos de sistema de las 6
 verticales, y la Parte 1/metodología completa que este directorio no repite).

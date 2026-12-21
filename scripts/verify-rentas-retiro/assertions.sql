@@ -92,9 +92,9 @@ begin;
 select count(*) filter (where vertical = 'rentas') as arco_rentas_deberia_ser_0 from core._arco_union();
 rollback;
 
-\echo 'C2. _desatascar_outbox_colgados (interna, sesion de sistema) corre: 5 colas (citas, hoteles, restaurantes, despachos, licitaciones)'
+\echo 'C2. _desatascar_outbox_colgados (interna, sesion de sistema) corre: 1 cola (restaurantes; las demas se retiraron en la 0105)'
 begin;
-select count(*) as colas_deberia_ser_5 from core._desatascar_outbox_colgados(30) where queue_name <> 'rentas';
+select count(*) as colas_deberia_ser_1 from core._desatascar_outbox_colgados(30) where queue_name <> 'rentas';
 rollback;
 
 \echo 'C3. _desatascar_outbox_colgados ya no reporta la cola rentas'
@@ -134,11 +134,11 @@ set local role authenticated;
 select core.count_break_glass_abiertos_for_system(now() - interval '1 day', now()) as break_glass_deberia_ser_0;
 rollback;
 
-\echo 'C7. get_consola_operaciones_for_superadmin (superadmin) corre: 5 verticales (despachos sin fuente), ninguna fila de rentas'
+\echo 'C7. get_consola_operaciones_for_superadmin (superadmin) corre: 1 vertical (restaurantes; las demas se retiraron en la 0105), ninguna fila de rentas'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e7c01', true);
-select count(distinct vertical) as verticales_deberia_ser_5 from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000e7c01', '2026-12-01', '2026-12-14') where vertical <> 'rentas';
+select count(distinct vertical) as verticales_deberia_ser_1 from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000e7c01', '2026-12-01', '2026-12-14') where vertical <> 'rentas';
 rollback;
 
 \echo 'C8. get_consola_operaciones_for_superadmin ya no emite filas de rentas'
@@ -171,11 +171,11 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e7c01
 select count(*) as filas_deberia_ser_0 from core.get_outbox_dead_message_for_superadmin('00000000-0000-0000-0000-0000000e7c01', 'rentas', '00000000-0000-0000-0000-0000000e7f03');
 rollback;
 
-\echo 'C12. get_outbox_health_for_superadmin corre: 5 colas'
+\echo 'C12. get_outbox_health_for_superadmin corre: 1 cola (restaurantes, 0105)'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e7c01', true);
-select count(*) as colas_deberia_ser_5 from core.get_outbox_health_for_superadmin('00000000-0000-0000-0000-0000000e7c01');
+select count(*) as colas_deberia_ser_1 from core.get_outbox_health_for_superadmin('00000000-0000-0000-0000-0000000e7c01');
 rollback;
 
 \echo 'C13. get_outbox_health_for_superadmin ya no lista la cola rentas'
@@ -185,10 +185,10 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e7c01
 select count(*) as cola_rentas_deberia_ser_0 from core.get_outbox_health_for_superadmin('00000000-0000-0000-0000-0000000e7c01') where queue_name = 'rentas';
 rollback;
 
-\echo 'C14. get_outbox_health_for_system (sesion de sistema) corre: 5 colas, ninguna rentas'
+\echo 'C14. get_outbox_health_for_system (sesion de sistema) corre: 1 cola (restaurantes, 0105), ninguna rentas'
 begin;
 set local role authenticated;
-select count(*) filter (where queue_name <> 'rentas') as colas_deberia_ser_5 from core.get_outbox_health_for_system(now() - interval '1 day', now());
+select count(*) filter (where queue_name <> 'rentas') as colas_deberia_ser_1 from core.get_outbox_health_for_system(now() - interval '1 day', now());
 rollback;
 
 \echo 'C15. list_outbox_mensajes_muertos_for_superadmin corre (sin mensajes muertos: 0 filas)'

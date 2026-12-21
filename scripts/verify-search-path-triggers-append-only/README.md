@@ -1,5 +1,9 @@
 # verify-search-path-triggers-append-only
 
+> **Actualización 21-dic-2026 (Atiende solo restaurantes):** la migración 0107 borró los esquemas hoteles, despachos, licitaciones
+> y citas. Los escenarios y fixtures que los ejercitaban se quitaron de `assertions.sql`; lo que queda prueba lo mismo sobre
+> `restaurantes` y `core`. Lo que este documento cuenta de esas verticales es historia (ver `scripts/verify-verticales-retiro/`).
+
 Prueba contra Postgres real de `packages/db/migrations/0035_search_path_triggers_append_only.sql`
 (3 triggers append-only con `search_path = pg_catalog, pg_temp`).
 

@@ -145,28 +145,7 @@ select set_config('request.jwt.claim.sub', '', true);
 select restaurantes.consume_api_rate_limit('agente-preview-staff', '00000000-0000-0000-0000-0000000f0c01', 40, 600)::int as actor_en_claro_deberia_ser_0;
 rollback;
 
-\echo ''
-\echo '=== C) misma clase en citas («Probar conexion» de Cal.com/CalDAV) ==='
-\echo ''
 
-\echo '--- 13. citas.consume_api_rate_limit con la sesion del staff: RECHAZADO ---'
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f0c01', true);
-select citas.consume_api_rate_limit('citas-calendar-test-connection', repeat('a', 64), 20, 60) as should_fail;
-rollback;
 
-\echo '--- 14. citas.consume_api_rate_limit con la sesion de sistema: el 21 de 21 se rechaza ---'
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '', true);
-select (array_agg(ok order by n))[21]::int as prueba_21_deberia_ser_0
-from (select n, citas.consume_api_rate_limit('citas-calendar-test-connection', repeat('a', 64), 20, 60) as ok from generate_series(1, 21) n) t;
-rollback;
 
-\echo '--- 15. citas.get_provider_calendar_refresh_token (secreto del Vault) con la sesion del staff: RECHAZADO ---'
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f0c01', true);
-select citas.get_provider_calendar_refresh_token('00000000-0000-0000-0000-0000000f0d01') as should_fail;
-rollback;
+

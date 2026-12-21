@@ -4,8 +4,9 @@
 -- Alias `should_fail` = debe terminar en ERROR; alias `..._deberia_ser_N` = el valor esperado (ver scripts/verify-real-postgres-ci/run-gate.mjs).
 -- Datos ficticios. Sesion de sistema = sin `set local role` ni claim; usuario real = `set local role authenticated` + claim `request.jwt.claim.sub`.
 -- Sujetos: c1 superadmin completo, c2 superadmin restringido a finanzas, c3 miembro de R1 (no superadmin), c4 sin nada.
--- Organizaciones: R1 restaurantes (con actividad), R2 restaurantes (SIN actividad), H1 hoteles (con actividad), H2 hoteles (sin actividad),
--- L1 licitaciones, D1 despachos. Ventana: 2026-09-01..2026-09-30, hoy = 2026-09-30.
+-- Organizaciones: R1 restaurantes (con actividad), R2 restaurantes (SIN actividad); H1/H2 hoteles, L1 licitaciones, D1 despachos, RE1 rentas
+-- y CI1 citas son filas historicas de verticales retiradas (Atiende es solo restaurantes desde el 21-dic-2026, migraciones 0103-0107):
+-- la funcion ya no produce filas para ellas. Ventana: 2026-09-01..2026-09-30, hoy = 2026-09-30.
 \pset pager off
 
 insert into core.organization (id, vertical, name, slug) values
@@ -44,21 +45,6 @@ insert into restaurantes.orders (id, organization_id, property_id, customer_name
 on conflict do nothing;
 insert into restaurantes.conversation_handoff (organization_id, property_id, canal, conversation_id, estado, solicitado_por, solicitada_at) values
   ('00000000-0000-0000-0000-0000000a5d01', '00000000-0000-0000-0000-0000000a5e01', 'whatsapp', '00000000-0000-0000-0000-0000000a5f10', 'pendiente', 'agente', '2026-09-10T18:00:00Z');
--- H1: una reserva de septiembre con la estancia vigente el 30 (cuenta y esta abierta) y una cancelada (no cuenta).
-insert into hoteles.reservation (id, organization_id, property_id, check_in_date, check_out_date, status, total_amount, created_at) values
-  ('00000000-0000-0000-0000-0000000a5f21', '00000000-0000-0000-0000-0000000a5d03', '00000000-0000-0000-0000-0000000a5e02', '2026-09-29', '2026-10-02', 'confirmada', 3000.00, '2026-09-05T18:00:00Z'),
-  ('00000000-0000-0000-0000-0000000a5f22', '00000000-0000-0000-0000-0000000a5d03', '00000000-0000-0000-0000-0000000a5e02', '2026-09-20', '2026-09-22', 'cancelada', 999.00, '2026-09-06T18:00:00Z')
-on conflict do nothing;
--- L1: una convocatoria de septiembre que cierra despues de hoy.
-insert into licitaciones.tender (id, organization_id, title, submission_deadline, created_at) values
-  ('00000000-0000-0000-0000-0000000a5f31', '00000000-0000-0000-0000-0000000a5d05', 'Convocatoria de prueba', '2026-10-20T18:00:00Z', '2026-09-12T18:00:00Z')
-on conflict do nothing;
--- D1: dos vencimientos abiertos (uno ya vencido al 30-sep) y uno completado.
-insert into despachos.fiscal_deadline (id, organization_id, property_id, tipo, periodo, fecha_limite, prioridad, estado) values
-  ('00000000-0000-0000-0000-0000000a5f41', '00000000-0000-0000-0000-0000000a5d06', '00000000-0000-0000-0000-0000000a5e03', 'IVA', '2026-09', '2026-10-17', 'alta', 'pendiente'),
-  ('00000000-0000-0000-0000-0000000a5f42', '00000000-0000-0000-0000-0000000a5d06', '00000000-0000-0000-0000-0000000a5e03', 'DIOT', '2026-08', '2026-09-17', 'critica', 'pendiente'),
-  ('00000000-0000-0000-0000-0000000a5f43', '00000000-0000-0000-0000-0000000a5d06', '00000000-0000-0000-0000-0000000a5e03', 'ISR', '2026-08', '2026-09-17', 'media', 'completado')
-on conflict do nothing;
 
 -- Conversaciones de plataforma: K1 de c1, K2 de c2 (otro superadmin).
 insert into core.data_chat_conversation (id, scope, organization_id, vertical, property_id, user_id, title, message_count) values
@@ -66,26 +52,26 @@ insert into core.data_chat_conversation (id, scope, organization_id, vertical, p
   ('00000000-0000-0000-0000-0000000a5b02', 'plataforma', null, 'plataforma', null, '00000000-0000-0000-0000-0000000a5c02', 'Resumen de plataforma c2', 2)
 on conflict do nothing;
 
-\echo '1. c1 superadmin: una fila por cada una de las 6 organizaciones sembradas, incluidas las SIN actividad'
+\echo '1. c1 superadmin: una fila por cada organizacion de restaurantes sembrada (2), incluida la SIN actividad; ninguna de las verticales retiradas'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
-select count(*)::int as filas_deberia_ser_6 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02','00000000-0000-0000-0000-0000000a5d03','00000000-0000-0000-0000-0000000a5d04','00000000-0000-0000-0000-0000000a5d05','00000000-0000-0000-0000-0000000a5d06');
+select count(*)::int as filas_deberia_ser_2 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02','00000000-0000-0000-0000-0000000a5d03','00000000-0000-0000-0000-0000000a5d04','00000000-0000-0000-0000-0000000a5d05','00000000-0000-0000-0000-0000000a5d06');
 rollback;
 
-\echo '1b. las verticales con fuente se leen de verdad: ninguna organizacion sembrada cae a razon = fuente_no_migrada (un error de columna no se degrada en silencio); RE1 (rentas, retirada en la 0103) ya no produce fila: ver 1c'
+\echo '1b. restaurantes se lee de verdad: ninguna organizacion sembrada cae a razon = fuente_no_migrada (un error de columna no se degrada en silencio); las verticales retiradas ya no producen fila: ver 1c'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
-select count(*)::int as sin_razon_deberia_ser_7 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02','00000000-0000-0000-0000-0000000a5d03','00000000-0000-0000-0000-0000000a5d04','00000000-0000-0000-0000-0000000a5d05','00000000-0000-0000-0000-0000000a5d06','00000000-0000-0000-0000-0000000a5d08') and razon is null;
+select count(*)::int as sin_razon_deberia_ser_2 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02','00000000-0000-0000-0000-0000000a5d03','00000000-0000-0000-0000-0000000a5d04','00000000-0000-0000-0000-0000000a5d05','00000000-0000-0000-0000-0000000a5d06','00000000-0000-0000-0000-0000000a5d08') and razon is null;
 select count(*)::int as con_razon_deberia_ser_0 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where razon is not null;
 rollback;
 
-\echo '1c. RE1 (vertical rentas, retirada en la 0103): ninguna fila, ni siquiera fuente_no_migrada; la funcion ya no lee el esquema rentas'
+\echo '1c. verticales retiradas (rentas 0103; hoteles, citas, despachos y licitaciones 0105): ninguna fila, ni siquiera fuente_no_migrada; la funcion ya no lee sus esquemas'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
-select count(*)::int as filas_rentas_deberia_ser_0 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id = '00000000-0000-0000-0000-0000000a5d07' or vertical = 'rentas';
+select count(*)::int as filas_rentas_deberia_ser_0 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d03','00000000-0000-0000-0000-0000000a5d04','00000000-0000-0000-0000-0000000a5d05','00000000-0000-0000-0000-0000000a5d06','00000000-0000-0000-0000-0000000a5d07','00000000-0000-0000-0000-0000000a5d08') or vertical <> 'restaurantes';
 rollback;
 
 \echo '2. R1: 2 pedidos (los cancelados no cuentan), ingresos 300, 1 escalacion y 1 pedido abierto'
@@ -100,20 +86,6 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
 select count(*)::int as r2_deberia_ser_1 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id = '00000000-0000-0000-0000-0000000a5d02' and operaciones = 0 and ingresos = 0 and escalaciones = 0 and abiertos = 0;
-rollback;
-
-\echo '4. H1: 1 reserva que cuenta (la cancelada no) y 1 estancia vigente hoy; H2 sin reservas con 0'
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
-select count(*)::int as hoteles_deberia_ser_2 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where (organization_id = '00000000-0000-0000-0000-0000000a5d03' and operaciones = 1 and abiertos = 1 and ingresos = 3000) or (organization_id = '00000000-0000-0000-0000-0000000a5d04' and operaciones = 0 and abiertos = 0);
-rollback;
-
-\echo '5. D1: 2 vencimientos abiertos de los cuales 1 vencido; L1: 1 convocatoria abierta'
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
-select count(*)::int as despachos_licitaciones_deberia_ser_2 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where (organization_id = '00000000-0000-0000-0000-0000000a5d06' and abiertos = 2 and vencidos = 1) or (organization_id = '00000000-0000-0000-0000-0000000a5d05' and operaciones = 1 and abiertos = 1);
 rollback;
 
 \echo '6. fuera del rango de fechas la actividad es 0 pero la organizacion sigue en la lista'

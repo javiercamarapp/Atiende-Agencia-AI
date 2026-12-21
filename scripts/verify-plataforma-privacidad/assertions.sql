@@ -2,8 +2,7 @@
 -- packages/db/migrations/0036_plataforma_arco_retencion_aviso.sql (privacidad de plataforma):
 --
 --   A) Vista ARCO por organizacion (core.org_list_arco_requests): solo owner/admin, aislada por
---      organizacion, sin datos del titular, plazos y estados normalizados de citas, restaurantes
---      y hoteles.
+--      organizacion, sin datos del titular, plazos y estados normalizados (restaurantes; las verticales retiradas ya no aportan).
 --   B) Vista ARCO de plataforma (core.platform_list_arco_requests, platform_privacy_overview):
 --      solo superadmin real y no restringido.
 --   C) Politicas de retencion por organizacion con rangos por clase y precedencia
@@ -46,20 +45,18 @@ insert into core.membership (user_id, organization_id, property_ids, platform_ro
   ('00000000-0000-0000-0000-0000000f5a03', '00000000-0000-0000-0000-0000000f5a00', null, 'member', 'staff'),
   ('00000000-0000-0000-0000-0000000f5b01', '00000000-0000-0000-0000-0000000f5b00', null, 'owner', 'owner')
 on conflict do nothing;
-
--- Solicitudes ARCO de la organizacion A: citas (1, vencida), restaurantes (3: en proceso a tiempo,
--- pendiente de confirmar, recibida del telefono ...002 que protege su conversacion) y hoteles (2:
--- una vencida y una a tiempo). Organizacion B: una de citas.
-insert into citas.data_rights_requests (organization_id, customer_phone, right_type, channel, status, confirmed_at, response_due_at, execution_due_at) values
+-- Solicitudes ARCO (todas de restaurantes: Atiende es solo restaurantes desde el 21-dic-2026 y las de citas/hoteles se fueron con
+-- sus esquemas, migracion 0107). Organizacion A: 6 = en proceso a tiempo, pendiente de confirmar, recibida del telefono ...002 que
+-- protege su conversacion, dos recibidas vencidas y una recibida a tiempo. Organizacion B: una recibida a tiempo.
+insert into restaurantes.data_rights_requests (organization_id, customer_phone, right_type, channel, status, confirmed_at, response_due_at, execution_due_at) values
   ('00000000-0000-0000-0000-0000000f5a00', '+521555000901', 'acceso', 'whatsapp', 'recibida', now() - interval '30 days', now() - interval '10 days', now() + interval '5 days'),
+  ('00000000-0000-0000-0000-0000000f5a00', '+521555000911', 'acceso', 'whatsapp', 'recibida', now() - interval '40 days', now() - interval '20 days', now() + interval '5 days'),
+  ('00000000-0000-0000-0000-0000000f5a00', '+521555000912', 'rectificacion', 'whatsapp', 'recibida', now(), now() + interval '20 days', now() + interval '35 days'),
   ('00000000-0000-0000-0000-0000000f5b00', '+521555000902', 'acceso', 'whatsapp', 'recibida', now(), now() + interval '20 days', now() + interval '35 days');
 insert into restaurantes.data_rights_requests (organization_id, customer_phone, right_type, channel, status, confirmed_at, response_due_at, execution_due_at) values
   ('00000000-0000-0000-0000-0000000f5a00', '+521555000001', 'acceso', 'whatsapp', 'en_proceso', now() - interval '3 days', now() + interval '17 days', now() + interval '32 days'),
   ('00000000-0000-0000-0000-0000000f5a00', '+521555000003', 'oposicion', 'whatsapp', 'pendiente_confirmacion', null, null, null),
   ('00000000-0000-0000-0000-0000000f5a00', '+521555000002', 'cancelacion', 'whatsapp', 'recibida', now(), now() + interval '20 days', now() + interval '35 days');
-insert into hoteles.arco_request (organization_id, property_id, folio, right_type, requester_name, channel, received_on, response_due_on) values
-  ('00000000-0000-0000-0000-0000000f5a00', '00000000-0000-0000-0000-0000000f5a10', 'ARCO-VENCIDA', 'acceso', 'Titular Uno', 'correo', current_date - 40, current_date - 20),
-  ('00000000-0000-0000-0000-0000000f5a00', '00000000-0000-0000-0000-0000000f5a10', 'ARCO-ATIEMPO', 'rectificacion', 'Titular Dos', 'web', current_date, current_date + 20);
 
 -- Datos retenibles de restaurantes (organizacion A). Conversaciones: telefono ...004 vieja y sin
 -- solicitud (se vacia); ...002 vieja pero con una solicitud ARCO recibida (protegida); ...003
@@ -80,7 +77,7 @@ insert into restaurantes.voice_turn (conversation_id, organization_id, seq, rol,
   ('00000000-0000-0000-0000-0000000f5a33', '00000000-0000-0000-0000-0000000f5a00', 0, 'cliente', 'turno protegido');
 
 -- ═══ A) Vista ARCO por organizacion ═══
-\echo 'A1. owner A lista todas las solicitudes de su organizacion (6 = 1 citas + 3 restaurantes + 2 hoteles)'
+\echo 'A1. owner A lista todas las solicitudes de su organizacion (6)'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5a01', true);
@@ -135,7 +132,7 @@ select set_config('request.jwt.claim.sub', '', true);
 select count(*)::int as a8_deberia_ser_0 from core.org_list_arco_requests('00000000-0000-0000-0000-0000000f5a00', false, 50, 0);
 rollback;
 
-\echo 'A9. vencidas marcadas: citas y hoteles (2)'
+\echo 'A9. vencidas marcadas (2)'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5a01', true);

@@ -5,4 +5,4 @@
 -- scripts/verify-correo-inline-sesion-staff/post-migrations.sql — solo los 3
 -- schemas que este verify realmente ejercita (restaurantes, citas, hoteles, ver
 -- README.md).
-grant usage on schema restaurantes, citas, hoteles, core to authenticated, anon;
+grant usage on schema restaurantes, core to authenticated, anon;

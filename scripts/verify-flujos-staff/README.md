@@ -1,5 +1,9 @@
 # verify-flujos-staff
 
+> **Actualización 21-dic-2026 (Atiende solo restaurantes):** la migración 0107 borró los esquemas hoteles, despachos, licitaciones
+> y citas. Los escenarios y fixtures que los ejercitaban se quitaron de `assertions.sql`; lo que queda prueba lo mismo sobre
+> `restaurantes` y `core`. Lo que este documento cuenta de esas verticales es historia (ver `scripts/verify-verticales-retiro/`).
+
 Primera verificación sistemática, contra Postgres **real**, de los flujos de
 **STAFF AUTENTICADO** (sesión con `auth.uid()` real + una membership real con rol
 en una organización/property) — a diferencia de

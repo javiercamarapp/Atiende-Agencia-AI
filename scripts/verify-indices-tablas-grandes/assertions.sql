@@ -10,45 +10,7 @@
 
 -- pg_temp.usa_indice: ¿el EXPLAIN de una consulta menciona el índice? Se crea dentro de cada escenario y se revierte ahí.
 
--- I1) citas.messaging_outbox_email_reintento_idx existe y es válido sobre citas.messaging_outbox.
-begin;
-select count(*) as deberia_ser_1
-from pg_index x
-join pg_class ci on ci.oid = x.indexrelid
-join pg_class ct on ct.oid = x.indrelid
-join pg_namespace n on n.oid = ct.relnamespace
-where n.nspname = 'citas' and ct.relname = 'messaging_outbox' and ci.relname = 'messaging_outbox_email_reintento_idx' and x.indisvalid and x.indisready;
-rollback;
-
--- I2) despachos.messaging_outbox_email_reintento_idx existe y es válido sobre despachos.messaging_outbox.
-begin;
-select count(*) as deberia_ser_1
-from pg_index x
-join pg_class ci on ci.oid = x.indexrelid
-join pg_class ct on ct.oid = x.indrelid
-join pg_namespace n on n.oid = ct.relnamespace
-where n.nspname = 'despachos' and ct.relname = 'messaging_outbox' and ci.relname = 'messaging_outbox_email_reintento_idx' and x.indisvalid and x.indisready;
-rollback;
-
--- I3) hoteles.messaging_outbox_email_reintento_idx existe y es válido sobre hoteles.messaging_outbox.
-begin;
-select count(*) as deberia_ser_1
-from pg_index x
-join pg_class ci on ci.oid = x.indexrelid
-join pg_class ct on ct.oid = x.indrelid
-join pg_namespace n on n.oid = ct.relnamespace
-where n.nspname = 'hoteles' and ct.relname = 'messaging_outbox' and ci.relname = 'messaging_outbox_email_reintento_idx' and x.indisvalid and x.indisready;
-rollback;
-
--- I4) licitaciones.messaging_outbox_email_reintento_idx existe y es válido sobre licitaciones.messaging_outbox.
-begin;
-select count(*) as deberia_ser_1
-from pg_index x
-join pg_class ci on ci.oid = x.indexrelid
-join pg_class ct on ct.oid = x.indrelid
-join pg_namespace n on n.oid = ct.relnamespace
-where n.nspname = 'licitaciones' and ct.relname = 'messaging_outbox' and ci.relname = 'messaging_outbox_email_reintento_idx' and x.indisvalid and x.indisready;
-rollback;
+-- I1) a I4) retirados con los esquemas citas, despachos, hoteles y licitaciones (migracion 0107).
 
 -- I5) retirado con el esquema rentas (migracion 0104).
 
@@ -74,53 +36,11 @@ join pg_namespace n on n.oid = ct.relnamespace
 where n.nspname = 'core' and ct.relname = 'authz_audit_log' and ci.relname = 'authz_audit_log_org_denegado_idx' and x.indisvalid and x.indisready;
 rollback;
 
--- P9) el claim de correo de citas (status in ('pending','failed'), channel='email', next_attempt_at <= now()) puede usar el índice parcial.
-begin;
-set local enable_seqscan = off;
-create function pg_temp.usa_indice(p_sql text, p_indice text) returns int language plpgsql as $f$
-declare r record; v text := '';
-begin
-  for r in execute 'explain ' || p_sql loop v := v || r."QUERY PLAN" || chr(10); end loop;
-  return case when position(p_indice in v) > 0 then 1 else 0 end;
-end $f$;
-select pg_temp.usa_indice($q$select id from citas.messaging_outbox e where e.channel = 'email' and e.status in ('pending', 'failed') and e.attempts < 5 and e.next_attempt_at <= now()$q$, 'messaging_outbox_email_reintento_idx') as deberia_ser_1;
-rollback;
 
--- P10) el claim de correo de despachos (status in ('pending','failed'), channel='email', next_attempt_at <= now()) puede usar el índice parcial.
-begin;
-set local enable_seqscan = off;
-create function pg_temp.usa_indice(p_sql text, p_indice text) returns int language plpgsql as $f$
-declare r record; v text := '';
-begin
-  for r in execute 'explain ' || p_sql loop v := v || r."QUERY PLAN" || chr(10); end loop;
-  return case when position(p_indice in v) > 0 then 1 else 0 end;
-end $f$;
-select pg_temp.usa_indice($q$select id from despachos.messaging_outbox e where e.channel = 'email' and e.status in ('pending', 'failed') and e.attempts < 5 and e.next_attempt_at <= now()$q$, 'messaging_outbox_email_reintento_idx') as deberia_ser_1;
-rollback;
 
--- P11) el claim de correo de hoteles (status in ('pending','failed'), channel='email', next_attempt_at <= now()) puede usar el índice parcial.
-begin;
-set local enable_seqscan = off;
-create function pg_temp.usa_indice(p_sql text, p_indice text) returns int language plpgsql as $f$
-declare r record; v text := '';
-begin
-  for r in execute 'explain ' || p_sql loop v := v || r."QUERY PLAN" || chr(10); end loop;
-  return case when position(p_indice in v) > 0 then 1 else 0 end;
-end $f$;
-select pg_temp.usa_indice($q$select id from hoteles.messaging_outbox e where e.channel = 'email' and e.status in ('pending', 'failed') and e.attempts < 5 and e.next_attempt_at <= now()$q$, 'messaging_outbox_email_reintento_idx') as deberia_ser_1;
-rollback;
 
--- P12) el claim de correo de licitaciones (status in ('pending','failed'), channel='email', next_attempt_at <= now()) puede usar el índice parcial.
-begin;
-set local enable_seqscan = off;
-create function pg_temp.usa_indice(p_sql text, p_indice text) returns int language plpgsql as $f$
-declare r record; v text := '';
-begin
-  for r in execute 'explain ' || p_sql loop v := v || r."QUERY PLAN" || chr(10); end loop;
-  return case when position(p_indice in v) > 0 then 1 else 0 end;
-end $f$;
-select pg_temp.usa_indice($q$select id from licitaciones.messaging_outbox e where e.channel = 'email' and e.status in ('pending', 'failed') and e.attempts < 5 and e.next_attempt_at <= now()$q$, 'messaging_outbox_email_reintento_idx') as deberia_ser_1;
-rollback;
+
+
 
 -- P13) retirado con el esquema rentas (migracion 0104).
 

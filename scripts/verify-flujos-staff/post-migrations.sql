@@ -5,4 +5,4 @@
 -- anteriores (una sola vertical), este cubre las 3 verticales ejercitadas por
 -- assertions.sql (hoteles + restaurantes + citas) más `core` (helpers de
 -- membership que todas usan).
-grant usage on schema hoteles, restaurantes, citas, core to authenticated, anon;
+grant usage on schema restaurantes, core to authenticated, anon;

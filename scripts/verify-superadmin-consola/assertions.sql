@@ -54,10 +54,6 @@ insert into restaurantes.orders (organization_id, property_id, customer_name, cu
   ('00000000-0000-0000-0000-0000000f5001', '00000000-0000-0000-0000-0000000f5011', 'Cliente B', '+520001000002', 100, 'pending', '[]'::jsonb, timestamptz '2026-10-01 10:00:00-06'),
   ('00000000-0000-0000-0000-0000000f5001', '00000000-0000-0000-0000-0000000f5011', 'Cliente C', '+520001000003', 100, 'completado', '[]'::jsonb, timestamptz '2026-10-01 12:00:00-06'),
   ('00000000-0000-0000-0000-0000000f5001', '00000000-0000-0000-0000-0000000f5011', 'Cliente D', '+520001000004', 100, 'cancelado', '[]'::jsonb, timestamptz '2026-10-01 12:30:00-06');
--- Reservas de hotel: 1 valida y 1 cancelada.
-insert into hoteles.reservation (organization_id, property_id, check_in_date, check_out_date, status, total_amount, created_at) values
-  ('00000000-0000-0000-0000-0000000f5003', '00000000-0000-0000-0000-0000000f5013', '2026-10-05', '2026-10-07', 'confirmada', 0, timestamptz '2026-10-01 09:00:00-06'),
-  ('00000000-0000-0000-0000-0000000f5003', '00000000-0000-0000-0000-0000000f5013', '2026-10-08', '2026-10-09', 'cancelada', 0, timestamptz '2026-10-01 09:30:00-06');
 -- Gasto de LLM.
 insert into core.llm_usage_daily (organization_id, usage_date, vertical, role, provider_id, model, lane, tokens_in, tokens_out, cost_micro_usd, call_count, fallback_call_count) values
   ('00000000-0000-0000-0000-0000000f5001', '2026-09-30', 'restaurantes', 'restaurantes:whatsapp_agent', 'prov', 'm1', 'interactive', 100, 50, 2000000, 4, 1),
@@ -76,7 +72,6 @@ insert into restaurantes.whatsapp_conversations (id, organization_id, phone, pro
   ('00000000-0000-0000-0000-0000000f5204', '00000000-0000-0000-0000-0000000f5001', '+520001100004', '00000000-0000-0000-0000-0000000f5011', 'completed', timestamptz '2026-09-30 08:00:00-06', timestamptz '2026-09-30 12:00:00-06');
 insert into restaurantes.conversation_handoff (organization_id, property_id, canal, conversation_id, estado, solicitado_por, solicitada_at, cerrada_at) values
   ('00000000-0000-0000-0000-0000000f5001', '00000000-0000-0000-0000-0000000f5011', 'whatsapp', '00000000-0000-0000-0000-0000000f5202', 'cerrada', 'agente', timestamptz '2026-10-01 10:30:00-06', timestamptz '2026-10-01 10:45:00-06');
-insert into hoteles.whatsapp_conversations (organization_id, property_id, phone, status) values ('00000000-0000-0000-0000-0000000f5003', '00000000-0000-0000-0000-0000000f5013', '+520001200001', 'active');
 
 -- ═══ A) Positivos con datos sembrados ═══
 
@@ -101,11 +96,11 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5100
 select ((select count(*) from core.get_consola_costo_historico_for_superadmin('00000000-0000-0000-0000-0000000f5100')) = 3 and (select costo_micro_usd = 4500000 and tokens_in = 135 and tokens_out = 75 and eventos = 10 from core.get_consola_costo_historico_for_superadmin('00000000-0000-0000-0000-0000000f5100') where fuente = 'llm') and (select costo_micro_usd = 300000 and minutos_voz = 2 from core.get_consola_costo_historico_for_superadmin('00000000-0000-0000-0000-0000000f5100') where fuente = 'voz') and (select costo_micro_usd = 5000 and minutos_voz is null from core.get_consola_costo_historico_for_superadmin('00000000-0000-0000-0000-0000000f5100') where fuente = 'whatsapp'))::int as deberia_ser_1;
 rollback;
 
-\echo 'A4. operaciones: pedidos sin cancelados (con el corte de Mexico), reservas sin canceladas, citas en 0 real y despachos SIN FUENTE (13 filas: rentas ya no emite filas desde la 0103)'
+\echo 'A4. operaciones: pedidos sin cancelados (con el corte de Mexico); solo restaurantes (3 filas: las verticales retiradas ya no emiten filas, 0103 y 0105)'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5100', true);
-select ((select count(*) from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01')) = 13 and (select cantidad = 3 from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01') where vertical = 'restaurantes' and dia is null) and (select cantidad = 1 from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01') where vertical = 'restaurantes' and dia = date '2026-09-30') and (select cantidad = 2 from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01') where vertical = 'restaurantes' and dia = date '2026-10-01') and (select cantidad = 1 from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01') where vertical = 'hoteles' and dia is null) and (select cantidad = 0 and razon is null from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01') where vertical = 'citas' and dia is null) and (select cantidad is null and razon = 'sin_fuente' from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01') where vertical = 'despachos'))::int as deberia_ser_1;
+select ((select count(*) from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01')) = 3 and (select cantidad = 3 from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01') where vertical = 'restaurantes' and dia is null) and (select cantidad = 1 from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01') where vertical = 'restaurantes' and dia = date '2026-09-30') and (select cantidad = 2 from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01') where vertical = 'restaurantes' and dia = date '2026-10-01'))::int as deberia_ser_1;
 rollback;
 
 \echo 'A5. alcance: 2 sucursales activas; staff 2 (la org suspendida no cuenta); el superadmin que tambien es staff cuenta una sola vez (la migracion 0010 ya siembra otro superadmin)'
@@ -115,11 +110,11 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5100
 select ((select sucursales_activas = 2 and staff_con_membresia = 2 and superadmins >= 1 and usuarios_con_acceso = staff_con_membresia + superadmins - 1 from core.get_consola_alcance_for_superadmin('00000000-0000-0000-0000-0000000f5100')))::int as deberia_ser_1;
 rollback;
 
-\echo 'A6. conversaciones de WhatsApp: solo conteo; rentas/licitaciones/despachos sin whatsapp (razon, no 0)'
+\echo 'A6. conversaciones de WhatsApp: solo conteo, solo restaurantes (las verticales retiradas ya no emiten filas, 0105)'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5100', true);
-select ((select count(*) from core.get_consola_conversaciones_wa_for_superadmin('00000000-0000-0000-0000-0000000f5100')) = 6 and (select total = 4 from core.get_consola_conversaciones_wa_for_superadmin('00000000-0000-0000-0000-0000000f5100') where vertical = 'restaurantes') and (select total = 1 from core.get_consola_conversaciones_wa_for_superadmin('00000000-0000-0000-0000-0000000f5100') where vertical = 'hoteles') and (select total = 0 and razon is null from core.get_consola_conversaciones_wa_for_superadmin('00000000-0000-0000-0000-0000000f5100') where vertical = 'citas') and (select count(*) from core.get_consola_conversaciones_wa_for_superadmin('00000000-0000-0000-0000-0000000f5100') where razon = 'sin_whatsapp' and total is null) = 3)::int as deberia_ser_1;
+select ((select count(*) from core.get_consola_conversaciones_wa_for_superadmin('00000000-0000-0000-0000-0000000f5100')) = 1 and (select total = 4 from core.get_consola_conversaciones_wa_for_superadmin('00000000-0000-0000-0000-0000000f5100') where vertical = 'restaurantes'))::int as deberia_ser_1;
 rollback;
 
 \echo 'A7. resueltas sin humano del 1-oct (dia de Mexico): 3 conversaciones con actividad, 1 resuelta sin toma humana'
@@ -134,16 +129,6 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5100', true);
 select ((select count(*) from core.get_consola_agentes_actividad_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-10-01')) = 2 and (select llamadas_hist = 7 and costo_hist_micro_usd = 3000000 and fallback_hist = 1 and llamadas_30d = 7 and costo_30d_micro_usd = 3000000 from core.get_consola_agentes_actividad_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-10-01') where role = 'restaurantes:whatsapp_agent') and (select llamadas_hist = 3 and costo_hist_micro_usd = 1500000 and fallback_hist = 1 and llamadas_30d = 2 and costo_30d_micro_usd = 1000000 and fallback_30d = 0 from core.get_consola_agentes_actividad_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-10-01') where role = 'hoteles:whatsapp_agent'))::int as deberia_ser_1;
-rollback;
-
--- ═══ B) Fuente ausente: solo ESA fila se degrada ═══
-
-\echo 'B1. sin citas.appointments: citas sale fuente_no_migrada y las demas verticales siguen con datos'
-begin;
-drop table citas.appointments cascade;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5100', true);
-select ((select cantidad is null and razon = 'fuente_no_migrada' from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01') where vertical = 'citas') and (select cantidad = 3 from core.get_consola_operaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-09-30', date '2026-10-01') where vertical = 'restaurantes' and dia is null))::int as deberia_ser_1;
 rollback;
 
 \echo 'B2. sin restaurantes.conversation_handoff: resueltas sin humano sale fuente_no_migrada (PL-14), no un 0'

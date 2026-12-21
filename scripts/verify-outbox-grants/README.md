@@ -1,5 +1,9 @@
 # verify-outbox-grants
 
+> **Actualización 21-dic-2026 (Atiende solo restaurantes):** la migración 0107 borró los esquemas hoteles, despachos, licitaciones
+> y citas. Los escenarios y fixtures que los ejercitaban se quitaron de `assertions.sql`; lo que queda prueba lo mismo sobre
+> `restaurantes` y `core`. Lo que este documento cuenta de esas verticales es historia (ver `scripts/verify-verticales-retiro/`).
+
 Verificación de las migraciones 86-91
 (`packages/domain-*/migrations/*_email_outbox_authenticated_grants.sql`) contra un
 Postgres **real** — algo que el resto de la suite (`npm test`) no puede hacer, porque

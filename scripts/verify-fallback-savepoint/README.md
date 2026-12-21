@@ -18,29 +18,20 @@ contra la base sin migrar").
 2. **CON SAVEPOINT**: el mismo error, pero protegido por `SAVEPOINT`/
    `ROLLBACK TO SAVEPOINT`/`RELEASE SAVEPOINT` — la sesión queda recuperada,
    el camino de respaldo SÍ corre, y el `COMMIT` final es real.
-3. **`citas.appointments` contra el CHECK viejo (`23514`)**: reproduce
-   exactamente el hallazgo CRÍTICO — `markAppointmentGoogleSyncInvalid`
-   intentando `google_sync_status = 'invalid'` contra la base **sin la
-   migración `019_calendar_sync_error_visibility.sql` aplicada** (`run.sh`
-   la excluye a propósito de la lista de migraciones que aplica — ver su
-   comentario). Sin SAVEPOINT, falla 23514 sin más. Con SAVEPOINT (el fix
-   real de este PR), degrada a `google_sync_status = 'error'` conservando el
-   motivo en `google_sync_error`, con un `COMMIT` real al final.
+3. *(Retirado el 21-dic-2026.)* El escenario de `citas.appointments` contra el CHECK viejo (`23514`) se fue con la
+   vertical citas: la migración 0107 borra su esquema. Los escenarios 1 y 2 demuestran el mecanismo completo.
 
 ## Por qué este script NO usa `scripts/verify-real-postgres-ci/run-gate.mjs`
 
 El resto de `scripts/verify-*/` de este repo sigue el contrato genérico de
 ese runner (`bootstrap.sql` + `post-migrations.sql` + `assertions.sql`, cada
 escenario envuelto SIEMPRE en `begin;...rollback;`, TODAS las migraciones de
-`supabase/migrations/` aplicadas). Dos cosas que este script necesita
-demostrar son incompatibles con ese contrato:
+`supabase/migrations/` aplicadas). Lo que este script necesita
+demostrar es incompatible con ese contrato:
 
 - **Un `COMMIT` real.** El runner genérico envuelve cada escenario en
   `rollback;`, así que un `COMMIT` de verdad (y el tag de comando que
   devuelve) nunca ocurre ahí.
-- **La base SIN la migración 019.** El runner genérico aplica SIEMPRE
-  TODAS las migraciones de `supabase/migrations/` — no hay forma de pedirle
-  que se salte una a propósito.
 
 Por eso este directorio usa `pg-bootstrap.sql`/`pg-post-migrations.sql`/
 `pg-scenarios.sql` — nombres DELIBERADAMENTE distintos de `bootstrap.sql`/
@@ -51,8 +42,7 @@ el primer push de este PR usaba esos nombres y el job "Postgres real (gate)"
 existente lo recogió y falló). `pg-scenarios.sql` corre en **una sola sesión
 de psql** (para que `BEGIN`/`COMMIT` reales se vean de verdad, marcados con
 `\echo` antes/después de cada escenario) y `run.sh` hace su **propio**
-pass/fail: aplica `supabase/migrations/*.sql` en orden salvo el archivo
-`*_019_calendar_sync_error_visibility.sql`, corre `pg-scenarios.sql`, y
+pass/fail: aplica `supabase/migrations/*.sql` en orden, corre `pg-scenarios.sql`, y
 verifica con `grep` (entre los marcadores `\echo`) que cada tag de comando/
 mensaje de error/resultado sea el esperado.
 

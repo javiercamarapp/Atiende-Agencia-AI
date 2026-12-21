@@ -1,7 +1,8 @@
 -- Verifica, contra Postgres REAL (RLS + GRANT + auth.uid() reales), packages/db/migrations/0071_alta_sucursal_propiedad.sql:
 --   A) dueño/admin de toda la organizacion crea sucursal/propiedad; staff, admin acotado, otra organizacion, sistema y anon no.
---   B) detalle por vertical (restaurantes branch_detail con slug unico, citas/hoteles property_config, licitaciones solo core.property).
---   C) reglas: nombre, zona IANA, nombre repetido, tope de licitaciones, organizacion suspendida, despachos/rentas rechazadas.
+--   B) detalle de restaurantes (branch_detail con slug unico).
+--   C) reglas: nombre, zona IANA, nombre repetido, organizacion suspendida; las verticales retiradas (Atiende es solo restaurantes desde
+--      el 21-dic-2026, migracion 0105) ya no dan de alta (22023).
 --   D) superadmin: con su uid y motivo; staff normal no; caller-binding falso no.
 --   E) bitacora: una fila por alta, legible solo por owner/admin de la organizacion; sin escritura directa; interno sin EXECUTE.
 --   T) tope de una sola fuente (core.propiedad_tope_por_organizacion, tope temporal hasta ligarlo al plan); sin EXECUTE para authenticated.
@@ -16,9 +17,7 @@
 
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000a7100', 'restaurantes', 'Resto alta', 'resto-alta', 'trial'),
-  ('00000000-0000-0000-0000-0000000a7101', 'citas', 'Citas alta', 'citas-alta', 'trial'),
   ('00000000-0000-0000-0000-0000000a7102', 'hoteles', 'Hotel alta', 'hotel-alta', 'trial'),
-  ('00000000-0000-0000-0000-0000000a7103', 'licitaciones', 'Lici alta', 'lici-alta', 'trial'),
   ('00000000-0000-0000-0000-0000000a7104', 'despachos', 'Desp alta', 'desp-alta', 'trial'),
   ('00000000-0000-0000-0000-0000000a7105', 'restaurantes', 'Resto suspendido', 'resto-susp', 'suspended')
 on conflict do nothing;
@@ -31,9 +30,7 @@ on conflict do nothing;
 insert into core.platform_superadmin (staff_user_id) values ('00000000-0000-0000-0000-0000000a7203') on conflict do nothing;
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
   ('00000000-0000-0000-0000-0000000a7200', '00000000-0000-0000-0000-0000000a7100', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-0000000a7200', '00000000-0000-0000-0000-0000000a7101', null, 'owner', 'owner'),
   ('00000000-0000-0000-0000-0000000a7200', '00000000-0000-0000-0000-0000000a7102', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-0000000a7200', '00000000-0000-0000-0000-0000000a7103', null, 'owner', 'owner'),
   ('00000000-0000-0000-0000-0000000a7200', '00000000-0000-0000-0000-0000000a7104', null, 'owner', 'admin'),
   ('00000000-0000-0000-0000-0000000a7200', '00000000-0000-0000-0000-0000000a7105', null, 'owner', 'owner'),
   ('00000000-0000-0000-0000-0000000a7201', '00000000-0000-0000-0000-0000000a7100', null, 'member', 'staff')
@@ -70,39 +67,23 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7202', true);
-select * from core.crear_propiedad_organizacion('citas-alta', 'citas', 'Consultorio', null) as should_fail;
+select * from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'Sucursal Poniente', null) as should_fail;
 rollback;
 
 \echo 'A5. sesion de sistema (uid nulo) no usa la funcion del dueño -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select * from core.crear_propiedad_organizacion('citas-alta', 'citas', 'Consultorio', null) as should_fail;
+select * from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'Sucursal Poniente', null) as should_fail;
 rollback;
 
 \echo 'A6. anon no ejecuta -- RECHAZADO'
 begin;
 set local role anon;
-select * from core.crear_propiedad_organizacion('citas-alta', 'citas', 'Consultorio', null) as should_fail;
+select * from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'Sucursal Poniente', null) as should_fail;
 rollback;
 
-\echo 'B1. citas: property_config con la zona por omision America/Mexico_City -- OK'
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select count(*) from core.crear_propiedad_organizacion('citas-alta', 'citas', 'Consultorio Norte', null);
-reset role;
-select (select count(*) from citas.property_config where organization_id = '00000000-0000-0000-0000-0000000a7101' and timezone = 'America/Mexico_City')::int as deberia_ser_1;
-rollback;
 
-\echo 'B2. hoteles: property_config con la zona indicada -- OK'
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select count(*) from core.crear_propiedad_organizacion('hotel-alta', 'hoteles', 'Hotel Centro', 'America/Cancun');
-reset role;
-select (select count(*) from hoteles.property_config where organization_id = '00000000-0000-0000-0000-0000000a7102' and timezone = 'America/Cancun')::int as deberia_ser_1;
-rollback;
 
 \echo 'B3. dos sucursales con el mismo slug base reciben slugs distintos -- OK'
 begin;
@@ -114,30 +95,29 @@ reset role;
 select (select count(distinct slug) from restaurantes.branch_detail where organization_id = '00000000-0000-0000-0000-0000000a7100')::int as deberia_ser_2;
 rollback;
 
-\echo 'C1. licitaciones: la segunda propiedad excede el tope (54000) -- RECHAZADO'
+\echo 'C1. vertical retirada (hoteles, fila historica): ya no da de alta (22023) -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select count(*) from core.crear_propiedad_organizacion('lici-alta', 'licitaciones', 'Empresa', null);
-select * from core.crear_propiedad_organizacion('lici-alta', 'licitaciones', 'Otra empresa', null) as should_fail;
+select * from core.crear_propiedad_organizacion('hotel-alta', 'hoteles', 'Hotel Centro', null) as should_fail;
 rollback;
 
 \echo 'C2. nombre repetido sin distinguir mayusculas (23505) -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select count(*) from core.crear_propiedad_organizacion('hotel-alta', 'hoteles', 'Hotel Centro', null);
-select * from core.crear_propiedad_organizacion('hotel-alta', 'hoteles', 'HOTEL CENTRO', null) as should_fail;
+select count(*) from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'Sucursal Centro', null);
+select * from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'SUCURSAL CENTRO', null) as should_fail;
 rollback;
 
 \echo 'C3. zona horaria inexistente (22023) -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select * from core.crear_propiedad_organizacion('hotel-alta', 'hoteles', 'Hotel Playa', 'Mars/Olympus') as should_fail;
+select * from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'Sucursal Playa', 'Mars/Olympus') as should_fail;
 rollback;
 
-\echo 'C4. despachos usa su cartera (22023) -- RECHAZADO'
+\echo 'C4. despachos (vertical retirada, fila historica): sin alta (22023) -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
@@ -162,37 +142,37 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7203', true);
-select count(*) from core.superadmin_crear_propiedad('00000000-0000-0000-0000-0000000a7203', '00000000-0000-0000-0000-0000000a7102', 'Hotel Asistido', null, 'Alta asistida de la primera propiedad del hotel');
+select count(*) from core.superadmin_crear_propiedad('00000000-0000-0000-0000-0000000a7203', '00000000-0000-0000-0000-0000000a7100', 'Sucursal Asistida', null, 'Alta asistida de la primera sucursal del restaurante');
 reset role;
-select (select count(*) from core.propiedad_alta_log where organization_id = '00000000-0000-0000-0000-0000000a7102' and origen = 'superadmin' and actor_user_id = '00000000-0000-0000-0000-0000000a7203')::int as deberia_ser_1;
+select (select count(*) from core.propiedad_alta_log where organization_id = '00000000-0000-0000-0000-0000000a7100' and origen = 'superadmin' and actor_user_id = '00000000-0000-0000-0000-0000000a7203')::int as deberia_ser_1;
 rollback;
 
 \echo 'D2. superadmin con motivo corto (22023) -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7203', true);
-select * from core.superadmin_crear_propiedad('00000000-0000-0000-0000-0000000a7203', '00000000-0000-0000-0000-0000000a7102', 'Hotel Asistido', null, 'corto') as should_fail;
+select * from core.superadmin_crear_propiedad('00000000-0000-0000-0000-0000000a7203', '00000000-0000-0000-0000-0000000a7100', 'Sucursal Asistida', null, 'corto') as should_fail;
 rollback;
 
 \echo 'D3. un dueño no usa la funcion del superadmin (42501) -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select * from core.superadmin_crear_propiedad('00000000-0000-0000-0000-0000000a7200', '00000000-0000-0000-0000-0000000a7102', 'Hotel Asistido', null, 'Alta asistida de la primera propiedad del hotel') as should_fail;
+select * from core.superadmin_crear_propiedad('00000000-0000-0000-0000-0000000a7200', '00000000-0000-0000-0000-0000000a7100', 'Sucursal Asistida', null, 'Alta asistida de la primera sucursal del restaurante') as should_fail;
 rollback;
 
 \echo 'D4. caller-binding falso (uid del dueño con el id del superadmin) -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select * from core.superadmin_crear_propiedad('00000000-0000-0000-0000-0000000a7203', '00000000-0000-0000-0000-0000000a7102', 'Hotel Asistido', null, 'Alta asistida de la primera propiedad del hotel') as should_fail;
+select * from core.superadmin_crear_propiedad('00000000-0000-0000-0000-0000000a7203', '00000000-0000-0000-0000-0000000a7100', 'Sucursal Asistida', null, 'Alta asistida de la primera sucursal del restaurante') as should_fail;
 rollback;
 
 \echo 'E1. bitacora: el dueño ve su alta -- OK'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select count(*) from core.crear_propiedad_organizacion('citas-alta', 'citas', 'Consultorio Sur', null);
+select count(*) from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'Sucursal Sur', null);
 select (select count(*) from core.propiedad_alta_log where origen = 'dueno')::int as deberia_ser_1;
 rollback;
 
@@ -321,29 +301,18 @@ select ((select count(*) from core.property where id = current_setting('verify.p
       + (select count(*) from restaurantes.nearest_branch_by_colonia('00000000-0000-0000-0000-0000000a7100', 'Colonia Verificada')))::int as deberia_ser_3;
 rollback;
 
-\echo 'F6. citas: activar sin servicio/proveedor/horario -- RECHAZADO'
+\echo 'F8. restaurantes (solo para recoger, sin cobertura obligatoria): activacion explicita; repetirla es idempotente (una sola fila activacion) -- OK'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select set_config('verify.prop', out_property_id::text, true) from core.crear_propiedad_organizacion('citas-alta', 'citas', 'Consultorio Nuevo', null);
-select * from core.activar_propiedad_organizacion('citas-alta', 'citas', current_setting('verify.prop')::uuid) as should_fail;
-rollback;
-
-\echo 'F7. hoteles: activar sin habitaciones ni tarifas -- RECHAZADO'
-begin;
+select set_config('verify.prop', out_property_id::text, true) from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'Sucursal Lista', null);
+reset role;
+insert into restaurantes.products (id, organization_id, name, price) values ('00000000-0000-0000-0000-0000000a7402', '00000000-0000-0000-0000-0000000a7100', 'Taco', 25);
+insert into restaurantes.branch_products (property_id, product_id, price) values (current_setting('verify.prop')::uuid, '00000000-0000-0000-0000-0000000a7402', 25);
+insert into restaurantes.branch_policy (property_id, organization_id, horario, acepta_domicilio) values (current_setting('verify.prop')::uuid, '00000000-0000-0000-0000-0000000a7100', '[{"dias":[0,1,2,3,4,5,6],"abre":"12:00","cierra":"22:00"}]'::jsonb, false);
 set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select set_config('verify.prop', out_property_id::text, true) from core.crear_propiedad_organizacion('hotel-alta', 'hoteles', 'Hotel Nuevo', null);
-select * from core.activar_propiedad_organizacion('hotel-alta', 'hoteles', current_setting('verify.prop')::uuid) as should_fail;
-rollback;
-
-\echo 'F8. licitaciones (sin pasos): activacion explicita; repetirla es idempotente (una sola fila activacion) -- OK'
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select set_config('verify.prop', out_property_id::text, true) from core.crear_propiedad_organizacion('lici-alta', 'licitaciones', 'Empresa', null);
-select count(*) from core.activar_propiedad_organizacion('lici-alta', 'licitaciones', current_setting('verify.prop')::uuid);
-select count(*) from core.activar_propiedad_organizacion('lici-alta', 'licitaciones', current_setting('verify.prop')::uuid);
+select count(*) from core.activar_propiedad_organizacion('resto-alta', 'restaurantes', current_setting('verify.prop')::uuid);
+select count(*) from core.activar_propiedad_organizacion('resto-alta', 'restaurantes', current_setting('verify.prop')::uuid);
 reset role;
 select ((select count(*) from core.property where id = current_setting('verify.prop')::uuid and status = 'active')
       + (select count(*) from core.propiedad_alta_log where property_id = current_setting('verify.prop')::uuid and accion = 'activacion'))::int as deberia_ser_2;
@@ -353,53 +322,49 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select set_config('verify.prop', out_property_id::text, true) from core.crear_propiedad_organizacion('lici-alta', 'licitaciones', 'Empresa', null);
-reset role;
-insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
-  ('00000000-0000-0000-0000-0000000a7201', '00000000-0000-0000-0000-0000000a7103', null, 'member', 'staff');
-set local role authenticated;
+select set_config('verify.prop', out_property_id::text, true) from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'Sucursal Empresa', null);
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7201', true);
-select * from core.activar_propiedad_organizacion('lici-alta', 'licitaciones', current_setting('verify.prop')::uuid) as should_fail;
+select * from core.activar_propiedad_organizacion('resto-alta', 'restaurantes', current_setting('verify.prop')::uuid) as should_fail;
 rollback;
 
 \echo 'F10. cross-tenant: usuario sin membresia en la organizacion no activa -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select set_config('verify.prop', out_property_id::text, true) from core.crear_propiedad_organizacion('lici-alta', 'licitaciones', 'Empresa', null);
+select set_config('verify.prop', out_property_id::text, true) from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'Sucursal Empresa', null);
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7202', true);
-select * from core.activar_propiedad_organizacion('lici-alta', 'licitaciones', current_setting('verify.prop')::uuid) as should_fail;
+select * from core.activar_propiedad_organizacion('resto-alta', 'restaurantes', current_setting('verify.prop')::uuid) as should_fail;
 rollback;
 
-\echo 'F11. cross-tenant: el dueño no activa por su organizacion una propiedad de OTRA organizacion (P0002) -- RECHAZADO'
+\echo 'F11. cross-tenant: el dueño no activa, por otra de sus organizaciones, una propiedad que no es de esa organizacion -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select set_config('verify.prop', out_property_id::text, true) from core.crear_propiedad_organizacion('lici-alta', 'licitaciones', 'Empresa', null);
-select * from core.activar_propiedad_organizacion('resto-alta', 'restaurantes', current_setting('verify.prop')::uuid) as should_fail;
+select set_config('verify.prop', out_property_id::text, true) from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'Sucursal Empresa', null);
+select * from core.activar_propiedad_organizacion('resto-susp', 'restaurantes', current_setting('verify.prop')::uuid) as should_fail;
 rollback;
 
 \echo 'F12. sesion de sistema (uid nulo) no activa -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select set_config('verify.prop', out_property_id::text, true) from core.crear_propiedad_organizacion('lici-alta', 'licitaciones', 'Empresa', null);
+select set_config('verify.prop', out_property_id::text, true) from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'Sucursal Empresa', null);
 select set_config('request.jwt.claim.sub', '', true);
-select * from core.activar_propiedad_organizacion('lici-alta', 'licitaciones', current_setting('verify.prop')::uuid) as should_fail;
+select * from core.activar_propiedad_organizacion('resto-alta', 'restaurantes', current_setting('verify.prop')::uuid) as should_fail;
 rollback;
 
 \echo 'F13. anon no ejecuta la activacion -- RECHAZADO'
 begin;
 set local role anon;
-select * from core.activar_propiedad_organizacion('lici-alta', 'licitaciones', '00000000-0000-0000-0000-0000000a7399') as should_fail;
+select * from core.activar_propiedad_organizacion('resto-alta', 'restaurantes', '00000000-0000-0000-0000-0000000a7399') as should_fail;
 rollback;
 
 \echo 'F14. una sucursal inactiva que NO vino del alta (la dejo inactiva la plataforma) no la activa el dueño (42501) -- RECHAZADO'
 begin;
-insert into core.property (id, organization_id, name, status) values ('00000000-0000-0000-0000-0000000a7303', '00000000-0000-0000-0000-0000000a7103', 'De plataforma', 'inactive');
+insert into core.property (id, organization_id, name, status) values ('00000000-0000-0000-0000-0000000a7303', '00000000-0000-0000-0000-0000000a7100', 'De plataforma', 'inactive');
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select * from core.activar_propiedad_organizacion('lici-alta', 'licitaciones', '00000000-0000-0000-0000-0000000a7303') as should_fail;
+select * from core.activar_propiedad_organizacion('resto-alta', 'restaurantes', '00000000-0000-0000-0000-0000000a7303') as should_fail;
 rollback;
 
 \echo 'F15. organizacion suspendida: no activa (42501) -- RECHAZADO'
