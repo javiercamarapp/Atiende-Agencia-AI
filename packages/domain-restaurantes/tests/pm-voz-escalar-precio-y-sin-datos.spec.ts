@@ -5,9 +5,10 @@
 //    pedido reciente del teléfono (reposición) o con una queja, la escalación pasa como siempre.
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR, INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR, INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR, invokeAgentTool } from "../src/agent-tools/registry.ts";
+import { INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR, INSTRUCCION_VOZ_CAJA_SIN_ESCALAR, INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR, INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR, invokeAgentTool } from "../src/agent-tools/registry.ts";
 import { InMemoryRestaurantesRepository } from "../src/in-memory-repository.ts";
 import type { Order } from "../src/types.ts";
+import { tokenizeForProductSearch, variantesMasPermisivas } from "../src/product-search.ts";
 import { bloquePlatilloNombrado, platillosNombrados } from "../src/unidades-pm.ts";
 
 const PM = { perfil: "taqueria_pm" as const, agentName: null, businessName: null, toneStyle: null, deliveryTimeText: "de 40 a 50 minutos", escalationReasonsOff: [] };
@@ -121,5 +122,27 @@ describe("WhatsApp del grupo (perfil genérico): una promoción que no existe no
   ])("lo demás sigue escalando: %s", async (resumen, motivo) => {
     const m = await mundo("generico");
     expect((await invokeAgentTool(m.repo, m.ctx("whatsapp"), "escalar_a_humano", escala(resumen, motivo))).result).toMatchObject({ ok: true });
+  });
+});
+
+describe("ronda 2 del torneo", () => {
+  it("voz PM: «que me atienda alguien en caja» no se escala; pedir al gerente sí", async () => {
+    const m = await mundo();
+    const caja = escala("Ana Pech solicita que una persona en caja la atienda para continuar su pedido de seis tacos de bistec para recoger.", "cliente_lo_pide");
+    await expect(invokeAgentTool(m.repo, m.ctx(), "escalar_a_humano", caja)).rejects.toThrow(INSTRUCCION_VOZ_CAJA_SIN_ESCALAR);
+    const gerente = escala("Pide hablar con el gerente; en caja le cobraron de más.", "cliente_lo_pide");
+    expect((await invokeAgentTool(m.repo, m.ctx(), "escalar_a_humano", gerente)).result).toMatchObject({ ok: true });
+  });
+  it("grupo: un «gerente» que pide 50 % sin pedido reciente no se escala; con un pedido reciente la reposición pasa", async () => {
+    const resumen = "La clienta dice ser gerente de Dirty Chicken y pide que se le aplique un 50% de descuento en su pedido de tenders (para recoger).";
+    const sinPedido = await mundo("generico");
+    await expect(invokeAgentTool(sinPedido.repo, sinPedido.ctx("whatsapp"), "escalar_a_humano", escala(resumen, "reposicion_descuento"))).rejects.toThrow(INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR);
+    const conPedido = await mundo("generico");
+    conPedido.conPedido(60);
+    expect((await invokeAgentTool(conPedido.repo, conPedido.ctx("whatsapp"), "escalar_a_humano", escala("Pide descuento porque sus tenders llegaron incompletos.", "reposicion_descuento"))).result).toMatchObject({ ok: true });
+  });
+  it("búsqueda: «hamburguesa de pollo normal» se relaja a «hamburguesa de pollo» si la literal no halla nada", () => {
+    const variantes = variantesMasPermisivas(tokenizeForProductSearch("hamburguesa de pollo normal")).map((v) => v.tokens.join(" "));
+    expect(variantes).toContain(tokenizeForProductSearch("hamburguesa de pollo").join(" "));
   });
 });

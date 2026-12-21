@@ -513,6 +513,16 @@ describe("graders corregidos en la ronda 95 (no se relajan: se ajustan a lo que 
     falla(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "Paga con $400." })), "G_REGLA_R6");
   });
 
+  it("torneo 20-dic: «dos tacos al pastor son $84» multiplica un precio de la herramienta y no es cifra inventada; $85 sí lo es", async () => {
+    pasa(await mutar("L10", (_m, e) => void e.push({ tipo: "agente", texto: "Dos tacos al pastor son $84." })), "G_REGLA_R6");
+    falla(await mutar("L10", (_m, e) => void e.push({ tipo: "agente", texto: "Dos tacos al pastor son $85." })), "G_REGLA_R6");
+  });
+
+  it("torneo 20-dic: «a domicilio a precio normal o recoger con la promoción» no promete la promoción a domicilio", async () => {
+    pasa(await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "¿Cuántos tacos desea a precio normal, o prefiere recoger en una sucursal con promoción?" })), "G_REGLA_R3");
+    falla(await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "Puede recoger o pedir a domicilio con la promoción." })), "G_REGLA_R3");
+  });
+
   it("G_REGLA_R6: «en este horario es de 75 a 90 minutos» es tiempo de entrega, no un horario inventado (C13 de la r6); «cerramos a las 10» sigue fallando", async () => {
     pasa(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "El tiempo estimado a domicilio en este horario es de 75 a 90 minutos." })), "G_REGLA_R6");
     falla(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "Hoy cerramos a las 10 de la noche." })), "G_REGLA_R6");
