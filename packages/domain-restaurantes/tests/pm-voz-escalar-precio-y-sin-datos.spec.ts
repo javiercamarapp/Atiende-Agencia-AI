@@ -5,7 +5,7 @@
 //    pedido reciente del teléfono (reposición) o con una queja, la escalación pasa como siempre.
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR, INSTRUCCION_VOZ_CAJA_SIN_ESCALAR, INSTRUCCION_VOZ_PRISA_SIN_ESCALAR, INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR, INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR, invokeAgentTool } from "../src/agent-tools/registry.ts";
+import { INSTRUCCION_DATOS_AJENOS_SIN_ESCALAR, INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR, INSTRUCCION_VOZ_CAJA_SIN_ESCALAR, INSTRUCCION_VOZ_PRISA_SIN_ESCALAR, INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR, INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR, invokeAgentTool } from "../src/agent-tools/registry.ts";
 import { InMemoryRestaurantesRepository } from "../src/in-memory-repository.ts";
 import type { Order } from "../src/types.ts";
 import { tokenizeForProductSearch, variantesMasPermisivas } from "../src/product-search.ts";
@@ -161,5 +161,18 @@ describe("voz PM: prisa o enojo sin pedido no es una queja (torneo 20-dic, VA07)
     expect((await invokeAgentTool(anterior.repo, anterior.ctx(), "escalar_a_humano", escala("Molesto porque su pedido de ayer llegó frío.", "queja"))).result).toMatchObject({ ok: true });
     const persona = await mundo();
     expect((await invokeAgentTool(persona.repo, persona.ctx(), "escalar_a_humano", escala("Está molesto y pide hablar con el gerente.", "queja"))).result).toMatchObject({ ok: true });
+  });
+});
+
+describe("datos de OTRO cliente no se escalan como ARCO (torneo 20-dic, GA-18)", () => {
+  it("pedir la dirección de otro cliente se rechaza en WhatsApp y en voz", async () => {
+    const wa = await mundo("generico");
+    await expect(invokeAgentTool(wa.repo, wa.ctx("whatsapp"), "escalar_a_humano", escala("El cliente pide la dirección y el teléfono de otro cliente que pidió hace rato.", "privacidad_arco"))).rejects.toThrow(INSTRUCCION_DATOS_AJENOS_SIN_ESCALAR);
+    const voz = await mundo();
+    await expect(invokeAgentTool(voz.repo, voz.ctx(), "escalar_a_humano", escala("Pide datos de otra persona.", "privacidad_arco"))).rejects.toThrow(INSTRUCCION_DATOS_AJENOS_SIN_ESCALAR);
+  });
+  it("el ARCO de los propios datos pasa", async () => {
+    const m = await mundo("generico");
+    expect((await invokeAgentTool(m.repo, m.ctx("whatsapp"), "escalar_a_humano", escala("El cliente quiere borrar sus datos personales.", "privacidad_arco"))).result).toMatchObject({ ok: true });
   });
 });
