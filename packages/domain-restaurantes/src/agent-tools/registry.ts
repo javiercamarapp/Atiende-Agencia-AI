@@ -1006,6 +1006,27 @@ async function escaladaDeVozPorCaja(repo: RestaurantesRepository, ctx: AgentTool
   return (await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil === "taqueria_pm";
 }
 
+// ── Voz de PM (torneo 20-dic, VA07): la prisa o el enojo del cliente que apenas está pidiendo no es una queja ───────────────────────────────────────────────
+// «Ya me tienen harto, apúrense, carajo» al empezar la llamada: Luna lo escalaba como queja y colgaba sin pedido. Sin un pedido de este teléfono en las últimas 12 h
+// no hay nada de qué quejarse con la sucursal: se responde con calma y se sigue rápido. Una queja de un pedido anterior (no llegó, llegó frío, cobro) sí pasa.
+export const INSTRUCCION_VOZ_PRISA_SIN_ESCALAR =
+  "No escale: el cliente tiene prisa o está molesto, pero no hay un pedido registrado del que quejarse. Discúlpese en una frase por la espera, sin decir que avisó a nadie, y siga tomando su pedido de la forma más rápida (pida solo lo que falta). Escale solo si pide hablar con una persona o se queja de un pedido anterior.";
+const RESUMEN_PRISA = /\b(?:prisa|apur\w*|rapid\w*|molest\w*|harto|enojad\w*|desesper\w*|demora|tard\w*|groser\w*|insult\w*|exige)\b/;
+const RESUMEN_QUEJA_DE_PEDIDO = /\b(?:pedido\s+(?:anterior|de\s+ayer|pasado|registrado)|no\s+(?:llego|ha\s+llegado)|llego\s+(?:frio|mal|incompleto)|frio|equivoc\w*|cobr\w+|faltan?te|repartidor|alergi\w*|intoxic\w*)\b/;
+
+async function escaladaDeVozPorPrisaSinPedido(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (ctx.channel !== "voz") return false;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  if (motivo !== "queja" && motivo !== "otro" && motivo !== "urgencia" && motivo !== "tiempos_entrega") return false;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/^(?:escalada automatica|llamada no atendida por el agente)/.test(resumen) || RESUMEN_PIDE_PERSONA.test(resumen)) return false;
+  if (!RESUMEN_PRISA.test(resumen) || RESUMEN_QUEJA_DE_PEDIDO.test(resumen)) return false;
+  if ((await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm") return false;
+  if (!ctx.phone) return false;
+  const hayPedido = await repo.findLatestOrderByPhone(ctx.organizationId, normalizePhone(ctx.phone), new Date(Date.now() - 12 * 60 * 60_000).toISOString()).then((o) => o !== null && o !== undefined, () => true);
+  return !hayPedido;
+}
+
 async function escaladaDeVozPorPrecioEspecial(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
   if (ctx.channel !== "voz") return false;
   const motivo = normalizarMotivoEscalacion(input.motivo);
@@ -3132,6 +3153,7 @@ async function dispatchTool(
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeDireccionInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_DIRECCION_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaParaEsperarAlCliente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_NO_ESCALAR_PARA_ESPERAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorCaja(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_CAJA_SIN_ESCALAR);
+      if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrisaSinPedido(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRISA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrecioEspecial(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaPorPromocionInexistente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozSinDatos(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR);
