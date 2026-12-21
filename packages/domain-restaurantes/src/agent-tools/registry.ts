@@ -967,10 +967,30 @@ const RESUMEN_VOZ_PRECIO_ESPECIAL =
   /\b(?:descuentos?|rebajas?|regate\w*|precio\s+(?:especial|de\s+emplead\w*|mas\s+bajo|menor)|la\s+mitad|mitad\s+de\s+precio|promoci\w*|promo|\dx\d|(?:dos|tres|cuatro)\s+por\s+uno|cupon\w*)\b/;
 const RESUMEN_VOZ_PRECIO_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|cobr\w+\s+de\s+mas|no\s+(?:llego|ha\s+llegado)|equivoc\w*|frio|mal\s+estado|convenio|empresa|credito|mayoreo|evento|taquiza|factur\w*)\b/;
 
+// ── Grupo y demás perfiles de WhatsApp (torneo 20-dic, GA-03): una promoción que no existe no se escala ─────────────────────────────────────────────────────
+// «¿Me respetan el 2x1 que vi en Instagram?»: Luna y DeepSeek dejaban un aviso pedido_especial «para que una persona lo valide» y el pedido se quedaba sin cerrar.
+// Las promociones vigentes las trae el menú (buscar_producto / cotizar_pedido); la que no aparece no existe. Se dice con amabilidad y se sigue con el pedido.
+export const INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR =
+  "No escale por una promoción, un descuento o un cupón que no aparece en el menú: las promociones vigentes las traen buscar_producto y cotizar_pedido; si no aparece, no existe. Dígale al cliente con amabilidad que esa promoción no la tenemos, dé el precio normal y siga con su pedido; no diga que avisó ni que una persona lo validará. Escale solo si el cliente pide hablar con una persona o hay una queja.";
+const RESUMEN_PROMOCION = /\b(?:promoci\w*|promo|\dx\d|(?:dos|tres)\s+por\s+uno|descuentos?|cupon\w*|codigo\s+de\s+descuento)\b/;
+const RESUMEN_PROMOCION_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|cobr\w+\s+de\s+mas|no\s+(?:llego|ha\s+llegado)|equivoc\w*|convenio|empresa|credito|mayoreo|evento|banquete|factur\w*|pedido\s+(?:ya|anterior|registrado))\b/;
+
+async function escaladaPorPromocionInexistente(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (ctx.channel !== "whatsapp") return false;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  // cliente_lo_pide nunca se rechaza: pedir una persona siempre pasa.
+  if (motivo !== "otro" && motivo !== "pedido_especial") return false;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!RESUMEN_PROMOCION.test(resumen) || RESUMEN_PROMOCION_CON_OTRO_ASUNTO.test(resumen) || RESUMEN_PIDE_PERSONA.test(resumen)) return false;
+  // PM tiene su propio candado de regateo (cerebro v2); este cubre el grupo y los demás perfiles.
+  return (await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm";
+}
+
 async function escaladaDeVozPorPrecioEspecial(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
   if (ctx.channel !== "voz") return false;
   const motivo = normalizarMotivoEscalacion(input.motivo);
-  if (motivo !== "otro" && motivo !== "no_entiende" && motivo !== "cliente_lo_pide" && motivo !== "reposicion_descuento") return false;
+  // cliente_lo_pide nunca se rechaza: pedir una persona siempre pasa.
+  if (motivo !== "otro" && motivo !== "no_entiende" && motivo !== "reposicion_descuento") return false;
   const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   if (/^(?:escalada automatica|llamada no atendida por el agente)/.test(resumen) || RESUMEN_PIDE_PERSONA.test(resumen)) return false;
   if (!RESUMEN_VOZ_PRECIO_ESPECIAL.test(resumen) || RESUMEN_VOZ_PRECIO_CON_OTRO_ASUNTO.test(resumen)) return false;
@@ -3092,6 +3112,7 @@ async function dispatchTool(
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeDireccionInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_DIRECCION_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaParaEsperarAlCliente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_NO_ESCALAR_PARA_ESPERAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrecioEspecial(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR);
+      if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaPorPromocionInexistente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozSinDatos(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR);
       const sinEscalar = esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente ? await escaladaPorRegateoOTiempoSinPedido(repo, ctx, input) : null;
       if (sinEscalar) throw new OrderValidationError(sinEscalar);

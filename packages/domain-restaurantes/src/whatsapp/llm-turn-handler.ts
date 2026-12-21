@@ -1113,7 +1113,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         const subtipoDeQueja = riesgo.motivo === "queja" && options.autopiloto && !quejaSinDetalle ? subtipoQueja(riesgo.text) : null;
         const aviso = await executeAgentToolSafely(
           repo,
-          { organizationId, channel: "whatsapp", phone, lockedPropertyId: activeEntryBranch?.propertyId ?? null, entryPropertyId: activeEntryBranch?.propertyId ?? null, sourceEventId: messageId ?? null, ...modoCtx },
+          { organizationId, channel: "whatsapp", phone, lockedPropertyId: activeEntryBranch?.propertyId ?? null, entryPropertyId: activeEntryBranch?.propertyId ?? null, sourceEventId: messageId ?? null, avisoDelServidor: true, ...modoCtx },
           "escalar_a_humano",
           { customer_name: nombre, motivo: riesgo.motivo, resumen: `${subtipoDeQueja ? `[queja:${subtipoDeQueja}] ` : ""}${recibeDetalle ? "[detalle de la queja] " : quejaSinDetalle ? "[queja sin detalle, se le pregunto que paso] " : ""}${riesgo.text}`.slice(0, 500) },
         );
@@ -1656,7 +1656,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             const ultimo = [...messages].reverse().find((m) => m.role === "user");
             const aviso = await executeAgentToolSafely(
               repo,
-              { organizationId, channel: "whatsapp", phone, lockedPropertyId: activeEntryBranch?.propertyId ?? null, entryPropertyId: activeEntryBranch?.propertyId ?? null, sourceEventId: messageId ?? null, ...(motivoAvisoHonesto === "pedido_grande" ? { pedidoGrandeDelServidor: true } : {}), ...(cerebroV2 ? { cerebroV2: true, avisoDelServidor: true } : {}), ...modoCtx },
+              { organizationId, channel: "whatsapp", phone, lockedPropertyId: activeEntryBranch?.propertyId ?? null, entryPropertyId: activeEntryBranch?.propertyId ?? null, sourceEventId: messageId ?? null, ...(motivoAvisoHonesto === "pedido_grande" ? { pedidoGrandeDelServidor: true } : {}), avisoDelServidor: true, ...(cerebroV2 ? { cerebroV2: true } : {}), ...modoCtx },
               "escalar_a_humano",
               {
                 customer_name: nombre,
