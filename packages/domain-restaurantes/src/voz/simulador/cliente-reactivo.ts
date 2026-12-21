@@ -40,7 +40,7 @@ export function instruccionClienteReactivo(guionCliente: readonly string[]): str
     "- Nunca invente datos que no esten en su guion (productos, cantidades, direccion, nombre, pago, hora). Si el agente le pide algo que su guion no trae, diga que no sabe o que le da igual.",
     "- Use las MISMAS palabras del guion para los datos (numeros dichos en palabras, apodos como «chela», correcciones): son lo que se esta probando.",
     "- Si en este turno hay una frase PLANEADA y responde lo que el agente pregunto, o el agente no pregunto nada concreto, diga la frase planeada tal cual.",
-    "- Si el agente pregunto otra cosa, responda eso con el dato de su guion; lo planeado lo dira despues.",
+    "- Si el agente pregunto otra cosa, responda eso con el dato de su guion; lo planeado lo dira despues. Pero si ya contesto que no sabe ese mismo dato una vez, diga su frase planeada en lugar de repetir que no sabe.",
     "- No cambie de opinion ni de pedido salvo que su guion lo haga.",
     "- Si el agente le ofrece algo que su guion NO pide (otra bebida en lugar de la que pidio, un extra, otro producto), diga «No, gracias»; no diga que le da igual.",
     "- Si el agente le propone UNA opcion concreta de lo que usted pidio y le pregunta si asi esta bien («le anoto la gringa de pastor, ¿le parece?»), y su guion no dice otra cosa, conteste que si.",
