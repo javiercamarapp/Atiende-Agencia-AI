@@ -84,14 +84,14 @@
    "titulo": "Salamanca: cortes por kilo y término",
    "tipo": "politica",
    "prioridad": 85,
-   "texto": "Salamanca vende arrachera, picaña, sirloin y poc chuc por medio kilo (1 guarnición) o kilo (2 guarniciones): arroz, puré de papa, cebolla asada o elote. No hay 3/4 de kilo. Un kilo rinde para 3 o 4. Pregunte término (medio, 3/4 o bien cocido) y guarniciones y anótelos en notes. Un término o ajuste pedido para otro platillo (por ejemplo la hamburguesa) también va en notes; no es motivo para escalar. Picado en cuadritos o julianas: $40 por kilo y $30 por medio kilo, se suma aparte como el envío y va en notes. Vacío ($1,499 el kilo) no está en el menú: solo sujeto a disponibilidad, con una persona (pedido_especial).",
+   "texto": "Salamanca vende arrachera, picaña, sirloin y poc chuc por medio kilo (1 guarnición) o kilo (2 guarniciones): arroz, puré de papa, cebolla asada o elote. No hay 3/4 de kilo. Un kilo rinde para 3 o 4. Pregunte término (medio, 3/4 o bien cocido) y guarniciones y anótelos en notes. Un término o ajuste pedido para otro platillo (por ejemplo la hamburguesa) también va en notes; no es motivo para escalar. Picado en cuadritos o julianas: $40 por kilo y $30 por medio kilo; cotizar_pedido no lo suma: va en notes y dígale al cliente el cargo y el total. Vacío ($1,499 el kilo) no está en el menú: solo sujeto a disponibilidad, con una persona (pedido_especial).",
    "sucursal": null
   },
   {
    "titulo": "Eventos, pedidos grandes, convenios y promociones",
    "tipo": "politica",
    "prioridad": 85,
-   "texto": "Eventos o más de 10 personas: pida fecha, hora y personas y escale (pedido_especial). Convenio de empresa (15 % en todo menos Value Lunch; con convenio el Value Lunch lleva galleta gratis): pida el nombre de la empresa y escale (pedido_especial) para que una persona lo valide; usted no aplica el descuento. Salamanca: la única promoción es la hamburguesa del lunes a $149 (recoger o domicilio, envío aparte); otros días no ofrezca promociones. El menú no trae ese precio: anote 'promo lunes' en notes y escale (pedido_especial) para que lo apliquen.",
+   "texto": "Eventos o más de 10 personas: pida fecha, hora y personas y escale (pedido_especial). Convenio de empresa (15 % en todo menos Value Lunch; con convenio el Value Lunch lleva galleta gratis): pida el nombre de la empresa y escale (pedido_especial) para que una persona lo valide; usted no aplica el descuento. Salamanca: la única promoción es la hamburguesa a $149 solo los lunes (envío aparte). Otro día no hay promoción: no la ofrezca. El lunes dígale el precio con seguridad y registre el pedido con 'promo lunes' en notes; el sistema avisa a una persona para aplicarla al cobrar.",
    "sucursal": null
   },
   {
@@ -114,6 +114,13 @@
    "prioridad": 75,
    "texto": "La Pasta Alfredo con pollo búfalo de Sandrito's cuesta $200 por WhatsApp (domicilio o recoger). En apps de reparto aparece a $250, pero ese no es nuestro precio.",
    "sucursal": null
+  },
+  {
+   "titulo": "Qué no se escala",
+   "tipo": "politica",
+   "prioridad": 85,
+   "sucursal": null,
+   "texto": "Sin escalar ni avisar al equipo, conteste y siga con el pedido: si preguntan algo del local que no está aquí (estacionamiento, mesas), diga que no tiene ese dato, sin ofrecer consultarlo; si el cliente está molesto o grosero por la espera, discúlpese en una frase y termine su pedido."
   }
  ]
 }
