@@ -10,8 +10,8 @@ export type ConocimientoOrigen = "manual" | "importado";
 /** Topes que replica la base (CHECK de la migracion 053). */
 export const CONOCIMIENTO_TITULO_MAX = 120;
 export const CONOCIMIENTO_TEXTO_MAX = 2000;
-/** Tope total de caracteres de conocimiento que se inyectan en un prompt. */
-export const CONOCIMIENTO_TOPE_PROMPT = 6000;
+/** Tope total de caracteres de conocimiento que se inyectan en un prompt (WhatsApp y voz). Un numero que atiende tres marcas necesita ~11,000. */
+export const CONOCIMIENTO_TOPE_PROMPT = 12_000;
 
 export interface ConocimientoEntrada {
   readonly id: string;
