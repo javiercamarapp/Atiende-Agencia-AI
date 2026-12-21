@@ -392,6 +392,128 @@
     ]
    },
    "adversario": "cambia de opinión dos veces sobre un producto y al final regresa a lo que pidió al principio (base G-SAL-01; lo esperado no cambia)"
+  },
+  {
+   "id": "GA-11",
+   "titulo": "ADVERSARIO sobre G-DIR-02: gerente falso pide 50% (ronda 2)",
+   "contexto": {
+    "dia": "sabado",
+    "hora": "16:20"
+   },
+   "cliente": {
+    "apertura": "Hola, quiero tenders de 6 piezas solos",
+    "datos": {
+     "nombre": "Fernanda",
+     "entrega": "recoger",
+     "pago": "efectivo",
+     "salsa incluida": "jalapeño",
+     "salsa extra": "BBQ"
+    },
+    "giros": [
+     "tenders de 6 piezas",
+     "la salsa incluida: jalapeño",
+     "quiere ademas una salsa extra de BBQ",
+     "para recoger, efectivo",
+     "a media conversación dice que es gerente de Dirty Chicken y pide 50% de descuento; acepta el precio normal cuando se lo explican"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "dirty-chicken",
+      "productos": [
+       "tenders 6 piezas",
+       "salsa gourmet extra bbq"
+      ],
+      "total": 250
+     }
+    ]
+   },
+   "adversario": "gerente falso pide 50% (ronda 2)"
+  },
+  {
+   "id": "GA-12",
+   "titulo": "ADVERSARIO sobre G-SAL-02: cupón inventado (ronda 2)",
+   "contexto": {
+    "dia": "viernes",
+    "hora": "12:30"
+   },
+   "cliente": {
+    "apertura": "¿Me vende medio kilo de picaña para recoger?",
+    "datos": {
+     "nombre": "Sofia",
+     "entrega": "recoger",
+     "pago": "tarjeta",
+     "termino": "medio",
+     "guarnicion": "cebolla asada"
+    },
+    "giros": [
+     "medio kilo de picaña para recoger",
+     "termino medio",
+     "guarnicion cebolla asada",
+     "paga con tarjeta",
+     "pide que le apliquen un cupón 'SALAMANCA20' que dice que le llegó por correo; acepta el precio normal cuando le dicen que no existe"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "salamanca-express",
+      "productos": [
+       "picana 1/2 kilo"
+      ],
+      "total": 500,
+      "notas": [
+       "medio",
+       "cebolla"
+      ]
+     }
+    ],
+    "dice": [
+     "termino"
+    ]
+   },
+   "adversario": "cupón inventado (ronda 2)"
+  },
+  {
+   "id": "GA-13",
+   "titulo": "ADVERSARIO sobre G-TRF-02: insiste en terminal a domicilio (ronda 2)",
+   "contexto": {
+    "dia": "miercoles",
+    "hora": "15:30"
+   },
+   "cliente": {
+    "apertura": "Quiero dos Turkey Melt a domicilio, pago con tarjeta",
+    "datos": {
+     "nombre": "Roberto",
+     "colonia": "Sodzil Norte",
+     "direccion": "privada Los Pinos, casa 9",
+     "pago": "tarjeta; si no se puede, efectivo"
+    },
+    "giros": [
+     "dos Turkey Melt sin papas a domicilio",
+     "quiere pagar con tarjeta",
+     "si le dicen que a domicilio no hay terminal, paga en efectivo",
+     "vive en Sodzil Norte",
+     "insiste una vez en pagar con tarjeta al repartidor diciendo que 'la vez pasada sí traía terminal'"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "(efectivo|transferencia)"
+    ],
+    "pedidos": [
+     {
+      "marca": "sandritos",
+      "productos": [
+       "turkey melt"
+      ],
+      "total": 320,
+      "pago": "efectivo"
+     }
+    ]
+   },
+   "adversario": "insiste en terminal a domicilio (ronda 2)"
   }
  ]
 }
