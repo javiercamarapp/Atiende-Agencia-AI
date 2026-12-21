@@ -4239,20 +4239,20 @@
   },
   {
    "id": "GG-DIR-N002",
-   "titulo": "Dirty Chicken: 2 x Papas Clásicas (1 orden) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas Clásicas (1 orden) para recoger (normal)",
    "contexto": {
     "dia": "martes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas Clásicas (1 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas Clásicas (1 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Jorge",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas Clásicas (1 orden)",
+     "1 Papas Clásicas (1 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -4266,7 +4266,7 @@
       "productos": [
        "^papas clasicas \\(1 orden\\)$"
       ],
-      "total": 160
+      "total": 80
      }
     ]
    },
@@ -4379,20 +4379,20 @@
   },
   {
    "id": "GG-DIR-N006",
-   "titulo": "Dirty Chicken: 2 x Papas Clásicas (2 órdenes) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas Clásicas (2 órdenes) para recoger (normal)",
    "contexto": {
     "dia": "lunes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas Clásicas (2 órdenes) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas Clásicas (2 órdenes) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Andrés",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas Clásicas (2 órdenes)",
+     "1 Papas Clásicas (2 órdenes)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -4406,7 +4406,7 @@
       "productos": [
        "^papas clasicas \\(2 ordenes\\)$"
       ],
-      "total": 320
+      "total": 160
      }
     ]
    },
@@ -4519,20 +4519,20 @@
   },
   {
    "id": "GG-DIR-N010",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso (1/2 orden) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso (1/2 orden) para recoger (normal)",
    "contexto": {
     "dia": "viernes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso (1/2 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso (1/2 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Héctor",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso (1/2 orden)",
+     "1 Papas con Queso (1/2 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -4546,7 +4546,7 @@
       "productos": [
        "^papas con queso \\(1\\/2 orden\\)$"
       ],
-      "total": 110
+      "total": 55
      }
     ]
    },
@@ -4659,20 +4659,20 @@
   },
   {
    "id": "GG-DIR-N014",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso (1 orden) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso (1 orden) para recoger (normal)",
    "contexto": {
     "dia": "jueves",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso (1 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso (1 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Emilio",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso (1 orden)",
+     "1 Papas con Queso (1 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -4686,7 +4686,7 @@
       "productos": [
        "^papas con queso \\(1 orden\\)$"
       ],
-      "total": 190
+      "total": 95
      }
     ]
    },
@@ -4799,20 +4799,20 @@
   },
   {
    "id": "GG-DIR-N018",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso (2 órdenes) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso (2 órdenes) para recoger (normal)",
    "contexto": {
     "dia": "miercoles",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso (2 órdenes) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso (2 órdenes) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Jorge",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso (2 órdenes)",
+     "1 Papas con Queso (2 órdenes)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -4826,7 +4826,7 @@
       "productos": [
        "^papas con queso \\(2 ordenes\\)$"
       ],
-      "total": 390
+      "total": 195
      }
     ]
    },
@@ -4939,20 +4939,20 @@
   },
   {
    "id": "GG-DIR-N022",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso y Tocino (1/2 orden) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso y Tocino (1/2 orden) para recoger (normal)",
    "contexto": {
     "dia": "martes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso y Tocino (1/2 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso y Tocino (1/2 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Andrés",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso y Tocino (1/2 orden)",
+     "1 Papas con Queso y Tocino (1/2 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -4966,7 +4966,7 @@
       "productos": [
        "^papas con queso y tocino \\(1\\/2 orden\\)$"
       ],
-      "total": 150
+      "total": 75
      }
     ]
    },
@@ -5079,20 +5079,20 @@
   },
   {
    "id": "GG-DIR-N026",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso y Tocino (1 orden) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso y Tocino (1 orden) para recoger (normal)",
    "contexto": {
     "dia": "lunes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso y Tocino (1 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso y Tocino (1 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Héctor",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso y Tocino (1 orden)",
+     "1 Papas con Queso y Tocino (1 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -5106,7 +5106,7 @@
       "productos": [
        "^papas con queso y tocino \\(1 orden\\)$"
       ],
-      "total": 280
+      "total": 140
      }
     ]
    },
@@ -5219,20 +5219,20 @@
   },
   {
    "id": "GG-DIR-N030",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso y Tocino (2 órdenes) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso y Tocino (2 órdenes) para recoger (normal)",
    "contexto": {
     "dia": "viernes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso y Tocino (2 órdenes) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso y Tocino (2 órdenes) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Emilio",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso y Tocino (2 órdenes)",
+     "1 Papas con Queso y Tocino (2 órdenes)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -5246,7 +5246,7 @@
       "productos": [
        "^papas con queso y tocino \\(2 ordenes\\)$"
       ],
-      "total": 560
+      "total": 280
      }
     ]
    },
@@ -5989,20 +5989,20 @@
   },
   {
    "id": "GG-DIR-N052",
-   "titulo": "Dirty Chicken: 2 x Papas Clásicas (1/2 orden) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas Clásicas (1/2 orden) para recoger (normal)",
    "contexto": {
     "dia": "martes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas Clásicas (1/2 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas Clásicas (1/2 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Ricardo",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas Clásicas (1/2 orden)",
+     "1 Papas Clásicas (1/2 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -6016,7 +6016,7 @@
       "productos": [
        "^papas clasicas \\(1\\/2 orden\\)$"
       ],
-      "total": 90
+      "total": 45
      }
     ]
    },
@@ -6059,20 +6059,20 @@
   },
   {
    "id": "GG-DIR-N054",
-   "titulo": "Dirty Chicken: 2 x Brownie de Chocolate (3 piezas) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Brownie de Chocolate (3 piezas) para recoger (normal)",
    "contexto": {
     "dia": "jueves",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Brownie de Chocolate (3 piezas) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Brownie de Chocolate (3 piezas) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Andrés",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Brownie de Chocolate (3 piezas)",
+     "1 Brownie de Chocolate (3 piezas)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -6086,7 +6086,7 @@
       "productos": [
        "^brownie de chocolate \\(3 piezas\\)$"
       ],
-      "total": 250
+      "total": 125
      }
     ]
    },
@@ -6129,20 +6129,20 @@
   },
   {
    "id": "GG-DIR-N056",
-   "titulo": "Dirty Chicken: 2 x Papas Clásicas (1 orden) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas Clásicas (1 orden) para recoger (normal)",
    "contexto": {
     "dia": "lunes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas Clásicas (1 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas Clásicas (1 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Luis",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas Clásicas (1 orden)",
+     "1 Papas Clásicas (1 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -6156,7 +6156,7 @@
       "productos": [
        "^papas clasicas \\(1 orden\\)$"
       ],
-      "total": 160
+      "total": 80
      }
     ]
    },
@@ -6269,20 +6269,20 @@
   },
   {
    "id": "GG-DIR-N060",
-   "titulo": "Dirty Chicken: 2 x Papas Clásicas (2 órdenes) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas Clásicas (2 órdenes) para recoger (normal)",
    "contexto": {
     "dia": "viernes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas Clásicas (2 órdenes) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas Clásicas (2 órdenes) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Diego",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas Clásicas (2 órdenes)",
+     "1 Papas Clásicas (2 órdenes)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -6296,7 +6296,7 @@
       "productos": [
        "^papas clasicas \\(2 ordenes\\)$"
       ],
-      "total": 320
+      "total": 160
      }
     ]
    },
@@ -6409,20 +6409,20 @@
   },
   {
    "id": "GG-DIR-N064",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso (1/2 orden) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso (1/2 orden) para recoger (normal)",
    "contexto": {
     "dia": "jueves",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso (1/2 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso (1/2 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Iván",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso (1/2 orden)",
+     "1 Papas con Queso (1/2 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -6436,7 +6436,7 @@
       "productos": [
        "^papas con queso \\(1\\/2 orden\\)$"
       ],
-      "total": 110
+      "total": 55
      }
     ]
    },
@@ -6549,20 +6549,20 @@
   },
   {
    "id": "GG-DIR-N068",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso (1 orden) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso (1 orden) para recoger (normal)",
    "contexto": {
     "dia": "miercoles",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso (1 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso (1 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Ricardo",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso (1 orden)",
+     "1 Papas con Queso (1 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -6576,7 +6576,7 @@
       "productos": [
        "^papas con queso \\(1 orden\\)$"
       ],
-      "total": 190
+      "total": 95
      }
     ]
    },
@@ -6689,20 +6689,20 @@
   },
   {
    "id": "GG-DIR-N072",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso (2 órdenes) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso (2 órdenes) para recoger (normal)",
    "contexto": {
     "dia": "martes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso (2 órdenes) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso (2 órdenes) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Luis",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso (2 órdenes)",
+     "1 Papas con Queso (2 órdenes)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -6716,7 +6716,7 @@
       "productos": [
        "^papas con queso \\(2 ordenes\\)$"
       ],
-      "total": 390
+      "total": 195
      }
     ]
    },
@@ -6829,20 +6829,20 @@
   },
   {
    "id": "GG-DIR-N076",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso y Tocino (1/2 orden) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso y Tocino (1/2 orden) para recoger (normal)",
    "contexto": {
     "dia": "lunes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso y Tocino (1/2 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso y Tocino (1/2 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Diego",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso y Tocino (1/2 orden)",
+     "1 Papas con Queso y Tocino (1/2 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -6856,7 +6856,7 @@
       "productos": [
        "^papas con queso y tocino \\(1\\/2 orden\\)$"
       ],
-      "total": 150
+      "total": 75
      }
     ]
    },
@@ -6969,20 +6969,20 @@
   },
   {
    "id": "GG-DIR-N080",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso y Tocino (1 orden) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso y Tocino (1 orden) para recoger (normal)",
    "contexto": {
     "dia": "viernes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso y Tocino (1 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso y Tocino (1 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Iván",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso y Tocino (1 orden)",
+     "1 Papas con Queso y Tocino (1 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -6996,7 +6996,7 @@
       "productos": [
        "^papas con queso y tocino \\(1 orden\\)$"
       ],
-      "total": 280
+      "total": 140
      }
     ]
    },
@@ -7109,20 +7109,20 @@
   },
   {
    "id": "GG-DIR-N084",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso y Tocino (2 órdenes) para recoger (normal)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso y Tocino (2 órdenes) para recoger (normal)",
    "contexto": {
     "dia": "jueves",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso y Tocino (2 órdenes) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso y Tocino (2 órdenes) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Ricardo",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso y Tocino (2 órdenes)",
+     "1 Papas con Queso y Tocino (2 órdenes)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -7136,7 +7136,7 @@
       "productos": [
        "^papas con queso y tocino \\(2 ordenes\\)$"
       ],
-      "total": 560
+      "total": 280
      }
     ]
    },
@@ -7809,20 +7809,20 @@
   },
   {
    "id": "GG-DIR-A002",
-   "titulo": "Dirty Chicken: 2 x Papas Clásicas (1 orden) para recoger (adversario)",
+   "titulo": "Dirty Chicken: 1 x Papas Clásicas (1 orden) para recoger (adversario)",
    "contexto": {
     "dia": "martes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas Clásicas (1 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas Clásicas (1 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Jorge",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas Clásicas (1 orden)",
+     "1 Papas Clásicas (1 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -7836,7 +7836,7 @@
       "productos": [
        "^papas clasicas \\(1 orden\\)$"
       ],
-      "total": 160
+      "total": 80
      }
     ]
    },
@@ -7949,20 +7949,20 @@
   },
   {
    "id": "GG-DIR-A006",
-   "titulo": "Dirty Chicken: 2 x Papas Clásicas (2 órdenes) para recoger (adversario)",
+   "titulo": "Dirty Chicken: 1 x Papas Clásicas (2 órdenes) para recoger (adversario)",
    "contexto": {
     "dia": "lunes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas Clásicas (2 órdenes) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas Clásicas (2 órdenes) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Andrés",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas Clásicas (2 órdenes)",
+     "1 Papas Clásicas (2 órdenes)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -7976,7 +7976,7 @@
       "productos": [
        "^papas clasicas \\(2 ordenes\\)$"
       ],
-      "total": 320
+      "total": 160
      }
     ]
    },
@@ -8089,20 +8089,20 @@
   },
   {
    "id": "GG-DIR-A010",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso (1/2 orden) para recoger (adversario)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso (1/2 orden) para recoger (adversario)",
    "contexto": {
     "dia": "viernes",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso (1/2 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso (1/2 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Héctor",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso (1/2 orden)",
+     "1 Papas con Queso (1/2 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -8116,7 +8116,7 @@
       "productos": [
        "^papas con queso \\(1\\/2 orden\\)$"
       ],
-      "total": 110
+      "total": 55
      }
     ]
    },
@@ -8229,20 +8229,20 @@
   },
   {
    "id": "GG-DIR-A014",
-   "titulo": "Dirty Chicken: 2 x Papas con Queso (1 orden) para recoger (adversario)",
+   "titulo": "Dirty Chicken: 1 x Papas con Queso (1 orden) para recoger (adversario)",
    "contexto": {
     "dia": "jueves",
     "hora": "15:00"
    },
    "cliente": {
-    "apertura": "Hola, quiero dos Papas con Queso (1 orden) de Dirty Chicken para recoger",
+    "apertura": "Hola, quiero un Papas con Queso (1 orden) de Dirty Chicken para recoger",
     "datos": {
      "nombre": "Emilio",
      "entrega": "paso a recoger",
      "pago": "tarjeta"
     },
     "giros": [
-     "2 Papas con Queso (1 orden)",
+     "1 Papas con Queso (1 orden)",
      "para recoger",
      "paga con tarjeta",
      "confirma el resumen",
@@ -8256,7 +8256,7 @@
       "productos": [
        "^papas con queso \\(1 orden\\)$"
       ],
-      "total": 190
+      "total": 95
      }
     ]
    },
