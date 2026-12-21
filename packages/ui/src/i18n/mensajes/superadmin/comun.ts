@@ -2,12 +2,7 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Terminos compartidos de la consola de superadmin (verticales, estado de organizacion, motivo, entrar, errores genericos). Ingles: `en/superadmin/comun.ts`. */
 export const superadminComun = {
-  "superadmin.comun.vertical.hoteles": "Hoteles",
   "superadmin.comun.vertical.restaurantes": "Restaurantes",
-  "superadmin.comun.vertical.citas": "Citas",
-  "superadmin.comun.vertical.licitaciones": "Licitaciones",
-  "superadmin.comun.vertical.despachos": "Despachos",
-  "superadmin.comun.vertical.rentas": "Rentas vacacionales",
   "superadmin.comun.vertical.plataforma": "Plataforma",
   "superadmin.comun.estadoOrg.active": "Activa",
   "superadmin.comun.estadoOrg.suspended": "Suspendida",
