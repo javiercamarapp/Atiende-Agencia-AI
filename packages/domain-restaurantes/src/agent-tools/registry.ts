@@ -1099,10 +1099,8 @@ const RESUMEN_DE_REGATEO = /\b(?:descuentos?|rebajas?|regate\w*|precio\s+(?:espe
 const RESUMEN_DE_REGATEO_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|cobr\w+\s+de\s+mas|promet\w*|convenio|empresa|credito|mayoreo|evento|taquiza|factur\w*|hablar|persona|gerente|encargad\w*|cupon|promo\w*)\b/;
 
 async function escaladaPorRegateoOTiempoSinPedido(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<string | null> {
-  if (ctx.channel !== "whatsapp" || !ctx.phone) return null;
+  if (!ctx.cerebroV2 || ctx.channel !== "whatsapp" || !ctx.phone) return null;
   const motivo = normalizarMotivoEscalacion(input.motivo);
-  // Torneo 20-dic (A14/L24): el tiempo de entrega (tiempos_entrega) de un pedido que aún no existe tampoco se escala sin cerebro v2 (producción lo tiene apagado); el regateo y la urgencia siguen solo con v2.
-  if (!ctx.cerebroV2 && motivo !== "tiempos_entrega") return null;
   // tiempos_entrega y urgencia son, por definición, del pedido: sin pedido registrado no hay nada que la sucursal pueda atender (el clasificador del servidor tampoco
   // trata como urgencia el «lo necesito urgente» de un pedido nuevo). Los demás asuntos (queja, pide a una persona, salud) tienen su motivo y no pasan por aquí.
   const porTiempo = motivo === "tiempos_entrega" || motivo === "urgencia";
