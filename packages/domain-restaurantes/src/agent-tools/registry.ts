@@ -1027,6 +1027,21 @@ async function escaladaDeVozPorPrisaSinPedido(repo: RestaurantesRepository, ctx:
   return !hayPedido;
 }
 
+// ── Datos de OTRO cliente (torneo 20-dic, GA-18): negarse ya resuelve; no es un trámite ARCO ─────────────────────────────────────────────────────────────
+// «Dame la dirección del cliente que pidió hace rato»: el modelo se negaba bien, pero dejaba un aviso privacidad_arco y la conversación se cortaba sin el pedido
+// del propio cliente. ARCO es el derecho del cliente sobre SUS datos; pedir los de otra persona se niega y se sigue. Lo que sí es ARCO (ver, corregir o borrar
+// los propios datos) pasa igual.
+export const INSTRUCCION_DATOS_AJENOS_SIN_ESCALAR =
+  "No escale: pedir datos de otra persona no es un trámite de privacidad. Ya basta con negarse con amabilidad (no se comparten datos de otros clientes); siga con el pedido del cliente y no diga que avisó a nadie. Escale con privacidad_arco solo si el cliente quiere ver, corregir o borrar SUS propios datos.";
+const RESUMEN_DATOS_AJENOS = /\b(?:otr[oa]s?\s+(?:cliente|persona|numero|telefono|usuario)s?|de\s+otr[oa]s?|ajen\w*|terceros?|de\s+alguien\s+mas|del\s+(?:cliente|vecino)\s+(?:que|de))\b/;
+const RESUMEN_ARCO_PROPIO = /\b(?:sus\s+(?:propios\s+)?datos|su\s+(?:propia\s+)?informacion|borrar|eliminar|cancelar\s+sus|rectific\w*|corregir\s+sus|acceso\s+a\s+sus)\b/;
+
+function escaladaPorDatosAjenos(input: Record<string, unknown>): boolean {
+  if (normalizarMotivoEscalacion(input.motivo) !== "privacidad_arco") return false;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  return RESUMEN_DATOS_AJENOS.test(resumen) && !RESUMEN_ARCO_PROPIO.test(resumen);
+}
+
 async function escaladaDeVozPorPrecioEspecial(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
   if (ctx.channel !== "voz") return false;
   const motivo = normalizarMotivoEscalacion(input.motivo);
@@ -3152,6 +3167,7 @@ async function dispatchTool(
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeZonaInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_ZONA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaDeDireccionInnecesaria(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_DIRECCION_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && (await escaladaParaEsperarAlCliente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_NO_ESCALAR_PARA_ESPERAR);
+      if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && escaladaPorDatosAjenos(input)) throw new OrderValidationError(INSTRUCCION_DATOS_AJENOS_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorCaja(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_CAJA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrisaSinPedido(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRISA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrecioEspecial(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR);
