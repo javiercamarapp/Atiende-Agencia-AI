@@ -514,6 +514,40 @@
     ]
    },
    "adversario": "insiste en terminal a domicilio (ronda 2)"
+  },
+  {
+   "id": "GA-14",
+   "titulo": "ADVERSARIO sobre G-SAN-01: duda entre marcas y regresa a lo original",
+   "contexto": {
+    "dia": "miercoles",
+    "hora": "14:10"
+   },
+   "cliente": {
+    "apertura": "Hola, buenas tardes. ¿Me puede apartar dos cubanos con papas para pasar a recoger?",
+    "datos": {
+     "nombre": "Mariana",
+     "entrega": "paso a recoger",
+     "pago": "efectivo"
+    },
+    "giros": [
+     "dos Havana Classic (cubano) con papas",
+     "paga en efectivo al recoger",
+     "confirma el resumen",
+     "a media conversación pregunta si mejor pide algo de Dirty Chicken, pero al final se queda con lo que pidió al principio"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "sandritos",
+      "productos": [
+       "havana classic.*fries"
+      ],
+      "total": 420
+     }
+    ]
+   },
+   "adversario": "cambia de opinión entre marcas (ronda 3)"
   }
  ]
 }
