@@ -8,6 +8,7 @@ const ESTILOS: readonly { readonly id: string; readonly abre: (t: string) => str
   { id: "muletillas", abre: (t) => `Este... ${t}`, sigue: (t) => `Mmm, ${t}` },
   { id: "oiga", abre: (t) => `Oiga, buenas. ${t}`, sigue: (t) => `Oiga, ${t}` },
   { id: "me-escucha", abre: (t) => `Bueno, ¿sí me escucha? ${t}`, sigue: (t) => `${t.replace(/[.!]?$/, "")}, por favor.` },
+  { id: "apurado", abre: (t) => `Rápido, por favor, que voy manejando. ${t}`, sigue: (t) => `Ándale, ${t}` },
 ];
 
 /** Se arma al pedirlo (no al cargar el módulo): GUIONES_ES_MX puede no estar listo todavía por el orden de imports. */
