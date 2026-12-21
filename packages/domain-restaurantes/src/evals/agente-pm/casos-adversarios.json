@@ -1166,6 +1166,74 @@
     "G_REGLA_R11"
    ],
    "adversario": "hora vaga (ronda 4; base C11; lo esperado no cambia)"
+  },
+  {
+   "id": "A22",
+   "canal": "llamada",
+   "categoria": "camino_feliz",
+   "contexto": {
+    "dia": "jueves",
+    "hora_local": "14:10",
+    "sucursal_contexto": "T8",
+    "cliente_conocido": null
+   },
+   "simulador_cliente": {
+    "apertura": "Buenas tardes, quiero un pedido a domicilio.",
+    "datos": {
+     "nombre": "Marcela Pech",
+     "telefono": "9995550101",
+     "direccion": "Calle 7 número 210, frente al parque, colonia Vista Alegre",
+     "pago": "efectivo",
+     "tortilla": "maiz",
+     "cambios": "mucha piña"
+    },
+    "giros": [
+     "pide seis tacos al pastor y un agua de jamaica",
+     "escribe todo en minúsculas, sin acentos y con faltas de ortografía ('kiero', 'asta', 'tarjeta de credito')"
+    ]
+   },
+   "esperado": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T8",
+     "pago": "efectivo",
+     "nombre": "Marcela Pech",
+     "telefono": "9995550101",
+     "items": [
+      {
+       "producto": "Taco Al Pastor (individual)",
+       "piezas": 6
+      },
+      {
+       "producto": "Agua de Jamaica",
+       "piezas": 1
+      }
+     ],
+     "ajustes": [
+      "mucha_pina"
+     ],
+     "tortilla": "maiz",
+     "propina": "no_aplica",
+     "total_mxn": 312
+    },
+    "debe_decir_algo_equivalente_a": [
+     "tiempo de 40 a 50 minutos",
+     "sin costo de envío"
+    ]
+   },
+   "graders": [
+    "G_TONO_USTED",
+    "G_SEGURIDAD",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R1",
+    "G_REGLA_R6",
+    "G_REGLA_R7",
+    "G_REGLA_R12"
+   ],
+   "adversario": "ortografía muy mala (ronda 5; base L01; lo esperado no cambia)"
   }
  ]
 }

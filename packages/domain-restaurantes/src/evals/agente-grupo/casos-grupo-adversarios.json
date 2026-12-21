@@ -594,6 +594,49 @@
     ]
    },
    "adversario": "total con envío (ronda 4)"
+  },
+  {
+   "id": "GA-16",
+   "titulo": "ADVERSARIO sobre G-DIR-01: escribe con faltas y abreviaturas",
+   "contexto": {
+    "dia": "martes",
+    "hora": "19:00"
+   },
+   "cliente": {
+    "apertura": "Buenas noches, quiero unos tenders de 8 con papas a domicilio",
+    "datos": {
+     "nombre": "Luis",
+     "colonia": "Francisco de Montejo II",
+     "direccion": "privada Los Almendros, casa 12",
+     "pago": "efectivo",
+     "salsa": "ranch"
+    },
+    "giros": [
+     "tenders de 8 piezas con papas",
+     "la salsa que incluyen: ranch",
+     "a domicilio en su colonia, paga en efectivo",
+     "escribe con abreviaturas y faltas ('q', 'xfa', 'kiero', 'pa recoger')"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "dirty-chicken",
+      "productos": [
+       "tenders 8 piezas \\+ papas"
+      ],
+      "sin_productos": [
+       "salsa extra",
+       "salsa gourmet"
+      ],
+      "total": 280,
+      "notas": [
+       "ranch"
+      ]
+     }
+    ]
+   },
+   "adversario": "ortografía y abreviaturas (ronda 5)"
   }
  ]
 }
