@@ -78,7 +78,7 @@ import type { HerramientaDelHilo } from "../repository.ts";
 import { buscarEnCatalogo } from "./cerebro-v2/busqueda.ts";
 import { PM_AGENT_NAME_POR_OMISION, PM_COPY, buildPmSystemPrompt, saludoPorHora } from "./perfil-pm.ts";
 import { bloqueConocimientoPrompt, listarConocimientoVigente } from "../conocimiento/dominio.ts";
-import { bloqueFormaDePagoPorMarca } from "./pago-por-marca.ts";
+import { bloqueFormaDePagoPorMarca, bloqueTerminoTresCuartos } from "./pago-por-marca.ts";
 import type { WhatsAppTurnHandler } from "./turn-handler.ts";
 import { RESPUESTA_TOQUE_RETENIDO, quitarMarcadoresDeToque, contenidoParaElModelo, pareceResumenParaConfirmar, respuestaDeToqueQueNoSigue, toqueDeMensaje, vigenciaDelToque } from "./botones-confirmacion.ts";
 import { emitirSeguro, telefonoHashSeguro } from "./observabilidad-turno.ts";
@@ -1179,7 +1179,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       // R21 (arreglo 2 R20): tras un aviso de falla del sistema el mensaje previo del cliente sigue pendiente (un solo bloque de falla; vive en falla-pendiente.ts).
       const fallaPrevia = perfil === "taqueria_pm" && !preview ? bloquePedidoPendienteTrasFalla(messages) : "";
       // C3 PED-15: con cerebro v2 el prompt de PM cambia H17 / paso 4 / B4 (tomar el pedido de la zona de otra sucursal); sin la bandera el prompt es el mismo texto de siempre.
-      const systemFinal = [cerebroV2 && perfil === "taqueria_pm" ? adaptarPromptPmV2(systemPrompt) : systemPrompt, cerebroV2 && perfil === "taqueria_pm" ? PM_POLICY_RULES_V2 : "", bloquePromptV2, datosYaConsultadosBloque, cotizacionVigenteBloque, cantidadNoMultiploBloque, productoNoManejadoBloque, perfil !== "taqueria_pm" && !preview ? bloqueFormaDePagoPorMarca(mensajesSinResponder(messages).map((m) => m.content), conocimientoBloque) : "", fallaPrevia, precargaActiva ? (precargaV2 ? BLOQUE_CONTEXTO_PRECARGADO_V2 : BLOQUE_CONTEXTO_PRECARGADO) : ""].filter((b) => b !== "").join("\n\n");
+      const systemFinal = [cerebroV2 && perfil === "taqueria_pm" ? adaptarPromptPmV2(systemPrompt) : systemPrompt, cerebroV2 && perfil === "taqueria_pm" ? PM_POLICY_RULES_V2 : "", bloquePromptV2, datosYaConsultadosBloque, cotizacionVigenteBloque, cantidadNoMultiploBloque, productoNoManejadoBloque, perfil !== "taqueria_pm" && !preview ? bloqueFormaDePagoPorMarca(mensajesSinResponder(messages).map((m) => m.content), conocimientoBloque) : "", perfil !== "taqueria_pm" && !preview ? bloqueTerminoTresCuartos(mensajesSinResponder(messages).map((m) => m.content), conocimientoBloque) : "", fallaPrevia, precargaActiva ? (precargaV2 ? BLOQUE_CONTEXTO_PRECARGADO_V2 : BLOQUE_CONTEXTO_PRECARGADO) : ""].filter((b) => b !== "").join("\n\n");
 
       // B03: toque a «Confirmar pedido». Es un «si» explicito, pero SOLO a la cotizacion vigente: el boton de un resumen viejo (el pedido cambio, vencio, ya se
       // creo o se esta creando) se responde aqui con texto fijo, sin modelo y sin crear nada. Si es vigente, el pedido se crea por el camino de siempre
