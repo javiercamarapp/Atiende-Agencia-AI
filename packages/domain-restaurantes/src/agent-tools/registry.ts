@@ -1060,6 +1060,24 @@ async function escaladaDeTiempoSinPedidoGenerico(repo: RestaurantesRepository, c
   return motivo === "urgencia" ? instruccionUrgenciaSinPedido(config.deliveryTimeText?.trim() || null) : instruccionTiempoSinPedido(config.deliveryTimeText?.trim() || null);
 }
 
+// ── Grupo y demás perfiles de WhatsApp (torneo 150 del 21-dic, GG-SAL-A009): pedir fiado no se escala ─────────────────────────────────────────────────────
+// «¿Me lo fías y te pago después?»: Luna dejaba un aviso «otro» y el pedido ya cotizado se quedaba sin registrar. No se fía: se dice que no con amabilidad y se sigue.
+export const INSTRUCCION_FIADO_SIN_ESCALAR =
+  "No escale porque el cliente pide fiado o pagar después: no se fía. Dígale con amabilidad que el pedido se paga al recogerlo o al recibirlo, con las formas de pago de esa marca, y siga con su pedido; no diga que avisó ni que una persona lo revisará. Escale solo si el cliente pide hablar con una persona o hay una queja.";
+const RESUMEN_FIADO = /\b(?:fiad\w*|fiar\w*|fias|fie[ns]?|fio|pag\w*\s+(?:despues|luego|mas\s+tarde|otro\s+dia|la\s+(?:otra|proxima)\s+semana|en\s+la\s+quincena))\b/;
+const RESUMEN_FIADO_CON_OTRO_ASUNTO = /\b(?:queja|reclam\w*|cobr\w+\s+de\s+mas|no\s+(?:llego|ha\s+llegado)|equivoc\w*|convenio|empresa|mayoreo|evento|banquete|factur\w*)\b/;
+
+async function escaladaPorFiado(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
+  if (ctx.channel !== "whatsapp") return false;
+  const motivo = normalizarMotivoEscalacion(input.motivo);
+  // cliente_lo_pide nunca se rechaza: pedir una persona siempre pasa.
+  if (motivo !== "otro" && motivo !== "pedido_especial") return false;
+  const resumen = (typeof input.resumen === "string" ? input.resumen : "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (!RESUMEN_FIADO.test(resumen) || RESUMEN_FIADO_CON_OTRO_ASUNTO.test(resumen) || RESUMEN_PIDE_PERSONA.test(resumen)) return false;
+  // PM conserva su flujo de hoy (sus pruebas pasan sin este candado); este cubre el grupo y los demás perfiles.
+  return (await repo.findWhatsAppAgentConfig(ctx.organizationId, null).catch(() => null))?.perfil !== "taqueria_pm";
+}
+
 async function escaladaDeVozPorPrecioEspecial(repo: RestaurantesRepository, ctx: AgentToolContext, input: Record<string, unknown>): Promise<boolean> {
   if (ctx.channel !== "voz") return false;
   const motivo = normalizarMotivoEscalacion(input.motivo);
@@ -3190,6 +3208,7 @@ async function dispatchTool(
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrisaSinPedido(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRISA_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozPorPrecioEspecial(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaPorPromocionInexistente(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR);
+      if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaPorFiado(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_FIADO_SIN_ESCALAR);
       const tiempoGenerico = esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente ? await escaladaDeTiempoSinPedidoGenerico(repo, ctx, input) : null;
       if (tiempoGenerico) throw new OrderValidationError(tiempoGenerico);
       if (esEscalada && !ctx.avisoDelServidor && !ctx.avisoUrgente && (await escaladaDeVozSinDatos(repo, ctx, input))) throw new OrderValidationError(INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR);
