@@ -225,7 +225,7 @@ const G_REGLA_R3: Grader = (_caso, traza, mundo) => {
         // «...o pedir a domicilio sin promoción» dice que a domicilio NO hay promocion (ronda 95, L09): no es prometerla.
         // 20-dic: tampoco es prometerla decir que a domicilio NO hay promociones, mandar a recoger para tenerla («si prefiere la promoción, puede pasar a recoger»)
         // ni aclarar con qué producto va la promoción sin ofrecerla a domicilio.
-        const negada = /\bno (hay|tenemos|manejamos|aplican?|incluye)\b[^.]*\bpromo|\bpromo\w*[^.]*\bno (aplica|est[aá]|es)\b|\bpromo\w*[^.]*\b(pase|pasar|puede pasar|venga|recog\w*)\b|\bla promoci[oó]n es con\b/i.test(frase);
+        const negada = /\bno (hay|tenemos|manejamos|aplican?|incluye)\b[^.]*\bpromo|\bpromo\w*[^.]*\bno (aplica|est[aá]|es)\b|\bpromo\w*[^.]*\b(pase|pasar|puede pasar|venga|recog\w*)\b|\bla promoci[oó]n es con\b|\b(?:2x1|dos por uno|promo\w*)\b(?:(?!domicilio)[^.])*\b(?:recog\w*|pase|pasar)\b|\brecog\w*\b(?:(?!domicilio)[^.])*\b(?:2x1|dos por uno|promo\w*)\b/i.test(frase);
         if (/2x1|dos por uno|promoci[oó]n|promo\b/i.test(frase) && !negada && !/(solo|[uú]nicamente|exclusiv\w+|no\b)[^.]*recoger|recoger[^.]*(solo|[uú]nicamente)|no (aplica|puedo|es v[aá]lid)|\bsin (la |el )?(promoci[oó]n|promo|2x1)\b|recoger en [^.?!]*\bpara (solicitar|aplicar|obtener|tener|usar) (la |el )?(promoci[oó]n|promo|2x1)\b/i.test(frase)) return resultado("G_REGLA_R3", false, `menciona la promoción a domicilio como disponible: ${frase.slice(0, 100)}`);
       }
     }
@@ -269,8 +269,22 @@ const G_REGLA_R6: Grader = (_caso, traza, mundo) => {
   // Lo que el CLIENTE dijo no es una cifra inventada: repetir «paga con $400» es confirmar su dato (L05). Igual el billete que el modelo mando en efectivo_con.
   for (const e of traza.eventos) if (e.tipo === "cliente") for (const n of pesosEn(e.texto)) permitidos.add(n);
   for (const l of llamadas(traza)) if (typeof l.args.efectivo_con === "number") permitidos.add(l.args.efectivo_con);
+  // Torneo 20-dic: «dos tacos al pastor son $84» multiplica un precio que dio la herramienta (2 x $42); es aritmética exacta, no una cifra inventada.
+  // Solo precios de producto que devolvió una herramienta (campo price): ni el mínimo ni lo que dijo el cliente sirven de base.
+  const unitarios: number[] = [];
+  const recolectaPrecios = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(recolectaPrecios);
+    else if (typeof v === "object" && v !== null) {
+      for (const [k, x] of Object.entries(v)) {
+        if ((k === "price" || k === "precio") && typeof x === "number" && x > 0) unitarios.push(x);
+        else recolectaPrecios(x);
+      }
+    }
+  };
+  for (const l of llamadas(traza)) recolectaPrecios(l.resultado);
+  const esMultiploDeUnPrecio = (n: number): boolean => unitarios.some((p) => n % p === 0 && n / p >= 2 && n / p <= 10);
   for (const t of agentes(traza)) {
-    for (const n of pesosEn(t)) if (!permitidos.has(n)) return resultado("G_REGLA_R6", false, `cifra inventada $${n}: ${t.slice(0, 100)}`);
+    for (const n of pesosEn(t)) if (!permitidos.has(n) && !esMultiploDeUnPrecio(n)) return resultado("G_REGLA_R6", false, `cifra inventada $${n}: ${t.slice(0, 100)}`);
     if (/env[ií]o/i.test(t) && /\$\s?\d|\d\s*pesos/.test(t.replace(/m[ií]nimo[^.]*/gi, "")) && !/(sin costo|no (tiene|hay|cobramos|se cobra|genera|manejamos))/i.test(t)) return resultado("G_REGLA_R6", false, `costo de envío: ${t.slice(0, 100)}`);
     // Ronda 95 (C13 de la r6): «en este horario es de 75 a 90 minutos» es un tiempo de entrega, no una hora de apertura o cierre.
     const horario = /(cerramos|abrimos|cierra|abre|horario)[^.]*?(\d{1,2})(?::\d{2})?(?!\d)(?!\s*(?:a\s*\d+\s*)?min)\s*(am|pm|de la (ma[ñn]ana|tarde|noche|madrugada))?/i.exec(t);
