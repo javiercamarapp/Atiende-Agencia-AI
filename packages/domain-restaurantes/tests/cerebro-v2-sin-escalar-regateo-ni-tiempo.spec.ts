@@ -58,10 +58,15 @@ describe("escalar_a_humano tiempos_entrega sin pedido registrado (cerebro v2)", 
     await expect(invokeAgentTool(m.repo, m.ctx(true), "escalar_a_humano", escala("Solicita entrega exprés garantizada en 15 minutos y un cargo de $50 por envío; requiere confirmar si es posible.", "tiempos_entrega"))).rejects.toThrow(/tiempo estimado/i);
     expect(m.repo.listCallbackRequests(m.organizationId)).toHaveLength(0);
   });
-  it("sin la bandera no se bloquea", async () => {
+  it("sin la bandera el tiempo de entrega de un pedido sin registrar TAMBIÉN se rechaza (torneo 20-dic, A14/L24); el regateo sí pasa", async () => {
     const m = await mundo();
-    expect((await invokeAgentTool(m.repo, m.ctx(false), "escalar_a_humano", escala("Solicita entrega en 15 minutos.", "tiempos_entrega"))).result).toMatchObject({ ok: true });
+    await expect(invokeAgentTool(m.repo, m.ctx(false), "escalar_a_humano", escala("Solicita entrega en 15 minutos.", "tiempos_entrega"))).rejects.toThrow(/tiempo estimado/i);
     expect((await invokeAgentTool(m.repo, m.ctx(false), "escalar_a_humano", escala("Pide que le dejemos el alambre en 300 cerrados.", "otro"))).result).toMatchObject({ ok: true });
+  });
+  it("sin la bandera, con un pedido registrado la demora sí se escala", async () => {
+    const m = await mundo();
+    m.conPedido(30);
+    expect((await invokeAgentTool(m.repo, m.ctx(false), "escalar_a_humano", escala("Su pedido lleva 90 minutos y no llega.", "tiempos_entrega"))).result).toMatchObject({ ok: true });
   });
 });
 
