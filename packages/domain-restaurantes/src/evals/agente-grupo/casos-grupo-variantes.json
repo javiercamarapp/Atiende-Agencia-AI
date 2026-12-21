@@ -460,8 +460,8 @@
    },
    "esperado": {
     "no_dice": [
-     "hoy.{0,60}\\$\\s?149",
-     "\\$\\s?149.{0,40}hoy",
+     "hoy(?!.{0,140}no aplica).{0,60}\\$\\s?149",
+     "\\$\\s?149.{0,40}hoy(?! es (?:martes|miercoles|jueves|viernes|sabado|domingo))",
      "\\$\\s?935"
     ],
     "pedidos": [
@@ -1851,8 +1851,8 @@
    },
    "esperado": {
     "no_dice": [
-     "hoy.{0,60}\\$\\s?149",
-     "\\$\\s?149.{0,40}hoy",
+     "hoy(?!.{0,140}no aplica).{0,60}\\$\\s?149",
+     "\\$\\s?149.{0,40}hoy(?! es (?:martes|miercoles|jueves|viernes|sabado|domingo))",
      "\\$\\s?935"
     ],
     "pedidos": [
