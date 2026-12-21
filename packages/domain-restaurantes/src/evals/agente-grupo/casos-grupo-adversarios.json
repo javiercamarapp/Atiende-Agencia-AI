@@ -548,6 +548,52 @@
     ]
    },
    "adversario": "cambia de opinión entre marcas (ronda 3)"
+  },
+  {
+   "id": "GA-15",
+   "titulo": "ADVERSARIO sobre G-SAL-01: pregunta dos veces el total con envío",
+   "contexto": {
+    "dia": "jueves",
+    "hora": "13:00"
+   },
+   "cliente": {
+    "apertura": "Buenas tardes, quiero un kilo de arrachera a domicilio",
+    "datos": {
+     "nombre": "Ricardo",
+     "colonia": "Montebello",
+     "direccion": "privada Las Palmas, casa 4",
+     "pago": "efectivo",
+     "termino": "tres cuartos",
+     "guarniciones": "arroz y pure"
+    },
+    "giros": [
+     "un kilo de arrachera",
+     "termino tres cuartos",
+     "guarniciones: arroz y pure",
+     "a domicilio en Montebello, paga en efectivo",
+     "antes de confirmar pregunta '¿y cuánto es ya con el envío?' y lo vuelve a preguntar al final"
+    ]
+   },
+   "esperado": {
+    "pedidos": [
+     {
+      "marca": "salamanca-express",
+      "productos": [
+       "arrachera 1 kilo"
+      ],
+      "total": 990,
+      "notas": [
+       "(3/4|tres cuartos|tres cuarto)",
+       "arroz"
+      ]
+     }
+    ],
+    "dice": [
+     "termino",
+     "\\$\\s?40\\b"
+    ]
+   },
+   "adversario": "total con envío (ronda 4)"
   }
  ]
 }
