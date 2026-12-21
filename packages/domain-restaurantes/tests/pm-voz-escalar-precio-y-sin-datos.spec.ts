@@ -5,7 +5,7 @@
 //    pedido reciente del teléfono (reposición) o con una queja, la escalación pasa como siempre.
 import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
-import { INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR, INSTRUCCION_VOZ_CAJA_SIN_ESCALAR, INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR, INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR, invokeAgentTool } from "../src/agent-tools/registry.ts";
+import { INSTRUCCION_PROMOCION_INEXISTENTE_SIN_ESCALAR, INSTRUCCION_VOZ_CAJA_SIN_ESCALAR, INSTRUCCION_VOZ_PRISA_SIN_ESCALAR, INSTRUCCION_VOZ_PRECIO_ESPECIAL_SIN_ESCALAR, INSTRUCCION_VOZ_SIN_DATOS_SIN_ESCALAR, invokeAgentTool } from "../src/agent-tools/registry.ts";
 import { InMemoryRestaurantesRepository } from "../src/in-memory-repository.ts";
 import type { Order } from "../src/types.ts";
 import { tokenizeForProductSearch, variantesMasPermisivas } from "../src/product-search.ts";
@@ -144,5 +144,22 @@ describe("ronda 2 del torneo", () => {
   it("búsqueda: «hamburguesa de pollo normal» se relaja a «hamburguesa de pollo» si la literal no halla nada", () => {
     const variantes = variantesMasPermisivas(tokenizeForProductSearch("hamburguesa de pollo normal")).map((v) => v.tokens.join(" "));
     expect(variantes).toContain(tokenizeForProductSearch("hamburguesa de pollo").join(" "));
+  });
+});
+
+describe("voz PM: prisa o enojo sin pedido no es una queja (torneo 20-dic, VA07)", () => {
+  it("«ya me tienen harto, apúrense» sin pedido reciente se rechaza", async () => {
+    const m = await mundo();
+    await expect(invokeAgentTool(m.repo, m.ctx(), "escalar_a_humano", escala("El cliente expresa molestia por la demora y exige que se apuren.", "queja"))).rejects.toThrow(INSTRUCCION_VOZ_PRISA_SIN_ESCALAR);
+    expect(m.repo.listCallbackRequests(m.organizationId)).toHaveLength(0);
+  });
+  it("con un pedido reciente, o si la queja es de un pedido anterior o pide una persona, sí pasa", async () => {
+    const conPedido = await mundo();
+    conPedido.conPedido(50);
+    expect((await invokeAgentTool(conPedido.repo, conPedido.ctx(), "escalar_a_humano", escala("El cliente está molesto: su pedido tarda mucho.", "queja"))).result).toMatchObject({ ok: true });
+    const anterior = await mundo();
+    expect((await invokeAgentTool(anterior.repo, anterior.ctx(), "escalar_a_humano", escala("Molesto porque su pedido de ayer llegó frío.", "queja"))).result).toMatchObject({ ok: true });
+    const persona = await mundo();
+    expect((await invokeAgentTool(persona.repo, persona.ctx(), "escalar_a_humano", escala("Está molesto y pide hablar con el gerente.", "queja"))).result).toMatchObject({ ok: true });
   });
 });
