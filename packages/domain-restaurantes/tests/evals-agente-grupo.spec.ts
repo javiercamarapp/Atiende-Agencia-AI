@@ -103,6 +103,8 @@ describe("arnes del grupo con el handler de produccion (guion fijo, sin LLM real
     expect(gradeUsted(c, t("Elige el término y dos guarniciones.")).ok).toBe(false);
     // «¿elige los de 6 piezas solos?» es presente de usted (R2); el imperativo y el tuteo dentro de la pregunta siguen contando.
     expect(gradeUsted(c, t("Para los tenders, ¿elige los de 6 piezas solos?")).ok).toBe(true);
+    // «si elige transferencia, el sistema le envía los datos» es presente de usted (torneo 20-dic, GA-13).
+    expect(gradeUsted(c, t("Puede pagar en efectivo o por transferencia; si elige transferencia, el sistema le enviará los datos.")).ok).toBe(true);
     expect(gradeUsted(c, t("¿Qué prefieres? Elige una salsa.")).ok).toBe(false);
     // G-DIR-06 (R4): «no van la búfalo ni las papas» dice lo mismo que «no lleva»; ofrecer la búfalo en el Value Lunch sigue sin pasar.
     const dir06 = caso("G-DIR-06");
