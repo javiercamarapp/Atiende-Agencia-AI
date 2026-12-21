@@ -218,97 +218,18 @@ rollback;
 
 grant select on restaurantes.whatsapp_channel_config to authenticated;
 
--- =============================================================================
--- CITAS — defensa en profundidad (mismo `triggerInline` compartido, ver
--- whatsapp-dispatch.ts): citas.providers (grant insert + policy "staff gestiona
--- proveedores de su organización", ver packages/domain-citas/migrations/
--- 011_citas_admin_backoffice_grants_and_policies.sql). Hoy NINGÚN call site de
--- citas invoca triggerCitasWhatsAppDispatchInline en sesión de staff (solo el
--- webhook, sesión de sistema, ver README.md) -- este escenario prueba el mismo
--- mecanismo SQL para que un futuro call site de staff quede cubierto sin tocar
--- este archivo.
--- =============================================================================
 
-\echo '=== citas ANTES (sin SAVEPOINT): fila de negocio + claim_messaging_outbox_batch (42501) + commit -- reproduce el bug ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000010c1', true);
-insert into citas.providers (id, organization_id, display_name)
-values ('00000000-0000-0000-0000-0000000010e1', '00000000-0000-0000-0000-0000000010a2', 'Proveedor ANTES (citas a2b)');
-\set ON_ERROR_STOP off
-select * from citas.claim_messaging_outbox_batch(5);
-\set ON_ERROR_STOP on
-commit;
-rollback;
 
-\echo '=== citas ANTES: la fila de negocio se PERDIÓ (prueba el bug -- deberia_ser_0) ==='
-begin;
-select count(*) as citas_antes_fila_perdida_deberia_ser_0 from citas.providers where id = '00000000-0000-0000-0000-0000000010e1';
-rollback;
 
-\echo '=== citas DESPUES (con SAVEPOINT/ROLLBACK TO SAVEPOINT/RELEASE): fila de negocio persiste tras commit ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000010c1', true);
-insert into citas.providers (id, organization_id, display_name)
-values ('00000000-0000-0000-0000-0000000010e2', '00000000-0000-0000-0000-0000000010a2', 'Proveedor DESPUES (citas a2b)');
-savepoint sp_inline_whatsapp_dispatch;
-\set ON_ERROR_STOP off
-select * from citas.claim_messaging_outbox_batch(5);
-\set ON_ERROR_STOP on
-rollback to savepoint sp_inline_whatsapp_dispatch;
-release savepoint sp_inline_whatsapp_dispatch;
-commit;
-rollback;
 
-\echo '=== citas DESPUES: la fila de negocio PERSISTE (prueba el fix -- deberia_ser_1) ==='
-begin;
-select count(*) as citas_despues_fila_persiste_deberia_ser_1 from citas.providers where id = '00000000-0000-0000-0000-0000000010e2';
-rollback;
 
--- =============================================================================
--- HOTELES — defensa en profundidad (mismo criterio que citas arriba): hoteles.guest
--- (grant insert + policy can_manage_reservations(), ver packages/domain-hoteles/
--- migrations/018_admin_catalogo_alta.sql). Hoy NINGÚN call site de hoteles invoca
--- triggerHotelesWhatsAppDispatchInline en sesión de staff (solo el webhook, ver
--- README.md).
--- =============================================================================
 
-\echo '=== hoteles ANTES (sin SAVEPOINT): fila de negocio + claim_messaging_outbox_batch (42501) + commit -- reproduce el bug ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000010c1', true);
-insert into hoteles.guest (id, organization_id, property_id, full_name, email)
-values ('00000000-0000-0000-0000-0000000010f1', '00000000-0000-0000-0000-0000000010a3', '00000000-0000-0000-0000-0000000010b3', 'Huésped ANTES (hoteles a2b)', 'antes-a2b@example.com');
-\set ON_ERROR_STOP off
-select * from hoteles.claim_messaging_outbox_batch(5);
-\set ON_ERROR_STOP on
-commit;
-rollback;
 
-\echo '=== hoteles ANTES: la fila de negocio se PERDIÓ (prueba el bug -- deberia_ser_0) ==='
-begin;
-select count(*) as hoteles_antes_fila_perdida_deberia_ser_0 from hoteles.guest where id = '00000000-0000-0000-0000-0000000010f1';
-rollback;
 
-\echo '=== hoteles DESPUES (con SAVEPOINT/ROLLBACK TO SAVEPOINT/RELEASE): fila de negocio persiste tras commit ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000010c1', true);
-insert into hoteles.guest (id, organization_id, property_id, full_name, email)
-values ('00000000-0000-0000-0000-0000000010f2', '00000000-0000-0000-0000-0000000010a3', '00000000-0000-0000-0000-0000000010b3', 'Huésped DESPUES (hoteles a2b)', 'despues-a2b@example.com');
-savepoint sp_inline_whatsapp_dispatch;
-\set ON_ERROR_STOP off
-select * from hoteles.claim_messaging_outbox_batch(5);
-\set ON_ERROR_STOP on
-rollback to savepoint sp_inline_whatsapp_dispatch;
-release savepoint sp_inline_whatsapp_dispatch;
-commit;
-rollback;
 
-\echo '=== hoteles DESPUES: la fila de negocio PERSISTE (prueba el fix -- deberia_ser_1) ==='
-begin;
-select count(*) as hoteles_despues_fila_persiste_deberia_ser_1 from hoteles.guest where id = '00000000-0000-0000-0000-0000000010f2';
-rollback;
+
+
+
+
 
 \echo '=== FIN — 16 escenarios: los 4 *_antes_*_deberia_ser_0 y los 4 *_despues_*_deberia_ser_1 son las verificaciones de valor (restaurantes original, restaurantes Blocker A, citas, hoteles); los 8 bloques ANTES/DESPUES de arriba deben completar sin ERROR (la excepción 42501 se absorbe con \set ON_ERROR_STOP off, a propósito). ==='

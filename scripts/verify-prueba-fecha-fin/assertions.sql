@@ -118,13 +118,6 @@ insert into restaurantes.demo_organization (organization_id, seed_version) value
 select (select count(*) from core.trial_notice_claim(now()) where organization_id in ('00000000-0000-0000-0000-0000000f720d', '00000000-0000-0000-0000-0000000f720e'))::int as deberia_ser_0;
 rollback;
 
-\echo '17. una organizacion demo (citas) en prueba vencida no recibe aviso -- OK'
-begin;
-insert into core.organization (id, vertical, name, slug, status, trial_ends_at) values ('00000000-0000-0000-0000-0000000f720f', 'citas', 'Demo 17', 'prueba-fin-17', 'trial', now() - interval '1 day');
-insert into citas.demo_organization (organization_id, seed_version) values ('00000000-0000-0000-0000-0000000f720f', 'v');
-select (select count(*) from core.trial_notice_claim(now()) where organization_id = '00000000-0000-0000-0000-0000000f720f')::int as deberia_ser_0;
-rollback;
-
 \echo '18. el log acepta dias_antes = 0 pero sigue rechazando un umbral desconocido -- RECHAZADO'
 begin;
 insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7210', 'citas', 'Prueba 18', 'prueba-fin-18', 'trial');

@@ -38,11 +38,6 @@ insert into core.cron_heartbeat (cron_name, last_started_at, last_finished_at, l
   ('/internal/resumen-verify/test-cron', now() - interval '5 minutes', now() - interval '4 minutes 59 seconds', 'ok', null, 1200, 0)
 on conflict do nothing;
 
--- Una corrida real de fuente de licitaciones.
-insert into licitaciones.source_run (id, organization_id, source, state, started_at, finished_at, http_status, response_hash, message, coverage_expected, coverage_obtained, correlation_id) values
-  ('00000000-0000-0000-0000-0000000000fa', '00000000-0000-0000-0000-0000000000f9', 'compras_mx_historico', 'ok', now() - interval '2 hours', now() - interval '1 hour 55 minutes', 200, null, 'ok', null, null, null)
-on conflict do nothing;
-
 -- Organización y staff "nuevos hoy" (dentro de la ventana de prueba de abajo)
 -- vs. uno viejo (fuera de la ventana) -- para verificar que
 -- get_organizaciones_staff_nuevos_for_system SÍ filtra por ventana.
@@ -105,11 +100,11 @@ rollback;
 
 -- ═══ core.get_outbox_health_for_system ═══
 
-\echo '=== 4. get_outbox_health_for_system: sesion de sistema ve las 5 colas reales (count = 5; la de rentas se retiro en la 0103) ==='
+\echo '=== 4. get_outbox_health_for_system: sesion de sistema ve la cola real que queda (restaurantes; rentas se retiro en la 0103 y las demas en la 0105) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select count(*) as deberia_ser_5 from core.get_outbox_health_for_system(now() - interval '1 day', now() + interval '1 day');
+select count(*) as deberia_ser_1 from core.get_outbox_health_for_system(now() - interval '1 day', now() + interval '1 day');
 rollback;
 
 \echo '=== 5. get_outbox_health_for_system: una sesion REAL es RECHAZADA -- 42501 ==='
@@ -125,21 +120,6 @@ set local role anon;
 select * from core.get_outbox_health_for_system(now() - interval '1 day', now() + interval '1 day') as should_fail;
 rollback;
 
--- ═══ core.list_licitaciones_source_runs_for_system ═══
-
-\echo '=== 7. list_licitaciones_source_runs_for_system: sesion de sistema ve la corrida real sembrada ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '', true);
-select state as deberia_ser_ok from core.list_licitaciones_source_runs_for_system() where organization_id = '00000000-0000-0000-0000-0000000000f9' and source = 'compras_mx_historico';
-rollback;
-
-\echo '=== 8. list_licitaciones_source_runs_for_system: una sesion REAL es RECHAZADA -- 42501 ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f3', true);
-select * from core.list_licitaciones_source_runs_for_system() as should_fail;
-rollback;
 
 -- ═══ core.get_llm_platform_budget_for_system / uso real del día ═══
 

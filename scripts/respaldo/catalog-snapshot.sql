@@ -7,7 +7,7 @@
 -- (SELECT) y no devuelve datos de negocio: únicamente nombres de objetos, conteos
 -- de filas, banderas de RLS, número de políticas, GRANTs y atributos de funciones.
 --
--- Entrada: variable psql :schemas = 'core,citas,...' (ya validada por lib.mjs::parseSchemas).
+-- Entrada: variable psql :schemas = 'core,restaurantes' (ya validada por lib.mjs::parseSchemas).
 -- Salida: una línea json (usar psql -At o \o con tuples_only/unaligned).
 with s as (select unnest(string_to_array(:'schemas', ',')) as nspname),
 tabs as (

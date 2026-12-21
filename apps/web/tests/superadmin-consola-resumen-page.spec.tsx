@@ -338,7 +338,8 @@ describe("orquestacion y ultima corrida", () => {
     const region = rendered.container.querySelector('[aria-labelledby="resumen-ultima-corrida"]')!;
     expect(region.textContent).toContain("OK");
     expect(region.textContent).toContain("Fallo");
-    expect(region.textContent).toContain("Rentas vacacionales");
+    // Atiende es solo restaurantes: una corrida historica de una vertical retirada se muestra con su clave tal cual.
+    expect(region.textContent).toContain("rentas");
     expect(region.textContent).toContain("tareas: no medido");
     const enlaces = [...region.querySelectorAll("a")];
     expect(enlaces.length).toBe(2); // el cron sin fecha no tiene corrida: sin enlace

@@ -1,7 +1,7 @@
 {
   "name": "Atiende, agencia de AI",
   "short_name": "Atiende",
-  "description": "Panel operativo de Atiende, agencia de AI — hoteles, restaurantes, citas y reservaciones, licitaciones, despachos y rentas.",
+  "description": "Panel operativo de Atiende, agencia de AI — pedidos por WhatsApp y voz para restaurantes.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#ffffff",

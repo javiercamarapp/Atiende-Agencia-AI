@@ -46,11 +46,6 @@ insert into core.supresion_contacto (tipo, valor_hash, motivo, origen) values
   ('telefono', encode(sha256(convert_to('atiende:supresion:v1:telefono:+5219981110003', 'UTF8')), 'hex'), 'queja', 'superadmin')
 on conflict do nothing;
 
--- Una entrada de WhatsApp de A hace 2 h.
-insert into citas.whatsapp_inbound_events (message_id, organization_id, phone_hash, status, claimed_at) values
-  ('wamid.pl31.a1', '00000000-0000-0000-0000-0000000e3101', repeat('a', 64), 'processed', now() - interval '2 hours')
-on conflict do nothing;
-
 -- ============================================================================
 -- (A) core.whatsapp_plantilla
 -- ============================================================================
@@ -305,55 +300,11 @@ exception
 end $$;
 rollback;
 
--- ============================================================================
--- (D) citas.ultimo_mensaje_entrante
--- ============================================================================
 
-\echo '=== D1. (positivo, sistema) devuelve la marca de la ultima entrada de A (hace unas 2 h) (deberia_ser_1) ==='
-begin;
-set local role authenticated;
-select (citas.ultimo_mensaje_entrante('00000000-0000-0000-0000-0000000e3101', array[repeat('b', 64), repeat('a', 64)]) between now() - interval '3 hours' and now() - interval '1 hour')::int as ultima_entrada_de_a_deberia_ser_1;
-rollback;
 
-\echo '=== D2. (cross-tenant, sistema) para B el mismo telefono no tiene entradas: null (deberia_ser_1) ==='
-begin;
-set local role authenticated;
-select (citas.ultimo_mensaje_entrante('00000000-0000-0000-0000-0000000e3102', array[repeat('a', 64)]) is null)::int as sin_entradas_en_b_deberia_ser_1;
-rollback;
 
-\echo '=== D3. (negativo, SQLSTATE exacto) un STAFF no ejecuta ultimo_mensaje_entrante: 42501 ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e3111', true);
-do $$
-begin
-  perform citas.ultimo_mensaje_entrante('00000000-0000-0000-0000-0000000e3101', array[repeat('a', 64)]);
-  raise exception 'BLOQUEANTE: se esperaba 42501 para una sesion de staff pero la llamada tuvo exito';
-exception
-  when sqlstate '42501' then null;
-end $$;
-rollback;
 
-\echo '=== D4. (validacion, SQLSTATE exacto) un hash mal formado se rechaza: 22023 ==='
-begin;
-set local role authenticated;
-do $$
-begin
-  perform citas.ultimo_mensaje_entrante('00000000-0000-0000-0000-0000000e3101', array['no-es-un-hash']);
-  raise exception 'BLOQUEANTE: se esperaba 22023 para un hash invalido pero tuvo exito';
-exception
-  when sqlstate '22023' then null;
-end $$;
-rollback;
 
-\echo '=== D5. (negativo, SQLSTATE exacto) anon no ejecuta ultimo_mensaje_entrante: 42501 ==='
-begin;
-set local role anon;
-do $$
-begin
-  perform citas.ultimo_mensaje_entrante('00000000-0000-0000-0000-0000000e3101', array[repeat('a', 64)]);
-  raise exception 'BLOQUEANTE: se esperaba 42501 para anon pero la llamada tuvo exito';
-exception
-  when sqlstate '42501' then null;
-end $$;
-rollback;
+
+
+

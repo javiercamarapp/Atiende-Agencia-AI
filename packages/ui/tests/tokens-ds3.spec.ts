@@ -370,8 +370,8 @@ describe("datos categoricos: texto sobre relleno solo si pasa 4,5 (excepciones m
     expect(ds3OscuroSolo["--chart-tick"]).toBe(ds3OscuroSolo["--muted-foreground"]);
   });
 
-  it("los 6 --vertical-* del Cerebro de ventas NO cambian bajo ds3", () => {
-    for (const k of ["restaurantes", "hoteles", "rentas", "licitaciones", "despachos", "citas"]) {
+  it("el --vertical-restaurantes NO cambia bajo ds3", () => {
+    for (const k of ["restaurantes"]) {
       expect(ds3Claro[`--vertical-${k}`], k).toBeUndefined();
       expect(ds3OscuroSolo[`--vertical-${k}`], k).toBeUndefined();
     }

@@ -13,8 +13,8 @@
 # razones que ese framework no puede cubrir:
 #   1. Necesita ver el tag de comando de un COMMIT REAL (el framework genérico
 #      siempre envuelve en rollback -- un COMMIT real nunca ocurre ahí).
-#   2. El escenario 3 (23514 de citas) necesita la base SIN la migración 019
-#      aplicada -- el framework genérico aplica SIEMPRE todas las migraciones.
+#   2. (Antes: el escenario 3, 23514 de citas, necesitaba la base SIN la migración 019. Se retiró con la vertical
+#      citas -- la 0107 borra su esquema --; hoy se aplican todas las migraciones.)
 # Por eso este script hace su PROPIO pass/fail (grep sobre la salida real de psql,
 # entre marcadores \echo de pg-scenarios.sql) y se invoca desde un JOB APARTE
 # (fallback-savepoint-gate) del mismo workflow .github/workflows/postgres-real-
@@ -66,26 +66,15 @@ psql -h "$WORKDIR" -p "$PGPORT" -U postgres -d postgres -v ON_ERROR_STOP=1 -c "c
 echo "==> aplicando el mock mínimo de plataforma (auth.uid()/roles/schema usage)"
 "${PSQL_DB[@]}" -v ON_ERROR_STOP=1 -f "$HERE/pg-bootstrap.sql" >/dev/null
 
-echo "==> aplicando supabase/migrations/*.sql EXCEPTO la migración 019 (calendar_sync_error_visibility) -- a propósito: el escenario 3 necesita el CHECK VIEJO, la base ~30 migraciones atrás real que este PR corrige"
-skipped=0
+echo "==> aplicando supabase/migrations/*.sql (todas)"
 applied=0
 for f in "$REPO_ROOT"/supabase/migrations/*.sql; do
-  base="$(basename "$f")"
-  if [[ "$base" == *"_019_calendar_sync_error_visibility.sql" ]]; then
-    echo "    SKIP (a propósito): $base"
-    skipped=$((skipped + 1))
-    continue
-  fi
   "${PSQL_DB[@]}" -v ON_ERROR_STOP=1 -f "$f" >/dev/null
   applied=$((applied + 1))
 done
-if [ "$skipped" -ne 1 ]; then
-  echo "verify-fallback-savepoint: se esperaba saltar EXACTAMENTE 1 migración (019_calendar_sync_error_visibility), se saltaron $skipped -- ¿cambió el nombre del archivo?" >&2
-  exit 1
-fi
-echo "    $applied migraciones aplicadas, $skipped saltada a propósito"
+echo "    $applied migraciones aplicadas"
 
-echo "==> otorgando USAGE de schema citas/core a authenticated/anon"
+echo "==> otorgando USAGE de schema core a authenticated/anon"
 "${PSQL_DB[@]}" -v ON_ERROR_STOP=1 -f "$HERE/pg-post-migrations.sql" >/dev/null
 
 echo "==> corriendo pg-scenarios.sql (una sola sesión -- para que BEGIN/COMMIT reales se vean de verdad)"
@@ -140,14 +129,6 @@ check_between "MARCA-ESCENARIO-2-INICIO" "MARCA-ESCENARIO-2-FIN" "^ROLLBACK$" "R
 check_between "MARCA-ESCENARIO-2-INICIO" "MARCA-ESCENARIO-2-FIN" "^INSERT 0 1$" "el camino de respaldo (segundo INSERT) SÍ corrió -- la sesión quedó recuperada, sin 25P02"
 check_between "MARCA-ESCENARIO-2-INICIO" "MARCA-ESCENARIO-2-FIN" "^COMMIT$" "el COMMIT final es REAL (con SAVEPOINT, no hay nada abortado que ocultar)"
 check_between "MARCA-ESCENARIO-2-VERIFICACION-INICIO" "MARCA-ESCENARIO-2-VERIFICACION-FIN" "^\s*2\s*$" "ambas filas (la de antes del error Y la del camino de respaldo) persistieron -- 2 filas"
-
-echo ""
-echo "=== verificando escenario 3 (citas.appointments -- 23514 contra el CHECK viejo) ==="
-check_between "MARCA-ESCENARIO-3A-INICIO" "MARCA-ESCENARIO-3A-FIN" "ERROR:.*appointments_google_sync_status_check" "SIN SAVEPOINT: el UPDATE directo a 'invalid' falla 23514 contra el CHECK viejo (exactamente el código de ANTES de este PR)"
-check_between "MARCA-ESCENARIO-3B-INICIO" "MARCA-ESCENARIO-3B-FIN" "ERROR:.*appointments_google_sync_status_check" "CON SAVEPOINT: el intento a 'invalid' SIGUE fallando 23514 (mismo CHECK viejo)..."
-check_between "MARCA-ESCENARIO-3B-INICIO" "MARCA-ESCENARIO-3B-FIN" "^UPDATE 1$" "...pero el camino de respaldo (degradar a 'error') SÍ corre y afecta la fila"
-check_between "MARCA-ESCENARIO-3B-INICIO" "MARCA-ESCENARIO-3B-FIN" "^COMMIT$" "...y el COMMIT final es REAL -- exactamente lo que markAppointmentGoogleSyncInvalid hace ahora"
-check_between "MARCA-ESCENARIO-3B-VERIFICACION-INICIO" "MARCA-ESCENARIO-3B-VERIFICACION-FIN" "error.*Cal\.com rechazó" "la fila quedó en google_sync_status='error' con el motivo conservado en google_sync_error -- degradación exitosa, sin perder el intento"
 
 echo ""
 if [ "$fail" -ne 0 ]; then

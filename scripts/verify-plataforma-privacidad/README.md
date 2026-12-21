@@ -1,5 +1,9 @@
 # verify-plataforma-privacidad
 
+> **Actualización 21-dic-2026 (Atiende solo restaurantes):** la migración 0107 borró los esquemas hoteles, despachos, licitaciones
+> y citas. Los escenarios y fixtures que los ejercitaban se quitaron de `assertions.sql`; lo que queda prueba lo mismo sobre
+> `restaurantes` y `core`. Lo que este documento cuenta de esas verticales es historia (ver `scripts/verify-verticales-retiro/`).
+
 Verificación contra Postgres real de `packages/db/migrations/0036_plataforma_arco_retencion_aviso.sql`
 (privacidad de plataforma: ARCO unificado, retención por organización, bloqueo y registro de purgas, aviso versionado).
 Plazos de referencia: `apps/api/src/privacidad/plazos.ts`.

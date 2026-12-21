@@ -79,91 +79,21 @@ insert into core.membership (user_id, organization_id, property_ids, platform_ro
   ('00000000-0000-0000-0000-0000000000f6', '00000000-0000-0000-0000-00000000e002', null, 'member', 'staff')
 on conflict do nothing;
 
--- ---------------------------------------------------------------------------
--- despachos.property_config (migración 012)
--- ---------------------------------------------------------------------------
 
-\echo '=== 1. POSITIVO: admin real de D1 inserta la config de SU property (d0a1) ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', true);
-insert into despachos.property_config (property_id, organization_id, zona_horaria)
-  values ('00000000-0000-0000-0000-00000000d0a1', '00000000-0000-0000-0000-00000000d001', 'America/Cancun')
-  returning property_id, zona_horaria;
-rollback;
 
-\echo '=== 2. POSITIVO: el mismo admin ACTUALIZA la config ya existente ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', true);
-insert into despachos.property_config (property_id, organization_id, zona_horaria)
-  values ('00000000-0000-0000-0000-00000000d0a1', '00000000-0000-0000-0000-00000000d001', 'America/Mexico_City');
-update despachos.property_config set zona_horaria = 'America/Tijuana' where property_id = '00000000-0000-0000-0000-00000000d0a1'
-  returning zona_horaria;
-rollback;
 
-\echo '=== 3. RECHAZADO (debe fallar): contador de la MISMA organización/property -- la policy filtra vertical_role=admin en SQL, no solo la capa TS ==='
-begin;
--- as should_fail (INSERT no admite `as alias` al final de VALUES(...); este
--- comentario es lo que el runner automático detecta -- mismo patrón que
--- scripts/verify-flujos-sistema/assertions.sql escenario 8).
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f2', true);
-insert into despachos.property_config (property_id, organization_id, zona_horaria)
-  values ('00000000-0000-0000-0000-00000000d0a1', '00000000-0000-0000-0000-00000000d001', 'America/Hermosillo');
-rollback;
 
-\echo '=== 4. RECHAZADO (debe fallar): staff real de OTRA organización (cross-tenant) ==='
-begin;
--- as should_fail (INSERT no admite `as alias` al final de VALUES(...)).
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f3', true);
-insert into despachos.property_config (property_id, organization_id, zona_horaria)
-  values ('00000000-0000-0000-0000-00000000d0a1', '00000000-0000-0000-0000-00000000d001', 'America/Mazatlan');
-rollback;
 
-\echo '=== 5. CROSS-TENANT: staff de OTRA organización nunca VE la config de D1 (SELECT, 0 filas -- nunca un error, nunca fuga) ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f1', true);
-insert into despachos.property_config (property_id, organization_id, zona_horaria)
-  values ('00000000-0000-0000-0000-00000000d0a1', '00000000-0000-0000-0000-00000000d001', 'America/Cancun');
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f3', true);
-select count(*) as filas_visibles_deberia_ser_0 from despachos.property_config where property_id = '00000000-0000-0000-0000-00000000d0a1';
-rollback;
 
-\echo '=== 6. RECHAZADO (debe fallar): rol admin CORRECTO, pero membership.property_ids acotado a OTRA property de la MISMA organización -- has_property_access manda, no solo membership+rol ==='
-begin;
--- as should_fail (INSERT no admite `as alias` al final de VALUES(...)).
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f4', true);
-insert into despachos.property_config (property_id, organization_id, zona_horaria)
-  values ('00000000-0000-0000-0000-00000000d0a1', '00000000-0000-0000-0000-00000000d001', 'America/Chihuahua');
-rollback;
 
-\echo '=== 7. POSITIVO (control): el MISMO admin acotado (f4) SÍ puede sobre SU property real asignada (d0a2) ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f4', true);
-insert into despachos.property_config (property_id, organization_id, zona_horaria)
-  values ('00000000-0000-0000-0000-00000000d0a2', '00000000-0000-0000-0000-00000000d001', 'America/Chihuahua')
-  returning property_id, zona_horaria;
-rollback;
 
-\echo '=== 8a. RECHAZADO (debe fallar): anon no tiene NINGÚN acceso de LECTURA ==='
-begin;
-set local role anon;
-select set_config('request.jwt.claim.sub', '', true);
-select * from despachos.property_config as should_fail;
-rollback;
 
-\echo '=== 8b. RECHAZADO (debe fallar): anon no tiene NINGÚN acceso de ESCRITURA ==='
-begin;
--- as should_fail (INSERT no admite `as alias` al final de VALUES(...)).
-set local role anon;
-insert into despachos.property_config (property_id, organization_id, zona_horaria)
-  values ('00000000-0000-0000-0000-00000000d0a1', '00000000-0000-0000-0000-00000000d001', 'America/Cancun');
-rollback;
+
+
+
+
+
+
 
 -- ---------------------------------------------------------------------------
 -- restaurantes.branch_detail.zona_horaria (migración 022)

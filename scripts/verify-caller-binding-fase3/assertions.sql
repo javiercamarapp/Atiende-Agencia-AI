@@ -201,49 +201,15 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e3
 select core.is_staff_org_member_for_org_admin('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-0000000000e2') as should_fail;
 rollback;
 
--- ═══ 008_despachos_audit_log.sql — despachos.record_audit_log (Clase B, solo sistema) ═══
 
-\echo '=== 18. record_audit_log: sesion de SISTEMA (ProductionDespachosAuditSink real) SI inserta la bitacora ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '', true);
-select despachos.record_audit_log('00000000-0000-0000-0000-0000000000eb', '00000000-0000-0000-0000-0000000000e1', 'test.accion', '{}'::jsonb);
-rollback;
 
-\echo '=== 19. record_audit_log: una sesion AUTENTICADA real es RECHAZADA -- el hueco real: antes de esta fase, cualquier authenticated podia insertar una entrada de bitacora FALSA en CUALQUIER organizacion, atribuida a CUALQUIER actor ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e3', true);
-select despachos.record_audit_log('00000000-0000-0000-0000-0000000000eb', '00000000-0000-0000-0000-0000000000e1', 'test.hostil', '{}'::jsonb) as should_fail;
-rollback;
 
-\echo '=== 20. record_audit_log: anon no puede ni ejecutar la funcion ==='
-begin;
-set local role anon;
-select despachos.record_audit_log('00000000-0000-0000-0000-0000000000eb', '00000000-0000-0000-0000-0000000000e1', 'test.anon', '{}'::jsonb) as should_fail;
-rollback;
 
--- ═══ 017_fraude_audit_log.sql — hoteles.record_fraude_audit_log (Clase B, solo sistema) ═══
 
-\echo '=== 21. record_fraude_audit_log: sesion de SISTEMA (ProductionHotelesFraudeAuditSink real) SI inserta la bitacora ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '', true);
-select hoteles.record_fraude_audit_log('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000e1', 'test.accion', '{}'::jsonb);
-rollback;
 
-\echo '=== 22. record_fraude_audit_log: una sesion AUTENTICADA real es RECHAZADA -- el hueco real: antes de esta fase, cualquier authenticated podia insertar una entrada de bitacora de fraude FALSA en CUALQUIER property, atribuida a CUALQUIER actor ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e3', true);
-select hoteles.record_fraude_audit_log('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000e1', 'test.hostil', '{}'::jsonb) as should_fail;
-rollback;
 
-\echo '=== 23. record_fraude_audit_log: anon no puede ni ejecutar la funcion ==='
-begin;
-set local role anon;
-select hoteles.record_fraude_audit_log('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000e1', 'test.anon', '{}'::jsonb) as should_fail;
-rollback;
+
+
 
 -- ═══ 009_order_notifications.sql — restaurantes.enqueue_staff_order_notification (org-scoped: sistema SIN restricción, autenticado atado a su membership) ═══
 

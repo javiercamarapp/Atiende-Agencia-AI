@@ -156,39 +156,23 @@ select (count(*) = 6 and count(*) filter (where estado = 'hecho') = 6) ::int as 
 from core.get_org_onboarding_for_superadmin('00000000-0000-0000-0000-0000000f2100', '00000000-0000-0000-0000-0000000f2000');
 rollback;
 
-\echo 'B2. F2 (citas vacia): whatsapp, catalogo y primera operacion PENDIENTES (se midieron y faltan), staff pendiente (1 membresia) -- OK'
+\echo 'B2. F2 (citas, vertical retirada en la 0105, fila historica): sin pasos de whatsapp ni catalogo; la primera operacion ya no se puede medir (sin fuente) y staff, plan y contrato siguen pendientes -- OK'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f2100', true);
-select (count(*) = 6
-        and count(*) filter (where estado = 'pendiente' and paso in ('whatsapp', 'catalogo', 'primera_operacion', 'staff_invitado', 'plan_asignado', 'contrato_registrado')) = 6
-        and count(*) filter (where estado = 'no_se_pudo_medir') = 0)::int as deberia_ser_1
+select (count(*) = 4
+        and count(*) filter (where estado = 'pendiente' and paso in ('staff_invitado', 'plan_asignado', 'contrato_registrado')) = 3
+        and count(*) filter (where paso = 'primera_operacion' and estado = 'no_se_pudo_medir') = 1)::int as deberia_ser_1
 from core.get_org_onboarding_for_superadmin('00000000-0000-0000-0000-0000000f2100', '00000000-0000-0000-0000-0000000f2001');
 rollback;
 
-\echo 'B3. F3 (despachos, desde 0074): sin whatsapp; catalogo (clientes con ficha) y primeros CFDI se MIDEN y estan pendientes -- OK'
+\echo 'B3. F3 (despachos, vertical retirada en la 0105, fila historica): sin whatsapp ni catalogo; los primeros CFDI ya no se pueden medir (sin fuente) -- OK'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f2100', true);
-select (count(*) = 5
-        and count(*) filter (where paso = 'whatsapp') = 0
-        and count(*) filter (where paso = 'catalogo' and estado = 'pendiente' and titulo = 'Clientes con ficha fiscal') = 1
-        and count(*) filter (where paso = 'primera_operacion' and estado = 'pendiente' and titulo = 'Primeros CFDI importados') = 1
-        and count(*) filter (where estado = 'no_se_pudo_medir') = 0)::int as deberia_ser_1
-from core.get_org_onboarding_for_superadmin('00000000-0000-0000-0000-0000000f2100', '00000000-0000-0000-0000-0000000f2002');
-rollback;
-
-\echo 'B3b. F3 (despachos) con un cliente con ficha y un CFDI: catalogo y primera operacion HECHOS -- OK'
-begin;
-insert into core.property (id, organization_id, vertical, name, status) values
-  ('00000000-0000-0000-0000-0000000f2302', '00000000-0000-0000-0000-0000000f2002', 'despachos', 'Cliente F3', 'active');
-insert into despachos.cliente_ficha (property_id, organization_id, rfc, razon_social, regimenes_fiscales, cp_fiscal) values
-  ('00000000-0000-0000-0000-0000000f2302', '00000000-0000-0000-0000-0000000f2002', 'AAA010101AAA', 'Cliente Prueba SA', array['601'], '97000');
-insert into despachos.invoice (organization_id, property_id, folio_fiscal, tipo, rfc_emisor, rfc_receptor, subtotal, total, valido) values
-  ('00000000-0000-0000-0000-0000000f2002', '00000000-0000-0000-0000-0000000f2302', '00000000-0000-4000-8000-0000000f2f01', 'I', 'AAA010101AAA', 'BBB010101BBB', 100, 116, true);
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f2100', true);
-select (count(*) filter (where paso in ('catalogo', 'primera_operacion') and estado = 'hecho') = 2)::int as deberia_ser_1
+select (count(*) = 4
+        and count(*) filter (where paso in ('whatsapp', 'catalogo')) = 0
+        and count(*) filter (where paso = 'primera_operacion' and estado = 'no_se_pudo_medir') = 1)::int as deberia_ser_1
 from core.get_org_onboarding_for_superadmin('00000000-0000-0000-0000-0000000f2100', '00000000-0000-0000-0000-0000000f2002');
 rollback;
 
@@ -202,13 +186,13 @@ select (count(*) filter (where paso = 'whatsapp' and estado = 'no_se_pudo_medir'
 from core.get_org_onboarding_for_superadmin('00000000-0000-0000-0000-0000000f2100', '00000000-0000-0000-0000-0000000f2004');
 rollback;
 
-\echo 'B5. el resumen x/y de todas las organizaciones: F1 6/6, F2 0/6, F3 (despachos, 0074) 0/5 sin no medibles -- OK'
+\echo 'B5. el resumen x/y de todas las organizaciones: F1 6/6; F2 y F3 (verticales retiradas) 0/4 con 1 no medible -- OK'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f2100', true);
 select ((select hechos = 6 and total = 6 and no_medibles = 0 from core.get_orgs_onboarding_resumen_for_superadmin('00000000-0000-0000-0000-0000000f2100') where organization_id = '00000000-0000-0000-0000-0000000f2000')
-    and (select hechos = 0 and total = 6 from core.get_orgs_onboarding_resumen_for_superadmin('00000000-0000-0000-0000-0000000f2100') where organization_id = '00000000-0000-0000-0000-0000000f2001')
-    and (select hechos = 0 and total = 5 and no_medibles = 0 from core.get_orgs_onboarding_resumen_for_superadmin('00000000-0000-0000-0000-0000000f2100') where organization_id = '00000000-0000-0000-0000-0000000f2002'))::int as deberia_ser_1;
+    and (select hechos = 0 and total = 4 and no_medibles = 1 from core.get_orgs_onboarding_resumen_for_superadmin('00000000-0000-0000-0000-0000000f2100') where organization_id = '00000000-0000-0000-0000-0000000f2001')
+    and (select hechos = 0 and total = 4 and no_medibles = 1 from core.get_orgs_onboarding_resumen_for_superadmin('00000000-0000-0000-0000-0000000f2100') where organization_id = '00000000-0000-0000-0000-0000000f2002'))::int as deberia_ser_1;
 rollback;
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -243,11 +227,11 @@ select (llm_30d_micro_usd = 5000 and eventos_30d_micro_usd = 900 and plan_id = '
 from core.get_orgs_metricas_for_superadmin('00000000-0000-0000-0000-0000000f2100', (now() at time zone 'America/Mexico_City')::date) where organization_id = '00000000-0000-0000-0000-0000000f2000';
 rollback;
 
-\echo 'D2. despachos (0074): operaciones medidas (0 CFDI, sin razon) y sin plan (null sin razon) -- OK'
+\echo 'D2. despachos (vertical retirada en la 0105): operaciones sin fuente (null con razon sin_fuente) y sin plan (null sin razon) -- OK'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f2100', true);
-select (operaciones_30d = 0 and operaciones_razon is null and plan_id is null and plan_razon is null)::int as deberia_ser_1
+select (operaciones_30d is null and operaciones_razon = 'sin_fuente' and plan_id is null and plan_razon is null)::int as deberia_ser_1
 from core.get_orgs_metricas_for_superadmin('00000000-0000-0000-0000-0000000f2100', (now() at time zone 'America/Mexico_City')::date) where organization_id = '00000000-0000-0000-0000-0000000f2002';
 rollback;
 

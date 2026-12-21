@@ -2,12 +2,7 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { superadminComun } from "../../superadmin/comun.ts";
 
 export const superadminComunEn: Traduccion<typeof superadminComun> = {
-  "superadmin.comun.vertical.hoteles": "Hotels",
   "superadmin.comun.vertical.restaurantes": "Restaurants",
-  "superadmin.comun.vertical.citas": "Appointments",
-  "superadmin.comun.vertical.licitaciones": "Tenders",
-  "superadmin.comun.vertical.despachos": "Accounting firms",
-  "superadmin.comun.vertical.rentas": "Vacation rentals",
   "superadmin.comun.vertical.plataforma": "Platform",
   "superadmin.comun.estadoOrg.active": "Active",
   "superadmin.comun.estadoOrg.suspended": "Suspended",

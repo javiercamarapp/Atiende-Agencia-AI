@@ -1,4 +1,4 @@
-// SEO basico de las paginas publicas sin login (demo, reservas de citas, privacidad de hoteles): titulo, descripcion y robots por pagina.
+// SEO basico de las paginas publicas sin login (demo de restaurantes): titulo, descripcion y robots por pagina.
 // `globalThis` y no `document` a proposito (mismo motivo que shell/use-document-title.ts: este .ts tambien lo
 // compila el tsconfig raiz sin DOM). En el entorno "node" de vitest simplemente no hace nada.
 import { useEffect } from "react";

@@ -2,7 +2,8 @@
 -- que el repositorio en memoria de cada domain-* nunca aplica) de
 -- packages/db/migrations/0031_outbox_backoff_y_equidad_por_tenant.sql (PL-07).
 --
--- Qué demuestra (positivo, negativo, cross-tenant, anon), en las 6 verticales:
+-- Qué demuestra (positivo, negativo, cross-tenant, anon), en la cola de restaurantes (la única que queda: las de las verticales retiradas
+-- se borraron con sus esquemas, migraciones 0104 y 0107):
 --   1. core.outbox_backoff_seconds: tabla del backoff exponencial 60 s * 2^(n-1), tope 6 h.
 --   2. correo, equidad por tenant: una organizacion con 12 filas viejas ya NO acapara el lote;
 --      las organizaciones con pocas filas reciben su turno (con el claim anterior la
@@ -13,7 +14,7 @@
 --      y el siguiente fallo duplica la espera; 'sent' y 'dead' no tocan next_attempt_at.
 --   5. correo, compatibilidad: una fila 'failed' previa a la migracion (next_attempt_at ya
 --      vencido) sigue siendo reclamable.
---   6. WhatsApp (citas, hoteles, restaurantes): misma equidad por tenant en el claim.
+--   6. WhatsApp (restaurantes): misma equidad por tenant en el claim.
 --   7. WhatsApp: el lease y el next_attempt_at se siguen respetando (no hay regresion).
 --   8. negativo/anon: una sesion de staff (auth.uid() real) y el rol anon NO pueden reclamar
 --      ni completar nada, en ninguna vertical (42501).
@@ -43,7 +44,7 @@ begin
 end $$;
 rollback;
 
-\echo '=== 2. correo, equidad por tenant en las 6 verticales: A=12 viejas, B=2, C=1; lote de 6 -> A 3, B 2, C 1 ==='
+\echo '=== 2. correo, equidad por tenant en restaurantes: A=12 viejas, B=2, C=1; lote de 6 -> A 3, B 2, C 1 ==='
 begin;
 create function pg_temp.seed(v text, p_channel text, n_a integer, n_b integer, n_c integer) returns void
 language plpgsql as $f$
@@ -78,7 +79,7 @@ begin
     end loop;
   end loop;
 end $f$;
-select pg_temp.seed(v, 'email', 12, 2, 1) from unnest(array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes']) as v;
+select pg_temp.seed(v, 'email', 12, 2, 1) from unnest(array['restaurantes']) as v;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 do $$
@@ -86,7 +87,7 @@ declare
   v text;
   na integer; nb integer; nc integer;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     execute format($q$
       select count(*) filter (where o.slug like 'eq-%%-a-%%'), count(*) filter (where o.slug like 'eq-%%-b-%%'), count(*) filter (where o.slug like 'eq-%%-c-%%')
       from %I.claim_email_outbox_batch(6) r join core.organization o on o.id = r.organization_id
@@ -119,13 +120,13 @@ begin
     end if;
   end loop;
 end $f$;
-select pg_temp.seed_one(v, 10) from unnest(array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes']) as v;
+select pg_temp.seed_one(v, 10) from unnest(array['restaurantes']) as v;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 do $$
 declare v text; n integer;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     execute format('select count(*) from %I.claim_email_outbox_batch(6)', v) into n;
     if n <> 6 then raise exception '% correo: un solo tenant deberia llenar el lote de 6, obtuvo %', v, n; end if;
     execute format('select count(*) from %I.claim_email_outbox_batch(0)', v) into n;
@@ -152,13 +153,13 @@ begin
     end if;
   end loop;
 end $f$;
-select pg_temp.seed_one(v, 1) from unnest(array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes']) as v;
+select pg_temp.seed_one(v, 1) from unnest(array['restaurantes']) as v;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 do $$
 declare v text; n integer; j uuid;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     execute format('select id from %I.claim_email_outbox_batch(5)', v) into j;
     if j is null then raise exception '% correo: el primer claim debio reclamar la fila', v; end if;
     execute format('select %I.complete_email_outbox_job($1, ''failed'', ''boom'')', v) using j;
@@ -170,7 +171,7 @@ reset role;
 do $$
 declare v text; n integer; esperado integer;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     execute format('select count(*) from %I.messaging_outbox where status = ''failed'' and attempts = 1 and next_attempt_at = now() + interval ''60 seconds''', v) into n;
     if n <> 1 then raise exception '% correo: next_attempt_at no quedo en now()+60 s tras el primer fallo', v; end if;
     -- simula que ya paso la espera
@@ -181,7 +182,7 @@ set local role authenticated;
 do $$
 declare v text; n integer; j uuid;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     execute format('select id from %I.claim_email_outbox_batch(5)', v) into j;
     if j is null then raise exception '% correo: vencida la espera la fila debio ser reclamable', v; end if;
     execute format('select %I.complete_email_outbox_job($1, ''failed'', ''boom'')', v) using j;
@@ -191,7 +192,7 @@ reset role;
 do $$
 declare v text; n integer; j uuid;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     execute format('select count(*) from %I.messaging_outbox where attempts = 2 and next_attempt_at = now() + interval ''120 seconds''', v) into n;
     if n <> 1 then raise exception '% correo: el segundo fallo debio duplicar la espera a 120 s', v; end if;
     -- 'sent' y 'dead' no mueven next_attempt_at
@@ -204,7 +205,7 @@ set local role authenticated;
 do $$
 declare v text; n integer; j uuid;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     j := current_setting('app.job_' || v)::uuid;
     execute format('select %I.complete_email_outbox_job($1, ''sent'', null)', v) using j;
   end loop;
@@ -213,7 +214,7 @@ reset role;
 do $$
 declare v text; n integer;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     execute format('select count(*) from %I.messaging_outbox where status = ''sent'' and next_attempt_at < now()', v) into n;
     if n <> 1 then raise exception '% correo: completar como sent no debe mover next_attempt_at', v; end if;
   end loop;
@@ -238,20 +239,20 @@ begin
     end if;
   end loop;
 end $f$;
-select pg_temp.seed_one(v, 2) from unnest(array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes']) as v;
+select pg_temp.seed_one(v, 2) from unnest(array['restaurantes']) as v;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 do $$
 declare v text; n integer;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     execute format('select count(*) from %I.claim_email_outbox_batch(10)', v) into n;
     if n <> 1 then raise exception '% correo: debio reclamar solo la fila failed con attempts 3 (obtuvo %)', v, n; end if;
   end loop;
 end $$;
 rollback;
 
-\echo '=== 6. WhatsApp (citas, hoteles, restaurantes): equidad por tenant, A=12 viejas, B=2, C=1; lote de 6 -> 3/2/1 ==='
+\echo '=== 6. WhatsApp (restaurantes): equidad por tenant, A=12 viejas, B=2, C=1; lote de 6 -> 3/2/1 ==='
 begin;
 create function pg_temp.seed(v text, p_channel text, n_a integer, n_b integer, n_c integer) returns void
 language plpgsql as $f$
@@ -286,13 +287,13 @@ begin
     end loop;
   end loop;
 end $f$;
-select pg_temp.seed(v, 'whatsapp', 12, 2, 1) from unnest(array['citas', 'hoteles', 'restaurantes']) as v;
+select pg_temp.seed(v, 'whatsapp', 12, 2, 1) from unnest(array['restaurantes']) as v;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 do $$
 declare v text; na integer; nb integer; nc integer;
 begin
-  foreach v in array array['citas', 'hoteles', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     execute format($q$
       select count(*) filter (where o.slug like 'eq-%%-a-%%'), count(*) filter (where o.slug like 'eq-%%-b-%%'), count(*) filter (where o.slug like 'eq-%%-c-%%')
       from %I.claim_messaging_outbox_batch(6, 120) r join core.organization o on o.id = r.organization_id
@@ -328,13 +329,13 @@ begin
     end if;
   end loop;
 end $f$;
-select pg_temp.seed_ws(v) from unnest(array['citas', 'hoteles', 'restaurantes']) as v;
+select pg_temp.seed_ws(v) from unnest(array['restaurantes']) as v;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 do $$
 declare v text; keys text[];
 begin
-  foreach v in array array['citas', 'hoteles', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     -- k2 (pending vencido) y k4 (processing con lease vencido) si; k1 (futuro) y k3 (lease vigente) no.
     execute format('select array_agg(dedupe_key order by dedupe_key) from %I.claim_messaging_outbox_batch(10, 120)', v) into keys;
     if keys is distinct from array['k2', 'k4'] then raise exception '% whatsapp: lease/next_attempt_at regresionaron, reclamo %', v, keys; end if;
@@ -349,7 +350,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1
 do $$
 declare v text;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     begin
       execute format('select count(*) from %I.claim_email_outbox_batch(5)', v);
       raise exception '% staff pudo reclamar correo', v;
@@ -361,7 +362,7 @@ begin
     exception when insufficient_privilege then null;
     end;
   end loop;
-  foreach v in array array['citas', 'hoteles', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     begin
       execute format('select count(*) from %I.claim_messaging_outbox_batch(5, 120)', v);
       raise exception '% staff pudo reclamar whatsapp', v;
@@ -376,7 +377,7 @@ set local role anon;
 do $$
 declare v text;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     begin
       execute format('select count(*) from %I.claim_email_outbox_batch(5)', v);
       raise exception '% anon pudo reclamar correo', v;
@@ -388,7 +389,7 @@ begin
     exception when insufficient_privilege then null;
     end;
   end loop;
-  foreach v in array array['citas', 'hoteles', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     begin
       execute format('select count(*) from %I.claim_messaging_outbox_batch(5, 120)', v);
       raise exception '% anon pudo reclamar whatsapp', v;
@@ -405,7 +406,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a1
 do $$
 declare v text;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     begin
       execute format('select count(*) from %I.messaging_outbox', v);
       raise exception '% staff pudo leer el outbox directamente', v;
@@ -420,7 +421,7 @@ set local role anon;
 do $$
 declare v text;
 begin
-  foreach v in array array['citas', 'despachos', 'hoteles', 'licitaciones', 'restaurantes'] loop
+  foreach v in array array['restaurantes'] loop
     begin
       execute format('select count(*) from %I.messaging_outbox', v);
       raise exception '% anon pudo leer el outbox directamente', v;

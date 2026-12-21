@@ -125,7 +125,8 @@ describe("ficha del agente de WhatsApp y voz", () => {
     expect(texto()).toContain("13.3 %");
     expect(texto()).toContain("20 de 150 llamadas");
     expect(texto()).toContain("Restaurantes");
-    expect(texto()).toContain("Hoteles");
+    // Una vertical retirada con historico (hoteles) se muestra con su clave tal cual: ya no tiene etiqueta.
+    expect(texto()).toContain("hoteles");
   });
 
   it("vertical sin fuente de conversaciones: '—' con su razon en la celda (title), nunca 0", async () => {

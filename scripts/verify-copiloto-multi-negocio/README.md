@@ -1,5 +1,9 @@
 # verify-copiloto-multi-negocio
 
+> **Actualización 21-dic-2026 (Atiende solo restaurantes):** la migración 0107 borró los esquemas hoteles, despachos, licitaciones
+> y citas. Los escenarios y fixtures que los ejercitaban se quitaron de `assertions.sql`; lo que queda prueba lo mismo sobre
+> `restaurantes` y `core`. Lo que este documento cuenta de esas verticales es historia (ver `scripts/verify-verticales-retiro/`).
+
 Postgres **real** (el gate de CI `scripts/verify-real-postgres-ci/run-gate.mjs` lo descubre solo): migración
 `packages/db/migrations/0056_copiloto_superadmin_multi_negocio.sql` (espejo en `supabase/migrations/`).
 

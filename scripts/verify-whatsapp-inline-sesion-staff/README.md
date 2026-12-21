@@ -1,5 +1,9 @@
 # verify-whatsapp-inline-sesion-staff
 
+> **Actualización 21-dic-2026 (Atiende solo restaurantes):** la migración 0107 borró los esquemas hoteles, despachos, licitaciones
+> y citas. Los escenarios y fixtures que los ejercitaban se quitaron de `assertions.sql`; lo que queda prueba lo mismo sobre
+> `restaurantes` y `core`. Lo que este documento cuenta de esas verticales es historia (ver `scripts/verify-verticales-retiro/`).
+
 Verificación ANTES/DESPUÉS contra Postgres **real** del hallazgo de la auditoría
 a2b (severidad CRÍTICA) — primo directo del hallazgo ya cerrado en PR #166
 (`fix(email-inline): el drenado inline aborta la transacción de negocio en sesión

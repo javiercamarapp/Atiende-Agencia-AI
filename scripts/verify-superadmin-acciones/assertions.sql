@@ -26,8 +26,7 @@ insert into core.platform_superadmin (staff_user_id) values
 on conflict do nothing;
 
 insert into core.organization (id, vertical, name, slug, created_at) values
-  ('00000000-0000-0000-0000-000000000204', 'hoteles', 'Org Acciones', 'org-acciones', now() - interval '90 days'),
-  ('00000000-0000-0000-0000-000000000205', 'citas', 'Org Acciones Citas', 'org-acciones-citas', now() - interval '90 days')
+  ('00000000-0000-0000-0000-000000000204', 'restaurantes', 'Org Acciones', 'org-acciones', now() - interval '90 days')
 on conflict do nothing;
 
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
@@ -41,55 +40,49 @@ insert into core.prospecto (id, empresa, vertical, estado, created_at, updated_a
   ('00000000-0000-0000-0000-000000000210', 'Prospecto Acciones Abandonado', 'hoteles', 'contactado', '2020-01-01T10:00:00Z', '2020-01-01T10:00:00Z')
 on conflict do nothing;
 
--- ── Fixtures de messaging_outbox reales, cada uno probando un caso REAL del
---    criterio documentado en `core._desatascar_outbox_colgados` ──────────────
-
--- citas: 'processing' reclamada por WhatsApp (claimed_at viejo, attempts < 5)
--- -- SÍ debe desatascarse.
-insert into citas.messaging_outbox (id, organization_id, channel, event_type, dedupe_key, payload, status, attempts, claimed_at, next_attempt_at) values
-  ('00000000-0000-0000-0000-000000000220', '00000000-0000-0000-0000-000000000205', 'whatsapp', 'reminder', 'dedupe-220', '{"to":"+525599990000"}'::jsonb, 'processing', 1, now() - interval '2 hours', now() - interval '1 hour')
-on conflict do nothing;
-
--- citas: 'processing' reclamada por email (claimed_at NULL) -- NUNCA se
--- toca, aunque lleve mucho tiempo así (created_at viejo), porque no hay
--- forma de saber desde cuándo con certeza.
-insert into citas.messaging_outbox (id, organization_id, channel, event_type, dedupe_key, payload, status, attempts, claimed_at, created_at) values
-  ('00000000-0000-0000-0000-000000000221', '00000000-0000-0000-0000-000000000205', 'email', 'reminder', 'dedupe-221', '{"to":"a@example.com"}'::jsonb, 'processing', 1, null, now() - interval '2 hours')
-on conflict do nothing;
-
--- citas: 'processing' reclamada por WhatsApp pero YA agotó el tope de
--- intentos (attempts = 5) -- NUNCA se resucita.
-insert into citas.messaging_outbox (id, organization_id, channel, event_type, dedupe_key, payload, status, attempts, claimed_at) values
-  ('00000000-0000-0000-0000-000000000222', '00000000-0000-0000-0000-000000000205', 'whatsapp', 'reminder', 'dedupe-222', '{"to":"+525599990001"}'::jsonb, 'processing', 5, now() - interval '2 hours')
-on conflict do nothing;
-
--- despachos: 'processing' reclamada hace mucho (created_at viejo) -- esta
--- vertical NO tiene `claimed_at`, así que NUNCA se toca pase lo que pase.
-insert into despachos.messaging_outbox (id, organization_id, channel, event_type, dedupe_key, payload, status, attempts, created_at) values
-  ('00000000-0000-0000-0000-000000000223', '00000000-0000-0000-0000-000000000204', 'email', 'reminder', 'dedupe-223', '{"to":"b@example.com"}'::jsonb, 'processing', 1, now() - interval '2 hours')
-on conflict do nothing;
-
--- Property real de la organización de hoteles (requerida por
--- `hoteles.messaging_outbox.property_id`, `not null`).
 insert into core.property (id, organization_id, name) values
   ('00000000-0000-0000-0000-000000000225', '00000000-0000-0000-0000-000000000204', 'Property Acciones')
 on conflict do nothing;
 
--- hoteles: un mensaje 'dead' real, con un destinatario en el payload -- para
--- `reencolar_mensaje_muerto`.
-insert into hoteles.messaging_outbox (id, property_id, organization_id, channel, event_type, dedupe_key, payload, status, attempts, last_error_class) values
-  ('00000000-0000-0000-0000-000000000224', '00000000-0000-0000-0000-000000000225', '00000000-0000-0000-0000-000000000204', 'email', 'confirmacion', 'dedupe-224', '{"to":"huesped@example.com"}'::jsonb, 'dead', 5, 'permanent_failure')
+-- ── Fixtures de messaging_outbox reales (restaurantes: la única cola desde la 0105), cada uno probando un caso REAL del
+--    criterio documentado en `core._desatascar_outbox_colgados` ──────────────
+
+-- 'processing' reclamada por WhatsApp (claimed_at viejo, attempts < 5) -- SÍ debe desatascarse.
+insert into restaurantes.messaging_outbox (id, organization_id, channel, event_type, dedupe_key, payload, status, attempts, claimed_at, next_attempt_at) values
+  ('00000000-0000-0000-0000-000000000220', '00000000-0000-0000-0000-000000000204', 'whatsapp', 'aviso', 'dedupe-220', '{"to":"+525599990000"}'::jsonb, 'processing', 1, now() - interval '2 hours', now() - interval '1 hour')
+on conflict do nothing;
+
+-- 'processing' reclamada por email (claimed_at NULL) -- NUNCA se toca, aunque lleve mucho tiempo así (created_at viejo), porque no
+-- hay forma de saber desde cuándo con certeza.
+insert into restaurantes.messaging_outbox (id, organization_id, channel, event_type, dedupe_key, payload, status, attempts, claimed_at, created_at) values
+  ('00000000-0000-0000-0000-000000000221', '00000000-0000-0000-0000-000000000204', 'email', 'aviso', 'dedupe-221', '{"to":"a@example.com"}'::jsonb, 'processing', 1, null, now() - interval '2 hours')
+on conflict do nothing;
+
+-- 'processing' reclamada por WhatsApp pero YA agotó el tope de intentos (attempts = 5) -- NUNCA se resucita.
+insert into restaurantes.messaging_outbox (id, organization_id, channel, event_type, dedupe_key, payload, status, attempts, claimed_at) values
+  ('00000000-0000-0000-0000-000000000222', '00000000-0000-0000-0000-000000000204', 'whatsapp', 'aviso', 'dedupe-222', '{"to":"+525599990001"}'::jsonb, 'processing', 5, now() - interval '2 hours')
+on conflict do nothing;
+
+-- un mensaje 'dead' real, con un destinatario en el payload -- para `reencolar_mensaje_muerto`.
+insert into restaurantes.messaging_outbox (id, organization_id, channel, event_type, dedupe_key, payload, status, attempts, last_error_class) values
+  ('00000000-0000-0000-0000-000000000224', '00000000-0000-0000-0000-000000000204', 'email', 'confirmacion', 'dedupe-224', '{"to":"cliente@example.com"}'::jsonb, 'dead', 5, 'permanent_failure')
 on conflict do nothing;
 
 -- ═══ core._desatascar_outbox_colgados / desatascar_outbox_colgados_for_system ═══
-
-\echo '=== 1. desatascar_outbox_colgados_for_system: sesion de SISTEMA SI puede correr, mueve la fila reclamada por WhatsApp de citas (id 220) ==='
+\echo '=== 1. desatascar_outbox_colgados_for_system: sesion de SISTEMA SI puede correr, mueve la fila reclamada por WhatsApp (id 220) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select filas_movidas as deberia_ser_1 from core.desatascar_outbox_colgados_for_system(30) where queue_name = 'citas';
+select filas_movidas as deberia_ser_1 from core.desatascar_outbox_colgados_for_system(30) where queue_name = 'restaurantes';
+rollback;
+
+\echo '=== 1b. desatascar_outbox_colgados_for_system: la fila 220 queda pending ==='
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '', true);
+select core.desatascar_outbox_colgados_for_system(30);
 reset role;
-select status as deberia_ser_pending from citas.messaging_outbox where id = '00000000-0000-0000-0000-000000000220';
+select (status = 'pending')::int as deberia_ser_1 from restaurantes.messaging_outbox where id = '00000000-0000-0000-0000-000000000220';
 rollback;
 
 \echo '=== 2. desatascar_outbox_colgados_for_system: NUNCA mueve la fila reclamada por email (claimed_at null, id 221) ==='
@@ -98,7 +91,7 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 select core.desatascar_outbox_colgados_for_system(30);
 reset role;
-select status as deberia_ser_processing from citas.messaging_outbox where id = '00000000-0000-0000-0000-000000000221';
+select (status = 'processing')::int as deberia_ser_1 from restaurantes.messaging_outbox where id = '00000000-0000-0000-0000-000000000221';
 rollback;
 
 \echo '=== 3. desatascar_outbox_colgados_for_system: NUNCA resucita una fila que ya agotó attempts (id 222, attempts=5) ==='
@@ -107,24 +100,28 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 select core.desatascar_outbox_colgados_for_system(30);
 reset role;
-select status as deberia_ser_processing from citas.messaging_outbox where id = '00000000-0000-0000-0000-000000000222';
+select (status = 'processing')::int as deberia_ser_1 from restaurantes.messaging_outbox where id = '00000000-0000-0000-0000-000000000222';
 rollback;
 
-\echo '=== 4. desatascar_outbox_colgados_for_system: despachos/licitaciones reportan aplica=false, NUNCA tocan la fila vieja de despachos (id 223) ==='
+\echo '=== 4. desatascar_outbox_colgados_for_system: solo reporta la cola restaurantes (las de las verticales retiradas ya no existen, 0105) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select aplica as deberia_ser_f from core.desatascar_outbox_colgados_for_system(30) where queue_name = 'despachos';
-reset role;
-select status as deberia_ser_processing from despachos.messaging_outbox where id = '00000000-0000-0000-0000-000000000223';
+select count(*) as colas_deberia_ser_1 from core.desatascar_outbox_colgados_for_system(30);
 rollback;
 
-\echo '=== 5. desatascar_outbox_colgados_for_system: es idempotente -- una segunda corrida inmediata ya no mueve nada de citas (0 filas) ==='
+
+
+
+
+
+
+\echo '=== 5. desatascar_outbox_colgados_for_system: es idempotente -- una segunda corrida inmediata ya no mueve nada (0 filas) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 select core.desatascar_outbox_colgados_for_system(30);
-select filas_movidas as deberia_ser_0 from core.desatascar_outbox_colgados_for_system(30) where queue_name = 'citas';
+select filas_movidas as deberia_ser_0 from core.desatascar_outbox_colgados_for_system(30) where queue_name = 'restaurantes';
 rollback;
 
 \echo '=== 6. desatascar_outbox_colgados_for_system: una sesion REAL es RECHAZADA -- 42501, es funcion de solo-sistema ==='
@@ -271,36 +268,47 @@ reset role;
 select estado as deberia_ser_contactado from core.prospecto where id = '00000000-0000-0000-0000-000000000210';
 rollback;
 
--- ═══ Flujo real: reencolar_mensaje_muerto ═══
 
+
+-- ═══ Flujo real: reencolar_mensaje_muerto ═══
 \echo '=== 22. reencolar_mensaje_muerto: crear + confirmar de punta a punta -- el mensaje muerto SI vuelve a pending ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000202', true);
-select id as intent_id into temp t22 from core.crear_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', 'reencolar_mensaje_muerto', jsonb_build_object('queue', 'hoteles', 'mensajeId', '00000000-0000-0000-0000-000000000224'), 'Reencolar mensaje muerto de hoteles', 5);
-select estado as deberia_ser_executed from core.confirmar_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', (select intent_id from t22));
+select id as intent_id into temp t22 from core.crear_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', 'reencolar_mensaje_muerto', jsonb_build_object('queue', 'restaurantes', 'mensajeId', '00000000-0000-0000-0000-000000000224'), 'Reencolar mensaje muerto de restaurantes', 5);
+select core.confirmar_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', (select intent_id from t22));
 reset role;
-select status as deberia_ser_pending from hoteles.messaging_outbox where id = '00000000-0000-0000-0000-000000000224';
+select (status = 'pending')::int as deberia_ser_1 from restaurantes.messaging_outbox where id = '00000000-0000-0000-0000-000000000224';
 rollback;
 
 \echo '=== 23. reencolar_mensaje_muerto: re-valida el estado actual -- si YA no esta dead al confirmar, ejecuta CERO (estado queda failed, con motivo) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000202', true);
-select id as intent_id into temp t23 from core.crear_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', 'reencolar_mensaje_muerto', jsonb_build_object('queue', 'hoteles', 'mensajeId', '00000000-0000-0000-0000-000000000224'), 'x', 5);
+select id as intent_id into temp t23 from core.crear_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', 'reencolar_mensaje_muerto', jsonb_build_object('queue', 'restaurantes', 'mensajeId', '00000000-0000-0000-0000-000000000224'), 'x', 5);
 reset role;
-update hoteles.messaging_outbox set status = 'sent' where id = '00000000-0000-0000-0000-000000000224';
+update restaurantes.messaging_outbox set status = 'sent' where id = '00000000-0000-0000-0000-000000000224';
 set local role authenticated;
-select estado as deberia_ser_failed from core.confirmar_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', (select intent_id from t23));
+select core.confirmar_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', (select intent_id from t23));
 reset role;
-select (error is not null) as deberia_ser_t from core.superadmin_action_intent where id = (select intent_id from t23);
+select (estado = 'failed' and error is not null)::int as deberia_ser_1 from core.superadmin_action_intent where id = (select intent_id from t23);
+rollback;
+
+\echo '=== 23b. reencolar_mensaje_muerto con una cola retirada (hoteles, 0105): la confirmacion no ejecuta nada (cola desconocida) ==='
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000202', true);
+select id as intent_id into temp t23b from core.crear_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', 'reencolar_mensaje_muerto', jsonb_build_object('queue', 'hoteles', 'mensajeId', '00000000-0000-0000-0000-000000000224'), 'Cola retirada', 5);
+select core.confirmar_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', (select intent_id from t23b));
+reset role;
+select (estado <> 'executed')::int as deberia_ser_1 from core.superadmin_action_intent where id = (select intent_id from t23b);
 rollback;
 
 \echo '=== 24. get_outbox_dead_message_for_superadmin: SI ve el mensaje muerto real (incluido el payload) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000202', true);
-select organization_name as deberia_ser_org_acciones from core.get_outbox_dead_message_for_superadmin('00000000-0000-0000-0000-000000000202', 'hoteles', '00000000-0000-0000-0000-000000000224');
+select organization_name as deberia_ser_org_acciones from core.get_outbox_dead_message_for_superadmin('00000000-0000-0000-0000-000000000202', 'restaurantes', '00000000-0000-0000-0000-000000000224');
 rollback;
 
 \echo '=== 25. list_outbox_mensajes_muertos_for_superadmin: staff (no superadmin) obtiene CERO filas ==='
@@ -317,10 +325,10 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000202', true);
 select id as intent_id into temp t26 from core.crear_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', 'ejecutar_mantenimiento_ahora', '{}'::jsonb, 'Ejecutar mantenimiento ahora', 5);
-select estado as deberia_ser_executed from core.confirmar_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', (select intent_id from t26));
+select core.confirmar_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', (select intent_id from t26));
 reset role;
-select status as deberia_ser_pending from citas.messaging_outbox where id = '00000000-0000-0000-0000-000000000220';
-select (necesita_seguimiento_desde is not null) as deberia_ser_t from core.prospecto where id = '00000000-0000-0000-0000-000000000210';
+select ((select status from restaurantes.messaging_outbox where id = '00000000-0000-0000-0000-000000000220') = 'pending'
+    and (select necesita_seguimiento_desde is not null from core.prospecto where id = '00000000-0000-0000-0000-000000000210'))::int as deberia_ser_1;
 rollback;
 
 -- ═══ Bitácora del intent visible a CUALQUIER superadmin (equipo, no buzón privado) ═══

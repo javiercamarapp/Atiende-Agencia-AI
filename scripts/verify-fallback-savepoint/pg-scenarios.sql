@@ -56,52 +56,5 @@ commit; -- tag real COMMIT
 select count(*) as filas from t_con_savepoint; -- debe ser 2 -- la fila de ANTES del error Y la del camino de respaldo, ambas persistieron
 \echo 'MARCA-ESCENARIO-2-VERIFICACION-FIN'
 
--- =============================================================================
--- ESCENARIO 3 — citas.appointments contra el CHECK viejo (23514), SIN la
--- migración 019 aplicada (run.sh la excluye a propósito -- ver su comentario).
--- Reproduce EXACTAMENTE el hallazgo CRÍTICO: markAppointmentGoogleSyncInvalid
--- degradando a google_sync_status='error' vía SAVEPOINT.
--- =============================================================================
-insert into core.organization (id, vertical, name, slug, status) values
-  ('90000000-0000-0000-0000-000000000001', 'citas', 'Verify Fallback Savepoint', 'verify-fallback-savepoint', 'active')
-on conflict do nothing;
-insert into core.property (id, organization_id, vertical, name, status) values
-  ('90000000-0000-0000-0000-0000000000a1', '90000000-0000-0000-0000-000000000001', 'citas', 'Sucursal', 'active')
-on conflict do nothing;
-insert into citas.services (id, organization_id, name, duration_minutes, price_cents, is_active) values
-  ('90000000-0000-0000-0000-0000000d0a01', '90000000-0000-0000-0000-000000000001', 'Consulta', 30, 10000, true)
-on conflict do nothing;
-insert into citas.providers (id, organization_id, property_id, display_name, role_label, is_active) values
-  ('90000000-0000-0000-0000-0000000c0a01', '90000000-0000-0000-0000-000000000001', '90000000-0000-0000-0000-0000000000a1', 'Proveedor', 'Proveedor', true)
-on conflict do nothing;
-insert into citas.customers (id, organization_id, full_name, phone, email) values
-  ('90000000-0000-0000-0000-0000000e0a01', '90000000-0000-0000-0000-000000000001', 'Cliente sin correo', '9990000000', null)
-on conflict do nothing;
-insert into citas.appointments (id, organization_id, property_id, provider_id, service_id, customer_id, starts_at, ends_at, status, source) values
-  ('90000000-0000-0000-0000-0000000f0a01', '90000000-0000-0000-0000-000000000001', '90000000-0000-0000-0000-0000000000a1',
-   '90000000-0000-0000-0000-0000000c0a01', '90000000-0000-0000-0000-0000000d0a01', '90000000-0000-0000-0000-0000000e0a01',
-   '2026-12-01 09:00:00-06', '2026-12-01 09:30:00-06', 'pending', 'web')
-on conflict do nothing;
-
--- 3a. SIN SAVEPOINT: exactamente el UPDATE directo que tenía el código ANTES de
--- este PR -- debe fallar 23514 (CHECK viejo, sin 'invalid').
-\echo 'MARCA-ESCENARIO-3A-INICIO'
-begin;
-update citas.appointments set google_sync_status = 'invalid' where id = '90000000-0000-0000-0000-0000000f0a01'; -- SQLSTATE 23514 -- 'invalid' no está en el CHECK viejo
-rollback;
-\echo 'MARCA-ESCENARIO-3A-FIN'
-
--- 3b. CON SAVEPOINT (el fix real): degrada a 'error', COMMIT real, motivo
--- conservado en google_sync_error.
-\echo 'MARCA-ESCENARIO-3B-INICIO'
-begin;
-savepoint sp_google_sync_invalid;
-update citas.appointments set google_sync_status = 'invalid', google_sync_error = 'Cal.com rechazó: falta attendeeEmail' where id = '90000000-0000-0000-0000-0000000f0a01'; -- falla 23514 otra vez
-rollback to savepoint sp_google_sync_invalid;
-release savepoint sp_google_sync_invalid;
-update citas.appointments set google_sync_status = 'error', google_sync_error = 'Cal.com rechazó: falta attendeeEmail' where id = '90000000-0000-0000-0000-0000000f0a01'; -- camino de respaldo -- mismo SQL que markAppointmentGoogleSyncExhausted
-commit; -- tag real COMMIT -- sin el SAVEPOINT de arriba, este commit habría impreso ROLLBACK
-\echo 'MARCA-ESCENARIO-3B-FIN'
-\echo 'MARCA-ESCENARIO-3B-VERIFICACION-INICIO'
-select google_sync_status, google_sync_error from citas.appointments where id = '90000000-0000-0000-0000-0000000f0a01';
-\echo 'MARCA-ESCENARIO-3B-VERIFICACION-FIN'
+-- (El ESCENARIO 3 -- citas.appointments contra el CHECK viejo -- se retiró con la vertical citas: la migración 0107 borra
+-- el esquema. Los escenarios 1 y 2 demuestran el mecanismo completo con SQL puro.)

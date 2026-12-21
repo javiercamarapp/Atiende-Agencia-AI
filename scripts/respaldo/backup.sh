@@ -17,7 +17,7 @@
 #                         Alternativa: PGHOST/PGUSER/PGDATABASE/PGPASSWORD estándar.
 #   BACKUP_DEST           carpeta destino (default ./respaldos). Configurable: disco externo,
 #                         carpeta sincronizada, punto de montaje de un bucket, etc.
-#   BACKUP_SCHEMAS        default: core,citas,hoteles,rentas,licitaciones,despachos,restaurantes
+#   BACKUP_SCHEMAS        default: core,restaurantes
 #   BACKUP_EXTRA_SCHEMAS  se agregan a la lista (p. ej. supabase_migrations)
 #   BACKUP_ENCRYPT        none (default) | age | gpg
 #   BACKUP_AGE_RECIPIENT  llave PÚBLICA age (age1...) si BACKUP_ENCRYPT=age
@@ -36,7 +36,7 @@ need_bins psql pg_dump pg_restore node
 use_conn BACKUP_DATABASE_URL
 
 DEST="${BACKUP_DEST:-./respaldos}"
-SCHEMAS="$(cli schemas "${BACKUP_SCHEMAS:-core,citas,hoteles,rentas,licitaciones,despachos,restaurantes}${BACKUP_EXTRA_SCHEMAS:+,$BACKUP_EXTRA_SCHEMAS}")" || exit 1
+SCHEMAS="$(cli schemas "${BACKUP_SCHEMAS:-core,restaurantes}${BACKUP_EXTRA_SCHEMAS:+,$BACKUP_EXTRA_SCHEMAS}")" || exit 1
 ENCRYPT="${BACKUP_ENCRYPT:-none}"
 
 # --- cifrado: validar ANTES de tocar la base
