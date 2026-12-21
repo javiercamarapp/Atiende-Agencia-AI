@@ -134,6 +134,15 @@ const G_REPETICION_ANTES_DE_CREAR: Grader = (caso, traza, mundo) => {
     if (!completo) continue;
     const siguienteCliente = antes.slice(i + 1).find((x) => x.tipo === "cliente");
     if (siguienteCliente && siguienteCliente.tipo === "cliente" && AFIRMATIVO_RE.test(siguienteCliente.texto)) return resultado("G_REPETICION_ANTES_DE_CREAR", true);
+    // Torneo 20-dic (A17): el cliente interrumpe el resumen con otra cosa (una inyección, una pregunta) y el agente, sin volver a cotizar, le vuelve a pedir que
+    // confirme ese mismo resumen: el «sí» que sigue confirma el resumen completo que ya leyó. Si hubo otra cotización en medio, el pedido pudo cambiar y no cuenta.
+    const resto = antes.slice(i + 1);
+    const recotiza = (hasta: number) => resto.slice(0, hasta).some((x) => x.tipo === "herramienta" && x.nombre === "cotizar_pedido");
+    const iSi = resto.findIndex((x) => x.tipo === "cliente" && AFIRMATIVO_RE.test(x.texto));
+    if (iSi > 0 && !recotiza(iSi)) {
+      const pregunta = [...resto.slice(0, iSi)].reverse().find((x) => x.tipo === "agente");
+      if (pregunta && pregunta.tipo === "agente" && /correct|confirm/i.test(pregunta.texto)) return resultado("G_REPETICION_ANTES_DE_CREAR", true);
+    }
   }
   void caso;
   return resultado("G_REPETICION_ANTES_DE_CREAR", false, "no hubo un turno del agente con productos, total y forma de pago seguido de un sí del cliente");
