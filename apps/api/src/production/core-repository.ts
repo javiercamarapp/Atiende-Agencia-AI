@@ -56,6 +56,9 @@ import type {
 import { PostgresCoreRepository } from "@atiende/db";
 import type { TenancyEngine } from "@atiende/core-tenancy";
 
+/** Verticales que el back office lista (21-dic-2026: solo restaurantes). */
+export const VERTICALES_ACTIVAS: ReadonlySet<string> = new Set(["restaurantes"]);
+
 export class ProductionCoreRepository implements CoreRepository {
   constructor(private readonly engine: TenancyEngine) {}
 
@@ -164,8 +167,12 @@ export class ProductionCoreRepository implements CoreRepository {
   // de llegar aquí, ver `apps/api/src/routes/superadmin.ts`), una sola
   // consulta por sesión (nunca se comparte con ninguna otra query), así que
   // esto no cambia el aislamiento de ninguna otra llamada.
+  // Decisión de Javier (21-dic-2026): Atiende es solo la vertical de restaurantes. Las cuentas demo de los giros retirados (citas, despachos,
+  // hoteles, licitaciones, rentas) ya no se listan en el back office; sus filas y sus bitácoras de auditoría (inmutables) se conservan.
   listAllOrganizationsForSuperadmin(callerId: string): Promise<readonly SuperadminOrganizationRow[]> {
-    return this.engine.withAppSession({ userId: callerId }, (session) => new PostgresCoreRepository(session).listAllOrganizationsForSuperadmin(callerId));
+    return this.engine
+      .withAppSession({ userId: callerId }, (session) => new PostgresCoreRepository(session).listAllOrganizationsForSuperadmin(callerId))
+      .then((filas) => filas.filter((o) => VERTICALES_ACTIVAS.has(o.vertical)));
   }
 
   countStaffByOrganizationForSuperadmin(callerId: string): Promise<ReadonlyMap<string, number>> {

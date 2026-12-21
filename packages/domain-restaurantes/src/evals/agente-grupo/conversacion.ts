@@ -119,6 +119,11 @@ async function conversar(caso: CasoGrupo, mundo: MundoGrupo, gateway: LlmGateway
   }
   // Las escalaciones que el modelo pidio con la herramienta y no abrieron toma (aviso sin handoff) tambien cuentan.
   for (const t of turnos) for (const h of t.herramientas) if (h.nombre === "escalar_a_humano" && typeof h.argumentos.motivo === "string" && !escalaciones.includes(h.argumentos.motivo)) escalaciones.push(h.argumentos.motivo);
+  // Los avisos que deja el SERVIDOR (la promoción publicada del día al registrar el pedido) llegan a una persona igual que una escalada del modelo.
+  for (const a of mundo.repo.listCallbackRequests(mundo.organizationId)) {
+    const motivo = /^escalada:(.+)$/.exec(a.reason ?? "")?.[1];
+    if (motivo && !escalaciones.includes(motivo)) escalaciones.push(motivo);
+  }
   const pedidos: PedidoRegistrado[] = [];
   const envios = new Map((await mundo.repo.listOrderEnvioInfo(mundo.organizationId, ordenes)).map((e) => [e.orderId, e.monto]));
   for (const id of ordenes) {
