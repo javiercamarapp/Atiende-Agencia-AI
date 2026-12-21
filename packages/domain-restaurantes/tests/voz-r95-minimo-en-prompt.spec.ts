@@ -21,8 +21,8 @@ describe("minimo a domicilio de la instruccion de PM", () => {
 describe("suma del pedido en el rechazo por minimo (ronda 95, V06)", () => {
   it("se lee del mensaje del servidor", async () => {
     const { sumaDelRechazoPorMinimo } = await import("../src/voz/simulador/graders-voz.ts");
-    expect(sumaDelRechazoPorMinimo({ error: "El pedido mínimo a domicilio en Francisco de Montejo es de $200. El pedido suma $164; faltan $36 para alcanzarlo." })).toEqual([164]);
-    expect(sumaDelRechazoPorMinimo({ error: "El pedido suma $1234.50; faltan $10." })).toEqual([1234.5]);
+    expect(sumaDelRechazoPorMinimo({ error: "El pedido mínimo a domicilio en Francisco de Montejo es de $200. El pedido suma $164; faltan $36 para alcanzarlo." })).toEqual([164, 36]);
+    expect(sumaDelRechazoPorMinimo({ error: "El pedido suma $1234.50; faltan $10." })).toEqual([1234.5, 10]);
     expect(sumaDelRechazoPorMinimo({ quote: { total: 300 } })).toEqual([]);
   });
 });

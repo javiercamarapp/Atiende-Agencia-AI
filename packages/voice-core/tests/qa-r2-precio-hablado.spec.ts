@@ -60,4 +60,8 @@ describe("R2 importesDeTotalHablado: solo cifras presentadas como total, nunca c
     const l = { tools: dos.map((t) => ({ ...t, args: {} })), transcripcion: [{ rol: "agente", texto: "Su total es de ciento setenta y nueve pesos." }, { rol: "agente", texto: "Ahora su total es de doscientos cincuenta pesos." }] } as unknown as LlamadaGradeable;
     expect((await G_PRECIO_HABLADO(l)).ok).toBe(true);
   });
+  it("el número de la dirección no es un total (V06 de la ronda 5 del torneo)", () => {
+    expect(importesDeTotalHablado("Ana, entonces queda para domicilio en calle 63, número 412, entre 45 y 47, colonia Centro")).toEqual([]);
+    expect(importesDeTotalHablado("por un total de trescientos diecinueve pesos")).toEqual([319]);
+  });
 });

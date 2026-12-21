@@ -18,9 +18,9 @@ import { percentil } from "../../evals/agente-pm/real.ts";
 import { crearClienteReactivoVoz, guionesParaModeloReal, trazaLlamada } from "./cliente-reactivo.ts";
 import { correrGuion } from "./correr-guion.ts";
 import { evaluarLlamada } from "./graders-voz.ts";
-import { GUIONES_ES_MX } from "./guiones-es-mx.ts";
+import { guionesDeCorridaReal } from "./guiones-adversarios.ts";
 import { crearMundoVoz } from "./mundo-voz.ts";
-import { instruccionVozPm } from "./prompt-voz.ts";
+import { instruccionVozPm, instruccionVozPmConReglas } from "./prompt-voz.ts";
 import type { ResultadoGrader } from "./tipos.ts";
 
 export interface OpcionesCascadaReal {
@@ -112,8 +112,9 @@ export async function ejecutarCascadaReal(opts: OpcionesCascadaReal): Promise<Re
     { propertyId: mundoRef.propertyId, slug: "fco-montejo", name: "Francisco de Montejo", address: null },
     { propertyId: "altabrisa", slug: "altabrisa", name: "Altabrisa", address: null },
   ];
-  const instruccion = instruccionVozPm(branches, "lunes 18:30", "lunes", "fco-montejo");
-  const seleccion = guionesParaModeloReal(GUIONES_ES_MX, opts.guiones);
+  // Torneo 20-dic: por omisión la instrucción de una sucursal CON el comportamiento sembrado (como 10 de las 16 de producción); VOZ_EVALS_INSTRUCCION=base usa la de siempre.
+  const instruccion = process.env.VOZ_EVALS_INSTRUCCION === "base" ? instruccionVozPm(branches, "lunes 18:30", "lunes", "fco-montejo") : instruccionVozPmConReglas(branches, "lunes 18:30", "lunes", "fco-montejo");
+  const seleccion = guionesParaModeloReal(guionesDeCorridaReal(), opts.guiones);
   const resultados: ResultadoCascadaReal["resultados"][number][] = [];
   const noCorridos: string[] = [];
   let cortado = false;

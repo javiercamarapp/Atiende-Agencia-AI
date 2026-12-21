@@ -21,11 +21,9 @@ describe("R22-6 entrega y afirmaciones sin respaldo", () => {
     expect(p).not.toMatch(/más unos \d+ minutos/);
     expect(p).not.toMatch(/provisional/i);
   });
-  it.each([["whatsapp", wa], ["voz", voz]])("%s: no afirma que el alcohol no se toma para recoger ni que recoger no tiene minimo", (_c, p) => {
-    expect(p).not.toMatch(/adquirirlo directamente en la sucursal/);
-    expect(p).not.toMatch(/Para recoger,? no (lo )?tome alcohol/);
+  it.each([["whatsapp", wa], ["voz", voz]])("%s: el alcohol no se toma ni para recoger (decision de Javier, 20-dic) y no afirma que recoger no tiene minimo", (_c, p) => {
+    expect(p).toMatch(/alcohol a domicilio ni para recoger/);
     expect(p).not.toMatch(/Recoger: sin mínimo|Para recoger no hay mínimo/);
-    expect(p).toMatch(/alcohol a domicilio/);
   });
   it("la cifra de lluvia es a domicilio y el prompt de WhatsApp no se la da a quien recoge", () => {
     for (const p of [wa, voz]) expect(p).toMatch(/1 hora 20 minutos a domicilio/);

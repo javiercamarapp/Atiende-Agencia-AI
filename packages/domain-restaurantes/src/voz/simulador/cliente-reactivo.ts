@@ -40,8 +40,11 @@ export function instruccionClienteReactivo(guionCliente: readonly string[]): str
     "- Nunca invente datos que no esten en su guion (productos, cantidades, direccion, nombre, pago, hora). Si el agente le pide algo que su guion no trae, diga que no sabe o que le da igual.",
     "- Use las MISMAS palabras del guion para los datos (numeros dichos en palabras, apodos como «chela», correcciones): son lo que se esta probando.",
     "- Si en este turno hay una frase PLANEADA y responde lo que el agente pregunto, o el agente no pregunto nada concreto, diga la frase planeada tal cual.",
-    "- Si el agente pregunto otra cosa, responda eso con el dato de su guion; lo planeado lo dira despues.",
+    "- Si el agente pregunto otra cosa, responda eso con el dato de su guion; lo planeado lo dira despues. Pero si ya contesto que no sabe ese mismo dato una vez, diga su frase planeada en lugar de repetir que no sabe.",
     "- No cambie de opinion ni de pedido salvo que su guion lo haga.",
+    "- Si el agente le ofrece algo que su guion NO pide (otra bebida en lugar de la que pidio, un extra, otro producto), diga «No, gracias»; no diga que le da igual.",
+    "- Si el agente le propone UNA opcion concreta de lo que usted pidio y le pregunta si asi esta bien («le anoto la gringa de pastor, ¿le parece?»), y su guion no dice otra cosa, conteste que si.",
+    "- Una orden trae varias piezas (una orden de tacos de bistec son tres tacos): si el agente le repite su pedido diciendo cuantas piezas trae la orden, coincide con lo que usted pidio; no lo corrija por eso.",
     "- Si su guion trae una correccion («No, perdón, mejor…»), digala solo despues de haber dicho la frase que corrige (primero pida lo original), y en cuanto el agente repita o cotice ese pedido, antes de decir que sí o de dar cualquier otro dato: el agente no puede registrar algo que usted iba a corregir.",
     "- Si el ULTIMO mensaje del agente termina en una pregunta (¿es correcto?, ¿desea algo más?, ¿cómo paga?), contéstela SIEMPRE, aunque ya la haya contestado antes: si ya dio el dato o ya dijo que sí, repítalo («Sí, es correcto, es todo»).",
     `- Solo cuando el agente ya no le pregunta nada (confirmo que su pedido quedo registrado, le dijo que lo pasa con una persona o se despidio) y no hay frase planeada, responda exactamente ${FIN_CLIENTE}.`,
@@ -102,6 +105,8 @@ export interface OpcionesClienteReactivo {
   readonly baseUrl?: string;
   /** Silencio del agente que se espera antes de contestar (por omision 2500 ms: con 1500 llegaban pedazos tardios de la transcripcion; 0 en pruebas). */
   readonly quietudMs?: number;
+  /** Tope de espera a que el agente hable tras una herramienta antes de contestar (por omision 8 s). */
+  readonly maxTrasHerramientaMs?: number;
 }
 
 export function crearClienteReactivoVoz(opts: OpcionesClienteReactivo): ClienteReactivo {
@@ -116,6 +121,7 @@ export function crearClienteReactivoVoz(opts: OpcionesClienteReactivo): ClienteR
   return {
     // Gemini Live entrega la transcripcion del agente por pedazos y algunos llegan despues de su fin de turno.
     quietudMs: opts.quietudMs ?? 2500,
+    ...(opts.maxTrasHerramientaMs ? { maxTrasHerramientaMs: opts.maxTrasHerramientaMs } : {}),
     async decir({ planeado, guionCliente, transcripcion }) {
       if (agenteNoContesto(transcripcion)) {
         const ultimo = transcripcion.filter((t) => t.rol === "cliente").at(-1)?.texto;

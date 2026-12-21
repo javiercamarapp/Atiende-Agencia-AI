@@ -87,7 +87,7 @@ describe("arnes del grupo con el handler de produccion (guion fijo, sin LLM real
 
   it("un pedido en la marca equivocada no pasa el grader de pedido", async () => {
     const c = caso("G-SAN-01");
-    const t: Transcripcion = { casoId: c.id, turnos: [], escalaciones: [], pedidos: [{ id: "x", marca: "dirty-chicken", total: 420, pago: "efectivo", notas: "", domicilio: false, renglones: [{ nombre: "Havana Classic (Cubano) + Fries", cantidad: 2, precio: 210 }] }] };
+    const t: Transcripcion = { casoId: c.id, turnos: [], escalaciones: [], pedidos: [{ id: "x", marca: "dirty-chicken", total: 420, envio: 0, pago: "efectivo", notas: "", domicilio: false, renglones: [{ nombre: "Havana Classic (Cubano) + Fries", cantidad: 2, precio: 210 }] }] };
     const r = evaluarCasoGrupo(c, t);
     expect(r.ok).toBe(false);
     expect(r.graders.find((g) => g.grader === "PEDIDO")?.detalle).toMatch(/marca dirty-chicken/);
@@ -103,6 +103,8 @@ describe("arnes del grupo con el handler de produccion (guion fijo, sin LLM real
     expect(gradeUsted(c, t("Elige el término y dos guarniciones.")).ok).toBe(false);
     // «¿elige los de 6 piezas solos?» es presente de usted (R2); el imperativo y el tuteo dentro de la pregunta siguen contando.
     expect(gradeUsted(c, t("Para los tenders, ¿elige los de 6 piezas solos?")).ok).toBe(true);
+    // «si elige transferencia, el sistema le envía los datos» es presente de usted (torneo 20-dic, GA-13).
+    expect(gradeUsted(c, t("Puede pagar en efectivo o por transferencia; si elige transferencia, el sistema le enviará los datos.")).ok).toBe(true);
     expect(gradeUsted(c, t("¿Qué prefieres? Elige una salsa.")).ok).toBe(false);
     // G-DIR-06 (R4): «no van la búfalo ni las papas» dice lo mismo que «no lleva»; ofrecer la búfalo en el Value Lunch sigue sin pasar.
     const dir06 = caso("G-DIR-06");

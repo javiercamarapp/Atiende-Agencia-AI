@@ -88,7 +88,7 @@ describe("afirmaHaberAvisado y la guardia de honestidad (QA-PM-R2-whatsapp-04)",
     let paso = 0;
     const handler = handlerGuionado(f.repo, () => {
       paso += 1;
-      return paso === 1 ? llamada("e1", "escalar_a_humano", { customer_name: "Nora", motivo: "reposicion_descuento", resumen: "pide descuento" }) : texto("Ya avisé al gerente.");
+      return paso === 1 ? llamada("e1", "escalar_a_humano", { customer_name: "Nora", motivo: "reposicion_descuento", resumen: "pide descuento por un pedido anterior que llegó frío" }) : texto("Ya avisé al gerente.");
     });
     await handler.handleInboundMessage(entrada(f.organizationId, "quiero un descuento"));
     const avisos = await f.repo.listCallbackRequests(f.organizationId);

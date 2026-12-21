@@ -62,6 +62,8 @@ export interface ClienteReactivo {
   /** Con un proveedor real la transcripcion del agente puede llegar despues de su fin de turno: antes de contestar se espera hasta que pasen
    *  estos ms sin texto nuevo del agente (por omision 0 = no espera; tope 10 s). */
   readonly quietudMs?: number;
+  /** Tope de espera a que el agente hable despues del resultado de una herramienta (por omision 8 s). */
+  readonly maxTrasHerramientaMs?: number;
 }
 
 /**
@@ -190,7 +192,7 @@ export async function correrGuionConAdaptador<R extends string, E extends object
         case "voz": {
           if (t.interrumpe) await ctrl.usuarioHabla();
           // Un turno que interrumpe se dice tal cual: prueba el barge-in, no la conversacion.
-          if (reactivo && !t.interrumpe) await esperarTurnoDelCliente(() => ctrl.transcripcion, reactivo.quietudMs ?? 0);
+          if (reactivo && !t.interrumpe) await esperarTurnoDelCliente(() => ctrl.transcripcion, reactivo.quietudMs ?? 0, reactivo.maxTrasHerramientaMs);
           const dicho = reactivo && !t.interrumpe ? await reactivo.decir({ guionId: guion.id, planeado: t.cliente, guionCliente, transcripcion: ctrl.transcripcion }) : t.cliente;
           if (dicho === null) break;
           await ctrl.usuarioDijo(dicho);
@@ -232,7 +234,7 @@ export async function correrGuionConAdaptador<R extends string, E extends object
   await sincronizar();
   if (iniciada && reactivo) {
     for (let extra = 0; extra < (reactivo.turnosExtraMax ?? 6) && ctrl.maquina.estadoActual !== "cerrada"; extra++) {
-      await esperarTurnoDelCliente(() => ctrl.transcripcion, reactivo.quietudMs ?? 0);
+      await esperarTurnoDelCliente(() => ctrl.transcripcion, reactivo.quietudMs ?? 0, reactivo.maxTrasHerramientaMs);
       const dicho = await reactivo.decir({ guionId: guion.id, planeado: null, guionCliente, transcripcion: ctrl.transcripcion });
       if (dicho === null) break;
       await ctrl.usuarioDijo(dicho);
@@ -242,7 +244,7 @@ export async function correrGuionConAdaptador<R extends string, E extends object
   // Con un modelo real la respuesta a lo ultimo que dijo el cliente (p. ej. «Sí, es correcto» -> confirmar y crear) puede seguir en curso despues de `sincronizar`
   // (Gemini cierra un turno y abre otro tras la herramienta): antes de colgar se espera a que la llamada quede en silencio (ronda 95, V06 de la r1 de voz).
   if (iniciada && reactivo && ctrl.maquina.estadoActual !== "cerrada") {
-    await esperarTurnoDelCliente(() => ctrl.transcripcion, reactivo.quietudMs ?? 0);
+    await esperarTurnoDelCliente(() => ctrl.transcripcion, reactivo.quietudMs ?? 0, reactivo.maxTrasHerramientaMs);
     await sincronizar();
   }
   // El guion termino con la llamada abierta: el cliente cuelga.

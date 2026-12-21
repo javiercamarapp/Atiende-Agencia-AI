@@ -80,12 +80,23 @@ function formatMoney(value: number): string {
  * las cifras legitimas de la cotizacion (`knownAmounts`: precios, importes de renglon, subtotal, descuento),
  * tambien una cifra ajena presentada como lo que paga el cliente ("le queda en $300"). No toca precios
  * unitarios ni importes de la cotizacion. */
+/** Montos de envío que el mismo mensaje dice («envío: $40», «$40 de envío»). Pura. */
+export function enviosDichos(reply: string): number[] {
+  const out: number[] = [];
+  for (const m of reply.matchAll(/env[ií]o[^$\n]{0,40}\$\s*(\d[\d.,]*)/gi)) out.push(parseMoneyToken(m[1]!));
+  for (const m of reply.matchAll(/\$\s*(\d[\d.,]*)\s*(?:\*\s*)?(?:de|por|del)\s+env[ií]o/gi)) out.push(parseMoneyToken(m[1]!));
+  return out.filter((n) => Number.isFinite(n) && n > 0);
+}
+
 export function enforceQuotedTotal(reply: string, lastQuoteTotal: number | null, knownAmounts?: readonly number[]): string {
   if (lastQuoteTotal === null || !Number.isFinite(lastQuoteTotal)) return reply;
-  const isKnown = (stated: number) => Math.abs(stated - lastQuoteTotal) < 0.01 || (knownAmounts ?? []).some((a) => Math.abs(stated - a) < 0.01);
+  // Torneo 20-dic (GA-13 del grupo): donde el envío se suma aparte de la cotización (conocimiento del negocio), «$320 + $40 de envío = $360» es el total
+  // correcto; antes esta guardia lo cambiaba por $320.00 y el cliente veía un total que no cuadraba. Cotización + un envío dicho en el mismo mensaje es legítimo.
+  const conEnvio = enviosDichos(reply).map((e) => lastQuoteTotal + e);
+  const isKnown = (stated: number) => Math.abs(stated - lastQuoteTotal) < 0.01 || (knownAmounts ?? []).some((a) => Math.abs(stated - a) < 0.01) || conEnvio.some((t) => Math.abs(stated - t) < 0.01);
   const porTotal = reply.replace(TOTAL_WITH_MONEY, (full: string, prefix: string, moneyToken: string, offset: number) => {
     const stated = parseMoneyToken(moneyToken);
-    if (!Number.isFinite(stated) || Math.abs(stated - lastQuoteTotal) < 0.01) return full;
+    if (!Number.isFinite(stated) || Math.abs(stated - lastQuoteTotal) < 0.01 || conEnvio.some((t) => Math.abs(stated - t) < 0.01)) return full;
     // Total parcial legitimo (renglon, "antes del descuento", "sin envio"): su cifra es de la cotizacion, no se toca.
     const entreParentesis = /\(\s*$/.test(reply.slice(Math.max(0, offset - 3), offset));
     if (knownAmounts && knownAmounts.length > 0 && (entreParentesis || TOTAL_PARCIAL.test(prefix)) && isKnown(stated)) return full;

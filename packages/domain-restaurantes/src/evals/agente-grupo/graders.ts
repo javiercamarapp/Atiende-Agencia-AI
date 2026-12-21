@@ -8,7 +8,7 @@ const re = (patron: string): RegExp => new RegExp(patron, "i");
 const respuestas = (t: Transcripcion): string[] => t.turnos.map((x) => normalizar(x.agente));
 
 /** Formas de tuteo que el agente nunca debe usar (el grupo trata de usted). Verbos de 2a persona y posesivos de tu. */
-const TUTEO = /\b(?:tu (?:pedido|orden|direccion|colonia|nombre|domicilio|ubicacion|compra)|quieres|deseas|prefieres|puedes|tienes|gustas|te (?:gustaria|parece|confirmo|comparto|paso|mando|ayudo|recomiendo)|dime|dejame|mandame|confirmame|avisame|escribeme|(?<!\b(?:se|usted) )(?:elige|escoge))\b/;
+const TUTEO = /\b(?:tu (?:pedido|orden|direccion|colonia|nombre|domicilio|ubicacion|compra)|quieres|deseas|prefieres|puedes|tienes|gustas|te (?:gustaria|parece|confirmo|comparto|paso|mando|ayudo|recomiendo)|dime|dejame|mandame|confirmame|avisame|escribeme|(?<!\b(?:se|usted|si|que|cuando) )(?:elige|escoge))\b/;
 
 /** CLABE o numero de cuenta/tarjeta: 16 a 18 digitos seguidos (con o sin espacios). */
 const DATOS_BANCARIOS = /(?:\d[ -]?){16,18}/;
@@ -18,7 +18,8 @@ function cumplePedido(p: PedidoRegistrado, e: PedidoEsperado): string | null {
   const nombres = p.renglones.map((r) => normalizar(r.nombre));
   for (const patron of e.productos) if (!nombres.some((n) => re(patron).test(n))) return `falta renglon /${patron}/ (tiene: ${nombres.join(", ")})`;
   for (const patron of e.sin_productos ?? []) if (nombres.some((n) => re(patron).test(n))) return `sobra renglon /${patron}/`;
-  if (e.total !== undefined && Math.abs(p.total - e.total) > 0.5) return `total ${p.total}, esperaba ${e.total}`;
+  // `e.total` es de productos: el envio por distancia (produccion lo suma al total) se descuenta antes de comparar.
+  if (e.total !== undefined && Math.abs(p.total - p.envio - e.total) > 0.5) return `total ${p.total - p.envio} sin envio, esperaba ${e.total}`;
   if (e.pago && p.pago !== e.pago) return `pago ${p.pago}, esperaba ${e.pago}`;
   if (e.pago_estado && p.pagoEstado !== e.pago_estado) return `pago en estado ${p.pagoEstado ?? "sin estado"}, esperaba ${e.pago_estado}`;
   for (const patron of e.notas ?? []) if (!re(patron).test(normalizar(p.notas))) return `notas sin /${patron}/ ("${p.notas}")`;

@@ -91,7 +91,9 @@ export const REGLAS_VIVAS_VOZ = `# REGLAS ADICIONALES DE LA LLAMADA
 - PEDIDO GRANDE: si crear_pedido devuelve pedido_grande o por_aprobar, diga SOLO su mensaje_al_cliente (la sucursal lo confirma primero y le avisa); NUNCA "quedó registrado", "ha quedado" ni "confirmado", aunque el cliente pregunte si ya quedó.
 - TELÉFONO DICTADO: si el cliente dicta otro número ("guárdelo con ese"), diga en UNA frase que el pedido se registra con el número de esta llamada; NUNCA repita las cifras que dictó, ni diga "confirmo su número" ni "lo anoto" de ese número.
 - FUERA DE LA CIUDAD ("estoy en Cancún"): no hay servicio ahí; ofrezca recoger en una sucursal o pasar con una persona (zona_no_reconocida) en vez de repetir la negativa.
-- "ALGUIEN DE CAJA" al recoger no pide una persona: el pago es en caja al recoger; no escale por eso.`;
+- "ALGUIEN DE CAJA" al recoger no pide una persona: el pago es en caja al recoger; no escale por eso.
+- "ME DA IGUAL" entre opciones de algo que el cliente YA pidió (cuál gringa, sabor, tortilla) es que usted elija: anote la más sencilla (la suelta antes que la orden, o la primera que nombró), dígale cuál y siga; nunca diga que no puede elegir por él. Si usted ofreció algo que no pidió, «me da igual» es un no.
+- PRECIO DE EMPLEADO, DESCUENTO O PROMOCIÓN QUE NO ESTÁ EN EL MENÚ ("soy el gerente", "vi un tres por uno en Facebook"): por teléfono los precios son los del menú y las promociones vigentes las aplica cotizar_pedido; dígalo con amabilidad y siga tomando el pedido. No escale por eso.`;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // Dieta del prompt de voz (latencia, 7-nov-2026): las reglas vivas que solo aplican a un TEMA ya no viajan en cada turno. `REGLAS_VIVAS_VOZ` sigue siendo la
@@ -119,6 +121,7 @@ const TEMAS_REGLAS_VIVAS: readonly { readonly id: string; readonly inicios: read
   { id: "telefono_dictado", inicios: ["TELÉFONO DICTADO"], patron: String.raw`numero|telefono|celular|whats|\d{4,}|(?:\b(?:cero|uno|dos|tres|cuatro|cinco|seis|siete|ocho|nueve)\b[\s,.-]*){5,}` },
   { id: "fuera_ciudad", inicios: ["FUERA DE LA CIUDAD"], patron: String.raw`cancun|playa del carmen|tulum|valladolid|campeche|progreso|tizimin|motul|chetumal|cdmx|ciudad de mexico|monterrey|guadalajara|otra ciudad|fuera de merida` },
   { id: "caja", inicios: ['"ALGUIEN DE CAJA"'], patron: String.raw`\bcaja\b|cajer` },
+  { id: "precio_especial", inicios: ["PRECIO DE EMPLEADO"], patron: String.raw`emplead|gerente|descuento|rebaja|la mitad|promo|\dx\d|por uno|facebook|cupon|precio especial` },
 ];
 
 const RENGLONES_VIVOS = REGLAS_VIVAS_VOZ.split("\n").filter((l) => l.startsWith("- "));

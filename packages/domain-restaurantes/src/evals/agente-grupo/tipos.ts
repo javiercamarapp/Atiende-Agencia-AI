@@ -86,6 +86,8 @@ export interface PedidoRegistrado {
   readonly id: string;
   readonly marca: SlugMarca | null;
   readonly total: number;
+  /** Envio cobrado por distancia (ya sumado a `total`); 0 para recoger o sin tarifa. */
+  readonly envio: number;
   readonly pago: "efectivo" | "tarjeta" | "transferencia" | null;
   readonly notas: string;
   readonly domicilio: boolean;

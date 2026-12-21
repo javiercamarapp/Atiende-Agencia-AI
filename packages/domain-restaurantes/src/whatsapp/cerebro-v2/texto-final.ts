@@ -1076,3 +1076,44 @@ export function crearFallidoTrasHerramienta(previo: CrearPedidoFallido | null, n
   if (!valido) return { ...previo, resuelto: previo.resuelto === true };
   return { ...previo, resuelto: previo.resuelto === true || previo.resuelveCon === nombre, totalCotizado: total ?? previo.totalCotizado ?? null };
 }
+
+// ── R11 (privacidad): la dirección guardada no se lee completa ───────────────────────────────────────────────────────────────────────────────────────────
+// El prompt ya lo pide («pregunte si es la misma de siempre»), pero el modelo a veces la repite (L42 y C12 de la r9, 20-dic). Candado: si la respuesta trae la
+// calle y el número de una dirección que `buscar_cliente` devolvió y el cliente NO dijo en esta conversación, el servidor la cambia por «su dirección de siempre».
+// La dirección del pedido no cambia: solo el texto al cliente. Pura.
+export const DIRECCION_GUARDADA_SUSTITUTO = "su dirección de siempre";
+
+function normalizarDireccion(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\bn(?:u|ú)mero\b|\bno\.?|#/g, " ").replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+function direccionesGuardadasDelHilo(hilo: readonly { readonly role: string; readonly content: unknown }[]): string[] {
+  const out: string[] = [];
+  for (const m of hilo) {
+    if (m.role !== "tool" || typeof m.content !== "string" || !m.content.includes("addresses")) continue;
+    try {
+      const r = JSON.parse(m.content) as { addresses?: readonly { address?: unknown }[] };
+      for (const a of r.addresses ?? []) if (typeof a.address === "string" && a.address.trim()) out.push(a.address);
+    } catch {
+      // resultado no JSON: no hay direcciones que proteger
+    }
+  }
+  return out;
+}
+
+export function ocultarDireccionGuardada(texto: string, hilo: readonly { readonly role: string; readonly content: unknown }[]): string {
+  const direcciones = direccionesGuardadasDelHilo(hilo);
+  if (direcciones.length === 0 || !texto) return texto;
+  const delCliente = normalizarDireccion(hilo.filter((m) => m.role === "user").map((m) => (typeof m.content === "string" ? m.content : "")).join(" "));
+  let actual = texto;
+  for (const d of direcciones) {
+    const calle = d.split(",")[0]!.trim();
+    const n = normalizarDireccion(calle);
+    if (n.length < 6 || !/\d/.test(n) || delCliente.includes(n)) continue;
+    // La calle tal cual o con «#» / «No.» en lugar de «número», en cualquier mayúscula.
+    const palabras = calle.split(/\s+/).map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).map((w) => (/^n[uú]mero$/i.test(w) ? "(?:n[uú]mero|no\\.?|#)" : w));
+    const patron = new RegExp(palabras.join("\\s*"), "gi");
+    if (patron.test(actual)) actual = actual.replace(patron, DIRECCION_GUARDADA_SUSTITUTO);
+  }
+  return actual;
+}

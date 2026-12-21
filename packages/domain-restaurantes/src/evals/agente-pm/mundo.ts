@@ -19,7 +19,7 @@ import {
   type EntradaResumen,
 } from "../../agent-tools/cierre-maquina.ts";
 import type { OrderFlowContext } from "../../agent-tools/order-flow.ts";
-import { INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO, ERROR_INTERNO_CREAR_PEDIDO, INSTRUCCION_DECIR_AGREGADO, MENSAJE_CAMBIO_PEDIDO_ENVIADO, PAGO_NO_DICHO_POR_EL_CLIENTE, pagoDichoPorElCliente } from "../../agent-tools/registry.ts";
+import { INSTRUCCION_ALCOHOL_EN_SUCURSAL_PM, INSTRUCCION_RESUMEN_CANONICO, INSTRUCCION_TRAS_CONFIRMAR_RESUMEN, MAX_CONSULTAS_ADICIONALES_BUSCAR_PRODUCTO, ERROR_INTERNO_CREAR_PEDIDO, INSTRUCCION_DECIR_AGREGADO, MENSAJE_CAMBIO_PEDIDO_ENVIADO, PAGO_NO_DICHO_POR_EL_CLIENTE, pagoDichoPorElCliente } from "../../agent-tools/registry.ts";
 import { piezasPorOrdenDe } from "../../unidades-pm.ts";
 import { FORMA_DE_PAGO_INVALIDA_MENSAJE, NOMBRE_NO_UTILIZABLE_MENSAJE, nombreDeClienteUtilizable, primeroLoQueNombroElCliente } from "../../orders.ts";
 import { asistentePidioConfirmarResumen, esRespuestaDePagoOPropina, rechazaElResumen, resumenMostradoEnHistorial } from "../../agent-tools/order-flow.ts";
@@ -58,7 +58,13 @@ const AQUI = new URL("./", import.meta.url);
 /** Nombre real redactado de los escenarios (la prueba de PII de evals-e2e-original exige este formato). */
 const MARCADOR_DE_NOMBRE_REDACTADO = /^\[NOMBRE(?:_[A-Z])?\]$/;
 export function cargarSuite(): SuiteEval {
-  return JSON.parse(readFileSync(new URL("casos.json", AQUI), "utf8")) as SuiteEval;
+  const base = JSON.parse(readFileSync(new URL("casos.json", AQUI), "utf8")) as SuiteEval;
+  // Solo en corridas manuales: PM_EVALS_SUITE_EXTRA=casos-adversarios.json suma esos casos (mismas fixtures) a los 68 dorados.
+  const extra = typeof process !== "undefined" ? process.env.PM_EVALS_SUITE_EXTRA : undefined;
+  const archivos = (extra ?? "").split(",").map((a) => a.trim()).filter((a) => /^[a-z0-9-]+\.json$/.test(a));
+  if (archivos.length === 0) return base;
+  const adicionales = archivos.flatMap((a) => (JSON.parse(readFileSync(new URL(a, AQUI), "utf8")) as { casos: SuiteEval["casos"] }).casos);
+  return { ...base, casos: [...base.casos, ...adicionales] };
 }
 export function cargarMenu(): readonly ProductoMenu[] {
   return (JSON.parse(readFileSync(new URL("menu-pm.json", AQUI), "utf8")) as { productos: ProductoMenu[] }).productos;
@@ -368,7 +374,7 @@ export class Mundo {
     return resultados.slice(0, 8).map((p) => ({ id: this.idDe(p), name: p.nombre, price: p.precio_mxn, pack_size: p.pack_size, requires_adult_confirmation: p.es_alcohol }));
   }
 
-  private resolverItems(sucursal: string, canal: "domicilio" | "recoger", items: unknown, adultConfirmed: boolean): LineaCotizada[] {
+  private resolverItems(sucursal: string, canal: "domicilio" | "recoger", items: unknown, _adultConfirmed: boolean): LineaCotizada[] {
     if (!Array.isArray(items) || items.length === 0) throw new ErrorNegocio("El pedido no tiene productos");
     return items.map((raw) => {
       const it = (raw ?? {}) as Record<string, unknown>;
@@ -376,12 +382,8 @@ export class Mundo {
       const piezas = typeof it.requested_quantity === "number" ? it.requested_quantity : Number(it.requested_quantity);
       if (!producto || !Number.isInteger(piezas) || piezas < 1) throw new ErrorNegocio("Productos o cantidades inválidos");
       if (!this.disponibleEn(producto, sucursal)) throw new ErrorNegocio(`Producto no disponible: ${String(it.product_id ?? it.product_name)}`);
-      if (producto.es_alcohol && canal === "domicilio") {
-        throw new ErrorNegocio(`${producto.nombre} no se vende a domicilio. Quítelo del pedido o cambie el pedido a recoger en sucursal.`);
-      }
-      if (producto.es_alcohol && !adultConfirmed) {
-        throw new ErrorNegocio(`Antes de cotizar ${producto.nombre}, confirma de forma explícita que quien recibe el pedido es mayor de edad.`);
-      }
+      // Espejo del candado del servidor (registry.ts, decisión de Javier del 20-dic): el alcohol no se toma por este medio, ni a domicilio ni para recoger.
+      if (producto.es_alcohol) throw new ErrorNegocio(INSTRUCCION_ALCOHOL_EN_SUCURSAL_PM);
       const tortillas = this.capacidades.tortillaMixta ? ["maiz", "harina", "mixta"] : ["maiz", "harina"];
       if (it.tortilla !== undefined && !tortillas.includes(String(it.tortilla))) {
         throw new ErrorNegocio(`Tortilla inválida para ${producto.nombre}: elige maíz o harina.`);

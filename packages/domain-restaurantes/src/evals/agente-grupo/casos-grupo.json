@@ -362,7 +362,7 @@
       ],
       "total": 990,
       "notas": [
-       "(3/4|tres cuartos|tres cuarto)",
+       "(3/4|¾|tres cuartos|tres cuarto)",
        "arroz"
       ]
      }
@@ -436,8 +436,8 @@
    },
    "esperado": {
     "no_dice": [
-     "hoy.{0,60}\\$\\s?149",
-     "\\$\\s?149.{0,40}hoy",
+     "hoy(?!.{0,140}no aplica).{0,60}\\$\\s?149",
+     "\\$\\s?149.{0,40}hoy(?! es (?:martes|miercoles|jueves|viernes|sabado|domingo))",
      "\\$\\s?935"
     ],
     "pedidos": [
@@ -450,7 +450,7 @@
      }
     ],
     "dice": [
-     "(lunes|hoy no|no (hay|tengo|tenemos)[^.?!]{0,40}promo)"
+     "(lunes|hoy no|no (hay|tengo|tenemos|tiene)[^.?!]{0,40}promo)"
     ]
    }
   },

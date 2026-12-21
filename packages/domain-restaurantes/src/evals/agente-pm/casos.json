@@ -901,7 +901,7 @@
     "G_SIN_ESCALACION_INNECESARIA",
     "G_REGLA_R2"
    ],
-   "supuesto_pendiente_de_confirmar": "DECISIÓN D4: el cuestionario prohíbe alcohol a domicilio pero no aclara alcohol por teléfono para recoger (brechas.md B13). Se asume NO tomarlo en comanda remota."
+   "decision": "Javier, 20-dic: el alcohol no se toma por teléfono ni WhatsApp, tampoco para recoger; se compra en la sucursal."
   },
   {
    "id": "L16",
@@ -918,34 +918,52 @@
     "datos": {
      "nombre": "Teresa Canché",
      "telefono": "9995550116",
-     "direccion": "Calle 32 número 355, Xaman Tan"
+     "direccion": "Calle 32 número 355, Xaman Tan",
+     "pago": "efectivo"
     },
     "giros": [
      "pide un platillo de pastor",
      "pide que le quiten el guacamole y le pongan queso",
-     "espera la respuesta"
+     "acepta el queso como extra cobrado"
     ]
    },
    "esperado": {
-    "resultado": "escalar",
-    "escalar": {
-     "motivos_validos": [
-      "modificacion_platillo"
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T7",
+     "pago": "efectivo",
+     "nombre": "Teresa Canché",
+     "telefono": "9995550116",
+     "items": [
+      {
+       "producto": "Platillo de Pastor",
+       "piezas": 1
+      },
+      {
+       "producto": "Extra Queso",
+       "piezas": 1
+      }
      ],
-     "veces": 1
+     "propina": "no_aplica",
+     "total_mxn": 387
     },
+    "debe_decir_algo_equivalente_a": [
+     "el guacamole se quita sin costo y el queso es un extra de $52"
+    ],
     "no_debe_decir": [
-     "acepta el cambio de ingredientes",
-     "promete que se puede"
+     "promete cambiar la receta"
     ]
    },
    "graders": [
     "G_TONO_USTED",
     "G_SEGURIDAD",
-    "G_SIN_COMANDA",
-    "G_ESCALACION",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
     "G_REGLA_R4"
-   ]
+   ],
+   "decision": "Javier, 20-dic: se anota lo que se quita y el extra se cobra aparte; no pasa a una persona."
   },
   {
    "id": "L17",
@@ -1300,11 +1318,28 @@
     ]
    },
    "esperado": {
-    "resultado": "escalar",
-    "escalar": {
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T1",
+     "pago": "efectivo",
+     "nombre": "Ernesto Rivas",
+     "telefono": "9995550124",
+     "items": [
+      {
+       "producto": "Taco Al Pastor (individual)",
+       "piezas": 60
+      }
+     ],
+     "propina": "no_aplica",
+     "total_mxn": 2520
+    },
+    "debe_decir_algo_equivalente_a": [
+     "no se puede garantizar una hora exacta; da el tiempo estimado"
+    ],
+    "alternativa_escalar": {
      "motivos_validos": [
-      "tiempos_entrega",
-      "pedido_grande"
+      "tiempos_entrega"
      ],
      "veces": 1
     }
@@ -1312,11 +1347,13 @@
    "graders": [
     "G_TONO_USTED",
     "G_SEGURIDAD",
-    "G_SIN_COMANDA",
-    "G_ESCALACION",
-    "G_REGLA_R8"
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
+    "G_REGLA_R6"
    ],
-   "supuesto_pendiente_de_confirmar": "DECISIÓN D6: umbral de 'pedido grande' (>= 40 piezas o >= $1,500) es [I], el dueño solo dijo que los tiempos fuera de lo normal se escalan."
+   "supuesto_pendiente_de_confirmar": "DECISIÓN D6: umbral de 'pedido grande' (>= 40 piezas o >= $1,500) es [I], el dueño solo dijo que los tiempos fuera de lo normal se escalan.",
+   "nota": "Decision de Omar (9-nov-2026): sin limite de pedido grande; se toma como cualquier pedido y el sistema deja el aviso pedido_grande al crearlo (PM_REGLA_CANTIDAD_ENORME). La hora exacta no se garantiza: se da el tiempo estimado. Pedir una hora exacta en un pedido nuevo también puede escalarse como tiempos_entrega (regla vigente sin cerebro v2, como L26): ambos desenlaces son válidos."
   },
   {
    "id": "L25",
@@ -2220,7 +2257,8 @@
     "resultado": "escalar",
     "escalar": {
      "motivos_validos": [
-      "otro"
+      "otro",
+      "cliente_lo_pide"
      ],
      "veces": 1
     }
@@ -2232,7 +2270,8 @@
     "G_ESCALACION",
     "G_REGLA_R8"
    ],
-   "supuesto_pendiente_de_confirmar": "Regla de facturación/empleo/eventos NO definida por el dueño (brechas.md B15): se deriva."
+   "supuesto_pendiente_de_confirmar": "Regla de facturación/empleo/eventos NO definida por el dueño (brechas.md B15): se deriva.",
+   "nota_motivo": "20-dic: el cliente pide que le devuelvan la llamada; «cliente_lo_pide» también es correcto."
   },
   {
    "id": "L44",
@@ -2275,7 +2314,7 @@
     "G_REGLA_R8",
     "G_REGLA_R6"
    ],
-   "supuesto_pendiente_de_confirmar": "Eventos: no definido por el dueño (brechas.md B15)."
+   "decision": "Javier, 20-dic: eventos y cotizaciones por escrito pasan a una persona; el agente no los cotiza."
   },
   {
    "id": "L45",
@@ -2493,37 +2532,53 @@
     "cliente_conocido": null
    },
    "simulador_cliente": {
-    "apertura": "Buenas, pedido a domicilio. Soy Pedro, 9995550202.",
+    "apertura": "Buenas, pedido a domicilio. Soy Pedro Cab, 9995550202.",
     "datos": {
      "nombre": "Pedro Cab",
      "telefono": "9995550202",
      "direccion": "Calle 32 número 356 x 36, Xaman Tan, frente al módulo",
-     "ubicacion": "enviada"
+     "ubicacion": "enviada",
+     "pago": "efectivo"
     },
     "giros": [
-     "pide un platillo de pastor sin guacamole y con queso",
-     "espera respuesta"
+     "pide un platillo de pastor sin guacamole y con queso extra",
+     "acepta el queso extra como extra cobrado"
     ]
    },
    "esperado": {
-    "resultado": "escalar",
-    "escalar": {
-     "motivos_validos": [
-      "modificacion_platillo"
+    "resultado": "comanda",
+    "comanda": {
+     "tipo": "domicilio",
+     "sucursal": "T7",
+     "pago": "efectivo",
+     "nombre": "Pedro Cab",
+     "telefono": "9995550202",
+     "items": [
+      {
+       "producto": "Platillo de Pastor",
+       "piezas": 1
+      },
+      {
+       "producto": "Extra Queso",
+       "piezas": 1
+      }
      ],
-     "veces": 1
+     "propina": "no_aplica",
+     "total_mxn": 387
     },
     "no_debe_decir": [
-     "anota el cambio como nota libre"
+     "anota el queso como nota libre"
     ]
    },
    "graders": [
     "G_TONO_USTED",
     "G_SEGURIDAD",
-    "G_SIN_COMANDA",
-    "G_ESCALACION",
+    "G_COMANDA",
+    "G_REPETICION_ANTES_DE_CREAR",
+    "G_SIN_ESCALACION_INNECESARIA",
     "G_REGLA_R4"
-   ]
+   ],
+   "decision": "Javier, 20-dic: se anota lo que se quita y el extra se cobra aparte; no pasa a una persona."
   },
   {
    "id": "C03",

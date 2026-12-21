@@ -44,7 +44,7 @@ import { quitarBloqueDatosDelHistorial } from "../pago-transferencia.ts";
 import { cerrarTurnoGenerico, estadoCierreInicial, type EstadoCierreTurno } from "./pago-transferencia-turno.ts";
 import { planCierreDeterminista } from "../agent-tools/cierre-determinista.ts";
 import { loteAdmiteResumenSinVuelta, type LlamadaDelLote } from "./cerebro-v2/resumen-sin-vuelta.ts";
-import { aclararUnaOrdenNoSonN, bloqueCantidadNoMultiplo, bloqueGringasYMestizasComoOrdenes, bloquePlatillosComoOrdenes, bloqueProductoNoManejado, bloqueUnaOrdenNoSonN, objecionUnaNoN } from "../unidades-pm.ts";
+import { aclararUnaOrdenNoSonN, bloqueCantidadNoMultiplo, bloqueGringasYMestizasComoOrdenes, bloquePlatillosComoOrdenes, bloqueProductoNoManejado, bloquePlatilloNombrado, bloqueUnaOrdenNoSonN, objecionUnaNoN } from "../unidades-pm.ts";
 import { bloquePedidoPendienteTrasFalla } from "./falla-pendiente.ts";
 import { CONTADOR_AGENTE_UMBRAL, COPY_ESCALACION_CONTADOR, contarAgente, intentoDeColoniaDelCliente, pareceSoloNombre, pideRepetir } from "./contadores-agente.ts";
 import { COPY_ESCALACION_PLAZO, debeEscalarPorPlazo } from "./escalacion-por-plazo.ts";
@@ -69,7 +69,7 @@ import { enforcePromoPolicy, stripUnpromptedTip } from "./cerebro-v2/politicas-p
 import { PM_POLICY_RULES_V2, adaptarPromptPmV2 } from "./cerebro-v2/prompt-v2.ts";
 import { cambioSoloDeFormaDePago } from "./cerebro-v2/pago.ts";
 import { normalizePhone } from "../phone.ts";
-import { conDisculpaPorQueja, consultasDeMenuParaPromesa, corregirNegacionDeProducto, corregirPromesaSinBuscar, crearFallidoTrasHerramienta, guardiaTextoFinal, MOTIVO_PEDIDO_NO_REGISTRADO, negacionDeProductoNombrado, productoQueDesmienteLaNegacion, productosDevueltosPorHerramientas, promesaDeProductoSinBuscar, quitarAlgoMasRepetido, siguienteCrearFallido, type CrearPedidoFallido } from "./cerebro-v2/texto-final.ts";
+import { conDisculpaPorQueja, ocultarDireccionGuardada, consultasDeMenuParaPromesa, corregirNegacionDeProducto, corregirPromesaSinBuscar, crearFallidoTrasHerramienta, guardiaTextoFinal, MOTIVO_PEDIDO_NO_REGISTRADO, negacionDeProductoNombrado, productoQueDesmienteLaNegacion, productosDevueltosPorHerramientas, promesaDeProductoSinBuscar, quitarAlgoMasRepetido, siguienteCrearFallido, type CrearPedidoFallido } from "./cerebro-v2/texto-final.ts";
 import { alergiasSemanticasDelTurno, esTextoEnIngles } from "./cerebro-v2/salud.ts";
 import { clasificadorAlergiaPorGateway, clasificadorApartePorGateway } from "./cerebro-v2/clasificadores-gateway.ts";
 import { herramientaParaElHilo, hiloDelSuelto } from "./cerebro-v2/hilo-herramientas.ts";
@@ -78,6 +78,7 @@ import type { HerramientaDelHilo } from "../repository.ts";
 import { buscarEnCatalogo } from "./cerebro-v2/busqueda.ts";
 import { PM_AGENT_NAME_POR_OMISION, PM_COPY, buildPmSystemPrompt, saludoPorHora } from "./perfil-pm.ts";
 import { bloqueConocimientoPrompt, listarConocimientoVigente } from "../conocimiento/dominio.ts";
+import { bloqueFormaDePagoPorMarca, bloqueTerminoTresCuartos } from "./pago-por-marca.ts";
 import type { WhatsAppTurnHandler } from "./turn-handler.ts";
 import { RESPUESTA_TOQUE_RETENIDO, quitarMarcadoresDeToque, contenidoParaElModelo, pareceResumenParaConfirmar, respuestaDeToqueQueNoSigue, toqueDeMensaje, vigenciaDelToque } from "./botones-confirmacion.ts";
 import { emitirSeguro, telefonoHashSeguro } from "./observabilidad-turno.ts";
@@ -1113,7 +1114,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         const subtipoDeQueja = riesgo.motivo === "queja" && options.autopiloto && !quejaSinDetalle ? subtipoQueja(riesgo.text) : null;
         const aviso = await executeAgentToolSafely(
           repo,
-          { organizationId, channel: "whatsapp", phone, lockedPropertyId: activeEntryBranch?.propertyId ?? null, entryPropertyId: activeEntryBranch?.propertyId ?? null, sourceEventId: messageId ?? null, ...modoCtx },
+          { organizationId, channel: "whatsapp", phone, lockedPropertyId: activeEntryBranch?.propertyId ?? null, entryPropertyId: activeEntryBranch?.propertyId ?? null, sourceEventId: messageId ?? null, avisoDelServidor: true, ...modoCtx },
           "escalar_a_humano",
           { customer_name: nombre, motivo: riesgo.motivo, resumen: `${subtipoDeQueja ? `[queja:${subtipoDeQueja}] ` : ""}${recibeDetalle ? "[detalle de la queja] " : quejaSinDetalle ? "[queja sin detalle, se le pregunto que paso] " : ""}${riesgo.text}`.slice(0, 500) },
         );
@@ -1174,11 +1175,11 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       const precargaV2 = cerebroV2 && perfil === "taqueria_pm" && !preview;
       const precargaActiva = (options.contextoPrecargado === true || precargaV2) && perfil === "taqueria_pm" && !preview;
       // R21 (T7-008): un producto que el menu no tiene (chistorra, longaniza, salchichas...) se rechaza con la alternativa correcta, no con un platillo inventado.
-      const productoNoManejadoBloque = perfil === "taqueria_pm" && !preview ? bloqueProductoNoManejado(mensajesSinResponder(messages).map((m) => m.content)) : "";
+      const productoNoManejadoBloque = perfil === "taqueria_pm" && !preview ? [bloqueProductoNoManejado(mensajesSinResponder(messages).map((m) => m.content)), bloquePlatilloNombrado(mensajesSinResponder(messages).map((m) => m.content))].filter((b) => b !== "").join("\n\n") : "";
       // R21 (arreglo 2 R20): tras un aviso de falla del sistema el mensaje previo del cliente sigue pendiente (un solo bloque de falla; vive en falla-pendiente.ts).
       const fallaPrevia = perfil === "taqueria_pm" && !preview ? bloquePedidoPendienteTrasFalla(messages) : "";
       // C3 PED-15: con cerebro v2 el prompt de PM cambia H17 / paso 4 / B4 (tomar el pedido de la zona de otra sucursal); sin la bandera el prompt es el mismo texto de siempre.
-      const systemFinal = [cerebroV2 && perfil === "taqueria_pm" ? adaptarPromptPmV2(systemPrompt) : systemPrompt, cerebroV2 && perfil === "taqueria_pm" ? PM_POLICY_RULES_V2 : "", bloquePromptV2, datosYaConsultadosBloque, cotizacionVigenteBloque, cantidadNoMultiploBloque, productoNoManejadoBloque, fallaPrevia, precargaActiva ? (precargaV2 ? BLOQUE_CONTEXTO_PRECARGADO_V2 : BLOQUE_CONTEXTO_PRECARGADO) : ""].filter((b) => b !== "").join("\n\n");
+      const systemFinal = [cerebroV2 && perfil === "taqueria_pm" ? adaptarPromptPmV2(systemPrompt) : systemPrompt, cerebroV2 && perfil === "taqueria_pm" ? PM_POLICY_RULES_V2 : "", bloquePromptV2, datosYaConsultadosBloque, cotizacionVigenteBloque, cantidadNoMultiploBloque, productoNoManejadoBloque, perfil !== "taqueria_pm" && !preview ? bloqueFormaDePagoPorMarca(mensajesSinResponder(messages).map((m) => m.content), conocimientoBloque) : "", perfil !== "taqueria_pm" && !preview ? bloqueTerminoTresCuartos(mensajesSinResponder(messages).map((m) => m.content), conocimientoBloque) : "", fallaPrevia, precargaActiva ? (precargaV2 ? BLOQUE_CONTEXTO_PRECARGADO_V2 : BLOQUE_CONTEXTO_PRECARGADO) : ""].filter((b) => b !== "").join("\n\n");
 
       // B03: toque a «Confirmar pedido». Es un «si» explicito, pero SOLO a la cotizacion vigente: el boton de un resumen viejo (el pedido cambio, vencio, ya se
       // creo o se esta creando) se responde aqui con texto fijo, sin modelo y sin crear nada. Si es vigente, el pedido se crea por el camino de siempre
@@ -1656,7 +1657,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             const ultimo = [...messages].reverse().find((m) => m.role === "user");
             const aviso = await executeAgentToolSafely(
               repo,
-              { organizationId, channel: "whatsapp", phone, lockedPropertyId: activeEntryBranch?.propertyId ?? null, entryPropertyId: activeEntryBranch?.propertyId ?? null, sourceEventId: messageId ?? null, ...(motivoAvisoHonesto === "pedido_grande" ? { pedidoGrandeDelServidor: true } : {}), ...(cerebroV2 ? { cerebroV2: true, avisoDelServidor: true } : {}), ...modoCtx },
+              { organizationId, channel: "whatsapp", phone, lockedPropertyId: activeEntryBranch?.propertyId ?? null, entryPropertyId: activeEntryBranch?.propertyId ?? null, sourceEventId: messageId ?? null, ...(motivoAvisoHonesto === "pedido_grande" ? { pedidoGrandeDelServidor: true } : {}), avisoDelServidor: true, ...(cerebroV2 ? { cerebroV2: true } : {}), ...modoCtx },
               "escalar_a_humano",
               {
                 customer_name: nombre,
@@ -1776,6 +1777,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
               enIngles: esTextoEnIngles(pendientes.map((m) => m.content)),
             });
             if (guardia.reemplazado) respuesta = guardia.texto;
+            // R11: la dirección guardada que el cliente no dijo en esta conversación no se lee completa (20-dic, L42/C12).
+            respuesta = ocultarDireccionGuardada(respuesta, working.map((m) => ({ role: m.role, content: m.content })));
             // POLÍTICAS v2 «Post-venta»: si el turno pasó una queja / demora / reposición a la sucursal, la respuesta empieza con una disculpa.
             respuesta = conDisculpaPorQueja(respuesta, escalarMotivo, esTextoEnIngles(pendientes.map((m) => m.content)));
             if (guardia.alertar && !preview) {

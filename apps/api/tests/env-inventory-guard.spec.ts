@@ -58,6 +58,10 @@ const EXCLUSIONS: ReadonlySet<string> = new Set([
   "VOZ_EVALS_TRAZA",
   "VOZ_EVALS_TRAZA_CLIENTE",
   "VOZ_CASCADA_SALIDA_JSON",
+  // Mismos arneses: suman la suite extra de casos (adversarios y variantes) y eligen la instruccion de voz con la que se corre la evaluacion.
+  "PM_EVALS_SUITE_EXTRA",
+  "GRUPO_EVALS_SUITE_EXTRA",
+  "VOZ_EVALS_INSTRUCCION",
 ]);
 
 const SOURCE_ROOTS = ["apps/api/src", "apps/api/tests", "apps/web/src", "packages"];

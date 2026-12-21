@@ -90,6 +90,8 @@ export function importesDeTotalHablado(texto: string): number[] {
     let i = marca + 1;
     while (i < tokens.length) {
       const tk = tokens[i]!;
+      // «queda para domicilio en calle 63, número 412» (V06 de la ronda 5): el número de una dirección no es un importe.
+      if (/^(?:calle|numero|colonia|entre|cruzamientos?|avenida|av|privada|manzana|lote|depto|departamento|casa)$/.test(tk)) break;
       const digitos = /^\$?(\d+(?:\.\d{1,2})?)$/.exec(tk);
       if (digitos) {
         const next = tokens[i + 1];

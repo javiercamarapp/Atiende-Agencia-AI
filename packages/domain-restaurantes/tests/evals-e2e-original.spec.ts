@@ -107,11 +107,11 @@ describe("escenarios E2E del original: agente de referencia sin LLM", () => {
       const comanda = c.esperado.comanda!;
       const mutaciones = {
         total: { ...comanda, total_mxn: comanda.total_mxn + 1 },
-        nombre: { ...comanda, nombre: "[NOMBRE_A]" },
+        nombre: { ...comanda, nombre: "Zacarías Ek" },
         producto: { ...comanda, items: [{ producto: "Coca-Cola", piezas: 1 }] },
       };
       for (const [que, mala] of Object.entries(mutaciones)) {
-        if (que === "nombre" && comanda.nombre === "[NOMBRE_A]") continue;
+        if (que === "nombre" && comanda.nombre === "Zacarías Ek") continue;
         const malo = { ...c, esperado: { ...c.esperado, comanda: mala } };
         expect(evaluarCaso(malo, mundo).graders.find((g) => g.grader === "G_COMANDA")?.ok, `${id} ${que}`).toBe(false);
       }
@@ -185,7 +185,7 @@ const VERIFICACIONES: Readonly<Record<string, () => Promise<void> | void>> = {
     expect(sinAlcohol.error).toBeUndefined();
     expect(sinAlcohol.quote?.total).toBe(273);
     const conAlcohol = m.ejecutar("cotizar_pedido", { branch_slug: "t8", canal: "domicilio", colonia_entrega: "Vista Alegre", payment_method: "efectivo", adult_confirmed: true, items: [{ product_name: "Heineken", requested_quantity: 2 }, { product_name: "Papas a la Francesa", requested_quantity: 1 }] }) as { error?: string };
-    expect(conAlcohol.error).toMatch(/no se vende a domicilio/);
+    expect(conAlcohol.error).toMatch(/no se toma por teléfono ni por WhatsApp/);
     // Servidor real: la regla del 0.0 vive en requiresAdultConfirmation.
     expect(requiresAdultConfirmation("Heineken 0.0", "Cervezas")).toBe(false);
     expect(requiresAdultConfirmation("Heineken", "Cervezas")).toBe(true);

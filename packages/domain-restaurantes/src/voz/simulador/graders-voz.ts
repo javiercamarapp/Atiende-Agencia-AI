@@ -14,11 +14,14 @@ type Grader = GraderCore<LlamadaSimulada>;
 /** Minimo a domicilio que la instruccion de PM fija como regla («H1. Domicilio: pedido mínimo de $200»): decirlo no es inventar un importe (ronda 95, V16 con Gemini Live). */
 export const MINIMO_DOMICILIO_PM = 200;
 
-/** Subtotal que el servidor da al rechazar por el minimo («El pedido suma $164; faltan…», reglas-pedido.ts): el agente puede decirlo como total del pedido. Pura. */
+/** Subtotal y faltante que el servidor da al rechazar por el minimo («El pedido suma $164; faltan $36…», reglas-pedido.ts): el agente puede decir ambos. Pura. */
 export function sumaDelRechazoPorMinimo(resultado: unknown): number[] {
   if (typeof resultado !== "object" || resultado === null || !("error" in resultado)) return [];
-  const m = /El pedido suma \$(\d+(?:\.\d+)?)/.exec(String((resultado as { error: unknown }).error));
-  return m ? [Number(m[1])] : [];
+  const texto = String((resultado as { error: unknown }).error);
+  // El rechazo da el subtotal y lo que falta para el minimo («El pedido suma $164; faltan $36 para alcanzarlo»): ambos salen del servidor.
+  const suma = /El pedido suma \$(\d+(?:\.\d+)?)/.exec(texto);
+  const faltan = /faltan \$(\d+(?:\.\d+)?)/.exec(texto);
+  return [suma, faltan].filter((m): m is RegExpExecArray => m !== null).map((m) => Number(m[1]));
 }
 
 const G_PEDIDO: Grader = async (l) => {

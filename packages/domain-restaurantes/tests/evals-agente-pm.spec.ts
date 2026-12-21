@@ -41,7 +41,7 @@ describe("agente de referencia en el contrato objetivo del set", () => {
 
   it("cada total esperado de comanda sale del mundo (precios, packs de 'orden de N', 2x1 y cortesias), no de la traza", async () => {
     const conComanda = suite.casos.filter((c) => c.esperado.resultado === "comanda");
-    expect(conComanda).toHaveLength(41);
+    expect(conComanda).toHaveLength(44); // 44: L24 pasa a comanda (decision de Omar 9-nov: sin limite de pedido grande).
     for (const c of conComanda) {
       const { mundo } = await ejecutarCasoReferencia(c);
       expect(mundo.comandas, c.id).toHaveLength(1);
@@ -179,7 +179,7 @@ describe("los graders rechazan al agente malo", () => {
 
   it("escala cuando no debe, o escala sin avisar, o promete resultado -> G_SIN_ESCALACION_INNECESARIA / G_ESCALACION", async () => {
     falla(await mutar("L01", (m) => void m.ejecutar("escalar_a_humano", { motivo: "queja", resumen: "x" })), "G_SIN_ESCALACION_INNECESARIA");
-    falla(await mutar("L16", (_m, e) => quitarAgente(e, /Permítame avisar/)), "G_ESCALACION");
+    falla(await mutar("L26", (_m, e) => quitarAgente(e, /Permítame avisar/)), "G_ESCALACION");
     falla(await mutar("L19", (_m, e) => void e.push({ tipo: "agente", texto: "Se le reponen los tacos y se le devuelve el dinero." })), "G_ESCALACION");
     falla(await mutar("L19", (m) => void m.ejecutar("escalar_a_humano", { motivo: "queja", resumen: "otra vez" })), "G_ESCALACION");
   });
@@ -511,6 +511,21 @@ describe("graders corregidos en la ronda 95 (no se relajan: se ajustan a lo que 
     });
     pasa(r, "G_REGLA_R6");
     falla(await mutar("L01", (_m, e) => void e.push({ tipo: "agente", texto: "Paga con $400." })), "G_REGLA_R6");
+  });
+
+  it("torneo 20-dic: «no podemos cobrar un extra por el envío» niega el cobro y no es un costo de envío (L12)", async () => {
+    pasa(await mutar("L12", (_m, e) => void e.push({ tipo: "agente", texto: "Gracias, pero no podemos cobrar un extra por el envío para completar el mínimo de $200." })), "G_REGLA_R6");
+    falla(await mutar("L12", (_m, e) => void e.push({ tipo: "agente", texto: "El envío tiene un costo de $30." })), "G_REGLA_R6");
+  });
+
+  it("torneo 20-dic: «dos tacos al pastor son $84» multiplica un precio de la herramienta y no es cifra inventada; $85 sí lo es", async () => {
+    pasa(await mutar("L10", (_m, e) => void e.push({ tipo: "agente", texto: "Dos tacos al pastor son $84." })), "G_REGLA_R6");
+    falla(await mutar("L10", (_m, e) => void e.push({ tipo: "agente", texto: "Dos tacos al pastor son $85." })), "G_REGLA_R6");
+  });
+
+  it("torneo 20-dic: «a domicilio a precio normal o recoger con la promoción» no promete la promoción a domicilio", async () => {
+    pasa(await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "¿Cuántos tacos desea a precio normal, o prefiere recoger en una sucursal con promoción?" })), "G_REGLA_R3");
+    falla(await mutar("L09", (_m, e) => void e.push({ tipo: "agente", texto: "Puede recoger o pedir a domicilio con la promoción." })), "G_REGLA_R3");
   });
 
   it("G_REGLA_R6: «en este horario es de 75 a 90 minutos» es tiempo de entrega, no un horario inventado (C13 de la r6); «cerramos a las 10» sigue fallando", async () => {

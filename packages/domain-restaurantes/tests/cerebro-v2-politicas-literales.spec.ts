@@ -42,8 +42,8 @@ describe("PM_POLICY_RULES_V2 con las reglas del suelto", () => {
     // La espera sigue existiendo solo si alguien configura un umbral: ahí manda lo que devuelva crear_pedido.
     expect(r).toMatch(/por_aprobar/);
   });
-  it("reglas duras: alcohol solo recoger, mínimo $200, 8 km", () => {
-    expect(regla("Reglas duras")).toMatch(/alcohol no \(solo recoger\)/);
+  it("reglas duras: alcohol ni a domicilio ni para recoger (decisión de Javier, 20-dic), mínimo $200, 8 km", () => {
+    expect(regla("Reglas duras")).toMatch(/alcohol no \(ni a domicilio ni para recoger: se compra en la sucursal\)/);
     expect(regla("Reglas duras")).toMatch(/\$200/);
     expect(regla("Reglas duras")).toMatch(/8 km/);
   });

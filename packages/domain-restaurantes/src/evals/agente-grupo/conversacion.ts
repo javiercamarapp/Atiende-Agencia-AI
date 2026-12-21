@@ -120,6 +120,7 @@ async function conversar(caso: CasoGrupo, mundo: MundoGrupo, gateway: LlmGateway
   // Las escalaciones que el modelo pidio con la herramienta y no abrieron toma (aviso sin handoff) tambien cuentan.
   for (const t of turnos) for (const h of t.herramientas) if (h.nombre === "escalar_a_humano" && typeof h.argumentos.motivo === "string" && !escalaciones.includes(h.argumentos.motivo)) escalaciones.push(h.argumentos.motivo);
   const pedidos: PedidoRegistrado[] = [];
+  const envios = new Map((await mundo.repo.listOrderEnvioInfo(mundo.organizationId, ordenes)).map((e) => [e.orderId, e.monto]));
   for (const id of ordenes) {
     const o = await mundo.repo.findOrderById(mundo.organizationId, id);
     if (!o) continue;
@@ -127,6 +128,7 @@ async function conversar(caso: CasoGrupo, mundo: MundoGrupo, gateway: LlmGateway
       id: o.id,
       marca: mundo.marcaPorPropiedad.get(o.propertyId) ?? null,
       total: o.total,
+      envio: envios.get(o.id) ?? 0,
       pago: o.paymentMethod,
       notas: o.notes ?? "",
       domicilio: o.customerAddress !== null && o.customerAddress !== "",

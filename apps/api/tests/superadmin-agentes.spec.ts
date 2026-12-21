@@ -70,6 +70,14 @@ async function setup(opciones: { repo?: InMemoryAgentRunRepository | null; sinSw
 const get = (app: ReturnType<typeof buildApp>, path: string, token: string) => app.request(path, { headers: bearer(token) });
 
 describe("GET /superadmin/agentes", () => {
+  it("no muestra los agentes de las verticales retiradas (Atiende solo opera restaurantes)", async () => {
+    const t = await setup();
+    t.repo!.seedPanel({ ok: true, data: [fila("restaurantes:whatsapp_agent"), fila("citas:data_chat"), fila("despachos:data_chat"), fila("hoteles:whatsapp_agent")] });
+    const sa = await t.superadmin();
+    const b = await cuerpo(await get(t.app, "/superadmin/agentes", sa.token));
+    expect(b.agentes.map((a: { id: string }) => a.id)).toEqual(["restaurantes:whatsapp_agent"]);
+  });
+
   it("sin sesion 401 y un staff normal (no superadmin) 403 en ambas rutas", async () => {
     const t = await setup();
     const st = await t.s.staff();
@@ -111,7 +119,7 @@ describe("GET /superadmin/agentes", () => {
       ok: true,
       data: [
         fila("restaurantes:whatsapp_agent", { corridas30d: 3, corridasOk30d: 2, costo30dMicroUsd: 20_000, llamadas30d: 2, ultimaCorridaEn: "2026-10-01T10:00:00.000Z", ultimaCorridaEstado: "fallo", presupuestoDiaMicroUsd: 5_000_000 }),
-        fila("citas:data_chat", { canal: "panel" }),
+        fila("restaurantes:data_chat", { canal: "panel" }),
       ],
     });
     const sa = await t.superadmin();
@@ -126,7 +134,7 @@ describe("GET /superadmin/agentes", () => {
       ultimaCorrida: { en: "2026-10-01T10:00:00.000Z", estado: "fallo" },
       insumos: "fuera de alcance",
     });
-    const vacio = b.agentes.find((x: { id: string }) => x.id === "citas:data_chat");
+    const vacio = b.agentes.find((x: { id: string }) => x.id === "restaurantes:data_chat");
     expect(vacio).toMatchObject({ exito30d: { corridas: 0, ok: 0, porcentaje: null }, costo30dUsd: 0, ultimaCorrida: null, presupuestoDiaUsd: null });
   });
 

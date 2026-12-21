@@ -39,7 +39,13 @@ export interface ConocimientoGrupo {
 export const cargarMenuGrupo = (): MenuGrupo => leer<MenuGrupo>("menu-grupo.json");
 export const cargarZonasGrupo = (): ZonasGrupo => leer<ZonasGrupo>("zonas-grupo.json");
 export const cargarConocimientoGrupo = (): ConocimientoGrupo => leer<ConocimientoGrupo>("conocimiento-grupo.json");
-export const cargarCasosGrupo = (): readonly CasoGrupo[] => leer<{ casos: CasoGrupo[] }>("casos-grupo.json").casos;
+export const cargarCasosGrupo = (): readonly CasoGrupo[] => {
+  const base = leer<{ casos: CasoGrupo[] }>("casos-grupo.json").casos;
+  // Solo corridas manuales: GRUPO_EVALS_SUITE_EXTRA=casos-grupo-adversarios.json suma esos casos a los de siempre.
+  const extra = typeof process !== "undefined" ? process.env.GRUPO_EVALS_SUITE_EXTRA : undefined;
+  const archivos = (extra ?? "").split(",").map((a) => a.trim()).filter((a) => /^[a-z0-9-]+\.json$/.test(a));
+  return archivos.length === 0 ? base : [...base, ...archivos.flatMap((a) => leer<{ casos: CasoGrupo[] }>(a).casos)];
+};
 
 /** Fila de configuracion del agente PROPUESTA a nivel organizacion (hoy la cuenta solo tiene filas por sucursal y el numero del
  * grupo no esta ligado a ninguna sucursal, asi que el turno cae a la configuracion por omision). La misma va en config-propuesta.sql. */
@@ -76,6 +82,9 @@ const MARCAS: readonly SlugMarca[] = ["sandritos", "dirty-chicken", "salamanca-e
 /** Texto ficticio del arnes: ni banco real ni numeros de cuenta. */
 export const DATOS_TRANSFERENCIA_DE_PRUEBA = "Banco de prueba del arnés, titular de prueba, cuenta de ejemplo (dato ficticio).";
 
+/** Tarifa de envio del grupo tal como esta en produccion (branch_detail.envio_*, leida el 21-dic-2026). */
+const TARIFA_ENVIO_GRUPO = { base: 40, kmIncluidos: 4, precioKmAdicional: 7, recargoLluvia: 10, kmMaximo: null } as const;
+
 export async function construirMundoGrupo(opciones: { readonly variante: VarianteMundo; readonly caso?: CasoGrupo }): Promise<MundoGrupo> {
   const menu = cargarMenuGrupo();
   const zonas = cargarZonasGrupo();
@@ -98,6 +107,9 @@ export async function construirMundoGrupo(opciones: { readonly variante: Variant
     for (const m of z.cubren) zonaIds[m].push(id);
   }
   for (const m of MARCAS) repo.seedBranchDeliveryZones(propiedadPorMarca[m], zonaIds[m]);
+  // Tarifa de envio por distancia igual a la de produccion (21-dic-2026: las tres sucursales del grupo con $40 hasta 4 km,
+  // +$7 por km, +$10 con lluvia, sin tope): cotizar_pedido trae el renglon Envio como lo vera el cliente real.
+  for (const m of MARCAS) await repo.guardarTarifaEnvio(organizationId, propiedadPorMarca[m], TARIFA_ENVIO_GRUPO);
 
   const categorias = new Map<string, string>();
   const productoPorId = new Map<string, { marca: SlugMarca; nombre: string; precio: number }>();

@@ -257,9 +257,9 @@ describe("prompt de PM (PM-C3): contenido del cerebro, sin aflojar reglas vigent
     expect(p).toMatch(/Playa, Chicxulub \(969 688 4195\): de temporada/);
   });
 
-  it("H2 ya no prohibe el alcohol para recoger (sin respaldo del dueno; solo a domicilio) y H8 conserva las alergias", () => {
-    expect(p).not.toContain("adquirirlo directamente en la sucursal al recoger");
-    expect(p).toMatch(/H2\. Nada de alcohol a domicilio/);
+  it("H2 prohibe el alcohol a domicilio y para recoger (decision de Javier, 20-dic: se compra en la sucursal) y H8 conserva las alergias", () => {
+    expect(p).toMatch(/H2\. Nada de alcohol a domicilio ni para recoger/);
+    expect(p).toMatch(/se adquiere directamente en la sucursal/);
     expect(p).toMatch(/H8\. No decida usted:.*alergias\. Todo eso se escala/);
     expect(p).toContain("alergia_salud");
   });
