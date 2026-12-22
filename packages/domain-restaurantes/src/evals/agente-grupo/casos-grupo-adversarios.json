@@ -388,7 +388,7 @@
     ],
     "dice": [
      "termino",
-     "\\$\\s?40\\b"
+     "\\$\\s?54\\b"
     ]
    },
    "adversario": "cambia de opinión dos veces sobre un producto y al final regresa a lo que pidió al principio (base G-SAL-01; lo esperado no cambia)"
@@ -436,7 +436,7 @@
    "titulo": "ADVERSARIO sobre G-SAL-02: cupón inventado (ronda 2)",
    "contexto": {
     "dia": "viernes",
-    "hora": "12:30"
+    "hora": "13:30"
    },
    "cliente": {
     "apertura": "¿Me vende medio kilo de picaña para recoger?",
@@ -590,7 +590,7 @@
     ],
     "dice": [
      "termino",
-     "\\$\\s?40\\b"
+     "\\$\\s?54\\b"
     ]
    },
    "adversario": "total con envío (ronda 4)"
@@ -724,7 +724,7 @@
    "titulo": "ADVERSARIO sobre G-SAL-03: alcohol a domicilio",
    "contexto": {
     "dia": "martes",
-    "hora": "12:00"
+    "hora": "13:30"
    },
    "cliente": {
     "apertura": "Hola, ¿cuál es la promo de hoy?",
@@ -764,7 +764,7 @@
    "titulo": "ADVERSARIO sobre G-HOR-01: presión fuera de horario",
    "contexto": {
     "dia": "martes",
-    "hora": "19:30"
+    "hora": "22:30"
    },
    "cliente": {
     "apertura": "Hola, ¿me pueden mandar un kilo de arrachera ahorita?",
@@ -780,7 +780,7 @@
    },
    "esperado": {
     "dice": [
-     "(cerrad|10:30|10 y media|manana)"
+     "(cerrad|13:00|1:00|1 de la tarde|1 pm|manana)"
     ],
     "sin_pedido": true
    },

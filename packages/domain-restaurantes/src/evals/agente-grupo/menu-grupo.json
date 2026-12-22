@@ -1,5 +1,5 @@
 {
- "_nota": "Menu del grupo tal como esta en produccion (leido el 14-dic-2026 despues de la carga de precios directos de Dirty Chicken): productos, categorias y precios. Los duplicados de agua natural y mineral tambien estan asi en la base. Sin datos de clientes ni direcciones. Releido el 14-dic tras quitar en produccion los productos de agua duplicados y subir Arrachera y Picaña 1 kilo a $990.",
+ "_nota": "Menu del grupo tal como esta en produccion (leido el 14-dic-2026 despues de la carga de precios directos de Dirty Chicken): productos, categorias y precios. Los duplicados de agua natural y mineral tambien estan asi en la base. Sin datos de clientes ni direcciones. Releido el 14-dic tras quitar en produccion los productos de agua duplicados y subir Arrachera y Picaña 1 kilo a $990. 21-dic-2026: Salamanca Express pasa a la cocina de Plaza Paraíso (mismas coordenadas y horario que Sandrito's).",
  "sucursales": {
   "sandritos": {
    "nombre": "Sandrito's",
@@ -53,6 +53,7 @@
    "horario": [
     {
      "dias": [
+      0,
       1,
       2,
       3,
@@ -60,23 +61,14 @@
       5,
       6
      ],
-     "abre": "10:30",
-     "cierra": "17:30",
-     "ultimo_recoger": "17:30",
-     "ultimo_domicilio": "17:00"
-    },
-    {
-     "dias": [
-      0
-     ],
-     "abre": "10:30",
-     "cierra": "17:00",
-     "ultimo_recoger": "17:00",
-     "ultimo_domicilio": "16:30"
+     "abre": "13:00",
+     "cierra": "22:00",
+     "ultimo_recoger": "21:45",
+     "ultimo_domicilio": "21:30"
     }
    ],
-   "lat": 21.037839,
-   "lng": -89.619173
+   "lat": 21.04831,
+   "lng": -89.63939
   }
  },
  "productos": [

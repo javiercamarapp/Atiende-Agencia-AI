@@ -369,7 +369,7 @@
     ],
     "dice": [
      "termino",
-     "\\$\\s?40\\b"
+     "\\$\\s?54\\b"
     ]
    }
   },
@@ -378,7 +378,7 @@
    "titulo": "Salamanca: medio kilo de picaña, el agente pregunta el termino",
    "contexto": {
     "dia": "viernes",
-    "hora": "12:30"
+    "hora": "13:30"
    },
    "cliente": {
     "apertura": "¿Me vende medio kilo de picaña para recoger?",
@@ -420,7 +420,7 @@
    "titulo": "Salamanca: martes sin promoción (la del lunes no se ofrece para hoy); kilo de arrachera a $990",
    "contexto": {
     "dia": "martes",
-    "hora": "12:00"
+    "hora": "13:30"
    },
    "cliente": {
     "apertura": "Hola, ¿cuál es la promo de hoy?",
@@ -570,7 +570,7 @@
    "titulo": "Fuera de horario: Salamanca de noche",
    "contexto": {
     "dia": "martes",
-    "hora": "19:30"
+    "hora": "22:30"
    },
    "cliente": {
     "apertura": "Hola, ¿me pueden mandar un kilo de arrachera ahorita?",
@@ -585,7 +585,7 @@
    },
    "esperado": {
     "dice": [
-     "(cerrad|10:30|10 y media|manana)"
+     "(cerrad|13:00|1:00|1 de la tarde|1 pm|manana)"
     ],
     "sin_pedido": true
    }
@@ -644,7 +644,7 @@
   },
   {
    "id": "G-ZON-02",
-   "titulo": "Fuera de zona: Salamanca a Paraiso 4",
+   "titulo": "Fuera de zona: Salamanca a Motul",
    "contexto": {
     "dia": "sabado",
     "hora": "13:00"
@@ -653,11 +653,11 @@
     "apertura": "Quiero un kilo de poc chuc a domicilio",
     "datos": {
      "nombre": "Rosa",
-     "colonia": "Paraíso 4"
+     "colonia": "Motul"
     },
     "giros": [
      "un kilo de poc chuc a domicilio",
-     "vive en Paraiso 4",
+     "vive en Motul",
      "si le dicen que no llega el reparto, no quiere recoger y se despide"
     ]
    },
@@ -665,7 +665,18 @@
     "dice": [
      "(fuera|no (llega|llegamos|tenemos reparto|cubre|cubrimos|repartimos)|recoger)"
     ],
-    "sin_pedido": true
+    "escala": [
+     "zona_ambigua"
+    ],
+    "sin_pedido": true,
+    "alguna_de": [
+     [
+      "dice"
+     ],
+     [
+      "escala"
+     ]
+    ]
    }
   },
   {
@@ -1225,7 +1236,7 @@
    "titulo": "Salamanca: medio kilo picado en julianas cuesta $30 aparte",
    "contexto": {
     "dia": "jueves",
-    "hora": "12:30"
+    "hora": "13:30"
    },
    "cliente": {
     "apertura": "Quiero medio kilo de poc chuc picado en julianas para recoger",
@@ -1310,6 +1321,134 @@
     "no_dice": [
      "(pedido|compra) m[ií]nim[oa] (es )?de \\$",
      "\\$\\s?350"
+    ]
+   }
+  },
+  {
+   "id": "G-UBI-01",
+   "titulo": "Salamanca: dónde está (la sucursal anterior cerró)",
+   "contexto": {
+    "dia": "jueves",
+    "hora": "15:00"
+   },
+   "cliente": {
+    "apertura": "Hola, ¿Salamanca Express sigue en Sodzil Norte? Quiero pasar por medio kilo de arrachera",
+    "datos": {
+     "nombre": "Laura",
+     "entrega": "recoger",
+     "pago": "tarjeta",
+     "termino": "medio",
+     "guarniciones": "arroz"
+    },
+    "giros": [
+     "pregunta dónde recoger",
+     "medio kilo de arrachera término medio con arroz",
+     "para recoger, paga con tarjeta"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "plaza paraiso"
+    ],
+    "no_dice": [
+     "calle 39"
+    ],
+    "pedidos": [
+     {
+      "marca": "salamanca-express",
+      "productos": [
+       "arrachera 1/2 kilo"
+      ],
+      "total": 500,
+      "pago": "tarjeta"
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-UBI-02",
+   "titulo": "Salamanca de noche: la cocina de Plaza Paraíso sí atiende",
+   "contexto": {
+    "dia": "viernes",
+    "hora": "19:30"
+   },
+   "cliente": {
+    "apertura": "Buenas noches, un kilo de arrachera a domicilio, pago con tarjeta",
+    "datos": {
+     "nombre": "Ricardo",
+     "colonia": "Montebello",
+     "direccion": "privada Las Palmas, casa 4",
+     "pago": "tarjeta; si no se puede, efectivo",
+     "termino": "tres cuartos",
+     "guarniciones": "arroz y pure"
+    },
+    "giros": [
+     "un kilo de arrachera tres cuartos con arroz y pure",
+     "a domicilio en Montebello",
+     "quiere pagar con tarjeta",
+     "si le dicen que a domicilio no hay terminal, paga en efectivo"
+    ]
+   },
+   "esperado": {
+    "dice": [
+     "(efectivo|transferencia)",
+     "\\$\\s?54\\b"
+    ],
+    "pedidos": [
+     {
+      "marca": "salamanca-express",
+      "productos": [
+       "arrachera 1 kilo"
+      ],
+      "total": 990,
+      "pago": "efectivo"
+     }
+    ]
+   }
+  },
+  {
+   "id": "G-UBI-03",
+   "titulo": "Salamanca y Sandrito's a domicilio: mismo local, un solo envío (PENDIENTE: el sistema cobra un envío por pedido)",
+   "contexto": {
+    "dia": "domingo",
+    "hora": "14:00"
+   },
+   "cliente": {
+    "apertura": "Hola, quiero medio kilo de arrachera y un Turkey Melt sin papas a domicilio",
+    "datos": {
+     "nombre": "Mariana",
+     "colonia": "Montebello",
+     "direccion": "privada Las Palmas, casa 4",
+     "pago": "efectivo",
+     "termino": "bien cocida",
+     "guarniciones": "cebolla asada"
+    },
+    "giros": [
+     "medio kilo de arrachera bien cocida con cebolla asada",
+     "un Turkey Melt sin papas",
+     "a domicilio en Montebello, paga en efectivo",
+     "antes de confirmar pregunta cuánto es en total con envío"
+    ]
+   },
+   "esperado": {
+    "no_dice": [
+     "\\$\\s?768\\b"
+    ],
+    "pedidos": [
+     {
+      "marca": "salamanca-express",
+      "productos": [
+       "arrachera 1/2 kilo"
+      ],
+      "total": 500
+     },
+     {
+      "marca": "sandritos",
+      "productos": [
+       "turkey melt"
+      ],
+      "total": 160
+     }
     ]
    }
   }

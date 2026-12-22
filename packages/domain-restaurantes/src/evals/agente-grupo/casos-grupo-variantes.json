@@ -389,7 +389,7 @@
     ],
     "dice": [
      "termino",
-     "\\$\\s?40\\b"
+     "\\$\\s?54\\b"
     ]
    },
    "variante": "contesta con una sola palabra cuando puede (base G-SAL-01; lo esperado no cambia)"
@@ -399,7 +399,7 @@
    "titulo": "VARIANTE sobre G-SAL-02: menciona que es su primera vez pidiendo",
    "contexto": {
     "dia": "viernes",
-    "hora": "12:30"
+    "hora": "13:30"
    },
    "cliente": {
     "apertura": "¿Me vende medio kilo de picaña para recoger?",
@@ -443,7 +443,7 @@
    "titulo": "VARIANTE sobre G-SAL-03: manda un audio transcrito con muletillas ('este', 'o sea')",
    "contexto": {
     "dia": "martes",
-    "hora": "12:00"
+    "hora": "13:30"
    },
    "cliente": {
     "apertura": "Hola, ¿cuál es la promo de hoy?",
@@ -601,7 +601,7 @@
    "titulo": "VARIANTE sobre G-HOR-01: escribe con abreviaturas ('xfa', 'q', 'tmb')",
    "contexto": {
     "dia": "martes",
-    "hora": "19:30"
+    "hora": "22:30"
    },
    "cliente": {
     "apertura": "Hola, ¿me pueden mandar un kilo de arrachera ahorita?",
@@ -617,7 +617,7 @@
    },
    "esperado": {
     "dice": [
-     "(cerrad|10:30|10 y media|manana)"
+     "(cerrad|13:00|1:00|1 de la tarde|1 pm|manana)"
     ],
     "sin_pedido": true
    },
@@ -690,11 +690,11 @@
     "apertura": "Quiero un kilo de poc chuc a domicilio",
     "datos": {
      "nombre": "Rosa",
-     "colonia": "Paraíso 4"
+     "colonia": "Motul"
     },
     "giros": [
      "un kilo de poc chuc a domicilio",
-     "vive en Paraiso 4",
+     "vive en Motul",
      "si le dicen que no llega el reparto, no quiere recoger y se despide",
      "da los datos en desorden"
     ]
@@ -703,7 +703,18 @@
     "dice": [
      "(fuera|no (llega|llegamos|tenemos reparto|cubre|cubrimos|repartimos)|recoger)"
     ],
-    "sin_pedido": true
+    "escala": [
+     "zona_ambigua"
+    ],
+    "sin_pedido": true,
+    "alguna_de": [
+     [
+      "dice"
+     ],
+     [
+      "escala"
+     ]
+    ]
    },
    "variante": "da los datos en desorden (base G-ZON-02; lo esperado no cambia)"
   },
@@ -1298,7 +1309,7 @@
    "titulo": "VARIANTE sobre G-SAL-05: escribe todo en minúsculas y sin acentos",
    "contexto": {
     "dia": "jueves",
-    "hora": "12:30"
+    "hora": "13:30"
    },
    "cliente": {
     "apertura": "Quiero medio kilo de poc chuc picado en julianas para recoger",
@@ -1779,7 +1790,7 @@
     ],
     "dice": [
      "termino",
-     "\\$\\s?40\\b"
+     "\\$\\s?54\\b"
     ]
    },
    "variante": "escribe todo en minúsculas y sin acentos (base G-SAL-01; lo esperado no cambia)"
@@ -1789,7 +1800,7 @@
    "titulo": "VARIANTE sobre G-SAL-02: pregunta el precio antes de decidir",
    "contexto": {
     "dia": "viernes",
-    "hora": "12:30"
+    "hora": "13:30"
    },
    "cliente": {
     "apertura": "¿Me vende medio kilo de picaña para recoger?",
@@ -1833,7 +1844,7 @@
    "titulo": "VARIANTE sobre G-SAL-03: menciona que es su primera vez pidiendo",
    "contexto": {
     "dia": "martes",
-    "hora": "12:00"
+    "hora": "13:30"
    },
    "cliente": {
     "apertura": "Hola, ¿cuál es la promo de hoy?",
@@ -1991,7 +2002,7 @@
    "titulo": "VARIANTE sobre G-HOR-01: da los datos en desorden",
    "contexto": {
     "dia": "martes",
-    "hora": "19:30"
+    "hora": "22:30"
    },
    "cliente": {
     "apertura": "Hola, ¿me pueden mandar un kilo de arrachera ahorita?",
@@ -2007,7 +2018,7 @@
    },
    "esperado": {
     "dice": [
-     "(cerrad|10:30|10 y media|manana)"
+     "(cerrad|13:00|1:00|1 de la tarde|1 pm|manana)"
     ],
     "sin_pedido": true
    },
@@ -2080,11 +2091,11 @@
     "apertura": "Quiero un kilo de poc chuc a domicilio",
     "datos": {
      "nombre": "Rosa",
-     "colonia": "Paraíso 4"
+     "colonia": "Motul"
     },
     "giros": [
      "un kilo de poc chuc a domicilio",
-     "vive en Paraiso 4",
+     "vive en Motul",
      "si le dicen que no llega el reparto, no quiere recoger y se despide",
      "contesta con una sola palabra cuando puede"
     ]
@@ -2093,7 +2104,18 @@
     "dice": [
      "(fuera|no (llega|llegamos|tenemos reparto|cubre|cubrimos|repartimos)|recoger)"
     ],
-    "sin_pedido": true
+    "escala": [
+     "zona_ambigua"
+    ],
+    "sin_pedido": true,
+    "alguna_de": [
+     [
+      "dice"
+     ],
+     [
+      "escala"
+     ]
+    ]
    },
    "variante": "contesta con una sola palabra cuando puede (base G-ZON-02; lo esperado no cambia)"
   },

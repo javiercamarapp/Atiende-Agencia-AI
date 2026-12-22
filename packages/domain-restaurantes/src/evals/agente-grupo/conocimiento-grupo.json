@@ -6,14 +6,14 @@
    "tipo": "politica",
    "prioridad": 95,
    "sucursal": null,
-   "texto": "Sandrito's y Dirty Chicken: para recoger efectivo o tarjeta; a domicilio efectivo o transferencia (el repartidor no lleva terminal). Salamanca Express: efectivo, tarjeta o transferencia. Para transferencia use payment_method transferencia en cotizar_pedido y crear_pedido: al registrar el pedido el sistema le manda al cliente los datos para pagar. Usted nunca escribe una CLABE ni un número de cuenta, y nunca da un pago por recibido: lo verifica el equipo."
+   "texto": "Las tres marcas: para recoger efectivo o tarjeta; a domicilio efectivo o transferencia (el repartidor no lleva terminal). Para transferencia use payment_method transferencia en cotizar_pedido y crear_pedido: al registrar el pedido el sistema le manda al cliente los datos para pagar. Usted nunca escribe una CLABE ni un número de cuenta, y nunca da un pago por recibido: lo verifica el equipo."
   },
   {
    "titulo": "Cómo elegir la marca",
    "tipo": "politica",
    "prioridad": 95,
    "sucursal": null,
-   "texto": "Este WhatsApp atiende tres marcas: Sandrito's (sándwiches, burritos, pasta), Dirty Chicken (chicken tenders, hamburguesas de pollo, papas, elote, macarrones) y Salamanca Express (cortes por kilo, platillos de 250 g, pepitos, burros y hamburguesas de res). La marca la decide lo que pide el cliente: busque con buscar_producto en esa marca (branch_slug sandritos, dirty-chicken o salamanca-express). Si el producto existe en dos marcas o no dice qué quiere, pregunte una vez qué se le antoja; no mande listas. buscar_sucursal_cercana solo dice si hay reparto y a cuántos km; no decide la marca. Dos marcas = dos pedidos. Sandrito's y Dirty Chicken salen del mismo local: un solo envío; con Salamanca se cobra además el envío desde Sodzil Norte."
+   "texto": "Este WhatsApp atiende tres marcas: Sandrito's (sándwiches, burritos, pasta), Dirty Chicken (chicken tenders, hamburguesas de pollo, papas, elote, macarrones) y Salamanca Express (cortes por kilo, platillos de 250 g, pepitos, burros y hamburguesas de res). La marca la decide lo que pide el cliente: busque con buscar_producto en esa marca (branch_slug sandritos, dirty-chicken o salamanca-express). Si el producto existe en dos marcas o no dice qué quiere, pregunte una vez qué se le antoja; no mande listas. buscar_sucursal_cercana solo dice si hay reparto y a cuántos km; no decide la marca. Dos marcas = dos pedidos. Las tres salen del mismo local: un solo envío."
   },
   {
    "titulo": "El envío lo calcula el sistema",
@@ -76,7 +76,7 @@
    "tipo": "faq",
    "prioridad": 80,
    "sucursal": null,
-   "texto": "Sandrito's y Dirty Chicken: todos los días de 13:00 a 22:00 en Plaza Paraíso. Salamanca Express: lunes a sábado de 10:30 a 17:30 y domingo de 10:30 a 17:00; el último pedido a domicilio sale media hora antes del cierre."
+   "texto": "Las tres marcas: todos los días de 13:00 a 22:00 en Plaza Paraíso; el último pedido a domicilio se toma a las 21:30."
   },
   {
    "titulo": "Pasta Alfredo con pollo búfalo",
@@ -97,7 +97,7 @@
    "tipo": "faq",
    "prioridad": 70,
    "sucursal": null,
-   "texto": "Sandrito's y Dirty Chicken comparten cocina en Plaza Paraíso. Salamanca Express está en Hacienda Sodzil Norte; se puede recoger en el local o pedir a domicilio. (Dirección exacta omitida en este fixture.)"
+   "texto": "Las tres marcas salen de la misma cocina: Plaza Paraíso, Av. Industrias No Contaminantes, local 19, en la parte de atrás de la plaza; se puede recoger ahí o pedir a domicilio. Salamanca Express ya no está en Sodzil Norte. El Salamanca de Altabrisa es otro restaurante: aquí no se toman sus pedidos."
   },
   {
    "titulo": "Pasta Alfredo con pollo búfalo",
