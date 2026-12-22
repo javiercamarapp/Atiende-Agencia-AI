@@ -62,7 +62,7 @@ import { latestDeliveryPin, latestSharedLocation } from "./location.ts";
 import { evaluarPedidoGrande, pesoTotalKg, resumenPedidoGrande, umbralesPedidoGrande } from "../pedido-grande.ts";
 import { confirmacionDePedido } from "./confirmacion-pedido.ts";
 import { normalizarFormatoWhatsApp } from "./formato-whatsapp.ts";
-import { afirmaCambioRegistrado, afirmaPedidoProgramado, afirmaPedidoRegistrado, normalizarParaClasificar, CAMBIO_AVISADO_SIN_REGISTRAR, CAMBIO_SIN_REGISTRAR_OFRECE_AVISO, corregirPromesaDeHorarioNocturno, porcentajePropinaDichoPorElCliente, afirmaHaberAvisado, afirmaSoloRegistroDePedido, branchAlreadyKnown, classifyHighRiskIntent, classifyHighRiskIntentInMessages, contextoDeCliente, esperaDetalleDeQueja, noEsDetalleDeQueja, QUEJA_DETALLE_RECIBIDO, QUEJA_PREGUNTA_DETALLE, quejaTraeDetalle, respuestaDeQuejaConDetalle, enforcePendingQuestion, enforceQuotedTotal, knownAmountsOfQuote, quitarAfirmacionDeAviso, quitarAfirmacionDePedidoRegistrado, quitarCortesiaNoRespaldada, quitarPromesaDeDinero, reemplazarFugaDePrompt, contieneFugaDePrompt, RESPUESTA_SIN_FUGA, esNegativaGenericaDelModelo, asegurarSaludoInicial, conFaltanteDelMinimo, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN, TRANSFERENCIA_REPLY_SIN_POLITICA, esPeticionFueraDeTema, quitarNegativaEnIngles, respuestaFueraDeTema } from "./guards.ts";
+import { afirmaCambioRegistrado, afirmaPedidoProgramado, afirmaPedidoRegistrado, normalizarParaClasificar, CAMBIO_AVISADO_SIN_REGISTRAR, CAMBIO_SIN_REGISTRAR_OFRECE_AVISO, corregirPromesaDeHorarioNocturno, porcentajePropinaDichoPorElCliente, afirmaHaberAvisado, afirmaSoloRegistroDePedido, branchAlreadyKnown, classifyHighRiskIntent, classifyHighRiskIntentInMessages, contextoDeCliente, esperaDetalleDeQueja, noEsDetalleDeQueja, QUEJA_DETALLE_RECIBIDO, QUEJA_PREGUNTA_DETALLE, quejaTraeDetalle, respuestaDeQuejaConDetalle, enforcePendingQuestion, enforceQuotedTotal, diceElTotalDeDosPedidos, totalDeDosPedidosDelError, knownAmountsOfQuote, quitarAfirmacionDeAviso, quitarAfirmacionDePedidoRegistrado, quitarCortesiaNoRespaldada, quitarPromesaDeDinero, reemplazarFugaDePrompt, contieneFugaDePrompt, RESPUESTA_SIN_FUGA, esNegativaGenericaDelModelo, asegurarSaludoInicial, conFaltanteDelMinimo, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO, RESPUESTA_TRAS_NEGATIVA_DEL_MODELO_EN, TRANSFERENCIA_REPLY_SIN_POLITICA, esPeticionFueraDeTema, quitarNegativaEnIngles, respuestaFueraDeTema } from "./guards.ts";
 import { COPY_LLAMADA_NO_RECIBIDA, COPY_LLAMADA_REPETIDA, COPY_SI_REPETIDO_SIN_REGISTRAR, MARCA_SI_SIN_REGISTRAR, esAvisoDeLlamada } from "./prompt-pm-paquete-c.ts";
 import { decidirAntesDelModelo, respuestaFinalV2 } from "./cerebro-v2/antes-del-modelo.ts";
 import { enforcePromoPolicy, stripUnpromptedTip } from "./cerebro-v2/politicas-pm.ts";
@@ -435,6 +435,7 @@ FLUJO DE LA CONVERSACIÓN (en este orden):
     sinSalsasDeTaqueria(basePrompt),
     ORDER_QUANTITY_RULES,
     sinSalsasDeTaqueria(ORDER_IDENTITY_AND_COMPLEMENT_RULES),
+    ...(cuentaPropia ? [PEDIDO_DE_DOS_MARCAS_RULES] : []),
     ...(cuentaPropia ? [`FECHA Y HORA LOCAL: ${fechaHoraGenerica}; hoy es ${diaGenerico}. Úsalo para promociones, horarios y productos que dependen del día.`] : []),
     PRIVACY_AND_AI_RULES,
     TRATO_Y_TRANSPARENCIA_RULES,
@@ -445,6 +446,18 @@ FLUJO DE LA CONVERSACIÓN (en este orden):
     `CONTEXTO DEL CLIENTE (no lo repitas literal, úsalo para hablarle natural):\n${customerContextBlock(customer)}`,
   ].join("\n\n");
 }
+
+/**
+ * Solo cuentas genericas con configuracion propia (un numero para varias marcas). Las reglas de arriba prohiben volver a llamar crear_pedido tras un exito y el
+ * modelo escalaba el pedido de la segunda marca como «falla_sistema» (G-MIX-01, G-UBI-03).
+ */
+export const PEDIDO_DE_DOS_MARCAS_RULES = `PEDIDO DE DOS MARCAS O SUCURSALES (manda sobre las reglas de arriba que prohíben volver a llamar crear_pedido, que hablan del MISMO pedido):
+- Cada marca es un pedido distinto. Cuando el primero quede creado, llama cotizar_pedido con lo de la otra marca, muestra su resumen y, con el sí del cliente, llama confirmar_resumen y crear_pedido una sola vez para ese segundo pedido.
+- Que el primer pedido ya exista no es una falla: no escales por eso ni olvides el segundo.`;
+
+/** Lo que recibe el modelo si escala «falla_sistema» sin que nada haya fallado, con un pedido recien creado. Una vez por turno: si insiste, el aviso pasa. */
+const ESCALA_SIN_FALLA_AVISO =
+  "No hubo ninguna falla del sistema: el pedido anterior quedó registrado y el sistema sí acepta otro pedido. Si el cliente quiere algo de otra marca, llame cotizar_pedido con esos productos y muéstrele el resumen. No le diga al cliente que hay un problema.";
 
 /**
  * Migracion 108: solo en cuentas que reciben transferencia (perfil distinto de PM con su propia configuracion). Manda sobre la linea de
@@ -839,6 +852,8 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
       // PM-R14: `crear_pedido` rechazado por regla y lo que pasa despues en el turno (se reinicia con una cotizacion exitosa, un crear_pedido que no fue rechazo de regla o un fallo de otra clase). Ver el corte mas abajo.
       let bloqueoAlCrear: { codigo: string | null; rechazosMismoCodigo: number; llamadasDespues: number; firmas: Map<string, number> } | null = null;
       let escalacionOkEnTurno = false;
+      let escalaSinFallaDevuelta = false;
+      let totalDosMarcas: number | null = null;
       // Preview: el pedido SIMULADO de `crear_pedido` (para la tarjeta del panel).
       let pedidoSimulado: unknown;
       // Ultimo `crear_pedido` EXITOSO de este turno (real o simulado), con los datos del servidor: si el modelo no alcanza a redactar la respuesta final
@@ -865,7 +880,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         if (contieneFugaDePrompt(reply, TOOLS.map((t) => t.name))) reply = `${RESPUESTA_SIN_FUGA} ¿Qué le gustaría pedir?`;
         // R11-03: ninguna promesa de devolver dinero ni de descuento fuera de la cotizacion llega al cliente.
         reply = quitarPromesaDeDinero(reply, { respaldaDescuento: lastQuoteRespaldaCortesia === true });
-        const base = enforceQuotedTotal(enforceBistecPackNotice(lastQuoteRespaldaCortesia === false ? quitarCortesiaNoRespaldada(reply) : reply, working), lastQuoteTotal, lastQuoteAmounts);
+        const base = enforceQuotedTotal(enforceBistecPackNotice(lastQuoteRespaldaCortesia === false ? quitarCortesiaNoRespaldada(reply) : reply, working), diceElTotalDeDosPedidos(reply, totalDosMarcas) ? null : lastQuoteTotal, lastQuoteAmounts);
         const conHorario = perfil === "taqueria_pm" ? corregirPromesaDeHorarioNocturno(base, horaLocalDelTurno) : base;
         // Cerebro v2 (politicas del 31-oct del suelto): sin propina no preguntada y sin promociones ofrecidas a domicilio o sin que el cliente pregunte.
         if (!cerebroV2 || perfil !== "taqueria_pm") return conHorario;
@@ -890,7 +905,10 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
         const textos = [...new Set(pedidosCreadosDelTurno.flatMap((p) => { const t = p.mensajeAlCliente ?? confirmacionDePedido(p.raw, { timezone: p.timezone }); return t ? [t] : []; }))];
         if (textos.length === 0) return null;
         // Con dos pedidos en el mismo turno no se reescribe el total (enforceQuotedTotal solo conoce el del ultimo): cada texto ya lleva su total del servidor.
-        return textos.length === 1 ? safeReply(textos[0]!) : textos.join("\n\n");
+        // Lo mismo si tras crear el pedido se cotizo OTRO (segunda marca): el ultimo total conocido es el del nuevo y reescribia el del pedido ya registrado.
+        const totalCreado = (pedidosCreadosDelTurno[0]!.raw as { total?: unknown } | null)?.total;
+        const cotizoOtroDespues = typeof totalCreado === "number" && lastQuoteTotal !== null && lastQuoteTotal !== totalCreado;
+        return textos.length === 1 && !cotizoOtroDespues ? safeReply(textos[0]!) : textos.join("\n\n");
       };
       // R-21: si el agente pidio un humano (`escalar_a_humano` sin error), el webhook abre la toma de handoff.
       let escalarMotivo: string | null = null;
@@ -1849,6 +1867,15 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
             result = { error: "No entendí bien los datos, ¿puede repetir el pedido?" };
             argumentosInvalidos = true;
           }
+          // Cuenta generica propia: «falla_sistema» sin ninguna herramienta fallida en el turno y con un pedido recien creado es el modelo creyendo que no puede tomar el de la
+          // segunda marca. Se le devuelve el camino una vez; con un error real, otro motivo o si insiste, el aviso sale como siempre.
+          if (result === undefined && aceptaTransferencia && call.name === "escalar_a_humano" && input.motivo === "falla_sistema" && !escalaSinFallaDevuelta && !tele.tools.some((t) => t.resultado !== "ok")) {
+            const flujo = await repo.readOrderFlow(organizationId, `wa:${phone}`).catch(() => null);
+            if (flujo?.state === "creado" && flujo.context?.orderId) {
+              escalaSinFallaDevuelta = true;
+              result = { error: ESCALA_SIN_FALLA_AVISO };
+            }
+          }
           // Propina dicha en porcentaje ("de propina 10%") que el modelo no mando: el servidor la completa (solo tarjeta; el resto de la regla de propina sigue en el servidor).
           // Solo si el modelo NO mando propina (ni 0): el ultimo mensaje del cliente acepta un porcentaje en afirmativo.
           if (result === undefined && !cerebroV2 && call.name === "crear_pedido" && input.payment_method === "tarjeta" && input.propina === undefined && input.propina_porcentaje === undefined) {
@@ -1924,6 +1951,7 @@ export function createLlmWhatsAppTurnHandler(repo: RestaurantesRepository, gatew
           }
           if (call.name === "cotizar_pedido") {
             const error = isToolErrorResult(result) ? (result as { error?: unknown }).error : null;
+            totalDosMarcas = totalDeDosPedidosDelError(error) ?? totalDosMarcas;
             errorDeMinimoEnTurno = typeof error === "string" && /pedido m[ií]nimo/i.test(error) && /faltan \$/i.test(error) ? error : null;
           }
           if (call.name === "crear_pedido") {

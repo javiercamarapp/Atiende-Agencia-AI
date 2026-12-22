@@ -58,6 +58,8 @@ export interface OrderFlowContext {
   readonly quotedItems?: readonly QuotedItem[];
   /** Sucursal y canal con los que se cotizo: con `quotedItems` el servidor puede decirle al agente, en el turno del "si", exactamente que cotizo (ver `bloqueCotizacionVigente`). */
   readonly quotedBranchSlug?: string;
+  /** Envio cobrado en la cotizacion (sucursal con tarifa): sirve para decir el total de dos marcas de la misma cocina con un solo envio. */
+  readonly quotedEnvio?: { readonly monto: number; readonly distanciaKm: number };
   readonly quotedCanal?: string;
   /** Forma de pago y monto de efectivo con los que se cotizo (no entran a `quoteHash`). Un cambio (cotizar sin pago y luego con pago) es OTRA cotizacion: el cliente debe ver el resumen con ese
    * pago antes de confirmar (la cotizacion temprana del paso 6 del prompt no puede dejar pasar un pedido sin resumen mostrado). Omitirlos al re-cotizar conserva los previos. */

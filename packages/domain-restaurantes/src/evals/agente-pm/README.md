@@ -23,6 +23,8 @@ Pasa por el `OpenRouterProvider` del gateway (el mismo que produccion; ver `docs
 Un LLM hace de agente (prompt de PM + herramientas del registro) y otro de cliente. Se corta al llegar al tope de gasto y
 lista los casos sin correr. La frase `debe_decir_algo_equivalente_a` no se evalua de forma determinista (requiere juez LLM, pendiente).
 
+`PM_EVALS_CONOCIMIENTO=<ruta JSON>` agrega entradas de conocimiento (`titulo`, `texto`, `tipo`, `prioridad`) con el filtro y el tope de produccion: sirve para probarlas antes de publicarlas.
+
 ## Escenarios de chats reales de T7 (PM-C5)
 `escenarios-t7.json` (+ `escenarios-t7.ts`): 74 escenarios (71 sacados de una muestra ANONIMIZADA de 104 chats reales de WhatsApp de T7
 Garcia Lavin (8 semanas, 2-oct-2026), más 3 de las decisiones de PM, T7-072..T7-074). A diferencia de los casos dorados de `casos.json`, cada escenario trae lo que el cliente escribe

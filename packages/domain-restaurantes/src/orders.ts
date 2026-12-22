@@ -619,7 +619,7 @@ export async function prepareCreateOrder(
 
   // Migracion 115: costo de envio por distancia (solo sucursales con tarifa y pedidos a domicilio; ver envio-pedido.ts). Se suma DESPUES de la
   // promocion y de la propina: el pedido minimo, el descuento y la propina siguen sobre la comida. Sin tarifa `envio` es null y nada cambia.
-  const envio = await cotizarEnvio(repo, { organizationId: payload.organizationId, branch, canal: normalizarCanal(payload.canal), colonia: payload.colonia, ubicacion: payload.ubicacion });
+  const envio = await cotizarEnvio(repo, { organizationId: payload.organizationId, branch, canal: normalizarCanal(payload.canal), colonia: payload.colonia, ubicacion: payload.ubicacion, ...(payload.source === "whatsapp" && !payload.programadoPara ? { telefono: payload.customerPhone } : {}) });
   const totalAPagar = envio?.estado === "cobrado" ? redondearACentavos(total + montoEnvio(envio)) : total;
 
   return {
@@ -906,6 +906,8 @@ export async function quoteOrder(
     readonly promoCode?: string;
     /** Solo canal "recoger": hora a la que pasara el cliente (ISO con zona). Se valida con el reloj del servidor, igual que al crear. */
     readonly horaRecogida?: string;
+    /** Telefono del chat de WhatsApp (lo pone el servidor): un solo envio entre marcas de la misma cocina (`envio-pedido.ts`). */
+    readonly customerPhone?: string;
   },
 ): Promise<OrderQuote & QuotePolicyInfo & QuotePromotionInfo> {
   const branch = await buscarSucursalParaClientes(repo, args.organizationId, { slug: args.branchSlug });
@@ -970,7 +972,7 @@ export async function quoteOrder(
   const descuento = auto.applied?.discount ?? 0;
   const nombreDeProducto = (id: string) => resolved.products.find((p) => p.id === id)?.name ?? null;
   // Migracion 115: envio por distancia (mismo calculo que `prepareCreateOrder`). Sin tarifa o para recoger es null y la cotizacion no cambia.
-  const envio = await cotizarEnvio(repo, { organizationId: args.organizationId, branch, canal, colonia: args.colonia, ubicacion: args.ubicacion });
+  const envio = await cotizarEnvio(repo, { organizationId: args.organizationId, branch, canal, colonia: args.colonia, ubicacion: args.ubicacion, ...(args.customerPhone && !programadoPara ? { telefono: args.customerPhone } : {}) });
   const totalComida = auto.applied ? auto.applied.total : quote.total;
   return {
     ...quote,

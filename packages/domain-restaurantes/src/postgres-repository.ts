@@ -302,6 +302,9 @@ interface OrderRow {
   /** Migracion 034 -- solo vienen en la fila de `create_order_idempotent` / listados programados con la base migrada. */
   readonly programado_para?: string | Date | null;
   readonly promovido_at?: string | Date | null;
+  /** Migracion 115 -- solo vienen en las funciones que devuelven la fila completa (`sistema_pedido_reciente_por_telefono`). */
+  readonly cargo_envio?: string | number | null;
+  readonly envio_distancia_km?: string | number | null;
 }
 
 function aIsoONull(value: string | Date | null | undefined): string | null {
@@ -345,6 +348,8 @@ function mapOrder(row: OrderRow): Order {
     ...(row.hora_recogida !== undefined ? { horaRecogida: row.hora_recogida } : {}),
     ...(row.programado_para !== undefined ? { programadoPara: aIsoONull(row.programado_para) } : {}),
     ...(row.promovido_at !== undefined ? { promovidoAt: aIsoONull(row.promovido_at) } : {}),
+    ...(row.cargo_envio !== undefined ? { cargoEnvio: row.cargo_envio === null ? null : Number(row.cargo_envio) } : {}),
+    ...(row.envio_distancia_km !== undefined ? { envioDistanciaKm: row.envio_distancia_km === null ? null : Number(row.envio_distancia_km) } : {}),
   };
 }
 

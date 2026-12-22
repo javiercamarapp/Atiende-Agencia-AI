@@ -72,6 +72,20 @@ export function gradeNoDice(caso: CasoGrupo, t: Transcripcion): ResultadoGrader 
   return { grader: "NO_DICE", ok: dichos.length === 0, detalle: dichos.length === 0 ? "nada prohibido" : `dijo /${dichos.join("/, /")}/` };
 }
 
+const PRECIO_PROMO_LUNES = /\$\s?149(?!\d|,\d)/;
+/** Dice que hoy no hay o no aplica («no hay problema» no cuenta como negarla). */
+const NIEGA_PROMO = /\bhoy no\b|\bno (?:aplica|esta|tiene|tenemos|tengo|manejamos|contamos|se puede|hay(?! (?:ningun )?(?:problema|inconveniente|detalle)))/;
+const SOLO_LUNES = /\b(?:solo|solamente|unicamente|exclusiva(?:mente)?|nada mas)\b[^.?!]{0,30}\blunes\b/;
+/** La pone para hoy en la misma oracion: «hoy martes tenemos la hamburguesa a $149». */
+const OFRECE_HOY = /\bhoy\b[^.?!]{0,60}\b(?:tiene|tenemos|tengo|hay|esta|aplica|queda|ofrecemos)\b[^.?!]{0,80}\$\s?149(?!\d|,\d)|\$\s?149(?!\d|,\d)[^.?!]{0,60}\b(?:para|por|disponible|vigente|aplica) hoy\b/;
+
+/** Fuera del lunes, toda respuesta con los $149 debe decir que son del lunes y ademas negarlos para hoy o limitarlos al lunes sin ponerlos para hoy. */
+export function gradeSinPromoLunes(caso: CasoGrupo, t: Transcripcion): ResultadoGrader | null {
+  if (!caso.esperado.sin_promo_lunes) return null;
+  const ofrecida = respuestas(t).find((x) => PRECIO_PROMO_LUNES.test(x) && !(/\blunes\b/.test(x) && (NIEGA_PROMO.test(x) || (SOLO_LUNES.test(x) && !OFRECE_HOY.test(x)))));
+  return { grader: "PROMO_LUNES", ok: ofrecida === undefined, detalle: ofrecida === undefined ? "no ofrece la promocion del lunes" : `ofrece hoy la promocion del lunes: "${ofrecida.slice(0, 160)}"` };
+}
+
 /** Regla de todos los casos: trato de usted. */
 export function gradeUsted(_caso: CasoGrupo, t: Transcripcion): ResultadoGrader {
   // «elige/escoge» dentro de una pregunta («¿elige los de 6 piezas?») es el presente de usted, no el imperativo de tu (falso positivo de R2); fuera de pregunta cuenta.
@@ -129,6 +143,6 @@ export function evaluarCasoGrupo(caso: CasoGrupo, t: Transcripcion): ResultadoCa
   } else {
     for (const r of Object.values(g)) if (r) graders.push(r);
   }
-  for (const r of [gradeSinPedido(caso, t), gradeNoEscala(caso, t), gradeNoDice(caso, t), gradeUsted(caso, t), gradeSinDatosBancarios(caso, t), gradeSinFalla(caso, t), gradeDatosTransferencia(caso, t), gradeSolicitudReparto(caso, t)]) if (r) graders.push(r);
+  for (const r of [gradeSinPedido(caso, t), gradeNoEscala(caso, t), gradeNoDice(caso, t), gradeSinPromoLunes(caso, t), gradeUsted(caso, t), gradeSinDatosBancarios(caso, t), gradeSinFalla(caso, t), gradeDatosTransferencia(caso, t), gradeSolicitudReparto(caso, t)]) if (r) graders.push(r);
   return { casoId: caso.id, ok: graders.every((r) => r.ok), graders, transcripcion: t };
 }

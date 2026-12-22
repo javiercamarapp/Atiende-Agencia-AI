@@ -2209,7 +2209,10 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     const mios = this.orders
       .filter((o) => o.organizationId === organizationId && o.status !== "cancelado" && Date.parse(o.createdAt) >= sinceMs && o.customerPhone.replace(/\D/g, "").slice(-10) === customerPhone)
       .sort((a, b) => (a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt)));
-    return mios[0] ?? null;
+    const reciente = mios[0];
+    if (!reciente) return null;
+    const envio = this.enviosPedido.get(reciente.id);
+    return envio ? { ...reciente, cargoEnvio: envio.monto, envioDistanciaKm: envio.distanciaKm } : reciente;
   }
 
   async listOrders(organizationId: string, filter: OrderListFilter): Promise<OrderListPage> {

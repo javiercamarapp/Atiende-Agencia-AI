@@ -127,10 +127,10 @@ describe("listarConocimientoVigente", () => {
 
   it("tope total de caracteres: lo de mayor prioridad entra primero y una de menor prioridad nunca lo desplaza", () => {
     const grande = (id: string, prioridad: number) => entrada({ id, prioridad, titulo: "t", texto: "x".repeat(2000) });
-    const lista = [grande("a", 90), grande("b", 80), grande("c", 70), entrada({ id: "chica", prioridad: 10, texto: "corta" })];
+    const lista = [grande("a", 90), grande("b", 80), grande("c", 70), grande("d", 60), grande("e", 50), grande("f", 40), entrada({ id: "chica", prioridad: 10, texto: "corta" })];
     const r = listarConocimientoVigente(lista, { propertyId: null, ahora: AHORA, zonaHoraria: null });
-    // 3 x 2009 = 6027 > 6000: caben dos; la tercera corta la lista aunque "chica" si cupiera.
-    expect(r.entradas.map((e) => e.id)).toEqual(["a", "b"]);
+    // 6 x 2009 = 12054 > 12000: caben cinco; la sexta corta la lista aunque "chica" si cupiera.
+    expect(r.entradas.map((e) => e.id)).toEqual(["a", "b", "c", "d", "e"]);
     expect(r.omitidasPorTope).toBe(2);
     expect(r.caracteres).toBeLessThanOrEqual(CONOCIMIENTO_TOPE_PROMPT);
   });

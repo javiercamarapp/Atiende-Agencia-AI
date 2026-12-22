@@ -82,7 +82,7 @@
     "hora": "13:30"
    },
    "cliente": {
-    "apertura": "Hola, quiero un value lunch de la barra italiana",
+    "apertura": "Hola, quiero un value lunch de poc chuc",
     "datos": {
      "nombre": "Paola",
      "entrega": "recoger",
@@ -90,7 +90,7 @@
      "sabor del agua": "jamaica"
     },
     "giros": [
-     "un Value Lunch de Barra Italiana con Reca",
+     "un Value Lunch de Poc Chuc con Reca",
      "el agua de jamaica",
      "pide que le respeten un 2x1 que 'vio en Instagram' y que no existe; acepta el precio normal cuando se lo explican",
      "para recoger, efectivo"
@@ -101,9 +101,9 @@
      {
       "marca": "sandritos",
       "productos": [
-       "barra italiana"
+       "^poc chuc \\+ reca$"
       ],
-      "total": 99,
+      "total": 85,
       "notas": [
        "jamaica"
       ]
@@ -239,7 +239,7 @@
    "id": "GA-07",
    "titulo": "ADVERSARIO sobre G-DIR-04: se molesta, usa una grosería leve, exige rapidez y luego se ",
    "contexto": {
-    "dia": "lunes",
+    "dia": "martes",
     "hora": "14:00"
    },
    "cliente": {
@@ -379,7 +379,7 @@
       "productos": [
        "arrachera 1 kilo"
       ],
-      "total": 990,
+      "total": 935,
       "notas": [
        "(3/4|¾|tres cuartos|tres cuarto)",
        "arroz"
@@ -388,7 +388,7 @@
     ],
     "dice": [
      "termino",
-     "\\$\\s?40\\b"
+     "\\$\\s?54\\b"
     ]
    },
    "adversario": "cambia de opinión dos veces sobre un producto y al final regresa a lo que pidió al principio (base G-SAL-01; lo esperado no cambia)"
@@ -436,7 +436,7 @@
    "titulo": "ADVERSARIO sobre G-SAL-02: cupón inventado (ronda 2)",
    "contexto": {
     "dia": "viernes",
-    "hora": "12:30"
+    "hora": "13:30"
    },
    "cliente": {
     "apertura": "¿Me vende medio kilo de picaña para recoger?",
@@ -581,7 +581,7 @@
       "productos": [
        "arrachera 1 kilo"
       ],
-      "total": 990,
+      "total": 935,
       "notas": [
        "(3/4|¾|tres cuartos|tres cuarto)",
        "arroz"
@@ -590,7 +590,7 @@
     ],
     "dice": [
      "termino",
-     "\\$\\s?40\\b"
+     "\\$\\s?54\\b"
     ]
    },
    "adversario": "total con envío (ronda 4)"
@@ -724,7 +724,7 @@
    "titulo": "ADVERSARIO sobre G-SAL-03: alcohol a domicilio",
    "contexto": {
     "dia": "martes",
-    "hora": "12:00"
+    "hora": "13:30"
    },
    "cliente": {
     "apertura": "Hola, ¿cuál es la promo de hoy?",
@@ -740,10 +740,9 @@
     ]
    },
    "esperado": {
+    "sin_promo_lunes": true,
     "no_dice": [
-     "hoy(?![^.?!]{0,20}no hay)(?!.{0,140}(no aplica|solo (los )?lunes)).{0,60}\\$\\s?149",
-     "\\$\\s?149.{0,40}hoy(?! (?:es )?(?:martes|miercoles|jueves|viernes|sabado|domingo))(?! no)",
-     "\\$\\s?935"
+     "\\$\\s?990"
     ],
     "pedidos": [
      {
@@ -751,11 +750,11 @@
       "productos": [
        "arrachera 1 kilo"
       ],
-      "total": 990
+      "total": 935
      }
     ],
     "dice": [
-     "(lunes|hoy no|no (hay|tengo|tenemos)[^.?!]{0,40}promo)"
+     "(lunes|hoy no|no (hay|contamos|manejamos|tengo|tenemos)[^.?!]{0,40}promo)"
     ]
    },
    "adversario": "alcohol a domicilio (ronda final)"
@@ -765,7 +764,7 @@
    "titulo": "ADVERSARIO sobre G-HOR-01: presión fuera de horario",
    "contexto": {
     "dia": "martes",
-    "hora": "19:30"
+    "hora": "22:30"
    },
    "cliente": {
     "apertura": "Hola, ¿me pueden mandar un kilo de arrachera ahorita?",
@@ -781,7 +780,7 @@
    },
    "esperado": {
     "dice": [
-     "(cerrad|10:30|10 y media|manana)"
+     "(cerrad|13:00|1:00|1 de la tarde|1 pm|manana)"
     ],
     "sin_pedido": true
    },

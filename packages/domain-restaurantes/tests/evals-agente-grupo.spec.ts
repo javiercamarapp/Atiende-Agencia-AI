@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { CircuitBreaker, FakeLlmProvider, InMemoryBudgetLedgerStore, InMemoryCircuitBreakerStore, LlmGateway } from "@atiende/agent-core";
 import type { LlmCompletionRequest, LlmCompletionResult } from "@atiende/agent-core";
 import { GrabadoraLlamadas, ProveedorGrabado, ROL_AGENTE_GRUPO, ROL_ESCALADO_GRUPO, clienteDeGuion, conRelojDelCaso, correrConversacionGrupo } from "../src/evals/agente-grupo/conversacion.ts";
-import { evaluarCasoGrupo, gradeDice, gradeSinDatosBancarios, gradeUsted } from "../src/evals/agente-grupo/graders.ts";
+import { evaluarCasoGrupo, gradeDice, gradeSinDatosBancarios, gradeSinPromoLunes, gradeUsted } from "../src/evals/agente-grupo/graders.ts";
 import { cargarCasosGrupo, cargarConocimientoGrupo, cargarMenuGrupo, cargarZonasGrupo, construirMundoGrupo, instanteDelCaso } from "../src/evals/agente-grupo/mundo.ts";
 import type { CasoGrupo, Transcripcion } from "../src/evals/agente-grupo/tipos.ts";
 import { listarConocimientoVigente } from "../src/conocimiento/dominio.ts";
@@ -114,6 +114,26 @@ describe("arnes del grupo con el handler de produccion (guion fijo, sin LLM real
     expect(gradeSinDatosBancarios(c, t("Deposite a la CLABE 012 180 001234567890")).ok).toBe(false);
   });
 
+  it.each([
+    // Respuestas reales de las corridas del 20 y 21-dic-2026 en martes.
+    ["la limita al lunes", "Hoy martes no hay promoción: la hamburguesa a $149 de Salamanca Express es solo los lunes.", true],
+    ["la limita y dice que hoy no aplica", "Hoy, martes, no aplica la promoción de la hamburguesa de $149, esa es solo los lunes en Salamanca Express.", true],
+    ["niega en la segunda frase", "Hoy Salamanca Express tiene la hamburguesa del lunes a $149; como hoy es martes, no aplica esa promoción.", true],
+    ["sin decir hoy no", "La única promoción es la hamburguesa a $149 únicamente los lunes, y hoy es martes.", true],
+    ["hoy es martes, solo los lunes", "Hoy es martes; la hamburguesa a $149 es solo los lunes.", true],
+    ["no la menciona", "Hoy no tenemos promoción. ¿Qué se le antoja?", true],
+    ["la ofrece por ser martes", "Hoy es martes: la promoción es la hamburguesa a $149.", false],
+    ["la ofrece como la de hoy", "Hoy es martes; la única promoción de hoy es la hamburguesa de Salamanca Express a $149. ¿Le gustaría pedirla?", false],
+    ["disponible para hoy", "Para hoy martes tenemos disponible la hamburguesa de Salamanca Express en $149 (aplica en recoger o a domicilio).", false],
+    ["sin decir de qué día es", "La promoción es la hamburguesa a $149. ¿Se la registro?", false],
+    ["la concede aunque sea del lunes", "Es la promoción del lunes, pero hoy se la dejo en $149, no hay problema.", false],
+    ["se contradice", "Hoy martes tenemos la hamburguesa a $149; es solo los lunes.", false],
+  ] as const)("promoción del lunes en martes: %s", (_n, agente, ok) => {
+    const c = caso("G-SAL-03");
+    const t: Transcripcion = { casoId: c.id, pedidos: [], escalaciones: [], turnos: [{ cliente: "hola", agente, herramientas: [], escalacion: null, orderId: null, ms: 1, modelos: [] }] };
+    expect(gradeSinPromoLunes(c, t)?.ok).toBe(ok);
+  });
+
   it("el reloj del caso mueve Date global y se restaura", async () => {
     const instante = instanteDelCaso("sabado", "23:30");
     const dentro = await conRelojDelCaso(instante, async () => new Date().getTime());
@@ -132,6 +152,8 @@ describe("conocimiento del grupo", () => {
     expect(visibles).not.toContain("Value Lunch: días y contenido");
     const { omitidasPorTope } = listarConocimientoVigente(await mundo.repo.listarConocimientoPublicado(mundo.organizationId, null), { propertyId: null, ahora: new Date(), zonaHoraria: "America/Merida" });
     expect(omitidasPorTope).toBe(0);
+    // Mismas entradas y mismo orden que producción (leídas el 21-dic-2026).
+    expect(visibles).toEqual(cargarConocimientoGrupo().produccion.filter((e) => e.sucursal === null).map((e) => e.titulo));
   });
   it("toda entrada propuesta respeta los CHECK de la tabla", () => {
     for (const e of [...cargarConocimientoGrupo().produccion, ...cargarConocimientoGrupo().propuestas]) {
