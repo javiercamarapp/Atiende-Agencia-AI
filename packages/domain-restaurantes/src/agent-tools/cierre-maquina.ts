@@ -488,7 +488,7 @@ export interface EntradaResumen {
   /** R15: notas ya capturadas (ajustes como «sin cebolla»), saneadas por `sanearNotaDeResumen`: una linea, sin telefonos ni correos, acotada. */
   readonly notas?: string;
   /** Migracion 115: envio por distancia de una sucursal con tarifa (ya incluido en `total`), o «por confirmar» sin distancia confiable. Ausente = sin tarifa. */
-  readonly envio?: { readonly monto: number; readonly kmCobrados: number; readonly conLluvia: boolean } | "por_confirmar";
+  readonly envio?: { readonly monto: number; readonly kmCobrados: number; readonly conLluvia: boolean; readonly compartidoCon?: string } | "por_confirmar";
 }
 
 const DIAS_CORTOS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"] as const;
@@ -727,6 +727,7 @@ export function resumenCanonico(e: EntradaResumen): string {
   if (d.propinaMxn) detalles.push(`Propina: ${pesos(d.propinaMxn)} (no suma al total)`);
   else if (d.propinaPct) detalles.push(`Propina: ${d.propinaPct}% (no suma al total)`);
   if (e.envio === "por_confirmar") detalles.push("Envío: la sucursal le confirma el costo (no incluido en el total)");
+  else if (e.envio?.compartidoCon) detalles.push(`Envío: incluido en su pedido de ${e.envio.compartidoCon} (un solo viaje)`);
   else if (e.envio) detalles.push(`Envío (${e.envio.kmCobrados} km${e.envio.conLluvia ? ", con lluvia" : ""}): ${pesos(e.envio.monto)}`);
   detalles.push(`Total a pagar: ${pesos(e.total)}`);
   const cola = ["", PREGUNTA_CANONICA_DE_CONFIRMACION];

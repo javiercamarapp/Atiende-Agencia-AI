@@ -438,6 +438,9 @@ export interface Order {
    * seleccionan (la base puede no estar migrada) -- `repo.listOrderScheduleInfo` las lee aparte. */
   readonly programadoPara?: string | null;
   readonly promovidoAt?: string | null;
+  /** Migracion 115 (`cargo_envio` / `envio_distancia_km`): solo las trae la lectura del pedido reciente por telefono; ausentes en los listados. */
+  readonly cargoEnvio?: number | null;
+  readonly envioDistanciaKm?: number | null;
   /** `orders.delivered_at` (migracion 001, se fija al pasar a `entregado`): la traen los listados con ORDER_COLUMNS; ausente en pedidos de prueba. */
   readonly deliveredAt?: string | null;
 }

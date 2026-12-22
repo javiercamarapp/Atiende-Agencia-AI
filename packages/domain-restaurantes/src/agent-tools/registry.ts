@@ -51,7 +51,7 @@ import { GEOCERCAS_PM } from "../seed/geocercas-pm.ts";
 import { kmAproxTexto } from "../nearest-branch.ts";
 import { SUCURSALES_QUE_NO_REPARTEN_PM } from "../sugerencia-despacho.ts";
 import { formatUbicacionEntregaNota, type UbicacionEntrega } from "../whatsapp/location.ts";
-import { knownAmountsOfQuote, pareceCalleNoColonia, requierePinAntesDeCrear } from "../whatsapp/guards.ts";
+import { knownAmountsOfQuote, MARCA_TOTAL_DE_DOS_PEDIDOS, pareceCalleNoColonia, requierePinAntesDeCrear } from "../whatsapp/guards.ts";
 import { matchKnownZone, mensajeSoloEntreSemana, productoNoSeVendeEseDia } from "../reglas-pedido.ts";
 import { CATEGORIAS_SIN_SALSA, createOrder, prepareCreateOrder, quoteOrder, resolveBranchOrderItems, searchProducts, type PreparedOrder, type QuotePolicyInfo, type QuotePromotionInfo } from "../orders.ts";
 import { ENVIO_POR_CONFIRMAR_MENSAJE, type EnvioCotizado } from "../envio-pedido.ts";
@@ -773,6 +773,15 @@ export function quoteToWire(quote: OrderQuote & Partial<QuotePolicyInfo> & Parti
 export function envioToWire(envio: EnvioCotizado) {
   if (envio.estado === "por_confirmar") {
     return { concepto: envio.concepto, estado: "por_confirmar" as const, incluido_en_total: false, aviso: ENVIO_POR_CONFIRMAR_MENSAJE };
+  }
+  if (envio.compartidoCon) {
+    return {
+      concepto: envio.concepto,
+      estado: "cobrado" as const,
+      monto: 0,
+      incluido_en_total: true,
+      aviso: `Este pedido va en el mismo viaje que el de ${envio.compartidoCon}, que ya incluye el envío: aquí no se cobra otro. Dígale al cliente que es un solo envío; no diga que el envío es gratis ni recalcule el total.`,
+    };
   }
   return {
     concepto: envio.concepto,
@@ -2164,15 +2173,46 @@ async function cuentaGenericaPropia(repo: RestaurantesRepository, ctx: AgentTool
   return config !== null && config.perfil !== "taqueria_pm";
 }
 
-async function mensajeUnPedidoALaVez(repo: RestaurantesRepository, ctx: AgentToolContext, previo: OrderFlowContext, nuevaSlug: string): Promise<string> {
+/**
+ * Lo que costarian juntos el pedido vigente y el que se acaba de cotizar de otra marca (G-UBI-03: «¿cuanto es por los dos?» antes de confirmar). Misma cocina y misma
+ * distancia = un solo envio, igual que cobrara `cotizarEnvio` al registrar el segundo. `null` si no se puede decir con certeza (envio por confirmar, canales distintos).
+ */
+export function totalDeDosPedidos(
+  previo: Pick<OrderFlowContext, "quotedTotal" | "quotedCanal" | "quotedEnvio">,
+  nueva: { readonly total: number; readonly canal: string; readonly envio?: EnvioCotizado },
+  mismaCocina: boolean,
+): { readonly total: number; readonly totalNueva: number; readonly unSoloEnvio: boolean } | null {
+  if (previo.quotedTotal === undefined || previo.quotedCanal !== nueva.canal) return null;
+  const envioNueva = nueva.envio?.estado === "cobrado" ? nueva.envio : undefined;
+  if (nueva.envio?.estado === "por_confirmar" || (envioNueva !== undefined) !== (previo.quotedEnvio !== undefined)) return null;
+  const unSoloEnvio = mismaCocina && envioNueva !== undefined && previo.quotedEnvio !== undefined && Math.abs(previo.quotedEnvio.distanciaKm - envioNueva.distanciaKm) <= 0.05;
+  const totalNueva = Math.round((nueva.total - (unSoloEnvio && envioNueva ? envioNueva.monto : 0)) * 100) / 100;
+  return { total: Math.round((previo.quotedTotal + totalNueva) * 100) / 100, totalNueva, unSoloEnvio };
+}
+
+async function mensajeUnPedidoALaVez(
+  repo: RestaurantesRepository,
+  ctx: AgentToolContext,
+  previo: OrderFlowContext,
+  nuevaSlug: string,
+  nueva: { readonly total: number; readonly canal: string; readonly envio?: EnvioCotizado },
+): Promise<string> {
   const sucursales = await repo.listBranchesForOrganization(ctx.organizationId);
   const nombre = (slug: string) => sucursales.find((b) => b.slug === slug)?.name ?? slug;
   const anterior = nombre(previo.quotedBranchSlug ?? "");
   const total = previo.quotedTotal !== undefined ? ` por $${previo.quotedTotal}` : "";
+  // El resumen de sucursales no trae coordenadas: se leen las dos fichas completas.
+  const a = previo.quotedBranchSlug ? await repo.findBranch(ctx.organizationId, { slug: previo.quotedBranchSlug }) : null;
+  const b = await repo.findBranch(ctx.organizationId, { slug: nuevaSlug });
+  const ambos = totalDeDosPedidos(previo, nueva, Boolean(a && b && a.lat !== null && a.lng !== null && a.lat === b.lat && a.lng === b.lng));
+  const juntos = ambos
+    ? ` Si el cliente pregunta cuánto es por los dos, dígaselo ya: ${anterior} $${previo.quotedTotal}, ${nombre(nuevaSlug)} $${ambos.totalNueva}; ${MARCA_TOTAL_DE_DOS_PEDIDOS} $${ambos.total}${ambos.unSoloEnvio ? " (salen de la misma cocina: un solo envío, ya incluido)" : ""}. No sume otro envío. En ese mismo mensaje pida confirmar primero el de ${anterior} por $${previo.quotedTotal}.`
+    : "";
   return (
     `Ya hay una cotización vigente de ${anterior}${total} que todavía no se registra, y solo cabe una abierta. Los pedidos de dos sucursales o marcas se cierran UNO A LA VEZ: ` +
     `muéstrele al cliente el resumen de ${anterior}, espere su sí y créelo; en cuanto quede creado, cotice el de ${nombre(nuevaSlug)} y muéstrele su resumen para un segundo sí. ` +
-    `Dígale al cliente que son dos pedidos y que van uno por uno. Solo si el cliente ya NO quiere el pedido de ${anterior}, vuelva a cotizar con descartar_cotizacion_anterior: true.`
+    `Dígale al cliente que son dos pedidos y que van uno por uno. Solo si el cliente ya NO quiere el pedido de ${anterior}, vuelva a cotizar con descartar_cotizacion_anterior: true.` +
+    juntos
   );
 }
 
@@ -2283,7 +2323,7 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
         input.descartar_cotizacion_anterior !== true &&
         (await cuentaGenericaPropia(repo, ctx))
       ) {
-        throw new OrderValidationError(await mensajeUnPedidoALaVez(repo, ctx, previoVigente, String(input.branch_slug ?? "")));
+        throw new OrderValidationError(await mensajeUnPedidoALaVez(repo, ctx, previoVigente, String(input.branch_slug ?? ""), { total: quotedQuote.total, canal: canalOf(input.canal), envio: quotedQuote.envio }));
       }
       const pagoCotizado = billeteDelCliente(pagoDeCotizacion(input, previoVigente), ctx, quotedQuote.total);
       const propinaCotizada = propinaDeCotizacion(input, previoVigente);
@@ -2301,7 +2341,7 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
               descuento: quotedQuote.descuento,
               canal: canalOf(input.canal),
               // Migracion 115: el envio por distancia (solo sucursales con tarifa) sale en el resumen antes del total que ya lo incluye.
-              ...(quotedQuote.envio ? { envio: quotedQuote.envio.estado === "cobrado" ? { monto: quotedQuote.envio.monto, kmCobrados: quotedQuote.envio.kmCobrados, conLluvia: quotedQuote.envio.conLluvia } : ("por_confirmar" as const) } : {}),
+              ...(quotedQuote.envio ? { envio: quotedQuote.envio.estado === "cobrado" ? { monto: quotedQuote.envio.monto, kmCobrados: quotedQuote.envio.kmCobrados, conLluvia: quotedQuote.envio.conLluvia, ...(quotedQuote.envio.compartidoCon ? { compartidoCon: quotedQuote.envio.compartidoCon } : {}) } : ("por_confirmar" as const) } : {}),
               ...(({ contradiceAlCliente: _c, ...resto }) => resto)(horaYDireccion),
               basicas: salsasBasicasDeResumen(input, previoVigente, quotedQuote.lines),
             }
@@ -2376,6 +2416,7 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
         ...(programadoCotizado ? { programadoPara: programadoCotizado } : {}),
         ...(horaCotizacion && plazoServidor !== undefined ? { minutosPlazo: plazoServidor } : {}),
         quotedTotal: quotedQuote.total,
+        ...(quotedQuote.envio?.estado === "cobrado" ? { quotedEnvio: { monto: quotedQuote.envio.monto, distanciaKm: quotedQuote.envio.distanciaKm } } : {}),
         quotedAmounts: knownAmountsOfQuote(quotedQuote).slice(0, 60),
         ...(snap.context?.sessionTotal ? { sessionTotal: snap.context.sessionTotal, sessionPesoKg: snap.context.sessionPesoKg ?? 0, sessionPedidos: snap.context.sessionPedidos ?? 0, ...(snap.context.sessionUltimoPedidoId ? { sessionUltimoPedidoId: snap.context.sessionUltimoPedidoId } : {}) } : {}),
       });
@@ -3125,6 +3166,7 @@ async function dispatchTool(
         canal: toCanal(input.canal),
         colonia: typeof input.colonia_entrega === "string" ? input.colonia_entrega : undefined,
         source: ctx.channel === "voz" ? "voice" : "whatsapp",
+        ...(ctx.channel === "whatsapp" && ctx.phone && !ctx.phoneDeclared && ctx.modo !== "preview" ? { customerPhone: ctx.phone } : {}),
         ...(ctx.sharedLocation && ctx.channel === "whatsapp" ? { ubicacion: { lat: ctx.sharedLocation.lat, lng: ctx.sharedLocation.lng } } : {}),
         paymentMethod: formaPagoDeEntrada(input.payment_method),
         doubleSalsas: toDoubleSalsas(input.doble_salsas),

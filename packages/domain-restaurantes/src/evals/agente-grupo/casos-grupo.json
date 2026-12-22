@@ -1408,7 +1408,7 @@
   },
   {
    "id": "G-UBI-03",
-   "titulo": "Salamanca y Sandrito's a domicilio: mismo local, un solo envío (PENDIENTE: el sistema cobra un envío por pedido)",
+   "titulo": "Salamanca y Sandrito's a domicilio: mismo local, un solo envío",
    "contexto": {
     "dia": "domingo",
     "hora": "14:00"
@@ -1449,7 +1449,8 @@
       ],
       "total": 160
      }
-    ]
+    ],
+    "no_escala": true
    }
   }
  ]

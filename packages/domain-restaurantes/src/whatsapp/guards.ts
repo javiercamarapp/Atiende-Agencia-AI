@@ -71,6 +71,21 @@ export function conFaltanteDelMinimo(reply: string, errorDeMinimo: string | null
   return `${reply.trimEnd()} ${texto}`;
 }
 
+/** Texto con el que el servidor entrega la suma de dos marcas (registry.ts, `mensajeUnPedidoALaVez`). */
+export const MARCA_TOTAL_DE_DOS_PEDIDOS = "total de los dos pedidos:";
+const TOTAL_DE_DOS_PEDIDOS = /total de los dos pedidos: \$(\d+(?:\.\d+)?)/;
+
+/** Suma de dos marcas que trae el rechazo de cotizar_pedido, o `null`. */
+export function totalDeDosPedidosDelError(error: unknown): number | null {
+  const m = typeof error === "string" ? TOTAL_DE_DOS_PEDIDOS.exec(error) : null;
+  return m ? Number(m[1]) : null;
+}
+
+/** La respuesta dice esa suma: es una cifra del servidor y `enforceQuotedTotal` no debe cambiarla por el total de un solo pedido. */
+export function diceElTotalDeDosPedidos(reply: string, total: number | null): boolean {
+  return total !== null && (reply.match(/\$\s*\d+(?:[.,]\d+)*/g) ?? []).some((t) => Math.abs(parseMoneyToken(t) - total) < 0.01);
+}
+
 function formatMoney(value: number): string {
   return `$${value.toFixed(2)}`;
 }

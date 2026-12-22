@@ -17,6 +17,7 @@
 // recoger o una base sin la migracion 115 devuelven `null` y la cotizacion/pedido no cambia en nada.
 import { OrderValidationError } from "./errors.ts";
 import { haversineKmExact } from "./nearest-branch.ts";
+import { normalizePhone } from "./phone.ts";
 import { matchKnownZone } from "./reglas-pedido.ts";
 import type { RestaurantesRepository } from "./repository.ts";
 import { calcularCargoEnvio } from "./tarifa-envio.ts";
@@ -41,6 +42,8 @@ export type EnvioCotizado =
       readonly kmCobrados: number;
       readonly conLluvia: boolean;
       readonly fuenteDistancia: FuenteDistanciaEnvio;
+      /** Nombre de la otra marca cuyo pedido ya pago este viaje (misma cocina, mismo destino): entonces `monto` es 0. */
+      readonly compartidoCon?: string;
     }
   | {
       /** Sin distancia confiable: no se cobra; la sucursal confirma el costo con el cliente. */
@@ -56,6 +59,9 @@ export const ENVIO_POR_CONFIRMAR_MENSAJE =
 export function mensajeFueraDeCobertura(sucursal: string, kmCobrados: number, kmMaximo: number): string {
   return `Ese domicilio queda a unos ${kmCobrados} km de «${sucursal}» y la sucursal entrega hasta ${kmMaximo} km: no hay envío a esa distancia. Ofrézcale recoger en sucursal; no le dé un costo de envío.`;
 }
+
+/** Minutos en los que un segundo pedido de otra marca de la MISMA cocina se va en el viaje del primero. */
+export const VENTANA_ENVIO_COMPARTIDO_MIN = 30;
 
 const dosDecimales = (n: number): number => Math.round(n * 100) / 100;
 
@@ -90,6 +96,23 @@ export function resolverDistanciaEnvio(a: {
 }
 
 /**
+ * Dos marcas de una misma cocina al mismo domicilio = un solo viaje y un solo envio. Devuelve el nombre de la marca del pedido que ya lo pago, o `null`.
+ * Exige que el ultimo pedido del telefono sea reciente, de OTRA sucursal con las MISMAS coordenadas, siga en cocina, y que su envio se haya cobrado a la misma
+ * distancia (misma colonia o mismo pin). Lee por la funcion solo-sistema de la 071, que ya trae `cargo_envio` y `envio_distancia_km`.
+ */
+async function marcaQueYaPagoElEnvio(repo: RestaurantesRepository, branch: Branch, telefono: string, distanciaKm: number): Promise<string | null> {
+  if (branch.lat === null || branch.lng === null) return null;
+  const desde = new Date(Date.now() - VENTANA_ENVIO_COMPARTIDO_MIN * 60_000).toISOString();
+  const previo = await repo.findLatestOrderByPhone(branch.organizationId, normalizePhone(telefono), desde);
+  if (!previo || previo.propertyId === branch.propertyId) return null;
+  if (previo.status !== "pending" && previo.status !== "preparando") return null;
+  if (previo.programadoPara || typeof previo.cargoEnvio !== "number" || typeof previo.envioDistanciaKm !== "number") return null;
+  if (Math.abs(previo.envioDistanciaKm - distanciaKm) > 0.05) return null;
+  const otra = await repo.findBranchById(branch.organizationId, previo.propertyId);
+  return otra && otra.lat === branch.lat && otra.lng === branch.lng ? otra.name : null;
+}
+
+/**
  * Envio de un pedido a domicilio. `null` = no aplica (para recoger, sucursal sin tarifa, base sin la 115): nada cambia.
  * Mas alla del km maximo lanza `OrderValidationError` (sin cobertura: el agente ofrece recoger).
  */
@@ -101,6 +124,8 @@ export async function cotizarEnvio(
     readonly canal: CanalPedido;
     readonly colonia?: string;
     readonly ubicacion?: { readonly lat: number; readonly lng: number };
+    /** Telefono verificado del cliente (WhatsApp): permite un solo envio entre marcas de la misma cocina. Ausente = cada pedido cobra el suyo. */
+    readonly telefono?: string;
   },
 ): Promise<EnvioCotizado | null> {
   if (a.canal !== "domicilio" || !repo.findConfigEnvio) return null;
@@ -113,6 +138,10 @@ export async function cotizarEnvio(
   if (!distancia) return { estado: "por_confirmar", concepto: "Envío" };
   const cargo = calcularCargoEnvio(config.tarifa, distancia.km, config.lloviendo);
   if (cargo.tipo === "fuera_de_cobertura") throw new OrderValidationError(mensajeFueraDeCobertura(a.branch.name, cargo.kmCobrados, cargo.kmMaximo));
+  const compartidoCon = a.telefono ? await marcaQueYaPagoElEnvio(repo, a.branch, a.telefono, distancia.km) : null;
+  if (compartidoCon) {
+    return { estado: "cobrado", concepto: "Envío", monto: 0, distanciaKm: distancia.km, kmCobrados: cargo.kmCobrados, conLluvia: cargo.conLluvia, fuenteDistancia: distancia.fuente, compartidoCon };
+  }
   return { estado: "cobrado", concepto: "Envío", monto: cargo.monto, distanciaKm: distancia.km, kmCobrados: cargo.kmCobrados, conLluvia: cargo.conLluvia, fuenteDistancia: distancia.fuente };
 }
 
@@ -125,5 +154,6 @@ export function montoEnvio(envio: EnvioCotizado | null | undefined): number {
 export function notaEnvio(envio: EnvioCotizado | null | undefined, totalAPagar: number): string | null {
   if (!envio) return null;
   if (envio.estado === "por_confirmar") return "Envío a domicilio: por confirmar con el cliente (no incluido en el total).";
+  if (envio.compartidoCon) return `Envío a domicilio: va en el mismo viaje que su pedido de ${envio.compartidoCon}, que ya pagó el envío. Total: $${totalAPagar.toFixed(2)}.`;
   return `Envío a domicilio: $${envio.monto.toFixed(2)} (${envio.kmCobrados} km${envio.conLluvia ? ", con lluvia" : ""}). Total con envío: $${totalAPagar.toFixed(2)}.`;
 }
