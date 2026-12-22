@@ -1,7 +1,8 @@
 // «Conectar mi número con Meta» (WhatsApp Embedded Signup) para una sucursal. Detras de configuracion: si el servidor dice que no
 // esta disponible, se muestra el estado honesto «no disponible aún» con lo que falta (nombres de variables, sin valores) y nada mas.
 import { useEffect, useState } from "react";
-import { Button, Callout } from "@atiende/ui";
+import { Button, Callout, useT } from "@atiende/ui";
+import { restaurantesReglas } from "@atiende/ui/i18n/restaurantes/reglas";
 import { conectarEmbeddedSignup, correrEmbeddedSignup, fetchConfigEmbeddedSignup } from "../lib/whatsapp-embedded-signup.ts";
 import type { ConfigEmbeddedSignup, ResultadoEmbeddedSignup } from "../lib/whatsapp-embedded-signup.ts";
 
@@ -18,6 +19,7 @@ export interface ConectarWhatsappMetaProps {
 }
 
 export function ConectarWhatsappMeta({ apiBaseUrl, token, propertyId, branchId, fetchImpl = fetch, correrFlujo = correrEmbeddedSignup, onConectado }: ConectarWhatsappMetaProps) {
+  const t = useT(restaurantesReglas);
   const [cfg, setCfg] = useState<ConfigEmbeddedSignup | null>(null);
   const [errorCfg, setErrorCfg] = useState(false);
   const [trabajando, setTrabajando] = useState(false);
@@ -55,7 +57,7 @@ export function ConectarWhatsappMeta({ apiBaseUrl, token, propertyId, branchId, 
   if (cfg.numeroDeCuenta) {
     return (
       <Callout tone="neutral" data-testid={`es-numero-de-cuenta-${branchId}`}>
-        Esta cuenta usa un solo número de WhatsApp para todas sus sucursales. Regístralo en Configuración → WhatsApp.
+        {t("restaurantes.reglas.whatsappNumeroDeCuenta")}
       </Callout>
     );
   }

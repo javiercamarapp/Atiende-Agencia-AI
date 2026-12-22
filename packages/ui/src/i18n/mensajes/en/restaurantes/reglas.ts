@@ -2,6 +2,7 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { restaurantesReglas } from "../../restaurantes/reglas.ts";
 
 export const restaurantesReglasEn: Traduccion<typeof restaurantesReglas> = {
+  "restaurantes.reglas.whatsappNumeroDeCuenta": "This account uses a single WhatsApp number for all its branches. Register it under Settings → WhatsApp.",
   "restaurantes.reglas.dia.0": "Sun",
   "restaurantes.reglas.dia.1": "Mon",
   "restaurantes.reglas.dia.2": "Tue",
