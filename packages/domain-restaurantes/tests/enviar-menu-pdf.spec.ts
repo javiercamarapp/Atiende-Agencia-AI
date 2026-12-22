@@ -106,6 +106,23 @@ describe("tool enviar_menu", () => {
     expect(out.result).toMatchObject({ ok: true, enviado: "sin_menu", branch_slug: "nueva-sucursal" });
     expect(repo.getOutbox()).toHaveLength(0);
   });
+
+  it("cuenta con otro perfil y una sucursal cuyo slug coincide con uno de PM: sin_menu, nunca el PDF ni el enlace de PM; con el perfil de PM sí sale", async () => {
+    for (const slug of ["fco-montejo", "pensiones"]) {
+      const { repo, organizationId, propertyId } = buildRestaurantFixture();
+      repo.seedWhatsAppBranchChannel(organizationId, propertyId, "1234567890");
+      if (slug === "pensiones") repo.seedBranch({ propertyId: randomUUID(), organizationId, name: "Pensiones", slug, status: "active", phone: "+529991234568", address: "Calle 2", lat: 21.0, lng: -89.6 });
+      const ctx = { organizationId, channel: "whatsapp" as const, phone: PHONE, entryPropertyId: propertyId, menuPdfBaseUrl: BASE };
+      const config = { agentName: null, businessName: "Otra marca", toneStyle: null, deliveryTimeText: null };
+      await repo.upsertWhatsAppAgentConfig(organizationId, null, { ...config, perfil: "generico" } as never);
+      const ajena = await invokeAgentTool(repo, ctx, "enviar_menu", { branch_slug: slug });
+      expect(ajena.result).toMatchObject({ enviado: "sin_menu", branch_slug: slug });
+      expect(JSON.stringify(ajena.result)).not.toMatch(/taquitos/i);
+      expect(repo.getOutbox()).toHaveLength(0);
+      await repo.upsertWhatsAppAgentConfig(organizationId, null, { ...config, perfil: "taqueria_pm" } as never);
+      expect((await invokeAgentTool(repo, ctx, "enviar_menu", { branch_slug: slug })).result).toMatchObject({ enviado: slug === "pensiones" ? "enlace" : "pdf" });
+    }
+  });
 });
 
 describe("de punta a punta con Meta simulado: el cliente pide el menu y recibe el PDF de SU sucursal", () => {

@@ -2,6 +2,7 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Reglas de pedido por sucursal: horario, minimos, propina, zonas, colonias por revisar, puentes, agente y WhatsApp de la sucursal. Ingles: `en/restaurantes/reglas.ts`. */
 export const restaurantesReglas = {
+  "restaurantes.reglas.whatsappNumeroDeCuenta": "Esta cuenta usa un solo número de WhatsApp para todas sus sucursales. Regístralo en Configuración → WhatsApp.",
   "restaurantes.reglas.dia.0": "Dom",
   "restaurantes.reglas.dia.1": "Lun",
   "restaurantes.reglas.dia.2": "Mar",

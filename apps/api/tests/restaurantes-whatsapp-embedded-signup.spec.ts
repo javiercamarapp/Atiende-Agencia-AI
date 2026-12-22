@@ -96,6 +96,29 @@ describe("Embedded Signup de WhatsApp por sucursal", () => {
     expect((await t.app.request(t.url(), authedJson(t.ctx.staff.owner.token, CUERPO))).status).toBe(429);
   });
 
+  it("cuenta con varias marcas (perfil genérico propio) o con número de cuenta: GET no ofrece el alta y POST responde 409 sin tocar Meta", async () => {
+    for (const caso of ["marcas", "numero"] as const) {
+      const llamadas = stubGraph();
+      const t = await setup();
+      if (caso === "marcas") await t.ctx.restaurantesRepo.upsertWhatsAppAgentConfig(t.ctx.organizationId, null, { perfil: "generico", agentName: null, businessName: "Grupo", toneStyle: null, deliveryTimeText: null } as never);
+      else await t.ctx.restaurantesRepo.upsertWhatsappChannelConfig(t.ctx.organizationId, "555000999");
+      const cfg = await (await t.app.request(t.url(), authedGet(t.ctx.staff.owner.token))).json();
+      expect(cfg, caso).toMatchObject({ disponible: false, numeroDeCuenta: true, appId: null, configId: null });
+      const res = await t.app.request(t.url(), authedJson(t.ctx.staff.owner.token, CUERPO));
+      expect(res.status, caso).toBe(409);
+      expect(await res.text()).toContain("un solo número");
+      expect(llamadas).toHaveLength(0);
+      expect((await t.ctx.restaurantesRepo.listWhatsappBranchChannels(t.ctx.organizationId)).some((n) => n.phoneNumberId === "555000111")).toBe(false);
+    }
+  });
+
+  it("perfil de PM con varias sucursales: puede seguir conectando un número por sucursal", async () => {
+    stubGraph();
+    const t = await setup();
+    await t.ctx.restaurantesRepo.upsertWhatsAppAgentConfig(t.ctx.organizationId, null, { perfil: "taqueria_pm", agentName: null, businessName: "PM", toneStyle: null, deliveryTimeText: null } as never);
+    expect((await t.app.request(t.url(), authedJson(t.ctx.staff.owner.token, CUERPO))).status).toBe(201);
+  });
+
   it("faltantesEmbeddedSignup solo lista nombres de variables", () => {
     expect(faltantesEmbeddedSignup({ ...TEST_ENV, ...ENV_ES })).toEqual([]);
     expect(faltantesEmbeddedSignup(TEST_ENV)).toEqual(["WHATSAPP_EMBEDDED_SIGNUP", "META_APP_ID", "WHATSAPP_ES_CONFIG_ID", "WHATSAPP_SYSTEM_USER_ID", "WHATSAPP_ACCESS_TOKEN"]);

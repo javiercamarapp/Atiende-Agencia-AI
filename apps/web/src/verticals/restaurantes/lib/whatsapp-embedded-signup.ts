@@ -5,6 +5,8 @@ import { fetchJson, sendJson } from "./admin-client.ts";
 
 export interface ConfigEmbeddedSignup {
   readonly disponible: boolean;
+  /** La cuenta usa un solo número para todas sus sucursales: no se conecta por sucursal. Ausente en una API anterior. */
+  readonly numeroDeCuenta?: boolean;
   readonly faltantes: readonly string[];
   readonly appId: string | null;
   readonly configId: string | null;

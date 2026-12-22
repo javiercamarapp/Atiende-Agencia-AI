@@ -34,6 +34,7 @@ import { OrderValidationError, RechazoConClaseError, esGuardaSqlDeNegocioDePedid
 import { TRANSFERENCIA_NO_ACEPTADA, type FormaPago } from "../pago-transferencia.ts";
 import { normalizePhone, toWhatsAppRecipient } from "../phone.ts";
 import { resolverMenuPdf } from "../menu-pdf.ts";
+import type { ResultadoMenuPdf } from "../menu-pdf.ts";
 import { mismosRenglones, VENTANA_PEDIDO_IGUAL_MIN } from "../pedido-igual-reciente.ts";
 import { PROPINA_PORCENTAJE_MAX } from "../whatsapp/guards.ts";
 import { composicionParaProducto, pesoPedidoEnConsulta } from "../peso-composicion.ts";
@@ -3504,7 +3505,9 @@ async function enviarMenuPdf(repo: RestaurantesRepository, ctx: AgentToolContext
   if (!branch || branch.status !== "active") {
     throw new OrderValidationError(`Sucursal '${slug}' no encontrada o inactiva: use un branch_slug de la lista de sucursales (o pregunte al cliente de cuál quiere el menú).`);
   }
-  const menu = resolverMenuPdf(branch.slug, ctx.menuPdfBaseUrl);
+  // Los PDF publicados son de Los Taquitos de PM y se buscan por slug: una cuenta con otro perfil y un slug igual («galerias», «playa») mandaría el menú ajeno.
+  const config = await repo.findWhatsAppAgentConfig(ctx.organizationId, null);
+  const menu: ResultadoMenuPdf = config && config.perfil !== "taqueria_pm" ? { tipo: "sin_menu" } : resolverMenuPdf(branch.slug, ctx.menuPdfBaseUrl);
   const hecho = (result: Record<string, unknown>, simulated = false): AgentToolOutcome => ({ result, raw: result, orderId: null, propertyId: branch.propertyId, ...(simulated ? { simulated: true } : {}) });
   if (menu.tipo === "sin_menu") {
     return hecho({ ok: true, enviado: "sin_menu", branch_slug: branch.slug, instruccion: "Esa sucursal no tiene menú publicado: diga que la sucursal se lo puede enviar y deje el aviso con registrar_contacto (reason menu_pdf)." });
