@@ -52,6 +52,13 @@ export function ConectarWhatsappMeta({ apiBaseUrl, token, propertyId, branchId, 
 
   if (errorCfg) return null;
   if (!cfg) return null;
+  if (cfg.numeroDeCuenta) {
+    return (
+      <Callout tone="neutral" data-testid={`es-numero-de-cuenta-${branchId}`}>
+        Esta cuenta usa un solo número de WhatsApp para todas sus sucursales. Regístralo en Configuración → WhatsApp.
+      </Callout>
+    );
+  }
   if (!cfg.disponible) {
     return (
       <Callout tone="neutral" data-testid={`es-no-disponible-${branchId}`}>

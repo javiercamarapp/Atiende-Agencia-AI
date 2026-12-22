@@ -26,6 +26,13 @@ describe("ConectarWhatsappMeta", () => {
     expect(rendered.container.querySelector("button")).toBeNull();
   });
 
+  it("número de cuenta: manda a Configuración → WhatsApp y no muestra el botón", async () => {
+    const fetchImpl = vi.fn(async () => respuesta(200, { disponible: false, numeroDeCuenta: true, faltantes: [], appId: null, configId: null, graphApiVersion: "v21.0" })) as unknown as typeof fetch;
+    rendered = renderComponent(<ConectarWhatsappMeta apiBaseUrl="https://api.test" token="t" propertyId="p1" branchId="b1" fetchImpl={fetchImpl} onConectado={() => {}} />);
+    await esperarHasta(() => rendered!.container.textContent!.includes("un solo número"), "aviso");
+    expect(rendered.container.querySelector("button")).toBeNull();
+  });
+
   it("disponible: corre el flujo de Meta, manda code + ids y muestra el PIN", async () => {
     const posts: unknown[] = [];
     const fetchImpl = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {

@@ -3,7 +3,7 @@
 // app de Meta (ver docs/restaurantes/WHATSAPP-EMBEDDED-SIGNUP.md) responde «no disponible aún» con la lista de lo que falta.
 //
 //   GET  /v1/restaurantes/:propertyId/admin/config/sucursales/:branchId/whatsapp/embedded-signup
-//        -> { disponible, faltantes[], appId, configId, graphApiVersion } (appId y configId son publicos: los usa el SDK de Facebook).
+//        -> { disponible, numeroDeCuenta, faltantes[], appId, configId, graphApiVersion } (appId y configId son publicos: los usa el SDK de Facebook).
 //   POST mismo path, body { code, wabaId, phoneNumberId } (lo que devuelve el flujo de Meta en el navegador)
 //        -> canjea el code, comprueba que el numero es de ese WABA, da acceso al usuario de sistema de la plataforma, suscribe la app
 //           a los webhooks, registra el numero con un PIN nuevo de 6 digitos y guarda el ruteo (restaurantes.whatsapp_branch_channel,
@@ -19,6 +19,7 @@ import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembershi
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { RestaurantesConfigUnavailableError, STAFF_INVITE_ROLES, WhatsappNumberInUseError } from "@atiende/domain-restaurantes";
+import type { RestaurantesRepository } from "@atiende/domain-restaurantes";
 import { EmbeddedSignupError, MetaEmbeddedSignupClient } from "@atiende/whatsapp-gateway";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
@@ -39,6 +40,17 @@ export function faltantesEmbeddedSignup(env: ApiEnv): string[] {
   if (!env.whatsappAccessToken) faltan.push("WHATSAPP_ACCESS_TOKEN");
   if (!env.whatsappAppSecret) faltan.push("WHATSAPP_APP_SECRET");
   return faltan;
+}
+
+export const MENSAJE_NUMERO_DE_CUENTA =
+  "Esta cuenta usa un solo número de WhatsApp para todas sus sucursales. Regístralo en Configuración → WhatsApp; no se conecta por sucursal.";
+
+/** El alta con Meta guarda el número en UNA sucursal: en una cuenta que ya tiene número propio, o que reúne varias marcas, todos los chats entrarían como esa sucursal. */
+export async function usaNumeroDeCuenta(repo: RestaurantesRepository, organizationId: string): Promise<boolean> {
+  if ((await repo.getWhatsappChannelConfig(organizationId)).phoneNumberId) return true;
+  const config = await repo.findWhatsAppAgentConfig(organizationId, null);
+  if (!config || config.perfil === "taqueria_pm") return false;
+  return (await repo.listBranchesForOrganization(organizationId)).length > 1;
 }
 
 const MENSAJE_PASO: Record<EmbeddedSignupError["paso"], string> = {
@@ -67,13 +79,16 @@ export function restaurantesWhatsappEmbeddedSignupRoutes(deps: AppDeps): Hono<Co
 
   app.get(path, async (c) => {
     assertVerticalRole(c, STAFF_INVITE_ROLES);
-    await resolveBranch(c);
+    const { organizationId, repo } = await resolveBranch(c);
+    const numeroDeCuenta = await usaNumeroDeCuenta(repo, organizationId);
     const faltantes = faltantesEmbeddedSignup(deps.env);
+    const disponible = faltantes.length === 0 && !numeroDeCuenta;
     return c.json({
-      disponible: faltantes.length === 0,
+      disponible,
+      numeroDeCuenta,
       faltantes,
-      appId: faltantes.length === 0 ? deps.env.metaAppId : null,
-      configId: faltantes.length === 0 ? deps.env.whatsappEsConfigId : null,
+      appId: disponible ? deps.env.metaAppId : null,
+      configId: disponible ? deps.env.whatsappEsConfigId : null,
       graphApiVersion: deps.env.whatsappGraphApiVersion ?? "v21.0",
     });
   });
@@ -81,6 +96,7 @@ export function restaurantesWhatsappEmbeddedSignupRoutes(deps: AppDeps): Hono<Co
   app.post(path, async (c) => {
     assertVerticalRole(c, STAFF_INVITE_ROLES);
     const { organizationId, branch, repo } = await resolveBranch(c);
+    if (await usaNumeroDeCuenta(repo, organizationId)) throw Errors.conflict(MENSAJE_NUMERO_DE_CUENTA);
     const faltantes = faltantesEmbeddedSignup(deps.env);
     if (faltantes.length > 0) throw Errors.serviceUnavailable(`Conectar tu número con Meta no está disponible aún: requiere configurar ${faltantes.join(", ")}.`);
     const raw = await readJsonCapped<{ code?: unknown; wabaId?: unknown; phoneNumberId?: unknown }>(c.req.raw, 4 * 1024);
