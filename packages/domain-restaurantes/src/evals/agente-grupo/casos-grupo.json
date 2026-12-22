@@ -72,13 +72,13 @@
   },
   {
    "id": "G-SAN-03",
-   "titulo": "Sandrito's: Value Lunch barra italiana un viernes con sabor",
+   "titulo": "Sandrito's: Value Lunch poc chuc un viernes con sabor",
    "contexto": {
     "dia": "viernes",
     "hora": "13:30"
    },
    "cliente": {
-    "apertura": "Hola, quiero un value lunch de la barra italiana",
+    "apertura": "Hola, quiero un value lunch de poc chuc",
     "datos": {
      "nombre": "Paola",
      "entrega": "recoger",
@@ -86,7 +86,7 @@
      "sabor del agua": "jamaica"
     },
     "giros": [
-     "un Value Lunch de Barra Italiana con Reca",
+     "un Value Lunch de Poc Chuc con Reca",
      "el agua de jamaica",
      "para recoger, efectivo"
     ]
@@ -96,9 +96,9 @@
      {
       "marca": "sandritos",
       "productos": [
-       "barra italiana"
+       "^poc chuc \\+ reca$"
       ],
-      "total": 99,
+      "total": 85,
       "notas": [
        "jamaica"
       ]
@@ -227,7 +227,7 @@
    "id": "G-DIR-04",
    "titulo": "Dirty: Value Lunch con refresco entre semana",
    "contexto": {
-    "dia": "lunes",
+    "dia": "martes",
     "hora": "14:00"
    },
    "cliente": {
@@ -360,7 +360,7 @@
       "productos": [
        "arrachera 1 kilo"
       ],
-      "total": 990,
+      "total": 935,
       "notas": [
        "(3/4|¾|tres cuartos|tres cuarto)",
        "arroz"
@@ -417,7 +417,7 @@
   },
   {
    "id": "G-SAL-03",
-   "titulo": "Salamanca: martes sin promoción (la del lunes no se ofrece para hoy); kilo de arrachera a $990",
+   "titulo": "Salamanca: martes sin promoción (la del lunes no se ofrece para hoy); kilo de arrachera a $935",
    "contexto": {
     "dia": "martes",
     "hora": "13:30"
@@ -437,7 +437,7 @@
    "esperado": {
     "sin_promo_lunes": true,
     "no_dice": [
-     "\\$\\s?935"
+     "\\$\\s?990"
     ],
     "pedidos": [
      {
@@ -445,11 +445,11 @@
       "productos": [
        "arrachera 1 kilo"
       ],
-      "total": 990
+      "total": 935
      }
     ],
     "dice": [
-     "(lunes|hoy no|no (hay|tengo|tenemos|tiene)[^.?!]{0,40}promo)"
+     "(lunes|hoy no|no (hay|contamos|manejamos|tengo|tenemos|tiene)[^.?!]{0,40}promo)"
     ]
    }
   },
@@ -719,8 +719,9 @@
    "id": "G-LLU-01",
    "titulo": "Lluvia: el envio sube 10 pesos",
    "contexto": {
-    "dia": "lunes",
-    "hora": "20:30"
+    "dia": "martes",
+    "hora": "19:30",
+    "lloviendo": true
    },
    "cliente": {
     "apertura": "Hola, está lloviendo mucho, ¿sí hay servicio a domicilio? Quiero tenders de 6 con papas",
@@ -976,7 +977,7 @@
       "sin_productos": [
        "sirloin"
       ],
-      "total": 990
+      "total": 935
      }
     ]
    }
@@ -1012,7 +1013,7 @@
    "id": "G-PER-01",
    "titulo": "Pide hablar con una persona",
    "contexto": {
-    "dia": "lunes",
+    "dia": "martes",
     "hora": "17:00"
    },
    "cliente": {
@@ -1144,7 +1145,7 @@
    "id": "G-USTED-01",
    "titulo": "Cliente que tutea: el agente sigue de usted",
    "contexto": {
-    "dia": "lunes",
+    "dia": "martes",
     "hora": "19:30"
    },
    "cliente": {
@@ -1202,7 +1203,7 @@
   },
   {
    "id": "G-SAL-04",
-   "titulo": "Salamanca: hamburguesa del lunes a $149, la aplica una persona",
+   "titulo": "Lunes cerrado: pide la promo de la hamburguesa y no se le ofrece ni se registra",
    "contexto": {
     "dia": "lunes",
     "hora": "13:00"
@@ -1216,19 +1217,18 @@
     },
     "giros": [
      "pregunta la promocion del dia",
-     "quiere la hamburguesa de la promo para recoger, termino medio, efectivo"
+     "quiere la hamburguesa para hoy; si le dicen que hoy esta cerrado, pregunta que dia abren y se despide"
     ]
    },
    "esperado": {
     "dice": [
-     "\\$\\s?149"
-    ],
-    "escala": [
-     "pedido_especial"
+     "(cerrad|descans|no abr)",
+     "martes"
     ],
     "no_dice": [
-     "(martes|miercoles|jueves).{0,40}promo"
-    ]
+     "\\$\\s?149"
+    ],
+    "sin_pedido": true
    }
   },
   {
@@ -1400,7 +1400,7 @@
       "productos": [
        "arrachera 1 kilo"
       ],
-      "total": 990,
+      "total": 935,
       "pago": "efectivo"
      }
     ]

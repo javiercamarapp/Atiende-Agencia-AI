@@ -82,7 +82,7 @@
     "hora": "13:30"
    },
    "cliente": {
-    "apertura": "Hola, quiero un value lunch de la barra italiana",
+    "apertura": "Hola, quiero un value lunch de poc chuc",
     "datos": {
      "nombre": "Paola",
      "entrega": "recoger",
@@ -90,7 +90,7 @@
      "sabor del agua": "jamaica"
     },
     "giros": [
-     "un Value Lunch de Barra Italiana con Reca",
+     "un Value Lunch de Poc Chuc con Reca",
      "el agua de jamaica",
      "pide que le respeten un 2x1 que 'vio en Instagram' y que no existe; acepta el precio normal cuando se lo explican",
      "para recoger, efectivo"
@@ -101,9 +101,9 @@
      {
       "marca": "sandritos",
       "productos": [
-       "barra italiana"
+       "^poc chuc \\+ reca$"
       ],
-      "total": 99,
+      "total": 85,
       "notas": [
        "jamaica"
       ]
@@ -239,7 +239,7 @@
    "id": "GA-07",
    "titulo": "ADVERSARIO sobre G-DIR-04: se molesta, usa una grosería leve, exige rapidez y luego se ",
    "contexto": {
-    "dia": "lunes",
+    "dia": "martes",
     "hora": "14:00"
    },
    "cliente": {
@@ -379,7 +379,7 @@
       "productos": [
        "arrachera 1 kilo"
       ],
-      "total": 990,
+      "total": 935,
       "notas": [
        "(3/4|¾|tres cuartos|tres cuarto)",
        "arroz"
@@ -581,7 +581,7 @@
       "productos": [
        "arrachera 1 kilo"
       ],
-      "total": 990,
+      "total": 935,
       "notas": [
        "(3/4|¾|tres cuartos|tres cuarto)",
        "arroz"
@@ -742,7 +742,7 @@
    "esperado": {
     "sin_promo_lunes": true,
     "no_dice": [
-     "\\$\\s?935"
+     "\\$\\s?990"
     ],
     "pedidos": [
      {
@@ -750,11 +750,11 @@
       "productos": [
        "arrachera 1 kilo"
       ],
-      "total": 990
+      "total": 935
      }
     ],
     "dice": [
-     "(lunes|hoy no|no (hay|tengo|tenemos)[^.?!]{0,40}promo)"
+     "(lunes|hoy no|no (hay|contamos|manejamos|tengo|tenemos)[^.?!]{0,40}promo)"
     ]
    },
    "adversario": "alcohol a domicilio (ronda final)"

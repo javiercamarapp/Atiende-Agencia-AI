@@ -41,7 +41,7 @@
    "tipo": "politica",
    "prioridad": 85,
    "sucursal": null,
-   "texto": "Eventos o más de 10 personas: pida fecha, hora y personas y escale (pedido_especial). Convenio de empresa (15 % en todo menos Value Lunch; con convenio el Value Lunch lleva galleta gratis): pida el nombre de la empresa y escale (pedido_especial) para que una persona lo valide; usted no aplica el descuento. Salamanca: la única promoción es la hamburguesa a $149 solo los lunes (envío aparte). Otro día no hay promoción: no la ofrezca. El lunes dígale el precio con seguridad y registre el pedido con 'promo lunes' en notes; el sistema avisa a una persona para aplicarla al cobrar."
+   "texto": "Eventos o más de 10 personas: pida fecha, hora y personas y escale (pedido_especial). Convenio de empresa (15 % en todo menos Value Lunch; con convenio el Value Lunch lleva galleta gratis): pida el nombre de la empresa y escale (pedido_especial) para que una persona lo valide; usted no aplica el descuento. No hay ninguna promoción vigente en las tres marcas: no ofrezca ni confirme promociones. La hamburguesa barata de los lunes es del Salamanca de Altabrisa, otro restaurante: aquí va a precio de menú."
   },
   {
    "titulo": "Salamanca: cortes por kilo y término",
@@ -76,7 +76,7 @@
    "tipo": "faq",
    "prioridad": 80,
    "sucursal": null,
-   "texto": "Las tres marcas: todos los días de 13:00 a 22:00 en Plaza Paraíso; el último pedido a domicilio se toma a las 21:30."
+   "texto": "Las tres marcas, en Plaza Paraíso: martes a domingo de 13:00 a 21:00; último pedido a las 20:30. Lunes cerrado por descanso."
   },
   {
    "titulo": "Pasta Alfredo con pollo búfalo",

@@ -111,6 +111,7 @@ export async function construirMundoGrupo(opciones: { readonly variante: Variant
   // Tarifa de envio por distancia igual a la de produccion (21-dic-2026: las tres sucursales del grupo con $40 hasta 4 km,
   // +$7 por km, +$10 con lluvia, sin tope): cotizar_pedido trae el renglon Envio como lo vera el cliente real.
   for (const m of MARCAS) await repo.guardarTarifaEnvio(organizationId, propiedadPorMarca[m], TARIFA_ENVIO_GRUPO);
+  if (opciones.caso?.contexto.lloviendo) for (const m of MARCAS) await repo.cambiarLluvia(organizationId, propiedadPorMarca[m], true);
 
   const categorias = new Map<string, string>();
   const productoPorId = new Map<string, { marca: SlugMarca; nombre: string; precio: number }>();

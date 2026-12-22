@@ -31,6 +31,8 @@ export interface CasoGrupo {
     readonly hora: string;
     /** Productos sin existencia en este caso (nombre exacto del menu + marca). */
     readonly agotados?: readonly { readonly marca: SlugMarca; readonly nombre: string }[];
+    /** El encargado ya encendió el recargo de lluvia en las tres sucursales (como en el panel). */
+    readonly lloviendo?: boolean;
   };
   readonly cliente: {
     readonly apertura: string;

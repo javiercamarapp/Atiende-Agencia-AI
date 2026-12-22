@@ -1,5 +1,5 @@
 {
- "_nota": "Menu del grupo tal como esta en produccion (leido el 14-dic-2026 despues de la carga de precios directos de Dirty Chicken): productos, categorias y precios. Los duplicados de agua natural y mineral tambien estan asi en la base. Sin datos de clientes ni direcciones. Releido el 14-dic tras quitar en produccion los productos de agua duplicados y subir Arrachera y Picaña 1 kilo a $990. 21-dic-2026: Salamanca Express pasa a la cocina de Plaza Paraíso (mismas coordenadas y horario que Sandrito's).",
+ "_nota": "Menu del grupo tal como esta en produccion (leido el 14-dic-2026 despues de la carga de precios directos de Dirty Chicken): productos, categorias y precios. Los duplicados de agua natural y mineral tambien estan asi en la base. Sin datos de clientes ni direcciones. Releido el 14-dic tras quitar en produccion los productos de agua duplicados y subir Arrachera y Picaña 1 kilo a $990. 21-dic-2026: Salamanca Express pasa a la cocina de Plaza Paraíso (mismas coordenadas y horario que Sandrito's). 21-dic-2026 (chats y Rappi): lunes cerrado, 13:00-21:00 con último pedido 20:30, arrachera $935 y picaña $950 el kilo, sin Barra Italiana.",
  "sucursales": {
   "sandritos": {
    "nombre": "Sandrito's",
@@ -8,7 +8,6 @@
     {
      "dias": [
       0,
-      1,
       2,
       3,
       4,
@@ -16,9 +15,9 @@
       6
      ],
      "abre": "13:00",
-     "cierra": "22:00",
-     "ultimo_recoger": "21:45",
-     "ultimo_domicilio": "21:30"
+     "cierra": "21:00",
+     "ultimo_recoger": "20:30",
+     "ultimo_domicilio": "20:30"
     }
    ],
    "lat": 21.04831,
@@ -31,7 +30,6 @@
     {
      "dias": [
       0,
-      1,
       2,
       3,
       4,
@@ -39,9 +37,9 @@
       6
      ],
      "abre": "13:00",
-     "cierra": "22:00",
-     "ultimo_recoger": "21:45",
-     "ultimo_domicilio": "21:30"
+     "cierra": "21:00",
+     "ultimo_recoger": "20:30",
+     "ultimo_domicilio": "20:30"
     }
    ],
    "lat": 21.04831,
@@ -54,7 +52,6 @@
     {
      "dias": [
       0,
-      1,
       2,
       3,
       4,
@@ -62,9 +59,9 @@
       6
      ],
      "abre": "13:00",
-     "cierra": "22:00",
-     "ultimo_recoger": "21:45",
-     "ultimo_domicilio": "21:30"
+     "cierra": "21:00",
+     "ultimo_recoger": "20:30",
+     "ultimo_domicilio": "20:30"
     }
    ],
    "lat": 21.04831,
@@ -624,7 +621,7 @@
    "sucursal": "salamanca-express",
    "categoria": "Carnes por kilo",
    "nombre": "Arrachera 1 kilo",
-   "precio_mxn": 990,
+   "precio_mxn": 935,
    "descripcion": "Incluye dos guarniciones a elegir."
   },
   {
@@ -640,7 +637,7 @@
    "sucursal": "salamanca-express",
    "categoria": "Carnes por kilo",
    "nombre": "Picaña 1 kilo",
-   "precio_mxn": 990,
+   "precio_mxn": 950,
    "descripcion": "Incluye dos guarniciones a elegir."
   },
   {
@@ -1082,14 +1079,6 @@
    "nombre": "Combo Poc Chuc Doble + Reca",
    "precio_mxn": 119,
    "descripcion": "Dos tortas de poc chuc con agua de sabor."
-  },
-  {
-   "id": "g138",
-   "sucursal": "sandritos",
-   "categoria": "Value Lunch",
-   "nombre": "Barra Italiana + Reca",
-   "precio_mxn": 99,
-   "descripcion": "Torta de jamón, salami y queso con agua de sabor."
   },
   {
    "id": "g139",
