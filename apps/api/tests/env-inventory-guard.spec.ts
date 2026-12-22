@@ -60,6 +60,7 @@ const EXCLUSIONS: ReadonlySet<string> = new Set([
   "VOZ_CASCADA_SALIDA_JSON",
   // Mismos arneses: suman la suite extra de casos (adversarios y variantes) y eligen la instruccion de voz con la que se corre la evaluacion.
   "PM_EVALS_SUITE_EXTRA",
+  "PM_EVALS_CONOCIMIENTO",
   "GRUPO_EVALS_SUITE_EXTRA",
   "VOZ_EVALS_INSTRUCCION",
 ]);
