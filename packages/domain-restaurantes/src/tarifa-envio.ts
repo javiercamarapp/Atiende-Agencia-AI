@@ -9,7 +9,7 @@
 //   * Con el interruptor de lluvia encendido se suma el recargo (si la tarifa lo tiene).
 //   * Mas alla del km maximo (comparado con el km ya redondeado) NO hay cobertura: nunca se inventa un precio.
 //
-// Que distancia recibe: ver `envio-pedido.ts` (linea recta entre la sucursal y el destino, no la ruta por calles).
+// Que distancia recibe: ver `envio-pedido.ts` (linea recta entre la sucursal y el destino por un factor de calles; no la ruta exacta).
 
 /** Tarifa de envio de una sucursal (columnas `envio_*` de branch_detail). Una sucursal sin tarifa no tiene objeto: no cobra envio. */
 export interface TarifaEnvio {
@@ -53,7 +53,7 @@ export function tarifaEnvioValida(t: TarifaEnvio): boolean {
   return true;
 }
 
-/** Cargo de envio para una distancia (km, linea recta) y el estado de lluvia de la sucursal. */
+/** Cargo de envio para una distancia (km por calles, estimados) y el estado de lluvia de la sucursal. */
 export function calcularCargoEnvio(tarifa: TarifaEnvio, distanciaKm: number, lloviendo: boolean): CargoEnvio {
   const km = kmCobrables(distanciaKm);
   if (tarifa.kmMaximo !== null && km > tarifa.kmMaximo) return { tipo: "fuera_de_cobertura", kmCobrados: km, kmMaximo: tarifa.kmMaximo };

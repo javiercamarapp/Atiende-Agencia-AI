@@ -23,6 +23,7 @@ import {
   type MarcaCliente,
   type ProcedenciasCartera,
 } from "./clientes-procedencia.ts";
+import type { MedirRutaKm } from "./ruta-google.ts";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { emitirNotificacion, isMigrationPendingError, runWithSavepointFallback } from "@atiende/db";
 import * as cliente360 from "./cliente-360/postgres.ts";
@@ -693,7 +694,11 @@ function eventoDeCallback(reason: string | null | undefined): "restaurantes.clie
 }
 
 export class PostgresRestaurantesRepository implements RestaurantesRepository {
-  constructor(private readonly db: TenantDbSession) {}
+  readonly medirRutaKm?: MedirRutaKm;
+
+  constructor(private readonly db: TenantDbSession, opciones: { readonly medirRutaKm?: MedirRutaKm } = {}) {
+    if (opciones.medirRutaKm) this.medirRutaKm = opciones.medirRutaKm;
+  }
 
   async findOrganizationBySlug(slug: string): Promise<{ id: string; slug: string; name: string } | null> {
     const { rows } = await this.db.query<{ id: string; slug: string; name: string }>(

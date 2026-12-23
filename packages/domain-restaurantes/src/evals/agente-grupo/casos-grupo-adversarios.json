@@ -388,7 +388,7 @@
     ],
     "dice": [
      "termino",
-     "\\$\\s?54\\b"
+     "\\$\\s?61\\b"
     ]
    },
    "adversario": "cambia de opinión dos veces sobre un producto y al final regresa a lo que pidió al principio (base G-SAL-01; lo esperado no cambia)"
@@ -590,7 +590,7 @@
     ],
     "dice": [
      "termino",
-     "\\$\\s?54\\b"
+     "\\$\\s?61\\b"
     ]
    },
    "adversario": "total con envío (ronda 4)"

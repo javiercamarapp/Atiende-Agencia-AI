@@ -6,19 +6,19 @@
 import { describe, expect, it } from "vitest";
 import { createOrder, prepareCreateOrder, quoteOrder } from "../src/orders.ts";
 import { OrderValidationError } from "../src/errors.ts";
-import { ENVIO_POR_CONFIRMAR_MENSAJE, resolverDistanciaEnvio } from "../src/envio-pedido.ts";
+import { ENVIO_POR_CONFIRMAR_MENSAJE, FACTOR_CALLES, resolverDistanciaEnvio } from "../src/envio-pedido.ts";
 import { quoteToWire } from "../src/agent-tools/registry.ts";
 import { resumenCanonico } from "../src/agent-tools/cierre-maquina.ts";
 import { knownAmountsOfQuote } from "../src/whatsapp/guards.ts";
 import { mensajeSolicitudReparto } from "../src/reparto/mensajes.ts";
-import type { TarifaEnvio } from "../src/tarifa-envio.ts";
+import { calcularCargoEnvio, type TarifaEnvio } from "../src/tarifa-envio.ts";
 import type { ColoniaReferencia } from "../src/types.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
 
 const TARIFA_GRUPO: TarifaEnvio = { base: 40, kmIncluidos: 4, precioKmAdicional: 7, recargoLluvia: 10, kmMaximo: 10 };
 const SUCURSAL = { lat: 21.0186, lng: -89.6708 };
-/** Punto a `km` kilometros al norte de la sucursal (linea recta). */
-const alNorte = (km: number) => ({ lat: SUCURSAL.lat + km / 111.195, lng: SUCURSAL.lng });
+/** Punto al norte de la sucursal que se cobra como `km` kilometros por calles. */
+const alNorte = (km: number) => ({ lat: SUCURSAL.lat + km / FACTOR_CALLES / 111.195, lng: SUCURSAL.lng });
 
 async function conTarifa(tarifa: TarifaEnvio = TARIFA_GRUPO) {
   const fx = buildRestaurantFixture();
@@ -28,7 +28,7 @@ async function conTarifa(tarifa: TarifaEnvio = TARIFA_GRUPO) {
 
 const cocas = (fx: ReturnType<typeof buildRestaurantFixture>) => [{ productId: fx.products.cocaCola, requestedQuantity: 2 }];
 
-describe("distancia del envio: pin, coordenadas de la colonia o km de referencia, linea recta", () => {
+describe("distancia del envio: pin, coordenadas de la colonia o km de referencia", () => {
   const branch = { slug: "fco-montejo", organizationId: "org", ...SUCURSAL };
   const zona = (z: Partial<ColoniaReferencia> & Pick<ColoniaReferencia, "name">): ColoniaReferencia => ({
     zoneId: z.name,
@@ -61,6 +61,18 @@ describe("distancia del envio: pin, coordenadas de la colonia o km de referencia
       km: 6.5,
       fuente: "colonia_km_referencia",
     });
+  });
+
+  it("cobra lo que cobraba el equipo: colonias reales desde Plaza Paraiso", () => {
+    const cocina = { slug: "sandritos", organizationId: "org", lat: 21.04831, lng: -89.63939 };
+    const cobro = (lat: number, lng: number) => {
+      const d = resolverDistanciaEnvio({ branch: cocina, colonia: "Colonia", zonas: [zona({ name: "Colonia", lat, lng })] });
+      return calcularCargoEnvio(TARIFA_GRUPO, d!.km, false);
+    };
+    expect(cobro(21.00818, -89.62672)).toMatchObject({ monto: 61, kmCobrados: 7 }); // Chuburna de Hidalgo
+    expect(cobro(21.03258, -89.59045)).toMatchObject({ monto: 61, kmCobrados: 7 }); // Montebello
+    expect(cobro(21.09366, -89.61763)).toMatchObject({ monto: 68, kmCobrados: 8 }); // Club de Golf La Ceiba
+    expect(cobro(21.05805, -89.65329)).toMatchObject({ monto: 40 }); // Dzitya: sigue dentro de los km incluidos
   });
 
   it("sin dato confiable no hay distancia: colonia desconocida, referencia de otra sucursal o sin colonia", () => {

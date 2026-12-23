@@ -143,6 +143,15 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
     variables: ["SENTRY_DSN"],
   },
 
+  // ---- Envio de restaurantes ----
+  {
+    id: "google-routes",
+    nombre: "Google Routes (km del envío a domicilio)",
+    habilita:
+      "Cobra el envío con los km reales de la ruta más corta por calles (Routes API, computeRoutes, sin casetas). Solo recibe las coordenadas de la sucursal y del destino. Sin la llave, o si Google no contesta en 2.5 s, se usa la distancia estimada (línea recta por 1.3).",
+    variables: ["GOOGLE_MAPS_API_KEY"],
+  },
+
   // ---- Stripe ----
   {
     id: "stripe",

@@ -522,7 +522,8 @@ export { afirmaPedidoRegistrado } from "./whatsapp/guards.ts";
 
 // Migracion 115 -- costo de envio por distancia (tabulador por sucursal, lluvia y envio del pedido).
 export { calcularCargoEnvio, kmCobrables, tabuladorEnvio, tarifaEnvioValida, type CargoEnvio, type ConfigEnvioSucursal, type EnvioDePedido, type LluviaSucursal, type OrderEnvioInfo, type RenglonTabulador, type TarifaEnvio } from "./tarifa-envio.ts";
-export { cotizarEnvio, ENVIO_POR_CONFIRMAR_MENSAJE, mensajeFueraDeCobertura, montoEnvio, notaEnvio, resolverDistanciaEnvio, type DistanciaEnvio, type EnvioCotizado, type FuenteDistanciaEnvio } from "./envio-pedido.ts";
+export { crearMedidorRutaGoogle, type MedirRutaKm } from "./ruta-google.ts";
+export { cotizarEnvio, ENVIO_POR_CONFIRMAR_MENSAJE, FACTOR_CALLES, mensajeFueraDeCobertura, montoEnvio, notaEnvio, resolverDistanciaEnvio, type DistanciaEnvio, type EnvioCotizado, type FuenteDistanciaEnvio } from "./envio-pedido.ts";
 export * from "./cobros/index.ts";
 export * from "./propuestas/index.ts";
 export * from "./clientes-procedencia.ts";

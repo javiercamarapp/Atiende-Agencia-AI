@@ -117,7 +117,7 @@ export const restaurantesReglas = {
   "restaurantes.reglas.col.resumen": "{total} colonias · {revisar} para revisar · {sinAsignar} sin asignar · {ambiguas} ambiguas (menos de 1 km)",
   "restaurantes.reglas.col.vacio": "Todavía no hay colonias cargadas con referencia. Se cargan con el seed de la cuenta.",
   "restaurantes.reglas.envio.titulo": "Envío a domicilio",
-  "restaurantes.reglas.envio.ayuda": "Costo del envío según la distancia en línea recta de la sucursal al pin del cliente (o a su colonia conocida). Hasta los km incluidos se cobra la base; cada km adicional, completo o empezado, suma el precio por km. Sin tarifa la sucursal no cobra envío y todo sigue como hoy.",
+  "restaurantes.reglas.envio.ayuda": "Costo del envío según la distancia estimada por calles de la sucursal al pin del cliente (o a su colonia conocida). Hasta los km incluidos se cobra la base; cada km adicional, completo o empezado, suma el precio por km. Sin tarifa la sucursal no cobra envío y todo sigue como hoy.",
   "restaurantes.reglas.envio.base": "Base ($)",
   "restaurantes.reglas.envio.kmIncluidos": "Km incluidos",
   "restaurantes.reglas.envio.precioKm": "Por km adicional ($)",

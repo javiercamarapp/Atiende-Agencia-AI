@@ -1,3 +1,4 @@
+import type { MedirRutaKm } from "./ruta-google.ts";
 import type { CustomerMetricas, DatosOrigenPedido, ProcedenciasCartera } from "./clientes-procedencia.ts";
 // Puerto de acceso a datos de domain-restaurantes — mismo patrón dual de adaptador
 // que ya usa @atiende/core-conversation (InMemoryStateStore/RedisLockStore
@@ -821,6 +822,8 @@ export interface RestaurantesRepository {
 
   /** Tarifa y lluvia de la sucursal. `null` = no disponible aun (base sin la 115). */
   findConfigEnvio?(organizationId: string, propertyId: string): Promise<ConfigEnvioSucursal | null>;
+  /** Km reales de la ruta mas corta por calles (`ruta-google.ts`). Ausente = el envio se cobra con la distancia estimada. */
+  readonly medirRutaKm?: MedirRutaKm;
   /** Guarda (o borra, con `null`) la tarifa. `false` si la RLS no dejo escribir (no es owner/admin de esa sucursal). */
   guardarTarifaEnvio?(organizationId: string, propertyId: string, tarifa: TarifaEnvio | null): Promise<boolean>;
   /** Prende o apaga la lluvia (owner/admin/staff con alcance) y avisa al equipo (notificacion in-app). */

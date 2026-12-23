@@ -117,7 +117,7 @@ export const restaurantesReglasEn: Traduccion<typeof restaurantesReglas> = {
   "restaurantes.reglas.col.resumen": "{total} neighborhoods · {revisar} to review · {sinAsignar} unassigned · {ambiguas} ambiguous (under 1 km)",
   "restaurantes.reglas.col.vacio": "No neighborhoods with a reference have been loaded yet. They're loaded with the account seed.",
   "restaurantes.reglas.envio.titulo": "Delivery fee",
-  "restaurantes.reglas.envio.ayuda": "The delivery fee depends on the straight-line distance from the branch to the customer's pin (or their known neighborhood). Up to the included km the base is charged; each extra km, whole or started, adds the per-km price. Without a rate the branch charges no delivery fee and everything stays as it is today.",
+  "restaurantes.reglas.envio.ayuda": "The delivery fee depends on the estimated street distance from the branch to the customer's pin (or their known neighborhood). Up to the included km the base is charged; each extra km, whole or started, adds the per-km price. Without a rate the branch charges no delivery fee and everything stays as it is today.",
   "restaurantes.reglas.envio.base": "Base fee ($)",
   "restaurantes.reglas.envio.kmIncluidos": "Included km",
   "restaurantes.reglas.envio.precioKm": "Per extra km ($)",
