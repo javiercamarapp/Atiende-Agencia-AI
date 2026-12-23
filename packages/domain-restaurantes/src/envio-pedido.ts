@@ -8,10 +8,10 @@
 // Sin ninguna de las tres no hay distancia confiable: el envio queda «por confirmar» (no se cobra a ciegas) y el agente le dice al cliente
 // que la sucursal le confirma el costo, sin inventar un monto.
 //
-// LINEA RECTA, NO RUTA: los puntos 1 y 2 son distancia en linea recta (formula de Haversine sobre la esfera terrestre), la misma que usa hoy la
-// asignacion de sucursal. Por calles la distancia real suele ser mayor (en ciudad, del orden de 1.2 a 1.4 veces la linea recta), asi que el
-// tabulador cobra de menos en rutas con rodeos. El punto 3 viene del piloto y es aproximado. Cambiar a distancia por ruta requiere un
-// proveedor de mapas (costo por consulta): decision del dueno.
+// KM POR CALLES, ESTIMADOS: los puntos 1 y 2 miden en linea recta (Haversine) y se multiplican por `FACTOR_CALLES`, porque la mensajeria cobra los km
+// de la ruta. En linea recta el tabulador cobraba de menos (17 envios reales del grupo, may-dic 2026: 17 de 17 por debajo, $12 en promedio); con el
+// factor, 11 de 17 salen exactos y la diferencia promedio es de -$0.60. Es una estimacion, no la ruta exacta: esa requiere un proveedor de mapas (costo por
+// consulta). El factor es solo para el COBRO: la asignacion de sucursal sigue en linea recta. El punto 3 ya son km de referencia y no se multiplica.
 //
 // SIN TARIFA = COMPORTAMIENTO DE SIEMPRE: una sucursal sin tarifa (Los Taquitos de PM, o cualquier cuenta que no la configuro), un pedido para
 // recoger o una base sin la migracion 115 devuelven `null` y la cotizacion/pedido no cambia en nada.
@@ -63,13 +63,16 @@ export function mensajeFueraDeCobertura(sucursal: string, kmCobrados: number, km
 /** Minutos en los que un segundo pedido de otra marca de la MISMA cocina se va en el viaje del primero. */
 export const VENTANA_ENVIO_COMPARTIDO_MIN = 30;
 
+/** Cuanto alargan las calles la linea recta (ver arriba «KM POR CALLES»). */
+export const FACTOR_CALLES = 1.3;
+
 const dosDecimales = (n: number): number => Math.round(n * 100) / 100;
 
 function zonaComoKnownZone(z: ColoniaReferencia, organizationId: string): KnownZone {
   return { id: z.zoneId, organizationId, name: z.name, lat: z.lat, lng: z.lng, createdAt: "" };
 }
 
-/** Distancia (km, linea recta) entre la sucursal y el destino, o `null` si no hay un dato confiable. Pura: con test. */
+/** Distancia de cobro (km por calles, estimados) entre la sucursal y el destino, o `null` si no hay un dato confiable. Pura: con test. */
 export function resolverDistanciaEnvio(a: {
   readonly branch: Pick<Branch, "slug" | "lat" | "lng" | "organizationId">;
   readonly ubicacion?: { readonly lat: number; readonly lng: number };
@@ -79,7 +82,7 @@ export function resolverDistanciaEnvio(a: {
   const { branch } = a;
   const conCoordenadas = branch.lat !== null && branch.lng !== null;
   if (a.ubicacion && conCoordenadas && Number.isFinite(a.ubicacion.lat) && Number.isFinite(a.ubicacion.lng)) {
-    return { km: dosDecimales(haversineKmExact(branch.lat!, branch.lng!, a.ubicacion.lat, a.ubicacion.lng)), fuente: "pin_cliente" };
+    return { km: dosDecimales(FACTOR_CALLES * haversineKmExact(branch.lat!, branch.lng!, a.ubicacion.lat, a.ubicacion.lng)), fuente: "pin_cliente" };
   }
   const colonia = a.colonia?.trim();
   if (!colonia || a.zonas.length === 0) return null;
@@ -88,7 +91,7 @@ export function resolverDistanciaEnvio(a: {
   const zona = a.zonas.find((z) => z.zoneId === match.id);
   if (!zona) return null;
   if (conCoordenadas && zona.lat !== null && zona.lng !== null) {
-    return { km: dosDecimales(haversineKmExact(branch.lat!, branch.lng!, zona.lat, zona.lng)), fuente: "colonia_coordenadas" };
+    return { km: dosDecimales(FACTOR_CALLES * haversineKmExact(branch.lat!, branch.lng!, zona.lat, zona.lng)), fuente: "colonia_coordenadas" };
   }
   if (zona.refSucursalSlug === branch.slug && zona.refKm !== null && zona.refKm >= 0) return { km: dosDecimales(zona.refKm), fuente: "colonia_km_referencia" };
   if (zona.ref2SucursalSlug === branch.slug && zona.ref2Km !== null && zona.ref2Km >= 0) return { km: dosDecimales(zona.ref2Km), fuente: "colonia_km_referencia" };

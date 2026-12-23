@@ -3,13 +3,14 @@ import { describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { InMemoryRestaurantesRepository } from "../src/in-memory-repository.ts";
 import { invokeAgentTool, quoteToWire, totalDeDosPedidos } from "../src/agent-tools/registry.ts";
+import { FACTOR_CALLES } from "../src/envio-pedido.ts";
 import { createOrder, quoteOrder } from "../src/orders.ts";
 import { diceElTotalDeDosPedidos, totalDeDosPedidosDelError } from "../src/whatsapp/guards.ts";
 import { resumenCanonico } from "../src/agent-tools/cierre-maquina.ts";
 
 const COCINA = { lat: 21.04831, lng: -89.63939 };
 const TARIFA = { base: 40, kmIncluidos: 4, precioKmAdicional: 7, recargoLluvia: 10, kmMaximo: null };
-const PIN = { lat: COCINA.lat + 5.4 / 111.195, lng: COCINA.lng };
+const PIN = { lat: COCINA.lat + 5.4 / FACTOR_CALLES / 111.195, lng: COCINA.lng };
 const TELEFONO = "9990000000";
 
 async function mundo(otra: { lat: number; lng: number } = COCINA) {
