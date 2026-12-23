@@ -1,4 +1,5 @@
 import { buildDemoAgents } from "../demo-agents/production.ts";
+import { nuevoRepoRestaurantes } from "./repo-restaurantes.ts";
 import { turnoAsincronoDeEntorno } from "../en-segundo-plano.ts";
 // buildProductionDeps — ensambla el `AppDeps` real que consume el handler de Vercel
 // (`../../api/index.ts` en la raíz del repo). Ver `not-ready.ts` para el detalle
@@ -14,7 +15,7 @@ import { createHmac } from "node:crypto";
 import { OPCIONES_LOGS, scrubValor } from "@atiende/core-pii";
 import type { ObservabilidadTurno, WhatsAppTurnHandler } from "@atiende/domain-restaurantes";
 import type { RestaurantesRepository, WhatsAppLlmAgentOptions } from "@atiende/domain-restaurantes";
-import { GeminiLiveProvider, contextoPrecargadoDeEntorno, PostgresAgregadosRepository, PostgresMapasRepository, PostgresReportesOpsRepository, crearHookAgregados, PostgresAutopilotoRepository, crearHooksAutopilotoTurnoPostgres, evaluarAlertasVozDelSistema, PostgresCierreRepository, PostgresConversacionesRepository, PostgresDemoRepository, PostgresHandoffAgentGate, PostgresPrivacidadRepository, PostgresRepartidorPerfilRepository, PostgresRestaurantesRepository, PostgresVozKpiRepository, PostgresVozLlamadaRepository, PostgresVozRepository, PostgresWhatsappKpiRepository, createLlmWhatsAppTurnHandler as createRestaurantesLlmWhatsAppTurnHandler, hashTelefonoParaLogs, PostgresAjustesAgenteRepository, leerCerebroV2, temperaturaEfectivaWhatsapp, normalizarBaseMenuPdf, PostgresCobrosRepository, PostgresPropuestasRepository } from "@atiende/domain-restaurantes";
+import { GeminiLiveProvider, contextoPrecargadoDeEntorno, PostgresAgregadosRepository, PostgresMapasRepository, PostgresReportesOpsRepository, crearHookAgregados, PostgresAutopilotoRepository, crearHooksAutopilotoTurnoPostgres, evaluarAlertasVozDelSistema, PostgresCierreRepository, PostgresConversacionesRepository, PostgresDemoRepository, PostgresHandoffAgentGate, PostgresPrivacidadRepository, PostgresRepartidorPerfilRepository, PostgresVozKpiRepository, PostgresVozLlamadaRepository, PostgresVozRepository, PostgresWhatsappKpiRepository, createLlmWhatsAppTurnHandler as createRestaurantesLlmWhatsAppTurnHandler, hashTelefonoParaLogs, PostgresAjustesAgenteRepository, leerCerebroV2, temperaturaEfectivaWhatsapp, normalizarBaseMenuPdf, PostgresCobrosRepository, PostgresPropuestasRepository } from "@atiende/domain-restaurantes";
 import { PostgresCfoRepository as PostgresCfoRestaurantesRepository } from "@atiende/domain-restaurantes/cfo/postgres";
 import {
   openManagedPostgres,
@@ -93,7 +94,7 @@ export function buildRestaurantesTurnHandlerForSession(
   // Turno de voz (voz-turno.ts): repositorio adaptado a la llamada y opciones que pisan las de WhatsApp (modelo de voz, cerebro v2). Ausente = WhatsApp de siempre.
   canal: { readonly repo?: RestaurantesRepository; readonly opciones?: Partial<WhatsAppLlmAgentOptions> } = {},
 ): WhatsAppTurnHandler {
-  const repo = canal.repo ?? new PostgresRestaurantesRepository(db);
+  const repo = canal.repo ?? nuevoRepoRestaurantes(db);
   return createRestaurantesLlmWhatsAppTurnHandler(repo, gateway, {
     defaultRole: RESTAURANTES_WHATSAPP_AGENT_ROLE,
     escalatedRole: RESTAURANTES_WHATSAPP_AGENT_ESCALATED_ROLE,
@@ -261,7 +262,7 @@ export function buildProductionDeps(): AppDeps {
     coreStaffRepo: (db) => new PostgresCoreRepository(db),
     // L-01/L-02 — una transacción propia por método (ver staff-security-repository.ts).
     staffSecurityRepo: new PostgresStaffSecurityRepository(engine),
-    restaurantesRepo: (db) => new PostgresRestaurantesRepository(db),
+    restaurantesRepo: (db) => nuevoRepoRestaurantes(db),
     // Voz de restaurantes (migración 025): el adaptador de Gemini solo emite sesiones con
     // GEMINI_API_KEY; sin ella `salud()` no está ok y las rutas responden 503 "voz no configurada".
     vozRepo: (db) => new PostgresVozRepository(db),

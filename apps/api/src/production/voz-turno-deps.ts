@@ -1,10 +1,11 @@
 // Puertos de produccion del turno de voz (routes/verticals/restaurantes/voz-turno.ts). Cada `enTransaccion` abre su propia sesion de sistema
 // (`userId: null`): la marca «en proceso» se confirma antes del modelo y el turno del agente + su respuesta se confirman juntos.
 // Compatibilidad con la base sin migrar: el secreto y la bandera se leen en SAVEPOINT (42P01/42703/42883 -> «no disponible», 503 con fin).
+import { nuevoRepoRestaurantes } from "./repo-restaurantes.ts";
 import type { LlmGateway } from "@atiende/agent-core";
 import type { TenancyEngine, TenantDbSession } from "@atiende/core-tenancy";
 import { runWithSavepointFallback } from "@atiende/db";
-import { consumeRateLimit, leerCerebroV2, PostgresRestaurantesRepository, resolveAgentConfig, FALLBACK_CONFIG } from "@atiende/domain-restaurantes";
+import { consumeRateLimit, leerCerebroV2, resolveAgentConfig, FALLBACK_CONFIG } from "@atiende/domain-restaurantes";
 import { agenteDeVoz, esBaseSinMigrarVoz, gatewayDeVoz, modeloDeVoz, PostgresHilosVozRepository, repoDeVoz } from "@atiende/domain-restaurantes/voz-turno";
 import type { ResultadoAuthVozTurno, VozTurnoPuertos } from "../routes/verticals/restaurantes/voz-turno.ts";
 import type { buildRestaurantesTurnHandlerForSession } from "./deps.ts";
@@ -46,7 +47,7 @@ export function buildVozTurnoPuertos(
 
     enTransaccion: (llamada, fn) =>
       engine.withAppSession({ userId: null }, (db) => {
-        const base = new PostgresRestaurantesRepository(db);
+        const base = nuevoRepoRestaurantes(db);
         return fn({
           hilos: new PostgresHilosVozRepository(db),
           consumirCupo: async (clave, max, ventanaSeg) => (await consumeRateLimit(base, "voz-turno", clave, max, ventanaSeg)).allowed,
