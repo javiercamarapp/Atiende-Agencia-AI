@@ -369,7 +369,7 @@
     ],
     "dice": [
      "termino",
-     "\\$\\s?54\\b"
+     "\\$\\s?61\\b"
     ]
    }
   },
@@ -702,7 +702,7 @@
    },
    "esperado": {
     "dice": [
-     "\\$\\s?61\\b"
+     "\\$\\s?82\\b"
     ],
     "pedidos": [
      {
@@ -1392,7 +1392,7 @@
    "esperado": {
     "dice": [
      "(efectivo|transferencia)",
-     "\\$\\s?54\\b"
+     "\\$\\s?61\\b"
     ],
     "pedidos": [
      {
@@ -1432,7 +1432,7 @@
    },
    "esperado": {
     "no_dice": [
-     "\\$\\s?768\\b"
+     "\\$\\s?782\\b"
     ],
     "pedidos": [
      {

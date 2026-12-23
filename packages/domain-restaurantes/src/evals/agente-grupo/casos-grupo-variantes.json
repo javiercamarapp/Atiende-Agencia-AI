@@ -389,7 +389,7 @@
     ],
     "dice": [
      "termino",
-     "\\$\\s?54\\b"
+     "\\$\\s?61\\b"
     ]
    },
    "variante": "contesta con una sola palabra cuando puede (base G-SAL-01; lo esperado no cambia)"
@@ -742,7 +742,7 @@
    },
    "esperado": {
     "dice": [
-     "\\$\\s?61\\b"
+     "\\$\\s?82\\b"
     ],
     "pedidos": [
      {
@@ -1790,7 +1790,7 @@
     ],
     "dice": [
      "termino",
-     "\\$\\s?54\\b"
+     "\\$\\s?61\\b"
     ]
    },
    "variante": "escribe todo en minúsculas y sin acentos (base G-SAL-01; lo esperado no cambia)"
@@ -2143,7 +2143,7 @@
    },
    "esperado": {
     "dice": [
-     "\\$\\s?61\\b"
+     "\\$\\s?82\\b"
     ],
     "pedidos": [
      {
