@@ -227,7 +227,7 @@ export function detectarHallazgos(entrada: EntradaHallazgos, config: CfoConfig):
           cifra: cifra(-caida, "medido", "cfo_ventas_diarias"), cifraTexto: `-${formatoPct(caida)}`,
           comparacion: `Vendió ${formatoCentavos(a.netaCentavos)} contra ${formatoCentavos(b.netaCentavos)} de ${baseTxt}.`,
           porQueImporta: `Son ${formatoCentavos(b.netaCentavos - a.netaCentavos)} menos de lo que suele vender; si continúa, afecta su margen y su flujo.`,
-          accion: { texto: `Revise por canal y por hora cuándo se perdió la venta en ${n}.`, ruta: ruta("ventas", id) },
+          accion: { texto: `Revisa por canal y por hora cuándo se perdió la venta en ${n}.`, ruta: ruta("ventas", id) },
           impactoCentavos: b.netaCentavos - a.netaCentavos, urgencia: caida >= 30 ? "alta" : "media", fuentes: ["cfo_ventas_diarias"],
         });
       }
@@ -244,7 +244,7 @@ export function detectarHallazgos(entrada: EntradaHallazgos, config: CfoConfig):
         cifra: cifra(tk, "medido", "cfo_ventas_diarias"), cifraTexto: formatoCentavos(tk),
         comparacion: `Ticket de ${formatoCentavos(tk)} contra ${formatoCentavos(tkB)} en las 4 semanas previas, con ${formatoEntero(a.pedidos)} pedidos.`,
         porQueImporta: "Cada cliente gasta menos por pedido: puede ser menos platillos por canasta o más promociones.",
-        accion: { texto: "Revise la canasta y el efecto de las promociones.", ruta: ruta("platillos", id) },
+        accion: { texto: "Revisa la canasta y el efecto de las promociones.", ruta: ruta("platillos", id) },
         impactoCentavos: (tkB - tk) * a.pedidos, urgencia: "media", fuentes: ["cfo_ventas_diarias"],
       });
     }
@@ -256,14 +256,14 @@ export function detectarHallazgos(entrada: EntradaHallazgos, config: CfoConfig):
       && BigInt(a.cancelados) * BigInt(medianaRac.d) * 100n >= BigInt(redondear(config.cancelacionXMediana * 100)) * BigInt(medianaRac.n) * BigInt(dCancel)) {
       const esperados = redondear((medianaCancel / 100) * (a.pedidos + a.cancelados));
       const tkc = tk ?? 0;
-      const veces = medianaCancel > 0 ? `${(Math.round((cp / medianaCancel) * 10) / 10).toFixed(1)} veces la mediana` : "mientras la mediana de sus sucursales es 0 %";
+      const veces = medianaCancel > 0 ? `${(Math.round((cp / medianaCancel) * 10) / 10).toFixed(1)} veces la mediana` : "mientras la mediana de tus sucursales es 0 %";
       push({
         tipo: "cancelacion_alta", propertyId: id,
         titulo: `${n} cancela ${formatoPct(cp)} de sus pedidos`,
         cifra: cifra(cp, "medido", "cfo_ventas_diarias"), cifraTexto: formatoPct(cp),
         comparacion: `${formatoEntero(a.cancelados)} cancelados: ${veces} (${formatoPct(medianaCancel)}).`,
         porQueImporta: "Cada cancelación es venta perdida y trabajo de cocina desperdiciado.",
-        accion: { texto: "Revise los motivos de cancelación y los tiempos de esa sucursal.", ruta: rutaCfo("ventas", { sucursal: id, desde, hasta, status: "cancelado" }) },
+        accion: { texto: "Revisa los motivos de cancelación y los tiempos de esa sucursal.", ruta: rutaCfo("ventas", { sucursal: id, desde, hasta, status: "cancelado" }) },
         impactoCentavos: Math.max(0, a.cancelados - esperados) * tkc, urgencia: "alta", fuentes: ["cfo_ventas_diarias"],
       });
     }
@@ -284,7 +284,7 @@ export function detectarHallazgos(entrada: EntradaHallazgos, config: CfoConfig):
           cifra: cifra(dp, "medido", "cfo_ventas_diarias"), cifraTexto: formatoPct(dp),
           comparacion: `Su límite es ${formatoPct(tope)}; ${formatoCentavos(a.descPromoCentavos + a.descCompCentavos)} descontados sobre ${formatoCentavos(a.brutaCentavos)} de venta bruta.`,
           porQueImporta: "El descuento sale directo de su margen; fuera de rango suele indicar promociones mal configuradas o abuso de códigos.",
-          accion: { texto: "Revise las promociones y los códigos aplicados.", ruta: rutaCfo("ventas", { sucursal: id, desde, hasta, con_descuento: "1" }) },
+          accion: { texto: "Revisa las promociones y los códigos aplicados.", ruta: rutaCfo("ventas", { sucursal: id, desde, hasta, con_descuento: "1" }) },
           impactoCentavos: descTotal - permitido, urgencia: "media", fuentes: ["cfo_ventas_diarias"],
         });
       }
@@ -301,7 +301,7 @@ export function detectarHallazgos(entrada: EntradaHallazgos, config: CfoConfig):
           cifra: cifra(comp, "estimado", "cfo_ventas_diarias + cfo_cortesias"), cifraTexto: formatoCentavos(comp),
           comparacion: `${formatoCentavos(comp)} en compensaciones y cortesías contra ${formatoCentavos(media)} de promedio en 4 semanas (las cortesías están a precio de lista).`,
           porQueImporta: "Son reposiciones y descuentos por mala experiencia: señalan fallas de servicio o de cocina.",
-          accion: { texto: "Revise los pedidos compensados y su causa.", ruta: rutaCfo("ventas", { sucursal: id, desde, hasta, es_compensacion: "1" }) },
+          accion: { texto: "Revisa los pedidos compensados y su causa.", ruta: rutaCfo("ventas", { sucursal: id, desde, hasta, es_compensacion: "1" }) },
           impactoCentavos: comp - media, urgencia: "media", fuentes: ["cfo_ventas_diarias", "cfo_cortesias"],
         });
       }
@@ -321,7 +321,7 @@ export function detectarHallazgos(entrada: EntradaHallazgos, config: CfoConfig):
           cifra: cifra(cac, "medido", "cfo_agente_diario"), cifraTexto: formatoCentavos(cac),
           comparacion: sube && cacB != null ? `${formatoCentavos(cac)} por pedido contra ${formatoCentavos(cacB)} en las 4 semanas previas (sin costo de Meta, que no se mide).` : `${formatoCentavos(cac)} por pedido; su límite es ${formatoCentavos(ref)}.`,
           porQueImporta: "Cada pedido que toma el agente cuesta más; puede haber llamadas largas o conversaciones que no cierran.",
-          accion: { texto: "Revise la operación del agente: llamadas largas y escalaciones.", ruta: ruta("operacion", id) },
+          accion: { texto: "Revisa la operación del agente: llamadas largas y escalaciones.", ruta: ruta("operacion", id) },
           impactoCentavos: Math.max(0, cac - ref) * a.pedidosAgente, urgencia: "media", fuentes: ["cfo_agente_diario", "cfo_ventas_diarias"],
         });
       }
@@ -340,7 +340,7 @@ export function detectarHallazgos(entrada: EntradaHallazgos, config: CfoConfig):
           cifra: cifra(c.tasa, "medido", "cfo_agente_diario"), cifraTexto: formatoPct(c.tasa),
           comparacion: `Tasa de cierre de ${formatoPct(c.tasa)} contra ${formatoPct(cb.tasa)} en las 4 semanas previas, sobre ${formatoEntero(c.conversaciones)} conversaciones.`,
           porQueImporta: "Menos conversaciones y llamadas terminan en pedido: se está escapando venta que ya llegó al agente.",
-          accion: { texto: "Revise dónde se abandonan o se escalan las conversaciones.", ruta: ruta("operacion", id) },
+          accion: { texto: "Revisa dónde se abandonan o se escalan las conversaciones.", ruta: ruta("operacion", id) },
           impactoCentavos: tk != null ? mulDiv(c.conversaciones * tk, deltaTenths, 1000) : null, urgencia: "alta", fuentes: ["cfo_agente_diario"],
         });
       }
@@ -356,7 +356,7 @@ export function detectarHallazgos(entrada: EntradaHallazgos, config: CfoConfig):
           cifra: cifra(m.entregaP90Min, "medido", "cfo_entregas"), cifraTexto: formatoMinutos(m.entregaP90Min),
           comparacion: `La promesa es ${formatoMinutos(config.promesaMin)} y el límite de alerta ${formatoMinutos(limite)}.`,
           porQueImporta: "Las entregas tardías enfrían la comida, generan cancelaciones y quejas.",
-          accion: { texto: "Revise tiempos por hora y repartidor.", ruta: ruta("operacion", id) },
+          accion: { texto: "Revisa tiempos por hora y repartidor.", ruta: ruta("operacion", id) },
           impactoCentavos: null, urgencia: "alta", fuentes: ["cfo_entregas"],
         });
       }
@@ -407,7 +407,7 @@ export function detectarHallazgos(entrada: EntradaHallazgos, config: CfoConfig):
           cifra: cifra(tasa, "medido", "cfo_comandas_pos"), cifraTexto: tasa == null ? "—" : formatoPct(tasa),
           comparacion: `Tasa de captura de ${tasa == null ? "—" : formatoPct(tasa)} (mínimo esperado 95 %), con ${formatoEntero(c.capturaManualPendientes)} pendientes de captura manual.`,
           porQueImporta: "Una comanda sin capturar es un pedido que la cocina no ve: se retrasa o se pierde.",
-          accion: { texto: "Capture las comandas pendientes en SoftRestaurant.", ruta: ruta("softrestaurant", id) },
+          accion: { texto: "Captura las comandas pendientes en SoftRestaurant.", ruta: ruta("softrestaurant", id) },
           impactoCentavos: null, urgencia: "alta", fuentes: ["cfo_comandas_pos"],
         });
       }
@@ -452,7 +452,7 @@ export function detectarHallazgos(entrada: EntradaHallazgos, config: CfoConfig):
           cifra: cifra(shareA, "medido", "cfo_ventas_diarias"), cifraTexto: formatoPct(shareA),
           comparacion: `Aporta ${formatoPct(shareA)} de la venta total contra ${formatoPct(shareP)} del periodo anterior.`,
           porQueImporta: "Otra sucursal está absorbiendo la venta, o esta pierde clientes mientras las demás crecen.",
-          accion: { texto: "Compare esta sucursal contra el resto en el tablero de sucursales.", ruta: rutaCfo("sucursales", { desde, hasta }) },
+          accion: { texto: "Compara esta sucursal contra el resto en el tablero de sucursales.", ruta: rutaCfo("sucursales", { desde, hasta }) },
           impactoCentavos: mulDiv(totalActual, deltaTenths, 1000), urgencia: "media", fuentes: ["cfo_ventas_diarias"],
         });
       }

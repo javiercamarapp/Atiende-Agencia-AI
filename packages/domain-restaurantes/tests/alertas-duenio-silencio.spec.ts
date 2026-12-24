@@ -52,7 +52,7 @@ describe("barrerSilencioWhatsapp", () => {
     expect(a![2]).toBe("restaurantes.whatsapp.silencio");
     expect(a![4]).toBe("atencion");
     expect(a![5]).toBe("WhatsApp está en silencio: no llegan mensajes");
-    expect(a![6]).toBe("Normalmente a esta hora llegan unos 5 mensajes cada 60 minutos y no ha llegado ninguno. Revise que el número y la conexión de WhatsApp sigan activos en Configuración.");
+    expect(a![6]).toBe("Normalmente a esta hora llegan unos 5 mensajes cada 60 minutos y no ha llegado ninguno. Revisa que el número y la conexión de WhatsApp sigan activos en Configuración.");
     expect(a![7]).toBe("/restaurantes/{orgSlug}/configuracion");
     expect(a![10]).toBe("restaurantes.whatsapp.silencio:2026-10-04");
     expect(b![6]).toContain("unos 3 mensajes cada 90 minutos");

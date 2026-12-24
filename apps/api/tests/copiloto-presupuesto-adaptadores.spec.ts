@@ -67,11 +67,11 @@ describe("funciones puras de avisos", () => {
   });
 
   it("topes por defecto: Copiloto y roles nuevos de plataforma tienen tope; los agentes de WhatsApp no", () => {
-    expect(defaultRoleDailyTurnLimit("hoteles:data_chat")).toBe(400);
-    expect(defaultRoleDailyTurnLimit("hoteles:data_chat_retry")).toBe(100);
+    expect(defaultRoleDailyTurnLimit("restaurantes:data_chat")).toBe(400);
+    expect(defaultRoleDailyTurnLimit("restaurantes:data_chat_retry")).toBe(100);
     expect(defaultRoleDailyTurnLimit("plataforma:enrutador_turno")).toBeGreaterThan(0);
     expect(defaultRoleDailyTurnLimit("reportes:analisis_general")).toBe(40);
-    expect(defaultRoleDailyTurnLimit("hoteles:whatsapp_agent")).toBeUndefined();
+    expect(defaultRoleDailyTurnLimit("restaurantes:whatsapp_agent")).toBeUndefined();
   });
 });
 
@@ -81,9 +81,9 @@ describe("ProductionOrgMonthlyBudgetStore: reserva con rol y aviso al 80 %", () 
   it("al llegar al 80 % de la organizacion emite UN aviso (sin PII, clave por organizacion/mes/umbral); reservas posteriores no repiten", async () => {
     const m = motor((sql) => (/reserve_llm_monthly_budget/.test(sql) ? totales(85) : { rows: [] }));
     const store = new ProductionOrgMonthlyBudgetStore(m.engine);
-    await store.reserve("org-1", "r1", 5, "hoteles:data_chat");
-    await store.reserve("org-1", "r2", 5, "hoteles:data_chat");
-    await store.reserve("org-1", "r3", 5, "hoteles:data_chat");
+    await store.reserve("org-1", "r1", 5, "restaurantes:data_chat");
+    await store.reserve("org-1", "r2", 5, "restaurantes:data_chat");
+    await store.reserve("org-1", "r3", 5, "restaurantes:data_chat");
     expect(m.emisiones).toHaveLength(1);
     expect(m.emisiones[0]).toMatchObject({
       evento: "superadmin.costo.ia_umbral",
@@ -93,16 +93,16 @@ describe("ProductionOrgMonthlyBudgetStore: reserva con rol y aviso al 80 %", () 
     });
     expect(m.emisiones[0]!.dedupeKey).toMatch(/^superadmin\.costo\.ia_umbral:org:org-1:80:\d{4}-\d{2}$/);
     // Otra organizacion al 85 % genera su propio aviso.
-    await store.reserve("org-2", "r4", 5, "hoteles:data_chat");
+    await store.reserve("org-2", "r4", 5, "restaurantes:data_chat");
     expect(m.emisiones).toHaveLength(2);
   });
 
   it("al 79 % no avisa; el tope de plataforma al 80 % avisa por separado", async () => {
     const bajo = motor((sql) => (/reserve_llm_monthly_budget/.test(sql) ? totales(79) : { rows: [] }));
-    await new ProductionOrgMonthlyBudgetStore(bajo.engine).reserve("org-1", "r1", 5, "hoteles:data_chat");
+    await new ProductionOrgMonthlyBudgetStore(bajo.engine).reserve("org-1", "r1", 5, "restaurantes:data_chat");
     expect(bajo.emisiones).toHaveLength(0);
     const plat = motor((sql) => (/reserve_llm_monthly_budget/.test(sql) ? totales(10, 800) : { rows: [] }));
-    await new ProductionOrgMonthlyBudgetStore(plat.engine).reserve("org-1", "r1", 5, "hoteles:data_chat");
+    await new ProductionOrgMonthlyBudgetStore(plat.engine).reserve("org-1", "r1", 5, "restaurantes:data_chat");
     expect(plat.emisiones).toHaveLength(1);
     expect(plat.emisiones[0]!.dedupeKey).toMatch(/^superadmin\.costo\.ia_umbral:plataforma:80:/);
   });
@@ -112,7 +112,7 @@ describe("ProductionOrgMonthlyBudgetStore: reserva con rol y aviso al 80 %", () 
       if (/reserve_llm_monthly_budget/.test(sql)) throw new Error("llm_monthly_budget_exceeded:copilot:org-1:301:300");
       return { rows: [] };
     });
-    await expect(new ProductionOrgMonthlyBudgetStore(m2.engine).reserve("org-1", "r1", 5, "hoteles:data_chat")).rejects.toMatchObject({ scope: "copilot", limitMicroUsd: 300 });
+    await expect(new ProductionOrgMonthlyBudgetStore(m2.engine).reserve("org-1", "r1", 5, "restaurantes:data_chat")).rejects.toMatchObject({ scope: "copilot", limitMicroUsd: 300 });
     expect(m2.emisiones).toHaveLength(0);
   });
 
@@ -123,8 +123,8 @@ describe("ProductionOrgMonthlyBudgetStore: reserva con rol y aviso al 80 %", () 
       return { rows: [] };
     });
     const store = new ProductionOrgMonthlyBudgetStore(m.engine);
-    await expect(store.reserve("org-1", "r1", 5, "hoteles:data_chat")).resolves.toBeUndefined();
-    await expect(store.reserve("org-1", "r2", 5, "hoteles:data_chat")).resolves.toBeUndefined();
+    await expect(store.reserve("org-1", "r1", 5, "restaurantes:data_chat")).resolves.toBeUndefined();
+    await expect(store.reserve("org-1", "r2", 5, "restaurantes:data_chat")).resolves.toBeUndefined();
     expect(m.sql.filter((s) => /\$4\)/.test(s) && /reserve_llm/.test(s))).toHaveLength(1);
     expect(m.sql.filter((s) => /reserve_llm_monthly_budget\(\$1, \$2, \$3\)/.test(s))).toHaveLength(2);
     expect(m.emisiones).toHaveLength(0);
@@ -135,7 +135,7 @@ describe("ProductionOrgMonthlyBudgetStore: reserva con rol y aviso al 80 %", () 
       if (/reserve_llm_monthly_budget/.test(sql)) throw new Error("llm_monthly_budget_exceeded:organization:org-1:500:100");
       return { rows: [] };
     });
-    await expect(new ProductionOrgMonthlyBudgetStore(m.engine).reserve("org-1", "r1", 500, "hoteles:data_chat")).rejects.toBeInstanceOf(MonthlyBudgetExceededError);
+    await expect(new ProductionOrgMonthlyBudgetStore(m.engine).reserve("org-1", "r1", 500, "restaurantes:data_chat")).rejects.toBeInstanceOf(MonthlyBudgetExceededError);
     expect(m.emisiones).toHaveLength(1);
   });
 });
@@ -145,20 +145,20 @@ describe("ProductionRoleDailyTurnStore", () => {
     let permitido = true;
     const m = motor((sql, params) => {
       expect(sql).toMatch(/consume_llm_role_turn/);
-      expect(params).toEqual(["org-1", "hoteles:data_chat", 400]);
+      expect(params).toEqual(["org-1", "restaurantes:data_chat", 400]);
       return { rows: [{ allowed: permitido, used: permitido ? 7 : 30, max_turnos: permitido ? 400 : 30 }] };
     });
     const store = new ProductionRoleDailyTurnStore(m.engine);
-    await expect(store.consume("org-1", "hoteles:data_chat")).resolves.toBeUndefined();
+    await expect(store.consume("org-1", "restaurantes:data_chat")).resolves.toBeUndefined();
     permitido = false;
-    const err = await store.consume("org-1", "hoteles:data_chat").catch((e: unknown) => e);
+    const err = await store.consume("org-1", "restaurantes:data_chat").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(RoleDailyTurnLimitExceededError);
-    expect(err).toMatchObject({ used: 30, maxTurns: 30, role: "hoteles:data_chat", organizationId: "org-1" });
+    expect(err).toMatchObject({ used: 30, maxTurns: 30, role: "restaurantes:data_chat", organizationId: "org-1" });
   });
 
   it("un rol sin tope por defecto no toca la base", async () => {
     const m = motor(() => ({ rows: [] }));
-    await new ProductionRoleDailyTurnStore(m.engine).consume("org-1", "hoteles:whatsapp_agent");
+    await new ProductionRoleDailyTurnStore(m.engine).consume("org-1", "restaurantes:whatsapp_agent");
     expect(m.sesion.query).not.toHaveBeenCalled();
   });
 
@@ -167,14 +167,14 @@ describe("ProductionRoleDailyTurnStore", () => {
       throw sinMigrar();
     });
     const store = new ProductionRoleDailyTurnStore(m.engine);
-    await expect(store.consume("org-1", "hoteles:data_chat")).resolves.toBeUndefined();
-    await expect(store.consume("org-1", "hoteles:data_chat")).resolves.toBeUndefined();
+    await expect(store.consume("org-1", "restaurantes:data_chat")).resolves.toBeUndefined();
+    await expect(store.consume("org-1", "restaurantes:data_chat")).resolves.toBeUndefined();
     expect(m.sesion.query).toHaveBeenCalledTimes(1);
     const caida = motor(() => {
       throw new Error("ECONNRESET");
     });
     const spy = vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await expect(new ProductionRoleDailyTurnStore(caida.engine).consume("org-1", "hoteles:data_chat")).resolves.toBeUndefined();
+    await expect(new ProductionRoleDailyTurnStore(caida.engine).consume("org-1", "restaurantes:data_chat")).resolves.toBeUndefined();
     spy.mockRestore();
   });
 });
@@ -182,8 +182,8 @@ describe("ProductionRoleDailyTurnStore", () => {
 describe("ProductionLlmUsageRecorder: ventana horaria de respaldos", () => {
   const evento = (fallbackUsed: boolean) => ({
     organizationId: "org-1",
-    vertical: "hoteles",
-    role: "hoteles:data_chat",
+    vertical: "restaurantes",
+    role: "restaurantes:data_chat",
     lane: "interactive" as const,
     providerId: "openrouter:a",
     model: "a",

@@ -53,6 +53,9 @@ export const NEXT_STATUSES: Record<OrderStatus, readonly OrderStatus[]> = {
   completado: [],
 };
 
+/** Estado real de una transferencia: `pendiente` (el cliente no ha dicho que pagó), `por_verificar` (dice que ya), y lo que decidió el equipo. */
+export type EstadoTransferencia = "pendiente" | "por_verificar" | "verificado" | "no_llego";
+
 export interface OrderItem {
   readonly id: string;
   readonly name: string;
@@ -78,7 +81,13 @@ export interface OrderSummary {
   readonly items: readonly OrderItem[];
   readonly source: "web" | "voice" | "whatsapp" | "admin";
   readonly notes: string | null;
-  readonly paymentMethod: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null;
+  /** Los siguientes cinco: ausentes en respuestas de versiones viejas del API; `null` = no aplica o no se sabe. */
+  readonly pagoTransferenciaEstado?: EstadoTransferencia | null;
+  readonly pagaCon?: number | null;
+  readonly indicacionesEntrega?: string | null;
+  readonly listoAt?: string | null;
+  readonly salioAt?: string | null;
   readonly createdAt: string;
   /** Fase 12 — hallazgo de auditoría (severidad ALTA, "asignar repartidor a un pedido
    * no tiene UI"): estos 3 campos ya los devolvía `serializeOrder` de admin-orders.ts
@@ -110,6 +119,8 @@ export interface OrderListFilter {
   readonly q?: string;
   /** Historial: solo incidencias y cancelados. */
   readonly incidencias?: boolean;
+  /** Solo transferencias que nadie del equipo ha revisado. */
+  readonly transferenciaPorVerificar?: boolean;
   readonly limit?: number;
   readonly cursor?: string;
 }
@@ -127,10 +138,29 @@ export async function fetchOrders(fetchImpl: typeof fetch, apiBaseUrl: string, t
   if (filter.dateTo) params.set("dateTo", filter.dateTo);
   if (filter.q) params.set("q", filter.q);
   if (filter.incidencias) params.set("incidencias", "1");
+  if (filter.transferenciaPorVerificar) params.set("transferencia", "por_verificar");
   if (filter.limit) params.set("limit", String(filter.limit));
   if (filter.cursor) params.set("cursor", filter.cursor);
   const qs = params.toString();
   return fetchJson<OrderListPage>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/orders${qs ? `?${qs}` : ""}`, token);
+}
+
+/** Días hacia atrás en los que una transferencia sin revisar sigue siendo un pendiente (el mismo plazo que usa el agente). */
+const DIAS_TRANSFERENCIA = 7;
+
+/** Transferencias por verificar de los últimos 7 días, de la más reciente a la más vieja (máximo 50). */
+export function fetchTransferenciasPorVerificar(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<OrderListPage> {
+  return fetchOrders(fetchImpl, apiBaseUrl, token, propertyId, { transferenciaPorVerificar: true, dateFrom: new Date(Date.now() - DIAS_TRANSFERENCIA * 86_400_000).toISOString(), limit: 50 });
+}
+
+/** Una persona del equipo dice si la transferencia llegó (`verificado`) o no (`no_llego`). */
+export function revisarTransferencia(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, orderId: string, estado: "verificado" | "no_llego"): Promise<{ readonly estado: string; readonly anterior: string }> {
+  return sendJson(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/orders/${encodeURIComponent(orderId)}/pago-transferencia/${estado === "verificado" ? "verificar" : "no-llego"}`, token, "POST", {});
+}
+
+/** «Listo» a domicilio: guarda la hora en que cocina terminó. El pedido sigue «Preparando» hasta que sale con el repartidor. */
+export function marcarListo(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, orderId: string): Promise<{ readonly yaAplicado: boolean; readonly listoAt: string | null }> {
+  return sendJson(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/orders/${encodeURIComponent(orderId)}/listo`, token, "POST", {});
 }
 
 /** Un pedido por id (`GET .../admin/orders/:orderId`): alimenta el detalle a pagina completa. 404 si no existe o es de otra sucursal fuera del alcance. */

@@ -28,6 +28,7 @@ import { CronPartialFailureError, withHeartbeat } from "../../../salud/with-hear
 import type { AppDeps } from "../../../deps.ts";
 import { softRestaurantComandaDeps } from "./softrestaurant-wiring.ts";
 import { INLINE_BATCH_SIZE, runRestaurantesEmailDispatch } from "./email-dispatch.ts";
+import { barrerCapturaManual } from "./softrestaurant-dispatch.ts";
 import { barrerAutopilotoTick } from "./autopiloto-tick.ts";
 import type { ResumenTickAutopiloto } from "./autopiloto-tick.ts";
 
@@ -95,12 +96,22 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
         avisos = { ...avisos, errores: 1 };
       }
       logEvent(c, "info", "restaurantes_avisos_operativos", { ...avisos });
+      // Barridos de abajo que lanzaron o cuyas emisiones fallaron: cada uno es independiente (no frena a los demas), pero la corrida ya no se reporta sana.
+      const barridosFallidos: string[] = [];
+      const revisar = (nombre: string, errores: number): void => {
+        if (errores > 0) barridosFallidos.push(nombre);
+      };
+      // Comandas esperando captura manual en el POS (antes en el cron `softrestaurant-dispatch`, que sin adaptador real solo servia para esto).
+      const capturaManual = await barrerCapturaManual(c, deps);
+      revisar("captura_manual", capturaManual.errores);
       // Cerebro v2 (suelto B7): repeticion por nivel (cada 10 min, tope 3) de los avisos URGENTES sin resolver. Va en ESTE tick (cada 5 min) porque
       // vercel.json esta en el tope de crons; su PROPIA sesion de sistema: un fallo no toca la promocion ni las alertas de pedidos.
       try {
         const urgentes = await deps.engine.withAppSession({ userId: null }, (db) => barrerAvisosUrgentesSinResolver(db, new Date()));
         logEvent(c, "info", "restaurantes_avisos_urgentes_v2", { ...urgentes });
+        revisar("avisos_urgentes", urgentes.errores);
       } catch (err) {
+        barridosFallidos.push("avisos_urgentes");
         logEvent(c, "error", "restaurantes_avisos_urgentes_v2_fallidos", { error: descripcionSeguraDeError(err) });
       }
       // Cerebro v2 (suelto alertas-operativas + alertas-ruteo): los avisos sin atender salen del panel por CORREO con la escalera del suelto (sucursal ->
@@ -109,8 +120,10 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
       try {
         const correo = await deps.engine.withAppSession({ userId: null }, (db) => barrerAvisosPorCorreo(db, new Date()));
         logEvent(c, "info", "restaurantes_avisos_correo_v2", { ...correo });
+        revisar("avisos_correo", correo.errores);
         if (correo.encolados > 0) await runRestaurantesEmailDispatch(deps, INLINE_BATCH_SIZE);
       } catch (err) {
+        barridosFallidos.push("avisos_correo");
         logEvent(c, "error", "restaurantes_avisos_correo_v2_fallidos", { error: descripcionSeguraDeError(err) });
       }
       // Reactivacion de inactivos (autopiloto 2): arma los BORRADORES de campana (nunca envia: aprobar es un clic del dueño) y avisa en la
@@ -119,16 +132,20 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
       let marketing: ResultadoBorradores = { disponible: false, borradores: 0, avisos: { emitidas: 0, sinNuevas: 0, errores: 0 } };
       try {
         marketing = await deps.engine.withAppSession({ userId: null }, (db) => generarBorradoresMarketing(db, new Date()));
+        revisar("marketing", marketing.avisos.errores);
       } catch (err) {
+        barridosFallidos.push("marketing");
         logEvent(c, "error", "restaurantes_marketing_borradores_fallidos", { error: descripcionSeguraDeError(err) });
       }
       logEvent(c, "info", "restaurantes_marketing_borradores", { ...marketing });
       // Alerta al dueño «WhatsApp silencioso» (autopiloto 2): otra unidad independiente del mismo tick, con el reloj absoluto (el dedupe usa el dia de
-      // Merida). Una falla solo se registra: no toca la promocion, las comandas ni los demas avisos.
+      // Merida). Una falla no toca la promocion, las comandas ni los demas avisos (si marca la corrida).
       let silencio: ResultadoSilencio = { disponible: false, candidatos: 0, emitidas: 0, sinNuevas: 0, errores: 0 };
       try {
         silencio = await deps.engine.withAppSession({ userId: null }, (db) => barrerSilencioWhatsapp(db, { now: new Date() }));
+        revisar("whatsapp_silencio", silencio.errores);
       } catch (err) {
+        barridosFallidos.push("whatsapp_silencio");
         logEvent(c, "error", "restaurantes_whatsapp_silencio_fallido", { error: descripcionSeguraDeError(err) });
       }
       logEvent(c, "info", "restaurantes_whatsapp_silencio", { ...silencio });
@@ -137,24 +154,28 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
       let propuestas: ResultadoDeteccion = { disponible: false, nuevas: 0, avisos: { emitidas: 0, sinNuevas: 0, errores: 0 } };
       try {
         propuestas = await deps.engine.withAppSession({ userId: null }, (db) => detectarPropuestas(db, new Date()));
+        revisar("propuestas", propuestas.avisos.errores);
       } catch (err) {
+        barridosFallidos.push("propuestas");
         logEvent(c, "error", "restaurantes_propuestas_detectar_fallido", { error: descripcionSeguraDeError(err) });
       }
       logEvent(c, "info", "restaurantes_propuestas_detectadas", { disponible: propuestas.disponible, nuevas: propuestas.nuevas, ...propuestas.avisos });
       // Reparto fase 1 (migracion 119): pedido listo sin repartidor y que no sale (uno por pedido), y vigilancia del agente (sin canal no hay alarma;
-      // una por organizacion y hora de Merida). Cada barrido en su propia sesion de sistema; sin la 119 responden `disponible: false`. Como el silencio,
-      // una excepcion del barrido solo se registra; las emisiones fallidas si marcan la corrida.
+      // una por organizacion y hora de Merida). Cada barrido en su propia sesion de sistema; sin la 119 responden `disponible: false`. Una
+      // excepcion o una emision fallida marcan la corrida.
       const SIN_BARRIDO: ResultadoBarrido = { disponible: false, candidatos: 0, emitidas: 0, sinNuevas: 0, errores: 0 };
       let reparto: ResultadoBarrido = SIN_BARRIDO;
       try {
         reparto = await deps.engine.withAppSession({ userId: null }, (db) => barrerAvisosReparto(db, { now: new Date() }));
       } catch (err) {
+        barridosFallidos.push("reparto");
         logEvent(c, "error", "restaurantes_reparto_avisos_fallido", { error: descripcionSeguraDeError(err) });
       }
       let vigilancia: ResultadoBarrido = SIN_BARRIDO;
       try {
         vigilancia = await deps.engine.withAppSession({ userId: null }, (db) => barrerVigilanciaAgente(db, { now: new Date() }));
       } catch (err) {
+        barridosFallidos.push("vigilancia");
         logEvent(c, "error", "restaurantes_agente_vigilancia_fallido", { error: descripcionSeguraDeError(err) });
       }
       logEvent(c, "info", "restaurantes_reparto_vigilancia", { reparto, vigilancia });
@@ -184,6 +205,8 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
         reparto,
         vigilancia,
         autopiloto,
+        capturaManual,
+        barridosFallidos,
       });
       // Una corrida con comandas que no se pudieron encolar NO es 'ok': el latido y la bitacora la marcan (el cron no
       // reintenta por HTTP; la proxima corrida reconcilia). QA R2 automatizacion-06: lo mismo para los pasos del autopiloto, el barrido de
@@ -197,6 +220,7 @@ export function restaurantesProgramadosInternoRoutes(deps: AppDeps): Hono {
       if (reparto.errores + vigilancia.errores > 0) partes.push(`${reparto.errores + vigilancia.errores} aviso(s) de reparto o vigilancia fallaron`);
       if (autopilotoFallo) partes.push("el autopiloto fallo");
       else if (autopiloto && autopiloto.errores > 0) partes.push(`${autopiloto.errores} paso(s) del autopiloto fallaron`);
+      if (barridosFallidos.length > 0) partes.push(`barridos con falla: ${barridosFallidos.join(", ")}`);
       if (partes.length > 0) throw new CronPartialFailureError(partes.join("; "), respuesta);
       return respuesta;
     })();

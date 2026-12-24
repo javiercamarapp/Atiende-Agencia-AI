@@ -24,8 +24,8 @@ function fila(id: string, parche: Partial<CfoOrgRow> = {}): CfoOrgRow {
 
 const FILAS: CfoOrgRow[] = [
   fila("a"),
-  fila("b", { vertical: "hoteles", planId: "hoteles-estandar", planNombre: "Hoteles", precioAsientoCentavos: 8900, asientosIncluidos: 5, sucursalesActivas: 15, vozMicroUsd: 1_000_000 }), // 890 MXN; costo 5 USD = 100 MXN
-  fila("d", { vertical: "rentas", planId: "rentas-estandar", planNombre: "Rentas", precioBaseCentavos: null, precioAsientoCentavos: null, asientosIncluidos: 0 }), // sin precio
+  fila("b", { vertical: "giro_b", planId: "plan-b", planNombre: "Plan B", precioAsientoCentavos: 8900, asientosIncluidos: 5, sucursalesActivas: 15, vozMicroUsd: 1_000_000 }), // 890 MXN; costo 5 USD = 100 MXN
+  fila("d", { vertical: "giro_c", planId: "plan-c", planNombre: "Plan C", precioBaseCentavos: null, precioAsientoCentavos: null, asientosIncluidos: 0 }), // sin precio
   fila("e", { orgStatus: "trial", llmMicroUsd: 0 }), // en prueba: ingreso 0 y sin costo -> fuera del P&L
 ];
 
@@ -111,7 +111,7 @@ describe("base sin migrar", () => {
       expect(res.status).toBe(200);
       const b = (await res.json()) as PylBody;
       expect(b.disponible).toBe(false);
-      expect(b.mensaje).toMatch(/0030_superadmin_cfo_dashboard/);
+      expect(b.mensaje).toMatch(/falta actualizar la base de datos/);
       expect((b as unknown as { pyl?: unknown }).pyl).toBeUndefined();
       expect((await get(t.app, "/superadmin/pyl/export.csv?mes=2026-09", sa.token)).status).toBe(503);
     }
@@ -138,7 +138,7 @@ describe("GET /superadmin/pyl -- mes en curso", () => {
   it("ingreso por plan vigente, COGS por categoria, infra prorrateada, comparativo y sin ingreso aparte", async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(T0);
-    const t = await setup({ snapshots: [foto("a", "2026-08-01", 100_000), foto("b", "2026-08-01", 89_000, "hoteles")] });
+    const t = await setup({ snapshots: [foto("a", "2026-08-01", 100_000), foto("b", "2026-08-01", 89_000, "giro_b")] });
     const sa = await t.superadmin();
     t.pyl!.seedCost({ mes: "2026-09-01", concepto: "Vercel + Supabase", montoMxnCentavos: 18_000, nota: null }); // 180 MXN
     const b = (await (await get(t.app, "/superadmin/pyl?mes=2026-09", sa.token)).json()) as PylBody;
@@ -157,8 +157,8 @@ describe("GET /superadmin/pyl -- mes en curso", () => {
     expect(b.pyl.infra).toMatchObject({ disponible: true, totalMxn: 180 });
     // margenes solo con a y b: ingreso 2488 - cogs 180 = 2308 contribucion
     expect(b.pyl.total.contribucionMxn).toBe(2308);
-    expect(b.pyl.porVertical.map((v) => v.clave)).toEqual(["restaurantes", "hoteles", "rentas"]);
-    expect(b.pyl.porVertical.find((v) => v.clave === "rentas")).toMatchObject({ ingresoMxn: 0, margenBrutoMxn: null, organizacionesSinIngreso: 1 });
+    expect(b.pyl.porVertical.map((v) => v.clave)).toEqual(["restaurantes", "giro_b", "giro_c"]);
+    expect(b.pyl.porVertical.find((v) => v.clave === "giro_c")).toMatchObject({ ingresoMxn: 0, margenBrutoMxn: null, organizacionesSinIngreso: 1 });
     // previo: fotos de agosto 1,000 + 890
     expect(b.previo.total.ingresoMxn).toBe(1890);
     expect(b.comparativo.total.ingreso).toEqual({ actual: 2488, previo: 1890, deltaMxn: 598, deltaPct: 31.64 });

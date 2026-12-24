@@ -94,7 +94,7 @@ export interface EventoCostoUso {
 }
 
 export interface EntradaEventosCosto {
-  /** Vertical dueña de la llamada: 'hoteles', 'restaurantes', 'citas', 'licitaciones'. */
+  /** Vertical dueña de la llamada: 'restaurantes'. */
   readonly vertical: string;
   readonly llamadaId: string;
   readonly organizationId: string;

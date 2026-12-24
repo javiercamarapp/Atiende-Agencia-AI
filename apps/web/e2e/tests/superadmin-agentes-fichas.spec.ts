@@ -17,21 +17,20 @@ test.describe("fichas de agente y Model Ops @captura", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Agentes");
     await expect(page.getByRole("tab", { name: "WhatsApp y voz" })).toHaveAttribute("aria-selected", "true");
-    for (const texto of ["Minutos de voz", "Tasa de escalamiento", "Desglose por vertical"]) await expect(page.getByText(texto, { exact: false }).first()).toBeVisible();
+    for (const texto of ["Minutos de voz", "Casos difíciles", "Costo por modelo"]) await expect(page.getByText(texto, { exact: false }).first()).toBeVisible();
     await afirmarSinScrollHorizontal(page);
     expect(await mock.buscar({ metodo: "GET", ruta: "/superadmin/agentes/whatsapp" })).not.toHaveLength(0);
     vigilante.verificar();
   });
 
-  test("Model Ops: una fila por rol, circuit breaker 'no legible', nota de solo lectura y sin desborde", async ({ page, iniciarSesion, vigilante }) => {
+  test("Model Ops: una fila por funcion, nota de solo lectura y sin desborde", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("superadmin");
     await page.goto("/superadmin/model-ops");
     await expect(page).toHaveURL(/\/superadmin\/agentes\?tab=modelos$/);
     await afirmarPantallaSana(page, "model ops");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Agentes");
-    await expect(page.getByRole("main").getByText("restaurantes:whatsapp_agent").and(page.locator(":not(title)")).first()).toBeVisible();
-    await expect(page.getByText("no legible").first()).toBeVisible();
-    await expect(page.getByText(/no versiona prompts ni cambia modelos/)).toBeVisible();
+    await expect(page.getByRole("main").getByText("Agente de WhatsApp", { exact: true }).and(page.locator(":not(title)")).first()).toBeVisible();
+    await expect(page.getByText(/solo muestra los modelos/)).toBeVisible();
     await afirmarSinScrollHorizontal(page);
     vigilante.verificar();
   });

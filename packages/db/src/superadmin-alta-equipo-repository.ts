@@ -26,6 +26,10 @@ export interface EquipoMiembro {
   /** null = todas las sucursales. */
   readonly propertyIds: readonly string[] | null;
   readonly altaEn: string;
+  /** Tiene activa la verificacion en dos pasos (migracion 0117). Ausente contra una base sin ella. */
+  readonly segundoFactorActivo?: boolean;
+  /** Es superadmin de plataforma (migracion 0117): su factor no se quita desde la ficha. */
+  readonly esSuperadmin?: boolean;
 }
 
 export interface EquipoInvitacionPendiente {
@@ -85,6 +89,14 @@ export class EquipoInvitacionError extends Error {
   }
 }
 
+/** Rechazo de negocio al quitarle la verificacion en dos pasos a una persona (migracion 0117). */
+export class QuitarSegundoFactorError extends Error {
+  constructor(readonly codigo: "forbidden" | "validation" | "not_found" | "sin_factor", message: string) {
+    super(message);
+    this.name = "QuitarSegundoFactorError";
+  }
+}
+
 /** La migracion 0053 aun no esta aplicada en este despliegue. */
 export class EquipoNoDisponibleError extends Error {
   constructor() {
@@ -107,6 +119,8 @@ export interface OrgEquipoRepository {
   reenviar(callerId: string, organizationId: string, inviteId: string, tokenHash: string, motivo: string): Promise<InvitacionEquipo>;
   /** CALLER. Devuelve el id revocado. */
   revocar(callerId: string, organizationId: string, inviteId: string, motivo: string): Promise<string>;
+  /** CALLER. Quita el segundo factor de un miembro y anula sus retos. Lanza QuitarSegundoFactorError o EquipoNoDisponibleError (sin la 0117). */
+  quitarSegundoFactor(callerId: string, organizationId: string, userId: string, motivo: string): Promise<void>;
   /** SISTEMA. `data = null` = la invitacion no existe, no esta aceptada o no la creo un superadmin. */
   aceptacionParaSistema(tokenHash: string): Promise<EquipoFuente<AceptacionSuperadmin | null>>;
 }
@@ -153,6 +167,8 @@ export function traducirErrorEquipo(err: unknown): never {
       throw err;
   }
 }
+
+const CODIGOS_SEGUNDO_FACTOR = { "42501": "forbidden", "22023": "validation", P0002: "not_found", "55000": "sin_factor" } as const;
 
 interface InvitacionRow {
   id: string;
@@ -233,6 +249,17 @@ export class PostgresOrgEquipoRepository implements OrgEquipoRepository {
     }
   }
 
+  async quitarSegundoFactor(callerId: string, organizationId: string, userId: string, motivo: string): Promise<void> {
+    try {
+      await this.db.query(`select core.superadmin_quitar_segundo_factor($1::uuid, $2::uuid, $3::uuid, $4) as id;`, [callerId, organizationId, userId, motivo]);
+    } catch (err) {
+      if (isMigrationPendingError(err)) throw new EquipoNoDisponibleError();
+      const codigo = CODIGOS_SEGUNDO_FACTOR[pgCode(err) as keyof typeof CODIGOS_SEGUNDO_FACTOR];
+      if (codigo) throw new QuitarSegundoFactorError(codigo, mensajeSql(err));
+      throw err;
+    }
+  }
+
   aceptacionParaSistema(tokenHash: string) {
     return this.guarded("aceptacionParaSistema", async () => {
       const { rows } = await this.db.query<{ invite_id: string; organization_id: string }>(`select invite_id, organization_id from core.superadmin_invite_acceptance_for_system($1);`, [tokenHash]);
@@ -285,7 +312,7 @@ export function enmascararCorreo(email: string): string {
 interface OrgMem {
   readonly vertical: string;
   readonly sucursales: Map<string, { nombre: string; estado: string }>;
-  readonly miembros: Array<{ userId: string; email: string; rol: string; platformRole: string; propertyIds: string[] | null; altaEn: string }>;
+  readonly miembros: Array<{ userId: string; email: string; rol: string; platformRole: string; propertyIds: string[] | null; altaEn: string; segundoFactorActivo: boolean }>;
 }
 interface InvMem {
   id: string;
@@ -308,7 +335,7 @@ export class InMemoryOrgEquipoRepository implements OrgEquipoRepository {
   private disponible = true;
   private seq = 0;
   /** Bitacora (solo correo enmascarado y motivo, como la real). */
-  readonly bitacora: Array<{ evento: "org_invite_created" | "org_invite_resent" | "org_invite_revoked"; actor: string; organizationId: string; inviteId: string; correo: string; motivo: string }> = [];
+  readonly bitacora: Array<{ evento: "org_invite_created" | "org_invite_resent" | "org_invite_revoked" | "org_second_factor_removed"; actor: string; organizationId: string; inviteId?: string; userId?: string; correo: string; motivo: string }> = [];
   ahora: () => Date = () => new Date();
 
   seedSuperadmin(userId: string): void {
@@ -321,10 +348,10 @@ export class InMemoryOrgEquipoRepository implements OrgEquipoRepository {
   seedOrganizacion(id: string, vertical: string, sucursales: ReadonlyArray<{ id: string; nombre: string }> = []): void {
     this.orgs.set(id, { vertical, sucursales: new Map(sucursales.map((s) => [s.id, { nombre: s.nombre, estado: "active" }])), miembros: [] });
   }
-  seedMiembro(organizationId: string, m: { userId: string; email: string; rol: string; propertyIds?: string[] | null }): void {
+  seedMiembro(organizationId: string, m: { userId: string; email: string; rol: string; propertyIds?: string[] | null; segundoFactorActivo?: boolean }): void {
     const org = this.orgs.get(organizationId);
     if (!org) throw new Error("seedMiembro: organizacion desconocida");
-    org.miembros.push({ userId: m.userId, email: m.email.toLowerCase(), rol: m.rol, platformRole: platformRoleDe(org.vertical, m.rol) ?? "member", propertyIds: m.propertyIds ?? null, altaEn: this.ahora().toISOString() });
+    org.miembros.push({ userId: m.userId, email: m.email.toLowerCase(), rol: m.rol, platformRole: platformRoleDe(org.vertical, m.rol) ?? "member", propertyIds: m.propertyIds ?? null, altaEn: this.ahora().toISOString(), segundoFactorActivo: m.segundoFactorActivo ?? false });
   }
   /** Marca como aceptada la invitacion cuyo hash se indica (lo hace core.accept_staff_invite en la base real). */
   marcarAceptada(tokenHash: string): void {
@@ -357,7 +384,7 @@ export class InMemoryOrgEquipoRepository implements OrgEquipoRepository {
       ok: true,
       data: {
         vertical: org.vertical,
-        miembros: org.miembros.map((m) => ({ userId: m.userId, correo: enmascararCorreo(m.email), rol: m.rol, platformRole: m.platformRole, propertyIds: m.propertyIds, altaEn: m.altaEn })),
+        miembros: org.miembros.map((m) => ({ userId: m.userId, correo: enmascararCorreo(m.email), rol: m.rol, platformRole: m.platformRole, propertyIds: m.propertyIds, altaEn: m.altaEn, segundoFactorActivo: m.segundoFactorActivo, esSuperadmin: this.superadmins.has(m.userId) })),
         invitaciones: this.invitaciones
           .filter((i) => i.organizationId === organizationId && i.status === "pending")
           .map((i) => ({ id: i.id, correo: enmascararCorreo(i.email), rol: i.verticalRole, platformRole: i.platformRole, propertyIds: i.propertyIds, creadaEn: i.createdAt, venceEn: i.expiresAt, vencida: Date.parse(i.expiresAt) <= ahora })),
@@ -430,6 +457,19 @@ export class InMemoryOrgEquipoRepository implements OrgEquipoRepository {
     inv.status = "revoked";
     this.bitacora.push({ evento: "org_invite_revoked", actor: callerId, organizationId, inviteId, correo: enmascararCorreo(inv.email), motivo: motivo.trim() });
     return inv.id;
+  }
+
+  async quitarSegundoFactor(callerId: string, organizationId: string, userId: string, motivo: string): Promise<void> {
+    this.exigirDisponible();
+    if (!this.superadmins.has(callerId)) throw new QuitarSegundoFactorError("forbidden", "solo un superadmin de plataforma real puede ejecutar esta accion");
+    if (motivo.trim().length < 20) throw new QuitarSegundoFactorError("validation", "motivo obligatorio (de 20 a 500 caracteres)");
+    if (userId === callerId) throw new QuitarSegundoFactorError("forbidden", "no puedes quitarte tu propia verificación en dos pasos desde aquí");
+    const m = this.orgs.get(organizationId)?.miembros.find((x) => x.userId === userId);
+    if (!m) throw new QuitarSegundoFactorError("not_found", "esa persona no es parte del equipo de esta cuenta");
+    if (this.superadmins.has(userId)) throw new QuitarSegundoFactorError("forbidden", "no se puede quitar la verificación en dos pasos a otro superadmin desde aquí");
+    if (!m.segundoFactorActivo) throw new QuitarSegundoFactorError("sin_factor", "esa persona no tiene activa la verificación en dos pasos");
+    m.segundoFactorActivo = false;
+    this.bitacora.push({ evento: "org_second_factor_removed", actor: callerId, organizationId, userId, correo: enmascararCorreo(m.email), motivo: motivo.trim() });
   }
 
   async aceptacionParaSistema(tokenHash: string): Promise<EquipoFuente<AceptacionSuperadmin | null>> {

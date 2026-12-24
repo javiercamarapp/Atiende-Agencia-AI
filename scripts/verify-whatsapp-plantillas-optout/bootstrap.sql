@@ -1,5 +1,5 @@
 -- Minimal Supabase-platform mock — mismo archivo, literal, que usan el resto de
--- scripts/verify-*/ (ver scripts/verify-correo-inline-sesion-staff/bootstrap.sql
+-- scripts/verify-*/ (ver scripts/verify-whatsapp-inline-sesion-staff/bootstrap.sql
 -- para el comentario de cabecera completo de por qué existe). Reproduce SOLO lo
 -- que Supabase da fuera de las migraciones de este repo: extensiones, roles y
 -- `auth.uid()`.

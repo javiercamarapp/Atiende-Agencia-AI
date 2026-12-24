@@ -33,11 +33,11 @@ describe("redactarTexto", () => {
   });
 
   it("redacta telefonos y tarjetas pero conserva fechas ISO y rutas de cron", () => {
-    const limpio = redactarTexto("cliente +52 55 1234 5678 tarjeta 4242 4242 4242 4242 fecha 2026-09-30 cron /internal/hoteles/identidad-purga");
+    const limpio = redactarTexto("cliente +52 55 1234 5678 tarjeta 4242 4242 4242 4242 fecha 2026-09-30 cron /internal/restaurantes/identidad-purga");
     expect(limpio).not.toContain("1234 5678");
     expect(limpio).not.toContain("4242");
     expect(limpio).toContain("2026-09-30");
-    expect(limpio).toContain("/internal/hoteles/identidad-purga");
+    expect(limpio).toContain("/internal/restaurantes/identidad-purga");
   });
 
   it("redacta tokens largos hex/base64 pero no palabras largas sin digitos", () => {
@@ -52,7 +52,7 @@ describe("redactarTexto", () => {
   });
 
   it("deja intacto un mensaje operativo normal", () => {
-    const msg = "Cron /internal/hoteles/night-audit con 3 fallos consecutivos (property 3 de 5)";
+    const msg = "Cron /internal/restaurantes/tarea-de-prueba con 3 fallos consecutivos (sucursal 3 de 5)";
     expect(redactarTexto(msg)).toBe(msg);
   });
 });

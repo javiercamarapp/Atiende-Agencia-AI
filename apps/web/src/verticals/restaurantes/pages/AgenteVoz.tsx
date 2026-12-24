@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { BookOpen, CheckCircle2, Circle, PlayCircle, Wrench } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Selector, Textarea, VistaPreviaLlamada, StatusBadge, useMarcoShell, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Selector, Textarea, VistaPreviaLlamada, StatusBadge, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesAgenteVoz } from "@atiende/ui/i18n/restaurantes/agenteVoz";
 import { VozNoDisponibleError, crearSesionPreviewVoz, ejecutarHerramientaPreviewVoz, fetchConversacionesVoz, fetchConversacionVoz, fetchSaludVoz, fetchVozConfig, updateVozConfig } from "../lib/voz-client.ts";
@@ -89,7 +89,17 @@ export function AgenteVozPage({ apiBaseUrl, token, propertyId, role, nombreSucur
   const [avisoGuardado, setAvisoGuardado] = useState(false);
   const [vistaPrevia, setVistaPrevia] = useState(false);
   const [version, setVersion] = useState(0);
-  const marco = useMarcoShell();
+  // La llamada de prueba se monta en un marco FIJO del tamaño de la ventana: dentro del marco del shell medía lo que la página y, en las pestañas
+  // largas, la cabecera y los botones se salían de la pantalla. Vacío no ocupa ni tapa nada (`empty:hidden`).
+  const [marco] = useState<HTMLElement>(() => {
+    const el = document.createElement("div");
+    el.className = "fixed inset-0 z-50 empty:hidden";
+    return el;
+  });
+  useEffect(() => {
+    document.body.appendChild(marco);
+    return () => marco.remove();
+  }, [marco]);
   // «Vista previa» vive en la barra superior de la página (escritorio), como en el original; en móvil (sin esa barra) queda el botón del encabezado de la página.
   const botonVistaPrevia = (
     <Button type="button" variant="outline" size="sm" onClick={() => setVistaPrevia(true)}>

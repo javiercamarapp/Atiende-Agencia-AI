@@ -90,7 +90,7 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
           {config && !config.configurada && (
             <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.privacidad.config.porDefecto")}</p>
           )}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
             <Label className={LABEL_CLASES}>
               {t("restaurantes.privacidad.campo.responsable")}
               <Input value={responsable} maxLength={200} onChange={(e) => setResponsable(e.target.value)} placeholder={t("restaurantes.privacidad.campo.responsablePlaceholder")} />
@@ -203,15 +203,9 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
   return (
     <PageContainer padding="none" className="min-w-0 *:min-w-0">
       <PageHeader titulo={t("restaurantes.privacidad.titulo")} descripcion={t("restaurantes.privacidad.descripcion")} />
-      <p className="muted sm">{t("restaurantes.privacidad.nota")}</p>
-
       {!puedeLeer ? (
         <Callout tone="info">
           {t("restaurantes.privacidad.soloRoles.inicio")}
-          {/* // i18n-ignorar: owner/admin son los nombres de rol del sistema, iguales en ambos idiomas */}
-          <strong className="text-foreground">owner</strong>/<strong className="text-foreground">admin</strong>
-          {t("restaurantes.privacidad.soloRoles.fin")}
-          <strong className="text-foreground">{role}</strong>.
         </Callout>
       ) : (
         <>
@@ -269,6 +263,7 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
               )}
             </div>
           )}
+          <p className="muted sm">{t("restaurantes.privacidad.nota")}</p>
           <ConfiguracionPrivacidadForm apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
         </>
       )}

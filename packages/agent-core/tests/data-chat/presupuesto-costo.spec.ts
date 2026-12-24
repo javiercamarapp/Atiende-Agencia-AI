@@ -31,7 +31,7 @@ function gateway(opts: { roleTurnStore?: InMemoryRoleDailyTurnStore; monthly?: I
     ...(opts.monthly ? { orgMonthlyBudgetStore: opts.monthly } : {}),
   });
   g.registerLadder(ROLE, [provider]);
-  g.registerLadder("hoteles:whatsapp_agent", [provider]);
+  g.registerLadder("restaurantes:whatsapp_agent", [provider]);
   return { g, provider };
 }
 const call = (g: LlmGateway, tenantId = "org-a", role = ROLE) => g.complete({ tenantId, runId: `r-${Math.random()}`, lane: "interactive", role, request: req() });
@@ -65,7 +65,7 @@ describe("tope diario de turnos por rol", () => {
     await call(g, "org-b");
     await call(g, "org-b");
     await expect(call(g, "org-b")).rejects.toThrow(RoleDailyTurnLimitExceededError);
-    for (let i = 0; i < 5; i += 1) await call(g, "org-a", "hoteles:whatsapp_agent");
+    for (let i = 0; i < 5; i += 1) await call(g, "org-a", "restaurantes:whatsapp_agent");
   });
 
   it("turnos concurrentes: nunca pasan mas del tope", async () => {
@@ -109,7 +109,7 @@ describe("subtope mensual del Copiloto (30 %)", () => {
     expect(rechazadas).toHaveLength(13);
     for (const r of rechazadas) expect((r as PromiseRejectedResult).reason).toMatchObject({ scope: "copilot" });
     // Con el subtope agotado, un agente de WhatsApp sigue pudiendo reservar contra el resto del tope.
-    await expect(call(g, "org-a", "hoteles:whatsapp_agent")).resolves.toMatchObject({ text: "ok" });
+    await expect(call(g, "org-a", "restaurantes:whatsapp_agent")).resolves.toMatchObject({ text: "ok" });
   });
 
   it("el rechazo por subtope en el motor cae al modo sin IA con fila sin_ia", async () => {

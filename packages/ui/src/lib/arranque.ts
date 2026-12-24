@@ -21,8 +21,8 @@ export const ARRANQUE_FUNDIDO_MS = 170;
 
 /** Cargador de pagina completa (CargandoLogo `pantalla`, fallbacks de ruta). */
 export const SELECTOR_CARGA_PAGINA = '[data-carga-tamano="pantalla"], [data-atiende-carga-ruta]';
-/** En el arranque tambien cuenta cualquier carga dentro del contenido principal. */
-export const SELECTOR_CARGA_INICIAL = `${SELECTOR_CARGA_PAGINA}, main [aria-busy="true"]`;
+/** En el arranque tambien cuenta cualquier carga dentro del contenido principal, menos el mapa: el panel ya se puede usar mientras llega. */
+export const SELECTOR_CARGA_INICIAL = `${SELECTOR_CARGA_PAGINA}, main [aria-busy="true"]:not([data-testid="mapa-entrega"], [data-testid="mapa-entrega"] *)`;
 const SIN_CAPA_EN_NAVEGACION = /(^|\/)login(\/|$)/;
 
 export type EstadoArranque = "activo" | "suelto";
@@ -62,6 +62,8 @@ export function gobernarArranque({ raiz, documento, ruta }: EntornoArranque): ()
   };
   const soltar = () => {
     clearTimeout(tope);
+    clearTimeout(espera);
+    espera = undefined;
     activa = false;
     inicial = false;
     fijar("suelto");
@@ -77,10 +79,16 @@ export function gobernarArranque({ raiz, documento, ruta }: EntornoArranque): ()
     if (!vivo) return;
     if (activa) {
       clearTimeout(aparicion);
-      clearTimeout(espera);
-      if (hayCargaPendiente(documento, inicial)) return;
+      if (hayCargaPendiente(documento, inicial)) {
+        clearTimeout(espera);
+        espera = undefined;
+        return;
+      }
+      // Solo una carga reinicia el conteo: en una pantalla que se actualiza sola, cualquier otro cambio lo alargaria sin fin.
+      if (espera !== undefined) return;
       const ventana = inicial ? ARRANQUE_ESTABLE_MS : Math.max(ARRANQUE_NAVEGACION_MS, ARRANQUE_MINIMO_MS - (Date.now() - desde));
       espera = setTimeout(() => {
+        espera = undefined;
         if (vivo && !hayCargaPendiente(documento, inicial)) soltar();
       }, ventana);
       return;

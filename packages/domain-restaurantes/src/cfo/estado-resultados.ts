@@ -174,11 +174,11 @@ export interface EntradaEstadoResultados {
 const ETIQUETAS: Readonly<Record<LineaId, string>> = {
   ventas_brutas: "Ventas brutas (lista)",
   descuentos_promocion: "Descuentos por promoción",
-  compensaciones: "Compensaciones (códigos GRACIAS-)",
+  compensaciones: "Compensaciones",
   ventas_netas: "Ventas netas con IVA",
   iva_estimado: "IVA estimado",
   ventas_netas_sin_iva: "Ventas netas sin IVA",
-  costo_ventas: "Costo de ventas (food cost)",
+  costo_ventas: "Costo de ventas",
   utilidad_bruta: "Utilidad bruta",
   costo_agente: "Costo del agente",
   comision_terminal: "Comisiones de terminal",

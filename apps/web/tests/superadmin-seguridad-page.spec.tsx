@@ -41,7 +41,7 @@ describe("SuperAdminSeguridadPage", () => {
     rendered = render();
     await esperar();
     expect(rendered.container.textContent).toContain("todavía no está disponible en esta base");
-    expect(rendered.container.textContent).not.toContain("Enrolar autenticador");
+    expect(rendered.container.textContent).not.toContain("Activar verificación");
   });
 
   it("sin factor: ofrece enrolar; enrolar muestra el secreto y activar con codigo valido deja MFA activa", async () => {
@@ -60,7 +60,7 @@ describe("SuperAdminSeguridadPage", () => {
     );
     rendered = render();
     await esperar();
-    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Enrolar autenticador"))!);
+    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Activar verificación"))!);
     await esperar();
     expect((rendered.container.querySelector("#mfa-secreto") as HTMLInputElement).value).toBe("JBSWY3DPEHPK3PXP");
 
@@ -72,7 +72,7 @@ describe("SuperAdminSeguridadPage", () => {
     changeValue(rendered.container.querySelector("#mfa-codigo") as HTMLInputElement, "123 456");
     await submitForm(form);
     await esperar();
-    expect(rendered.container.textContent).toContain("MFA activa");
+    expect(rendered.container.textContent).toContain("Tu verificación en dos pasosActiva");
     expect(stepUpVigente("tok")).toBe("su-1");
     const verificar = fetchMock.mock.calls.find((c: unknown[]) => String(c[0]).endsWith("/mfa/verificar"))!;
     expect(JSON.parse(String((verificar[1] as RequestInit).body))).toEqual({ codigo: "123456" });
@@ -83,9 +83,9 @@ describe("SuperAdminSeguridadPage", () => {
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("MFA activa");
-    expect(t).toContain("Obligatoria en este despliegue");
-    expect(t).not.toContain("Enrolar autenticador");
-    expect(t).toContain("Restablecer el factor de otro superadmin");
+    expect(t).toContain("Tu verificación en dos pasosActiva");
+    expect(t).toContain("Obligatoria");
+    expect(t).not.toContain("Activar verificación");
+    expect(t).toContain("Ayudar a otro administrador");
   });
 });

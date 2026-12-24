@@ -1,19 +1,5 @@
-// Página real de "2+ organizaciones" — ver comentario de cabecera de
-// SinOrganizacion.tsx: mismo hueco (ruta nunca registrada, pantalla en blanco),
-// mismo criterio de solución. Un staff con 2+ organizaciones (p. ej. una empresa
-// gestora de rentas que administra propiedades de más de un anfitrión/tenant, ver
-// decideRentasLandingPath) necesita elegir a cuál entrar antes de que el panel
-// pueda navegar a `/<vertical>/<slug>`.
-//
-// La sesión completa (con la lista real de `organizations`) ya quedó persistida en
-// localStorage por la página de login ANTES de navegar aquí (persistRentasSession/
-// persistHotelesSession/etc. siempre corren primero) — lo único que este componente
-// genérico no puede adivinar por sí solo es DE QUÉ vertical es esta sesión (cada
-// vertical usa su propia llave de storage). Por eso `App.tsx::RentasLoginRoute`
-// pasa `{ session, vertical }` por `location.state` al navegar — mismo patrón que
-// SinOrganizacion.tsx. Si esa información no está presente (p. ej. recarga directa
-// de esta URL), se degrada a un mensaje real en vez de una pantalla en blanco o un
-// crash — nunca un stub silencioso.
+// Pantalla para elegir entre 2 o más organizaciones después del login. El login pasa `{ session, vertical }` por
+// `location.state`; sin eso (recarga directa) muestra un mensaje en vez de una pantalla en blanco.
 import { useLocation, useNavigate } from "react-router-dom";
 import { Button } from "@atiende/ui";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";

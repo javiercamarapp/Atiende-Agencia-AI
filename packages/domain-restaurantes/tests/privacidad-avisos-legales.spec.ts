@@ -77,7 +77,7 @@ describe("aviso integral publicado (docs/legal/publicable + página estática)",
     }
   });
   it("el HTML estático conserva las frases clave del md y ninguna promesa sin respaldo", () => {
-    for (const frase of ["Versión:</strong> 1.1", "Conforme a la ley aplicable", "medidas previstas y documentadas", "la versión vigente y su fecha aparecen al inicio"]) {
+    for (const frase of ["Versión:</strong> 1.2", "Conforme a la ley aplicable", "medidas previstas y documentadas", "la versión vigente y su fecha aparecen al inicio"]) {
       expect(html).toContain(frase);
     }
     for (const texto of [md, html]) {
@@ -86,6 +86,10 @@ describe("aviso integral publicado (docs/legal/publicable + página estática)",
       expect(texto).not.toMatch(/historial de versiones/);
     }
   });
+  it("v1.2: divulga Google Maps y que solo recibe dos ubicaciones", () => {
+    for (const texto of [md, html]) expect(texto).toMatch(/Google Maps Platform[^\n]*Solo dos ubicaciones/);
+  });
+
   it("v1.1: divulga ElevenLabs para los pedidos por teléfono, que puede conservar audio y texto, y la transferencia a Estados Unidos", () => {
     for (const texto of [md, html]) {
       expect(texto).toContain("6 de noviembre de 2026");

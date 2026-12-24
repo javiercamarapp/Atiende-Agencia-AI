@@ -7,6 +7,7 @@ import { InMemoryAutopilotoRepository } from "@atiende/domain-restaurantes";
 import type { PedidoMemoria } from "@atiende/domain-restaurantes";
 import { FakeSoftRestaurantAdapter, InMemoryComandaOutboxStore, type SoftRestaurantPort } from "@atiende/domain-restaurantes/softrestaurant";
 import { buildApp } from "../src/app.ts";
+import type { InMemoryTenancyEngine } from "@atiende/db";
 import type { AppDeps } from "../src/deps.ts";
 import { TEST_ENV } from "./fixtures.ts";
 import { authedGet, authedJson, buildRestaurantesKpiTestContext, makeOrder } from "./restaurantes-admin-kpis-fixtures.ts";
@@ -190,6 +191,9 @@ describe("config del autopiloto", () => {
     expect(body.config).toMatchObject({ cancelacionAuto: false, aceptacionAuto: false, aprobacionMinutos: 10, handoffRegresoMinutos: 15, noRecogidoMinutos: 60, configurada: false });
     expect(body.plantillas.length).toBeGreaterThan(5);
     expect(body.plantillas.every((p: { aprobada: boolean }) => p.aprobada === false)).toBe(true);
+    (t.ctx.deps.engine as InMemoryTenancyEngine).seedPlantillaAprobada(t.ctx.organizationId, "pedido_aprobado");
+    const despues = await (await t.app.request(`${t.base()}/config`, authedGet(t.ctx.staff.owner.token))).json();
+    expect(despues.plantillas.filter((p: { aprobada: boolean }) => p.aprobada).map((p: { nombre: string }) => p.nombre)).toEqual(["pedido_aprobado"]);
     expect(body.posReal).toBe(false);
   });
 

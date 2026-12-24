@@ -62,7 +62,7 @@ test("redact: oculta contraseña de URL, PGPASSWORD, JWT y llave age", () => {
 });
 
 test("parseSchemas: valida identificadores y quita duplicados", () => {
-  assert.deepEqual(parseSchemas("core, citas,core"), ["core", "citas"]);
+  assert.deepEqual(parseSchemas("core, restaurantes,core"), ["core", "restaurantes"]);
   assert.throws(() => parseSchemas("core;drop schema x"));
   assert.throws(() => parseSchemas(""));
 });
@@ -81,10 +81,10 @@ test("selectRetention: conserva keepLast Y lo joven; nunca borra el más recient
 
 const base = () => ({
   server_version: "17",
-  counts: [{ schema: "core", table: "organization", rows: 6 }, { schema: "citas", table: "services", rows: 5 }],
+  counts: [{ schema: "core", table: "organization", rows: 6 }, { schema: "restaurantes", table: "products", rows: 5 }],
   tables: [
     { schema: "core", table: "organization", rls: true, force_rls: false, policies: 2 },
-    { schema: "citas", table: "services", rls: true, force_rls: false, policies: 1 },
+    { schema: "restaurantes", table: "products", rls: true, force_rls: false, policies: 1 },
   ],
   grants: [{ schema: "core", object: "organization", kind: "table", grantee: "authenticated", privilege: "SELECT" }],
   functions: [{ schema: "core", signature: "f(uuid)", secdef: true, search_path_set: true, public_exec: false }],
@@ -103,11 +103,11 @@ test("compareCatalogs: detecta conteo distinto, tabla faltante y sobrante", () =
   const r = clone(base());
   r.counts[0].rows = 5;
   r.counts.push({ schema: "core", table: "extra", rows: 1 });
-  r.counts = r.counts.filter((c) => c.table !== "services");
+  r.counts = r.counts.filter((c) => c.table !== "products");
   const bad = compareCatalogs(base(), r).find((c) => c.name === "conteos_por_tabla");
   assert.equal(bad.status, "fail");
   assert.match(bad.detail, /origen=6 restaurado=5/);
-  assert.match(bad.detail, /citas\.services falta/);
+  assert.match(bad.detail, /restaurantes\.products falta/);
   assert.match(bad.detail, /core\.extra sobra/);
 });
 

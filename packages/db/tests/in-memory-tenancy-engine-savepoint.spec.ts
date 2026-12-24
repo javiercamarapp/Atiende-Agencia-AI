@@ -1,11 +1,10 @@
 // Fix hallazgo auditoría a2 (CRÍTICO) — `InMemoryTenancyEngine.exec()` (motor usado
 // por casi todos los fixtures de apps/api/tests, ver in-memory-tenancy-engine.ts)
-// lanzaba SIEMPRE, sin excepción. Los 6 triggers inline de
+// lanzaba SIEMPRE, sin excepción. Los triggers inline de
 // apps/api/.../email-dispatch.ts ahora llaman `db.exec("SAVEPOINT ...")` sobre el
 // MISMO `db` que las rutas de staff obtienen de `c.get("db")` (ver
 // core-auth/src/middleware.ts::dbSession) -- sin este fix, CUALQUIER test que
-// ejercite una ruta de staff que dispare el drenado inline (folios/reservas/cfdi de
-// hoteles, appointments-lifecycle de citas, vencimientos de despachos) fallaría con
+// ejercite una ruta de staff que dispare el drenado inline fallaría con
 // "exec() no soportado" en vez de exercitar el fix real.
 import { describe, expect, it } from "vitest";
 import { InMemoryTenancyEngine } from "../src/in-memory-tenancy-engine.ts";

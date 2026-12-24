@@ -9,7 +9,7 @@ export interface DatosMensajeGrupo {
   readonly colonia: string | null;
   readonly referencia: string | null;
   readonly formaPago: string | null;
-  /** `verificado` cuando el equipo ya confirmo la transferencia (migracion 108). */
+  /** Estado real de la transferencia: pendiente | por_verificar | verificado (108) | no_llego (196). */
   readonly pagoTransferenciaEstado: string | null;
   readonly total: number;
   readonly pagaCon: number | null;
@@ -34,7 +34,12 @@ function limpio(texto: string | null | undefined, max: number): string | null {
 function lineaCobro(d: DatosMensajeGrupo): string {
   const total = montoGrupo(d.total);
   if (d.formaPago === "tarjeta") return `Cobrar ${total} con terminal`;
-  if (d.formaPago === "transferencia") return d.pagoTransferenciaEstado === "verificado" ? "Pagado por transferencia: no cobrar" : `Transferencia por confirmar: ${total}`;
+  if (d.formaPago === "transferencia") {
+    if (d.pagoTransferenciaEstado === "verificado") return "Pagado por transferencia: no cobrar";
+    if (d.pagoTransferenciaEstado === "no_llego") return `La transferencia de ${total} no ha llegado: pregunta al restaurante antes de entregar`;
+    if (d.pagoTransferenciaEstado === "por_verificar") return `Transferencia por verificar: ${total}. El cliente dice que ya pagó; confirma con el restaurante antes de entregar`;
+    return `Transferencia por confirmar: ${total}. Confirma con el restaurante antes de entregar`;
+  }
   if (d.formaPago === "efectivo") {
     if (d.pagaCon !== null && d.pagaCon > d.total) return `Cobrar ${total} en efectivo (paga con ${montoGrupo(d.pagaCon)}, llevar cambio de ${montoGrupo(d.pagaCon - d.total)})`;
     return `Cobrar ${total} en efectivo`;

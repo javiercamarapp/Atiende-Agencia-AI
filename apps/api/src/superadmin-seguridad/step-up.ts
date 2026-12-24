@@ -39,10 +39,13 @@ export const SENSITIVE_ROUTES: readonly SensitiveRoute[] = [
   { method: "PUT", pattern: /^\/superadmin\/interruptores$/, label: "cambiar un interruptor de plataforma" },
   { method: "POST", pattern: /^\/superadmin\/organizaciones\/acciones\/[^/]+\/confirmar$/, label: "confirmar gestion de organizacion" },
   { method: "POST", pattern: /^\/superadmin\/organizaciones\/acciones\/[^/]+\/aprobar$/, label: "aprobar (doble control) la gestion de una organizacion" },
+  { method: "POST", pattern: /^\/superadmin\/salud\/mensajes-muertos\/[^/]+\/reintentar$/, label: "reintentar un mensaje sin entregar" },
   // Alta del equipo inicial (SA-L-26): invitar, reenviar (token nuevo) y revocar dan o quitan acceso al panel de una organizacion.
   { method: "POST", pattern: /^\/superadmin\/organizaciones\/[^/]+\/invitaciones$/, label: "invitar a una persona al equipo de una organizacion" },
   { method: "POST", pattern: /^\/superadmin\/organizaciones\/[^/]+\/invitaciones\/[^/]+\/reenviar$/, label: "reenviar una invitacion de equipo (token nuevo)" },
   { method: "DELETE", pattern: /^\/superadmin\/organizaciones\/[^/]+\/invitaciones\/[^/]+$/, label: "revocar una invitacion de equipo" },
+  // Salida de emergencia (migracion 0117): deja a una persona sin su segundo factor.
+  { method: "POST", pattern: /^\/superadmin\/organizaciones\/[^/]+\/miembros\/[^/]+\/quitar-segundo-factor$/, label: "quitar la verificacion en dos pasos a una persona del equipo" },
   // Onboarding P0: alta asistida de la primera sucursal/propiedad de una organizacion (migracion 0071).
   { method: "POST", pattern: /^\/superadmin\/organizaciones\/[^/]+\/propiedades$/, label: "dar de alta una sucursal o propiedad de una organizacion" },
   { method: "PUT", pattern: /^\/superadmin\/costos\/tipo-cambio$/, label: "cambiar el tipo de cambio del reporte de costos" },

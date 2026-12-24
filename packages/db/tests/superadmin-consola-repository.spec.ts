@@ -42,13 +42,13 @@ describe("PostgresConsolaRepository", () => {
 
   it("mapea bigint/numeric de texto a numero y deja los null como null", async () => {
     const session = new AbortAwareFakeSession([
-      { match: /get_consola_operaciones_for_superadmin/, respond: () => [{ vertical: "despachos", dia: null, cantidad: null, razon: "sin_fuente" }, { vertical: "citas", dia: "2026-09-30", cantidad: "7", razon: null }] },
+      { match: /get_consola_operaciones_for_superadmin/, respond: () => [{ vertical: "otro_giro", dia: null, cantidad: null, razon: "sin_fuente" }, { vertical: "restaurantes", dia: "2026-09-30", cantidad: "7", razon: null }] },
       { match: /get_consola_costo_historico_for_superadmin/, respond: () => [{ fuente: "voz", costo_micro_usd: "300000", tokens_in: null, tokens_out: null, eventos: "2", minutos_voz: "2.000" }] },
     ]);
     const repo = new PostgresConsolaRepository(session);
     await expect(repo.operaciones("u1", "2026-09-30", "2026-09-30")).resolves.toEqual({
       ok: true,
-      data: [{ vertical: "despachos", dia: null, cantidad: null, razon: "sin_fuente" }, { vertical: "citas", dia: "2026-09-30", cantidad: 7, razon: null }],
+      data: [{ vertical: "otro_giro", dia: null, cantidad: null, razon: "sin_fuente" }, { vertical: "restaurantes", dia: "2026-09-30", cantidad: 7, razon: null }],
     });
     await expect(repo.costoHistorico("u1")).resolves.toEqual({ ok: true, data: [{ fuente: "voz", costoMicroUsd: 300000, tokensIn: null, tokensOut: null, eventos: 2, minutosVoz: 2 }] });
   });

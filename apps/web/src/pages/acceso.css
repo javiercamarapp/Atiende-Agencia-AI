@@ -1,11 +1,11 @@
 /* Pantallas públicas: acceso, elegir producto, invitación, registro y 404. Mismo lenguaje del panel (ver packages/ui/src/estilo/piezas.css):
    formulario sobre el fondo claro y, en escritorio, el panel azul con lo que hace Atiende. */
-.acc{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh;min-height:100dvh}
+main.acc{display:grid;grid-template-columns:minmax(0,1fr);min-height:100vh;min-height:100dvh}
 .acc-form{display:flex;flex-direction:column;padding:22px;min-width:0}
 .acc-marca{display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:40px}
 .acc-idiomas{display:flex;align-items:center;font-size:13px;color:var(--line-2)} .acc-idiomas button{min-width:40px;min-height:40px;font-weight:600;color:var(--muted-c)} .acc-idiomas button[aria-current]{color:var(--accent-c)}
 .acc-in{width:100%;max-width:430px;margin:auto;padding:24px 0;display:flex;flex-direction:column}
-.acc h1{font-size:30px;line-height:1.12;font-weight:600;letter-spacing:-.9px;color:var(--ink)}
+main.acc h1{font-size:30px;line-height:1.12;font-weight:600;letter-spacing:-.9px;color:var(--ink)}
 .acc-sub{color:var(--muted-c);margin-top:8px}
 .acc-in .btn{width:100%} .acc-in .btn:disabled{opacity:.55;cursor:not-allowed}
 .acc-in>.btn,.acc-correo{margin-top:22px} .acc-correo{display:grid;gap:12px}
@@ -20,15 +20,12 @@
 .acc-panel::after{content:"";position:absolute;right:-220px;bottom:-260px;width:620px;height:620px;border-radius:50%;border:64px solid rgba(255,255,255,.08)}
 .acc-panel-in{position:relative;z-index:1;margin:auto;width:min(440px,100%)} .acc-panel h2{color:#fff;font-size:44px;line-height:1.08;font-weight:600;letter-spacing:-1.6px;margin-top:26px;text-wrap:balance}
 .acc-panel ul{display:grid;gap:14px;margin-top:28px} .acc-panel li{display:flex;align-items:center;gap:14px;color:var(--on-oscuro);font-size:15px} .acc-panel li .lucide{width:18px;height:18px;flex:none;color:#fff}
-@media (min-width:1024px){.acc{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)} .acc-form{padding:22px clamp(32px,5vw,80px)} .acc-panel{display:flex;padding:48px clamp(32px,5vw,80px)}}
+@media (min-width:1024px){main.acc{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr)} .acc-form{padding:22px clamp(32px,5vw,80px)} .acc-panel{display:flex;padding:48px clamp(32px,5vw,80px)}}
 @media (max-width:1023px){.acc-in input{font-size:16px} .acc-ayuda summary{min-height:44px}}
-@media (max-height:820px){.acc-form{padding-block:12px} .acc-in{padding:8px 0} .acc h1{font-size:26px} .acc-in>.btn,.acc-correo{margin-top:14px} .acc-o,.acc-o+.acc-correo{margin-top:12px} .acc-nota{margin-top:10px}}
+@media (max-height:820px){.acc-form{padding-block:12px} .acc-in{padding:8px 0} main.acc h1{font-size:26px} .acc-in>.btn,.acc-correo{margin-top:14px} .acc-o,.acc-o+.acc-correo{margin-top:12px} .acc-nota{margin-top:10px}}
 /* Elegir producto y mensajes públicos */
 .pub{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;padding:24px 18px}
 .pub h1{font-size:28px;line-height:1.15;font-weight:600;letter-spacing:-.8px;color:var(--ink);text-align:center}
-.pub-t{display:block;position:relative;overflow:hidden;height:112px;border-radius:var(--radius-c);box-shadow:var(--shadow-s)} .pub-t img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .7s var(--ease)} .pub-t:hover img{transform:scale(1.04)}
-.pub-t::after{content:"";position:absolute;inset:0;background:linear-gradient(to top,rgba(10,24,80,.86),rgba(10,24,80,.12) 70%)} .pub-t>span{position:absolute;z-index:1;inset:auto 0 0;padding:16px;color:#fff;text-align:left} .pub-t b{color:#fff;display:block;font-size:15px;font-weight:600} .pub-t small{display:block;font-size:12.5px;color:var(--on-oscuro)}
-@media (min-width:640px){.pub-t{height:auto;aspect-ratio:4/3}}
 @media (prefers-reduced-motion:no-preference){.acc-in,.pub>*{animation:acc-entra .45s var(--ease) both} .acc-panel-in>*{animation:sube .5s var(--ease) both} .acc-panel-in>*:nth-child(2){animation-delay:.08s} .acc-panel-in>*:nth-child(3){animation-delay:.16s}}
 /* Solo opacidad: un desplazamiento contaría como desborde y haría aparecer la barra. */
 @keyframes acc-entra{from{opacity:0}to{opacity:1}}

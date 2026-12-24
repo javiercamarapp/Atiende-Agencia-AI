@@ -133,6 +133,20 @@ describe("MetaGraphWhatsAppClient", () => {
     await expect(client.sendMessage({ to: "+52999", phoneNumberId: "p1", body: "x" })).rejects.toMatchObject({ retryable: true });
   });
 
+  it("cada envio lleva tope de tiempo; agotado el tope el resultado es incierto y NO se reintenta (Meta pudo haberlo entregado)", async () => {
+    let signal: AbortSignal | null | undefined;
+    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
+      signal = init?.signal;
+      throw new DOMException("The operation was aborted due to timeout", "TimeoutError");
+    });
+    const client = new MetaGraphWhatsAppClient({ accessToken: FAKE_TOKEN, fetchImpl: fetchImpl as unknown as typeof fetch });
+    const err = (await client.sendMessage({ to: "+52999", phoneNumberId: "p1", body: "x", buttons: ["a", "b"] }).catch((e: unknown) => e)) as WhatsAppSendError;
+    expect(signal).toBeInstanceOf(AbortSignal);
+    expect(err).toMatchObject({ retryable: false, info: { proveedor: true, incierto: true } });
+    expect(err.message).toMatch(/^envio_incierto/);
+    expect(fetchImpl).toHaveBeenCalledTimes(1); // tampoco degrada a texto: seria un segundo envio
+  });
+
   it("un 2xx sin messages[0].id no finge éxito", async () => {
     const fetchImpl = vi.fn(async () => jsonResponse({}));
     const client = new MetaGraphWhatsAppClient({ accessToken: FAKE_TOKEN, fetchImpl: fetchImpl as unknown as typeof fetch });

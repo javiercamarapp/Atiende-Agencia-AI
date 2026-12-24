@@ -1,8 +1,7 @@
 // FASE 3 (producto) -- bitácora de auditoría del staff: regresión para
 // `PostgresRestaurantesRepository.registrarAuditoria` y `.listAuditoria`. Mismo
-// patrón EXACTO que `@atiende/domain-rentas/tests/audit-log-savepoint.spec.ts`
-// (y que domain-restaurantes/tests/upsert-customer-savepoint.spec.ts, ya en este
-// mismo paquete): un doble de prueba de `TenantDbSession` que SÍ modela el
+// patrón que upsert-customer-savepoint.spec.ts de este
+// mismo paquete: un doble de prueba de `TenantDbSession` que SÍ modela el
 // comportamiento real de Postgres -- una vez que una consulta dentro de una
 // transacción lanza un error, CUALQUIER consulta posterior sin haber pasado por
 // `ROLLBACK TO SAVEPOINT` falla con 25P02 "current transaction is aborted...".

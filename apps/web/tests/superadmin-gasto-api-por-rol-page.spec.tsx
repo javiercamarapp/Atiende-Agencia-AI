@@ -23,17 +23,17 @@ const esperar = () =>
     await flushMicrotasks();
   });
 
-const ORGS = [{ organizationId: "00000000-0000-4000-8000-000000000001", organizationName: "Hotel Test" }];
+const ORGS = [{ organizationId: "00000000-0000-4000-8000-000000000001", organizationName: "Restaurante Test" }];
 const render = () => renderComponent(<GastoApiPorRol apiBaseUrl="https://api.test" token="tok" from="2026-10-01" to="2026-10-31" organizaciones={ORGS} />);
 
 describe("Gasto por organizacion y rol", () => {
   it("muestra cargando primero y luego las filas REALES (mes, organizacion, rol, costo, llamadas, % con respaldo)", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("/por-rol") ? res({ disponible: true, filas: [{ organizationId: ORGS[0]!.organizationId, organizationName: "Hotel Test", role: "hoteles:data_chat", month: "2026-10", costMicroUsd: 2_000_000, callCount: 20, fallbackCallCount: 2 }] }) : res({}))));
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("/por-rol") ? res({ disponible: true, filas: [{ organizationId: ORGS[0]!.organizationId, organizationName: "Restaurante Test", role: "restaurantes:data_chat", month: "2026-10", costMicroUsd: 2_000_000, callCount: 20, fallbackCallCount: 2 }] }) : res({}))));
     rendered = render();
     expect(rendered.container.textContent).toContain("Cargando gasto por rol");
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("hoteles:data_chat");
+    expect(t).toContain("Restaurante TestCopiloto2026-10");
     expect(t).toContain("2026-10");
     expect(t).toContain("$2.0000");
     expect(t).toContain("10.0%");
@@ -43,7 +43,7 @@ describe("Gasto por organizacion y rol", () => {
     vi.stubGlobal("fetch", vi.fn(async () => res({ disponible: true, filas: [] })));
     rendered = render();
     await esperar();
-    expect(rendered.container.textContent).toContain("Sin llamadas al LLM registradas en este rango");
+    expect(rendered.container.textContent).toContain("Sin llamadas a la IA en estas fechas");
   });
 
   it("base sin migrar: 'No disponible aun' (nunca ceros fingidos)", async () => {
@@ -71,40 +71,40 @@ describe("Tope diario de turnos por rol", () => {
         puts.push(JSON.parse(String(init.body)));
         return res({ ok: true });
       }
-      return res({ disponible: true, defaults: [{ role: "hoteles:data_chat", maxTurnosDia: 400 }, { role: "plataforma:titulos_resumenes", maxTurnosDia: 300 }], propios: [] });
+      return res({ disponible: true, defaults: [{ role: "restaurantes:data_chat", maxTurnosDia: 400 }, { role: "plataforma:titulos_resumenes", maxTurnosDia: 300 }], propios: [] });
     });
     vi.stubGlobal("fetch", fetchMock);
     rendered = render();
     await esperar();
-    expect(rendered.container.textContent).toContain("Elige una organización para ver y ajustar");
+    expect(rendered.container.textContent).toContain("Elige una cuenta para ver y ajustar");
     const select = rendered.container.querySelector("#topes-rol-organizacion") as HTMLSelectElement;
     changeValue(select, ORGS[0]!.organizationId);
     await esperar();
-    expect(rendered.container.textContent).toContain("hoteles:data_chat");
-    expect(rendered.container.textContent).toContain("plataforma:titulos_resumenes");
-    const input = rendered.container.querySelector("#tope-rol-hoteles\\:data_chat") as HTMLInputElement;
+    expect(rendered.container.textContent).toContain("Copiloto");
+    expect(rendered.container.textContent).toContain("Títulos y resúmenes");
+    const input = rendered.container.querySelector("#tope-rol-restaurantes\\:data_chat") as HTMLInputElement;
     expect(input.value).toBe("400");
     changeValue(input, "30");
     const guardar = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Guardar" && !b.disabled)!;
     click(guardar);
     await esperar();
-    expect(puts).toEqual([{ role: "hoteles:data_chat", maxTurnosDia: 30 }]);
+    expect(puts).toEqual([{ role: "restaurantes:data_chat", maxTurnosDia: 30 }]);
     const urls = fetchMock.mock.calls.map((c) => String(c[0]));
     expect(urls.filter((u) => u.endsWith("/topes-rol")).length).toBeGreaterThanOrEqual(3); // carga, PUT y recarga
   });
 
   it("un valor fuera de rango no llama al servidor y muestra el motivo", async () => {
-    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => (url.includes("/por-rol") ? res({ disponible: true, filas: [] }) : res({ disponible: true, defaults: [{ role: "hoteles:data_chat", maxTurnosDia: 400 }], propios: [] })));
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => (url.includes("/por-rol") ? res({ disponible: true, filas: [] }) : res({ disponible: true, defaults: [{ role: "restaurantes:data_chat", maxTurnosDia: 400 }], propios: [] })));
     vi.stubGlobal("fetch", fetchMock);
     rendered = render();
     await esperar();
     changeValue(rendered.container.querySelector("#topes-rol-organizacion") as HTMLSelectElement, ORGS[0]!.organizationId);
     await esperar();
-    const input = rendered.container.querySelector("#tope-rol-hoteles\\:data_chat") as HTMLInputElement;
+    const input = rendered.container.querySelector("#tope-rol-restaurantes\\:data_chat") as HTMLInputElement;
     changeValue(input, "0");
     click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Guardar" && !b.disabled)!);
     await esperar();
-    expect(rendered.container.textContent).toContain("Entero entre 1 y 100000.");
+    expect(rendered.container.textContent).toContain("Escribe un número entre 1 y 100,000.");
     expect(fetchMock.mock.calls.some((c) => (c[1] as RequestInit | undefined)?.method === "PUT")).toBe(false);
   });
 

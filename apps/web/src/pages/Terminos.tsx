@@ -23,7 +23,7 @@ const SECCIONES: readonly SeccionLegal[] = [
   {
     titulo: "3. De quién son los datos",
     parrafos: [
-      "atiende.ai actúa como procesador de los datos operativos de tu organización (reservas, pedidos, mensajes de WhatsApp, documentos y expedientes propios de tu vertical) — el control y la responsabilidad de esos datos frente a tus propios clientes es de tu organización.",
+      "atiende.ai actúa como procesador de los datos operativos de tu organización (pedidos, clientes, mensajes de WhatsApp y documentos); el control y la responsabilidad de esos datos frente a tus propios clientes es de tu organización.",
     ],
   },
   {

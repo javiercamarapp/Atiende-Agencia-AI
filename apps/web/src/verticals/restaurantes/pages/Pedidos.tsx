@@ -9,15 +9,19 @@
 // Programado. Las funciones del monorepo que el original no tiene (sondeo, sonido, auto-impresion, vista previa, reglas del autopiloto) se
 // compactan en el boton «Herramientas».
 import { useEffect, useRef, useState } from "react";
-import { Package, Truck } from "lucide-react";
-import { Chips, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tarjeta, TicketCocinaDialog, construirTicketCocina, imprimirTicketsCocina, notify, pedidosPorImprimir, useT } from "@atiende/ui";
+import { Link } from "react-router-dom";
+import { Inbox, Package, Truck } from "lucide-react";
+import { Button, Chips, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tarjeta, TicketCocinaDialog, construirTicketCocina, imprimirTicketsCocina, notify, pedidosPorImprimir, useT } from "@atiende/ui";
 import type { Clave, TicketCocina } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
+import { nav } from "@atiende/ui/i18n/nav";
+import { OPERACION_PANEL_ACTIVO } from "../lib/operacion-flag.ts";
+import { puedeEn } from "../lib/permisos.ts";
 import { fetchAvisos, sonidoPedidoNuevoPermitido } from "../lib/avisos-client.ts";
 import { fetchAutopilotoConfig, fetchSolicitudes, fetchTiempoPrometido, registrarTicketImpreso } from "../lib/autopiloto-client.ts";
 import type { AutopilotoConfigRespuesta, MotivoCancelacion, SolicitudesRespuesta, TiempoPrometido } from "../lib/autopiloto-client.ts";
-import { assignRepartidor, etiquetaFolio, fetchOrders, fetchRepartidorSugerido, fetchScheduledOrders, updateOrderStatus } from "../lib/orders-client.ts";
+import { fetchTransferenciasPorVerificar, marcarListo, assignRepartidor, etiquetaFolio, fetchOrders, fetchRepartidorSugerido, fetchScheduledOrders, updateOrderStatus } from "../lib/orders-client.ts";
 import type { OrderStatus, OrderSummary, RepartidorSugerido } from "../lib/orders-client.ts";
 import { guardarSonido, idsNuevos, leerSonido, etiquetaActualizado, reproducirAviso, SONDEO_BASE_MS } from "../lib/sondeo-pedidos.ts";
 import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
@@ -31,6 +35,7 @@ import { HerramientasPedidos } from "../components/pedidos/HerramientasPedidos.t
 import { IncidenciaDialogo } from "../components/pedidos/IncidenciaDialogo.tsx";
 import { MapaEntrega } from "../components/pedidos/MapaEntrega.tsx";
 import { PedidoDetalle } from "../components/pedidos/PedidoDetalle.tsx";
+import { useRevisarTransferencia } from "../components/pedidos/Transferencia.tsx";
 import { fetchEstadosComandaPorPedido } from "../lib/pos-comandas-client.ts";
 import type { EstadoComandaWire } from "../lib/pos-comandas-client.ts";
 import { fetchRepartidores } from "../lib/staff-client.ts";
@@ -42,9 +47,9 @@ import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 /** Las tres pildoras del tablero (repo suelto). */
 type Vista = "recibidas" | "enviadas" | "programadas";
 /** Filtro de estado dentro de «Ordenes recibidas» (chips): conserva los estados reales que el original no tiene. */
-type FiltroRecibidas = "todos" | "por_aprobar" | "pending" | "preparando" | "listo_para_recoger" | "no_recogido" | "problema";
+type FiltroRecibidas = "todos" | "por_aprobar" | "transferencia" | "pending" | "preparando" | "listo_para_recoger" | "no_recogido" | "problema";
 /** Lo que se pide al servidor: un estado, la union de las recibidas, la lista de programados o la bandeja de aprobaciones. */
-type PestanaPedidos = OrderStatus | "todos" | "programados";
+type PestanaPedidos = OrderStatus | "todos" | "programados" | "transferencia";
 
 /** Estados que siguen «en el restaurante» (todas las recibidas). */
 const RECIBIDAS_STATUSES: readonly OrderStatus[] = ["pending", "preparando", "listo_para_recoger", "no_recogido", "problema"];
@@ -59,6 +64,7 @@ const VISTAS: readonly { readonly id: Vista; readonly clave: Clave }[] = [
 const CHIPS_RECIBIDAS: readonly { readonly id: FiltroRecibidas; readonly clave: Clave }[] = [
   { id: "todos", clave: "restaurantes.pedidos.filtro.todos" },
   { id: "por_aprobar", clave: "restaurantes.estado.por_aprobar" },
+  { id: "transferencia", clave: "restaurantes.pedidos.transferencia.filtro" },
   { id: "pending", clave: "restaurantes.estado.pending" },
   { id: "preparando", clave: "restaurantes.estado.preparando" },
   { id: "listo_para_recoger", clave: "restaurantes.estado.listo_para_recoger" },
@@ -82,10 +88,19 @@ function storageLocal(): Storage | null {
   }
 }
 
-export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: RestaurantesShellContext) {
-  const t = useT(restaurantesComun, restaurantesPedidos);
+/** Enlace directo desde Inicio: `?filtro=transferencia` abre las transferencias por verificar. */
+function filtroDeEnlace(): FiltroRecibidas {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("filtro") === "transferencia" ? "transferencia" : "todos";
+}
+
+export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capacidades }: RestaurantesShellContext) {
+  const t = useT(restaurantesComun, restaurantesPedidos, nav);
   const [vista, setVista] = useState<Vista>("recibidas");
-  const [filtro, setFiltro] = useState<FiltroRecibidas>("todos");
+  const [filtro, setFiltro] = useState<FiltroRecibidas>(() => (capacidades?.transferencias === false ? "todos" : filtroDeEnlace()));
+  // Transferencias que nadie ha revisado (número del filtro). `null` = no se sabe: el filtro sale sin número.
+  const [porVerificar, setPorVerificar] = useState<number | null>(null);
+  // Una cuenta que no recibe transferencias no ve su filtro ni las consulta. Sin el dato, todo sigue como siempre.
+  const conTransferencias = capacidades?.transferencias !== false;
   // Lo que se consulta segun la pildora y el chip activos.
   const status: PestanaPedidos | "por_aprobar" = vista === "enviadas" ? "en_camino" : vista === "programadas" ? "programados" : filtro;
   const [orders, setOrders] = useState<readonly OrderSummary[] | null>(null);
@@ -321,6 +336,16 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
     }
   }
 
+  /** Transferencias por verificar: la lista del filtro y su número salen de la misma lectura. Un fallo del número nunca tumba la lista de pedidos. */
+  async function contarTransferencias(): Promise<void> {
+    if (!conTransferencias) return;
+    try {
+      setPorVerificar((await fetchTransferenciasPorVerificar(fetch, apiBaseUrl, token, propertyId)).orders.length);
+    } catch {
+      setPorVerificar(null);
+    }
+  }
+
   async function loadTiempos() {
     try {
       const [domicilio, recoger] = await Promise.all([
@@ -359,6 +384,11 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
         if (gen !== cargaGenRef.current) return;
         setProgramadosDisponible(page.disponible);
         setProgramados(page.orders);
+      } else if (status === "transferencia") {
+        const page = await fetchTransferenciasPorVerificar(fetch, apiBaseUrl, token, propertyId);
+        if (gen !== cargaGenRef.current) return;
+        setOrders(page.orders);
+        setPorVerificar(page.orders.length);
       } else if (status === "todos") {
         const pages = await Promise.all(RECIBIDAS_STATUSES.map((s) => fetchOrders(fetch, apiBaseUrl, token, propertyId, { status: s, limit: 50 })));
         if (gen !== cargaGenRef.current) return;
@@ -396,6 +426,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
   useEffect(() => {
     void loadAutoConfig();
     void loadTiempos();
+    void contarTransferencias();
   }, [apiBaseUrl, token, propertyId]);
 
   // Al cambiar de sucursal u organizacion se recarga la preferencia de sonido y se reinicia la linea base de
@@ -455,11 +486,13 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
       let promovio = false;
       if (status !== "programados" && Date.now() - ultimoRevisionProgramados.current >= PROGRAMADOS_REVISION_MS) {
         ultimoRevisionProgramados.current = Date.now();
+        if (status === "transferencia") promovio = true;
+        else void contarTransferencias();
         try {
           const sp = await fetchScheduledOrders(fetch, apiBaseUrl, token, propertyId, { limit: 100 });
           setProgramadosDisponible(sp.disponible);
           setProgramados(sp.orders);
-          promovio = sp.promovidos.length > 0;
+          promovio ||= sp.promovidos.length > 0;
         } catch {
           // Mejor esfuerzo: un fallo aqui nunca tumba el sondeo de los pendientes.
         }
@@ -567,6 +600,25 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
     }
   }
 
+  async function handleListo(order: OrderSummary): Promise<void> {
+    setChangingId(order.id);
+    setError(null);
+    try {
+      await marcarListo(fetch, apiBaseUrl, token, propertyId, order.id);
+      notify.success(t("restaurantes.pedidos.exito.listo", { folio: etiquetaFolio(order) }));
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("restaurantes.pedidos.error.listo"));
+    } finally {
+      setChangingId(null);
+    }
+  }
+
+  const transferencia = useRevisarTransferencia({ apiBaseUrl, token, propertyId }, () => {
+    void loadRef.current();
+    void contarTransferencias();
+  });
+
   function abrirDetalle(order: OrderSummary): void {
     setSelectedOrderId(order.id);
     setDetalleId(order.id);
@@ -612,8 +664,10 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
     ? t("restaurantes.pedidos.sondeo.pausa")
     : sondeo.fallosSeguidos > 0
       ? t("restaurantes.pedidos.sondeo.sinConexion", { s: Math.round(sondeo.proximoEnMs / 1000) })
-      : t("restaurantes.pedidos.sondeo.cada", { actualizado: etiquetaActualizado(sondeo.ultimaActualizacion, ahoraMs), s: SONDEO_BASE_MS / 1000 });
-  const vacioTexto = t(vista === "enviadas" ? "restaurantes.pedidos.vacio.enCamino" : filtro === "todos" ? "restaurantes.pedidos.vacio.porDespachar" : "restaurantes.pedidos.vacio.filtro");
+      : sondeo.ultimaActualizacion === null && conteo !== null
+        ? t("restaurantes.pedidos.sondeo.automatico", { s: SONDEO_BASE_MS / 1000 })
+        : t("restaurantes.pedidos.sondeo.cada", { actualizado: etiquetaActualizado(sondeo.ultimaActualizacion, ahoraMs), s: SONDEO_BASE_MS / 1000 });
+  const vacioTexto = t(vista === "enviadas" ? "restaurantes.pedidos.vacio.enCamino" : filtro === "transferencia" ? "restaurantes.pedidos.transferencia.vacio" : filtro === "todos" ? "restaurantes.pedidos.vacio.porDespachar" : "restaurantes.pedidos.vacio.filtro");
   const IconoVacio = vista === "enviadas" ? Truck : Package;
 
   return (
@@ -623,6 +677,15 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
           titulo={t("restaurantes.pedidos.titulo")}
           descripcion={<span data-testid="total-pedidos">{conteo === null ? "\u00a0" : t("restaurantes.pedidos.total", { n: conteo })}</span>}
           acciones={
+            <>
+            {OPERACION_PANEL_ACTIVO && puedeEn(role, "pedidos.capturar") && (
+              <Button asChild variant="outline">
+                <Link to={`/restaurantes/${orgSlug}/operacion`}>
+                  <Inbox aria-hidden="true" />
+                  {t("nav.cola")}
+                </Link>
+              </Button>
+            )}
             <HerramientasPedidos
               estadoActualizacion={estadoActualizacion}
               consultando={sondeo.consultando}
@@ -641,6 +704,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
               onReglas={role === "owner" || role === "admin" ? () => setReglasAbiertas(true) : null}
               tiempoPrometido={textoTiempos}
             />
+            </>
           }
         />
       )}
@@ -655,6 +719,10 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
           onVolver={cerrarDetalle}
           onSelect={setDetalleId}
           onHistorial={setHistorialDe}
+          onTransferencia={() => {
+            void loadRef.current();
+            void contarTransferencias();
+          }}
         />
       ) : (
         <>
@@ -671,7 +739,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
                 etiqueta={t("restaurantes.pedidos.filtro.aria")}
                 valor={filtro}
                 onCambia={setFiltro}
-                items={CHIPS_RECIBIDAS.map((c) => ({ id: c.id, texto: t(c.clave), n: c.id === "por_aprobar" && porAprobar > 0 ? porAprobar : null }))}
+                items={CHIPS_RECIBIDAS.filter((c) => conTransferencias || c.id !== "transferencia").map((c) => ({ id: c.id, texto: t(c.clave), n: c.id === "por_aprobar" && porAprobar > 0 ? porAprobar : c.id === "transferencia" && porVerificar !== null && porVerificar > 0 ? porVerificar : null }))}
               />
             )}
           </div>
@@ -719,14 +787,17 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
             <div className="grid g21 items-start">
               <Tarjeta variante="flush" etiqueta={t(VISTAS.find((v) => v.id === vista)!.clave)}>
                 {listaVisible.length === 0 ? (
-                  <EstadoVacio icon={IconoVacio} titulo={vacioTexto} mensaje={t("restaurantes.pedidos.vacio.ayuda")} />
+                  <EstadoVacio icon={IconoVacio} titulo={vacioTexto} mensaje={t(status === "transferencia" ? "restaurantes.pedidos.transferencia.vacioAyuda" : "restaurantes.pedidos.vacio.ayuda")} />
                 ) : (
                   <div>
                     {listaVisible.map((o) => (
                       <FilaPedido
                         key={o.id}
                         order={o}
-                        vista={vista === "enviadas" ? "enviadas" : "recibidas"}
+                        vista={vista === "enviadas" || o.status === "en_camino" ? "enviadas" : "recibidas"}
+                        revisandoTransferencias={status === "transferencia"}
+                        onTransferencia={(order, estado) => void transferencia.revisar(order, estado)}
+                        onListo={(order) => void handleListo(order)}
                         seleccionado={seleccionado?.id === o.id}
                         ahoraMs={ahoraMs}
                         orgSlug={orgSlug}
@@ -734,7 +805,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
                         sugerido={sugeridos[o.id]}
                         comandaEstado={comandaEstados[o.id]}
                         impreso={prefs.impresos.includes(o.id)}
-                        ocupado={changingId === o.id || assigningId === o.id}
+                        ocupado={changingId === o.id || assigningId === o.id || transferencia.ocupado === o.id}
                         sinAviso={sinAvisoPorPedido.has(o.id)}
                         onSinAviso={(sin) =>
                           setSinAvisoPorPedido((prev) => {
@@ -765,6 +836,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
           )}
         </>
       )}
+
+      {transferencia.dialogo}
 
       <TicketCocinaDialog
         ticket={vistaPrevia?.ticket ?? null}

@@ -299,6 +299,7 @@ describe("step-up de acciones sensibles", () => {
       recordAttempt: async () => ({ availability: "not_migrated", result: null }),
       reset: async () => ({ availability: "not_migrated" }),
       listEvents: async () => ({ availability: "not_migrated", events: [] }),
+      nombresPersonas: async () => [],
     };
     const blando = await seguridadSetup({ mfaRepo: () => notMigrated });
     const sa = await blando.superadmin();
@@ -336,8 +337,10 @@ describe("reset de MFA por otro superadmin y bitacora", () => {
     expect(ok.status).toBe(200);
     expect((await s.mfa.getFactor(ana.id)).factor).toBeNull();
 
-    const bit = (await (await s.app.request("/superadmin/seguridad/bitacora?area=mfa", { headers: bearer(beto.token) })).json()) as { disponible: boolean; eventos: Array<{ evento: string }> };
+    s.mfa.personas.push({ userId: beto.id, nombre: "Beto Prueba", correoEnmascarado: "b***@example.com" });
+    const bit = (await (await s.app.request("/superadmin/seguridad/bitacora?area=mfa", { headers: bearer(beto.token) })).json()) as { disponible: boolean; eventos: Array<{ evento: string; actorUserId: string; actor: unknown }> };
     expect(bit.disponible).toBe(true);
+    expect(bit.eventos.find((e) => e.actorUserId === beto.id)!.actor).toEqual({ nombre: "Beto Prueba", correo: "b***@example.com" });
     expect(bit.eventos.map((e) => e.evento)).toContain("mfa_reset");
     expect(bit.eventos.map((e) => e.evento)).toContain("mfa_activated");
   });

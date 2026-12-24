@@ -53,7 +53,7 @@ describe('calcularIngresoEsperado', () => {
     expect(calcularIngresoEsperado(null, null, null, 3)).toEqual({ ingresoMxn: null, razon: 'sin_plan', asientosFacturables: 0, fuente: 'ninguna' });
   });
   it('plan sin precios: null con razon precio_no_configurado (no 0)', () => {
-    const plan: PlanPrecio = { id: 'rentas-estandar', nombre: 'Rentas', precioBaseCentavos: null, precioAsientoCentavos: null, asientosIncluidos: 0 };
+    const plan: PlanPrecio = { id: 'plan-sin-precio', nombre: 'Plan sin precio', precioBaseCentavos: null, precioAsientoCentavos: null, asientosIncluidos: 0 };
     expect(calcularIngresoEsperado(plan, 'activa', 4, 4).razon).toBe('precio_no_configurado');
   });
   it('sin suscripcion usa sucursales activas menos incluidas', () => {

@@ -1,6 +1,5 @@
 // Envío real de un job de correo del outbox vía Resend — `fetch` nativo (sin
-// SDK), port 1:1 de @atiende/domain-citas::email-dispatch.ts sobre
-// `RestaurantesRepository` en vez de `CitasRepository`. GAP QUE CIERRA
+// SDK) sobre `RestaurantesRepository`. GAP QUE CIERRA
 // (hallazgo de auditoría, severidad MEDIA): `restaurantes.messaging_outbox`
 // (migrations/007) ya soportaba `channel='email'` desde el día uno, pero
 // ningún código real lo reclamaba/completaba — todo el dominio solo encolaba
@@ -83,7 +82,7 @@ export async function sendEmailOutboxJob(fetchImpl: typeof fetch, job: EmailOutb
       // Resend retiene idempotency keys 24h — cierra la ventana normal de "el
       // proveedor sí lo aceptó pero el worker murió antes de marcar 'sent'" para
       // que un reintento del outbox nunca duplique el correo. El id del job ya es
-      // único y estable por fila, mismo criterio que domain-citas.
+      // único y estable por fila.
       "Idempotency-Key": `outbox/${job.id}`,
     },
     body: JSON.stringify({ from: config.from, to: payload.to, subject: payload.subject, html: payload.html, text: typeof payload.text === "string" ? payload.text : undefined }),
@@ -111,6 +110,8 @@ export interface EmailDispatchSummary {
   notConfigured: boolean;
   /** SA-L-46: correos proactivos no enviados por la lista de supresion de plataforma. Solo presente cuando es mayor que 0. */
   suppressed?: number;
+  /** Correos que agotaron sus intentos en esta corrida: quien llama avisa al negocio. */
+  muertos?: { readonly jobId: string; readonly organizationId: string }[];
 }
 
 function emptySummary(): EmailDispatchSummary {
@@ -167,13 +168,10 @@ export async function dispatchPendingEmailJobs(repo: RestaurantesRepository, con
     } catch (err) {
       const message = err instanceof Error ? err.message.slice(0, 500) : "email dispatch failed";
       summary.errors.push({ jobId: job.id, error: message });
-      if (job.attempts >= MAX_EMAIL_DISPATCH_ATTEMPTS) {
-        await repo.completeEmailOutboxJob(job.id, "dead", message);
-        summary.dead += 1;
-      } else {
-        await repo.completeEmailOutboxJob(job.id, "failed", message);
-        summary.failed += 1;
-      }
+      const status = job.attempts >= MAX_EMAIL_DISPATCH_ATTEMPTS ? "dead" : "failed";
+      await repo.completeEmailOutboxJob(job.id, status, message);
+      summary[status] += 1;
+      if (status === "dead") (summary.muertos ??= []).push({ jobId: job.id, organizationId: job.organizationId });
     }
   }
 

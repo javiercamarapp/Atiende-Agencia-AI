@@ -104,8 +104,7 @@ export class ProductionCoreRepository implements CoreRepository {
     return this.engine.withAppSession({ userId: null }, (session) => new PostgresCoreRepository(session).acceptStaffInvite(input));
   }
 
-  // Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de
-  // hoteles") — sesión de sistema igual que el resto de este archivo: /auth/logout
+  // Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel") — sesión de sistema igual que el resto de este archivo: /auth/logout
   // y /auth/refresh corren ANTES/SIN depender de `auth.uid()` (el actor se identifica
   // por el `sub`/`jti` del refresh token mismo, no por un Bearer ya verificado).
   revokeRefreshToken(input: RevokeRefreshTokenInput): Promise<void> {
@@ -167,8 +166,8 @@ export class ProductionCoreRepository implements CoreRepository {
   // de llegar aquí, ver `apps/api/src/routes/superadmin.ts`), una sola
   // consulta por sesión (nunca se comparte con ninguna otra query), así que
   // esto no cambia el aislamiento de ninguna otra llamada.
-  // Decisión de Javier (21-dic-2026): Atiende es solo la vertical de restaurantes. Las cuentas demo de los giros retirados (citas, despachos,
-  // hoteles, licitaciones, rentas) ya no se listan en el back office; sus filas y sus bitácoras de auditoría (inmutables) se conservan.
+  // Decisión de Javier (21-dic-2026): Atiende es solo la vertical de restaurantes. Las cuentas demo de otros giros
+  // ya no se listan en el back office; sus filas y sus bitácoras de auditoría (inmutables) se conservan.
   listAllOrganizationsForSuperadmin(callerId: string): Promise<readonly SuperadminOrganizationRow[]> {
     return this.engine
       .withAppSession({ userId: callerId }, (session) => new PostgresCoreRepository(session).listAllOrganizationsForSuperadmin(callerId))
@@ -216,14 +215,6 @@ export class ProductionCoreRepository implements CoreRepository {
 
   updateProspectoForSuperadmin(callerId: string, prospectoId: string, estado: string | null, notas: string | null): Promise<ProspectoRow> {
     return this.engine.withAppSession({ userId: callerId }, (session) => new PostgresCoreRepository(session).updateProspectoForSuperadmin(callerId, prospectoId, estado, notas));
-  }
-
-  // "Entrar a los otros paneles" — `core.ensure_demo_access_for_superadmin` es
-  // `security definer` con `p_caller_id` explícito (ver migración 0014) y
-  // (desde `0011_superadmin_caller_binding.sql`) exige `auth.uid() =
-  // p_caller_id` -- mismo motivo que arriba.
-  ensureDemoAccessForSuperadmin(callerId: string, vertical: string): Promise<{ readonly organizationId: string; readonly slug: string }> {
-    return this.engine.withAppSession({ userId: callerId }, (session) => new PostgresCoreRepository(session).ensureDemoAccessForSuperadmin(callerId, vertical));
   }
 
   // Suscripción SaaS propia de Atiende — Hallazgo de seguridad (Fase 2, ver

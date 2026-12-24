@@ -29,13 +29,13 @@
 insert into core.organization (id, vertical, name, slug) values
   ('00000000-0000-0000-0000-0000000d0a01', 'restaurantes', 'Canales Org A', 'canales-org-a'),
   ('00000000-0000-0000-0000-0000000d0a02', 'restaurantes', 'Canales Org B', 'canales-org-b'),
-  ('00000000-0000-0000-0000-0000000d0a03', 'citas', 'Canales Org C (otro vertical)', 'canales-org-c')
+  ('00000000-0000-0000-0000-0000000d0a03', 'restaurantes', 'Canales Org C (otro vertical)', 'canales-org-c')
 on conflict do nothing;
 
 insert into core.property (id, organization_id, vertical, name) values
   ('00000000-0000-0000-0000-0000000d0b01', '00000000-0000-0000-0000-0000000d0a01', 'restaurantes', 'Sucursal A1'),
   ('00000000-0000-0000-0000-0000000d0b02', '00000000-0000-0000-0000-0000000d0a02', 'restaurantes', 'Sucursal B1'),
-  ('00000000-0000-0000-0000-0000000d0b03', '00000000-0000-0000-0000-0000000d0a03', 'citas', 'Sucursal C1')
+  ('00000000-0000-0000-0000-0000000d0b03', '00000000-0000-0000-0000-0000000d0a03', 'restaurantes', 'Sucursal C1')
 on conflict do nothing;
 
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -114,8 +114,10 @@ set local role anon;
 select restaurantes.upsert_customer('00000000-0000-0000-0000-0000000d0a01', '9991110005', 'Anon') as should_fail;
 rollback;
 
-\echo '--- 7. organizacion de OTRO vertical (citas): rechazada, no se crea cliente ---'
+\echo '--- 7. organizacion de OTRO vertical: rechazada, no se crea cliente ---'
 begin;
+alter table core.organization drop constraint organization_vertical_check;
+update core.organization set vertical = 'otro_giro' where id = '00000000-0000-0000-0000-0000000d0a03';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 select restaurantes.upsert_customer('00000000-0000-0000-0000-0000000d0a03', '9991110006', 'Otro Vertical') as should_fail;
@@ -234,6 +236,8 @@ rollback;
 
 \echo '--- 21. organizacion de otro vertical: rechazada ---'
 begin;
+alter table core.organization drop constraint organization_vertical_check;
+update core.organization set vertical = 'otro_giro' where id = '00000000-0000-0000-0000-0000000d0a03';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 select restaurantes.create_callback_request('00000000-0000-0000-0000-0000000d0a03', '00000000-0000-0000-0000-0000000d0b03', 'Ana', '+529991110014', null, null, 'voice') as should_fail;

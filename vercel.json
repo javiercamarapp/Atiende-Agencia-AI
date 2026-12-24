@@ -23,8 +23,12 @@
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "Content-Security-Policy-Report-Only", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://tiles.openfreemap.org https://tiles.maps.eox.at; worker-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" }
+        { "key": "Content-Security-Policy-Report-Only", "value": "default-src 'self'; script-src 'self' https://connect.facebook.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data: blob: https:; connect-src 'self' https://*.supabase.co wss://*.supabase.co https://tiles.openfreemap.org https://tiles.maps.eox.at wss://generativelanguage.googleapis.com https://graph.facebook.com https://www.facebook.com; worker-src 'self'; frame-src https://www.facebook.com https://web.facebook.com; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'" }
       ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
     }
   ],
   "redirects": [
@@ -35,13 +39,17 @@
     { "source": "/auth/:path*", "destination": "/api" },
     { "source": "/v1/:path*", "destination": "/api" },
     { "source": "/internal/:path*", "destination": "/api" },
+    { "source": "/notifications/:path*", "destination": "/api" },
+    { "source": "/billing/success", "destination": "/index.html" },
+    { "source": "/billing/cancel", "destination": "/index.html" },
+    { "source": "/billing/:path*", "destination": "/api" },
     {
       "source": "/superadmin/:path*",
       "has": [{ "type": "header", "key": "accept", "value": ".*text/html.*" }],
       "destination": "/index.html"
     },
     { "source": "/superadmin/:path*", "destination": "/api" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/((?!assets/).*)", "destination": "/index.html" }
   ],
   "crons": [
     { "path": "/internal/restaurantes/email-dispatch", "schedule": "*/15 * * * *" },
@@ -50,7 +58,7 @@
     { "path": "/internal/superadmin/mantenimiento", "schedule": "5 15 * * *" },
     { "path": "/internal/superadmin/alertas-cfo", "schedule": "15 15 * * *" },
     { "path": "/internal/restaurantes/promover-programados", "schedule": "*/5 * * * *" },
-    { "path": "/internal/restaurantes/softrestaurant-dispatch", "schedule": "*/5 * * * *" },
+    { "path": "/internal/restaurantes/whatsapp/turnos-huerfanos", "schedule": "*/5 * * * *" },
     { "path": "/internal/restaurantes/voz-huerfanas", "schedule": "*/30 * * * *" },
     { "path": "/internal/restaurantes/privacidad-retencion", "schedule": "30 8 * * *" },
     { "path": "/internal/plataforma/privacidad-retencion", "schedule": "50 8 * * *" },

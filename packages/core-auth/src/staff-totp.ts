@@ -1,4 +1,4 @@
-// Segundo factor del STAFF (login/step-up del contrato de licitaciones). Vive aparte de totp.ts
+// Segundo factor del STAFF (login/step-up). Vive aparte de totp.ts
 // (MFA del superadmin, #209): mismos parametros RFC 6238, pero verificacion/cifrado propios
 // (llave HKDF con otro `info`, sin AAD) porque los secretos ya cifrados no son intercambiables.
 // TOTP (RFC 6238, HMAC-SHA1, 6 digitos, paso de 30 s) + codigos de respaldo + cifrado

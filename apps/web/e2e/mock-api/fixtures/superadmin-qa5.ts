@@ -6,9 +6,10 @@
 // Datos sinteticos: las tres cuentas de superadmin.ts, correos @example.test (enmascarados donde la API real los enmascara), IP de
 // documentacion (RFC 5737) e identificadores de Stripe obviamente ficticios. Donde la API real no tendria fuente en este entorno (P&L,
 // credenciales de Meta, agente de la demo, minutos de voz, tipo de cambio) se responde la variante honesta que el cliente ya contempla.
-import { fallo } from "../respuestas.ts";
+import { PLANTILLAS_META, cuerpoCreacionMeta, vistaPrevia } from "../../../../api/src/mensajeria/plantillas-meta.ts";
+import { conStatus, fallo } from "../respuestas.ts";
 import { orgDe, propiedadDe } from "../personas.ts";
-import type { Ruta } from "../tipos.ts";
+import type { Peticion, Ruta } from "../tipos.ts";
 
 const DIA_MS = 24 * 60 * 60 * 1000;
 const ms = (iso: string): number => Date.parse(iso);
@@ -211,18 +212,21 @@ const INTEGRACIONES = [
 ];
 
 // ── Seguridad (GET /superadmin/mfa/estado y /superadmin/seguridad/bitacora) ────────────────────────────────────────────────────────────
+const ACTOR_SUPERADMIN = { nombre: "Persona de Plataforma", correo: "p***@example.test" };
 const EVENTOS_SEGURIDAD = [
-  { id: "seg-4", seq: 4, area: "mfa", evento: "mfa_verified", actorUserId: SUPERADMIN_ID, targetUserId: SUPERADMIN_ID, organizationId: null, ocurrioEnMs: ms("2026-09-30T15:58:00.000Z") },
-  { id: "seg-3", seq: 3, area: "mfa", evento: "mfa_failed", actorUserId: SUPERADMIN_ID, targetUserId: SUPERADMIN_ID, organizationId: null, ocurrioEnMs: ms("2026-09-30T15:57:00.000Z") },
-  { id: "seg-2", seq: 2, area: "mfa", evento: "mfa_activated", actorUserId: SUPERADMIN_ID, targetUserId: SUPERADMIN_ID, organizationId: null, ocurrioEnMs: ms("2026-03-01T16:02:00.000Z") },
-  { id: "seg-1", seq: 1, area: "mfa", evento: "mfa_enroll_started", actorUserId: SUPERADMIN_ID, targetUserId: SUPERADMIN_ID, organizationId: null, ocurrioEnMs: ms("2026-03-01T16:00:00.000Z") },
+  { id: "seg-4", seq: 4, area: "mfa", evento: "mfa_verified", actorUserId: SUPERADMIN_ID, actor: ACTOR_SUPERADMIN, targetUserId: SUPERADMIN_ID, organizationId: null, ocurrioEnMs: ms("2026-09-30T15:58:00.000Z") },
+  { id: "seg-3", seq: 3, area: "mfa", evento: "mfa_failed", actorUserId: SUPERADMIN_ID, actor: ACTOR_SUPERADMIN, targetUserId: SUPERADMIN_ID, organizationId: null, ocurrioEnMs: ms("2026-09-30T15:57:00.000Z") },
+  { id: "seg-2", seq: 2, area: "mfa", evento: "mfa_activated", actorUserId: SUPERADMIN_ID, actor: ACTOR_SUPERADMIN, targetUserId: SUPERADMIN_ID, organizationId: null, ocurrioEnMs: ms("2026-03-01T16:02:00.000Z") },
+  { id: "seg-1", seq: 1, area: "mfa", evento: "mfa_enroll_started", actorUserId: SUPERADMIN_ID, actor: ACTOR_SUPERADMIN, targetUserId: SUPERADMIN_ID, organizationId: null, ocurrioEnMs: ms("2026-03-01T16:00:00.000Z") },
 ];
 
 // ── Equipo de una organizacion (GET /superadmin/organizaciones/:id/invitaciones): correos ENMASCARADOS como la API real ─────────────────
+const propiedadesNuevas = (p: Peticion) => p.estado.obtener<{ id: string; nombre: string; estado: string }[]>(`superadmin.propiedades.${p.params["orgId"]}`, () => []);
+const segundosFactoresQuitados = (p: Peticion, param: string) => p.estado.obtener<string[]>(`superadmin.segundoFactorQuitado.${p.params[param]}`, () => []);
 function equipoDe(orgId: string) {
   const ahora = Date.now();
   if (orgId === ORG_FARO.id) {
-    const miembro = (rol: string, platformRole: string, propertyIds: string[] | null) => ({ userId: `restaurantes-${rol}`, correo: `${rol[0]}***@example.test`, rol, platformRole, propertyIds, altaEn: "2026-03-10T15:00:00.000Z" });
+    const miembro = (rol: string, platformRole: string, propertyIds: string[] | null) => ({ userId: `restaurantes-${rol}`, correo: `${rol[0]}***@example.test`, rol, platformRole, propertyIds, altaEn: "2026-03-10T15:00:00.000Z", segundoFactorActivo: rol === "admin", esSuperadmin: false });
     return {
       vertical: "restaurantes",
       miembros: [miembro("owner", "owner", null), miembro("admin", "admin", null), miembro("staff", "member", null), miembro("repartidor", "member", [PROP.id])],
@@ -428,7 +432,32 @@ export const rutasSuperadminQa5: readonly Ruta[] = [
     patron: "/superadmin/organizaciones/:orgId/invitaciones",
     manejador: (p) => {
       const equipo = equipoDe(String(p.params["orgId"]));
-      return equipo ? { disponible: true, mensaje: null, ...equipo } : fallo(404, "Organización no encontrada.");
+      const quitados = segundosFactoresQuitados(p, "orgId");
+      return equipo ? { disponible: true, mensaje: null, ...equipo, miembros: equipo.miembros.map((m) => (quitados.includes(m.userId) ? { ...m, segundoFactorActivo: false } : m)), sucursales: [...equipo.sucursales, ...propiedadesNuevas(p)] } : fallo(404, "Organización no encontrada.");
+    },
+  },
+  // Salida de emergencia del segundo factor (migracion 0117).
+  {
+    metodo: "POST",
+    patron: "/superadmin/organizaciones/:organizationId/miembros/:userId/quitar-segundo-factor",
+    manejador: (p) => {
+      const c = (p.cuerpo ?? {}) as { motivo?: string };
+      if ((c.motivo ?? "").trim().length < 20) return conStatus(400, { code: "validation_error", message: "motivo obligatorio (mínimo 20 caracteres)." });
+      segundosFactoresQuitados(p, "organizationId").push(String(p.params["userId"]));
+      return { ok: true, userId: p.params["userId"] };
+    },
+  },
+  // Alta asistida de sucursal (apps/api/src/routes/alta-sucursal.ts): nace inactiva.
+  {
+    metodo: "POST",
+    patron: "/superadmin/organizaciones/:organizationId/propiedades",
+    manejador: (p) => {
+      const c = (p.cuerpo ?? {}) as { nombre?: string; motivo?: string };
+      if ((c.motivo ?? "").trim().length < 20) return conStatus(400, { code: "validation_error", message: "motivo obligatorio (20 a 500 caracteres)." });
+      const nuevas = p.estado.obtener<{ id: string; nombre: string; estado: string }[]>(`superadmin.propiedades.${p.params["organizationId"]}`, () => []);
+      const id = `00000000-0000-4000-9000-${String(nuevas.length + 1).padStart(12, "0")}`;
+      nuevas.push({ id, nombre: String(c.nombre ?? "").trim(), estado: "inactive" });
+      return conStatus(201, { propertyId: id, slug: null, status: "inactive" });
     },
   },
   // Sin WHATSAPP_CREDENTIALS_KEY en este entorno (ver /superadmin/integraciones): aviso honesto y sin controles, igual que la API real.
@@ -436,6 +465,19 @@ export const rutasSuperadminQa5: readonly Ruta[] = [
     metodo: "GET",
     patron: "/superadmin/organizaciones/:orgId/whatsapp-meta",
     manejador: () => ({ disponible: false, motivo: "sin_llave", mensaje: "Las credenciales de Meta por organización no están activas en este despliegue: falta configurar WHATSAPP_CREDENTIALS_KEY en la API.", credenciales: [], numeros: [] }),
+  },
+  // Los textos son los del catalogo real; sin llave no hay estado en Meta (igual que la API).
+  {
+    metodo: "GET",
+    patron: "/superadmin/organizaciones/:orgId/whatsapp-meta/plantillas",
+    manejador: () => ({
+      estado: "sin_llave",
+      cuentas: [],
+      plantillas: PLANTILLAS_META.map((p) => ({
+        nombre: p.nombre, categoria: p.categoria, titulo: p.categoria === "AUTHENTICATION" ? "Código de acceso" : p.encabezado, cuando: p.cuando,
+        vistaPrevia: vistaPrevia(p), variables: p.variables, cuerpoMeta: cuerpoCreacionMeta(p), activaEnAtiende: false, enMeta: [],
+      })),
+    }),
   },
   { metodo: "GET", patron: "/superadmin/planes", manejador: () => ({ disponible: true, catalogo: CATALOGO_PLANES, planes: PLANES }) },
   { metodo: "GET", patron: "/superadmin/planes/asignaciones", manejador: () => ({ disponible: true, asignaciones: ASIGNACIONES }) },
@@ -498,6 +540,7 @@ export const rutasSuperadminQa5: readonly Ruta[] = [
     },
   },
   { metodo: "GET", patron: "/superadmin/salud/crons", manejador: () => ({ crons: cronsSalud(Date.now()) }) },
+  { metodo: "GET", patron: "/superadmin/salud/mensajes-muertos", manejador: () => ({ disponible: true, hayMas: false, mensajes: [] }) },
   { metodo: "GET", patron: "/superadmin/salud/colas", manejador: () => ({ colas: colasSalud(Date.now()) }) },
   {
     metodo: "GET",

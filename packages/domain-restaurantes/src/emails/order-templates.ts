@@ -11,7 +11,8 @@
 // Todo dato dinámico (nombre del cliente, dirección, nombre de producto) pasa
 // por escapeHtml antes de entrar al HTML — llega tal cual lo tecleó el cliente
 // en el panel web, nunca es un dato de confianza.
-import { escapeHtml, renderCorreo } from "./layout.ts";
+import { COLOR_ETIQUETA, componerCorreo, escapeHtml } from "./layout.ts";
+import type { CorreoListo } from "./layout.ts";
 
 export interface PedidoCorreoItem {
   readonly name: string;
@@ -32,47 +33,30 @@ export interface PedidoCorreo {
   readonly paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null;
 }
 
-export interface Correo {
-  readonly asunto: string;
-  readonly html: string;
-  readonly texto: string;
-}
+export type Correo = CorreoListo;
 
 function formatMxn(amount: number): string {
-  return `$${amount.toFixed(2)} MXN`;
-}
-
-function itemLineaTexto(item: PedidoCorreoItem): string {
-  return `${item.quantity}x ${item.name} (${formatMxn(item.price * item.quantity)})`;
+  return `${new Intl.NumberFormat("es-MX", { style: "currency", currency: "MXN" }).format(amount)} MXN`;
 }
 
 const PAYMENT_LABEL: Record<"efectivo" | "tarjeta" | "transferencia", string> = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia (por verificar)" };
 
 export function correoConfirmacionPedido(c: PedidoCorreo): Correo {
-  const nombre = escapeHtml(c.clienteNombre);
-  const itemsHtml = c.items.map((item) => `${escapeHtml(String(item.quantity))}&times; ${escapeHtml(item.name)} — ${escapeHtml(formatMxn(item.price * item.quantity))}`).join("<br>");
-  const branchSuffix = c.branch ? ` en <strong>${escapeHtml(c.branch)}</strong>` : "";
-
-  const filas = [{ etiqueta: "Total", valor: formatMxn(c.total) }];
-  if (c.customerAddress) filas.push({ etiqueta: "Entrega", valor: c.customerAddress });
+  const filas = c.items.map((item) => ({ etiqueta: `${item.quantity} × ${item.name}`, valor: formatMxn(item.price * item.quantity) }));
+  filas.push({ etiqueta: "Total", valor: formatMxn(c.total) });
+  if (c.customerAddress) filas.push({ etiqueta: "Entrega en", valor: c.customerAddress });
   if (c.paymentMethod) filas.push({ etiqueta: "Pago", valor: PAYMENT_LABEL[c.paymentMethod] });
 
-  const html = renderCorreo({
-    titulo: "Tu pedido quedó confirmado",
-    preheader: `Tu pedido${c.branch ? ` en ${c.branch}` : ""} (${formatMxn(c.total)}) fue recibido`,
-    etiqueta: { texto: "Pedido confirmado", color: "#1D4ED8" },
-    parrafosHtml: [`Hola ${nombre}, recibimos tu pedido${branchSuffix}. Aquí el detalle:`, itemsHtml],
-    tabla: { filas },
-    nota: "Si necesitas cambiar o cancelar tu pedido, contáctanos por el mismo medio por el que lo hiciste.",
-    piePorQueLlego: "Recibes este correo porque dejaste tu correo al hacer un pedido en atiende.",
+  return componerCorreo(`Pedido confirmado${c.branch ? ` · ${c.branch}` : ""} · ${formatMxn(c.total)}`, {
+    titulo: "Su pedido quedó confirmado",
+    preheader: `Recibimos su pedido${c.branch ? ` en ${c.branch}` : ""}. Total: ${formatMxn(c.total)}.`,
+    imagen: "pedido",
+    etiqueta: { texto: "Pedido confirmado", color: COLOR_ETIQUETA.azul },
+    parrafosHtml: [`Hola, ${escapeHtml(c.clienteNombre)}. Recibimos su pedido${c.branch ? ` en <strong>${escapeHtml(c.branch)}</strong>` : ""}.`],
+    tabla: { titulo: "Detalle del pedido", filas },
+    nota: "Para cambiarlo o cancelarlo, escriba por el mismo medio por el que lo pidió.",
+    piePorQueLlego: "Recibe este correo porque dejó su dirección al hacer un pedido.",
   });
-
-  const textoItems = c.items.map(itemLineaTexto).join("\n");
-  return {
-    asunto: `Pedido confirmado${c.branch ? ` · ${c.branch}` : ""} · ${formatMxn(c.total)}`,
-    html,
-    texto: `Hola ${c.clienteNombre}, recibimos tu pedido${c.branch ? ` en ${c.branch}` : ""}.\n${textoItems}\nTotal: ${formatMxn(c.total)}${c.customerAddress ? `\nEntrega: ${c.customerAddress}` : ""}`,
-  };
 }
 
 export interface RespaldoEstadoPedidoCorreo {
@@ -86,18 +70,15 @@ export interface RespaldoEstadoPedidoCorreo {
 /** Respaldo por correo de un aviso de estado de pedido cuyo WhatsApp Meta reporto como NO entregado (131047, 131026, ...). Mismo marco que la
  * confirmacion; el nombre del cliente pasa por escapeHtml como en `correoConfirmacionPedido`. */
 export function correoRespaldoEstadoPedido(c: RespaldoEstadoPedidoCorreo): Correo {
-  const html = renderCorreo({
-    titulo: "Novedad sobre tu pedido",
-    preheader: `${c.mensaje}`,
-    etiqueta: { texto: "Estado del pedido", color: "#1D4ED8" },
-    parrafosHtml: [`Hola ${escapeHtml(c.clienteNombre)}, ${escapeHtml(c.mensaje)}`],
-    tabla: { filas: [{ etiqueta: "Total", valor: formatMxn(c.total) }] },
-    nota: "Te escribimos por correo porque no pudimos entregarte este aviso por WhatsApp.",
-    piePorQueLlego: "Recibes este correo porque dejaste tu correo al hacer un pedido en atiende.",
+  const mensaje = c.mensaje.charAt(0).toUpperCase() + c.mensaje.slice(1);
+  return componerCorreo(`Novedad sobre su pedido${c.branch ? ` · ${c.branch}` : ""}`, {
+    titulo: "Novedad sobre su pedido",
+    preheader: mensaje,
+    imagen: "pedido",
+    etiqueta: { texto: "Estado del pedido", color: COLOR_ETIQUETA.azul },
+    parrafosHtml: [`Hola, ${escapeHtml(c.clienteNombre)}. ${escapeHtml(mensaje)}`],
+    tabla: { filas: [...(c.branch ? [{ etiqueta: "Sucursal", valor: c.branch }] : []), { etiqueta: "Total", valor: formatMxn(c.total) }] },
+    nota: "Le escribimos por correo porque este aviso no se pudo entregar por WhatsApp.",
+    piePorQueLlego: "Recibe este correo porque dejó su dirección al hacer un pedido.",
   });
-  return {
-    asunto: `Novedad sobre tu pedido${c.branch ? ` · ${c.branch}` : ""}`,
-    html,
-    texto: `Hola ${c.clienteNombre}, ${c.mensaje}\nTotal: ${formatMxn(c.total)}\nTe escribimos por correo porque no pudimos entregarte este aviso por WhatsApp.`,
-  };
 }

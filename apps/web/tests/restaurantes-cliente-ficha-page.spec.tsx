@@ -114,12 +114,12 @@ describe("ClienteFichaPage (restaurantes)", () => {
     fetchMock.mockImplementation(async (url: string) => (String(url).endsWith("/policy") ? json({ policy: { umbralNoRecogidos: 2, ventanaDias: 90 } }) : json({ ficha: FICHA })));
     montar(STAFF);
     await esperar();
-    expect(rendered!.container.textContent).not.toContain("Privacidad (ARCO)");
+    expect(rendered!.container.textContent).not.toContain("Privacidad del cliente");
     expect(boton("Guardar")).toBeUndefined();
     rendered!.unmount();
     montar(OWNER);
     await esperar();
-    expect(rendered!.container.textContent).toContain("Privacidad (ARCO)");
+    expect(rendered!.container.textContent).toContain("Privacidad del cliente");
     expect(boton("Guardar")).toBeTruthy();
   });
 
@@ -132,7 +132,7 @@ describe("ClienteFichaPage (restaurantes)", () => {
     montar(OWNER);
     await esperar();
     const t = rendered!.container.textContent ?? "";
-    expect(t).toContain("Ficha completa no disponible aún");
+    expect(t).toContain("La ficha completa aún no está disponible");
     expect(t).toContain("Calle 1 #2");
     expect(t).toContain("5× Tacos");
     expect(boton("Marcar como falso")).toBeUndefined();

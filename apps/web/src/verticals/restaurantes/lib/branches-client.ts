@@ -1,8 +1,6 @@
 // Lógica de datos de Sucursales (Fase 5) — ficha de administración sobre
-// apps/api/src/routes/verticals/restaurantes/admin-branches.ts. Deliberadamente sin
-// "crear sucursal" ni "activar/desactivar": ver comentario de cabecera de
-// admin-branches.ts (`core.property` es compartida por todas las verticales y hoy
-// solo `service_role` puede escribirla).
+// apps/api/src/routes/verticals/restaurantes/admin-branches.ts. El alta y
+// la activación viven en alta-sucursal-client.ts.
 import { fetchJson, sendJson } from "./admin-client.ts";
 
 export interface BranchDetail {

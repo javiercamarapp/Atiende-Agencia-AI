@@ -1,7 +1,7 @@
 # PL-11. Actualizaciones automaticas de dependencias (npm del monorepo + GitHub Actions).
 # Frugal a proposito: semanal, agrupado y con tope de PRs abiertos. Cada PR de Dependabot pasa por el mismo
-# CI del repo (typecheck, lint, tests, gate de Postgres, gitleaks); ninguno se fusiona solo. El despliegue a
-# Vercel sigue gobernado por la bandera [deploy] en el mensaje de commit, que estos PRs no llevan.
+# CI del repo (typecheck, lint, auditoria de dependencias, tests, gate de Postgres, gitleaks); ninguno se fusiona solo. OJO: fusionar cualquiera de estos
+# PRs a `main` despliega al instante a Produccion en Vercel (ver CLAUDE.md, «Dato duro»): agrupalos y fusionalos con el mismo cuidado que uno propio.
 version: 2
 updates:
   - package-ecosystem: "npm"

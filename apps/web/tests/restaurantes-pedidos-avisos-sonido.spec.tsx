@@ -2,6 +2,7 @@
 //
 // R-16 -- el sonido del sondeo de pedidos respeta la preferencia de Avisos de la persona: con el aviso de pedido nuevo (o su sonido)
 // apagado NO suena aunque la casilla local este marcada, y la casilla lo explica; sin respuesta de la base conserva el comportamiento de siempre.
+import { MemoryRouter } from "react-router-dom";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PedidosPage } from "../src/verticals/restaurantes/pages/Pedidos.tsx";
@@ -107,7 +108,7 @@ const casilla = () => document.body.querySelector<HTMLInputElement>("#sonido-ped
 async function llegaUnPedidoNuevo(avisos: unknown) {
   const estado = { pending: [pedido("a")] };
   stubFetch(estado, avisos);
-  rendered = renderComponent(<PedidosPage {...CTX} />);
+  rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
   await asentar();
   await avanzar(20_000); // linea base
   estado.pending = [pedido("b"), pedido("a")];
@@ -150,7 +151,7 @@ describe("sonido del sondeo de pedidos y Avisos", () => {
     const prefs = mias(true, true);
     const estado = { pending: [pedido("a")] };
     stubFetch(estado, prefs);
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await asentar();
     await abrirHerramientas();
     expect(casilla().disabled).toBe(false);

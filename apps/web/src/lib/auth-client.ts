@@ -6,6 +6,8 @@
 // (decisión ya tomada en el diseño Fase 1 §5: el Supabase de producción de
 // restaurantes ya fue borrado, no hay usuarios reales de ese flujo que preservar).
 
+import { lanzarSiPideSegundoFactor } from "./segundo-factor.ts";
+
 export interface OrganizationSummary {
   readonly id: string;
   readonly slug: string;
@@ -32,15 +34,8 @@ export interface LoginSession {
 
 export class LoginError extends Error {}
 
-/** Fase 14 — hallazgo de auditoría (severidad ALTA, "Invitaciones de staff sin
- * ninguna UI"): cliente real de `POST /auth/accept-invite` (ver
- * `apps/api/src/routes/auth.ts`) — mismo motivo que el resto de este archivo (login/
- * logout): aceptar una invitación es JWT propio genérico a las 6 verticales, no una
- * acción de negocio de restaurantes (aunque restaurantes sea, por ahora, la única
- * vertical que expone crear invitaciones — ver el comentario de cabecera de
- * `verticals/restaurantes/lib/admin-staff.ts`). Vive junto a `login` porque devuelve
- * exactamente la misma forma de sesión (`issueSession` del lado del servidor es
- * literalmente el mismo helper para login/refresh/accept-invite). */
+/** Entrada de `POST /auth/accept-invite` (ver `apps/api/src/routes/auth.ts`). Vive junto a `login` porque el servidor
+ * devuelve exactamente la misma forma de sesión. */
 export interface AcceptInviteInput {
   readonly token: string;
   readonly fullName: string;
@@ -66,6 +61,7 @@ export async function acceptInvite(fetchImpl: typeof fetch, apiBaseUrl: string, 
     body: JSON.stringify({ token: input.token.trim(), fullName: input.fullName.trim(), password: input.password }),
   });
 
+  await lanzarSiPideSegundoFactor(res);
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
     throw new LoginError(body?.message ?? "No se pudo aceptar la invitación. Verifica el token e intenta de nuevo.");
@@ -94,6 +90,7 @@ export async function login(fetchImpl: typeof fetch, apiBaseUrl: string, email: 
   });
 
   if (res.status === 401) throw new LoginError("Correo o contraseña incorrectos.");
+  await lanzarSiPideSegundoFactor(res);
   if (res.status === 403) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
     throw new LoginError(body?.message ?? "No puedes iniciar sesión todavía.");
@@ -103,16 +100,8 @@ export async function login(fetchImpl: typeof fetch, apiBaseUrl: string, email: 
   return (await res.json()) as LoginSession;
 }
 
-/** Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de
- * hoteles"): antes de esta pieza ningún vertical tenía forma de decirle al SERVIDOR
- * "esta sesión terminó" — `clearHotelesSession`/`clearSession` solo borraban
- * localStorage del navegador que hizo clic, sin invalidar nada del lado de
- * `apps/api` (ver POST /auth/logout, nuevo en esta misma pasada). Best-effort A
- * PROPÓSITO: si la red falla o la API no responde, el logout local (borrar
- * localStorage + volver a la pantalla de login) debe seguir funcionando igual — un
- * staff de recepción cerrando turno no puede quedarse atorado en el panel porque el
- * POST de logout no llegó. El caller (Login/Shell de cada vertical) SIEMPRE debe
- * llamar `clearSession`/`clearHotelesSession` después, pase lo que pase aquí. */
+/** Revoca el refresh token en el servidor. Best-effort a propósito: si la red falla, el logout local debe funcionar igual, así
+ * que quien llama SIEMPRE ejecuta `clearSession` después. */
 export async function logout(fetchImpl: typeof fetch, apiBaseUrl: string, refreshToken: string): Promise<void> {
   try {
     await fetchImpl(`${apiBaseUrl}/auth/logout`, {
@@ -126,41 +115,10 @@ export async function logout(fetchImpl: typeof fetch, apiBaseUrl: string, refres
   }
 }
 
-/** A dónde navegar tras un login exitoso — mismo criterio que hoteles (multi-org
- * pide elegir), generalizado: 0 organizaciones (staff invitado sin asignar todavía),
- * exactamente 1 (entra directo), o 2+ (selector, ver POST /auth/select-org).
- *
- * Hallazgo de auditoría (severidad ALTA, "el rol repartidor aterriza en un 403
- * tras login y no tiene forma de descubrir su panel"): con exactamente 1
- * organización, un repartidor entraba a `/restaurantes/:slug` (el Dashboard de
- * KPIs, protegido por MANAGER_ROLES) y recibía 403 sin ningún enlace a su panel
- * real en `/restaurantes/:slug/repartidor` (deliberadamente fuera del nav de
- * gestión, ver Repartidor.tsx). Se resuelve en el ÚNICO lugar que decide la
- * landing, sin tocar el nav ni el 403 real del servidor.
- *
- * Hallazgo de auditoría (rubro 11/UX, MEDIO, "login cross-vertical manda al slug
- * equivocado"): aunque esta función solo la llama `RestaurantesLoginPage`, el
- * endpoint `POST /auth/login` que consume es genérico a las 6 verticales (mismo
- * JWT, ver cabecera de este archivo) y devuelve TODAS las organizaciones del
- * usuario sin filtrar por vertical — nada impide que alguien cuya única
- * organización sea de otra vertical (p. ej. "hoteles") llegue a
- * `/restaurantes/login` y quede autenticado. El hardcode de `/restaurantes/`
- * de abajo lo mandaba entonces a `/restaurantes/<slug-de-un-hotel>`, un slug que
- * no existe como restaurante (RestaurantesShell no encuentra la organización).
- * Se corrige exactamente como ya lo hace `decideLandingPathForInvite`: usar el
- * `vertical` real de la organización, no asumir el de la página de login que se
- * usó para entrar. */
+/** A dónde navegar tras un login exitoso: 0 organizaciones (staff sin asignar), 1 (entra directo) o 2+ (selector). El
+ * repartidor va a su propio panel, porque el resumen de gestión le responde 403. */
 export function decideLandingPath(session: LoginSession): string {
-  // Hallazgo de auditoría (rubro 19, multi-organización, severidad MEDIA): el JWT es
-  // el mismo mecanismo para las 6 verticales (ver cabecera de este archivo) y
-  // `session.organizations` trae TODAS las membresías del staff, sin importar de qué
-  // vertical son. Esta función (y su equivalente por vertical: hoteles/citas/
-  // despachos/licitaciones/rentas) decidía 0/1/2+ sobre `session.organizations.length`
-  // sin filtrar por "restaurantes" primero -- un staff con 1 restaurante + 1 hotel
-  // entraba al selector genérico en vez de ir directo a su único restaurante, y (peor)
-  // uno con 1 sola membresía pero en OTRA vertical navegaba a
-  // `/restaurantes/<slug-de-otra-vertical>`. Se filtra por vertical ANTES de contar,
-  // igual que ya hace `shell/SeleccionarOrganizacion.tsx`.
+  // La sesión trae TODAS las membresías: se filtra por vertical ANTES de contar, igual que `shell/SeleccionarOrganizacion.tsx`.
   const deRestaurantes = session.organizations.filter((o) => o.vertical === "restaurantes");
   if (deRestaurantes.length === 0) return "/sin-organizacion";
   if (deRestaurantes.length === 1) {

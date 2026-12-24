@@ -128,6 +128,6 @@ describe("formularios desde datos", () => {
     expect(camposCambiados({ agentName: "A", escalationReasonsOff: ["x"] }, { agentName: "B", escalationReasonsOff: ["x"] })).toEqual(["Nombre del agente"]);
     expect(camposCambiados(null, { perfil: "taqueria_pm", agentName: null, escalationReasonsOff: [] })).toEqual(["Perfil"]);
     expect(camposCambiados({ a: 1 }, { a: 1 })).toEqual([]);
-    expect(camposCambiados({ largeOrderText: null, replyDebounceSeconds: null }, { largeOrderText: "más de $5,000", replyDebounceSeconds: 6 })).toEqual(["Umbral de pedido grande", "Espera de ráfagas (segundos)"]);
+    expect(camposCambiados({ largeOrderText: null, replyDebounceSeconds: null }, { largeOrderText: "más de $5,000", replyDebounceSeconds: 6 })).toEqual(["Desde cuándo un pedido es grande", "Espera antes de contestar (segundos)"]);
   });
 });

@@ -5,8 +5,10 @@
 //   POST   /superadmin/organizaciones/:organizationId/invitaciones                 -- invita (correo, rol de la vertical, sucursales opcionales).
 //   POST   /superadmin/organizaciones/:organizationId/invitaciones/:id/reenviar    -- token nuevo; el anterior deja de servir.
 //   DELETE /superadmin/organizaciones/:organizationId/invitaciones/:id             -- revoca una invitacion pendiente.
+//   POST   /superadmin/organizaciones/:organizationId/miembros/:userId/quitar-segundo-factor -- salida de emergencia (migracion 0117): perdio el
+//                                                                                     telefono y sus codigos. Nunca a uno mismo ni a otro superadmin.
 //
-// Las tres mutaciones exigen motivo (>= 20 caracteres) y estan en SENSITIVE_ROUTES (step-up MFA, superadmin-seguridad/step-up.ts). La
+// Las mutaciones exigen motivo (>= 20 caracteres) y estan en SENSITIVE_ROUTES (step-up MFA, superadmin-seguridad/step-up.ts). La
 // autorizacion real (superadmin de plataforma, auth.uid() = p_caller_id), la lista blanca de roles, las sucursales de la propia
 // organizacion, los conflictos y la bitacora viven en las funciones SQL de la migracion 0053; este archivo solo valida la forma del request,
 // arma el token y el correo y traduce los rechazos. NO crea usuarios ni contrasenas: la persona define la suya en POST /auth/accept-invite.
@@ -26,10 +28,12 @@ import { Hono } from "hono";
 import { ApiError, generateInviteToken } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { rateLimit } from "@atiende/core-ratelimit";
-import { EquipoInvitacionError, EquipoNoDisponibleError, emitirNotificacion, esRolInvitableEnAlgunaVertical } from "@atiende/db";
+import { EquipoInvitacionError, EquipoNoDisponibleError, QuitarSegundoFactorError, emitirNotificacion, esRolInvitableEnAlgunaVertical } from "@atiende/db";
 import type { InvitacionEquipo, OrgEquipoRepository } from "@atiende/db";
 import { correoInvitacionStaff, isRestaurantesRole } from "@atiende/domain-restaurantes";
 import { Errors } from "../errors.ts";
+import { avisarCambioDeCuenta } from "../correo-cuenta.ts";
+import { exigirStepUp } from "../superadmin-seguridad/step-up.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
 import type { AppDeps } from "../deps.ts";
@@ -260,6 +264,35 @@ export function superadminOrganizacionesEquipoRoutes(deps: AppDeps): Hono<CoreAu
     }
     logEvent(c, "info", "superadmin_equipo_invitacion_revocada", { actorUserId: callerId, organizationId, inviteId });
     return c.json({ ok: true, id: inviteId });
+  });
+
+  app.post("/superadmin/organizaciones/:organizationId/miembros/:userId/quitar-segundo-factor", async (c) => {
+    const organizationId = organizacionDe(c);
+    const userId = c.req.param("userId");
+    if (!UUID_RE.test(userId)) throw Errors.notFound("Persona no encontrada.");
+    const callerId = c.get("userId");
+    // Siempre con verificacion reciente: quien no tiene su propio factor activo no puede quitarselo a nadie (las demas rutas sensibles lo dejan pasar).
+    await exigirStepUp(deps, c, { obligatorio: true });
+    await limitar(c, callerId, "orgs-equipo-segundo-factor");
+    const repo = deps.orgEquipoRepo;
+    if (!repo) throw Errors.serviceUnavailable(NO_DISPONIBLE);
+    const motivo = motivoDe(await readJsonCapped<MotivoBody>(c.req.raw, 2 * 1024));
+    try {
+      await deps.engine.withAppSession({ userId: callerId }, (db) => repo(db).quitarSegundoFactor(callerId, organizationId, userId, motivo));
+    } catch (err) {
+      if (err instanceof EquipoNoDisponibleError) throw Errors.serviceUnavailable("Quitar la verificación en dos pasos todavía no está disponible en este despliegue (falta aplicar la migración 0117).");
+      if (err instanceof QuitarSegundoFactorError) {
+        const mensaje = `${err.message.charAt(0).toUpperCase()}${err.message.slice(1)}.`;
+        if (err.codigo === "forbidden") throw Errors.forbidden(mensaje);
+        if (err.codigo === "validation") throw Errors.validation(mensaje);
+        if (err.codigo === "not_found") throw Errors.notFound(mensaje);
+        throw Errors.conflict(mensaje);
+      }
+      throw err;
+    }
+    logEvent(c, "info", "superadmin_equipo_segundo_factor_quitado", { actorUserId: callerId, organizationId, targetUserId: userId });
+    await avisarCambioDeCuenta(deps, c, { cambio: "dos_pasos_desactivada", userId, porOtro: true });
+    return c.json({ ok: true, userId });
   });
 
   return app;

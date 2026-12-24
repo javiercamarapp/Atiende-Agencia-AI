@@ -127,21 +127,21 @@ describe("GET /superadmin/facturacion/organizaciones", () => {
     expect(org.mrrMxn).toBe(5 * SEAT_RESTAURANTES.precioPorSeatMxn);
   });
 
-  it("una organización histórica de vertical retirada (sin precio per-seat conocido) nunca calcula MRR ni seatsFacturablesSegunReal inventados -- reconciliación cae a comparar directo contra el staff real", async () => {
+  it("una organización de un giro sin precio configurado (sin precio per-seat conocido) nunca calcula MRR ni seatsFacturablesSegunReal inventados -- reconciliación cae a comparar directo contra el staff real", async () => {
     const base = await buildTestDeps();
     const coreRepo = base.deps.coreRepo as InMemoryCoreRepository;
     const { token } = await makeSuperadmin(base);
 
     const organizationId = randomUUID();
-    coreRepo.addOrganization({ id: organizationId, slug: "rentas-sin-precio", name: "Rentas Sin Precio", vertical: "rentas", status: "active", createdAt: new Date().toISOString() });
+    coreRepo.addOrganization({ id: organizationId, slug: "sin-precio", name: "Sin Precio", vertical: "otro_giro", status: "active", createdAt: new Date().toISOString() });
     const userId = randomUUID();
-    coreRepo.addStaff({ id: userId, email: "staff-rentas@example.com", passwordHash: null, fullName: "Staff Rentas", createdVia: "seed", emailVerifiedAt: null });
+    coreRepo.addStaff({ id: userId, email: "staff-sin-precio@example.com", passwordHash: null, fullName: "Staff Sin Precio", createdVia: "seed", emailVerifiedAt: null });
     coreRepo.addMembership({ userId, organizationId, platformRole: "member", verticalRole: "staff", propertyIds: null });
     await coreRepo.upsertOrganizationBilling({
       organizationId,
-      stripeCustomerId: "cus_rentas",
-      stripeSubscriptionId: "sub_rentas",
-      priceId: "price_rentas",
+      stripeCustomerId: "cus_sin_precio",
+      stripeSubscriptionId: "sub_sin_precio",
+      priceId: "price_sin_precio",
       seats: 5,
       status: "activa",
       currentPeriodEnd: null,
@@ -239,8 +239,8 @@ describe("GET /superadmin/facturacion/resumen", () => {
     const { token } = await makeSuperadmin(base);
 
     const organizationId = randomUUID();
-    coreRepo.addOrganization({ id: organizationId, slug: "licitaciones-resumen", name: "Licitaciones Resumen", vertical: "licitaciones", status: "active", createdAt: new Date().toISOString() });
-    await coreRepo.upsertOrganizationBilling({ organizationId, stripeCustomerId: "cus_lic", stripeSubscriptionId: "sub_lic", priceId: "price_lic", seats: 3, status: "activa", currentPeriodEnd: null });
+    coreRepo.addOrganization({ id: organizationId, slug: "sin-precio-resumen", name: "Sin Precio Resumen", vertical: "otro_giro", status: "active", createdAt: new Date().toISOString() });
+    await coreRepo.upsertOrganizationBilling({ organizationId, stripeCustomerId: "cus_resumen", stripeSubscriptionId: "sub_resumen", priceId: "price_resumen", seats: 3, status: "activa", currentPeriodEnd: null });
 
     const app = buildApp(base.deps);
     const res = await app.request("/superadmin/facturacion/resumen", { headers: { authorization: `Bearer ${token}` } });

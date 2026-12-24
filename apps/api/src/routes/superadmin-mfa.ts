@@ -26,7 +26,8 @@ import {
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { SuperadminSeguridadError } from "@atiende/db";
-import type { MfaRepository, SecurityEventRow } from "@atiende/db";
+import type { MfaRepository, PersonaPlataforma, SecurityEventRow } from "@atiende/db";
+import { avisarCambioDeCuenta } from "../correo-cuenta.ts";
 import { Errors } from "../errors.ts";
 import { requestActor } from "../http-security.ts";
 import type { AppDeps } from "../deps.ts";
@@ -50,8 +51,9 @@ export function traducirErrorSeguridad(err: unknown): never {
   throw err;
 }
 
-function serializeEvent(e: SecurityEventRow) {
-  return { id: e.id, seq: e.seq, area: e.area, evento: e.event, actorUserId: e.actorUserId, targetUserId: e.targetUserId, organizationId: e.organizationId, detalle: e.detail, ocurrioEnMs: e.occurredAtMs };
+function serializeEvent(e: SecurityEventRow, personas: ReadonlyMap<string, PersonaPlataforma>) {
+  const actor = e.actorUserId ? personas.get(e.actorUserId) : undefined;
+  return { id: e.id, seq: e.seq, area: e.area, evento: e.event, actorUserId: e.actorUserId, actor: actor ? { nombre: actor.nombre, correo: actor.correoEnmascarado } : null, targetUserId: e.targetUserId, organizationId: e.organizationId, detalle: e.detail, ocurrioEnMs: e.occurredAtMs };
 }
 
 interface VerificarBody {
@@ -138,6 +140,7 @@ export function superadminMfaRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     if (result === "replay") throw new ApiError(401, "mfa_codigo_reusado", "Ese código ya se usó. Espera el siguiente código de tu autenticador.");
     if (result !== "ok" && result !== "activated") throw new ApiError(401, "mfa_codigo_invalido", "Código incorrecto.");
 
+    if (result === "activated") await avisarCambioDeCuenta(deps, c, { cambio: "dos_pasos_activada", userId: callerId, consola: true });
     const bearer = c.req.header("authorization")?.slice("Bearer ".length).trim() ?? "";
     const stepUpToken = await signStepUpToken(callerId, bearer, deps.env.jwtSecret, STEPUP_TTL_SECONDS);
     return c.json({ activado: result === "activated", stepUpToken, expiraEnSegundos: STEPUP_TTL_SECONDS });
@@ -158,6 +161,7 @@ export function superadminMfaRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     } catch (err) {
       traducirErrorSeguridad(err);
     }
+    await avisarCambioDeCuenta(deps, c, { cambio: "dos_pasos_desactivada", userId: usuarioId, porOtro: true, consola: true });
     return c.json({ ok: true });
   });
 
@@ -171,8 +175,12 @@ export function superadminMfaRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const limitRaw = c.req.query("limit");
     const limit = limitRaw === undefined ? 100 : Number(limitRaw);
     if (!Number.isInteger(limit) || limit < 1 || limit > 500) throw Errors.validation("limit debe ser un entero entre 1 y 500.");
-    const { availability, events } = await comoCaller(callerId, (repo) => repo.listEvents(callerId, area, limit));
-    return c.json({ disponible: availability === "available", eventos: events.map(serializeEvent) });
+    const { availability, events, personas } = await comoCaller(callerId, async (repo) => {
+      const r = await repo.listEvents(callerId, area, limit);
+      return { ...r, personas: await repo.nombresPersonas(callerId, r.events.flatMap((e) => (e.actorUserId ? [e.actorUserId] : []))) };
+    });
+    const porId = new Map(personas.map((p) => [p.userId, p] as const));
+    return c.json({ disponible: availability === "available", eventos: events.map((e) => serializeEvent(e, porId)) });
   });
 
   return app;

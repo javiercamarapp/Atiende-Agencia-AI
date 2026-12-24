@@ -1,18 +1,13 @@
-// Pagina de notificaciones de las 7 consolas (6 verticales + superadmin), identica a la de Likida
-// (`dashboard/notificaciones/lista.tsx` + `admin/notificaciones/lista.tsx`): la barra superior del shell
-// lleva el icono + nombre de la pagina (`useTituloBarra`), el cuerpo es un renglon de texto de apoyo con
-// «Marcar todas», una tarjeta `p-4` por aviso (badge de severidad, texto, «Resolver» a la pantalla donde se
-// resuelve y «Marcar leído») y los estados vacio/cargando/error de verdad. Lo leido se OCULTA de la lista por
-// omision y se cuenta abajo (como el «N avisos descartados» de Likida); «Todas» lo muestra atenuado.
-//
-// A diferencia de Likida (leidas en localStorage porque sus alertas son un calculo en vivo), aqui cada aviso
-// es una fila real de `core.notification` y leerlo es estado por usuario en el servidor
-// (`core.notification_read`): sobrevive a otro navegador/dispositivo y no apaga el aviso de otro usuario.
+// Pagina de notificaciones compartida por restaurantes y superadmin: vista (sin leer / todas), categoria y «Marcar todas» en una fila, y una
+// lista con un renglon por aviso (titulo, severidad, texto, «Resolver» a la pantalla donde se resuelve y «Marcar leído»). Lo leido se OCULTA
+// de la lista por omision; «Todas» lo muestra atenuado. Cada aviso es una fila real de `core.notification` y leerlo es estado por usuario
+// en el servidor (`core.notification_read`): sobrevive a otro navegador y no apaga el aviso de otro usuario.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, Bell, CheckCheck, CircleAlert, Info, TriangleAlert } from "lucide-react";
-import { Button, Card, EstadoCargando, EstadoError, StatusBadge, cn, useTituloBarra } from "@atiende/ui";
+import { Button, Card, EstadoCargando, EstadoError, EstadoVacio, NativeSelect, StatusBadge, cn, useT, useTituloBarra } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
+import { notif } from "@atiende/ui/i18n/notif";
 import { NOTIFICACIONES_CAMBIO_EVENTO, anunciarCambioNotificaciones } from "../lib/useNotifications.ts";
 import type { CambioNotificaciones } from "../lib/useNotifications.ts";
 import { CATEGORIAS_ROTULO, SEVERIDAD_ROTULO, formatoRelativo, rotuloCategoria } from "../lib/notificaciones-presentacion.ts";
@@ -34,6 +29,7 @@ export interface NotificacionesPaginaProps {
 }
 
 export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPaginaProps) {
+  const t = useT(notif);
   useTituloBarra("Notificaciones", Bell);
   const [vista, setVista] = useState<Vista>("sin-leer");
   const [categoria, setCategoria] = useState<string | null>(null);
@@ -152,34 +148,30 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
 
   return (
     <div className="space-y-2.5">
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-xs text-faint">
-          Lo que hoy necesita a una persona. Cada renglón lleva a la pantalla donde se resuelve; todos salen de un evento real de tu operación, ninguno de un contador de adorno.
-        </p>
+      <div className="flex min-h-8 items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground">{t("notif.pagina.descripcion")}</p>
         {unreadCount > 0 && (
-          <Button type="button" variant="outline" size="xs" className="shrink-0" onClick={() => void leerTodas()} disabled={ocupado}>
+          <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => void leerTodas()} disabled={ocupado}>
             <CheckCheck className="size-[13px]" strokeWidth={1.75} />
-            Marcar todas
+            {t("notif.marcarTodas")}
           </Button>
         )}
       </div>
-
-      <div role="group" aria-label="Filtros de notificaciones" className="flex flex-wrap items-center gap-1.5">
+      <div role="group" aria-label={t("notif.pagina.filtros")} className="flex flex-wrap items-center gap-2">
         <FiltroPildora activo={vista === "sin-leer"} onClick={() => setVista("sin-leer")}>
-          Sin leer
+          {t("notif.sinLeer")}
         </FiltroPildora>
         <FiltroPildora activo={vista === "todas"} onClick={() => setVista("todas")}>
-          Todas
+          {t("notif.pagina.todas")}
         </FiltroPildora>
-        <span aria-hidden="true" className="mx-1 h-4 w-px bg-border" />
-        <FiltroPildora activo={categoria === null} onClick={() => setCategoria(null)}>
-          Todas las categorías
-        </FiltroPildora>
-        {Object.entries(CATEGORIAS_ROTULO).map(([clave, rotulo]) => (
-          <FiltroPildora key={clave} activo={categoria === clave} onClick={() => setCategoria(clave)}>
-            {rotulo}
-          </FiltroPildora>
-        ))}
+        <NativeSelect size="sm" wrapperClassName="w-auto" aria-label={t("notif.pagina.categoria")} value={categoria ?? ""} onChange={(e) => setCategoria(e.target.value === "" ? null : e.target.value)}>
+          <option value="">{t("notif.pagina.todasCategorias")}</option>
+          {Object.entries(CATEGORIAS_ROTULO).map(([clave, rotulo]) => (
+            <option key={clave} value={clave}>
+              {rotulo}
+            </option>
+          ))}
+        </NativeSelect>
       </div>
 
       {errorAccion && (
@@ -192,18 +184,22 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
       {fase === "error" && <EstadoError titulo="No se pudieron cargar las notificaciones" mensaje={errorCarga ?? undefined} onReintentar={() => void cargar(false)} compacto />}
 
       {fase === "listo" && filas.length === 0 && (
-        <Card className="p-8 text-center">
-          <p className="text-ui font-medium">{vista === "sin-leer" && categoria === null ? "Sin novedades." : "Sin resultados."}</p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {vista === "sin-leer" && categoria === null
-              ? "Nada de tu operación pide a una persona en este momento."
-              : "No hay notificaciones con este filtro. Cambia a «Todas» para ver también las ya leídas."}
-          </p>
-        </Card>
+        <EstadoVacio
+          icon={Bell}
+          titulo={t(vista === "sin-leer" && categoria === null ? "notif.pagina.vacioTitulo" : "notif.pagina.sinResultadosTitulo")}
+          mensaje={t(vista === "sin-leer" && categoria === null ? "notif.pagina.vacio" : "notif.pagina.sinResultados")}
+        />
       )}
 
-      {fase === "listo" &&
-        filas.map((n) => <TarjetaNotificacion key={n.id} fila={n} onLeer={() => void leer(n.id)} />)}
+      {fase === "listo" && filas.length > 0 && (
+        <Card>
+          <ul className="filas">
+            {filas.map((n) => (
+              <FilaNotificacion key={n.id} fila={n} onLeer={() => void leer(n.id)} />
+            ))}
+          </ul>
+        </Card>
+      )}
 
       {fase === "listo" && hayMas && (
         <div className="flex justify-center pt-1">
@@ -213,9 +209,6 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
         </div>
       )}
 
-      {fase === "listo" && vista === "sin-leer" && filas.length > 0 && (
-        <p className="pt-1 text-xs text-faint">Lo leído se oculta de esta lista; «Todas» lo muestra.</p>
-      )}
       {fase === "listo" && leidasOcultas > 0 && (
         <p className="pt-1 text-xs text-faint">
           {leidasOcultas} {leidasOcultas === 1 ? "aviso ya leído" : "avisos ya leídos"} en esta lista.
@@ -227,56 +220,49 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
 
 function FiltroPildora({ activo, onClick, children }: { activo: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-pressed={activo}
-      onClick={onClick}
-      className={cn(
-        "inline-flex h-7 items-center rounded-lg border px-2.5 text-xs font-medium transition-colors",
-        activo ? "border-primary bg-primary text-primary-foreground" : "border-border bg-card text-foreground hover:bg-canvas",
-      )}
-    >
+    <Button type="button" size="sm" variant={activo ? "default" : "ghost"} aria-pressed={activo} onClick={onClick}>
       {children}
-    </button>
+    </Button>
   );
 }
 
-function TarjetaNotificacion({ fila, onLeer }: { fila: NotificacionFila; onLeer: () => void }) {
+function FilaNotificacion({ fila, onLeer }: { fila: NotificacionFila; onLeer: () => void }) {
   const Icono = ICONO[fila.severidad];
   const sinLeer = fila.readAt === null;
   const categoria = rotuloCategoria(fila.categoria);
   return (
-    <Card className="p-4" data-testid="notificacion" data-sin-leer={sinLeer ? "true" : "false"} data-severidad={fila.severidad}>
-      <div className="flex items-start gap-3">
+    <li className="fila" data-testid="notificacion" data-sin-leer={sinLeer ? "true" : "false"} data-severidad={fila.severidad}>
+      <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
         <Icono aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", COLOR_ICONO[fila.severidad])} strokeWidth={1.75} />
         <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <StatusBadge tone={TONO[fila.severidad]} dot={false} className="text-xs">
-              {SEVERIDAD_ROTULO[fila.severidad]}
-            </StatusBadge>
-            {categoria && <span className="text-xs text-faint">{categoria}</span>}
-            <span className="text-xs text-faint">· {formatoRelativo(fila.createdAt)}</span>
-          </div>
-          <p className={cn("mt-1.5 text-ui", sinLeer ? "font-medium text-foreground" : "text-muted-foreground")}>{fila.titulo}</p>
-          {fila.cuerpo && <p className="mt-1 text-xs text-muted-foreground">{fila.cuerpo}</p>}
-          <div className="mt-2.5 flex flex-wrap items-center gap-3">
-            {fila.enlace && (
-              <Button asChild variant="outline" size="xs">
-                {/* Ir a donde se resuelve cuenta como atenderlo: la marca de leida viaja con el clic. */}
-                <Link to={fila.enlace} onClick={onLeer}>
-                  Resolver
-                  <ArrowRight className="size-[13px]" strokeWidth={1.75} />
-                </Link>
-              </Button>
-            )}
-            {sinLeer && (
-              <button type="button" onClick={onLeer} className="text-xs text-muted-foreground transition-colors hover:underline">
-                Marcar leído
-              </button>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <p className={cn("text-ui", sinLeer ? "font-medium text-foreground" : "text-muted-foreground")}>{fila.titulo}</p>
+            {fila.severidad !== "info" && (
+              <StatusBadge tone={TONO[fila.severidad]} dot={false}>
+                {SEVERIDAD_ROTULO[fila.severidad]}
+              </StatusBadge>
             )}
           </div>
+          {fila.cuerpo && <p className="mt-0.5 text-xs text-muted-foreground">{fila.cuerpo}</p>}
+          <p className="mt-0.5 text-xs text-faint">{[categoria, formatoRelativo(fila.createdAt)].filter(Boolean).join(" · ")}</p>
         </div>
       </div>
-    </Card>
+      <div className="flex shrink-0 items-center gap-2">
+        {sinLeer && (
+          <Button type="button" variant="ghost" size="sm" onClick={onLeer}>
+            Marcar leído
+          </Button>
+        )}
+        {fila.enlace && (
+          <Button asChild variant="outline" size="sm">
+            {/* Ir a donde se resuelve cuenta como atenderlo: la marca de leida viaja con el clic. */}
+            <Link to={fila.enlace} onClick={onLeer}>
+              Resolver
+              <ArrowRight className="size-[13px]" strokeWidth={1.75} />
+            </Link>
+          </Button>
+        )}
+      </div>
+    </li>
   );
 }

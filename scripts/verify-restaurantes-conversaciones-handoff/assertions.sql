@@ -15,6 +15,7 @@
 --      SAVEPOINT/ROLLBACK TO SAVEPOINT recupera la transaccion.
 --   K. Ventana de 24 h de la respuesta humana (migracion 045): dentro, fuera, ancla del agente, el staff no la reabre, autorizacion intacta.
 --   L. Acuse al cliente de una toma pendiente (045): temporizado, una vez por intervalo, solo-sistema, cross-tenant, anon, sin DML directo.
+--   N. BAJA (201): la respuesta humana y el regreso al agente salen; la campana se suprime. Lectura de «retomar» por sucursal.
 --
 -- Los rechazos se afirman con un bloque DO que exige el SQLSTATE EXACTO (un error por otra causa
 -- hace fallar el escenario: no hay "falsos verdes" por un fallo distinto al esperado).
@@ -1605,6 +1606,107 @@ select restaurantes.handoff_tomar('00000000-0000-0000-0000-0000000e0001', '00000
 select (restaurantes.handoff_responder_whatsapp('00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000e00a1', (select id from restaurantes.conversation_handoff where conversation_id = '00000000-0000-0000-0000-0000000e00c1' and estado = 'tomada'), 'Hola desde el panel') is not null)::int as encolada_deberia_ser_1;
 reset role;
 select count(*)::int as mensaje_humano_con_at_y_staff_deberia_ser_1 from restaurantes.whatsapp_conversations c, jsonb_array_elements(c.messages) m where c.id = '00000000-0000-0000-0000-0000000e00c1' and m ->> 'autor' = 'humano' and m ->> 'at' is not null and m ->> 'staff_id' = '00000000-0000-0000-0000-0000000e0013';
+rollback;
+
+-- N. BAJA y respuestas dentro de la conversacion (migracion 201), y lectura para «retomar» pasadas 24 h (conversaciones/postgres-repository.ts, contextoRetomar).
+-- `t_despachador_suprime` es la regla del despachador (packages/whatsapp-gateway/src/dispatcher.ts): la baja solo frena lo que NO es transaccional. El hash es el de
+-- apps/api/src/supresion/normalizar.ts.
+create or replace function public.t_hash_tel(p text) returns text language sql immutable as $$
+  select encode(sha256(convert_to('atiende:supresion:v1:telefono:+52' || right(regexp_replace(p, '\D', '', 'g'), 10), 'UTF8')), 'hex')
+$$;
+create or replace function public.t_despachador_suprime(p jsonb) returns boolean language sql stable as $$
+  select (p -> 'transaccional') is distinct from 'true'::jsonb and core.esta_suprimido('telefono', public.t_hash_tel(p ->> 'to'))
+$$;
+
+\echo '=== N1. Cliente con BAJA que escribe: la respuesta de la persona se envia ==='
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '', true);
+select core.registrar_supresion('telefono', public.t_hash_tel('5551000001'), 'baja', 'verify', '00000000-0000-0000-0000-0000000e0001');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0013', true);
+select restaurantes.handoff_tomar('00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000e00a1', 'whatsapp', '00000000-0000-0000-0000-0000000e00c1');
+select restaurantes.handoff_responder_whatsapp('00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000e00a1', (select id from restaurantes.conversation_handoff where conversation_id = '00000000-0000-0000-0000-0000000e00c1' and estado = 'tomada'), 'Con gusto le ayudo');
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+select core.esta_suprimido('telefono', public.t_hash_tel('5551000001'))::int as cliente_en_baja_deberia_ser_1;
+select count(*)::int as respuesta_encolada_deberia_ser_1 from restaurantes.messaging_outbox where event_type = 'whatsapp.handoff_reply' and payload ->> 'to' = '5551000001' and payload ->> 'body' = 'Con gusto le ayudo' and payload -> 'transaccional' = 'true'::jsonb;
+select count(*)::int as respuesta_suprimida_deberia_ser_0 from restaurantes.messaging_outbox where event_type = 'whatsapp.handoff_reply' and public.t_despachador_suprime(payload);
+rollback;
+
+\echo '=== N2. Cliente con BAJA: la frase con que el agente retoma la conversacion tambien se envia ==='
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '', true);
+select core.registrar_supresion('telefono', public.t_hash_tel('5551000001'), 'baja', 'verify', '00000000-0000-0000-0000-0000000e0001');
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0013', true);
+select restaurantes.handoff_tomar('00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000e00a1', 'whatsapp', '00000000-0000-0000-0000-0000000e00c1');
+reset role;
+update restaurantes.conversation_handoff set tomada_at = now() - interval '2 hours', ultimo_cliente_at = now() - interval '2 hours' where conversation_id = '00000000-0000-0000-0000-0000000e00c1' and estado = 'tomada';
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '', true);
+select count(*)::int as devuelta_y_avisada_deberia_ser_1 from restaurantes.handoffs_devolver_vencidos(now(), 50) where conversation_id = '00000000-0000-0000-0000-0000000e00c1' and avisado;
+reset role;
+select count(*)::int as frase_encolada_deberia_ser_1 from restaurantes.messaging_outbox where dedupe_key like 'handoff-regreso:%' and payload -> 'transaccional' = 'true'::jsonb;
+select count(*)::int as frase_suprimida_deberia_ser_0 from restaurantes.messaging_outbox where dedupe_key like 'handoff-regreso:%' and public.t_despachador_suprime(payload);
+rollback;
+
+\echo '=== N3. Campana a ese mismo cliente con BAJA: se encola como no transaccional y el despachador la suprime ==='
+begin;
+insert into restaurantes.whatsapp_channel_config (organization_id, phone_number_id) values ('00000000-0000-0000-0000-0000000e0001', 'pnid-org-a') on conflict do nothing;
+insert into core.whatsapp_plantilla (organization_id, vertical, evento, nombre, estado) values ('00000000-0000-0000-0000-0000000e0001', 'restaurantes', 'marketing.reactivacion', 'reactivacion_promo', 'aprobada');
+insert into restaurantes.promotions (organization_id, code, name, type, value) values ('00000000-0000-0000-0000-0000000e0001', 'VUELVE10', 'Vuelve con 10 por ciento', 'percentage', 10);
+insert into restaurantes.customers (id, organization_id, phone, name, order_count, last_order_at) values ('00000000-0000-0000-0000-0000000e0a01', '00000000-0000-0000-0000-0000000e0001', '+525551000001', 'Cliente con baja', 2, now() - interval '45 days');
+-- La baja llega DESPUES del consentimiento y sin revocarlo: se prueba la segunda barrera (la lista de bajas) y no solo el segmento.
+insert into restaurantes.marketing_consentimiento (organization_id, customer_id, canal, estado, fuente, version_aviso, otorgado_at) values ('00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000e0a01', 'whatsapp', 'otorgado', 'checkout_web', 'v2', now());
+insert into restaurantes.marketing_config (organization_id, activo, tarifa_centavos, tope_mensual_centavos, minimo_segmento, plantilla_nombre) values ('00000000-0000-0000-0000-0000000e0001', true, 80, null, 1, 'reactivacion_promo');
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '', true);
+select core.registrar_supresion('telefono', public.t_hash_tel('5551000001'), 'baja', 'verify', '00000000-0000-0000-0000-0000000e0001');
+select count(*) from restaurantes.marketing_generar_borradores(now());
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0011', true);
+select encolados as encolados_deberia_ser_1 from restaurantes.marketing_decidir_campana((select id from restaurantes.marketing_campana where organization_id = '00000000-0000-0000-0000-0000000e0001' and segmento = 'inactivo_30'), true);
+reset role;
+select set_config('request.jwt.claim.sub', '', true);
+select count(*)::int as campana_suprimida_deberia_ser_1 from restaurantes.messaging_outbox where event_type = 'marketing_reactivacion' and payload -> 'transaccional' = 'false'::jsonb and public.t_despachador_suprime(payload);
+rollback;
+
+\echo '=== N4. Retomar: quien tiene la sucursal lee la toma y el ancla de 24 h; otra sucursal, otra organizacion y anon no ==='
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0013', true);
+select restaurantes.handoff_tomar('00000000-0000-0000-0000-0000000e0001', '00000000-0000-0000-0000-0000000e00a1', 'whatsapp', '00000000-0000-0000-0000-0000000e00c1');
+reset role;
+update restaurantes.conversation_handoff set ultimo_cliente_at = now() - interval '30 hours' where conversation_id = '00000000-0000-0000-0000-0000000e00c1' and estado = 'tomada';
+set local role authenticated;
+select count(*)::int as visible_deberia_ser_1 from (
+  select h.estado, h.tomada_por, c.phone,
+                coalesce(greatest(h.ultimo_cliente_at, case when h.solicitado_por = 'agente' then h.solicitada_at end), c.updated_at) as ultimo_cliente
+           from restaurantes.conversation_handoff h
+           join restaurantes.whatsapp_conversations c on c.id = h.conversation_id and c.organization_id = h.organization_id
+          where h.organization_id = '00000000-0000-0000-0000-0000000e0001'::uuid and h.property_id = '00000000-0000-0000-0000-0000000e00a1'::uuid and h.canal = 'whatsapp'
+) x where x.estado = 'tomada' and x.tomada_por = '00000000-0000-0000-0000-0000000e0013' and x.phone = '5551000001' and x.ultimo_cliente = now() - interval '30 hours';
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0014', true);
+select count(*)::int as otra_sucursal_deberia_ser_0 from restaurantes.conversation_handoff h
+           join restaurantes.whatsapp_conversations c on c.id = h.conversation_id and c.organization_id = h.organization_id
+          where h.organization_id = '00000000-0000-0000-0000-0000000e0001'::uuid and h.property_id = '00000000-0000-0000-0000-0000000e00a1'::uuid and h.canal = 'whatsapp';
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0017', true);
+select count(*)::int as otra_organizacion_deberia_ser_0 from restaurantes.conversation_handoff h
+           join restaurantes.whatsapp_conversations c on c.id = h.conversation_id and c.organization_id = h.organization_id
+          where h.organization_id = '00000000-0000-0000-0000-0000000e0001'::uuid and h.property_id = '00000000-0000-0000-0000-0000000e00a1'::uuid and h.canal = 'whatsapp';
+set local role anon;
+do $$ begin
+  perform 1 from restaurantes.conversation_handoff h
+           join restaurantes.whatsapp_conversations c on c.id = h.conversation_id and c.organization_id = h.organization_id
+          where h.organization_id = '00000000-0000-0000-0000-0000000e0001'::uuid and h.property_id = '00000000-0000-0000-0000-0000000e00a1'::uuid and h.canal = 'whatsapp';
+  raise exception 'DEBIO FALLAR con 42501';
+exception when sqlstate '42501' then null; end $$;
+rollback;
+
+\echo '=== N5. La 201 no cambio seguridad: definer, search_path fijo, anon sin EXECUTE y mismos GRANT ==='
+begin;
+select count(*)::int as definer_con_search_path_deberia_ser_2 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'restaurantes' and p.proname in ('handoff_responder_whatsapp', 'handoffs_devolver_vencidos') and p.prosecdef and p.proconfig = array['search_path=restaurantes, core, pg_temp'];
+select count(*)::int as anon_con_execute_deberia_ser_0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'restaurantes' and p.proname in ('handoff_responder_whatsapp', 'handoffs_devolver_vencidos') and has_function_privilege('anon', p.oid, 'execute');
+select count(*)::int as authenticated_con_execute_deberia_ser_2 from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'restaurantes' and p.proname in ('handoff_responder_whatsapp', 'handoffs_devolver_vencidos') and has_function_privilege('authenticated', p.oid, 'execute');
 rollback;
 
 \echo 'Fin: cada escenario con "deberia_ser_N" debe devolver N; los que usan bloque DO afirman el SQLSTATE exacto (si el escenario falla, el gate lo marca).'

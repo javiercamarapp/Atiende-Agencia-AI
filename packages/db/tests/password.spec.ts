@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { hashPassword, verifyPassword } from "../src/password.ts";
 
-describe("password (scrypt, ported de hoteles/packages/db/src/password.ts)", () => {
+describe("password (scrypt)", () => {
   it("verifyPassword acepta la contraseña correcta contra su propio hash", async () => {
     const stored = await hashPassword("correcto-caballo-batería-grapa");
     expect(await verifyPassword("correcto-caballo-batería-grapa", stored)).toBe(true);

@@ -45,8 +45,7 @@ import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { assertAdminGeneral, resolveEffectivePropertyIds } from "./admin-scope.ts";
 
-// 7 días — misma vigencia que el portal de propietario de rentas
-// (`rentasOwnerPortalInviteRoutes::INVITE_TTL_MS`), razonable para que quien invita
+// 7 días: razonable para que quien invita
 // comparta el link sin presión y sin dejarlo abierto indefinidamente.
 const STAFF_INVITE_TTL_MS = 1000 * 60 * 60 * 24 * 7;
 
@@ -254,8 +253,7 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     });
 
     // Hallazgo de auditoría cerrado en esta misma pasada: hasta ahora el envío por
-    // correo real quedaba fuera de fase (mismo criterio "honesto" que
-    // `rentasOwnerPortalInviteRoutes`, que TODAVÍA no lo cierra) — quien invita
+    // correo real quedaba fuera de fase: quien invita
     // tenía que copiar/pegar este token a mano. Ahora se encola además el correo
     // real vía `restaurantes.messaging_outbox` (channel='email',
     // @atiende/domain-restaurantes::email-dispatch.ts drena el envío real, ver
@@ -368,7 +366,13 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     assertVerticalRole(c, STAFF_INVITE_ROLES);
     const organizationId = c.get("organizationId");
     const members = await deps.coreStaffRepo(c.get("db")).listOrgMembers(organizationId);
-    return c.json({ miembros: members.map(serializeMemberWithRole) });
+    // Perfil de cada `staff` (Encargado por omision, o Cajero). Sin lectura posible (base sin migrar, administrador de una sola sucursal): el panel lo oculta.
+    const repo = deps.restaurantesRepo(c.get("db"));
+    const perfiles = repo.leerPerfilesOperativos ? await repo.leerPerfilesOperativos(organizationId, members.filter((m) => m.verticalRole === "staff").map((m) => m.userId)) : null;
+    return c.json({
+      perfilesDisponibles: perfiles !== null,
+      miembros: members.map((m) => ({ ...serializeMemberWithRole(m), ...(perfiles !== null && m.verticalRole === "staff" ? { perfilOperativo: perfiles.get(m.userId) ?? "encargado" } : {}) })),
+    });
   });
 
   // Cambia el `verticalRole` (y su `platformRole` mapeado) de un staff YA ACEPTADO.

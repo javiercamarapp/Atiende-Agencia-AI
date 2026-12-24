@@ -24,10 +24,10 @@ describe("totalizarEntregas (puro)", () => {
         { total: 50, paymentMethod: "tarjeta" },
         { total: 30, paymentMethod: null },
       ]),
-    ).toEqual({ pedidos: 4, totalCentavos: 38030, efectivoCentavos: 30030, efectivoPedidos: 2, tarjetaCentavos: 5000, sinMetodoPedidos: 1 });
+    ).toEqual({ pedidos: 4, totalCentavos: 38030, efectivoCentavos: 30030, efectivoPedidos: 2, tarjetaCentavos: 5000, transferenciaCentavos: 0, transferenciaPedidos: 0, sinMetodoPedidos: 1 });
   });
   it("vacio => ceros", () => {
-    expect(totalizarEntregas([])).toEqual({ pedidos: 0, totalCentavos: 0, efectivoCentavos: 0, efectivoPedidos: 0, tarjetaCentavos: 0, sinMetodoPedidos: 0 });
+    expect(totalizarEntregas([])).toEqual({ pedidos: 0, totalCentavos: 0, efectivoCentavos: 0, efectivoPedidos: 0, tarjetaCentavos: 0, transferenciaCentavos: 0, transferenciaPedidos: 0, sinMetodoPedidos: 0 });
   });
 });
 
@@ -49,7 +49,7 @@ describe("GET .../repartidor/historial-dia", () => {
     expect(res.status).toBe(200);
     const r: Json = await res.json();
     expect(r).toMatchObject({ fecha: "2026-10-03", zonaHoraria: "America/Mexico_City" });
-    expect(r.totales).toEqual({ pedidos: 3, totalCentavos: 28050, efectivoCentavos: 15000, efectivoPedidos: 1, tarjetaCentavos: 9050, sinMetodoPedidos: 1 });
+    expect(r.totales).toEqual({ pedidos: 3, totalCentavos: 28050, efectivoCentavos: 15000, efectivoPedidos: 1, tarjetaCentavos: 9050, transferenciaCentavos: 0, transferenciaPedidos: 0, sinMetodoPedidos: 1 });
     expect(r.entregas.map((e: { total: number }) => e.total)).toEqual([90.5, 40, 150]);
     expect(JSON.stringify(r)).not.toMatch(/phone|telefono|address|direccion/i);
   });

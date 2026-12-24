@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 # Verificación manual, opt-in, contra un Postgres LOCAL real — cierra el hueco de
-# test real de la migración 012 (packages/domain-despachos/migrations/
-# 012_property_config_zona_horaria.sql) y la migración 022
+# test real de la migración 022
 # (packages/domain-restaurantes/migrations/022_zona_horaria_branch_detail.sql):
 # ningún test en memoria aplica RLS/GRANT real, así que ninguno puede demostrar que
 # la autorización de "quién puede editar la zona horaria de un negocio" realmente
@@ -50,7 +49,7 @@ PSQL_DB=(psql -h "$WORKDIR" -p "$PGPORT" -U postgres -d atiende_verify)
 echo "==> aplicando el mock mínimo de plataforma (auth.uid()/roles/schema usage)"
 "${PSQL_DB[@]}" -v ON_ERROR_STOP=1 -f "$HERE/bootstrap.sql" >/dev/null
 
-echo "==> aplicando TODAS las migraciones reales de supabase/migrations/ en orden (incluye 012/022, esquema completo -- no 'a medio migrar': eso ya lo cubren los tests con AbortAwareFakeSession, ver packages/domain-despachos/tests/postgres-repository-property-config-savepoint.spec.ts y packages/domain-restaurantes/tests/zona-horaria-branch-savepoint.spec.ts)"
+echo "==> aplicando TODAS las migraciones reales de supabase/migrations/ en orden (incluye la 022, esquema completo -- no 'a medio migrar': eso ya lo cubren los tests con AbortAwareFakeSession, ver packages/domain-restaurantes/tests/zona-horaria-branch-savepoint.spec.ts)"
 for f in "$REPO_ROOT"/supabase/migrations/*.sql; do
   "${PSQL_DB[@]}" -v ON_ERROR_STOP=1 -f "$f" >/dev/null
 done

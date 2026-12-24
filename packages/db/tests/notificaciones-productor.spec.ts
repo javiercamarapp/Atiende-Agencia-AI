@@ -31,8 +31,8 @@ describe("emitirNotificacion", () => {
     expect(params[2]).toBe("restaurantes.whatsapp.entregas_fallidas_varias");
     expect(params[4]).toBe("critica");
     expect(params[5]).toBe("Varios WhatsApp al cliente no se entregaron en la última hora");
-    expect(params[6]).toBe("Van 6 entregas fallidas en la última hora. Revise el indicador de entrega en Agente de WhatsApp.");
-    expect(params[7]).toBe("/restaurantes/{orgSlug}/agente-whatsapp");
+    expect(params[6]).toBe("Van 6 entregas fallidas en la última hora. Busca a esos clientes en Conversaciones y avísales por teléfono si esperan un pedido.");
+    expect(params[7]).toBe("/restaurantes/{orgSlug}/conversaciones");
     expect(params[10]).toBe("restaurantes.whatsapp.entregas_fallidas_varias:org-1:2026-10-01T10");
     expect(params[11]).toEqual(["staff"]);
     expect(session.calls.some((c) => c.startsWith("savepoint sp_fallback_"))).toBe(true);

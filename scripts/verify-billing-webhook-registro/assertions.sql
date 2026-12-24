@@ -30,7 +30,7 @@ insert into core.platform_superadmin (staff_user_id) values
 on conflict do nothing;
 
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-0000000000b9', 'hoteles', 'Org Bitacora', 'org-bitacora')
+  ('00000000-0000-0000-0000-0000000000b9', 'restaurantes', 'Org Bitacora', 'org-bitacora')
 on conflict do nothing;
 
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values

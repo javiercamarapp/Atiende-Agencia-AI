@@ -74,27 +74,27 @@ describe("CampanasPage (restaurantes)", () => {
     expect(rendered.container.textContent).toContain("Cargando campañas");
     await esperar();
     const texto = rendered.container.textContent ?? "";
-    expect(texto).toContain("Con consentimiento");
+    expect(texto).toContain("Clientes con permiso");
     expect(texto).toContain("30 a 59 días sin pedir");
     expect(texto).toContain("Vuelve con 10 por ciento (VUELVE10)");
     expect(texto).toContain("$18.40 MXN"); // costo estimado visible ANTES de aprobar
     expect(texto).toContain("Por aprobar");
     // 4 de 21 recompraron con mensaje, 0 de 2 sin mensaje: +19 puntos incrementales (4/21 - 0/2).
-    expect(q('[data-testid="resultado-camp-2"]').textContent).toContain("Incremental: +19 puntos");
+    expect(q('[data-testid="resultado-camp-2"]').textContent).toContain("Efecto: +19 puntos");
     expect(rendered.container.querySelectorAll('[data-requisito="ok"]')).toHaveLength(5);
     expect(texto).not.toMatch(/\+52|@/);
   });
 
-  it("requisitos faltantes se dicen como 'requiere X' (nunca se finge que funciona)", async () => {
+  it("requisitos faltantes se dicen como 'falta X' (nunca se finge que funciona)", async () => {
     stubFetch({ panel: () => respuesta({ disponible: true, config: { ...CONFIG, tarifaCentavos: null, plantillaAprobada: false, whatsappConectado: false, hayPromocionVigente: false, activo: false }, campanas: [] }) });
     rendered = renderComponent(<CampanasPage {...CTX} />);
     await esperar();
     const texto = rendered.container.textContent ?? "";
     expect(rendered.container.querySelectorAll('[data-requisito="falta"]')).toHaveLength(5);
-    expect(texto).toContain("Requiere una promoción vigente");
-    expect(texto).toContain("Requiere la tarifa por mensaje");
-    expect(texto).toContain("Requiere una plantilla de marketing aprobada por Meta");
-    expect(texto).toContain("Requiere WhatsApp conectado");
+    expect(texto).toContain("Falta una promoción vigente");
+    expect(texto).toContain("Falta el costo por mensaje");
+    expect(texto).toContain("Falta un mensaje aprobado por Meta");
+    expect(texto).toContain("Falta conectar WhatsApp");
     expect(texto).toContain("Sin campañas");
   });
 
@@ -157,7 +157,7 @@ describe("CampanasPage (restaurantes)", () => {
   });
 
   it("si el servidor responde 'requiere X' (409) la campana sigue por aprobar y la pagina no se rompe", async () => {
-    stubFetch({ decidir: () => respuesta({ code: "conflict", message: "Requiere una plantilla de marketing aprobada por Meta antes de enviar." }, 409) });
+    stubFetch({ decidir: () => respuesta({ code: "conflict", message: "Falta un mensaje aprobado por Meta antes de enviar." }, 409) });
     rendered = renderComponent(<CampanasPage {...CTX} />);
     await esperar();
     click(q('button[aria-label="Aprobar la campaña de 30 a 59 días sin pedir"]'));
@@ -173,16 +173,16 @@ describe("CampanasPage (restaurantes)", () => {
     await esperar();
     const form = q<HTMLFormElement>('[data-testid="campanas-config"]');
     const campo = (label: string) => form.querySelector<HTMLInputElement>(`#${(Array.from(form.querySelectorAll("label")).find((l) => l.textContent?.startsWith(label)) as HTMLLabelElement).htmlFor}`)!;
-    act(() => changeValue(campo("Tarifa por mensaje"), "abc"));
+    act(() => changeValue(campo("Costo por mensaje"), "abc"));
     await act(async () => {
       form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       await flushMicrotasks();
     });
     expect(llamadas("PUT")).toHaveLength(0);
-    expect(form.textContent).toContain("La tarifa por mensaje debe ser un monto en pesos");
+    expect(form.textContent).toContain("El costo por mensaje debe estar entre");
 
-    act(() => changeValue(campo("Tarifa por mensaje"), "0.95"));
-    act(() => changeValue(campo("Tope mensual"), "1,500"));
+    act(() => changeValue(campo("Costo por mensaje"), "0.95"));
+    act(() => changeValue(campo("Tope de gasto"), "1,500"));
     await act(async () => {
       form.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
       for (let i = 0; i < 8; i++) await flushMicrotasks();

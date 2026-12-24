@@ -1,5 +1,5 @@
 // Color de la vertical en index.css (--vertical-restaurantes), leido tal cual (no una tabla copiada a mano). Atiende solo opera
-// restaurantes (21-dic-2026): los tokens de las verticales retiradas ya no existen. Afirma (1) que existe en claro y en oscuro y
+// restaurantes. Afirma (1) que existe en claro y en oscuro y
 // (2) contraste no textual >= 3:1 (WCAG 1.4.11) contra --card y --canvas en los dos temas.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -40,6 +40,6 @@ describe("paleta por vertical (Cerebro)", () => {
   }
 });
 
-it("las verticales retiradas ya no tienen token", () => {
-  for (const v of ["hoteles", "rentas", "licitaciones", "despachos", "citas"]) expect(css).not.toContain(`--vertical-${v}:`);
+it("restaurantes es la unica vertical con token de color", () => {
+  expect([...new Set([...css.matchAll(/--vertical-([a-z_]+)\s*:/g)].map((m) => m[1]))]).toEqual([...VERTICALES]);
 });

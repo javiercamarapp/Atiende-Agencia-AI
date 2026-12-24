@@ -170,7 +170,7 @@ describe("Productos (restaurantes) — altas con FormDialog", () => {
     await esperar();
     const etiquetas = [...dialogo()!.querySelectorAll("label")].map((l) => l.textContent?.replace(/\s+/g, " ").trim() ?? "");
     expect(etiquetas.some((t) => t.startsWith("Nombre"))).toBe(true);
-    expect(etiquetas.some((t) => t.startsWith("Precio base"))).toBe(true);
+    expect(etiquetas.some((t) => t.startsWith("Precio"))).toBe(true);
     expect(etiquetas).toContain("Categoría");
   });
 
@@ -212,7 +212,7 @@ describe("Productos (restaurantes) — altas con FormDialog", () => {
       await flushMicrotasks();
     });
     await enviar(dialogo()!.querySelector("form")!);
-    expect(dialogo()!.textContent).toContain("Escribe el slug de la categoría.");
+    expect(dialogo()!.textContent).toContain("Escribe la clave de la categoría.");
     expect(escrituras()).toHaveLength(0);
     await act(async () => {
       changeValue(slug!, "postres");

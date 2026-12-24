@@ -1,6 +1,5 @@
 // Helper compartido de fechas de "solo día" (`apps/web/src/lib/formato-fecha.ts`)
-// -- REQ: cerrar de raíz el bug real confirmado por un revisor en
-// despachos/pages/Cobranza.tsx (~365): `formatDate(cuenta.fechaVencimiento)`
+// -- REQ: cerrar de raíz el bug de `formatDate(fecha)`, que
 // pasa una cadena "YYYY-MM-DD" (columna `date`) por `new Date(cadena)`
 // (medianoche UTC) y la formatea con la zona LOCAL del navegador -- en
 // America/Mexico_City (UTC-6) eso corre la fecha un día atrás.
@@ -8,7 +7,7 @@
 // Estas pruebas fijan `process.env.TZ = "America/Mexico_City"` (mismo truco
 // verificado a mano: `TZ=America/Mexico_City node -e "console.log(new
 // Date('2026-08-15').toLocaleDateString('es-MX'))"` imprime "14/8/2026", NO
-// "15/8/2026") para reproducir exactamente el entorno del despacho afectado,
+// "15/8/2026") para reproducir exactamente el entorno del negocio afectado,
 // y restauran el TZ original en `afterAll` -- este archivo comparte worker
 // con otras suites (`vitest.config.ts` no aísla `process.env` por archivo).
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -86,16 +85,14 @@ describe("formatFechaSolo -- reproduce el bug real (REQ-r5, Cobranza.tsx) y lo c
   });
 
   // REQ (revisión de PR #164, bloqueante): la premisa "la API manda 'YYYY-MM-DD'" es
-  // falsa contra Postgres real para despachos -- `managed-postgres-engine.ts` usa `pg`
+  // falsa contra Postgres real -- `managed-postgres-engine.ts` usa `pg`
   // sin `setTypeParser` (verificado: 0 resultados en todo el repo), así que una columna
   // `date` sin castear a `::text` llega aquí como el ISO completo que produce
   // `Date.prototype.toJSON()`/`c.json()` al serializar ("2026-08-15T00:00:00.000Z" con
   // TZ=UTC, que es Vercel), no como "2026-08-15". El arreglo de fondo es castear
-  // `fecha_limite`/`fecha_presentacion`/`fecha_vencimiento` en
-  // `domain-despachos/postgres-repository.ts` (`FISCAL_DEADLINE_COLUMNS`/
-  // `RECEIVABLE_COLUMNS`) -- esto prueba, además, la red de seguridad de la UI: ANTES de
+  // la columna en el repositorio -- esto prueba, además, la red de seguridad de la UI: ANTES de
   // este fix, `formatFechaSolo("2026-08-15T00:00:00.000Z")` daba "—" (regresión visible:
-  // TODAS las filas de Vencimientos sin fecha), no "un día antes".
+  // TODAS las filas sin fecha), no "un día antes".
   it("tolera el formato real del cable de una columna `date` sin castear (ISO anclado a medianoche UTC)", () => {
     expect(formatFechaSolo("2026-08-15T00:00:00.000Z")).toBe("15 ago 2026");
     expect(formatFechaSolo("2026-08-15T00:00:00Z")).toBe("15 ago 2026");
@@ -131,8 +128,7 @@ describe("hoyFechaSolo -- 'hoy' en el día de calendario del negocio, no en UTC"
   // fija el reloj del sistema con `vi.setSystemTime` y llama a la función real.
   it("a las 23:30 hora de CDMX, 'hoy' YA es el día siguiente en UTC -- hoyFechaSolo() debe seguir dando el día LOCAL", () => {
     // 2026-01-01T23:30:00-06:00 == 2026-01-02T05:30:00Z: el patrón viejo
-    // (`new Date().toISOString().slice(0, 10)`, sin fijar zona -- ver
-    // despachos/pages/Bookkeeping.tsx antes del fix) daría "2026-01-02" un día
+    // (`new Date().toISOString().slice(0, 10)`, sin fijar zona) daría "2026-01-02" un día
     // ADELANTE del día real en CDMX.
     vi.useFakeTimers();
     vi.setSystemTime(new Date("2026-01-02T05:30:00.000Z"));

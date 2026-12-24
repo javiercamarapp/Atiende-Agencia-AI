@@ -11,7 +11,7 @@ const usable = (s: AbortAwareFakeSession) => expect(s.query("select 1 as siguien
 const resumen = {
   organizationId: "00000000-0000-0000-0000-0000000000a1",
   userId: "00000000-0000-0000-0000-0000000000b1",
-  vertical: "hoteles",
+  vertical: "restaurantes",
   tool: null,
   params: {},
   outcome: "ok" as const,
@@ -20,7 +20,7 @@ const resumen = {
   route: "escalado" as const,
   costMicroUsd: 579.4,
   model: "deepseek/deepseek-v4.1-flash",
-  role: "hoteles:data_chat",
+  role: "restaurantes:data_chat",
 };
 
 describe("bitacora con costo, modelo y rol (0047)", () => {
@@ -31,7 +31,7 @@ describe("bitacora con costo, modelo y rol (0047)", () => {
     const llamadas = spy.mock.calls.filter(([sql]) => String(sql).includes("record_data_chat_query"));
     expect(llamadas).toHaveLength(1);
     expect(String(llamadas[0]![0])).toContain("$11::text");
-    expect(llamadas[0]![1]).toEqual([resumen.organizationId, null, "{}", "ok", 0, 7, null, "escalado", 579, "deepseek/deepseek-v4.1-flash", "hoteles:data_chat"]);
+    expect(llamadas[0]![1]).toEqual([resumen.organizationId, null, "{}", "ok", 0, 7, null, "escalado", 579, "deepseek/deepseek-v4.1-flash", "restaurantes:data_chat"]);
   });
 
   it("sin 0047 pero con 0045: cae a la de 8 argumentos (solo ruta) y la sesion sigue utilizable", async () => {

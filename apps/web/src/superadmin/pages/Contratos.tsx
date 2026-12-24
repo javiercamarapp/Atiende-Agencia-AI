@@ -10,8 +10,12 @@
 // Presentacion (DS v2): PageContainer/PageHeader, Card por bloque, StatCard, StatusBadge, Callout y
 // FormDialog/FormField para el formulario.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { PhoneCall, Receipt, Wallet } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormField, FormDialog, Input, NativeSelect, PageContainer, PageHeader, StatCard, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, FormField, FormDialog, Input, NativeSelect, PageContainer, StatusBadge, Textarea, useT } from "@atiende/ui";
+import type { DataTableColumna } from "@atiende/ui";
+import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { ComoSeCalcula } from "../components/ComoSeCalcula.tsx";
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
+import { idCorto, mesLegible, paginacionSi } from "../lib/nombres-plataforma.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 import { bpAEditable, bpATexto, centavosAEditable, centavosAPesos, fechaIsoATexto, mesActual, pesosACentavos, porcentajeABp } from "../lib/contratos.ts";
 
@@ -102,7 +106,18 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
 const fechaHora = (ms: number) => new Date(ms).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
 const MESES_VALIDOS = /^\d{4}-(0[1-9]|1[0-2])$/u;
 
+function Dato({ etiqueta, valor, nota }: { readonly etiqueta: string; readonly valor: string; readonly nota?: string }) {
+  return (
+    <div className="dato">
+      <span>{etiqueta}</span>
+      <b>{valor}</b>
+      {nota && <span>{nota}</span>}
+    </div>
+  );
+}
+
 export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de Costos y facturación: sin h1 propio (el titulo lo pone la pagina contenedora). */ readonly incrustada?: boolean }) {
+  const t = useT(superadminCostos);
   const [orgs, setOrgs] = useState<readonly Organizacion[] | null>(null);
   const [orgId, setOrgId] = useState("");
   const [mes, setMes] = useState(mesActual());
@@ -204,10 +219,10 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
     const bols = entero(bolsa);
     if (!/^\d{4}-\d{2}-\d{2}$/u.test(desde)) return setFormError("Indica desde cuándo rige (fecha completa).");
     if (hasta !== "" && hasta < desde) return setFormError("El fin de la vigencia no puede ser anterior al inicio.");
-    if (baseC === undefined || porSucC === undefined || excC === undefined) return setFormError("Base, tarifa por sucursal y excedente por minuto son montos en MXN (hasta 2 decimales).");
+    if (baseC === undefined || porSucC === undefined || excC === undefined) return setFormError("Mensualidad, sucursal adicional y minuto extra son montos en MXN (hasta 2 decimales).");
     if (instC === undefined || descFijoC === undefined) return setFormError("Instalación y descuento fijo son montos en MXN (hasta 2 decimales).");
     if (bp === undefined) return setFormError("El descuento porcentual va de 0 a 100 (hasta 2 decimales).");
-    if (incl === undefined || bols === undefined) return setFormError("Sucursales incluidas y minutos de la bolsa son enteros mayores o iguales a 0.");
+    if (incl === undefined || bols === undefined) return setFormError("Sucursales y minutos incluidos son enteros mayores o iguales a 0.");
     if (motivo.trim().length < 20) return setFormError("El motivo debe tener al menos 20 caracteres.");
     setGuardando(true);
     setFormError(null);
@@ -227,10 +242,10 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
     try {
       if (form.modo === "alta") {
         await fetchJson(apiBaseUrl, token, "/superadmin/contratos", { method: "POST", body: JSON.stringify({ organizationId: orgId, ...cuerpo }) });
-        setAviso("Contrato registrado (versión 1).");
+        setAviso("Contrato registrado.");
       } else {
         await fetchJson(apiBaseUrl, token, `/superadmin/contratos/${form.contractId}/enmiendas`, { method: "POST", body: JSON.stringify(cuerpo) });
-        setAviso("Condiciones cambiadas: se creó una versión nueva y la anterior quedó intacta.");
+        setAviso("Cambio guardado como versión nueva.");
       }
       setForm(null);
       await cargarContrato();
@@ -246,30 +261,94 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
 
   const est = estimacion?.estimacion ?? null;
 
+  const colsVersiones: readonly DataTableColumna<Version>[] = [
+    {
+      id: "version",
+      encabezado: "Versión",
+      principal: true,
+      celda: (v) => (
+        <span className="inline-flex flex-wrap items-center gap-1.5">
+          <span className="font-medium text-foreground">v{v.version}</span>
+          {ultimas.get(v.contractId)?.id === v.id && <StatusBadge tone="success">Vigente</StatusBadge>}
+        </span>
+      ),
+    },
+    { id: "vigencia", encabezado: "Vigencia", celda: (v) => `${fechaIsoATexto(v.vigenteDesde)} → ${fechaIsoATexto(v.vigenteHasta)}` },
+    { id: "base", encabezado: t("superadmin.costos.contrato.fijo"), alinear: "right", celda: (v) => centavosAPesos(v.baseCentavos) },
+    {
+      id: "sucursal",
+      encabezado: "Por sucursal extra",
+      alinear: "right",
+      celda: (v) => (
+        <>
+          {centavosAPesos(v.porSucursalCentavos)}
+          <span className="block text-xs text-muted-foreground">{v.sucursalesIncluidas} {v.sucursalesIncluidas === 1 ? "incluida" : "incluidas"}</span>
+        </>
+      ),
+    },
+    {
+      id: "voz",
+      encabezado: "Minutos de voz",
+      alinear: "right",
+      celda: (v) => (
+        <>
+          {v.bolsaMinutos} min
+          <span className="block text-xs text-muted-foreground">extra {centavosAPesos(v.excedenteCentavosMinuto)}/min</span>
+        </>
+      ),
+    },
+    {
+      id: "descuentos",
+      encabezado: "Descuentos",
+      alinear: "right",
+      celda: (v) => (
+        <>
+          {v.descuentoBp === 0 && v.descuentoFijoCentavos > 0 ? null : bpATexto(v.descuentoBp)}
+          {v.descuentoFijoCentavos > 0 && <span className="block">− {centavosAPesos(v.descuentoFijoCentavos)} fijo</span>}
+        </>
+      ),
+    },
+    { id: "instalacion", encabezado: "Instalación", alinear: "right", celda: (v) => centavosAPesos(v.instalacionCentavos) },
+    {
+      id: "quien",
+      encabezado: "Quién y por qué",
+      celda: (v) => (
+        <span className="block md:max-w-[260px]">
+          <span className="block break-words" title={v.creadoPor}>{v.creadoPorCorreo ?? idCorto(v.creadoPor)}</span>
+          <span className="block text-xs text-muted-foreground">{fechaHora(v.creadoEnMs)}</span>
+          <span className="line-clamp-2 text-xs text-muted-foreground" title={v.motivo}>{v.motivo}</span>
+        </span>
+      ),
+    },
+    {
+      id: "acciones",
+      encabezado: "",
+      etiqueta: "",
+      alinear: "right",
+      celda: (v) =>
+        ultimas.get(v.contractId)?.id === v.id ? (
+          <Button variant="outline" size="sm" onClick={() => abrir("enmienda", v.contractId)}>
+            Cambiar
+          </Button>
+        ) : null,
+    },
+  ];
+  const colsSegmentos: readonly DataTableColumna<Segmento>[] = [
+    { id: "version", encabezado: "Versión", principal: true, celda: (s) => `v${s.version}` },
+    { id: "del", encabezado: "Del", celda: (s) => fechaIsoATexto(s.desde) },
+    { id: "al", encabezado: "Al", celda: (s) => fechaIsoATexto(s.hasta) },
+    { id: "dias", encabezado: "Días", alinear: "right", celda: (s) => `${s.dias} de ${est?.diasDelMes ?? "—"}` },
+    { id: "mensual", encabezado: "Mes completo", alinear: "right", celda: (s) => centavosAPesos(s.mensualCentavos) },
+    { id: "proporcional", encabezado: "Le toca", alinear: "right", celda: (s) => centavosAPesos(s.proporcionalCentavos) },
+  ];
+
   return (
-    <PageContainer>
-      {(() => {
-        const descripcion = "Lo que se pactó con cada cliente: base mensual, tarifa por sucursal, bolsa de minutos de voz, excedente, descuentos y vigencia. Cada cambio crea una versión nueva e inmutable con quién la hizo.";
-        const acciones =
-          disponible && org ? (
-            <Button className="rounded-full" onClick={() => abrir("alta", null)}>
-              Nuevo contrato
-            </Button>
-          ) : undefined;
-        // Embebida en Costos y facturación: sin h1 propio (lo pone la pagina contenedora), pero conserva descripcion y CTA.
-        return incrustada ? (
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <p className="text-sm text-muted-foreground">{descripcion}</p>
-            {acciones}
-          </div>
-        ) : (
-          <PageHeader titulo="Contratos por cliente" descripcion={descripcion} acciones={acciones} />
-        );
-      })()}
+    <PageContainer padding="none" className="[&>*]:min-w-0">
+      <EncabezadoPagina incrustada={incrustada} titulo="Contratos por cuenta" descripcion={t("superadmin.costos.contrato.descripcion")} />
 
       {versiones && !versiones.disponible && (
-        <Callout tone="warning" titulo="Todavía no disponible en esta base">
-          {versiones.mensaje ?? "Falta aplicar la migración 0037_superadmin_contrato_cliente."}
+        <Callout tone="warning" titulo={t("superadmin.costos.contrato.noDisponibleTitulo")}>
+          {t("superadmin.costos.contrato.noDisponible")}
         </Callout>
       )}
       {error && (
@@ -278,35 +357,36 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
         </Callout>
       )}
       {aviso && (
-        <Callout tone="success" titulo="Listo" onDismiss={() => setAviso(null)}>
+        <Callout tone="success" onDismiss={() => setAviso(null)}>
           {aviso}
         </Callout>
       )}
 
-      <Card>
-        <CardContent className="grid gap-3 pt-6 sm:grid-cols-2">
-          <FormField label="Organización">
-            <NativeSelect value={orgId} onChange={(e) => setOrgId(e.target.value)}>
-              {orgs.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name} ({o.vertical})
-                </option>
-              ))}
-            </NativeSelect>
-          </FormField>
-          <FormField label="Mes a estimar">
-            <Input type="month" value={mes} onChange={(e) => setMes(e.target.value)} />
-          </FormField>
-        </CardContent>
-      </Card>
-
-      {orgs.length === 0 && <EstadoVacio mensaje="Todavía no hay organizaciones." />}
+      {orgs.length === 0 ? (
+        <EstadoVacio mensaje={t("superadmin.costos.sinCuentas")} />
+      ) : (
+        <div className="flex flex-wrap items-center gap-2">
+          <NativeSelect wrapperClassName="w-full sm:w-72" aria-label={t("superadmin.costos.cuenta")} value={orgId} onChange={(e) => setOrgId(e.target.value)}>
+            {orgs.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.name}
+              </option>
+            ))}
+          </NativeSelect>
+          <Input type="month" className="w-auto" aria-label={t("superadmin.costos.contrato.mes")} value={mes} onChange={(e) => setMes(e.target.value)} />
+          {disponible && org && (
+            <Button className="sm:ml-auto" onClick={() => abrir("alta", null)}>
+              Nuevo contrato
+            </Button>
+          )}
+        </div>
+      )}
 
       {disponible && org && (
         <Card>
           <CardHeader>
-            <CardTitle>Facturación estimada de {mes}</CardTitle>
-            <CardDescription>Cálculo a partir del contrato, las sucursales activas hoy y los minutos de voz medidos. Subtotal antes de IVA. No cobra ni envía nada.</CardDescription>
+            <CardTitle>{t("superadmin.costos.contrato.estimado", { mes: mesLegible(mes) })}</CardTitle>
+            <CardDescription>{t("superadmin.costos.contrato.estimadoNota")}</CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">
             {estimacion?.inconsistente && (
@@ -314,65 +394,23 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
                 {estimacion.inconsistente}
               </Callout>
             )}
-            {est?.estado === "sin_contrato" && (
-              <Callout tone="info" titulo="Sin contrato vigente en este mes">
-                No se inventa una cifra: registra el contrato o elige otro mes.
-              </Callout>
-            )}
+            {est?.estado === "sin_contrato" && <EstadoVacio compacto titulo={t("superadmin.costos.contrato.sinContratoTitulo")} mensaje={t("superadmin.costos.contrato.sinContrato")} />}
             {est && est.estado === "estimado" && (
               <>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  <StatCard icon={Wallet} label="Recurrente" value={centavosAPesos(est.recurrenteCentavos)} />
-                  <StatCard icon={PhoneCall} label="Excedente de voz" value={centavosAPesos(est.excedenteCentavos)} {...(est.excedenteCentavos === null ? { sinDato: "Minutos de voz no medidos" } : {})} />
-                  <StatCard icon={Receipt} label="Total estimado" value={centavosAPesos(est.totalCentavos)} {...(est.totalCentavos === null ? { sinDato: "No disponible" } : {})} />
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <Dato etiqueta={t("superadmin.costos.contrato.fijo")} valor={centavosAPesos(est.recurrenteCentavos)} />
+                  <Dato etiqueta={t("superadmin.costos.contrato.excedente")} valor={centavosAPesos(est.excedenteCentavos)} nota={est.excedenteCentavos === null ? t("superadmin.costos.contrato.excedenteSin") : undefined} />
+                  <Dato etiqueta={t("superadmin.costos.contrato.total")} valor={centavosAPesos(est.totalCentavos)} nota={est.totalCentavos === null ? t("superadmin.costos.contrato.totalSin") : undefined} />
                 </div>
-                {est.razonTotal && (
-                  <Callout tone="warning" titulo="Total no disponible">
-                    {est.razonTotal}
-                  </Callout>
-                )}
                 <p className="text-sm text-muted-foreground">
-                  Sucursales activas: {estimacion?.insumos?.sucursalesActivas ?? "—"}. Bolsa del mes: {est.bolsaMinutos ?? "—"} min. Minutos usados:{" "}
-                  {est.minutosUsados === null ? "no medidos" : est.minutosUsados}
-                  {est.minutosExcedentes ? `, ${est.minutosExcedentes} min de excedente a ${centavosAPesos(est.tarifaExcedenteCentavosMinuto)} por minuto` : ""}.
+                  {t("superadmin.costos.contrato.uso", { sucursales: estimacion?.insumos?.sucursalesActivas ?? "—", bolsa: est.bolsaMinutos ?? "—", usados: est.minutosUsados ?? t("superadmin.costos.contrato.sinMedir") })}
+                  {est.minutosExcedentes ? ` ${t("superadmin.costos.contrato.usoExtra", { n: est.minutosExcedentes, tarifa: centavosAPesos(est.tarifaExcedenteCentavosMinuto) })}` : ""}
                 </p>
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Versión</TableHead>
-                        <TableHead>Del</TableHead>
-                        <TableHead>Al</TableHead>
-                        <TableHead>Días</TableHead>
-                        <TableHead>Mensual completo</TableHead>
-                        <TableHead>Proporcional</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {est.segmentos.map((s) => (
-                        <TableRow key={s.version}>
-                          <TableCell>v{s.version}</TableCell>
-                          <TableCell>{fechaIsoATexto(s.desde)}</TableCell>
-                          <TableCell>{fechaIsoATexto(s.hasta)}</TableCell>
-                          <TableCell>
-                            {s.dias} de {est.diasDelMes}
-                          </TableCell>
-                          <TableCell>{centavosAPesos(s.mensualCentavos)}</TableCell>
-                          <TableCell>{centavosAPesos(s.proporcionalCentavos)}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
+                {/* Un solo tramo que cubre el mes entero repite la mensualidad: la tabla solo aporta con mes parcial o cambio de condiciones. */}
+                {(est.segmentos.length > 1 || est.segmentos.some((s) => s.dias !== est.diasDelMes)) && <DataTable etiqueta="Días de cada versión" columnas={colsSegmentos} filas={est.segmentos} obtenerId={(s) => String(s.version)} paginacion={false} />}
               </>
             )}
-            {est && (
-              <ul className="list-disc pl-5 text-xs text-muted-foreground">
-                {est.supuestos.map((s) => (
-                  <li key={s}>{s}</li>
-                ))}
-              </ul>
-            )}
+            {est?.estado === "estimado" && <ComoSeCalcula supuestos={est.supuestos} />}
           </CardContent>
         </Card>
       )}
@@ -380,75 +418,13 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
       {disponible && org && (
         <Card>
           <CardHeader>
-            <CardTitle>Contratos e historial de versiones — {org.name}</CardTitle>
-            <CardDescription>Las versiones no se editan ni se borran: un cambio de condiciones es una versión nueva con su motivo y su autor.</CardDescription>
+            <CardTitle>{t("superadmin.costos.contrato.historial")}</CardTitle>
           </CardHeader>
           <CardContent>
             {!versiones ? (
               <EstadoCargando etiqueta="Cargando el historial…" />
-            ) : versiones.versiones.length === 0 ? (
-              <EstadoVacio mensaje="Esta organización todavía no tiene contrato registrado." />
             ) : (
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Versión</TableHead>
-                      <TableHead>Vigencia</TableHead>
-                      <TableHead>Base / mes</TableHead>
-                      <TableHead>Por sucursal</TableHead>
-                      <TableHead>Bolsa de voz</TableHead>
-                      <TableHead>Descuentos</TableHead>
-                      <TableHead>Instalación</TableHead>
-                      <TableHead>Quién y cuándo</TableHead>
-                      <TableHead />
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {versiones.versiones.map((v) => {
-                      const esUltima = ultimas.get(v.contractId)?.id === v.id;
-                      return (
-                        <TableRow key={v.id}>
-                          <TableCell>
-                            <span className="font-medium">v{v.version}</span> {esUltima && <StatusBadge tone="success">Vigente</StatusBadge>}
-                          </TableCell>
-                          <TableCell>
-                            {fechaIsoATexto(v.vigenteDesde)} → {fechaIsoATexto(v.vigenteHasta)}
-                          </TableCell>
-                          <TableCell>{centavosAPesos(v.baseCentavos)}</TableCell>
-                          <TableCell>
-                            {centavosAPesos(v.porSucursalCentavos)}
-                            <div className="text-xs text-muted-foreground">{v.sucursalesIncluidas} incluidas</div>
-                          </TableCell>
-                          <TableCell>
-                            {v.bolsaMinutos} min
-                            <div className="text-xs text-muted-foreground">excedente {centavosAPesos(v.excedenteCentavosMinuto)}/min</div>
-                          </TableCell>
-                          <TableCell>
-                            {bpATexto(v.descuentoBp)}
-                            {v.descuentoFijoCentavos > 0 && <div className="text-xs text-muted-foreground">− {centavosAPesos(v.descuentoFijoCentavos)} fijo</div>}
-                          </TableCell>
-                          <TableCell>{centavosAPesos(v.instalacionCentavos)}</TableCell>
-                          <TableCell>
-                            {v.creadoPorCorreo ?? v.creadoPor}
-                            <div className="text-xs text-muted-foreground">{fechaHora(v.creadoEnMs)}</div>
-                            <div className="max-w-[18rem] truncate text-xs text-muted-foreground" title={v.motivo}>
-                              {v.motivo}
-                            </div>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {esUltima && (
-                              <Button variant="outline" size="sm" onClick={() => abrir("enmienda", v.contractId)}>
-                                Cambiar condiciones
-                              </Button>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      );
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
+              <DataTable etiqueta={t("superadmin.costos.contrato.historial")} columnas={colsVersiones} filas={versiones.versiones} obtenerId={(v) => v.id} paginacion={paginacionSi(versiones.versiones, 10)} vacio={{ mensaje: t("superadmin.costos.contrato.historialVacio") }} />
             )}
           </CardContent>
         </Card>
@@ -472,22 +448,22 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
           <FormField label="Vigente hasta (opcional)" hint="Vacío = sin fecha de fin.">
             <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
           </FormField>
-          <FormField label="Base mensual (MXN)" required>
+          <FormField label="Mensualidad (MXN)" required>
             <Input inputMode="decimal" value={base} onChange={(e) => setBase(e.target.value)} placeholder="5900" />
           </FormField>
           <FormField label="Por sucursal adicional (MXN)" required>
             <Input inputMode="decimal" value={porSucursal} onChange={(e) => setPorSucursal(e.target.value)} placeholder="4000" />
           </FormField>
-          <FormField label="Sucursales incluidas en la base" required>
+          <FormField label="Sucursales incluidas" required>
             <Input inputMode="numeric" value={incluidas} onChange={(e) => setIncluidas(e.target.value)} />
           </FormField>
-          <FormField label="Bolsa de minutos de voz al mes" required>
+          <FormField label="Minutos de voz incluidos al mes" required>
             <Input inputMode="numeric" value={bolsa} onChange={(e) => setBolsa(e.target.value)} />
           </FormField>
-          <FormField label="Excedente por minuto (MXN)" required>
+          <FormField label="Minuto extra (MXN)" required>
             <Input inputMode="decimal" value={excedente} onChange={(e) => setExcedente(e.target.value)} placeholder="3" />
           </FormField>
-          <FormField label="Instalación (MXN)" hint="Se factura por hito; no entra en la estimación mensual.">
+          <FormField label="Instalación (MXN)" hint="Se cobra aparte; no entra en el cálculo del mes.">
             <Input inputMode="decimal" value={instalacion} onChange={(e) => setInstalacion(e.target.value)} />
           </FormField>
           <FormField label="Descuento porcentual (%)">

@@ -1,12 +1,8 @@
 -- Verifica, contra Postgres REAL (real GRANT + real `auth.uid()` — NO el
 -- repositorio en memoria, que nunca aplica ninguno de los dos), la Fase 3 del
 -- hallazgo de seguridad "caller binding" (ver `packages/db/migrations/0016_
--- caller_binding_fase3.sql` + las 4 migraciones de vertical hermanas —
--- `packages/domain-despachos/migrations/010_despachos_caller_binding_fase3.sql`,
--- `packages/domain-hoteles/migrations/024_hoteles_caller_binding_fase3.sql`,
--- `packages/domain-restaurantes/migrations/018_restaurantes_caller_binding_
--- fase3.sql`, `packages/domain-rentas/migrations/019_rentas_caller_binding_
--- fase3.sql` — para el resumen completo de cada hallazgo). Un escenario
+-- caller_binding_fase3.sql` + `packages/domain-restaurantes/migrations/018_
+-- restaurantes_caller_binding_fase3.sql` — para el resumen completo de cada hallazgo). Un escenario
 -- positivo (el caller LEGÍTIMO sigue funcionando exactamente igual) y uno
 -- negativo (el hueco real que este fix cierra) por función, más los
 -- escenarios cross-org/anon/estructurales que pide el encargo de esta fase —
@@ -19,11 +15,11 @@
 
 -- ── Fixtures (persisten para TODOS los escenarios de abajo, nunca dentro de
 -- un begin/rollback que los revierta) ──────────────────────────────────────
---   - org-f3-a (hoteles): staff-f3-owner-a ('owner'), staff-f3-member-a
+--   - org-f3-a: staff-f3-owner-a ('owner'), staff-f3-member-a
 --     ('member', NO admin) -- para los escenarios de find_staff_for_org_admin/
 --     is_staff_org_member_for_org_admin (rango insuficiente) y para el guard
 --     org-scoped de enqueue_staff_order_notification.
---   - org-f3-b (restaurantes): staff-f3-owner-b ('owner', "el atacante
+--   - org-f3-b: staff-f3-owner-b ('owner', "el atacante
 --     cross-org" en los escenarios de la Fase 3) y staff-f3-staff-b ('staff',
 --     el repartidor/admin real que SÍ pertenece a la organización dueña del
 --     pedido) -- property-f3-b, order-f3-b, promo-f3-b para
@@ -32,10 +28,6 @@
 --     membership todavía (el "candidato a invitar" que find_staff_for_org_
 --     admin debe poder encontrar por correo, exactamente igual que hacía
 --     findStaffByEmail antes de esta fase).
---   - owner-f3 (rentas.owner + rentas.owner_credential): propietario real del
---     portal, para find_owner_credential_by_email/revoke_owner_refresh_token.
---   - property-f3-a (hoteles): para hoteles.record_fraude_audit_log.
---   - org-f3-c (despachos): para despachos.record_audit_log.
 insert into core.staff_user (id, email, full_name, created_via) values
   ('00000000-0000-0000-0000-0000000000e1', 'staff-f3-owner-a@example.com', 'Staff F3 Owner A', 'seed'),
   ('00000000-0000-0000-0000-0000000000e2', 'staff-f3-member-a@example.com', 'Staff F3 Member A', 'seed'),
@@ -45,9 +37,8 @@ insert into core.staff_user (id, email, full_name, created_via) values
 on conflict do nothing;
 
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-0000000000e9', 'hoteles', 'Org F3 A', 'org-f3-a'),
-  ('00000000-0000-0000-0000-0000000000ea', 'restaurantes', 'Org F3 B', 'org-f3-b'),
-  ('00000000-0000-0000-0000-0000000000eb', 'despachos', 'Org F3 C', 'org-f3-c')
+  ('00000000-0000-0000-0000-0000000000e9', 'restaurantes', 'Org F3 A', 'org-f3-a'),
+  ('00000000-0000-0000-0000-0000000000ea', 'restaurantes', 'Org F3 B', 'org-f3-b')
 on conflict do nothing;
 
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
@@ -58,7 +49,7 @@ insert into core.membership (user_id, organization_id, property_ids, platform_ro
 on conflict do nothing;
 
 insert into core.property (id, organization_id, vertical, name) values
-  ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000e9', 'hoteles', 'Property F3 A'),
+  ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-0000000000e9', 'restaurantes', 'Property F3 A'),
   ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-0000000000ea', 'restaurantes', 'Property F3 B')
 on conflict do nothing;
 
@@ -69,8 +60,6 @@ on conflict do nothing;
 insert into restaurantes.promotions (id, organization_id, code, name, type, value, max_uses, times_used) values
   ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-0000000000ea', 'F3PROMO', 'Promo F3', 'percentage', 10, 5, 0)
 on conflict do nothing;
-
--- owner-f3 (rentas.owner/owner_credential) ya no se siembra: el esquema rentas se retiro en la 0104.
 
 -- ═══ 0011_login_lookup_security_definer.sql — core.find_staff_by_email (Clase A/B, solo sistema) ═══
 
@@ -201,16 +190,6 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000e3
 select core.is_staff_org_member_for_org_admin('00000000-0000-0000-0000-0000000000e9', '00000000-0000-0000-0000-0000000000e2') as should_fail;
 rollback;
 
-
-
-
-
-
-
-
-
-
-
 -- ═══ 009_order_notifications.sql — restaurantes.enqueue_staff_order_notification (org-scoped: sistema SIN restricción, autenticado atado a su membership) ═══
 
 \echo '=== 24. enqueue_staff_order_notification: sesion de SISTEMA (createOrder real, checkout publico) SI encola -- sin membership, exactamente igual que antes de esta fase ==='
@@ -261,6 +240,3 @@ begin;
 set local role anon;
 select restaurantes.increment_promotion_uses('00000000-0000-0000-0000-0000000000ea', '00000000-0000-0000-0000-0000000000f4') as should_fail;
 rollback;
-
--- ═══ 31-37 (rentas.find_owner_credential_by_email, rentas.revoke_owner_refresh_token) ═══
--- (Retiro de rentas, migracion 0104: el esquema rentas ya no existe; sus escenarios se quitaron de este verify.)

@@ -75,8 +75,8 @@ test.describe("restaurantes R2 botones: Conversaciones y Callbacks @recorrido", 
 
   test("Callbacks: Resolver con Escape no escribe; Tomar y Resolver con nota hacen su POST", async ({ page, mock, vigilante }) => {
     await ir(page, "/conversaciones");
-    await main(page).getByRole("tab", { name: "Callbacks" }).click();
-    await expect(main(page).getByText("Sin callbacks")).toBeVisible();
+    await main(page).getByRole("tab", { name: "Llamadas por devolver" }).click();
+    await expect(main(page).getByText("Sin llamadas por devolver")).toBeVisible();
     await mock.agregarAEstado("rest.callbacks", callback("cb-1", "Rosa Callback", "nuevo"));
     await elegirValor(main(page).getByLabel("Mostrar"), "todos");
     await expect(main(page).getByText("Rosa Callback", { exact: false })).toBeVisible();
@@ -84,13 +84,13 @@ test.describe("restaurantes R2 botones: Conversaciones y Callbacks @recorrido", 
     await main(page).getByRole("button", { name: "Tomar", exact: true }).click();
     await esperarEscrituras(mock, { metodo: "POST", ruta: "/callbacks/cb-1/estado" }, 1);
     await main(page).getByRole("button", { name: "Resolver", exact: true }).click();
-    const d = dialogo(page, /Resolver el callback/);
+    const d = dialogo(page, /Resolver la llamada/);
     await page.keyboard.press("Escape");
     await expect(d).toBeHidden();
     expect((await mock.buscar({ metodo: "POST", ruta: "/callbacks/cb-1/estado" })).length, "Escape no resuelve").toBe(1);
     await main(page).getByRole("button", { name: "Resolver", exact: true }).click();
-    await dialogo(page, /Resolver el callback/).getByRole("textbox").fill("Se le repuso el pedido");
-    await dialogo(page, /Resolver el callback/).getByRole("button", { name: "Marcar como resuelto" }).click();
+    await dialogo(page, /Resolver la llamada/).getByRole("textbox").fill("Se le repuso el pedido");
+    await dialogo(page, /Resolver la llamada/).getByRole("button", { name: "Marcar como resuelto" }).click();
     const cambios = await esperarEscrituras(mock, { metodo: "POST", ruta: "/callbacks/cb-1/estado" }, 2);
     expect(cuerpoDe(cambios[1])).toMatchObject({ accion: "resolver", nota: "Se le repuso el pedido" });
     vigilante.verificar();
@@ -98,8 +98,8 @@ test.describe("restaurantes R2 botones: Conversaciones y Callbacks @recorrido", 
 
   test("QA-R2-botones-06: doble clic en un resultado de intento ('No contestó') registra UN solo intento", async ({ page, mock }) => {
     await ir(page, "/conversaciones");
-    await main(page).getByRole("tab", { name: "Callbacks" }).click();
-    await expect(main(page).getByText("Sin callbacks")).toBeVisible();
+    await main(page).getByRole("tab", { name: "Llamadas por devolver" }).click();
+    await expect(main(page).getByText("Sin llamadas por devolver")).toBeVisible();
     await mock.agregarAEstado("rest.callbacks", callback("cb-2", "Doble Intento", "en_curso"));
     await elegirValor(main(page).getByLabel("Mostrar"), "todos");
     await expect(main(page).getByText("Doble Intento", { exact: false })).toBeVisible();
@@ -119,30 +119,30 @@ test.describe("restaurantes R2 botones: Promociones y Turnos @recorrido", () => 
 
   async function abrirCrear(page: Page) {
     await ir(page, "/promociones");
-    await main(page).getByRole("button", { name: /Crear un código nuevo|Nuevo código|Crear código/ }).first().click();
-    const d = dialogo(page, "Crear un código nuevo");
+    await main(page).getByRole("button", { name: /Nueva promoción/ }).first().click();
+    const d = dialogo(page, "Nueva promoción");
     await expect(d).toBeVisible();
     await d.getByRole("textbox", { name: "Código", exact: true }).fill("QA2DESC");
-    await d.getByLabel("Nombre para el staff").fill("Prueba R2");
+    await d.getByLabel("Nombre para tu equipo").fill("Prueba R2");
     return d;
   }
 
-  test("R1-botones-17 (verifica cierre): el error de 'Crear código' se ve DENTRO del dialogo", async ({ page, mock, vigilante }) => {
+  test("R1-botones-17 (verifica cierre): el error de 'Crear promoción' se ve DENTRO del dialogo", async ({ page, mock, vigilante }) => {
     const d = await abrirCrear(page);
     await d.getByLabel("Valor").fill("10");
-    await d.getByLabel(/Aplicar automáticamente/).check();
+    await d.getByLabel(/Aplicarla sola/).check();
     await mock.limpiarRegistro();
-    await d.getByRole("button", { name: "Crear código" }).click();
-    await expect(d.getByText(/necesita un canal/)).toBeVisible();
+    await d.getByRole("button", { name: "Crear promoción" }).click();
+    await expect(d.getByText(/elige domicilio o recoger/)).toBeVisible();
     await afirmarSinEscrituras(mock, "automatica sin canal");
     vigilante.verificar();
   });
 
-  test("QA-R2-botones-07: 'Crear código' con valor 0 (el campo acepta min=0) avisa por que no se crea", async ({ page, mock }) => {
+  test("QA-R2-botones-07: 'Crear promoción' con valor 0 (el campo acepta min=0) avisa por que no se crea", async ({ page, mock }) => {
     const d = await abrirCrear(page);
     await d.getByLabel("Valor").fill("0");
     await mock.limpiarRegistro();
-    await d.getByRole("button", { name: "Crear código" }).click();
+    await d.getByRole("button", { name: "Crear promoción" }).click();
     await afirmarSinEscrituras(mock, "valor 0");
     await expect(d, "el dialogo sigue abierto").toBeVisible();
     // El campo es valido para HTML (min=0), asi que el navegador no lo marca: la explicacion la da el dialogo con una alerta propia.

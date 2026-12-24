@@ -72,15 +72,15 @@ describe("cliente del CFO", () => {
     expect(JSON.parse(f.mock.calls[0]![1].body as string)).toEqual({ costos: [{ propertyId: null, mes: "2026-09-01", concepto: "renta", montoCentavos: 800_000, pct: null, nota: null }] });
     expect(JSON.parse(f.mock.calls[1]![1].body as string)).toEqual({ ivaPct: 8, comisionTerminalPct: null });
   });
-  it("404/503 en una lectura dice «El CFO todavía no está disponible» (no el texto de voz); en una escritura es un error con mensaje propio", async () => {
+  it("404/503 en una lectura dice «Las estadísticas todavía no están disponibles» (no el texto de voz); en una escritura es un error con mensaje propio", async () => {
     const { ctx } = api({ "/resumen": { status: 503 }, "/costos": { status: 503 }, "/config": { status: 404, cuerpo: { message: "No existe." } } });
     const lectura = (await fetchResumen(ctx, F, "impacto").catch((e: unknown) => e)) as Error;
     expect(lectura).toBeInstanceOf(VozNoDisponibleError);
-    expect(lectura.message).toContain("El CFO todavía no está disponible");
+    expect(lectura.message).toContain("Las estadísticas todavía no están disponibles");
     expect(lectura.message).not.toContain("voz");
     const costos = (await guardarCostos(ctx, []).catch((e: unknown) => e)) as Error;
     expect(costos).not.toBeInstanceOf(VozNoDisponibleError);
-    expect(costos.message).toContain("La captura del CFO todavía no está disponible");
+    expect(costos.message).toContain("La captura de costos todavía no está disponible");
     const config = (await guardarConfig(ctx, { ivaPct: 8 }).catch((e: unknown) => e)) as Error;
     expect(config).not.toBeInstanceOf(VozNoDisponibleError);
     expect(config.message).toContain("No existe.");

@@ -3,7 +3,7 @@ name: Clock guard (bombas de tiempo)
 # PL-12. Guard anti-bombas de tiempo: corre una seleccion RAPIDA de specs sensibles al reloj
 # (vitest.clock-guard.config.ts: relojes simulados a 23:30 America/Merida, cruce de mes/anio/bisiesto, Cancun vs
 # CDMX, horario de verano de Tijuana) bajo varias zonas horarias DEL PROCESO (`TZ`). Un test que solo pasa con
-# TZ=UTC delata un "hoy" calculado con la zona del servidor (el bug de rentas-pricing y los de hoteles).
+# TZ=UTC delata un "hoy" calculado con la zona del servidor.
 #
 # Es aparte de ci-checks.yml a proposito: ci-checks corre la suite completa una sola vez bajo la TZ del runner
 # (UTC); este job repite SOLO ~19 archivos (~10 s cada uno) en 4 zonas.

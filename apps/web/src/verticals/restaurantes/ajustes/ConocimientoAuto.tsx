@@ -18,6 +18,8 @@ type Estado =
   | { readonly fase: "error"; readonly mensaje: string };
 
 const ETIQUETA_OMITIDO: Readonly<Record<string, Clave>> = { ventas: "restaurantes.conocimiento.auto.ventas", personal: "restaurantes.conocimiento.auto.personal" };
+/** El motivo se dice con el texto del panel; si el servidor agrega un tipo nuevo, se muestra el suyo. */
+const MOTIVO_OMITIDO: Readonly<Record<string, Clave>> = { ventas: "restaurantes.conocimiento.auto.ventas.motivo", personal: "restaurantes.conocimiento.auto.personal.motivo" };
 
 function hora(iso: string): string {
   return Number.isNaN(new Date(iso).getTime()) ? "—" : horaEsMx(iso);
@@ -62,7 +64,7 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: Conocimiento
             <CardDescription>{t("restaurantes.conocimiento.auto.descripcion")}</CardDescription>
           </div>
           <Button type="button" variant="outline" size="sm" onClick={reintentar} disabled={estado.fase === "cargando"}>
-            <RefreshCw className="h-3.5 w-3.5 mr-1.5" strokeWidth={1.75} />
+            <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} />
             {t("restaurantes.conocimiento.auto.regenerar")}
           </Button>
         </div>
@@ -78,9 +80,7 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: Conocimiento
         {estado.fase === "listo" ? (
           <>
             <p className="text-xs text-muted-foreground" data-testid="conocimiento-nota">
-              {estado.datos.nota}
               {t("restaurantes.conocimiento.auto.generado", { hora: hora(estado.datos.generadoEn) })}
-              <span className="font-mono">{estado.datos.huella.slice(0, 8)}</span>.
             </p>
 
             {estado.datos.alertasColonias.items.length > 0 ? (
@@ -101,9 +101,9 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: Conocimiento
               </Callout>
             ) : null}
 
-            <ul className="grid gap-2">
+            <ul className="filas">
               {estado.datos.documentos.map((d) => (
-                <li key={d.tipo} data-documento={d.tipo} className="card p-3">
+                <li key={d.tipo} data-documento={d.tipo} className="py-2.5">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-medium text-foreground">{d.titulo}</p>
                     {d.vacio ? (
@@ -120,7 +120,6 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: Conocimiento
                     <details className="mt-1">
                       <summary className="cursor-pointer text-xs text-muted-foreground">
                         {t("restaurantes.conocimiento.auto.caracteres", { n: formatMoney(d.caracteres, 0) })}
-                        <span className="font-mono">{d.huella.slice(0, 8)}</span>
                       </summary>
                       <pre className="mt-2 max-h-64 overflow-auto whitespace-pre-wrap rounded-lg bg-muted/40 p-2 text-xs text-foreground">{d.contenido}</pre>
                     </details>
@@ -138,7 +137,7 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: Conocimiento
               <ul className="space-y-1.5">
                 {estado.datos.documentosOmitidos.map((o) => (
                   <li key={o.tipo} className="text-xs text-muted-foreground">
-                    <span className="font-medium text-foreground">{ETIQUETA_OMITIDO[o.tipo] ? t(ETIQUETA_OMITIDO[o.tipo] as Clave) : o.tipo}:</span> {o.motivo}
+                    <span className="font-medium text-foreground">{ETIQUETA_OMITIDO[o.tipo] ? t(ETIQUETA_OMITIDO[o.tipo] as Clave) : o.tipo}:</span> {MOTIVO_OMITIDO[o.tipo] ? t(MOTIVO_OMITIDO[o.tipo] as Clave) : o.motivo}
                   </li>
                 ))}
               </ul>

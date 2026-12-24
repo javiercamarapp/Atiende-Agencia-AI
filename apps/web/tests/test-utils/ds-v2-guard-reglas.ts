@@ -42,11 +42,6 @@ export function cargarFuentes(raiz: string): Fuente[] {
 
 const PALETA = "green|amber|red|yellow|blue|emerald|orange|slate|gray|zinc|sky|rose|stone|neutral|purple|indigo|teal|cyan|lime|pink|fuchsia|violet|white|black";
 
-/** Paginas de despachos cuyas tablas son de calculo o de captura (balanza, DIOT, papeles de trabajo, nomina...): siguen en <Table> dentro de Card. */
-export const PAGINAS_CALCULO_DESPACHOS: readonly string[] = ["Bookkeeping", "DevolucionIva", "Declaraciones", "Nomina", "Reportes", "ContabilidadElectronica", "Conciliacion"];
-const EXCLUIDAS_DESPACHOS = ["Dashboard", ...PAGINAS_CALCULO_DESPACHOS].map((n) => `${n}\\.tsx`).join("|");
-export const ALCANCE_LISTADOS_DESPACHOS = new RegExp(`^verticals/despachos/(?!pages/(?:${EXCLUIDAS_DESPACHOS})$|portal/PortalClientePage\\.tsx$)`);
-
 /**
  * EXCEPCION ACOTADA a UN archivo: `verticals/restaurantes/preview/WidgetWhatsApp.tsx` es la vista previa de conversacion de WhatsApp, gemela de
  * `VistaPreviaLlamada` (voz): un dialogo modal a pantalla completa montado en el marco del shell (escritorio) o en <body> (movil), con foco atrapado,
@@ -65,7 +60,6 @@ export const REGLAS: ReadonlyArray<ReglaGuard> = [
   { nombre: "<textarea> crudo (usar Textarea)", patron: /<textarea[\s>]/ },
   { nombre: "checkbox crudo (usar Checkbox)", patron: /type="checkbox"/ },
   { nombre: "formatMoney local (usar formatMoney de @atiende/ui)", patron: /function\s+formatMoney\s*\(/, soloPaginas: true },
-  { nombre: "fmtMoney local o dinero con toLocaleString a mano en paginas de hoteles (usar formatMoney de @atiende/ui)", patron: /function\s+fmtMoney\s*\(|toLocaleString\("es-MX",\s*\{\s*minimumFractionDigits/, soloPaginas: true, alcance: /^verticals\/hoteles\// },
   { nombre: "ModalFormularioLateral (usar FormDialog de @atiende/ui)", patron: /ModalFormularioLateral/ },
   { nombre: "<table> crudo (usar Table o DataTable de @atiende/ui)", patron: /<table[\s>]/ },
   { nombre: "<Badge> con colores propios (usar StatusBadge)", patron: /<Badge[\s>]/ },
@@ -74,15 +68,12 @@ export const REGLAS: ReadonlyArray<ReglaGuard> = [
   { nombre: 'variantes de Button retiradas (variant="hero|gold|terracotta")', patron: /variant=["{]\s*["']?(hero|gold|terracotta)\b/ },
   // Trinquete UNI-C (restaurantes): lo ya migrado no puede volver. Alcance acotado a la zona para no tocar el baseline de las demas.
   { nombre: "Table a mano en restaurantes (usar DataTable)", patron: /<Table[\s>]/, alcance: /^verticals\/restaurantes\// },
-  // Trinquete UNI-C (despachos): los LISTADOS usan DataTable. Solo las paginas de calculo/captura de `PAGINAS_CALCULO_DESPACHOS` conservan <Table>
-  // (con su tope en despachos-tablas-trinquete.spec.ts). Dashboard.tsx (UNI-RES) y portal/PortalClientePage.tsx (lote D2) quedan fuera de este PR.
-  { nombre: "Table a mano en listados de despachos (usar DataTable)", patron: /<Table[\s>]/, alcance: ALCANCE_LISTADOS_DESPACHOS },
   { nombre: "AlertDialog local en restaurantes (usar useConfirm o useConfirm().pedirTexto)", patron: /\bAlertDialog\b/, alcance: /^verticals\/restaurantes\// },
   { nombre: "Guardando a mano en restaurantes (usar Button loading)", patron: /Guardando(…|\.\.\.)/, alcance: /^verticals\/restaurantes\// },
   // UNI-R0: una sola familia de overlays (pop-ups, listas, toasts). Se importan de @atiende/ui; nada de overlays a mano.
   { nombre: "primitivo Radix de overlay importado directo (usar Dialog/Popover/Select/DropdownMenu/Tooltip de @atiende/ui)", patron: /from\s+["']@radix-ui\/react-(dialog|alert-dialog|popover|select|dropdown-menu|tooltip)["']/ },
   { nombre: "sonner importado directo (usar notify/Toaster de @atiende/ui)", patron: /from\s+["']sonner["']/ },
-  // `toast` sigue exportado por @atiende/ui (hoteles y superadmin lo usan hoy: se migran en sus lotes); en restaurantes solo `notify`.
+  // `toast` sigue exportado por @atiende/ui (superadmin lo usa hoy: se migra en su lote); en restaurantes solo `notify`.
   { nombre: "toast directo en restaurantes (usar notify de @atiende/ui: duraciones, accion, barra y apilado unificados)", patron: /\btoast\s*[.(]|\{[^}]*\btoast\b[^}]*\}\s*from\s+["']@atiende\/ui["']/, alcance: /^verticals\/restaurantes\// },
   { nombre: "alert() nativo o dialogo a mano (aria-modal / <dialog>): usar Dialog, ConfirmDialog o notify", patron: /\bwindow\.alert\s*\(|(^|[^.\w])alert\s*\(|aria-modal|<dialog[\s>]/m, alcance: EXCEPTO_WIDGET_WHATSAPP },
   { nombre: "overlay a mano en restaurantes (role dialog/listbox/tooltip, fixed inset-0, <datalist>): usar los primitivos de @atiende/ui", patron: /role=\{?\s*["'`](dialog|alertdialog|listbox|tooltip)["'`]|\bfixed inset-0\b|<datalist[\s>]/, alcance: /^verticals\/restaurantes\/(?!preview\/WidgetWhatsApp\.tsx$)/ },

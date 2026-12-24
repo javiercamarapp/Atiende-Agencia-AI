@@ -2,9 +2,11 @@
 // como `StepUpPrompter` (ver ../lib/stepup.ts). Pide el codigo de 6 digitos de la app
 // autenticadora; un acierto emite el token de step-up (5 min) y reintenta la accion.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
-import { Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label } from "@atiende/ui";
-import { registrarStepUpPrompter, verificarMfa } from "../lib/stepup.ts";
+import { LockKeyhole } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { AvisoFila, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label, useT } from "@atiende/ui";
+import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
+import { alHaberCifrasCerradas, registrarStepUpPrompter, solicitarStepUp, verificarMfa } from "../lib/stepup.ts";
 
 interface Pendiente {
   readonly apiBaseUrl: string;
@@ -13,7 +15,42 @@ interface Pendiente {
   readonly reject: (err: Error) => void;
 }
 
+/** Aviso «hay cifras cerradas» con el botón que pide el código; al verificar, `onAbierto` vuelve a cargar la pantalla. */
+export function AvisoCifrasCerradas({ apiBaseUrl, token, onAbierto }: { readonly apiBaseUrl: string; readonly token: string; readonly onAbierto: () => void }) {
+  const t = useT(superadminComun);
+  const { pathname, search } = useLocation();
+  const [enRuta, setEnRuta] = useState<string | null>(null);
+  const ruta = pathname + search;
+  const actual = useRef(ruta);
+  actual.current = ruta;
+  useEffect(() => alHaberCifrasCerradas(() => setEnRuta(actual.current)), []);
+  if (enRuta !== ruta) return null;
+  return (
+    <AvisoFila
+      icono={LockKeyhole}
+      accion={
+        <Button
+          type="button"
+          size="sm"
+          onClick={() =>
+            void solicitarStepUp(apiBaseUrl, token).then((ok) => {
+              if (!ok) return;
+              setEnRuta(null);
+              onAbierto();
+            })
+          }
+        >
+          {t("superadmin.comun.verificacion.escribir")}
+        </Button>
+      }
+    >
+      {t("superadmin.comun.verificacion.cifras")}
+    </AvisoFila>
+  );
+}
+
 export function StepUpDialog() {
+  const t = useT(superadminComun);
   const [pendiente, setPendiente] = useState<Pendiente | null>(null);
   const [codigo, setCodigo] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -70,12 +107,12 @@ export function StepUpDialog() {
     <Dialog open={pendiente !== null} onOpenChange={(open) => !open && cerrar()}>
       <DialogContent className="max-w-sm">
         <DialogHeader>
-          <DialogTitle>Verifica tu identidad</DialogTitle>
-          <DialogDescription>Esta acción es sensible. Escribe el código de 6 dígitos de tu app autenticadora.</DialogDescription>
+          <DialogTitle>{t("superadmin.comun.verificacion.titulo")}</DialogTitle>
+          <DialogDescription>{t("superadmin.comun.verificacion.ayuda")}</DialogDescription>
         </DialogHeader>
         <form onSubmit={enviar} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="stepup-codigo">Código MFA</Label>
+            <Label htmlFor="stepup-codigo">{t("superadmin.comun.verificacion.codigo")}</Label>
             <Input id="stepup-codigo" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={7} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="123456" />
           </div>
           {error && (
@@ -89,10 +126,10 @@ export function StepUpDialog() {
             </p>
           )}
           <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" className="rounded-full px-6" onClick={cerrar} disabled={verificando}>
+            <Button type="button" variant="outline" onClick={cerrar} disabled={verificando}>
               Cancelar
             </Button>
-            <Button type="submit" className="rounded-full px-6" disabled={verificando}>
+            <Button type="submit" disabled={verificando}>
               {verificando ? "Verificando…" : "Verificar"}
             </Button>
           </div>

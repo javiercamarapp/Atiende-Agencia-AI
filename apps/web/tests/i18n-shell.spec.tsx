@@ -46,7 +46,7 @@ function marco(idioma?: "es" | "en"): RenderedComponent {
   return renderComponent(
     <IdiomaProvider idiomaInicial={idioma}>
       <MemoryRouter initialEntries={["/x/demo"]}>
-        <VerticalShell vertical="citas" sections={SECCIONES_DEMO} mobileItems={[{ to: "/x/demo", label: "Resumen", icon: LayoutDashboard }]} user={{ email: "a@b.com", rol: "owner", nombre: "Ana" }} onLogout={() => {}} header={{ icon: null, title: "Demo" }}>
+        <VerticalShell vertical="restaurantes" sections={SECCIONES_DEMO} mobileItems={[{ to: "/x/demo", label: "Resumen", icon: LayoutDashboard }]} user={{ email: "a@b.com", rol: "owner", nombre: "Ana" }} onLogout={() => {}} header={{ icon: null, title: "Demo" }}>
           <h1>Demo</h1>
         </VerticalShell>
       </MemoryRouter>
@@ -103,7 +103,7 @@ describe("roles", () => {
   it("sin traductor, espanol (compatibilidad); con traductor, el idioma activo; un rol desconocido pasa tal cual", () => {
     expect(etiquetaRol("owner")).toBe("Propietario");
     expect(etiquetaRol("owner", crearTraductor("en"))).toBe("Owner");
-    expect(etiquetaRol("operador:solo_calendario", crearTraductor("en"))).toBe("Operator (calendar only)");
+    expect(etiquetaRol("repartidor", crearTraductor("en"))).toBe("Delivery driver");
     expect(etiquetaRol("rol-nuevo", crearTraductor("en"))).toBe("rol-nuevo");
     expect(etiquetaRol("constructor")).toBe("constructor");
     expect(etiquetaRol(undefined)).toBeUndefined();

@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import { ClipboardPaste, FileUp, Settings2, ReceiptText, Store } from "lucide-react";
 import type { CuadreSrVista, FilaCuadreApi, LotesSrVista, OperacionVista, SemaforoCuadre } from "@atiende/domain-restaurantes/cfo";
 import type { LoteSr } from "@atiende/domain-restaurantes/cfo";
-import { BarrasAgrupadas, Button, Callout, Card, ChartCard, DataTable, EstadoVacio, PageContainer, Semaforo, StatCard, TablaDatosGrafica, useT } from "@atiende/ui";
+import { BarrasAgrupadas, Button, Card, ChartCard, DataTable, EstadoVacio, PageContainer, Semaforo, StatCard, TablaDatosGrafica, useT } from "@atiende/ui";
 import type { Clave, EstadoSemaforo } from "@atiende/ui";
 import { restaurantesCfoSr } from "@atiende/ui/i18n/restaurantes/cfoSr";
 import { puedeEn } from "../lib/permisos.ts";
@@ -15,7 +15,7 @@ import { fetchCuadreSr, fetchLotesSr, fetchOperacion } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
 import { SIN_DATO, entero, minutos, pesos, pesosExactos, porcentaje, textoCifra } from "./formato.ts";
 import { ImportarSrDialogo } from "./ImportarSrDialogo.tsx";
-import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
+import { AvisosCfo, CargaCfoVista } from "./piezas.tsx";
 import { BotonPedidos, claveCarga, diaCorto } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
@@ -23,11 +23,11 @@ import { useCargaCfo } from "./use-carga-cfo.ts";
 // i18n-ignorar
 export const TITULO_SIN_SR = "Sin datos de mostrador de SoftRestaurant";
 // i18n-ignorar
-export const MENSAJE_SIN_SR = "Sube el reporte de ventas por tipo de servicio o el listado de cuentas para ver cuánto vendes en mostrador y cuadrar tus pedidos a domicilio";
+export const MENSAJE_SIN_SR = "Sube un reporte para ver cuánto vendes en mostrador y comparar tus pedidos a domicilio.";
 // i18n-ignorar
-export const TEXTO_COMANDAS_APAGADO = "El envío de comandas está apagado; no hay datos de captura";
+export const TEXTO_COMANDAS_APAGADO = "El envío de comandas está apagado";
 // i18n-ignorar
-export const ROTULO_CUADRE = "Cuadre básico por día; el cuadre por pedido llega con el folio estructurado (fase 2).";
+export const ROTULO_CUADRE = "Comparación por día, no por pedido";
 
 const SEMAFORO_CUADRE: Readonly<Record<SemaforoCuadre, { readonly estado: EstadoSemaforo; readonly clave: Clave }>> = {
   verde: { estado: "verde", clave: "restaurantes.cfoSr.sem.verde" },
@@ -46,16 +46,12 @@ function Comandas({ d, base, abrir }: { readonly d: OperacionVista; readonly bas
   const modo = (m: string): string => (ETIQUETA_MODO[m] ? t(ETIQUETA_MODO[m] as Clave) : m);
   if (c.modo === "apagado") {
     return (
-      <EstadoVacio
-        icon={ClipboardPaste}
-        titulo={t("restaurantes.cfoSr.comandasApagado")}
-        mensaje={t("restaurantes.cfoSr.comandasApagadoMensaje")}
-        accion={
-          <Link to={`${base}/comandas-pos`} className="text-ui font-medium text-primary underline-offset-4 hover:underline" data-testid="comandas-enlace-pos">
-            {t("restaurantes.cfoSr.irComandas")}
-          </Link>
-        }
-      />
+      <p className="m-0 text-ui text-muted-foreground" data-testid="sr-comandas-apagado">
+        {t("restaurantes.cfoSr.comandasApagado")}.{" "}
+        <Link to={`${base}/comandas-pos`} className="font-medium text-primary underline-offset-4 hover:underline" data-testid="comandas-enlace-pos">
+          {t("restaurantes.cfoSr.irComandas")}
+        </Link>
+      </p>
     );
   }
   const pendientes = s.capturaManualPendientes + s.pendientesEnviadas;
@@ -65,7 +61,7 @@ function Comandas({ d, base, abrir }: { readonly d: OperacionVista; readonly bas
         {t("restaurantes.cfoSr.modoEnvio")}<strong className="font-semibold text-foreground">{modo(c.modo)}</strong>
         {s.sucursalesEncendidas < s.sucursalesTotal ? t("restaurantes.cfoSr.tasasCuentan", { encendidas: entero(s.sucursalesEncendidas), total: entero(s.sucursalesTotal) }) : ""}.
       </p>
-      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis">
         <StatCard icon={ClipboardPaste} label={t("restaurantes.cfoSr.encoladas")} value={entero(s.encoladas)} nota={t("restaurantes.cfoSr.encoladasNota")} />
         <StatCard icon={ClipboardPaste} label={t("restaurantes.cfoSr.confirmadas")} value={entero(s.confirmadas)} nota={t("restaurantes.cfoSr.confirmadasNota")} />
         <StatCard icon={ClipboardPaste} label={t("restaurantes.cfoSr.aMano")} value={entero(s.capturadasManual)} nota={t("restaurantes.cfoSr.aManoNota")} />
@@ -87,7 +83,6 @@ function Comandas({ d, base, abrir }: { readonly d: OperacionVista; readonly bas
           {t("restaurantes.cfoSr.foliosDeclarados", { n: entero(s.conFolioDeclarado) })}
           <span className="rounded-full border border-warning/30 bg-warning-tint px-1.5 py-0.5 text-xs font-medium text-warning">{t("restaurantes.cfoSr.textoLibre")}</span>
         </span>
-        <ChipDeCifra cifra={c.tasaCaptura} mostrarMedido />
       </p>
       <div className="flex flex-wrap items-center gap-2">
         <BotonPedidos etiqueta={t("restaurantes.cfoSr.verPedidosPeriodo")} onClick={() => abrir({})} />
@@ -135,14 +130,13 @@ function Lotes({ d, nombres }: { readonly d: LotesSrVista; readonly nombres: Rea
           ))}
         </ul>
       )}
-      <Card className="overflow-hidden">
+      {d.lotes.length === 0 ? <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.cfoSr.sinLotes")}</p> : <Card className="overflow-hidden">
         <DataTable<LoteSr>
           etiqueta={t("restaurantes.cfoSr.lotes")}
           filas={d.lotes}
           obtenerId={(f) => f.id}
           paginacion={{ tamano: 8 }}
           vista="tabla"
-          vacio={{ titulo: t("restaurantes.cfoSr.sinLotes"), mensaje: t("restaurantes.cfoSr.sinLotesMensaje") }}
           columnas={[
             { id: "a", encabezado: t("restaurantes.cfoSr.col.archivo"), principal: true, celda: (f) => f.nombreArchivo },
             { id: "s", encabezado: t("restaurantes.cfoSr.col.sucursal"), celda: (f) => nombres.get(f.propertyId) ?? SIN_DATO },
@@ -153,7 +147,7 @@ function Lotes({ d, nombres }: { readonly d: LotesSrVista; readonly nombres: Rea
             { id: "e", encabezado: t("restaurantes.cfoSr.col.estado"), celda: (f) => t(f.estado === "aplicado" ? "restaurantes.cfoSr.aplicado" : "restaurantes.cfoSr.reemplazado") },
           ]}
         />
-      </Card>
+      </Card>}
     </div>
   );
 }
@@ -166,13 +160,13 @@ function Cuadre({ d, props, onSubir, onUmbrales }: { readonly d: CuadreSrVista; 
   if (d.filas.length === 0) {
     return (
       <EstadoVacio
+        compacto
         icon={Store}
         titulo={t("restaurantes.cfoSr.sinSrTitulo")}
         mensaje={t("restaurantes.cfoSr.sinSrMensaje")}
         accion={
           puedeEn(props.role, "cfo.importar_sr") ? (
-            <Button type="button" onClick={onSubir} className="gap-1.5" data-testid="cuadre-subir">
-              <FileUp className="size-4" aria-hidden="true" />
+            <Button type="button" variant="outline" onClick={onSubir} data-testid="cuadre-subir">
               {t("restaurantes.cfoSr.importarReporte")}
             </Button>
           ) : undefined
@@ -186,9 +180,9 @@ function Cuadre({ d, props, onSubir, onUmbrales }: { readonly d: CuadreSrVista; 
   const u = d.umbrales;
   return (
     <div className="stack" data-testid="sr-cuadre">
-      <Callout tone="neutral" data-testid="cuadre-regla-total">
+      <p className="m-0 text-xs text-muted-foreground" data-testid="cuadre-regla-total">
         {t("restaurantes.cfoSr.reglaTotal")}
-      </Callout>
+      </p>
       <ChartCard titulo={t("restaurantes.cfoSr.domicilioVs")} subtitulo={t("restaurantes.cfoSr.domicilioVsSub")} tamano="M">
         <BarrasAgrupadas
           series={[
@@ -270,7 +264,7 @@ export function CfoSoftRestaurant(props: CfoPaginaProps) {
   return (
     <PageContainer padding="none" data-testid="cfo-softrestaurant">
       <section aria-labelledby="sr-a" className="space-y-2.5">
-        <h2 id="sr-a" className="font-display text-base font-semibold">
+        <h2 id="sr-a" className="sec-t">
           {t("restaurantes.cfoSr.seccionComandas")}
         </h2>
         <CargaCfoVista carga={operacion.carga} onReintentar={operacion.recargar} etiqueta={t("restaurantes.cfoSr.cargandoComandas")}>
@@ -282,7 +276,7 @@ export function CfoSoftRestaurant(props: CfoPaginaProps) {
 
       <section aria-labelledby="sr-b" className="stack" data-testid="sr-bloque-importar">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 id="sr-b" className="font-display text-base font-semibold">
+          <h2 id="sr-b" className="sec-t">
             {t("restaurantes.cfoSr.seccionImportar")}
           </h2>
           {puedeImportar && (
@@ -301,7 +295,7 @@ export function CfoSoftRestaurant(props: CfoPaginaProps) {
       </section>
 
       <section aria-labelledby="sr-c" className="space-y-2.5">
-        <h2 id="sr-c" className="font-display text-base font-semibold">
+        <h2 id="sr-c" className="sec-t">
           {t("restaurantes.cfoSr.seccionCuadre")}
         </h2>
         <CargaCfoVista carga={cuadre.carga} onReintentar={cuadre.recargar} etiqueta={t("restaurantes.cfoSr.cargandoCuadre")}>

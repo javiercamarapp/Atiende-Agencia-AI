@@ -1,7 +1,7 @@
 // Probador de conversación del Agente de WhatsApp: gemelo del probador de voz (voz/GloboLlamada.tsx + VistaPreviaLlamada de @atiende/ui).
 //  · GLOBO flotante «Probar conversación» (glifo de WhatsApp) abajo a la derecha, mismas medidas y entrada que el de voz; se oculta mientras
 //    la vista previa está abierta.
-//  · VISTA PREVIA a pantalla completa (marco del shell en escritorio, <body> en móvil): cabecera «‹ Atrás», panel decorativo a la izquierda y el CHAT a
+//  · VISTA PREVIA a pantalla completa (fija, montada en <body>): cabecera «‹ Atrás», panel decorativo a la izquierda y el CHAT a
 //    la derecha, con la forma de WhatsApp (cabecera con avatar y estado, fondo con patrón, burbujas con cola, hora y palomitas, separador de fecha,
 //    agrupación, «escribiendo…», formato de texto, tarjeta del pedido simulado). Diálogo modal: foco atrapado, Escape y «Atrás» cierran.
 // Conectado al agente REAL en modo preview (la lógica de simulación no cambió):
@@ -13,7 +13,7 @@ import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react"
 import type { KeyboardEvent } from "react";
 import { createPortal } from "react-dom";
 import { Check, CheckCheck, RotateCcw, Send, SlidersHorizontal } from "lucide-react";
-import { Checkbox, FormField, Selector, useMarcoShell, useT } from "@atiende/ui";
+import { Checkbox, FormField, Selector, useT } from "@atiende/ui";
 import { restaurantesPreview } from "@atiende/ui/i18n/restaurantes/preview";
 import { hora24EsMx } from "../../../lib/formato-fecha.ts";
 import { enviarMensajePrueba } from "../lib/agente-whatsapp-client.ts";
@@ -99,10 +99,10 @@ export function WidgetWhatsApp({ apiBaseUrl, token, propertyId, nombreNegocio: n
   const panel = useRef<HTMLDivElement | null>(null);
   const yaAbrio = useRef(false);
   const idOpciones = useId();
-  const marco = useMarcoShell();
   const escritorio = useEscritorio();
-  // Móvil: pantalla completa fija sobre TODO, montada en <body>. Escritorio con marco del shell: cubre la barra superior y la página.
-  const enBody = escritorio === false;
+  // Siempre pantalla completa FIJA, montada en <body>: dentro del marco del shell (que mide lo que la página) el chat quedaba tan alto como la
+  // página y la cabecera y el botón «Atrás» se salían de la ventana. Sin matchMedia (`null`) se pinta en su sitio.
+  const enBody = escritorio !== null;
 
   // Clientes de la organización para «Simular cliente»: se piden en cada apertura.
   useEffect(() => {
@@ -421,7 +421,7 @@ export function WidgetWhatsApp({ apiBaseUrl, token, propertyId, nombreNegocio: n
     </div>
   );
 
-  const destino = enBody ? document.body : escritorio && marco ? marco : null;
+  const destino = enBody ? document.body : null;
 
   return (
     <>

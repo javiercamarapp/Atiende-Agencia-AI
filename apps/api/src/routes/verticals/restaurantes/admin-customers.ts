@@ -7,13 +7,15 @@
 // `:propertyId` del path solo resuelve `organizationId` real vía
 // `requirePropertyMembership`, igual que en las otras rutas de admin de esta fase.
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { CUSTOMER_FRECUENCIAS, CUSTOMER_ORDENES, CUSTOMER_SEGMENTOS, CUSTOMER_TIERS, ClienteMemoriaNoDisponibleError, esProcedenciaValida, IMPORTACION_MAX_FILAS, MANAGER_ROLES, STAFF_INVITE_ROLES, UUID_PATTERN, getCustomerDetailById, maskPhone, prepararImportacionClientes } from "@atiende/domain-restaurantes";
+import { puedeEjecutar, CUSTOMER_FRECUENCIAS, CUSTOMER_ORDENES, CUSTOMER_SEGMENTOS, CUSTOMER_TIERS, ClienteMemoriaNoDisponibleError, esProcedenciaValida, IMPORTACION_MAX_FILAS, MANAGER_ROLES, STAFF_INVITE_ROLES, UUID_PATTERN, getCustomerDetailById, maskPhone, prepararImportacionClientes } from "@atiende/domain-restaurantes";
 import type { CustomerAddressChanges, CustomerFrecuencia, CustomerListItem, CustomerOrdenCartera, CustomerSegmento, CustomerProfilePatch, CustomerTier, PreferenceAction } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
+import { assertAccion } from "./permisos-accion.ts";
 import { telefonoDeCliente, vistaMinimaPii } from "./pii-minimo.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
@@ -24,7 +26,12 @@ const IMPORT_BODY_MAX_BYTES = 4 * 1024 * 1024;
 const ERRORES_MAX_EN_RESPUESTA = 100;
 const HUELLA_PATTERN = /^[0-9a-f]{64}$/;
 
-function serializeCustomer(cust: CustomerListItem, minima: boolean) {
+/** El gasto de un cliente es venta agregada: solo `ventas.ver` (owner/admin). El `staff` ve quien es, cuantas veces pidio y donde. */
+function veGasto(c: Context<CoreAuthHonoEnv>): boolean {
+  return puedeEjecutar(c.get("verticalRole"), "ventas.ver");
+}
+
+function serializeCustomer(cust: CustomerListItem, minima: boolean, conGasto: boolean) {
   return {
     id: cust.id,
     name: cust.name,
@@ -34,7 +41,7 @@ function serializeCustomer(cust: CustomerListItem, minima: boolean) {
     lastOrderAt: cust.lastOrderAt,
     // Migracion 118 (sin ella no viajan): procedencia, gasto y pedidos vigentes, sucursales donde ha pedido. Sin PII.
     ...(cust.procedencia !== undefined ? { procedencia: cust.procedencia } : {}),
-    ...(cust.totalGastado !== undefined ? { totalGastado: cust.totalGastado } : {}),
+    ...(conGasto && cust.totalGastado !== undefined ? { totalGastado: cust.totalGastado } : {}),
     ...(cust.pedidosVigentes !== undefined ? { pedidosVigentes: cust.pedidosVigentes } : {}),
     ...(cust.marcas !== undefined ? { marcas: cust.marcas } : {}),
   };
@@ -177,13 +184,15 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
     const procedencia = parseProcedencia(c.req.query("procedencia"));
     const segmento = parseSegmento(c.req.query("segmento"));
     const orden = parseOrden(c.req.query("orden"));
+    // Ordenar por gasto dice quien gasta mas aunque el monto no viaje.
+    if (orden === "gastado") assertAccion(c, "ventas.ver");
     const page = await repo.listCustomers(c.get("organizationId"), { search, limit, cursor, nivel, frecuencia, inactivoDias, propertyId, procedencia, segmento, orden });
-    return c.json({ customers: page.customers.map((cust) => serializeCustomer(cust, vistaMinimaPii(c))), nextCursor: page.nextCursor, filtrosDisponibles: page.filtrosDisponibles });
+    return c.json({ customers: page.customers.map((cust) => serializeCustomer(cust, vistaMinimaPii(c), veGasto(c))), nextCursor: page.nextCursor, filtrosDisponibles: page.filtrosDisponibles });
   });
 
   // KPIs de cartera: total, recurrentes, ticket promedio y el cliente mas frecuente (telefono enmascarado).
   app.get("/v1/restaurantes/:propertyId/admin/customers/kpis", async (c) => {
-    assertVerticalRole(c, MANAGER_ROLES);
+    assertAccion(c, "ventas.ver");
     const repo = deps.restaurantesRepo(c.get("db"));
     const organizationId = c.get("organizationId");
     const kpis = await repo.getCarteraKpis(organizationId);
@@ -319,7 +328,9 @@ export function restaurantesAdminCustomersRoutes(deps: AppDeps): Hono<CoreAuthHo
     const customerId = requireUuid(c.req.param("customerId"), "customerId");
     const metricas = await deps.restaurantesRepo(c.get("db")).getCustomerMetricas(c.get("organizationId"), customerId);
     if (!metricas) throw Errors.notFound("Cliente no encontrado.");
-    return c.json({ metricas });
+    if (veGasto(c)) return c.json({ metricas });
+    const { totalGastado: _gasto, ticketPromedio: _ticket, ...sinDinero } = metricas;
+    return c.json({ metricas: sinDinero });
   });
 
   app.patch("/v1/restaurantes/:propertyId/admin/customers/:customerId", async (c) => {

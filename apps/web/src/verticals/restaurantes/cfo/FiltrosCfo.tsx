@@ -2,10 +2,10 @@
 // (para el admin acotado dice «Tus N sucursales»), «Comparar contra», conmutador Total / Por sucursal y Exportar.
 // Todo es un control real: el estado vive en la URL (la dueña de ese estado es `CfoLayout`), nada es maqueta.
 import { useEffect, useState } from "react";
-import { Download, FileSpreadsheet, FileText, Store } from "lucide-react";
+import { Download, Store } from "lucide-react";
 import { COMPARAR_CFO } from "@atiende/domain-restaurantes/cfo";
 import type { AlcanceVista, CompararCfo } from "@atiende/domain-restaurantes/cfo";
-import { Button, Checkbox, Input, Selector, Popover, PopoverContent, PopoverTrigger, RadioSegmentado, traductorActivo, useT } from "@atiende/ui";
+import { Button, Checkbox, Input, Selector, Popover, PopoverContent, PopoverTrigger, RadioSegmentado, cn, traductorActivo, useT } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { ATAJOS_RANGO, ETIQUETA_COMPARAR, atajoActivo, errorDeRango, etiquetaRango, type FiltrosCfo, type VistaCfo } from "./filtros-url.ts";
 import type { FormatoExportacionCfo } from "./cfo-client.ts";
@@ -104,12 +104,12 @@ function SelectorRango({ filtros, hoy, onCambiar }: Pick<FiltrosCfoProps, "filtr
     if (errorDeRango(nuevoDesde, nuevoHasta) === null) onCambiar({ desde: nuevoDesde, hasta: nuevoHasta });
   }
   return (
-    <div className="min-w-0 space-y-1.5">
+    <div className="min-w-0">
       <div className="flex flex-wrap items-center gap-2">
         <label htmlFor="cfo-rango" className="sr-only">
           {t("restaurantes.cfo.filtros.rango")}
         </label>
-        <Selector id="cfo-rango" size="sm" value={personalizado ? "personalizado" : activo} onChange={(e) => cambiarAtajo(e.target.value)} wrapperClassName="w-full sm:w-52" data-testid="filtro-rango">
+        <Selector id="cfo-rango" size="sm" value={personalizado ? "personalizado" : activo} onChange={(e) => cambiarAtajo(e.target.value)} wrapperClassName="w-full sm:w-40" data-testid="filtro-rango">
           {ATAJOS_RANGO.map((a) => (
             <option key={a.id} value={a.id}>
               {a.etiqueta}
@@ -122,26 +122,27 @@ function SelectorRango({ filtros, hoy, onCambiar }: Pick<FiltrosCfoProps, "filtr
             <label htmlFor="cfo-desde" className="sr-only">
               {t("restaurantes.cfo.filtros.desde")}
             </label>
-            <Input id="cfo-desde" type="date" value={desde} max={hoy} onChange={(e) => editar(e.target.value, hasta)} className="h-[var(--control-sm)] w-40" aria-invalid={error ? true : undefined} aria-describedby={error ? "cfo-rango-error" : undefined} />
+            <Input id="cfo-desde" type="date" value={desde} max={hoy} onChange={(e) => editar(e.target.value, hasta)} className="h-[var(--control-sm)] min-w-0 flex-1 sm:w-36 sm:flex-none" aria-invalid={error ? true : undefined} aria-describedby={error ? "cfo-rango-error" : undefined} />
             <span aria-hidden="true" className="text-xs text-muted-foreground">
               {t("restaurantes.cfo.filtros.separador")}
             </span>
             <label htmlFor="cfo-hasta" className="sr-only">
               {t("restaurantes.cfo.filtros.hasta")}
             </label>
-            <Input id="cfo-hasta" type="date" value={hasta} max={hoy} onChange={(e) => editar(desde, e.target.value)} className="h-[var(--control-sm)] w-40" aria-invalid={error ? true : undefined} aria-describedby={error ? "cfo-rango-error" : undefined} />
+            <Input id="cfo-hasta" type="date" value={hasta} max={hoy} onChange={(e) => editar(desde, e.target.value)} className="h-[var(--control-sm)] min-w-0 flex-1 sm:w-36 sm:flex-none" aria-invalid={error ? true : undefined} aria-describedby={error ? "cfo-rango-error" : undefined} />
           </>
+        )}
+        {!error && (
+          <p className={cn("text-xs text-muted-foreground", personalizado && "sr-only")} data-testid="rango-actual">
+            {etiquetaRango(filtros.desde, filtros.hasta)}
+          </p>
         )}
       </div>
       {error ? (
-        <p id="cfo-rango-error" role="alert" className="text-xs text-destructive">
+        <p id="cfo-rango-error" role="alert" className="mt-1 text-xs text-destructive">
           {error}
         </p>
-      ) : (
-        <p className="text-xs text-muted-foreground" data-testid="rango-actual">
-          {etiquetaRango(filtros.desde, filtros.hasta)}
-        </p>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -150,14 +151,14 @@ export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar }: 
   const t = useT(restaurantesCfo);
   return (
     <section aria-label={t("restaurantes.cfo.filtros.aria")} data-testid="cfo-filtros" className="min-w-0">
-      <div className="flex flex-wrap items-start gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <SelectorRango filtros={filtros} hoy={hoy} onCambiar={onCambiar} />
         <SelectorSucursales filtros={filtros} alcance={alcance} onCambiar={onCambiar} />
-        <div className="flex items-center gap-1.5">
-          <label htmlFor="cfo-comparar" className="text-xs text-muted-foreground">
+        <div className="flex w-full items-center gap-1.5 sm:w-auto">
+          <label htmlFor="cfo-comparar" className="shrink-0 text-xs text-muted-foreground">
             {t("restaurantes.cfo.filtros.comparar")}
           </label>
-          <Selector id="cfo-comparar" size="sm" value={filtros.comparar} onChange={(e) => onCambiar({ comparar: e.target.value as CompararCfo })} wrapperClassName="w-56" data-testid="filtro-comparar">
+          <Selector id="cfo-comparar" size="sm" value={filtros.comparar} onChange={(e) => onCambiar({ comparar: e.target.value as CompararCfo })} wrapperClassName="min-w-0 flex-1 sm:w-52 sm:flex-none" data-testid="filtro-comparar">
             {COMPARAR_CFO.map((c) => (
               <option key={c} value={c}>
                 {ETIQUETA_COMPARAR[c]}
@@ -182,15 +183,13 @@ export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar }: 
         </div>
         {exportar.visible && (
           <div className="flex items-center gap-1.5 md:ml-auto" role="group" aria-label={t("restaurantes.cfo.filtros.exportar")}>
-            <Download className="size-3.5 text-muted-foreground" aria-hidden="true" />
-            <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "xlsx"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("xlsx")} className="gap-1.5">
-              <FileSpreadsheet className="size-3.5" aria-hidden="true" />
-              {t("restaurantes.cfo.filtros.exportarExcel")}
+            <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "xlsx"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("xlsx")} className="gap-1.5" aria-label={t("restaurantes.cfo.filtros.exportarExcel")} title={t("restaurantes.cfo.filtros.exportarExcel")}>
+              <Download className="size-3.5" aria-hidden="true" />
+              {t("restaurantes.cfo.filtros.excel")}
             </Button>
-            <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "pdf"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("pdf")} className="gap-1.5">
-              <FileText className="size-3.5" aria-hidden="true" />
-              {t("restaurantes.cfo.filtros.exportarPdf")}
-
+            <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "pdf"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("pdf")} className="gap-1.5" aria-label={t("restaurantes.cfo.filtros.exportarPdf")} title={t("restaurantes.cfo.filtros.exportarPdf")}>
+              <Download className="size-3.5" aria-hidden="true" />
+              {t("restaurantes.cfo.filtros.pdf")}
             </Button>
           </div>
         )}

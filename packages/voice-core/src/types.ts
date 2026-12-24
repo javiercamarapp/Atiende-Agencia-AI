@@ -1,4 +1,4 @@
-// Tipos GENERICOS del backend de voz compartido por las verticales (restaurantes, hoteles y, despues, citas/licitaciones).
+// Tipos GENERICOS del backend de voz compartido por las verticales.
 // La escalera de proveedores es la misma para todas (`config-plataforma.ts`): Gemini 3.8 Live -> cascada OpenRouter -> humano/buzon con callback
 // (sin ElevenLabs ni gpt-live). `VozProveedorId` es solo el valor de la COLUMNA `proveedor` de las tablas de voz ya migradas (su CHECK admite
 // `gemini-3.8-live`, `gpt-live-1` y `elevenlabs-agents`); `gpt-live-1` ya no lo atiende nadie, queda como valor historico permitido por esa restriccion.
@@ -14,7 +14,7 @@ export function proveedorDeFila(valor: string): VozProveedorId {
 }
 
 /** Resultados que la maquina de la llamada decide por si sola, sin saber de la vertical. Cada vertical agrega UNO propio: el de
- * "la llamada logro su objetivo" (restaurantes: `pedido_creado`; hoteles: `pre_reserva_creada`). */
+ * "la llamada logro su objetivo" (restaurantes: `pedido_creado`). */
 export type VozResultadoBase = "escalado" | "abandonado";
 
 export type VozRolTurno = "cliente" | "agente" | "herramienta";

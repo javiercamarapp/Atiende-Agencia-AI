@@ -168,7 +168,7 @@ describe("costo por llamada (config unica de plataforma)", () => {
 
   it("un evento por escalon con ref_id `<llamada>:<escalon>` (idempotente) y proveedor = escalon", () => {
     const eventos = eventosCostoLlamada({
-      vertical: "hoteles",
+      vertical: "restaurantes",
       llamadaId: "abc",
       organizationId: "org",
       propertyId: "prop",
@@ -179,15 +179,15 @@ describe("costo por llamada (config unica de plataforma)", () => {
       ],
     });
     expect(eventos.map((e) => [e.proveedor, e.refTipo, e.refId, e.unidad, e.categoria, e.cantidad, e.costoEstimado])).toEqual([
-      ["gemini-3.8-live", "voz_hoteles", "abc:gemini-3.8-live", "segundo", "voz", 30, true],
-      ["cascada-openrouter", "voz_hoteles", "abc:cascada-openrouter", "segundo", "voz", 60, true],
+      ["gemini-3.8-live", "voz_restaurantes", "abc:gemini-3.8-live", "segundo", "voz", 30, true],
+      ["cascada-openrouter", "voz_restaurantes", "abc:cascada-openrouter", "segundo", "voz", 60, true],
     ]);
     expect(costoTotalMicroUsd(eventos)).toBe(costoEstimadoMicroUsd("gemini-3.8-live", 30) + VOZ_PLATAFORMA.cascada.precioMicroUsdPorMinuto);
   });
 
   it("el costo que reporta el escalon solo SUBE la estimacion por minuto, nunca la baja; dos tramos del mismo escalon se suman", () => {
     const [e] = eventosCostoLlamada({
-      vertical: "hoteles",
+      vertical: "restaurantes",
       llamadaId: "x",
       organizationId: "o",
       propertyId: null,
@@ -199,14 +199,14 @@ describe("costo por llamada (config unica de plataforma)", () => {
     });
     expect(e!.costoMicroUsd).toBe(100_000);
     expect(e!.cantidad).toBe(12);
-    const [b] = eventosCostoLlamada({ vertical: "hoteles", llamadaId: "y", organizationId: "o", propertyId: null, ocurridoEn: "t", tramos: [{ escalon: "gemini-3.8-live", duracionS: 60, costoReportadoMicroUsd: 5 }] });
+    const [b] = eventosCostoLlamada({ vertical: "restaurantes", llamadaId: "y", organizationId: "o", propertyId: null, ocurridoEn: "t", tramos: [{ escalon: "gemini-3.8-live", duracionS: 60, costoReportadoMicroUsd: 5 }] });
     expect(b!.costoMicroUsd).toBe(VOZ_PLATAFORMA.gemini.precioMicroUsdPorMinuto);
   });
 
   it("sin tramos o con tramos vacios no hay evento; una vertical invalida se rechaza (ref_tipo del SQL)", () => {
-    expect(eventosCostoLlamada({ vertical: "hoteles", llamadaId: "z", organizationId: "o", propertyId: null, ocurridoEn: "t", tramos: [] })).toEqual([]);
-    expect(eventosCostoLlamada({ vertical: "hoteles", llamadaId: "z", organizationId: "o", propertyId: null, ocurridoEn: "t", tramos: [{ escalon: "gemini-3.8-live", duracionS: 0, costoReportadoMicroUsd: 0 }] })).toEqual([]);
-    expect(() => eventosCostoLlamada({ vertical: "Hoteles; drop", llamadaId: "z", organizationId: "o", propertyId: null, ocurridoEn: "t", tramos: [] })).toThrow();
+    expect(eventosCostoLlamada({ vertical: "restaurantes", llamadaId: "z", organizationId: "o", propertyId: null, ocurridoEn: "t", tramos: [] })).toEqual([]);
+    expect(eventosCostoLlamada({ vertical: "restaurantes", llamadaId: "z", organizationId: "o", propertyId: null, ocurridoEn: "t", tramos: [{ escalon: "gemini-3.8-live", duracionS: 0, costoReportadoMicroUsd: 0 }] })).toEqual([]);
+    expect(() => eventosCostoLlamada({ vertical: "Restaurantes; drop", llamadaId: "z", organizationId: "o", propertyId: null, ocurridoEn: "t", tramos: [] })).toThrow();
   });
 });
 

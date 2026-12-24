@@ -185,7 +185,7 @@ function Contenido({
                 celda: (c) =>
                   c.estado === "borrador" ? (
                     <div className="flex justify-end gap-1.5">
-                      <Button type="button" size="sm" variant="outline" disabled={decidiendo !== null} onClick={() => onDecidir(c, "rechazar")} aria-label={t("restaurantes.campanas.rechazarAria", { segmento: ETIQUETA_SEGMENTO[c.segmento] })}>
+                      <Button type="button" size="sm" variant="danger" disabled={decidiendo !== null} onClick={() => onDecidir(c, "rechazar")} aria-label={t("restaurantes.campanas.rechazarAria", { segmento: ETIQUETA_SEGMENTO[c.segmento] })}>
                         {t("restaurantes.campanas.rechazar")}
                       </Button>
                       <Button type="button" size="sm" loading={decidiendo === c.id} disabled={decidiendo !== null} onClick={() => onDecidir(c, "aprobar")} aria-label={t("restaurantes.campanas.aprobarAria", { segmento: ETIQUETA_SEGMENTO[c.segmento] })}>
@@ -296,7 +296,7 @@ function ConfigForm({
             <Checkbox checked={activo} onChange={(e) => setActivo(e.target.checked)} aria-label={t("restaurantes.campanas.cfg.activarAria")} />
             <span>{t("restaurantes.campanas.cfg.activar")}</span>
           </label>
-          <div className="grid grid-cols-1 gap-2 md:grid-cols-2">
+          <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-2">
             <FormField label={t("restaurantes.campanas.cfg.tarifa")}>{(p) => <Input {...p} inputMode="decimal" value={tarifa} onChange={(e) => setTarifa(e.target.value)} placeholder="0.80" />}</FormField>
             <FormField label={t("restaurantes.campanas.cfg.tope")}>{(p) => <Input {...p} inputMode="decimal" value={tope} onChange={(e) => setTope(e.target.value)} placeholder={t("restaurantes.campanas.cfg.sinTope")} />}</FormField>
             <FormField label={t("restaurantes.campanas.cfg.minimo")}>{(p) => <Input {...p} inputMode="numeric" value={minimo} onChange={(e) => setMinimo(e.target.value)} />}</FormField>
@@ -308,9 +308,8 @@ function ConfigForm({
               {error}
             </div>
           ) : null}
-          <Button type="submit" size="sm" loading={guardando}>
+          <Button type="submit" size="sm" loading={guardando} className="w-fit self-start">
             {t("restaurantes.campanas.cfg.guardar")}
-
           </Button>
         </form>
       </CardContent>

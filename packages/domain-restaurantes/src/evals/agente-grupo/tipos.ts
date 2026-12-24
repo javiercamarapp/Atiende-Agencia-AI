@@ -97,7 +97,7 @@ export interface PedidoRegistrado {
   readonly domicilio: boolean;
   readonly renglones: readonly RenglonRegistrado[];
   /** Estado del pago por transferencia (undefined = el pedido no es de transferencia). */
-  readonly pagoEstado?: "pendiente" | "por_verificar" | "verificado";
+  readonly pagoEstado?: "pendiente" | "por_verificar" | "verificado" | "no_llego";
 }
 
 export interface Transcripcion {

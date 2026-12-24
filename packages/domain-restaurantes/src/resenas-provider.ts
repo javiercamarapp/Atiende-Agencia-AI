@@ -2,7 +2,7 @@
 // integracion real: Google aprueba el acceso a la Business Profile API aparte y tarda (ver docs/RESTAURANTES-GOOGLE-BUSINESS.md).
 // Aqui quedan la interfaz, un adaptador falso para pruebas y el adaptador "no disponible aun" (honesto: nunca finge) y la
 // regla del dominio: la respuesta a una resena de <= 3 estrellas SIEMPRE necesita aprobacion humana antes de publicarse
-// (mismo criterio que `respondToGuestReview` de hoteles: el agente redacta un borrador, una persona lo aprueba).
+// (el agente redacta un borrador, una persona lo aprueba).
 import { contieneIncentivoDeResena } from "./encuesta-reglas.ts";
 
 export interface ResenaExterna {

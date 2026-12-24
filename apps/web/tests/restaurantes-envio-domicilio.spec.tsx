@@ -42,7 +42,7 @@ describe("Envío a domicilio de la sucursal", () => {
     montarTarifa();
     expect(texto()).toContain("Cargando tarifa de envío…");
     await settle();
-    expect(texto()).toContain("Esta sucursal no cobra envío.");
+    expect(texto()).toContain("Hoy esta sucursal no cobra envío.");
     expect(rendered!.container.querySelector("table")).toBeNull();
     expect(boton("Guardar tarifa")!.disabled).toBe(true);
     expect(boton("Quitar tarifa")).toBeUndefined();
@@ -79,7 +79,7 @@ describe("Envío a domicilio de la sucursal", () => {
     changeValue(input("base"), "40");
     changeValue(input("kmIncluidos"), "4");
     await settle();
-    expect(texto()).toContain("Revise la tarifa");
+    expect(texto()).toContain("Completa base, km incluidos");
     expect(boton("Guardar tarifa")!.disabled).toBe(true);
     expect(tarifaDeBorrador({ base: "40", kmIncluidos: "4", precioKmAdicional: "7", recargoLluvia: "", kmMaximo: "3" })).toBeNull();
     expect(tarifaDeBorrador({ base: "40", kmIncluidos: "4", precioKmAdicional: "-1", recargoLluvia: "", kmMaximo: "" })).toBeNull();
@@ -101,14 +101,14 @@ describe("Envío a domicilio de la sucursal", () => {
     await settle();
     const put = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT")!;
     expect(JSON.parse(String((put[1] as RequestInit).body))).toEqual({ tarifa: null });
-    expect(texto()).toContain("Esta sucursal no cobra envío.");
+    expect(texto()).toContain("Hoy esta sucursal no cobra envío.");
   });
 
   it("base sin la 115: estado honesto, sin campos", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ disponible: false, tarifa: null, tabulador: [] })));
     montarTarifa();
     await settle();
-    expect(texto()).toContain("No disponible aún: la base todavía no tiene la migración 115");
+    expect(texto()).toContain("Aún no disponible en este negocio");
     expect(rendered!.container.querySelector("#envio-base-suc-1")).toBeNull();
   });
 
@@ -145,7 +145,7 @@ describe("Interruptor «Lluvia» de En vivo", () => {
     const sw = rendered!.container.querySelector<HTMLButtonElement>('[role="switch"]')!;
     expect(sw.getAttribute("aria-checked")).toBe("false");
     expect(texto()).toContain("Lluvia");
-    expect(texto()).toContain("suma $10.00 de recargo");
+    expect(texto()).toContain("Suma $10.00 al envío");
     click(sw);
     await settle();
     const put = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT")!;
@@ -158,7 +158,7 @@ describe("Interruptor «Lluvia» de En vivo", () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ disponible: true, lloviendo: false, cambiadaAt: null, recargoLluvia: null, conTarifa: false })));
     montarLluvia();
     await settle();
-    expect(texto()).toContain("Esta sucursal no cobra envío");
+    expect(texto()).toContain("Sin cobro de envío");
   });
 
   it("base sin la 115: sin interruptor, estado honesto", async () => {
@@ -166,7 +166,7 @@ describe("Interruptor «Lluvia» de En vivo", () => {
     montarLluvia();
     await settle();
     expect(rendered!.container.querySelector('[role="switch"]')).toBeNull();
-    expect(texto()).toContain("no disponible aún (requiere la migración 115)");
+    expect(texto()).toContain("Lluvia: no disponible aún en tu cuenta");
   });
 
   it("error al leer con reintento", async () => {

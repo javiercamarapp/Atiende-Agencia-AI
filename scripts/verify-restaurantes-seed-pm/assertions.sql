@@ -955,7 +955,8 @@ rollback;
 \echo '=== D2. RECHAZADO (debe fallar): el slug ya existe en OTRA vertical; el seed aborta y no toca esa organizacion ==='
 begin;
 -- as should_fail (la excepcion del seed termina el escenario con ERROR)
-insert into core.organization (vertical, name, slug) values ('hoteles', 'Hotel con slug ajeno', 'los-taquitos-de-pm');
+alter table core.organization drop constraint organization_vertical_check;
+insert into core.organization (vertical, name, slug) values ('otro_giro', 'Otro giro con slug ajeno', 'los-taquitos-de-pm');
 select public.seed_pm_demo() as should_fail;
 rollback;
 

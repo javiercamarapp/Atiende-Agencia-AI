@@ -5,9 +5,11 @@ import type {
   CallbackEstado,
   CallbackIntentoEntrada,
   CallbackItem,
+  ContextoRetomar,
   ConversacionCanal,
   ConversacionDetalle,
   ConversacionesLectura,
+  NotaInterna,
   TurnoEntrada,
   TurnoPersonal,
 } from "./types.ts";
@@ -27,6 +29,10 @@ export interface ConversacionesRepository {
   agregarNota(organizationId: string, propertyId: string, handoffId: string, texto: string): Promise<string>;
   /** Responde por WhatsApp como la persona que tiene la toma; devuelve el id del outbox. */
   responderWhatsapp(organizationId: string, propertyId: string, handoffId: string, texto: string): Promise<string>;
+  /** Datos de una toma de WhatsApp de esa sucursal para retomarla con plantilla, o `null` si no existe o no se puede ver. */
+  contextoRetomar(organizationId: string, propertyId: string, handoffId: string): Promise<ConversacionesLectura<ContextoRetomar | null>>;
+  /** Notas internas de la toma, para saber si ya se envio el mensaje de seguimiento. */
+  listarNotas(organizationId: string, propertyId: string, handoffId: string): Promise<ConversacionesLectura<readonly NotaInterna[]>>;
 
   listarTurnos(organizationId: string, propertyId: string): Promise<ConversacionesLectura<readonly TurnoPersonal[]>>;
   /** Reemplaza TODOS los turnos de la sucursal (atomico dentro de la transaccion del request). */

@@ -9,7 +9,7 @@ import { crearTransporteCopiloto } from "../src/lib/copiloto/transporte.ts";
 import { ValoracionesCopiloto, pctUtil, textoMotivos, type RespuestaValoraciones } from "../src/superadmin/components/ValoracionesCopiloto.tsx";
 import { renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
-const BASE = "https://api.example.test/hoteles/p1/chat-datos";
+const BASE = "https://api.example.test/restaurantes/p1/chat-datos";
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 describe("transporte: valorar", () => {

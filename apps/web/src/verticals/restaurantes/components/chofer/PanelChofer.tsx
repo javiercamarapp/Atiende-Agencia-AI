@@ -4,7 +4,7 @@
 // conserva tal cual hasta que «Hoy» del servidor nuevo cubra el mismo cuadre.
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
-import { CompartirUbicacion } from "./CompartirUbicacion.tsx";
+import { CompartirUbicacion, UBICACION_AUTORIZADA } from "./CompartirUbicacion.tsx";
 import { PageContainer, Tabs, TabsContent, TabsList, TabsTrigger, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import { HistorialDiaTab, MiPerfilTab } from "../RepartidorPestanas.tsx";
@@ -31,7 +31,7 @@ export function PanelChofer({ legado, ...conexion }: PanelChoferProps) {
     <main id={modo === "nuevo" ? "contenido-principal" : undefined} tabIndex={-1} className="min-h-screen bg-background focus:outline-none" hidden={modo !== "nuevo"}>
       <PageContainer padding="default" className="mx-auto max-w-2xl gap-4">
         <h1 className="m-0 font-display text-xl font-semibold text-foreground">{t("restaurantes.chofer.titulo")}</h1>
-        <CompartirUbicacion apiBaseUrl={conexion.apiBaseUrl} token={conexion.token} propertyId={conexion.propertyId} />
+        {UBICACION_AUTORIZADA && <CompartirUbicacion apiBaseUrl={conexion.apiBaseUrl} token={conexion.token} propertyId={conexion.propertyId} />}
         <Tabs defaultValue="entregas" className="flex flex-col gap-3">
           <TabsList>
             <TabsTrigger value="entregas">{t("restaurantes.chofer.tab.enCamino")}</TabsTrigger>

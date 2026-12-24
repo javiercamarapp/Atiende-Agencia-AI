@@ -2,9 +2,8 @@
 # Verificación manual, opt-in, contra un Postgres LOCAL real — reproduce el
 # hallazgo de la auditoría a2b (CRÍTICO): "el drenado inline de WhatsApp aborta la
 # transacción de negocio en sesión de staff" (ver assertions.sql para el mecanismo
-# completo, ANTES/DESPUÉS del hotfix de SAVEPOINT). Copia adaptada de
-# scripts/verify-correo-inline-sesion-staff/run.sh (mismo primo de bug, mismo
-# hotfix, cerrado en PR #166 para correo).
+# completo, ANTES/DESPUÉS del hotfix de SAVEPOINT). El mismo
+# defecto se cerró en PR #166 para correo.
 #
 # Requiere `initdb`/`pg_ctl`/`psql` en PATH (Postgres instalado localmente — en
 # este entorno vienen con `brew install postgresql`). Si no están disponibles,

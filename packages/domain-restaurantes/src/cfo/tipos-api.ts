@@ -253,7 +253,7 @@ export interface VentasVista extends VistaCfoBase {
   readonly serieComparativo: readonly PuntoSerie[] | null;
   readonly porCanal: readonly FilaCanalApi[];
   readonly heatmap: readonly CeldaHeatmap[];
-  readonly formaPago: ReadonlyArray<{ readonly formaPago: "efectivo" | "tarjeta" | "sin_dato"; readonly pedidos: number; readonly netaCentavos: number }>;
+  readonly formaPago: ReadonlyArray<{ readonly formaPago: "efectivo" | "tarjeta" | "transferencia" | "sin_dato"; readonly pedidos: number; readonly netaCentavos: number }>;
   readonly propinas: { readonly tarjetaCentavos: Cifra; readonly nota: string };
   readonly cancelaciones: {
     readonly cancelados: number;

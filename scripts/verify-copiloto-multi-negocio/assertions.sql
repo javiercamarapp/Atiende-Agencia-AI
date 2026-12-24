@@ -4,25 +4,15 @@
 -- Alias `should_fail` = debe terminar en ERROR; alias `..._deberia_ser_N` = el valor esperado (ver scripts/verify-real-postgres-ci/run-gate.mjs).
 -- Datos ficticios. Sesion de sistema = sin `set local role` ni claim; usuario real = `set local role authenticated` + claim `request.jwt.claim.sub`.
 -- Sujetos: c1 superadmin completo, c2 superadmin restringido a finanzas, c3 miembro de R1 (no superadmin), c4 sin nada.
--- Organizaciones: R1 restaurantes (con actividad), R2 restaurantes (SIN actividad); H1/H2 hoteles, L1 licitaciones, D1 despachos, RE1 rentas
--- y CI1 citas son filas historicas de verticales retiradas (Atiende es solo restaurantes desde el 21-dic-2026, migraciones 0103-0107):
--- la funcion ya no produce filas para ellas. Ventana: 2026-09-01..2026-09-30, hoy = 2026-09-30.
+-- Organizaciones: R1 restaurantes (con actividad), R2 restaurantes (SIN actividad). Ventana: 2026-09-01..2026-09-30, hoy = 2026-09-30.
 \pset pager off
 
 insert into core.organization (id, vertical, name, slug) values
   ('00000000-0000-0000-0000-0000000a5d01', 'restaurantes', 'Taqueria R1', 'taqueria-r1-multi'),
-  ('00000000-0000-0000-0000-0000000a5d02', 'restaurantes', 'Taqueria R2 sin ventas', 'taqueria-r2-multi'),
-  ('00000000-0000-0000-0000-0000000a5d03', 'hoteles', 'Hotel H1', 'hotel-h1-multi'),
-  ('00000000-0000-0000-0000-0000000a5d04', 'hoteles', 'Hotel H2 sin reservas', 'hotel-h2-multi'),
-  ('00000000-0000-0000-0000-0000000a5d05', 'licitaciones', 'Licitadora L1', 'licitadora-l1-multi'),
-  ('00000000-0000-0000-0000-0000000a5d06', 'despachos', 'Despacho D1', 'despacho-d1-multi'),
-  ('00000000-0000-0000-0000-0000000a5d07', 'rentas', 'Renta RE1', 'renta-re1-multi'),
-  ('00000000-0000-0000-0000-0000000a5d08', 'citas', 'Clinica CI1', 'clinica-ci1-multi')
+  ('00000000-0000-0000-0000-0000000a5d02', 'restaurantes', 'Taqueria R2 sin ventas', 'taqueria-r2-multi')
 on conflict do nothing;
 insert into core.property (id, organization_id, vertical, name) values
-  ('00000000-0000-0000-0000-0000000a5e01', '00000000-0000-0000-0000-0000000a5d01', 'restaurantes', 'R1 centro'),
-  ('00000000-0000-0000-0000-0000000a5e02', '00000000-0000-0000-0000-0000000a5d03', 'hoteles', 'H1 principal'),
-  ('00000000-0000-0000-0000-0000000a5e03', '00000000-0000-0000-0000-0000000a5d06', 'despachos', 'D1 oficina')
+  ('00000000-0000-0000-0000-0000000a5e01', '00000000-0000-0000-0000-0000000a5d01', 'restaurantes', 'R1 centro')
 on conflict do nothing;
 insert into core.staff_user (id, email, full_name, created_via) values
   ('00000000-0000-0000-0000-0000000a5c01', 'multi-c1@example.com', 'C1', 'seed'),
@@ -52,26 +42,26 @@ insert into core.data_chat_conversation (id, scope, organization_id, vertical, p
   ('00000000-0000-0000-0000-0000000a5b02', 'plataforma', null, 'plataforma', null, '00000000-0000-0000-0000-0000000a5c02', 'Resumen de plataforma c2', 2)
 on conflict do nothing;
 
-\echo '1. c1 superadmin: una fila por cada organizacion de restaurantes sembrada (2), incluida la SIN actividad; ninguna de las verticales retiradas'
+\echo '1. c1 superadmin: una fila por cada organizacion de restaurantes sembrada (2), incluida la SIN actividad'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
-select count(*)::int as filas_deberia_ser_2 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02','00000000-0000-0000-0000-0000000a5d03','00000000-0000-0000-0000-0000000a5d04','00000000-0000-0000-0000-0000000a5d05','00000000-0000-0000-0000-0000000a5d06');
+select count(*)::int as filas_deberia_ser_2 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02');
 rollback;
 
-\echo '1b. restaurantes se lee de verdad: ninguna organizacion sembrada cae a razon = fuente_no_migrada (un error de columna no se degrada en silencio); las verticales retiradas ya no producen fila: ver 1c'
+\echo '1b. restaurantes se lee de verdad: ninguna organizacion sembrada cae a razon = fuente_no_migrada (un error de columna no se degrada en silencio)'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
-select count(*)::int as sin_razon_deberia_ser_2 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02','00000000-0000-0000-0000-0000000a5d03','00000000-0000-0000-0000-0000000a5d04','00000000-0000-0000-0000-0000000a5d05','00000000-0000-0000-0000-0000000a5d06','00000000-0000-0000-0000-0000000a5d08') and razon is null;
+select count(*)::int as sin_razon_deberia_ser_2 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02') and razon is null;
 select count(*)::int as con_razon_deberia_ser_0 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where razon is not null;
 rollback;
 
-\echo '1c. verticales retiradas (rentas 0103; hoteles, citas, despachos y licitaciones 0105): ninguna fila, ni siquiera fuente_no_migrada; la funcion ya no lee sus esquemas'
+\echo '1c. ninguna fila es de otro giro'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
-select count(*)::int as filas_rentas_deberia_ser_0 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where organization_id in ('00000000-0000-0000-0000-0000000a5d03','00000000-0000-0000-0000-0000000a5d04','00000000-0000-0000-0000-0000000a5d05','00000000-0000-0000-0000-0000000a5d06','00000000-0000-0000-0000-0000000a5d07','00000000-0000-0000-0000-0000000a5d08') or vertical <> 'restaurantes';
+select count(*)::int as filas_de_otro_giro_deberia_ser_0 from core.get_operaciones_por_organizacion_for_superadmin('00000000-0000-0000-0000-0000000a5c01', '2026-09-01','2026-09-30','2026-09-30') where vertical <> 'restaurantes';
 rollback;
 
 \echo '2. R1: 2 pedidos (los cancelados no cuentan), ingresos 300, 1 escalacion y 1 pedido abierto'
@@ -160,15 +150,15 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
-select core.log_superadmin_org_access('00000000-0000-0000-0000-0000000a5c01', array['00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d03','00000000-0000-0000-0000-0000000a5eee']::uuid[], 'ranking_actividad', '{"metrica":"operaciones"}'::jsonb) as registradas_deberia_ser_2;
+select core.log_superadmin_org_access('00000000-0000-0000-0000-0000000a5c01', array['00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02','00000000-0000-0000-0000-0000000a5eee']::uuid[], 'ranking_actividad', '{"metrica":"operaciones"}'::jsonb) as registradas_deberia_ser_2;
 rollback;
 
 \echo '17. la lectura de la bitacora devuelve quien, que organizacion y que herramienta'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a5c01', true);
-select core.log_superadmin_org_access('00000000-0000-0000-0000-0000000a5c01', array['00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d03']::uuid[], 'operaciones_organizacion', '{}'::jsonb);
-select count(*)::int as bitacora_deberia_ser_2 from core.list_superadmin_org_access_for_superadmin('00000000-0000-0000-0000-0000000a5c01', 50) where actor_user_id = '00000000-0000-0000-0000-0000000a5c01' and tool = 'operaciones_organizacion' and organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d03') and vertical in ('restaurantes','hoteles');
+select core.log_superadmin_org_access('00000000-0000-0000-0000-0000000a5c01', array['00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02']::uuid[], 'operaciones_organizacion', '{}'::jsonb);
+select count(*)::int as bitacora_deberia_ser_2 from core.list_superadmin_org_access_for_superadmin('00000000-0000-0000-0000-0000000a5c01', 50) where actor_user_id = '00000000-0000-0000-0000-0000000a5c01' and tool = 'operaciones_organizacion' and organization_id in ('00000000-0000-0000-0000-0000000a5d01','00000000-0000-0000-0000-0000000a5d02') and vertical = 'restaurantes';
 rollback;
 
 \echo '18. finanzas no puede registrar accesos a organizaciones'

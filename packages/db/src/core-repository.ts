@@ -1,7 +1,7 @@
 // Puerto de acceso a `core.staff_user`/`core.membership`/`core.organization`, para
 // las rutas núcleo de login (`POST /auth/login`, `/auth/refresh`, `/auth/me`,
 // `/auth/select-org` — ver diseño Fase 1 §5: "no son de domain-restaurantes, son
-// núcleo compartido, igual patrón que hoteles apps/api/src/routes/auth.ts").
+// núcleo compartido").
 //
 // Mismo patrón dual de adaptador que ya usa `@atiende/core-conversation`
 // (`InMemoryLockStore`/`RedisLockStore` implementando el mismo `LockStore`):
@@ -22,7 +22,7 @@
 //
 // Los 5 métodos nuevos se reparten en DOS interfaces con ciclo de vida de sesión
 // DISTINTO, mismo criterio que ya separa `coreRepo` (objeto fijo, sesión de sistema
-// `userId: null`) de `restaurantesRepo`/`rentasOwnerPortalRepo` (fábricas
+// `userId: null`) de `restaurantesRepo` (fábrica
 // `(db) => Repo`, sesión real por-request):
 //   - `findStaffInviteByTokenHash`/`acceptStaffInvite` se quedan en `CoreRepository`
 //     (esta interfaz): igual que login, el invitado que acepta NO tiene sesión
@@ -64,6 +64,9 @@ export interface StaffUserRow {
    *  ver `InMemoryCoreRepository.findStaffByEmail`/`findStaffById`, que lo completan
    *  con `null` cuando no se fijó explícito. */
   readonly sessionsRevokedAt?: string | null;
+  /** Tiene un segundo factor confirmado (migración 0116): el inicio de sesión debe pedirlo. `undefined` = base sin la 0116 (nadie puede activarlo aún).
+   *  Llega en la misma fila que identifica a la persona, así que no hay una segunda lectura que pueda fallar y dejar pasar. */
+  readonly segundoFactorActivo?: boolean;
 }
 
 export interface MembershipRow {
@@ -172,8 +175,7 @@ export interface AcceptStaffInviteResult {
   readonly propertyIds: readonly string[] | null;
 }
 
-/** Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de
- *  hoteles"): input de `CoreRepository.revokeRefreshToken` — persiste el `jti` del
+/** Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel"): input de `CoreRepository.revokeRefreshToken` — persiste el `jti` del
  *  refresh token (nunca el JWT completo, mismo criterio que un password/token de
  *  invitación) en `core.revoked_refresh_token`. `expiresAt` es la expiración NATURAL
  *  del propio refresh token (su claim `exp`), no cuándo se revocó — sirve para que un
@@ -317,6 +319,8 @@ export type BillingWebhookTxRepository = Pick<
 export interface CoreRepository {
   findStaffByEmail(email: string): Promise<StaffUserRow | null>;
   findStaffById(id: string): Promise<StaffUserRow | null>;
+  /** Membresias que llegan a la sesion. Las de organizaciones archivadas (migracion 0109) no se devuelven: el filtro vive en
+   *  `core.find_memberships_by_user_id`; contra la base sin migrar no hay archivadas y el resultado es el de siempre. */
   findMembershipsByUserId(userId: string): Promise<readonly MembershipRow[]>;
   /** Diseno del panel por organizacion (`core.organization.diseno`, migracion 0060): solo las organizaciones pedidas que
    *  tienen un valor (hoy solo `ds3`). Mapa vacio contra la base sin migrar (42703). Solo presentacion: nunca autoriza nada. */
@@ -459,15 +463,6 @@ export interface CoreRepository {
    *  cual). Lanza `ProspectoNotFoundError` si el id no existe (SQLSTATE P0002, ver
    *  `core.update_prospecto_for_superadmin`). */
   updateProspectoForSuperadmin(callerId: string, prospectoId: string, estado: string | null, notas: string | null): Promise<ProspectoRow>;
-  /** "Entrar a los otros paneles" (ver `supabase/migrations/20240101000119_0014_
-   *  superadmin_demo_access.sql`) — NO es un mecanismo de impersonación nuevo: crea,
-   *  de forma idempotente, una organización DEMO real para `vertical` (si no existe
-   *  todavía) y una fila real de `core.membership` que vincula a `callerId` con ella
-   *  (rol de acceso total real de esa vertical). El caller HTTP encadena esto con el
-   *  `POST /auth/select-org` YA existente para obtener una sesión real del Shell de
-   *  esa vertical — cero superficie de autorización nueva, mismo modelo que protege
-   *  a cualquier cliente real. */
-  ensureDemoAccessForSuperadmin(callerId: string, vertical: string): Promise<{ readonly organizationId: string; readonly slug: string }>;
 
   // ---- Suscripción SaaS propia de Atiende (rubro P1 #6 de la auditoría) — sesión
   // de sistema igual que el resto de este archivo: ninguno de los 5 métodos
@@ -815,8 +810,7 @@ export interface CoreStaffRepository {
 }
 
 /** Lanzado por `acceptStaffInvite` cuando el token no existe, ya no está pendiente, o
- *  expiró — un solo código para los 3 casos (mismo criterio que
- *  `RentasPropertyOwnerInviteTokenInvalido` del portal de propietario: nunca se
+ *  expiró — un solo código para los 3 casos (nunca se
  *  distingue "expiró" de "ya usado" en la respuesta, para no filtrarle a un atacante
  *  cuál de los dos aplica). */
 export class StaffInviteInvalidError extends Error {

@@ -8,7 +8,7 @@
 
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000f7500', 'restaurantes', 'Org A guia', 'org-guia-a', 'active'),
-  ('00000000-0000-0000-0000-0000000f7501', 'citas', 'Org B guia', 'org-guia-b', 'active')
+  ('00000000-0000-0000-0000-0000000f7501', 'restaurantes', 'Org B guia', 'org-guia-b', 'active')
 on conflict do nothing;
 insert into core.staff_user (id, email, full_name, created_via) values
   ('00000000-0000-0000-0000-0000000f7520', 'owner-a-guia@example.com', 'Owner A', 'seed'),
@@ -83,11 +83,11 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7520
 select core.guardar_onboarding_progreso('no-existe', 'restaurantes.owner', null, null, true, false, false, false, false) as should_fail;
 rollback;
 
-\echo '8. pista de otra vertical: 22023 -- RECHAZADO'
+\echo '8. pista de otro giro: 22023 -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7520', true);
-select core.guardar_onboarding_progreso('org-guia-a', 'citas.owner', null, null, true, false, false, false, false) as should_fail;
+select core.guardar_onboarding_progreso('org-guia-a', 'otro_giro.owner', null, null, true, false, false, false, false) as should_fail;
 rollback;
 
 \echo '8b. rol inventado en la pista (el owner no es admin): 22023 -- RECHAZADO'

@@ -64,8 +64,7 @@ describe("login", () => {
   });
 });
 
-// Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de
-// hoteles") — ver POST /auth/logout en apps/api/src/routes/auth.ts.
+// Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel") — ver POST /auth/logout en apps/api/src/routes/auth.ts.
 describe("logout", () => {
   it("llama POST /auth/logout con el refreshToken en el body", async () => {
     const fetchImpl = fakeFetch(200, { ok: true });
@@ -98,7 +97,7 @@ describe("decideLandingPath", () => {
     const session = { ...base, organizations: [{ id: "1", slug: "los-taquitos-de-pm", nombre: "Los Taquitos de PM", vertical: "restaurantes", rol: "owner" }] };
     expect(decideLandingPath(session)).toBe("/restaurantes/los-taquitos-de-pm");
   });
-  it("con 2+ organizaciones -> selector (igual que hoteles con multi-hotel)", () => {
+  it("con 2+ organizaciones -> selector", () => {
     const org = { id: "1", slug: "a", nombre: "A", vertical: "restaurantes", rol: "owner" };
     expect(decideLandingPath({ ...base, organizations: [org, { ...org, id: "2", slug: "b" }] })).toBe("/seleccionar-organizacion");
   });
@@ -110,9 +109,8 @@ describe("decideLandingPath", () => {
     const session = { ...base, organizations: [{ id: "1", slug: "los-taquitos-de-pm", nombre: "Los Taquitos de PM", vertical: "restaurantes", rol: "repartidor" }] };
     expect(decideLandingPath(session)).toBe("/restaurantes/los-taquitos-de-pm/repartidor");
   });
-  // Hallazgo de auditoría (rubro 19, multi-organización, severidad MEDIA): el JWT es
-  // el mismo mecanismo para las 6 verticales -- `session.organizations` puede traer
-  // membresías de OTRAS verticales (un mismo correo con 1 restaurante y 1 hotel). Debe
+  // Hallazgo de auditoría (rubro 19, multi-organización, severidad MEDIA): `session.organizations`
+  // podría traer una membresía de otro giro. Debe
   // filtrar por "restaurantes" antes de contar, tanto para no forzar el selector con
   // una sola organización real como para no navegar jamás a un slug de otra vertical.
   it("con 1 restaurante + 1 organización de OTRA vertical -> entra directo al restaurante, ignora la otra vertical", () => {
@@ -120,13 +118,13 @@ describe("decideLandingPath", () => {
       ...base,
       organizations: [
         { id: "1", slug: "los-taquitos-de-pm", nombre: "Los Taquitos de PM", vertical: "restaurantes", rol: "owner" },
-        { id: "2", slug: "hotel-caribe", nombre: "Hotel Caribe", vertical: "hoteles", rol: "owner" },
+        { id: "2", slug: "otro-negocio", nombre: "Otro Negocio", vertical: "otro_giro", rol: "owner" },
       ],
     };
     expect(decideLandingPath(session)).toBe("/restaurantes/los-taquitos-de-pm");
   });
   it("con 0 restaurantes pero 1+ organización de otra vertical -> /sin-organizacion, nunca navega a la otra vertical", () => {
-    const session = { ...base, organizations: [{ id: "2", slug: "hotel-caribe", nombre: "Hotel Caribe", vertical: "hoteles", rol: "owner" }] };
+    const session = { ...base, organizations: [{ id: "2", slug: "otro-negocio", nombre: "Otro Negocio", vertical: "otro_giro", rol: "owner" }] };
     expect(decideLandingPath(session)).toBe("/sin-organizacion");
   });
 });

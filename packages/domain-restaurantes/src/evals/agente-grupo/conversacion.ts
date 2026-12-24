@@ -145,7 +145,7 @@ async function conversar(caso: CasoGrupo, mundo: MundoGrupo, gateway: LlmGateway
   return { casoId: caso.id, turnos, pedidos, escalaciones, solicitudesReparto };
 }
 
-function estadoPago(mundo: MundoGrupo, orderId: string): "pendiente" | "por_verificar" | "verificado" | undefined {
+function estadoPago(mundo: MundoGrupo, orderId: string): "pendiente" | "por_verificar" | "verificado" | "no_llego" | undefined {
   return mundo.repo.estadoPagoTransferencia(orderId);
 }
 

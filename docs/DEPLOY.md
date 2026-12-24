@@ -99,7 +99,10 @@ interruptor `agente:restaurantes:data_chat`.
 
 **Segundo factor TOTP (migración 0026).** Cualquier orden es seguro: sin ella `/auth/2fa/*` responde 503. Después de aplicarla, el secreto
 TOTP del staff se guarda cifrado con una clave derivada de `JWT_SECRET` (`packages/core-auth/src/staff-totp.ts`): rotar `JWT_SECRET`
-deja ilegibles los secretos ya dados de alta y cada usuario debe volver a activar su 2FA (`docs/runbooks/ROTACION-DE-LLAVES.md`).
+deja ilegibles los secretos ya dados de alta y cada usuario debe volver a activar su 2FA (`docs/runbooks/ROTACION-DE-LLAVES.md`). El inicio de sesión lo pide solo con la migración `0116`; sin ella no se puede
+activar (`/auth/2fa/status` responde `available: false`) y todos entran como siempre. Con ella, quien lo tiene activo recibe un reto de 5 minutos en vez de
+sesión (`sesionOReto`, `apps/api/src/routes/auth.ts`). Si una persona pierde el teléfono y sus códigos de recuperación, un superadmin se lo quita en la ficha de la cuenta,
+sección Equipo (migración `0117`): pide motivo y verificación reciente, avisa a la persona por correo y queda en la bitácora de seguridad. No sirve para uno mismo ni para otro superadmin.
 
 **Índices en tablas grandes (migración 0100).** Solo índices; ningún código depende de ellos. En producción, **antes** de `supabase db push`:
 `psql "$URL" -v ON_ERROR_STOP=1 -f scripts/indices-concurrentes/0100_indices_tablas_grandes.sql` (autocommit, nunca `-1`: `create index

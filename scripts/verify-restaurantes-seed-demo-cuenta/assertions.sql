@@ -269,8 +269,9 @@ rollback;
 
 \echo '=== D2. RECHAZADO: el slug demo-cadena ya existe en OTRA vertical ==='
 begin;
+alter table core.organization drop constraint organization_vertical_check;
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-0000000d0002', 'citas', 'Otra vertical', 'demo-cadena');
+  ('00000000-0000-0000-0000-0000000d0002', 'otro_giro', 'Otro giro', 'demo-cadena');
 select public.seed_demo_cuenta() as should_fail;
 rollback;
 

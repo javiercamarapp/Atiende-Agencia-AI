@@ -42,7 +42,7 @@ describe('repartirCentavos', () => {
 
 describe('armarPyl', () => {
   // 20 MXN por USD. A: ingreso 1000, costo 10 USD (200 MXN). B: ingreso 500, costo 5 USD (100 MXN).
-  const base = [org('a', 'restaurantes', 1000, { llm: 6_000_000, voz: 4_000_000 }), org('b', 'hoteles', 500, { telefonia: 5_000_000 })];
+  const base = [org('a', 'restaurantes', 1000, { llm: 6_000_000, voz: 4_000_000 }), org('b', 'giro_b', 500, { telefonia: 5_000_000 })];
 
   it('calcula COGS por categoria, contribucion y margen bruto con infra prorrateada', () => {
     const p = armarPyl({ mes: '2026-09', orgs: base, mxnPorUsd: 20, infra: [{ concepto: 'Vercel + Supabase', montoMxnCentavos: 30_000 }] });
@@ -61,7 +61,7 @@ describe('armarPyl', () => {
     expect(p.total.infraMxn).toBe(300);
     expect(p.total.margenBrutoMxn).toBe(900);
     expect(p.total.contribucionMxn).toBe(1200);
-    expect(p.porVertical.map((v) => v.clave)).toEqual(['restaurantes', 'hoteles']);
+    expect(p.porVertical.map((v) => v.clave)).toEqual(['restaurantes', 'giro_b']);
     expect(p.infra).toEqual({ disponible: true, totalMxn: 300, sinAsignarMxn: 0, conceptos: [{ concepto: 'Vercel + Supabase', montoMxn: 300 }] });
   });
 
@@ -88,14 +88,14 @@ describe('armarPyl', () => {
   });
 
   it('organizaciones sin ingreso conocido no contaminan el margen: su costo va aparte', () => {
-    const orgs = [...base, org('c', 'rentas', null, { llm: 1_000_000 }, 'precio_no_configurado')];
+    const orgs = [...base, org('c', 'giro_c', null, { llm: 1_000_000 }, 'precio_no_configurado')];
     const p = armarPyl({ mes: '2026-09', orgs, mxnPorUsd: 20, infra: null });
-    const rentas = p.porVertical.find((v) => v.clave === 'rentas')!;
-    expect(rentas.organizacionesSinIngreso).toBe(1);
-    expect(rentas.ingresoMxn).toBe(0);
-    expect(rentas.contribucionMxn).toBeNull(); // ninguna con ingreso conocido
-    expect(rentas.cogsDirectoMxn).toBe(20);
-    expect(rentas.costoSinIngresoMxn).toBe(20);
+    const giroC = p.porVertical.find((v) => v.clave === 'giro_c')!;
+    expect(giroC.organizacionesSinIngreso).toBe(1);
+    expect(giroC.ingresoMxn).toBe(0);
+    expect(giroC.contribucionMxn).toBeNull(); // ninguna con ingreso conocido
+    expect(giroC.cogsDirectoMxn).toBe(20);
+    expect(giroC.costoSinIngresoMxn).toBe(20);
     expect(p.total.contribucionMxn).toBe(1200); // sin los 20 de C
     expect(p.total.costoSinIngresoMxn).toBe(20);
     expect(p.total.cogsDirectoMxn).toBe(320);
@@ -106,24 +106,24 @@ describe('armarPyl', () => {
   });
 
   it('infra sin base de reparto (COGS 0) queda sin asignar y no se pierde', () => {
-    const p = armarPyl({ mes: '2026-09', orgs: [org('a', 'citas', 100)], mxnPorUsd: 20, infra: [{ concepto: 'x', montoMxnCentavos: 5000 }] });
+    const p = armarPyl({ mes: '2026-09', orgs: [org('a', 'restaurantes', 100)], mxnPorUsd: 20, infra: [{ concepto: 'x', montoMxnCentavos: 5000 }] });
     expect(p.infra).toMatchObject({ disponible: true, totalMxn: 50, sinAsignarMxn: 50 });
     expect(p.porCliente[0]!.infraMxn).toBe(0);
   });
 
   it('descarta organizaciones sin ingreso ni costo; conserva una activa sin precio', () => {
-    const p = armarPyl({ mes: '2026-09', orgs: [org('x', 'citas', 0), org('y', 'citas', null, {}, 'sin_plan')], mxnPorUsd: 20, infra: null });
+    const p = armarPyl({ mes: '2026-09', orgs: [org('x', 'restaurantes', 0), org('y', 'restaurantes', null, {}, 'sin_plan')], mxnPorUsd: 20, infra: null });
     expect(p.porCliente.map((f) => f.organizationId)).toEqual(['y']);
   });
 
   it('un mes cerrado: la organizacion sin foto y sin costo se omite; con costo se conserva con ingreso null', () => {
-    const p = armarPyl({ mes: '2026-08', orgs: [org('n', 'citas', null, {}, 'sin_foto_del_mes'), org('m', 'citas', null, { llm: 1_000_000 }, 'sin_foto_del_mes')], mxnPorUsd: 20, infra: null });
+    const p = armarPyl({ mes: '2026-08', orgs: [org('n', 'restaurantes', null, {}, 'sin_foto_del_mes'), org('m', 'restaurantes', null, { llm: 1_000_000 }, 'sin_foto_del_mes')], mxnPorUsd: 20, infra: null });
     expect(p.porCliente.map((f) => f.organizationId)).toEqual(['m']);
     expect(p.porCliente[0]!.ingresoRazon).toBe('sin_foto_del_mes');
   });
 
   it('un costo sin ingreso (0) da contribucion negativa y pct null (no divide entre 0)', () => {
-    const p = armarPyl({ mes: '2026-09', orgs: [org('a', 'citas', 0, { llm: 2_000_000 })], mxnPorUsd: 20, infra: null });
+    const p = armarPyl({ mes: '2026-09', orgs: [org('a', 'restaurantes', 0, { llm: 2_000_000 })], mxnPorUsd: 20, infra: null });
     expect(p.porCliente[0]!.contribucionMxn).toBe(-40);
     expect(p.porCliente[0]!.contribucionPct).toBeNull();
   });
@@ -137,7 +137,7 @@ describe('ingreso reconocido', () => {
   const planPrecio = { id: 'p', nombre: 'P', precioBaseCentavos: 0, precioAsientoCentavos: 10_000, asientosIncluidos: 0 };
   function fcfo(parche: Partial<EntradaCostoMargen>, billingStatus: string | null = null): FilaCfo {
     const e: EntradaCostoMargen = {
-      organizationId: 'o', nombre: 'O', slug: 'o', vertical: 'citas', orgStatus: 'active', plan: planPrecio, limites: [], billingStatus, billingSeats: null,
+      organizationId: 'o', nombre: 'O', slug: 'o', vertical: 'restaurantes', orgStatus: 'active', plan: planPrecio, limites: [], billingStatus, billingSeats: null,
       sucursalesActivas: 2, costo: COSTO0, eventosTotal: 0, eventosEstimados: 0, minutosVoz: 0, mensajes: 0, llmCapMicroUsd: 1, llmAlertPct: 80, ...parche,
     };
     return { fila: calcularFilaCostoMargen(e, { mxnPorUsd: 20 }), billingStatus, billingPeriodEndMs: null };
@@ -159,20 +159,20 @@ describe('ingreso reconocido', () => {
 
 describe('compararPyl', () => {
   it('calcula delta y porcentaje; una vertical nueva tiene previo null, no 0', () => {
-    const previo = armarPyl({ mes: '2026-08', orgs: [org('a', 'citas', 1000, { llm: 5_000_000 })], mxnPorUsd: 20, infra: null });
-    const actual = armarPyl({ mes: '2026-09', orgs: [org('a', 'citas', 1200, { llm: 5_000_000 }), org('b', 'hoteles', 300)], mxnPorUsd: 20, infra: null });
+    const previo = armarPyl({ mes: '2026-08', orgs: [org('a', 'restaurantes', 1000, { llm: 5_000_000 })], mxnPorUsd: 20, infra: null });
+    const actual = armarPyl({ mes: '2026-09', orgs: [org('a', 'restaurantes', 1200, { llm: 5_000_000 }), org('b', 'giro_b', 300)], mxnPorUsd: 20, infra: null });
     const c = compararPyl(actual, previo);
     expect(c.mesPrevio).toBe('2026-08');
     expect(c.total.ingreso).toEqual({ actual: 1500, previo: 1000, deltaMxn: 500, deltaPct: 50 });
-    const citas = c.porVertical.find((v) => v.clave === 'citas')!;
-    expect(citas.contribucion).toEqual({ actual: 1100, previo: 900, deltaMxn: 200, deltaPct: 22.22 });
-    const hoteles = c.porVertical.find((v) => v.clave === 'hoteles')!;
-    expect(hoteles.ingreso).toEqual({ actual: 300, previo: null, deltaMxn: null, deltaPct: null });
+    const rest = c.porVertical.find((v) => v.clave === 'restaurantes')!;
+    expect(rest.contribucion).toEqual({ actual: 1100, previo: 900, deltaMxn: 200, deltaPct: 22.22 });
+    const giroB = c.porVertical.find((v) => v.clave === 'giro_b')!;
+    expect(giroB.ingreso).toEqual({ actual: 300, previo: null, deltaMxn: null, deltaPct: null });
     expect(c.total.margenBruto.deltaMxn).toBeNull();
   });
   it('previo en 0 no produce porcentaje', () => {
-    const previo = armarPyl({ mes: '2026-08', orgs: [org('a', 'citas', 0, { llm: 1_000_000 })], mxnPorUsd: 20, infra: null });
-    const actual = armarPyl({ mes: '2026-09', orgs: [org('a', 'citas', 100)], mxnPorUsd: 20, infra: null });
+    const previo = armarPyl({ mes: '2026-08', orgs: [org('a', 'restaurantes', 0, { llm: 1_000_000 })], mxnPorUsd: 20, infra: null });
+    const actual = armarPyl({ mes: '2026-09', orgs: [org('a', 'restaurantes', 100)], mxnPorUsd: 20, infra: null });
     expect(compararPyl(actual, previo).total.ingreso).toEqual({ actual: 100, previo: 0, deltaMxn: 100, deltaPct: null });
   });
 });
@@ -180,16 +180,16 @@ describe('compararPyl', () => {
 describe('movimientoMrrPorVertical', () => {
   const s = (id: string, vertical: string, mrr: number | null): SnapshotConVertical => ({ organizationId: id, vertical, orgStatus: 'active', billingStatus: null, mrrCentavos: mrr });
   it('separa expansion, contraccion y churn por vertical', () => {
-    const previo = [s('a', 'citas', 100_00), s('b', 'citas', 200_00), s('c', 'hoteles', 50_00)];
-    const actual = [s('a', 'citas', 150_00), s('b', 'citas', 0), s('c', 'hoteles', 40_00), s('d', 'hoteles', 10_00)];
+    const previo = [s('a', 'restaurantes', 100_00), s('b', 'restaurantes', 200_00), s('c', 'giro_b', 50_00)];
+    const actual = [s('a', 'restaurantes', 150_00), s('b', 'restaurantes', 0), s('c', 'giro_b', 40_00), s('d', 'giro_b', 10_00)];
     const m = movimientoMrrPorVertical(previo, actual);
-    const citas = m.find((x) => x.vertical === 'citas')!.nrr;
-    expect(citas).toMatchObject({ disponible: true, expansionMxn: 50, churnMxn: 200, contraccionMxn: 0 });
-    const hoteles = m.find((x) => x.vertical === 'hoteles')!.nrr;
-    expect(hoteles).toMatchObject({ disponible: true, contraccionMxn: 10, nuevoMxn: 10 });
+    const rest = m.find((x) => x.vertical === 'restaurantes')!.nrr;
+    expect(rest).toMatchObject({ disponible: true, expansionMxn: 50, churnMxn: 200, contraccionMxn: 0 });
+    const giroB = m.find((x) => x.vertical === 'giro_b')!.nrr;
+    expect(giroB).toMatchObject({ disponible: true, contraccionMxn: 10, nuevoMxn: 10 });
   });
   it('sin foto previa: no disponible, nunca 0', () => {
-    expect(movimientoMrrPorVertical(null, [s('a', 'citas', 100)])[0]!.nrr).toEqual({ disponible: false, razon: 'sin_foto_previa' });
+    expect(movimientoMrrPorVertical(null, [s('a', 'restaurantes', 100)])[0]!.nrr).toEqual({ disponible: false, razon: 'sin_foto_previa' });
   });
 });
 
@@ -203,18 +203,18 @@ describe('CSV', () => {
     expect(celdaCsv(-3)).toBe('-3.00'); // un numero negativo NO es formula
   });
   it('por cliente: una cifra sin fuente va vacia con su nota; nombre malicioso neutralizado', () => {
-    const p = armarPyl({ mes: '2026-09', orgs: [{ ...org('a', 'citas', 100, { llm: 1_000_000 }), nombre: '=cmd|x' }, org('b', 'rentas', null, {}, 'precio_no_configurado')], mxnPorUsd: 20, infra: null });
+    const p = armarPyl({ mes: '2026-09', orgs: [{ ...org('a', 'restaurantes', 100, { llm: 1_000_000 }), nombre: '=cmd|x' }, org('b', 'giro_c', null, {}, 'precio_no_configurado')], mxnPorUsd: 20, infra: null });
     const csv = pylACsv(p, 'cliente');
     const lineas = csv.replace('\uFEFF', '').trim().split('\r\n');
     expect(lineas[0]).toContain('ingreso_reconocido_mxn');
     expect(lineas[1]).toContain(`'=cmd|x`);
     expect(lineas[1]).toContain('sin infra capturada');
     expect(lineas[2]).toContain('plan sin precio configurado');
-    expect(lineas[2]).toContain('2026-09,' + 'b,Org b,rentas,,'); // ingreso vacio, no 0
+    expect(lineas[2]).toContain('2026-09,' + 'b,Org b,giro_c,,'); // ingreso vacio, no 0
     expect(csv.startsWith('\uFEFF')).toBe(true);
   });
   it('por vertical incluye la fila total', () => {
-    const p = armarPyl({ mes: '2026-09', orgs: [org('a', 'citas', 100)], mxnPorUsd: null, infra: null });
+    const p = armarPyl({ mes: '2026-09', orgs: [org('a', 'restaurantes', 100)], mxnPorUsd: null, infra: null });
     const lineas = pylACsv(p, 'vertical').replace('\uFEFF', '').trim().split('\r\n');
     expect(lineas).toHaveLength(3);
     expect(lineas[2]!.startsWith('2026-09,total,1,100.00')).toBe(true);

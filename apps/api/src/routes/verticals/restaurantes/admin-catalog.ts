@@ -19,7 +19,7 @@
 import { Hono } from "hono";
 import { authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { puedeEjecutar, sinAcentos } from "@atiende/domain-restaurantes";
+import { requiresAdultConfirmation, requiresTortillaChoice, puedeEjecutar, sinAcentos } from "@atiende/domain-restaurantes";
 import type { Category, Product } from "@atiende/domain-restaurantes";
 import { assertAccion } from "./permisos-accion.ts";
 import { assertAdminGeneral } from "./admin-scope.ts";
@@ -223,7 +223,7 @@ export function restaurantesAdminCatalogRoutes(deps: AppDeps): Hono<CoreAuthHono
     // branch_products) a cada producto del catálogo — `null` cuando el producto
     // nunca se dio de alta ahí, nunca se asume un precio/disponibilidad implícitos.
     const withBranchState = await Promise.all(
-      products.map(async (p) => ({ ...serializeProduct(p), branch: await repo.getBranchProductState(propertyId, p.id) })),
+      products.map(async (p) => ({ ...serializeProduct(p), eligeTortilla: requiresTortillaChoice(p.name, p.description), conAlcohol: requiresAdultConfirmation(p.name, p.categoryName), branch: await repo.getBranchProductState(propertyId, p.id) })),
     );
     return c.json({ products: withBranchState });
   });

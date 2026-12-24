@@ -1,5 +1,5 @@
-// Cifrado en reposo de las credenciales de Meta por organizacion (migracion 0090): AES-256-GCM en la APLICACION, mismo sobre que la
-// boveda de identidad de hoteles y el acceso de rentas (`v<version>.<iv>.<tag>.<ciphertext>`, base64url sin padding). La llave vive
+// Cifrado en reposo de las credenciales de Meta por organizacion (migracion 0090): AES-256-GCM en la APLICACION
+// (sobre `v<version>.<iv>.<tag>.<ciphertext>`, base64url sin padding). La llave vive
 // solo en el entorno de la API (WHATSAPP_CREDENTIALS_KEY, 32 bytes en base64); la base guarda unicamente el sobre. La AAD ata cada
 // sobre a (credencial, organizacion, campo): copiarlo a otra credencial, otra organizacion u otro campo hace fallar el descifrado.
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";

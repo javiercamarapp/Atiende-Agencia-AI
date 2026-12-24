@@ -117,7 +117,7 @@ const hoyMock = (turno: string, p: Peticion) => {
     ventas: 16300, ticketPromedio: 708,
     puntuales: { pct: 91, evaluados: 20, umbralMin: { domicilio: 65, recoger: 35 } },
     tiempos: { preparacionMinProm: 14, entregaMinProm: 31, entregaMinP90: 48, sinDato: 0 },
-    cancelados: { total: 1, porMotivo: { cliente_cancelo: 1 } },
+    cancelados: { total: 1, porMotivo: { cliente_desistio: 1 } },
     porCanal: { whatsapp: 9, voz: 4, llamada: 7, mostrador: 2, web: 1 },
     alertas: { sinAceptar: [{ pedidoId: "00000000-0000-4000-8000-0000000c0150", numero: 150, minutos: 6 }], enCaminoMas90: [{ pedidoId: "00000000-0000-4000-8000-0000000c0141", numero: 141, minutos: 104 }] },
     efectivoPorChofer: { disponible: true, choferes: [{ repartidorId: "00000000-0000-4000-8000-00000000a001", nombre: "Chofer de prueba", entregas: 6, efectivoPorEntregar: 3120 }] },
@@ -128,6 +128,7 @@ const hoyMock = (turno: string, p: Peticion) => {
 export const rutasOperacionTurno: readonly Ruta[] = [
   { metodo: "GET", patron: RUTAS_OPERACION.hoy.patron, roles: ["owner", "admin", "staff"], manejador: (p) => {
       if (!habilitado(p)) return respuestaNoImplementada();
-      return conContrato(esquemaOperacionHoy, hoyMock(p.query.get("turno") === "dia" ? "dia" : "actual", p));
+      const { ventas, ticketPromedio, ...hoy } = hoyMock(p.query.get("turno") === "dia" ? "dia" : "actual", p);
+      return conContrato(esquemaOperacionHoy, p.persona?.rol === "staff" ? hoy : { ...hoy, ventas, ticketPromedio });
     } },
 ];

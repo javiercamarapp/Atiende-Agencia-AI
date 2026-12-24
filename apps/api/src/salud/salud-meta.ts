@@ -5,7 +5,8 @@
 // La lectura del token va detras de un puerto (`LectorEstadoTokenMeta`): aqui solo vive el adaptador de Graph (`debug_token`, SOLO GET) y el
 // token jamas se registra ni se incluye en un mensaje de error. Sin token configurado no hay lector y no se llama a Meta.
 import { crearLectorTurnosAgentePostgres, vigilarAgenteWhatsapp, vigilarTokenMeta } from "@atiende/domain-restaurantes";
-import type { EstadoTokenMeta, LectorEstadoTokenMeta, LectorTurnosAgente, OpcionesTimeoutsAgente } from "@atiende/domain-restaurantes";
+import type { AlertaSaliente } from "../alertas/index.ts";
+import type { AlertaAgenteNueva, EstadoTokenMeta, LectorEstadoTokenMeta, LectorTurnosAgente, OpcionesTimeoutsAgente } from "@atiende/domain-restaurantes";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import type { AppDeps } from "../deps.ts";
 
@@ -64,6 +65,16 @@ export interface ResultadoSaludMeta {
   readonly agente: string;
 }
 
+/** La campana solo se ve con el panel abierto: estas dos fallas dejan a clientes sin respuesta, asi que tambien salen por correo/webhook/Sentry. El
+ *  despachador redacta y limita por hora y tipo. */
+function alertaAgenteSaliente(a: AlertaAgenteNueva): AlertaSaliente {
+  const href = "/superadmin/operacion?tab=salud";
+  if (a.tipo === "timeouts_altos") {
+    return { tipo: "agente_timeouts", severidad: "critica", titulo: "El agente de WhatsApp está tardando demasiado en contestar", detalle: `En los últimos 10 minutos, ${a.porcentaje} por ciento de ${a.turnos} turnos terminó sin respuesta a tiempo. Revisa el proveedor del modelo y el estado de Meta.`, href };
+  }
+  return { tipo: `agente_fallos_seguidos:${a.organizacion}`, severidad: "critica", titulo: "El agente de WhatsApp de una organización dejó de contestar", detalle: `${a.cantidad} fallos seguidos en la organización ${a.organizacion}. Revisa el proveedor del modelo y su conexión de WhatsApp.`, href };
+}
+
 /** Corre ambas vigilancias, cada una en su sesion de sistema. Nunca lanza. */
 export async function vigilarSaludMetaBestEffort(deps: AppDeps): Promise<ResultadoSaludMeta> {
   const cfg = deps.saludMeta;
@@ -96,6 +107,9 @@ export async function vigilarSaludMetaBestEffort(deps: AppDeps): Promise<Resulta
       vigilarAgenteWhatsapp(db, (cfg?.lectorTurnos ?? crearLectorTurnosAgentePostgres)(db), ahora, cfg?.opcionesAgente),
     );
     agente = r.disponible ? "ok" : "no_disponible";
+    for (const a of r.nuevas ?? []) {
+      await deps.alertas?.notificar(alertaAgenteSaliente(a)).catch(() => undefined);
+    }
   } catch {
     agente = "error";
   }

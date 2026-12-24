@@ -4,6 +4,7 @@
 // superadmin-salud-page.spec.tsx: `fetch` global mockeado, estados de
 // carga/vacío/error, y el camino feliz con un resumen real.
 import { act } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { SuperAdminResumenPage } from "../src/superadmin/pages/Resumen.tsx";
 import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
@@ -38,7 +39,7 @@ const RESUMEN_REAL = {
     facturacion: { altas: 1, bajas: 0, morososNuevos: 0, activasTotal: 12 },
     prospectos: { altas: 2, cambiosEstado: 1, sinMovimiento: 0, umbralSinMovimientoDias: 14 },
     organizacionesStaff: { organizacionesNuevas: 1, nombresOrganizacionesNuevas: ["Los Taquitos de PM"], staffNuevos: 2 },
-    mensajeria: [{ queueName: "hoteles", enviados: 10, fallidosHoy: 0, muertosHoy: 0 }],
+    mensajeria: [{ queueName: "restaurantes", enviados: 10, fallidosHoy: 0, muertosHoy: 0 }],
     breakGlassAbiertos: 0,
     deltas: null,
   },
@@ -62,17 +63,21 @@ function stubFetch(handlers: { lista?: unknown; generar?: unknown; generarOk?: b
 }
 
 function renderPage(): RenderedComponent {
-  return renderComponent(<SuperAdminResumenPage apiBaseUrl="https://api.test" token="tok-123" />);
+  return renderComponent(
+    <MemoryRouter>
+      <SuperAdminResumenPage apiBaseUrl="https://api.test" token="tok-123" />
+    </MemoryRouter>,
+  );
 }
 
 describe("SuperAdminResumenPage", () => {
   it("muestra el estado de carga primero, y después el título real", async () => {
     stubFetch({});
     rendered = renderPage();
-    expect(rendered.container.textContent).toContain("Cargando resumen diario");
+    expect(rendered.container.textContent).toContain("Cargando parte diario");
 
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("Resumen diario");
+    expect(rendered.container.textContent).toContain("Parte diario");
     expect(rendered.container.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -83,14 +88,14 @@ describe("SuperAdminResumenPage", () => {
     vi.stubGlobal("fetch", fetchMock);
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("No se pudo cargar el historial de resúmenes");
+    expect(rendered.container.textContent).toContain("No se pudo cargar el historial de partes");
   });
 
   it("sin ningún resumen todavía -- estado vacío claro, nunca un error", async () => {
     stubFetch({ lista: { resumenes: [] } });
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("Aún no hay resúmenes");
+    expect(rendered.container.textContent).toContain("Aún no hay partes");
     expect(rendered.container.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -98,8 +103,8 @@ describe("SuperAdminResumenPage", () => {
     stubFetch({ lista: { disponible: false, resumenes: [] } });
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("todavía no está disponible en este entorno");
-    expect(rendered.container.textContent).not.toContain("Aún no hay resúmenes");
+    expect(rendered.container.textContent).toContain("todavía no está disponible");
+    expect(rendered.container.textContent).not.toContain("Aún no hay partes");
     expect(rendered.container.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -119,7 +124,7 @@ describe("SuperAdminResumenPage", () => {
     await esperarCarga();
 
     expect(rendered.container.textContent).toContain("Todo tranquilo hoy en la plataforma.");
-    expect(rendered.container.textContent).toContain("plantilla determinista");
+    expect(rendered.container.textContent).toContain("Texto automático");
     expect(rendered.container.textContent).toContain("Los Taquitos de PM");
   });
 

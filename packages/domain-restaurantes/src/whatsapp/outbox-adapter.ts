@@ -1,7 +1,6 @@
 // createRestaurantesMessagingOutboxPort — adapta `RestaurantesRepository`'s 4
 // métodos de messaging_outbox (migrations/007) al puerto genérico
-// `@atiende/whatsapp-gateway::MessagingOutboxPort`. Ver
-// packages/domain-citas/src/whatsapp/outbox-adapter.ts para el mismo patrón.
+// `@atiende/whatsapp-gateway::MessagingOutboxPort`.
 import type { MensajeEnviadoDetalle, MessagingOutboxItem, MessagingOutboxPort } from "@atiende/whatsapp-gateway";
 import type { RestaurantesRepository } from "../repository.ts";
 

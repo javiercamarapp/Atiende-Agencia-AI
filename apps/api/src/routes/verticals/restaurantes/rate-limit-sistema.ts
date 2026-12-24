@@ -3,8 +3,7 @@
 // `restaurantes.consume_api_rate_limit` es una funcion de SOLO SISTEMA: lanza 42501 si `auth.uid()` no es nulo (migracion 107/013, mismo
 // criterio que el resto de las funciones del limitador). Una ruta con `authMiddleware` + `dbSession` corre en la sesion del staff, asi que
 // llamarla con `deps.restaurantesRepo(c.get("db"))` revienta con un 500 en el PRIMER intento (defecto real de «Probar agente» y del
-// preview de voz, 8-oct). El contador se consume en su propia sesion de sistema (`userId: null`, commit propio -- el mismo patron de
-// `hoteles/voice-tools.ts` y `citas/voice-tools.ts`), no en la transaccion del request.
+// preview de voz, 8-oct). El contador se consume en su propia sesion de sistema (`userId: null`, commit propio), no en la transaccion del request.
 //
 // Esto NO abre un hueco: el actor que se hashea sigue siendo el staff autenticado del JWT (y la organizacion de su membership verificada),
 // nunca un valor del cuerpo; lo unico que cambia es QUE sesion de base ejecuta el contador. El contador cuenta aunque el request termine

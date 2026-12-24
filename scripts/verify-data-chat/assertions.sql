@@ -105,7 +105,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by 1 limit $6$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 'America/Merida'::text, 51::int, 'day'::text loop
     n_rows := n_rows + 1;
     b := r.bucket; tot := tot + r.revenue; ords := ords + r.orders;
@@ -126,7 +126,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by 1 limit $6$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, array['00000000-0000-0000-0000-00000000e001'::uuid]::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 'America/Merida'::text, 51::int, 'day'::text loop
     n_rows := n_rows + 1;
     tot := tot + r.revenue; ords := ords + r.orders;
@@ -147,7 +147,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by 1 limit $6$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 'America/Merida'::text, 51::int, 'day'::text loop
     n_rows := n_rows + 1;
     tot := tot + r.revenue; ords := ords + r.orders;
@@ -168,7 +168,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by 1 limit $6$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, array['00000000-0000-0000-0000-00000000e002'::uuid]::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 'America/Merida'::text, 51::int, 'day'::text loop
     n_rows := n_rows + 1;
     null;
@@ -189,7 +189,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by 1 limit $6$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 'America/Merida'::text, 51::int, 'day'::text loop
     n_rows := n_rows + 1;
     null;
@@ -204,7 +204,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by p.id, p.name order by revenue desc, p.name limit $5$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
     n_rows := n_rows + 1;
     null;
@@ -224,6 +224,7 @@ begin
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
     and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
     and (it->>'quantity') ~ '^[0-9]+(\.[0-9]+)?$' and (it->>'price') ~ '^[0-9]+(\.[0-9]+)?$' and (it->>'name') is not null
+    and (it->>'name') !~* '^\s*pedido hist[oó]rico' and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by quantity desc, 1 limit $5$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
     n_rows := n_rows + 1;
     null;
@@ -254,7 +255,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by orders desc, hour limit $6$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 'America/Merida'::text, 51::int loop
     n_rows := n_rows + 1;
     null;
@@ -271,7 +272,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   limit $5$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
     n_rows := n_rows + 1;
     tot := r.orders + r.cancelled;
@@ -287,14 +288,14 @@ begin
     join core.property p on p.id = o.property_id
     where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
     group by 1
   ), before_period as (
     select distinct coalesce(o.customer_id::text, o.customer_phone) as ckey
     from restaurantes.orders o
     join core.property p on p.id = o.property_id
     where o.organization_id = $1 and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-      and coalesce(o.promovido_at, o.created_at) < $3 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+      and coalesce(o.promovido_at, o.created_at) < $3 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   )
   select count(*) as customers,
     count(*) filter (where i.n >= 2 or b.ckey is not null) as recurring,
@@ -320,7 +321,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by 1 limit $6$q$ using '00000000-0000-0000-0000-00000000d002'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 'America/Merida'::text, 51::int, 'day'::text loop
     n_rows := n_rows + 1;
     null;
@@ -340,6 +341,7 @@ begin
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
     and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
     and (it->>'quantity') ~ '^[0-9]+(\.[0-9]+)?$' and (it->>'price') ~ '^[0-9]+(\.[0-9]+)?$' and (it->>'name') is not null
+    and (it->>'name') !~* '^\s*pedido hist[oó]rico' and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by revenue desc, 1 limit $5$q$ using '00000000-0000-0000-0000-00000000d002'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
     n_rows := n_rows + 1;
     null;
@@ -360,7 +362,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by 1 limit $6$q$ using '00000000-0000-0000-0000-00000000d002'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 'America/Merida'::text, 51::int, 'day'::text loop
     n_rows := n_rows + 1;
     tot := tot + r.revenue;
@@ -431,7 +433,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by p.id, p.name order by revenue desc, p.name limit $5$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
     n_rows := n_rows + 1;
     nombres := nombres || r.branch || ':' || r.revenue::text || ';';
@@ -456,6 +458,7 @@ begin
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
     and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
     and (it->>'quantity') ~ '^[0-9]+(\.[0-9]+)?$' and (it->>'price') ~ '^[0-9]+(\.[0-9]+)?$' and (it->>'name') is not null
+    and (it->>'name') !~* '^\s*pedido hist[oó]rico' and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by quantity desc, 1 limit $5$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
     n_rows := n_rows + 1;
     s := s || r.product || ':' || r.quantity::text || ';';
@@ -475,6 +478,7 @@ begin
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
     and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
     and (it->>'quantity') ~ '^[0-9]+(\.[0-9]+)?$' and (it->>'price') ~ '^[0-9]+(\.[0-9]+)?$' and (it->>'name') is not null
+    and (it->>'name') !~* '^\s*pedido hist[oó]rico' and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by revenue desc, 1 limit $5$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
     n_rows := n_rows + 1;
     if n_rows = 1 then first_product := r.product; end if;
@@ -496,7 +500,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   limit $5$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
     n_rows := n_rows + 1;
     o := r.orders; v := r.revenue; c := r.cancelled;
@@ -517,7 +521,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   limit $5$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
     n_rows := n_rows + 1;
     o := r.orders; v := r.revenue; c := r.cancelled;
@@ -558,7 +562,7 @@ begin
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   group by 1 order by orders desc, hour limit $6$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 'America/Merida'::text, 51::int loop
     n_rows := n_rows + 1;
     s := s || r.hour::text || ',';
@@ -579,14 +583,14 @@ begin
     join core.property p on p.id = o.property_id
     where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
     group by 1
   ), before_period as (
     select distinct coalesce(o.customer_id::text, o.customer_phone) as ckey
     from restaurantes.orders o
     join core.property p on p.id = o.property_id
     where o.organization_id = $1 and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-      and coalesce(o.promovido_at, o.created_at) < $3 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+      and coalesce(o.promovido_at, o.created_at) < $3 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   )
   select count(*) as customers,
     count(*) filter (where i.n >= 2 or b.ckey is not null) as recurring,
@@ -611,14 +615,14 @@ begin
     join core.property p on p.id = o.property_id
     where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
     group by 1
   ), before_period as (
     select distinct coalesce(o.customer_id::text, o.customer_phone) as ckey
     from restaurantes.orders o
     join core.property p on p.id = o.property_id
     where o.organization_id = $1 and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-      and coalesce(o.promovido_at, o.created_at) < $3 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+      and coalesce(o.promovido_at, o.created_at) < $3 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and o.source not in ('rappi', 'uber', 'uber_eats', 'didi')
   )
   select count(*) as customers,
     count(*) filter (where i.n >= 2 or b.ckey is not null) as recurring,

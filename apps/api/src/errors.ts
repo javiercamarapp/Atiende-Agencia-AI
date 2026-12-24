@@ -25,6 +25,8 @@ export const Errors = {
   secondFactorInvalid: () => new ApiError(422, "second_factor_invalid", "El código es incorrecto o ya se usó."),
   secondFactorLocked: (hasta: string) =>
     new ApiError(429, "second_factor_locked", `Demasiados intentos fallidos. La verificación en dos pasos está bloqueada hasta ${hasta}.`, { "Retry-After": "900" }),
+  /** El reto de inicio de sesión venció, ya se usó o agotó sus intentos: hay que volver a empezar. */
+  retoAccesoVencido: () => new ApiError(410, "second_factor_challenge_expired", "Se acabó el tiempo o los intentos para escribir el código. Vuelve a iniciar sesión."),
   stepUpEnrollmentRequired: () =>
     new ApiError(403, "step_up_enrollment_required", "Esta acción exige verificación en dos pasos y todavía no la activaste. Actívala en Seguridad de tu cuenta y vuelve a intentar."),
   twoFactorUnavailable: () =>

@@ -178,7 +178,7 @@ describe("enlaces del correo por vertical (PL-21)", () => {
     const enlace = new URL(sent[0]!.text.match(/https?:\/\/\S+/)![0]);
     expect(enlace.pathname).toBe(`/${vertical}/verificar-correo`);
   });
-  it.each(["hoteles", "rentas", "citas", "despachos", "licitaciones"])("%s (vertical retirada) -> 400 sin enviar correo", async (vertical) => {
+  it.each(["otro_giro", "Restaurantes", ""])("«%s» (no es un giro de la plataforma) -> 400 sin enviar correo", async (vertical) => {
     const { app, ctx } = await setup();
     const sent = captureResend();
     expect((await app.request("/auth/password-reset/solicitar", json({ email: ctx.staff.owner.email, vertical }))).status).toBe(400);
@@ -302,5 +302,34 @@ describe("POST /auth/email-verification/reenviar (publico, onboarding P0)", () =
     expect((await app.request("/auth/email-verification/reenviar", json({ email: "a@b.mx", vertical: "otra" }))).status).toBe(400);
     for (let i = 0; i < 3; i++) expect((await app.request("/auth/email-verification/reenviar", json({ email: "a@b.mx", vertical: "restaurantes" }))).status).toBe(200);
     expect((await app.request("/auth/email-verification/reenviar", json({ email: "a@b.mx", vertical: "restaurantes" }))).status).toBe(429);
+  });
+});
+
+describe("aviso «Tu contraseña cambió»", () => {
+  it("sale al cambiarla y al restablecerla, a la propia cuenta, sin enlaces de un solo uso; un fallo de Resend no rompe el cambio", async () => {
+    const { app, ctx } = await setup();
+    const sent = captureResend();
+    const { email, password, token } = ctx.staff.owner;
+    const intermedia = pw("nueva");
+    expect((await app.request("/auth/change-password", authedJson(token, { currentPassword: password, newPassword: intermedia }))).status).toBe(200);
+    expect(sent.map((m) => [m.to, m.subject])).toEqual([[[email], "Tu contraseña cambió"]]);
+    expect(sent[0]!.text).toContain("¿No fuiste tú?");
+    expect(sent[0]!.text).not.toMatch(/token=/);
+    expect(sent[0]!.text).not.toContain(intermedia);
+
+    await app.request("/auth/password-reset/solicitar", json({ email, vertical: "restaurantes" }));
+    const enlace = tokenFromEmail(sent[1]!.text);
+    vi.stubGlobal("fetch", async () => {
+      throw new Error("red caida");
+    });
+    expect((await app.request("/auth/password-reset/confirmar", json({ token: enlace, newPassword: pw("otra") }))).status).toBe(200);
+  });
+
+  it("no sale si el cambio se rechaza", async () => {
+    const { app, ctx } = await setup();
+    const sent = captureResend();
+    await app.request("/auth/change-password", authedJson(ctx.staff.owner.token, { currentPassword: "incorrecta", newPassword: pw("nueva") }));
+    await app.request("/auth/password-reset/confirmar", json({ token: "no-existe", newPassword: pw("nueva") }));
+    expect(sent).toEqual([]);
   });
 });

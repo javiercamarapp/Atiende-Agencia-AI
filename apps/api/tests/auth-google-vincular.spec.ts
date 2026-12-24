@@ -143,9 +143,9 @@ describe("vincular Google desde la cuenta", () => {
   });
 
   describe("vertical del vinculo", () => {
-    it("una vertical retirada (citas) -> 400; la membresia se valida contra la vertical pedida", async () => {
+    it("un giro desconocido -> 400; la membresia se valida contra la vertical pedida", async () => {
       const { app, ctx } = await setup();
-      const res = await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "los-taquitos-de-pm", vertical: "citas" }));
+      const res = await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "los-taquitos-de-pm", vertical: "otro_giro" }));
       expect(res.status).toBe(400);
       const ajena = await app.request("/auth/google/vincular/iniciar", authedJson(ctx.staff.owner.token, { orgSlug: "otro-restaurante", vertical: "restaurantes" }));
       expect(ajena.status).toBe(403);

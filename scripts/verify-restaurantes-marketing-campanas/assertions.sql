@@ -874,7 +874,8 @@ rollback;
 
 \echo '=== G19. es_organizacion_restaurantes: el sistema ve true para restaurantes y false para otra cosa ==='
 begin;
-insert into core.organization (id, vertical, name, slug) values ('00000000-0000-0000-0000-0000000e4509', 'citas', 'Citas ajena', 'mkt-citas');
+alter table core.organization drop constraint organization_vertical_check;
+insert into core.organization (id, vertical, name, slug) values ('00000000-0000-0000-0000-0000000e4509', 'otro_giro', 'Otro giro', 'mkt-otro-giro');
 set local role authenticated;
 select (restaurantes.es_organizacion_restaurantes('00000000-0000-0000-0000-0000000e4501') and not restaurantes.es_organizacion_restaurantes('00000000-0000-0000-0000-0000000e4509') and not restaurantes.es_organizacion_restaurantes('00000000-0000-0000-0000-0000000e45ff'))::int as vertical_deberia_ser_1;
 rollback;

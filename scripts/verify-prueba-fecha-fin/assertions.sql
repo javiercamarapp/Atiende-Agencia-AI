@@ -9,33 +9,33 @@
 
 \echo '1. trial sin fecha: nace con trial_ends_at a 14 dias -- OK'
 begin;
-insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7200', 'citas', 'Prueba 1', 'prueba-fin-1', 'trial');
+insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7200', 'restaurantes', 'Prueba 1', 'prueba-fin-1', 'trial');
 select (select count(*) from core.organization where id = '00000000-0000-0000-0000-0000000f7200'
   and trial_ends_at between now() + interval '13 days 23 hours' and now() + interval '14 days 1 hour')::int as deberia_ser_1;
 rollback;
 
 \echo '2. trial con fecha explicita: se conserva -- OK'
 begin;
-insert into core.organization (id, vertical, name, slug, status, trial_ends_at) values ('00000000-0000-0000-0000-0000000f7201', 'licitaciones', 'Prueba 2', 'prueba-fin-2', 'trial', '2030-01-01 00:00:00+00');
+insert into core.organization (id, vertical, name, slug, status, trial_ends_at) values ('00000000-0000-0000-0000-0000000f7201', 'restaurantes', 'Prueba 2', 'prueba-fin-2', 'trial', '2030-01-01 00:00:00+00');
 select (select count(*) from core.organization where id = '00000000-0000-0000-0000-0000000f7201' and trial_ends_at = '2030-01-01 00:00:00+00')::int as deberia_ser_1;
 rollback;
 
 \echo '3. activa: sin fecha de prueba -- OK'
 begin;
-insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7202', 'hoteles', 'Prueba 3', 'prueba-fin-3', 'active');
+insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7202', 'restaurantes', 'Prueba 3', 'prueba-fin-3', 'active');
 select (select count(*) from core.organization where id = '00000000-0000-0000-0000-0000000f7202' and trial_ends_at is null)::int as deberia_ser_1;
 rollback;
 
 \echo '4. un UPDATE (soporte quita la fecha) no la vuelve a fijar -- OK'
 begin;
-insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7203', 'despachos', 'Prueba 4', 'prueba-fin-4', 'trial');
+insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7203', 'restaurantes', 'Prueba 4', 'prueba-fin-4', 'trial');
 update core.organization set trial_ends_at = null where id = '00000000-0000-0000-0000-0000000f7203';
 select (select count(*) from core.organization where id = '00000000-0000-0000-0000-0000000f7203' and trial_ends_at is null)::int as deberia_ser_1;
 rollback;
 
 \echo '5. sin default de columna: el estado por omision (trial, 0001) tambien recibe fecha -- OK'
 begin;
-insert into core.organization (id, vertical, name, slug) values ('00000000-0000-0000-0000-0000000f7204', 'rentas', 'Prueba 5', 'prueba-fin-5');
+insert into core.organization (id, vertical, name, slug) values ('00000000-0000-0000-0000-0000000f7204', 'restaurantes', 'Prueba 5', 'prueba-fin-5');
 select (select count(*) from core.organization where id = '00000000-0000-0000-0000-0000000f7204' and trial_ends_at is not null)::int as deberia_ser_1;
 rollback;
 
@@ -47,42 +47,42 @@ rollback;
 
 \echo '7. pasar a active (cambiar_plan o pago) borra la fecha de prueba -- OK'
 begin;
-insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7205', 'citas', 'Prueba 7', 'prueba-fin-7', 'trial');
+insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7205', 'restaurantes', 'Prueba 7', 'prueba-fin-7', 'trial');
 update core.organization set status = 'active' where id = '00000000-0000-0000-0000-0000000f7205';
 select (select count(*) from core.organization where id = '00000000-0000-0000-0000-0000000f7205' and status = 'active' and trial_ends_at is null)::int as deberia_ser_1;
 rollback;
 
 \echo '8. suspender una prueba conserva su fecha (solo active la borra) -- OK'
 begin;
-insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7206', 'citas', 'Prueba 8', 'prueba-fin-8', 'trial');
+insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7206', 'restaurantes', 'Prueba 8', 'prueba-fin-8', 'trial');
 update core.organization set status = 'suspended' where id = '00000000-0000-0000-0000-0000000f7206';
 select (select count(*) from core.organization where id = '00000000-0000-0000-0000-0000000f7206' and trial_ends_at is not null)::int as deberia_ser_1;
 rollback;
 
 \echo '9. sesion de sistema: el pago activa una prueba (trial -> active, sin fecha) -- OK'
 begin;
-insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7207', 'licitaciones', 'Prueba 9', 'prueba-fin-9', 'trial');
+insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7207', 'restaurantes', 'Prueba 9', 'prueba-fin-9', 'trial');
 select core.organization_activate_on_payment('00000000-0000-0000-0000-0000000f7207') as resultado_activacion;
 select (select count(*) from core.organization where id = '00000000-0000-0000-0000-0000000f7207' and status = 'active' and trial_ends_at is null)::int as deberia_ser_1;
 rollback;
 
 \echo '10. el pago NO reactiva una organizacion suspendida -- OK'
 begin;
-insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7208', 'citas', 'Prueba 10', 'prueba-fin-10', 'suspended');
+insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7208', 'restaurantes', 'Prueba 10', 'prueba-fin-10', 'suspended');
 select (core.organization_activate_on_payment('00000000-0000-0000-0000-0000000f7208') = 'suspendida'
    and (select status from core.organization where id = '00000000-0000-0000-0000-0000000f7208') = 'suspended')::int as deberia_ser_1;
 rollback;
 
 \echo '11. el pago sobre una activa no cambia nada; un id inexistente devuelve no_existe -- OK'
 begin;
-insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7209', 'hoteles', 'Prueba 11', 'prueba-fin-11', 'active');
+insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7209', 'restaurantes', 'Prueba 11', 'prueba-fin-11', 'active');
 select ((core.organization_activate_on_payment('00000000-0000-0000-0000-0000000f7209') = 'ya_activa')
    and (core.organization_activate_on_payment('00000000-0000-0000-0000-0000000f72ff') = 'no_existe'))::int as deberia_ser_1;
 rollback;
 
 \echo '12. un usuario autenticado (dueno de la propia organizacion) NO puede activarla -- RECHAZADO'
 begin;
-insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f720a', 'citas', 'Prueba 12', 'prueba-fin-12', 'trial');
+insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f720a', 'restaurantes', 'Prueba 12', 'prueba-fin-12', 'trial');
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f72a1', true);
 select core.organization_activate_on_payment('00000000-0000-0000-0000-0000000f720a') as should_fail;
@@ -96,7 +96,7 @@ rollback;
 
 \echo '14. prueba vencida: se reclama UNA vez el aviso dias_antes = 0 y la organizacion sigue en trial (no se apaga) -- OK'
 begin;
-insert into core.organization (id, vertical, name, slug, status, trial_ends_at) values ('00000000-0000-0000-0000-0000000f720b', 'citas', 'Prueba 14', 'prueba-fin-14', 'trial', now() - interval '1 day');
+insert into core.organization (id, vertical, name, slug, status, trial_ends_at) values ('00000000-0000-0000-0000-0000000f720b', 'restaurantes', 'Prueba 14', 'prueba-fin-14', 'trial', now() - interval '1 day');
 select count(*) from core.trial_notice_claim(now());
 select ((select count(*) from core.trial_notice_log where organization_id = '00000000-0000-0000-0000-0000000f720b' and dias_antes = 0)
   + (select count(*) from core.trial_notice_claim(now()) where organization_id = '00000000-0000-0000-0000-0000000f720b')
@@ -105,7 +105,7 @@ rollback;
 
 \echo '15. una prueba vencida hace mas de 30 dias no dispara aviso -- OK'
 begin;
-insert into core.organization (id, vertical, name, slug, status, trial_ends_at) values ('00000000-0000-0000-0000-0000000f720c', 'rentas', 'Prueba 15', 'prueba-fin-15', 'trial', now() - interval '31 days');
+insert into core.organization (id, vertical, name, slug, status, trial_ends_at) values ('00000000-0000-0000-0000-0000000f720c', 'restaurantes', 'Prueba 15', 'prueba-fin-15', 'trial', now() - interval '31 days');
 select (select count(*) from core.trial_notice_claim(now()) where organization_id = '00000000-0000-0000-0000-0000000f720c')::int as deberia_ser_0;
 rollback;
 
@@ -120,7 +120,7 @@ rollback;
 
 \echo '18. el log acepta dias_antes = 0 pero sigue rechazando un umbral desconocido -- RECHAZADO'
 begin;
-insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7210', 'citas', 'Prueba 18', 'prueba-fin-18', 'trial');
+insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7210', 'restaurantes', 'Prueba 18', 'prueba-fin-18', 'trial');
 insert into core.trial_notice_log (organization_id, dias_antes, trial_ends_at) values ('00000000-0000-0000-0000-0000000f7210', 5, now());
 select 1 as should_fail;
 rollback;

@@ -179,7 +179,7 @@ export function restablecerAgente(fetchImpl: typeof fetch, apiBaseUrl: string, t
 }
 
 const CAMPOS_FOTO = ["perfil", "agentName", "businessName", "toneStyle", "deliveryTimeText", "greetingText", "salsasText", "promosText", "escalationReasonsOff", "largeOrderText", "replyDebounceSeconds"] as const;
-const CAMPO_LABEL: Readonly<Record<string, string>> = etiquetasTraducidas<(typeof CAMPOS_FOTO)[number]>(CAMPOS_FOTO, (c) => `restaurantes.agenteWhatsapp.campo.${c}` as const, restaurantesAgenteWhatsapp);
+export const CAMPO_LABEL: Readonly<Record<string, string>> = etiquetasTraducidas<(typeof CAMPOS_FOTO)[number]>(CAMPOS_FOTO, (c) => `restaurantes.agenteWhatsapp.campo.${c}` as const, restaurantesAgenteWhatsapp);
 
 function comoTexto(v: unknown): string {
   if (v === null || v === undefined) return "";

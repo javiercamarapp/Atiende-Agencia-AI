@@ -3,7 +3,7 @@
 // la emision por el productor compartido (`emitirNotificacion`: catalogo, dedupe, destinatarios en SQL y texto sin PII: solo los minutos).
 //
 // Idempotente: la clave de dedupe es el id de la comanda, asi que dos ticks dejan UNA alerta por comanda (el segundo cuenta `sinNuevas`).
-// Corre dentro del tick existente `/internal/restaurantes/softrestaurant-dispatch` como unidad INDEPENDIENTE (su propia sesion de sistema):
+// Corre dentro del tick de `/internal/restaurantes/promover-programados` como unidad INDEPENDIENTE (su propia sesion de sistema):
 // una falla aqui jamas toca el envio de comandas. Base sin migrar: el store devuelve `disponible: false` dentro de un SAVEPOINT.
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { emitirNotificacion } from "@atiende/db";

@@ -27,11 +27,11 @@ import type { LlmLane } from './types.js';
 export interface LlmUsageEvent {
   /** Organización dueña de la llamada — mismo valor que `GatewayCallOptions.tenantId`. */
   readonly organizationId: string;
-  /** Vertical de negocio (`hoteles`/`restaurantes`/`rentas`/`licitaciones`/`citas`/`despachos`),
-   *  derivada del prefijo de `role` antes de los ':' — ver `deriveVerticalFromRole`. */
+  /** Vertical de negocio (`restaurantes`) o ámbito de plataforma, derivada
+   *  del prefijo de `role` antes de los ':' — ver `deriveVerticalFromRole`. */
   readonly vertical: string;
   /** Rol lógico completo tal como se registró en `registerLadder` (p.ej.
-   *  `"hoteles:whatsapp_agent"`), para desglose más fino que solo `vertical`. */
+   *  `"restaurantes:whatsapp_agent"`), para desglose más fino que solo `vertical`. */
   readonly role: string;
   readonly lane: LlmLane;
   readonly providerId: string;
@@ -69,7 +69,7 @@ export const NoopUsageRecorder: UsageRecorder = {
   },
 };
 
-/** `"hoteles:whatsapp_agent"` -> `"hoteles"`. Un rol sin ':' se devuelve tal
+/** `"restaurantes:whatsapp_agent"` -> `"restaurantes"`. Un rol sin ':' se devuelve tal
  *  cual (defensivo — hoy todos los roles de producción lo llevan, ver
  *  `apps/api/src/production/llm-gateway.ts::ALL_PRODUCTION_ROLES`). */
 export function deriveVerticalFromRole(role: string): string {

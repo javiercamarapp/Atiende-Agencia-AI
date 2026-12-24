@@ -5,8 +5,7 @@
 // `OrgMonthlyBudgetStore`, ver `apps/api/src/production/
 // llm-usage-gateway-adapters.ts` para el adaptador que los conecta).
 //
-// Puerto APARTE de `CoreRepository` a propósito (mismo criterio que
-// `rentasOwnerPortalRepo`/`rentasCalendarSyncRepo`, ver el comentario de
+// Puerto APARTE de `CoreRepository` a propósito (ver el comentario de
 // cabecera de `apps/api/src/deps.ts`): tablas nuevas
 // (`core.llm_usage_daily`/`core.llm_org_budget`/`core.llm_platform_budget`/
 // `core.llm_monthly_reservation`, ver

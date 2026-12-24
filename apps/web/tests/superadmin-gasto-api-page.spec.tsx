@@ -1,13 +1,10 @@
 // @vitest-environment jsdom
 //
-// Smoke tests reales de <SuperAdminGastoApiPage /> — mismo patrón que
-// rentas-registro-page.spec.tsx (hallazgo de auditoría rubro 9, "0 tests de
+// Smoke tests reales de <SuperAdminGastoApiPage /> (hallazgo de auditoría rubro 9, "0 tests de
 // componentes React"): esta pantalla es la ÚNICA del back office de
 // plataforma con lógica de fetch/edición propia digna de un smoke test
 // dedicado (Prospectos.tsx/Dashboard.tsx/Paneles.tsx no tenían ninguno antes
-// de esta ronda tampoco — no se inventa infraestructura de test nueva más
-// allá de lo que rentas-registro-page.spec.tsx ya estableció, solo se
-// reutiliza: `renderComponent`/`changeValue`/`submitForm`/`click` de
+// de esta ronda tampoco; reutiliza `renderComponent`/`changeValue`/`submitForm`/`click` de
 // ./test-utils/render.tsx, y un `fetch` global mockeado en vez de un módulo
 // "cliente" separado -- este componente, igual que Prospectos.tsx, llama
 // `fetch` directo (no hay ningún `*-client.ts` que interceptar).
@@ -70,10 +67,10 @@ describe("SuperAdminGastoApiPage", () => {
   it("muestra el estado de carga primero, y después los totales del periodo en cero cuando no hay uso registrado", async () => {
     stubFetch({});
     rendered = renderPage();
-    expect(rendered.container.textContent).toContain("Cargando gasto de API de LLM");
+    expect(rendered.container.textContent).toContain("Cargando gasto de IA");
 
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("Gasto de API de LLM");
+    expect(rendered.container.textContent).toContain("Gasto por periodo");
     expect(rendered.container.textContent).toContain("$0.00");
     // Nunca datos falsos: sin credenciales de LLM configuradas, ceros reales.
     expect(rendered.container.querySelector('[role="alert"]')).toBeNull();
@@ -83,7 +80,7 @@ describe("SuperAdminGastoApiPage", () => {
     stubFetch({ organizaciones: { organizaciones: [] } });
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("Todavía no hay organizaciones dadas de alta");
+    expect(rendered.container.textContent).toContain("Todavía no hay cuentas");
   });
 
   it("estado de error cuando el fetch falla -- nunca se queda atorado en 'Cargando'", async () => {
@@ -93,7 +90,7 @@ describe("SuperAdminGastoApiPage", () => {
     vi.stubGlobal("fetch", fetchMock);
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("No se pudo cargar el gasto de API de LLM");
+    expect(rendered.container.textContent).toContain("No se pudo cargar el gasto de IA");
   });
 
   it("renderiza el desglose por organización con % de tope usado, y la barra de tope de plataforma", async () => {
@@ -107,8 +104,8 @@ describe("SuperAdminGastoApiPage", () => {
         organizaciones: [
           {
             organizationId: "org-1",
-            organizationName: "Hotel Test",
-            organizationSlug: "hotel-test",
+            organizationName: "Restaurante Test",
+            organizationSlug: "resto-test",
             vertical: "restaurantes",
             tokensIn: 1500,
             tokensOut: 900,
@@ -126,7 +123,7 @@ describe("SuperAdminGastoApiPage", () => {
     rendered = renderPage();
     await esperarCarga();
 
-    expect(rendered.container.textContent).toContain("Hotel Test");
+    expect(rendered.container.textContent).toContain("Restaurante Test");
     expect(rendered.container.textContent).toContain("$42.00");
     expect(rendered.container.textContent).toContain("90.0% del tope");
     expect(rendered.container.textContent).toContain("50.0% del tope"); // plataforma: 500M/1000M
@@ -140,8 +137,8 @@ describe("SuperAdminGastoApiPage", () => {
         organizaciones: [
           {
             organizationId: "org-1",
-            organizationName: "Hotel Test",
-            organizationSlug: "hotel-test",
+            organizationName: "Restaurante Test",
+            organizationSlug: "resto-test",
             vertical: "restaurantes",
             tokensIn: 0,
             tokensOut: 0,

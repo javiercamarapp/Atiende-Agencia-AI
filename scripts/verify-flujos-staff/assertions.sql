@@ -1,22 +1,12 @@
 -- Fixtures + assertions que verifican, contra Postgres REAL, los recorridos de
--- STAFF AUTENTICADO (sesión con `auth.uid()` real + membership real -- a
--- diferencia de scripts/verify-flujos-sistema(-2)/verify-hoteles-night-audit-sistema,
--- que cubren la sesión de SISTEMA para las mismas 6 verticales) para hoteles
--- (recepción, de punta a punta) + restaurantes + citas (los 2 siguientes en
--- prioridad -- ver README de este directorio). rentas/despachos/licitaciones
--- quedan para un segundo PR, ver README.
---
--- Cubre el fix real de este PR:
---   * packages/domain-hoteles/migrations/025_reserva_lifecycle_staff_grants.sql
--- (3 bugs en la máquina de estados de reservas de recepción -- ver el comentario
--- de cabecera de esa migración para la causa raíz completa de cada uno).
+-- STAFF AUTENTICADO de restaurantes (sesión con `auth.uid()` real + membership real; la sesión de SISTEMA la cubre
+-- scripts/verify-flujos-sistema-2).
 --
 -- Corre vía ./run.sh (local) o scripts/verify-real-postgres-ci/run-gate.mjs (CI).
 -- Cada escenario vive en su propio `begin; ... rollback;` -- nada de esta sección
 -- persiste, salvo los fixtures de abajo (corren fuera de una transacción, como
 -- superusuario, bypass RLS). IMPORTANTE: cada bloque es TOTALMENTE autocontenido
--- (no confía en que un bloque anterior haya persistido nada), mismo patrón que
--- scripts/verify-hoteles-night-audit-sistema/assertions.sql. `-- as should_fail`
+-- (no confía en que un bloque anterior haya persistido nada). `-- as should_fail`
 -- dentro de un bloque (en vez de `as should_fail` real) marca escenarios cuya
 -- sentencia objetivo (típicamente un INSERT sin RETURNING) no admite alias de
 -- columna -- ver scripts/verify-real-postgres-ci/run-gate.mjs (`SHOULD_FAIL_RE`
@@ -27,31 +17,6 @@
 -- ---------------------------------------------------------------------------
 -- Fixtures (persisten — corren como postgres, bypass RLS).
 -- ---------------------------------------------------------------------------
-
--- Hoteles: organización A (ejercitada de punta a punta) + organización B (control
--- cross-tenant), cada una con su property y staff owner real, más un staff de A
--- SIN acceso a la property A1 (membership real, property_ids acotado a otra
--- property que no existe en los fixtures -- "caso negativo con un rol sin
--- permiso").
-insert into core.organization (id, vertical, name, slug, status) values
-  ('80000000-0000-0000-0000-000000000001', 'hoteles', 'Hotel Flujos Staff A', 'flujos-staff-hotel-a', 'active'),
-  ('80000000-0000-0000-0000-000000000002', 'hoteles', 'Hotel Flujos Staff B', 'flujos-staff-hotel-b', 'active')
-on conflict do nothing;
-
-insert into core.property (id, organization_id, vertical, name, status) values
-  ('80000000-0000-0000-0000-0000000000a1', '80000000-0000-0000-0000-000000000001', 'hoteles', 'Property A1', 'active'),
-  ('80000000-0000-0000-0000-0000000000b1', '80000000-0000-0000-0000-000000000002', 'hoteles', 'Property B1', 'active')
-on conflict do nothing;
-
-insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
-  ('80000000-0000-0000-0000-0000000f0a01', '80000000-0000-0000-0000-000000000001', null, 'owner', 'owner'),
-  ('80000000-0000-0000-0000-0000000f0b01', '80000000-0000-0000-0000-000000000002', null, 'owner', 'owner'),
-  -- property_ids apunta SOLO a una property que no existe en estos fixtures -- este
-  -- staff SÍ es miembro real de la organización A, pero `core.has_property_access`/
-  -- `hoteles.can_manage_reservations` deben rechazarlo para la property A1.
-  ('80000000-0000-0000-0000-0000000f0c01', '80000000-0000-0000-0000-000000000001',
-   array['80000000-0000-0000-0000-0000000000c1']::uuid[], 'member', 'frontdesk')
-on conflict do nothing;
 
 -- Restaurantes: organización A (ejercitada de punta a punta) + organización B
 -- (control cross-tenant), branch/property de A, staff owner real de A y B, un
@@ -88,62 +53,10 @@ on conflict do nothing;
 -- sistema vía `create_order_idempotent`, que es exclusiva de sistema -- ver
 -- README) -- los escenarios de abajo ejercitan que STAFF lo avanza por sus
 -- estados, no la recepción en sí (ya cubierta por scripts/verify-flujos-sistema*
--- para esta vertical).
+-- para restaurantes).
 insert into restaurantes.orders (id, customer_name, customer_phone, organization_id, branch, property_id, total, status, items, source, dedupe_fingerprint) values
   ('82000000-0000-0000-0000-0000000000e1', 'Cliente Flujos Staff', '+525500000010', '82000000-0000-0000-0000-000000000001', 'Branch A1', '82000000-0000-0000-0000-0000000000a1', 150, 'pending', '[]'::jsonb, 'whatsapp', repeat('7', 64))
 on conflict do nothing;
-
--- Citas: organización A (ejercitada de punta a punta) + organización B (control
--- cross-tenant), property de A, staff owner real de A y B, y un staff de A SIN
--- acceso a la property A1 (mismo patrón que hoteles -- membership_covers_property
--- debe rechazarlo).
-insert into core.organization (id, vertical, name, slug, status) values
-  ('84000000-0000-0000-0000-000000000001', 'citas', 'Citas Flujos Staff A', 'flujos-staff-citas-a', 'active'),
-  ('84000000-0000-0000-0000-000000000002', 'citas', 'Citas Flujos Staff B', 'flujos-staff-citas-b', 'active')
-on conflict do nothing;
-
-insert into core.property (id, organization_id, vertical, name, status) values
-  ('84000000-0000-0000-0000-0000000000a1', '84000000-0000-0000-0000-000000000001', 'citas', 'Sucursal A1', 'active')
-on conflict do nothing;
-
-insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
-  ('84000000-0000-0000-0000-0000000f0a01', '84000000-0000-0000-0000-000000000001', null, 'owner', 'owner'),
-  ('84000000-0000-0000-0000-0000000f0b01', '84000000-0000-0000-0000-000000000002', null, 'owner', 'owner'),
-  ('84000000-0000-0000-0000-0000000f0c01', '84000000-0000-0000-0000-000000000001',
-   array['84000000-0000-0000-0000-0000000000c1']::uuid[], 'member', 'staff')
-on conflict do nothing;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 -- =============================================================================
 -- RESTAURANTES — alta de catálogo + ciclo de vida del pedido + repartidor + promo.
@@ -241,25 +154,5 @@ begin;
 set local role anon;
 select id as should_fail from restaurantes.orders limit 1;
 rollback;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 \echo '=== FIN — revisa arriba: los escenarios marcados should_fail/deberia_ser_N deben terminar en ERROR o el valor N indicado; el resto debe devolver filas/RETURNING reales. ==='

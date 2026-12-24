@@ -1,5 +1,7 @@
 // Tests del script de verificacion de solo lectura (scripts/verificar-meta-whatsapp/verificar.ts), siempre con fetch falso.
 import { describe, expect, it } from "vitest";
+import { PLANTILLAS_META } from "../../../apps/api/src/mensajeria/plantillas-meta.ts";
+import { PLANTILLAS_AGREGADO } from "../../domain-restaurantes/src/agregados/servicio.ts";
 import { PLANTILLAS_AUTOPILOTO } from "../../domain-restaurantes/src/autopiloto/servicio.ts";
 import { PLANTILLAS_ESTADO_PEDIDO } from "../../domain-restaurantes/src/order-notifications.ts";
 import { PLANTILLAS_ESPERADAS, ejecutar, parseArgs, type Informe } from "../../../scripts/verificar-meta-whatsapp/verificar.ts";
@@ -216,8 +218,9 @@ describe("verificar-meta-whatsapp: uso", () => {
 });
 
 describe("verificar-meta-whatsapp: plantillas esperadas", () => {
-  it("coincide con PLANTILLAS_ESTADO_PEDIDO y PLANTILLAS_AUTOPILOTO del producto", () => {
-    const delProducto = [...Object.values(PLANTILLAS_ESTADO_PEDIDO).map((p) => p!.name), ...Object.values(PLANTILLAS_AUTOPILOTO).map((p) => p.name)];
-    expect([...PLANTILLAS_ESPERADAS].sort()).toEqual([...delProducto].sort());
+  it("sale del catalogo unico y cubre lo que declara el dominio, el acceso del repartidor y la campana", () => {
+    expect(PLANTILLAS_ESPERADAS).toEqual(PLANTILLAS_META.map((p) => p.nombre));
+    const delProducto = [...Object.values(PLANTILLAS_ESTADO_PEDIDO).map((p) => p!.name), ...Object.values(PLANTILLAS_AUTOPILOTO).map((p) => p.name), ...Object.values(PLANTILLAS_AGREGADO).map((p) => p.name)];
+    expect(PLANTILLAS_ESPERADAS).toEqual(expect.arrayContaining([...delProducto, "codigo_acceso", "reactivacion_promo", "retomar_conversacion"]));
   });
 });

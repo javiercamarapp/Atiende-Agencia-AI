@@ -13,7 +13,7 @@ import { ConsentimientoWhatsapp } from "../components/operacion/ConsentimientoWh
 import { SelectorProductos } from "../components/operacion/SelectorProductos.tsx";
 import { fetchProducts } from "../lib/catalog-client.ts";
 import type { Product } from "../lib/catalog-client.ts";
-import { ETIQUETA_CANAL_CAPTURA, entradaCotizar, entradaCrear, faltantes, formularioVacio, normalizarTelefono, textoAviso } from "../lib/captura-pedido.ts";
+import { ETIQUETA_CANAL_CAPTURA, entradaCotizar, entradaCrear, faltantes, formularioVacio, llevaAlcohol, normalizarTelefono, textoAviso } from "../lib/captura-pedido.ts";
 import type { FormularioCaptura } from "../lib/captura-pedido.ts";
 import { capturarPedido, cotizarPedido, ErrorOperacion, fetchClientePorTelefono, nuevaLlave } from "../lib/operacion-client.ts";
 import { aplicarTemaAutomatico } from "../lib/tema-nocturno.ts";
@@ -47,6 +47,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState<RespuestaCrearPedido | null>(null);
   const [duplicado, setDuplicado] = useState(false);
+  const [reCotizar, setReCotizar] = useState(0);
   const intento = useRef<{ cuerpo: string; llave: string } | null>(null);
   const fetchImpl = useMemo<typeof fetch>(() => (input, init) => globalThis.fetch(input, init), []);
 
@@ -123,15 +124,16 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
       setCotizando(false);
     };
     // claveCot resume entradaCot: evita re-cotizar por cambios de identidad.
-  }, [apiBaseUrl, claveCot, fetchImpl, propertyId, token]);
+  }, [apiBaseUrl, claveCot, fetchImpl, propertyId, reCotizar, token]);
 
   const total = cotizacion?.cotizacion.total ?? null;
+  const tiempo = cotizacion?.cotizacion.tiempoEstimadoMin ?? null;
   const dentro = cotizacion ? cotizacion.cobertura.dentro : fueraCobertura ? false : null;
   const falta = faltantes(form, total, dentro);
 
   async function guardar(forzar = false) {
     const f = forzar ? { ...form, forzarDuplicado: true } : form;
-    const cuerpo = entradaCrear(f);
+    const cuerpo = entradaCrear(f, total);
     if (!cuerpo || enviando) return;
     const texto = JSON.stringify(cuerpo);
     // Una llave por intento: se reutiliza si el cuerpo es el mismo (reintento tras timeout) y cambia si algo cambio.
@@ -145,6 +147,8 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
     } catch (e) {
       if (e instanceof ErrorOperacion && e.status === 409 && e.code === "pedido_duplicado_reciente") setDuplicado(true);
       else {
+        // El precio o la promocion cambio entre cotizar y guardar: se pide el total otra vez para que la persona lo confirme.
+        if (e instanceof ErrorOperacion && e.code === "total_cambio") setReCotizar((n) => n + 1);
         if (e instanceof ErrorOperacion && e.status >= 400 && e.status < 500) intento.current = null;
         notify.error(e instanceof ErrorOperacion ? e.message : t("restaurantes.captura.errorSinRed"));
       }
@@ -175,7 +179,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
             {t("restaurantes.captura.capturarOtro")}
           </Button>
           <Button asChild variant="outline" className="h-14 w-full text-lg">
-            <Link to={`/restaurantes/${orgSlug}/operacion`}>{t("restaurantes.captura.irCola")}</Link>
+            <Link to={`/restaurantes/${orgSlug}/pedidos`}>{t("restaurantes.captura.irCola")}</Link>
           </Button>
         </div>
       </PageContainer>
@@ -187,8 +191,6 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
     <PageContainer padding="none">
       <div className="mx-auto w-full max-w-3xl space-y-4 pb-4">
         <PageHeader titulo={t("restaurantes.captura.titulo")} />
-        <div className="flex items-center justify-between gap-2">
-        </div>
 
         <FormField label={t("restaurantes.captura.comoEntro")}>
           <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("restaurantes.captura.comoEntro")}>
@@ -250,6 +252,16 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
           {productos !== null && <SelectorProductos productos={productos} lineas={form.lineas} alCambiar={(lineas) => cambiar({ lineas })} />}
         </section>
 
+        {llevaAlcohol(form) && (
+          <label htmlFor="mayor-de-edad" className="flex min-h-14 cursor-pointer items-center justify-between gap-3 card p-3 text-base text-foreground">
+            <span>
+              {t("restaurantes.captura.alcohol")}
+              <span className="block text-sm text-muted-foreground">{t("restaurantes.captura.alcoholAyuda")}</span>
+            </span>
+            <Switch id="mayor-de-edad" checked={form.mayorDeEdad} onCheckedChange={(mayorDeEdad) => cambiar({ mayorDeEdad })} />
+          </label>
+        )}
+
         <section aria-label={t("restaurantes.captura.pago")} className="space-y-2">
           <h2 className="sec-t">{t("restaurantes.captura.pago")}</h2>
           <Opciones etiqueta={t("restaurantes.captura.formaPago")} valor={form.forma} opciones={[{ valor: "efectivo", texto: t("restaurantes.captura.efectivo") }, { valor: "tarjeta", texto: t("restaurantes.captura.tarjeta") }]} alCambiar={(forma) => cambiar({ forma })} />
@@ -262,17 +274,20 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
 
         <div aria-live="polite" className="space-y-2" data-testid="resumen-total">
           {cotizando && <p className="text-base text-muted-foreground">{t("restaurantes.captura.calculando")}</p>}
-          {cotizacion && (
+          {cotizacion && cotizacion.cobertura.dentro && (
             <div className="card p-3">
               <p className="text-2xl font-bold text-foreground">{t("restaurantes.captura.total", { total: formatMoney(cotizacion.cotizacion.total) })}</p>
               <p className="text-base text-muted-foreground">
                 {t("restaurantes.captura.subtotal", { subtotal: formatMoney(cotizacion.cotizacion.subtotal) })}
+                {(cotizacion.cotizacion.descuento ?? 0) > 0 ? t("restaurantes.captura.descuento", { descuento: formatMoney(cotizacion.cotizacion.descuento ?? 0) }) : ""}
                 {cotizacion.cotizacion.envio > 0 ? t("restaurantes.captura.envio", { envio: formatMoney(cotizacion.cotizacion.envio) }) : ""}
               </p>
-              <p className="mt-1 flex items-center gap-1.5 text-base text-foreground">
+              {cotizacion.cotizacion.promocion && <p className="text-base text-foreground">{t("restaurantes.captura.promocion", { nombre: cotizacion.cotizacion.promocion })}</p>}
+              {cotizacion.cotizacion.envioPorConfirmar && <p className="text-base font-medium text-warning">{t("restaurantes.captura.envioPorConfirmar")}</p>}
+              {(tiempo || cotizacion.cotizacion.tiempoTexto) && <p className="mt-1 flex items-center gap-1.5 text-base text-foreground">
                 <Clock className="size-4" aria-hidden="true" />
-                {t("restaurantes.captura.tiempoEstimado", { min: String(cotizacion.cotizacion.tiempoEstimadoMin[0] ?? ""), max: String(cotizacion.cotizacion.tiempoEstimadoMin[1] ?? "") })}
-              </p>
+                {tiempo ? t("restaurantes.captura.tiempoEstimado", { min: String(tiempo[0] ?? ""), max: String(tiempo[1] ?? "") }) : t("restaurantes.captura.tiempoTexto", { texto: cotizacion.cotizacion.tiempoTexto ?? "" })}
+              </p>}
             </div>
           )}
           {fueraCobertura && (
@@ -282,6 +297,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
                 {t("restaurantes.captura.fueraCobertura")}
               </p>
               <p>{t("restaurantes.captura.fueraCoberturaTexto")}</p>
+              {cotizacion && <p>{t("restaurantes.captura.siRecoge", { total: formatMoney(cotizacion.cotizacion.total) })}</p>}
               {cotizacion?.cobertura.sucursalAlterna && (
                 <p>
                   {t("restaurantes.captura.sucursalAlterna", { nombre: cotizacion.cobertura.sucursalAlterna.nombre, telefono: cotizacion.cobertura.sucursalAlterna.telefono })}
@@ -300,7 +316,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
           <Switch id="confirmar-ya" checked={form.confirmarYa} onCheckedChange={(confirmarYa) => cambiar({ confirmarYa })} />
         </label>
 
-        <div className="sticky bottom-0 -mx-1 space-y-2 border-t border-border bg-background p-2">
+        <div className="sticky bottom-0 z-10 -mx-1 space-y-2 border-t border-border bg-background p-2 max-[860px]:bottom-[84px]">
           {falta.length > 0 && (
             <p className="text-sm text-muted-foreground" data-testid="faltantes">
               <StatusBadge tone="warning" dot={false} className="mr-1.5 text-sm">

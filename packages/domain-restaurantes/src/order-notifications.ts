@@ -9,28 +9,25 @@
 //
 // 1. CLIENTE — WhatsApp real vía `restaurantes.messaging_outbox` (migrations/007),
 //    el MISMO dispatcher que ya despacha `whatsapp.inbound_reply` (ver
-//    whatsapp/inbound.ts) y que citas/hoteles ya usan para recordatorios
-//    (domain-citas/src/reminders.ts). Nunca inventa un canal nuevo.
+//    whatsapp/inbound.ts). Nunca inventa un canal nuevo.
 //
 // 2. STAFF — sin push real disponible en este monorepo (no hay ningún SDK de
 //    push/websocket compartido entre verticales, ver README de este paquete):
 //    se persiste como bandeja consultable/reconocible por POLLING desde el panel
-//    admin, mismo criterio "honesto" ya usado por
-//    `@atiende/domain-licitaciones::tender_change_notification` — nunca finge un
+//    admin, sin fingir un
 //    canal de envío que no existe (ver migrations/009_order_notifications.sql para
 //    la justificación completa de esta decisión).
 //
 // Todas las funciones "core" pueden lanzar (dejan ver el error real); las variantes
 // `try*` son las que de verdad se llaman desde las rutas HTTP/el flujo de creación de
 // pedido — best-effort real, nunca deben tumbar la operación principal (crear el
-// pedido, mover el estado) solo porque el AVISO falló. Mismo patrón exacto que
-// `@atiende/domain-citas::appointment-email-notifications.ts::tryEnqueueAppointmentEmail`.
+// pedido, mover el estado) solo porque el AVISO falló.
 import { descripcionSeguraDeError } from "./log-seguro.ts";
 import { resolverZonaHorariaNegocio } from "@atiende/core-tenancy";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { etiquetaHoraLocal } from "./horarios.ts";
 import { toWhatsAppRecipient } from "./phone.ts";
-import { avisarPedidoEnCamino } from "./aviso-en-camino.ts";
+import { TIEMPO_SIN_DATO, avisarPedidoEnCamino, folioDe } from "./aviso-en-camino.ts";
 import type { MotivoAvisoEnCaminoOmitido } from "./aviso-en-camino.ts";
 import { correoConfirmacionPedido } from "./emails/order-templates.ts";
 import type { Order, OrderStatus } from "./types.ts";
@@ -91,8 +88,8 @@ function customerMessageForStatus(order: Order): string | null {
 }
 
 /** R-27: plantillas HSM de WhatsApp (una por estado notificado) para el aviso de estado del pedido al cliente.
- * Variables del cuerpo, en este orden: {{1}} nombre del cliente, {{2}} sucursal, {{3}} total (por ejemplo
- * "$250.00 MXN"). Los nombres/idioma son los que hay que crear y aprobar en el Business Manager de Meta (paso
+ * El texto y el orden de las variables estan en apps/api/src/mensajeria/plantillas-meta.ts (docs/PLANTILLAS-META.md) y
+ * los valores salen de `plantillaParaEstado`. Los nombres/idioma son los que hay que crear y aprobar en Meta (paso
  * externo); hasta que el operador los declare en `WHATSAPP_APPROVED_TEMPLATES` el gateway envia el texto libre
  * de siempre (ver packages/whatsapp-gateway/README.md). */
 export const PLANTILLAS_ESTADO_PEDIDO: Readonly<Partial<Record<OrderStatus, { readonly name: string; readonly language: string }>>> = {
@@ -114,10 +111,12 @@ function parametroPlantilla(valor: string | null | undefined, respaldo: string):
 export function plantillaParaEstado(order: Order): { readonly name: string; readonly language: string; readonly params: readonly string[] } | undefined {
   const base = PLANTILLAS_ESTADO_PEDIDO[order.status];
   if (!base) return undefined;
-  return {
-    ...base,
-    params: [parametroPlantilla(order.customerName, "cliente"), parametroPlantilla(order.branch, "la sucursal"), formatMxn(order.total)],
-  };
+  const nombre = parametroPlantilla(order.customerName, "cliente");
+  const sucursal = parametroPlantilla(order.branch, "la sucursal");
+  // «En camino» comparte plantilla con `avisarPedidoEnCamino`: mismo orden (sucursal, folio, tiempo). Aqui solo se llega con la base sin la 107.
+  if (order.status === "en_camino") return { ...base, params: [sucursal, folioDe(order), TIEMPO_SIN_DATO] };
+  // Al confirmar interesa el total; despues, el folio para recoger, reclamar o preguntar.
+  return { ...base, params: [nombre, sucursal, order.status === "preparando" ? formatMxn(order.total) : folioDe(order)] };
 }
 
 export interface CustomerOrderNotificationResult {
@@ -152,28 +151,49 @@ export async function notifyCustomerOnOrderStatusChangeCore(repo: RestaurantesRe
     const enCamino = await avisarPedidoEnCamino(repo, order);
     if (enCamino) return enCamino;
   }
-  if (!order.customerPhone) return { enqueued: false, reason: "no_customer_phone" };
+  const aviso = await armarAvisoDeEstado(repo, order);
+  if (!aviso.listo) return { enqueued: false, reason: aviso.reason };
+  await repo.enqueueMessagingOutbox(order.organizationId, "whatsapp", `order.status.${order.status}`, aviso.dedupeKey, aviso.payload);
+  return { enqueued: true };
+}
+
+export type AvisoDeEstado =
+  | { readonly listo: true; readonly dedupeKey: string; readonly payload: Readonly<Record<string, unknown>> }
+  | { readonly listo: false; readonly reason: NonNullable<CustomerOrderNotificationResult["reason"]> };
+
+/** El mensaje de WhatsApp del estado ACTUAL del pedido, listo para encolar (ya o con espera), o por que no se manda. */
+export async function armarAvisoDeEstado(repo: RestaurantesRepository, order: Order): Promise<AvisoDeEstado> {
+  const message = CUSTOMER_NOTIFIED_STATUSES.has(order.status) ? customerMessageForStatus(order) : null;
+  if (!message) return { listo: false, reason: "status_not_notified" };
   // El telefono guardado son 10 digitos nacionales: Meta exige el numero con codigo de pais (ver phone.ts).
-  const recipient = toWhatsAppRecipient(order.customerPhone);
-  if (!recipient) return { enqueued: false, reason: "no_customer_phone" };
+  const recipient = order.customerPhone ? toWhatsAppRecipient(order.customerPhone) : null;
+  if (!recipient) return { listo: false, reason: "no_customer_phone" };
+
+  // Pedido capturado por el personal (telefono, mostrador): el cliente nunca escribio, asi que NINGUN aviso sale sin su permiso registrado (091) y una
+  // BAJA gana siempre. Los pedidos que entraron por el agente o la tienda no cambian. Base sin la 107: tampoco puede haber pedidos capturados.
+  const lectura = repo.leerContextoAvisoEnCamino ? await repo.leerContextoAvisoEnCamino(order.organizationId, order.id) : null;
+  const ctx = lectura?.disponible ? lectura.contexto : null;
+  if (ctx?.requiereConsentimiento) {
+    if (ctx.consentimiento === "revocado") return { listo: false, reason: ctx.avisoWhatsapp === true ? "baja" : "sin_consentimiento" };
+    if (ctx.avisoWhatsapp === false || (ctx.avisoWhatsapp !== true && ctx.consentimiento !== "vigente")) return { listo: false, reason: "sin_consentimiento" };
+  }
 
   const phoneNumberId = await repo.resolveActiveWhatsAppPhoneNumberId(order.organizationId, order.propertyId);
-  if (!phoneNumberId) return { enqueued: false, reason: "no_whatsapp_channel" };
-
-  const message = customerMessageForStatus(order);
-  if (!message) return { enqueued: false, reason: "status_not_notified" };
+  if (!phoneNumberId) return { listo: false, reason: "no_whatsapp_channel" };
   const plantilla = plantillaParaEstado(order);
-
-  await repo.enqueueMessagingOutbox(order.organizationId, "whatsapp", `order.status.${order.status}`, `order-status:${order.id}:${order.status}`, {
-    to: recipient,
-    phone_number_id: phoneNumberId,
-    body: message,
-    transaccional: true, // SA-L-46: estado de SU pedido; la lista de supresion no la bloquea.
-    // R-27: el aviso es PROACTIVO (puede caer fuera de la ventana de 24 h): se declara la plantilla HSM del
-    // estado y el gateway decide si usarla (solo si el operador la declaro aprobada); `body` es el respaldo.
-    ...(plantilla ? { template: plantilla } : {}),
-  });
-  return { enqueued: true };
+  return {
+    listo: true,
+    dedupeKey: `order-status:${order.id}:${order.status}`,
+    payload: {
+      to: recipient,
+      phone_number_id: phoneNumberId,
+      body: message,
+      transaccional: true, // SA-L-46: estado de SU pedido; la lista de supresion no la bloquea.
+      // R-27: el aviso es PROACTIVO (puede caer fuera de la ventana de 24 h): se declara la plantilla HSM del
+      // estado y el gateway decide si usarla (solo si el operador la declaro aprobada); `body` es el respaldo.
+      ...(plantilla ? { template: plantilla } : {}),
+    },
+  };
 }
 
 const NOTIFY_SAVEPOINT_NAME = "sp_order_notify_best_effort";
@@ -360,9 +380,7 @@ export async function tryNotifyStaffRepartidorAssigned(repo: RestaurantesReposit
 // `restaurantes.orders.customer_email`, capturado hoy solo desde el canal
 // `web`, ver orders.ts::validateCreateOrderPayload).
 //
-// Mismo criterio de "sin correo en archivo no es un error" que
-// @atiende/domain-citas::appointment-email-notifications.ts::
-// enqueueAppointmentEmailCore: la mayoría de clientes de este vertical solo
+// Mismo criterio de "sin correo en archivo no es un error": la mayoría de clientes de este vertical solo
 // dejan teléfono (voz/WhatsApp) — el correo de confirmación simplemente no
 // aplica para ellos, la confirmación por WhatsApp (arriba) ya los cubre.
 // ============================================================================

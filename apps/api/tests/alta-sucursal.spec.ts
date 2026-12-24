@@ -66,6 +66,27 @@ describe("alta de sucursal por el dueño", () => {
   });
 });
 
+describe("lo que falta para activar", () => {
+  const url = "/v1/restaurantes/taqueria-centro/admin/alta-sucursal";
+  it("lista las inactivas con sus pasos y no activa nada; al ajeno 403", async () => {
+    const t = await setup();
+    const { propertyId } = (await (await t.app.request(url, jsonRequestInit({ nombre: "Norte" }, bearer(t.dueno.token)))).json()) as { propertyId: string };
+    t.repo.seedPasosPendientes(propertyId, ["horario"]);
+    const res = await t.app.request(url, { headers: bearer(t.dueno.token) });
+    expect(await res.json()).toEqual({
+      disponible: true,
+      sucursales: [{ propertyId, nombre: "Norte", seActivaDesdeElPanel: true, pasos: [{ id: "menu", hecho: true }, { id: "horario", hecho: false }, { id: "zona_de_entrega", hecho: true }] }],
+    });
+    expect(t.repo.propiedadesDe(ORG_NUEVA)[0]!.status).toBe("inactive");
+    expect((await t.app.request(url, { headers: bearer(t.ajeno.token) })).status).toBe(403);
+  });
+  it("base sin la 0071: no disponible, nunca 500", async () => {
+    const t = await setup({ noMigrado: true });
+    const res = await t.app.request(url, { headers: bearer(t.dueno.token) });
+    expect([res.status, await res.json()]).toEqual([200, { disponible: false, sucursales: [] }]);
+  });
+});
+
 describe("slug de restaurantes", () => {
   it("nunca termina en '-' aunque el corte a 60 caiga en un guion, ni empieza con '-'", async () => {
     const t = await setup();

@@ -5,6 +5,7 @@
 // costo de IA por operacion atendida (gasto / operaciones; `null` con su motivo si falta cualquiera de las dos, nunca un cero).
 import { BadgeDollarSign, Workflow } from "lucide-react";
 import { KpiTile, useT } from "@atiende/ui";
+import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
 import { PaginaConPestanas, pestanaActiva } from "../components/PaginaConPestanas.tsx";
 import { fetchConsolaResumen } from "../lib/consola-client.ts";
@@ -35,7 +36,7 @@ export function costoPorOperacion(r: ConsolaResumen): { readonly valor: number |
 }
 
 export function SuperAdminCostosFacturacionPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
-  const t = useT(superadminPaginas);
+  const t = useT(superadminPaginas, superadminCostos);
   const { carga } = useCarga<ConsolaResumen>(() => fetchConsolaResumen(apiBaseUrl, token), [apiBaseUrl, token], "No se pudo cargar el resumen de costos.");
 
   const cargando = carga.estado === "cargando";
@@ -43,7 +44,9 @@ export function SuperAdminCostosFacturacionPage({ apiBaseUrl, token }: { readonl
   const resumen = carga.estado === "ok" ? carga.data : null;
   const gasto = resumen?.gastoIa.valor ?? null;
   const porOperacion = resumen ? costoPorOperacion(resumen) : null;
-  const serie = gasto?.serie14d.valor?.map((p) => p.usd);
+  const puntos = gasto?.serie14d.valor?.map((p) => p.usd);
+  // Una serie toda en cero no dice nada: sin gasto no se dibuja la linea.
+  const serie = puntos?.some((n) => n > 0) ? puntos : undefined;
   const props = { apiBaseUrl, token, incrustada: true } as const;
 
   return (
@@ -54,7 +57,7 @@ export function SuperAdminCostosFacturacionPage({ apiBaseUrl, token }: { readonl
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
           <KpiTile
             icono={<BadgeDollarSign className="size-[15px]" strokeWidth={1.75} />}
-            etiqueta="Gasto de IA histórico"
+            etiqueta={t("superadmin.costos.kpi.gasto")}
             valor={gasto ? gasto.totalUsd : null}
             formato="usd"
             sparkline={serie}
@@ -62,7 +65,7 @@ export function SuperAdminCostosFacturacionPage({ apiBaseUrl, token }: { readonl
           />
           <KpiTile
             icono={<Workflow className="size-[15px]" strokeWidth={1.75} />}
-            etiqueta="Costo de IA por operación atendida"
+            etiqueta={t("superadmin.costos.kpi.porOperacion")}
             valor={porOperacion?.valor ?? null}
             formato="usd4"
             vacio={cargando ? "Cargando…" : (error ?? (porOperacion?.valor === null ? porOperacion.razon : undefined))}

@@ -6,7 +6,6 @@ import { Hono } from "hono";
 import { assertVerticalRole, authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import {
-  MANAGER_ROLES,
   RESUMEN_META_MAX,
   RESUMEN_META_MIN,
   RESUMEN_MINUTOS_MAX,
@@ -22,6 +21,7 @@ import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
+import { assertAccion } from "./permisos-accion.ts";
 import { assertAdminGeneral } from "./admin-scope.ts";
 
 const FORMULA =
@@ -49,7 +49,7 @@ export function restaurantesResumenConfigRoutes(deps: AppDeps): Hono<CoreAuthHon
   app.use(path, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
 
   app.get(path, async (c) => {
-    assertVerticalRole(c, MANAGER_ROLES);
+    assertAccion(c, "ventas.ver");
     const lectura = await deps.restaurantesRepo(c.get("db")).leerResumenConfig(c.get("organizationId"));
     return c.json(serializar(lectura));
   });

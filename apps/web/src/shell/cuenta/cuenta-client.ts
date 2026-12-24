@@ -13,6 +13,7 @@
 import { apiBaseUrlFromRequestUrl, defaultBrowserStorage, readErrorMessage, readWriteErrorMessage, withAuthRefresh } from "../../lib/authed-fetch.ts";
 import type { AuthedFetchContext } from "../../lib/authed-fetch.ts";
 import type { LoginSession } from "../../lib/auth-client.ts";
+import type { SegundoFactor } from "../../lib/segundo-factor.ts";
 
 export const VERTICALES_CUENTA = ["restaurantes"] as const;
 export type VerticalCuenta = (typeof VERTICALES_CUENTA)[number];
@@ -64,6 +65,13 @@ export interface SesionesEstado {
 
 export const SESIONES_NO_DISPONIBLES: SesionesEstado = { available: false, sessions: [] };
 
+/** Verificación en dos pasos (rutas `/auth/2fa/*`, apps/api/src/routes/auth-2fa.ts). */
+export interface DosPasosEstado {
+  readonly available: boolean;
+  readonly enabled: boolean;
+  readonly lockedUntil: string | null;
+  readonly backupCodesRemaining: number;
+}
 export function validarNuevaContrasena(nueva: string, confirmacion: string, actual?: string): string | null {
   if (nueva.length < 8) return "La contraseña nueva debe tener al menos 8 caracteres.";
   if (nueva.length > 200) return "La contraseña nueva no puede pasar de 200 caracteres.";
@@ -148,6 +156,16 @@ export function clienteCuenta(vertical: VerticalCuenta) {
     return (await res.json()) as T;
   }
 
+  /** Como `enviar`, pero un 429 sale como `DemasiadosIntentosError` (la pantalla lo explica en claro, sin la fecha cruda del servidor). */
+  async function enviarDosPasos<T>(fetchImpl: typeof fetch, url: string, token: string, payload: unknown): Promise<T> {
+    const res = await withAuthRefresh(fetchImpl, apiBaseUrlFromRequestUrl(url), ctx, token, (t) =>
+      fetchImpl(url, { method: "POST", headers: { authorization: `Bearer ${t}`, "content-type": "application/json" }, body: JSON.stringify(payload) }),
+    );
+    if (res.status === 429) throw new DemasiadosIntentosError("");
+    if (!res.ok) throw new CuentaError(await readWriteErrorMessage(res, ""));
+    return (await res.json()) as T;
+  }
+
   /** Refresh token del dispositivo actual (para marcar "Este dispositivo"); `null` si no hay sesion persistida. */
   function currentRefreshToken(): string | null {
     return ctx.store.read()?.refreshToken ?? null;
@@ -225,6 +243,26 @@ export function clienteCuenta(vertical: VerticalCuenta) {
 
     async desvincularGoogle(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, identityId: string, password: string): Promise<void> {
       await enviar<{ ok: boolean }>(fetchImpl, `${apiBaseUrl}/auth/google/desvincular`, token, { identityId, password });
+    },
+
+    /** Lanza si no se pudo leer: la tarjeta ofrece reintentar en vez de decir «sin activar». */
+    async fetchDosPasos(fetchImpl: typeof fetch, apiBaseUrl: string, token: string): Promise<DosPasosEstado> {
+      const s = await leer<Partial<DosPasosEstado>>(fetchImpl, `${apiBaseUrl}/auth/2fa/status`, token);
+      return { available: s.available === true, enabled: s.enabled === true, lockedUntil: s.lockedUntil ?? null, backupCodesRemaining: s.backupCodesRemaining ?? 0 };
+    },
+
+    /** Empieza el alta: el secreto llega UNA vez y no queda activo hasta confirmar un código. */
+    iniciarDosPasos: (fetchImpl: typeof fetch, apiBaseUrl: string, token: string) => enviarDosPasos<{ secret: string; otpauthUrl: string }>(fetchImpl, `${apiBaseUrl}/auth/2fa/setup`, token, {}),
+
+    /** Activa; devuelve los códigos de recuperación (única vez). */
+    confirmarDosPasos: async (fetchImpl: typeof fetch, apiBaseUrl: string, token: string, code: string) =>
+      (await enviarDosPasos<{ backupCodes: readonly string[] }>(fetchImpl, `${apiBaseUrl}/auth/2fa/confirm`, token, { code })).backupCodes,
+
+    renovarCodigos: async (fetchImpl: typeof fetch, apiBaseUrl: string, token: string, factor: SegundoFactor) =>
+      (await enviarDosPasos<{ backupCodes: readonly string[] }>(fetchImpl, `${apiBaseUrl}/auth/2fa/backup-codes`, token, factor)).backupCodes,
+
+    async quitarDosPasos(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, password: string, factor: SegundoFactor): Promise<void> {
+      await enviarDosPasos<unknown>(fetchImpl, `${apiBaseUrl}/auth/2fa/disable`, token, { password, ...factor });
     },
   };
 }

@@ -4,6 +4,7 @@
 // No se inventa una fecha de vigencia: Atiende no la tiene registrada.
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
+import { AtiendeWordmark } from "@atiende/ui";
 
 export interface SeccionLegal {
   readonly titulo: string;
@@ -20,8 +21,11 @@ export interface PaginaLegalProps {
 
 export function PaginaLegal({ etiqueta, titulo, bajada, secciones, aviso }: PaginaLegalProps) {
   return (
-    <main className="mx-auto min-h-screen max-w-2xl bg-background px-5 py-10 text-base leading-relaxed text-muted-foreground">
+    <main className="mx-auto min-h-screen max-w-2xl px-5 py-10 text-base leading-relaxed text-muted-foreground">
       <header className="border-b border-border pb-6">
+        <Link to="/" aria-label="atiende, ir al inicio" className="mb-6 inline-flex">
+          <AtiendeWordmark markClassName="h-6 w-auto" className="[&>span]:text-xl [&>span]:leading-6" />
+        </Link>
         <p className="text-xs font-medium text-muted-foreground">{etiqueta}</p>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">{titulo}</h1>
         <p className="mt-3 text-sm text-muted-foreground">{bajada}</p>

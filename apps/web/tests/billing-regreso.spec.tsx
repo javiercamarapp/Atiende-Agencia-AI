@@ -51,8 +51,8 @@ describe("regreso de Stripe Checkout", () => {
   it("vertical desconocida o ausente: manda a la portada (sin redireccion abierta)", () => {
     expect(destinoRegresoBilling(null)).toBe("/");
     expect(destinoRegresoBilling("https://evil.example")).toBe("/");
-    // Atiende es solo restaurantes (21-dic-2026): una vertical retirada ya no tiene login propio; vuelve a la portada.
-    for (const retirada of ["despachos", "hoteles", "citas", "licitaciones", "rentas"]) expect(destinoRegresoBilling(retirada)).toBe("/");
+    // Atiende es solo restaurantes: cualquier otro giro vuelve a la portada.
+    expect(destinoRegresoBilling("otro_giro")).toBe("/");
     expect(destinoRegresoBilling("restaurantes")).toBe("/restaurantes/login");
   });
 });

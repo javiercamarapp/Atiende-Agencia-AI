@@ -142,8 +142,8 @@ describe("construirPromptLlm -- NUNCA contiene datos personales", () => {
       // fixture (y el test igual compila/corre). TS reporta las 3
       // propiedades excedentes como un solo diagnóstico anclado aquí.
       prospectoContactoNombre: "Juan Pérez",
-      huespedTelefono: "+52 999 123 4567",
-      huespedCorreo: "juan.perez@example.com",
+      clienteTelefono: "+52 999 123 4567",
+      clienteCorreo: "juan.perez@example.com",
     });
     const agregados = combinarDiarioAgregados(fuentesConDatoPersonalFiltrado, null);
     const prompt = construirPromptLlm(agregados);

@@ -1,36 +1,13 @@
 #!/usr/bin/env bash
-# Verificación manual, opt-in, contra un Postgres LOCAL real — mismo patrón EXACTO
-# que scripts/verify-flujos-sistema/run.sh (ver ese archivo, y su README para el
-# inventario completo de flujos de sistema de las 6 verticales). Ejercita los 3 fixes
-# de este PR (segunda parte de esa misma serie -- "flujos de sistema bloqueados en
-# escritura"):
-#   * packages/domain-restaurantes/migrations/017_restaurantes_sistema_whatsapp_channel_config.sql
-#   * packages/domain-despachos/migrations/009_despachos_sistema_cobranza_escritura.sql
-#   * packages/domain-licitaciones/migrations/025_licitaciones_sistema_renovaciones_facturas.sql
-#
-# El 4o punto del inventario (hoteles night-audit/no-show -- `reservation`/`folio`/
-# `rate_plan`/`tax_config`/`charge`/`payment`) quedó deliberadamente FUERA de este PR
-# -- ver el README de este directorio, sección "Punto 4 (hoteles night-audit/no-show)
-# -- NO arreglado, análisis". El escenario 21 de este script es el guard de regresión
-# de ese límite (sigue bloqueado, igual que antes).
-#
-# Requiere `initdb`/`pg_ctl`/`psql` en PATH. Si no están disponibles, este script
-# falla explícito en vez de fingir que corrió algo.
+# Verificación manual, opt-in, contra un Postgres LOCAL real. Ejercita
+# packages/domain-restaurantes/migrations/017_restaurantes_sistema_whatsapp_channel_config.sql bajo sesión de sistema (ver README.md).
+# Requiere `initdb`/`pg_ctl`/`psql` en PATH; sin ellos falla explícito.
 #
 # Uso:
 #   scripts/verify-flujos-sistema-2/run.sh
-#     Corre normal — aplica TODAS las migraciones reales, incluidos los 3 fixes.
+#   FLUJOS_SISTEMA_2_SKIP_FIX=1 scripts/verify-flujos-sistema-2/run.sh   (omite esa migración: reproduce el estado ANTES del fix)
 #
-#   FLUJOS_SISTEMA_2_SKIP_FIX=1 scripts/verify-flujos-sistema-2/run.sh
-#     Aplica TODAS las migraciones EXCEPTO las 3 de arriba — reproduce el estado
-#     ANTES del fix, para poder documentar (README.md) que los escenarios de
-#     restaurantes/despachos/licitaciones fallaban de verdad. Los escenarios de
-#     aislamiento/anon/control negativo/límite deliberado no dependen del fix y deben
-#     seguir pasando igual en este modo — sirve como control de que el modo --skip
-#     realmente solo quita las 3 piezas relevantes, nada más.
-#
-# OJO (bug real encontrado y corregido en scripts/verify-flujos-sistema/run.sh, ver su
-# `git log`): la función `is_skip_file` de abajo usa `local` para su variable de
+# OJO (bug real): la función `is_skip_file` de abajo usa `local` para su variable de
 # bucle (`sf`, nunca `f`) -- un `for f in ...` DENTRO de una función de bash reasigna
 # PERMANENTEMENTE la `$f` del scope que la llamó (bash no da scope de bloque a la
 # variable de un `for`, solo `local` lo hace explícito a nivel de función) -- sin
@@ -54,8 +31,6 @@ LOG="$WORKDIR/postgres.log"
 SKIP_FIX="${FLUJOS_SISTEMA_2_SKIP_FIX:-0}"
 SKIP_FILES=(
   "20240101000140_017_restaurantes_sistema_whatsapp_channel_config.sql"
-  "20240101000141_009_despachos_sistema_cobranza_escritura.sql"
-  "20240101000142_025_licitaciones_sistema_renovaciones_facturas.sql"
 )
 
 cleanup() {
@@ -90,7 +65,7 @@ echo "==> aplicando el mock mínimo de plataforma (auth.uid()/roles/schema usage
 "${PSQL_DB[@]}" -v ON_ERROR_STOP=1 -f "$HERE/bootstrap.sql" >/dev/null
 
 if [[ "$SKIP_FIX" == "1" ]]; then
-  echo "==> FLUJOS_SISTEMA_2_SKIP_FIX=1 — aplicando TODAS las migraciones EXCEPTO los 3 fixes de este PR (reproduce el estado ANTES del fix)"
+  echo "==> FLUJOS_SISTEMA_2_SKIP_FIX=1 — aplicando TODAS las migraciones EXCEPTO el fix (reproduce el estado ANTES del fix)"
 else
   echo "==> aplicando TODAS las migraciones reales de supabase/migrations/ en orden"
 fi

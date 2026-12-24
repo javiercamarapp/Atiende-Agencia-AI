@@ -101,8 +101,8 @@ describe("ComandasPosPage -- estado del POS", () => {
     stub();
     rendered = renderComponent(<ComandasPosPage {...CTX} />);
     await esperar();
-    expect(q("[data-testid='pos-no-conectado']")!.textContent).toContain("SoftRestaurant no conectado: requiere la API del distribuidor");
-    expect(q("[data-testid='pos-no-conectado']")!.textContent).toContain("409");
+    expect(q("[data-testid='pos-no-conectado']")!.textContent).toContain("SoftRestaurant aún no está conectado");
+    expect(q("[data-testid='pos-no-conectado']")!.textContent).toContain("captura aquí cada comanda");
     const modo = q("#pos-modo") as HTMLButtonElement;
     expect(modo.disabled).toBe(true);
     expect(q("[data-testid='pos-modo-actual']")!.textContent).toContain("Apagado");
@@ -130,7 +130,7 @@ describe("ComandasPosPage -- estado del POS", () => {
     stub({ config: { ...CONFIG_SIN_POS, disponible: false }, comandas: [], disponible: false });
     rendered = renderComponent(<ComandasPosPage {...CTX} />);
     await esperar();
-    expect(q("[data-testid='pos-sin-migracion']")!.textContent).toContain("migración 024");
+    expect(q("[data-testid='pos-sin-migracion']")!.textContent).toContain("lo activa Atiende");
     expect(rendered.container.textContent).toContain("aún no está disponible");
   });
 
@@ -158,7 +158,7 @@ describe("ComandasPosPage -- cola", () => {
     expect(tarjeta.textContent).toContain("TAQ-001");
     expect(tarjeta.textContent).toContain("Total del pedido $345.50");
     expect(tarjeta.textContent).toContain("hace 12 min");
-    expect(tarjeta.textContent).toContain("producto_sin_codigo_pos");
+    expect(tarjeta.textContent).toContain("un producto no tiene clave de SoftRestaurant");
     expect(q("[data-testid='estado-c1']")!.textContent).toBe("Capturar a mano");
   });
 
@@ -258,12 +258,12 @@ describe("ComandasPosPage -- umbral de aviso por sucursal", () => {
     stub();
     rendered = renderComponent(<ComandasPosPage {...CTX} role="staff" />);
     await esperar();
-    expect(rendered.container.textContent).not.toContain("Aviso de captura manual por sucursal");
+    expect(rendered.container.textContent).not.toContain("Aviso de comandas sin capturar");
     rendered.unmount();
     stub({ config: { ...CONFIG_SIN_POS, umbralCapturaManual: { ...CONFIG_SIN_POS.umbralCapturaManual, disponible: false, porSucursal: {} } } });
     rendered = renderComponent(<ComandasPosPage {...CTX} />);
     await esperar();
-    expect(q("[data-testid='umbral-sin-migracion']")!.textContent).toContain("migración 054");
+    expect(q("[data-testid='umbral-sin-migracion']")!.textContent).toContain("lo activa Atiende");
     expect(rendered.container.querySelector("input[aria-label^='Minutos de espera']")).toBeNull();
   });
 });

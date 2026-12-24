@@ -11,6 +11,7 @@ import {
   MOTIVO_LABEL,
   PERFIL_LABEL,
   TONO_LABEL,
+  CAMPO_LABEL,
   camposCambiados,
   fetchAgenteWhatsapp,
   fetchHistorialAgente,
@@ -221,7 +222,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
               </Callout>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-2">
+            <div className="grid items-start gap-3 sm:grid-cols-2">
               <FormField label={t("restaurantes.agenteWhatsapp.aplicarA")}>
                 <NativeSelect value={alcance} onChange={(e) => setAlcance(e.target.value as AlcanceAgente)}>
                   <option value="organizacion">{t("restaurantes.agenteWhatsapp.todaOrganizacion")}</option>
@@ -326,7 +327,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
                   <ul className="m-0 flex list-none flex-col gap-1 p-0 text-sm">
                     {previa.diferenciasCampos.map((d) => (
                       <li key={d.campo}>
-                        <strong>{d.campo}:</strong> <span className="text-muted-foreground line-through">{d.antes || t("restaurantes.agenteWhatsapp.delPerfil")}</span> → <span>{d.despues || t("restaurantes.agenteWhatsapp.delPerfil")}</span>
+                        <strong>{CAMPO_LABEL[d.campo] ?? d.campo}:</strong> <span className="text-muted-foreground line-through">{d.antes || t("restaurantes.agenteWhatsapp.delPerfil")}</span> → <span>{d.despues || t("restaurantes.agenteWhatsapp.delPerfil")}</span>
                       </li>
                     ))}
                   </ul>

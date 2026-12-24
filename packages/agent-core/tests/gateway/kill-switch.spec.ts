@@ -20,7 +20,7 @@ function build(killSwitch: GatewayKillSwitch | undefined, p: FakeLlmProvider, st
     killSwitch,
   });
   gateway.registerLadder('restaurantes:whatsapp_agent', [p]);
-  gateway.registerLadder('hoteles:whatsapp_agent', [p]);
+  gateway.registerLadder('restaurantes:cobranza_agent', [p]);
   return gateway;
 }
 
@@ -43,7 +43,7 @@ describe('LlmGateway — interruptor de plataforma', () => {
     expect(isKillSwitchEngagedError(err)).toBe(true);
     expect(p.callCount).toBe(0);
     // el otro rol sigue funcionando
-    await expect(call(gateway, 'hoteles:whatsapp_agent')).resolves.toMatchObject({ providerId: 'p1' });
+    await expect(call(gateway, 'restaurantes:cobranza_agent')).resolves.toMatchObject({ providerId: 'p1' });
     expect(p.callCount).toBe(1);
   });
 
@@ -51,7 +51,7 @@ describe('LlmGateway — interruptor de plataforma', () => {
     const p = provider();
     const gateway = build({ blockedBy: async () => 'global:llm' }, p);
     await expect(call(gateway, 'restaurantes:whatsapp_agent')).rejects.toThrow(KillSwitchEngagedError);
-    await expect(call(gateway, 'hoteles:whatsapp_agent')).rejects.toThrow(KillSwitchEngagedError);
+    await expect(call(gateway, 'restaurantes:cobranza_agent')).rejects.toThrow(KillSwitchEngagedError);
     expect(p.callCount).toBe(0);
   });
 

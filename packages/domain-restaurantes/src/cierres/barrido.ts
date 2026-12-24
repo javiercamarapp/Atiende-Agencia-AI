@@ -7,8 +7,9 @@
 // frena a las demas (ver apps/api .../cierres-interno.ts).
 import { emitirNotificacion } from "@atiende/db";
 import type { TenantDbSession } from "@atiende/core-tenancy";
+import type { CierreParaCorreo } from "../avisos-correo-duenio.ts";
 import { diaLocalSucursal } from "../voz/kpi.ts";
-import { pesosEnteros, periodosACerrar } from "./cierre.ts";
+import { pesosEnteros, periodosACerrar, sumarDiasFecha } from "./cierre.ts";
 import type { CierreReporte, CierreRepository, CierreSucursal } from "./cierre.ts";
 
 export interface BarridoSucursalResultado {
@@ -19,6 +20,8 @@ export interface BarridoSucursalResultado {
   readonly sinActividad: number;
   readonly noDisponible: boolean;
   readonly avisos: number;
+  /** Cierre del dia que acaba de terminar, solo si se creo en ESTA corrida: alimenta el correo del resumen del dia (uno por organizacion). */
+  readonly cierreDeAyer?: CierreParaCorreo;
 }
 
 /** Aviso in-app de un cierre recien creado. Sin PII (solo fecha, conteo y pesos). Devuelve true si se emitio al menos a un destinatario. */
@@ -49,6 +52,7 @@ export async function barrerCierresSucursal(input: {
   let sinActividad = 0;
   let avisos = 0;
   let noDisponible = false;
+  let cierreDeAyer: CierreParaCorreo | undefined;
   for (const p of periodosACerrar(hoyLocal, input.dias)) {
     const g = await repo.generar(sucursal.organizationId, sucursal.propertyId, p.tipo, p.fechaInicio, { omitirSinActividad: true });
     if (g.estado === "no_disponible") {
@@ -62,7 +66,12 @@ export async function barrerCierresSucursal(input: {
     else {
       creados++;
       if (await notificarCierreCreado(db, sucursal.organizationId, sucursal.propertyId, g.reporte)) avisos++;
+      // Los dias recuperados no mandan correo: solo el de ayer sigue siendo noticia.
+      if (p.tipo === "dia" && p.fechaInicio === sumarDiasFecha(hoyLocal, -1)) {
+        const { pedidos, ventasCentavos, cancelados } = g.reporte.datos;
+        cierreDeAyer = { propertyId: sucursal.propertyId, fecha: p.fechaInicio, pedidos, ventasCentavos, cancelados };
+      }
     }
   }
-  return { propertyId: sucursal.propertyId, hoyLocal, creados, existentes, sinActividad, noDisponible, avisos };
+  return { propertyId: sucursal.propertyId, hoyLocal, creados, existentes, sinActividad, noDisponible, avisos, ...(cierreDeAyer ? { cierreDeAyer } : {}) };
 }

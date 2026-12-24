@@ -40,7 +40,7 @@ describe("registro de la pestaña", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(r.container.textContent).toContain("Tu rol no tiene acceso al CFO");
+    expect(r.container.textContent).toContain("Tu rol no tiene acceso a Estadísticas");
     expect(api.registro.filter((x) => x.ruta === "/analisis-clientes")).toHaveLength(0);
     r.unmount();
   });
@@ -51,14 +51,13 @@ describe("<CfoAnalisisClientes /> con datos", () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
     const titulos = b.qa("[data-testid=chart-card] h3").map((h) => h.textContent);
-    expect(titulos).toEqual(["Resumen", "Segmentos RFM", "Concentración (Pareto)", "Reactivación priorizada", "Intervalo de recompra", "Productos que se piden juntos", "Tortilla en los pedidos", "Todavía no disponible"]);
+    expect(titulos).toEqual(["Resumen", "Tipos de cliente", "Peso de tus mejores clientes", "Clientes por recuperar", "Cada cuánto vuelven", "Productos que se piden juntos", "Tortilla que piden"]);
     const defs = b.qa("button[data-testid=definicion]");
     expect(defs).toHaveLength(7);
     for (const d of defs) {
       const etiqueta = d.getAttribute("aria-label") ?? "";
       expect(etiqueta, etiqueta).toMatch(/^Definición de .+: .{20,}Periodo: 21 sep a 27 sep \(7 días\)\.$/);
     }
-    expect(b.q("[data-testid=analisis-periodo]")!.textContent).toContain("La recencia se mide contra el último día del periodo");
   });
 
   it("al pulsar el botón de un bloque se abre su definición y el periodo (también con teclado y en pantalla táctil)", async () => {
@@ -76,19 +75,19 @@ describe("<CfoAnalisisClientes /> con datos", () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
     const t = b.q("[data-testid=analisis-resumen]")!.textContent ?? "";
-    expect(t).toContain("Clientes con venta");
+    expect(t).toContain("Clientes que compraron");
     expect(t).toContain("10");
-    expect(t).toMatch(/Recompra.*70 %/);
-    expect(t).toMatch(/Intervalo mediano.*10 d/);
-    expect(t).toContain("Dormidos (de cualquier segmento)");
-    expect(t).toContain("compraron en 2 o más días distintos");
+    expect(t).toMatch(/Volvieron a comprar.*70 %/);
+    expect(t).toMatch(/Días entre compras.*10 días/);
+    expect(t).toContain("Dejaron de venir");
+    expect(t).toContain("en 2 o más días distintos");
     expect(t).toContain("$1,940");
   });
 
   it("segmentos RFM: los seis, en el orden de evaluación, con clientes, venta y ticket; y sus definiciones", async () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
-    const filas = b.qa("table[aria-label='Segmentos RFM'] tbody tr");
+    const filas = b.qa("table[aria-label='Tipos de cliente'] tbody tr");
     expect(filas.map((f) => f.getAttribute("data-segmento"))).toEqual(["campeon", "leal", "en_riesgo_alto_valor", "nuevo_prometedor", "dormido", "ocasional"]);
     expect(filas[0]!.textContent).toContain("Campeones");
     expect(filas[0]!.textContent).toContain("2 (20 %)");
@@ -108,16 +107,16 @@ describe("<CfoAnalisisClientes /> con datos", () => {
   it("reactivación: alias de 8 caracteres, consentimiento visible, totales y nota de que no envía nada", async () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
-    const filas = b.qa("table[aria-label='Clientes por reactivar'] tbody tr");
+    const filas = b.qa("table[aria-label='Clientes por recuperar'] tbody tr");
     expect(filas).toHaveLength(4);
     expect(filas.map((f) => f.getAttribute("data-alias"))).toEqual(["a1b2c3d4", "e5f6a7b8", "c9d0e1f2", "0a1b2c3d"]);
-    expect(filas[0]!.textContent).toContain("Otorgado");
-    expect(filas[1]!.textContent).toContain("Revocado");
+    expect(filas[0]!.textContent).toContain("Con permiso");
+    expect(filas[1]!.textContent).toContain("Pidió no recibir");
     expect(filas[2]!.textContent).toContain("Sin registro");
-    expect(filas[2]!.textContent).toContain("Sin ritmo propio");
-    expect(b.q("[data-testid=reactivacion-resumen]")!.textContent).toContain("4 clientes por reactivar");
-    expect(b.q("[data-testid=reactivacion-resumen]")!.textContent).toContain("2 otorgado, 1 revocado, 1 sin registro");
-    expect(b.q("[data-testid=reactivacion-nota]")!.textContent).toContain("no envía mensajes");
+    expect(filas[2]!.textContent).toContain("Sin ritmo todavía");
+    expect(b.q("[data-testid=reactivacion-resumen]")!.textContent).toContain("4 clientes");
+    expect(b.q("[data-testid=reactivacion-resumen]")!.textContent).toContain("2 sí, 1 no, 1 sin registro");
+    expect(b.q("[data-testid=reactivacion-nota]")!.textContent).toContain("no se envían mensajes");
     expect(b.q("[data-testid=reactivacion-nota] a")!.getAttribute("href")).toBe("/restaurantes/demo/campanas");
   });
 
@@ -142,11 +141,11 @@ describe("<CfoAnalisisClientes /> con datos", () => {
     expect(b.q("[data-testid=bloque-resumen]")!.getAttribute("data-estado")).toBe("listo");
   });
 
-  it("avisa en la pantalla que la lista sirve para dimensionar y que identificar clientes llegará después", async () => {
+  it("avisa en la pantalla que el cliente se ve como un código y cómo contactarlo", async () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
-    expect(b.q("[data-testid=reactivacion-alcance]")!.textContent).toContain("sirve para dimensionar");
-    expect(b.q("[data-testid=reactivacion-alcance]")!.textContent).toContain("llegará en una fase posterior");
+    expect(b.q("[data-testid=reactivacion-nota]")!.textContent).toContain("Por privacidad verás un código, no el nombre");
+    expect(b.q("[data-testid=reactivacion-nota]")!.textContent).toContain("crea una campaña en");
   });
 
   it("rotula «Dormidos (resto)» en la tabla de segmentos, distinto de la tarjeta del resumen", async () => {
@@ -166,18 +165,18 @@ describe("<CfoAnalisisClientes /> con datos", () => {
   it("intervalo de recompra: percentiles por grupo y «—» (no 0) donde hay menos de 5 intervalos", async () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
-    const filas = b.qa("table[aria-label='Intervalo de recompra por segmento'] tbody tr");
+    const filas = b.qa("table[aria-label='Cada cuánto vuelven, por tipo de cliente'] tbody tr");
     expect(filas[0]!.textContent).toContain("Todos los clientes");
-    expect(filas[0]!.textContent).toContain("16.6 d");
+    expect(filas[0]!.textContent).toContain("16.6 días");
     expect(filas[2]!.textContent).toContain("En riesgo de alto valor");
     expect(filas[2]!.textContent).toContain("—");
-    expect(filas[2]!.textContent).not.toMatch(/\b0 d\b/);
+    expect(filas[2]!.textContent).not.toMatch(/\b0 días\b/);
   });
 
   it("afinidad: pares con soporte, confianza y lift; el nombre sale del catálogo y se avisa de los pares ocultos", async () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
-    const filas = b.qa("table[aria-label='Pares de productos con afinidad'] tbody tr");
+    const filas = b.qa("table[aria-label='Productos que se piden juntos, en detalle'] tbody tr");
     expect(filas).toHaveLength(2);
     expect(filas[0]!.textContent).toContain("Flan + Refresco");
     expect(filas[0]!.textContent).toContain("1.60");
@@ -185,25 +184,24 @@ describe("<CfoAnalisisClientes /> con datos", () => {
     expect(filas[1]!.textContent).toContain("1.50");
     const nota = b.q("[data-testid=afinidad-nota]")!.textContent ?? "";
     expect(nota).toContain("5 o más pedidos juntos");
-    expect(nota).toContain("1 pares con menos pedidos se ocultan por privacidad");
+    expect(nota).toContain("1 con menos no se muestran por privacidad");
     expect(nota).toContain("aproximados");
   });
 
-  it("tortilla: maíz, harina y mixta por renglones, y las salsas como «no disponible aún»", async () => {
+  it("tortilla: maíz, harina y mixta por renglones", async () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
     const filas = b.qa("table[aria-label='Tortilla por tipo'] tbody tr");
     expect(filas.map((f) => f.querySelector("td,th")?.textContent)).toEqual(["Maíz", "Harina", "Mixta"]);
     expect(filas[0]!.textContent).toContain("20 (74.1 %)");
-    expect(b.q("[data-testid=tortilla-salsas]")!.textContent).toMatch(/No disponible aún: requiere decidir un campo estructurado/);
   });
 
-  it("lo que no tiene dato honesto se lista como «no disponible aún: requiere …»", async () => {
+  it("lo que no tiene dato honesto se dice, sin notas internas", async () => {
     await b.pintar(CfoAnalisisClientes, crearApiCfo());
     await listo();
-    const items = b.qa("[data-testid=pendientes-lista] li");
-    expect(items.map((i) => i.getAttribute("data-clave"))).toEqual(["quejas_por_tipo", "respuesta_humana", "segmentos_por_producto", "salsas_omisiones", "historial_importado"]);
-    for (const i of items) expect(i.textContent).toMatch(/No disponible aún: requiere /);
+    const pendientes = b.q("[data-testid=bloque-pendientes]")!.textContent ?? "";
+    expect(pendientes).toMatch(/^Aún no se mide: .*quejas por tipo.*salsas y omisiones/);
+    expect(pendientes).not.toMatch(/requiere|handoff|fase/);
   });
 });
 
@@ -235,11 +233,11 @@ describe("<CfoAnalisisClientes /> estados", () => {
     expect(b.boton("Reintentar")).toBeDefined();
     b.desmontar();
     await b.pintar(CfoAnalisisClientes, crearApiCfo({ "GET /analisis-clientes": { status: 403 } }));
-    await b.esperar(() => b.texto().includes("Tu rol no tiene acceso al CFO"), "403");
+    await b.esperar(() => b.texto().includes("Tu rol no tiene acceso a Estadísticas"), "403");
     expect(b.q("[data-testid=bloque-resumen]")).toBeNull();
     b.desmontar();
     await b.pintar(CfoAnalisisClientes, crearApiCfo({ "GET /analisis-clientes": { status: 503 } }));
-    await b.esperar(() => b.texto().includes("El CFO aún no está disponible"), "503");
+    await b.esperar(() => b.texto().includes("Las estadísticas aún no están disponibles"), "503");
   });
 
   it("sin la actualización 095: las secciones dicen «no disponible aún» con su motivo y la afinidad (081) sigue visible", async () => {
@@ -253,7 +251,7 @@ describe("<CfoAnalisisClientes /> estados", () => {
       expect(bloque.textContent, id).toMatch(/095/);
     }
     expect(b.q("[data-testid=bloque-afinidad]")!.getAttribute("data-estado")).toBe("listo");
-    expect(b.q("table[aria-label='Pares de productos con afinidad']")).not.toBeNull();
+    expect(b.q("table[aria-label='Productos que se piden juntos, en detalle']")).not.toBeNull();
   });
 
   it("negocio sin ventas con cliente: estados vacíos honestos en vez de ceros", async () => {
@@ -263,10 +261,10 @@ describe("<CfoAnalisisClientes /> estados", () => {
     expect(b.q("[data-testid=bloque-resumen]")!.textContent).toContain("Sin clientes con venta en este periodo");
     expect(b.q("[data-testid=bloque-segmentos]")!.textContent).toContain("Sin clientes para segmentar");
     expect(b.q("[data-testid=bloque-concentracion]")!.textContent).toContain("Sin ventas para medir la concentración");
-    expect(b.q("[data-testid=bloque-reactivacion]")!.textContent).toContain("Nadie por reactivar");
+    expect(b.q("[data-testid=bloque-reactivacion]")!.textContent).toContain("Nadie por recuperar");
     expect(b.q("[data-testid=bloque-intervalo]")!.textContent).toContain("Aún no hay compras repetidas");
     expect(b.q("[data-testid=bloque-afinidad]")!.textContent).toContain("Sin pares frecuentes");
-    expect(b.q("[data-testid=bloque-tortilla]")!.textContent).toContain("Sin renglones con tortilla");
+    expect(b.q("[data-testid=bloque-tortilla]")!.textContent).toContain("Sin pedidos con tortilla");
     expect(b.texto()).not.toMatch(/\b0 %/);
   });
 

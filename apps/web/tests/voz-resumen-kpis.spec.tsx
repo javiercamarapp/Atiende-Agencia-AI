@@ -53,7 +53,7 @@ describe("ResumenKpisVoz", () => {
     expect(t).toContain("20 de 80 pedidos");
     expect(t).toContain("5.0%");
     expect(t).toContain("Llamadas del mes");
-    expect(t).toContain("6 cerradas");
+    expect(t).toContain("6 terminadas");
     expect(t).toContain("17.0%");
   });
 
@@ -63,21 +63,21 @@ describe("ResumenKpisVoz", () => {
     expect(t).toContain("Aún no hay pedidos por voz");
     expect(t).toContain("—");
     expect(t).not.toContain("NaN");
-    expect(t).not.toContain("Pedidos completados por voz0.0%");
+    expect(t).not.toContain("Pedidos completados0.0%");
   });
 
-  it("sin telemetria de llamadas dice «no disponible aún» y la concurrencia siempre lo dice", async () => {
+  it("sin telemetria de llamadas dice que aún no se mide y la concurrencia siempre lo dice", async () => {
     await montar({ canales: () => res(200, CANALES({ orders: 2, completed: 2, cancelled: 0 }, 4)), voz: () => res(503) });
     const t = texto();
-    expect(t).toContain("No disponible aún: requiere la telemetría de llamadas de voz");
-    expect(t).toContain("No disponible aún: requiere leer la concurrencia del proveedor de voz");
+    expect(t).toContain("Todavía no medimos las llamadas en tu cuenta");
+    expect(t).toContain("Todavía no lo medimos.");
   });
 
   it("singular: 1 llamada, 1 cerrada y 1 cancelado", async () => {
     await montar({ canales: () => res(200, CANALES({ orders: 4, completed: 3, cancelled: 1 }, 8)), voz: () => res(200, { disponible: true, mes: { llamadas: 1, llamadasCerradas: 1, escaladas: 1, tasaHandoffPct: 100 } }) });
     const t = texto();
-    expect(t).toContain("1 cerrada");
-    expect(t).not.toContain("1 cerradas");
+    expect(t).toContain("1 terminada");
+    expect(t).not.toContain("1 terminadas");
     expect(t).toContain("1 llamada");
     expect(t).not.toContain("1 llamadas");
     expect(t).toContain("1 cancelado ·");
@@ -112,7 +112,7 @@ describe("ResumenKpisVoz", () => {
     await act(async () => {
       for (let i = 0; i < 10; i++) await flushMicrotasks();
     });
-    expect(texto()).toContain("6 cerradas");
+    expect(texto()).toContain("6 terminadas");
   });
 
   it("si los canales fallan muestra el error y Reintentar vuelve a pedir", async () => {

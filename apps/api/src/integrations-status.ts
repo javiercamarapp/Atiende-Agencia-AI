@@ -80,7 +80,7 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
   {
     id: "database",
     nombre: "Base de datos (Supabase Postgres)",
-    habilita: "El motor Postgres completo (todas las rutas de negocio de las 6 verticales). Sin esto, buildProductionDeps() lanza al arrancar — no es un 503 por ruta, es el proceso entero.",
+    habilita: "El motor Postgres completo (todas las rutas de negocio). Sin esto, buildProductionDeps() lanza al arrancar — no es un 503 por ruta, es el proceso entero.",
     variables: ["DATABASE_URL"],
   },
 
@@ -190,7 +190,7 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
     id: "llm-openrouter",
     nombre: "Proveedor LLM — OpenRouter (primario y único por defecto)",
     habilita:
-      "Entra a la escalera de LlmGateway (data-chat de las 6 verticales, turn handlers de WhatsApp, extractores, borradores y conciliación) con SOLO la llave: los modelos por rol salen de apps/api/src/production/llm-models.ts y LLM_MODELS_JSON (opcional, aparte) los sobreescribe sin redeploy de código. Ver docs/LLM-GATEWAY.md. ZDR obligatorio en el gateway de texto (la voz va aparte). Sin llave, el Copiloto/data-chat responde en modo sin IA y los turn handlers quedan notProductionReady.",
+      "Entra a la escalera de LlmGateway (Pregúntale a tus datos, turn handlers de WhatsApp, extractores, borradores y conciliación) con SOLO la llave: los modelos por rol salen de apps/api/src/production/llm-models.ts y LLM_MODELS_JSON (opcional, aparte) los sobreescribe sin redeploy de código. Ver docs/LLM-GATEWAY.md. ZDR obligatorio en el gateway de texto (la voz va aparte). Sin llave, el Copiloto/data-chat responde en modo sin IA y los turn handlers quedan notProductionReady.",
     variables: ["OPENROUTER_API_KEY"],
   },
   {

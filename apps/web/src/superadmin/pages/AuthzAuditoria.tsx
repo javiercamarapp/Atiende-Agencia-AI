@@ -5,8 +5,11 @@
 // intento denegado ya ocurrió, aquí solo se audita). Backend real:
 // GET /superadmin/authz-auditoria en apps/api/src/routes/superadmin.ts.
 import { useEffect, useState } from "react";
-import { ShieldOff } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatCard, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@atiende/ui";
+import { CircleCheck } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, useT } from "@atiende/ui";
+import type { DataTableColumna, Traductor } from "@atiende/ui";
+import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
+import { idCorto, nombrePersona } from "../lib/nombres-plataforma.ts";
 
 export interface AuthzAuditLogEntry {
   readonly id: string;
@@ -24,12 +27,13 @@ export interface AuthzAuditLogEntry {
 
 const PAGE_SIZE = 50;
 
-const REASON_LABELS: Record<string, string> = {
-  insufficient_role: "Rol insuficiente",
-  no_membership: "Sin membresía",
-  rate_limited: "Límite de intentos",
-  route_not_mapped: "Ruta sin mapear",
-};
+const PREFIJO_MOTIVO = "superadmin.seguridad.deneg.motivo.";
+/** El motivo en claro; uno sin texto propio se muestra tal cual. */
+function textoMotivo(t: Traductor, motivo: string | null): string {
+  if (motivo === null) return "—";
+  const clave = `${PREFIJO_MOTIVO}${motivo}`;
+  return Object.hasOwn(superadminSeguridad, clave) ? t(clave as Extract<keyof typeof superadminSeguridad, `${typeof PREFIJO_MOTIVO}${string}`>) : motivo;
+}
 
 function fechaHoraEsMx(ms: number): string {
   return new Date(ms).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" });
@@ -45,16 +49,15 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string): Pr
 }
 
 export function SuperAdminAuthzAuditoriaPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
+  const t = useT(superadminSeguridad);
   const [entradas, setEntradas] = useState<readonly AuthzAuditLogEntry[] | null>(null);
   const [available, setAvailable] = useState(true);
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [cargando, setCargando] = useState(false);
   const [cargandoMas, setCargandoMas] = useState(false);
 
   async function cargarPagina(offset: number, acumular: boolean) {
-    const setLoading = acumular ? setCargandoMas : setCargando;
-    setLoading(true);
+    if (acumular) setCargandoMas(true);
     setError(null);
     try {
       const r = await fetchJson<{ available: boolean; entries: AuthzAuditLogEntry[]; hasMore: boolean }>(
@@ -73,7 +76,7 @@ export function SuperAdminAuthzAuditoriaPage({ apiBaseUrl, token, incrustada = f
       // de red con una tabla ya renderizada.
       setError(acumular ? "No se pudo cargar la siguiente página de la bitácora de denegaciones." : "No se pudo cargar la bitácora de denegaciones.");
     } finally {
-      setLoading(false);
+      if (acumular) setCargandoMas(false);
     }
   }
 
@@ -92,25 +95,20 @@ export function SuperAdminAuthzAuditoriaPage({ apiBaseUrl, token, incrustada = f
   if (error && !entradas) return <EstadoError mensaje={error} onReintentar={() => void cargarPagina(0, false)} />;
   if (!entradas) return <EstadoCargando etiqueta="Cargando bitácora de denegaciones…" />;
 
+  const columnas: readonly DataTableColumna<AuthzAuditLogEntry>[] = [
+    { id: "cuando", encabezado: t("superadmin.seguridad.col.cuando"), principal: true, className: "whitespace-nowrap", celda: (e) => fechaHoraEsMx(e.occurredAtMs) },
+    { id: "quien", encabezado: t("superadmin.seguridad.col.quien"), celda: (e) => <span title={e.actorUserId ?? undefined}>{nombrePersona(t, e.actorUserId, token)}</span> },
+    { id: "motivo", encabezado: t("superadmin.seguridad.deneg.col.motivo"), celda: (e) => <StatusBadge tone="neutral" dot={false}>{textoMotivo(t, e.reason)}</StatusBadge> },
+    { id: "ruta", encabezado: t("superadmin.seguridad.deneg.col.ruta"), celda: (e) => <span className="break-all text-xs text-muted-foreground" title={`${e.method} ${e.route}`}>{e.route}</span> },
+    { id: "desde", encabezado: t("superadmin.seguridad.deneg.col.desde"), celda: (e) => e.actorIp ?? "—" },
+    { id: "cuenta", encabezado: t("superadmin.seguridad.deneg.col.cuenta"), celda: (e) => <span title={e.organizationId ?? undefined}>{e.organizationId ? idCorto(e.organizationId) : "—"}</span> },
+  ];
+
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <div>
-        {!incrustada && (
-          <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
-            <ShieldOff className="w-5 h-5 text-destructive" strokeWidth={1.75} />
-            Auditoría de denegaciones
-          </h1>
-        )}
-        <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>
-          Cada intento DENEGADO de acceso al back office de plataforma (/superadmin/*), persistido de forma inalterable — quién, desde dónde, qué ruta y por qué.
-        </p>
-      </div>
+      {!incrustada && <h1 className="text-2xl font-semibold text-foreground">{t("superadmin.seguridad.deneg.titulo")}</h1>}
 
-      {!available && (
-        <p role="alert" className="text-sm text-muted-foreground">
-          La bitácora persistente todavía no está disponible en esta base (migración pendiente de aplicar) — los intentos denegados se siguen auditando en memoria, por proceso.
-        </p>
-      )}
+      {!available && <Callout tone="warning">{t("superadmin.seguridad.deneg.noDisponible")}</Callout>}
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -118,64 +116,27 @@ export function SuperAdminAuthzAuditoriaPage({ apiBaseUrl, token, incrustada = f
         </p>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <StatCard label="Mostrando" value={String(entradas.length)} icon={ShieldOff} />
-      </div>
-
       <Card>
         <CardHeader>
-          <CardTitle>Intentos denegados — más recientes primero</CardTitle>
+          <CardTitle>{t("superadmin.seguridad.deneg.titulo")}</CardTitle>
+          <CardDescription>{t("superadmin.seguridad.deneg.descripcion")}</CardDescription>
         </CardHeader>
         <CardContent>
           {entradas.length === 0 ? (
-            <EstadoVacio mensaje="Sin denegaciones registradas todavía." />
+            <EstadoVacio compacto icon={CircleCheck} titulo={t("superadmin.seguridad.deneg.vacioTitulo")} mensaje={t("superadmin.seguridad.deneg.vacio")} />
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Cuándo</TableHead>
-                    <TableHead>Actor</TableHead>
-                    <TableHead>Desde</TableHead>
-                    <TableHead>Ruta</TableHead>
-                    <TableHead>Motivo</TableHead>
-                    <TableHead>Organización</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {entradas.map((e) => (
-                    <TableRow key={e.id}>
-                      <TableCell className="text-muted-foreground">{fechaHoraEsMx(e.occurredAtMs)}</TableCell>
-                      <TableCell className="text-xs">{e.actorUserId ?? "—"}</TableCell>
-                      <TableCell className="text-muted-foreground">{e.actorIp ?? "—"}</TableCell>
-                      <TableCell className="max-w-[240px] truncate" title={`${e.method} ${e.route}`}>
-                        {e.method} {e.route}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge tone="neutral" dot={false}>{(e.reason && REASON_LABELS[e.reason]) ?? e.reason ?? "—"}</StatusBadge>
-                      </TableCell>
-                      <TableCell className="text-xs">{e.organizationId ?? "—"}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-              <div className="flex items-center justify-between gap-3 mt-3">
-                <p className="text-xs text-muted-foreground">
-                  Mostrando {entradas.length}
-                  {hasMore ? " — hay más" : ""}
-                </p>
-                {hasMore && (
-                  <Button variant="outline" size="sm" onClick={() => void cargarMas()} disabled={cargandoMas}>
-                    {cargandoMas ? "Cargando…" : "Cargar más"}
-                  </Button>
-                )}
-              </div>
+            <DataTable etiqueta={t("superadmin.seguridad.deneg.titulo")} columnas={columnas} filas={entradas} obtenerId={(e) => e.id} paginacion={false} />
+          )}
+          {hasMore && (
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">{t("superadmin.seguridad.deneg.mostrando", { n: entradas.length })}</p>
+              <Button variant="outline" size="sm" onClick={() => void cargarMas()} disabled={cargandoMas}>
+                {t(cargandoMas ? "superadmin.seguridad.deneg.cargando" : "superadmin.seguridad.deneg.cargarMas")}
+              </Button>
             </div>
           )}
         </CardContent>
       </Card>
-
-      {cargando && <p className="text-xs text-muted-foreground">Actualizando…</p>}
     </PageContainer>
   );
 }

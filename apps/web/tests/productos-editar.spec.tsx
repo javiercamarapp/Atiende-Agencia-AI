@@ -175,9 +175,9 @@ describe("ProductosPage — editar producto", () => {
     expect(dialogo()).not.toBeNull();
     expect(campo("Nombre").value).toBe("Taco dorado");
     expect(campo("Descripción").value).toBe("Tres piezas");
-    expect(campo("Precio base").value).toBe("60");
+    expect(campo("Precio").value).toBe("60");
     expect(valorDe(campo("Categoría"))).toBe("c1");
-    expect(q('[aria-label="Alias del producto"]')?.textContent).toContain("flautas");
+    expect(q('[aria-label="Otros nombres del producto"]')?.textContent).toContain("flautas");
     expect(q('[role="switch"]')?.getAttribute("aria-checked")).toBe("true");
   });
 
@@ -189,7 +189,7 @@ describe("ProductosPage — editar producto", () => {
     changeValue(campo("Nombre"), "Flauta dorada");
     changeValue(campo("Descripción"), "Tres flautas crujientes");
     elegirValor(campo("Categoría"), "c3");
-    const alias = q<HTMLInputElement>('input[placeholder^="Escribe un alias"]')!;
+    const alias = q<HTMLInputElement>('input[placeholder^="Por ejemplo, chela"]')!;
     changeValue(alias, "Taquitos Dorados, FLAUTAS");
     keydown(alias, "Enter");
     await guardar();
@@ -210,14 +210,14 @@ describe("ProductosPage — editar producto", () => {
     const calls: Call[] = [];
     await montar(ADMIN, mundoBase(), calls);
     await abrirEditar("Taco dorado");
-    const alias = q<HTMLInputElement>('input[placeholder^="Escribe un alias"]')!;
+    const alias = q<HTMLInputElement>('input[placeholder^="Por ejemplo, chela"]')!;
 
     changeValue(alias, "  Frijólito  Charro ");
     keydown(alias, "Enter");
     await settle();
     expect(escritas(calls)).toEqual([]);
     expect(dialogo()).not.toBeNull();
-    const fichas = () => [...q('[aria-label="Alias del producto"]')!.querySelectorAll("li")].map((li) => li.textContent);
+    const fichas = () => [...q('[aria-label="Otros nombres del producto"]')!.querySelectorAll("li")].map((li) => li.textContent);
     expect(fichas()).toEqual(["flautas", "frijolito charro"]);
 
     changeValue(alias, "FLAUTAS");
@@ -229,7 +229,7 @@ describe("ProductosPage — editar producto", () => {
     expect(dialogo()!.textContent).toContain("Usa solo letras, números, espacios, punto o guion.");
     expect(fichas()).toEqual(["flautas", "frijolito charro"]);
 
-    click(porEtiqueta("Quitar alias flautas"));
+    click(porEtiqueta("Quitar flautas"));
     expect(fichas()).toEqual(["frijolito charro"]);
   });
 
@@ -237,7 +237,7 @@ describe("ProductosPage — editar producto", () => {
     const calls: Call[] = [];
     await montar(ADMIN, mundoBase(), calls);
     await abrirEditar("Taco dorado");
-    click(porEtiqueta("Quitar alias flautas"));
+    click(porEtiqueta("Quitar flautas"));
     await guardar();
     expect(escritas(calls)).toEqual([{ method: "PATCH", url: `${BASE}/products/p1`, body: { searchKeywords: [] } }]);
   });
@@ -272,7 +272,7 @@ describe("ProductosPage — editar producto", () => {
     await abrirEditar("Taco dorado");
     changeValue(campo("Nombre"), "   ");
     // (un valor negativo lo frena el propio navegador por `min=0`; vacío sí llega a la validación de la pantalla)
-    changeValue(campo("Precio base"), "");
+    changeValue(campo("Precio"), "");
     await guardar();
     expect(escritas(calls)).toEqual([]);
     expect(dialogo()!.textContent).toContain("Escribe el nombre del producto.");
@@ -360,7 +360,7 @@ describe("ProductosPage — agotado «solo por hoy» y «Dejar de venderlo»", (
 
     await abrirEditar("Taco dorado");
     click(botonDejar()!);
-    expect(dialogo()!.textContent).toContain("Se dejará de vender: no volverá solo a la venta.");
+    expect(dialogo()!.textContent).toContain("Al guardar se deja de vender");
     expect(botonDejar()).toBeUndefined();
     await guardar();
     expect(escritas(calls)).toEqual([{ method: "PATCH", url: `${BASE}/products/p1/branch-availability`, body: { isAvailable: false } }]);
@@ -390,11 +390,11 @@ describe("ProductosPage — alias a medio escribir", () => {
     await montar(ADMIN, mundoBase(), calls);
     await abrirEditar("Taco dorado");
     changeValue(campo("Nombre"), "Otro");
-    changeValue(q<HTMLInputElement>('input[placeholder^="Escribe un alias"]')!, "<script>");
+    changeValue(q<HTMLInputElement>('input[placeholder^="Por ejemplo, chela"]')!, "<script>");
     await guardar();
     expect(escritas(calls)).toEqual([]);
-    expect(dialogo()!.textContent).toContain("Tienes un alias sin agregar («<script>»)");
-    expect(q<HTMLInputElement>('input[placeholder^="Escribe un alias"]')!.value).toBe("<script>");
+    expect(dialogo()!.textContent).toContain("Falta agregar «<script>»");
+    expect(q<HTMLInputElement>('input[placeholder^="Por ejemplo, chela"]')!.value).toBe("<script>");
   });
 });
 
@@ -405,7 +405,7 @@ describe("ProductosPage — permisos por rol", () => {
     expect(q('[aria-label^="Subir "]')).toBeNull();
     expect(q('[aria-label^="Renombrar "]')).toBeNull();
     expect(rendered!.container.textContent).toContain("Tacos");
-    expect(rendered!.container.textContent).toContain("Solo el dueño o un administrador cambia precios y edita el catálogo.");
+    expect(rendered!.container.textContent).toContain("Los precios y el catálogo los cambia el dueño o un administrador.");
   });
 
   it("el admin sí ve los controles de edición", async () => {
@@ -539,9 +539,9 @@ describe("ProductosPage — regresión: lo que ya hacía", () => {
       await flushMicrotasks();
     });
     changeValue(campo("Nombre"), "Sopa de lima");
-    changeValue(campo("Precio base"), "85");
+    changeValue(campo("Precio"), "85");
     changeValue(campo("Descripción"), "Con tortilla frita");
-    const alias = q<HTMLInputElement>('input[placeholder^="Escribe un alias"]')!;
+    const alias = q<HTMLInputElement>('input[placeholder^="Por ejemplo, chela"]')!;
     changeValue(alias, "Sopa Yucateca");
     keydown(alias, "Enter");
     await act(async () => {

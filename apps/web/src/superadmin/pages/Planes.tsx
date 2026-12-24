@@ -5,8 +5,12 @@
 // Un plan NO cobra nada: define el contrato interno del que sale el ingreso esperado del
 // margen. Un precio vacio significa "por configurar" (se muestra «—», nunca 0).
 import { useEffect, useState, type FormEvent } from "react";
-import { Tags } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormDialog, Input, Label, NativeSelect, PageContainer, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea, formatMoney, statusTone, useConfirm } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, StatusBadge, Textarea, formatMoney, statusTone, useConfirm, useT } from "@atiende/ui";
+import type { DataTableColumna } from "@atiende/ui";
+import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
+import { idCorto, paginacionSi } from "../lib/nombres-plataforma.ts";
+import { NOMBRE_VERTICAL } from "../lib/organizaciones.ts";
 import { ACCION_ESTADO_TONES } from "../lib/status-tones.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
@@ -53,7 +57,7 @@ interface Asignacion {
 }
 
 const ETIQUETA_METRICA: Record<string, string> = {
-  llm_costo_micro_usd_mes: "Costo de LLM al mes (USD)",
+  llm_costo_micro_usd_mes: "Gasto de IA al mes (US$)",
   minutos_voz_mes: "Minutos de voz al mes",
   mensajes_mes: "Mensajes al mes",
   sucursales: "Sucursales activas",
@@ -90,6 +94,7 @@ function parsePrecio(raw: string): number | null | undefined {
 }
 
 export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
+  const t = useT(superadminCostos);
   const { confirmar, dialogo } = useConfirm();
   const [planes, setPlanes] = useState<readonly Plan[] | null>(null);
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
@@ -171,7 +176,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
     const base = parsePrecio(pBase);
     const asiento = parsePrecio(pAsiento);
     const incluidos = Number(pIncluidos);
-    if (!/^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/u.test(pId)) return setPError("El id usa minúsculas, números y guiones (3 a 60 caracteres).");
+    if (!/^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/u.test(pId)) return setPError(t("superadmin.costos.plan.claveError"));
     if (pNombre.trim().length < 2) return setPError("Indica el nombre del plan.");
     if (base === undefined || asiento === undefined) return setPError("Los precios deben ser montos en MXN mayores o iguales a 0 (vacío = por configurar).");
     if (!Number.isInteger(incluidos) || incluidos < 0) return setPError("Los asientos incluidos deben ser un entero mayor o igual a 0.");
@@ -213,7 +218,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
     // Quitar un límite cambia el tope de TODAS las organizaciones con ese plan: Cancelar / cerrar el diálogo NO ejecuta nada.
     const ok = await confirmar({
       titulo: `Quitar el límite «${ETIQUETA_METRICA[metrica] ?? metrica}»`,
-      descripcion: "Las organizaciones con este plan dejarán de tener este tope. Para volver a ponerlo tendrás que capturarlo de nuevo.",
+      descripcion: "Las cuentas con este plan dejarán de tener este tope. Para volver a ponerlo tendrás que capturarlo de nuevo.",
       tono: "danger",
       confirmar: "Quitar límite",
     });
@@ -240,7 +245,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
     try {
       await fetchJson(apiBaseUrl, token, "/superadmin/planes/asignaciones", { method: "POST", body: JSON.stringify({ organizationId: asignarA.id, planId: aPlan, motivo: aMotivo }) });
       setAsignarA(null);
-      setAviso("Solicitud creada. Nada cambió todavía: confírmala abajo (vence en 10 minutos).");
+      setAviso(t("superadmin.costos.plan.solicitudCreada"));
       await cargar();
     } catch (err) {
       setAError(err instanceof Error ? err.message : "No se pudo crear la solicitud.");
@@ -253,7 +258,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
     if (que === "confirmar") {
       // Confirmar aplica el cambio de plan (y su facturación) a la organización: Cancelar / cerrar el diálogo NO ejecuta nada.
       const ok = await confirmar({
-        titulo: `Asignar el plan «${planes?.find((p) => p.id === a.planId)?.nombre ?? a.planId}» a ${a.organizacion ?? a.organizationId}`,
+        titulo: `Asignar el plan «${planes?.find((p) => p.id === a.planId)?.nombre ?? a.planId}» a ${a.organizacion ?? idCorto(a.organizationId)}`,
         descripcion: `Motivo registrado: ${a.motivo}`,
         confirmar: "Asignar plan",
       });
@@ -280,32 +285,119 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
   const planEditando = limitesDe ? planPorId.get(limitesDe) : undefined;
   const planesParaOrg = asignarA ? planes.filter((p) => p.activo && p.vertical === asignarA.vertical) : [];
 
+  const historial = asignaciones.filter((a) => a.estado !== "pending" || a.venceEnMs <= Date.now());
+  const nombrePlan = (id: string) => planPorId.get(id)?.nombre ?? id;
+
+  const colsPlanes: readonly DataTableColumna<Plan>[] = [
+    {
+      id: "plan",
+      encabezado: t("superadmin.costos.plan.col.plan"),
+      principal: true,
+      celda: (p) => (
+        <span className="inline-flex flex-wrap items-center gap-1.5" title={p.id}>
+          <span className="font-medium text-foreground">{p.nombre}</span>
+          {!p.activo && <StatusBadge tone="neutral">Inactivo</StatusBadge>}
+        </span>
+      ),
+    },
+    { id: "base", encabezado: t("superadmin.costos.plan.col.base"), alinear: "right", celda: (p) => pesos(p.precioBaseMxn) },
+    { id: "asiento", encabezado: t("superadmin.costos.plan.col.asiento"), alinear: "right", celda: (p) => (p.precioAsientoMxn === null && p.precioBaseMxn === null ? "— por configurar" : pesos(p.precioAsientoMxn)) },
+    { id: "incluidos", encabezado: t("superadmin.costos.plan.col.incluidos"), alinear: "right", celda: (p) => p.asientosIncluidos },
+    {
+      id: "limites",
+      encabezado: t("superadmin.costos.plan.col.limites"),
+      celda: (p) =>
+        p.limites.length === 0
+          ? t("superadmin.costos.plan.sinLimites")
+          : p.limites.map((l) => (
+              <span key={l.metrica} className="block text-xs">
+                {textoLimite(l)}
+              </span>
+            )),
+    },
+    { id: "cuentas", encabezado: t("superadmin.costos.plan.col.cuentas"), alinear: "right", celda: (p) => p.organizaciones },
+    {
+      id: "acciones",
+      encabezado: "",
+      etiqueta: "",
+      alinear: "right",
+      celda: (p) =>
+        disponible ? (
+          <span className="inline-flex flex-wrap justify-end gap-2">
+            <Button variant="outline" size="sm" onClick={() => abrirPlan(p)}>
+              Editar
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setLimitesDe(p.id);
+                setLError(null);
+                setLValor("");
+              }}
+            >
+              Límites
+            </Button>
+          </span>
+        ) : null,
+    },
+  ];
+  const colsCuentas: readonly DataTableColumna<Organizacion>[] = [
+    { id: "cuenta", encabezado: t("superadmin.costos.cuenta"), principal: true, celda: (o) => <span className="font-medium text-foreground">{o.name}</span> },
+    {
+      id: "plan",
+      encabezado: t("superadmin.costos.plan.col.asignado"),
+      celda: (o) => {
+        const id = planDeOrg[o.id];
+        return id ? nombrePlan(id) : <span className="text-muted-foreground">{t("superadmin.costos.plan.sinPlan")}</span>;
+      },
+    },
+    {
+      id: "acciones",
+      encabezado: "",
+      etiqueta: "",
+      alinear: "right",
+      celda: (o) =>
+        disponible && o.status !== "suspended" ? (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setAsignarA(o);
+              setAPlan("");
+              setAMotivo("");
+              setAError(null);
+            }}
+          >
+            {planDeOrg[o.id] ? "Cambiar plan" : "Asignar plan"}
+          </Button>
+        ) : null,
+    },
+  ];
+  const colsHistorial: readonly DataTableColumna<Asignacion>[] = [
+    { id: "cuenta", encabezado: t("superadmin.costos.cuenta"), principal: true, celda: (a) => <span className="font-medium text-foreground">{a.organizacion ?? idCorto(a.organizationId)}</span> },
+    { id: "plan", encabezado: t("superadmin.costos.plan.col.plan"), celda: (a) => nombrePlan(a.planId) },
+    {
+      id: "estado",
+      encabezado: "Estado",
+      celda: (a) => {
+        const estado = a.estado === "pending" ? "expired" : a.estado;
+        return <StatusBadge tone={statusTone(ACCION_ESTADO_TONES, estado)}>{ETIQUETA_ESTADO[estado]}</StatusBadge>;
+      },
+    },
+    { id: "motivo", encabezado: "Motivo", celda: (a) => <span className="text-muted-foreground">{a.motivo}</span> },
+  ];
+
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          {!incrustada && (
-            <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
-              <Tags className="w-5 h-5" strokeWidth={1.75} />
-              Planes y precios
-            </h1>
-          )}
-          <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>
-            Catálogo, límites de cada plan y asignación a organizaciones. Asignar un plan se solicita con motivo y se confirma con tu código MFA. Un plan no cobra: define el ingreso esperado con el que se calcula el margen.
-          </p>
-        </div>
-        {disponible && (
-          <Button className="rounded-full" onClick={() => abrirPlan(null)}>
-            Nuevo plan
-          </Button>
-        )}
-      </div>
+      <EncabezadoPagina
+        incrustada={incrustada}
+        titulo="Planes y precios"
+        descripcion={t("superadmin.costos.plan.descripcion")}
+        acciones={disponible ? <Button onClick={() => abrirPlan(null)}>Nuevo plan</Button> : undefined}
+      />
 
-      {!disponible && (
-        <p role="alert" className="text-sm text-muted-foreground">
-          El catálogo de planes todavía no está disponible en esta base (migración 0028 pendiente de aplicar).
-        </p>
-      )}
+      {!disponible && <Callout tone="warning">{t("superadmin.costos.plan.noDisponible")}</Callout>}
       {aviso && (
         <p role="status" className="text-sm text-muted-foreground">
           {aviso}
@@ -317,172 +409,56 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
           <CardHeader>
             <CardTitle>Pendientes de confirmar</CardTitle>
           </CardHeader>
-          <CardContent className="flex flex-col gap-3">
-            {pendientes.map((a) => (
-              <div key={a.id} className="flex items-center justify-between gap-3 flex-wrap sub">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">
-                    {a.organizacion ?? a.organizationId} → {planPorId.get(a.planId)?.nombre ?? a.planId}
-                  </p>
-                  <p className="text-sm text-muted-foreground truncate" title={a.motivo}>
-                    {a.motivo}
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <Button variant="outline" size="sm" onClick={() => void resolver(a, "cancelar")} disabled={trabajando === a.id}>
-                    Cancelar
-                  </Button>
-                  <Button size="sm" onClick={() => void resolver(a, "confirmar")} disabled={trabajando === a.id}>
-                    {trabajando === a.id ? "Aplicando…" : "Confirmar"}
-                  </Button>
-                </div>
-              </div>
-            ))}
+          <CardContent>
+            <ul className="lista">
+              {pendientes.map((a) => (
+                <li key={a.id} className="li flex-wrap">
+                  <div className="sp">
+                    <p className="li-t">
+                      {a.organizacion ?? idCorto(a.organizationId)} → {nombrePlan(a.planId)}
+                    </p>
+                    <p className="li-s">{a.motivo}</p>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="outline" size="sm" onClick={() => void resolver(a, "cancelar")} disabled={trabajando === a.id}>
+                      Cancelar
+                    </Button>
+                    <Button size="sm" onClick={() => void resolver(a, "confirmar")} disabled={trabajando === a.id}>
+                      {trabajando === a.id ? "Aplicando…" : "Confirmar"}
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
           </CardContent>
         </Card>
       )}
 
       <Card>
         <CardHeader>
-          <CardTitle>Catálogo</CardTitle>
+          <CardTitle>{t("superadmin.costos.plan.titulo")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {planes.length === 0 ? (
-            <EstadoVacio mensaje="Todavía no hay planes." />
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Plan</TableHead>
-                    <TableHead>Vertical</TableHead>
-                    <TableHead>Base / mes</TableHead>
-                    <TableHead>Por asiento</TableHead>
-                    <TableHead>Incluidos</TableHead>
-                    <TableHead>Límites</TableHead>
-                    <TableHead>Orgs</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {planes.map((p) => (
-                    <TableRow key={p.id}>
-                      <TableCell>
-                        <span className="font-medium">{p.nombre}</span> {!p.activo && <StatusBadge tone="neutral">Inactivo</StatusBadge>}
-                        <div className="text-xs text-muted-foreground">{p.id}</div>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{p.vertical}</TableCell>
-                      <TableCell className={p.precioBaseMxn === null ? "text-muted-foreground" : ""}>{pesos(p.precioBaseMxn)}</TableCell>
-                      <TableCell className={p.precioAsientoMxn === null ? "text-muted-foreground" : ""}>{p.precioAsientoMxn === null && p.precioBaseMxn === null ? "— por configurar" : pesos(p.precioAsientoMxn)}</TableCell>
-                      <TableCell>{p.asientosIncluidos}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {p.limites.length === 0 ? "sin límites" : (
-                          <ul className="list-disc pl-4">
-                            {p.limites.map((l) => (
-                              <li key={l.metrica}>{textoLimite(l)}</li>
-                            ))}
-                          </ul>
-                        )}
-                      </TableCell>
-                      <TableCell>{p.organizaciones}</TableCell>
-                      <TableCell className="flex gap-2 justify-end">
-                        {disponible && (
-                          <>
-                            <Button variant="outline" size="sm" onClick={() => abrirPlan(p)}>
-                              Editar
-                            </Button>
-                            <Button variant="outline" size="sm" onClick={() => { setLimitesDe(p.id); setLError(null); setLValor(""); }}>
-                              Límites
-                            </Button>
-                          </>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+          <DataTable etiqueta={t("superadmin.costos.plan.titulo")} columnas={colsPlanes} filas={planes} obtenerId={(p) => p.id} paginacion={paginacionSi(planes, 15)} vacio={{ mensaje: t("superadmin.costos.plan.vacio") }} />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Organizaciones y su plan</CardTitle>
+          <CardTitle>{t("superadmin.costos.plan.porCuenta")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {orgs.length === 0 ? (
-            <EstadoVacio mensaje="Todavía no hay organizaciones." />
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Organización</TableHead>
-                    <TableHead>Vertical</TableHead>
-                    <TableHead>Plan asignado</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {orgs.map((o) => {
-                    const planId = planDeOrg[o.id] ?? null;
-                    return (
-                      <TableRow key={o.id}>
-                        <TableCell className="font-medium">{o.name}</TableCell>
-                        <TableCell className="text-muted-foreground">{o.vertical}</TableCell>
-                        <TableCell className={planId ? "" : "text-muted-foreground"}>{planId ? (planPorId.get(planId)?.nombre ?? planId) : "sin plan asignado"}</TableCell>
-                        <TableCell className="flex justify-end">
-                          {disponible && o.status !== "suspended" && (
-                            <Button variant="outline" size="sm" onClick={() => { setAsignarA(o); setAPlan(""); setAMotivo(""); setAError(null); }}>
-                              {planId ? "Cambiar plan" : "Asignar plan"}
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+          <DataTable etiqueta={t("superadmin.costos.plan.porCuenta")} columnas={colsCuentas} filas={orgs} obtenerId={(o) => o.id} paginacion={paginacionSi(orgs, 20)} vacio={{ mensaje: t("superadmin.costos.sinCuentas") }} />
         </CardContent>
       </Card>
 
-      {disponible && asignaciones.some((a) => a.estado !== "pending" || a.venceEnMs <= Date.now()) && (
+      {disponible && historial.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Historial de asignaciones</CardTitle>
+            <CardTitle>{t("superadmin.costos.plan.historial")}</CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Organización</TableHead>
-                    <TableHead>Plan</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead>Motivo</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {asignaciones
-                    .filter((a) => a.estado !== "pending" || a.venceEnMs <= Date.now())
-                    .map((a) => (
-                      <TableRow key={a.id}>
-                        <TableCell>{a.organizacion ?? a.organizationId}</TableCell>
-                        <TableCell>{planPorId.get(a.planId)?.nombre ?? a.planId}</TableCell>
-                        <TableCell>
-                          <StatusBadge tone={statusTone(ACCION_ESTADO_TONES, a.estado === "pending" ? "expired" : a.estado)}>{a.estado === "pending" ? ETIQUETA_ESTADO.expired : ETIQUETA_ESTADO[a.estado]}</StatusBadge>
-                        </TableCell>
-                        <TableCell className="max-w-[320px] truncate text-muted-foreground" title={a.motivo}>
-                          {a.motivo}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                </TableBody>
-              </Table>
-            </div>
+            <DataTable etiqueta={t("superadmin.costos.plan.historial")} columnas={colsHistorial} filas={historial} obtenerId={(a) => a.id} paginacion={paginacionSi(historial, 10)} />
           </CardContent>
         </Card>
       )}
@@ -495,10 +471,10 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
         anchoClase="max-w-lg"
         footer={
           <>
-            <Button type="button" variant="outline" className="rounded-full px-6" onClick={() => setPlanForm(null)} disabled={trabajando === "plan"}>
+            <Button type="button" variant="outline" onClick={() => setPlanForm(null)} disabled={trabajando === "plan"}>
               Cancelar
             </Button>
-            <Button type="submit" form="form-plan" className="rounded-full px-6" disabled={trabajando === "plan"}>
+            <Button type="submit" form="form-plan" disabled={trabajando === "plan"}>
               {trabajando === "plan" ? "Guardando…" : "Guardar"}
             </Button>
           </>
@@ -506,30 +482,32 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
       >
         <form id="form-plan" onSubmit={guardarPlan} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="plan-id">Id</Label>
+            <Label htmlFor="plan-id">{t("superadmin.costos.plan.clave")}</Label>
             <Input id="plan-id" value={pId} onChange={(e) => setPId(e.target.value)} disabled={planForm?.nuevo === false} placeholder="restaurantes-pro" />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="plan-nombre">Nombre</Label>
             <Input id="plan-nombre" value={pNombre} onChange={(e) => setPNombre(e.target.value)} placeholder="Restaurantes Pro" />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="plan-vertical">Vertical</Label>
-            <NativeSelect id="plan-vertical" value={pVertical} onChange={(e) => setPVertical(e.target.value)}>
-              {catalogo.verticales.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
+          {catalogo.verticales.length > 1 && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="plan-vertical">{t("superadmin.costos.pyl.giro")}</Label>
+              <NativeSelect id="plan-vertical" value={pVertical} onChange={(e) => setPVertical(e.target.value)}>
+                {catalogo.verticales.map((v) => (
+                  <option key={v} value={v}>
+                    {NOMBRE_VERTICAL[v] ?? v}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="plan-base">Base al mes (MXN)</Label>
+              <Label htmlFor="plan-base">Mensualidad (MXN)</Label>
               <Input id="plan-base" inputMode="decimal" value={pBase} onChange={(e) => setPBase(e.target.value)} placeholder="5900" />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="plan-asiento">Por asiento (MXN)</Label>
+              <Label htmlFor="plan-asiento">Por asiento extra (MXN)</Label>
               <Input id="plan-asiento" inputMode="decimal" value={pAsiento} onChange={(e) => setPAsiento(e.target.value)} placeholder="799" />
             </div>
           </div>
@@ -539,7 +517,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
           </div>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={pActivo} onChange={(e) => setPActivo(e.target.checked)} />
-            Activo (asignable a organizaciones)
+            Activo: se puede asignar a cuentas
           </label>
           {pError && (
             <p role="alert" className="text-sm text-destructive">
@@ -553,10 +531,10 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
         open={limitesDe !== null}
         onOpenChange={(open) => !open && setLimitesDe(null)}
         titulo={`Límites — ${planEditando?.nombre ?? ""}`}
-        subtitulo="Solo el tope de LLM con acción «pausar» se aplica de verdad (al asignar el plan); los demás se evalúan y se muestran en Costos y margen."
+        subtitulo={t("superadmin.costos.plan.limitesNota")}
         anchoClase="max-w-lg"
         footer={
-          <Button type="button" variant="outline" className="rounded-full px-6" onClick={() => setLimitesDe(null)}>
+          <Button type="button" variant="outline" onClick={() => setLimitesDe(null)}>
             Cerrar
           </Button>
         }
@@ -576,7 +554,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
           )}
           <form id="form-limite" onSubmit={guardarLimite} className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="lim-metrica">Métrica</Label>
+              <Label htmlFor="lim-metrica">Qué se limita</Label>
               <NativeSelect id="lim-metrica" value={lMetrica} onChange={(e) => setLMetrica(e.target.value)}>
                 {catalogo.metricas.map((m) => (
                   <option key={m} value={m}>
@@ -591,7 +569,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
                 <Input id="lim-valor" inputMode="decimal" value={lValor} onChange={(e) => setLValor(e.target.value)} />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="lim-accion">Al exceder</Label>
+                <Label htmlFor="lim-accion">Al pasarse</Label>
                 <NativeSelect id="lim-accion" value={lAccion} onChange={(e) => setLAccion(e.target.value)}>
                   {catalogo.acciones.map((a) => (
                     <option key={a} value={a}>
@@ -606,7 +584,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
                 {lError}
               </p>
             )}
-            <Button type="submit" className="rounded-full self-start px-6" disabled={trabajando === "limite"}>
+            <Button type="submit" className="self-start" disabled={trabajando === "limite"}>
               {trabajando === "limite" ? "Guardando…" : "Fijar límite"}
             </Button>
           </form>
@@ -617,14 +595,14 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
         open={asignarA !== null}
         onOpenChange={(open) => !open && setAsignarA(null)}
         titulo={`Asignar plan — ${asignarA?.name ?? ""}`}
-        subtitulo="Se crea una solicitud; no cambia nada hasta que la confirmes."
+        subtitulo={t("superadmin.costos.plan.asignarNota")}
         anchoClase="max-w-lg"
         footer={
           <>
-            <Button type="button" variant="outline" className="rounded-full px-6" onClick={() => setAsignarA(null)} disabled={trabajando === "asignar"}>
+            <Button type="button" variant="outline" onClick={() => setAsignarA(null)} disabled={trabajando === "asignar"}>
               Cancelar
             </Button>
-            <Button type="submit" form="form-asignar" className="rounded-full px-6" disabled={trabajando === "asignar"}>
+            <Button type="submit" form="form-asignar" disabled={trabajando === "asignar"}>
               {trabajando === "asignar" ? "Enviando…" : "Solicitar"}
             </Button>
           </>
@@ -632,7 +610,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
       >
         <form id="form-asignar" onSubmit={solicitarAsignacion} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="asig-plan">Plan ({asignarA?.vertical})</Label>
+            <Label htmlFor="asig-plan">Plan</Label>
             <NativeSelect id="asig-plan" value={aPlan} onChange={(e) => setAPlan(e.target.value)}>
               <option value="">Elige un plan…</option>
               {planesParaOrg.map((p) => (

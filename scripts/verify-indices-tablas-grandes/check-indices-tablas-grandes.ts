@@ -29,7 +29,6 @@ export const CORTE = "20240101000900";
 
 /** Tablas grandes o de crecimiento sin tope (append-only o colas). Se comparan contra `esquema.tabla`. */
 export const TABLAS_GRANDES: readonly RegExp[] = [
-  /^rentas\.mensaje$/,
   /^core\.llm_usage_daily$/,
   /^core\.billing_webhook_log$/,
   /^[a-z_]+\.[a-z_]*audit_log$/,

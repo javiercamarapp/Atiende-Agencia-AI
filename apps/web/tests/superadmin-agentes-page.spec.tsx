@@ -32,7 +32,7 @@ const PANEL = {
       exito30d: { corridas: 3, ok: 2, porcentaje: 66.7 }, costo30dUsd: 0.02, llamadas30d: 2, presupuestoDiaUsd: 5, insumos: "fuera de alcance",
     },
     {
-      id: "hoteles:whatsapp_agent", nombre: "Agente de WhatsApp de hoteles", vertical: "hoteles", canal: "whatsapp", disparador: "Mensaje entrante de un huesped", estado: "vivo",
+      id: "restaurantes:cobranza_agent", nombre: "Agente de cobranza", vertical: "restaurantes", canal: "whatsapp", disparador: "Mensaje entrante de un comensal", estado: "vivo",
       modelo: null, ultimaCorrida: null, interruptor: { bloqueado: true, motivo: "Incidente verificado en produccion hoy", actualizadoEnMs: 1_760_000_000_000 },
       exito30d: { corridas: 0, ok: 0, porcentaje: null }, costo30dUsd: 0, llamadas30d: 0, presupuestoDiaUsd: null, insumos: "fuera de alcance",
     },
@@ -41,7 +41,7 @@ const PANEL = {
 const CORRIDAS = {
   disponible: true,
   corridas: [
-    { id: "r1", agente: "/internal/rentas/ical-sync", vertical: "rentas", organizationId: null, disparo: "cron", estado: "fallo", tareasHechas: 3, tareasTotal: 4, costoUsd: null, error: "timeout del proveedor [correo]", iniciadoEn: "2026-09-30T17:45:00.000Z", terminadoEn: "2026-09-30T17:45:01.000Z", duracionMs: 900 },
+    { id: "r1", agente: "/internal/restaurantes/avisos-operativos", vertical: "restaurantes", organizationId: null, disparo: "cron", estado: "fallo", tareasHechas: 3, tareasTotal: 4, costoUsd: null, error: "timeout del proveedor [correo]", iniciadoEn: "2026-09-30T17:45:00.000Z", terminadoEn: "2026-09-30T17:45:01.000Z", duracionMs: 900 },
   ],
 };
 
@@ -71,28 +71,28 @@ async function montar(): Promise<RenderedComponent> {
 }
 
 describe("SuperAdminAgentesPage", () => {
-  it("muestra las 11 columnas de Likida y los datos reales de cada fila (sin sembrar nada en el cliente)", async () => {
+  it("muestra solo las columnas con dato y los datos reales de cada fila (sin sembrar nada en el cliente)", async () => {
     stubFetch();
     rendered = await montar();
     const encabezados = [...rendered.container.querySelectorAll("table")[0]!.querySelectorAll("th")].map((th) => th.textContent?.trim());
-    expect(encabezados).toEqual(["Agente", "Departamento", "Estado", "Disparador", "Última corrida", "Kill switch", "Modelo", "Éxito 30d", "Costo 30d", "Presupuesto/día", "Insumos"]);
+    expect(encabezados).toEqual(["Agente", "Estado", "Cuándo actúa", "Última ejecución", "Modelo", "Éxito 30 d", "Costo 30 d", "Tope diario", "Interruptor"]);
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Agente de WhatsApp de restaurantes");
-    expect(t).toContain("restaurantes:whatsapp_agent");
+    expect(t).not.toContain("restaurantes:whatsapp_agent"); // la clave interna solo va en el title
     expect(t).toContain("deepseek/deepseek-v4.1-flash");
     expect(t).toMatch(/66[.,]7 %/);
-    expect(t).toMatch(/US\$ 0[.,]02/);
-    expect(t).toMatch(/US\$ 5[.,]00/);
-    expect(t).toContain("Sin corridas"); // el agente sin corridas NO muestra 0 %
+    expect(t).toMatch(/US\$0[.,]02/);
+    expect(t).toMatch(/US\$5[.,]00/);
+    expect(t).toContain("Sin ejecuciones"); // el agente sin corridas NO muestra 0 %
     expect(t).toContain("Sin tope");
-    expect(t).toContain("fuera de alcance");
+    expect(t).not.toContain("fuera de alcance");
   });
 
-  it("la palanca refleja platform_switch: Activo con 'Detener' y Detenido con 'Reactivar'", async () => {
+  it("la palanca refleja platform_switch: 'Detener' si trabaja, y Detenido con 'Reactivar'", async () => {
     stubFetch();
     rendered = await montar();
     expect(botonPagina(rendered, "Detener Agente de WhatsApp de restaurantes")).not.toBeNull();
-    expect(botonPagina(rendered, "Reactivar Agente de WhatsApp de hoteles")).not.toBeNull();
+    expect(botonPagina(rendered, "Reactivar Agente de cobranza")).not.toBeNull();
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Activo");
     expect(t).toContain("Detenido");
@@ -149,14 +149,14 @@ describe("SuperAdminAgentesPage", () => {
   it("Reactivar un agente detenido manda bloqueado:false", async () => {
     const m = stubFetch();
     rendered = await montar();
-    click(botonPagina(rendered, "Reactivar Agente de WhatsApp de hoteles"));
+    click(botonPagina(rendered, "Reactivar Agente de cobranza"));
     await esperar();
     changeValue(dialogo()!.querySelector("textarea")!, "Incidente resuelto: el proveedor ya responde");
     await act(async () => {
       click(botonDialogo("Reactivar agente"));
       for (let i = 0; i < 8; i++) await flushMicrotasks();
     });
-    expect(JSON.parse(String((puts(m)[0]![1] as RequestInit).body))).toMatchObject({ target: "hoteles:whatsapp_agent", bloqueado: false });
+    expect(JSON.parse(String((puts(m)[0]![1] as RequestInit).body))).toMatchObject({ target: "restaurantes:cobranza_agent", bloqueado: false });
   });
 
   it("si el servidor rechaza (p. ej. step-up cancelado), el dialogo SIGUE abierto y no se recarga como si hubiera funcionado", async () => {
@@ -200,15 +200,16 @@ describe("SuperAdminAgentesPage", () => {
   it("corridas recientes: lista y abre la traza con el error redactado; sin corridas, estado vacio", async () => {
     stubFetch();
     rendered = await montar();
-    expect(rendered.container.textContent).toContain("/internal/rentas/ical-sync");
-    const fila = [...rendered.container.querySelectorAll("tr")].find((tr) => tr.textContent?.includes("/internal/rentas/ical-sync"))!;
+    expect(rendered.container.textContent).toContain("Avisos operativos"); // tarea desconocida: legible, sin la ruta
+    expect(rendered.container.textContent).not.toContain("/internal/");
+    const fila = [...rendered.container.querySelectorAll("tr")].find((tr) => tr.textContent?.includes("Avisos operativos"))!;
     click(fila);
     await esperar();
     const d = document.body.querySelector('[role="dialog"]')!;
-    expect(d.textContent).toContain("Traza de la corrida");
+    expect(d.textContent).toContain("Detalle de la ejecución");
     expect(d.textContent).toContain("timeout del proveedor [correo]");
     expect(d.textContent).toContain("3 de 4");
-    expect(d.textContent).toContain("Plataforma (sin organización)");
+    expect(d.textContent).toContain("Toda la plataforma");
   });
 
   it("filtrar por estado pide al servidor solo esas corridas", async () => {
@@ -224,13 +225,13 @@ describe("SuperAdminAgentesPage", () => {
   it("bitacora sin migrar: aviso en la seccion de corridas, el panel sigue", async () => {
     stubFetch({ corridas: { disponible: false, razon: "No disponible aún: falta aplicar la migración 0044.", corridas: [] } });
     rendered = await montar();
-    expect(rendered.container.textContent).toContain("Bitácora no disponible aún");
+    expect(rendered.container.textContent).toContain("Registro no disponible aún");
     expect(rendered.container.textContent).toContain("Agente de WhatsApp de restaurantes");
   });
 
   it("sin corridas con los filtros: estado vacio honesto", async () => {
     stubFetch({ corridas: { disponible: true, corridas: [] } });
     rendered = await montar();
-    expect(rendered.container.textContent).toContain("Todavía no hay corridas registradas");
+    expect(rendered.container.textContent).toContain("Todavía no hay ejecuciones");
   });
 });

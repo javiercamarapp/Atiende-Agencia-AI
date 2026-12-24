@@ -274,10 +274,17 @@ describe("RestaurantesCopilotoPage: acciones sobre la tabla y Excel", () => {
     expect(root.querySelector('[aria-label="Descargar Excel"]')).not.toBeNull();
   });
 
-  it("staff (sin promociones.editar): la misma respuesta no ofrece ninguna accion sobre la tabla", async () => {
-    const root = await preguntarPromos("staff");
-    expect(root.textContent).toContain("Promociones configuradas");
-    expect(porTexto(root, "Pausar 2X1")).toBeUndefined();
-    expect(root.querySelector("[data-testid=copiloto-acciones-bloque]")).toBeNull();
+  it("staff: explica que no tiene acceso y no le pide nada al servidor (el asistente contesta con ventas)", async () => {
+    instalarFetch(estadoOk);
+    llamadas = [];
+    rendered = renderComponent(
+      <MemoryRouter>
+        <RestaurantesCopilotoPage apiBaseUrl={API} token="tok" propertyId="prop-1" orgSlug="demo" role="staff" staffFullName="Ana" staffEmail="a@b.mx" />
+      </MemoryRouter>,
+    );
+    await esperar();
+    expect(rendered.container.textContent).toContain(COPILOTO_RESTAURANTES.textoSinAcceso);
+    expect(rendered.container.querySelector("textarea")).toBeNull();
+    expect(llamadas).toEqual([]);
   });
 });

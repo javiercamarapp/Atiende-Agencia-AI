@@ -9,16 +9,14 @@
 // tiene el suyo, así que la bitácora de denegaciones no existía de verdad en
 // producción.
 //
-// Mismas dos decisiones de diseño que `ProductionDespachosAuditSink`/
-// `ProductionHotelesFraudeAuditSink` (este mismo directorio, NUNCA
-// reinventadas):
+// Dos decisiones de diseño:
 //
 //   1. Sesión de SISTEMA (`engine.withAppSession({ userId: null }, ...)`) —
 //      el actor real ya viene explícito en `entry.actorUserId` (puede ser
 //      `null` si la denegación ocurrió sin JWT resuelto), la escritura en sí
 //      la hace el sistema. `core.record_authz_audit_denial` (migración 0021)
 //      es una función de SOLO SISTEMA (`auth.uid() is null`) — nunca
-//      caller-bound, a diferencia de `despachos.record_audit_log`.
+//      caller-bound.
 //
 //   2. NUNCA lanza ni rechaza — contrato explícito de
 //      `@atiende/core-authz::AuditSink`.

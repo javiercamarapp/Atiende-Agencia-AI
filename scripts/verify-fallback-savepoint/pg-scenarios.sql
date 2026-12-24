@@ -55,6 +55,3 @@ commit; -- tag real COMMIT
 \echo 'MARCA-ESCENARIO-2-VERIFICACION-INICIO'
 select count(*) as filas from t_con_savepoint; -- debe ser 2 -- la fila de ANTES del error Y la del camino de respaldo, ambas persistieron
 \echo 'MARCA-ESCENARIO-2-VERIFICACION-FIN'
-
--- (El ESCENARIO 3 -- citas.appointments contra el CHECK viejo -- se retiró con la vertical citas: la migración 0107 borra
--- el esquema. Los escenarios 1 y 2 demuestran el mecanismo completo con SQL puro.)

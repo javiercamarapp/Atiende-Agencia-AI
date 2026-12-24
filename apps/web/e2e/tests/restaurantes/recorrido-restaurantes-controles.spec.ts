@@ -16,9 +16,9 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
   test("Inicio: cambiar el periodo vuelve a pedir las cifras", async ({ page, mock, vigilante }) => {
     await ir(page, "");
-    await expect(main(page).getByText("Número de órdenes")).toBeVisible();
+    await expect(main(page).getByText("Número de pedidos")).toBeVisible();
     await mock.limpiarRegistro();
-    await main(page).getByText("7 días", { exact: true }).click();
+    await main(page).getByText("7 d", { exact: true }).click();
     await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "/kpis/sales" })).length).toBeGreaterThan(0);
     vigilante.verificar();
   });
@@ -89,7 +89,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await main(page).getByRole("button", { name: "Nueva categoría" }).click();
     let d = dialogo(page, "Nueva categoría");
     await d.getByLabel("Nombre").fill("Postres");
-    await d.getByLabel("Slug").fill("postres");
+    await d.getByLabel("Clave").fill("postres");
     await d.getByRole("button", { name: "Crear categoría" }).click();
     const [cat] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/categories" });
     expect(cuerpoDe(cat)).toMatchObject({ name: "Postres", slug: "postres" });
@@ -97,8 +97,8 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
     await main(page).getByRole("button", { name: "Nuevo producto" }).click();
     d = dialogo(page, "Nuevo producto");
-    await d.getByLabel("Nombre").fill("Flan napolitano");
-    await d.getByLabel("Precio base").fill("55");
+    await d.getByRole("textbox", { name: /^Nombre/ }).fill("Flan napolitano");
+    await d.getByLabel("Precio").fill("55");
     await d.getByRole("button", { name: "Crear producto" }).click();
     const [prod] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/products" });
     expect(cuerpoDe(prod)).toMatchObject({ name: "Flan napolitano", price: 55 });
@@ -134,12 +134,12 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
   test("Promociones: crear un codigo y Desactivar/Activar hacen POST y PATCH", async ({ page, mock, vigilante }) => {
     await ir(page, "/promociones");
-    await main(page).getByRole("button", { name: "Crear un código nuevo" }).click();
-    const d = dialogo(page, "Crear un código nuevo");
+    await main(page).getByRole("button", { name: "Nueva promoción" }).click();
+    const d = dialogo(page, "Nueva promoción");
     await d.getByLabel("Código", { exact: true }).fill("TACOS20");
-    await d.getByLabel("Nombre para el staff").fill("Martes de tacos");
+    await d.getByLabel("Nombre para tu equipo").fill("Martes de tacos");
     await d.getByLabel("Valor", { exact: true }).fill("20");
-    await d.getByRole("button", { name: "Crear código" }).click();
+    await d.getByRole("button", { name: "Crear promoción" }).click();
     const [crear] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/promotions" });
     expect(cuerpoDe(crear)).toMatchObject({ code: "TACOS20", name: "Martes de tacos", value: 20 });
     await expect(main(page).getByText("TACOS20")).toBeVisible();
@@ -189,7 +189,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
   test("Staff: Invitar crea la invitacion (POST) y Revocar la quita (DELETE); cambiar rol hace PATCH", async ({ page, mock, vigilante }) => {
     await ir(page, "/staff");
     await main(page).getByRole("button", { name: "Invitar a alguien" }).click();
-    const d = dialogo(page, "Invitar a alguien nuevo");
+    const d = dialogo(page, "Invitar a alguien");
     await d.getByLabel("Correo").fill("nuevo.staff@example.test");
     await d.getByRole("button", { name: "Invitar" }).click();
     const [inv] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/staff/invitaciones" });
@@ -226,7 +226,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await expect(main(page).getByText("Itzimna")).toBeVisible();
 
     await mock.limpiarRegistro();
-    await elegirValor(page.getByLabel("Zona horaria de esta sucursal"), "America/Cancun");
+    await elegirValor(page.getByLabel("Hora local de esta sucursal"), "America/Cancun");
     await page.locator("form").filter({ has: page.locator("#config-zona-horaria") }).getByRole("button", { name: "Guardar" }).click();
     const [tz] = await esperarEscrituras(mock, { metodo: "PATCH", ruta: "/config/zona-horaria" });
     expect(cuerpoDe(tz)).toEqual({ zona_horaria: "America/Cancun" });
@@ -257,7 +257,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
   test("Privacidad: Guardar configuracion hace un PUT", async ({ page, mock, vigilante }) => {
     await ir(page, "/privacidad");
     await mock.limpiarRegistro();
-    await main(page).getByRole("button", { name: "Guardar configuración" }).click();
+    await main(page).getByRole("button", { name: "Guardar" }).click();
     const [put] = await esperarEscrituras(mock, { metodo: "PUT", ruta: "/privacidad/configuracion" });
     expect(cuerpoDe(put)).toMatchObject({ avisoVersion: "2026-09" });
     vigilante.verificar();

@@ -218,7 +218,7 @@ describe("conversaciones", () => {
 });
 
 describe("descargarPdf (reporte PDF del mensaje)", () => {
-  const pdf = (nombre = "reporte-hoteles-2026-10-02.pdf") =>
+  const pdf = (nombre = "reporte-restaurantes-2026-10-02.pdf") =>
     new Response(new Blob(["%PDF-1.7 prueba"]), { status: 200, headers: { "content-type": "application/pdf", "content-disposition": `attachment; filename="${nombre}"` } });
 
   it("hace POST autenticado a .../conversaciones/:id/reporte?seq=N y entrega el PDF con el nombre del servidor", async () => {
@@ -236,7 +236,7 @@ describe("descargarPdf (reporte PDF del mensaje)", () => {
     await t.descargarPdf?.("conv/1", 2);
     expect(llamadas).toEqual([{ url: `${BASE}/conversaciones/conv%2F1/reporte?seq=2`, method: "POST", auth: "Bearer tok" }]);
     expect(guardados).toHaveLength(1);
-    expect(guardados[0]).toMatchObject({ nombre: "reporte-hoteles-2026-10-02.pdf" });
+    expect(guardados[0]).toMatchObject({ nombre: "reporte-restaurantes-2026-10-02.pdf" });
     expect(guardados[0]!.tamano).toBeGreaterThan(0);
   });
 
@@ -279,7 +279,7 @@ describe("descargarPdf (reporte PDF del mensaje)", () => {
 
   it("nombreArchivoPdf solo acepta nombres .pdf simples; cualquier otra cosa cae a reporte.pdf", () => {
     const con = (cd: string | null) => ({ headers: new Headers(cd ? { "content-disposition": cd } : {}) });
-    expect(nombreArchivoPdf(con('attachment; filename="reporte-citas-2026-10-02.pdf"'))).toBe("reporte-citas-2026-10-02.pdf");
+    expect(nombreArchivoPdf(con('attachment; filename="reporte-restaurantes-2026-10-02.pdf"'))).toBe("reporte-restaurantes-2026-10-02.pdf");
     expect(nombreArchivoPdf(con('attachment; filename="../../etc/passwd"'))).toBe("reporte.pdf");
     expect(nombreArchivoPdf(con('attachment; filename="x.exe"'))).toBe("reporte.pdf");
     expect(nombreArchivoPdf(con(null))).toBe("reporte.pdf");

@@ -58,7 +58,7 @@ describe("PL-23 UI -- Productos", () => {
     await settle();
     const c = rendered.container;
     expect(c.textContent).toContain("Sol");
-    expect(c.textContent).toContain("Solo el dueño o un administrador cambia precios");
+    expect(c.textContent).toContain("Los precios y el catálogo los cambia el dueño o un administrador.");
     expect(botones(c).some((b) => /Nuevo producto|Nueva categoría/.test(b.textContent ?? ""))).toBe(false);
     expect(c.querySelector('input[aria-label^="Precio de"]')).toBeNull();
     expect((c.querySelector('input[aria-label="Marcar Sol como popular"]') as HTMLInputElement).disabled).toBe(true);

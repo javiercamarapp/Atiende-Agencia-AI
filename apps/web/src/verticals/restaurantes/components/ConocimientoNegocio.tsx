@@ -279,7 +279,7 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
             ) : (
               <section aria-label={t(form.id ? "restaurantes.conocimiento.editar" : "restaurantes.conocimiento.nueva")} className="flex flex-col gap-3 rounded-card border border-border p-3">
                 <h3 className="sec-t">{t(form.id ? "restaurantes.conocimiento.editar" : "restaurantes.conocimiento.nueva")}</h3>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid items-start gap-3 sm:grid-cols-2">
                   <FormField label={t("restaurantes.conocimiento.campoTitulo")} hint={`${form.titulo.length}/${TITULO_MAX}`}>
                     <Input value={form.titulo} maxLength={TITULO_MAX} placeholder={t("restaurantes.conocimiento.tituloEjemplo")} onChange={(e) => cambiar("titulo", e.target.value)} />
                   </FormField>
@@ -309,7 +309,7 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
                 <FormField label={t("restaurantes.conocimiento.campoTexto")} hint={t("restaurantes.conocimiento.textoAyuda", { contador: `${form.texto.length}/${TEXTO_MAX}` })}>
                   <Textarea rows={5} value={form.texto} maxLength={TEXTO_MAX} placeholder={t("restaurantes.conocimiento.textoEjemplo")} onChange={(e) => cambiar("texto", e.target.value)} />
                 </FormField>
-                <div className="grid gap-3 sm:grid-cols-2">
+                <div className="grid items-start gap-3 sm:grid-cols-2">
                   <FormField label={t("restaurantes.conocimiento.vigenteDesde")} hint={t("restaurantes.conocimiento.fechaLocal")}>
                     <Input type="date" value={form.vigenteDesde} onChange={(e) => cambiar("vigenteDesde", e.target.value)} />
                   </FormField>

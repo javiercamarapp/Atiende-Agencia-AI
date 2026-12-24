@@ -76,7 +76,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
   const etaValida = Number.isInteger(etaNum) && etaNum >= 5 && etaNum <= 240;
   const elegidos = porSalir.filter((p) => seleccion.includes(p.id));
   // El despacho es del encargado: sin el permiso la pantalla es solo de consulta (el servidor valida igual).
-  const puedeDespachar = puedeEn(role, "viajes.despachar");
+  const puedeDespachar = puedeEn(role, "viajes.despachar") && datos?.puedeDespachar !== false;
   const puedeSalir = puedeDespachar && elegidos.length > 0 && chofer !== null && etaValida && !enviando;
 
   async function despachar(forzar: boolean) {

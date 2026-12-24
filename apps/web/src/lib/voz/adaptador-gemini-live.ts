@@ -4,7 +4,7 @@
 //
 // Herramientas: cuando el token efimero las fija (restaurantes) y la pagina pasa `ejecutarHerramienta`, el `toolCall` de Gemini se
 // RELEVA al servidor (que corre el registro de tools en modo preview, sin efectos) y su resultado vuelve como `toolResponse`. Sin
-// `ejecutarHerramienta` (hoteles/citas) un toolCall se contesta con un error honesto, nunca se ignora en silencio. El protocolo de mensajes sigue la documentacion publica de la Live API y se
+// `ejecutarHerramienta` un toolCall se contesta con un error honesto, nunca se ignora en silencio. El protocolo de mensajes sigue la documentacion publica de la Live API y se
 // prueba aqui contra un WebSocket falso; la primera prueba con credencial real lo confirma (docs/VOZ-PM.md).
 import type { LineaTranscripcion, OpcionesIniciarSesionVoz } from "@atiende/ui";
 import type { SesionPreviewVoz } from "./tipos.ts";

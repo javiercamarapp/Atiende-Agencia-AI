@@ -4,7 +4,7 @@ import { VOZ_PLATAFORMA, VozNoConfiguradaError, crearProveedorCascadaLlamada, en
 import type { AperturaLlamada, ManejadoresSesion, PeticionLlmVoz, PuertoLlmVoz, RespuestaLlmVoz } from "../src/index.ts";
 
 const APERTURA: AperturaLlamada = {
-  instruccion: "Eres el agente del hotel.",
+  instruccion: "Eres el agente del restaurante.",
   voiceId: "Kore",
   herramientas: [{ name: "consultar", description: "Consulta.", parameters: { type: "object", properties: { fecha: { type: "string" } } } }],
 };

@@ -24,6 +24,8 @@ import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configu
 import { Clock, MapPin, MessageCircle, Trash2 } from "lucide-react";
 import { createKnownZone, deleteKnownZone, fetchBranchTimezone, fetchKnownZones, fetchWhatsappConfig, updateBranchTimezone, updateWhatsappConfig } from "../lib/config-client.ts";
 import type { BranchTimezoneConfig, KnownZone, WhatsappChannelConfig } from "../lib/config-client.ts";
+import { AvisoEnCaminoTarjeta } from "../components/AvisoEnCaminoTarjeta.tsx";
+import { DatosTransferenciaTarjeta } from "../components/DatosTransferenciaTarjeta.tsx";
 import { AgenteWhatsappSeccion } from "./AgenteWhatsappSeccion.tsx";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
@@ -31,12 +33,12 @@ const STAFF_INVITE_ROLES: ReadonlySet<string> = new Set(["owner", "admin"]);
 
 // FASE 3 (producto) -- "select de timezone IANA común en México" (mandato
 // explícito de esta fase) -- mismo criterio de validación en el servidor
-// (Intl.DateTimeFormat, ver admin-config.ts::optionalNullableTimeZone) que
-// citas/admin.ts::optionalTimeZone, pero aquí SÍ como `<select>` con las 6 zonas
-// reales del país (citas usa un Input libre -- ver su Configuracion.tsx) --
+// (Intl.DateTimeFormat, ver admin-config.ts::optionalNullableTimeZone), como
+// `<select>` con las 7 zonas reales del país:
 // ninguna otra existe hoy que un negocio mexicano real necesite.
 const ZONA_HORARIA_OPTIONS: readonly { readonly value: string; readonly clave: Clave }[] = [
   { value: "America/Mexico_City", clave: "restaurantes.configuracion.tz.mexicoCity" },
+  { value: "America/Merida", clave: "restaurantes.configuracion.tz.merida" },
   { value: "America/Cancun", clave: "restaurantes.configuracion.tz.cancun" },
   { value: "America/Tijuana", clave: "restaurantes.configuracion.tz.tijuana" },
   { value: "America/Chihuahua", clave: "restaurantes.configuracion.tz.chihuahua" },
@@ -49,7 +51,7 @@ const ZONA_HORARIA_OPTIONS: readonly { readonly value: string; readonly clave: C
  * `null` antes de llamar a la API. */
 const SIN_CONFIGURAR = "";
 
-export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreSucursal }: RestaurantesShellContext) {
+export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreSucursal, capacidades }: RestaurantesShellContext) {
   const t = useT(restaurantesConfiguracion);
   const canManage = STAFF_INVITE_ROLES.has(role);
   const { confirmar, dialogo } = useConfirm();
@@ -172,7 +174,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     return (
       <PageContainer padding="none">
         <PageHeader titulo={t("restaurantes.configuracion.titulo")} />
-        <Callout tone="info">{t("restaurantes.configuracion.soloAdmin", { rol: role })}</Callout>
+        <Callout tone="info">{t("restaurantes.configuracion.soloAdmin")}</Callout>
       </PageContainer>
     );
   }
@@ -183,7 +185,8 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
 
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
 
-      <div className="grid g3 items-start">
+      <div className="grid g2 items-start">
+      <div className="stack min-w-0">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -196,8 +199,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
           {!whatsapp && !error && <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} />}
           {whatsapp && (
             <form onSubmit={handleSaveWhatsapp} className="flex flex-wrap items-end gap-2">
-              {/* // i18n-ignorar: nombre tecnico del campo en Meta, igual en ingles */}
-              <FormField label="phone_number_id">
+              <FormField label={t("restaurantes.configuracion.whatsapp.campo")} className="min-w-0 flex-1">
                 <Input
                   id="config-whatsapp-phone-number-id"
                   value={phoneNumberId}
@@ -206,7 +208,6 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
                     setWhatsappSaved(false);
                   }}
                   placeholder="109876543210123"
-                  className="w-auto min-w-[200px]"
                   required
                 />
               </FormField>
@@ -234,7 +235,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
           {!zonaHoraria && !error && <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} />}
           {zonaHoraria && (
             <form onSubmit={handleSaveZonaHoraria} className="flex flex-wrap items-end gap-2">
-              <div className="flex flex-col gap-1.5">
+              <div className="flex min-w-0 flex-1 flex-col gap-1.5">
                 <Label htmlFor="config-zona-horaria">{t("restaurantes.configuracion.tz.campo")}</Label>
                 <Selector
                   id="config-zona-horaria"
@@ -243,7 +244,6 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
                     setZonaHorariaSelect(e.target.value);
                     setZonaHorariaSaved(false);
                   }}
-                  wrapperClassName="w-auto min-w-56"
                 >
                   <option value={SIN_CONFIGURAR}>{t("restaurantes.configuracion.tz.porDefecto")}</option>
                   {ZONA_HORARIA_OPTIONS.map((opt) => (
@@ -262,6 +262,8 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
         </CardContent>
       </Card>
 
+      </div>
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
@@ -273,18 +275,18 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleCreateZone} className="flex flex-wrap items-end gap-2">
-            <FormField label={t("restaurantes.configuracion.zonas.nombre")}>
+          <form onSubmit={handleCreateZone} className="grid grid-cols-2 items-end gap-2">
+            <FormField label={t("restaurantes.configuracion.zonas.nombre")} className="col-span-2">
               {/* // i18n-ignorar: ejemplo de colonia (dato), igual en ingles */}
-              <Input id="config-zona-nombre" value={zoneName} onChange={(e) => setZoneName(e.target.value)} placeholder="Altabrisa" className="w-auto min-w-[160px]" required />
+              <Input id="config-zona-nombre" value={zoneName} onChange={(e) => setZoneName(e.target.value)} placeholder="Altabrisa" required />
             </FormField>
             <FormField label={t("restaurantes.configuracion.zonas.latitud")}>
-              <Input id="config-zona-lat" value={zoneLat} onChange={(e) => setZoneLat(e.target.value)} placeholder="21.0619" className="w-auto w-[110px]" required />
+              <Input id="config-zona-lat" value={zoneLat} onChange={(e) => setZoneLat(e.target.value)} placeholder="21.0619" required />
             </FormField>
             <FormField label={t("restaurantes.configuracion.zonas.longitud")}>
-              <Input id="config-zona-lng" value={zoneLng} onChange={(e) => setZoneLng(e.target.value)} placeholder="-89.6216" className="w-auto w-[110px]" required />
+              <Input id="config-zona-lng" value={zoneLng} onChange={(e) => setZoneLng(e.target.value)} placeholder="-89.6216" required />
             </FormField>
-            <Button type="submit" loading={creatingZone}>
+            <Button type="submit" variant="outline" loading={creatingZone} className="col-span-2 justify-self-start">
               {t("restaurantes.configuracion.zonas.agregar")}
             </Button>
           </form>
@@ -310,6 +312,10 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
         </CardContent>
       </Card>
       </div>
+
+      {capacidades?.transferencias !== false && <DatosTransferenciaTarjeta apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} puedeEditar={role === "owner"} />}
+
+      <AvisoEnCaminoTarjeta apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} puedeEditar={STAFF_INVITE_ROLES.has(role)} />
 
       <AgenteWhatsappSeccion apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} {...(nombreSucursal ? { nombreSucursal } : {})} />
       {dialogo}

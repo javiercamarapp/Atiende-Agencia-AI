@@ -3,9 +3,9 @@
 # EXACTO que scripts/verify-superadmin-facturacion/run.sh (y
 # scripts/verify-caller-binding-fase2/run.sh, su plantilla original). Se
 # agrega junto con `packages/db/migrations/0014_superadmin_salud_operativa.sql`
-# (pantalla /superadmin/salud — latidos de cron, salud agregada de las 6
-# colas de mensajería, última corrida por fuente de licitaciones) para dejar,
-# en el repo, la prueba reproducible de que las 4 funciones nuevas atan
+# (pantalla /superadmin/salud — latidos de cron, salud agregada de la
+# cola de mensajería) para dejar,
+# en el repo, la prueba reproducible de que las funciones atan
 # `p_caller_id`/el guard de sesión de sistema a `auth.uid()` real contra
 # GRANT/RLS reales — el repositorio en memoria (InMemorySaludRepository)
 # nunca aplica ninguno de los dos, así que nunca podría detectar este hueco

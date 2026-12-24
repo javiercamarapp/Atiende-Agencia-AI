@@ -89,7 +89,7 @@ export function ResumenKpisVoz({ apiBaseUrl, token, propertyId, role, fetchImpl 
     <section aria-label={t("restaurantes.indicadoresVoz.kpis.seccion")} className="space-y-2" data-testid="resumen-kpis-voz">
       {/* El periodo lo redacta el servidor y llega tal cual. */}
       <p className="text-xs text-muted-foreground">{t("restaurantes.indicadoresVoz.kpis.intro", { periodo: canales.periodo.etiqueta })}</p>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="kpis k3 max-sm:[&>:first-child]:!col-auto">
         <StatCard icon={ShoppingBag} label={t("restaurantes.indicadoresVoz.kpis.completados")} value={formatoPct1(completados)} nota={completados === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidosVoz") : t("restaurantes.indicadoresVoz.kpis.completadosNota", { completados: v.completed, pedidos: v.orders })} variante="neutra" />
         <StatCard icon={Share2} label={t("restaurantes.indicadoresVoz.kpis.participacion")} value={formatoPct1(participacion)} nota={participacion === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidos") : t("restaurantes.indicadoresVoz.kpis.participacionNota", { pedidos: v.orders, total: canales.totalOrders })} variante="neutra" />
         <StatCard icon={Ban} label={t("restaurantes.indicadoresVoz.kpis.cancelacion")} value={formatoPct1(cancelacion)} nota={cancelacion === null ? t("restaurantes.indicadoresVoz.kpis.sinPedidosVoz") : t("restaurantes.indicadoresVoz.kpis.cancelacionNota", { cancelados: t("restaurantes.indicadoresVoz.kpis.cancelados", { count: v.cancelled }) })} variante="neutra" />

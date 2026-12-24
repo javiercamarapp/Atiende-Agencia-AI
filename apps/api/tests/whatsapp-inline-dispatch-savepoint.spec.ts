@@ -1,8 +1,6 @@
 // Fix hallazgo auditoría a2b (CRÍTICO, primo directo del bug de correo cerrado en
-// PR #166) — regresión para `triggerRestaurantesWhatsAppDispatchInline` (mismo
-// núcleo `triggerInline` que también usan `triggerCitasWhatsAppDispatchInline`/
-// `triggerHotelesWhatsAppDispatchInline`, ver
-// apps/api/src/routes/internal/whatsapp-dispatch.ts): `restaurantes.
+// PR #166) — regresión para `triggerRestaurantesWhatsAppDispatchInline` (núcleo
+// `triggerInline`, ver apps/api/src/routes/internal/whatsapp-dispatch.ts): `restaurantes.
 // claim_messaging_outbox_batch` tiene el MISMO guard `auth.uid() is not null ->
 // 42501` que `claim_email_outbox_batch`, así que llamarlo en sesión de STAFF
 // (`apps/api/src/routes/verticals/restaurantes/{admin-orders,repartidor-orders}.ts`)

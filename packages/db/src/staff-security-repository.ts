@@ -97,6 +97,12 @@ export interface StaffSecurityRepository {
   consumeBackupCode(staffId: string, codeHash: string): Promise<boolean>;
   replaceBackupCodes(staffId: string, backupCodeHashes: readonly string[]): Promise<void>;
   disableTotp(staffId: string): Promise<void>;
+  /** Reto de inicio de sesión (migración 0116, solo sistema): 5 minutos, 5 intentos, un uso, de una sola cuenta con el factor activo. Devuelve cuándo vence (ISO). */
+  crearRetoAcceso(staffId: string, tokenHash: string): Promise<string>;
+  /** Gasta un intento ANTES de comprobar el código. `null` = no existe, venció, ya se usó o agotó sus intentos (nunca se distingue). */
+  intentarRetoAcceso(tokenHash: string): Promise<string | null>;
+  /** Un solo uso, atómico: de dos peticiones simultáneas solo una obtiene la cuenta. */
+  consumirRetoAcceso(tokenHash: string): Promise<string | null>;
   /** Fija el hash nuevo y corta todas las sesiones previas. La ruta verifica la contrasena actual ANTES. */
   changePassword(staffId: string, newPasswordHash: string): Promise<void>;
   createPasswordResetToken(input: { readonly staffId: string; readonly tokenHash: string; readonly expiresAt: string }): Promise<void>;
@@ -284,6 +290,21 @@ export class PostgresStaffSecurityRepository implements StaffSecurityRepository 
     await this.run(staffId, async (db) => {
       await db.query(`select core.totp_disable($1);`, [staffId]);
     });
+  }
+
+  crearRetoAcceso(staffId: string, tokenHash: string): Promise<string> {
+    return this.run(null, async (db) => {
+      const { rows } = await db.query<{ vence: string | Date }>(`select core.reto_acceso_crear($1, $2) as vence;`, [staffId, tokenHash]);
+      return isoReq(rows[0]!.vence);
+    });
+  }
+
+  intentarRetoAcceso(tokenHash: string): Promise<string | null> {
+    return this.run(null, async (db) => (await db.query<{ id: string | null }>(`select core.reto_acceso_intentar($1) as id;`, [tokenHash])).rows[0]?.id ?? null);
+  }
+
+  consumirRetoAcceso(tokenHash: string): Promise<string | null> {
+    return this.run(null, async (db) => (await db.query<{ id: string | null }>(`select core.reto_acceso_consumir($1) as id;`, [tokenHash])).rows[0]?.id ?? null);
   }
 
   async changePassword(staffId: string, newPasswordHash: string): Promise<void> {

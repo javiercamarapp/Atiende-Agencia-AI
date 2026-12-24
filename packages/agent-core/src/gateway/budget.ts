@@ -12,7 +12,7 @@
 // RESERVADA que ningún carril de fondo puede tocar — "el chofer no se queda
 // sin servicio por un lote de fondo" es literal en el comentario del
 // original; aquí el equivalente es "un lote de batch/background nunca debe
-// dejar sin servicio al huésped/cliente que está esperando una respuesta
+// dejar sin servicio al cliente que está esperando una respuesta
 // AHORA en el canal interactivo".
 //
 // DIFERENCIA con el original: el proyecto origen reserva/liquida vía una RPC de

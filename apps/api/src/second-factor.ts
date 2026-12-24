@@ -1,4 +1,4 @@
-// Verificacion del segundo factor (TOTP o codigo de respaldo) que usa `routes/auth-2fa.ts`.
+// Verificacion del segundo factor (TOTP o codigo de respaldo) que usan `routes/auth-2fa.ts` y el inicio de sesion (`routes/auth.ts`).
 //
 // Cada llamada al repositorio abre SU PROPIA transaccion (ver staff-security-repository.ts),
 // por eso: (1) el contador de fallos sobrevive al 4xx que la ruta responde justo despues,
@@ -20,6 +20,16 @@ export type SecondFactorResult = "ok" | "invalid" | "locked" | "not_enrolled";
 export interface SecondFactorInput {
   readonly code?: string;
   readonly backupCode?: string;
+}
+
+/** Lee del cuerpo un código de la app o uno de recuperación. */
+export function leerSegundoFactor(body: { readonly code?: unknown; readonly backupCode?: unknown }): SecondFactorInput {
+  const code = typeof body.code === "string" ? body.code.trim() : undefined;
+  const backupCode = typeof body.backupCode === "string" ? body.backupCode.trim() : undefined;
+  if (!code && !backupCode) throw Errors.validation("Falta el código de 6 dígitos o un código de respaldo.");
+  if (code && code.length > 12) throw Errors.validation("code inválido.");
+  if (backupCode && backupCode.length > 24) throw Errors.validation("backupCode inválido.");
+  return backupCode ? { backupCode } : { code };
 }
 
 /** Repositorio de seguridad o 503: para rutas cuyo UNICO proposito es el 2FA. */

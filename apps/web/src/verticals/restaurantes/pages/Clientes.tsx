@@ -37,6 +37,7 @@ import { ImportarClientesDialog } from "../components/ImportarClientesDialog.tsx
 import { CUSTOMER_TIER_META, CUSTOMER_TIER_TONES, tierBadgeClase } from "../lib/status-tones.ts";
 import { BotonExportar } from "../components/BotonExportar.tsx";
 import { urlExportarClientes } from "../lib/exportar-client.ts";
+import { puedeEn } from "../lib/permisos.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const NIVELES: readonly CustomerTier[] = ["BLACK", "PLATINUM", "GOLD", "BLUE"];
@@ -70,6 +71,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
   const [importando, setImportando] = useState(false);
   const [version, setVersion] = useState(0);
   const puedeImportar = ADMIN_ROLES.has(role);
+  // Cifras de la cartera y gasto de cada cliente: solo quien ve ventas (el servidor responde 403 a los demas).
+  const veVentas = puedeEn(role, "ventas.ver");
 
   const filtrosActivos = {
     nivel: nivel || undefined,
@@ -105,6 +108,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
 
   // KPIs de cartera (no dependen de los filtros). Sin respuesta no se pintan: nunca tumban la lista.
   useEffect(() => {
+    if (!veVentas) return undefined;
     let cancelado = false;
     fetchCarteraKpis(fetch, apiBaseUrl, token, propertyId)
       .then((k) => !cancelado && setKpis(k))
@@ -116,6 +120,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
 
   // Distribucion por nivel (cartera completa de la organizacion). Si falla, se dice «no disponible» sin tumbar la lista.
   useEffect(() => {
+    if (!veVentas) return undefined;
     let cancelado = false;
     fetchDistribucionTier(fetch, apiBaseUrl, token, propertyId)
       .then((d) => !cancelado && setDistribucion(d))
@@ -211,7 +216,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       {/* Filtros en una sola linea de pildoras (Rovaq); las etiquetas quedan para lectores de pantalla. */}
       {/* Movil: buscador a todo el ancho y filtros en dos columnas parejas; desde sm, una fila de pildoras que se envuelve. */}
       <div role="group" aria-label={t("restaurantes.clientes.filtrosAria")} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-        <div className="col-span-2 w-full sm:max-w-xs">
+        <div className="col-span-2 w-full sm:w-56">
           <Label htmlFor="restaurantes-clientes-buscar" className="sr-only">
             {t("restaurantes.clientes.buscar")}
           </Label>
@@ -277,7 +282,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
         {procedencias?.disponible && (
           <Selector id="restaurantes-clientes-orden" aria-label={t("restaurantes.clientes.filtro.orden")} size="sm" value={orden} onChange={(e) => setOrden(e.target.value as OrdenCartera | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
             <option value="">{t("restaurantes.clientes.filtro.ordenNormal")}</option>
-            <option value="gastado">{t("restaurantes.clientes.filtro.ordenGasto")}</option>
+            {veVentas && <option value="gastado">{t("restaurantes.clientes.filtro.ordenGasto")}</option>}
             <option value="pedidos">{t("restaurantes.clientes.filtro.ordenPedidos")}</option>
           </Selector>
         )}
@@ -355,11 +360,11 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
         <div className="flex justify-center">
           <Button type="button" size="sm" variant="outline" onClick={() => void verMas()} loading={cargandoMas}>
             {t("restaurantes.clientes.verMas")}
-
           </Button>
         </div>
       )}
       </div>
+      {veVentas && (
       <section aria-labelledby="clientes-distribucion-titulo" className="card p-[18px]" data-testid="distribucion-tier">
         <h2 id="clientes-distribucion-titulo" className="sec-t mb-3">
           {t("restaurantes.clientes.distribucion.titulo")}
@@ -376,16 +381,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
         )}
         {distribucion !== null && distribucion !== "error" && (
           <>
-            {NIVELES.some((n) => distribucion[n] > 0) && <Dona segmentos={NIVELES.filter((n) => distribucion[n] > 0).map((n) => ({ etiqueta: CUSTOMER_TIER_META[n].label, valor: distribucion[n] }))} />}
-            <div className="my-3 flex flex-wrap gap-1.5">
-            {NIVELES.map((n) => (
-              <StatusBadge key={n} dot={false} tone={statusTone(CUSTOMER_TIER_TONES, n)} className={`gap-1 px-2 py-0.5 ${tierBadgeClase(n) ?? ""}`}>
-                <span aria-hidden>{CUSTOMER_TIER_META[n].glyph}</span>
-                {CUSTOMER_TIER_META[n].label} · {distribucion[n]}
-              </StatusBadge>
-            ))}
-            </div>
-            {distribucion.withoutTier > 0 && <span className="mb-1 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinNivel", { n: distribucion.withoutTier })}</span>}
+            {NIVELES.some((n) => distribucion[n] > 0) && <Dona segmentos={NIVELES.filter((n) => distribucion[n] > 0).map((n) => ({ etiqueta: CUSTOMER_TIER_META[n].label, valor: distribucion[n] }))} formato={(v) => String(v)} />}
+            {distribucion.withoutTier > 0 && <span className="mb-1 mt-2 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinNivel", { n: distribucion.withoutTier })}</span>}
             {distribucion.metric === "sin_datos" && <span className="mb-1 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinDatos")}</span>}
             {distribucion.metric === "frecuencia" && (
               <span className="mb-1 block text-xs text-muted-foreground" data-testid="distribucion-tier-nota">
@@ -396,6 +393,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           </>
         )}
       </section>
+      )}
       </div>
 
       <ImportarClientesDialog open={importando} onOpenChange={setImportando} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} onTerminado={() => setVersion((v) => v + 1)} />

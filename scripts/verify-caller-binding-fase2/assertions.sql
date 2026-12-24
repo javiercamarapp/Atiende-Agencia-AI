@@ -50,7 +50,7 @@ insert into core.platform_superadmin (staff_user_id) values
 on conflict do nothing;
 
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-0000000000c9', 'hoteles', 'Org F2', 'org-f2')
+  ('00000000-0000-0000-0000-0000000000c9', 'restaurantes', 'Org F2', 'org-f2')
 on conflict do nothing;
 
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
@@ -62,7 +62,7 @@ insert into core.organization_billing (organization_id, stripe_customer_id, stri
 on conflict do nothing;
 
 insert into core.notification (id, staff_user_id, vertical, titulo, cuerpo) values
-  ('00000000-0000-0000-0000-0000000000ca', '00000000-0000-0000-0000-0000000000c1', 'hoteles', 'Notificación real de staff-f2-a', 'cuerpo')
+  ('00000000-0000-0000-0000-0000000000ca', '00000000-0000-0000-0000-0000000000c1', 'restaurantes', 'Notificación real de staff-f2-a', 'cuerpo')
 on conflict do nothing;
 
 insert into core.staff_google_identity (staff_user_id, provider_sub, email) values

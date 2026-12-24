@@ -54,7 +54,7 @@ describe("SuperAdminGestionOrganizacionesPage", () => {
     expect(t).toContain("Pasar a prueba");
     expect(t).toContain("Suspender");
     expect(t).toContain("Reactivar"); // la suspendida
-    expect(t).toContain("Alta de organización");
+    expect(t).toContain("Dar de alta una cuenta");
   });
 
   it("base sin migrar: aviso honesto y SIN botones de accion", async () => {
@@ -66,7 +66,7 @@ describe("SuperAdminGestionOrganizacionesPage", () => {
     const botones = [...rendered.container.querySelectorAll("button")].map((b) => b.textContent?.trim());
     expect(botones).not.toContain("Suspender");
     expect(botones).not.toContain("Reactivar");
-    expect(botones.some((b) => b?.includes("Alta de organización"))).toBe(false);
+    expect(botones.some((b) => b?.includes("Dar de alta una cuenta"))).toBe(false);
   });
 
   it("suspender: motivo corto no llama al backend; valido arma el POST de SOLICITUD (no ejecuta)", async () => {
@@ -92,27 +92,22 @@ describe("SuperAdminGestionOrganizacionesPage", () => {
     stub({});
     rendered = render();
     await esperar();
-    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Alta de organización"))!);
+    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Dar de alta una cuenta"))!);
     changeValue(document.body.querySelector("#org-nombre") as HTMLInputElement, "Cocina Nueva");
     changeValue(document.body.querySelector("#org-slug") as HTMLInputElement, "Slug Malo!");
     changeValue(document.body.querySelector("#org-motivo") as HTMLTextAreaElement, "Cliente nuevo cerrado por ventas, se da de alta su organizacion.");
     await submitForm(document.body.querySelector("#form-solicitud-org") as HTMLFormElement);
-    expect(document.body.textContent).toContain("slug en minúsculas");
+    expect(document.body.textContent).toContain("identificador con minúsculas");
     expect(fetchMock.mock.calls.every((c: unknown[]) => (c[1] as RequestInit | undefined)?.method !== "POST")).toBe(true);
   });
 
-  it("alta: la vertical es siempre restaurantes (campo de solo lectura, sin selector de verticales retiradas)", async () => {
+  it("alta: la vertical es siempre restaurantes (no se pregunta: Atiende es solo restaurantes)", async () => {
     let post: { url: string; body: unknown } | undefined;
     stub({ post: (url, body) => (post = { url, body }) });
     rendered = render();
     await esperar();
-    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Alta de organización"))!);
-    const campo = document.body.querySelector("#org-vertical") as HTMLInputElement;
-    expect(campo.tagName).toBe("INPUT");
-    expect(campo.readOnly).toBe(true);
-    expect(campo.value).toBe("Restaurantes");
-    expect(document.body.querySelector("select#org-vertical")).toBeNull();
-    for (const retirada of ["hoteles", "citas", "rentas", "licitaciones", "despachos"]) expect(document.body.querySelector(`option[value="${retirada}"]`)).toBeNull();
+    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Dar de alta una cuenta"))!);
+    expect(document.body.querySelector("#org-vertical")).toBeNull();
     changeValue(document.body.querySelector("#org-nombre") as HTMLInputElement, "Cocina Nueva");
     changeValue(document.body.querySelector("#org-slug") as HTMLInputElement, "cocina-nueva");
     changeValue(document.body.querySelector("#org-motivo") as HTMLTextAreaElement, "Cliente nuevo cerrado por ventas, se da de alta su organizacion.");
@@ -135,7 +130,7 @@ describe("SuperAdminGestionOrganizacionesPage", () => {
     // Confirmar ejecuta la suspension: primero pide confirmacion y no llama al servidor.
     expect(dialogo()).not.toBeNull();
     expect(posts).toHaveLength(0);
-    click(botonDialogo("Ejecutar acción"));
+    click(botonDialogo("Aplicar cambio"));
     await esperar();
     expect(posts).toContain("https://api.test/superadmin/organizaciones/acciones/a1/confirmar");
     click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Cancelar")!);
@@ -214,7 +209,7 @@ describe("SuperAdminGestionOrganizacionesPage", () => {
       stub({ acciones: [{ id: "a1", tipo: "suspender", organizationId: "o1", payload: {}, motivo: "Cliente en mora de 90 dias, se suspende previa confirmacion.", estado: "pending", venceEnMs: Date.now() + 5 * 60_000, resultado: null }] });
       rendered = render();
       await esperar();
-      expect(rendered.container.textContent).not.toContain("Doble control");
+      expect(rendered.container.textContent).not.toContain("Requiere dos personas");
       expect(boton("Confirmar")!.disabled).toBe(false);
     });
   });

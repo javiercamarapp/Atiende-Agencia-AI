@@ -23,8 +23,8 @@ function raiz(): HTMLElement {
 describe("EstadoCargando", () => {
 
   it("acepta etiqueta (el numero de lineas ya no dibuja nada)", () => {
-    rendered = renderComponent(<EstadoCargando etiqueta="Cargando citas" lineas={5} />);
-    expect(raiz().getAttribute("aria-label")).toBe("Cargando citas");
+    rendered = renderComponent(<EstadoCargando etiqueta="Cargando pedidos" lineas={5} />);
+    expect(raiz().getAttribute("aria-label")).toBe("Cargando pedidos");
     expect(raiz().querySelectorAll(".ds-skeleton")).toHaveLength(0);
   });
 });

@@ -39,8 +39,9 @@ export interface ResumenMapas {
   readonly pedidosPendientes: number;
   readonly pedidosConProblema: number;
   readonly entregadosHoy: number;
-  readonly ventaEntregadaHoyCentavos: number;
-  readonly ventaEnCaminoCentavos: number;
+  /** Venta del dia: ausente para quien no ve ventas (`staff`). */
+  readonly ventaEntregadaHoyCentavos?: number;
+  readonly ventaEnCaminoCentavos?: number;
   readonly tiempoPromedioEntregaMin: number | null;
   readonly tiempoPromedioEntregaMuestra: number;
   readonly tiempoPromedioTotalMin: number | null;

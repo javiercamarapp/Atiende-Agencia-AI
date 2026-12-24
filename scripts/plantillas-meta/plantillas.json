@@ -1,0 +1,669 @@
+{
+  "nota": "Generado por scripts/plantillas-meta/generar.ts; no editar a mano. Cada «cuerpo» es el JSON de una petición de alta.",
+  "peticion": "POST https://graph.facebook.com/{VERSION}/{WABA_ID}/message_templates",
+  "plantillas": [
+    {
+      "name": "pedido_recibido",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Recibimos su pedido"
+        },
+        {
+          "type": "BODY",
+          "text": "Gracias por su pedido en {{1}}. Quedó registrado con el folio {{2}}.\n\nTiempo estimado: {{3}}. Si necesita corregir algún dato, responda a este mensaje.",
+          "example": {
+            "body_text": [
+              [
+                "Restaurante Demo Centro",
+                "1234",
+                "40 a 50 minutos"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        }
+      ]
+    },
+    {
+      "name": "pedido_confirmado",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Pedido confirmado"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, su pedido en {{2}} por un total de {{3}} fue confirmado y ya lo estamos preparando.\n\nSi tiene alguna duda, responda a este mensaje.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "Restaurante Demo Centro",
+                "250.00 MXN"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        }
+      ]
+    },
+    {
+      "name": "pedido_en_camino",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Su pedido va en camino"
+        },
+        {
+          "type": "BODY",
+          "text": "Su pedido de {{1}} con folio {{2}} ya salió con el repartidor.\n\nTiempo estimado de llegada: {{3}}. Si tiene alguna duda, responda a este mensaje.",
+          "example": {
+            "body_text": [
+              [
+                "Restaurante Demo Centro",
+                "1234",
+                "40 a 50 minutos"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        }
+      ]
+    },
+    {
+      "name": "pedido_listo_para_recoger",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Su pedido está listo"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, su pedido ya está listo para recoger en {{2}}.\n\nAl llegar al mostrador, mencione el folio {{3}} para que se lo entreguen.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "Restaurante Demo Centro",
+                "1234"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        }
+      ]
+    },
+    {
+      "name": "pedido_entregado",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Pedido entregado"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, su pedido de {{2}} con folio {{3}} fue entregado. Buen provecho.\n\nSi algo no llegó como lo pidió, responda a este mensaje para que lo revisemos.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "Restaurante Demo Centro",
+                "1234"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        }
+      ]
+    },
+    {
+      "name": "pedido_cancelado",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Pedido cancelado"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, su pedido en {{2}} con folio {{3}} fue cancelado.\n\nSi no solicitó la cancelación o tiene alguna duda, responda a este mensaje y el equipo le atenderá.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "Restaurante Demo Centro",
+                "1234"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "QUICK_REPLY",
+              "text": "Hablar con una persona"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "pedido_aprobado",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "La sucursal aceptó su pedido"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, su pedido en {{2}} por un total de {{3}} ya fue revisado y aceptado.\n\nLe avisaremos por este medio cuando haya novedades. Si necesita algo, responda a este mensaje.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "Restaurante Demo Centro",
+                "250.00 MXN"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        }
+      ]
+    },
+    {
+      "name": "pedido_no_confirmado",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "No pudimos confirmar su pedido"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, lamentamos avisarle que no fue posible confirmar su pedido en {{2}} con folio {{3}}, por lo que no se preparará.\n\nUna persona del equipo le contactará por este medio para ayudarle.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "Restaurante Demo Centro",
+                "1234"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "QUICK_REPLY",
+              "text": "Hablar con una persona"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "cancelacion_no_posible",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Su pedido sigue en proceso"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, recibimos su solicitud de cancelación. No fue posible cancelar su pedido en {{2}} con folio {{3}} porque ya está en proceso.\n\nSi necesita algo más, responda a este mensaje.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "Restaurante Demo Centro",
+                "1234"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "QUICK_REPLY",
+              "text": "Hablar con una persona"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "compensacion_sin_costo_extra",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Recibimos su reporte"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, lamentamos el inconveniente con su pedido de {{2}} con folio {{3}}. La sucursal ya revisó su reporte y lo tomará en cuenta para mejorar.\n\nSi desea agregar algo, responda a este mensaje.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "Restaurante Demo Centro",
+                "1234"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "QUICK_REPLY",
+              "text": "Hablar con una persona"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "compensacion_reposicion",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Repondremos su producto"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, lamentamos el inconveniente con su pedido de {{2}} con folio {{3}}. La sucursal le enviará la reposición sin costo.\n\nSi tiene alguna duda, responda a este mensaje.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "Restaurante Demo Centro",
+                "1234"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        }
+      ]
+    },
+    {
+      "name": "compensacion_descuento",
+      "language": "es_MX",
+      "category": "MARKETING",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Un descuento para su próximo pedido"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, lamentamos el inconveniente con su pedido de {{2}}. En su próximo pedido puede usar el código {{3}} para obtener un {{4}} por ciento de descuento.\n\nEs válido una sola vez durante 30 días.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "Restaurante Demo Centro",
+                "DEMO15",
+                "15"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Responda BAJA para no recibir promociones"
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "QUICK_REPLY",
+              "text": "Dar de baja"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "agregado_aceptado",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Actualizamos su pedido"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, ya agregamos lo que solicitó: {{2}}.\n\nSu pedido con folio {{3}} tiene un nuevo total de {{4}}. Si algo no es correcto, responda a este mensaje.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "2 Agua de jamaica y 1 Orden de guacamole",
+                "1234",
+                "250.00 MXN"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        }
+      ]
+    },
+    {
+      "name": "agregado_rechazado",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "No pudimos hacer el cambio"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, por ahora no pudimos agregar lo que solicitó: {{2}}. Su pedido original con folio {{3}} sigue en marcha.\n\nEn breve le llamaremos para darle opciones. También puede responder a este mensaje.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "2 Agua de jamaica y 1 Orden de guacamole",
+                "1234"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        }
+      ]
+    },
+    {
+      "name": "agregado_en_revision",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Seguimos revisando su solicitud"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, seguimos confirmando con la sucursal si se puede agregar lo que solicitó: {{2}}.\n\nSu pedido original con folio {{3}} sigue en marcha. Le avisaremos en cuanto tengamos respuesta.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "2 Agua de jamaica y 1 Orden de guacamole",
+                "1234"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        }
+      ]
+    },
+    {
+      "name": "agregado_vencido",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "No alcanzamos a confirmar el cambio"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, no alcanzamos a confirmar con la sucursal lo que solicitó agregar: {{2}}. Su pedido original con folio {{3}} sigue en marcha sin cambios.\n\nSi aún lo desea, responda a este mensaje y lo registramos en un pedido aparte.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "2 Agua de jamaica y 1 Orden de guacamole",
+                "1234"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        }
+      ]
+    },
+    {
+      "name": "agregado_no_aplicable",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Su pedido ya no admite cambios"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola {{1}}, no pudimos agregar lo que solicitó: {{2}}. El pedido con folio {{3}} {{4}}, por lo que ya no admite cambios.\n\nSi aún lo desea, responda a este mensaje y lo registramos en un pedido nuevo.",
+          "example": {
+            "body_text": [
+              [
+                "Ana",
+                "2 Agua de jamaica y 1 Orden de guacamole",
+                "1234",
+                "ya salió de la sucursal"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Mensaje automático sobre su pedido"
+        }
+      ]
+    },
+    {
+      "name": "codigo_acceso",
+      "language": "es_MX",
+      "category": "AUTHENTICATION",
+      "message_send_ttl_seconds": 300,
+      "components": [
+        {
+          "type": "BODY",
+          "add_security_recommendation": true
+        },
+        {
+          "type": "FOOTER",
+          "code_expiration_minutes": 5
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "OTP",
+              "otp_type": "COPY_CODE",
+              "text": "Copiar código"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "reactivacion_promo",
+      "language": "es_MX",
+      "category": "MARKETING",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Una promoción para usted"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola, tenemos una promoción para su próximo pedido: {{1}}.\n\nPara usarla, mencione el código {{2}} al ordenar por este medio. Sujeta a vigencia y disponibilidad.",
+          "example": {
+            "body_text": [
+              [
+                "Postre de cortesía en pedidos a domicilio",
+                "DEMO10"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Responda BAJA para no recibir promociones"
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "QUICK_REPLY",
+              "text": "Hacer un pedido"
+            },
+            {
+              "type": "QUICK_REPLY",
+              "text": "Dar de baja"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "retomar_conversacion",
+      "language": "es_MX",
+      "category": "UTILITY",
+      "parameter_format": "positional",
+      "components": [
+        {
+          "type": "HEADER",
+          "format": "TEXT",
+          "text": "Seguimos pendientes de usted"
+        },
+        {
+          "type": "BODY",
+          "text": "Hola, le escribimos de {{1}} para dar seguimiento a la conversación que quedó pendiente por este medio.\n\nSi todavía necesita ayuda, responda a este mensaje y una persona del equipo le atenderá.",
+          "example": {
+            "body_text": [
+              [
+                "Restaurante Demo Centro"
+              ]
+            ]
+          }
+        },
+        {
+          "type": "FOOTER",
+          "text": "Seguimiento de su conversación"
+        },
+        {
+          "type": "BUTTONS",
+          "buttons": [
+            {
+              "type": "QUICK_REPLY",
+              "text": "Continuar"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

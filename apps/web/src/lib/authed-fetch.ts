@@ -12,8 +12,8 @@
 // sabe pedir `makeRequest(token)`, reconocer un 401, pedir un refresh nuevo a
 // `{apiBaseUrl}{ctx.refreshPath ?? "/auth/refresh"}` con el `refreshToken` que le
 // entregue el `store` inyectado, y reintentar UNA vez. `refreshPath` es opcional
-// (default `/auth/refresh`, el JWT genérico de `@atiende/core-auth` que comparten las
-// 6 verticales de staff) — una identidad no-staff con su propio endpoint de refresh
+// (default `/auth/refresh`, el JWT genérico de `@atiende/core-auth` de staff)
+// — una identidad no-staff con su propio endpoint de refresh
 // (ver `AuthedFetchContext.refreshPath`) pasa el suyo. Quién es "el store" (dónde vive
 // la sesión
 // persistida: localStorage bajo qué llave) lo decide cada
@@ -28,7 +28,7 @@
 // aquí — fetchJson/sendJson de cada admin-client.ts deben conservar EXACTAMENTE su
 // firma actual (mismo criterio del hallazgo: "sin romper su firma actual para los
 // llamadores"), así que no hay ningún parámetro nuevo por donde un Shell pudiera
-// pasarle su `onRequireLogin`. Cada Shell (HotelesShell.tsx, etc.) se suscribe a
+// pasarle su `onRequireLogin`. Cada Shell (RestaurantesShell.tsx) se suscribe a
 // este evento en un `useEffect` y llama a su `onRequireLogin` ya existente — ver
 // comentario en cada Shell.
 
@@ -56,17 +56,14 @@ export interface AuthedSessionStore<S extends AuthedSession> {
 
 export interface AuthedFetchContext<S extends AuthedSession> {
   /** Identifica la vertical dueña de esta sesión en el `detail` del evento
-   * `SESSION_EXPIRED_EVENT` — necesario porque las 6 verticales pueden convivir en
-   * el mismo navegador/pestaña (cada una con su propia llave de localStorage, ver
-   * comentario de cabecera de cada lib/auth-client.ts) y un Shell de hoteles no debe
-   * reaccionar al session-expired de citas ni viceversa. */
+   * `SESSION_EXPIRED_EVENT` — un Shell solo
+   * reacciona al session-expired de su propia vertical. */
   readonly vertical: string;
   readonly store: AuthedSessionStore<S>;
   /** Path (relativo a `apiBaseUrl`) del endpoint de refresh de ESTA sesión —
-   * `"/auth/refresh"` (el default si se omite) para las 6 verticales de staff, que
-   * comparten el JWT genérico de `@atiende/core-auth`. Una identidad NO-staff con su
-   * propio JWT/secreto (ej. el portal de propietario de rentas,
-   * `POST /rentas/owner-portal/auth/refresh`, ver owner-portal.ts) pasa aquí su
+   * `"/auth/refresh"` (el default si se omite) para el staff, con el JWT
+   * genérico de `@atiende/core-auth`. Una identidad NO-staff con su
+   * propio JWT/secreto pasa aquí su
    * propio path en vez de forzar un endpoint que no existe para ella — opcional y
    * aditivo, ningún caller existente lo pasa hoy, así que su comportamiento no
    * cambia. */
@@ -216,8 +213,7 @@ export async function withAuthRefresh<S extends AuthedSession>(
 }
 
 /** `apiBaseUrl` se deriva del `url` completo que ya arma cada caller
- * (`${apiBaseUrl}/v1/...`, ver App.tsx: `API_BASE_URL` es un único origen sin path
- * para las 6 verticales) en vez de pedirse como parámetro nuevo — es exactamente lo
+ * (`${apiBaseUrl}/v1/...`, ver App.tsx: `API_BASE_URL` es un único origen sin path) en vez de pedirse como parámetro nuevo — es exactamente lo
  * mismo que ya usa Repartidor.tsx/App.tsx (`import.meta.env.VITE_API_BASE_URL`),
  * solo que reconstruido desde la URL ya resuelta para no romper la firma de
  * `fetchJson(fetchImpl, url, token)`. Si `url` no es una URL absoluta válida (no
@@ -235,14 +231,10 @@ export function apiBaseUrlFromRequestUrl(url: string): string {
 }
 
 /** Extrae el mensaje de error de una `Response` no-ok cuyo cuerpo trae `{ message }`
- * (forma real de los errores de GET de las 6 verticales, ver `Errors` de
+ * (forma real de los errores de GET, ver `Errors` de
  * apps/api/src/errors.ts) — nunca inventa un mensaje cuando el servidor ya mandó
  * uno. `fallback` (armado por el caller con la `url`/`status` reales) se usa solo
- * si el cuerpo no es JSON válido o no trae `message`. Antes vivía copiado
- * literalmente dentro de cada `fetchJson` de `verticals/<vertical>/lib/
- * admin-client.ts` (mismo bloque de 2 líneas x 6 verticales) — riesgo real de
- * mantenimiento (rubro 7/8 de la auditoría) si el shape de error cambiara y
- * alguna copia se quedara atrás; consolidado aquí, cada admin-client.ts solo
+ * si el cuerpo no es JSON válido o no trae `message`. Cada admin-client.ts solo
  * decide con QUÉ subclase de Error propia lo envuelve. */
 export async function readErrorMessage(res: Response, fallback: string): Promise<string> {
   const body = (await res.json().catch(() => null)) as { message?: string } | null;

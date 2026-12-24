@@ -3,11 +3,11 @@
 -- Alias `should_fail` = debe terminar en ERROR; alias `..._deberia_ser_N` = el valor esperado (scripts/verify-real-postgres-ci/run-gate.mjs).
 -- Sesion de sistema = sin `set local role` ni claim (auth.uid() null); usuario real = `set local role authenticated` + claim.
 -- Sujetos: v1 owner de A, v2 member de A, v3 owner de B, v4 superadmin sin membresia, v6 sin membresia, v7 admin de A.
--- A = hoteles, B = restaurantes. Conversaciones: q1 (v1, A), q2 (v2, A), q3 (v3, B), q4 (v4, plataforma). Mensaje 2 = asistente.
+-- A y B son dos restaurantes. Conversaciones: q1 (v1, A), q2 (v2, A), q3 (v3, B), q4 (v4, plataforma). Mensaje 2 = asistente.
 \pset pager off
 
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-00000000a7d1', 'hoteles', 'Hotel A valoraciones', 'hotel-a-valoraciones'),
+  ('00000000-0000-0000-0000-00000000a7d1', 'restaurantes', 'Restaurante A valoraciones', 'resto-a-valoraciones'),
   ('00000000-0000-0000-0000-00000000a7d2', 'restaurantes', 'Restaurante B valoraciones', 'restaurante-b-valoraciones')
 on conflict do nothing;
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -20,14 +20,14 @@ insert into core.staff_user (id, email, full_name, created_via) values
 on conflict do nothing;
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
   ('00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-0000000f0002', '00000000-0000-0000-0000-00000000a7d1', null, 'member', 'recepcion'),
+  ('00000000-0000-0000-0000-0000000f0002', '00000000-0000-0000-0000-00000000a7d1', null, 'member', 'staff'),
   ('00000000-0000-0000-0000-0000000f0003', '00000000-0000-0000-0000-00000000a7d2', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-0000000f0007', '00000000-0000-0000-0000-00000000a7d1', null, 'admin', 'gm')
+  ('00000000-0000-0000-0000-0000000f0007', '00000000-0000-0000-0000-00000000a7d1', null, 'admin', 'admin')
 on conflict do nothing;
 insert into core.platform_superadmin (staff_user_id) values ('00000000-0000-0000-0000-0000000f0004') on conflict do nothing;
 insert into core.data_chat_conversation (id, scope, organization_id, vertical, property_id, user_id, title, message_count) values
-  ('00000000-0000-0000-0000-0000000f1001', 'vertical', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', null, '00000000-0000-0000-0000-0000000f0001', 'Ocupacion', 2),
-  ('00000000-0000-0000-0000-0000000f1002', 'vertical', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', null, '00000000-0000-0000-0000-0000000f0002', 'Reservas', 2),
+  ('00000000-0000-0000-0000-0000000f1001', 'vertical', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', null, '00000000-0000-0000-0000-0000000f0001', 'Ocupacion', 2),
+  ('00000000-0000-0000-0000-0000000f1002', 'vertical', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', null, '00000000-0000-0000-0000-0000000f0002', 'Reservas', 2),
   ('00000000-0000-0000-0000-0000000f1003', 'vertical', '00000000-0000-0000-0000-00000000a7d2', 'restaurantes', null, '00000000-0000-0000-0000-0000000f0003', 'Pedidos', 2),
   ('00000000-0000-0000-0000-0000000f1004', 'plataforma', null, 'plataforma', null, '00000000-0000-0000-0000-0000000f0004', 'Plataforma', 2);
 insert into core.data_chat_message (conversation_id, seq, role, text, status) values
@@ -41,7 +41,7 @@ insert into core.data_chat_message (conversation_id, seq, role, text, status) va
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f0001', true);
-insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', true);
+insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', true);
 select count(*)::int as propia_deberia_ser_1 from core.data_chat_feedback;
 rollback;
 
@@ -49,8 +49,8 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f0001', true);
-insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', true);
-insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util, motivo) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', false, 'dato_incorrecto')
+insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', true);
+insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util, motivo) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', false, 'dato_incorrecto')
   on conflict (conversation_id, seq, user_id) do update set util = excluded.util, motivo = excluded.motivo, updated_at = now();
 select count(*)::int as cambio_deberia_ser_1 from core.data_chat_feedback where util = false and motivo = 'dato_incorrecto';
 rollback;
@@ -59,21 +59,21 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f0001', true);
-insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util) values ('00000000-0000-0000-0000-0000000f1001', 1, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', true) returning 1 as should_fail;
+insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util) values ('00000000-0000-0000-0000-0000000f1001', 1, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', true) returning 1 as should_fail;
 rollback;
 
 \echo '4. el owner de A NO valora la conversacion de su staff (v2)'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f0001', true);
-insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util) values ('00000000-0000-0000-0000-0000000f1002', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', true) returning 1 as should_fail;
+insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util) values ('00000000-0000-0000-0000-0000000f1002', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', true) returning 1 as should_fail;
 rollback;
 
 \echo '5. nadie escribe a nombre de otra persona'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f0002', true);
-insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', false) returning 1 as should_fail;
+insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', false) returning 1 as should_fail;
 rollback;
 
 \echo '6. cross-tenant: v3 (owner de B) no valora una respuesta de A ni la etiqueta con su organizacion'
@@ -94,19 +94,19 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f0001', true);
-insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util, motivo) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', true, 'otro') returning 1 as should_fail;
+insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util, motivo) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', true, 'otro') returning 1 as should_fail;
 rollback;
 
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f0001', true);
-insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util, motivo) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', false, 'mi telefono es 9991234567') returning 1 as should_fail;
+insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util, motivo) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', false, 'mi telefono es 9991234567') returning 1 as should_fail;
 rollback;
 
 \echo '9. anon no escribe ni lee'
 begin;
 set local role anon;
-insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', true) returning 1 as should_fail;
+insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util) values ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', true) returning 1 as should_fail;
 rollback;
 
 begin;
@@ -132,8 +132,8 @@ rollback;
 \echo '=== LECTURA: filas solo propias; agregados para owner/admin y superadmin ==='
 -- Siembra de sistema (sin auth.uid()): una valoracion de v1 (no util, dato_incorrecto), una de v2 (util) en A y una de v3 en B.
 insert into core.data_chat_feedback (conversation_id, seq, user_id, organization_id, vertical, util, motivo) values
-  ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', false, 'dato_incorrecto'),
-  ('00000000-0000-0000-0000-0000000f1002', 2, '00000000-0000-0000-0000-0000000f0002', '00000000-0000-0000-0000-00000000a7d1', 'hoteles', true, null),
+  ('00000000-0000-0000-0000-0000000f1001', 2, '00000000-0000-0000-0000-0000000f0001', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', false, 'dato_incorrecto'),
+  ('00000000-0000-0000-0000-0000000f1002', 2, '00000000-0000-0000-0000-0000000f0002', '00000000-0000-0000-0000-00000000a7d1', 'restaurantes', true, null),
   ('00000000-0000-0000-0000-0000000f1003', 2, '00000000-0000-0000-0000-0000000f0003', '00000000-0000-0000-0000-00000000a7d2', 'restaurantes', true, null);
 
 \echo '12. el owner de A solo ve SU fila suelta (no la de su staff)'

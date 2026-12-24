@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Verificación manual, opt-in, contra un Postgres LOCAL real -- mismo patrón que
-# scripts/verify-rentas-ical-sync-lease/run.sh. Demuestra, contra GRANT/auth.uid()/security
+# Verificación manual, opt-in, contra un Postgres LOCAL real. Demuestra, contra GRANT/auth.uid()/security
 # definer reales (el repositorio en memoria nunca los aplica), el backoff exponencial del
 # correo y la equidad por tenant de los claim_*_outbox_batch de
 # packages/db/migrations/0031_outbox_backoff_y_equidad_por_tenant.sql.

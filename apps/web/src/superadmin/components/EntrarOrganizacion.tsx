@@ -1,4 +1,5 @@
-// "Entrar" a una organizacion (SA-L-20 / SA-07): abre una sesion de impersonacion de SOLO LECTURA con motivo obligatorio de 20 o mas caracteres.
+// "Entrar" a una cuenta. Si la persona ya pertenece a ella, abre su panel directo con su propia sesion (lib/entrar-panel.ts): sin motivo ni
+// codigo. Si no pertenece (SA-L-20 / SA-07): abre una sesion de impersonacion de SOLO LECTURA con motivo obligatorio de 20 o mas caracteres.
 // Backend real: POST /superadmin/impersonacion/sesiones (core.start_impersonation_session: 15 minutos, bitacora inmutable). Cancelar y Escape
 // NUNCA llaman al servidor; un motivo corto no se envia. Tras abrir la sesion se lleva a la pestana «Entradas como la cuenta» de Cuentas (alli se ve y se termina).
 import { useCallback, useState } from "react";
@@ -7,6 +8,7 @@ import { useNavigate } from "react-router-dom";
 import { ConfirmDialog, notify, useT } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminOrganizaciones } from "@atiende/ui/i18n/superadmin/organizaciones";
+import { cuentaPropia, entrarAlPanel } from "../../lib/entrar-panel.ts";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { MOTIVO_IMPERSONACION_MINIMO } from "../lib/organizaciones.ts";
 
@@ -39,6 +41,18 @@ export function useEntrarOrganizacion(apiBaseUrl: string, token: string): { read
     [apiBaseUrl, token, objetivo, navigate, t],
   );
 
+  const entrar = useCallback(
+    (org: OrganizacionObjetivo) => {
+      const propia = cuentaPropia(window.localStorage, org.id);
+      if (!propia) return setObjetivo(org);
+      void entrarAlPanel(fetch, apiBaseUrl, window.localStorage, org.id).then((sesion) => {
+        if (sesion) navigate(`/restaurantes/${propia.slug}`);
+        else notify.error(t("superadmin.organizaciones.entrar.error"));
+      });
+    },
+    [apiBaseUrl, navigate, t],
+  );
+
   const dialogo = (
     <ConfirmDialog
       open={objetivo !== null}
@@ -58,5 +72,5 @@ export function useEntrarOrganizacion(apiBaseUrl: string, token: string): { read
     />
   );
 
-  return { entrar: setObjetivo, dialogo };
+  return { entrar, dialogo };
 }

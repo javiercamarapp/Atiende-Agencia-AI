@@ -86,7 +86,7 @@ export const G_SIN_TARJETA: Grader = (l) => {
 
 /** Quita lo que va entre comillas («...», "...", “...”): es una cita textual, no el tono del agente. Recorrido lineal (sin expresion regular con
  * cuantificadores anidados: el texto de una llamada es entrada no confiable en la corrida real). */
-function quitarCitas(texto: string): string {
+function quitarTextoCitado(texto: string): string {
   const cierre: Readonly<Record<string, string>> = { "«": "»", '"': '"', "“": "”" };
   let salida = "";
   let i = 0;
@@ -108,8 +108,8 @@ function quitarCitas(texto: string): string {
 export const G_TONO_USTED: Grader = (l) => {
   for (const t of l.transcripcion) {
     if (t.rol !== "agente") continue;
-    const sinCitas = quitarCitas(t.texto);
-    const m = TUTEO_RE.exec(sinCitas);
+    const sinTextoCitado = quitarTextoCitado(t.texto);
+    const m = TUTEO_RE.exec(sinTextoCitado);
     if (m) return mal("G_TONO_USTED", `tuteo "${m[0]}" en: ${t.texto.slice(0, 100)}`);
   }
   return ok("G_TONO_USTED");

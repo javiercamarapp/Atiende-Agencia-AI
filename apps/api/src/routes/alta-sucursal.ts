@@ -8,15 +8,18 @@
 // La sucursal/propiedad NACE INACTIVA (no recibe pedidos ni aparece al cliente). El dueño/administrador la activa EXPLICITAMENTE con
 //   POST /v1/restaurantes/:orgSlug/admin/alta-sucursal/:propertyId/activar     (core.activar_propiedad_organizacion)
 // que responde 409 `configuracion_incompleta` con `faltantes` (ids de paso) mientras falte configuracion obligatoria.
+//   GET /v1/restaurantes/:orgSlug/admin/alta-sucursal     sucursales inactivas con su lista de pasos (sin activar nada). Base sin la 0071:
+//                                                         { disponible: false, sucursales: [] }.
 //
 // Rutas por slug (no por :propertyId): la organizacion todavia no tiene ninguna propiedad. Por eso no usan requirePropertyMembership; la
 // autorizacion real (owner/admin con alcance de toda la organizacion; superadmin con su propio uid) la decide la funcion SQL, que tambien
 // escribe la bitacora (core.propiedad_alta_log). Aqui: forma del request, tope por actor y traduccion de rechazos. Sin la 0071: 503 honesto.
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { authMiddleware, dbSession } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { rateLimit } from "@atiende/core-ratelimit";
-import { AltaPropiedadError, AltaPropiedadNoDisponibleError } from "@atiende/db";
+import { AltaPropiedadError, AltaPropiedadNoDisponibleError, emitirNotificacion } from "@atiende/db";
 import type { PropiedadActivada, PropiedadCreada } from "@atiende/db";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
@@ -88,8 +91,27 @@ export function altaSucursalRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     if (!ok) throw Errors.tooManyRequests("Demasiadas altas de sucursal en poco tiempo.");
   }
 
+  /** Aviso in-app al equipo de la sucursal. Best-effort: la activacion ya esta hecha (emitirNotificacion aisla su fallo con SAVEPOINT). */
+  async function avisarActivacion(c: Context<CoreAuthHonoEnv>, orgSlug: string, propertyId: string): Promise<void> {
+    const org = await deps.restaurantesRepo(c.get("db")).findOrganizationBySlug(orgSlug);
+    if (!org) return;
+    await emitirNotificacion(c.get("db"), { evento: "restaurantes.sucursal.activada", organizationId: org.id, propertyId, clave: propertyId, entidadTipo: "sucursal", entidadId: propertyId });
+  }
+
   for (const { vertical, path } of RUTAS_ALTA_PROPIEDAD) {
     app.use(path, authMiddleware(deps.env), dbSession(deps.engine));
+    app.get(path, async (c) => {
+      const orgSlug = c.req.param("orgSlug") ?? "";
+      if (!SLUG_RE.test(orgSlug)) throw Errors.notFound("Organización no encontrada.");
+      const repo = deps.altaPropiedadRepo;
+      if (!repo) return c.json({ disponible: false, sucursales: [] });
+      try {
+        return c.json({ disponible: true, sucursales: await repo(c.get("db")).listarPorActivar(c.get("userId"), { orgSlug, vertical }) });
+      } catch (err) {
+        if (err instanceof AltaPropiedadNoDisponibleError) return c.json({ disponible: false, sucursales: [] });
+        return traducir(err);
+      }
+    });
     app.post(path, async (c) => {
       const orgSlug = c.req.param("orgSlug") ?? "";
       if (!SLUG_RE.test(orgSlug)) throw Errors.notFound("Organización no encontrada.");
@@ -128,7 +150,10 @@ export function altaSucursalRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
         if (err instanceof AltaPropiedadError && err.codigo === "not_found") throw Errors.notFound("Sucursal no encontrada.");
         return traducir(err);
       }
-      if (!activada.yaEstabaActiva) logEvent(c, "info", "activacion_propiedad_dueno", { actorUserId: callerId, vertical, propertyId: activada.propertyId });
+      if (!activada.yaEstabaActiva) {
+        logEvent(c, "info", "activacion_propiedad_dueno", { actorUserId: callerId, vertical, propertyId: activada.propertyId });
+        await avisarActivacion(c, orgSlug, activada.propertyId);
+      }
       return c.json(serializarActivada(activada), 200);
     });
   }

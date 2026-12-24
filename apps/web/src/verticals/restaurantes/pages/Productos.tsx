@@ -30,6 +30,7 @@ import {
   formatMoney,
   notify,
   useT,
+  cn,
 } from "@atiende/ui";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
 import { FileUp, FolderPlus, Pencil, Plus } from "lucide-react";
@@ -332,11 +333,13 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                     <Button
                       type="button"
                       size="sm"
-                      variant={p.branch?.isAvailable ? "default" : "outline"}
+                      variant="outline"
+                      aria-pressed={p.branch?.isAvailable ?? false}
                       onClick={() => void handleToggleAvailability(p)}
                       disabled={savingId === p.id || (!puedeEditarCatalogo && p.branch === null)}
                       title={!puedeEditarCatalogo && p.branch === null ? t("restaurantes.productos.activarPrimero") : undefined}
                     >
+                      <span aria-hidden="true" className={cn("size-2 rounded-full", p.branch?.isAvailable ? "bg-success" : "bg-destructive")} />
                       {t(p.branch?.isAvailable ? "restaurantes.productos.disponible" : "restaurantes.productos.noDisponible")}
                     </Button>
                   ),
@@ -362,19 +365,6 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                   encabezado: t("restaurantes.productos.col.popular"),
                   celda: (p) => <Checkbox aria-label={t("restaurantes.productos.marcarPopular", { nombre: p.name })} checked={p.isPopular} onChange={() => void handleTogglePopular(p)} disabled={savingId === p.id || !puedeEditarCatalogo} />,
                 },
-                ...(puedeEditarCatalogo
-                  ? [
-                      {
-                        id: "editar",
-                        encabezado: t("restaurantes.productos.col.editar"),
-                        celda: (p: Product) => (
-                          <Button type="button" size="icon-sm" variant="ghost" aria-label={t("restaurantes.productos.editarAria", { nombre: p.name })} disabled={savingId === p.id} onClick={() => setProductoEditando(p)}>
-                            <Pencil className="h-4 w-4" strokeWidth={1.75} />
-                          </Button>
-                        ),
-                      },
-                    ]
-                  : []),
                 ...(marks
                   ? [
                       {
@@ -387,6 +377,20 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                             onChange={() => void handleToggleNoDomicilio("productos", p.id, marks.productIds.includes(p.id))}
                             disabled={savingId === p.id || !puedeEditarCatalogo}
                           />
+                        ),
+                      },
+                    ]
+                  : []),
+                ...(puedeEditarCatalogo
+                  ? [
+                      {
+                        id: "editar",
+                        encabezado: "",
+                        alinear: "right" as const,
+                        celda: (p: Product) => (
+                          <Button type="button" size="icon-sm" variant="ghost" aria-label={t("restaurantes.productos.editarAria", { nombre: p.name })} disabled={savingId === p.id} onClick={() => setProductoEditando(p)}>
+                            <Pencil className="h-4 w-4" strokeWidth={1.75} />
+                          </Button>
                         ),
                       },
                     ]
@@ -479,10 +483,10 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
         <div className="grid gap-3">
           {errorProducto && <Callout tone="danger">{errorProducto}</Callout>}
           <FormField label={t("restaurantes.productos.nombre")} required error={erroresProducto.nombre}>
-            <Input placeholder={t("restaurantes.productos.nombre")} value={newProdName} onChange={(e) => setNewProdName(e.target.value)} />
+            <Input value={newProdName} onChange={(e) => setNewProdName(e.target.value)} />
           </FormField>
           <FormField label={t("restaurantes.productos.precioBase")} required error={erroresProducto.precio}>
-            <Input placeholder={t("restaurantes.productos.precioBase")} type="number" min={0} step="0.01" value={newProdPrice} onChange={(e) => setNewProdPrice(e.target.value)} />
+            <Input type="number" min={0} step="0.01" value={newProdPrice} onChange={(e) => setNewProdPrice(e.target.value)} />
           </FormField>
           <FormField label={t("restaurantes.productos.descripcion")} hint={t("restaurantes.productos.descripcionAyuda")}>
             <Textarea rows={3} value={newProdDescription} onChange={(e) => setNewProdDescription(e.target.value)} />
@@ -490,7 +494,6 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
           <FormField label={t("restaurantes.productos.col.categoria")}>
             <Selector value={newProdCategoryId} onChange={(e) => setNewProdCategoryId(e.target.value)}>
               <option value="">{t("restaurantes.productos.sinCategoria")}</option>
-
               {categories?.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.name}

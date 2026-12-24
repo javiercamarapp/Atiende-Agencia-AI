@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // <IndicadoresWhatsappPage />: KPI del agente de WhatsApp (R-31). `fetch` inyectado por ruta real (lib/whatsapp-kpi-client.ts).
-// Cubre: cifras exactas, "—" con su razón (nunca 0 inventado), rótulo veraz "Costo LLM promedio por pedido", organización demo,
+// Cubre: cifras exactas, "—" con su razón (nunca 0 inventado), rótulo veraz "Costo de IA por pedido", organización demo,
 // sin alcance de organización, base sin migrar, error con reintento, cambio de periodo, rol sin acceso y ausencia de teléfonos.
 import { act } from "react";
 import { afterEach, describe, expect, it, vi, beforeAll } from "vitest";
@@ -64,14 +64,14 @@ describe("<IndicadoresWhatsappPage />", () => {
     await pintar(stub({ 14: { status: 200, body: kpi() } }));
     const t = texto();
     expect(t).toContain("Conversaciones nuevas");
-    expect(t).toContain("Conversión a pedido");
+    expect(t).toContain("Terminaron en pedido");
     expect(t).toContain("40%");
-    expect(t).toContain("4 de 10 conversaciones nuevas terminaron en pedido");
-    expect(t).toContain("Tasa de handoff a una persona");
-    expect(t).toContain("Costo LLM promedio por pedido");
+    expect(t).toContain("4 de 10 conversaciones nuevas");
+    expect(t).toContain("Pasaron a una persona");
+    expect(t).toContain("Costo de IA por pedido");
     expect(t).not.toMatch(/costo por pedido real/i);
     expect(t).toContain("$2.67 MXN");
-    expect(t).toContain("no es el costo real de cada pedido");
+    expect(t).toContain("Promedio de todas las sucursales");
     expect(t).toContain("$16.00 MXN");
     const filas = Array.from(rendered!.container.querySelectorAll("tr[data-dia]")).map((f) => f.getAttribute("data-dia"));
     expect(filas).toEqual(["2026-03-10", "2026-03-09"]);
@@ -89,13 +89,13 @@ describe("<IndicadoresWhatsappPage />", () => {
 
   it("admin acotado a una sucursal: el costo de la organización no se muestra y se dice por qué", async () => {
     await pintar(stub({ 14: { status: 200, body: kpi({}, { pedidosOrg: null, costoLlmOrgCentavosMxn: null, costoLlmPorPedidoCentavosMxn: null }) } }), "admin");
-    expect(texto()).toContain("Solo se muestra con acceso a toda la organización");
+    expect(texto()).toContain("Solo se ve con acceso a todas las sucursales");
   });
 
   it("organización demo: avisa y no muestra costo", async () => {
     await pintar(stub({ 14: { status: 200, body: kpi({}, { orgEsDemo: true, costoLlmOrgCentavosMxn: null, costoLlmPorPedidoCentavosMxn: null }) } }));
     expect(rendered!.container.querySelector("[data-testid=aviso-demo]")).not.toBeNull();
-    expect(texto()).toContain("widget público");
+    expect(texto()).toContain("Cuenta de demostración");
   });
 
   it("falta el tipo de cambio: se dice y no se inventa el costo", async () => {
@@ -123,7 +123,7 @@ describe("<IndicadoresWhatsappPage />", () => {
     click(reintentar!);
     await settle();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(texto()).toContain("Conversión a pedido");
+    expect(texto()).toContain("Terminaron en pedido");
   });
 
   it("cambiar el periodo vuelve a pedir ese rango", async () => {
@@ -138,7 +138,7 @@ describe("<IndicadoresWhatsappPage />", () => {
   it("rol sin acceso (staff): aviso y NO se llama a la API", async () => {
     const fetchMock = stub({});
     await pintar(fetchMock, "staff");
-    expect(texto()).toContain("Solo los roles");
+    expect(texto()).toContain("Solo los dueños y administradores ven estos indicadores.");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -156,13 +156,13 @@ describe("<IndicadoresWhatsappPage />", () => {
     it("muestra tasa de entrega y de lectura, los avisos no entregados con sus motivos y la serie diaria (más reciente primero)", async () => {
       await pintar(stub({ 14: { status: 200, body: kpi({ entrega: entrega() }) } }));
       const t = texto();
-      expect(t).toContain("Tasa de entrega");
+      expect(t).toContain("Entregados");
       expect(t).toContain("60%");
       expect(t).toContain("6 de 10 llegaron al teléfono del cliente · 1 sin confirmación todavía");
-      expect(t).toContain("Tasa de lectura");
-      expect(t).toContain("3 de 6 entregados fueron leídos");
+      expect(t).toContain("Leídos");
+      expect(t).toContain("3 de 6 entregados");
       expect(t).toContain("Avisos no entregados");
-      expect(rendered!.container.querySelector("[data-testid=entrega-motivos]")?.textContent).toBe("Motivos de fallo: Fuera de la ventana de 24 h (2) · Número no entregable (1).");
+      expect(rendered!.container.querySelector("[data-testid=entrega-motivos]")?.textContent).toBe("Motivos de fallo: Pasaron más de 24 h desde el último mensaje del cliente (2) · El número no recibe mensajes (1).");
       const filas = Array.from(rendered!.container.querySelectorAll("tr[data-dia-entrega]")).map((f) => f.getAttribute("data-dia-entrega"));
       expect(filas).toEqual(["2026-03-10", "2026-03-09"]);
       expect(t).not.toMatch(/\+52|wamid|teléfono:/i);
@@ -178,8 +178,8 @@ describe("<IndicadoresWhatsappPage />", () => {
 
     it("base sin la 066 (entrega.disponible=false) o API sin el bloque: estado honesto 'no disponible aún' y el KPI de conversaciones sigue", async () => {
       await pintar(stub({ 14: { status: 200, body: kpi({ entrega: entrega({ disponible: false, serie: [] }) }) } }));
-      expect(rendered!.container.querySelector("[data-testid=entrega-no-disponible]")?.textContent).toContain("no disponible aún");
-      expect(texto()).toContain("Conversión a pedido");
+      expect(rendered!.container.querySelector("[data-testid=entrega-no-disponible]")?.textContent).toContain("Todavía no medimos la entrega");
+      expect(texto()).toContain("Terminaron en pedido");
       expect(rendered!.container.querySelector("[data-testid=entrega-avisos]")).toBeNull();
       rendered!.unmount();
       await pintar(stub({ 14: { status: 200, body: kpi() } }));
@@ -204,8 +204,8 @@ describe("<IndicadoresWhatsappPage /> pestañas (paridad con el tablero del orig
     expect(texto()).toContain("Conversaciones nuevas");
     await abrir("Herramientas");
     expect(pestana("Herramientas").getAttribute("aria-selected")).toBe("true");
-    expect(texto()).toContain("Uso de herramientas: no disponible aún");
-    expect(texto()).toContain("Requiere registrar cada llamada a una herramienta del agente de WhatsApp");
+    expect(texto()).toContain("Todavía no medimos qué consulta el agente");
+    expect(texto()).toContain("Aquí verás cuántas veces buscó un producto");
     expect(texto()).not.toMatch(/\b\d+ llamadas\b/);
   });
 

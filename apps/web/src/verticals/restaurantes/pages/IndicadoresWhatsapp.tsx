@@ -167,10 +167,6 @@ export function IndicadoresWhatsappPage({ apiBaseUrl, token, propertyId, role, n
       {!puedeVer ? (
         <Callout tone="info">
           {t("restaurantes.indicadoresWhatsapp.soloRoles")}
-          {/* // i18n-ignorar: «owner» y «admin» son los nombres tecnicos del rol, iguales en los dos idiomas */}
-          <strong className="text-foreground">owner</strong>/<strong className="text-foreground">admin</strong>
-          {t("restaurantes.indicadoresWhatsapp.soloRolesFin")}{" "}
-          <strong className="text-foreground">{role}</strong>.
         </Callout>
       ) : (
         <Tabs defaultValue="general" className="flex flex-col gap-3">
@@ -221,7 +217,7 @@ function Contenido({ kpi }: { readonly kpi: WhatsappKpi }) {
   return (
     <div className="stack" data-testid="indicadores-whatsapp">
       <p className="text-xs text-muted-foreground">
-        {t("restaurantes.indicadoresWhatsapp.rango", { desde: formatoDia(kpi.desde), hasta: formatoDia(kpi.hasta), zona: kpi.zonaHoraria })}
+        {t("restaurantes.indicadoresWhatsapp.rango", { desde: formatoDia(kpi.desde), hasta: formatoDia(kpi.hasta) })}
       </p>
 
       {r.orgEsDemo ? (
@@ -230,7 +226,7 @@ function Contenido({ kpi }: { readonly kpi: WhatsappKpi }) {
         </Callout>
       ) : null}
 
-      <div className="kpis k3">
+      <div className="kpis k3 max-sm:[&>:first-child]:!col-auto">
         <StatCard tono="dark" icon={MessageSquare} label={t("restaurantes.indicadoresWhatsapp.kpi.conversaciones")} value={String(r.conversaciones)} nota={t("restaurantes.indicadoresWhatsapp.kpi.conversacionesNota")} />
         <StatCard
           icon={ShoppingBag}
@@ -248,7 +244,7 @@ function Contenido({ kpi }: { readonly kpi: WhatsappKpi }) {
             ? { sinDato: t("restaurantes.indicadoresWhatsapp.kpi.sinConversaciones") }
             : { nota: t("restaurantes.indicadoresWhatsapp.kpi.handoffNota", { con: r.conversacionesConHandoff, total: r.conversaciones }) })}
         />
-        <StatCard icon={TrendingUp} label={t("restaurantes.indicadoresWhatsapp.kpi.pedidos")} value={String(r.pedidos)} nota={t("restaurantes.indicadoresWhatsapp.kpi.pedidosNota", { n: r.handoffs })} />
+        <StatCard icon={TrendingUp} label={t("restaurantes.indicadoresWhatsapp.kpi.pedidos")} value={String(r.pedidos)} nota={t("restaurantes.indicadoresWhatsapp.kpi.pedidosNota")} />
         <StatCard
           icon={DollarSign}
           label={t("restaurantes.indicadoresWhatsapp.kpi.costoPedido")}

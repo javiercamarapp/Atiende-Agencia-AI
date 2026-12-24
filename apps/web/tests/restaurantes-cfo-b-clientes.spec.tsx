@@ -16,7 +16,7 @@ describe("<CfoClientes />", () => {
   it("muestra el aviso permanente de que los clientes de mostrador no se identifican", async () => {
     await b.pintar(CfoClientes, crearApiCfo());
     await listo();
-    expect(b.q("[data-testid=clientes-aviso-mostrador]")!.textContent).toBe("Clientes = quienes pidieron por WhatsApp o voz; los clientes de mostrador no se identifican.");
+    expect(b.q("[data-testid=clientes-aviso-mostrador]")!.textContent).toBe("Solo cuenta a quien pidió por WhatsApp o voz; al cliente de mostrador no se le identifica.");
   });
 
   it("con varias sucursales dice que el total no es la suma y cuánto suman por separado", async () => {
@@ -25,7 +25,7 @@ describe("<CfoClientes />", () => {
     await listo();
     const nota = b.q("[data-testid=clientes-multisucursal]")!.textContent ?? "";
     expect(nota).toMatch(/clientes compraron en más de una sucursal/);
-    expect(nota).toContain("el total no es la suma");
+    expect(nota).toContain("por eso la suma de sucursales da");
     expect(base.multiSucursal.clientes).toBeGreaterThan(0);
     expect(base.multiSucursal.sumaPorSucursal).toBeGreaterThan(base.total!.resumen.clientesConPedido);
   });
@@ -34,11 +34,11 @@ describe("<CfoClientes />", () => {
     await b.pintar(CfoClientes, crearApiCfo());
     await listo();
     const titulos = b.qa("[data-testid=chart-card] h3").map((h) => h.textContent);
-    expect(titulos).toEqual(["Clientes nuevos por semana", "Base de clientes", "Recompra por cohorte", "Ticket por segmento", "Horario preferido por segmento"]);
+    expect(titulos).toEqual(["Clientes nuevos por semana", "Base de clientes", "¿Cuántos vuelven a pedir?", "Ticket por tipo de cliente", "A qué hora piden"]);
     expect(b.q("[data-testid=bar-chart]")).not.toBeNull();
     expect(b.q("[data-testid=dona] svg")!.getAttribute("aria-label")).toBeTruthy();
     expect(b.qa("[data-testid=cohorte-celda]").length).toBeGreaterThanOrEqual(3);
-    expect(b.q("[data-testid=clientes-churn]")!.textContent).toContain("Atribuido, no causal");
+    expect(b.q("[data-testid=clientes-churn]")!.textContent).toContain("Pidieron después de recibir una campaña");
     expect(b.q("[data-testid=clientes-valor]")!.textContent).toMatch(/El 10 % de tus clientes genera el [\d.]+ % de la venta/);
     expect(b.q("[data-testid=heatmap]")).not.toBeNull();
     // Cada gráfica con su tabla «Ver datos».
@@ -64,17 +64,17 @@ describe("<CfoClientes />", () => {
     await b.pintar(CfoClientes, crearApiCfo());
     await listo();
     expect(b.q("[data-testid=clientes-leyenda-frecuente]")!.textContent).toContain("Frecuente: 3 o más pedidos en 90 días.");
-    click(b.boton("Editar en Ajustes del CFO"));
-    await b.esperar(() => b.dialogo()?.textContent?.includes("Ajustes del CFO") === true, "diálogo de ajustes");
+    click(b.boton("Cambiar"));
+    await b.esperar(() => b.dialogo()?.textContent?.includes("Ajustes") === true, "diálogo de ajustes");
   });
 
   it("drill-down: lleva a la lista de pedidos (con alias)", async () => {
     const abrir = (await import("vitest")).vi.fn();
     await b.pintar(CfoClientes, crearApiCfo(), { abrirPedidos: abrir });
     await listo();
-    click(b.boton("Ver pedidos del periodo (con alias de cliente)"));
+    click(b.boton("Ver pedidos del periodo"));
     expect(abrir).toHaveBeenCalledWith({});
-    expect(b.q("[data-testid=clientes-drill]")!.textContent).toContain("alias de 8 caracteres");
+    expect(b.q("[data-testid=clientes-drill]")!.textContent).toContain("código de 8 caracteres");
   });
 
   it("una sola sucursal: el renglón de la sucursal es el total y no sale la nota de varias sucursales", async () => {
@@ -101,14 +101,14 @@ describe("<CfoClientes />", () => {
 
   it("estados: 403, base sin migrar (503 y disponible:false) y error con reintento", async () => {
     await b.pintar(CfoClientes, crearApiCfo({ "GET /clientes": { status: 403 } }));
-    await b.esperar(() => b.texto().includes("Tu rol no tiene acceso al CFO"), "403");
+    await b.esperar(() => b.texto().includes("Tu rol no tiene acceso a Estadísticas"), "403");
     b.desmontar();
     await b.pintar(CfoClientes, crearApiCfo({ "GET /clientes": { status: 503 } }));
-    await b.esperar(() => b.texto().includes("El CFO aún no está disponible"), "503");
+    await b.esperar(() => b.texto().includes("Las estadísticas aún no están disponibles"), "503");
     b.desmontar();
     const base = await respuestaBase<ClientesVista>("/clientes");
     await b.pintar(CfoClientes, crearApiCfo({ "GET /clientes": { status: 200, cuerpo: { ...base, disponible: false } } }));
-    await b.esperar(() => b.texto().includes("El CFO aún no está disponible"), "disponible:false");
+    await b.esperar(() => b.texto().includes("Las estadísticas aún no están disponibles"), "disponible:false");
     b.desmontar();
     await b.pintar(CfoClientes, crearApiCfo({ "GET /clientes": { status: 500, cuerpo: { message: "Falló clientes." } } }));
     await b.esperar(() => b.texto().includes("Falló clientes."), "500");

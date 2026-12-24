@@ -7,11 +7,8 @@
 // viera: `isUndefinedFunctionError`/los catch de 23514 se probaban contra una sesión
 // que jamás reproducía 25P02 ni el `COMMIT` que devuelve el tag `ROLLBACK`.
 //
-// Mismo doble, mismo criterio, que `domain-citas/tests/support/aborting-fake-
-// session.ts` (duplicado a propósito -- mismo patrón ya establecido por `domain-
-// restaurantes/tests/upsert-customer-savepoint.spec.ts` vs. `domain-citas/tests/
-// upsert-customer-savepoint.spec.ts`: cada paquete es dueño de sus propios dobles de
-// prueba, sin una dependencia cruzada nueva solo para esto).
+// Duplicado a propósito en `packages/db` y `packages/domain-restaurantes`: cada paquete es dueño de sus propios dobles de
+// prueba, sin una dependencia cruzada solo para esto.
 //
 // Regla real de Postgres que este doble modela (verificada en `scripts/verify-
 // fallback-savepoint/pg-scenarios.sql` contra Postgres real, no solo aquí):

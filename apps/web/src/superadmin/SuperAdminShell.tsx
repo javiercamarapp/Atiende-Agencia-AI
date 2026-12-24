@@ -5,7 +5,7 @@
 // organizacion ni sucursal activa: el superadmin ve TODAS a la vez), el mapa de navegacion,
 // el banner de impersonacion y el dialogo de step-up. Las notificaciones se abren con la pildora "Notificaciones" del pie.
 // El shell es un LAYOUT: App.tsx lo monta una sola vez para todas las rutas /superadmin/*.
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { Bell } from "lucide-react";
 import { useT, VerticalShell, VerticalShellEstado } from "@atiende/ui";
@@ -15,7 +15,7 @@ import { useNotifications } from "../lib/useNotifications.ts";
 import { MARGEN_RENOVACION_MS, clearSuperadminSession, persistSuperadminSession, readPersistedSuperadminSession, renovarSesionSuperadmin, venceTokenEnMs } from "./lib/auth-client.ts";
 import type { LoginSession } from "./lib/auth-client.ts";
 import { ImpersonacionBanner } from "./components/ImpersonacionBanner.tsx";
-import { StepUpDialog } from "./components/StepUpDialog.tsx";
+import { AvisoCifrasCerradas, StepUpDialog } from "./components/StepUpDialog.tsx";
 import { MOVIL_SUPERADMIN, PAGINAS_SUPERADMIN } from "./rutas.ts";
 import { claveRutaSuperadmin } from "./rutas-i18n.ts";
 import { limpiarStepUp } from "./lib/stepup.ts";
@@ -47,6 +47,7 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
   const [session, setSession] = useState<LoginSession | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
   const [resuelto, setResuelto] = useState(false);
+  const [recarga, setRecarga] = useState(0);
   const t = useT(nav, shell, consola);
   const SECTIONS = useMemo(() => construirSecciones(t), [t]);
   const MOBILE_ITEMS = useMemo(() => construirMovil(t), [t]);
@@ -118,7 +119,7 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
     }
   }
 
-  // Campana de notificaciones (mismo header compartido que las 6 verticales) --
+  // Campana de notificaciones (mismo header compartido que el panel) --
   // llamada AQUÍ, antes de los returns condicionales de abajo (reglas de hooks).
   // `session?.token ?? ""` deja montar el hook mientras la sesión resuelve/no
   // existe; useNotifications ya tolera un token vacío (ver su cabecera).
@@ -151,7 +152,8 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
         <div className="grid min-w-0 gap-4">
           <ImpersonacionBanner apiBaseUrl={apiBaseUrl} token={session.token} />
           <StepUpDialog />
-          {children({ apiBaseUrl, token: session.token, staffFullName: session.fullName, staffEmail: session.email })}
+          <AvisoCifrasCerradas apiBaseUrl={apiBaseUrl} token={session.token} onAbierto={() => setRecarga((n) => n + 1)} />
+          <Fragment key={recarga}>{children({ apiBaseUrl, token: session.token, staffFullName: session.fullName, staffEmail: session.email })}</Fragment>
         </div>
       </VerticalShell>
     </>

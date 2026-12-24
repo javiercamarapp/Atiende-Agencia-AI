@@ -71,7 +71,7 @@ async function pulsarEnDialogo(texto: string): Promise<void> {
   });
 }
 
-const botonReglas = () => [...rendered!.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Reglas de pedido"));
+const botonReglas = () => [...rendered!.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Horario, envío y reglas"));
 const boton = (t: string) => [...rendered!.container.querySelectorAll("button")].find((b) => b.textContent === t)!;
 
 describe("puentes en las reglas de una sucursal (UI)", () => {
@@ -90,7 +90,7 @@ describe("puentes en las reglas de una sucursal (UI)", () => {
     changeValue(rendered!.container.querySelector('[aria-label="Cierre del turno 2"]') as HTMLInputElement, "01:00");
     changeValue(rendered!.container.querySelector("#puente-motivo-prop-1") as HTMLInputElement, "Navidad");
     await act(async () => {
-      click(boton("Guardar puente"));
+      click(boton("Agregar fecha"));
       await flushMicrotasks();
       await flushMicrotasks();
     });
@@ -104,7 +104,7 @@ describe("puentes en las reglas de una sucursal (UI)", () => {
       ],
       motivo: "Navidad",
     });
-    expect(rendered!.container.querySelector('[data-testid="puentes-prop-1"]')!.textContent).toContain("2026-12-24 → 2026-12-26: 12:00–16:00 y 18:00–01:00 (Navidad)");
+    expect(rendered!.container.querySelector('[data-testid="puentes-prop-1"]')!.textContent).toContain("24 dic 2026 – 26 dic 2026: 12:00–16:00 y 18:00–01:00 (Navidad)");
     // QA-restaurantes-R1-botones-15: Quitar pide confirmacion; Volver no borra, Quitar puente si.
     await act(async () => {
       click(boton("Quitar"));
@@ -119,7 +119,7 @@ describe("puentes en las reglas de una sucursal (UI)", () => {
     });
     await pulsarEnDialogo("Quitar puente");
     expect(calls.some((c) => c.method === "DELETE" && c.url.endsWith("/puentes/pu-1"))).toBe(true);
-    expect(rendered!.container.querySelector('[data-testid="puentes-prop-1"]')!.textContent).not.toContain("2026-12-24");
+    expect(rendered!.container.querySelector('[data-testid="puentes-prop-1"]')!.textContent).not.toContain("24 dic 2026");
   });
 
   it("sin turnos o con fechas vacias no envia nada y avisa", async () => {
@@ -130,11 +130,11 @@ describe("puentes en las reglas de una sucursal (UI)", () => {
     click(botonReglas()!);
     await settle();
     await act(async () => {
-      click(boton("Guardar puente"));
+      click(boton("Agregar fecha"));
       await flushMicrotasks();
     });
     expect(calls.some((c) => c.method === "POST")).toBe(false);
-    expect(rendered!.container.textContent).toContain("Un puente necesita");
+    expect(rendered!.container.textContent).toContain("Pon la fecha inicial");
   });
 
   it("si el API no expone puentes, el resto de las reglas sigue cargando", async () => {

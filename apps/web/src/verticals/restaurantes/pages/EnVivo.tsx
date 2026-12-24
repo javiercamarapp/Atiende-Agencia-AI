@@ -4,12 +4,13 @@
 // Destino `zona_centroide` = aproximado: anillo en el mapa y nota en la ficha. Sin la migracion 112: avisos honestos, nunca ceros.
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Button, CargandoLogo, EstadoError, EstadoVacio, PageContainer, PageHeader, RadioSegmentado, useT } from "@atiende/ui";
+import { Button, CargandoLogo, EstadoError, EstadoVacio, PageContainer, PageHeader, RadioSegmentado, StatusBadge, statusTone, useT } from "@atiende/ui";
 import { MapaBase, type FiltroMapa, type LineaMapa, type PuntoMapa } from "@atiende/ui/mapa";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { fetchCalor, fetchEnVivo, type Calor, type EnVivo, type PedidoVivo, type RepartidorVivo } from "../mapas-client.ts";
 import { etiquetaEstado, textoAntiguedad } from "../lib/en-vivo-presentacion.ts";
+import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
 import { BarraEnVivoRestaurantes, type FiltroEnVivo } from "../components/envivo/BarraEnVivoRestaurantes.tsx";
 import { LineaDeTiempoPedido } from "../components/envivo/LineaDeTiempoPedido.tsx";
 import { useLecturaViva, type EstadoLectura } from "../components/envivo/useLecturaViva.ts";
@@ -186,7 +187,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
           </div>
           <aside className="flex min-w-0 flex-col gap-3" aria-label={t("restaurantes.enVivo.lista.pedidos")}>
             <section className="flex flex-col gap-2 card p-3">
-              <h2 className="sec-t">
+              <h2 className="sec-t px-2 pt-1">
                 {t("restaurantes.enVivo.lista.pedidos")} <span className="font-normal text-muted-foreground">{pedidos.length}</span>
               </h2>
               {pedidos.length === 0 ? (
@@ -206,7 +207,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
                             {[p.cliente, p.destino ? (p.destino.fuente === "zona_centroide" ? t("restaurantes.enVivo.ley.aproximado") : null) : t("restaurantes.enVivo.sinDestino")].filter(Boolean).join(" · ")}
                           </span>
                         </span>
-                        <span className="shrink-0 rounded-full bg-soft px-2 py-0.5 text-xs font-semibold text-primary-ink">{etiquetaEstado(p.estado)}</span>
+                        <StatusBadge tone={statusTone(ORDER_STATUS_TONES, p.estado as keyof typeof ORDER_STATUS_TONES)} className="shrink-0">{etiquetaEstado(p.estado)}</StatusBadge>
                       </button>
                     </li>
                   ))}
@@ -214,7 +215,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
               )}
             </section>
             <section className="flex flex-col gap-2 card p-3">
-              <h2 className="sec-t">
+              <h2 className="sec-t px-2 pt-1">
                 {t("restaurantes.enVivo.lista.repartidores")} <span className="font-normal text-muted-foreground">{datos.repartidores.length}</span>
               </h2>
               {datos.repartidores.length === 0 ? (

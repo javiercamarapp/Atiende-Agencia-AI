@@ -10,10 +10,6 @@
 
 -- pg_temp.usa_indice: ¿el EXPLAIN de una consulta menciona el índice? Se crea dentro de cada escenario y se revierte ahí.
 
--- I1) a I4) retirados con los esquemas citas, despachos, hoteles y licitaciones (migracion 0107).
-
--- I5) retirado con el esquema rentas (migracion 0104).
-
 -- I6) restaurantes.messaging_outbox_email_reintento_idx existe y es válido sobre restaurantes.messaging_outbox.
 begin;
 select count(*) as deberia_ser_1
@@ -24,8 +20,6 @@ join pg_namespace n on n.oid = ct.relnamespace
 where n.nspname = 'restaurantes' and ct.relname = 'messaging_outbox' and ci.relname = 'messaging_outbox_email_reintento_idx' and x.indisvalid and x.indisready;
 rollback;
 
--- I7) retirado con el esquema rentas (migracion 0104).
-
 -- I8) core.authz_audit_log_org_denegado_idx existe y es válido sobre core.authz_audit_log.
 begin;
 select count(*) as deberia_ser_1
@@ -35,14 +29,6 @@ join pg_class ct on ct.oid = x.indrelid
 join pg_namespace n on n.oid = ct.relnamespace
 where n.nspname = 'core' and ct.relname = 'authz_audit_log' and ci.relname = 'authz_audit_log_org_denegado_idx' and x.indisvalid and x.indisready;
 rollback;
-
-
-
-
-
-
-
--- P13) retirado con el esquema rentas (migracion 0104).
 
 -- P14) el claim de correo de restaurantes (status in ('pending','failed'), channel='email', next_attempt_at <= now()) puede usar el índice parcial.
 begin;
@@ -55,8 +41,6 @@ begin
 end $f$;
 select pg_temp.usa_indice($q$select id from restaurantes.messaging_outbox e where e.channel = 'email' and e.status in ('pending', 'failed') and e.attempts < 5 and e.next_attempt_at <= now()$q$, 'messaging_outbox_email_reintento_idx') as deberia_ser_1;
 rollback;
-
--- P15) retirado con el esquema rentas (migracion 0104).
 
 -- P16) los accesos denegados de una organización (ficha de superadmin, 0052) usan el índice parcial.
 begin;

@@ -129,3 +129,47 @@ describe("admin/orders/:orderId/pago-transferencia/verificar", () => {
     expect((await app.request(ruta(ctx.propertyIdA, p.id), authedJson(ctx.staff.owner.token, {}, "POST"))).status).toBe(503);
   });
 });
+
+describe("admin/orders/:orderId/pago-transferencia/no-llego", () => {
+  const base = (propertyId: string, orderId: string) => `/v1/restaurantes/${propertyId}/admin/orders/${orderId}`;
+
+  it("el equipo marca que no llegó, el listado y el detalle lo dicen, queda en la bitácora y después se puede verificar", async () => {
+    const { ctx, app } = await montar();
+    const p = await pedido(ctx, ctx.propertyIdA, "transferencia");
+    const efectivo = await pedido(ctx, ctx.propertyIdA, "efectivo");
+    const token = ctx.staff.staffSucursalA.token;
+    const porVerificar = async () => ((await (await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/orders?transferencia=por_verificar`, authedGet(token))).json()) as { orders: { id: string; pagoTransferenciaEstado: string }[] }).orders;
+    expect((await porVerificar()).map((o) => [o.id, o.pagoTransferenciaEstado])).toEqual([[p.id, "pendiente"]]);
+
+    const r = await app.request(`${base(ctx.propertyIdA, p.id)}/pago-transferencia/no-llego`, authedJson(token, {}, "POST"));
+    expect(r.status).toBe(200);
+    expect(await r.json()).toEqual({ estado: "no_llego", anterior: "pendiente" });
+    expect(await porVerificar()).toEqual([]);
+    const detalle = (await (await app.request(base(ctx.propertyIdA, p.id), authedGet(token))).json()) as { order: { pagoTransferenciaEstado: string } };
+    expect(detalle.order.pagoTransferenciaEstado).toBe("no_llego");
+    expect(((await (await app.request(base(ctx.propertyIdA, efectivo.id), authedGet(token))).json()) as { order: { pagoTransferenciaEstado: null } }).order.pagoTransferenciaEstado).toBeNull();
+
+    // El cliente vuelve a avisar: regresa a la lista de pendientes; luego alguien la verifica.
+    await ctx.restaurantesRepo.avisarPagoTransferencia(ctx.organizationId, "9990001111");
+    expect((await porVerificar()).map((o) => o.pagoTransferenciaEstado)).toEqual(["por_verificar"]);
+    expect((await app.request(`${base(ctx.propertyIdA, p.id)}/pago-transferencia/verificar`, authedJson(token, {}, "POST"))).status).toBe(200);
+    const aud = (await ctx.restaurantesRepo.listAuditoria(ctx.organizationId, {}, { limit: 50 })).items.map((i) => i.action);
+    expect(aud).toContain("pedido.pago_transferencia_no_llego");
+    expect(aud).toContain("pedido.pago_transferencia_verificado");
+  });
+
+  it("efectivo 409, inexistente 404, otra sucursal 403, repartidor 403, base sin migrar 503; filtro inválido 400", async () => {
+    const { ctx, app } = await montar();
+    const post = (propertyId: string, id: string, token: string) => app.request(`${base(propertyId, id)}/pago-transferencia/no-llego`, authedJson(token, {}, "POST"));
+    const efectivo = await pedido(ctx, ctx.propertyIdA, "efectivo");
+    const enB = await pedido(ctx, ctx.propertyIdB, "transferencia");
+    const token = ctx.staff.staffSucursalA.token;
+    expect((await post(ctx.propertyIdA, efectivo.id, token)).status).toBe(409);
+    expect((await post(ctx.propertyIdA, "3f2b8c1e-5d4a-4b6f-9a7e-1c2d3e4f5a6b", token)).status).toBe(404);
+    expect((await post(ctx.propertyIdA, enB.id, token)).status).toBe(403);
+    expect((await post(ctx.propertyIdA, enB.id, ctx.staff.repartidor.token)).status).toBe(403);
+    expect((await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/orders?transferencia=x`, authedGet(token))).status).toBe(400);
+    ctx.restaurantesRepo.pagoTransferenciaDisponible = false;
+    expect((await post(ctx.propertyIdB, enB.id, ctx.staff.owner.token)).status).toBe(503);
+  });
+});

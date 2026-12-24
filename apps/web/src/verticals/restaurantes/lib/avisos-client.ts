@@ -80,3 +80,19 @@ export function sonidoPedidoNuevoPermitido(avisos: Pick<AvisosWire, "disponible"
   const p = avisos.mias.find((m) => m.tipo === TIPO_PEDIDO_NUEVO);
   return p ? p.enabled && p.sonido : true;
 }
+
+/** «WhatsApp en silencio»: umbrales de la organización (los de fábrica si nunca guardó los suyos). `disponible: false` = la base aún no los guarda. */
+export interface SilencioWhatsappWire {
+  readonly disponible: boolean;
+  readonly silencioActivo: boolean;
+  readonly silencioVentanaMin: number;
+  readonly silencioHistoricoMin: number;
+}
+
+export function fetchSilencioWhatsapp(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<SilencioWhatsappWire> {
+  return fetchJson<SilencioWhatsappWire>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/alertas-duenio`, token);
+}
+
+export function guardarSilencioWhatsapp(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, input: Omit<SilencioWhatsappWire, "disponible">): Promise<SilencioWhatsappWire> {
+  return sendJson<SilencioWhatsappWire>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/alertas-duenio`, token, "PUT", input);
+}

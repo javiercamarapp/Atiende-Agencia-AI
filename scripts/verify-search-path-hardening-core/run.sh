@@ -65,4 +65,4 @@ echo ""
 "${PSQL_DB[@]}" -f "$HERE/assertions.sql"
 
 echo ""
-echo "==> listo — revisa arriba: \"deberia_ser_4\"/\"deberia_ser_100000000\"/\"deberia_ser_hoteles\"/\"deberia_ser_1\" deben devolver ese valor exacto, y las filas marcadas \"should_fail\" deben terminar en ERROR (correcto, comportamiento sin cambios)."
+echo "==> listo — revisa arriba: \"deberia_ser_4\"/\"deberia_ser_100000000\"/\"deberia_ser_1\" deben devolver ese valor exacto, y las filas marcadas \"should_fail\" deben terminar en ERROR (correcto, comportamiento sin cambios)."

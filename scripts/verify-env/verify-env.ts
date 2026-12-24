@@ -13,7 +13,7 @@
 // Código de salida: `0` SIEMPRE, salvo que falte alguna variable OBLIGATORIA
 // para arrancar la API (`STARTUP_REQUIRED_ENV_VARS` de integrations-status.ts —
 // JWT_SECRET/VOICE_TOOL_SECRET/WHATSAPP_VERIFY_TOKEN/WHATSAPP_APP_SECRET/
-// INTERNAL_SECRET/RENTAS_OWNER_JWT_SECRET/DATABASE_URL), en cuyo caso sale `1`.
+// INTERNAL_SECRET/DATABASE_URL), en cuyo caso sale `1`.
 // Una integración de TERCEROS sin configurar (Stripe, un PAC, un LLM, etc.) es
 // esperado en un entorno de desarrollo y NUNCA hace fallar este script — mismo
 // criterio "503 honesto, nunca un arranque roto" que ya usa todo el código real.

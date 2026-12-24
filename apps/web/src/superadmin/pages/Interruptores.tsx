@@ -3,9 +3,11 @@
 // apps/api/src/routes/superadmin-interruptores.ts (ver docs/SUPERADMIN_INTERRUPTORES.md).
 // Un interruptor puede tardar hasta 10 s en aplicarse en TODAS las instancias del
 // servidor (cache del guard); se avisa en pantalla, no se promete "al instante".
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Power } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Label, PageContainer, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from "@atiende/ui";
+import { useEffect, useState, type FormEvent } from "react";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Label, PageContainer, StatusBadge, Textarea, useT } from "@atiende/ui";
+import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
+import { nombreRol, nombreTarea } from "../lib/nombres-plataforma.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
 type Scope = "global" | "agente" | "cron";
@@ -44,6 +46,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
 }
 
 export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
+  const t = useT(superadminOperacion);
   const [datos, setDatos] = useState<Respuesta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cambio, setCambio] = useState<Cambio | null>(null);
@@ -95,114 +98,78 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
 
   const estadoDe = (scope: Scope, target: string) => datos.interruptores.find((i) => i.scope === scope && i.target === target);
 
-  const fila = (scope: Scope, target: string, etiqueta: string) => {
+  const nombreDe = (scope: Scope, target: string): string => {
+    if (scope === "global") return t(target === "llm" ? "superadmin.operacion.int.todaIa" : "superadmin.operacion.int.todasTareas");
+    return scope === "agente" ? nombreRol(t, target) : nombreTarea(t, target);
+  };
+  const verbo = (bloquear: boolean) => t(bloquear ? "superadmin.operacion.int.detener" : "superadmin.operacion.int.reactivar");
+
+  const fila = (scope: Scope, target: string) => {
     const i = estadoDe(scope, target);
     const bloqueado = i?.bloqueado === true;
+    const nombre = nombreDe(scope, target);
     return (
-      <TableRow key={`${scope}:${target}`}>
-        <TableCell className="text-xs">{etiqueta}</TableCell>
-        <TableCell>{bloqueado ? <StatusBadge tone="danger">Detenido</StatusBadge> : <StatusBadge tone="success">Activo</StatusBadge>}</TableCell>
-        <TableCell className="max-w-[320px] truncate text-muted-foreground" title={i?.motivo ?? ""}>
-          {i ? i.motivo : "—"}
-        </TableCell>
-        <TableCell>
-          <Button variant={bloqueado ? "default" : "outline"} size="sm" className="gap-1.5" onClick={() => abrir({ scope, target, bloquear: !bloqueado })}>
-            <Power className="w-3.5 h-3.5" strokeWidth={1.75} />
-            {bloqueado ? "Reactivar" : "Detener"}
-          </Button>
-        </TableCell>
-      </TableRow>
+      <li key={`${scope}:${target}`} className="li">
+        <div className="sp">
+          <p className="li-t" title={target}>{nombre}</p>
+          {i?.motivo ? <p className="li-s" title={i.motivo}>{i.motivo}</p> : null}
+        </div>
+        <StatusBadge tone={bloqueado ? "danger" : "success"} className="shrink-0">{t(bloqueado ? "superadmin.operacion.int.detenido" : "superadmin.operacion.int.activo")}</StatusBadge>
+        <Button variant={bloqueado ? "default" : "outline"} size="sm" className="shrink-0" aria-label={`${verbo(!bloqueado)}: ${nombre}`} onClick={() => abrir({ scope, target, bloquear: !bloqueado })}>
+          {verbo(!bloqueado)}
+        </Button>
+      </li>
     );
   };
 
-  const tabla = (titulo: string, filas: ReactNode) => (
+  const grupo = (titulo: string, scope: Scope, claves: readonly string[]) => (
     <Card>
       <CardHeader>
         <CardTitle>{titulo}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="overflow-x-auto">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Clave</TableHead>
-                <TableHead>Estado</TableHead>
-                <TableHead>Último motivo</TableHead>
-                <TableHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>{filas}</TableBody>
-          </Table>
-        </div>
+        {claves.length === 0 ? <p className="text-sm text-muted-foreground">{t("superadmin.operacion.int.vacio")}</p> : <ul className="lista">{claves.map((clave) => fila(scope, clave))}</ul>}
       </CardContent>
     </Card>
   );
 
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <div>
-        {!incrustada && (
-          <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
-            <Power className="w-5 h-5" strokeWidth={1.75} />
-            Interruptores de plataforma
-          </h1>
-        )}
-        <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>
-          Detén un agente de WhatsApp, un cron o todo el LLM ante un incidente. Cada cambio exige motivo, pide tu código MFA y queda en la bitácora. Puede tardar hasta 10 segundos en aplicarse en todas las instancias del servidor.
-        </p>
-      </div>
+      <EncabezadoPagina incrustada={incrustada} titulo="Interruptores de plataforma" descripcion={t("superadmin.operacion.int.descripcion")} />
 
-      {!datos.disponible && (
-        <p role="alert" className="text-sm text-muted-foreground">
-          Los interruptores todavía no están disponibles en esta base (migración 0025 pendiente de aplicar). Nada está detenido.
-        </p>
-      )}
+      {!datos.disponible && <Callout tone="warning">{t("superadmin.operacion.int.noDisponible")}</Callout>}
 
       {datos.disponible && (
-        <>
-          {tabla(
-            "Globales",
-            datos.catalogo.globales.map((t) => fila("global", t, t === "llm" ? "Todo el LLM (todos los agentes)" : "Todos los crons")),
-          )}
-          {tabla(
-            "Agentes",
-            datos.catalogo.agentes.map((t) => fila("agente", t, t)),
-          )}
-          {tabla(
-            "Crons",
-            datos.catalogo.crons.map((t) => fila("cron", t, t)),
-          )}
-        </>
+        <div className="grid items-start gap-3 lg:grid-cols-2">
+          <div className="grid gap-3">
+            {grupo(t("superadmin.operacion.int.globales"), "global", datos.catalogo.globales)}
+            {grupo(t("superadmin.operacion.int.agentes"), "agente", datos.catalogo.agentes)}
+          </div>
+          {grupo(t("superadmin.operacion.int.tareas"), "cron", datos.catalogo.crons)}
+        </div>
       )}
 
       <FormDialog
         open={cambio !== null}
         onOpenChange={(open) => !open && setCambio(null)}
-        titulo={cambio?.bloquear ? "Detener" : "Reactivar"}
-        subtitulo={cambio ? `${cambio.scope}: ${cambio.target}` : undefined}
+        titulo={cambio ? verbo(cambio.bloquear) : ""}
+        subtitulo={cambio ? nombreDe(cambio.scope, cambio.target) : undefined}
         anchoClase="max-w-lg"
         footer={
           <>
-            <Button type="button" variant="outline" className="rounded-full px-6" onClick={() => setCambio(null)} disabled={guardando}>
+            <Button type="button" variant="outline" onClick={() => setCambio(null)} disabled={guardando}>
               Cancelar
             </Button>
-            <Button type="submit" form="form-interruptor" className="rounded-full px-6" disabled={guardando}>
-              {guardando ? "Aplicando…" : cambio?.bloquear ? "Detener" : "Reactivar"}
+            <Button type="submit" variant={cambio?.bloquear ? "danger" : "default"} form="form-interruptor" disabled={guardando}>
+              {guardando ? "Aplicando…" : cambio ? verbo(cambio.bloquear) : ""}
             </Button>
           </>
         }
       >
         <form id="form-interruptor" onSubmit={aplicar} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="interruptor-motivo">Motivo (obligatorio, mínimo 20 caracteres)</Label>
-            <Textarea
-              id="interruptor-motivo"
-              value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
-              rows={4}
-              placeholder="Ej. El proveedor de WhatsApp reporta caída; se detiene el dispatcher hasta confirmar."
-              required
-            />
+            <Label htmlFor="interruptor-motivo">{t("superadmin.operacion.int.motivo")}</Label>
+            <Textarea id="interruptor-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} placeholder={t("superadmin.operacion.int.motivoEjemplo")} required />
           </div>
           {formError && (
             <p role="alert" className="text-sm text-destructive">
@@ -214,4 +181,3 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
     </PageContainer>
   );
 }
-

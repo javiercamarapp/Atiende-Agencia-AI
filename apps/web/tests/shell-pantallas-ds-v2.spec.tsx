@@ -9,7 +9,6 @@ import { act } from "react";
 import { AceptarInvitacionPage } from "../src/shell/AceptarInvitacion.tsx";
 import { SeleccionarOrganizacionPage } from "../src/shell/SeleccionarOrganizacion.tsx";
 import { SinOrganizacionPage } from "../src/shell/SinOrganizacion.tsx";
-import { SeleccionarVerticalPage } from "../src/shell/SeleccionarVertical.tsx";
 import { renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { installMatchMediaStub, installMemoryLocalStorage } from "./test-utils/memory-storage.ts";
 import type { LoginSession } from "../src/lib/auth-client.ts";
@@ -69,7 +68,7 @@ describe("AceptarInvitacionPage", () => {
       </MemoryRouter>,
     );
     const etiquetas = [...rendered.container.querySelectorAll("label")].map((l) => l.textContent ?? "");
-    expect(etiquetas.some((t) => t.includes("Token de invitación"))).toBe(true);
+    expect(etiquetas.some((t) => t.includes("Código de invitación"))).toBe(true);
     expect(etiquetas.some((t) => t.includes("Confirma tu contraseña"))).toBe(true);
     for (const input of rendered.container.querySelectorAll("input")) {
       expect(rendered.container.querySelector(`label[for="${input.id}"]`)).not.toBeNull();
@@ -83,9 +82,9 @@ describe("SeleccionarOrganizacionPage", () => {
     refreshToken: "r",
     email: "ana@example.com",
     organizations: [
-      { id: "o1", slug: "uno", nombre: "Hotel Uno", vertical: "hoteles", rol: "owner" },
-      { id: "o2", slug: "dos", nombre: "Hotel Dos", vertical: "hoteles", rol: "repartidor" },
-      { id: "o3", slug: "otra", nombre: "Otra vertical", vertical: "citas", rol: "owner" },
+      { id: "o1", slug: "uno", nombre: "Restaurante Uno", vertical: "restaurantes", rol: "owner" },
+      { id: "o2", slug: "dos", nombre: "Restaurante Dos", vertical: "restaurantes", rol: "repartidor" },
+      { id: "o3", slug: "otra", nombre: "Otro giro", vertical: "otro_giro", rol: "owner" },
     ],
   };
 
@@ -102,11 +101,11 @@ describe("SeleccionarOrganizacionPage", () => {
   }
 
   it("lista solo las organizaciones de la vertical y navega a la elegida", () => {
-    rendered = montar({ session, vertical: "hoteles" });
+    rendered = montar({ session, vertical: "restaurantes" });
     const botones = [...rendered.container.querySelectorAll("button")];
-    expect(botones.map((b) => b.textContent)).toEqual(["Hotel Unorol: owner", "Hotel Dosrol: repartidor"]);
+    expect(botones.map((b) => b.textContent)).toEqual(["Restaurante Unorol: owner", "Restaurante Dosrol: repartidor"]);
     act(() => botones[1]!.click());
-    expect(rendered.container.querySelector('[data-testid="ruta"]')?.textContent).toBe("/hoteles/dos/repartidor");
+    expect(rendered.container.querySelector('[data-testid="ruta"]')?.textContent).toBe("/restaurantes/dos/repartidor");
   });
 
   it("sin sesion en el estado muestra un mensaje real, no una pantalla en blanco", () => {
@@ -115,39 +114,19 @@ describe("SeleccionarOrganizacionPage", () => {
   });
 
   it("una vertical sin organizaciones lo dice", () => {
-    rendered = montar({ session, vertical: "rentas" });
-    expect(rendered.container.textContent).toContain("No encontramos ninguna organización de rentas");
+    rendered = montar({ session, vertical: "tercer_giro" });
+    expect(rendered.container.textContent).toContain("No encontramos ninguna organización de tercer_giro");
   });
 });
 
-describe("SinOrganizacionPage y SeleccionarVerticalPage", () => {
+describe("SinOrganizacionPage", () => {
   it("SinOrganizacion usa el correo y la vertical del estado cuando existen", () => {
     rendered = renderComponent(
-      <MemoryRouter initialEntries={[{ pathname: "/sin-organizacion", state: { email: "ana@example.com", vertical: "citas" } }]}>
+      <MemoryRouter initialEntries={[{ pathname: "/sin-organizacion", state: { email: "ana@example.com", vertical: "restaurantes" } }]}>
         <SinOrganizacionPage />
       </MemoryRouter>,
     );
     expect(rendered.container.textContent).toContain("ana@example.com");
-    expect(rendered.container.textContent).toContain("de citas");
-  });
-
-  it("SeleccionarVertical ofrece Atiende Restaurantes, Arrendia y Likida, y los textos legales", () => {
-    rendered = renderComponent(
-      <MemoryRouter>
-        <SeleccionarVerticalPage />
-      </MemoryRouter>,
-    );
-    const hrefs = [...rendered.container.querySelectorAll("a")].map((a) => a.getAttribute("href"));
-    expect(hrefs).toContain("/restaurantes/login");
-    // Solo Atiende Restaurantes vive aquí: rentas abre Arrendia y transportes abre Likida; las demás verticales ya no existen.
-    for (const v of ["despachos", "citas", "hoteles", "licitaciones", "rentas"]) expect(hrefs).not.toContain(`/${v}/login`);
-    expect(hrefs).toContain("https://arrendia.vercel.app");
-    expect(hrefs).toContain("https://likida.ai");
-    expect(rendered.container.textContent).toContain("Arrendia");
-    expect(rendered.container.textContent).toContain("Likida");
-    expect(hrefs).toContain("/terminos");
-    expect(hrefs).toContain("/privacidad");
-    // Alta autoservicio: CTA de registro de restaurantes.
-    expect(hrefs).toContain("/restaurantes/registro");
+    expect(rendered.container.textContent).toContain("de restaurantes");
   });
 });

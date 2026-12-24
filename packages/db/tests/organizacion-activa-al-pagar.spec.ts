@@ -43,7 +43,7 @@ describe("PostgresCoreRepository.activateOrganizationOnPayment", () => {
 describe("InMemoryCoreRepository.activateOrganizationOnPayment (misma regla que la 0072)", () => {
   function repoCon(status: "trial" | "active" | "suspended") {
     const repo = new InMemoryCoreRepository();
-    repo.addOrganization({ id: ORG, slug: "org-pago", name: "Org", vertical: "citas", status });
+    repo.addOrganization({ id: ORG, slug: "org-pago", name: "Org", vertical: "restaurantes", status });
     repo.addStaff({ id: "00000000-0000-0000-0000-0000000f7a99", email: "super@example.com", fullName: "Super", passwordHash: null, createdVia: "seed", emailVerifiedAt: null });
     repo.addPlatformSuperadmin("00000000-0000-0000-0000-0000000f7a99");
     return repo;

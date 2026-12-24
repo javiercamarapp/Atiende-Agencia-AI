@@ -45,8 +45,9 @@ export interface SucursalCfo {
 // ---- Canales y enumeraciones -------------------------------------------------------------------------------------------------------------
 
 export type CanalPedido = "domicilio" | "recoger";
-export type OrigenPedido = "web" | "voice" | "whatsapp" | "admin";
-export type FormaPagoPedido = "efectivo" | "tarjeta";
+/** `llamada`, `mostrador` y `whatsapp_manual`: capturados por el personal (migracion 199; sin ella salen como `admin`). */
+export type OrigenPedido = "web" | "voice" | "whatsapp" | "admin" | "llamada" | "mostrador" | "whatsapp_manual";
+export type FormaPagoPedido = "efectivo" | "tarjeta" | "transferencia";
 export type TipoServicioSr = "comedor" | "para_llevar" | "domicilio" | "rapido" | "otro";
 export type TipoLayoutSr = "resumen_servicio" | "cuentas";
 export type ConceptoCosto =

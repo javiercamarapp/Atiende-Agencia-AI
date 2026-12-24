@@ -57,7 +57,7 @@ export const COLUMNAS_HISTORIAL: readonly ColumnaCsv<FilaHistorial>[] = [
   { titulo: "Teléfono", valor: (f) => f.order.customerPhone, telefono: true },
   { titulo: "Canal", valor: (f) => ORDEN_CANAL_ETIQUETAS[f.order.source] ?? f.order.source },
   { titulo: "Estado", valor: (f) => ORDEN_ESTADO_ETIQUETAS[f.order.status] ?? f.order.status },
-  { titulo: "Pago", valor: (f) => (f.order.paymentMethod === "efectivo" ? "Efectivo" : f.order.paymentMethod === "tarjeta" ? "Tarjeta" : "") },
+  { titulo: "Pago", valor: (f) => (f.order.paymentMethod === "efectivo" ? "Efectivo" : f.order.paymentMethod === "tarjeta" ? "Tarjeta" : f.order.paymentMethod === "transferencia" ? "Transferencia" : "") },
   { titulo: "Total", valor: (f) => dineroPlano(f.order.total), numerica: true },
 ];
 

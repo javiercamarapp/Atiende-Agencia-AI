@@ -42,17 +42,17 @@ const T3 = { sucursales: [IDS.T3] };
 const listo = () => esperarHasta(() => q("[data-testid=cfo-pyl] table") !== null, "estado de resultados pintado");
 
 describe("<CfoEstadoResultados /> · captura pendiente", () => {
-  it("la nómina de Pensiones dice «Captura pendiente», el EBITDA «Incompleto: faltan nómina» y no hay ningún monto inventado", async () => {
+  it("la nómina de Pensiones dice «Captura pendiente», el EBITDA «Incompleto» y no hay ningún monto inventado", async () => {
     await pintar(crearApiCfo(), { filtros: T3 });
     await listo();
-    expect(linea("nomina").textContent).toContain("Captura pendiente");
+    expect(linea("nomina").textContent).toContain("Por capturar");
     expect(linea("nomina").textContent).not.toContain("$0");
-    expect(linea("ebitda").textContent).toContain("Incompleto: faltan nómina");
-    expect(q("[data-testid=pyl-incompleto]")!.textContent).toContain("Faltan nómina");
+    expect(linea("ebitda").textContent).toContain("Incompleto");
+    expect(q("[data-testid=pyl-incompleto]")!.textContent).toContain("Falta capturar: nómina");
     // Con el EBITDA incompleto se muestra el margen de contribución (no necesita la nómina) en su lugar.
     expect(q('tr[data-linea="margen"]')!.textContent).toMatch(/Margen de contribución.*\$/);
     // Las líneas con dato no dicen pendiente.
-    expect(linea("renta").textContent).not.toContain("Captura pendiente");
+    expect(linea("renta").textContent).not.toContain("Por capturar");
   });
 
   it("la captura se abre ya apuntando a la sucursal, el concepto y el mes; guardar manda el monto en centavos y la línea deja de estar pendiente", async () => {
@@ -64,7 +64,7 @@ describe("<CfoEstadoResultados /> · captura pendiente", () => {
     expect(valorDe(doc("[data-testid=captura-concepto]"))).toBe("nomina");
     expect(valorDe(doc("[data-testid=captura-ambito]"))).toBe(IDS.T3);
     expect((doc("[data-testid=captura-mes]") as HTMLInputElement).value).toBe("2026-09");
-    await esperarHasta(() => doc("[data-testid=captura-historial]")!.textContent!.includes("Todavía no hay una captura"), "historial vacío");
+    await esperarHasta(() => doc("[data-testid=captura-historial]")!.textContent!.includes("Todavía no capturas"), "historial vacío");
 
     const guardar = botonEn(document.body, "Guardar costo")!;
     expect(guardar.disabled).toBe(true); // sin monto no se guarda
@@ -78,9 +78,9 @@ describe("<CfoEstadoResultados /> · captura pendiente", () => {
     await esperarHasta(() => api.peticiones("PUT", "/costos").length === 1, "PUT de costos");
     expect(api.peticiones("PUT", "/costos")[0]!.cuerpo).toEqual({ costos: [{ propertyId: IDS.T3, mes: "2026-09-01", concepto: "nomina", montoCentavos: 25_000_050, pct: null, nota: null }] });
     await esperarHasta(() => doc("[data-testid=captura-costos]") === null, "diálogo cerrado");
-    await esperarHasta(() => !linea("nomina").textContent!.includes("Captura pendiente"), "ya no está pendiente");
+    await esperarHasta(() => !linea("nomina").textContent!.includes("Por capturar"), "ya no está pendiente");
     expect(linea("nomina").textContent).toContain("$");
-    expect(linea("nomina").textContent).toContain("Prorrateo"); // 7 días de un mes: se prorratea y se rotula
+    expect(linea("nomina").textContent).toContain("Parte del mes"); // 7 días de un mes: se prorratea y se rotula
     // El historial de versiones muestra lo capturado.
     click(botonEn(document.body, "Capturar costos")!);
     await esperarHasta(() => doc("[data-testid=captura-costos]") !== null, "diálogo de nuevo");
@@ -94,7 +94,7 @@ describe("<CfoEstadoResultados /> · captura pendiente", () => {
     click(botonEn(q("[data-testid=cfo-pyl]")!, "Capturar costos")!);
     await esperarHasta(() => doc("[data-testid=captura-costos]") !== null, "diálogo");
     elegirValor(doc("[data-testid=captura-concepto]"), "food_cost_objetivo_pct");
-    await esperarHasta(() => document.body.textContent!.includes("% objetivo sobre ventas netas sin IVA"), "etiqueta de porcentaje");
+    await esperarHasta(() => document.body.textContent!.includes("% de las ventas netas sin IVA"), "etiqueta de porcentaje");
     changeValue(doc("[data-testid=captura-valor]") as HTMLInputElement, "140");
     await esperarHasta(() => document.body.textContent!.includes("porcentaje entre 0 y 100"), "fuera de rango");
     expect(botonEn(document.body, "Guardar costo")!.disabled).toBe(true);
@@ -116,7 +116,7 @@ describe("<CfoEstadoResultados /> · captura pendiente", () => {
     click(botonEn(document.body, "Guardar costo")!);
     await esperarHasta(() => document.body.textContent!.includes("Solo el dueño puede capturar costos de la organización."), "error del servidor visible");
     expect(doc("[data-testid=captura-costos]")).not.toBeNull();
-    expect(linea("nomina").textContent).toContain("Captura pendiente");
+    expect(linea("nomina").textContent).toContain("Por capturar");
   });
 });
 
@@ -124,7 +124,7 @@ describe("<CfoEstadoResultados /> · permisos y alcance", () => {
   it("sin cfo.capturar (rol que llegara a la pantalla) no hay botones de captura, solo lectura", async () => {
     await pintar(crearApiCfo(), { filtros: T3, role: "staff" });
     await listo();
-    expect(linea("nomina").textContent).toContain("Captura pendiente");
+    expect(linea("nomina").textContent).toContain("Por capturar");
     expect(botonEn(q("[data-testid=cfo-pyl]")!, "Capturar costos")).toBeUndefined();
     expect(botonEn(q("[data-testid=cfo-pyl]")!, "Capturar costos: nómina")).toBeUndefined();
   });
@@ -135,7 +135,7 @@ describe("<CfoEstadoResultados /> · permisos y alcance", () => {
     click(botonEn(q("[data-testid=cfo-pyl]")!, "Capturar costos")!);
     await esperarHasta(() => doc("[data-testid=captura-costos]") !== null, "diálogo");
     const opciones = etiquetasDe(doc("[data-testid=captura-ambito]"));
-    expect(opciones).not.toContain("Organización (costo sin sucursal)");
+    expect(opciones).not.toContain("Toda la organización");
     expect(opciones).toContain("Pensiones");
     rendered?.unmount();
     document.body.innerHTML = "";
@@ -144,39 +144,39 @@ describe("<CfoEstadoResultados /> · permisos y alcance", () => {
     await listo();
     click(botonEn(q("[data-testid=cfo-pyl]")!, "Capturar costos")!);
     await esperarHasta(() => doc("[data-testid=captura-costos]") !== null, "diálogo del dueño");
-    expect(etiquetasDe(doc("[data-testid=captura-ambito]"))).toContain("Organización (costo sin sucursal)");
+    expect(etiquetasDe(doc("[data-testid=captura-ambito]"))).toContain("Toda la organización");
   });
 
   it("columnas: con todas las sucursales hay «No asignado» y «Total»; el API no manda «No asignado» a un alcance acotado y no se inventa", async () => {
-    await pintar(crearApiCfo());
+    await pintar(crearApiCfo(), { filtros: { vista: "sucursal" } });
     await listo();
     const cab = qa("[data-testid=cfo-pyl] table thead th").map((t) => t.textContent?.trim());
     expect(cab[0]).toBe("Concepto");
-    expect(cab).toContain("No asignado");
+    expect(cab).toContain("Sin sucursal");
     expect(cab).toContain("Total");
-    expect(cab.at(-1)).toBe("Variación (Total)");
+    expect(cab.slice(1, 3)).toEqual(["Total", "Variación"]);
     rendered?.unmount();
-    await pintar(crearApiCfo(), { filtros: T3 });
+    await pintar(crearApiCfo(), { filtros: { ...T3, vista: "sucursal" } });
     await listo();
     const una = qa("[data-testid=cfo-pyl] table thead th").map((t) => t.textContent?.trim());
-    expect(una).toEqual(["Concepto", "Pensiones", "Total", "Variación (Total)"]);
+    expect(una).toEqual(["Concepto", "Total", "Variación", "Pensiones"]);
   });
 });
 
 describe("<CfoEstadoResultados /> · confianza, variación y avisos", () => {
-  it("cada cifra con valor lleva un chip de confianza con texto (medido / estimado)", async () => {
+  it("cada línea que no es medida lleva una marca con texto junto al concepto; lo medido no se marca", async () => {
     await pintar(crearApiCfo(), { filtros: T3 });
     await listo();
     const chips = qa("[data-testid=chip-confianza]");
     expect(chips.length).toBeGreaterThan(10);
     const tipos = new Set(chips.map((c) => c.getAttribute("data-confianza")));
-    for (const t of ["medido", "estimado"]) expect(tipos.has(t), t).toBe(true); // lo capturado del mes se prorratea en un periodo parcial: «estimado»
+    expect([...tipos]).toEqual(["estimado"]); // lo capturado del mes se prorratea en un periodo parcial: «estimado»
     for (const c of chips) expect(c.textContent!.trim().length).toBeGreaterThan(0);
     expect(linea("iva_estimado").textContent).toContain("Estimado");
-    expect(linea("ventas_brutas").textContent).toContain("Medido");
+    expect(linea("ventas_brutas").textContent).not.toContain("Medido");
   });
 
-  it("la variación del Total sale del periodo comparado que pide el API (rango anterior) y es «—» si no se puede calcular", async () => {
+  it("la variación del Total sale del periodo comparado que pide el API (rango anterior) y sin comparativo la columna no aparece", async () => {
     const api = crearApiCfo();
     await pintar(api, { filtros: T3 });
     await listo();
@@ -186,11 +186,12 @@ describe("<CfoEstadoResultados /> · confianza, variación y avisos", () => {
     expect(linea("ventas_brutas").lastElementChild!.textContent).toMatch(/^[+−]?\d[\d.]* %$/);
     expect(linea("nomina").lastElementChild!.textContent).toBe("—"); // pendiente: sin base no hay variación
     rendered?.unmount();
-    // Sin el comparativo (404): la pantalla sigue sana y la variación dice «—».
+    // Sin el comparativo (404): la pantalla sigue sana, la columna no aparece y se dice.
     const api2 = crearApiCfo({ "GET /estado-resultados": (p) => (p.consulta.get("desde") === "2026-09-14" ? { status: 404 } : undefined) });
     await pintar(api2, { filtros: T3 });
     await listo();
-    expect(linea("ventas_brutas").lastElementChild!.textContent).toBe("—");
+    expect(qa("[data-testid=cfo-pyl] table thead th").map((t) => t.textContent?.trim())).not.toContain("Variación");
+    expect(texto()).toContain("sin comparación para este periodo");
     expect(texto()).not.toContain("Falló");
   });
 
@@ -200,7 +201,7 @@ describe("<CfoEstadoResultados /> · confianza, variación y avisos", () => {
     await pintar(api, { filtros: T3 });
     await listo();
     expect(api.peticiones("GET", "/estado-resultados")).toHaveLength(1);
-    expect(q("[data-testid=cfo-pyl]")!.textContent).toContain("sin variación para esta comparación");
+    expect(q("[data-testid=cfo-pyl]")!.textContent).toContain("sin comparación para este periodo");
   });
 
   it("detalle por mes / semana / día vuelve a pedir con la granularidad elegida", async () => {
@@ -221,10 +222,10 @@ describe("<CfoEstadoResultados /> · confianza, variación y avisos", () => {
 
   it("estados: 403, base sin migrar y error con reintento", async () => {
     await pintar(crearApiCfo({ "GET /estado-resultados": { status: 403 } }), { filtros: T3 });
-    await esperarHasta(() => texto().includes("Tu rol no tiene acceso al CFO"), "403");
+    await esperarHasta(() => texto().includes("Tu rol no tiene acceso a Estadísticas"), "403");
     rendered?.unmount();
     await pintar(crearApiCfo({ "GET /estado-resultados": { status: 200, cuerpo: { disponible: false } } }), { filtros: T3 });
-    await esperarHasta(() => texto().includes("El CFO aún no está disponible"), "no disponible");
+    await esperarHasta(() => texto().includes("Las estadísticas aún no están disponibles"), "no disponible");
     rendered?.unmount();
     await pintar(crearApiCfo({ "GET /estado-resultados": { status: 500, cuerpo: { message: "Falló el P&L." } } }), { filtros: T3 });
     await esperarHasta(() => texto().includes("Falló el P&L."), "error");
@@ -251,10 +252,10 @@ describe("<CfoEstadoResultados /> · base sin migrar en la captura (M1)", () => 
     changeValue(doc("[data-testid=captura-valor]") as HTMLInputElement, "1000");
     await esperarHasta(() => !botonEn(document.body, "Guardar costo")!.disabled, "válido");
     click(botonEn(document.body, "Guardar costo")!);
-    await esperarHasta(() => document.body.textContent!.includes("La captura del CFO todavía no está disponible"), "mensaje del CFO");
+    await esperarHasta(() => document.body.textContent!.includes("La captura de costos todavía no está disponible"), "mensaje del CFO");
     expect(document.body.textContent).not.toContain("servicio de voz");
     expect(doc("[data-testid=captura-costos]")).not.toBeNull();
-    expect(linea("nomina").textContent).toContain("Captura pendiente");
+    expect(linea("nomina").textContent).toContain("Por capturar");
   });
 
   it("el mensaje del servidor manda sobre el texto genérico en un 503 de escritura", async () => {
@@ -273,7 +274,7 @@ describe("<CfoEstadoResultados /> · base sin migrar en la captura (M1)", () => 
     const base = await respuestaBase<EstadoResultadosVista>("/estado-resultados", { sucursales: IDS.T3, granularidad: "mes" });
     await pintar(crearApiCfo({ "GET /estado-resultados": { status: 200, cuerpo: { ...base, bloques: { ...base.bloques, captura: false } } } }), { filtros: T3 });
     await listo();
-    expect(linea("nomina").textContent).toContain("Captura pendiente");
+    expect(linea("nomina").textContent).toContain("Por capturar");
     expect(qa("button").some((b) => b.textContent?.includes("Capturar costos") || b.getAttribute("aria-label")?.startsWith("Capturar costos"))).toBe(false);
     expect(q("[data-testid=abrir-ajustes]")).not.toBeNull();
     rendered?.unmount();
@@ -282,7 +283,7 @@ describe("<CfoEstadoResultados /> · base sin migrar en la captura (M1)", () => 
     await pintar(api, { filtros: T3 });
     await listo();
     click(botonEn(linea("nomina"), "Capturar costos: nómina")!);
-    await esperarHasta(() => doc("[data-testid=captura-historial]")?.textContent?.includes("El CFO todavía no está disponible") === true, "historial sin voz");
+    await esperarHasta(() => doc("[data-testid=captura-historial]")?.textContent?.includes("Las estadísticas todavía no están disponibles") === true, "historial sin voz");
     expect(document.body.textContent).not.toContain("servicio de voz");
   });
 });

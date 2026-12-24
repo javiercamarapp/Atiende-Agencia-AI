@@ -4,6 +4,7 @@
 import { createHmac } from "node:crypto";
 import { describe, expect, it, vi } from "vitest";
 import { recibirMensajeConEspera, LEASE_TURNO_ASINCRONO_SEGUNDOS, type TurnoHuerfano, type WhatsAppTurnHandler } from "@atiende/domain-restaurantes";
+import type { InMemorySaludRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { buildTestDeps, TEST_ENV } from "./fixtures.ts";
 
@@ -89,6 +90,38 @@ describe("barredor de turnos huerfanos de WhatsApp", () => {
     const r = await s.app.request(RUTA, conSecreto);
     expect(r.status).toBe(200);
     expect(await r.json()).toMatchObject({ ok: true, status: "not_available", retomados: 0 });
+  });
+
+  it("un huerfano que vuelve a fallar deja 200 con el conteo, latido en error y un log con clase y SQLSTATE, sin telefono ni texto", async () => {
+    const s = await setup(async () => [{ organizationId: s.organizationId, messageId: "wamid.h9", phone: TEL, propertyId: s.propertyId, phoneNumberId: "pn-t7" }]);
+    const salud = s.deps.saludRepo as InMemorySaludRepository;
+    salud.addPlatformSuperadmin("admin-1");
+    let sesiones = 0;
+    const engine: typeof s.deps.engine = {
+      withAppSession: (claims, fn) => {
+        sesiones += 1;
+        // 1a = reclamo (confirma); las demas = el turno y su liberacion.
+        if (sesiones > 1) return Promise.reject(Object.assign(new Error(`deadlock con ${TEL}`), { code: "40P01" }));
+        return s.deps.engine.withAppSession(claims, fn);
+      },
+    };
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      const app = buildApp({ ...s.deps, engine, reclamarTurnosHuerfanos: async () => [{ organizationId: s.organizationId, messageId: "wamid.h9", phone: TEL, propertyId: s.propertyId, phoneNumberId: "pn-t7" }] });
+      const r = await app.request(RUTA, { method: "GET", headers: { authorization: `Bearer ${TEST_ENV.internalSecret}` } });
+      expect(r.status).toBe(200);
+      expect(await r.json()).toMatchObject({ retomados: 1, fallidos: 1 });
+      const lineas = log.mock.calls.map((x) => String(x[0])).filter((l) => l.includes("restaurantes_whatsapp_huerfano"));
+      expect(lineas).toHaveLength(2);
+      for (const l of lineas) {
+        expect(l).toContain("code=40P01");
+        expect(l).not.toContain("9991234567");
+      }
+      const latido = (await salud.listCronHeartbeatsForSuperadmin("admin-1")).find((x) => x.cronName === RUTA);
+      expect(latido).toMatchObject({ lastStatus: "error" });
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("el webhook, en segundo plano y tras su propio turno, barre UN huerfano de SU organizacion", async () => {

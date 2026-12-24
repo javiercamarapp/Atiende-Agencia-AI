@@ -129,7 +129,7 @@ describe("Turnos, Cierres, Auditoria y Privacidad ES/EN", () => {
 
   it("Turnos en ingles: guardia, campos y botones en ingles; nombres del personal y del turno tal cual", async () => {
     const { texto, html } = await textoEn(<TurnosPage {...CTX} />);
-    for (const en of ["On call now", "lead", "backup 1", "Starts", "Ends (if earlier, it runs past midnight)", "Remove shift", "Mon", "Fri", "Add shift", "Save shifts", "Staff (in order: lead, then backups)"]) expect(texto, en).toContain(en);
+    for (const en of ["On call now", "lead", "backup 1", "Starts", "Ends", "Remove shift", "Mon", "Fri", "Add shift", "Save shifts", "Who handles it (in order)"]) expect(texto, en).toContain(en);
     for (const es of ["De guardia ahora", "principal", "respaldo", "Inicia", "Quitar turno", "Lun", "Agregar turno", "Guardar turnos"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("Ana Pech — Turno 1");
     expect(html).toContain('aria-label="Shift 1 days"');
@@ -138,7 +138,7 @@ describe("Turnos, Cierres, Auditoria y Privacidad ES/EN", () => {
 
   it("Cierres en ingles: KPIs, canales, pendientes y definiciones en ingles; cifras con formatMoney", async () => {
     const { texto, html } = await textoEn(<CierresPage {...CTX} />);
-    for (const en of ["Daily closeout", "Generate Mar 10", "Closeout for Mar 9 · generated automatically", "Average ticket", "1 not picked up", "Median 45 min · 9 out of 10 in 57 min or less (2 delivered)", "By channel", "Online order (legacy)", "Phone call", "Entered by the team", "Definitions:", "Comparison: Mar 2 (2 orders, $200.00 MXN).", "$385.75 MXN"]) expect(texto, en).toContain(en);
+    for (const en of ["Daily closeout", "Generate Mar 10", "Closeout for Mar 9, generated automatically", "Average ticket", "1 not picked up", "9 out of 10 in 57 min or less (2 delivered)", "By channel", "Online order (legacy)", "Phone call", "Entered by the team", "Definitions:", "Comparison: Mar 2 (2 orders, $200.00 MXN).", "$385.75 MXN"]) expect(texto, en).toContain(en);
     for (const es of ["Cierre del día", "Generar", "Ticket promedio", "Por canal", "Llamada", "Capturado por el equipo", "Definiciones", "Comparativo", "pedidos"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("WhatsApp");
     expect(html).not.toMatch(CLAVE_CRUDA);
@@ -146,22 +146,22 @@ describe("Turnos, Cierres, Auditoria y Privacidad ES/EN", () => {
 
   it("Cierres en ingles con un rol sin acceso: aviso de roles en ingles", async () => {
     const { texto } = await textoEn(<CierresPage {...CTX} role="staff" />);
-    expect(texto).toContain("Only the owner/admin roles can see closeouts — your current role is staff.");
+    expect(texto).toContain("Only the owner or an administrator can see closeouts.");
   });
 
   it("Auditoria en ingles: filtros, tabla y conteo en ingles; lo que manda el servidor tal cual", async () => {
     const { texto, html } = await textoEn(<AuditoriaPage {...CTX} />);
-    for (const en of ["Audit log", "Action type", "From", "To", "Team actions", "When", "Who", "Action", "Field", "Before", "After", "Products", "1 of 30", "Load more"]) expect(texto, en).toContain(en);
-    for (const es of ["Filtros", "Tipo de acción", "Desde", "Acciones del staff", "Cuándo", "Productos", "Cargar más", " de 30"]) expect(texto, es).not.toContain(es);
+    for (const en of ["Audit log", "Action type", "From", "To", "Team changes", "When", "Who", "Action", "Field", "Before", "After", "Products", "1 of 30", "Load more"]) expect(texto, en).toContain(en);
+    for (const es of ["Filtros", "Tipo de acción", "Desde", "Cambios del equipo", "Cuándo", "Productos", "Cargar más", " de 30"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("precio actualizado");
     expect(html).not.toMatch(CLAVE_CRUDA);
   });
 
   it("Privacidad en ingles: configuracion y filtros en ingles; el responsable del aviso tal cual", async () => {
     const { texto, html } = await textoEn(<PrivacidadPage {...CTX} />);
-    for (const en of ["Privacy", "ARCO data rights requests", "not legal advice", "Privacy notice, retention and recording", "You haven't saved these settings yet", "Data controller (name on the notice)", "Keep WhatsApp conversations", "Require consent to record the call", "Save settings", "Status", "Right", "1 of 1"]) expect(texto, en).toContain(en);
+    for (const en of ["Privacy", "ARCO rights", "confirm them with your legal advisor", "Privacy notice and data retention", "You haven’t saved these settings yet", "Data controller (name in the notice)", "Days WhatsApp chats are kept", "Ask for permission before recording the call", "Save", "Status", "Right", "1 of 1"]) expect(texto, en).toContain(en);
     // El panel ARCO compartido de @atiende/ui (tabla y semaforo) sigue en espanol: hueco conocido, fuera de este PR.
-    for (const es of ["Solicitudes de derechos ARCO", "Todavía no guardas", "Responsable del tratamiento", "Guardar configuración", "Filtros", "Esperando confirmación del titular", "1 de 1"]) expect(texto, es).not.toContain(es);
+    for (const es of ["Solicitudes de derechos ARCO", "Todavía no guardas", "Responsable del tratamiento", "Guardar", "Filtros", "Esperando confirmación del titular", "1 de 1"]) expect(texto, es).not.toContain(es);
     for (const en of ["Waiting for the data owner to confirm", "Objection"]) expect(texto, en).toContain(en);
     expect(html).toContain('placeholder="Legal name or trade name"');
     expect(html).toContain('aria-label="ARCO requests"');
@@ -175,7 +175,7 @@ describe("etiquetas de lib/ y de la pagina (idioma activo)", () => {
 
   it("en espanol son las de siempre", () => {
     expect(AUDIT_LOG_ENTITY_TYPE_LABELS.configuracion).toBe("Configuración");
-    expect(AUDIT_LOG_ENTITY_TYPE_LABELS.acceso).toBe("Accesos a datos personales");
+    expect(AUDIT_LOG_ENTITY_TYPE_LABELS.acceso).toBe("Consulta de datos personales");
     expect(Object.keys(AUDIT_LOG_ENTITY_TYPE_LABELS)).toEqual(["producto", "promocion", "pedido", "repartidor", "staff", "configuracion", "exportacion", "acceso"]);
     expect(validarTurnosLocal(SIN_DIAS)).toBe('El turno "Comida" necesita al menos un día.');
     expect(formatoDia("2026-03-10")).toBe("10 mar");

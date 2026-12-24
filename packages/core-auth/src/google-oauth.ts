@@ -1,13 +1,11 @@
-// "Sign in with Google" para staff (las 6 verticales) — Google OAuth 2.0
-// Authorization Code + PKCE (RFC 7636), mismo mecanismo que atiende-hoteles ya
-// prueba en producción (`apps/api/src/lib/googleOAuth.ts` + `routes/
-// auth-google.ts` de ese repo) — Google es SOLO un proveedor de identidad,
+// "Sign in with Google" para staff — Google OAuth 2.0
+// Authorization Code + PKCE (RFC 7636). Google es SOLO un proveedor de identidad,
 // NUNCA reemplaza el JWT propio (ADR-004): tras verificar el id_token, se
 // emite la MISMA sesión que `POST /auth/login` ya emite hoy (ver
 // `apps/api/src/routes/auth-google.ts` de este monorepo).
 //
-// A diferencia de hoteles (que persiste `state`/`nonce`/`code_verifier` en una
-// tabla `oauth_state` con consumo atómico de un solo uso), este archivo firma
+// En vez de persistir `state`/`nonce`/`code_verifier` en una tabla con consumo
+// atómico de un solo uso, este archivo firma
 // esos tres valores + `purpose`/`vertical` en un JWT de corta duración (10 min,
 // `signOAuthState`/`verifyOAuthState` abajo) con el MISMO secreto de staff
 // (`jwtSecret`) — sin tabla nueva, sin estado en el servidor, sin job de
@@ -73,7 +71,7 @@ function secretKey(secret: string): Uint8Array {
 
 /** Firma el `state` anti-CSRF (RFC 6749 §10.12) con los datos que
  *  `/auth/google/callback` necesita recuperar tras el redirect de Google —
- *  10 minutos de vida, mismo TTL que la tabla `oauth_state` de hoteles usaba. */
+ *  10 minutos de vida. */
 export async function signOAuthState(claims: OAuthStateClaims, secret: string): Promise<string> {
   return new SignJWT({ ...claims, type: "google_oauth_state" })
     .setProtectedHeader({ alg: "HS256" })

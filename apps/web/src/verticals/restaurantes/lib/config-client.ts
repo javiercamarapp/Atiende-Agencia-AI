@@ -63,3 +63,38 @@ export async function fetchBranchTimezone(fetchImpl: typeof fetch, apiBaseUrl: s
 export async function updateBranchTimezone(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, zonaHoraria: string | null): Promise<BranchTimezoneConfig> {
   return sendJson<BranchTimezoneConfig>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/config/zona-horaria`, token, "PATCH", { zona_horaria: zonaHoraria });
 }
+
+// Datos para pagar por transferencia (pago-transferencia.ts, migracion 108): lo que el agente envia al cliente. Los leen owner/admin/staff; solo
+// el dueño de toda la organizacion los guarda (el servidor responde 403). Sin texto de sucursal, el agente usa el de la cuenta.
+/** Aviso por WhatsApp «su pedido va en camino» (toda la organización). `disponible: false` = la base todavía no lo guarda: siempre se envía. */
+export interface AvisoEnCamino {
+  readonly disponible: boolean;
+  readonly activo: boolean;
+}
+
+export function fetchAvisoEnCamino(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<AvisoEnCamino> {
+  return fetchJson<AvisoEnCamino>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/whatsapp/aviso-en-camino`, token);
+}
+
+export function guardarAvisoEnCamino(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, activo: boolean): Promise<AvisoEnCamino> {
+  return sendJson<AvisoEnCamino>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/whatsapp/aviso-en-camino`, token, "PUT", { activo });
+}
+
+export type AlcanceTransferencia = "cuenta" | "sucursal";
+export const DATOS_TRANSFERENCIA_MAX = 1000;
+
+export interface DatosTransferencia {
+  /** `false` = la base todavia no tiene la funcion: no se puede leer ni guardar. */
+  readonly disponible: boolean;
+  readonly cuenta: { readonly configurado: boolean; readonly texto: string | null };
+  readonly sucursal: { readonly configurado: boolean; readonly texto: string | null };
+}
+
+export async function fetchDatosTransferencia(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<DatosTransferencia> {
+  return fetchJson<DatosTransferencia>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/whatsapp/datos-transferencia`, token);
+}
+
+/** `texto: null` quita los datos de ese alcance. */
+export async function guardarDatosTransferencia(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, alcance: AlcanceTransferencia, texto: string | null): Promise<DatosTransferencia> {
+  return sendJson<DatosTransferencia>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/whatsapp/datos-transferencia`, token, "PUT", { alcance, texto });
+}

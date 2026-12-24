@@ -9,7 +9,7 @@ Por que existe: los tests de `packages/domain-restaurantes` corren contra el rep
 seguidas). Ninguno prueba que el advisory lock de `create_order_idempotent`, el ledger `claim_whatsapp_message`, el lease
 `claim_whatsapp_conversation` y el append atomico `whatsapp_append_turn` aguanten una carrera real.
 
-Garantia de que la carrera es real (mismo patron que `scripts/verify-citas-concurrencia`): una "pistola de salida" (un
+Garantia de que la carrera es real: una "pistola de salida" (un
 controlador retiene un advisory lock exclusivo, los N trabajadores se bloquean en el, se comprueba en `pg_locks` que todos
 esperan, y se liberan juntos).
 

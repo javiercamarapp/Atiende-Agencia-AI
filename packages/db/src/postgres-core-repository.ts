@@ -66,6 +66,8 @@ interface StaffUserRawRow {
   readonly created_via: StaffUserRow["createdVia"];
   readonly email_verified_at: string | null;
   readonly sessions_revoked_at: string | null;
+  /** `to_jsonb(...)->>`: "true"/"false", o null si la base no tiene la 0116. */
+  readonly segundo_factor_activo?: string | null;
 }
 
 interface MembershipRawRow {
@@ -214,6 +216,7 @@ function mapStaff(row: StaffUserRawRow): StaffUserRow {
     createdVia: row.created_via,
     emailVerifiedAt: row.email_verified_at,
     sessionsRevokedAt: row.sessions_revoked_at,
+    ...(row.segundo_factor_activo === "true" || row.segundo_factor_activo === "false" ? { segundoFactorActivo: row.segundo_factor_activo === "true" } : {}),
   };
 }
 
@@ -387,8 +390,9 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
   // patrón exacto que `core.find_staff_by_google_sub` (0008).
   async findStaffByEmail(email: string): Promise<StaffUserRow | null> {
     const { rows } = await this.db.query<StaffUserRawRow>(
-      `select id, email, full_name, password_hash, created_via, email_verified_at, sessions_revoked_at
-       from core.find_staff_by_email($1);`,
+      `select id, email, full_name, password_hash, created_via, email_verified_at, sessions_revoked_at,
+              to_jsonb(s)->>'segundo_factor_activo' as segundo_factor_activo
+       from core.find_staff_by_email($1) s;`,
       [email],
     );
     return rows[0] ? mapStaff(rows[0]) : null;
@@ -396,8 +400,9 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
 
   async findStaffById(id: string): Promise<StaffUserRow | null> {
     const { rows } = await this.db.query<StaffUserRawRow>(
-      `select id, email, full_name, password_hash, created_via, email_verified_at, sessions_revoked_at
-       from core.find_staff_by_id($1);`,
+      `select id, email, full_name, password_hash, created_via, email_verified_at, sessions_revoked_at,
+              to_jsonb(s)->>'segundo_factor_activo' as segundo_factor_activo
+       from core.find_staff_by_id($1) s;`,
       [id],
     );
     return rows[0] ? mapStaff(rows[0]) : null;
@@ -729,8 +734,7 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
     }
   }
 
-  // ---- Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de
-  // hoteles") — sesión de sistema (igual que login/accept-invite arriba). Ambas rutas
+  // ---- Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel") — sesión de sistema (igual que login/accept-invite arriba). Ambas rutas
   // pasan por funciones SQL `security definer` (`migrations/0003_refresh_token_
   // revocation.sql`) por el MISMO motivo que `core.accept_staff_invite`: el rol
   // `authenticated` sin `auth.uid()` (sesión de sistema) no tiene ningún GRANT directo
@@ -757,8 +761,9 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
 
   async findStaffByGoogleSub(sub: string): Promise<StaffUserRow | null> {
     const { rows } = await this.db.query<StaffUserRawRow>(
-      `select id, email, full_name, password_hash, created_via, email_verified_at, sessions_revoked_at
-       from core.find_staff_by_google_sub($1);`,
+      `select id, email, full_name, password_hash, created_via, email_verified_at, sessions_revoked_at,
+              to_jsonb(s)->>'segundo_factor_activo' as segundo_factor_activo
+       from core.find_staff_by_google_sub($1) s;`,
       [sub],
     );
     return rows[0] ? mapStaff(rows[0]) : null;
@@ -774,8 +779,9 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
 
   async consumeMagicLinkToken(tokenHash: string): Promise<StaffUserRow | null> {
     const { rows } = await this.db.query<StaffUserRawRow>(
-      `select id, email, full_name, password_hash, created_via, email_verified_at, sessions_revoked_at
-       from core.consume_magic_link_token($1);`,
+      `select id, email, full_name, password_hash, created_via, email_verified_at, sessions_revoked_at,
+              to_jsonb(s)->>'segundo_factor_activo' as segundo_factor_activo
+       from core.consume_magic_link_token($1) s;`,
       [tokenHash],
     );
     return rows[0] ? mapStaff(rows[0]) : null;
@@ -787,8 +793,9 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
 
   async consumeAuthExchangeCode(codeHash: string): Promise<StaffUserRow | null> {
     const { rows } = await this.db.query<StaffUserRawRow>(
-      `select id, email, full_name, password_hash, created_via, email_verified_at, sessions_revoked_at
-       from core.consume_auth_exchange_code($1);`,
+      `select id, email, full_name, password_hash, created_via, email_verified_at, sessions_revoked_at,
+              to_jsonb(s)->>'segundo_factor_activo' as segundo_factor_activo
+       from core.consume_auth_exchange_code($1) s;`,
       [codeHash],
     );
     return rows[0] ? mapStaff(rows[0]) : null;
@@ -933,16 +940,6 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
       if (code === "P0002") throw new ProspectoNotFoundError();
       throw err;
     }
-  }
-
-  async ensureDemoAccessForSuperadmin(callerId: string, vertical: string): Promise<{ readonly organizationId: string; readonly slug: string }> {
-    const { rows } = await this.db.query<{ demo_organization_id: string; demo_slug: string }>(
-      `select demo_organization_id, demo_slug from core.ensure_demo_access_for_superadmin($1, $2);`,
-      [callerId, vertical],
-    );
-    const row = rows[0];
-    if (!row) throw new Error("ensure_demo_access_for_superadmin no devolvió ninguna fila.");
-    return { organizationId: row.demo_organization_id, slug: row.demo_slug };
   }
 
   // ---- Suscripción SaaS propia de Atiende — ver el contrato completo en

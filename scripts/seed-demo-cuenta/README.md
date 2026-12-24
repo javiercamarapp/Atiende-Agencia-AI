@@ -50,7 +50,7 @@ Pasos exactos:
 - Sin `--apply` nunca escribe. Solo lee `SEED_DATABASE_URL` (a propósito **no** `DATABASE_URL`) y comparte las reglas de `target-safety.ts` con el seed de PM: imprime la base, la marca `(local)`/`(REMOTA)` y exige `--confirm-host=<host exacto>` si no es local.
 - Antes de escribir comprueba que el esquema tenga las columnas que el seed usa (mismo preflight que PM, más `demo_organization`); si faltan, lista las migraciones y sale con código 3.
 - Todo en una sola transacción, acotado a la organización `demo-cadena`; si ese slug existe en otra vertical, aborta.
-- Sin secretos ni usuarios: no crea credenciales ni membresías. La voz se carga **deshabilitada** (sin gasto de proveedores). No genera pedidos.
+- Sin secretos ni usuarios: no crea credenciales ni membresías. La voz se carga **deshabilitada** (sin gasto de proveedores). Los pedidos ficticios van aparte (`--emit-sql-operacion`).
 
 ## Idempotencia
 
@@ -67,6 +67,31 @@ E1 lo corre dos veces seguidas y exige los conteos exactos; E2 lo corre con un n
 de un usuario existente (los textos quedan literales, hay una sola membresía owner y el esquema `core` sigue ahí). `assertions.sql` es generado
 (`npx vite-node scripts/verify-restaurantes-seed-demo-cuenta/generar-assertions.ts`) y un test de vitest falla si se desincroniza.
 
-## Pendiente (hueco conocido)
+## Operación ficticia (`--emit-sql-operacion`): que ninguna pantalla se vea vacía
 
-- No incluye volumen de pedidos ficticios.
+```
+npx vite-node scripts/seed-demo-cuenta/seed-demo-cuenta.ts -- --emit-sql-operacion=demo-operacion.sql
+npx vite-node scripts/seed-demo-cuenta/seed-demo-cuenta.ts -- --emit-sql-operacion-limpiar=demo-operacion-limpiar.sql   # retira solo lo sembrado
+```
+
+Se pega completo en el SQL Editor (rol `postgres`), **después** de la siembra base. Genera dentro de la base ~350 clientes, 90 días de pedidos (~43 al día, con picos de comida y cena
+y fin de semana), pedidos vivos de hoy en todos los estados, repartidores con posición, conversaciones de WhatsApp, llamadas, aprobaciones, agregados, llamadas por devolver, cierres, liquidaciones de
+Rappi y Uber Eats, SoftRestaurant, costos, turnos y avisos. Fuente: `packages/domain-restaurantes/src/seed/demo-cuenta/operacion-{sql,datos}.ts`; el archivo emitido sale compactado.
+
+- **Refrescar antes de cada presentación**: volver a pegarlo reemplaza solo lo sembrado y ancla las fechas a hoy. Lo vivo envejece solo: los agregados por validar vencen a los 20 min y la
+  posición del repartidor deja de ser «reciente» a los 5 min; córralo unos minutos antes.
+- **Un día calendario sale siempre igual** (la semilla es la fecha): refrescar no cambia la historia, solo mueve la ventana.
+- **Aborta sin escribir** si la organización no está marcada como demo, si tiene un número de WhatsApp conectado, los avisos por correo o SoftRestaurant encendidos, o si ya hay pedidos que no son de la
+  siembra (los del widget público no cuentan). Para conservar esos pedidos y seguir: `--conservar-pedidos-ajenos`.
+- **Nada se envía**: sin correos en los pedidos, sin consentimientos, sin canal y con las colas vacías; si quedara algo pendiente, la propia transacción se revierte. No consume la secuencia global de folios.
+- **Orden con la migración 200** (venta directa sin plataformas): cierres y SoftRestaurant se arman según la versión que tenga la base. Aplique la 200 junto con su despliegue y corra esto **después**;
+  si se corrió antes, basta con volver a pegarlo. Con el código nuevo y la base sin la 200, Conciliación muestra diferencias por los pedidos de Rappi y Uber.
+- **Diferencias a propósito**: un cierre $180 abajo, un pedido liquidado $65 abajo y, una vez cada 28 días, $240 menos en SoftRestaurant. Todo lo demás cuadra.
+- **Personal ficticio**: 14 fichas `@personal.eltizonnorteno.example` sin contraseña ni teléfono de acceso (nadie puede entrar con ellas).
+- **Configuración**: solo se pone la que falte (plazos del autopiloto, metas, terminal, tarifa de envío, turnos, costos); nunca pisa la del dueño.
+- **Tablas de solo agregar**: SoftRestaurant y los costos no admiten borrado. La limpieza marca SoftRestaurant como reemplazado (deja de contar) y deja los costos con la nota «Dato ficticio de la demo».
+- **No se siembra** (y por qué): historial de cambios (`audit_log`) y solicitudes de privacidad (tablas inmutables), campañas de reactivación (nadie tiene consentimiento), entrega de mensajes de WhatsApp
+  (exigiría filas en la cola de envío) y logos (el repo no tiene ninguno ficticio en `https`).
+
+Verificación: `scripts/verify-restaurantes-demo-operacion/` (en el gate de Postgres real) y, a mano, `verificar-servicios.ts` de esa carpeta, que abre las pantallas con los servicios reales y corre los
+barridos programados contra una base local.

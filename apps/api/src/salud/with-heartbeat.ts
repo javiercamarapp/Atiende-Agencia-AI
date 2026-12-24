@@ -27,8 +27,7 @@
 //
 // `CronPartialFailureError` (r4-fix-crons-transaccion-por-unidad) -- cierra el
 // hallazgo de auditoría a1b #1/#2 punto (5): con el barrido corregido a
-// "una transacción POR unidad" (property/organización, ver
-// `../routes/verticals/hoteles/night-audit.ts` y hermanos), cada unidad que
+// "una transacción POR unidad" (property/organización), cada unidad que
 // falla YA aísla su propio ROLLBACK real -- pero el handler HTTP seguía sin
 // lanzar cuando `failures.length > 0` (el body ya reportaba `ok:false` con el
 // detalle, pero nunca llegaba a `catch` de este wrapper), así que el latido

@@ -55,7 +55,7 @@ describe("Viajes", () => {
   it("lista por salir y en camino; sin seleccion el boton Salió esta bloqueado; 90 min = alerta roja", async () => {
     const f = vi.fn(async () => json(200, viajes([tarjeta(146)], [tarjeta(141, { estado: "en_camino", minutos: 104, repartidorId: CHOFER, salioAt: new Date().toISOString() })])));
     await montar(f);
-    expect((f.mock.calls[0] as unknown as [string])[0]).toBe("https://api.test/v1/restaurantes/prop-1/admin/operacion/viajes?propertyId=prop-1");
+    expect((f.mock.calls[0] as unknown as [string])[0]).toBe("https://api.test/v1/restaurantes/prop-1/admin/operacion/viajes");
     expect(textos()).toContain("#146 · Cliente 146");
     expect(boton(/^Salió/).disabled).toBe(true);
     expect(document.querySelector('[role="alert"]')?.textContent).toContain("más de 90 minutos");

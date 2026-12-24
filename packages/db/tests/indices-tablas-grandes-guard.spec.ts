@@ -35,7 +35,7 @@ function arbol(migracion: string, concurrente?: string): { migrationsDir: string
 
 describe("revisarIndicesTablasGrandes", () => {
   it("rechaza un create index sobre una tabla grande sin lock_timeout ni gemelo concurrente", () => {
-    const { migrationsDir, concurrentesDir } = arbol("create index foo_idx on rentas.mensaje (conversacion_id, creado_en);\n");
+    const { migrationsDir, concurrentesDir } = arbol("create index foo_idx on core.llm_usage_daily (organization_id, usage_date);\n");
     const problemas = revisarIndicesTablasGrandes(migrationsDir, concurrentesDir);
     expect(problemas.map((p) => p.motivo).sort()).toEqual(["sin_gemelo_concurrente", "sin_lock_timeout"]);
     expect(problemas[0]?.indice).toBe("foo_idx");
@@ -51,7 +51,7 @@ describe("revisarIndicesTablasGrandes", () => {
 
   it("detecta tablas *_audit_log y *outbox de cualquier esquema", () => {
     const { migrationsDir, concurrentesDir } = arbol(
-      "set lock_timeout = '5s';\ncreate index a_idx on hoteles.fraude_audit_log (x);\ncreate index b_idx on licitaciones.whatsapp_outbox (y);\n",
+      "set lock_timeout = '5s';\ncreate index a_idx on core.fraude_audit_log (x);\ncreate index b_idx on restaurantes.whatsapp_outbox (y);\n",
     );
     expect(revisarIndicesTablasGrandes(migrationsDir, concurrentesDir).map((p) => p.indice)).toEqual(["a_idx", "b_idx"]);
   });
@@ -60,7 +60,7 @@ describe("revisarIndicesTablasGrandes", () => {
     const root = tmp("idx-grandes-viejo-");
     const migrationsDir = path.join(root, "m");
     mkdirSync(migrationsDir);
-    writeFileSync(path.join(migrationsDir, "20240101000166_022_x.sql"), "create index z on rentas.audit_log (a);\n");
+    writeFileSync(path.join(migrationsDir, "20240101000166_022_x.sql"), "create index z on restaurantes.audit_log (a);\n");
     writeFileSync(path.join(migrationsDir, "20240101000950_0200_y.sql"), "create index w on core.organization (a);\n");
     expect(revisarIndicesTablasGrandes(migrationsDir, path.join(root, "nada"))).toEqual([]);
   });
@@ -74,7 +74,7 @@ describe("revisarIndicesTablasGrandes", () => {
   });
 
   it("la lista de tablas grandes cubre las del alcance de Ola 4", () => {
-    for (const t of ["rentas.mensaje", "core.llm_usage_daily", "core.billing_webhook_log", "x.audit_log", "core.authz_audit_log", "citas.messaging_outbox"]) {
+    for (const t of ["core.llm_usage_daily", "core.billing_webhook_log", "x.audit_log", "core.authz_audit_log", "restaurantes.messaging_outbox"]) {
       expect(TABLAS_GRANDES.some((re) => re.test(t)), t).toBe(true);
     }
   });

@@ -9,7 +9,7 @@
 //
 // El error 190 NO cuenta ademas como "falla de proveedor": tiene su propia alerta, mas accionable (renovar el token).
 import type { TenantDbSession } from "@atiende/core-tenancy";
-import { emitirNotificacion } from "@atiende/db";
+import { emitirNotificacionConCorreo } from "../avisos-correo-duenio.ts";
 import { diaMerida } from "./dia.ts";
 
 /** Fallas del proveedor en la corrida a partir de las cuales (sin ningun envio exitoso de la organizacion) se alerta. */
@@ -71,10 +71,10 @@ export async function emitirAlertasProveedor(session: TenantDbSession, diagnosti
   };
   for (const d of diagnosticos) {
     if (d.tokenInvalido) {
-      contar((await emitirNotificacion(session, { evento: "restaurantes.whatsapp.token_invalido", organizationId: d.organizationId, clave: `whatsapp:${dia}` })).estado);
+      contar((await emitirNotificacionConCorreo(session, { evento: "restaurantes.whatsapp.token_invalido", organizationId: d.organizationId, clave: `whatsapp:${dia}` })).estado);
     }
     if (d.proveedorFalla) {
-      contar((await emitirNotificacion(session, { evento: "restaurantes.proveedor.falla", organizationId: d.organizationId, clave: `whatsapp:${dia}`, parametros: { proveedor: "whatsapp" } })).estado);
+      contar((await emitirNotificacionConCorreo(session, { evento: "restaurantes.proveedor.falla", organizationId: d.organizationId, clave: `whatsapp:${dia}`, parametros: { proveedor: "whatsapp" } })).estado);
     }
   }
   return { evaluadas, emitidas, sinNuevas, errores };

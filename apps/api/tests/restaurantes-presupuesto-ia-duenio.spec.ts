@@ -57,7 +57,7 @@ describe("aviso al dueño: presupuesto de IA al 80 %", () => {
 
   it("organizacion de OTRO vertical (la base dice false): NO hay aviso al dueño de restaurantes", async () => {
     const m = motor(esRestaurantes(false));
-    await new ProductionOrgMonthlyBudgetStore(m.engine).reserve("org-hotel", "r1", 5, "hoteles:data_chat");
+    await new ProductionOrgMonthlyBudgetStore(m.engine).reserve("org-otro-giro", "r1", 5, "otro_giro:data_chat");
     expect(m.emisiones.filter((e) => e.evento === "restaurantes.ia.presupuesto_umbral")).toEqual([]);
   });
 

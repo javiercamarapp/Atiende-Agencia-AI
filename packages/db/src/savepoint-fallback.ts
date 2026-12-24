@@ -1,5 +1,5 @@
 // runWithSavepointFallback — corrector prioritario (auditoría a1, hallazgos CRITICO
-// "citas pierde reservas en silencio" y ALTO "invitar/administrar staff sigue roto
+// "se pierden escrituras en silencio" y ALTO "invitar/administrar staff sigue roto
 // contra la base sin migrar"). CAUSA RAÍZ COMÚN que ambos hallazgos comparten: el
 // patrón ya establecido en este repo ("capturar un SQLSTATE de función/tabla/columna
 // inexistente y caer al camino anterior a la migración pendiente", ver PR #149 —
@@ -20,8 +20,7 @@
 // `SAVEPOINT` antes del intento primario y `ROLLBACK TO SAVEPOINT` (que SÍ está
 // exento del bloqueo de "transacción abortada") antes de intentar el camino de
 // respaldo. Mismo patrón ya usado a mano en
-// `domain-citas/src/postgres-repository.ts::upsertCustomer` (`sp_upsert_customer_
-// race`) y en `domain-restaurantes` — este helper es la versión reutilizable, para no
+// `domain-restaurantes` — este helper es la versión reutilizable, para no
 // repetir a mano el SAVEPOINT/ROLLBACK TO SAVEPOINT/RELEASE en cada sitio nuevo.
 //
 // Uso — DOS formas:

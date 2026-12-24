@@ -20,7 +20,7 @@ const record = /message_usage_record/;
 const emit = /core\.emit_notification/;
 
 function registro(cruce: string, extra: Record<string, unknown> = {}) {
-  return [{ r: { registrado: true, periodo: "2026-10-01", cruce, usado: 801, limite: 1000, accion: "avisar", excedente: 0, slug: "hotel-a", ...extra } }];
+  return [{ r: { registrado: true, periodo: "2026-10-01", cruce, usado: 801, limite: 1000, accion: "avisar", excedente: 0, slug: "resto-a", ...extra } }];
 }
 
 /** Sesion que ademas captura los parametros de cada consulta. */
@@ -48,13 +48,13 @@ describe("medidor de mensajes: despues de enviar", () => {
     const [org, sup] = emisiones as [(typeof emisiones)[0], (typeof emisiones)[0]];
     expect(org.params[0]).toBe(ORG);
     expect(org.params[2]).toBe("restaurantes.plan.mensajes_80");
-    expect(org.params[5]).toBe("Va en el 80 por ciento del tope de mensajes de su plan");
+    expect(org.params[5]).toBe("Vas en el 80 por ciento del tope de mensajes de tu plan");
     expect(org.params[6]).toBe("Mensajes del mes: 801 de 1000.");
     expect(org.params[7]).toBe("/restaurantes/{orgSlug}/plan");
     expect(org.params[10]).toBe(`restaurantes.plan.mensajes_80:${ORG}:2026-10-01`);
     expect(sup.params[0]).toBeNull();
     expect(sup.params[2]).toBe("superadmin.plan.mensajes_80");
-    expect(sup.params[6]).toBe("Organización: hotel-a. Mensajes del mes: 801 de 1000.");
+    expect(sup.params[6]).toBe("Organización: resto-a. Mensajes del mes: 801 de 1000.");
     expect(sup.params[10]).toBe(`superadmin.plan.mensajes_80:${ORG}:2026-10-01`);
     for (const e of emisiones) expect(String(e.params[5]) + String(e.params[6])).not.toMatch(/@|\d{7,}/);
   });

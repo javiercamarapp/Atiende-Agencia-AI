@@ -1,4 +1,4 @@
-// Etiquetas legibles de los roles de cada vertical, para la tarjeta de usuario del Sidebar (pie del
+// Etiquetas legibles de los roles de restaurantes, para la tarjeta de usuario del Sidebar (pie del
 // marco de Likida: nombre + rol en mayusculas). Solo es presentacion: el rol real que decide permisos
 // sigue siendo el de la sesion y el servidor es la unica autoridad (ver los *_NAV_ROLES de cada shell).
 //
@@ -12,25 +12,6 @@ export const CLAVES_ROL: Readonly<Record<string, Clave>> = {
   admin: "rol.admin",
   staff: "rol.staff",
   repartidor: "rol.repartidor",
-  gm: "rol.gm",
-  frontdesk: "rol.frontdesk",
-  reservations: "rol.reservations",
-  housekeeping: "rol.housekeeping",
-  maintenance: "rol.maintenance",
-  fnb: "rol.fnb",
-  accountant: "rol.accountant",
-  contador: "rol.contador",
-  auditor: "rol.auditor",
-  readonly: "rol.readonly",
-  analyst: "rol.analyst",
-  writer: "rol.writer",
-  reviewer: "rol.reviewer",
-  viewer: "rol.viewer",
-  admin_gestora: "rol.adminGestora",
-  "operador:acceso_total": "rol.operadorAccesoTotal",
-  "operador:calendario_mensajeria": "rol.operadorCalendarioMensajeria",
-  "operador:solo_calendario": "rol.operadorSoloCalendario",
-  limpieza: "rol.limpieza",
 };
 
 /**

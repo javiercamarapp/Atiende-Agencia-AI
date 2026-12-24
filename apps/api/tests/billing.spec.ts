@@ -561,27 +561,6 @@ describe("POST /billing/webhook -- rate limiting real (conversation:inbound-webh
     }
     expect(last!.status).toBe(429);
   });
-
-  // Hallazgo de revisión real (ronda r5, bloqueante 2 del PR #167): esta clave
-  // era byte-idéntica a la de `hoteles/cfdi-webhook.ts` -- tráfico NO
-  // autenticado contra /billing/webhook agotaba el bucket que ese webhook
-  // consulta DESPUÉS de verificar su propia firma (tope 60, no 120).
-  it("agotar el límite de /billing/webhook NO agota el bucket de /hoteles/cfdi/webhook (claves distintas pese a compartir categoría e IP)", async () => {
-    const base = await buildTestDeps();
-    const deps = { ...base.deps, saasBillingWebhookSecret: WEBHOOK_SECRET };
-    const app = buildApp(deps);
-    const payload = buildCheckoutCompletedEvent({ id: "evt_rl_cfdi_isolation", created: Math.floor(Date.now() / 1000), customer: "cus_rl_cfdi_isolation", tenantId: base.organizationId });
-
-    for (let i = 0; i < 121; i += 1) {
-      await app.request("/billing/webhook", rawRequestInit(payload, { "stripe-signature": `t=1,v1=firma-invalida-aislamiento-${i}` }));
-    }
-
-    // El bucket de CFDI (tope 60) sigue en cero -- una firma de PAC inválida
-    // sigue respondiendo 401 (firma), nunca 429 (que probaría que el bucket ya
-    // venía agotado por el tráfico de arriba).
-    const cfdiRes = await app.request("/hoteles/cfdi/webhook", rawRequestInit(JSON.stringify({ evento: "x" }), { "x-pac-signature": "firma-invalida" }));
-    expect(cfdiRes.status).not.toBe(429);
-  });
 });
 
 // Bitácora completa de `POST /billing/webhook` (`core.billing_webhook_log`,

@@ -54,7 +54,7 @@ export interface AuditSink {
  * base de datos — mismo rol que `fakeEngine` en core-auth/tests/middleware.spec.ts.
  * Una app real conecta una implementación que escribe a
  * `core.authz_audit_log` (packages/db) o reutiliza `admin_audit_log` si la
- * vertical ya la tiene (hoteles: `packages/db/migrations/0008_audit_log.sql`).
+ * vertical ya la tiene.
  */
 export class InMemoryAuditSink implements AuditSink {
   readonly entries: AuthzAuditEntry[] = [];

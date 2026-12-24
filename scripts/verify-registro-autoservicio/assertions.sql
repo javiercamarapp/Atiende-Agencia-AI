@@ -43,7 +43,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select core.registro_autoservicio_solicitar('hoteles', 'correo', 'x@example.com', 'Hotel', 'Centro', 'Ana', null, repeat('d', 64), repeat('o', 64), 30) as should_fail;
+select core.registro_autoservicio_solicitar('otro_giro', 'correo', 'x@example.com', 'Otro', 'Centro', 'Ana', null, repeat('d', 64), repeat('o', 64), 30) as should_fail;
 rollback;
 
 \echo 'A5. zona horaria inventada -- RECHAZADO'

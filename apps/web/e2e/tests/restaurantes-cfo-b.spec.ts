@@ -23,10 +23,10 @@ test.describe("restaurantes CFO B @humo", () => {
     await iniciarSesion("restaurantes", "owner");
     const secciones: ReadonlyArray<readonly [string, string, string]> = [
       ["clientes", "cfo-clientes", "Clientes nuevos por semana"],
-      ["platillos", "cfo-platillos", "Popularidad × ingreso"],
+      ["platillos", "cfo-platillos", "Qué platillos te convienen"],
       ["patrones", "cfo-patrones", "Colonias"],
       ["operacion", "cfo-operacion", "Costo del agente"],
-      ["softrestaurant", "cfo-softrestaurant", "Importar reporte de SoftRestaurant"],
+      ["softrestaurant", "cfo-softrestaurant", "Reportes de SoftRestaurant"],
     ];
     await page.goto(`${BASE}/resumen?${RANGO}`);
     await expect(page.getByTestId("hallazgo").first()).toBeVisible();
@@ -45,12 +45,12 @@ test.describe("restaurantes CFO B @humo", () => {
   test("Clientes: aviso permanente de mostrador, «el total no es la suma» y ningún nombre ni teléfono", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`${BASE}/clientes?${RANGO}`);
-    await expect(page.getByTestId("clientes-aviso-mostrador")).toContainText("los clientes de mostrador no se identifican");
-    await expect(page.getByTestId("clientes-multisucursal")).toContainText("el total no es la suma");
+    await expect(page.getByTestId("clientes-aviso-mostrador")).toContainText("al cliente de mostrador no se le identifica");
+    await expect(page.getByTestId("clientes-multisucursal")).toContainText("por eso la suma de sucursales da");
     await expect(page.getByTestId("clientes-leyenda-frecuente")).toContainText("Frecuente");
     const texto = await page.getByTestId("cfo-clientes").innerText();
     expect(texto).not.toMatch(/@|\+?\d{10}/);
-    await page.getByRole("button", { name: "Ver pedidos del periodo (con alias de cliente)" }).click();
+    await page.getByRole("button", { name: "Ver pedidos del periodo" }).click();
     const dialogo = page.getByRole("dialog", { name: "Pedidos que respaldan esta cifra" });
     await expect(dialogo).toBeVisible();
     expect(await dialogo.innerText()).not.toMatch(/@|\+?\d{10}/);
@@ -63,8 +63,8 @@ test.describe("restaurantes CFO B @humo", () => {
     await expect(page.getByTestId("colonias-privacidad")).toContainText("(otras)");
     await expect(page.getByTestId("ranking-fila").filter({ hasText: "(otras)" }).first()).toBeVisible();
     await page.goto(`${BASE}/operacion?${RANGO}`);
-    await expect(page.getByTestId("meta-no-medido")).toContainText("no es $0");
-    await expect(page.locator("tr[data-tipo=conjunto]")).toContainText("p90 del conjunto, no suma");
+    await expect(page.getByTestId("costo-agente")).toContainText("Sin cobros de Meta registrados");
+    await expect(page.locator("tr[data-tipo=conjunto]")).toContainText("Todas");
     vigilante.verificar();
   });
 
@@ -73,13 +73,13 @@ test.describe("restaurantes CFO B @humo", () => {
     await page.goto(`${BASE}/softrestaurant?${RANGO}`);
     // Sin reporte: estado vacío grande y lotes vacíos.
     await expect(page.getByText("Sin datos de mostrador de SoftRestaurant", { exact: true })).toBeVisible();
-    await expect(page.getByText("Sube el reporte de ventas por tipo de servicio o el listado de cuentas")).toBeVisible();
+    await expect(page.getByText("Sube un reporte para ver cuánto vendes en mostrador")).toBeVisible();
     await expect(page.getByTestId("sr-lotes")).toContainText("Todavía no cargas ningún reporte");
     // (a) comandas
-    await expect(page.getByTestId("sr-comandas")).toContainText("Tasa de captura");
+    await expect(page.getByTestId("sr-comandas")).toContainText("Ya capturadas");
 
     await page.getByTestId("sr-importar-abrir").click();
-    const dialogo = page.getByRole("dialog", { name: "Importar reporte de SoftRestaurant" });
+    const dialogo = page.getByRole("dialog", { name: "Importar reporte" });
     await expect(dialogo).toBeVisible();
     await elegirValor(dialogo.getByTestId("sr-sucursal"), T2);
     await dialogo.locator("#sr-archivo").setInputFiles(archivo("sr-cuentas-SINTETICO.csv"));
@@ -106,7 +106,7 @@ test.describe("restaurantes CFO B @humo", () => {
     await expect(page.locator("tr[data-semaforo=verde]").first().getByTestId("semaforo")).toHaveText("Cuadra");
     await expect(page.locator("tr[data-semaforo=ambar]").first().getByTestId("semaforo")).toHaveText("Revisar");
     await expect(page.locator("tr[data-semaforo=rojo]").first().getByTestId("semaforo")).toHaveText("No cuadra");
-    await expect(page.getByTestId("cfo-softrestaurant")).toContainText("el cuadre por pedido llega con el folio estructurado (fase 2)");
+    await expect(page.getByTestId("cfo-softrestaurant")).toContainText("Comparación por día, no por pedido");
 
     // El mismo archivo con el mismo mapeo: «Este archivo ya estaba cargado».
     await page.getByTestId("sr-importar-abrir").click();
@@ -126,7 +126,7 @@ test.describe("restaurantes CFO B @humo", () => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`${BASE}/softrestaurant?${RANGO}`);
     await page.getByTestId("sr-importar-abrir").click();
-    const dialogo = page.getByRole("dialog", { name: "Importar reporte de SoftRestaurant" });
+    const dialogo = page.getByRole("dialog", { name: "Importar reporte" });
     await elegirValor(dialogo.getByTestId("sr-sucursal"), T2);
     await dialogo.locator("#sr-archivo").setInputFiles(archivo("sr-resumen-servicio-SINTETICO.xlsx"));
     await esperarValor(dialogo.getByTestId("sr-tipo"), "resumen_servicio");
@@ -143,7 +143,7 @@ test.describe("restaurantes CFO B @humo", () => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`${BASE}/softrestaurant?${RANGO}`);
     await page.getByTestId("sr-importar-abrir").click();
-    const dialogo = page.getByRole("dialog", { name: "Importar reporte de SoftRestaurant" });
+    const dialogo = page.getByRole("dialog", { name: "Importar reporte" });
     await elegirValor(dialogo.getByTestId("sr-sucursal"), T2);
     await dialogo.locator("#sr-archivo").setInputFiles(archivo("sr-con-columna-personal-SINTETICO.csv"));
     const aviso = dialogo.getByTestId("sr-columnas-excluidas");

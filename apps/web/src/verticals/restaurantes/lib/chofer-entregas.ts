@@ -47,7 +47,7 @@ export function minutosEnCamino(e: Pick<EntregaChofer, "salioAt" | "minutos">, a
 export function registrarCerrados(previo: ReadonlyMap<string, number>, entregas: readonly EntregaChofer[], ahoraMs: number): Map<string, number> {
   const siguiente = new Map<string, number>();
   for (const e of entregas) {
-    if (e.estado === "en_camino") continue;
+    if (e.estado === "en_camino" || e.estado === "por_salir") continue;
     siguiente.set(e.id, previo.get(e.id) ?? ahoraMs);
   }
   return siguiente;
@@ -56,7 +56,7 @@ export function registrarCerrados(previo: ReadonlyMap<string, number>, entregas:
 /** Lo que se pinta: las activas siempre; las cerradas solo mientras no pasen 2 min desde que se vieron cerradas. */
 export function visiblesEnPantalla(entregas: readonly EntregaChofer[], cerradosVistos: ReadonlyMap<string, number>, ahoraMs: number): readonly EntregaChofer[] {
   return entregas.filter((e) => {
-    if (e.estado === "en_camino") return true;
+    if (e.estado === "en_camino" || e.estado === "por_salir") return true;
     const visto = cerradosVistos.get(e.id);
     return visto === undefined || ahoraMs - visto < VISIBLE_TRAS_ENTREGA_MS;
   });

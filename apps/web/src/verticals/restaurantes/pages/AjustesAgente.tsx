@@ -7,8 +7,7 @@
 //   * clonacion de voz: no se construye (Gemini no clona): estado honesto.
 // La voz, el saludo por sucursal y el conocimiento automatico viven aqui mismo como secciones propias.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Info } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Selector, PageContainer, PageHeader, RadioSegmentado, StatusBadge, Switch, formatMoney, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Selector, PageContainer, PageHeader, RadioSegmentado, StatusBadge, Switch, useT } from "@atiende/ui";
 import { restaurantesAjustesAgente } from "@atiende/ui/i18n/restaurantes/ajustesAgente";
 import { fechaCortaEsMx } from "../../../lib/formato-fecha.ts";
 import { fetchAjustesAgente, guardarAjustesAgente } from "../lib/ajustes-agente-client.ts";
@@ -52,7 +51,9 @@ function SelectorTemperatura({ nombre, etiqueta, valor, onCambio, deshabilitado 
   );
 }
 
-export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }: AjustesAgentePageProps) {
+export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio, capacidades }: AjustesAgentePageProps) {
+  // Sin agente de voz en la cuenta, los ajustes de llamadas no se muestran (se conservan tal cual al guardar).
+  const conVoz = capacidades?.voz !== false;
   const t = useT(restaurantesAjustesAgente);
   const [carga, setCarga] = useState<Carga<AjustesAgenteVista>>({ estado: "cargando" });
   const [guardado, setGuardado] = useState<AjustesAgente | null>(null);
@@ -163,7 +164,7 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
             <CardHeader>
               <CardTitle>{t("restaurantes.ajustesAgente.whatsapp.titulo")}</CardTitle>
               <CardDescription>
-                {t("restaurantes.ajustesAgente.whatsapp.descripcion")} <span data-testid="aplica-whatsapp">{t("restaurantes.ajustesAgente.aplica", { cuando: vista.aplicaEn.whatsappModeloYTemperatura === "ahora" ? t("restaurantes.ajustesAgente.aplica.siguienteMensaje") : vista.aplicaEn.whatsappModeloYTemperatura })}</span>
+                {t("restaurantes.ajustesAgente.whatsapp.descripcion")} <span data-testid="aplica-whatsapp">{t("restaurantes.ajustesAgente.aplica.siguienteMensaje")}</span>
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
@@ -181,13 +182,12 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
                 </Selector>
                 {modeloWhatsapp ? (
                   <p className="mt-1.5 text-xs text-muted-foreground" data-testid="costo-whatsapp">
-                    {modeloWhatsapp.descripcion} {t("restaurantes.ajustesAgente.costoEstimado", { costo: costoPorMil(modeloWhatsapp.costoWhatsappMicroUsdPorMensaje, "mensajes") })}
+                    {t("restaurantes.ajustesAgente.costoEstimado", { costo: costoPorMil(modeloWhatsapp.costoWhatsappMicroUsdPorMensaje, "mensajes") })}
                     {modeloWhatsapp.precioVerificadoEn ? t("restaurantes.ajustesAgente.precioVerificado", { fecha: fechaCorta(modeloWhatsapp.precioVerificadoEn) }) : ""}.
                   </p>
                 ) : null}
                 <p className="mt-1 text-xs text-muted-foreground" data-testid="supuestos-costo">
-                  <Info aria-hidden="true" className="mr-1 inline size-3 align-[-2px]" strokeWidth={1.75} />
-                  {t("restaurantes.ajustesAgente.supuesto", { entrada: formatMoney(vista.supuestosCosto.whatsappMensaje.tokensEntrada, 0), salida: formatMoney(vista.supuestosCosto.whatsappMensaje.tokensSalida, 0) })} {vista.supuestosCosto.nota} {t("restaurantes.ajustesAgente.respaldo")}
+                  {t("restaurantes.ajustesAgente.supuesto")} {t("restaurantes.ajustesAgente.respaldo")}
                 </p>
               </div>
               <div>
@@ -203,7 +203,7 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
             </CardContent>
           </Card>
 
-          {presetHumano ? (
+          {presetHumano && conVoz ? (
             <Card data-testid="seccion-preset-humano">
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -268,17 +268,19 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
             </Card>
           ) : null}
 
+          {conVoz && (
+            <>
           <Card data-testid="seccion-voz">
             <CardHeader>
               <CardTitle>{t("restaurantes.ajustesAgente.voz.titulo")}</CardTitle>
-              <CardDescription>{t("restaurantes.ajustesAgente.voz.motor", { principal: vista.escaleraVoz.principal, respaldo: vista.escaleraVoz.respaldo })}</CardDescription>
+              <CardDescription>{t("restaurantes.ajustesAgente.voz.motor")} <span data-testid="aplica-llamadas">{t("restaurantes.ajustesAgente.aplica.llamadas")}</span></CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <div>
                 <p className="block mb-1.5 text-ui font-semibold text-foreground">{t("restaurantes.ajustesAgente.voz.temperatura")}</p>
                 <SelectorTemperatura nombre="ajustes-temperatura-voz" etiqueta={t("restaurantes.ajustesAgente.voz.temperatura")} valor={borrador.vozTemperatura} deshabilitado={!servicioListo} onCambio={(t) => cambiar({ vozTemperatura: t })} />
                 <p className="mt-1.5 text-xs text-muted-foreground" data-testid="aplica-voz-temperatura">
-                  {t("restaurantes.ajustesAgente.voz.temperaturaNota", { cuando: vista.aplicaEn.vozTemperaturaYHabla })}
+                  {t("restaurantes.ajustesAgente.voz.temperaturaNota")}
                 </p>
                 {vista.temperatura.maxLlamada !== undefined ? (
                   <p className="mt-1 text-xs text-muted-foreground" data-testid="temperatura-tope-llamada">
@@ -296,9 +298,6 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
               <div>
                 <p className="block mb-1.5 text-ui font-semibold text-foreground">{t("restaurantes.ajustesAgente.voz.estilo")}</p>
                 <RadioSegmentado name="ajustes-estilo" label={t("restaurantes.ajustesAgente.voz.estilo")} value={borrador.vozEstilo} disabled={!servicioListo} onChange={(e) => cambiar({ vozEstilo: e })} opciones={ESTILOS.map((e) => ({ id: e.id, rotulo: e.rotulo }))} />
-                <p className="mt-1.5 text-xs text-muted-foreground" data-testid="nota-habla">
-                  {vista.habla.nota}
-                </p>
               </div>
               <div>
                 <label htmlFor="ajustes-modelo-cascada" className="block mb-1.5 text-ui font-semibold text-foreground">
@@ -318,14 +317,9 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
                     {t("restaurantes.ajustesAgente.cascada.costo", {
                       modelo: modeloCascada.etiqueta,
                       costo: costoPorMil(modeloCascada.costoVozMicroUsdPorMinuto, "minutos"),
-                      entrada: formatMoney(vista.supuestosCosto.vozCascadaMinuto.tokensEntrada, 0),
-                      salida: formatMoney(vista.supuestosCosto.vozCascadaMinuto.tokensSalida, 0),
                     })}
                   </p>
                 ) : null}
-                <p className="mt-1 text-xs text-muted-foreground" data-testid="aplica-cascada">
-                  {t("restaurantes.ajustesAgente.aplicaEn", { cuando: vista.aplicaEn.vozModeloCascada })}
-                </p>
               </div>
             </CardContent>
           </Card>
@@ -364,9 +358,6 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
                   </p>
                 </div>
               ) : null}
-              <p className="text-xs text-muted-foreground" data-testid="aplica-fondo">
-                {t("restaurantes.ajustesAgente.aplicaEn", { cuando: vista.aplicaEn.vozFondo })}
-              </p>
             </CardContent>
           </Card>
 
@@ -408,7 +399,7 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
                 </div>
               ) : null}
               <p className="text-xs text-muted-foreground" data-testid="nota-tecleo">
-                {vista.tecleo?.nota ?? t("restaurantes.ajustesAgente.tecleo.notaPorOmision")} {t("restaurantes.ajustesAgente.aplicaEn", { cuando: vista.aplicaEn.vozTecleo ?? vista.aplicaEn.vozFondo })}
+                {t("restaurantes.ajustesAgente.tecleo.notaPorOmision")}
               </p>
               <div className="flex items-center gap-2">
                 <Switch id="ajustes-humanizar" checked={borrador.vozHumanizar} disabled={!ambienteListo} onCheckedChange={(v) => cambiar({ vozHumanizar: v })} aria-label={t("restaurantes.ajustesAgente.humanizar.activar")} />
@@ -421,6 +412,8 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
               </p>
             </CardContent>
           </Card>
+            </>
+          )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">
@@ -455,8 +448,7 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
               </div>
             </CardHeader>
             <CardContent className="space-y-1 text-xs text-muted-foreground">
-              <p data-testid="clonacion-motivo">{vista.clonacionDeVoz.motivo}</p>
-              <p data-testid="clonacion-decision">{vista.clonacionDeVoz.decision}</p>
+              <p data-testid="clonacion-motivo">{t("restaurantes.ajustesAgente.clonacion.motivo")}</p>
             </CardContent>
           </Card>
           </div>

@@ -151,7 +151,7 @@ export interface EntregaDia {
   readonly id: string;
   readonly customerName: string;
   readonly total: number;
-  readonly paymentMethod: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null;
   readonly status: string;
   readonly deliveredAt: string | null;
 }
@@ -167,6 +167,9 @@ export interface HistorialDia {
     readonly efectivoCentavos: number;
     readonly efectivoPedidos: number;
     readonly tarjetaCentavos: number;
+    /** Ausentes en versiones viejas del API. */
+    readonly transferenciaCentavos?: number;
+    readonly transferenciaPedidos?: number;
     /** Pedidos entregados sin metodo de pago registrado: NO se suman al efectivo. */
     readonly sinMetodoPedidos: number;
   };

@@ -37,14 +37,14 @@ const INTEGRACIONES_EJEMPLO = [
     nombre: "Base de datos (Supabase Postgres)",
     configurada: true,
     faltantes: [],
-    habilita: "El motor Postgres completo (todas las rutas de negocio de las 6 verticales).",
+    habilita: "El motor Postgres completo (todas las rutas de negocio de negocio).",
   },
   {
     id: "stripe",
-    nombre: "Stripe (suscripción SaaS de Atiende + cobro a huésped en hoteles)",
+    nombre: "Stripe (suscripción SaaS de Atiende)",
     configurada: false,
     faltantes: ["STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET"],
-    habilita: "Checkout/webhook de la suscripción SaaS y cobro con tarjeta al huésped de un folio de hoteles.",
+    habilita: "Checkout/webhook de la suscripción SaaS.",
   },
   {
     id: "resend-correo",
@@ -95,7 +95,7 @@ describe("SuperAdminIntegracionesPage", () => {
     });
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("Todas las integraciones de este inventario están completas");
+    expect(rendered.container.textContent).toContain("Todas las integraciones están completas");
   });
 
   it("estado de error cuando el fetch falla -- nunca se queda atorado en 'Cargando'", async () => {

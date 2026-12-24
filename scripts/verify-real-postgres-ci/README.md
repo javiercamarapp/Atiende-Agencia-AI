@@ -1,7 +1,7 @@
 # verify-real-postgres-ci
 
 `run-gate.mjs` convierte cualquier `scripts/verify-*/` (el patrón ya establecido
-por `scripts/verify-outbox-grants/` y `scripts/verify-rentas-cron-rls/`: un
+por `scripts/verify-outbox-grants/`: un
 `bootstrap.sql` + `post-migrations.sql` + `assertions.sql`, ya auditados y
 verificados a mano) en un **gate de CI automático**, sin que nadie tenga que leer
 la salida de `psql` para juzgar si algo pasó o no. Lo corre
@@ -107,16 +107,3 @@ PGHOST=127.0.0.1 PGPORT=5432 PGUSER=postgres PGPASSWORD=postgres \
 
 Usa `--keep-db` para no borrar la base de datos efímera al terminar (útil para
 inspeccionar un fallo con `psql` directamente después de la corrida).
-
-## Verificado
-
-Corrido de punta a punta contra un Postgres 17 local (Homebrew, vía
-`initdb`/`pg_ctl`) con las migraciones reales de `supabase/migrations/` (95 al
-momento de esta verificación — el conteo real sigue creciendo, ver
-`supabase/migrations/README.md`):
-34/34 escenarios (`verify-outbox-grants` 16/16 + `verify-rentas-cron-rls` 18/18)
-en verde, código de salida 0. Se probó además la detección de regresión real:
-al comentar temporalmente un `grant execute ... to authenticated;` de la
-migración 88 (hoteles), el gate detectó exactamente el escenario roto
-(`[FAIL] #6`) y salió con código 1; al restaurar el archivo, volvió a 16/16 en
-verde.

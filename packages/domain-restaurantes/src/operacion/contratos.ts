@@ -5,9 +5,9 @@
 //  - la SPA (`@atiende/domain-restaurantes/operacion`): importa los TIPOS (y, si quiere, los validadores) para sus clientes HTTP;
 //  - la API simulada de e2e (`apps/web/e2e/mock-api/fixtures/operacion-*.ts`): sus respuestas se validan contra estos esquemas en una prueba.
 //
-// Sin comportamiento: aqui no hay SQL, red ni reglas de negocio, solo formas. Hasta que el backend real exista (paquete A1) las rutas
-// responden 501 `no_implementado` (honesto, nunca un exito falso). Convenciones de la API real (verificadas en el codigo): las rutas
-// cuelgan de `/v1/restaurantes/:propertyId/...` y los errores salen como `{ code, message }`.
+// Sin comportamiento: aqui no hay SQL, red ni reglas de negocio, solo formas. Una base sin las migraciones que hacen falta responde 503
+// `no_disponible` (honesto, nunca un exito falso). Convenciones de la API real: las rutas cuelgan de `/v1/restaurantes/:propertyId/...` y los
+// errores salen como `{ code, message, details? }`.
 import { arreglo, booleano, enumerado, fechaIso, numero, nulable, objeto, opcional, registro, texto, uuid } from "./esquema.ts";
 import type { Inferir } from "./esquema.ts";
 
@@ -22,6 +22,8 @@ export const CANALES_PEDIDO_OPERACION = ["domicilio", "recoger"] as const;
 export type CanalPedidoOperacion = (typeof CANALES_PEDIDO_OPERACION)[number];
 
 export const FORMAS_PAGO_OPERACION = ["efectivo", "tarjeta"] as const;
+/** Formas de pago de una entrega: el agente de WhatsApp tambien registra transferencias (el personal no las captura). */
+export const FORMAS_PAGO_ENTREGA = [...FORMAS_PAGO_OPERACION, "transferencia"] as const;
 export type FormaPagoOperacion = (typeof FORMAS_PAGO_OPERACION)[number];
 
 /** Como se obtuvo el consentimiento de avisos por WhatsApp (se registra con quien y cuando; nunca se asume). */
@@ -36,6 +38,8 @@ export const MOTIVOS_AVISO_OMITIDO = [
   "plantilla_no_aprobada",
   "consentimiento_no_disponible",
   "baja_whatsapp",
+  "aviso_desactivado",
+  "no_se_pudo",
 ] as const;
 export type MotivoAvisoOmitido = (typeof MOTIVOS_AVISO_OMITIDO)[number];
 
@@ -82,8 +86,9 @@ export const CODIGOS_ERROR_OPERACION = [
   "fuera_de_cobertura",
   "producto_no_disponible",
   "sucursal_cerrada",
+  "total_cambio",
+  "requiere_mayor_de_edad",
   "estado_cambio",
-  "usar_despacho",
   "no_despachable",
   "repartidor_no_encontrado",
   "repartidor_no_disponible",
@@ -111,13 +116,11 @@ const telefonoE164 = texto({ patron: /^\+[1-9]\d{9,14}$/, descripcion: "se esper
 const esquemaClienteCaptura = objeto({
   telefono: telefonoE164,
   nombre: texto({ min: 1, max: 120 }),
-  customerId: opcional(nulable(uuid())),
 });
 
 const esquemaDireccionCaptura = objeto({
   texto: texto({ min: 3, max: 240 }),
   colonia: opcional(nulable(texto({ max: 120 }))),
-  domicilioId: opcional(nulable(uuid())),
   lat: opcional(nulable(numero({ min: -90, max: 90 }))),
   lng: opcional(nulable(numero({ min: -180, max: 180 }))),
 });
@@ -125,6 +128,7 @@ const esquemaDireccionCaptura = objeto({
 const esquemaItemCaptura = objeto({
   productId: uuid(),
   cantidad: numero({ min: 1, max: 99, entero: true }),
+  /** `tortilla_maiz` | `tortilla_harina` | `tortilla_mixta`; cualquier otro texto viaja a cocina como nota del producto. */
   modificadores: opcional(arreglo(texto({ min: 1, max: 80 }), { max: 20 })),
   nota: opcional(nulable(texto({ max: 240 }))),
 });
@@ -150,6 +154,8 @@ const camposCotizacion = {
   indicacionesEntrega: opcional(nulable(texto({ max: 240 }))),
   items: arreglo(esquemaItemCaptura, { min: 1, max: 60 }),
   programadoPara: opcional(nulable(fechaIso())),
+  /** Quien recibe es mayor de edad (lo pregunto la persona que captura). Obligatorio en `true` si el pedido lleva alcohol. */
+  mayorDeEdad: opcional(booleano()),
 };
 
 /** `POST admin/orders` (roles con `pedidos.capturar`; header `Idempotency-Key` obligatorio). */
@@ -159,6 +165,8 @@ export const esquemaCrearPedidoOperador = objeto({
   confirmarYa: opcional(booleano()),
   pago: esquemaPagoCaptura,
   consentimientoWhatsapp: esquemaConsentimientoCaptura,
+  /** Total que la persona vio en pantalla: si el servidor calcula otro responde 409 `total_cambio` y no crea nada. */
+  totalEsperado: opcional(numero({ min: 0 })),
   /** Reenviar con `true` tras un 409 `pedido_duplicado_reciente` (mismo telefono + mismos productos < 10 min). */
   forzarDuplicado: opcional(booleano()),
 });
@@ -172,13 +180,21 @@ const esquemaCotizacion = objeto({
   subtotal: numero({ min: 0 }),
   envio: numero({ min: 0 }),
   total: numero({ min: 0 }),
-  /** `[minimo, maximo]` en minutos. */
-  tiempoEstimadoMin: arreglo(numero({ min: 0, entero: true }), { min: 2, max: 2 }),
+  /** `[minimo, maximo]` en minutos, aprendido de las entregas de la sucursal; `null` si aun no hay muestra suficiente. */
+  tiempoEstimadoMin: nulable(arreglo(numero({ min: 0, entero: true }), { min: 2, max: 2 })),
+  /** Texto del tiempo tal como lo configuro la sucursal (cuando no hay rango aprendido). */
+  tiempoTexto: opcional(nulable(texto({ max: 400 }))),
+  /** Descuento de la promocion que aplico (ya restado de `total`) y su nombre. */
+  descuento: opcional(numero({ min: 0 })),
+  promocion: opcional(nulable(texto({ max: 200 }))),
+  /** `true` = la distancia no se pudo medir: el envio NO esta en `total` y hay que confirmarlo con el cliente. */
+  envioPorConfirmar: opcional(booleano()),
 });
 export type CotizacionOperador = Inferir<typeof esquemaCotizacion>;
 
 export const esquemaAvisoCaptura = objeto({
-  estado: enumerado(["encolado", "omitido"] as const),
+  /** `encolado`: ya va en camino; `al_confirmar`: saldra cuando la sucursal acepte el pedido; `omitido`: no se avisa (ver `motivo`). */
+  estado: enumerado(["encolado", "al_confirmar", "omitido"] as const),
   plantilla: nulable(enumerado(PLANTILLAS_AVISO_OPERACION)),
   motivo: nulable(enumerado(MOTIVOS_AVISO_OMITIDO)),
 });
@@ -210,7 +226,8 @@ export const esquemaRespuestaCotizar = objeto({
 });
 export type RespuestaCotizar = Inferir<typeof esquemaRespuestaCotizar>;
 
-/** `GET admin/customers/por-telefono?telefono=` — 404 si el cliente no existe. */
+/** `GET admin/customers/por-telefono?telefono=` — 404 si el cliente no existe. Al personal (`staff`) el nombre y las direcciones le llegan vacios: solo
+ *  las colonias (en una llamada nadie comprobo de quien es el numero). Dueño y administrador reciben todo. */
 export const esquemaRespuestaClientePorTelefono = objeto({
   cliente: objeto({
     id: uuid(),
@@ -226,7 +243,8 @@ export type RespuestaClientePorTelefono = Inferir<typeof esquemaRespuestaCliente
 // 2.2 Despacho atomico («Salio») y acciones del encargado
 // ---------------------------------------------------------------------------
 
-/** `POST admin/orders/dispatch` (roles con `viajes.despachar`; `Idempotency-Key`). Lote <= 6 en UNA transaccion. */
+/** `POST admin/orders/dispatch` (roles con `viajes.despachar`). Lote <= 6 en UNA transaccion: si un pedido no puede salir, no sale ninguno. Repetirlo es
+ *  seguro: lo que ya salio con el mismo chofer responde `ya_aplicado`. */
 export const esquemaDespachoEntrada = objeto({
   pedidos: arreglo(uuid(), { min: 1, max: MAX_PEDIDOS_POR_VIAJE }),
   repartidorId: uuid(),
@@ -251,7 +269,7 @@ export const esquemaDespachoSalida = objeto({ resultados: arreglo(esquemaDespach
 export type DespachoSalida = Inferir<typeof esquemaDespachoSalida>;
 
 /** `POST admin/orders/:id/listo` — domicilio: solo marca `listo_at`; recoger: pasa a `listo_para_recoger` + aviso. */
-export const esquemaListoSalida = objeto({ yaAplicado: booleano(), listoAt: nulable(fechaIso()) });
+export const esquemaListoSalida = objeto({ yaAplicado: booleano(), listoAt: nulable(fechaIso()), aviso: opcional(esquemaAvisoCaptura) });
 export type ListoSalida = Inferir<typeof esquemaListoSalida>;
 
 const esquemaTarjetaPedido = objeto({
@@ -285,7 +303,7 @@ const esquemaTarjetaPedido = objeto({
 });
 export type TarjetaPedido = Inferir<typeof esquemaTarjetaPedido>;
 
-/** `GET admin/operacion/cola?propertyId=&desde=` — la cola de la pantalla inicial (pedidos activos del dia). Sin `notes` ni telefonos. */
+/** `GET admin/operacion/cola` — pedidos activos de la sucursal (ultimas 24 h). Sin `notes` ni telefonos. */
 export const esquemaColaSalida = objeto({
   pedidos: arreglo(esquemaTarjetaPedido, { max: 200 }),
   conteos: registro(numero({ min: 0, entero: true })),
@@ -293,7 +311,7 @@ export const esquemaColaSalida = objeto({
 });
 export type ColaSalida = Inferir<typeof esquemaColaSalida>;
 
-/** `GET admin/operacion/viajes?propertyId=&desde=`. */
+/** `GET admin/operacion/viajes`. */
 export const esquemaViajesSalida = objeto({
   porSalir: arreglo(esquemaTarjetaPedido, { max: 100 }),
   enCamino: arreglo(esquemaTarjetaPedido, { max: 100 }),
@@ -308,12 +326,11 @@ export const esquemaViajesSalida = objeto({
     }),
     { max: 50 },
   ),
+  /** `false` = el perfil de esta persona (cajero) no saca pedidos: la pantalla es solo de consulta. */
+  puedeDespachar: opcional(booleano()),
   actualizadoEn: fechaIso(),
 });
 export type ViajesSalida = Inferir<typeof esquemaViajesSalida>;
-
-/** El `PATCH admin/orders/:id/status` existente se endurece: rechaza `en_camino` con 422 `usar_despacho`; sigue devolviendo `{ order }` y suma `yaAplicado`. */
-export const esquemaEstadoPatchExtra = objeto({ yaAplicado: opcional(booleano()) });
 
 // ---------------------------------------------------------------------------
 // 2.3 Chofer
@@ -323,12 +340,18 @@ export const esquemaEstadoPatchExtra = objeto({ yaAplicado: opcional(booleano())
 export const esquemaEntregaChofer = objeto({
   id: uuid(),
   numero: numero({ min: 0, entero: true }),
-  estado: enumerado(["en_camino", "entregado", "problema"] as const),
+  /** `por_salir`: ya es suyo pero nadie ha marcado la salida (lo puede marcar el mismo chofer). */
+  estado: enumerado(["por_salir", "en_camino", "entregado", "problema"] as const),
   clienteNombre: texto({ max: 120 }),
   direccion: objeto({ texto: texto({ max: 240 }), colonia: nulable(texto({ max: 120 })) }),
   indicaciones: nulable(texto({ max: 240 })),
   total: numero({ min: 0 }),
-  pago: objeto({ forma: nulable(enumerado(FORMAS_PAGO_OPERACION)), pagaCon: nulable(numero({ min: 0 })) }),
+  pago: objeto({
+    forma: nulable(enumerado(FORMAS_PAGO_ENTREGA)),
+    pagaCon: nulable(numero({ min: 0 })),
+    /** Solo con transferencia: `verificado` = ya esta pagado; cualquier otro valor (o ausente) = preguntar al restaurante antes de entregar. */
+    transferencia: opcional(nulable(enumerado(["pendiente", "por_verificar", "verificado", "no_llego"] as const))),
+  }),
   /** «N piezas» + lista para verificar que va completo. */
   resumenItems: texto({ max: 240 }),
   totalPiezas: numero({ min: 0, entero: true }),
@@ -402,10 +425,12 @@ export type TurnoHoy = (typeof TURNOS_HOY)[number];
 
 /** Campos de tiempo en `null` cuando la base no esta migrada: la UI dice «disponible tras actualizar». */
 export const esquemaOperacionHoy = objeto({
-  corte: objeto({ desde: fechaIso(), hasta: fechaIso() }),
+  /** `zona`: reloj de la sucursal con que se calculo (IANA). */
+  corte: objeto({ desde: fechaIso(), hasta: fechaIso(), zona: opcional(texto({ max: 64 })) }),
   pedidos: objeto({ total: numero({ min: 0, entero: true }), porEstado: registro(numero({ min: 0, entero: true })) }),
-  ventas: numero({ min: 0 }),
-  ticketPromedio: numero({ min: 0 }),
+  /** Venta del corte y ticket: solo con `ventas.ver` (owner/admin). El `staff` cuadra pedidos y efectivo sin ellas. */
+  ventas: opcional(numero({ min: 0 })),
+  ticketPromedio: opcional(numero({ min: 0 })),
   puntuales: objeto({
     pct: nulable(numero({ min: 0, max: 100 })),
     evaluados: numero({ min: 0, entero: true }),

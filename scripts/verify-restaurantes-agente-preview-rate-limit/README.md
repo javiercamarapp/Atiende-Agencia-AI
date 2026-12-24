@@ -5,8 +5,7 @@ respondía «Error interno» al primer mensaje: `restaurantes.consume_api_rate_l
 sesión de sistema») y `agente-preview.ts` la llamaba dentro de `dbSession` (sesión del staff). Los tests con repositorio en memoria no lo
 veían porque el repositorio no imita esa restricción.
 
-El arreglo no toca SQL: los topes se consumen en una sesión de sistema propia (`withAppSession({ userId: null })`, commit propio), igual que
-hacían ya `hoteles/voice-tools.ts` y `citas/voice-tools.ts`. El actor sigue siendo el staff autenticado del JWT y la organización de su
+El arreglo no toca SQL: los topes se consumen en una sesión de sistema propia (`withAppSession({ userId: null })`, commit propio). El actor sigue siendo el staff autenticado del JWT y la organización de su
 membership.
 
 ## Qué demuestra
@@ -14,7 +13,7 @@ membership.
 - **Parte 1 (`assertions.sql`, 15 escenarios, es lo que corre el gate de CI):** el limitador rechaza al staff autenticado (42501, el mensaje
   exacto del registro de producción) y a `anon`; con la sesión de sistema funciona: tope por staff de «Probar agente» (40 en 10 min: el 41 se
   rechaza), tope por organización (400/día: el 401 se rechaza), aislamiento entre staff, scopes y organizaciones, ventana vencida, actor solo
-  como sha256. Misma clase en citas («Probar conexión» de Cal.com/CalDAV): el limitador y la lectura del secreto del Vault rechazan al staff.
+  como sha256.
 - **Parte 2 (`apps/api/tests/restaurantes-agente-preview-pg-real.spec.ts`):** la ruta HTTP real (JWT, `dbSession`, `requirePropertyMembership`)
   con el motor de producción y el repositorio de Postgres: el primer mensaje responde 200, el 41.º 429 sin invocar al agente, el 401.º de la
   organización 429 `agente_preview_tope`, y el preview de voz (sesión y herramienta) tampoco da 500. Sin el arreglo, esta parte falla con el

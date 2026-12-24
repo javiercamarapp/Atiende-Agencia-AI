@@ -39,8 +39,7 @@ PGHOST="$WORKDIR" PGPORT="$PGPORT" PGUSER=postgres PGPASSWORD=x node "$REPO_ROOT
 echo "==> 2) orden de producción: script concurrente primero, migración después"
 "${PSQL[@]}" -d postgres -c "create database orden;"
 "${PSQL[@]}" -d orden -f "$HERE/bootstrap.sql" >/dev/null
-# Solo las migraciones ANTERIORES a la 0100 (orden real de producción): las posteriores no hacen falta aquí y la 0104
-# borra el esquema rentas, que el script concurrente todavía indexa.
+# Solo las migraciones ANTERIORES a la 0100 (orden real de producción): las posteriores no hacen falta aquí.
 for f in "$REPO_ROOT"/supabase/migrations/*.sql; do
   [[ "$(basename "$f")" < "$MIG" ]] || continue
   "${PSQL[@]}" -d orden -f "$f" >/dev/null

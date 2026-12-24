@@ -76,15 +76,15 @@ test.describe("restaurantes R2 botones: Cliente 360 @recorrido", () => {
     let d = dialogo(page, "Eliminar este domicilio");
     await d.getByRole("button", { name: /Cancelar|Volver/ }).click();
     await expect(d).toBeHidden();
-    await main(page).getByRole("button", { name: "Borrar memoria del cliente" }).click();
-    d = dialogo(page, "Borrar la memoria de este cliente");
+    await main(page).getByRole("button", { name: "Borrar sus datos" }).click();
+    d = dialogo(page, "Borrar los datos de este cliente");
     await page.keyboard.press("Escape");
     await expect(d).toBeHidden();
     await afirmarSinEscrituras(mock, "confirmaciones de la ficha canceladas");
-    await main(page).getByRole("button", { name: "Borrar memoria del cliente" }).click();
-    await dialogo(page, "Borrar la memoria de este cliente").getByRole("button", { name: "Borrar memoria" }).click();
+    await main(page).getByRole("button", { name: "Borrar sus datos" }).click();
+    await dialogo(page, "Borrar los datos de este cliente").getByRole("button", { name: "Borrar datos" }).click();
     await esperarEscrituras(mock, { metodo: "POST", ruta: "/borrar-memoria" }, 1);
-    await expect(main(page).getByRole("status").filter({ hasText: "Memoria del cliente borrada." })).toBeVisible();
+    await expect(main(page).getByRole("status").filter({ hasText: "Datos del cliente borrados." })).toBeVisible();
     vigilante.verificar();
   });
 

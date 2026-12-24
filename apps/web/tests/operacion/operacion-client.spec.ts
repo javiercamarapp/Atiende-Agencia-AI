@@ -10,7 +10,7 @@ describe("operacion-client", () => {
     const r = await fetchCola(f as unknown as typeof fetch, API, "tok", "prop-1");
     expect(r.pedidos).toEqual([]);
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
-    expect(url).toBe(`${API}/v1/restaurantes/prop-1/admin/operacion/cola?propertyId=prop-1`);
+    expect(url).toBe(`${API}/v1/restaurantes/prop-1/admin/operacion/cola`);
     expect((init.headers as Record<string, string>).authorization).toBe("Bearer tok");
   });
 

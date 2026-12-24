@@ -37,7 +37,7 @@ Variables: `WHATSAPP_ACCESS_TOKEN` (obligatoria), `META_APP_ID`, `WHATSAPP_WABA_
 ## Qué imprime
 
 - Por número: etiqueta, número visible, nombre verificado, calidad, `platform_type`, `is_on_biz_app`, throughput, estado y estado del nombre.
-- Por WABA: límite de mensajería (si Meta lo informa), plantillas por estado, el estado de cada plantilla que espera el producto (`PLANTILLAS_ESTADO_PEDIDO` y `PLANTILLAS_AUTOPILOTO`) y si `META_APP_ID` aparece en `subscribed_apps`.
+- Por WABA: límite de mensajería (si Meta lo informa), plantillas por estado, el estado de cada plantilla que espera el producto (catálogo `apps/api/src/mensajeria/plantillas-meta.ts`) y si `META_APP_ID` aparece en `subscribed_apps`.
 - Al final, un **semáforo** y el código de salida.
 
 ## Semáforo y código de salida

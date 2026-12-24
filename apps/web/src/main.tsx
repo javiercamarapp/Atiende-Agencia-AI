@@ -3,9 +3,11 @@ import { createRoot } from "react-dom/client";
 import { CapaArranque, IdiomaProvider, cargarIdioma, leerIdioma } from "@atiende/ui/arranque";
 import { App } from "./App.tsx";
 import { instalarManejadorPreloadError } from "./lib/carga-perezosa.tsx";
+import { instalarReporteDePantallas } from "./lib/reportar-error.ts";
 import "./index.css";
 
 instalarManejadorPreloadError();
+instalarReporteDePantallas();
 
 const container = document.getElementById("root");
 // i18n-ignorar: error de arranque para quien despliega, no texto de la consola.

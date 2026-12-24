@@ -21,18 +21,18 @@ const TONO: Readonly<Record<Confianza, StatusTone>> = {
  * Chip de confianza (siempre con TEXTO): estimado / capturado / SoftRestaurant. «Medido» solo se pinta si `mostrarMedido`
  * (en el estado de resultados cada línea lo lleva; en tarjetas sería ruido).
  */
-export function ChipConfianza({ confianza, fuente, mostrarMedido = false }: { readonly confianza: Confianza; readonly fuente?: string; readonly mostrarMedido?: boolean }) {
-  const t = useT(restaurantesCfo);
-  if (confianza === "medido" && !mostrarMedido) return null;
+export function ChipConfianza({ confianza, mostrarMedido = false }: { readonly confianza: Confianza; readonly mostrarMedido?: boolean }) {
+  // «Sin dato» ya se lee en la cifra («—»): repetirlo en un chip solo estorba.
+  if (confianza === "sin_dato" || (confianza === "medido" && !mostrarMedido)) return null;
   return (
-    <StatusBadge tone={TONO[confianza]} data-testid="chip-confianza" data-confianza={confianza} title={fuente ? t("restaurantes.cfo.fuente", { fuente }) : undefined} className="px-1.5 py-0 text-xs">
+    <StatusBadge tone={TONO[confianza]} data-testid="chip-confianza" data-confianza={confianza} className="px-1.5 py-0 text-xs">
       {ETIQUETA_CONFIANZA[confianza]}
     </StatusBadge>
   );
 }
 
 export function ChipDeCifra({ cifra, mostrarMedido }: { readonly cifra: Cifra; readonly mostrarMedido?: boolean }) {
-  return <ChipConfianza confianza={cifra.confianza} fuente={cifra.fuente} {...(mostrarMedido ? { mostrarMedido } : {})} />;
+  return <ChipConfianza confianza={cifra.confianza} {...(mostrarMedido ? { mostrarMedido } : {})} />;
 }
 
 /** Avisos del servicio («Sin datos de mostrador de SoftRestaurant», «Envío de comandas apagado», «Costo de Meta no medido») + bloques sin migrar. */

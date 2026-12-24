@@ -2,16 +2,16 @@
 // Privacidad: las colonias con menos de 5 pedidos o 5 clientes ya llegan agrupadas en «(otras)»; la pantalla las agrupa de nuevo si alguna llegara chica.
 import { useMemo } from "react";
 import { Link } from "react-router-dom";
-import { ShieldCheck } from "lucide-react";
+import { Repeat2, ShieldCheck } from "lucide-react";
 import type { ColoniaApi, PatronesVista } from "@atiende/domain-restaurantes/cfo";
-import { BarChartSimple, Callout, ChartCard, DataTable, EstadoVacio, Heatmap, PageContainer, RankingBarras, StatCard, TablaDatosGrafica, useT } from "@atiende/ui";
+import { ChartCard, DataTable, EstadoVacio, Heatmap, PageContainer, RankingBarras, StatCard, TablaDatosGrafica, useT } from "@atiende/ui";
 import { restaurantesCfoPatrones } from "@atiende/ui/i18n/restaurantes/cfoPatrones";
 import type { CeldaHeatmapUi } from "@atiende/ui";
 import { fetchPatrones } from "./cfo-client.ts";
 import { enlaceDeAccion, type CfoPaginaProps } from "./contexto.ts";
 import { SIN_DATO, entero, etiquetaMes, etiquetaSource, minutos, pesos, pesosExactos, textoCifra } from "./formato.ts";
-import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
-import { DIAS_CORTOS, claveCarga } from "./piezas-b.tsx";
+import { AvisosCfo, CargaCfoVista } from "./piezas.tsx";
+import { BarrasCfo, DIAS_CORTOS, claveCarga, mesCorto } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
 export const K_COLONIAS = 5;
@@ -52,7 +52,7 @@ function Semanal({ d }: { readonly d: PatronesVista }) {
   const t = useT(restaurantesCfoPatrones);
   return (
     <ChartCard titulo={t("restaurantes.cfoPatrones.semanal")} subtitulo={t("restaurantes.cfoPatrones.semanalSub")} tamano="M">
-      <BarChartSimple datos={filas.map((f) => ({ dia: DIAS_CORTOS[f.dow - 1] ?? f.etiqueta, valor: f.promedioDiaCentavos ?? 0 }))} etiquetaValor={pesos} sinDatos={t("restaurantes.cfoPatrones.sinVentas")} />
+      <BarrasCfo datos={filas.map((f) => ({ etiqueta: DIAS_CORTOS[f.dow - 1] ?? f.etiqueta, valor: f.promedioDiaCentavos }))} formato={pesos} sinDatos={t("restaurantes.cfoPatrones.sinVentas")} />
       {picos.length > 0 && (
         <p className="mt-2 text-xs" data-testid="dias-pico">
           <span className="font-medium">{t("restaurantes.cfoPatrones.diasPico")}</span>
@@ -73,7 +73,7 @@ function Mensual({ d }: { readonly d: PatronesVista }) {
   const t = useT(restaurantesCfoPatrones);
   return (
     <ChartCard titulo={t("restaurantes.cfoPatrones.mensual")} subtitulo={t("restaurantes.cfoPatrones.mensualSub")} tamano="M">
-      <BarChartSimple datos={filas.map((m) => ({ dia: etiquetaMes(m.mes).slice(0, 3), valor: m.netaCentavos }))} etiquetaValor={pesos} sinDatos={t("restaurantes.cfoPatrones.sinVentas")} />
+      <BarrasCfo datos={filas.map((m) => ({ etiqueta: mesCorto(m.mes), valor: m.netaCentavos }))} formato={pesos} sinDatos={t("restaurantes.cfoPatrones.sinVentas")} />
       <TablaDatosGrafica titulo={t("restaurantes.cfoPatrones.mensual")} encabezados={[t("restaurantes.cfoPatrones.col.mes"), t("restaurantes.cfoPatrones.col.diasPeriodo"), t("restaurantes.cfoPatrones.col.pedidos"), t("restaurantes.cfoPatrones.col.neta")]} filas={filas.map((m) => [etiquetaMes(m.mes), entero(m.dias), entero(m.pedidos), pesosExactos(m.netaCentavos)])} />
     </ChartCard>
   );
@@ -97,9 +97,6 @@ function Colonias({ d }: { readonly d: PatronesVista }) {
   }, [filas, t]);
   return (
     <ChartCard titulo={t("restaurantes.cfoPatrones.colonias")} subtitulo={t("restaurantes.cfoPatrones.coloniasSub")} tamano="L">
-      <Callout tone="info" className="mb-2" data-testid="colonias-privacidad" icon={<ShieldCheck className="size-4" aria-hidden="true" />}>
-        {t("restaurantes.cfoPatrones.privacidad", { k: K_COLONIAS, otras: t("restaurantes.cfoPatrones.otras") })}
-      </Callout>
       {filas.length === 0 ? (
         <p role="status" className="py-6 text-center text-xs text-faint">
           {t("restaurantes.cfoPatrones.sinColonias")}
@@ -136,6 +133,9 @@ function Colonias({ d }: { readonly d: PatronesVista }) {
           </div>
         </>
       )}
+      <p className="mt-2 text-xs text-muted-foreground" data-testid="colonias-privacidad">
+        {t("restaurantes.cfoPatrones.privacidad", { k: K_COLONIAS, otras: t("restaurantes.cfoPatrones.otras") })}
+      </p>
     </ChartCard>
   );
 }
@@ -175,7 +175,18 @@ export function CfoPatrones(props: CfoPaginaProps) {
               <AvisosCfo vista={d} />
               <div className="grid gap-2.5 lg:grid-cols-2">
                 <Semanal d={d} />
-                <Mensual d={d} />
+                <div className="stack">
+                  <Mensual d={d} />
+                  <div data-testid="patrones-frecuencia">
+                    <StatCard
+                      icon={Repeat2}
+                      label={t("restaurantes.cfoPatrones.diasEntre")}
+                      value={d.diasEntrePedidos.valor === null ? SIN_DATO : t("restaurantes.cfoPatrones.nDias", { n: entero(d.diasEntrePedidos.valor) })}
+                      nota={t("restaurantes.cfoPatrones.diasEntreNota")}
+                      {...(d.diasEntrePedidos.valor === null ? { sinDato: t("restaurantes.cfoPatrones.diasEntreSinDato") } : {})}
+                    />
+                  </div>
+                </div>
               </div>
               {promos && (
                 <p className="text-xs text-muted-foreground" data-testid="patrones-promos">
@@ -188,18 +199,6 @@ export function CfoPatrones(props: CfoPaginaProps) {
               )}
               <Colonias d={d} />
               <CanalPorHora d={d} />
-              <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3" data-testid="patrones-frecuencia">
-                <StatCard
-                  icon={ShieldCheck}
-                  label={t("restaurantes.cfoPatrones.diasEntre")}
-                  value={d.diasEntrePedidos.valor === null ? SIN_DATO : t("restaurantes.cfoPatrones.nDias", { n: entero(d.diasEntrePedidos.valor) })}
-                  nota={t("restaurantes.cfoPatrones.diasEntreNota")}
-                  {...(d.diasEntrePedidos.valor === null ? { sinDato: t("restaurantes.cfoPatrones.diasEntreSinDato") } : {})}
-                />
-              </div>
-              <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                {t("restaurantes.cfoPatrones.cifraConjunto")}{" "}<ChipDeCifra cifra={d.diasEntrePedidos} mostrarMedido />{t("restaurantes.cfoPatrones.histograma")}
-              </p>
             </>
           )
         }

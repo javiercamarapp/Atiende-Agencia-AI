@@ -1,7 +1,6 @@
-// Lógica pura de resolución de acceso por property, generalizada de
-// `requireHotelMembership` (hoteles/apps/api/src/middleware.ts): "403 explícito
+// Lógica pura de resolución de acceso por property: 403 explícito
 // (defensa en profundidad, además de RLS) si el usuario no pertenece a la property de
-// la ruta o no tiene uno de los roles permitidos". Esta función es la MISMA regla,
+// la ruta o no tiene uno de los roles permitidos. Esta función es la regla,
 // sin conocimiento de Hono/HTTP — `@atiende/core-auth` la envuelve en un middleware
 // (ver core-auth/src/middleware.ts), pero la regla en sí vive aquí para poder probarse
 // sin levantar un framework HTTP y para que cualquier otro llamador (worker, script de
@@ -62,14 +61,14 @@ export function hasPropertyAccess(membership: Membership, propertyId: string): b
 }
 
 /** Lanza `PropertyAccessDeniedError` si `hasPropertyAccess` es falso. Nunca degrada en
- * silencio — fail-closed, igual que `requireHotelMembership` hoy. */
+ * silencio — fail-closed, igual que `requirePropertyMembership`. */
 export function assertPropertyAccess(membership: Membership, propertyId: string): void {
   if (!hasPropertyAccess(membership, propertyId)) {
     throw new PropertyAccessDeniedError(membership.userId, propertyId);
   }
 }
 
-/** Generaliza el chequeo de `allowedRoles` de `requireHotelMembership`: 403 explícito
+/** Generaliza el chequeo de `allowedRoles` de la ruta: 403 explícito
  * si el `platformRole` de la membership no está en la lista permitida. Deliberadamente
  * solo mira `platformRole` (el techo común) — el chequeo de `verticalRole` fino vive en
  * cada `domain-<vertical>`, nunca aquí (ver comentario de `Membership.verticalRole`). */
@@ -82,14 +81,13 @@ export function assertPlatformRole(membership: Membership, allowedRoles: readonl
 /**
  * Construye los claims de sesión de tenant a partir de la membership YA verificada en
  * vivo contra la base de datos — nunca a partir del claim (potencialmente obsoleto)
- * del JWT. Mismo principio que ADR-004 de hoteles: "la autoridad real de org_id/
- * hotelIds para el resto del request es la membership verificada en este momento,
+ * del JWT. Principio de ADR-004: "la autoridad real de org_id/
+ * propertyIds para el resto del request es la membership verificada en este momento,
  * NUNCA el claim del JWT".
  *
  * `propertyId` es opcional: cuando la ruta ya resolvió una property concreta (patrón
- * `requireHotelMembership(hotelIdParam, ...)`), los claims quedan acotados a ESA sola
- * property (aunque la membership tenga acceso a más), igual que hoteles hace hoy
- * (`c.set("hotelIds", [hotelId])`) — evita que una query de negocio se filtre "de más"
+ * `requirePropertyMembership(propertyIdParam, ...)`), los claims quedan acotados a ESA sola
+ * property (aunque la membership tenga acceso a más) — evita que una query de negocio se filtre "de más"
  * solo porque el usuario tiene acceso amplio.
  */
 export function buildTenantSessionClaims(

@@ -1,13 +1,6 @@
 -- Fixtures + escenarios que verifican, contra Postgres REAL (RLS + GRANT reales —
 -- NUNCA el repositorio en memoria, que no aplica ninguno de los dos), la
 -- autorización real de:
---   - despachos.property_config (migración 012): positivo (admin edita su
---     property), negativo (contador de la MISMA organización, con acceso a la
---     MISMA property, es RECHAZADO -- la policy filtra vertical_role='admin' en
---     SQL, no solo en la capa TS), cross-tenant (staff de otra organización no ve
---     ni edita), scope de property (admin con `property_ids` acotado a OTRA
---     property de su propia organización es RECHAZADO -- has_property_access
---     manda, no solo membership+rol), anon (cero acceso).
 --   - restaurantes.branch_detail.zona_horaria (migración 022): positivo
 --     (cualquier staff de la organización edita, mismo criterio ya establecido
 --     por esta tabla para phone/address -- ver el comentario de cabecera de la
@@ -28,16 +21,8 @@
 -- Fixtures
 -- ---------------------------------------------------------------------------
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-00000000d001', 'despachos', 'Despacho D1', 'despacho-d1'),
-  ('00000000-0000-0000-0000-00000000d002', 'despachos', 'Despacho D2 (otra org)', 'despacho-d2'),
   ('00000000-0000-0000-0000-00000000e001', 'restaurantes', 'Restaurante E1', 'restaurante-e1'),
   ('00000000-0000-0000-0000-00000000e002', 'restaurantes', 'Restaurante E2 (otra org)', 'restaurante-e2')
-on conflict do nothing;
-
-insert into core.property (id, organization_id, name) values
-  ('00000000-0000-0000-0000-00000000d0a1', '00000000-0000-0000-0000-00000000d001', 'Cliente A (despachos D1)'),
-  ('00000000-0000-0000-0000-00000000d0a2', '00000000-0000-0000-0000-00000000d001', 'Cliente B (despachos D1, OTRA property)'),
-  ('00000000-0000-0000-0000-00000000d0b1', '00000000-0000-0000-0000-00000000d002', 'Cliente de D2')
 on conflict do nothing;
 
 -- restaurantes.branch_detail exige slug/organization_id propios (migración 001) --
@@ -52,48 +37,18 @@ insert into restaurantes.branch_detail (property_id, organization_id, slug) valu
 on conflict do nothing;
 
 insert into core.staff_user (id, email, full_name, created_via) values
-  ('00000000-0000-0000-0000-0000000000f1', 'admin-d1@example.com', 'Admin D1', 'seed'),
-  ('00000000-0000-0000-0000-0000000000f2', 'contador-d1@example.com', 'Contador D1', 'seed'),
-  ('00000000-0000-0000-0000-0000000000f3', 'staff-d2@example.com', 'Staff D2 (otra org)', 'seed'),
-  ('00000000-0000-0000-0000-0000000000f4', 'admin-d1-scoped@example.com', 'Admin D1 acotado a otra property', 'seed'),
   ('00000000-0000-0000-0000-0000000000f5', 'owner-e1@example.com', 'Owner E1', 'seed'),
   ('00000000-0000-0000-0000-0000000000f6', 'staff-e2@example.com', 'Staff E2 (otra org)', 'seed')
 on conflict do nothing;
 
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
-  -- f1: admin real de D1, acceso a TODAS las properties de D1 (property_ids null).
-  ('00000000-0000-0000-0000-0000000000f1', '00000000-0000-0000-0000-00000000d001', null, 'owner', 'admin'),
-  -- f2: MISMA organización D1, MISMA property real, pero rol 'contador' -- el
-  -- caso que prueba que la policy filtra por rol, no solo por organización.
-  ('00000000-0000-0000-0000-0000000000f2', '00000000-0000-0000-0000-00000000d001', null, 'admin', 'contador'),
-  -- f3: staff real de la OTRA organización (D2) -- cross-tenant.
-  ('00000000-0000-0000-0000-0000000000f3', '00000000-0000-0000-0000-00000000d002', null, 'owner', 'admin'),
-  -- f4: rol 'admin' de D1 (el rol correcto), pero `property_ids` acotado SOLO a
-  -- d0a2 -- nunca a d0a1, la property objetivo de los escenarios de abajo.
-  ('00000000-0000-0000-0000-0000000000f4', '00000000-0000-0000-0000-00000000d001', array['00000000-0000-0000-0000-00000000d0a2']::uuid[], 'admin', 'admin'),
-  -- f5: staff real de E1 (restaurantes) -- rol 'staff' a propósito (nunca
+  -- f5: staff real de E1 -- rol 'staff' a propósito (nunca
   -- 'owner'/'admin'): branch_detail NO filtra por vertical_role (ver comentario
   -- de cabecera de la migración 022), así que esto SÍ debe poder editar.
   ('00000000-0000-0000-0000-0000000000f5', '00000000-0000-0000-0000-00000000e001', null, 'member', 'staff'),
   -- f6: staff real de la OTRA organización (E2) -- cross-tenant.
   ('00000000-0000-0000-0000-0000000000f6', '00000000-0000-0000-0000-00000000e002', null, 'member', 'staff')
 on conflict do nothing;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 -- ---------------------------------------------------------------------------
 -- restaurantes.branch_detail.zona_horaria (migración 022)

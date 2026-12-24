@@ -18,7 +18,7 @@ function makeGateway() {
   });
 }
 
-describe('applyResidencyGate — unidad (puerto de licitaciones/router.ts)', () => {
+describe('applyResidencyGate — unidad', () => {
   it('con el gate apagado devuelve la escalera intacta, en el mismo orden', () => {
     const a = new FakeLlmProvider({ id: 'a', countryOfResidence: 'DE' });
     const b = new FakeLlmProvider({ id: 'b', countryOfResidence: 'US' });
@@ -55,13 +55,13 @@ describe('LlmGateway — el gate de residencia bloquea de verdad a un proveedor 
     // ANTES de intentar la llamada, no como un fallback tras fallar.
     const openrouter = new FakeLlmProvider({ id: 'openrouter', countryOfResidence: 'unknown' });
     const anthropic = new FakeLlmProvider({ id: 'anthropic', countryOfResidence: 'US' });
-    gateway.registerLadder('licitacion_redactor_legal', [openrouter, anthropic]);
+    gateway.registerLadder('redactor_restringido', [openrouter, anthropic]);
 
     const result = await gateway.complete({
       tenantId: 'gobierno-mx',
       runId: 'r1',
       lane: 'interactive',
-      role: 'licitacion_redactor_legal',
+      role: 'redactor_restringido',
       request: req(),
       residency: { enabled: true, requiredCountry: 'US' },
     });
@@ -78,7 +78,7 @@ describe('LlmGateway — el gate de residencia bloquea de verdad a un proveedor 
     gateway.registerLadder('chat_general', [openrouter, anthropic]);
 
     const result = await gateway.complete({
-      tenantId: 'hotel-cualquiera',
+      tenantId: 'restaurante-cualquiera',
       runId: 'r1',
       lane: 'interactive',
       role: 'chat_general',
@@ -99,10 +99,10 @@ describe('LlmGateway — el gate de residencia bloquea de verdad a un proveedor 
       residencyPolicy: { enabled: true, requiredCountry: 'US' },
     });
     const nonUs = new FakeLlmProvider({ id: 'proveedor-no-us', countryOfResidence: 'CN' });
-    gateway.registerLadder('licitacion_auditor', [nonUs]);
+    gateway.registerLadder('auditor_restringido', [nonUs]);
 
     await expect(
-      gateway.complete({ tenantId: 'gobierno-mx', runId: 'r1', lane: 'interactive', role: 'licitacion_auditor', request: req() }),
+      gateway.complete({ tenantId: 'gobierno-mx', runId: 'r1', lane: 'interactive', role: 'auditor_restringido', request: req() }),
     ).rejects.toThrow(ResidencyGateBlockedError);
     expect(nonUs.callCount).toBe(0);
   });
@@ -120,13 +120,13 @@ describe('LlmGateway — el gate de residencia bloquea de verdad a un proveedor 
       failWith: () => Object.assign(new Error('caído'), { status: 503 }),
     });
     const openaiDirecto = new FakeLlmProvider({ id: 'openai-directo', countryOfResidence: 'US' });
-    gateway.registerLadder('licitacion_auditor', [anthropic, openaiDirecto]);
+    gateway.registerLadder('auditor_restringido', [anthropic, openaiDirecto]);
 
     const result = await gateway.complete({
       tenantId: 'gobierno-mx',
       runId: 'r1',
       lane: 'interactive',
-      role: 'licitacion_auditor',
+      role: 'auditor_restringido',
       request: req(),
     });
     expect(result.providerId).toBe('openai-directo');

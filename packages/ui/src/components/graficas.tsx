@@ -44,7 +44,8 @@ export function SparklineConsola({ valores, alto = 24 }: { valores: readonly num
   return (
     <svg data-testid="sparkline" width="100%" height={alto} viewBox={`0 0 ${ANCHO_VB} ${alto}`} preserveAspectRatio="none" className="block" aria-hidden="true">
       <path d={d} fill="none" stroke={TRAZO} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" opacity={0.5} vectorEffect="non-scaling-stroke" />
-      <circle cx={ux} cy={uy} r={2.5} fill={TRAZO} />
+      {/* Trazo de longitud cero: punto redondo aunque el SVG se estire. */}
+      <path d={`M${ux},${uy}h0`} stroke={TRAZO} strokeWidth={5} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -92,6 +93,12 @@ export interface AreaChartSimpleProps {
   readonly sinDatos?: string;
 }
 
+/** `2026-12-09` se rotula «9/12» (día/mes, como en México); otro texto pasa igual. */
+function diaCorto(dia: string): string {
+  const m = /^\d{4}-(\d{2})-(\d{2})$/.exec(dia);
+  return m ? `${Number(m[2])}/${Number(m[1])}` : dia;
+}
+
 /** Lo que la grafica dice, en una frase: extremos y maximo con su etiqueta. */
 function resumenSerie(tipo: string, datos: readonly PuntoSerie[], formato: (v: number) => string): string {
   const mayor = datos.reduce((a, b) => (b.valor > a.valor ? b : a));
@@ -101,7 +108,7 @@ function resumenSerie(tipo: string, datos: readonly PuntoSerie[], formato: (v: n
 
 /** Una metrica en el tiempo, un solo eje. */
 export function AreaChartSimple({ datos: crudos, etiquetaValor, comparativa, etiquetaComparativa = "periodo anterior", sinDatos = "Sin datos en este periodo" }: AreaChartSimpleProps) {
-  if (crudos.length === 0) return <SinDatos texto={sinDatos} />;
+  if (crudos.length === 0 || crudos.every((d) => d.valor === 0)) return <SinDatos texto={sinDatos} />;
   // Por encima del trimestre se agrupa por semana y el rotulo lo DICE. La comparativa, con el mismo criterio.
   const agrupada = crudos.length > UMBRAL_AGRUPAR_SEMANA;
   const datos = agrupada ? agruparPorSemana(crudos) : crudos;
@@ -113,7 +120,7 @@ export function AreaChartSimple({ datos: crudos, etiquetaValor, comparativa, eti
           Agrupado por semana ({datos.length} semanas): cada punto suma sus 7 días.
         </p>
       )}
-      <Linea valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => d.dia.slice(5))} comparativa={comp?.map((d) => d.valor)} formato={etiquetaValor} alto={200} aria={resumenSerie("Gráfica de línea", datos, etiquetaValor)} />
+      <Linea valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => diaCorto(d.dia))} comparativa={comp?.map((d) => d.valor)} formato={etiquetaValor} alto={200} aria={resumenSerie("Gráfica de línea", datos, etiquetaValor)} />
       {comp ? (
         <p className="leyenda">
           <span><i style={{ background: "var(--serie-1)" }} />actual</span>
@@ -135,10 +142,10 @@ export interface BarChartSimpleProps {
 
 /** Una magnitud por dia. */
 export function BarChartSimple({ datos, etiquetaValor = (v) => String(v), alto = 150, sinDatos = "Sin datos en este periodo" }: BarChartSimpleProps) {
-  if (datos.length === 0) return <SinDatos texto={sinDatos} />;
+  if (datos.length === 0 || datos.every((d) => d.valor === 0)) return <SinDatos texto={sinDatos} />;
   return (
     <div data-testid="bar-chart">
-      <Barras valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => d.dia.slice(8))} formato={etiquetaValor} alto={Math.max(alto, 120)} aria={resumenSerie("Gráfica de barras", datos, etiquetaValor)} />
+      <Barras valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => diaCorto(d.dia))} formato={etiquetaValor} alto={Math.max(alto, 120)} aria={resumenSerie("Gráfica de barras", datos, etiquetaValor)} />
     </div>
   );
 }

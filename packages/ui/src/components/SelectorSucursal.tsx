@@ -1,4 +1,4 @@
-// Selector de la sucursal (o propiedad / hotel / contribuyente) activa de las verticales, bajo el logo del Sidebar y en la cabecera movil.
+// Selector de la sucursal activa, bajo el logo del Sidebar y en la cabecera movil.
 //
 // Es el "hundido gris" de la zona inferior del Sidebar (`bg-canvas` + hairline, como las pildoras y el conmutador de tema), pero para ELEGIR:
 // fondo `bg-canvas` con sombra interior sutil y borde de 1 px, icono de tienda en `muted-foreground`, nombre de la sucursal truncado en
@@ -20,7 +20,7 @@ export interface SelectorSucursalOpcion {
 }
 
 export interface SelectorSucursalProps {
-  /** Rotulo visible sobre el control ("Sucursal activa", "Hotel activo"...). Es el `<label>` del disparador. */
+  /** Rotulo visible sobre el control ("Sucursal activa"). Es el `<label>` del disparador. */
   readonly etiqueta: string;
   readonly opciones: readonly SelectorSucursalOpcion[];
   readonly valor: string;

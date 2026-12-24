@@ -63,7 +63,7 @@ export const PLAZO_ETIQUETA: Readonly<Record<EstadoPlazo, string>> = { vencida: 
 
 export const PLAZO_TONO: Readonly<Record<EstadoPlazo, StatusTone>> = { vencida: "danger", por_vencer: "warning", en_plazo: "success", sin_plazo: "neutral", cerrada: "neutral" };
 
-export const PURGA_ETIQUETA: Readonly<Record<string, string>> = { ok: "Ejecutada", simulacion: "Simulación", bloqueada: "Bloqueada", sin_ejecutor: "La corre el vertical" };
+export const PURGA_ETIQUETA: Readonly<Record<string, string>> = { ok: "Ejecutada", simulacion: "Simulación", bloqueada: "Bloqueada", sin_ejecutor: "La corre el sistema" };
 
 export const PURGA_TONO: Readonly<Record<string, StatusTone>> = { ok: "success", simulacion: "info", bloqueada: "warning", sin_ejecutor: "neutral" };
 

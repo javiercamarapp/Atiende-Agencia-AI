@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verificacion contra Postgres LOCAL real de PL-31/PL-32 (migracion 0050): catalogo de plantillas HSM por organizacion,
-# opt-out por organizacion y ventana de 24 h de citas. Ver assertions.sql para los escenarios positivos, negativos
+# opt-out por organizacion. Ver assertions.sql para los escenarios positivos, negativos
 # (staff, otro tenant, sistema, anon) y SQLSTATE exacto.
 #
 # Requiere `initdb`/`pg_ctl`/`psql` en PATH. Levanta un cluster Postgres efimero en un directorio temporal, aplica las

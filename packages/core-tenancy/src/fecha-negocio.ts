@@ -13,14 +13,9 @@
 //
 // UN SOLO punto de este cálculo para TODO servidor (`apps/api`, `apps/worker`,
 // `packages/domain-*`) — antes de este helper, cada ruta/job definía su
-// propia `function todayIso()` idéntica (`despachos/vencimientos.ts`,
-// `despachos/cobranza.ts`, `despachos/cierre-mensual.ts`,
-// `hoteles/night-audit.ts`, `rentas/pricing-config.ts`,
-// `citas/admin.ts`, `worker/jobs/despachos/cobranza-reminders.ts`,
-// `domain-licitaciones/postgres-repository.ts`), todas con el mismo bug. Vive
-// en `core-tenancy` (no en `apps/api`) porque `packages/domain-despachos` y
-// `packages/domain-licitaciones` (paquetes, nunca deben depender de una app)
-// también lo necesitan, y ambos ya dependen de este paquete.
+// propia `function todayIso()` idéntica, todas con el mismo bug. Vive
+// en `core-tenancy` (no en `apps/api`) porque los `packages/domain-*` (que nunca
+// deben depender de una app) también lo necesitan y ya dependen de este paquete.
 export const ZONA_HORARIA_NEGOCIO_DEFAULT = "America/Mexico_City";
 
 const CACHE_FORMATTER_HOY: Map<string, Intl.DateTimeFormat> = new Map();
@@ -55,20 +50,14 @@ export function hoyFechaNegocio(zonaHoraria: string = ZONA_HORARIA_NEGOCIO_DEFAU
  * tiene sea, en el futuro, un cambio de UN SOLO lugar (aquí), nunca de cada
  * call-site.
  *
- * Estado real (investigado en la ronda r6, ver knownGaps del PR): SOLO
- * `citas` (`citas.property.timezone`, fallback `citas.tenant_config.
- * default_timezone`) y `rentas` (`rentas.property_config.zona_horaria`, NOT
- * NULL) ya guardan una zona horaria real por property en el esquema hoy.
- * `hoteles`, `despachos`, `restaurantes` y `licitaciones` NO tienen ninguna
- * columna de zona horaria todavía — para esas verticales, cualquier caller
+ * Un caller sin zona horaria propia por property
  * pasa `undefined`/omite `zonaHorariaProperty` y este helper cae al default
  * de plataforma. Ningún caller debe hardcodear `"America/Mexico_City"`
  * directo — todos pasan por aquí, aunque hoy el resultado sea el mismo valor,
  * para que agregar la columna real en cualquier vertical futura no obligue a
  * tocar cada ruta que hoy asume México.
  *
- * Valida que `zonaHorariaProperty` sea un timezone IANA real (mismo criterio
- * que `citas/admin.ts::optionalTimeZone`, que ya valida así en escritura) --
+ * Valida que `zonaHorariaProperty` sea un timezone IANA real --
  * hallazgo de revisión r6 de PR #171 (no bloqueante #2): sin esta validación,
  * `hoyFechaNegocio(zonaHorariaProperty)` lanzaría `RangeError` sin capturar
  * en cuanto un caller futuro conectara esto a una columna de texto libre con

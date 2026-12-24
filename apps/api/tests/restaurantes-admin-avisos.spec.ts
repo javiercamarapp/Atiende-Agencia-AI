@@ -161,7 +161,7 @@ describe("PUT .../admin/avisos/preferencias", () => {
   it("validacion: tipo desconocido, enabled no booleano, userId invalido -> 400", async () => {
     const t = await construir();
     const put = (body: unknown) => t.app.request(`${t.ruta}/preferencias`, authedJson(t.ctx.staff.owner.token, body, "PUT"));
-    expect((await put({ tipo: "hoteles.ticket.sla_vencido", enabled: false })).status).toBe(400);
+    expect((await put({ tipo: "otro_giro.prueba.pendiente", enabled: false })).status).toBe(400);
     expect((await put({ tipo: "restaurantes.pedido.nuevo", enabled: "no" })).status).toBe(400);
     expect((await put({ tipo: "restaurantes.pedido.nuevo", enabled: false, userId: "../x" })).status).toBe(400);
     expect((await put({ tipo: "restaurantes.pedido.nuevo", enabled: false, sonido: "si" })).status).toBe(400);

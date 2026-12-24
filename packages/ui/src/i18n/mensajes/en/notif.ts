@@ -14,4 +14,13 @@ export const notifEn: Traduccion<typeof notif> = {
   "notif.severidad.info": "Info",
   "notif.severidad.atencion": "Needs attention",
   "notif.severidad.critica": "Critical",
+  "notif.pagina.todas": "All",
+  "notif.pagina.categoria": "Category",
+  "notif.pagina.todasCategorias": "All categories",
+  "notif.pagina.descripcion": "What needs your attention.",
+  "notif.pagina.filtros": "Notification filters",
+  "notif.pagina.vacioTitulo": "Nothing new.",
+  "notif.pagina.vacio": "Nothing needs your attention right now.",
+  "notif.pagina.sinResultadosTitulo": "No results.",
+  "notif.pagina.sinResultados": "No notifications match this filter.",
 };

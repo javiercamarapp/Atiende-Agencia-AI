@@ -59,8 +59,7 @@ describe("InMemoryCoreRepository", () => {
   });
 });
 
-// Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de
-// hoteles") — ver packages/db/migrations/0003_refresh_token_revocation.sql.
+// Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel") — ver packages/db/migrations/0003_refresh_token_revocation.sql.
 describe("InMemoryCoreRepository — revocación de refresh tokens (logout)", () => {
   it("un jti no revocado responde false; tras revokeRefreshToken responde true", async () => {
     const repo = new InMemoryCoreRepository();

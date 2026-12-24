@@ -70,7 +70,7 @@ describe("<IndicadoresOperacionPage />", () => {
     await settle();
     expect(document.querySelector('[data-testid="indicador-cancelacion"]')?.getAttribute("data-cumple")).toBe("false");
     expect(texto()).toContain("2 de 10");
-    expect(texto()).toContain("Arriba de la meta");
+    expect(texto()).toContain("Arriba de tu meta de 5%");
     expect(texto()).toContain("Sin dato: ninguna entrega tenía hora prometida");
     expect(texto()).toContain("Sin dato: ningún pedido se marcó como listo");
     expect(texto()).toContain("Cancelados por falta de producto");

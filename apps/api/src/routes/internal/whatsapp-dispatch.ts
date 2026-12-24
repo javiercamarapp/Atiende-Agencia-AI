@@ -77,7 +77,7 @@ import type { ItemDespachoOrg } from "@atiende/domain-restaurantes";
 import { Errors } from "../../errors.ts";
 import { internalOrCronSecretMatches } from "../../http-security.ts";
 import { logEvent } from "../../logger.ts";
-import { CRON_NO_CONFIGURADO_HEADERS, withHeartbeat } from "../../salud/with-heartbeat.ts";
+import { CRON_NO_CONFIGURADO_HEADERS, CronPartialFailureError, withHeartbeat } from "../../salud/with-heartbeat.ts";
 import type { AppDeps } from "../../deps.ts";
 import { crearGuardTelefono } from "../../supresion/index.ts";
 import { crearMedidorMensajes } from "../../plan-topes/medidor.ts";
@@ -334,12 +334,8 @@ export function whatsappDispatchRoutes(deps: AppDeps): Hono {
       // con severidad `error` y el conteo de verticales fallidas/mensajes
       // muertos -- consumible por cualquier integración de logs (Sentry,
       // Logtail, `vercel logs`, etc.) sin tocar el contrato HTTP del cron.
-      // NOTA para "Salud operativa" (ver ../../salud/motor.ts): este cron NUNCA
-      // lanza por verticales fallidas (aisladas a propósito, ver arriba) -- por
-      // eso `withHeartbeat` lo registra como latido 'ok' aunque `anyFailure` sea
-      // true; la señal de verticales fallidas/mensajes muertos vive en los logs
-      // estructurados de arriba y en `core.get_outbox_health_for_superadmin`
-      // (conteo de 'dead' real por cola), NUNCA en el estado del latido del cron.
+      // El latido SI registra la falla: al final se lanza `CronPartialFailureError` con esta misma respuesta 200. Un mensaje `dead` suelto (numero
+      // invalido, plantilla rechazada) no marca la corrida: ya avisa en la campana del negocio y cuenta en la cola de Salud.
       if (anyFailure) {
         logEvent(c, "error", "whatsapp_dispatch_cron_con_verticales_fallidas", {
           failedVerticals,
@@ -354,7 +350,12 @@ export function whatsappDispatchRoutes(deps: AppDeps): Hono {
       const nivelSalud = salud.token === "error" || salud.agente === "error" ? "error" : salud.token === "no_leido" ? "warn" : "info";
       logEvent(c, nivelSalud, "whatsapp_dispatch_salud_meta", { estadoMeta: salud.token, estadoAgente: salud.agente });
 
-      return c.json({ ok: !anyFailure, results });
+      const respuesta = c.json({ ok: !anyFailure, results });
+      const partes: string[] = [];
+      if (anyFailure) partes.push(`el envio de WhatsApp fallo (${failedVerticals.join(", ")})`);
+      if (nivelSalud === "error") partes.push("la vigilancia de Meta o del agente fallo");
+      if (partes.length > 0) throw new CronPartialFailureError(partes.join("; "), respuesta);
+      return respuesta;
     })();
   });
 

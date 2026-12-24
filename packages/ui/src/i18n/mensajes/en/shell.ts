@@ -48,6 +48,7 @@ export const shellEn: Traduccion<typeof shell> = {
   "shell.buscar.atajo": "Ctrl K",
   "shell.buscar.titulo": "Search the panel",
   "shell.buscar.campo": "Search a screen, customer, order or product",
+  "shell.buscar.campoPantallas": "Search a screen",
   "shell.buscar.pantallas": "Screens",
   "shell.buscar.clientes": "Customers",
   "shell.buscar.pedidos": "Orders",

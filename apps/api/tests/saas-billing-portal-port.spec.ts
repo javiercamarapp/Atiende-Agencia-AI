@@ -15,7 +15,7 @@ function puerto(respuesta: Response) {
 describe("StripeSaasBillingCheckoutPort.crearSesionPortal", () => {
   it("POST /v1/billing_portal/sessions con customer y return_url (form-urlencoded) y devuelve la URL", async () => {
     const { port, llamadas } = puerto(new Response(JSON.stringify({ url: "https://billing.stripe.com/p/session/xyz" }), { status: 200 }));
-    const r = await port.crearSesionPortal({ customerId: "cus_ABC123xyz", returnUrl: "https://app.atiende.ai/hoteles/hotel-a/plan" });
+    const r = await port.crearSesionPortal({ customerId: "cus_ABC123xyz", returnUrl: "https://app.atiende.ai/restaurantes/resto-a/plan" });
     expect(r.url).toBe("https://billing.stripe.com/p/session/xyz");
     expect(llamadas[0]!.url).toBe("https://api.stripe.com/v1/billing_portal/sessions");
     const headers = llamadas[0]!.init.headers as Record<string, string>;
@@ -23,7 +23,7 @@ describe("StripeSaasBillingCheckoutPort.crearSesionPortal", () => {
     expect(headers.Authorization).toBe("Bearer sk_test_secreta");
     const body = llamadas[0]!.init.body as URLSearchParams;
     expect(body.get("customer")).toBe("cus_ABC123xyz");
-    expect(body.get("return_url")).toBe("https://app.atiende.ai/hoteles/hotel-a/plan");
+    expect(body.get("return_url")).toBe("https://app.atiende.ai/restaurantes/resto-a/plan");
   });
 
   it("un error de Stripe lanza con el estado y el mensaje de Stripe, sin incluir la llave", async () => {

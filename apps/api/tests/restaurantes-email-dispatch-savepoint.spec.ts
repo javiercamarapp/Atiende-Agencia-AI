@@ -1,6 +1,6 @@
 // Fix hallazgo auditoría a2 (CRÍTICO) — regresión para
-// `triggerRestaurantesEmailDispatchInline`. Mismo criterio que
-// hoteles-email-dispatch-savepoint.spec.ts: el repositorio en memoria nunca
+// `triggerRestaurantesEmailDispatchInline`.
+// El repositorio en memoria nunca
 // aplica el guard real de `restaurantes.claim_email_outbox_batch` (auth.uid()
 // no nulo -> 42501), así que esta suite fuerza esa misma excepción con un doble
 // de `claimEmailOutboxBatch` y un doble LOCAL mínimo de `TenantDbSession`

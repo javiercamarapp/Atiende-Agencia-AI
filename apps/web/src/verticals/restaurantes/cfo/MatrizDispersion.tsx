@@ -14,7 +14,7 @@ const DESCRIPCION: Readonly<Record<Cuadrante, string>> = etiquetasTraducidas<Cua
 // viewBox = ancho real medido (1:1): rotulos de 11.5 px tambien en el movil (sistema-visual R17).
 const ANCHO_INICIAL = 520;
 const ALTO = 300;
-const MARGEN = { izq: 56, der: 16, arr: 16, abajo: 34 } as const;
+const MARGEN = { izq: 30, der: 16, arr: 16, abajo: 34 } as const;
 const TENUE = "hsl(var(--muted-foreground))";
 const TRAZO = "hsl(var(--primary))";
 const MAX_ETIQUETAS = 10;
@@ -50,9 +50,20 @@ export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinD
   const w = ancho - MARGEN.izq - MARGEN.der;
   const h = ALTO - MARGEN.arr - MARGEN.abajo;
   // Escala de raíz cuadrada: un platillo que domina las ventas no aplasta a los demás contra el origen (los ejes lo dicen).
-  const x = (v: number): number => MARGEN.izq + Math.sqrt(v / maxX) * w;
-  const y = (v: number): number => MARGEN.arr + h - Math.sqrt(v / maxY) * h;
+  // El mayor queda al 88 % de cada eje, para que su punto y su nombre no pisen la esquina.
+  const x = (v: number): number => MARGEN.izq + Math.sqrt(v / maxX) * w * 0.88;
+  const y = (v: number): number => MARGEN.arr + h - Math.sqrt(v / maxY) * h * 0.88;
   const conEtiqueta = new Set([...puntos].sort((a, b) => b.ingresoCentavos - a.ingresoCentavos).slice(0, MAX_ETIQUETAS).map((p) => p.productoRef));
+  // Los nombres de puntos cercanos se separan 13 px hacia abajo del anterior para que no se encimen.
+  const aLaIzquierda = (p: PuntoMatriz): boolean => x(p.unidades) > MARGEN.izq + w * 0.7;
+  const alturas = new Map<string, number>();
+  const puestos: Array<{ readonly x: number; readonly y: number }> = [];
+  for (const p of [...puntos].filter((q) => conEtiqueta.has(q.productoRef)).sort((a, b) => y(a.ingresoCentavos) - y(b.ingresoCentavos))) {
+    let alto = y(p.ingresoCentavos) + 3;
+    for (const o of puestos) if (Math.abs(o.x - x(p.unidades)) < 120 && alto - o.y < 13) alto = o.y + 13;
+    puestos.push({ x: x(p.unidades), y: alto });
+    alturas.set(p.productoRef, alto);
+  }
   const resumen = (["estrella", "popular", "rentable", "revisar"] as const)
     .map((c) => `${ETIQUETA_CUADRANTE[c]}: ${puntos.filter((p) => p.cuadrante === c).map((p) => p.nombre).join(", ") || t("restaurantes.cfoPlatillos.ninguno")}`)
     .join("; ");
@@ -75,10 +86,10 @@ export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinD
           {ETIQUETA_CUADRANTE.revisar}
         </text>
         <text x={MARGEN.izq + w / 2} y={ALTO - 6} textAnchor="middle" fontSize={11.5} fill={TENUE}>
-          {t("restaurantes.cfoPlatillos.ejeX", { max: formatoUnidades(maxX) })}
+          {t("restaurantes.cfoPlatillos.ejeX")}
         </text>
         <text x={12} y={MARGEN.arr + h / 2} textAnchor="middle" fontSize={11.5} fill={TENUE} transform={`rotate(-90 12 ${MARGEN.arr + h / 2})`}>
-          {t("restaurantes.cfoPlatillos.ejeY", { max: formatoIngreso(maxY) })}
+          {t("restaurantes.cfoPlatillos.ejeY")}
         </text>
         {puntos.map((p) => {
           const fuerte = p.cuadrante === "estrella";
@@ -88,7 +99,7 @@ export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinD
                 <title>{t("restaurantes.cfoPlatillos.puntoTitulo", { nombre: p.nombre, unidades: formatoUnidades(p.unidades), ingreso: formatoIngreso(p.ingresoCentavos), cuadrante: ETIQUETA_CUADRANTE[p.cuadrante], descripcion: DESCRIPCION[p.cuadrante] })}</title>
               </circle>
               {conEtiqueta.has(p.productoRef) && (
-                <text x={Math.min(x(p.unidades) + 8, ancho - 70)} y={y(p.ingresoCentavos) + 3} fontSize={11.5} fill={TENUE}>
+                <text x={x(p.unidades) + (aLaIzquierda(p) ? -9 : 9)} y={alturas.get(p.productoRef)} textAnchor={aLaIzquierda(p) ? "end" : "start"} fontSize={11.5} fill={TENUE}>
                   {p.nombre.length > 18 ? `${p.nombre.slice(0, 17)}…` : p.nombre}
                 </text>
               )}
@@ -98,7 +109,6 @@ export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinD
       </svg>
       <p className={cn("mt-1 text-xs text-muted-foreground")} data-testid="matriz-sin-margen">
         {t("restaurantes.cfoPlatillos.matrizNota")}
-
       </p>
     </div>
   );

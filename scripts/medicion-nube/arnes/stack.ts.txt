@@ -105,7 +105,7 @@ export async function startStack(): Promise<Stack> {
   instalarTrazaLlm();
   Object.assign(process.env, {
     DATABASE_URL: DB_URL, JWT_SECRET: "qa-jwt-secret-local-0123456789abcdef", VOICE_TOOL_SECRET: "qa-voice-tool-secret-local", WHATSAPP_VERIFY_TOKEN: "qa-verify",
-    WHATSAPP_APP_SECRET: APP_SECRET, INTERNAL_SECRET: "qa-internal-secret-local", RENTAS_OWNER_JWT_SECRET: "qa-rentas-owner-secret-local-0123456789",
+    WHATSAPP_APP_SECRET: APP_SECRET, INTERNAL_SECRET: "qa-internal-secret-local",
     WHATSAPP_ACCESS_TOKEN: "qa-graph-token-local", NODE_ENV: "development", VOICE_PREVIEW_TOKEN_SECRET: "qa-voice-preview-secret-local",
     ALLOWED_ORIGINS: "http://localhost:5173",
   });

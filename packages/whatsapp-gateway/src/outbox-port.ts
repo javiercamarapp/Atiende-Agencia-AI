@@ -1,21 +1,10 @@
-// MessagingOutboxPort — el puerto genérico que las 3 verticales (citas/hoteles/
-// restaurantes) implementan para que `WhatsAppOutboundDispatcher` (dispatcher.ts)
-// pueda drenar CUALQUIERA de sus tres tablas `messaging_outbox` sin conocer el
-// schema/SQL concreto de ninguna.
+// MessagingOutboxPort — el puerto genérico que cada vertical implementa para que `WhatsAppOutboundDispatcher` (dispatcher.ts)
+// pueda drenar su tabla `messaging_outbox` sin conocer el
+// schema/SQL concreto.
 //
-// DECISIÓN DE DISEÑO (ver hallazgo de la auditoría que originó este paquete): el
-// shape de "un mensaje pendiente de envío" NO era consistente entre las 3
-// verticales antes de este cambio — solo domain-citas traía una tabla
-// `messaging_outbox` real (migrations/003), domain-hoteles/domain-restaurantes no
-// tenían ningún concepto de outbox (la respuesta del turn handler solo se
-// persistía en el historial de la conversación, nunca se encolaba para envío
-// real). Este cambio agrega la MISMA tabla/función a los 3 dominios (ver
-// migrations/007-008 de cada paquete) para que el shape sea honestamente
-// consistente ahora — pero cada dominio sigue siendo dueño de su propio schema
-// (organization_id vs. property_id como clave de partición difiere, hoteles
-// parte por property), así que el punto de unificación real es este puerto TS,
-// no una tabla compartida entre schemas de Postgres (eso violaría el aislamiento
-// por vertical que el resto del monorepo ya establece).
+// Cada dominio es dueño de su propio schema y de su propia tabla de outbox, así que el
+// punto de unificación es este puerto TS, no una tabla compartida entre schemas de
+// Postgres (eso violaría el aislamiento por vertical).
 import type { EnviadoComo } from "./types.ts";
 
 export interface MessagingOutboxItem {
@@ -32,7 +21,7 @@ export interface MessagingOutboxItem {
   readonly organizationId?: string;
 }
 
-/** Lo que Graph API devolvio al aceptar el envio. Un puerto que no guarda el wamid (citas, hoteles, licitaciones hoy) lo ignora. */
+/** Lo que Graph API devolvio al aceptar el envio. Un puerto que no guarda el wamid lo ignora. */
 export interface MensajeEnviadoDetalle {
   /** wamid (`messages[0].id`): llave de los `statuses` del webhook. */
   readonly providerMessageId: string;
@@ -40,7 +29,7 @@ export interface MensajeEnviadoDetalle {
 }
 
 export interface MessagingOutboxPort {
-  /** Nombre corto de la vertical (`"citas"`/`"hoteles"`/`"restaurantes"`) — solo
+  /** Nombre corto de la vertical (`"restaurantes"`) — solo
    *  para logging/reporte agregado, el dispatcher no ramifica lógica por esto. */
   readonly label: string;
 
@@ -48,8 +37,7 @@ export interface MessagingOutboxPort {
    * Reclama hasta `limit` mensajes pendientes de envío (`status = 'pending'` con
    * `next_attempt_at <= now()`, o `status = 'processing'` cuyo lease ya expiró —
    * mismo idioma de "claim con lease reclamable" que
-   * `claim_whatsapp_message`/`whatsapp_conversation_leases` en las 3 verticales,
-   * ver migrations/004 de hoteles y restaurantes). Atómico: dos corridas
+   * `claim_whatsapp_message`/`whatsapp_conversation_leases` ; ver migrations/004). Atómico: dos corridas
    * concurrentes del job nunca reclaman el mismo mensaje dos veces.
    */
   claimBatch(limit: number, leaseSeconds: number): Promise<readonly MessagingOutboxItem[]>;

@@ -42,7 +42,7 @@ export function SelectorProductos({
   const agregar = (p: Product) => {
     const i = lineas.findIndex((l) => l.productId === p.id && l.tortilla === null && l.nota === "");
     if (i >= 0) alCambiar(lineas.map((l, j) => (j === i ? { ...l, cantidad: Math.min(99, l.cantidad + 1) } : l)));
-    else alCambiar([...lineas, { productId: p.id, nombre: p.name, cantidad: 1, tortilla: null, nota: "" }]);
+    else alCambiar([...lineas, { productId: p.id, nombre: p.name, cantidad: 1, tortilla: null, nota: "", ...(p.eligeTortilla !== undefined ? { eligeTortilla: p.eligeTortilla } : {}), ...(p.conAlcohol ? { conAlcohol: true } : {}) }]);
   };
   const cambiar = (i: number, parche: Partial<LineaCaptura>) => alCambiar(lineas.map((l, j) => (j === i ? { ...l, ...parche } : l)));
   const quitar = (i: number) => alCambiar(lineas.filter((_, j) => j !== i));
@@ -83,13 +83,13 @@ export function SelectorProductos({
                   <Trash2 className="size-5" aria-hidden="true" />
                 </Button>
               </div>
-              <div role="group" aria-label={t("restaurantes.captura.tortillaDe", { nombre: l.nombre })} className="flex gap-2">
-                {(["maiz", "harina"] as const).map((tipo) => (
+              {l.eligeTortilla !== false && <div role="group" aria-label={t("restaurantes.captura.tortillaDe", { nombre: l.nombre })} className="flex gap-2">
+                {(["maiz", "harina", "mixta"] as const).map((tipo) => (
                   <Button key={tipo} type="button" className="h-11 flex-1" variant={l.tortilla === tipo ? "default" : "outline"} aria-pressed={l.tortilla === tipo} onClick={() => cambiar(i, { tortilla: l.tortilla === tipo ? null : tipo })}>
-                    {t(tipo === "maiz" ? "restaurantes.captura.tortillaMaiz" : "restaurantes.captura.tortillaHarina")}
+                    {t(tipo === "maiz" ? "restaurantes.captura.tortillaMaiz" : tipo === "harina" ? "restaurantes.captura.tortillaHarina" : "restaurantes.captura.tortillaMixta")}
                   </Button>
                 ))}
-              </div>
+              </div>}
               <Input aria-label={t("restaurantes.captura.notaDe", { nombre: l.nombre })} placeholder={t("restaurantes.captura.notaPlaceholder")}
  maxLength={240} value={l.nota} onChange={(e) => cambiar(i, { nota: e.target.value })} className="h-11 text-base" />
             </li>

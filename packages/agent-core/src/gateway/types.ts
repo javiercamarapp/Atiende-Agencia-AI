@@ -1,13 +1,12 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // Tipos públicos del GATEWAY LLM ÚNICO (packages/agent-core/src/gateway).
 //
-// Un solo punto de entrada para TODAS las verticales del monorepo fusionado
-// (hoteles, restaurantes, rentas, citas, licitaciones) hacia cualquier
+// Un solo punto de entrada para todo el monorepo hacia cualquier
 // proveedor de modelo. Sustituye los tres motores que existían por separado:
 //   - atiende.ai: circuit breaker respaldado en Redis (src/lib/llm/circuit-breaker.ts).
 //   - proyecto origen: escalera de fallback cross-provider (src/lib/llm/openrouter.ts)
 //                 y presupuesto con reserva-antes-de-gastar (src/lib/llm/budget.ts).
-//   - licitaciones: gate de residencia EE.UU. configurable, nunca hardcodeado
+//   - otro origen: gate de residencia EE.UU. configurable, nunca hardcodeado
 //                 a un proveedor (packages/agents/src/llm/router.ts + provider.ts).
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -137,8 +136,7 @@ export interface LlmCompletionResult {
  *
  * `countryOfResidence` es lo que el gate de residencia (residency.ts) lee
  * para decidir si un proveedor puede atender tráfico cuando el gate está
- * activo — mismo campo que `LLMProvider.countryOfResidence` en
- * licitaciones/packages/agents/src/llm/provider.ts.
+ * activo.
  */
 export interface LlmProvider {
   readonly id: string;

@@ -4,17 +4,11 @@
 // (auditoría de 22 rubros, hallazgo P1 #6), consumidos por `deps.ts` de
 // `POST /billing/checkout`/`POST /billing/webhook` (ver `../routes/billing.ts`).
 //
-// Distinto de `StripeHotelesPaymentsPort` (`hoteles-payments-port.ts`, ese cobra
-// al HUÉSPED final de un folio con PaymentIntents): este crea Checkout Sessions
-// per-seat para que la ORGANIZACIÓN cliente pague su suscripción a la
-// plataforma. Ambos pueden compartir la MISMA cuenta real de Stripe (un solo
-// `STRIPE_SECRET_KEY`, ver `env.ts`) sin conflicto -- dos productos distintos
-// de la misma cuenta, mismo criterio ya documentado en el encabezado de
-// `hoteles-payments-port.ts`.
+// Crea Checkout Sessions per-seat para que la ORGANIZACIÓN cliente pague su
+// suscripción a la plataforma (`STRIPE_SECRET_KEY`, ver `env.ts`).
 //
 // `fetch` nativo (sin SDK) -- mismo patrón exacto que
-// `hoteles-payments-port.ts`/`domain-*/src/email-dispatch.ts` (Resend)/
-// `mcp-servers/cfdi` (Finkok/SW Sapien): el SDK del proveedor no vive en este
+// `domain-*/src/email-dispatch.ts` (Resend): el SDK del proveedor no vive en este
 // monorepo, la llamada HTTP real sí. La API de Stripe espera
 // `application/x-www-form-urlencoded` con notación de corchetes para objetos
 // anidados (`metadata[tenant_id]`, `subscription_data[metadata][vertical]`),

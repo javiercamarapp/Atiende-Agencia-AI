@@ -6,14 +6,14 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { Activity, Clock, Info, PlugZap, Repeat2, TrendingDown, Users } from "lucide-react";
 import type { AfinidadAnalisis, AnalisisClientesVista, ConsentimientoMarketing, FilaIntervaloRecompra, FilaReactivacion, ParAfinidadApi, ParetoRfm, ReactivacionAnalisis, SeccionAnalisis } from "@atiende/domain-restaurantes/cfo";
-import { BarChartSimple, ChartCard, Callout, DataTable, EstadoCargando, EstadoVacio, PageContainer, Selector, StatCard, StatusBadge, TablaDatosGrafica, Popover, PopoverContent, PopoverTrigger, traductorActivo, useT } from "@atiende/ui";
+import { ChartCard, Callout, DataTable, EstadoCargando, EstadoVacio, PageContainer, Selector, StatCard, StatusBadge, TablaDatosGrafica, Popover, PopoverContent, PopoverTrigger, traductorActivo, useT } from "@atiende/ui";
 import type { Clave, StatusTone } from "@atiende/ui";
 import { restaurantesCfoAnalisis } from "@atiende/ui/i18n/restaurantes/cfoAnalisis";
 import { fetchAnalisisClientes } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
 import { SIN_DATO, entero, pesos, porcentaje } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista } from "./piezas.tsx";
-import { claveCarga, diaCorto } from "./piezas-b.tsx";
+import { BarrasCfo, CIFRA_PLANA, claveCarga, diaCorto } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
 const tr = traductorActivo(restaurantesCfoAnalisis);
@@ -49,7 +49,7 @@ function Definicion({ titulo, texto, periodo }: { readonly titulo: string; reado
           <Info className="size-4" aria-hidden="true" />
         </button>
       </PopoverTrigger>
-      <PopoverContent className="max-w-xs text-sm" data-testid="definicion-texto">
+      <PopoverContent align="end" className="max-w-xs text-sm" data-testid="definicion-texto">
         <p>{texto}</p>
         <p className="mt-1 text-muted-foreground">{t("restaurantes.cfoAnalisis.periodo", { periodo })}</p>
       </PopoverContent>
@@ -94,12 +94,12 @@ function Resumen({ d }: { readonly d: AnalisisClientesVista }) {
         r.clientesConVenta === 0 ? (
           <EstadoVacio compacto icon={Users} titulo={t("restaurantes.cfoAnalisis.sinVentaTitulo")} mensaje={t("restaurantes.cfoAnalisis.sinVentaMensaje")} />
         ) : (
-          <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-5" data-testid="analisis-resumen">
-            <StatCard icon={Users} label={t("restaurantes.cfoAnalisis.clientesVenta")} value={entero(r.clientesConVenta)} nota={t("restaurantes.cfoAnalisis.activos30", { n: entero(r.activos30) })} />
-            <StatCard icon={Repeat2} label={t("restaurantes.cfoAnalisis.recompra")} value={porcentaje(r.recompraPct)} nota={t("restaurantes.cfoAnalisis.recompraNota", { n: entero(r.clientesRecompra) })} />
-            <StatCard icon={Clock} label={t("restaurantes.cfoAnalisis.intervaloMediano")} value={dias(r.intervaloMedianoDias)} nota={t(r.intervaloMedianoDias === null ? "restaurantes.cfoAnalisis.menosDe5" : "restaurantes.cfoAnalisis.entreCompras")} />
-            <StatCard icon={TrendingDown} label={t("restaurantes.cfoAnalisis.dormidos")} value={entero(r.dormidos)} nota={t("restaurantes.cfoAnalisis.dormidosNota")} />
-            <StatCard icon={Activity} label={t("restaurantes.cfoAnalisis.ventaRiesgo")} value={pesos(r.ventaEnRiesgoCentavos)} nota={t("restaurantes.cfoAnalisis.ventaRiesgoNota", { total: pesos(r.ventaTotalCentavos) })} />
+          <div className="kpis k5" data-testid="analisis-resumen">
+            <StatCard className={CIFRA_PLANA} icon={Users} label={t("restaurantes.cfoAnalisis.clientesVenta")} value={entero(r.clientesConVenta)} nota={t("restaurantes.cfoAnalisis.activos30", { n: entero(r.activos30) })} />
+            <StatCard className={CIFRA_PLANA} icon={Repeat2} label={t("restaurantes.cfoAnalisis.recompra")} value={porcentaje(r.recompraPct)} nota={t("restaurantes.cfoAnalisis.recompraNota", { n: entero(r.clientesRecompra) })} />
+            <StatCard className={CIFRA_PLANA} icon={Clock} label={t("restaurantes.cfoAnalisis.intervaloMediano")} value={dias(r.intervaloMedianoDias)} nota={t(r.intervaloMedianoDias === null ? "restaurantes.cfoAnalisis.menosDe5" : "restaurantes.cfoAnalisis.entreCompras")} />
+            <StatCard className={CIFRA_PLANA} icon={TrendingDown} label={t("restaurantes.cfoAnalisis.dormidos")} value={entero(r.dormidos)} nota={t("restaurantes.cfoAnalisis.dormidosNota")} />
+            <StatCard className={CIFRA_PLANA} icon={Activity} label={t("restaurantes.cfoAnalisis.ventaRiesgo")} value={pesos(r.ventaEnRiesgoCentavos)} nota={t("restaurantes.cfoAnalisis.ventaRiesgoNota", { total: pesos(r.ventaTotalCentavos) })} />
           </div>
         )
       }
@@ -130,7 +130,7 @@ function Segmentos({ d }: { readonly d: AnalisisClientesVista }) {
                 { id: "c", encabezado: t("restaurantes.cfoAnalisis.col.clientes"), alinear: "right", className: "tabular-nums", celda: (f) => `${entero(f.clientes)} (${porcentaje(pctDe(f.clientes, totalClientes))})` },
                 { id: "v", encabezado: t("restaurantes.cfoAnalisis.col.venta"), alinear: "right", className: "tabular-nums", celda: (f) => `${pesos(f.ventaCentavos)} (${porcentaje(pctDe(f.ventaCentavos, totalVenta))})` },
                 { id: "t", encabezado: t("restaurantes.cfoAnalisis.col.ticket"), alinear: "right", className: "tabular-nums", celda: (f) => pesos(f.ticketCentavos) },
-                { id: "r", encabezado: t("restaurantes.cfoAnalisis.col.recencia"), alinear: "right", className: "tabular-nums", celda: (f) => dias(f.recenciaMedianaDias) },
+                { id: "r", encabezado: t("restaurantes.cfoAnalisis.col.recencia"), alinear: "right", className: "tabular-nums", celda: (f) => (f.recenciaMedianaDias === null ? SIN_DATO : t("restaurantes.cfoAnalisis.hace", { n: decimal(f.recenciaMedianaDias) })) },
               ]}
             />
             <details className="text-xs text-muted-foreground" data-testid="segmentos-definiciones">
@@ -165,7 +165,7 @@ function Concentracion({ d }: { readonly d: AnalisisClientesVista }) {
               {p.clientesPara80Pct === null ? null : <span>{t(p.clientesPara50Pct === null ? "restaurantes.cfoAnalisis.pareto80Solo" : "restaurantes.cfoAnalisis.pareto80Y", { pct: porcentaje(p.clientesPara80Pct) })}</span>}
               .
             </p>
-            <BarChartSimple datos={p.puntos.map((x) => ({ dia: t("restaurantes.cfoAnalisis.pct", { n: String(x.clientesPct) }), valor: x.ventaPct }))} etiquetaValor={(v) => porcentaje(v)} sinDatos={t("restaurantes.cfoAnalisis.sinVentas")} />
+            <BarrasCfo datos={p.puntos.map((x) => ({ etiqueta: t("restaurantes.cfoAnalisis.pct", { n: String(x.clientesPct) }), valor: x.ventaPct }))} formato={porcentaje} sinDatos={t("restaurantes.cfoAnalisis.sinVentas")} />
             <TablaDatosGrafica titulo={t("restaurantes.cfoAnalisis.concentracionTabla")} encabezados={[t("restaurantes.cfoAnalisis.col.mayorVenta"), t("restaurantes.cfoAnalisis.col.clientes"), t("restaurantes.cfoAnalisis.col.pctAcumulado")]} filas={p.puntos.map((x) => [t("restaurantes.cfoAnalisis.primeros", { n: String(x.clientesPct) }), entero(x.clientes), porcentaje(x.ventaPct)])} />
           </div>
         )
@@ -180,10 +180,7 @@ function Reactivacion({ d, seccion, ocupado, limite, onLimite, base }: { readonl
     <Bloque id="reactivacion" titulo={t("restaurantes.cfoAnalisis.b.reactivacion")} subtitulo={t("restaurantes.cfoAnalisis.b.reactivacionSub")} definicion={`${d.definiciones["reactivacion"] ?? ""} ${d.definiciones["prioridad"] ?? ""}`.trim()} periodo={periodoTexto(d)} seccion={seccion}>
       {(r) => (
         <div className="space-y-2" aria-busy={ocupado} data-testid="reactivacion-contenido">
-          <Callout tone="info" data-testid="reactivacion-alcance">
-            {t("restaurantes.cfoAnalisis.alcance")}
-          </Callout>
-          <div className="flex flex-wrap items-end justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-sm" data-testid="reactivacion-resumen">
               {t("restaurantes.cfoAnalisis.resumenReactivacion", {
                 elegibles: entero(r.totalElegibles),
@@ -195,7 +192,7 @@ function Reactivacion({ d, seccion, ocupado, limite, onLimite, base }: { readonl
               })}
             </p>
             <div className="w-full sm:w-44">
-              <label htmlFor="analisis-limite" className="mb-1 block text-xs text-muted-foreground">
+              <label htmlFor="analisis-limite" className="sr-only">
                 {t("restaurantes.cfoAnalisis.porMostrar")}
               </label>
               <Selector id="analisis-limite" size="sm" value={String(limite)} onChange={(e) => onLimite(Number(e.target.value))} data-testid="analisis-limite">
@@ -259,10 +256,10 @@ function Intervalo({ d }: { readonly d: AnalisisClientesVista }) {
             columnas={[
               { id: "s", encabezado: t("restaurantes.cfoAnalisis.col.grupo"), principal: true, celda: etiqueta },
               { id: "n", encabezado: t("restaurantes.cfoAnalisis.col.intervalos"), alinear: "right", className: "tabular-nums", celda: (f) => entero(f.intervalos) },
-              { id: "p25", encabezado: "p25", alinear: "right", className: "tabular-nums", celda: (f) => dias(f.p25) },
+              { id: "p25", encabezado: t("restaurantes.cfoAnalisis.col.p25"), alinear: "right", className: "tabular-nums", celda: (f) => dias(f.p25) },
               { id: "p50", encabezado: t("restaurantes.cfoAnalisis.col.mediana"), alinear: "right", className: "tabular-nums", celda: (f) => dias(f.p50) },
-              { id: "p75", encabezado: "p75", alinear: "right", className: "tabular-nums", celda: (f) => dias(f.p75) },
-              { id: "p90", encabezado: "p90", alinear: "right", className: "tabular-nums", celda: (f) => dias(f.p90) },
+              { id: "p75", encabezado: t("restaurantes.cfoAnalisis.col.p75"), alinear: "right", className: "tabular-nums", celda: (f) => dias(f.p75) },
+              { id: "p90", encabezado: t("restaurantes.cfoAnalisis.col.p90"), alinear: "right", className: "tabular-nums", celda: (f) => dias(f.p90) },
             ]}
           />
         );
@@ -291,7 +288,7 @@ function Afinidad({ d }: { readonly d: AnalisisClientesVista }) {
                 { id: "s", encabezado: t("restaurantes.cfoAnalisis.col.soporte"), alinear: "right", className: "tabular-nums", celda: (f: ParAfinidadApi) => porcentaje(f.soportePct) },
                 { id: "c1", encabezado: t("restaurantes.cfoAnalisis.col.confAB"), alinear: "right", className: "tabular-nums", celda: (f: ParAfinidadApi) => porcentaje(f.confianzaAB) },
                 { id: "c2", encabezado: t("restaurantes.cfoAnalisis.col.confBA"), alinear: "right", className: "tabular-nums", celda: (f: ParAfinidadApi) => porcentaje(f.confianzaBA) },
-                { id: "l", encabezado: "Lift", alinear: "right", className: "tabular-nums", celda: (f: ParAfinidadApi) => (f.lift === null ? SIN_DATO : f.lift.toFixed(2)) },
+                { id: "l", encabezado: t("restaurantes.cfoAnalisis.col.lift"), alinear: "right", className: "tabular-nums", celda: (f: ParAfinidadApi) => (f.lift === null ? SIN_DATO : f.lift.toFixed(2)) },
               ]}
             />
           )}
@@ -331,9 +328,6 @@ function Tortilla({ d }: { readonly d: AnalisisClientesVista }) {
                 ]}
               />
             )}
-            <p className="text-xs text-muted-foreground" data-testid="tortilla-salsas">
-              {t("restaurantes.cfoAnalisis.salsas", { motivo: x.salsas.motivo })}
-            </p>
           </div>
         );
       }}
@@ -343,31 +337,20 @@ function Tortilla({ d }: { readonly d: AnalisisClientesVista }) {
 
 function Pendientes({ d }: { readonly d: AnalisisClientesVista }) {
   const t = useT(restaurantesCfoAnalisis);
+  if (d.pendientes.length === 0) return null;
   return (
-    <section aria-label={t("restaurantes.cfoAnalisis.pendientesAria")} data-testid="bloque-pendientes">
-      <ChartCard titulo={t("restaurantes.cfoAnalisis.pendientes")} subtitulo={t("restaurantes.cfoAnalisis.pendientesSub")} tamano="S">
-        <ul className="space-y-2" data-testid="pendientes-lista">
-          {d.pendientes.map((p) => (
-            <li key={p.clave} data-clave={p.clave} className="text-sm">
-              <span className="font-medium">{p.titulo}.</span> <span className="text-muted-foreground">{p.motivo}</span>
-            </li>
-          ))}
-        </ul>
-      </ChartCard>
-    </section>
+    <p className="text-xs text-muted-foreground" data-testid="bloque-pendientes">
+      {t("restaurantes.cfoAnalisis.pendientes", { lista: d.pendientes.map((p) => p.titulo.toLowerCase()).join(", ") })}
+    </p>
   );
 }
 
 const periodoTexto = (d: AnalisisClientesVista): string => tr("restaurantes.cfoAnalisis.periodoTexto", { desde: diaCorto(d.periodo.desde), hasta: diaCorto(d.periodo.hasta), n: entero(d.periodo.dias) });
 
 function Contenido({ d, props, limite, onLimite, reactivacion, ocupado }: { readonly d: AnalisisClientesVista; readonly props: CfoPaginaProps; readonly limite: number; readonly onLimite: (n: number) => void; readonly reactivacion: SeccionAnalisis<ReactivacionAnalisis>; readonly ocupado: boolean }) {
-  const t = useT(restaurantesCfoAnalisis);
   return (
     <>
       <div className="space-y-2.5">
-        <Callout tone="neutral" data-testid="analisis-periodo">
-          {t("restaurantes.cfoAnalisis.periodoCallout", { periodo: periodoTexto(d) })}
-        </Callout>
         <AvisosCfo vista={d} />
         <Resumen d={d} />
         <Segmentos d={d} />

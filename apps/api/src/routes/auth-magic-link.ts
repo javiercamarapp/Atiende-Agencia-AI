@@ -3,8 +3,7 @@
 // el único mecanismo de sesión real). Dos rutas:
 //   - POST /auth/magic-link/iniciar  -- genera un token de un solo uso (mismo
 //     mecanismo que `core.staff_invite`, ver la migración), lo envía por correo
-//     real (Resend, fetch directo, mismo criterio "sin SDK" que
-//     StripeHotelesPaymentsPort) y SIEMPRE responde el mismo 200 genérico,
+//     real (Resend, fetch directo, sin SDK) y SIEMPRE responde el mismo 200 genérico,
 //     exista o no ese correo (anti-enumeración, mismo criterio que
 //     POST /auth/login).
 //   - GET /auth/magic-link/verify     -- consume el token atómicamente y emite
@@ -21,7 +20,7 @@
 import { Hono, type Context } from "hono";
 import { generateInviteToken, hashInviteToken } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { botonPildoraHtml, escapeHtml, renderCorreo } from "@atiende/core-email";
+import { correoEnlaceAcceso } from "@atiende/core-email";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { Errors } from "../errors.ts";
 import { requestActor } from "../http-security.ts";
@@ -54,8 +53,7 @@ function validateIniciarBody(body: MagicLinkIniciarBody): { email: string; verti
   return { email: body.email.trim().toLowerCase(), vertical: body.vertical };
 }
 
-/** Envío real por Resend (fetch directo, sin SDK — mismo criterio que
- *  `StripeHotelesPaymentsPort`). Nunca lanza: un fallo de envío se registra y
+/** Envío real por Resend (fetch directo, sin SDK). Nunca lanza: un fallo de envío se registra y
  *  se trata como "no se pudo entregar" del lado del servidor, la ruta que
  *  llama sigue respondiendo el 200 genérico de todas formas. */
 async function enviarCorreoMagicLink(deps: AppDeps, c: Context<CoreAuthHonoEnv>, to: string, verifyUrl: string, vertical: Vertical): Promise<void> {
@@ -63,20 +61,13 @@ async function enviarCorreoMagicLink(deps: AppDeps, c: Context<CoreAuthHonoEnv>,
     logEvent(c, "warn", "magic_link_resend_no_configurado", { vertical });
     return;
   }
-  const nombre = NOMBRE_VERTICAL[vertical];
-  const html = renderCorreo({
-    titulo: `Tu enlace para entrar a ${nombre}`,
-    preheader: "Expira en 15 minutos y solo funciona una vez.",
-    etiqueta: { texto: "Acceso sin contraseña", color: "#1D4ED8" },
-    parrafosHtml: [
-      `Toca el botón para entrar a <strong>${escapeHtml(nombre)}</strong>. El enlace expira en 15 minutos y solo funciona una vez.`,
-      botonPildoraHtml(verifyUrl, `Entrar a ${nombre}`),
-      `Si el botón no funciona, copia y pega este enlace en tu navegador:<br><span style="word-break:break-all;color:#1D4ED8;">${escapeHtml(verifyUrl)}</span>`,
-    ],
-    nota: "Si tú no pediste este enlace, ignora este correo — nadie puede entrar a tu cuenta sin darle clic.",
-    piePorQueLlego: `Recibes este correo porque pediste un enlace de acceso a ${nombre} con la dirección ${to}.`,
+  const correo = correoEnlaceAcceso({
+    nombre: NOMBRE_VERTICAL[vertical],
+    para: to,
+    url: verifyUrl,
+    vigenciaMs: MAGIC_LINK_TTL_MS,
+    solicitud: { fecha: new Date(), userAgent: c.req.header("user-agent") },
   });
-  const text = `Toca este enlace para entrar a ${nombre} (expira en 15 minutos, un solo uso):\n${verifyUrl}\n\nSi tú no pediste este enlace, ignora este correo.`;
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -84,9 +75,9 @@ async function enviarCorreoMagicLink(deps: AppDeps, c: Context<CoreAuthHonoEnv>,
       body: JSON.stringify({
         from: deps.env.resend.from,
         to: [to],
-        subject: `Tu enlace para entrar a ${nombre}`,
-        html,
-        text,
+        subject: correo.asunto,
+        html: correo.html,
+        text: correo.texto,
       }),
     });
     if (!res.ok) {

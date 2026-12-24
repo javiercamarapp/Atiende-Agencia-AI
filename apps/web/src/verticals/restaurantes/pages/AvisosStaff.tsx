@@ -9,6 +9,8 @@ import type { Clave } from "@atiende/ui";
 import { restaurantesAvisos } from "@atiende/ui/i18n/restaurantes/avisos";
 import { fetchAvisos, guardarPreferenciaAviso, guardarUmbralEntrega } from "../lib/avisos-client.ts";
 import type { AvisosWire, MiembroAvisosWire, PreferenciaAvisoWire } from "../lib/avisos-client.ts";
+import { AvisosPorCorreo } from "../components/AvisosPorCorreo.tsx";
+import { SilencioWhatsapp } from "../components/SilencioWhatsapp.tsx";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const ADMINS: ReadonlySet<string> = new Set(["owner", "admin"]);
@@ -129,22 +131,21 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                   const p = datos.mias.find((m) => m.tipo === e.tipo);
                   const encendido = p?.enabled ?? true;
                   return (
-                    <div key={e.tipo} className="fila">
+                    <div key={e.tipo} className="fila flex-nowrap">
                       <div className="min-w-0">
                         <p className="li-t">{e.etiqueta}</p>
                         <p className="m-0 mt-0.5 text-xs text-muted-foreground">{e.descripcion}</p>
-                      </div>
-                      <div className="flex items-center gap-4 text-xs text-foreground">
                         {e.sonidoAplica && (
                           <Checkbox
+                            wrapperClassName="mt-2 text-xs"
                             label={t("restaurantes.avisos.sonido")}
                             checked={encendido && (p?.sonido ?? true)}
                             disabled={!encendido || ocupado === `yo:${e.tipo}`}
                             onChange={(ev) => void cambiar(e.tipo, { sonido: ev.target.checked })}
                           />
                         )}
-                        <Switch aria-label={t("restaurantes.avisos.avisarme", { aviso: e.etiqueta })} checked={encendido} disabled={ocupado === `yo:${e.tipo}`} onCheckedChange={(v) => void cambiar(e.tipo, { enabled: v })} />
                       </div>
+                        <Switch aria-label={t("restaurantes.avisos.avisarme", { aviso: e.etiqueta })} checked={encendido} disabled={ocupado === `yo:${e.tipo}`} onCheckedChange={(v) => void cambiar(e.tipo, { enabled: v })} />
                     </div>
                   );
                 })}
@@ -163,7 +164,7 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
               ) : (
                 <div className="card filas">
                   {datos.umbrales.map((u) => (
-                    <div key={u.propertyId} className="fila">
+                    <div key={u.propertyId} className="fila flex-nowrap">
                         <div>
                           <p className="li-t">{u.nombre}</p>
                           <p className="m-0 mt-0.5 text-xs text-muted-foreground">{u.entregaTardiaMin === null ? t("restaurantes.avisos.sinConfigurar", { min: datos.umbralDefectoMin }) : t("restaurantes.avisos.min", { min: u.entregaTardiaMin })}</p>
@@ -194,6 +195,13 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
           )}
           </div>
 
+          {esAdmin && (
+            <div className="grid g2 items-start">
+              <AvisosPorCorreo apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} role={role} />
+              <SilencioWhatsapp apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
+            </div>
+          )}
+
           {esAdmin && datos.equipo && (
             <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.equipo")}>
               <h2 className="sec-t">{t("restaurantes.avisos.equipo")}</h2>
@@ -203,7 +211,7 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
               {datos.equipo.length === 0 ? (
                 <EstadoVacio mensaje={t("restaurantes.avisos.equipoVacio")} />
               ) : (
-                <Card>
+                <Card className="overflow-hidden">
                   <CardContent className="p-0">
                     <DataTable<MiembroAvisosWire>
                       etiqueta={t("restaurantes.avisos.tabla")}

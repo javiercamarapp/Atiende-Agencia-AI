@@ -12,7 +12,7 @@
 //
 // Correo: directo por Resend con clave de idempotencia (mismo patron que el resumen diario), NO por el outbox de correo de una
 // vertical: esos outboxes son por vertical y por sucursal, y este aviso es de plataforma (una vez por organizacion).
-import { escapeHtml, renderCorreo } from "@atiende/core-email";
+import { correoPrueba } from "@atiende/core-email";
 import { destinatariosAvisoPrueba, emitirNotificacion, marcarAvisoPrueba, reclamarAvisosPrueba } from "@atiende/db";
 import type { AvisoPrueba, EstadoCorreoAviso } from "@atiende/db";
 import type { AppDeps } from "../deps.ts";
@@ -44,37 +44,10 @@ export interface ResumenAvisosPrueba {
   readonly errores: number;
 }
 
-function textoDias(dias: number): string {
-  return dias === 1 ? "1 día" : `${dias} días`;
-}
-
-function correoPrueba(deps: AppDeps, aviso: AvisoPrueba): { subject: string; html: string; text: string } {
-  const enlace = `${deps.env.appBaseUrl}/${aviso.vertical}/${aviso.slug}/plan`;
-  const terminada = aviso.diasAntes === 0;
-  const subject = terminada ? "Su prueba de atiende terminó: elija un plan" : `Su prueba de atiende termina en ${textoDias(aviso.diasAntes)}`;
-  const html = renderCorreo({
-    titulo: subject,
-    preheader: "Revise Plan y uso para elegir el plan de su cuenta.",
-    etiqueta: { texto: "Fin de prueba", color: "#B45309" },
-    parrafosHtml: [
-      terminada
-        ? `La prueba de <strong>${escapeHtml(aviso.organizationName)}</strong> terminó.`
-        : `La prueba de <strong>${escapeHtml(aviso.organizationName)}</strong> termina en ${escapeHtml(textoDias(aviso.diasAntes))}.`,
-      "Revise Plan y uso para elegir el plan de su cuenta.",
-      `<a href="${escapeHtml(enlace)}">${escapeHtml(enlace)}</a>`,
-    ],
-    piePorQueLlego: "Recibe este correo porque es administrador de la cuenta.",
-  });
-  const text = terminada
-    ? `La prueba de ${aviso.organizationName} terminó. Revise Plan y uso para elegir el plan de su cuenta: ${enlace}`
-    : `La prueba de ${aviso.organizationName} termina en ${textoDias(aviso.diasAntes)}. Revise Plan y uso para elegir el plan de su cuenta: ${enlace}`;
-  return { subject, html, text };
-}
-
 async function enviarCorreo(deps: AppDeps, aviso: AvisoPrueba, destinatarios: readonly string[]): Promise<EstadoCorreoAviso> {
   if (!deps.env.resend.apiKey) return "no_configurado";
   if (destinatarios.length === 0) return "sin_destinatarios";
-  const { subject, html, text } = correoPrueba(deps, aviso);
+  const correo = correoPrueba({ organizacion: aviso.organizationName, diasAntes: aviso.diasAntes, terminaEl: aviso.trialEndsAt, url: `${deps.env.appBaseUrl}/${aviso.vertical}/${aviso.slug}/plan` });
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -84,7 +57,7 @@ async function enviarCorreo(deps: AppDeps, aviso: AvisoPrueba, destinatarios: re
         // Un reintento o una corrida concurrente nunca duplica el correo: Resend deduplica por esta clave.
         "Idempotency-Key": `prueba/${aviso.organizationId}/${aviso.diasAntes}/${aviso.trialEndsAt.slice(0, 10)}`,
       },
-      body: JSON.stringify({ from: deps.env.resend.from, to: destinatarios, subject, html, text }),
+      body: JSON.stringify({ from: deps.env.resend.from, to: destinatarios, subject: correo.asunto, html: correo.html, text: correo.texto }),
     });
     if (!res.ok) {
       console.error(`aviso-prueba: Resend respondio ${res.status}`);

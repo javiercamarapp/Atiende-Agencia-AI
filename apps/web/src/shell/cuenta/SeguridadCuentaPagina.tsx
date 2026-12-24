@@ -10,6 +10,7 @@ import { EstadoError, PageContainer, PageHeader, useTituloBarra } from "@atiende
 import { mensajeGoogleError } from "../../lib/google-auth.ts";
 import { clienteCuenta } from "./cuenta-client.ts";
 import type { CuentaEstado, SesionesEstado, VerticalCuenta } from "./cuenta-client.ts";
+import { DosPasosCard } from "./DosPasosCard.tsx";
 import { ContrasenaCard, CorreoCard, GoogleCard, SesionesCard } from "./SeguridadCuenta.tsx";
 
 /** Mientras carga el estado de la cuenta: sin `available` ni identidades (las tarjetas no ofrecen nada). */
@@ -67,7 +68,7 @@ export function SeguridadCuentaPagina({ apiBaseUrl, token, orgSlug, vertical, ti
 
   return (
     <PageContainer className="gap-3 [&>*]:min-w-0">
-      <PageHeader titulo="Seguridad de la cuenta" descripcion="Tu correo, tu contraseña, Google y los dispositivos con la sesión abierta." />
+      <PageHeader titulo="Seguridad de la cuenta" descripcion="Tu correo, tu contraseña, la verificación en dos pasos, Google y los dispositivos con la sesión abierta." />
 
       {error && <EstadoError mensaje={error} compacto />}
       {aviso && (
@@ -81,6 +82,7 @@ export function SeguridadCuentaPagina({ apiBaseUrl, token, orgSlug, vertical, ti
         <div className="stack min-w-0">
           <CorreoCard {...comunes} estado={estado} />
           <ContrasenaCard {...comunes} estado={estado} />
+          <DosPasosCard {...comunes} estado={estado} onCambio={recargar} />
         </div>
         <div className="stack min-w-0">
           <GoogleCard {...comunes} orgSlug={orgSlug} estado={estado} onCambio={recargar} />

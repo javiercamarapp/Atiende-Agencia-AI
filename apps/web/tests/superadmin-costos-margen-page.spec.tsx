@@ -69,11 +69,11 @@ describe("SuperAdminCostosMargenPage", () => {
     expect(t).toContain("95.6%");
     expect(t).toContain("Riesgo alto");
     expect(t).toContain("Excede el limite de su plan");
-    expect(t).toContain("— sin plan asignado");
+    expect(t).toContain("— sin plan");
     expect(t).toContain("Sin datos");
-    expect(t).toContain("1 organización(es) sin precio conocido");
+    expect(t).toContain("1 cuenta sin precio");
     expect(t).toContain("Supuesto de prueba uno.");
-    expect(t).not.toContain("No hay tipo de cambio configurado");
+    expect(t).not.toContain("Falta el tipo de cambio");
   });
 
   it("sin tipo de cambio avisa que el costo en pesos y el margen no se calculan", async () => {
@@ -81,7 +81,7 @@ describe("SuperAdminCostosMargenPage", () => {
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("No hay tipo de cambio configurado");
+    expect(t).toContain("Falta el tipo de cambio");
     expect(t).toContain("US$4.00");
   });
 
@@ -90,7 +90,7 @@ describe("SuperAdminCostosMargenPage", () => {
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("migración 0028 pendiente");
+    expect(t).toContain("todavía no están disponibles en esta base");
     expect([...rendered.container.querySelectorAll("button")].some((b) => b.textContent?.includes("Capturar tipo de cambio"))).toBe(false);
   });
 

@@ -207,14 +207,14 @@ describe("useConfirm", () => {
 });
 
 describe("FormDialog", () => {
-  const base = { open: true, onOpenChange: () => {}, titulo: "Nueva reserva", subtitulo: "Captura los datos del huésped" };
+  const base = { open: true, onOpenChange: () => {}, titulo: "Nueva reserva", subtitulo: "Captura los datos del cliente" };
 
   it("es un dialog nombrado por su titulo y descrito por su subtitulo", () => {
     rendered = renderComponent(<FormDialog {...base}><input aria-label="Nombre" /></FormDialog>);
     const d = dialogo()!;
     expect(d.getAttribute("role")).toBe("dialog");
     expect(document.getElementById(d.getAttribute("aria-labelledby")!)?.textContent).toBe("Nueva reserva");
-    expect(document.getElementById(d.getAttribute("aria-describedby")!)?.textContent).toBe("Captura los datos del huésped");
+    expect(document.getElementById(d.getAttribute("aria-describedby")!)?.textContent).toBe("Captura los datos del cliente");
   });
 
   it("Escape y la x cierran; bloquearCierre desactiva ambos", () => {

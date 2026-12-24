@@ -14,7 +14,7 @@ type Fase = "cargando" | "error" | "listo" | "no-disponible";
 const ACCION_TEXTO: Readonly<Record<AccionTope, string>> = {
   avisar: "Al llegar al tope se avisa y los mensajes siguen saliendo.",
   cobrar: "Al llegar al tope los mensajes siguen saliendo y se registran como excedente a cobrar.",
-  pausar: "Al llegar al tope se omiten los avisos proactivos no críticos; las respuestas a tus clientes siguen saliendo.",
+  pausar: "Al llegar al tope se dejan de enviar los avisos automáticos menos importantes; las respuestas a tus clientes siguen saliendo.",
 };
 
 function formatoMes(periodo: string): string {
@@ -81,7 +81,7 @@ export function PlanYUsoPagina({ apiBaseUrl, token }: PlanYUsoPaginaProps) {
 
   return (
     <div className="space-y-3">
-      <p className="text-xs text-faint">Tu plan, los mensajes del mes contra su tope y el estado de tu cuenta. Todo sale del consumo real de tu organización.</p>
+      <p className="text-xs text-faint">Tus mensajes del mes, tu plan y tu facturación.</p>
 
       {fase === "cargando" && <EstadoCargando variante="tarjeta" etiqueta="Cargando plan…" />}
       {fase === "error" && <EstadoError titulo="No se pudo cargar el plan" mensaje={mensaje ?? undefined} onReintentar={() => void cargar()} compacto />}
@@ -103,7 +103,7 @@ function ContenidoPlan({ uso, abriendo, errorPortal, onAbrirPortal }: { uso: Pla
   const tono = pct === null ? "primary" : pct > 100 ? "danger" : pct > 80 ? "warning" : "primary";
   return (
     <>
-      <Card className="p-4" data-testid="plan-mensajes">
+      <Card className="p-[18px]" data-testid="plan-mensajes">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-ui font-medium">Mensajes de {formatoMes(uso.periodo)}</p>
           {plan ? <StatusBadge tone="neutral" dot={false} className="text-xs">{plan.nombre}</StatusBadge> : <span className="text-xs text-faint">Sin plan asignado</span>}
@@ -121,13 +121,14 @@ function ContenidoPlan({ uso, abriendo, errorPortal, onAbrirPortal }: { uso: Pla
         )}
         {mensajes.proactivosOmitidos > 0 && (
           <p className="mt-1 text-xs text-warning">
-            {mensajes.proactivosOmitidos.toLocaleString("es-MX")} {mensajes.proactivosOmitidos === 1 ? "aviso proactivo omitido" : "avisos proactivos omitidos"} por el tope del plan.
+            {mensajes.proactivosOmitidos.toLocaleString("es-MX")} {mensajes.proactivosOmitidos === 1 ? "aviso automático no enviado" : "avisos automáticos no enviados"} por el tope del plan.
           </p>
         )}
-        <p className="mt-2 text-xs text-faint">El mes se cuenta en la zona horaria de tu negocio ({uso.zonaHoraria}).</p>
+        <p className="mt-2 text-xs text-faint">El mes se cuenta con la hora local de tu negocio.</p>
       </Card>
 
-      <Card className="p-4" data-testid="plan-prueba">
+      <div className="grid g2">
+      <Card className="p-[18px]" data-testid="plan-prueba">
         <p className="text-ui font-medium">Estado de la cuenta</p>
         {prueba.activa && prueba.diasRestantes !== null ? (
           <p className="mt-1 text-xs text-muted-foreground">
@@ -138,7 +139,7 @@ function ContenidoPlan({ uso, abriendo, errorPortal, onAbrirPortal }: { uso: Pla
         )}
       </Card>
 
-      <Card className="p-4" data-testid="plan-facturacion">
+      <Card className="p-[18px]" data-testid="plan-facturacion">
         <p className="text-ui font-medium">Facturación</p>
         <p className="mt-1 text-xs text-muted-foreground">Administra tu método de pago, facturas y suscripción en el portal de Stripe.</p>
         <div className="mt-2.5 flex flex-wrap items-center gap-3">
@@ -154,6 +155,7 @@ function ContenidoPlan({ uso, abriendo, errorPortal, onAbrirPortal }: { uso: Pla
           </p>
         )}
       </Card>
+      </div>
     </>
   );
 }

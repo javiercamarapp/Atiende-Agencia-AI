@@ -1,16 +1,4 @@
-// Mecanismo GENÉRICO y reusable de título de pestaña — hallazgo de auditoría
-// (severidad MEDIA/BRANDING, "Título de pestaña fijo en 'Restaurantes' para las 6
-// verticales"): `apps/web/index.html` trae un <title>Atiende — Restaurantes</title>
-// estático que nunca reflejaba qué vertical (ni qué organización) estaba viendo el
-// usuario — cualquiera de las 6 verticales (hoteles, citas, licitaciones, despachos,
-// rentas incluidos) mostraba siempre "Restaurantes" en la pestaña del navegador.
-//
-// Vive aquí, en el shell COMPARTIDO de apps/web (ver el README de esta carpeta: "...y
-// layout común de apps/web"), a propósito: las 6 verticales necesitan lo mismo, no
-// solo restaurantes (ver el brief de esta ronda de auditoría). Esta ronda solo cablea
-// el hook en RestaurantesShell.tsx/Login.tsx — el resto de verticales lo adopta cada
-// una en su propio *Shell.tsx/Login.tsx cuando les toque (mismo import, sin volver a
-// escribir el mecanismo).
+// Título de la pestaña del navegador según la pantalla y la organización que se está viendo.
 import { useEffect } from "react";
 
 const BRAND = "Atiende";
@@ -35,7 +23,7 @@ function browserDocument(): { title: string } | null {
  * título si alguna vez se llegan a montar juntos, p.ej. en tests).
  *
  * @param verticalLabel Nombre de la vertical tal como debe verse en la pestaña
- *   (p.ej. "Restaurantes", "Hoteles") — nunca la marca interna del proyecto, ver
+ *   (p.ej. "Restaurantes") — nunca la marca interna del proyecto, ver
  *   la regla del repo de nunca usar esa marca en ningún string visible.
  * @param orgSlug Slug de la organización activa, si ya se conoce (p.ej. dentro de
  *   un *Shell ya logueado) — se omite en pantallas sin sesión, como Login.

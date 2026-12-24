@@ -73,8 +73,10 @@ describe("GET admin/customers: procedencia, segmento del gimnasio y ranking (118
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
     await sembrar(ctx);
     const app = buildApp(ctx.deps);
-    const res = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/customers?orden=gastado`, authedGet(ctx.staff.staffSucursalA.token));
+    const res = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/customers?orden=pedidos`, authedGet(ctx.staff.staffSucursalA.token));
     const body = (await res.json()) as Lista;
+    // El gasto de cada cliente es dato de ventas: al personal no le llega.
+    expect(JSON.stringify(body)).not.toContain("totalGastado");
     expect(body.customers.length).toBeGreaterThan(0);
     for (const c of body.customers) expect(c.phone).not.toMatch(/^\d{10}$/);
   });
@@ -127,13 +129,18 @@ describe("GET admin/customers/:customerId/metricas", () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
     const { gym, sinProcedencia } = await sembrar(ctx);
     const app = buildApp(ctx.deps);
-    const res = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/customers/${gym.id}/metricas`, authedGet(ctx.staff.staffSucursalA.token));
+    const res = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/customers/${gym.id}/metricas`, authedGet(ctx.staff.owner.token));
     expect(res.status).toBe(200);
     const { metricas } = (await res.json()) as { metricas: Record<string, unknown> };
     expect(metricas).toMatchObject({ pedidos: 2, totalGastado: 500, ticketPromedio: 250, frecuenciaDias: 10, procedencia: ["gym", "whatsapp_salamanca_express"], procedenciaDisponible: true });
     expect(metricas.marcas).toEqual([{ propertyId: ctx.propertyIdA, nombre: "Francisco de Montejo", pedidos: 2 }]);
     const vacio = (await (await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/customers/${sinProcedencia.id}/metricas`, authedGet(ctx.staff.owner.token))).json()) as { metricas: Record<string, unknown> };
     expect(vacio.metricas).toMatchObject({ pedidos: 0, totalGastado: 0, ticketPromedio: null, ultimaCompra: null, frecuenciaDias: null, procedencia: null });
+    // El personal ve cuantas veces y donde pide, sin gasto ni ticket.
+    const delStaff = (await (await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/customers/${gym.id}/metricas`, authedGet(ctx.staff.staffSucursalA.token))).json()) as { metricas: Record<string, unknown> };
+    expect(delStaff.metricas).toMatchObject({ pedidos: 2, frecuenciaDias: 10 });
+    expect(Object.keys(delStaff.metricas)).not.toEqual(expect.arrayContaining(["totalGastado"]));
+    expect(Object.keys(delStaff.metricas)).not.toEqual(expect.arrayContaining(["ticketPromedio"]));
   });
 
   it("cliente de otra organizacion -> 404; id invalido -> 400; repartidor -> 403", async () => {

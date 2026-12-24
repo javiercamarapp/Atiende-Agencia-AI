@@ -3,9 +3,8 @@
 // el panel queda muerto sin refresh ni redirección") — cubre el SEGUNDO wrapper
 // de restaurantes, verticals/restaurantes/lib/admin-client.ts (back-office CRUD:
 // branches/catalog/customers/orders-client.ts), distinto del dashboard-client.ts
-// de KPIs ya cubierto en restaurantes-dashboard-client-auth-refresh.spec.ts. Ver
-// el comentario de cabecera de hoteles-admin-client-auth-refresh.spec.ts para el
-// criterio completo (ctx inyectado explícito, sin depender de window/localStorage).
+// de KPIs ya cubierto en restaurantes-dashboard-client-auth-refresh.spec.ts. El
+// ctx se inyecta explícito, sin depender de window/localStorage.
 import { describe, expect, it } from "vitest";
 import { fetchJson, RestaurantesAdminError, sendJson, SessionExpiredError } from "../src/verticals/restaurantes/lib/admin-client.ts";
 import type { LoginSession } from "../src/lib/auth-client.ts";

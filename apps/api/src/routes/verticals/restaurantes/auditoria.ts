@@ -6,9 +6,8 @@
 // (restaurantes.record_audit_log, security definer, actor SIEMPRE de auth.uid(),
 // validado además contra MANAGER_ROLES dentro de la propia función SQL).
 //
-// Solo owner/admin de la organización (mandato explícito de esta fase, MÁS
-// estricto que rentas.audit_log -- ver el comentario de cabecera de esa
-// migración): restaurantes SÍ tiene un rol "staff" de gestión (MANAGER_ROLES
+// Solo owner/admin de la organización (mandato explícito de esta fase, ver el
+// comentario de cabecera de la migración): restaurantes SÍ tiene un rol "staff" de gestión (MANAGER_ROLES
 // incluye "staff") que puede escribir en la bitácora (cambiar un precio,
 // cancelar un pedido) pero NO debe poder leer qué hizo cada compañero. La RLS de
 // `restaurantes.audit_log` (policy de SELECT) ya lo exige como defensa en
@@ -17,13 +16,13 @@
 //
 // Montada sobre `:propertyId` con `requirePropertyMembership` (mismo patrón que
 // el resto de rutas admin de restaurantes, ver admin-kpis.ts) -- la bitácora es
-// de TODA la organización (mismo criterio que rentas, ver el comentario de
+// de TODA la organización (ver el comentario de
 // cabecera de la migración), `:propertyId` en el path solo sirve para resolver
 // `organizationId` real vía la membership verificada.
 import { Hono } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import type { RestaurantesAuditEntityType, RestaurantesRole } from "@atiende/domain-restaurantes";
+import type { ActorAuditoria, RestaurantesAuditEntityType, RestaurantesRole } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import type { AppDeps } from "../../../deps.ts";
 
@@ -89,6 +88,10 @@ function parseOffset(raw: string | undefined): number {
   return parseEntero(raw, "offset");
 }
 
+function actorPublico(a: ActorAuditoria | undefined) {
+  return a ? { nombre: a.nombre, correo: a.correoEnmascarado, relacion: a.relacion } : null;
+}
+
 export function restaurantesAuditoriaRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
 
@@ -111,6 +114,8 @@ export function restaurantesAuditoriaRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
     const offset = parseOffset(c.req.query("offset"));
 
     const pagina = await repo.listAuditoria(organizationId, { entityType: tipo, desde, hasta }, { limit, offset });
+    // Quién hizo cada cosa: nombre (o correo enmascarado) de las personas de ESTA página. La función SQL exige owner/admin de la organización.
+    const actores = new Map((await repo.listActoresAuditoria(organizationId, pagina.items.map((r) => r.actorUserId))).map((a) => [a.userId, a] as const));
 
     return c.json(
       {
@@ -120,6 +125,8 @@ export function restaurantesAuditoriaRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
         items: pagina.items.map((r) => ({
           id: r.id,
           actorUserId: r.actorUserId,
+          // null = no se pudo resolver (base sin la migración 197 y la persona ya no está en el equipo): la pantalla lo dice.
+          actor: actorPublico(actores.get(r.actorUserId)),
           action: r.action,
           entityType: r.entityType,
           entityId: r.entityId,

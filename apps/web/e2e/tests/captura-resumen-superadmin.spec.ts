@@ -12,7 +12,7 @@ test.describe("captura del Resumen de superadmin @captura", () => {
     await iniciarSesion("superadmin");
     await afirmarPantallaSana(page, "resumen de superadmin");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    await expect(page.getByText("Agentes de las verticales — última corrida")).toBeVisible();
+    await expect(page.getByText("Tareas automáticas")).toBeVisible();
     await expect(page.getByText("Cierre del día")).toBeVisible();
     await afirmarSinScrollHorizontal(page);
     vigilante.verificar();

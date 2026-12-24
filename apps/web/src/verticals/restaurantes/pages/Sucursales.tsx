@@ -1,6 +1,5 @@
-// Sucursales (Fase 5) — lista + ficha de edición real (teléfono/dirección/
-// coordenadas/slug). Deliberadamente sin "crear sucursal" ni "activar/desactivar":
-// ver comentario de cabecera de admin-branches.ts.
+// Sucursales — lista + ficha de edición (teléfono/dirección/coordenadas), alta con asistente y activación de las que todavía no abren
+// (components/sucursales/). Dar de alta y activar es del dueño o un administrador de toda la cuenta; el servidor lo exige.
 //
 // Presentación real desde esta ronda: los `style={{...}}` inline de antes pasan a los
 // primitivos de `@atiende/ui` — `Card` por sucursal, `Badge` para "Activa/Inactiva",
@@ -8,9 +7,10 @@
 // Cancelar. Toda la lógica de carga/edición/guardado de abajo es la MISMA.
 import { useEffect, useState } from "react";
 import { Button, Callout, Card, CardContent, EstadoCargando, EstadoError, FormField, Input, Label, PageContainer, PageHeader, StatusBadge, useT } from "@atiende/ui";
+import { restaurantesAltaSucursal } from "@atiende/ui/i18n/restaurantes/altaSucursal";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";
-import { ExternalLink, MapPin, Pencil } from "lucide-react";
+import { ExternalLink, MapPin, Pencil, Plus } from "lucide-react";
 import { fetchBranchTimezone } from "../lib/config-client.ts";
 import { fetchAdminBranches, updateBranchDetail } from "../lib/branches-client.ts";
 import type { BranchDetail } from "../lib/branches-client.ts";
@@ -18,6 +18,8 @@ import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { puedeEn } from "../lib/permisos.ts";
 import { ReglasSucursal } from "./ReglasSucursal.tsx";
 import { ControlesSucursal } from "../components/ControlesSucursal.tsx";
+import { ActivacionSucursal, usePorActivar } from "../components/sucursales/ActivacionSucursal.tsx";
+import { AsistenteSucursal } from "../components/sucursales/AsistenteSucursal.tsx";
 import { Link } from "react-router-dom";
 import { esEnlaceCortoDeMaps, fueraDeYucatan, interpretarCoordenadasPegadas, textoCoordenada, urlVerEnMapa, validarPar } from "../lib/coordenadas.ts";
 
@@ -25,8 +27,10 @@ import { esEnlaceCortoDeMaps, fueraDeYucatan, interpretarCoordenadasPegadas, tex
 // + RLS) es el enforcement real.
 const REGLAS_ROLES: ReadonlySet<string> = new Set(["owner", "admin"]);
 
-export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug }: RestaurantesShellContext) {
-  const t = useT(restaurantesComun, restaurantesSucursales);
+export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, recargarSucursales, capacidades }: RestaurantesShellContext) {
+  const t = useT(restaurantesComun, restaurantesSucursales, restaurantesAltaSucursal);
+  const { lectura: porActivar, recargar: recargarPorActivar } = usePorActivar(apiBaseUrl, token, orgSlug, REGLAS_ROLES.has(role));
+  const [creando, setCreando] = useState(false);
   const [branches, setBranches] = useState<readonly BranchDetail[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [editing, setEditing] = useState<string | null>(null);
@@ -129,13 +133,31 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug }:
   }
 
   const sinCoordenadas = (branches ?? []).filter((b) => b.status === "active" && (b.lat === null || b.lng === null));
+  // «Agregar» solo cuando el servidor confirma que se puede; sin esa lectura no se ofrece un botón que fallaría.
+  const puedeAgregar = porActivar.fase === "ok" && porActivar.datos.disponible;
+  const origenesPara = (id?: string) => (branches ?? []).filter((b) => b.propertyId !== id && b.status === "active").map((b) => ({ propertyId: b.propertyId, nombre: b.name }));
+  const releer = () => {
+    void load();
+    void recargarPorActivar();
+  };
   return (
     <PageContainer padding="none">
-      <PageHeader titulo={t("restaurantes.sucursales.titulo")} />
-      <Callout tone="info">
-        {t("restaurantes.sucursales.plataformaAntes")}{" "}
-        <Link to={`/restaurantes/${orgSlug}/plan`} className="underline">{t("restaurantes.sucursales.planYUso")}</Link>{t("restaurantes.sucursales.plataformaDespues")}
-      </Callout>
+      <PageHeader
+        titulo={t("restaurantes.sucursales.titulo")}
+        acciones={
+          puedeAgregar ? (
+            <Button type="button" onClick={() => setCreando(true)}>
+              <Plus aria-hidden="true" />
+              {t("restaurantes.alta.agregar")}
+            </Button>
+          ) : undefined
+        }
+      />
+      <p className="m-0 text-xs text-muted-foreground">
+        {t("restaurantes.sucursales.cerrarAntes")}{" "}
+        <Link to={`/restaurantes/${orgSlug}/plan`} className="underline">{t("restaurantes.sucursales.planYUso")}</Link>.
+      </p>
+      {porActivar.fase === "ok" && !porActivar.datos.disponible && <Callout tone="info">{t("restaurantes.alta.noDisponible")}</Callout>}
 
       {!puedeEditar && <Callout tone="info">{t("restaurantes.sucursales.soloDueno")}</Callout>}
 
@@ -151,6 +173,7 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug }:
 
       <div className="grid g3 items-start">
         {branches?.map((b) => {
+          const pendiente = porActivar.fase === "ok" ? porActivar.datos.sucursales.find((x) => x.propertyId === b.propertyId) : undefined;
           const validacion = validacionDe(b);
           // El error se anuncia al salir del campo o al intentar guardar, no en cada tecla.
           const verLat = intentoGuardar || tocados.lat;
@@ -158,13 +181,12 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug }:
           const avisoYucatan = zonaHoraria === "America/Merida" && !validacion.errorLat && !validacion.errorLng && validacion.lat !== null && validacion.lng !== null && fueraDeYucatan(validacion.lat, validacion.lng);
           const hrefMapaDraft = validacion.errorLat || validacion.errorLng ? null : urlVerEnMapa(validacion.lat, validacion.lng);
           return (
-          <Card key={b.propertyId} className={editing === b.propertyId || reglasAbiertas === b.propertyId ? "col-span-full" : undefined}>
+          <Card key={b.propertyId} className={editing === b.propertyId || reglasAbiertas === b.propertyId || pendiente ? "col-span-full" : undefined}>
             <CardContent className="p-[18px]">
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <p className="sec-t">{b.name}</p>
                   <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
-                    <span>/{b.slug} ·</span>
                     <StatusBadge tone={b.status === "active" ? "success" : "danger"}>{t(b.status === "active" ? "restaurantes.sucursales.activa" : "restaurantes.sucursales.inactiva")}</StatusBadge>
                   </div>
                 </div>
@@ -176,12 +198,31 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug }:
                 )}
               </div>
 
-              <div className="mt-3">
-                <ControlesSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={b.propertyId} branchName={b.name} puedeCambiar={REGLAS_ROLES.has(role)} />
-              </div>
+              {b.status === "inactive" && REGLAS_ROLES.has(role) && porActivar.fase === "error" && <EstadoError className="mt-3" compacto mensaje={t("restaurantes.alta.falta.errorCargar")} onReintentar={() => void recargarPorActivar()} />}
+              {pendiente && editing !== b.propertyId && (
+                <div className="mt-3">
+                  <ActivacionSucursal
+                    apiBaseUrl={apiBaseUrl}
+                    token={token}
+                    orgSlug={orgSlug}
+                    propertyId={propertyId}
+                    sucursal={pendiente}
+                    origenes={origenesPara(b.propertyId)}
+                    sinUbicacion={b.lat === null || b.lng === null}
+                    onCambio={releer}
+                    onActivada={() => (recargarSucursales ? recargarSucursales() : releer())}
+                  />
+                </div>
+              )}
+
+              {/* Los agentes de una sucursal que aún no abre no tienen a quién contestar: sus interruptores salen al activarla. */}
+              {!pendiente && <div className="mt-3">
+                <ControlesSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={b.propertyId} branchName={b.name} puedeCambiar={REGLAS_ROLES.has(role)} conVoz={capacidades?.voz !== false} />
+              </div>}
 
               {editing === b.propertyId ? (
                 <div className="mt-3 flex flex-col gap-3">
+                  <div className="grid grid-cols-1 items-start gap-3 sm:grid-cols-2">
                   <div className="flex flex-col gap-1.5">
                     <Label htmlFor={`sucursal-telefono-${b.propertyId}`} className="text-xs text-muted-foreground">
                       {t("restaurantes.sucursales.telefono")}
@@ -202,6 +243,7 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug }:
                       onChange={(e) => setDraft((d) => ({ ...d, address: e.target.value }))}
                     />
                   </div>
+                  </div>
                   <fieldset className="m-0 flex flex-col gap-3 rounded-card border border-border p-3">
                     <legend className="px-1 text-xs font-semibold text-foreground">{t("restaurantes.sucursales.ubicacion")}</legend>
                     <p className="m-0 text-xs text-muted-foreground">
@@ -209,10 +251,10 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug }:
                     </p>
                     <FormField label={t("restaurantes.sucursales.pegar")} error={errorPegado ?? undefined} id={`sucursal-pegar-${b.propertyId}`}>
                       {(props) => (
-                        <div className="flex gap-2">
+                        <div className="flex items-center gap-2">
                           <Input {...props} value={pegado} placeholder={t("restaurantes.sucursales.pegarPh")} onChange={(e) => setPegado(e.target.value)} />
                           <Button type="button" variant="outline" size="sm" onClick={() => void aplicarPegado()}>
-                            {t("restaurantes.sucursales.pegar")}
+                            {t("restaurantes.sucursales.usar")}
                           </Button>
                         </div>
                       )}
@@ -265,8 +307,7 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug }:
                   <dd className="m-0 text-foreground">
                     {b.lat !== null && b.lng !== null ? (
                       <>
-                        {b.lat}, {b.lng}{" "}
-                        <a href={urlVerEnMapa(b.lat, b.lng) ?? undefined} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary underline">
+                        <a href={urlVerEnMapa(b.lat, b.lng) ?? undefined} target="_blank" rel="noopener noreferrer" title={`${b.lat}, ${b.lng}`} className="inline-flex items-center gap-1 text-primary underline">
                           {t("restaurantes.sucursales.verEnMapa")}<ExternalLink className="size-3" aria-hidden="true" />
                         </a>
                       </>
@@ -289,7 +330,6 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug }:
                     onClick={() => setReglasAbiertas((actual) => (actual === b.propertyId ? null : b.propertyId))}
                   >
                     {t(reglasAbiertas === b.propertyId ? "restaurantes.sucursales.ocultarReglas" : "restaurantes.sucursales.reglas")}
-
                   </Button>
                   {reglasAbiertas === b.propertyId && <ReglasSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={b.propertyId} />}
                 </div>
@@ -299,6 +339,19 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug }:
           );
         })}
       </div>
+      {creando && (
+        <AsistenteSucursal
+          apiBaseUrl={apiBaseUrl}
+          token={token}
+          orgSlug={orgSlug}
+          propertyId={propertyId}
+          origenes={origenesPara()}
+          onCerrar={(cambio) => {
+            setCreando(false);
+            if (cambio) releer();
+          }}
+        />
+      )}
     </PageContainer>
   );
 }

@@ -6,7 +6,7 @@
 -- sin usuario: checkout público, voz, WhatsApp, crons, dispatchers — ver
 -- `packages/db/src/managed-postgres-engine.ts::withAppSession`), así que CUALQUIER
 -- lectura o JOIN contra esas dos tablas bajo esa sesión devolvía CERO filas SIEMPRE,
--- para las 6 verticales por igual (ver README.md de este directorio para el detalle
+-- en todos esos flujos por igual (ver README.md de este directorio para el detalle
 -- y la evidencia "antes del fix").
 --
 -- Corre vía ./run.sh (local) o scripts/verify-real-postgres-ci/run-gate.mjs (CI).
@@ -18,26 +18,16 @@
 
 -- ---------------------------------------------------------------------------
 -- Fixtures (persisten — corren como postgres, bypass RLS): una organización +
--- property "A" por cada una de las 6 verticales, más una segunda organización de
--- restaurantes ("B") para el escenario cross-tenant.
+-- property "A", más una segunda organización ("B") para el escenario cross-tenant.
 -- ---------------------------------------------------------------------------
 insert into core.organization (id, vertical, name, slug, status) values
   ('10000000-0000-0000-0000-000000000001', 'restaurantes',  'Taqueria Core RLS A',   'taco-core-rls-a',   'active'),
-  ('10000000-0000-0000-0000-000000000002', 'restaurantes',  'Taqueria Core RLS B',   'taco-core-rls-b',   'active'),
-  ('20000000-0000-0000-0000-000000000001', 'citas',         'Clinica Core RLS A',    'citas-core-rls-a',  'active'),
-  ('30000000-0000-0000-0000-000000000001', 'hoteles',       'Hotel Core RLS A',      'hotel-core-rls-a',  'active'),
-  ('40000000-0000-0000-0000-000000000001', 'rentas',        'Rentas Core RLS A',     'rentas-core-rls-a', 'active'),
-  ('50000000-0000-0000-0000-000000000001', 'licitaciones',  'Despacho Core RLS A',   'licit-core-rls-a',  'active'),
-  ('60000000-0000-0000-0000-000000000001', 'despachos',     'Despacho Core RLS A2',  'desp-core-rls-a',   'active')
+  ('10000000-0000-0000-0000-000000000002', 'restaurantes',  'Taqueria Core RLS B',   'taco-core-rls-b',   'active')
 on conflict do nothing;
 
 insert into core.property (id, organization_id, vertical, name, status) values
   ('10000000-0000-0000-0000-0000000000a1', '10000000-0000-0000-0000-000000000001', 'restaurantes', 'Sucursal Core RLS A', 'active'),
-  ('10000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-000000000002', 'restaurantes', 'Sucursal Core RLS B', 'active'),
-  ('20000000-0000-0000-0000-0000000000a1', '20000000-0000-0000-0000-000000000001', 'citas',        'Sede Core RLS A',     'active'),
-  ('30000000-0000-0000-0000-0000000000a1', '30000000-0000-0000-0000-000000000001', 'hoteles',      'Propiedad Core RLS A','active'),
-  ('40000000-0000-0000-0000-0000000000a1', '40000000-0000-0000-0000-000000000001', 'rentas',       'Unidad Core RLS A',   'active'),
-  ('60000000-0000-0000-0000-0000000000a1', '60000000-0000-0000-0000-000000000001', 'despachos',    'Sede Core RLS A',     'active')
+  ('10000000-0000-0000-0000-0000000000b1', '10000000-0000-0000-0000-000000000002', 'restaurantes', 'Sucursal Core RLS B', 'active')
 on conflict do nothing;
 
 -- restaurantes.branch_detail para poder ejercitar el recorrido COMPLETO del
@@ -62,7 +52,7 @@ insert into core.membership (user_id, organization_id, property_ids, platform_ro
 on conflict do nothing;
 
 -- =============================================================================
--- (A) CADA vertical que estaba rota: la sesión de sistema SÍ resuelve
+-- (A) La sesión de sistema SÍ resuelve
 --     organización + property por slug tras el fix (antes: 0 filas siempre,
 --     ver README.md "Verificado ANTES del fix").
 -- =============================================================================
@@ -76,48 +66,12 @@ select count(*) as resuelve_restaurantes_deberia_ser_1
   where o.slug = 'taco-core-rls-a' and o.vertical = 'restaurantes';
 rollback;
 
-\echo '=== 2. citas: sesion de sistema resuelve organizacion + property por slug (findOrganizationBySlug/listPropertiesForOrganization) ==='
+\echo '=== 2. sesion de sistema enumera organizaciones activas (antes: 0 organizaciones SIEMPRE, ok:true silencioso) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select count(*) as resuelve_citas_deberia_ser_1
-  from core.organization o join core.property p on p.organization_id = o.id
-  where o.slug = 'citas-core-rls-a' and o.vertical = 'citas';
-rollback;
-
-\echo '=== 3. hoteles: sesion de sistema resuelve organizacion + property por slug ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '', true);
-select count(*) as resuelve_hoteles_deberia_ser_1
-  from core.organization o join core.property p on p.organization_id = o.id
-  where o.slug = 'hotel-core-rls-a' and o.vertical = 'hoteles';
-rollback;
-
-\echo '=== 4. rentas: sesion de sistema resuelve organizacion + property por slug (findOcupacionParaCorreo hace el mismo JOIN contra core.organization) ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '', true);
-select count(*) as resuelve_rentas_deberia_ser_1
-  from core.organization o join core.property p on p.organization_id = o.id
-  where o.slug = 'rentas-core-rls-a' and o.vertical = 'rentas';
-rollback;
-
-\echo '=== 5. licitaciones: sesion de sistema enumera organizaciones activas (listActiveOrganizations — antes: 0 organizaciones SIEMPRE, ok:true silencioso) ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '', true);
-select count(*) as enumera_licitaciones_deberia_ser_1
-  from core.organization where vertical = 'licitaciones' and status = 'active' and slug = 'licit-core-rls-a';
-rollback;
-
-\echo '=== 6. despachos: sesion de sistema resuelve organizacion + property por slug ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '', true);
-select count(*) as resuelve_despachos_deberia_ser_1
-  from core.organization o join core.property p on p.organization_id = o.id
-  where o.slug = 'desp-core-rls-a' and o.vertical = 'despachos';
+select count(*) as enumera_activas_deberia_ser_2
+  from core.organization where vertical = 'restaurantes' and status = 'active' and slug in ('taco-core-rls-a', 'taco-core-rls-b');
 rollback;
 
 -- =============================================================================

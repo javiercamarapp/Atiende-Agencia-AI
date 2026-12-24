@@ -27,8 +27,8 @@ function fakeRecorder(): { recorder: UsageRecorder; events: LlmUsageEvent[]; rec
 
 describe('deriveVerticalFromRole / usdToMicroUsd', () => {
   it('extrae la vertical del prefijo antes de ":"', () => {
-    expect(deriveVerticalFromRole('hoteles:whatsapp_agent')).toBe('hoteles');
-    expect(deriveVerticalFromRole('licitaciones:requirement_extractor')).toBe('licitaciones');
+    expect(deriveVerticalFromRole('restaurantes:whatsapp_agent')).toBe('restaurantes');
+    expect(deriveVerticalFromRole('otro_giro:clasificador')).toBe('otro_giro');
   });
 
   it('un rol sin ":" se devuelve tal cual (defensivo)', () => {
@@ -54,16 +54,16 @@ describe('LlmGateway — registro de uso (control de gasto de API de LLM)', () =
       budgetLimits: { maxRunUsd: 1, maxTenantDailyUsd: 5 },
       usageRecorder: recorder,
     });
-    gateway.registerLadder('hoteles:whatsapp_agent', [provider]);
+    gateway.registerLadder('restaurantes:whatsapp_agent', [provider]);
 
-    const result = await gateway.complete({ tenantId: 'org-1', runId: 'r1', lane: 'interactive', role: 'hoteles:whatsapp_agent', request: req() });
+    const result = await gateway.complete({ tenantId: 'org-1', runId: 'r1', lane: 'interactive', role: 'restaurantes:whatsapp_agent', request: req() });
 
     expect(result.providerId).toBe('p1');
     expect(events).toHaveLength(1);
     expect(events[0]).toMatchObject({
       organizationId: 'org-1',
-      vertical: 'hoteles',
-      role: 'hoteles:whatsapp_agent',
+      vertical: 'restaurantes',
+      role: 'restaurantes:whatsapp_agent',
       lane: 'interactive',
       providerId: 'p1',
       model: 'p1/modelo-x',

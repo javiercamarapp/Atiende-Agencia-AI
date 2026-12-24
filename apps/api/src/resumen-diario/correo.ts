@@ -5,7 +5,8 @@
 // destinatarios SIEMPRE salen de `core.platform_superadmin` -> `core.
 // staff_user.email` en vivo -- nunca una lista hardcodeada ni una variable
 // de entorno nueva (requisito explícito del diseño).
-import { escapeHtml, renderCorreo } from "@atiende/core-email";
+import { correoResumenPlataforma } from "@atiende/core-email";
+import type { CorreoListo } from "@atiende/core-email";
 import type { AppDeps } from "../deps.ts";
 import type { DiarioAgregados } from "./motor.ts";
 
@@ -29,28 +30,22 @@ function moneda(microUsd: number | null): string {
   return microUsd === null ? "no disponible" : `$${(microUsd / 1_000_000).toFixed(2)} USD`;
 }
 
-function construirCorreo(agregados: DiarioAgregados, narrativa: string): { readonly html: string; readonly text: string; readonly subject: string } {
-  const subject = `Resumen diario de operación — ${agregados.fecha}`;
-  const hayAlertas = agregados.salud.alertas.length > 0;
-  const filas = [
-    { etiqueta: "Alertas de salud", valor: String(agregados.salud.alertas.length) },
-    { etiqueta: "Gasto de LLM hoy", valor: moneda(agregados.gastoLlm.costoHoyMicroUsd) },
-    { etiqueta: "Altas de facturación", valor: agregados.facturacion === null ? "no disponible" : String(agregados.facturacion.altas) },
-    { etiqueta: "Morosos nuevos", valor: agregados.facturacion === null ? "no disponible" : String(agregados.facturacion.morososNuevos) },
-    { etiqueta: "Prospectos nuevos", valor: agregados.prospectos === null ? "no disponible" : String(agregados.prospectos.altas) },
-  ];
-  const html = renderCorreo({
-    titulo: subject,
-    preheader: narrativa.slice(0, 140),
-    etiqueta: { texto: hayAlertas ? "Revisar alertas" : "Todo en orden", color: hayAlertas ? "#B45309" : "#1D4ED8" },
-    parrafosHtml: [escapeHtml(narrativa)],
-    tabla: { filas },
-    nota: "Este correo es informativo, solo para el superadmin de plataforma — no ejecuta ninguna acción ni contacta a ningún cliente o tenant.",
-    marcaTagline: "atiende · back office de plataforma",
-    piePorQueLlego: "Recibes este correo porque tu cuenta de staff tiene acceso de superadmin de plataforma en Atiende.",
+function construirCorreo(agregados: DiarioAgregados, narrativa: string): CorreoListo {
+  const { facturacion, prospectos } = agregados;
+  return correoResumenPlataforma({
+    fecha: agregados.fecha,
+    narrativa,
+    alertas: agregados.salud.alertas.length,
+    kpis: [
+      { etiqueta: "Alertas", valor: String(agregados.salud.alertas.length) },
+      { etiqueta: "Gasto de IA hoy", valor: moneda(agregados.gastoLlm.costoHoyMicroUsd) },
+    ],
+    filas: [
+      { etiqueta: "Altas de facturación", valor: facturacion === null ? "no disponible" : String(facturacion.altas) },
+      { etiqueta: "Morosos nuevos", valor: facturacion === null ? "no disponible" : String(facturacion.morososNuevos) },
+      { etiqueta: "Prospectos nuevos", valor: prospectos === null ? "no disponible" : String(prospectos.altas) },
+    ],
   });
-  const text = `${subject}\n\n${narrativa}\n\n${filas.map((f) => `${f.etiqueta}: ${f.valor}`).join("\n")}`;
-  return { html, text, subject };
 }
 
 /** Envía el correo del resumen de `fecha` a los superadmins de plataforma
@@ -75,7 +70,7 @@ export async function enviarCorreoResumenDiarioSiCorresponde(deps: AppDeps, fech
     return { enviado: false, motivo: "sin_destinatarios" };
   }
 
-  const { html, text, subject } = construirCorreo(agregados, narrativa);
+  const correo = construirCorreo(agregados, narrativa);
   try {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
@@ -102,7 +97,7 @@ export async function enviarCorreoResumenDiarioSiCorresponde(deps: AppDeps, fech
         // exactamente el requisito de diseño de esta función.
         "Idempotency-Key": `resumen-diario/${fecha}`,
       },
-      body: JSON.stringify({ from: deps.env.resend.from, to: destinatarios, subject, html, text }),
+      body: JSON.stringify({ from: deps.env.resend.from, to: destinatarios, subject: correo.asunto, html: correo.html, text: correo.texto }),
     });
     if (!res.ok) {
       const bodyText = await res.text().catch(() => "");

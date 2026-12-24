@@ -3,13 +3,13 @@
 -- `..._deberia_ser_N` = el valor esperado (ver scripts/verify-real-postgres-ci/run-gate.mjs). Datos ficticios.
 -- Sesion de sistema = sin `set local role` ni claim (auth.uid() es null); usuario real = `set local role authenticated` +
 -- claim `request.jwt.claim.sub`.
--- Sujetos: u1 owner de A, u2 member de A (recepcion), u3 admin de A, u4 owner de B, u5 viewer de A, u6 sin membresia.
--- A = hoteles, B = restaurantes. Fijados sembrados: p1 (u1 privado), p2 (u1 compartido), p3 (u2 compartido, NO admin),
+-- Sujetos: u1 owner de A, u2 member de A (staff), u3 admin de A, u4 owner de B, u5 viewer de A, u6 sin membresia.
+-- A y B son dos restaurantes. Fijados sembrados: p1 (u1 privado), p2 (u1 compartido), p3 (u2 compartido, NO admin),
 -- p4 (u2 privado), p5 (u4 compartido en B).
 \pset pager off
 
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-00000000a0e1', 'hoteles', 'Hotel A', 'hotel-a-pins'),
+  ('00000000-0000-0000-0000-00000000a0e1', 'restaurantes', 'Restaurante A', 'resto-a-pins'),
   ('00000000-0000-0000-0000-00000000a0e2', 'restaurantes', 'Restaurante B', 'restaurante-b-pins')
 on conflict do nothing;
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -22,19 +22,19 @@ insert into core.staff_user (id, email, full_name, created_via) values
 on conflict do nothing;
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
   ('00000000-0000-0000-0000-00000000d0e1', '00000000-0000-0000-0000-00000000a0e1', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-00000000d0e2', '00000000-0000-0000-0000-00000000a0e1', null, 'member', 'recepcion'),
-  ('00000000-0000-0000-0000-00000000d0e3', '00000000-0000-0000-0000-00000000a0e1', null, 'admin', 'gm'),
+  ('00000000-0000-0000-0000-00000000d0e2', '00000000-0000-0000-0000-00000000a0e1', null, 'member', 'staff'),
+  ('00000000-0000-0000-0000-00000000d0e3', '00000000-0000-0000-0000-00000000a0e1', null, 'admin', 'admin'),
   ('00000000-0000-0000-0000-00000000d0e4', '00000000-0000-0000-0000-00000000a0e2', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-00000000d0e5', '00000000-0000-0000-0000-00000000a0e1', null, 'viewer', 'recepcion')
+  ('00000000-0000-0000-0000-00000000d0e5', '00000000-0000-0000-0000-00000000a0e1', null, 'viewer', 'staff')
 on conflict do nothing;
 insert into core.data_chat_conversation (id, scope, organization_id, vertical, user_id, title, message_count) values
-  ('00000000-0000-0000-0000-0000000e0e01', 'vertical', '00000000-0000-0000-0000-00000000a0e1', 'hoteles', '00000000-0000-0000-0000-00000000d0e1', 'Conversacion de u1', 2),
-  ('00000000-0000-0000-0000-0000000e0e02', 'vertical', '00000000-0000-0000-0000-00000000a0e1', 'hoteles', '00000000-0000-0000-0000-00000000d0e2', 'Conversacion de u2', 2);
+  ('00000000-0000-0000-0000-0000000e0e01', 'vertical', '00000000-0000-0000-0000-00000000a0e1', 'restaurantes', '00000000-0000-0000-0000-00000000d0e1', 'Conversacion de u1', 2),
+  ('00000000-0000-0000-0000-0000000e0e02', 'vertical', '00000000-0000-0000-0000-00000000a0e1', 'restaurantes', '00000000-0000-0000-0000-00000000d0e2', 'Conversacion de u2', 2);
 insert into core.copiloto_pin (id, organization_id, vertical, author_id, tool, args, title, shared) values
-  ('00000000-0000-0000-0000-0000000f0e01', '00000000-0000-0000-0000-00000000a0e1', 'hoteles', '00000000-0000-0000-0000-00000000d0e1', 'ocupacion_adr_revpar', '{"periodo":"ultimos_30_dias"}', 'Ocupacion 30 dias', false),
-  ('00000000-0000-0000-0000-0000000f0e02', '00000000-0000-0000-0000-00000000a0e1', 'hoteles', '00000000-0000-0000-0000-00000000d0e1', 'ingresos_por_periodo', '{"periodo":"este_mes"}', 'Ingresos del mes', true),
-  ('00000000-0000-0000-0000-0000000f0e03', '00000000-0000-0000-0000-00000000a0e1', 'hoteles', '00000000-0000-0000-0000-00000000d0e2', 'cancelaciones', '{"periodo":"este_mes"}', 'Cancelaciones', true),
-  ('00000000-0000-0000-0000-0000000f0e04', '00000000-0000-0000-0000-00000000a0e1', 'hoteles', '00000000-0000-0000-0000-00000000d0e2', 'tickets_abiertos_sla', '{}', 'Tickets', false),
+  ('00000000-0000-0000-0000-0000000f0e01', '00000000-0000-0000-0000-00000000a0e1', 'restaurantes', '00000000-0000-0000-0000-00000000d0e1', 'ocupacion_adr_revpar', '{"periodo":"ultimos_30_dias"}', 'Ocupacion 30 dias', false),
+  ('00000000-0000-0000-0000-0000000f0e02', '00000000-0000-0000-0000-00000000a0e1', 'restaurantes', '00000000-0000-0000-0000-00000000d0e1', 'ingresos_por_periodo', '{"periodo":"este_mes"}', 'Ingresos del mes', true),
+  ('00000000-0000-0000-0000-0000000f0e03', '00000000-0000-0000-0000-00000000a0e1', 'restaurantes', '00000000-0000-0000-0000-00000000d0e2', 'cancelaciones', '{"periodo":"este_mes"}', 'Cancelaciones', true),
+  ('00000000-0000-0000-0000-0000000f0e04', '00000000-0000-0000-0000-00000000a0e1', 'restaurantes', '00000000-0000-0000-0000-00000000d0e2', 'tickets_abiertos_sla', '{}', 'Tickets', false),
   ('00000000-0000-0000-0000-0000000f0e05', '00000000-0000-0000-0000-00000000a0e2', 'restaurantes', '00000000-0000-0000-0000-00000000d0e4', 'ventas_por_dia', '{"periodo":"hoy"}', 'Ventas de hoy', true);
 
 \echo '=== CACHE: solo sesion de sistema ==='
@@ -287,7 +287,7 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000d0e1', true);
 select core.copiloto_pin_create('00000000-0000-0000-0000-00000000a0e1', null, null, null, 'cancelaciones', '{}'::jsonb, 'x');
-select count(*)::int as vertical_deberia_ser_1 from core.copiloto_pin where author_id = '00000000-0000-0000-0000-00000000d0e1' and tool = 'cancelaciones' and vertical = 'hoteles';
+select count(*)::int as vertical_deberia_ser_1 from core.copiloto_pin where author_id = '00000000-0000-0000-0000-00000000d0e1' and tool = 'cancelaciones' and vertical = 'restaurantes';
 rollback;
 
 \echo '38. un fijado repetido (misma herramienta y argumentos) no se duplica'
@@ -371,7 +371,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000d0e1', true);
-insert into core.copiloto_pin (organization_id, vertical, author_id, tool, title) values ('00000000-0000-0000-0000-00000000a0e1', 'hoteles', '00000000-0000-0000-0000-00000000d0e1', 'cancelaciones', 'x') returning 1 as should_fail;
+insert into core.copiloto_pin (organization_id, vertical, author_id, tool, title) values ('00000000-0000-0000-0000-00000000a0e1', 'restaurantes', '00000000-0000-0000-0000-00000000d0e1', 'cancelaciones', 'x') returning 1 as should_fail;
 rollback;
 
 \echo '=== FIJADOS: compartir, renombrar y borrar ==='
@@ -489,7 +489,7 @@ rollback;
 
 \echo '65. borrar la conversacion de origen conserva el fijado (set null)'
 begin;
-insert into core.copiloto_pin (id, organization_id, vertical, author_id, conversation_id, tool, args, title) values ('00000000-0000-0000-0000-0000000f0e99', '00000000-0000-0000-0000-00000000a0e1', 'hoteles', '00000000-0000-0000-0000-00000000d0e1', '00000000-0000-0000-0000-0000000e0e01', 'x', '{}', 't');
+insert into core.copiloto_pin (id, organization_id, vertical, author_id, conversation_id, tool, args, title) values ('00000000-0000-0000-0000-0000000f0e99', '00000000-0000-0000-0000-00000000a0e1', 'restaurantes', '00000000-0000-0000-0000-00000000d0e1', '00000000-0000-0000-0000-0000000e0e01', 'x', '{}', 't');
 delete from core.data_chat_conversation where id = '00000000-0000-0000-0000-0000000e0e01';
 select count(*)::int as conserva_deberia_ser_1 from core.copiloto_pin where id = '00000000-0000-0000-0000-0000000f0e99' and conversation_id is null;
 rollback;

@@ -115,8 +115,8 @@ describe("ConversacionesPage (restaurantes)", () => {
     expect(lineas[3]).toMatch(/^Respuesta sin nombrePersona del equipo/);
     expect(lineas[4]).toBe(`Ya va su pedidoPersonal (app) · ${horaEsperada("2026-10-30T18:09:00.000Z")}`);
     expect(lineas[5]).toBe("Mensaje viejo sin horaCliente");
-    expect(rendered.container.textContent).toContain("El personal está atendiendo desde la app de WhatsApp Business");
-    expect(rendered.container.textContent).not.toContain("Motivo de la solicitud: personal_app");
+    expect(rendered.container.textContent).toContain("El personal atiende desde la app de WhatsApp Business");
+    expect(rendered.container.textContent).not.toContain("Motivo: personal_app");
   });
 
   it("un 409 al tomar se muestra como aviso y no rompe la pantalla", async () => {

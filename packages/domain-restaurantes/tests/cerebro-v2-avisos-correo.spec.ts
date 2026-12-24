@@ -58,11 +58,12 @@ describe("barrido de avisos por correo en el tick (cerebro v2 + opción por orga
     { id: "00000000-0000-4000-8000-0000000000e3", organization_id: ORG, property_id: T7, created_at: hace(35), urgente: false, solo_primer_aviso: true },
   ];
 
-  function sesion() {
+  function sesion(conCorreo: readonly string[] | null = null) {
     const encolados: Array<{ org: string; canal: string; evento: string; llave: string; payload: Record<string, unknown> }> = [];
     const session = new AbortAwareFakeSession([
       { match: /avisos_para_correo/, respond: () => AVISOS },
       { match: /equipo_para_avisos_correo/, respond: () => EQUIPO },
+      { match: /core\.correo_destinatarios/, respond: () => conCorreo?.map((email) => ({ email, correos_ultima_hora: 0 })) ?? Object.assign(new Error("function core.correo_destinatarios(uuid, text[], uuid, text[]) does not exist"), { code: "42883" }) },
       { match: /enqueue_messaging_outbox/, respond: () => [{ enqueue_messaging_outbox: "00000000-0000-4000-8000-0000000000f1" }] },
     ]);
     const original = session.query.bind(session);
@@ -94,6 +95,12 @@ describe("barrido de avisos por correo en el tick (cerebro v2 + opción por orga
     const otra = sesion();
     await barrerAvisosPorCorreo(otra.session, ahora);
     expect(otra.encolados.map((e) => e.llave).sort()).toEqual(encolados.map((e) => e.llave).sort());
+  });
+
+  it("quien apago los avisos por correo (0114) no recibe la escalera; los demas si", async () => {
+    const { session, encolados } = sesion(["gerente.t7@ejemplo.mx", "Duena@Ejemplo.mx"]);
+    await barrerAvisosPorCorreo(session, ahora);
+    expect([...new Set(encolados.map((e) => e.payload.to))].sort()).toEqual(["duena@ejemplo.mx", "gerente.t7@ejemplo.mx"]);
   });
 
   it("base sin la 194 (42883): nada que barrer y la sesión sigue viva", async () => {

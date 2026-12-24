@@ -4,14 +4,17 @@
 //   - Tabla por rol/agente: gasto de HOY contra su techo diario de turnos por organizacion ("sin techo" si el rol no tiene).
 // Backend real: GET /superadmin/gasto-api/consumo-ia (step-up) y GET /superadmin/consola/resumen. Cada bloque carga y falla POR
 // SEPARADO; un campo sin dato se pinta "—" con su motivo, nunca un cero inventado. Base sin la migracion 0047: "no disponible aun".
-import { AreaChartSimple, Callout, ChartCard, DataTable, EstadoCargando, EstadoError, PageContainer, StatusBadge } from "@atiende/ui";
+import { AreaChartSimple, Callout, ChartCard, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, useT } from "@atiende/ui";
+import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
-import type { CalloutTone, DataTableColumna } from "@atiende/ui";
+import type { CalloutTone, DataTableColumna, Traductor } from "@atiende/ui";
 import { BarraProgreso } from "../../components/BarraProgreso.tsx";
 import { fetchConsolaResumen, usd as usdResumen } from "../lib/consola-client.ts";
 import type { ConsolaResumen } from "../lib/consola-client.ts";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { fmtEntero, fmtPct } from "../lib/fichas-client.ts";
+import { nombreRol, paginacionSi } from "../lib/nombres-plataforma.ts";
 import { useCarga } from "../lib/use-carga.ts";
 import { SuperAdminGastoApiPage } from "./GastoApi.tsx";
 import { ValoracionesCopiloto } from "../components/ValoracionesCopiloto.tsx";
@@ -49,31 +52,33 @@ const TONO_INSIGHT: Readonly<Record<InsightConsumo["severidad"], CalloutTone>> =
 /** Micro-USD a "US$0.0012": un rol que gasta centavos por dia no puede verse como "US$0.00". */
 const usdMicro = (micro: number): string => `US$${(micro / 1_000_000).toFixed(4)}`;
 
-function BloqueInsights({ consumo }: { readonly consumo: RespuestaConsumoIa }) {
-  if (!consumo.disponible) {
-    return (
-      <Callout tone="warning" titulo="Corte por rol no disponible en esta base">
-        No disponible aún: {consumo.mensaje ?? "falta aplicar la migración 0047."} Las alertas por organización sí se muestran.
-      </Callout>
-    );
-  }
-  return null;
+const pctRespaldo = (r: RolConsumo): number | null => (r.ventana.callCount > 0 ? Math.round((r.ventana.fallbackCallCount / r.ventana.callCount) * 1000) / 10 : null);
+
+/** La alerta en claro, con el nombre del agente; si el rol no viene en la tabla (o es de una cuenta) se muestra el texto de la API. */
+function textoInsight(t: Traductor, i: InsightConsumo, roles: readonly RolConsumo[]): { readonly titulo: string; readonly detalle: string } {
+  const r = i.role ? roles.find((x) => x.role === i.role) : undefined;
+  if (!r) return { titulo: i.titulo, detalle: i.detalle };
+  const rol = nombreRol(t, r.role);
+  const llamadas = fmtEntero(r.ventana.callCount);
+  if (i.codigo === "rol_sin_techo") return { titulo: t("superadmin.costos.consumo.sinTopeTitulo", { rol }), detalle: t("superadmin.costos.consumo.sinTope", { llamadas, gasto: usdMicro(r.ventana.costMicroUsd) }) };
+  const pct = pctRespaldo(r);
+  if (i.codigo === "rol_con_fallbacks" && pct !== null) return { titulo: t("superadmin.costos.consumo.respaldoTitulo", { rol, pct: fmtPct(pct) }), detalle: t("superadmin.costos.consumo.respaldo", { usadas: fmtEntero(r.ventana.fallbackCallCount), llamadas }) };
+  return { titulo: i.titulo, detalle: i.detalle };
 }
 
-const COLUMNAS: readonly DataTableColumna<RolConsumo>[] = [
-  { id: "rol", encabezado: "Rol / agente", principal: true, valorOrden: (r) => r.role, celda: (r) => <span className="font-medium text-foreground">{r.role}</span> },
-  { id: "costo", encabezado: "Gasto hoy", alinear: "right", valorOrden: (r) => r.hoy.costMicroUsd, celda: (r) => usdMicro(r.hoy.costMicroUsd) },
-  { id: "llamadas", encabezado: "Llamadas hoy", alinear: "right", valorOrden: (r) => r.hoy.callCount, celda: (r) => fmtEntero(r.hoy.callCount) },
+const columnasRol = (t: Traductor): readonly DataTableColumna<RolConsumo>[] => [
+  { id: "rol", encabezado: t("superadmin.costos.col.agente"), principal: true, celda: (r) => <span className="font-medium text-foreground" title={r.role}>{nombreRol(t, r.role)}</span> },
+  { id: "costo", encabezado: t("superadmin.costos.col.gastoHoy"), alinear: "right", celda: (r) => usdMicro(r.hoy.costMicroUsd) },
+  { id: "llamadas", encabezado: t("superadmin.costos.col.llamadasHoy"), alinear: "right", celda: (r) => fmtEntero(r.hoy.callCount) },
   {
     id: "techo",
-    encabezado: "Techo diario (turnos por organización)",
-    valorOrden: (r) => r.techoTurnosDia,
+    encabezado: t("superadmin.costos.col.topeDiario"),
     celda: (r) =>
       r.techoTurnosDia === null || r.pctTecho === null ? (
-        <StatusBadge tone="warning">sin techo</StatusBadge>
+        <StatusBadge tone="warning">{t("superadmin.costos.sinTope")}</StatusBadge>
       ) : (
-        <div className="grid w-[140px] max-w-full gap-1">
-          <BarraProgreso valor={r.pctTecho} tono={r.pctTecho >= 100 ? "danger" : r.pctTecho >= 80 ? "warning" : "primary"} aria-label={`Uso del techo de ${r.role}`} />
+        <div className="ml-auto grid w-[140px] max-w-full gap-1 md:ml-0">
+          <BarraProgreso valor={r.pctTecho} tono={r.pctTecho >= 100 ? "danger" : r.pctTecho >= 80 ? "warning" : "primary"} aria-label={t("superadmin.costos.usoTope", { nombre: nombreRol(t, r.role) })} />
           <span className="text-xs text-muted-foreground">
             {fmtEntero(r.maxTurnosOrganizacionHoy)} de {fmtEntero(r.techoTurnosDia)} · {fmtPct(r.pctTecho)}
           </span>
@@ -82,59 +87,73 @@ const COLUMNAS: readonly DataTableColumna<RolConsumo>[] = [
   },
   {
     id: "fallback",
-    encabezado: "Con respaldo (30 d)",
+    encabezado: t("superadmin.costos.col.respaldo"),
     alinear: "right",
-    valorOrden: (r) => (r.ventana.callCount > 0 ? r.ventana.fallbackCallCount / r.ventana.callCount : null),
-    celda: (r) => (r.ventana.callCount > 0 ? fmtPct(Math.round((r.ventana.fallbackCallCount / r.ventana.callCount) * 1000) / 10) : "—"),
+    celda: (r) => {
+      const pct = pctRespaldo(r);
+      return pct === null ? "—" : fmtPct(pct);
+    },
   },
 ];
 
 export function SuperAdminConsumoIaPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
+  const t = useT(superadminCostos, superadminOperacion);
   const dep = [apiBaseUrl, token] as const;
   const { carga: consumo, recargar: recargarConsumo } = useCarga<RespuestaConsumoIa>(() => fetchJson<RespuestaConsumoIa>(apiBaseUrl, token, "/superadmin/gasto-api/consumo-ia"), dep, "No se pudo cargar el consumo por rol.");
   const { carga: resumen, recargar: recargarResumen } = useCarga<ConsolaResumen>(() => fetchConsolaResumen(apiBaseUrl, token), dep, "No se pudo cargar el costo diario.");
 
+  const puntos = resumen.estado === "ok" ? resumen.data.gastoIa.valor?.serie14d.valor : undefined;
+
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <EncabezadoPagina incrustada={incrustada} titulo="Consumo de IA" descripcion="Cuánto gasta cada rol y agente hoy contra su techo, el costo diario y las alertas que piden atención. Cifras reales de los modelos; lo que no tiene dato se muestra como «—»." />
+      <EncabezadoPagina incrustada={incrustada} titulo="Consumo de IA" descripcion={t("superadmin.costos.consumo.descripcion")} />
 
       {consumo.estado === "cargando" && <EstadoCargando etiqueta="Cargando consumo por rol…" />}
       {consumo.estado === "error" && <EstadoError mensaje={`No se pudo cargar: ${consumo.mensaje}`} onReintentar={recargarConsumo} />}
       {consumo.estado === "ok" && (
         <>
-          <BloqueInsights consumo={consumo.data} />
+          {!consumo.data.disponible && (
+            <Callout tone="warning" titulo={t("superadmin.costos.consumo.noDisponibleTitulo")}>
+              {t("superadmin.costos.consumo.noDisponible")}
+            </Callout>
+          )}
           {consumo.data.insights.length > 0 && (
-            <section aria-label="Alertas de consumo de IA" className="grid gap-2.5">
-              {consumo.data.insights.map((i) => (
-                <Callout key={`${i.codigo}|${i.role ?? ""}|${i.organizationId ?? ""}`} tone={TONO_INSIGHT[i.severidad]} titulo={i.titulo}>
-                  {i.detalle}
-                </Callout>
-              ))}
+            <section aria-label={t("superadmin.costos.consumo.alertas")} className="grid gap-2.5">
+              {consumo.data.insights.map((i) => {
+                const { titulo, detalle } = textoInsight(t, i, consumo.data.roles);
+                return (
+                  <Callout key={`${i.codigo}|${i.role ?? ""}|${i.organizationId ?? ""}`} tone={TONO_INSIGHT[i.severidad]} titulo={titulo}>
+                    {detalle}
+                  </Callout>
+                );
+              })}
             </section>
           )}
         </>
       )}
 
-      <ChartCard titulo="Costo de IA por día" subtitulo="US$ · últimos 14 días" tamano="S">
+      <ChartCard titulo={t("superadmin.costos.consumo.porDia")} subtitulo={t("superadmin.costos.consumo.porDiaNota")} tamano="S">
         {resumen.estado === "cargando" && <p className="text-xs text-muted-foreground">Cargando costo…</p>}
         {resumen.estado === "error" && <EstadoError compacto mensaje={`No se pudo cargar: ${resumen.mensaje}`} onReintentar={recargarResumen} />}
         {resumen.estado === "ok" &&
-          (resumen.data.gastoIa.valor?.serie14d.valor ? (
-            <AreaChartSimple datos={resumen.data.gastoIa.valor.serie14d.valor.map((p) => ({ dia: p.dia, valor: p.usd }))} etiquetaValor={usdResumen} />
+          (puntos && !puntos.some((p) => p.usd > 0) ? (
+            <EstadoVacio compacto titulo={t("superadmin.costos.consumo.hoyVacioTitulo")} mensaje={t("superadmin.costos.consumo.sinGasto")} />
+          ) : puntos ? (
+            <AreaChartSimple datos={puntos.map((p) => ({ dia: p.dia, valor: p.usd }))} etiquetaValor={usdResumen} />
           ) : (
-            <p className="text-xs text-muted-foreground">{resumen.data.gastoIa.valor?.serie14d.razon ?? resumen.data.gastoIa.razon ?? "Sin dato de costo diario."}</p>
+            <p className="text-xs text-muted-foreground">{resumen.data.gastoIa.valor?.serie14d.razon ?? resumen.data.gastoIa.razon ?? t("superadmin.costos.kpi.sinGasto")}</p>
           ))}
       </ChartCard>
 
       {consumo.estado === "ok" && consumo.data.disponible && (
-        <ChartCard titulo="Gasto de hoy por rol / agente" subtitulo={`${consumo.data.hoy} · techo = tope diario de turnos por organización (el del sistema; los topes propios no se suman aquí)`} tamano="S">
+        <ChartCard titulo={t("superadmin.costos.consumo.hoy")} tamano="S">
           <DataTable
-            etiqueta="Gasto de hoy por rol o agente"
-            columnas={COLUMNAS}
+            etiqueta={t("superadmin.costos.consumo.hoy")}
+            columnas={columnasRol(t)}
             filas={consumo.data.roles}
             obtenerId={(r) => r.role}
-            paginacion={{ tamano: 15 }}
-            vacio={{ titulo: "Sin consumo", mensaje: "Ningún rol ha registrado llamadas al modelo en los últimos 30 días." }}
+            paginacion={paginacionSi(consumo.data.roles, 15)}
+            vacio={{ titulo: t("superadmin.costos.consumo.hoyVacioTitulo"), mensaje: t("superadmin.costos.consumo.hoyVacio") }}
           />
         </ChartCard>
       )}

@@ -61,16 +61,15 @@ describe("Turno de hoy", () => {
     await esperar();
     const corte = document.querySelector('[data-testid="corte-turno"]')!.textContent!;
     expect(corte).toContain("21 oct 2026");
-    expect(corte).toContain("hora de Mérida");
+    expect(corte).toContain("hora de la sucursal");
   });
 
   it("falta de datos: «—» con motivo, sin 0 inventado, y avisa que base falta actualizar", async () => {
     montar(() => json(200, { ...HOY, tiempos: { preparacionMinProm: null, entregaMinProm: null, entregaMinP90: null }, efectivoPorChofer: { disponible: false, choferes: [] } }));
     await esperar();
-    expect(texto()).toContain("falta registrar la hora de salida");
-    expect(texto()).toContain("falta el registro de cobros por chofer");
+    expect(texto()).toContain("aún no se registra la hora de salida");
+    expect(texto()).toContain("no se registran cobros por chofer");
     expect(document.querySelector('[aria-label="Entrega promedio: sin dato"]')).not.toBeNull();
-    expect(document.querySelector('[aria-label="Hora pico: sin dato"]')).not.toBeNull();
   });
 
   it("501 o 404: estado «No disponible aún» sin controles de corte", async () => {

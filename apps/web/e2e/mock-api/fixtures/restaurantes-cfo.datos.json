@@ -12,7 +12,7 @@
       ],
       "todas": true,
       "organizacionCompleta": true,
-      "etiqueta": "Todas sus sucursales"
+      "etiqueta": "Todas tus sucursales"
     },
     "sucursales": [
       {
@@ -191,7 +191,7 @@
         ],
         "todas": true,
         "organizacionCompleta": true,
-        "etiqueta": "Todas sus sucursales"
+        "etiqueta": "Todas tus sucursales"
       },
       "sucursales": [
         {
@@ -2251,7 +2251,7 @@
           "comparacion": "$468.60 en compensaciones y cortesías contra $70.58 de promedio en 4 semanas (las cortesías están a precio de lista).",
           "porQueImporta": "Son reposiciones y descuentos por mala experiencia: señalan fallas de servicio o de cocina.",
           "accion": {
-            "texto": "Revise los pedidos compensados y su causa.",
+            "texto": "Revisa los pedidos compensados y su causa.",
             "ruta": "/cfo/ventas?sucursal=00000000-0000-4000-8000-0000000000a4&desde=2026-09-21&hasta=2026-09-27&es_compensacion=1"
           },
           "impactoCentavos": 39802,
@@ -2276,7 +2276,7 @@
           "comparacion": "$286.20 en compensaciones y cortesías contra $3.15 de promedio en 4 semanas (las cortesías están a precio de lista).",
           "porQueImporta": "Son reposiciones y descuentos por mala experiencia: señalan fallas de servicio o de cocina.",
           "accion": {
-            "texto": "Revise los pedidos compensados y su causa.",
+            "texto": "Revisa los pedidos compensados y su causa.",
             "ruta": "/cfo/ventas?sucursal=00000000-0000-4000-8000-0000000000a5&desde=2026-09-21&hasta=2026-09-27&es_compensacion=1"
           },
           "impactoCentavos": 28305,
@@ -2301,7 +2301,7 @@
           "comparacion": "Su límite es 8 %; $861.60 descontados sobre $10,456.00 de venta bruta.",
           "porQueImporta": "El descuento sale directo de su margen; fuera de rango suele indicar promociones mal configuradas o abuso de códigos.",
           "accion": {
-            "texto": "Revise las promociones y los códigos aplicados.",
+            "texto": "Revisa las promociones y los códigos aplicados.",
             "ruta": "/cfo/ventas?sucursal=00000000-0000-4000-8000-0000000000a4&desde=2026-09-21&hasta=2026-09-27&con_descuento=1"
           },
           "impactoCentavos": 2512,
@@ -2325,7 +2325,7 @@
           "comparacion": "Tasa de captura de 97.5 % (mínimo esperado 95 %), con 7 pendientes de captura manual.",
           "porQueImporta": "Una comanda sin capturar es un pedido que la cocina no ve: se retrasa o se pierde.",
           "accion": {
-            "texto": "Capture las comandas pendientes en SoftRestaurant.",
+            "texto": "Captura las comandas pendientes en SoftRestaurant.",
             "ruta": "/cfo/softrestaurant?sucursal=00000000-0000-4000-8000-0000000000a1&desde=2026-09-21&hasta=2026-09-27"
           },
           "impactoCentavos": null,
@@ -2349,7 +2349,7 @@
           "comparacion": "Tasa de captura de 94.9 % (mínimo esperado 95 %), con 7 pendientes de captura manual.",
           "porQueImporta": "Una comanda sin capturar es un pedido que la cocina no ve: se retrasa o se pierde.",
           "accion": {
-            "texto": "Capture las comandas pendientes en SoftRestaurant.",
+            "texto": "Captura las comandas pendientes en SoftRestaurant.",
             "ruta": "/cfo/softrestaurant?sucursal=00000000-0000-4000-8000-0000000000a3&desde=2026-09-21&hasta=2026-09-27"
           },
           "impactoCentavos": null,
@@ -2373,7 +2373,7 @@
           "comparacion": "Tasa de captura de 87.5 % (mínimo esperado 95 %), con 3 pendientes de captura manual.",
           "porQueImporta": "Una comanda sin capturar es un pedido que la cocina no ve: se retrasa o se pierde.",
           "accion": {
-            "texto": "Capture las comandas pendientes en SoftRestaurant.",
+            "texto": "Captura las comandas pendientes en SoftRestaurant.",
             "ruta": "/cfo/softrestaurant?sucursal=00000000-0000-4000-8000-0000000000a5&desde=2026-09-21&hasta=2026-09-27"
           },
           "impactoCentavos": null,
@@ -2397,7 +2397,7 @@
           "comparacion": "Tasa de captura de 99.3 % (mínimo esperado 95 %), con 6 pendientes de captura manual.",
           "porQueImporta": "Una comanda sin capturar es un pedido que la cocina no ve: se retrasa o se pierde.",
           "accion": {
-            "texto": "Capture las comandas pendientes en SoftRestaurant.",
+            "texto": "Captura las comandas pendientes en SoftRestaurant.",
             "ruta": "/cfo/softrestaurant?sucursal=00000000-0000-4000-8000-0000000000a8&desde=2026-09-21&hasta=2026-09-27"
           },
           "impactoCentavos": null,
@@ -2421,7 +2421,7 @@
           "comparacion": "La promesa es 50 min y el límite de alerta 60 min.",
           "porQueImporta": "Las entregas tardías enfrían la comida, generan cancelaciones y quejas.",
           "accion": {
-            "texto": "Revise tiempos por hora y repartidor.",
+            "texto": "Revisa tiempos por hora y repartidor.",
             "ruta": "/cfo/operacion?sucursal=00000000-0000-4000-8000-0000000000a8&desde=2026-09-21&hasta=2026-09-27"
           },
           "impactoCentavos": null,
@@ -2437,7 +2437,7 @@
       "narrativa": {
         "oraciones": [
           {
-            "texto": "En el periodo del 2026-09-21 al 2026-09-27 (todas sus sucursales), el agente vendió $238,185.80 [ventas_netas] en 837 [pedidos] pedidos, con un ticket promedio de $284.57 [ticket].",
+            "texto": "En el periodo del 2026-09-21 al 2026-09-27 (todas tus sucursales), el agente vendió $238,185.80 [ventas_netas] en 837 [pedidos] pedidos, con un ticket promedio de $284.57 [ticket].",
             "refs": [
               "ventas_netas",
               "pedidos",
@@ -2477,7 +2477,7 @@
             ]
           }
         ],
-        "texto": "En el periodo del 2026-09-21 al 2026-09-27 (todas sus sucursales), el agente vendió $238,185.80 [ventas_netas] en 837 [pedidos] pedidos, con un ticket promedio de $284.57 [ticket]. Eso es 4.9 % [variacion_ventas] más que el periodo anterior. Pensiones explica 36.2 % [mayor_aporte] de el aumento. Lo más importante: Las compensaciones de Galerías se duplicaron [hallazgo_1], con $398.02 [impacto_1] en juego. También: Las compensaciones de Chicxulub se duplicaron [hallazgo_2], con $283.05 [impacto_2] en juego. El costo del agente fue de $4.83 [costo_pedido_agente] por pedido, sin incluir el costo de Meta, que no está medido.",
+        "texto": "En el periodo del 2026-09-21 al 2026-09-27 (todas tus sucursales), el agente vendió $238,185.80 [ventas_netas] en 837 [pedidos] pedidos, con un ticket promedio de $284.57 [ticket]. Eso es 4.9 % [variacion_ventas] más que el periodo anterior. Pensiones explica 36.2 % [mayor_aporte] de el aumento. Lo más importante: Las compensaciones de Galerías se duplicaron [hallazgo_1], con $398.02 [impacto_1] en juego. También: Las compensaciones de Chicxulub se duplicaron [hallazgo_2], con $283.05 [impacto_2] en juego. El costo del agente fue de $4.83 [costo_pedido_agente] por pedido, sin incluir el costo de Meta, que no está medido.",
         "referencias": {
           "ventas_netas": "$238,185.80",
           "pedidos": "837",
@@ -3087,7 +3087,7 @@
           "comparacion": "Tasa de captura de 97.5 % (mínimo esperado 95 %), con 7 pendientes de captura manual.",
           "porQueImporta": "Una comanda sin capturar es un pedido que la cocina no ve: se retrasa o se pierde.",
           "accion": {
-            "texto": "Capture las comandas pendientes en SoftRestaurant.",
+            "texto": "Captura las comandas pendientes en SoftRestaurant.",
             "ruta": "/cfo/softrestaurant?sucursal=00000000-0000-4000-8000-0000000000a1&desde=2026-09-21&hasta=2026-09-27"
           },
           "impactoCentavos": null,
@@ -3748,7 +3748,7 @@
           "comparacion": "Tasa de captura de 94.9 % (mínimo esperado 95 %), con 7 pendientes de captura manual.",
           "porQueImporta": "Una comanda sin capturar es un pedido que la cocina no ve: se retrasa o se pierde.",
           "accion": {
-            "texto": "Capture las comandas pendientes en SoftRestaurant.",
+            "texto": "Captura las comandas pendientes en SoftRestaurant.",
             "ruta": "/cfo/softrestaurant?sucursal=00000000-0000-4000-8000-0000000000a3&desde=2026-09-21&hasta=2026-09-27"
           },
           "impactoCentavos": null,
@@ -4408,7 +4408,7 @@
           "comparacion": "$468.60 en compensaciones y cortesías contra $70.58 de promedio en 4 semanas (las cortesías están a precio de lista).",
           "porQueImporta": "Son reposiciones y descuentos por mala experiencia: señalan fallas de servicio o de cocina.",
           "accion": {
-            "texto": "Revise los pedidos compensados y su causa.",
+            "texto": "Revisa los pedidos compensados y su causa.",
             "ruta": "/cfo/ventas?sucursal=00000000-0000-4000-8000-0000000000a4&desde=2026-09-21&hasta=2026-09-27&es_compensacion=1"
           },
           "impactoCentavos": 39802,
@@ -4433,7 +4433,7 @@
           "comparacion": "Su límite es 8 %; $861.60 descontados sobre $10,456.00 de venta bruta.",
           "porQueImporta": "El descuento sale directo de su margen; fuera de rango suele indicar promociones mal configuradas o abuso de códigos.",
           "accion": {
-            "texto": "Revise las promociones y los códigos aplicados.",
+            "texto": "Revisa las promociones y los códigos aplicados.",
             "ruta": "/cfo/ventas?sucursal=00000000-0000-4000-8000-0000000000a4&desde=2026-09-21&hasta=2026-09-27&con_descuento=1"
           },
           "impactoCentavos": 2512,
@@ -5343,7 +5343,7 @@
           "comparacion": "Tasa de captura de 97.5 % (mínimo esperado 95 %), con 7 pendientes de captura manual.",
           "porQueImporta": "Una comanda sin capturar es un pedido que la cocina no ve: se retrasa o se pierde.",
           "accion": {
-            "texto": "Capture las comandas pendientes en SoftRestaurant.",
+            "texto": "Captura las comandas pendientes en SoftRestaurant.",
             "ruta": "/cfo/softrestaurant?sucursal=00000000-0000-4000-8000-0000000000a1&desde=2026-09-21&hasta=2026-09-27"
           },
           "impactoCentavos": null,
@@ -5433,7 +5433,7 @@
         ],
         "todas": true,
         "organizacionCompleta": true,
-        "etiqueta": "Todas sus sucursales"
+        "etiqueta": "Todas tus sucursales"
       },
       "sucursales": [
         {
@@ -5656,7 +5656,7 @@
               "compensacionesCentavos": {
                 "valor": 5040,
                 "confianza": "medido",
-                "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+                "fuente": "cfo_ventas_diarias"
               },
               "netaCentavos": {
                 "valor": 5964360,
@@ -5796,7 +5796,7 @@
               "compensacionesCentavos": {
                 "valor": 10185,
                 "confianza": "medido",
-                "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+                "fuente": "cfo_ventas_diarias"
               },
               "netaCentavos": {
                 "valor": 3568315,
@@ -5936,7 +5936,7 @@
               "compensacionesCentavos": {
                 "valor": 3420,
                 "confianza": "medido",
-                "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+                "fuente": "cfo_ventas_diarias"
               },
               "netaCentavos": {
                 "valor": 3173580,
@@ -6076,7 +6076,7 @@
               "compensacionesCentavos": {
                 "valor": 5310,
                 "confianza": "medido",
-                "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+                "fuente": "cfo_ventas_diarias"
               },
               "netaCentavos": {
                 "valor": 5214590,
@@ -6216,7 +6216,7 @@
               "compensacionesCentavos": {
                 "valor": 18885,
                 "confianza": "medido",
-                "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+                "fuente": "cfo_ventas_diarias"
               },
               "netaCentavos": {
                 "valor": 4213615,
@@ -6356,7 +6356,7 @@
               "compensacionesCentavos": {
                 "valor": 2160,
                 "confianza": "medido",
-                "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+                "fuente": "cfo_ventas_diarias"
               },
               "netaCentavos": {
                 "valor": 959440,
@@ -6496,7 +6496,7 @@
               "compensacionesCentavos": {
                 "valor": 3420,
                 "confianza": "medido",
-                "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+                "fuente": "cfo_ventas_diarias"
               },
               "netaCentavos": {
                 "valor": 724680,
@@ -6636,7 +6636,7 @@
             "compensacionesCentavos": {
               "valor": 48420,
               "confianza": "medido",
-              "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+              "fuente": "cfo_ventas_diarias"
             },
             "netaCentavos": {
               "valor": 23818580,
@@ -7516,7 +7516,7 @@
               "compensacionesCentavos": {
                 "valor": 5040,
                 "confianza": "medido",
-                "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+                "fuente": "cfo_ventas_diarias"
               },
               "netaCentavos": {
                 "valor": 5964360,
@@ -7656,7 +7656,7 @@
             "compensacionesCentavos": {
               "valor": 5040,
               "confianza": "medido",
-              "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+              "fuente": "cfo_ventas_diarias"
             },
             "netaCentavos": {
               "valor": 5964360,
@@ -8536,7 +8536,7 @@
               "compensacionesCentavos": {
                 "valor": 3420,
                 "confianza": "medido",
-                "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+                "fuente": "cfo_ventas_diarias"
               },
               "netaCentavos": {
                 "valor": 3173580,
@@ -8676,7 +8676,7 @@
             "compensacionesCentavos": {
               "valor": 3420,
               "confianza": "medido",
-              "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+              "fuente": "cfo_ventas_diarias"
             },
             "netaCentavos": {
               "valor": 3173580,
@@ -9556,7 +9556,7 @@
               "compensacionesCentavos": {
                 "valor": 2160,
                 "confianza": "medido",
-                "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+                "fuente": "cfo_ventas_diarias"
               },
               "netaCentavos": {
                 "valor": 959440,
@@ -9696,7 +9696,7 @@
             "compensacionesCentavos": {
               "valor": 2160,
               "confianza": "medido",
-              "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+              "fuente": "cfo_ventas_diarias"
             },
             "netaCentavos": {
               "valor": 959440,
@@ -10554,7 +10554,7 @@
               "compensacionesCentavos": {
                 "valor": 5040,
                 "confianza": "medido",
-                "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+                "fuente": "cfo_ventas_diarias"
               },
               "netaCentavos": {
                 "valor": 5964360,
@@ -10694,7 +10694,7 @@
               "compensacionesCentavos": {
                 "valor": 10185,
                 "confianza": "medido",
-                "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+                "fuente": "cfo_ventas_diarias"
               },
               "netaCentavos": {
                 "valor": 3568315,
@@ -10834,7 +10834,7 @@
             "compensacionesCentavos": {
               "valor": 15225,
               "confianza": "medido",
-              "fuente": "cfo_ventas_diarias (derivado: códigos GRACIAS-)"
+              "fuente": "cfo_ventas_diarias"
             },
             "netaCentavos": {
               "valor": 9532675,
@@ -11529,7 +11529,7 @@
         ],
         "todas": true,
         "organizacionCompleta": true,
-        "etiqueta": "Todas sus sucursales"
+        "etiqueta": "Todas tus sucursales"
       },
       "sucursales": [
         {
@@ -12688,7 +12688,7 @@
         ],
         "todas": true,
         "organizacionCompleta": true,
-        "etiqueta": "Todas sus sucursales"
+        "etiqueta": "Todas tus sucursales"
       },
       "sucursales": [
         {
@@ -12850,7 +12850,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 5040,
                       "confianza": "medido",
@@ -12902,7 +12902,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -13172,7 +13172,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 10185,
                       "confianza": "medido",
@@ -13224,7 +13224,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -13494,7 +13494,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 3420,
                       "confianza": "medido",
@@ -13546,7 +13546,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -13818,7 +13818,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 5310,
                       "confianza": "medido",
@@ -13870,7 +13870,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -14140,7 +14140,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 18885,
                       "confianza": "medido",
@@ -14192,7 +14192,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -14462,7 +14462,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 2160,
                       "confianza": "medido",
@@ -14514,7 +14514,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -14784,7 +14784,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 3420,
                       "confianza": "medido",
@@ -14836,7 +14836,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -15106,7 +15106,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -15158,7 +15158,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -15428,7 +15428,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 48420,
                       "confianza": "medido",
@@ -15480,7 +15480,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 49000000,
                       "confianza": "estimado",
@@ -15763,7 +15763,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 5040,
                     "confianza": "medido",
@@ -15815,7 +15815,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -16085,7 +16085,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 10185,
                     "confianza": "medido",
@@ -16137,7 +16137,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -16407,7 +16407,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 3420,
                     "confianza": "medido",
@@ -16459,7 +16459,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -16731,7 +16731,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 5310,
                     "confianza": "medido",
@@ -16783,7 +16783,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -17053,7 +17053,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 18885,
                     "confianza": "medido",
@@ -17105,7 +17105,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -17375,7 +17375,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 2160,
                     "confianza": "medido",
@@ -17427,7 +17427,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -17697,7 +17697,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 3420,
                     "confianza": "medido",
@@ -17749,7 +17749,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -18019,7 +18019,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -18071,7 +18071,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -18341,7 +18341,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 48420,
                     "confianza": "medido",
@@ -18393,7 +18393,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 49000000,
                     "confianza": "estimado",
@@ -18639,7 +18639,7 @@
         ],
         "todas": true,
         "organizacionCompleta": true,
-        "etiqueta": "Todas sus sucursales"
+        "etiqueta": "Todas tus sucursales"
       },
       "sucursales": [
         {
@@ -18801,7 +18801,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 2520,
                       "confianza": "medido",
@@ -18853,7 +18853,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -19123,7 +19123,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 11250,
                       "confianza": "medido",
@@ -19175,7 +19175,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -19445,7 +19445,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 10350,
                       "confianza": "medido",
@@ -19497,7 +19497,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -19769,7 +19769,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 21300,
                       "confianza": "medido",
@@ -19821,7 +19821,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -20091,7 +20091,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 12105,
                       "confianza": "medido",
@@ -20143,7 +20143,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -20413,7 +20413,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 6840,
                       "confianza": "medido",
@@ -20465,7 +20465,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -20735,7 +20735,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 0,
                       "confianza": "medido",
@@ -20787,7 +20787,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -21057,7 +21057,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -21109,7 +21109,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -21379,7 +21379,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 64365,
                       "confianza": "medido",
@@ -21431,7 +21431,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 49000000,
                       "confianza": "estimado",
@@ -21714,7 +21714,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 2520,
                     "confianza": "medido",
@@ -21766,7 +21766,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -22036,7 +22036,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 11250,
                     "confianza": "medido",
@@ -22088,7 +22088,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -22358,7 +22358,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 10350,
                     "confianza": "medido",
@@ -22410,7 +22410,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -22682,7 +22682,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 21300,
                     "confianza": "medido",
@@ -22734,7 +22734,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -23004,7 +23004,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 12105,
                     "confianza": "medido",
@@ -23056,7 +23056,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -23326,7 +23326,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 6840,
                     "confianza": "medido",
@@ -23378,7 +23378,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -23648,7 +23648,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 0,
                     "confianza": "medido",
@@ -23700,7 +23700,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -23970,7 +23970,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -24022,7 +24022,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -24292,7 +24292,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 64365,
                     "confianza": "medido",
@@ -24344,7 +24344,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 49000000,
                     "confianza": "estimado",
@@ -24715,7 +24715,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 5040,
                       "confianza": "medido",
@@ -24767,7 +24767,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -25037,7 +25037,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 5040,
                       "confianza": "medido",
@@ -25089,7 +25089,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -25369,7 +25369,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 5040,
                     "confianza": "medido",
@@ -25421,7 +25421,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -25691,7 +25691,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 5040,
                     "confianza": "medido",
@@ -25743,7 +25743,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -26112,7 +26112,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 3420,
                       "confianza": "medido",
@@ -26164,7 +26164,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -26436,7 +26436,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 3420,
                       "confianza": "medido",
@@ -26488,7 +26488,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -26772,7 +26772,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 3420,
                     "confianza": "medido",
@@ -26824,7 +26824,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -27096,7 +27096,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 3420,
                     "confianza": "medido",
@@ -27148,7 +27148,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -27520,7 +27520,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 3420,
                       "confianza": "medido",
@@ -27572,7 +27572,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -27842,7 +27842,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 3420,
                       "confianza": "medido",
@@ -27894,7 +27894,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -28174,7 +28174,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 3420,
                     "confianza": "medido",
@@ -28226,7 +28226,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -28496,7 +28496,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 3420,
                     "confianza": "medido",
@@ -28548,7 +28548,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -28917,7 +28917,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 10350,
                       "confianza": "medido",
@@ -28969,7 +28969,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -29241,7 +29241,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 10350,
                       "confianza": "medido",
@@ -29293,7 +29293,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -29577,7 +29577,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 10350,
                     "confianza": "medido",
@@ -29629,7 +29629,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -29901,7 +29901,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 10350,
                     "confianza": "medido",
@@ -29953,7 +29953,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -30325,7 +30325,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 10350,
                       "confianza": "medido",
@@ -30377,7 +30377,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -30647,7 +30647,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 10350,
                       "confianza": "medido",
@@ -30699,7 +30699,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -30979,7 +30979,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 10350,
                     "confianza": "medido",
@@ -31031,7 +31031,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -31301,7 +31301,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 10350,
                     "confianza": "medido",
@@ -31353,7 +31353,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -31721,7 +31721,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 2160,
                       "confianza": "medido",
@@ -31773,7 +31773,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -32043,7 +32043,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 2160,
                       "confianza": "medido",
@@ -32095,7 +32095,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -32375,7 +32375,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 2160,
                     "confianza": "medido",
@@ -32427,7 +32427,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -32697,7 +32697,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 2160,
                     "confianza": "medido",
@@ -32749,7 +32749,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -33123,7 +33123,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 5040,
                       "confianza": "medido",
@@ -33175,7 +33175,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -33445,7 +33445,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 10185,
                       "confianza": "medido",
@@ -33497,7 +33497,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 7000000,
                       "confianza": "estimado",
@@ -33767,7 +33767,7 @@
                   },
                   {
                     "id": "compensaciones",
-                    "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                    "etiqueta": "Compensaciones",
                     "cifra": {
                       "valor": 15225,
                       "confianza": "medido",
@@ -33819,7 +33819,7 @@
                   },
                   {
                     "id": "costo_ventas",
-                    "etiqueta": "Costo de ventas (food cost)",
+                    "etiqueta": "Costo de ventas",
                     "cifra": {
                       "valor": 14000000,
                       "confianza": "estimado",
@@ -34099,7 +34099,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 5040,
                     "confianza": "medido",
@@ -34151,7 +34151,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -34421,7 +34421,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 10185,
                     "confianza": "medido",
@@ -34473,7 +34473,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 7000000,
                     "confianza": "estimado",
@@ -34743,7 +34743,7 @@
                 },
                 {
                   "id": "compensaciones",
-                  "etiqueta": "Compensaciones (códigos GRACIAS-)",
+                  "etiqueta": "Compensaciones",
                   "cifra": {
                     "valor": 15225,
                     "confianza": "medido",
@@ -34795,7 +34795,7 @@
                 },
                 {
                   "id": "costo_ventas",
-                  "etiqueta": "Costo de ventas (food cost)",
+                  "etiqueta": "Costo de ventas",
                   "cifra": {
                     "valor": 14000000,
                     "confianza": "estimado",

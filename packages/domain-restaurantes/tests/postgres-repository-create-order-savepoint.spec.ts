@@ -1,7 +1,4 @@
-// No-bloqueante de la re-revisión del PR #158 (r3) -- `createOrderIdempotent` es el
-// sitio hermano en `domain-restaurantes` de los métodos de ciclo de vida de citas
-// convertidos en esta misma ronda (`postgres-repository-lifecycle-rpc-savepoint
-// .spec.ts` de `domain-citas`): un catch de PT409 sin `runWithRowSavepoint`
+// No-bloqueante de la re-revisión del PR #158 (r3) -- `createOrderIdempotent`: un catch de PT409 sin `runWithRowSavepoint`
 // alrededor del RPC deja la sesión ABORTADA aunque el catch mapee el error a
 // `OrderConflictError`. Hoy los dos callers reales (`apps/api/.../restaurantes/
 // public.ts`, que siempre RELANZA fuera de `withAppSession`, y el agente de

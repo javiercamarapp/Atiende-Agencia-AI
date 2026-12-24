@@ -33,7 +33,8 @@ export class ErrorOperacion extends Error {
   }
   /** El pedido ya cambio de estado por otro lado (otro encargado, el POS): no es un fallo, basta recargar la cola. */
   get esEstadoCambio(): boolean {
-    return this.status === 409 && this.code === "estado_cambio";
+    // La ruta de estado de Pedidos responde el mismo caso como `conflict`.
+    return this.status === 409 && (this.code === "estado_cambio" || this.code === "conflict");
   }
   /** La ruta existe pero el servidor aun no la implementa (501): la pantalla dice «no disponible aun». */
   get esNoDisponible(): boolean {
@@ -79,11 +80,9 @@ export async function leer<T>(fetchImpl: typeof fetch, url: string, token: strin
   return (await res.json()) as T;
 }
 
-/** `GET admin/operacion/cola`: pedidos activos del turno. `desde` (ISO) pide solo lo cambiado desde esa marca. */
-export function fetchCola(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, desde?: string): Promise<ColaSalida> {
-  const q = new URLSearchParams({ propertyId });
-  if (desde) q.set("desde", desde);
-  return leer<ColaSalida>(fetchImpl, `${base(apiBaseUrl, propertyId)}/admin/operacion/cola?${q.toString()}`, token);
+/** `GET admin/operacion/cola`: pedidos activos del turno. */
+export function fetchCola(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<ColaSalida> {
+  return leer<ColaSalida>(fetchImpl, `${base(apiBaseUrl, propertyId)}/admin/operacion/cola`, token);
 }
 
 /** Aceptar = `pending -> preparando` por la ruta de estado vigente (el servidor avisa al cliente y devuelve `yaAplicado` si ya estaba). */
@@ -115,10 +114,8 @@ export function fetchClientePorTelefono(fetchImpl: typeof fetch, apiBaseUrl: str
   return leer<RespuestaClientePorTelefono>(fetchImpl, `${base(apiBaseUrl, propertyId)}/admin/customers/por-telefono?telefono=${encodeURIComponent(telefono)}`, token);
 }
 
-export function fetchViajes(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, desde?: string): Promise<ViajesSalida> {
-  const q = new URLSearchParams({ propertyId });
-  if (desde) q.set("desde", desde);
-  return leer<ViajesSalida>(fetchImpl, `${base(apiBaseUrl, propertyId)}/admin/operacion/viajes?${q.toString()}`, token);
+export function fetchViajes(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<ViajesSalida> {
+  return leer<ViajesSalida>(fetchImpl, `${base(apiBaseUrl, propertyId)}/admin/operacion/viajes`, token);
 }
 
 export const MENSAJE_RESPUESTA_INESPERADA = "Respuesta inesperada del servidor: revisa «En camino» y la cola antes de volver a intentar.";

@@ -14,6 +14,7 @@ import type { ConfigEnvioSucursal, EnvioDePedido, LluviaSucursal, OrderEnvioInfo
 import type { LecturaResumenConfig, ResumenConfig, VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
 import type { ClaveContadorAgente } from "./whatsapp/contadores-agente.ts";
 import type { EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino } from "./aviso-en-camino.ts";
+import type { OrderCobroInfo } from "./cobro-entrega.ts";
 import type { AvisoPagoTransferencia, EstadoPagoTransferencia, LecturaDatosTransferencia } from "./pago-transferencia.ts";
 import type { SolicitudRepartoInput } from "./reparto/mensajes.ts";
 import type { ConocimientoEntrada, ConocimientoLectura, ConocimientoPatch, NuevaConocimientoEntrada } from "./conocimiento/types.ts";
@@ -77,6 +78,7 @@ import type {
   AccesoRegistrado,
   RegistrarAccesoInput,
   RegistrarAuditoriaInput,
+  ActorAuditoria,
   RestaurantesAuditLogFiltro,
   RestaurantesAuditLogPagina,
   RestaurantesAuditLogPaginacion,
@@ -352,9 +354,7 @@ export interface RestaurantesRepository {
    * con la defensa (`AbortedTransactionCommitError`, `managed-postgres-engine.ts`)
    * ese mismo commit LANZA, el webhook responde 500 a Meta, Meta reintenta sin tope
    * y cada reintento re-corre el turno LLM completo sin que el cliente reciba
-   * respuesta jamás. Mismo patrón/mismo helper que
-   * `PostgresCitasRepository.runWithRowSavepoint` (`@atiende/domain-citas`, ver su
-   * comentario de cabecera para el diseño completo del helper): aísla el cuerpo de
+   * respuesta jamás. El helper aísla el cuerpo de
    * UNA tool call con un SAVEPOINT propio -- si falla, `ROLLBACK TO SAVEPOINT` deja
    * la transacción del turno utilizable de nuevo (el commit final SÍ corre como
    * `COMMIT` real) y el mismo error se repropaga tal cual al `catch` de
@@ -418,8 +418,7 @@ export interface RestaurantesRepository {
   getCustomerTierDistribution(organizationId: string): Promise<TierDistributionRow>;
 
   // ---- Dispatcher real de messaging_outbox (migrations/007) — restaurantes NO
-  // tenía NINGÚN concepto de outbox antes de este cambio (a diferencia de citas,
-  // que ya lo tenía desde su Fase 1): `outcome.reply` del turn handler de
+  // tenía NINGÚN concepto de outbox antes de este cambio: `outcome.reply` del turn handler de
   // WhatsApp solo se guardaba en `whatsapp_conversations.messages`, nunca se
   // encolaba para envío real (ver @atiende/whatsapp-gateway/README.md). ----
   enqueueMessagingOutbox(organizationId: string, channel: "whatsapp" | "email", eventType: string, dedupeKey: string, payload: unknown): Promise<void>;
@@ -476,6 +475,12 @@ export interface RestaurantesRepository {
   leerEstadoPagoTransferenciaReciente?(organizationId: string, phone10: string): Promise<EstadoPagoTransferencia | null | undefined>;
   /** Una persona del equipo marca el pago verificado; devuelve el estado anterior. `disponible: false` = base sin la 108. */
   verificarPagoTransferencia?(organizationId: string, orderId: string): Promise<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }>;
+  /** Una persona del equipo marca que la transferencia no llego (migracion 196); devuelve el estado anterior. `disponible: false` = base sin la 196. */
+  marcarTransferenciaNoLlego?(organizationId: string, orderId: string): Promise<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }>;
+  /** Estado de la transferencia, con cuanto paga, indicaciones y marcas listo/salio de varios pedidos. `[]` contra la base sin migrar. */
+  listOrderCobroInfo?(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderCobroInfo[]>;
+  /** Sesion de sistema: guarda con cuanto paga y las indicaciones de un pedido recien creado (migracion 196; best-effort: sin ella no hace nada). */
+  registrarCobroPedido?(organizationId: string, orderId: string, cobro: { readonly pagaCon: number | null; readonly indicaciones: string | null }): Promise<void>;
   /** Encola la solicitud de reparto de un pedido (una por pedido). `no_disponible` = base sin la 108. */
   encolarSolicitudReparto?(input: SolicitudRepartoInput): Promise<"encolada" | "duplicada" | "no_disponible">;
   /** Plazo de la organizacion para pasar el chat a una persona (migracion 119; sesion de sistema). `null` = sin la 119 o sin configurar: el de siempre. */
@@ -486,8 +491,7 @@ export interface RestaurantesRepository {
   // ---- Fase 9 — bandeja de notificaciones internas al staff (ver
   // order-notifications.ts, migrations/009_order_notifications.sql): sin push real
   // disponible en este monorepo, se persiste como registro consultable/reconocible
-  // por POLLING del panel admin — mismo criterio "honesto" que
-  // `@atiende/domain-licitaciones::tender_change_notification`, nunca finge un canal
+  // por POLLING del panel admin, nunca finge un canal
   // de envío que no existe. `createStaffOrderNotification` es idempotente por
   // (organizationId, orderId, eventType) — un reintento real del mismo evento nunca
   // duplica la fila. ----
@@ -545,6 +549,9 @@ export interface RestaurantesRepository {
    * forma de que un producto aparezca (o deje de aparecer) en
    * `listAvailableProductsForBranch`, y por tanto en búsqueda/cotización real. */
   upsertBranchProductState(propertyId: string, productId: string, price: number, isAvailable: boolean): Promise<BranchProductState>;
+  /** Da de alta en `destinoId` los productos de `origenId` con su precio y disponibilidad. Nunca pisa lo que el destino ya tiene. Un producto «agotado solo
+   *  por hoy» en el origen se copia disponible. Devuelve cuántos agregó. */
+  copiarMenuDeSucursal(organizationId: string, origenId: string, destinoId: string): Promise<number>;
   /** Solo `is_available` de una fila YA existente de `branch_products` (agotado/disponible, PL-23): nunca toca el precio ni da de alta.
    *  `null` cuando el producto no esta dado de alta en esa sucursal. Es lo unico que puede escribir un `staff`. */
   setBranchProductAvailability(propertyId: string, productId: string, isAvailable: boolean): Promise<BranchProductState | null>;
@@ -553,6 +560,8 @@ export interface RestaurantesRepository {
   limpiarAgotadoHasta(propertyId: string, productId: string): Promise<void>;
 
   findOrderById(organizationId: string, orderId: string): Promise<Order | null>;
+  /** Total de cada pedido en UNA consulta (listas que solo necesitan la cifra). Los que no existen o no son visibles para la sesion no aparecen. */
+  totalesDePedidos(organizationId: string, orderIds: readonly string[]): Promise<ReadonlyMap<string, number>>;
   /** Pedido MAS RECIENTE (no cancelado) de un telefono (10 digitos, `normalizePhone`) creado desde `sinceIso`, o null. Para "¿ya salio?". */
   findLatestOrderByPhone(organizationId: string, customerPhone: string, sinceIso: string): Promise<Order | null | undefined>;
   /** Sirve tanto "pedidos en operación" (filtro por status, sin rango de fechas)
@@ -671,10 +680,8 @@ export interface RestaurantesRepository {
   incrementPromotionUses(organizationId: string, promotionId: string): Promise<boolean>;
 
   // ---- FASE 3 (producto) — bitácora de auditoría del staff, ver
-  // migrations/019_restaurantes_audit_log.sql. Mismo contrato exacto que
-  // `RentasRepository.registrarAuditoria`/`listAuditoria`
-  // (@atiende/domain-rentas) — ver el comentario de cabecera de esa migración
-  // para el porqué del patrón copiado.
+  // migrations/019_restaurantes_audit_log.sql. Ver el
+  // comentario de cabecera de esa migración.
 
   /** Nunca lanza -- best-effort real. Un fallo al registrar (base sin migrar,
    *  o cualquier error inesperado de Postgres) NUNCA revierte ni tumba la
@@ -690,6 +697,8 @@ export interface RestaurantesRepository {
   /** Marca a un `staff` como cajero/encargado (o nulo = encargado) via `restaurantes.staff_perfil_operativo_guardar` (solo owner/admin con
    *  alcance de toda la organizacion, validado en SQL). Devuelve el perfil previo (migracion 100) para la bitacora. `disponible: false` si la
    *  base aun no tiene la migracion 090. */
+  /** Perfil operativo de cada `staff` (migraciones 090 y 100). `null` = la base no lo tiene o la persona no puede leerlo (admin de una sola sucursal). */
+  leerPerfilesOperativos?(organizationId: string, userIds: readonly string[]): Promise<ReadonlyMap<string, PerfilOperativo | null> | null>;
   guardarPerfilOperativo(organizationId: string, userId: string, perfil: PerfilOperativo | null): Promise<GuardarPerfilOperativoResultado>;
 
   /** Como `registrarAuditoria` pero NUNCA traga el error: si la bitacora no se puede escribir, lanza (y la transaccion del request, que incluye
@@ -704,6 +713,9 @@ export interface RestaurantesRepository {
    *  42883/42P01/42703) -- ver
    *  `PostgresRestaurantesRepository.registrarAuditoria`. */
   listAuditoria(organizationId: string, filtro: RestaurantesAuditLogFiltro, paginacion: RestaurantesAuditLogPaginacion): Promise<RestaurantesAuditLogPagina>;
+  /** Quiénes son las personas de la bitácora (`restaurantes.auditoria_actores`, migración 197; solo owner/admin). Las que no se puedan resolver no
+   *  vienen: la pantalla lo dice en vez de inventar un nombre. Sin la 197 resuelve solo al equipo vigente. */
+  listActoresAuditoria(organizationId: string, userIds: readonly string[]): Promise<readonly ActorAuditoria[]>;
 
   // ---- FASE 3 (producto) -- configuración editable del panel (owner/admin),
   // ver migrations/021_restaurantes_config_editable_y_search_path_fix.sql. Ambas
@@ -929,8 +941,7 @@ export interface RegistroEstadoEntrega {
   readonly respaldoCorreo: { readonly to: string; readonly clienteNombre: string; readonly sucursal: string | null; readonly total: number } | null;
 }
 
-/** Fila de `restaurantes.messaging_outbox` reclamada para despacho real — mismo
- * shape que `@atiende/domain-citas::MessagingOutboxRow` (ver
+/** Fila de `restaurantes.messaging_outbox` reclamada para despacho real (ver
  * @atiende/whatsapp-gateway::MessagingOutboxPort). */
 export interface MessagingOutboxRow {
   readonly id: string;
@@ -944,8 +955,7 @@ export interface MessagingOutboxRow {
 // Fase de correo — dispatcher de correo (ver email-dispatch.ts). Acotado a
 // channel='email' de `restaurantes.messaging_outbox` — nunca toca una fila
 // channel='whatsapp' (ese dispatcher es `claimMessagingOutboxBatch` de arriba,
-// consumido por @atiende/whatsapp-gateway). Mismo shape/patrón exacto que
-// @atiende/domain-citas::EmailOutboxJobRow.
+// consumido por @atiende/whatsapp-gateway).
 // ============================================================================
 
 export interface EmailOutboxJobRow {
@@ -961,8 +971,7 @@ export type StaffOrderNotificationEventType = "order.created" | "order.problema"
 
 /** Fila de `restaurantes.staff_order_notification` — bandeja interna consultable
  * por polling (ver comentario de `createStaffOrderNotification` arriba). Mismo
- * criterio "honesto, sin canal de envío real" que
- * `@atiende/domain-licitaciones::TenderChangeNotificationRecord`. */
+ * criterio "honesto, sin canal de envío real". */
 export interface StaffOrderNotificationRecord {
   readonly id: string;
   readonly organizationId: string;

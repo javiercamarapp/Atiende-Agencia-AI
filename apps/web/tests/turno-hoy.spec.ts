@@ -35,8 +35,8 @@ describe("tarjetasTurno", () => {
   it("base sin migrar: tiempos null y efectivo no disponible quedan en «—» con motivo, jamas 0", () => {
     const h = hoy({ tiempos: { preparacionMinProm: null, entregaMinProm: null, entregaMinP90: null }, efectivoPorChofer: { disponible: false, choferes: [] } });
     expect(t(h, "entrega")).toMatchObject({ value: "—" });
-    expect(t(h, "entrega").sinDato).toContain("Disponible tras actualizar");
-    expect(t(h, "choferTop").sinDato).toContain("Disponible tras actualizar");
+    expect(t(h, "entrega").sinDato).toContain("aún no se registra");
+    expect(t(h, "choferTop").sinDato).toContain("aún no se registra");
   });
 
   it("entrega promedio sin dato distingue «sin entregas en el corte» de «falta la hora de salida»", () => {
@@ -44,7 +44,7 @@ describe("tarjetasTurno", () => {
     const sinEntregas = hoy({ tiempos: sinTiempos, pedidos: { total: 3, porEstado: { pending: 3 } } });
     expect(t(sinEntregas, "entrega").sinDato).toBe("Aún no hay entregas en este corte.");
     const faltaSalida = hoy({ tiempos: sinTiempos }); // hay 11 entregados pero sin hora de salida
-    expect(t(faltaSalida, "entrega").sinDato).toContain("falta registrar la hora de salida");
+    expect(t(faltaSalida, "entrega").sinDato).toContain("aún no se registra la hora de salida");
   });
 
   it("sin pedidos: ventas y ticket sin dato (no $0.00), cancelados si es un 0 medido", () => {
@@ -55,8 +55,9 @@ describe("tarjetasTurno", () => {
     expect(t(h, "cancelados")).toMatchObject({ value: "0", nota: "Sin cancelaciones" });
   });
 
-  it("hora pico siempre explica por que no hay cifra (el contrato aun no la trae)", () => {
-    expect(t(hoy(), "horaPico").sinDato).toContain("todavía no calcula");
+  it("los motivos de cancelacion salen con palabras; uno fuera de la lista es «Otro motivo»", () => {
+    const h = hoy({ cancelados: { total: 3, porMotivo: { sin_producto: 1, sin_motivo: 1, algo_viejo: 1 } } });
+    expect(t(h, "cancelados").nota).toBe("Sin producto: 1 · Sin motivo anotado: 1 · Otro motivo: 1");
   });
 });
 
@@ -79,12 +80,15 @@ describe("canalesTurno y alertasTurno", () => {
 describe("etiquetaCorte (zona del negocio)", () => {
   // 2026-10-22T00:00Z = 21 oct 6:00 p.m. en Merida (UTC-6); 08:00Z = 2:00 a.m. del 22. Debe salir igual sin importar la zona del navegador.
   const corte = { desde: "2026-10-22T00:00:00.000Z", hasta: "2026-10-22T08:00:00.000Z" };
+  it("usa el reloj de la sucursal que dijo el servidor", () => {
+    expect(etiquetaCorte({ ...corte, zona: "America/Tijuana" })).toMatch(/5:00\s*p\.\s*m\./);
+  });
   it("muestra la fecha y la hora en America/Merida y lo dice", () => {
     const e = etiquetaCorte(corte);
     expect(e).toContain("21 oct 2026");
     expect(e).toMatch(/6:00\s*p\.\s*m\./);
     expect(e).toMatch(/2:00\s*a\.\s*m\./);
-    expect(e).toContain("hora de Mérida");
+    expect(e).toContain("hora de la sucursal");
   });
   it("no depende de la zona del proceso", () => {
     const original = process.env.TZ;

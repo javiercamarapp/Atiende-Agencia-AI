@@ -5,7 +5,7 @@
 // Regla de oro anti falsos positivos: el mensaje COMPLETO (sin saludos ni relleno) debe ser la orden. Una palabra
 // dentro de una frase ("no puedo ir, baja la cita", "stop por favor no, quiero reagendar") NUNCA dispara.
 //
-// CANCELAR: en citas/hoteles/restaurantes "cancelar" casi siempre significa cancelar la cita, la reserva o el
+// CANCELAR: "cancelar" casi siempre significa cancelar la reserva o el
 // pedido, asi que NO se trata como baja por omision (`cancelarEsBaja: false`). Quien lo necesite lo activa.
 
 export type IntencionOptOut = "baja" | "alta" | null;

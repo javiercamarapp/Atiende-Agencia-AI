@@ -2,8 +2,7 @@
 // `--localstorage-file`, ausente en la config de vitest de este repo) cuyo
 // accessor (`get`/`set` en `globalThis`) pisa el `window.localStorage` real que
 // jsdom intentaría exponer bajo `// @vitest-environment jsdom` -- cualquier Shell
-// que lea `window.localStorage` directo (todas: HotelesShell/CitasShell/
-// RestaurantesShell/DespachosShell/RentasShell/LicitacionesShell) revienta con
+// que lea `window.localStorage` directo (RestaurantesShell) revienta con
 // "Cannot read properties of undefined" en vez de encontrar un storage real, sin
 // que el código de producción tenga ningún bug -- es un artefacto del runtime de
 // Node de ESTE entorno de test. El descriptor de Node es `configurable: true`

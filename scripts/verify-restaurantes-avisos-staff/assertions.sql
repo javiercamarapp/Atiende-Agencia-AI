@@ -5,7 +5,7 @@
 --      owner/admin las de su staff), RLS (nadie lee las de otro por la tabla), rol insuficiente, un admin no
 --      edita las de un owner, cross-tenant, anon, escritura directa sin GRANT, tipo de otro vertical.
 --   B. core.emit_notification: respeta la preferencia (quien apago el tipo no recibe; los demas si; otros tipos
---      siguen llegando), dedupe intacto y las demas verticales sin regresion (hoteles).
+--      siguen llegando), dedupe intacto.
 --   C. restaurantes.sucursal_avisos_config / set_umbral_entrega_tardia: solo owner/admin, cross-tenant, rango,
 --      anon.
 --   D. restaurantes.avisos_operativos_candidatos: solo sistema; que pedidos son candidatos de "entrega tardia" y
@@ -18,8 +18,7 @@
 
 insert into core.organization (id, vertical, name, slug) values
   ('00000000-0000-0000-0000-0000000a1601', 'restaurantes', 'R16 Org A', 'r16-org-a'),
-  ('00000000-0000-0000-0000-0000000a1602', 'restaurantes', 'R16 Org B (ajena)', 'r16-org-b'),
-  ('00000000-0000-0000-0000-0000000a1603', 'hoteles', 'R16 Hotel H', 'r16-hotel-h')
+  ('00000000-0000-0000-0000-0000000a1602', 'restaurantes', 'R16 Org B (ajena)', 'r16-org-b')
 on conflict do nothing;
 
 insert into core.property (id, organization_id, name) values
@@ -39,8 +38,7 @@ insert into core.staff_user (id, email, full_name, created_via) values
   ('00000000-0000-0000-0000-0000000a1612', 'admin-a@r16.example.com', 'Admin A', 'seed'),
   ('00000000-0000-0000-0000-0000000a1613', 'staff-a@r16.example.com', 'Staff A', 'seed'),
   ('00000000-0000-0000-0000-0000000a1614', 'repartidor-a@r16.example.com', 'Repartidor A', 'seed'),
-  ('00000000-0000-0000-0000-0000000a1615', 'owner-b@r16.example.com', 'Owner B (ajeno)', 'seed'),
-  ('00000000-0000-0000-0000-0000000a1616', 'owner-h@r16.example.com', 'Owner Hotel', 'seed')
+  ('00000000-0000-0000-0000-0000000a1615', 'owner-b@r16.example.com', 'Owner B (ajeno)', 'seed')
 on conflict do nothing;
 
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
@@ -48,8 +46,7 @@ insert into core.membership (user_id, organization_id, property_ids, platform_ro
   ('00000000-0000-0000-0000-0000000a1612', '00000000-0000-0000-0000-0000000a1601', null, 'admin', 'admin'),
   ('00000000-0000-0000-0000-0000000a1613', '00000000-0000-0000-0000-0000000a1601', null, 'member', 'staff'),
   ('00000000-0000-0000-0000-0000000a1614', '00000000-0000-0000-0000-0000000a1601', null, 'member', 'repartidor'),
-  ('00000000-0000-0000-0000-0000000a1615', '00000000-0000-0000-0000-0000000a1602', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-0000000a1616', '00000000-0000-0000-0000-0000000a1603', null, 'owner', 'gm')
+  ('00000000-0000-0000-0000-0000000a1615', '00000000-0000-0000-0000-0000000a1602', null, 'owner', 'owner')
 on conflict do nothing;
 
 -- Pedidos para los candidatos (D). Hora de referencia = now() del servidor (el escenario usa el default).
@@ -182,7 +179,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a1613', true);
-select core.set_notification_preference('00000000-0000-0000-0000-0000000a1601', null, 'hoteles.ticket.sla_vencido', false, true) as should_fail;
+select core.set_notification_preference('00000000-0000-0000-0000-0000000a1601', null, 'otro_giro.prueba.pendiente', false, true) as should_fail;
 rollback;
 
 \echo ''
@@ -227,12 +224,6 @@ begin;
 set local role authenticated;
 select core.emit_notification('00000000-0000-0000-0000-0000000a1601', null, 'restaurantes.pedido.nuevo', 'operacion', 'info', 'Pedido nuevo por atender', null, '/restaurantes/{orgSlug}/pedidos', null, null, 'r16:k5', array['staff'], interval '1 day');
 select core.emit_notification('00000000-0000-0000-0000-0000000a1601', null, 'restaurantes.pedido.nuevo', 'operacion', 'info', 'Pedido nuevo por atender', null, '/restaurantes/{orgSlug}/pedidos', null, null, 'r16:k5', array['staff'], interval '1 day') as segunda_emision_deberia_ser_0;
-rollback;
-
-\echo '--- 19. sin regresion en otra vertical: el owner del hotel recibe su aviso (1) ---'
-begin;
-set local role authenticated;
-select core.emit_notification('00000000-0000-0000-0000-0000000a1603', null, 'hoteles.ticket.sla_vencido', 'operacion', 'atencion', 'Tickets de huespedes con SLA vencido', null, '/hoteles/{orgSlug}/tickets', null, null, 'r16:h1', array['gm'], interval '1 day') as hotel_deberia_ser_1;
 rollback;
 
 \echo ''

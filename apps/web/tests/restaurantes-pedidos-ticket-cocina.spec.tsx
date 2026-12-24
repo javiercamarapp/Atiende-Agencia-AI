@@ -3,6 +3,7 @@
 // Ticket de cocina en el panel de pedidos (PM PR-7): boton Imprimir/Reimprimir, vista
 // previa y auto-impresion por sucursal con polling. `imprimirTicketsCocina` se
 // reemplaza (jsdom no imprime); todo lo demas -- ticket, cola, prefs, fetch -- es real.
+import { MemoryRouter } from "react-router-dom";
 import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -125,7 +126,7 @@ async function clic(el: Element): Promise<void> {
 
 describe("PedidosPage -- ticket de cocina", () => {
   it("Imprimir manda un ticket sin marca; el segundo clic dice Reimprimir y marca la reimpresion", async () => {
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await flush();
     await clic(boton("Imprimir ticket"));
     expect(imprimir).toHaveBeenCalledTimes(1);
@@ -139,7 +140,7 @@ describe("PedidosPage -- ticket de cocina", () => {
   });
 
   it("Vista previa muestra el ticket real sin imprimir hasta pulsar Imprimir", async () => {
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await flush();
     await clic(boton("Vista previa"));
     const vista = document.body.querySelector('[data-testid="ticket-cocina-vista"]')!;
@@ -152,7 +153,7 @@ describe("PedidosPage -- ticket de cocina", () => {
 
   it("auto-impresion: no imprime el rezago al activarla y si imprime el pedido nuevo en el siguiente ciclo", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await flush();
     await activarAutoImpresion();
     await flush();
@@ -179,7 +180,7 @@ describe("PedidosPage -- ticket de cocina", () => {
   it("auto-impresion solo de esta sucursal: pedidos de otra sucursal no se imprimen ni al activar ni en el ciclo", async () => {
     vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     pendientes = [pedido("ord-aaaaaa1"), pedido("ord-otra001", { propertyId: "prop-2", branch: "Norte" })];
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await flush();
     await activarAutoImpresion();
     await flush();
@@ -211,7 +212,7 @@ describe("PedidosPage -- ticket de cocina", () => {
         .map((c) => ({ url: String(c[0]), method: (c[1] as { method?: string } | undefined)?.method }));
 
     it("Imprimir un pedido pendiente registra el ticket en el servidor (POST) una vez", async () => {
-      rendered = renderComponent(<PedidosPage {...CTX} />);
+      rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
       await flush();
       await clic(boton("Imprimir ticket"));
       await flush();
@@ -220,7 +221,7 @@ describe("PedidosPage -- ticket de cocina", () => {
 
     it("la auto-impresion avisa SOLO de los pedidos nuevos que imprimio, no del rezago de la linea base", async () => {
       vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
-      rendered = renderComponent(<PedidosPage {...CTX} />);
+      rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
       await flush();
       await activarAutoImpresion();
       await flush();
@@ -243,12 +244,12 @@ describe("PedidosPage -- ticket de cocina", () => {
           return { ok: true, status: 200, json: async () => ({ orders: status === "pending" ? pendientes : [], nextCursor: null }) } as unknown as Response;
         }),
       );
-      rendered = renderComponent(<PedidosPage {...CTX} />);
+      rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
       await flush();
       await clic(boton("Imprimir ticket"));
       await flush();
       expect(imprimir).toHaveBeenCalledTimes(1);
-      expect(document.body.textContent).toContain("no se pudo avisar al sistema");
+      expect(document.body.textContent).toContain("no se registró: acepta ese pedido a mano");
     });
   });
 });

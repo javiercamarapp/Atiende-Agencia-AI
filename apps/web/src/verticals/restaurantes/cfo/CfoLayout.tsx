@@ -98,7 +98,7 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, fetc
       <PageHeader
         titulo={t("restaurantes.cfo.titulo")}
         descripcion={t("restaurantes.cfo.descripcion")}
-        meta={carga.estado === "listo" ? <span className="text-xs text-muted-foreground">{carga.datos.alcance.organizacionCompleta ? t("restaurantes.cfo.todasOrganizacion") : t("restaurantes.cfo.tusSucursales", { n: carga.datos.sucursales.length })}</span> : undefined}
+        meta={carga.estado === "listo" && !carga.datos.alcance.organizacionCompleta ? <span className="text-xs text-muted-foreground">{t("restaurantes.cfo.tusSucursales", { n: carga.datos.sucursales.length })}</span> : undefined}
       />
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfo.cargando")}>
         {(alcance) => {
@@ -107,18 +107,6 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, fetc
           const tabParams = escribirFiltros(quitarDrill(sp), filtrosEf);
           return (
             <>
-              <FiltrosCfoBarra
-                filtros={filtrosEf}
-                alcance={alcance}
-                hoy={hoyStr}
-                onCambiar={setFiltros}
-                exportar={{ visible: puedeEn(role, "cfo.exportar") && Boolean(pagina?.vistaExportacion) && !exportarOculto, exportando, onExportar: (f) => void exportar(f) }}
-              />
-              {descartadas && (
-                <Callout tone="warning" data-testid="cfo-sucursal-descartada">
-                  {t("restaurantes.cfo.sucursalDescartada", { lo: t(validas && validas.length > 0 ? "restaurantes.cfo.sucursalDescartadaSolo" : "restaurantes.cfo.sucursalDescartadaTodas") })}
-                </Callout>
-              )}
               <nav ref={navRef} aria-label={t("restaurantes.cfo.secciones")} className="scrollbar-none -mx-1 overflow-x-auto px-1">
                 <ul className="tabs mb-0 min-w-max flex-nowrap">
                   {PAGINAS_CFO.map((p) => {
@@ -138,6 +126,18 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, fetc
                   })}
                 </ul>
               </nav>
+              <FiltrosCfoBarra
+                filtros={filtrosEf}
+                alcance={alcance}
+                hoy={hoyStr}
+                onCambiar={setFiltros}
+                exportar={{ visible: puedeEn(role, "cfo.exportar") && Boolean(pagina?.vistaExportacion) && !exportarOculto, exportando, onExportar: (f) => void exportar(f) }}
+              />
+              {descartadas && (
+                <Callout tone="warning" data-testid="cfo-sucursal-descartada">
+                  {t("restaurantes.cfo.sucursalDescartada", { lo: t(validas && validas.length > 0 ? "restaurantes.cfo.sucursalDescartadaSolo" : "restaurantes.cfo.sucursalDescartadaTodas") })}
+                </Callout>
+              )}
               {Pagina ? (
                 <Suspense fallback={<EstadoCargando etiqueta={t("restaurantes.cfo.cargandoSeccion")} />}>
                   <Pagina {...paginaProps} />

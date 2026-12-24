@@ -112,8 +112,8 @@ export function IndicadoresOperacionPage({ apiBaseUrl, token, propertyId, role, 
         </div>
       ) : null}
       {datos && datos.indicadores.some((i) => i.valor !== null) ? (
-        <ChartCard titulo={t("restaurantes.reportesOps.ind.grafica")}>
-          <div className="grid g3">
+        <ChartCard titulo={t("restaurantes.reportesOps.ind.grafica")} tamano="S">
+          <div className={datos.indicadores.filter((i) => i.valor !== null).length > 2 ? "grid g3" : "grid g2"}>
             {datos.indicadores
               .filter((i) => i.valor !== null)
               .map((i) => (
@@ -150,12 +150,11 @@ export function IndicadoresOperacionPage({ apiBaseUrl, token, propertyId, role, 
 
 function TarjetaIndicador({ indicador, pct }: { readonly indicador: IndicadorOperacion; readonly pct: (v: number) => string }) {
   const t = useT(restaurantesReportesOps);
-  const { clave, valor, numerador, denominador, anterior, meta, cumpleMeta } = indicador;
-  const lineaAnterior = anterior === null ? t("restaurantes.reportesOps.ind.anteriorSinDato") : t("restaurantes.reportesOps.ind.anterior", { valor: pct(anterior) });
+  const { clave, valor, numerador, denominador, meta, cumpleMeta } = indicador;
   const lineaMeta =
     meta === null
       ? t("restaurantes.reportesOps.ind.sinMeta")
-      : `${t("restaurantes.reportesOps.ind.meta", { meta: pct(meta / 100) })}${cumpleMeta === null ? "" : ` · ${t(cumpleMeta ? "restaurantes.reportesOps.ind.cumple" : "restaurantes.reportesOps.ind.noCumple")}`}`;
+      : t(cumpleMeta === null ? "restaurantes.reportesOps.ind.meta" : cumpleMeta ? "restaurantes.reportesOps.ind.cumple" : "restaurantes.reportesOps.ind.noCumple", { meta: pct(meta / 100) });
   return (
     <div data-testid={`indicador-${clave}`} data-cumple={cumpleMeta === null ? "sin-dato" : String(cumpleMeta)}>
       <StatCard
@@ -163,7 +162,7 @@ function TarjetaIndicador({ indicador, pct }: { readonly indicador: IndicadorOpe
         label={t(`restaurantes.reportesOps.ind.${clave}`)}
         value={valor === null ? "" : pct(valor)}
         sinDato={valor === null ? t(`restaurantes.reportesOps.ind.sinDato.${clave}`) : undefined}
-        nota={`${valor === null ? "" : `${t("restaurantes.reportesOps.ind.detalle", { n: numerador, d: denominador })} · `}${lineaAnterior} · ${lineaMeta}`}
+        nota={`${valor === null ? "" : `${t("restaurantes.reportesOps.ind.detalle", { n: numerador, d: denominador })} · `}${lineaMeta}`}
       />
     </div>
   );

@@ -1,6 +1,6 @@
 // FASE 3 (producto) — bitácora de auditoría del staff. Dos frentes, ambos HTTP
 // real (vía app.request, sin mockear el repo -- mismo criterio que el resto de
-// tests de este vertical, y que apps/api/tests/rentas-auditoria.spec.ts):
+// tests de este vertical):
 //
 //   1. Cada ruta de escritura sensible (precio/disponibilidad de producto,
 //      promociones, cancelar pedido, asignar repartidor, invitar/revocar/cambiar
@@ -273,6 +273,37 @@ describe("FASE 3 — GET /v1/restaurantes/:propertyId/admin/auditoria", () => {
     const precios = body.items.filter((i) => i.action === "producto.precio_actualizado").map((i) => i.despues);
     expect(precios[0]).toBe("24");
     expect(precios[1]).toBe("22");
+  });
+
+  it("trae el nombre de quien actuó, y null si no se pudo resolver", async () => {
+    const ctx = await buildRestaurantesKpiTestContext(buildApp);
+    const app = buildApp(ctx.deps);
+    const url = `/v1/restaurantes/${ctx.propertyIdA}/admin`;
+    const { product } = (await (await app.request(`${url}/products`, authedJson(ctx.staff.owner.token, { name: "Agua", price: 20 }))).json()) as { product: { id: string } };
+    await app.request(`${url}/products/${product.id}`, authedJson(ctx.staff.owner.token, { price: 22 }, "PATCH"));
+    const leer = async () => ((await (await app.request(`${url}/auditoria`, authedGet(ctx.staff.owner.token))).json()) as { items: Array<{ actorUserId: string; actor: unknown }> }).items.find((i) => i.actorUserId === ctx.staff.owner.id)!.actor;
+    expect(await leer()).toBeNull();
+    const { organizationId } = ctx.restaurantesRepo.auditLog[0]!;
+    ctx.restaurantesRepo.actoresAuditoria.push({ organizationId, userId: ctx.staff.owner.id, nombre: "Ana Prueba", correoEnmascarado: "a***@example.com", relacion: "equipo" });
+    expect(await leer()).toEqual({ nombre: "Ana Prueba", correo: "a***@example.com", relacion: "equipo" });
+  });
+
+  it("copiar el menú de otra sucursal: agrega sin pisar, deja bitácora; staff 403 y sucursal ajena 404", async () => {
+    const ctx = await buildRestaurantesKpiTestContext(buildApp);
+    const app = buildApp(ctx.deps);
+    const url = `/v1/restaurantes/${ctx.propertyIdA}/admin`;
+    const { product } = (await (await app.request(`${url}/products`, authedJson(ctx.staff.owner.token, { name: "Horchata", price: 35 }))).json()) as { product: { id: string } };
+    await app.request(`${url}/products/${product.id}/branch-availability`, authedJson(ctx.staff.owner.token, { price: 41 }, "PATCH"));
+    const { branches } = (await (await app.request(`${url}/sucursales`, authedGet(ctx.staff.owner.token))).json()) as { branches: Array<{ propertyId: string }> };
+    const destino = branches.find((b) => b.propertyId !== ctx.propertyIdA)!.propertyId;
+    const copiar = (token: string, id = destino) => app.request(`${url}/sucursales/${id}/copiar-menu`, authedJson(token, { desde: ctx.propertyIdA }));
+    expect((await copiar(ctx.staff.staffSucursalA.token)).status).toBe(403);
+    expect((await copiar(ctx.staff.owner.token, "no-existe")).status).toBe(404);
+    const { copiados } = (await (await copiar(ctx.staff.owner.token)).json()) as { copiados: number };
+    expect(copiados).toBeGreaterThan(0);
+    expect((await ctx.restaurantesRepo.getBranchProductState(destino, product.id))!.price).toBe(41);
+    expect(ctx.restaurantesRepo.auditLog.at(-1)!.action).toBe("producto.menu_copiado_de_sucursal");
+    expect(await (await copiar(ctx.staff.owner.token)).json()).toEqual({ copiados: 0 });
   });
 
   it("admin (no solo owner) también puede leer", async () => {

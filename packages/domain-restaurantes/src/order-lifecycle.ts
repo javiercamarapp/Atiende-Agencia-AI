@@ -194,8 +194,7 @@ export async function assertOrderCanBeDispatched(repo: RestaurantesRepository, o
 export const REPARTIDOR_ALLOWED_STATUSES: readonly OrderStatus[] = ["en_camino", "entregado", "problema"];
 
 /**
- * DESVIACIÓN DELIBERADA respecto al origen, documentada aquí a propósito (mismo
- * criterio que el XML de nómina de despachos: nunca fabricar una regla no
+ * DESVIACIÓN DELIBERADA respecto al origen, documentada aquí a propósito (nunca fabricar una regla no
  * verificada): el RPC courier del origen (`update_assigned_order_status`) permite
  * "en_camino" tanto desde "pending" como desde "preparando" directo. La máquina de
  * estados YA UNIFICADA de esta rama (`ALLOWED_TRANSITIONS` arriba, Fase 5) solo

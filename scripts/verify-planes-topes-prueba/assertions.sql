@@ -5,14 +5,14 @@
 -- Sesion de sistema = sin `set local role` ni claim (auth.uid() es null); usuario real = `set local role authenticated`
 -- + claim `request.jwt.claim.sub`.
 -- Sujetos: c101 owner de A, c102 owner de B, c103 superadmin sin membresia, c104 miembro (no owner) de A.
--- Organizaciones: A (hoteles, America/Merida, plan con tope 1000), B (restaurantes, sin plan), C (hoteles en prueba).
+-- Organizaciones: A (America/Merida, plan con tope 1000), B (sin plan), C (en prueba).
 \set ON_ERROR_STOP off
 \pset pager off
 
 insert into core.organization (id, vertical, name, slug, timezone) values
-  ('00000000-0000-0000-0000-00000000a101', 'hoteles', 'Hotel A', 'hotel-a-pl16', 'America/Merida'),
+  ('00000000-0000-0000-0000-00000000a101', 'restaurantes', 'Restaurante A', 'resto-a-pl16', 'America/Merida'),
   ('00000000-0000-0000-0000-00000000a102', 'restaurantes', 'Restaurante B', 'resto-b-pl16', 'America/Mexico_City'),
-  ('00000000-0000-0000-0000-00000000a103', 'hoteles', 'Hotel C prueba', 'hotel-c-pl16', 'America/Merida')
+  ('00000000-0000-0000-0000-00000000a103', 'restaurantes', 'Restaurante C prueba', 'resto-c-pl16', 'America/Merida')
 on conflict do nothing;
 update core.organization set status = 'trial', trial_ends_at = '2026-11-10 18:00:00+00' where id = '00000000-0000-0000-0000-00000000a103';
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -24,11 +24,11 @@ on conflict do nothing;
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
   ('00000000-0000-0000-0000-00000000c101', '00000000-0000-0000-0000-00000000a101', null, 'owner', 'owner'),
   ('00000000-0000-0000-0000-00000000c102', '00000000-0000-0000-0000-00000000a102', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-00000000c104', '00000000-0000-0000-0000-00000000a101', null, 'member', 'recepcion'),
+  ('00000000-0000-0000-0000-00000000c104', '00000000-0000-0000-0000-00000000a101', null, 'member', 'staff'),
   ('00000000-0000-0000-0000-00000000c101', '00000000-0000-0000-0000-00000000a103', null, 'owner', 'owner')
 on conflict do nothing;
 insert into core.platform_superadmin (staff_user_id) values ('00000000-0000-0000-0000-00000000c103') on conflict do nothing;
-insert into core.plan (id, nombre, vertical) values ('pl16-test', 'Plan de prueba PL-16', 'hoteles') on conflict do nothing;
+insert into core.plan (id, nombre, vertical) values ('pl16-test', 'Plan de prueba PL-16', 'restaurantes') on conflict do nothing;
 insert into core.plan_limit (plan_id, metrica, limite, accion_al_exceder) values ('pl16-test', 'mensajes_mes', 1000, 'avisar') on conflict do nothing;
 insert into core.organization_plan (organization_id, plan_id) values ('00000000-0000-0000-0000-00000000a101', 'pl16-test') on conflict do nothing;
 
@@ -332,12 +332,12 @@ rollback;
 
 \echo '44. el registro devuelve el slug de la organizacion (codigo para los avisos de plataforma, sin PII)'
 begin;
-select (core.message_usage_record('00000000-0000-0000-0000-00000000a101', 'wa_test', 'slug-1', now())->>'slug' = 'hotel-a-pl16')::int as slug_en_registro_deberia_ser_1;
+select (core.message_usage_record('00000000-0000-0000-0000-00000000a101', 'wa_test', 'slug-1', now())->>'slug' = 'resto-a-pl16')::int as slug_en_registro_deberia_ser_1;
 rollback;
 
 \echo '45. la lectura del cliente devuelve slug y vertical (para volver desde el portal de facturacion)'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000c101', true);
-select ((core.message_usage_for_org('00000000-0000-0000-0000-00000000c101', '00000000-0000-0000-0000-00000000a101')->>'slug') = 'hotel-a-pl16' and (core.message_usage_for_org('00000000-0000-0000-0000-00000000c101', '00000000-0000-0000-0000-00000000a101')->>'vertical') = 'hoteles')::int as slug_y_vertical_deberia_ser_1;
+select ((core.message_usage_for_org('00000000-0000-0000-0000-00000000c101', '00000000-0000-0000-0000-00000000a101')->>'slug') = 'resto-a-pl16' and (core.message_usage_for_org('00000000-0000-0000-0000-00000000c101', '00000000-0000-0000-0000-00000000a101')->>'vertical') = 'restaurantes')::int as slug_y_vertical_deberia_ser_1;
 rollback;

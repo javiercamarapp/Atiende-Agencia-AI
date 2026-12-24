@@ -172,7 +172,7 @@ describe("AvisosStaffPage -- owner/admin", () => {
     conGet(OWNER_BODY);
     rendered = renderComponent(<AvisosStaffPage {...CTX} />);
     await esperar();
-    const input = q("input[aria-label='Minutos de gracia en Norte']") as HTMLInputElement;
+    const input = q("input[aria-label='Minutos para avisar en Norte']") as HTMLInputElement;
     expect(input.placeholder).toBe("45");
     changeValue(input, "60");
     const guardar = Array.from(rendered.container.querySelectorAll("section[aria-label='Entrega tardía por sucursal'] button")).filter((b) => b.textContent === "Guardar")[1]!;
@@ -180,7 +180,7 @@ describe("AvisosStaffPage -- owner/admin", () => {
     await esperar();
     expect(String(puts()[0]![0])).toBe(`${RUTA}/umbral`);
     expect(cuerpo(puts()[0]!)).toEqual({ propertyId: "p2", minutos: 60 });
-    expect(rendered.container.textContent).toContain("Tiempo de gracia guardado.");
+    expect(rendered.container.textContent).toContain("Minutos guardados.");
     expect(fetchMock.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method !== "PUT").length).toBeGreaterThanOrEqual(2);
   });
 
@@ -188,7 +188,7 @@ describe("AvisosStaffPage -- owner/admin", () => {
     conGet(OWNER_BODY);
     rendered = renderComponent(<AvisosStaffPage {...CTX} />);
     await esperar();
-    changeValue(q("input[aria-label='Minutos de gracia en Norte']") as HTMLInputElement, "abc");
+    changeValue(q("input[aria-label='Minutos para avisar en Norte']") as HTMLInputElement, "abc");
     click(Array.from(rendered.container.querySelectorAll("section[aria-label='Entrega tardía por sucursal'] button")).filter((b) => b.textContent === "Guardar")[1]!);
     await esperar();
     expect(puts()).toHaveLength(0);

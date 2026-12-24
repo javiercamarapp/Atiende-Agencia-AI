@@ -8,6 +8,7 @@ import type { AppDeps } from "../src/deps.ts";
 import { createOrder } from "@atiende/domain-restaurantes";
 import type { Order } from "@atiende/domain-restaurantes";
 import type { TenantDbSession } from "@atiende/core-tenancy";
+import type { InMemoryTenancyEngine } from "@atiende/db";
 import { avisarPedidoRecibido } from "../src/routes/verticals/restaurantes/autopiloto-recibido.ts";
 import { buildTestDeps, jsonRequestInit } from "./fixtures.ts";
 
@@ -49,6 +50,16 @@ describe("POST /v1/restaurantes/:orgSlug/orders -> Recibimos su pedido", () => {
     expect(p.body).toContain("15-25"); // recoger: el texto fijo del dueno (menos de 20 muestras)
     expect(p.template.name).toBe("pedido_recibido");
     expect(p.template.params).toHaveLength(3);
+  });
+
+  it("basta con que la organizacion la tenga aprobada en SU catalogo (sin la variable de plataforma); la de otra organizacion no sirve", async () => {
+    for (const propia of [true, false]) {
+      const t = await construir([]);
+      (t.deps.engine as InMemoryTenancyEngine).seedPlantillaAprobada(propia ? t.organizationId : "00000000-0000-4000-8000-00000000ffff", "pedido_recibido");
+      const res = await t.app.request("/v1/restaurantes/los-taquitos-de-pm/orders", jsonRequestInit(VOZ(t.products.cocaCola!), { "x-atiende-tool-secret": "test-voice-tool-secret" }));
+      expect(res.status).toBe(200);
+      expect(t.recibidos()).toHaveLength(propia ? 1 : 0);
+    }
   });
 
   it("SIN la plantilla aprobada no se envia nada: el pedido se crea igual", async () => {

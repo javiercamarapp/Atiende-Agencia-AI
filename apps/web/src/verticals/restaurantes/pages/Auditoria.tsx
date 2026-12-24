@@ -1,14 +1,12 @@
 // FASE 3 (producto) — Bitácora de auditoría del staff: restaurantes no tenía
 // ninguna pantalla que mostrara qué hizo cada miembro del staff (cambios de
 // precio/disponibilidad, promociones, cancelación de pedidos, asignación de
-// repartidor, invitación/baja/cambio de rol de staff). Copiado del patrón ya en
-// `main` para rentas (apps/web/src/verticals/rentas/pages/Auditoria.tsx, PR #165/
-// #173) — ver apps/api/src/routes/verticals/restaurantes/auditoria.ts.
+// repartidor, invitación/baja/cambio de rol de staff). Ver
+// apps/api/src/routes/verticals/restaurantes/auditoria.ts.
 //
 // Solo lectura, gateada por rol en AMBOS lados -- el servidor SIEMPRE re-valida
-// (403 si el rol no es owner/admin), este gate es solo UX. A diferencia de
-// rentas (que resuelve el rol desde `session.organizations`), este Shell YA trae
-// `role` resuelto en el contexto (ver RestaurantesShell.tsx).
+// (403 si el rol no es owner/admin), este gate es solo UX. El
+// `role` viene del contexto (ver RestaurantesShell.tsx).
 //
 // Tres estados honestos, además de cargando/error de red:
 //  - `disponible: false` (la migración de la bitácora todavía no se aplicó a esta
@@ -20,6 +18,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ClipboardList } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, DataTable, Input, Label, Selector, PageContainer, PageHeader, StatusBadge, localeActivo, useT } from "@atiende/ui";
+import type { Traductor } from "@atiende/ui";
 import { restaurantesAuditoria } from "@atiende/ui/i18n/restaurantes/auditoria";
 import { AUDIT_LOG_ENTITY_TYPE_LABELS, AUDIT_LOG_ENTITY_TYPES, fetchAuditoria } from "../lib/auditoria-client.ts";
 import type { AuditLogEntityType, AuditLogEntry } from "../lib/auditoria-client.ts";
@@ -46,6 +45,13 @@ function etiquetaAccion(action: string): string {
   return (partes.length > 1 ? partes.slice(1) : partes).join(" ").replace(/_/g, " ");
 }
 
+/** Nombre de quien actuó; sin nombre, su correo enmascarado. El identificador completo queda en el título de la celda. */
+function quien({ actor }: AuditLogEntry, t: Traductor): { readonly nombre: string; readonly nota?: string } {
+  if (!actor) return { nombre: t("restaurantes.auditoria.quien.desconocido") };
+  if (actor.relacion === "plataforma") return { nombre: t("restaurantes.auditoria.quien.atiende") };
+  return { nombre: actor.nombre ?? actor.correo ?? t("restaurantes.auditoria.quien.desconocido"), ...(actor.relacion === "anterior" ? { nota: t("restaurantes.auditoria.quien.anterior") } : {}) };
+}
+
 export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
   const t = useT(restaurantesAuditoria);
   const puedeLeer = AUDITORIA_LECTURA_ROLES.has(role);
@@ -62,7 +68,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: Restauran
   const [cargandoMas, setCargandoMas] = useState(false);
   // Contador incrementado por "Reintentar" -- entra en las deps del efecto de abajo
   // a propósito, para que reintentar SIEMPRE dispare un fetch nuevo aunque ningún
-  // filtro haya cambiado (mismo hallazgo de revisión que cerró rentas: si solo se
+  // filtro haya cambiado (si solo se
   // limpia `error`, la pantalla se queda en el skeleton de carga para siempre).
   const [reintento, setReintento] = useState(0);
   // Generación de la carga vigente: la incrementa el mismo efecto que dispara la
@@ -112,10 +118,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: Restauran
         setError(err instanceof Error ? err.message : t("restaurantes.auditoria.error.cargarMas"));
       }
     } finally {
-      // Incondicional (a diferencia de una versión anterior de este mismo patrón
-      // en rentas, que lo dejaba pegado en `true` si la generación cambiaba
-      // mientras esta página seguía en vuelo -- regresión detectada en revisión
-      // r5 ronda 2 de rentas): sin importar si esta respuesta sigue vigente o
+      // Incondicional: sin importar si esta respuesta sigue vigente o
       // ya se descartó arriba, el botón "Cargar más" debe volver a quedar
       // disponible para la carga (nueva o vieja) que sí esté vigente.
       setCargandoMas(false);
@@ -129,10 +132,6 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: Restauran
       {!puedeLeer ? (
         <Callout tone="info">
           {t("restaurantes.auditoria.soloRoles.inicio")}
-          {/* // i18n-ignorar: owner/admin son los nombres de rol del sistema, iguales en ambos idiomas */}
-          <strong className="text-foreground">owner</strong>/<strong className="text-foreground">admin</strong>
-          {t("restaurantes.auditoria.soloRoles.fin")}
-          <strong className="text-foreground">{role}</strong>.
         </Callout>
       ) : (
         <>
@@ -202,16 +201,17 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: Restauran
                       celda: (item) => <span className="text-xs text-muted-foreground">{formatearFechaHora(item.creadoEn)}</span>,
                     },
                     {
-                      // La ruta hoy solo trae el uuid del staff (`actorUserId`, ver auditoria-client.ts) -- sin resolver a nombre/email
-                      // todavía (mismo hueco conocido que rentas dejó documentado). Mostrar el uuid completo, con truncamiento
-                      // visual + title, es mejor que omitir por completo QUIÉN hizo la acción.
                       id: "quien",
                       encabezado: t("restaurantes.auditoria.col.quien"),
-                      celda: (item) => (
-                        <span className="block max-w-[110px] truncate text-xs text-muted-foreground" title={item.actorUserId}>
-                          {item.actorUserId}
-                        </span>
-                      ),
+                      celda: (item) => {
+                        const { nombre, nota } = quien(item, t);
+                        return (
+                          <span className="block min-w-0 text-xs" title={item.actorUserId}>
+                            <span className="block font-medium text-foreground">{nombre}</span>
+                            {nota && <span className="block text-muted-foreground">{nota}</span>}
+                          </span>
+                        );
+                      },
                     },
                     {
                       id: "accion",

@@ -134,10 +134,10 @@ describe("rango 7d / 30d / Todo", () => {
   it("VIAJE REDONDO: la URL de cada pildora vuelve a leerse como el rango que dice, con cualquier default", () => {
     for (const pordefecto of ["7", "30", "todo"] as const) {
       for (const rango of ["7", "30", "todo"] as const) {
-        const url = urlDeRango("/superadmin/analitica", rango, pordefecto, { vertical: "citas" });
+        const url = urlDeRango("/superadmin/analitica", rango, pordefecto, { vertical: "restaurantes" });
         const qs = new URL(url, "https://x.test").searchParams;
         expect(resolverRango(qs.get("rango"), pordefecto).rango, `${pordefecto}->${rango}`).toBe(rango);
-        expect(qs.get("vertical")).toBe("citas");
+        expect(qs.get("vertical")).toBe("restaurantes");
       }
     }
     expect(urlDeRango("/x", "7", "7")).toBe("/x");

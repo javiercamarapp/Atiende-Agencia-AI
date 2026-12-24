@@ -1,11 +1,14 @@
 // L-01 -- segundo factor TOTP por HTTP real (Hono + repos en memoria).
 // El SQL/RLS real se prueba en scripts/verify-staff-2fa; aqui se prueba la logica de rutas.
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { computeTotp } from "@atiende/core-auth";
 import { InMemoryStaffSecurityRepository } from "@atiende/db";
 import type { InMemoryCoreRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { buildRestaurantesKpiTestContext, authedJson } from "./restaurantes-admin-kpis-fixtures.ts";
+import { TEST_ENV } from "./fixtures.ts";
+
+afterEach(() => vi.unstubAllGlobals());
 
 async function setup() {
   const ctx = await buildRestaurantesKpiTestContext(buildApp);
@@ -117,5 +120,23 @@ describe("base sin migrar (compatibilidad)", () => {
     const bare = buildApp(ctx.deps); // sin staffSecurityRepo
     expect(await (await bare.request("/auth/2fa/status", authedJson(ctx.staff.owner.token))).json()).toMatchObject({ available: false });
     expect((await bare.request("/auth/2fa/setup", authedJson(ctx.staff.owner.token, {}))).status).toBe(503);
+  });
+});
+
+describe("avisos por correo de la verificacion en dos pasos", () => {
+  it("uno al activarla y otro al desactivarla; ninguno lleva el secreto ni los codigos de respaldo", async () => {
+    const { ctx, security } = await setup();
+    const app = buildApp({ ...ctx.deps, staffSecurityRepo: security, env: { ...TEST_ENV, resend: { apiKey: "clave-de-prueba", from: "atiende <n@atiende.ai>" } } });
+    const sent: Array<{ to: string[]; subject: string; html: string; text: string }> = [];
+    vi.stubGlobal("fetch", async (_u: string, init: RequestInit) => {
+      sent.push(JSON.parse(String(init.body)));
+      return new Response("{}", { status: 200 });
+    });
+    const { secret, backupCodes } = await enroll(app, ctx.staff.owner.token);
+    const fuera = await app.request("/auth/2fa/disable", authedJson(ctx.staff.owner.token, { password: ctx.staff.owner.password, backupCode: backupCodes[0] }));
+    expect(fuera.status).toBe(200);
+    expect(sent.map((m) => m.subject)).toEqual(["Activaste la verificación en dos pasos", "Desactivaste la verificación en dos pasos"]);
+    expect(sent.every((m) => m.to[0] === ctx.staff.owner.email)).toBe(true);
+    for (const oculto of [secret, ...backupCodes]) expect(JSON.stringify(sent)).not.toContain(oculto);
   });
 });

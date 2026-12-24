@@ -20,6 +20,10 @@ interface Props {
 
 type Aviso = "denegado" | "noSoportado" | "noDisponible" | "sinPermiso" | "error" | null;
 
+/** El sitio bloquea la ubicación en su cabecera `Permissions-Policy` (vercel.json) hasta que el dueño la autorice: mientras tanto el control no se
+ *  ofrece, porque el navegador siempre lo negaría. Al autorizarla se cambian juntas esta constante, la cabecera y su prueba. */
+export const UBICACION_AUTORIZADA = false;
+
 export function CompartirUbicacion({ apiBaseUrl, token, propertyId }: Props) {
   const t = useT(restaurantesEnVivo);
   const [activo, setActivo] = useState(false);

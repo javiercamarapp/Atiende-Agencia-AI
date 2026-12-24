@@ -10,8 +10,7 @@
 // pantalla de edición, nunca rediseña el modelo de datos.
 //
 // Huecos conocidos, deliberadamente fuera de este archivo (ver knownGaps del
-// PR): configuración de voz (ninguna tabla de voz existe para restaurantes,
-// a diferencia de hoteles/citas) y horarios de atención (ninguna tabla de
+// PR): configuración de voz (ninguna tabla de voz existe para restaurantes) y horarios de atención (ninguna tabla de
 // horarios existe en el schema base de restaurantes) -- ambos requieren una
 // migración de esquema NUEVO más una decisión de producto (¿por organización o
 // por sucursal? ¿excepciones?) que esta fase no debe inventar sin dirección
@@ -80,12 +79,11 @@ function serializeKnownZone(zone: KnownZone) {
   return { id: zone.id, name: zone.name, lat: zone.lat, lng: zone.lng, createdAt: zone.createdAt };
 }
 
-/** FASE 3 (producto) -- mismo criterio EXACTO que `citas/admin.ts::optionalTimeZone`
- * (leído primero como plantilla) -- valida que el string sea un timezone IANA real
+/** FASE 3 (producto) -- valida que el string sea un timezone IANA real
  * ANTES de escribir la fila. `null` es un valor válido explícito aquí (a
  * diferencia de `optionalTimeZone`, que nunca acepta null porque su columna es
  * NOT NULL con default) -- "borra la configuración, vuelve al default de
- * plataforma", igual que `configuracion.ts` de despachos. */
+ * plataforma". */
 function optionalNullableTimeZone(value: unknown, field = "zona_horaria"): string | null | undefined {
   if (value === undefined) return undefined;
   if (value === null) return null;

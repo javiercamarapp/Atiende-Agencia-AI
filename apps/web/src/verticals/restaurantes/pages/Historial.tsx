@@ -314,7 +314,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
       {accionError && <EstadoError titulo={t("restaurantes.historial.errorAccion")} mensaje={accionError} compacto onReintentar={() => setAccionError(null)} />}
 
       {!(error && orders.length === 0) && (
-        <Card>
+        <Card className="flush">
           <CardHeader className="pb-2">
             <CardTitle className="sr-only">{t("restaurantes.historial.ordenes")}</CardTitle>
             <p className="text-xs tabular-nums text-muted-foreground" data-testid="historial-conteo">
@@ -347,11 +347,12 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
                 { id: "total", encabezado: t("restaurantes.historial.col.monto"), alinear: "right", className: "font-semibold tabular-nums", celda: (o) => montoFila(o.total) },
                 { id: "estado", encabezado: t("restaurantes.historial.col.estado"), celda: (o) => <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge> },
                 { id: "fecha", encabezado: t("restaurantes.historial.col.fecha"), className: "whitespace-nowrap text-muted-foreground", celda: (o) => fechaAnioHoraEsMx(o.createdAt) },
-                {
+                // Solo un pedido entregado admite acciones: sin ninguno en la lista, la columna no se pinta vacía.
+                ...(!orders.some((o) => o.status === "entregado") ? [] : [{
                   id: "acciones",
                   encabezado: t("restaurantes.historial.col.acciones"),
-                  alinear: "right",
-                  celda: (o) =>
+                  alinear: "right" as const,
+                  celda: (o: OrderSummary) =>
                     o.status === "entregado" ? (
                       <span className="inline-flex flex-wrap justify-end gap-1.5">
                         <Button type="button" size="sm" variant="outline" loading={accionId === o.id} onClick={() => void cerrarPedido(o)}>
@@ -362,7 +363,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
                         </Button>
                       </span>
                     ) : null,
-                },
+                }]),
               ]}
             />
           </CardContent>

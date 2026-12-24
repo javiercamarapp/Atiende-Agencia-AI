@@ -34,18 +34,16 @@
 //   3. findDuplicateInternalNumbers/findNewInternalNumberDuplicates: colisión
 //      real del 19-sep-2026 (PR #149, Fase 3 de caller-binding) — dos agentes en
 //      paralelo calcularon "el siguiente número interno libre" de `packages/
-//      domain-hoteles/migrations/` sin verse entre sí y ambos eligieron `023`
-//      (uno para night-audit, otro para esta migración) — a diferencia de la
+//      domain-<paquete>/migrations/` sin verse entre sí y ambos eligieron `023`
+//      — a diferencia de la
 //      colisión de `findDuplicateVersions` (mismo prefijo de TIMESTAMP en
 //      `supabase/migrations/`, que sí rompe `supabase db push`), esta es
 //      puramente un problema de coordinación humana/de agentes: dos archivos con
-//      nombre completo distinto (`023_night_audit_sistema_escritura.sql` vs.
-//      `023_hoteles_caller_binding_fase3.sql`) conviven sin error técnico, pero
+//      nombre completo distinto (`023_una_cosa.sql` vs. `023_otra_cosa.sql`) conviven sin error técnico, pero
 //      confunden al elegir "el siguiente número" para una tercera migración
 //      futura. El repo YA tenía varias de estas colisiones antes de que este
-//      guard existiera (`packages/db/migrations:0015`, `packages/domain-citas/
-//      migrations:007`/`015`, `packages/domain-hoteles/migrations:008`/`017`/
-//      `018`, `packages/domain-restaurantes/migrations:007`) — NUNCA se
+//      guard existiera (p. ej. `packages/db/migrations:0015` y
+//      `packages/domain-restaurantes/migrations:007`) — NUNCA se
 //      renumeran retroactivamente (son migraciones ya aplicadas en producción
 //      real, ver supabase/migrations/README.md), así que quedan "grandfathered"
 //      en `KNOWN_INTERNAL_NUMBER_DUPLICATES`: el guard solo falla ante una
@@ -127,8 +125,8 @@ const KNOWN_INTERNAL_NUMBER_DUPLICATES: ReadonlySet<string> = new Set([
 
 // Espejos RENOMBRADOS: el archivo de `supabase/migrations/` no se llama
 // `<timestamp>_<nombre base de la fuente>`, sino que al copiarlo se le insertó el
-// nombre de la vertical (p. ej. `003_cierre_mensual_schema.sql` ->
-// `20240101000048_003_despachos_cierre_mensual_schema.sql`). Ya están aplicados en
+// nombre de la vertical (p. ej. `037_demo_organization.sql` ->
+// `20240101000253_037_restaurantes_demo_organization.sql`). Ya están aplicados en
 // producción con ese nombre (el prefijo es la `version` de Supabase), así que no se
 // renombran: se declaran aquí, espejo -> fuente (ruta relativa al repo), y el guard
 // exige que sigan siendo byte-idénticos. Cualquier otro espejo sin fuente por nombre
@@ -139,8 +137,7 @@ export const RENAMED_MIRRORS: Readonly<Record<string, string>> = {
   "20240101000255_036_restaurantes_kpis_veraces.sql": "packages/domain-restaurantes/migrations/036_kpis_veraces.sql",
 };
 
-// Espejos de paquetes RETIRADOS (citas, hoteles, rentas, despachos, licitaciones, core-conversation y el
-// servidor MCP de CFDI): su fuente se borró del árbol, pero el SQL ya está aplicado en producción y la
+// Espejos de paquetes RETIRADOS, por versión (el prefijo, que es la llave en Supabase): su fuente se borró del árbol, pero el SQL ya está aplicado en producción y la
 // historia de `supabase/migrations/` no se reescribe. La lista es cerrada: un espejo nuevo sin fuente sigue
 // siendo huérfano, y una prueba exige que cada entrada exista en el espejo y no tenga fuente viva.
 export const RETIRED_MIRRORS: ReadonlySet<string> = new Set(
@@ -297,7 +294,7 @@ export function findOrphanMirrors(
     const m = f.match(MIRROR_BASENAME_RE);
     if (!m) continue;
     if (basenames.has(m[1] as string)) continue;
-    if (retired.has(f)) continue;
+    if (retired.has(f.split("_")[0] as string)) continue;
     const declared = renamed[f];
     if (!declared) {
       orphans.push(f);

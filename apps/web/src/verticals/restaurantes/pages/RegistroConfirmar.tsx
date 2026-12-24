@@ -4,7 +4,8 @@
 // sesion que magic link y Google (/restaurantes/auth/google/callback?code=...).
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Button, Callout, Card, CardContent } from "@atiende/ui";
+import { Button, Callout } from "@atiende/ui";
+import { MarcoPublico } from "../../../components/MarcoPublico.tsx";
 import { confirmarRegistro, RegistroError, tokenDelFragmento } from "../lib/registro-client.ts";
 
 export interface RestaurantesRegistroConfirmarPageProps {
@@ -34,11 +35,7 @@ export function RestaurantesRegistroConfirmarPage({ apiBaseUrl, fetchImpl = fetc
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-6">
-      <Card className="w-[min(480px,92vw)]">
-        <CardContent className="flex flex-col gap-3 p-5">
-          <h1 className="m-0 font-display text-xl font-semibold text-foreground">Crea tu restaurante</h1>
-          <p className="m-0 text-sm text-foreground">Tu correo quedó confirmado. Toca el botón para crear tu restaurante con 14 días de prueba y tu primera sucursal.</p>
+    <MarcoPublico titulo="Crea tu restaurante" descripcion="Tu correo quedó confirmado. Toca el botón para crear tu restaurante con 14 días de prueba y tu primera sucursal.">
           {error ? (
             <Callout tone="danger" role="alert">
               {error}
@@ -50,8 +47,6 @@ export function RestaurantesRegistroConfirmarPage({ apiBaseUrl, fetchImpl = fetc
           <Link to="/restaurantes/registro" className="text-center text-sm text-primary">
             Volver al registro
           </Link>
-        </CardContent>
-      </Card>
-    </main>
+    </MarcoPublico>
   );
 }

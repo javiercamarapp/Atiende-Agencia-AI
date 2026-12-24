@@ -9,10 +9,7 @@
 // construye POR REQUEST sobre el `TenantDbSession` ya abierto como el CALLER
 // real (`engine.withAppSession({ userId: callerId }, (db) => ...)`) -- las
 // funciones SQL exigen `auth.uid() = p_caller_id`, así que una sesión de
-// sistema (`auth.uid()` NULL) siempre las rechazaría. Mismo patrón EXACTO que
-// `BreakGlassSessionRepository`/`PostgresBreakGlassSessionRepository` de
-// `@atiende/domain-rentas` (packages/domain-rentas/src/break-glass/
-// postgres-sesion-repository.ts).
+// sistema (`auth.uid()` NULL) siempre las rechazaría.
 //
 // COMPATIBILIDAD CON LA BASE SIN MIGRAR (corrección obligatoria de la tarea):
 // `dbSession`/`withAppSession` abre UNA transacción por request. Un error
@@ -21,9 +18,7 @@
 // fallaría con 25P02 y el COMMIT final revertiría TODO el request en
 // silencio, aunque el resto del handler nunca haya lanzado. Por eso CADA
 // método abre un SAVEPOINT antes de llamar a la función nueva y hace
-// `ROLLBACK TO SAVEPOINT` + `RELEASE SAVEPOINT` en el catch -- mismo patrón
-// que `packages/domain-citas/src/postgres-repository.ts::upsertCustomer`
-// (líneas ~460-483) -- antes de devolver un estado "no disponible aún"
+// `ROLLBACK TO SAVEPOINT` + `RELEASE SAVEPOINT` en el catch, antes de devolver un estado "no disponible aún"
 // honesto (nunca simula éxito, nunca 500, nunca deja la transacción del
 // request en curso rota para el resto de queries de este mismo handler).
 import type { TenantDbSession } from "@atiende/core-tenancy";
@@ -365,8 +360,7 @@ export class PostgresImpersonationRepository implements ImpersonationRepository 
   }
 }
 
-/** Adaptador en memoria -- mismo criterio que `InMemoryBreakGlassSessionRepository`
- *  de `@atiende/domain-rentas`: reproduce la semántica de negocio real (caller-
+/** Adaptador en memoria: reproduce la semántica de negocio real (caller-
  *  binding trivial porque no hay `auth.uid()` que simular aquí, reglas de
  *  motivo/duplicado/expiración/target-superadmin) sin Postgres, para tests
  *  unitarios de rutas. Nunca simula el escenario `"not_migrated"` -- ese caso
@@ -384,8 +378,7 @@ export class InMemoryImpersonationRepository implements ImpersonationRepository 
   constructor(private readonly opts: { readonly now?: () => number; readonly sessionDurationMs?: number } = {}) {}
 
   /** Sembrado explícito -- ver comentario de cabecera de la clase: este fake es
-   *  autosuficiente (no depende de los mapas privados de `InMemoryCoreRepository`),
-   *  mismo criterio que `InMemoryBreakGlassSessionRepository` de `@atiende/domain-rentas`. */
+   *  autosuficiente (no depende de los mapas privados de `InMemoryCoreRepository`). */
   seedOrganization(organizationId: string): void {
     this.organizations.add(organizationId);
   }

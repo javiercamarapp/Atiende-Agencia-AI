@@ -17,10 +17,11 @@
 import { Hono, type Context } from "hono";
 import { authMiddleware, generateInviteToken, hashInviteToken } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { botonPildoraHtml, escapeHtml, renderCorreo } from "@atiende/core-email";
+import { correoRestablecerContrasena, correoVerificacion } from "@atiende/core-email";
 import { hashPassword, StaffSecurityUnavailableError, verifyPassword } from "@atiende/db";
 import type { StaffSecurityRepository } from "@atiende/db";
 import { rateLimit } from "@atiende/core-ratelimit";
+import { avisarCambioDeCuenta } from "../correo-cuenta.ts";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
@@ -103,28 +104,12 @@ function enlace(deps: AppDeps, vertical: Vertical, ruta: string, token: string):
 
 /**
  * Correo de verificacion de la cuenta (enlace `/<vertical>/verificar-correo?token=`, canje en POST /auth/email-verification/confirmar).
- * Compartido por el reenvio autenticado, el reenvio publico y el registro autoservicio de rentas (que lo encola en su outbox).
+ * Compartido por el reenvio autenticado, el reenvio publico y el registro autoservicio.
  */
 export function correoVerificacionCuenta(deps: AppDeps, vertical: Vertical, email: string, tokenPlain: string): { to: string; subject: string; html: string; text: string } {
   const url = enlace(deps, vertical, "verificar-correo", tokenPlain);
-  const nombre = NOMBRE_VERTICAL[vertical];
-  return {
-    to: email,
-    subject: `Confirma tu correo en ${nombre}`,
-    html: renderCorreo({
-      titulo: "Confirma tu correo",
-      preheader: "El enlace expira en 24 horas.",
-      etiqueta: { texto: "Verificación de correo", color: "#1D4ED8" },
-      parrafosHtml: [
-        `Confirma que <strong>${escapeHtml(email)}</strong> es tu correo en <strong>${escapeHtml(nombre)}</strong>. El enlace expira en 24 horas y solo funciona una vez.`,
-        botonPildoraHtml(url, "Confirmar mi correo"),
-        `Si el botón no funciona, copia y pega este enlace en tu navegador:<br><span style="word-break:break-all;color:#1D4ED8;">${escapeHtml(url)}</span>`,
-      ],
-      nota: "Si no reconoces esta cuenta, ignora este correo.",
-      piePorQueLlego: `Recibes este correo porque se pidió verificar ${email} en ${nombre}.`,
-    }),
-    text: `Confirma tu correo en ${nombre} (expira en 24 horas, un solo uso):\n${url}`,
-  };
+  const correo = correoVerificacion({ nombre: NOMBRE_VERTICAL[vertical], para: email, url, vigenciaMs: VERIFICACION_CORREO_TTL_MS });
+  return { to: email, subject: correo.asunto, html: correo.html, text: correo.texto };
 }
 
 /** Vigencia del enlace de verificacion de correo. */
@@ -150,6 +135,7 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     if (!staff || !(await verifyPassword(body.currentPassword, staff.passwordHash))) throw Errors.currentPasswordInvalid();
     const newHash = await hashPassword(newPassword);
     await orNoDisponible(() => repo.changePassword(userId, newHash));
+    await avisarCambioDeCuenta(deps, c, { cambio: "contrasena", userId });
     return c.json(await issueSession(deps, staff.id, staff.email, staff.fullName, { c }), 200);
   });
 
@@ -168,24 +154,14 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
         const { tokenPlain, tokenHash } = generateInviteToken();
         await deps.staffSecurityRepo.createPasswordResetToken({ staffId: staff.id, tokenHash, expiresAt: new Date(Date.now() + RESET_TTL_MS).toISOString() });
         const url = enlace(deps, vertical, "restablecer-contrasena", tokenPlain);
-        const nombre = NOMBRE_VERTICAL[vertical];
-        await enviarCorreo(deps, c, "password_reset", {
-          to: staff.email,
-          subject: `Restablece tu contraseña de ${nombre}`,
-          html: renderCorreo({
-            titulo: "Restablece tu contraseña",
-            preheader: "El enlace expira en 1 hora y solo funciona una vez.",
-            etiqueta: { texto: "Seguridad de la cuenta", color: "#1D4ED8" },
-            parrafosHtml: [
-              `Pediste restablecer tu contraseña de <strong>${escapeHtml(nombre)}</strong>. El enlace expira en 1 hora y solo funciona una vez.`,
-              botonPildoraHtml(url, "Elegir una contraseña nueva"),
-              `Si el botón no funciona, copia y pega este enlace en tu navegador:<br><span style="word-break:break-all;color:#1D4ED8;">${escapeHtml(url)}</span>`,
-            ],
-            nota: "Si tú no lo pediste, ignora este correo: tu contraseña no cambia mientras no abras el enlace. Al restablecerla se cierran todas tus sesiones.",
-            piePorQueLlego: `Recibes este correo porque alguien pidió restablecer la contraseña de ${nombre} para ${staff.email}.`,
-          }),
-          text: `Restablece tu contraseña de ${nombre} (expira en 1 hora, un solo uso):\n${url}\n\nSi tú no lo pediste, ignora este correo.`,
+        const correo = correoRestablecerContrasena({
+          nombre: NOMBRE_VERTICAL[vertical],
+          para: staff.email,
+          url,
+          vigenciaMs: RESET_TTL_MS,
+          solicitud: { fecha: new Date(), userAgent: c.req.header("user-agent") },
         });
+        await enviarCorreo(deps, c, "password_reset", { to: staff.email, subject: correo.asunto, html: correo.html, text: correo.texto });
       } catch (err) {
         // Migración pendiente o fallo transitorio: igual el 200 genérico (nunca se revela cuál fue).
         logEvent(c, err instanceof StaffSecurityUnavailableError ? "warn" : "error", "password_reset_no_emitido", { message: err instanceof Error ? err.message : String(err) });
@@ -206,6 +182,7 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const passwordHash = await hashPassword(newPassword);
     const staffId = await orNoDisponible(() => repo.consumePasswordResetToken(hashInviteToken(body.token as string), passwordHash));
     if (!staffId) throw Errors.validation("El enlace es inválido, ya se usó o expiró. Pide uno nuevo desde «Olvidé mi contraseña».");
+    await avisarCambioDeCuenta(deps, c, { cambio: "contrasena", userId: staffId });
     return c.json({ ok: true }, 200);
   });
 
@@ -232,7 +209,7 @@ export function authAccountRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   });
 
   /**
-   * Reenvio PUBLICO (sin sesion) del correo de verificacion -- onboarding P0: una cuenta recien registrada (rentas) no puede iniciar sesion
+   * Reenvio PUBLICO (sin sesion) del correo de verificacion -- onboarding P0: una cuenta recien registrada no puede iniciar sesion
    * con contrasena hasta verificar su correo, asi que el reenvio autenticado de arriba le era inalcanzable. Anti-enumeracion: responde
    * SIEMPRE el mismo 200 generico (exista o no el correo, este o no verificado, haya o no Resend o migracion). Tope por IP y por correo.
    */

@@ -71,8 +71,8 @@ for (const { objetivo, destino } of CONSOLAS) {
       // "Todas" muestra tambien lo leido; un filtro de categoria sin resultados lo dice.
       await page.getByRole("button", { name: "Todas", exact: true }).click();
       await expect(tarjetas).toHaveCount(4);
-      // Dentro de <main>: el filtro de categoria vive en el contenido, no en el menu lateral.
-      await page.locator("main").getByRole("button", { name: "Fiscal", exact: true }).click();
+      // El filtro de categoria es una lista dentro del contenido.
+      await page.locator("main").getByLabel("Categoría").selectOption("fiscal");
       await expect(page.getByText("Sin resultados.")).toBeVisible();
       vigilante.verificar();
     });

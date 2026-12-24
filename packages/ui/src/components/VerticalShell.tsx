@@ -170,6 +170,11 @@ export class RutaBoundary extends React.Component<RutaBoundaryProps, RutaBoundar
     return props.resetKey !== state.resetKey ? { error: null, resetKey: props.resetKey } : null;
   }
 
+  /** Lo publica para que la app lo reporte (apps/web/src/lib/reportar-error.ts); la libreria no llama a la API. */
+  override componentDidCatch(error: Error): void {
+    window.dispatchEvent(new CustomEvent("atiende:error-pantalla", { detail: error }));
+  }
+
   override render(): React.ReactNode {
     if (this.state.error) {
       return (
@@ -235,6 +240,8 @@ export interface VerticalShellProps {
   readonly historialChat?: React.ReactNode;
   /** Al cambiar (sucursal activa) las paginas hijas se remontan. */
   readonly contentKey?: string;
+  /** Nombre de la pantalla de la ruta actual cuando no está en el menú del rol. */
+  readonly tituloRuta?: string;
   readonly organizacion?: string;
   /** Enlace a la administracion de la plataforma, solo para administradores. */
   readonly adminHref?: string;
@@ -425,6 +432,7 @@ export function VerticalShell({
   mobileSelector,
   sidebarPie,
   contentKey,
+  tituloRuta,
   panelLateral,
   historialChat,
   organizacion,
@@ -469,10 +477,15 @@ export function VerticalShell({
   const mainRef = React.useRef<HTMLElement>(null);
   // Una pantalla sin encabezado propio recibe el del marco (un solo nivel 1 siempre).
   const [sinH1, setSinH1] = React.useState(false);
+  // Titulo de la propia pagina: nombra el encabezado movil cuando la ruta no esta en el menu del rol.
+  const [tituloPagina, setTituloPagina] = React.useState("");
   React.useEffect(() => {
     const pagina = mainRef.current?.querySelector(":scope > .sk-pagina");
     if (!pagina) return undefined;
-    const medir = () => setSinH1(pagina.querySelector('h1:not(.sr-only), [role="heading"][aria-level="1"], [data-sin-encabezado]') === null);
+    const medir = () => {
+      setSinH1(pagina.querySelector('h1:not(.sr-only), [role="heading"][aria-level="1"], [data-sin-encabezado]') === null);
+      setTituloPagina(pagina.querySelector("h1")?.textContent?.trim() ?? "");
+    };
     medir();
     const observador = new MutationObserver(() => flushSync(medir));
     observador.observe(pagina, { childList: true, subtree: true });
@@ -486,7 +499,7 @@ export function VerticalShell({
   const item = activo?.item ?? null;
   const pestanas = item?.pestanas ?? [];
   const dePie = pie.find((p) => p.to && (pathname === p.to || pathname.startsWith(`${p.to}/`)));
-  const nombrePantalla = sobrescrito?.titulo || pestanas.find((p) => p.to === pathname)?.label || item?.label || dePie?.label || header.title;
+  const nombrePantalla = sobrescrito?.titulo || pestanas.find((p) => p.to === pathname)?.label || item?.label || dePie?.label || tituloPagina || tituloRuta || header.title;
   const sinLeer = typeof notificaciones?.contador === "number" ? notificaciones.contador : 0;
   const etiquetaCampana = sinLeer > 0 ? t("shell.notificacionesSinLeer", { n: sinLeer }) : notificaciones?.hayNoLeidas ? t("shell.notificacionesConAvisos") : t("shell.notificaciones");
   const nombre = user?.nombre?.trim() || user?.email || t("shell.sinSesion");
@@ -523,9 +536,9 @@ export function VerticalShell({
           {organizationSelector ? <div className="sk-suc">{organizationSelector}</div> : null}
           {branchSelector ? <div className="sk-suc max-[860px]:hidden">{branchSelector}</div> : null}
           {mobileSelector ? <div className="sk-suc min-[861px]:hidden">{mobileSelector}</div> : null}
-          <button type="button" className="sk-search" aria-label={t("shell.buscar.campo")} aria-keyshortcuts="Control+K Meta+K" onClick={abrirBuscador}>
+          <button type="button" className="sk-search" aria-label={t(buscarRemoto ? "shell.buscar.campo" : "shell.buscar.campoPantallas")} aria-keyshortcuts="Control+K Meta+K" onClick={abrirBuscador}>
             <Search aria-hidden="true" />
-            <span>{t("shell.buscar.campo")}</span>
+            <span>{t(buscarRemoto ? "shell.buscar.campo" : "shell.buscar.campoPantallas")}</span>
             <kbd aria-hidden="true">{t("shell.buscar.atajo")}</kbd>
           </button>
           {preguntarHref ? (

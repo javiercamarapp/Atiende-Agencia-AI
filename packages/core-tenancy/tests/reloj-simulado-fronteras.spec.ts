@@ -45,7 +45,7 @@ describe("23:30 en America/Merida (UTC-6 fijo desde oct-2022)", () => {
   });
 });
 
-describe("Cancun (UTC-5 fijo) frente a Merida/CDMX (UTC-6) -- el bug de rentas-pricing", () => {
+describe("Cancun (UTC-5 fijo) frente a Merida/CDMX (UTC-6)", () => {
   it("entre 05:00 y 06:00 UTC Cancun ya esta en el dia nuevo y Merida/CDMX todavia no", () => {
     a("2026-12-31T05:30:00.000Z");
     expect(hoyFechaNegocio("America/Cancun")).toBe("2026-12-31");

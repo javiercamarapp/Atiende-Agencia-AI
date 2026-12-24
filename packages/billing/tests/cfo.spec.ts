@@ -15,8 +15,8 @@ import {
 
 const AHORA = Date.parse('2026-09-30T12:00:00Z');
 const PLAN_REST: PlanPrecio = { id: 'restaurantes-estandar', nombre: 'Restaurantes', precioBaseCentavos: 0, precioAsientoCentavos: 79900, asientosIncluidos: 1 };
-const PLAN_HOTEL: PlanPrecio = { id: 'hoteles-estandar', nombre: 'Hoteles', precioBaseCentavos: 0, precioAsientoCentavos: 8900, asientosIncluidos: 5 };
-const PLAN_SIN_PRECIO: PlanPrecio = { id: 'rentas-estandar', nombre: 'Rentas', precioBaseCentavos: null, precioAsientoCentavos: null, asientosIncluidos: 0 };
+const PLAN_B: PlanPrecio = { id: 'plan-b', nombre: 'Plan B', precioBaseCentavos: 0, precioAsientoCentavos: 8900, asientosIncluidos: 5 };
+const PLAN_SIN_PRECIO: PlanPrecio = { id: 'plan-sin-precio', nombre: 'Plan sin precio', precioBaseCentavos: null, precioAsientoCentavos: null, asientosIncluidos: 0 };
 
 function entrada(id: string, parche: Partial<EntradaCostoMargen> = {}): EntradaCostoMargen {
   return {
@@ -60,9 +60,9 @@ describe('aportaMrr', () => {
 describe('calcularIngresos', () => {
   const filas = [
     fila('a', {}), // 1,598
-    fila('b', { vertical: 'hoteles', plan: PLAN_HOTEL, sucursalesActivas: 15 }), // (15-5) x 89 = 890
-    fila('c', { vertical: 'rentas', plan: PLAN_SIN_PRECIO }), // sin precio
-    fila('d', { vertical: 'citas', plan: null }), // sin plan
+    fila('b', { vertical: 'giro_b', plan: PLAN_B, sucursalesActivas: 15 }), // (15-5) x 89 = 890
+    fila('c', { vertical: 'giro_d', plan: PLAN_SIN_PRECIO }), // sin precio
+    fila('d', { vertical: 'giro_c', plan: null }), // sin plan
     fila('e', { orgStatus: 'trial' }), // prueba: no cuenta
     fila('f', { orgStatus: 'suspended' }), // suspendida: no cuenta
     fila('g', {}, 20, { billingStatus: 'cancelada' }), // suscripcion cancelada: no cuenta
@@ -76,11 +76,11 @@ describe('calcularIngresos', () => {
   });
   it('las organizaciones activas sin precio o sin plan se cuentan aparte, nunca como 0 dentro del MRR', () => {
     expect(r.clientesSinPrecio).toBe(2);
-    const rentas = r.porVertical.find((v) => v.vertical === 'rentas');
-    expect(rentas).toEqual({ vertical: 'rentas', mrrMxn: 0, clientes: 0, sinPrecio: 1 });
+    const sinPrecio = r.porVertical.find((v) => v.vertical === 'giro_d');
+    expect(sinPrecio).toEqual({ vertical: 'giro_d', mrrMxn: 0, clientes: 0, sinPrecio: 1 });
   });
   it('desglosa por vertical (mayor primero) y por cliente con su participacion', () => {
-    expect(r.porVertical.map((v) => [v.vertical, v.mrrMxn])).toEqual([['restaurantes', 1598], ['hoteles', 890], ['citas', 0], ['rentas', 0]]);
+    expect(r.porVertical.map((v) => [v.vertical, v.mrrMxn])).toEqual([['restaurantes', 1598], ['giro_b', 890], ['giro_c', 0], ['giro_d', 0]]);
     expect(r.topClientes.map((c) => [c.nombre, c.mrrMxn, c.participacionPct])).toEqual([['Org a', 1598, 64.23], ['Org b', 890, 35.77]]);
     expect(r.concentracionTopPct).toBe(64.23);
   });
@@ -205,9 +205,9 @@ describe('evaluarAlertasCfo', () => {
 describe('armarDashboardCfo', () => {
   const filas = [
     fila('a', {}), // margen 94.99 %
-    fila('b', { vertical: 'hoteles', plan: PLAN_HOTEL, sucursalesActivas: 15 }),
+    fila('b', { vertical: 'giro_b', plan: PLAN_B, sucursalesActivas: 15 }),
     fila('c', { costo: { llm: 70_000_000, voz: 0, whatsapp: 0, telefonia: 0, otros: 0 } }, 20, { billingStatus: 'pago_pendiente' }),
-    fila('d', { vertical: 'rentas', plan: PLAN_SIN_PRECIO }),
+    fila('d', { vertical: 'giro_d', plan: PLAN_SIN_PRECIO }),
   ];
 
   it('compone ingresos, margen, cobranza, caja sin datos y alertas', () => {

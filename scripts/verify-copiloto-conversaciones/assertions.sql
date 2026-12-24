@@ -5,17 +5,17 @@
 -- Sesion de sistema = sin `set local role` ni claim (auth.uid() es null); usuario real = `set local role
 -- authenticated` + claim `request.jwt.claim.sub`.
 -- Sujetos: c1 owner de A, c2 miembro de A acotado a la propiedad p1, c3 owner de B, c4 superadmin sin membresia,
--- c5 miembro de A y de B, c6 sin membresia, c7 miembro de A (tope de 200). A = hoteles (p1, p2), B = restaurantes (p3).
+-- c5 miembro de A y de B, c6 sin membresia, c7 miembro de A (tope de 200). A (p1, p2) y B (p3) son dos restaurantes.
 -- Conversaciones sembradas: k1 (c1, A), k2 (c2, A), k3 (c3, B), k4 (c4, plataforma), k5 (c5, A), k6 (c5, B).
 \pset pager off
 
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-00000000a0d1', 'hoteles', 'Hotel A', 'hotel-a-copiloto'),
+  ('00000000-0000-0000-0000-00000000a0d1', 'restaurantes', 'Restaurante A', 'resto-a-copiloto'),
   ('00000000-0000-0000-0000-00000000a0d2', 'restaurantes', 'Restaurante B', 'restaurante-b-copiloto')
 on conflict do nothing;
 insert into core.property (id, organization_id, vertical, name) values
-  ('00000000-0000-0000-0000-00000000b0d1', '00000000-0000-0000-0000-00000000a0d1', 'hoteles', 'Hotel A p1'),
-  ('00000000-0000-0000-0000-00000000b0d2', '00000000-0000-0000-0000-00000000a0d1', 'hoteles', 'Hotel A p2'),
+  ('00000000-0000-0000-0000-00000000b0d1', '00000000-0000-0000-0000-00000000a0d1', 'restaurantes', 'Restaurante A p1'),
+  ('00000000-0000-0000-0000-00000000b0d2', '00000000-0000-0000-0000-00000000a0d1', 'restaurantes', 'Restaurante A p2'),
   ('00000000-0000-0000-0000-00000000b0d3', '00000000-0000-0000-0000-00000000a0d2', 'restaurantes', 'Resto B p1')
 on conflict do nothing;
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -29,19 +29,19 @@ insert into core.staff_user (id, email, full_name, created_via) values
 on conflict do nothing;
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
   ('00000000-0000-0000-0000-0000000d0001', '00000000-0000-0000-0000-00000000a0d1', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-0000000d0002', '00000000-0000-0000-0000-00000000a0d1', array['00000000-0000-0000-0000-00000000b0d1']::uuid[], 'member', 'recepcion'),
+  ('00000000-0000-0000-0000-0000000d0002', '00000000-0000-0000-0000-00000000a0d1', array['00000000-0000-0000-0000-00000000b0d1']::uuid[], 'member', 'staff'),
   ('00000000-0000-0000-0000-0000000d0003', '00000000-0000-0000-0000-00000000a0d2', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-0000000d0005', '00000000-0000-0000-0000-00000000a0d1', null, 'member', 'recepcion'),
+  ('00000000-0000-0000-0000-0000000d0005', '00000000-0000-0000-0000-00000000a0d1', null, 'member', 'staff'),
   ('00000000-0000-0000-0000-0000000d0005', '00000000-0000-0000-0000-00000000a0d2', null, 'member', 'mesero'),
-  ('00000000-0000-0000-0000-0000000d0007', '00000000-0000-0000-0000-00000000a0d1', null, 'member', 'recepcion')
+  ('00000000-0000-0000-0000-0000000d0007', '00000000-0000-0000-0000-00000000a0d1', null, 'member', 'staff')
 on conflict do nothing;
 insert into core.platform_superadmin (staff_user_id) values ('00000000-0000-0000-0000-0000000d0004') on conflict do nothing;
 insert into core.data_chat_conversation (id, scope, organization_id, vertical, property_id, user_id, title, message_count) values
-  ('00000000-0000-0000-0000-0000000e0001', 'vertical', '00000000-0000-0000-0000-00000000a0d1', 'hoteles', '00000000-0000-0000-0000-00000000b0d1', '00000000-0000-0000-0000-0000000d0001', 'Ventas de ayer', 2),
-  ('00000000-0000-0000-0000-0000000e0002', 'vertical', '00000000-0000-0000-0000-00000000a0d1', 'hoteles', '00000000-0000-0000-0000-00000000b0d1', '00000000-0000-0000-0000-0000000d0002', 'Mis reservas', 2),
+  ('00000000-0000-0000-0000-0000000e0001', 'vertical', '00000000-0000-0000-0000-00000000a0d1', 'restaurantes', '00000000-0000-0000-0000-00000000b0d1', '00000000-0000-0000-0000-0000000d0001', 'Ventas de ayer', 2),
+  ('00000000-0000-0000-0000-0000000e0002', 'vertical', '00000000-0000-0000-0000-00000000a0d1', 'restaurantes', '00000000-0000-0000-0000-00000000b0d1', '00000000-0000-0000-0000-0000000d0002', 'Mis reservas', 2),
   ('00000000-0000-0000-0000-0000000e0003', 'vertical', '00000000-0000-0000-0000-00000000a0d2', 'restaurantes', null, '00000000-0000-0000-0000-0000000d0003', 'Pedidos de B', 2),
   ('00000000-0000-0000-0000-0000000e0004', 'plataforma', null, 'plataforma', null, '00000000-0000-0000-0000-0000000d0004', 'Resumen de plataforma', 2),
-  ('00000000-0000-0000-0000-0000000e0005', 'vertical', '00000000-0000-0000-0000-00000000a0d1', 'hoteles', null, '00000000-0000-0000-0000-0000000d0005', 'Chat de c5 en A', 2),
+  ('00000000-0000-0000-0000-0000000e0005', 'vertical', '00000000-0000-0000-0000-00000000a0d1', 'restaurantes', null, '00000000-0000-0000-0000-0000000d0005', 'Chat de c5 en A', 2),
   ('00000000-0000-0000-0000-0000000e0006', 'vertical', '00000000-0000-0000-0000-00000000a0d2', 'restaurantes', null, '00000000-0000-0000-0000-0000000d0005', 'Chat de c5 en B', 2);
 insert into core.data_chat_message (conversation_id, seq, role, text, status) values
   ('00000000-0000-0000-0000-0000000e0001', 1, 'user', 'Ventas de ayer', null), ('00000000-0000-0000-0000-0000000e0001', 2, 'assistant', 'Ayer vendiste 10 pedidos.', 'ok'),
@@ -230,7 +230,7 @@ rollback;
 \echo '25. tope de 199 conversaciones: la 200 todavia se crea'
 begin;
 insert into core.data_chat_conversation (scope, organization_id, vertical, user_id, title, message_count)
-select 'vertical', '00000000-0000-0000-0000-00000000a0d1', 'hoteles', '00000000-0000-0000-0000-0000000d0007', 'c' || g, 0 from generate_series(1, 199) g;
+select 'vertical', '00000000-0000-0000-0000-00000000a0d1', 'restaurantes', '00000000-0000-0000-0000-0000000d0007', 'c' || g, 0 from generate_series(1, 199) g;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000d0007', true);
 select * from core.append_data_chat_turn('00000000-0000-0000-0000-00000000a0d1', null, null, '¿Cuánto vendimos ayer?', 'Ayer vendiste 10 pedidos.', 'ok', '[]'::jsonb, '[]'::jsonb, '[]'::jsonb);
@@ -240,7 +240,7 @@ rollback;
 \echo '26. tope de 200 conversaciones: la 201 se rechaza (54000)'
 begin;
 insert into core.data_chat_conversation (scope, organization_id, vertical, user_id, title, message_count)
-select 'vertical', '00000000-0000-0000-0000-00000000a0d1', 'hoteles', '00000000-0000-0000-0000-0000000d0007', 'c' || g, 0 from generate_series(1, 200) g;
+select 'vertical', '00000000-0000-0000-0000-00000000a0d1', 'restaurantes', '00000000-0000-0000-0000-0000000d0007', 'c' || g, 0 from generate_series(1, 200) g;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000d0007', true);
 select * from core.append_data_chat_turn('00000000-0000-0000-0000-00000000a0d1', null, null, '¿Cuánto vendimos ayer?', 'Ayer vendiste 10 pedidos.', 'ok', '[]'::jsonb, '[]'::jsonb, '[]'::jsonb) as should_fail;
@@ -249,7 +249,7 @@ rollback;
 \echo '27. el tope de conversaciones es por organizacion: 200 en A no bloquean a c5 en B'
 begin;
 insert into core.data_chat_conversation (scope, organization_id, vertical, user_id, title, message_count)
-select 'vertical', '00000000-0000-0000-0000-00000000a0d1', 'hoteles', '00000000-0000-0000-0000-0000000d0005', 'c' || g, 0 from generate_series(1, 199) g;
+select 'vertical', '00000000-0000-0000-0000-00000000a0d1', 'restaurantes', '00000000-0000-0000-0000-0000000d0005', 'c' || g, 0 from generate_series(1, 199) g;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000d0005', true);
 select * from core.append_data_chat_turn('00000000-0000-0000-0000-00000000a0d2', null, null, '¿Cuánto vendimos ayer?', 'Ayer vendiste 10 pedidos.', 'ok', '[]'::jsonb, '[]'::jsonb, '[]'::jsonb);
@@ -540,7 +540,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000d0001', true);
-insert into core.data_chat_conversation (scope, organization_id, vertical, user_id, title) values ('vertical', '00000000-0000-0000-0000-00000000a0d1', 'hoteles', '00000000-0000-0000-0000-0000000d0001', 'x') returning 1 as should_fail;
+insert into core.data_chat_conversation (scope, organization_id, vertical, user_id, title) values ('vertical', '00000000-0000-0000-0000-00000000a0d1', 'restaurantes', '00000000-0000-0000-0000-0000000d0001', 'x') returning 1 as should_fail;
 rollback;
 
 \echo '66. authenticated no inserta mensajes directo'
@@ -557,7 +557,7 @@ rollback;
 
 \echo '68. CHECK: scope vertical exige organizacion'
 begin;
-insert into core.data_chat_conversation (scope, organization_id, vertical, user_id, title) values ('vertical', null, 'hoteles', '00000000-0000-0000-0000-0000000d0001', 'x') returning 1 as should_fail;
+insert into core.data_chat_conversation (scope, organization_id, vertical, user_id, title) values ('vertical', null, 'restaurantes', '00000000-0000-0000-0000-0000000d0001', 'x') returning 1 as should_fail;
 rollback;
 
 \echo '69. CHECK: seq mayor a 100 se rechaza'

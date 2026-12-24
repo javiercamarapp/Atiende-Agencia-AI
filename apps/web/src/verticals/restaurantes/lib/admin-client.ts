@@ -1,6 +1,5 @@
 // Helpers compartidos por el resto de lib/*.ts del panel de back-office de
-// restaurantes (Fase 5) — mismo criterio que dashboard-client.ts (Fase 3) y que
-// citas/lib/admin-client.ts (Fase 5 citas): `fetchImpl` inyectado (nunca
+// restaurantes (Fase 5) — mismo criterio que dashboard-client.ts (Fase 3): `fetchImpl` inyectado (nunca
 // `globalThis.fetch` directo, para poder probar la lógica de red real con vitest en
 // entorno "node" sin depender de jsdom) y helpers genéricos que nunca inventan un
 // mensaje de error cuando el servidor ya mandó uno real.
@@ -70,7 +69,7 @@ export async function sendJson<T>(
 
 /** Fase 14 — primer DELETE real del panel de restaurantes (revocar una invitación de
  * staff pendiente, ver staff-client.ts::revokeStaffInvite). Sin cuerpo -- ninguna ruta
- * DELETE de este vertical lo lee (mismo criterio que citas/lib/admin-client.ts::deleteJson).
+ * DELETE de este vertical lo lee.
  * Envuelto con `withAuthRefresh` igual que fetchJson/sendJson de arriba, por el mismo
  * hallazgo de auditoría de la cabecera de este archivo. */
 export async function deleteJson<T>(fetchImpl: typeof fetch, url: string, token: string, authCtx: AuthedFetchContext<LoginSession> = defaultAuthCtx()): Promise<T> {

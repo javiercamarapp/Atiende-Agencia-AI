@@ -20,7 +20,7 @@
     "@atiende/domain-restaurantes": "*",
     "@atiende/voice-core": "*",
     "@atiende/whatsapp-gateway": "*",
-    "hono": "4.13.13",
+    "hono": "4.13.28",
     "jose": "6.2.12",
     "jszip": "^3.10.1",
     "pdfjs-dist": "^4.9.155"

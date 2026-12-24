@@ -109,7 +109,7 @@ describe("Clientes: procedencia, segmento del gym y ranking", () => {
     await esperar();
     elegirValor(q("#restaurantes-clientes-orden"), "pedidos");
     await esperar();
-    expect(q("[data-testid='clientes-filtros-sin-migracion']")!.textContent).toContain("migración 118");
+    expect(q("[data-testid='clientes-filtros-sin-migracion']")!.textContent).toContain("próxima actualización de tu cuenta");
   });
 });
 
@@ -150,7 +150,7 @@ describe("Ficha del cliente: Compras", () => {
     expect(q("[data-testid='compras-ticket']")!.textContent).toBe("$250.17");
     expect(q("[data-testid='compras-frecuencia']")!.textContent).toBe("Cada 5 días");
     expect(caja).toContain("$750.50");
-    expect(caja).toContain("3 pedidos vigentes");
+    expect(caja).toContain("3 pedidos");
     expect(q("[data-testid='compras-marcas']")!.textContent).toContain("Sandritos · 3");
     expect(q("[data-testid='compras-procedencia']")!.textContent).toContain("Punto de venta");
     expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith("/admin/customers/c1/metricas"))).toBe(true);
@@ -161,8 +161,8 @@ describe("Ficha del cliente: Compras", () => {
     montar();
     await esperar();
     const caja = q("[data-testid='cliente-compras']")!.textContent!;
-    expect(caja).toContain("Aún no tiene compras vigentes.");
-    expect(caja).toContain("requiere la migración 118");
+    expect(caja).toContain("Aún no tiene compras.");
+    expect(caja).toContain("no disponible aún");
   });
 
   it("si falla ofrece Reintentar y recupera", async () => {

@@ -20,14 +20,14 @@
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000f9000', 'restaurantes', 'Org A whatsapp meta', 'org-wm-a', 'active'),
   ('00000000-0000-0000-0000-0000000f9001', 'restaurantes', 'Org B whatsapp meta', 'org-wm-b', 'active'),
-  ('00000000-0000-0000-0000-0000000f9002', 'hoteles', 'Org C hotel', 'org-wm-c', 'active')
+  ('00000000-0000-0000-0000-0000000f9002', 'restaurantes', 'Org C', 'org-wm-c', 'active')
 on conflict do nothing;
 
 insert into core.property (id, organization_id, vertical, name, status) values
   ('00000000-0000-0000-0000-0000000f9300', '00000000-0000-0000-0000-0000000f9000', 'restaurantes', 'Sucursal A1', 'active'),
   ('00000000-0000-0000-0000-0000000f9301', '00000000-0000-0000-0000-0000000f9000', 'restaurantes', 'Sucursal A2', 'active'),
   ('00000000-0000-0000-0000-0000000f9302', '00000000-0000-0000-0000-0000000f9001', 'restaurantes', 'Sucursal B1', 'active'),
-  ('00000000-0000-0000-0000-0000000f9303', '00000000-0000-0000-0000-0000000f9002', 'hoteles', 'Hotel C1', 'active')
+  ('00000000-0000-0000-0000-0000000f9303', '00000000-0000-0000-0000-0000000f9002', 'restaurantes', 'Restaurante C1', 'active')
 on conflict do nothing;
 
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -261,8 +261,10 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f9100
 select core.whatsapp_meta_asignar_numero('00000000-0000-0000-0000-0000000f9100', '00000000-0000-0000-0000-0000000f9000', 'abc123', '00000000-0000-0000-0000-0000000f9a00', null) as should_fail;
 rollback;
 
-\echo 'N9. la sucursal de un hotel no admite numero por sucursal -- RECHAZADO'
+\echo 'N9. una sucursal de otro giro no admite numero por sucursal -- RECHAZADO'
 begin;
+alter table core.property drop constraint property_vertical_check;
+update core.property set vertical = 'otro_giro' where id = '00000000-0000-0000-0000-0000000f9303';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f9100', true);
 select core.whatsapp_meta_asignar_numero('00000000-0000-0000-0000-0000000f9100', '00000000-0000-0000-0000-0000000f9002', '5550006', null, '00000000-0000-0000-0000-0000000f9303') as should_fail;

@@ -25,14 +25,14 @@
 -- Fixtures (como dueño, sin pasar por las funciones).
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000e1000', 'restaurantes', 'Org A restaurantes', 'org-cp-a', 'active'),
-  ('00000000-0000-0000-0000-0000000e1001', 'hoteles', 'Org B hoteles', 'org-cp-b', 'trial'),
-  ('00000000-0000-0000-0000-0000000e1002', 'citas', 'Org C suspendida', 'org-cp-c', 'suspended'),
-  ('00000000-0000-0000-0000-0000000e1003', 'rentas', 'Org D rentas', 'org-cp-d', 'active')
+  ('00000000-0000-0000-0000-0000000e1001', 'restaurantes', 'Org B restaurantes', 'org-cp-b', 'trial'),
+  ('00000000-0000-0000-0000-0000000e1002', 'restaurantes', 'Org C suspendida', 'org-cp-c', 'suspended'),
+  ('00000000-0000-0000-0000-0000000e1003', 'restaurantes', 'Org D restaurantes', 'org-cp-d', 'active')
 on conflict do nothing;
 
 insert into core.property (id, organization_id, vertical, name) values
   ('00000000-0000-0000-0000-0000000e3000', '00000000-0000-0000-0000-0000000e1000', 'restaurantes', 'Sucursal A1'),
-  ('00000000-0000-0000-0000-0000000e3001', '00000000-0000-0000-0000-0000000e1001', 'hoteles', 'Hotel B1')
+  ('00000000-0000-0000-0000-0000000e3001', '00000000-0000-0000-0000-0000000e1001', 'restaurantes', 'Restaurante B1')
 on conflict do nothing;
 
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -53,7 +53,7 @@ insert into core.usage_cost_event (organization_id, property_id, vertical, occur
   ('00000000-0000-0000-0000-0000000e1000', '00000000-0000-0000-0000-0000000e3000', 'restaurantes', '2026-03-15 12:00+00', 'voz', 'livekit', 'minuto', 3, 1500000, true, 'voice_call', 'va-1'),
   ('00000000-0000-0000-0000-0000000e1000', '00000000-0000-0000-0000-0000000e3000', 'restaurantes', '2026-03-16 12:00+00', 'voz', 'livekit', 'segundo', 120, 1500000, true, 'voice_call', 'va-2'),
   ('00000000-0000-0000-0000-0000000e1000', null, 'restaurantes', '2026-03-17 12:00+00', 'whatsapp', 'meta', 'mensaje', 100, 400000, false, 'whatsapp_msg', 'wa-1'),
-  ('00000000-0000-0000-0000-0000000e1001', '00000000-0000-0000-0000-0000000e3001', 'hoteles', '2026-03-20 12:00+00', 'telefonia', 'twilio', 'unidad', 1, 250000, true, 'twilio_call', 'tw-1'),
+  ('00000000-0000-0000-0000-0000000e1001', '00000000-0000-0000-0000-0000000e3001', 'restaurantes', '2026-03-20 12:00+00', 'telefonia', 'twilio', 'unidad', 1, 250000, true, 'twilio_call', 'tw-1'),
   ('00000000-0000-0000-0000-0000000e1000', null, 'restaurantes', '2026-04-02 12:00+00', 'voz', 'livekit', 'minuto', 2, 900000, true, 'voice_call', 'va-3')
 on conflict do nothing;
 
@@ -61,12 +61,18 @@ on conflict do nothing;
 insert into core.llm_usage_daily (organization_id, usage_date, vertical, role, provider_id, model, lane, cost_micro_usd, call_count) values
   ('00000000-0000-0000-0000-0000000e1000', '2026-03-10', 'restaurantes', 'restaurantes:whatsapp_agent', 'anthropic', 'modelo-1', 'interactive', 5000000, 10),
   ('00000000-0000-0000-0000-0000000e1000', '2026-03-10', 'restaurantes', 'restaurantes:whatsapp_agent', 'anthropic', 'modelo-2', 'interactive', 1000000, 2),
-  ('00000000-0000-0000-0000-0000000e1001', '2026-03-11', 'hoteles', 'hoteles:whatsapp_agent', 'anthropic', 'modelo-1', 'interactive', 2000000, 4)
+  ('00000000-0000-0000-0000-0000000e1001', '2026-03-11', 'restaurantes', 'restaurantes:whatsapp_agent', 'anthropic', 'modelo-1', 'interactive', 2000000, 4)
+on conflict do nothing;
+
+-- Segundo plan de prueba: 89 MXN/asiento, 5 incluidos. Tercero: sin precio configurado.
+insert into core.plan (id, nombre, vertical, precio_base_mxn_centavos, precio_asiento_mxn_centavos, asientos_incluidos) values
+  ('plan-prueba-b', 'Plan de prueba B', 'restaurantes', 0, 8900, 5),
+  ('plan-prueba-sin-precio', 'Plan de prueba sin precio', 'restaurantes', null, null, 0)
 on conflict do nothing;
 
 -- Solicitud ya vencida para la organizacion D (nadie la confirmo a tiempo).
 insert into core.plan_assignment_request (id, organization_id, plan_id, motivo, creado_por, creado_en, vence_en) values
-  ('00000000-0000-0000-0000-0000000e2000', '00000000-0000-0000-0000-0000000e1003', 'rentas-estandar', 'Fixture: solicitud ya vencida que nadie confirmo.', '00000000-0000-0000-0000-0000000e0100', now() - interval '2 hours', now() - interval '1 hour')
+  ('00000000-0000-0000-0000-0000000e2000', '00000000-0000-0000-0000-0000000e1003', 'plan-prueba-sin-precio', 'Fixture: solicitud ya vencida que nadie confirmo.', '00000000-0000-0000-0000-0000000e0100', now() - interval '2 hours', now() - interval '1 hour')
 on conflict do nothing;
 
 
@@ -268,11 +274,11 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0102
 select count(*) as deberia_ser_0 from core.list_fx_rates_for_superadmin('00000000-0000-0000-0000-0000000e0102', 10);
 rollback;
 
-\echo 'D1. seeds: las 6 verticales tienen plan y las 3 sin precio conocido quedan en NULL (no inventado)'
+\echo 'D1. catalogo: el plan sembrado de restaurantes con su precio y un plan sin precio configurado queda en NULL (no inventado)'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0100', true);
-select count(*) as deberia_ser_6 from core.list_plans_for_superadmin('00000000-0000-0000-0000-0000000e0100') p where (p.id = 'hoteles-estandar' and p.precio_asiento_mxn_centavos = 8900 and p.asientos_incluidos = 5) or (p.id = 'restaurantes-estandar' and p.precio_asiento_mxn_centavos = 79900 and p.asientos_incluidos = 1) or (p.id = 'citas-estandar' and p.precio_asiento_mxn_centavos = 59900) or (p.id in ('rentas-estandar', 'licitaciones-estandar', 'despachos-estandar') and p.precio_asiento_mxn_centavos is null and p.precio_base_mxn_centavos is null);
+select count(*) as deberia_ser_2 from core.list_plans_for_superadmin('00000000-0000-0000-0000-0000000e0100') p where (p.id = 'restaurantes-estandar' and p.precio_asiento_mxn_centavos = 79900 and p.asientos_incluidos = 1) or (p.id = 'plan-prueba-sin-precio' and p.precio_asiento_mxn_centavos is null and p.precio_base_mxn_centavos is null);
 rollback;
 
 \echo 'D2. staff normal no lista el catalogo -- cero filas'
@@ -371,18 +377,20 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0100
 select core.superadmin_request_plan_assignment('00000000-0000-0000-0000-0000000e0100', '00000000-0000-0000-0000-0000000e1000', 'restaurantes-estandar', 'corto') as should_fail;
 rollback;
 
-\echo 'E3. plan de OTRA vertical (hoteles a una org de restaurantes) -- RECHAZADO'
+\echo 'E3. plan de OTRO giro para una organizacion de restaurantes -- RECHAZADO'
 begin;
+alter table core.plan drop constraint plan_vertical_check;
+update core.plan set vertical = 'otro_giro' where id = 'plan-prueba-b';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0100', true);
-select core.superadmin_request_plan_assignment('00000000-0000-0000-0000-0000000e0100', '00000000-0000-0000-0000-0000000e1000', 'hoteles-estandar', 'Cliente firmo contrato anual del plan estandar') as should_fail;
+select core.superadmin_request_plan_assignment('00000000-0000-0000-0000-0000000e0100', '00000000-0000-0000-0000-0000000e1000', 'plan-prueba-b', 'Cliente firmo contrato anual del plan estandar') as should_fail;
 rollback;
 
 \echo 'E4. organizacion suspendida -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0100', true);
-select core.superadmin_request_plan_assignment('00000000-0000-0000-0000-0000000e0100', '00000000-0000-0000-0000-0000000e1002', 'citas-estandar', 'Cliente firmo contrato anual del plan estandar') as should_fail;
+select core.superadmin_request_plan_assignment('00000000-0000-0000-0000-0000000e0100', '00000000-0000-0000-0000-0000000e1002', 'plan-prueba-b', 'Cliente firmo contrato anual del plan estandar') as should_fail;
 rollback;
 
 \echo 'E5. plan inexistente -- RECHAZADO'
@@ -491,7 +499,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0100', true);
-select core.superadmin_request_plan_assignment('00000000-0000-0000-0000-0000000e0100', '00000000-0000-0000-0000-0000000e1003', 'rentas-estandar', 'Cliente firmo contrato anual del plan estandar');
+select core.superadmin_request_plan_assignment('00000000-0000-0000-0000-0000000e0100', '00000000-0000-0000-0000-0000000e1003', 'plan-prueba-sin-precio', 'Cliente firmo contrato anual del plan estandar');
 select count(*) as deberia_ser_1 from core.list_plan_assignments_for_superadmin('00000000-0000-0000-0000-0000000e0100', 50) a where a.organization_id = '00000000-0000-0000-0000-0000000e1003' and a.estado = 'pending';
 rollback;
 
@@ -539,7 +547,7 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e0100', true);
 select core.superadmin_confirm_plan_assignment('00000000-0000-0000-0000-0000000e0100', (select (r).id from (select core.superadmin_request_plan_assignment('00000000-0000-0000-0000-0000000e0100', '00000000-0000-0000-0000-0000000e1000', 'restaurantes-estandar', 'Cliente firmo contrato anual del plan estandar') as r offset 0) q));
-select core.superadmin_upsert_plan('00000000-0000-0000-0000-0000000e0100', 'restaurantes-estandar', 'Restaurantes - por agente de voz', 'hoteles', 0, 79900, 1, true) as should_fail;
+select core.superadmin_upsert_plan('00000000-0000-0000-0000-0000000e0100', 'restaurantes-estandar', 'Restaurantes - por agente de voz', 'otro_giro', 0, 79900, 1, true) as should_fail;
 rollback;
 
 \echo 'E23. la bitacora registra solicitud y ejecucion (2 eventos para la asignacion)'

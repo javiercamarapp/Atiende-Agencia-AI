@@ -1,18 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { etiquetaRol } from "../src/lib/roles.ts";
+import { CLAVES_ROL, etiquetaRol } from "../src/lib/roles.ts";
 
 describe("etiquetaRol (tarjeta de usuario del Sidebar)", () => {
-  // Copia de los roles de packages/domain-*/src/roles.ts (apps/web no depende de los paquetes de dominio, ver los *_NAV_ROLES de cada shell).
-  const todos = [
-    "owner", "admin", "staff", // citas, restaurantes
-    "repartidor", // restaurantes
-    "gm", "frontdesk", "reservations", "housekeeping", "maintenance", "fnb", "accountant", // hoteles
-    "contador", "auditor", "readonly", // despachos
-    "analyst", "writer", "reviewer", "viewer", // licitaciones
-    "admin_gestora", "operador:acceso_total", "operador:calendario_mensajeria", "operador:solo_calendario", "limpieza", // rentas
-  ];
+  // Los cuatro roles de restaurantes son obligatorios; los demas del catalogo tambien deben tener etiqueta.
+  const todos = [...new Set(["owner", "admin", "staff", "repartidor", ...Object.keys(CLAVES_ROL)])];
 
-  it("cada rol real de las 6 verticales tiene una etiqueta legible distinta del slug", () => {
+  it("cada rol del catalogo tiene una etiqueta legible distinta del slug", () => {
     for (const rol of todos) {
       const etiqueta = etiquetaRol(rol);
       expect(etiqueta, `rol ${rol}`).toBeDefined();

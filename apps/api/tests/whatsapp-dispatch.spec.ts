@@ -9,6 +9,7 @@ import { InMemoryRestaurantesRepository, acknowledgeOnlyTurnHandler } from "@ati
 import { InMemoryAuditSink } from "@atiende/core-authz";
 import { FakeWhatsAppGraphClient, WhatsAppOutboundDispatcher, WhatsAppSendError } from "@atiende/whatsapp-gateway";
 import { buildApp } from "../src/app.ts";
+import type { AlertaSaliente } from "../src/alertas/index.ts";
 import type { AppDeps } from "../src/deps.ts";
 import { TEST_ENV } from "./fixtures.ts";
 import { conEmisiones } from "./support/emisiones.ts";
@@ -202,6 +203,42 @@ describe("POST /internal/whatsapp/dispatch: salud de Meta y del agente", () => {
     expect(((await res.json()) as { ok: boolean }).ok).toBe(true);
     expect(emisiones.map((e) => e.evento).sort()).toEqual(["superadmin.agente.timeouts_altos", "superadmin.whatsapp.token_por_vencer"]);
     expect(emisiones.every((e) => e.organizationId === null && e.enlace === "/superadmin/operacion?tab=salud")).toBe(true);
+  });
+
+  it("timeouts altos y fallos seguidos salen tambien por los canales de alertas, una vez por ventana y sin el id completo", async () => {
+    const base = buildDispatchTestContext({ withDispatcher: true });
+    const alertas: AlertaSaliente[] = [];
+    let destinatarios = 1;
+    const { deps } = conEmisiones(
+      {
+        ...base.deps,
+        alertas: { notificar: async (a: AlertaSaliente) => (alertas.push(a), { resultados: [] }) },
+        saludMeta: { lectorTurnos: () => ({ leer: async () => turnos(100, 6).map((t, i) => (i < 6 ? { ...t, organizationId: "00000000-0000-0000-0000-00000000b002" } : t)) }), reloj: () => AHORA },
+      },
+      { alEmitir: () => destinatarios },
+    );
+    await request(deps);
+    expect(alertas.map((a) => a.tipo)).toEqual(["agente_timeouts", "agente_fallos_seguidos:00000000"]);
+    expect(alertas.every((a) => a.severidad === "critica")).toBe(true);
+    expect(JSON.stringify(alertas)).not.toContain("00000000b002");
+    destinatarios = 0; // la campana ya la tenia (dedupe): no se repite por correo
+    await request(deps);
+    expect(alertas).toHaveLength(2);
+  });
+
+  it("si el envio de WhatsApp falla entero responde 200 (Vercel no reintenta) pero el latido queda en error", async () => {
+    const base = buildDispatchTestContext({ withDispatcher: true });
+    const salud = base.deps.saludRepo as InMemorySaludRepository;
+    salud.addPlatformSuperadmin("admin-1");
+    base.restaurantesRepo.claimMessagingOutboxBatch = async () => {
+      throw Object.assign(new Error("timeout"), { code: "57014" });
+    };
+    const res = await request(base.deps);
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({ ok: false });
+    const latido = (await salud.listCronHeartbeatsForSuperadmin("admin-1")).find((l) => l.cronName === "/internal/whatsapp/dispatch");
+    expect(latido).toMatchObject({ lastStatus: "error" });
+    expect(latido?.lastError).toMatch(/envio de WhatsApp fallo/);
   });
 
   it("un lector del token que lanza y un lector de turnos que lanza NO alteran la respuesta del cron", async () => {

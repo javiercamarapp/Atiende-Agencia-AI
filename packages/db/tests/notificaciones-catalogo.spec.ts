@@ -59,6 +59,11 @@ describe("catalogo de notificaciones", () => {
     }
   });
 
+  it("se dirige de «tú», igual que el panel (nunca de usted)", () => {
+    const USTED = /\b(usted|revise|confirme|avise|elija|decida|apruebe o rechace|acepte|copie|conteste a mano|busque|renueve)\b|dé de alta|(?:revíse|ábra|tóme|captúre|márque|avíse|asígne|reasígne|regístre|apágue|ciérre|renuéve)(?:l[aeo]s?)\b/i;
+    for (const e of CATALOGO_NOTIFICACIONES) for (const texto of [e.titulo, e.cuerpo ?? ""]) expect(texto, e.id).not.toMatch(USTED);
+  });
+
   it("cada enlace es una ruta interna que existe en apps/web", () => {
     for (const e of CATALOGO_NOTIFICACIONES) {
       expect(e.enlace, e.id).toMatch(/^\/[A-Za-z0-9_{][A-Za-z0-9_{}/.?&=#%:@+~-]*$/);

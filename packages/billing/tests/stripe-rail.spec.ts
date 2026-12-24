@@ -32,17 +32,17 @@ describe('crearCheckoutPerSeat', () => {
       },
     };
     await crearCheckoutPerSeat(stripe, {
-      tenantId: 't1', vertical: 'hoteles', priceId: 'price_1', cantidadSeats: 3,
+      tenantId: 't1', vertical: 'restaurantes', priceId: 'price_1', cantidadSeats: 3,
       successUrl: 'https://app/x?ok', cancelUrl: 'https://app/x?cancel',
     });
-    expect(metadataCapturada).toEqual({ tenant_id: 't1', vertical: 'hoteles' });
+    expect(metadataCapturada).toEqual({ tenant_id: 't1', vertical: 'restaurantes' });
   });
 
   it('rechaza armar un checkout de 0 seats', async () => {
     const stripe: StripeClient = { async crearSesionCheckout() { return { url: 'x' }; } };
     await expect(
       crearCheckoutPerSeat(stripe, {
-        tenantId: 't1', vertical: 'hoteles', priceId: 'price_1', cantidadSeats: 0,
+        tenantId: 't1', vertical: 'restaurantes', priceId: 'price_1', cantidadSeats: 0,
         successUrl: 'x', cancelUrl: 'x',
       }),
     ).rejects.toThrow();

@@ -147,8 +147,8 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, buscarRemoto }
         autoFocus
         value={q}
         onChange={(e) => setQ(e.target.value)}
-        aria-label={t("shell.buscar.campo")}
-        placeholder={t("shell.buscar.campo")}
+        aria-label={t(buscarRemoto ? "shell.buscar.campo" : "shell.buscar.campoPantallas")}
+        placeholder={t(buscarRemoto ? "shell.buscar.campo" : "shell.buscar.campoPantallas")}
         data-testid="buscador-campo"
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") {

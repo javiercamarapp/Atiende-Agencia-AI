@@ -14,6 +14,8 @@ import type { TenantDbSession } from "@atiende/core-tenancy";
 import { emitirNotificacion, isMigrationPendingError, runWithSavepointFallback } from "@atiende/db";
 import { createHash } from "node:crypto";
 import { ALERTA_MINUTOS_POR_OMISION, correoDeAviso, destinatariosAlerta, destinatariosDelEquipo, llaveConNivel, nivelDebido, type MiembroDelEquipo } from "./whatsapp/cerebro-v2/avisos.ts";
+import { destinatariosDeCorreo } from "./avisos-correo-duenio.ts";
+import { CANALES_CORREO } from "./avisos-correo-preferencias.ts";
 
 export type TipoAvisoOperativo =
   | "restaurantes.pedido.entrega_tardia"
@@ -141,6 +143,8 @@ export async function barrerAvisosPorCorreo(session: TenantDbSession, ahora: Dat
   });
   if (filas === null) return { disponible: false, candidatos: 0, encolados: 0, sinDestinatario: 0, errores: 0 };
   const equipos = new Map<string, readonly MiembroDelEquipo[]>();
+  // Quien NO apago los avisos por correo; `null` = base sin la 0114 (sin filtro, como antes).
+  const conCorreo = new Map<string, ReadonlySet<string> | null>();
   let encolados = 0;
   let sinDestinatario = 0;
   let errores = 0;
@@ -156,7 +160,13 @@ export async function barrerAvisosPorCorreo(session: TenantDbSession, ahora: Dat
           }
           const creado = new Date(f.created_at);
           const nivel = f.solo_primer_aviso ? 1 : nivelDebido(creado, ahora, ALERTA_MINUTOS_POR_OMISION);
-          const { correos } = destinatariosAlerta(destinatariosDelEquipo(equipo, f.property_id), f.property_id, nivel);
+          if (!conCorreo.has(f.organization_id)) {
+            const personas = await destinatariosDeCorreo(session, { organizationId: f.organization_id, tipos: [CANALES_CORREO.avisos], roles: ["owner", "admin", "staff"] });
+            conCorreo.set(f.organization_id, personas && new Set(personas.map((p) => p.correo.toLowerCase())));
+          }
+          const permitidos = conCorreo.get(f.organization_id) ?? null;
+          const { correos: elegidos } = destinatariosAlerta(destinatariosDelEquipo(equipo, f.property_id), f.property_id, nivel);
+          const correos = elegidos.filter((e) => permitidos === null || permitidos.has(e));
           if (correos.length === 0) {
             sinDestinatario += 1;
             return;

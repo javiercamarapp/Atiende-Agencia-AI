@@ -27,6 +27,7 @@ import { cargarMemoria, evaluarReincidencia } from "../cliente-360/memoria.ts";
 import { elegirPedido, repetirPedido } from "../cliente-360/repetir.ts";
 import { getCustomerDetailById, lookupCustomerConPedidoReciente } from "../customers.ts";
 import { VENTANA_PEDIDO_RECIENTE_MIN, buscarPedidoRecienteConSucursal, estadoParaCliente } from "../pedido-reciente.ts";
+import { pedidosConDetalle } from "../pedido-historico.ts";
 import { fusionarRenglonesPorProducto } from "../promotions.ts";
 import { aclararGuacamoleExtra } from "../whatsapp/guards.ts";
 import { sanitizeInlineText } from "../text-sanitize.ts";
@@ -1769,7 +1770,7 @@ export const INSTRUCCION_ALCOHOL_EN_SUCURSAL_PM =
   "La bebida con alcohol no se toma por teléfono ni por WhatsApp, ni para recoger: el cliente la compra directamente en la sucursal. NO la agregue al pedido ni pida la mayoría de edad; dígale al cliente, de usted, que la bebida con alcohol se adquiere directamente en la sucursal y siga con el resto del pedido.";
 
 /** Candado del perfil `taqueria_pm`: rechaza al cotizar o crear cualquier renglón con alcohol (cervezas, licores), sea a domicilio o para recoger. */
-async function assertSinAlcoholPm(repo: RestaurantesRepository, ctx: AgentToolContext, items: unknown): Promise<void> {
+export async function assertSinAlcoholPm(repo: RestaurantesRepository, ctx: Pick<AgentToolContext, "organizationId" | "entryPropertyId" | "lockedPropertyId">, items: unknown): Promise<void> {
   if (!Array.isArray(items) || items.length === 0) return;
   const ids = items.map((it) => (it && typeof it === "object" ? (it as { product_id?: unknown }).product_id : undefined)).filter((id): id is string => typeof id === "string" && id.trim() !== "");
   if (ids.length === 0) return;
@@ -1779,7 +1780,7 @@ async function assertSinAlcoholPm(repo: RestaurantesRepository, ctx: AgentToolCo
   if (config?.perfil === "taqueria_pm") throw new OrderValidationError(INSTRUCCION_ALCOHOL_EN_SUCURSAL_PM);
 }
 
-async function assertProductosDelDia(repo: RestaurantesRepository, ctx: AgentToolContext, branchSlug: unknown, items: unknown, programadoPara?: string): Promise<void> {
+export async function assertProductosDelDia(repo: RestaurantesRepository, ctx: Pick<AgentToolContext, "organizationId">, branchSlug: unknown, items: unknown, programadoPara?: string): Promise<void> {
   if (!Array.isArray(items) || items.length === 0) return;
   const zona = await zonaDeSucursal(repo, ctx, branchSlug);
   if (!zona) return;
@@ -1795,7 +1796,7 @@ async function assertProductosDelDia(repo: RestaurantesRepository, ctx: AgentToo
 }
 
 /** Zona horaria de la sucursal por su slug (la de plataforma si no hay dato o la base no tiene la migracion de zona). `null` = la sucursal no existe: otra regla se encarga del error. */
-async function zonaDeSucursal(repo: RestaurantesRepository, ctx: AgentToolContext, slug: unknown): Promise<string | null> {
+async function zonaDeSucursal(repo: RestaurantesRepository, ctx: Pick<AgentToolContext, "organizationId">, slug: unknown): Promise<string | null> {
   if (typeof slug !== "string" || slug.trim() === "") return null;
   const branch = await buscarSucursalParaClientes(repo, ctx.organizationId, { slug });
   if (!branch) return null;
@@ -2766,7 +2767,7 @@ async function dispatchTool(
       }
       const memoria = await cargarMemoria(repo, organizationId, normalizePhone(ctx.phone));
       if (memoria === undefined) throw new OrderValidationError("El historial de pedidos todavía no está disponible: tome el pedido de forma normal.");
-      const pedidos = (memoria?.orders ?? []).slice(0, 5).map((o) => ({
+      const pedidos = pedidosConDetalle(memoria?.orders ?? []).slice(0, 5).map((o) => ({
         numero: o.orderNumber,
         fecha: o.createdAt,
         canal: o.canal,
@@ -3620,7 +3621,7 @@ async function prepararRepeticion(repo: RestaurantesRepository, ctx: AgentToolCo
   const memoria = await cargarMemoria(repo, ctx.organizationId, normalizePhone(ctx.phone));
   if (memoria === undefined) throw new OrderValidationError("El historial de pedidos todavía no está disponible: tome el pedido de forma normal.");
   const numero = typeof input.pedido_numero === "number" && Number.isInteger(input.pedido_numero) ? input.pedido_numero : undefined;
-  const pedido = elegirPedido(memoria?.orders ?? [], numero);
+  const pedido = elegirPedido(pedidosConDetalle(memoria?.orders ?? []), numero);
   const repetido = await repetirPedido(repo, { organizationId: ctx.organizationId, branchSlug, order: pedido });
   const canal = input.canal === "domicilio" || input.canal === "recoger" ? input.canal : (pedido.canal ?? "domicilio");
   const cotizarInput: Record<string, unknown> = {

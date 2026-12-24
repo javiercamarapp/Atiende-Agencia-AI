@@ -38,6 +38,7 @@ import {
   ETIQUETA_ESTADO_COMANDA,
   TONO_ESTADO_COMANDA,
   antiguedadTexto,
+  etiquetaFormaPagoComanda,
   fetchComandas,
   fetchConfigPos,
   fijarModoPos,
@@ -235,6 +236,17 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
   }
 
   const real = config?.adaptador.esReal === true;
+  /** El servidor guarda un código técnico; aquí se dice qué revisar. */
+  const motivoLegible = (codigo: string): string =>
+    t(
+      codigo.includes("producto_sin_codigo_pos")
+        ? "restaurantes.comandas.motivoCodigo.producto"
+        : codigo.includes("sucursal_sin_codigo_pos")
+          ? "restaurantes.comandas.motivoCodigo.sucursal"
+          : codigo.startsWith("rechazada:")
+            ? "restaurantes.comandas.motivoCodigo.rechazada"
+            : "restaurantes.comandas.motivoCodigo.sinRespuesta",
+    );
 
   return (
     <PageContainer padding="none">
@@ -244,7 +256,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
       {!config && !configError && <EstadoCargando etiqueta={t("restaurantes.comandas.cargandoEstado")} />}
 
       {config && (
-        <section className="flex flex-col gap-2" aria-label={t("restaurantes.comandas.estadoAria")}>
+        <section className="stack" aria-label={t("restaurantes.comandas.estadoAria")}>
           {!real && (
             <Callout tone="warning" titulo={t("restaurantes.comandas.noConectado.titulo")} data-testid="pos-no-conectado">
               {t("restaurantes.comandas.noConectado.texto")}
@@ -260,7 +272,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
               <div>
                 <p className="li-t">{t("restaurantes.comandas.modoEfectivo")}</p>
                 <p className="m-0 mt-0.5 text-xs text-muted-foreground" data-testid="pos-modo-actual">
-                  {t("restaurantes.comandas.adaptador", { modo: t(ETIQUETA_MODO[config.modo]), nombre: config.adaptador.nombre, real: t(real ? "restaurantes.comandas.adaptadorReal" : "restaurantes.comandas.adaptadorNoReal") })}
+                  {t(ETIQUETA_MODO[config.modo])}
                 </p>
               </div>
               {esAdmin ? (
@@ -286,9 +298,9 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
       )}
 
       <section className="flex flex-col gap-3" aria-label={t("restaurantes.comandas.colaAria")}>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <Tabs value={filtro} onValueChange={(v) => setFiltro(v as FiltroCola)}>
-            <TabsList className="flex-wrap">
+        <div className="toolbar mb-0 justify-between">
+          <Tabs value={filtro} onValueChange={(v) => setFiltro(v as FiltroCola)} className="min-w-0 max-w-full">
+            <TabsList>
               {FILTROS.map((f) => (
                 <TabsTrigger aria-controls={undefined} key={f.valor} value={f.valor}>
                   {t(f.clave)}
@@ -311,7 +323,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
               </FormField>
             )}
             <Button type="button" size="sm" variant="outline" onClick={refrescar} disabled={cargando}>
-              <RefreshCw className={`mr-1 h-3.5 w-3.5 ${cargando ? "animate-spin" : ""}`} strokeWidth={1.75} aria-hidden="true" />
+              <RefreshCw className={`h-3.5 w-3.5 ${cargando ? "animate-spin" : ""}`} strokeWidth={1.75} aria-hidden="true" />
               {t("restaurantes.comandas.actualizar")}
             </Button>
           </div>
@@ -320,7 +332,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
         {colaError && <EstadoError mensaje={colaError} onReintentar={refrescar} />}
         {!cola && !colaError && <EstadoCargando etiqueta={t("restaurantes.comandas.cargando")} />}
         {cola && !cola.disponible && <EstadoVacio mensaje={t("restaurantes.comandas.colaNoDisponible")} />}
-        {cola && cola.disponible && cola.comandas.length === 0 && <EstadoVacio mensaje={t("restaurantes.comandas.vacio")} />}
+        {cola && cola.disponible && cola.comandas.length === 0 && <EstadoVacio titulo={t("restaurantes.comandas.vacio")} mensaje={t("restaurantes.comandas.vacioAyuda")} />}
 
         <div className="grid g3 items-start empty:hidden">
           {cola?.comandas.map((c) => {
@@ -361,11 +373,11 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
                   <p className="mt-1 text-xs text-muted-foreground">
                     {c.totalPedido !== null ? t("restaurantes.comandas.totalPedido", { total: formatMoney(c.totalPedido) }) : t("restaurantes.comandas.totalNoDisponible")}
                     {p.propina !== undefined && p.propina > 0 ? t("restaurantes.comandas.propina", { propina: formatMoney(p.propina) }) : ""}
-                    {t("restaurantes.comandas.cobro", { forma: t(p.formaPago === "tarjeta" ? "restaurantes.comandas.forma.tarjeta" : "restaurantes.comandas.forma.efectivo") })}
+                    {t("restaurantes.comandas.cobro", { forma: etiquetaFormaPagoComanda(p.formaPago) })}
                   </p>
                   {(c.estado === "captura_manual" || c.estado === "fallida") && c.ultimoError && (
                     <p className="mt-1 text-xs text-destructive">
-                      {t("restaurantes.comandas.motivo", { error: c.ultimoError, intentos: c.intentos, max: c.maxIntentos })}
+                      {t("restaurantes.comandas.motivo", { error: motivoLegible(c.ultimoError), intentos: c.intentos, max: c.maxIntentos })}
                     </p>
                   )}
                   {c.estado === "capturada_manual" && (
@@ -378,7 +390,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
 
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     <Button type="button" size="sm" variant="outline" onClick={() => void copiar(c)}>
-                      <ClipboardCopy className="mr-1 h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+                      <ClipboardCopy className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
                       {t("restaurantes.comandas.copiar")}
                     </Button>
                     {CAPTURABLES.has(c.estado) && (

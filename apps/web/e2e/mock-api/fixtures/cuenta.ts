@@ -37,6 +37,11 @@ function sesionNueva(p: Peticion): { token: string; refreshToken: string } {
   return { token, refreshToken: token.replace(/^mock\./, "mockr.") };
 }
 
+const SECRETO_2FA = "SIMULADO".repeat(4).slice(0, 32).replace(/[^A-Z2-7]/g, "A");
+const CODIGO_MALO = "El código es incorrecto o ya se usó.";
+const codigos2fa = (letra: string) => Array.from({ length: 8 }, (_, i) => `${letra.repeat(4)}${i + 2}-${letra.repeat(4)}${i + 2}`);
+const dosPasos = (p: Peticion) => p.estado.obtener("cuenta.dosPasos", () => ({ activa: false, restantes: 0 }));
+
 export const rutasCuenta: readonly Ruta[] = [
   {
     metodo: "POST",
@@ -99,4 +104,10 @@ export const rutasCuenta: readonly Ruta[] = [
     patron: "/auth/change-password",
     manejador: (p) => (cuerpoDe(p).currentPassword === CONTRASENA_ACTUAL ? sesionNueva(p) : fallo(422, "La contraseña actual no es correcta.")),
   },
+  // Verificación en dos pasos (apps/api/src/routes/auth-2fa.ts). Códigos fijos: `123456` es el bueno.
+  { metodo: "GET", patron: "/auth/2fa/status", manejador: (p) => { const e = dosPasos(p); return { available: true, enabled: e.activa, pending: false, lockedUntil: null, backupCodesRemaining: e.restantes }; } },
+  { metodo: "POST", patron: "/auth/2fa/setup", manejador: (p) => (dosPasos(p).activa ? fallo(409, "Ya tienes la verificación en dos pasos activa.") : { secret: SECRETO_2FA, otpauthUrl: `otpauth://totp/Atiende:${encodeURIComponent(p.persona!.email)}?secret=${SECRETO_2FA}&issuer=Atiende&algorithm=SHA1&digits=6&period=30` }) },
+  { metodo: "POST", patron: "/auth/2fa/confirm", manejador: (p) => { if (cuerpoDe(p).code !== "123456") return fallo(422, CODIGO_MALO); Object.assign(dosPasos(p), { activa: true, restantes: 8 }); return { enabled: true, backupCodes: codigos2fa("A") }; } },
+  { metodo: "POST", patron: "/auth/2fa/backup-codes", manejador: (p) => { if (cuerpoDe(p).code !== "123456") return fallo(422, CODIGO_MALO); dosPasos(p).restantes = 8; return { backupCodes: codigos2fa("B") }; } },
+  { metodo: "POST", patron: "/auth/2fa/disable", manejador: (p) => { const c = cuerpoDe(p); if (c.password !== CONTRASENA_ACTUAL) return fallo(422, "La contraseña actual no es correcta."); if (c.code !== "123456") return fallo(422, CODIGO_MALO); Object.assign(dosPasos(p), { activa: false, restantes: 0 }); return { enabled: false }; } },
 ];

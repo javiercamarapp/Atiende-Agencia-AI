@@ -97,9 +97,9 @@ async function htmlDe(el: ReactElement): Promise<string> {
 
 const CLAVE_CRUDA = /\brestaurantes\.[a-z]+\.[A-Za-z0-9.]+/;
 const PANTALLAS: ReadonlyArray<{ readonly nombre: string; readonly el: () => ReactElement; readonly es: readonly string[]; readonly en: readonly string[]; readonly datos: readonly string[] }> = [
-  { nombre: "Productos", el: () => <ProductosPage {...CTX} />, es: ["Nueva categoría", "Catálogo", "Agotado hasta mañana"], en: ["New category", "Catalog", "Sold out until tomorrow", "Price at this branch"], datos: ["Sol", "Taco", "Cervezas"] },
-  { nombre: "Sucursales", el: () => <SucursalesPage {...CTX} />, es: ["Plan y uso", "Sin coordenadas", "Reglas de pedido"], en: ["Plan and usage", "No coordinates", "Order rules", "Active"], datos: ["Sucursal Centro", "Av. Reforma 123"] },
-  { nombre: "Promociones", el: () => <PromocionesPage {...CTX} />, es: ["Códigos existentes", "Editar vigencia", "Desactivar"], en: ["Existing codes", "Edit validity", "Deactivate", "10% off", "used 37/100"], datos: ["BIENVENIDA10", "Bienvenida 10%"] },
+  { nombre: "Productos", el: () => <ProductosPage {...CTX} />, es: ["Nueva categoría", "Catálogo", "Agotado hoy"], en: ["New category", "Catalog", "Sold out today", "Price"], datos: ["Sol", "Taco", "Cervezas"] },
+  { nombre: "Sucursales", el: () => <SucursalesPage {...CTX} />, es: ["Plan y uso", "Falta en el mapa", "Horario, envío y reglas"], en: ["Plan and usage", "Missing on the map", "Hours, delivery and rules", "Active"], datos: ["Sucursal Centro", "Av. Reforma 123"] },
+  { nombre: "Promociones", el: () => <PromocionesPage {...CTX} />, es: ["Tus promociones", "Cambiar fechas", "Desactivar"], en: ["Your promotions", "Change dates", "Deactivate", "10% off", "used 37/100"], datos: ["BIENVENIDA10", "Bienvenida 10%"] },
 ];
 
 describe("catalogo, sucursales y marketing ES/EN", () => {

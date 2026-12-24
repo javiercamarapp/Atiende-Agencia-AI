@@ -9,6 +9,8 @@
 // TODAS las verticales cuyo GRANT de escritura hoy es exclusivo de `service_role`
 // (ver migrations/007_admin_backoffice_grants_and_policies.sql, comentario de
 // cabecera, para el detalle completo de por qué eso queda fuera de esta fase).
+// (El alta y la activación tienen su propia ruta y sus funciones SQL: routes/alta-sucursal.ts.)
+// `POST .../sucursales/:branchId/copiar-menu` da de alta en la sucursal los productos de otra de la misma organización.
 // `PATCH .../sucursales/:branchId` edita SOLO lo que vive en
 // `restaurantes.branch_detail` (teléfono/dirección/coordenadas/slug/orden).
 import { Hono } from "hono";
@@ -151,6 +153,38 @@ export function restaurantesAdminBranchesRoutes(deps: AppDeps): Hono<CoreAuthHon
     });
     logEvent(c, "info", "restaurantes_admin_sucursal_actualizada", { actorUserId: c.get("userId"), organizationId, branchId });
     return c.json({ branch: serializeBranch(updated) });
+  });
+
+  // Copiar el menú de otra sucursal (precio y disponibilidad). Es de owner/admin, como cualquier precio; nunca pisa lo que el destino ya tiene.
+  app.post("/v1/restaurantes/:propertyId/admin/sucursales/:branchId/copiar-menu", async (c) => {
+    assertAccion(c, "catalogo.precio");
+    const organizationId = c.get("organizationId");
+    const branchId = c.req.param("branchId");
+    const { desde } = await readJsonCapped<{ readonly desde?: unknown }>(c.req.raw, 1024);
+    if (typeof desde !== "string" || desde.length === 0 || desde.length > 100) throw Errors.validation("desde: indica de qué sucursal copiar el menú.");
+    if (desde === branchId) throw Errors.validation("Elige una sucursal distinta.");
+    await assertBranchInScope(deps, c, organizationId, branchId);
+    await assertBranchInScope(deps, c, organizationId, desde);
+    const repo = deps.restaurantesRepo(c.get("db"));
+    const sucursales = await repo.listBranchesForOrganizationAdmin(organizationId);
+    const origen = sucursales.find((b) => b.propertyId === desde);
+    const destino = sucursales.find((b) => b.propertyId === branchId);
+    if (!origen || !destino) throw Errors.notFound("Sucursal no encontrada.");
+    const copiados = await repo.copiarMenuDeSucursal(organizationId, desde, branchId);
+    if (copiados > 0) {
+      await repo.registrarAuditoria({
+        organizationId,
+        actorUserId: c.get("userId"),
+        action: "producto.menu_copiado_de_sucursal",
+        entityType: "producto",
+        entityId: branchId,
+        campo: "menu",
+        antes: null,
+        despues: `${copiados} productos de ${origen.name} a ${destino.name}`.slice(0, 500),
+      });
+    }
+    logEvent(c, "info", "restaurantes_admin_menu_copiado", { actorUserId: c.get("userId"), organizationId, origenId: desde, branchId, copiados });
+    return c.json({ copiados });
   });
 
   return app;

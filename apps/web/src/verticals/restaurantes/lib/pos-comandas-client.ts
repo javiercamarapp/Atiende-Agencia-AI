@@ -24,7 +24,7 @@ export interface ComandaPayloadWire {
   readonly tipo: "domicilio" | "recoger";
   readonly cliente: { readonly nombre: string; readonly telefono: string };
   readonly direccion?: { readonly texto: string; readonly colonia?: string; readonly referencias?: string };
-  readonly formaPago: "efectivo" | "tarjeta";
+  readonly formaPago: "efectivo" | "tarjeta" | "transferencia";
   readonly propina?: number;
   readonly items: readonly ItemComandaWire[];
   readonly notas?: string;
@@ -185,6 +185,16 @@ function pesos(n: number): string {
   return n.toFixed(2);
 }
 
+/** Texto de la forma de pago para teclear en el POS (en español: SoftRestaurant está en español). */
+const FORMA_PAGO_POS: Readonly<Record<string, string>> = { efectivo: "Efectivo", tarjeta: "Tarjeta", transferencia: "Transferencia" };
+
+/** Etiqueta visible de la forma de pago de una comanda, en el idioma activo. Un valor desconocido se dice «sin registrar», nunca «Efectivo». */
+export function etiquetaFormaPagoComanda(forma: string): string {
+  const tr = traductorActivo(restaurantesComandas);
+  if (forma === "efectivo" || forma === "tarjeta" || forma === "transferencia") return tr(`restaurantes.comandas.forma.${forma}`);
+  return tr("restaurantes.comandas.forma.sinDato");
+}
+
 /**
  * Texto plano en el orden en que se captura una comanda en SoftRestaurant: sucursal y tipo, cliente (con telefono completo: es
  * lo que se teclea), direccion, renglones con SU CODIGO POS y modificadores, forma de pago, propina y notas. Sin cobros ni
@@ -209,7 +219,7 @@ export function textoParaPos(c: ComandaWire): string {
     if (it.nota) lineas.push(`   Nota: ${it.nota}`);
   });
   lineas.push("");
-  lineas.push(`Forma de pago: ${p.formaPago === "tarjeta" ? "Tarjeta" : "Efectivo"}`);
+  lineas.push(`Forma de pago: ${FORMA_PAGO_POS[p.formaPago] ?? "Sin registrar"}`);
   if (p.propina !== undefined && p.propina > 0) lineas.push(`Propina: $${pesos(p.propina)} (solo con tarjeta)`);
   if (p.notas) lineas.push(`Notas: ${p.notas}`);
   return lineas.join("\n");

@@ -120,7 +120,7 @@ describe("LLM_MODELS_JSON: rol barato y rol escalado por entorno", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     const cfg = loadLlmModelsConfig(mixto);
     spy.mockRestore();
-    expect(buildRoleLadder(mixto, "hoteles:data_chat", cfg)![0]!.model).toBe("openai/gpt-6-luna");
-    expect(buildRoleLadder(mixto, `hoteles:${DATA_CHAT_RETRY_SUFFIX}`, cfg)!.map((p) => p.model)).toEqual(["deepseek/deepseek-v4-pro"]);
+    expect(buildRoleLadder(mixto, "restaurantes:data_chat", cfg)![0]!.model).toBe("openai/gpt-6-luna");
+    expect(buildRoleLadder(mixto, `restaurantes:${DATA_CHAT_RETRY_SUFFIX}`, cfg)!.map((p) => p.model)).toEqual(["deepseek/deepseek-v4-pro"]);
   });
 });

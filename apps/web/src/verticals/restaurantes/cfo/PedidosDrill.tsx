@@ -15,6 +15,7 @@ import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
 import { fetchPedidos, type ContextoCfo } from "./cfo-client.ts";
 import { describirFiltro } from "./contexto.ts";
 import { etiquetaCanal, etiquetaFormaPago, etiquetaSource, entero, minutos, pesosExactos, SIN_DATO } from "./formato.ts";
+import { diaCorto } from "./piezas-b.tsx";
 import { etiquetaRango, type FiltrosCfo } from "./filtros-url.ts";
 import { mensajeSinAccesoCfo, CfoNoDisponibleError, CfoSinAccesoError } from "./cfo-client.ts";
 
@@ -73,7 +74,7 @@ export function PedidosDrill({ abierto, onCerrar, api, base, filtros, filtroPedi
   return (
     <>
       <Dialog open={abierto} onOpenChange={(o) => !o && onCerrar()}>
-        <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto" data-testid="pedidos-drill">
+        <DialogContent className="max-h-[90dvh] max-w-5xl overflow-y-auto" data-testid="pedidos-drill">
           <DialogHeader>
             <DialogTitle>{t("restaurantes.cfo.pedidos.titulo")}</DialogTitle>
             <DialogDescription>
@@ -87,7 +88,7 @@ export function PedidosDrill({ abierto, onCerrar, api, base, filtros, filtroPedi
           ) : (
             <>
               {estado.avisos.length > 0 && (
-                <ul className="list-disc space-y-0.5 pl-4 text-xs text-muted-foreground">
+                <ul className="m-0 list-none space-y-0.5 p-0 text-xs text-muted-foreground">
                   {estado.avisos.map((a) => (
                     <li key={a}>{a}</li>
                   ))}
@@ -103,8 +104,8 @@ export function PedidosDrill({ abierto, onCerrar, api, base, filtros, filtroPedi
                 atributosFila={(p) => ({ "data-pedido": p.orderId })}
                 columnas={[
                   { id: "numero", encabezado: t("restaurantes.cfo.pedidos.col.pedido"), principal: true, celda: (p) => `#${p.orderNumber}` },
-                  { id: "dia", encabezado: t("restaurantes.cfo.pedidos.col.dia"), celda: (p) => `${p.diaNegocio} · ${p.horaLocal} h` },
-                  { id: "canal", encabezado: t("restaurantes.cfo.pedidos.col.canal"), celda: (p) => `${etiquetaCanal(p.canal)} · ${etiquetaSource(p.source)}` },
+                  { id: "dia", encabezado: t("restaurantes.cfo.pedidos.col.dia"), className: "whitespace-nowrap", celda: (p) => `${diaCorto(p.diaNegocio)} · ${p.horaLocal} h` },
+                  { id: "canal", encabezado: t("restaurantes.cfo.pedidos.col.canal"), className: "whitespace-nowrap", celda: (p) => `${etiquetaCanal(p.canal)} · ${etiquetaSource(p.source)}` },
                   { id: "estado", encabezado: t("restaurantes.cfo.pedidos.col.estado"), celda: (p) => <StatusBadge tone={statusTone(ORDER_STATUS_TONES, p.status)}>{ORDER_STATUS_LABELS[p.status as OrderStatus] ?? p.status}</StatusBadge> },
                   { id: "pago", encabezado: t("restaurantes.cfo.pedidos.col.pago"), celda: (p) => (p.paymentMethod ? etiquetaFormaPago(p.paymentMethod) : SIN_DATO) },
                   { id: "bruta", encabezado: t("restaurantes.cfo.pedidos.col.bruta"), alinear: "right", className: "tabular-nums", celda: (p) => pesosExactos(p.brutaCentavos) },

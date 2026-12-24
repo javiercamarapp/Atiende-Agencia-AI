@@ -70,8 +70,8 @@ describe("marcar leidas", () => {
 
 describe("enlaceInternoSeguro", () => {
   it("solo acepta rutas internas de una barra", () => {
-    expect(enlaceInternoSeguro("/hoteles/mi-hotel/tickets")).toBe("/hoteles/mi-hotel/tickets");
-    for (const malo of ["https://x.test", "//x.test", "javascript:alert(1)", "hoteles/x", "/a b", "/a\\b", '/a"b', null]) expect(enlaceInternoSeguro(malo), String(malo)).toBeNull();
+    expect(enlaceInternoSeguro("/restaurantes/mi-negocio/pedidos")).toBe("/restaurantes/mi-negocio/pedidos");
+    for (const malo of ["https://x.test", "//x.test", "javascript:alert(1)", "restaurantes/x", "/a b", "/a\\b", '/a"b', null]) expect(enlaceInternoSeguro(malo), String(malo)).toBeNull();
   });
 });
 

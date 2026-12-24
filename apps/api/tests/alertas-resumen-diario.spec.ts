@@ -17,7 +17,7 @@ describe("resumen diario -> alertas salientes", () => {
     // Un cron cuyo ultimo latido termino en error -> alerta CRITICA de salud (ver salud/motor.ts).
     const iso = new Date().toISOString();
     (deps.resumenDiarioRepo as InMemoryResumenDiarioRepository).seedCronHeartbeats([
-      { cronName: "/internal/hoteles/night-audit", lastStartedAt: iso, lastFinishedAt: iso, lastStatus: "error", lastError: "fallo cliente@correo.com", lastDurationMs: 1, consecutiveFailures: 1 },
+      { cronName: "/internal/restaurantes/tarea-de-prueba", lastStartedAt: iso, lastFinishedAt: iso, lastStatus: "error", lastError: "fallo cliente@correo.com", lastDurationMs: 1, consecutiveFailures: 1 },
     ]);
     const res = await buildApp(deps).request(CRON_PATH, { method: "POST", headers: { "x-atiende-internal-secret": deps.env.internalSecret } });
     expect(res.status).toBe(200);

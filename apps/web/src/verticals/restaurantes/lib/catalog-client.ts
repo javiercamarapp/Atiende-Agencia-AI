@@ -30,6 +30,9 @@ export interface Product {
   readonly isAvailable: boolean;
   readonly displayOrder: number;
   readonly searchKeywords: readonly string[];
+  /** El renglón exige elegir tortilla / lleva alcohol (misma regla que el agente). Ausentes con un servidor anterior. */
+  readonly eligeTortilla?: boolean;
+  readonly conAlcohol?: boolean;
   readonly branch: BranchProductState | null;
 }
 

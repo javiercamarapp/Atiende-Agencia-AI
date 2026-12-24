@@ -47,8 +47,7 @@ export interface RestaurantesKpiTestContext {
      * bastaba para probar que "admin" también pasa ese gate más angosto que
      * MANAGER_ROLES. */
     readonly admin: RestaurantesKpiStaff;
-    /** verticalRole "staff" (SÍ pasa MANAGER_ROLES), membership acotada SOLO a
-     * propertyIdA — nunca debe ver datos de propertyIdB en un KPI org-wide. */
+    /** verticalRole "staff" (SÍ pasa MANAGER_ROLES pero no `ventas.ver`), membership acotada SOLO a propertyIdA. */
     readonly staffSucursalA: RestaurantesKpiStaff;
     /** verticalRole "admin" con membership acotada SOLO a propertyIdA (PL-23: no puede tocar promociones de toda la organizacion). */
     readonly adminSucursalA: RestaurantesKpiStaff;

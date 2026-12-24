@@ -45,7 +45,7 @@ async function abrir() {
     await flushMicrotasks();
     await flushMicrotasks();
   });
-  const btn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Crear un código nuevo"))!;
+  const btn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Nueva promoción"))!;
   await act(async () => {
     click(btn);
   });
@@ -89,7 +89,7 @@ describe("PromocionesPage -- promociones automaticas", () => {
     });
     await submitForm(q("#restaurantes-promocion-nueva") as HTMLFormElement);
     expect(post()).toBeUndefined();
-    expect(document.body.textContent).toContain("necesita un canal");
+    expect(document.body.textContent).toContain("elige domicilio o recoger");
   });
 
   // QA-restaurantes-R1-botones-17: el error del formulario debe verse DENTRO del dialogo, no detras del overlay.
@@ -104,7 +104,7 @@ describe("PromocionesPage -- promociones automaticas", () => {
     });
     await submitForm(q("#restaurantes-promocion-nueva") as HTMLFormElement);
     const dialogo = q('[role="dialog"]');
-    expect(dialogo.textContent).toContain("necesita un canal");
+    expect(dialogo.textContent).toContain("elige domicilio o recoger");
     expect(dialogo.querySelector('[role="alert"]')).not.toBeNull();
 
     // Rechazo del servidor (400): tambien dentro del dialogo.
@@ -166,7 +166,7 @@ describe("PromocionesPage -- promociones automaticas", () => {
       await flushMicrotasks();
     });
     const t = rendered.container.textContent!;
-    expect(t).toContain("Automática");
+    expect(t).toContain("Se aplica sola");
     expect(t).toContain("Solo recoger");
     expect(t).toContain("2x1");
   });

@@ -48,6 +48,7 @@ export const shell = {
   "shell.buscar.atajo": "Ctrl K",
   "shell.buscar.titulo": "Buscar en el panel",
   "shell.buscar.campo": "Busca una pantalla, cliente, pedido o producto",
+  "shell.buscar.campoPantallas": "Busca una pantalla",
   "shell.buscar.pantallas": "Pantallas",
   "shell.buscar.clientes": "Clientes",
   "shell.buscar.pedidos": "Pedidos",

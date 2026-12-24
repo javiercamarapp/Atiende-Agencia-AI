@@ -277,8 +277,9 @@ export async function fetchProcedencias(fetchImpl: typeof fetch, apiBaseUrl: str
 
 export interface MetricasCliente {
   readonly pedidos: number;
-  readonly totalGastado: number;
-  readonly ticketPromedio: number | null;
+  /** Gasto y ticket: ausentes para quien no ve ventas (`staff`). */
+  readonly totalGastado?: number;
+  readonly ticketPromedio?: number | null;
   readonly primeraCompra: string | null;
   readonly ultimaCompra: string | null;
   readonly frecuenciaDias: number | null;

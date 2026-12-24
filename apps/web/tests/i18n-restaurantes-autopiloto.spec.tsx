@@ -110,7 +110,7 @@ describe("autopiloto ES/EN", () => {
   it("programados en ingles", () => {
     rendered = renderComponent(<IdiomaProvider idiomaInicial="en">{pantallas()[1]![1]}</IdiomaProvider>);
     const texto = rendered.container.textContent ?? "";
-    for (const en of ["Moved to Received automatically 30 min before their time", "Send to kitchen now", "Cancel order", "goes to the kitchen at", "Delivery", "Scheduled"]) expect(texto, en).toContain(en);
+    for (const en of ["They move to Received 30 min before their time", "Send to kitchen now", "Cancel order", "goes to the kitchen at", "Delivery", "Scheduled"]) expect(texto, en).toContain(en);
     expect(texto).not.toContain("Enviar a cocina ahora");
   });
 });
@@ -127,7 +127,7 @@ describe("etiquetas de lib/ (idioma activo)", () => {
     expect(Object.keys(CALLBACK_RESULTADO_LABEL)).toEqual(["contactado", "no_contesto", "buzon", "numero_invalido", "reprogramar"]);
     expect(SLA_LABEL.vencido).toBe("Vencido");
     expect(textoEscalacion({ nivel: 2, minutosEspera: 9, sinCobertura: false, avisarAdministracion: true, destinatarios: [] })).toBe("9 min sin respuesta: avisar a administración");
-    expect(textoMotivoCallback("escalada:queja_grave")).toBe("Escalada: queja grave");
+    expect(textoMotivoCallback("escalada:queja_grave")).toBe("Pasó a una persona: queja grave");
     expect(antiguedadTexto("2026-10-02T15:30:00Z", AHORA)).toBe("hace 2 h 30 min");
   });
 

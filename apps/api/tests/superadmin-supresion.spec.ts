@@ -40,9 +40,9 @@ describe("GET /superadmin/supresion", () => {
       {
         match: /list_supresiones_for_superadmin/,
         respond: () => [
-          { tipo: "telefono", motivo: "baja", origen: "whatsapp.citas", total: "3", ultimo_en: "2026-10-01T10:00:00Z" },
+          { tipo: "telefono", motivo: "baja", origen: "whatsapp.restaurantes", total: "3", ultimo_en: "2026-10-01T10:00:00Z" },
           { tipo: "correo", motivo: "rebote", origen: "resend", total: 2, ultimo_en: null },
-          { tipo: "telefono", motivo: "baja", origen: "whatsapp.hoteles", total: 1, ultimo_en: "2026-09-30T10:00:00Z" },
+          { tipo: "telefono", motivo: "baja", origen: "whatsapp.plataforma", total: 1, ultimo_en: "2026-09-30T10:00:00Z" },
         ],
       },
     ]);

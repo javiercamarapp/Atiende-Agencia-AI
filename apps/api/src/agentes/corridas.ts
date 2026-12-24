@@ -1,6 +1,5 @@
 // Bitacora de corridas de agentes (SA-L-07): lo que escriben withHeartbeat (cada corrida de cron) y los puntos
-// unicos de salida del turno de los agentes de WhatsApp (restaurantes, hoteles, citas) y el borrador de mensajeria
-// de rentas. Ver packages/db/migrations/0044_superadmin_corridas_y_panel_agentes.sql.
+// unicos de salida del turno de los agentes de WhatsApp. Ver packages/db/migrations/0044_superadmin_corridas_y_panel_agentes.sql.
 //
 // REGLA DURA: escribir la bitacora es best-effort. Un fallo (tabla sin migrar, conexion caida, error de SQL) NUNCA
 // tumba ni altera la corrida real: se traga, se deja un rastro en logs (solo el SQLSTATE, nunca el mensaje) y la
@@ -8,7 +7,7 @@
 // omite en silencio.
 //
 // TRANSACCIONES: cada escritura abre una sesion de SISTEMA PROPIA (`withAppSession({ userId: null })`), separada de la
-// transaccion de la operacion que se mide (el turno de WhatsApp o la ruta de rentas bajo `dbSession`): un error al
+// transaccion de la operacion que se mide (el turno de WhatsApp o una ruta bajo `dbSession`): un error al
 // escribir aqui no puede dejar abortada una transaccion ajena. Dentro de esa sesion propia el repositorio usa
 // SAVEPOINT, y la consulta del aviso in-app corre en OTRA sesion, despues de confirmar la corrida.
 import { emitirNotificacion, type DisparoCorrida, type EstadoCorrida } from "@atiende/db";

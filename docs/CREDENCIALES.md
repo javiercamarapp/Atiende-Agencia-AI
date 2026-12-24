@@ -49,6 +49,10 @@ Ningún código de servidor lee `SUPABASE_URL`, `SUPABASE_ANON_KEY` ni `SUPABASE
 | `WHATSAPP_CREDENTIALS_KEY` | `openssl rand -base64 32`, guardada en un gestor de secretos con respaldo | Sí | Cifra (AES-256-GCM) el token y el secreto de app de cada organización que usa su propia app de Meta (migración 0090, `apps/api/src/whatsapp-credenciales/`). El envío elige el token por número remitente y el webhook verifica contra la app dueña del número | Todo sigue con las credenciales de plataforma; la pantalla del superadmin dice "no disponible aún". Perderla vuelve ilegibles las credenciales guardadas (se recapturan) | No |
 | `WHATSAPP_CREDENTIALS_KEY_VERSION` | entero, default 1 | No | Versión de la llave escrita en cada sobre cifrado | Usa 1 | No |
 
+**Pendiente al conectar Meta (decide el dueño):** `vercel.json` manda `Cross-Origin-Opener-Policy: same-origin`, que corta la comunicación con ventanas
+emergentes de otro origen. El alta de WhatsApp por ventana de Meta (Embedded Signup) puede no recibir el resultado con ese valor; la alternativa habitual es
+`same-origin-allow-popups`. Sin probar todavía: comprobarlo con la app de Meta real antes de cambiarlo.
+
 Estados de entrega: la app de Meta debe estar suscrita al campo **`messages`** del webhook. Los `statuses` (`delivered`, `read`, `failed`)
 llegan por ese campo al mismo webhook firmado (`/v1/restaurantes/whatsapp/webhook`); sin la suscripción los avisos fallidos no se detectan.
 

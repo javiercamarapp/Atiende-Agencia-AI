@@ -49,6 +49,9 @@ const variables = (m: Mensaje | undefined): string[] => [...new Set(textos(m).fl
 const IGUALES_PERMITIDOS = new Set<string>([
   "Español (ES)",
   "English (EN)",
+  // Formatos de archivo.
+  "Excel",
+  "PDF",
   // Zonas horarias: nombre propio de la ciudad + su id IANA.
   "Tijuana (America/Tijuana)",
   "Chihuahua (America/Chihuahua)",
@@ -68,18 +71,14 @@ const IGUALES_PERMITIDOS = new Set<string>([
   "Soft Restaurant",
   "Model Ops",
   "Orgs",
-  "Radar",
   "{vertical} · {nombre}",
   // Atajo de teclado y unidad de minutos: se escriben igual en ingles.
   "Ctrl K",
   "{n} min",
   // Prestamos del ingles que el espanol de la consola ya usa tal cual.
   "Staff",
-  "Housekeeping",
-  "Bookkeeping",
   "Revenue",
   "Tickets",
-  "Auditor",
   // Paginas de restaurantes: terminos que en ingles se escriben igual.
   "Web",
   "POS",
@@ -101,13 +100,7 @@ const IGUALES_PERMITIDOS = new Set<string>([
   "{n} vertical",
   "Plan",
   "Onboarding",
-  // Resumen de hoteles: siglas de la industria hotelera y nombre del proceso, iguales en ingles.
-  "ADR",
-  "RevPAR",
-  "RevPAR · {periodo}",
-  "{propiedad} · RevPAR {periodo}: ",
   "OK",
-  "Night audit",
   "Callbacks",
   "General",
 ]);

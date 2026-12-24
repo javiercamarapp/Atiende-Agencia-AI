@@ -126,7 +126,7 @@ describe("SuperAdminWhatsappMetaPage", () => {
     );
     const r = montar();
     await esperar();
-    click(boton("Rotar", r.container));
+    click(boton("Cambiar claves", r.container));
     changeValue(document.body.querySelector("#wa-meta-access-token") as HTMLInputElement, "EAAGotroTokenDePrueba0123456789");
     await submitForm(document.body.querySelector("#form-whatsapp-meta") as HTMLFormElement);
     await esperar();
@@ -155,5 +155,57 @@ describe("SuperAdminWhatsappMetaPage", () => {
     await esperar();
     expect(enviado).toEqual({ phoneNumberId: "5550002", credencialId: CRED, propertyId: "00000000-0000-4000-8000-0000000000d2" });
     expect(r.container.textContent).toContain("Número asignado");
+  });
+});
+
+describe("mensajes que Meta debe aprobar", () => {
+  const PLANTILLA = {
+    nombre: "pedido_en_camino", categoria: "UTILITY", titulo: "Su pedido va en camino", cuando: "Cuando sale el repartidor.", vistaPrevia: "Su pedido con folio 1234 ya salió.",
+    variables: [{ nombre: "folio", ejemplo: "1234" }],
+    cuerpoMeta: { name: "pedido_en_camino", components: [{ type: "HEADER", text: "Su pedido va en camino" }, { type: "BODY", text: "Su pedido con folio {{1}} ya salió." }, { type: "FOOTER", text: "Mensaje automático" }] },
+    activaEnAtiende: false, enMeta: [] as { wabaId: string; estado: string | null }[],
+  };
+  const con = (plantillas: unknown) => vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.endsWith("/plantillas") ? json(plantillas) : json(DATOS))));
+
+  it("sin credencial: lo explica, muestra los pasos y deja copiar el JSON exacto y ver los textos", async () => {
+    con({ estado: "sin_credencial", cuentas: [], plantillas: [PLANTILLA] });
+    const writeText = vi.fn(async () => undefined);
+    vi.stubGlobal("navigator", Object.assign(Object.create(window.navigator) as Navigator, { clipboard: undefined }));
+    Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+    const r = montar();
+    await esperar();
+    const texto = r.container.textContent ?? "";
+    expect(texto).toContain("no tiene una app de Meta propia");
+    expect(texto).toContain("Administrador de WhatsApp");
+    expect(texto).toContain("Sin dato");
+    expect(texto).toContain("Sin activar");
+    click(boton("Copiar JSON", r.container));
+    await esperar();
+    expect(writeText).toHaveBeenCalledWith(JSON.stringify(PLANTILLA.cuerpoMeta, null, 2));
+    click(boton("Ver textos", r.container));
+    await esperar();
+    expect(document.body.textContent).toContain("Su pedido con folio {{1}} ya salió.");
+    expect(document.body.textContent).toContain("{{1}} = 1234");
+  });
+
+  it("con credencial: muestra el estado de Meta y avisa si las claves vencieron", async () => {
+    con({ estado: "leida", cuentas: [{ lectura: "ok" }], plantillas: [{ ...PLANTILLA, activaEnAtiende: true, enMeta: [{ wabaId: "1", estado: "APPROVED" }] }, { ...PLANTILLA, nombre: "otra", enMeta: [{ wabaId: "1", estado: null }] }] });
+    const r = montar();
+    await esperar();
+    expect(r.container.textContent).toContain("Aprobada");
+    expect(r.container.textContent).toContain("Sin crear");
+    r.unmount();
+    con({ estado: "leida", cuentas: [{ lectura: "token_invalido" }], plantillas: [PLANTILLA] });
+    const r2 = montar();
+    await esperar();
+    expect(r2.container.textContent).toContain("Meta rechazó las claves");
+  });
+
+  it("si la lectura falla, ofrece reintentar sin tumbar la pagina", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.endsWith("/plantillas") ? json({ error: "x" }, false) : json(DATOS))));
+    const r = montar();
+    await esperar();
+    expect(r.container.textContent).toContain("No se pudieron cargar los mensajes");
+    expect(r.container.textContent).toContain("App de PM");
   });
 });

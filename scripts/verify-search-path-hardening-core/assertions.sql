@@ -37,7 +37,7 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-0000000d9200', 'hoteles', 'Org Verify Search Path', 'org-verify-search-path')
+  ('00000000-0000-0000-0000-0000000d9200', 'restaurantes', 'Org Verify Search Path', 'org-verify-search-path')
 on conflict do nothing;
 
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -45,7 +45,7 @@ insert into core.staff_user (id, email, full_name, created_via) values
 on conflict do nothing;
 
 -- Positivo de `core.set_property_vertical`: el trigger copia
--- `organization.vertical` ('hoteles') a la fila al insertar -- se verifica en
+-- `organization.vertical` ('restaurantes') a la fila al insertar -- se verifica en
 -- el escenario 3, abajo, sobre esta misma fila ya persistida.
 insert into core.property (id, organization_id, name) values
   ('00000000-0000-0000-0000-0000000d9201', '00000000-0000-0000-0000-0000000d9200', 'Verify Search Path Property')
@@ -88,7 +88,7 @@ rollback;
 
 \echo '=== 3. set_property_vertical: INSERT sigue copiando organization.vertical -> property.vertical (positivo, sin cambios) ==='
 begin;
-select (vertical = 'hoteles')::int as deberia_ser_1 from core.property where id = '00000000-0000-0000-0000-0000000d9201';
+select (vertical = 'restaurantes')::int as deberia_ser_1 from core.property where id = '00000000-0000-0000-0000-0000000d9201';
 rollback;
 
 \echo '=== 4. set_property_vertical: organization_id inexistente sigue fallando por not-null (negativo, sin cambios) ==='

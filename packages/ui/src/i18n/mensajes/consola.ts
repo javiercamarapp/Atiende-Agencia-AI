@@ -12,4 +12,5 @@ export const consola = {
   "consola.vacio.sinSucursal": "Este negocio todavía no tiene ninguna sucursal configurada.",
   "consola.vacio.sinOrganizacion": "Esta organización todavía no tiene ninguna property configurada.",
   "consola.selector.sucursal": "Sucursal activa",
+  "consola.selector.todoElGrupo": "Todo el grupo",
 } as const satisfies ModuloEs;

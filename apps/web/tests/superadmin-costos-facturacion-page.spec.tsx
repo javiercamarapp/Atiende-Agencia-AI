@@ -88,7 +88,7 @@ describe("SuperAdminCostosFacturacionPage", () => {
     rendered = await montar("/superadmin/costos-facturacion?tab=nada");
     expect(rendered.container.querySelector('[data-testid="hija-consumo"]')).not.toBeNull();
     const pestanas = [...rendered.container.querySelectorAll('[role="tab"]')];
-    expect(pestanas.map((t) => t.textContent)).toEqual(["Consumo de IA", "Facturación", "Costos y margen", "P&L", "Contratos", "Planes y precios"]);
+    expect(pestanas.map((t) => t.textContent)).toEqual(["Consumo de IA", "Facturación", "Costos y margen", "Resultados", "Contratos", "Planes y precios"]);
     await act(async () => {
       const t = pestanas[4]!;
       t.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
@@ -130,7 +130,7 @@ describe("SuperAdminCostosFacturacionPage", () => {
 
   it("costoPorOperacion con cero operaciones es null con motivo; pestanaValida cae a consumo", () => {
     expect(costoPorOperacion(resumen({ operaciones: { valor: { total: 0, porVertical: [], serie14d: [], verticalesSinFuente: [] } } })).valor).toBeNull();
-    expect(costoPorOperacion(resumen({ operaciones: { valor: { total: 4, porVertical: [], serie14d: [], verticalesSinFuente: ["despachos"] } } }))).toEqual({ valor: 10, nota: "Operaciones sin fuente en: despachos." });
+    expect(costoPorOperacion(resumen({ operaciones: { valor: { total: 4, porVertical: [], serie14d: [], verticalesSinFuente: ["otro_giro"] } } }))).toEqual({ valor: 10, nota: "Operaciones sin fuente en: otro_giro." });
     expect(pestanaValida(null)).toBe("consumo");
     expect(pestanaValida("pyl")).toBe("pyl");
   });

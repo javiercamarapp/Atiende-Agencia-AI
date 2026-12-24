@@ -11,8 +11,8 @@ import { bearer, seguridadSetup } from "./superadmin-seguridad-fixtures.ts";
 import { NestedSavepointSession, type NestedSavepointHandler } from "./support/nested-savepoint-session.ts";
 
 const retencionFila = {
-  out_data_class: "citas_mensajes",
-  out_vertical: "citas",
+  out_data_class: "restaurantes_mensajes",
+  out_vertical: "restaurantes",
   out_description: "Mensajes",
   out_executor: "plataforma",
   out_default_days: 365,

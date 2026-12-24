@@ -47,7 +47,7 @@ export type { ArchivoExportado };
 
 /** Texto en espanol (referencia de pruebas); en pantalla se usa `mensajeSinAccesoCfo()`, que sigue al idioma activo. */
 // i18n-ignorar: espejo del catalogo (restaurantes.cfo.sinAcceso)
-export const MENSAJE_SIN_ACCESO_CFO = "Tu rol no tiene acceso al CFO";
+export const MENSAJE_SIN_ACCESO_CFO = "Tu rol no tiene acceso a Estadísticas";
 export const mensajeSinAccesoCfo = (): string => tr("restaurantes.cfo.sinAcceso");
 
 /** Base sin migrar (404/503 o `disponible: false`) en una LECTURA del CFO. Hereda de VozNoDisponibleError (los estados «no disponible» la reconocen) pero con texto propio del CFO. */

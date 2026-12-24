@@ -25,12 +25,23 @@ export const PERIOD_OPTIONS: ReadonlyArray<{ readonly id: StatsPeriod; readonly 
   },
 }));
 
+export interface CapacidadesCuenta {
+  /** `false` = ninguna sucursal tiene el agente de voz configurado. */
+  readonly voz?: boolean;
+  /** `false` = el agente de esta cuenta no recibe transferencias ni hay datos bancarios capturados. */
+  readonly transferencias?: boolean;
+}
+
 export interface BranchOption {
   readonly propertyId: string;
   readonly name: string;
   readonly slug: string;
   /** 113: logo publico de la sucursal; ausente/null (base sin migrar o sin logo) = monograma. */
   readonly logoUrl?: string | null;
+  /** Que usa la cuenta (señales del servidor). Campo ausente = no se sabe: se muestra todo, como antes. */
+  readonly capacidades?: CapacidadesCuenta;
+  /** "inactive" solo llega a dueño/administración de una cuenta que todavía no tiene ninguna sucursal activa. */
+  readonly status?: "active" | "inactive";
 }
 
 export interface SalesKpis {
@@ -141,19 +152,7 @@ export async function fetchBranches(fetchImpl: typeof fetch, apiBaseUrl: string,
   return body.branches;
 }
 
-// Hallazgo de auditoría (rubro 19, multi-organización, severidad MEDIA, "cadena de
-// restaurantes con 2+ sucursales solo opera la primera"): RestaurantesShell.tsx
-// fijaba `branches[0]!.propertyId` sin importar cuántas sucursales trajera
-// `fetchBranches` de arriba, aunque GET .../admin/branches ya devuelve la lista
-// COMPLETA de sucursales activas de la organización -- una cadena real con más de
-// una sucursal jamás podía operar la segunda en adelante desde el panel (Pedidos,
-// Historial, el propio Dashboard de KPIs, todos colgados de ese único `propertyId`
-// fijo). MISMO patrón exacto que ya resolvió esto en hoteles/despachos/rentas
-// (`resolveActivePropertyId` de hoteles/lib/discovery-client.ts, leído primero como
-// plantilla): función pura que respeta la selección del staff en el selector nuevo
-// de RestaurantesShell.tsx y solo cae a la primera sucursal como default inicial (o
-// si la selección persistida quedó obsoleta -- sucursal reasignada/dada de baja
-// entre sesiones).
+// Sucursal activa: respeta la elegida en el selector y cae a la primera como default (o si la persistida ya no existe).
 export function resolveActivePropertyId(branches: readonly BranchOption[], selectedPropertyId: string | null): string | null {
   if (branches.length === 0) return null;
   if (selectedPropertyId !== null && branches.some((b) => b.propertyId === selectedPropertyId)) return selectedPropertyId;

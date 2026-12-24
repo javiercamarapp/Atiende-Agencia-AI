@@ -13,7 +13,7 @@
 // vacia y la razon; el interruptor de cada agente se lee aparte (puede existir aunque la 0044 no).
 import { Hono } from "hono";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { VERTICALES_RETIRADAS } from "@atiende/core-tenancy";
+import { isVertical } from "@atiende/core-tenancy";
 import type { AgentPanelRow, AgentRunRow, EstadoCorrida, PlatformSwitchRow } from "@atiende/db";
 import { Errors } from "../errors.ts";
 import { isSwitchableTarget } from "../platform-switches.ts";
@@ -30,9 +30,10 @@ const LIMITE_MAXIMO = 200;
 const LIMITE_DEFECTO = 50;
 
 const usd = (micro: number): number => Math.round(micro) / 1_000_000;
-// Atiende solo opera restaurantes: el catalogo de la base aun trae los agentes de las verticales retiradas (citas, despachos,
-// hoteles...). El panel no los muestra; su bitacora historica sigue en /superadmin/agentes/corridas.
-const RETIRADAS: ReadonlySet<string> = new Set(VERTICALES_RETIRADAS);
+// Atiende solo opera restaurantes: el catalogo de la base puede traer agentes historicos de otros giros y el panel no los
+// muestra (lista permitida: restaurantes y los agentes de la propia plataforma). Su bitacora sigue en /superadmin/agentes/corridas.
+const AMBITOS_PLATAFORMA: ReadonlySet<string> = new Set(["plataforma", "superadmin", "reportes"]);
+const agenteVisible = (vertical: string): boolean => isVertical(vertical) || AMBITOS_PLATAFORMA.has(vertical);
 
 function serializarCorrida(r: AgentRunRow) {
   return {
@@ -82,7 +83,7 @@ export function superadminAgentesRoutes(deps: AppDeps, opciones: { readonly ahor
       }
     }
 
-    const filas: readonly AgentPanelRow[] = panel.ok ? panel.data.filter((a) => !RETIRADAS.has(a.vertical)) : [];
+    const filas: readonly AgentPanelRow[] = panel.ok ? panel.data.filter((a) => agenteVisible(a.vertical)) : [];
     return c.json({
       disponible: panel.ok,
       ...(panel.ok ? {} : { razon: panel.razon === "no_migrado" ? RAZON_NO_MIGRADO : RAZON_ERROR }),

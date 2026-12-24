@@ -155,11 +155,11 @@ describe("AutomatizacionesPage", () => {
     rendered = renderComponent(<AutomatizacionesPage {...CTX} role="staff" />);
     await esperar();
     const texto = rendered.container.textContent ?? "";
-    expect(texto).toContain("Nada que escriba a un cliente o mueva dinero se ejecuta sin su aprobación");
+    expect(texto).toContain("Nada le escribe a un cliente ni mueve dinero sin tu aprobación");
     expect(texto).toContain("Hola, tu pedido #12 viene con unos 25 minutos de retraso.");
     expect(texto).toContain("25 min tarde");
     await pulsar(rendered.container.querySelector('button[aria-label="Aprobar: Avisar retraso del pedido #12"]')!);
-    expect(dialogo()?.textContent).toContain("El aviso NO se enviará");
+    expect(dialogo()?.textContent).toContain("El aviso no se enviará solo");
     expect(fetchMock.mock.calls.filter(([, init]) => (init as RequestInit | undefined)?.method === "POST")).toHaveLength(0);
     await pulsar([...dialogo()!.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Aprobar")!);
     const post = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "POST")!;
@@ -177,7 +177,7 @@ describe("AutomatizacionesPage", () => {
     stubPropuestas([]);
     rendered = renderComponent(<AutomatizacionesPage {...CTX} />);
     await esperar();
-    expect(rendered.container.textContent).toContain("No hay propuestas por decidir.");
+    expect(rendered.container.textContent).toContain("Nada por decidir");
     rendered.unmount();
     fetchMock = vi.fn(async () => respuesta({ disponible: false }));
     vi.stubGlobal("fetch", fetchMock);

@@ -7,12 +7,15 @@ import { describe, expect, it } from "vitest";
 import {
   AltaPropiedadError,
   InMemoryAltaPropiedadRepository,
+  PostgresAltaPropiedadRepository,
   recortarGuiones,
   slugSucursal,
   TOPE_PROPIEDADES_POR_ORGANIZACION,
   topePropiedadesPorOrganizacion,
   traducirErrorAltaPropiedad,
 } from "../src/alta-propiedad-repository.ts";
+
+import { AbortAwareFakeSession } from "./support/aborting-fake-session.ts";
 
 const MIGRACION = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../migrations/0071_alta_sucursal_propiedad.sql");
 
@@ -123,5 +126,17 @@ describe("la sucursal nace inactiva", () => {
     const creada = await repo.crearComoDueno("u1", { orgSlug: "resto", vertical: "restaurantes", nombre: "Centro", zonaHoraria: null });
     expect(creada.status).toBe("inactive");
     expect(repo.propiedadesDe("o1")).toEqual([{ id: creada.propertyId, nombre: "Centro", status: "inactive" }]);
+  });
+});
+
+describe("activar con pasos pendientes no deja abortada la transaccion del request", () => {
+  it("traduce el 55000 y la sesion sigue utilizable (la ruta responde 409 sin lanzar)", async () => {
+    const db = new AbortAwareFakeSession([
+      { match: /activar_propiedad_organizacion/, respond: () => Object.assign(new Error("activar_propiedad_organizacion: faltan pasos"), { code: "55000", detail: "menu,horario" }) },
+      { match: /select 1/, respond: () => [{ ok: 1 }] },
+    ]);
+    const err = await new PostgresAltaPropiedadRepository(db).activarComoDueno("u", { orgSlug: "o", vertical: "restaurantes", propertyId: "p" }).catch((e: unknown) => e);
+    expect(err).toMatchObject({ codigo: "incompleta", faltantes: ["menu", "horario"] });
+    expect((await db.query("select 1")).rows).toHaveLength(1);
   });
 });

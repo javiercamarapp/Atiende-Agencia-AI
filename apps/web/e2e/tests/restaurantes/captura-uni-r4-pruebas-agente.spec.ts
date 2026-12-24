@@ -39,7 +39,7 @@ test.describe("UNI-R4 pruebas del agente @recorrido", () => {
     await expect(iniciar).toBeHidden();
     const campo = chat(page).getByLabel("Mensaje de prueba");
     await expect(campo).toBeFocused();
-    await expect(chat(page)).toContainText("no se crean pedidos ni se avisa a nadie");
+    await expect(chat(page)).toContainText("no crea pedidos ni avisa a nadie");
     await campo.fill("hola, buenas tardes");
     await campo.press("Enter");
     await expect(chat(page).getByText("bienvenido a Taquería El Faro")).toBeVisible();

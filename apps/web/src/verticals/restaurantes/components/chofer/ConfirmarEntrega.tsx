@@ -27,7 +27,7 @@ export interface ConfirmarEntregaProps {
 
 export function ConfirmarEntrega({ entrega, onCerrar, onConfirmar }: ConfirmarEntregaProps) {
   const t = useT(restaurantesComun, restaurantesChofer);
-  const ofreceCobro = entrega !== null && entrega.pago.forma !== "tarjeta";
+  const ofreceCobro = entrega !== null && entrega.pago.forma !== "tarjeta" && entrega.pago.forma !== "transferencia";
   return (
     <ConfirmDialog
       // La llave reinicia el campo con el total de CADA pedido (el dialogo conserva su estado entre usos).

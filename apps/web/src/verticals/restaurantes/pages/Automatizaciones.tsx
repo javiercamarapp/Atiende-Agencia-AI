@@ -4,7 +4,7 @@
 // Datos: GET/POST .../admin/propuestas (owner/admin/staff; la base filtra: el staff ve solo agotados y avisos de su sucursal).
 import { useCallback, useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
-import { Button, Callout, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, Tabs, TabsList, TabsTrigger, notify, useConfirm, useT } from "@atiende/ui";
+import { Button, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, Tabs, TabsList, TabsTrigger, notify, useConfirm, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesAutomatizaciones } from "@atiende/ui/i18n/restaurantes/automatizaciones";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
@@ -124,7 +124,6 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
   return (
     <PageContainer padding="none" className="gap-3">
       <PageHeader titulo={t("restaurantes.automatizaciones.titulo")} descripcion={t("restaurantes.automatizaciones.descripcion")} />
-      <Callout tone="info">{t("restaurantes.automatizaciones.regla")}</Callout>
       <Tabs value={vista} onValueChange={(v) => setVista(v === "historial" ? "historial" : "pendientes")}>
         <TabsList>
           <TabsTrigger aria-controls={undefined} value="pendientes">{t("restaurantes.automatizaciones.vista.pendientes")}</TabsTrigger>

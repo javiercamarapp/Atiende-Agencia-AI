@@ -48,12 +48,12 @@ describe("SuperAdminImpersonacionPage", () => {
   it("muestra el estado de carga primero, y después el estado vacío real sin sesiones ni bitácora", async () => {
     stubFetch({});
     rendered = renderPage();
-    expect(rendered.container.textContent).toContain("Cargando impersonación");
+    expect(rendered.container.textContent).toContain("Cargando el registro de entradas");
 
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("Impersonación de superadmin");
-    expect(rendered.container.textContent).toContain("Todavía no se ha iniciado ninguna sesión");
-    expect(rendered.container.textContent).toContain("Sin eventos de impersonación registrados");
+    expect(rendered.container.textContent).toContain("Entradas a las cuentas");
+    expect(rendered.container.textContent).toContain("Todavía nadie ha entrado a una cuenta");
+    expect(rendered.container.textContent).toContain("Todavía no hay movimientos");
   });
 
   it("estado de error cuando el fetch falla -- nunca se queda atorado en 'Cargando'", async () => {
@@ -63,7 +63,7 @@ describe("SuperAdminImpersonacionPage", () => {
     vi.stubGlobal("fetch", fetchMock);
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("No se pudo cargar el estado de impersonación");
+    expect(rendered.container.textContent).toContain("No se pudo cargar el registro de entradas");
   });
 
   it("renderiza una sesión activa con su tiempo restante y el botón de terminar", async () => {
@@ -89,8 +89,8 @@ describe("SuperAdminImpersonacionPage", () => {
     await esperarCarga();
 
     expect(rendered.container.textContent).toContain("org-1");
-    expect(rendered.container.textContent).toContain("Activa");
-    expect(rendered.container.textContent).toContain("15 min restantes");
+    expect(rendered.container.textContent).toContain("Abierta");
+    expect(rendered.container.textContent).toContain("quedan 15 min");
     const terminarBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Terminar");
     expect(terminarBtn).toBeDefined();
   });
@@ -107,7 +107,7 @@ describe("SuperAdminImpersonacionPage", () => {
     rendered = renderPage();
     await esperarCarga();
 
-    const iniciarBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Iniciar impersonación"));
+    const iniciarBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Entrar a una cuenta"));
     expect(iniciarBtn).toBeDefined();
     click(iniciarBtn!);
 
@@ -136,7 +136,7 @@ describe("SuperAdminImpersonacionPage", () => {
     rendered = renderPage();
     await esperarCarga();
 
-    const iniciarBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Iniciar impersonación"));
+    const iniciarBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Entrar a una cuenta"));
     click(iniciarBtn!);
 
     const orgInput = document.body.querySelector("#impersonacion-org-id") as HTMLInputElement;
@@ -153,5 +153,26 @@ describe("SuperAdminImpersonacionPage", () => {
     expect(capturedBody).toMatchObject({ organizationId: "org-1" });
     expect((capturedBody as { reason: string }).reason).toContain("SOP-9001");
     expect(capturedBody).not.toHaveProperty("durationMinutes");
+  });
+
+  it("con las cuentas de la pagina contenedora: cada sesion sale con su nombre y la cuenta se elige de una lista", async () => {
+    let cuerpo: unknown = null;
+    stubFetch({
+      sesiones: { available: true, sessions: [{ id: "s1", organizationId: "org-1", reason: "Revisar por que no llegan los pedidos.", actorEmail: null, startedAtMs: 0, expiresAtMs: 1, activa: false, remainingMs: 0 }] },
+      post: (_url, body) => {
+        cuerpo = body;
+      },
+    });
+    rendered = renderComponent(<SuperAdminImpersonacionPage apiBaseUrl="https://api.test" token="tok-123" cuentas={[{ id: "org-1", nombre: "Taquería El Faro" }]} incrustada />);
+    await esperarCarga();
+    expect(rendered.container.textContent).toContain("Taquería El Faro");
+    expect(rendered.container.textContent).not.toContain("org-1");
+    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Entrar a una cuenta"))!);
+    const lista = document.body.querySelector("#impersonacion-org-id") as HTMLSelectElement;
+    expect(lista.tagName).toBe("SELECT");
+    changeValue(lista, "org-1");
+    changeValue(document.body.querySelector("#impersonacion-motivo") as HTMLTextAreaElement, "Revisar por que no llegan los pedidos.");
+    await submitForm(document.body.querySelector("#form-iniciar-impersonacion") as HTMLFormElement);
+    expect(cuerpo).toMatchObject({ organizationId: "org-1" });
   });
 });

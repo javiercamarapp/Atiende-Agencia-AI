@@ -53,7 +53,7 @@ const CASOS: readonly Caso[] = [
     ruta: "/superadmin/seguridad",
     titulo: "Seguridad",
     pestanas: [
-      ["mfa", "MFA y bitácora de acciones"],
+      ["mfa", "Verificación y bitácora"],
       ["denegaciones", "Accesos denegados"],
     ],
     pagina: () => <SuperAdminSeguridadPestanasPage {...props} />,
@@ -63,7 +63,9 @@ const CASOS: readonly Caso[] = [
     titulo: "Privacidad",
     pestanas: [
       ["arco", "Solicitudes ARCO"],
-      ["supresion", "Supresión de contactos"],
+      ["cuentas", "Por cuenta"],
+      ["supresion", "No contactar"],
+      ["purgas", "Datos borrados"],
     ],
     pagina: () => <SuperAdminPrivacidadPestanasPage {...props} />,
   },
@@ -102,12 +104,5 @@ describe.each(CASOS)("$titulo", (caso) => {
   it("un ?tab= desconocido cae en la primera pestana", async () => {
     await montar(caso, "no-existe");
     expect(activa()).toBe(caso.pestanas[0]![1]);
-  });
-});
-
-describe("Operación", () => {
-  it("dice que la salud de los webhooks de Meta no está disponible aún, sin inventar cifras", async () => {
-    await montar(CASOS.find((c) => c.ruta === "/superadmin/operacion")!, null);
-    expect(rendered!.container.textContent).toContain("Salud de los webhooks de Meta: no disponible aún");
   });
 });

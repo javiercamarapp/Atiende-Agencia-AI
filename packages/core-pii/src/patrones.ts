@@ -1,8 +1,6 @@
 // Fuente UNICA de patrones de datos sensibles del monorepo (PL-10). Antes vivian copiados en
 // tres lugares: la redaccion de alertas salientes (apps/api/src/alertas/redaccion.ts) y la
-// redaccion de pagos de los tres webhooks de WhatsApp (domain-citas/hoteles/restaurantes
-// `redactSensitiveInfo`), y las copias de citas y hoteles ya habian divergido de la de
-// restaurantes (la tarjeta se comia el separador final y "1/2 orden" se redactaba como un
+// redaccion de pagos de los webhooks de WhatsApp (`redactSensitiveInfo`), y las copias ya habian divergido (la tarjeta se comia el separador final y "1/2 orden" se redactaba como un
 // vencimiento). Todo consumidor importa de aqui; agregar o ajustar un patron es un cambio en
 // UN archivo.
 //
@@ -31,8 +29,7 @@ export const PATRON_CVV = /\b(?:cvv|cvc|c\.?v\.?v\.?)\s*:?\s*\d{3,4}\b/gi;
 export const PATRON_VENCIMIENTO = /\b(?:0?[1-9]|1[0-2])\/(?:\d{4}|\d{2})\b/g;
 
 /**
- * Redaccion de datos de pago de un MENSAJE de cliente ANTES de persistirlo (WhatsApp de
- * citas/hoteles/restaurantes). Las etiquetas son parte del contrato: los tests de cada vertical
+ * Redaccion de datos de pago de un MENSAJE de cliente ANTES de persistirlo (WhatsApp). Las etiquetas son parte del contrato: los tests de cada vertical
  * las afirman y el historial guardado las muestra al staff.
  */
 export function redactarDatosDePago(texto: string): string {
@@ -68,6 +65,6 @@ export const PATRONES_SCRUB: ReadonlyArray<readonly [RegExp, Reemplazo]> = [
   // (se exigen >= 10 digitos reales y que no sea una fecha/hora ISO, para no destruir "2026-09-30")
   [/(?<![\w.])\+?\d[\d\s().-]{8,}\d(?![\w.])/g, (m) => (m.replace(/\D/g, "").length >= 10 && !ISO_FECHA.test(m) ? "[telefono]" : m)],
   // Cadenas largas tipo token (hex/base64 de 32+ caracteres)
-  // (se exige mezcla de letras y digitos: una ruta como "/internal/hoteles/identidad-purga" NO es un token)
+  // (se exige mezcla de letras y digitos: una ruta como "/internal/restaurantes/email-dispatch" NO es un token)
   [/\b[A-Za-z0-9+/_-]{32,}={0,2}(?![\w])/g, (m) => (/\d/.test(m) && /[A-Za-z]/.test(m) ? MARCA_REDACTADO : m)],
 ];

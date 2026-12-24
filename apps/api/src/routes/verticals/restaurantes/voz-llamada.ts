@@ -34,10 +34,11 @@ import {
   armarInstruccionLlamada,
   canonicalizeMexicanPhone,
   diaLocalSucursal,
+  emitirNotificacionConCorreo,
   instruccionConAjustes,
 } from "@atiende/domain-restaurantes";
 import type { FranjaVoz, ModoEntradaVoz, VozLlamadaRepository, VozModoEntradaKpiDia } from "@atiende/domain-restaurantes";
-import { emitirNotificacion, runWithSavepointFallback } from "@atiende/db";
+import { runWithSavepointFallback } from "@atiende/db";
 import { ESCALERA_VOZ, escalonAdmiteComponentes, eventosCostoLlamada, motivoComponenteInvalido, temperaturaParaLlamada } from "@atiende/voice-core";
 import type { ComponenteCosto, EscalonVoz, TramoLlamada } from "@atiende/voice-core";
 import { Errors } from "../../../errors.ts";
@@ -257,7 +258,7 @@ export function restaurantesVozLlamadaRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
       if (!sucursal) throw Errors.notFound("La sucursal no existe para esa organización.");
       // Ids del catalogo, literales (la prueba del catalogo verifica que este archivo los emite).
       const evento = body.nivel === "alcanzado" ? "restaurantes.voz.tope_mensual_alcanzado" : "restaurantes.voz.tope_mensual_80";
-      const resultado = await emitirNotificacion(db, { evento, organizationId, clave: `${organizationId}:${periodo}`, parametros: { usado: usd(usado), limite: usd(limite) }, entidadTipo: "voz_tope_mensual" });
+      const resultado = await emitirNotificacionConCorreo(db, { evento, organizationId, clave: `${organizationId}:${periodo}`, parametros: { usado: usd(usado), limite: usd(limite) }, entidadTipo: "voz_tope_mensual" });
       return c.json({ emitida: resultado.estado === "emitida", estado: resultado.estado });
     });
   });

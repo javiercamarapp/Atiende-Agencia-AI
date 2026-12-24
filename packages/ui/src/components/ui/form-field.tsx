@@ -66,7 +66,7 @@ export function FormField({ label, hint, error, required, id, className, childre
   }
 
   return (
-    <div className={cn("at-field grid gap-1.5", className)}>
+    <div className={cn("at-field grid content-start gap-1.5", className)}>
       <Label htmlFor={controlId}>
         {label}
         {required && (

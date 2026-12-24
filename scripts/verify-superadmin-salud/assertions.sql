@@ -1,8 +1,7 @@
--- Fixtures + escenarios de autorización para las 4 funciones nuevas de
+-- Fixtures + escenarios de autorización para las 3 funciones de
 -- `packages/db/migrations/0014_superadmin_salud_operativa.sql`
 -- (`core.record_cron_heartbeat` / `core.list_cron_heartbeats_for_superadmin` /
--- `core.get_outbox_health_for_superadmin`; la cuarta,
--- `core.list_licitaciones_source_runs_for_superadmin`, se quitó con la vertical en la 0105) -- MISMO patrón EXACTO
+-- `core.get_outbox_health_for_superadmin`) -- MISMO patrón EXACTO
 -- que `scripts/verify-superadmin-facturacion/assertions.sql`: cada escenario
 -- es su propia transacción (`begin;`...`rollback;`, nunca persiste nada
 -- salvo los fixtures de arriba), y el alias de la columna de verificación
@@ -15,7 +14,7 @@
 --   - staff-salud-a: staff REAL (member normal) de org-salud, sin ninguna
 --     autoridad de superadmin.
 --   - superadmin-salud: superadmin REAL (fila en core.platform_superadmin).
---   - org-salud: organización real (fila histórica de la vertical 'licitaciones', retirada en la 0105), con
+--   - org-salud: organización real, con
 --     staff-salud-a como 'member'.
 --   - `core.cron_heartbeat` se siembra con un INSERT directo (no vía la
 --     función -- esa autorización se prueba aparte, en su propia sección de
@@ -32,7 +31,7 @@ insert into core.platform_superadmin (staff_user_id) values
 on conflict do nothing;
 
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-0000000000e9', 'licitaciones', 'Org Salud', 'org-salud')
+  ('00000000-0000-0000-0000-0000000000e9', 'restaurantes', 'Org Salud', 'org-salud')
 on conflict do nothing;
 
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values

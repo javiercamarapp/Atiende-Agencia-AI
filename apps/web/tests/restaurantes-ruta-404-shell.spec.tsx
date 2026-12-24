@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// QA R1 restaurantes botones-11 (mismo patron que citas-ruta-404-shell): una ruta desconocida bajo
+// QA R1 restaurantes botones-11: una ruta desconocida bajo
 // `/restaurantes/:orgSlug/` se resuelve DENTRO del shell de restaurantes (la navegacion sigue
 // ahi y hay enlace al resumen); sin sesion redirige al login de restaurantes, y
 // `/restaurantes/login/...` no se confunde con un negocio llamado "login".

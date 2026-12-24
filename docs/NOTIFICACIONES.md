@@ -33,6 +33,48 @@ Cada persona puede apagar un tipo de aviso (`core.notification_preference`: orga
 pasan por `core.list_notification_preferences` / `core.set_notification_preference` (cada quien edita las suyas; owner/admin las de su
 equipo, un admin no las de un owner). Se editan en la pantalla Avisos (`/restaurantes/{orgSlug}/avisos`).
 
+## Correos
+
+Todos los correos salen por Resend y usan un solo marco: `packages/core-email/src/layout.ts` (tablas compatibles con Outlook y Gmail, modo oscuro, 390 px, texto plano
+derivado de la misma sección). Las plantillas de cuenta y de plataforma viven en `packages/core-email`; las de restaurante, en `packages/domain-restaurantes/src/emails`.
+Las imágenes se hospedan en `apps/web/public/email`. Un correo nuevo se agrega a `scripts/vista-previa-correos/correos.ts`: así entra a la vista previa y a la prueba
+`apps/api/tests/correos-todos.spec.ts`. Vista previa sin enviar nada: `node --experimental-strip-types scripts/vista-previa-correos/render.ts [carpeta]`.
+
+| Correo | Disparador | Destinatario |
+|---|---|---|
+| Enlace de acceso | `POST /auth/magic-link/iniciar` | la cuenta de staff que lo pide |
+| Restablecer contraseña | `POST /auth/password-reset/solicitar` | la cuenta de staff |
+| Cambio de contraseña o de verificación en dos pasos | al completarse el cambio (cuenta, restablecimiento, 2FA de staff y de superadmin) | la propia cuenta |
+| Verificar correo | `POST /auth/email-verification/enviar` y `/reenviar` | la cuenta de staff |
+| Registro de restaurante / «ya tienes cuenta» | `POST /auth/registro/restaurantes/iniciar` | quien se registra |
+| Invitación al equipo | `POST .../admin/staff/invitaciones` y la del superadmin | la persona invitada |
+| Pedido confirmado | pedido creado con correo (canal web) | el cliente del pedido |
+| Novedad del pedido | Meta reporta como no entregado el WhatsApp de estado | el cliente del pedido, si dejó correo |
+| Cliente espera a una persona | tick de `promover-programados`, solo con `avisos_correo_escalera` | personal de la sucursal; dueño desde el nivel 3 |
+| Aviso de la campana | evento de `EVENTOS_CON_CORREO` recién emitido | owner/admin |
+| Resumen del día | cron `cierres-dia`, uno por organización | owner/admin |
+| Fin de prueba (7, 3, 1 y 0 días) | cron `prueba-avisos` | owner/admin |
+| Alerta de plataforma | cron con error, salud crítica, alertas del CFO | `ALERTAS_EMAIL_DESTINATARIOS` |
+| Resumen diario de plataforma | cron `resumen-diario` | superadmin |
+
+### Avisos de la campana que también salen por correo
+
+`emitirNotificacionConCorreo` (`packages/domain-restaurantes/src/avisos-correo-duenio.ts`) emite la notificación y, si se crearon filas nuevas, encola el correo en el outbox.
+Lista: `EVENTOS_CON_CORREO`. Reglas:
+
+- **Destinatarios**: `core.correo_destinatarios` (`packages/db/migrations/0114_correo_destinatarios.sql`, solo sistema) devuelve a cada owner/admin con acceso a la sucursal que no apagó
+  ni el tipo del evento ni el canal de correo. Sin esa función no sale ninguno de estos correos: no habría cómo respetar la preferencia. La campana no cambia.
+- **Interruptores** (pantalla Avisos, `GET`/`PUT .../admin/avisos/correo`, cada quien los suyos): `restaurantes.correo.avisos_urgentes` y `restaurantes.correo.resumen_dia`, guardados en
+  `core.notification_preference`; sin fila = encendido. El primero también apaga la escalera de «cliente espera a una persona» para owner/admin.
+- **Volumen**: a lo más un correo por tipo y destinatario en cada ventana (1, 6 o 24 horas según el evento) y, sumando tipos, 4 por persona y hora. Los críticos salen siempre, pero cuentan.
+- **Sin duplicar**: con `avisos_correo_escalera`, si esa conversación ya tiene un aviso abierto en la escalera no sale además el de «cliente espera».
+- No reciben correo las organizaciones demo o archivadas, ni las direcciones de la lista de supresión.
+
+### Trato
+
+A quien usa el panel (campana y correos) se le habla de «tú»; al cliente final del restaurante, de «usted». Lo verifican `packages/db/tests/notificaciones-catalogo.spec.ts` y
+`apps/api/tests/correos-todos.spec.ts`. Las alertas de plataforma se traducen a lenguaje claro en `apps/api/src/alertas/lenguaje-claro.ts` solo para el correo.
+
 ## Cómo agregar un evento
 
 1. Agregarlo a `CATALOGO_NOTIFICACIONES` (`packages/db/src/notificaciones/catalogo.ts`).
@@ -55,15 +97,17 @@ Un evento `pendiente` es un hueco declarado: la columna Productor dice qué falt
 | `restaurantes.pedido.programado_en_cocina` | operacion | atencion | owner/admin, staff | CalendarRange | `/restaurantes/{orgSlug}/pedidos` | un aviso por pedido (clave = id del pedido) | 3 d | conectado: `packages/domain-restaurantes/src/pedidos-programados-avisos.ts` (sale al promover el pedido a pending: cron promover-programados, el panel de pedidos al consultar o el adelanto manual) |
 | `restaurantes.pedido.programado_atrasado` | operacion | atencion | owner/admin, staff | TriangleAlert | `/restaurantes/{orgSlug}/pedidos` | un aviso por pedido atrasado (clave = id del pedido); sustituye al aviso normal de entrada a cocina | 3 d | conectado: `packages/domain-restaurantes/src/pedidos-programados-avisos.ts` (sale en lugar del aviso normal si el pedido entra a cocina con mas de 1 h de retraso (cron promover-programados, promocion al consultar el panel o adelanto manual)) |
 | `restaurantes.whatsapp.mensaje_muerto` | salud | atencion | owner/admin, staff | MessageSquareWarning | `/restaurantes/{orgSlug}/pedidos` | un aviso por mensaje muerto (clave = id del mensaje del outbox) | 3 d | conectado: `apps/api/src/routes/internal/whatsapp-dispatch.ts` |
+| `restaurantes.correo.no_entregado` | salud | atencion | owner/admin, staff | MessageSquareWarning | `/restaurantes/{orgSlug}/pedidos` | un aviso por correo (clave = id del correo en el outbox) | 3 d | conectado: `apps/api/src/routes/verticals/restaurantes/email-dispatch.ts` |
 | `restaurantes.whatsapp.entrega_fallida_pedido` | salud | atencion | owner/admin, staff | MessageSquareWarning | `/restaurantes/{orgSlug}/pedidos` | un aviso por mensaje fallido (clave = id del mensaje del outbox) | 3 d | conectado: `apps/api/src/routes/verticals/restaurantes/whatsapp.ts` (sale cuando Meta reporta `failed` por el webhook (statuses); el aviso de estado de un pedido tambien se respalda por correo si el cliente dejo uno) |
 | `restaurantes.whatsapp.entrega_fallida` | salud | atencion | owner/admin, staff | MessageSquareWarning | `/restaurantes/{orgSlug}/conversaciones` | un aviso por mensaje fallido (clave = id del mensaje del outbox) | 3 d | conectado: `apps/api/src/routes/verticals/restaurantes/whatsapp.ts` (mismo productor que el aviso de pedido, para los mensajes que no son un aviso de estado de pedido) |
-| `restaurantes.whatsapp.entregas_fallidas_varias` | salud | critica | owner/admin, staff | MessageSquareWarning | `/restaurantes/{orgSlug}/agente-whatsapp` | un aviso por organizacion por hora (clave = organizacion + hora UTC); sustituye a los avisos individuales cuando hay mas de 5 fallos en una hora | 3 d | conectado: `apps/api/src/routes/verticals/restaurantes/whatsapp.ts` (agrupa los fallos de entrega para no inundar la campana) |
+| `restaurantes.whatsapp.entregas_fallidas_varias` | salud | critica | owner/admin, staff | MessageSquareWarning | `/restaurantes/{orgSlug}/conversaciones` | un aviso por organizacion por hora (clave = organizacion + hora UTC); sustituye a los avisos individuales cuando hay mas de 5 fallos en una hora | 3 d | conectado: `apps/api/src/routes/verticals/restaurantes/whatsapp.ts` (agrupa los fallos de entrega para no inundar la campana) |
 | `restaurantes.whatsapp.aviso_en_camino_sin_plantilla` | agentes | atencion | owner/admin | MessageSquareWarning | `/restaurantes/{orgSlug}/agente-whatsapp` | una por organizacion (clave fija falta_plantilla) | 30 d | conectado: `packages/domain-restaurantes/src/postgres-repository.ts` (sale la primera vez que un pedido pasa a en_camino fuera de la ventana de 24 h sin plantilla aprobada del evento order.en_camino (migracion 107; docs/restaurantes/AVISO-EN-CAMINO.md)) |
 | `restaurantes.handoff.solicitado` | agentes | atencion | owner/admin, staff | UserRoundCog | `/restaurantes/{orgSlug}/conversaciones` | una por conversacion derivada | 3 d | conectado: `packages/domain-restaurantes/src/conversaciones/postgres-repository.ts` |
-| `restaurantes.voz.llamada_escalada` | agentes | atencion | owner/admin, staff | PhoneCall | `/restaurantes/{orgSlug}/agente-voz` | una por llamada | 3 d | conectado: `apps/api/src/routes/verticals/restaurantes/voz-interno.ts` |
+| `restaurantes.voz.llamada_escalada` | agentes | atencion | owner/admin, staff | PhoneCall | `/restaurantes/{orgSlug}/conversaciones?ver=llamadas` | una por llamada | 3 d | conectado: `apps/api/src/routes/verticals/restaurantes/voz-interno.ts` |
 | `restaurantes.voz.proveedor_con_fallas` | salud | atencion | owner/admin | TriangleAlert | `/restaurantes/{orgSlug}/agente-voz` | una por sucursal por hora | 2 d | conectado: `apps/api/src/routes/verticals/restaurantes/voz-interno.ts` |
 | `restaurantes.callback.pendiente` | agentes | atencion | owner/admin, staff | PhoneCall | `/restaurantes/{orgSlug}/conversaciones` | una por solicitud de contacto (clave = id) | 3 d | conectado: `packages/domain-restaurantes/src/postgres-repository.ts` |
 | `restaurantes.cliente.llego` | operacion | critica | owner/admin, staff | MapPin | `/restaurantes/{orgSlug}/pedidos` | una por aviso de llegada (clave = id de la solicitud de contacto) | 1 d | conectado: `packages/domain-restaurantes/src/postgres-repository.ts` (sale con registrar_contacto(reason: cliente_llego) del agente de WhatsApp) |
+| `restaurantes.sucursal.activada` | onboarding | info | owner/admin, staff | Store | `/restaurantes/{orgSlug}/sucursales` | una por sucursal (clave = id de la sucursal) | 7 d | conectado: `apps/api/src/routes/alta-sucursal.ts` |
 | `restaurantes.operacion.lluvia_encendida` | operacion | atencion | owner/admin, staff | CloudRain | `/restaurantes/{orgSlug}/en-vivo` | una por cambio (clave = sucursal + momento del cambio) | 1 d | conectado: `packages/domain-restaurantes/src/postgres-repository.ts` (sale de cambiarLluvia: interruptor «Lluvia» de En vivo, owner/admin/staff con alcance a la sucursal; migracion 115) |
 | `restaurantes.operacion.lluvia_apagada` | operacion | info | owner/admin, staff | CloudSun | `/restaurantes/{orgSlug}/en-vivo` | una por cambio (clave = sucursal + momento del cambio) | 1 d | conectado: `packages/domain-restaurantes/src/postgres-repository.ts` (sale de cambiarLluvia: interruptor «Lluvia» de En vivo; migracion 115) |
 | `restaurantes.voz.tope_mensual_80` | cobranza | atencion | owner/admin | Gauge | `/restaurantes/{orgSlug}/agente-voz` | una por organizacion por mes (clave = organizacion + periodo) | 10 d | conectado: `apps/api/src/routes/verticals/restaurantes/voz-llamada.ts` (lo avisa el worker de telefonia al abrir una llamada; el tope vive en su configuracion (VOICE_TOPE_MENSUAL_USD / tabla DNIS)) |
@@ -76,7 +120,7 @@ Un evento `pendiente` es un hueco declarado: la columna Productor dice qué falt
 | `restaurantes.pedido.estancado` | operacion | atencion | owner/admin, staff | Hourglass | `/restaurantes/{orgSlug}/pedidos` | una por pedido (clave = id del pedido) | 3 d | conectado: `packages/domain-restaurantes/src/avisos-operativos.ts` (sale en el tick /internal/restaurantes/promover-programados (cada 5 min) desde la migracion 076; no cierra nada solo: lo decide una persona (un listo para recoger si pasa a no_recogido por el autopiloto)) |
 | `restaurantes.reparto.solicitud_manual` | operacion | atencion | owner/admin, staff | Truck | `/restaurantes/{orgSlug}/pedidos` | una por pedido (clave = reparto: + id del pedido) | 1 d | conectado: `packages/domain-restaurantes/src/postgres-repository.ts` (sale cuando el agente de WhatsApp (perfil distinto de taqueria_pm) registra un pedido a domicilio y encola su solicitud en restaurantes.solicitud_reparto con estado no_disponible (migracion 108): requiere contactos de reparto registrados y la plantilla servicio_nuevo aprobada en Meta) |
 | `restaurantes.pedido.incidencia_repartidor` | operacion | atencion | owner/admin, staff | Truck | `/restaurantes/{orgSlug}/pedidos` | una por incidencia (clave = id del pedido + minuto UTC del reporte) | 3 d | conectado: `apps/api/src/routes/verticals/restaurantes/repartidor-orders.ts` |
-| `restaurantes.comanda.captura_manual_vencida` | operacion | atencion | owner/admin, staff | ClipboardList | `/restaurantes/{orgSlug}/comandas-pos` | una por comanda (clave = id de la comanda) | 2 d | conectado: `packages/domain-restaurantes/src/softrestaurant/alerta-vencida.ts` (sale en el tick /internal/restaurantes/softrestaurant-dispatch (cada 5 min), antes de revisar si hay adaptador real; el umbral por sucursal (5 min por omision) se fija en Comandas al POS) |
+| `restaurantes.comanda.captura_manual_vencida` | operacion | atencion | owner/admin, staff | ClipboardList | `/restaurantes/{orgSlug}/comandas-pos` | una por comanda (clave = id de la comanda) | 2 d | conectado: `packages/domain-restaurantes/src/softrestaurant/alerta-vencida.ts` (sale en el tick /internal/restaurantes/promover-programados (cada 5 min), haya o no adaptador real; el umbral por sucursal (5 min por omision) se fija en Comandas al POS) |
 | `restaurantes.proveedor.falla` | salud | critica | owner/admin | TriangleAlert | `/restaurantes/{orgSlug}/configuracion` | una por proveedor por dia | 7 d | conectado: `packages/domain-restaurantes/src/alertas-duenio/proveedor.ts` (sale en el despachador /internal/whatsapp/dispatch (cada 5 min) cuando una organizacion acumula 3 o mas fallas de Meta o de la red en la corrida y ningun envio exitoso; la ventana es la corrida, no hay estado entre ticks) |
 | `restaurantes.whatsapp.token_invalido` | salud | critica | owner/admin | KeyRound | `/restaurantes/{orgSlug}/configuracion` | una por organizacion por dia (clave = proveedor y fecha de Merida) | 7 d | conectado: `packages/domain-restaurantes/src/alertas-duenio/proveedor.ts` (sale de inmediato en el despachador /internal/whatsapp/dispatch al recibir el error 190 de Graph API; los avisos a 14, 7 y 1 dia de la expiracion los recibe el operador de la plataforma (superadmin.whatsapp.token_por_vencer), no el dueno) |
 | `restaurantes.marketing.borrador_listo` | aprobaciones | atencion | owner/admin | Megaphone | `/restaurantes/{orgSlug}/campanas` | una por campana (clave = id de la campana) | 7 d | conectado: `packages/domain-restaurantes/src/marketing/campanas.ts` (sale en el tick /internal/restaurantes/promover-programados (cada 5 min; la base crea a lo sumo un borrador por organizacion, segmento y dia); apagado por omision: requiere activar marketing_config y la migracion 052) |
@@ -134,6 +178,7 @@ Un evento `pendiente` es un hueco declarado: la columna Productor dice qué falt
 | `superadmin.costo.ia_umbral` | cobranza | atencion | superadmins de plataforma | Gauge | `/superadmin/consumo-ia` | una por umbral (80, 100) por mes | 31 d | conectado: `apps/api/src/production/llm-usage-gateway-adapters.ts` |
 | `superadmin.llm.fallback_alto` | salud | atencion | superadmins de plataforma | Shuffle | `/superadmin/consumo-ia` | una por hora | 3 d | conectado: `apps/api/src/production/llm-usage-gateway-adapters.ts` |
 | `superadmin.llm.modelo_caido` | salud | critica | superadmins de plataforma | TriangleAlert | `/superadmin/salud` | una por modelo por dia | 7 d | conectado: `apps/api/src/production/llm-gateway.ts` |
+| `superadmin.llm.sin_saldo` | salud | critica | superadmins de plataforma | TriangleAlert | `/superadmin/costos-facturacion?tab=consumo` | una por hora (clave = hora UTC) | 3 d | conectado: `apps/api/src/production/llm-gateway.ts` (también sale por los canales de alertas) |
 | `superadmin.organizacion.onboarding_listo` | onboarding | info | superadmins de plataforma | CircleCheckBig | `/superadmin/organizaciones/{entidadId}` | una por organizacion, para siempre (marcador persistente core.org_onboarding_aviso) | 30 d | conectado: `apps/api/src/routes/internal/superadmin-mantenimiento.ts` (el cron de mantenimiento llama a core.avisar_organizaciones_listas_for_system (0052), que marca el marcador persistente y devuelve las organizaciones a avisar, y emite una notificacion por cada una en la misma transaccion; nunca desde un GET) |
 | `superadmin.organizacion.accion_pendiente` | aprobaciones | atencion | superadmins de plataforma | UserRoundCheck | `/superadmin/organizaciones?tab=gestion` | una por solicitud | 2 d | conectado: `apps/api/src/routes/superadmin-organizaciones.ts` |
 | `superadmin.organizacion.miembro_aceptado` | onboarding | info | superadmins de plataforma | UserRoundCheck | `/superadmin/organizaciones/{entidadId}` | una por invitacion | 14 d | conectado: `apps/api/src/routes/superadmin-organizaciones-equipo.ts` (POST /auth/accept-invite llama a core.superadmin_invite_acceptance_for_system (0053, solo sistema) y emite en su propia transaccion; solo para invitaciones creadas por un superadmin) |

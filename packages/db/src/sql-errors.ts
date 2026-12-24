@@ -108,7 +108,7 @@ export function isNoUniqueOrExclusionConstraintError(err: unknown): boolean {
 /** Clasificación compartida de "migración pendiente" -- el trío de SQLSTATE
  *  que este monorepo ya usa en varios puertos para degradar a un vacío
  *  honesto contra la base real sin migrar (ver `authz-audit-repository.ts`/
- *  `impersonation-repository.ts`/`domain-rentas/postgres-repository.ts`,
+ *  `impersonation-repository.ts`,
  *  cada uno con su propia copia local -- este helper es la versión
  *  endurecida y reutilizable, mismo motivo que `isUndefinedFunctionError`
  *  arriba). `expectedFunctionName` se reenvía tal cual a

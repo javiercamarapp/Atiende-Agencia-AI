@@ -1,6 +1,5 @@
 // Formato de error uniforme para el propio middleware de core-auth: {code, message},
-// nunca un stack trace hacia el cliente. Subconjunto deliberadamente pequeño de
-// `hoteles/apps/api/src/lib/errors.ts` — solo los códigos que ESTE paquete necesita
+// nunca un stack trace hacia el cliente. Subconjunto deliberadamente pequeño: solo los códigos que ESTE paquete necesita
 // para autenticación/autorización; los errores de negocio de cada vertical (conflictos
 // de disponibilidad, límites de plan, etc.) siguen viviendo en `apps/api`, no aquí.
 
@@ -8,13 +7,16 @@ export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly headers?: Record<string, string>;
+  /** Datos de apoyo para la pantalla (que producto, que pedido); viajan en la respuesta, asi que nunca llevan datos personales. */
+  readonly details?: Readonly<Record<string, string>>;
 
-  constructor(status: number, code: string, message: string, headers?: Record<string, string>) {
+  constructor(status: number, code: string, message: string, headers?: Record<string, string>, details?: Readonly<Record<string, string>>) {
     super(message);
     this.name = "ApiError";
     this.status = status;
     this.code = code;
     this.headers = headers;
+    this.details = details;
   }
 }
 

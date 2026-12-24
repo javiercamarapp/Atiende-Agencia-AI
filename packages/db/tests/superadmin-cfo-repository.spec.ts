@@ -56,7 +56,7 @@ describe("PostgresCfoRepository -- mapeo", () => {
 
   it("organizacion sin cobranza ni tipo de cambio: nulls, no ceros", async () => {
     const fila = {
-      organization_id: "o2", organization_name: "Org2", organization_slug: "org2", vertical: "citas", org_status: "active",
+      organization_id: "o2", organization_name: "Org2", organization_slug: "org2", vertical: "restaurantes", org_status: "active",
       plan_id: null, plan_nombre: null, precio_base_mxn_centavos: null, precio_asiento_mxn_centavos: null, asientos_incluidos: null,
       billing_status: null, billing_seats: null, billing_period_end: null, sucursales_activas: 0,
       llm_micro_usd: 0, voz_micro_usd: 0, whatsapp_micro_usd: 0, telefonia_micro_usd: 0, otros_micro_usd: 0,
@@ -71,8 +71,8 @@ describe("PostgresCfoRepository -- mapeo", () => {
   it("snapshots: centavos a numero, null se conserva con su razon", async () => {
     const session = new AbortAwareFakeSession([
       { match: /list_billing_snapshots_for_superadmin/, respond: () => [
-        { organization_id: "o1", mes: "2026-08-01", vertical: "citas", org_status: "active", plan_id: "citas-estandar", billing_status: "activa", mrr_mxn_centavos: "59900", mrr_razon: null },
-        { organization_id: "o2", mes: "2026-08-01", vertical: "rentas", org_status: "active", plan_id: null, billing_status: null, mrr_mxn_centavos: null, mrr_razon: "sin_plan" },
+        { organization_id: "o1", mes: "2026-08-01", vertical: "restaurantes", org_status: "active", plan_id: "restaurantes-estandar", billing_status: "activa", mrr_mxn_centavos: "59900", mrr_razon: null },
+        { organization_id: "o2", mes: "2026-08-01", vertical: "restaurantes", org_status: "active", plan_id: null, billing_status: null, mrr_mxn_centavos: null, mrr_razon: "sin_plan" },
       ] },
     ]);
     const { snapshots } = await new PostgresCfoRepository(session).listSnapshots("u1", "2026-08-01", "2026-08-01");

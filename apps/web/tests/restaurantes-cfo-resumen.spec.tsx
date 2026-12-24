@@ -44,7 +44,8 @@ describe("<CfoResumen /> · con datos", () => {
     expect(tarjetas[1]!.getAttribute("data-destacada")).toBeNull();
     expect(primera.textContent).toContain("En juego");
     expect(primera.textContent).toContain("Por qué importa");
-    expect(primera.textContent).toContain("Impacto: $");
+    expect(primera.querySelector("[data-testid=hallazgo-impacto]")!.textContent).toMatch(/En juego\$/);
+    expect(tarjetas[1]!.textContent).toContain("Impacto: $");
     expect(primera.querySelector("[data-testid=hallazgo-cifra]")!.textContent!.length).toBeGreaterThan(0);
     // Semáforo con texto (nunca solo color).
     expect(primera.querySelector("[data-testid=semaforo]")!.textContent).toMatch(/Urgencia (alta|media|baja)/);
@@ -63,7 +64,7 @@ describe("<CfoResumen /> · con datos", () => {
     expect(texto()).not.toContain("llega pronto");
   });
 
-  it("los 12 KPI traen semáforo con texto, variación y chip de confianza donde la cifra no es medida", async () => {
+  it("los 12 KPI traen semáforo con texto (si se puede medir), variación y chip de confianza donde la cifra no es medida", async () => {
     await pintar(crearApiCfo());
     await listo();
     const kpis = qa("[data-testid=kpi-cfo]");
@@ -71,7 +72,8 @@ describe("<CfoResumen /> · con datos", () => {
       "ventas_netas", "pedidos", "ticket", "mix_domicilio", "descuento_pct", "cancelacion_pct", "costo_pedido_agente", "margen_contribucion", "clientes_activos", "frecuentes_pct", "tasa_cierre_agente", "entrega_p90",
     ]);
     for (const k of kpis) {
-      expect(k.querySelector("[data-testid=semaforo]")!.textContent!.length, k.getAttribute("data-kpi")!).toBeGreaterThan(0);
+      const sem = k.querySelector("[data-testid=semaforo]");
+      if (sem) expect(sem.textContent!.length, k.getAttribute("data-kpi")!).toBeGreaterThan(0);
       expect(k.querySelector("[data-testid=kpi-variacion]")!.textContent!.length).toBeGreaterThan(0);
     }
     const chips = qa("[data-testid=chip-confianza]");
@@ -101,7 +103,7 @@ describe("<CfoResumen /> · con datos", () => {
     await pintar(crearApiCfo());
     await listo();
     expect(q("[data-testid=cfo-titular]")!.textContent).toContain("Ventas por el agente");
-    expect(q("[data-testid=kpi-no-asignado]")!.textContent).toContain("No asignado");
+    expect(q("[data-testid=kpi-no-asignado]")!.textContent).toContain("toda la organización");
   });
 });
 
@@ -117,8 +119,8 @@ describe("<CfoResumen /> · cifras sin dato", () => {
     expect(valor.textContent).toBe("—");
     expect(valor.getAttribute("aria-label")).toBe("Ticket promedio: sin dato");
     expect(t.textContent).not.toMatch(/\$0(?!\d|,|\.\d)/);
-    expect(t.querySelector("[data-testid=kpi-variacion]")!.textContent).toBe("sin base");
-    expect(t.querySelector("[data-testid=semaforo]")!.getAttribute("data-estado")).toBe("sin_dato");
+    expect(t.querySelector("[data-testid=kpi-variacion]")!.textContent).toBe("sin comparación");
+    expect(t.querySelector("[data-testid=semaforo]")).toBeNull(); // «Sin dato» ya se lee en la cifra
   });
 
   it("un titular sin dato dice «—» y avisa; los bloques sin migrar se declaran como datos incompletos", async () => {
@@ -126,7 +128,7 @@ describe("<CfoResumen /> · cifras sin dato", () => {
     const vista = { ...base, bloques: { ventas: true, clientes: false, captura: false }, titular: { ...base.titular, cifra: { valor: null, confianza: "sin_dato", fuente: "cfo_ventas_diarias" } } };
     await pintar(crearApiCfo({ "GET /resumen": { status: 200, cuerpo: vista } }));
     await listo();
-    expect(q("[data-testid=cfo-titular] p:nth-of-type(2)")!.textContent).toBe("—");
+    expect(q("[data-testid=cfo-titular] strong")!.textContent).toBe("—");
     expect(q("[data-testid=cfo-avisos]")!.textContent).toContain("Datos incompletos");
     expect(q("[data-testid=cfo-avisos]")!.textContent).toContain("clientes y operación");
   });
@@ -143,13 +145,13 @@ describe("<CfoResumen /> · cifras sin dato", () => {
 describe("<CfoResumen /> · estados", () => {
   it("403: «Tu rol no tiene acceso al CFO» y ninguna cifra", async () => {
     await pintar(crearApiCfo({ "GET /resumen": { status: 403 } }));
-    await esperarHasta(() => texto().includes("Tu rol no tiene acceso al CFO"), "403");
+    await esperarHasta(() => texto().includes("Tu rol no tiene acceso a Estadísticas"), "403");
     expect(qa("[data-testid=kpi-cfo]")).toHaveLength(0);
   });
   it("base sin migrar (503 y disponible:false): estado honesto", async () => {
     for (const forzado of [{ status: 503 }, { status: 200, cuerpo: { disponible: false } }]) {
       await pintar(crearApiCfo({ "GET /resumen": forzado }));
-      await esperarHasta(() => texto().includes("El CFO aún no está disponible"), "no disponible");
+      await esperarHasta(() => texto().includes("Las estadísticas aún no están disponibles"), "no disponible");
       expect(qa("[data-testid=kpi-cfo]")).toHaveLength(0);
       rendered?.unmount();
     }
@@ -209,6 +211,6 @@ describe("<CfoResumen /> · conmutadores", () => {
     await pintar(crearApiCfo({ "GET /resumen": { status: 200, cuerpo: { ...base, kpis: { ...base.kpis, noAsignado: null } } } }), { alcance: { organizacionCompleta: false } });
     await listo();
     expect(q("[data-testid=kpi-no-asignado]")).toBeNull();
-    expect(texto()).not.toContain("No asignado");
+    expect(texto()).not.toContain("toda la organización");
   });
 });

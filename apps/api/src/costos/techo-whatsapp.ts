@@ -11,6 +11,7 @@
 // leido con `core.whatsapp_agente_techo_estado_for_system` (migracion 0102, solo sistema). Base sin la 0102 o error al leer -> se
 // atiende igual (`sin_medir`). La vista previa del panel (`modo: "preview"`) no se corta ni avisa: no es trafico de clientes.
 import { emitirNotificacion, isMigrationPendingError } from "@atiende/db";
+import { emitirNotificacionConCorreo } from "@atiende/domain-restaurantes";
 import type { TenancyEngine } from "@atiende/core-tenancy";
 import type { WhatsAppTurnHandler } from "@atiende/domain-restaurantes";
 
@@ -127,7 +128,7 @@ export function avisosTechoPostgres(engine: TenancyEngine): (aviso: AvisoGasto) 
     const clave = `${aviso.organizationId}:${aviso.periodo}:${aviso.montoUsd}`;
     const parametros = { gasto: aviso.gastoUsd, monto: aviso.montoUsd };
     await engine.withAppSession({ userId: null }, async (db) => {
-      await emitirNotificacion(db, {
+      await emitirNotificacionConCorreo(db, {
         evento: aviso.tipo === "corte" ? "restaurantes.whatsapp.gasto_corte" : "restaurantes.whatsapp.gasto_umbral",
         organizationId: aviso.organizationId,
         clave,

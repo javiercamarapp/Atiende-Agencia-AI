@@ -1,7 +1,6 @@
 // `hoyFechaNegocio`/`resolverZonaHorariaNegocio` (REQ-r6, ver comentario de
 // cabecera de `../src/fecha-negocio.ts`): cierra de raíz el bug real de
-// `todayIso()`/`hoyIso()` duplicado en `apps/api`/`apps/worker`/
-// `domain-licitaciones` -- `new Date().toISOString().slice(0, 10)` da el día
+// `todayIso()`/`hoyIso()` duplicado en varios sitios -- `new Date().toISOString().slice(0, 10)` da el día
 // UTC, que en Vercel (`TZ=UTC`) va un día ADELANTE del día real en
 // America/Mexico_City entre las 18:00 y las 23:59 hora local (00:00-05:59
 // UTC).

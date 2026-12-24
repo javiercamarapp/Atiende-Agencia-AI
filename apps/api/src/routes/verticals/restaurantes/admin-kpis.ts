@@ -1,12 +1,11 @@
 // Fase 3 restaurantes — dashboards de KPIs (ver diseño §2). PRIMERAS rutas de staff
 // autenticado de este vertical: hasta ahora `public.ts`/`voice-tools.ts`/`whatsapp.ts`
 // eran las únicas, y las tres son públicas o protegidas por `x-atiende-tool-secret`
-// (ver README.md del directorio). Mismo patrón reusado de `hoteles/folios.ts` /
-// `rentas/finanzas.ts`, SIN tocar `@atiende/core-auth`: monta sobre `:propertyId` con
+// (ver README.md del directorio). SIN tocar `@atiende/core-auth`: monta sobre `:propertyId` con
 // `requirePropertyMembership("propertyId")` (resuelve `organizationId` real desde la
-// membership verificada) y, dentro de cada handler, `assertVerticalRole(c,
-// MANAGER_ROLES)` — igual que el acceso a ClientesSection/AdminDashboard en el origen
-// (excluye `repartidor`).
+// membership verificada) y, dentro de cada handler, `assertAccion(c, "ventas.ver")`:
+// solo owner/admin. El `staff` (encargado o cajero) opera pedidos y no ve ventas; el
+// `repartidor` tampoco.
 //
 // Alcance por membership, no solo por org (diferencia real de fusion vs. origen): si la
 // membership del staff trae `propertyIds` restringido (no null), las 3 rutas de ventas/
@@ -18,10 +17,9 @@
 // `deps.coreRepo.findMembershipsByUserId` (el mismo puerto, ya production-ready, que
 // usan las rutas de login) — nunca vía una query cruda nueva contra `c.get("db")`.
 import { Hono } from "hono";
-import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
+import { authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import {
-  MANAGER_ROLES,
   isStatsPeriod,
   getSalesKpis,
   getSalesTrendKpis,
@@ -32,6 +30,8 @@ import {
 import type { RestaurantesRepository, StatsPeriod } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import type { AppDeps } from "../../../deps.ts";
+import { assertAccion } from "./permisos-accion.ts";
+import { leerCapacidadesDeCuenta } from "./capacidades-cuenta.ts";
 import { parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
 
 function parsePeriod(raw: string | undefined): StatsPeriod {
@@ -61,7 +61,7 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
 
   app.get("/v1/restaurantes/:propertyId/admin/kpis/sales", async (c) => {
     const repo = deps.restaurantesRepo(c.get("db"));
-    assertVerticalRole(c, MANAGER_ROLES);
+    assertAccion(c, "ventas.ver");
     const organizationId = c.get("organizationId");
     const period = parsePeriod(c.req.query("period"));
     const branchId = parseBranchId(c.req.query("branchId"));
@@ -85,7 +85,7 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
 
   app.get("/v1/restaurantes/:propertyId/admin/kpis/sales/trend", async (c) => {
     const repo = deps.restaurantesRepo(c.get("db"));
-    assertVerticalRole(c, MANAGER_ROLES);
+    assertAccion(c, "ventas.ver");
     const organizationId = c.get("organizationId");
     const period = parsePeriod(c.req.query("period"));
     const branchId = parseBranchId(c.req.query("branchId"));
@@ -105,7 +105,7 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
 
   app.get("/v1/restaurantes/:propertyId/admin/kpis/channels", async (c) => {
     const repo = deps.restaurantesRepo(c.get("db"));
-    assertVerticalRole(c, MANAGER_ROLES);
+    assertAccion(c, "ventas.ver");
     const organizationId = c.get("organizationId");
     const branchId = parseBranchId(c.req.query("branchId"));
     const propertyIds = await resolveEffectivePropertyIds(deps, c, organizationId, branchId);
@@ -122,7 +122,7 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
 
   app.get("/v1/restaurantes/:propertyId/admin/kpis/customers", async (c) => {
     const repo = deps.restaurantesRepo(c.get("db"));
-    assertVerticalRole(c, MANAGER_ROLES);
+    assertAccion(c, "ventas.ver");
     const organizationId = c.get("organizationId");
     const kpis = await getCustomerKpis(repo, organizationId);
     return c.json({
@@ -137,15 +137,14 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
 
   // Helper de descubrimiento de sucursal — NO es un KPI (no está en la lista del
   // diseño §2), pero es plumbing mínimo indispensable para que la UI del §3 pueda
-  // siquiera llamar a las rutas de arriba: estas cuelgan de `:propertyId` (mismo
-  // contrato que hoteles/rentas — ver diseño §2, "no hace falta un middleware
-  // org-wide"), pero la sesión de login (`LoginSession.organizations`, ver
+  // siquiera llamar a las rutas de arriba: estas cuelgan de `:propertyId` (ver
+  // diseño §2, "no hace falta un middleware org-wide"), pero la sesión de login (`LoginSession.organizations`, ver
   // apps/web/src/lib/auth-client.ts) nunca trae un propertyId — solo
   // {id, slug, nombre, vertical, rol} —, así que el dashboard necesita resolver AL
   // MENOS una property real de esa organización antes de poder pedir KPIs. Reusa
   // exactamente el mismo patrón de "resolver org por slug + verificar membership vía
   // coreRepo" que ya usa POST /auth/select-org — ninguna superficie de seguridad
-  // nueva. Sin filtro de rol (MANAGER_ROLES): la lista de sucursales no es sensible
+  // nueva. Sin filtro de rol: la lista de sucursales no es sensible
   // (el propio checkout público ya la expone indirectamente vía el agente de
   // WhatsApp) y hasta un `repartidor` necesita saber en cuál está.
   // `dbSession` agregado aquí (a diferencia de solo `authMiddleware` antes de este
@@ -167,7 +166,10 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
     }
 
     const branches = await repo.listBranchesForOrganization(org.id);
-    if (branches.length > 0) return c.json({ branches: branches.map((b) => ({ propertyId: b.propertyId, name: b.name, slug: b.slug, status: "active" as const, logoUrl: b.logoUrl ?? null })) });
+    if (branches.length > 0) {
+      const capacidades = await leerCapacidadesDeCuenta(deps, repo, org.id, branches.map((b) => b.propertyId));
+      return c.json({ branches: branches.map((b) => ({ propertyId: b.propertyId, name: b.name, slug: b.slug, status: "active" as const, logoUrl: b.logoUrl ?? null, capacidades })) });
+    }
     // Alta autoservicio: una organizacion recien registrada solo tiene su primera sucursal INACTIVA (0071/0077). Sin este respaldo el
     // panel quedaba en «no tiene ninguna sucursal configurada» y el dueño no podia ni configurarla. Solo cuando NO hay ninguna activa
     // (las organizaciones que ya operan no cambian) y solo para owner/admin; la sucursal sigue sin recibir pedidos hasta activarla.

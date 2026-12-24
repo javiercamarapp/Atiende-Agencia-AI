@@ -45,7 +45,7 @@ async function montar(rol = "owner", ruta = "/restaurantes/demo", conAsistente =
 
 const grupos = (root: HTMLElement) => [...root.querySelectorAll(".sk-gmenu > .sk-g > .t")].map((x) => x.textContent?.trim());
 const rutas = (rol: "gestion" | "staff") =>
-  buildSections(traductorActivo(nav), "demo", rol === "gestion", true, rol === "gestion", rol === "gestion", false, true)
+  buildSections(traductorActivo(nav), "demo", rol === "gestion", rol === "gestion", rol === "gestion", rol === "gestion", false, true)
     .flatMap((s) => s.items.flatMap((i) => [i.to, ...(i.pestanas ?? []).map((p) => p.to)]))
     .map((r) => r.replace("/restaurantes/demo", ""));
 
@@ -59,7 +59,7 @@ describe("menú por tareas", () => {
   it("el staff no ve lo que el servidor le rechazaría", async () => {
     await montar("staff");
     const suyas = new Set(rutas("staff"));
-    for (const r of ["/general", "/cfo", "/finanzas/cobros", "/cierres", "/reportes/operacion", "/campanas", "/horarios", "/staff", "/configuracion", "/privacidad", "/privacidad-organizacion", "/auditoria", "/agente-whatsapp", "/agente-voz", "/agente-ajustes"]) expect(suyas.has(r), r).toBe(false);
+    for (const r of ["/general", "/cfo", "/finanzas/cobros", "/cierres", "/reportes/operacion", "/campanas", "/horarios", "/staff", "/configuracion", "/privacidad", "/privacidad-organizacion", "/auditoria", "/agente-whatsapp", "/agente-voz", "/agente-ajustes", "/copiloto"]) expect(suyas.has(r), r).toBe(false);
     for (const r of ["", "/pedidos", "/conversaciones", "/avisos", "/agentes/automatizaciones"]) expect(suyas.has(r), r).toBe(true);
   });
 
@@ -72,6 +72,16 @@ describe("menú por tareas", () => {
     const pestanas = [...root.querySelectorAll("main .tabs a")];
     expect(pestanas.map((a) => a.textContent)).toContain("Pedidos");
     expect(pestanas.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.getAttribute("href"))).toEqual(["/restaurantes/demo/historial"]);
+  });
+});
+
+describe("panel del operador en el menú", () => {
+  it("«Nuevo pedido» queda junto a «Pedidos», a un toque; las demás pantallas también son pestañas de Órdenes", async () => {
+    const root = await montar("staff", "/restaurantes/demo/pedidos");
+    const pestanas = [...root.querySelectorAll("main .tabs a")].map((a) => a.textContent);
+    expect(pestanas.slice(0, 2)).toEqual(["Pedidos", "Nuevo pedido"]);
+    for (const x of ["Viajes", "Turno"]) expect(pestanas).toContain(x);
+    expect(pestanas).not.toContain("Cola");
   });
 });
 
@@ -93,10 +103,23 @@ describe("accesos del marco", () => {
     expect(enlaces(await montar("owner", "/restaurantes/demo", true))).toBe(3);
   });
 
+  it("el personal nunca tiene «Pregúntale», aunque el servidor contestara que está activo", async () => {
+    const root = await montar("staff", "/restaurantes/demo", true);
+    expect(root.querySelectorAll('a[href$="/copiloto"]')).toHaveLength(0);
+    expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.filter(([u]) => /chat-datos|kpis/.test(String(u)))).toEqual([]);
+  });
+
+  it("sin voz configurada, el menú dice «WhatsApp» y no ofrece la pantalla de voz; sin el dato se queda como siempre", () => {
+    const agentes = (conVoz?: boolean) => buildSections(traductorActivo(nav), "demo", true, true, true, true, true, true, conVoz).flatMap((x) => x.items).find((i) => i.to.endsWith("/agente-whatsapp"))!;
+    expect(agentes(false).label).toBe("WhatsApp");
+    expect(agentes(false).pestanas!.map((x) => x.to)).not.toContain("/restaurantes/demo/agente-voz");
+    expect(agentes().label).toBe("WhatsApp y voz");
+  });
+
   it("el dock móvil lleva a lo diario y «Más» abre todo el menú", async () => {
     const root = await montar();
     const dock = root.querySelector('nav[aria-label="Navegación móvil"]')!;
-    expect([...dock.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Inicio", "Órdenes", "En vivo", "Productos"]);
+    expect([...dock.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Inicio", "Pedidos", "En vivo", "Productos"]);
     click(dock.querySelector("button")!);
     const cajon = document.body.querySelector('[role="dialog"]')!;
     for (const texto of ["Estadísticas", "Clientes", "Configuración", "Seguridad de la cuenta", "Cerrar sesión"]) expect(cajon.textContent).toContain(texto);

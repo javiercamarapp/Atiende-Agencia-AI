@@ -14,7 +14,7 @@ const PROP = propiedadDe("restaurantes");
 
 async function abrirReglas(page: Page) {
   await ir(page, "/sucursales");
-  await main(page).getByRole("button", { name: "Reglas de pedido" }).first().click();
+  await main(page).getByRole("button", { name: "Horario, envío y reglas" }).first().click();
   await expect(main(page).getByRole("button", { name: "Guardar reglas" })).toBeVisible();
 }
 
@@ -74,11 +74,11 @@ test.describe("restaurantes R2 botones: Historial y Reglas de pedido @recorrido"
   test("R1-botones-12/13 (verifica cierre): guardado a medias lo dice y Reintentar repite SOLO las zonas", async ({ page, mock, vigilante }) => {
     vigilante.permitirRespuesta5xx(/zonas-reparto/);
     await abrirReglas(page);
-    await main(page).getByLabel("Pedido mínimo a domicilio", { exact: false }).fill("150");
+    await main(page).getByLabel("Mínimo a domicilio", { exact: false }).fill("150");
     await mock.limpiarRegistro();
     await mock.inyectarFalla({ metodo: "PUT", ruta: "zonas-reparto", status: 503, veces: 1 });
     await main(page).getByRole("button", { name: "Guardar reglas" }).click();
-    const alerta = main(page).getByRole("alert").filter({ hasText: /sí se guardaron/ });
+    const alerta = main(page).getByRole("alert").filter({ hasText: /pero las zonas de reparto/ });
     await expect(alerta).toBeVisible();
     await alerta.getByRole("button", { name: "Reintentar" }).click();
     await expect(alerta).toHaveCount(0);
@@ -94,12 +94,12 @@ test.describe("restaurantes R2 botones: Historial y Reglas de pedido @recorrido"
     await main(page).getByLabel("Hasta").last().fill("2026-11-14");
     await main(page).getByLabel("Turno 1 (abre / cierra)").fill("08:00");
     await main(page).getByLabel("Cierre del turno 1").fill("23:00");
-    await main(page).getByRole("button", { name: "Guardar puente" }).click();
-    await expect(main(page).getByText(/no sea anterior a la inicial/)).toBeVisible();
+    await main(page).getByRole("button", { name: "Agregar fecha" }).click();
+    await expect(main(page).getByText(/no puede ser anterior a la inicial/)).toBeVisible();
     await afirmarSinEscrituras(mock, "puente con fechas invertidas");
 
     await main(page).getByLabel("Hasta").last().fill("2026-11-17");
-    await main(page).getByRole("button", { name: "Guardar puente" }).click();
+    await main(page).getByRole("button", { name: "Agregar fecha" }).click();
     await esperarEscrituras(mock, { metodo: "POST", ruta: "/config/puentes" }, 1);
     const quitar = main(page).getByTestId(`puentes-${PROP.id}`).getByRole("button", { name: "Quitar", exact: true });
     await expect(quitar).toBeVisible();
@@ -122,7 +122,7 @@ test.describe("restaurantes R2 botones: Historial y Reglas de pedido @recorrido"
 
   test("R1-botones-16 (verifica cierre): vaciar el WhatsApp de la sucursal pide confirmacion; Cancelar no lo desconecta", async ({ page, mock, vigilante }) => {
     await abrirReglas(page);
-    const campo = main(page).getByLabel("WhatsApp de esta sucursal (phone_number_id de Meta)");
+    const campo = main(page).getByLabel("Número propio de WhatsApp (identificador que da Meta)");
     await campo.fill("1234567890");
     await main(page).getByRole("button", { name: "Guardar número" }).click();
     await esperarEscrituras(mock, { metodo: "PUT", ruta: "/whatsapp" }, 1);

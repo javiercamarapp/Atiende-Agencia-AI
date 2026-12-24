@@ -5,6 +5,7 @@
 //  * Sin reloj implícito: `ahoraMs` / `ahora` por parámetro.
 //  * Los intents de alto riesgo son los del suelto (cancelacion, cobro_duplicado, alergia, salud, urgencia,
 //    privacidad_arco, transferencia_realizada, reclamo_pedido); el monorrepo usa otros nombres (ver informe).
+import { COLOR_ETIQUETA, componerCorreo, URL_PANEL } from "../../emails/layout.ts";
 import { condicionesDeCancelacion } from "./politicas-pm.ts";
 
 // ------------------------------------------------------------ constantes
@@ -662,8 +663,14 @@ export function destinatariosDelEquipo(equipo: readonly MiembroDelEquipo[], bran
 /** El correo de un aviso del agente sin atender (sin PII: ni teléfono ni texto del cliente; el detalle se lee en el panel). Puro. */
 export function correoDeAviso(a: { readonly nivel: number; readonly minutos: number; readonly urgente: boolean }): { subject: string; html: string; text: string } {
   const minutos = Math.max(0, Math.round(a.minutos));
-  const asunto = `${prefijoNivel(a.nivel)}${a.urgente ? "URGENTE: " : ""}Un cliente de WhatsApp espera a una persona`;
-  const text = `${a.urgente ? "Aviso URGENTE del agente de WhatsApp. " : ""}Un cliente espera respuesta de una persona desde hace ${minutos} min. Ábralo en el panel (Avisos del agente) y márquelo como atendido al resolverlo.${a.nivel >= 3 ? " Este aviso ya se escaló al dueño." : ""}`;
-  const html = `<p>${text}</p>`;
-  return { subject: asunto, html, text };
+  const correo = componerCorreo(`${prefijoNivel(a.nivel)}${a.urgente ? "URGENTE: " : ""}Un cliente de WhatsApp espera a una persona`, {
+    titulo: "Un cliente espera a una persona",
+    preheader: `Lleva ${minutos} min sin respuesta. Ábrelo en el panel.`,
+    imagen: "alerta",
+    etiqueta: a.urgente || a.nivel >= 3 ? { texto: a.urgente ? "Urgente" : "Escalado al dueño", color: COLOR_ETIQUETA.rojo } : { texto: a.nivel === 2 ? "Recordatorio" : "Por atender", color: COLOR_ETIQUETA.ambar },
+    parrafosHtml: [`Un cliente de WhatsApp espera respuesta de una persona desde hace <strong>${minutos} min</strong>. Ábrelo en el panel, en Avisos del agente, y márcalo como atendido al resolverlo.`, ...(a.nivel >= 3 ? ["Este aviso ya se escaló al dueño."] : [])],
+    boton: { texto: "Abrir el panel", url: `${URL_PANEL}/restaurantes/login` },
+    piePorQueLlego: "Recibes este correo porque atiendes este restaurante y los avisos por correo están encendidos.",
+  });
+  return { subject: correo.asunto, html: correo.html, text: correo.texto };
 }

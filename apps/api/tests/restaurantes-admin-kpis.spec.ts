@@ -1,9 +1,11 @@
 // Test de integración end-to-end (HTTP real vía app.request) de Fase 3 restaurantes —
 // dashboards de KPIs. PRIMERAS rutas de staff autenticado de este vertical: cubre auth
-// real, MANAGER_ROLES (excluye repartidor), aislamiento cross-tenant, y el alcance por
+// real, `ventas.ver` (solo owner/admin), aislamiento cross-tenant, y el alcance por
 // membership restringida (propertyIds) vs. org-wide — la pieza que no existía en el
 // origen (ver diseño Fase 3 §2).
 import { describe, expect, it } from "vitest";
+import { InMemoryVozRepository } from "@atiende/domain-restaurantes";
+import type { WhatsAppAgentConfigInput } from "@atiende/domain-restaurantes";
 import { buildApp } from "../src/app.ts";
 import { authedGet, buildRestaurantesKpiTestContext, makeOrder } from "./restaurantes-admin-kpis-fixtures.ts";
 
@@ -15,11 +17,21 @@ describe("GET /v1/restaurantes/:propertyId/admin/kpis/* — auth y roles", () =>
     expect(res.status).toBe(401);
   });
 
-  it("repartidor (fuera de MANAGER_ROLES) -> 403, aunque pertenezca a la property", async () => {
+  it("repartidor -> 403, aunque pertenezca a la property", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
     const app = buildApp(ctx.deps);
     const res = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/kpis/sales?period=30`, authedGet(ctx.staff.repartidor.token));
     expect(res.status).toBe(403);
+  });
+
+  it("staff (encargado o cajero) -> 403 con motivo en las cuatro rutas y en las cifras de cartera: opera pedidos, no ve ventas", async () => {
+    const ctx = await buildRestaurantesKpiTestContext(buildApp);
+    const app = buildApp(ctx.deps);
+    for (const ruta of ["kpis/sales?period=30", "kpis/sales/trend?period=30", "kpis/channels?period=30", "kpis/customers", "customers/kpis", "customers?orden=gastado", "resumen/config"]) {
+      const res = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/${ruta}`, authedGet(ctx.staff.staffSucursalA.token));
+      expect(res.status, ruta).toBe(403);
+      expect(((await res.json()) as { message: string }).message, ruta).toBe("Solo el dueño o un administrador puede ver las cifras de venta.");
+    }
   });
 
   it("staff de OTRA organización -> 403 al pedir KPIs de esta property (aislamiento cross-tenant real)", async () => {
@@ -54,16 +66,16 @@ describe("GET .../kpis/sales — agregado real, honestidad de null", () => {
     expect(body.periodLabel).toBe("todo el tiempo registrado");
   });
 
-  it("staff acotado a la sucursal A (membership restringida) NUNCA ve los datos de B, aunque pida un KPI 'org-wide'", async () => {
+  it("administrador acotado a la sucursal A (membership restringida) NUNCA ve los datos de B, aunque pida un KPI 'org-wide'", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
     ctx.restaurantesRepo.seedOrder(makeOrder({ organizationId: ctx.organizationId, propertyId: ctx.propertyIdA, total: 100 }));
     ctx.restaurantesRepo.seedOrder(makeOrder({ organizationId: ctx.organizationId, propertyId: ctx.propertyIdB, total: 250 }));
     const app = buildApp(ctx.deps);
 
-    const res = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/kpis/sales?period=historico`, authedGet(ctx.staff.staffSucursalA.token));
+    const res = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/kpis/sales?period=historico`, authedGet(ctx.staff.adminSucursalA.token));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { revenue: number; orders: number };
-    expect(body.revenue).toBe(100); // nunca 350 — la membership de este staff no incluye B.
+    expect(body.revenue).toBe(100); // nunca 350 — la membership de esta persona no incluye B.
     expect(body.orders).toBe(1);
   });
 
@@ -130,7 +142,7 @@ describe("GET .../kpis/channels — 'Impacto de tus agentes'", () => {
     expect(body.voice.orders).toBe(1);
   });
 
-  it("repartidor no puede leer canales (MANAGER_ROLES)", async () => {
+  it("repartidor no puede leer canales", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
     const app = buildApp(ctx.deps);
     const res = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/kpis/channels`, authedGet(ctx.staff.repartidor.token));
@@ -180,6 +192,34 @@ describe("GET /v1/restaurantes/:orgSlug/admin/branches — helper de descubrimie
     const res = await app.request("/v1/restaurantes/los-taquitos-de-pm/admin/branches", authedGet(ctx.staff.owner.token));
     const body = (await res.json()) as { branches: Array<{ logoUrl: string | null }> };
     expect(body.branches.map((b) => b.logoUrl)).toEqual([null, null]);
+  });
+
+  it("capacidades de la cuenta: voz solo con el agente configurado, transferencias segun el perfil del agente; sin dato no viajan", async () => {
+    const ctx = await buildRestaurantesKpiTestContext(buildApp);
+    const vozRepo = new InMemoryVozRepository();
+    vozRepo.seedProperty(ctx.propertyIdA, ctx.organizationId);
+    const app = buildApp({ ...ctx.deps, vozRepo: () => vozRepo });
+    const leer = async (a = app) => {
+      const r = await a.request("/v1/restaurantes/los-taquitos-de-pm/admin/branches", authedGet(ctx.staff.staffSucursalA.token));
+      return ((await r.json()) as { branches: Array<{ capacidades: unknown }> }).branches[0]!.capacidades;
+    };
+    // Sin puerto de voz ni agente configurado: no se sabe nada y el panel muestra todo como antes.
+    expect(await leer(buildApp(ctx.deps))).toEqual({});
+    expect(await leer()).toEqual({ voz: false });
+    // La fila que siembra el alta (apagada, sin instrucciones ni saludo) no cuenta como configurada; con instrucciones, si, aunque este apagada.
+    const config = { habilitado: false, proveedor: "gemini-3.8-live" as const, voiceId: "Kore", comportamiento: "", mensajeInicial: "" };
+    await vozRepo.upsertConfig(ctx.organizationId, ctx.propertyIdA, config);
+    expect(await leer()).toEqual({ voz: false });
+    await vozRepo.upsertConfig(ctx.organizationId, ctx.propertyIdA, { ...config, comportamiento: "Contesta amable" });
+    expect(await leer()).toEqual({ voz: true });
+    vozRepo.migrada = false;
+    expect(await leer()).toEqual({});
+
+    const agente = { perfil: "taqueria_pm" as const, agentName: "Agente", businessName: "Negocio", toneStyle: null, deliveryTimeText: null } as unknown as WhatsAppAgentConfigInput;
+    await ctx.restaurantesRepo.upsertWhatsAppAgentConfig(ctx.organizationId, null, agente);
+    expect(await leer()).toEqual({ transferencias: false });
+    await ctx.restaurantesRepo.upsertWhatsAppAgentConfig(ctx.organizationId, null, { ...agente, perfil: "generico" });
+    expect(await leer()).toEqual({ transferencias: true });
   });
 
   it("staff sin membership en esa organización -> 403", async () => {

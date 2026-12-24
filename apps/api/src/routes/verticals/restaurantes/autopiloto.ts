@@ -32,6 +32,7 @@ import { readJsonCapped } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import { dispatchWhatsAppVertical } from "../../internal/whatsapp-dispatch.ts";
 import type { AppDeps } from "../../../deps.ts";
+import { plantillasAprobadas } from "../../../mensajeria/aprobadas.ts";
 import { resolveEffectivePropertyIds } from "./admin-scope.ts";
 import { softRestaurantComandaDeps, softRestaurantPortFor, softRestaurantStoreFor } from "./softrestaurant-wiring.ts";
 
@@ -192,8 +193,9 @@ export function restaurantesAutopilotoRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     await resolveEffectivePropertyIds(deps, c, organizationId, propertyId);
     const r = await repoAuto(c).leerConfig(organizationId, propertyId);
     const org = await repoAuto(c).leerConfigOrg(organizationId);
-    const aprobadas = new Set(deps.env.whatsappApprovedTemplates ?? []);
-    const plantillas = Object.values(PLANTILLAS_AUTOPILOTO).map((p) => ({ nombre: p.name, aprobada: aprobadas.has(p.name) }));
+    const nombres = Object.values(PLANTILLAS_AUTOPILOTO).map((p) => p.name);
+    const aprobadas = await plantillasAprobadas(deps, organizationId, nombres);
+    const plantillas = nombres.map((nombre) => ({ nombre, aprobada: aprobadas.has(nombre) }));
     return c.json({
       disponible: r.disponible,
       config: r.valor,

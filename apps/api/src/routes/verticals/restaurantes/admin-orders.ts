@@ -12,8 +12,8 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { BUSQUEDA_PEDIDOS_MAX, MANAGER_ROLES, MOTIVOS_CANCELACION, normalizarBusquedaPedidos, assertOrderCanBeDispatched, cargaDeRepartidor, sugerirRepartidor, avisarProgramadosPromovidos, changeOrderStatus, esMotivoCancelacion, emitirAvisoProgramadoEnCocina, isOrderStatus, OrderStatusTransitionError, promoverProgramadosVencidos, RestaurantesConfigUnavailableError, tryNotifyStaffRepartidorAssigned, origenPedido, staffQueCapturo } from "@atiende/domain-restaurantes";
-import type { CandidatoRepartidor, CargaRepartidor, Order, OrderEnvioInfo, OrderPickupInfo, OrderScheduleInfo, RestaurantesRepository, StaffOrderNotificationRecord } from "@atiende/domain-restaurantes";
+import { BUSQUEDA_PEDIDOS_MAX, cobroDePedido, MANAGER_ROLES, MOTIVOS_CANCELACION, normalizarBusquedaPedidos, assertOrderCanBeDispatched, cargaDeRepartidor, sugerirRepartidor, avisarProgramadosPromovidos, changeOrderStatus, esMotivoCancelacion, emitirAvisoProgramadoEnCocina, isOrderStatus, OrderStatusTransitionError, promoverProgramadosVencidos, RestaurantesConfigUnavailableError, tryNotifyStaffRepartidorAssigned, origenPedido, staffQueCapturo } from "@atiende/domain-restaurantes";
+import type { OrderCobroInfo, CandidatoRepartidor, CargaRepartidor, Order, OrderEnvioInfo, OrderPickupInfo, OrderScheduleInfo, RestaurantesRepository, StaffOrderNotificationRecord } from "@atiende/domain-restaurantes";
 import { cortarComandaDePedidoCancelado, encolarComandasDePromovidos } from "@atiende/domain-restaurantes/softrestaurant";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
@@ -45,10 +45,13 @@ async function serializeOrders(repo: RestaurantesRepository, organizationId: str
   const schedule = await scheduleInfoByOrder(repo, organizationId, orders);
   // Migracion 115: envio por distancia guardado en el pedido. Repositorio sin el metodo o base sin migrar: sin desglose (el total ya lo incluye).
   const envios = new Map((repo.listOrderEnvioInfo && orders.length > 0 ? await repo.listOrderEnvioInfo(organizationId, orders.map((o) => o.id)) : []).map((e) => [e.orderId, e]));
-  return orders.map((o) => serializeOrder(o, minima, pickup.get(o.id), schedule.get(o.id), envios.get(o.id)));
+  // Transferencia, «paga con», indicaciones y marcas listo/salio (migraciones 090 y 108). Repositorio sin el metodo o base sin migrar: lo que digan las notas.
+  const cobros = new Map((repo.listOrderCobroInfo && orders.length > 0 ? await repo.listOrderCobroInfo(organizationId, orders.map((o) => o.id)) : []).map((c) => [c.orderId, c]));
+  return orders.map((o) => serializeOrder(o, minima, pickup.get(o.id), schedule.get(o.id), envios.get(o.id), cobros.get(o.id)));
 }
 
-function serializeOrder(o: Order, minima: boolean, pickup?: OrderPickupInfo, schedule?: OrderScheduleInfo, envio?: OrderEnvioInfo) {
+function serializeOrder(o: Order, minima: boolean, pickup?: OrderPickupInfo, schedule?: OrderScheduleInfo, envio?: OrderEnvioInfo, info?: OrderCobroInfo) {
+  const cobro = cobroDePedido(o, info);
   return {
     id: o.id,
     // Folio corto («Venta 1001») = `orders.order_number` (columna de la migracion 001, sin SQL nuevo). `null` si el repositorio no lo trae (p. ej. el de memoria de los tests).
@@ -69,6 +72,13 @@ function serializeOrder(o: Order, minima: boolean, pickup?: OrderPickupInfo, sch
     source: o.source,
     notes: o.notes,
     paymentMethod: o.paymentMethod,
+    // Estado real de la transferencia (108/196): pendiente | por_verificar | verificado | no_llego; `null` con otra forma de pago.
+    pagoTransferenciaEstado: cobro.pagoTransferenciaEstado,
+    pagaCon: cobro.pagaCon,
+    indicacionesEntrega: cobro.indicacionesEntrega,
+    // Marcas de la 090: cuando cocina lo termino y cuando salio con el repartidor.
+    listoAt: cobro.listoAt,
+    salioAt: cobro.salioAt,
     createdAt: o.createdAt,
     // PM PR-3: canal / propina / hora prometida de recogida (columnas de la migracion 031).
     canal: pickup?.canal ?? null,
@@ -133,6 +143,13 @@ export function parseIncidencias(raw: string | undefined): boolean {
   throw Errors.validation("incidencias: se esperaba 1 o 0.");
 }
 
+/** `transferencia=por_verificar` = solo transferencias que nadie ha revisado; cualquier otro valor no vacio es 400. */
+function parseTransferencia(raw: string | undefined): boolean {
+  if (raw === undefined || raw === "") return false;
+  if (raw === "por_verificar") return true;
+  throw Errors.validation("transferencia: se esperaba por_verificar.");
+}
+
 function parseStatus(raw: string | undefined) {
   if (raw === undefined || raw === "") return undefined;
   if (!isOrderStatus(raw)) throw Errors.validation("status: valor de estado desconocido.");
@@ -179,6 +196,7 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     const cursor = c.req.query("cursor") || undefined;
     const busqueda = parseBusqueda(c.req.query("q"));
     const soloIncidencias = parseIncidencias(c.req.query("incidencias"));
+    const transferenciaPorVerificar = parseTransferencia(c.req.query("transferencia"));
 
     // R-11: auto-promocion de pedidos programados al CONSULTAR (sin cron). Solo cuando la consulta puede incluir
     // pedidos que acaban de pasar a `pending` (sin filtro de estado o con `pending`/`programado`); un historial
@@ -186,7 +204,7 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     if (status === undefined || status === "pending" || status === "programado") {
       await promoverAlConsultar(c, repo, organizationId, propertyIds);
     }
-    const page = await repo.listOrders(organizationId, { propertyIds, status, dateFrom, dateTo, busqueda, soloIncidencias, limit, cursor });
+    const page = await repo.listOrders(organizationId, { propertyIds, status, dateFrom, dateTo, busqueda, soloIncidencias, transferenciaPorVerificar, limit, cursor });
     return c.json({ orders: await serializeOrders(repo, organizationId, page.orders, vistaMinimaPii(c)), nextCursor: page.nextCursor });
   });
 
@@ -358,7 +376,7 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
       // hecho commit lógico dentro de esta misma transacción. Este intento inline
       // en sesión de staff SIEMPRE es un no-op seguro (42501, guard de sesión de
       // sistema) -- el envío real lo hace la tarea post-commit de abajo (Blocker B,
-      // revisión de PR #169, mismo patrón que hoteles/folios.ts::runHotelesEmailDispatch).
+      // revisión de PR #169).
       await triggerRestaurantesWhatsAppDispatchInline(deps, c.get("db"), repo);
       // Blocker B (revisión de PR #169) — el drenado real solo puede pasar
       // DESPUÉS de que esta transacción confirme, en sesión de SISTEMA

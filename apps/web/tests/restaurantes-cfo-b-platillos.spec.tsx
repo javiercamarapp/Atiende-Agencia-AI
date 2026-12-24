@@ -24,10 +24,10 @@ describe("<CfoPlatillos />", () => {
     await b.pintar(CfoPlatillos, crearApiCfo());
     await listo();
     const titulos = b.qa("[data-testid=chart-card] h3").map((h) => h.textContent);
-    expect(titulos).toEqual(["Más y menos vendidos", "Mix por categoría", "Popularidad × ingreso", "Canasta: lo que se pide junto", "Ticket por número de productos", "Efecto de las promociones", "Agotados hoy"]);
+    expect(titulos).toEqual(["Lo que se vende", "Ingreso por categoría", "Ticket según cuántos platillos lleva", "Qué platillos te convienen", "Lo que se pide junto", "Efecto de las promociones", "Agotados hoy"]);
     expect(b.q("[data-testid=matriz-dispersion] svg")!.getAttribute("aria-label")).toMatch(/Estrella: .*Taco al pastor/);
-    expect(b.q("[data-testid=platillos-sin-margen]")!.textContent).toContain("Aún no hay margen por platillo");
-    expect(b.q("[data-testid=matriz-sin-margen]")!.textContent).toContain("Sin margen hasta capturar costo por platillo");
+    expect(b.q("[data-testid=platillos-sin-margen]")!.textContent).toContain("falta capturar su costo");
+    expect(b.q("[data-testid=matriz-sin-margen]")!.textContent).toContain("la mitad de tus platillos");
   });
 
   it("el conmutador cambia el ranking de unidades a ingreso", async () => {
@@ -56,15 +56,15 @@ describe("<CfoPlatillos />", () => {
     expect(rankingsDe(m, "ingreso").top[0]!.participacionIngresoPct).toBe(85.7);
   });
 
-  it("la canasta muestra soporte y lift con su explicación; el efecto de promociones va como estimado y sin dato dice «—»", async () => {
+  it("la canasta explica «Veces lo esperado»; sin días comparables el efecto de promociones lo dice", async () => {
     await b.pintar(CfoPlatillos, crearApiCfo());
     await listo();
     const canasta = b.q("table[aria-label='Pares de platillos más frecuentes']")!;
-    expect([...canasta.querySelectorAll("thead th")].map((t) => t.textContent?.trim())).toEqual(["Par", "Sucursal", "Pedidos juntos", "Soporte", "Lift"]);
-    expect(b.texto()).toContain("Lift mayor que 1");
-    const promos = b.q("table[aria-label='Efecto de las promociones por platillo']")!;
-    expect(promos.textContent).toContain("—");
-    expect(b.texto()).toContain("no prueba que la promoción causó el cambio");
+    expect([...canasta.querySelectorAll("thead th")].map((t) => t.textContent?.trim())).toEqual(["Platillos", "Sucursal", "Pedidos juntos", "% de los pedidos", "Veces lo esperado"]);
+    expect(b.texto()).toContain("Más de 1 en «Veces lo esperado»");
+    // Sin un solo platillo comparable no se pinta una tabla de guiones: se dice.
+    expect(b.q("table[aria-label='Efecto de las promociones por platillo']")).toBeNull();
+    expect(b.q("[data-testid=promos-sin-comparar]")!.textContent).toContain("Aún no hay días con y sin promoción");
   });
 
   it("agotados de hoy: lista el agotado, suma la venta en riesgo y dice que es estimado", async () => {
@@ -107,11 +107,11 @@ describe("<CfoPlatillos />", () => {
 
   it("estados: 403, base sin migrar, disponible:false y error con reintento", async () => {
     await b.pintar(CfoPlatillos, crearApiCfo({ "GET /productos": { status: 403 } }));
-    await b.esperar(() => b.texto().includes("Tu rol no tiene acceso al CFO"), "403");
+    await b.esperar(() => b.texto().includes("Tu rol no tiene acceso a Estadísticas"), "403");
     b.desmontar();
     const base = await respuestaBase<ProductosVista>("/productos");
     await b.pintar(CfoPlatillos, crearApiCfo({ "GET /productos": { status: 200, cuerpo: { ...base, disponible: false } } }));
-    await b.esperar(() => b.texto().includes("El CFO aún no está disponible"), "no disponible");
+    await b.esperar(() => b.texto().includes("Las estadísticas aún no están disponibles"), "no disponible");
     b.desmontar();
     await b.pintar(CfoPlatillos, crearApiCfo({ "GET /productos": { status: 500, cuerpo: { message: "Falló platillos." } } }));
     await b.esperar(() => b.texto().includes("Falló platillos."), "500");

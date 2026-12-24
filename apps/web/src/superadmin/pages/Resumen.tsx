@@ -6,9 +6,9 @@
 // NÚMEROS y ALERTAS son siempre deterministas -- un LLM, si se usó, solo
 // redactó la narrativa a partir de esos números ya calculados).
 import { useEffect, useState } from "react";
-import { AlertTriangle, CircleAlert, CircleCheck, Clock, Mail, RefreshCw, Sparkles } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
-import type { Clave } from "@atiende/ui";
+import { AlertTriangle, CircleAlert, CircleCheck, Mail, RefreshCw, Sparkles } from "lucide-react";
+import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, formatMoney, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
+import type { Clave, DataTableColumna } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminResumen } from "@atiende/ui/i18n/superadmin/resumen";
 import { SEVERIDAD_ALERTA_TONES } from "../lib/status-tones.ts";
@@ -61,13 +61,15 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
   return res.json() as Promise<T>;
 }
 
+const FECHA_HORA = { dateStyle: "medium", timeStyle: "short" } as const;
+
 function moneda(microUsd: number | null): string {
   if (microUsd === null) return tr("superadmin.comun.noDisponible");
-  return `$${(microUsd / 1_000_000).toFixed(2)} USD`;
+  return `US$${formatMoney(microUsd / 1_000_000, 2)}`;
 }
 
 function porcentaje(p: number | null): string {
-  return p === null ? tr("superadmin.comun.noDisponible") : `${p.toFixed(1)}%`;
+  return p === null ? tr("superadmin.comun.noDisponible") : `${p.toFixed(1)} %`;
 }
 
 function fechaLegible(iso: string): string {
@@ -114,7 +116,7 @@ function TarjetaResumen({ resumen }: { readonly resumen: Resumen }) {
           <IconoSemaforo alertas={a.salud.alertas} />
           <div>
             <h2 className="sec-t">{fechaLegible(resumen.fecha)}</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">{t("superadmin.resumen.actualizado", { zona: a.zonaHoraria, fecha: new Date(resumen.actualizadoEn).toLocaleString(localeActivo()) })}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">{t("superadmin.resumen.actualizado", { fecha: new Date(resumen.actualizadoEn).toLocaleString(localeActivo(), FECHA_HORA) })}</p>
           </div>
         </div>
         <div className="flex items-center gap-2">
@@ -131,9 +133,9 @@ function TarjetaResumen({ resumen }: { readonly resumen: Resumen }) {
         </div>
       </div>
 
-      <p className="text-sm text-foreground leading-relaxed whitespace-pre-line rounded-lg border border-border bg-muted/30 p-4">{resumen.narrativa}</p>
+      <p className="max-w-[820px] text-sm text-foreground leading-relaxed whitespace-pre-line">{resumen.narrativa}</p>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div className="sub">
           <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.alertas")}</p>
           <p className="text-lg font-semibold text-foreground">
@@ -187,7 +189,7 @@ function TarjetaResumen({ resumen }: { readonly resumen: Resumen }) {
                   <p className="text-sm font-medium text-foreground">{al.titulo}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">{al.detalle}</p>
                 </div>
-                <a href={al.href} className="text-xs text-primary shrink-0 hover:underline">
+                <a href={al.href} aria-label={`${t("superadmin.resumen.ver")}: ${al.titulo}`} className="text-xs font-medium text-primary shrink-0 hover:underline">
                   {t("superadmin.resumen.ver")}
                 </a>
               </li>
@@ -253,24 +255,33 @@ export function SuperAdminResumenPage({ apiBaseUrl, token }: { readonly apiBaseU
   if (error && !resumenes) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
   if (!resumenes) return <EstadoCargando etiqueta={t("superadmin.resumen.cargando")} />;
 
+  const columnas: readonly DataTableColumna<Resumen>[] = [
+    { id: "fecha", encabezado: t("superadmin.resumen.col.fecha"), principal: true, valorOrden: (r) => r.fecha, celda: (r) => <span className={seleccionado?.fecha === r.fecha ? "font-semibold text-primary" : "font-medium text-foreground"}>{fechaLegible(r.fecha)}</span> },
+    { id: "alertas", encabezado: t("superadmin.resumen.col.alertas"), alinear: "right", valorOrden: (r) => r.agregados.salud.alertas.length, celda: (r) => <span className={r.agregados.salud.alertas.length > 0 ? "font-medium text-destructive" : "text-muted-foreground"}>{r.agregados.salud.alertas.length}</span> },
+    { id: "texto", encabezado: t("superadmin.resumen.col.generadoPor"), celda: (r) => <BadgeGeneradoPor generadoPor={r.generadoPor} /> },
+    { id: "correo", encabezado: t("superadmin.resumen.col.correo"), celda: (r) => <span className="text-muted-foreground">{r.correoEnviadoEn ? t("superadmin.resumen.enviado") : t("superadmin.resumen.noEnviado")}</span> },
+    { id: "actualizado", encabezado: t("superadmin.resumen.col.actualizado"), valorOrden: (r) => r.actualizadoEn, celda: (r) => <span className="text-muted-foreground">{new Date(r.actualizadoEn).toLocaleString(localeActivo(), FECHA_HORA)}</span> },
+  ];
+
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          <h1 className="text-2xl font-semibold text-foreground">{t("superadmin.resumen.titulo")}</h1>
-          <p className="text-sm text-muted-foreground mt-1">{t("superadmin.resumen.subtitulo")}</p>
-        </div>
-        <Button
-          type="button"
-          onClick={() => void generarAhora()}
-          disabled={generando || !disponible}
-          title={!disponible ? t("superadmin.resumen.noDisponible") : undefined}
-          className="gap-2"
-        >
-          <RefreshCw className={`w-4 h-4 ${generando ? "animate-spin" : ""}`} strokeWidth={1.75} />
-          {generando ? t("superadmin.resumen.generando") : t("superadmin.resumen.generar")}
-        </Button>
-      </div>
+      <PageHeader
+        titulo={t("superadmin.resumen.titulo")}
+        descripcion={t("superadmin.resumen.subtitulo")}
+        atras={{ to: "/superadmin", etiqueta: t("superadmin.resumen.volver") }}
+        acciones={
+          <Button
+            type="button"
+            onClick={() => void generarAhora()}
+            disabled={generando || !disponible}
+            title={!disponible ? t("superadmin.resumen.noDisponible") : undefined}
+            className="gap-2"
+          >
+            <RefreshCw className={`size-4 ${generando ? "motion-safe:animate-spin" : ""}`} strokeWidth={1.75} aria-hidden="true" />
+            {generando ? t("superadmin.resumen.generando") : t("superadmin.resumen.generar")}
+          </Button>
+        }
+      />
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -279,17 +290,9 @@ export function SuperAdminResumenPage({ apiBaseUrl, token }: { readonly apiBaseU
       )}
 
       {!disponible ? (
-        <Card className="">
-          <CardContent className="pt-6">
-            <EstadoVacio mensaje={t("superadmin.resumen.noDisponible")} />
-          </CardContent>
-        </Card>
+        <EstadoVacio mensaje={t("superadmin.resumen.noDisponible")} />
       ) : resumenes.length === 0 ? (
-        <Card className="">
-          <CardContent className="pt-6">
-            <EstadoVacio mensaje={t("superadmin.resumen.vacio")} />
-          </CardContent>
-        </Card>
+        <EstadoVacio mensaje={t("superadmin.resumen.vacio")} />
       ) : (
         <>
           <Card>
@@ -301,34 +304,14 @@ export function SuperAdminResumenPage({ apiBaseUrl, token }: { readonly apiBaseU
               <CardTitle>{t("superadmin.resumen.historial", { n: resumenes.length })}</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>{t("superadmin.resumen.col.fecha")}</TableHead>
-                      <TableHead>{t("superadmin.resumen.col.generadoPor")}</TableHead>
-                      <TableHead>{t("superadmin.resumen.col.alertas")}</TableHead>
-                      <TableHead>{t("superadmin.resumen.col.correo")}</TableHead>
-                      <TableHead className="flex items-center gap-1">
-                        <Clock className="w-3 h-3" strokeWidth={1.75} /> {t("superadmin.resumen.col.actualizado")}
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {resumenes.map((r) => (
-                      <TableRow key={r.fecha} className={`cursor-pointer ${seleccionado?.fecha === r.fecha ? "bg-muted/50" : ""}`} onClick={() => setSeleccionado(r)}>
-                        <TableCell className="font-medium text-foreground">{r.fecha}</TableCell>
-                        <TableCell>
-                          <BadgeGeneradoPor generadoPor={r.generadoPor} />
-                        </TableCell>
-                        <TableCell className={r.agregados.salud.alertas.length > 0 ? "text-destructive font-medium" : "text-muted-foreground"}>{r.agregados.salud.alertas.length}</TableCell>
-                        <TableCell className="text-muted-foreground">{r.correoEnviadoEn ? t("superadmin.resumen.enviado") : t("superadmin.resumen.noEnviado")}</TableCell>
-                        <TableCell className="text-muted-foreground">{new Date(r.actualizadoEn).toLocaleString(localeActivo())}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              <DataTable
+                etiqueta={t("superadmin.resumen.historial", { n: resumenes.length })}
+                columnas={columnas}
+                filas={resumenes}
+                obtenerId={(r) => r.fecha}
+                onFilaClick={setSeleccionado}
+                paginacion={resumenes.length > 10 ? { tamano: 10 } : false}
+              />
             </CardContent>
           </Card>
         </>

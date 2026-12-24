@@ -2,7 +2,7 @@
 // LlmGateway — el gateway LLM ÚNICO del monorepo fusionado.
 //
 // Combina, por cada llamada:
-//   1. GATE DE RESIDENCIA (residency.ts, puerto de licitaciones/router.ts):
+//   1. GATE DE RESIDENCIA (residency.ts):
 //      filtra la escalera de proveedores a los que cumplen el país exigido
 //      —si el gate está activo—, ANTES de tocar red o presupuesto.
 //   2. CIRCUIT BREAKER por proveedor (circuit-breaker.ts, puerto de
@@ -86,6 +86,9 @@ export interface LlmGatewayOptions {
    *  cada `complete()`, antes de residencia/red/presupuesto. Opcional:
    *  `undefined` preserva el comportamiento previo a este campo. */
   killSwitch?: GatewayKillSwitch;
+  /** El proveedor rechazo por falta de saldo (HTTP 402). No abre el circuito (ver `complete()`), asi que sin este aviso la cuenta vacia pasaria como fallos
+   *  sueltos. Se llama por intento, sin esperarla; quien la implementa limita la frecuencia. Un fallo suyo nunca afecta la llamada. */
+  onSinSaldo?: (providerId: string) => void | Promise<void>;
 }
 
 export interface GatewayCallOptions {
@@ -107,8 +110,7 @@ export interface GatewayCallOptions {
    *  escalera normal). `preferredModel` se busca en esa misma escalera ZDR o en sus alternativas ZDR. Rol, interruptor, topes y registro de uso: los del rol. */
   zdrEstricto?: boolean;
   /** Sobreescribe la política de residencia por defecto del gateway SOLO
-   *  para esta llamada (p.ej. un tenant de licitación de gobierno la activa,
-   *  el resto de las verticales no). */
+   *  para esta llamada (p.ej. un tenant que la exige por contrato). */
   residency?: Partial<ResidencyPolicy>;
 }
 
@@ -131,6 +133,7 @@ export class LlmGateway {
   private readonly roleTurnStore: RoleDailyTurnStore | undefined;
   private readonly usageRecorder: UsageRecorder;
   private readonly killSwitch: GatewayKillSwitch | undefined;
+  private readonly onSinSaldo: LlmGatewayOptions["onSinSaldo"];
   private readonly laddersByRole = new Map<string, LlmProvider[]>();
   /** Modelos elegibles por rol que NO van en la escalera por defecto (rol -> modelo -> proveedor). */
   private readonly alternativesByRole = new Map<string, Map<string, LlmProvider>>();
@@ -147,6 +150,7 @@ export class LlmGateway {
     this.roleTurnStore = opts.roleTurnStore;
     this.usageRecorder = opts.usageRecorder ?? NoopUsageRecorder;
     this.killSwitch = opts.killSwitch;
+    this.onSinSaldo = opts.onSinSaldo;
   }
 
   /** Registra la escalera de proveedores (en orden de preferencia) para un
@@ -309,9 +313,7 @@ export class LlmGateway {
         // Registro de uso — puramente observacional (control de gasto de API
         // de LLM del back office de plataforma). Envuelto en su propio
         // try/catch: un fallo de registro NUNCA convierte en error una
-        // llamada al LLM que sí tuvo éxito (mismo criterio best-effort que
-        // `ProductionHotelesFraudeAuditSink`/`ProductionDespachosAuditSink`
-        // en apps/api/src/production/).
+        // llamada al LLM que sí tuvo éxito (best-effort).
         try {
           await this.usageRecorder.record({
             organizationId: opts.tenantId,
@@ -357,7 +359,15 @@ export class LlmGateway {
         // Un 402 (sin credito / saldo insuficiente) NO es una caida del proveedor: contarlo por cada modelo de la escalera dejaba varios circuitos abiertos
         // hasta el enfriamiento aun despues de recargar el saldo. La escalera sigue probando el siguiente modelo, pero el breaker no se entera.
         // Tampoco una cancelacion deliberada del llamador (hedging: la otra pata ya contesto): el proveedor no fallo.
-        if ((err as { status?: unknown } | null)?.status !== 402 && !esCancelacionDelLlamador(opts.request.signal)) await this.breaker.reportFailure(provider.id, message);
+        const sinSaldo = (err as { status?: unknown } | null)?.status === 402;
+        if (sinSaldo && this.onSinSaldo) {
+          try {
+            void Promise.resolve(this.onSinSaldo(provider.id)).catch(() => undefined);
+          } catch {
+            // best-effort: el aviso nunca cambia el resultado de la escalera.
+          }
+        }
+        if (!sinSaldo && !esCancelacionDelLlamador(opts.request.signal)) await this.breaker.reportFailure(provider.id, message);
 
         if (streamedText) {
           // Ya se emitio texto de este escalon: no se reintenta con otro modelo (duplicaria la salida).
@@ -367,8 +377,7 @@ export class LlmGateway {
         if (!retryable) {
           // Error de negocio (p.ej. 400 por input inválido): no tiene
           // sentido repetirlo contra otro proveedor. Se detiene la
-          // escalera de inmediato, igual que `classifyError` → 'non_retryable'
-          // en licitaciones/errors.ts.
+          // escalera de inmediato.
           throw err;
         }
         // Reintentable: seguir con el siguiente proveedor de la escalera.

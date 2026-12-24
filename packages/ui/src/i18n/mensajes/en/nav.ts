@@ -94,7 +94,7 @@ export const navEn: Traduccion<typeof nav> = {
   "nav.estadisticas": "Statistics",
   "nav.marketing": "Marketing",
   "nav.administrar": "Manage",
-  "nav.todasSucursales": "All locations",
+  "nav.todasSucursales": "Whole group",
   "nav.mapa": "Map",
   "nav.catalogoMarca": "Catalog",
   "nav.whatsappYVoz": "WhatsApp and voice",

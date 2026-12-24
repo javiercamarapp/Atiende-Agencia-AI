@@ -31,14 +31,14 @@ export function textoValor(tipo: TipoValorKpi, valor: number | null | undefined)
 
 export const textoCifra = (c: Cifra | null | undefined, tipo: TipoValorKpi): string => (c ? textoValor(tipo, c.valor) : SIN_DATO);
 
-/** «+12.3 %», «−2.1 pp», «+3 min»; null = «sin base». */
+/** «+12.3 %», «−2.1 puntos», «+3 min»; null = «sin base». */
 export function textoVariacion(v: VariacionKpi): string {
   if (!finito(v.valor)) return tr("restaurantes.cfo.sinBase");
   const signo = v.valor > 0 ? "+" : v.valor < 0 ? "−" : "";
   const abs = Math.abs(v.valor);
   switch (v.tipo) {
     case "pct": return `${signo}${formatoPct(abs)}`;
-    case "pp": return `${signo}${formatoPuntos(abs)} pp`;
+    case "pp": return `${signo}${formatoPuntos(abs)} ${tr("restaurantes.cfo.puntos")}`;
     case "minutos": return `${signo}${formatoMinutos(abs)}`;
   }
 }
@@ -59,10 +59,10 @@ export const ETIQUETA_CONFIANZA: Readonly<Record<Confianza, string>> = etiquetas
 );
 
 const ETIQUETA_CANAL = etiquetasTraducidas<"domicilio" | "recoger">(["domicilio", "recoger"], (c) => `restaurantes.cfo.canal.${c}` as const, restaurantesCfo);
-const ETIQUETA_SOURCE = etiquetasTraducidas<"web" | "voice" | "whatsapp" | "admin">(["web", "voice", "whatsapp", "admin"], (s) => `restaurantes.cfo.source.${s}` as const, restaurantesCfo);
+const ETIQUETA_SOURCE = etiquetasTraducidas<"web" | "voice" | "whatsapp" | "admin" | "llamada" | "mostrador" | "whatsapp_manual">(["web", "voice", "whatsapp", "admin", "llamada", "mostrador", "whatsapp_manual"], (s) => `restaurantes.cfo.source.${s}` as const, restaurantesCfo);
 export const etiquetaCanal = (c: string): string => (Object.hasOwn(ETIQUETA_CANAL, c) ? ETIQUETA_CANAL[c as "domicilio"] : c);
 export const etiquetaSource = (s: string): string => (Object.hasOwn(ETIQUETA_SOURCE, s) ? ETIQUETA_SOURCE[s as "web"] : s);
-export const etiquetaFormaPago = (f: string): string => tr(f === "efectivo" ? "restaurantes.cfo.pago.efectivo" : f === "tarjeta" ? "restaurantes.cfo.pago.tarjeta" : "restaurantes.cfo.pago.sinDato");
+export const etiquetaFormaPago = (f: string): string => tr(f === "efectivo" ? "restaurantes.cfo.pago.efectivo" : f === "tarjeta" ? "restaurantes.cfo.pago.tarjeta" : f === "transferencia" ? "restaurantes.cfo.pago.transferencia" : "restaurantes.cfo.pago.sinDato");
 
 const MESES_LARGOS = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"] as const;
 const MESES_LARGOS_EN = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"] as const;

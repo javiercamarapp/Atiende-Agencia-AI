@@ -15,8 +15,8 @@ class Espia extends FakeVoiceProvider {
 }
 
 describe("conAjustesDeVoz", () => {
-  it("hoteles, citas o una entrada sin vertical pasan directo: no consulta ajustes ni toca instruccion ni temperatura", async () => {
-    for (const vertical of ["hoteles", "citas", undefined]) {
+  it("otro giro o una entrada sin vertical pasan directo: no consulta ajustes ni toca instruccion ni temperatura", async () => {
+    for (const vertical of ["otro_giro", undefined]) {
       const inner = new Espia();
       let consultas = 0;
       const p = conAjustesDeVoz(inner, async () => { consultas += 1; return { ajustes: { ...AJUSTES_AGENTE_POR_DEFECTO, vozTemperatura: 0.4 }, conocimientoTexto: "X" }; });

@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { Button, Checkbox, EstadoCargando, EstadoError, Input, Label, Selector, useConfirm, useT } from "@atiende/ui";
 import { restaurantesReglas } from "@atiende/ui/i18n/restaurantes/reglas";
+import { etiquetaFecha as fechaPuente } from "../cfo/filtros-url.ts";
 import { fetchKnownZones } from "../lib/config-client.ts";
 import { ColoniasAmbiguas } from "./ColoniasAmbiguas.tsx";
 import { EnvioDomicilioSucursal } from "./EnvioDomicilioSucursal.tsx";
@@ -93,8 +94,8 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
       ]);
       setPuentes(todosLosPuentes.filter((p) => p.branchId === branchId));
       setTurnos(politica.horario ? politica.horario.map((t) => ({ ...t })) : []);
-      setMinDomicilio(politica.pedidoMinimoDomicilio === null ? "" : String(politica.pedidoMinimoDomicilio));
-      setMinRecoger(politica.pedidoMinimoRecoger === null ? "" : String(politica.pedidoMinimoRecoger));
+      setMinDomicilio(politica.pedidoMinimoDomicilio == null ? "" : String(politica.pedidoMinimoDomicilio));
+      setMinRecoger(politica.pedidoMinimoRecoger == null ? "" : String(politica.pedidoMinimoRecoger));
       setPropina(politica.propinaPolitica ?? "");
       setZonas(known);
       setZonasElegidas(new Set(zoneIds));
@@ -346,7 +347,9 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
         </div>
       </section>
 
-      <section className="flex flex-wrap items-end gap-3">
+      <section className="flex flex-col gap-2">
+        <h3 className="sec-t">{t("restaurantes.reglas.minimosTitulo")}</h3>
+        <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-col gap-1">
           <Label htmlFor={`min-dom-${branchId}`} className="text-xs text-muted-foreground">
             {t("restaurantes.reglas.minDomicilio")}
@@ -363,12 +366,13 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
           <Label htmlFor={`propina-${branchId}`} className="text-xs text-muted-foreground">
             {t("restaurantes.reglas.propina")}
           </Label>
-          <Selector id={`propina-${branchId}`} size="sm" value={propina} onChange={(e) => setPropina(e.target.value as PropinaPolitica | "")} wrapperClassName="w-auto min-w-48">
+          <Selector id={`propina-${branchId}`} value={propina} onChange={(e) => setPropina(e.target.value as PropinaPolitica | "")} wrapperClassName="w-auto min-w-48">
             <option value="">{t("restaurantes.reglas.propina.noPreguntar")}</option>
             <option value="solo_tarjeta">{t("restaurantes.reglas.propina.soloTarjeta")}</option>
             <option value="siempre">{t("restaurantes.reglas.propina.siempre")}</option>
             <option value="nunca">{t("restaurantes.reglas.propina.nunca")}</option>
           </Selector>
+        </div>
         </div>
       </section>
 
@@ -401,14 +405,16 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
         )}
       </section>
 
-      <ColoniasAmbiguas apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
-
       <div>
         <Button type="button" size="sm" onClick={() => void handleGuardarReglas()} loading={saving}>
           {t("restaurantes.reglas.guardarReglas")}
         </Button>
       </div>
       {falloDe("reglas")}
+
+      <div className="border-t border-border pt-3">
+        <ColoniasAmbiguas apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
+      </div>
 
       <EnvioDomicilioSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={branchId} />
 
@@ -420,10 +426,10 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
         {puentes.map((p) => (
           <div key={p.id} className="flex flex-wrap items-center gap-2 text-xs text-foreground">
             <span>
-              {p.fechaDesde} → {p.fechaHasta}: {p.horario.length === 0 ? t("restaurantes.reglas.cerradoTodoElDia") : p.horario.map((tu) => `${tu.abre}–${tu.cierra}`).filter((v, i, a) => a.indexOf(v) === i).join(t("restaurantes.reglas.horarioY"))}
+              {p.fechaDesde === p.fechaHasta ? fechaPuente(p.fechaDesde) : `${fechaPuente(p.fechaDesde)} – ${fechaPuente(p.fechaHasta)}`}: {p.horario.length === 0 ? t("restaurantes.reglas.cerradoTodoElDia") : p.horario.map((tu) => `${tu.abre}–${tu.cierra}`).filter((v, i, a) => a.indexOf(v) === i).join(t("restaurantes.reglas.horarioY"))}
               {p.motivo ? ` (${p.motivo})` : ""}
             </span>
-            <Button type="button" variant="outline" size="sm" className="h-7 text-xs" onClick={() => void handleBorrarPuente(p)} disabled={saving}>
+            <Button type="button" variant="danger" size="sm" onClick={() => void handleBorrarPuente(p)} disabled={saving}>
               {t("restaurantes.reglas.quitar")}
             </Button>
           </div>
@@ -502,7 +508,6 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
         </div>
         <Button type="button" variant="outline" size="sm" onClick={() => void handleGuardarWhatsapp()} disabled={saving}>
           {t("restaurantes.reglas.wa.guardar")}
-
         </Button>
         {falloDe("whatsapp")}
       </section>

@@ -20,9 +20,11 @@ export interface ControlesSucursalProps {
   readonly branchId: string;
   readonly branchName: string;
   readonly puedeCambiar: boolean;
+  /** `false` = la cuenta no tiene agente de voz: su interruptor no se muestra ni se consulta. */
+  readonly conVoz?: boolean;
 }
 
-export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, branchName, puedeCambiar }: ControlesSucursalProps) {
+export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, branchName, puedeCambiar, conVoz = true }: ControlesSucursalProps) {
   const t = useT(restaurantesSucursales);
   const { confirmar, dialogo } = useConfirm();
   const [wa, setWa] = useState<Estado<{ disponible: boolean; activo: boolean }>>({ fase: "cargando" });
@@ -39,12 +41,16 @@ export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, bra
         (v) => setWa({ fase: "listo", valor: { disponible: v.disponible, activo: v.agenteActivo } }),
         (e) => setWa({ fase: "error", mensaje: e instanceof Error ? e.message : t("restaurantes.sucursales.ctrl.errorWa") }),
       ),
-      fetchVozConfig(fetch, apiBaseUrl, token, branchId).then(
-        (v) => setVoz({ fase: "listo", valor: v }),
-        (e) => setVoz({ fase: "error", mensaje: e instanceof Error ? e.message : t("restaurantes.sucursales.ctrl.errorVoz") }),
-      ),
+      ...(conVoz
+        ? [
+            fetchVozConfig(fetch, apiBaseUrl, token, branchId).then(
+              (v) => setVoz({ fase: "listo", valor: v }),
+              (e) => setVoz({ fase: "error", mensaje: e instanceof Error ? e.message : t("restaurantes.sucursales.ctrl.errorVoz") }),
+            ),
+          ]
+        : []),
     ]);
-  }, [apiBaseUrl, token, propertyId, branchId, puedeCambiar]);
+  }, [apiBaseUrl, token, propertyId, branchId, puedeCambiar, conVoz]);
 
   useEffect(() => {
     void cargar();
@@ -120,6 +126,7 @@ export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, bra
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2" data-testid={`controles-sucursal-${branchId}`}>
       {puedeCambiar && (<>
+      {conVoz && (
       <div className="flex items-center gap-2">
         <Switch
           id={`ctrl-voz-${branchId}`}
@@ -134,6 +141,7 @@ export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, bra
         {voz.fase === "error" && <span role="status" aria-live="polite" className="text-xs text-danger">{t("restaurantes.sucursales.ctrl.noSePudoLeer")}</span>}
         {vozSinConfig && <span role="status" aria-live="polite" className="text-xs text-muted-foreground">{t("restaurantes.sucursales.ctrl.sinConfigurar")}</span>}
       </div>
+      )}
       <div className="flex items-center gap-2">
         <Switch
           id={`ctrl-wa-${branchId}`}

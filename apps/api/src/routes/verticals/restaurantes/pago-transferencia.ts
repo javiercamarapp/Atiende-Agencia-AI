@@ -2,9 +2,11 @@
 //   GET  /v1/restaurantes/:propertyId/admin/whatsapp/datos-transferencia   datos de la cuenta y de esta sucursal (roles de gestion)
 //   PUT  /v1/restaurantes/:propertyId/admin/whatsapp/datos-transferencia   { alcance: "cuenta" | "sucursal", texto: string | null } (solo el dueño de toda la organizacion)
 //   POST /v1/restaurantes/:propertyId/admin/orders/:orderId/pago-transferencia/verificar   una persona del equipo marca el pago verificado (roles de gestion)
+//   POST /v1/restaurantes/:propertyId/admin/orders/:orderId/pago-transferencia/no-llego    una persona del equipo marca que el dinero no llego (migracion 196)
 // La base es la autoridad (funciones definer con 42501); esta capa es defensa en profundidad. El texto de los datos nunca va a logs ni a la
 // bitacora (solo «configurado» / «vacío»). Base SIN la 108: la lectura responde `disponible: false` y las escrituras 503 honesto.
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { assertVerticalRole, authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { MANAGER_ROLES, OWNER_ROLES, OrderValidationError, PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError } from "@atiende/domain-restaurantes";
@@ -16,6 +18,7 @@ import type { AppDeps } from "../../../deps.ts";
 import { assertAdminGeneral, resolveEffectivePropertyIds } from "./admin-scope.ts";
 
 const NO_DISPONIBLE = "El pago por transferencia todavía no está disponible en esta base de datos (falta aplicar la migración 108).";
+const NO_LLEGO_NO_DISPONIBLE = "Marcar que una transferencia no llegó todavía no está disponible en esta base de datos (falta aplicar la migración 196).";
 export const DATOS_TRANSFERENCIA_MAX = 1000;
 
 type Alcance = "cuenta" | "sucursal";
@@ -44,8 +47,10 @@ export function restaurantesPagoTransferenciaRoutes(deps: AppDeps): Hono<CoreAut
   const app = new Hono<CoreAuthHonoEnv>();
   const datosPath = "/v1/restaurantes/:propertyId/admin/whatsapp/datos-transferencia";
   const verificarPath = "/v1/restaurantes/:propertyId/admin/orders/:orderId/pago-transferencia/verificar";
+  const noLlegoPath = "/v1/restaurantes/:propertyId/admin/orders/:orderId/pago-transferencia/no-llego";
   app.use(datosPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
   app.use(verificarPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+  app.use(noLlegoPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
 
   const leerAmbos = async (repo: ReturnType<AppDeps["restaurantesRepo"]>, organizationId: string, propertyId: string) => {
     if (!repo.leerDatosTransferencia) return serializar({ disponible: false, texto: null }, { disponible: false, texto: null });
@@ -100,41 +105,46 @@ export function restaurantesPagoTransferenciaRoutes(deps: AppDeps): Hono<CoreAut
     return c.json(await leerAmbos(repo, organizationId, propertyId));
   });
 
-  app.post(verificarPath, async (c) => {
+  /** Pedido del alcance de la persona + la escritura en la base (que repite las mismas reglas) + bitacora con el estado anterior. */
+  const cambiarEstado = async (c: Context<CoreAuthHonoEnv>, estado: "verificado" | "no_llego") => {
     assertVerticalRole(c, MANAGER_ROLES);
     const organizationId = c.get("organizationId");
     const actorUserId = c.get("userId");
-    const orderId = c.req.param("orderId");
+    const orderId = c.req.param("orderId") ?? "";
     const repo = deps.restaurantesRepo(c.get("db"));
     const order = await repo.findOrderById(organizationId, orderId);
     if (!order) throw Errors.notFound("Pedido no encontrado.");
     const scope = await resolveEffectivePropertyIds(deps, c, organizationId, null);
     if (scope !== null && !scope.includes(order.propertyId)) throw Errors.forbidden("No tienes acceso a este pedido.");
-    if (!repo.verificarPagoTransferencia) throw Errors.serviceUnavailable(NO_DISPONIBLE);
-    let r: Awaited<ReturnType<NonNullable<typeof repo.verificarPagoTransferencia>>>;
+    const noDisponible = estado === "verificado" ? NO_DISPONIBLE : NO_LLEGO_NO_DISPONIBLE;
+    const escribir = estado === "verificado" ? repo.verificarPagoTransferencia?.bind(repo) : repo.marcarTransferenciaNoLlego?.bind(repo);
+    if (!escribir) throw Errors.serviceUnavailable(noDisponible);
+    let r: Awaited<ReturnType<typeof escribir>>;
     try {
-      r = await repo.verificarPagoTransferencia(organizationId, orderId);
+      r = await escribir(organizationId, orderId);
     } catch (err) {
       if (err instanceof PagoTransferenciaNoAplicaError) throw Errors.conflict("Este pedido no se pagó por transferencia.");
       if (err instanceof PagoTransferenciaSinAccesoError) throw Errors.forbidden("No tienes acceso a este pedido.");
       throw err;
     }
-    if (!r.disponible) throw Errors.serviceUnavailable(NO_DISPONIBLE);
-    logEvent(c, "info", "restaurantes_admin_pago_transferencia_verificado", { actorUserId, organizationId, orderId, anterior: r.anterior });
-    if (r.anterior !== "verificado") {
+    if (!r.disponible) throw Errors.serviceUnavailable(noDisponible);
+    logEvent(c, "info", `restaurantes_admin_pago_transferencia_${estado}`, { actorUserId, organizationId, orderId, anterior: r.anterior });
+    if (r.anterior !== estado) {
       await repo.registrarAuditoria({
         organizationId,
         actorUserId,
-        action: "pedido.pago_transferencia_verificado",
+        action: estado === "verificado" ? "pedido.pago_transferencia_verificado" : "pedido.pago_transferencia_no_llego",
         entityType: "pedido",
         entityId: orderId,
         campo: "pago_transferencia_estado",
         antes: r.anterior,
-        despues: "verificado",
+        despues: estado,
       });
     }
-    return c.json({ estado: "verificado", anterior: r.anterior });
-  });
+    return c.json({ estado, anterior: r.anterior });
+  };
+  app.post(verificarPath, (c) => cambiarEstado(c, "verificado"));
+  app.post(noLlegoPath, (c) => cambiarEstado(c, "no_llego"));
 
   return app;
 }

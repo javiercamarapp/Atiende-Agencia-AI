@@ -76,7 +76,7 @@ interface ConversacionMock {
   actualizadaEn: string;
   mensajes: { id: string; role: "user" | "assistant"; text: string; status?: string; blocks?: unknown[]; sources?: unknown[]; seq: number }[];
 }
-const MOCK_ROLES_COPILOTO = ["owner", "admin", "staff"] as const;
+const MOCK_ROLES_COPILOTO = ["owner", "admin"] as const;
 const BLOQUE_VENTAS = {
   kind: "table",
   tool: "ventas_por_dia",
@@ -218,10 +218,10 @@ export const rutasRestaurantes: readonly Ruta[] = [
   },
   // Lista en el estado del escenario: una prueba puede sembrar una segunda sucursal con `mock.agregarAEstado("rest.branches", ...)` y recargar.
   { metodo: "GET", patron: "/v1/restaurantes/:org/admin/branches", manejador: (p) => ({ branches: p.estado.obtener("rest.branches", () => [{ propertyId: PROP.id, name: PROP.nombre, slug: "centro" }]) }) },
-  { metodo: "GET", patron: `${B}/kpis/sales`, manejador: () => kpisVentas },
-  { metodo: "GET", patron: `${B}/kpis/sales/trend`, manejador: () => ({ buckets: ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"].map((label, i) => ({ label, revenue: 2100 + i * 310, orders: 11 + i })) }) },
-  { metodo: "GET", patron: `${B}/kpis/channels`, manejador: () => canales },
-  { metodo: "GET", patron: `${B}/kpis/customers`, manejador: () => clientesKpis },
+  { metodo: "GET", patron: `${B}/kpis/sales`, roles: ["owner", "admin"], manejador: () => kpisVentas },
+  { metodo: "GET", patron: `${B}/kpis/sales/trend`, roles: ["owner", "admin"], manejador: () => ({ buckets: ["Lun", "Mar", "Mie", "Jue", "Vie", "Sab", "Dom"].map((label, i) => ({ label, revenue: 2100 + i * 310, orders: 11 + i })) }) },
+  { metodo: "GET", patron: `${B}/kpis/channels`, roles: ["owner", "admin"], manejador: () => canales },
+  { metodo: "GET", patron: `${B}/kpis/customers`, roles: ["owner", "admin"], manejador: () => clientesKpis },
 
   { metodo: "GET", patron: `${B}/scheduled-orders`, manejador: (p) => ({ disponible: true, orders: p.estado.obtener("rest.programados", () => structuredClone(PROGRAMADOS_SEMILLA)), promovidos: [], serverNow: new Date().toISOString() }) },
 
@@ -247,7 +247,8 @@ export const rutasRestaurantes: readonly Ruta[] = [
       });
       const customers =
         orden === "gastado" ? [...filtrados].sort((a, b) => (b.totalGastado ?? 0) - (a.totalGastado ?? 0)) : orden === "pedidos" ? [...filtrados].sort((a, b) => (b.pedidosVigentes ?? 0) - (a.pedidosVigentes ?? 0)) : filtrados;
-      return { customers, nextCursor: null, filtrosDisponibles: true };
+      // Como el servidor: el gasto de cada cliente no llega al personal.
+      return { customers: p.persona?.rol === "staff" ? customers.map(({ totalGastado: _gasto, ...c }) => c) : customers, nextCursor: null, filtrosDisponibles: true };
     } },
   { metodo: "GET", patron: `${B}/customers/procedencias`, manejador: (p) => {
       const conteo = new Map<string, number>();
@@ -262,8 +263,7 @@ export const rutasRestaurantes: readonly Ruta[] = [
       return {
         metricas: {
           pedidos,
-          totalGastado: total,
-          ticketPromedio: pedidos > 0 ? Math.round((total / pedidos) * 100) / 100 : null,
+          ...(p.persona?.rol === "staff" ? {} : { totalGastado: total, ticketPromedio: pedidos > 0 ? Math.round((total / pedidos) * 100) / 100 : null }),
           primeraCompra: pedidos > 0 ? new Date(Date.now() - 60 * DIA_MS).toISOString() : null,
           ultimaCompra: c.lastOrderAt,
           frecuenciaDias: pedidos > 1 ? 7 : null,
@@ -273,7 +273,7 @@ export const rutasRestaurantes: readonly Ruta[] = [
         },
       };
     } },
-  { metodo: "GET", patron: `${B}/customers/kpis`, manejador: (p) => {
+  { metodo: "GET", patron: `${B}/customers/kpis`, roles: ["owner", "admin"], manejador: (p) => {
       const todos = clientesMock(p);
       return { disponible: true, total: todos.length, recurrentes: todos.filter((c) => c.orderCount >= 2).length, ticketPromedio: 192.2, masFrecuente: { nombre: "Marisol Pech", telefonoEnmascarado: "********0101", pedidos: 9, diasDesdeUltimoPedido: 2 } };
     } },
@@ -381,7 +381,7 @@ export const rutasRestaurantes: readonly Ruta[] = [
       return vistaAjustes(nuevos, true);
     } },
   // Configuracion del Resumen (096): minutos por conversacion y metas de IA; PUT solo owner/admin con los rangos del servidor.
-  { metodo: "GET", patron: `${B}/resumen/config`, manejador: (p) => vistaResumenConfig(p.estado.obtener<ResumenConfigMock>("rest.resumen-config", () => ({ minutosPorConversacion: null, metaPedidosIaPct: null, metaIngresosIaPct: null }))) },
+  { metodo: "GET", patron: `${B}/resumen/config`, roles: ["owner", "admin"], manejador: (p) => vistaResumenConfig(p.estado.obtener<ResumenConfigMock>("rest.resumen-config", () => ({ minutosPorConversacion: null, metaPedidosIaPct: null, metaIngresosIaPct: null }))) },
   { metodo: "PUT", patron: `${B}/resumen/config`, roles: ["owner", "admin"], manejador: (p) => {
       const c = (p.cuerpo ?? {}) as Record<string, unknown>;
       const rango = (v: unknown, min: number, max: number) => v === null || (typeof v === "number" && Number.isInteger(v) && v >= min && v <= max);

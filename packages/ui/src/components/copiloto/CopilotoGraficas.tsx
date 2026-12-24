@@ -479,7 +479,7 @@ export function GraficaBloque({ bloque, tabla }: { bloque: CopilotoBloque; tabla
     <Card>
       <CardContent className="pt-4">
         <p className=" text-xs text-muted-foreground mb-2">{bloque.title}</p>
-        <div className={alturaFija ? "h-[180px]" : undefined} data-testid="copiloto-grafica" data-tipo={plan.tipo}>
+        <div className={alturaFija ? "aspect-[32/9] max-h-[180px] w-full" : undefined} data-testid="copiloto-grafica" data-tipo={plan.tipo}>
           {plan.tipo === "bar" ? <Barras plan={plan} etiqueta={etiqueta} /> : null}
           {plan.tipo === "line" ? <Linea plan={plan} etiqueta={etiqueta} /> : null}
           {plan.tipo === "donut" ? <Dona plan={plan} etiqueta={etiqueta} /> : null}

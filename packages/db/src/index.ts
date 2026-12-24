@@ -160,6 +160,7 @@ export type {
   OrgAdminRepository,
   PlatformSwitchRepository,
   PlatformSwitchRow,
+  PersonaPlataforma,
   SecurityEventRow,
   SeguridadAvailability,
   SeguridadErrorCode,
@@ -281,6 +282,7 @@ export type {
 } from "./superadmin-alta-equipo-repository.ts";
 export {
   EquipoInvitacionError,
+  QuitarSegundoFactorError,
   EquipoNoDisponibleError,
   InMemoryOrgEquipoRepository,
   PostgresOrgEquipoRepository,
@@ -296,6 +298,7 @@ export {
   AltaPropiedadError,
   AltaPropiedadNoDisponibleError,
   InMemoryAltaPropiedadRepository,
+  PASOS_ACTIVACION,
   PostgresAltaPropiedadRepository,
   recortarGuiones,
   slugSucursal,
@@ -303,7 +306,7 @@ export {
   topePropiedadesPorOrganizacion,
   traducirErrorAltaPropiedad,
 } from "./alta-propiedad-repository.ts";
-export type { AltaPropiedadCodigo, AltaPropiedadInput, AltaPropiedadRepository, PropiedadActivada, PropiedadCreada } from "./alta-propiedad-repository.ts";
+export type { AltaPropiedadCodigo, AltaPropiedadInput, AltaPropiedadRepository, PasoActivacion, PropiedadActivada, PropiedadCreada, SucursalPorActivar } from "./alta-propiedad-repository.ts";
 export {
   correoConFormaValida,
   InMemoryRegistroAutoservicioRepository,

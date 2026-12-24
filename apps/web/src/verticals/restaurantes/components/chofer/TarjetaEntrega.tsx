@@ -1,14 +1,14 @@
 // Tarjeta grande de una entrega del chofer (PLAN-PANEL-OPERADOR §5.4 boceto E). Solo pinta y avisa: la logica (red, cola, confirmaciones) vive
 // en `MisEntregas.tsx`. Botones de 56 dp (`h-14`), el telefono NUNCA aparece (el boton «Llamar» lo pide al servidor, auditado), y todo boton queda
 // desactivado en cuanto hay una accion en curso sobre ESTE pedido (un solo toque, sin dobles envios).
-import { Card, CardContent, StatusBadge, Button, formatMoney, useT } from "@atiende/ui";
-import type { Traductor } from "@atiende/ui";
+import { Card, CardContent, StatusBadge, Button, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import type { EntregaChofer } from "@atiende/domain-restaurantes/operacion";
 import { AlertTriangle, Check, MapPin, Navigation, Phone, Undo2 } from "lucide-react";
-import { cambioDe, minutosEnCamino, segundosParaDeshacer, TONO_SEMAFORO, urlNavegar } from "../../lib/chofer-entregas.ts";
+import { CobroEntrega, ComoLlegar } from "./CobroEntrega.tsx";
+import { minutosEnCamino, segundosParaDeshacer, TONO_SEMAFORO, urlNavegar } from "../../lib/chofer-entregas.ts";
 
-export type AccionEnCurso = "entregar" | "deshacer" | "problema" | "llamar";
+export type AccionEnCurso = "salir" | "entregar" | "deshacer" | "problema" | "llamar";
 
 export interface TarjetaEntregaProps {
   readonly entrega: EntregaChofer;
@@ -17,25 +17,21 @@ export interface TarjetaEntregaProps {
   readonly enCurso: AccionEnCurso | null;
   /** «Entregado» guardado en el celular por falta de senal, aun sin enviar al servidor. */
   readonly pendienteDeEnvio: boolean;
+  /** Acaba de llegar y el repartidor todavía no toca «Entendido». */
+  readonly nuevo?: boolean;
+  readonly onSalir: (e: EntregaChofer) => void;
   readonly onEntregar: (e: EntregaChofer) => void;
   readonly onProblema: (e: EntregaChofer) => void;
   readonly onLlamar: (e: EntregaChofer) => void;
   readonly onDeshacer: (e: EntregaChofer) => void;
 }
 
-function etiquetaPago(e: EntregaChofer, t: Traductor): string {
-  if (e.pago.forma === "efectivo") return t("restaurantes.chofer.tarjeta.pago.efectivo");
-  if (e.pago.forma === "tarjeta") return t("restaurantes.chofer.tarjeta.pago.tarjeta");
-  return t("restaurantes.chofer.tarjeta.pago.sinRegistrar");
-}
-
-export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio, onEntregar, onProblema, onLlamar, onDeshacer }: TarjetaEntregaProps) {
+export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio, nuevo = false, onSalir, onEntregar, onProblema, onLlamar, onDeshacer }: TarjetaEntregaProps) {
   const t = useT(restaurantesChofer);
   const ocupado = enCurso !== null;
   const numero = String(e.numero);
   const activa = e.estado === "en_camino";
   const mapa = urlNavegar(e.direccion);
-  const cambio = e.pago.forma === "efectivo" ? cambioDe(e.total, e.pago.pagaCon) : null;
   const minutos = minutosEnCamino(e, ahoraMs);
   const segundos = e.estado === "entregado" ? segundosParaDeshacer(e.puedeDeshacerHasta, ahoraMs) : null;
   const direccion = [e.direccion.texto, e.direccion.colonia].filter((p): p is string => Boolean(p)).join(", ");
@@ -48,7 +44,9 @@ export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio,
             <h2 className="m-0 font-display text-xl font-semibold text-foreground">
               #{e.numero} · {e.clienteNombre}
             </h2>
+            {nuevo && <StatusBadge tone="info">{t("restaurantes.chofer.nuevo.insignia")}</StatusBadge>}
             {activa && <StatusBadge tone={TONO_SEMAFORO[e.semaforo]}>{t("restaurantes.chofer.tarjeta.minutos", { min: minutos })}</StatusBadge>}
+            {e.estado === "por_salir" && <StatusBadge tone="info">{t("restaurantes.chofer.tarjeta.porSalir")}</StatusBadge>}
             {e.estado === "entregado" && <StatusBadge tone="success">{pendienteDeEnvio ? t("restaurantes.chofer.tarjeta.porEnviar") : t("restaurantes.chofer.tarjeta.entregado")}</StatusBadge>}
             {e.estado === "problema" && <StatusBadge tone="danger">{t("restaurantes.chofer.tarjeta.problema")}</StatusBadge>}
           </header>
@@ -57,24 +55,19 @@ export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio,
             <MapPin className="mt-1 size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
             <span>{direccion || t("restaurantes.chofer.tarjeta.sinDireccion")}</span>
           </p>
-          {e.indicaciones && <p className="m-0 text-base text-muted-foreground">{t("restaurantes.chofer.tarjeta.indicaciones", { texto: e.indicaciones })}</p>}
+          {e.indicaciones && <ComoLlegar texto={e.indicaciones} />}
 
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <p className="m-0 font-display text-xl font-semibold tabular-nums text-foreground">{t("restaurantes.chofer.tarjeta.total", { total: formatMoney(e.total) })}</p>
-            <StatusBadge tone={e.pago.forma === "efectivo" ? "warning" : e.pago.forma === "tarjeta" ? "info" : "neutral"} dot={false}>
-              {etiquetaPago(e, t)}
-            </StatusBadge>
-          </div>
-          {e.pago.forma === "efectivo" && e.pago.pagaCon !== null && (
-            <p className="m-0 text-base text-foreground tabular-nums">
-              {t("restaurantes.chofer.tarjeta.pagaCon", { monto: formatMoney(e.pago.pagaCon) })}
-              {cambio !== null && t("restaurantes.chofer.tarjeta.cambio", { monto: formatMoney(cambio) })}
-            </p>
-          )}
+          <CobroEntrega forma={e.pago.forma} total={e.total} pagaCon={e.pago.pagaCon} transferencia={e.pago.transferencia} />
           <p className="m-0 text-sm text-muted-foreground">
             {t("restaurantes.chofer.tarjeta.piezas", { count: e.totalPiezas })} · {e.resumenItems}
           </p>
 
+          {e.estado === "por_salir" && (
+            <Button type="button" className="h-14 w-full text-base" disabled={ocupado} loading={enCurso === "salir"} aria-label={t("restaurantes.chofer.tarjeta.yaSaliAria", { numero })} onClick={() => onSalir(e)}>
+              <Navigation />
+              {t("restaurantes.chofer.tarjeta.yaSali")}
+            </Button>
+          )}
           {activa && (
             <>
               <div className="grid grid-cols-2 gap-3">

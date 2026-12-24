@@ -79,15 +79,26 @@ function servidorBasico(extra: Manejador = () => json(404, { code: "not_found", 
 }
 
 describe("lista de entregas", () => {
+  it("un pedido listo a su nombre se marca «Ya salí» y no ofrece «Entregado» antes de salir", async () => {
+    const f = montar((url) => (url.endsWith("/status") ? json(200, { order: {} }) : url.endsWith("/hoy") ? json(200, { entregasHoy: 3, enCamino: 0, efectivoPorEntregar: 450 }) : json(200, { entregas: [{ ...ENTREGA, estado: "por_salir", salioAt: null }], actualizadoEn: "2026-10-21T20:00:00.000Z" })));
+    await esperar();
+    expect(document.body.textContent).toContain("Por salir");
+    expect(document.body.textContent).toContain("Hoy: 3 entregadas · efectivo por entregar $450.00");
+    expect(document.querySelector('[aria-label="Entregado, pedido 145"]')).toBeNull();
+    click(document.querySelector('[aria-label="Ya salí con el pedido 145"]')!);
+    await esperar();
+    const [url, init] = f.mock.calls.find(([u]) => String(u).endsWith("/status")) as unknown as [string, RequestInit];
+    expect([url, init.method, JSON.parse(String(init.body))]).toEqual([`${BASE}/orders/${ID}/status`, "PATCH", { status: "en_camino" }]);
+  });
+
   it("muestra nombre, direccion, total, pago, cambio e indicaciones y NUNCA el telefono", async () => {
     montar(servidorBasico());
     await esperar();
     const texto = document.body.textContent ?? "";
     expect(texto).toContain("#145 · Ana R.");
     expect(texto).toContain("Calle 60 #320, Centro");
-    expect(texto).toContain("Total $708.00");
-    expect(texto).toContain("Paga con $1,000.00");
-    expect(texto).toContain("cambio $292.00");
+    expect(texto).toContain("Cobra al entregar$708.00Efectivo");
+    expect(texto).toContain("Paga con $1,000.00: lleva $292.00 de cambio");
     expect(texto).toContain("Portón negro");
     expect(texto).toContain("22 min");
     expect(texto).not.toMatch(/\+?\d{10,}/);
