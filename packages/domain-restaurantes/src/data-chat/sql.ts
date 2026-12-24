@@ -1,4 +1,4 @@
-import { SQL_FUENTES_PLATAFORMA, SQL_PATRON_RENGLON_HISTORICO } from "../pedido-historico.ts";
+import { SQL_FUENTES_PLATAFORMA, SQL_PATRON_RENGLON_HISTORICO, sqlEsImportado } from "../pedido-historico.ts";
 
 // SQL de SOLO LECTURA del catalogo de "Chatea con tus datos" de restaurantes. Una constante por
 // herramienta, todas parametrizadas ($1..$6, nunca interpolacion) y con la MISMA forma de alcance:
@@ -74,11 +74,11 @@ export const SQL_ORDER_STATS = `select count(*) filter (where o.status not in ('
   where ${SCOPE} and ${DIRECTA}
   limit $5`;
 
-export const SQL_ORDERS_BY_CHANNEL = `select o.source as channel, count(*) as orders, coalesce(sum(o.total), 0) as revenue
+export const SQL_ORDERS_BY_CHANNEL = `select case when o.source = 'whatsapp' and ${sqlEsImportado("o")} then 'importado' else o.source end as channel, count(*) as orders, coalesce(sum(o.total), 0) as revenue
   from restaurantes.orders o
   join core.property p on p.id = o.property_id
   where ${SCOPE} and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
-  group by o.source order by orders desc, o.source limit $5`;
+  group by 1 order by orders desc, 1 limit $5`;
 
 export const SQL_PEAK_HOURS = `select extract(hour from (${FECHA_PEDIDO} at time zone $5::text))::int as hour, count(*) as orders,
     coalesce(sum(o.total), 0) as revenue

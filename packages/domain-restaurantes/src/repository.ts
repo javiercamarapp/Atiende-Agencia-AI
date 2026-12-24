@@ -202,7 +202,10 @@ export interface ChannelStatsRow {
   /** Ventas SIN pedidos cancelados (los conteos de pedidos sí los incluyen y los reportan en `cancelled`). */
   readonly totalRevenue: number;
   readonly voice: { readonly orders: number; readonly completed: number; readonly cancelled: number; readonly revenue: number };
+  /** Sin los pedidos importados del historial: esos los tomo el personal (ver `importados`). */
   readonly whatsapp: { readonly orders: number; readonly completed: number; readonly cancelled: number; readonly revenue: number };
+  /** Pedidos del historial importado: estan en los totales, no en `whatsapp`. Ausente = ninguno. */
+  readonly importados?: { readonly orders: number; readonly revenue: number };
 }
 
 export interface WhatsAppConversationStatsRow {
@@ -409,6 +412,8 @@ export interface RestaurantesRepository {
   getFirstOrderCreatedAt(organizationId: string, propertyIds: readonly string[] | null): Promise<Date | null>;
   /** `range` ausente = todo el histórico. Con `range`, contra la base sin la migración 036 cae (SAVEPOINT) al
    * histórico y lo declara con `acotadoAPeriodo: false`. */
+  /** Ultima venta directa de cada sucursal (sin plataformas ni cancelados). Una sucursal sin ventas no aparece. */
+  lastSaleByBranch(organizationId: string, propertyIds: readonly string[] | null): Promise<ReadonlyMap<string, Date>>;
   getChannelStats(organizationId: string, propertyIds: readonly string[] | null, range?: KpiDateRange): Promise<ChannelStatsRow>;
   getWhatsappConversationStats(organizationId: string, propertyIds: readonly string[] | null): Promise<WhatsAppConversationStatsRow>;
   /** Sin `propertyIds`: la memoria de cliente es por-organización, nunca por-sucursal

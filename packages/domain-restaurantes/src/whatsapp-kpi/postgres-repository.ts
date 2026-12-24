@@ -4,6 +4,7 @@
 // `disponible: false` (42883 funcion inexistente, 42P01 tabla, 42703 columna).
 import { runWithSavepointFallback } from "@atiende/db";
 import type { TenantDbSession } from "@atiende/core-tenancy";
+import { sqlEsImportado } from "../pedido-historico.ts";
 import type { WhatsappEntregaDia, WhatsappKpiDia, WhatsappKpiLectura, WhatsappKpiRepository } from "./kpi.ts";
 
 function code(err: unknown): string | undefined {
@@ -74,7 +75,8 @@ export class PostgresWhatsappKpiRepository implements WhatsappKpiRepository {
             order by fecha;`,
           [organizationId, propertyId, desde, hasta],
         );
-        return { disponible: true, valor: rows.map(mapRow) };
+        const dias = rows.map(mapRow);
+        return { disponible: true, valor: await this.sinImportados(dias, organizationId, propertyId, desde, hasta) };
       },
       isRecoverable: esBaseSinMigrar,
       fallback: async (err) => {
@@ -83,6 +85,27 @@ export class PostgresWhatsappKpiRepository implements WhatsappKpiRepository {
       },
     });
   }
+
+  /** La funcion cuenta todo pedido con `source = 'whatsapp'`; los del historial importado los tomo el personal, no el agente. */
+  private async sinImportados(dias: readonly WhatsappKpiDia[], organizationId: string, propertyId: string, desde: string, hasta: string): Promise<readonly WhatsappKpiDia[]> {
+    if (!dias.some((d) => d.pedidos > 0 || (d.pedidosOrg ?? 0) > 0)) return dias;
+    const { rows } = await this.db.query<{ fecha: string; pedidos: string; pedidos_org: string }>(
+      `select to_char((o.created_at at time zone $5)::date, 'YYYY-MM-DD') as fecha, count(*) filter (where o.property_id = $2) as pedidos, count(*) as pedidos_org
+         from restaurantes.orders o
+        where o.organization_id = $1 and o.source = 'whatsapp' and o.status <> 'cancelado'
+          and o.created_at >= ($3::date::timestamp at time zone $5) and o.created_at < (($4::date + 1)::timestamp at time zone $5)
+          and right(regexp_replace(o.customer_phone, '\\D', '', 'g'), 10) not like '0009%' and ${sqlEsImportado("o")}
+        group by 1;`,
+      [organizationId, propertyId, desde, hasta, dias[0]!.zonaHoraria],
+    );
+    if (rows.length === 0) return dias;
+    const por = new Map(rows.map((r) => [r.fecha, r]));
+    return dias.map((d) => {
+      const i = por.get(d.fecha);
+      return i ? { ...d, pedidos: Math.max(0, d.pedidos - Number(i.pedidos)), pedidosOrg: d.pedidosOrg === null ? null : Math.max(0, d.pedidosOrg - Number(i.pedidos_org)) } : d;
+    });
+  }
+
   async getEntregaDiaria(organizationId: string, propertyId: string, desde: string, hasta: string): Promise<WhatsappKpiLectura<readonly WhatsappEntregaDia[]>> {
     interface FilaEntrega {
       fecha: string;

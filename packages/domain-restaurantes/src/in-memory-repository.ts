@@ -6,7 +6,7 @@
 // fallback dev/CI sin Postgres real — mismo rol que InMemoryStateStore en
 // @atiende/core-conversation.
 import { normalizePhone } from "./phone.ts";
-import { esFuentePlataforma } from "./pedido-historico.ts";
+import { esFuentePlataforma, esPedidoImportado } from "./pedido-historico.ts";
 import {
   ESTADOS_PEDIDO_VIGENTE,
   cursorDeRanking,
@@ -1075,6 +1075,17 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return earliest === null ? null : new Date(earliest);
   }
 
+  async lastSaleByBranch(organizationId: string, propertyIds: readonly string[] | null): Promise<ReadonlyMap<string, Date>> {
+    const out = new Map<string, Date>();
+    for (const o of this.orders) {
+      if (o.organizationId !== organizationId || (propertyIds !== null && !propertyIds.includes(o.propertyId)) || esFuentePlataforma(o.source)) continue;
+      if (["cancelado", "no_recogido", "programado", "por_aprobar"].includes(o.status)) continue;
+      const t = new Date(o.createdAt);
+      if (t > (out.get(o.propertyId) ?? new Date(0))) out.set(o.propertyId, t);
+    }
+    return out;
+  }
+
   async getChannelStats(organizationId: string, propertyIds: readonly string[] | null, range?: KpiDateRange): Promise<ChannelStatsRow> {
     const scope = propertyIds ? new Set(propertyIds) : null;
     // Espejo de orders_channel_stats(_periodo) (036): ingresos SIN cancelados; conteos con cancelados.
@@ -1086,7 +1097,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     });
     const netos = (list: readonly Order[]) => list.filter((o) => o.status !== "cancelado").reduce((sum, o) => sum + o.total, 0);
     const porCanal = (source: "voice" | "whatsapp") => {
-      const list = relevantes.filter((o) => o.source === source);
+      const list = relevantes.filter((o) => o.source === source && !esPedidoImportado(o));
       return {
         orders: list.length,
         completed: list.filter((o) => o.status === "completado" || o.status === "entregado").length,
@@ -1094,12 +1105,14 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
         revenue: netos(list),
       };
     };
+    const importados = relevantes.filter((o) => o.source === "whatsapp" && esPedidoImportado(o));
     return {
       acotadoAPeriodo: range !== undefined,
       totalOrders: relevantes.length,
       totalRevenue: netos(relevantes),
       voice: porCanal("voice"),
       whatsapp: porCanal("whatsapp"),
+      ...(importados.length > 0 ? { importados: { orders: importados.length, revenue: netos(importados) } } : {}),
     };
   }
 

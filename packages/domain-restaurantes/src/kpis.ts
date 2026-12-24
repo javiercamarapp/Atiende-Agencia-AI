@@ -397,6 +397,8 @@ export interface ChannelKpis {
   readonly totalRevenue: number;
   readonly voice: { readonly orders: number; readonly completed: number; readonly cancelled: number; readonly revenue: number };
   readonly whatsapp: { readonly orders: number; readonly completed: number; readonly cancelled: number; readonly revenue: number };
+  /** Historial importado: los tomo el personal. Ausente = ninguno en el periodo. */
+  readonly importados?: { readonly orders: number; readonly revenue: number };
   readonly whatsappConversations: { readonly total: number; readonly withOrder: number; readonly averageMessages: number };
   /** null cuando totalOrders/totalRevenue es 0 — no hay base sobre la que calcular un
    * "%" real (mismo criterio `> 0 ? ... : null` que AdminDashboard.tsx:3358-3364). */
@@ -462,6 +464,7 @@ export function computeChannelKpis(
     totalRevenue: channels.totalRevenue,
     voice: channels.voice,
     whatsapp: channels.whatsapp,
+    ...(channels.importados ? { importados: channels.importados } : {}),
     whatsappConversations: conversations,
     aiAdoptionPct: channels.totalOrders > 0 ? (aiOrders / channels.totalOrders) * 100 : null,
     aiRevenuePct: channels.totalRevenue > 0 ? (aiRevenue / channels.totalRevenue) * 100 : null,

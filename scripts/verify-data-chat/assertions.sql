@@ -234,13 +234,13 @@ end $do$;
 do $do$
 declare r record; n_rows int := 0;
 begin
-  for r in execute $q$select o.source as channel, count(*) as orders, coalesce(sum(o.total), 0) as revenue
+  for r in execute $q$select case when o.source = 'whatsapp' and exists (select 1 from restaurantes.order_status_events ev where ev.order_id = o.id and ev.motivo = 'importacion_historica') then 'importado' else o.source end as channel, count(*) as orders, coalesce(sum(o.total), 0) as revenue
   from restaurantes.orders o
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
     and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
-  group by o.source order by orders desc, o.source limit $5$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
+  group by 1 order by orders desc, 1 limit $5$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
     n_rows := n_rows + 1;
     null;
   end loop;
@@ -536,13 +536,13 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000041
 do $do$
 declare r record; n_rows int := 0; s text := '';
 begin
-  for r in execute $q$select o.source as channel, count(*) as orders, coalesce(sum(o.total), 0) as revenue
+  for r in execute $q$select case when o.source = 'whatsapp' and exists (select 1 from restaurantes.order_status_events ev where ev.order_id = o.id and ev.motivo = 'importacion_historica') then 'importado' else o.source end as channel, count(*) as orders, coalesce(sum(o.total), 0) as revenue
   from restaurantes.orders o
   join core.property p on p.id = o.property_id
   where o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
     and coalesce(o.promovido_at, o.created_at) >= $3 and coalesce(o.promovido_at, o.created_at) < $4 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
-  group by o.source order by orders desc, o.source limit $5$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
+  group by 1 order by orders desc, 1 limit $5$q$ using '00000000-0000-0000-0000-00000000d001'::uuid, null::uuid[], '2026-09-29T06:00:00Z'::timestamptz, '2026-09-30T06:00:00Z'::timestamptz, 51::int loop
     n_rows := n_rows + 1;
     s := s || r.channel || ':' || r.orders::text || ':' || r.revenue::text || ';';
   end loop;

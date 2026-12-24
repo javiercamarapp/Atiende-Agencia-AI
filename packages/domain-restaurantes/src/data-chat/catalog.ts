@@ -131,7 +131,7 @@ function pickGranularity(period: ResolvedPeriod): SalesGranularity {
   return days <= 50 ? "day" : days <= 300 ? "week" : "month";
 }
 
-const CHANNEL_LABELS: Readonly<Record<string, string>> = { web: "Web", voice: "Llamada (voz)", whatsapp: "WhatsApp", admin: "Captura en panel" };
+const CHANNEL_LABELS: Readonly<Record<string, string>> = { web: "Web", voice: "Llamada (voz)", whatsapp: "WhatsApp", admin: "Captura en panel", importado: "Antes de Atiende (historial)" };
 
 const COLS = {
   day: { key: "periodo", label: "Día", kind: "text" },
