@@ -94,8 +94,8 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
       ]);
       setPuentes(todosLosPuentes.filter((p) => p.branchId === branchId));
       setTurnos(politica.horario ? politica.horario.map((t) => ({ ...t })) : []);
-      setMinDomicilio(politica.pedidoMinimoDomicilio === null ? "" : String(politica.pedidoMinimoDomicilio));
-      setMinRecoger(politica.pedidoMinimoRecoger === null ? "" : String(politica.pedidoMinimoRecoger));
+      setMinDomicilio(politica.pedidoMinimoDomicilio == null ? "" : String(politica.pedidoMinimoDomicilio));
+      setMinRecoger(politica.pedidoMinimoRecoger == null ? "" : String(politica.pedidoMinimoRecoger));
       setPropina(politica.propinaPolitica ?? "");
       setZonas(known);
       setZonasElegidas(new Set(zoneIds));
