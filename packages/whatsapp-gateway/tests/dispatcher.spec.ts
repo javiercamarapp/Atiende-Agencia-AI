@@ -24,7 +24,7 @@ interface Row {
 
 /** Puerto en memoria — mismo idioma de claim-con-lease-reclamable que
  * `claim_whatsapp_message`/`whatsapp_conversation_leases` en las 3 verticales
- * reales (ver migrations/004 de hoteles/restaurantes). */
+ * reales (ver migrations/004 de domain-restaurantes). */
 class InMemoryOutboxPort implements MessagingOutboxPort {
   readonly label = "test-vertical";
   readonly rows = new Map<string, Row>();
@@ -212,6 +212,23 @@ describe("WhatsAppOutboundDispatcher", () => {
     const local = result.items.filter((i) => i.proveedor === undefined);
     expect(local).toHaveLength(1);
     expect(local[0]!.graphCode).toBeUndefined();
+  });
+
+  it("envio incierto (Meta no respondio a tiempo): dead sin reintento, y el resto del lote no gasta otro tope de espera ni un intento", async () => {
+    const llamadas: string[] = [];
+    const graphClient = {
+      sendMessage: async (m: { readonly body: string }) => {
+        llamadas.push(m.body);
+        throw new WhatsAppSendError("envio_incierto: Graph API no respondio en 8000 ms", false, { proveedor: true, incierto: true });
+      },
+    };
+    const a = port.enqueue({ to: "+52999", phone_number_id: "p1", body: "uno" });
+    const b = port.enqueue({ to: "+52999", phone_number_id: "p1", body: "dos" });
+    const r = await new WhatsAppOutboundDispatcher({ graphClient }).dispatchPending(port);
+    expect(llamadas).toEqual(["uno"]);
+    expect(r).toMatchObject({ dead: 1, retried: 0, skipped: 1 });
+    expect(port.rows.get(a)).toMatchObject({ status: "dead", lastErrorClass: expect.stringMatching(/^envio_incierto/) });
+    expect(port.rows.get(b)).toMatchObject({ status: "processing", attempts: 0 });
   });
 
   it("un payload con forma inválida se marca dead sin tocar la red", async () => {

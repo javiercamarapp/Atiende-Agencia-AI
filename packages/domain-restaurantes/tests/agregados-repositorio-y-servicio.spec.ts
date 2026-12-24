@@ -122,6 +122,7 @@ describe("decidir: aceptar aplica al pedido; rechazar deja tarea; doble clic = u
     expect(t.agregados.pedidos.get(p.id)).toMatchObject({ total: 160 });
     expect(t.agregados.pedidos.get(p.id)?.items.map((i) => i.name)).toEqual(["Taco de pastor", "Coca-Cola"]);
     const msg = t.outbox("agregado.aceptado");
+    expect(msg[0]!.payload).toMatchObject({ template: { name: "agregado_aceptado", language: "es_MX", params: ["Ana", "2 Coca-Cola", "150", expect.stringMatching(/^\$\d+/)] } });
     expect(msg).toHaveLength(1);
     expect(JSON.stringify(msg[0])).toContain("ya agregamos 2 Coca-Cola a tu pedido #150");
     expect(JSON.stringify(msg[0])).toContain("$160");

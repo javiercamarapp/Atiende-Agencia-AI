@@ -1,4 +1,4 @@
-// Gancho `guardiaCliente` del controlador: una guardia DETERMINISTA de la vertical sobre lo que dice el cliente (citas: crisis). Debe actuar ANTES
+// Gancho `guardiaCliente` del controlador: una guardia DETERMINISTA de la vertical sobre lo que dice el cliente (p. ej. una crisis). Debe actuar ANTES
 // del modelo (el texto no se le manda), decir su texto tal cual, escalar con la herramienta de la vertical y cerrar como `escalado` aunque la
 // llamada ya hubiera logrado su objetivo. Sin guardia, el comportamiento es el de siempre.
 import { describe, expect, it } from "vitest";

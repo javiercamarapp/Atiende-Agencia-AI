@@ -136,8 +136,8 @@ describe('flujo de webhook end-to-end: verificación + ledger + per-seat', () =>
 
   it('el cálculo per-seat funciona igual de bien para 2 verticales distintos en el mismo flujo', async () => {
     const db = new Map<string, TenantDB>([
-      ['hotel-1', {
-        tenantId: 'hotel-1', proveedorCustomerId: 'cus_hotel', ownerEmail: 'h@ejemplo.com',
+      ['resto-2', {
+        tenantId: 'resto-2', proveedorCustomerId: 'cus_resto_2', ownerEmail: 'h@ejemplo.com',
         vertical: 'ejemplo-a', seatsActivos: 15, totalCobradoMxn: 0,
       }],
       ['clinica-1', {
@@ -148,7 +148,7 @@ describe('flujo de webhook end-to-end: verificación + ledger + per-seat', () =>
     const ledger = new LedgerEnMemoria();
 
     await procesarWebhook(
-      { id: 'evt_h', tipo: 'invoice.paid', creadoUnix: 1, tenantIdDelPayload: 'hotel-1', proveedorCustomerId: 'cus_hotel', datos: {} },
+      { id: 'evt_h', tipo: 'invoice.paid', creadoUnix: 1, tenantIdDelPayload: 'resto-2', proveedorCustomerId: 'cus_resto_2', datos: {} },
       db, ledger, {},
     );
     await procesarWebhook(
@@ -157,7 +157,7 @@ describe('flujo de webhook end-to-end: verificación + ledger + per-seat', () =>
     );
 
     // ejemplo-a: 15 seats - 5 incluidos = 10 facturables * $89
-    expect(db.get('hotel-1')!.totalCobradoMxn).toBe(10 * 89);
+    expect(db.get('resto-2')!.totalCobradoMxn).toBe(10 * 89);
     // ejemplo-b: 6 seats, sin incluidos * $599
     expect(db.get('clinica-1')!.totalCobradoMxn).toBe(6 * 599);
   });

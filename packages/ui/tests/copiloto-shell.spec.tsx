@@ -60,7 +60,7 @@ describe("portada y clases literales de atiende-restaurantes", () => {
     montado = montar(<ChatDatosShell {...propsBase(t)} />);
     const c = montado.container;
     expect((c.querySelector("[data-testid=copiloto-shell]") as HTMLElement).className).toBe(
-      "copiloto relative min-h-[calc(100dvh-8rem)] overflow-hidden px-4 pt-4",
+      "copiloto relative min-h-[calc(100dvh-8rem)] overflow-clip pt-4 md:px-4",
     );
     expect(c.querySelector("form")?.className).toBe("w-full max-w-xl bg-card border border-border rounded-3xl shadow-sm p-3 shrink-0");
     expect(entrada(c).className).toBe("w-full resize-none bg-transparent px-2 py-1.5 text-sm outline-none placeholder:text-muted-foreground");
@@ -169,7 +169,7 @@ describe("hilo, burbujas y accesibilidad", () => {
     const log = c.querySelector("[role=log]") as HTMLElement;
     expect(log.getAttribute("aria-live")).toBe("polite");
     expect(log.getAttribute("aria-label")).toBe("Conversación con el Copiloto");
-    expect(log.className).toBe("w-full max-w-2xl space-y-5 mb-6");
+    expect(log.className).toBe("w-full scroll-mb-48 max-w-2xl space-y-5 mb-6");
     const burbuja = log.querySelector("div.bg-card.rounded-2xl") as HTMLElement;
     expect(burbuja.textContent).toBe("¿Cuánto vendí?");
     expect(burbuja.className).toBe("max-w-[80%] bg-card border border-border rounded-2xl px-4 py-2 text-sm text-foreground shadow-sm whitespace-pre-wrap break-words");

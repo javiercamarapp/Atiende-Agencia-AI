@@ -11,8 +11,7 @@
 // reintenta sin tope y cada reintento re-corre el turno LLM completo sin que el
 // cliente reciba respuesta jamás.
 //
-// Mismo diseño de test que `@atiende/domain-citas` (ver su
-// `tests/whatsapp-llm-turn-handler-savepoint.spec.ts`): `AbortAwareFakeSession`
+// Usa `AbortAwareFakeSession`
 // (reproduce la semántica REAL de una transacción de Postgres) + `PostgresRestaurantesRepository`
 // real (nunca `InMemoryRestaurantesRepository`, que no tiene transacción real que
 // abortar).

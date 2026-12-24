@@ -109,7 +109,7 @@ describe("guardarPreferenciaAviso", () => {
 
   it("rechaza un tipo fuera del catalogo de avisos sin tocar la base", async () => {
     const session = new AbortAwareFakeSession([]);
-    await expect(guardarPreferenciaAviso(session, { organizationId: ORG, userId: null, tipo: "hoteles.ticket.sla_vencido", enabled: false, sonido: true })).rejects.toThrow(AvisosValidacionError);
+    await expect(guardarPreferenciaAviso(session, { organizationId: ORG, userId: null, tipo: "otro_giro.prueba.pendiente", enabled: false, sonido: true })).rejects.toThrow(AvisosValidacionError);
     expect(session.calls).toEqual([]);
   });
 

@@ -53,9 +53,9 @@ describe("scrubTexto", () => {
   });
 
   it("conserva fechas ISO y rutas operativas", () => {
-    const limpio = scrubTexto("corrida 2026-09-30T12:34:56.789Z cron /internal/hoteles/identidad-purga");
+    const limpio = scrubTexto("corrida 2026-09-30T12:34:56.789Z cron /internal/restaurantes/identidad-purga");
     expect(limpio).toContain("2026-09-30T12:34:56.789Z");
-    expect(limpio).toContain("/internal/hoteles/identidad-purga");
+    expect(limpio).toContain("/internal/restaurantes/identidad-purga");
   });
 
   it("preservarUuid deja intactos los UUID (incluso con segmentos numericos) y sigue redactando el resto", () => {

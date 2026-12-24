@@ -12,7 +12,7 @@ import type { MessagingOutboxItem, MessagingOutboxPort } from "../src/outbox-por
 const ORG = "00000000-0000-0000-0000-00000000a101";
 
 class Port implements MessagingOutboxPort {
-  readonly label = "citas";
+  readonly label = "restaurantes";
   readonly estados = new Map<string, { status: string; errorClass: string | null }>();
   private readonly items: MessagingOutboxItem[] = [];
 
@@ -60,7 +60,7 @@ describe("WhatsAppOutboundDispatcher + medidor de mensajes (PL-16)", () => {
     const client = new FakeWhatsAppGraphClient();
     const summary = await new WhatsAppOutboundDispatcher({ graphClient: client }).dispatchPending(port, { medidor: m });
     expect(summary.sent).toBe(1);
-    expect(m.despues).toEqual([{ label: "citas", itemId: id, organizationId: ORG, proactivo: false, critico: false }]);
+    expect(m.despues).toEqual([{ label: "restaurantes", itemId: id, organizationId: ORG, proactivo: false, critico: false }]);
   });
 
   it("un proactivo omitido por el tope NO sale, queda dead con el motivo, no se registra como enviado y no se reintenta", async () => {

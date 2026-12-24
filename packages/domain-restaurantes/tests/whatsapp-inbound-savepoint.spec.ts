@@ -12,8 +12,7 @@
 // re-corren el turno LLM completo (gasto real) sin que el cliente reciba jamás
 // una respuesta.
 //
-// Mismo diseño de test que `@atiende/domain-hoteles` (ver su
-// `tests/whatsapp-inbound-savepoint.spec.ts`): `AbortAwareFakeSession`
+// Usa `AbortAwareFakeSession`
 // (reproduce la semántica REAL de una transacción de Postgres) +
 // `PostgresRestaurantesRepository` real (nunca `InMemoryRestaurantesRepository`,
 // que no tiene transacción real que abortar) + un `WhatsAppTurnHandler` de

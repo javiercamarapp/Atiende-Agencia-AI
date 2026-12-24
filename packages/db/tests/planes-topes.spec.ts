@@ -48,15 +48,15 @@ describe("decidirEnvio", () => {
 
 describe("registrarMensaje", () => {
   it("mapea el cruce de umbral y el excedente", async () => {
-    const session = new AbortAwareFakeSession([{ match: record, respond: () => [{ r: { registrado: true, periodo: "2026-10-01", cruce: "excedido", usado: 1001, limite: 1000, accion: "avisar", excedente: 1, slug: "hotel-a" } }] }]);
-    expect(await registrarMensaje(session, { organizationId: ORG, refTipo: "wa_outbox_citas", refId: "m1" })).toEqual({
-      disponible: true, registrado: true, periodo: "2026-10-01", cruce: "excedido", usado: 1001, limite: 1000, accion: "avisar", excedente: 1, slug: "hotel-a",
+    const session = new AbortAwareFakeSession([{ match: record, respond: () => [{ r: { registrado: true, periodo: "2026-10-01", cruce: "excedido", usado: 1001, limite: 1000, accion: "avisar", excedente: 1, slug: "resto-a" } }] }]);
+    expect(await registrarMensaje(session, { organizationId: ORG, refTipo: "wa_outbox_restaurantes", refId: "m1" })).toEqual({
+      disponible: true, registrado: true, periodo: "2026-10-01", cruce: "excedido", usado: 1001, limite: 1000, accion: "avisar", excedente: 1, slug: "resto-a",
     });
   });
 
   it("base sin migrar: no cuenta nada, no lanza y la transaccion queda usable", async () => {
     const session = new AbortAwareFakeSession([{ match: record, respond: () => pgError("42883", "function core.message_usage_record(uuid, text, text, timestamp with time zone, boolean, boolean, text) does not exist") }, siguiente]);
-    const r = await registrarMensaje(session, { organizationId: ORG, refTipo: "wa_outbox_citas", refId: "m1" });
+    const r = await registrarMensaje(session, { organizationId: ORG, refTipo: "wa_outbox_restaurantes", refId: "m1" });
     expect(r).toMatchObject({ disponible: false, registrado: false, cruce: "ninguno" });
     await expect(session.query("select 1;")).resolves.toEqual({ rows: [{ ok: 1 }] });
   });
@@ -73,14 +73,14 @@ describe("lecturas", () => {
 
   it("leerUsoOrganizacion mapea el documento", async () => {
     const doc = {
-      organizationId: ORG, slug: "hotel-a", vertical: "hoteles", periodo: "2026-10-01", zonaHoraria: "America/Merida",
+      organizationId: ORG, slug: "resto-a", vertical: "restaurantes", periodo: "2026-10-01", zonaHoraria: "America/Merida",
       mensajes: { usado: 801, limite: 1000, accion: "pausar", excedente: 0, proactivosOmitidos: 2 },
       plan: { id: "pl16-test", nombre: "Plan" },
       prueba: { activa: true, terminaEn: "2026-11-10T18:00:00+00:00", diasRestantes: 7 },
     };
     const session = new AbortAwareFakeSession([{ match: usage, respond: () => [{ r: doc }] }]);
     const r = await leerUsoOrganizacion(session, USER, ORG);
-    expect(r.disponible && r.uso).toMatchObject({ slug: "hotel-a", vertical: "hoteles", periodo: "2026-10-01", zonaHoraria: "America/Merida", mensajes: { usado: 801, limite: 1000, accion: "pausar", proactivosOmitidos: 2 }, plan: { id: "pl16-test" }, prueba: { activa: true, diasRestantes: 7, terminaEn: "2026-11-10T18:00:00.000Z" } });
+    expect(r.disponible && r.uso).toMatchObject({ slug: "resto-a", vertical: "restaurantes", periodo: "2026-10-01", zonaHoraria: "America/Merida", mensajes: { usado: 801, limite: 1000, accion: "pausar", proactivosOmitidos: 2 }, plan: { id: "pl16-test" }, prueba: { activa: true, diasRestantes: 7, terminaEn: "2026-11-10T18:00:00.000Z" } });
   });
 
   it("listarUsoSuperadmin: base sin migrar -> no disponible", async () => {

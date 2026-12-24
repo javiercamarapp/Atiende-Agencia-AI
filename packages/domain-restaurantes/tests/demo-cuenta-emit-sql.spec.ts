@@ -105,6 +105,9 @@ describe("emit-sql: argumentos de la CLI", () => {
       help: false,
       emitSql: "salida/demo.sql",
       ownerEmail: "a@b.example",
+      emitSqlOperacion: null,
+      emitSqlOperacionLimpiar: null,
+      conservarPedidosAjenos: false,
     });
     expect(() => parseArgs(["--emit-sql=x.sql", "--apply"])).toThrow(SeedTargetError);
     expect(() => parseArgs(["--emit-sql=x.sql", "--confirm-host=db.example.com"])).toThrow(SeedTargetError);

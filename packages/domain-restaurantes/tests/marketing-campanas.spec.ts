@@ -150,7 +150,7 @@ describe("generarBorradoresMarketing (tick)", () => {
     const [e] = emisiones;
     expect(e![2]).toBe("restaurantes.marketing.borrador_listo");
     expect(e![5]).toBe("Hay una campaña de reactivación lista para aprobar");
-    expect(e![6]).toBe("31 clientes con consentimiento llevan 60 días o más sin pedir. Revise el costo estimado y apruebe o rechace; nada se envía hasta que apruebe.");
+    expect(e![6]).toBe("31 clientes con consentimiento llevan 60 días o más sin pedir. Revisa el costo estimado y aprueba o rechaza; nada se envía hasta que apruebes.");
     expect(e![7]).toBe("/restaurantes/{orgSlug}/campanas");
     expect(e![10]).toBe(`restaurantes.marketing.borrador_listo:${CAMP}`);
   });

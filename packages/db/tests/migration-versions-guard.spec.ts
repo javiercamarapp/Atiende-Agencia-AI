@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -132,16 +132,16 @@ describe("findMirrorDivergences", () => {
     // en más de un domain-*/migrations/ con contenido propio de cada vertical.
     const migrationsDir = makeTempDir("mirror-ambiguous-");
     const packagesRoot = makeTempDir("packages-ambiguous-");
-    const citasDir = path.join(packagesRoot, "domain-citas", "migrations");
-    const hotelesDir = path.join(packagesRoot, "domain-hoteles", "migrations");
-    mkdirSync(citasDir, { recursive: true });
-    mkdirSync(hotelesDir, { recursive: true });
+    const unoDir = path.join(packagesRoot, "domain-uno", "migrations");
+    const dosDir = path.join(packagesRoot, "domain-dos", "migrations");
+    mkdirSync(unoDir, { recursive: true });
+    mkdirSync(dosDir, { recursive: true });
 
-    writeSql(citasDir, "014_grants.sql", "-- citas\nselect 1;\n");
-    writeSql(hotelesDir, "014_grants.sql", "-- hoteles\nselect 2;\n");
-    // El espejo coincide con la versión de hoteles -- no debe marcarse como
-    // divergente solo porque también existe una versión distinta en citas.
-    writeSql(migrationsDir, "20240101000050_014_grants.sql", "-- hoteles\nselect 2;\n");
+    writeSql(unoDir, "014_grants.sql", "-- uno\nselect 1;\n");
+    writeSql(dosDir, "014_grants.sql", "-- dos\nselect 2;\n");
+    // El espejo coincide con la versión de `dos` -- no debe marcarse como
+    // divergente solo porque también existe una versión distinta en `uno`.
+    writeSql(migrationsDir, "20240101000050_014_grants.sql", "-- dos\nselect 2;\n");
 
     expect(findMirrorDivergences(migrationsDir, [packagesRoot])).toEqual([]);
   });
@@ -150,27 +150,27 @@ describe("findMirrorDivergences", () => {
 describe("findDuplicateInternalNumbers", () => {
   it("reproduce el caso real del 19-sep-2026 (PR #149): dos migraciones nuevas eligen el mismo número interno en el mismo paquete", () => {
     const packagesRoot = makeTempDir("packages-internal-dup-");
-    const hotelesDir = path.join(packagesRoot, "domain-hoteles", "migrations");
-    mkdirSync(hotelesDir, { recursive: true });
-    writeSql(hotelesDir, "022_hoteles_sistema_voz_whatsapp_escritura.sql", "select 1;");
-    writeSql(hotelesDir, "023_night_audit_sistema_escritura.sql", "select 2;");
-    writeSql(hotelesDir, "023_hoteles_caller_binding_fase3.sql", "select 3;");
+    const dosDir = path.join(packagesRoot, "domain-dos", "migrations");
+    mkdirSync(dosDir, { recursive: true });
+    writeSql(dosDir, "022_dos_sistema_escritura.sql", "select 1;");
+    writeSql(dosDir, "023_otra_escritura.sql", "select 2;");
+    writeSql(dosDir, "023_caller_binding_fase3.sql", "select 3;");
 
     const duplicates = findDuplicateInternalNumbers([packagesRoot]);
 
     expect(duplicates).toHaveLength(1);
     expect(duplicates[0]?.number).toBe("023");
-    expect(duplicates[0]?.files).toEqual(["023_hoteles_caller_binding_fase3.sql", "023_night_audit_sistema_escritura.sql"]);
+    expect(duplicates[0]?.files).toEqual(["023_caller_binding_fase3.sql", "023_otra_escritura.sql"]);
   });
 
   it("no reporta nada cuando dos PAQUETES distintos reutilizan el mismo número (la ambigüedad real es DENTRO de un mismo paquete)", () => {
     const packagesRoot = makeTempDir("packages-internal-ok-");
-    const citasDir = path.join(packagesRoot, "domain-citas", "migrations");
-    const hotelesDir = path.join(packagesRoot, "domain-hoteles", "migrations");
-    mkdirSync(citasDir, { recursive: true });
-    mkdirSync(hotelesDir, { recursive: true });
-    writeSql(citasDir, "014_grants.sql", "select 1;");
-    writeSql(hotelesDir, "014_grants.sql", "select 2;");
+    const unoDir = path.join(packagesRoot, "domain-uno", "migrations");
+    const dosDir = path.join(packagesRoot, "domain-dos", "migrations");
+    mkdirSync(unoDir, { recursive: true });
+    mkdirSync(dosDir, { recursive: true });
+    writeSql(unoDir, "014_grants.sql", "select 1;");
+    writeSql(dosDir, "014_grants.sql", "select 2;");
 
     expect(findDuplicateInternalNumbers([packagesRoot])).toEqual([]);
   });
@@ -191,12 +191,12 @@ describe("findNewInternalNumberDuplicates", () => {
     const repoRoot = "/repo";
     const duplicates = [
       { dir: "/repo/packages/db/migrations", number: "0015", files: ["0015_a.sql", "0015_b.sql"] },
-      { dir: "/repo/packages/domain-hoteles/migrations", number: "099", files: ["099_a.sql", "099_b.sql"] },
+      { dir: "/repo/packages/domain-dos/migrations", number: "099", files: ["099_a.sql", "099_b.sql"] },
     ];
 
     const nuevas = findNewInternalNumberDuplicates(duplicates, repoRoot);
 
-    expect(nuevas).toEqual([{ dir: "/repo/packages/domain-hoteles/migrations", number: "099", files: ["099_a.sql", "099_b.sql"] }]);
+    expect(nuevas).toEqual([{ dir: "/repo/packages/domain-dos/migrations", number: "099", files: ["099_a.sql", "099_b.sql"] }]);
   });
 });
 
@@ -223,10 +223,10 @@ describe("runMigrationVersionGuard / hasProblems / formatGuardReport", () => {
   it("hasProblems() es true por un número interno duplicado NUEVO, aunque los otros dos checks estén limpios", () => {
     const migrationsDir = makeTempDir("guard-internal-dup-");
     const packagesRoot = makeTempDir("packages-guard-internal-dup-");
-    const hotelesDir = path.join(packagesRoot, "domain-hoteles", "migrations");
-    mkdirSync(hotelesDir, { recursive: true });
-    writeSql(hotelesDir, "099_a.sql", "select 1;");
-    writeSql(hotelesDir, "099_b.sql", "select 2;");
+    const dosDir = path.join(packagesRoot, "domain-dos", "migrations");
+    mkdirSync(dosDir, { recursive: true });
+    writeSql(dosDir, "099_a.sql", "select 1;");
+    writeSql(dosDir, "099_b.sql", "select 2;");
 
     const result = runMigrationVersionGuard(migrationsDir, [packagesRoot]);
 
@@ -280,15 +280,15 @@ describe("findOrphanMirrors", () => {
   it("acepta un espejo renombrado declarado cuyo contenido es byte-idéntico a la fuente", () => {
     const migrationsDir = makeTempDir("renamed-ok-");
     const repoRoot = makeTempDir("repo-renamed-ok-");
-    const dir = path.join(repoRoot, "packages", "domain-despachos", "migrations");
+    const dir = path.join(repoRoot, "packages", "domain-dos", "migrations");
     mkdirSync(dir, { recursive: true });
     writeSql(dir, "003_cierre_mensual_schema.sql", "select 3;");
-    writeSql(migrationsDir, "20240101000048_003_despachos_cierre_mensual_schema.sql", "select 3;");
+    writeSql(migrationsDir, "20240101000048_003_dos_cierre_mensual_schema.sql", "select 3;");
 
     const result = findOrphanMirrors(migrationsDir, [path.join(repoRoot, "packages")], {
       repoRoot,
       retired: new Set(),
-      renamed: { "20240101000048_003_despachos_cierre_mensual_schema.sql": "packages/domain-despachos/migrations/003_cierre_mensual_schema.sql" },
+      renamed: { "20240101000048_003_dos_cierre_mensual_schema.sql": "packages/domain-dos/migrations/003_cierre_mensual_schema.sql" },
     });
 
     expect(result).toEqual({ orphans: [], renamedDivergences: [] });
@@ -297,20 +297,20 @@ describe("findOrphanMirrors", () => {
   it("reporta un espejo renombrado que divergió de su fuente declarada", () => {
     const migrationsDir = makeTempDir("renamed-div-");
     const repoRoot = makeTempDir("repo-renamed-div-");
-    const dir = path.join(repoRoot, "packages", "domain-despachos", "migrations");
+    const dir = path.join(repoRoot, "packages", "domain-dos", "migrations");
     mkdirSync(dir, { recursive: true });
     writeSql(dir, "002_migracion_catalogo_schema.sql", "-- nota agregada solo en la fuente\nselect 2;");
-    writeSql(migrationsDir, "20240101000037_002_despachos_migracion_catalogo_schema.sql", "select 2;");
+    writeSql(migrationsDir, "20240101000037_002_dos_migracion_catalogo_schema.sql", "select 2;");
 
     const result = findOrphanMirrors(migrationsDir, [path.join(repoRoot, "packages")], {
       repoRoot,
       retired: new Set(),
-      renamed: { "20240101000037_002_despachos_migracion_catalogo_schema.sql": "packages/domain-despachos/migrations/002_migracion_catalogo_schema.sql" },
+      renamed: { "20240101000037_002_dos_migracion_catalogo_schema.sql": "packages/domain-dos/migrations/002_migracion_catalogo_schema.sql" },
     });
 
     expect(result.orphans).toEqual([]);
     expect(result.renamedDivergences).toEqual([
-      { file: "20240101000037_002_despachos_migracion_catalogo_schema.sql", candidates: ["packages/domain-despachos/migrations/002_migracion_catalogo_schema.sql"] },
+      { file: "20240101000037_002_dos_migracion_catalogo_schema.sql", candidates: ["packages/domain-dos/migrations/002_migracion_catalogo_schema.sql"] },
     ]);
   });
 
@@ -331,13 +331,13 @@ describe("findOrphanMirrors", () => {
   it("un espejo de un paquete retirado (declarado en la lista cerrada) no es huérfano; uno no declarado sí", () => {
     const migrationsDir = makeTempDir("retired-");
     const packagesRoot = makeTempDir("packages-retired-");
-    writeSql(migrationsDir, "20240101000289_031_citas_conversaciones_handoff.sql", "select 31;");
+    writeSql(migrationsDir, "20240101000289_031_paquete_retirado.sql", "select 31;");
     writeSql(migrationsDir, "20240101000999_040_nueva_sin_fuente.sql", "select 40;");
 
     const result = findOrphanMirrors(migrationsDir, [packagesRoot], {
       repoRoot: packagesRoot,
       renamed: {},
-      retired: new Set(["20240101000289_031_citas_conversaciones_handoff.sql"]),
+      retired: new Set(["20240101000289"]),
     });
 
     expect(result.orphans).toEqual(["20240101000999_040_nueva_sin_fuente.sql"]);
@@ -394,8 +394,10 @@ describe("árbol real del repo (supabase/migrations <-> packages/*/migrations)",
       }
     };
     recorrer(path.join(repoRoot, "packages"));
-    for (const espejo of RETIRED_MIRRORS) {
-      expect(existsSync(path.join(repoRoot, "supabase", "migrations", espejo)), espejo).toBe(true);
+    const espejos = readdirSync(path.join(repoRoot, "supabase", "migrations"));
+    for (const version of RETIRED_MIRRORS) {
+      const espejo = espejos.find((f) => f.startsWith(`${version}_`)) ?? "";
+      expect(espejo, version).not.toBe("");
       expect(vivas.has(espejo.replace(/^\d+_/, "")), `${espejo} tiene fuente viva: sácalo de la lista`).toBe(false);
     }
   });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { VERTICALES_RETIRADAS, VERTICALS, isVertical } from "../src/index.ts";
+import { VERTICALS, isVertical } from "../src/index.ts";
 
 describe("isVertical", () => {
   it("acepta solo restaurantes", () => {
@@ -11,7 +11,8 @@ describe("isVertical", () => {
 
   it("rechaza cualquier string arbitrario que no sea una vertical soportada", () => {
     expect(isVertical("otra-cosa")).toBe(false);
-    for (const v of VERTICALES_RETIRADAS) expect(isVertical(v)).toBe(false);
+    expect(isVertical("otro_giro")).toBe(false);
+    expect(isVertical("Restaurantes")).toBe(false);
     expect(isVertical("")).toBe(false);
   });
 });

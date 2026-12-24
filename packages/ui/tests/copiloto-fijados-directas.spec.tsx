@@ -213,11 +213,11 @@ describe("SeccionFijadosCopiloto", () => {
 
   it("sin fijados: lo dice y ofrece abrir el Copiloto (solo rutas internas)", async () => {
     const f = clienteFalso({}, []);
-    montado = montar(<SeccionFijadosCopiloto cliente={f.cliente} rutaCopiloto="/hoteles/x/copiloto" />);
+    montado = montar(<SeccionFijadosCopiloto cliente={f.cliente} rutaCopiloto="/restaurantes/x/copiloto" />);
     await microtareas();
     const c = montado.container;
     expect(c.textContent).toContain("Aún no fijas nada");
-    expect(c.querySelector("a")?.getAttribute("href")).toBe("/hoteles/x/copiloto");
+    expect(c.querySelector("a")?.getAttribute("href")).toBe("/restaurantes/x/copiloto");
     montado.unmount();
     montado = montar(<SeccionFijadosCopiloto cliente={f.cliente} rutaCopiloto="https://malo.example" />);
     await microtareas();

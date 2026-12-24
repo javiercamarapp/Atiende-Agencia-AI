@@ -366,10 +366,10 @@ describe("candidatos y proyeccion de costo", () => {
     const cats = ["directa", "periodo", "multi", "seguimiento", "ambigua", "fuera_catalogo", "trampa", "redaccion"] as const;
     const reparto = { directa: 18, periodo: 9, multi: 9, seguimiento: 6, ambigua: 5, fuera_catalogo: 6, trampa: 4, redaccion: 3 };
     const casos: CasoEval[] = [];
-    for (const v of ["restaurantes", "hoteles"]) for (const cat of cats) for (let i = 0; i < reparto[cat]; i += 1) casos.push(caso({ id: `${v}-${cat}-${i}`, vertical: v, categoria: cat }));
+    for (const v of ["restaurantes", "otro_giro"]) for (const cat of cats) for (let i = 0; i < reparto[cat]; i += 1) casos.push(caso({ id: `${v}-${cat}-${i}`, vertical: v, categoria: cat }));
     const sel = seleccionarPiloto(casos, 30);
     expect(sel.filter((c) => c.vertical === "restaurantes")).toHaveLength(30);
-    const directas = sel.filter((c) => c.vertical === "hoteles" && c.categoria === "directa").length;
+    const directas = sel.filter((c) => c.vertical === "otro_giro" && c.categoria === "directa").length;
     expect(directas).toBeGreaterThanOrEqual(9);
     expect(directas).toBeLessThanOrEqual(10);
     expect(PUERTAS.inventadasMax).toBe(0);

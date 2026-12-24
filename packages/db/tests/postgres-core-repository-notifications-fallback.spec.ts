@@ -13,7 +13,7 @@ function noExiste(nombre: string): Error & { code: string } {
   return err;
 }
 
-const fila = (id: string, createdAt: string, readAt: string | null) => ({ id, vertical: "hoteles", titulo: id, cuerpo: null, entidad_tipo: null, entidad_id: null, created_at: createdAt, read_at: readAt });
+const fila = (id: string, createdAt: string, readAt: string | null) => ({ id, vertical: "restaurantes", titulo: id, cuerpo: null, entidad_tipo: null, entidad_id: null, created_at: createdAt, read_at: readAt });
 
 describe("PostgresCoreRepository -- notificaciones contra la base sin migrar", () => {
   it("la lista cae a core.list_notifications_for_staff, con campos del productor en null/info, y la sesion sigue usable", async () => {
@@ -52,12 +52,12 @@ describe("PostgresCoreRepository -- notificaciones contra la base sin migrar", (
 
   it("con la migracion aplicada usa las v2 (sin respaldo)", async () => {
     const session = new AbortAwareFakeSession([
-      { match: /list_notifications_v2_for_staff/, respond: () => [{ ...fila("a", "2026-10-01T10:00:00.000Z", null), organization_id: "o1", tipo: "hoteles.ticket.sla_vencido", categoria: "operacion", severidad: "atencion", enlace: "/hoteles/x/tickets" }] },
+      { match: /list_notifications_v2_for_staff/, respond: () => [{ ...fila("a", "2026-10-01T10:00:00.000Z", null), organization_id: "o1", tipo: "restaurantes.pedido.nuevo", categoria: "operacion", severidad: "atencion", enlace: "/restaurantes/x/pedidos" }] },
       { match: /count_unread_notifications_v2_for_staff/, respond: () => [{ count_unread_notifications_v2_for_staff: 1 }] },
     ]);
     const repo = new PostgresCoreRepository(session);
     expect(await repo.listNotificationsForStaff(STAFF, { categoria: "operacion" })).toEqual([
-      expect.objectContaining({ organizationId: "o1", tipo: "hoteles.ticket.sla_vencido", categoria: "operacion", severidad: "atencion", enlace: "/hoteles/x/tickets" }),
+      expect.objectContaining({ organizationId: "o1", tipo: "restaurantes.pedido.nuevo", categoria: "operacion", severidad: "atencion", enlace: "/restaurantes/x/pedidos" }),
     ]);
     expect(await repo.countUnreadNotificationsForStaff(STAFF)).toBe(1);
     expect(session.calls.some((c) => c.startsWith("rollback to savepoint"))).toBe(false);

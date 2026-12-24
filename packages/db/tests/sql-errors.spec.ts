@@ -71,7 +71,7 @@ describe("isUndefinedTableError / isUndefinedColumnError", () => {
   });
 });
 
-describe("isNoUniqueOrExclusionConstraintError -- 42P10 (ON CONFLICT sin índice unique todavía, f2-despachos-fiscal-deadline-unique)", () => {
+describe("isNoUniqueOrExclusionConstraintError -- 42P10 (ON CONFLICT sin índice unique todavía)", () => {
   it("42P10 -> true, sin ambigüedad de mensaje que revisar (verificado contra Postgres real)", () => {
     expect(
       isNoUniqueOrExclusionConstraintError(
@@ -123,7 +123,7 @@ describe("isUndefinedFunctionError: mensaje largo o hostil (defensa en profundid
     const hostile = `function ${"!(".repeat(30_000)}`;
     const t0 = Date.now();
     expect(isUndefinedFunctionError(pgError("42883", hostile))).toBe(false);
-    expect(isUndefinedFunctionError(pgError("42883", `function hoteles.f(${"uuid, ".repeat(2_000)}uuid) does not exist`))).toBe(true);
+    expect(isUndefinedFunctionError(pgError("42883", `function restaurantes.f(${"uuid, ".repeat(2_000)}uuid) does not exist`))).toBe(true);
     expect(Date.now() - t0).toBeLessThan(1_000);
   });
 });

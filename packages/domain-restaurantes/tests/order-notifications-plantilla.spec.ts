@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 import { MetaGraphWhatsAppClient, WhatsAppOutboundDispatcher, type MessagingOutboxItem, type MessagingOutboxPort } from "@atiende/whatsapp-gateway";
 import { createOrder } from "../src/orders.ts";
 import { notifyCustomerOnOrderStatusChangeCore, PLANTILLAS_ESTADO_PEDIDO, plantillaParaEstado } from "../src/order-notifications.ts";
+import { TIEMPO_SIN_DATO } from "../src/aviso-en-camino.ts";
 import type { OrderStatus } from "../src/types.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
 
@@ -37,12 +38,24 @@ describe("plantillaParaEstado", () => {
     }
   });
 
-  it("variables: nombre, sucursal y total; sin saltos de linea ni vacias (nombre/sucursal vacios usan respaldo)", async () => {
+  it("variables al confirmar: nombre, sucursal y total; sin saltos de linea ni vacias (nombre/sucursal vacios usan respaldo)", async () => {
     const { order } = await pedido();
-    const p = plantillaParaEstado({ ...order, status: "en_camino", customerName: "  Ana \n  Maria\t", branch: null, total: 250 });
+    const p = plantillaParaEstado({ ...order, status: "preparando", customerName: "  Ana \n  Maria\t", branch: null, total: 250 });
     expect(p?.params).toEqual(["Ana Maria", "la sucursal", "$250.00 MXN"]);
-    expect(plantillaParaEstado({ ...order, status: "en_camino", customerName: "   " })?.params[0]).toBe("cliente");
-    expect(plantillaParaEstado({ ...order, status: "en_camino", customerName: "x".repeat(3000) })?.params[0]).toHaveLength(1024);
+    expect(plantillaParaEstado({ ...order, status: "preparando", customerName: "   " })?.params[0]).toBe("cliente");
+    expect(plantillaParaEstado({ ...order, status: "preparando", customerName: "x".repeat(3000) })?.params[0]).toHaveLength(1024);
+  });
+
+  it("listo, entregado y cancelado llevan el folio en vez del total", async () => {
+    const { order } = await pedido();
+    for (const status of ["listo_para_recoger", "entregado", "cancelado"] as const satisfies readonly OrderStatus[]) {
+      expect(plantillaParaEstado({ ...order, status, orderNumber: 1234 })?.params[2]).toBe("1234");
+    }
+  });
+
+  it("«en camino» usa el orden de la plantilla que comparte con el aviso de la 107: sucursal, folio y tiempo (nunca el nombre en el lugar de la sucursal)", async () => {
+    const { order } = await pedido();
+    expect(plantillaParaEstado({ ...order, status: "en_camino", branch: "Centro", orderNumber: 1234 })?.params).toEqual(["Centro", "1234", TIEMPO_SIN_DATO]);
   });
 });
 
@@ -56,7 +69,7 @@ describe("notifyCustomerOnOrderStatusChangeCore: payload con plantilla", () => {
     expect(payload.phone_number_id).toBe("PHONE_NUMBER_ID_123");
     expect(payload.body).toMatch(/va en camino/);
     expect(payload.template).toMatchObject({ name: "pedido_en_camino", language: "es_MX" });
-    expect(payload.template.params[0]).toBe("Ana");
+    expect(payload.template.params).toHaveLength(3);
   });
 
   it("idempotencia intacta: reintentar el mismo pedido+estado no duplica el aviso", async () => {

@@ -94,7 +94,7 @@ describe("enrutador de turno", () => {
 
   it("ESCALAR pero el rol de reintento agoto su tope diario: el turno vuelve al modelo base (no cae a modo sin IA) y la ruta es 'barato'", async () => {
     const base = scriptedCompletion([CALL, { text: BUENA }]);
-    const fuerte = scriptedCompletion([() => new RoleDailyTurnLimitExceededError("hoteles:data_chat_retry", "org", 100, 100), () => new RoleDailyTurnLimitExceededError("hoteles:data_chat_retry", "org", 100, 100)]);
+    const fuerte = scriptedCompletion([() => new RoleDailyTurnLimitExceededError("restaurantes:data_chat_retry", "org", 100, 100), () => new RoleDailyTurnLimitExceededError("restaurantes:data_chat_retry", "org", 100, 100)]);
     const t = run({ complete: base.complete, completeRetry: fuerte.complete, completeRouter: scriptedCompletion([{ text: "ESCALAR" }]).complete });
     const a = await t.p;
     expect(a.status).toBe("ok");

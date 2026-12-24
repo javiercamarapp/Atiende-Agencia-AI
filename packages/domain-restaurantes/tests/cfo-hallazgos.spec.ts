@@ -124,7 +124,7 @@ describe("3. cancelacion_alta", () => {
   });
   it("mediana 0: cualquier sucursal con ≥ 5 cancelados destaca", () => {
     const h = de(detectarHallazgos(entrada([suc(A, 6, 94), suc(B, 0, 100), suc(CC, 0, 100)]), C), "cancelacion_alta")!;
-    expect(h.comparacion).toContain("mediana de sus sucursales es 0 %");
+    expect(h.comparacion).toContain("mediana de tus sucursales es 0 %");
   });
 });
 

@@ -93,6 +93,8 @@ const vercel = JSON.parse(readFileSync(path.join(RAIZ, "vercel.json"), "utf8")) 
 
 /** Convierte el subconjunto de patrones de Vercel que usa este repo (`:p*`, `:p`, `(.*)`) en RegExp. */
 function patronARegExp(source: string): RegExp {
+  // El comodin de la SPA ya es una expresion regular (excluye /assets/).
+  if (source === "/((?!assets/).*)") return /^\/((?!assets\/).*)$/;
   let re = "";
   for (let i = 0; i < source.length; ) {
     const resto = source.slice(i);
@@ -116,7 +118,7 @@ describe("vercel.json: la ruta /menu-pdf/*.pdf no cae en un rewrite ni en un red
 
   it("ningun redirect ni rewrite ANTES del comodin de la SPA coincide con las rutas de los PDF", () => {
     const ultimo = vercel.rewrites.at(-1)!;
-    expect(ultimo).toMatchObject({ source: "/(.*)", destination: "/index.html" }); // el comodin de la SPA va al final: Vercel sirve primero el archivo estatico del disco
+    expect(ultimo).toMatchObject({ source: "/((?!assets/).*)", destination: "/index.html" }); // el comodin de la SPA va al final: Vercel sirve primero el archivo estatico del disco
     for (const regla of [...vercel.redirects, ...vercel.rewrites.slice(0, -1)]) {
       for (const ruta of rutas) expect(patronARegExp(regla.source).test(ruta), `${regla.source} se traga ${ruta}`).toBe(false);
     }

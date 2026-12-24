@@ -219,10 +219,12 @@ describe("sql: idempotencia e inocuidad", () => {
   });
 });
 
+const SIN_OPERACION = { emitSqlOperacion: null, emitSqlOperacionLimpiar: null, conservarPedidosAjenos: false };
+
 describe("CLI: salvaguardas", () => {
   it("sin --apply es dry-run y los argumentos desconocidos se rechazan", () => {
-    expect(parseArgs([])).toEqual({ apply: false, confirmHost: null, help: false, emitSql: null, ownerEmail: null });
-    expect(parseArgs(["--", "--apply", "--confirm-host=db.example.com"])).toEqual({ apply: true, confirmHost: "db.example.com", help: false, emitSql: null, ownerEmail: null });
+    expect(parseArgs([])).toEqual({ apply: false, confirmHost: null, help: false, emitSql: null, ownerEmail: null, ...SIN_OPERACION });
+    expect(parseArgs(["--", "--apply", "--confirm-host=db.example.com"])).toEqual({ apply: true, confirmHost: "db.example.com", help: false, emitSql: null, ownerEmail: null, ...SIN_OPERACION });
     expect(() => parseArgs(["--demo"])).toThrow(SeedTargetError);
   });
 

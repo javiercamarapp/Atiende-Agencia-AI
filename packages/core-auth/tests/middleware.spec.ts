@@ -366,7 +366,7 @@ describe("assertVerticalRole", () => {
 
   it("403 cuando el verticalRole resuelto NO está en la lista permitida", async () => {
     const app = buildApp(
-      fakeEngine([{ organization_id: "org-real", platform_role: "member", vertical_role: "housekeeping" }]),
+      fakeEngine([{ organization_id: "org-real", platform_role: "member", vertical_role: "staff" }]),
     );
     const token = await validToken();
     const res = await app.request("/properties/p1/vertical-only", { headers: { authorization: `Bearer ${token}` } });

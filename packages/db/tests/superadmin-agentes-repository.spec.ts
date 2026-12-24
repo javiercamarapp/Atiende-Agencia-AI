@@ -79,7 +79,7 @@ describe("PostgresAgentRunRepository", () => {
         match: /get_agent_panel_for_superadmin/,
         respond: () => [
           {
-            id: "citas:data_chat", nombre: "Chatea", vertical: "citas", canal: "panel", disparador: "Pregunta", modelo_rol: "citas:data_chat", presupuesto_dia_micro_usd: null, estado: "vivo",
+            id: "restaurantes:data_chat", nombre: "Chatea", vertical: "restaurantes", canal: "panel", disparador: "Pregunta", modelo_rol: "restaurantes:data_chat", presupuesto_dia_micro_usd: null, estado: "vivo",
             ultima_corrida_en: null, ultima_corrida_estado: null, corridas_30d: "0", corridas_ok_30d: "0", llamadas_30d: "0", costo_30d_micro_usd: "0",
           },
           {
@@ -91,7 +91,7 @@ describe("PostgresAgentRunRepository", () => {
       {
         match: /list_agent_runs_for_superadmin/,
         respond: () => [
-          { id: "r1", agente: "/internal/hoteles/night-audit", vertical: "hoteles", organization_id: null, disparo: "cron", estado: "parcial", tareas_hechas: 3, tareas_total: 4, costo_micro_usd: null, error: "una fallo", iniciado_en: new Date("2026-10-01T10:00:00.000Z"), terminado_en: "2026-10-01T10:01:00.000Z", duracion_ms: "60000" },
+          { id: "r1", agente: "/internal/restaurantes/avisos-operativos", vertical: "restaurantes", organization_id: null, disparo: "cron", estado: "parcial", tareas_hechas: 3, tareas_total: 4, costo_micro_usd: null, error: "una fallo", iniciado_en: new Date("2026-10-01T10:00:00.000Z"), terminado_en: "2026-10-01T10:01:00.000Z", duracion_ms: "60000" },
         ],
       },
     ]);
@@ -104,7 +104,7 @@ describe("PostgresAgentRunRepository", () => {
     const runs = await repo.listarCorridas("u1", { limite: 10 });
     expect(runs).toEqual({
       ok: true,
-      data: [{ id: "r1", agente: "/internal/hoteles/night-audit", vertical: "hoteles", organizationId: null, disparo: "cron", estado: "parcial", tareasHechas: 3, tareasTotal: 4, costoMicroUsd: null, error: "una fallo", iniciadoEn: "2026-10-01T10:00:00.000Z", terminadoEn: "2026-10-01T10:01:00.000Z", duracionMs: 60000 }],
+      data: [{ id: "r1", agente: "/internal/restaurantes/avisos-operativos", vertical: "restaurantes", organizationId: null, disparo: "cron", estado: "parcial", tareasHechas: 3, tareasTotal: 4, costoMicroUsd: null, error: "una fallo", iniciadoEn: "2026-10-01T10:00:00.000Z", terminadoEn: "2026-10-01T10:01:00.000Z", duracionMs: 60000 }],
     });
   });
 

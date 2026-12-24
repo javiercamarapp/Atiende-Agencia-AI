@@ -21,10 +21,10 @@ describe("funcionesDefinidas", () => {
     const sql = `
       -- create or replace function core.comentada() returns int
       create or replace function core.Claim_Batch(p integer) returns int language sql as $$ select 1 $$;
-      CREATE FUNCTION rentas."cuenta"() returns int language sql as $$ select 2 $$;
+      CREATE FUNCTION mcp_cfdi."cuenta"() returns int language sql as $$ select 2 $$;
       create or replace procedure core.proc() language sql as $$ select 3 $$;
     `;
-    expect(funcionesDefinidas(sql)).toEqual(["core.claim_batch", "core.proc", "rentas.cuenta"]);
+    expect(funcionesDefinidas(sql)).toEqual(["core.claim_batch", "core.proc", "mcp_cfdi.cuenta"]);
   });
 });
 

@@ -43,8 +43,7 @@ function fakeSession(queryImpl: (sql: string, params?: unknown[]) => Promise<{ r
 }
 
 /** Doble de prueba que REPRODUCE la semántica real de una transacción de
- *  Postgres abortada -- mismo patrón EXACTO que
- *  `packages/domain-citas/tests/upsert-customer-savepoint.spec.ts`/
+ *  Postgres abortada -- mismo patrón que
  *  `packages/domain-restaurantes/tests/upsert-customer-savepoint.spec.ts`
  *  (corrección de esta revisión: los tests de arriba usaban un
  *  `vi.fn().mockRejectedValueOnce/mockResolvedValueOnce` plano, que responde

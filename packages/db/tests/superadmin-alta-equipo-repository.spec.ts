@@ -79,6 +79,17 @@ describe("PostgresOrgEquipoRepository -- mutaciones", () => {
   });
 });
 
+describe("quitarSegundoFactor (0117)", () => {
+  const con = (code: string, mensaje: string) => new PostgresOrgEquipoRepository(new AbortAwareFakeSession([{ match: /superadmin_quitar_segundo_factor/, respond: () => pgError(code, mensaje) }]));
+  it("traduce cada rechazo de la base con su mensaje; sin la 0117 lanza EquipoNoDisponibleError; lo desconocido se relanza", async () => {
+    for (const [code, codigo] of [["42501", "forbidden"], ["22023", "validation"], ["P0002", "not_found"], ["55000", "sin_factor"]] as const) {
+      await expect(con(code, "superadmin_quitar_segundo_factor: texto de la base").quitarSegundoFactor("s", "o", "u", "motivo")).rejects.toMatchObject({ name: "QuitarSegundoFactorError", codigo, message: "texto de la base" });
+    }
+    await expect(con("42883", "function core.superadmin_quitar_segundo_factor(uuid, uuid, uuid, text) does not exist").quitarSegundoFactor("s", "o", "u", "motivo")).rejects.toBeInstanceOf(EquipoNoDisponibleError);
+    await expect(con("57014", "statement timeout").quitarSegundoFactor("s", "o", "u", "motivo")).rejects.toMatchObject({ code: "57014" });
+  });
+});
+
 describe("InMemoryOrgEquipoRepository", () => {
   it("un caller que no es superadmin recibe forbidden y lectura sin datos", async () => {
     const repo = new InMemoryOrgEquipoRepository();

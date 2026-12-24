@@ -1,8 +1,7 @@
-// Pruebas del motor de envío real (fail-closed) de correo — port 1:1 de
-// @atiende/domain-citas::tests/email-dispatch.spec.ts sobre RestaurantesRepository
-// en vez de CitasRepository. `sendEmailOutboxJob` recibe `fetchImpl` inyectado
+// Pruebas del motor de envío real (fail-closed) de correo sobre RestaurantesRepository.
+// `sendEmailOutboxJob` recibe `fetchImpl` inyectado
 // (nunca toca la red real, nunca un mock global).
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createOrder } from "../src/orders.ts";
 import { dispatchPendingEmailJobs, MAX_EMAIL_DISPATCH_ATTEMPTS, sendEmailOutboxJob } from "../src/email-dispatch.ts";
 import type { EmailOutboxJobRow } from "../src/repository.ts";
@@ -121,9 +120,13 @@ describe("dispatchPendingEmailJobs", () => {
     const fetchImpl = (async () => new Response("Resend caído", { status: 500 })) as typeof fetch;
 
     let lastSummary;
+    const reloj = vi.spyOn(Date, "now");
+    const inicio = Date.now();
     for (let i = 0; i < MAX_EMAIL_DISPATCH_ATTEMPTS; i++) {
+      reloj.mockReturnValue(inicio + i * 3_600_000); // pasada la espera creciente
       lastSummary = await dispatchPendingEmailJobs(fixture.repo, { apiKey: "re_test_key", from: "a@b.com" }, { fetchImpl });
     }
+    reloj.mockRestore();
     expect(lastSummary!.dead).toBe(1);
     const job = fixture.repo.getOutbox().find((o) => o.eventType === "order.created.email");
     expect(job?.status).toBe("dead");
