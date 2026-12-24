@@ -1,7 +1,7 @@
 /*
  * Atiende · sistema visual ÚNICO (decisión de Javier, 23-dic-2026): el diseño del panel de Likida (Urbanist, píldora superior, riel
  * flotante, tarjetas de 24 px, cifras que cuentan, gráficas que se dibujan) en azul y blanco, con el logo de Atiende y el esqueleto por
- * tareas del portal de Rappi. Sustituye por completo a las capas anteriores (Likida gris, ámbito restaurantes y ds3).
+ * tareas del portal de Rappi. Sustituye por completo a las capas anteriores (Likida gris y ámbito restaurantes).
  *   · index.css          tokens, reglas de elemento y utilidades de movimiento
  *   · estilo/piezas.css  marco y piezas (.card, .kpi, .btn, .tab, .chip, .badge, .tbl, .chart…)
  * Solo modo claro. Movimiento siempre bajo prefers-reduced-motion: no-preference.
@@ -365,15 +365,11 @@
 /* Capa de arranque: el logo de Atiende que respira mientras carga la app (index.html; la suelta CapaArranque). */
 #arranque[hidden] { display: grid; position: fixed; inset: 0; z-index: 200; place-items: center; background: var(--bg); color: var(--ink); transition: opacity 0.22s var(--ease), visibility 0s linear 0.22s; opacity: 0; visibility: hidden; pointer-events: none; }
 html:not([data-arranque="suelto"]) #arranque[hidden] { opacity: 1; visibility: visible; }
-.ds3-arranque-logo { display: inline-flex; align-items: center; gap: 8px; }
-.ds3-arranque-punto { fill: var(--accent-c); }
-.ds3-arranque-texto { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
-@media (prefers-reduced-motion: no-preference) { .ds3-arranque-logo { animation: sk-respira 1.6s ease-in-out infinite; } }
+.at-arranque-logo { display: inline-flex; align-items: center; gap: 8px; }
+.at-arranque-punto { fill: var(--accent-c); }
+.at-arranque-texto { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+@media (prefers-reduced-motion: no-preference) { .at-arranque-logo { animation: sk-respira 1.6s ease-in-out infinite; } }
 html:not([data-arranque="suelto"]) .carga-logo { visibility: hidden; }
-/* Piezas que aun se marcan «solo del diseño nuevo» (hidden + ds3-solo) o «solo del anterior» (ds3-no). */
-.ds3-solo[hidden] { display: block; }
-.ds3-no { display: none; }
-
 /* copiloto */
 /* Copiloto "Pregúntale a tus datos" (components/copiloto/*). El acento azul de
    atiende-restaurantes (D0 de la spec) vive SOLO dentro de .copiloto: si se decide

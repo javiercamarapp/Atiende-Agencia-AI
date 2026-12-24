@@ -3,7 +3,7 @@ import * as React from "react";
 import { cn } from "../../lib/utils";
 
 /**
- * Procedencia de un dato (ds3 §3.4): Real, Estimado, Inferido o Por validar. El patron (punto solido / borde discontinuo /
+ * Procedencia de un dato (§3.4): Real, Estimado, Inferido o Por validar. El patron (punto solido / borde discontinuo /
  * borde punteado / signo ?) acompana SIEMPRE al texto: el significado nunca depende solo del color. Usar solo donde el dato
  * ya trae la distincion (no inventar una procedencia).
  */
@@ -26,9 +26,9 @@ export function KindBadge({ kind, className, children, ...props }: KindBadgeProp
     <span
       data-kind={kind}
       className={cn(
-        "ds3-status ds3-kind inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground",
-        kind === "estimado" && "ds3-kind-estimado",
-        kind === "inferido" && "ds3-kind-inferido border-dotted",
+        "at-status at-kind inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground",
+        kind === "estimado" && "at-kind-estimado",
+        kind === "inferido" && "at-kind-inferido border-dotted",
         className,
       )}
       {...props}

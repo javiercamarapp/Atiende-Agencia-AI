@@ -83,7 +83,7 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
             {estado.horario === null || estado.horario.length === 0 ? (
               <EstadoVacio variante="fila" compacto mensaje={t("restaurantes.enVivo.horarios.sinHorario")} />
             ) : (
-              <ol className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4 min-[1100px]:grid-cols-7 ds3-escalon" data-testid="horarios-semana">
+              <ol className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4 min-[1100px]:grid-cols-7 at-escalon" data-testid="horarios-semana">
                 {ORDEN_DIAS.map((dia) => {
                   const turnos = turnosDelDia(estado.horario ?? [], dia);
                   const esHoy = dia === hoyDia;

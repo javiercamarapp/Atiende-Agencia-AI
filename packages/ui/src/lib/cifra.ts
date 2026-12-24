@@ -1,4 +1,4 @@
-// Cifras y montos (ds3, «sin estilo reloj»): formato puro y particion en partes para que <Cifra> pinte el signo de moneda y los
+// Cifras y montos («sin estilo reloj»): formato puro y particion en partes para que <Cifra> pinte el signo de moneda y los
 // decimales mas chicos y tenues (como Rovaq), con separador de miles es-MX y forma compacta ($1.2 M) cuyo valor completo va en el
 // titulo. NUNCA calcula ni redondea dinero: solo da forma a la cifra que el backend ya calculo. `null`/no finito = «—», jamas 0.
 

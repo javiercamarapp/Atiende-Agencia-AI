@@ -1,6 +1,6 @@
-// Textos del aviso de error ds3 (EstadoError, Rovaq «No disponible ahora»), aparte de ds3-contenido-textos.ts porque EstadoError va en la
+// Textos del aviso de error (EstadoError, Rovaq «No disponible ahora»), aparte de at-contenido-textos.ts porque EstadoError va en la
 // entrada de la app: este modulo es lo unico que suma ahi. Mismo criterio para el carril de i18n: claves estables, sin cadenas sueltas.
-export const TEXTOS_DS3_ERROR = {
+export const TEXTOS_ERROR = {
   explicacion: "No está disponible ahora. Vuelve a intentarlo en un momento.",
   verDetalle: "Ver detalle técnico",
   ocultarDetalle: "Ocultar detalle técnico",

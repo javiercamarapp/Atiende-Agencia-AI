@@ -106,7 +106,7 @@ export function agruparConversaciones(
 
 /**
  * Parte el grupo «Anteriores» en «Últimos 30 días» (8 a 30 dias, en la zona de la organizacion) y el resto, conservando el
- * orden. El diseno ds3 los muestra como dos grupos; el actual, como uno solo.
+ * orden. El diseno los muestra como dos grupos; el actual, como uno solo.
  */
 export function partirUltimoMes(
   items: readonly ConversacionResumen[],

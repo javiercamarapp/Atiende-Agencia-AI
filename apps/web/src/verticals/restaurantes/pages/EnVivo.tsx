@@ -121,7 +121,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
         acciones={
           <div className="flex flex-wrap items-center gap-3">
             {ROLES_LLUVIA.has(role) ? <InterruptorLluvia apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} /> : null}
-            {/* Envoltura propia: la hoja ds3 pone en una sola linea al padre directo del segmentado; sin ella, a 390 px el interruptor
+            {/* Envoltura propia: la hoja pone en una sola linea al padre directo del segmentado; sin ella, a 390 px el interruptor
                 «Lluvia» y el alcance compartian renglon y «Todas mis sucursales» quedaba cortado. Asi la fila se parte en dos. */}
             <div className="max-w-full">
               <RadioSegmentado
@@ -173,7 +173,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
                   <h4>{p.titulo}</h4>
                   {p.detalle ? <p>{p.detalle}</p> : null}
                   {p.id.startsWith("pedido:") ? (
-                    <div className="ds3-mapa-ficha-acciones">
+                    <div className="at-mapa-ficha-acciones">
                       <Button type="button" size="sm" variant="outline" onClick={() => cambiar("pedido", p.id.slice("pedido:".length))}>
                         {t("restaurantes.enVivo.verRecorrido")}
                       </Button>
@@ -192,7 +192,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
               {pedidos.length === 0 ? (
                 <EstadoVacio variante="fila" compacto mensaje={t("restaurantes.enVivo.lista.vacia")} />
               ) : (
-                <ul className="m-0 flex list-none flex-col gap-1 p-0 ds3-escalon" data-testid="en-vivo-pedidos">
+                <ul className="m-0 flex list-none flex-col gap-1 p-0 at-escalon" data-testid="en-vivo-pedidos">
                   {pedidos.map((p) => (
                     <li key={p.id}>
                       <button

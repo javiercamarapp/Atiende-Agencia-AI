@@ -1,4 +1,4 @@
-// Panel lateral UNIFICADO (ds3, §3.7): Drawer (420/480/640) y Modal (440/560) con UNA anatomia -- cabecera (titulo 15/600 +
+// Panel lateral UNIFICADO (§3.7): Drawer (420/480/640) y Modal (440/560) con UNA anatomia -- cabecera (titulo 15/600 +
 // subtitulo 12 + cerrar de 28), cuerpo con scroll propio (padding 16, gap 12), pie con acciones a la derecha y, solo en el Drawer de
 // escritorio, el logo de Atiende de 64 px centrado al 60 % debajo del pie. Sobre Radix Dialog (dentro de @atiende/ui): Esc, clic fuera y
 // la X cierran; el foco queda atrapado, arranca en `[data-autofocus]` (o el primer campo) y vuelve al disparador.
@@ -17,7 +17,7 @@ export const ANCHOS_SUPERPOSICION = {
   popover: 340,
 } as const;
 export type TamanoDrawer = keyof typeof ANCHOS_SUPERPOSICION.drawer;
-export type TamanoModalDs3 = keyof typeof ANCHOS_SUPERPOSICION.modal;
+export type TamanoModalPanel = keyof typeof ANCHOS_SUPERPOSICION.modal;
 
 /** Ancho heredado en px -> tamano estandar mas cercano por arriba (lg si excede). */
 export function tamanoDrawerPara(anchoPx: number): TamanoDrawer {
@@ -34,7 +34,7 @@ const ANCHO_DRAWER: Record<TamanoDrawer, string> = {
   md: "min-[820px]:w-[min(480px,100vw)]",
   lg: "min-[820px]:w-[min(640px,100vw)]",
 };
-const ANCHO_MODAL: Record<TamanoModalDs3, string> = {
+const ANCHO_MODAL: Record<TamanoModalPanel, string> = {
   sm: "w-[min(440px,calc(100vw-32px))]",
   md: "w-[min(560px,calc(100vw-32px))]",
 };
@@ -192,7 +192,7 @@ export function Drawer({ open, onOpenChange, titulo, subtitulo, pie, notaPie, ta
 
 export interface ModalProps extends BaseProps {
   /** sm 440 · md 560. @default "sm" */
-  readonly tamano?: TamanoModalDs3;
+  readonly tamano?: TamanoModalPanel;
 }
 
 /** Ventana centrada con la misma anatomia del Drawer (sin logo): confirmaciones y formularios cortos. */

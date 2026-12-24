@@ -1,6 +1,6 @@
 // Barra «en vivo» (rediseño estilo Skipper, 14-dic-2026): franja de ancho completo con las cifras operativas del momento. Es «tonta»:
 // recibe las cifras YA formateadas (o null = «sin dato», nunca un 0 inventado) y que hacer al pulsar cada una (p. ej. filtrar el mapa).
-// Escritorio: una sola linea; < 768: dos filas de cifras (ds3/vivo.css). El punto que late es un indicador de «en vivo», no una carga.
+// Escritorio: una sola linea; < 768: dos filas de cifras (vivo.css). El punto que late es un indicador de «en vivo», no una carga.
 import * as React from "react";
 import { useT } from "../../i18n/proveedor";
 import { shell } from "../../i18n/mensajes/shell.ts";
@@ -31,12 +31,12 @@ export function BarraEnVivo({ cifras, actualizadoHaceS, desactualizado = false, 
   const t = useT(shell);
   const nombre = etiqueta ?? t("shell.enVivo");
   return (
-    <section aria-label={nombre} data-testid="barra-en-vivo" className={["ds3-envivo", className].filter(Boolean).join(" ")}>
-      <span className="ds3-envivo-titulo">
-        <span className="ds3-latido" data-estado={desactualizado ? "desactualizado" : "vivo"} aria-hidden="true" />
+    <section aria-label={nombre} data-testid="barra-en-vivo" className={["at-envivo", className].filter(Boolean).join(" ")}>
+      <span className="at-envivo-titulo">
+        <span className="at-latido" data-estado={desactualizado ? "desactualizado" : "vivo"} aria-hidden="true" />
         {nombre}
       </span>
-      <ul className="ds3-envivo-cifras">
+      <ul className="at-envivo-cifras">
         {cifras.map((c) => {
           const contenido = (
             <>
@@ -48,11 +48,11 @@ export function BarraEnVivo({ cifras, actualizadoHaceS, desactualizado = false, 
           return (
             <li key={c.id}>
               {c.onClick ? (
-                <button type="button" className="ds3-envivo-cifra" aria-pressed={c.activa ?? false} onClick={c.onClick} data-testid={`en-vivo-${c.id}`}>
+                <button type="button" className="at-envivo-cifra" aria-pressed={c.activa ?? false} onClick={c.onClick} data-testid={`en-vivo-${c.id}`}>
                   {contenido}
                 </button>
               ) : (
-                <span className="ds3-envivo-cifra" data-testid={`en-vivo-${c.id}`}>
+                <span className="at-envivo-cifra" data-testid={`en-vivo-${c.id}`}>
                   {contenido}
                 </span>
               )}
@@ -61,7 +61,7 @@ export function BarraEnVivo({ cifras, actualizadoHaceS, desactualizado = false, 
         })}
       </ul>
       {actualizadoHaceS !== null ? (
-        <span className="ds3-envivo-hora" aria-live="off">
+        <span className="at-envivo-hora" aria-live="off">
           {t("shell.enVivo.actualizado", { s: Math.max(0, Math.round(actualizadoHaceS)) })}
         </span>
       ) : null}

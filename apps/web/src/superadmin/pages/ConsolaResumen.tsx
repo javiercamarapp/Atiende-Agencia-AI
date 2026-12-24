@@ -1,5 +1,5 @@
 // Resumen de la consola de superadmin (raiz /superadmin): la composicion del Resumen de Likida con las piezas de
-// @atiende/ui (ResumenLayout, Odometro, StatCard neutra, PillLink, ResumenSeccion, AgentRunCard, kit de graficas).
+// @atiende/ui (StatCard, PillLink, Tarjeta, AgentRunCard, kit de graficas).
 // Vive DENTRO de SuperAdminShell: la barra de pagina (icono + "Consola de Atiende", campana y fecha) la pone el shell.
 //
 // TODA cifra sale de un endpoint que ya existe y cada uno se pide POR SEPARADO; el que falla pinta su error solo en su
@@ -16,6 +16,10 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
+  CifraTexto,
+  PageHeader,
+  Progreso,
+  Tarjeta,
   AgentRunCard,
   AreaChartSimple,
   BarChartSimple,
@@ -28,11 +32,8 @@ import {
   EstadoVacio,
   GlobalFilter,
   HBars,
-  Odometro,
   PageContainer,
   PillLink,
-  ResumenLayout,
-  ResumenSeccion,
   SectionLabel,
   StatCard,
   StatusBadge,
@@ -177,26 +178,25 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
 
   const nombre = primerNombreOCorreo(staffFullName, staffEmail ?? "");
 
-  // ---- Odometro de MRR contra la meta --------------------------------------------------------------------------------
+  // ---- MRR contra la meta --------------------------------------------------------------------------------
   const mrr = resumen.estado === "ok" ? resumen.data.mrr : null;
   const mrrMxn = mrr?.valor ? Math.round(mrr.valor.totalMxn) : null;
   const sinPrecio = mrr?.valor?.organizacionesSinPrecio ?? 0;
   const sinDatoMrr =
     resumen.estado === "error" ? t("superadmin.comun.noSePudoCargar", { mensaje: resumen.mensaje }) : resumen.estado === "cargando" ? t("comun.cargando") : (mrr?.razon ?? t("superadmin.consola.sinDatoMrr"));
+  const avance = mrrMxn === null ? null : Math.min(100, Math.round((mrrMxn / META_MRR_MXN) * 100));
   const destacado = (
-    <div className="flex min-w-0 flex-col items-end gap-2.5">
-      <Odometro valor={mrrMxn} digitos={7} prefijo="$" etiqueta={t("superadmin.consola.odometro")} sinDato={sinDatoMrr} tamano="lg" meta={META_MRR_MXN} />
-      {/* El odometro solo se pinta desde `sm`: en movil el mismo dato va en texto. */}
-      <p className="ds3-resumen-movil text-ui text-muted-foreground sm:hidden">
-        {/* // i18n-ignorar: MRR es sigla, igual en los dos idiomas */}
-        MRR <span className="font-medium tabular-nums text-foreground">{mrrMxn === null ? "—" : `$${entero(mrrMxn)}`}</span> {t("superadmin.consola.movilMeta")}
-      </p>
-      {mrrMxn !== null && sinPrecio > 0 && <p className="text-xs text-muted-foreground">{plural("superadmin.consola.sinPrecio", sinPrecio)}</p>}
+    <div key="mrr" className="kpi dark h-full" data-testid="kpi-mrr">
+      <span className="kpi-l">{t("superadmin.consola.odometro")}</span>
+      <b className="kpi-v">{mrrMxn === null ? <span className="sd">—</span> : <CifraTexto texto={`$${entero(mrrMxn)}`} />}</b>
+      {avance === null ? null : <Progreso valor={avance} etiqueta={t("superadmin.consola.odometro")} />}
+      <span className="kpi-s">{mrrMxn === null ? sinDatoMrr : `${avance}% ${t("superadmin.consola.movilMeta")}${sinPrecio > 0 ? ` · ${plural("superadmin.consola.sinPrecio", sinPrecio)}` : ""}`}</span>
     </div>
   );
 
-  // ---- 9 StatCards ----------------------------------------------------------------------------------------------------
+  // ---- MRR y 9 StatCards ----------------------------------------------------------------------------------------------------
   const kpis: ReactNode[] = [
+    destacado,
     tarjeta(resumen, "organizaciones", Building2, t("superadmin.comun.organizaciones"), (d) => {
       const o = d.organizaciones.valor;
       if (!o) return nulo(d.organizaciones.razon, t("superadmin.consola.kpi.sinOrganizaciones"));
@@ -271,22 +271,8 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
 
   return (
     <PageContainer padding="none" size="xl" className="[&>*]:min-w-0">
-      <ResumenLayout
-        saludo={saludoMexico()}
-        nombre={nombre}
-        subtitulo={t("superadmin.consola.subtitulo")}
-        frase={
-          mrrMxn === null ? undefined : (
-            <>
-              {t("superadmin.consola.frase.inicio")} <strong>${entero(mrrMxn)}</strong> {t("superadmin.consola.frase.meta")}
-              {sinPrecio > 0 ? ` ${plural("superadmin.consola.frase.sinPrecio", sinPrecio)}` : ""}.
-            </>
-          )
-        }
-        destacado={destacado}
-        kpis={kpis}
-        acciones={acciones}
-      >
+      <PageHeader titulo={`${saludoMexico()}, ${nombre}`} descripcion={t("superadmin.consola.subtitulo")} acciones={acciones} />
+      <div className="kpis k5">{kpis}</div>
         <BloqueOrganizaciones organizaciones={organizaciones} onReintentar={recargarOrganizaciones} onEntrar={setEntrando} />
         <BloqueOrquestacion agentes={agentes} onReintentar={recargarAgentes} />
         <BloqueCorridas agentes={agentes} onReintentar={recargarAgentes} />
@@ -310,7 +296,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
             ))}
         </ChartCard>
 
-        <div className="grid grid-cols-1 gap-2.5 lg:grid-cols-2">
+        <div className="grid g2">
           <ChartCard titulo={t("superadmin.consola.grafica.costo")} subtitulo={subtituloCosto} tamano="S">
             {resumen.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoCosto")}</p>}
             {resumen.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: resumen.mensaje })} onReintentar={recargarResumen} />}
@@ -347,7 +333,6 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
               <p className="text-xs text-muted-foreground">{resumen.data.conversacionesWa.razon ?? t("superadmin.consola.kpi.sinConversaciones")}</p>
             ))}
         </ChartCard>
-      </ResumenLayout>
 
       <ConfirmDialog
         open={entrando !== null}
@@ -376,7 +361,8 @@ function BloqueOrquestacion({ agentes, onReintentar }: { agentes: Carga<AgentesA
   const filas = agentes.estado === "ok" ? agentes.data.agentes.valor : null;
   const actividad = filas ? actividadPorGrupo(filas) : null;
   return (
-    <ResumenSeccion titulo={t("superadmin.consola.orquestacion")}>
+    <Tarjeta titulo={t("superadmin.consola.orquestacion")}>
+      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
       {agentes.estado === "cargando" && <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">{t("superadmin.consola.grafica.cargandoAgentes")}</p>}
       {agentes.estado === "error" && (
         <div className="sm:col-span-2 lg:col-span-3">
@@ -398,16 +384,17 @@ function BloqueOrquestacion({ agentes, onReintentar }: { agentes: Carga<AgentesA
           </>
         );
         return conRuta ? (
-          <Link key={grupo.clave} to={grupo.ruta} className="flex items-start gap-2.5 card px-3 py-2.5 transition-colors hover:bg-canvas">
+          <Link key={grupo.clave} to={grupo.ruta} className="sub flex items-start gap-2.5 transition-colors hover:bg-canvas">
             {cuerpo}
           </Link>
         ) : (
-          <div key={grupo.clave} data-testid="tarjeta-agente" className="flex items-start gap-2.5 card px-3 py-2.5">
+          <div key={grupo.clave} data-testid="tarjeta-agente" className="sub flex items-start gap-2.5">
             {cuerpo}
           </div>
         );
       })}
-    </ResumenSeccion>
+      </div>
+    </Tarjeta>
   );
 }
 
@@ -415,7 +402,7 @@ function BloqueCorridas({ agentes, onReintentar }: { agentes: Carga<AgentesActiv
   const t = useT(superadminComun, superadminConsola);
   const corridas = agentes.estado === "ok" ? agentes.data.ultimaCorrida.valor : null;
   return (
-    <Card className="p-3" role="region" aria-labelledby="resumen-ultima-corrida">
+    <Card className="p-[18px]" role="region" aria-labelledby="resumen-ultima-corrida">
       <SectionLabel id="resumen-ultima-corrida">{t("superadmin.consola.corrida.titulo")}</SectionLabel>
       <div className="mt-2">
         {agentes.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.corrida.cargando")}</p>}
@@ -425,7 +412,7 @@ function BloqueCorridas({ agentes, onReintentar }: { agentes: Carga<AgentesActiv
           <EstadoVacio compacto titulo={t("superadmin.consola.corrida.vacioTitulo")} mensaje={t("superadmin.consola.corrida.vacio")} />
         )}
         {corridas !== null && corridas.length > 0 && (
-          <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {corridas.map((c) => (
               <TarjetaCorrida key={c.cron} corrida={c} />
             ))}
@@ -475,7 +462,7 @@ function BloqueOrganizaciones({ organizaciones, onReintentar, onEntrar }: { orga
   const t = useT(superadminComun, superadminConsola);
   const sinFuente = { valor: null, razon: t("superadmin.consola.cuentas.noDisponible") };
   return (
-    <Card className="p-3" role="region" aria-labelledby="resumen-organizaciones">
+    <Card className="p-[18px]" role="region" aria-labelledby="resumen-organizaciones">
       <SectionLabel id="resumen-organizaciones">{t("superadmin.consola.cuentas.titulo")}</SectionLabel>
       <div className="mt-2">
         {organizaciones.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.comun.cargandoOrganizaciones")}</p>}

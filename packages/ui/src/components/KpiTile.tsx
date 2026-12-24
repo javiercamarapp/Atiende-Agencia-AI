@@ -7,7 +7,6 @@ import { cn } from "../lib/utils";
 import { resolverFormato, type FormatoPreset } from "../lib/formato-preset";
 import { CargandoLogo } from "./CargandoLogo";
 import { CifraTexto } from "./Cifra";
-import { Card } from "./ui/card";
 import { SparklineConsola, Tendencia } from "./graficas";
 import { useT } from "../i18n/proveedor";
 import { datos } from "../i18n/mensajes/datos.ts";
@@ -36,32 +35,30 @@ export function KpiTile({ icono, etiqueta, valor, formato = "numero", tendencia,
   const noMedible = valor === null || !Number.isFinite(valor);
   const texto = noMedible ? "—" : resolverFormato(formato)(valor);
   return (
-    <Card className={cn("ds3-stat min-w-0 p-3.5", className)} aria-busy={cargando || undefined}>
-      <div className="flex items-center gap-3">
-        <div className="ds3-kpi-chip flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-canvas">{icono}</div>
-        <div className="min-w-0">
-          <div
-            data-testid="kpi-tile-valor"
-            className={cn("ds3-kpi-valor min-w-0 truncate font-display text-xl font-semibold leading-tight tabular-nums", noMedible && "text-faint", cargando && "flex min-h-7 items-center")}
-            title={noMedible || cargando ? undefined : texto}
-            aria-label={noMedible ? t("datos.sinDato", { etiqueta }) : undefined}
-          >
-            {cargando ? <CargandoLogo tamano="linea" etiqueta={t("datos.cargandoEtiqueta", { etiqueta })} /> : noMedible ? texto : <CifraTexto texto={texto} />}
-          </div>
-          <div className="ds3-kpi-label mt-0.5 line-clamp-2 text-xs text-muted-foreground">{etiqueta}</div>
-        </div>
+    <div className={cn("kpi h-full", className)} aria-busy={cargando || undefined}>
+      <span className="kpi-l">
+        {icono}
+        <span className="line-clamp-2 min-w-0">{etiqueta}</span>
+      </span>
+      <div
+        data-testid="kpi-tile-valor"
+        className={cn("kpi-v", noMedible && "text-faint")}
+        title={noMedible || cargando ? undefined : texto}
+        aria-label={noMedible ? t("datos.sinDato", { etiqueta }) : undefined}
+      >
+        {cargando ? <CargandoLogo tamano="linea" etiqueta={t("datos.cargandoEtiqueta", { etiqueta })} /> : noMedible ? texto : <CifraTexto texto={texto} />}
       </div>
       {vacio ? (
-        <p className="mt-2 text-xs text-faint">{vacio}</p>
+        <p className="kpi-s">{vacio}</p>
       ) : sparkline && sparkline.length > 1 ? (
-        <div className="mt-2 flex items-center gap-2 border-t border-line2 pt-2">
-          <div className="ds3-kpi-spark min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1">
             <SparklineConsola valores={sparkline} alto={20} />
           </div>
           {tendencia !== undefined && <Tendencia valor={tendencia} />}
         </div>
       ) : null}
-      {nota && <p className="mt-2 text-xs text-faint">{nota}</p>}
-    </Card>
+      {nota && <p className="kpi-s">{nota}</p>}
+    </div>
   );
 }

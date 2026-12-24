@@ -1,11 +1,7 @@
-// Marco de las pantallas PUBLICAS funcionales (invitacion, seleccion de organizacion, retorno de Google,
-// enlaces de correo de la cuenta): lienzo gris tenue (`--canvas`, el fondo de la consola de Likida), logo de
-// Likida-tamano (h-6) arriba y UNA tarjeta `rounded-lg border bg-card` con el titulo de pagina de Likida
-// (20 px `font-display font-semibold`, ~/likida/src/app/dashboard/resumen-visual.tsx:73) y la bajada en
-// `text-ui` muted. Sin titulos enormes ni columna angosta suelta (regla de diseno de Javier, 1-oct).
-// Un solo <main> y un solo <h1> por pantalla.
+// Marco de las pantallas públicas con una sola tarjeta: invitación, elegir organización, regreso de Google, enlaces de la cuenta y registro.
 import type { ReactNode } from "react";
 import { AtiendeWordmark } from "@atiende/ui";
+import "../pages/acceso.css";
 
 export interface MarcoPublicoProps {
   readonly titulo: string;
@@ -17,14 +13,14 @@ export interface MarcoPublicoProps {
 
 export function MarcoPublico({ titulo, descripcion, children, ancho = "form" }: MarcoPublicoProps) {
   return (
-    <main className="min-h-screen bg-canvas px-4 py-10 text-foreground">
-      <div className={`mx-auto flex w-full flex-col gap-6 ${ancho === "lista" ? "max-w-[520px]" : "max-w-[420px]"}`}>
-        <header className="flex items-center">
+    <main className="pub">
+      <div className={`flex w-full flex-col gap-5 ${ancho === "lista" ? "max-w-[520px]" : "max-w-[420px]"}`}>
+        <header className="flex justify-center">
           <AtiendeWordmark markClassName="h-6 w-auto" className="[&>span]:text-xl [&>span]:leading-6" />
         </header>
-        <section className="flex flex-col gap-4 card p-5">
+        <section className="flex flex-col gap-4 card p-6">
           <div>
-            <h1 className="font-display text-xl font-semibold text-foreground">{titulo}</h1>
+            <h1 className="!text-left !text-[22px]">{titulo}</h1>
             {descripcion && <p className="mt-1 text-ui text-muted-foreground">{descripcion}</p>}
           </div>
           {children}

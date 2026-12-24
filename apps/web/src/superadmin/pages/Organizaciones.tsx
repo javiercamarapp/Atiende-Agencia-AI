@@ -1,5 +1,5 @@
 // Cuentas: las cuentas de restaurantes con la composicion de "Flotas / Clientes" de Likida y los colores de Atiende.
-//   * odometro con el total de organizaciones;
+//   * total de organizaciones;
 //   * DataTable: Organizacion, Usuarios, Sucursales (no disponible aun), Estado, Plan, Operaciones y Costo de IA a 30 dias, Margen del mes, "Entrar" y "Ficha";
 //   * HBars "Top por costo de IA" (30 dias);
 //   * pestana "Gestion": el GestionOrganizaciones de siempre (alta, suspender, reactivar, plan; doble control y step-up intactos);
@@ -20,7 +20,6 @@ import {
   CardTitle,
   DataTable,
   HBars,
-  Odometro,
   PageContainer,
   PageHeader,
   StatusBadge,
@@ -192,10 +191,9 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       <PageHeader
         titulo={t("superadmin.paginas.cuentas.titulo")}
         descripcion={t("superadmin.organizaciones.descripcion")}
-        acciones={<Odometro valor={total} digitos={3} etiqueta={t("superadmin.organizaciones.odometro")} sinDato={resumen.estado === "error" ? resumen.mensaje : t("comun.cargando")} tamano="md" />}
       />
       {total !== null && (
-        <p className="text-ui text-muted-foreground sm:hidden">
+        <p className="text-ui text-muted-foreground">
           {t("superadmin.comun.organizaciones")} <span className="font-medium tabular-nums text-foreground">{total}</span>
         </p>
       )}

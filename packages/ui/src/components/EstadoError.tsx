@@ -2,7 +2,7 @@ import { useState } from "react";
 import { AlertTriangle } from "lucide-react";
 
 import { cn } from "../lib/utils";
-import { pareceErrorTecnico } from "./ds3-error-textos";
+import { pareceErrorTecnico } from "./error-textos";
 import { useT } from "../i18n/proveedor";
 import { comun } from "../i18n/mensajes/comun.ts";
 
@@ -53,7 +53,7 @@ export function EstadoError({
       <AlertTriangle aria-hidden="true" className="text-destructive" />
       <p className="font-semibold text-foreground">{titulo}</p>
       <p className="max-w-md text-ui">{tecnico ? t("comun.error.explicacionTecnica") : descripcion}</p>
-      {tecnico && verDetalle ? <p className="max-w-md break-all rounded-item bg-soft px-2.5 py-1.5 font-mono text-xs">{descripcion}</p> : null}
+      {tecnico && verDetalle ? <p className="max-w-md break-all rounded-item bg-soft px-2.5 py-1.5 text-xs">{descripcion}</p> : null}
       {pendienteCredenciales ? <span className="badge b-gris">{t("comun.error.etiquetaPendiente")}</span> : null}
       <div className="mt-2 flex flex-wrap items-center justify-center gap-2">
         {/* Sin manejador propio, «Reintentar» recarga la pantalla (salvo si faltan credenciales: eso no se arregla reintentando). */}

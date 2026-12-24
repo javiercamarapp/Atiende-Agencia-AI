@@ -39,7 +39,7 @@ const NativeSelect = React.forwardRef<HTMLSelectElement, NativeSelectProps>(
       </select>
       <ChevronDown
         aria-hidden="true"
-        className="ds3-native-chevron pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+        className="at-native-chevron pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
       />
     </div>
   ),

@@ -1,7 +1,7 @@
 // (i) «Cómo se calculó» de Rovaq para KPI y graficas clave (PARIDAD-ATIENDE-ROVAQ #9): boton de 32 px que abre el Drawer sm de
 // @atiende/ui con como se calcula, de donde sale, periodo, alcance y «Qué no sabemos». Es "tonto": solo pinta lo que la pagina le pasa,
 // y la pagina solo pasa lo que su endpoint ya devuelve o lo que el codigo del calculo hace de verdad; una seccion sin dato no se pinta
-// (nunca un valor de relleno). Solo existe bajo la bandera ds3 (`hidden` + `ds3-solo`).
+// (nunca un valor de relleno).
 import { useState, type ReactNode } from "react";
 import { Info } from "lucide-react";
 import { cn } from "../lib/utils";
@@ -108,7 +108,7 @@ function Caja({ titulo, children }: { readonly titulo: string; readonly children
 }
 
 /**
- * Celda de KPI con su (i): envuelve la tarjeta (StatCard/KpiTile) sin cambiarla y pone el boton arriba a la derecha bajo ds3. Sin la
+ * Celda de KPI con su (i): envuelve la tarjeta (StatCard/KpiTile) sin cambiarla y pone el boton arriba a la derecha. Sin la
  * bandera es un div `relative` que no cambia nada (la tarjeta conserva su `h-full`).
  */
 export function ConInfoCalculo({ datos, children }: { readonly datos: InfoCalculoDatos; readonly children: ReactNode }) {

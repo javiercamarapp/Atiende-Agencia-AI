@@ -165,7 +165,7 @@ export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar }: 
             ))}
           </Selector>
         </div>
-        {/* Envuelto: bajo ds3 el padre directo de un segmentado va en una sola linea (contenido.css §3); sin envoltura esa regla
+        {/* Envuelto: el padre directo de un segmentado va en una sola linea (contenido.css §3); sin envoltura esa regla
             impedia que esta barra de filtros se partiera y en el movil la pagina CFO media ~950 px de ancho. */}
         <div className="min-w-0 max-w-full">
           <RadioSegmentado<VistaCfo>

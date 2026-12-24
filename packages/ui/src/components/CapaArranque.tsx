@@ -3,7 +3,7 @@ import { gobernarArranque } from "../lib/arranque";
 
 /**
  * Monta el gobierno de la capa de arranque (`#arranque` de index.html; reglas en `lib/arranque`). Solo actua si la capa se pinta
- * (la hoja ds3 la muestra): sin ella (diseno actual) no observa nada ni toca <html>. No renderiza nada.
+ * (la hoja la muestra): sin ella (diseno actual) no observa nada ni toca <html>. No renderiza nada.
  */
 export function CapaArranque() {
   useEffect(() => {

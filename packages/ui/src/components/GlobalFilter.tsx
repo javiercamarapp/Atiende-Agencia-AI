@@ -56,7 +56,7 @@ export interface GlobalFilterProps {
 export function GlobalFilter({ base, r, extra, className }: GlobalFilterProps) {
   const t = useT(datos);
   return (
-    <div role="group" aria-label={t("datos.rango.etiqueta")} className={cn("inline-flex shrink-0 items-center gap-1 rounded-full bg-canvas p-0.5", className)}>
+    <div role="group" aria-label={t("datos.rango.etiqueta")} className={cn("inline-flex shrink-0 items-center gap-1 rounded-full bg-secondary p-1", className)}>
       {OPCIONES.map((o) => {
         const activo = r.rango === o.valor;
         return (
@@ -65,7 +65,6 @@ export function GlobalFilter({ base, r, extra, className }: GlobalFilterProps) {
             to={urlDeRango(base, o.valor, r.pordefecto, extra)}
             replace
             preventScrollReset
-            data-ds3-segmento=""
             aria-current={activo ? "true" : undefined}
             className={cn("rounded-full px-2.5 py-1 text-xs font-medium transition-colors", activo ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground")}
           >

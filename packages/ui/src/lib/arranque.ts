@@ -1,5 +1,5 @@
 /**
- * Gobierno de la UNICA capa de carga a pantalla completa (ds3): `#arranque` de index.html, el logo de Atiende que respira sobre un
+ * Gobierno de la UNICA capa de carga a pantalla completa: `#arranque` de index.html, el logo de Atiende que respira sobre un
  * solo color. El estado vive en `html[data-arranque]`:
  *   - sin atributo  -> capa visible (arranque: lo que se ve desde el primer pintado, sin JS);
  *   - "activo"      -> capa visible durante una navegacion interna lenta;

@@ -522,7 +522,7 @@ export function VerticalShell({
         <header className="sk-top" data-muchos={sections.length > 5 ? "" : undefined}>
           <div className="sk-marca">
             <Link to={inicio} aria-label={header.title}>
-              <AtiendeWordmark variante="ds3" tamano="sidebar" />
+              <AtiendeWordmark variante="tinta" tamano="sidebar" />
             </Link>
             {marca ? (
               <>
@@ -615,7 +615,7 @@ export function VerticalShell({
 
       <aside className="sk-rail" aria-label={t("shell.riel")} data-testid="riel-acciones">
         <Link to={inicio} data-tip="Atiende" aria-label={header.title}>
-          <AtiendeMark variante="ds3" tono="negativo" className="h-[18px] w-auto [&_[data-atiende-punto]]:fill-white" />
+          <AtiendeMark variante="tinta" tono="negativo" className="h-[18px] w-auto [&_[data-atiende-punto]]:fill-white" />
         </Link>
         <i />
         <button type="button" data-tip={t("shell.buscar")} aria-label={t("shell.buscar")} onClick={abrirBuscador}>

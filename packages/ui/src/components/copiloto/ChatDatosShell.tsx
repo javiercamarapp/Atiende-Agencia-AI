@@ -101,7 +101,7 @@ export function ChatDatosShell({
   const cerrarHistorial = useCallback(() => {
     clearTimeout(temporizador.current);
     botonHistorial.current?.focus();
-    // En ds3 el boton esta oculto (visibility) mientras el panel esta abierto: el foco se devuelve otra vez cuando reaparece.
+    // En el boton esta oculto (visibility) mientras el panel esta abierto: el foco se devuelve otra vez cuando reaparece.
     setTimeout(() => botonHistorial.current?.focus(), 0);
     if (movimientoReducido()) {
       setHistorialAbierto(false);
@@ -167,13 +167,13 @@ export function ChatDatosShell({
       className={panel ? "copiloto relative h-full min-h-0 overflow-y-auto overflow-x-hidden px-3 pt-3" : "copiloto relative min-h-[calc(100dvh-8rem)] overflow-hidden px-4 pt-4"}
       ref={raiz}
       data-testid="copiloto-shell"
-      data-ds3-copiloto=""
+      data-cop=""
       data-variante={variante}
     >
       <CampoPixeles color="hsl(var(--copiloto-acento))" />
 
       {puedeHistorial ? (
-        <div data-ds3="hist-fila-boton" className="relative flex justify-end mb-6">
+        <div data-cop="hist-fila-boton" className="relative flex justify-end mb-6">
           <button
             ref={botonHistorial}
             type="button"
@@ -181,12 +181,12 @@ export function ChatDatosShell({
             aria-label={t("historialAria")}
             aria-expanded={historialAbierto && !saliendo}
             aria-controls={idHistorial}
-            data-ds3="hist-btn"
+            data-cop="hist-btn"
             className="relative flex items-center gap-1.5 text-xs border border-border rounded-full pl-3 pr-2.5 py-1.5 bg-card text-muted-foreground hover:bg-muted transition-colors"
           >
             <History className="w-3.5 h-3.5" aria-hidden />
             {t("historial")}
-            {contador ? <span data-ds3="hist-contador" className="font-mono text-xs bg-muted rounded-full px-1.5 py-0.5 text-foreground">{contador}</span> : null}
+            {contador ? <span data-cop="hist-contador" className="text-xs bg-muted rounded-full px-1.5 py-0.5 text-foreground">{contador}</span> : null}
           </button>
         </div>
       ) : null}
@@ -194,7 +194,7 @@ export function ChatDatosShell({
       <div
         ref={cuerpo}
         data-hay-conversacion={hayConversacion || undefined}
-        data-ds3="cuerpo"
+        data-cop="cuerpo"
         className={`relative flex flex-col items-center ${panel ? "px-1 pb-4" : "px-4 pb-8"} ${
           hayConversacion ? (panel ? "min-h-[calc(100%-3rem)] justify-end" : "min-h-[calc(100dvh-8rem)] justify-end") : panel ? "pt-6" : "pt-16 md:pt-24"
         }`}
@@ -202,7 +202,7 @@ export function ChatDatosShell({
         {!hayConversacion ? <CopilotoPortada textos={textos} compacta={panel} /> : null}
 
         {hayConversacion ? (
-          <div ref={hilo} data-ds3-hilo="" role="log" aria-live="polite" aria-label={t("conversacionAria")} className={`w-full ${panel ? "max-w-full" : "max-w-2xl"} space-y-5 mb-6`}>
+          <div ref={hilo} data-cop-hilo="" role="log" aria-live="polite" aria-label={t("conversacionAria")} className={`w-full ${panel ? "max-w-full" : "max-w-2xl"} space-y-5 mb-6`}>
             {abriendo ? (
               <p className="text-sm text-muted-foreground" role="status">
                 {t("abriendo")}
@@ -236,7 +236,7 @@ export function ChatDatosShell({
 
         {!hayConversacion && categoriasVisibles ? <CopilotoCategorias id={idCategorias} categorias={categorias} onElegir={preguntarChip} compacta={panel} /> : null}
 
-        <div data-ds3="dock" className={`w-full flex justify-center sticky ${panel ? "bottom-0" : "bottom-[calc(63px+var(--safe-area-bottom))] md:bottom-0"}`}>
+        <div data-cop="dock" className={`w-full flex justify-center sticky ${panel ? "bottom-0" : "bottom-[calc(63px+var(--safe-area-bottom))] md:bottom-0"}`}>
           <CopilotoCompositor
             valor={texto}
             onCambia={setTexto}
@@ -259,7 +259,7 @@ export function ChatDatosShell({
           <>
             <CopilotoTemas categorias={categorias} onElegir={preguntarChip} ocupado={enviando} />
             {sugerencias.length > 0 ? (
-              <div data-ds3={categorias.some((c) => c.preguntas.length > 0) ? "chips-con-temas" : "chips"} className="flex flex-wrap gap-1.5 justify-center mt-4 max-w-xl">
+              <div data-cop={categorias.some((c) => c.preguntas.length > 0) ? "chips-con-temas" : "chips"} className="flex flex-wrap gap-1.5 justify-center mt-4 max-w-xl">
                 {sugerencias.slice(0, 5).map((s) => (
                   <button
                     key={s}
@@ -272,15 +272,15 @@ export function ChatDatosShell({
                 ))}
               </div>
             ) : null}
-            <p data-ds3="pie" className="text-xs text-muted-foreground text-center mt-8 max-w-lg">{textos.nota}</p>
+            <p data-cop="pie" className="text-xs text-muted-foreground text-center mt-8 max-w-lg">{textos.nota}</p>
           </>
         ) : null}
 
         {uso ? (
-          <div data-ds3="uso" className="mt-4 w-full max-w-xs text-xs text-muted-foreground">
+          <div data-cop="uso" className="mt-4 w-full max-w-xs text-xs text-muted-foreground">
             <div className="flex justify-between mb-1">
               <span>{uso.etiqueta}</span>
-              <span className="font-mono tabular-nums">{Math.round(uso.pct)}%</span>
+              <span className="tabular-nums">{Math.round(uso.pct)}%</span>
             </div>
             <div
               role="progressbar"

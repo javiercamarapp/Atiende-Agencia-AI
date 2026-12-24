@@ -1,6 +1,6 @@
 import type { ModuloEs } from "../tipos.ts";
 
-/** Marco comun del Resumen (`ResumenLayout`): antetitulo, H1 ds3, franja de estado de los datos y «Requiere tu atención». Ingles: `en/resumen.ts`. */
+/** Marco comun del Resumen (`ResumenLayout`): antetitulo, H1 franja de estado de los datos y «Requiere tu atención». Ingles: `en/resumen.ts`. */
 export const resumen = {
   "resumen.eyebrow": "Resumen",
   "resumen.titulo": "Resumen",

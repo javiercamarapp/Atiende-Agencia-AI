@@ -47,7 +47,7 @@ export interface SidebarPiePildora {
   /** Punto de aviso (p. ej. notificaciones sin leer) junto al icono. */
   indicador?: boolean;
   /**
-   * Conteo real de pendientes (p. ej. notificaciones sin leer). En ds3 se pinta como contador numerico al final de la fila en vez
+   * Conteo real de pendientes (p. ej. notificaciones sin leer). En se pinta como contador numerico al final de la fila en vez
    * del punto; sin la bandera se conserva el punto de `indicador`. Nunca inventar un numero: omitir si no hay dato.
    */
   contador?: number;

@@ -209,7 +209,7 @@ export {
   type DrawerProps,
   type ModalProps,
   type TamanoDrawer,
-  type TamanoModalDs3,
+  type TamanoModalPanel,
 } from "./components/ui/drawer.js";
 export { Avatar, AvatarImage, AvatarFallback } from "./components/ui/avatar.js";
 export {
@@ -277,7 +277,7 @@ export { VistaPreviaLlamada, type VistaPreviaLlamadaProps } from "./components/v
 export * from "./components/resumen-piezas.js";
 export * from "./components/consola-kit.js";
 export * from "./components/graficas-cfo.js";
-// i18n ES/EN (ds3): proveedor, `t()` con claves tipadas, plurales y formato es-MX / en-US. La preferencia vive en lib/idioma.
+// i18n ES/EN: proveedor, `t()` con claves tipadas, plurales y formato es-MX / en-US. La preferencia vive en lib/idioma.
 export * from "./i18n/index.js";
 // Rediseño estilo Skipper (14-dic-2026): navegacion superior por grupos, riel de acciones rapidas y buscador Ctrl K.
 export { MarcaNegocio, inicialDe, type MarcaNegocioProps } from "./components/navegacion/MarcaNegocio.js";

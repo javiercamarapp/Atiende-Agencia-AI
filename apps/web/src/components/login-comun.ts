@@ -1,7 +1,4 @@
-// Piezas compartidas por las dos pantallas de acceso de las verticales: la actual (`VerticalLoginLegado`) y la del
-// diseno ds3 (`VerticalLoginDs3`, identica a la de Rovaq AI). Solo tipos, la validacion del correo y el detector de
-// escritorio; la logica de red sigue en lib/google-auth.ts.
-import { useEffect, useState } from "react";
+// Tipos y validación del correo que comparten las pantallas de acceso.
 import type { ReactNode } from "react";
 
 export interface VerticalLoginHero {
@@ -39,19 +36,4 @@ export interface VerticalLoginProps {
 
 export function esCorreoValido(correo: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo.trim());
-}
-
-/** `true` solo en escritorio (>= lg). La lamina con foto y el canvas de particulas no se montan en movil. */
-export function useEscritorio(): boolean {
-  const consulta = "(min-width: 1024px)";
-  const [escritorio, setEscritorio] = useState(() => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(consulta).matches);
-  useEffect(() => {
-    if (typeof window.matchMedia !== "function") return undefined;
-    const m = window.matchMedia(consulta);
-    const alCambiar = () => setEscritorio(m.matches);
-    alCambiar();
-    m.addEventListener("change", alCambiar);
-    return () => m.removeEventListener("change", alCambiar);
-  }, []);
-  return escritorio;
 }

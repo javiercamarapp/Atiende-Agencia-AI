@@ -24,7 +24,7 @@ export function EstadoCargando({ lineas = 3, etiqueta: etiquetaProp, variante = 
   if (variante === "pantalla")
     return (
       <RegionCargando etiqueta={etiqueta} className={cn("min-h-[60vh] justify-items-center", className)}>
-        <AtiendeMark animado variante="ds3" className="h-10 w-auto" />
+        <AtiendeMark animado variante="tinta" className="h-10 w-auto" />
       </RegionCargando>
     );
   if (variante === "tabla")

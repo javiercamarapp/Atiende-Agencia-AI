@@ -1,7 +1,7 @@
 // Textos de la "carroceria" del Copiloto (historial, temas, «Cómo se calculó») en ES y EN. Las preguntas sugeridas, las
 // categorias y las respuestas vienen de cada vertical y del servidor (en espanol): esto solo traduce los controles del shell.
 // El idioma lo decide la preferencia de la consola (`leerIdioma`: ?lang= -> localStorage -> "es") y se escucha su cambio en vivo.
-// En espanol los textos son EXACTAMENTE los de antes: sin la bandera ds3 y sin ?lang=en la pantalla no cambia.
+// En espanol los textos son EXACTAMENTE los de antes: sin la bandera y sin ?lang=en la pantalla no cambia.
 import { useEffect, useState } from "react";
 import { IDIOMA_CAMBIO_EVENTO, leerIdioma, type Idioma } from "../../lib/idioma";
 
@@ -13,7 +13,7 @@ const ES = {
   cerrarHistorial: "Cerrar historial",
   buscar: "Buscar chats",
   sinChats: "Sin chats recientes.",
-  sinChatsDs3: "Aún no tienes chats guardados.",
+  sinChatsAyuda: "Aún no tienes chats guardados.",
   sinResultados: "Sin resultados.",
   subtituloVacio: "Aún sin chats guardados",
   subtituloUno: "1 chat guardado en tu cuenta",
@@ -236,7 +236,7 @@ const EN: Readonly<Record<ClaveCopiloto, string>> = {
   cerrarHistorial: "Close history",
   buscar: "Search chats",
   sinChats: "No recent chats.",
-  sinChatsDs3: "You have no saved chats yet.",
+  sinChatsAyuda: "You have no saved chats yet.",
   sinResultados: "No results.",
   subtituloVacio: "No saved chats yet",
   subtituloUno: "1 chat saved to your account",

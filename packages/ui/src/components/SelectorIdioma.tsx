@@ -9,9 +9,9 @@ import { cn } from "../lib/utils";
 const ROTULO: Record<Idioma, Clave> = { es: "shell.idioma.es", en: "shell.idioma.en" };
 
 /**
- * Pildora segmentada ES / EN del pie del sidebar (ds3), gemela visual del selector de tema: grupo de dos botones de alternancia
+ * Pildora segmentada ES / EN del pie del sidebar, gemela visual del selector de tema: grupo de dos botones de alternancia
  * (`aria-pressed`; el tema es el unico `radiogroup` del pie). Guarda la
- * preferencia (`lib/idioma`); la traduccion de la consola es de otro carril. Sin bandera ds3 el shell la monta oculta.
+ * preferencia (`lib/idioma`); la traduccion de la consola es de otro carril. Sin bandera el shell la monta oculta.
  */
 export function SelectorIdioma({ className }: { className?: string }) {
   const [idioma, setIdioma] = useState<Idioma>("es");
@@ -29,7 +29,7 @@ export function SelectorIdioma({ className }: { className?: string }) {
   }, []);
 
   return (
-    <div role="group" aria-label={t("shell.idioma")} className={cn("ds3-idioma inline-flex items-center gap-0.5 rounded-full border border-border p-0.5", className)}>
+    <div role="group" aria-label={t("shell.idioma")} className={cn("at-idioma inline-flex items-center gap-0.5 rounded-full border border-border p-0.5", className)}>
       {IDIOMAS.map((valor) => {
         const activo = idioma === valor;
         return (
@@ -44,7 +44,7 @@ export function SelectorIdioma({ className }: { className?: string }) {
               setIdioma(valor);
               cambiarIdioma(valor);
             }}
-            className="ds3-idioma-opcion flex items-center justify-center rounded-full text-xs font-medium"
+            className="at-idioma-opcion flex items-center justify-center rounded-full text-xs font-medium"
           >
             {valor}
           </button>

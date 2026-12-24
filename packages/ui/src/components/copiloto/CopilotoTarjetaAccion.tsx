@@ -118,7 +118,7 @@ export function CopilotoTarjetaAccion({ propuesta, cliente }: { propuesta: Copil
       </div>
 
       <p className="text-sm text-foreground">{resumen}</p>
-      {propuesta.agente ? <p className="mt-1 font-mono text-xs text-muted-foreground">{propuesta.agente}</p> : null}
+      {propuesta.agente ? <p className="mt-1 text-xs text-muted-foreground">{propuesta.agente}</p> : null}
 
       {estado ? (
         <p className="mt-2 text-xs text-muted-foreground" role="status">

@@ -4,7 +4,7 @@
 //
 // Movimiento (Rovaq): un solo conteo sutil al aparecer y una transicion cuando el valor cambia, 320 ms con cubic-bezier(.22,1,.36,1),
 // sin rodar digito por digito; nunca se re-anima en un re-render con el mismo valor. El conteo solo corre si la hoja de estilos lo pide
-// (`--cifra-conteo: 1`, que solo existe bajo html[data-diseno="ds3"] en cifra.css): asi la bandera vive en CSS y no en una rama de JS.
+// (`--cifra-conteo: 1`, que solo existe bajo html[data-diseno=""] en cifra.css): asi la bandera vive en CSS y no en una rama de JS.
 // Se omite con prefers-reduced-motion y en navegadores automatizados. El DOM termina SIEMPRE con el texto final exacto, y el ancho
 // final se reserva durante el conteo (sin salto de layout).
 import { useLayoutEffect, useRef, type ElementType } from "react";
@@ -176,7 +176,7 @@ export const CIFRA_ABREVIAR_DESDE = 11;
 
 /**
  * Forma compacta para pantallas angostas (nunca se corta un numero con «…», que se leeria como otra cantidad). Solo montos en
- * pesos/dolares o conteos de 10 000 o mas, sin sufijo. cifra.css la muestra con `content: attr(data-abrev) / ""` bajo ds3 en movil;
+ * pesos/dolares o conteos de 10 000 o mas, sin sufijo. cifra.css la muestra con `content: attr(data-abrev) / ""` en movil;
  * el texto completo sigue en el DOM (lector de pantalla) y en el titulo.
  */
 export function abreviatura(p: PartesCifra): string | undefined {

@@ -1,4 +1,4 @@
-/* Color de «Incidencia» de Pedidos (UNI-R1). El mapa «Entrega en curso» usa MapaBase y sus tokens (ds3); aqui ya no hay pines propios.
+/* Color de «Incidencia» de Pedidos (UNI-R1). El mapa «Entrega en curso» usa MapaBase y sus tokens; aqui ya no hay pines propios.
    Sin hex ni estilos en linea (guard del DS v2): todo lee tokens de packages/ui/src/index.css.
    TOKENS LOCALES (el DS aun no tiene estos tonos; el lote R0 de tokens puede absorberlos):
      --pedido-incidencia        fucsia de «Incidencia» (en el original fuchsia-700 / fuchsia-600) */
