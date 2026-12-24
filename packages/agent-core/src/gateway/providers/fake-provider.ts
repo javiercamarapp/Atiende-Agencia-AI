@@ -1,6 +1,5 @@
-// Proveedor determinista para pruebas — nunca toca la red. Mismo rol que
-// `FakeProvider` en licitaciones/packages/agents/src/llm/fake-provider.ts,
-// adaptado a la interfaz `LlmProvider` de este gateway (más simple: solo
+// Proveedor determinista para pruebas — nunca toca la red. Cumple
+// la interfaz `LlmProvider` de este gateway (simple: solo
 // `complete`, sin streaming — el gateway no lo requiere hoy).
 //
 // IMPORTANTE: pasar los tests con `FakeLlmProvider` no certifica la

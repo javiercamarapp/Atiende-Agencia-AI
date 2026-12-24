@@ -12,6 +12,8 @@ export interface WhatsAppProviderFailureInfo {
   readonly httpStatus?: number;
   /** `error.code` del cuerpo de Graph API (190 = token invalido o vencido). */
   readonly graphCode?: number;
+  /** `true` = no se sabe si Meta acepto el mensaje (tope de tiempo agotado): no se reintenta solo, podria duplicarse. */
+  readonly incierto?: boolean;
 }
 
 export class WhatsAppSendError extends Error {

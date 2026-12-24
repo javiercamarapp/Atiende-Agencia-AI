@@ -117,6 +117,14 @@ export interface MfaRepository {
   reset(callerId: string, targetUserId: string, reason: string): Promise<{ availability: SeguridadAvailability }>;
   /** CALLER. */
   listEvents(callerId: string, area: "mfa" | "switch" | "org" | null, limit?: number): Promise<{ availability: SeguridadAvailability; events: readonly SecurityEventRow[] }>;
+  /** Nombre y correo enmascarado de las personas de la bitácora (0113). Base sin migrar o quien no es superadmin: vacío. */
+  nombresPersonas(callerId: string, userIds: readonly string[]): Promise<readonly PersonaPlataforma[]>;
+}
+
+export interface PersonaPlataforma {
+  readonly userId: string;
+  readonly nombre: string | null;
+  readonly correoEnmascarado: string | null;
 }
 
 interface FactorRaw {
@@ -218,6 +226,22 @@ export class PostgresMfaRepository implements MfaRepository {
         return { availability: "available" as const, events: rows.map(mapEvent) };
       },
       () => ({ availability: "not_migrated" as const, events: [] as readonly SecurityEventRow[] }),
+    );
+  }
+
+  nombresPersonas(callerId: string, userIds: readonly string[]): Promise<readonly PersonaPlataforma[]> {
+    const ids = [...new Set(userIds)].slice(0, 500);
+    if (ids.length === 0) return Promise.resolve([]);
+    return guarded(
+      this.db,
+      async () => {
+        const { rows } = await this.db.query<{ user_id: string; nombre: string | null; correo_enmascarado: string | null }>(
+          `select user_id, nombre, correo_enmascarado from core.superadmin_nombres_personas($1, $2::uuid[]);`,
+          [callerId, ids],
+        );
+        return rows.map((r): PersonaPlataforma => ({ userId: r.user_id, nombre: r.nombre, correoEnmascarado: r.correo_enmascarado }));
+      },
+      () => [] as readonly PersonaPlataforma[],
     );
   }
 }
@@ -546,6 +570,12 @@ export class InMemoryMfaRepository implements MfaRepository {
     if (!this.superadmins.has(callerId)) return { availability: "available" as const, events: [] as readonly SecurityEventRow[] };
     const rows = this.events.filter((e) => area === null || e.area === area).slice().reverse().slice(0, limit);
     return { availability: "available" as const, events: rows };
+  }
+
+  /** Personas conocidas en las pruebas. */
+  readonly personas: PersonaPlataforma[] = [];
+  async nombresPersonas(callerId: string, userIds: readonly string[]): Promise<readonly PersonaPlataforma[]> {
+    return this.superadmins.has(callerId) ? this.personas.filter((p) => userIds.includes(p.userId)) : [];
   }
 }
 

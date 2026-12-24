@@ -180,14 +180,13 @@ export class PostgresAuthzAuditRepository implements AuthzAuditRepository {
       savepointName: "sp_list_authz_audit_log",
       primary: async () => {
         // Pide una fila de más ("peek") para saber si hay más página sin un
-        // COUNT(*) aparte -- mismo criterio que el paginado de break-glass
-        // (ver packages/domain-rentas/src/break-glass/postgres-data-repository.ts).
+        // COUNT(*) aparte.
         // `least(..., 200)` -- nunca por encima del tope duro que la propia
         // función SQL ya aplica (`core.list_authz_audit_log_for_superadmin`);
         // en el caso límite `limit === 200` el "peek" queda deshabilitado (la
         // función igual acotaría a 200), así que `hasMore` puede reportar
         // `false` aunque exista una página 201+ -- comportamiento aceptado y
-        // documentado, mismo caso límite que el paginado de break-glass.
+        // documentado.
         const queryLimit = Math.min(limit + 1, 200);
         const { rows } = await this.db.query<AuthzAuditLogRawRow>(`select * from core.list_authz_audit_log_for_superadmin($1, $2, $3);`, [callerId, queryLimit, offset]);
         const hasMore = rows.length > limit;

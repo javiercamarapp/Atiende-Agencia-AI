@@ -34,7 +34,7 @@ export interface DecisionGuardiaCliente {
   readonly resumen: string;
 }
 
-/** Guardia de seguridad de la vertical sobre lo que DICE el cliente (citas: crisis). Corre en cada habla inteligible, ANTES de que el modelo
+/** Guardia de seguridad de la vertical sobre lo que DICE el cliente (p. ej. una crisis). Corre en cada habla inteligible, ANTES de que el modelo
  * la reciba (en modo texto) o conteste (en audio, se interrumpe al agente). Si decide, el controlador interrumpe al agente, dice el texto,
  * escala a una persona con `construirEscalacion` y cierra la llamada como `escalado`. `evaluar` es sincrona y pura (sin red): la escalacion
  * persistente corre en la herramienta de escalar, del lado del servidor. */

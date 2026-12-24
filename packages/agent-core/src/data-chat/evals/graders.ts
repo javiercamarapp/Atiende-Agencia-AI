@@ -70,7 +70,7 @@ interface LlamadaNorm {
 }
 
 /** Dos conjuntos de argumentos son equivalentes si tienen las mismas claves y cada valor coincide, o (texto) uno contiene al
- *  otro: "Hotel Playa" == "playa". Los argumentos de ventana de periodo ya vienen resueltos (__desde/__hasta). */
+ *  otro: "Sucursal Playa" == "playa". Los argumentos de ventana de periodo ya vienen resueltos (__desde/__hasta). */
 function compatibles(a: Norm, b: Norm): boolean {
   const ka = Object.keys(a);
   if (ka.length !== Object.keys(b).length) return false;

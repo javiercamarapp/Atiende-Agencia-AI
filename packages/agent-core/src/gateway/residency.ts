@@ -2,12 +2,10 @@
 // Gate de residencia de datos, configurable — NUNCA hardcodeado a un solo
 // proveedor.
 //
-// PUERTO de licitaciones/packages/agents/src/llm/router.ts +
-// llm/provider.ts (REQ-124/REQ-125/REQ-126, invariante AG-06): la vertical
-// de licitaciones de gobierno mexicano exige que ciertas rutas del modelo
-// permanezcan SIEMPRE en un proveedor con sede legal en un país declarado
+// REQ-124/REQ-125/REQ-126, invariante AG-06: hay contratos que exigen que
+// ciertas rutas del modelo permanezcan SIEMPRE en un proveedor con sede legal en un país declarado
 // (por defecto EE.UU., "REQUIRED_COUNTRY_FOR_ZERO_TOLERANCE" en el
-// original) — es un requisito real de licitación, no una preferencia.
+// original) — es un requisito contractual, no una preferencia.
 //
 // DISEÑO: en vez del enfoque de "5 componentes de tolerancia cero" fijos del
 // original (que amarraba la regla a los roles concretos de esa vertical),
@@ -31,7 +29,7 @@ import type { LlmProvider } from './types.js';
 
 export interface ResidencyPolicy {
   enabled: boolean;
-  /** ISO 3166-1 alpha-2. Por defecto 'US' — el requisito real de licitación
+  /** ISO 3166-1 alpha-2. Por defecto 'US' — el requisito real
    *  que originó este gate (gobierno mexicano exige residencia EE.UU. para
    *  ciertos componentes). Configurable: nada aquí ata el gate a un único
    *  país ni a un único proveedor. */

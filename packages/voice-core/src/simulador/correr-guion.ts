@@ -36,7 +36,7 @@ export interface AdaptadorSimulador<R extends string, M extends MemoriaObservabl
   readonly sipFromPorDefecto: string;
   crearMundo(): W;
   crearMemoria(): M;
-  /** Guardia determinista de la vertical sobre lo que dice el cliente (citas: crisis). `decir` lo pone el simulador (queda en `textosGuardia`). Recibe el mundo para leer, p. ej., el rubro del negocio. */
+  /** Guardia determinista de la vertical sobre lo que dice el cliente (p. ej. una crisis). `decir` lo pone el simulador (queda en `textosGuardia`). Recibe el mundo para leer, p. ej., el rubro del negocio. */
   readonly guardiaCliente?: (mundo: W) => Omit<GuardiaCliente, "decir">;
   /** Transporte EN PROCESO sobre el mundo (simulador y pruebas; nunca produccion). */
   transporte(mundo: W, ctx: { readonly callId: string; readonly telefono: string | null }): TransporteTools;

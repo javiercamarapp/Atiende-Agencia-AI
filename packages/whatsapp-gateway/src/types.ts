@@ -1,6 +1,6 @@
 // Formas mínimas compartidas del gateway de WhatsApp saliente. Deliberadamente
-// desacoplado de cualquier esquema de `messaging_outbox` concreto — las 3
-// verticales (citas/hoteles/restaurantes) adaptan su propio payload jsonb a esta
+// desacoplado de cualquier esquema de `messaging_outbox` concreto — cada
+// vertical adapta su propio payload jsonb a esta
 // forma en `outbox-port.ts` (ver ese archivo para el porqué de la validación ahí y
 // no aquí).
 
@@ -76,8 +76,7 @@ export interface OutboundWhatsAppMessagePayload {
    *  vertical, ver `whatsapp_config`/`whatsapp_channel_config` de cada dominio). */
   readonly phoneNumberId: string;
   readonly body: string;
-  /** Hasta 3 botones de respuesta rápida (interactive/button de Graph API) — usado
-   *  hoy por el recordatorio 24h de citas (Confirmar/Cancelar/Reagendar). Sin
+  /** Hasta 3 botones de respuesta rápida (interactive/button de Graph API) (Confirmar/Cancelar). Sin
    *  botones, se manda como mensaje de texto plano. */
   readonly buttons?: readonly (string | OutboundButton)[];
   /** Plantilla HSM opcional (ver `OutboundTemplate`). `body` sigue siendo obligatorio: es el texto libre de

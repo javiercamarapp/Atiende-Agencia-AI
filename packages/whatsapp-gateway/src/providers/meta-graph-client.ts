@@ -194,6 +194,16 @@ function esRechazoDeFormatoDeBotones(body: Record<string, unknown>, err: unknown
   return info?.httpStatus !== undefined && info.httpStatus >= 400 && info.httpStatus < 500 && info.graphCode !== undefined && CODIGOS_DE_FORMATO.has(info.graphCode);
 }
 
+/** Tope de cada envio a Graph API. El drenado inline corre dentro de la transaccion del turno (funcion de 60 s): un Meta colgado no puede retenerla. */
+export const ENVIO_META_TIMEOUT_MS = 8_000;
+/** Prefijo del motivo (`error_class` del outbox) de un envio cuyo resultado se desconoce. */
+export const MOTIVO_ENVIO_INCIERTO = "envio_incierto";
+
+function esTiempoAgotado(err: unknown): boolean {
+  const nombre = (err as { name?: unknown } | null)?.name;
+  return nombre === "TimeoutError" || nombre === "AbortError";
+}
+
 export class MetaGraphWhatsAppClient implements WhatsAppGraphClient {
   private readonly accessToken: string;
   private readonly apiVersion: string;
@@ -273,9 +283,14 @@ export class MetaGraphWhatsAppClient implements WhatsAppGraphClient {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${this.accessToken}` },
         body: JSON.stringify(body),
+        signal: AbortSignal.timeout(ENVIO_META_TIMEOUT_MS),
       });
     } catch (err) {
-      // Fallo de red (DNS, timeout, conexión rechazada) — siempre reintentable,
+      // Tope agotado sin respuesta: la peticion salio y Meta pudo haberla aceptado. Graph API no tiene llave de idempotencia, asi que reintentar a ciegas
+      // duplicaria el mensaje al cliente: resultado INCIERTO, no reintentable (mismo criterio que un 2xx sin id). Queda `dead` con este motivo y una
+      // persona decide si lo reenvia (superadmin -> Operacion -> Salud).
+      if (esTiempoAgotado(err)) throw new WhatsAppSendError(`${MOTIVO_ENVIO_INCIERTO}: Graph API no respondio en ${ENVIO_META_TIMEOUT_MS} ms`, false, { proveedor: true, incierto: true });
+      // Fallo de red (DNS, conexión rechazada) — siempre reintentable,
       // nunca es culpa del mensaje en sí.
       throw new WhatsAppSendError(`fallo de red al llamar Graph API: ${err instanceof Error ? err.message : String(err)}`, true, { proveedor: true });
     }

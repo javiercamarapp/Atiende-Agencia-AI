@@ -82,6 +82,11 @@ export const ENDPOINT_POLICIES: Record<string, EndpointPolicy> = {
     reason:
       '"Chatea con tus datos" (apps/api, POST .../admin/chat-datos): cada pregunta puede costar una o varias llamadas a un LLM de pago y consultas a la base de un tenant. El tope mensual por organización del gateway es la defensa de gasto, pero un blip de Redis no debe dejar abierta una ráfaga por usuario antes de llegar a él: negar una pregunta aislada es preferible a gasto sin freno.',
   },
+  'telemetria:navegador': {
+    failMode: 'open',
+    reason:
+      'POST /v1/errores-navegador: reporte de pantallas que fallan, sin efectos ni costo por llamada (solo log y una alerta con su propio tope por hora). Con Redis caido sigue el tope en memoria; negar dejaria ciegas las fallas justo durante un incidente.',
+  },
   'conversation:inbound-webhook': {
     failMode: 'open',
     reason:

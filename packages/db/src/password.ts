@@ -1,8 +1,5 @@
-// Hash de contraseñas para `core.staff_user.password_hash` — port literal de
-// `hoteles/packages/db/src/password.ts` (ADR-004 de hoteles, ya en producción). Mismo
-// mecanismo (`scrypt` de `node:crypto`, sin dependencia nueva) porque el diseño de
-// Fase 1 (§0 del brief) es explícito: "mismo mecanismo que hoteles/packages/db/src/
-// password.ts" — no se reinventa un esquema de hash nuevo para restaurantes.
+// Hash de contraseñas para `core.staff_user.password_hash` (ADR-004):
+// `scrypt` de `node:crypto`, sin dependencia nueva.
 //
 // Formato almacenado: `scrypt$<N>$<r>$<p>$<saltHex>$<hashHex>` — versionado a
 // propósito para poder subir el costo en el futuro sin invalidar hashes viejos.

@@ -1,11 +1,8 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // MAPA EXPLÍCITO RUTA → ÁREA — generalización del patrón real de
 // proyecto-origen/src/lib/auth/visibilidad.ts (AREA_POR_RUTA / puedeVerRuta /
-// areasDe), portado a un factory genérico porque core-authz sirve a las 5
-// verticales de este monorepo (hoteles/restaurantes/rentas/licitaciones/
-// citas) y no puede conocer los nombres de ruta de ninguna en particular —
-// mismo principio que "core-tenancy nunca conoce 'frontdesk' ni
-// 'housekeeping'" (ver packages/core-tenancy/src/types.ts).
+// areasDe), portado a un factory genérico porque core-authz no puede conocer los nombres de ruta de ninguna en particular —
+// mismo principio que "core-tenancy nunca conoce los roles finos" (ver packages/core-tenancy/src/types.ts).
 //
 // Cada app (apps/web, o cada domain-<vertical> que exponga sus propias
 // rutas admin) declara SU PROPIO mapa ruta→área con `createRouteAreaMap`,

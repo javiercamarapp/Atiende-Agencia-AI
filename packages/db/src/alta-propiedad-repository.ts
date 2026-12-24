@@ -11,6 +11,7 @@
 // `activarComoDueno` (core.activar_propiedad_organizacion), que la base rechaza (55000) mientras falten pasos obligatorios de
 // configuracion; los pasos pendientes llegan en `faltantes`.
 import type { TenantDbSession } from "@atiende/core-tenancy";
+import { runWithSavepointFallback } from "./savepoint-fallback.ts";
 import { isMigrationPendingError } from "./sql-errors.ts";
 
 /** Tope de sucursales/propiedades por organizacion. TOPE TEMPORAL HASTA LIGARLO AL PLAN. Espejo exacto de
@@ -79,6 +80,19 @@ export interface PropiedadActivada {
   readonly yaEstabaActiva: boolean;
 }
 
+/** Pasos obligatorios de core.propiedad_pasos_activacion (0071), en su orden. La base decide al activar; aqui solo se muestran. */
+export const PASOS_ACTIVACION = ["menu", "horario", "zona_de_entrega"] as const;
+export type PasoActivacion = (typeof PASOS_ACTIVACION)[number];
+
+/** Una sucursal inactiva y lo que le falta para poder activarse. */
+export interface SucursalPorActivar {
+  readonly propertyId: string;
+  readonly nombre: string;
+  /** false = la plataforma la dejo inactiva a proposito (no vino del alta): el dueño no la activa desde el panel. */
+  readonly seActivaDesdeElPanel: boolean;
+  readonly pasos: readonly { readonly id: PasoActivacion; readonly hecho: boolean }[];
+}
+
 export interface AltaPropiedadInput {
   readonly nombre: string;
   /** IANA; null = la de la vertical por omision. */
@@ -94,6 +108,8 @@ export interface AltaPropiedadRepository {
   /** Dueño o administrador de toda la organizacion activa una sucursal/propiedad dada de alta por este camino. Pasos pendientes:
    *  AltaPropiedadError("incompleta") con `faltantes`. */
   activarComoDueno(callerId: string, input: { readonly orgSlug: string; readonly vertical: string; readonly propertyId: string }): Promise<PropiedadActivada>;
+  /** Sucursales inactivas de la organizacion con sus pasos pendientes (solo lectura, no activa nada). Mismo permiso que activar. */
+  listarPorActivar(callerId: string, input: { readonly orgSlug: string; readonly vertical: string }): Promise<readonly SucursalPorActivar[]>;
 }
 
 /** DETAIL de 55000: ids de paso separados por coma. */
@@ -169,10 +185,17 @@ export class PostgresAltaPropiedadRepository implements AltaPropiedadRepository 
 
   async activarComoDueno(_callerId: string, input: { readonly orgSlug: string; readonly vertical: string; readonly propertyId: string }): Promise<PropiedadActivada> {
     try {
-      const { rows } = await this.db.query<{ out_property_id: string; out_ya_estaba_activa: boolean }>(
-        `select out_property_id, out_ya_estaba_activa from core.activar_propiedad_organizacion($1, $2, $3::uuid);`,
-        [input.orgSlug, input.vertical, input.propertyId],
-      );
+      // Con SAVEPOINT: la ruta responde 409 con `faltantes` (sin lanzar) y la transaccion del request debe quedar sana para su COMMIT.
+      const { rows } = await runWithSavepointFallback({
+        session: this.db,
+        primary: () =>
+          this.db.query<{ out_property_id: string; out_ya_estaba_activa: boolean }>(
+            `select out_property_id, out_ya_estaba_activa from core.activar_propiedad_organizacion($1, $2, $3::uuid);`,
+            [input.orgSlug, input.vertical, input.propertyId],
+          ),
+        isRecoverable: () => false, // solo deja sana la sesion; el error se traduce abajo
+        fallback: (err) => Promise.reject(err),
+      });
       const r = rows[0];
       if (!r) throw new Error("activar_propiedad_organizacion no devolvio la propiedad");
       return { propertyId: r.out_property_id, status: "active", yaEstabaActiva: r.out_ya_estaba_activa === true };
@@ -180,7 +203,53 @@ export class PostgresAltaPropiedadRepository implements AltaPropiedadRepository 
       return traducirErrorAltaPropiedad(err);
     }
   }
+
+  async listarPorActivar(_callerId: string, input: { readonly orgSlug: string; readonly vertical: string }): Promise<readonly SucursalPorActivar[]> {
+    // Con SAVEPOINT: la ruta convierte el "no disponible" en una respuesta normal, asi que la transaccion del request debe quedar sana.
+    return runWithSavepointFallback<readonly SucursalPorActivar[]>({
+      session: this.db,
+      primary: async () => {
+        const org = (
+          await this.db.query<{ id: string; puede: boolean }>(
+            `select o.id, exists (
+               select 1 from core.membership m
+               where m.organization_id = o.id and m.user_id = auth.uid() and m.platform_role in ('owner', 'admin') and m.property_ids is null
+             ) as puede
+             from core.organization o where o.slug = $1 and o.vertical = $2;`,
+            [input.orgSlug, input.vertical],
+          )
+        ).rows[0];
+        if (!org) throw new AltaPropiedadError("not_found", "organizacion no encontrada");
+        if (!org.puede) throw new AltaPropiedadError("forbidden", "solo el dueño o un administrador de toda la organizacion");
+        // Mismo criterio que core.propiedad_pasos_activacion (0071); lo comprueba scripts/verify-altas-y-nombres contra Postgres real.
+        const { rows } = await this.db.query<{ id: string; name: string; del_alta: boolean; menu: boolean; horario: boolean; zona_de_entrega: boolean }>(SQL_POR_ACTIVAR, [org.id]);
+        return rows.map((r) => ({
+          propertyId: r.id,
+          nombre: r.name,
+          seActivaDesdeElPanel: r.del_alta === true,
+          pasos: PASOS_ACTIVACION.map((id) => ({ id, hecho: r[id] === true })),
+        }));
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async () => {
+        throw new AltaPropiedadNoDisponibleError();
+      },
+    });
+  }
 }
+
+/** Sucursales inactivas de $1 con sus tres pasos. Corre con la RLS de la persona (dueño/administrador de toda la organizacion). */
+const SQL_POR_ACTIVAR = `
+  select p.id, p.name,
+         exists (select 1 from core.propiedad_alta_log l where l.property_id = p.id and l.accion = 'alta') as del_alta,
+         exists (select 1 from restaurantes.branch_products bp where bp.property_id = p.id and bp.is_available) as menu,
+         coalesce(case when jsonb_typeof(pol.fila -> 'horario') = 'array' then jsonb_array_length(pol.fila -> 'horario') > 0 end, false) as horario,
+         (coalesce((pol.fila ->> 'acepta_domicilio')::boolean, true) = false
+           or exists (select 1 from restaurantes.branch_delivery_zone z where z.property_id = p.id)) as zona_de_entrega
+  from core.property p
+  left join lateral (select to_jsonb(b) as fila from restaurantes.branch_policy b where b.property_id = p.id) pol on true
+  where p.organization_id = $1 and p.status = 'inactive'
+  order by p.name;`;
 
 // ---------------------------------------------------------------------------------------------------------------------------------
 // En memoria (tests de las rutas): replica las reglas de la 0071 (lo que valida la base real esta en scripts/verify-alta-sucursal/).
@@ -278,5 +347,18 @@ export class InMemoryAltaPropiedadRepository implements AltaPropiedadRepository 
     prop.status = "active";
     this.bitacora.push({ organizationId: org.id, propertyId: prop.id, origen: "dueno", accion: "activacion", actor: callerId, motivo: null });
     return { propertyId: prop.id, status: "active", yaEstabaActiva: false };
+  }
+
+  async listarPorActivar(callerId: string, input: { readonly orgSlug: string; readonly vertical: string }): Promise<readonly SucursalPorActivar[]> {
+    if (!this.disponible) throw new AltaPropiedadNoDisponibleError();
+    const org = [...this.orgs.values()].find((o) => o.slug === input.orgSlug && o.vertical === input.vertical);
+    if (!org) throw new AltaPropiedadError("not_found", "organizacion no encontrada");
+    if (!this.gestores.has(`${org.id}:${callerId}`)) throw new AltaPropiedadError("forbidden", "solo el dueño o un administrador de toda la organizacion");
+    return org.propiedades
+      .filter((p) => p.status === "inactive")
+      .map((p) => {
+        const faltan = this.pasosPendientes.get(p.id) ?? [];
+        return { propertyId: p.id, nombre: p.nombre, seActivaDesdeElPanel: p.delAlta, pasos: PASOS_ACTIVACION.map((id) => ({ id, hecho: !faltan.includes(id) })) };
+      });
   }
 }

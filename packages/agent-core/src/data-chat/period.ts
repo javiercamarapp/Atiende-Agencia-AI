@@ -209,7 +209,7 @@ export function resolvePeriod(args: ParsedArgs, now: Date, timezone: string = DE
 }
 
 // ---------------------------------------------------------------------------------------------
-// Periodos HACIA ADELANTE (llegadas/salidas de un hotel, tareas programadas, etc.): a diferencia de
+// Periodos HACIA ADELANTE (reservas, tareas programadas, etc.): a diferencia de
 // `resolvePeriod` (que mira al pasado y rechaza fechas futuras porque "todavia no hay datos"), aqui el
 // futuro es lo normal ("llegadas de manana"). Misma zona del negocio, mismo tope de 366 dias y mismas
 // reglas: sin periodo => pide aclaracion, nunca se adivina.

@@ -1,16 +1,9 @@
 // Modelo de tenancy de dos niveles (organización → property).
 
-/** Vertical soportada. Atiende opera solo restaurantes (decisión del 14-dic-2026).
- * La base conserva el CHECK histórico de `core.organization.vertical` con las
- * verticales retiradas; el código ya no crea ni sirve organizaciones de otra
- * vertical. */
+/** Vertical soportada. Atiende opera solo restaurantes (decisión del 14-dic-2026). */
 export type Vertical = "restaurantes";
 
 export const VERTICALS: readonly Vertical[] = ["restaurantes"] as const;
-
-/** Verticales retiradas: pueden existir filas históricas con estos valores en la
- * base, pero ninguna ruta las crea ni las sirve. */
-export const VERTICALES_RETIRADAS = ["hoteles", "rentas", "licitaciones", "citas", "despachos"] as const;
 
 export function isVertical(value: string): value is Vertical {
   return (VERTICALS as readonly string[]).includes(value);
@@ -44,11 +37,11 @@ export interface Membership {
   readonly userId: string;
   readonly organizationId: string;
   /** null = acceso a TODAS las properties de la org (equivalente a owner/admin de
-   * plataforma); un array de propertyIds acota el alcance, igual que hotel_ids hoy. */
+   * plataforma); un array de propertyIds acota el alcance. */
   readonly propertyIds: readonly string[] | null;
   readonly platformRole: PlatformRole;
   /** Rol específico de vertical — opaco para core-tenancy, se valida contra el enum de
-   * packages/domain-<vertical> (nunca aquí). Ej.: "gm"|"frontdesk"|... para hoteles. */
+   * packages/domain-<vertical> (nunca aquí). Ej.: "staff"|"repartidor". */
   readonly verticalRole: string;
 }
 
@@ -68,16 +61,14 @@ export interface TenantDbSession {
 }
 
 /**
- * Igual contrato que `PgliteEngine`/`EmbeddedPostgresEngine` de
- * hoteles/packages/db/src/engines.ts (withSession → `set local role authenticated` +
+ * Contrato de sesión (withSession → `set local role authenticated` +
  * `set_config('request.jwt.claim.sub', ...)`), generalizado como interfaz de
  * core-tenancy en vez de vivir solo en packages/db.
  *
  * NOTA DE COMPATIBILIDAD (hecho estructural verificado, no una decisión de esta fase):
  * `auth.uid()` — nativo en el proyecto Supabase consolidado — lee el GUC
  * `request.jwt.claim.sub`. Esto es compatible TANTO con sesiones abiertas por
- * core-auth (JWT propio) COMO, mientras no se ejecute la migración pendiente de
- * restaurantes/citas, con sesiones de Supabase Auth real (que ya puebla ese mismo GUC
+ * core-auth (JWT propio) COMO con sesiones de Supabase Auth real (que ya puebla ese mismo GUC
  * vía PostgREST). Las políticas RLS de core-tenancy se escriben contra `auth.uid()`
  * desde el día uno sin depender de qué sistema de auth resolvió esa sesión.
  */

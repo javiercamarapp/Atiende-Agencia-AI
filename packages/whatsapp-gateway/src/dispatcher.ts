@@ -1,6 +1,6 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// WhatsAppOutboundDispatcher — el dispatcher REAL que faltaba en las 3 verticales
-// de WhatsApp (citas/hoteles/restaurantes): drena `messaging_outbox`, envía cada
+// WhatsAppOutboundDispatcher — el dispatcher REAL de
+// WhatsApp: drena `messaging_outbox`, envía cada
 // mensaje vía Graph API real (`WhatsAppGraphClient`, ver types.ts) y decide
 // sent/retry/dead con el mismo espíritu de diseño que
 // packages/agent-core/src/gateway/gateway.ts (LlmGateway):
@@ -106,9 +106,8 @@ function isValidButton(b: unknown): boolean {
 
 /** El payload es opaco (`jsonb`) desde el punto de vista del outbox — este
  *  dispatcher es el único lugar que le exige forma, exactamente la que
- *  `enqueueMessagingOutbox` ya escribe hoy para reminders/waitlist de citas (ver
- *  packages/domain-citas/src/reminders.ts) y la que las rutas de webhook de las 3
- *  verticales escriben para `outcome.reply` (ver whatsapp/inbound.ts de cada
+ *  `enqueueMessagingOutbox` y las rutas de webhook
+ *  escriben para `outcome.reply` (ver whatsapp/inbound.ts de cada
  *  dominio). Un payload que no cumple esta forma es un error de ENCOLADO, nunca de
  *  red — se manda a `dead` de inmediato, no tiene sentido reintentarlo. */
 function parseWhatsAppOutboxPayload(payload: unknown): ValidWhatsAppOutboxPayload {
@@ -209,6 +208,8 @@ export interface DispatchItemResult {
   readonly proveedor?: boolean;
   /** `error.code` de Graph API cuando lo hubo (190 = token invalido o vencido). */
   readonly graphCode?: number;
+  /** `true` = Meta no respondio a tiempo y no se sabe si entrego el mensaje: quedo `dead`, sin reintento automatico. */
+  readonly incierto?: boolean;
 }
 
 export interface DispatchSummary {
@@ -267,9 +268,18 @@ export class WhatsAppOutboundDispatcher {
     let suppressed = 0;
     let omitidosCuota = 0;
 
+    let proveedorColgado = false;
     for (const item of claimed) {
+      // Meta ya agoto el tope de tiempo en este lote: no se gastan otros N topes (el drenado inline corre dentro de la transaccion del turno). El resto queda
+      // reclamado y el lease vencido lo vuelve a ofrecer, igual que con el breaker abierto; no cuenta como intento.
+      if (proveedorColgado) {
+        items.push({ id: item.id, outcome: "skipped_circuit_open" });
+        skipped++;
+        continue;
+      }
       const result = await this.dispatchOne(port, item, opts.suppression, opts.medidor, opts.plantillas);
       items.push(result);
+      if (result.incierto) proveedorColgado = true;
       switch (result.outcome) {
         case "sent":
           sent++;
@@ -386,7 +396,7 @@ export class WhatsAppOutboundDispatcher {
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       const retryable = err instanceof WhatsAppSendError ? err.retryable : true;
-      const diagnostico = err instanceof WhatsAppSendError && err.info?.proveedor ? { proveedor: true as const, ...(err.info.graphCode !== undefined ? { graphCode: err.info.graphCode } : {}) } : {};
+      const diagnostico = err instanceof WhatsAppSendError && err.info?.proveedor ? { proveedor: true as const, ...(err.info.graphCode !== undefined ? { graphCode: err.info.graphCode } : {}), ...(err.info.incierto ? { incierto: true as const } : {}) } : {};
       await this.breaker?.reportFailure(payload.phone_number_id, message);
 
       const nextAttempts = item.attempts + 1;

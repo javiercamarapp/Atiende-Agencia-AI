@@ -1,6 +1,5 @@
 // ═══════════════════════════════════════════════════════════════════════════
-// RATE LIMITER — token bucket por llave, adaptado del MISMO algoritmo real de
-// hoteles/packages/mcp-servers/shared/src/rate-limiter.ts (`TokenBucketRateLimiter`:
+// RATE LIMITER — token bucket por llave (`TokenBucketRateLimiter`:
 // capacidad + reposición por segundo, reloj inyectable para tests deterministas),
 // generalizado aquí para llevar MÚLTIPLES buckets independientes por llave (un
 // bucket por actor+ruta) en vez de un bucket único por instancia — necesario
@@ -50,9 +49,7 @@ interface Bucket {
 
 /**
  * Un `TokenBucketRateLimiter` independiente por llave (`Map<string, Bucket>`).
- * Mismo algoritmo exacto de refill que `TokenBucketRateLimiter` en
- * hoteles/packages/mcp-servers/shared/src/rate-limiter.ts (repo origen externo,
- * no este monorepo) — ver ese archivo para el derivado de un solo bucket.
+ * Refill de `TokenBucketRateLimiter`, un bucket por llave.
  */
 export class InMemoryRateLimiter implements RateLimiter {
   private readonly buckets = new Map<string, Bucket>();

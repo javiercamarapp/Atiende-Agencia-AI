@@ -66,6 +66,8 @@ export interface SeedOrganization {
   readonly createdAt?: string;
   /** `core.organization.diseno` (0060; default `ds3` desde 0076). El web ya no lo lee: solo viaja en la sesion. */
   readonly diseno?: string | null;
+  /** `core.organization.archived_at` (0109): con fecha, la organizacion no aparece en sesiones, listados ni totales. */
+  readonly archivedAt?: string | null;
 }
 
 export interface SeedMembership {
@@ -84,8 +86,7 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
   private readonly memberships: SeedMembership[] = [];
   private readonly invitesById = new Map<string, StaffInviteRow>();
   private readonly inviteIdByTokenHash = new Map<string, string>();
-  // Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de
-  // hoteles") — jti -> revocado. Solo el `jti` se guarda, nunca el JWT completo
+  // Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel") — jti -> revocado. Solo el `jti` se guarda, nunca el JWT completo
   // (mismo criterio que un password/token de invitación); ver `revokeRefreshToken`.
   private readonly revokedRefreshTokenJtis = new Set<string>();
   // Hallazgo de auditoría (rubro 2, severidad ALTA, "no hay forma de invalidar
@@ -221,10 +222,13 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
     this.memberships.push(membership);
   }
 
+  /** Cuentas con segundo factor confirmado (paridad con la columna de la 0116). `null` = base sin la 0116. Lo mantiene InMemoryStaffSecurityRepository. */
+  conSegundoFactor: Set<string> | null = null;
+
   /** Adjunta `sessionsRevokedAt` (mapa aparte, ver comentario de cabecera) a la fila
    *  guardada de `staffById` — nunca muta el `StaffUserRow` original. */
   private withSessionsRevokedAt(staff: StaffUserRow): StaffUserRow {
-    return { ...staff, sessionsRevokedAt: this.sessionsRevokedAtByUserId.get(staff.id) ?? null };
+    return { ...staff, sessionsRevokedAt: this.sessionsRevokedAtByUserId.get(staff.id) ?? null, ...(this.conSegundoFactor ? { segundoFactorActivo: this.conSegundoFactor.has(staff.id) } : {}) };
   }
 
   async findStaffByEmail(email: string): Promise<StaffUserRow | null> {
@@ -239,9 +243,14 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
     return staff ? this.withSessionsRevokedAt(staff) : null;
   }
 
+  /** Mismo filtro que las migraciones 0109/0110: `archived_at` con fecha = archivada. */
+  private estaArchivada(organizationId: string): boolean {
+    return Boolean(this.organizations.get(organizationId)?.archivedAt);
+  }
+
   async findMembershipsByUserId(userId: string): Promise<readonly MembershipRow[]> {
     return this.memberships
-      .filter((m) => m.userId === userId)
+      .filter((m) => m.userId === userId && !this.estaArchivada(m.organizationId))
       .map((m) => {
         const org = this.organizations.get(m.organizationId);
         if (!org) throw new Error(`membership apunta a organización inexistente "${m.organizationId}"`);
@@ -448,8 +457,7 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
     };
   }
 
-  // ---- Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de
-  // hoteles") — ver el comentario de `revokeRefreshToken`/`isRefreshTokenRevoked` en
+  // ---- Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel") — ver el comentario de `revokeRefreshToken`/`isRefreshTokenRevoked` en
   // `core-repository.ts` para el contrato completo. `userId`/`expiresAt` no se
   // guardan aquí (el Set solo necesita el `jti` para responder `isRefreshTokenRevoked`)
   // — la versión Postgres sí los persiste, para auditoría y para un futuro job de
@@ -543,7 +551,7 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
 
   async listAllOrganizationsForSuperadmin(callerId: string): Promise<readonly SuperadminOrganizationRow[]> {
     if (!this.platformSuperadmins.has(callerId)) return [];
-    return [...this.organizations.values()].map((org) => ({
+    return [...this.organizations.values()].filter((org) => !org.archivedAt).map((org) => ({
       id: org.id,
       vertical: org.vertical,
       name: org.name,
@@ -557,6 +565,7 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
     if (!this.platformSuperadmins.has(callerId)) return new Map();
     const counts = new Map<string, number>();
     for (const m of this.memberships) {
+      if (this.estaArchivada(m.organizationId)) continue;
       counts.set(m.organizationId, (counts.get(m.organizationId) ?? 0) + 1);
     }
     return counts;
@@ -689,33 +698,6 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
     this.prospectos.set(prospectoId, { ...current, necesitaSeguimientoDesde: desde });
   }
 
-  // Mismo rol de acceso total real por vertical que
-  // core.ensure_demo_access_for_superadmin (ver la migración 0014) -- nunca un rol
-  // inventado solo para esto.
-  private static readonly ROL_DEMO_POR_VERTICAL: Record<string, string> = {
-    restaurantes: "owner",
-  };
-
-  async ensureDemoAccessForSuperadmin(callerId: string, vertical: string): Promise<{ readonly organizationId: string; readonly slug: string }> {
-    if (!this.platformSuperadmins.has(callerId)) throw new Error("forbidden");
-    const verticalRole = InMemoryCoreRepository.ROL_DEMO_POR_VERTICAL[vertical];
-    if (!verticalRole) throw new Error("vertical inválida");
-
-    const slug = `demo-${vertical}`;
-    let org = [...this.organizations.values()].find((o) => o.slug === slug);
-    if (!org) {
-      org = { id: randomUUID(), slug, name: `Demo — Vista previa (${vertical})`, vertical, status: "active", createdAt: new Date().toISOString() };
-      this.organizations.set(org.id, org);
-    }
-
-    const yaMiembro = this.memberships.some((m) => m.userId === callerId && m.organizationId === org!.id);
-    if (!yaMiembro) {
-      this.memberships.push({ userId: callerId, organizationId: org.id, platformRole: "owner", verticalRole, propertyIds: null });
-    }
-
-    return { organizationId: org.id, slug: org.slug };
-  }
-
   // ---- Suscripción SaaS propia de Atiende — ver el contrato completo (y el
   // porqué de cada método) en `core-repository.ts`. En memoria no hay ninguna
   // sesión/RLS que emular (mismo criterio que el resto de este archivo): solo
@@ -837,6 +819,7 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
       staffCounts.set(m.organizationId, (staffCounts.get(m.organizationId) ?? 0) + 1);
     }
     return [...this.organizations.values()]
+      .filter((org) => !org.archivedAt)
       .map((org) => {
         const billing = this.organizationBilling.get(org.id);
         const lastAppliedEventUnix = billing?.stripeCustomerId ? (this.billingEntityOrder.get(billing.stripeCustomerId) ?? null) : null;

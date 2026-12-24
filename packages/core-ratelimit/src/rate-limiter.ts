@@ -12,8 +12,7 @@
 // el original es DE DÓNDE sale esa decisión: el proyecto origen la lee de una sola env
 // var global (`RATELIMIT_REDIS_FALLA_CERRADO`) más una opción por-llamada.
 // Este paquete generaliza eso a una TABLA por categoría de endpoint
-// (`endpoint-policy.ts`) — necesario porque este monorepo sirve varios
-// dominios (hoteles, restaurantes, citas, licitaciones, rentas) con
+// (`endpoint-policy.ts`) — necesario porque este monorepo sirve
 // endpoints de riesgo muy distinto, no los ~4 endpoints públicos de un solo
 // producto. `opts.failClosed` explícito sigue disponible y sigue ganando —
 // mismo criterio de "por llamada gana sobre el default" que el original.

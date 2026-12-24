@@ -1,18 +1,17 @@
-// Middlewares transversales — portado y generalizado de
-// `hoteles/apps/api/src/middleware.ts` (ADR-004/ADR-008):
+// Middlewares transversales (ADR-004/ADR-008):
 //  - authMiddleware: valida el JWT (Bearer) y expone {userId, userEmail,
 //    organizationId, vertical, propertyIds}.
 //  - dbSession: abre UNA transacción por request vía `TenancyEngine.withAppSession`
 //    (RLS real) y la comparte con toda la cadena de middlewares/handler restante;
 //    confirma al terminar sin error, revierte si algo lanza.
-//  - requirePropertyMembership: generaliza `requireHotelMembership` — 403 explícito
+//  - requirePropertyMembership: 403 explícito
 //    (defensa en profundidad, además de RLS) ANTES de tocar la tabla de negocio cuando
 //    el usuario no pertenece a la property de la ruta o no tiene uno de los
 //    `allowedRoles` de PLATAFORMA permitidos. La autoridad real de organizationId/
 //    propertyIds para el resto del request es SIEMPRE la membership verificada en este
 //    momento contra `core.membership` — nunca el claim del JWT (ADR-004).
 //  - assertVerticalRole: segunda capa, delega la lista concreta de roles finos
-//    (ej. "frontdesk"|"housekeeping") a cada domain-<vertical> — core-auth nunca
+//    (ej. "staff"|"repartidor") a cada domain-<vertical> — core-auth nunca
 //    conoce esos nombres.
 import { randomUUID } from "node:crypto";
 import type { Context, MiddlewareHandler, Next } from "hono";
@@ -90,7 +89,7 @@ export function dbSession(engine: TenancyEngine): MiddlewareHandler<CoreAuthHono
     // sites de sesión de staff que empujan `runXEmailDispatch(deps)`) — recién
     // AHORA una sesión nueva puede ver las filas que este request encoló (antes
     // del commit, esa sesión nueva -- en su propia transacción Postgres -- no
-    // las vería, ver comentario largo de citas/email-dispatch.ts). Best-effort
+    // las vería). Best-effort
     // real: el body/status de la respuesta ya se ARMÓ dentro de `next()` y este
     // bucle nunca lo modifica, pero eso NO significa que ya se haya
     // TRANSMITIDO al cliente -- este middleware sigue dentro de la cadena de
@@ -137,11 +136,10 @@ export function organizationSuspendedError(): ApiError {
  * 403 explícito si el usuario no pertenece a `:propertyIdParam` de la ruta o no tiene
  * uno de `allowedRoles` (roles de PLATAFORMA — el rol fino de vertical se valida aparte
  * con `assertVerticalRole`). Consulta `core.membership`/`core.property` de forma
- * genérica (nunca una tabla de vertical concreta, a diferencia de `hotel_staff` en
- * hoteles) — funciona igual para las 5 verticales sin que este paquete conozca ninguna.
+ * genérica (nunca una tabla de vertical concreta).
  *
  * Si el header `X-Property-Id` viene presente, debe coincidir con el parámetro de ruta
- * (selector de property activa consistente, mismo patrón que `X-Hotel-Id` en hoteles).
+ * (selector de property activa consistente).
  */
 export function requirePropertyMembership(
   propertyIdParam: string,

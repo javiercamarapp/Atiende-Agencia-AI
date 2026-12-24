@@ -1,6 +1,5 @@
 // Jerarquía de errores del gateway. Cada uno declara si es reintentable
-// dentro de la escalera de fallback (mismo criterio que `classifyError` en
-// licitaciones/packages/agents/src/errors.ts: 429/5xx y errores de red son
+// dentro de la escalera de fallback (429/5xx y errores de red son
 // reintentables, 4xx de negocio no lo son).
 
 export class GatewayError extends Error {
@@ -149,8 +148,6 @@ export function isRoleDailyTurnLimitError(err: unknown): err is RoleDailyTurnLim
 /**
  * El gate de residencia bloqueó la ruta: ningún proveedor de la escalera
  * cumple `countryOfResidence === requiredCountry` con el gate activo.
- * Puerto de `NoCompliantProviderError` en
- * licitaciones/packages/agents/src/llm/router.ts.
  */
 export class ResidencyGateBlockedError extends GatewayError {
   constructor(readonly requiredCountry: string, readonly candidateIds: string[]) {

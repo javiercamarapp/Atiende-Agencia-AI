@@ -16,7 +16,7 @@ import type { FuenteConsola } from "./superadmin-consola-repository.ts";
 
 export interface OrgMetricaRow {
   readonly organizationId: string;
-  /** `null` + `operacionesRazon` = no medible (despachos no persiste operaciones; vertical sin migrar). */
+  /** `null` + `operacionesRazon` = no medible (fuente sin migrar). */
   readonly operaciones30d: number | null;
   readonly operacionesRazon: string | null;
   /** `null` = la fuente de costo no existe todavia (0 = se leyo y no hubo consumo). */

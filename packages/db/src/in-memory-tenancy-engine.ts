@@ -5,15 +5,14 @@
 // ninguna ruta autenticada de staff (`authMiddleware` + `dbSession` +
 // `requirePropertyMembership`, ver @atiende/core-auth/src/middleware.ts) podía
 // probarse de punta a punta hasta ahora. Esto es lo mínimo que las Fase 1 que SÍ
-// requieren rutas de staff autenticado (domain-hoteles: folios/pedidos-fnb/quotes)
+// requieren rutas de staff autenticado
 // necesitan para funcionar en tests/dev sin Postgres real.
 //
 // Alcance angosto A PROPÓSITO: `query()` solo reconoce la ÚNICA forma de consulta SQL
 // que `requirePropertyMembership()` emite (join `core.membership`/`core.property`
 // resolviendo membership de un usuario sobre una property concreta) — no es un motor
 // SQL de propósito general. Cualquier lectura/escritura de negocio de un
-// domain-<vertical> sigue pasando por su propio `HotelesRepository`/
-// `RestaurantesRepository` (nunca por este engine) — ver diseño Fase 1 hoteles §3.2.
+// domain-<vertical> sigue pasando por su propio `RestaurantesRepository` (nunca por este engine) — ver diseño Fase 1 §3.2.
 // Un motor real de propósito general (que sí pueda correr las migraciones SQL de
 // packages/domain-*/migrations/ contra Postgres real) sigue siendo trabajo pendiente
 // de infraestructura de packages/db, no de esta vertical.
@@ -117,18 +116,15 @@ export class InMemoryTenancyEngine implements TenancyEngine {
       exec: async (sql: string) => {
         const normalized = sql.trim().toLowerCase();
         // Fix hallazgo auditoría a2 (CRÍTICO, "el drenado inline de correo aborta
-        // la transacción de negocio en sesión de staff") — los 6 triggers inline
+        // la transacción de negocio en sesión de staff") — los triggers inline
         // (apps/api/.../email-dispatch.ts::triggerXEmailDispatchInline) ahora
         // envuelven `dispatchPendingEmailJobs` en SAVEPOINT/RELEASE SAVEPOINT/
         // ROLLBACK TO SAVEPOINT sobre el MISMO `db: TenantDbSession` de
         // `c.get("db")` — este motor, usado por casi todos los fixtures de
-        // apps/api/tests (hoteles/citas/despachos/licitaciones/restaurantes, ver
-        // domain-rentas/src/in-memory-tenancy-engine.ts para el motor propio de
-        // rentas, que ya soportaba esto), es ahora el primer caller real de
+        // apps/api/tests, es ahora el primer caller real de
         // `exec()` en ese camino y necesita reconocerlas -- mismo criterio (no-op
         // seguro: este motor no modela transacciones/abortos reales, ver
-        // comentario de cabecera del archivo) que
-        // InMemoryRentasTenancyEngine::exec().
+        // comentario de cabecera del archivo).
         if (normalized.startsWith("savepoint") || normalized.startsWith("release savepoint") || normalized.startsWith("rollback to savepoint")) {
           return;
         }

@@ -1,9 +1,8 @@
 // ManagedPostgresEngine — motor de PRODUCCIÓN contra un Postgres GESTIONADO (Supabase
 // u otro proveedor equivalente). Port literal (mismo comportamiento, mismo patrón
 // `set local role authenticated` + `set_config('request.jwt.claim.sub', ...)` por
-// TRANSACCIÓN) de `openManagedPostgres`/`ManagedPostgresEngine` de
-// `hoteles/packages/db/src/engines.ts` (H12b · LAUNCH-009/D-001, ya operado en
-// producción para el vertical hoteles standalone) — adaptado aquí a la interfaz
+// TRANSACCIÓN) de `openManagedPostgres`/`ManagedPostgresEngine`
+// (H12b · LAUNCH-009/D-001) — adaptado aquí a la interfaz
 // genérica `TenancyEngine`/`TenantDbSession` de `@atiende/core-tenancy` en vez de al
 // `DbClient` propio de ese repo (misma forma exacta: `query<T>(sql, params?)` +
 // `exec(sql)`).
@@ -84,7 +83,7 @@ class AdmissionGate {
  * (4 con el pool por omision de 10): un `poolMax` mayor la sube de forma proporcional.
  *
  * EFECTO GLOBAL: la admision aplica a TODAS las verticales y rutas, no solo a WhatsApp. Con el pool por omision de 10, el trafico de
- * nivel 0 (panel, storefront, hoteles, citas, crons) queda limitado a `outer` = 5 sesiones simultaneas por instancia (antes 10); lo
+ * nivel 0 (panel, storefront, crons) queda limitado a `outer` = 5 sesiones simultaneas por instancia (antes 10); lo
  * que excede espera hasta el timeout de admision y luego recibe 503. Vigilar la metrica `apps_api_db_ocupada`.
  *
  * Exige `poolMax >= 3` (nivel 0 + nivel 1 + una conexion libre para el nivel 2); con menos lanza en vez de admitir un limite que
@@ -212,8 +211,7 @@ export function openManagedPostgres(config: ManagedPostgresConfig): ManagedPostg
   let poolErrorCount = 0;
   pool.on("error", (err) => {
     // La siguiente pool.connect() simplemente abre una conexión nueva — nunca se
-    // relanza — pero sí se cuenta y se deja rastro estructurado en stderr (mismo
-    // criterio que `hoteles/packages/db/src/engines.ts`).
+    // relanza — pero sí se cuenta y se deja rastro estructurado en stderr.
     poolErrorCount += 1;
     console.error(
       JSON.stringify({

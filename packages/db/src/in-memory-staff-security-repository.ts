@@ -41,7 +41,41 @@ export class InMemoryStaffSecurityRepository implements StaffSecurityRepository 
 
   private readonly sessions = new Map<string, { staffId: string; startedAt: number; issuedAt: number; expiresAt: number; userAgent: string | null }>();
 
-  constructor(private readonly core: InMemoryCoreRepository) {}
+  private readonly retos = new Map<string, { staffId: string; creado: number; vence: number; intentos: number; usado: boolean }>();
+
+  constructor(private readonly core: InMemoryCoreRepository) {
+    core.conSegundoFactor ??= new Set();
+  }
+
+  async crearRetoAcceso(staffId: string, tokenHash: string): Promise<string> {
+    this.guard();
+    if (!this.core.conSegundoFactor?.has(staffId)) throw new Error("reto_acceso_crear: la cuenta no tiene un segundo factor activo");
+    const vence = this.now() + 5 * 60_000;
+    this.retos.set(tokenHash, { staffId, creado: this.now(), vence, intentos: 0, usado: false });
+    return new Date(vence).toISOString();
+  }
+
+  private async retoVivo(tokenHash: string) {
+    this.guard();
+    const r = this.retos.get(tokenHash);
+    if (!r || r.usado || r.vence <= this.now()) return null;
+    const corte = (await this.core.findStaffById(r.staffId))?.sessionsRevokedAt;
+    return corte && r.creado < Date.parse(corte) ? null : r;
+  }
+
+  async intentarRetoAcceso(tokenHash: string): Promise<string | null> {
+    const r = await this.retoVivo(tokenHash);
+    if (!r || r.intentos >= 5) return null;
+    r.intentos += 1;
+    return r.staffId;
+  }
+
+  async consumirRetoAcceso(tokenHash: string): Promise<string | null> {
+    const r = await this.retoVivo(tokenHash);
+    if (!r || r.usado || r.intentos === 0) return null;
+    r.usado = true;
+    return r.staffId;
+  }
 
   private guard(): void {
     if (!this.available) throw new StaffSecurityUnavailableError();
@@ -105,6 +139,7 @@ export class InMemoryStaffSecurityRepository implements StaffSecurityRepository 
     const row = this.totp.get(staffId);
     if (!row || row.confirmed) throw new TotpNoPendingEnrollmentError();
     row.confirmed = true;
+    this.core.conSegundoFactor?.add(staffId);
     row.lastUsedStep = step;
     row.failedAttempts = 0;
     row.lockedUntil = null;
@@ -152,6 +187,7 @@ export class InMemoryStaffSecurityRepository implements StaffSecurityRepository 
   async disableTotp(staffId: string): Promise<void> {
     this.guard();
     this.totp.delete(staffId);
+    this.core.conSegundoFactor?.delete(staffId);
     this.backup.delete(staffId);
   }
 

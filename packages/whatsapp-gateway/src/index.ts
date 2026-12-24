@@ -4,6 +4,7 @@ export { DOCUMENT_FILENAME_PATTERN, DOCUMENT_URL_MAX_LENGTH, esUrlHttpsPublica, 
 export type { MensajeEnviadoDetalle, MessagingOutboxItem, MessagingOutboxPort } from "./outbox-port.ts";
 export {
   computeBackoffSeconds,
+  CUOTA_ERROR_CLASS,
   DEFAULT_BATCH_LIMIT,
   DEFAULT_LEASE_SECONDS,
   DEFAULT_MAX_ATTEMPTS,
@@ -11,7 +12,7 @@ export {
   WhatsAppOutboundDispatcher,
 } from "./dispatcher.ts";
 export type { CatalogoPlantillas, ContextoMedicion, DispatchItemOutcome, DispatchItemResult, DispatchPendingOptions, DispatchSummary, MedidorMensajes, SuppressionGuard, WhatsAppOutboundDispatcherOptions } from "./dispatcher.ts";
-export { DEFAULT_GRAPH_API_VERSION, MAX_BUTTON_ID_LENGTH, MAX_BUTTON_TITLE_LENGTH, MAX_INTERACTIVE_BUTTONS, MAX_TEXT_BODY_LENGTH, MetaGraphWhatsAppClient } from "./providers/meta-graph-client.ts";
+export { DEFAULT_GRAPH_API_VERSION, ENVIO_META_TIMEOUT_MS, MAX_BUTTON_ID_LENGTH, MAX_BUTTON_TITLE_LENGTH, MAX_INTERACTIVE_BUTTONS, MAX_TEXT_BODY_LENGTH, MetaGraphWhatsAppClient, MOTIVO_ENVIO_INCIERTO } from "./providers/meta-graph-client.ts";
 export type { MetaGraphWhatsAppClientOptions } from "./providers/meta-graph-client.ts";
 export { FakeWhatsAppGraphClient } from "./providers/fake-graph-client.ts";
 export { WhatsAppGraphClientPorNumero } from "./providers/cliente-por-numero.ts";
