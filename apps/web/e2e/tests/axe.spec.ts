@@ -9,6 +9,7 @@ const ETIQUETAS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function auditar(page: Page): Promise<string[]> {
   await expect(page.locator("main .sk-carga")).toHaveCount(0);
+  await expect(page.locator(".at-arranque-logo")).toBeHidden(); // la capa de arranque ya se desvanecio
   await page.waitForLoadState("networkidle"); // los datos ya llegaron: ninguna tarjeta queda a media entrada
   await expect(page.locator("main .sk-carga")).toHaveCount(0);
   await esperarAnimaciones(page);

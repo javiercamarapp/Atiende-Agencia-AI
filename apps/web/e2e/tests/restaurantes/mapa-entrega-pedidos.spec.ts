@@ -31,7 +31,7 @@ async function foto(page: Page, nombre: string, ancho: string, conMapa: boolean)
   mkdirSync(DIR, { recursive: true });
   if (conMapa) {
     await expect(page.locator(".maplibregl-canvas")).toBeVisible({ timeout: 25_000 });
-    await expect(page.locator(".ds3-mapa-estado")).toHaveCount(0, { timeout: 25_000 });
+    await expect(page.locator(".at-mapa-estado")).toHaveCount(0, { timeout: 25_000 });
     await page.waitForLoadState("networkidle"); // teselas y trazo por calle: espera a que la red quede quieta, no un tiempo fijo
   }
   await esperarAnimaciones(page);
@@ -41,6 +41,17 @@ async function foto(page: Page, nombre: string, ancho: string, conMapa: boolean)
 test.describe("mapa de entrega en Pedidos", () => {
   test.beforeEach(async ({ iniciarSesion }) => {
     await iniciarSesion("restaurantes", "owner");
+  });
+
+  test("el lienzo del mapa llena su caja en En vivo y en Pedidos (la hoja de MapLibre no lo deja sin altura)", async ({ page }) => {
+    for (const sub of ["/en-vivo", "/pedidos"]) {
+      await ir(page, sub);
+      const lienzo = main(page).locator(".at-mapa-lienzo.maplibregl-map").first();
+      await expect(lienzo).toBeAttached({ timeout: 25_000 });
+      const caja = main(page).locator(".at-mapa-caja").first();
+      await expect.poll(async () => Math.abs((await lienzo.boundingBox())!.height - (await caja.boundingBox())!.height), { message: `${sub}: alto del lienzo` }).toBeLessThanOrEqual(3);
+      expect((await lienzo.boundingBox())!.height).toBeGreaterThan(150);
+    }
   });
 
   test("en camino: sucursal, destino real y la ultima posicion del repartidor (de la sucursal del pedido)", async ({ page, mock, vigilante }, info) => {

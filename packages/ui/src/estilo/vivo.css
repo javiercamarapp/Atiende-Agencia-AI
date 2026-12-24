@@ -126,7 +126,8 @@ button.at-envivo-cifra:hover { background-color: hsl(var(--primary-soft)); }
 }
 .at-mapa:fullscreen { border-radius: 0; }
 .at-mapa:fullscreen .at-mapa-caja { height: 100dvh; }
-.at-mapa-lienzo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+/* Con el padre delante: la hoja de MapLibre pone `position: relative` en el mismo elemento y lo dejaría sin altura. */
+.at-mapa .at-mapa-lienzo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
 .at-mapa-vidrio {
   border: 1px solid hsl(var(--card) / 0.8);
   border-radius: 12px;
