@@ -38,6 +38,8 @@ import { emitirNotificacion } from "@atiende/db";
 import { ProductionLlmUsageRecorder, ProductionOrgMonthlyBudgetStore, ProductionRoleDailyTurnStore } from "./llm-usage-gateway-adapters.ts";
 import { RESUMEN_DIARIO_LLM_ROLE } from "../resumen-diario/redaccion.ts";
 import type { ApiEnv } from "../env.ts";
+import type { DespachadorAlertas } from "../alertas/index.ts";
+import { enviarEnSegundoPlano } from "../en-segundo-plano.ts";
 import { COMPACTACION_HISTORIAL_ROLE, COMPUERTA_ESCALAMIENTO_ROLE, DATA_CHAT_RETRY_SUFFIX, ENRUTADOR_TURNO_ROLE, NEW_PLATFORM_LLM_ROLES, REPORTE_ANALISIS_FINANCIERO_ROLE, REPORTE_ANALISIS_GENERAL_ROLE, REPORTE_REDACCION_FINANCIERO_ROLE, REPORTE_REDACCION_GENERAL_ROLE, RESTAURANTES_EXTRACCION_MENU_ROLE, RESTAURANTES_TRANSCRIPCION_ROLE, RESTAURANTES_WHATSAPP_CLASIFICADOR_ROLE, MODELOS_CON_ZDR_VERIFICADO, TITULOS_RESUMENES_ROLE, CEREBRO_V2_ALTERNATIVAS, CEREBRO_V2_WHATSAPP_ROUTE, CEREBRO_V2_ESCALADO_ROUTE, parseLlmModelsJson, resolveRoleRoute, routingForModel, rungsDeModelosAgente, type LlmModelsConfig, type LlmRouteConfig, type LlmRungConfig } from "./llm-models.ts";
 
 export const RESTAURANTES_WHATSAPP_AGENT_ROLE = "restaurantes:whatsapp_agent";
@@ -137,6 +139,38 @@ export async function notificarModeloCaidoBestEffort(engine: TenancyEngine, prov
   } catch {
     // best-effort
   }
+}
+
+/**
+ * OpenRouter sin saldo (402): deja mudos a TODOS los negocios a la vez y solo se arregla recargando, asi que avisa al primer 402 por la campana y por los canales
+ * salientes. Una por hora: en la base por la clave (la hora UTC) y en la instancia por `horaAvisada`, para no abrir una sesion por cada llamada fallida.
+ * El dedupe de la campana decide el envio saliente entre instancias; si la base no puede decirlo, se envia igual y lo limita el despachador.
+ */
+export function crearAvisoSinSaldo(engine: TenancyEngine, alertas: DespachadorAlertas | undefined, ahora: () => Date = () => new Date()): (providerId: string) => void {
+  let horaAvisada = "";
+  return () => {
+    const hora = ahora().toISOString().slice(0, 13);
+    if (hora === horaAvisada) return;
+    horaAvisada = hora;
+    const avisar = async (): Promise<void> => {
+      let estado = "error";
+      try {
+        const r = await engine.withAppSession({ userId: null }, (session) => emitirNotificacion(session, { evento: "superadmin.llm.sin_saldo", organizationId: null, clave: hora }));
+        estado = r.estado;
+      } catch {
+        // sin base: el aviso saliente sigue.
+      }
+      if (estado === "sin_nuevas") return;
+      await alertas?.notificar({
+        tipo: "openrouter_sin_saldo",
+        severidad: "critica",
+        titulo: "OpenRouter se quedó sin saldo: los agentes no pueden contestar",
+        detalle: "OpenRouter rechazó una llamada por falta de saldo (código 402). El agente de WhatsApp, el de voz y el Copiloto de todos los negocios dejan de responder hasta que recargues. Entra a tu cuenta de OpenRouter, sección Credits, y agrega saldo (o activa la recarga automática). No hay que reiniciar nada: al recargar vuelven solos.",
+        href: "/superadmin/costos-facturacion?tab=consumo",
+      });
+    };
+    enviarEnSegundoPlano(avisar());
+  };
 }
 
 /** Circuit breaker del gateway: el store compartido (o en memoria) con las claves prefijadas por entorno. Con `engine`,
@@ -243,7 +277,7 @@ export function buildAgentModelAlternatives(env: ApiEnv, role: string, models: L
  * real que construir (ver el `throw` explícito al inicio de
  * `buildProductionDeps`).
  */
-export function buildProductionLlmGateway(env: ApiEnv, engine: TenancyEngine, killSwitch?: GatewayKillSwitch): LlmGateway | undefined {
+export function buildProductionLlmGateway(env: ApiEnv, engine: TenancyEngine, killSwitch?: GatewayKillSwitch, onSinSaldo?: (providerId: string) => void): LlmGateway | undefined {
   if (!hasAnyProvider(env)) return undefined;
   const models = loadLlmModelsConfig(env);
 
@@ -257,6 +291,7 @@ export function buildProductionLlmGateway(env: ApiEnv, engine: TenancyEngine, ki
     roleTurnStore: new ProductionRoleDailyTurnStore(engine),
     // Interruptor de plataforma (kill switch por agente/global) -- opcional.
     killSwitch,
+    ...(onSinSaldo ? { onSinSaldo } : {}),
   });
 
   for (const role of new Set([...ALL_PRODUCTION_ROLES, ...DATA_CHAT_RETRY_ROLES, ...NEW_PLATFORM_LLM_ROLES])) {
@@ -307,7 +342,7 @@ export const RESUMEN_DIARIO_LLM_BUDGET_LIMITS: GatewayBudgetLimits = {
  * narrativa por LLM -- se usa la plantilla determinista, nunca se finge una
  * llamada.
  */
-export function buildResumenDiarioLlmGateway(env: ApiEnv, killSwitch?: GatewayKillSwitch): LlmGateway | undefined {
+export function buildResumenDiarioLlmGateway(env: ApiEnv, killSwitch?: GatewayKillSwitch, onSinSaldo?: (providerId: string) => void): LlmGateway | undefined {
   if (!hasAnyProvider(env)) return undefined;
 
   const gateway = new LlmGateway({
@@ -315,6 +350,7 @@ export function buildResumenDiarioLlmGateway(env: ApiEnv, killSwitch?: GatewayKi
     budgetStore: new InMemoryBudgetLedgerStore(),
     budgetLimits: RESUMEN_DIARIO_LLM_BUDGET_LIMITS,
     killSwitch,
+    ...(onSinSaldo ? { onSinSaldo } : {}),
   });
   gateway.registerLadder(RESUMEN_DIARIO_LLM_ROLE, buildRoleLadder(env, RESUMEN_DIARIO_LLM_ROLE, loadLlmModelsConfig(env))!);
   return gateway;

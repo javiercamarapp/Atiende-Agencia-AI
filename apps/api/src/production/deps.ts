@@ -15,7 +15,7 @@ import { createHmac } from "node:crypto";
 import { OPCIONES_LOGS, scrubValor } from "@atiende/core-pii";
 import type { ObservabilidadTurno, WhatsAppTurnHandler } from "@atiende/domain-restaurantes";
 import type { RestaurantesRepository, WhatsAppLlmAgentOptions } from "@atiende/domain-restaurantes";
-import { GeminiLiveProvider, contextoPrecargadoDeEntorno, PostgresAgregadosRepository, PostgresMapasRepository, PostgresReportesOpsRepository, crearHookAgregados, PostgresAutopilotoRepository, crearHooksAutopilotoTurnoPostgres, evaluarAlertasVozDelSistema, PostgresCierreRepository, PostgresConversacionesRepository, PostgresDemoRepository, PostgresHandoffAgentGate, PostgresPrivacidadRepository, PostgresRepartidorPerfilRepository, PostgresVozKpiRepository, PostgresVozLlamadaRepository, PostgresVozRepository, PostgresWhatsappKpiRepository, createLlmWhatsAppTurnHandler as createRestaurantesLlmWhatsAppTurnHandler, hashTelefonoParaLogs, PostgresAjustesAgenteRepository, leerCerebroV2, temperaturaEfectivaWhatsapp, normalizarBaseMenuPdf, PostgresCobrosRepository, PostgresPropuestasRepository } from "@atiende/domain-restaurantes";
+import { GeminiLiveProvider, contextoPrecargadoDeEntorno, PostgresAgregadosRepository, PostgresMapasRepository, PostgresOperacionPanelRepository, PostgresReportesOpsRepository, crearHookAgregados, PostgresAutopilotoRepository, crearHooksAutopilotoTurnoPostgres, evaluarAlertasVozDelSistema, PostgresCierreRepository, PostgresConversacionesRepository, PostgresDemoRepository, PostgresHandoffAgentGate, PostgresPrivacidadRepository, PostgresRepartidorPerfilRepository, PostgresVozKpiRepository, PostgresVozLlamadaRepository, PostgresVozRepository, PostgresWhatsappKpiRepository, createLlmWhatsAppTurnHandler as createRestaurantesLlmWhatsAppTurnHandler, hashTelefonoParaLogs, PostgresAjustesAgenteRepository, leerCerebroV2, temperaturaEfectivaWhatsapp, normalizarBaseMenuPdf, PostgresCobrosRepository, PostgresPropuestasRepository } from "@atiende/domain-restaurantes";
 import { PostgresCfoRepository as PostgresCfoRestaurantesRepository } from "@atiende/domain-restaurantes/cfo/postgres";
 import {
   openManagedPostgres,
@@ -70,6 +70,7 @@ import { buildProductionDataChat } from "../data-chat/deps.ts";
 import {
   buildProductionLlmGateway,
   buildResumenDiarioLlmGateway,
+  crearAvisoSinSaldo,
   loadLlmModelsConfig,
   RESTAURANTES_WHATSAPP_AGENT_ESCALATED_ROLE,
   RESTAURANTES_WHATSAPP_AGENT_ROLE,
@@ -199,14 +200,17 @@ export function buildProductionDeps(): AppDeps {
     (await engine.withAppSession({ userId: null }, (db) => new PostgresPlatformSwitchRepository(db).getBlocked())).blocked,
   );
   const gatewayKillSwitch = { blockedBy: (role: string) => platformSwitchGuard.agentBlockedBy(role) };
-  const llmGateway = buildProductionLlmGateway(env, engine, gatewayKillSwitch);
+  // Alertas salientes (PL-04): solo envia por los canales cuyas variables esten configuradas.
+  const alertas = crearDespachadorAlertas(configAlertasDesdeEnv(process.env, env.resend));
+  const avisoSinSaldo = crearAvisoSinSaldo(engine, alertas);
+  const llmGateway = buildProductionLlmGateway(env, engine, gatewayKillSwitch, avisoSinSaldo);
 
   // Gateway LLM DEDICADO al resumen diario -- SEPARADO del gateway de arriba
   // a propósito (nunca ata la narrativa del resumen a un `organization_id`
   // real, ver el comentario largo de `../resumen-diario/redaccion.ts` y
   // `./llm-gateway.ts::buildResumenDiarioLlmGateway`). Mismo criterio
   // fail-closed: `undefined` sin ningún proveedor configurado.
-  const resumenDiarioLlmGateway = buildResumenDiarioLlmGateway(env, gatewayKillSwitch);
+  const resumenDiarioLlmGateway = buildResumenDiarioLlmGateway(env, gatewayKillSwitch, avisoSinSaldo);
 
 
   // Dispatcher real de WhatsApp saliente — `undefined` si `WHATSAPP_ACCESS_TOKEN` no
@@ -281,6 +285,7 @@ export function buildProductionDeps(): AppDeps {
     // Agregados por validar (migración 099): cada operación degrada con SAVEPOINT a "no disponible" contra la base sin migrar.
     agregadosRepo: (db) => new PostgresAgregadosRepository(db),
     mapasRepo: (db) => new PostgresMapasRepository(db),
+    operacionPanelRepo: (db) => new PostgresOperacionPanelRepository(db),
     reportesOpsRepo: (db) => new PostgresReportesOpsRepository(db),
     cobrosRepo: (db) => new PostgresCobrosRepository(db),
     propuestasRepo: (db) => new PostgresPropuestasRepository(db),
@@ -347,8 +352,7 @@ export function buildProductionDeps(): AppDeps {
     contratosRepo: (db) => new PostgresContratosRepository(db),
     privacidadPlataformaRepo: (db) => new PostgresPlataformaPrivacidadRepository(db),
     platformSwitchGuard,
-    // Alertas salientes (PL-04): solo envia por los canales cuyas variables esten configuradas.
-    alertas: crearDespachadorAlertas(configAlertasDesdeEnv(process.env, env.resend)),
+    alertas,
     llmGateway,
     // Control de gasto de API de LLM (back office de plataforma) — sesión de
     // sistema igual que `coreRepo`, ver ./llm-usage-repository.ts.

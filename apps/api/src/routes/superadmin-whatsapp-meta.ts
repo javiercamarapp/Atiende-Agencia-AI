@@ -1,6 +1,7 @@
 // Credenciales de Meta (WhatsApp Cloud API) por organizacion, vista del SUPERADMIN (migracion 0090).
 //
 //   GET  /superadmin/organizaciones/:id/whatsapp-meta                              credenciales (solo metadatos) y numeros de la org
+//   GET  /superadmin/organizaciones/:id/whatsapp-meta/plantillas                   catalogo de plantillas y su estado en Meta (solo lectura)
 //   POST /superadmin/organizaciones/:id/whatsapp-meta/credenciales                 registrar una app de Meta (step-up MFA)
 //   PUT  /superadmin/organizaciones/:id/whatsapp-meta/credenciales/:cid            rotar secreto, token, verify token o etiqueta (step-up)
 //   POST /superadmin/organizaciones/:id/whatsapp-meta/credenciales/:cid/revocar    revocar: borra los sobres y libera sus numeros (step-up)
@@ -15,11 +16,14 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { rateLimit } from "@atiende/core-ratelimit";
+import { MetaGraphReadError } from "@atiende/whatsapp-gateway";
 import { Errors } from "../errors.ts";
 import { requestActor } from "../http-security.ts";
 import { aadCredencialMeta, asignarNumero, hashVerifyToken, listarParaSuperadmin, registrarCredencial, revocarCredencial, rotarCredencial } from "../whatsapp-credenciales/index.ts";
 import type { ResultadoEscritura, WhatsAppMetaDeps } from "../whatsapp-credenciales/index.ts";
 import type { AppDeps } from "../deps.ts";
+import { plantillasAprobadas } from "../mensajeria/aprobadas.ts";
+import { PLANTILLAS_META, cuerpoCreacionMeta, vistaPrevia } from "../mensajeria/plantillas-meta.ts";
 
 export const WHATSAPP_META_SIN_LLAVE = "Las credenciales de Meta por organización no están activas en este despliegue: falta configurar WHATSAPP_CREDENTIALS_KEY en la API.";
 export const WHATSAPP_META_NO_MIGRADA = "Las credenciales de Meta por organización todavía no están disponibles en esta base (falta aplicar la migración 0090_whatsapp_credenciales_meta).";
@@ -116,6 +120,53 @@ export function superadminWhatsappMetaRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     const r = await deps.engine.withAppSession({ userId: callerId }, (db) => listarParaSuperadmin(db, callerId, organizationId));
     if (!r.disponible) return c.json({ disponible: false, motivo: "no_migrada", mensaje: WHATSAPP_META_NO_MIGRADA, credenciales: [], numeros: [] });
     return c.json({ disponible: true, credenciales: r.credenciales, numeros: r.numeros });
+  });
+
+  // Los textos se devuelven SIEMPRE (son los del repositorio); el estado en Meta, solo si la cuenta tiene una app propia que se pueda leer. Ni el token ni el
+  // detalle del error de Meta salen en la respuesta.
+  app.get(`${ruta}/plantillas`, async (c) => {
+    const organizationId = orgDe(c);
+    const meta = deps.whatsappMeta;
+    let estadoLectura: "leida" | "sin_llave" | "sin_credencial" | "no_disponible" = "sin_llave";
+    let propias: Awaited<ReturnType<WhatsAppMetaDeps["resolutor"]["todas"]>> = [];
+    if (meta) {
+      try {
+        propias = (await meta.resolutor.todas()).filter((x) => x.organizationId === organizationId);
+        estadoLectura = propias.length === 0 ? "sin_credencial" : "leida";
+      } catch {
+        estadoLectura = "no_disponible";
+      }
+    }
+    const cuentas = await Promise.all(
+      propias.map(async (cred) => {
+        const base = { credencialId: cred.id, wabaId: cred.wabaId };
+        if (!meta?.leerPlantillas) return { ...base, lectura: "no_disponible" as const, estados: new Map<string, string>() };
+        try {
+          const filas = await meta.leerPlantillas(cred.accessToken, cred.wabaId);
+          return { ...base, lectura: "ok" as const, estados: new Map(filas.filter((f) => f.language === "es_MX" && f.name && f.status).map((f) => [f.name!, f.status!])) };
+        } catch (err) {
+          const tokenInvalido = err instanceof MetaGraphReadError && err.tokenInvalido;
+          return { ...base, lectura: tokenInvalido ? ("token_invalido" as const) : ("no_disponible" as const), estados: new Map<string, string>() };
+        }
+      }),
+    );
+    const registradas = await plantillasAprobadas(deps, organizationId, PLANTILLAS_META.map((p) => p.nombre));
+    return c.json({
+      estado: estadoLectura,
+      cuentas: cuentas.map(({ credencialId, wabaId, lectura }) => ({ credencialId, wabaId, lectura })),
+      plantillas: PLANTILLAS_META.map((p) => ({
+        nombre: p.nombre,
+        categoria: p.categoria,
+        titulo: p.categoria === "AUTHENTICATION" ? "Código de acceso" : p.encabezado,
+        cuando: p.cuando,
+        vistaPrevia: vistaPrevia(p),
+        variables: p.variables,
+        cuerpoMeta: cuerpoCreacionMeta(p),
+        activaEnAtiende: registradas.has(p.nombre),
+        /** Una por cuenta leida; `null` = no existe en esa cuenta. */
+        enMeta: cuentas.filter((x) => x.lectura === "ok").map((x) => ({ wabaId: x.wabaId, estado: x.estados.get(p.nombre) ?? null })),
+      })),
+    });
   });
 
   app.post(`${ruta}/credenciales`, async (c) => {

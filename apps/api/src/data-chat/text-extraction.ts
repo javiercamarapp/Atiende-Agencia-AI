@@ -1,6 +1,5 @@
 // text-extraction.ts -- extracción de texto de PDF/texto plano para los adjuntos del Copiloto
-// (`adjuntos-analisis.ts`). Antes vivía en el paquete de licitaciones (retirado); se movió
-// aquí sin cambios de comportamiento porque el Copiloto de restaurantes la usa.
+// (`adjuntos-analisis.ts`). La usa el Copiloto de restaurantes.
 //
 // Cobertura honesta de esta ronda (idéntica a la del origen):
 //  - PDF con capa de texto: `pdfjs-dist` (build "legacy", el empaquetado
@@ -103,7 +102,7 @@ export function splitPersistedTextIntoPages(text: string): ExtractedPageText[] {
   return parts.map((t, i) => ({ page: i + 1, text: t }));
 }
 
-/** AE-05: límites anti "PDF bomb" -- un PDF real de licitación (bases + anexos) nunca debería acercarse a estos límites; existen para acotar el costo de procesar un archivo adversarial, no para restringir el uso normal. */
+/** AE-05: límites anti "PDF bomb" -- un PDF real nunca debería acercarse a estos límites; existen para acotar el costo de procesar un archivo adversarial, no para restringir el uso normal. */
 const MAX_PDF_PAGES = 500;
 const MAX_EXTRACTED_TEXT_LENGTH = 5_000_000; // ~5MB de texto extraído.
 /** R6-11: presupuesto de tiempo de pared para el bucle página-a-página de un solo PDF, comprobado ENTRE páginas (no interrumpe una página a medio parsear -- el margen real es este valor más el costo de la página más lenta en curso). */
@@ -284,8 +283,7 @@ async function extractPdfPages(buffer: Buffer): Promise<PdfExtractionResult> {
 }
 
 /**
- * Convierte los bytes de un archivo subido (bases de licitación, propuestas,
- * contrato firmado, ...) en texto por página REAL. `opts.mimeType`/
+ * Convierte los bytes de un archivo subido (menú, factura, contrato firmado, ...) en texto por página REAL. `opts.mimeType`/
  * `opts.filename` son solo PISTAS (el propio contenido, `looksLikePdf`, es
  * la fuente de verdad para decidir la rama PDF) -- ver
  * `technicalProposal.ts::resolveDocumentText`/`contractDocuments.ts` para

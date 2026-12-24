@@ -121,10 +121,10 @@ export function superadminCostosRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     filas.sort((a, b) => RIESGO_ORDEN[a.riesgo] - RIESGO_ORDEN[b.riesgo] || b.costoMicroUsd.total - a.costoMicroUsd.total || a.nombre.localeCompare(b.nombre));
 
     const supuestos = [
-      "El LLM sale de core.llm_usage_daily; voz, WhatsApp, telefonia, SMS, correo y storage salen de core.usage_cost_event. Ningun evento se cuenta dos veces.",
-      "El ingreso es el esperado segun el plan asignado (base + asientos facturables x precio por asiento), no lo cobrado por Stripe.",
+      "El costo de IA sale del consumo registrado cada día; voz, WhatsApp, telefonía, SMS, correo y almacenamiento, de cada uso registrado. Nada se cuenta dos veces.",
+      "El ingreso es el esperado según el plan asignado (base + asientos facturables por el precio de cada asiento), no lo cobrado por Stripe.",
       fx ? `Tipo de cambio ${fx.mxnPorUsd} MXN/USD del ${fx.fecha} (fuente: ${fx.fuente}).` : "No hay tipo de cambio configurado: el costo en MXN y el margen no se calculan hasta capturar uno.",
-      "Los costos de voz, WhatsApp y telefonia son estimados hasta conciliarlos con la factura del proveedor.",
+      "Los costos de voz, WhatsApp y telefonía son estimados hasta conciliarlos con la factura del proveedor.",
     ];
     return c.json({
       disponible: true,

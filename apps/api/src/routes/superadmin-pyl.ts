@@ -29,7 +29,7 @@ import { construirFilasCfo, tipoCambioDeFilas } from "../cfo/filas.ts";
 import { traducirErrorSeguridad } from "./superadmin-mfa.ts";
 import type { AppDeps } from "../deps.ts";
 
-export const PYL_NO_DISPONIBLE = "El P&L por vertical y cliente todavía no está disponible en este despliegue (falta aplicar la migración 0030_superadmin_cfo_dashboard).";
+export const PYL_NO_DISPONIBLE = "Los resultados por cuenta todavía no están disponibles: falta actualizar la base de datos.";
 export const INFRA_NO_DISPONIBLE = "La captura de infraestructura compartida todavía no está disponible en este despliegue (falta aplicar la migración 0032_superadmin_pyl_infra).";
 const MES_RE = /^(\d{4})-(0[1-9]|1[0-2])$/u;
 const EXPORT_RATE_LIMIT = { max: 30, windowMs: 5 * 60_000 } as const;
@@ -148,12 +148,12 @@ export function superadminPylRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
 
     const supuestos = [
       "Ingreso reconocido = ingreso esperado del mes según el plan asignado (base + asientos facturables x precio por asiento) de las organizaciones activas con suscripción no cancelada; no es lo cobrado por Stripe. Una organización inactiva o cancelada reconoce 0; una activa sin plan o con plan sin precio queda «sin ingreso» y NO entra a los márgenes.",
-      "Mes en curso: plan vigente hoy. Mes cerrado: foto mensual de ingreso guardada por el cron de alertas CFO; sin foto, el ingreso del mes es «sin foto» (nunca 0).",
-      "COGS directo = LLM (core.llm_usage_daily) + voz + WhatsApp + telefonía + otros (SMS, correo, storage; core.usage_cost_event), convertido con el tipo de cambio vigente de cada mes. Voz, WhatsApp y telefonía son estimados hasta conciliarlos con la factura del proveedor.",
-      "Infra prorrateada = conceptos de infraestructura compartida capturados para el mes (Vercel, base de datos, etc.), repartidos entre las organizaciones en proporción a su COGS directo, en centavos exactos. Sin captura del mes no hay margen bruto, solo margen de contribución.",
-      "Margen de contribución = ingreso - COGS directo. Margen bruto = ingreso - COGS directo - infra prorrateada. Los márgenes de un agregado solo cuentan organizaciones con ingreso conocido; el costo de las demás se muestra aparte.",
-      "El movimiento de MRR (expansión, contracción, churn) usa la foto mensual del mes anterior; mientras no exista, sale «no disponible».",
-      "Caja, cuentas por cobrar y pagos reales no tienen fuente en el modelo: el P&L es de devengo esperado, no de caja.",
+      "Mes en curso: plan vigente hoy. Mes cerrado: foto mensual de ingreso guardada automáticamente; sin foto, el ingreso del mes es «sin foto» (nunca 0).",
+      "Costo directo = IA + voz + WhatsApp + telefonía + otros (SMS, correo, almacenamiento), convertido con el tipo de cambio vigente de cada mes. Voz, WhatsApp y telefonía son estimados hasta conciliarlos con la factura del proveedor.",
+      "Infra prorrateada = conceptos de infraestructura compartida capturados para el mes (Vercel, base de datos, etc.), repartidos entre las organizaciones en proporción a su costo directo, en centavos exactos. Sin captura del mes no hay margen bruto, solo margen de contribución.",
+      "Margen de contribución = ingreso - costo directo. Margen bruto = ingreso - costo directo - infra prorrateada. Los márgenes de un agregado solo cuentan organizaciones con ingreso conocido; el costo de las demás se muestra aparte.",
+      "El movimiento de MRR (altas, aumentos, bajas y cancelaciones) usa la foto mensual del mes anterior; mientras no exista, sale «no disponible».",
+      "Caja, cuentas por cobrar y pagos reales no tienen fuente en el modelo: los resultados son lo esperado, no de caja.",
     ];
     const infraCapturaDisponible = datos.infra !== null && datos.infra.availability === "available";
     return { disponible: true, mes, mesPrevio: previo, tipoCambio: a.fx, infraCapturaDisponible, pyl: a.pyl, previo: p.pyl, comparativo: compararPyl(a.pyl, p.pyl), movimientoMrr, supuestos };

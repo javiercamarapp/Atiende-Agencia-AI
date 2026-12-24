@@ -2,7 +2,7 @@ export type SeveridadAlertaSaliente = "critica" | "alta" | "media";
 
 /** Alerta YA redactada: nada de aqui dentro debe contener secretos ni datos personales. */
 export interface AlertaSaliente {
-  /** Identificador estable del TIPO de alerta (p. ej. "cron_error:/internal/hoteles/night-audit").
+  /** Identificador estable del TIPO de alerta (p. ej. "cron_error:/internal/restaurantes/email-dispatch").
    *  El piso por hora se cuenta por este tipo y por destino. */
   readonly tipo: string;
   readonly severidad: SeveridadAlertaSaliente;

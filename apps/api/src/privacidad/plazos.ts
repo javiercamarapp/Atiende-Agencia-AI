@@ -29,7 +29,7 @@ export function plazoDe(row: Pick<ArcoRequestRow, "isOpen" | "dueAtMs">, nowMs: 
   return { estado: restanteMs <= ARCO_POR_VENCER_DIAS * DIA_MS ? "por_vencer" : "en_plazo", diasRestantes: dias, venceEnMs: row.dueAtMs };
 }
 
-/** Referencia corta (8 primeros caracteres del id, mayusculas): mismo criterio que el folio de citas y restaurantes. */
+/** Referencia corta (8 primeros caracteres del id, mayusculas): mismo criterio que el folio de restaurantes. */
 export function referenciaDe(requestId: string): string {
   return requestId.replace(/-/g, "").slice(0, 8).toUpperCase();
 }

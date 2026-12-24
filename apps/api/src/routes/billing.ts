@@ -10,12 +10,10 @@
 // mismo motivo que `superadmin.ts`/`notifications.ts`: es infraestructura de
 // PLATAFORMA, cruzada a las 6 verticales, nunca de un solo vertical.
 //
-// Distinto de `routes/verticals/hoteles/cfdi.ts` (timbrado fiscal) y del riel de
-// cobro al HUÉSPED de `hoteles-payments-port.ts` -- esto es la suscripción que
+// Esto es la suscripción que
 // Atiende le cobra a la ORGANIZACIÓN cliente por usar la plataforma.
 //
-// Patrón "sin credenciales reales -> 503 honesto" idéntico al ya usado en
-// `routes/verticals/hoteles/cfdi.ts` (PAC sin CSD configurado): nunca se simula
+// Patrón "sin credenciales reales -> 503 honesto": nunca se simula
 // una URL de checkout ni se procesa un webhook sin poder verificar su firma.
 import { Hono } from "hono";
 import { authMiddleware } from "@atiende/core-auth";

@@ -9,7 +9,7 @@ export interface CronAgente {
 export const AGENTES_CRON: Readonly<Record<string, CronAgente>> = {
   "/internal/restaurantes/email-dispatch": { vertical: "restaurantes", nombre: "Despacho de correo de restaurantes" },
   "/internal/restaurantes/promover-programados": { vertical: "restaurantes", nombre: "Promoción de pedidos programados" },
-  "/internal/restaurantes/softrestaurant-dispatch": { vertical: "restaurantes", nombre: "Envío a SoftRestaurant" },
+  "/internal/restaurantes/whatsapp/turnos-huerfanos": { vertical: "restaurantes", nombre: "Rescate de mensajes de WhatsApp sin respuesta" },
   "/internal/restaurantes/voz-huerfanas": { vertical: "restaurantes", nombre: "Cierre de llamadas de voz sin cierre" },
   "/internal/restaurantes/cierres-dia": { vertical: "restaurantes", nombre: "Cierre del día y resumen semanal" },
   "/internal/restaurantes/repartidor-licencias": { vertical: "restaurantes", nombre: "Aviso de licencias de repartidor por vencer" },

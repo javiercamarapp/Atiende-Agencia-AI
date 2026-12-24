@@ -8,24 +8,11 @@
 //
 // A diferencia de `./index.ts` (entrypoint de Node.js "puro", que deliberadamente NO
 // arranca nada), este archivo SÍ construye deps reales de producción
-// (`./production/deps.ts`) — la mayoría de los puertos (coreRepo, restaurantesRepo/
-// hotelesRepo/citasRepo/licitacionesRepo/despachosRepo/rentasRepo, despachosAuditSink,
-// hotelesFraudeAuditSink, hotelesCfdiPort, rentasCalendarSyncRepo/rentasIcalFeedPort,
-// rentasMensajeriaRepo, rentasOwnerPortalRepo, citasGoogleCalendarPortResolver) ya son
-// adaptadores reales de punta a punta. Actualizado (barrido de documentación,
-// rondas 13/14/16): este comentario ANTES decía que `despachosAuditSink` seguía
-// fallando explícito "sin adaptador/credenciales todavía" — ya no es cierto, ver
-// `./production/despachos-audit-sink.ts`. Lo que SÍ sigue fallando explícito, cada
-// uno por su propia razón documentada en `./production/not-ready.ts`/`./env.ts`:
-// `hotelesPaymentsPort` (sin adaptador de cobro todavía), `turnHandler`/
-// `hotelesTurnHandler`/`citasTurnHandler` (sin NINGUNA API key de proveedor LLM
-// configurada, ver `./production/llm-gateway.ts`), el dispatcher de WhatsApp
-// saliente (sin `WHATSAPP_ACCESS_TOKEN`), `citasGoogleCalendarPortResolver` (sin
-// `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`/`GOOGLE_OAUTH_REDIRECT_BASE_URL`),
-// `hotelesCfdiPort` (sin CSD/credenciales reales de un PAC), y
-// `rentasCanalMensajeria`/`rentasOnboardingRepo` (sin credenciales de partner de
-// canal / sin sesión `service_role` respectivamente) — ver `docs/DEPLOY.md` §0.2
-// para el detalle completo, actualizado en el mismo barrido.
+// (`./production/deps.ts`) — coreRepo y restaurantesRepo ya son adaptadores reales de punta a
+// punta. Lo que sigue fallando explícito, cada uno por su propia razón documentada en
+// `./production/not-ready.ts`/`./env.ts`: `turnHandler` (sin NINGUNA API key de proveedor
+// LLM configurada, ver `./production/llm-gateway.ts`) y el dispatcher de WhatsApp saliente
+// (sin `WHATSAPP_ACCESS_TOKEN`) — ver `docs/DEPLOY.md` §0.2 para el detalle completo.
 import { instalarScrubEnConsola } from "@atiende/core-pii";
 import { handle } from "hono/vercel";
 import { buildApp } from "./app.ts";

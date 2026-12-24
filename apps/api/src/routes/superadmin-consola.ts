@@ -44,14 +44,14 @@ const TZ = "America/Mexico_City";
 const DIAS_SERIE = 14;
 
 const RAZONES: Readonly<Record<string, string>> = {
-  no_migrado: "No disponible aún: falta aplicar la migración 0042_superadmin_consola_resumen en este despliegue.",
+  no_migrado: "No disponible aún: falta actualizar la base de datos.",
   error: "No se pudo leer esta fuente; el resto del resumen sigue disponible.",
-  fuente_no_migrada: "No disponible aún: la migración de esta vertical no está aplicada en este despliegue.",
-  sin_whatsapp: "Sin fuente: esta vertical no guarda conversaciones de WhatsApp.",
-  sin_operaciones_con_fuente: "Sin fuente: ninguna vertical tiene un registro de operaciones disponible.",
-  sin_bitacora: "No se pudo registrar la lectura del MRR en la bitácora; por seguridad no se ejecuta.",
-  requiere_step_up: "El MRR exige verificación MFA reciente (step-up) en esta configuración.",
-  mrr_sin_repositorio: "No disponible aún: falta aplicar la migración 0030_superadmin_cfo_dashboard en este despliegue.",
+  fuente_no_migrada: "No disponible aún: falta actualizar la base de datos.",
+  sin_whatsapp: "Sin conversaciones de WhatsApp registradas.",
+  sin_operaciones_con_fuente: "Sin pedidos disponibles para contar.",
+  sin_bitacora: "No se pudo registrar esta consulta; por seguridad no se muestra.",
+  requiere_step_up: "El ingreso mensual se abre con tu código de verificación.",
+  mrr_sin_repositorio: "No disponible aún: falta actualizar la base de datos.",
   sin_base: "Sin base de comparación: los 7 días previos no tienen consumo.",
 };
 

@@ -8,6 +8,11 @@ import { ApiError, requestId } from "@atiende/core-auth";
 import { DatabaseBusyError } from "@atiende/db";
 import type { AppDeps } from "./deps.ts";
 import { logEvent } from "./logger.ts";
+import { crearAgrupadorErrores, rutaSinIds } from "./alertas/index.ts";
+import { enviarEnSegundoPlano } from "./en-segundo-plano.ts";
+import { SWITCHABLE_CRONS } from "./platform-switches.ts";
+import { erroresNavegadorRoutes } from "./routes/errores-navegador.ts";
+import { descripcionSeguraDeError } from "@atiende/domain-restaurantes";
 import { cabecerasSeguridadApi } from "./cabeceras-seguridad.ts";
 import { originGuard, sinCacheEnSesion } from "./origin-guard.ts";
 import { demoAgentsRoutes } from "./routes/demo-agents.ts";
@@ -70,8 +75,7 @@ export function buildApp(deps: AppDeps): Hono {
   // como `string` no-opcional. Montado aquí, primero que nada, para TODA ruta
   // (incluidas las públicas/internas que no pasan por `authMiddleware`) — ver
   // `./logger.ts` (`logEvent`) para cómo el resto de logs estructurados de esta
-  // app ahora incluyen este mismo id, y `docs/OBSERVABILIDAD.md` para el detalle
-  // completo de qué correlaciona y qué no.
+  // app ahora incluyen este mismo id.
   app.use("*", requestId());
 
   // Cabeceras de seguridad (HSTS, nosniff, anti-framing, CSP restrictiva de API, etc.)
@@ -85,9 +89,11 @@ export function buildApp(deps: AppDeps): Hono {
     app.use(prefijo, sinCacheEnSesion());
   }
 
+  const errores = crearAgrupadorErrores(deps.alertas);
+
   app.onError((err, c) => {
     if (err instanceof ApiError) {
-      return c.json({ code: err.code, message: err.message }, err.status as 400 | 401 | 403 | 404 | 409 | 413 | 429 | 503, err.headers);
+      return c.json({ code: err.code, message: err.message, ...(err.details ? { details: err.details } : {}) }, err.status as 400 | 401 | 403 | 404 | 409 | 413 | 429 | 503, err.headers);
     }
     // Pool de conexiones saturado (sobrecarga transitoria, ver `DatabaseBusyError`): 503 reintentable, no 500. Meta y los
     // clientes HTTP reintentan; el ledger de mensajes entrantes y la idempotencia de pedidos evitan duplicados.
@@ -96,11 +102,16 @@ export function buildApp(deps: AppDeps): Hono {
       return c.json({ code: "service_busy", message: "Servicio ocupado. Intenta de nuevo en unos segundos." }, 503, { "Retry-After": "2" });
     }
     logEvent(c, "error", "apps_api_error_interno", { message: err instanceof Error ? err.message : String(err) });
+    // Aviso saliente del 500, agrupado por ruta y clase. Los crons ya avisan por su cuenta (`withHeartbeat`).
+    if (!SWITCHABLE_CRONS.includes(c.req.path)) {
+      enviarEnSegundoPlano(errores.registrar({ origen: "api", ruta: `${c.req.method} ${rutaSinIds(c.req.path)}`, clase: descripcionSeguraDeError(err) }), deps.enSegundoPlano);
+    }
     return c.json({ code: "internal_error", message: "Error interno" }, 500);
   });
 
   // /health real (BD + latidos + rate limiter, degrada a 503), ver routes/health.ts.
   app.route("/", healthRoutes(deps));
+  app.route("/", erroresNavegadorRoutes(deps, errores));
 
   app.route("/", authRoutes(deps));
   app.route("/", authGoogleRoutes(deps));

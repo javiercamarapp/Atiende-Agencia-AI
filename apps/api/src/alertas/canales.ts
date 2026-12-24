@@ -2,7 +2,8 @@
 // Ninguno lanza: cada uno devuelve un resultado tipado. Todos reciben `fetchImpl` inyectable --
 // los tests NUNCA hacen una peticion de red real.
 import { createHmac } from "node:crypto";
-import { escapeHtml, renderCorreo } from "@atiende/core-email";
+import { correoAlertaPlataforma } from "@atiende/core-email";
+import { enLenguajeClaro } from "./lenguaje-claro.ts";
 import type { AlertaSaliente } from "./tipos.ts";
 
 export type FetchLike = (url: string, init: RequestInit) => Promise<Response>;
@@ -13,13 +14,6 @@ export interface ResultadoCanal {
   readonly ok: boolean;
   /** Detalle corto y SIN secretos (codigo HTTP o motivo). */
   readonly detalle: string;
-}
-
-const COLOR_SEVERIDAD: Record<AlertaSaliente["severidad"], string> = { critica: "#B91C1C", alta: "#B45309", media: "#1D4ED8" };
-
-function textoPlano(a: AlertaSaliente): string {
-  const contexto = a.contexto ? `\n\n${Object.entries(a.contexto).map(([k, v]) => `${k}: ${typeof v === "string" ? v : JSON.stringify(v)}`).join("\n")}` : "";
-  return `[${a.severidad.toUpperCase()}] ${a.titulo}\n\n${a.detalle}${a.href ? `\n\nVer: ${a.href}` : ""}${contexto}`;
 }
 
 // ── Correo (Resend) ─────────────────────────────────────────────────────────
@@ -34,22 +28,12 @@ export interface OpcionesCorreo {
 }
 
 export async function enviarAlertaPorCorreo(o: OpcionesCorreo): Promise<ResultadoCanal> {
-  const a = o.alerta;
-  const subject = `[${a.severidad}] ${a.titulo}`.slice(0, 200);
-  const html = renderCorreo({
-    titulo: a.titulo,
-    preheader: a.detalle.slice(0, 140),
-    etiqueta: { texto: `Alerta ${a.severidad}`, color: COLOR_SEVERIDAD[a.severidad] },
-    parrafosHtml: [escapeHtml(a.detalle)],
-    nota: "Alerta automatica de plataforma. Los datos sensibles ya fueron redactados; no contiene informacion de clientes.",
-    marcaTagline: "atiende · alertas de plataforma",
-    piePorQueLlego: "Recibes este correo porque tu direccion esta configurada como destino de alertas de plataforma en Atiende.",
-  });
+  const correo = correoAlertaPlataforma({ severidad: o.alerta.severidad, href: o.alerta.href, ...enLenguajeClaro(o.alerta) });
   try {
     const res = await o.fetchImpl("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${o.apiKey}`, "Content-Type": "application/json", "Idempotency-Key": o.claveIdempotencia },
-      body: JSON.stringify({ from: o.from, to: [o.to], subject, html, text: textoPlano(a) }),
+      body: JSON.stringify({ from: o.from, to: [o.to], subject: correo.asunto, html: correo.html, text: correo.texto }),
       signal: AbortSignal.timeout(TIMEOUT_CANAL_MS),
     });
     return res.ok ? { ok: true, detalle: `http_${res.status}` } : { ok: false, detalle: `http_${res.status}` };

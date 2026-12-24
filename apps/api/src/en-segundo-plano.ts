@@ -13,6 +13,12 @@ export function waitUntilDeVercel(): ((p: Promise<unknown>) => void) | null {
   return typeof waitUntil === "function" ? (p) => waitUntil(p) : null;
 }
 
+/** Deja una tarea best-effort corriendo tras la respuesta sin esperarla. Con Vercel la sostiene `waitUntil`; fuera de Vercel solo se lanza. Nunca rechaza. */
+export function enviarEnSegundoPlano(tarea: Promise<unknown>, sostener: ((p: Promise<unknown>) => void) | null | undefined = undefined): void {
+  const segura = tarea.catch(() => undefined);
+  (sostener ?? waitUntilDeVercel())?.(segura);
+}
+
 /** `WHATSAPP_TURNO_ASINCRONO` (1/true/on/si): turno asincrono del webhook de WhatsApp de restaurantes para TODAS las organizaciones (sin ella, solo las de
  * cerebro v2). Apagada por omision. Vive aqui (y no en production/deps.ts) porque tambien la lee el barredor de turnos huerfanos. */
 export function turnoAsincronoDeEntorno(env: NodeJS.ProcessEnv = process.env): boolean {

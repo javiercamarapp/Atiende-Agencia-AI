@@ -5,20 +5,18 @@
 // por `production/llm-gateway.ts` al construir el `LlmGateway` real.
 //
 // Ambos abren su PROPIA sesión de SISTEMA (`engine.withAppSession({userId:
-// null}, ...)`) en cada llamada, MISMO patrón que
-// `ProductionDespachosAuditSink`/`ProductionHotelesFraudeAuditSink`: el
+// null}, ...)`) en cada llamada: el
 // `LlmGateway` es un singleton de proceso que vive fuera de cualquier
 // transacción por-request (lo comparten las 8 escaleras de las 6 verticales,
 // ver `llm-gateway.ts`), así que no hay ningún `TenantDbSession` por-request
 // que reutilizar aquí — las funciones SQL que invoca
 // (`core.record_llm_usage`/`core.reserve_llm_monthly_budget`/
 // `core.settle_llm_monthly_budget`) son `security definer` internas, sin
-// `p_caller_id` (ver la migración), exactamente igual que
-// `despachos.record_audit_log`.
+// `p_caller_id` (ver la migración).
 //
 // DOS criterios de fallo DISTINTOS, a propósito:
 //   - `ProductionLlmUsageRecorder` (observacional) — NUNCA lanza, mismo
-//     contrato que `AuditSink.record` (ver despachos-audit-sink.ts): un
+//     contrato que `AuditSink.record`: un
 //     Postgres caído aquí pierde una fila de auditoría de gasto, nunca tumba
 //     ni retrasa con un error una llamada al LLM que ya tuvo éxito (el
 //     gateway YA la envuelve en su propio try/catch antes de llamar aquí —

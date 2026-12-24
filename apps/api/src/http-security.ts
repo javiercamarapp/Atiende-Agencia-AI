@@ -44,10 +44,8 @@ export function secretMatches(req: Request, header: string, expected: string): b
  * Ninguna de las dos formas se vuelve obligatoria: un curl manual sigue funcionando
  * exactamente igual que antes con el header custom, sin tocar `Authorization`.
  *
- * Usada tanto por las rutas internas de citas (email-dispatch/reminders/
- * google-calendar-sync) como por las de licitaciones (discover-tenders/
- * deadline-reminders/alert-notifications/email-dispatch) — mismo problema,
- * mismo secreto compartido, una sola función.
+ * Usada por todas las rutas internas de cron (email-dispatch, whatsapp-dispatch, ...):
+ * mismo problema, mismo secreto compartido, una sola función.
  */
 export function internalOrCronSecretMatches(req: Request, expected: string): boolean {
   if (secretMatches(req, "x-atiende-internal-secret", expected)) return true;
@@ -93,7 +91,7 @@ export function requestActor(req: Request, secondary = ""): string {
 /** Lee el body crudo (texto) con un límite explícito de bytes — mismo candado que
  * `readJsonCapped` (content-length declarado Y tamaño real, por si el header
  * miente), reutilizado también por rutas que reciben texto plano en vez de JSON
- * (p. ej. `POST /despachos/:propertyId/cfdi/importar-xml`, un CFDI XML crudo). */
+ * (p. ej. un CSV o un XML crudo). */
 export async function readTextCapped(req: Request, maxBytes: number): Promise<string> {
   const length = Number(req.headers.get("content-length") ?? 0);
   if (!Number.isFinite(length) || length < 0 || length > maxBytes) {
