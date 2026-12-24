@@ -8,7 +8,7 @@ comentario de cabecera.
 | Grupo | Archivos | Qué hacen |
 |---|---|---|
 | Canales públicos / de sistema (sin `authMiddleware`) | `public.ts`, `demo-widget.ts`, `whatsapp.ts`, `voice-tools.ts`, `voice-auth.ts`, `transcripcion-voz.ts` | `POST .../orders` y `customers/lookup` solo con credenciales de voz (el checkout web público ya no existe), widget demo, webhook de WhatsApp (HMAC), herramientas HTTP del agente de voz con token por llamada, notas de voz de WhatsApp |
-| Efectos tras el commit | `email-dispatch.ts`, `softrestaurant-dispatch.ts`, `softrestaurant-wiring.ts`, `programados-interno.ts` | drenado de correo y de comandas, promoción de programados (crons de `vercel.json`) |
+| Efectos tras el commit | `email-dispatch.ts`, `softrestaurant-dispatch.ts`, `softrestaurant-wiring.ts`, `programados-interno.ts` | drenado de correo y promoción de programados (crons de `vercel.json`); el de comandas es manual (docs/CRONS.md) |
 | Panel de staff (`MANAGER_ROLES` u owner/admin) | `restaurantes.ts` (agregador), `admin-scope.ts`, `admin-catalog.ts`, `admin-branches.ts`, `admin-orders.ts`, `admin-customers.ts`, `admin-promotions.ts`, `admin-staff.ts`, `admin-config.ts`, `admin-modelo-pm.ts`, `admin-avisos.ts`, `auditoria.ts`, `exportaciones.ts` (+ `exportar-pdf.ts`), `privacidad.ts` | catálogo, sucursales, pedidos y su máquina de estados, clientes, promociones, cuentas, configuración, avisos, bitácora, exportaciones y derechos ARCO |
 | Agente, voz y conversaciones | `conversaciones-admin.ts`, `voz-admin.ts`, `admin-voice-secret.ts`, `voz-interno.ts`, `voz-kpi.ts`, `whatsapp-kpi.ts`, `admin-data-chat.ts`, `admin-softrestaurant.ts` | bandeja de handoff (tomar, responder, devolver, cerrar), callbacks y turnos; configuración y secreto de voz por sucursal; registro de llamadas; KPI; "Chatea con tus datos"; bandeja de comandas del POS |
 | Repartidor | `repartidor-orders.ts`, `repartidor-historial.ts`, `repartidor-perfil.ts`, `repartidor-licencias-interno.ts` | solo sus pedidos asignados (`en_camino`, `entregado`, `problema`), su día, su perfil y el barrido de licencias |
@@ -190,6 +190,7 @@ Configuración de staff, WhatsApp y zonas:
   comandas, avisosCocina, avisos: { disponible, candidatos, emitidas, sinNuevas, errores } }` (`avisosCocina` = avisos de programados que entraron a cocina).
 - Avisos (migración 043), `admin-avisos.ts`: `GET .../admin/avisos` (Mis avisos; owner/admin ven además la matriz del equipo
   y los umbrales), `PUT .../admin/avisos/preferencias` (propia, u owner/admin la de su equipo, con bitácora) y
+  `GET`/`PUT .../admin/avisos/correo` (owner/admin, interruptores propios de correo: avisos urgentes y resumen del día),
   `PUT .../admin/avisos/umbral` (owner/admin, minutos de gracia de la entrega tardía por sucursal, 10 a 240).
 - Al promover (cron y panel): se encola la comanda al POS con su hora, **propina y canal** (`encolarComandasDePromovidos`) y se avisa al staff
   (`avisarProgramadosPromovidos`): bandeja `order.programado_promovido` y campana `restaurantes.pedido.programado_en_cocina`, un aviso por pedido, sin

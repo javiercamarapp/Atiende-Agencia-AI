@@ -11,8 +11,8 @@ import { Hono } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { emitirNotificacion } from "@atiende/db";
-import { REPARTIDOR_ROLES, changeAssignedOrderStatus, isOrderStatus, maskPhone, toWhatsAppRecipient, OrderStatusTransitionError } from "@atiende/domain-restaurantes";
-import type { Order } from "@atiende/domain-restaurantes";
+import { cobroDePedido, REPARTIDOR_ROLES, changeAssignedOrderStatus, isOrderStatus, maskPhone, toWhatsAppRecipient, OrderStatusTransitionError } from "@atiende/domain-restaurantes";
+import type { Order, OrderCobroInfo, RestaurantesRepository } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
 import { dispatchWhatsAppVertical, triggerRestaurantesWhatsAppDispatchInline } from "../../internal/whatsapp-dispatch.ts";
@@ -23,7 +23,14 @@ export const MAX_LLAMADAS_POR_PEDIDO = 5;
 /** Estados en los que el repartidor aun puede necesitar llamar. Terminado el pedido, el numero deja de estar disponible. */
 const ESTADOS_LLAMABLES: readonly string[] = ["pending", "preparando", "en_camino", "listo_para_recoger", "problema"];
 
-function serializeOrder(o: Order) {
+/** Pedidos del repartidor con su cobro: cuanto y como cobrar, cambio e indicaciones para llegar. */
+async function serializeOrders(repo: RestaurantesRepository, organizationId: string, orders: readonly Order[]) {
+  const infos = new Map((repo.listOrderCobroInfo && orders.length > 0 ? await repo.listOrderCobroInfo(organizationId, orders.map((o) => o.id)) : []).map((i) => [i.orderId, i]));
+  return orders.map((o) => serializeOrder(o, infos.get(o.id)));
+}
+
+function serializeOrder(o: Order, info?: OrderCobroInfo) {
+  const cobro = cobroDePedido(o, info);
   return {
     id: o.id,
     propertyId: o.propertyId,
@@ -38,6 +45,14 @@ function serializeOrder(o: Order) {
     items: o.items,
     notes: o.notes,
     paymentMethod: o.paymentMethod,
+    orderNumber: o.orderNumber ?? null,
+    pagoTransferenciaEstado: cobro.pagoTransferenciaEstado,
+    pagaCon: cobro.pagaCon,
+    cambio: cobro.cambio,
+    /** 0 = ya pagado por transferencia; `null` = transferencia sin verificar: el repartidor pregunta al restaurante. */
+    porCobrar: cobro.porCobrar,
+    indicacionesEntrega: cobro.indicacionesEntrega,
+    listoAt: cobro.listoAt,
     estimatedDeliveryAt: o.estimatedDeliveryAt,
     incidentNote: o.incidentNote,
     createdAt: o.createdAt,
@@ -64,7 +79,7 @@ export function restaurantesRepartidorOrdersRoutes(deps: AppDeps): Hono<CoreAuth
     const repo = deps.restaurantesRepo(c.get("db"));
     const organizationId = c.get("organizationId");
     const orders = await repo.listOrdersForRepartidor(organizationId, c.get("userId"));
-    return c.json({ orders: orders.map(serializeOrder) });
+    return c.json({ orders: await serializeOrders(repo, organizationId, orders) });
   });
 
   app.get("/v1/restaurantes/:propertyId/repartidor/orders/:orderId", async (c) => {
@@ -80,7 +95,7 @@ export function restaurantesRepartidorOrdersRoutes(deps: AppDeps): Hono<CoreAuth
     // propio repartidor necesita saber -- 404 uniforme, igual que
     // findAssignedOrderById ya devuelve null en ambos casos.
     if (!order) throw Errors.notFound("Pedido no encontrado.");
-    return c.json({ order: serializeOrder(order) });
+    return c.json({ order: (await serializeOrders(repo, organizationId, [order]))[0] });
   });
 
   // «Llamar»: UNICA vía por la que el repartidor obtiene el telefono completo de SU pedido asignado y aun no terminado. Cada
@@ -160,7 +175,7 @@ export function restaurantesRepartidorOrdersRoutes(deps: AppDeps): Hono<CoreAuth
       // Blocker B (revisión de PR #169) — mismo criterio que admin-orders.ts: el
       // drenado real corre DESPUÉS del commit, en sesión de SISTEMA.
       c.get("postCommitTasks").push(() => dispatchWhatsAppVertical(deps, "restaurantes", 5).then(() => undefined));
-      return c.json({ order: serializeOrder(updated) });
+      return c.json({ order: (await serializeOrders(repo, organizationId, [updated]))[0] });
     } catch (err) {
       if (err instanceof OrderStatusTransitionError) throw Errors.conflict(err.message);
       throw err;

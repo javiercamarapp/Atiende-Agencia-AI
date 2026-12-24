@@ -14,22 +14,28 @@ import type { AppDeps } from "../../../deps.ts";
 
 const centavos = (pesos: number): number => Math.round(pesos * 100);
 
-export function totalizarEntregas(orders: readonly Pick<Order, "total" | "paymentMethod">[]) {
+export function totalizarEntregas(orders: readonly (Pick<Order, "total" | "paymentMethod"> & { readonly id?: string })[], cobrados: ReadonlyMap<string, number> = new Map()) {
   let totalCentavos = 0;
   let efectivoCentavos = 0;
   let efectivoPedidos = 0;
   let tarjetaCentavos = 0;
+  let transferenciaCentavos = 0;
+  let transferenciaPedidos = 0;
   let sinMetodoPedidos = 0;
   for (const o of orders) {
     const c = centavos(o.total);
     totalCentavos += c;
     if (o.paymentMethod === "efectivo") {
-      efectivoCentavos += c;
+      // Lo que el repartidor registro al entregar (puede ser otra cantidad, o 0 si no cobro); sin registro, el total.
+      efectivoCentavos += centavos(cobrados.get(o.id ?? "") ?? o.total);
       efectivoPedidos++;
     } else if (o.paymentMethod === "tarjeta") tarjetaCentavos += c;
-    else sinMetodoPedidos++;
+    else if (o.paymentMethod === "transferencia") {
+      transferenciaCentavos += c;
+      transferenciaPedidos++;
+    } else sinMetodoPedidos++;
   }
-  return { pedidos: orders.length, totalCentavos, efectivoCentavos, efectivoPedidos, tarjetaCentavos, sinMetodoPedidos };
+  return { pedidos: orders.length, totalCentavos, efectivoCentavos, efectivoPedidos, tarjetaCentavos, transferenciaCentavos, transferenciaPedidos, sinMetodoPedidos };
 }
 
 export function restaurantesRepartidorHistorialRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
@@ -43,11 +49,12 @@ export function restaurantesRepartidorHistorialRoutes(deps: AppDeps): Hono<CoreA
     const { zonaHoraria } = await repo.findBranchZonaHoraria(c.req.param("propertyId") ?? "");
     const { fecha, zonaHoraria: zona } = diaLocalSucursal(new Date(), zonaHoraria);
     const orders = await repo.listDeliveredOrdersForRepartidor(c.get("organizationId"), c.get("userId"), fecha, zona);
+    const cobrados = deps.operacionPanelRepo ? await deps.operacionPanelRepo(c.get("db")).cobrados(c.get("organizationId"), orders.map((o) => o.id)) : undefined;
     return c.json({
       fecha,
       zonaHoraria: zona,
       entregas: orders.map((o) => ({ id: o.id, customerName: o.customerName, total: o.total, paymentMethod: o.paymentMethod, status: o.status, deliveredAt: o.deliveredAt ?? null })),
-      totales: totalizarEntregas(orders),
+      totales: totalizarEntregas(orders, cobrados),
     });
   });
 

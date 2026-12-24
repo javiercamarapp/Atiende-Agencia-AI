@@ -11,12 +11,13 @@
 // sub-Hono ANTES/SIN heredar ningún middleware global de body-parsing, y este archivo
 // nunca importa ni usa `c.req.json()`.
 import { Hono } from "hono";
-import { FUNCION_ASINCRONA_MAX_MS, FUNCION_MAX_MS, LEASE_TURNO_ASINCRONO_SEGUNDOS, MARGEN_CIERRE_TURNO_MS, PASADA_ESTIMADA_MS, esperaEfectivaMs, extractMetaInboundMessages, procesarEstadosEntrega, liberarTurnoTrasFalloDeFaseB, extractMetaPhoneNumberId, extractMetaEchoes, registrarEcoDeApp, registrarMotivoNotaDeVoz, LIMITE_NOTAS_POR_ORGANIZACION_DIA, handleInboundWhatsAppMessage, recibirMensajeConEspera, resolveAgentConfig, responderTrasEspera, splitMetaPayloadByChannel, verifyMetaSignature, revocarMarketingPorTelefono } from "@atiende/domain-restaurantes";
+import { descripcionSeguraDeError, FUNCION_ASINCRONA_MAX_MS, FUNCION_MAX_MS, LEASE_TURNO_ASINCRONO_SEGUNDOS, MARGEN_CIERRE_TURNO_MS, PASADA_ESTIMADA_MS, esperaEfectivaMs, extractMetaInboundMessages, procesarEstadosEntrega, liberarTurnoTrasFalloDeFaseB, extractMetaPhoneNumberId, extractMetaEchoes, registrarEcoDeApp, registrarMotivoNotaDeVoz, LIMITE_NOTAS_POR_ORGANIZACION_DIA, handleInboundWhatsAppMessage, recibirMensajeConEspera, resolveAgentConfig, responderTrasEspera, splitMetaPayloadByChannel, verifyMetaSignature, revocarMarketingPorTelefono, emitirNotificacionConCorreo } from "@atiende/domain-restaurantes";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { extractMetaStatuses } from "@atiende/whatsapp-gateway";
 import type { EventoEntregaFallida } from "@atiende/domain-restaurantes";
 import { emitirNotificacion } from "@atiende/db";
 import { constantTimeEqual, requestActor } from "../../../http-security.ts";
+import { logEvent } from "../../../logger.ts";
 import { triggerRestaurantesWhatsAppDispatchInline } from "../../internal/whatsapp-dispatch.ts";
 import { triggerRestaurantesEmailDispatchInline } from "./email-dispatch.ts";
 import type { AppDeps } from "../../../deps.ts";
@@ -213,7 +214,7 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
             {
               emitir: async (e) => {
                 if (!EVENTOS_ENTREGA_FALLIDA.includes(e.evento)) return;
-                await emitirNotificacion(db, { evento: e.evento, organizationId: e.organizationId, clave: e.clave, parametros: e.parametros, entidadTipo: e.entidadTipo ?? null, entidadId: e.entidadId ?? null });
+                await emitirNotificacionConCorreo(db, { evento: e.evento, organizationId: e.organizationId, clave: e.clave, parametros: e.parametros, entidadTipo: e.entidadTipo ?? null, entidadId: e.entidadId ?? null });
               },
             },
           );
@@ -339,8 +340,8 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
         return ecoFallo ? { ack: false as const, hadRetryableFailure: true } : { ack: true as const };
       }
 
-      // Cluster #3 (CRÍTICO) de la auditoría final — mismo disparo inline
-      // best-effort que citas/whatsapp.ts, ver comentario de cabecera de
+      // Cluster #3 (CRÍTICO) de la auditoría final — disparo inline
+      // best-effort, ver comentario de cabecera de
       // whatsapp-dispatch.ts. También cubre el caso real de que el turno del
       // agente haya creado un pedido dentro de ESTA misma conversación
       // (llm-turn-handler.ts::createOrder), que además de la respuesta de texto
@@ -413,7 +414,8 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
           await triggerRestaurantesEmailDispatchInline(deps, db, repo);
           return hayReintento;
         });
-      } catch {
+      } catch (err) {
+        logEvent(c, "error", "restaurantes_whatsapp_fase_b_fallida", { mensajes: lista.length, asincrono: turnoAsincrono, error: descripcionSeguraDeError(err) });
         // La transaccion de la fase B no pudo confirmar (su `failed` se revirtio con ella): se suelta el turno que confirmo la fase A para que
         // Meta reintente (o, en modo asincrono, el barredor de turnos huerfanos lo retome) y los mensajes siguientes no se absorban sin respuesta.
         try {
@@ -421,8 +423,9 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
             const repo = deps.restaurantesRepo(db);
             for (const d of lista) await liberarTurnoTrasFalloDeFaseB(repo, { organizationId: d.organizationId, messageId: d.messageId, phone: d.phone });
           });
-        } catch {
+        } catch (errLiberar) {
           // Sin base no se puede liberar: manda el vencimiento del lease (45 s; 90 s en modo asincrono).
+          logEvent(c, "error", "restaurantes_whatsapp_turno_sin_liberar", { mensajes: lista.length, error: descripcionSeguraDeError(errLiberar) });
         }
         return true;
       }
@@ -442,7 +445,9 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
         // Con tiempo de sobra en la funcion, se recoge UN turno huerfano de esta organizacion (una funcion anterior que murio tras su 200): sin cron,
         // en horas con trafico el huerfano se contesta en segundos. Solo en segundo plano (nunca retrasa la respuesta del arnes local) y best-effort.
         if (enSegundoPlano && (deps.relojMs ?? Date.now)() - inicioMs <= FUNCION_ASINCRONA_MAX_MS - MARGEN_BARRIDO_EN_WEBHOOK_MS) {
-          await barrerTurnosHuerfanosWhatsApp(deps, { inicioMs, organizationId: asincronos[0]!.organizationId, limite: 1 }).catch(() => undefined);
+          await barrerTurnosHuerfanosWhatsApp(c, deps, { inicioMs, organizationId: asincronos[0]!.organizationId, limite: 1 }).catch((err: unknown) =>
+            logEvent(c, "error", "restaurantes_whatsapp_barrido_huerfanos_fallido", { error: descripcionSeguraDeError(err) }),
+          );
         }
         return reintento;
       })();

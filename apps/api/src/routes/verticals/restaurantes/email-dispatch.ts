@@ -1,9 +1,7 @@
 // Hallazgo de auditoría (severidad MEDIA, "restaurantes no envía ningún correo:
 // sin plantilla, sin dispatcher, sin remitente — solo WhatsApp"): POST/GET
 // /internal/restaurantes/email-dispatch drena el canal `email` de
-// `restaurantes.messaging_outbox` vía Resend — mismo patrón/guard EXACTO que
-// `apps/api/src/routes/verticals/citas/email-dispatch.ts` (Fase 6 §3 citas), la
-// primera vertical en resolver este mismo gap. Fail-closed real: sin
+// `restaurantes.messaging_outbox` vía Resend. Fail-closed real: sin
 // RESEND_API_KEY configurada (deps.env.resend.apiKey === null), fix a2b hace
 // que NINGÚN job se reclame -- quedan 'pending' intactos, ver
 // `notConfigured`/`INLINE_BATCH_SIZE` abajo. CON la key configurada, cada job
@@ -32,38 +30,70 @@
 import { Hono } from "hono";
 import { dispatchPendingEmailJobs } from "@atiende/domain-restaurantes";
 import type { EmailDispatchSummary, RestaurantesRepository } from "@atiende/domain-restaurantes";
-import { runWithSavepointFallback } from "@atiende/db";
+import { emitirNotificacion, runWithSavepointFallback } from "@atiende/db";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { Errors } from "../../../errors.ts";
 import { internalOrCronSecretMatches } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
-import { withHeartbeat } from "../../../salud/with-heartbeat.ts";
+import { CronPartialFailureError, withHeartbeat } from "../../../salud/with-heartbeat.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { crearGuardCorreo } from "../../../supresion/index.ts";
 
-/** Mismo criterio que INLINE_BATCH_SIZE de citas/email-dispatch.ts. */
+/** Correos que drena un disparo inline. */
 export const INLINE_BATCH_SIZE = 5;
+/** Correos por corrida del cron y su presupuesto de tiempo: la funcion vive 60 s y cada envio puede tardar hasta RESEND_FETCH_TIMEOUT_MS. */
+export const CORREOS_POR_CORRIDA = 25;
+export const PRESUPUESTO_CORRIDA_MS = 40_000;
 
 /** Cuerpo real de la ruta de cron — extraído para que
  *  `triggerRestaurantesEmailDispatchInline` no duplique la llamada a
  *  `dispatchPendingEmailJobs`; a diferencia del disparo inline, ESTA función
  *  abre su propia sesión de sistema (correcto para el cron).
  *
- * Fix a2b (parte B) -- `batchSize` opcional, mismo criterio que
- * `runHotelesEmailDispatch`. Restaurantes no encola este drenado en
+ * Fix a2b (parte B) -- `batchSize` opcional. Restaurantes no encola este drenado en
  * `postCommitTasks` -- sus 2 call sites reales del disparo inline
  * (`public.ts::createOrder`, `whatsapp.ts`) ya corren en sesión de sistema
- * propia, ver comentario de `triggerRestaurantesEmailDispatchInline`. */
-export async function runRestaurantesEmailDispatch(deps: AppDeps, batchSize?: number): Promise<EmailDispatchSummary> {
-  return deps.engine.withAppSession({ userId: null }, async (db) => {
-    const restaurantesRepo = deps.restaurantesRepo(db);
-    return dispatchPendingEmailJobs(restaurantesRepo, deps.env.resend, { batchSize, suppression: crearGuardCorreo(db) });
-  });
+ * propia, ver comentario de `triggerRestaurantesEmailDispatchInline`.
+ *
+ * Un envio por transaccion: antes el lote entero (hasta 25 envios) compartia una, asi que un corte a la mitad revertia tambien los correos ya
+ * enviados y retenia una conexion hasta 100 s. Un fallido no se repite en la misma corrida: la base
+ * lo aparta con espera creciente (`next_attempt_at`, 0031). */
+export async function runRestaurantesEmailDispatch(deps: AppDeps, batchSize: number = CORREOS_POR_CORRIDA): Promise<EmailDispatchSummary> {
+  const reloj = deps.relojMs ?? Date.now;
+  const inicioMs = reloj();
+  const total: EmailDispatchSummary = { processed: 0, sent: 0, failed: 0, dead: 0, errors: [], notConfigured: false };
+  for (let i = 0; i < batchSize && reloj() - inicioMs < PRESUPUESTO_CORRIDA_MS; i += 1) {
+    const uno = await deps.engine.withAppSession({ userId: null }, (db) =>
+      dispatchPendingEmailJobs(deps.restaurantesRepo(db), deps.env.resend, { batchSize: 1, suppression: crearGuardCorreo(db) }),
+    );
+    if (uno.notConfigured) return uno;
+    if (uno.processed === 0) break;
+    total.processed += uno.processed;
+    total.sent += uno.sent;
+    total.failed += uno.failed;
+    total.dead += uno.dead;
+    total.errors.push(...uno.errors);
+    if (uno.suppressed) total.suppressed = (total.suppressed ?? 0) + uno.suppressed;
+    if (uno.muertos) (total.muertos ??= []).push(...uno.muertos);
+  }
+  await avisarCorreosMuertosBestEffort(deps, total.muertos ?? []);
+  return total;
+}
+
+/** Campana del negocio: un correo agoto sus intentos (uno por correo, sin PII). Best-effort en su propia sesion de sistema; sin la 0039 no hace nada. */
+async function avisarCorreosMuertosBestEffort(deps: AppDeps, muertos: NonNullable<EmailDispatchSummary["muertos"]>): Promise<void> {
+  if (muertos.length === 0) return;
+  try {
+    await deps.engine.withAppSession({ userId: null }, async (db) => {
+      for (const m of muertos) await emitirNotificacion(db, { evento: "restaurantes.correo.no_entregado", organizationId: m.organizationId, clave: m.jobId, entidadTipo: "messaging_outbox", entidadId: m.jobId });
+    });
+  } catch {
+    // best-effort
+  }
 }
 
 /**
- * Disparo inline best-effort — mismo principio que
- * `triggerCitasEmailDispatchInline` de citas/email-dispatch.ts: llamar justo
+ * Disparo inline best-effort: llamar justo
  * después de que `createOrder` haya encolado (o no) la confirmación por correo
  * al cliente, pasando el MISMO `restaurantesRepo` ya abierto en la transacción
  * de ESE request (nunca una sesión nueva, ver comentario de cabecera de esa
@@ -103,9 +133,7 @@ export async function runRestaurantesEmailDispatch(deps: AppDeps, batchSize?: nu
  * el `ROLLBACK TO SAVEPOINT` best-effort sin relanzar -- ese es el único
  * caso que este SAVEPOINT existe para aislar.
  *
- * Consolidación (Fase 2, integridad) — mismo refactor que
- * `citas/email-dispatch.ts::triggerCitasEmailDispatchInline` (leído primero
- * como plantilla): el SAVEPOINT/ROLLBACK/RELEASE manual de arriba ahora corre
+ * Consolidación (Fase 2, integridad): el SAVEPOINT/ROLLBACK/RELEASE manual de arriba ahora corre
  * por `runWithSavepointFallback` (`@atiende/db`) con `isRecoverable` fijo en
  * `true` y un `fallback` que solo loguea -- nunca relanza. Preserva la
  * distinción `savepointTaken`: `runWithSavepointFallback` relanza tal cual
@@ -139,12 +167,11 @@ export function restaurantesEmailDispatchRoutes(deps: AppDeps): Hono {
 
     // Ruta interna de scheduler, sin authMiddleware/dbSession -- barre TODA la
     // plataforma (channel='email' del outbox no está particionado por
-    // organización), misma sesión de sistema que citas/google-calendar-sync.ts.
+    // organización), en sesión de sistema.
     return withHeartbeat(deps, "/internal/restaurantes/email-dispatch", async () => {
       const summary = await runRestaurantesEmailDispatch(deps);
 
-      // HALLAZGO ALTO de la auditoría final — mismo criterio documentado en
-      // citas/email-dispatch.ts: se deja el status code en 200 (contrato de Vercel
+      // HALLAZGO ALTO de la auditoría final: se deja el status code en 200 (contrato de Vercel
       // Cron), la corrección real es loguear estructurado con severidad `error`.
       // Fix a2b (parte A) -- `summary.notConfigured` implica `failed === 0 &&
       // dead === 0` (nunca se llegó a reclamar nada), así que este `if` YA no
@@ -159,7 +186,7 @@ export function restaurantesEmailDispatchRoutes(deps: AppDeps): Hono {
         });
       }
 
-      return c.json({
+      const respuesta = c.json({
         ok: true,
         status: summary.notConfigured ? "not_configured" : "ok",
         processed: summary.processed,
@@ -168,6 +195,9 @@ export function restaurantesEmailDispatchRoutes(deps: AppDeps): Hono {
         dead: summary.dead,
         errors: summary.errors.map((e) => ({ job_id: e.jobId, error: e.error })),
       });
+      // 200 para Vercel (no reintenta: la proxima corrida retoma los `failed`), pero el latido y la bitacora quedan con la falla. Solo conteos, sin PII.
+      if (summary.failed > 0 || summary.dead > 0) throw new CronPartialFailureError(`${summary.failed} correo(s) fallaron y se reintentan; ${summary.dead} quedaron sin entregar`, respuesta);
+      return respuesta;
     })();
   });
 

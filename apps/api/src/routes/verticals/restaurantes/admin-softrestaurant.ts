@@ -216,13 +216,8 @@ export function restaurantesAdminSoftRestauranteRoutes(deps: AppDeps): Hono<Core
     const offset = parseEntero(c.req.query("offset"), "offset", 0, 100000, 0);
     const lista = await store.listar(organizationId, { propertyIds, estados, limite, offset });
     const resumen = await store.resumen(organizationId, propertyIds);
-    // Total del pedido de cada comanda (hasta `limit` lecturas por llave primaria; el outbox no guarda totales).
-    const repo = deps.restaurantesRepo(c.get("db"));
-    const totales = new Map<string, number>();
-    for (const f of lista.filas) {
-      const pedido = await repo.findOrderById(organizationId, f.orderId);
-      if (pedido) totales.set(f.orderId, pedido.total);
-    }
+    // Total del pedido de cada comanda, en una sola consulta (el outbox no guarda totales).
+    const totales = await deps.restaurantesRepo(c.get("db")).totalesDePedidos(organizationId, lista.filas.map((f) => f.orderId));
     return c.json({
       disponible: lista.disponible,
       comandas: lista.filas.map((f) => serializeComanda(f, totales.get(f.orderId) ?? null)),

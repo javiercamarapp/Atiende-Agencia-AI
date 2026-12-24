@@ -1,9 +1,7 @@
 // R-17: PDF tabular de las exportaciones de Historial y Clientes con pdf-lib (ya dependencia de apps/api): sin servicios externos, sin
 // navegador. Hoja A4 horizontal, Helvetica estandar (WinAnsi: acentos y n del espanol si; cualquier otro caracter se sustituye por "?" en
 // vez de lanzar), encabezado de tabla repetido en cada pagina, una linea por fila (el texto largo se corta con "..."), y en CADA pagina un
-// pie con la fecha de generacion, el alcance (sucursal/filtros) y "Pagina i de n". Se escribio aparte del render de despachos
-// (despachos/reporte-pdf.ts) a proposito: ese esta atado al modelo `ReporteCliente` (contribuyente, RFC, periodo fiscal) y reutilizarlo
-// habria obligado a inventar esos campos; aqui se copian solo las constantes de diseno (A4 horizontal, colores, tamanos).
+// pie con la fecha de generacion, el alcance (sucursal/filtros) y "Pagina i de n". Diseno: A4 horizontal.
 //
 // Determinista: fecha de creacion/modificacion = `generadoEn` (inyectada), no el reloj del proceso.
 import { PDFDocument, StandardFonts, rgb } from "pdf-lib";

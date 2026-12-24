@@ -1,8 +1,7 @@
 // Fase 3 restaurantes — dashboards de KPIs (ver diseño §2). PRIMERAS rutas de staff
 // autenticado de este vertical: hasta ahora `public.ts`/`voice-tools.ts`/`whatsapp.ts`
 // eran las únicas, y las tres son públicas o protegidas por `x-atiende-tool-secret`
-// (ver README.md del directorio). Mismo patrón reusado de `hoteles/folios.ts` /
-// `rentas/finanzas.ts`, SIN tocar `@atiende/core-auth`: monta sobre `:propertyId` con
+// (ver README.md del directorio). SIN tocar `@atiende/core-auth`: monta sobre `:propertyId` con
 // `requirePropertyMembership("propertyId")` (resuelve `organizationId` real desde la
 // membership verificada) y, dentro de cada handler, `assertVerticalRole(c,
 // MANAGER_ROLES)` — igual que el acceso a ClientesSection/AdminDashboard en el origen
@@ -137,9 +136,8 @@ export function restaurantesAdminKpisRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv
 
   // Helper de descubrimiento de sucursal — NO es un KPI (no está en la lista del
   // diseño §2), pero es plumbing mínimo indispensable para que la UI del §3 pueda
-  // siquiera llamar a las rutas de arriba: estas cuelgan de `:propertyId` (mismo
-  // contrato que hoteles/rentas — ver diseño §2, "no hace falta un middleware
-  // org-wide"), pero la sesión de login (`LoginSession.organizations`, ver
+  // siquiera llamar a las rutas de arriba: estas cuelgan de `:propertyId` (ver
+  // diseño §2, "no hace falta un middleware org-wide"), pero la sesión de login (`LoginSession.organizations`, ver
   // apps/web/src/lib/auth-client.ts) nunca trae un propertyId — solo
   // {id, slug, nombre, vertical, rol} —, así que el dashboard necesita resolver AL
   // MENOS una property real de esa organización antes de poder pedir KPIs. Reusa

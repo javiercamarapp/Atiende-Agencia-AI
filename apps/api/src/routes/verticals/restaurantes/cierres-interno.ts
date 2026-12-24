@@ -17,8 +17,8 @@
 // (`alertarHallazgosCfo`, sin cron nuevo). Un fallo de alertas NO cambia el resultado del cierre (`ok`, `creados`, `fallos` quedan igual): se
 // registra con `logEvent` y deja el latido en parcial. Sin `cfoRestaurantesRepo` (despliegue sin CFO) se omite.
 import { Hono, type Context } from "hono";
-import { BARRIDO_DIAS_MAX, BARRIDO_DIAS_POR_DEFECTO, alertarHallazgosCfo, barrerCierresSucursal } from "@atiende/domain-restaurantes";
-import type { BarridoSucursalResultado, CierreSucursal } from "@atiende/domain-restaurantes";
+import { BARRIDO_DIAS_MAX, BARRIDO_DIAS_POR_DEFECTO, alertarHallazgosCfo, barrerCierresSucursal, encolarResumenDelDia } from "@atiende/domain-restaurantes";
+import type { BarridoSucursalResultado, CierreParaCorreo, CierreSucursal } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import { internalOrCronSecretMatches } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
@@ -70,6 +70,25 @@ async function alertarCfoPorOrganizacion(c: Context, deps: AppDeps, sucursales: 
   return { estado: "ok", organizaciones: porOrg.size, emitidas, sinNuevas, omitidasPorTope, noDisponibles, fallos };
 }
 
+/** Resumen del dia por correo a owner/admin: UNO por organizacion, en su propia transaccion. Nunca lanza ni cambia el resultado del cierre. */
+async function resumenDelDiaPorCorreo(c: Context, deps: AppDeps, sucursales: readonly CierreSucursal[], resultados: readonly BarridoSucursalResultado[]): Promise<number> {
+  const orgDe = new Map(sucursales.map((s) => [s.propertyId, s.organizationId]));
+  const porOrg = new Map<string, CierreParaCorreo[]>();
+  for (const r of resultados) {
+    const org = orgDe.get(r.propertyId);
+    if (org && r.cierreDeAyer) porOrg.set(org, [...(porOrg.get(org) ?? []), r.cierreDeAyer]);
+  }
+  let encolados = 0;
+  for (const [organizationId, cierres] of porOrg) {
+    try {
+      encolados += await deps.engine.withAppSession({ userId: null }, (db) => encolarResumenDelDia(db, organizationId, cierres));
+    } catch (err) {
+      logEvent(c, "warn", "restaurantes_resumen_dia_correo_fallo", { organizationId, error: err instanceof Error ? err.name : "error" });
+    }
+  }
+  return encolados;
+}
+
 export function restaurantesCierresInternoRoutes(deps: AppDeps): Hono {
   const app = new Hono();
 
@@ -106,9 +125,10 @@ export function restaurantesCierresInternoRoutes(deps: AppDeps): Hono {
         }
       }
       const alertas = await alertarCfoPorOrganizacion(c, deps, lista.valor, ahora);
+      const correos = await resumenDelDiaPorCorreo(c, deps, lista.valor, resultados);
       const creados = resultados.reduce((n, r) => n + r.creados, 0);
       const avisos = resultados.reduce((n, r) => n + r.avisos, 0);
-      logEvent(c, "info", "restaurantes_cierre_barrido", { sucursales: lista.valor.length, creados, avisos, fallos: fallos.length });
+      logEvent(c, "info", "restaurantes_cierre_barrido", { sucursales: lista.valor.length, creados, avisos, correos, fallos: fallos.length });
       const respuesta = c.json({
         ok: fallos.length === 0,
         status: noDisponible ? "not_available" : "ok",

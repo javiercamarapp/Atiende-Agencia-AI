@@ -6,9 +6,12 @@
 // Fail-closed: sin un adaptador REAL (`deps.softRestaurantPort.esReal`) responde 503 y NO
 // reclama nada (la alerta de captura manual vencida SI corre antes: no depende del POS) (asi no se gastan intentos contra un POS inexistente). Cada comanda se
 // procesa en su PROPIA transaccion (`abrirUnidad`): un envio fallido nunca revierte a los
-// demas. Cron en vercel.json (cada 5 minutos, ver docs/CRONS.md); sin adaptador real
-// responde 503 en cada corrida (fail-closed, no reclama nada).
+// demas.
+//
+// NO es un cron de vercel.json: produccion no tiene adaptador real y la corrida solo servia para la alerta de captura manual, que ahora sale en el tick de
+// `promover-programados` (cada 5 min, `barrerCapturaManual`). La ruta queda para correrla a mano; al conectar el POS real, volver a agendarla (docs/CRONS.md).
 import { Hono } from "hono";
+import { descripcionSeguraDeError } from "@atiende/domain-restaurantes";
 import { SIN_BARRIDO_CAPTURA_MANUAL, barrerCapturaManualVencida, crearAlertaCapturaManual, crearResolverSucursalPos, drenarComandas, RESOLVER_SIN_CODIGOS } from "@atiende/domain-restaurantes/softrestaurant";
 import type { ResultadoBarridoCapturaManual } from "@atiende/domain-restaurantes/softrestaurant";
 import { Errors } from "../../../errors.ts";
@@ -21,6 +24,17 @@ import { softRestaurantPortFor, softRestaurantStoreFor } from "./softrestaurant-
 const DEFAULT_LIMIT = 10;
 const MAX_LIMIT = 50;
 
+/** Alerta de comandas esperando captura manual. No depende del adaptador (la captura asistida es justo el caso "sin POS conectado"). Unidad independiente,
+ *  en su propia sesion de sistema: nunca lanza, un fallo cuenta como 1 error. Idempotente (dedupe por comanda). */
+export async function barrerCapturaManual(c: Parameters<typeof logEvent>[0], deps: AppDeps): Promise<ResultadoBarridoCapturaManual> {
+  try {
+    return await deps.engine.withAppSession({ userId: null }, (db) => barrerCapturaManualVencida(db, softRestaurantStoreFor(deps, db), { now: new Date() }));
+  } catch (err) {
+    logEvent(c, "error", "restaurantes_softrestaurant_alerta_captura_manual_fallida", { error: descripcionSeguraDeError(err) });
+    return { ...SIN_BARRIDO_CAPTURA_MANUAL, errores: 1 };
+  }
+}
+
 export function restaurantesSoftRestauranteDispatchRoutes(deps: AppDeps): Hono {
   const app = new Hono();
 
@@ -28,15 +42,7 @@ export function restaurantesSoftRestauranteDispatchRoutes(deps: AppDeps): Hono {
     if (!internalOrCronSecretMatches(c.req.raw, deps.env.internalSecret)) throw Errors.unauthorized();
 
     return withHeartbeat(deps, "/internal/restaurantes/softrestaurant-dispatch", async () => {
-      // Alerta de comandas esperando captura manual: va ANTES de revisar el adaptador porque la captura asistida es justo el caso de
-      // "sin POS conectado" y no depende de el. Unidad independiente (su propia sesion de sistema): una falla jamas toca el envio.
-      let alertas: ResultadoBarridoCapturaManual = SIN_BARRIDO_CAPTURA_MANUAL;
-      try {
-        alertas = await deps.engine.withAppSession({ userId: null }, (db) => barrerCapturaManualVencida(db, softRestaurantStoreFor(deps, db), { now: new Date() }));
-      } catch (err) {
-        logEvent(c, "error", "restaurantes_softrestaurant_alerta_captura_manual_fallida", { error: err instanceof Error ? err.message : String(err) });
-        alertas = { ...alertas, errores: 1 };
-      }
+      const alertas = await barrerCapturaManual(c, deps);
       const port = softRestaurantPortFor(deps);
       if (!port.esReal) {
         return c.json({ ok: false, error: "adaptador real de SoftRestaurant no configurado", alertas }, 503, CRON_NO_CONFIGURADO_HEADERS);

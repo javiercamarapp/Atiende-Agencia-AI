@@ -1,5 +1,4 @@
-// Agregador de las rutas de staff autenticado del vertical restaurantes — mismo
-// patrón de montaje que hoteles/hoteles.ts. Separado de public.ts/voice-tools.ts/
+// Agregador de las rutas de staff autenticado del vertical restaurantes. Separado de public.ts/voice-tools.ts/
 // whatsapp.ts (Fase 1-2, sin `authMiddleware`) porque Fase 3 introduce las PRIMERAS
 // rutas de staff autenticado de este vertical (ver diseño Fase 3 §0/§2).
 import { Hono } from "hono";
@@ -11,12 +10,13 @@ import { restaurantesAdminCatalogRoutes } from "./admin-catalog.ts";
 import { restaurantesAdminMenuImportarRoutes } from "./admin-menu-importar.ts";
 import { restaurantesAdminPromotionsRoutes } from "./admin-promotions.ts";
 import { restaurantesAdminBranchesRoutes } from "./admin-branches.ts";
-import { restaurantesOperacionAndamiajeRoutes } from "./operacion-andamiaje.ts";
+import { restaurantesOperacionPanelRoutes } from "./operacion-panel.ts";
 import { restaurantesAdminOrdersRoutes } from "./admin-orders.ts";
 import { restaurantesAdminCustomersRoutes } from "./admin-customers.ts";
 import { restaurantesAdminStaffRoutes } from "./admin-staff.ts";
 import { restaurantesAdminStaffTelefonoRoutes } from "./admin-staff-telefono.ts";
 import { restaurantesAdminAvisosRoutes } from "./admin-avisos.ts";
+import { restaurantesAdminAvisosCorreoRoutes } from "./admin-avisos-correo.ts";
 import { restaurantesRepartidorOrdersRoutes } from "./repartidor-orders.ts";
 import { restaurantesEmailDispatchRoutes } from "./email-dispatch.ts";
 import { restaurantesProgramadosInternoRoutes } from "./programados-interno.ts";
@@ -54,6 +54,7 @@ import { restaurantesAdminAlertasDuenioRoutes } from "./admin-alertas-duenio.ts"
 import { restaurantesAdminRepartoRoutes } from "./admin-reparto.ts";
 import { restaurantesWhatsappKpiRoutes } from "./whatsapp-kpi.ts";
 import { restaurantesConversacionesAdminRoutes } from "./conversaciones-admin.ts";
+import { restaurantesConversacionesRetomarRoutes } from "./conversaciones-retomar.ts";
 import { restaurantesAdminVoiceSecretRoutes } from "./admin-voice-secret.ts";
 import { restaurantesPrivacidadRoutes } from "./privacidad.ts";
 import { restaurantesPrivacidadInternoRoutes } from "./privacidad-interno.ts";
@@ -74,8 +75,8 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   // domain-restaurantes/src/promotions.ts).
   app.route("/", restaurantesAdminPromotionsRoutes(deps));
   app.route("/", restaurantesAdminBranchesRoutes(deps));
-  // Panel del operador (andamiaje, 501 honesto): ANTES de admin-orders/admin-customers/repartidor-orders (ver el comentario del archivo).
-  app.route("/", restaurantesOperacionAndamiajeRoutes(deps));
+  // Panel del operador (captura, cola, viajes, turno, entregas): ANTES de admin-orders/admin-customers/repartidor-orders (ver el comentario del archivo).
+  app.route("/", restaurantesOperacionPanelRoutes(deps));
   // «Agregados por validar» (migración 099): listar / aceptar / rechazar lo que el cliente pide agregar a un pedido ya enviado.
   app.route("/", restaurantesAdminAgregadosRoutes(deps));
   app.route("/", restaurantesMapasRoutes(deps));
@@ -94,8 +95,9 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.route("/", restaurantesAdminStaffTelefonoRoutes(deps));
   // R-16 (migración 043): preferencias de avisos por persona y umbral de entrega tardía (ver admin-avisos.ts).
   app.route("/", restaurantesAdminAvisosRoutes(deps));
+  app.route("/", restaurantesAdminAvisosCorreoRoutes(deps));
   // Hallazgo de auditoría — dispatcher real del canal de correo (channel='email'
-  // del outbox), mismo patrón exacto que citasEmailDispatchRoutes.
+  // del outbox).
   app.route("/", restaurantesEmailDispatchRoutes(deps));
   // R-11 (migración 034): promoción de pedidos programados por endpoint interno (sin cron, ver el archivo).
   app.route("/", restaurantesProgramadosInternoRoutes(deps));
@@ -152,6 +154,7 @@ export function restaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.route("/", restaurantesPrivacidadInternoRoutes(deps));
   // R-21 (migración 028): bandeja de conversaciones por sucursal, handoff a humano, turnos de personal y callbacks.
   app.route("/", restaurantesConversacionesAdminRoutes(deps));
+  app.route("/", restaurantesConversacionesRetomarRoutes(deps));
   // Secreto de voz por sucursal (hash + rotación con ventana de gracia, migración 026).
   app.route("/", restaurantesAdminVoiceSecretRoutes(deps));
   // SoftRestaurant (POS de PM) -- bandera por organizacion, comandas pendientes/fallidas y
