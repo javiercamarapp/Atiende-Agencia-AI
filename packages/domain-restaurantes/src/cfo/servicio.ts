@@ -1,7 +1,9 @@
 // CFO-05 · servicio del CFO: arma cada vista de `/admin/cfo/*` a partir del repositorio (SQL 081/082/083) y de las fórmulas del dominio (CFO-04).
 //
 // Principios (diseño §3):
-//  - Las llamadas al repositorio son SECUENCIALES (una sesión) y se memoizan por rango: una vista no repite una consulta.
+//  - Las lecturas se memoizan por rango y se piden juntas (`Promise.all`): el repositorio las manda en una sola consulta. Los rangos que se enciman (periodo,
+//    anterior y 4 semanas previas) se leen UNA vez y se reparten por día.
+//  - El historial importado cuenta como venta, no como venta del agente. Una sucursal sin canal vivo no «cae»: no recibe ventas nuevas.
 //  - Consolidado = Σ sucursales + «No asignado» (solo organización completa). Los clientes únicos no se suman (conjunto aparte).
 //  - Sin dato = `null` (nunca 0): bloque sin migrar -> `bloques.X = false`, cifras en «sin dato» y un aviso honesto.
 //  - Ventas del agente ≠ ventas del negocio: con SoftRestaurant importado el titular es el total de SR; nunca se suman ambos.
@@ -123,6 +125,7 @@ import {
   type FilaDescuentoP90,
   type FilaEntregaPercentiles,
   type FilaFrecuentesDormidos,
+  type FilaImportados,
   type FilaProducto,
   type FilaSrResumen,
   type FilaVentasDiarias,
@@ -181,6 +184,38 @@ export interface ConsultaCfo {
   readonly hasta: string;
   readonly comparar: CompararCfo;
   readonly granularidad: Granularidad;
+  /** Si el rango no tiene ventas y las hay antes, usar el último periodo del mismo largo con datos (lo dice `periodoPedido`). Solo `/resumen`. */
+  readonly ultimoConDatos?: boolean;
+}
+
+/** Une los rangos que se enciman o se tocan mientras quepan en los 400 días de la SQL. */
+export function rangosEnvolventes(rangos: readonly RangoCfo[]): RangoCfo[] {
+  const out: RangoCfo[] = [];
+  for (const r of [...rangos].sort((a, b) => (a.desde < b.desde ? -1 : a.desde > b.desde ? 1 : 0))) {
+    const u = out[out.length - 1];
+    const hasta = u && u.hasta > r.hasta ? u.hasta : r.hasta;
+    if (u && r.desde <= sumarDiasFecha(u.hasta, 1) && diasEntre(u.desde, hasta) <= 400) out[out.length - 1] = { desde: u.desde, hasta };
+    else out.push({ desde: r.desde, hasta: r.hasta });
+  }
+  return out;
+}
+
+/** Separa de las filas de WhatsApp lo que se importó del historial (`source: "importado"`). Ningún total cambia. */
+export function separarImportados(filas: readonly FilaVentasDiarias[], importados: readonly FilaImportados[]): FilaVentasDiarias[] {
+  if (importados.length === 0) return [...filas];
+  const llave = (f: Pick<FilaImportados, "propertyId" | "diaNegocio" | "canal" | "paymentMethod">): string => `${f.propertyId}|${f.diaNegocio}|${f.canal}|${f.paymentMethod ?? ""}`;
+  const por = new Map(importados.map((i) => [llave(i), i]));
+  return filas.flatMap((f): FilaVentasDiarias[] => {
+    const i = f.source === "whatsapp" ? por.get(llave(f)) : undefined;
+    if (!i || i.pedidos === 0) return [f];
+    if (i.pedidos >= f.pedidos) return [{ ...f, source: "importado" }];
+    // Un día con las dos cosas: se reparten pedidos y venta; lo demás (descuentos, cancelados, entregas) se queda en la fila del agente.
+    const cero = { descPromoCentavos: 0, descCompCentavos: 0, propinaCentavos: 0, cancelados: 0, canceladosCentavos: 0, noRecogidos: 0, noRecogidosCentavos: 0, reposiciones: 0, reposicionUnidades: 0, entregados: 0, entregaMinSuma: 0, entregaTarde: 0 };
+    return [
+      { ...f, pedidos: f.pedidos - i.pedidos, netaCentavos: f.netaCentavos - i.netaCentavos, brutaCentavos: f.brutaCentavos - i.netaCentavos },
+      { ...f, ...cero, source: "importado", pedidos: i.pedidos, netaCentavos: i.netaCentavos, brutaCentavos: i.netaCentavos },
+    ];
+  });
 }
 
 export const RANGOS_CONFIG_CFO: Readonly<Record<string, readonly [number, number]>> = {
@@ -210,12 +245,15 @@ interface BaseColumna {
   readonly agente: SumasAgente | null;
 }
 
+/** Las lecturas salen juntas: el orden de la lista no puede depender de cuál terminó primero. */
+const ORDEN_FUENTES = ["pedidos", "agente", "softrestaurant", "costos_capturados"] as const;
+
 type Bloque = "ventas" | "clientes" | "captura";
 
 const AVISO_BLOQUE: Readonly<Record<Bloque, string>> = {
-  ventas: "Las ventas todavía no están disponibles en esta base de datos (falta la actualización 081): las cifras de ventas aparecen sin dato.",
-  clientes: "Clientes, agente y operación todavía no están disponibles en esta base de datos (falta la actualización 082).",
-  captura: "La captura de costos, la configuración y SoftRestaurant todavía no están disponibles en esta base de datos (falta la actualización 083).",
+  ventas: "Las ventas todavía no están disponibles en tu cuenta: aparecen sin dato.",
+  clientes: "Clientes, agente y operación todavía no están disponibles en tu cuenta.",
+  captura: "La captura de costos, los ajustes y SoftRestaurant todavía no están disponibles en tu cuenta.",
 };
 
 /** `01:00:00` -> milisegundos. */
@@ -233,6 +271,8 @@ export class ServicioCfo {
   private readonly usados = new Set<Bloque>();
   private readonly caidos = new Set<Bloque>();
   private readonly fuentes = new Map<string, FuenteDatosCfo>();
+  /** Rangos que la vista va a leer de una vez (ventas, agente y cortesías); un rango contenido en uno de ellos se reparte de esa lectura. */
+  private envolventes: readonly RangoCfo[] = [];
   private readonly idsAlcance: ReadonlySet<string>;
   private readonly nombres: ReadonlyMap<string, string>;
 
@@ -320,21 +360,40 @@ export class ServicioCfo {
       const filas = this.soloSucursales(l.filas);
       const desde = filas.map((f) => f.primerDia).filter((x): x is string => x != null).sort()[0] ?? null;
       const hasta = filas.map((f) => f.ultimoDia).filter((x): x is string => x != null).sort().reverse()[0] ?? null;
-      this.fuentes.set("pedidos", { id: "pedidos", nombre: "Pedidos del agente (WhatsApp y voz)", confianza: "medido", cobertura: { desde, hasta }, disponible: l.disponible });
+      this.fuentes.set("pedidos", { id: "pedidos", nombre: "Pedidos registrados en Atiende", confianza: "medido", cobertura: { desde, hasta }, disponible: l.disponible });
       return { disponible: l.disponible, filas };
+    });
+  }
+
+  /** La parte de `r` de una lectura más amplia ya prevista, o `null` si `r` se lee tal cual. */
+  private repartido<T extends { readonly diaNegocio: string }>(r: RangoCfo, leer: (e: RangoCfo) => Promise<LecturaCfo<T>>): Promise<LecturaCfo<T>> | null {
+    const e = this.envolventes.find((x) => x.desde <= r.desde && r.hasta <= x.hasta);
+    if (!e || (e.desde === r.desde && e.hasta === r.hasta)) return null;
+    return leer(e).then((l) => ({ disponible: l.disponible, filas: l.filas.filter((f) => enRango(f.diaNegocio, r)) }));
+  }
+
+  private importados(r: RangoCfo): Promise<LecturaCfo<FilaImportados>> {
+    return this.cached(`im:${r.desde}:${r.hasta}`, async () => {
+      const cob = await this.cobertura();
+      if (!cob.disponible) return { disponible: false, filas: [] };
+      return this.opcional(this.e.repo.pedidosImportados(this.params, r, cob.filas));
     });
   }
 
   private ventas(r: RangoCfo): Promise<LecturaCfo<FilaVentasDiarias>> {
     return this.cached(`v:${r.desde}:${r.hasta}`, async () => {
-      const cfg = await this.config();
-      const l = await this.marcar("ventas", this.e.repo.ventasDiarias(this.params, r, cfg.promesaMin));
-      return { disponible: l.disponible, filas: this.soloSucursales(l.filas) };
+      const parte = this.repartido(r, (e) => this.ventas(e));
+      if (parte) return parte;
+      const [cfg] = await Promise.all([this.config(), this.cobertura()]);
+      const [l, imp] = await Promise.all([this.marcar("ventas", this.e.repo.ventasDiarias(this.params, r, cfg.promesaMin)), this.importados(r)]);
+      return { disponible: l.disponible, filas: separarImportados(this.soloSucursales(l.filas), imp.filas) };
     });
   }
 
   private cortesiasDe(r: RangoCfo): Promise<LecturaCfo<FilaCortesias>> {
     return this.cached(`c:${r.desde}:${r.hasta}`, async () => {
+      const parte = this.repartido(r, (e) => this.cortesiasDe(e));
+      if (parte) return parte;
       const l = await this.marcar("ventas", this.e.repo.cortesias(this.params, r));
       return { disponible: l.disponible, filas: this.soloSucursales(l.filas) };
     });
@@ -342,11 +401,13 @@ export class ServicioCfo {
 
   private agente(r: RangoCfo): Promise<LecturaCfo<FilaAgenteDiario>> {
     return this.cached(`a:${r.desde}:${r.hasta}`, async () => {
+      const parte = this.repartido(r, (e) => this.agente(e));
+      if (parte) return parte;
       const l = await this.marcar("clientes", this.e.repo.agenteDiario(this.params, r));
       const filas = this.enAlcance(l.filas);
       const dias = filas.map((f) => f.diaNegocio).sort();
       this.fuentes.set("agente", {
-        id: "agente", nombre: "Embudo y costo del agente", confianza: "medido", cobertura: { desde: dias[0] ?? null, hasta: dias[dias.length - 1] ?? null }, disponible: l.disponible,
+        id: "agente", nombre: "Conversaciones y costo del agente", confianza: "medido", cobertura: { desde: dias[0] ?? null, hasta: dias[dias.length - 1] ?? null }, disponible: l.disponible,
       });
       return { disponible: l.disponible, filas };
     });
@@ -459,10 +520,33 @@ export class ServicioCfo {
       const filas = this.enAlcance(l.filas);
       const meses = filas.map((f) => f.mes).sort();
       this.fuentes.set("costos_capturados", {
-        id: "costos_capturados", nombre: "Costos capturados por el dueño", confianza: "capturado", cobertura: { desde: meses[0] ?? null, hasta: meses[meses.length - 1] ?? null }, disponible: l.disponible,
+        id: "costos_capturados", nombre: "Costos que capturaste", confianza: "capturado", cobertura: { desde: meses[0] ?? null, hasta: meses[meses.length - 1] ?? null }, disponible: l.disponible,
       });
       return { disponible: l.disponible, filas };
     });
+  }
+
+  /** Último día con datos (pedidos o SoftRestaurant) del alcance. */
+  private async ultimoDiaConDatos(): Promise<string | null> {
+    const [cob, sr] = await Promise.all([this.cobertura(), this.marcar("captura", this.e.repo.srCobertura(this.params))]);
+    return [...cob.filas.map((f) => f.ultimoDia), ...this.soloSucursales(sr.filas).map((f) => f.diaMax)].filter((x): x is string => x != null).sort().at(-1) ?? null;
+  }
+
+  /**
+   * Sucursales que ya no reciben ventas: tienen historia, pero en lo que se leyó no hay ni una conversación, llamada o venta tomada en Atiende (todo es historial
+   * importado). Su «caída» sería falsa. Sin poder leer la actividad del agente no se afirma nada.
+   */
+  private async sinCanalVivo(): Promise<ReadonlySet<string>> {
+    const agente = await Promise.all(this.envolventes.map((e) => this.agente(e)));
+    const ventas = await Promise.all(this.envolventes.map((e) => this.ventas(e)));
+    const importados = await Promise.all(this.envolventes.map((e) => this.importados(e)));
+    if ([...agente, ...ventas].some((l) => !l.disponible)) return new Set();
+    const seSabe = importados.every((l) => l.disponible);
+    const vivas = new Set<string>();
+    for (const f of agente.flatMap((l) => l.filas)) if (f.propertyId !== null && f.waConversacionesNuevas + f.vozLlamadas > 0) vivas.add(f.propertyId);
+    // En la sesión de sistema no se distingue el historial: una venta de WhatsApp sin una sola conversación es historial importado.
+    for (const f of ventas.flatMap((l) => l.filas)) if (f.pedidos > 0 && f.source !== "importado" && (seSabe || f.source !== "whatsapp")) vivas.add(f.propertyId);
+    return new Set((await this.cobertura()).filas.filter((c) => c.ultimoDia !== null && !vivas.has(c.propertyId)).map((c) => c.propertyId));
   }
 
   // ---- cabecera común ------------------------------------------------------------------------------------------------------------------
@@ -501,7 +585,7 @@ export class ServicioCfo {
       periodo: this.periodo(q),
       disponible: !(this.caidos.size > 0),
       bloques,
-      fuentes: [...this.fuentes.values()],
+      fuentes: ORDEN_FUENTES.flatMap((id) => this.fuentes.get(id) ?? []),
       avisos: [...this.avisosBase(), ...avisos],
       avisoLegal: AVISO_CFO,
     };
@@ -569,22 +653,28 @@ export class ServicioCfo {
         porProp.set(id, hay ? { ventas: sumarVentas(v.filas.filter((f) => f.propertyId === id)), agente: sumarAgente(a.filas.filter((f) => f.propertyId === id)) } : { ventas: null, agente: null });
       }
     }
-    const conBase = ids.map((id) => porProp.get(id)!).filter((b) => b.ventas !== null);
-    const total: BaseColumna = conBase.length === 0 ? { ventas: null, agente: null } : { ventas: sumarSumasVentas(conBase.map((b) => b.ventas!)), agente: sumarSumasAgente(conBase.map((b) => b.agente).filter((x): x is SumasAgente => x !== null)) };
-    return { porProp, total, disponible: !this.caidos.has("ventas") };
+    return { porProp, total: this.totalDeBase(porProp), disponible: !this.caidos.has("ventas") };
+  }
+
+  private totalDeBase(porProp: ReadonlyMap<string, BaseColumna>): BaseColumna {
+    const conBase = [...porProp.values()].filter((b) => b.ventas !== null);
+    if (conBase.length === 0) return { ventas: null, agente: null };
+    return { ventas: sumarSumasVentas(conBase.map((b) => b.ventas!)), agente: sumarSumasAgente(conBase.map((b) => b.agente).filter((x): x is SumasAgente => x !== null)) };
   }
 
   // ---- /alcance -------------------------------------------------------------------------------------------------------------------------
 
   async alcanceVista(): Promise<AlcanceVista> {
-    const cob = await this.cobertura();
     const hoy = fechaLocal(this.e.ahora, null);
     const ayer = sumarDiasFecha(hoy, -1);
-    const cmd = await this.comandas({ desde: ayer, hasta: hoy });
-    const sr = await this.marcar("captura", this.e.repo.srCobertura(this.params));
-    const cfg = await this.cfg();
     const inicioCostos = `${mesDe(sumarDiasFecha(hoy, -365))}-01`;
-    const costos = await this.marcar("captura", this.e.repo.costosLeer(this.params, inicioCostos, `${mesDe(hoy)}-01`));
+    const [cob, cmd, sr, cfg, costos] = await Promise.all([
+      this.cobertura(),
+      this.comandas({ desde: ayer, hasta: hoy }),
+      this.marcar("captura", this.e.repo.srCobertura(this.params)),
+      this.cfg(),
+      this.marcar("captura", this.e.repo.costosLeer(this.params, inicioCostos, `${mesDe(hoy)}-01`)),
+    ]);
     const cmdFilas = cmd.filas;
     const modo = cmdFilas.length === 0 ? null : sumarComandas(cmdFilas).modo;
     const zonaDe = new Map(cob.filas.map((f) => [f.propertyId, f]));
@@ -695,30 +785,48 @@ export class ServicioCfo {
 
   // ---- /resumen -----------------------------------------------------------------------------------------------------------------------
 
-  async resumen(q: ConsultaCfo, orden: "impacto" | "urgencia" = "impacto"): Promise<ResumenVista> {
+  async resumen(pedida: ConsultaCfo, orden: "impacto" | "urgencia" = "impacto"): Promise<ResumenVista> {
+    // Primer viaje: configuración y cobertura (de ellas dependen las demás lecturas).
+    const [cfg, cobertura, ultimo] = await Promise.all([this.config(), this.cobertura(), pedida.ultimoConDatos ? this.ultimoDiaConDatos() : null]);
+    const mover = ultimo !== null && ultimo < pedida.desde;
+    const q: ConsultaCfo = mover ? { ...pedida, desde: sumarDiasFecha(ultimo, 1 - diasEntre(pedida.desde, pedida.hasta)), hasta: ultimo } : pedida;
     const r: RangoCfo = { desde: q.desde, hasta: q.hasta };
-    const cfg = await this.config();
     const ids = [...this.idsAlcance];
-    const ventas = await this.ventas(r);
-    const agente = await this.agente(r);
-    const cortAct = await this.cortesiasDe(r);
-    const base = await this.baseComparacion(q);
     const anteriorRango = rangoAnterior(r);
     // Periodos largos: los hallazgos que comparan contra las 4 semanas previas (y la participación) no se evalúan; evita ~6 barridos extra de la longitud del rango.
     const largo = diasEntre(q.desde, q.hasta) > DIAS_MAX_HALLAZGOS_COMPARATIVOS;
+    const comparado = rangoComparativo(r, q.comparar);
+    const cuatroSemanas: RangoCfo = { desde: sumarDiasFecha(q.desde, -28), hasta: sumarDiasFecha(q.hasta, -7) };
+    this.envolventes = rangosEnvolventes([
+      r, ...(comparado ? [comparado] : []), ...(largo ? [] : [anteriorRango]), ...(!largo || comparado === null ? (diasEntre(cuatroSemanas.desde, cuatroSemanas.hasta) <= 400 ? [cuatroSemanas] : []) : []),
+    ]);
+    const cob = cobertura.filas;
+    // Segundo viaje: todo lo demás a la vez.
+    const [ventas, agente, cortAct, clientes, percentiles, dormidos, descP90, comandas, escalaciones, agotadosFilas, sr, costos] = await Promise.all([
+      this.ventas(r),
+      this.agente(r),
+      this.cortesiasDe(r),
+      this.clientesRes(r, cfg),
+      this.percentiles(r),
+      this.frecuentesDormidosDe(q.hasta, cfg),
+      // El p90 histórico mira 90 días antes del periodo: en periodos largos (sin hallazgos comparativos) no se pide.
+      largo ? { disponible: false, filas: [] as readonly FilaDescuentoP90[] } : this.descuentoP90De(q.desde),
+      this.comandas(r),
+      this.marcar("clientes", this.e.repo.escalacionesHora(this.params, r)),
+      this.agotadosConRanking(),
+      this.srResumen(r),
+      this.costosCapturados(r),
+      ...this.envolventes.flatMap((e) => [this.ventas(e), this.agente(e)]),
+    ]);
     const ventasAnt = !largo || q.comparar === "periodo_anterior" ? await this.ventas(anteriorRango) : null;
     const ventanas = largo ? [] : await this.ventanas4(q);
-    const cob = (await this.cobertura()).filas;
-    const clientes = await this.clientesRes(r, cfg);
-    const percentiles = await this.percentiles(r);
-    const dormidos = await this.frecuentesDormidosDe(q.hasta, cfg);
-    // El p90 histórico mira 90 días antes del periodo: en periodos largos (sin hallazgos comparativos) no se pide.
-    const descP90 = largo ? { disponible: false, filas: [] as readonly FilaDescuentoP90[] } : await this.descuentoP90De(q.desde);
-    const comandas = await this.comandas(r);
-    const escalaciones = await this.marcar("clientes", this.e.repo.escalacionesHora(this.params, r));
-    const agotadosFilas = await this.agotadosConRanking();
-    const sr = await this.srResumen(r);
-    const costos = await this.costosCapturados(r);
+    const sinCanal = await this.sinCanalVivo();
+    const baseLeida = await this.baseComparacion(q);
+    // Una sucursal sin canal vivo no tiene contra qué compararse después de su última venta registrada: el «-100 %» sería falso.
+    const ultimoDe = new Map(cob.map((c) => [c.propertyId, c.ultimoDia]));
+    const comparable = (id: string): boolean => !sinCanal.has(id) || q.hasta <= (ultimoDe.get(id) ?? "");
+    const porPropComparable = new Map([...baseLeida.porProp].map(([id, b]) => [id, comparable(id) ? b : { ventas: null, agente: null }]));
+    const base = { ...baseLeida, porProp: porPropComparable, total: ids.every(comparable) ? baseLeida.total : this.totalDeBase(porPropComparable) };
     const pyl = this.estadoResultadosDe(q, ventas.filas, cortAct.filas, agente.filas, costos.filas, sr.filas, cfg);
     const acumulado = pyl.acumulado;
 
@@ -801,7 +909,7 @@ export class ServicioCfo {
         cuadreSr: dom,
       };
     });
-    const hallazgosTodos = ventasOk ? detectarHallazgos({ ahora: this.e.ahora, periodo: r, sucursales: sucursalesCfo, metricas }, cfg) : [];
+    const hallazgosTodos = ventasOk ? detectarHallazgos({ ahora: this.e.ahora, periodo: r, sucursales: sucursalesCfo, metricas, sinCanalVivo: sinCanal }, cfg) : [];
     const hallazgos = ordenarHallazgos(hallazgosTodos, orden);
 
     // Narrativa
@@ -818,7 +926,7 @@ export class ServicioCfo {
     const cc = consolidarClientes(clientes.filas);
     const metaNoMedido = agente.disponible && agente.filas.length > 0 && sumarAgente(agente.filas).metaEventos === 0;
     const kpisNarr: KpisResumen = {
-      titularOrigen: "agente",
+      titularOrigen: sumasTotal.pedidosOtrosOrigenes > 0 ? "negocio" : "agente",
       periodo: `el periodo del ${q.desde} al ${q.hasta}`,
       comparadoContra: textoComparado(q.comparar),
       alcanceEtiqueta: this.alcanceApi().etiqueta.toLowerCase(),
@@ -845,16 +953,23 @@ export class ServicioCfo {
     if (largo) avisos.push(`En periodos de más de ${DIAS_MAX_HALLAZGOS_COMPARATIVOS} días no se evalúan los hallazgos que comparan contra las 4 semanas previas; use un periodo menor para verlos.`);
     this.avisosFuentes(avisos, { sr: sr.filas, comandas: comandas.filas, agente: agente.filas, agenteOk: agente.disponible });
     const totalPyl = acumulado.columnas.find((c) => c.clave === "total");
-    if (totalPyl && totalPyl.incompleto.length > 0) avisos.push("Faltan costos por capturar para el EBITDA: el margen de contribución es parcial.");
+    if (totalPyl && totalPyl.incompleto.length > 0) avisos.push("Faltan costos por capturar: la ganancia que ves es parcial.");
 
     const titular: TitularApi = totalPyl
       ? { etiqueta: totalPyl.titular.etiqueta, origen: totalPyl.titular.origen, cifra: ventasOk || totalPyl.titular.origen === "softrestaurant" ? totalPyl.titular.cifra : sinDato("cfo_ventas_diarias") }
-      : { etiqueta: "Ventas por el agente (WhatsApp y voz)", origen: "agente", cifra: sinDato("cfo_ventas_diarias") };
+      : { etiqueta: "Ventas registradas", origen: "agente", cifra: sinDato("cfo_ventas_diarias") };
+
+    const ultimaVenta = cob.map((c) => c.ultimoDia).filter((x): x is string => x !== null).sort().at(-1) ?? null;
+    // Solo si lo leído llega hasta la última venta: en un periodo viejo de una cuenta viva no hay nada que avisar.
+    const alcanzaLaUltima = ultimaVenta !== null && this.envolventes.some((e) => e.hasta >= ultimaVenta);
+    const sinVentasNuevas = alcanzaLaUltima && cob.every((c) => c.ultimoDia === null || sinCanal.has(c.propertyId)) ? { ultimaVenta } : null;
 
     const cab = await this.cabecera(q, avisos);
     return {
       ...cab,
       titular,
+      sinVentasNuevas,
+      periodoPedido: mover ? { desde: pedida.desde, hasta: pedida.hasta } : null,
       kpis: { porSucursal, noAsignado, total: colTotal },
       hallazgos,
       orden,
@@ -935,12 +1050,8 @@ export class ServicioCfo {
 
   async estadoResultados(q: ConsultaCfo): Promise<EstadoResultadosVista> {
     const r: RangoCfo = { desde: q.desde, hasta: q.hasta };
-    const cfg = await this.config();
-    const ventas = await this.ventas(r);
-    const cort = await this.cortesiasDe(r);
-    const agente = await this.agente(r);
-    const costos = await this.costosCapturados(r);
-    const sr = await this.srResumen(r);
+    await Promise.all([this.config(), this.cobertura()]);
+    const [cfg, ventas, cort, agente, costos, sr] = await Promise.all([this.config(), this.ventas(r), this.cortesiasDe(r), this.agente(r), this.costosCapturados(r), this.srResumen(r)]);
     const er = this.estadoResultadosDe(q, ventas.filas, cort.filas, agente.filas, costos.filas, sr.filas, cfg);
     const avisos: string[] = [];
     if (ventas.disponible && ventas.filas.length === 0) avisos.push("No hay pedidos en el periodo seleccionado.");
@@ -953,17 +1064,13 @@ export class ServicioCfo {
 
   async ventasVista(q: ConsultaCfo): Promise<VentasVista> {
     const r: RangoCfo = { desde: q.desde, hasta: q.hasta };
-    const cfg = await this.config();
     const ids = [...this.idsAlcance];
-    const ventas = await this.ventas(r);
-    const cort = await this.cortesiasDe(r);
-    const hora = await this.marcar("ventas", this.e.repo.ventasHora(this.params, r));
-    const agente = await this.agente(r);
-    const sr = await this.srResumen(r);
-    const costos = await this.costosCapturados(r);
-    const er = this.estadoResultadosDe(q, ventas.filas, cort.filas, agente.filas, costos.filas, sr.filas, cfg);
     const comp = rangoComparativo(r, q.comparar);
-    const ventasComp = comp ? await this.ventas(comp) : null;
+    await Promise.all([this.config(), this.cobertura()]);
+    const [cfg, ventas, cort, hora, agente, sr, costos, ventasComp] = await Promise.all([
+      this.config(), this.ventas(r), this.cortesiasDe(r), this.marcar("ventas", this.e.repo.ventasHora(this.params, r)), this.agente(r), this.srResumen(r), this.costosCapturados(r), comp ? this.ventas(comp) : null,
+    ]);
+    const er = this.estadoResultadosDe(q, ventas.filas, cort.filas, agente.filas, costos.filas, sr.filas, cfg);
 
     const cascada = (s: SumasVentas): CascadaVentas => {
       const neta = ventaNeta(s);
@@ -1025,7 +1132,7 @@ export class ServicioCfo {
     const cab = await this.cabecera(q, avisos);
     return {
       ...cab,
-      titular: totalPyl ? { etiqueta: totalPyl.titular.etiqueta, origen: totalPyl.titular.origen, cifra: totalPyl.titular.cifra } : { etiqueta: "Ventas por el agente (WhatsApp y voz)", origen: "agente", cifra: sinDato("cfo_ventas_diarias") },
+      titular: totalPyl ? { etiqueta: totalPyl.titular.etiqueta, origen: totalPyl.titular.origen, cifra: totalPyl.titular.cifra } : { etiqueta: "Ventas registradas", origen: "agente", cifra: sinDato("cfo_ventas_diarias") },
       ventas: { porSucursal, noAsignado: null, total },
       serieComparativo: ventasComp ? serieDeVentas(ventasComp.filas, comp as RangoCfo, q.granularidad) : null,
       porCanal,
@@ -1046,9 +1153,8 @@ export class ServicioCfo {
   async sucursalesVista(q: ConsultaCfo): Promise<SucursalesVista> {
     const r: RangoCfo = { desde: q.desde, hasta: q.hasta };
     const ids = [...this.idsAlcance];
-    const ventas = await this.ventas(r);
-    const agente = await this.agente(r);
-    const percentiles = await this.percentiles(r);
+    await Promise.all([this.config(), this.cobertura()]);
+    const [ventas, agente, percentiles] = await Promise.all([this.ventas(r), this.agente(r), this.percentiles(r)]);
     const total = sumarVentas(ventas.filas);
     const agPor = indexarPor(agente.filas, (f) => f.propertyId);
     const p90 = new Map(percentiles.filas.filter((f) => f.alcance === "sucursal" && f.propertyId !== null).map((f) => [f.propertyId as string, f.p90Min]));

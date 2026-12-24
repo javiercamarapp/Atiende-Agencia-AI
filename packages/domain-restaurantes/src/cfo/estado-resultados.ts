@@ -186,7 +186,7 @@ const ETIQUETAS: Readonly<Record<LineaId, string>> = {
   renta: "Renta",
   servicios: "Servicios",
   otros: "Otros",
-  ebitda: "EBITDA operativo",
+  ebitda: "Ganancia de operación",
 };
 
 const CONCEPTOS_OTROS: readonly ConceptoCosto[] = ["otros", "marketing", "mantenimiento"];
@@ -498,7 +498,7 @@ function parcialSucursal(ctx: Contexto, n: NumerosColumna, usaSr: boolean, desde
     lineas.set("ventas_brutas", linea("ventas_brutas", c(bruta, "cfo_ventas_diarias")));
     lineas.set("descuentos_promocion", linea("descuentos_promocion", c(descPromo, "cfo_ventas_diarias")));
     lineas.set("compensaciones", linea("compensaciones", c(descComp ?? 0, "cfo_ventas_diarias")));
-    lineas.set("ventas_netas", linea("ventas_netas", c(neta, "cfo_ventas_diarias"), { nota: "Ventas por el agente" }));
+    lineas.set("ventas_netas", linea("ventas_netas", c(neta, "cfo_ventas_diarias"), { nota: etiquetaVentas(n.ventas.pedidosOtrosOrigenes > 0) }));
     netaSinVentas = !hayVentas;
   }
   const netaOk: number | null = netaSinVentas ? null : neta;
@@ -557,6 +557,9 @@ function memoDe(n: NumerosColumna, usaSr: boolean): MemoPyl {
   };
 }
 
+/** «Ventas por el agente» solo si TODAS lo son; con pedidos del personal, de la web o del historial importado son, sin más, las ventas registradas. */
+const etiquetaVentas = (conOtrosOrigenes: boolean): string => (conOtrosOrigenes ? "Ventas registradas" : "Ventas por el agente");
+
 function titularDe(n: NumerosColumna, usaSr: boolean): TitularVentas {
   const agenteMemo = n.ventas.pedidos > 0 ? cifra(n.ventas.netaAgenteCentavos, "medido", "cfo_ventas_diarias (voz y WhatsApp)") : sinDato("cfo_ventas_diarias");
   if (usaSr && n.sr) {
@@ -573,12 +576,12 @@ function titularDe(n: NumerosColumna, usaSr: boolean): TitularVentas {
     };
   }
   return {
-    etiqueta: "Ventas por el agente",
+    etiqueta: etiquetaVentas(n.ventas.pedidosOtrosOrigenes > 0),
     origen: "agente",
     cifra: n.ventas.pedidos > 0 ? cifra(n.ventas.netaCentavos, "medido", "cfo_ventas_diarias") : sinDato("cfo_ventas_diarias"),
     desglose: null,
     ventasAgenteMemo: null,
-    nota: "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+    nota: "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
     coberturaParcialSr: null,
   };
 }
@@ -655,7 +658,7 @@ function notasDe(n: NumerosColumna | null, ca: CostoAgente | null): string[] {
   const out: string[] = [];
   if (ca && !ca.metaMedido) out.push("Costo de Meta por mensaje: no medido (no se cuenta como $0).");
   if (ca && !ca.completo) out.push("Costo del agente incompleto: falta el tipo de cambio o el dato de voz/telefonía.");
-  if (n && n.ventas.pedidosOtrosOrigenes > 0) out.push("Incluye pedidos capturados desde el panel o la web (no son del agente).");
+  if (n && n.ventas.pedidosOtrosOrigenes > 0) out.push("Incluye pedidos que no tomó el agente (del historial importado, el panel o la web).");
   return out;
 }
 
@@ -705,7 +708,7 @@ function columnaNoAsignado(ctx: Contexto, desde: string, hasta: string): Columna
   lineas.set("otros", lineaOrg("otros", CONCEPTOS_OTROS));
   lineas.set("costo_agente", linea("costo_agente", n.agente.filas === 0 ? sinDato("cfo_agente_diario") : (ca?.total ?? sinDato("cfo_agente_diario")), { nota: "Incluye el costo de IA de texto, que es de la organización y no se asigna a una sucursal" }));
   lineas.set("utilidad_bruta", sd("utilidad_bruta"));
-  lineas.set("ebitda", linea("ebitda", sinDato("No asignado"), { nota: "El EBITDA se calcula por sucursal y en el total" }));
+  lineas.set("ebitda", linea("ebitda", sinDato("No asignado"), { nota: "La ganancia de operación se calcula por sucursal y en el total" }));
   const orden: LineaId[] = ["ventas_brutas", "descuentos_promocion", "compensaciones", "ventas_netas", "iva_estimado", "ventas_netas_sin_iva", "costo_ventas", "utilidad_bruta", "costo_agente", "comision_terminal", "nomina", "renta", "servicios", "otros", "ebitda"];
   const vacio = sinDato("No asignado");
   return {
@@ -793,7 +796,7 @@ function columnaTotal(ctx: Contexto, cols: readonly ColumnaPyl[], sucursales: re
     propertyId: null,
     nombre: "Total",
     titular: {
-      etiqueta: usaSr ? "Ventas del negocio (SoftRestaurant)" : "Ventas por el agente",
+      etiqueta: usaSr ? "Ventas del negocio (SoftRestaurant)" : etiquetaVentas(tit.some((t) => t.etiqueta === etiquetaVentas(true))),
       origen: usaSr ? "softrestaurant" : "agente",
       cifra: titularCifra,
       desglose,

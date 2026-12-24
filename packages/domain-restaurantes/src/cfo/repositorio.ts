@@ -30,6 +30,7 @@ import type {
   FilaEntregas,
   FilaEscalacionHora,
   FilaFrecuentesDormidos,
+  FilaImportados,
   FilaPedidoDetalle,
   FilaProducto,
   FilaRepartidor,
@@ -216,7 +217,7 @@ export class CfoSinAccesoError extends Error {
 
 /** Escritura contra una base sin la migración correspondiente (503 honesto). */
 export class CfoNoDisponibleError extends Error {
-  constructor(message = "Esta función del CFO todavía no está disponible en esta base de datos.") {
+  constructor(message = "Esta función de Estadísticas todavía no está disponible en tu cuenta.") {
     super(message);
     this.name = "CfoNoDisponibleError";
   }
@@ -231,6 +232,8 @@ export interface CfoRepository {
   canastaPares(p: ParamsCfo, r: RangoCfo, limite: number): Promise<LecturaCanasta>;
   pedidosDetalle(p: ParamsCfo, r: RangoCfo, filtro: FiltroPedidosDetalle, limite: number, cursor: string | null, promesaMin: number): Promise<LecturaPedidosDetalle>;
   cobertura(p: ParamsCfo): Promise<LecturaCfo<FilaCobertura>>;
+  /** Pedidos del historial importado dentro del rango. `zonas` sale de `cobertura`. `disponible: false` = no se puede saber (sesión de sistema). */
+  pedidosImportados(p: ParamsCfo, r: RangoCfo, zonas: readonly Pick<FilaCobertura, "propertyId" | "zona" | "corte">[]): Promise<LecturaCfo<FilaImportados>>;
 
   // ---- 082: clientes, agente, operación ----
   clientesResumen(p: ParamsCfo, r: RangoCfo, umbrales: UmbralesClientes): Promise<LecturaCfo<FilaClientesResumen>>;

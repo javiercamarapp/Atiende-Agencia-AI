@@ -319,7 +319,7 @@ export const PENDIENTES_ANALISIS_CLIENTES: readonly PendienteAnalisis[] = [
   { clave: "historial_importado", titulo: "Historial importado de chats", motivo: "No disponible aún: requiere el importador de historial (fase B)." },
 ];
 
-const MOTIVO_095 = "No disponible aún: requiere aplicar la actualización 095 de la base de datos.";
+const MOTIVO_095 = "Todavía no está disponible en tu cuenta.";
 
 export interface EntradaAnalisis {
   readonly rfm: LecturaRfm;
@@ -366,12 +366,12 @@ export function armarSeccionesAnalisis(e: EntradaAnalisis): AnalisisClientesVist
   const reactivacion = seccion(e.reactivacion.disponible, e.conError.has("reactivacion"), (): ReactivacionAnalisis => {
     const { disponible: _d, ...resto } = e.reactivacion;
     return { ...resto, limite: e.limiteReactivacion };
-  }, "No disponible aún: requiere aplicar la actualización 095 de la base de datos (y la 052 de marketing para el consentimiento).");
+  }, "Todavía no está disponible en tu cuenta.");
   const afinidad = seccion(e.canasta.disponible, e.conError.has("afinidad"), (): AfinidadAnalisis => ({
     ...calcularAfinidad(e.canasta.pares, e.canasta.totales, e.nombres),
     minimoPedidos: MIN_PEDIDOS_AFINIDAD,
     multiSucursal: e.multiSucursal,
-  }), "No disponible aún: requiere aplicar la actualización 081 de la base de datos.");
+  }), "Todavía no está disponible en tu cuenta.");
   const tortilla = seccion(e.tortilla.disponible, e.conError.has("tortilla"), (): TortillaAnalisis => ({
     pedidosConItems: e.tortilla.pedidosConItems,
     tortilla: e.tortilla.tortilla.map((t) => ({ ...t, etiqueta: ETIQUETAS_TORTILLA[t.tipo] })),

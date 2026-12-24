@@ -6,13 +6,15 @@
 // `CfoNoDisponibleError` (503 honesto). 22023 -> `CfoParametroInvalidoError`; 42501 -> `CfoSinAccesoError`.
 //
 // node-postgres entrega bigint y numeric como STRING: TODO número pasa por `numericoSql` (nunca `Number(x)` suelto ni `parseInt`).
-// Las fechas se piden con `to_char(..., 'YYYY-MM-DD')`. Las llamadas son SECUENCIALES (una sesión, SAVEPOINT por llamada).
+// Las fechas se piden con `to_char(..., 'YYYY-MM-DD')`. Las lecturas que se piden a la vez (`Promise.all`) salen en UNA
+// consulta con UN SAVEPOINT: con la base a 20 ms, sesenta viajes en serie eran más de un segundo de espera. Si esa consulta falla, cada lectura se repite sola por
+// el camino de siempre (su propio SAVEPOINT), así que una función sin migrar solo apaga lo suyo.
 //
 // Este archivo importa `@atiende/db` (Node): por eso NO se reexporta desde `./index.ts` (la web importa ese subpath); vive en
 // `@atiende/domain-restaurantes/cfo/postgres`.
 import { runWithSavepointFallback } from "@atiende/db";
 import type { TenantDbSession } from "@atiende/core-tenancy";
-import { SQL_FUENTES_PLATAFORMA, SQL_PATRON_RENGLON_HISTORICO } from "../pedido-historico.ts";
+import { SQL_FUENTES_PLATAFORMA, SQL_PATRON_RENGLON_HISTORICO, sqlEsImportado } from "../pedido-historico.ts";
 import {
   CfoNoDisponibleError,
   CfoParametroInvalidoError,
@@ -60,6 +62,7 @@ import {
   type FilaEntregas,
   type FilaEscalacionHora,
   type FilaFrecuentesDormidos,
+  type FilaImportados,
   type FilaPedidoDetalle,
   type FilaProducto,
   type FilaRepartidor,
@@ -698,29 +701,101 @@ export function mapTortilla(j: unknown): Omit<LecturaTortilla, "disponible"> {
 // ---- Adaptador -----------------------------------------------------------------------------------------------------------------------------
 
 const D = (col: string): string => `to_char(${col}, 'YYYY-MM-DD') as ${col}`;
+/** Se guarda al cargar el módulo: junta en el mismo turno todo lo que un `Promise.all` alcanzó a pedir. */
+const alFinalDelTurno = setImmediate;
+/** Lecturas por consulta conjunta. */
+const LOTE_MAX = 24;
+
+interface LecturaPendiente {
+  readonly nombre: string;
+  readonly sql: string;
+  readonly params: readonly unknown[];
+  readonly listo: (filas: Fila[]) => void;
+  readonly fallo: (err: unknown) => void;
+}
+
+/** Junta varias lecturas en una consulta: cada una es una columna JSON con sus filas; los `$n` se recorren. */
+export function consultaConjunta(lecturas: readonly Pick<LecturaPendiente, "sql" | "params">[]): { readonly sql: string; readonly params: unknown[] } {
+  const params: unknown[] = [];
+  const columnas = lecturas.map((l, i) => {
+    const base = params.length;
+    params.push(...l.params);
+    const cuerpo = l.sql.trim().replace(/;$/, "").replace(/\$(\d+)/g, (_m, n: string) => `$${base + Number(n)}`);
+    return `(select coalesce(json_agg(row_to_json(q)), '[]'::json) from (${cuerpo}) q) as r${i}`;
+  });
+  return { sql: `select ${columnas.join(",\n")};`, params };
+}
+
 const PROPS = (p: ParamsCfo): readonly string[] | null => (p.propertyIds === null ? null : [...p.propertyIds]);
 
 export class PostgresCfoRepository implements CfoRepository {
   constructor(private readonly db: TenantDbSession) {}
 
-  /** Lectura con SAVEPOINT: base sin migrar -> `disponible: false`; 22023 / 42501 -> errores tipados. */
+  private pendientes: LecturaPendiente[] = [];
+  /** La sesión es una sola: los lotes corren uno tras otro. */
+  private turno: Promise<void> = Promise.resolve();
+
+  /** Encola una lectura; al final del turno sale junto con las demás que se hayan pedido. */
+  private filas(nombre: string, sql: string, params: readonly unknown[]): Promise<Fila[]> {
+    return new Promise<Fila[]>((listo, fallo) => {
+      this.pendientes.push({ nombre, sql, params, listo, fallo });
+      if (this.pendientes.length > 1) return;
+      alFinalDelTurno(() => {
+        const lote = this.pendientes;
+        this.pendientes = [];
+        this.turno = this.turno.then(() => this.correr(lote));
+      });
+    });
+  }
+
+  private async correr(lote: readonly LecturaPendiente[]): Promise<void> {
+    for (let i = 0; i < lote.length; i += LOTE_MAX) {
+      const parte = lote.slice(i, i + LOTE_MAX);
+      if (parte.length > 1 && (await this.enUnaConsulta(parte))) continue;
+      for (const l of parte) {
+        try {
+          l.listo(await this.conSavepoint(l.nombre, l.sql, l.params));
+        } catch (err) {
+          l.fallo(err);
+        }
+      }
+    }
+  }
+
+  private conSavepoint(nombre: string, sql: string, params: readonly unknown[]): Promise<Fila[]> {
+    return runWithSavepointFallback<Fila[]>({
+      session: this.db,
+      savepointName: `sp_cfo_${nombre}`,
+      primary: async () => (await this.db.query<Fila>(sql, [...params])).rows,
+      isRecoverable: () => false,
+      fallback: (err) => Promise.reject(err),
+    });
+  }
+
+  /** `true` = resuelto (con datos o, si la base cortó por tiempo, con ese error para todas); `false` = hay que pedirlas una por una. */
+  private async enUnaConsulta(lote: readonly LecturaPendiente[]): Promise<boolean> {
+    const { sql, params } = consultaConjunta(lote);
+    try {
+      const fila = (await this.conSavepoint("lote", sql, params))[0];
+      if (!fila || lote.some((_l, i) => !Array.isArray(fila[`r${i}`]))) return false;
+      lote.forEach((l, i) => l.listo(fila[`r${i}`] as Fila[]));
+      return true;
+    } catch (err) {
+      // Consulta cancelada por tiempo: repetirla una por una solo sumaría espera.
+      if (codigo(err) !== "57014") return false;
+      for (const l of lote) l.fallo(err);
+      return true;
+    }
+  }
+
+  /** Lectura: base sin migrar -> `disponible: false`; 22023 / 42501 -> errores tipados. */
   private async leer<T>(nombre: string, sql: string, params: unknown[], mapear: (r: Fila) => T): Promise<LecturaCfo<T>> {
     try {
-      return await runWithSavepointFallback<LecturaCfo<T>>({
-        session: this.db,
-        savepointName: `sp_cfo_${nombre}`,
-        primary: async () => {
-          const { rows } = await this.db.query<Fila>(sql, params);
-          return { disponible: true, filas: rows.map(mapear) };
-        },
-        isRecoverable: esBaseSinMigrar,
-        fallback: async (err) => {
-          advertirNoDisponible(err);
-          return { disponible: false, filas: [] };
-        },
-      });
+      return { disponible: true, filas: (await this.filas(nombre, sql, params)).map(mapear) };
     } catch (err) {
-      return traducirErrorPg(err);
+      if (!esBaseSinMigrar(err)) return traducirErrorPg(err);
+      advertirNoDisponible(err);
+      return { disponible: false, filas: [] };
     }
   }
 
@@ -839,6 +914,34 @@ export class PostgresCfoRepository implements CfoRepository {
       [p.organizationId, PROPS(p)],
       mapCobertura,
     );
+  }
+
+  async pedidosImportados(p: ParamsCfo, r: RangoCfo, zonas: readonly Pick<FilaCobertura, "propertyId" | "zona" | "corte">[]): Promise<LecturaCfo<FilaImportados>> {
+    // Mismas reglas de venta y de día de negocio que `cfo_pedidos_base`, con la zona y el corte que ya trajo `cobertura`. Corre con la RLS del usuario: la sesión
+    // de sistema no ve pedidos, así que ahí se responde «no se sabe» (`visible = false`) y nunca «no hay».
+    const l = await this.leer(
+      "pedidos_importados",
+      `select s.visible, x.* from (select auth.uid() is not null as visible) s left join (
+         select o.property_id, to_char(d.dia, 'YYYY-MM-DD') as dia_negocio, coalesce(o.canal, case when o.customer_address is not null then 'domicilio' else 'recoger' end) as canal,
+                o.payment_method, count(*) as pedidos, sum(round(o.total * 100))::bigint as neta_centavos
+           from restaurantes.orders o
+           join unnest($2::uuid[], $3::text[], $4::interval[]) as z(pid, tz, corte) on z.pid = o.property_id
+           cross join lateral (select ((coalesce(o.promovido_at, o.created_at) at time zone z.tz) - z.corte)::date as dia) d
+          where o.organization_id = $1::uuid and o.source = 'whatsapp' and o.status not in ('cancelado', 'no_recogido', 'por_aprobar', 'programado')
+            and o.pedido_falso_at is null and d.dia between $5::date and $6::date
+            and right(regexp_replace(o.customer_phone, '\\D', '', 'g'), 10) not like '0009%' and ${sqlEsImportado("o")}
+          group by 1, 2, 3, 4) x on true;`,
+      [p.organizationId, zonas.map((z) => z.propertyId), zonas.map((z) => z.zona), zonas.map((z) => z.corte), r.desde, r.hasta],
+      (f) => f,
+    );
+    if (!l.disponible || l.filas[0]?.["visible"] !== true) return { disponible: false, filas: [] };
+    return {
+      disponible: true,
+      filas: l.filas.filter((f) => f["property_id"] != null).map((f) => ({
+        propertyId: texto(f["property_id"]), diaNegocio: fecha(f["dia_negocio"]), canal: texto(f["canal"]) as CanalPedido,
+        paymentMethod: textoNulo(f["payment_method"]) as FormaPagoPedido | null, pedidos: entero(f["pedidos"]), netaCentavos: entero(f["neta_centavos"]),
+      })),
+    };
   }
 
   // ---- 082 ----

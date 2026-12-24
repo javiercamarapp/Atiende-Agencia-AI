@@ -58,6 +58,7 @@ import {
   type FilaEntregas,
   type FilaEscalacionHora,
   type FilaFrecuentesDormidos,
+  type FilaImportados,
   type FilaPedidoDetalle,
   type FilaProducto,
   type FilaRepartidor,
@@ -91,6 +92,8 @@ export interface DatasetCfoMemoria {
   readonly comandasPos: readonly FilaComandasPos[];
   readonly agotados: readonly FilaAgotado[];
   readonly srResumen: readonly FilaSrResumen[];
+  /** Historial importado. Sin sembrar = ninguno; `null` = no se puede saber (como en la sesión de sistema). */
+  readonly pedidosImportados?: readonly FilaImportados[] | null;
   /** 084 (opcionales: sin sembrar, la lectura devuelve vacío). */
   readonly frecuentesDormidos?: readonly FilaFrecuentesDormidos[];
   readonly descuentoP90?: readonly FilaDescuentoP90[];
@@ -313,6 +316,12 @@ export class InMemoryCfoRepository implements CfoRepository {
 
   async cobertura(p: ParamsCfo): Promise<LecturaCfo<FilaCobertura>> {
     return this.lectura("cobertura", this.mig.m081, () => this.filtrar(this.dataset.cobertura, p));
+  }
+
+  async pedidosImportados(p: ParamsCfo, r: RangoCfo): Promise<LecturaCfo<FilaImportados>> {
+    const filas = this.dataset.pedidosImportados;
+    if (filas === null) return { disponible: false, filas: [] };
+    return this.lectura("pedidosImportados", this.mig.m081, () => this.filtrar(filas ?? [], p, (f) => f.diaNegocio, r));
   }
 
   // ---- 082 ----
