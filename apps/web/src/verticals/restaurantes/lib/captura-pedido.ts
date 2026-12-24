@@ -33,7 +33,9 @@ export interface LineaCaptura {
   readonly productId: string;
   readonly nombre: string;
   readonly cantidad: number;
-  readonly tortilla: "maiz" | "harina" | null;
+  readonly tortilla: "maiz" | "harina" | "mixta" | null;
+  readonly eligeTortilla?: boolean;
+  readonly conAlcohol?: boolean;
   readonly nota: string;
 }
 
@@ -51,27 +53,31 @@ export interface FormularioCaptura {
   readonly pagaCon: string;
   /** `null` = aun no preguntado: el formulario NO se puede guardar hasta responder Si o No (nunca hay valor por omision). */
   readonly consentimiento: boolean | null;
+  readonly mayorDeEdad: boolean;
   readonly confirmarYa: boolean;
   readonly forzarDuplicado: boolean;
 }
 
 export function formularioVacio(propertyId: string): FormularioCaptura {
-  return { propertyId, canalCaptura: "llamada", canal: "domicilio", telefono: "", nombre: "", direccion: "", colonia: "", indicaciones: "", lineas: [], forma: "efectivo", pagaCon: "", consentimiento: null, confirmarYa: true, forzarDuplicado: false };
+  return { propertyId, canalCaptura: "llamada", canal: "domicilio", telefono: "", nombre: "", direccion: "", colonia: "", indicaciones: "", lineas: [], forma: "efectivo", pagaCon: "", consentimiento: null, mayorDeEdad: false, confirmarYa: true, forzarDuplicado: false };
 }
 
 function modificadores(l: LineaCaptura): string[] | undefined {
-  return l.tortilla ? [l.tortilla === "maiz" ? "tortilla_maiz" : "tortilla_harina"] : undefined;
+  return l.tortilla ? [`tortilla_${l.tortilla}`] : undefined;
 }
 
 function itemsDe(f: FormularioCaptura): CotizarPedidoOperadorEntrada["items"] {
   return f.lineas.map((l) => ({ productId: l.productId, cantidad: l.cantidad, ...(modificadores(l) ? { modificadores: modificadores(l) } : {}), ...(l.nota.trim() ? { nota: l.nota.trim() } : {}) }));
 }
 
+export const llevaAlcohol = (f: FormularioCaptura): boolean => f.lineas.some((l) => l.conAlcohol === true);
+
 /** Lo necesario para pedir una cotizacion al servidor; `null` mientras falte telefono, nombre, productos o (a domicilio) direccion. */
 export function entradaCotizar(f: FormularioCaptura): CotizarPedidoOperadorEntrada | null {
   const telefono = normalizarTelefono(f.telefono);
   if (!telefono || f.nombre.trim().length === 0 || f.lineas.length === 0) return null;
   if (f.canal === "domicilio" && f.direccion.trim().length < 3) return null;
+  if (f.lineas.some((l) => l.eligeTortilla && l.tortilla === null) || (llevaAlcohol(f) && !f.mayorDeEdad)) return null;
   return {
     propertyId: f.propertyId,
     canalCaptura: f.canalCaptura,
@@ -80,6 +86,7 @@ export function entradaCotizar(f: FormularioCaptura): CotizarPedidoOperadorEntra
     direccion: f.canal === "domicilio" ? { texto: f.direccion.trim(), ...(f.colonia.trim() ? { colonia: f.colonia.trim() } : {}) } : null,
     indicacionesEntrega: f.indicaciones.trim() || null,
     items: itemsDe(f),
+    ...(llevaAlcohol(f) ? { mayorDeEdad: f.mayorDeEdad } : {}),
   };
 }
 
@@ -90,6 +97,8 @@ export function faltantes(f: FormularioCaptura, total: number | null, dentroDeCo
   if (f.nombre.trim().length === 0) falta.push(tr("restaurantes.captura.falta.nombre"));
   if (f.canal === "domicilio" && f.direccion.trim().length < 3) falta.push(tr("restaurantes.captura.falta.direccion"));
   if (f.lineas.length === 0) falta.push(tr("restaurantes.captura.falta.producto"));
+  for (const l of f.lineas) if (l.eligeTortilla && l.tortilla === null) falta.push(tr("restaurantes.captura.falta.tortilla", { nombre: l.nombre }));
+  if (llevaAlcohol(f) && !f.mayorDeEdad) falta.push(tr("restaurantes.captura.falta.mayorDeEdad"));
   if (f.canal === "domicilio" && dentroDeCobertura === false) falta.push(tr("restaurantes.captura.falta.cobertura"));
   if (total === null && f.lineas.length > 0) falta.push(tr("restaurantes.captura.falta.total"));
   if (f.forma === "efectivo" && f.pagaCon.trim() !== "") {
@@ -102,7 +111,7 @@ export function faltantes(f: FormularioCaptura, total: number | null, dentroDeCo
 }
 
 /** Cuerpo de `POST admin/orders`; `null` si falta algo (usa `faltantes` para decir que). */
-export function entradaCrear(f: FormularioCaptura): CrearPedidoOperadorEntrada | null {
+export function entradaCrear(f: FormularioCaptura, total: number | null = null): CrearPedidoOperadorEntrada | null {
   const base = entradaCotizar(f);
   if (!base || f.consentimiento === null) return null;
   const pagaCon = f.forma === "efectivo" && f.pagaCon.trim() !== "" ? Number(f.pagaCon.replace(/,/g, "")) : null;
@@ -111,18 +120,20 @@ export function entradaCrear(f: FormularioCaptura): CrearPedidoOperadorEntrada |
     confirmarYa: f.confirmarYa,
     pago: { forma: f.forma, ...(pagaCon !== null ? { pagaCon } : {}) },
     consentimientoWhatsapp: { otorgado: f.consentimiento, via: VIA_POR_CANAL_CAPTURA[f.canalCaptura] },
+    ...(total !== null ? { totalEsperado: total } : {}),
     ...(f.forzarDuplicado ? { forzarDuplicado: true } : {}),
   };
 }
 
 const MOTIVOS_SIN_AVISO: Readonly<Record<string, string>> = etiquetasTraducidas(
-  ["sin_consentimiento", "sin_telefono", "sin_canal_whatsapp", "plantilla_no_aprobada", "consentimiento_no_disponible", "baja_whatsapp"] as const,
+  ["sin_consentimiento", "sin_telefono", "sin_canal_whatsapp", "plantilla_no_aprobada", "consentimiento_no_disponible", "baja_whatsapp", "aviso_desactivado", "no_se_pudo"] as const,
   (m) => `restaurantes.captura.aviso.motivo.${m}` as const,
   restaurantesCaptura,
 );
 
 /** Texto del aviso resultante para el toast/tarjeta de confirmacion. */
-export function textoAviso(aviso: { readonly estado: "encolado" | "omitido"; readonly motivo: string | null }): string {
+export function textoAviso(aviso: { readonly estado: "encolado" | "al_confirmar" | "omitido"; readonly motivo: string | null }): string {
   if (aviso.estado === "encolado") return tr("restaurantes.captura.aviso.encolado");
+  if (aviso.estado === "al_confirmar") return tr("restaurantes.captura.aviso.alConfirmar");
   return tr("restaurantes.captura.aviso.omitido", { motivo: (aviso.motivo && Object.hasOwn(MOTIVOS_SIN_AVISO, aviso.motivo) && MOTIVOS_SIN_AVISO[aviso.motivo]) || tr("restaurantes.captura.aviso.motivo.otro") });
 }

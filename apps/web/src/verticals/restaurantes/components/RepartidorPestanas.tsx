@@ -4,7 +4,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Button, Callout, Card, CardContent, EstadoCargando, EstadoError, EstadoVacio, StatCard, StatusBadge, formatMoney, notify, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
-import { Banknote, CircleCheck, CreditCard } from "lucide-react";
+import { Landmark, Banknote, CircleCheck, CreditCard } from "lucide-react";
 import { horaEsMx } from "../../../lib/formato-fecha.ts";
 import { fetchHistorialDia, fetchMiPerfil, formDesdePerfil, guardarMiPerfil, validarPerfilForm, PERFIL_FORM_VACIO } from "../lib/repartidor-perfil-client.ts";
 import type { HistorialDia, PerfilForm, PerfilFormErrores, PerfilRespuesta } from "../lib/repartidor-perfil-client.ts";
@@ -50,6 +50,9 @@ export function HistorialDiaTab({ apiBaseUrl, token, propertyId, fetchImpl }: Pr
           nota={t("restaurantes.chofer.historial.efectivoPedidos", { count: totales.efectivoPedidos })}
         />
         <StatCard icon={CreditCard} label={t("restaurantes.chofer.historial.tarjeta")} value={formatoMxn(totales.tarjetaCentavos)} nota={t("restaurantes.chofer.historial.tarjetaNota")} />
+        {(totales.transferenciaPedidos ?? 0) > 0 && (
+          <StatCard icon={Landmark} label={t("restaurantes.chofer.historial.transferencia")} value={formatoMxn(totales.transferenciaCentavos ?? 0)} nota={t("restaurantes.chofer.historial.transferenciaPedidos", { count: totales.transferenciaPedidos ?? 0 })} />
+        )}
       </div>
       {totales.sinMetodoPedidos > 0 && (
         <Callout tone="warning" titulo={t("restaurantes.chofer.historial.sinMetodoTitulo")}>
@@ -68,8 +71,8 @@ export function HistorialDiaTab({ apiBaseUrl, token, propertyId, fetchImpl }: Pr
                   <p className="mt-0.5 text-xs text-muted-foreground">{e.deliveredAt ? t("restaurantes.chofer.historial.entregadoA", { hora: horaEsMx(e.deliveredAt, zonaHoraria) }) : t("restaurantes.chofer.historial.entregado")}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <StatusBadge tone={e.paymentMethod === "efectivo" ? "warning" : e.paymentMethod === "tarjeta" ? "success" : "neutral"} dot={false}>
-                    {e.paymentMethod === "efectivo" ? t("restaurantes.chofer.historial.pago.efectivo") : e.paymentMethod === "tarjeta" ? t("restaurantes.chofer.historial.pago.tarjeta") : t("restaurantes.chofer.historial.pago.sinMetodo")}
+                  <StatusBadge tone={e.paymentMethod === "efectivo" ? "warning" : e.paymentMethod === "tarjeta" || e.paymentMethod === "transferencia" ? "success" : "neutral"} dot={false}>
+                    {e.paymentMethod === "efectivo" ? t("restaurantes.chofer.historial.pago.efectivo") : e.paymentMethod === "tarjeta" ? t("restaurantes.chofer.historial.pago.tarjeta") : e.paymentMethod === "transferencia" ? t("restaurantes.chofer.historial.pago.transferencia") : t("restaurantes.chofer.historial.pago.sinMetodo")}
                   </StatusBadge>
                   <span className="text-sm font-semibold tabular-nums text-foreground">${formatMoney(e.total)}</span>
                 </div>

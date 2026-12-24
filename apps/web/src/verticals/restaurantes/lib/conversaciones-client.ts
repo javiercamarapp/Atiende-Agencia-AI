@@ -194,6 +194,24 @@ export function responderWhatsapp(fetchImpl: typeof fetch, apiBaseUrl: string, t
   return sendJson(fetchImpl, `${base(apiBaseUrl, propertyId)}/handoffs/${encodeURIComponent(handoffId)}/responder`, token, "POST", { texto });
 }
 
+/** ¿Se puede retomar por WhatsApp una conversación con más de 24 h sin mensajes del cliente? `motivo` nulo = sí. No escribe nada. */
+export interface RetomarWire {
+  readonly puede: boolean;
+  readonly motivo: "no_es_suya" | "ventana_abierta" | "ya_enviado" | "sin_numero" | "sin_plantilla" | "baja" | null;
+  /** Qué hacer, en palabras del servidor; `null` si se puede enviar. */
+  readonly mensaje: string | null;
+  /** El texto exacto que recibiría el cliente. */
+  readonly vistaPrevia: string;
+}
+
+export function consultarRetomar(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, handoffId: string): Promise<RetomarWire> {
+  return fetchJson<RetomarWire>(fetchImpl, `${base(apiBaseUrl, propertyId)}/handoffs/${encodeURIComponent(handoffId)}/retomar`, token);
+}
+
+export function retomarConversacion(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, handoffId: string): Promise<{ encolado: boolean }> {
+  return sendJson(fetchImpl, `${base(apiBaseUrl, propertyId)}/handoffs/${encodeURIComponent(handoffId)}/retomar`, token, "POST", { confirmar: true });
+}
+
 export function fetchTurnos(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<TurnosWire> {
   return fetchJson<TurnosWire>(fetchImpl, `${base(apiBaseUrl, propertyId)}/turnos`, token);
 }

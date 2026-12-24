@@ -107,7 +107,7 @@ export function RepartoExterno({ apiBaseUrl, token, propertyId, orderId, ahora =
   }
 
   return (
-    <section aria-label={t("restaurantes.reparto.titulo")} className="space-y-3 card p-5" data-testid="reparto-externo">
+    <section aria-label={t("restaurantes.reparto.titulo")} className="space-y-3 card p-[18px]" data-testid="reparto-externo">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="m-0 flex items-center gap-2 sec-t">
           <Bike className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
@@ -172,7 +172,7 @@ export function RepartoExterno({ apiBaseUrl, token, propertyId, orderId, ahora =
               </>
             ) : null}
           </div>
-          <Button type="submit" size="sm" disabled={enviando} data-testid="reparto-asignar">
+          <Button type="submit" disabled={enviando} data-testid="reparto-asignar">
             {t(asignacion ? "restaurantes.reparto.cambiar" : "restaurantes.reparto.asignar")}
           </Button>
         </form>

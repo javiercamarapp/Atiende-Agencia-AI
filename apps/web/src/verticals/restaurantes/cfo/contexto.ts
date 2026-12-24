@@ -87,7 +87,7 @@ export function describirFiltro(f: FiltroPedidosDetalle): string[] {
     const clave = ESTADOS[f.status];
     out.push(clave ? tr(clave) : tr("restaurantes.cfo.drill.estado", { estado: f.status }));
   }
-  if (f.payment_method) out.push(f.payment_method === "efectivo" ? tr("restaurantes.cfo.drill.efectivo") : f.payment_method === "tarjeta" ? tr("restaurantes.cfo.drill.tarjeta") : tr("restaurantes.cfo.drill.pago", { pago: f.payment_method }));
+  if (f.payment_method) out.push(f.payment_method === "efectivo" ? tr("restaurantes.cfo.drill.efectivo") : f.payment_method === "tarjeta" ? tr("restaurantes.cfo.drill.tarjeta") : f.payment_method === "transferencia" ? tr("restaurantes.cfo.drill.transferencia") : tr("restaurantes.cfo.drill.pago", { pago: f.payment_method }));
   if (f.producto_ref) out.push(tr("restaurantes.cfo.drill.producto"));
   if (f.es_venta === true) out.push(tr("restaurantes.cfo.drill.soloVentas"));
   if (f.es_compensacion === true) out.push(tr("restaurantes.cfo.drill.compensaciones"));

@@ -44,8 +44,8 @@ export function HallazgoTarjeta({ hallazgo: h, destacada = false, enlace }: Hall
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">{h.comparacion}</p>
         </div>
-        {destacada && impacto !== null && impacto >= 0 && (
-          <p aria-hidden="true" className="shrink-0 text-right">
+        {destacada && impacto !== null && (
+          <p className="shrink-0 text-right" data-testid="hallazgo-impacto">
             <span className="muted sm block">{t("restaurantes.cfo.enJuego")}</span>
             <b className="text-xl font-semibold tabular-nums">{pesos(impacto)}</b>
           </p>
@@ -55,13 +55,15 @@ export function HallazgoTarjeta({ hallazgo: h, destacada = false, enlace }: Hall
         <span className="font-medium">{t("restaurantes.cfo.porQueImporta")}</span>
         {h.porQueImporta}
       </p>
-      <p className="text-ui" data-testid="hallazgo-impacto">
-        <span className="font-medium">{t("restaurantes.cfo.impacto")}</span>
-        {impacto === null ? t("restaurantes.cfo.noCuantificable") : t("restaurantes.cfo.montoEnJuego", { monto: pesos(impacto) })}
-      </p>
+      {!destacada && impacto !== null && (
+        <p className="text-ui" data-testid="hallazgo-impacto">
+          <span className="font-medium">{t("restaurantes.cfo.impacto")}</span>
+          {t("restaurantes.cfo.montoEnJuego", { monto: pesos(impacto) })}
+        </p>
+      )}
       <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line2 pt-2">
         {enlace ? (
-          <Link to={enlace} className="inline-flex min-h-8 items-center gap-1 rounded-md text-ui font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="hallazgo-accion">
+          <Link to={enlace} className="inline-flex min-h-8 items-center gap-1 rounded-md text-left text-ui font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="hallazgo-accion">
             {h.accion.texto}
             <ArrowRight className="size-3.5" aria-hidden="true" />
           </Link>
@@ -70,8 +72,6 @@ export function HallazgoTarjeta({ hallazgo: h, destacada = false, enlace }: Hall
             {h.accion.texto} <span className="text-xs text-muted-foreground">{t("restaurantes.cfo.prontoSeccion")}</span>
           </p>
         )}
-        <p className="text-xs text-muted-foreground">{t("restaurantes.cfo.fuente", { fuente: h.fuentes.join(", ") })}</p>
-
       </div>
     </Card>
   );

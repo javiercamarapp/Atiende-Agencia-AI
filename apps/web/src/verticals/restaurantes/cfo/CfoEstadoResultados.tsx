@@ -3,7 +3,7 @@
 // «Capturar costos» (solo owner/admin); el EBITDA solo aparece con TODAS las líneas con dato, si no dice «Incompleto: faltan …». Nunca 0 inventado.
 import { useMemo, useState, type ReactNode } from "react";
 import { Settings2, SquarePen } from "lucide-react";
-import type { ColumnaPyl, ConceptoCosto, LineaId, LineaPyl, EstadoResultadosVista, Granularidad } from "@atiende/domain-restaurantes/cfo";
+import type { Cifra, ColumnaPyl, Confianza, ConceptoCosto, LineaId, LineaPyl, EstadoResultadosVista, Granularidad } from "@atiende/domain-restaurantes/cfo";
 import { Button, Callout, ChartCard, DataTable, Selector, PageContainer, etiquetasTraducidas, traductorActivo, useI18n, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesCfoResultados } from "@atiende/ui/i18n/restaurantes/cfoResultados";
@@ -12,7 +12,8 @@ import { AjustesCfoDialogo } from "./AjustesCfoDialogo.tsx";
 import { CapturaCostosDialogo, ORGANIZACION } from "./CapturaCostosDialogo.tsx";
 import type { CfoPaginaProps } from "./contexto.ts";
 import { SIN_DATO, etiquetaMes, pesos, porcentaje, textoVariacion } from "./formato.ts";
-import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
+import { AvisosCfo, CargaCfoVista, ChipConfianza, ChipDeCifra } from "./piezas.tsx";
+import { etiquetaRango } from "./filtros-url.ts";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 import { puedeEn } from "../lib/permisos.ts";
 
@@ -46,6 +47,9 @@ interface FilaPyl {
   readonly etiqueta: string;
   readonly lineaId?: LineaId;
   readonly celda: (c: ColumnaPyl) => ReactNode;
+  /** Cifra de la fila en una columna: de aquí sale la marca «Estimado» / «Capturado», que va una sola vez junto al concepto. */
+  readonly cifra?: (c: ColumnaPyl) => Cifra | null;
+  readonly prorrateo?: (c: ColumnaPyl) => boolean;
   /** Variación del Total contra el comparativo (texto). */
   readonly variacion: string | null;
 }
@@ -53,19 +57,23 @@ interface FilaPyl {
 function celdaLinea(c: ColumnaPyl, l: LineaPyl | undefined): ReactNode {
   if (!l) return SIN_DATO;
   if (DERIVADAS.has(l.id)) {
-    if (l.id === "ebitda" && c.incompleto.length > 0) return <span className="text-warning" data-testid="ebitda-incompleto">{tr("restaurantes.cfoResultados.incompletoFaltan", { lista: lista(c.incompleto) })}</span>;
+    if (l.id === "ebitda" && c.incompleto.length > 0) return <span className="whitespace-nowrap text-warning" data-testid="ebitda-incompleto" title={tr("restaurantes.cfoResultados.incompletoFaltan", { lista: lista(c.incompleto) })}>{tr("restaurantes.cfoResultados.incompleto")}</span>;
     if (l.cifra.valor === null) return <span className="text-muted-foreground">{l.faltaCaptura ? tr("restaurantes.cfoResultados.incompletoCostoVentas") : SIN_DATO}</span>;
   } else if (l.faltaCaptura) {
-    return <span className="text-warning" data-testid="captura-pendiente">{tr("restaurantes.cfoResultados.capturaPendiente")}</span>;
+    return <span className="whitespace-nowrap text-warning" data-testid="captura-pendiente">{tr("restaurantes.cfoResultados.capturaPendiente")}</span>;
   }
   if (l.cifra.valor === null) return <span title={l.nota ?? undefined}>{SIN_DATO}</span>;
   return (
-    <span className="inline-flex flex-wrap items-center justify-end gap-1" title={l.nota ?? undefined}>
+    <span className="inline-flex items-center justify-end gap-1 whitespace-nowrap" title={l.nota ?? undefined}>
       <span className="tabular-nums">{pesos(l.cifra.valor)}</span>
-      <ChipDeCifra cifra={l.cifra} mostrarMedido />
-      {l.estimadoPorProrrateo && <span className="rounded-full border border-warning/30 bg-warning-tint px-1.5 text-xs text-warning">{tr("restaurantes.cfoResultados.prorrateo")}</span>}
     </span>
   );
+}
+
+/** Marcas de origen de una fila (sin «medido» ni «sin dato»), sin repetir: en cada celda serían ruido. */
+function marcasDe(columnas: readonly ColumnaPyl[], cifra: (c: ColumnaPyl) => Cifra | null): Confianza[] {
+  const vistas = columnas.map(cifra).filter((x): x is Cifra => x !== null && x.valor !== null && x.confianza !== "medido" && x.confianza !== "sin_dato");
+  return [...new Set(vistas.map((x) => x.confianza))];
 }
 
 function variacionPct(actual: number | null, base: number | null): string | null {
@@ -78,7 +86,7 @@ function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosV
   const total = acumulado.columnas.find((c) => c.clave === "total");
   const totalBase = comparativo?.estadoResultados.acumulado.columnas.find((c) => c.clave === "total");
   const filas: FilaPyl[] = [];
-  const variacionLinea = (id: LineaId): string | null => variacionPct(total?.lineas.find((l) => l.id === id)?.cifra.valor ?? null, totalBase?.lineas.find((l) => l.id === id)?.cifra.valor ?? null);
+  const variacionLinea = (id: LineaId): string | null => total?.lineas.find((l) => l.id === id)?.faltaCaptura ? null : variacionPct(total?.lineas.find((l) => l.id === id)?.cifra.valor ?? null, totalBase?.lineas.find((l) => l.id === id)?.cifra.valor ?? null);
 
   filas.push({
     id: "titular",
@@ -97,17 +105,17 @@ function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosV
   });
   const ids = (total?.lineas ?? acumulado.columnas[0]?.lineas ?? []).map((l) => l.id);
   for (const id of ids) {
-    filas.push({ id, tipo: "linea", lineaId: id, etiqueta: (total?.lineas.find((l) => l.id === id)?.etiqueta ?? NOMBRE_LINEA[id]), celda: (c) => celdaLinea(c, c.lineas.find((l) => l.id === id)), variacion: variacionLinea(id) });
+    filas.push({ id, tipo: "linea", lineaId: id, etiqueta: (total?.lineas.find((l) => l.id === id)?.etiqueta ?? NOMBRE_LINEA[id]), cifra: (c) => { const l = c.lineas.find((x) => x.id === id); return l && !l.faltaCaptura ? l.cifra : null; }, prorrateo: (c) => { const l = c.lineas.find((x) => x.id === id); return Boolean(l?.estimadoPorProrrateo) && !l?.faltaCaptura; }, celda: (c) => celdaLinea(c, c.lineas.find((l) => l.id === id)), variacion: variacionLinea(id) });
   }
   filas.push({
     id: "margen",
     tipo: "margen",
     etiqueta: tr("restaurantes.cfoResultados.margenContribucion"),
+    cifra: (c) => c.margenContribucion.cifra,
     celda: (c) => (
       <span className="inline-flex flex-wrap items-center justify-end gap-1" title={c.margenContribucion.parcial ? tr("restaurantes.cfoResultados.parcialFaltan", { lista: c.margenContribucion.faltan.join(", ") }) : undefined}>
         <span className="tabular-nums">{pesos(c.margenContribucion.cifra.valor)}</span>
         {c.margenContribucion.parcial && c.margenContribucion.cifra.valor !== null ? <span className="text-xs text-warning">{tr("restaurantes.cfoResultados.parcial")}</span> : null}
-        <ChipDeCifra cifra={c.margenContribucion.cifra} mostrarMedido />
       </span>
     ),
     variacion: variacionPct(total?.margenContribucion.cifra.valor ?? null, totalBase?.margenContribucion.cifra.valor ?? null),
@@ -120,10 +128,10 @@ function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosV
   ];
   memo.forEach(([etiqueta, f], i) =>
     filas.push({
-      id: `memo-${i}`, tipo: "memo", etiqueta,
+      id: `memo-${i}`, tipo: "memo", etiqueta, cifra: (c) => { const v = f(c); return typeof v === "number" ? null : v; },
       celda: (c) => {
         const v = f(c);
-        return typeof v === "number" || v === null ? SIN_DATO : <span className="inline-flex items-center justify-end gap-1"><span className="tabular-nums">{pesos(v.valor)}</span><ChipDeCifra cifra={v} /></span>;
+        return typeof v === "number" || v === null ? SIN_DATO : <span className="inline-flex items-center justify-end gap-1"><span className="tabular-nums">{pesos(v.valor)}</span></span>;
       },
       variacion: null,
     }),
@@ -138,8 +146,8 @@ function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosV
   ];
   ratios.forEach(([clave, f, tipo], i) =>
     filas.push({
-      id: `ratio-${i}`, tipo: "ratio", etiqueta: tr("restaurantes.cfoResultados.razon", { etiqueta: tr(clave) }),
-      celda: (c) => <span className="inline-flex items-center justify-end gap-1"><span className="tabular-nums">{tipo === "pct" ? porcentaje(f(c).valor) : pesos(f(c).valor)}</span><ChipDeCifra cifra={f(c)} /></span>,
+      id: `ratio-${i}`, tipo: "ratio", etiqueta: tipo === "pct" ? tr("restaurantes.cfoResultados.razon", { etiqueta: tr(clave) }) : tr(clave), cifra: f,
+      celda: (c) => <span className="inline-flex items-center justify-end gap-1"><span className="tabular-nums">{tipo === "pct" ? porcentaje(f(c).valor) : pesos(f(c).valor)}</span></span>,
       variacion: null,
     }),
   );
@@ -199,7 +207,7 @@ export function CfoEstadoResultados(props: CfoPaginaProps) {
       </div>
 
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfoResultados.cargando")}>
-        {({ d, comparativo }) => <Contenido d={d} comparativo={comparativo} puedeCapturar={puedeCapturar} onCapturar={(c) => setCaptura(c)} />}
+        {({ d, comparativo }) => <Contenido d={d} comparativo={comparativo} puedeCapturar={puedeCapturar} porSucursal={filtros.vista === "sucursal"} onCapturar={(c) => setCaptura(c)} />}
       </CargaCfoVista>
 
       {puedeCapturar && (
@@ -220,7 +228,7 @@ export function CfoEstadoResultados(props: CfoPaginaProps) {
   );
 }
 
-function Contenido({ d, comparativo, puedeCapturar, onCapturar }: { readonly d: EstadoResultadosVista; readonly comparativo: EstadoResultadosVista | null; readonly puedeCapturar: boolean; readonly onCapturar: (c: { concepto: ConceptoCosto; ambito?: string }) => void }) {
+function Contenido({ d, comparativo, puedeCapturar, porSucursal, onCapturar }: { readonly d: EstadoResultadosVista; readonly comparativo: EstadoResultadosVista | null; readonly puedeCapturar: boolean; readonly porSucursal: boolean; readonly onCapturar: (c: { concepto: ConceptoCosto; ambito?: string }) => void }) {
   const { t, idioma } = useI18n(restaurantesCfoResultados);
   const er = d.estadoResultados;
   const columnas = er.acumulado.columnas;
@@ -228,6 +236,8 @@ function Contenido({ d, comparativo, puedeCapturar, onCapturar }: { readonly d: 
   const filas = useMemo(() => construirFilas(d, comparativo), [d, comparativo, idioma]);
   const total = columnas.find((c) => c.clave === "total");
   const sinColumnas = columnas.length === 0;
+  // «Total»: solo el conjunto. «Por sucursal»: el conjunto primero y luego cada sucursal.
+  const visibles = [...columnas.filter((c) => c.clave === "total"), ...(porSucursal || !total ? columnas.filter((c) => c.clave !== "total") : [])];
 
   // Dónde falta cada línea capturable (para abrir la captura ya apuntando a la sucursal correcta).
   function primerAmbitoPendiente(id: LineaId): string | undefined {
@@ -244,18 +254,18 @@ function Contenido({ d, comparativo, puedeCapturar, onCapturar }: { readonly d: 
     <>
       <AvisosCfo vista={d} />
       {total && total.incompleto.length > 0 && (
-        <Callout tone="warning" titulo={t("restaurantes.cfoResultados.ebitdaIncompleto")} data-testid="pyl-incompleto">
-          {t("restaurantes.cfoResultados.ebitdaIncompletoMensaje", { lista: lista(total.incompleto) })}
+        <Callout tone="warning" titulo={t("restaurantes.cfoResultados.ebitdaIncompleto", { lista: lista(total.incompleto) })} data-testid="pyl-incompleto">
+          {t("restaurantes.cfoResultados.ebitdaIncompletoMensaje")}
         </Callout>
       )}
       {total && total.notas.length > 0 && (
-        <ul className="list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+        <ul className="m-0 list-none space-y-0.5 p-0 text-xs text-muted-foreground">
           {total.notas.map((n) => (
             <li key={n}>{n}</li>
           ))}
         </ul>
       )}
-      <ChartCard titulo={t("restaurantes.cfoResultados.titulo")} subtitulo={t("restaurantes.cfoResultados.subtitulo", { desde: er.rango.desde, hasta: er.rango.hasta, variacion: t(variacionDisponible ? "restaurantes.cfoResultados.conVariacion" : "restaurantes.cfoResultados.sinVariacion") })} tamano="S">
+      <ChartCard titulo={t("restaurantes.cfoResultados.titulo")} subtitulo={`${t("restaurantes.cfoResultados.subtitulo", { rango: etiquetaRango(er.rango.desde, er.rango.hasta) })}${variacionDisponible ? "" : t("restaurantes.cfoResultados.sinComparacion")}`} tamano="S">
         {sinColumnas ? (
           <p role="status" className="py-6 text-center text-xs text-faint">
             {t("restaurantes.cfoResultados.sinSucursales")}
@@ -263,6 +273,7 @@ function Contenido({ d, comparativo, puedeCapturar, onCapturar }: { readonly d: 
         ) : (
           <DataTable<FilaPyl>
             etiqueta={t("restaurantes.cfoResultados.tabla")}
+            {...(porSucursal ? {} : { className: "[&_table]:min-w-0" }) /* tres columnas caben en el teléfono: el total siempre a la vista */}
             filas={filas}
             obtenerId={(f) => f.id}
             paginacion={false}
@@ -277,8 +288,10 @@ function Contenido({ d, comparativo, puedeCapturar, onCapturar }: { readonly d: 
                   const concepto = f.lineaId ? CONCEPTO_DE_LINEA[f.lineaId] : undefined;
                   const necesita = f.lineaId !== undefined && concepto !== undefined && pendienteEnAlgunaColumna(f.lineaId);
                   return (
-                    <span className="inline-flex flex-wrap items-center gap-2">
+                    <span className="inline-flex w-36 flex-wrap whitespace-normal sm:w-auto sm:min-w-48 items-center gap-x-2 gap-y-1">
                       <span className={f.lineaId && SUBTOTALES.has(f.lineaId) ? "font-semibold" : f.tipo === "memo" || f.tipo === "ratio" ? "text-muted-foreground" : undefined}>{f.etiqueta}</span>
+                      {f.cifra && marcasDe(visibles, f.cifra).map((c) => <ChipConfianza key={c} confianza={c} />)}
+                      {f.prorrateo !== undefined && visibles.some(f.prorrateo) && <span className="rounded-full border border-warning/30 bg-warning-tint px-1.5 text-xs text-warning">{t("restaurantes.cfoResultados.prorrateo")}</span>}
                       {necesita && puedeCapturar && f.lineaId && concepto ? (
                         <Button type="button" size="sm" variant="outline" aria-label={t("restaurantes.cfoResultados.capturarCostosDe", { linea: NOMBRE_LINEA[f.lineaId] })} onClick={() => { const ambito = primerAmbitoPendiente(f.lineaId as LineaId); onCapturar({ concepto, ...(ambito ? { ambito } : {}) }); }}>
                           {t("restaurantes.cfoResultados.capturarCostos")}
@@ -288,14 +301,13 @@ function Contenido({ d, comparativo, puedeCapturar, onCapturar }: { readonly d: 
                   );
                 },
               },
-              ...columnas.map((c) => ({
+              ...visibles.flatMap((c) => [{
                 id: claveColumna(c),
                 encabezado: c.clave === "no_asignado" ? t("restaurantes.cfoResultados.noAsignado") : c.nombre,
                 alinear: "right" as const,
                 className: c.clave === "total" ? "font-semibold" : undefined,
                 celda: (f: FilaPyl) => f.celda(c),
-              })),
-              { id: "variacion", encabezado: t("restaurantes.cfoResultados.variacionTotal"), alinear: "right" as const, className: "tabular-nums", celda: (f: FilaPyl) => (f.variacion === null ? SIN_DATO : f.variacion) },
+              }, ...(variacionDisponible && c.clave === "total" ? [{ id: "variacion", encabezado: t("restaurantes.cfoResultados.variacionTotal"), alinear: "right" as const, className: "tabular-nums", celda: (f: FilaPyl) => (f.variacion === null ? SIN_DATO : f.variacion) }] : [])]),
             ]}
           />
         )}
@@ -326,7 +338,6 @@ function Contenido({ d, comparativo, puedeCapturar, onCapturar }: { readonly d: 
       )}
       <p className="text-xs text-muted-foreground">
         {t("restaurantes.cfoResultados.leyenda", { sinDato: SIN_DATO })}
-
       </p>
     </>
   );

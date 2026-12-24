@@ -46,14 +46,14 @@ import {
   TabsList,
   TabsTrigger,
   formatMoney,
-  localeActivo,
   statusTone,
   useConfirm,
   useT,
 } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
-import { AlertTriangle, MapPin, Map as MapIcon, Phone } from "lucide-react";
+import { AlertTriangle, MapPin, Map as MapIcon, Phone, WifiOff } from "lucide-react";
+import { fechaCortaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { clearSession, readPersistedSession } from "../../../lib/auth-client.ts";
 import type { LoginSession } from "../../../lib/auth-client.ts";
 import { fetchBranches } from "../dashboard-client.ts";
@@ -65,8 +65,12 @@ import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
 import { HistorialDiaTab, MiPerfilTab } from "../components/RepartidorPestanas.tsx";
 import { almacenDelNavegador, purgarColas } from "../lib/cola-entrega-offline.ts";
 import { identidadDeSesion } from "../lib/identidad-sesion.ts";
+import { AvisoPedidoNuevo, SonidoPedidos, useAvisoPedidos } from "../components/chofer/AvisoPedidoNuevo.tsx";
+import { CobroEntrega, ComoLlegar } from "../components/chofer/CobroEntrega.tsx";
+import { SONDEO_BASE_MS } from "../lib/sondeo-pedidos.ts";
+import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
 import { PanelChofer } from "../components/chofer/PanelChofer.tsx";
-import { CompartirUbicacion } from "../components/chofer/CompartirUbicacion.tsx";
+import { CompartirUbicacion, UBICACION_AUTORIZADA } from "../components/chofer/CompartirUbicacion.tsx";
 import { SESSION_EXPIRED_EVENT } from "../../../lib/authed-fetch.ts";
 import type { SessionExpiredEventDetail } from "../../../lib/authed-fetch.ts";
 
@@ -86,6 +90,9 @@ const NEXT_STATUS_CLAVE: Partial<Record<RepartidorOrderStatus, "restaurantes.cho
   preparando: "restaurantes.chofer.legado.siguiente.preparando",
   en_camino: "restaurantes.chofer.legado.siguiente.en_camino",
 };
+
+/** Pedidos que el repartidor todavía tiene que entregar (o recoger en cocina). */
+const POR_ENTREGAR: ReadonlySet<RepartidorOrderStatus> = new Set(["pending", "preparando", "en_camino"]);
 
 /** Vista de las entregas del repartidor (exportada para probarla sin sesión/router; la ruta usa `RepartidorPedidosPage`). */
 export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBaseUrl: string; token: string; propertyId: string }) {
@@ -108,6 +115,19 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBa
   useEffect(() => {
     void load();
   }, [apiBaseUrl, token, propertyId]);
+
+  // Se actualiza sola cada 20 s con la pantalla visible (espera más si falla y consulta al volver). Un fallo no borra lo que ya se ve.
+  const sondeo = useSondeoPedidos({
+    clave: `${apiBaseUrl}|${propertyId}|${token}`,
+    activo: true,
+    baseMs: SONDEO_BASE_MS,
+    consulta: async () => {
+      const lista = await fetchAssignedOrders(fetch, apiBaseUrl, token, propertyId);
+      setOrders(lista);
+      setError(null);
+    },
+  });
+  const aviso = useAvisoPedidos(orders ? orders.filter((o) => POR_ENTREGAR.has(o.status)).map((o) => o.id) : null);
 
   async function handleAvanzar(order: RepartidorOrder) {
     const next = REPARTIDOR_NEXT_STATUS[order.status];
@@ -169,17 +189,26 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBa
     <main id="contenido-principal" tabIndex={-1} className="min-h-screen bg-background focus:outline-none">
       <PageContainer padding="default" className="mx-auto max-w-2xl gap-4">
       <h1 className="m-0 font-display text-xl font-semibold text-foreground">{t("restaurantes.chofer.titulo")}</h1>
-      <CompartirUbicacion apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
+      {UBICACION_AUTORIZADA && <CompartirUbicacion apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />}
 
       {/* R-15: tres pestanas. "Mis pedidos" es la vista de siempre; las otras dos cargan solo al abrirse (Radix monta su contenido al activarlas). */}
       <Tabs defaultValue="pedidos" className="flex flex-col gap-3">
-      <TabsList>
+      <TabsList className="mb-0">
         <TabsTrigger value="pedidos">{t("restaurantes.chofer.tab.pedidos")}</TabsTrigger>
         <TabsTrigger value="historial">{t("restaurantes.chofer.tab.historial")}</TabsTrigger>
         <TabsTrigger value="perfil">{t("restaurantes.chofer.tab.perfil")}</TabsTrigger>
       </TabsList>
 
       <TabsContent value="pedidos" className="mt-0 flex flex-col gap-4">
+      <AvisoPedidoNuevo aviso={aviso} />
+      {sondeo.fallosSeguidos > 0 && orders ? (
+        <p role="status" className="m-0 flex items-center gap-2 text-sm font-semibold text-destructive">
+          <WifiOff className="size-4 shrink-0" aria-hidden="true" />
+          {t("restaurantes.chofer.sinConexion")}
+        </p>
+      ) : orders ? (
+        <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.chofer.seActualiza", { s: SONDEO_BASE_MS / 1000 })}</p>
+      ) : null}
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
       {!orders && !error && <EstadoCargando etiqueta={t("restaurantes.chofer.cargandoEntregas")} />}
       {orders && orders.length === 0 && <EstadoVacio mensaje={t("restaurantes.chofer.legado.sinPedidos")} />}
@@ -190,18 +219,21 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBa
         return (
           <Card key={o.id}>
             <CardContent>
-              <div className="flex flex-wrap justify-between gap-2">
-                <div>
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0">
                   <p className="m-0 font-semibold text-foreground">
-                    {o.customerName} · ${formatMoney(o.total)}
+                    {o.orderNumber != null ? `#${o.orderNumber} · ` : ""}
+                    {o.customerName}
+                    {POR_ENTREGAR.has(o.status) ? "" : ` · $${formatMoney(o.total)}`}
                   </p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {o.customerPhone} · {new Date(o.createdAt).toLocaleString(localeActivo())}
+                    {o.customerPhone} · {fechaCortaHoraEsMx(o.createdAt)}
                   </p>
                 </div>
-                <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)} className="self-start">
-                  {t(STATUS_CLAVE[o.status])}
-                </StatusBadge>
+                <div className="flex flex-wrap justify-end gap-1.5 self-start">
+                  {aviso.nuevos.has(o.id) && <StatusBadge tone="info">{t("restaurantes.chofer.nuevo.insignia")}</StatusBadge>}
+                  <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)}>{t(STATUS_CLAVE[o.status])}</StatusBadge>
+                </div>
               </div>
 
               {o.customerAddress && (
@@ -209,6 +241,12 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBa
                   <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" strokeWidth={1.75} />
                   {o.customerAddress}
                 </p>
+              )}
+              {POR_ENTREGAR.has(o.status) && (
+                <div className="mt-2 flex flex-col gap-2">
+                  {o.indicacionesEntrega && <ComoLlegar texto={o.indicacionesEntrega} />}
+                  <CobroEntrega forma={o.paymentMethod} total={o.total} pagaCon={o.pagaCon} transferencia={o.pagoTransferenciaEstado} />
+                </div>
               )}
               <p className="mt-1.5 text-sm text-foreground">{o.items.map((it) => `${it.quantity}× ${it.name}`).join(", ")}</p>
               {o.incidentNote && (
@@ -218,7 +256,12 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBa
                 </p>
               )}
 
-              <div className="mt-2.5 flex flex-wrap gap-2">
+              <div className="mt-3 grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+                {nextLabel && (
+                  <Button type="button" className="col-span-2 max-[700px]:h-14" onClick={() => void handleAvanzar(o)} loading={changingId === o.id}>
+                    {nextLabel}
+                  </Button>
+                )}
                 {urlDestinoMapa(o.notes, o.customerAddress) && (
                   <Button asChild variant="outline">
                     <a href={urlDestinoMapa(o.notes, o.customerAddress) ?? undefined} target="_blank" rel="noreferrer">
@@ -233,15 +276,11 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBa
                     {t("restaurantes.chofer.llamar")}
                   </Button>
                 )}
-                {nextLabel && (
-                  <Button type="button" onClick={() => void handleAvanzar(o)} loading={changingId === o.id}>
-                    {nextLabel}
-                  </Button>
-                )}
                 {(o.status === "pending" || o.status === "preparando" || o.status === "en_camino") && (
                   <Button
                     type="button"
                     variant="danger-outline"
+                    className="col-span-2"
                     onClick={() => void handleReportarIncidencia(o)}
                     disabled={changingId === o.id}
                   >
@@ -254,6 +293,7 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBa
           </Card>
         );
       })}
+      {orders && <SonidoPedidos aviso={aviso} />}
       </TabsContent>
 
       <TabsContent value="historial" className="mt-0">

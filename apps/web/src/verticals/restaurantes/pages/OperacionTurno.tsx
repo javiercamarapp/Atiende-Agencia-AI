@@ -29,12 +29,15 @@ export function OperacionTurnoPage({ apiBaseUrl, token, propertyId, nombreSucurs
   const [turno, setTurno] = useState<TurnoHoy>("actual");
   const [carga, setCarga] = useState<Carga>({ fase: "cargando" });
   const [datos, setDatos] = useState<OperacionHoy | null>(null);
+  const [ultimaOk, setUltimaOk] = useState<number | null>(null);
   const [ahora, setAhora] = useState(() => Date.now());
 
   const consultar = useCallback(async () => {
     try {
       setDatos(await fetchOperacionHoy((...a) => fetch(...a), apiBaseUrl, token, propertyId, turno));
       setCarga({ fase: "listo" });
+      setUltimaOk(Date.now());
+      setAhora(Date.now());
     } catch (err) {
       if (esFuncionNoDisponible(err, { rutaAusente: true })) {
         setCarga({ fase: "no_disponible" });
@@ -78,9 +81,9 @@ export function OperacionTurnoPage({ apiBaseUrl, token, propertyId, nombreSucurs
             <RadioSegmentado name="corte-turno" label={t("restaurantes.operacion.turno.corte")} opciones={OPCIONES} value={turno} onChange={setTurno} />
             <div className="flex items-center gap-2">
               <span className="text-sm text-muted-foreground" aria-live="polite">
-                {datos ? `${etiquetaActualizado(sondeo.ultimaActualizacion, ahora)}` : ""}
+                {datos ? `${etiquetaActualizado(ultimaOk, ahora)}` : ""}
               </span>
-              <Button type="button" variant="outline" size="sm" className="h-14" loading={sondeo.consultando} onClick={() => sondeo.refrescar()} aria-label={t("restaurantes.operacion.turno.actualizarAria")}>
+              <Button type="button" variant="outline" className="h-11" loading={sondeo.consultando} onClick={() => sondeo.refrescar()} aria-label={t("restaurantes.operacion.turno.actualizarAria")}>
                 <RefreshCw />
                 {t("restaurantes.operacion.turno.actualizar")}
               </Button>

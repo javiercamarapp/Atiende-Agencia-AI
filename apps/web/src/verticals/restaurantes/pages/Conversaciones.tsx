@@ -2,23 +2,26 @@
 // responder), devolucion al agente, notas internas, cobertura de turno (quien esta de guardia) y registro de
 // callbacks. Contrato: lib/conversaciones-client.ts. Tres estados honestos: cargando, `disponible: false` (la
 // migracion 028 todavia no esta aplicada: NUNCA se confunde con una bandeja vacia) y datos.
-import { useCallback, useEffect, useRef, useState } from "react";
-import { MessageSquare, Phone, UserRoundCheck } from "lucide-react";
-import { AvisoFila, Button, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { ArrowDown, MessageSquare, Phone, UserRoundCheck, WifiOff } from "lucide-react";
+import { AvisoFila, Button, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, localeActivo, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import { restaurantesConversaciones } from "@atiende/ui/i18n/restaurantes/conversaciones";
 import {
   CANAL_LABEL,
   ESTADO_LABEL,
   agregarNota,
+  consultarRetomar,
   fetchBandeja,
   fetchDetalle,
   liberarHandoff,
   responderWhatsapp,
+  retomarConversacion,
   textoEscalacion,
   tomarConversacion,
 } from "../lib/conversaciones-client.ts";
-import type { BandejaWire, BandejaItemWire, ConversacionCanal, DetalleWire, HandoffEstado } from "../lib/conversaciones-client.ts";
+import type { BandejaWire, BandejaItemWire, ConversacionCanal, DetalleWire, HandoffEstado, RetomarWire } from "../lib/conversaciones-client.ts";
 import { HANDOFF_ESTADO_TONES } from "../lib/status-tones.ts";
+import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
 import { CallbacksPanel } from "./CallbacksPanel.tsx";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
@@ -46,6 +49,17 @@ function mensaje(err: unknown, porDefecto: string): string {
   return err instanceof Error ? err.message : porDefecto;
 }
 
+/** Cada cuánto se consultan la lista y el hilo abierto: solo con la pestaña visible, nunca dos a la vez y con más espera si falla. */
+const SONDEO_LISTA_MS = 20_000;
+const SONDEO_HILO_MS = 10_000;
+
+const claveItem = (i: Pick<BandejaItemWire, "canal" | "conversationId">): string => `${i.canal}:${i.conversationId}`;
+
+/** Los avisos de llamadas por devolver abren directo esa pestaña (`?ver=llamadas`). */
+function pestanaDeEnlace(): "bandeja" | "callbacks" {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("ver") === "llamadas" ? "callbacks" : "bandeja";
+}
+
 export function ConversacionesPage(ctx: RestaurantesShellContext) {
   const { apiBaseUrl, token, propertyId } = ctx;
   const t = useT(restaurantesConversaciones);
@@ -56,7 +70,36 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
   const [reintento, setReintento] = useState(0);
   const [seleccion, setSeleccion] = useState<{ canal: ConversacionCanal; id: string } | null>(null);
 
+  // Pestaña: la del enlace al entrar y cada vez que el enlace cambia (un aviso tocado estando ya aquí).
+  const pestanaEnlace = pestanaDeEnlace();
+  const [pestana, setPestana] = useState<string>(pestanaEnlace);
+  useEffect(() => setPestana(pestanaEnlace), [pestanaEnlace]);
+  // Conversaciones con actividad posterior a la que la persona ya vio. Lo que estaba en la primera lista no cuenta como nuevo.
+  const actividadVista = useRef<Map<string, string>>(new Map());
+  const [conNuevos, setConNuevos] = useState<ReadonlySet<string>>(new Set());
+  const seleccionRef = useRef(seleccion);
+  seleccionRef.current = seleccion;
+
   const recargar = useCallback(() => setReintento((n) => n + 1), []);
+
+  const elegir = useCallback((i: BandejaItemWire) => {
+    actividadVista.current.set(claveItem(i), i.actividadEn);
+    setConNuevos((previo) => new Set([...previo].filter((k) => k !== claveItem(i))));
+    setSeleccion({ canal: i.canal, id: i.conversationId });
+  }, []);
+
+  /** Compara la lista recién leída con lo ya visto. La conversación abierta se da por vista: su hilo se actualiza solo. */
+  const marcarNuevos = useCallback((items: readonly BandejaItemWire[], avisar: boolean) => {
+    const abierta = seleccionRef.current ? `${seleccionRef.current.canal}:${seleccionRef.current.id}` : null;
+    const llegaron: string[] = [];
+    for (const i of items) {
+      const k = claveItem(i);
+      const antes = actividadVista.current.get(k);
+      if (avisar && k !== abierta && antes !== i.actividadEn) llegaron.push(k);
+      else actividadVista.current.set(k, i.actividadEn);
+    }
+    if (llegaron.length > 0) setConNuevos((previo) => new Set([...previo, ...llegaron]));
+  }, []);
 
   // Al cambiar un filtro se muestra el esqueleto; al RECARGAR tras una accion (tomar/devolver...) se conserva la lista
   // para no desmontar el detalle abierto (perderia su aviso y el texto en curso).
@@ -68,6 +111,8 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
     if (ultimoFiltro.current !== filtroActual) {
       ultimoFiltro.current = filtroActual;
       setData(null);
+      // Otro filtro es otra lista: lo que aparezca en ella no es «nuevo».
+      setConNuevos(new Set());
     }
     setError(null);
     (async () => {
@@ -75,6 +120,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
         const b = await fetchBandeja(fetch, apiBaseUrl, token, propertyId, { estado, canal });
         if (cancelado) return;
         setData(b);
+        marcarNuevos(b.items, false);
         const primera = b.items[0];
         // En escritorio la primera conversacion se abre sola (solo lectura); en el movil la lista va primero.
         if (primera && window.matchMedia?.("(min-width: 1001px)").matches) setSeleccion((x) => x ?? { canal: primera.canal, id: primera.conversationId });
@@ -87,11 +133,25 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
     };
   }, [apiBaseUrl, token, propertyId, estado, canal, reintento, filtroActual]);
 
+  // Sondeo de la lista: reemplaza los datos sin desmontar nada (el hilo abierto, su texto a medias y el foco se conservan).
+  const sondeo = useSondeoPedidos({
+    clave: `${apiBaseUrl}|${propertyId}|${filtroActual}`,
+    activo: pestana === "bandeja" && data?.disponible === true,
+    baseMs: SONDEO_LISTA_MS,
+    consulta: async () => {
+      const b = await fetchBandeja(fetch, apiBaseUrl, token, propertyId, { estado, canal });
+      if (ultimoFiltro.current !== `${estado}|${canal}`) return;
+      marcarNuevos(b.items, true);
+      setData(b);
+      setError(null);
+    },
+  });
+
   return (
     <PageContainer padding="none">
       <PageHeader titulo={t("restaurantes.conversaciones.titulo")} descripcion={t("restaurantes.conversaciones.intro")} />
 
-      <Tabs defaultValue="bandeja">
+      <Tabs value={pestana} onValueChange={setPestana}>
         <TabsList>
           <TabsTrigger value="bandeja">{t("restaurantes.conversaciones.tab.bandeja")}</TabsTrigger>
           <TabsTrigger value="callbacks">{t("restaurantes.conversaciones.tab.callbacks")}</TabsTrigger>
@@ -99,7 +159,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
 
         <TabsContent value="bandeja" className="flex flex-col gap-4">
           {data && (
-            <AvisoFila role="note" icono={UserRoundCheck} aria-label={t("restaurantes.conversaciones.guardia.titulo")}>
+            <AvisoFila role="note" className="aviso mb-0" icono={UserRoundCheck} aria-label={t("restaurantes.conversaciones.guardia.titulo")}>
               <span className="font-normal text-muted-foreground">{t("restaurantes.conversaciones.guardia.titulo")}: </span>
               {data.cobertura.sinCobertura ? (
                 <span className="text-destructive">{t("restaurantes.conversaciones.guardia.nadie")}</span>
@@ -112,6 +172,16 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
                 ))
               )}
             </AvisoFila>
+          )}
+
+          <p aria-live="polite" className="sr-only">
+            {conNuevos.size > 0 ? t("restaurantes.conversaciones.nuevas", { count: conNuevos.size }) : ""}
+          </p>
+          {data && sondeo.fallosSeguidos > 0 && (
+            <p role="status" className="m-0 flex items-center gap-2 text-sm font-semibold text-destructive">
+              <WifiOff className="size-4 shrink-0" aria-hidden="true" />
+              {t("restaurantes.conversaciones.sinConexion")}
+            </p>
           )}
 
           <div className="flex flex-wrap gap-2">
@@ -142,14 +212,14 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
               <section className="card conv-l" aria-label={t("restaurantes.conversaciones.lista")}>
                 <ul>
                   {data.items.map((i) => (
-                    <FilaConversacion key={`${i.canal}:${i.conversationId}`} item={i} activa={seleccion?.id === i.conversationId} onElegir={() => setSeleccion({ canal: i.canal, id: i.conversationId })} />
+                    <FilaConversacion key={claveItem(i)} item={i} activa={seleccion?.id === i.conversationId} nueva={conNuevos.has(claveItem(i))} onElegir={() => elegir(i)} />
                   ))}
                 </ul>
               </section>
               {seleccion ? (
                 <DetalleConversacion key={`${seleccion.canal}:${seleccion.id}`} ctx={ctx} canal={seleccion.canal} conversationId={seleccion.id} onCambio={recargar} />
               ) : (
-                <EstadoVacio icon={MessageSquare} mensaje={t("restaurantes.conversaciones.elige")} />
+                <EstadoVacio icon={MessageSquare} titulo={t("restaurantes.conversaciones.elige")} mensaje={t("restaurantes.conversaciones.eligeAyuda")} />
               )}
             </div>
           )}
@@ -163,7 +233,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
   );
 }
 
-function FilaConversacion({ item, activa, onElegir }: { item: BandejaItemWire; activa: boolean; onElegir: () => void }) {
+function FilaConversacion({ item, activa, nueva, onElegir }: { item: BandejaItemWire; activa: boolean; nueva: boolean; onElegir: () => void }) {
   const t = useT(restaurantesConversaciones);
   const esc = textoEscalacion(item.escalacion);
   return (
@@ -174,13 +244,16 @@ function FilaConversacion({ item, activa, onElegir }: { item: BandejaItemWire; a
           <span className="li-t block truncate">
             {CANAL_LABEL[item.canal]} {item.telefono ? `· ${item.telefono}` : ""}
           </span>
-          <span className="block truncate text-ui text-foreground/80">{item.vistaPrevia || t("restaurantes.conversaciones.sinMensajes")}</span>
+          <span className={cn("block truncate text-ui", nueva ? "font-semibold text-foreground" : "text-foreground/80")}>{item.vistaPrevia || t("restaurantes.conversaciones.sinMensajes")}</span>
           <span className="li-s mb-1.5 block">
             {hora(item.actividadEn)}
             {item.tomadaPorNombre ? t("restaurantes.conversaciones.laTiene", { nombre: item.tomadaPorNombre }) : ""}
             {item.motivo ? t("restaurantes.conversaciones.motivoFila", { motivo: item.motivo }) : ""}
           </span>
-          <StatusBadge tone={statusTone(HANDOFF_ESTADO_TONES, item.estado)}>{ESTADO_LABEL[item.estado]}</StatusBadge>
+          <span className="flex flex-wrap gap-1.5">
+            {nueva && <StatusBadge tone="info">{t("restaurantes.conversaciones.nuevo")}</StatusBadge>}
+            <StatusBadge tone={statusTone(HANDOFF_ESTADO_TONES, item.estado)}>{ESTADO_LABEL[item.estado]}</StatusBadge>
+          </span>
           {esc && <span className="mt-1 block text-xs text-destructive">{esc}</span>}
         </span>
       </button>
@@ -199,6 +272,63 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: Re
   const [respuesta, setRespuesta] = useState("");
   const [ocupado, setOcupado] = useState(false);
   const [version, setVersion] = useState(0);
+  // «Retomar» (más de 24 h sin mensajes del cliente): `null` = consultando o sin respuesta; entonces queda el formulario de siempre y el servidor decide.
+  const [retomar, setRetomar] = useState<RetomarWire | null>(null);
+  const { confirmar, dialogo } = useConfirm();
+  const hilo = useRef<HTMLElement>(null);
+  /** ¿La persona está leyendo el final del hilo? Solo entonces un mensaje nuevo mueve la vista. */
+  const alFinal = useRef(true);
+  const mensajesPintados = useRef(0);
+  const [mensajesAbajo, setMensajesAbajo] = useState(false);
+
+  // Sondeo del hilo: solo cambia los mensajes, las notas y el estado; el texto a medias vive aparte y no se toca. Un fallo no borra lo que ya se ve.
+  useSondeoPedidos({
+    clave: `${apiBaseUrl}|${propertyId}|${canal}|${conversationId}`,
+    activo: d !== null,
+    baseMs: SONDEO_HILO_MS,
+    consulta: async () => setD(await fetchDetalle(fetch, apiBaseUrl, token, propertyId, canal, conversationId)),
+  });
+
+  const totalMensajes = d?.mensajes.length ?? 0;
+  useLayoutEffect(() => {
+    const caja = hilo.current;
+    if (!caja || totalMensajes === mensajesPintados.current) return;
+    if (alFinal.current) caja.scrollTop = caja.scrollHeight;
+    else if (totalMensajes > mensajesPintados.current) setMensajesAbajo(true);
+    mensajesPintados.current = totalMensajes;
+  }, [totalMensajes]);
+
+  function alDesplazar(): void {
+    const caja = hilo.current;
+    if (!caja) return;
+    alFinal.current = caja.scrollHeight - caja.scrollTop - caja.clientHeight < 40;
+    if (alFinal.current) setMensajesAbajo(false);
+  }
+  function irAlFinal(): void {
+    const caja = hilo.current;
+    if (!caja) return;
+    caja.scrollTop = caja.scrollHeight;
+    alFinal.current = true;
+    setMensajesAbajo(false);
+    caja.focus({ preventScroll: true });
+  }
+
+  // Se vuelve a preguntar cuando cambia la toma, tras cada acción y cuando entra un mensaje (la respuesta del cliente reabre la conversación).
+  const handoffTomado = canal === "whatsapp" && d?.handoff?.estado === "tomada" ? d.handoff.handoffId : null;
+  useEffect(() => {
+    if (!handoffTomado) {
+      setRetomar(null);
+      return;
+    }
+    let cancelado = false;
+    consultarRetomar(fetch, apiBaseUrl, token, propertyId, handoffTomado).then(
+      (r) => !cancelado && setRetomar(r && typeof r.puede === "boolean" ? r : null),
+      () => !cancelado && setRetomar(null),
+    );
+    return () => {
+      cancelado = true;
+    };
+  }, [apiBaseUrl, token, propertyId, handoffTomado, version, totalMensajes]);
 
   useEffect(() => {
     let cancelado = false;
@@ -233,10 +363,20 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: Re
     }
   }
 
+  async function enviarRetomar(handoffId: string, vistaPrevia: string): Promise<void> {
+    const ok = await confirmar({
+      titulo: t("restaurantes.conversaciones.retomar.titulo"),
+      descripcion: <span className="sub block whitespace-pre-line text-left text-foreground">{vistaPrevia}</span>,
+      confirmar: t("restaurantes.conversaciones.retomar.confirmar"),
+    });
+    if (ok) await ejecutar(() => retomarConversacion(fetch, apiBaseUrl, token, propertyId, handoffId), t("restaurantes.conversaciones.retomar.ok"));
+  }
+
   if (error) return <EstadoError mensaje={error} onReintentar={() => setVersion((n) => n + 1)} />;
   if (!d) return <EstadoCargando lineas={4} />;
   const h = d.handoff;
   const abierta = h?.estado === "pendiente" || h?.estado === "tomada";
+  const cerradaPorTiempo = retomar !== null && retomar.motivo !== "ventana_abierta" ? retomar : null;
 
   return (
     <section className="card text-ui" aria-label={t("restaurantes.conversaciones.titulo")}>
@@ -285,7 +425,7 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: Re
         </div>
       </div>
 
-      <section aria-label={t("restaurantes.conversaciones.mensajes")} className="conv-m" tabIndex={0}>
+      <section aria-label={t("restaurantes.conversaciones.mensajes")} className="conv-m" tabIndex={0} ref={hilo} onScroll={alDesplazar}>
         {!d.transcripcionDisponible && <p className="muted">{t("restaurantes.conversaciones.transcripcionPrivada")}</p>}
         {d.mensajes.map((m, i) => (
           <div key={i} className={cn("msg", m.rol === "cliente" ? "a" : "u")}>
@@ -298,7 +438,26 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: Re
         ))}
       </section>
 
-        {h?.estado === "tomada" && canal === "whatsapp" && (
+        {mensajesAbajo && (
+          <div className="conv-p items-center">
+            <Button type="button" variant="outline" size="sm" onClick={irAlFinal} iconLeft={<ArrowDown aria-hidden="true" />}>
+              {t("restaurantes.conversaciones.verNuevos")}
+            </Button>
+          </div>
+        )}
+
+        {h?.estado === "tomada" && canal === "whatsapp" && cerradaPorTiempo && (
+          <div className="conv-p" data-testid="retomar">
+            <p className="m-0 text-foreground">{cerradaPorTiempo.puede ? t("restaurantes.conversaciones.retomar.explica") : cerradaPorTiempo.mensaje}</p>
+            {cerradaPorTiempo.puede && (
+              <Button type="button" className="self-end max-[700px]:h-12 max-[700px]:w-full" disabled={ocupado} loading={ocupado} onClick={() => void enviarRetomar(h.handoffId, cerradaPorTiempo.vistaPrevia)}>
+                {t("restaurantes.conversaciones.retomar.boton")}
+              </Button>
+            )}
+          </div>
+        )}
+
+        {h?.estado === "tomada" && canal === "whatsapp" && !cerradaPorTiempo && (
           <form
             className="conv-p"
             onSubmit={(e) => {
@@ -314,7 +473,7 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: Re
               {t("restaurantes.conversaciones.responder")}
               <Textarea value={respuesta} maxLength={1000} onChange={(e) => setRespuesta(e.target.value)} rows={2} />
             </label>
-            <Button type="submit" disabled={ocupado || !respuesta.trim()}>
+            <Button type="submit" className="self-end" disabled={ocupado || !respuesta.trim()}>
               {t("restaurantes.conversaciones.enviar")}
             </Button>
           </form>
@@ -340,7 +499,7 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: Re
                 }, t("restaurantes.conversaciones.ok.nota"));
               }}
             >
-              <Input aria-label={t("restaurantes.conversaciones.notas.nueva")} value={nota} maxLength={2000} onChange={(e) => setNota(e.target.value)} className="flex-1" />
+              <Input aria-label={t("restaurantes.conversaciones.notas.nueva")} placeholder={t("restaurantes.conversaciones.notas.nueva")} value={nota} maxLength={2000} onChange={(e) => setNota(e.target.value)} className="flex-1" />
               <Button type="submit" variant="outline" disabled={ocupado || !nota.trim()}>
                 {t("restaurantes.conversaciones.notas.agregar")}
 
@@ -348,6 +507,7 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: Re
             </form>
           </section>
         )}
+        {dialogo}
     </section>
   );
 }

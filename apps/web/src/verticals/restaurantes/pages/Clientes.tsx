@@ -211,7 +211,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       {/* Filtros en una sola linea de pildoras (Rovaq); las etiquetas quedan para lectores de pantalla. */}
       {/* Movil: buscador a todo el ancho y filtros en dos columnas parejas; desde sm, una fila de pildoras que se envuelve. */}
       <div role="group" aria-label={t("restaurantes.clientes.filtrosAria")} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-        <div className="col-span-2 w-full sm:max-w-xs">
+        <div className="col-span-2 w-full sm:w-56">
           <Label htmlFor="restaurantes-clientes-buscar" className="sr-only">
             {t("restaurantes.clientes.buscar")}
           </Label>
@@ -355,7 +355,6 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
         <div className="flex justify-center">
           <Button type="button" size="sm" variant="outline" onClick={() => void verMas()} loading={cargandoMas}>
             {t("restaurantes.clientes.verMas")}
-
           </Button>
         </div>
       )}
@@ -376,16 +375,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
         )}
         {distribucion !== null && distribucion !== "error" && (
           <>
-            {NIVELES.some((n) => distribucion[n] > 0) && <Dona segmentos={NIVELES.filter((n) => distribucion[n] > 0).map((n) => ({ etiqueta: CUSTOMER_TIER_META[n].label, valor: distribucion[n] }))} />}
-            <div className="my-3 flex flex-wrap gap-1.5">
-            {NIVELES.map((n) => (
-              <StatusBadge key={n} dot={false} tone={statusTone(CUSTOMER_TIER_TONES, n)} className={`gap-1 px-2 py-0.5 ${tierBadgeClase(n) ?? ""}`}>
-                <span aria-hidden>{CUSTOMER_TIER_META[n].glyph}</span>
-                {CUSTOMER_TIER_META[n].label} · {distribucion[n]}
-              </StatusBadge>
-            ))}
-            </div>
-            {distribucion.withoutTier > 0 && <span className="mb-1 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinNivel", { n: distribucion.withoutTier })}</span>}
+            {NIVELES.some((n) => distribucion[n] > 0) && <Dona segmentos={NIVELES.filter((n) => distribucion[n] > 0).map((n) => ({ etiqueta: CUSTOMER_TIER_META[n].label, valor: distribucion[n] }))} formato={(v) => String(v)} />}
+            {distribucion.withoutTier > 0 && <span className="mb-1 mt-2 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinNivel", { n: distribucion.withoutTier })}</span>}
             {distribucion.metric === "sin_datos" && <span className="mb-1 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinDatos")}</span>}
             {distribucion.metric === "frecuencia" && (
               <span className="mb-1 block text-xs text-muted-foreground" data-testid="distribucion-tier-nota">

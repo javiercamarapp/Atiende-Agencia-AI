@@ -85,7 +85,12 @@ export async function revokeStaffInvite(fetchImpl: typeof fetch, apiBaseUrl: str
 // INVITAR, nunca después. `OrgMember` (a diferencia de `RepartidorMember`, Fase 12,
 // deliberadamente sin rol) SÍ trae `verticalRole` — es el dato que la tabla nueva
 // "Staff activo" necesita mostrar/editar.
+/** Qué puede hacer una persona de sucursal: el encargado despacha y cancela; el cajero no. */
+export type PerfilOperativo = "encargado" | "cajero";
+
 export interface OrgMember {
+  /** Solo en personal de sucursal, y solo si quien mira puede cambiarlo (dueño o administrador de todas las sucursales). */
+  readonly perfilOperativo?: PerfilOperativo;
   readonly id: string;
   readonly email: string;
   readonly fullName: string;
@@ -96,6 +101,11 @@ export interface OrgMember {
 export async function fetchOrgMembers(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string): Promise<readonly OrgMember[]> {
   const body = await fetchJson<{ miembros: OrgMember[] }>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/staff/miembros`, token);
   return body.miembros;
+}
+
+/** Encargado o cajero. El servidor solo lo acepta de un dueño o administrador con acceso a todas las sucursales y lo deja en la bitácora. */
+export async function guardarPerfilOperativo(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, userId: string, perfil: PerfilOperativo): Promise<void> {
+  await sendJson<{ ok: true }>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/staff/miembros/${userId}/perfil-operativo`, token, "PUT", { perfil });
 }
 
 /** Cambia el rol de un staff YA ACEPTADO — `admin-staff.ts::PATCH miembroItemPath`

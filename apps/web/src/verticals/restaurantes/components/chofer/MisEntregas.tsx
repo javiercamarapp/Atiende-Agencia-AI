@@ -3,17 +3,18 @@
 // entregado a los 2 min. Sin senal, «Entregado» se guarda en el celular y se reenvia con la MISMA llave de idempotencia al volver la red.
 // Si el servidor aun no tiene la ruta (501, backend A1 sin desplegar) avisa con `onNoDisponible` y el panel cae a la vista anterior.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EstadoCargando, EstadoError, EstadoVacio, notify, useT } from "@atiende/ui";
+import { EstadoCargando, EstadoError, EstadoVacio, formatMoney, notify, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
-import type { EntregaChofer, ProblemaEntrada } from "@atiende/domain-restaurantes/operacion";
+import type { EntregaChofer, HoyChoferSalida, ProblemaEntrada } from "@atiende/domain-restaurantes/operacion";
 import { PackageOpen, RefreshCw, WifiOff } from "lucide-react";
 import { Button } from "@atiende/ui";
-import { SessionExpiredError, RepartidorClientError, deshacerEntregaChofer, entregarPedidoChofer, esErrorDeRed, esFuncionNoDisponible, fetchEntregasChofer, nuevaLlaveIdempotencia, pedirTelefonoCliente, reportarProblemaChofer } from "../../lib/repartidor-client.ts";
+import { SessionExpiredError, RepartidorClientError, deshacerEntregaChofer, entregarPedidoChofer, esErrorDeRed, esFuncionNoDisponible, fetchEntregasChofer, nuevaLlaveIdempotencia, fetchHoyChofer, pedirTelefonoCliente, reportarProblemaChofer, updateAssignedOrderStatus } from "../../lib/repartidor-client.ts";
 import { almacenDelNavegador, claveCola, encolarEntrega, leerPendientes, purgarColas, quitarPendiente } from "../../lib/cola-entrega-offline.ts";
 import type { AlmacenLocal } from "../../lib/cola-entrega-offline.ts";
 import { enlaceTelefono, registrarCerrados, visiblesEnPantalla } from "../../lib/chofer-entregas.ts";
 import { etiquetaActualizado } from "../../lib/sondeo-pedidos.ts";
 import { useSondeoPedidos } from "../../lib/use-sondeo-pedidos.ts";
+import { AvisoPedidoNuevo, SonidoPedidos, useAvisoPedidos } from "./AvisoPedidoNuevo.tsx";
 import { ConfirmarEntrega } from "./ConfirmarEntrega.tsx";
 import { ReportarProblema } from "./ReportarProblema.tsx";
 import { TarjetaEntrega } from "./TarjetaEntrega.tsx";
@@ -54,8 +55,10 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
   const [servidor, setServidor] = useState<readonly EntregaChofer[]>([]);
   /** Lo que el chofer acaba de cerrar aqui (entregado/problema): se conserva 2 min aunque el servidor ya no lo mande como activo. */
   const [recientes, setRecientes] = useState<ReadonlyMap<string, EntregaChofer>>(new Map());
+  const [hoy, setHoy] = useState<HoyChoferSalida | null>(null);
   const [enCurso, setEnCurso] = useState<ReadonlyMap<string, AccionEnCurso>>(new Map());
   const [pendientes, setPendientes] = useState<readonly string[]>([]);
+  const [ultimaOk, setUltimaOk] = useState<number | null>(null);
   const [ahora, setAhora] = useState(() => Date.now());
   const [paraEntregar, setParaEntregar] = useState<EntregaChofer | null>(null);
   const [paraProblema, setParaProblema] = useState<EntregaChofer | null>(null);
@@ -108,7 +111,11 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
       const r = await fetchEntregasChofer(http, apiBaseUrl, token, propertyId);
       setServidor(r.entregas);
       setCarga({ fase: "listo" });
+      setUltimaOk(Date.now());
+      setAhora(Date.now());
       onListaLista?.();
+      // El resumen del dia es un extra: si falla, la lista sigue igual.
+      setHoy(await fetchHoyChofer(http, apiBaseUrl, token, propertyId).catch(() => null));
     } catch (err) {
       if (esFuncionNoDisponible(err, { rutaAusente: true })) {
         if (!noDisponibleAvisado.current) {
@@ -148,10 +155,10 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
     const conPendientes = base.map((e) => (pendientes.includes(e.id) ? { ...e, estado: "entregado" as const, puedeDeshacerHasta: null } : e));
     cerradosRef.current = registrarCerrados(cerradosRef.current, conPendientes.filter((e) => !pendientes.includes(e.id)), ahora);
     const visibles = visiblesEnPantalla(conPendientes, cerradosRef.current, ahora);
-    return [...visibles.filter((e) => e.estado === "en_camino"), ...visibles.filter((e) => e.estado !== "en_camino")];
+    return [...visibles.filter((e) => e.estado === "en_camino"), ...visibles.filter((e) => e.estado === "por_salir"), ...visibles.filter((e) => e.estado === "entregado" || e.estado === "problema")];
   }, [servidor, recientes, pendientes, ahora]);
 
-  const hayCerradas = lista.some((e) => e.estado !== "en_camino");
+  const hayCerradas = lista.some((e) => e.estado === "entregado" || e.estado === "problema");
   useEffect(() => {
     const id = window.setInterval(() => setAhora(Date.now()), hayCerradas ? 1000 : 30_000);
     return () => window.clearInterval(id);
@@ -182,6 +189,19 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
     } finally {
       marcarEnCurso(e.id, null);
       setParaEntregar(null);
+    }
+  }
+
+  async function salir(e: EntregaChofer) {
+    marcarEnCurso(e.id, "salir");
+    try {
+      await updateAssignedOrderStatus(http, apiBaseUrl, token, propertyId, e.id, "en_camino");
+      notify.success(t("restaurantes.chofer.salio", { numero: String(e.numero) }));
+    } catch (err) {
+      notify.error(err instanceof RepartidorClientError ? mensajeDe(err, t("restaurantes.chofer.errorSalir")) : t("restaurantes.chofer.errorSalir"));
+    } finally {
+      marcarEnCurso(e.id, null);
+      refrescarRef.current();
     }
   }
 
@@ -234,20 +254,25 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
   }
 
   const activas = lista.filter((e) => e.estado === "en_camino").length;
+  const aviso = useAvisoPedidos(carga.fase === "listo" ? servidor.filter((e) => e.estado !== "entregado" && e.estado !== "problema").map((e) => e.id) : null);
   const sinConexion = carga.fase === "listo" && sondeo.fallosSeguidos > 0;
 
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center justify-between gap-2">
         <p className="m-0 text-sm text-muted-foreground" aria-live="polite">
-          {t("restaurantes.chofer.enCamino", { count: activas })} · {etiquetaActualizado(sondeo.ultimaActualizacion, ahora)}
+          {t("restaurantes.chofer.enCamino", { count: activas })} · {etiquetaActualizado(ultimaOk, ahora)}
         </p>
-        <Button type="button" variant="outline" size="sm" className="h-14" loading={sondeo.consultando} onClick={() => sondeo.refrescar()} aria-label={t("restaurantes.chofer.actualizarAria")}>
+        <Button type="button" variant="outline" className="h-14 shrink-0" loading={sondeo.consultando} onClick={() => sondeo.refrescar()} aria-label={t("restaurantes.chofer.actualizarAria")}>
           <RefreshCw />
           {t("restaurantes.chofer.actualizar")}
         </Button>
       </div>
 
+      {carga.fase === "listo" && <AvisoPedidoNuevo aviso={aviso} />}
+      {hoy && hoy.efectivoPorEntregar !== null && (
+        <p className="card m-0 p-3 text-base text-foreground tabular-nums">{t("restaurantes.chofer.hoy", { n: hoy.entregasHoy, monto: formatMoney(hoy.efectivoPorEntregar) })}</p>
+      )}
       {sinConexion && (
         <p role="status" className="m-0 flex items-center gap-2 rounded-lg bg-warning-tint px-3 py-2 text-sm text-warning">
           <WifiOff className="size-4 shrink-0" aria-hidden="true" />
@@ -273,12 +298,16 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
           ahoraMs={ahora}
           enCurso={enCurso.get(e.id) ?? null}
           pendienteDeEnvio={pendientes.includes(e.id)}
+          nuevo={aviso.nuevos.has(e.id)}
+          onSalir={(x) => void salir(x)}
           onEntregar={setParaEntregar}
           onProblema={setParaProblema}
           onLlamar={(x) => void llamar(x)}
           onDeshacer={(x) => void deshacer(x)}
         />
       ))}
+
+      {carga.fase === "listo" && <SonidoPedidos aviso={aviso} />}
 
       <ConfirmarEntrega entrega={paraEntregar} onCerrar={() => setParaEntregar(null)} onConfirmar={confirmarEntrega} />
       <ReportarProblema entrega={paraProblema} onCerrar={() => setParaProblema(null)} onConfirmar={confirmarProblema} />

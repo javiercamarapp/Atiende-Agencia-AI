@@ -81,7 +81,12 @@ export interface RepartidorOrder {
   readonly status: RepartidorOrderStatus;
   readonly items: readonly RepartidorOrderItem[];
   readonly notes: string | null;
-  readonly paymentMethod: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null;
+  /** Ausentes en versiones viejas del API. */
+  readonly orderNumber?: number | null;
+  readonly pagoTransferenciaEstado?: "pendiente" | "por_verificar" | "verificado" | "no_llego" | null;
+  readonly pagaCon?: number | null;
+  readonly indicacionesEntrega?: string | null;
   readonly estimatedDeliveryAt: string | null;
   readonly incidentNote: string | null;
   readonly createdAt: string;

@@ -3,7 +3,7 @@
 // Una comparacion sin dato del otro lado se pinta «—» (nunca 0). La importacion pasa por una vista previa que muestra la organizacion y la
 // sucursal destino antes de guardar; solo viajan fecha, numero de pedido y montos.
 import { useCallback, useEffect, useState } from "react";
-import { Lock, Receipt, Upload } from "lucide-react";
+import { ArrowLeftRight, Banknote, CreditCard, Lock, Receipt, Smartphone, Upload } from "lucide-react";
 import { BarChartSimple, ChartCard, Dona,
   Button,
   Card,
@@ -98,7 +98,7 @@ export function CobrosPage({ apiBaseUrl, token, propertyId, role, orgSlug, fetch
         descripcion={t("restaurantes.cobros.descripcion")}
         acciones={
           puedeImportar && datos.estado === "listo" ? (
-            <Button type="button" size="sm" onClick={() => setImportando(true)}>
+            <Button type="button" onClick={() => setImportando(true)}>
               <Upload className="size-4" aria-hidden />
               {t("restaurantes.cobros.importar.boton")}
             </Button>
@@ -118,14 +118,13 @@ export function CobrosPage({ apiBaseUrl, token, propertyId, role, orgSlug, fetch
           >
             <FormField label={t("restaurantes.cobros.desde")}>{(p) => <Input {...p} type="date" value={desde} max={hasta} onChange={(e) => setDesde(e.target.value)} />}</FormField>
             <FormField label={t("restaurantes.cobros.hasta")}>{(p) => <Input {...p} type="date" value={hasta} min={desde} onChange={(e) => setHasta(e.target.value)} />}</FormField>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="cobros-alcance">{t("restaurantes.cobros.alcance")}</Label>
+            <FormField label={t("restaurantes.cobros.alcance")}>
               <Selector id="cobros-alcance" value={alcance} onChange={(e) => setAlcance(e.target.value === "cuenta" ? "cuenta" : "sucursal")}>
                 <option value="sucursal">{t("restaurantes.cobros.alcance.sucursal")}</option>
                 <option value="cuenta">{t("restaurantes.cobros.alcance.cuenta")}</option>
               </Selector>
-            </div>
-            <Button type="submit" size="sm" variant="outline">
+            </FormField>
+            <Button type="submit" variant="outline">
               {t("restaurantes.cobros.consultar")}
             </Button>
           </form>
@@ -173,15 +172,19 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
   const t = useT(restaurantesCobros);
   const dia = useDia();
   const { totales, canales } = vista;
+  // Una comparación que ningún día trae (sin cierre, sin SoftRestaurant, sin apps) no ocupa columnas llenas de «—».
+  const hayCierre = vista.dias.some((d) => d.cierreCentavos !== null);
+  const haySr = vista.dias.some((d) => d.softrestaurantCentavos !== null);
+  const hayApps = vista.dias.some((d) => d.plataformasBrutoCentavos !== null);
   return (
     <div className="stack" data-testid="cobros">
       <div className="kpis k5">
         <StatCard tono="dark" icon={Receipt} label={t("restaurantes.cobros.kpi.cobrado")} value={formatoMxn(totales.cobradoCentavos)} nota={t("restaurantes.cobros.kpi.pedidos", { n: totales.pedidos })} />
-        <StatCard icon={Receipt} label={t("restaurantes.cobros.kpi.efectivo")} value={formatoMxn(totales.porMetodo.efectivo)} />
-        <StatCard icon={Receipt} label={t("restaurantes.cobros.kpi.tarjeta")} value={formatoMxn(totales.porMetodo.tarjeta)} />
-        <StatCard icon={Receipt} label={t("restaurantes.cobros.kpi.transferencia")} value={formatoMxn(totales.porMetodo.transferencia)} />
+        <StatCard icon={Banknote} label={t("restaurantes.cobros.kpi.efectivo")} value={formatoMxn(totales.porMetodo.efectivo)} />
+        <StatCard icon={CreditCard} label={t("restaurantes.cobros.kpi.tarjeta")} value={formatoMxn(totales.porMetodo.tarjeta)} />
+        <StatCard icon={ArrowLeftRight} label={t("restaurantes.cobros.kpi.transferencia")} value={formatoMxn(totales.porMetodo.transferencia)} />
         <StatCard
-          icon={Receipt}
+          icon={Smartphone}
           label={t("restaurantes.cobros.kpi.apps")}
           value={formatoPct(canales.pctApps)}
           nota={
@@ -208,7 +211,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
         </div>
       ) : null}
 
-      <Card>
+      <Card className="flush">
         <CardHeader className="pb-2">
           <CardTitle>{t("restaurantes.cobros.tabla.titulo")}</CardTitle>
         </CardHeader>
@@ -226,18 +229,21 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
               { id: "tarjeta", encabezado: t("restaurantes.cobros.col.tarjeta"), alinear: "right", className: "tabular-nums", celda: (d) => formatoMxn(d.porMetodo.tarjeta) },
               { id: "transferencia", encabezado: t("restaurantes.cobros.col.transferencia"), alinear: "right", className: "tabular-nums", celda: (d) => formatoMxn(d.porMetodo.transferencia) },
               { id: "total", encabezado: t("restaurantes.cobros.col.total"), alinear: "right", className: "tabular-nums font-semibold", celda: (d) => formatoMxn(d.cobradoCentavos) },
-              { id: "cierre", encabezado: t("restaurantes.cobros.col.cierre"), alinear: "right", className: "tabular-nums", celda: (d) => formatoMxn(d.cierreCentavos) },
-              { id: "difCierre", encabezado: t("restaurantes.cobros.col.difCierre"), alinear: "right", className: "tabular-nums", celda: (d) => diferencia(d.diferenciaCierreCentavos) },
-              { id: "sr", encabezado: t("restaurantes.cobros.col.sr"), alinear: "right", className: "tabular-nums", celda: (d) => formatoMxn(d.softrestaurantCentavos) },
-              { id: "difSr", encabezado: t("restaurantes.cobros.col.difSr"), alinear: "right", className: "tabular-nums", celda: (d) => diferencia(d.diferenciaSrCentavos) },
-              { id: "apps", encabezado: t("restaurantes.cobros.col.plataformas"), alinear: "right", className: "tabular-nums", celda: (d) => formatoMxn(d.plataformasBrutoCentavos) },
+              ...(hayCierre ? [{ id: "cierre", encabezado: t("restaurantes.cobros.col.cierre"), alinear: "right" as const, className: "tabular-nums", celda: (d: DiaCobros) => formatoMxn(d.cierreCentavos) },
+              { id: "difCierre", encabezado: t("restaurantes.cobros.col.difCierre"), alinear: "right" as const, className: "tabular-nums", celda: (d: DiaCobros) => diferencia(d.diferenciaCierreCentavos) }] : []),
+              ...(haySr ? [{ id: "sr", encabezado: t("restaurantes.cobros.col.sr"), alinear: "right" as const, className: "tabular-nums", celda: (d: DiaCobros) => formatoMxn(d.softrestaurantCentavos) },
+              { id: "difSr", encabezado: t("restaurantes.cobros.col.difSr"), alinear: "right" as const, className: "tabular-nums", celda: (d: DiaCobros) => diferencia(d.diferenciaSrCentavos) }] : []),
+              ...(hayApps ? [{ id: "apps", encabezado: t("restaurantes.cobros.col.plataformas"), alinear: "right" as const, className: "tabular-nums", celda: (d: DiaCobros) => formatoMxn(d.plataformasBrutoCentavos) }] : []),
             ]}
           />
         </CardContent>
       </Card>
 
+      {vista.plataformas.length === 0 && lotes.length === 0 ? (
+        <EstadoVacio icon={Upload} compacto titulo={t("restaurantes.cobros.plataformas.vacio")} mensaje={t("restaurantes.cobros.plataformas.vacioMensaje")} />
+      ) : (
       <div className="grid g2 items-start">
-      <Card>
+      <Card className="flush">
         <CardHeader className="pb-2">
           <CardTitle>{t("restaurantes.cobros.plataformas.titulo")}</CardTitle>
         </CardHeader>
@@ -260,7 +266,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
         </CardContent>
       </Card>
 
-      <Card>
+      <Card className="flush">
         <CardHeader className="pb-2">
           <CardTitle>{t("restaurantes.cobros.lotes.titulo")}</CardTitle>
         </CardHeader>
@@ -283,6 +289,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
         </CardContent>
       </Card>
       </div>
+      )}
     </div>
   );
 }

@@ -5,14 +5,14 @@ import { useMemo, useState } from "react";
 import { PackageX } from "lucide-react";
 import { agotadoAhora } from "@atiende/domain-restaurantes/cfo";
 import type { ProductosVista, PuntoMatriz, RankingProductoApi } from "@atiende/domain-restaurantes/cfo";
-import { BarChartSimple, Callout, ChartCard, DataTable, Dona, EstadoVacio, PageContainer, RadioSegmentado, StatCard, TablaDatosGrafica, useT } from "@atiende/ui";
+import { ChartCard, DataTable, Dona, EstadoVacio, PageContainer, RadioSegmentado, StatCard, TablaDatosGrafica, cn, useT } from "@atiende/ui";
 import { restaurantesCfoPlatillos } from "@atiende/ui/i18n/restaurantes/cfoPlatillos";
 import { fetchProductos } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
 import { SIN_DATO, entero, pesos, pesosExactos, porcentaje, textoCifra } from "./formato.ts";
 import { MatrizDispersion, ETIQUETA_CUADRANTE } from "./MatrizDispersion.tsx";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
-import { BotonPedidos, claveCarga, diaCorto } from "./piezas-b.tsx";
+import { BarrasCfo, BotonPedidos, CIFRA_PLANA, claveCarga, diaCorto } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
 type Metrica = "unidades" | "ingreso";
@@ -55,10 +55,11 @@ function Rankings({ d }: { readonly d: ProductosVista }) {
   const t = useT(restaurantesCfoPlatillos);
   const [metrica, setMetrica] = useState<Metrica>("unidades");
   const { top, bottom } = useMemo(() => rankingsDe(d.matriz, metrica), [d.matriz, metrica]);
+  const unaLista = d.matriz.length <= TOPE;
   return (
     <ChartCard
-      titulo={t("restaurantes.cfoPlatillos.masMenos")}
-      subtitulo={t("restaurantes.cfoPlatillos.masMenosSub", { tope: TOPE, metrica: t(metrica === "unidades" ? "restaurantes.cfoPlatillos.metricaUnidades" : "restaurantes.cfoPlatillos.metricaIngreso") })}
+      titulo={t(unaLista ? "restaurantes.cfoPlatillos.loVendido" : "restaurantes.cfoPlatillos.masMenos")}
+      subtitulo={t("restaurantes.cfoPlatillos.masMenosSub", { metrica: t(metrica === "unidades" ? "restaurantes.cfoPlatillos.metricaUnidades" : "restaurantes.cfoPlatillos.metricaIngreso") })}
       tamano="M"
       accion={
         <RadioSegmentado<Metrica>
@@ -74,15 +75,16 @@ function Rankings({ d }: { readonly d: ProductosVista }) {
         />
       }
     >
-      <div className="grid gap-3 lg:grid-cols-2">
+      {/* Con pocos platillos las dos listas serían la misma al revés: se muestra una sola. */}
+      <div className={cn("grid gap-3", !unaLista && "lg:grid-cols-2")}>
         <div data-testid="ranking-top">
-          <h4 className="mb-1 text-xs font-semibold text-muted-foreground">{t("restaurantes.cfoPlatillos.masVendidos")}</h4>
+          <h4 className="mb-1 text-xs font-semibold text-muted-foreground">{t(unaLista ? "restaurantes.cfoPlatillos.todosVendidos" : "restaurantes.cfoPlatillos.masVendidos")}</h4>
           <TablaRanking etiqueta={t("restaurantes.cfoPlatillos.masVendidosTabla")} filas={top} />
         </div>
-        <div data-testid="ranking-bottom">
+        {!unaLista && <div data-testid="ranking-bottom">
           <h4 className="mb-1 text-xs font-semibold text-muted-foreground">{t("restaurantes.cfoPlatillos.menosVendidos")}</h4>
           <TablaRanking etiqueta={t("restaurantes.cfoPlatillos.menosVendidosTabla")} filas={bottom} />
-        </div>
+        </div>}
       </div>
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoPlatillos.porUnidadesIngreso")}
@@ -151,7 +153,6 @@ function Canasta({ d }: { readonly d: ProductosVista }) {
   const nombreSucursal = new Map(d.sucursales.map((s) => [s.propertyId, s.nombre]));
   const pares = [...d.canasta].sort((a, b) => b.pedidosJuntos - a.pedidosJuntos).slice(0, 10);
   return (
-    <div className="grid gap-2.5 lg:grid-cols-2">
       <ChartCard titulo={t("restaurantes.cfoPlatillos.canasta")} subtitulo={t("restaurantes.cfoPlatillos.canastaSub")} tamano="M">
         <DataTable<(typeof pares)[number]>
           etiqueta={t("restaurantes.cfoPlatillos.paresTabla")}
@@ -170,22 +171,29 @@ function Canasta({ d }: { readonly d: ProductosVista }) {
         />
         <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.cfoPlatillos.canastaNota")}</p>
       </ChartCard>
+  );
+}
+
+function TicketPorPlatillos({ d }: { readonly d: ProductosVista }) {
+  const t = useT(restaurantesCfoPlatillos);
+  return (
       <ChartCard titulo={t("restaurantes.cfoPlatillos.ticketProductos")} subtitulo={t("restaurantes.cfoPlatillos.ticketProductosSub")} tamano="M">
-        <BarChartSimple datos={d.ticketPorNumeroProductos.map((x) => ({ dia: x.nProductos >= 5 ? t("restaurantes.cfoPlatillos.cincoOMas") : `${x.nProductos}`, valor: x.ticketCentavos ?? 0 }))} etiquetaValor={pesos} sinDatos={t("restaurantes.cfoPlatillos.sinPedidos")} />
+        <BarrasCfo datos={d.ticketPorNumeroProductos.map((x) => ({ etiqueta: x.nProductos >= 5 ? t("restaurantes.cfoPlatillos.cincoOMas") : x.nProductos === 1 ? t("restaurantes.cfoPlatillos.unPlatillo") : t("restaurantes.cfoPlatillos.nPlatillos", { n: x.nProductos }), valor: x.ticketCentavos }))} formato={pesos} sinDatos={t("restaurantes.cfoPlatillos.sinPedidos")} />
         <TablaDatosGrafica
           titulo={t("restaurantes.cfoPlatillos.ticketProductos")}
           encabezados={[t("restaurantes.cfoPlatillos.col.productosDistintos"), t("restaurantes.cfoPlatillos.col.pedidos"), t("restaurantes.cfoPlatillos.col.ticket")]}
           filas={d.ticketPorNumeroProductos.map((x) => [x.nProductos >= 5 ? t("restaurantes.cfoPlatillos.cincoOMas") : x.nProductos, entero(x.pedidos), pesosExactos(x.ticketCentavos)])}
         />
       </ChartCard>
-    </div>
   );
 }
 
 function Promociones({ d }: { readonly d: ProductosVista }) {
   const t = useT(restaurantesCfoPlatillos);
+  const sinComparar = d.efectoPromocion.length > 0 && d.efectoPromocion.every((f) => f.efecto.valor === null);
   return (
     <ChartCard titulo={t("restaurantes.cfoPlatillos.promos")} subtitulo={t("restaurantes.cfoPlatillos.promosSub")} tamano="S">
+      {sinComparar ? <p className="text-ui text-muted-foreground" data-testid="promos-sin-comparar">{t("restaurantes.cfoPlatillos.promosSinComparar")}</p> : <>
       <DataTable<(typeof d.efectoPromocion)[number]>
         etiqueta={t("restaurantes.cfoPlatillos.promosTabla")}
         filas={d.efectoPromocion}
@@ -210,6 +218,7 @@ function Promociones({ d }: { readonly d: ProductosVista }) {
         ]}
       />
       <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.cfoPlatillos.promosNota")}</p>
+      </>}
     </ChartCard>
   );
 }
@@ -223,12 +232,12 @@ function Agotados({ d, abrir }: { readonly d: ProductosVista; readonly abrir: Cf
   return (
     <ChartCard titulo={t("restaurantes.cfoPlatillos.agotados")} subtitulo={t("restaurantes.cfoPlatillos.agotadosSub")} tamano="S">
       {hoy.length === 0 ? (
-        <EstadoVacio icon={PackageX} titulo={t("restaurantes.cfoPlatillos.nadaAgotado")} mensaje={t("restaurantes.cfoPlatillos.nadaAgotadoMensaje")} />
+        <EstadoVacio compacto icon={PackageX} titulo={t("restaurantes.cfoPlatillos.nadaAgotado")} mensaje={t("restaurantes.cfoPlatillos.nadaAgotadoMensaje")} />
       ) : (
         <>
           <div className="mb-2 grid gap-2.5 sm:grid-cols-2">
-            <StatCard icon={PackageX} label={t("restaurantes.cfoPlatillos.platillosAgotados")} value={entero(hoy.length)} nota={t("restaurantes.cfoPlatillos.enSucursalesVista")} />
-            <StatCard icon={PackageX} label={t("restaurantes.cfoPlatillos.ventaRiesgo")} value={pesos(riesgo)} nota={t("restaurantes.cfoPlatillos.ventaRiesgoNota")} />
+            <StatCard className={CIFRA_PLANA} icon={PackageX} label={t("restaurantes.cfoPlatillos.platillosAgotados")} value={entero(hoy.length)} nota={t("restaurantes.cfoPlatillos.enSucursalesVista")} />
+            <StatCard className={CIFRA_PLANA} icon={PackageX} label={t("restaurantes.cfoPlatillos.ventaRiesgo")} value={pesos(riesgo)} nota={t("restaurantes.cfoPlatillos.ventaRiesgoNota")} />
           </div>
           <DataTable<(typeof hoy)[number]>
             etiqueta={t("restaurantes.cfoPlatillos.agotadosTabla")}
@@ -269,15 +278,15 @@ export function CfoPlatillos(props: CfoPaginaProps) {
           ) : (
             <>
               <AvisosCfo vista={d} />
-              <Callout tone="neutral" data-testid="platillos-sin-margen">
+              <p className="text-xs text-muted-foreground" data-testid="platillos-sin-margen">
                 {t("restaurantes.cfoPlatillos.sinMargen")}
-
-              </Callout>
+              </p>
               <Rankings d={d} />
               <div className="grid gap-2.5 lg:grid-cols-2">
                 <Categorias d={d} />
-                <Matriz d={d} />
+                <TicketPorPlatillos d={d} />
               </div>
+              <Matriz d={d} />
               {props.filtros.vista === "sucursal" && <PorSucursal d={d} />}
               <Canasta d={d} />
               <Promociones d={d} />

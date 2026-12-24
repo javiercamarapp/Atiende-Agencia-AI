@@ -1,8 +1,4 @@
-// FASE 3 (producto) — cliente de la bitácora de auditoría del staff. A diferencia
-// de rentas/lib/auditoria-client.ts (sin propertyId, la bitácora de rentas se
-// resuelve por `orgSlug`), este vertical monta TODAS sus rutas admin sobre
-// `:propertyId` (ver apps/api/src/routes/verticals/restaurantes/auditoria.ts) --
-// mismo patrón que branches-client.ts/catalog-client.ts de este mismo directorio.
+// Cliente de la bitácora de auditoría del staff, sobre `:propertyId` (ver apps/api/src/routes/verticals/restaurantes/auditoria.ts).
 import { etiquetasTraducidas } from "@atiende/ui";
 import { restaurantesAuditoria } from "@atiende/ui/i18n/restaurantes/auditoria";
 import { fetchJson } from "./admin-client.ts";
@@ -18,9 +14,19 @@ export const AUDIT_LOG_ENTITY_TYPE_LABELS: Readonly<Record<AuditLogEntityType, s
   restaurantesAuditoria,
 );
 
+/** Quién lo hizo. `plataforma` = equipo de Atiende (sin nombre); `anterior` = ya no está en el equipo. */
+export interface AuditLogActor {
+  readonly nombre: string | null;
+  /** Enmascarado por el servidor. */
+  readonly correo: string | null;
+  readonly relacion: "equipo" | "anterior" | "plataforma";
+}
+
 export interface AuditLogEntry {
   readonly id: string;
   readonly actorUserId: string;
+  /** null = el servidor no pudo resolver a la persona. */
+  readonly actor?: AuditLogActor | null;
   readonly action: string;
   readonly entityType: string;
   readonly entityId: string | null;

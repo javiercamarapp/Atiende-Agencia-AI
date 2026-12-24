@@ -48,8 +48,8 @@ export function ProgramadosPanel({
     .slice()
     .sort((a, b) => Date.parse(a.programadoPara ?? "") - Date.parse(b.programadoPara ?? ""));
   return (
-    <div className="space-y-3 card p-4" data-testid="programados-lista">
-      <div className="flex items-center gap-2">
+    <div className="card overflow-hidden" data-testid="programados-lista">
+      <div className="flex items-center gap-2 px-[18px] py-3">
         <CalendarClock className="h-4 w-4 text-muted-foreground" strokeWidth={1.75} aria-hidden="true" />
         <p className=" text-xs text-muted-foreground">{t("restaurantes.autopiloto.prog.promueven", { min: ANTICIPACION_PROMOCION_MIN })}</p>
       </div>
@@ -65,12 +65,12 @@ export function ProgramadosPanel({
           <p className="text-ui text-muted-foreground">{t("restaurantes.autopiloto.prog.vacio")}</p>
         </div>
       ) : (
-        <div className="overflow-hidden rounded-xl border border-border">
+        <div className="border-t border-border">
           {visibles.map((o) => (
             // La fila entera abre el pedido con un <button> real (Tab, Enter y Espacio nativos, anillo de foco global de @atiende/ui).
             // Las acciones «Enviar a cocina ahora» y «Cancelar pedido» quedan FUERA del boton: no se anidan controles (HTML valido, sin
             // nested-interactive). Dentro del boton solo hay contenido de frase (span), por eso los bloques son <span className="block">.
-            <div key={o.id} data-testid={`programado-${o.id}`} className="border-b border-border p-3 transition-colors last:border-0 hover:bg-muted/40">
+            <div key={o.id} data-testid={`programado-${o.id}`} className="border-b border-border px-[18px] py-3 transition-colors last:border-0 hover:bg-muted/40">
               <button type="button" onClick={() => onAbrir(o)} className="block w-full cursor-pointer rounded-lg text-left" aria-label={t("restaurantes.pedidos.fila.abrir", { cliente: o.customerName })} data-testid={`programado-abrir-${o.id}`}>
                 <span className="flex items-start justify-between gap-3">
                   <span className="flex min-w-0 items-center gap-3">
@@ -80,11 +80,12 @@ export function ProgramadosPanel({
                     <span className="block min-w-0 space-y-0.5">
                       <span className="block max-w-full truncate text-ui font-medium text-foreground">{o.customerName}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {t("restaurantes.pedidos.fila.pedido", { id: idCortoPedido(o.id) })}
-                        {o.orderNumber != null && (
+                        {o.orderNumber != null ? (
                           <>
-                            {" "}· {t("restaurantes.pedidos.fila.venta")} <span className="tabular-nums">{String(o.orderNumber).padStart(4, "0")}</span>
+                            {t("restaurantes.pedidos.fila.venta")} <span className="tabular-nums">{String(o.orderNumber).padStart(4, "0")}</span>
                           </>
+                        ) : (
+                          t("restaurantes.pedidos.fila.pedido", { id: idCortoPedido(o.id) })
                         )}
                       </span>
                       {o.customerAddress && (

@@ -39,6 +39,19 @@ import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 /** Dom..Sáb en el idioma activo (mismas etiquetas que el horario de la sucursal). */
 const DAY_LABELS: readonly string[] = NOMBRES_DIAS;
 
+/** Encabezado de un grupo de campos dentro del formulario. */
+function GrupoCampos({ titulo }: { readonly titulo: string }) {
+  return <h3 className="sec-t sm:col-span-2">{titulo}</h3>;
+}
+
+/** Vigencia en palabras: «del 1/12 al 31/12», «hasta el 31/12» o «sin fechas límite». */
+function textoVigencia(t: Traductor, inicio: string | null, fin: string | null): string {
+  const f = (iso: string): string => new Date(iso).toLocaleDateString(localeActivo());
+  if (inicio && fin) return t("restaurantes.promociones.vig.entre", { desde: f(inicio), hasta: f(fin) });
+  if (inicio) return t("restaurantes.promociones.vig.desde", { desde: f(inicio) });
+  return fin ? t("restaurantes.promociones.vig.hasta", { hasta: f(fin) }) : t("restaurantes.promociones.vig.siempre");
+}
+
 function formatValue(t: Traductor, type: PromotionType, value: number): string {
   if (type === "bogo") return t("restaurantes.promociones.valor.bogo");
   if (type === "cortesia") return t("restaurantes.promociones.valor.cortesia");
@@ -294,9 +307,9 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
                   <div>
                     <div className="m-0 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-foreground">
                       <code className="rounded-lg bg-secondary px-2 py-0.5 font-sans text-[15px] font-semibold tracking-wide text-primary">{p.code}</code>
-                      <span>· {p.name}</span>
+                      <span>{p.name}</span>
                       {p.autoApply && <StatusBadge tone="neutral" dot={false}>{t("restaurantes.promociones.automatica")}</StatusBadge>}
-                      {p.channels && p.channels.length > 0 && <StatusBadge tone="neutral" dot={false}>{p.channels.map((c) => t(c === "recoger" ? "restaurantes.promociones.soloRecoger" : "restaurantes.promociones.soloDomicilio")).join(" / ")}</StatusBadge>}
+                      {p.channels && p.channels.length === 1 && <StatusBadge tone="neutral" dot={false}>{p.channels.map((c) => t(c === "recoger" ? "restaurantes.promociones.soloRecoger" : "restaurantes.promociones.soloDomicilio")).join(" / ")}</StatusBadge>}
                       {!p.isActive && (
                         <StatusBadge tone="neutral" dot={false} className="text-muted-foreground">
                           {t("restaurantes.promociones.inactiva")}
@@ -311,10 +324,7 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
                       {p.startTime && p.endTime ? ` · ${p.startTime}-${p.endTime}` : ""}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {t("restaurantes.promociones.vigencia", {
-                        desde: p.startsAt ? new Date(p.startsAt).toLocaleDateString(localeActivo()) : t("restaurantes.promociones.sinInicio"),
-                        hasta: p.endsAt ? new Date(p.endsAt).toLocaleDateString(localeActivo()) : t("restaurantes.promociones.sinFin"),
-                      })}
+                      {t("restaurantes.promociones.vigencia", { rango: textoVigencia(t, p.startsAt, p.endsAt) })}
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
@@ -357,6 +367,7 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
               <EstadoError titulo={t("restaurantes.promociones.error.crearCodigo")} mensaje={errorCrear} compacto />
             </div>
           )}
+          <GrupoCampos titulo={t("restaurantes.promociones.grupo.descuento")} />
           <FormField label={t("restaurantes.promociones.codigo")}>
             <Input
               id="promocion-codigo"
@@ -371,7 +382,7 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
             <Input
               id="promocion-nombre"
               type="text"
-              placeholder={t("restaurantes.promociones.nombreStaff")}
+              placeholder={t("restaurantes.promociones.nombreStaffPh")}
               value={form.name}
               onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
               required
@@ -403,6 +414,7 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
               />
             </FormField>
           )}
+          <GrupoCampos titulo={t("restaurantes.promociones.grupo.aplica")} />
           <FormField label={t("restaurantes.promociones.canal")}>
             <Selector id="promocion-canal" value={form.canal} onChange={(e) => setForm((f) => ({ ...f, canal: e.target.value as "" | PromotionCanal }))}>
               <option value="">{t("restaurantes.promociones.todosCanales")}</option>
@@ -472,13 +484,14 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
               </FormField>
             </>
           )}
+          <GrupoCampos titulo={t("restaurantes.promociones.grupo.limites")} />
           <FormField label={t("restaurantes.promociones.pedidoMinimo")}>
             <Input
               id="promocion-minimo"
               type="number"
               min="0"
               step="0.01"
-              placeholder={t("restaurantes.promociones.pedidoMinimo")}
+              placeholder={t("restaurantes.promociones.sinLimite")}
               value={form.minOrderTotal}
               onChange={(e) => setForm((f) => ({ ...f, minOrderTotal: e.target.value }))}
             />
@@ -489,7 +502,7 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
               type="number"
               min="1"
               step="1"
-              placeholder={t("restaurantes.promociones.topeUsos")}
+              placeholder={t("restaurantes.promociones.sinLimite")}
               value={form.maxUses}
               onChange={(e) => setForm((f) => ({ ...f, maxUses: e.target.value }))}
             />

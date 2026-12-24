@@ -1,6 +1,6 @@
 // CFO-08 · piezas compartidas de las pestañas Clientes, Platillos, Patrones, Operación y SoftRestaurant.
 import { ClipboardList } from "lucide-react";
-import { Button, idiomaActivo, traductorActivo } from "@atiende/ui";
+import { Barras, Button, idiomaActivo, traductorActivo } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import type { FiltrosCfo } from "./filtros-url.ts";
@@ -24,6 +24,46 @@ export function diaCorto(iso: string): string {
   return m ? `${Number(m[3])} ${MESES_CORTOS[Number(m[2]) - 1] ?? m[2]}` : iso;
 }
 
+/** `2026-09` o `2026-09-01` -> «sep 2026»: rótulo de un mes en una gráfica o tabla. */
+export function mesCorto(iso: string): string {
+  const m = /^(\d{4})-(\d{2})/.exec(iso);
+  return m ? `${(idiomaActivo() === "en" ? MESES_CORTOS_EN : MESES_CORTOS)[Number(m[2]) - 1] ?? m[2]} ${m[1]}` : iso;
+}
+
+/** Tarjeta de cifra DENTRO de otra tarjeta: superficie plana, para no encimar un recuadro en otro. */
+export const CIFRA_PLANA = "border-0 bg-canvas shadow-none";
+
+export interface PuntoBarra {
+  readonly etiqueta: string;
+  /** null = sin dato: la barra no se dibuja y el globo lo dice. */
+  readonly valor: number | null;
+}
+
+/** Barras verticales con su rótulo abajo. Con un solo punto no hay nada que comparar: se escribe la cifra. */
+export function BarrasCfo({ datos, formato, sinDatos }: { readonly datos: readonly PuntoBarra[]; readonly formato: (v: number) => string; readonly sinDatos: string }) {
+  const conDato = datos.filter((d) => d.valor !== null);
+  if (conDato.length === 0 || conDato.every((d) => d.valor === 0)) {
+    return (
+      <p role="status" data-testid="grafica-sin-datos" className="py-6 text-center text-xs text-faint">
+        {sinDatos}
+      </p>
+    );
+  }
+  const texto = (d: PuntoBarra): string => `${d.etiqueta}: ${d.valor === null ? tr("restaurantes.cfo.graficaSinDatos") : formato(d.valor)}`;
+  if (datos.length === 1) {
+    return (
+      <div data-testid="bar-chart">
+        <p className="kpi-v">{formato(conDato[0]!.valor!)}</p>
+        <p className="kpi-s">{datos[0]!.etiqueta}</p>
+      </div>
+    );
+  }
+  return (
+    <div data-testid="bar-chart">
+      <Barras valores={datos.map((d) => d.valor ?? 0)} etiquetas={datos.map((d) => d.etiqueta)} textos={datos.map(texto)} alto={150} aria={tr("restaurantes.cfo.graficaAria", { resumen: datos.map(texto).join("; ") })} />
+    </div>
+  );
+}
 
 export function BotonPedidos({ etiqueta, onClick, ariaLabel }: { readonly etiqueta: string; readonly onClick: () => void; readonly ariaLabel?: string }) {
   return (

@@ -28,6 +28,8 @@ export interface PoliticaSucursal {
   readonly pedidoMinimoDomicilio: number | null;
   readonly pedidoMinimoRecoger: number | null;
   readonly propinaPolitica: PropinaPolitica | null;
+  /** `false` = solo para recoger. Opcional: al guardar sin mandarlo el servidor conserva lo que la sucursal tenía. */
+  readonly aceptaDomicilio?: boolean;
 }
 
 const branchBase = (apiBaseUrl: string, propertyId: string, branchId: string) => `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/config/sucursales/${branchId}`;

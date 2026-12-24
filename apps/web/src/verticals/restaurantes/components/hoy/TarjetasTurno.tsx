@@ -1,11 +1,11 @@
 // Rejilla de StatCard del tablero «Turno de hoy». Cada tarjeta con motivo de falta de dato usa el `sinDato` de StatCard («—» + explicacion).
 import { StatCard } from "@atiende/ui";
-import { Ban, Clock, CircleDollarSign, Flame, PackageCheck, Receipt, Timer, Trophy } from "lucide-react";
+import { Ban, Clock, CircleDollarSign, PackageCheck, Receipt, Timer, Trophy } from "lucide-react";
 import type { ComponentProps } from "react";
 import type { ClaveTarjeta, TarjetaTurno } from "../../lib/turno-hoy.ts";
 
 const ICONO: Readonly<Record<ClaveTarjeta, ComponentProps<typeof StatCard>["icon"]>> = {
-  pedidos: PackageCheck, ventas: CircleDollarSign, ticket: Receipt, puntuales: Clock, entrega: Timer, cancelados: Ban, horaPico: Flame, choferTop: Trophy,
+  pedidos: PackageCheck, ventas: CircleDollarSign, ticket: Receipt, puntuales: Clock, entrega: Timer, cancelados: Ban, choferTop: Trophy,
 };
 
 export function TarjetasTurno({ tarjetas }: { readonly tarjetas: readonly TarjetaTurno[] }) {

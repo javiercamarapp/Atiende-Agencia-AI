@@ -45,7 +45,7 @@ export function PerfilRepartidorCampos({
   const t = useT(restaurantesStaff);
   return (
     <div className="grid gap-3">
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid items-start gap-3 sm:grid-cols-2">
         <FormField label={t("restaurantes.staff.campo.vehiculo")} error={errores.vehiculoTipo}>
           <Selector value={valor.vehiculoTipo} disabled={deshabilitado} onChange={(e) => onCambio("vehiculoTipo", e.target.value)}>
             <option value="">{t("restaurantes.staff.campo.sinIndicar")}</option>
@@ -72,7 +72,7 @@ export function PerfilRepartidorCampos({
           <Input value={valor.turno} maxLength={120} disabled={deshabilitado} onChange={(e) => onCambio("turno", e.target.value)} />
         </FormField>
       </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid items-start gap-3 sm:grid-cols-2">
         <FormField label={t("restaurantes.staff.campo.licencia")} error={errores.licenciaNumero}>
           <Input value={valor.licenciaNumero} maxLength={40} disabled={deshabilitado} onChange={(e) => onCambio("licenciaNumero", e.target.value)} />
         </FormField>

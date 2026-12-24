@@ -155,10 +155,10 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
           {turnos.map((tu, i) => (
             <Card key={tu.id ?? `nuevo-${i}`}>
               <CardContent className="flex flex-col gap-3 text-ui">
-                <div className="flex flex-wrap gap-3 items-end">
-                  <label className="flex flex-col gap-1">
+                <div className="flex flex-wrap items-end gap-3">
+                  <label className="flex min-w-32 flex-1 flex-col gap-1">
                     {t("restaurantes.turnos.campo.nombre")}
-                    <Input aria-label={t("restaurantes.turnos.aria.nombre", { n: String(i + 1) })} value={tu.nombre} disabled={!puedeEditar} maxLength={60} onChange={(e) => cambiar(i, { nombre: e.target.value })} className="w-auto" />
+                    <Input aria-label={t("restaurantes.turnos.aria.nombre", { n: String(i + 1) })} value={tu.nombre} disabled={!puedeEditar} maxLength={60} onChange={(e) => cambiar(i, { nombre: e.target.value })} />
                   </label>
                   <label className="flex flex-col gap-1">
                     {t("restaurantes.turnos.campo.inicia")}
@@ -169,12 +169,13 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
                     <Input type="time" aria-label={t("restaurantes.turnos.aria.fin", { n: String(i + 1) })} value={tu.termina} disabled={!puedeEditar} onChange={(e) => cambiar(i, { termina: e.target.value })} className="w-auto" />
                   </label>
                   {puedeEditar && (
-                    <Button variant="outline" onClick={() => setTurnos((a) => (a ?? []).filter((_, j) => j !== i))}>
+                    <Button variant="danger" onClick={() => setTurnos((a) => (a ?? []).filter((_, j) => j !== i))}>
                       {t("restaurantes.turnos.quitar")}
                     </Button>
                   )}
                 </div>
-                <div className="flex flex-wrap gap-2" role="group" aria-label={t("restaurantes.turnos.aria.dias", { n: String(i + 1) })}>
+                {tu.termina !== "" && tu.termina < tu.inicia && <p className="-mt-1 mb-0 text-xs text-muted-foreground">{t("restaurantes.turnos.cruzaMedianoche")}</p>}
+                <div className="flex flex-wrap gap-x-4 gap-y-2" role="group" aria-label={t("restaurantes.turnos.aria.dias", { n: String(i + 1) })}>
                   {DIAS.map((n) => (
                     <Checkbox
                       key={n}

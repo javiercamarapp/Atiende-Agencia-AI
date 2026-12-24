@@ -17,7 +17,7 @@
 // para el estado de cada invitación, `useConfirm` para la baja y `PageContainer` como
 // contenedor. Todos los gates de rol, fetches y payloads de abajo son los MISMOS.
 import { useEffect, useState } from "react";
-import { Button, Callout, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, Selector, PageContainer, PageHeader, StatusBadge, statusTone, etiquetasTraducidas, useConfirm, useT } from "@atiende/ui";
+import { notify, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, Selector, PageContainer, PageHeader, StatusBadge, statusTone, etiquetasTraducidas, useConfirm, useT } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
 import { restaurantesStaff } from "@atiende/ui/i18n/restaurantes/staff";
 import { Smartphone, UserPlus, UserRoundCog } from "lucide-react";
@@ -26,12 +26,13 @@ import {
   fetchOrgMembers,
   fetchRepartidores,
   fetchStaffInvites,
+  guardarPerfilOperativo,
   removeStaffMember,
   revokeStaffInvite,
   updateStaffRole,
 } from "../lib/staff-client.ts";
 import { fechaCortaHoraEsMx } from "../../../lib/formato-fecha.ts";
-import type { CreatedStaffInvite, OrgMember, RepartidorMember, StaffInvite, StaffVerticalRole } from "../lib/staff-client.ts";
+import type { CreatedStaffInvite, OrgMember, PerfilOperativo, RepartidorMember, StaffInvite, StaffVerticalRole } from "../lib/staff-client.ts";
 import { PerfilRepartidorDialogo } from "../components/PerfilRepartidorDialogo.tsx";
 import { TelefonoAccesoDialogo } from "../components/TelefonoAccesoDialogo.tsx";
 import { fetchTelefonosAcceso } from "../lib/login-telefono-client.ts";
@@ -133,8 +134,25 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
     try {
       const updated = await updateStaffRole(fetch, apiBaseUrl, token, propertyId, memberId, nextRole);
       setMembers((prev) => (prev ? prev.map((m) => (m.id === memberId ? updated : m)) : prev));
+      // Quien pasa a personal de sucursal trae su propio perfil (encargado o cajero): se vuelve a pedir la lista.
+      if (updated.verticalRole === "staff") setMembers(await fetchOrgMembers(fetch, apiBaseUrl, token, propertyId));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("restaurantes.staff.errorRol"));
+    } finally {
+      setSavingRoleId(null);
+    }
+  }
+
+  // Encargado o cajero: la lista cambia solo cuando el servidor lo confirma.
+  async function handlePerfil(member: OrgMember, perfil: PerfilOperativo) {
+    setSavingRoleId(member.id);
+    setError(null);
+    try {
+      await guardarPerfilOperativo(fetch, apiBaseUrl, token, propertyId, member.id, perfil);
+      setMembers((prev) => (prev ? prev.map((m) => (m.id === member.id ? { ...m, perfilOperativo: perfil } : m)) : prev));
+      notify.success(t("restaurantes.staff.perfil.ok", { nombre: member.fullName, perfil: t(`restaurantes.staff.perfil.${perfil}`) }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : t("restaurantes.staff.perfil.error"));
     } finally {
       setSavingRoleId(null);
     }
@@ -238,7 +256,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
 
       {!canManage && (
-        <Callout tone="info">{t("restaurantes.staff.soloLectura", { rol: role })}</Callout>
+        <Callout tone="info">{t("restaurantes.staff.soloLectura")}</Callout>
       )}
 
 
@@ -290,6 +308,18 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
                             </option>
                           ))}
                         </Selector>
+                        {m.perfilOperativo && (
+                          <Selector
+                            aria-label={t("restaurantes.staff.perfil.de", { nombre: m.fullName })}
+                            value={m.perfilOperativo}
+                            disabled={savingRoleId === m.id}
+                            onChange={(e) => void handlePerfil(m, e.target.value as PerfilOperativo)}
+                            wrapperClassName="w-auto min-w-36"
+                          >
+                            <option value="encargado">{t("restaurantes.staff.perfil.encargado")}</option>
+                            <option value="cajero">{t("restaurantes.staff.perfil.cajero")}</option>
+                          </Selector>
+                        )}
                         <Button
                           type="button"
                           variant="danger"
@@ -307,6 +337,17 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
               })}
             </div>
           )}
+          {members?.some((m) => m.perfilOperativo) && (
+            <div className="sub text-sm" data-testid="explica-perfiles">
+              <p className="m-0 font-semibold text-foreground">{t("restaurantes.staff.perfil.titulo")}</p>
+              <p className="m-0 mt-1 text-muted-foreground">
+                <b className="text-foreground">{t("restaurantes.staff.perfil.encargado")}:</b> {t("restaurantes.staff.perfil.encargadoPuede")}
+              </p>
+              <p className="m-0 mt-1 text-muted-foreground">
+                <b className="text-foreground">{t("restaurantes.staff.perfil.cajero")}:</b> {t("restaurantes.staff.perfil.cajeroPuede")}
+              </p>
+            </div>
+          )}
         </section>
       )}
       <div className="stack min-w-0">
@@ -314,7 +355,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
         <section className="flex flex-col gap-2">
           <h2 className="sec-t">{t("restaurantes.staff.pendientes")}</h2>
           {!invites && !error && <EstadoCargando etiqueta={t("restaurantes.staff.cargandoInvitaciones")} />}
-          {invites && invites.length === 0 && <EstadoVacio mensaje={t("restaurantes.staff.sinInvitaciones")} />}
+          {invites && invites.length === 0 && <p className="card m-0 px-[18px] py-3 text-ui text-muted-foreground">{t("restaurantes.staff.sinInvitaciones")}</p>}
           {invites && invites.length > 0 && (
             <div className="card filas">
               {invites.map((inv) => (
@@ -345,7 +386,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
       <section className="flex flex-col gap-2">
         <h2 className="sec-t">{t("restaurantes.staff.repartidoresActivos")}</h2>
         {!repartidores && !error && <EstadoCargando etiqueta={t("restaurantes.staff.cargandoRepartidores")} />}
-        {repartidores && repartidores.length === 0 && <EstadoVacio mensaje={t("restaurantes.staff.sinRepartidores")} />}
+        {repartidores && repartidores.length === 0 && <p className="card m-0 px-[18px] py-3 text-ui text-muted-foreground">{t("restaurantes.staff.sinRepartidores")}</p>}
         {repartidores && repartidores.length > 0 && (
           <div className="card filas">
             {repartidores.map((r) => (

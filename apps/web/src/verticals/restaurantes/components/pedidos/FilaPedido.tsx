@@ -2,7 +2,7 @@
 // —incidencia, ticket, historial, cancelar— vive en «Más». Las transiciones ofrecidas son las de la máquina de estados real.
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, Bike, CheckCircle2, Ellipsis, Eye, History, Printer, ShoppingBag, Truck, X } from "lucide-react";
+import { AlertTriangle, Bike, ChefHat, CheckCircle2, Ellipsis, Eye, History, Printer, ShoppingBag, Truck, X } from "lucide-react";
 import { Button, DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger, Selector, StatusBadge, cn, statusTone, useT } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
@@ -14,6 +14,8 @@ import type { EstadoComandaWire } from "../../lib/pos-comandas-client.ts";
 import type { RepartidorMember } from "../../lib/staff-client.ts";
 import { ORDER_STATUS_TONES } from "../../lib/status-tones.ts";
 import { montoFila } from "./formato.ts";
+import { BotonesTransferencia, InsigniaTransferencia, transferenciaPorRevisar } from "./Transferencia.tsx";
+import type { DecisionTransferencia } from "./Transferencia.tsx";
 
 /** Un pedido en camino esta «demorado» cuando ya paso su hora estimada de llegada (no es un estado guardado: se calcula). */
 export function esDemorado(order: Pick<OrderSummary, "status" | "estimatedDeliveryAt">, ahoraMs: number): boolean {
@@ -40,6 +42,11 @@ export interface FilaPedidoProps {
   readonly onCancelar: (order: OrderSummary) => void;
   /** Elige repartidor: en `preparando` asigna Y pasa a en camino (Confirmar envio); en `pending` solo asigna. */
   readonly onDespachar: (order: OrderSummary, repartidorId: string) => Promise<boolean>;
+  /** «Listo» a domicilio: cocina terminó y falta que salga. */
+  readonly onListo: (order: OrderSummary) => void;
+  /** En la lista de transferencias por verificar, los botones de la fila son esa decisión. */
+  readonly revisandoTransferencias: boolean;
+  readonly onTransferencia: (order: OrderSummary, estado: DecisionTransferencia) => void;
   readonly onImprimir: (order: OrderSummary) => void;
   readonly onVistaPrevia: (order: OrderSummary) => void;
   readonly onHistorial: (order: OrderSummary) => void;
@@ -72,6 +79,8 @@ export function FilaPedido(props: FilaPedidoProps) {
   const Icono = order.canal === "recoger" ? ShoppingBag : Bike;
   const imprimir = t(props.impreso ? "restaurantes.pedidos.fila.reimprimirTicket" : "restaurantes.pedidos.fila.imprimirTicket");
   const [principal, ...otras] = marcas;
+  // El estado visible no cambia: «Listo» solo guarda la hora en que cocina terminó un pedido a domicilio.
+  const puedeListo = vista === "recibidas" && order.canal === "domicilio" && order.status === "preparando" && !order.listoAt;
 
   return (
     <div onClick={() => props.onAbrir(order)} data-testid={`pedido-${order.id}`} data-seleccionado={seleccionado ? "true" : "false"} className={cn("ped cursor-pointer", seleccionado && "bg-primary-soft/60")}>
@@ -86,6 +95,7 @@ export function FilaPedido(props: FilaPedidoProps) {
           <StatusBadge tone={statusTone(ORDER_STATUS_TONES, order.status)} data-testid={`estado-${order.id}`}>
             {ORDER_STATUS_LABELS[order.status]}
           </StatusBadge>
+          <InsigniaTransferencia order={order} />
           {comandaEstado ? (
             <Link to={`/restaurantes/${props.orgSlug}/comandas-pos`} onClick={detener} title={t("restaurantes.pedidos.fila.comandaPos", { estado: ETIQUETA_ESTADO_COMANDA[comandaEstado] })} data-testid={`comanda-pos-${order.id}`}>
               <StatusBadge tone={TONO_ESTADO_COMANDA[comandaEstado]}>{etiquetaInsigniaPedido(comandaEstado)}</StatusBadge>
@@ -94,13 +104,18 @@ export function FilaPedido(props: FilaPedidoProps) {
         </div>
         <div className="ped-s">
           <span>
-            {t("restaurantes.pedidos.fila.pedido", { id: idCortoPedido(order.id) })}
-            {order.orderNumber != null ? ` · ${t("restaurantes.pedidos.fila.venta")} ${String(order.orderNumber).padStart(4, "0")}` : ""}
+            {/* El folio es lo que la gente dice en voz alta; el id corto solo sale cuando el pedido no tiene folio. */}
+            {order.orderNumber != null ? `${t("restaurantes.pedidos.fila.venta")} ${String(order.orderNumber).padStart(4, "0")}` : t("restaurantes.pedidos.fila.pedido", { id: idCortoPedido(order.id) })}
           </span>
           {order.canal ? <span data-testid={`canal-${order.id}`}>{t(order.canal === "recoger" ? "restaurantes.canal.recoger" : "restaurantes.canal.domicilio")}</span> : null}
           {order.customerAddress ? <span className="max-w-full truncate">{order.customerAddress}</span> : null}
           {order.branch ? <span>{order.branch}</span> : null}
           {order.horaRecogida ? <span data-testid={`recoger-${order.id}`}>{t("restaurantes.pedidos.fila.recogeA", { hora: hora24EsMx(order.horaRecogida) })}</span> : null}
+          {order.listoAt && order.status === "preparando" ? (
+            <span className="font-semibold text-success" data-testid={`listo-${order.id}`}>
+              {t("restaurantes.pedidos.fila.listoDesde", { hora: hora24EsMx(order.listoAt) })}
+            </span>
+          ) : null}
           {vista === "enviadas" || repartidor ? <span>{repartidor?.fullName || repartidor?.email || t("restaurantes.repartidor")}</span> : null}
           {vista === "enviadas" && llega ? (
             <span className={demorado ? "font-semibold text-destructive" : undefined} data-testid={`eta-${order.id}`}>
@@ -116,10 +131,12 @@ export function FilaPedido(props: FilaPedidoProps) {
         ) : null}
       </div>
       <div className="ped-a" onClick={detener}>
-        <div className="ped-m">
-          <b className="num">{montoFila(order.total)}</b>
+        <div className="ped-m max-[860px]:mr-0 max-[860px]:flex max-[860px]:w-full max-[860px]:items-baseline max-[860px]:justify-between">
+          <b className="tabular-nums">{montoFila(order.total)}</b>
           <span>{fechaCortaHoraEsMx(order.createdAt)}</span>
         </div>
+        {/* Ancho fijo en escritorio: con uno o dos botones, los montos de todas las filas quedan en la misma columna. */}
+        <div className="flex flex-wrap items-center gap-1.5 min-[861px]:w-[326px] min-[861px]:justify-end">
         {asignando ? (
           <>
             <Selector
@@ -127,10 +144,10 @@ export function FilaPedido(props: FilaPedidoProps) {
               aria-label={t("restaurantes.pedidos.fila.elegirRepartidor")}
               size="sm"
               value={elegido}
-              placeholder={t(repartidores && repartidores.length === 0 ? "restaurantes.pedidos.fila.sinRepartidores" : "restaurantes.pedidos.fila.elegirRepartidor")}
+              placeholder={t(repartidores && repartidores.length === 0 ? "restaurantes.pedidos.fila.sinRepartidores" : "restaurantes.repartidor")}
               disabled={ocupado || !repartidores || repartidores.length === 0}
               onValueChange={setElegido}
-              wrapperClassName="w-[190px]"
+              wrapperClassName="w-[146px]"
             >
               {repartidores?.map((r) => (
                 <option key={r.id} value={r.id}>
@@ -152,17 +169,23 @@ export function FilaPedido(props: FilaPedidoProps) {
           </>
         ) : (
           <>
-            {vista === "enviadas" && proximos.includes("entregado") ? (
+            {props.revisandoTransferencias ? <BotonesTransferencia order={order} ocupado={ocupado} onRevisar={props.onTransferencia} /> : null}
+            {!props.revisandoTransferencias && vista === "enviadas" && proximos.includes("entregado") ? (
               <Button type="button" size="sm" loading={ocupado} disabled={ocupado} onClick={() => props.onMarcar(order, "entregado")} iconLeft={<CheckCircle2 aria-hidden="true" />}>
                 {t("restaurantes.pedidos.fila.marcarEntregado")}
               </Button>
             ) : null}
-            {vista === "recibidas" && puedeDespachar ? (
+            {puedeListo && !props.revisandoTransferencias ? (
+              <Button type="button" size="sm" variant="outline" loading={ocupado} disabled={ocupado} onClick={() => props.onListo(order)} iconLeft={<ChefHat aria-hidden="true" />} aria-label={t("restaurantes.pedidos.fila.listoAria", { cliente: order.customerName })}>
+                {t("restaurantes.pedidos.fila.listo")}
+              </Button>
+            ) : null}
+            {!props.revisandoTransferencias && vista === "recibidas" && puedeDespachar ? (
               <Button type="button" size="sm" variant={order.status === "preparando" ? "default" : "outline"} disabled={ocupado} onClick={alAsignar} iconLeft={<Bike aria-hidden="true" />}>
                 {t("restaurantes.pedidos.fila.asignarRepartidor")}
               </Button>
             ) : null}
-            {vista === "recibidas" && principal ? (
+            {!props.revisandoTransferencias && vista === "recibidas" && principal ? (
               <Button type="button" size="sm" variant={puedeDespachar && order.status === "preparando" ? "outline" : "default"} loading={ocupado} disabled={ocupado} onClick={() => props.onMarcar(order, principal)}>
                 {t("restaurantes.pedidos.fila.marcar", { estado: ORDER_STATUS_LABELS[principal] })}
               </Button>
@@ -182,6 +205,18 @@ export function FilaPedido(props: FilaPedidoProps) {
                       </DropdownMenuItem>
                     ))
                   : null}
+                {!props.revisandoTransferencias && transferenciaPorRevisar(order) ? (
+                  <>
+                    <DropdownMenuItem disabled={ocupado} onSelect={() => props.onTransferencia(order, "verificado")}>
+                      <CheckCircle2 aria-hidden="true" />
+                      {t("restaurantes.pedidos.transferencia.estado.verificado")}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem disabled={ocupado} onSelect={() => props.onTransferencia(order, "no_llego")}>
+                      <X aria-hidden="true" />
+                      {t("restaurantes.pedidos.transferencia.estado.no_llego")}
+                    </DropdownMenuItem>
+                  </>
+                ) : null}
                 <DropdownMenuItem onSelect={() => props.onImprimir(order)}>
                   <Printer aria-hidden="true" />
                   {imprimir}
@@ -216,6 +251,7 @@ export function FilaPedido(props: FilaPedidoProps) {
             </DropdownMenu>
           </>
         )}
+        </div>
       </div>
     </div>
   );

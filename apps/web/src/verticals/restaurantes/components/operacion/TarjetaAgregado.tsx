@@ -106,7 +106,7 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
               {llamar && (
                 <Button asChild variant="outline" size="sm">
                   <a href={llamar} aria-label={tr("restaurantes.agregados.tarjeta.llamarA", { nombre: t.cliente.nombre })}>
-                    <PhoneCall className="mr-1.5 size-4" aria-hidden="true" />
+                    <PhoneCall className="size-4" aria-hidden="true" />
                     {tr("restaurantes.agregados.tarjeta.llamar")}
                   </a>
                 </Button>
@@ -114,7 +114,7 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
               {whatsapp && (
                 <Button asChild variant="outline" size="sm">
                   <a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label={tr("restaurantes.agregados.tarjeta.whatsappA", { nombre: t.cliente.nombre })}>
-                    <MessageCircle className="mr-1.5 size-4" aria-hidden="true" />
+                    <MessageCircle className="size-4" aria-hidden="true" />
                     {tr("restaurantes.fuente.whatsapp")}
                   </a>
                 </Button>

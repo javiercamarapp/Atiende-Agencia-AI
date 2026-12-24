@@ -4,7 +4,7 @@
 import { useMemo, useState } from "react";
 import { Repeat2, Settings2, UserPlus, Users } from "lucide-react";
 import type { ClientesColumna, ClientesVista, CohorteApi } from "@atiende/domain-restaurantes/cfo";
-import { BarChartSimple, Button, Callout, ChartCard, DataTable, Dona, EstadoVacio, FormField, Heatmap, Selector, PageContainer, StatCard, TablaDatosGrafica, cn, etiquetasTraducidas, useT } from "@atiende/ui";
+import { Button, ChartCard, DataTable, Dona, EstadoVacio, Heatmap, Selector, PageContainer, StatCard, TablaDatosGrafica, cn, etiquetasTraducidas, useT } from "@atiende/ui";
 import { restaurantesCfoClientes } from "@atiende/ui/i18n/restaurantes/cfoClientes";
 import type { CeldaHeatmapUi } from "@atiende/ui";
 import { AjustesCfoDialogo } from "./AjustesCfoDialogo.tsx";
@@ -12,7 +12,7 @@ import { fetchClientes } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
 import { SIN_DATO, entero, pesos, porcentaje, textoCifra } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
-import { BotonPedidos, DIAS_CORTOS, claveCarga, diaCorto, rellenoCelda } from "./piezas-b.tsx";
+import { BarrasCfo, BotonPedidos, DIAS_CORTOS, claveCarga, diaCorto, mesCorto, rellenoCelda } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
 type Segmento = "nuevo" | "recurrente" | "frecuente";
@@ -46,7 +46,7 @@ function Resumen({ total, leyenda, onAjustes }: { readonly total: ClientesColumn
   const nota = (n: number) => (pct(n, base) === null ? t("restaurantes.cfoClientes.sinClientesConPedido") : t("restaurantes.cfoClientes.pctClientesConPedido", { pct: porcentaje(pct(n, base)) }));
   return (
     <div className="space-y-2" data-testid="clientes-resumen">
-      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="kpis">
         <StatCard icon={Users} label={t("restaurantes.cfoClientes.conPedidoPeriodo")} value={entero(base)} nota={t("restaurantes.cfoClientes.unicosConjunto")} />
         <StatCard icon={UserPlus} label={ETIQUETA_SEGMENTO.nuevo} value={entero(r.nuevos)} nota={nota(r.nuevos)} />
         <StatCard icon={Repeat2} label={ETIQUETA_SEGMENTO.recurrente} value={entero(r.recurrentes)} nota={nota(r.recurrentes)} />
@@ -73,7 +73,7 @@ function Altas({ d }: { readonly d: ClientesVista }) {
           {t("restaurantes.cfoClientes.altasVarias")}
         </p>
       ) : (
-        <BarChartSimple datos={filas.map((a) => ({ dia: diaCorto(a.semana), valor: a.altas }))} etiquetaValor={entero} sinDatos={t("restaurantes.cfoClientes.sinAltas")} />
+        <BarrasCfo datos={filas.map((a) => ({ etiqueta: diaCorto(a.semana), valor: a.altas }))} formato={entero} sinDatos={t("restaurantes.cfoClientes.sinAltas")} />
       )}
       {filas !== null && <TablaDatosGrafica titulo={t("restaurantes.cfoClientes.altas")} encabezados={[t("restaurantes.cfoClientes.col.semanaDel"), t("restaurantes.cfoClientes.col.clientesNuevos")]} filas={filas.map((a) => [diaCorto(a.semana), entero(a.altas)])} />}
     </ChartCard>
@@ -133,7 +133,7 @@ function Cohortes({ d }: { readonly d: ClientesVista }) {
           vista="tabla"
           vacio={{ mensaje: t("restaurantes.cfoClientes.sinCohortes") }}
           columnas={[
-            { id: "mes", encabezado: t("restaurantes.cfoClientes.col.mesPrimer"), principal: true, celda: (c) => c.mesCohorte },
+            { id: "mes", encabezado: t("restaurantes.cfoClientes.col.mesPrimer"), principal: true, celda: (c) => mesCorto(c.mesCohorte) },
             { id: "clientes", encabezado: t("restaurantes.cfoClientes.col.clientes"), alinear: "right", className: "tabular-nums", celda: (c) => entero(c.clientes) },
             ventana("recompra30", t("restaurantes.cfoClientes.a30")),
             ventana("recompra60", t("restaurantes.cfoClientes.a60")),
@@ -153,7 +153,7 @@ function Cohortes({ d }: { readonly d: ClientesVista }) {
 function ChurnYRecuperados({ total }: { readonly total: ClientesColumna }) {
   const t = useT(restaurantesCfoClientes);
   return (
-    <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4" data-testid="clientes-churn">
+    <div className="kpis" data-testid="clientes-churn">
       <StatCard
         icon={Users}
         label={t("restaurantes.cfoClientes.churn")}
@@ -172,7 +172,7 @@ function Valor({ total }: { readonly total: ClientesColumna }) {
   const t = useT(restaurantesCfoClientes);
   const r = total.resumen;
   return (
-    <div className="grid gap-2.5 sm:grid-cols-3" data-testid="clientes-valor">
+    <div className="kpis k3" data-testid="clientes-valor">
       <StatCard
         icon={Users}
         label={t("restaurantes.cfoClientes.valorVida")}
@@ -204,7 +204,7 @@ function PorSegmento({ d }: { readonly d: ClientesVista }) {
   const celdas: CeldaHeatmapUi[] = d.segmentoHora.filter((x) => x.segmento === elegido).map((x) => ({ fila: x.dow - 1, columna: x.hora, valor: x.pedidos }));
   const totalPedidos = porSegmento.reduce((a, x) => a + x.pedidos, 0);
   return (
-    <div className="grid gap-2.5 lg:grid-cols-2">
+    <>
       <ChartCard titulo={t("restaurantes.cfoClientes.ticketSegmento")} subtitulo={t("restaurantes.cfoClientes.ticketSegmentoSub")} tamano="M">
         <DataTable<(typeof porSegmento)[number]>
           etiqueta={t("restaurantes.cfoClientes.ticketSegmentoTabla")}
@@ -220,22 +220,21 @@ function PorSegmento({ d }: { readonly d: ClientesVista }) {
             { id: "ticket", encabezado: t("restaurantes.cfoClientes.col.ticket"), alinear: "right", className: "tabular-nums", celda: (f) => pesos(f.ticket) },
           ]}
         />
-        <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.cfoClientes.unSegmento")}</p>
       </ChartCard>
       <ChartCard
         titulo={t("restaurantes.cfoClientes.horario")}
         subtitulo={t("restaurantes.cfoClientes.horarioSub")}
         tamano="M"
         accion={
-          <FormField label={t("restaurantes.cfoClientes.segmento")} className="w-40">
-            <Selector size="sm" value={elegido} onChange={(e) => setElegido(e.target.value as Segmento)} data-testid="segmento-horario">
+          <div className="w-36 shrink-0">
+            <Selector size="sm" aria-label={t("restaurantes.cfoClientes.segmento")} value={elegido} onChange={(e) => setElegido(e.target.value as Segmento)} data-testid="segmento-horario">
               {segmentos.map((s) => (
                 <option key={s} value={s}>
                   {ETIQUETA_SEGMENTO[s]}
                 </option>
               ))}
             </Selector>
-          </FormField>
+          </div>
         }
       >
         <Heatmap celdas={celdas} formato={entero} metrica="pedidos" sinDatos={t("restaurantes.cfoClientes.sinPedidosSegmento")} />
@@ -245,7 +244,7 @@ function PorSegmento({ d }: { readonly d: ClientesVista }) {
           filas={[...celdas].filter((c) => c.valor !== null).sort((a, b) => a.fila - b.fila || a.columna - b.columna).map((c) => [DIAS_CORTOS[c.fila] ?? String(c.fila + 1), t("restaurantes.cfoClientes.hora", { hora: c.columna }), entero(c.valor)])}
         />
       </ChartCard>
-    </div>
+    </>
   );
 }
 
@@ -286,17 +285,17 @@ function Contenido({ d, props, onAjustes }: { readonly d: ClientesVista; readonl
   const varias = d.porSucursal.length > 1;
   return (
     <>
-      <Callout tone="neutral" data-testid="clientes-aviso-mostrador">
-        {t("restaurantes.cfoClientes.avisoMostrador")}
-      </Callout>
       <AvisosCfo vista={d} />
+      <p className="text-xs text-muted-foreground" data-testid="clientes-aviso-mostrador">
+        {t("restaurantes.cfoClientes.avisoMostrador")}
+      </p>
       {total === null ? (
         <EstadoVacio icon={Users} titulo={t("restaurantes.cfoClientes.sinDatos")} mensaje={t("restaurantes.cfoClientes.sinDatosMensaje")} />
       ) : (
         <>
           <Resumen total={total} leyenda={leyenda} onAjustes={onAjustes} />
           {varias && (
-            <Callout tone="info" data-testid="clientes-multisucursal">
+            <p className="text-xs text-muted-foreground" data-testid="clientes-multisucursal">
               {d.multiSucursal.clientes === null
                 ? t("restaurantes.cfoClientes.multiSinDato")
                 : t("restaurantes.cfoClientes.multiNoSuma", {
@@ -304,7 +303,7 @@ function Contenido({ d, props, onAjustes }: { readonly d: ClientesVista; readonl
                     suma: entero(d.multiSucursal.sumaPorSucursal),
                     total: entero(total.resumen.clientesConPedido),
                   })}
-            </Callout>
+            </p>
           )}
           <div className="grid gap-2.5 lg:grid-cols-2">
             <Altas d={d} />

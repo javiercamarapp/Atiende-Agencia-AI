@@ -84,7 +84,7 @@ export function MapaEntrega({ order, repartidorNombre, variante = "columna", ...
   const t = useT(restaurantesComun, restaurantesPedidos);
   return (
     <section
-      className={cn("space-y-3 card p-4", variante === "columna" && "xl:sticky xl:top-4")}
+      className={cn("space-y-3 card p-[18px]", variante === "columna" && "xl:sticky xl:top-4")}
       aria-label={t("restaurantes.pedidos.mapa.titulo")}
       data-testid="mapa-entrega"
     >

@@ -183,7 +183,7 @@ export function EnvioDomicilioSucursal({ apiBaseUrl, token, propertyId, branchId
               {t("restaurantes.reglas.envio.guardar")}
             </Button>
             {config.tarifa && (
-              <Button type="button" size="sm" variant="outline" onClick={() => void quitar()} disabled={guardando}>
+              <Button type="button" size="sm" variant="danger" onClick={() => void quitar()} disabled={guardando}>
                 {t("restaurantes.reglas.envio.quitar")}
               </Button>
             )}

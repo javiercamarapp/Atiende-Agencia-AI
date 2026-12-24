@@ -2,6 +2,7 @@
 // apps/api/src/routes/auth-login-telefono.ts. Sin React y con `fetchImpl` inyectado para probar la red real con vitest en entorno node.
 // La respuesta de `solicitar` es la MISMA exista o no la cuenta: aqui nunca se confirma ni se niega que un celular tenga cuenta.
 import type { LoginSession } from "../../../lib/auth-client.ts";
+import { SegundoFactorRequerido, lanzarSiPideSegundoFactor } from "../../../lib/segundo-factor.ts";
 import { traductorActivo } from "@atiende/ui";
 import { restaurantesAccesoChofer } from "@atiende/ui/i18n/restaurantes/accesoChofer";
 import { deleteJson, fetchJson, sendJson } from "./admin-client.ts";
@@ -33,7 +34,11 @@ export function normalizarCodigo(entrada: string): string | null {
 
 export type MotivoFallo = "no_disponible" | "demasiados" | "invalido" | "red";
 export type ResultadoSolicitud = { readonly ok: true; readonly expiraEnSegundos: number } | { readonly ok: false; readonly motivo: MotivoFallo; readonly mensaje: string };
-export type ResultadoVerificacion = { readonly ok: true; readonly session: LoginSession } | { readonly ok: false; readonly motivo: MotivoFallo; readonly mensaje: string };
+export type ResultadoVerificacion =
+  | { readonly ok: true; readonly session: LoginSession }
+  /** El código del celular es correcto, pero la cuenta tiene la verificación en dos pasos. */
+  | { readonly ok: false; readonly motivo: "segundo_factor"; readonly reto: string }
+  | { readonly ok: false; readonly motivo: MotivoFallo; readonly mensaje: string };
 
 const msgRed = () => tr("restaurantes.accesoChofer.error.red");
 const msgNoDisponible = () => tr("restaurantes.accesoChofer.error.noDisponible");
@@ -85,6 +90,7 @@ export async function verificarCodigoCelular(fetchImpl: typeof fetch, apiBaseUrl
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ telefono: celularNacional, codigo }),
     });
+    await lanzarSiPideSegundoFactor(res);
     if (res.ok) {
       const b = (await res.json()) as { token: string; refreshToken: string; email: string; fullName?: string; organizations: LoginSession["organizations"] };
       return { ok: true, session: { token: b.token, refreshToken: b.refreshToken, email: b.email, fullName: b.fullName ?? "", organizations: b.organizations } };
@@ -93,7 +99,8 @@ export async function verificarCodigoCelular(fetchImpl: typeof fetch, apiBaseUrl
     if (res.status === 429) return { ok: false, motivo: "demasiados", mensaje: await mensajeDe(res, tr("restaurantes.accesoChofer.error.demasiadosIntentos")) };
     if (res.status === 400) return { ok: false, motivo: "invalido", mensaje: await mensajeDe(res, tr("restaurantes.accesoChofer.error.codigo")) };
     return { ok: false, motivo: "invalido", mensaje: tr("restaurantes.accesoChofer.error.codigoIncorrecto") };
-  } catch {
+  } catch (err) {
+    if (err instanceof SegundoFactorRequerido) return { ok: false, motivo: "segundo_factor", reto: err.reto };
     return { ok: false, motivo: "red", mensaje: msgRed() };
   }
 }

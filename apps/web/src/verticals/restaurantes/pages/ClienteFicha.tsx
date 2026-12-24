@@ -79,11 +79,11 @@ function mensajeDeError(err: unknown, porDefecto: string): string {
 function Seccion({ titulo, accion, children }: { readonly titulo: string; readonly accion?: ReactNode; readonly children: ReactNode }) {
   return (
     <Card>
-      <CardHeader className="flex flex-row items-center justify-between gap-2 p-4 pb-2">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 p-[18px] pb-2">
         <CardTitle>{titulo}</CardTitle>
         {accion}
       </CardHeader>
-      <CardContent>{children}</CardContent>
+      <CardContent className="pt-0">{children}</CardContent>
     </Card>
   );
 }
@@ -290,23 +290,35 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
         }
       />
 
-      <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-ui">
-        <dt className="text-muted-foreground">{t("restaurantes.clienteFicha.telefono")}</dt>
-        <dd className="m-0 text-foreground">{customer.phone}</dd>
-        <dt className="text-muted-foreground">{t("restaurantes.clienteFicha.pedidosTotales")}</dt>
-        <dd className="m-0 text-foreground">{customer.orderCount}</dd>
-        <dt className="text-muted-foreground">{t("restaurantes.clienteFicha.ultimoPedido")}</dt>
-        <dd className="m-0 text-foreground">{customer.lastOrderAt ? fechaHoraEsMx(customer.lastOrderAt) : "—"}</dd>
-        <dt className="text-muted-foreground">{t("restaurantes.clienteFicha.noRecogidos", { dias: reliability.ventanaDias })}</dt>
-        <dd className="m-0 text-foreground" data-testid="no-recogidos">
+      <dl className="card m-0 grid grid-cols-2 gap-x-3 gap-y-2 p-[18px] sm:grid-cols-3 lg:grid-cols-5">
+        <div>
+        <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.telefono")}</dt>
+        <dd className="m-0 text-ui font-medium text-foreground">{customer.phone}</dd>
+        </div>
+        <div>
+        <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.pedidosTotales")}</dt>
+        <dd className="m-0 text-ui font-medium text-foreground">{customer.orderCount}</dd>
+        </div>
+        <div>
+        <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.ultimoPedido")}</dt>
+        <dd className="m-0 text-ui font-medium text-foreground">{customer.lastOrderAt ? fechaHoraEsMx(customer.lastOrderAt) : "—"}</dd>
+        </div>
+        <div>
+        <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.noRecogidos", { dias: reliability.ventanaDias })}</dt>
+        <dd className="m-0 text-ui font-medium text-foreground" data-testid="no-recogidos">
           {reliability.noRecogidos90d}
         </dd>
-        <dt className="text-muted-foreground">{t("restaurantes.clienteFicha.pedidosFalsos")}</dt>
-        <dd className="m-0 text-foreground" data-testid="pedidos-falsos">
+        </div>
+        <div>
+        <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.pedidosFalsos")}</dt>
+        <dd className="m-0 text-ui font-medium text-foreground" data-testid="pedidos-falsos">
           {reliability.pedidosFalsos}
         </dd>
+        </div>
       </dl>
 
+      {/* Dos columnas en escritorio: las secciones cortas no se estiran a todo el ancho. */}
+      <div className="masonry">
       <Compras api={api} />
 
       {ficha.notes && (
@@ -343,6 +355,7 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
 
       <Politica puedeAdministrar={puedeAdministrar} api={api} />
       {puedeAdministrar && <Arco api={api} ejecutar={ejecutar} confirmar={confirmar} />}
+      </div>
       {dialogo}
     </>
   );
@@ -465,7 +478,7 @@ function PerfilForm({ ficha, ejecutar, api }: { readonly ficha: FichaCliente; re
         <FormField label={t("restaurantes.clienteFicha.nombre")}>
           <Input value={nombre} maxLength={160} onChange={(e) => setNombre(e.target.value)} />
         </FormField>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 items-start gap-3">
           <FormField label={t("restaurantes.clienteFicha.cumpleDia")} hint={t("restaurantes.clienteFicha.cumpleAyuda")}>
             <Input inputMode="numeric" value={dia} maxLength={2} onChange={(e) => setDia(e.target.value.replace(/\D/g, ""))} />
           </FormField>
@@ -483,7 +496,7 @@ function PerfilForm({ ficha, ejecutar, api }: { readonly ficha: FichaCliente; re
         <FormField label={t("restaurantes.clienteFicha.notasRestaurante")} hint={t("restaurantes.clienteFicha.notasAyuda")}>
           <Textarea value={notas} maxLength={1000} rows={3} onChange={(e) => setNotas(e.target.value)} />
         </FormField>
-        <Button type="submit" size="sm" className="self-start" disabled={ocupado}>
+        <Button type="submit" size="sm" className="justify-self-start" disabled={ocupado}>
           {t("restaurantes.clienteFicha.guardarDatos")}
         </Button>
       </form>
@@ -567,7 +580,7 @@ function Domicilios({ domicilios, ejecutar, api, confirmar }: { readonly domicil
               </Button>
               <Button
                 size="sm"
-                variant="outline"
+                variant="danger"
                 disabled={ocupado}
                 onClick={async () => {
                   if (await confirmar({ titulo: t("restaurantes.clienteFicha.eliminarDomicilioTitulo"), descripcion: t("restaurantes.clienteFicha.eliminarDomicilioDesc"), tono: "danger", confirmar: t("restaurantes.clienteFicha.eliminar") })) {
@@ -586,7 +599,7 @@ function Domicilios({ domicilios, ejecutar, api, confirmar }: { readonly domicil
           <FormField label={t("restaurantes.clienteFicha.direccionCompleta")} required>
             <Input value={form.address} maxLength={1000} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           </FormField>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 items-start gap-3">
             <FormField label={t("restaurantes.clienteFicha.etiqueta")} hint={t("restaurantes.clienteFicha.etiquetaAyuda")}>
               <Input value={form.label} maxLength={60} onChange={(e) => setForm({ ...form, label: e.target.value })} />
             </FormField>
@@ -655,7 +668,7 @@ function Gustos({ gustos, ejecutar, api, confirmar }: { readonly gustos: readonl
                 </Button>
                 <Button
                   size="sm"
-                  variant="ghost"
+                  variant="danger"
                   disabled={ocupado}
                   onClick={async () => {
                     if (await confirmar({ titulo: t("restaurantes.clienteFicha.eliminarGustoTitulo"), tono: "danger", confirmar: t("restaurantes.clienteFicha.eliminar") })) {
@@ -825,7 +838,7 @@ function Arco({ api, ejecutar, confirmar }: { readonly api: Api; readonly ejecut
         <Button size="sm" variant="outline" disabled={ocupado} onClick={exportar}>
           {t("restaurantes.clienteFicha.exportarDatos")}
         </Button>
-        <Button size="sm" variant="outline" disabled={ocupado} onClick={borrar}>
+        <Button size="sm" variant="danger" disabled={ocupado} onClick={borrar}>
           {t("restaurantes.clienteFicha.borrarMemoria")}
 
         </Button>

@@ -11,6 +11,7 @@ import { restaurantesAccesoChofer } from "@atiende/ui/i18n/restaurantes/accesoCh
 import { MarcoPublico } from "../../../components/MarcoPublico.tsx";
 import { decideLandingPath, persistSession } from "../../../lib/auth-client.ts";
 import type { LoginSession } from "../../../lib/auth-client.ts";
+import { SegundoFactorPantalla } from "../../../shell/SegundoFactorPantalla.tsx";
 import { useDocumentTitle } from "../../../shell/use-document-title.ts";
 import { consultarDisponibilidadLoginCelular, formatearCelular, normalizarCelular, normalizarCodigo, solicitarCodigoCelular, verificarCodigoCelular } from "../lib/login-telefono-client.ts";
 
@@ -41,6 +42,7 @@ export function AccesoRepartidorPage({ apiBaseUrl, onLoggedIn, fetchImpl, storag
   const [verificando, setVerificando] = useState(false);
   const [espera, setEspera] = useState(0);
   const [aviso, setAviso] = useState<string | null>(null);
+  const [reto, setReto] = useState<string | null>(null);
   const campoCodigo = useRef<HTMLInputElement | null>(null);
   const campoCelular = useRef<HTMLInputElement | null>(null);
   const idAyudaCodigo = useId();
@@ -122,7 +124,8 @@ export function AccesoRepartidorPage({ apiBaseUrl, onLoggedIn, fetchImpl, storag
     const r = await verificarCodigoCelular(f, apiBaseUrl, celular, codigo);
     setVerificando(false);
     if (!r.ok) {
-      if (r.motivo === "no_disponible") setFase("no_disponible");
+      if (r.motivo === "segundo_factor") setReto(r.reto);
+      else if (r.motivo === "no_disponible") setFase("no_disponible");
       else {
         setErrorCodigo(r.mensaje);
         setCodigoTexto("");
@@ -130,9 +133,28 @@ export function AccesoRepartidorPage({ apiBaseUrl, onLoggedIn, fetchImpl, storag
       }
       return;
     }
-    persistSession(storage ?? window.localStorage, r.session);
-    onLoggedIn(r.session, decideLandingPath(r.session));
+    alEntrar(r.session);
   }
+
+  function alEntrar(session: LoginSession) {
+    persistSession(storage ?? window.localStorage, session);
+    onLoggedIn(session, decideLandingPath(session));
+  }
+
+  if (reto)
+    return (
+      <SegundoFactorPantalla
+        apiBaseUrl={apiBaseUrl}
+        reto={reto}
+        fetchImpl={f}
+        onSesion={alEntrar}
+        onReiniciar={() => {
+          setReto(null);
+          setCodigoTexto("");
+          setFase("celular");
+        }}
+      />
+    );
 
   if (fase === "comprobando") {
     return (

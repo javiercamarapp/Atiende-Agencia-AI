@@ -112,6 +112,7 @@ function SeccionMetricas({ carga, reintentar }: { readonly carga: Carga<Metricas
               <dd className="m-0 text-lg font-semibold tabular-nums text-foreground" data-testid="reparto-promedio-salida">{min(carga.lectura.datos.promedioSalidaMin)}</dd>
             </div>
           </dl>
+          <div className="max-[700px]:[&_.tbl]:min-w-0">
           <DataTable
             etiqueta={t("restaurantes.reparto.metricas.titulo", { dias: DIAS })}
             filas={carga.lectura.datos.pedidos}
@@ -125,20 +126,21 @@ function SeccionMetricas({ carga, reintentar }: { readonly carga: Carga<Metricas
               { id: "salida", encabezado: t("restaurantes.reparto.metricas.columnaSalida"), alinear: "right", celda: (p) => <span className="tabular-nums text-foreground">{min(p.salidaMin)}</span> },
             ]}
           />
+          </div>
         </>
       ) : null}
     </section>
   );
 }
 
-const CAMPOS_NUMERICOS: readonly { readonly clave: keyof ConfigReparto; readonly etiqueta: keyof typeof restaurantesReparto; readonly min: number; readonly max: number; readonly nulo?: true }[] = [
+const CAMPOS_NUMERICOS: readonly { readonly clave: keyof ConfigReparto; readonly etiqueta: keyof typeof restaurantesReparto; readonly min: number; readonly max: number; readonly nulo?: true; readonly vacio?: keyof typeof restaurantesReparto }[] = [
   { clave: "desempateSegundos", etiqueta: "restaurantes.reparto.config.desempate", min: 0, max: 600 },
   { clave: "sinRepartidorMin", etiqueta: "restaurantes.reparto.config.sinRepartidor", min: 1, max: 120 },
   { clave: "noSalioMin", etiqueta: "restaurantes.reparto.config.noSalio", min: 5, max: 180 },
   { clave: "agenteSinRespuestaMin", etiqueta: "restaurantes.reparto.config.sinRespuesta", min: 2, max: 120 },
   { clave: "sinPedidosMin", etiqueta: "restaurantes.reparto.config.sinPedidos", min: 15, max: 720 },
-  { clave: "escalarTrasMin", etiqueta: "restaurantes.reparto.config.escalarMin", min: 1, max: 240, nulo: true },
-  { clave: "escalarTrasIntentos", etiqueta: "restaurantes.reparto.config.escalarIntentos", min: 1, max: 10, nulo: true },
+  { clave: "escalarTrasMin", etiqueta: "restaurantes.reparto.config.escalarMin", min: 1, max: 240, nulo: true, vacio: "restaurantes.reparto.config.vacioMin" },
+  { clave: "escalarTrasIntentos", etiqueta: "restaurantes.reparto.config.escalarIntentos", min: 1, max: 10, nulo: true, vacio: "restaurantes.reparto.config.vacioIntentos" },
 ];
 
 /** Texto del campo a numero (puro: con test). Vacio = null solo si el campo lo admite; fuera de rango = undefined (invalido). */
@@ -210,13 +212,14 @@ function SeccionConfig({ ctx, gestion, carga, reintentar }: { readonly ctx: Rest
             <Switch checked={vigilancia} disabled={!gestion} onCheckedChange={setVigilancia} />
           </label>
           {/* items-end: una etiqueta de dos renglones no baja su campo respecto al de al lado. */}
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:items-end">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
             {CAMPOS_NUMERICOS.map((c) => (
               <div key={c.clave} className="flex flex-col gap-1">
                 <Label htmlFor={`reparto-config-${c.clave}`}>{t(c.etiqueta)}</Label>
                 <Input
                   id={`reparto-config-${c.clave}`}
                   inputMode="numeric"
+                  placeholder={c.vacio ? t(c.vacio) : undefined}
                   value={borrador[c.clave] ?? ""}
                   disabled={!gestion}
                   onChange={(e) => setBorrador((b) => ({ ...b, [c.clave]: e.target.value }))}
@@ -227,7 +230,7 @@ function SeccionConfig({ ctx, gestion, carga, reintentar }: { readonly ctx: Rest
           </div>
           {gestion ? (
             <div>
-              <Button type="submit" size="sm" disabled={guardando} data-testid="reparto-config-guardar">
+              <Button type="submit" disabled={guardando} data-testid="reparto-config-guardar">
                 {t("restaurantes.reparto.config.guardar")}
               </Button>
             </div>
@@ -316,7 +319,7 @@ function SeccionExternos({ ctx, gestion, carga, reintentar }: { readonly ctx: Re
             <Label htmlFor="reparto-externo-proveedor">{t("restaurantes.reparto.externos.proveedor")}</Label>
             <Input id="reparto-externo-proveedor" value={proveedor} maxLength={60} onChange={(e) => setProveedor(e.target.value)} />
           </div>
-          <Button type="submit" size="sm" disabled={guardando} data-testid="reparto-externo-agregar">
+          <Button type="submit" variant="outline" disabled={guardando} data-testid="reparto-externo-agregar">
             {t("restaurantes.reparto.externos.agregar")}
           </Button>
         </form>

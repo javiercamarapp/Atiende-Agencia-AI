@@ -4,7 +4,7 @@
 // asignado, la propina, la hora de recogida / programacion y el boton «Historial» (bitacora de transiciones). Reparto fase 1: mensaje para el grupo y
 // repartidor externo (RepartoExterno) en pedidos que no son para recoger. Entrega a domicilio: mapa real de origen, destino y repartidor (MapaEntrega).
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, Banknote, Bike, Clock, CreditCard, Globe, History, MapPin, MessageCircle, Mic, Phone, ShoppingCart, StickyNote, Store, Truck, User, UserCheck, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowLeft, Banknote, Bike, ChefHat, Clock, CreditCard, Globe, History, MapPin, MessageCircle, Mic, Navigation, Phone, ShoppingCart, StickyNote, Store, Truck, User, UserCheck, Wallet } from "lucide-react";
 import { Button, DataTable, RegionCargando, StatusBadge, cn, formatMoney, statusTone, useT } from "@atiende/ui";
 import type { Clave, Traductor } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
@@ -15,6 +15,7 @@ import type { OrderItem, OrderSummary, OrigenPedidoWire } from "../../lib/orders
 import type { RepartidorMember } from "../../lib/staff-client.ts";
 import { RepartoExterno } from "./RepartoExterno.tsx";
 import { MapaEntrega } from "./MapaEntrega.tsx";
+import { RecuadroTransferencia, useRevisarTransferencia } from "./Transferencia.tsx";
 import { ORDER_STATUS_TONES } from "../../lib/status-tones.ts";
 import "./mapa-entrega.css";
 
@@ -64,7 +65,7 @@ function Dato({ icono, etiqueta, children, className }: { readonly icono: React.
     <div className={cn("flex items-start gap-2", className)}>
       <span className="mt-0.5 shrink-0 text-muted-foreground">{icono}</span>
       <div className="min-w-0">
-        <p className="truncate text-foreground">{children}</p>
+        <p className="text-foreground [overflow-wrap:anywhere]">{children}</p>
         <p className="text-xs text-muted-foreground">{etiqueta}</p>
       </div>
     </div>
@@ -80,9 +81,11 @@ export interface PedidoDetalleProps {
   readonly onVolver: () => void;
   readonly onSelect: (orderId: string) => void;
   readonly onHistorial: (order: OrderSummary) => void;
+  /** Se verificó o se rechazó la transferencia: la lista de atrás se vuelve a pedir. */
+  readonly onTransferencia?: () => void;
 }
 
-export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartidores, onVolver, onSelect, onHistorial }: PedidoDetalleProps) {
+export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartidores, onVolver, onSelect, onHistorial, onTransferencia }: PedidoDetalleProps) {
   const t = useT(restaurantesComun, restaurantesPedidos);
   const [detalle, setDetalle] = useState<OrderSummary | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -142,6 +145,11 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
     if (detalleId) encabezado.current?.focus({ preventScroll: true });
   }, [detalleId]);
 
+  const transferencia = useRevisarTransferencia({ apiBaseUrl, token, propertyId }, (order, estado) => {
+    setDetalle((d) => (d && d.id === order.id ? { ...d, pagoTransferenciaEstado: estado } : d));
+    onTransferencia?.();
+  });
+
   const repartidor = detalle?.assignedRepartidorId ? repartidores?.find((r) => r.id === detalle.assignedRepartidorId) : undefined;
 
   return (
@@ -164,7 +172,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
         </div>
       ) : (
         <>
-          <div className="space-y-4 card p-5">
+          <div className="space-y-4 card p-[18px]">
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 ref={encabezado} tabIndex={-1} className="font-display text-2xl font-semibold text-foreground outline-none">{etiquetaVenta(detalle)}</h2>
@@ -182,7 +190,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
               </p>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 text-ui min-[420px]:grid-cols-2 sm:grid-cols-3">
+            <div className="grid grid-cols-2 gap-4 text-ui sm:grid-cols-3">
               <Dato icono={<User className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.cliente")}>
                 {detalle.customerName}
               </Dato>
@@ -198,7 +206,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                 </span>
               </Dato>
               {detalle.customerAddress && (
-                <Dato icono={<MapPin className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.direccion")} className="min-[420px]:col-span-2">
+                <Dato icono={<MapPin className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.direccion")} className="col-span-2">
                   {detalle.customerAddress}
                 </Dato>
               )}
@@ -207,7 +215,19 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                 etiqueta={t("restaurantes.pedidos.detalle.formaPago")}
               >
                 <span className="capitalize">{detalle.paymentMethod ? (ETIQUETA_PAGO[detalle.paymentMethod] ? t(ETIQUETA_PAGO[detalle.paymentMethod] as Clave) : detalle.paymentMethod) : t("restaurantes.pedidos.detalle.pagoNoRegistrado")}</span>
+                {detalle.paymentMethod === "efectivo" && detalle.pagaCon != null ? (
+                  <span className="block text-xs text-muted-foreground" data-testid="detalle-paga-con">
+                    {detalle.pagaCon > detalle.total
+                      ? `${t("restaurantes.pedidos.detalle.pagaCon", { monto: formatMoney(detalle.pagaCon) })}. ${t("restaurantes.pedidos.detalle.cambio", { monto: formatMoney(detalle.pagaCon - detalle.total) })}`
+                      : t("restaurantes.pedidos.detalle.pagaExacto")}
+                  </span>
+                ) : null}
               </Dato>
+              {detalle.indicacionesEntrega && (
+                <Dato icono={<Navigation className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.indicaciones")} className="col-span-2">
+                  {detalle.indicacionesEntrega}
+                </Dato>
+              )}
               {detalle.canal && (
                 <Dato icono={<Truck className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.entrega")}>
                   {t(detalle.canal === "recoger" ? "restaurantes.canal.recogerEnSucursal" : "restaurantes.canal.domicilio")}
@@ -216,6 +236,16 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
               {detalle.assignedRepartidorId && (
                 <Dato icono={<Bike className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.repartidor")}>
                   {repartidor?.fullName || repartidor?.email || t("restaurantes.repartidorAsignado")}
+                </Dato>
+              )}
+              {detalle.listoAt && (
+                <Dato icono={<ChefHat className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.listoALas")}>
+                  {hora24EsMx(detalle.listoAt)}
+                </Dato>
+              )}
+              {detalle.salioAt && (
+                <Dato icono={<Truck className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.salioALas")}>
+                  {hora24EsMx(detalle.salioAt)}
                 </Dato>
               )}
               {detalle.estimatedDeliveryAt && (
@@ -235,7 +265,9 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
               )}
             </div>
 
-            <div className="overflow-hidden rounded-xl border border-border">
+            <RecuadroTransferencia order={detalle} ocupado={transferencia.ocupado === detalle.id} onRevisar={(o, e) => void transferencia.revisar(o, e)} />
+
+            <div className="overflow-hidden rounded-xl border border-border max-[700px]:[&_.tbl]:min-w-0">
               <DataTable<OrderItem>
                 etiqueta={t("restaurantes.pedidos.detalle.productos")}
                 filas={detalle.items}
@@ -251,13 +283,13 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                     </span>
                   ) },
                   { id: "cantidad", encabezado: t("restaurantes.pedidos.detalle.cantidad"), alinear: "right", celda: (it) => <span className="tabular-nums text-foreground">{it.quantity}</span> },
-                  { id: "unitario", encabezado: t("restaurantes.pedidos.detalle.unitario"), alinear: "right", celda: (it) => <span className="tabular-nums text-muted-foreground">{dinero(Number(it.price))}</span> },
+                  { id: "unitario", encabezado: t("restaurantes.pedidos.detalle.unitario"), alinear: "right", className: "max-[700px]:hidden", celda: (it) => <span className="tabular-nums text-muted-foreground">{dinero(Number(it.price))}</span> },
                   { id: "subtotal", encabezado: t("restaurantes.pedidos.detalle.subtotal"), alinear: "right", celda: (it) => <span className="font-medium tabular-nums text-foreground">{dinero(Number(it.price) * it.quantity)}</span> },
                 ]}
               />
               <div className="divide-y divide-dashed divide-border border-t border-border bg-muted/40">
                 {detalle.envio ? (
-                  <div className="flex items-center justify-between gap-3 px-3 py-2" data-testid="detalle-envio">
+                  <div className="flex items-center justify-between gap-3 px-[18px] py-2" data-testid="detalle-envio">
                     <span className=" text-xs text-muted-foreground">
                       {t(detalle.envio.conLluvia ? "restaurantes.pedidos.detalle.envioLluvia" : "restaurantes.pedidos.detalle.envio", { km: formatMoney(detalle.envio.distanciaKm) })}
                     </span>
@@ -265,12 +297,12 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                   </div>
                 ) : null}
                 {detalle.propina != null && (
-                  <div className="flex items-center justify-between gap-3 px-3 py-2">
+                  <div className="flex items-center justify-between gap-3 px-[18px] py-2">
                     <span className=" text-xs text-muted-foreground">{t("restaurantes.pedidos.detalle.propina")}</span>
                     <span className="tabular-nums text-muted-foreground">{dinero(detalle.propina)}</span>
                   </div>
                 )}
-                <div className="flex items-center justify-between gap-3 px-3 py-2.5">
+                <div className="flex items-center justify-between gap-3 px-[18px] py-2.5">
                   <span className=" text-xs text-muted-foreground">{t("restaurantes.pedidos.detalle.total")}</span>
                   <span className="font-display text-base font-semibold tabular-nums text-foreground" data-testid="detalle-total">
                     {dinero(Number(detalle.total))}
@@ -306,7 +338,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
             <MapaEntrega variante="detalle" apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={detalle} repartidorNombre={repartidor ? repartidor.fullName || repartidor.email : null} />
           ) : null}
 
-          {detalle.canal !== "recoger" ? <RepartoExterno apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orderId={detalle.id} /> : null}
+          {detalle.canal !== "recoger" ? <RepartoExterno key={detalle.pagoTransferenciaEstado ?? "sin-transferencia"} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orderId={detalle.id} /> : null}
 
           <div className="space-y-2">
             <p className="px-1 text-xs text-muted-foreground">{t("restaurantes.pedidos.detalle.recientes")}</p>
@@ -317,7 +349,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
             ) : (
               <div className="overflow-hidden card">
                 {recientes.map((r) => (
-                  <button key={r.id} type="button" onClick={() => onSelect(r.id)} className="flex w-full items-center justify-between gap-3 border-b border-border p-3 text-left transition-colors last:border-0 hover:bg-muted/40">
+                  <button key={r.id} type="button" onClick={() => onSelect(r.id)} className="flex w-full items-center justify-between gap-3 border-b border-border p-3 text-left transition-colors last:border-0 hover:bg-muted/40 px-[18px]">
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
                         {r.source === "voice" || r.source === "whatsapp" ? <IconoFuente source={r.source} className="h-4 w-4 text-primary" /> : <ShoppingCart className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />}
@@ -349,6 +381,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
           </div>
         </>
       )}
+      {transferencia.dialogo}
     </div>
   );
 }

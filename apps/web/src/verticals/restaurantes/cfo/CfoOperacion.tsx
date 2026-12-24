@@ -3,14 +3,14 @@
 import { Bot, Clock3, Phone, Truck } from "lucide-react";
 import type { CostoAgenteApi, EmbudoAgenteApi, EntregasSucursalApi, OperacionVista } from "@atiende/domain-restaurantes/cfo";
 import type { FilaRepartidor } from "@atiende/domain-restaurantes/cfo";
-import { BarChartSimple, ChartCard, DataTable, EstadoVacio, Heatmap, PageContainer, StatCard, TablaDatosGrafica, useT } from "@atiende/ui";
+import { ChartCard, DataTable, EstadoVacio, Heatmap, PageContainer, StatCard, TablaDatosGrafica, useT } from "@atiende/ui";
 import { restaurantesCfoOperacion } from "@atiende/ui/i18n/restaurantes/cfoOperacion";
 import type { CeldaHeatmapUi } from "@atiende/ui";
 import { fetchOperacion } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
 import { SIN_DATO, entero, minutos, pesosExactos, porcentaje, textoCifra } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
-import { BotonPedidos, claveCarga } from "./piezas-b.tsx";
+import { BarrasCfo, BotonPedidos, CIFRA_PLANA, claveCarga } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
 function Entregas({ d, abrir }: { readonly d: OperacionVista; readonly abrir: CfoPaginaProps["abrirPedidos"] }) {
@@ -26,26 +26,20 @@ function Entregas({ d, abrir }: { readonly d: OperacionVista; readonly abrir: Cf
         atributosFila={(f) => ({ "data-tipo": f.conjunto ? "conjunto" : "sucursal" })}
         vacio={{ mensaje: t("restaurantes.cfoOperacion.sinEntregas") }}
         columnas={[
-          { id: "n", encabezado: t("restaurantes.cfoOperacion.col.sucursal"), principal: true, celda: (f) => <span className={f.conjunto ? "font-semibold" : undefined}>{f.nombre}</span> },
+          { id: "n", encabezado: t("restaurantes.cfoOperacion.col.sucursal"), principal: true, celda: (f) => <span className={f.conjunto ? "font-semibold" : undefined}>{f.conjunto ? t("restaurantes.cfoOperacion.conjunto") : f.nombre}</span> },
           { id: "e", encabezado: t("restaurantes.cfoOperacion.col.entregas"), alinear: "right", className: "tabular-nums", celda: (f) => entero(f.entregados) },
           { id: "pr", encabezado: t("restaurantes.cfoOperacion.col.promedio"), alinear: "right", className: "tabular-nums", celda: (f) => textoCifra(f.promedioMin, "minutos") },
-          { id: "me", encabezado: t("restaurantes.cfoOperacion.col.mediana"), alinear: "right", className: "tabular-nums", celda: (f) => textoCifra(f.p50Min, "minutos") },
+          { id: "me", encabezado: t("restaurantes.cfoOperacion.col.mediana"), alinear: "right", className: "tabular-nums", celda: (f) => (f.conjunto || f.entregados > 0 ? textoCifra(f.p50Min, "minutos") : SIN_DATO) },
           {
             id: "p9",
-            encabezado: "p90",
+            encabezado: t("restaurantes.cfoOperacion.col.p90"),
             alinear: "right",
             className: "tabular-nums",
-            celda: (f) => (
-              <span>
-                {textoCifra(f.p90Min, "minutos")}
-                {f.conjunto && <span className="block text-xs text-muted-foreground">{t("restaurantes.cfoOperacion.notaP90")}</span>}
-              </span>
-            ),
+            celda: (f) => (f.conjunto || f.entregados > 0 ? textoCifra(f.p90Min, "minutos") : SIN_DATO),
           },
           { id: "ta", encabezado: t("restaurantes.cfoOperacion.col.sobrePromesa"), alinear: "right", className: "tabular-nums", celda: (f) => textoCifra(f.tardePct, "pct") },
         ]}
       />
-      <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.cfoOperacion.p90Nota")}</p>
     </ChartCard>
   );
 }
@@ -55,7 +49,7 @@ function PorHora({ d }: { readonly d: OperacionVista }) {
   const t = useT(restaurantesCfoOperacion);
   return (
     <ChartCard titulo={t("restaurantes.cfoOperacion.porHora")} subtitulo={t("restaurantes.cfoOperacion.porHoraSub")} tamano="M">
-      <BarChartSimple datos={filas.map((h) => ({ dia: t("restaurantes.cfoOperacion.hora", { hora: h.hora }), valor: h.promedioMin ?? 0 }))} etiquetaValor={(v) => minutos(v)} sinDatos={t("restaurantes.cfoOperacion.sinEntregasPeriodo")} />
+      <BarrasCfo datos={filas.map((h) => ({ etiqueta: t("restaurantes.cfoOperacion.hora", { hora: h.hora }), valor: h.promedioMin }))} formato={minutos} sinDatos={t("restaurantes.cfoOperacion.sinEntregasPeriodo")} />
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoOperacion.entregasHora")}
         encabezados={[t("restaurantes.cfoOperacion.col.hora"), t("restaurantes.cfoOperacion.col.entregas"), t("restaurantes.cfoOperacion.col.promedio"), t("restaurantes.cfoOperacion.col.sobrePromesa")]}
@@ -95,11 +89,11 @@ function Embudo({ d }: { readonly d: OperacionVista }) {
   const t = useT(restaurantesCfoOperacion);
   return (
     <ChartCard titulo={t("restaurantes.cfoOperacion.embudo")} subtitulo={t("restaurantes.cfoOperacion.embudoSub")} tamano="M">
-      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-4" data-testid="embudo-agente">
-        <StatCard icon={Bot} label={t("restaurantes.cfoOperacion.waConversaciones")} value={entero(e.whatsapp.conversaciones)} nota={t("restaurantes.cfoOperacion.waNota", { conPedido: entero(e.whatsapp.conPedido), handoff: entero(e.whatsapp.conHandoff) })} />
-        <StatCard icon={Bot} label={t("restaurantes.cfoOperacion.waCierre")} value={textoCifra(e.whatsapp.tasaCierre, "pct")} nota={t("restaurantes.cfoOperacion.waCierreNota")} {...(e.whatsapp.tasaCierre.valor === null ? { sinDato: t("restaurantes.cfoOperacion.sinConversaciones") } : {})} />
-        <StatCard icon={Phone} label={t("restaurantes.cfoOperacion.vozLlamadas")} value={entero(e.voz.llamadas)} nota={t("restaurantes.cfoOperacion.vozNota", { pedido: entero(e.voz.pedidoCreado), escalado: entero(e.voz.escalado), abandonado: entero(e.voz.abandonado) })} />
-        <StatCard icon={Phone} label={t("restaurantes.cfoOperacion.vozCierre")} value={textoCifra(e.voz.tasaCierre, "pct")} nota={t("restaurantes.cfoOperacion.vozCierreNota")} {...(e.voz.tasaCierre.valor === null ? { sinDato: t("restaurantes.cfoOperacion.sinLlamadas") } : {})} />
+      <div className="kpis" data-testid="embudo-agente">
+        <StatCard className={CIFRA_PLANA} icon={Bot} label={t("restaurantes.cfoOperacion.waConversaciones")} value={entero(e.whatsapp.conversaciones)} nota={t("restaurantes.cfoOperacion.waNota", { conPedido: entero(e.whatsapp.conPedido), handoff: entero(e.whatsapp.conHandoff) })} />
+        <StatCard className={CIFRA_PLANA} icon={Bot} label={t("restaurantes.cfoOperacion.waCierre")} value={textoCifra(e.whatsapp.tasaCierre, "pct")} nota={t("restaurantes.cfoOperacion.waCierreNota")} {...(e.whatsapp.tasaCierre.valor === null ? { sinDato: t("restaurantes.cfoOperacion.sinConversaciones") } : {})} />
+        <StatCard className={CIFRA_PLANA} icon={Phone} label={t("restaurantes.cfoOperacion.vozLlamadas")} value={entero(e.voz.llamadas)} nota={t("restaurantes.cfoOperacion.vozNota", { pedido: entero(e.voz.pedidoCreado), escalado: entero(e.voz.escalado), abandonado: entero(e.voz.abandonado) })} />
+        <StatCard className={CIFRA_PLANA} icon={Phone} label={t("restaurantes.cfoOperacion.vozCierre")} value={textoCifra(e.voz.tasaCierre, "pct")} nota={t("restaurantes.cfoOperacion.vozCierreNota")} {...(e.voz.tasaCierre.valor === null ? { sinDato: t("restaurantes.cfoOperacion.sinLlamadas") } : {})} />
       </div>
       <p className="mt-2 text-xs text-muted-foreground">
         {t("restaurantes.cfoOperacion.cierreAgente")}<strong className="font-semibold text-foreground">{textoCifra(e.tasaCierreAgente, "pct")}</strong> <ChipDeCifra cifra={e.tasaCierreAgente} />
@@ -131,7 +125,7 @@ function Escalaciones({ d }: { readonly d: OperacionVista }) {
   const t = useT(restaurantesCfoOperacion);
   return (
     <ChartCard titulo={t("restaurantes.cfoOperacion.escalaciones")} subtitulo={t("restaurantes.cfoOperacion.escalacionesSub")} tamano="S">
-      <Heatmap celdas={celdas} filas={1} etiquetasFilas={[t("restaurantes.cfoOperacion.escalacionesFila")]} formato={entero} metrica="escalaciones" sinDatos={t("restaurantes.cfoOperacion.sinEscalaciones")} />
+      <Heatmap celdas={celdas} filas={1} etiquetasFilas={[""]} formato={entero} metrica="conversaciones" sinDatos={t("restaurantes.cfoOperacion.sinEscalaciones")} />
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoOperacion.escalaciones")}
         encabezados={[t("restaurantes.cfoOperacion.col.hora"), t("restaurantes.cfoOperacion.col.conversaciones"), t("restaurantes.cfoOperacion.escalacionesFila"), t("restaurantes.cfoOperacion.col.pctEscalado")]}
@@ -149,11 +143,12 @@ function Costo({ d }: { readonly d: OperacionVista }) {
   const t = useT(restaurantesCfoOperacion);
   return (
     <ChartCard titulo={t("restaurantes.cfoOperacion.costo")} subtitulo={t("restaurantes.cfoOperacion.costoSub")} tamano="M">
-      <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3" data-testid="costo-agente">
-        <StatCard icon={Clock3} label={t("restaurantes.cfoOperacion.costoTotal")} value={pesosExactos(c.total.valor)} nota={t(c.completo ? "restaurantes.cfoOperacion.completo" : "restaurantes.cfoOperacion.parcial")} />
-        <StatCard icon={Clock3} label={t("restaurantes.cfoOperacion.costoPedido")} value={pesosExactos(c.porPedido.valor)} nota={t("restaurantes.cfoOperacion.costoPedidoNota")} {...(c.porPedido.valor === null ? { sinDato: t("restaurantes.cfoOperacion.sinPedidosAgente") } : {})} />
+      <div className="kpis k3" data-testid="costo-agente">
+        <StatCard className={CIFRA_PLANA} icon={Clock3} label={t("restaurantes.cfoOperacion.costoTotal")} value={pesosExactos(c.total.valor)} nota={t(c.completo ? "restaurantes.cfoOperacion.completo" : "restaurantes.cfoOperacion.parcial")} />
+        <StatCard className={CIFRA_PLANA} icon={Clock3} label={t("restaurantes.cfoOperacion.costoPedido")} value={pesosExactos(c.porPedido.valor)} nota={t("restaurantes.cfoOperacion.costoPedidoNota")} {...(c.porPedido.valor === null ? { sinDato: t("restaurantes.cfoOperacion.sinPedidosAgente") } : {})} />
         {d.alcance.organizacionCompleta && (
           <StatCard
+            className={CIFRA_PLANA}
             icon={Bot}
             label={t("restaurantes.cfoOperacion.iaTexto")}
             value={llm === null ? SIN_DATO : pesosExactos(llm.valor)}
@@ -161,13 +156,10 @@ function Costo({ d }: { readonly d: OperacionVista }) {
             {...(llm === null ? { sinDato: t("restaurantes.cfoOperacion.sinIaTexto") } : {})}
           />
         )}
-        <StatCard icon={Phone} label={t("restaurantes.cfoOperacion.voz")} value={pesosExactos(c.voz.valor)} nota={t("restaurantes.cfoOperacion.vozCostoNota")} {...(c.voz.valor === null ? { sinDato: t("restaurantes.cfoOperacion.sinLlamadas") } : {})} />
-        <StatCard icon={Phone} label={t("restaurantes.cfoOperacion.telefonia")} value={pesosExactos(c.telefonia.valor)} nota={t("restaurantes.cfoOperacion.telefoniaNota")} {...(c.telefonia.valor === null ? { sinDato: t("restaurantes.cfoOperacion.sinLlamadas") } : {})} />
-        <StatCard icon={Bot} label={t("restaurantes.cfoOperacion.meta")} value={metaNoMedida ? t("restaurantes.cfoOperacion.noMedido") : pesosExactos(c.meta.valor)} nota={metaNoMedida ? t("restaurantes.cfoOperacion.metaNoMedido") : t("restaurantes.cfoOperacion.metaNota")} />
+        <StatCard className={CIFRA_PLANA} icon={Phone} label={t("restaurantes.cfoOperacion.voz")} value={pesosExactos(c.voz.valor)} nota={t("restaurantes.cfoOperacion.vozCostoNota")} {...(c.voz.valor === null ? { sinDato: t("restaurantes.cfoOperacion.sinLlamadas") } : {})} />
+        <StatCard className={CIFRA_PLANA} icon={Phone} label={t("restaurantes.cfoOperacion.telefonia")} value={pesosExactos(c.telefonia.valor)} nota={t("restaurantes.cfoOperacion.telefoniaNota")} {...(c.telefonia.valor === null ? { sinDato: t("restaurantes.cfoOperacion.sinLlamadas") } : {})} />
+        <StatCard className={CIFRA_PLANA} icon={Bot} label={t("restaurantes.cfoOperacion.meta")} value={metaNoMedida ? t("restaurantes.cfoOperacion.noMedido") : pesosExactos(c.meta.valor)} nota={metaNoMedida ? t("restaurantes.cfoOperacion.metaNoMedido") : t("restaurantes.cfoOperacion.metaNota")} />
       </div>
-      <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-        {t("restaurantes.cfoOperacion.confianza")}<ChipDeCifra cifra={c.total} mostrarMedido /> {metaNoMedida && <span data-testid="meta-no-medido">{t("restaurantes.cfoOperacion.metaExplica")}</span>}
-      </p>
     </ChartCard>
   );
 }

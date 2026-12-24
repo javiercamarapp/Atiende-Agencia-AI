@@ -1,17 +1,16 @@
 // CFO-07 · pestaña Ventas: tendencia con comparativa, canales, heatmap hora × día, cascada bruta → neta sin IVA, forma de pago, propinas y
 // cancelaciones. Cada pieza lleva su drill-down a la lista de pedidos (sin PII) y su tabla «Ver datos». Cifras `null` = «—», nunca 0.
-import { Ban, ClipboardList, HandCoins } from "lucide-react";
+import { Ban, HandCoins } from "lucide-react";
 import type { CascadaVentas, FiltroPedidosDetalle, VentasColumna, VentasVista } from "@atiende/domain-restaurantes/cfo";
 import {
-  AreaChartSimple,
   BarrasAgrupadas,
-  Button,
   Callout,
   Cascada,
   ChartCard,
   DataTable,
   Dona,
   Heatmap,
+  Linea,
   PageContainer,
   RankingBarras,
   StatCard,
@@ -25,9 +24,9 @@ import type { CeldaHeatmapUi, PasoCascada } from "@atiende/ui";
 import { fetchVentas } from "./cfo-client.ts";
 import type { CfoPaginaProps } from "./contexto.ts";
 import { granularidadAuto } from "./filtros-url.ts";
-import { SIN_DATO, entero, etiquetaCanal, etiquetaFormaPago, etiquetaSource, pesos, pesosExactos, porcentaje, textoCifra } from "./formato.ts";
+import { ETIQUETA_CONFIANZA, SIN_DATO, entero, etiquetaCanal, etiquetaFormaPago, etiquetaSource, pesos, pesosExactos, porcentaje, textoCifra } from "./formato.ts";
 import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
-import { DIAS_CORTOS } from "./piezas-b.tsx";
+import { BotonPedidos, DIAS_CORTOS, diaCorto, mesCorto } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
 const tr = traductorActivo(restaurantesCfoVentas);
@@ -43,27 +42,36 @@ export function pasosCascada(c: CascadaVentas): PasoCascada[] {
   ];
 }
 
-function BotonPedidos({ etiqueta, onClick, ariaLabel }: { readonly etiqueta: string; readonly onClick: () => void; readonly ariaLabel?: string }) {
-  return (
-    <Button type="button" variant="ghost" size="sm" className="gap-1.5" onClick={onClick} aria-label={ariaLabel ?? etiqueta}>
-      <ClipboardList className="size-3.5" aria-hidden="true" />
-      {etiqueta}
-    </Button>
-  );
-}
-
 function Tendencia({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: FiltroPedidosDetalle) => void }) {
   const t = useT(restaurantesCfoVentas);
   const serie = d.ventas.total.serie;
-  const datos = serie.map((p) => ({ dia: p.desde, valor: p.netaCentavos }));
-  const comparativa = d.serieComparativo ? d.serieComparativo.map((p, i) => ({ dia: serie[i]?.desde ?? p.desde, valor: p.netaCentavos })) : undefined;
+  const comparativa = d.serieComparativo && d.serieComparativo.length > 1 ? d.serieComparativo.map((p) => p.netaCentavos) : undefined;
+  const rotulo = (p: (typeof serie)[number]): string => (/^\d{4}-\d{2}$/.test(p.clave) ? mesCorto(p.clave) : diaCorto(p.desde));
+  const textos = serie.map((p) => `${rotulo(p)}: ${pesos(p.netaCentavos)}`);
   return (
     <ChartCard titulo={t("restaurantes.cfoVentas.tendencia")} subtitulo={t(comparativa ? "restaurantes.cfoVentas.conComparativa" : "restaurantes.cfoVentas.sinComparativa")} tamano="L" accion={<BotonPedidos etiqueta={t("restaurantes.cfoVentas.verPedidos")} ariaLabel={t("restaurantes.cfoVentas.verPedidosPeriodo")} onClick={() => abrir({})} />}>
-      <AreaChartSimple datos={datos} etiquetaValor={pesos} {...(comparativa ? { comparativa } : {})} sinDatos={t("restaurantes.cfoVentas.sinVentas")} />
+      {serie.length === 0 || serie.every((p) => p.netaCentavos === 0) ? (
+        <p role="status" data-testid="grafica-sin-datos" className="py-6 text-center text-xs text-faint">{t("restaurantes.cfoVentas.sinVentas")}</p>
+      ) : serie.length === 1 ? (
+        <div data-testid="area-chart">
+          <p className="kpi-v">{pesos(serie[0]!.netaCentavos)}</p>
+          <p className="kpi-s">{rotulo(serie[0]!)}</p>
+        </div>
+      ) : (
+        <div data-testid="area-chart">
+          <Linea valores={serie.map((p) => p.netaCentavos)} etiquetas={serie.map(rotulo)} textos={textos} {...(comparativa ? { comparativa } : {})} alto={200} aria={`${t("restaurantes.cfoVentas.tendencia")}. ${textos.join("; ")}.`} />
+          {comparativa ? (
+            <p className="leyenda">
+              <span><i className="bg-primary" />{t("restaurantes.cfoVentas.actual")}</span>
+              <span><i className="bg-primary/50" />{t("restaurantes.cfoVentas.comparado")}</span>
+            </p>
+          ) : null}
+        </div>
+      )}
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoVentas.porPeriodo")}
         encabezados={[t("restaurantes.cfoVentas.col.periodo"), t("restaurantes.cfoVentas.col.pedidos"), t("restaurantes.cfoVentas.bruta"), t("restaurantes.cfoVentas.col.neta"), t("restaurantes.cfoVentas.col.ticket")]}
-        filas={serie.map((p) => [p.clave, entero(p.pedidos), pesosExactos(p.brutaCentavos), pesosExactos(p.netaCentavos), pesosExactos(p.ticketCentavos)])}
+        filas={serie.map((p) => [rotulo(p), entero(p.pedidos), pesosExactos(p.brutaCentavos), pesosExactos(p.netaCentavos), pesosExactos(p.ticketCentavos)])}
       />
     </ChartCard>
   );
@@ -76,7 +84,8 @@ function Canales({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: Fi
     <ChartCard titulo={t("restaurantes.cfoVentas.canalOrigen")} subtitulo={t("restaurantes.cfoVentas.canalOrigenSub")} tamano="M">
       <RankingBarras filas={filas} formato={pesos} sinDatos={t("restaurantes.cfoVentas.sinVentasCanal")} />
       {filas.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
+        <div className="mt-2 flex flex-wrap items-center gap-1">
+          <span className="text-xs text-muted-foreground">{t("restaurantes.cfoVentas.verPedidosGrupo")}</span>
           {filas.map((f) => (
             <BotonPedidos key={f.id} etiqueta={f.etiqueta} ariaLabel={t("restaurantes.cfoVentas.verPedidosDe", { etiqueta: f.etiqueta })} onClick={() => abrir({ canal: f.canal, source: f.source })} />
           ))}
@@ -123,7 +132,7 @@ function CascadaCard({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f
       subtitulo={t("restaurantes.cfoVentas.cascadaSub")}
       tamano="M"
       accion={
-        <div className="flex">
+        <div className="flex flex-wrap justify-end">
           <BotonPedidos etiqueta={t("restaurantes.cfoVentas.conDescuento")} ariaLabel={t("restaurantes.cfoVentas.conDescuentoAria")} onClick={() => abrir({ con_descuento: true })} />
           <BotonPedidos etiqueta={t("restaurantes.cfoVentas.compensaciones")} ariaLabel={t("restaurantes.cfoVentas.compensacionesAria")} onClick={() => abrir({ es_compensacion: true })} />
         </div>
@@ -151,12 +160,12 @@ function CascadaCard({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f
         titulo={t("restaurantes.cfoVentas.cascada")}
         encabezados={[t("restaurantes.cfoVentas.col.concepto"), t("restaurantes.cfoVentas.col.monto"), t("restaurantes.cfoVentas.col.confianza")]}
         filas={[
-          [t("restaurantes.cfoVentas.bruta"), pesosExactos(c.brutaCentavos.valor), c.brutaCentavos.confianza],
-          [t("restaurantes.cfoVentas.descPromo"), pesosExactos(c.descuentoPromocionCentavos.valor), c.descuentoPromocionCentavos.confianza],
-          [t("restaurantes.cfoVentas.compensaciones"), pesosExactos(c.compensacionesCentavos.valor), c.compensacionesCentavos.confianza],
-          [t("restaurantes.cfoVentas.netaConIva"), pesosExactos(c.netaCentavos.valor), c.netaCentavos.confianza],
-          [t("restaurantes.cfoVentas.ivaEstimado"), pesosExactos(c.ivaEstimadoCentavos.valor), c.ivaEstimadoCentavos.confianza],
-          [t("restaurantes.cfoVentas.netaSinIva"), pesosExactos(c.netaSinIvaCentavos.valor), c.netaSinIvaCentavos.confianza],
+          [t("restaurantes.cfoVentas.bruta"), pesosExactos(c.brutaCentavos.valor), ETIQUETA_CONFIANZA[c.brutaCentavos.confianza]],
+          [t("restaurantes.cfoVentas.descPromo"), pesosExactos(c.descuentoPromocionCentavos.valor), ETIQUETA_CONFIANZA[c.descuentoPromocionCentavos.confianza]],
+          [t("restaurantes.cfoVentas.compensaciones"), pesosExactos(c.compensacionesCentavos.valor), ETIQUETA_CONFIANZA[c.compensacionesCentavos.confianza]],
+          [t("restaurantes.cfoVentas.netaConIva"), pesosExactos(c.netaCentavos.valor), ETIQUETA_CONFIANZA[c.netaCentavos.confianza]],
+          [t("restaurantes.cfoVentas.ivaEstimado"), pesosExactos(c.ivaEstimadoCentavos.valor), ETIQUETA_CONFIANZA[c.ivaEstimadoCentavos.confianza]],
+          [t("restaurantes.cfoVentas.netaSinIva"), pesosExactos(c.netaSinIvaCentavos.valor), ETIQUETA_CONFIANZA[c.netaSinIvaCentavos.confianza]],
         ]}
       />
       )}
@@ -171,7 +180,8 @@ function FormaPago({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: 
     <ChartCard titulo={t("restaurantes.cfoVentas.formaPago")} subtitulo={t("restaurantes.cfoVentas.formaPagoSub")} tamano="M">
       <Dona segmentos={filas.map((f) => ({ etiqueta: etiquetaFormaPago(f.formaPago), valor: f.netaCentavos }))} formato={pesos} sinDatos={t("restaurantes.cfoVentas.sinVentas")} />
       {filas.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1">
+        <div className="mt-2 flex flex-wrap items-center gap-1">
+          <span className="text-xs text-muted-foreground">{t("restaurantes.cfoVentas.verPedidosGrupo")}</span>
           {filas
             .filter((f) => f.formaPago !== "sin_dato")
             .map((f) => (
@@ -190,7 +200,7 @@ function PropinasYCancelaciones({ d, abrir }: { readonly d: VentasVista; readonl
   const c = d.cancelaciones;
   return (
     <div className="kpis k3" data-testid="ventas-estadisticas">
-      <StatCard icon={HandCoins} label={t("restaurantes.cfoVentas.propinas")} value={pesos(p.tarjetaCentavos.valor)} nota={p.nota || t("restaurantes.cfoVentas.notaPropina")} {...(p.tarjetaCentavos.valor === null ? { sinDato: t("restaurantes.cfoVentas.sinPropinas") } : {})} />
+      <StatCard icon={HandCoins} label={t("restaurantes.cfoVentas.propinas")} value={pesos(p.tarjetaCentavos.valor)} nota={t("restaurantes.cfoVentas.notaPropina")} {...(p.tarjetaCentavos.valor === null ? { sinDato: t("restaurantes.cfoVentas.sinPropinas") } : {})} />
       <StatCard icon={Ban} label={t("restaurantes.cfoVentas.cancelados")} value={entero(c.cancelados)} nota={c.cancelacionPct.valor === null && c.cancelados === 0 ? t("restaurantes.cfoVentas.sinCancelaciones") : t("restaurantes.cfoVentas.canceladosNota", { monto: pesosExactos(c.canceladosCentavos), pct: textoCifra(c.cancelacionPct, "pct") })} />
       <StatCard icon={Ban} label={t("restaurantes.cfoVentas.noRecogidos")} value={entero(c.noRecogidos)} nota={pesosExactos(c.noRecogidosCentavos)} />
       <div className="flex flex-wrap items-center gap-1 col-span-full">

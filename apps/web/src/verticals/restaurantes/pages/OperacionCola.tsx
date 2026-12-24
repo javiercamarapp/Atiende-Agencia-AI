@@ -8,6 +8,7 @@ import type { Clave } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { ColaSalida, TarjetaPedido as TarjetaPedidoDato } from "@atiende/domain-restaurantes/operacion";
 import { Hourglass, Inbox, Volume2, VolumeX, WifiOff } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { TarjetaPedido } from "../components/operacion/TarjetaPedido.tsx";
 import { SILENCIO_MS, crearAlertaRepetida, vibrarAviso } from "../lib/alerta-pedido-nuevo.ts";
@@ -92,6 +93,7 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
   }, [cargar]);
 
   const pedidos = cola?.pedidos ?? [];
+  const conProblema = pedidos.filter((p) => p.estado === "problema").length;
   const pendientes = useMemo(() => pedidos.filter((p) => p.estado === "pending"), [pedidos]);
   const sinReconocer = useMemo(() => pendientes.filter((p) => !reconocidos.has(p.id)), [pendientes, reconocidos]);
 
@@ -225,7 +227,7 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
               {t("restaurantes.operacion.sonidoActivado")}
             </Button>
           ) : (
-            <Button type="button" className="h-auto min-h-14 w-full whitespace-normal py-2 text-lg" onClick={() => void activarSonido()} iconLeft={<VolumeX className="size-5" aria-hidden="true" />}>
+            <Button type="button" variant="outline" className="h-auto min-h-14 w-full whitespace-normal py-2 text-lg" onClick={() => void activarSonido()} iconLeft={<VolumeX className="size-5" aria-hidden="true" />}>
               {t("restaurantes.operacion.cola.activarSonido")}
             </Button>
           )}
@@ -233,10 +235,19 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
           <p className="text-sm text-muted-foreground">{t("restaurantes.operacion.avisoSonidoLimites")}</p>
         </div>
 
+        {conProblema > 0 && (
+          <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-[18px] bg-destructive-tint px-4 py-3 text-ui text-destructive">
+            <span>{conProblema === 1 ? t("restaurantes.operacion.cola.problemaUno") : t("restaurantes.operacion.cola.problemaVarios", { n: conProblema })}</span>
+            <Button asChild variant="outline" className="h-12">
+              <Link to={`/restaurantes/${orgSlug}/pedidos`}>{t("restaurantes.operacion.cola.problemaVer")}</Link>
+            </Button>
+          </div>
+        )}
+
         <Tabs value={pestana} onValueChange={(v) => setPestana(v as PestanaCola)}>
           <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
             {PESTANAS_COLA.map((pes) => (
-              <TabsTrigger aria-controls={undefined} key={pes.valor} value={pes.valor} className="h-12 text-base" data-testid={`pestana-${pes.valor}`}>
+              <TabsTrigger aria-controls={undefined} key={pes.valor} value={pes.valor} className="h-12 justify-center text-base" data-testid={`pestana-${pes.valor}`}>
                 {pes.etiqueta}
                 <StatusBadge tone={pes.valor === "nuevos" && conteos.nuevos > 0 ? "danger" : "neutral"} dot={false} className="ml-1.5 text-sm" aria-label={t("restaurantes.operacion.cola.conteoAria", { n: conteos[pes.valor] })}>
                   {conteos[pes.valor]}

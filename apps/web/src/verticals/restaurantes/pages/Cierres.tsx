@@ -3,7 +3,7 @@
 // terminados que aún no tienen cierre se ofrecen con un botón REAL que llama al API (idempotente: repetirlo devuelve el mismo cierre).
 // Un cierre generado no se recalcula: se rotula con su hora de generación. Sin dato = "—" con su razón (nunca 0 inventado).
 import { useCallback, useEffect, useState } from "react";
-import { CalendarCheck, CircleSlash, Clock, DollarSign, ShoppingBag, Receipt } from "lucide-react";
+import { CalendarCheck, CircleSlash, Clock, DollarSign, Lock, ShoppingBag, Receipt } from "lucide-react";
 import { BarChartSimple, ChartCard, Dona, Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, Selector, PageContainer, PageHeader, StatCard, notify, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesCierres } from "@atiende/ui/i18n/restaurantes/cierres";
@@ -104,13 +104,7 @@ export function CierresPage({ apiBaseUrl, token, propertyId, role, fetchImpl }: 
       />
 
       {!puedeVer ? (
-        <Callout tone="info">
-          {t("restaurantes.cierres.soloRoles.inicio")}
-          {/* // i18n-ignorar: owner/admin son los nombres de rol del sistema, iguales en ambos idiomas */}
-          <strong className="text-foreground">owner</strong>/<strong className="text-foreground">admin</strong>
-          {t("restaurantes.cierres.soloRoles.fin")}
-          <strong className="text-foreground">{role}</strong>.
-        </Callout>
+        <EstadoVacio icon={Lock} titulo={t("restaurantes.cierres.sinAcceso")} mensaje={t("restaurantes.cierres.soloRoles.inicio")} />
       ) : datos.estado === "cargando" ? (
         <EstadoCargando etiqueta={t("restaurantes.cierres.cargando")} />
       ) : datos.estado === "no_disponible" ? (
@@ -179,7 +173,8 @@ function Contenido({
         </ChartCard>
       ) : null}
 
-      <Card>
+      {lista.cierres.length > 0 ? (
+      <Card className="flush">
         <CardHeader className="pb-2">
           <CardTitle>{esDia ? t("restaurantes.cierres.anteriores.dia") : t("restaurantes.cierres.anteriores.semana")}</CardTitle>
         </CardHeader>
@@ -210,6 +205,7 @@ function Contenido({
           />
         </CardContent>
       </Card>
+      ) : null}
     </div>
   );
 }
@@ -255,7 +251,7 @@ function Detalle({ cierre, esDia }: { readonly cierre: CierreFila; readonly esDi
       </div>
 
       <div className="grid g21 items-start">
-      <Card>
+      <Card className="flush">
         <CardHeader className="pb-2">
           <CardTitle>{t("restaurantes.cierres.porCanal")}</CardTitle>
         </CardHeader>
@@ -275,13 +271,13 @@ function Detalle({ cierre, esDia }: { readonly cierre: CierreFila; readonly esDi
           />
         </CardContent>
       </Card>
-        <ChartCard titulo={t("restaurantes.cierres.porCanal")} tamano="S">
+        <ChartCard titulo={t("restaurantes.cierres.porCanalVentas")} tamano="S">
           <Dona segmentos={cierre.porCanal.filter((c) => c.ventasCentavos > 0).map((c) => ({ etiqueta: etiquetaCanal(c.canal, t), valor: c.ventasCentavos }))} formato={formatoMxn} />
         </ChartCard>
       </div>
 
       {cierre.porDia ? (
-        <Card>
+        <Card className="flush">
           <CardHeader className="pb-2">
             <CardTitle>{t("restaurantes.cierres.porDia")}</CardTitle>
           </CardHeader>

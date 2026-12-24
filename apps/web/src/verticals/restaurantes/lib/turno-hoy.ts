@@ -1,6 +1,6 @@
 // Modelo de presentacion del tablero «Turno de hoy» (PLAN-PANEL-OPERADOR §2.5 y boceto D). Funcion pura: recibe lo que mando el servidor y devuelve
 // las tarjetas con su valor o, si falta el dato, el MOTIVO por el que no se muestra. Regla de la casa: nunca un 0 inventado; un 0 solo sale cuando
-// el servidor lo midio (p. ej. 0 cancelados). Lo que el contrato aun no trae (hora pico) queda en «—» con su motivo.
+// el servidor lo midio (p. ej. 0 cancelados).
 import { etiquetasTraducidas, formatMoney, traductorActivo } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import { fechaHoraEsMx, horaEsMx } from "../../../lib/formato-fecha.ts";
@@ -9,7 +9,7 @@ import { SEMAFORO_EN_CAMINO_ROJO_MIN } from "@atiende/domain-restaurantes/operac
 
 const tr = traductorActivo(restaurantesOperacion);
 
-export type ClaveTarjeta = "pedidos" | "ventas" | "ticket" | "puntuales" | "entrega" | "cancelados" | "horaPico" | "choferTop";
+export type ClaveTarjeta = "pedidos" | "ventas" | "ticket" | "puntuales" | "entrega" | "cancelados" | "choferTop";
 
 export interface TarjetaTurno {
   readonly clave: ClaveTarjeta;
@@ -20,21 +20,31 @@ export interface TarjetaTurno {
   readonly sinDato?: string;
 }
 
-/** Zona del negocio (Merida): el corte se muestra SIEMPRE en ella, nunca en la zona del navegador de quien mira. */
+/** Zona por omision si el servidor no dice la de la sucursal: el corte nunca se muestra en la zona del navegador de quien mira. */
 export const ZONA_NEGOCIO = "America/Merida";
 
-/** «21 oct 2026, 6:00 p.m. – 2:00 a.m. (hora de Mérida)»: el corte que devolvio el servidor, sin reinterpretarlo en la zona local. */
+/** «21 oct 2026, 6:00 p.m. – 2:00 a.m. (hora de la sucursal)»: el corte que devolvio el servidor, sin reinterpretarlo en la zona local. */
 export function etiquetaCorte(corte: OperacionHoy["corte"]): string {
-  return tr("restaurantes.operacion.turno.corteZona", { desde: fechaHoraEsMx(corte.desde, ZONA_NEGOCIO), hasta: horaEsMx(corte.hasta, ZONA_NEGOCIO) });
+  const zona = corte.zona ?? ZONA_NEGOCIO;
+  return tr("restaurantes.operacion.turno.corteZona", { desde: fechaHoraEsMx(corte.desde, zona), hasta: horaEsMx(corte.hasta, zona) });
 }
 
 /** Etiqueta del canal en el idioma activo (i18n): cada lectura traduce; un canal desconocido se muestra tal cual. */
 export const ETIQUETA_CANAL: Readonly<Record<string, string>> = etiquetasTraducidas(
-  ["whatsapp", "voz", "llamada", "mostrador", "web"] as const,
+  ["whatsapp", "voz", "llamada", "mostrador", "web", "admin"] as const,
   (c) => `restaurantes.operacion.canal.${c}` as const,
   restaurantesOperacion,
 );
-export const etiquetaCanal = (c: string): string => ETIQUETA_CANAL[c] ?? c;
+/** Nombres propios: iguales en los dos idiomas. */
+const NOMBRE_PLATAFORMA: Readonly<Record<string, string>> = { rappi: "Rappi", uber: "Uber Eats" };
+
+/** Motivos cerrados de cancelacion; un texto que no esta en la lista cuenta como «Otro motivo». */
+const ETIQUETA_CANCELADO: Readonly<Record<string, string>> = etiquetasTraducidas(
+  ["cliente_desistio", "sin_producto", "fuera_de_zona", "duplicado", "error_agente", "otro", "sin_motivo"] as const,
+  (m) => `restaurantes.operacion.turno.motivo.${m}` as const,
+  restaurantesOperacion,
+);
+export const etiquetaCanal = (c: string): string => ETIQUETA_CANAL[c] ?? NOMBRE_PLATAFORMA[c] ?? c;
 
 const dinero = (n: number) => `$${formatMoney(n)}`;
 const min = (n: number) => tr("restaurantes.operacion.minutos", { min: Math.round(n) });
@@ -46,7 +56,7 @@ export function tarjetasTurno(h: OperacionHoy): readonly TarjetaTurno[] {
   const { pct, evaluados, umbralMin } = h.puntuales;
   const choferes = h.efectivoPorChofer.choferes;
   const top = h.efectivoPorChofer.disponible ? [...choferes].sort((a, b) => b.entregas - a.entregas)[0] : undefined;
-  const motivosCancel = Object.entries(h.cancelados.porMotivo).filter(([, n]) => n > 0).map(([m, n]) => `${m.replace(/_/g, " ")}: ${n}`);
+  const motivosCancel = Object.entries(h.cancelados.porMotivo).filter(([, n]) => n > 0).map(([m, n]) => `${ETIQUETA_CANCELADO[m] ?? ETIQUETA_CANCELADO["otro"]}: ${n}`);
 
   return [
     { clave: "pedidos", label: tr("restaurantes.operacion.turno.pedidos"), value: String(h.pedidos.total), nota: sinPedidos ? tr("restaurantes.operacion.turno.sinPedidos") : tr("restaurantes.operacion.turno.enCurso", { n: enCurso }) },
@@ -65,7 +75,6 @@ export function tarjetasTurno(h: OperacionHoy): readonly TarjetaTurno[] {
         : {}),
     },
     { clave: "cancelados", label: tr("restaurantes.operacion.turno.cancelados"), value: String(h.cancelados.total), nota: motivosCancel.length ? motivosCancel.join(" · ") : tr("restaurantes.operacion.turno.sinCancelaciones") },
-    { clave: "horaPico", label: tr("restaurantes.operacion.turno.horaPico"), value: "—", sinDato: tr("restaurantes.operacion.turno.horaPicoSinDato") },
     {
       clave: "choferTop", label: tr("restaurantes.operacion.turno.choferTop"), value: top ? top.nombre : "—",
       ...(top ? { nota: tr("restaurantes.operacion.turno.entregas", { count: top.entregas }) } : { sinDato: tr(h.efectivoPorChofer.disponible ? "restaurantes.operacion.turno.sinEntregasChoferes" : "restaurantes.operacion.turno.choferNoDisponible") }),

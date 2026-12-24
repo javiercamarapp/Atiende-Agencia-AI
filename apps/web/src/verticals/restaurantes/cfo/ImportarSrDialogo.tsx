@@ -170,7 +170,7 @@ export function ImportarSrDialogo({ abierto, onCerrar, api, sucursales, onTermin
       onOpenChange={(o) => {
         if (!o) cerrar();
       }}
-      titulo={t("restaurantes.cfoSr.seccionImportar")}
+      titulo={t("restaurantes.cfoSr.importarReporte")}
       subtitulo={t("restaurantes.cfoSr.dialogoSub")}
       anchoClase="max-w-3xl"
       bloquearCierre={trabajando}
@@ -361,7 +361,7 @@ export function ImportarSrDialogo({ abierto, onCerrar, api, sucursales, onTermin
               {vista.omitidos > 0 ? t("restaurantes.cfoSr.omitidos", { n: entero(vista.omitidos) }) : ""}
               {vista.fechaMin && vista.fechaMax ? t("restaurantes.cfoSr.fechas", { desde: vista.fechaMin, hasta: vista.fechaMax }) : ""}.
             </p>
-            <p className="m-0 text-xs text-muted-foreground">{vista.avisoAlias} {t("restaurantes.cfoSr.huella", { huella: vista.huella.slice(0, 12) })}</p>
+            <p className="m-0 text-xs text-muted-foreground">{vista.avisoAlias}</p>
             {vista.advertencias.length > 0 && (
               <Callout tone="warning">
                 <ul className="m-0 list-disc pl-4">

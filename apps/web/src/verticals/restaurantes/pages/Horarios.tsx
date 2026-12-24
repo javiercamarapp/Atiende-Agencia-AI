@@ -8,6 +8,7 @@ import { Button, CargandoLogo, EstadoError, EstadoVacio, PageContainer, PageHead
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { NOMBRES_DIAS, fetchPoliticaSucursal, fetchPuentes, type Puente, type TurnoHorario } from "../lib/modelo-pm-client.ts";
+import { etiquetaFecha as fechaPuente } from "../cfo/filtros-url.ts";
 import { ReglasSucursal } from "./ReglasSucursal.tsx";
 
 const GESTION = new Set(["owner", "admin"]);
@@ -69,7 +70,7 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
                 setEditando((e) => !e);
               }}
             >
-              {t("restaurantes.enVivo.horarios.editar")}
+              {t(editando ? "restaurantes.enVivo.horarios.cerrarEdicion" : "restaurantes.enVivo.horarios.editar")}
             </Button>
           ) : null
         }
@@ -91,9 +92,9 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
                     <li
                       key={dia}
                       aria-current={esHoy ? "date" : undefined}
-                      className={`flex min-h-24 flex-col gap-1 rounded-2xl border bg-card p-3 ${esHoy ? "border-action" : "border-border"}`}
+                      className={`flex min-h-20 flex-col gap-1 rounded-2xl border bg-card p-3 ${esHoy ? "border-action" : "border-border"}`}
                     >
-                      <span className="flex min-h-5 items-center justify-between text-xs font-semibold text-muted-foreground">
+                      <span className="flex min-h-6 items-center justify-between text-xs font-semibold text-muted-foreground">
                         {NOMBRES_DIAS[dia]}
                         {esHoy ? <span className="rounded-full bg-soft px-2 py-0.5 text-primary-ink normal-case tracking-normal">{t("restaurantes.enVivo.horarios.hoy")}</span> : null}
                       </span>
@@ -103,7 +104,7 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
                         turnos.map((h, i) => (
                           <span key={i} className="text-base font-semibold tabular-nums text-foreground">
                             {h.abre}–{h.cierra}
-                            {h.cierra <= h.abre ? <sup className="ml-0.5 text-xs font-normal text-muted-foreground">+1</sup> : null}
+                            {h.cierra <= h.abre ? <sup title={t("restaurantes.enVivo.horarios.cruza")} className="ml-0.5 text-xs font-normal text-muted-foreground">+1</sup> : null}
                           </span>
                         ))
                       )}
@@ -113,16 +114,16 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
               </ol>
             )}
           </section>
-          <section aria-label={t("restaurantes.enVivo.horarios.puentes")} className="flex flex-col gap-2 card p-3">
+          <section aria-label={t("restaurantes.enVivo.horarios.puentes")} className="flex flex-col gap-2 card p-[18px]">
             <h2 className="sec-t">{t("restaurantes.enVivo.horarios.puentes")}</h2>
             {puentesProximos(estado.puentes, propertyId, hoy).length === 0 ? (
-              <EstadoVacio variante="fila" compacto mensaje={t("restaurantes.enVivo.horarios.sinPuentes")} />
+              <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.enVivo.horarios.sinPuentes")}</p>
             ) : (
               <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid="horarios-puentes">
                 {puentesProximos(estado.puentes, propertyId, hoy).map((p) => (
                   <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 px-1 py-1 text-sm">
                     <span className="font-semibold tabular-nums text-foreground">
-                      {p.fechaDesde === p.fechaHasta ? p.fechaDesde : t("restaurantes.enVivo.horarios.rango", { desde: p.fechaDesde, hasta: p.fechaHasta })}
+                      {p.fechaDesde === p.fechaHasta ? fechaPuente(p.fechaDesde) : t("restaurantes.enVivo.horarios.rango", { desde: fechaPuente(p.fechaDesde), hasta: fechaPuente(p.fechaHasta) })}
                     </span>
                     <span className="text-muted-foreground">
                       {[p.horario.length === 0 ? t("restaurantes.enVivo.horarios.puenteCerrado") : p.horario.map((h) => `${h.abre}–${h.cierra}`).join(", "), p.motivo].filter(Boolean).join(" · ")}

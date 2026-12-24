@@ -181,13 +181,13 @@ export function AutopilotoReglasDialogo({
           <FormField label={t("restaurantes.autopiloto.reglas.noRecogidoMinutos")} error={errores.noRecogidoMinutos} hint={t("restaurantes.autopiloto.reglas.noRecogidoAyuda")}>
             <Input inputMode="numeric" value={form.noRecogidoMinutos} onChange={(e) => set("noRecogidoMinutos", e.target.value)} />
           </FormField>
-          <FormField label={t("restaurantes.autopiloto.reglas.completadoHoras")} error={errores.completadoHoras}>
+          <FormField label={t("restaurantes.autopiloto.reglas.completadoHoras")} error={errores.completadoHoras} hint={t("restaurantes.autopiloto.reglas.completadoAyuda")}>
             <Input inputMode="numeric" value={form.completadoHoras} onChange={(e) => set("completadoHoras", e.target.value)} />
           </FormField>
-          <FormField label={t("restaurantes.autopiloto.reglas.topeDescuento")} error={errores.compensacionTopePct}>
+          <FormField label={t("restaurantes.autopiloto.reglas.topeDescuento")} error={errores.compensacionTopePct} hint={t("restaurantes.autopiloto.reglas.topeAyuda")}>
             <Input inputMode="numeric" value={form.compensacionTopePct} onChange={(e) => set("compensacionTopePct", e.target.value)} />
           </FormField>
-          <FormField label={t("restaurantes.autopiloto.reglas.extraMinutos")} error={errores.saturacionExtraMinutos}>
+          <FormField label={t("restaurantes.autopiloto.reglas.extraMinutos")} error={errores.saturacionExtraMinutos} hint={t("restaurantes.autopiloto.reglas.extraAyuda")}>
             <Input inputMode="numeric" value={form.saturacionExtraMinutos} onChange={(e) => set("saturacionExtraMinutos", e.target.value)} />
           </FormField>
           <FormField label={t("restaurantes.autopiloto.reglas.umbral1")} error={errores.saturacionUmbral1} hint={t("restaurantes.autopiloto.reglas.vacioApagado")}>
