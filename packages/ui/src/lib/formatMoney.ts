@@ -2,18 +2,9 @@ import { idiomaActivo } from "../i18n/activo.ts";
 import { crearFormatos } from "../i18n/formato.ts";
 
 /**
- * auditoria-2/frontend [BAJO]: ninguna pantalla usaba separador de miles -- 15
- * ocurrencias de `` `$${x.toFixed(2 o 0)}` `` concatenado a mano en
- * FolioPanel/Resumen/Reservas/BackOffice/Mantenimiento, sin ningún punto único que
- * garantizara consistencia (un total de $12,500.00 se leía "$12500.00"). Solo
- * formatea la parte NUMÉRICA con separador de miles (`es-MX`) -- el llamador sigue
- * anteponiendo "$"/agregando "MXN" como ya hacía, para no cambiar el estilo visual
- * existente en un solo commit, solo corregir la legibilidad de montos de 5+ dígitos.
- * `packages/domain-hotel/src/money.ts` sigue siendo el único lugar que REDONDEA
- * dinero (`roundCurrency`) -- esta función nunca calcula, solo formatea un número que
- * el backend ya calculó.
+ * Formatea la parte NUMÉRICA de un monto con separador de miles; quien llama antepone "$" o agrega "MXN". Nunca calcula ni
+ * redondea: el monto ya viene calculado del backend.
  */
-//
 // i18n (P2-4 de la revision #744/#748): delega en `crearFormatos(idiomaActivo())`, el mismo formateador de `useFormatos()`, para que
 // haya UN solo formato canonico. En espanol da exactamente lo de siempre (es-MX); en ingles, en-US (mismos separadores).
 export function formatMoney(amount: number, decimals: 0 | 2 = 2): string {

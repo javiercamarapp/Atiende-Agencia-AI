@@ -4,6 +4,7 @@ import type { restaurantesHistorial } from "../historial.ts";
 import type { restaurantesComandas } from "../comandas.ts";
 import type { restaurantesConversaciones } from "../conversaciones.ts";
 import type { restaurantesAvisos } from "../avisos.ts";
+import type { restaurantesAvisosCorreo } from "../avisosCorreo.ts";
 import type { restaurantesAutomatizaciones } from "../automatizaciones.ts";
 
 export interface ModulosRestaurantesAutopiloto {
@@ -12,5 +13,6 @@ export interface ModulosRestaurantesAutopiloto {
   readonly restaurantesComandas: typeof restaurantesComandas;
   readonly restaurantesConversaciones: typeof restaurantesConversaciones;
   readonly restaurantesAvisos: typeof restaurantesAvisos;
+  readonly restaurantesAvisosCorreo: typeof restaurantesAvisosCorreo;
   readonly restaurantesAutomatizaciones: typeof restaurantesAutomatizaciones;
 }

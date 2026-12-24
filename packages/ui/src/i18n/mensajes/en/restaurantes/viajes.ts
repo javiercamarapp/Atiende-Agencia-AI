@@ -18,7 +18,7 @@ export const restaurantesViajesEn: Traduccion<typeof restaurantesViajes> = {
   "restaurantes.viajes.errorSinRed": "No connection. Nothing went out; tap Sent out again.",
   "restaurantes.viajes.titulo": "Trips",
   "restaurantes.viajes.cargando": "Loading Trips…",
-  "restaurantes.viajes.noDisponible": "Not available yet: dispatching orders to drivers turns on once the operator panel server is ready.",
+  "restaurantes.viajes.noDisponible": "Not available yet: Atiende turns it on for your account.",
   "restaurantes.viajes.choferSinNombre": "Unnamed driver",
   "restaurantes.viajes.porSalirAria": "Ready to go",
   "restaurantes.viajes.porSalir": "Ready to go ({n})",

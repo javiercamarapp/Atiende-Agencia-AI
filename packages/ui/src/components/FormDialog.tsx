@@ -85,7 +85,7 @@ export function FormDialog({
   const cuerpo = (
     <>
       <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-      <div className="mt-auto flex flex-col-reverse items-stretch justify-end gap-2 pt-4 md:flex-row md:items-center">{pie}</div>
+      <div className="mt-auto flex flex-col-reverse items-stretch justify-end gap-2 pt-4 md:flex-row md:flex-wrap md:items-center">{pie}</div>
     </>
   );
 
@@ -144,7 +144,7 @@ export function FormDialog({
 
           {onGuardar ? (
             <form
-              className="flex min-h-0 flex-col p-5 md:pt-10 max-md:pb-[calc(1.25rem+var(--safe-area-bottom))]"
+              className="flex min-h-0 min-w-0 flex-col p-5 md:pt-10 max-md:pb-[calc(1.25rem+var(--safe-area-bottom))]"
               onSubmit={(e) => {
                 e.preventDefault();
                 if (!guardando && !guardarDeshabilitado) onGuardar();
@@ -153,7 +153,7 @@ export function FormDialog({
               {cuerpo}
             </form>
           ) : (
-            <div className="flex min-h-0 flex-col p-5 md:pt-10 max-md:pb-[calc(1.25rem+var(--safe-area-bottom))]">{cuerpo}</div>
+            <div className="flex min-h-0 min-w-0 flex-col p-5 md:pt-10 max-md:pb-[calc(1.25rem+var(--safe-area-bottom))]">{cuerpo}</div>
           )}
         </div>
         {/* Despues del contenido en el DOM: el foco inicial cae en el primer campo, no en la x (que sigue arriba a la derecha por ser absoluta). */}

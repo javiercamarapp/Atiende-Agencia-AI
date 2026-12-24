@@ -164,13 +164,14 @@ export function ChatDatosShell({
 
   return (
     <div
-      className={panel ? "copiloto relative h-full min-h-0 overflow-y-auto overflow-x-hidden px-3 pt-3" : "copiloto relative min-h-[calc(100dvh-8rem)] overflow-hidden px-4 pt-4"}
+      className={panel ? "copiloto relative h-full min-h-0 overflow-y-auto overflow-x-hidden px-3 pt-3" : "copiloto relative min-h-[calc(100dvh-8rem)] overflow-clip pt-4 md:px-4"}
       ref={raiz}
       data-testid="copiloto-shell"
       data-cop=""
       data-variante={variante}
     >
-      <CampoPixeles color="hsl(var(--copiloto-acento))" />
+      {/* Solo en la portada: con conversación, los puntos quedaban detrás del texto. */}
+      {hayConversacion ? null : <CampoPixeles color="hsl(var(--copiloto-acento))" />}
 
       {puedeHistorial ? (
         <div data-cop="hist-fila-boton" className="relative flex justify-end mb-6">
@@ -195,14 +196,14 @@ export function ChatDatosShell({
         ref={cuerpo}
         data-hay-conversacion={hayConversacion || undefined}
         data-cop="cuerpo"
-        className={`relative flex flex-col items-center ${panel ? "px-1 pb-4" : "px-4 pb-8"} ${
+        className={`relative flex flex-col items-center ${panel ? "px-1 pb-4" : "px-1 pb-8 md:px-4"} ${
           hayConversacion ? (panel ? "min-h-[calc(100%-3rem)] justify-end" : "min-h-[calc(100dvh-8rem)] justify-end") : panel ? "pt-6" : "pt-16 md:pt-24"
         }`}
       >
         {!hayConversacion ? <CopilotoPortada textos={textos} compacta={panel} /> : null}
 
         {hayConversacion ? (
-          <div ref={hilo} data-cop-hilo="" role="log" aria-live="polite" aria-label={t("conversacionAria")} className={`w-full ${panel ? "max-w-full" : "max-w-2xl"} space-y-5 mb-6`}>
+          <div ref={hilo} data-cop-hilo="" role="log" aria-live="polite" aria-label={t("conversacionAria")} className={`w-full scroll-mb-48 ${panel ? "max-w-full" : "max-w-2xl"} space-y-5 mb-6`}>
             {abriendo ? (
               <p className="text-sm text-muted-foreground" role="status">
                 {t("abriendo")}
@@ -236,7 +237,7 @@ export function ChatDatosShell({
 
         {!hayConversacion && categoriasVisibles ? <CopilotoCategorias id={idCategorias} categorias={categorias} onElegir={preguntarChip} compacta={panel} /> : null}
 
-        <div data-cop="dock" className={`w-full flex justify-center sticky ${panel ? "bottom-0" : "bottom-[calc(63px+var(--safe-area-bottom))] md:bottom-0"}`}>
+        <div data-cop="dock" className={`w-full flex justify-center sticky ${panel ? "bottom-0" : "bottom-3 max-[860px]:bottom-[calc(84px+var(--safe-area-bottom))]"}`}>
           <CopilotoCompositor
             valor={texto}
             onCambia={setTexto}

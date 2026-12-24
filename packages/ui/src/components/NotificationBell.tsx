@@ -1,4 +1,4 @@
-// Campana de notificaciones compartida (6 verticales + superadmin), identica a la de Likida
+// Campana de notificaciones compartida (panel y superadmin), identica a la de Likida
 // (`admin/notificaciones.tsx`): NO abre un dropdown, lleva a la pagina de notificaciones, y avisa con un
 // PUNTO rojo SIN numero cuando hay alguna sin leer; el punto se apaga al leerlas. El boton mide lo que el
 // boton de barra de Likida (`dashboard/barra-acciones.tsx::BOTON_BARRA`): h-8 w-8, rounded-lg, hairline,

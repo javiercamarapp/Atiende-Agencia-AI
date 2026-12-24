@@ -131,7 +131,7 @@ export function Heatmap({ celdas, etiquetasFilas = DIAS_CORTOS, filas = 7, colum
   const max = Math.max(...conDato.map((c) => c.valor), 0);
   const porClave = new Map(conDato.map((c) => [`${c.fila}:${c.columna}`, c.valor] as const));
   // El SVG nunca baja de 56rem (896 px) y su viewBox mide 896: escala >= 1, asi 11 unidades = >= 11 px (R17).
-  const IZQ = 32;
+  const IZQ = Math.max(32, Math.ceil(6.5 * Math.max(...etiquetasFilas.map((e) => e.length))) + 8);
   const TOP = 18;
   const LADO = 34;
   const ALTO = 20;
@@ -277,7 +277,7 @@ export function RankingBarras({ filas, formato = fmtDefecto, etiquetaOutlier = "
       {filas.map((f, i) => (
         <li key={f.id} data-testid="ranking-fila" className="flex items-center gap-3">
           <span className="w-5 shrink-0 text-right text-xs font-semibold tabular-nums text-muted-foreground">{f.posicion ?? i + 1}</span>
-          <span className="w-24 shrink-0 truncate text-xs sm:w-32" title={f.etiqueta}>
+          <span className="w-28 shrink-0 truncate text-xs sm:w-44" title={f.etiqueta}>
             {f.etiqueta}
           </span>
           <span className="h-5 flex-1 overflow-hidden rounded-md bg-sunken" aria-hidden="true">
@@ -342,7 +342,7 @@ export function BarrasAgrupadas({ series, grupos, formato = fmtDefecto, ariaLabe
       <div className="space-y-3">
         {visibles.map((g) => (
           <div key={g.etiqueta} data-testid="barras-grupo" className="flex items-start gap-3">
-            <div className="w-24 shrink-0 truncate pt-0.5 text-right text-xs text-muted-foreground sm:w-32" title={g.etiqueta}>
+            <div className="w-28 shrink-0 truncate pt-0.5 text-right text-xs text-muted-foreground sm:w-44" title={g.etiqueta}>
               {g.etiqueta}
             </div>
             <div className="min-w-0 flex-1 space-y-1">

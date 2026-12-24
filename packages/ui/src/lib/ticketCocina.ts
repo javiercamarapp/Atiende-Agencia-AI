@@ -29,7 +29,7 @@ export interface TicketPedidoFuente {
   readonly total: number;
   readonly items: readonly TicketPedidoItem[];
   readonly notes: string | null;
-  readonly paymentMethod: "efectivo" | "tarjeta" | null;
+  readonly paymentMethod: "efectivo" | "tarjeta" | "transferencia" | null;
   readonly createdAt: string;
   readonly estimatedDeliveryAt: string | null;
 }
@@ -255,7 +255,7 @@ export function construirTicketCocina(pedido: TicketPedidoFuente, opciones: Opci
   const notas = separarNotas(pedido.notes);
   const direccionLimpia = limpiarTexto(pedido.customerAddress);
   const canal: TicketCanal = notas.canal ?? (direccionLimpia ? "domicilio" : "sin_especificar");
-  const formaPago = pedido.paymentMethod === "tarjeta" ? "Tarjeta" : pedido.paymentMethod === "efectivo" ? "Efectivo" : "Por definir";
+  const formaPago = pedido.paymentMethod === "tarjeta" ? "Tarjeta" : pedido.paymentMethod === "efectivo" ? "Efectivo" : pedido.paymentMethod === "transferencia" ? "Transferencia" : "Por definir";
   return {
     folio: folioTicket(pedido.id),
     sucursal: limpiarTexto(pedido.branch) || "Sin sucursal",

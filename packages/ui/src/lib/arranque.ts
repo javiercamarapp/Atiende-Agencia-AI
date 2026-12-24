@@ -21,8 +21,8 @@ export const ARRANQUE_FUNDIDO_MS = 170;
 
 /** Cargador de pagina completa (CargandoLogo `pantalla`, fallbacks de ruta). */
 export const SELECTOR_CARGA_PAGINA = '[data-carga-tamano="pantalla"], [data-atiende-carga-ruta]';
-/** En el arranque tambien cuenta cualquier carga dentro del contenido principal. */
-export const SELECTOR_CARGA_INICIAL = `${SELECTOR_CARGA_PAGINA}, main [aria-busy="true"]`;
+/** En el arranque tambien cuenta cualquier carga dentro del contenido principal, menos el mapa: el panel ya se puede usar mientras llega. */
+export const SELECTOR_CARGA_INICIAL = `${SELECTOR_CARGA_PAGINA}, main [aria-busy="true"]:not([data-testid="mapa-entrega"], [data-testid="mapa-entrega"] *)`;
 const SIN_CAPA_EN_NAVEGACION = /(^|\/)login(\/|$)/;
 
 export type EstadoArranque = "activo" | "suelto";

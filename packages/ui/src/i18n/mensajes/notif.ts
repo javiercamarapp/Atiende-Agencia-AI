@@ -14,4 +14,13 @@ export const notif = {
   "notif.severidad.info": "Informativa",
   "notif.severidad.atencion": "Requiere atención",
   "notif.severidad.critica": "Crítica",
+  "notif.pagina.todas": "Todas",
+  "notif.pagina.categoria": "Categoría",
+  "notif.pagina.todasCategorias": "Todas las categorías",
+  "notif.pagina.descripcion": "Lo que necesita tu atención.",
+  "notif.pagina.filtros": "Filtros de notificaciones",
+  "notif.pagina.vacioTitulo": "Sin novedades.",
+  "notif.pagina.vacio": "Nada necesita tu atención en este momento.",
+  "notif.pagina.sinResultadosTitulo": "Sin resultados.",
+  "notif.pagina.sinResultados": "No hay notificaciones con este filtro.",
 } as const satisfies ModuloEs;

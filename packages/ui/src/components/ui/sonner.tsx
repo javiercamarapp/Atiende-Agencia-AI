@@ -13,7 +13,7 @@ type ToasterProps = React.ComponentProps<typeof Sonner>;
 // bg-card, sombra de elevacion y texto de 13 px; sin blur ni fuente de pantalla.
 // El error usa el par peligro/tinte de Likida (--bad sobre --badbg) en lugar del
 // bloque rojo solido. Este es el unico componente compartido detras de cada
-// llamada a toast() en toda la app: se corrige una vez y aplica a las 6 verticales.
+// llamada a toast() en toda la app: se corrige una vez y aplica en toda la consola.
 //
 // Tema: antes `theme="system"` (seguia solo al sistema operativo e ignoraba el
 // ThemeSelector). Ahora sigue la clase `dark` de <html>, la misma que alterna

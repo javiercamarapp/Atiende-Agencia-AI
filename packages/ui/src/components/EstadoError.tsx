@@ -25,7 +25,7 @@ export function EstadoError({
 }: {
   titulo?: string;
   mensaje?: string;
-  /** Nombre de la integración externa que falló (ej. "PMS Cloudbeds", "API de Atiende Hoteles"). */
+  /** Nombre de la integración externa que falló (ej. "Google Maps", "WhatsApp"). */
   integracion?: string;
   /** Marca el mensaje como bloqueo de credenciales en vez de error transitorio. */
   pendienteCredenciales?: boolean;

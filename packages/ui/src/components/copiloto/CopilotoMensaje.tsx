@@ -254,7 +254,7 @@ export function CopilotoMensajeVista({
       ) : null}
 
       {exito && ((mensaje.traza?.length ?? 0) > 0 || (mensaje.sources?.length ?? 0) > 0 || (mensaje.blocks ?? []).some((b) => b.tool !== TOOL_PROPONER_ACCION)) ? (
-        <div className="cop-evidencia ml-6">
+        <div className="cop-evidencia ml-6 !flex-row flex-wrap">
           {mensaje.traza && mensaje.traza.length > 0 ? <CopilotoTraza traza={mensaje.traza} duracionMs={mensaje.duracionMs} etiquetas={etiquetasHerramienta} /> : null}
           <CopilotoComoSeCalculo
             bloques={(mensaje.blocks ?? []).filter((b) => b.tool !== TOOL_PROPONER_ACCION)}

@@ -11,4 +11,5 @@ export const consolaEn: Traduccion<typeof consola> = {
   "consola.vacio.sinSucursal": "This business doesn't have any locations set up yet.",
   "consola.vacio.sinOrganizacion": "This organization isn't set up yet.",
   "consola.selector.sucursal": "Active location",
+  "consola.selector.todoElGrupo": "Whole group",
 };
