@@ -63,7 +63,7 @@ describe("RepartoExterno", () => {
     montar();
     await esperar();
     expect(porTestId("reparto-mensaje")!.textContent).toBe(MENSAJE);
-    expect(rendered!.container.textContent).toContain("Solo colonia y referencia");
+    expect(rendered!.container.textContent).toContain("Solo lleva colonia y referencia");
     click(porTestId("reparto-copiar")!);
     await esperar();
     expect(writeText).toHaveBeenCalledWith(MENSAJE);
@@ -97,7 +97,7 @@ describe("RepartoExterno", () => {
     montar();
     await esperar();
     expect(porTestId("reparto-asignar")).toBeNull();
-    expect(porTestId("reparto-asignacion")!.textContent).toContain("libérelo primero");
+    expect(porTestId("reparto-asignacion")!.textContent).toContain("libéralo primero");
   });
 
   it("el 409 del servidor no rompe la pantalla: vuelve a leer la asignacion vigente", async () => {
@@ -114,7 +114,7 @@ describe("RepartoExterno", () => {
     stub({ sinMigrar: true });
     montar();
     await esperar();
-    expect(rendered!.container.textContent).toContain("requiere la migración 119");
+    expect(rendered!.container.textContent).toContain("aún no están activos en tu cuenta");
     expect(porTestId("reparto-copiar")).toBeNull();
     rendered!.unmount();
     stub({ falla: true });
@@ -160,7 +160,7 @@ describe("pantalla Reparto", () => {
     stubPagina();
     rendered = renderComponent(<RepartoPage {...ctx("staff")} />);
     await esperar();
-    expect(porTestId("reparto-vigilancia-estado")!.textContent).toBe("Sin canal conectado");
+    expect(porTestId("reparto-vigilancia-estado")!.textContent).toBe("Sin conectar");
     expect(porTestId("reparto-promedio-asignacion")!.textContent).toBe("4.5 min");
     expect(porTestId("reparto-promedio-salida")!.textContent).toBe("Sin dato");
     expect(porTestId("reparto-config-guardar")).toBeNull();

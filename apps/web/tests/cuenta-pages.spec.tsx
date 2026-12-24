@@ -98,6 +98,52 @@ describe("Seguridad de la cuenta: sesiones activas", () => {
     expect(r.container.textContent).not.toContain("Safari en iOS");
   });
 
+  it("dos pasos: activar muestra el QR, confirma con el código y enseña los de recuperación una sola vez", async () => {
+    const enviados: unknown[] = [];
+    vi.stubGlobal(
+      "fetch",
+      api({
+        "/auth/2fa/setup": () => res({ secret: "CLAVEPRUEBA", otpauthUrl: "otpauth://totp/Atiende:ana?secret=CLAVEPRUEBA" }, 201),
+        "/auth/2fa/confirm": (init) => {
+          enviados.push(JSON.parse(init!.body as string));
+          return res({ enabled: true, backupCodes: ["AAAAA-BBBBB", "CCCCC-DDDDD"] });
+        },
+      }),
+    );
+    const r = await mountSeguridad();
+    expect(r.container.textContent).toContain("Al iniciar sesión, además del enlace");
+    click(boton(r, "Activar")!);
+    await settle();
+    expect(document.querySelector('svg[role="img"][aria-label^="Código QR"]')).not.toBeNull();
+    const campo = () => document.querySelector<HTMLInputElement>("#dos-pasos-codigo")!;
+    changeValue(campo(), "12");
+    await submitForm(document.querySelector<HTMLFormElement>('[role="dialog"] form')!);
+    await settle();
+    expect(enviados).toEqual([]);
+    changeValue(campo(), "123 456");
+    await submitForm(document.querySelector<HTMLFormElement>('[role="dialog"] form')!);
+    await settle();
+    expect(enviados).toEqual([{ code: "123456" }]);
+    expect(document.querySelector('[role="dialog"]')!.textContent).toContain("AAAAA-BBBBB");
+    expect(document.querySelector<HTMLButtonElement>('[role="dialog"] button[type="submit"]')!.disabled).toBe(true);
+    click(document.querySelector<HTMLInputElement>('[role="dialog"] input[type="checkbox"]')!);
+    await submitForm(document.querySelector<HTMLFormElement>('[role="dialog"] form')!);
+    await settle();
+    expect(document.body.textContent).not.toContain("AAAAA-BBBBB");
+    // Las sesiones ya abiertas siguen vigentes: se ofrece cerrarlas y «Dejarlas abiertas» no llama al servidor.
+    expect(dialogo()!.textContent).toContain("¿Cerrar tus otras sesiones");
+    click(botonDialogo("Dejarlas abiertas"));
+    await settle();
+    expect(dialogo()).toBeNull();
+  });
+
+  it("dos pasos: sin contraseña no deja activarla (no podría quitarla) y ofrece crearla", async () => {
+    vi.stubGlobal("fetch", api({ "/auth/account/estado": () => res({ ...ESTADO, hasPassword: false }) }));
+    const r = await mountSeguridad();
+    expect(boton(r, "Activar")).toBeFalsy();
+    expect(boton(r, "Enviarme un enlace para crearla")).toBeTruthy();
+  });
+
   it("base sin migrar: lo dice y ofrece cerrar las demas por el camino que ya funcionaba (revoke-sessions)", async () => {
     const llamadas: string[] = [];
     vi.stubGlobal(
@@ -111,7 +157,7 @@ describe("Seguridad de la cuenta: sesiones activas", () => {
       }),
     );
     const r = await mountSeguridad();
-    expect(r.container.textContent).toContain("todavía no está disponible en este ambiente, pero puedes cerrar tus otras sesiones");
+    expect(r.container.textContent).toContain("todavía no está disponible, pero puedes cerrar tus otras sesiones");
     click(boton(r, "Cerrar mis otras sesiones")!);
     await settle();
     expect(llamadas).toEqual([]);
@@ -253,7 +299,7 @@ describe("Seguridad de la cuenta: correo y Google", () => {
     vi.stubGlobal("fetch", api({ "/auth/account/estado": () => res({ ...ESTADO, google: { configured: false, available: true, identities: [] } }) }));
     const r = await mountSeguridad();
     expect(boton(r, "Vincular una cuenta de Google")!.hasAttribute("disabled")).toBe(true);
-    expect(r.container.textContent).toContain("pendiente de configurar");
+    expect(r.container.textContent).toContain("no está disponible por ahora");
   });
 
   it("regreso del flujo de Google: ?google_link=ok muestra el aviso y limpia la URL; un error muestra el mensaje", async () => {
@@ -348,8 +394,8 @@ describe("Seguridad de la cuenta compartida", () => {
     expect(r.container.querySelectorAll("h1")).toHaveLength(1);
     expect(r.container.querySelector("h1")!.textContent).toBe("Seguridad de la cuenta");
     for (const titulo of ["Correo", "Contraseña", "Google", "Sesiones activas"]) expect(r.container.textContent).toContain(titulo);
-    // Sin verificacion en dos pasos: no se finge una tarjeta que no existe.
-    expect(r.container.textContent).not.toContain("Verificación en dos pasos");
+    // Verificacion en dos pasos: tarjeta propia, conectada a /auth/2fa/*.
+    expect(r.container.textContent).toContain("Verificación en dos pasos");
     expect(r.container.textContent).toContain("ana@example.com");
   });
 

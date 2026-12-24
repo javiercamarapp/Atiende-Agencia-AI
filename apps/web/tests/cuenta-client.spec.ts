@@ -131,7 +131,7 @@ describe("compartido por las 6 verticales (PL-21)", () => {
   it("la lista cerrada de verticales coincide con las 6 del servidor y esVerticalCuenta rechaza el resto", () => {
     expect([...VERTICALES_CUENTA]).toEqual(["restaurantes"]);
     for (const v of VERTICALES_CUENTA) expect(esVerticalCuenta(v)).toBe(true);
-    for (const malo of ["", "superadmin", "../x", "Citas"]) expect(esVerticalCuenta(malo)).toBe(false);
+    for (const malo of ["", "superadmin", "../x", "Restaurantes"]) expect(esVerticalCuenta(malo)).toBe(false);
   });
 
   it.each(VERTICALES_CUENTA)("%s: la llave de sesion es la misma que usa el auth-client de la vertical", (v) => {

@@ -24,14 +24,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const CATALOGO = { verticales: ["hoteles", "restaurantes", "rentas", "licitaciones", "citas", "despachos"], metricas: ["llm_costo_micro_usd_mes", "minutos_voz_mes", "mensajes_mes", "sucursales", "asientos"], acciones: ["avisar", "cobrar", "pausar"] };
+const CATALOGO = { verticales: ["restaurantes"], metricas: ["llm_costo_micro_usd_mes", "minutos_voz_mes", "mensajes_mes", "sucursales", "asientos"], acciones: ["avisar", "cobrar", "pausar"] };
 const PLANES = [
   { id: "restaurantes-estandar", nombre: "Restaurantes - por agente de voz", vertical: "restaurantes", precioBaseMxn: 0, precioAsientoMxn: 799, asientosIncluidos: 1, activo: true, limites: [{ metrica: "llm_costo_micro_usd_mes", limite: 25_000_000, accion: "pausar" }], organizaciones: 0 },
-  { id: "rentas-estandar", nombre: "Rentas vacacionales - por configurar", vertical: "rentas", precioBaseMxn: null, precioAsientoMxn: null, asientosIncluidos: 0, activo: true, limites: [], organizaciones: 0 },
+  { id: "otro-giro-estandar", nombre: "Otro giro - por configurar", vertical: "otro_giro", precioBaseMxn: null, precioAsientoMxn: null, asientosIncluidos: 0, activo: true, limites: [], organizaciones: 0 },
 ];
 const ORGS = [
   { id: "o1", vertical: "restaurantes", name: "Los Taquitos de PM", slug: "taquitos", status: "active" },
-  { id: "o2", vertical: "citas", name: "Clinica Suspendida", slug: "clinica", status: "suspended" },
+  { id: "o2", vertical: "restaurantes", name: "Restaurante Suspendido", slug: "suspendido", status: "suspended" },
 ];
 
 function stub(opts: { disponible?: boolean; asignaciones?: unknown[]; onWrite?: (method: string, url: string, body: unknown) => void } = {}) {
@@ -61,15 +61,15 @@ describe("SuperAdminPlanesPage", () => {
     expect(t).toContain("Restaurantes - por agente de voz");
     expect(t).toContain("$799.00");
     expect(t).toContain("— por configurar");
-    expect(t).toContain("Costo de LLM al mes (USD): US$25.00 (pausar)");
-    expect(t).toContain("sin plan asignado");
+    expect(t).toContain("Gasto de IA al mes (US$): US$25.00 (pausar)");
+    expect(t).toContain("sin plan");
   });
 
   it("base sin migrar: aviso honesto y SIN botones de edicion ni de asignacion", async () => {
     stub({ disponible: false });
     rendered = render();
     await esperar();
-    expect(rendered.container.textContent).toContain("migración 0028 pendiente");
+    expect(rendered.container.textContent).toContain("todavía no está disponible en esta base");
     const botones = [...rendered.container.querySelectorAll("button")].map((b) => b.textContent?.trim());
     expect(botones).not.toContain("Nuevo plan");
     expect(botones).not.toContain("Asignar plan");
@@ -92,7 +92,7 @@ describe("SuperAdminPlanesPage", () => {
     const form = document.body.querySelector("#form-plan") as HTMLFormElement;
     changeValue(document.body.querySelector("#plan-id") as HTMLInputElement, "X");
     await submitForm(form);
-    expect(document.body.textContent).toContain("El id usa minúsculas");
+    expect(document.body.textContent).toContain("La clave usa minúsculas");
     expect(writes).toHaveLength(0);
 
     changeValue(document.body.querySelector("#plan-id") as HTMLInputElement, "restaurantes-pro");
@@ -130,7 +130,7 @@ describe("SuperAdminPlanesPage", () => {
     click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Asignar plan")!);
     const opciones = [...document.body.querySelectorAll("#asig-plan option")].map((o) => o.textContent);
     expect(opciones).toContain("Restaurantes - por agente de voz");
-    expect(opciones).not.toContain("Rentas vacacionales - por configurar");
+    expect(opciones).not.toContain("Otro giro - por configurar");
     const form = document.body.querySelector("#form-asignar") as HTMLFormElement;
     changeValue(document.body.querySelector("#asig-plan") as HTMLSelectElement, "restaurantes-estandar");
     changeValue(document.body.querySelector("#asig-motivo") as HTMLTextAreaElement, "corto");

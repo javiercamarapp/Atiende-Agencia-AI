@@ -81,7 +81,7 @@ describe("ClientesListPage -- cartera por nivel", () => {
     expect(kpis).toContain("$250.50");
     expect(kpis).toContain("5 pedidos");
     expect(kpis).toContain("******0001");
-    expect(kpis).toContain("último pedido hace 2 d");
+    expect(kpis).toContain("pidió hace 2 días");
   });
 
   it("pinta la distribucion por nivel de la cartera completa", async () => {
@@ -94,8 +94,8 @@ describe("ClientesListPage -- cartera por nivel", () => {
     expect(t).toContain("Gold · 3");
     expect(t).toContain("Blue · 4");
     expect(t).toContain("Sin nivel todavía: 1");
-    expect(t).toContain("Toda la cartera");
-    expect(t).toContain("No cambia con los filtros");
+    expect(t).toContain("Clientes por nivel");
+    expect(t).toContain("sin importar los filtros");
     expect(q("[data-testid='distribucion-tier']")!.getAttribute("aria-label")).toBeNull();
     expect(q("[data-testid='distribucion-tier-nota']")).toBeNull();
   });
@@ -105,14 +105,14 @@ describe("ClientesListPage -- cartera por nivel", () => {
     montar();
     expect(q("[data-testid='distribucion-tier'] [role='status']")?.textContent).toContain("Cargando");
     await esperar();
-    expect(q("[data-testid='distribucion-tier-nota']")!.textContent).toContain("por frecuencia");
+    expect(q("[data-testid='distribucion-tier-nota']")!.textContent).toContain("cuántas veces pide");
   });
 
   it("si la distribucion falla lo dice sin tumbar la lista", async () => {
     stub({ tiers: "falla" });
     montar();
     await esperar();
-    expect(q("[data-testid='distribucion-tier']")!.textContent).toContain("Distribución no disponible");
+    expect(q("[data-testid='distribucion-tier']")!.textContent).toContain("No disponible por ahora");
     expect(q("[data-testid='distribucion-tier'] [role='status']")).toBeTruthy();
     expect(rendered!.container.textContent).toContain("Ana Torres");
   });
@@ -121,7 +121,7 @@ describe("ClientesListPage -- cartera por nivel", () => {
     stub({ tiers: "ausente" });
     montar();
     await esperar();
-    expect(q("[data-testid='distribucion-tier']")!.textContent).toContain("Distribución no disponible");
+    expect(q("[data-testid='distribucion-tier']")!.textContent).toContain("No disponible por ahora");
   });
 
   it("sin pedidos explica que aun no hay con que clasificar", async () => {
@@ -192,7 +192,7 @@ describe("ClientesListPage -- cartera por nivel", () => {
     stub({ lista: { customers: [], nextCursor: null, filtrosDisponibles: false }, kpis: { disponible: false } });
     montar();
     await esperar();
-    expect(q("[data-testid='clientes-filtros-sin-migracion']")!.textContent).toContain("migración 054");
+    expect(q("[data-testid='clientes-filtros-sin-migracion']")!.textContent).toContain("próxima actualización de tu cuenta");
     expect(q("[data-testid='cartera-kpis-sin-migracion']")).not.toBeNull();
     expect(q("[data-testid='cartera-kpis']")).toBeNull();
     expect(rendered!.container.textContent).not.toContain("Ningún cliente coincide");

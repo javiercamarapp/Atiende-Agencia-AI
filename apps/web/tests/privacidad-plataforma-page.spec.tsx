@@ -93,14 +93,14 @@ describe("PrivacidadOrganizacionPage", () => {
     expect(t).toContain("AAAAAAAA");
     expect(t).toContain("Venció hace 3 días");
     expect(t).toContain("Vence en 12 días");
-    expect(t).toContain("Defecto 180 días · rango 30 a 1095 · hoy 180 días (Valor por defecto)");
-    expect(t).toContain("La purga de esta clase la corre el propio vertical");
-    expect(t).toContain("Hay purgas detenidas por retención legal");
-    expect(t).toContain("Todas las clases");
+    expect(t).toContain("Hoy 180 días · puedes elegir de 30 a 1095 · recomendado 180");
+    expect(t).toContain("Este se cambia en la pestaña Privacidad.");
+    expect(t).toContain("Hay datos que no se pueden borrar");
+    expect(t).toContain("Todos los datos");
     expect(t).toContain("Bloqueada");
     expect(t).toContain("Versión 2");
     expect(t).toContain("Falta tu aceptación de la versión 2");
-    expect(t).toContain("no asesoría legal");
+    expect(t).toContain("Confirma los plazos con tu asesor legal");
     expect(t).not.toMatch(/tel[eé]fono|correo del titular|\+52/iu);
   });
 
@@ -108,7 +108,7 @@ describe("PrivacidadOrganizacionPage", () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ message: "Solo el owner o un admin de la organización puede administrar la privacidad." }, false)));
     rendered = renderComponent(<PrivacidadOrganizacionPage apiBaseUrl="https://api.test" token="tok" />);
     await esperar();
-    expect(rendered.container.textContent).toContain("Solo el owner o un admin");
+    expect(rendered.container.textContent).toContain("Solo los dueños y administradores pueden administrar la privacidad.");
   });
 
   it("error de red: pantalla de error con reintento", async () => {
@@ -122,7 +122,7 @@ describe("PrivacidadOrganizacionPage", () => {
     stubOrg({ disponible: false, mensaje: "x" });
     rendered = renderComponent(<PrivacidadOrganizacionPage apiBaseUrl="https://api.test" token="tok" />);
     await esperar();
-    expect(rendered.container.textContent).toContain("migración 0036 pendiente");
+    expect(rendered.container.textContent).toContain("Todavía no disponible");
     expect(rendered.container.querySelector("form")).toBeNull();
   });
 
@@ -149,7 +149,7 @@ describe("PrivacidadOrganizacionPage", () => {
     const calls = stubOrg(RESUMEN_ORG);
     rendered = renderComponent(<PrivacidadOrganizacionPage apiBaseUrl="https://api.test" token="tok" />);
     await esperar();
-    const boton = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Colocar bloqueo")!;
+    const boton = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Bloquear borrado")!;
     expect(boton.disabled).toBe(true);
     const motivo = [...rendered.container.querySelectorAll("textarea")].find((t) => t.getAttribute("placeholder")?.includes("Requerimiento"))!;
     changeValue(motivo, "Requerimiento de autoridad nuevo");
@@ -221,7 +221,7 @@ describe("SuperAdminPrivacidadPage", () => {
 
   it("resumen por organizacion con vencidas, aviso, bloqueos y ultima purga; aviso de vencidas arriba", async () => {
     stubSa();
-    rendered = renderComponent(<SuperAdminPrivacidadPage apiBaseUrl="https://api.test" token="tok" />);
+    rendered = renderComponent(<SuperAdminPrivacidadPage apiBaseUrl="https://api.test" token="tok" seccion="cuentas" />);
     expect(rendered.container.textContent).toContain("Cargando privacidad");
     await esperar();
     const t = rendered.container.textContent ?? "";
@@ -231,14 +231,13 @@ describe("SuperAdminPrivacidadPage", () => {
     expect(t).toContain("Versión 3 (2 aceptaciones)");
     expect(t).toContain("1 activo");
     expect(t).toContain("Ejecutada");
-    expect(t).toContain("Solo lectura");
   });
 
   it("base sin migrar: aviso honesto", async () => {
     stubSa({ resumen: { disponible: false, mensaje: "x", total: 0, organizaciones: [] } });
     rendered = renderComponent(<SuperAdminPrivacidadPage apiBaseUrl="https://api.test" token="tok" />);
     await esperar();
-    expect(rendered.container.textContent).toContain("migración 0036 pendiente");
+    expect(rendered.container.textContent).toContain("No se ha borrado ni registrado nada");
   });
 
   it("error de carga: pantalla de error", async () => {
@@ -252,12 +251,6 @@ describe("SuperAdminPrivacidadPage", () => {
     stubSa();
     rendered = renderComponent(<SuperAdminPrivacidadPage apiBaseUrl="https://api.test" token="tok" />);
     await esperar();
-    const tab = [...rendered.container.querySelectorAll('[role="tab"]')].find((b) => b.textContent === "Solicitudes ARCO")!;
-    await act(async () => {
-      tab.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
-      tab.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
-      await flushMicrotasks();
-    });
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("CCCCCCCC");
     expect(t).toContain("DDDDDDDD");

@@ -93,19 +93,19 @@ describe("SuperAdminConsumoIaPage", () => {
     rendered = await montar();
     expect(rendered.container.querySelectorAll("h1")).toHaveLength(1);
     expect(rendered.container.querySelector("h1")?.textContent).toBe("Consumo de IA");
-    expect(texto()).toContain("Tope global de plataforma");
-    expect(texto()).toContain("Gasto por organización");
-    expect(texto()).toContain("Desglose por proveedor y modelo");
+    expect(texto()).toContain("Tope de toda la plataforma");
+    expect(texto()).toContain("Gasto por cuenta");
+    expect(texto()).toContain("Gasto por modelo");
   });
 
   it("tabla por rol: gasto de hoy contra su techo; un rol sin tope se pinta 'sin techo'", async () => {
     stubApi();
     rendered = await montar();
-    expect(texto()).toContain("Gasto de hoy por rol / agente");
+    expect(texto()).toContain("Gasto de hoy por agente");
     expect(texto()).toContain("US$0.0040");
     expect(texto()).toContain("200 de 400");
-    expect(texto()).toContain("sin techo");
-    expect(texto()).toContain("restaurantes:whatsapp_agent");
+    expect(texto()).toContain("sin tope");
+    expect(texto()).toContain("Agente de WhatsApp");
     // Respaldo de 30 d: 200 / 1000 = 20 %.
     expect(texto()).toContain("20 %");
   });
@@ -115,14 +115,14 @@ describe("SuperAdminConsumoIaPage", () => {
     rendered = await montar();
     const alertas = rendered.container.querySelector('section[aria-label="Alertas de consumo de IA"]')!;
     expect(alertas.textContent).toContain("112 % de su tope mensual");
-    expect(alertas.textContent).toContain("respaldo 20 %");
-    expect(alertas.textContent).toContain("no tiene techo diario");
+    expect(alertas.textContent).toContain("modelo de respaldo 20 %");
+    expect(alertas.textContent).toContain("no tiene tope diario");
     rendered.unmount();
 
     stubApi({ consumo: VACIO });
     rendered = await montar();
     expect(rendered.container.querySelector('section[aria-label="Alertas de consumo de IA"]')).toBeNull();
-    expect(texto()).toContain("Ningún rol ha registrado llamadas");
+    expect(texto()).toContain("Ningún agente ha usado la IA");
   });
 
   it("costo diario: area de 14 dias del resumen; si el resumen falla muestra su error y el resto sigue", async () => {
@@ -135,15 +135,14 @@ describe("SuperAdminConsumoIaPage", () => {
     stubApi({ resumenConsola: "fallo" });
     rendered = await montar();
     expect(texto()).toContain("No se pudo cargar");
-    expect(texto()).toContain("Gasto de hoy por rol / agente");
+    expect(texto()).toContain("Gasto de hoy por agente");
   });
 
   it("base sin migrar (disponible=false): aviso 'no disponible aun', sin tabla por rol, y las alertas por organizacion siguen", async () => {
     stubApi({ consumo: { ...VACIO, disponible: false, mensaje: "El reporte por rol requiere la migración 0047, que aún no está aplicada.", insights: [CONSUMO.insights[0]!] } });
     rendered = await montar();
-    expect(texto()).toContain("No disponible aún");
-    expect(texto()).toContain("0047");
-    expect(texto()).not.toContain("Gasto de hoy por rol / agente");
+    expect(texto()).toContain("Gasto por agente no disponible aún");
+    expect(texto()).not.toContain("Gasto de hoy por agente");
     expect(texto()).toContain("112 % de su tope mensual");
   });
 
@@ -152,6 +151,6 @@ describe("SuperAdminConsumoIaPage", () => {
     rendered = await montar();
     expect(texto()).toContain("No se pudo cargar");
     expect(texto()).toContain("Reintentar");
-    expect(texto()).toContain("Tope global de plataforma");
+    expect(texto()).toContain("Tope de toda la plataforma");
   });
 });

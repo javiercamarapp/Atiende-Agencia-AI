@@ -28,8 +28,7 @@ function throwingStorage(): SessionStorageLike {
 // Hallazgo de auditoría (rubro 19, multi-organización, severidad MEDIA, "cadena de
 // restaurantes con 2+ sucursales solo opera la primera"): RestaurantesShell.tsx
 // fijaba `propertyId` a `branches[0]!.propertyId` sin selector ni persistencia.
-// Estos tests cubren la persistencia (mismo patrón que
-// apps/web/tests/hoteles-property-selection.spec.ts) -- resolveActivePropertyId en
+// Estos tests cubren la persistencia -- resolveActivePropertyId en
 // sí (qué sucursal queda activa dado lo persistido) ya está cubierta en
 // apps/web/tests/restaurantes-dashboard-client.spec.ts, donde vive esa función.
 describe("persistPropertyId / readPersistedPropertyId (restaurantes)", () => {

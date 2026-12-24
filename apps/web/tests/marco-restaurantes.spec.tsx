@@ -75,6 +75,16 @@ describe("menú por tareas", () => {
   });
 });
 
+describe("panel del operador en el menú", () => {
+  it("«Nuevo pedido» queda junto a «Pedidos», a un toque; las demás pantallas también son pestañas de Órdenes", async () => {
+    const root = await montar("staff", "/restaurantes/demo/pedidos");
+    const pestanas = [...root.querySelectorAll("main .tabs a")].map((a) => a.textContent);
+    expect(pestanas.slice(0, 2)).toEqual(["Pedidos", "Nuevo pedido"]);
+    for (const x of ["Viajes", "Turno"]) expect(pestanas).toContain(x);
+    expect(pestanas).not.toContain("Cola");
+  });
+});
+
 describe("accesos del marco", () => {
   it("salto al contenido, un solo h1 y la campana con lo pendiente", async () => {
     const root = await montar();
@@ -96,7 +106,7 @@ describe("accesos del marco", () => {
   it("el dock móvil lleva a lo diario y «Más» abre todo el menú", async () => {
     const root = await montar();
     const dock = root.querySelector('nav[aria-label="Navegación móvil"]')!;
-    expect([...dock.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Inicio", "Órdenes", "En vivo", "Productos"]);
+    expect([...dock.querySelectorAll("a")].map((a) => a.textContent)).toEqual(["Inicio", "Pedidos", "En vivo", "Productos"]);
     click(dock.querySelector("button")!);
     const cajon = document.body.querySelector('[role="dialog"]')!;
     for (const texto of ["Estadísticas", "Clientes", "Configuración", "Seguridad de la cuenta", "Cerrar sesión"]) expect(cajon.textContent).toContain(texto);

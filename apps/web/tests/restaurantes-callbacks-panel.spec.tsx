@@ -66,7 +66,7 @@ describe("CallbacksPanel (restaurantes)", () => {
     expect(t).toContain("Marcela");
     expect(t).toContain("Nuevo");
     expect(t).toContain("Vencido: hace 5 min (objetivo 15 min)");
-    expect(t).toContain("Escalada: queja");
+    expect(t).toContain("Pasó a una persona: queja");
     expect(t).toContain("Llamada");
     expect(t).toContain("Esta sucursal");
     expect(t).toContain("Llego frio");
@@ -135,8 +135,8 @@ describe("CallbacksPanel (restaurantes)", () => {
     fetchMock.mockResolvedValue(json({ disponible: false, items: [] }));
     rendered = renderComponent(<CallbacksPanel ctx={STAFF} />);
     await esperar();
-    expect(rendered.container.textContent).toContain("Callbacks no disponibles aún");
-    expect(rendered.container.textContent).not.toContain("Sin callbacks");
+    expect(rendered.container.textContent).toContain("Llamadas por devolver no disponibles aún");
+    expect(rendered.container.textContent).not.toContain("Sin llamadas por devolver");
   });
 
   it("el filtro Resueltos pide ?estado=resuelto; Pendientes pide soloAbiertos", async () => {

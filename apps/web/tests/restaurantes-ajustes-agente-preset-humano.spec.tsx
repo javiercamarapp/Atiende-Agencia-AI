@@ -89,14 +89,14 @@ describe("preset «restaurante humano»", () => {
     montar();
     await esperar();
     const valores = q('[data-testid="preset-valores"]')?.textContent ?? "";
-    expect(valores).toMatch(/Ritmo Normal y estilo Cálido; temperatura 0\.4/);
+    expect(valores).toMatch(/Ritmo Normal, estilo Cálido y variedad 0\.4/);
     expect(valores).toMatch(/Ambiente «Cocina de taquería» al 7 %/);
     expect(valores).toMatch(/tecleo al 12 %/);
     const voces = q('[data-testid="preset-voces"]')?.textContent ?? "";
     expect(voces).toMatch(/Sulafat · Warm · sugerida/);
     expect(voces).toMatch(/Callirrhoe · Easy-going · alternativa/);
     expect(voces).toMatch(/Aoede · Breezy · alternativa/);
-    expect(q('[data-testid="preset-voz-motores"]')?.textContent).toMatch(/Gemini Live usa la voz Sulafat.*cascada usará aura-2-estrella-es de Deepgram Aura-2/);
+    expect(q('[data-testid="preset-voz-motores"]')?.textContent).toMatch(/Voz principal: Sulafat\. Voz de respaldo: aura-2-estrella-es/);
     expect(q('[data-testid="preset-acento"]')?.textContent).toMatch(/depende del proveedor/);
   });
 
@@ -104,7 +104,7 @@ describe("preset «restaurante humano»", () => {
     montar();
     await esperar();
     expect(fetchMock.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === "PUT")).toHaveLength(0);
-    await act(async () => click(boton("Aplicar el preset")!));
+    await act(async () => click(boton("Usar esta configuración")!));
     await esperar();
     expect(fetchMock.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === "PUT")).toHaveLength(0);
     expect(txt()).toContain("Hay cambios sin guardar");
@@ -119,12 +119,12 @@ describe("preset «restaurante humano»", () => {
     expect(txt()).toContain("Ajustes guardados");
   });
 
-  it("sin la migracion 087: estado honesto «No disponible aún: requiere …», el boton y los controles nuevos deshabilitados", async () => {
+  it("sin la migracion 087: estado honesto «Todavía no está activa», el boton y los controles nuevos deshabilitados", async () => {
     montar(vista({ ambienteDisponible: false }));
     await esperar();
-    expect(q('[data-testid="preset-no-disponible"]')?.textContent).toMatch(/No disponible aún: requiere aplicar la migración 087/);
-    expect(q('[data-testid="tecleo-no-disponible"]')?.textContent).toMatch(/No disponible aún/);
-    expect(boton("Aplicar el preset")!.disabled).toBe(true);
+    expect(q('[data-testid="preset-no-disponible"]')?.textContent).toMatch(/Todavía no está activa en tu cuenta/);
+    expect(q('[data-testid="tecleo-no-disponible"]')?.textContent).toMatch(/Todavía no está activo/);
+    expect(boton("Usar esta configuración")!.disabled).toBe(true);
     expect((q("#ajustes-tecleo") as HTMLButtonElement).disabled).toBe(true);
     expect((q("#ajustes-humanizar") as HTMLButtonElement).disabled).toBe(true);
   });
@@ -162,22 +162,22 @@ describe("ambiente y tecleo", () => {
     await esperar();
     expect(txt()).toContain("nunca pasa de 25 %");
     expect(radio("ajustes-tecleo-volumen", "12").checked).toBe(true);
-    expect(q('[data-testid="nota-tecleo"]')?.textContent).toMatch(/no disponible aun en la vista previa/);
-    expect(q('[data-testid="nota-vista-previa-sonido"]')?.textContent).toMatch(/No disponible aún: el ambiente y el tecleo no suenan en la vista previa/);
+    expect(q('[data-testid="nota-tecleo"]')?.textContent).toMatch(/se corta si el cliente habla/);
+    expect(q('[data-testid="nota-vista-previa-sonido"]')?.textContent).toMatch(/En la vista previa no se oyen/);
   });
 
   it("informa el tope de 0.4 en llamadas reales y avisa cuando la temperatura guardada lo pasa", async () => {
     montar(vista({}, { vozTemperatura: 0.8 }));
     await esperar();
     const nota = q('[data-testid="temperatura-tope-llamada"]')?.textContent ?? "";
-    expect(nota).toMatch(/nunca pasa de 0\.4/);
-    expect(nota).toMatch(/el valor 0\.8 que elegiste se usa como 0\.4/);
+    expect(nota).toMatch(/el máximo es 0\.4/);
+    expect(nota).toMatch(/el 0\.8 que elegiste se usa como 0\.4/);
   });
 
   it("con una temperatura dentro del tope solo informa el tope", async () => {
     montar(vista({}, { vozTemperatura: 0.2 }));
     await esperar();
     expect(q('[data-testid="temperatura-tope-llamada"]')?.textContent).not.toMatch(/que elegiste/);
-    expect(q('[data-testid="aplica-voz-temperatura"]')?.textContent).toMatch(/solo se aplica a Gemini Live/);
+    expect(q('[data-testid="aplica-voz-temperatura"]')?.textContent).toMatch(/más espontáneo/);
   });
 });

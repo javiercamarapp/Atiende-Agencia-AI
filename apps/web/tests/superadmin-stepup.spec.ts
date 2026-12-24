@@ -1,7 +1,7 @@
 // Cliente del step-up MFA: fetchConStepUp adjunta el token vigente, pide el codigo
 // UNA vez ante 403 stepup_required y reintenta UNA vez; nunca entra en bucle.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fetchConStepUp, guardarStepUp, limpiarStepUp, registrarStepUpPrompter, stepUpVigente, verificarMfa } from "../src/superadmin/lib/stepup.ts";
+import { fetchConStepUp, guardarStepUp, limpiarStepUp, registrarStepUpPrompter, stepUpVigente, verificarMfa, alHaberCifrasCerradas } from "../src/superadmin/lib/stepup.ts";
 
 function res(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
@@ -70,7 +70,7 @@ describe("fetchConStepUp", () => {
     vi.stubGlobal("fetch", fetchMock);
     const prompter = vi.fn(async () => undefined);
     registrarStepUpPrompter(prompter);
-    const r = await fetchConStepUp("https://api", "acc", "https://api/x");
+    const r = await fetchConStepUp("https://api", "acc", "https://api/x", { method: "POST" });
     expect(r.status).toBe(403);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(prompter).toHaveBeenCalledTimes(1);
@@ -82,9 +82,33 @@ describe("fetchConStepUp", () => {
     registrarStepUpPrompter(async () => {
       throw new Error("cancelado");
     });
-    const r = await fetchConStepUp("https://api", "acc", "https://api/x");
+    const r = await fetchConStepUp("https://api", "acc", "https://api/x", { method: "POST" });
     expect(r.status).toBe(403);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("una lectura de pantalla no interrumpe: devuelve el 403 y avisa que hay cifras cerradas", async () => {
+    fetchMock = vi.fn(async () => res(403, { code: "stepup_required" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const prompter = vi.fn(async () => undefined);
+    registrarStepUpPrompter(prompter);
+    const aviso = vi.fn();
+    const quitar = alHaberCifrasCerradas(aviso);
+    expect((await fetchConStepUp("https://api", "acc", "https://api/superadmin/organizaciones/margen")).status).toBe(403);
+    expect(prompter).not.toHaveBeenCalled();
+    expect(aviso).toHaveBeenCalledTimes(1);
+    quitar();
+    await fetchConStepUp("https://api", "acc", "https://api/superadmin/organizaciones/margen");
+    expect(aviso).toHaveBeenCalledTimes(1);
+  });
+
+  it("una descarga si pide el codigo de inmediato", async () => {
+    fetchMock = vi.fn().mockResolvedValueOnce(res(403, { code: "stepup_required" })).mockResolvedValueOnce(res(200, {}));
+    vi.stubGlobal("fetch", fetchMock);
+    const prompter = vi.fn(async () => undefined);
+    registrarStepUpPrompter(prompter);
+    expect((await fetchConStepUp("https://api", "acc", "https://api/superadmin/costos/export.csv?from=1")).status).toBe(200);
+    expect(prompter).toHaveBeenCalledTimes(1);
   });
 
   it("otros 403 (p. ej. forbidden, mfa_enrollment_required) y 401 no disparan el dialogo", async () => {

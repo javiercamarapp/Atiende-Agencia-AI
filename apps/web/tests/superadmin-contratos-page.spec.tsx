@@ -22,7 +22,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const ORGS = [{ id: "o1", name: "Los Taquitos de PM", vertical: "restaurantes", status: "active", slug: "taquitos" }, { id: "o2", name: "Hotel Sin Contrato", vertical: "hoteles", status: "active", slug: "hotel" }];
+const ORGS = [{ id: "o1", name: "Los Taquitos de PM", vertical: "restaurantes", status: "active", slug: "taquitos" }, { id: "o2", name: "Restaurante Sin Contrato", vertical: "restaurantes", status: "active", slug: "hotel" }];
 const V1 = { id: "v1", contractId: "c1", organizationId: "o1", organizacion: "Los Taquitos de PM", version: 1, vigenteDesde: "2026-01-01", vigenteHasta: null, moneda: "MXN", baseCentavos: 590_000, porSucursalCentavos: 400_000, sucursalesIncluidas: 1, bolsaMinutos: 10_000, excedenteCentavosMinuto: 300, instalacionCentavos: 4_500_000, descuentoBp: 1_000, descuentoFijoCentavos: 5_000, motivo: "Alta del contrato segun la propuesta firmada.", creadoPor: "u1", creadoPorCorreo: "ana@atiende.ai", creadoEnMs: Date.parse("2026-01-02T10:00:00Z") };
 const V2 = { ...V1, id: "v2", version: 2, vigenteDesde: "2026-10-16", baseCentavos: 790_000, motivo: "Sube la base por el alta de la cuarta sucursal.", creadoPorCorreo: "beto@atiende.ai" };
 const EST = {
@@ -73,7 +73,7 @@ function campo(etiqueta: string): HTMLInputElement | HTMLTextAreaElement {
 }
 const dialogForm = () => document.body.querySelector('[role="dialog"] form') as HTMLFormElement;
 function llenarAlta(parche: Record<string, string> = {}) {
-  const v: Record<string, string> = { "Vigente desde": "2026-11-01", "Base mensual": "5900", "Por sucursal adicional": "4000", "Sucursales incluidas": "1", "Bolsa de minutos": "10000", "Excedente por minuto": "3", "Motivo": "Alta del contrato segun la propuesta firmada.", ...parche };
+  const v: Record<string, string> = { "Vigente desde": "2026-11-01", "Mensualidad": "5900", "Por sucursal adicional": "4000", "Sucursales incluidas": "1", "Minutos de voz incluidos": "10000", "Minuto extra": "3", "Motivo": "Alta del contrato segun la propuesta firmada.", ...parche };
   for (const [etiqueta, valor] of Object.entries(v)) changeValue(campo(etiqueta), valor);
 }
 
@@ -83,7 +83,7 @@ describe("SuperAdminContratosPage -- lectura", () => {
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("Contratos por cliente");
+    expect(t).toContain("Contratos por cuenta");
     expect(t).toContain("$14,259.68");
     expect(t).toContain("$1,500.00");
     expect(t).toContain("$15,759.68");
@@ -105,9 +105,9 @@ describe("SuperAdminContratosPage -- lectura", () => {
     expect(t).toContain("sin fin");
     expect(t).toContain("10 %");
     expect(t).toContain("− $50.00 fijo");
-    expect(t).toContain("excedente $3.00/min");
+    expect(t).toContain("extra $3.00/min");
     expect(t.match(/Vigente/gu)?.length).toBeGreaterThanOrEqual(1);
-    expect([...rendered.container.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Cambiar condiciones")).toHaveLength(1);
+    expect([...rendered.container.querySelectorAll("button")].filter((b) => b.textContent?.trim() === "Cambiar")).toHaveLength(1);
   });
 
   it("sin minutos medidos: total «No disponible» con su razon, nunca $0.00 inventado", async () => {
@@ -115,9 +115,8 @@ describe("SuperAdminContratosPage -- lectura", () => {
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("Total no disponible");
-    expect(t).toContain("no estan medidos todavia");
-    expect(t).toContain("Minutos usados: no medidos");
+    expect(t).toContain("Falta medir los minutos de voz");
+    expect(t).toContain("Minutos usados: sin medir");
     expect(t).not.toContain("$0.00");
   });
 
@@ -128,19 +127,19 @@ describe("SuperAdminContratosPage -- lectura", () => {
     changeValue(rendered.container.querySelector("select") as HTMLSelectElement, "o2");
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("Sin contrato vigente en este mes");
-    expect(t).toContain("todavía no tiene contrato registrado");
+    expect(t).toContain("Sin contrato en este mes");
+    expect(t).toContain("todavía no tiene contrato");
   });
 
   it("base sin migrar: aviso, sin boton de alta ni de cambio", async () => {
     stub({ disponible: false });
     rendered = render();
     await esperar();
-    expect(rendered.container.textContent).toContain("Todavía no disponible en esta base");
-    expect(rendered.container.textContent).toContain("0037");
+    expect(rendered.container.textContent).toContain("Todavía no disponible");
+    expect(rendered.container.textContent).toContain("necesitan una actualización de la base");
     const botones = [...rendered.container.querySelectorAll("button")].map((b) => b.textContent?.trim());
     expect(botones).not.toContain("Nuevo contrato");
-    expect(botones).not.toContain("Cambiar condiciones");
+    expect(botones).not.toContain("Cambiar");
   });
 });
 
@@ -196,13 +195,13 @@ describe("SuperAdminContratosPage -- alta y enmienda", () => {
     stub({ onWrite: (method, url, body) => writes.push({ method, url, body: body as Record<string, unknown> }) });
     rendered = render();
     await esperar();
-    click(boton("Cambiar condiciones")!);
+    click(boton("Cambiar")!);
     await esperar();
-    expect(campo("Base mensual").value).toBe("7900");
+    expect(campo("Mensualidad").value).toBe("7900");
     expect(campo("Descuento porcentual").value).toBe("10");
     expect(campo("Descuento fijo").value).toBe("50");
     changeValue(campo("Vigente desde"), "2026-11-10");
-    changeValue(campo("Base mensual"), "8500.50");
+    changeValue(campo("Mensualidad"), "8500.50");
     changeValue(campo("Motivo"), "Sube la base por el alta de la quinta sucursal.");
     await submitForm(dialogForm());
     await esperar();

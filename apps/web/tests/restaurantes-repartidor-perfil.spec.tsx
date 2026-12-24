@@ -189,7 +189,7 @@ describe("<MiPerfilTab />", () => {
 
   it("base SIN migrar (disponible=false): estado honesto, sin formulario ni botón de guardar", async () => {
     await pintar(stub({ [`GET ${MI_PERFIL}`]: { status: 200, body: { disponible: false, hoy: "2026-10-03", perfil: null } } }));
-    expect(texto()).toContain("No disponible aún: requiere la actualización de base de datos");
+    expect(texto()).toContain("Tu perfil aún no está disponible");
     expect(boton("Guardar perfil")).toBeUndefined();
   });
 });
@@ -232,7 +232,7 @@ describe("<PerfilRepartidorDialogo /> (Staff, owner/admin)", () => {
     const no = vi.fn(async () => false);
     await pintar(f, no);
     await act(async () => {
-      click(boton("Suprimir perfil")!);
+      click(boton("Borrar perfil")!);
     });
     await settle();
     expect(no).toHaveBeenCalledTimes(1);
@@ -241,7 +241,7 @@ describe("<PerfilRepartidorDialogo /> (Staff, owner/admin)", () => {
     document.body.innerHTML = "";
     const cambios = await pintar(f, confirmarSi);
     await act(async () => {
-      click(boton("Suprimir perfil")!);
+      click(boton("Borrar perfil")!);
     });
     await settle();
     expect(del).toHaveBeenCalledTimes(1);
@@ -250,9 +250,9 @@ describe("<PerfilRepartidorDialogo /> (Staff, owner/admin)", () => {
 
   it("base SIN migrar: estado honesto y solo el botón Cerrar (sin guardar ni suprimir)", async () => {
     await pintar(stub({ [`GET ${GESTION}`]: { status: 200, body: { disponible: false, hoy: "2026-10-03", perfil: null } } }));
-    expect(texto()).toContain("No disponible aún");
+    expect(texto()).toContain("El perfil aún no está disponible");
     expect(boton("Guardar perfil")).toBeUndefined();
-    expect(boton("Suprimir perfil")).toBeUndefined();
+    expect(boton("Borrar perfil")).toBeUndefined();
     expect(boton("Cerrar")).toBeDefined();
   });
 });

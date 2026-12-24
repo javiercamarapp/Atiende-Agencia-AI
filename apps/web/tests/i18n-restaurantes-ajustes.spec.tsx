@@ -72,9 +72,9 @@ describe("ajustes ES/EN", () => {
       document.body.innerHTML = "";
       return t;
     });
-    expect(textos[0]).toContain("Editing WhatsApp settings and known areas is limited to owners and admins. Your current role is “staff”.");
+    expect(textos[0]).toContain("Only owners and administrators can change the settings.");
     expect(textos[1]).toContain("Simulated order PRUEBA-0007");
-    expect(textos[1]).toContain("Server total");
+    expect(textos[1]).toContain("Total");
     expect(textos[1]).toContain("Tacos al pastor");
     expect(textos[2]).toContain("Try a conversation");
   });

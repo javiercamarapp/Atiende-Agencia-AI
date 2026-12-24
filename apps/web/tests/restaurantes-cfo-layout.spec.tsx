@@ -51,7 +51,7 @@ describe("<CfoLayout /> · permisos", () => {
     await act(async () => {
       await Promise.resolve();
     });
-    expect(texto()).toContain("Tu rol no tiene acceso al CFO");
+    expect(texto()).toContain("Tu rol no tiene acceso a Estadísticas");
     expect(q("[data-testid=cfo-filtros]")).toBeNull();
     expect(api.mock).not.toHaveBeenCalled();
   });
@@ -61,7 +61,7 @@ describe("<CfoLayout /> · permisos", () => {
       const api = crearApiCfo();
       montar(api, { role });
       await cuando(() => q("[data-testid=cfo-resumen]") !== null && q("[data-testid=hallazgo]") !== null, `resumen de ${role}`);
-      expect(texto()).not.toContain("Tu rol no tiene acceso al CFO");
+      expect(texto()).not.toContain("Tu rol no tiene acceso a Estadísticas");
       rendered?.unmount();
     }
   });
@@ -69,7 +69,7 @@ describe("<CfoLayout /> · permisos", () => {
   it("un 403 del API (aunque el rol local parezca válido) muestra el estado sin acceso y no pinta cifras", async () => {
     const api = crearApiCfo({ "GET /alcance": { status: 403 } });
     montar(api);
-    await cuando(() => texto().includes("Tu rol no tiene acceso al CFO"), "403");
+    await cuando(() => texto().includes("Tu rol no tiene acceso a Estadísticas"), "403");
     expect(q("[data-testid=cfo-filtros]")).toBeNull();
     expect(q("[data-testid=kpi-cfo]")).toBeNull();
   });
@@ -78,7 +78,7 @@ describe("<CfoLayout /> · permisos", () => {
 describe("<CfoLayout /> · estados", () => {
   it("base sin migrar (503): estado honesto, sin cifras inventadas", async () => {
     montar(crearApiCfo({ "GET /alcance": { status: 503 } }));
-    await cuando(() => texto().includes("El CFO aún no está disponible"), "no disponible");
+    await cuando(() => texto().includes("Las estadísticas aún no están disponibles"), "no disponible");
     expect(q("[data-testid=kpi-cfo]")).toBeNull();
   });
 
@@ -95,7 +95,7 @@ describe("<CfoLayout /> · estados", () => {
   it("una pestaña que no existe dice «Esta sección no existe» y enlaza al resumen", async () => {
     montar(crearApiCfo(), { url: `/restaurantes/demo/cfo/inventada?${RANGO}` });
     await cuando(() => texto().includes("Esta sección no existe"), "404 interno");
-    expect(texto()).toContain("Ir al resumen del CFO");
+    expect(texto()).toContain("Ir al resumen");
   });
 });
 
@@ -125,7 +125,7 @@ describe("<CfoLayout /> · filtros en la URL", () => {
     const ajena = "00000000-0000-4000-8000-0000000000ff";
     montar(api, { url: `/restaurantes/demo/cfo/resumen?${RANGO}&sucursales=${ajena}` });
     await cuando(() => q("[data-testid=hallazgo]") !== null, "resumen");
-    expect(texto()).not.toContain("Tu rol no tiene acceso al CFO");
+    expect(texto()).not.toContain("Tu rol no tiene acceso a Estadísticas");
     expect(q("[data-testid=cfo-sucursal-descartada]")!.textContent).toContain("«Todas»");
     expect(q("[data-testid=filtro-sucursales]")!.textContent).toContain("Todas las sucursales");
     expect(api.peticiones("GET", "/resumen").every((r) => !r.consulta.has("sucursales"))).toBe(true);
@@ -147,7 +147,7 @@ describe("<CfoLayout /> · filtros en la URL", () => {
       montar(api, { url: `/restaurantes/demo/cfo/ventas?${RANGO}&sucursales=${IDS.T3},${ajena}&pedidos=1` });
       await cuando(() => document.body.querySelectorAll("[data-pedido]").length > 0, "pedidos");
       expect(api.peticiones("GET", "/pedidos").every((r) => r.consulta.get("sucursales") === IDS.T3)).toBe(true);
-      expect(document.body.textContent).not.toContain("Tu rol no tiene acceso al CFO");
+      expect(document.body.textContent).not.toContain("Tu rol no tiene acceso a Estadísticas");
     });
 
     it("exportar: la petición lleva solo la sucursal propia", async () => {
@@ -254,7 +254,7 @@ describe("<CfoLayout /> · pestañas", () => {
   it("las 10 pestañas (CFO-07, CFO-08 y Análisis de clientes) salen del registro, conservan los filtros y marcan la actual con aria-current", async () => {
     montar(crearApiCfo(), { url: `/restaurantes/demo/cfo/ventas?${RANGO}&sucursales=${IDS.T3}` });
     await cuando(() => q("[data-testid=cfo-ventas]") !== null, "ventas");
-    const nav = q("nav[aria-label='Secciones del CFO']")!;
+    const nav = q("nav[aria-label='Secciones de Estadísticas']")!;
     expect([...nav.querySelectorAll("a")].map((a) => a.textContent?.trim())).toEqual(["Resumen", "Ventas", "Sucursales", "Estado de resultados", "Clientes", "Análisis de clientes", "Platillos", "Patrones", "Operación y agente", "SoftRestaurant"]);
     expect(nav.querySelector("a[aria-current=page]")!.textContent?.trim()).toBe("Ventas");
     const href = nav.querySelector<HTMLAnchorElement>("[data-testid=pestana-sucursales]")!.getAttribute("href")!;

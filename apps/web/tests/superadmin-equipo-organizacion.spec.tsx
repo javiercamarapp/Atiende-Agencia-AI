@@ -131,7 +131,7 @@ describe("EquipoOrganizacion", () => {
     const aviso = rendered.container.querySelector('[data-testid="enlace-activacion"]')!;
     expect((aviso.querySelector("input") as HTMLInputElement).value).toBe(RESULTADO.acceptUrl);
     expect(aviso.textContent).toContain("una sola vez");
-    expect(aviso.textContent).toContain("encolado");
+    expect(aviso.textContent).toContain("va en camino");
     expect(rendered.container.textContent).toContain("Miembros · 1");
     click(boton(aviso, "Listo"));
     expect(rendered.container.querySelector('[data-testid="enlace-activacion"]')).toBeNull();
@@ -160,11 +160,11 @@ describe("EquipoOrganizacion", () => {
     const d = dialogo();
     changeValue(d.querySelector("#equipo-email") as HTMLInputElement, "otro@lostaquitos.mx");
     changeValue(d.querySelector("#equipo-motivo") as HTMLTextAreaElement, MOTIVO);
-    expect(d.textContent).toContain("Confirmo invitar a un segundo owner");
+    expect(d.textContent).toContain("Confirmo invitar a un segundo dueño");
     await submitForm(d.querySelector("form")!);
-    expect(d.querySelector('[role="alert"]')?.textContent).toContain("segundo owner");
+    expect(d.querySelector('[role="alert"]')?.textContent).toContain("segundo dueño");
     expect(mutaciones()).toHaveLength(0);
-    const casilla = [...d.querySelectorAll('input[type="checkbox"]')].find((c) => c.closest("label")?.textContent?.includes("segundo owner")) as HTMLInputElement;
+    const casilla = [...d.querySelectorAll('input[type="checkbox"]')].find((c) => c.closest("label")?.textContent?.includes("segundo dueño")) as HTMLInputElement;
     click(casilla);
     await submitForm(d.querySelector("form")!);
     await esperar();
@@ -193,12 +193,12 @@ describe("EquipoOrganizacion", () => {
     click(boton(rendered.container, "Invitar"));
     await esperar();
     const d = dialogo();
-    expect(d.textContent).not.toContain("segundo owner");
+    expect(d.textContent).not.toContain("segundo dueño");
     changeValue(d.querySelector("#equipo-email") as HTMLInputElement, "otro@lostaquitos.mx");
     changeValue(d.querySelector("#equipo-motivo") as HTMLTextAreaElement, MOTIVO);
     await submitForm(d.querySelector("form")!);
     await esperar();
-    expect(dialogo().textContent).toContain("Confirmo invitar a un segundo owner");
+    expect(dialogo().textContent).toContain("Confirmo invitar a un segundo dueño");
   });
 
   it("Reenviar: Cancelar no llama; con motivo hace POST .../reenviar y muestra el enlace nuevo", async () => {
@@ -242,6 +242,31 @@ describe("EquipoOrganizacion", () => {
     await esperar();
     expect(mutaciones()).toHaveLength(1);
     expect((mutaciones()[0]![1] as RequestInit).method).toBe("DELETE");
+    expect(JSON.parse(String((mutaciones()[0]![1] as RequestInit).body))).toEqual({ motivo: MOTIVO });
+  });
+
+  it("Quitar dos pasos: solo se ofrece a quien lo tiene y no es superadmin; pide motivo, Cancelar no llama", async () => {
+    const m = (userId: string, extra: object) => ({ userId, correo: `${userId}***@example.com`, rol: "staff", platformRole: "member", propertyIds: null, altaEn: "2026-10-01T16:00:00.000Z", ...extra });
+    const miembros = [m("a", { segundoFactorActivo: true, esSuperadmin: false }), m("b", { segundoFactorActivo: false, esSuperadmin: false }), m("c", { segundoFactorActivo: true, esSuperadmin: true }), m("d", {})];
+    const URL_QUITAR = `https://api.test/superadmin/organizaciones/${ORG}/miembros/a/quitar-segundo-factor`;
+    stub(() => json({ ...VACIO, miembros }), (url, init) => (url === URL_QUITAR && init?.method === "POST" ? json({ ok: true }) : undefined));
+    rendered = render();
+    await esperar();
+    const botones = [...rendered.container.querySelectorAll("button")].filter((b) => b.textContent?.includes("Quitar dos pasos"));
+    expect(botones).toHaveLength(1);
+    expect(botones[0]!.textContent).toContain("a***@example.com");
+    click(botones[0]!);
+    await esperar();
+    click(boton(confirm(), "Cancelar"));
+    await esperar();
+    expect(mutaciones()).toHaveLength(0);
+    click(boton(rendered.container, "Quitar dos pasos"));
+    await esperar();
+    changeValue(confirm().querySelector("textarea")!, MOTIVO);
+    click(boton(confirm(), "Quitar dos pasos"));
+    await esperar();
+    expect(mutaciones()).toHaveLength(1);
+    expect(mutaciones()[0]![0]).toBe(URL_QUITAR);
     expect(JSON.parse(String((mutaciones()[0]![1] as RequestInit).body))).toEqual({ motivo: MOTIVO });
   });
 

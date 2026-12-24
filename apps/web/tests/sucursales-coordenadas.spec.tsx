@@ -166,20 +166,20 @@ describe("SucursalesPage — coordenadas", () => {
     rendered = renderPage();
     await esperar();
     const texto = rendered.container.textContent ?? "";
-    expect(texto).toContain("Sucursal activa sin coordenadas");
-    const aviso = texto.match(/Sucursal activa sin coordenadas[^]*?por distancia/)?.[0] ?? "";
+    expect(texto).toContain("Falta la ubicación en el mapa");
+    const aviso = texto.match(/Falta la ubicación en el mapa[^]*?más cerca/)?.[0] ?? "";
     expect(aviso).toContain("Sucursal Sin Pin");
     expect(aviso).not.toContain("Sucursal Con Pin");
     expect(aviso).not.toContain("Sucursal Cerrada");
-    expect(texto).toContain("Sin coordenadas"); // insignia en la ficha
+    expect(texto).toContain("Falta en el mapa"); // insignia en la ficha
   });
 
   it("sin sucursales activas sin pin no aparece el aviso y se muestra el enlace al mapa", async () => {
     stubFetch([CON_COORDS, INACTIVA_SIN]);
     rendered = renderPage();
     await esperar();
-    expect(rendered.container.textContent).not.toContain("Sucursal activa sin coordenadas");
-    expect(rendered.container.textContent).toContain("21, -89.6");
+    expect(rendered.container.textContent).not.toContain("Falta la ubicación en el mapa");
+    expect(rendered.container.textContent).toContain("Ver en el mapa");
     const a = rendered.container.querySelector("a[href^='https://www.google.com/maps']") as HTMLAnchorElement;
     expect(a.href).toBe("https://www.google.com/maps?q=21,-89.6");
     expect(a.rel).toContain("noopener");
@@ -193,7 +193,7 @@ describe("SucursalesPage — coordenadas", () => {
 
     await act(async () => changeValue(campo("sucursal-pegar-prop-1"), "21.0280, -89.6100"));
     await act(async () => {
-      click(boton("Pegar de Google Maps")!);
+      click(boton("Usar")!);
       await flushMicrotasks();
     });
     expect(campo("sucursal-lat-prop-1").value).toBe("21.028");
@@ -216,7 +216,7 @@ describe("SucursalesPage — coordenadas", () => {
     await abrirEdicion();
     await act(async () => changeValue(campo("sucursal-pegar-prop-1"), "https://www.google.com/maps/@21.0123,-89.6234,17z"));
     await act(async () => {
-      click(boton("Pegar de Google Maps")!);
+      click(boton("Usar")!);
       await flushMicrotasks();
     });
     expect(campo("sucursal-lat-prop-1").value).toBe("21.0123");
@@ -230,10 +230,10 @@ describe("SucursalesPage — coordenadas", () => {
     await abrirEdicion();
     await act(async () => changeValue(campo("sucursal-pegar-prop-1"), "Calle 60 x 55"));
     await act(async () => {
-      click(boton("Pegar de Google Maps")!);
+      click(boton("Usar")!);
       await flushMicrotasks();
     });
-    expect(rendered.container.textContent).toContain("No reconocí coordenadas");
+    expect(rendered.container.textContent).toContain("No encontré el punto");
     expect(campo("sucursal-lat-prop-1").value).toBe("");
   });
 
@@ -244,11 +244,11 @@ describe("SucursalesPage — coordenadas", () => {
     await esperar();
     await abrirEdicion();
     await act(async () => {
-      click(boton("Pegar de Google Maps")!);
+      click(boton("Usar")!);
       await flushMicrotasks();
       await flushMicrotasks();
     });
-    expect(rendered.container.textContent).toContain("no dejó leer el portapapeles");
+    expect(rendered.container.textContent).toContain("no dejó pegar");
   });
 
   it("un punto fuera de México se rechaza: error ligado al campo por aria-describedby, Guardar no manda PATCH", async () => {
@@ -323,10 +323,10 @@ describe("SucursalesPage — coordenadas", () => {
     await abrirEdicion();
     await act(async () => changeValue(campo("sucursal-pegar-prop-1"), "https://maps.app.goo.gl/AbC123"));
     await act(async () => {
-      click(boton("Pegar de Google Maps")!);
+      click(boton("Usar")!);
       await flushMicrotasks();
     });
-    expect(rendered.container.textContent).toContain("enlace corto de Google Maps");
+    expect(rendered.container.textContent).toContain("enlace corto no trae el punto");
     expect(campo("sucursal-lat-prop-1").value).toBe("");
   });
 
@@ -425,7 +425,7 @@ describe("SucursalesPage — coordenadas", () => {
     rendered = renderPage("staff");
     await esperar();
     expect(boton("Editar")).toBeUndefined();
-    expect(rendered.container.textContent).toContain("Sucursal activa sin coordenadas");
-    expect(rendered.container.textContent).toContain("Pídele al dueño");
+    expect(rendered.container.textContent).toContain("Falta la ubicación en el mapa");
+    expect(rendered.container.textContent).toContain("Pídela al dueño");
   });
 });

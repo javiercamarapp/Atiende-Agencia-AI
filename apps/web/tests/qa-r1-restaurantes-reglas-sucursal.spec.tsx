@@ -73,7 +73,7 @@ async function abrirReglas() {
     </MemoryRouter>,
   );
   await settle();
-  click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Reglas de pedido"))!);
+  click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Horario, envío y reglas"))!);
   await settle();
 }
 const q = (sel: string) => rendered!.container.querySelector(sel) as HTMLInputElement;
@@ -118,8 +118,8 @@ describe("Reglas de pedido: errores y reintentos", () => {
     changeValue(q("#min-dom-prop-1"), "300");
     await pulsar("Guardar reglas");
     expect(escrituras(calls, "PUT", "/politica")).toHaveLength(1);
-    expect(texto()).toContain("sí se guardaron");
-    expect(texto()).toContain("NO se pudieron guardar las zonas de reparto");
+    expect(texto()).toContain("la propina se guardaron");
+    expect(texto()).toContain("las zonas de reparto NO");
     expect(texto()).not.toContain("Reglas guardadas.");
     await pulsar("Reintentar");
     expect(escrituras(calls, "PUT", "/politica")).toHaveLength(1);
@@ -137,9 +137,9 @@ describe("Reglas de pedido: puentes", () => {
     changeValue(q("#puente-hasta-prop-1"), "2026-11-14");
     changeValue(q("#puente-turno-0-prop-1"), "12:00");
     changeValue(q('[aria-label="Cierre del turno 1"]'), "17:00");
-    await pulsar("Guardar puente");
+    await pulsar("Agregar fecha");
     expect(escrituras(calls, "POST", "/config/puentes")).toHaveLength(0);
-    expect(texto()).toContain("la fecha final no sea anterior a la inicial");
+    expect(texto()).toContain("La fecha final no puede ser anterior a la inicial");
   });
 
   it("botones-15: Quitar puente pide confirmacion; Volver no borra", async () => {
@@ -162,7 +162,7 @@ describe("Reglas de pedido: puentes", () => {
     const cerrado = [...rendered!.container.querySelectorAll('input[type="checkbox"]')].find((c) => c.closest("label")?.textContent?.includes("Cerrado todo el día")) as HTMLInputElement;
     click(cerrado);
     expect(q("#puente-turno-0-prop-1")).toBeNull();
-    await pulsar("Guardar puente");
+    await pulsar("Agregar fecha");
     const [post] = escrituras(calls, "POST", "/config/puentes");
     expect(post!.body).toEqual({ branchIds: ["prop-1"], fechaDesde: "2026-09-16", fechaHasta: "2026-09-16", cerrado: true, motivo: "Feriado" });
     expect(rendered!.container.querySelector('[data-testid="puentes-prop-1"]')!.textContent).toContain("Cerrado todo el día");

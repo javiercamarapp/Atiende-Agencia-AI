@@ -57,7 +57,7 @@ describe("config del Copiloto de restaurantes: categoría CFO", () => {
   });
 
   it("la nota del Copiloto avisa que el CFO no sustituye al contador", () => {
-    expect(COPILOTO_RESTAURANTES.textos.nota).toMatch(/no sustituyen a tu contador/);
+    expect(COPILOTO_RESTAURANTES.textos.nota).toMatch(/No sustituye a tu contador/);
   });
 
   it("sin cfo.ver (staff) no se ofrece nada del CFO: ni chips, ni tarjeta, ni consultas directas, ni etiquetas; conserva los chips de siempre", () => {

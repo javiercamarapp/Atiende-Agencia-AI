@@ -83,12 +83,11 @@ describe("<CierresPage />", () => {
     expect(t).toContain("16.7% de los pedidos");
     expect(t).toContain("1 no recogidos");
     expect(t).toContain("45 min");
-    expect(t).toContain("Mediana 45 min");
     expect(t).toContain("2 entregados");
-    expect(t).toContain("vs mismo día de la semana pasada");
+    expect(t).toContain("vs sem. pasada");
     expect(t).toContain("WhatsApp");
     expect(t).toContain("$300.50 MXN");
-    expect(t).toContain("Un cierre generado no se recalcula");
+    expect(t).toContain("Ya no cambia");
     expect(t).not.toMatch(/\+52|telefono|teléfono:/i);
   });
 
@@ -193,7 +192,7 @@ describe("<CierresPage />", () => {
   it("rol sin acceso (staff): aviso y NO se llama a la API", async () => {
     const fetchMock = stub({});
     await pintar(fetchMock, "staff");
-    expect(texto()).toContain("Solo los roles");
+    expect(texto()).toContain("Solo el dueño o un administrador ve los cierres");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });

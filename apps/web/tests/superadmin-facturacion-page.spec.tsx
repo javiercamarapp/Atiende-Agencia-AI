@@ -40,11 +40,11 @@ const RESUMEN_VACIO = {
   webhooks: { totalProcesados: 0, ultimoProcesadoAt: null },
 };
 
-const ORG_HOTELES = {
+const ORG_PRUEBA = {
   organizationId: "org-1",
   vertical: "restaurantes",
-  name: "Hotel Test",
-  slug: "hotel-test",
+  name: "Restaurante Test",
+  slug: "resto-test",
   orgStatus: "active",
   createdAt: "2025-01-01T00:00:00.000Z",
   billingStatus: "activa",
@@ -111,7 +111,7 @@ describe("SuperAdminFacturacionPage", () => {
     stubFetch({ organizaciones: { organizaciones: [] } });
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("Ninguna organización coincide con este filtro");
+    expect(rendered.container.textContent).toContain("Ninguna cuenta coincide con este filtro");
   });
 
   it("renderiza el MRR real, el descuadre de asientos, y las próximas renovaciones", async () => {
@@ -121,17 +121,17 @@ describe("SuperAdminFacturacionPage", () => {
         totalOrganizaciones: 1,
         conteoPorEstado: { sin_suscripcion: 0, activa: 1, pago_pendiente: 0, cancelada: 0 },
         mrrMxn: 890,
-        proximasRenovaciones: [ORG_HOTELES],
+        proximasRenovaciones: [ORG_PRUEBA],
       },
-      organizaciones: { organizaciones: [ORG_HOTELES] },
+      organizaciones: { organizaciones: [ORG_PRUEBA] },
     });
     rendered = renderPage();
     await esperarCarga();
 
-    expect(rendered.container.textContent).toContain("Hotel Test");
+    expect(rendered.container.textContent).toContain("Restaurante Test");
     expect(rendered.container.textContent).toContain("890.00");
     expect(rendered.container.textContent).toContain("10 / 4");
-    expect(rendered.container.textContent).toContain("+10 descuadre");
+    expect(rendered.container.textContent).toContain("+10 de diferencia");
   });
 
   it("cuando el MRR total es null (sin precio conocido), muestra 'No disponible' -- nunca $0 inventado", async () => {
@@ -147,7 +147,7 @@ describe("SuperAdminFacturacionPage", () => {
     let capturedUrl = "";
     let capturedBody: unknown = null;
     stubFetch({
-      organizaciones: { organizaciones: [ORG_HOTELES] },
+      organizaciones: { organizaciones: [ORG_PRUEBA] },
       post: (url, body) => {
         capturedUrl = url;
         capturedBody = body;
@@ -157,7 +157,7 @@ describe("SuperAdminFacturacionPage", () => {
     rendered = renderPage();
     await esperarCarga();
 
-    const checkoutBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Checkout"));
+    const checkoutBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Enlace de pago"));
     expect(checkoutBtn).toBeDefined();
     click(checkoutBtn!);
 
@@ -179,19 +179,19 @@ describe("SuperAdminFacturacionPage", () => {
 
   it("sin Stripe configurado (503), muestra el aviso honesto que remite a Integraciones -- nunca finge una URL", async () => {
     stubFetch({
-      organizaciones: { organizaciones: [ORG_HOTELES] },
+      organizaciones: { organizaciones: [ORG_PRUEBA] },
       post: () => jsonResponse({ code: "service_unavailable", message: "Stripe no configurado." }, false, 503),
     });
     rendered = renderPage();
     await esperarCarga();
 
-    const checkoutBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Checkout"));
+    const checkoutBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Enlace de pago"));
     click(checkoutBtn!);
 
     const form = document.body.querySelector("form") as HTMLFormElement;
     await submitForm(form);
 
-    expect(document.body.textContent).toContain("Stripe no está configurado en este entorno");
+    expect(document.body.textContent).toContain("Stripe no está conectado");
     expect(document.body.querySelector('a[href="/superadmin/operacion?tab=integraciones"]')).not.toBeNull();
   });
 });
@@ -203,7 +203,7 @@ describe("SuperAdminFacturacionPage — bitácora completa de webhooks", () => {
         disponible: true,
         total: 2,
         rows: [
-          { id: "2", providerEventId: "evt_ok", eventType: "checkout.session.completed", organizationId: "org-1", organizationName: "Hotel Test", organizationSlug: "hotel-test", result: "procesado", reason: "aplicado", createdAt: "2026-02-01T00:00:00.000Z" },
+          { id: "2", providerEventId: "evt_ok", eventType: "checkout.session.completed", organizationId: "org-1", organizationName: "Restaurante Test", organizationSlug: "resto-test", result: "procesado", reason: "aplicado", createdAt: "2026-02-01T00:00:00.000Z" },
           { id: "1", providerEventId: null, eventType: null, organizationId: null, organizationName: null, organizationSlug: null, result: "rechazado", reason: "firma_invalida", createdAt: "2026-01-31T00:00:00.000Z" },
         ],
       },
@@ -211,12 +211,12 @@ describe("SuperAdminFacturacionPage — bitácora completa de webhooks", () => {
     rendered = renderPage();
     await esperarCarga();
 
-    expect(rendered.container.textContent).toContain("Bitácora completa de webhooks");
+    expect(rendered.container.textContent).toContain("Movimientos de Stripe");
     expect(rendered.container.textContent).toContain("Procesado");
     expect(rendered.container.textContent).toContain("Rechazado");
     expect(rendered.container.textContent).toContain("Firma inválida");
-    expect(rendered.container.textContent).toContain("Hotel Test");
-    expect(rendered.container.textContent).toContain("Sin resolver");
+    expect(rendered.container.textContent).toContain("Restaurante Test");
+    expect(rendered.container.textContent).toContain("Sin identificar");
   });
 
   it("cuando la migración todavía no se aplicó (disponible: false), muestra el vacío honesto, nunca un error", async () => {
@@ -224,7 +224,7 @@ describe("SuperAdminFacturacionPage — bitácora completa de webhooks", () => {
     rendered = renderPage();
     await esperarCarga();
 
-    expect(rendered.container.textContent).toContain("no está disponible todavía en este ambiente");
+    expect(rendered.container.textContent).toContain("Stripe no ha mandado ningún movimiento");
     expect(rendered.container.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -242,37 +242,17 @@ describe("SuperAdminFacturacionPage — bitácora completa de webhooks", () => {
     expect(ultimaLlamada).toContain("result=rechazado");
   });
 
-  // Revisión de PR #153 (bloqueante 3): un UUID incompleto (típico de estar
-  // tecleando) NO debe llegar al backend -- la ruta lo rechazaría con 400,
-  // pero mandar la request de todas formas produciría una ráfaga de errores
-  // mientras el usuario escribe. El filtro se omite hasta que el valor sea un
-  // UUID completo.
-  it("teclear un id de organización incompleto NO manda organizationId en la request", async () => {
-    stubFetch({});
+  it("filtrar por cuenta manda su id; «Todas las cuentas» no manda organizationId", async () => {
+    stubFetch({ organizaciones: { organizaciones: [ORG_PRUEBA] } });
     rendered = renderPage();
     await esperarCarga();
+    const select = rendered.container.querySelector('select[aria-label="Filtrar por cuenta"]') as HTMLSelectElement;
+    const bitacoras = () => fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.includes("/webhooks-bitacora"));
+    expect(bitacoras().some((u) => u.includes("organizationId="))).toBe(false);
 
-    const input = rendered.container.querySelector('input[aria-label="Filtrar por id de organización"]') as HTMLInputElement;
-    expect(input).not.toBeNull();
-    changeValue(input, "00000000-0000-0000-0000");
+    changeValue(select, ORG_PRUEBA.organizationId);
     await esperarCarga();
-
-    const llamadasBitacora = fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.includes("/webhooks-bitacora"));
-    expect(llamadasBitacora.some((u) => u.includes("organizationId="))).toBe(false);
-  });
-
-  it("teclear un UUID completo SÍ manda organizationId en la request", async () => {
-    stubFetch({});
-    rendered = renderPage();
-    await esperarCarga();
-
-    const input = rendered.container.querySelector('input[aria-label="Filtrar por id de organización"]') as HTMLInputElement;
-    const uuidCompleto = "00000000-0000-0000-0000-000000000001";
-    changeValue(input, uuidCompleto);
-    await esperarCarga();
-
-    const ultimaLlamada = fetchMock.mock.calls.map((c) => String(c[0])).find((u) => u.includes("/webhooks-bitacora") && u.includes("organizationId="));
-    expect(ultimaLlamada).toContain(`organizationId=${uuidCompleto}`);
+    expect(bitacoras().at(-1)).toContain(`organizationId=${ORG_PRUEBA.organizationId}`);
   });
 
   // Revisión de PR #153 (bloqueante 3): antes, un error de la bitácora
@@ -284,12 +264,12 @@ describe("SuperAdminFacturacionPage — bitácora completa de webhooks", () => {
       bitacora: {
         disponible: true,
         total: 1,
-        rows: [{ id: "1", providerEventId: "evt_ok", eventType: "checkout.session.completed", organizationId: "org-1", organizationName: "Hotel Test", organizationSlug: "hotel-test", result: "procesado", reason: "aplicado", createdAt: "2026-02-01T00:00:00.000Z" }],
+        rows: [{ id: "1", providerEventId: "evt_ok", eventType: "checkout.session.completed", organizationId: "org-1", organizationName: "Restaurante Test", organizationSlug: "resto-test", result: "procesado", reason: "aplicado", createdAt: "2026-02-01T00:00:00.000Z" }],
       },
     });
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("Hotel Test");
+    expect(rendered.container.textContent).toContain("Restaurante Test");
 
     // La siguiente recarga (disparada por cambiar el filtro de resultado) falla.
     fetchMock.mockImplementation(async (url: string) => {
@@ -303,8 +283,8 @@ describe("SuperAdminFacturacionPage — bitácora completa de webhooks", () => {
     changeValue(select, "rechazado");
     await esperarCarga();
 
-    expect(rendered.container.textContent).toContain("No se pudo cargar la bitácora de webhooks");
+    expect(rendered.container.textContent).toContain("No se pudieron cargar los movimientos de Stripe");
     // Los datos previos de la tabla siguen visibles -- el error es un aviso, no un reemplazo silencioso.
-    expect(rendered.container.textContent).toContain("Hotel Test");
+    expect(rendered.container.textContent).toContain("Restaurante Test");
   });
 });

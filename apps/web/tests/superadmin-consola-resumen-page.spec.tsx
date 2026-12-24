@@ -36,7 +36,7 @@ function resumenBase(): Record<string, unknown> {
     disponible: true,
     generadoEn: "2026-10-02T15:00:00.000Z",
     hoy: "2026-10-02",
-    organizaciones: { valor: { total: 6, demo: 1, porVertical: [{ vertical: "restaurantes", total: 3, demo: 1 }, { vertical: "hoteles", total: 3, demo: 0 }] } },
+    organizaciones: { valor: { total: 6, demo: 1, porVertical: [{ vertical: "restaurantes", total: 3, demo: 1 }, { vertical: "otro_giro", total: 3, demo: 0 }] } },
     gastoIa: {
       valor: {
         totalUsd: 41.82,
@@ -53,7 +53,7 @@ function resumenBase(): Record<string, unknown> {
         total: 140,
         porVertical: [],
         serie14d: DIAS.map((dia, i) => ({ dia, cantidad: 5 + i })),
-        verticalesSinFuente: ["despachos"],
+        verticalesSinFuente: ["tercer_giro"],
       },
     },
     vozMinutos: { valor: 318.5 },
@@ -64,8 +64,8 @@ function resumenBase(): Record<string, unknown> {
         total: 214,
         porVertical: [
           { vertical: "restaurantes", total: 120 },
-          { vertical: "hoteles", total: 94 },
-          { vertical: "rentas", total: null, codigo: "sin_whatsapp", razon: "Sin fuente: esta vertical no guarda conversaciones de WhatsApp." },
+          { vertical: "otro_giro", total: 94 },
+          { vertical: "cuarto_giro", total: null, codigo: "sin_whatsapp", razon: "Sin fuente: esta vertical no guarda conversaciones de WhatsApp." },
         ],
       },
     },
@@ -81,30 +81,25 @@ function agentesBase(): Record<string, unknown> {
     agentes: {
       valor: [
         { vertical: "restaurantes", role: "restaurantes:whatsapp_agent", historico: { llamadas: 1840, costoUsd: 21.4, fallbacks: 12 }, ultimos30Dias: { llamadas: 610, costoUsd: 7.2, fallbacks: 3 } },
-        { vertical: "hoteles", role: "hoteles:whatsapp_agent_escalated", historico: { llamadas: 160, costoUsd: 1.1, fallbacks: 0 }, ultimos30Dias: { llamadas: 60, costoUsd: 0.4, fallbacks: 0 } },
-        { vertical: "despachos", role: "despachos:conciliacion_llm_agent", historico: { llamadas: 140, costoUsd: 2.2, fallbacks: 0 }, ultimos30Dias: { llamadas: 40, costoUsd: 0.6, fallbacks: 0 } },
+        { vertical: "otro_giro", role: "otro_giro:whatsapp_agent_escalated", historico: { llamadas: 160, costoUsd: 1.1, fallbacks: 0 }, ultimos30Dias: { llamadas: 60, costoUsd: 0.4, fallbacks: 0 } },
+        { vertical: "tercer_giro", role: "tercer_giro:conciliacion_llm_agent", historico: { llamadas: 140, costoUsd: 2.2, fallbacks: 0 }, ultimos30Dias: { llamadas: 40, costoUsd: 0.6, fallbacks: 0 } },
         { vertical: "restaurantes", role: "restaurantes:data_chat", historico: { llamadas: 10, costoUsd: 0.5, fallbacks: 0 }, ultimos30Dias: { llamadas: 10, costoUsd: 0.5, fallbacks: 0 } },
       ],
     },
     ultimaCorrida: {
       valor: [
-        { cron: "/internal/citas/confirmacion-cita", vertical: "citas", nombre: "Recordatorios de citas", estado: "ok", terminoEn: "2026-10-02T14:30:02.000Z", duracionMs: 2100, fallosConsecutivos: 0, tareas: "no medido" },
-        { cron: "/internal/rentas/ical-sync", vertical: "rentas", nombre: "Sincronización iCal de rentas", estado: "error", terminoEn: "2026-10-02T14:45:01.000Z", duracionMs: 900, fallosConsecutivos: 2, tareas: "no medido" },
-        { cron: "/internal/hoteles/auditoria", vertical: "hoteles", nombre: "Auditoría nocturna de hoteles", estado: "ok", terminoEn: null, duracionMs: null, fallosConsecutivos: 0, tareas: "no medido" },
+        { cron: "/internal/restaurantes/avisos-operativos", vertical: "restaurantes", nombre: "Recordatorios de pedidos", estado: "ok", terminoEn: "2026-10-02T14:30:02.000Z", duracionMs: 2100, fallosConsecutivos: 0, tareas: "no medido" },
+        { cron: "/internal/restaurantes/email-dispatch", vertical: "restaurantes", nombre: "Correos de restaurantes", estado: "error", terminoEn: "2026-10-02T14:45:01.000Z", duracionMs: 900, fallosConsecutivos: 2, tareas: "no medido" },
+        { cron: "/internal/plataforma/prueba-avisos", vertical: "plataforma", nombre: "Avisos de fin de prueba", estado: "ok", terminoEn: null, duracionMs: null, fallosConsecutivos: 0, tareas: "no medido" },
       ],
     },
   };
 }
 
 const ORGS = [
-  { id: "org-1", nombre: "Taquería El Faro con un nombre larguísimo que debe truncarse en móvil", slug: "faro", estado: "active", operaciones30d: { valor: 412, razon: null } },
-  { id: "org-2", nombre: "Cocina Casa Azul", slug: "azul", estado: "trial", operaciones30d: { valor: null, razon: "Sin fuente: esta cuenta no tiene un registro de operaciones medible." } },
+  { id: "org-1", nombre: "Taquería El Faro con un nombre larguísimo que debe truncarse en móvil", slug: "faro", estado: "active", operaciones30d: { valor: 412, razon: null }, costoIa30dUsd: { valor: 1.25, razon: null } },
+  { id: "org-2", nombre: "Cocina Casa Azul", slug: "azul", estado: "trial", operaciones30d: { valor: null, razon: "Sin fuente: esta cuenta no tiene un registro de operaciones medible." }, costoIa30dUsd: { valor: 3.3, razon: null } },
 ];
-/** Gasto de IA de hoy por cuenta (micro-USD): org-2 no tiene uso registrado hoy. */
-const GASTO_HOY = [{ organizationId: "org-1", costMicroUsd: 1_250_000 }];
-/** Las dos cuentas con gasto hoy: para las pruebas que exigen que ningun "US$0" aparezca por un dato faltante. */
-const GASTO_HOY_AMBAS = [...GASTO_HOY, { organizationId: "org-2", costMicroUsd: 3_300_000 }];
-
 function json(body: unknown, status = 200): Response {
   return { ok: status < 400, status, json: async () => body, text: async () => JSON.stringify(body) } as unknown as Response;
 }
@@ -113,7 +108,6 @@ interface Opciones {
   resumen?: Record<string, unknown> | "fallo";
   agentes?: Record<string, unknown> | "fallo";
   organizaciones?: unknown[] | "fallo";
-  gastoHoy?: unknown[] | "fallo";
   post?: (cuerpo: unknown) => Response;
 }
 
@@ -127,7 +121,6 @@ function stubApi(o: Opciones = {}) {
     if (ruta === "/superadmin/consola/resumen") return o.resumen === "fallo" ? json({ message: "boom" }, 500) : json(o.resumen ?? resumenBase());
     if (ruta === "/superadmin/consola/agentes-actividad") return o.agentes === "fallo" ? json({ message: "boom" }, 500) : json(o.agentes ?? agentesBase());
     if (ruta === "/superadmin/organizaciones/resumen") return o.organizaciones === "fallo" ? json({ message: "boom" }, 500) : json({ disponible: true, organizaciones: o.organizaciones ?? ORGS });
-    if (ruta === "/superadmin/gasto-api/organizaciones") return o.gastoHoy === "fallo" ? json({ message: "boom" }, 500) : json({ organizaciones: o.gastoHoy ?? GASTO_HOY });
     throw new Error(`fetch inesperado en el test: ${url}`);
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -184,39 +177,29 @@ describe("saludo en hora de Mexico (reloj fijo)", () => {
 });
 
 describe("cuentas de un vistazo", () => {
-  it("una fila por cuenta con pedidos de 30 dias y gasto de IA de hoy; lo que no se mide va en '—' con su razon, nunca 0", async () => {
-    const m = stubApi();
+  it("una fila por cuenta con pedidos y costo de IA de 30 dias; lo que no se mide va en '—' con su razon, nunca 0", async () => {
+    stubApi();
     rendered = await montar();
-    const urls = m.mock.calls.map((c) => String(c[0]));
-    expect(urls).toContain("https://api.test/superadmin/gasto-api/organizaciones?from=2026-10-02&to=2026-10-02");
     const region = rendered.container.querySelector('[aria-labelledby="resumen-organizaciones"]')!;
     expect(region.textContent).toContain("Cuentas");
     const celda = (slug: string, col: string) => region.querySelector(`[data-cuenta="${slug}"] [data-col="${col}"]`)!;
     expect(celda("faro", "pedidos").textContent).toBe("412");
-    expect(celda("faro", "gasto-hoy").textContent).toBe("US$1.25");
-    expect(celda("azul", "gasto-hoy").textContent).toBe("US$0.00");
+    expect(celda("faro", "costo-ia").textContent).toBe("US$1.25");
     expect(celda("azul", "pedidos").textContent).toBe("—");
     expect(celda("azul", "pedidos").querySelector("[title]")?.getAttribute("title")).toContain("Sin fuente");
-    for (const col of ["ventas", "agentes", "alertas"]) {
-      expect(celda("faro", col).textContent, col).toBe("—");
-      expect(celda("faro", col).querySelector("[title]")?.getAttribute("title"), col).toContain("No disponible aún");
-    }
-    expect(region.textContent).toContain("Ventas, agentes activos y alertas abiertas por cuenta: no disponible aún");
   });
 
-  it("si falla el gasto de hoy, la columna queda en '—' con su razon y la tabla sigue", async () => {
-    stubApi({ gastoHoy: "fallo" });
+  it("solo columnas con dato: sin ventas, agentes, alertas ni gasto de hoy por cuenta", async () => {
+    stubApi();
     rendered = await montar();
     const region = rendered.container.querySelector('[aria-labelledby="resumen-organizaciones"]')!;
-    const gasto = region.querySelector('[data-cuenta="faro"] [data-col="gasto-hoy"]')!;
-    expect(gasto.textContent).toBe("—");
-    expect(gasto.querySelector("[title]")?.getAttribute("title")).toContain("No se pudo leer el gasto de IA de hoy");
-    expect(region.querySelector('[data-cuenta="faro"] [data-col="pedidos"]')!.textContent).toBe("412");
+    const encabezados = [...region.querySelectorAll("th")].map((th) => th.textContent?.trim());
+    expect(encabezados).toEqual(["Cuenta", "Estado", "Pedidos (30 días)", "Costo de IA (30 días)", "Entrar"]);
   });
 });
 
 describe("cifras reales, nulos honestos", () => {
-  it("pinta las 9 tarjetas con su cifra y el odometro de MRR con la nota de organizaciones sin precio", async () => {
+  it("pinta las 9 tarjetas con su cifra y el odometro de MRR con la nota de cuentas sin precio", async () => {
     stubApi();
     rendered = await montar();
     expect(rendered.container.querySelectorAll('[data-testid="stat-card"]')).toHaveLength(9);
@@ -224,7 +207,7 @@ describe("cifras reales, nulos honestos", () => {
     expect(texto()).toContain("5,400,000");
     expect(texto()).toContain("18 de 24");
     expect(texto()).toContain("318.5 min");
-    expect(texto()).toContain("2 organizaciones sin precio");
+    expect(texto()).toContain("2 cuentas sin precio");
     expect(rendered.container.querySelector('[data-testid="kpi-mrr"]')!.textContent).toContain("$48,900");
   });
 
@@ -233,7 +216,7 @@ describe("cifras reales, nulos honestos", () => {
     r.gastoIa = { valor: null, codigo: "no_migrado", razon: "No disponible aún: falta aplicar la migración 0042." };
     r.mrr = { valor: null, codigo: "mrr_sin_repositorio", razon: "No disponible aún: falta la migración 0030." };
     r.sucursales = { valor: null, codigo: "error", razon: "No se pudo leer esta fuente." };
-    stubApi({ resumen: r, gastoHoy: GASTO_HOY_AMBAS });
+    stubApi({ resumen: r });
     rendered = await montar();
     expect(texto()).toContain("No disponible aún: falta aplicar la migración 0042.");
     expect(texto()).toContain("No disponible aún: falta la migración 0030.");
@@ -248,7 +231,7 @@ describe("cifras reales, nulos honestos", () => {
     stubApi();
     rendered = await montar();
     expect(tarjeta("Resueltas sin humano").textContent).toContain("18 de 24");
-    expect(tarjeta("Resueltas sin humano").textContent).toContain("medido solo en restaurantes");
+    expect(tarjeta("Resueltas sin humano").textContent).toContain("75 %");
     rendered.unmount();
 
     const cero = resumenBase();
@@ -269,23 +252,26 @@ describe("cifras reales, nulos honestos", () => {
   it("delta 7d vs 7d: sube el costo = rojo; sin base de comparacion dice 'sin periodo comparable', nunca 0 %", async () => {
     stubApi();
     rendered = await montar();
-    expect(tarjeta("Gastado en IA").textContent).toContain("↑ 16.7%");
-    expect(tarjeta("Gastado en IA").textContent).toContain("7d vs 7d");
+    expect(tarjeta("Gasto de IA").textContent).toContain("↑ 16.7%");
+    expect(tarjeta("Gasto de IA").textContent).toContain("vs. 7 días previos");
     rendered.unmount();
 
     const r = resumenBase();
     (r.gastoIa as { valor: { delta7d: unknown } }).valor.delta7d = { valor: { actualUsd: 3, previoUsd: 0, deltaUsd: 3, pct: null } };
-    stubApi({ resumen: r, gastoHoy: GASTO_HOY_AMBAS });
+    stubApi({ resumen: r });
     rendered = await montar();
-    expect(tarjeta("Gastado en IA").textContent).toContain("sin periodo comparable");
+    expect(tarjeta("Gasto de IA").textContent).toContain("sin periodo comparable");
   });
 
-  it("Conversaciones por vertical: solo conteo; la vertical sin fuente lista su razon y no una barra en 0", async () => {
-    stubApi();
+  it("una serie con todos los dias en cero dice 'Sin datos' en vez de dibujar una linea o barras al piso", async () => {
+    const r = resumenBase();
+    (r.operaciones as { valor: { serie14d: unknown } }).valor.serie14d = DIAS.map((dia) => ({ dia, cantidad: 0 }));
+    (r.gastoIa as { valor: { serie14d: unknown } }).valor.serie14d = { valor: DIAS.map((dia) => ({ dia, usd: 0 })) };
+    stubApi({ resumen: r });
     rendered = await montar();
-    const bars = rendered.container.querySelectorAll('[data-testid="hbars"] .hb');
-    expect(bars).toHaveLength(2);
-    expect(texto()).toContain("Sin fuente: esta vertical no guarda conversaciones de WhatsApp.");
+    expect(rendered.container.querySelector('[data-testid="bar-chart"]')).toBeNull();
+    expect(rendered.container.querySelector('[data-testid="area-chart"]')).toBeNull();
+    expect(texto().match(/Sin datos en estos días/g)).toHaveLength(2);
   });
 });
 
@@ -293,18 +279,18 @@ describe("error por bloque", () => {
   it("si cae agentes-actividad, solo sus bloques muestran error; las tarjetas y las organizaciones siguen con datos", async () => {
     stubApi({ agentes: "fallo" });
     rendered = await montar();
-    expect(rendered.container.querySelectorAll('[role="alert"]').length).toBeGreaterThanOrEqual(3); // orquestacion, corridas y dona
+    expect(rendered.container.querySelectorAll('[role="alert"]').length).toBeGreaterThanOrEqual(2); // costo por agente y tareas automaticas
     expect(texto()).toContain("US$41.82");
     expect(texto()).toContain("Cocina Casa Azul");
-    expect(texto()).toContain("2 organizaciones sin precio");
+    expect(texto()).toContain("2 cuentas sin precio");
   });
 
   it("si cae el resumen, las 9 tarjetas dicen que no se pudo cargar y los agentes y organizaciones siguen", async () => {
-    stubApi({ resumen: "fallo", gastoHoy: GASTO_HOY_AMBAS });
+    stubApi({ resumen: "fallo" });
     rendered = await montar();
     expect(rendered.container.querySelectorAll('[data-testid="stat-card"]')).toHaveLength(9);
     expect(texto()).toContain("No se pudo cargar: No se pudo cargar el resumen de la consola.");
-    expect(texto()).toContain("Recordatorios de citas");
+    expect(texto()).toContain("Avisos operativos");
     expect(texto()).toContain("Cocina Casa Azul");
     expect(texto()).not.toContain("US$0");
   });
@@ -319,39 +305,34 @@ describe("error por bloque", () => {
   });
 });
 
-describe("orquestacion y ultima corrida", () => {
+describe("agentes y tareas automaticas", () => {
   it("la tarjeta del agente de WhatsApp da su linea real y enlaza a su pestana en Agentes", async () => {
     stubApi();
     rendered = await montar();
     const enlace = rendered.container.querySelector<HTMLAnchorElement>('a[href="/superadmin/agentes?tab=whatsapp"]')!;
     expect(enlace.textContent).toContain("Agente de WhatsApp y voz");
-    expect(enlace.textContent).toContain("2,000 llamadas al modelo · US$22.50 — histórico");
+    expect(enlace.textContent).toContain("2,000 llamadas al modelo · US$22.50");
     expect(rendered.container.querySelector('a[href="/superadmin/copiloto"]')).toBeNull();
   });
 
-  it("cada cron es una AgentRunCard con badge OK/Fallo, fecha, vertical, 'tareas: no medido' y 'ver detalle' hacia la pestana Salud de Operacion", async () => {
+  it("cada tarea automatica es una linea con su nombre, fecha y resultado; las que fallaron van primero y hay un solo enlace a Salud", async () => {
     stubApi();
     rendered = await montar();
     const region = rendered.container.querySelector('[aria-labelledby="resumen-ultima-corrida"]')!;
-    expect(region.textContent).toContain("OK");
-    expect(region.textContent).toContain("Fallo");
-    // Atiende es solo restaurantes: una corrida historica de una vertical retirada se muestra con su clave tal cual.
-    expect(region.textContent).toContain("rentas");
-    expect(region.textContent).toContain("tareas: no medido");
-    const enlaces = [...region.querySelectorAll("a")];
-    expect(enlaces.length).toBe(2); // el cron sin fecha no tiene corrida: sin enlace
-    for (const a of enlaces) {
-      expect(a.textContent).toBe("ver detalle");
-      expect(a.getAttribute("href")).toBe("/superadmin/operacion?tab=salud");
-    }
-    expect(region.textContent).toContain("Sin corridas registradas.");
+    const filas = [...region.querySelectorAll("li")].map((li) => li.textContent ?? "");
+    expect(filas).toHaveLength(3);
+    expect(filas[0]).toContain("Falló");
+    expect(filas[1]).toContain("Correcta");
+    expect(filas[2]).toContain("Sin ejecuciones."); // la tarea sin fecha nunca se ha ejecutado
+    expect(region.textContent).not.toContain("no medido");
+    expect([...region.querySelectorAll("a")].map((a) => a.getAttribute("href"))).toEqual(["/superadmin/operacion?tab=salud"]);
   });
 
-  it("la dona agrupa por agente/rol y suma 'Otros roles'", () => {
+  it("la dona agrupa por agente/rol y suma el resto", () => {
     const filas = (agentesBase().agentes as { valor: Parameters<typeof costoPorAgente>[0] }).valor;
     expect(costoPorAgente(filas)).toEqual([
       { etiqueta: "Agente de WhatsApp y voz", valor: 22.5 },
-      { etiqueta: "Otros roles", valor: 2.7 },
+      { etiqueta: "Otros usos de IA", valor: 2.7 },
     ]);
     expect(actividadPorGrupo(filas).map((a) => a.grupo.clave)).toEqual(["whatsapp"]);
   });

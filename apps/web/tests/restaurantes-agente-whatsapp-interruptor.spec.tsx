@@ -61,7 +61,7 @@ async function abrir() {
     </MemoryRouter>,
   );
   await settle();
-  click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Reglas de pedido"))!);
+  click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Horario, envío y reglas"))!);
   await settle();
 }
 
@@ -103,8 +103,7 @@ describe("interruptor del agente de WhatsApp de la sucursal (UI)", () => {
     await enDialogo("Apagar agente");
     expect(llamadas.find((c) => c.method === "PUT" && c.url.endsWith("/agente-whatsapp"))!.body).toEqual({ activo: false });
     expect(casilla().checked).toBe(false);
-    expect(rendered!.container.textContent).toContain("Agente de WhatsApp apagado");
-    expect(interruptor().textContent).toContain("debe atenderla una persona del equipo");
+    expect(rendered!.container.textContent).toContain("Agente apagado: los mensajes llegan a Conversaciones.");
   });
 
   it("encender no pide confirmacion y manda PUT {activo:true}", async () => {
@@ -133,11 +132,10 @@ describe("interruptor del agente de WhatsApp de la sucursal (UI)", () => {
     expect(casilla().checked).toBe(true);
   });
 
-  it("base sin migrar (disponible:false): dice 'No disponible aún' y no ofrece el control", async () => {
+  it("base sin migrar (disponible:false): lo dice sin tecnicismos y no ofrece el control", async () => {
     stub([], { body: { disponible: false, agenteActivo: true } });
     await abrir();
-    expect(interruptor().textContent).toContain("No disponible aún");
-    expect(interruptor().textContent).toContain("migración 053");
+    expect(interruptor().textContent).toContain("Aún no se puede apagar por sucursal");
     expect(interruptor().querySelector('input[type="checkbox"]')).toBeNull();
   });
 });

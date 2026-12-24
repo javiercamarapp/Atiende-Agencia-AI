@@ -42,7 +42,7 @@ describe("PageHeader", () => {
   it("migas: nav con nombre, enlaces reales salvo la ultima que lleva aria-current=page", () => {
     rendered = renderComponent(
       <MemoryRouter>
-        <PageHeader titulo="Folio 42" migas={[{ etiqueta: "Hotel", to: "/h" }, { etiqueta: "Reservas", to: "/h/reservas" }, { etiqueta: "Folio 42" }]} />
+        <PageHeader titulo="Folio 42" migas={[{ etiqueta: "Restaurante", to: "/h" }, { etiqueta: "Reservas", to: "/h/reservas" }, { etiqueta: "Folio 42" }]} />
       </MemoryRouter>,
     );
     const nav = rendered.container.querySelector("nav")!;

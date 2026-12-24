@@ -24,9 +24,9 @@ const LISTA = {
   disponible: true,
   total: 4,
   porMotivo: [{ clave: "baja", total: 3 }, { clave: "no_contactar", total: 1 }],
-  porOrigen: [{ clave: "whatsapp.citas", total: 3 }, { clave: "superadmin", total: 1 }],
+  porOrigen: [{ clave: "whatsapp.restaurantes", total: 3 }, { clave: "superadmin", total: 1 }],
   grupos: [
-    { tipo: "telefono", motivo: "baja", origen: "whatsapp.citas", total: 3, ultimoEnMs: 1_760_000_000_000 },
+    { tipo: "telefono", motivo: "baja", origen: "whatsapp.restaurantes", total: 3, ultimoEnMs: 1_760_000_000_000 },
     { tipo: "telefono", motivo: "no_contactar", origen: "superadmin", total: 1, ultimoEnMs: null },
   ],
 };
@@ -38,25 +38,25 @@ describe("SuperAdminSupresionPage", () => {
     expect(rendered.container.textContent).toContain("Cargando");
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("Contactos suprimidos");
-    expect(t).toContain("Baja (BAJA / STOP)");
-    expect(t).toContain("whatsapp.citas");
-    expect(t).toContain("Agregar no contactar");
+    expect(t).toContain("Contactos en la lista");
+    expect(t).toContain("Pidió baja");
+    expect(t).toContain("WhatsApp");
+    expect(t).toContain("Agregar contacto");
   });
 
   it("lista vacia: estado vacio honesto", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ ...LISTA, total: 0, porMotivo: [], porOrigen: [], grupos: [] })));
     rendered = renderComponent(<SuperAdminSupresionPage apiBaseUrl="https://api.test" token="tok" />);
     await esperar();
-    expect(rendered.container.textContent).toContain("Todavía no hay contactos suprimidos");
+    expect(rendered.container.textContent).toContain("Nadie ha pedido dejar de recibir avisos");
   });
 
   it("base sin migrar: aviso 'no disponible' y SIN boton de agregar", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json({ disponible: false, mensaje: "Falta la migración.", total: 0, porMotivo: [], porOrigen: [], grupos: [] })));
     rendered = renderComponent(<SuperAdminSupresionPage apiBaseUrl="https://api.test" token="tok" />);
     await esperar();
-    expect(rendered.container.textContent).toContain("Todavía no disponible en esta base");
-    expect(rendered.container.textContent).not.toContain("Agregar no contactar");
+    expect(rendered.container.textContent).toContain("Todavía no disponible");
+    expect(rendered.container.textContent).not.toContain("Agregar contacto");
   });
 
   it("error de red: estado de error, no se queda en 'Cargando'", async () => {
@@ -79,7 +79,7 @@ describe("SuperAdminSupresionPage", () => {
     rendered = renderComponent(<SuperAdminSupresionPage apiBaseUrl="https://api.test" token="tok" />);
     await esperar();
 
-    const abrir = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Agregar no contactar"))!;
+    const abrir = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Agregar contacto"))!;
     click(abrir);
     const form = document.body.querySelector("#form-no-contactar") as HTMLFormElement;
     await submitForm(form);
@@ -96,6 +96,6 @@ describe("SuperAdminSupresionPage", () => {
     await submitForm(document.body.querySelector("#form-no-contactar") as HTMLFormElement);
     await esperar();
     expect(enviado).toEqual({ tipo: "telefono", valor: "55 1234 5678" });
-    expect(rendered.container.textContent).toContain("ya no recibirá avisos proactivos");
+    expect(rendered.container.textContent).toContain("ya no recibirá promociones ni avisos");
   });
 });

@@ -8,20 +8,20 @@ import { click, keydown, renderComponent, type RenderedComponent } from "./test-
 
 interface Reserva {
   id: string;
-  huesped: string;
+  cliente: string;
   noches: number | null;
   llegada: Date;
 }
 
 const DATOS: Reserva[] = [
-  { id: "r1", huesped: "Zoe", noches: 3, llegada: new Date("2026-10-03") },
-  { id: "r2", huesped: "ana", noches: null, llegada: new Date("2026-10-01") },
-  { id: "r3", huesped: "Luis", noches: 10, llegada: new Date("2026-10-02") },
-  { id: "r4", huesped: "Mario", noches: 2, llegada: new Date("2026-10-04") },
+  { id: "r1", cliente: "Zoe", noches: 3, llegada: new Date("2026-10-03") },
+  { id: "r2", cliente: "ana", noches: null, llegada: new Date("2026-10-01") },
+  { id: "r3", cliente: "Luis", noches: 10, llegada: new Date("2026-10-02") },
+  { id: "r4", cliente: "Mario", noches: 2, llegada: new Date("2026-10-04") },
 ];
 
 const COLUMNAS: DataTableColumna<Reserva>[] = [
-  { id: "huesped", encabezado: "Huésped", celda: (r) => r.huesped, valorOrden: (r) => r.huesped, principal: true },
+  { id: "cliente", encabezado: "Cliente", celda: (r) => r.cliente, valorOrden: (r) => r.cliente, principal: true },
   { id: "noches", encabezado: "Noches", celda: (r) => r.noches ?? "—", valorOrden: (r) => r.noches, alinear: "right" },
   { id: "llegada", encabezado: "Llegada", celda: (r) => r.llegada.toISOString().slice(0, 10), valorOrden: (r) => r.llegada },
   { id: "notas", encabezado: "Notas", celda: () => "ok" },
@@ -73,7 +73,7 @@ describe("DataTable — orden", () => {
 
   it("texto con locale es (ana antes que Zoe) y fechas por valor", () => {
     const c = montar();
-    click(btn(c, "Huésped"));
+    click(btn(c, "Cliente"));
     expect(celdasDe(c, 0)).toEqual(["ana", "Luis", "Mario", "Zoe"]);
     click(btn(c, "Llegada"));
     expect(celdasDe(c, 2)).toEqual(["2026-10-01", "2026-10-02", "2026-10-03", "2026-10-04"]);
@@ -99,7 +99,7 @@ describe("DataTable — orden", () => {
 });
 
 describe("DataTable — paginacion", () => {
-  const MUCHAS: Reserva[] = Array.from({ length: 25 }, (_, i) => ({ id: `m${i + 1}`, huesped: `H${String(i + 1).padStart(2, "0")}`, noches: i, llegada: new Date(2026, 9, 1) }));
+  const MUCHAS: Reserva[] = Array.from({ length: 25 }, (_, i) => ({ id: `m${i + 1}`, cliente: `H${String(i + 1).padStart(2, "0")}`, noches: i, llegada: new Date(2026, 9, 1) }));
 
   it("pagina de 10 en 10, anuncia el rango y deshabilita Anterior/Siguiente en los extremos", () => {
     const c = montar({ filas: MUCHAS });

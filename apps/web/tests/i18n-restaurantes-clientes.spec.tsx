@@ -95,8 +95,8 @@ describe("Clientes y Staff ES/EN", () => {
       </IdiomaProvider>,
     );
     const texto = c.textContent ?? "";
-    for (const en of ["Most frequent customer", "Entire customer base", "Import customers", "2 customers in total", "5 orders", "hasn't ordered yet"]) expect(texto, en).toContain(en);
-    for (const es of ["Cliente más frecuente", "Importar clientes", "en total", "aún no ha pedido", "Cualquier momento"]) expect(texto, es).not.toContain(es);
+    for (const en of ["Most frequent customer", "Customers by level", "Import customers", "2 customers in total", "5 orders", "hasn't ordered yet"]) expect(texto, en).toContain(en);
+    for (const es of ["Cliente más frecuente", "Importar clientes", "en total", "aún no ha pedido", "Último pedido"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("Ana Torres");
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);
   });
@@ -108,8 +108,8 @@ describe("Clientes y Staff ES/EN", () => {
       </IdiomaProvider>,
     );
     const texto = c.textContent ?? "";
-    for (const en of ["Invite someone", "Active team", "Active drivers", "Remove", "Staff (management)"]) expect(texto, en).toContain(en);
-    for (const es of ["Invitar a alguien", "Staff activo", "Repartidores activos", "Dar de baja"]) expect(texto, es).not.toContain(es);
+    for (const en of ["Invite someone", "Active people", "Active drivers", "Remove", "Branch staff"]) expect(texto, en).toContain(en);
+    for (const es of ["Invitar a alguien", "Personas activas", "Repartidores activos", "Dar de baja"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("Beto Ruiz");
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);
   });
@@ -117,7 +117,7 @@ describe("Clientes y Staff ES/EN", () => {
 
 describe("etiquetas de lib/ (idioma activo)", () => {
   it("en espanol son las de siempre", () => {
-    expect(ETIQUETA_TIPO_GUSTO.omision).toBe("Sin (omite)");
+    expect(ETIQUETA_TIPO_GUSTO.omision).toBe("Sin");
     expect(Object.keys(ETIQUETA_TIPO_GUSTO)).toEqual(["tortilla", "salsa", "omision", "nota", "pago", "propina", "canal", "sucursal"]);
     expect(ETIQUETA_CAMPO.telefono).toBe("Teléfono");
     expect(VEHICULO_ETIQUETAS.a_pie).toBe("A pie");
@@ -127,7 +127,7 @@ describe("etiquetas de lib/ (idioma activo)", () => {
 
   it("en ingles siguen al idioma activo", () => {
     fijarIdiomaActivo("en");
-    expect(ETIQUETA_TIPO_GUSTO.omision).toBe("Without (leave out)");
+    expect(ETIQUETA_TIPO_GUSTO.omision).toBe("Without");
     expect(ETIQUETA_CAMPO.direccion).toBe("Address");
     expect(VEHICULO_ETIQUETAS.moto).toBe("Motorcycle");
     expect(DISPONIBILIDAD_ETIQUETAS.fuera_de_turno).toBe("Off shift");

@@ -86,9 +86,10 @@ async function montar(el: ReactElement): Promise<HTMLElement> {
     rendered = renderComponent(<MemoryRouter>{el}</MemoryRouter>);
     await Promise.resolve();
   });
-  for (let i = 0; i < 3; i++) {
+  // Hasta que la lista responda (con la Mac cargada la lectura del cuerpo tarda más de tres vueltas del reloj).
+  for (let i = 0; i < 3 || (i < 100 && rendered!.container.querySelector("[aria-busy='true']")); i++) {
     await act(async () => {
-      await new Promise((r) => setTimeout(r, 0));
+      await new Promise((r) => setTimeout(r, i < 3 ? 0 : 10));
     });
   }
   return rendered!.container;
@@ -114,14 +115,14 @@ const misEntregas = () => <MisEntregas apiBaseUrl={API} token="tok" propertyId="
 describe("Mis entregas del chofer ES/EN", () => {
   it("en espanol el DOM es identico con y sin IdiomaProvider", async () => {
     const html = await mismoDomEnEspanol(misEntregas);
-    for (const es of ["1 entrega en camino", "Total $708.00", "Paga con $1,000.00 · cambio $292.00", "4 piezas · 4 taquitos al pastor", "Indicaciones: Portón negro", 'aria-label="Pedido 145"', "No pude entregar"]) expect(html, es).toContain(es);
+    for (const es of ["1 entrega en camino", "Cobra al entregar", "Paga con $1,000.00: lleva $292.00 de cambio", "4 piezas · 4 taquitos al pastor", "Cómo llegar:</b> Portón negro", 'aria-label="Pedido 145"', "No pude entregar"]) expect(html, es).toContain(es);
   });
 
   it("en ingles la tarjeta sale en ingles con los datos del cliente tal cual", async () => {
     const c = await enIngles(misEntregas());
     const texto = c.textContent ?? "";
-    for (const en of ["1 delivery on the way", "Total: $", "Pays with $", " · change $", "4 items · 4 taquitos al pastor", "Directions: Portón negro", "Cash", "Navigate", "Call", "Delivered", "Couldn't deliver", "Refresh", "22 min"]) expect(texto, en).toContain(en);
-    for (const es of ["entrega en camino", "Paga con", "cambio", "piezas", "Indicaciones", "Efectivo", "Navegar", "Llamar", "Entregado", "No pude entregar", "Actualizar"]) expect(texto, es).not.toContain(es);
+    for (const en of ["1 delivery on the way", "Collect on delivery", "Pays with $", " in change", "4 items · 4 taquitos al pastor", "How to get there: Portón negro", "Cash", "Navigate", "Call", "Delivered", "Couldn't deliver", "Refresh", "22 min"]) expect(texto, en).toContain(en);
+    for (const es of ["entrega en camino", "Paga con", "cambio", "piezas", "Cómo llegar", "Efectivo", "Navegar", "Llamar", "Entregado", "No pude entregar", "Actualizar"]) expect(texto, es).not.toContain(es);
     expect(c.querySelector('article[aria-label="Order 145"]')).not.toBeNull();
     expect(c.querySelector('[aria-label="Delivered, order 145"]')).not.toBeNull();
     expect(texto).toContain("Ana R.");
@@ -219,7 +220,7 @@ describe("mensajes de lib/ del repartidor", () => {
     expect(await solicitarCodigoCelular(fallo(500), API, "9991234567")).toEqual({ ok: false, motivo: "red", mensaje: "No pudimos enviar el código. Inténtalo de nuevo en un momento." });
     expect(await solicitarCodigoCelular(fallo(503), API, "9991234567")).toMatchObject({ mensaje: "El acceso con celular todavía no está disponible. Entra con tu correo o pídele ayuda a tu encargado." });
     expect(await verificarCodigoCelular(fallo(401), API, "9991234567", "123456")).toMatchObject({ mensaje: "Código incorrecto o vencido. Pide uno nuevo." });
-    await expect(pedirContrato(fallo(200, { otra: "forma" }), `${BASE}/entregas`, "tok", esquemaEntregasChoferSalida)).rejects.toThrow("El servidor respondió con un formato inesperado. Intenta de nuevo.");
+    await expect(pedirContrato(fallo(200, { otra: "forma" }), `${BASE}/entregas`, "tok", esquemaEntregasChoferSalida)).rejects.toThrow("No se pudo leer la respuesta. Intenta de nuevo.");
   });
 
   it("en ingles siguen al idioma activo; el mensaje del servidor se muestra tal cual", async () => {
@@ -229,6 +230,6 @@ describe("mensajes de lib/ del repartidor", () => {
     expect(await solicitarCodigoCelular(fallo(429), API, "9991234567")).toMatchObject({ mensaje: "You requested too many codes. Wait a few minutes and try again." });
     expect(await solicitarCodigoCelular(fallo(429, { message: "Espera 10 minutos." }), API, "9991234567")).toMatchObject({ mensaje: "Espera 10 minutos." });
     expect(await verificarCodigoCelular(fallo(401), API, "9991234567", "123456")).toMatchObject({ mensaje: "Wrong or expired code. Request a new one." });
-    await expect(pedirContrato(fallo(200, { otra: "forma" }), `${BASE}/entregas`, "tok", esquemaEntregasChoferSalida)).rejects.toThrow("The server sent an unexpected response. Try again.");
+    await expect(pedirContrato(fallo(200, { otra: "forma" }), `${BASE}/entregas`, "tok", esquemaEntregasChoferSalida)).rejects.toThrow("Couldn't read the response. Try again.");
   });
 });

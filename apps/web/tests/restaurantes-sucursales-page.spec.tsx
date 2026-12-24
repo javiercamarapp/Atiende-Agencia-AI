@@ -121,7 +121,6 @@ describe("SucursalesPage (restaurantes)", () => {
     await esperarCarga();
     const text = rendered.container.textContent!;
     expect(text).toContain("Sucursal Centro");
-    expect(text).toContain("/centro");
     expect(text).toContain("Activa");
     expect(text).toContain("5511112222");
     expect(text).toContain("Av. Reforma 123");

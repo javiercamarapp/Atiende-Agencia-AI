@@ -17,8 +17,8 @@ const SESSION: LoginSession = {
   email: "staff@example.com",
   fullName: "Staff",
   organizations: [
-    { id: "org-1", slug: "demo", nombre: "Demo", vertical: "citas", rol: "admin" },
-    { id: "org-2", slug: "otra", nombre: "Otra", vertical: "citas", rol: "owner" },
+    { id: "org-1", slug: "demo", nombre: "Demo", vertical: "restaurantes", rol: "admin" },
+    { id: "org-2", slug: "otra", nombre: "Otra", vertical: "restaurantes", rol: "owner" },
   ],
 };
 const SESSION_KEY = "test.session";
@@ -53,7 +53,7 @@ beforeEach(() => {
   logout = vi.fn().mockResolvedValue(undefined);
   onRequireLogin = vi.fn();
   adapter = {
-    vertical: "citas",
+    vertical: "restaurantes",
     readSession: (s) => {
       const raw = s.getItem(SESSION_KEY);
       return raw ? (JSON.parse(raw) as LoginSession) : null;
@@ -157,12 +157,12 @@ describe("useVerticalSession", () => {
     await montar();
     onRequireLogin.mockClear();
     act(() => {
-      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { vertical: "hoteles" } }));
+      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { vertical: "otro_giro" } }));
     });
     expect(onRequireLogin).not.toHaveBeenCalled();
     expect(storage.getItem(SESSION_KEY)).not.toBeNull();
     act(() => {
-      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { vertical: "citas" } }));
+      window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { vertical: "restaurantes" } }));
     });
     expect(onRequireLogin).toHaveBeenCalledTimes(1);
     expect(storage.getItem(SESSION_KEY)).toBeNull();

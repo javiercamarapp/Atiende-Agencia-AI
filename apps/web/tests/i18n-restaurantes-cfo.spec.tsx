@@ -32,7 +32,7 @@ const LISTO: Readonly<Record<(typeof PESTANAS)[number], string>> = {
   clientes: "[data-testid=clientes-resumen], [data-testid=clientes-aviso-mostrador]",
   platillos: "[data-testid=platillos-sin-margen], [data-testid=cfo-platillos] [role=status]",
   sucursales: "[data-testid=cfo-tabla-sucursales], [data-testid=cfo-sucursales] [role=status]",
-  "analisis-clientes": "[data-testid=analisis-periodo]",
+  "analisis-clientes": "[data-testid=bloque-tortilla][data-estado=listo]",
   patrones: "[data-testid=patrones-frecuencia], [data-testid=cfo-patrones] [role=status]",
   operacion: "[data-testid=costo-agente], [data-testid=cfo-operacion] [role=status]",
   softrestaurant: "[data-testid=sr-bloque-importar]",
@@ -84,10 +84,10 @@ describe("CFO ES/EN", () => {
   it.each(PESTANAS)("%s: en ingles no quedan frases fijas del CFO en espanol ni claves crudas", async (pestana) => {
     const c = await montar(pestana, "en");
     const texto = c.textContent ?? "";
-    for (const en of ["Your sales, branches and P&L in one place", "Compare with", "Overview", "Sales", "Profit & loss", "Customers", "Dishes", "Customer analysis", "Patterns", "Operations & agent", "By branch"]) expect(texto, en).toContain(en);
-    for (const es of ["Tus ventas, sucursales", "Comparar contra", "Estado de resultados", "Platillos", "Análisis de clientes", "Patrones", "Operación y agente", "Cargando", "Por sucursal", "Este tablero organiza", "Ver pedidos"]) expect(texto.match(new RegExp(`.{0,60}${es}.{0,40}`))?.[0] ?? "", es).toBe("");
+    for (const en of ["Sales, branches and results for the period you choose", "Compare with", "Overview", "Sales", "Profit & loss", "Customers", "Dishes", "Customer analysis", "Patterns", "Operations & agent", "By branch"]) expect(texto, en).toContain(en);
+    for (const es of ["Ventas, sucursales y resultados", "Comparar contra", "Estado de resultados", "Platillos", "Análisis de clientes", "Patrones", "Operación y agente", "Cargando", "Por sucursal", "Este tablero organiza", "Ver pedidos"]) expect(texto.match(new RegExp(`.{0,60}${es}.{0,40}`))?.[0] ?? "", es).toBe("");
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);
-    expect(c.querySelector("nav")?.getAttribute("aria-label")).toBe("CFO sections");
+    expect(c.querySelector("nav")?.getAttribute("aria-label")).toBe("Statistics sections");
   });
 });
 
@@ -100,7 +100,7 @@ describe("etiquetas de lib/ del CFO (siguen al idioma activo)", () => {
     expect(errorDeRango("2026-10-08", "2026-10-07")).toBe("La fecha inicial no puede ser posterior a la final.");
     expect(etiquetaMes("2026-10")).toBe("octubre 2026");
     expect(ETIQUETA_CONFIANZA.capturado).toBe("Capturado");
-    expect(textoVariacion({ tipo: "pct", valor: null })).toBe("sin base");
+    expect(textoVariacion({ tipo: "pct", valor: null })).toBe("sin comparación");
     expect(describirFiltro({ canal: "domicilio", dow_negocio: 3, hora_local: 14 })).toEqual(["A domicilio", "Día: miércoles", "Hora: 14 h"]);
     expect([...DIAS_CORTOS]).toEqual(["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]);
     expect(diaCorto("2026-09-21")).toBe("21 sep");

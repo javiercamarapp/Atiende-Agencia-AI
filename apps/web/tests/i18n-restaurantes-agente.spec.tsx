@@ -84,14 +84,14 @@ describe("Indicadores del agente de WhatsApp ES/EN", () => {
     const sin = await htmlDe(indicadores());
     const con = await htmlDe(<IdiomaProvider idiomaInicial="es">{indicadores()}</IdiomaProvider>);
     expect(con).toBe(sin);
-    expect(sin).toContain("4 de 10 conversaciones nuevas terminaron en pedido");
+    expect(sin).toContain("4 de 10 conversaciones nuevas");
   });
 
   it("en ingles sale en ingles, sin claves crudas", async () => {
     const c = await montar(<IdiomaProvider idiomaInicial="en">{indicadores()}</IdiomaProvider>);
     const texto = c.textContent ?? "";
-    for (const en of ["WhatsApp agent metrics", "New conversations", "Order conversion", "4 of 10 new conversations ended in an order", "By day", "Definitions:"]) expect(texto, en).toContain(en);
-    for (const es of ["Indicadores del agente", "Conversaciones nuevas", "Conversión a pedido", "Por día", "Definiciones:"]) expect(texto, es).not.toContain(es);
+    for (const en of ["WhatsApp agent", "New conversations", "Ended in an order", "4 of 10 new conversations", "By day", "A new conversation is"]) expect(texto, en).toContain(en);
+    for (const es of ["Agente de WhatsApp", "Conversaciones nuevas", "Terminaron en pedido", "Por día", "Una conversación nueva"]) expect(texto, es).not.toContain(es);
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);
   });
 });
@@ -116,7 +116,7 @@ describe("Conocimiento del negocio ES/EN", () => {
 
 describe("etiquetas de lib/ del agente de WhatsApp", () => {
   it("en espanol son los textos de siempre", () => {
-    expect(PERFIL_LABEL.taqueria_pm).toBe("Taquería PM (de usted, recoger y domicilio)");
+    expect(PERFIL_LABEL.taqueria_pm).toBe("Taquería (de usted, recoger y domicilio)");
     expect(TONO_LABEL.calido_cercano).toBe("Cálido y cercano");
     expect(MOTIVO_LABEL["no_entiende"]).toBe("No se le entiende al cliente");
     expect(Object.keys(TONO_LABEL)).toEqual(["calido_cercano", "formal_directo", "profesional_neutro", "divertido_desenfadado"]);

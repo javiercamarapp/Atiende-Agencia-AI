@@ -114,17 +114,15 @@ afterEach(() => {
 });
 
 describe("AjustesAgentePage — carga y estados honestos", () => {
-  it("carga los ajustes reales: modelo predeterminado, costo estimado con supuestos, secciones y que aplica ahora y que depende del servicio de llamadas", async () => {
+  it("carga los ajustes reales: modelo predeterminado, costo estimado, secciones y que aplica ahora y que depende del servicio de llamadas", async () => {
     montar();
     await esperar();
     expect(valorDe(q("#ajustes-modelo-whatsapp"))).toBe("");
-    expect(txt()).toContain("Predeterminado de la plataforma (GPT-6 Luna)");
+    expect(txt()).toContain("Recomendado (GPT-6 Luna)");
     expect(q('[data-testid="costo-whatsapp"]')?.textContent).toMatch(/≈ US\$0\.80 por 1,000 mensajes/);
-    expect(q('[data-testid="supuestos-costo"]')?.textContent).toMatch(/6,000 tokens de entrada y 400 de salida/);
-    expect(q('[data-testid="supuestos-costo"]')?.textContent).toMatch(/No es una factura/);
+    expect(q('[data-testid="supuestos-costo"]')?.textContent).toMatch(/no una factura/);
     expect(q('[data-testid="aplica-whatsapp"]')?.textContent).toMatch(/desde el siguiente mensaje/);
-    expect(q('[data-testid="aplica-fondo"]')?.textContent).toMatch(/servicio de llamadas/);
-    expect(q('[data-testid="aplica-cascada"]')?.textContent).toMatch(/servicio de llamadas/);
+    expect(q('[data-testid="aplica-llamadas"]')?.textContent).toMatch(/servicio de llamadas/);
     expect(llamadas("GET", "/admin/agente/ajustes")).toHaveLength(1);
   });
 
@@ -141,24 +139,23 @@ describe("AjustesAgentePage — carga y estados honestos", () => {
   it("el modelo predeterminado no admite temperatura: lo dice en vez de ofrecer un control que no hace nada", async () => {
     montar();
     await esperar();
-    expect(q('[data-testid="sin-temperatura-whatsapp"]')?.textContent).toMatch(/GPT-6 Luna no admite temperatura/);
+    expect(q('[data-testid="sin-temperatura-whatsapp"]')?.textContent).toMatch(/GPT-6 Luna siempre contesta de forma estable/);
     expect(q('input[name="ajustes-temperatura-whatsapp"]')).toBeNull();
   });
 
-  it("clonacion de voz: estado honesto 'No disponible' con el motivo y la decision pendiente, sin ningun boton", async () => {
+  it("clonacion de voz: estado honesto 'No disponible' con el motivo, sin ningun boton", async () => {
     montar();
     await esperar();
     const s = q('[data-testid="seccion-clonacion"]')!;
     expect(s.textContent).toContain("No disponible");
-    expect(q('[data-testid="clonacion-motivo"]')?.textContent).toMatch(/no clona/);
-    expect(q('[data-testid="clonacion-decision"]')?.textContent).toMatch(/proveedor de voz aparte/);
+    expect(q('[data-testid="clonacion-motivo"]')?.textContent).toMatch(/todavía no se puede copiar/);
     expect(s.querySelectorAll("button")).toHaveLength(0);
   });
 
   it("base sin migrar (disponible=false): lo dice y NO deja guardar", async () => {
     montar({ ajustes: { status: 200, body: vista({ disponible: false, configurados: false }) } });
     await esperar();
-    expect(q('[data-testid="ajustes-sin-migrar"]')?.textContent).toMatch(/migración 055/);
+    expect(q('[data-testid="ajustes-sin-migrar"]')?.textContent).toMatch(/no se pueden guardar cambios/);
     expect((q("#ajustes-modelo-whatsapp") as HTMLButtonElement).disabled).toBe(true);
     expect(boton("Guardar ajustes")!.disabled).toBe(true);
   });
@@ -288,20 +285,20 @@ describe("AjustesAgentePage — voz y saludo por sucursal", () => {
   it("sin servicio de voz (503): estado honesto y no se puede guardar", async () => {
     montar({ voz: { status: 503 } });
     await esperar();
-    expect(q('[data-testid="voz-no-disponible"]')?.textContent).toMatch(/No disponible aún/);
+    expect(q('[data-testid="voz-no-disponible"]')?.textContent).toMatch(/todavía no está activo/);
     expect(boton("Guardar voz y saludo")).toBeUndefined();
   });
 });
 
 describe("AjustesAgentePage — conocimiento automatico", () => {
-  it("muestra los documentos generados con su estado (en la instruccion / se consulta en vivo / sin datos), la huella y las colonias ambiguas", async () => {
+  it("muestra los documentos generados con su estado (en la instruccion / se consulta en vivo / sin datos), la hora y las colonias ambiguas", async () => {
     montar();
     await esperar();
-    expect(q('[data-documento="sucursales_horarios"]')?.textContent).toContain("En la instrucción de voz");
-    expect(q('[data-documento="menu_precios"]')?.textContent).toContain("Se consulta en vivo");
+    expect(q('[data-documento="sucursales_horarios"]')?.textContent).toContain("Lo sabe");
+    expect(q('[data-documento="menu_precios"]')?.textContent).toContain("Lo consulta");
     expect(q('[data-documento="colonias_sucursal"]')?.textContent).toMatch(/Sin datos.*No hay colonias conocidas/);
     expect(q('[data-documento="sucursales_horarios"] pre')?.textContent).toContain("Horario: lunes a viernes de 12:00 a 22:00");
-    expect(q('[data-testid="conocimiento-nota"]')?.textContent).toMatch(/huella abcdef01/);
+    expect(q('[data-testid="conocimiento-nota"]')?.textContent).toMatch(/Actualizado a las/);
     expect(q('[data-testid="alerta-colonias"]')?.textContent).toMatch(/Cerca de ambas: Centro o Norte \(0\.40 km\)/);
     expect(q('[data-testid="conocimiento-tope"]')?.textContent).toMatch(/120 de 6,000 caracteres/);
   });
@@ -312,7 +309,7 @@ describe("AjustesAgentePage — conocimiento automatico", () => {
     const o = q('[data-testid="documentos-omitidos"]')!.textContent!;
     expect(o).toContain("Ventas:");
     expect(o).toContain("Personal:");
-    expect(o).toMatch(/personas/);
+    expect(o).toMatch(/privados/);
   });
 
   it("'Volver a generar' vuelve a pedir los documentos al servidor (siempre del dato vigente)", async () => {
@@ -320,7 +317,7 @@ describe("AjustesAgentePage — conocimiento automatico", () => {
     await esperar();
     expect(llamadas("GET", "/admin/agente/conocimiento")).toHaveLength(1);
     await act(async () => {
-      click(boton("Volver a generar")!);
+      click(boton("Actualizar")!);
       await flushMicrotasks();
       await flushMicrotasks();
     });

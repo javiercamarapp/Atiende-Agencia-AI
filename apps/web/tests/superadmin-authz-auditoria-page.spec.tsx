@@ -57,8 +57,8 @@ describe("SuperAdminAuthzAuditoriaPage", () => {
     expect(rendered.container.textContent).toContain("Cargando bitácora de denegaciones");
 
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("Auditoría de denegaciones");
-    expect(rendered.container.textContent).toContain("Sin denegaciones registradas");
+    expect(rendered.container.textContent).toContain("Accesos denegados");
+    expect(rendered.container.textContent).toContain("Nadie ha intentado entrar sin permiso");
   });
 
   it("estado de error cuando el fetch falla -- nunca se queda atorado en 'Cargando'", async () => {
@@ -76,7 +76,7 @@ describe("SuperAdminAuthzAuditoriaPage", () => {
     vi.stubGlobal("fetch", fetchMock);
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("migración pendiente de aplicar");
+    expect(rendered.container.textContent).toContain("todavía no está disponible en esta base");
     expect(rendered.container.textContent).toContain("/superadmin/impersonacion/sesiones");
   });
 
@@ -110,6 +110,6 @@ describe("SuperAdminAuthzAuditoriaPage", () => {
     vi.stubGlobal("fetch", fetchMock);
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("Límite de intentos");
+    expect(rendered.container.textContent).toContain("Demasiados intentos");
   });
 });

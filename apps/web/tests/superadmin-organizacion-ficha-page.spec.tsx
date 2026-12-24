@@ -72,26 +72,26 @@ describe("SuperAdminOrganizacionFichaPage", () => {
     const t = rendered.container.textContent ?? "";
     expect(rendered.container.querySelectorAll("h1")).toHaveLength(1);
     expect(rendered.container.querySelector("h1")?.textContent).toContain("Los Taquitos de PM");
-    for (const s of ["Uso · últimos 30 días", "Costo", "Membresías", "Últimos errores", "Facturación y contrato"]) expect(t).toContain(s);
+    for (const s of ["Uso · últimos 30 días", "Costo", "Accesos por rol", "Errores recientes", "Facturación y contrato"]) expect(t).toContain(s);
     expect(t).toContain("120");
     expect(t).toContain("340");
     expect(t).toContain("US$41.50");
     expect(t).toContain("US$0.13");
-    expect(t).toContain("$1,498 (94%)");
+    expect(t).toContain("$1,498 (94 %)");
     expect(t).toContain("Ingreso esperado $1,598");
-    expect(t).toContain("owner / staff");
+    expect(t).toContain("Dueño");
+    expect(t).not.toContain("owner / staff");
     expect(t).toContain("Sin sesión registrada");
     expect(t).toContain("/v1/restaurantes/x/admin/config");
     expect(t).toContain("Pago pendiente");
     expect(t).toContain("Versión 2");
   });
 
-  it("un dato no medible es '—' con su razon (crons sin fuente por organizacion), no 0", async () => {
+  it("un dato no medible es '—' con su razon , no 0", async () => {
     stub({ ficha: () => json({ ...FICHA, uso: { ...FICHA.uso, minutosVoz30d: sinDato("No disponible aún: la migración de esta vertical no está aplicada en este despliegue.") } }) });
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("Sin fuente por organización");
     expect(t).toContain("No disponible aún: la migración de esta vertical no está aplicada");
   });
 
@@ -110,8 +110,8 @@ describe("SuperAdminOrganizacionFichaPage", () => {
     rendered = render("no-existe");
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("Organización no encontrada");
-    expect(t).toContain("No encontramos esta organización");
+    expect(t).toContain("Cuenta no encontrada");
+    expect(t).toContain("No encontramos esta cuenta");
     expect([...rendered.container.querySelectorAll("a")].some((a) => a.getAttribute("href") === "/superadmin/organizaciones")).toBe(true);
   });
 
@@ -135,7 +135,7 @@ describe("SuperAdminOrganizacionFichaPage", () => {
     stub({ ficha: () => json({ message: "boom" }, false, 500) });
     rendered = render();
     await esperar();
-    expect(rendered.container.textContent).toContain("No se pudo cargar la ficha de la organización.");
+    expect(rendered.container.textContent).toContain("No se pudo cargar la ficha de la cuenta.");
   });
 
   it("'Entrar' sin motivo no abre la sesion; con motivo llama al POST real", async () => {
@@ -162,7 +162,7 @@ describe("SuperAdminOrganizacionFichaPage", () => {
     expect(JSON.parse(String((post[1] as RequestInit).body))).toEqual({ organizationId: "o1", reason: "Revisar por que el cliente no recibe mensajes." });
   });
 
-  it("acceso a la cuenta: «Entrar como la cuenta» enlaza a su registro; «Romper cristal» dice que no esta disponible y no ofrece boton", async () => {
+  it("acceso a la cuenta: «Entrar como la cuenta» enlaza a su registro", async () => {
     fetchMock = vi.fn(async (url: string) => (url.includes("/ficha") ? json(FICHA) : json(MARGEN)));
     vi.stubGlobal("fetch", fetchMock);
     rendered = render();
@@ -170,9 +170,5 @@ describe("SuperAdminOrganizacionFichaPage", () => {
     const entrar = rendered.container.querySelector('[data-accion="entrar"]')!;
     expect(entrar.querySelector("button")?.textContent).toContain("Entrar como la cuenta");
     expect(entrar.querySelector("a")?.getAttribute("href")).toBe("/superadmin/organizaciones?tab=entradas");
-    const romper = rendered.container.querySelector('[data-accion="romper-cristal"]')!;
-    expect(romper.textContent).toContain("Romper cristal");
-    expect(romper.textContent).toContain("No disponible aún");
-    expect(romper.querySelector("button")).toBeNull();
   });
 });

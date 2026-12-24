@@ -38,12 +38,10 @@ describe("mock del encargado", () => {
     expect(cola.cuerpo.pedidos.find((p) => p.numero === 149)?.estado).toBe("listo_para_recoger");
   });
 
-  it("en_camino por la ruta de estado se rechaza con usar_despacho y un estado ajeno da 409", async () => {
+  it("una transicion que no toca da 409", async () => {
     const e = estadoFalso();
     const status = ruta("PATCH", "/status");
-    const r1 = (await status.manejador(peticion(e, "PATCH", { orderId: uuid(149) }, { status: "en_camino" }))) as { status: number; cuerpo: { code: string } };
-    expect([r1.status, r1.cuerpo.code]).toEqual([422, "usar_despacho"]);
     const r2 = (await status.manejador(peticion(e, "PATCH", { orderId: uuid(150) }, { status: "entregado" }))) as { status: number; cuerpo: { code: string } };
-    expect([r2.status, r2.cuerpo.code]).toEqual([409, "estado_cambio"]);
+    expect([r2.status, r2.cuerpo.code]).toEqual([409, "conflict"]);
   });
 });

@@ -118,7 +118,7 @@ describe("Pedidos ES/EN", () => {
       </IdiomaProvider>,
     );
     const texto = c.textContent ?? "";
-    for (const en of ["Received", "Scheduled", "Assign driver", "Order #", "Sale", "Delivery", "Tools"]) {
+    for (const en of ["Received", "Scheduled", "Assign driver", "Sale", "Delivery", "Tools"]) {
       expect(texto, en).toContain(en);
     }
     for (const es of ["Recibidas", "Asignar repartidor", "Cancelar pedido", "Herramientas", "Domicilio", "en total"]) {

@@ -27,12 +27,12 @@ describe("BotonChatDatos — honesto", () => {
   });
 
   it("al hacer click abre un aviso de no disponible, sin caja de pregunta ni conversacion simulada", () => {
-    rendered = renderComponent(<BotonChatDatos nombreNegocio="Hotel Sol" />);
+    rendered = renderComponent(<BotonChatDatos nombreNegocio="Restaurante Sol" />);
     click(boton());
     const dialogo = document.body.querySelector('[role="dialog"]');
     expect(dialogo).not.toBeNull();
     expect(dialogo!.textContent).toContain("todavía no está disponible");
-    expect(dialogo!.textContent).toContain("Hotel Sol");
+    expect(dialogo!.textContent).toContain("Restaurante Sol");
     expect(dialogo!.querySelector("input, textarea")).toBeNull();
     expect(dialogo!.textContent).not.toMatch(/pensando|Leyendo tu pregunta|Consulta/i);
   });

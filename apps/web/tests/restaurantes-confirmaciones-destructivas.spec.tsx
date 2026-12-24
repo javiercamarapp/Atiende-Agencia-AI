@@ -107,7 +107,7 @@ describe("Staff (restaurantes) — baja con ConfirmDialog", () => {
     await abrirBaja();
     expect(dialogo()).not.toBeNull();
     expect(dialogo()!.textContent).toContain("Dar de baja a Ana Pérez");
-    expect(dialogo()!.textContent).toContain("Pierde acceso a esta organización de inmediato.");
+    expect(dialogo()!.textContent).toContain("Pierde el acceso de inmediato.");
     expect(confirmMock).not.toHaveBeenCalled();
     expect(deletes()).toHaveLength(0);
   });
@@ -237,7 +237,7 @@ describe("Pedidos (restaurantes) — cancelar pedido con motivo de la lista cerr
     expect(dialogoMotivo()!.textContent).toContain("¿Cancelar este pedido?");
     expect(dialogoMotivo()!.textContent).toContain("#ord-1");
     expect(dialogoMotivo()!.textContent).toContain("Juan Pérez");
-    expect(dialogoMotivo()!.textContent).toContain('pasará a "Cancelado" y saldrá de Recibidos. Sigue visible en Historial.');
+    expect(dialogoMotivo()!.textContent).toContain("Se avisa al cliente y no se puede deshacer; queda en Historial.");
     expect(confirmMock).not.toHaveBeenCalled();
     expect(patches()).toHaveLength(0);
   });

@@ -197,14 +197,14 @@ describe("Agente de voz ES/EN", () => {
     const tabs = Array.from(c.querySelectorAll('[role="tab"]')).map((t) => t.textContent);
     expect(tabs).toEqual(["Overview", "Voice", "Knowledge", "Behavior", "Opening message", "Tools", "Conversations", "Metrics"]);
     let texto = c.textContent ?? "";
-    for (const en of ["Voice service", "Selected voice", "Kore · Firm", "Before going live", "Choose a voice", "Open test call", "Voice orders completed", "18 of 20 · reference target: 90%", "1 canceled"]) expect(texto, en).toContain(en);
-    for (const es of ["Servicio de voz", "Voz elegida", "Antes de salir en vivo", "Firme", "Pedidos completados por voz"]) expect(texto, es).not.toContain(es);
+    for (const en of ["Voice service", "Selected voice", "Kore · Firm", "Before going live", "Choose a voice", "Open test call", "Orders completed", "18 of 20 · reference 90%", "1 canceled"]) expect(texto, en).toContain(en);
+    for (const es of ["Servicio de voz", "Voz elegida", "Antes de salir en vivo", "Firme", "Pedidos completados"]) expect(texto, es).not.toContain(es);
     // El periodo lo redacta la API: llega tal cual.
     expect(texto).toContain("Últimos 30 días");
 
     await irA(c, "Voice");
     texto = c.textContent ?? "";
-    for (const en of ["Agent enabled to take calls at this branch", "Voice — 30/30 voices", "Phone call voice"]) expect(texto, en).toContain(en);
+    for (const en of ["Answer this branch’s calls", "Voices (30 of 30)", "Phone call voice"]) expect(texto, en).toContain(en);
     expect(c.querySelector("input[aria-label='Search voices']")?.getAttribute("placeholder")).toBe("Search by name or tone…");
 
     await irA(c, "Opening message");
@@ -214,7 +214,7 @@ describe("Agente de voz ES/EN", () => {
 
     await irA(c, "Tools");
     texto = c.textContent ?? "";
-    expect(texto).toContain("Tools the agent can use during a call.");
+    expect(texto).toContain("What the agent can do during a call.");
     // Las herramientas del agente se quedan en espanol a proposito (herramientas-agente.ts).
     expect(texto).toContain("Buscar producto");
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);
@@ -226,15 +226,15 @@ describe("Indicadores de voz ES/EN", () => {
     const sin = await htmlDe(indicadores());
     const con = await htmlDe(<IdiomaProvider idiomaInicial="es">{indicadores()}</IdiomaProvider>);
     expect(con).toBe(sin);
-    expect(sin).toContain("Hoy es 10 mar (zona America/Mexico_City)");
-    expect(sin).toContain("Cumple el objetivo de 1.5 s");
+    expect(sin).toContain("Hoy es 10 mar.");
+    expect(sin).toContain("Dentro del objetivo de 1.5 s");
   });
 
   it("en ingles sale en ingles, sin claves crudas", async () => {
     const c = await montar(<IdiomaProvider idiomaInicial="en">{indicadores()}</IdiomaProvider>);
     const texto = c.textContent ?? "";
-    for (const en of ["Today is Mar 10 (America/Mexico_City time zone)", "Current month", "Last 14 days", "Threshold alerts", "High daily cost", "Calls not answered by staff", "Meets the 1.5 s target", "Save thresholds"]) expect(texto, en).toContain(en);
-    for (const es of ["Hoy es", "Mes en curso", "Alertas por umbral", "Guardar umbrales", "10 mar"]) expect(texto, es).not.toContain(es);
+    for (const en of ["Today is Mar 10.", "Current month", "Last 14 days", "Alert me if…", "High daily cost", "Calls not answered by staff", "Within the 1.5 s target", "Save limits"]) expect(texto, en).toContain(en);
+    for (const es of ["Hoy es", "Mes en curso", "Avisarme si…", "Guardar límites", "10 mar"]) expect(texto, es).not.toContain(es);
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);
   });
 });
@@ -251,7 +251,7 @@ describe("Resumen del canal y conversaciones de voz ES/EN", () => {
   it("en ingles salen en ingles, con plurales y sin claves crudas", async () => {
     let c = await montar(<IdiomaProvider idiomaInicial="en">{resumenKpis()}</IdiomaProvider>);
     let texto = c.textContent ?? "";
-    for (const en of ["Voice channel share", "20 of 80 orders · reference target: 25%", "Calls this month", "6 closed", "1 call", "Concurrency usage"]) expect(texto, en).toContain(en);
+    for (const en of ["Orders that come in by voice", "20 of 80 orders · reference 25%", "Calls this month", "6 finished", "1 call", "Simultaneous calls"]) expect(texto, en).toContain(en);
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);
     rendered?.unmount();
 
@@ -268,8 +268,8 @@ describe("Ajustes del agente ES/EN", () => {
     const sin = await htmlDe(ajustes());
     const con = await htmlDe(<IdiomaProvider idiomaInicial="es">{ajustes()}</IdiomaProvider>);
     expect(con).toBe(sin);
-    expect(sin).toContain("Ritmo Normal y estilo Cálido; temperatura 0.4.");
-    expect(sin).toContain("En llamadas reales la temperatura nunca pasa de 0.4: el valor 0.6 que elegiste se usa como 0.4 en las llamadas");
+    expect(sin).toContain("Ritmo Normal, estilo Cálido y variedad 0.4.");
+    expect(sin).toContain("En las llamadas el máximo es 0.4: el 0.6 que elegiste se usa como 0.4");
   });
 
   it("en ingles sale en ingles, sin claves crudas; lo que redacta la API llega tal cual", async () => {
@@ -277,23 +277,23 @@ describe("Ajustes del agente ES/EN", () => {
     const texto = c.textContent ?? "";
     for (const en of [
       "WhatsApp agent",
-      "Applies from the next message.",
-      "Platform default (GPT-6 Luna)",
+      "Changes apply from the next message.",
+      "Recommended (GPT-6 Luna)",
       "Estimated cost: ≈ US$0.80 per 1,000 messages",
-      "«Human restaurant» preset",
-      "Pace: Normal, style: Warm; temperature 0.4.",
+      "Recommended restaurant voice",
+      "Normal pace, Warm style and variety 0.4.",
       "«Taqueria kitchen» ambience at 7 % and typing at 12 %.",
       "Voice (calls)",
-      "In real calls the temperature never goes above 0.4: the 0.6 you chose is used as 0.4 in calls",
+      "On calls the maximum is 0.4: the 0.6 you chose is used as 0.4",
       "Restaurant background sound",
       "Typing while taking notes: on",
       "Save settings",
       "Voice and greeting for this branch",
-      "Voice cloning",
+      "Copy your own voice",
     ])
       expect(texto, en).toContain(en);
-    for (const es of ["Agente de WhatsApp", "Sonido de fondo de restaurante", "Guardar ajustes", "Voz y saludo de esta sucursal", "Clonación de voz", "Cocina de taquería"]) expect(texto, es).not.toContain(es);
-    for (const api of ["No es una factura.", "Taqueria con la cocina a la vista.", "No clona."]) expect(texto, api).toContain(api);
+    for (const es of ["Agente de WhatsApp", "Sonido de fondo de restaurante", "Guardar ajustes", "Voz y saludo de esta sucursal", "Copiar una voz propia", "Cocina de taquería"]) expect(texto, es).not.toContain(es);
+    for (const api of ["Taqueria con la cocina a la vista."]) expect(texto, api).toContain(api);
     expect(c.querySelector("#ajustes-saludo")?.getAttribute("placeholder")).toBe("Hola, le atiende el asistente virtual de …");
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);
   });
@@ -304,12 +304,12 @@ describe("etiquetas de lib/ del agente de voz", () => {
     expect(buscarVoz("Kore")?.tono).toBe("Firme");
     expect(buscarVoz("Algenib")?.tono).toBe("Grave y áspero");
     expect(filtrarVoces(CATALOGO_VOCES, "calido").map((v) => v.id)).toEqual(["Sulafat"]);
-    expect(VOCES_TELEFONO[0]!.estilo).toBe("Femenina mexicana, de centro de atención (la de la plataforma)");
+    expect(VOCES_TELEFONO[0]!.estilo).toBe("Femenina mexicana, de centro de atención (recomendada)");
     expect(etiquetaResultado("escalado")).toBe("Escalada a una persona");
     expect(etiquetaResultado(null)).toBe("Sin clasificar");
-    expect(etiquetaAlerta("tasa_error", 40, 20)).toBe("La tasa de error de proveedor (40%) llegó al umbral de 20%.");
+    expect(etiquetaAlerta("tasa_error", 40, 20)).toBe("Las fallas del servicio (40%) llegaron a tu límite de 20%.");
     expect(formatoDia("2026-03-10")).toBe("10 mar");
-    expect(new VozNoDisponibleError(404).message).toBe("El servicio de voz todavía no está disponible para este negocio.");
+    expect(new VozNoDisponibleError(404).message).toBe("El servicio de voz todavía no está activo en tu cuenta.");
     expect(costoPorMil(800, "minutos")).toBe("≈ US$0.80 por 1,000 minutos");
     expect(costoPorMil(null, "mensajes")).toBe("sin precio de lista conocido");
     expect(RITMOS.map((r) => r.rotulo)).toEqual(["Pausado", "Normal", "Ágil"]);
@@ -326,9 +326,9 @@ describe("etiquetas de lib/ del agente de voz", () => {
     expect(filtrarVoces(CATALOGO_VOCES, "warm").map((v) => v.id)).toEqual(["Sulafat"]);
     expect(VOCES_TELEFONO[1]!.estilo).toBe("Male, Mexican, corporate");
     expect(etiquetaResultado("abandonado")).toBe("Abandoned");
-    expect(etiquetaAlerta("costo_dia", 4000, 3000)).toBe("Today's cost ($40.00 MXN) reached the $30.00 MXN threshold.");
+    expect(etiquetaAlerta("costo_dia", 4000, 3000)).toBe("Today’s cost ($40.00 MXN) reached your limit of $30.00 MXN.");
     expect(formatoDia("2026-03-10")).toBe("Mar 10");
-    expect(new VozNoDisponibleError(503).message).toBe("The voice service isn't available for this business yet.");
+    expect(new VozNoDisponibleError(503).message).toBe("The voice service is not active on your account yet.");
     expect(costoPorMil(800, "mensajes")).toBe("≈ US$0.80 per 1,000 messages");
     expect(RITMOS.map((r) => r.rotulo)).toEqual(["Slow", "Normal", "Fast"]);
     expect(PRESETS_AMBIENTE[2]!.rotulo).toBe("Busy street");

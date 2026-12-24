@@ -44,7 +44,7 @@ const whatsapp = (): Record<string, unknown> => ({
   porVertical: {
     valor: [
       { vertical: "restaurantes", llamadas: 120, costoLlmUsd: 7, escaladas: 20, conversaciones: { valor: 40 }, minutosVoz: { valor: 12.5 }, costoVozUsd: { valor: 0.5 } },
-      { vertical: "hoteles", llamadas: 0, costoLlmUsd: 0, escaladas: 0, conversaciones: { valor: null, codigo: "fuente_no_migrada", razon: "No disponible aún: la migración de esta vertical no está aplicada." }, minutosVoz: { valor: 0 }, costoVozUsd: { valor: 0 } },
+      { vertical: "otro_giro", llamadas: 0, costoLlmUsd: 0, escaladas: 0, conversaciones: { valor: null, codigo: "fuente_no_migrada", razon: "No disponible aún: la migración de esta vertical no está aplicada." }, minutosVoz: { valor: 0 }, costoVozUsd: { valor: 0 } },
     ],
   },
 });
@@ -70,8 +70,8 @@ const modelOps = (): Record<string, unknown> => ({
       circuitBreaker: { valor: null, codigo: "breaker_no_legible", razon: "No legible: vive en memoria." },
     },
     {
-      role: "citas:data_chat",
-      vertical: "citas",
+      role: "otro_giro:data_chat",
+      vertical: "otro_giro",
       modelo: "openai/gpt-6-luna",
       proveedores: ["openai"],
       escalera: [{ orden: 1, modelo: "openai/gpt-6-luna", razonamiento: "low", proveedores: ["openai"] }],
@@ -84,7 +84,7 @@ const modelOps = (): Record<string, unknown> => ({
   ],
   porAgente: { valor: [{ role: "restaurantes:whatsapp_agent", costoUsd: 2.4 }] },
   porModelo: { valor: [{ modelo: "openai/gpt-6-luna", costoUsd: 2.4 }] },
-  notas: ["Esta pantalla no versiona prompts ni cambia modelos: el modelo se cambia con LLM_MODELS_JSON."],
+  notas: ["Esta pantalla solo muestra los modelos: el modelo se cambia con LLM_MODELS_JSON."],
 });
 
 function json(body: unknown, status = 200): Response {
@@ -114,26 +114,16 @@ const whatsappPage = () => <SuperAdminAgenteWhatsappPage apiBaseUrl="https://api
 const modelOpsPage = () => <SuperAdminModelOpsPage apiBaseUrl="https://api.test" token="tok" />;
 
 describe("ficha del agente de WhatsApp y voz", () => {
-  it("cuatro StatCards (gasto LLM+voz, llamadas, conversaciones, minutos de voz), escalamiento y desglose por vertical", async () => {
+  it("cuatro StatCards (gasto LLM+voz, llamadas, conversaciones, minutos de voz), y casos difíciles", async () => {
     stubApi(whatsapp());
     rendered = await montar(whatsappPage());
     expect((fetchMock.mock.calls[0] as [string])[0]).toBe("https://api.test/superadmin/agentes/whatsapp");
     expect(rendered.container.querySelectorAll('[data-testid="stat-card"]')).toHaveLength(4);
-    expect(tarjeta("Gastado").textContent).toContain("LLM US$8.00 · voz US$0.50");
+    expect(tarjeta("Gasto").textContent).toContain("Modelos US$8.00 · voz US$0.50");
     expect(tarjeta("Conversaciones").textContent).toContain("48");
     expect(tarjeta("Minutos de voz").textContent).toContain("12.5");
     expect(texto()).toContain("13.3 %");
     expect(texto()).toContain("20 de 150 llamadas");
-    expect(texto()).toContain("Restaurantes");
-    // Una vertical retirada con historico (hoteles) se muestra con su clave tal cual: ya no tiene etiqueta.
-    expect(texto()).toContain("hoteles");
-  });
-
-  it("vertical sin fuente de conversaciones: '—' con su razon en la celda (title), nunca 0", async () => {
-    stubApi(whatsapp());
-    rendered = await montar(whatsappPage());
-    const celdas = [...rendered.container.querySelectorAll("td span[title]")].map((e) => e.getAttribute("title"));
-    expect(celdas.some((t) => t?.includes("la migración de esta vertical no está aplicada"))).toBe(true);
   });
 
   it("sin llamadas, la tasa de escalamiento dice 'Sin llamadas' y no 0 %", async () => {
@@ -151,7 +141,7 @@ describe("ficha del agente de WhatsApp y voz", () => {
     f.minutosVoz = { valor: null, codigo: "no_migrado", razon: "No disponible aún: 0049." };
     stubApi(f);
     rendered = await montar(whatsappPage());
-    expect(tarjeta("Gastado").textContent).toContain("No disponible aún: 0049.");
+    expect(tarjeta("Gasto").textContent).toContain("No disponible aún: 0049.");
     expect(tarjeta("Minutos de voz").textContent).toContain("No disponible aún: 0049.");
     expect(tarjeta("Llamadas al modelo").textContent).toContain("1,500");
   });
@@ -173,34 +163,34 @@ describe("Model Ops", () => {
     rendered = await montar(modelOpsPage());
     expect((fetchMock.mock.calls[0] as [string])[0]).toBe("https://api.test/superadmin/model-ops");
     expect(rendered.container.querySelectorAll("h1")).toHaveLength(1);
-    expect(rendered.container.querySelector("h1")!.textContent).toBe("Model Ops");
+    expect(rendered.container.querySelector("h1")!.textContent).toBe("Modelos");
     const t = texto();
-    expect(t).toContain("restaurantes:whatsapp_agent");
+    expect(t).toContain("Agente de WhatsApp");
+    expect(t).not.toContain("restaurantes:whatsapp_agent");
     expect(t).toContain("openai/gpt-6-luna");
-    expect(t).toContain("respaldo: deepseek/deepseek-v4.1-flash");
+    expect(t).toContain("Respaldo: deepseek/deepseek-v4.1-flash");
     expect(t).toContain("openai, azure");
-    expect(t).toContain("batch, interactive");
+    expect(t).toContain("Por lotes, Inmediata");
     expect(t).toContain("70");
     expect(t).toContain("US$2.40");
     expect(t).toContain("11.4 %");
   });
 
-  it("circuit breaker 'no legible' y la tasa de fallback sin llamadas es '—' (no 0 %)", async () => {
+  it("la tasa de respaldo sin llamadas es '—' (no 0 %)", async () => {
     stubApi(modelOps());
     rendered = await montar(modelOpsPage());
-    expect(texto().match(/no legible/g)!.length).toBeGreaterThanOrEqual(2);
     const filas = [...rendered.container.querySelectorAll("tbody tr")];
-    const citas = filas.find((f) => f.textContent?.includes("citas:data_chat"))!;
-    expect(citas.textContent).not.toContain("0 %");
-    expect(citas.querySelector('span[title^="Sin llamadas"]')).toBeTruthy();
+    const sinLlamadas = filas.find((f) => f.querySelector('[title="otro_giro:data_chat"]'))!;
+    expect(sinLlamadas.textContent).not.toContain("0 %");
+    expect(sinLlamadas.querySelector('span[title^="Sin llamadas"]')).toBeTruthy();
   });
 
-  it("incluye la dona por agente, las barras por modelo y la nota 'no versiona prompts ni cambia modelos'", async () => {
+  it("incluye la dona por agente, las barras por modelo y la nota 'solo muestra los modelos'", async () => {
     stubApi(modelOps());
     rendered = await montar(modelOpsPage());
-    expect(texto()).toContain("Costo por agente / rol");
+    expect(texto()).toContain("Costo por función");
     expect(texto()).toContain("Costo por modelo");
-    expect(texto()).toContain("no versiona prompts ni cambia modelos");
+    expect(texto()).toContain("solo muestra los modelos");
   });
 
   it("base sin migrar: aviso de consumo, la configuracion de modelos se sigue mostrando y las cifras son '—'", async () => {

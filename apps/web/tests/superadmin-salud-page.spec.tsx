@@ -73,7 +73,7 @@ describe("SuperAdminSaludPage", () => {
     expect(rendered.container.textContent).toContain("No se pudo cargar la salud operativa");
   });
 
-  it("entorno recién desplegado (todos los crons 'sin_latido') -- dice 'sin latidos todavía' claramente, NUNCA un error", async () => {
+  it("entorno recién desplegado (todos los crons 'sin_latido') -- dice que las tareas aún no corren, NUNCA un error", async () => {
     const cronsSinLatido = Array.from({ length: 3 }, (_, i) => ({
       cronName: `/internal/test/cron-${i}`,
       estado: "sin_latido",
@@ -83,7 +83,7 @@ describe("SuperAdminSaludPage", () => {
     rendered = renderPage();
     await esperarCarga();
 
-    expect(rendered.container.textContent).toContain("Sin latidos todavía");
+    expect(rendered.container.textContent).toContain("Las tareas aún no corren");
     expect(rendered.container.querySelector('[role="alert"]')).toBeNull();
   });
 
@@ -97,15 +97,18 @@ describe("SuperAdminSaludPage", () => {
     rendered = renderPage();
     await esperarCarga();
 
-    expect(rendered.container.textContent).toContain("Cron con error: /internal/whatsapp/dispatch");
+    expect(rendered.container.textContent).toContain("Tarea con error: Envío de WhatsApp");
     expect(rendered.container.textContent).toContain("WHATSAPP_ACCESS_TOKEN inválido");
   });
 
-  it("sin alertas -- muestra el estado vacío de 'Alertas accionables', no un error", async () => {
+  it("sin alertas -- dice que todo está en orden, no un error", async () => {
     stubFetch({});
     rendered = renderPage();
     await esperarCarga();
+    expect(rendered.container.textContent).toContain("Todo en orden");
     expect(rendered.container.textContent).toContain("Sin alertas");
+    // Lo que llega de Meta no se mide todavia: se dice, sin inventar una cifra.
+    expect(rendered.container.textContent).toContain("Avisos que llegan de Meta: sin dato");
   });
 
   it("renderiza una cola real con mensajes muertos", async () => {
@@ -115,16 +118,15 @@ describe("SuperAdminSaludPage", () => {
     rendered = renderPage();
     await esperarCarga();
 
-    expect(rendered.container.textContent).toContain("restaurantes");
+    expect(rendered.container.textContent).toContain("Avisos de restaurantes");
     expect(rendered.container.textContent).toContain("3");
   });
 
-  it("solo pide salud, crons y colas: las fuentes de licitaciones ya no existen", async () => {
+  it("solo pide salud, crons y colas", async () => {
     stubFetch({});
     rendered = renderPage();
     await esperarCarga();
     const urls = fetchMock.mock.calls.map(([u]) => String(u));
     expect(urls.map((u) => u.replace("https://api.test", "")).sort()).toEqual(["/superadmin/salud", "/superadmin/salud/colas", "/superadmin/salud/crons"]);
-    expect(rendered.container.textContent).not.toContain("licitaciones");
   });
 });

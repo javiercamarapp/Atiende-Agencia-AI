@@ -18,9 +18,9 @@ describe("<CfoPatrones />", () => {
   it("trae estacionalidad semanal y mensual, colonias, canal por hora y días entre pedidos, cada gráfica con su tabla", async () => {
     await b.pintar(CfoPatrones, crearApiCfo());
     await listo();
-    expect(b.qa("[data-testid=chart-card] h3").map((h) => h.textContent)).toEqual(["Venta por día de la semana", "Venta por mes", "Colonias", "Canal por hora"]);
+    expect(b.qa("[data-testid=chart-card] h3").map((h) => h.textContent)).toEqual(["Venta por día de la semana", "Venta por mes", "Colonias", "Por dónde piden a cada hora"]);
     expect(b.q("[data-testid=patrones-frecuencia]")!.textContent).toMatch(/\d+ días/);
-    expect(b.texto()).toContain("aún no la entrega el servicio del CFO");
+    expect(b.texto()).not.toMatch(/histograma|servicio del CFO/);
     expect(b.qa("details[data-testid=tabla-datos-grafica]").length).toBeGreaterThanOrEqual(3);
   });
 
@@ -85,15 +85,15 @@ describe("<CfoPatrones />", () => {
     const base = await respuestaBase<PatronesVista>("/patrones");
     const vacio = { ...base, estacionalidadSemanal: base.estacionalidadSemanal.map((f) => ({ ...f, pedidos: 0, netaCentavos: 0, promedioDiaCentavos: null })), estacionalidadMensual: [], colonias: [], canalPorHora: [] };
     await b.pintar(CfoPatrones, crearApiCfo({ "GET /patrones": { status: 200, cuerpo: vacio } }));
-    await b.esperar(() => b.texto().includes("Sin patrones todavía"), "vacío");
+    await b.esperar(() => b.texto().includes("Sin pedidos en este periodo"), "vacío");
   });
 
   it("estados: 403, base sin migrar y error con reintento", async () => {
     await b.pintar(CfoPatrones, crearApiCfo({ "GET /patrones": { status: 403 } }));
-    await b.esperar(() => b.texto().includes("Tu rol no tiene acceso al CFO"), "403");
+    await b.esperar(() => b.texto().includes("Tu rol no tiene acceso a Estadísticas"), "403");
     b.desmontar();
     await b.pintar(CfoPatrones, crearApiCfo({ "GET /patrones": { status: 404 } }));
-    await b.esperar(() => b.texto().includes("El CFO aún no está disponible"), "404");
+    await b.esperar(() => b.texto().includes("Las estadísticas aún no están disponibles"), "404");
     b.desmontar();
     await b.pintar(CfoPatrones, crearApiCfo({ "GET /patrones": { status: 500, cuerpo: { message: "Falló patrones." } } }));
     await b.esperar(() => b.texto().includes("Falló patrones."), "500");

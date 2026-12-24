@@ -59,9 +59,9 @@ describe("<CfoSoftRestaurant /> · (a) comandas", () => {
     await b.pintar(CfoSoftRestaurant, crearApiCfo());
     await cargado();
     const t = b.q("[data-testid=sr-comandas]")!.textContent!;
-    for (const etiqueta of ["Encoladas", "Confirmadas", "Capturadas a mano", "Fallidas", "Pendientes", "Tasa de captura", "Minutos hasta la captura", "Vencidas sobre el umbral"]) expect(t).toContain(etiqueta);
-    expect(b.q("[data-testid=comandas-folios]")!.textContent).toContain("texto libre: confianza baja");
-    expect(t).toContain("En sombra");
+    for (const etiqueta of ["Comandas", "Confirmadas", "Capturadas a mano", "Fallidas", "Pendientes", "Ya capturadas", "Tiempo de captura", "Atrasadas"]) expect(t).toContain(etiqueta);
+    expect(b.q("[data-testid=comandas-folios]")!.textContent).toContain("sin verificar");
+    expect(t).toContain("De prueba");
   });
 
   it("con el envío apagado lo dice y enlaza a Comandas al POS, sin cifras de captura", async () => {
@@ -77,12 +77,12 @@ describe("<CfoSoftRestaurant /> · (b) importar y (c) cuadre", () => {
   it("sin reporte: lotes vacíos y el cuadre es un estado vacío grande con el botón a importar", async () => {
     await b.pintar(CfoSoftRestaurant, crearApiCfo());
     await cargado();
-    expect(b.q("[data-testid=sr-lotes]")!.textContent).toContain("Todavía no cargas ningún reporte");
+    expect(b.q("[data-testid=sr-lotes]")!.textContent).toContain("Todavía no cargas ningún reporte.");
     expect(b.texto()).toContain(TITULO_SIN_SR);
     expect(b.texto()).toContain(MENSAJE_SIN_SR);
     expect(b.q("[data-testid=sr-cuadre]")).toBeNull();
     click(b.q("[data-testid=cuadre-subir]")!);
-    await b.esperar(() => b.dialogo()?.textContent?.includes("Importar reporte de SoftRestaurant") === true, "el botón abre la importación");
+    await b.esperar(() => b.dialogo()?.textContent?.includes("Importar reporte") === true, "el botón abre la importación");
   });
 
   it("recorrido: sucursal, archivo, mapeo, vista previa, confirmar, lote en la lista y cuadre con semáforo", async () => {
@@ -116,7 +116,7 @@ describe("<CfoSoftRestaurant /> · (b) importar y (c) cuadre", () => {
     expect(b.qa("tr[data-semaforo=ambar] [data-testid=semaforo]")[0]!.textContent).toBe("Revisar");
     expect(b.qa("tr[data-semaforo=rojo] [data-testid=semaforo]")[0]!.textContent).toBe("No cuadra");
     expect(b.texto()).toContain(ROTULO_CUADRE);
-    expect(b.q("[data-testid=cuadre-regla-total]")!.textContent).toContain("nunca se suman los dos");
+    expect(b.q("[data-testid=cuadre-regla-total]")!.textContent).toContain("no se suman los dos");
     expect(b.q("[data-testid=cuadre-umbrales]")!.textContent).toMatch(/1 % o menos y de \$50 o menos.*3 %/);
   });
 
@@ -332,7 +332,7 @@ describe("<CfoSoftRestaurant /> · (b) importar y (c) cuadre", () => {
     click(b.q("[data-testid=cuadre-umbrales-abrir]")!);
     await b.esperar(() => b.dialogo()?.querySelector("[data-testid=ajuste-srCuadreVerdeCentavos]") != null, "ajustes del cuadre");
     const d = b.dialogo()!;
-    expect(d.textContent).toContain("Cuadre con SoftRestaurant (domicilio)");
+    expect(d.textContent).toContain("Comparación con SoftRestaurant (domicilio)");
     expect((d.querySelector("[data-testid=ajuste-srCuadreVerdeCentavos]") as HTMLInputElement).value).toBe("50");
     changeValue(d.querySelector("[data-testid=ajuste-srCuadreVerdeCentavos]") as HTMLInputElement, "80.50");
     changeValue(d.querySelector("[data-testid=ajuste-srCuadreVerdePct]") as HTMLInputElement, "2");
@@ -349,7 +349,7 @@ describe("<CfoSoftRestaurant /> · (b) importar y (c) cuadre", () => {
     expect(b.texto()).toContain(TITULO_SIN_SR);
     b.desmontar();
     await b.pintar(CfoSoftRestaurant, crearApiCfo({ "GET /softrestaurant/cuadre": { status: 403 }, "GET /operacion": { status: 503 } }));
-    await b.esperar(() => b.texto().includes("Tu rol no tiene acceso al CFO") && b.texto().includes("El CFO aún no está disponible"), "403 y 503");
+    await b.esperar(() => b.texto().includes("Tu rol no tiene acceso a Estadísticas") && b.texto().includes("Las estadísticas aún no están disponibles"), "403 y 503");
   });
 
   it("el cliente apunta a las rutas /softrestaurant/* de CFO-05", async () => {

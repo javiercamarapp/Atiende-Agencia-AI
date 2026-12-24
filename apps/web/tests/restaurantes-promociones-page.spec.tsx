@@ -3,8 +3,7 @@
 // Smoke tests reales de <PromocionesPage /> (códigos de descuento — dinero
 // real, afecta el total de cada pedido). `fetch` global mockeado por ruta
 // real contra apps/api/src/routes/verticals/restaurantes/admin-promotions.ts,
-// TZ fija (America/Mexico_City, mismo criterio que
-// despachos-cobranza-page.spec.tsx/citas-agenda-rango-label.spec.tsx) porque
+// TZ fija (America/Mexico_City) porque
 // `dateInputToIso` construye la fecha con el constructor local de `Date`. Los
 // dos formularios viven en un `<Dialog>` real (Portal a `document.body`), así
 // que sus campos se consultan ahí, no en `rendered.container`.
@@ -132,7 +131,7 @@ describe("PromocionesPage (restaurantes)", () => {
     stubFetch({ promotions: [] });
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("Todavía no hay ninguna promoción creada.");
+    expect(rendered.container.textContent).toContain("Todavía no hay promociones. Crea la primera con «Nueva promoción».");
   });
 
   it("estado de error real con reintentar — nunca se queda atorado en 'Cargando'", async () => {
@@ -181,7 +180,7 @@ describe("PromocionesPage (restaurantes)", () => {
     expect(text).toContain("12:00-18:00");
     // Fechas reales, no solo la etiqueta -- `new Date(...).toLocaleDateString("es-MX")`
     // sobre startsAt/endsAt en TZ America/Mexico_City (fijada arriba).
-    expect(text).toContain("Vigencia: 1/9/2026 → 30/9/2026");
+    expect(text).toContain("Vigente: del 1/9/2026 al 30/9/2026");
   });
 
   it("promoción inactiva muestra la etiqueta 'Inactiva' y el botón para reactivar", async () => {
@@ -217,7 +216,7 @@ describe("PromocionesPage (restaurantes)", () => {
     rendered = renderPage();
     await esperarCarga();
 
-    const editBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Editar vigencia"))!;
+    const editBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Cambiar fechas"))!;
     await act(async () => { click(editBtn); });
 
     const desdeInput = document.body.querySelector("#promocion-edit-desde") as HTMLInputElement;
@@ -254,7 +253,7 @@ describe("PromocionesPage (restaurantes)", () => {
     rendered = renderPage();
     await esperarCarga();
 
-    const abrirBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Crear un código nuevo"))!;
+    const abrirBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Nueva promoción"))!;
     await act(async () => { click(abrirBtn); });
 
     changeValue(document.body.querySelector("#promocion-codigo") as HTMLInputElement, "PRUEBA");
@@ -274,7 +273,7 @@ describe("PromocionesPage (restaurantes)", () => {
     rendered = renderPage();
     await esperarCarga();
 
-    const abrirBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Crear un código nuevo"))!;
+    const abrirBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Nueva promoción"))!;
     await act(async () => { click(abrirBtn); });
 
     changeValue(document.body.querySelector("#promocion-codigo") as HTMLInputElement, "verano25");

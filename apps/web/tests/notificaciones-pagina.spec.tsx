@@ -7,7 +7,7 @@ import { MemoryRouter } from "react-router-dom";
 import { NOTIFICACIONES_CAMBIO_EVENTO, anunciarCambioNotificaciones } from "../src/lib/useNotifications.ts";
 import type { CambioNotificaciones } from "../src/lib/useNotifications.ts";
 import { NotificacionesPagina } from "../src/components/NotificacionesPagina.tsx";
-import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { changeValue, click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 interface Fila {
   id: string;
@@ -140,10 +140,10 @@ describe("NotificacionesPagina", () => {
   });
 
   it("'Resolver' solo existe si hay enlace interno y apunta a la pantalla origen", async () => {
-    filas = [fila("a", { enlace: "/hoteles/mi-hotel/tickets", createdAt: "2026-10-01T11:00:00.000Z" }), fila("b", { enlace: null })];
+    filas = [fila("a", { enlace: "/restaurantes/mi-negocio/pedidos", createdAt: "2026-10-01T11:00:00.000Z" }), fila("b", { enlace: null })];
     await montar();
     const [conEnlace, sinEnlace] = tarjetas();
-    expect(conEnlace!.querySelector("a")?.getAttribute("href")).toBe("/hoteles/mi-hotel/tickets");
+    expect(conEnlace!.querySelector("a")?.getAttribute("href")).toBe("/restaurantes/mi-negocio/pedidos");
     expect(conEnlace!.querySelector("a")?.textContent).toContain("Resolver");
     expect(sinEnlace!.querySelector("a")).toBeNull();
   });
@@ -190,11 +190,11 @@ describe("NotificacionesPagina", () => {
   it("filtra por categoria en el servidor y avisa cuando no hay resultados", async () => {
     filas = [fila("a", { categoria: "operacion" }), fila("b", { categoria: "salud", createdAt: "2026-10-01T11:00:00.000Z" })];
     await montar();
-    click(boton("Salud")!);
+    changeValue(q('select[aria-label="Categoría"]') as HTMLSelectElement, "salud");
     await esperar();
     expect(tarjetas()).toHaveLength(1);
     expect(llamadas.at(-1)!.url).toContain("categoria=salud");
-    click(boton("Fiscal")!);
+    changeValue(q('select[aria-label="Categoría"]') as HTMLSelectElement, "fiscal");
     await esperar();
     expect(tarjetas()).toHaveLength(0);
     expect(rendered!.container.textContent).toContain("Sin resultados.");
@@ -249,7 +249,7 @@ describe("NotificacionesPagina", () => {
   });
 
   it("ir a 'Resolver' cuenta como atenderlo: marca la notificacion como leida en el servidor", async () => {
-    filas = [fila("a", { enlace: "/hoteles/mi-hotel/tickets" })];
+    filas = [fila("a", { enlace: "/restaurantes/mi-negocio/pedidos" })];
     await montar();
     click(tarjetas()[0]!.querySelector("a")!);
     await esperar();

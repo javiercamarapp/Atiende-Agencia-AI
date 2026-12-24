@@ -97,10 +97,10 @@ describe("avisosDePlan (banner)", () => {
   it("fin de prueba a 7 dias o menos avisa; a 1 dia o hoy es rojo; a 8 dias no", () => {
     const con = (d: number) => avisosDePlan(uso({ prueba: { activa: true, terminaEn: null, diasRestantes: d } }));
     expect(con(8)).toEqual([]);
-    expect(con(7)[0]).toMatchObject({ tono: "warning", titulo: "Su prueba termina en 7 días" });
+    expect(con(7)[0]).toMatchObject({ tono: "warning", titulo: "Tu prueba termina en 7 días" });
     expect(con(3)[0]).toMatchObject({ tono: "warning" });
-    expect(con(1)[0]).toMatchObject({ tono: "danger", titulo: "Su prueba termina en 1 día" });
-    expect(con(0)[0]).toMatchObject({ tono: "danger", titulo: "Su prueba termina hoy" });
+    expect(con(1)[0]).toMatchObject({ tono: "danger", titulo: "Tu prueba termina en 1 día" });
+    expect(con(0)[0]).toMatchObject({ tono: "danger", titulo: "Tu prueba termina hoy" });
     expect(avisosDePlan(uso({ prueba: { activa: true, terminaEn: null, diasRestantes: -2 } }))).toEqual([]);
     expect(avisosDePlan(uso({ prueba: { activa: false, terminaEn: null, diasRestantes: 3 } }))).toEqual([]);
   });
@@ -108,9 +108,9 @@ describe("avisosDePlan (banner)", () => {
   it("80 por ciento: 800 de 1000 aun no avisa (es exactamente 80), 801 si; 1001 avisa del tope superado; sin tope nada", () => {
     const con = (usado: number, limite: number | null) => avisosDePlan(uso({ mensajes: { usado, limite, accion: "avisar", excedente: Math.max(0, usado - (limite ?? usado)), proactivosOmitidos: 0 } }));
     expect(con(800, 1000)).toEqual([]);
-    expect(con(801, 1000)[0]).toMatchObject({ tono: "warning", titulo: "Va en el 80 por ciento del tope de mensajes de su plan", detalle: "Mensajes del mes: 801 de 1000." });
+    expect(con(801, 1000)[0]).toMatchObject({ tono: "warning", titulo: "Ya usaste el 80 % de los mensajes de tu plan", detalle: "Mensajes del mes: 801 de 1000." });
     expect(con(1000, 1000)[0]).toMatchObject({ tono: "warning" });
-    expect(con(1001, 1000)[0]).toMatchObject({ tono: "danger", titulo: "Superó el tope de mensajes de su plan" });
+    expect(con(1001, 1000)[0]).toMatchObject({ tono: "danger", titulo: "Pasaste el tope de mensajes de tu plan" });
     expect(con(5000, null)).toEqual([]);
     expect(con(5, 0)).toEqual([]);
   });

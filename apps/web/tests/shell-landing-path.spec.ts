@@ -33,8 +33,8 @@ describe("decideLandingPathForInvite (AceptarInvitacion.tsx)", () => {
   });
 
   it("usa el `vertical` real de la organización, no un hardcode de restaurantes", () => {
-    const session = { ...base, organizations: [org({ vertical: "hoteles", rol: "owner" })] };
-    expect(decideLandingPathForInvite(session)).toBe("/hoteles/los-taquitos-de-pm");
+    const session = { ...base, organizations: [org({ vertical: "otro_giro", rol: "owner" })] };
+    expect(decideLandingPathForInvite(session)).toBe("/otro_giro/los-taquitos-de-pm");
   });
 
   it("con 2+ organizaciones -> selector, sin importar el rol", () => {

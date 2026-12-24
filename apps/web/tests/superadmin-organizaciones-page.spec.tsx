@@ -102,14 +102,14 @@ describe("SuperAdminOrganizacionesPage", () => {
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(rendered.container.querySelectorAll("h1")).toHaveLength(1);
-    expect(t).toContain("Organizaciones 3");
-    for (const col of ["Organización", "Usuarios", "Sucursales", "Estado", "Plan", "Operaciones 30 d", "Costo IA 30 d", "Margen", "Acciones"]) expect(t).toContain(col);
+    expect(t).toContain("Todas las cuentas · 3");
+    for (const col of ["Cuenta", "Usuarios", "Estado", "Plan", "Pedidos 30 d", "Costo IA 30 d", "Margen", "Acciones"]) expect(t).toContain(col);
     const taquitos = filaDe("o1").textContent ?? "";
     expect(taquitos).toContain("Los Taquitos de PM");
     expect(taquitos).toContain("Restaurantes");
     expect(taquitos).toContain("120");
     expect(taquitos).toContain("US$41.50");
-    expect(taquitos).toContain("$1,498 · 94%");
+    expect(taquitos).toContain("$1,498 · 94 %");
     expect(filaDe("o3").textContent).toContain("Suspendida");
     // Top por costo de IA: ordenado de mayor a menor, y el de costo 0 no aparece.
     const barras = rendered.container.querySelector('[data-testid="hbars"]')?.textContent ?? "";
@@ -132,7 +132,7 @@ describe("SuperAdminOrganizacionesPage", () => {
     expect(celdas.some((c) => c?.startsWith("—") && c.includes("Sin fuente"))).toBe(true);
   });
 
-  it("si el margen se rechaza (step-up) la tabla sigue completa y solo la columna Margen queda en blanco con su aviso", async () => {
+  it("si el margen se rechaza (step-up) la tabla sigue completa y la columna Margen se omite con su aviso", async () => {
     stub({ margen: () => json({ message: "Esta acción exige verificar tu código MFA (step-up)." }, false, 403) });
     rendered = render();
     await esperar();
@@ -154,7 +154,7 @@ describe("SuperAdminOrganizacionesPage", () => {
     expect(rendered.container.textContent).toContain("0052_superadmin_organizaciones_ficha_onboarding");
     expect(rendered.container.querySelectorAll("tr[data-org-id]")).toHaveLength(3);
     expect(filaDe("o1").textContent).not.toContain("120");
-    expect(rendered.container.textContent).toContain("las métricas por organización no están disponibles aún");
+    expect(rendered.container.textContent).toContain("las métricas por cuenta no están disponibles aún");
   });
 
   it("error de carga: estado de error con reintento", async () => {
@@ -162,7 +162,7 @@ describe("SuperAdminOrganizacionesPage", () => {
     vi.stubGlobal("fetch", fetchMock);
     rendered = render();
     await esperar();
-    expect(rendered.container.textContent).toContain("No se pudieron cargar las organizaciones.");
+    expect(rendered.container.textContent).toContain("No se pudieron cargar las cuentas.");
     expect([...rendered.container.querySelectorAll("button")].some((b) => b.textContent?.includes("Reintentar"))).toBe(true);
   });
 
@@ -248,7 +248,7 @@ describe("pestana Gestion", () => {
     await esperar();
     expect(rendered.container.querySelectorAll("h1")).toHaveLength(1);
     expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith("/superadmin/organizaciones/acciones"))).toBe(true);
-    expect(rendered.container.textContent).toContain("Alta de organización");
+    expect(rendered.container.textContent).toContain("Dar de alta una cuenta");
     expect(botones().map((b) => b.textContent?.trim())).toContain("Gestión");
   });
 });

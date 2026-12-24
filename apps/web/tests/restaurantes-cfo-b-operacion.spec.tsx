@@ -16,30 +16,30 @@ describe("<CfoOperacion />", () => {
   it("trae entregas, entregas por hora, repartidores, embudo, escalaciones y costo del agente", async () => {
     await b.pintar(CfoOperacion, crearApiCfo());
     await listo();
-    expect(b.qa("[data-testid=chart-card] h3").map((h) => h.textContent)).toEqual(["Tiempos de entrega por sucursal", "Tiempo de entrega por hora", "Repartidores", "Embudo del agente", "Escalaciones por hora", "Costo del agente"]);
-    expect(b.q("[data-testid=embudo-agente]")!.textContent).toMatch(/WhatsApp: conversaciones/);
-    expect(b.q("[data-testid=embudo-agente]")!.textContent).toMatch(/Voz: llamadas/);
+    expect(b.qa("[data-testid=chart-card] h3").map((h) => h.textContent)).toEqual(["Tiempo de entrega por sucursal", "Tiempo de entrega por hora", "Repartidores", "Cuánto cierra el agente", "Conversaciones que pasaron a una persona", "Costo del agente"]);
+    expect(b.q("[data-testid=embudo-agente]")!.textContent).toMatch(/Conversaciones de WhatsApp/);
+    expect(b.q("[data-testid=embudo-agente]")!.textContent).toMatch(/Llamadas/);
   });
 
-  it("el p90 del conjunto se rotula «p90 del conjunto, no suma»", async () => {
+  it("el renglón del conjunto se rotula «Todas» y trae 9 de cada 10", async () => {
     await b.pintar(CfoOperacion, crearApiCfo());
     await listo();
     const conjunto = b.q("tr[data-tipo=conjunto]")!;
-    expect(conjunto.textContent).toContain("p90 del conjunto, no suma");
+    expect(conjunto.textContent).toMatch(/^Todas.*58 min/);
+    expect(b.texto()).not.toContain("p90");
     expect(b.qa("tr[data-tipo=sucursal]").length).toBe(7);
-    for (const s of b.qa("tr[data-tipo=sucursal]")) expect(s.textContent).not.toContain("p90 del conjunto");
+    for (const s of b.qa("tr[data-tipo=sucursal]")) expect(s.textContent).not.toContain("Todas");
   });
 
   it("Meta sin eventos dice «No medido» y «Meta: no medido», nunca $0; la IA de texto va como «No asignado»", async () => {
     await b.pintar(CfoOperacion, crearApiCfo());
     await listo();
     const costo = b.q("[data-testid=costo-agente]")!;
-    const meta = [...costo.children].find((c) => c.textContent?.includes("Meta (WhatsApp)"))!;
-    expect(meta.textContent).toContain("No medido");
-    expect(meta.textContent).toContain("Meta: no medido");
+    const meta = [...costo.children].find((c) => c.textContent?.includes("Mensajes de WhatsApp"))!;
+    expect(meta.textContent).toContain("Sin dato");
+    expect(meta.textContent).toContain("Sin cobros de Meta registrados");
     expect(meta.textContent).not.toContain("$0");
-    expect(costo.textContent).toContain("IA de texto · No asignado");
-    expect(b.q("[data-testid=meta-no-medido]")!.textContent).toContain("no es $0");
+    expect(costo.textContent).toContain("IA de texto");
   });
 
   it("con Meta medido se muestra el monto y no el aviso", async () => {
@@ -47,9 +47,9 @@ describe("<CfoOperacion />", () => {
     const cuerpo = { ...base, costoAgente: { ...base.costoAgente, total: { ...base.costoAgente.total, meta: { valor: 12_345, confianza: "medido", fuente: "x" } } } };
     await b.pintar(CfoOperacion, crearApiCfo({ "GET /operacion": { status: 200, cuerpo } }));
     await listo();
-    const meta = [...b.q("[data-testid=costo-agente]")!.children].find((c) => c.textContent?.includes("Meta (WhatsApp)"))!;
+    const meta = [...b.q("[data-testid=costo-agente]")!.children].find((c) => c.textContent?.includes("Mensajes de WhatsApp"))!;
     expect(meta.textContent).toContain("$123.45");
-    expect(b.q("[data-testid=meta-no-medido]")).toBeNull();
+    expect(meta.textContent).not.toContain("Sin cobros");
   });
 
   it("sin organización completa (admin acotado) la tarjeta «IA de texto · No asignado» no se muestra; con ella, sí", async () => {
@@ -62,14 +62,14 @@ describe("<CfoOperacion />", () => {
     b.desmontar();
     await b.pintar(CfoOperacion, crearApiCfo());
     await listo();
-    expect(b.q("[data-testid=costo-agente]")!.textContent).toContain("IA de texto · No asignado");
+    expect(b.q("[data-testid=costo-agente]")!.textContent).toContain("IA de texto");
   });
 
   it("repartidores: por nombre del personal, con entregas, tiempo, tarde e incidencias", async () => {
     await b.pintar(CfoOperacion, crearApiCfo());
     await listo();
     const tabla = b.q("table[aria-label='Repartidores']")!;
-    expect([...tabla.querySelectorAll("thead th")].map((t) => t.textContent?.trim())).toEqual(["Repartidor", "Sucursal", "Entregas", "Tiempo prom.", "Tarde", "Incidencias"]);
+    expect([...tabla.querySelectorAll("thead th")].map((t) => t.textContent?.trim())).toEqual(["Repartidor", "Sucursal", "Entregas", "Tiempo promedio", "Llegó tarde", "Incidencias"]);
     expect(tabla.textContent).toContain("Repartidor SINTÉTICO");
   });
 
@@ -90,11 +90,11 @@ describe("<CfoOperacion />", () => {
 
   it("estados: 403, base sin migrar, disponible:false y error con reintento", async () => {
     await b.pintar(CfoOperacion, crearApiCfo({ "GET /operacion": { status: 403 } }));
-    await b.esperar(() => b.texto().includes("Tu rol no tiene acceso al CFO"), "403");
+    await b.esperar(() => b.texto().includes("Tu rol no tiene acceso a Estadísticas"), "403");
     b.desmontar();
     const base = await respuestaBase<OperacionVista>("/operacion");
     await b.pintar(CfoOperacion, crearApiCfo({ "GET /operacion": { status: 200, cuerpo: { ...base, disponible: false } } }));
-    await b.esperar(() => b.texto().includes("El CFO aún no está disponible"), "no disponible");
+    await b.esperar(() => b.texto().includes("Las estadísticas aún no están disponibles"), "no disponible");
     b.desmontar();
     await b.pintar(CfoOperacion, crearApiCfo({ "GET /operacion": { status: 500, cuerpo: { message: "Falló operación." } } }));
     await b.esperar(() => b.texto().includes("Falló operación."), "500");

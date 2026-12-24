@@ -29,8 +29,8 @@ describe("isSessionExpiredEventForRepartidor (Repartidor.tsx)", () => {
     expect(isSessionExpiredEventForRepartidor(detail)).toBe(true);
   });
 
-  it("otra vertical abierta en otra pestaña (ej. 'hoteles') -> false, no debe desloguear al repartidor", () => {
-    const detail: SessionExpiredEventDetail = { vertical: "hoteles" };
+  it("otra vertical abierta en otra pestaña (ej. 'otro_giro') -> false, no debe desloguear al repartidor", () => {
+    const detail: SessionExpiredEventDetail = { vertical: "otro_giro" };
     expect(isSessionExpiredEventForRepartidor(detail)).toBe(false);
   });
 

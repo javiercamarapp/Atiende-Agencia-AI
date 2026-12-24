@@ -248,7 +248,7 @@ describe("PedidosPage -- ticket de cocina", () => {
       await clic(boton("Imprimir ticket"));
       await flush();
       expect(imprimir).toHaveBeenCalledTimes(1);
-      expect(document.body.textContent).toContain("no se pudo avisar al sistema");
+      expect(document.body.textContent).toContain("no se registró: acepta ese pedido a mano");
     });
   });
 });

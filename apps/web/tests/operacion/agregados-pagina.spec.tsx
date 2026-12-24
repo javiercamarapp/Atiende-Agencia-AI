@@ -70,7 +70,7 @@ describe("Agregados por validar", () => {
     rendered?.unmount();
     document.body.innerHTML = "";
     await montar(vi.fn(async () => json(503, { code: "service_unavailable", message: "no" })));
-    expect(textos()).toContain("falta aplicar la actualización de base de datos");
+    expect(textos()).toContain("Aún no está activo en tu cuenta");
     expect(document.querySelector('[data-testid^="tarjeta-agregado"]')).toBeNull();
   });
 

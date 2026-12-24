@@ -44,9 +44,9 @@ describe("App — ruta 404", () => {
     expect(rendered.container.querySelector("h1")?.textContent).toBe("Términos de Servicio");
   });
 
-  it.each(["/pedir/los-taquitos-de-pm", "/pedir/los-taquitos-de-pm/sucursales", "/pedir/los-taquitos-de-pm/fco-montejo", "/pedir/los-taquitos-de-pm/pedido/token"])("%s (tienda en línea eliminada) redirige a la raíz y no pinta carrito ni checkout", async (ruta) => {
+  it.each(["/pedir/los-taquitos-de-pm", "/pedir/los-taquitos-de-pm/sucursales", "/pedir/los-taquitos-de-pm/fco-montejo", "/pedir/los-taquitos-de-pm/pedido/token"])("%s (tienda en línea eliminada) redirige a la raíz, que lleva al acceso del restaurante, y no pinta carrito ni checkout", async (ruta) => {
     rendered = await renderEn(ruta);
-    expect(window.location.pathname).toBe("/");
+    expect(window.location.pathname).toBe("/restaurantes/login"); // `/` redirige ahi a proposito
     const texto = rendered.container.textContent ?? "";
     expect(texto).not.toMatch(/carrito|Revisar pedido|Pedir en línea|Confirma tu pedido/i);
   });

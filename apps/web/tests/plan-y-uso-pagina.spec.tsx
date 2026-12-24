@@ -76,9 +76,9 @@ describe("PlanYUsoPagina", () => {
     expect(t).toContain("801");
     expect(t).toContain("801 de 1,000");
     expect(t).toContain("Plan Estandar");
-    expect(t).toContain("se omiten los avisos proactivos no críticos");
-    expect(t).toContain("2 avisos proactivos omitidos");
-    expect(t).toContain("America/Merida");
+    expect(t).toContain("se dejan de enviar los avisos automáticos menos importantes");
+    expect(t).toContain("2 avisos automáticos no enviados");
+    expect(t).toContain("hora local de tu negocio");
     expect(t).toContain("en 7 días");
     expect(rendered!.container.querySelector("progress")?.getAttribute("value")).toBe("80");
   });
@@ -146,10 +146,10 @@ describe("PlanYUsoPagina", () => {
 });
 
 describe("BannerPlan", () => {
-  async function montarBanner(ruta = "/hoteles/hotel-a/inicio") {
+  async function montarBanner(ruta = "/restaurantes/resto-a/inicio") {
     rendered = renderComponent(
       <MemoryRouter initialEntries={[ruta]}>
-        <BannerPlan apiBaseUrl="https://api.test" token="tok" planHref="/hoteles/hotel-a/plan" />
+        <BannerPlan apiBaseUrl="https://api.test" token="tok" planHref="/restaurantes/resto-a/plan" />
       </MemoryRouter>,
     );
     await esperar();
@@ -158,9 +158,9 @@ describe("BannerPlan", () => {
   it("con 801 de 1000 y fin de prueba a 7 dias muestra los dos avisos con enlace a Plan y uso", async () => {
     await montarBanner();
     const t = rendered!.container.textContent ?? "";
-    expect(t).toContain("Va en el 80 por ciento del tope de mensajes de su plan");
-    expect(t).toContain("Su prueba termina en 7 días");
-    expect(rendered!.container.querySelector('a[href="/hoteles/hotel-a/plan"]')).not.toBeNull();
+    expect(t).toContain("Ya usaste el 80 % de los mensajes de tu plan");
+    expect(t).toContain("Tu prueba termina en 7 días");
+    expect(rendered!.container.querySelector('a[href="/restaurantes/resto-a/plan"]')).not.toBeNull();
   });
 
   it("sin nada que avisar, con la base sin migrar o con un error NO muestra nada (nunca un aviso de adorno)", async () => {
@@ -183,18 +183,18 @@ describe("BannerPlan", () => {
     expect(cerrar).not.toBeNull();
     click(cerrar!);
     await esperar();
-    expect((rendered!.container.textContent ?? "").split("Va en el 80").length - 1 + (rendered!.container.textContent ?? "").split("Su prueba termina").length - 1).toBe(1);
+    expect((rendered!.container.textContent ?? "").split("Ya usaste el 80").length - 1 + (rendered!.container.textContent ?? "").split("Tu prueba termina").length - 1).toBe(1);
   });
 
   it("dentro de la propia pagina Plan y uso el banner sobra", async () => {
-    await montarBanner("/hoteles/hotel-a/plan");
+    await montarBanner("/restaurantes/resto-a/plan");
     expect(rendered!.container.querySelector('[data-testid="banner-plan"]')).toBeNull();
   });
 });
 
 describe("planHrefDe", () => {
   it("deriva la ruta de Plan y uso de la de notificaciones de la vertical", () => {
-    expect(planHrefDe("/hoteles/hotel-a/notificaciones")).toBe("/hoteles/hotel-a/plan");
-    expect(planHrefDe("/citas/mi-clinica/notificaciones/")).toBe("/citas/mi-clinica/plan");
+    expect(planHrefDe("/restaurantes/resto-a/notificaciones")).toBe("/restaurantes/resto-a/plan");
+    expect(planHrefDe("/restaurantes/mi-negocio/notificaciones/")).toBe("/restaurantes/mi-negocio/plan");
   });
 });

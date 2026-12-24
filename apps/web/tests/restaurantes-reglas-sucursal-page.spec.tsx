@@ -63,7 +63,7 @@ function render(ctx: RestaurantesShellContext = CTX) {
   );
 }
 
-const botonReglas = () => [...rendered!.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Reglas de pedido"));
+const botonReglas = () => [...rendered!.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Horario, envío y reglas"));
 
 describe("reglas de pedido por sucursal (UI)", () => {
   it("owner/admin ven el boton; staff y repartidor NO, y nada se pide hasta abrirlo", async () => {
@@ -73,7 +73,7 @@ describe("reglas de pedido por sucursal (UI)", () => {
     await settle();
     expect(botonReglas()).toBeDefined();
     // Los interruptores de voz y WhatsApp de la lista leen su estado al pintar; NADA de las reglas se pide hasta abrirlas.
-    expect(calls.map((c) => c.url).filter((u) => !/\/agente-whatsapp$|\/voz\/config$/.test(u))).toEqual([`${BASE}/sucursales`]);
+    expect(calls.map((c) => c.url).filter((u) => !/\/agente-whatsapp$|\/voz\/config$|\/alta-sucursal$/.test(u))).toEqual([`${BASE}/sucursales`]);
     rendered!.unmount();
 
     for (const role of ["staff", "repartidor"]) {
@@ -144,7 +144,7 @@ describe("reglas de pedido por sucursal (UI)", () => {
       click([...rendered!.container.querySelectorAll("button")].find((b) => b.textContent === "Guardar reglas")!);
       await flushMicrotasks();
     });
-    expect(rendered!.container.textContent).toContain("Los pedidos mínimos deben ser un monto en pesos");
+    expect(rendered!.container.textContent).toContain("El pedido mínimo debe ser un monto en pesos");
     expect(calls.some((c) => c.method === "PUT")).toBe(false);
   });
 

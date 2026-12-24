@@ -86,7 +86,7 @@ describe("<WidgetWhatsApp />", () => {
     expect(q('[data-testid="globo-whatsapp"]')).toBeNull();
     expect(panel.textContent).toContain("Sucursal Centro");
     expect(panel.textContent).toContain("En línea");
-    expect(panel.textContent).toContain("no se crean pedidos ni se avisa a nadie");
+    expect(panel.textContent).toContain("no crea pedidos ni avisa a nadie");
     expect(document.activeElement).toBe(caja());
   });
 
@@ -166,7 +166,7 @@ describe("<WidgetWhatsApp />", () => {
       expect(q('[role="alert"]')).not.toBeNull();
       // Como el original: el fallo llega como burbuja del agente, con el detalle honesto debajo.
       expect(q('[role="alert"] .wa-burbuja--agente')).not.toBeNull();
-      expect(q('[role="alert"]')?.textContent).toMatch(/Ahorita no pude procesar tu mensaje|Por ahora no puedo contestar/);
+      expect(q('[role="alert"]')?.textContent).toMatch(/No se pudo contestar|Por ahora no puedo contestar/);
       expect(q('[data-testid="tarjeta-pedido-simulado"]')).toBeNull();
       expect(q(".wa-burbuja--cliente")).toBeNull();
       expect(caja().value).toBe("hola");

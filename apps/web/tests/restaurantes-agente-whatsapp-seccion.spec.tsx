@@ -105,8 +105,8 @@ describe("AgenteWhatsappSeccion", () => {
       },
     });
     await esperar();
-    const umbral = campo("Umbral de pedido grande") as HTMLTextAreaElement;
-    const espera = campo("Espera de ráfagas") as HTMLInputElement;
+    const umbral = campo("Desde cuándo un pedido es grande") as HTMLTextAreaElement;
+    const espera = campo("Espera antes de contestar") as HTMLInputElement;
     expect(umbral.value).toBe("más de $5,000");
     expect(umbral.placeholder).toBe("más de $4,000 o más de 5 kg");
     expect(espera.value).toBe("6");
@@ -135,8 +135,8 @@ describe("AgenteWhatsappSeccion", () => {
       },
     });
     await esperar();
-    changeValue(campo("Umbral de pedido grande"), "");
-    changeValue(campo("Espera de ráfagas"), "");
+    changeValue(campo("Desde cuándo un pedido es grande"), "");
+    changeValue(campo("Espera antes de contestar"), "");
     await esperar();
     click(boton("Revisar cambios")!);
     await esperar();
@@ -149,8 +149,8 @@ describe("AgenteWhatsappSeccion", () => {
     montar({ organizacion: { ...CONFIG, perfil: "generico" } });
     await esperar();
     const etiquetas = Array.from(rendered!.container.querySelectorAll("label")).map((l) => l.textContent ?? "");
-    expect(etiquetas.some((t) => t.startsWith("Umbral de pedido grande"))).toBe(false);
-    expect(etiquetas.some((t) => t.startsWith("Espera de ráfagas"))).toBe(false);
+    expect(etiquetas.some((t) => t.startsWith("Desde cuándo un pedido es grande"))).toBe(false);
+    expect(etiquetas.some((t) => t.startsWith("Espera antes de contestar"))).toBe(false);
   });
 
   it("revisar -> vista previa con diferencias y prompt de solo lectura -> confirmar manda PUT con la version vista", async () => {
@@ -174,7 +174,7 @@ describe("AgenteWhatsappSeccion", () => {
     expect(t).toContain("Saludo:");
     expect(t).toContain("− viejo");
     expect(t).toContain("+ nuevo");
-    const prompt = rendered!.container.querySelector("textarea[aria-label='Prompt resultante']") as HTMLTextAreaElement;
+    const prompt = rendered!.container.querySelector("textarea[aria-label='Instrucciones del agente']") as HTMLTextAreaElement;
     expect(prompt.value).toBe("PROMPT COMPLETO");
     expect(prompt.readOnly).toBe(true);
     const vistaPrevia = fetchMock.mock.calls.find((c) => String(c[0]).endsWith("/vista-previa"));

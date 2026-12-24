@@ -144,7 +144,7 @@ describe("MapaEntrega con datos reales", () => {
   it("sin la migracion 112: aviso honesto (nunca un mapa vacio ni ceros)", async () => {
     stub({ disponible: false, motivo: "migracion_112_pendiente" });
     montar(PEDIDO);
-    await esperarHasta(() => tarjeta().textContent?.includes("requiere la actualización de mapas") === true, "aviso sin 112");
+    await esperarHasta(() => tarjeta().textContent?.includes("aún no está activo en tu cuenta") === true, "aviso sin 112");
     expect(rendered!.container.querySelector('[data-testid="mapa-base-doble"]')).toBeNull();
   });
 

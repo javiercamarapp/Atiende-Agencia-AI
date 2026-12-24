@@ -58,11 +58,17 @@ afterEach(() => {
 });
 
 describe("Cola del encargado", () => {
+  it("un pedido con problema no se pierde: se avisa y se resuelve en Pedidos", async () => {
+    await montar(vi.fn(async () => json(200, cola([tarjeta({ estado: "problema" })]))));
+    expect(textos()).toContain("Hay 1 pedido con problema");
+    expect(document.querySelector('a[href="/restaurantes/demo/pedidos"]')).not.toBeNull();
+  });
+
   it("pide la cola del contrato y pinta la tarjeta con folio, canal, total, tiempo y boton grande", async () => {
     const f = vi.fn(async () => json(200, cola([tarjeta()])));
     await montar(f);
     const [url] = f.mock.calls[0] as unknown as [string];
-    expect(url).toBe("https://api.test/v1/restaurantes/prop-1/admin/operacion/cola?propertyId=prop-1");
+    expect(url).toBe("https://api.test/v1/restaurantes/prop-1/admin/operacion/cola");
     expect(textos()).toContain("#150");
     expect(textos()).toContain("Domicilio");
     expect(textos()).toContain("WhatsApp");

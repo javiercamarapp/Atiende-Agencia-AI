@@ -56,7 +56,7 @@ describe("colonias por revisar (UI)", () => {
     await settle();
     expect(fetchMock).toHaveBeenCalledWith(URL_REPORTE, expect.objectContaining({ headers: expect.anything() }));
     const text = rendered!.container.textContent!;
-    expect(text).toContain("2 colonias · 1 para revisar · 0 sin asignar · 1 ambigua");
+    expect(text).toContain("2 colonias · 1 por revisar · 0 sin sucursal · 1 entre dos sucursales");
     expect(text).toContain("Temozón Norte");
     expect(text).toContain("García Lavín");
     expect(text).toContain("1.7 km");
@@ -71,8 +71,7 @@ describe("colonias por revisar (UI)", () => {
     render();
     click(boton("Ver colonias por revisar")!);
     await settle();
-    expect(rendered!.container.textContent).toContain("No disponible aún");
-    expect(rendered!.container.textContent).toContain("migración 056");
+    expect(rendered!.container.textContent).toContain("Aún no disponible en este negocio.");
   });
 
   it("error del API (403 de un staff acotado): mensaje en la seccion y Reintentar repite la lectura", async () => {

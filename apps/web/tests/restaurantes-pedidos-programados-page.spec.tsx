@@ -139,7 +139,7 @@ describe("pestana Programados", () => {
     await asentar();
     abrirPestana("Programados");
     await asentar();
-    expect(rendered.container.textContent).toContain("todavía no están disponibles");
+    expect(rendered.container.textContent).toContain("Aún no está activo en tu cuenta");
   });
 
   it("'Enviar a cocina ahora' manda PATCH status:'pending'", async () => {

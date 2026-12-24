@@ -58,7 +58,7 @@ describe("captura de pedido", () => {
     expect(faltantes(lleno(), 708, false)).toContain("Dirección dentro de cobertura");
     expect(faltantes(lleno({ pagaCon: "500" }), 708, true)).toContain("«Paga con» no cubre el total");
     expect(faltantes(lleno({ pagaCon: "1000" }), 708, true)).toEqual([]);
-    expect(faltantes(lleno(), null, null)).toContain("Total calculado por el sistema");
+    expect(faltantes(lleno(), null, null)).toContain("Total del pedido");
     expect(faltantes(lleno({ forma: "tarjeta", pagaCon: "1" }), 708, true)).toEqual([]);
   });
 

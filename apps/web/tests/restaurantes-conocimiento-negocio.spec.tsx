@@ -74,16 +74,16 @@ describe("<ConocimientoNegocio />", () => {
   it("lista publicadas y borradores por separado, con alcance, vigencia legible y el uso del tope", async () => {
     stub([]);
     await montar();
-    expect(fila("k1").textContent).toContain("Toda la organización");
+    expect(fila("k1").textContent).toContain("Todas las sucursales");
     expect(fila("k1").textContent).toContain("Activa");
     expect(fila("k2").textContent).toContain("Altabrisa");
     expect(fila("k2").textContent).toContain("Solo el 2026-10-06");
     const seccionBorradores = rendered!.container.querySelector('section[aria-label="Borradores por aprobar"]')!;
-    expect(seccionBorradores.textContent).toContain("Nada de esto llega al agente hasta que usted lo apruebe");
+    expect(seccionBorradores.textContent).toContain("El agente no los usa hasta que los apruebes");
     expect(seccionBorradores.querySelector('[data-entrada="k3"]')).not.toBeNull();
     expect(seccionBorradores.querySelector('[data-entrada="k1"]')).toBeNull();
     const uso = GENERAL.titulo.length + GENERAL.texto.length + AVISO.titulo.length + AVISO.texto.length;
-    expect(rendered!.container.querySelector('[data-testid="conocimiento-uso"]')!.textContent).toContain(`En uso: ${uso} de 6,000`);
+    expect(rendered!.container.querySelector('[data-testid="conocimiento-uso"]')!.textContent).toContain(`${uso} de 6,000`);
   });
 
   it("aprobar un borrador manda PATCH {estado:'publicado'} y recarga", async () => {
@@ -139,13 +139,13 @@ describe("<ConocimientoNegocio />", () => {
     await montar();
     click(boton("Agregar entrada")!);
     const form = () => rendered!.container.querySelector('section[aria-label="Nueva entrada"]')!;
-    expect(form().textContent).not.toContain("Sustituye a una entrada general");
-    const aplicaA = [...form().querySelectorAll("[role='combobox']")].find((s) => etiquetaMostrada(s).includes("Toda la organización"))!;
+    expect(form().textContent).not.toContain("Usar en lugar de una general");
+    const aplicaA = [...form().querySelectorAll("[role='combobox']")].find((s) => etiquetaMostrada(s).includes("Todas las sucursales"))!;
     elegirValor(aplicaA, "prop-1");
-    expect(form().textContent).toContain("Sustituye a una entrada general");
+    expect(form().textContent).toContain("Usar en lugar de una general");
     changeValue(form().querySelector<HTMLInputElement>('input[placeholder="Estacionamiento"]')!, "Estacionamiento");
     changeValue(form().querySelector<HTMLTextAreaElement>("textarea")!, "Hoy el estacionamiento está en obra.");
-    const sustituye = [...form().querySelectorAll("[role='combobox']")].find((s) => etiquetaMostrada(s).includes("No sustituye ninguna"))!;
+    const sustituye = [...form().querySelectorAll("[role='combobox']")].find((s) => etiquetaMostrada(s).includes("Ninguna"))!;
     elegirValor(sustituye, "k1");
     await pulsarYEsperar(botonEn(form(), "Guardar entrada"));
     expect(llamadas.find((c) => c.method === "POST")!.body).toMatchObject({ sucursalId: "prop-1", reemplazaId: "k1", tipo: "faq" });
@@ -172,7 +172,7 @@ describe("<ConocimientoNegocio />", () => {
   it("sin entradas: estado vacio con ejemplo; error de carga: mensaje real y Reintentar vuelve a pedir", async () => {
     stub([], { lista: () => json({ disponible: true, topeCaracteres: 6000, entradas: [] }) });
     await montar("voz");
-    expect(rendered!.container.textContent).toContain("Sin conocimiento cargado");
+    expect(rendered!.container.textContent).toContain("Todavía no hay información");
     expect(rendered!.container.textContent).toContain("agente de voz");
     rendered!.unmount();
 

@@ -163,7 +163,7 @@ describe("pestaña Voz (sin clonación)", () => {
     await pintar();
     await irA("Voz");
     expect(rendered!.container.querySelectorAll("[data-voz]")).toHaveLength(30);
-    expect(texto()).toContain("30/30 voces");
+    expect(texto()).toContain("30 de 30");
     expect(boton("Clonar")).toBeUndefined();
     expect(texto()).not.toMatch(/Mis voces|Clonar mi voz|Estabilidad|Similitud|Velocidad|ElevenLabs/i);
     expect(rendered!.container.querySelectorAll('input[type="range"]')).toHaveLength(0);
@@ -171,7 +171,7 @@ describe("pestaña Voz (sin clonación)", () => {
     const buscar = rendered!.container.querySelector<HTMLInputElement>('input[aria-label="Buscar voz"]')!;
     changeValue(buscar, "sulafat");
     expect(Array.from(rendered!.container.querySelectorAll("[data-voz]")).map((x) => x.getAttribute("data-voz"))).toEqual(["Sulafat"]);
-    expect(texto()).toContain("1/30 voces");
+    expect(texto()).toContain("1 de 30");
     changeValue(buscar, "zzzz");
     expect(rendered!.container.querySelectorAll("[data-voz]")).toHaveLength(0);
     expect(texto()).toContain("Sin resultados");
@@ -188,7 +188,7 @@ describe("pestaña Voz (sin clonación)", () => {
     await pintar();
     await irA("Voz");
     expect(rendered!.container.querySelector('[data-testid="selector-voz-telefono"]')).toBeNull();
-    expect(rendered!.container.querySelector('[data-testid="aviso-voz-telefono"]')!.textContent).toMatch(/No disponible aún: requiere la migración 103/);
+    expect(rendered!.container.querySelector('[data-testid="aviso-voz-telefono"]')!.textContent).toMatch(/Por ahora las llamadas usan la voz Regina/);
   });
 
   it("marca la voz guardada, deja elegir otra y guarda con PUT del cuerpo exacto", async () => {
@@ -297,7 +297,7 @@ describe("Comportamiento, Conocimiento y Mensaje inicial", () => {
   it("Conocimiento: base sin migrar (disponible: false) dice 'No disponible aún' y no ofrece guardar", async () => {
     await pintar({ conocimiento: { status: 200, body: { disponible: false, topeCaracteres: 6000, entradas: [] } } });
     await irA("Conocimiento");
-    expect(rendered!.container.querySelector('[data-testid="conocimiento-no-disponible"]')!.textContent).toContain("migración 053");
+    expect(rendered!.container.querySelector('[data-testid="conocimiento-no-disponible"]')!.textContent).toContain("todavía no está activo");
     expect(boton("Agregar entrada")).toBeUndefined();
   });
 
@@ -333,7 +333,7 @@ describe("Comportamiento, Conocimiento y Mensaje inicial", () => {
     expect(texto()).toContain("el agente se calla");
     click(casilla());
     expect(casilla().checked).toBe(false);
-    expect(texto()).toContain("se escucha completo aunque quien llama hable encima");
+    expect(texto()).toContain("El primer mensaje se escucha completo");
     click(boton("Guardar cambios")!);
     await settle();
     const put = fetchMock.mock.calls.find(([, init]) => (init as RequestInit | undefined)?.method === "PUT")!;
@@ -379,7 +379,7 @@ describe("Herramientas (contador real o estado honesto)", () => {
     await pintar({ conversaciones: { status: 404 } });
     await irA("Herramientas");
     expect(texto()).not.toMatch(/0 ejecuciones/);
-    for (const h of rendered!.container.querySelectorAll('[data-testid^="ejecuciones-"]')) expect(h.textContent).toBe("Sin datos de ejecuciones");
+    for (const h of rendered!.container.querySelectorAll('[data-testid^="ejecuciones-"]')) expect(h.textContent).toBe("Uso sin dato");
     expect(rendered!.container.querySelector('[data-testid="motivo-sin-ejecuciones"]')!.textContent).toContain("todavía no está disponible");
   });
 
@@ -449,8 +449,8 @@ describe("Conversaciones", () => {
 describe("servicio de voz no disponible (config 404/503)", () => {
   it("avisa, muestra el estado honesto en Resumen y no deja guardar", async () => {
     await pintar({ config: { status: 503 }, conversaciones: { status: 503 } });
-    expect(rendered!.container.querySelector('[data-testid="aviso-servicio"]')!.textContent).toContain("todavía no está disponible");
-    expect(texto()).toContain("Todavía no disponible para este negocio.");
+    expect(rendered!.container.querySelector('[data-testid="aviso-servicio"]')!.textContent).toContain("todavía no está activo");
+    expect(texto()).toContain("Todavía no está activo en tu cuenta.");
     expect(texto()).toContain("Sin historial todavía");
     await irA("Mensaje inicial");
     changeValue(rendered!.container.querySelector<HTMLTextAreaElement>("#voz-mensaje-inicial")!, "Hola, asistente virtual");
@@ -515,7 +515,7 @@ describe("llamada de prueba (vista previa real)", () => {
     await settle();
     // «No disponible:» es el aviso de la vista previa; «No disponible ahora» (titulo de EstadoError, auditoria R2 #12) es de otra seccion.
     expect(texto()).not.toContain("No disponible:");
-    expect(rendered!.container.querySelector('[data-testid="aviso-prueba"]')!.textContent).toContain("Llamada de prueba: consulta el menú real y simula el pedido; no se registra ni se avisa a nadie");
+    expect(rendered!.container.querySelector('[data-testid="aviso-prueba"]')!.textContent).toContain("usa tu menú real, pero no crea pedidos ni avisa a nadie");
     click(boton("Iniciar llamada de prueba")!);
     await settle();
     const llamada = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/preview/sesion"))!;
@@ -576,6 +576,6 @@ describe("llamada de prueba (vista previa real)", () => {
     await pintar({ config: { status: 503 }, conversaciones: { status: 503 } });
     click(boton("Vista previa")!);
     await settle();
-    expect(texto()).toContain("No disponible: el servicio de voz todavía no está activo para este negocio.");
+    expect(texto()).toContain("El servicio de voz todavía no está activo en tu cuenta.");
   });
 });

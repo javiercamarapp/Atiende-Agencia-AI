@@ -171,7 +171,8 @@ describe("PedidosPage: fila de pedido", () => {
     const fila = rendered.container.querySelector('[data-testid^="pedido-"]')!;
     const texto = fila.textContent!;
     expect(texto).toContain("Juan Pérez");
-    expect(texto).toContain("Pedido #a1b2c3d4 · Venta 1001");
+    expect(texto).toContain("Venta 1001");
+    expect(texto).not.toContain("a1b2c3d4");
     expect(texto).toContain("Calle Falsa 123");
     expect(texto).toContain("Centro");
     expect(texto).toContain("$286");
@@ -343,7 +344,7 @@ describe("PedidosPage: cancelar e incidencia", () => {
     expect(llamadas("PATCH", "/status")).toHaveLength(0);
     const dialogo = document.body.querySelector('[role="dialog"]') as HTMLElement;
     expect(dialogo.textContent).toContain("¿Cancelar este pedido?");
-    expect(dialogo.textContent).toContain('#1001 — Juan Pérez pasará a "Cancelado" y saldrá de Recibidos. Sigue visible en Historial.');
+    expect(dialogo.textContent).toContain("#1001, de Juan Pérez. Se avisa al cliente y no se puede deshacer; queda en Historial.");
     const confirmar = [...dialogo.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Sí, cancelar pedido") as HTMLButtonElement;
     expect(confirmar.disabled).toBe(true);
     elegirValor(dialogo.querySelector('[role="combobox"]'), "otro");
@@ -471,7 +472,7 @@ describe("PedidosPage: programadas", () => {
     click(pestana("Programadas"));
     await esperarCarga();
     const t = rendered.container.textContent!;
-    expect(t).toContain("Se promueven a Recibidas automáticamente 30 min antes de su hora");
+    expect(t).toContain("Pasan solas a Recibidas 30 min antes de su hora");
     expect(rendered.container.querySelector('[data-testid="mapa-entrega"]')).toBeNull();
     expect(rendered.container.querySelector('[data-testid="programado-para-ord-p1"]')?.textContent).toBe("8 oct, 17:00");
     expect(t).toContain("en 3 h");
@@ -537,7 +538,7 @@ describe("PedidosPage: mapa y detalle", () => {
     rendered = renderPage();
     await esperarCarga();
     expect(rendered.container.querySelector('[data-testid="pedido-ord-1"]')).not.toBeNull();
-    expect(rendered.container.querySelector('[data-testid="mapa-entrega"]')?.textContent).toContain("requiere la actualización de mapas de la base");
+    expect(rendered.container.querySelector('[data-testid="mapa-entrega"]')?.textContent).toContain("El mapa de entrega aún no está activo en tu cuenta");
     expect(rendered.container.querySelector('[data-testid="mapa-base-doble"]')).toBeNull();
   });
 
@@ -594,7 +595,7 @@ describe("PedidosPage: herramientas conservadas (compactas)", () => {
     click(boton("Herramientas de pedidos")!);
     await esperarCarga();
     expect(document.body.textContent).toContain("Sonido al llegar un pedido nuevo");
-    expect(document.body.textContent).toContain("Imprimir ticket de cocina automáticamente");
+    expect(document.body.textContent).toContain("Imprimir el ticket de cocina al llegar un pedido");
     expect(boton("Actualizar ahora")).toBeDefined();
     expect(boton("Reglas del autopiloto")).toBeDefined();
     rendered.unmount();

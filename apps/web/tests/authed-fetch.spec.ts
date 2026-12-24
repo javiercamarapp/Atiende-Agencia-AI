@@ -4,7 +4,7 @@
 // `withAuthRefresh` en aislamiento, con un `AuthedSessionStore` falso inyectado
 // (mismo criterio que el resto de este repo: nunca `globalThis.fetch`/`window`
 // reales en un test, ver comentario de cabecera de cada admin-client.ts) — las
-// pruebas de integración por vertical (hoteles-admin-client-auth-refresh.spec.ts,
+// pruebas de integración por vertical (restaurantes-admin-client-auth-refresh.spec.ts,
 // etc.) cubren que cada `fetchJson`/`sendJson` real efectivamente lo use.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -46,7 +46,7 @@ function fakeCtx(vertical: string, initial: FakeSession | null) {
 describe("withAuthRefresh", () => {
   it("respuesta que NO es 401 -> se devuelve tal cual, nunca toca /auth/refresh", async () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 })) as unknown as typeof fetch;
-    const { ctx } = fakeCtx("hoteles", { token: "tok", refreshToken: "r", email: "a@b.com" });
+    const { ctx } = fakeCtx("restaurantes", { token: "tok", refreshToken: "r", email: "a@b.com" });
 
     const res = await withAuthRefresh(fetchImpl, "http://api.local", ctx, "tok", (t) => fetchImpl("http://api.local/algo", { headers: { authorization: `Bearer ${t}` } }));
 
@@ -73,7 +73,7 @@ describe("withAuthRefresh", () => {
       return new Response(JSON.stringify({ resultado: "ok" }), { status: 200 });
     }) as unknown as typeof fetch;
 
-    const { ctx, store } = fakeCtx("hoteles", { token: "tok-viejo", refreshToken: "refresh-viejo", email: "a@b.com" });
+    const { ctx, store } = fakeCtx("restaurantes", { token: "tok-viejo", refreshToken: "refresh-viejo", email: "a@b.com" });
 
     const res = await withAuthRefresh(fetchImpl, "http://api.local", ctx, "tok-viejo", (t) => fetchImpl("http://api.local/protegido", { headers: { authorization: `Bearer ${t}` } }));
 
@@ -91,7 +91,7 @@ describe("withAuthRefresh", () => {
       return new Response(JSON.stringify({ message: "expirado" }), { status: 401 });
     }) as unknown as typeof fetch;
 
-    const { ctx, store } = fakeCtx("hoteles", { token: "tok-viejo", refreshToken: "refresh-revocado", email: "a@b.com" });
+    const { ctx, store } = fakeCtx("restaurantes", { token: "tok-viejo", refreshToken: "refresh-revocado", email: "a@b.com" });
 
     await expect(withAuthRefresh(fetchImpl, "http://api.local", ctx, "tok-viejo", (t) => fetchImpl("http://api.local/protegido", { headers: { authorization: `Bearer ${t}` } }))).rejects.toThrow(
       SessionExpiredError,
@@ -110,7 +110,7 @@ describe("withAuthRefresh", () => {
       return new Response(JSON.stringify({ message: "expirado" }), { status: 401 });
     }) as unknown as typeof fetch;
 
-    const { ctx, store } = fakeCtx("hoteles", { token: "tok-viejo", refreshToken: "r", email: "a@b.com" });
+    const { ctx, store } = fakeCtx("restaurantes", { token: "tok-viejo", refreshToken: "r", email: "a@b.com" });
 
     await expect(withAuthRefresh(fetchImpl, "http://api.local", ctx, "tok-viejo", (t) => fetchImpl("http://api.local/protegido", { headers: { authorization: `Bearer ${t}` } }))).rejects.toThrow(
       SessionExpiredError,
@@ -124,7 +124,7 @@ describe("withAuthRefresh", () => {
       return new Response(JSON.stringify({ message: "expirado" }), { status: 401 });
     }) as unknown as typeof fetch;
 
-    const { ctx, store } = fakeCtx("hoteles", { token: "tok-viejo", refreshToken: "r", email: "a@b.com" });
+    const { ctx, store } = fakeCtx("restaurantes", { token: "tok-viejo", refreshToken: "r", email: "a@b.com" });
 
     await expect(withAuthRefresh(fetchImpl, "http://api.local", ctx, "tok-viejo", (t) => fetchImpl("http://api.local/protegido", { headers: { authorization: `Bearer ${t}` } }))).rejects.toThrow(
       SessionExpiredError,
@@ -134,7 +134,7 @@ describe("withAuthRefresh", () => {
 
   it("401 sin ninguna sesión persistida que refrescar -> limpia (no-op), dispara el evento y lanza SessionExpiredError sin llamar nunca a /auth/refresh", async () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ message: "expirado" }), { status: 401 })) as unknown as typeof fetch;
-    const { ctx, store } = fakeCtx("hoteles", null);
+    const { ctx, store } = fakeCtx("restaurantes", null);
 
     await expect(withAuthRefresh(fetchImpl, "http://api.local", ctx, "tok-viejo", (t) => fetchImpl("http://api.local/protegido", { headers: { authorization: `Bearer ${t}` } }))).rejects.toThrow(
       SessionExpiredError,
@@ -143,17 +143,17 @@ describe("withAuthRefresh", () => {
     expect(store.calls.cleared).toBe(1);
   });
 
-  it("ctx.refreshPath -> el refresh se pide a ESE path en vez de /auth/refresh (identidad no-staff con su propio endpoint, ej. el portal de propietario de rentas)", async () => {
+  it("ctx.refreshPath -> el refresh se pide a ESE path en vez de /auth/refresh (identidad no-staff con su propio endpoint)", async () => {
     const refreshed = { token: "tok-nuevo", refreshToken: "refresh-nuevo", email: "a@b.com" };
     const fetchImpl = vi.fn(async (url: string) => {
-      if (url === "http://api.local/rentas/owner-portal/auth/refresh") return new Response(JSON.stringify(refreshed), { status: 200 });
+      if (url === "http://api.local/portal-externo/auth/refresh") return new Response(JSON.stringify(refreshed), { status: 200 });
       // Nunca debe pedirse el endpoint genérico de staff cuando ctx.refreshPath está fijado.
       if (url === "http://api.local/auth/refresh") throw new Error("no debería llamarse /auth/refresh cuando ctx.refreshPath está fijado");
       return new Response(JSON.stringify({ resultado: "ok" }), { status: 200 });
     }) as unknown as typeof fetch;
 
     const store = fakeStore({ token: "tok-viejo", refreshToken: "refresh-viejo", email: "a@b.com" });
-    const ctx: AuthedFetchContext<FakeSession> = { vertical: "rentas-owner-portal", store, refreshPath: "/rentas/owner-portal/auth/refresh" };
+    const ctx: AuthedFetchContext<FakeSession> = { vertical: "portal-externo", store, refreshPath: "/portal-externo/auth/refresh" };
 
     let attempt = 0;
     const res = await withAuthRefresh(fetchImpl, "http://api.local", ctx, "tok-viejo", (t) => {
@@ -173,7 +173,7 @@ describe("withAuthRefresh", () => {
       return new Response(JSON.stringify({ message: "sigue sin autorizar" }), { status: 401 });
     }) as unknown as typeof fetch;
 
-    const { ctx } = fakeCtx("hoteles", { token: "tok-viejo", refreshToken: "r-viejo", email: "a@b.com" });
+    const { ctx } = fakeCtx("restaurantes", { token: "tok-viejo", refreshToken: "r-viejo", email: "a@b.com" });
 
     const res = await withAuthRefresh(fetchImpl, "http://api.local", ctx, "tok-viejo", (t) => fetchImpl("http://api.local/protegido", { headers: { authorization: `Bearer ${t}` } }));
     expect(res.status).toBe(401);
@@ -201,7 +201,7 @@ describe("notifySessionExpired (a través de withAuthRefresh)", () => {
       if (url === "http://api.local/auth/refresh") return new Response(JSON.stringify({ message: "no" }), { status: 401 });
       return new Response(JSON.stringify({}), { status: 401 });
     }) as unknown as typeof fetch;
-    const { ctx } = fakeCtx("citas", { token: "t", refreshToken: "r", email: "a@b.com" });
+    const { ctx } = fakeCtx("restaurantes", { token: "t", refreshToken: "r", email: "a@b.com" });
 
     await expect(
       withAuthRefresh(fetchImpl, "http://api.local", ctx, "t", (tok) => fetchImpl("http://api.local/x", { headers: { authorization: `Bearer ${tok}` } })),
@@ -209,7 +209,7 @@ describe("notifySessionExpired (a través de withAuthRefresh)", () => {
 
     expect(dispatched).toHaveLength(1);
     expect(dispatched[0]!.type).toBe(SESSION_EXPIRED_EVENT);
-    expect(dispatched[0]!.detail).toEqual({ vertical: "citas" });
+    expect(dispatched[0]!.detail).toEqual({ vertical: "restaurantes" });
   });
 
   it("cuando globalThis NO expone dispatchEvent (entorno \"node\" de vitest sin stub), no revienta", async () => {
@@ -218,7 +218,7 @@ describe("notifySessionExpired (a través de withAuthRefresh)", () => {
       if (url === "http://api.local/auth/refresh") return new Response(JSON.stringify({ message: "no" }), { status: 401 });
       return new Response(JSON.stringify({}), { status: 401 });
     }) as unknown as typeof fetch;
-    const { ctx } = fakeCtx("citas", { token: "t", refreshToken: "r", email: "a@b.com" });
+    const { ctx } = fakeCtx("restaurantes", { token: "t", refreshToken: "r", email: "a@b.com" });
 
     await expect(
       withAuthRefresh(fetchImpl, "http://api.local", ctx, "t", (tok) => fetchImpl("http://api.local/x", { headers: { authorization: `Bearer ${tok}` } })),
@@ -228,8 +228,8 @@ describe("notifySessionExpired (a través de withAuthRefresh)", () => {
 
 describe("apiBaseUrlFromRequestUrl", () => {
   it("extrae el origin de una URL absoluta, igual al apiBaseUrl que la generó", () => {
-    expect(apiBaseUrlFromRequestUrl("http://api.local/v1/hoteles/x/admin/propiedades")).toBe("http://api.local");
-    expect(apiBaseUrlFromRequestUrl("https://api.atiende.mx/hoteles/prop-1/reservas")).toBe("https://api.atiende.mx");
+    expect(apiBaseUrlFromRequestUrl("http://api.local/v1/restaurantes/x/admin/sucursales")).toBe("http://api.local");
+    expect(apiBaseUrlFromRequestUrl("https://api.atiende.mx/restaurantes/prop-1/pedidos")).toBe("https://api.atiende.mx");
   });
 });
 

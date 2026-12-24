@@ -16,11 +16,11 @@ const producto = { id: PROD, categoryId: null, categoryName: null, name: "Tacos 
 const cotizacionOk = { cotizacion: { subtotal: 190, envio: 30, total: 220, tiempoEstimadoMin: [55, 65] }, cobertura: { dentro: true } };
 const creado = { pedido: { id: "00000000-0000-4000-8000-000000000151", numero: 151, estado: "preparando", total: 220, source: "admin", canalCaptura: "llamada", capturadoPor: null }, cotizacion: cotizacionOk.cotizacion, aviso: { estado: "encolado", plantilla: "pedido_confirmado", motivo: null } };
 
-interface Opc { cotizar?: () => Response; crear?: Array<() => Response>; cliente?: () => Response }
+interface Opc { producto?: object; cotizar?: () => Response; crear?: Array<() => Response>; cliente?: () => Response }
 function servidor(o: Opc = {}) {
   const crear = [...(o.crear ?? [() => json(201, creado)])];
   return vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.includes("/admin/products")) return json(200, { products: [producto] });
+    if (url.includes("/admin/products")) return json(200, { products: [{ ...producto, ...o.producto }] });
     if (url.includes("/admin/customers/por-telefono")) return o.cliente ? o.cliente() : json(404, { code: "not_found", message: "No existe" });
     if (url.endsWith("/admin/orders/cotizar")) return o.cotizar ? o.cotizar() : json(200, cotizacionOk);
     if (url.endsWith("/admin/orders") && init?.method === "POST") return (crear.shift() ?? (() => json(201, creado)))();
@@ -142,6 +142,48 @@ describe("Nuevo pedido", () => {
     expect(posts).toHaveLength(2);
     expect(JSON.parse(String((posts[1]![1] as RequestInit).body)).forzarDuplicado).toBe(true);
     expect(document.querySelector('[data-testid="pedido-guardado"]')).not.toBeNull();
+  });
+
+  it("lo que lleva tortilla y alcohol se pregunta antes de cotizar, y viaja al servidor con el total que vio la persona", async () => {
+    const f = servidor({ producto: { eligeTortilla: true, conAlcohol: true } });
+    await montar(f);
+    await llenar();
+    const cotizaciones = () => f.mock.calls.filter((c) => String(c[0]).endsWith("/cotizar"));
+    expect(cotizaciones()).toHaveLength(0);
+    const faltan = () => document.querySelector('[data-testid="faltantes"]')?.textContent ?? "";
+    expect(faltan()).toContain("Tortilla de Tacos al pastor");
+    expect(faltan()).toContain("mayoría de edad");
+    click(boton("Mixta"));
+    click(document.getElementById("mayor-de-edad")!);
+    click(boton("No"));
+    await esperar(700);
+    expect(cotizaciones()).toHaveLength(1);
+    click(boton(/Guardar sin aviso/));
+    await esperar(10);
+    const post = f.mock.calls.find((c) => String(c[0]).endsWith("/admin/orders") && (c[1] as RequestInit | undefined)?.method === "POST")!;
+    expect(JSON.parse(String((post[1] as RequestInit).body))).toMatchObject({ mayorDeEdad: true, totalEsperado: 220, items: [{ modificadores: ["tortilla_mixta"] }] });
+  });
+
+  it("un producto sin tortilla no la pregunta; con promoción se ve el descuento y qué se aplicó", async () => {
+    await montar(servidor({ producto: { eligeTortilla: false }, cotizar: () => json(200, { cotizacion: { subtotal: 190, envio: 0, descuento: 50, promocion: "Martes", envioPorConfirmar: true, total: 140, tiempoEstimadoMin: null, tiempoTexto: "Aproximadamente 1 hora" }, cobertura: { dentro: true } }) }));
+    await llenar();
+    expect(boton("Mixta")).toBeUndefined();
+    for (const x of ["descuento $50.00", "Promoción aplicada: Martes", "El envío no está incluido", "Tiempo: Aproximadamente 1 hora"]) expect(textos()).toContain(x);
+  });
+
+  it("si el total cambió, no guarda: vuelve a cotizar para que la persona confirme el nuevo", async () => {
+    let total = 220;
+    const f = servidor({ cotizar: () => json(200, { ...cotizacionOk, cotizacion: { ...cotizacionOk.cotizacion, total } }), crear: [() => ((total = 250), json(409, { code: "total_cambio", message: "El total cambió." })), () => json(201, creado)] });
+    await montar(f);
+    await llenar();
+    click(boton("No"));
+    await esperar(0);
+    click(boton(/Guardar sin aviso/));
+    await esperar(20);
+    await esperar(700);
+    expect(document.querySelector('[data-testid="pedido-guardado"]')).toBeNull();
+    expect(textos()).toContain("250.00");
+    expect(f.mock.calls.filter((c) => String(c[0]).endsWith("/cotizar"))).toHaveLength(2);
   });
 
   it("con «No» el cuerpo viaja con otorgado:false", async () => {

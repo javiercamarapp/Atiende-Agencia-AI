@@ -71,7 +71,7 @@ describe("VerticalLogin", () => {
     const c = await montar();
     const google = [...c.querySelectorAll("button")].find((b) => b.textContent?.includes("Continuar con Google"))!;
     expect(google.disabled).toBe(true);
-    expect(c.textContent).toContain("Google: pendiente de configurar en este entorno.");
+    expect(c.textContent).toContain("Entrar con Google no está disponible por ahora.");
   });
 
   it("Google habilitado redirige al inicio de sesion de la vertical", async () => {

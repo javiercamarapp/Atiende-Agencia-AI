@@ -261,7 +261,7 @@ describe("Pedidos: pestana Por aprobar", () => {
   it("base SIN migrar: estado honesto, sin botones", async () => {
     stub({ solicitudes: [], disponible: false });
     await abrirPorAprobar();
-    expect(document.body.textContent).toContain("todavía no están disponibles en esta cuenta");
+    expect(document.body.textContent).toContain("Aún no está activo en tu cuenta");
     expect(boton("Aprobar")).toBeUndefined();
   });
 
@@ -282,7 +282,7 @@ describe("Tiempo prometido hoy", () => {
     const linea = document.body.querySelector('[data-testid="tiempo-prometido"]')!.textContent!;
     expect(linea).toContain("domicilio de 40 a 50 minutos");
     expect(linea).toContain("recoger Recoger 15-25 minutos");
-    expect(linea).toContain("nunca menos que el tiempo que fijó el dueño");
+    expect(linea).toContain("según las entregas recientes");
     expect(linea).toContain("alta carga");
   });
 });
@@ -310,7 +310,7 @@ describe("Historial del pedido", () => {
     await esperar();
     click(opcionDeFila("Historial")!);
     await esperar();
-    expect(document.body.textContent).toContain("El historial todavía no está disponible en esta cuenta");
+    expect(document.body.textContent).toContain("Aún no está activo en tu cuenta");
   });
 });
 
@@ -341,8 +341,8 @@ describe("Reglas del autopiloto", () => {
     expect(cajas).toHaveLength(3);
     expect(cajas.every((c) => !c.checked)).toBe(true);
     expect(dialogo.textContent).toContain("Plantillas de WhatsApp sin aprobar en Meta: pedido_aprobado");
-    expect(dialogo.textContent).toContain("requiere la API de SoftRestaurant");
-    expect(dialogo.textContent).toContain("Los pedidos grandes de WhatsApp y de voz llegan a «Por aprobar»");
+    expect(dialogo.textContent).toContain("SoftRestaurant aún no está conectado");
+    expect(dialogo.textContent).toContain("Los pedidos grandes, las cancelaciones y las quejas de WhatsApp llegan a «Por aprobar»");
   });
 
   it("valida rangos antes de llamar y guarda con PUT .../autopiloto/config", async () => {
@@ -385,7 +385,7 @@ describe("Productos: Agotado hasta manana", () => {
     vi.stubGlobal("fetch", fetchMock);
     rendered = renderComponent(<ProductosPage {...ctx()} />);
     await esperar();
-    click(boton("Agotado hasta mañana")!);
+    click(boton("Agotado hoy")!);
     await esperar();
     const llamada = fetchMock.mock.calls.find(([url]) => String(url) === `${BASE}/autopiloto/agotado`)!;
     expect(JSON.parse(String((llamada[1] as RequestInit).body))).toEqual({ productId: PRODUCTO.id });

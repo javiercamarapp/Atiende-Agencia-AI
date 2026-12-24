@@ -40,10 +40,8 @@ describe("fetchBranches", () => {
 
 // Hallazgo de auditoría (rubro 19, multi-organización, severidad MEDIA, "cadena de
 // restaurantes con 2+ sucursales solo opera la primera"): RestaurantesShell.tsx
-// fijaba `propertyId` a `branches[0]!.propertyId` siempre — mismo patrón (y misma
-// función pura) que ya resolvió esto en hoteles/despachos/rentas, ver
-// `resolveActivePropertyId` de hoteles/lib/discovery-client.ts (leído primero como
-// plantilla). Probada aquí sin depender de un DOM/React renderer (este repo corre
+// fijaba `propertyId` a `branches[0]!.propertyId` siempre. La función pura
+// se prueba aquí sin depender de un DOM/React renderer (este repo corre
 // vitest en `environment: "node"`, sin jsdom/testing-library).
 describe("resolveActivePropertyId", () => {
   const centro: BranchOption = { propertyId: "p1", name: "Centro", slug: "centro" };

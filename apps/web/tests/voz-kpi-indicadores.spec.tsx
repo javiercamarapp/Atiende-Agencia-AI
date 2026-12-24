@@ -96,11 +96,11 @@ describe("<PestanaIndicadores />", () => {
     expect(t).toContain("$40.00 MXN"); // costo del dia (4000 centavos)
     expect(t).toContain("$1,234.56 MXN"); // costo del mes
     expect(t).not.toContain("ElevenLabs");
-    expect(t).toContain("Twilio 1");
+    expect(t).toContain("Teléfono 1");
     expect(t).toContain("950 ms");
     expect(t).toContain("7:10"); // duracion promedio 430 s
-    expect(t).toContain("Resolución 33%");
-    expect(t).toContain("LLM de texto de toda la organización");
+    expect(t).toContain("33% de las llamadas");
+    expect(t).toContain("la IA de texto de todas las sucursales");
     expect(t).toContain("$60.00 MXN");
     expect(rendered!.container.querySelectorAll("[data-dia]")).toHaveLength(2);
     expect(rendered!.container.querySelector("[data-dia]")!.getAttribute("data-dia")).toBe("2026-03-10"); // mas reciente primero
@@ -116,10 +116,10 @@ describe("<PestanaIndicadores />", () => {
     const vacio = { ...KPI_CON_DATOS, diaDeHoy: totales(), mes: totales({ dias: 10 }), serie: [] };
     await pintar(stub({ kpi: { status: 200, body: vacio } }));
     const t = texto();
-    expect(t).toContain("Sin llamadas cerradas hoy.");
-    expect(t).toContain("Sin llamadas a herramientas hoy.");
-    expect(t).toContain("Sin llamadas cerradas.");
-    expect(t).not.toContain("LLM de texto de toda la organización");
+    expect(t).toContain("Sin llamadas terminadas hoy.");
+    expect(t).toContain("Sin consultas hoy.");
+    expect(t).toContain("Sin llamadas terminadas.");
+    expect(t).not.toContain("la IA de texto de todas las sucursales");
   });
 
   it("sin tipo de cambio: costo '—' con su razón; con tipo de cambio incompleto el mes avisa que es un mínimo", async () => {
@@ -129,7 +129,7 @@ describe("<PestanaIndicadores />", () => {
     rendered!.unmount();
     const incompleto = { ...KPI_CON_DATOS, mes: totales({ dias: 10, llamadas: 5, costoCentavosMxn: 3000, costoCompleto: false }) };
     await pintar(stub({ kpi: { status: 200, body: incompleto } }));
-    expect(texto()).toContain("la cifra es un mínimo");
+    expect(texto()).toContain("el costo real puede ser mayor");
   });
 
   it("base sin migrar (404, 503 o disponible=false): estado honesto, sin cifras", async () => {
@@ -169,11 +169,11 @@ describe("<PestanaIndicadores />", () => {
     await pintar(f);
     changeValue(rendered!.container.querySelector("#umbral-costo") as HTMLInputElement, "1,234.50");
     changeValue(rendered!.container.querySelector("#umbral-minimo") as HTMLInputElement, "3");
-    click(boton("Guardar umbrales")!);
+    click(boton("Guardar límites")!);
     await settle();
     const put = f.mock.calls.find(([, i]) => (i as RequestInit | undefined)?.method === "PUT")!;
     expect(JSON.parse((put[1] as RequestInit).body as string)).toEqual({ umbralCostoDiaCentavosMxn: 123450, umbralTasaErrorPct: null, minLlamadasTasaError: 3 });
-    expect(texto()).toContain("Umbrales guardados.");
+    expect(texto()).toContain("Límites guardados.");
   });
 
   it("validación local: decimales de más, porcentaje fuera de rango o mínimo inválido no llegan a la API", async () => {
@@ -181,7 +181,7 @@ describe("<PestanaIndicadores />", () => {
     await pintar(f);
     for (const [id, valor] of [["umbral-costo", "12.345"], ["umbral-tasa", "101"], ["umbral-minimo", "0"]] as const) {
       changeValue(rendered!.container.querySelector(`#${id}`) as HTMLInputElement, valor);
-      click(boton("Guardar umbrales")!);
+      click(boton("Guardar límites")!);
       await settle();
       expect(rendered!.container.querySelector('[role="alert"]')).not.toBeNull();
       changeValue(rendered!.container.querySelector(`#${id}`) as HTMLInputElement, id === "umbral-minimo" ? "5" : "");
@@ -192,9 +192,9 @@ describe("<PestanaIndicadores />", () => {
   it("error del servidor al guardar umbrales: se muestra el mensaje y no hay aviso de éxito", async () => {
     const f = stub({ put: () => ({ status: 403, body: { message: "Sin permiso" } }) });
     await pintar(f);
-    click(boton("Guardar umbrales")!);
+    click(boton("Guardar límites")!);
     await settle();
-    expect(texto()).not.toContain("Umbrales guardados.");
+    expect(texto()).not.toContain("Límites guardados.");
     expect(rendered!.container.querySelector('[role="alert"]')).not.toBeNull();
   });
 });
@@ -224,20 +224,20 @@ describe("<PestanaIndicadores /> llamadas no contestadas por el personal (desbor
     expect(t).toContain("60% de esas llamadas");
     expect(t).toContain("$650.50 MXN");
     expect(t).toContain("1.1 s");
-    expect(t).toContain("Cumple el objetivo de 1.5 s");
-    expect(t).toContain("p50 600 ms");
+    expect(t).toContain("Dentro del objetivo de 1.5 s");
+    expect(t).toContain("normal 600 ms");
   });
 
   it("una latencia p95 por encima del objetivo se dice sin adornos: no cumple", async () => {
     await pintar(stub({ desborde: { status: 200, body: { ...DESBORDE, ultimaLatencia: { fecha: "2026-03-10", p50Ms: 1200, p95Ms: 2100, llamadas: 2 } } } }));
-    expect(seccion()).toContain("No cumple el objetivo de 1.5 s");
+    expect(seccion()).toContain("Más lento que el objetivo de 1.5 s");
   });
 
   it("sin llamadas en desborde o sin latencia medida: guion y la razon, nunca un cero inventado", async () => {
     await pintar(stub({ desborde: { status: 200, body: { ...DESBORDE, totales: { llamadasDesborde: 0, pedidosDesborde: 0, ventasRecuperadas: 0 }, ultimaLatencia: null, serie: [] } } }));
     const t = seccion();
-    expect(t).toContain("Sin llamadas en desborde en el periodo.");
-    expect(t).toContain("Sin llamadas con latencia medida en el periodo.");
+    expect(t).toContain("Sin llamadas no contestadas en el periodo.");
+    expect(t).toContain("Sin tiempos medidos en el periodo.");
     expect(t).toContain("$0.00 MXN"); // las ventas son una suma verificable: 0 pedidos = $0, no un dato faltante
   });
 
@@ -246,7 +246,7 @@ describe("<PestanaIndicadores /> llamadas no contestadas por el personal (desbor
     ["la base no esta migrada (disponible: false)", { status: 200, body: { disponible: false, totales: { llamadasDesborde: 0, pedidosDesborde: 0, ventasRecuperadas: 0 }, ultimaLatencia: null, serie: [] } }],
   ])("%s: solo esta seccion dice 'no disponible aun: requiere ...' y el resto de los indicadores sigue funcionando", async (_n, desborde) => {
     await pintar(stub({ desborde }));
-    expect(rendered!.container.querySelector('[data-testid="kpi-desborde-no-disponible"]')?.textContent).toMatch(/requiere el worker de telefonía y la migración 067/);
+    expect(rendered!.container.querySelector('[data-testid="kpi-desborde-no-disponible"]')?.textContent).toMatch(/Todavía no está activo en tu cuenta/);
     expect(texto()).toContain("Mes en curso");
     expect(texto()).toContain("$1,234.56 MXN");
   });

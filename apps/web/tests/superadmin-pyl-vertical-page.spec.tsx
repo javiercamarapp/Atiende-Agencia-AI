@@ -37,10 +37,10 @@ const COMPLETO = {
   pyl: {
     infra: { disponible: false, razon: "sin_infra_capturada" },
     total: agregado("total", { organizaciones: 2, organizacionesConIngreso: 1, organizacionesSinIngreso: 1, costoSinIngresoMxn: 80 }),
-    porVertical: [agregado("restaurantes"), agregado("rentas", { ingresoMxn: 0, organizacionesConIngreso: 0, organizacionesSinIngreso: 1, contribucionMxn: null, contribucionPct: null })],
+    porVertical: [agregado("restaurantes"), agregado("otro_giro", { ingresoMxn: 0, organizacionesConIngreso: 0, organizacionesSinIngreso: 1, contribucionMxn: null, contribucionPct: null })],
     porCliente: [
       { organizationId: "o1", nombre: "Los Taquitos de PM", vertical: "restaurantes", ingresoMxn: 1598, ingresoRazon: null, cogs, cogsDirectoMxn: 80, infraMxn: null, contribucionMxn: 1518, contribucionPct: 95, margenBrutoMxn: null, margenBrutoPct: null },
-      { organizationId: "o2", nombre: "Casa Playa", vertical: "rentas", ingresoMxn: null, ingresoRazon: "precio_no_configurado", cogs, cogsDirectoMxn: 80, infraMxn: null, contribucionMxn: null, contribucionPct: null, margenBrutoMxn: null, margenBrutoPct: null },
+      { organizationId: "o2", nombre: "Casa Playa", vertical: "otro_giro", ingresoMxn: null, ingresoRazon: "precio_no_configurado", cogs, cogsDirectoMxn: 80, infraMxn: null, contribucionMxn: null, contribucionPct: null, margenBrutoMxn: null, margenBrutoPct: null },
     ],
   },
   comparativo: {
@@ -68,10 +68,10 @@ describe("SuperAdminPylVerticalPage", () => {
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("P&L por vertical y cliente");
+    expect(t).toContain("Resultados por cuenta");
     expect(t).toContain("$1,598.00");
     expect(t).toContain("95.0%");
-    expect(t).toContain("Comparativo contra 2026-08");
+    expect(t).toContain("Comparado con agosto de 2026");
     expect(t).toContain("+$598.00 (+59.8%)");
     expect(t).toContain("Los Taquitos de PM");
     expect(t).toContain("Casa Playa");
@@ -84,14 +84,14 @@ describe("SuperAdminPylVerticalPage", () => {
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(rendered.container.querySelector('[aria-label="Margen bruto: sin dato"]')).not.toBeNull();
-    expect(t).toContain("Falta capturar la infraestructura del mes");
+    expect(rendered.container.querySelector('[aria-label="Margen final: sin dato"]')).not.toBeNull();
+    expect(t).toContain("Falta capturar los servidores del mes");
     expect(t).toContain("plan sin precio");
-    expect(t).toContain("Aún no hay foto de ingreso del mes anterior");
-    expect(t).toContain("1 cliente(s) sin ingreso conocido");
-    const filaRentas = Array.from(rendered.container.querySelectorAll("tr")).find((tr) => tr.textContent?.includes("Casa Playa"));
+    expect(t).toContain("Aún no se guarda el ingreso del mes anterior");
+    expect(t).toContain("1 cuenta sin ingreso conocido");
+    const filaSinPrecio = Array.from(rendered.container.querySelectorAll("tr")).find((tr) => tr.textContent?.includes("Casa Playa"));
     // El ingreso desconocido es «—» con su razon (no $0); los $0.00 de las categorias de COGS son costo real conocido sin eventos.
-    expect(filaRentas?.querySelectorAll("td")[1]?.textContent?.trim()).toBe("— plan sin precio");
+    expect(filaSinPrecio?.querySelectorAll("td")[1]?.textContent?.trim()).toBe("— plan sin precio");
   });
 
   it("0030 pendiente: mensaje honesto, sin cifras ni botones de exportar", async () => {
@@ -99,16 +99,16 @@ describe("SuperAdminPylVerticalPage", () => {
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("0030_superadmin_cfo_dashboard");
-    expect(t).not.toContain("CSV por vertical");
-    expect(t).not.toContain("Comparativo contra");
+    expect(t).toContain("Los resultados todavía no están disponibles");
+    expect(t).not.toContain("Descargar resumen");
+    expect(t).not.toContain("Comparado con");
   });
 
   it("0032 pendiente: avisa y no ofrece el formulario de captura", async () => {
     stub({ ...COMPLETO, infraCapturaDisponible: false });
     rendered = render();
     await esperar();
-    expect(rendered.container.textContent).toContain("migración 0032 pendiente de aplicar");
+    expect(rendered.container.textContent).toContain("La captura todavía no está disponible en esta base");
     expect(rendered.container.querySelector("#pyl-concepto")).toBeNull();
   });
 
@@ -116,15 +116,15 @@ describe("SuperAdminPylVerticalPage", () => {
     stub({ ...COMPLETO, tipoCambio: null, pyl: { ...COMPLETO.pyl, total: agregado("total", { cogs: null, cogsDirectoMxn: null, contribucionMxn: null, contribucionPct: null }) } });
     rendered = render();
     await esperar();
-    expect(rendered.container.textContent).toContain("No hay tipo de cambio configurado");
-    expect(rendered.container.querySelector('[aria-label="COGS directo: sin dato"]')).not.toBeNull();
+    expect(rendered.container.textContent).toContain("Falta el tipo de cambio de este mes");
+    expect(rendered.container.querySelector('[aria-label="Costo directo: sin dato"]')).not.toBeNull();
   });
 
   it("error de red: estado de error con reintento", async () => {
     stub({}, false);
     rendered = render();
     await esperar();
-    expect(rendered.container.textContent).toContain("No se pudo cargar el P&L.");
+    expect(rendered.container.textContent).toContain("No se pudieron cargar los resultados.");
   });
 
   it("cambiar el mes vuelve a pedir el P&L de ese mes", async () => {
@@ -161,7 +161,7 @@ describe("SuperAdminPylVerticalPage", () => {
     await esperar();
     expect(put).toMatchObject({ body: { concepto: "Vercel", montoMxn: 1234.5 } });
     expect((put as unknown as { body: { mes: string } }).body.mes).toMatch(/^\d{4}-\d{2}$/);
-    expect(rendered.container.textContent).toContain("Infraestructura guardada.");
+    expect(rendered.container.textContent).toContain("Costo guardado.");
   });
 
   it("exportar CSV pide el archivo con el nivel y el mes", async () => {
@@ -170,7 +170,7 @@ describe("SuperAdminPylVerticalPage", () => {
     stub(COMPLETO, true, (url) => (url.includes("/export.csv") ? json({}) : null));
     rendered = render();
     await esperar();
-    const boton = Array.from(rendered.container.querySelectorAll("button")).find((b) => b.textContent?.includes("CSV por cliente"))!;
+    const boton = Array.from(rendered.container.querySelectorAll("button")).find((b) => b.textContent?.includes("Descargar por cuenta"))!;
     await act(async () => {
       click(boton);
     });

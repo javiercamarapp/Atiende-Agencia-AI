@@ -75,7 +75,7 @@ describe("PrivacidadPage (restaurantes)", () => {
     stub({});
     rendered = renderComponent(<PrivacidadPage {...ctx("staff")} />);
     await esperar();
-    expect(rendered.container.textContent).toContain("Solo los roles");
+    expect(rendered.container.textContent).toContain("Solo los dueños y administradores pueden ver estas solicitudes.");
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -159,7 +159,7 @@ describe("configuracion de privacidad (restaurantes)", () => {
     rendered = renderComponent(<PrivacidadPage {...ctx("owner")} />);
     await esperar();
     const text = rendered.container.textContent ?? "";
-    expect(text).toContain("Todavía no guardas esta configuración");
+    expect(text).toContain("Aún no guardas esta configuración");
     const inputs = Array.from(rendered.container.querySelectorAll("input[type='number']")) as HTMLInputElement[];
     expect(inputs.map((i) => i.value)).toEqual(["180", "30"]);
     expect((rendered.container.querySelector("input[type='checkbox']") as HTMLInputElement).checked).toBe(true);
@@ -182,20 +182,20 @@ describe("configuracion de privacidad (restaurantes)", () => {
     changeValue(conv!, "90");
     changeValue(voz!, "0");
     changeValue(rendered.container.querySelector("input[placeholder^='https://']") as HTMLInputElement, "https://ejemplo.mx/aviso");
-    click(Array.from(rendered.container.querySelectorAll("button")).find((b) => b.textContent === "Guardar configuración")!);
+    click(Array.from(rendered.container.querySelectorAll("button")).find((b) => b.textContent === "Guardar")!);
     await esperar();
     expect(puts).toEqual([
       { responsable: null, avisoUrl: "https://ejemplo.mx/aviso", avisoVersion: "v1", retencionConversacionesDias: 90, retencionVozDias: 0, exigirConsentimientoGrabacion: true },
     ]);
     expect(rendered.container.textContent).toContain("Configuración guardada.");
-    expect(rendered.container.textContent).not.toContain("Todavía no guardas esta configuración");
+    expect(rendered.container.textContent).not.toContain("Aún no guardas esta configuración");
   });
 
   it("base sin migrar: el error 503 del servidor se muestra y no se afirma 'guardada'", async () => {
     stub({ items: [] }, { onPut: () => jsonResponse({ message: "La configuración de privacidad todavía no está disponible en este ambiente (migración pendiente)." }, false, 503) });
     rendered = renderComponent(<PrivacidadPage {...ctx("owner")} />);
     await esperar();
-    click(Array.from(rendered.container.querySelectorAll("button")).find((b) => b.textContent === "Guardar configuración")!);
+    click(Array.from(rendered.container.querySelectorAll("button")).find((b) => b.textContent === "Guardar")!);
     await esperar();
     expect(rendered.container.textContent).not.toContain("Configuración guardada.");
     expect(rendered.container.querySelector("[role='alert']")?.textContent).toMatch(/migración pendiente|No se pudo/);

@@ -45,9 +45,9 @@ describe("SuperAdminInterruptoresPage", () => {
     expect(rendered.container.textContent).toContain("Cargando interruptores");
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("Todo el LLM");
-    expect(t).toContain("restaurantes:whatsapp_agent");
-    expect(t).toContain("/internal/whatsapp/dispatch");
+    expect(t).toContain("Toda la IA");
+    expect(t).toContain("Agente de WhatsApp");
+    expect(t).toContain("Envío de WhatsApp");
     expect(t).toContain("Detenido");
     expect(t).toContain("Reactivar");
   });
@@ -57,7 +57,7 @@ describe("SuperAdminInterruptoresPage", () => {
     rendered = renderComponent(<SuperAdminInterruptoresPage apiBaseUrl="https://api.test" token="tok" />);
     await esperar();
     expect(rendered.container.textContent).toContain("todavía no están disponibles en esta base");
-    expect(rendered.container.textContent).not.toContain("restaurantes:whatsapp_agent");
+    expect(rendered.container.textContent).not.toContain("Agente de WhatsApp");
   });
 
   it("error de red: estado de error, no se queda en 'Cargando'", async () => {
