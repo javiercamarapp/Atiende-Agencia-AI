@@ -15,7 +15,7 @@ test.describe("restaurantes paridad grupo A: Resumen e Historial @recorrido", ()
 
   test("Inicio: siete periodos y gráficas con datos; cada periodo pide sus datos", async ({ page, mock, vigilante }) => {
     await ir(page, "");
-    const rotulos = ["Hoy", "7 días", "1 mes", "3 meses", "6 meses", "1 año", "Histórico"];
+    const rotulos = ["Hoy", "7 d", "30 d", "3 m", "6 m", "1 año", "Todo"];
     for (const r of rotulos) await expect(main(page).getByText(r, { exact: true }).first()).toBeVisible();
     const graficas = main(page).locator("svg.chart");
     await expect(graficas).toHaveCount(2);
@@ -23,7 +23,7 @@ test.describe("restaurantes paridad grupo A: Resumen e Historial @recorrido", ()
     await expect(graficas.locator("rect")).not.toHaveCount(0);
     await afirmarPantallaSana(page, "resumen");
 
-    await main(page).getByText("3 meses", { exact: true }).first().click();
+    await main(page).getByText("3 m", { exact: true }).first().click();
     await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "period=90" })).length).toBeGreaterThan(0);
     await main(page).getByText("Hoy", { exact: true }).first().click();
     await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "period=today" })).length).toBeGreaterThan(0);
@@ -59,7 +59,7 @@ test.describe("restaurantes paridad grupo A: Resumen e Historial @recorrido", ()
     await expect(main(page).getByText("Configúralo", { exact: false })).toBeVisible();
     await expect(main(page).getByText("Tu operación", { exact: true })).toBeVisible();
     await main(page).getByRole("button", { name: "Configurar horas y metas" }).click();
-    const dlg = page.getByRole("dialog", { name: "Horas y metas del Resumen" });
+    const dlg = page.getByRole("dialog", { name: "Horas y metas" });
     await dlg.getByLabel("Minutos que ahorra cada conversación atendida por el agente").fill("500");
     await dlg.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(dlg.getByRole("alert")).toContainText("entre 1 y 120");
@@ -82,7 +82,7 @@ test.describe("restaurantes paridad grupo A: Resumen, teclado del dialogo de con
     const boton = main(page).getByRole("button", { name: "Configurar horas y metas" });
     await boton.focus();
     await page.keyboard.press("Enter");
-    const dlg = page.getByRole("dialog", { name: "Horas y metas del Resumen" });
+    const dlg = page.getByRole("dialog", { name: "Horas y metas" });
     await expect(dlg).toBeVisible();
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
     // Tab no se escapa del dialogo (foco atrapado).

@@ -47,7 +47,8 @@ test.describe("operacion encargado: nuevo pedido", () => {
     expect(post?.cuerpo).toMatchObject({ canalCaptura: "llamada", canal: "domicilio", confirmarYa: true, consentimientoWhatsapp: { otorgado: true, via: "verbal_llamada" } });
     expect(await mock.buscar({ metodo: "POST", ruta: "/admin/orders" })).toHaveLength(1);
 
-    await page.getByRole("link", { name: "Ir a la cola" }).click();
+    await expect(page.getByRole("link", { name: "Ver en Pedidos" })).toBeVisible();
+    await page.goto(page.url().replace(/\/operacion\/nuevo.*$/, "/operacion"));
     await page.getByTestId("pestana-preparacion").click();
     await expect(page.getByText("Ana R.")).toBeVisible();
     vigilante.verificar();

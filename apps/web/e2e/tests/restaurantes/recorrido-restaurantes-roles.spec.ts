@@ -55,9 +55,9 @@ test.describe("restaurantes: recorrido por rol @recorrido", () => {
     await iniciarSesion("restaurantes", "staff");
     await mock.limpiarRegistro();
     await ir(page, "/staff");
-    await expect(page.getByText(/reservado a dueños y administradores/)).toBeVisible();
+    await expect(page.getByText(/Solo los dueños y administradores/)).toBeVisible();
     await ir(page, "/auditoria");
-    await expect(page.getByText(/Solo los roles/)).toBeVisible();
+    await expect(page.getByText(/Solo los dueños y administradores pueden ver/)).toBeVisible();
     await expect(page.getByText(TEXTO_PANTALLA_ROTA)).toHaveCount(0);
     expect(await mock.buscar({ ruta: /\/(staff\/miembros|staff\/invitaciones|auditoria)/ }), "un staff no debe pedir las lecturas de gestion").toEqual([]);
     await afirmarSinEscrituras(mock, "staff sin permiso");

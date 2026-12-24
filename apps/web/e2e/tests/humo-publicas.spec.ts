@@ -139,8 +139,7 @@ test.describe("publicas @humo", () => {
     await expect(page.getByText("Chrome en macOS")).toBeVisible();
     await expect(page.getByText("Este dispositivo")).toBeVisible();
     await expect(page.getByText("Safari en iOS")).toBeVisible();
-    // La verificacion en dos pasos no existe en esta pantalla: no se finge.
-    await expect(page.getByText("Verificación en dos pasos")).toHaveCount(0);
+    await expect(page.getByText("Verificación en dos pasos").first()).toBeVisible();
     await afirmarSinScrollHorizontal(page);
 
     // Cancelar y Escape cierran el dialogo SIN llamar al servidor (el helper de escrituras ignora /auth/*: se mira directo).

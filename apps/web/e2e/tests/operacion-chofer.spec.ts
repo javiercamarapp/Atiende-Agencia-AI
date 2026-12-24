@@ -22,8 +22,8 @@ test.describe("chofer: Mis entregas", () => {
     await expect(page.getByRole("article", { name: "Pedido 146" })).toBeVisible();
     const ana = page.getByRole("article", { name: "Pedido 145" });
     await expect(ana).toContainText("Calle 60 #320, Centro");
-    await expect(ana).toContainText("Total $708.00");
-    await expect(ana).toContainText("cambio $292.00");
+    await expect(ana).toContainText("$708.00");
+    await expect(ana).toContainText("lleva $292.00 de cambio");
     await expect(ana).toContainText("Portón negro");
     await expect(page.locator("body")).not.toContainText(/\+?52999\d{7}/);
     await expect(page.locator('a[href^="tel:"]')).toHaveCount(0);

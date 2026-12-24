@@ -130,10 +130,10 @@ test.describe("restaurantes R2 botones: Promociones y Turnos @recorrido", () => 
   test("R1-botones-17 (verifica cierre): el error de 'Crear promoción' se ve DENTRO del dialogo", async ({ page, mock, vigilante }) => {
     const d = await abrirCrear(page);
     await d.getByLabel("Valor").fill("10");
-    await d.getByLabel(/Aplicar automáticamente/).check();
+    await d.getByLabel(/Aplicarla sola/).check();
     await mock.limpiarRegistro();
     await d.getByRole("button", { name: "Crear promoción" }).click();
-    await expect(d.getByText(/necesita un canal/)).toBeVisible();
+    await expect(d.getByText(/elige domicilio o recoger/)).toBeVisible();
     await afirmarSinEscrituras(mock, "automatica sin canal");
     vigilante.verificar();
   });

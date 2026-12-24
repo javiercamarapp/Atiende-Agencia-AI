@@ -76,7 +76,7 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
     const casilla = page.getByLabel("Quien llama puede interrumpir el primer mensaje");
     await expect(casilla).toBeChecked();
     await casilla.uncheck();
-    await expect(page.getByText(/se escucha completo aunque quien llama hable encima/)).toBeVisible();
+    await expect(page.getByText(/El primer mensaje se escucha completo/)).toBeVisible();
     await page.getByRole("button", { name: "Guardar cambios" }).click();
     const [put] = await esperarEscrituras(mock, { metodo: "PUT", ruta: "/voz/config" });
     expect(cuerpoDe(put)).toMatchObject({ mensajeInicialInterrumpible: false });

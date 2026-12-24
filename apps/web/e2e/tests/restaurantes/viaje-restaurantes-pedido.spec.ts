@@ -18,7 +18,7 @@ test.describe("restaurantes: viaje completo de un pedido @viaje", () => {
     await ir(page, "/productos");
     await main(page).getByRole("button", { name: "Nuevo producto" }).click();
     const form = page.getByRole("dialog", { name: "Nuevo producto" });
-    await form.getByLabel("Nombre").fill("Taco de cochinita");
+    await form.getByRole("textbox", { name: /^Nombre/ }).fill("Taco de cochinita");
     await form.getByLabel("Precio").fill("38");
     await form.getByRole("button", { name: "Crear producto" }).click();
     const [creado] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/products" });

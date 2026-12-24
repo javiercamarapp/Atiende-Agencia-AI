@@ -97,7 +97,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
     await main(page).getByRole("button", { name: "Nuevo producto" }).click();
     d = dialogo(page, "Nuevo producto");
-    await d.getByLabel("Nombre").fill("Flan napolitano");
+    await d.getByRole("textbox", { name: /^Nombre/ }).fill("Flan napolitano");
     await d.getByLabel("Precio").fill("55");
     await d.getByRole("button", { name: "Crear producto" }).click();
     const [prod] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/products" });

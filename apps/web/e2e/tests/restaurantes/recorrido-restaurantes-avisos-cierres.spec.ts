@@ -7,6 +7,9 @@ import { elegirValor } from "../../helpers/listas.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
 
+/** El «Guardar» del renglón de minutos (la página tiene otro para WhatsApp en silencio). */
+const guardarMinutos = (page: Page) => main(page).getByLabel(/Minutos para avisar en/).locator("xpath=ancestor::*[.//button][1]").getByRole("button", { name: "Guardar", exact: true });
+
 test.describe("restaurantes: avisos y cierres @recorrido", () => {
   test("Avisos (owner): apagar un aviso propio, apagar el de otra persona y guardar el tiempo de gracia", async ({ page, iniciarSesion, mock, vigilante }) => {
     await iniciarSesion("restaurantes", "owner");
@@ -28,8 +31,8 @@ test.describe("restaurantes: avisos y cierres @recorrido", () => {
     await expect(casilla).not.toBeChecked();
 
     await mock.limpiarRegistro();
-    await main(page).getByLabel(/Minutos de gracia en/).fill("60");
-    await main(page).getByRole("button", { name: "Guardar" }).click();
+    await main(page).getByLabel(/Minutos para avisar en/).fill("60");
+    await guardarMinutos(page).click();
     const [umbral] = await esperarEscrituras(mock, { metodo: "PUT", ruta: "/admin/avisos/umbral" });
     expect(cuerpoDe(umbral)).toMatchObject({ minutos: 60 });
     await expect(main(page).getByText("60 min", { exact: true })).toBeVisible();
@@ -39,9 +42,9 @@ test.describe("restaurantes: avisos y cierres @recorrido", () => {
   test("Avisos: un tiempo de gracia vacio se rechaza en la pantalla, sin escribir", async ({ page, iniciarSesion, mock, vigilante }) => {
     await iniciarSesion("restaurantes", "owner");
     await ir(page, "/avisos");
-    await expect(main(page).getByLabel(/Minutos de gracia en/)).toBeVisible();
+    await expect(main(page).getByLabel(/Minutos para avisar en/)).toBeVisible();
     await mock.limpiarRegistro();
-    await main(page).getByRole("button", { name: "Guardar" }).click();
+    await guardarMinutos(page).click();
     await expect(main(page).getByText("Escribe los minutos como un número entero.")).toBeVisible();
     expect(await mock.escrituras(), "un valor invalido no llega al servidor").toEqual([]);
     vigilante.verificar();

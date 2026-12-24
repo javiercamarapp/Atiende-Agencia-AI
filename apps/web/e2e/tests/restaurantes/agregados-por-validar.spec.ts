@@ -21,7 +21,7 @@ for (const vista of [
       await expect(t1).toContainText("4× Taco de pastor");
       await expect(t1).toContainText("2× Coca-Cola");
       await expect(t1).toContainText("Nuevo total: $190");
-      await expect(t1).toContainText("Este pedido ya está en cocina");
+      await expect(t1).toContainText("Ya está en cocina: quizá no salgan juntos.");
       await expect(t1.getByTestId("cronometro")).toContainText("Hace");
       const t2 = page.getByTestId("tarjeta-agregado-00000000-0000-4000-8000-000000000902");
       await expect(t2.getByTestId("cronometro")).toHaveAttribute("data-nivel", "sin_respuesta"); // 12 min: pasó el plazo de 10

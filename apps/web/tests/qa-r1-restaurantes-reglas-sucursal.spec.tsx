@@ -119,7 +119,7 @@ describe("Reglas de pedido: errores y reintentos", () => {
     await pulsar("Guardar reglas");
     expect(escrituras(calls, "PUT", "/politica")).toHaveLength(1);
     expect(texto()).toContain("la propina se guardaron");
-    expect(texto()).toContain("las zonas de reparto NO");
+    expect(texto()).toContain("las zonas de reparto no");
     expect(texto()).not.toContain("Reglas guardadas.");
     await pulsar("Reintentar");
     expect(escrituras(calls, "PUT", "/politica")).toHaveLength(1);
