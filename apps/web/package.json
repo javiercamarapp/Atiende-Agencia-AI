@@ -26,7 +26,7 @@
     "postcss": "^8.5.29",
     "react": "18.3.1",
     "react-dom": "18.3.1",
-    "react-router-dom": "7.18.4",
+    "react-router-dom": "7.18.8",
     "sonner": "1.7.4",
     "tailwind-merge": "2.6.0",
     "tailwindcss": "3.4.17",
@@ -40,6 +40,6 @@
     "@types/react": "18.3.23",
     "@types/react-dom": "18.3.7",
     "@vitejs/plugin-react-swc": "4.3.3",
-    "vite": "7.3.6"
+    "vite": "7.3.8"
   }
 }

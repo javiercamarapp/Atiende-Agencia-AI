@@ -1,4 +1,4 @@
-// Banner de plan en la consola de las 6 verticales (se monta una sola vez en VerticalShellConectado): avisa del fin de prueba a
+// Banner de plan en la consola (se monta una sola vez en VerticalShellConectado): avisa del fin de prueba a
 // 7 dias o menos y del 80 % / tope de mensajes del plan, con enlace a "Plan y uso". Los datos son reales (GET /billing/uso); sin
 // datos, sin permiso o con la base sin migrar NO muestra nada (nunca un aviso de adorno). Cada aviso se puede cerrar por sesion.
 import { useEffect, useState } from "react";

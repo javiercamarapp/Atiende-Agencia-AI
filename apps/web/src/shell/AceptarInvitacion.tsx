@@ -1,17 +1,5 @@
-// Aceptar invitación (Fase 14) — hallazgo de auditoría (severidad ALTA,
-// "Invitaciones de staff (Fase 10) sin ninguna UI"): `routes/auth.ts::POST
-// /auth/accept-invite` ya existía (genérico de core, ver el comentario de cabecera
-// de esa ruta), pero ninguna pantalla lo llamaba — un invitado con un token real no
-// tenía dónde pegarlo. Vive en `shell/` (no bajo `verticals/restaurantes/`) por el
-// MISMO motivo que `lib/auth-client.ts::acceptInvite`: aceptar una invitación es
-// login/registro genérico a las 6 verticales, fuera del shell autenticado de
-// cualquiera de ellas — mismo criterio que Login.tsx de cada vertical, pero sin
-// vertical todavía (la sesión que resulta SÍ trae una, ver `session.organizations`).
-//
-// Hoy la única vertical que expone crear invitaciones es restaurantes (ver
-// `verticals/restaurantes/lib/admin-staff.ts`), así que en la práctica esta pantalla
-// solo la usa un invitado de restaurantes — pero no asume eso: navega según el
-// `vertical` real que trae la organización de la sesión aceptada, no un valor fijo.
+// Aceptar invitación (`POST /auth/accept-invite`): el invitado pega su código y fija su contraseña. Es pública, fuera del panel;
+// navega según el `vertical` que trae la sesión aceptada.
 import { useState } from "react";
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -19,6 +7,8 @@ import { Button, FormField, Input } from "@atiende/ui";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
 import { acceptInvite, decideLandingPathForInvite, LoginError, persistSession } from "../lib/auth-client.ts";
 import type { LoginSession } from "../lib/auth-client.ts";
+import { SegundoFactorRequerido } from "../lib/segundo-factor.ts";
+import { SegundoFactorPantalla } from "./SegundoFactorPantalla.tsx";
 
 export interface AceptarInvitacionPageProps {
   readonly apiBaseUrl: string;
@@ -33,6 +23,13 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
   const [confirmPassword, setConfirmPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const [reto, setReto] = useState<string | null>(null);
+
+  function entrar(session: LoginSession) {
+    persistSession(window.localStorage, session);
+    onAccepted(session, decideLandingPathForInvite(session));
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -51,19 +48,22 @@ export function AceptarInvitacionPage({ apiBaseUrl, onAccepted }: AceptarInvitac
       // cabecera). Cuando otra vertical exponga crear invitaciones, este mismo
       // `persistSession` seguirá sirviendo (la llave vive en lib/auth-client.ts, no
       // aquí), y decideLandingPathForInvite ya navega por `org.vertical` real.
-      persistSession(window.localStorage, session);
-      onAccepted(session, decideLandingPathForInvite(session));
+      entrar(session);
     } catch (err) {
+      // La invitación quedó aceptada, pero la cuenta ya existía y tiene la verificación en dos pasos.
+      if (err instanceof SegundoFactorRequerido) return setReto(err.reto);
       setError(err instanceof LoginError ? err.message : "Ocurrió un error inesperado. Intenta de nuevo.");
     } finally {
       setSubmitting(false);
     }
   }
 
+  if (reto) return <SegundoFactorPantalla apiBaseUrl={apiBaseUrl} reto={reto} onSesion={entrar} onReiniciar={() => window.location.assign("/restaurantes/login")} />;
+
   return (
-    <MarcoPublico titulo="Aceptar invitación" descripcion="Pega el token que te compartió quien te invitó y fija tu contraseña para entrar.">
+    <MarcoPublico titulo="Aceptar invitación" descripcion="Pega el código que te compartieron y elige tu contraseña.">
       <form onSubmit={handleSubmit} className="flex flex-col gap-3" noValidate>
-        <FormField label="Token de invitación" required>
+        <FormField label="Código de invitación" required>
           <Input type="text" autoComplete="off" value={token} onChange={(e) => setToken(e.target.value)} className="font-mono" />
         </FormField>
         <FormField label="Nombre completo" required>

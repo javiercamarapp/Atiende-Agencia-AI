@@ -205,7 +205,7 @@ export function GoogleCard({
       <h2 className="sec-t">Google</h2>
       <p className="mt-1 text-xs text-muted-foreground">Vincula tu cuenta de Google para entrar con «Continuar con Google».</p>
       <div className="mt-2.5 flex flex-col gap-3">
-        {!estado.available && <p className="text-xs text-muted-foreground">La vinculación con Google todavía no está disponible en este ambiente.</p>}
+        {!estado.available && <p className="text-xs text-muted-foreground">Vincular Google todavía no está disponible.</p>}
         {estado.available && available && identities.length === 0 && <p className="text-xs text-muted-foreground">Todavía no hay ninguna cuenta de Google vinculada.</p>}
         {identities.map((g) => (
           <div key={g.id} className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2.5">
@@ -244,7 +244,7 @@ export function GoogleCard({
             <Button size="xs" variant="outline" className="self-start" onClick={() => void vincular()} disabled={ocupado || !configured}>
               {ocupado ? "Abriendo Google…" : "Vincular una cuenta de Google"}
             </Button>
-            {!configured && <p className="text-xs text-muted-foreground">Google: pendiente de configurar en este entorno.</p>}
+            {!configured && <p className="text-xs text-muted-foreground">Entrar con Google no está disponible por ahora.</p>}
           </>
         )}
       </div>
@@ -288,14 +288,14 @@ export function SesionesCard({
   return (
     <Card className="p-[18px]">
       <h2 className="sec-t">Sesiones activas</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Dispositivos con la sesión abierta. Cierra los que no reconozcas; esta sesión no se interrumpe.</p>
+      <p className="mt-1 text-xs text-muted-foreground">Dispositivos con la sesión abierta. Cierra los que no reconozcas.</p>
       <div className="mt-2.5 flex flex-col gap-3">
         {sesiones.available ? (
           <>
             {sesiones.sessions.length === 0 && <p className="text-xs text-muted-foreground">No hay sesiones registradas todavía. Aparecerán la próxima vez que inicies sesión.</p>}
-            <ul className="flex flex-col gap-2">
+            <ul className="filas">
               {sesiones.sessions.map((s) => (
-                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border px-3 py-2.5">
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                   <div>
                     <p className="flex items-center gap-2 text-ui font-medium text-foreground">
                       {describirDispositivo(s.userAgent)}
@@ -331,7 +331,7 @@ export function SesionesCard({
               onClick={() =>
                 void ejecutar("todas", () => cuenta.cerrarOtrasSesiones(fetch, apiBaseUrl, token), "Se cerraron tus otras sesiones.", {
                   titulo: "Cerrar todas las demás sesiones",
-                  descripcion: `Se cerrarán ${otras.length} sesión(es) en otros dispositivos; esta sesión no se interrumpe.`,
+                  descripcion: `${otras.length === 1 ? "Se cerrará 1 sesión" : `Se cerrarán ${otras.length} sesiones`} en otros dispositivos; esta sigue abierta.`,
                   confirmar: "Cerrar todas las demás",
                 })
               }
@@ -342,7 +342,7 @@ export function SesionesCard({
           </>
         ) : (
           <>
-            <p className="text-xs text-muted-foreground">La lista de dispositivos todavía no está disponible en este ambiente, pero puedes cerrar tus otras sesiones.</p>
+            <p className="text-xs text-muted-foreground">La lista de dispositivos todavía no está disponible, pero puedes cerrar tus otras sesiones.</p>
             <Button
               size="xs"
               variant="outline"

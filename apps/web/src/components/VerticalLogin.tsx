@@ -77,7 +77,7 @@ export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, place
   }
 
   const googleHabilitado = conGoogle && googleConfigurado && !comprobandoGoogle;
-  const avisoGoogle = comprobandoGoogle ? tr("Comprobando Google…", "Checking Google…") : tr("Google: pendiente de configurar en este entorno.", "Google sign-in is not configured in this environment.");
+  const avisoGoogle = comprobandoGoogle ? tr("Comprobando Google…", "Checking Google…") : tr("Entrar con Google no está disponible por ahora.", "Google sign-in is not available right now.");
 
   function irAGoogle() {
     if (!googleHabilitado) return;

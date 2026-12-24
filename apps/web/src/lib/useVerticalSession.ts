@@ -29,6 +29,8 @@ export interface VerticalSessionAdapter<B extends VerticalBranch = VerticalBranc
   readonly readPropertyId: (storage: SessionStorageLike, orgSlug: string) => string | null;
   readonly persistPropertyId: (storage: SessionStorageLike, orgSlug: string, propertyId: string) => void;
   readonly resolveActivePropertyId: (branches: readonly B[], selected: string | null) => string | null;
+  /** Sin sesión guardada al abrir la página: intenta obtenerla de la consola de plataforma (cuentas propias). `null` = a iniciar sesión. */
+  readonly recuperarSesion?: (fetchImpl: typeof fetch, apiBaseUrl: string, storage: SessionStorageLike, orgSlug: string) => Promise<LoginSession | null>;
 }
 
 export interface UseVerticalSessionOptions<B extends VerticalBranch> {
@@ -96,9 +98,22 @@ export function useVerticalSession<B extends VerticalBranch>({ adapter, apiBaseU
 
   useEffect(() => {
     const s = adapter.readSession(window.localStorage);
-    setSession(s);
-    if (!s) onRequireLogin();
-  }, [adapter, onRequireLogin]);
+    if (s || !adapter.recuperarSesion) {
+      setSession(s);
+      if (!s) onRequireLogin();
+      return undefined;
+    }
+    let vivo = true;
+    void adapter.recuperarSesion(fetch, apiBaseUrl, window.localStorage, orgSlug).then((recuperada) => {
+      if (!vivo) return;
+      setSession(recuperada);
+      if (!recuperada) onRequireLogin();
+    });
+    return () => {
+      vivo = false;
+    };
+    // Solo al abrir: cerrar sesión no la vuelve a pedir.
+  }, [adapter]);
 
   // fetchJson/sendJson de cada admin-client intentan un refresh ante un 401; si tambien falla disparan
   // SESSION_EXPIRED_EVENT en `window` (no son componentes React). Se filtra por vertical para no reaccionar

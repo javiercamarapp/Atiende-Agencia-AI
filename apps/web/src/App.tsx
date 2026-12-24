@@ -16,14 +16,14 @@ const RestaurantesLoginPage = cargaPerezosa(() => import("./verticals/restaurant
 const AccesoRepartidorPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/AccesoRepartidor.tsx"), "AccesoRepartidorPage");
 const RestaurantesDashboardPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Dashboard.tsx"), "RestaurantesDashboardPage");
 const RestaurantesShell = cargaPerezosa(() => import("./verticals/restaurantes/RestaurantesShell.tsx"), "RestaurantesShell");
-const ProductosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Productos.tsx"), "ProductosPage");
+const ProductosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/ProductosDeSucursal.tsx"), "ProductosDeSucursalPage");
 const SucursalesPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Sucursales.tsx"), "SucursalesPage");
 const PedidosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Pedidos.tsx"), "PedidosPage");
 const RestaurantesComandasPosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/ComandasPos.tsx"), "ComandasPosPage");
 const HistorialPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Historial.tsx"), "HistorialPage");
 const RestaurantesClienteFichaPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Clientes.tsx"), "ClienteFichaPage");
 const RestaurantesClientesListPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Clientes.tsx"), "ClientesListPage");
-// Panel movil del operador (andamiaje; cada pantalla la reemplaza su paquete): rutas dentro del shell de restaurantes.
+// Panel movil del operador : rutas dentro del shell de restaurantes.
 const OperacionColaPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/OperacionCola.tsx"), "OperacionColaPage");
 const OperacionNuevoPedidoPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/OperacionNuevoPedido.tsx"), "OperacionNuevoPedidoPage");
 const OperacionViajesPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/OperacionViajes.tsx"), "OperacionViajesPage");
@@ -56,7 +56,6 @@ const RestaurantesAutomatizacionesPage = cargaPerezosa(() => import("./verticals
 const RestaurantesRepartoPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/Reparto.tsx"), "RepartoPage");
 const RestaurantesAvisosPage = cargaPerezosa(() => import("./verticals/restaurantes/pages/AvisosStaff.tsx"), "AvisosStaffPage");
 const AceptarInvitacionPage = cargaPerezosa(() => import("./shell/AceptarInvitacion.tsx"), "AceptarInvitacionPage");
-const SeleccionarVerticalPage = cargaPerezosa(() => import("./shell/SeleccionarVertical.tsx"), "SeleccionarVerticalPage");
 const GoogleCallbackPage = cargaPerezosa(() => import("./shell/GoogleCallback.tsx"), "GoogleCallbackPage");
 const TerminosPage = cargaPerezosa(() => import("./pages/Terminos.tsx"), "TerminosPage");
 const NotFoundPage = cargaPerezosa(() => import("./pages/NotFound.tsx"), "NotFoundPage");
@@ -111,8 +110,8 @@ interface ShellRouteProps<Ctx> {
  * Sigue siendo explícito y buscable en cada `const XRoute = shellRoute(...)` de
  * abajo cuál Shell/loginPath/página monta cada ruta -- solo el esqueleto mecánico
  * (hooks + guard + JSX) vive aquí una sola vez. Las rutas con un segmento extra en
- * la URL (folioId/customerId/providerId/serviceId) o con lógica propia (login,
- * registro, redirects de landing, portal de propietario) se quedan como función
+ * la URL (orderId/customerId) o con lógica propia (login,
+ * registro, redirects de landing) se quedan como función
  * completa a propósito: forzarlas en esta fábrica genérica (parámetros opcionales,
  * ramas condicionales) las haría MENOS legibles que hoy, no más. */
 function shellRoute<Ctx>(Shell: ComponentType<ShellRouteProps<Ctx>> | LazyExoticComponent<ComponentType<ShellRouteProps<Ctx>>>, loginPath: string, renderPage: (ctx: Ctx) => ReactNode): () => ReactElement | null {
@@ -120,8 +119,9 @@ function shellRoute<Ctx>(Shell: ComponentType<ShellRouteProps<Ctx>> | LazyExotic
     const navigate = useNavigate();
     const { orgSlug } = useParams<{ orgSlug: string }>();
     if (!orgSlug) return <Navigate to={loginPath} replace />;
+    // `key`: al cambiar de cuenta el panel se monta de cero (nunca una sucursal de una cuenta con la otra).
     return (
-      <Shell apiBaseUrl={API_BASE_URL} orgSlug={orgSlug} onRequireLogin={() => navigate(loginPath, { replace: true })}>
+      <Shell key={orgSlug} apiBaseUrl={API_BASE_URL} orgSlug={orgSlug} onRequireLogin={() => navigate(loginPath, { replace: true })}>
         {renderPage}
       </Shell>
     );
@@ -205,11 +205,11 @@ const RestaurantesCierresRoute = shellRoute(RestaurantesShell, "/restaurantes/lo
 const RestaurantesCampanasRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesCampanasPage {...ctx} />);
 // PM PR-9 -- privacidad (solicitudes ARCO + aviso/retención/grabación), owner/admin.
 const RestaurantesPrivacidadRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesPrivacidadPage {...ctx} />);
-// PL-13 -- privacidad de la organizacion (ARCO de todos los verticales, retencion, bloqueo de purga, aviso versionado).
+// PL-13 -- privacidad de la organizacion (ARCO, retencion, bloqueo de purga, aviso versionado).
 const RestaurantesPrivacidadOrganizacionRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <PrivacidadOrganizacionPage apiBaseUrl={ctx.apiBaseUrl} token={ctx.token} />);
 // R-21: bandeja de conversaciones con handoff a humano y turnos de personal por sucursal.
 const RestaurantesConversacionesRoute = shellRoute(RestaurantesShell, "/restaurantes/login", (ctx) => <RestaurantesConversacionesPage {...ctx} />);
-/** Pantallas retiradas de la consola de restaurantes (primeros pasos y ruta corta): la URL vieja lleva al panel, sin 404. */
+/** URLs viejas de «primeros pasos» y «ruta corta»: llevan al Inicio, que muestra los pasos mientras la sucursal no esté activa. */
 function AlPanelDeRestaurantes() {
   const { orgSlug } = useParams();
   return <Navigate to={orgSlug ? `/restaurantes/${orgSlug}` : "/restaurantes/login"} replace />;
@@ -254,8 +254,8 @@ function AceptarInvitacionRoute() {
 }
 
 /** Puente genérico de retorno de "Sign in with Google" (ver
- * `apps/api/src/routes/auth-google.ts` + `shell/GoogleCallback.tsx`) — una sola ruta
- * para las 6 verticales, `:vertical` viene del propio path que el backend arma al
+ * `apps/api/src/routes/auth-google.ts` + `shell/GoogleCallback.tsx`) — una sola
+ * ruta, `:vertical` viene del propio path que el backend arma al
  * redirigir de vuelta. */
 function GoogleCallbackRoute() {
   return <GoogleCallbackPage apiBaseUrl={API_BASE_URL} />;
@@ -462,11 +462,7 @@ export function App() {
         <Route path="/billing/success" element={<BillingExitoPage />} />
         <Route path="/billing/cancel" element={<BillingCanceladoPage />} />
         <Route path="/seleccionar-organizacion" element={<SeleccionarOrganizacionPage />} />
-        {/* Verticales retiradas: sus URLs viejas (y las publicas de reservas y portal de cliente) vuelven al inicio. */}
-        {["/citas/*", "/hoteles/*", "/rentas/*", "/despachos/*", "/licitaciones/*", "/reservar/*", "/portal/*"].map((ruta) => (
-          <Route key={ruta} path={ruta} element={<Navigate to="/" replace />} />
-        ))}
-        <Route path="/" element={<SeleccionarVerticalPage />} />
+        <Route path="/" element={<Navigate to="/restaurantes/login" replace />} />
         {/* Cualquier URL sin ruta propia: 404 real en vez de pantalla en blanco. */}
         <Route path="*" element={<NotFoundPage />} />
       </Routes>

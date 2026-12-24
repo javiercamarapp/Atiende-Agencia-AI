@@ -33,7 +33,7 @@ type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 function mensajePorEstado(status: number): string {
   if (status === 401) return "Tu sesión expiró. Vuelve a iniciar sesión.";
   if (status === 403) return "No tienes permiso para esta acción.";
-  if (status === 503) return "Esta función no está disponible en este entorno.";
+  if (status === 503) return "Esta función no está disponible por ahora.";
   return "El servidor no pudo atender la solicitud. Inténtalo de nuevo.";
 }
 
@@ -64,7 +64,7 @@ async function pedir(fetchFn: FetchLike, url: string, token: string, init: Reque
 
 export async function leerPlanUso(fetchFn: FetchLike, apiBaseUrl: string, token: string): Promise<LecturaPlanUso> {
   const { cuerpo } = await pedir(fetchFn, `${apiBaseUrl}/billing/uso`, token);
-  if (cuerpo.disponible !== true) return { disponible: false, motivo: typeof cuerpo.motivo === "string" ? cuerpo.motivo : "Todavía no disponible en este despliegue." };
+  if (cuerpo.disponible !== true) return { disponible: false, motivo: typeof cuerpo.motivo === "string" ? cuerpo.motivo : "Tu plan todavía no está activo en el panel." };
   const m = (cuerpo.mensajes ?? {}) as Record<string, unknown>;
   const p = cuerpo.plan as Record<string, unknown> | null | undefined;
   const t = (cuerpo.prueba ?? {}) as Record<string, unknown>;
@@ -113,15 +113,15 @@ export function avisosDePlan(uso: PlanUso): readonly AvisoPlan[] {
     avisos.push({
       clave: `prueba:${d}`,
       tono: d <= 1 ? "danger" : "warning",
-      titulo: d === 0 ? "Su prueba termina hoy" : `Su prueba termina en ${d} ${d === 1 ? "día" : "días"}`,
-      detalle: "Revise Plan y uso para ver el estado de su cuenta.",
+      titulo: d === 0 ? "Tu prueba termina hoy" : `Tu prueba termina en ${d} ${d === 1 ? "día" : "días"}`,
+      detalle: "Mira el estado de tu cuenta en Plan y uso.",
     });
   }
   if (mensajes.limite !== null && mensajes.limite > 0) {
     if (mensajes.usado > mensajes.limite) {
-      avisos.push({ clave: `tope:${uso.periodo}:excedido`, tono: "danger", titulo: "Superó el tope de mensajes de su plan", detalle: `Mensajes del mes: ${mensajes.usado} de ${mensajes.limite}.` });
+      avisos.push({ clave: `tope:${uso.periodo}:excedido`, tono: "danger", titulo: "Pasaste el tope de mensajes de tu plan", detalle: `Mensajes del mes: ${mensajes.usado} de ${mensajes.limite}.` });
     } else if (mensajes.usado * 100 > mensajes.limite * 80) {
-      avisos.push({ clave: `tope:${uso.periodo}:80`, tono: "warning", titulo: "Va en el 80 por ciento del tope de mensajes de su plan", detalle: `Mensajes del mes: ${mensajes.usado} de ${mensajes.limite}.` });
+      avisos.push({ clave: `tope:${uso.periodo}:80`, tono: "warning", titulo: "Ya usaste el 80 % de los mensajes de tu plan", detalle: `Mensajes del mes: ${mensajes.usado} de ${mensajes.limite}.` });
     }
   }
   return avisos;

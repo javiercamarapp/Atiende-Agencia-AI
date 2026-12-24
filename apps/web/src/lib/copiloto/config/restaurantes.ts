@@ -17,7 +17,7 @@ export const COPILOTO_RESTAURANTES_EN: CopilotoConfigIngles = {
   textos: {
     titulo: "Ask your data",
     subtitulo: "Your sales, orders and customers, with the figure the system already calculated.",
-    nota: "Answers only with figures already calculated on the server and tells you where they come from; if there's no data, it says so. It never makes up numbers. CFO answers organize your operating data and don't replace your accountant.",
+    nota: "It only uses figures from your account and tells you where they come from. If there’s no data, it says so. It doesn’t replace your accountant.",
     placeholder: "Ask about your restaurant…",
     fases: [
       [0, "Understanding your question…"],
@@ -81,7 +81,7 @@ export const COPILOTO_RESTAURANTES: CopilotoConfigVertical = {
   textos: {
     titulo: "Pregúntale a tus datos",
     subtitulo: "Tus ventas, pedidos y clientes, con la cifra que ya calculó el sistema.",
-    nota: "Responde solo con cifras ya calculadas en el servidor y te dice de dónde salen; si no hay dato, te lo dice. No inventa números. Las respuestas del CFO organizan tus datos operativos y no sustituyen a tu contador.",
+    nota: "Solo usa cifras de tu cuenta y te dice de dónde salen. Si no hay dato, te lo dice. No sustituye a tu contador.",
     placeholder: "Pregunta sobre tu restaurante…",
     fases: [
       [0, "Entendiendo tu pregunta…"],
@@ -200,10 +200,10 @@ const sinCfo = <T>(m: Readonly<Record<string, T>>): Record<string, T> => Object.
 /** Config para roles sin `cfo.ver`: el servidor tampoco les expone las herramientas `cfo_*` (catalogo por rol), asi que no se les ofrece nada del CFO. */
 export const COPILOTO_RESTAURANTES_SIN_CFO: CopilotoConfigVertical = {
   ...COPILOTO_RESTAURANTES,
-  textos: { ...COPILOTO_RESTAURANTES.textos, nota: "Responde solo con cifras ya calculadas en el servidor y te dice de dónde salen; si no hay dato, te lo dice. No inventa números." },
+  textos: { ...COPILOTO_RESTAURANTES.textos, nota: "Solo usa cifras de tu cuenta y te dice de dónde salen. Si no hay dato, te lo dice." },
   en: {
     ...COPILOTO_RESTAURANTES_EN,
-    textos: { ...COPILOTO_RESTAURANTES_EN.textos, nota: "Answers only with figures already calculated on the server and tells you where they come from; if there's no data, it says so. It never makes up numbers." },
+    textos: { ...COPILOTO_RESTAURANTES_EN.textos, nota: "It only uses figures from your account and tells you where they come from. If there’s no data, it says so." },
   },
   sugerencias: SUGERENCIAS_COPILOTO_RESTAURANTES_SIN_CFO,
   // Sin la tarjeta CFO y sin las preguntas `cfo_*` de los demas temas; un tema que se queda sin preguntas no se pinta.

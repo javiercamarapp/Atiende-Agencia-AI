@@ -1,6 +1,6 @@
 # Aviso de Privacidad Integral
 
-**Versión:** 1.1 · **Vigente a partir de su publicación en esta página** (fecha de última actualización: 6 de noviembre de 2026). La versión 1.0 estuvo vigente desde el 21 de octubre de 2026; la 1.1 detalla los proveedores de voz (sección 6.1).
+**Versión:** 1.2 · **Vigente a partir de su publicación en esta página** (fecha de última actualización: 24 de diciembre de 2026). La versión 1.0 estuvo vigente desde el 21 de octubre de 2026; la 1.1, desde el 6 de noviembre de 2026, detalla los proveedores de voz, y la 1.2 agrega Google Maps (sección 6.1).
 
 Este aviso está vigente a la fecha indicada y sustituye a cualquier versión anterior. Se emite conforme a la Ley Federal de Protección de Datos Personales en Posesión de los Particulares (LFPDPPP), publicada en el Diario Oficial de la Federación el 20 de marzo de 2025.
 
@@ -83,6 +83,7 @@ Atiende usa proveedores tecnológicos para prestar el servicio. **Los tratan par
 | Twilio | Recibir y transportar llamadas telefónicas | Número, metadatos y audio de la llamada |
 | LiveKit | Transmitir el audio de la llamada en tiempo real | Audio de la llamada |
 | Fly.io | Servidores donde corre el asistente de voz | Audio y texto de la llamada mientras se atiende |
+| Google Maps Platform ([política de privacidad de Google](https://policies.google.com/privacy)) | Calcular la distancia por calles para cobrar el envío a domicilio | Solo dos ubicaciones (la sucursal y el punto de entrega); nunca su nombre, teléfono ni dirección escrita |
 | Supabase | Base de datos donde se guarda su información | Los datos de la sección 3 |
 | Vercel | Alojamiento de la aplicación y del asistente de WhatsApp | Mensajes en tránsito, datos técnicos y de tránsito |
 | Resend | Envío de correos (por ejemplo, respuesta a solicitudes ARCO) | Correo y contenido del mensaje |

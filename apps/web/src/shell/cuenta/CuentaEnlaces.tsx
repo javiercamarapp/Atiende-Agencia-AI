@@ -1,4 +1,4 @@
-// Paginas PUBLICAS de los enlaces de correo de la cuenta, compartidas por las 6 verticales (PL-21):
+// Paginas PUBLICAS de los enlaces de correo de la cuenta (PL-21):
 //  - `/<vertical>/restablecer-contrasena?token=...`  (enlace de "olvide mi contrasena")
 //  - `/<vertical>/verificar-correo?token=...`        (enlace de verificacion de correo)
 // El canje es SIEMPRE un POST desde aqui (un escaner de correo que abre el enlace con GET no lo consume) y el

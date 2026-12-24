@@ -30,46 +30,13 @@ export function hora24EsMx(fecha: Date | string, zonaHoraria: string | undefined
 }
 
 // --- Fechas de "solo día" (columnas `date` de Postgres: "YYYY-MM-DD", sin ---
-// --- hora ni zona) -- vencimientos, fecha límite fiscal, check-in/check-out, ---
-// --- periodos de estado de cuenta, fechas de factura, etc. -----------------
-//
-// BUG REAL (confirmado por un revisor, despachos/pages/Cobranza.tsx): pasar
-// una de estas cadenas a `new Date(cadena)` la interpreta como MEDIANOCHE
-// UTC (así lo define el spec de ISO 8601 para fechas sin hora). Formatearla
-// luego con `toLocaleDateString`/`Intl.DateTimeFormat` SIN forzar una zona
-// (el default es la zona LOCAL del navegador) hace que en cualquier zona con
-// offset negativo -- América completa, incluida America/Mexico_City, UTC-6 --
-// el día mostrado sea el ANTERIOR al real. Un despacho ve vencimientos de
-// cobranza con la fecha equivocada.
-//
-// El fix NO es "convertir a la zona del negocio" (eso es lo correcto para
-// timestamps reales con hora, como `pagado_en`/`creado_en` -- ver
-// `despachos/lib/format.ts::formatDate`). Para una columna `date`, el valor
-// YA ES el día de calendario decidido por el negocio (Postgres nunca guardó
-// hora); mostrarlo es solo un problema de FORMATO, nunca de conversión de
-// zona. `formatFechaSolo` ancla la cadena a medianoche UTC y SIEMPRE formatea
-// con `timeZone: "UTC"` -- el mismo día calendario que la BD mandó, sin
-// importar en qué zona esté el navegador de quien lo ve. Mismo criterio de
-// fondo (nunca dejar que la zona del navegador corra el día) ya usado, de
-// forma aislada y con su propia variante, antes de este helper, en
-// `licitaciones/RadarRenovaciones.tsx::formatDateOnly` (ancla UTC + `timeZone:
-// "UTC"`, igual que aquí) y en `superadmin/Resumen.tsx::fechaLegible` (ancla
-// a T12:00:00Z -- mediodía UTC, no medianoche -- + `timeZone:
-// "America/Mexico_City"`, no "UTC"): mismo problema, solución distinta pero
-// igualmente correcta para ese caso puntual, NO "el mismo criterio" textual.
+// --- hora ni zona). `new Date("YYYY-MM-DD")` es MEDIANOCHE UTC: formatearla en una zona con offset negativo (todo México)
+// mostraría el día ANTERIOR. Por eso `formatFechaSolo` ancla a medianoche UTC y formatea con `timeZone: "UTC"`: es un problema
+// de formato, no de conversión de zona (eso es para timestamps con hora).
 const FECHA_SOLO_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-// Defensa en profundidad (bug real reportado por un revisor, ver
-// `postgres-repository.ts::FISCAL_DEADLINE_COLUMNS`/`RECEIVABLE_COLUMNS` de
-// `@atiende/domain-despachos`): contra Postgres real, sin `setTypeParser` en
-// `managed-postgres-engine.ts`, una columna `date` sin castear a `::text`
-// llega aquí como el ISO completo que produce `Date.prototype.toJSON()` al
-// serializar por `c.json()` -- "2026-08-15T00:00:00.000Z" (con TZ=UTC, que es
-// Vercel) -- no como "YYYY-MM-DD". El arreglo de fondo es castear en el
-// repositorio (ya hecho); esto es la red de seguridad en la UI para que un
-// futuro `select *`/`returning *` sin castear en CUALQUIER vertical degrade a
-// "un día antes" nunca más, vuelva a "—" en vez de reventar, y sí siga
-// pintando la fecha correcta mientras tanto.
+// Red de seguridad: una columna `date` sin castear a `::text` en el repositorio llega como "2026-08-15T00:00:00.000Z"; se acepta
+// y se pinta el mismo día.
 const FECHA_SOLO_ISO_ANCLADA_RE = /^(\d{4}-\d{2}-\d{2})T00:00:00(\.000)?Z$/;
 
 /** "YYYY-MM-DD" si `valor` es una fecha de solo-día en cualquiera de sus dos

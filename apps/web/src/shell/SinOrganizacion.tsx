@@ -1,14 +1,5 @@
-// Página real de "0 organizaciones" — ver comentario de cabecera de
-// decideRentasLandingPath (apps/web/src/verticals/rentas/lib/auth-client.ts) y su
-// equivalente en cada vertical (hoteles/citas/despachos/licitaciones/restaurantes):
-// un staff que inició sesión pero al que todavía nadie asignó a ninguna
-// organización siempre navegaba aquí, pero "/sin-organizacion" nunca estuvo
-// registrada en <Routes> — pantalla en blanco para ese caso en TODAS las
-// verticales, no solo rentas. Cierra ese hueco con una página real (no un stub):
-// mensaje explicativo + qué hacer, usando el `vertical`/`email` que el login que
-// disparó la navegación haya pasado por `location.state` (ver App.tsx::*LoginRoute)
-// cuando estén disponibles, y un mensaje genérico si no (p. ej. si alguien navega
-// aquí directo o recarga la página).
+// Pantalla para quien inició sesión y todavía no pertenece a ninguna organización: explica qué hacer. Usa el `email` y el
+// `vertical` que el login pasa por `location.state`, y un mensaje genérico si no vienen.
 import { useLocation } from "react-router-dom";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
 

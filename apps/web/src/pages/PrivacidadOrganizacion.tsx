@@ -16,12 +16,10 @@ import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTi
 import {
   DERECHO_ETIQUETA,
   ESTADO_ARCO_ETIQUETA,
-  ORIGEN_ETIQUETA,
   PLAZO_ETIQUETA,
   PLAZO_TONO,
   PURGA_ETIQUETA,
   PURGA_TONO,
-  VERTICAL_ETIQUETA,
   etiquetaClase,
   fechaMs,
   llamarJson,
@@ -123,14 +121,14 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
     }
   }
 
-  if (prohibido) return <EstadoError mensaje="Solo el owner o un admin de la organización puede administrar la privacidad." />;
+  if (prohibido) return <EstadoError mensaje="Solo los dueños y administradores pueden administrar la privacidad." />;
   if (error && !datos) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
   if (!datos) return <EstadoCargando etiqueta="Cargando privacidad…" />;
 
   const encabezado = (
     <PageHeader
       titulo="Privacidad de la organización"
-      descripcion="Solicitudes de derechos ARCO, retención de datos, bloqueo previo a purga y aviso de privacidad de todos tus verticales. Referencia operativa, no asesoría legal: valida plazos y avisos con tu asesor jurídico."
+      descripcion="Solicitudes de datos, cuánto tiempo se guardan y tu aviso de privacidad, para todas tus sucursales. Confirma los plazos con tu asesor legal."
     />
   );
 
@@ -138,8 +136,8 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
     return (
       <PageContainer>
         {encabezado}
-        <Callout tone="warning" titulo="Todavía no disponible en esta base">
-          La privacidad de la organización aún no está habilitada en este ambiente (migración 0036 pendiente de aplicar). No se perdió ningún dato y no hay purgas pendientes.
+        <Callout tone="warning" titulo="Todavía no disponible">
+          Esta sección todavía no está activa en tu cuenta. No se perdió ni se borró ningún dato.
         </Callout>
       </PageContainer>
     );
@@ -182,7 +180,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
     <PageContainer>
       {encabezado}
       {notaVertical && (
-        <Callout tone="info" titulo="Alcance en este vertical">
+        <Callout tone="info" titulo="Qué incluye">
           {notaVertical}
         </Callout>
       )}
@@ -192,29 +190,28 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
         </Callout>
       )}
       {bloqueosActivos.length > 0 && (
-        <Callout tone="warning" titulo="Hay purgas detenidas por retención legal">
-          Mientras el bloqueo siga activo no se borra ni se anonimiza nada de la clase afectada. Libéralo cuando el caso se cierre.
+        <Callout tone="warning" titulo="Hay datos que no se pueden borrar">
+          Mientras el bloqueo siga activo no se borra nada de ese tipo. Quítalo cuando el caso se cierre.
         </Callout>
       )}
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">Solicitudes de derechos ARCO</CardTitle>
+          <CardTitle className="text-sm">Solicitudes de datos (derechos ARCO)</CardTitle>
           <CardDescription>
             {plazos ? `Referencia: ${plazos.respuestaDias} días para responder y ${plazos.ejecucionDias} más para ejecutar (días naturales). ` : ""}
-            {vencidas > 0 ? `${vencidas} vencida${vencidas === 1 ? "" : "s"}.` : "Ninguna vencida."} Para atender una solicitud o ver al titular, usa el panel Privacidad de su vertical.
+            {vencidas > 0 ? `${vencidas} vencida${vencidas === 1 ? "" : "s"}.` : "Ninguna vencida."} Para atenderlas, abre la pestaña Privacidad.
           </CardDescription>
         </CardHeader>
         <CardContent>
           {arco.length === 0 ? (
-            <EstadoVacio titulo="Sin solicitudes" mensaje="Todavía no hay solicitudes de derechos ARCO en ningún vertical." />
+            <EstadoVacio titulo="Sin solicitudes" mensaje="Todavía ningún cliente ha pedido ver, corregir o borrar sus datos." />
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Referencia</TableHead>
-                    <TableHead>Vertical</TableHead>
                     <TableHead>Derecho</TableHead>
                     <TableHead>Estado</TableHead>
                     <TableHead>Recibida</TableHead>
@@ -225,7 +222,6 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
                   {arco.map((r) => (
                     <TableRow key={r.id}>
                       <TableCell className="text-xs">{r.referencia}</TableCell>
-                      <TableCell>{VERTICAL_ETIQUETA[r.vertical] ?? r.vertical}</TableCell>
                       <TableCell>{DERECHO_ETIQUETA[r.derecho] ?? r.derecho}</TableCell>
                       <TableCell>{ESTADO_ARCO_ETIQUETA[r.estado] ?? r.estado}</TableCell>
                       <TableCell>{fechaMs(r.abiertaEnMs)}</TableCell>
@@ -245,8 +241,8 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">Retención de datos</CardTitle>
-          <CardDescription>Días que se conserva cada tipo de dato antes de purgarlo. Sin política propia rige la configuración del vertical y, si no existe, el valor por defecto.</CardDescription>
+          <CardTitle className="text-sm">Cuánto tiempo se guardan los datos</CardTitle>
+          <CardDescription>Días que se guarda cada tipo de dato antes de borrarlo.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           {politicas.map((p) => {
@@ -258,9 +254,9 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
                   <p className="m-0 text-sm font-medium">{etiquetaClase(p.claseDato)}</p>
                   <p className="m-0 text-xs text-muted-foreground">{p.descripcion}</p>
                   <p className="m-0 text-xs text-muted-foreground">
-                    Defecto {p.defectoDias} días · rango {p.minimoDias} a {p.maximoDias} · hoy {p.diasEfectivos} días ({ORIGEN_ETIQUETA[p.origen] ?? p.origen})
+                    Hoy {p.diasEfectivos} días · puedes elegir de {p.minimoDias} a {p.maximoDias} · recomendado {p.defectoDias}
                   </p>
-                  {!editable && <p className="m-0 text-xs text-muted-foreground">La purga de esta clase la corre el propio vertical con su configuración; aquí solo se documenta el valor por defecto.</p>}
+                  {!editable && <p className="m-0 text-xs text-muted-foreground">Este se cambia en la pestaña Privacidad.</p>}
                 </div>
                 {editable && (
                   <div className="flex flex-wrap items-end gap-2">
@@ -285,14 +281,14 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">Bloqueo previo a purga (retención legal)</CardTitle>
-          <CardDescription>Un bloqueo activo detiene la purga de esa clase (o de todas) hasta que lo liberes. Además, nunca se purga a un titular con una solicitud ARCO abierta.</CardDescription>
+          <CardTitle className="text-sm">Conservar datos por un caso legal</CardTitle>
+          <CardDescription>Mientras esté activo, esos datos no se borran. Tampoco se borran los de un cliente con una solicitud abierta.</CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
           <form onSubmit={colocarBloqueo} className="grid gap-3 sm:grid-cols-2">
-            <FormField label="Clase de dato">
+            <FormField label="Tipo de dato">
               <NativeSelect value={claseBloqueo} onChange={(e) => setClaseBloqueo(e.target.value)}>
-                <option value="">Todas las clases</option>
+                <option value="">Todos los datos</option>
                 {politicas.map((p) => (
                   <option key={p.claseDato} value={p.claseDato}>
                     {etiquetaClase(p.claseDato)}
@@ -305,12 +301,12 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
             </FormField>
             <div className="sm:col-span-2">
               <Button type="submit" disabled={ocupado || motivoBloqueo.trim().length < 10}>
-                Colocar bloqueo
+                Bloquear borrado
               </Button>
             </div>
           </form>
           {bloqueos.length === 0 ? (
-            <p className="m-0 text-xs text-muted-foreground">No hay bloqueos registrados.</p>
+            <p className="m-0 text-xs text-muted-foreground">No hay bloqueos.</p>
           ) : (
             <ul className="m-0 grid list-none gap-2 p-0">
               {bloqueos.map((b) => (
@@ -335,24 +331,24 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-sm">Registro de purgas</CardTitle>
-          <CardDescription>Qué se purgó, cuándo y cuántas filas. Sin datos personales. La purga automática no está programada: se ejecuta cuando la plataforma la dispara.</CardDescription>
+          <CardTitle className="text-sm">Datos borrados</CardTitle>
+          <CardDescription>Qué se borró, cuándo y cuántos registros.</CardDescription>
         </CardHeader>
         <CardContent>
           {purgas.length === 0 ? (
-            <EstadoVacio titulo="Sin purgas registradas" mensaje="Todavía no se ha ejecutado ni simulado ninguna purga para tu organización." />
+            <EstadoVacio titulo="Nada borrado" mensaje="Todavía no se ha borrado ningún dato de tu cuenta." />
           ) : (
             <div className="overflow-x-auto">
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Fecha</TableHead>
-                    <TableHead>Clase</TableHead>
+                    <TableHead>Tipo de dato</TableHead>
                     <TableHead>Estado</TableHead>
-                    <TableHead>Retención</TableHead>
-                    <TableHead>Afectadas</TableHead>
-                    <TableHead>Anonimizadas</TableHead>
-                    <TableHead>Protegidas</TableHead>
+                    <TableHead>Se guardó</TableHead>
+                    <TableHead>Borrados</TableHead>
+                    <TableHead>Sin nombre</TableHead>
+                    <TableHead>Conservados</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -380,7 +376,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
         <CardHeader>
           <CardTitle className="text-sm">Aviso de privacidad</CardTitle>
           <CardDescription>
-            Cada publicación crea una versión nueva que queda registrada con su huella y con quién la aceptó; quien publica la acepta al hacerlo. Los textos publicados no se editan: para cambiarlos, publica una versión nueva.
+            Para cambiar el texto, publica una versión nueva. Se guarda quién aceptó cada una.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4">
@@ -397,7 +393,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
               Revisa el aviso vigente y acéptalo si estás de acuerdo.
             </Callout>
           )}
-          {avisos.length === 0 && <Callout tone="warning" titulo="Todavía no hay aviso de privacidad publicado">Publica el primero para dejar evidencia de la versión vigente.</Callout>}
+          {avisos.length === 0 && <Callout tone="warning" titulo="Todavía no hay aviso de privacidad publicado">Publica el primero para que tus clientes puedan consultarlo.</Callout>}
           {avisos.length > 0 && (
             <ul className="m-0 grid list-none gap-2 p-0">
               {avisos.map((a) => (
@@ -412,7 +408,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
                   <p className="m-0 mt-1 text-xs text-muted-foreground">
                     Publicada {fechaMs(a.publicadoEnMs)} · {a.aceptaciones} {a.aceptaciones === 1 ? "aceptación" : "aceptaciones"} ·{" "}
                     <a href={a.url} target="_blank" rel="noreferrer noopener" className="underline underline-offset-4">
-                      Aviso integral
+                      Aviso completo
                     </a>
                   </p>
                 </li>
@@ -423,10 +419,10 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
             <FormField label="Título" required>
               <Input value={titulo} maxLength={200} onChange={(e) => setTitulo(e.target.value)} placeholder="Aviso de privacidad" />
             </FormField>
-            <FormField label="Aviso simplificado (10 a 2000 caracteres)" required>
+            <FormField label="Resumen del aviso (10 a 2000 caracteres)" required>
               <Textarea value={resumenAviso} maxLength={2000} rows={3} onChange={(e) => setResumenAviso(e.target.value)} placeholder="Qué datos usas, para qué y cómo ejercer los derechos ARCO." />
             </FormField>
-            <FormField label="URL del aviso integral (https)" required>
+            <FormField label="Enlace al aviso completo (https)" required>
               <Input value={urlAviso} maxLength={500} onChange={(e) => setUrlAviso(e.target.value)} placeholder="https://tu-sitio.mx/aviso-de-privacidad" />
             </FormField>
             <div>

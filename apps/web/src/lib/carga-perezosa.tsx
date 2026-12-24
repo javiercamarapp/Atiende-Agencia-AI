@@ -1,7 +1,7 @@
 // R-37: carga perezosa de pantallas con recuperación real ante un chunk que no baja.
 //
 // Por qué existe: cada pantalla es un chunk con hash. Si entra un despliegue mientras el cliente tiene la app abierta,
-// el chunk viejo ya no existe (Vercel responde index.html por la reescritura `/(.*)`) y el import dinámico falla; con
+// el chunk viejo ya no existe (Vercel responde 404: `/assets/` no cae en index.html) y el import dinámico falla; con
 // una red móvil inestable pasa igual. React.lazy guarda el rechazo en caché, así que reintentar el render no lo arregla.
 // Estrategia real en el build de Vite: el helper de precarga emite `vite:preloadError` en el PRIMER fallo de un import
 // dinámico; el manejador de main.tsx recarga la página (una vez por ventana de 30 s, marca en sessionStorage) para traer
@@ -13,6 +13,7 @@
 import { Component, lazy } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { EstadoError } from "@atiende/ui/arranque";
+import { reportarErrorNavegador } from "./reportar-error.ts";
 
 const CLAVE_RECARGA = "atiende:recarga-por-chunk";
 /** Ventana en la que NO se vuelve a recargar automáticamente (evita bucles si el chunk sigue sin existir). */
@@ -91,6 +92,7 @@ export async function importarConRecuperacion<T>(cargarCrudo: () => Promise<T>, 
       return await cargar();
     } catch (err) {
       if (saliendo) return pendiente();
+      reportarErrorNavegador("carga", err);
       if (recargarUnaVez(Date.now(), opciones?.recargar)) {
         // La página se está recargando: no resolver ni rechazar, para no pintar un error un instante antes del reload.
         return new Promise<T>(() => {});
@@ -110,6 +112,7 @@ export function cargaPerezosa<M extends Record<string, any>, K extends keyof M &
 export function instalarManejadorPreloadError(destino: Window = window): () => void {
   const manejador = (evento: Event) => {
     // Saliendo: el chunk lo abortó la navegación misma; ni recarga ni error (preventDefault evita que Vite lo relance).
+    if (!saliendo) reportarErrorNavegador("carga", (evento as Event & { payload?: unknown }).payload);
     if (saliendo || recargarUnaVez()) evento.preventDefault();
   };
   const quitarSalida = vigilarSalida(destino);
@@ -130,6 +133,7 @@ export class ErrorBoundaryRaiz extends Component<{ children: ReactNode }, { erro
 
   componentDidCatch(error: Error, info: ErrorInfo) {
     console.error("[app] error no controlado al pintar la app", error, info.componentStack);
+    reportarErrorNavegador("pantalla", error);
   }
 
   render() {

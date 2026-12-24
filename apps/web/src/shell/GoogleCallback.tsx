@@ -18,17 +18,23 @@ import { EstadoCargando, EstadoError } from "@atiende/ui";
 import { MarcoPublico } from "../components/MarcoPublico.tsx";
 import type { LoginSession } from "../lib/auth-client.ts";
 import { decideLandingPath, persistSession } from "../lib/auth-client.ts";
+import { SegundoFactorRequerido, lanzarSiPideSegundoFactor } from "../lib/segundo-factor.ts";
+import { SegundoFactorPantalla } from "./SegundoFactorPantalla.tsx";
 import { persistSuperadminSession } from "../superadmin/lib/auth-client.ts";
 
 const POR_VERTICAL: Record<string, { decide: (s: LoginSession) => string; persist: (storage: Storage, s: LoginSession) => void }> = {
   restaurantes: { decide: decideLandingPath, persist: persistSession },
 };
 
+const ERROR_ENTRADA = "No se pudo completar el inicio de sesión con Google. Vuelve a intentarlo.";
+
 export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string }) {
   const { vertical } = useParams<{ vertical: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
+  /** La cuenta tiene la verificación en dos pasos activa: falta el código. */
+  const [reto, setReto] = useState<string | null>(null);
   // Evita un doble canje si React StrictMode monta el efecto dos veces en
   // desarrollo -- el `code` de la URL es de un solo uso REAL (el backend lo
   // invalida en el primer canje, ver `core.consume_auth_exchange_code`); un
@@ -62,29 +68,44 @@ export function GoogleCallbackPage({ apiBaseUrl }: { readonly apiBaseUrl: string
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ code }),
         });
+        await lanzarSiPideSegundoFactor(exchangeRes);
         if (!exchangeRes.ok) throw new Error("no se pudo canjear el código de la sesión");
-        const { token, refreshToken } = (await exchangeRes.json()) as { token: string; refreshToken: string };
-
-        const res = await fetch(`${apiBaseUrl.replace(/\/$/, "")}/auth/me`, { headers: { authorization: `Bearer ${token}` } });
-        if (!res.ok) throw new Error("no se pudo resolver la sesión");
-        const body = (await res.json()) as { email: string; fullName?: string; organizations: LoginSession["organizations"]; isPlatformSuperadmin?: boolean };
-        const session: LoginSession = { token, refreshToken, email: body.email, fullName: body.fullName ?? "", organizations: body.organizations };
-        // Back office de plataforma — sin importar por cuál de las 6
-        // verticales entró (Google/magic link no distinguen), un superadmin
-        // real SIEMPRE aterriza en /superadmin, nunca en el landing normal de
-        // esa vertical.
-        if (body.isPlatformSuperadmin) {
-          persistSuperadminSession(window.localStorage, session);
-          navigate("/superadmin", { replace: true });
-          return;
-        }
-        config.persist(window.localStorage, session);
-        navigate(config.decide(session), { replace: true });
-      } catch {
-        setError("No se pudo completar el inicio de sesión con Google. Vuelve a intentarlo.");
+        await completar((await exchangeRes.json()) as { token: string; refreshToken: string });
+      } catch (err) {
+        if (err instanceof SegundoFactorRequerido) setReto(err.reto);
+        else setError(ERROR_ENTRADA);
       }
     })();
+    // `completar` solo lee props estables de esta misma pagina.
   }, [apiBaseUrl, navigate, searchParams, vertical]);
+
+  /** Con tokens en la mano: quien es y a donde va. */
+  async function completar({ token, refreshToken }: { readonly token: string; readonly refreshToken: string }) {
+    const config = vertical ? POR_VERTICAL[vertical] : undefined;
+    const res = await fetch(`${apiBaseUrl.replace(/\/$/, "")}/auth/me`, { headers: { authorization: `Bearer ${token}` } });
+    if (!res.ok || !config) throw new Error("no se pudo resolver la sesión");
+    const body = (await res.json()) as { email: string; fullName?: string; organizations: LoginSession["organizations"]; isPlatformSuperadmin?: boolean };
+    const session: LoginSession = { token, refreshToken, email: body.email, fullName: body.fullName ?? "", organizations: body.organizations };
+    // Back office de plataforma — sin importar por dónde entró (Google/magic link no distinguen), un superadmin
+    // real SIEMPRE aterriza en /superadmin, nunca en el landing normal de esa vertical.
+    if (body.isPlatformSuperadmin) {
+      persistSuperadminSession(window.localStorage, session);
+      navigate("/superadmin", { replace: true });
+      return;
+    }
+    config.persist(window.localStorage, session);
+    navigate(config.decide(session), { replace: true });
+  }
+
+  if (reto && !error)
+    return (
+      <SegundoFactorPantalla
+        apiBaseUrl={apiBaseUrl}
+        reto={reto}
+        onSesion={(session) => completar(session).catch(() => setError(ERROR_ENTRADA))}
+        onReiniciar={() => navigate(`/${vertical ?? ""}/login`, { replace: true })}
+      />
+    );
 
   if (error) {
     return (

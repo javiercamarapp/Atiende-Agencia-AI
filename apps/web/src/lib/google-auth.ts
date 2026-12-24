@@ -1,4 +1,4 @@
-// Cliente compartido de "Sign in with Google" (las 6 verticales) — ver el backend
+// Cliente compartido de "Sign in with Google" — ver el backend
 // real en `apps/api/src/routes/auth-google.ts`. Un solo lugar para las 3 piezas que
 // cada Login.tsx necesita: saber si el botón debe verse habilitado
 // (`verificarGoogleConfigurado`), a dónde redirigir al hacer clic

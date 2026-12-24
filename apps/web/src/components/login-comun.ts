@@ -30,7 +30,7 @@ export interface VerticalLoginProps {
   /** `olvidoContrasena` (por defecto activo): enlace "¿Olvidaste tu contraseña?" (PL-21); se apaga solo si la vertical no usa contraseña. */
   readonly metodos?: { readonly google?: boolean; readonly magicLink?: boolean; readonly olvidoContrasena?: boolean };
   readonly hero: VerticalLoginHero;
-  /** Reemplaza el pie por defecto ("Pídele a tu negocio que te dé de alta"); p. ej. rentas ofrece alta autoservicio. */
+  /** Reemplaza el pie por defecto ("Pídele a tu negocio que te dé de alta"). */
   readonly pie?: ReactNode;
 }
 

@@ -1,6 +1,6 @@
 // Hook compartido para wirear `<NotificationBell />` (@atiende/ui) al contador real de no leidas
 // (GET /notifications/unread-count, apps/api/src/routes/notifications.ts) -- UNA sola implementacion
-// para los 7 Shells (6 verticales + superadmin).
+// para el panel y el superadmin.
 //
 // La campana es identica a la de Likida: un punto rojo SIN numero cuando hay notificaciones sin leer, que
 // se apaga al leerlas. Aqui solo vive el contador; la lista y las acciones de leer viven en la pagina

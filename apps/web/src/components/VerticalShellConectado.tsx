@@ -44,8 +44,8 @@ export function VerticalShellConectado({ apiBaseUrl, token, notificacionesHref, 
   // Pildora "Pregúntale a tus datos" del pie del Sidebar (gemela de la de Likida): abre el panel real (o la pagina del Copiloto) y solo existe cuando el servidor confirma que el asistente esta activo (nunca una pildora "Pronto").
   const chatDisponible = useChatDatosDisponible(chat);
   const [chatAbierto, setChatAbierto] = useState(false);
-  // PL-21: destino de "Seguridad de la cuenta" en el pie del Sidebar (y en la hoja "Mas" del movil, seccion "Cuenta"),
-  // comun a las 6 verticales. Si el shell ya lo trae como item de navegacion (licitaciones) no se duplica.
+  // PL-21: destino de "Seguridad de la cuenta" en el pie del Sidebar (y en la hoja "Mas" del movil, seccion "Cuenta").
+  // Si el shell ya lo trae como item de navegacion no se duplica.
   const seguridadHref = seguridadHrefDe(notificacionesHref);
   const yaEnNavegacion = shell.sections.some((sec) => sec.items.some((item) => item.to === seguridadHref));
   const pie: SidebarPiePildora[] = [
@@ -65,7 +65,7 @@ export function VerticalShellConectado({ apiBaseUrl, token, notificacionesHref, 
         notificaciones={{ to: notificacionesHref, contador: notif.unreadCount, hayNoLeidas: notif.hayNoLeidas }}
         preguntarHref={chat && chatDisponible && copilotoHref ? copilotoHref : undefined}
       >
-        {/* PL-16: aviso de fin de prueba / tope de mensajes del plan, comun a las 6 verticales. */}
+        {/* PL-16: aviso de fin de prueba / tope de mensajes del plan. */}
         <BannerPlan apiBaseUrl={apiBaseUrl} token={token} planHref={planHrefDe(notificacionesHref)} />
         {children}
       </VerticalShell>
