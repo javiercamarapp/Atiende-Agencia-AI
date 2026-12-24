@@ -31,7 +31,7 @@ describe("PDF del CFO", () => {
     for (let i = 1; i <= n; i += 1) expect(texto.includes(`Página ${i} de ${n}`), `Página ${i} de ${n}`).toBe(true);
     expect(texto.includes("Cifras de la base; estimadas y capturadas rotuladas.")).toBe(true);
     expect(texto.split("Cifras de la base; estimadas y capturadas rotuladas.").length - 1).toBe(n);
-    expect(texto.includes("Alcance: Todas sus sucursales")).toBe(true);
+    expect(texto.includes("Alcance: Todas tus sucursales")).toBe(true);
   });
 
   it("trae las secciones del reporte de consejo y cita las cifras de la vista (resumen narrado, hallazgos, KPIs, estado de resultados)", async () => {

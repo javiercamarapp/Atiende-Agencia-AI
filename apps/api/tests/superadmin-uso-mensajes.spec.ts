@@ -23,7 +23,7 @@ async function setup(modo: "ok" | "sin_migrar" | "sin_permiso") {
       if (modo === "sin_permiso") throw pgError("42501", "superadmin_list_message_usage: solo un superadmin de plataforma real puede ejecutar esta accion");
       return {
         rows: [
-          { organization_id: "o1", organization_name: "Hotel A", slug: "hotel-a", vertical: "hoteles", periodo: new Date("2026-10-01T00:00:00Z"), plan_id: "p1", limite: "1000", accion: "pausar", usado: "1001", excedente: "1", proactivos_omitidos: "3" },
+          { organization_id: "o1", organization_name: "Restaurante A", slug: "resto-a", vertical: "restaurantes", periodo: new Date("2026-10-01T00:00:00Z"), plan_id: "p1", limite: "1000", accion: "pausar", usado: "1001", excedente: "1", proactivos_omitidos: "3" },
           { organization_id: "o2", organization_name: "Resto B", slug: "resto-b", vertical: "restaurantes", periodo: "2026-10-01", plan_id: null, limite: null, accion: null, usado: "5", excedente: "0", proactivos_omitidos: "0" },
         ],
       };
@@ -53,7 +53,7 @@ describe("GET /superadmin/costos/uso-mensajes", () => {
     const body = (await res.json()) as { disponible: boolean; organizaciones: Array<Record<string, unknown>> };
     expect(body.disponible).toBe(true);
     expect(body.organizaciones).toEqual([
-      { organizationId: "o1", organizationName: "Hotel A", slug: "hotel-a", vertical: "hoteles", periodo: "2026-10-01", planId: "p1", limite: 1000, accion: "pausar", usado: 1001, excedente: 1, proactivosOmitidos: 3 },
+      { organizationId: "o1", organizationName: "Restaurante A", slug: "resto-a", vertical: "restaurantes", periodo: "2026-10-01", planId: "p1", limite: 1000, accion: "pausar", usado: 1001, excedente: 1, proactivosOmitidos: 3 },
       { organizationId: "o2", organizationName: "Resto B", slug: "resto-b", vertical: "restaurantes", periodo: "2026-10-01", planId: null, limite: null, accion: null, usado: 5, excedente: 0, proactivosOmitidos: 0 },
     ]);
     expect(t.llamadas[0]).toEqual([sa.id, 50]);

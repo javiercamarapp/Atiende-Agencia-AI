@@ -113,7 +113,7 @@ describe("roles por acción y alcance", () => {
     // El owner sí ve la fila «No asignado».
     const dueno = await (await app.request(url(`resumen?${Q}`), authedGet(ctx.staff.owner.token))).json();
     expect(dueno.kpis.noAsignado).not.toBeNull();
-    expect(dueno.alcance).toMatchObject({ organizacionCompleta: true, etiqueta: "Todas sus sucursales" });
+    expect(dueno.alcance).toMatchObject({ organizacionCompleta: true, etiqueta: "Todas tus sucursales" });
     const elegida = await (await app.request(url(`resumen?${Q}&sucursales=${B}`), authedGet(ctx.staff.owner.token))).json();
     expect(elegida.kpis.noAsignado).toBeNull();
     expect(elegida.alcance.todas).toBe(false);

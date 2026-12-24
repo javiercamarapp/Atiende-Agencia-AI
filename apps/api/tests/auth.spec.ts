@@ -173,8 +173,7 @@ describe("rate limiting real en /auth/login, /auth/refresh, /auth/accept-invite"
   });
 });
 
-// Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de
-// hoteles") — ver packages/db/migrations/0003_refresh_token_revocation.sql.
+// Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel") — ver packages/db/migrations/0003_refresh_token_revocation.sql.
 describe("POST /auth/logout", () => {
   it("revoca el refresh token: /auth/refresh deja de funcionar con él después", async () => {
     const { deps, ownerEmail, ownerPassword } = await buildTestDeps();

@@ -2,6 +2,7 @@
 // alta por el endpoint publico, endpoint interno de promocion y degradacion contra la base sin migrar.
 import { describe, expect, it } from "vitest";
 import type { InMemorySaludRepository } from "@atiende/db";
+import { conBaseSinMigrar } from "./support/base-sin-migrar.ts";
 import { buildApp } from "../src/app.ts";
 import { createPlatformSwitchGuard } from "../src/platform-switches.ts";
 import { authedGet, authedJson, buildRestaurantesKpiTestContext, makeOrder } from "./restaurantes-admin-kpis-fixtures.ts";
@@ -218,9 +219,27 @@ describe("/internal/restaurantes/promover-programados", () => {
     const pausado = await app.request("/internal/restaurantes/promover-programados", { method: "GET", headers });
     expect(await pausado.json()).toMatchObject({ ok: true, skipped: "kill_switch" });
     expect((await restaurantesRepo.findOrderById(organizationId, o.id))?.status).toBe("programado");
-    const normal = buildApp(deps);
+    const normal = buildApp(conBaseSinMigrar(deps));
     expect(await (await normal.request("/internal/restaurantes/promover-programados", { method: "GET", headers })).json()).toMatchObject({ promoted: 1 });
     const latidos = await saludRepo.listCronHeartbeatsForSuperadmin("admin-1");
     expect(latidos.find((l) => l.cronName === "/internal/restaurantes/promover-programados")).toMatchObject({ lastStatus: "ok" });
+  });
+
+  it("los barridos que lanzan se cuentan: 200 con el detalle y latido en error (antes solo quedaban en el log y el cron se veia sano)", async () => {
+    const { deps } = await buildTestDeps();
+    const saludRepo = deps.saludRepo as InMemorySaludRepository;
+    saludRepo.addPlatformSuperadmin("admin-1");
+    const engine: typeof deps.engine = {
+      withAppSession: (claims, fn) =>
+        deps.engine.withAppSession(claims, (s) => fn({ exec: (sql) => s.exec(sql), query: async () => Promise.reject(Object.assign(new Error("canceling statement for 9991112222"), { code: "57014" })) })),
+    };
+    const res = await buildApp({ ...deps, engine }).request("/internal/restaurantes/promover-programados", { method: "GET", headers: { authorization: `Bearer ${TEST_ENV.internalSecret}` } });
+    expect(res.status).toBe(200);
+    const esperados = ["captura_manual", "avisos_urgentes", "avisos_correo", "marketing", "whatsapp_silencio", "propuestas", "reparto", "vigilancia"];
+    expect(((await res.json()) as { barridosFallidos: string[] }).barridosFallidos).toEqual(esperados);
+    const latido = (await saludRepo.listCronHeartbeatsForSuperadmin("admin-1")).find((l) => l.cronName === "/internal/restaurantes/promover-programados");
+    expect(latido?.lastStatus).toBe("error");
+    for (const n of esperados) expect(latido?.lastError).toContain(n);
+    expect(latido?.lastError).not.toContain("9991112222");
   });
 });

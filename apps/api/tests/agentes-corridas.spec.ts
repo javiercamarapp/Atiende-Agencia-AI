@@ -40,7 +40,7 @@ describe("redactarErrorCorrida", () => {
 describe("verticalDeCron", () => {
   it("toma la vertical de la ruta y cae a plataforma para lo transversal", () => {
     expect(verticalDeCron("/internal/restaurantes/email-dispatch")).toBe("restaurantes");
-    expect(verticalDeCron("/internal/hoteles/night-audit")).toBe("plataforma");
+    expect(verticalDeCron("/internal/otro-giro/tarea")).toBe("plataforma");
     expect(verticalDeCron("/internal/whatsapp/dispatch")).toBe("plataforma");
     expect(verticalDeCron("/internal/superadmin/mantenimiento")).toBe("plataforma");
     expect(verticalDeCron("/otra/cosa")).toBe("plataforma");

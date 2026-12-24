@@ -1,7 +1,4 @@
-// Fase 12 licitaciones (cierre del hallazgo ALTA "sin cron configurado") — test
-// unitario real de `internalOrCronSecretMatches` (apps/api/src/http-security.ts):
-// el gate combinado que ahora aceptan las 4 rutas internas de licitaciones
-// (discover-tenders/deadline-reminders/alert-notifications/email-dispatch) para
+// Test unitario real de `internalOrCronSecretMatches` (apps/api/src/http-security.ts): el gate combinado que aceptan las rutas internas para
 // poder ser disparadas tanto a mano (`x-atiende-internal-secret`) como por Vercel
 // Cron (`Authorization: Bearer $CRON_SECRET`, la única forma en que Vercel Cron
 // puede mandar el secreto — no permite headers custom en su configuración).
@@ -11,7 +8,7 @@ import { internalOrCronSecretMatches } from "../src/http-security.ts";
 const SECRET = "secreto-real-de-prueba";
 
 function req(headers: Record<string, string>): Request {
-  return new Request("http://localhost/internal/licitaciones/alert-notifications", { headers });
+  return new Request("http://localhost/internal/restaurantes/avisos-operativos", { headers });
 }
 
 describe("internalOrCronSecretMatches", () => {

@@ -177,7 +177,7 @@ describe("cambio de plan atado al contrato (SA-43)", () => {
     expect(((await (await s.app.request("/superadmin/organizaciones/acciones", { headers: h })).json()) as { acciones: unknown[] }).acciones).toEqual([]);
 
     // Una organizacion en prueba con contrato puede pasar a activa; el resultado deja la version.
-    s.orgs.seedOrganization("org-prueba", { vertical: "citas", name: "En prueba", slug: "en-prueba", status: "trial" });
+    s.orgs.seedOrganization("org-prueba", { vertical: "restaurantes", name: "En prueba", slug: "en-prueba", status: "trial" });
     s.orgs.seedContract("org-prueba", { contractId: "c-7", version: 2 });
     const subir = await solicitar(s, { tipo: "cambiar_plan", organizationId: "org-prueba", payload: { plan: "active" }, motivo: "Cliente firmo y paga: se activa su cuenta segun contrato." }, h);
     expect(subir.status).toBe(201);
@@ -216,7 +216,7 @@ describe("reactivar restaura sin doble control ni perdida de datos", () => {
     const s = await seguridadSetup();
     const ana = await s.superadmin();
     const beto = await s.superadmin();
-    s.orgs.seedOrganization("org-prueba", { vertical: "citas", name: "En prueba", slug: "en-prueba", status: "trial" });
+    s.orgs.seedOrganization("org-prueba", { vertical: "restaurantes", name: "En prueba", slug: "en-prueba", status: "trial" });
     s.orgs.seedContract("org-prueba", { contractId: "c", version: 1 });
     const sol = ((await (await solicitar(s, { tipo: "suspender", organizationId: "org-prueba", motivo: MOTIVO }, bearer(ana.token))).json()) as { accion: Accion }).accion;
     await accion(s, sol.id, "aprobar", bearer(beto.token));

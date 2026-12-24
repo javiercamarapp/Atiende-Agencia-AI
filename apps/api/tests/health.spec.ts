@@ -194,9 +194,9 @@ describe("GET /health -- senal publica de crons", () => {
   });
 
   it("el cuerpo publico no contiene nombres de crons, rutas ni errores", async () => {
-    const r = await publica((repo) => repo.seedCronHeartbeats(latidos(1, { "/internal/whatsapp/dispatch": 90 }).map((f) => (f.cronName === "/internal/hoteles/night-audit" ? { ...f, lastStatus: "error" as const, lastError: "boom-secreto" } : f))));
+    const r = await publica((repo) => repo.seedCronHeartbeats(latidos(1, { "/internal/whatsapp/dispatch": 90 }).map((f) => (f.cronName === "/internal/whatsapp/dispatch" ? { ...f, lastStatus: "error" as const, lastError: "boom-secreto" } : f))));
     expect(Object.keys(JSON.parse(r.texto)).sort()).toEqual(["crons", "ok", "status"]);
-    expect(r.texto).not.toMatch(/internal|whatsapp|night-audit|boom-secreto|dispatch/);
+    expect(r.texto).not.toMatch(/internal|whatsapp|boom-secreto|dispatch/);
   });
 
   it("la senal se cachea con el sondeo publico: dos requests seguidos leen los latidos una sola vez", async () => {

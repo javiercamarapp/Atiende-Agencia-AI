@@ -30,7 +30,7 @@ import { TEST_ENV } from "./fixtures.ts";
 import type { ApiEnv } from "../src/env.ts";
 
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
-const ROLES_ESCALADOS = ["restaurantes:whatsapp_agent_escalated", "hoteles:whatsapp_agent_escalated", "citas:whatsapp_agent_escalated"];
+const ROLES_ESCALADOS = ["restaurantes:whatsapp_agent_escalated"];
 const TODOS_LOS_ROLES = [...ALL_PRODUCTION_ROLES, ...DATA_CHAT_RETRY_ROLES, ...ROLES_ESCALADOS, RESUMEN_DIARIO_LLM_ROLE, PUBLIC_DEMO_ROLE];
 /** Modelos con entrada de audio (architecture.input_modalities de https://openrouter.ai/api/v1/models, 6-nov-2026). */
 const ACEPTAN_AUDIO = new Set(["google/gemini-3.5-flash-lite", "google/gemini-3.1-flash-lite", "google/gemini-3.8-flash", "xiaomi/mimo-v2.6-flash"]);
@@ -78,7 +78,7 @@ describe("tabla actividad -> modelos (fuente unica)", () => {
     expect(ACTIVIDADES_LLM.whatsapp_agente.route.models.map((m) => m.model)).toEqual(["openai/gpt-6-luna", "anthropic/claude-haiku-5.5"]);
     expect(ACTIVIDADES_LLM.whatsapp_agente_escalado.route.models.map((m) => m.model)).toEqual(["openai/gpt-6-luna", "anthropic/claude-haiku-5.5"]);
     expect(ACTIVIDADES_LLM.whatsapp_agente.decision).toBe("dueno");
-    for (const v of ["restaurantes", "hoteles", "citas"]) expect(resolveRoleRoute(`${v}:whatsapp_agent`, undefined)).toBe(ACTIVIDADES_LLM.whatsapp_agente.route);
+    for (const v of ["restaurantes", "otro_giro"]) expect(resolveRoleRoute(`${v}:whatsapp_agent`, undefined)).toBe(ACTIVIDADES_LLM.whatsapp_agente.route);
   });
 
   it("la transcripcion solo usa modelos con entrada de audio", () => {
@@ -131,7 +131,7 @@ describe("la prueba falla si una superficie de datos se configura con un modelo 
       expect(errors.join(" "), key).toMatch(/decision del dueno/);
     }
     const comodin = parseLlmModelsJson(JSON.stringify({ roles: { "*": luna_ds } })).config;
-    for (const v of ["restaurantes", "hoteles", "citas"]) {
+    for (const v of ["restaurantes", "otro_giro"]) {
       expect(resolveRoleRoute(`${v}:whatsapp_agent`, comodin), v).toBe(ACTIVIDADES_LLM.whatsapp_agente.route);
       expect(resolveRoleRoute(`${v}:whatsapp_agent_escalated`, comodin), v).toBe(ACTIVIDADES_LLM.whatsapp_agente_escalado.route);
     }

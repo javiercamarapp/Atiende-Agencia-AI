@@ -2,11 +2,12 @@
 // y estado de la comanda por pedido (insignia de Pedidos). HTTP real sobre repos en memoria; el SQL lo cubre
 // scripts/verify-restaurantes-clientes-import contra Postgres real.
 import { randomUUID } from "node:crypto";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { FakeSoftRestaurantAdapter, InMemoryComandaOutboxStore, type ComandaInput } from "@atiende/domain-restaurantes/softrestaurant";
 import { buildApp } from "../src/app.ts";
 import type { AppDeps } from "../src/deps.ts";
 import { authedGet, authedJson, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
+import { TEST_ENV } from "./fixtures.ts";
 import { conEmisiones } from "./support/emisiones.ts";
 
 const PAYLOAD: ComandaInput = {
@@ -64,6 +65,16 @@ describe("alerta de comanda esperando captura manual (tick de softrestaurant-dis
     });
     expect(`${t.emisiones[0]!.titulo} ${t.emisiones[0]!.cuerpo}`).not.toMatch(/Ana|9991112222|\d{7,}|@/);
     expect(t.emisiones[0]!.cuerpo).toMatch(/Lleva 10 minutos/);
+  });
+
+  it("la alerta sale en el tick de promover-programados (cron); la ruta manual comparte la clave y no duplica", async () => {
+    const t = await construir();
+    const { comandaId } = await t.sembrarCapturaManual();
+    const res = await t.app.request("/internal/restaurantes/promover-programados", { method: "POST", headers: { "x-atiende-internal-secret": TEST_ENV.internalSecret } });
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { capturaManual: unknown }).capturaManual).toMatchObject({ disponible: true, candidatas: 1, emitidas: 1, errores: 0 });
+    await t.tick();
+    expect(t.emisiones.filter((e) => e.evento.startsWith("restaurantes.comanda")).map((e) => e.dedupeKey)).toEqual([`restaurantes.comanda.captura_manual_vencida:${comandaId}`, `restaurantes.comanda.captura_manual_vencida:${comandaId}`]);
   });
 
   it("dos ticks reutilizan la MISMA clave de dedupe (la base deja una sola alerta por comanda)", async () => {
@@ -175,7 +186,11 @@ describe("GET admin/softrestaurant/comandas -- total del pedido", () => {
       source: "voice", notes: null, paymentMethod: null, callTranscript: null, callRecordingUrl: null, dedupeFingerprint: null, idempotencyKey: null, createdAt: new Date().toISOString(),
       assignedRepartidorId: null, estimatedDeliveryAt: null, incidentNote: null, organizationId: t.ctx.organizationId, propertyId: t.ctx.propertyIdA,
     } as never);
+    const uno = vi.spyOn(t.ctx.restaurantesRepo, "findOrderById");
+    const lote = vi.spyOn(t.ctx.restaurantesRepo, "totalesDePedidos");
     const res = await t.app.request(`${t.base}/comandas`, authedGet(t.ctx.staff.owner.token));
+    // Una consulta para toda la lista, no una por comanda.
+    expect([uno.mock.calls.length, lote.mock.calls.length]).toEqual([0, 1]);
     const cuerpo = (await res.json()) as { comandas: Array<{ orderId: string; totalPedido: number | null }> };
     expect(cuerpo.comandas.find((c) => c.orderId === con.orderId)!.totalPedido).toBe(345.5);
     expect(cuerpo.comandas.find((c) => c.orderId === sin.orderId)!.totalPedido).toBeNull();

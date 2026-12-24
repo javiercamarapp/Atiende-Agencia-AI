@@ -18,7 +18,7 @@ function firmar(ts: number, payload: string): string {
 
 function evento(tipo: string, objeto: Record<string, unknown>, orgId: string, customer: string): { payload: string; ts: number } {
   const ts = Math.floor(Date.now() / 1000);
-  const payload = JSON.stringify({ id: `evt_${randomUUID()}`, object: "event", type: tipo, created: ts, data: { object: { customer, metadata: { tenant_id: orgId, vertical: "citas" }, ...objeto } } });
+  const payload = JSON.stringify({ id: `evt_${randomUUID()}`, object: "event", type: tipo, created: ts, data: { object: { customer, metadata: { tenant_id: orgId, vertical: "restaurantes" }, ...objeto } } });
   return { payload, ts };
 }
 
@@ -27,7 +27,7 @@ async function escenario(status: "trial" | "active" | "suspended") {
   const coreRepo = base.deps.coreRepo as InMemoryCoreRepository;
   const orgId = randomUUID();
   const customer = `cus_${orgId.slice(0, 8)}`;
-  coreRepo.addOrganization({ id: orgId, slug: `org-${orgId.slice(0, 8)}`, name: "Consultorio", vertical: "citas", status });
+  coreRepo.addOrganization({ id: orgId, slug: `org-${orgId.slice(0, 8)}`, name: "Restaurante", vertical: "restaurantes", status });
   coreRepo.addStaff({ id: SUPER, email: "super@example.com", fullName: "Super", passwordHash: null, createdVia: "seed", emailVerifiedAt: null });
   coreRepo.addPlatformSuperadmin(SUPER);
   // Customer ya registrado (CASO 1 de verificarTenantDelWebhook): el evento debe traer el mismo.

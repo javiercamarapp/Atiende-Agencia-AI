@@ -41,9 +41,7 @@ async function createBlankPageBombFast(pageCount: number, size: [number, number]
 }
 
 /**
- * Unitario de `text-extraction.ts` (Fase 11). Port ~literal de
- * `licitaciones/apps/api/test/expediente-text-extraction.test.ts` --
- * ejercita el motor real (`pdfjs-dist`) con PDFs genuinos, sin mockear la
+ * Unitario de `text-extraction.ts` (Fase 11): ejercita el motor real (`pdfjs-dist`) con PDFs genuinos, sin mockear la
  * librería de PDF.
  */
 describe("extractDocumentText (Fase 11 -- pipeline real de extracción de texto de PDF)", () => {

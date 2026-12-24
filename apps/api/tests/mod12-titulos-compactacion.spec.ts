@@ -126,13 +126,13 @@ describe("titulo de una conversacion nueva (cableado)", () => {
   it("la respuesta se guarda con el titulo determinista y NO espera al modelo; despues del commit el titulo cambia al generado, con el rol correcto", async () => {
     const repo = new Repo();
     const roles: (string | undefined)[] = [];
-    const persist = await beginTurnPersistence(deps(repo, (_o, role) => { roles.push(role); return () => ok("Ocupación del hotel"); }), {} as TenantDbSession, { conversationId: "new", history: [], scope: SCOPE, propertyId: null });
+    const persist = await beginTurnPersistence(deps(repo, (_o, role) => { roles.push(role); return () => ok("Ventas del restaurante"); }), {} as TenantDbSession, { conversationId: "new", history: [], scope: SCOPE, propertyId: null });
     const respuesta = await persist.finish({} as TenantDbSession, "¿Cuál es la ocupación?", undefined, OK_ANSWER);
     expect(respuesta).toMatchObject({ guardado: true, conversationId: "00000000-0000-4000-8000-0000000000c1" });
     expect(repo.titulo).toBe("¿Cuál es la ocupación?"); // determinista: la respuesta no esperó al modelo
     expect(roles).toEqual([]); // ni siquiera se pidio todavia
     await persist.despuesDelCommit();
-    expect(repo.titulo).toBe("Ocupación del hotel");
+    expect(repo.titulo).toBe("Ventas del restaurante");
     expect(roles).toEqual([TITULOS_RESUMENES_ROLE]);
   });
 
@@ -161,7 +161,7 @@ describe("titulo de una conversacion nueva (cableado)", () => {
 
   it("si el usuario ya renombro la conversacion, el titulo generado NO la pisa; el titulo se pide UNA vez aunque se reintente el UPDATE", async () => {
     const repo = new Repo();
-    const complete = vi.fn(() => ok("Ocupación del hotel"));
+    const complete = vi.fn(() => ok("Ventas del restaurante"));
     const persist = await beginTurnPersistence(deps(repo, () => complete), {} as TenantDbSession, { conversationId: "new", history: [], scope: SCOPE, propertyId: null });
     await persist.finish({} as TenantDbSession, "¿Cuál es la ocupación?", undefined, OK_ANSWER);
     repo.titulo = "Mi titulo propio";

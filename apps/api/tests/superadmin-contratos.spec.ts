@@ -42,7 +42,7 @@ async function setup(opciones: { repo?: ContratosRepository | null; zona?: InMem
   const contratos = new InMemoryContratosRepository({ now: () => T0 });
   const org = s.base.organizationId;
   contratos.seedOrganization(org, "Los Taquitos de PM", 3);
-  contratos.seedOrganization(ORG_SIN_CONTRATO, "Hotel sin contrato", 0);
+  contratos.seedOrganization(ORG_SIN_CONTRATO, "Restaurante sin contrato", 0);
   const repo = opciones.repo === undefined ? contratos : opciones.repo;
   const deps = { ...s.deps, ...(repo ? { contratosRepo: () => repo as ContratosRepository } : {}), ...(opciones.zona ? { cfoZoneRepo: () => opciones.zona as InMemoryCfoZoneRepository } : {}) };
   const app = buildApp(deps);

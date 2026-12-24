@@ -7,6 +7,7 @@ import type { TenancyEngine, TenantDbSession } from "@atiende/core-tenancy";
 import { buildApp } from "../src/app.ts";
 import { buildTestDeps, TEST_ENV } from "./fixtures.ts";
 import { makeOrder } from "./restaurantes-admin-kpis-fixtures.ts";
+import { conBaseSinMigrar } from "./support/base-sin-migrar.ts";
 
 const ORDER_A = "6129984c-4f5e-4a0f-9b7e-0d4d8a1b2c0a";
 const ORDER_B = "6129984c-4f5e-4a0f-9b7e-0d4d8a1b2c0b";
@@ -44,7 +45,8 @@ function conBarridoSimulado(deps: Awaited<ReturnType<typeof buildTestDeps>>["dep
       return session.query<T>(sql, params);
     },
   });
-  const engine: TenancyEngine = { withAppSession: (claims, fn) => deps.engine.withAppSession(claims, (s) => fn(envolver(s))) };
+  const sinMigrar = conBaseSinMigrar(deps).engine;
+  const engine: TenancyEngine = { withAppSession: (claims, fn) => sinMigrar.withAppSession(claims, (s) => fn(envolver(s))) };
   return { deps: { ...deps, engine }, espia };
 }
 
@@ -102,7 +104,8 @@ describe("tick de promover-programados: alertas operativas", () => {
         return session.query<T>(sql, params);
       },
     });
-    const engine: TenancyEngine = { withAppSession: (claims, fn) => deps.engine.withAppSession(claims, (s) => fn(envolver(s))) };
+    const sinMigrar = conBaseSinMigrar(deps).engine;
+  const engine: TenancyEngine = { withAppSession: (claims, fn) => sinMigrar.withAppSession(claims, (s) => fn(envolver(s))) };
     const res = await tick(buildApp({ ...deps, engine }));
     expect(res.status).toBe(200);
     expect(await res.json()).toMatchObject({ ok: true, avisos: { disponible: false, candidatos: 0, emitidas: 0, errores: 0 } });

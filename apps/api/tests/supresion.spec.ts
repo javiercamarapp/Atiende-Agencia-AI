@@ -297,8 +297,8 @@ describe("BAJA / STOP entrante", () => {
   it("solo viaja el hash, el motivo 'baja' y el origen: nunca el telefono en claro", async () => {
     const session = new AbortAwareFakeSession([{ match: /core\.registrar_supresion/, respond: () => [{ nueva: true }] }]);
     const spy = vi.spyOn(session, "query");
-    await procesarMensajeBaja(session, { telefono: "+525512345678", texto: "Baja", origen: "whatsapp.hoteles", organizationId: null, confirmar: async () => undefined });
-    expect(spy.mock.calls[0]![1]).toEqual(["telefono", HASH_TELEFONO_VECTOR, "baja", "whatsapp.hoteles", null]);
+    await procesarMensajeBaja(session, { telefono: "+525512345678", texto: "Baja", origen: "whatsapp.restaurantes", organizationId: null, confirmar: async () => undefined });
+    expect(spy.mock.calls[0]![1]).toEqual(["telefono", HASH_TELEFONO_VECTOR, "baja", "whatsapp.restaurantes", null]);
     expect(JSON.stringify(spy.mock.calls)).not.toContain("5512345678");
   });
 

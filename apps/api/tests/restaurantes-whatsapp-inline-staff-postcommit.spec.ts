@@ -1,8 +1,6 @@
 // Blocker B (revisión independiente de PR #169, auditoría a2b) — regresión para el
 // drenado POST-COMMIT en sesión de SISTEMA desde los 2 call sites de staff
-// (admin-orders.ts/repartidor-orders.ts), mismo patrón que
-// `apps/api/src/routes/verticals/hoteles/folios.ts::runHotelesEmailDispatch` (PR
-// #166).
+// (admin-orders.ts/repartidor-orders.ts).
 //
 // El intento INLINE (`triggerRestaurantesWhatsAppDispatchInline`, mismo `db`/
 // transacción que la ruta) corre en sesión de STAFF: `claim_messaging_outbox_batch`

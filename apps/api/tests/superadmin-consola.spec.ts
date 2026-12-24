@@ -190,7 +190,7 @@ describe("GET /superadmin/consola/resumen", () => {
       expect(res.status).toBe(200);
       const b = await cuerpo(res);
       expect(b.disponible).toBe(false);
-      expect(b.mensaje).toMatch(/0042_superadmin_consola_resumen/);
+      expect(b.mensaje).toBe("No disponible aún: falta actualizar la base de datos.");
       for (const campo of ["organizaciones", "gastoIa", "tokens", "operaciones", "vozMinutos", "sucursales", "usuarios", "conversacionesWa", "resueltasSinHumano", "mrr"]) {
         expect(b[campo].valor).toBeNull();
         expect(b[campo].razon).toBeTruthy();
@@ -198,12 +198,12 @@ describe("GET /superadmin/consola/resumen", () => {
     }
   });
 
-  it("0030 aplicada pero 0042 no: disponible false con mensaje de 0042 aunque el MRR traiga valor", async () => {
+  it("0030 aplicada pero 0042 no: disponible false con mensaje de base sin actualizar aunque el MRR traiga valor", async () => {
     const t = await setup({ consola: null });
     const sa = await t.superadmin();
     const b = await cuerpo(await get(t.app, "/superadmin/consola/resumen", sa.token));
     expect(b.disponible).toBe(false);
-    expect(b.mensaje).toMatch(/0042_superadmin_consola_resumen/);
+    expect(b.mensaje).toBe("No disponible aún: falta actualizar la base de datos.");
     expect(b.organizaciones.valor).toBeNull();
     expect(b.mrr.valor).toMatchObject({ totalMxn: 2397 });
   });

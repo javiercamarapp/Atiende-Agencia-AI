@@ -1,6 +1,5 @@
 // Contrato de vercel.json para los crons: sin duplicados, todos bajo /internal/ (cubiertos por el
-// rewrite a la API) y ninguno apunta a una vertical retirada (la purga de identidad de hoteles se fue
-// con la vertical; sus tablas siguen en la base).
+// rewrite a la API) y solo de restaurantes o de la plataforma.
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -20,8 +19,8 @@ describe("vercel.json -- crons", () => {
     expect(vercel.rewrites?.some((r) => r.source === "/internal/:path*" && r.destination === "/api")).toBe(true);
   });
 
-  it("ningun cron apunta a una vertical retirada", () => {
-    const retiradas = /^\/internal\/(hoteles|rentas|citas|despachos|licitaciones)\//;
-    expect((vercel.crons ?? []).map((c) => c.path).filter((p) => retiradas.test(p))).toEqual([]);
+  it("solo hay crons de restaurantes, de la plataforma, de superadmin y del despacho de WhatsApp", () => {
+    const permitidos = /^\/internal\/(restaurantes|plataforma|superadmin|whatsapp)\//;
+    expect((vercel.crons ?? []).map((c) => c.path).filter((p) => !permitidos.test(p))).toEqual([]);
   });
 });

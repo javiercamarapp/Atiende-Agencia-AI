@@ -23,7 +23,7 @@ const SIN_TOPE = { monthlyCapMicroUsd: 0, alertThresholdPct: 80, spendThisMonthM
 
 function latido(overrides: Partial<CronHeartbeatRow> = {}): CronHeartbeatRow {
   return {
-    cronName: "/internal/licitaciones/discover-tenders",
+    cronName: "/internal/restaurantes/avisos-operativos",
     lastStartedAt: "2026-09-19T05:00:00.000Z",
     lastFinishedAt: "2026-09-19T05:00:05.000Z",
     lastStatus: "ok",
@@ -94,9 +94,9 @@ describe("calcularAlertas", () => {
   });
 
   it("cron vencido genera alerta 'alta' con href a la tabla de crons", () => {
-    const crons: CronConEstado[] = [{ cronName: "/internal/hoteles/night-audit", estado: "vencido", heartbeat: latido({ cronName: "/internal/hoteles/night-audit" }) }];
+    const crons: CronConEstado[] = [{ cronName: "/internal/restaurantes/cierre-dia", estado: "vencido", heartbeat: latido({ cronName: "/internal/restaurantes/cierre-dia" }) }];
     const alertas = calcularAlertas({ crons, colas: [], llmPlatformBudget: SIN_TOPE });
-    const alertaCron = alertas.find((a) => a.titulo.includes("night-audit"));
+    const alertaCron = alertas.find((a) => a.titulo.includes("cierre-dia"));
     expect(alertaCron).toMatchObject({ severidad: "alta", href: "/superadmin/salud/crons" });
   });
 
@@ -109,32 +109,32 @@ describe("calcularAlertas", () => {
 
   it(`${UMBRAL_FALLOS_CONSECUTIVOS} o más fallos consecutivos genera una alerta ADICIONAL a la de estado 'error'`, () => {
     const crons: CronConEstado[] = [
-      { cronName: "/internal/rentas/ical-sync", estado: "error", heartbeat: latido({ cronName: "/internal/rentas/ical-sync", lastStatus: "error", consecutiveFailures: UMBRAL_FALLOS_CONSECUTIVOS }) },
+      { cronName: "/internal/restaurantes/avisos-operativos", estado: "error", heartbeat: latido({ cronName: "/internal/restaurantes/avisos-operativos", lastStatus: "error", consecutiveFailures: UMBRAL_FALLOS_CONSECUTIVOS }) },
     ];
     const alertas = calcularAlertas({ crons, colas: [], llmPlatformBudget: SIN_TOPE });
-    expect(alertas.filter((a) => a.titulo.includes("ical-sync"))).toHaveLength(2);
+    expect(alertas.filter((a) => a.titulo.includes("avisos-operativos"))).toHaveLength(2);
     expect(alertas.some((a) => a.titulo.includes("fallos consecutivos"))).toBe(true);
   });
 
   it("menos fallos consecutivos que el umbral -> sin la alerta adicional", () => {
-    const crons: CronConEstado[] = [{ cronName: "/internal/despachos/email-dispatch", estado: "ok", heartbeat: latido({ cronName: "/internal/despachos/email-dispatch", consecutiveFailures: UMBRAL_FALLOS_CONSECUTIVOS - 1 }) }];
+    const crons: CronConEstado[] = [{ cronName: "/internal/restaurantes/email-dispatch", estado: "ok", heartbeat: latido({ cronName: "/internal/restaurantes/email-dispatch", consecutiveFailures: UMBRAL_FALLOS_CONSECUTIVOS - 1 }) }];
     const alertas = calcularAlertas({ crons, colas: [], llmPlatformBudget: SIN_TOPE });
     expect(alertas).toEqual([]);
   });
 
   it("cola con mensajes muertos -> alerta 'critica'", () => {
-    const colas: OutboxQueueHealthRow[] = [{ queueName: "hoteles", pendingCount: 0, processingCount: 0, sentCount: 10, failedCount: 0, deadCount: 3, oldestPendingSeconds: null, lastSentAt: null }];
+    const colas: OutboxQueueHealthRow[] = [{ queueName: "restaurantes", pendingCount: 0, processingCount: 0, sentCount: 10, failedCount: 0, deadCount: 3, oldestPendingSeconds: null, lastSentAt: null }];
     const alertas = calcularAlertas({ crons: [], colas, llmPlatformBudget: SIN_TOPE });
     expect(alertas).toEqual([expect.objectContaining({ severidad: "critica", titulo: expect.stringContaining("3 mensaje(s) muerto(s)") })]);
   });
 
   it(`cola con pendiente más viejo por debajo de ${OLDEST_PENDING_ALERT_HOURS} h -> sin alerta`, () => {
-    const colas: OutboxQueueHealthRow[] = [{ queueName: "citas", pendingCount: 1, processingCount: 0, sentCount: 0, failedCount: 0, deadCount: 0, oldestPendingSeconds: OLDEST_PENDING_ALERT_HOURS * 3600 - 1, lastSentAt: null }];
+    const colas: OutboxQueueHealthRow[] = [{ queueName: "restaurantes", pendingCount: 1, processingCount: 0, sentCount: 0, failedCount: 0, deadCount: 0, oldestPendingSeconds: OLDEST_PENDING_ALERT_HOURS * 3600 - 1, lastSentAt: null }];
     expect(calcularAlertas({ crons: [], colas, llmPlatformBudget: SIN_TOPE })).toEqual([]);
   });
 
   it(`cola con pendiente más viejo por encima de ${OLDEST_PENDING_ALERT_HOURS} h -> alerta 'alta'`, () => {
-    const colas: OutboxQueueHealthRow[] = [{ queueName: "citas", pendingCount: 1, processingCount: 0, sentCount: 0, failedCount: 0, deadCount: 0, oldestPendingSeconds: OLDEST_PENDING_ALERT_HOURS * 3600 + 1, lastSentAt: null }];
+    const colas: OutboxQueueHealthRow[] = [{ queueName: "restaurantes", pendingCount: 1, processingCount: 0, sentCount: 0, failedCount: 0, deadCount: 0, oldestPendingSeconds: OLDEST_PENDING_ALERT_HOURS * 3600 + 1, lastSentAt: null }];
     const alertas = calcularAlertas({ crons: [], colas, llmPlatformBudget: SIN_TOPE });
     expect(alertas).toEqual([expect.objectContaining({ severidad: "alta" })]);
   });

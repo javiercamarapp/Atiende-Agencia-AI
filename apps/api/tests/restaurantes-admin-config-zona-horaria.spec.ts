@@ -52,7 +52,7 @@ describe("GET/PATCH /v1/restaurantes/:propertyId/admin/config/zona-horaria", () 
     }
   });
 
-  it("timezone IANA inválido -- 400, nunca escribe (mismo criterio que citas/admin.ts::optionalTimeZone)", async () => {
+  it("timezone IANA inválido -- 400, nunca escribe", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
     const app = buildApp(ctx.deps);
     const res = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/config/zona-horaria`, authedJson(ctx.staff.owner.token, { zona_horaria: "Marte/Cráter" }, "PATCH"));

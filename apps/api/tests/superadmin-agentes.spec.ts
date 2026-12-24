@@ -70,9 +70,9 @@ async function setup(opciones: { repo?: InMemoryAgentRunRepository | null; sinSw
 const get = (app: ReturnType<typeof buildApp>, path: string, token: string) => app.request(path, { headers: bearer(token) });
 
 describe("GET /superadmin/agentes", () => {
-  it("no muestra los agentes de las verticales retiradas (Atiende solo opera restaurantes)", async () => {
+  it("solo muestra los agentes de restaurantes y de la plataforma, aunque el catalogo traiga otros giros", async () => {
     const t = await setup();
-    t.repo!.seedPanel({ ok: true, data: [fila("restaurantes:whatsapp_agent"), fila("citas:data_chat"), fila("despachos:data_chat"), fila("hoteles:whatsapp_agent")] });
+    t.repo!.seedPanel({ ok: true, data: [fila("restaurantes:whatsapp_agent"), fila("otro_giro:data_chat"), fila("otro_giro:whatsapp_agent")] });
     const sa = await t.superadmin();
     const b = await cuerpo(await get(t.app, "/superadmin/agentes", sa.token));
     expect(b.agentes.map((a: { id: string }) => a.id)).toEqual(["restaurantes:whatsapp_agent"]);
@@ -215,16 +215,16 @@ describe("GET /superadmin/agentes/corridas", () => {
     const t = await setup();
     t.repo!.seedCorridas({ ok: true, data: [] });
     const sa = await t.superadmin();
-    await get(t.app, "/superadmin/agentes/corridas?agente=hoteles:whatsapp_agent&vertical=hoteles&estado=fallo&limite=10", sa.token);
+    await get(t.app, "/superadmin/agentes/corridas?agente=restaurantes:whatsapp_agent&vertical=restaurantes&estado=fallo&limite=10", sa.token);
     await get(t.app, "/superadmin/agentes/corridas", sa.token);
-    expect(t.repo!.llamadasListar[0]).toMatchObject({ agente: "hoteles:whatsapp_agent", vertical: "hoteles", estado: "fallo", limite: 10 });
+    expect(t.repo!.llamadasListar[0]).toMatchObject({ agente: "restaurantes:whatsapp_agent", vertical: "restaurantes", estado: "fallo", limite: 10 });
     expect(t.repo!.llamadasListar[1]).toMatchObject({ agente: null, vertical: null, estado: null, limite: 50 });
   });
 
   it("rechaza filtros invalidos con 400 (estado desconocido, limite fuera de rango, vertical o agente con caracteres raros)", async () => {
     const t = await setup();
     const sa = await t.superadmin();
-    for (const q of ["estado=roto", "limite=0", "limite=201", "limite=abc", "vertical=Hoteles;drop", "agente=a b", "agente=x"]) {
+    for (const q of ["estado=roto", "limite=0", "limite=201", "limite=abc", "vertical=Restaurantes;drop", "agente=a b", "agente=x"]) {
       expect((await get(t.app, `/superadmin/agentes/corridas?${q}`, sa.token)).status, q).toBe(400);
     }
     expect(t.repo!.llamadasListar).toHaveLength(0);

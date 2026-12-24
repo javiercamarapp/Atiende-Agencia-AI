@@ -1,7 +1,6 @@
 // Corrección de revisión sobre PR #176 (auditoría a3) — regresión para
 // `tryEnqueueStaffInviteEmail` (apps/api/src/routes/verticals/restaurantes/admin-staff.ts).
-// Mismo hallazgo/mismo remedio que `hoteles-admin-staff-savepoint.spec.ts` de este
-// mismo directorio: el best-effort encolaba el correo de invitación DENTRO de la
+// El best-effort encolaba el correo de invitación DENTRO de la
 // MISMA transacción de sesión de staff que ya persistió `createStaffInvite`, con
 // un try/catch plano sin SAVEPOINT — un error real de Postgres en
 // `enqueue_messaging_outbox` (deadlock/timeout transitorio, o `42501` del guard)

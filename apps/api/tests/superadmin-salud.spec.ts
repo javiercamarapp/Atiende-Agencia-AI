@@ -77,7 +77,7 @@ describe("GET /superadmin/salud", () => {
     const saludRepo = base.deps.saludRepo as InMemorySaludRepository;
     const ahora = new Date();
     await saludRepo.recordCronHeartbeat({
-      cronName: "/internal/hoteles/night-audit",
+      cronName: "/internal/restaurantes/avisos-operativos",
       status: "ok",
       error: null,
       startedAt: ahora.toISOString(),
@@ -88,7 +88,7 @@ describe("GET /superadmin/salud", () => {
     const app = buildApp(base.deps);
     const res = await app.request("/superadmin/salud/crons", { headers: { authorization: `Bearer ${token}` } });
     const body = (await res.json()) as { crons: Array<{ cronName: string; estado: string }> };
-    const cron = body.crons.find((c) => c.cronName === "/internal/hoteles/night-audit");
+    const cron = body.crons.find((c) => c.cronName === "/internal/restaurantes/avisos-operativos");
     expect(cron?.estado).toBe("ok");
   });
 
@@ -117,17 +117,17 @@ describe("GET /superadmin/salud", () => {
     const { token } = await makeSuperadmin(base);
     const saludRepo = base.deps.saludRepo as InMemorySaludRepository;
     saludRepo.seedOutboxHealth([
-      { queueName: "hoteles", pendingCount: 0, processingCount: 0, sentCount: 10, failedCount: 0, deadCount: 2, oldestPendingSeconds: null, lastSentAt: null },
+      { queueName: "restaurantes", pendingCount: 0, processingCount: 0, sentCount: 10, failedCount: 0, deadCount: 2, oldestPendingSeconds: null, lastSentAt: null },
     ]);
 
     const app = buildApp(base.deps);
     const resSalud = await app.request("/superadmin/salud", { headers: { authorization: `Bearer ${token}` } });
     const bodySalud = (await resSalud.json()) as { alertas: Array<{ titulo: string }> };
-    expect(bodySalud.alertas.some((a) => a.titulo.includes("hoteles") && a.titulo.includes("muerto"))).toBe(true);
+    expect(bodySalud.alertas.some((a) => a.titulo.includes("restaurantes") && a.titulo.includes("muerto"))).toBe(true);
 
     const resColas = await app.request("/superadmin/salud/colas", { headers: { authorization: `Bearer ${token}` } });
     const bodyColas = (await resColas.json()) as { colas: Array<{ queueName: string; deadCount: number }> };
-    expect(bodyColas.colas).toEqual([expect.objectContaining({ queueName: "hoteles", deadCount: 2 })]);
+    expect(bodyColas.colas).toEqual([expect.objectContaining({ queueName: "restaurantes", deadCount: 2 })]);
   });
 
   it("gasto de LLM por encima del umbral de alerta de plataforma genera una alerta real, reutilizando el mismo tope que /superadmin/gasto-api", async () => {

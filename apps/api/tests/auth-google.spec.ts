@@ -1,7 +1,7 @@
 // "Sign in with Google" — recorre el flujo completo (`GET /auth/google/iniciar` ->
 // autorización -> `GET /auth/google/callback` -> `POST /auth/exchange-code`) contra
 // un servidor OAuth de Google FALSO local (ver `tests/support/fakeGoogleOAuth.ts`,
-// mismo mecanismo ya probado en atiende-hoteles) -- sin red ni credenciales reales
+// mismo mecanismo que en producción) -- sin red ni credenciales reales
 // de Google. Cubre el camino feliz (staff ya invitado, primera vinculación y login
 // subsecuente con el `sub` ya vinculado) y los rechazos honestos (correo no
 // invitado, nonce no coincide, Google no configurado).

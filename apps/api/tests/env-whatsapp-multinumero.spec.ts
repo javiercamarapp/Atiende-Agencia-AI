@@ -9,7 +9,6 @@ const OBLIGATORIAS = {
   WHATSAPP_VERIFY_TOKEN: "verify",
   WHATSAPP_APP_SECRET: "secret",
   INTERNAL_SECRET: "interno",
-  RENTAS_OWNER_JWT_SECRET: "y".repeat(32),
 };
 
 describe("WHATSAPP_GRAPH_API_VERSION", () => {

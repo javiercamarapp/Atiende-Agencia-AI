@@ -29,7 +29,7 @@ async function iniciar(t: Awaited<ReturnType<typeof construir>>, externalId: str
 }
 
 describe("llamada escalada", () => {
-  it("al cerrar una llamada como escalada emite UNA notificacion de atencion, con enlace a Agente de voz y sin datos personales", async () => {
+  it("al cerrar una llamada como escalada emite UNA notificacion de atencion, con enlace a las llamadas por devolver y sin datos personales", async () => {
     const t = await construir();
     const id = await iniciar(t, "sala-1");
     const r = await t.post(`/conversaciones/${id}/cerrar`, { organizationId: t.ctx.organizationId, resultado: "escalado" });
@@ -40,7 +40,7 @@ describe("llamada escalada", () => {
       organizationId: t.ctx.organizationId,
       severidad: "atencion",
       categoria: "agentes",
-      enlace: "/restaurantes/{orgSlug}/agente-voz",
+      enlace: "/restaurantes/{orgSlug}/conversaciones?ver=llamadas",
       dedupeKey: `restaurantes.voz.llamada_escalada:${id}`,
       roles: ["staff"],
     });

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TenancyEngine, TenantDbSession } from "@atiende/core-tenancy";
 import { buildApp } from "../src/app.ts";
 import { buildTestDeps, TEST_ENV } from "./fixtures.ts";
+import { conBaseSinMigrar } from "./support/base-sin-migrar.ts";
 
 const CAMPANA = "6129984c-4f5e-4a0f-9b7e-0d4d8a1b2c0c";
 
@@ -38,7 +39,8 @@ function conBorradoresSimulados(deps: Awaited<ReturnType<typeof buildTestDeps>>[
       return session.query<T>(sql, params);
     },
   });
-  const engine: TenancyEngine = { withAppSession: (claims, fn) => deps.engine.withAppSession(claims, (s) => fn(envolver(s))) };
+  const sinMigrar = conBaseSinMigrar(deps).engine;
+  const engine: TenancyEngine = { withAppSession: (claims, fn) => sinMigrar.withAppSession(claims, (s) => fn(envolver(s))) };
   return { deps: { ...deps, engine }, pNow, emisiones };
 }
 

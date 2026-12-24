@@ -347,12 +347,12 @@ describe("solo repartidores: nadie mas entra por esta via aunque tenga telefono 
     e.repo.sembrarTelefono(idMulti, e.organizationId, "+529992000006");
     casos.push({ nombre: "repartidor con otra membresia de encargado", telefono: "9992000006", id: idMulti });
     // "repartidor" de una organizacion que NO es de restaurantes.
-    const idHotel = crear("hotel@pm.test");
-    const orgHotel = randomUUID();
-    core.addOrganization({ id: orgHotel, slug: "hotel", name: "Hotel", vertical: "hoteles" });
-    core.addMembership({ userId: idHotel, organizationId: orgHotel, platformRole: "member", verticalRole: "repartidor", propertyIds: null });
-    e.repo.sembrarTelefono(idHotel, orgHotel, "+529992000007");
-    casos.push({ nombre: "repartidor de otra vertical", telefono: "9992000007", id: idHotel });
+    const idOtroGiro = crear("otro-giro@pm.test");
+    const orgOtroGiro = randomUUID();
+    core.addOrganization({ id: orgOtroGiro, slug: "otro-giro", name: "Otro giro", vertical: "otro_giro" });
+    core.addMembership({ userId: idOtroGiro, organizationId: orgOtroGiro, platformRole: "member", verticalRole: "repartidor", propertyIds: null });
+    e.repo.sembrarTelefono(idOtroGiro, orgOtroGiro, "+529992000007");
+    casos.push({ nombre: "repartidor de otra vertical", telefono: "9992000007", id: idOtroGiro });
     // Repartidor en DOS organizaciones de restaurantes (M2): un admin de la otra organizacion no debe poder tomar su sesion.
     const idDoble = crear("doble@pm.test");
     core.addMembership({ userId: idDoble, organizationId: e.organizationId, platformRole: "member", verticalRole: "repartidor", propertyIds: null });

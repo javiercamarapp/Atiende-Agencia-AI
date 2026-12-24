@@ -5,6 +5,7 @@ import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { ApiError } from "@atiende/core-auth";
+import { MetaGraphReadError } from "@atiende/whatsapp-gateway";
 import { AbortAwareFakeSession } from "../../../packages/db/tests/support/aborting-fake-session.ts";
 import type { FakeSessionHandler } from "../../../packages/db/tests/support/aborting-fake-session.ts";
 import { superadminWhatsappMetaRoutes } from "../src/routes/superadmin-whatsapp-meta.ts";
@@ -205,5 +206,64 @@ describe("step-up MFA", () => {
     expect(isSensitiveRoute("POST", `${base}/credenciales/${CRED}/revocar`)).toBe(true);
     expect(isSensitiveRoute("PUT", `${base}/numeros`)).toBe(true);
     expect(isSensitiveRoute("GET", base)).toBe(false);
+  });
+});
+
+describe("GET .../plantillas (solo lectura)", () => {
+  type Cuerpo = { estado: string; cuentas: Array<{ lectura: string }>; plantillas: Array<{ nombre: string; cuerpoMeta: { name: string }; activaEnAtiende: boolean; enMeta: Array<{ estado: string | null }> }> };
+
+  function conMeta(opts: { credenciales?: readonly { id: string; organizationId: string; wabaId: string; accessToken: string }[]; leer?: () => Promise<unknown[]>; sinLlave?: boolean; falla?: boolean }) {
+    const session = { query: async (_sql: string, params?: unknown[]) => ({ rows: [{ aprobada: params?.[1] === "pedido_en_camino" }] }), exec: async () => undefined };
+    const leerPlantillas = vi.fn(opts.leer ?? (async () => []));
+    const deps = {
+      env: {},
+      engine: { withAppSession: async (_c: unknown, fn: (db: typeof session) => Promise<unknown>) => fn(session) },
+      ...(opts.sinLlave ? {} : { whatsappMeta: { resolutor: { todas: async () => { if (opts.falla) throw new Error("base caida"); return opts.credenciales ?? []; } }, leerPlantillas } }),
+    } as unknown as AppDeps;
+    const app = new Hono<CoreAuthHonoEnv>();
+    app.use("*", async (c, next) => {
+      c.set("userId", CALLER);
+      await next();
+    });
+    app.route("/", superadminWhatsappMetaRoutes(deps));
+    return { app, leerPlantillas };
+  }
+  const pedir = async (t: ReturnType<typeof conMeta>) => {
+    const r = await t.app.request(`${base}/plantillas`);
+    expect(r.status).toBe(200);
+    const texto = await r.text();
+    expect(texto).not.toContain(TOKEN);
+    return JSON.parse(texto) as Cuerpo;
+  };
+  const PROPIA = { id: CRED, organizationId: ORG, wabaId: "9876543210", accessToken: TOKEN };
+
+  it("sin llave, sin credencial o sin poder leerlas: siempre los textos completos, un estado claro y ninguna llamada a Meta", async () => {
+    const ajena = { ...PROPIA, organizationId: "00000000-0000-4000-8000-0000000000b2" };
+    for (const [t, estado] of [[conMeta({ sinLlave: true }), "sin_llave"], [conMeta({ credenciales: [ajena] }), "sin_credencial"], [conMeta({ falla: true }), "no_disponible"]] as const) {
+      const b = await pedir(t);
+      expect(b).toMatchObject({ estado, cuentas: [] });
+      expect(b.plantillas.length).toBeGreaterThan(15);
+      expect(b.plantillas.every((p) => p.cuerpoMeta.name === p.nombre && p.enMeta.length === 0)).toBe(true);
+      expect(b.plantillas.filter((p) => p.activaEnAtiende).map((p) => p.nombre)).toEqual(["pedido_en_camino"]);
+      expect(t.leerPlantillas).not.toHaveBeenCalled();
+    }
+  });
+
+  it("con credencial propia: estado de cada plantilla en Meta (solo es_MX) y null si no existe", async () => {
+    const t = conMeta({ credenciales: [PROPIA], leer: async () => [{ name: "pedido_en_camino", language: "es_MX", status: "APPROVED" }, { name: "pedido_entregado", language: "en_US", status: "APPROVED" }] });
+    const b = await pedir(t);
+    expect(b).toMatchObject({ estado: "leida", cuentas: [{ lectura: "ok", wabaId: "9876543210" }] });
+    const de = (n: string) => b.plantillas.find((p) => p.nombre === n)!.enMeta[0]!.estado;
+    expect(de("pedido_en_camino")).toBe("APPROVED");
+    expect(de("pedido_entregado")).toBeNull();
+    expect(t.leerPlantillas).toHaveBeenCalledWith(TOKEN, "9876543210");
+  });
+
+  it("token vencido o Meta caida: lo dice sin filtrar el error", async () => {
+    const vencido = await pedir(conMeta({ credenciales: [PROPIA], leer: async () => { throw new MetaGraphReadError(`token ${TOKEN}`, { graphCode: 190 }); } }));
+    expect(vencido.cuentas[0]!.lectura).toBe("token_invalido");
+    const caida = await pedir(conMeta({ credenciales: [PROPIA], leer: async () => { throw new Error("timeout"); } }));
+    expect(caida.cuentas[0]!.lectura).toBe("no_disponible");
+    expect(caida.plantillas[0]!.enMeta).toEqual([]);
   });
 });

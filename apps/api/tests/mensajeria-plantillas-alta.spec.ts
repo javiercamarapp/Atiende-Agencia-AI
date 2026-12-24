@@ -51,7 +51,7 @@ describe("PL-31: catalogo de plantillas por organizacion", () => {
     const item = (organizationId: string): MessagingOutboxPort => {
       let enviado = false;
       return {
-        label: "citas",
+        label: "restaurantes",
         claimBatch: async (): Promise<readonly MessagingOutboxItem[]> =>
           enviado ? [] : [{ id: "m1", attempts: 0, organizationId, payload: { to: TELEFONO, phone_number_id: "p1", body: "texto", template: { name: "recordatorio_cita", language: "es_MX", params: ["Ana"] } } }],
         markSent: async () => {
@@ -148,7 +148,7 @@ describe("PL-32: ALTA de la lista de supresion", () => {
     ]);
     const confirmarBaja = vi.fn(async () => undefined);
     const confirmarAlta = vi.fn(async () => undefined);
-    const base = { telefono: TELEFONO, origen: "whatsapp.citas", organizationId: ORG_A, confirmarBaja, confirmarAlta };
+    const base = { telefono: TELEFONO, origen: "whatsapp.restaurantes", organizationId: ORG_A, confirmarBaja, confirmarAlta };
     expect(await procesarBajaOAlta(session, { ...base, texto: "BAJA" })).toBe(true);
     expect(await procesarBajaOAlta(session, { ...base, texto: "ALTA" })).toBe(true);
     expect(await procesarBajaOAlta(session, { ...base, texto: "no puedo ir, baja la cita" })).toBe(false);

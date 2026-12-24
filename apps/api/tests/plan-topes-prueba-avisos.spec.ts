@@ -74,8 +74,8 @@ describe("POST /internal/plataforma/prueba-avisos", () => {
     const e = llamadas.find((l) => emit.test(l.sql))!;
     expect(e.params[0]).toBe(ORG);
     expect(e.params[2]).toBe("restaurantes.plan.prueba_por_vencer");
-    expect(e.params[5]).toBe("Su prueba está por terminar");
-    expect(e.params[6]).toBe("Días restantes: 7. Revise Plan y uso para ver el estado de su cuenta.");
+    expect(e.params[5]).toBe("Tu prueba está por terminar");
+    expect(e.params[6]).toBe("Días restantes: 7. Revisa Plan y uso para ver el estado de tu cuenta.");
     expect(e.params[10]).toBe(`restaurantes.plan.prueba_por_vencer:${ORG}:7:2026-11-10`);
 
     expect(enviados).toHaveLength(1);
@@ -84,14 +84,14 @@ describe("POST /internal/plataforma/prueba-avisos", () => {
     expect(headers["Idempotency-Key"]).toBe(`prueba/${ORG}/7/2026-11-10`);
     const cuerpo = JSON.parse(String(enviados[0]!.init.body)) as { to: string[]; subject: string; text: string };
     expect(cuerpo.to).toEqual(["owner@example.com"]);
-    expect(cuerpo.subject).toBe("Su prueba de atiende termina en 7 días");
+    expect(cuerpo.subject).toBe("Tu prueba de atiende termina en 7 días");
     expect(cuerpo.text).toContain("/restaurantes/taqueria-c/plan");
 
     const m = llamadas.find((l) => mark.test(l.sql))!;
     expect(m.params).toEqual([ORG, 7, ENDS, "enviado"]);
   });
 
-  it("prueba terminada (dias 0): aviso neutro «elija un plan» al dueno (in-app y correo) y alerta a superadmin, misma clave de dedupe", async () => {
+  it("prueba terminada (dias 0): aviso neutro «elige un plan» al dueno (in-app y correo) y alerta a superadmin, misma clave de dedupe", async () => {
     const sesion = new AbortAwareFakeSession([
       { match: claim, respond: () => [fila(0)] },
       { match: emit, respond: () => [{ emit_notification: 1 }] },
@@ -110,15 +110,15 @@ describe("POST /internal/plataforma/prueba-avisos", () => {
     expect(emisiones.map((e) => e.params[2])).toEqual(["restaurantes.plan.prueba_terminada", "superadmin.plan.prueba_terminada"]);
     const [duenio, superadmin] = emisiones;
     expect(duenio!.params[0]).toBe(ORG);
-    expect(duenio!.params[5]).toBe("Su prueba terminó: elija un plan");
-    expect(duenio!.params[6]).toBe("Revise Plan y uso para elegir el plan de su cuenta.");
+    expect(duenio!.params[5]).toBe("Tu prueba terminó: elige un plan");
+    expect(duenio!.params[6]).toBe("Revisa Plan y uso para elegir el plan de tu cuenta.");
     expect(duenio!.params[10]).toBe(`restaurantes.plan.prueba_terminada:${ORG}:0:2026-11-10`);
     expect(superadmin!.params[0]).toBeNull();
     expect(superadmin!.params[6]).toContain("Organización: taqueria-c.");
     expect(superadmin!.params[10]).toBe(`superadmin.plan.prueba_terminada:${ORG}:0:2026-11-10`);
 
     const cuerpo = JSON.parse(String(enviados[0]!.init.body)) as { subject: string; text: string; html: string };
-    expect(cuerpo.subject).toBe("Su prueba de atiende terminó: elija un plan");
+    expect(cuerpo.subject).toBe("Tu prueba de atiende terminó: elige un plan");
     expect((enviados[0]!.init.headers as Record<string, string>)["Idempotency-Key"]).toBe(`prueba/${ORG}/0/2026-11-10`);
     expect(llamadas.find((l) => mark.test(l.sql))!.params).toEqual([ORG, 0, ENDS, "enviado"]);
   });
@@ -162,8 +162,8 @@ describe("POST /internal/plataforma/prueba-avisos", () => {
     ]);
     const { llamadas } = await ejecutar({ sesion });
     const e = llamadas.find((l) => emit.test(l.sql))!;
-    expect(e.params[5]).toBe("Su prueba está por terminar");
-    expect(e.params[6]).toBe("Días restantes: 1. Revise Plan y uso para ver el estado de su cuenta.");
+    expect(e.params[5]).toBe("Tu prueba está por terminar");
+    expect(e.params[6]).toBe("Días restantes: 1. Revisa Plan y uso para ver el estado de tu cuenta.");
   });
 
   it("sin RESEND_API_KEY el aviso in-app sale igual y el correo queda 'no_configurado' (se reintenta despues), nunca como enviado", async () => {

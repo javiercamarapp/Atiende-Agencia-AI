@@ -1,7 +1,7 @@
 // Alta del equipo inicial por superadmin (SA-L-26 minimo): rutas de punta a punta contra el repositorio en memoria.
 // La autorizacion real, la lista blanca, los conflictos y la bitacora en SQL se verifican en scripts/verify-superadmin-alta-equipo/ (Postgres real).
 import { randomUUID } from "node:crypto";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { InMemoryCoreRepository, InMemoryOrgEquipoRepository } from "@atiende/db";
 import { hashInviteToken, totpAt } from "@atiende/core-auth";
 import { buildApp } from "../src/app.ts";
@@ -13,7 +13,7 @@ const MOTIVO = "Alta del equipo inicial de Los Taquitos de PM para el go-live.";
 const SUC_A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const SUC_B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const SUC_OTRA_ORG = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
-const ORG_CITAS = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const ORG_OTRO_GIRO = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 const INEXISTENTE = "99999999-9999-4999-8999-999999999999";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -24,7 +24,7 @@ async function setup(opciones: { equipo?: InMemoryOrgEquipoRepository | null } =
   const equipo = opciones.equipo === undefined ? new InMemoryOrgEquipoRepository() : opciones.equipo;
   const org = s.base.organizationId;
   equipo?.seedOrganizacion(org, "restaurantes", [{ id: SUC_A, nombre: "Sucursal A" }, { id: SUC_B, nombre: "Sucursal B" }]);
-  equipo?.seedOrganizacion(ORG_CITAS, "citas");
+  equipo?.seedOrganizacion(ORG_OTRO_GIRO, "otro_giro");
   const deps = { ...s.deps, ...(equipo ? { orgEquipoRepo: () => equipo } : {}) };
   const app = buildApp(deps);
   return {
@@ -75,23 +75,22 @@ describe("alta de equipo -- gateo y validacion", () => {
     expect((await post(c, INEXISTENTE, valido(), sa.token)).status).toBe(404);
   });
 
-  it("sucursal de otra organizacion -> 400; rol de otra vertical (repartidor en citas) -> 400", async () => {
+  it("sucursal de otra organizacion -> 400; rol fuera de la lista de restaurantes -> 400", async () => {
     const c = await setup();
     const sa = await c.superadmin();
     expect((await post(c, c.org, valido({ verticalRole: "staff", propertyIds: [SUC_OTRA_ORG] }), sa.token)).status).toBe(400);
-    expect((await post(c, ORG_CITAS, valido({ verticalRole: "repartidor" }), sa.token)).status).toBe(400);
-    // admin_gestora es de rentas: en una organizacion de restaurantes la lista blanca lo rechaza.
-    expect((await post(c, c.org, valido({ verticalRole: "admin_gestora" }), sa.token)).status).toBe(400);
+    expect((await post(c, ORG_OTRO_GIRO, valido({ verticalRole: "repartidor" }), sa.token)).status).toBe(400);
+    expect((await post(c, c.org, valido({ verticalRole: "rol_de_otro_giro" }), sa.token)).status).toBe(400);
   });
 });
 
-describe("alta de equipo -- organizacion de una vertical retirada", () => {
-  it("citas: el doble en memoria solo acepta roles de restaurantes, asi que la invitacion se rechaza (400) y no se encola correo", async () => {
+describe("alta de equipo -- organizacion de otro giro", () => {
+  it("el doble en memoria solo acepta restaurantes, asi que la invitacion se rechaza (400) y no se encola correo", async () => {
     const c = await setup();
     const sa = await c.superadmin();
-    const res = await post(c, ORG_CITAS, valido({ email: "duena@consultorio.mx" }), sa.token);
+    const res = await post(c, ORG_OTRO_GIRO, valido({ email: "duena@otro-giro.mx" }), sa.token);
     expect(res.status).toBe(400);
-    expect(correoDe(c).find((o) => o.organizationId === ORG_CITAS)).toBeUndefined();
+    expect(correoDe(c).find((o) => o.organizationId === ORG_OTRO_GIRO)).toBeUndefined();
   });
 });
 
@@ -230,7 +229,7 @@ describe("alta de equipo -- reenviar y revocar", () => {
     const c = await setup();
     const sa = await c.superadmin();
     const id = (((await (await post(c, c.org, valido(), sa.token)).json()) as Json).invitacion.id) as string;
-    expect((await c.app.request(`${ruta(ORG_CITAS)}/${id}`, delBody({ motivo: MOTIVO }, bearer(sa.token)))).status).toBe(404);
+    expect((await c.app.request(`${ruta(ORG_OTRO_GIRO)}/${id}`, delBody({ motivo: MOTIVO }, bearer(sa.token)))).status).toBe(404);
     expect((await c.app.request(`${ruta(c.org)}/${id}`, delBody({ motivo: "corto" }, bearer(sa.token)))).status).toBe(400);
     expect((await c.app.request(`${ruta(c.org)}/${id}`, delBody({ motivo: MOTIVO }, bearer(sa.token)))).status).toBe(200);
     expect(c.equipo?.todas()[0]?.status).toBe("revoked");
@@ -292,6 +291,12 @@ describe("alta de equipo -- base sin la migracion 0053", () => {
 });
 
 describe("alta de equipo -- aviso al superadmin cuando se acepta", () => {
+  /** La cuenta que crea la aceptacion: la ruta la vuelve a leer para saber si pide el segundo factor. */
+  function cuentaAceptada(core: InMemoryCoreRepository, email: string): string {
+    const id = randomUUID();
+    core.addStaff({ id, email, passwordHash: null, fullName: "Dueño PM", createdVia: "seed", emailVerifiedAt: new Date().toISOString() });
+    return id;
+  }
   async function aceptar(c: Ctx, deps: Ctx["deps"], tokenPlain: string) {
     const app = buildApp(deps);
     return app.request("/auth/accept-invite", jsonRequestInit({ token: tokenPlain, fullName: "Dueño PM", password: "contraseña-segura-1" }, {}));
@@ -306,7 +311,7 @@ describe("alta de equipo -- aviso al superadmin cuando se acepta", () => {
     const hash = hashInviteToken(creada.inviteToken as string);
     vi.spyOn(core, "acceptStaffInvite").mockImplementation(async () => {
       c.equipo?.marcarAceptada(hash);
-      return { staffId: randomUUID(), email: "dueno@lostaquitos.mx", organizationId: c.org, vertical: "restaurantes", platformRole: "owner", verticalRole: "owner", propertyIds: null };
+      return { staffId: cuentaAceptada(core, "dueno@lostaquitos.mx"), email: "dueno@lostaquitos.mx", organizationId: c.org, vertical: "restaurantes", platformRole: "owner", verticalRole: "owner", propertyIds: null };
     });
     const { deps, emisiones } = conEmisiones(c.deps);
     const res = await aceptar(c, deps, creada.inviteToken as string);
@@ -323,7 +328,7 @@ describe("alta de equipo -- aviso al superadmin cuando se acepta", () => {
   it("una invitacion que NO es de superadmin no emite aviso, y un fallo del aviso no rompe el alta", async () => {
     const c = await setup();
     const core = c.s.base.deps.coreRepo as InMemoryCoreRepository;
-    vi.spyOn(core, "acceptStaffInvite").mockResolvedValue({ staffId: randomUUID(), email: "x@lostaquitos.mx", organizationId: c.org, vertical: "restaurantes", platformRole: "member", verticalRole: "staff", propertyIds: null });
+    vi.spyOn(core, "acceptStaffInvite").mockResolvedValue({ staffId: cuentaAceptada(core, "x@lostaquitos.mx"), email: "x@lostaquitos.mx", organizationId: c.org, vertical: "restaurantes", platformRole: "member", verticalRole: "staff", propertyIds: null });
     const { deps, emisiones } = conEmisiones(c.deps);
     expect((await aceptar(c, deps, "token-que-no-es-de-superadmin")).status).toBe(200);
     expect(emisiones).toHaveLength(0);
@@ -333,5 +338,96 @@ describe("alta de equipo -- aviso al superadmin cuando se acepta", () => {
     expect((await aceptar(c, falla, "otro-token")).status).toBe(200);
     err.mockRestore();
     vi.restoreAllMocks();
+  });
+});
+
+describe("quitar la verificacion en dos pasos a una persona (0117)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+  const PERSONA = "11111111-1111-4111-8111-111111111111";
+  const SIN_FACTOR = "22222222-2222-4222-8222-222222222222";
+  const MOTIVO_QUITAR = "Perdió su teléfono y sus códigos; identidad confirmada por llamada.";
+  const url = (org: string, userId: string) => `/superadmin/organizaciones/${org}/miembros/${userId}/quitar-segundo-factor`;
+
+  async function preparar(conVerificacion = true) {
+    const correos: Array<{ to: string[]; subject: string; text: string }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => {
+      correos.push(JSON.parse(String(init.body)));
+      return new Response("{}", { status: 200 });
+    }));
+    const c = await setup();
+    const app = buildApp({ ...c.deps, env: { ...c.deps.env, resend: { ...c.deps.env.resend, apiKey: "re_prueba" } } });
+    const sa = await c.superadmin();
+    const core = c.s.base.deps.coreRepo as InMemoryCoreRepository;
+    core.addStaff({ id: PERSONA, email: "persona@example.com", passwordHash: null, fullName: "Persona", createdVia: "seed", emailVerifiedAt: new Date().toISOString() });
+    c.equipo!.seedMiembro(c.org, { userId: PERSONA, email: "persona@example.com", rol: "admin", segundoFactorActivo: true });
+    c.equipo!.seedMiembro(c.org, { userId: SIN_FACTOR, email: "otra@example.com", rol: "staff" });
+    let headers = bearer(sa.token);
+    if (conVerificacion) {
+      const enr = (await (await app.request("/superadmin/mfa/enrolar", jsonRequestInit({}, bearer(sa.token)))).json()) as { secreto: string };
+      const ver = (await (await app.request("/superadmin/mfa/verificar", jsonRequestInit({ codigo: totpAt(enr.secreto, Date.now()) }, bearer(sa.token)))).json()) as { stepUpToken: string };
+      headers = bearer(sa.token, { "x-stepup-token": ver.stepUpToken });
+      correos.length = 0;
+    }
+    const quitar = (userId: string, body: unknown = { motivo: MOTIVO_QUITAR }, h = headers, org = c.org) => app.request(url(org, userId), jsonRequestInit(body, h));
+    const activo = async () => {
+      const r = (await (await app.request(ruta(c.org), { headers: bearer(sa.token) })).json()) as Json;
+      return r.miembros.find((m: Json) => m.userId === PERSONA).segundoFactorActivo as boolean;
+    };
+    return { c, sa, correos, quitar, activo };
+  }
+
+  it("con motivo y verificacion reciente: lo quita, lo escribe en la bitacora y avisa a la persona", async () => {
+    const { c, sa, correos, quitar, activo } = await preparar();
+    expect(await activo()).toBe(true);
+    expect((await quitar(PERSONA)).status).toBe(200);
+    expect(await activo()).toBe(false);
+    expect(c.equipo!.bitacora).toEqual([{ evento: "org_second_factor_removed", actor: sa.id, organizationId: c.org, userId: PERSONA, correo: "p***@example.com", motivo: MOTIVO_QUITAR }]);
+    expect(correos).toHaveLength(1);
+    expect(correos[0]).toMatchObject({ to: ["persona@example.com"], subject: "Se desactivó tu verificación en dos pasos" });
+    expect(correos[0]!.text).toContain("Otra persona de administración");
+    // Repetirlo no escribe otro evento ni manda otro correo.
+    expect((await quitar(PERSONA)).status).toBe(409);
+    expect(correos).toHaveLength(1);
+  });
+
+  it("sin verificacion reciente no pasa, tampoco un superadmin sin su propio factor", async () => {
+    const con = await preparar();
+    const sin = await con.quitar(PERSONA, undefined, bearer(con.sa.token));
+    expect(sin.status).toBe(403);
+    expect(await sin.json()).toMatchObject({ code: "stepup_required" });
+    const nunca = await preparar(false);
+    const r = await nunca.quitar(PERSONA);
+    expect(r.status).toBe(403);
+    expect(await r.json()).toMatchObject({ code: "mfa_enrollment_required" });
+    expect(await nunca.activo()).toBe(true);
+    expect(nunca.correos).toHaveLength(0);
+  });
+
+  it("rechaza motivo corto, a uno mismo, a otro superadmin, a quien no es del equipo y a quien no lo tiene", async () => {
+    const { c, sa, correos, quitar } = await preparar();
+    c.equipo!.seedMiembro(c.org, { userId: sa.id, email: "yo@example.com", rol: "owner", segundoFactorActivo: true });
+    const otro = await c.superadmin();
+    c.equipo!.seedMiembro(c.org, { userId: otro.id, email: "otro@example.com", rol: "admin", segundoFactorActivo: true });
+    expect((await quitar(PERSONA, { motivo: "corto" })).status).toBe(400);
+    expect((await quitar(sa.id)).status).toBe(403);
+    const aOtro = await quitar(otro.id);
+    expect(aOtro.status).toBe(403);
+    expect(await aOtro.json()).toMatchObject({ message: "No se puede quitar la verificación en dos pasos a otro superadmin desde aquí." });
+    expect((await quitar(PERSONA, undefined, undefined, ORG_OTRO_GIRO)).status).toBe(404);
+    expect((await quitar(INEXISTENTE)).status).toBe(404);
+    expect((await quitar("no-uuid")).status).toBe(404);
+    expect((await quitar(SIN_FACTOR)).status).toBe(409);
+    const st = await c.s.staff();
+    expect((await quitar(PERSONA, undefined, bearer(st.token))).status).toBe(403);
+    expect(c.equipo!.bitacora).toHaveLength(0);
+    expect(correos).toHaveLength(0);
+  });
+
+  it("base sin la 0117: 503, nunca 500", async () => {
+    const { c, quitar } = await preparar();
+    c.equipo!.seedNoMigrado();
+    expect((await quitar(PERSONA)).status).toBe(503);
   });
 });

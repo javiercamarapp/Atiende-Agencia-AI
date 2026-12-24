@@ -73,7 +73,7 @@ export async function armarVistas(op: OpcionesVistas = {}): Promise<{ vistas: Vi
   const vista = op.vista ?? "completo";
   const vistas = await cargarVistasCfo(servicio, vista, op.formato ?? "xlsx", Q);
   const base = vistas.resumen ?? vistas.estadoResultados;
-  const alcanceApi: AlcanceApi = base ? { ...base.alcance } : { propertyIds: [...ids], todas: true, organizacionCompleta: org, etiqueta: "Todas sus sucursales" };
+  const alcanceApi: AlcanceApi = base ? { ...base.alcance } : { propertyIds: [...ids], todas: true, organizacionCompleta: org, etiqueta: "Todas tus sucursales" };
   const avisos = Array.from({ length: op.avisosExtra ?? 0 }, (_, i) => `Aviso de prueba número ${i + 1}: texto largo para ocupar espacio en las notas del reporte y comprobar el tope de páginas del PDF.`);
   const conAvisos: VistasCfo = op.avisosExtra && vistas.resumen ? { ...vistas, resumen: { ...vistas.resumen, avisos: [...vistas.resumen.avisos, ...avisos] } } : vistas;
   return { vistas: conAvisos, alcance: { organizacion: "Organización de prueba", vista, desde: Q.desde, hasta: Q.hasta, alcance: alcanceApi }, sucursales, servicio };

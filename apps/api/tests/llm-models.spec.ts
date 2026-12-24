@@ -42,8 +42,7 @@ describe("defaults versionados de rol -> modelos", () => {
 
   it("reintento por guardia de cifras = Gemini 3.5 Flash-Lite (otro modelo que el primario); copiloto de superadmin SIN Sonnet (solo baratos)", () => {
     expect(resolveRoleRoute(`restaurantes:${DATA_CHAT_RETRY_SUFFIX}`, undefined).models[0]!.model).toBe("google/gemini-3.5-flash-lite");
-    expect(resolveRoleRoute(`citas:${DATA_CHAT_RETRY_SUFFIX}`, undefined).models[0]!.model).toBe("google/gemini-3.5-flash-lite");
-    expect(resolveRoleRoute(`citas:${DATA_CHAT_RETRY_SUFFIX}`, undefined).models[0]!.model).not.toBe(resolveRoleRoute("citas:data_chat", undefined).models[0]!.model);
+    expect(resolveRoleRoute(`restaurantes:${DATA_CHAT_RETRY_SUFFIX}`, undefined).models[0]!.model).not.toBe(resolveRoleRoute("restaurantes:data_chat", undefined).models[0]!.model);
     expect(DEFAULT_ROLE_ROUTES[SUPERADMIN_COPILOTO_ROLE]!.models.map((m) => m.model)).not.toContain("anthropic/claude-sonnet-5.5");
   });
 
@@ -164,12 +163,12 @@ describe("parseLlmModelsJson", () => {
     const { config, errors } = parseLlmModelsJson(JSON.stringify(ok));
     expect(errors).toEqual([]);
     expect(resolveRoleRoute("restaurantes:data_chat", config).models[0]!.model).toBe("anthropic/claude-haiku-5.5");
-    expect(resolveRoleRoute("hoteles:data_chat", config).routing).toEqual({ zdr: true, only: ["amazon-bedrock"] });
-    expect(resolveRoleRoute("hoteles:whatsapp_agent", config)).toBe(DEFAULT_ROLE_ROUTES["*:whatsapp_agent"]);
+    expect(resolveRoleRoute("otro_giro:data_chat", config).routing).toEqual({ zdr: true, only: ["amazon-bedrock"] });
+    expect(resolveRoleRoute("restaurantes:whatsapp_agent", config)).toBe(DEFAULT_ROLE_ROUTES["*:whatsapp_agent"]);
     const exact = parseLlmModelsJson(JSON.stringify({ roles: { ...ok.roles, "restaurantes:data_chat": { models: [{ model: "google/gemini-3.8-flash" }] }, "*": { models: [{ model: "openai/gpt-6-luna" }] } } })).config;
     expect(resolveRoleRoute("restaurantes:data_chat", exact).models[0]!.model).toBe("google/gemini-3.8-flash");
     // "*" no alcanza a WhatsApp (decision del dueno): queda la ruta de su actividad.
-    expect(resolveRoleRoute("hoteles:whatsapp_agent", exact)).toBe(DEFAULT_ROLE_ROUTES["*:whatsapp_agent"]);
+    expect(resolveRoleRoute("restaurantes:whatsapp_agent", exact)).toBe(DEFAULT_ROLE_ROUTES["*:whatsapp_agent"]);
   });
 
   const route = (routing: unknown, model = "deepseek/deepseek-v4.1-flash") => JSON.stringify({ roles: { "*:data_chat": { models: [{ model, temperature: "omit" }], ...(routing ? { routing } : {}) } } });

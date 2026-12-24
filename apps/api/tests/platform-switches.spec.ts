@@ -42,18 +42,18 @@ describe("createPlatformSwitchGuard", () => {
     const guard = createPlatformSwitchGuard(blocked({ scope: "agente", target: "restaurantes:whatsapp_agent" }));
     expect(await guard.agentBlockedBy("restaurantes:whatsapp_agent")).toBe("agente:restaurantes:whatsapp_agent");
     expect(await guard.agentBlockedBy("restaurantes:whatsapp_agent_escalated")).toBe("agente:restaurantes:whatsapp_agent");
-    expect(await guard.agentBlockedBy("hoteles:whatsapp_agent")).toBeNull();
+    expect(await guard.agentBlockedBy("restaurantes:cobranza_agent")).toBeNull();
     const global = createPlatformSwitchGuard(blocked({ scope: "global", target: "llm" }));
-    expect(await global.agentBlockedBy("hoteles:whatsapp_agent")).toBe("global:llm");
+    expect(await global.agentBlockedBy("restaurantes:cobranza_agent")).toBe("global:llm");
     expect(await global.cronBlockedBy("/internal/whatsapp/dispatch")).toBeNull();
   });
 
   it("cron: global:crons detiene todos; cron:<path> solo ese", async () => {
     const one = createPlatformSwitchGuard(blocked({ scope: "cron", target: "/internal/whatsapp/dispatch" }));
     expect(await one.cronBlockedBy("/internal/whatsapp/dispatch")).toBe("cron:/internal/whatsapp/dispatch");
-    expect(await one.cronBlockedBy("/internal/hoteles/night-audit")).toBeNull();
+    expect(await one.cronBlockedBy("/internal/restaurantes/tarea-de-prueba")).toBeNull();
     const all = createPlatformSwitchGuard(blocked({ scope: "global", target: "crons" }));
-    expect(await all.cronBlockedBy("/internal/hoteles/night-audit")).toBe("global:crons");
+    expect(await all.cronBlockedBy("/internal/restaurantes/tarea-de-prueba")).toBe("global:crons");
   });
 
   it("cachea por ttl, deduplica refrescos concurrentes y invalidate() fuerza la relectura", async () => {
@@ -86,18 +86,18 @@ describe("createPlatformSwitchGuard", () => {
     const guard = createPlatformSwitchGuard(
       async () => {
         if (fail) throw new Error("postgres caido");
-        return [{ scope: "agente", target: "citas:whatsapp_agent" }] as BlockedSwitch[];
+        return [{ scope: "agente", target: "restaurantes:whatsapp_agent" }] as BlockedSwitch[];
       },
       { ttlMs: 10_000, retryAfterErrorMs: 2_000, now: () => now, onError },
     );
-    expect(await guard.agentBlockedBy("citas:whatsapp_agent")).toBe("agente:citas:whatsapp_agent");
+    expect(await guard.agentBlockedBy("restaurantes:whatsapp_agent")).toBe("agente:restaurantes:whatsapp_agent");
     fail = true;
     now += 10_001;
-    expect(await guard.agentBlockedBy("citas:whatsapp_agent")).toBe("agente:citas:whatsapp_agent"); // ultimo bueno
+    expect(await guard.agentBlockedBy("restaurantes:whatsapp_agent")).toBe("agente:restaurantes:whatsapp_agent"); // ultimo bueno
     expect(onError).toHaveBeenCalledTimes(1);
     fail = false;
     now += 2_001;
-    expect(await guard.agentBlockedBy("hoteles:whatsapp_agent")).toBeNull();
+    expect(await guard.agentBlockedBy("restaurantes:cobranza_agent")).toBeNull();
 
     const nuncaCargo = createPlatformSwitchGuard(async () => { throw new Error("boom"); }, { onError: () => {}, now: () => 0 });
     expect(await nuncaCargo.agentBlockedBy("a:b")).toBeNull();
@@ -125,7 +125,7 @@ describe("withHeartbeat + interruptor de cron", () => {
   it("otro cron NO se ve afectado; sin guard el comportamiento es el de siempre", async () => {
     const guard = createPlatformSwitchGuard(async () => [{ scope: "cron", target: "/internal/whatsapp/dispatch" }]);
     const real = new Response("real");
-    expect(await withHeartbeat(depsCon(guard), "/internal/hoteles/night-audit", async () => real)()).toBe(real);
+    expect(await withHeartbeat(depsCon(guard), "/internal/restaurantes/tarea-de-prueba", async () => real)()).toBe(real);
     expect(await withHeartbeat(depsCon(undefined), "/internal/whatsapp/dispatch", async () => real)()).toBe(real);
   });
 
@@ -142,6 +142,6 @@ describe("interruptor del rol de reintento por guardia de cifras", () => {
   it("el rol <vertical>:data_chat_retry se detiene junto con su rol base <vertical>:data_chat", async () => {
     const guard = createPlatformSwitchGuard(async () => [{ scope: "agente", target: "restaurantes:data_chat" }]);
     expect(await guard.agentBlockedBy("restaurantes:data_chat_retry")).toBe("agente:restaurantes:data_chat");
-    expect(await guard.agentBlockedBy("hoteles:data_chat_retry")).toBeNull();
+    expect(await guard.agentBlockedBy("superadmin:data_chat_retry")).toBeNull();
   });
 });

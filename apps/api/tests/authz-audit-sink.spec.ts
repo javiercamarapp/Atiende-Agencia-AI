@@ -1,7 +1,5 @@
 // PersistentAuthzAuditSink -- ver production/authz-audit-sink.ts para el diseño
-// completo. A diferencia de ProductionDespachosAuditSink/
-// ProductionHotelesFraudeAuditSink (que asumen su migración ya aplicada en
-// producción), esta clase tiene una tercera responsabilidad propia:
+// completo. Tiene una responsabilidad propia además de escribir:
 // compatibilidad con la base SIN migrar (mandato de la tarea) -- estos tests
 // cubren justo eso, con un `TenancyEngine`/`TenantDbSession` falsos (nunca
 // Postgres real, eso lo cubre scripts/verify-superadmin-auditoria-denegaciones/).

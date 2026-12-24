@@ -1,5 +1,5 @@
 // Contrato de `vercel.json::headers` (cabeceras de la SPA estática). Solo lee el
-// archivo: no despliega nada. Ver docs/SEGURIDAD-CABECERAS.md.
+// archivo: no despliega nada.
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -15,9 +15,19 @@ const reglasGlobales = reglas.filter((r) => r.source === "/(.*)");
 const todas = new Map(reglasGlobales.flatMap((r) => r.headers.map((h) => [h.key.toLowerCase(), h.value] as const)));
 
 describe("vercel.json headers", () => {
-  it("aplica a todas las rutas: ya no hay excepciones por ruta (la tienda /pedir/* se eliminó)", () => {
+  it("las de seguridad aplican a TODAS las rutas: la unica regla por ruta es la cache de /assets y no toca ninguna de ellas", () => {
     expect(reglasGlobales.length).toBeGreaterThan(0);
-    expect(reglas.filter((r) => r.source !== "/(.*)").map((r) => r.source)).toEqual([]);
+    const porRuta = reglas.filter((r) => r.source !== "/(.*)");
+    expect(porRuta).toEqual([{ source: "/assets/(.*)", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }]);
+    expect(todas.has("cache-control")).toBe(false); // nunca en la regla global: index.html y /menu-pdf deben revalidarse
+  });
+
+  it("cache inmutable y comodin van JUNTOS: un /assets que ya no existe da 404, nunca index.html guardado un anio como si fuera el chunk", () => {
+    const rewrites = (config as { rewrites: { source: string; destination: string }[] }).rewrites;
+    const cae = (ruta: string) => rewrites.filter((r) => /[(]/.test(r.source)).find((r) => new RegExp(`^${r.source}$`).test(ruta))?.destination;
+    expect(cae("/assets/Pedidos-aB3dE5.js")).toBeUndefined();
+    for (const pantalla of ["/", "/restaurantes/x/pedidos", "/assets-del-negocio", "/login"]) expect(cae(pantalla), pantalla).toBe("/index.html");
+    expect(rewrites.at(-1)!.source).toBe("/((?!assets/).*)");
   });
 
   it("el microfono es self en la regla global (una SPA no relee la cabecera al navegar): nunca *, y lo demas sigue denegado", () => {
@@ -54,7 +64,8 @@ describe("vercel.json headers", () => {
   it("la CSP Report-Only cubre las fuentes reales de la SPA y no abre eval ni scripts inline", () => {
     const csp = todas.get("content-security-policy-report-only") ?? "";
     const directiva = (n: string) => csp.split(";").map((d) => d.trim()).find((d) => d.startsWith(`${n} `)) ?? "";
-    expect(directiva("script-src")).toBe("script-src 'self'");
+    // connect.facebook.net: SDK de Meta del alta de WhatsApp (whatsapp-embedded-signup.ts), el unico script de terceros.
+    expect(directiva("script-src")).toBe("script-src 'self' https://connect.facebook.net");
     expect(csp).not.toMatch(/unsafe-eval|unsafe-inline.*script-src/);
     expect(directiva("style-src")).toContain("https://fonts.googleapis.com");
     expect(directiva("font-src")).toContain("https://fonts.gstatic.com");
@@ -63,8 +74,29 @@ describe("vercel.json headers", () => {
     // Mapas (rediseño 14-dic): estilos y teselas de OpenFreeMap y satelite de EOX (CC-BY); el worker de maplibre se sirve del mismo origen.
     expect(directiva("connect-src")).toContain("https://tiles.openfreemap.org");
     expect(directiva("connect-src")).toContain("https://tiles.maps.eox.at");
+    // Llamada de prueba del agente de voz: el navegador abre el WebSocket de Gemini Live (packages/voice-core/src/gemini-live-provider.ts).
+    expect(directiva("connect-src")).toContain("wss://generativelanguage.googleapis.com");
+    expect(directiva("connect-src")).toContain("https://graph.facebook.com");
+    expect(directiva("frame-src")).toContain("https://www.facebook.com");
     expect(directiva("worker-src")).toBe("worker-src 'self'");
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
+  });
+});
+
+describe("la SPA no necesita blob: ni scripts en linea para activar la CSP", () => {
+  const web = resolve(__dirname, "../../web");
+  it("el worklet del microfono es un archivo del mismo origen", () => {
+    const codigo = readFileSync(resolve(web, "src/lib/voz/entorno-navegador.ts"), "utf8");
+    expect(codigo).not.toMatch(/createObjectURL|new Blob/);
+    const ruta = /RUTA_WORKLET = `\$\{import\.meta\.env\.BASE_URL\}([^`]+)`/.exec(codigo)?.[1];
+    expect(ruta).toBeDefined();
+    expect(readFileSync(resolve(web, "public", ruta!), "utf8")).toContain('registerProcessor("captura-pcm"');
+  });
+
+  it("index.html no trae scripts en linea ni manejadores on*", () => {
+    const html = readFileSync(resolve(web, "index.html"), "utf8").replace(/<!--[\s\S]*?-->/g, "");
+    expect(html).not.toMatch(/<script(?![^>]*\bsrc=)/);
+    expect(html).not.toMatch(/\son[a-z]+=/);
   });
 });

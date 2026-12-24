@@ -11,6 +11,7 @@ import { InMemoryAutopilotoRepository, InMemoryCierreRepository, InMemoryReparti
 import type { AutopilotoServicioDeps, PedidoMemoria } from "@atiende/domain-restaurantes";
 import { FakeSoftRestaurantAdapter, InMemoryComandaOutboxStore, type SoftRestaurantPort } from "@atiende/domain-restaurantes/softrestaurant";
 import type { InMemorySaludRepository } from "@atiende/db";
+import { conBaseSinMigrar } from "./support/base-sin-migrar.ts";
 import { buildApp } from "../src/app.ts";
 import { createPlatformSwitchGuard } from "../src/platform-switches.ts";
 import type { AppDeps } from "../src/deps.ts";
@@ -143,7 +144,7 @@ describe("QA-restaurantes-R2-automatizacion-06 (bis): avisos operativos y avisos
 
   it("sin fallos el latido queda 'ok' sin error", async () => {
     const t = await contextoAutopiloto();
-    await t.app.request("/internal/restaurantes/promover-programados", { method: "POST", headers: SECRET });
+    await buildApp(conBaseSinMigrar(t.deps)).request("/internal/restaurantes/promover-programados", { method: "POST", headers: SECRET });
     expect(await latido(t.deps, "/internal/restaurantes/promover-programados")).toMatchObject({ lastStatus: "ok" });
   });
 });
