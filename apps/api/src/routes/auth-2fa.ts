@@ -20,10 +20,10 @@ import {
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { StaffSecurityUnavailableError, TotpAlreadyEnrolledError, TotpNoPendingEnrollmentError, TotpNotEnrolledError, verifyPassword } from "@atiende/db";
 import { rateLimit } from "@atiende/core-ratelimit";
+import { avisarCambioDeCuenta } from "../correo-cuenta.ts";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
-import { checkSecondFactor, orUnavailable, requireSecurityRepo, throwForSecondFactor } from "../second-factor.ts";
-import type { SecondFactorInput } from "../second-factor.ts";
+import { checkSecondFactor, leerSegundoFactor, orUnavailable, requireSecurityRepo, throwForSecondFactor } from "../second-factor.ts";
 import type { AppDeps } from "../deps.ts";
 
 const ISSUER = "Atiende";
@@ -36,15 +36,6 @@ interface CodeBody {
   readonly scope?: unknown;
 }
 
-function pickSecondFactor(body: CodeBody): SecondFactorInput {
-  const code = typeof body.code === "string" ? body.code.trim() : undefined;
-  const backupCode = typeof body.backupCode === "string" ? body.backupCode.trim() : undefined;
-  if (!code && !backupCode) throw Errors.validation("Falta el código de 6 dígitos o un código de respaldo.");
-  if (code && code.length > 12) throw Errors.validation("code inválido.");
-  if (backupCode && backupCode.length > 24) throw Errors.validation("backupCode inválido.");
-  return backupCode ? { backupCode } : { code };
-}
-
 export function auth2faRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   const app = new Hono<CoreAuthHonoEnv>();
   app.use("/auth/2fa/*", authMiddleware(deps.env));
@@ -54,12 +45,16 @@ export function auth2faRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     if (!ok) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
   }
 
+  /** El inicio de sesion solo puede pedir el codigo con la 0116 (la fila de la cuenta trae `segundoFactorActivo`). Sin ella no se ofrece activarlo:
+   *  un factor que no protege la entrada seria una promesa falsa. */
+  const protegeLaEntrada = async (userId: string) => (await deps.coreRepo.findStaffById(userId))?.segundoFactorActivo !== undefined;
+
   /** Estado. `available: false` = la base todavia no tiene la migracion (la UI lo dice honestamente). */
   app.get("/auth/2fa/status", async (c) => {
     if (!deps.staffSecurityRepo) return c.json({ available: false, enabled: false, pending: false, lockedUntil: null, backupCodesRemaining: 0 });
     try {
       const status = await deps.staffSecurityRepo.getTotpStatus(c.get("userId"));
-      return c.json({ available: true, enabled: status.enrolled, pending: status.pending, lockedUntil: status.lockedUntil, backupCodesRemaining: status.backupCodesRemaining });
+      return c.json({ available: await protegeLaEntrada(c.get("userId")), enabled: status.enrolled, pending: status.pending, lockedUntil: status.lockedUntil, backupCodesRemaining: status.backupCodesRemaining });
     } catch (err) {
       if (err instanceof StaffSecurityUnavailableError) return c.json({ available: false, enabled: false, pending: false, lockedUntil: null, backupCodesRemaining: 0 });
       throw err;
@@ -70,6 +65,7 @@ export function auth2faRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.post("/auth/2fa/setup", async (c) => {
     const repo = requireSecurityRepo(deps);
     await throttle(c);
+    if (!(await protegeLaEntrada(c.get("userId")))) throw Errors.twoFactorUnavailable();
     const secret = generateTotpSecret();
     try {
       await orUnavailable(() => repo.beginTotpEnrollment(c.get("userId"), encryptStaffTotpSecret(secret, deps.env.jwtSecret)));
@@ -109,6 +105,7 @@ export function auth2faRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       if (err instanceof TotpNoPendingEnrollmentError) throw Errors.conflict("No hay un alta pendiente. Inicia la configuración de nuevo.");
       throw err;
     }
+    await avisarCambioDeCuenta(deps, c, { cambio: "dos_pasos_activada", userId });
     return c.json({ enabled: true, backupCodes }, 200);
   });
 
@@ -116,7 +113,7 @@ export function auth2faRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   app.post("/auth/2fa/backup-codes", async (c) => {
     const repo = requireSecurityRepo(deps);
     const body = await readJsonCapped<CodeBody>(c.req.raw, 2 * 1024);
-    const input = pickSecondFactor(body);
+    const input = leerSegundoFactor(body);
     await throttle(c);
     const userId = c.get("userId");
     const result = await orUnavailable(() => checkSecondFactor(deps, userId, input));
@@ -139,7 +136,7 @@ export function auth2faRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const repo = requireSecurityRepo(deps);
     const body = await readJsonCapped<CodeBody>(c.req.raw, 2 * 1024);
     if (typeof body.password !== "string" || body.password.length === 0) throw Errors.validation("password requerido.");
-    const input = pickSecondFactor(body);
+    const input = leerSegundoFactor(body);
     await throttle(c);
     const userId = c.get("userId");
     const staff = await deps.coreRepo.findStaffById(userId);
@@ -150,6 +147,7 @@ export function auth2faRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       throwForSecondFactor(result, status?.lockedUntil ?? undefined);
     }
     await orUnavailable(() => repo.disableTotp(userId));
+    await avisarCambioDeCuenta(deps, c, { cambio: "dos_pasos_desactivada", userId });
     return c.json({ enabled: false }, 200);
   });
 

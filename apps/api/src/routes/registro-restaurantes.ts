@@ -34,7 +34,7 @@ import {
   signOAuthState,
 } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { botonPildoraHtml, escapeHtml, renderCorreo } from "@atiende/core-email";
+import { correoEnlaceRegistro, correoYaTienesCuenta } from "@atiende/core-email";
 import { rateLimit } from "@atiende/core-ratelimit";
 import { correoConFormaValida, emitirNotificacion, RegistroAutoservicioError, RegistroAutoservicioNoDisponibleError } from "@atiende/db";
 import type { RegistroCompletado } from "@atiende/db";
@@ -186,40 +186,6 @@ async function enviarCorreo(deps: AppDeps, c: Context, to: string, subject: stri
   }
 }
 
-function correoEnlaceRegistro(to: string, nombreNegocio: string, url: string): { subject: string; html: string; text: string } {
-  const subject = "Confirma tu correo para crear tu restaurante en atiende";
-  const html = renderCorreo({
-    titulo: "Confirma tu correo y crea tu restaurante",
-    preheader: "El enlace expira en 30 minutos y solo funciona una vez.",
-    etiqueta: { texto: "Registro", color: "#1D4ED8" },
-    parrafosHtml: [
-      `Toca el botón para confirmar tu correo y crear <strong>${escapeHtml(nombreNegocio)}</strong> en atiende restaurantes. Empiezas con 14 días de prueba.`,
-      botonPildoraHtml(url, "Crear mi restaurante"),
-      `Si el botón no funciona, copia y pega este enlace en tu navegador:<br><span style="word-break:break-all;color:#1D4ED8;">${escapeHtml(url)}</span>`,
-    ],
-    nota: "Si tú no pediste este registro, ignora este correo: no se crea nada sin tu clic.",
-    piePorQueLlego: `Recibes este correo porque alguien pidió registrar un restaurante en atiende con la dirección ${to}.`,
-  });
-  const text = `Confirma tu correo y crea ${nombreNegocio} en atiende restaurantes (expira en 30 minutos, un solo uso):\n${url}\n\nSi tú no pediste este registro, ignora este correo.`;
-  return { subject, html, text };
-}
-
-function correoYaTienesCuenta(to: string, loginUrl: string): { subject: string; html: string; text: string } {
-  const subject = "Ya tienes una cuenta en atiende";
-  const html = renderCorreo({
-    titulo: "Ya tienes una cuenta en atiende",
-    preheader: "Entra con tu correo o con Google.",
-    etiqueta: { texto: "Registro", color: "#1D4ED8" },
-    parrafosHtml: [
-      "Alguien pidió registrar un restaurante con este correo, pero ya tienes una cuenta. Entra con tu correo o con Google:",
-      botonPildoraHtml(loginUrl, "Iniciar sesión"),
-    ],
-    nota: "Si tú no lo pediste, ignora este correo: tu cuenta no cambió.",
-    piePorQueLlego: `Recibes este correo porque se intentó registrar la dirección ${to} en atiende restaurantes.`,
-  });
-  return { subject, html, text: `Ya tienes una cuenta en atiende. Inicia sesión aquí: ${loginUrl}` };
-}
-
 /** Emite el codigo de intercambio de 60 s para el puente del navegador (mismo mecanismo que magic link y Google). */
 async function codigoDeIntercambio(deps: AppDeps, staffId: string): Promise<string> {
   const { tokenPlain, tokenHash } = generateInviteToken();
@@ -335,8 +301,8 @@ export function registroRestaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
     const existente = await deps.coreRepo.findStaffByEmail(correo);
     if (existente) {
       const loginUrl = new URL("/restaurantes/login", deps.env.appBaseUrl).toString();
-      const m = correoYaTienesCuenta(correo, loginUrl);
-      await enviarCorreo(deps, c, correo, m.subject, m.html, m.text);
+      const m = correoYaTienesCuenta({ para: correo, url: loginUrl });
+      await enviarCorreo(deps, c, correo, m.asunto, m.html, m.texto);
       return c.json({ ok: true, metodo: "correo" }, 202);
     }
     const { tokenPlain, tokenHash } = generateInviteToken();
@@ -349,8 +315,8 @@ export function registroRestaurantesRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
     }
     const url = new URL("/restaurantes/registro/confirmar", deps.env.appBaseUrl);
     url.hash = `token=${tokenPlain}`;
-    const m = correoEnlaceRegistro(correo, captura.nombreNegocio, url.toString());
-    await enviarCorreo(deps, c, correo, m.subject, m.html, m.text);
+    const m = correoEnlaceRegistro({ para: correo, nombreNegocio: captura.nombreNegocio, url: url.toString(), vigenciaMs: L.ttlCorreoMin * 60_000 });
+    await enviarCorreo(deps, c, correo, m.asunto, m.html, m.texto);
     return c.json({ ok: true, metodo: "correo" }, 202);
   });
 

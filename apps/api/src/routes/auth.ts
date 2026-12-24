@@ -1,26 +1,25 @@
 // Rutas núcleo de login — NO son de domain-restaurantes (ver diseño Fase 1 §5): el
 // JWT propio (@atiende/core-auth) es el mismo mecanismo para TODAS las verticales, así
 // que estas rutas viven en apps/api, y restaurantes es simplemente su primer
-// consumidor real. Mismo patrón que hoteles/apps/api/src/routes/auth.ts (ADR-004):
-// login por email+password contra `core.staff_user` (hash scrypt), JWT HS256 con exp
+// consumidor real. Login por email+password contra `core.staff_user` (hash scrypt), JWT HS256 con exp
 // corta + refresh.
 //
 // El Supabase de producción de restaurantes ya fue borrado (sin usuarios reales que
 // migrar) — no hace falta preservar magic-link ni OAuth de Google del origen
-// (AdminLogin.tsx); se adopta directamente el mismo login email+password que hoteles
-// ya prueba en producción.
+// (AdminLogin.tsx); se adopta directamente el login email+password.
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { avisarAceptacionInvitacionSuperadmin } from "./superadmin-organizaciones-equipo.ts";
-import { authMiddleware, hashInviteToken, signAccessToken, signRefreshToken, verifyRefreshToken } from "@atiende/core-auth";
+import { authMiddleware, generateInviteToken, hashInviteToken, signAccessToken, signRefreshToken, verifyRefreshToken } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import type { Vertical } from "@atiende/core-tenancy";
-import type { MembershipRow } from "@atiende/db";
+import type { MembershipRow, StaffUserRow } from "@atiende/db";
 import { hashPassword, verifyPassword, StaffInviteInvalidError, StaffSecurityUnavailableError } from "@atiende/db";
 import { getDefaultLoginLockout, rateLimit } from "@atiende/core-ratelimit";
 import { Errors } from "../errors.ts";
 import { readJsonCapped, requestActor } from "../http-security.ts";
 import { logEvent } from "../logger.ts";
+import { checkSecondFactor, leerSegundoFactor, orUnavailable, requireSecurityRepo, throwForSecondFactor } from "../second-factor.ts";
 import type { AppDeps } from "../deps.ts";
 
 // Hallazgo de auditoría (rubro 2, autenticación y sesión, severidad ALTA: "sin
@@ -48,6 +47,7 @@ const ACCEPT_INVITE_RATE_LIMIT = { max: 10, windowMs: 5 * 60_000 } as const;
 // legítimo canjea el código UNA vez al montar `GoogleCallback.tsx`; React
 // StrictMode puede montar el efecto dos veces en desarrollo, y una pestaña
 // duplicada/doble clic no debe verse como fuerza bruta.
+const SECOND_FACTOR_RATE_LIMIT = { max: 20, windowMs: 5 * 60_000 } as const;
 const EXCHANGE_CODE_RATE_LIMIT = { max: 30, windowMs: 5 * 60_000 } as const;
 // Vida corta a propósito (segundos, no minutos como `MAGIC_LINK_TTL_MS`): el
 // código viaja en la URL del redirect y el frontend lo canjea de inmediato al
@@ -122,9 +122,7 @@ async function registrarSesionBestEffort(deps: AppDeps, ctx: IssueSessionContext
 }
 
 /** Exportada para que `routes/auth-google.ts` emita EXACTAMENTE la misma forma de
- *  sesión tras un login con Google — nunca un mecanismo paralelo/duplicado (a
- *  diferencia de hoteles, que sí duplica esta función en su propio `auth-google.ts`
- *  por evitar un choque de merge entre correctores en paralelo de esa fase; aquí no
+ *  sesión tras un login con Google — nunca un mecanismo paralelo/duplicado (aquí no
  *  aplica el mismo riesgo, así que se prefiere una sola fuente de verdad). */
 /**
  * Contexto OPCIONAL para registrar la sesion emitida en `core.staff_session` (lista de "Sesiones
@@ -187,10 +185,9 @@ export async function issueSession(deps: AppDeps, staffId: string, email: string
   const memberships = await deps.coreRepo.findMembershipsByUserId(staffId);
   const disenos = await disenosBestEffort(deps, memberships);
   const first = memberships[0];
-  // Fase 1: un token corresponde a UNA organización activa (mismo patrón que
-  // hoteles). Un staff con memberships en varias organizaciones (ej. dueño de 2
+  // Fase 1: un token corresponde a UNA organización activa. Un staff con memberships en varias organizaciones (ej. dueño de 2
   // restaurantes distintos) elige después vía POST /auth/select-org — aquí se emite
-  // sesión para la primera por defecto, igual que hoteles hace hoy.
+  // sesión para la primera por defecto.
   const token = await signAccessToken(
     {
       sub: staffId,
@@ -217,6 +214,24 @@ export async function issueSession(deps: AppDeps, staffId: string, email: string
     fullName,
     organizations: organizacionesDeSesion(memberships, disenos),
   };
+}
+
+/**
+ * ÚNICA puerta por la que un inicio de sesión (contraseña, enlace por correo, Google, celular, invitación) obtiene tokens. Si la cuenta tiene un segundo
+ * factor activo NO entrega sesión: responde 403 `second_factor_required` con un reto de 5 minutos que se canjea en POST /auth/second-factor.
+ *
+ * - `segundoFactorActivo` viene en la fila que identificó a la persona (0116). `false` o ausente (base sin migrar, donde nadie puede activarlo): todo
+ *   igual que siempre, sin ninguna consulta extra. `true`: desde aquí cualquier fallo (reto que no se pudo crear, migración a medias) es un error,
+ *   nunca una sesión.
+ * - Lo que ya nace de una sesión (refresh, select-org, cambiar contraseña, cerrar las demás) sigue usando `issueSession`: no vuelve a pedir el código.
+ */
+export async function sesionOReto(deps: AppDeps, c: Context, staff: StaffUserRow): Promise<Response> {
+  if (staff.segundoFactorActivo !== true) return c.json(await issueSession(deps, staff.id, staff.email, staff.fullName, { c }), 200);
+  const repo = requireSecurityRepo(deps);
+  const { tokenPlain, tokenHash } = generateInviteToken();
+  const venceEn = await orUnavailable(() => repo.crearRetoAcceso(staff.id, tokenHash));
+  logEvent(c, "info", "inicio_sesion_pide_segundo_factor", { userId: staff.id });
+  return c.json({ code: "second_factor_required", message: "Escribe el código de tu app de autenticación para entrar.", reto: tokenPlain, venceEn }, 403);
 }
 
 export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
@@ -259,6 +274,30 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       throw Errors.forbidden("Todavía no confirmas tu correo. Revisa tu bandeja o pide que te reenvíen el enlace de verificación.");
     }
 
+    return sesionOReto(deps, c, staff);
+  });
+
+  /** Segundo paso del inicio de sesión: reto + código de la app o de recuperación. Sin sesión todavía; el reto es la prueba del primer paso. */
+  app.post("/auth/second-factor", async (c) => {
+    const body = await readJsonCapped<{ readonly reto?: unknown; readonly code?: unknown; readonly backupCode?: unknown }>(c.req.raw, 2 * 1024);
+    if (typeof body.reto !== "string" || body.reto.length < 20 || body.reto.length > 200) throw Errors.validation("reto requerido");
+    const factor = leerSegundoFactor(body);
+    const permitido = await rateLimit(`auth:second-factor:${requestActor(c.req.raw)}`, SECOND_FACTOR_RATE_LIMIT.max, SECOND_FACTOR_RATE_LIMIT.windowMs, { category: "auth:login" });
+    if (!permitido) throw Errors.tooManyRequests("Demasiados intentos. Intenta de nuevo en unos minutos.");
+    const repo = requireSecurityRepo(deps);
+    const hash = hashInviteToken(body.reto);
+
+    // 1) El reto dice de qué cuenta es (nunca el cliente) y gasta un intento antes de mirar el código.
+    const staffId = await orUnavailable(() => repo.intentarRetoAcceso(hash));
+    if (!staffId) throw Errors.retoAccesoVencido();
+    // 2) El código se comprueba contra ESA cuenta: mismo bloqueo por intentos y mismos códigos de un solo uso que /auth/2fa/*.
+    const resultado = await orUnavailable(() => checkSecondFactor(deps, staffId, factor));
+    if (resultado === "not_enrolled") throw Errors.retoAccesoVencido(); // lo quitó mientras tanto: que entre de nuevo, ya sin código
+    if (resultado !== "ok") throwForSecondFactor(resultado, resultado === "locked" ? ((await orUnavailable(() => repo.getTotpStatus(staffId))).lockedUntil ?? undefined) : undefined);
+    // 3) Un solo uso: de dos peticiones simultáneas solo una llega a la sesión.
+    if ((await orUnavailable(() => repo.consumirRetoAcceso(hash))) !== staffId) throw Errors.retoAccesoVencido();
+    const staff = await deps.coreRepo.findStaffById(staffId);
+    if (!staff) throw Errors.unauthorized();
     return c.json(await issueSession(deps, staff.id, staff.email, staff.fullName, { c }), 200);
   });
 
@@ -288,8 +327,7 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       throw Errors.unauthorized("Refresh token inválido o expirado.");
     }
 
-    // Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de
-    // hoteles"): un refresh token cuyo `jti` ya fue revocado (el staff cerró sesión
+    // Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel"): un refresh token cuyo `jti` ya fue revocado (el staff cerró sesión
     // con él vía POST /auth/logout, O el propio uso de este mismo token vía rotación
     // más abajo) no puede reemitir sesión, aunque el JWT en sí siga siendo
     // criptográficamente válido y no haya expirado todavía — sin este chequeo,
@@ -313,7 +351,7 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     }
 
     // BAJA DE EMPLEADO: NO se rechaza por "cero membresias" de forma global (eso dejaria sin sesion a usuarios legitimos que aun no tienen
-    // membresia: registro autoservicio, invitado antes de aceptar, flujos de hoteles/rentas/Google/select-org). La baja corta la reemision
+    // membresia: registro autoservicio, invitado antes de aceptar, flujos de Google/select-org). La baja corta la reemision
     // por el corte `sessionsRevokedAt` de arriba: restaurantes/admin-staff.ts lo fija al quedar la persona sin membresias.
     // Hallazgo de auditoría (rubro 2, severidad ALTA, "el refresh token vive 30 días
     // sin rotación"): se revoca el refresh token PRESENTADO antes de emitir uno nuevo
@@ -359,13 +397,11 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const staff = await deps.coreRepo.consumeAuthExchangeCode(hashInviteToken(raw.code));
     if (!staff) throw Errors.unauthorized("Código de intercambio inválido, ya usado, o expirado.");
 
-    return c.json(await issueSession(deps, staff.id, staff.email, staff.fullName, { c }), 200);
+    return sesionOReto(deps, c, staff);
   });
 
-  // Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel de
-  // hoteles" — HotelesShell.tsx no renderizaba ningún botón de cerrar sesión, y hasta
-  // esta pieza tampoco había NADA del lado del servidor que ese botón pudiera
-  // invalidar de verdad; `clearHotelesSession` solo borraba localStorage). Revoca el
+  // Hallazgo de auditoría (severidad ALTA, "sin logout explícito en el panel"): hasta esta pieza no había NADA del lado del servidor que ese botón
+  // pudiera invalidar de verdad, solo se borraba localStorage. Revoca el
   // refresh token presentado (por su `jti`, ver `core.revoked_refresh_token` en
   // `packages/db/migrations/0003_refresh_token_revocation.sql`) — a partir de este
   // punto ESE refresh token concreto ya no puede reemitir sesión vía /auth/refresh
@@ -482,8 +518,7 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
   // las rutas núcleo (no bajo /v1/restaurantes/...), por el MISMO motivo que el resto
   // de este archivo (cabecera): aceptar una invitación es login/registro (todavía sin
   // sesión, JWT propio genérico a las 6 verticales), no una acción de negocio de
-  // restaurantes — mismo principio que ya separa `owner-portal.ts` de
-  // `finanzas-statements.ts` en rentas. La ruta de CREAR la invitación (Fase 10, solo
+  // restaurantes. La ruta de CREAR la invitación (Fase 10, solo
   // owner/admin de un vertical ya autenticado) sí es vertical-específica en esta
   // pasada y vive en `routes/verticals/restaurantes/admin-staff.ts` — ver el
   // comentario de cabecera de ese archivo para la decisión de diseño completa
@@ -518,7 +553,10 @@ export function authRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
 
     // Sesión inmediata (mismo `issueSession` que login/refresh) — el invitado queda
     // "vinculado" Y autenticado en una sola llamada, sin un paso extra de login.
-    return c.json(await issueSession(deps, result.staffId, result.email, fullName, { c }), 200);
+    // La invitación puede ser para una cuenta que ya existía y tiene segundo factor: también pasa por la puerta.
+    const staff = await deps.coreRepo.findStaffById(result.staffId);
+    if (!staff) throw Errors.unauthorized();
+    return sesionOReto(deps, c, staff);
   });
 
   return app;

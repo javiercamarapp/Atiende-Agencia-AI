@@ -4,7 +4,7 @@
 //
 //   GET  /auth/login-telefono/estado     -- { disponible }  (bandera encendida + plantilla `codigo_acceso` aprobada en alguna organizacion).
 //   POST /auth/login-telefono/solicitar  -- SIEMPRE el mismo 200 { ok, expiraEnSegundos }, exista o no la cuenta (sin enumeracion).
-//   POST /auth/login-telefono/verificar  -- mismo 401 para cualquier fallo; exito = la MISMA sesion que /auth/login (`issueSession`).
+//   POST /auth/login-telefono/verificar  -- mismo 401 para cualquier fallo; exito = la MISMA sesion que /auth/login (`sesionOReto`).
 //
 // Reglas que esta ruta cuida (el resto vive en la base): sin bandera o sin plantilla aprobada -> 503 "no disponible aun" identico para
 // todos y NO se envia nada; el mensaje sale solo como plantilla (`solo_plantilla`), nunca como texto libre; el telefono y la IP solo
@@ -22,7 +22,7 @@ import type { AppDeps } from "../deps.ts";
 import { CODIGO_MAX_INTENTOS, CODIGO_TTL_SEGUNDOS, derivarLlave, generarCodigo, generarSal, hashCodigo, iguales, normalizarCodigoIngresado, pseudonimo } from "../login-telefono/codigo.ts";
 import { normalizarTelefonoMx } from "../login-telefono/telefono.ts";
 import { dispatchWhatsAppVertical } from "./internal/whatsapp-dispatch.ts";
-import { issueSession } from "./auth.ts";
+import { sesionOReto } from "./auth.ts";
 
 const MENSAJE_NO_DISPONIBLE = "El acceso con celular todavía no está disponible. Entra con tu correo o pídele ayuda a tu encargado.";
 const MENSAJE_CODIGO_MALO = "Código incorrecto o vencido. Pide uno nuevo.";
@@ -196,8 +196,10 @@ export function authLoginTelefonoRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
       throw Errors.unauthorized(MENSAJE_CODIGO_MALO);
     }
     await lockout.recordSuccess(lockKey);
-    // MISMA sesion que /auth/login: mismos tiempos de vida, registro de sesion y revocacion.
-    return c.json(await issueSession(deps, staff.id, staff.email, staff.fullName, { c }), 200);
+    // MISMA puerta que /auth/login: misma sesion y, si la cuenta tiene segundo factor activo, el mismo reto. La fila completa se lee por id.
+    const cuenta = await deps.coreRepo.findStaffById(staff.id);
+    if (!cuenta) throw Errors.unauthorized(MENSAJE_CODIGO_MALO);
+    return sesionOReto(deps, c, cuenta);
   });
 
   return app;
