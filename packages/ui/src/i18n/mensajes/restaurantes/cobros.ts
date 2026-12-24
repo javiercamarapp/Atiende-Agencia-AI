@@ -2,6 +2,8 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Cobros y conciliación (N4, migracion 117). Ingles: `en/restaurantes/cobros.ts`. */
 export const restaurantesCobros = {
+  "restaurantes.cobros.grafica.dias": "Cobrado por día",
+  "restaurantes.cobros.grafica.metodo": "Por método de pago",
   "restaurantes.cobros.titulo": "Cobros y conciliación",
   "restaurantes.cobros.descripcion": "Lo cobrado por método y sucursal, contra el cierre, SoftRestaurant y las plataformas.",
   "restaurantes.cobros.alcance": "Alcance",

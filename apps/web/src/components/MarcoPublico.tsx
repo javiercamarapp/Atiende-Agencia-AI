@@ -22,7 +22,7 @@ export function MarcoPublico({ titulo, descripcion, children, ancho = "form" }: 
         <header className="flex items-center">
           <AtiendeWordmark markClassName="h-6 w-auto" className="[&>span]:text-xl [&>span]:leading-6" />
         </header>
-        <section className="flex flex-col gap-4 card p-5 shadow-card">
+        <section className="flex flex-col gap-4 card p-5">
           <div>
             <h1 className="font-display text-xl font-semibold text-foreground">{titulo}</h1>
             {descripcion && <p className="mt-1 text-ui text-muted-foreground">{descripcion}</p>}

@@ -3,7 +3,7 @@
 // Las metas las edita solo el dueno (PUT kpis/operacion/metas, con bitacora). API: lib/reportes-ops-client.ts.
 import { useEffect, useState } from "react";
 import { ChefHat, Clock, Lock, MessageSquareWarning, PackageX, Target, XCircle } from "lucide-react";
-import { Button, CargandoLogo, EstadoError, EstadoVacio, FormDialog, FormField, Input, PageContainer, PageHeader, StatCard, notify, useT } from "@atiende/ui";
+import { BarrasH, ChartCard, Button, CargandoLogo, EstadoError, EstadoVacio, FormDialog, FormField, Input, PageContainer, PageHeader, StatCard, notify, useT } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesReportesOps } from "@atiende/ui/i18n/restaurantes/reportesOps";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
@@ -86,7 +86,7 @@ export function IndicadoresOperacionPage({ apiBaseUrl, token, propertyId, role, 
       {gestion && estado.fase === "error" ? <EstadoError titulo={t("restaurantes.reportesOps.ind.error")} mensaje={estado.mensaje} onReintentar={() => setVuelta((n) => n + 1)} /> : null}
       {gestion && estado.fase === "ok" && !estado.datos.disponible ? <EstadoVacio titulo={t("restaurantes.reportesOps.noDisponible")} mensaje={estado.datos.motivo} /> : null}
       {datos ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 min-[1100px]:grid-cols-3 ds3-escalon" data-testid="indicadores-operacion">
+        <div className="kpis k3" data-testid="indicadores-operacion">
           {datos.indicadores.map((i) => (
             <TarjetaIndicador key={i.clave} indicador={i} pct={pct} />
           ))}
@@ -110,6 +110,27 @@ export function IndicadoresOperacionPage({ apiBaseUrl, token, propertyId, role, 
             nota={t("restaurantes.reportesOps.ind.agotados.nota", { hoy: f.numero(datos.productos.agotadosHoy), disponibles: f.numero(datos.productos.disponibles) })}
           />
         </div>
+      ) : null}
+      {datos && datos.indicadores.some((i) => i.valor !== null) ? (
+        <ChartCard titulo={t("restaurantes.reportesOps.ind.grafica")}>
+          <div className="grid g3">
+            {datos.indicadores
+              .filter((i) => i.valor !== null)
+              .map((i) => (
+                <div key={i.clave} className="min-w-0">
+                  <h4 className="mb-2 text-ui font-semibold text-foreground">{t(`restaurantes.reportesOps.ind.${i.clave}`)}</h4>
+                  <BarrasH
+                    formato={pct}
+                    filas={[
+                      { etiqueta: t("restaurantes.reportesOps.ind.grafica.actual"), valor: i.valor ?? 0 },
+                      ...(i.anterior === null ? [] : [{ etiqueta: t("restaurantes.reportesOps.ind.grafica.anterior"), valor: i.anterior }]),
+                      ...(i.meta === null ? [] : [{ etiqueta: t("restaurantes.reportesOps.ind.grafica.meta"), valor: i.meta / 100 }]),
+                    ]}
+                  />
+                </div>
+              ))}
+          </div>
+        </ChartCard>
       ) : null}
       {datos && editando ? (
         <DialogoMetas

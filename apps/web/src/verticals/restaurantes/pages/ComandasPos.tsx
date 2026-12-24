@@ -256,9 +256,9 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
             </Callout>
           )}
           <Card>
-            <CardContent className="flex flex-wrap items-end justify-between gap-3 p-4">
+            <CardContent className="flex flex-wrap items-center justify-between gap-3 p-[18px]">
               <div>
-                <p className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.comandas.modoEfectivo")}</p>
+                <p className="li-t">{t("restaurantes.comandas.modoEfectivo")}</p>
                 <p className="m-0 mt-0.5 text-xs text-muted-foreground" data-testid="pos-modo-actual">
                   {t("restaurantes.comandas.adaptador", { modo: t(ETIQUETA_MODO[config.modo]), nombre: config.adaptador.nombre, real: t(real ? "restaurantes.comandas.adaptadorReal" : "restaurantes.comandas.adaptadorNoReal") })}
                 </p>
@@ -322,12 +322,12 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
         {cola && !cola.disponible && <EstadoVacio mensaje={t("restaurantes.comandas.colaNoDisponible")} />}
         {cola && cola.disponible && cola.comandas.length === 0 && <EstadoVacio mensaje={t("restaurantes.comandas.vacio")} />}
 
-        <div className="flex flex-col gap-2.5">
+        <div className="grid g3 items-start empty:hidden">
           {cola?.comandas.map((c) => {
             const p = c.comanda;
             return (
               <Card key={c.id} data-testid={`comanda-${c.id}`}>
-                <CardContent className="p-4">
+                <CardContent className="p-[18px]">
                   <div className="flex flex-wrap justify-between gap-2">
                     <div>
                       <p className="m-0 font-semibold text-foreground">
@@ -350,7 +350,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
                   <ul className="m-0 mt-2 list-none p-0 text-sm text-foreground">
                     {p.items.map((it, i) => (
                       <li key={i}>
-                        {it.cantidad}× <span className="font-mono text-xs">{it.codigo}</span>
+                        {it.cantidad}× <span className="text-xs">{it.codigo}</span>
                         {it.nombre ? ` ${it.nombre}` : ""}
                         {it.modificadores.length > 0 && <span className="text-xs text-muted-foreground"> · {it.modificadores.map((m) => m.nombre ?? m.codigo).join(", ")}</span>}
                         {it.nota && <span className="text-xs text-muted-foreground">{t("restaurantes.comandas.nota", { nota: it.nota })}</span>}
@@ -396,7 +396,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
 
       {esAdmin && config && (
         <section className="flex flex-col gap-2" aria-label={t("restaurantes.comandas.umbral.titulo")}>
-          <p className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.comandas.umbral.titulo")}</p>
+          <h2 className="sec-t">{t("restaurantes.comandas.umbral.titulo")}</h2>
           <p className="m-0 text-xs text-muted-foreground">
             {t("restaurantes.comandas.umbral.texto", { min: config.umbralCapturaManual.porOmisionMin })}
           </p>
@@ -407,14 +407,13 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
           ) : sucursales.length === 0 ? (
             <EstadoVacio mensaje={t("restaurantes.comandas.umbral.sinSucursales")} />
           ) : (
-            <div className="flex flex-col gap-2">
+            <div className="card filas">
               {sucursales.map((s) => {
                 const actual = config.umbralCapturaManual.porSucursal[s.propertyId];
                 return (
-                  <Card key={s.propertyId}>
-                    <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3">
+                  <div key={s.propertyId} className="fila">
                       <div>
-                        <p className="m-0 text-sm font-semibold text-foreground">{s.name}</p>
+                        <p className="li-t">{s.name}</p>
                         <p className="m-0 mt-0.5 text-xs text-muted-foreground">{actual === undefined ? t("restaurantes.comandas.umbral.sinConfigurar", { min: config.umbralCapturaManual.porOmisionMin }) : t("restaurantes.comandas.umbral.min", { min: actual })}</p>
                       </div>
                       <div className="flex items-center gap-2">
@@ -433,8 +432,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
 
                         </Button>
                       </div>
-                    </CardContent>
-                  </Card>
+                    </div>
                 );
               })}
             </div>

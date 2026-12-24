@@ -11,7 +11,7 @@ export function BarraCanales({ canales }: { readonly canales: readonly CanalTurn
   return (
     <Card>
       <CardContent className="flex flex-col gap-3 p-4">
-        <h2 className="m-0 text-base font-semibold text-foreground">{t("restaurantes.operacion.turno.porCanal")}</h2>
+        <h2 className="sec-t">{t("restaurantes.operacion.turno.porCanal")}</h2>
         {canales.length === 0 ? (
           <p className="m-0 text-sm text-muted-foreground">{t("restaurantes.operacion.turno.porCanalVacio")}</p>
 

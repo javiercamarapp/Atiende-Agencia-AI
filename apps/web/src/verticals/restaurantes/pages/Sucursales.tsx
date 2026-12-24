@@ -149,7 +149,7 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug }:
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
       {!branches && !error && <EstadoCargando etiqueta={t("restaurantes.sucursales.cargando")} />}
 
-      <div className="flex flex-col gap-3">
+      <div className="grid g3 items-start">
         {branches?.map((b) => {
           const validacion = validacionDe(b);
           // El error se anuncia al salir del campo o al intentar guardar, no en cada tecla.
@@ -158,11 +158,11 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug }:
           const avisoYucatan = zonaHoraria === "America/Merida" && !validacion.errorLat && !validacion.errorLng && validacion.lat !== null && validacion.lng !== null && fueraDeYucatan(validacion.lat, validacion.lng);
           const hrefMapaDraft = validacion.errorLat || validacion.errorLng ? null : urlVerEnMapa(validacion.lat, validacion.lng);
           return (
-          <Card key={b.propertyId}>
-            <CardContent className="p-4">
+          <Card key={b.propertyId} className={editing === b.propertyId || reglasAbiertas === b.propertyId ? "col-span-full" : undefined}>
+            <CardContent className="p-[18px]">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <p className="m-0 font-semibold text-foreground">{b.name}</p>
+                  <p className="sec-t">{b.name}</p>
                   <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                     <span>/{b.slug} ·</span>
                     <StatusBadge tone={b.status === "active" ? "success" : "danger"}>{t(b.status === "active" ? "restaurantes.sucursales.activa" : "restaurantes.sucursales.inactiva")}</StatusBadge>

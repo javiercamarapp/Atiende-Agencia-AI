@@ -296,12 +296,12 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
       {notice && <p className="m-0 text-xs text-muted-foreground">{notice}</p>}
 
       <section className="flex flex-col gap-2">
-        <h3 className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.reglas.horario")}</h3>
+        <h3 className="sec-t">{t("restaurantes.reglas.horario")}</h3>
         <p className="m-0 text-xs text-muted-foreground">
           {t("restaurantes.reglas.horarioAyuda")}
         </p>
         {turnos.map((turno, index) => (
-          <div key={index} className="flex flex-col gap-2 rounded-md border border-border p-2">
+          <div key={index} className="flex flex-col gap-2 sub">
             <div className="flex flex-wrap gap-2" role="group" aria-label={t("restaurantes.reglas.diasTurno", { n: index + 1 })}>
               {NOMBRES_DIAS.map((nombre, dia) => (
                 <Checkbox key={dia} label={nombre} wrapperClassName="text-xs" checked={turno.dias.includes(dia)} onChange={() => toggleDia(index, dia)} />
@@ -373,7 +373,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
       </section>
 
       <section className="flex flex-col gap-2">
-        <h3 className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.reglas.zonas")}</h3>
+        <h3 className="sec-t">{t("restaurantes.reglas.zonas")}</h3>
         <p className="m-0 text-xs text-muted-foreground">
           {t("restaurantes.reglas.zonasAyuda")}
         </p>
@@ -413,7 +413,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
       <EnvioDomicilioSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={branchId} />
 
       <section className="flex flex-col gap-2 border-t border-border pt-3" data-testid={`puentes-${branchId}`}>
-        <h3 className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.reglas.puentes")}</h3>
+        <h3 className="sec-t">{t("restaurantes.reglas.puentes")}</h3>
         <p className="m-0 text-xs text-muted-foreground">
           {t("restaurantes.reglas.puentesAyuda")}
         </p>
@@ -467,7 +467,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
       </section>
 
       <section className="flex flex-col gap-2 border-t border-border pt-3" data-testid={`agente-whatsapp-${branchId}`}>
-        <h3 className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.reglas.agente")}</h3>
+        <h3 className="sec-t">{t("restaurantes.reglas.agente")}</h3>
         {errorAgente ? (
           <EstadoError titulo={t("restaurantes.reglas.agente.noLeido")} mensaje={errorAgente} compacto className="w-full" />
         ) : agente === null ? (

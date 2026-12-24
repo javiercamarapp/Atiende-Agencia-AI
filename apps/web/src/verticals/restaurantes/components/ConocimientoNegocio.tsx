@@ -223,7 +223,7 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
           {t("restaurantes.conocimiento.descripcion", { canal: t(canal === "voz" ? "restaurantes.conocimiento.canalVoz" : "restaurantes.conocimiento.canalWhatsapp") })}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-3 p-4 pt-0">
+      <CardContent className="flex flex-col gap-3">
         {error && <EstadoError mensaje={error} onReintentar={() => setRecarga((n) => n + 1)} />}
         {!lista && !error && <EstadoCargando etiqueta={t("restaurantes.conocimiento.cargando")} />}
         {lista && !lista.disponible && (
@@ -246,7 +246,7 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
 
             {borradores.length > 0 && (
               <section aria-label={t("restaurantes.conocimiento.borradores")} className="flex flex-col gap-2">
-                <h3 className="m-0 text-sm font-semibold">{t("restaurantes.conocimiento.borradores")}</h3>
+                <h3 className="sec-t">{t("restaurantes.conocimiento.borradores")}</h3>
                 <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.conocimiento.borradoresAyuda")}</p>
                 <ul className="m-0 flex list-none flex-col gap-2 p-0">{borradores.map(fila)}</ul>
               </section>
@@ -254,7 +254,7 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
 
             <section aria-label={t("restaurantes.conocimiento.entradasAria")} className="flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="m-0 text-sm font-semibold">{t("restaurantes.conocimiento.entradas")}</h3>
+                <h3 className="sec-t">{t("restaurantes.conocimiento.entradas")}</h3>
                 <span data-testid="conocimiento-uso" className="text-xs text-muted-foreground">
                   {t("restaurantes.conocimiento.enUso", { usados: entero(caracteres), tope: entero(lista.topeCaracteres) })}
                 </span>
@@ -278,7 +278,7 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
               </div>
             ) : (
               <section aria-label={t(form.id ? "restaurantes.conocimiento.editar" : "restaurantes.conocimiento.nueva")} className="flex flex-col gap-3 rounded-card border border-border p-3">
-                <h3 className="m-0 text-sm font-semibold">{t(form.id ? "restaurantes.conocimiento.editar" : "restaurantes.conocimiento.nueva")}</h3>
+                <h3 className="sec-t">{t(form.id ? "restaurantes.conocimiento.editar" : "restaurantes.conocimiento.nueva")}</h3>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <FormField label={t("restaurantes.conocimiento.campoTitulo")} hint={`${form.titulo.length}/${TITULO_MAX}`}>
                     <Input value={form.titulo} maxLength={TITULO_MAX} placeholder={t("restaurantes.conocimiento.tituloEjemplo")} onChange={(e) => cambiar("titulo", e.target.value)} />

@@ -286,50 +286,10 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
         <Callout tone="info">{t("restaurantes.productos.soloStaff")}</Callout>
       )}
 
-      {categories && (puedeEditarCatalogo || categories.length > 0) && (
-        <Card>
-          <CardHeader className="p-4 pb-3">
-            <CardTitle>{t("restaurantes.productos.categorias")}</CardTitle>
-          </CardHeader>
-          <CardContent className="p-4 pt-0">
-            {categories.length === 0 ? (
-              <p className="text-sm text-muted-foreground">{t("restaurantes.productos.sinCategorias")}</p>
-            ) : (
-              <CategoriasCatalogo
-                categorias={categories}
-                puedeEditar={puedeEditarCatalogo}
-                apiBaseUrl={apiBaseUrl}
-                token={token}
-                propertyId={propertyId}
-                onCambio={load}
-              />
-            )}
-            {marks && categories.length > 0 && (
-              <fieldset className="mt-3 flex flex-col gap-1.5 border-0 p-0">
-                <legend className="mb-1 p-0 text-xs text-muted-foreground">{t("restaurantes.productos.noDomicilioLeyenda")}</legend>
-                <div className="flex flex-wrap gap-3">
-                  {categories.map((c) => (
-                    <Checkbox
-                      key={c.id}
-                      aria-label={t("restaurantes.productos.noDomicilioAria", { nombre: c.name })}
-                      label={c.name}
-                      wrapperClassName="text-xs"
-                      checked={marks.categoryIds.includes(c.id)}
-                      onChange={() => void handleToggleNoDomicilio("categorias", c.id, marks.categoryIds.includes(c.id))}
-                      disabled={savingId === c.id || !puedeEditarCatalogo}
-                      title={puedeEditarCatalogo ? undefined : t("restaurantes.productos.soloDuenoRegla")}
-                    />
-                  ))}
-                </div>
-              </fieldset>
-            )}
-          </CardContent>
-        </Card>
-      )}
-
+      <div className="grid items-start gap-[var(--gap)] min-[1181px]:grid-cols-[minmax(0,1fr)_290px]">
       {(products || !error) && (
         <Card>
-          <CardHeader className="p-3 pb-2">
+          <CardHeader className="pb-2">
             <CardTitle>{t("restaurantes.productos.catalogo")}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -436,6 +396,48 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
           </CardContent>
         </Card>
       )}
+
+      {categories && (puedeEditarCatalogo || categories.length > 0) && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("restaurantes.productos.categorias")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {categories.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t("restaurantes.productos.sinCategorias")}</p>
+            ) : (
+              <CategoriasCatalogo
+                categorias={categories}
+                puedeEditar={puedeEditarCatalogo}
+                apiBaseUrl={apiBaseUrl}
+                token={token}
+                propertyId={propertyId}
+                onCambio={load}
+              />
+            )}
+            {marks && categories.length > 0 && (
+              <fieldset className="mt-3 flex flex-col gap-1.5 border-0 p-0">
+                <legend className="mb-1 p-0 text-xs text-muted-foreground">{t("restaurantes.productos.noDomicilioLeyenda")}</legend>
+                <div className="flex flex-wrap gap-3">
+                  {categories.map((c) => (
+                    <Checkbox
+                      key={c.id}
+                      aria-label={t("restaurantes.productos.noDomicilioAria", { nombre: c.name })}
+                      label={c.name}
+                      wrapperClassName="text-xs"
+                      checked={marks.categoryIds.includes(c.id)}
+                      onChange={() => void handleToggleNoDomicilio("categorias", c.id, marks.categoryIds.includes(c.id))}
+                      disabled={savingId === c.id || !puedeEditarCatalogo}
+                      title={puedeEditarCatalogo ? undefined : t("restaurantes.productos.soloDuenoRegla")}
+                    />
+                  ))}
+                </div>
+              </fieldset>
+            )}
+          </CardContent>
+        </Card>
+      )}
+      </div>
 
       {puedeEditarCatalogo && (
         <ImportarMenuDialog open={dialogoImportar} onOpenChange={setDialogoImportar} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} onTerminado={() => void load()} />

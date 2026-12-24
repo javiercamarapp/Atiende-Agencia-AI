@@ -368,7 +368,7 @@ export function DataTable<T>({
       )}
 
       {(pag || seleccionable) && (
-        <div className="flex flex-wrap items-center justify-between gap-2.5 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 px-[18px] py-2.5 text-xs text-muted-foreground">
           <p role="status" aria-live="polite">
             {seleccionable && seleccion.size > 0 ? t("datos.tabla.seleccionadas", { count: seleccion.size }) : ""}
             {ordenadas.length === 0 ? t("datos.tabla.sinResultados") : t("datos.tabla.mostrando", { desde, hasta, total: ordenadas.length })}

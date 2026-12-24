@@ -91,7 +91,7 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
                     <li
                       key={dia}
                       aria-current={esHoy ? "date" : undefined}
-                      className={`flex min-h-24 flex-col gap-1 rounded-2xl border bg-card p-3 shadow-card ${esHoy ? "border-action" : "border-border"}`}
+                      className={`flex min-h-24 flex-col gap-1 rounded-2xl border bg-card p-3 ${esHoy ? "border-action" : "border-border"}`}
                     >
                       <span className="flex min-h-5 items-center justify-between text-xs font-semibold text-muted-foreground">
                         {NOMBRES_DIAS[dia]}
@@ -113,8 +113,8 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
               </ol>
             )}
           </section>
-          <section aria-label={t("restaurantes.enVivo.horarios.puentes")} className="flex flex-col gap-2 card p-3 shadow-card">
-            <h2 className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.enVivo.horarios.puentes")}</h2>
+          <section aria-label={t("restaurantes.enVivo.horarios.puentes")} className="flex flex-col gap-2 card p-3">
+            <h2 className="sec-t">{t("restaurantes.enVivo.horarios.puentes")}</h2>
             {puentesProximos(estado.puentes, propertyId, hoy).length === 0 ? (
               <EstadoVacio variante="fila" compacto mensaje={t("restaurantes.enVivo.horarios.sinPuentes")} />
             ) : (

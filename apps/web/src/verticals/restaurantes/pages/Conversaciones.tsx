@@ -3,8 +3,8 @@
 // callbacks. Contrato: lib/conversaciones-client.ts. Tres estados honestos: cargando, `disponible: false` (la
 // migracion 028 todavia no esta aplicada: NUNCA se confunde con una bandeja vacia) y datos.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { MessageSquare } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
+import { MessageSquare, Phone, UserRoundCheck } from "lucide-react";
+import { AvisoFila, Button, EstadoCargando, EstadoError, EstadoVacio, Input, Selector, PageContainer, PageHeader, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Textarea, cn, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
 import { restaurantesConversaciones } from "@atiende/ui/i18n/restaurantes/conversaciones";
 import {
   CANAL_LABEL,
@@ -73,7 +73,11 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
     (async () => {
       try {
         const b = await fetchBandeja(fetch, apiBaseUrl, token, propertyId, { estado, canal });
-        if (!cancelado) setData(b);
+        if (cancelado) return;
+        setData(b);
+        const primera = b.items[0];
+        // En escritorio la primera conversacion se abre sola (solo lectura); en el movil la lista va primero.
+        if (primera && window.matchMedia?.("(min-width: 1001px)").matches) setSeleccion((x) => x ?? { canal: primera.canal, id: primera.conversationId });
       } catch (err) {
         if (!cancelado) setError(mensaje(err, t("restaurantes.conversaciones.error.bandeja")));
       }
@@ -95,27 +99,22 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
 
         <TabsContent value="bandeja" className="flex flex-col gap-4">
           {data && (
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("restaurantes.conversaciones.guardia.titulo")}</CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm">
-                {data.cobertura.sinCobertura ? (
-                  <p className="m-0 text-destructive">{t("restaurantes.conversaciones.guardia.nadie")}</p>
-                ) : (
-                  <ul className="m-0 pl-4">
-                    {data.cobertura.guardia.map((g) => (
-                      <li key={g.userId}>
-                        {g.nombre ?? t("restaurantes.conversaciones.guardia.sinNombre")} — {g.turno} ({g.orden === 1 ? t("restaurantes.conversaciones.guardia.principal") : t("restaurantes.conversaciones.guardia.respaldo", { n: g.orden - 1 })})
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
+            <AvisoFila icono={UserRoundCheck} aria-label={t("restaurantes.conversaciones.guardia.titulo")}>
+              <span className="font-normal text-muted-foreground">{t("restaurantes.conversaciones.guardia.titulo")}: </span>
+              {data.cobertura.sinCobertura ? (
+                <span className="text-destructive">{t("restaurantes.conversaciones.guardia.nadie")}</span>
+              ) : (
+                data.cobertura.guardia.map((g, i) => (
+                  <span key={g.userId}>
+                    {i > 0 ? " · " : ""}
+                    {g.nombre ?? t("restaurantes.conversaciones.guardia.sinNombre")} — {g.turno} ({g.orden === 1 ? t("restaurantes.conversaciones.guardia.principal") : t("restaurantes.conversaciones.guardia.respaldo", { n: g.orden - 1 })})
+                  </span>
+                ))
+              )}
+            </AvisoFila>
           )}
 
-          <div className="flex flex-wrap gap-3">
+          <div className="flex flex-wrap gap-2">
             <Selector aria-label={t("restaurantes.conversaciones.filtro.estado")} value={estado} onChange={(e) => setEstado(e.target.value as HandoffEstado | "")} wrapperClassName="w-auto min-w-48">
               <option value="">{t("restaurantes.conversaciones.filtro.todosEstados")}</option>
               {(Object.keys(ESTADO_LABEL) as HandoffEstado[]).map((e) => (
@@ -139,13 +138,19 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
           {!error && data && data.disponible && data.items.length === 0 && <EstadoVacio icon={MessageSquare} titulo={t("restaurantes.conversaciones.vacio.titulo")} mensaje={t("restaurantes.conversaciones.vacio.mensaje")} />}
 
           {!error && data && data.disponible && data.items.length > 0 && (
-            <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-              <ul className="m-0 p-0 list-none flex flex-col gap-2" aria-label={t("restaurantes.conversaciones.lista")}>
-                {data.items.map((i) => (
-                  <FilaConversacion key={`${i.canal}:${i.conversationId}`} item={i} activa={seleccion?.id === i.conversationId} onElegir={() => setSeleccion({ canal: i.canal, id: i.conversationId })} />
-                ))}
-              </ul>
-              {seleccion ? <DetalleConversacion key={`${seleccion.canal}:${seleccion.id}`} ctx={ctx} canal={seleccion.canal} conversationId={seleccion.id} onCambio={recargar} /> : <p className="m-0 text-sm text-muted-foreground">{t("restaurantes.conversaciones.elige")}</p>}
+            <div className="conv">
+              <section className="card conv-l" aria-label={t("restaurantes.conversaciones.lista")}>
+                <ul>
+                  {data.items.map((i) => (
+                    <FilaConversacion key={`${i.canal}:${i.conversationId}`} item={i} activa={seleccion?.id === i.conversationId} onElegir={() => setSeleccion({ canal: i.canal, id: i.conversationId })} />
+                  ))}
+                </ul>
+              </section>
+              {seleccion ? (
+                <DetalleConversacion key={`${seleccion.canal}:${seleccion.id}`} ctx={ctx} canal={seleccion.canal} conversationId={seleccion.id} onCambio={recargar} />
+              ) : (
+                <EstadoVacio icon={MessageSquare} mensaje={t("restaurantes.conversaciones.elige")} />
+              )}
             </div>
           )}
         </TabsContent>
@@ -163,20 +168,21 @@ function FilaConversacion({ item, activa, onElegir }: { item: BandejaItemWire; a
   const esc = textoEscalacion(item.escalacion);
   return (
     <li>
-      <button type="button" onClick={onElegir} className={`w-full text-left rounded-md border p-3 ${activa ? "border-primary" : "border-border"} bg-card`}>
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-sm font-medium text-foreground">
+      <button type="button" onClick={onElegir} aria-current={activa ? "true" : undefined} className={cn("conv-i", activa && "on")}>
+        <span className="ico" aria-hidden="true">{item.canal === "voz" ? <Phone /> : <MessageSquare />}</span>
+        <span className="min-w-0 flex-1">
+          <span className="li-t block truncate">
             {CANAL_LABEL[item.canal]} {item.telefono ? `· ${item.telefono}` : ""}
           </span>
+          <span className="block truncate text-ui text-foreground/80">{item.vistaPrevia || t("restaurantes.conversaciones.sinMensajes")}</span>
+          <span className="li-s mb-1.5 block">
+            {hora(item.actividadEn)}
+            {item.tomadaPorNombre ? t("restaurantes.conversaciones.laTiene", { nombre: item.tomadaPorNombre }) : ""}
+            {item.motivo ? t("restaurantes.conversaciones.motivoFila", { motivo: item.motivo }) : ""}
+          </span>
           <StatusBadge tone={statusTone(HANDOFF_ESTADO_TONES, item.estado)}>{ESTADO_LABEL[item.estado]}</StatusBadge>
-        </div>
-        <p className="m-0 mt-1 text-xs text-muted-foreground truncate">{item.vistaPrevia || t("restaurantes.conversaciones.sinMensajes")}</p>
-        <p className="m-0 mt-1 text-xs text-muted-foreground">
-          {hora(item.actividadEn)}
-          {item.tomadaPorNombre ? t("restaurantes.conversaciones.laTiene", { nombre: item.tomadaPorNombre }) : ""}
-          {item.motivo ? t("restaurantes.conversaciones.motivoFila", { motivo: item.motivo }) : ""}
-        </p>
-        {esc && <p className="m-0 mt-1 text-xs text-destructive">{esc}</p>}
+          {esc && <span className="mt-1 block text-xs text-destructive">{esc}</span>}
+        </span>
       </button>
     </li>
   );
@@ -233,24 +239,20 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: Re
   const abierta = h?.estado === "pendiente" || h?.estado === "tomada";
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>
-          {CANAL_LABEL[canal]} — {h ? ESTADO_LABEL[h.estado] : ESTADO_LABEL.agente}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3 text-sm">
-        {aviso &&
-          (aviso.tipo === "error" ? (
-            <p role="alert" className="m-0 text-destructive">
-              {aviso.texto}
-            </p>
-          ) : (
-            <p role="status" className="m-0 text-foreground">
-              {aviso.texto}
-            </p>
-          ))}
+    <section className="card text-ui" aria-label={t("restaurantes.conversaciones.titulo")}>
+      <div className="conv-h">
+        <div className="min-w-0 flex-1">
+          <h2 className="sec-t">
+            {CANAL_LABEL[canal]} — {h ? ESTADO_LABEL[h.estado] : ESTADO_LABEL.agente}
+          </h2>
+        {h?.tomadaPorNombre && <p className="muted sm">{t("restaurantes.conversaciones.laTieneDetalle", { nombre: h.tomadaPorNombre })}</p>}
+        {h?.motivo === "personal_app" ? (
+          <p className="muted sm">{t("restaurantes.conversaciones.personalApp")}</p>
+        ) : (
+          h?.motivo && <p className="muted sm">{t("restaurantes.conversaciones.motivoSolicitud", { motivo: h.motivo })}</p>
+        )}
 
+        </div>
         <div className="flex flex-wrap gap-2">
           {(!h || !abierta || h.estado === "pendiente") && (
             <Button disabled={ocupado} onClick={() => ejecutar(() => tomarConversacion(fetch, apiBaseUrl, token, propertyId, canal, conversationId), t("restaurantes.conversaciones.ok.tomada"))}>
@@ -268,26 +270,37 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: Re
             </>
           )}
         </div>
-        {h?.tomadaPorNombre && <p className="m-0 text-muted-foreground">{t("restaurantes.conversaciones.laTieneDetalle", { nombre: h.tomadaPorNombre })}</p>}
-        {h?.motivo === "personal_app" ? (
-          <p className="m-0 text-muted-foreground">{t("restaurantes.conversaciones.personalApp")}</p>
-        ) : (
-          h?.motivo && <p className="m-0 text-muted-foreground">{t("restaurantes.conversaciones.motivoSolicitud", { motivo: h.motivo })}</p>
-        )}
-
-        <section aria-label={t("restaurantes.conversaciones.mensajes")} className="flex flex-col gap-1 max-h-[280px] overflow-auto">
-          {!d.transcripcionDisponible && <p className="m-0 text-muted-foreground">{t("restaurantes.conversaciones.transcripcionPrivada")}</p>}
-          {d.mensajes.map((m, i) => (
-            <p key={i} className="m-0">
-              {m.creadoEn && <span className="text-muted-foreground">{hora(m.creadoEn)} · </span>}
-              <strong>{etiquetaAutor(m)}:</strong> {m.texto}
+        <div className="w-full empty:hidden">
+        {aviso &&
+          (aviso.tipo === "error" ? (
+            <p role="alert" className="m-0 text-destructive">
+              {aviso.texto}
+            </p>
+          ) : (
+            <p role="status" className="m-0 text-foreground">
+              {aviso.texto}
             </p>
           ))}
-        </section>
+
+        </div>
+      </div>
+
+      <section aria-label={t("restaurantes.conversaciones.mensajes")} className="conv-m" tabIndex={0}>
+        {!d.transcripcionDisponible && <p className="muted">{t("restaurantes.conversaciones.transcripcionPrivada")}</p>}
+        {d.mensajes.map((m, i) => (
+          <div key={i} className={cn("msg", m.rol === "cliente" ? "a" : "u")}>
+            {m.texto}
+            <small>
+              {etiquetaAutor(m)}
+              {m.creadoEn ? ` · ${hora(m.creadoEn)}` : ""}
+            </small>
+          </div>
+        ))}
+      </section>
 
         {h?.estado === "tomada" && canal === "whatsapp" && (
           <form
-            className="flex flex-col gap-2"
+            className="conv-p"
             onSubmit={(e) => {
               e.preventDefault();
               if (!respuesta.trim()) return;
@@ -308,8 +321,8 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: Re
         )}
 
         {h && (
-          <section aria-label={t("restaurantes.conversaciones.notas.aria")} className="flex flex-col gap-2">
-            <h2 className="m-0 text-sm font-semibold">{t("restaurantes.conversaciones.notas.titulo")}</h2>
+          <section aria-label={t("restaurantes.conversaciones.notas.aria")} className="conv-p">
+            <h2 className="sec-t">{t("restaurantes.conversaciones.notas.titulo")}</h2>
             {d.notas.length === 0 && <p className="m-0 text-muted-foreground">{t("restaurantes.conversaciones.notas.vacio")}</p>}
             {d.notas.map((n) => (
               <p key={n.id} className="m-0">
@@ -335,7 +348,6 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio }: { ctx: Re
             </form>
           </section>
         )}
-      </CardContent>
-    </Card>
+    </section>
   );
 }

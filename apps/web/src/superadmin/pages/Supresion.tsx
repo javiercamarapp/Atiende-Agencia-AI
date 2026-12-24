@@ -179,7 +179,7 @@ export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false 
                     <TableBody>
                       {datos.porOrigen.map((o) => (
                         <TableRow key={o.clave}>
-                          <TableCell className="font-mono text-xs">{o.clave}</TableCell>
+                          <TableCell className="text-xs">{o.clave}</TableCell>
                           <TableCell className="text-right">{o.total}</TableCell>
                         </TableRow>
                       ))}
@@ -208,7 +208,7 @@ export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false 
                           <TableRow key={`${g.tipo}:${g.motivo}:${g.origen}`}>
                             <TableCell>{g.tipo === "telefono" ? "Teléfono" : "Correo"}</TableCell>
                             <TableCell>{MOTIVO_ETIQUETA[g.motivo] ?? g.motivo}</TableCell>
-                            <TableCell className="font-mono text-xs">{g.origen}</TableCell>
+                            <TableCell className="text-xs">{g.origen}</TableCell>
                             <TableCell className="text-right">{g.total}</TableCell>
                             <TableCell>{fecha(g.ultimoEnMs)}</TableCell>
                           </TableRow>

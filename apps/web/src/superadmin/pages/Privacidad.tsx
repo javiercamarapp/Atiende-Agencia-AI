@@ -209,7 +209,7 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, incrustada = false
                         <TableRow key={`${r.vertical}:${r.id}`}>
                           <TableCell>{r.organizacion ?? r.organizacionId}</TableCell>
                           <TableCell>{VERTICAL_ETIQUETA[r.vertical] ?? r.vertical}</TableCell>
-                          <TableCell className="font-mono text-xs">{r.referencia}</TableCell>
+                          <TableCell className="text-xs">{r.referencia}</TableCell>
                           <TableCell>{DERECHO_ETIQUETA[r.derecho] ?? r.derecho}</TableCell>
                           <TableCell>{ESTADO_ARCO_ETIQUETA[r.estado] ?? r.estado}</TableCell>
                           <TableCell>{fechaMs(r.abiertaEnMs)}</TableCell>

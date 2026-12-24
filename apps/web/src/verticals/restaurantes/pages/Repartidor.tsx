@@ -189,7 +189,7 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBa
         const nextLabel = nextClave ? t(nextClave) : "";
         return (
           <Card key={o.id}>
-            <CardContent className="p-4">
+            <CardContent>
               <div className="flex flex-wrap justify-between gap-2">
                 <div>
                   <p className="m-0 font-semibold text-foreground">

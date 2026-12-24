@@ -146,7 +146,7 @@ export function EnvioDomicilioSucursal({ apiBaseUrl, token, propertyId, branchId
 
   return (
     <section className="flex flex-col gap-2 border-t border-border pt-3" data-testid={`envio-domicilio-${branchId}`} aria-label={t("restaurantes.reglas.envio.titulo")}>
-      <h3 className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.reglas.envio.titulo")}</h3>
+      <h3 className="sec-t">{t("restaurantes.reglas.envio.titulo")}</h3>
       <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.reglas.envio.ayuda")}</p>
       {estado === "cargando" && <EstadoCargando etiqueta={t("restaurantes.reglas.envio.cargando")} />}
       {estado === "error" && <EstadoError titulo={t("restaurantes.reglas.envio.error")} mensaje={mensaje ?? t("restaurantes.reglas.envio.error")} compacto onReintentar={() => void cargar()} />}

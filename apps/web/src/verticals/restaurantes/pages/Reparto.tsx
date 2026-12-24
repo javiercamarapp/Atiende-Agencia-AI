@@ -56,8 +56,8 @@ export function tonoVigilancia(estado: VigilanciaAgente["estado"]): "success" | 
 function SeccionVigilancia({ carga, reintentar }: { readonly carga: Carga<VigilanciaAgente>; readonly reintentar: () => void }) {
   const t = useT(restaurantesReparto);
   return (
-    <section aria-label={t("restaurantes.reparto.vigilancia.titulo")} className="flex flex-col gap-2 card p-4 shadow-card" data-testid="reparto-vigilancia">
-      <h2 className="m-0 flex items-center gap-2 text-sm font-semibold text-foreground">
+    <section aria-label={t("restaurantes.reparto.vigilancia.titulo")} className="flex flex-col gap-2 card p-[18px]" data-testid="reparto-vigilancia">
+      <h2 className="m-0 flex items-center gap-2 sec-t">
         <Activity className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         {t("restaurantes.reparto.vigilancia.titulo")}
       </h2>
@@ -92,8 +92,8 @@ function SeccionMetricas({ carga, reintentar }: { readonly carga: Carga<Metricas
   const t = useT(restaurantesReparto);
   const min = (n: number | null) => (n === null ? t("restaurantes.reparto.metricas.sinDato") : t("restaurantes.reparto.metricas.min", { n }));
   return (
-    <section aria-label={t("restaurantes.reparto.metricas.titulo", { dias: DIAS })} className="flex flex-col gap-2 card p-4 shadow-card" data-testid="reparto-metricas">
-      <h2 className="m-0 flex items-center gap-2 text-sm font-semibold text-foreground">
+    <section aria-label={t("restaurantes.reparto.metricas.titulo", { dias: DIAS })} className="flex flex-col gap-2 card p-[18px]" data-testid="reparto-metricas">
+      <h2 className="m-0 flex items-center gap-2 sec-t">
         <Timer className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         {t("restaurantes.reparto.metricas.titulo", { dias: DIAS })}
       </h2>
@@ -103,11 +103,11 @@ function SeccionMetricas({ carga, reintentar }: { readonly carga: Carga<Metricas
       {carga.fase === "listo" && carga.lectura.estado === "ok" ? (
         <>
           <dl className="m-0 grid grid-cols-2 gap-2">
-            <div className="rounded-xl border border-border p-3">
+            <div className="sub">
               <dt className="text-xs text-muted-foreground">{t("restaurantes.reparto.metricas.asignacion")}</dt>
               <dd className="m-0 text-lg font-semibold tabular-nums text-foreground" data-testid="reparto-promedio-asignacion">{min(carga.lectura.datos.promedioAsignacionMin)}</dd>
             </div>
-            <div className="rounded-xl border border-border p-3">
+            <div className="sub">
               <dt className="text-xs text-muted-foreground">{t("restaurantes.reparto.metricas.salida")}</dt>
               <dd className="m-0 text-lg font-semibold tabular-nums text-foreground" data-testid="reparto-promedio-salida">{min(carga.lectura.datos.promedioSalidaMin)}</dd>
             </div>
@@ -187,8 +187,8 @@ function SeccionConfig({ ctx, gestion, carga, reintentar }: { readonly ctx: Rest
   }
 
   return (
-    <section aria-label={t("restaurantes.reparto.config.titulo")} className="flex flex-col gap-3 card p-4 shadow-card" data-testid="reparto-config">
-      <h2 className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.reparto.config.titulo")}</h2>
+    <section aria-label={t("restaurantes.reparto.config.titulo")} className="flex flex-col gap-3 card p-[18px]" data-testid="reparto-config">
+      <h2 className="sec-t">{t("restaurantes.reparto.config.titulo")}</h2>
       {carga.fase === "cargando" ? <CargandoLogo tamano="panel" etiqueta={t("restaurantes.reparto.config.titulo")} /> : null}
       {carga.fase === "error" ? <EstadoError titulo={t("restaurantes.reparto.config.error")} mensaje={carga.mensaje} onReintentar={reintentar} /> : null}
       {carga.fase === "listo" && carga.lectura.estado === "no_disponible" ? <EstadoVacio variante="fila" compacto mensaje={t("restaurantes.reparto.noDisponible")} /> : null}
@@ -264,8 +264,8 @@ function SeccionExternos({ ctx, gestion, carga, reintentar }: { readonly ctx: Re
   }
 
   return (
-    <section aria-label={t("restaurantes.reparto.externos.titulo")} className="flex flex-col gap-3 card p-4 shadow-card" data-testid="reparto-externos">
-      <h2 className="m-0 flex items-center gap-2 text-sm font-semibold text-foreground">
+    <section aria-label={t("restaurantes.reparto.externos.titulo")} className="flex flex-col gap-3 card p-[18px]" data-testid="reparto-externos">
+      <h2 className="m-0 flex items-center gap-2 sec-t">
         <Bike className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         {t("restaurantes.reparto.externos.titulo")}
       </h2>
@@ -278,7 +278,7 @@ function SeccionExternos({ ctx, gestion, carga, reintentar }: { readonly ctx: Re
         ) : (
           <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid="reparto-externos-lista">
             {carga.lectura.datos.map((r) => (
-              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border px-3 py-2 text-sm">
+              <li key={r.id} className="flex flex-wrap items-center justify-between gap-2 sub text-sm">
                 <span className="min-w-0 text-foreground">
                   <span className="font-semibold">{r.nombre}</span>
                   <span className="text-muted-foreground"> · {r.telefono}{r.proveedor ? ` · ${r.proveedor}` : ""}</span>

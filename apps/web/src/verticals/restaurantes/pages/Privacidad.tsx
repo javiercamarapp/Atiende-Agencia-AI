@@ -215,13 +215,7 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
         </Callout>
       ) : (
         <>
-          <ConfiguracionPrivacidadForm apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
-
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("restaurantes.privacidad.filtros")}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-4">
+          <div role="group" aria-label={t("restaurantes.privacidad.filtros")} className="flex flex-wrap items-end gap-3">
               <Label className={`${LABEL_CLASES} min-w-[200px]`}>
                 {t("restaurantes.privacidad.estado")}
                 <Selector value={estado} onChange={(e) => setEstado(e.target.value as SolicitudArcoEstado | "")}>
@@ -244,8 +238,7 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
                   ))}
                 </Selector>
               </Label>
-            </CardContent>
-          </Card>
+          </div>
 
           {error && (
             <EstadoError
@@ -276,6 +269,7 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
               )}
             </div>
           )}
+          <ConfiguracionPrivacidadForm apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
         </>
       )}
     </PageContainer>

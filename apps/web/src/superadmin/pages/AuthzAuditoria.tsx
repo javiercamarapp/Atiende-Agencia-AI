@@ -146,7 +146,7 @@ export function SuperAdminAuthzAuditoriaPage({ apiBaseUrl, token, incrustada = f
                   {entradas.map((e) => (
                     <TableRow key={e.id}>
                       <TableCell className="text-muted-foreground">{fechaHoraEsMx(e.occurredAtMs)}</TableCell>
-                      <TableCell className="font-mono text-xs">{e.actorUserId ?? "—"}</TableCell>
+                      <TableCell className="text-xs">{e.actorUserId ?? "—"}</TableCell>
                       <TableCell className="text-muted-foreground">{e.actorIp ?? "—"}</TableCell>
                       <TableCell className="max-w-[240px] truncate" title={`${e.method} ${e.route}`}>
                         {e.method} {e.route}
@@ -154,7 +154,7 @@ export function SuperAdminAuthzAuditoriaPage({ apiBaseUrl, token, incrustada = f
                       <TableCell>
                         <StatusBadge tone="neutral" dot={false}>{(e.reason && REASON_LABELS[e.reason]) ?? e.reason ?? "—"}</StatusBadge>
                       </TableCell>
-                      <TableCell className="font-mono text-xs">{e.organizationId ?? "—"}</TableCell>
+                      <TableCell className="text-xs">{e.organizationId ?? "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

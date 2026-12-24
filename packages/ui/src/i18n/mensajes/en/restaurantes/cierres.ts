@@ -2,6 +2,7 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { restaurantesCierres } from "../../restaurantes/cierres.ts";
 
 export const restaurantesCierresEn: Traduccion<typeof restaurantesCierres> = {
+  "restaurantes.cierres.grafica.ventas": "Sales by closing",
   "restaurantes.cierres.canal.web": "Online order (legacy)",
   "restaurantes.cierres.canal.voice": "Phone call",
   "restaurantes.cierres.canal.admin": "Entered by the team",

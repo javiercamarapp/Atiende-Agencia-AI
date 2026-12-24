@@ -2,7 +2,7 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** CFO, piezas compartidas: marco, pestanas, filtros, formato, avisos, hallazgos y lista de pedidos. Ingles: `en/restaurantes/cfo.ts`. */
 export const restaurantesCfo = {
-  "restaurantes.cfo.titulo": "CFO",
+  "restaurantes.cfo.titulo": "Estadísticas",
   "restaurantes.cfo.descripcion": "Tus ventas, sucursales y estado de resultados en un solo lugar, con la procedencia de cada cifra.",
   "restaurantes.cfo.todasOrganizacion": "Todas las sucursales de tu organización",
   "restaurantes.cfo.tusSucursales": "Tus {n} sucursales",

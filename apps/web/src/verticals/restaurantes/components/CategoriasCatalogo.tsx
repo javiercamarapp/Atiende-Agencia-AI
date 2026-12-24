@@ -95,9 +95,9 @@ export function CategoriasCatalogo({ categorias, puedeEditar, apiBaseUrl, token,
   return (
     <>
       {error && <Callout tone="danger">{error}</Callout>}
-      <ul className="grid gap-1" aria-label={t("restaurantes.productos.cat.orden")}>
+      <ul className="filas" aria-label={t("restaurantes.productos.cat.orden")}>
         {categorias.map((c, i) => (
-          <li key={c.id} className="flex items-center justify-between gap-2 rounded-md border border-border px-2.5 py-1.5">
+          <li key={c.id} className="flex items-center justify-between gap-2 py-1.5">
             <span className="text-sm font-medium text-foreground">{c.name}</span>
             <span className="flex items-center gap-0.5">
               <Button type="button" size="icon-sm" variant="ghost" aria-label={t("restaurantes.productos.cat.subir", { nombre: c.name })} disabled={ocupadaId !== null || i === 0} onClick={() => void mover(i, -1)}>

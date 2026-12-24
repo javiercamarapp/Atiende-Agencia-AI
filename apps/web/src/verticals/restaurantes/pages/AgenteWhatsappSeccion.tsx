@@ -201,7 +201,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
   return (
     <div className="flex flex-col gap-4">
     <Card>
-      <CardHeader className="p-4 pb-3">
+      <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Bot className="h-4 w-4" strokeWidth={1.75} />
           {t("restaurantes.agenteWhatsapp.titulo")}
@@ -210,7 +210,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
           {t("restaurantes.agenteWhatsapp.descripcion")}
         </CardDescription>
       </CardHeader>
-      <CardContent className="flex flex-col gap-4 p-4 pt-0">
+      <CardContent className="flex flex-col gap-4">
         {error && <EstadoError mensaje={error} onReintentar={() => setRecarga((n) => n + 1)} />}
         {!datos && !error && <EstadoCargando etiqueta={t("restaurantes.agenteWhatsapp.cargando")} />}
         {datos && opciones && (
@@ -260,6 +260,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
               )}
             </div>
 
+            <div className="grid items-start gap-3 sm:grid-cols-2">
             <FormField label={t("restaurantes.agenteWhatsapp.tiempos")} hint={t("restaurantes.agenteWhatsapp.tiemposAyuda", { contador: contador(form.deliveryTimeText, lim?.deliveryTimeText) ?? "" })}>
               <Textarea rows={2} value={form.deliveryTimeText} maxLength={lim?.deliveryTimeText} placeholder={defaults?.deliveryTimeText} onChange={(e) => cambiar("deliveryTimeText", e.target.value)} />
             </FormField>
@@ -278,9 +279,9 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
                 <FormField label={t("restaurantes.agenteWhatsapp.campo.replyDebounceSeconds")} hint={t("restaurantes.agenteWhatsapp.rafagasAyuda", { max: opciones.esperaRafagasMaxSegundos ?? 10 })}>
                   <Input type="number" inputMode="numeric" min={0} max={opciones.esperaRafagasMaxSegundos ?? 10} step={1} value={form.replyDebounceSeconds} placeholder={t("restaurantes.agenteWhatsapp.apagada")} onChange={(e) => cambiar("replyDebounceSeconds", e.target.value)} />
                 </FormField>
-                <fieldset className="flex flex-col gap-2 rounded-card border border-border p-3">
+                <fieldset className="sub grid gap-2 sm:col-span-2 sm:grid-cols-2">
                   <legend className="px-1 text-sm font-medium">{t("restaurantes.agenteWhatsapp.motivosLeyenda")}</legend>
-                  <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.agenteWhatsapp.motivosAyuda")}</p>
+                  <p className="text-xs text-muted-foreground sm:col-span-2">{t("restaurantes.agenteWhatsapp.motivosAyuda")}</p>
                   {opciones.motivosDesactivables.map((m) => (
                     <Checkbox
                       key={m}
@@ -292,6 +293,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
                 </fieldset>
               </>
             )}
+            </div>
 
             {aviso && (
               <Callout tone={conflicto ? "warning" : avisoExito ? "success" : "danger"}>
@@ -316,8 +318,8 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
             </div>
 
             {previa && (
-              <section aria-label={t("restaurantes.agenteWhatsapp.vistaPrevia")} className="flex flex-col gap-3 rounded-card border border-border p-3">
-                <h3 className="m-0 text-sm font-semibold">{t("restaurantes.agenteWhatsapp.queCambia")}</h3>
+              <section aria-label={t("restaurantes.agenteWhatsapp.vistaPrevia")} className="flex flex-col gap-3 sub">
+                <h3 className="sec-t">{t("restaurantes.agenteWhatsapp.queCambia")}</h3>
                 {previa.diferenciasCampos.length === 0 ? (
                   <p className="m-0 text-sm text-muted-foreground">{t("restaurantes.agenteWhatsapp.sinCambios")}</p>
                 ) : (
@@ -331,7 +333,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
                 )}
                 <details>
                   <summary className="cursor-pointer text-sm font-medium">{t("restaurantes.agenteWhatsapp.lineasPrompt")}</summary>
-                  <div className="mt-2 flex flex-col gap-1 font-mono text-xs">
+                  <div className="mt-2 flex flex-col gap-1 text-xs">
                     {previa.diferenciasPrompt.filter((l) => l.tipo !== "igual").length === 0 && <span className="text-muted-foreground">{t("restaurantes.agenteWhatsapp.promptIgual")}</span>}
                     {previa.diferenciasPrompt
                       .filter((l) => l.tipo !== "igual")
@@ -345,7 +347,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
                 </details>
                 <details>
                   <summary className="cursor-pointer text-sm font-medium">{t("restaurantes.agenteWhatsapp.promptCompleto")}</summary>
-                  <Textarea readOnly rows={14} className="mt-2 font-mono text-xs" value={previa.prompt} aria-label={t("restaurantes.agenteWhatsapp.promptResultante")} />
+                  <Textarea readOnly rows={14} className="mt-2 text-xs" value={previa.prompt} aria-label={t("restaurantes.agenteWhatsapp.promptResultante")} />
                 </details>
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" disabled={ocupado || previa.diferenciasCampos.length === 0} onClick={() => void guardar()}>
@@ -360,7 +362,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
 
             {!sin033 && (
               <section aria-label={t("restaurantes.agenteWhatsapp.historialCambios")} className="flex flex-col gap-2">
-                <h3 className="m-0 text-sm font-semibold">{t("restaurantes.agenteWhatsapp.historial")}</h3>
+                <h3 className="sec-t">{t("restaurantes.agenteWhatsapp.historial")}</h3>
                 {historial.length === 0 && <p className="m-0 text-sm text-muted-foreground">{t("restaurantes.agenteWhatsapp.historialVacio")}</p>}
                 {historial.map((h) => (
                   <div key={h.version} className="flex flex-wrap items-center justify-between gap-2 card p-2.5 text-sm">

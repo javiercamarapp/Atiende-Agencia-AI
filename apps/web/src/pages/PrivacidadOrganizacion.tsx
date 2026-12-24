@@ -224,7 +224,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
                 <TableBody>
                   {arco.map((r) => (
                     <TableRow key={r.id}>
-                      <TableCell className="font-mono text-xs">{r.referencia}</TableCell>
+                      <TableCell className="text-xs">{r.referencia}</TableCell>
                       <TableCell>{VERTICAL_ETIQUETA[r.vertical] ?? r.vertical}</TableCell>
                       <TableCell>{DERECHO_ETIQUETA[r.derecho] ?? r.derecho}</TableCell>
                       <TableCell>{ESTADO_ARCO_ETIQUETA[r.estado] ?? r.estado}</TableCell>

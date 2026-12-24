@@ -144,14 +144,16 @@ export interface DonaSegmento {
 }
 
 /** Reparto de un total: anillo con su leyenda al lado. */
-export function Dona({ segmentos, sinDatos = "Sin datos en este periodo" }: { segmentos: readonly DonaSegmento[]; sinDatos?: string }) {
+/** `formato` = la cantidad en su unidad; sin el, la leyenda y el globo dicen solo el porcentaje (nunca un numero crudo). */
+export function Dona({ segmentos, formato, sinDatos = "Sin datos en este periodo" }: { segmentos: readonly DonaSegmento[]; formato?: (v: number) => string; sinDatos?: string }) {
   const total = segmentos.reduce((s, x) => s + x.valor, 0);
   if (segmentos.length === 0 || total <= 0) return <SinDatos texto={sinDatos} />;
   const mayor = segmentos.reduce((a, b) => (b.valor > a.valor ? b : a));
+  const texto = formato ?? ((v: number) => `${Math.round((v / total) * 100)}%`);
   return (
     <div data-testid="dona" className="row dona-fila min-w-0">
-      <Anillo partes={segmentos} centro={`${Math.round((mayor.valor / total) * 100)}%`} aria="Gráfica de dona" />
-      <Leyenda partes={segmentos} />
+      <Anillo partes={segmentos} centro={`${Math.round((mayor.valor / total) * 100)}%`} aria="Gráfica de dona" formato={texto} />
+      <Leyenda partes={segmentos} formato={texto} />
     </div>
   );
 }

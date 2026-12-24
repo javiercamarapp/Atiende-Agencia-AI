@@ -60,7 +60,7 @@ function Comandas({ d, base, abrir }: { readonly d: OperacionVista; readonly bas
   }
   const pendientes = s.capturaManualPendientes + s.pendientesEnviadas;
   return (
-    <div className="space-y-2.5" data-testid="sr-comandas">
+    <div className="stack" data-testid="sr-comandas">
       <p className="m-0 text-xs text-muted-foreground">
         {t("restaurantes.cfoSr.modoEnvio")}<strong className="font-semibold text-foreground">{modo(c.modo)}</strong>
         {s.sucursalesEncendidas < s.sucursalesTotal ? t("restaurantes.cfoSr.tasasCuentan", { encendidas: entero(s.sucursalesEncendidas), total: entero(s.sucursalesTotal) }) : ""}.
@@ -125,7 +125,7 @@ const ETIQUETA_TIPO: Readonly<Record<string, Clave>> = { resumen_servicio: "rest
 function Lotes({ d, nombres }: { readonly d: LotesSrVista; readonly nombres: ReadonlyMap<string, string> }) {
   const t = useT(restaurantesCfoSr);
   return (
-    <div className="space-y-2.5" data-testid="sr-lotes">
+    <div className="stack" data-testid="sr-lotes">
       {d.cobertura.length > 0 && (
         <ul className="m-0 flex list-none flex-wrap gap-2 p-0" aria-label={t("restaurantes.cfoSr.cobertura")}>
           {d.cobertura.map((c) => (
@@ -185,7 +185,7 @@ function Cuadre({ d, props, onSubir, onUmbrales }: { readonly d: CuadreSrVista; 
   const grupos = [...porSucursal.map((s) => ({ etiqueta: s.nombre, id: s.propertyId })), { etiqueta: t("restaurantes.cfoSr.total"), id: null as string | null }];
   const u = d.umbrales;
   return (
-    <div className="space-y-2.5" data-testid="sr-cuadre">
+    <div className="stack" data-testid="sr-cuadre">
       <Callout tone="neutral" data-testid="cuadre-regla-total">
         {t("restaurantes.cfoSr.reglaTotal")}
       </Callout>
@@ -280,7 +280,7 @@ export function CfoSoftRestaurant(props: CfoPaginaProps) {
         </CargaCfoVista>
       </section>
 
-      <section aria-labelledby="sr-b" className="space-y-2.5" data-testid="sr-bloque-importar">
+      <section aria-labelledby="sr-b" className="stack" data-testid="sr-bloque-importar">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 id="sr-b" className="font-display text-base font-semibold">
             {t("restaurantes.cfoSr.seccionImportar")}

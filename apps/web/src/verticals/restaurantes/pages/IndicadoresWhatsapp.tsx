@@ -4,7 +4,7 @@
 // "Costo LLM promedio por pedido" es un promedio del periodo, no el costo real de cada pedido. Sin dato = "—" con su razón.
 import { useCallback, useEffect, useState } from "react";
 import { Activity, CheckCheck, DollarSign, Headset, MessageSquare, MessageSquareWarning, Send, ShoppingBag, TrendingUp, Wrench } from "lucide-react";
-import { Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, Selector, PageContainer, PageHeader, StatCard, Tabs, TabsContent, TabsList, TabsTrigger, traductorActivo, useT } from "@atiende/ui";
+import { AreaChartSimple, BarChartSimple, ChartCard, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, Selector, PageContainer, PageHeader, StatCard, Tabs, TabsContent, TabsList, TabsTrigger, traductorActivo, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesIndicadoresWhatsapp } from "@atiende/ui/i18n/restaurantes/indicadoresWhatsapp";
 import { ConocimientoNegocio } from "../components/ConocimientoNegocio.tsx";
@@ -64,8 +64,8 @@ function EntregaAvisos({ entrega }: { readonly entrega: WhatsappEntrega | undefi
   const r = entrega.resumen;
   const motivos = Object.entries(r.fallosPorMotivo).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1]);
   return (
-    <div className="space-y-2.5" data-testid="entrega-avisos">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+    <div className="stack" data-testid="entrega-avisos">
+      <div className="kpis">
         <StatCard icon={Send} label={t("restaurantes.indicadoresWhatsapp.entrega.enviados")} value={String(r.enviados)} nota={t("restaurantes.indicadoresWhatsapp.entrega.enviadosNota")} />
         <StatCard
           icon={CheckCheck}
@@ -89,7 +89,7 @@ function EntregaAvisos({ entrega }: { readonly entrega: WhatsappEntrega | undefi
         </p>
       ) : null}
       <Card>
-        <CardHeader className="p-3 pb-2">
+        <CardHeader className="pb-2">
           <CardTitle>{t("restaurantes.indicadoresWhatsapp.entrega.porDia")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -219,7 +219,7 @@ function Contenido({ kpi }: { readonly kpi: WhatsappKpi }) {
   const sinCostoPorPedido = razonSinCostoPorPedido(r);
   const sinCostoTotal = razonSinCostoTotal(r);
   return (
-    <div className="space-y-2.5" data-testid="indicadores-whatsapp">
+    <div className="stack" data-testid="indicadores-whatsapp">
       <p className="text-xs text-muted-foreground">
         {t("restaurantes.indicadoresWhatsapp.rango", { desde: formatoDia(kpi.desde), hasta: formatoDia(kpi.hasta), zona: kpi.zonaHoraria })}
       </p>
@@ -230,8 +230,8 @@ function Contenido({ kpi }: { readonly kpi: WhatsappKpi }) {
         </Callout>
       ) : null}
 
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-        <StatCard icon={MessageSquare} label={t("restaurantes.indicadoresWhatsapp.kpi.conversaciones")} value={String(r.conversaciones)} nota={t("restaurantes.indicadoresWhatsapp.kpi.conversacionesNota")} />
+      <div className="kpis k3">
+        <StatCard tono="dark" icon={MessageSquare} label={t("restaurantes.indicadoresWhatsapp.kpi.conversaciones")} value={String(r.conversaciones)} nota={t("restaurantes.indicadoresWhatsapp.kpi.conversacionesNota")} />
         <StatCard
           icon={ShoppingBag}
           label={t("restaurantes.indicadoresWhatsapp.kpi.conversion")}
@@ -263,8 +263,19 @@ function Contenido({ kpi }: { readonly kpi: WhatsappKpi }) {
         />
       </div>
 
+      {kpi.serie.length > 1 ? (
+        <div className="grid g2">
+          <ChartCard titulo={t("restaurantes.indicadoresWhatsapp.grafica.conversaciones")}>
+            <AreaChartSimple datos={kpi.serie.map((d) => ({ dia: d.fecha, valor: d.conversaciones }))} etiquetaValor={String} />
+          </ChartCard>
+          <ChartCard titulo={t("restaurantes.indicadoresWhatsapp.grafica.pedidos")}>
+            <BarChartSimple datos={kpi.serie.map((d) => ({ dia: d.fecha, valor: d.pedidos }))} alto={200} />
+          </ChartCard>
+        </div>
+      ) : null}
+
       <Card>
-        <CardHeader className="p-3 pb-2">
+        <CardHeader className="pb-2">
           <CardTitle>{t("restaurantes.indicadoresWhatsapp.porDia")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -287,7 +298,7 @@ function Contenido({ kpi }: { readonly kpi: WhatsappKpi }) {
         </CardContent>
       </Card>
 
-      <h2 className="font-display pt-1 text-base font-semibold">{t("restaurantes.indicadoresWhatsapp.entregaTitulo")}</h2>
+      <h2 className="sec-t">{t("restaurantes.indicadoresWhatsapp.entregaTitulo")}</h2>
       <EntregaAvisos entrega={kpi.entrega} />
 
       <p className="text-xs text-muted-foreground" data-testid="notas-definiciones">

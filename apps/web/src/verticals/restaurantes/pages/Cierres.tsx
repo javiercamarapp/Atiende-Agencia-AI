@@ -4,7 +4,7 @@
 // Un cierre generado no se recalcula: se rotula con su hora de generación. Sin dato = "—" con su razón (nunca 0 inventado).
 import { useCallback, useEffect, useState } from "react";
 import { CalendarCheck, CircleSlash, Clock, DollarSign, ShoppingBag, Receipt } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, Selector, PageContainer, PageHeader, StatCard, notify, useT } from "@atiende/ui";
+import { BarChartSimple, ChartCard, Dona, Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, Selector, PageContainer, PageHeader, StatCard, notify, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesCierres } from "@atiende/ui/i18n/restaurantes/cierres";
 import { fetchCierres, generarCierre } from "../lib/cierres-client.ts";
@@ -145,7 +145,7 @@ function Contenido({
   const actual = lista.cierres.find((c) => c.id === seleccion) ?? lista.cierres[0] ?? null;
   const esDia = lista.tipo === "dia";
   return (
-    <div className="space-y-2.5" data-testid="cierres">
+    <div className="stack" data-testid="cierres">
       <p className="text-xs text-muted-foreground">
         {t("restaurantes.cierres.zona", { zona: lista.zonaHoraria, hoy: formatoDia(lista.hoy) })}
       </p>
@@ -173,8 +173,14 @@ function Contenido({
         <Detalle cierre={actual} esDia={esDia} />
       )}
 
+      {lista.cierres.length > 1 ? (
+        <ChartCard titulo={t("restaurantes.cierres.grafica.ventas")} tamano="M">
+          <BarChartSimple datos={[...lista.cierres].reverse().map((c) => ({ dia: c.fechaInicio, valor: c.ventasCentavos }))} etiquetaValor={formatoMxn} />
+        </ChartCard>
+      ) : null}
+
       <Card>
-        <CardHeader className="p-3 pb-2">
+        <CardHeader className="pb-2">
           <CardTitle>{esDia ? t("restaurantes.cierres.anteriores.dia") : t("restaurantes.cierres.anteriores.semana")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -214,15 +220,15 @@ function Detalle({ cierre, esDia }: { readonly cierre: CierreFila; readonly esDi
   const notaComp = esDia ? t("restaurantes.cierres.comp.dia") : t("restaurantes.cierres.comp.semana");
   const tiempos = cierre.tiempos;
   return (
-    <div className="space-y-2.5" data-testid="cierre-detalle" data-cierre-id={cierre.id}>
+    <div className="stack" data-testid="cierre-detalle" data-cierre-id={cierre.id}>
       <p className="text-xs text-muted-foreground">
         {t(esDia ? "restaurantes.cierres.detalle.dia" : "restaurantes.cierres.detalle.semana", {
           periodo: etiquetaPeriodo(cierre, t),
           quien: cierre.generadoPor === "sistema" ? t("restaurantes.cierres.generado.sistema") : t("restaurantes.cierres.generado.equipo"),
         })}
       </p>
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-        <StatCard icon={DollarSign} label={t("restaurantes.cierres.col.ventas")} value={formatoMxn(cierre.ventasCentavos)} delta={delta(comp?.variacionVentasPct)} deltaNota={notaComp} nota={t("restaurantes.cierres.kpi.ventasNota")} />
+      <div className="kpis k5">
+        <StatCard tono="dark" icon={DollarSign} label={t("restaurantes.cierres.col.ventas")} value={formatoMxn(cierre.ventasCentavos)} delta={delta(comp?.variacionVentasPct)} deltaNota={notaComp} nota={t("restaurantes.cierres.kpi.ventasNota")} />
         <StatCard icon={ShoppingBag} label={t("restaurantes.cierres.col.pedidos")} value={String(cierre.pedidos)} delta={delta(comp?.variacionPedidosPct)} deltaNota={notaComp} nota={cierre.conProblema > 0 ? t("restaurantes.cierres.kpi.conProblema", { n: String(cierre.conProblema) }) : undefined} />
         <StatCard
           icon={Receipt}
@@ -248,8 +254,9 @@ function Detalle({ cierre, esDia }: { readonly cierre: CierreFila; readonly esDi
         />
       </div>
 
+      <div className="grid g21 items-start">
       <Card>
-        <CardHeader className="p-3 pb-2">
+        <CardHeader className="pb-2">
           <CardTitle>{t("restaurantes.cierres.porCanal")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -268,10 +275,14 @@ function Detalle({ cierre, esDia }: { readonly cierre: CierreFila; readonly esDi
           />
         </CardContent>
       </Card>
+        <ChartCard titulo={t("restaurantes.cierres.porCanal")} tamano="S">
+          <Dona segmentos={cierre.porCanal.filter((c) => c.ventasCentavos > 0).map((c) => ({ etiqueta: etiquetaCanal(c.canal, t), valor: c.ventasCentavos }))} formato={formatoMxn} />
+        </ChartCard>
+      </div>
 
       {cierre.porDia ? (
         <Card>
-          <CardHeader className="p-3 pb-2">
+          <CardHeader className="pb-2">
             <CardTitle>{t("restaurantes.cierres.porDia")}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">

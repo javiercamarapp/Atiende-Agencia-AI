@@ -9,7 +9,7 @@
 // fetch/estado de abajo es idéntica: solo cambia el JSX.
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import {
+import { Dona,
   Button,
   Callout,
   Card,
@@ -21,7 +21,6 @@ import {
   Selector,
   PageContainer,
   PageHeader,
-  SectionLabel,
   StatCard,
   StatusBadge,
   formatMoney,
@@ -180,8 +179,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
       />
 
       {k && (
-        <section aria-label={t("restaurantes.clientes.kpis.aria")} className="grid gap-3 [grid-template-columns:repeat(auto-fit,minmax(160px,1fr))]" data-testid="cartera-kpis">
-          <StatCard icon={Users} label={t("restaurantes.clientes.kpis.clientes")} value={String(k.total ?? 0)} nota={t("restaurantes.clientes.kpis.carteraTotal")} variante="neutra" />
+        <section aria-label={t("restaurantes.clientes.kpis.aria")} className="kpis" data-testid="cartera-kpis">
+          <StatCard tono="dark" icon={Users} label={t("restaurantes.clientes.kpis.clientes")} value={String(k.total ?? 0)} nota={t("restaurantes.clientes.kpis.carteraTotal")} variante="neutra" />
           <StatCard icon={Repeat} label={t("restaurantes.clientes.kpis.recurrentes")} value={String(k.recurrentes ?? 0)} nota={t("restaurantes.clientes.kpis.recurrentesNota")} variante="neutra" />
           <StatCard
             icon={Receipt}
@@ -203,39 +202,6 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           />
         </section>
       )}
-      <section aria-labelledby="clientes-distribucion-titulo" className="flex flex-wrap items-center gap-2" data-testid="distribucion-tier">
-        <SectionLabel as="h2" id="clientes-distribucion-titulo">
-          {t("restaurantes.clientes.distribucion.titulo")}
-        </SectionLabel>
-        {distribucion === null && (
-          <span role="status" className="text-xs text-muted-foreground">
-            {t("restaurantes.clientes.distribucion.cargando")}
-          </span>
-        )}
-        {distribucion === "error" && (
-          <span role="status" className="text-xs text-muted-foreground">
-            {t("restaurantes.clientes.distribucion.noDisponible")}
-          </span>
-        )}
-        {distribucion !== null && distribucion !== "error" && (
-          <>
-            {NIVELES.map((n) => (
-              <StatusBadge key={n} dot={false} tone={statusTone(CUSTOMER_TIER_TONES, n)} className={`gap-1 px-2 py-0.5 ${tierBadgeClase(n) ?? ""}`}>
-                <span aria-hidden>{CUSTOMER_TIER_META[n].glyph}</span>
-                {CUSTOMER_TIER_META[n].label} · {distribucion[n]}
-              </StatusBadge>
-            ))}
-            {distribucion.withoutTier > 0 && <span className="text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinNivel", { n: distribucion.withoutTier })}</span>}
-            {distribucion.metric === "sin_datos" && <span className="text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinDatos")}</span>}
-            {distribucion.metric === "frecuencia" && (
-              <span className="text-xs text-muted-foreground" data-testid="distribucion-tier-nota">
-                {t("restaurantes.clientes.distribucion.porFrecuencia")}
-              </span>
-            )}
-            <span className="text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.noCambia")}</span>
-          </>
-        )}
-      </section>
       {kpis && !kpis.disponible && (
         <Callout tone="neutral" titulo={t("restaurantes.clientes.kpisNoDisponible")} data-testid="cartera-kpis-sin-migracion">
           {t("restaurantes.clientes.requiereMigracion")}
@@ -322,6 +288,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           {t(pidioFiltro118 ? "restaurantes.clientes.filtrosRequieren118" : "restaurantes.clientes.filtrosRequieren")}
         </Callout>
       )}
+      <div className="grid items-start gap-[var(--gap)] min-[1181px]:grid-cols-[minmax(0,1fr)_330px]">
+      <div className="stack min-w-0">
       {error && <EstadoError mensaje={error} onReintentar={() => setVersion((v) => v + 1)} />}
       {!customers && !error && <EstadoCargando etiqueta={t("restaurantes.clientes.cargando")} />}
       {customers && customers.length === 0 && filtrosDisponibles && <EstadoVacio mensaje={t(hayFiltros ? "restaurantes.clientes.vacioFiltros" : "restaurantes.clientes.vacio")} />}
@@ -331,11 +299,11 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           <h2 id="clientes-lista-titulo" className="sr-only">
             {t("restaurantes.clientes.lista")}
           </h2>
-          <SectionLabel as="p" className="px-1">
+          <p className="muted sm px-1">
             <span data-testid="clientes-total">{t(nextCursor ? "restaurantes.clientes.totalHayMas" : "restaurantes.clientes.totalEnTotal", { count: customers.length })}</span>
-          </SectionLabel>
+          </p>
           <Card className="overflow-hidden p-0">
-            <ul className="m-0 list-none divide-y divide-dashed divide-border p-0">
+            <ul className="divide-y divide-border">
               {customers.map((c) => {
                 const dias = diasDesde(c.lastOrderAt);
                 const resumenPedidos = `${t("restaurantes.clientes.pedidos", { count: c.orderCount })} · ${dias === null ? t("restaurantes.clientes.aunNoPide") : dias === 0 ? t("restaurantes.clientes.pidioHoy") : t("restaurantes.clientes.haceDias", { dias })}`;
@@ -343,13 +311,13 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
                   <li key={c.id}>
                     <Link
                       to={`/restaurantes/${orgSlug}/clientes/${c.id}`}
-                      className="flex items-center gap-3 px-3 py-2.5 no-underline transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                      className="flex items-center gap-3 px-[18px] py-3 no-underline transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                     >
-                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                        <Users className="size-4" strokeWidth={1.75} />
+                      <span aria-hidden className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold uppercase text-primary">
+                        {(c.name ?? "").trim() ? (c.name ?? "").trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("") : <Users className="size-4" strokeWidth={1.75} />}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-ui font-medium text-foreground">{c.name ?? c.phone}</span>
+                        <span className="block truncate li-t">{c.name ?? c.phone}</span>
                         <span className="block truncate text-xs text-muted-foreground">{c.phone}</span>
                         <span className="block truncate text-xs text-muted-foreground sm:hidden">{resumenPedidos}</span>
                         {((c.procedencia?.length ?? 0) > 0 || (c.totalGastado ?? 0) > 0 || (c.marcas?.length ?? 0) > 0) && (
@@ -391,6 +359,44 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           </Button>
         </div>
       )}
+      </div>
+      <section aria-labelledby="clientes-distribucion-titulo" className="card p-[18px]" data-testid="distribucion-tier">
+        <h2 id="clientes-distribucion-titulo" className="sec-t mb-3">
+          {t("restaurantes.clientes.distribucion.titulo")}
+        </h2>
+        {distribucion === null && (
+          <span role="status" className="mb-1 block text-xs text-muted-foreground">
+            {t("restaurantes.clientes.distribucion.cargando")}
+          </span>
+        )}
+        {distribucion === "error" && (
+          <span role="status" className="mb-1 block text-xs text-muted-foreground">
+            {t("restaurantes.clientes.distribucion.noDisponible")}
+          </span>
+        )}
+        {distribucion !== null && distribucion !== "error" && (
+          <>
+            {NIVELES.some((n) => distribucion[n] > 0) && <Dona segmentos={NIVELES.filter((n) => distribucion[n] > 0).map((n) => ({ etiqueta: CUSTOMER_TIER_META[n].label, valor: distribucion[n] }))} />}
+            <div className="my-3 flex flex-wrap gap-1.5">
+            {NIVELES.map((n) => (
+              <StatusBadge key={n} dot={false} tone={statusTone(CUSTOMER_TIER_TONES, n)} className={`gap-1 px-2 py-0.5 ${tierBadgeClase(n) ?? ""}`}>
+                <span aria-hidden>{CUSTOMER_TIER_META[n].glyph}</span>
+                {CUSTOMER_TIER_META[n].label} · {distribucion[n]}
+              </StatusBadge>
+            ))}
+            </div>
+            {distribucion.withoutTier > 0 && <span className="mb-1 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinNivel", { n: distribucion.withoutTier })}</span>}
+            {distribucion.metric === "sin_datos" && <span className="mb-1 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinDatos")}</span>}
+            {distribucion.metric === "frecuencia" && (
+              <span className="mb-1 block text-xs text-muted-foreground" data-testid="distribucion-tier-nota">
+                {t("restaurantes.clientes.distribucion.porFrecuencia")}
+              </span>
+            )}
+            <span className="mb-1 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.noCambia")}</span>
+          </>
+        )}
+      </section>
+      </div>
 
       <ImportarClientesDialog open={importando} onOpenChange={setImportando} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} onTerminado={() => setVersion((v) => v + 1)} />
     </PageContainer>

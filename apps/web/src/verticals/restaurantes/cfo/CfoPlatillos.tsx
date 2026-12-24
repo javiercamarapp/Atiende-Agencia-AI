@@ -97,7 +97,7 @@ function Categorias({ d }: { readonly d: ProductosVista }) {
   const t = useT(restaurantesCfoPlatillos);
   return (
     <ChartCard titulo={t("restaurantes.cfoPlatillos.mixCategoria")} subtitulo={t("restaurantes.cfoPlatillos.mixCategoriaSub")} tamano="M">
-      <Dona segmentos={d.mixCategoria.map((c) => ({ etiqueta: c.categoria, valor: c.ingresoCentavos }))} sinDatos={t("restaurantes.cfoPlatillos.sinVentasCategoria")} />
+      <Dona segmentos={d.mixCategoria.map((c) => ({ etiqueta: c.categoria, valor: c.ingresoCentavos }))} formato={pesos} sinDatos={t("restaurantes.cfoPlatillos.sinVentasCategoria")} />
       <TablaDatosGrafica
         titulo={t("restaurantes.cfoPlatillos.mixCategoria")}
         encabezados={[t("restaurantes.cfoPlatillos.col.categoria"), t("restaurantes.cfoPlatillos.col.unidades"), t("restaurantes.cfoPlatillos.col.ingreso"), t("restaurantes.cfoPlatillos.col.pctIngreso")]}

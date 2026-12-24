@@ -9,7 +9,7 @@ export function AlertasTurno({ alertas }: { readonly alertas: readonly AlertaTur
   return (
     <Card>
       <CardContent className="flex flex-col gap-2 p-4">
-        <h2 className="m-0 text-base font-semibold text-foreground">{t("restaurantes.operacion.turno.atencion")}</h2>
+        <h2 className="sec-t">{t("restaurantes.operacion.turno.atencion")}</h2>
         {alertas.length === 0 ? (
           <p className="m-0 flex items-center gap-2 text-sm text-muted-foreground">
             <CheckCircle2 className="size-4 text-success" aria-hidden="true" />

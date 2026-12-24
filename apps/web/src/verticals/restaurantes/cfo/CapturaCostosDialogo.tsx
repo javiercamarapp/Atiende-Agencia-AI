@@ -166,7 +166,7 @@ export function CapturaCostosDialogo({ abierto, onCerrar, api, sucursales, puede
           <Textarea value={nota} maxLength={300} rows={2} onChange={(e) => setNota(e.target.value)} />
         </FormField>
 
-        <section aria-label={t("restaurantes.cfoCostos.historial")} data-testid="captura-historial" className="rounded-lg border border-border p-3">
+        <section aria-label={t("restaurantes.cfoCostos.historial")} data-testid="captura-historial" className="sub">
           <h3 className="mb-1 text-xs font-semibold text-muted-foreground">{t("restaurantes.cfoCostos.historial")}</h3>
           {historial.estado === "cargando" ? (
             <EstadoCargando lineas={1} etiqueta={t("restaurantes.cfoCostos.cargandoHistorial")} />

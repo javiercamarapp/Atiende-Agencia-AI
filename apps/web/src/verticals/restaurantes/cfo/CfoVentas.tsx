@@ -169,7 +169,7 @@ function FormaPago({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: 
   const filas = d.formaPago;
   return (
     <ChartCard titulo={t("restaurantes.cfoVentas.formaPago")} subtitulo={t("restaurantes.cfoVentas.formaPagoSub")} tamano="M">
-      <Dona segmentos={filas.map((f) => ({ etiqueta: etiquetaFormaPago(f.formaPago), valor: f.netaCentavos }))} sinDatos={t("restaurantes.cfoVentas.sinVentas")} />
+      <Dona segmentos={filas.map((f) => ({ etiqueta: etiquetaFormaPago(f.formaPago), valor: f.netaCentavos }))} formato={pesos} sinDatos={t("restaurantes.cfoVentas.sinVentas")} />
       {filas.length > 0 && (
         <div className="mt-2 flex flex-wrap gap-1">
           {filas
@@ -189,11 +189,11 @@ function PropinasYCancelaciones({ d, abrir }: { readonly d: VentasVista; readonl
   const p = d.propinas;
   const c = d.cancelaciones;
   return (
-    <div className="grid gap-2.5 sm:grid-cols-2 xl:grid-cols-3" data-testid="ventas-estadisticas">
+    <div className="kpis k3" data-testid="ventas-estadisticas">
       <StatCard icon={HandCoins} label={t("restaurantes.cfoVentas.propinas")} value={pesos(p.tarjetaCentavos.valor)} nota={p.nota || t("restaurantes.cfoVentas.notaPropina")} {...(p.tarjetaCentavos.valor === null ? { sinDato: t("restaurantes.cfoVentas.sinPropinas") } : {})} />
       <StatCard icon={Ban} label={t("restaurantes.cfoVentas.cancelados")} value={entero(c.cancelados)} nota={c.cancelacionPct.valor === null && c.cancelados === 0 ? t("restaurantes.cfoVentas.sinCancelaciones") : t("restaurantes.cfoVentas.canceladosNota", { monto: pesosExactos(c.canceladosCentavos), pct: textoCifra(c.cancelacionPct, "pct") })} />
       <StatCard icon={Ban} label={t("restaurantes.cfoVentas.noRecogidos")} value={entero(c.noRecogidos)} nota={pesosExactos(c.noRecogidosCentavos)} />
-      <div className="flex flex-wrap items-center gap-1 sm:col-span-2 xl:col-span-3">
+      <div className="flex flex-wrap items-center gap-1 col-span-full">
         <BotonPedidos etiqueta={t("restaurantes.cfoVentas.verCancelados")} onClick={() => abrir({ status: "cancelado" })} />
         <BotonPedidos etiqueta={t("restaurantes.cfoVentas.verNoRecogidos")} onClick={() => abrir({ status: "no_recogido" })} />
       </div>

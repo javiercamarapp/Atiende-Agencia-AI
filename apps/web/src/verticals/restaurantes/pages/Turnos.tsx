@@ -2,8 +2,8 @@
 // Todo el personal con acceso lo VE; solo owner/admin lo edita (el servidor re-valida: STAFF_INVITE_ROLES).
 // Quien cubre cada turno sale del staff de la organizacion (`fetchOrgMembers`, owner/admin) con acceso a esta sucursal.
 import { useEffect, useState } from "react";
-import { Clock } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, PageHeader, traductorActivo, useT } from "@atiende/ui";
+import { Clock, UserRoundCheck } from "lucide-react";
+import { AvisoFila, Button, Card, CardContent, Checkbox, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, PageHeader, traductorActivo, useT } from "@atiende/ui";
 import { restaurantesTurnos } from "@atiende/ui/i18n/restaurantes/turnos";
 import { fetchOrgMembers } from "../lib/staff-client.ts";
 import type { OrgMember } from "../lib/staff-client.ts";
@@ -132,33 +132,29 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
       {!error && turnos && disponible && (
         <>
           {cobertura && (
-            <Card>
-              <CardHeader>
-                <CardTitle>{t("restaurantes.turnos.guardia.titulo")}</CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm">
-                {cobertura.sinCobertura ? (
-                  <p className="m-0 text-destructive">{t("restaurantes.turnos.guardia.nadie")}</p>
-                ) : (
-                  <ul className="m-0 pl-4">
-                    {cobertura.guardia.map((g) => (
-                      <li key={g.userId}>
-                        {g.nombre ?? t("restaurantes.turnos.sinNombre")} — {g.turno} ({g.orden === 1 ? t("restaurantes.turnos.guardia.principal") : t("restaurantes.turnos.guardia.respaldo", { n: String(g.orden - 1) })})
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
+            <AvisoFila icono={UserRoundCheck} aria-label={t("restaurantes.turnos.guardia.titulo")}>
+              <span className="font-normal text-muted-foreground">{t("restaurantes.turnos.guardia.titulo")}: </span>
+              {cobertura.sinCobertura ? (
+                <span className="text-destructive">{t("restaurantes.turnos.guardia.nadie")}</span>
+              ) : (
+                cobertura.guardia.map((g, n) => (
+                  <span key={g.userId}>
+                    {n > 0 ? " · " : ""}
+                    {g.nombre ?? t("restaurantes.turnos.sinNombre")} — {g.turno} ({g.orden === 1 ? t("restaurantes.turnos.guardia.principal") : t("restaurantes.turnos.guardia.respaldo", { n: String(g.orden - 1) })})
+                  </span>
+                ))
+              )}
+            </AvisoFila>
           )}
 
           {turnos.length === 0 && (
             <EstadoVacio icon={Clock} titulo={t("restaurantes.turnos.vacio.titulo")} mensaje={puedeEditar ? t("restaurantes.turnos.vacio.editar") : t("restaurantes.turnos.vacio.leer")} />
           )}
 
+          <div className="grid g2 items-start empty:hidden">
           {turnos.map((tu, i) => (
             <Card key={tu.id ?? `nuevo-${i}`}>
-              <CardContent className="flex flex-col gap-3 pt-4 text-sm">
+              <CardContent className="flex flex-col gap-3 text-ui">
                 <div className="flex flex-wrap gap-3 items-end">
                   <label className="flex flex-col gap-1">
                     {t("restaurantes.turnos.campo.nombre")}
@@ -190,12 +186,12 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
                   ))}
                 </div>
                 <div>
-                  <p className="m-0 mb-1 font-medium">{t("restaurantes.turnos.personal.titulo")}</p>
+                  <p className="mb-1.5 font-semibold text-foreground">{t("restaurantes.turnos.personal.titulo")}</p>
                   {puedeEditar ? (
                     personal.length === 0 ? (
                       <p className="m-0 text-muted-foreground">{t("restaurantes.turnos.personal.vacio")}</p>
                     ) : (
-                      <div className="flex flex-col gap-1">
+                      <div className="flex flex-wrap gap-x-4 gap-y-1.5">
                         {personal.map((p) => (
                           <Checkbox
                             key={p.id}
@@ -218,6 +214,7 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
               </CardContent>
             </Card>
           ))}
+          </div>
 
           {puedeEditar && (
             <div className="flex flex-wrap gap-2">

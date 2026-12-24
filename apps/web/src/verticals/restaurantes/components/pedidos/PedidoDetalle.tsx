@@ -280,7 +280,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
             </div>
 
             {detalle.notes && (
-              <div className="flex items-start gap-2 rounded-xl border border-border p-3">
+              <div className="flex items-start gap-2 sub">
                 <StickyNote className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="text-ui text-foreground">{detalle.notes}</p>

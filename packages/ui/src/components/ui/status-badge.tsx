@@ -22,9 +22,9 @@ export interface StatusBadgeProps extends Omit<React.HTMLAttributes<HTMLSpanElem
   dot?: boolean;
 }
 
-export function StatusBadge({ tone = "neutral", dot: _dot, className, children, ...props }: StatusBadgeProps) {
+export function StatusBadge({ tone = "neutral", dot = true, className, children, ...props }: StatusBadgeProps) {
   return (
-    <span data-tone={tone} className={cn(statusBadgeVariants({ tone }), className)} {...props}>
+    <span data-tone={tone} className={cn(statusBadgeVariants({ tone }), !dot && "sin-punto", className)} {...props}>
       {children}
     </span>
   );

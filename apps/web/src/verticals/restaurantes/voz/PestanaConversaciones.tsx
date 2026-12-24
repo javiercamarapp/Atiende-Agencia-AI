@@ -61,7 +61,7 @@ export function PestanaConversaciones({ conversaciones, onReintentar, cargarDeta
           <Dato titulo={t("restaurantes.indicadoresVoz.col.costo")} valor={formatoCostoUsd(abierta.costoUsd)} />
           <Dato titulo={t("restaurantes.indicadoresVoz.conv.resultado")} valor={etiquetaResultado(abierta.resultado)} />
         </dl>
-        <div className="rounded-xl border border-border p-4">
+        <div className="sub">
           {cargarDetalle && detalle.estado === "cargando" ? <EstadoCargando etiqueta={t("restaurantes.indicadoresVoz.conv.cargandoTranscripcion")} /> : null}
           {cargarDetalle && detalle.estado === "error" ? <EstadoError mensaje={detalle.mensaje} onReintentar={() => setAbiertaId(abierta.id)} /> : null}
           {cargarDetalle && detalle.estado === "no_disponible" ? <p className="text-xs text-muted-foreground">{t("restaurantes.indicadoresVoz.conv.transcripcionNoDisponible")}</p> : null}
@@ -73,7 +73,7 @@ export function PestanaConversaciones({ conversaciones, onReintentar, cargarDeta
 
   return (
     <Card>
-      <CardHeader className="p-3 pb-2">
+      <CardHeader className="pb-2">
         <CardTitle>{t("restaurantes.indicadoresVoz.conv.titulo")}</CardTitle>
       </CardHeader>
       <CardContent className="p-0">

@@ -29,7 +29,7 @@ export function PaginaLegal({ etiqueta, titulo, bajada, secciones, aviso }: Pagi
 
       {secciones.map((s) => (
         <section key={s.titulo} className="mt-8">
-          <h2 className="text-base font-semibold text-foreground">{s.titulo}</h2>
+          <h2 className="sec-t">{s.titulo}</h2>
           {s.parrafos.map((p) => (
             <p key={p} className="mt-3">
               {p}

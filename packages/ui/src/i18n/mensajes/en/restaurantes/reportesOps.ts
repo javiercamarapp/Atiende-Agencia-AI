@@ -2,6 +2,10 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { restaurantesReportesOps } from "../../restaurantes/reportesOps.ts";
 
 export const restaurantesReportesOpsEn: Traduccion<typeof restaurantesReportesOps> = {
+  "restaurantes.reportesOps.ind.grafica.meta": "Target",
+  "restaurantes.reportesOps.ind.grafica.anterior": "Previous period",
+  "restaurantes.reportesOps.ind.grafica.actual": "This period",
+  "restaurantes.reportesOps.ind.grafica": "Against the previous period and your target",
   "restaurantes.reportesOps.ind.titulo": "Operations indicators",
   "restaurantes.reportesOps.ind.descripcion": "Cancellations, complaints and delays for the period, against the previous period and your targets.",
   "restaurantes.reportesOps.ind.periodo": "Period",

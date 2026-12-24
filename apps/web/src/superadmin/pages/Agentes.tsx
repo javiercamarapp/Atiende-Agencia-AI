@@ -194,7 +194,7 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
         celda: (a) => (
           <div className="min-w-[10rem]">
             <div className="font-medium text-foreground">{a.nombre}</div>
-            <div className="font-mono text-xs text-muted-foreground">{a.id}</div>
+            <div className="text-xs text-muted-foreground">{a.id}</div>
           </div>
         ),
       },
@@ -254,7 +254,7 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
           );
         },
       },
-      { id: "modelo", encabezado: "Modelo", celda: (a) => (a.modelo ? <span className="font-mono text-xs">{a.modelo}</span> : <span className="text-muted-foreground">—</span>) },
+      { id: "modelo", encabezado: "Modelo", celda: (a) => (a.modelo ? <span className="text-xs">{a.modelo}</span> : <span className="text-muted-foreground">—</span>) },
       {
         id: "exito",
         encabezado: "Éxito 30d",
@@ -287,7 +287,7 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
         id: "agente",
         encabezado: "Agente",
         valorOrden: (c) => c.agente,
-        celda: (c) => <span className="font-mono text-xs break-all">{c.agente}</span>,
+        celda: (c) => <span className="text-xs break-all">{c.agente}</span>,
       },
       { id: "disparo", encabezado: "Disparo", celda: (c) => ETIQUETA_DISPARO[c.disparo] ?? c.disparo },
       { id: "estado", encabezado: "Estado", valorOrden: (c) => c.estado, celda: (c) => <StatusBadge tone={statusTone(CORRIDA_ESTADO_TONES, c.estado)}>{ETIQUETA_ESTADO_CORRIDA[c.estado]}</StatusBadge> },
@@ -423,7 +423,7 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
             <>
               <DialogHeader>
                 <DialogTitle>Traza de la corrida</DialogTitle>
-                <DialogDescription className="font-mono text-xs break-all">{traza.agente}</DialogDescription>
+                <DialogDescription className="text-xs break-all">{traza.agente}</DialogDescription>
               </DialogHeader>
               <dl className="grid gap-3 sm:grid-cols-2">
                 <Dato etiqueta="Estado">
@@ -438,7 +438,7 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
                 </Dato>
                 <Dato etiqueta="Tareas">{traza.tareasHechas === null && traza.tareasTotal === null ? "No medido" : `${traza.tareasHechas ?? "?"} de ${traza.tareasTotal ?? "?"}`}</Dato>
                 <Dato etiqueta="Costo">{traza.costoUsd === null ? "No medido" : usd(traza.costoUsd)}</Dato>
-                <Dato etiqueta="Organización">{traza.organizationId ? <span className="font-mono text-xs break-all">{traza.organizationId}</span> : "Plataforma (sin organización)"}</Dato>
+                <Dato etiqueta="Organización">{traza.organizationId ? <span className="text-xs break-all">{traza.organizationId}</span> : "Plataforma (sin organización)"}</Dato>
               </dl>
               <div className="grid gap-1">
                 <p className="text-xs text-muted-foreground">Error (redactado, sin datos personales)</p>

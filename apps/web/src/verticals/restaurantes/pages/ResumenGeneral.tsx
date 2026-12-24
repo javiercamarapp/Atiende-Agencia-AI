@@ -165,7 +165,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
         <div className="grid g2">
           <Card className="p-[18px]" data-testid="resumen-general-atencion">
             <div className="mb-1.5 flex items-baseline justify-between gap-2">
-              <h2 className="text-sm font-semibold">
+              <h2 className="sec-t">
                 {t("general.atencion.titulo")} <span className="font-normal text-muted-foreground">({atencion.total})</span>
               </h2>
               {atencion.total > atencion.avisos.length && <Link className="text-xs font-medium text-primary hover:underline" to={`${base}/cfo/resumen`}>{t("general.atencion.verTodo")}</Link>}
@@ -204,7 +204,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
           </Card>
 
           <Card className="p-[18px]" data-testid="resumen-general-preguntar">
-            <h2 className="text-sm font-semibold">{t("general.preguntar.titulo")}</h2>
+            <h2 className="sec-t">{t("general.preguntar.titulo")}</h2>
             <p className="mb-2 text-xs text-muted-foreground">{t("general.preguntar.descripcion", { count: n })}</p>
             <form onSubmit={alEnviar} className="flex min-w-0 gap-2">
               <Input aria-label={t("general.preguntar.campo")} placeholder={t("general.preguntar.placeholder")} value={pregunta} maxLength={500} onChange={(e) => setPregunta(e.target.value)} className="min-w-0 flex-1" />

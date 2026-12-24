@@ -238,7 +238,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
               <ul className="divide-y divide-dashed divide-line2" aria-label={t("superadmin.ficha.ultimasDenegaciones")}>
                 {f.errores.denegaciones30d.ultimas.map((d, i) => (
                   <li key={`${d.ruta}-${d.cuando}-${i}`} className="flex items-center justify-between gap-3 py-1.5 text-ui">
-                    <span className="min-w-0 truncate font-mono text-xs text-foreground">{d.ruta}</span>
+                    <span className="min-w-0 truncate text-xs text-foreground">{d.ruta}</span>
                     <span className="shrink-0 text-muted-foreground">{fechaHoraEsMx(d.cuando)}</span>
                   </li>
                 ))}

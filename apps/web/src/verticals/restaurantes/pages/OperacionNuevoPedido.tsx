@@ -244,14 +244,14 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
         )}
 
         <section aria-label={t("restaurantes.captura.productos")} className="space-y-2">
-          <h2 className="text-lg font-semibold text-foreground">{t("restaurantes.captura.productos")}</h2>
+          <h2 className="sec-t">{t("restaurantes.captura.productos")}</h2>
           {productos === null && errorProductos === null && <EstadoCargando variante="tarjeta" etiqueta={t("restaurantes.captura.cargandoMenu")} />}
           {errorProductos !== null && <EstadoError compacto mensaje={errorProductos} onReintentar={cargarProductos} />}
           {productos !== null && <SelectorProductos productos={productos} lineas={form.lineas} alCambiar={(lineas) => cambiar({ lineas })} />}
         </section>
 
         <section aria-label={t("restaurantes.captura.pago")} className="space-y-2">
-          <h2 className="text-lg font-semibold text-foreground">{t("restaurantes.captura.pago")}</h2>
+          <h2 className="sec-t">{t("restaurantes.captura.pago")}</h2>
           <Opciones etiqueta={t("restaurantes.captura.formaPago")} valor={form.forma} opciones={[{ valor: "efectivo", texto: t("restaurantes.captura.efectivo") }, { valor: "tarjeta", texto: t("restaurantes.captura.tarjeta") }]} alCambiar={(forma) => cambiar({ forma })} />
           {form.forma === "efectivo" && (
             <FormField label={t("restaurantes.captura.pagaCon")} hint={t("restaurantes.captura.pagaConAyuda")}>
@@ -276,7 +276,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
             </div>
           )}
           {fueraCobertura && (
-            <div role="alert" className="rounded-lg border-2 border-destructive bg-destructive-tint p-3 text-base text-destructive">
+            <div role="alert" className="rounded-[18px] bg-destructive-tint px-4 py-3 text-ui text-destructive">
               <p className="flex items-center gap-1.5 font-semibold">
                 <AlertTriangle className="size-5" aria-hidden="true" />
                 {t("restaurantes.captura.fueraCobertura")}

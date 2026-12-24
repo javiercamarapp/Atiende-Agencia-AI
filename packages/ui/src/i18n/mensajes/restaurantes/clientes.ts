@@ -24,7 +24,7 @@ export const restaurantesClientes = {
   "restaurantes.clientes.distribucion.sinNivel": "Sin nivel todavía: {n}",
   "restaurantes.clientes.distribucion.sinDatos": "Aún no hay pedidos para clasificar.",
   "restaurantes.clientes.distribucion.porFrecuencia": "El nivel se calcula por frecuencia de pedidos (aún hay pocos con gasto): «sin nivel» y los niveles no suman el total de la cartera.",
-  "restaurantes.clientes.distribucion.noCambia": "No cambia con los filtros de abajo.",
+  "restaurantes.clientes.distribucion.noCambia": "No cambia con los filtros.",
   "restaurantes.clientes.kpisNoDisponible": "Resumen de cartera no disponible aún",
   "restaurantes.clientes.requiereMigracion": "Requiere la migración 054 de restaurantes en esta base de datos.",
   "restaurantes.clientes.filtrosAria": "Filtros de clientes",

@@ -48,9 +48,9 @@ export function CorreoCard({ apiBaseUrl, token, vertical, estado, onAviso, onErr
   }
 
   return (
-    <Card className="p-4">
+    <Card className="p-[18px]">
       <div className="flex flex-wrap items-center gap-2">
-        <p className="text-ui font-medium">Correo</p>
+        <h2 className="sec-t">Correo</h2>
         <StatusBadge tone={estado.emailVerified ? "success" : "neutral"}>{estado.emailVerified ? "Verificado" : "Sin verificar"}</StatusBadge>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">{estado.email}</p>
@@ -113,16 +113,16 @@ export function ContrasenaCard({ apiBaseUrl, token, vertical, estado, onAviso, o
   // Cuenta sin contrasena (entra con Google o enlace por correo): el servidor no tiene nada que cambiar.
   if (estado.available && !estado.hasPassword) {
     return (
-      <Card className="p-4">
-        <p className="text-ui font-medium">Contraseña</p>
+      <Card className="p-[18px]">
+        <h2 className="sec-t">Contraseña</h2>
         <p className="mt-1 text-xs text-muted-foreground">Tu cuenta no tiene contraseña: entras con Google o con un enlace por correo.</p>
       </Card>
     );
   }
 
   return (
-    <Card className="p-4">
-      <p className="text-ui font-medium">Contraseña</p>
+    <Card className="p-[18px]">
+      <h2 className="sec-t">Contraseña</h2>
       <p className="mt-1 text-xs text-muted-foreground">Al cambiarla se cierran las sesiones abiertas en otros dispositivos.</p>
       <form onSubmit={(e) => void cambiar(e)} className="mt-2.5 flex flex-col gap-3" noValidate>
         <FormField label="Contraseña actual">
@@ -201,8 +201,8 @@ export function GoogleCard({
   }
 
   return (
-    <Card className="p-4">
-      <p className="text-ui font-medium">Google</p>
+    <Card className="p-[18px]">
+      <h2 className="sec-t">Google</h2>
       <p className="mt-1 text-xs text-muted-foreground">Vincula tu cuenta de Google para entrar con «Continuar con Google».</p>
       <div className="mt-2.5 flex flex-col gap-3">
         {!estado.available && <p className="text-xs text-muted-foreground">La vinculación con Google todavía no está disponible en este ambiente.</p>}
@@ -286,8 +286,8 @@ export function SesionesCard({
   const otras = sesiones.sessions.filter((s) => !s.current);
 
   return (
-    <Card className="p-4">
-      <p className="text-ui font-medium">Sesiones activas</p>
+    <Card className="p-[18px]">
+      <h2 className="sec-t">Sesiones activas</h2>
       <p className="mt-1 text-xs text-muted-foreground">Dispositivos con la sesión abierta. Cierra los que no reconozcas; esta sesión no se interrumpe.</p>
       <div className="mt-2.5 flex flex-col gap-3">
         {sesiones.available ? (

@@ -62,7 +62,7 @@ export function ColoniasAmbiguas({ apiBaseUrl, token, propertyId }: Props) {
 
   return (
     <section className="flex flex-col gap-2" aria-label={t("restaurantes.reglas.col.titulo")}>
-      <h3 className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.reglas.col.titulo")}</h3>
+      <h3 className="sec-t">{t("restaurantes.reglas.col.titulo")}</h3>
       <p className="m-0 text-xs text-muted-foreground">
         {t("restaurantes.reglas.col.ayuda")}
       </p>

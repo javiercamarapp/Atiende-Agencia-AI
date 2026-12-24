@@ -242,7 +242,7 @@ export function SuperAdminGestionOrganizacionesPage({ apiBaseUrl, token, embebid
               const dobleControl = a.requiereDobleControl === true;
               const aprobada = Boolean(a.aprobadoPor);
               return (
-                <div key={a.id} className="flex items-center justify-between gap-3 flex-wrap rounded-md border border-border p-3">
+                <div key={a.id} className="flex items-center justify-between gap-3 flex-wrap sub">
                   <div className="min-w-0">
                     <p className="text-sm font-medium">
                       {ETIQUETA_TIPO[a.tipo]} — {nombreDe(a.organizationId)}

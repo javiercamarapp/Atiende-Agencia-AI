@@ -42,7 +42,7 @@ export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio,
 
   return (
     <Card>
-      <CardContent className="p-4">
+      <CardContent>
         <article aria-label={t("restaurantes.chofer.tarjeta.aria", { numero })} className="flex flex-col gap-3">
           <header className="flex flex-wrap items-start justify-between gap-2">
             <h2 className="m-0 font-display text-xl font-semibold text-foreground">

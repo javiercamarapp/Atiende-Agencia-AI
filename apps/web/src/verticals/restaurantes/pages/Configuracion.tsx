@@ -183,15 +183,16 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
 
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
 
+      <div className="grid g3 items-start">
       <Card>
-        <CardHeader className="p-4 pb-3">
+        <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <MessageCircle className="h-4 w-4" strokeWidth={1.75} />
             {t("restaurantes.configuracion.whatsapp.titulo")}
           </CardTitle>
           <CardDescription>{t("restaurantes.configuracion.whatsapp.descripcion")}</CardDescription>
         </CardHeader>
-        <CardContent className="p-4 pt-0">
+        <CardContent>
           {!whatsapp && !error && <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} />}
           {whatsapp && (
             <form onSubmit={handleSaveWhatsapp} className="flex flex-wrap items-end gap-2">
@@ -205,7 +206,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
                     setWhatsappSaved(false);
                   }}
                   placeholder="109876543210123"
-                  className="w-auto min-w-[240px]"
+                  className="w-auto min-w-[200px]"
                   required
                 />
               </FormField>
@@ -220,7 +221,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
       </Card>
 
       <Card>
-        <CardHeader className="p-4 pb-3">
+        <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Clock className="h-4 w-4" strokeWidth={1.75} />
             {t("restaurantes.configuracion.tz.titulo")}
@@ -229,7 +230,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
             {t("restaurantes.configuracion.tz.descripcion")}
           </CardDescription>
         </CardHeader>
-        <CardContent className="p-4 pt-0">
+        <CardContent>
           {!zonaHoraria && !error && <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} />}
           {zonaHoraria && (
             <form onSubmit={handleSaveZonaHoraria} className="flex flex-wrap items-end gap-2">
@@ -242,7 +243,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
                     setZonaHorariaSelect(e.target.value);
                     setZonaHorariaSaved(false);
                   }}
-                  wrapperClassName="w-auto min-w-72"
+                  wrapperClassName="w-auto min-w-56"
                 >
                   <option value={SIN_CONFIGURAR}>{t("restaurantes.configuracion.tz.porDefecto")}</option>
                   {ZONA_HORARIA_OPTIONS.map((opt) => (
@@ -262,7 +263,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
       </Card>
 
       <Card>
-        <CardHeader className="p-4 pb-3">
+        <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <MapPin className="h-4 w-4" strokeWidth={1.75} />
             {t("restaurantes.configuracion.zonas.titulo")}
@@ -271,31 +272,31 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
             {t("restaurantes.configuracion.zonas.descripcion")}
           </CardDescription>
         </CardHeader>
-        <CardContent className="p-4 pt-0">
+        <CardContent>
           <form onSubmit={handleCreateZone} className="flex flex-wrap items-end gap-2">
             <FormField label={t("restaurantes.configuracion.zonas.nombre")}>
               {/* // i18n-ignorar: ejemplo de colonia (dato), igual en ingles */}
               <Input id="config-zona-nombre" value={zoneName} onChange={(e) => setZoneName(e.target.value)} placeholder="Altabrisa" className="w-auto min-w-[160px]" required />
             </FormField>
             <FormField label={t("restaurantes.configuracion.zonas.latitud")}>
-              <Input id="config-zona-lat" value={zoneLat} onChange={(e) => setZoneLat(e.target.value)} placeholder="21.0619" className="w-auto min-w-[110px]" required />
+              <Input id="config-zona-lat" value={zoneLat} onChange={(e) => setZoneLat(e.target.value)} placeholder="21.0619" className="w-auto w-[110px]" required />
             </FormField>
             <FormField label={t("restaurantes.configuracion.zonas.longitud")}>
-              <Input id="config-zona-lng" value={zoneLng} onChange={(e) => setZoneLng(e.target.value)} placeholder="-89.6216" className="w-auto min-w-[110px]" required />
+              <Input id="config-zona-lng" value={zoneLng} onChange={(e) => setZoneLng(e.target.value)} placeholder="-89.6216" className="w-auto w-[110px]" required />
             </FormField>
             <Button type="submit" loading={creatingZone}>
               {t("restaurantes.configuracion.zonas.agregar")}
             </Button>
           </form>
 
-          <div className="mt-3 flex flex-col gap-2">
+          <div className="filas mt-3 flex flex-col">
             {!zonas && !error && <EstadoCargando etiqueta={t("restaurantes.configuracion.zonas.cargando")} />}
             {zonas && zonas.length === 0 && <EstadoVacio mensaje={t("restaurantes.configuracion.zonas.vacio")} />}
             {zonas &&
               zonas.map((z) => (
-                <div key={z.id} className="flex items-center justify-between gap-3 card p-2.5">
+                <div key={z.id} className="flex items-center justify-between gap-3 py-2">
                   <div>
-                    <p className="m-0 text-sm font-semibold text-foreground">{z.name}</p>
+                    <p className="li-t">{z.name}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {z.lat === null || z.lng === null ? t("restaurantes.configuracion.zonas.sinCoordenadas") : `${z.lat}, ${z.lng}`}
                     </p>
@@ -308,6 +309,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
           </div>
         </CardContent>
       </Card>
+      </div>
 
       <AgenteWhatsappSeccion apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} {...(nombreSucursal ? { nombreSucursal } : {})} />
       {dialogo}

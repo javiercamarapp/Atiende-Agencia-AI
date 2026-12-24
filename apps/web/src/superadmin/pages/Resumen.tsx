@@ -113,7 +113,7 @@ function TarjetaResumen({ resumen }: { readonly resumen: Resumen }) {
         <div className="flex items-center gap-2.5">
           <IconoSemaforo alertas={a.salud.alertas} />
           <div>
-            <h2 className="text-lg font-semibold text-foreground">{fechaLegible(resumen.fecha)}</h2>
+            <h2 className="sec-t">{fechaLegible(resumen.fecha)}</h2>
             <p className="text-xs text-muted-foreground mt-0.5">{t("superadmin.resumen.actualizado", { zona: a.zonaHoraria, fecha: new Date(resumen.actualizadoEn).toLocaleString(localeActivo()) })}</p>
           </div>
         </div>
@@ -134,32 +134,32 @@ function TarjetaResumen({ resumen }: { readonly resumen: Resumen }) {
       <p className="text-sm text-foreground leading-relaxed whitespace-pre-line rounded-lg border border-border bg-muted/30 p-4">{resumen.narrativa}</p>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-        <div className="rounded-lg border border-border p-3">
+        <div className="sub">
           <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.alertas")}</p>
           <p className="text-lg font-semibold text-foreground">
             {a.salud.alertas.length} <span className="text-xs font-normal text-muted-foreground">{delta(d?.alertasSalud)}</span>
           </p>
         </div>
-        <div className="rounded-lg border border-border p-3">
+        <div className="sub">
           <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.gastoLlm")}</p>
           <p className="text-lg font-semibold text-foreground">{moneda(a.gastoLlm.costoHoyMicroUsd)}</p>
           <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.delTope", { pct: porcentaje(a.gastoLlm.pctTopePlataforma) })}</p>
         </div>
-        <div className="rounded-lg border border-border p-3">
+        <div className="sub">
           <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.altasFacturacion")}</p>
           <p className="text-lg font-semibold text-foreground">
             {a.facturacion === null ? t("superadmin.comun.noDisponible") : a.facturacion.altas} <span className="text-xs font-normal text-muted-foreground">{delta(d?.facturacionAltas)}</span>
           </p>
           <p className="text-xs text-muted-foreground">{a.facturacion === null ? "" : t("superadmin.resumen.kpi.morosos", { n: String(a.facturacion.morososNuevos) })}</p>
         </div>
-        <div className="rounded-lg border border-border p-3">
+        <div className="sub">
           <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.prospectos")}</p>
           <p className="text-lg font-semibold text-foreground">
             {a.prospectos === null ? t("superadmin.comun.noDisponible") : a.prospectos.altas} <span className="text-xs font-normal text-muted-foreground">{delta(d?.prospectosAltas)}</span>
           </p>
           <p className="text-xs text-muted-foreground">{a.prospectos === null ? "" : t("superadmin.resumen.kpi.sinMovimiento", { n: String(a.prospectos.sinMovimiento), dias: String(a.prospectos.umbralSinMovimientoDias) })}</p>
         </div>
-        <div className="rounded-lg border border-border p-3">
+        <div className="sub">
           <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.organizaciones")}</p>
           <p className="text-lg font-semibold text-foreground">
             {a.organizacionesStaff === null ? t("superadmin.comun.noDisponible") : a.organizacionesStaff.organizacionesNuevas} <span className="text-xs font-normal text-muted-foreground">{delta(d?.organizacionesNuevas)}</span>
@@ -170,7 +170,7 @@ function TarjetaResumen({ resumen }: { readonly resumen: Resumen }) {
               : `${t("superadmin.resumen.kpi.staffNuevos", { n: String(a.organizacionesStaff.staffNuevos) })}${a.organizacionesStaff.nombresOrganizacionesNuevas.length > 0 ? ` — ${a.organizacionesStaff.nombresOrganizacionesNuevas.join(", ")}` : ""}`}
           </p>
         </div>
-        <div className="rounded-lg border border-border p-3">
+        <div className="sub">
           <p className="text-xs text-muted-foreground">{t("superadmin.resumen.kpi.breakGlass")}</p>
           <p className="text-lg font-semibold text-foreground">{a.breakGlassAbiertos === null ? t("superadmin.comun.noDisponible") : a.breakGlassAbiertos}</p>
         </div>
@@ -181,7 +181,7 @@ function TarjetaResumen({ resumen }: { readonly resumen: Resumen }) {
           <p className="text-xs font-medium text-muted-foreground">{t("superadmin.resumen.alertasOperativa")}</p>
           <ul className="flex flex-col gap-2">
             {a.salud.alertas.map((al, i) => (
-              <li key={`${al.titulo}-${i}`} className="flex items-start gap-3 rounded-lg border border-border p-3">
+              <li key={`${al.titulo}-${i}`} className="flex items-start gap-3 sub">
                 <StatusBadge tone={statusTone(SEVERIDAD_ALERTA_TONES, al.severidad)}>{etiquetaSeveridad(al.severidad)}</StatusBadge>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium text-foreground">{al.titulo}</p>

@@ -240,7 +240,7 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
     >
       <div className="flex flex-col gap-4">
         <p className="text-sm text-muted-foreground">
-          Reutiliza la MISMA lógica de <code className="font-mono text-xs">POST /billing/checkout</code> -- nunca cobra, reembolsa ni cancela nada desde aquí, solo genera el enlace de pago para compartir con la organización.
+          Reutiliza la MISMA lógica de <code className="text-xs">POST /billing/checkout</code> -- nunca cobra, reembolsa ni cancela nada desde aquí, solo genera el enlace de pago para compartir con la organización.
         </p>
 
         {stripeNoConfigurado && (
@@ -282,7 +282,7 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
           <div className="flex flex-col gap-2">
             <Label htmlFor="checkout-url">Enlace de checkout</Label>
             <div className="flex gap-2">
-              <Input id="checkout-url" readOnly value={url} className="font-mono text-xs" />
+              <Input id="checkout-url" readOnly value={url} className="text-xs" />
               <Button type="button" variant="outline" size="sm" onClick={() => void copiar()}>
                 <Copy className="w-3.5 h-3.5" strokeWidth={1.75} />
                 {copiado ? "Copiado" : "Copiar"}
@@ -443,7 +443,7 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
             <div className="flex flex-col gap-1.5">
               {eventos.eventos.map((e) => (
                 <div key={e.eventId} className="flex items-center justify-between gap-3 text-sm">
-                  <code className="font-mono text-xs text-muted-foreground">{e.eventId}</code>
+                  <code className="text-xs text-muted-foreground">{e.eventId}</code>
                   <span className="text-muted-foreground">{new Date(e.processedAt).toLocaleString("es-MX")}</span>
                 </div>
               ))}
@@ -534,9 +534,9 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
                         <TableCell className="text-muted-foreground whitespace-nowrap">{new Date(f.createdAt).toLocaleString("es-MX")}</TableCell>
                         <TableCell>{badgeResultadoBitacora(f.result)}</TableCell>
                         <TableCell>{NOMBRE_MOTIVO_BITACORA[f.reason] ?? f.reason}</TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">{f.eventType ?? "—"}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{f.eventType ?? "—"}</TableCell>
                         <TableCell>{f.organizationName ? `${f.organizationName} (${f.organizationSlug})` : <span className="text-muted-foreground">Sin resolver</span>}</TableCell>
-                        <TableCell className="font-mono text-xs text-muted-foreground">{f.providerEventId ?? "—"}</TableCell>
+                        <TableCell className="text-xs text-muted-foreground">{f.providerEventId ?? "—"}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

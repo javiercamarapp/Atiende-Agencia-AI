@@ -136,11 +136,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: Restauran
         </Callout>
       ) : (
         <>
-          <Card>
-            <CardHeader>
-              <CardTitle>{t("restaurantes.auditoria.filtros")}</CardTitle>
-            </CardHeader>
-            <CardContent className="flex flex-wrap gap-4">
+          <div role="group" aria-label={t("restaurantes.auditoria.filtros")} className="flex flex-wrap items-end gap-3">
               <Label className={`${LABEL_CLASES} min-w-[180px]`}>
                 {t("restaurantes.auditoria.tipoAccion")}
                 <Selector value={tipo} onChange={(e) => setTipo(e.target.value as AuditLogEntityType | "")}>
@@ -160,8 +156,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: Restauran
                 {t("restaurantes.auditoria.hasta")}
                 <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
               </Label>
-            </CardContent>
-          </Card>
+          </div>
 
           {error && (
             <EstadoError
@@ -189,7 +184,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: Restauran
 
           {!error && items !== null && disponible && items.length > 0 && (
             <Card>
-              <CardHeader className="p-3 pb-2">
+              <CardHeader className="pb-2">
                 <CardTitle>{t("restaurantes.auditoria.tabla.titulo")}</CardTitle>
               </CardHeader>
               <CardContent className="p-0">
@@ -213,7 +208,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: Restauran
                       id: "quien",
                       encabezado: t("restaurantes.auditoria.col.quien"),
                       celda: (item) => (
-                        <span className="block max-w-[110px] truncate font-mono text-xs text-muted-foreground" title={item.actorUserId}>
+                        <span className="block max-w-[110px] truncate text-xs text-muted-foreground" title={item.actorUserId}>
                           {item.actorUserId}
                         </span>
                       ),

@@ -83,7 +83,7 @@ function Seccion({ titulo, accion, children }: { readonly titulo: string; readon
         <CardTitle>{titulo}</CardTitle>
         {accion}
       </CardHeader>
-      <CardContent className="p-4 pt-0">{children}</CardContent>
+      <CardContent>{children}</CardContent>
     </Card>
   );
 }
@@ -538,7 +538,7 @@ function Domicilios({ domicilios, ejecutar, api, confirmar }: { readonly domicil
       {domicilios.length === 0 && editando === null && <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.clienteFicha.sinDomicilios")}</p>}
       <ul className="m-0 grid list-none gap-3 p-0">
         {domicilios.map((d) => (
-          <li key={d.id} className="rounded-lg border border-border p-3 text-ui">
+          <li key={d.id} className="sub text-ui">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-foreground">{d.label ?? t("restaurantes.clienteFicha.sinEtiqueta")}</span>
               {d.isDefault && <StatusBadge tone="info">{t("restaurantes.clienteFicha.principal")}</StatusBadge>}
@@ -582,7 +582,7 @@ function Domicilios({ domicilios, ejecutar, api, confirmar }: { readonly domicil
         ))}
       </ul>
       {editando !== null && (
-        <form onSubmit={guardar} className="mt-3 grid gap-3 rounded-lg border border-border p-3">
+        <form onSubmit={guardar} className="mt-3 grid gap-3 sub">
           <FormField label={t("restaurantes.clienteFicha.direccionCompleta")} required>
             <Input value={form.address} maxLength={1000} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           </FormField>
@@ -701,7 +701,7 @@ function Pedidos({ pedidos, ejecutar, api }: { readonly pedidos: FichaCliente["o
       ) : (
         <ul className="m-0 grid list-none gap-3 p-0">
           {pedidos.map((p) => (
-            <li key={p.id} className="rounded-lg border border-border p-3 text-ui">
+            <li key={p.id} className="sub text-ui">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-foreground">{p.orderNumber === null ? t("restaurantes.clienteFicha.pedido") : t("restaurantes.clienteFicha.pedidoNum", { n: p.orderNumber })}</span>
                 <StatusBadge tone={statusTone(ORDER_STATUS_TONES, p.status)}>{p.status.replace(/_/g, " ")}</StatusBadge>

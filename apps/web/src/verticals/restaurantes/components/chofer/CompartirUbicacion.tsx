@@ -97,7 +97,7 @@ export function CompartirUbicacion({ apiBaseUrl, token, propertyId }: Props) {
   }, [activo]);
 
   return (
-    <section aria-label={t("restaurantes.enVivo.gps.titulo")} className="flex flex-wrap items-center justify-between gap-2 card p-3 shadow-card" data-testid="compartir-ubicacion">
+    <section aria-label={t("restaurantes.enVivo.gps.titulo")} className="flex flex-wrap items-center justify-between gap-2 card p-3" data-testid="compartir-ubicacion">
       <div className="flex min-w-0 items-start gap-2">
         <span aria-hidden="true" className={`mt-0.5 grid size-8 shrink-0 place-items-center rounded-full ${activo ? "bg-success-tint text-success" : "bg-soft text-primary-ink"}`}>
           <MapPin className="size-4" />

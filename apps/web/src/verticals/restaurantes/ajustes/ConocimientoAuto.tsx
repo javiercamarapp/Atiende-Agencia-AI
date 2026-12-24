@@ -55,7 +55,7 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: Conocimiento
 
   return (
     <Card data-testid="seccion-conocimiento-auto">
-      <CardHeader className="p-4 pb-2">
+      <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <CardTitle>{t("restaurantes.conocimiento.auto.titulo")}</CardTitle>
@@ -67,11 +67,11 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: Conocimiento
           </Button>
         </div>
       </CardHeader>
-      <CardContent className="space-y-3 p-4 pt-0">
+      <CardContent className="space-y-3">
         {estado.fase === "cargando" ? <EstadoCargando etiqueta={t("restaurantes.conocimiento.auto.generando")} /> : null}
         {estado.fase === "error" ? <EstadoError mensaje={estado.mensaje} onReintentar={reintentar} /> : null}
         {estado.fase === "no_disponible" ? (
-          <p role="status" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          <p role="status" className="nota">
             {t("restaurantes.conocimiento.auto.noDisponible")}
           </p>
         ) : null}

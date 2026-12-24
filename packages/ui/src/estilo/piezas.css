@@ -59,7 +59,7 @@
 }
 
 /* ---------- Piezas ---------- */
-.ph{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px} .ph h1{font-size:var(--h1);line-height:1.1;font-weight:600;letter-spacing:-.8px} .ph-s{color:var(--muted-c);margin-top:4px;max-width:70ch} .ph-a{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.ph{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:18px} .ph h1{font-size:var(--h1);line-height:1.1;font-weight:600;letter-spacing:-.8px} .ph-s{color:var(--muted-c);margin-top:4px;max-width:110ch} .ph-a{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-c);box-shadow:var(--shadow-s);min-width:0}
 .card-h{display:flex;align-items:center;gap:10px;padding:14px 18px 0;flex-wrap:wrap} .card-h h3{font-size:15px;margin-right:auto} .card-b{padding:14px 18px 18px}
 .card.flush .card-b{padding:0} .card.flush>.vacio-box,.card.flush>*>.vacio-box,.tbl td>.vacio-box{border:0} .card.dark{background:linear-gradient(160deg,var(--oscuro-1),var(--oscuro));border-color:var(--oscuro);color:var(--on-oscuro-2)} .card.dark h3,.card.dark b,.card.dark .kpi-v{color:var(--on-oscuro)} .card.dark .muted{color:var(--on-oscuro-2)}
@@ -236,9 +236,21 @@
 .card.flush{overflow:hidden}
 .card.dark .periodos{background:rgba(255,255,255,.14)} .card.dark .periodos label{color:#fff} .card.dark .periodos label:has(input:checked){background:#fff;color:var(--accent-h)}
 .card.dark .icon-btn,.card.dark .btn-g{color:#fff} .card.dark .icon-btn:hover,.card.dark .btn-g:hover{background:rgba(255,255,255,.14)}
+/* conversaciones: lista a la izquierda, hilo a la derecha */
+.conv{display:grid;grid-template-columns:minmax(280px,360px) minmax(0,1fr);gap:var(--gap);align-items:start} .conv>.card{overflow:hidden}
+.conv-l{max-height:calc(100vh - 250px);min-height:280px;overflow:auto} .conv-i{display:flex;gap:12px;width:100%;text-align:left;padding:13px 16px;border-bottom:1px solid var(--line);align-items:flex-start} .conv-i:hover{background:var(--bg)} .conv-i.on{background:var(--accent-soft);box-shadow:inset 3px 0 0 var(--accent-c)} li:last-child>.conv-i{border-bottom:0}
+.conv-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;border-bottom:1px solid var(--line)}
+.conv-m{display:flex;flex-direction:column;gap:10px;padding:18px;min-height:220px;max-height:min(52vh,520px);overflow:auto;background:var(--bg)}
+.conv-m .msg{max-width:min(78%,560px)} .conv-m .msg.a{background:var(--panel);border:1px solid var(--line)} .conv-i .ico{width:34px;height:34px;border-radius:10px;background:var(--accent-soft);color:var(--accent-c);display:grid;place-items:center;flex:none} .conv-i .ico .lucide{width:17px;height:17px} .conv-l:not(:has(li:nth-child(4))){min-height:0} .conv-m .msg small{display:block;font-size:11px;opacity:.72;margin-top:3px}
+.conv-p{padding:14px 18px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:10px}
+@media (max-width:1000px){.conv{grid-template-columns:minmax(0,1fr)} .conv-l{max-height:44vh;min-height:0}}
 /* una tabla suelta en la pagina es su propia tarjeta */
 .sk-pagina :where(.tbl-w):not(.card .tbl-w,.capa .tbl-w){background:var(--panel);border:1px solid var(--line);border-radius:var(--radius-c);box-shadow:var(--shadow-s)} .card>.tbl-w,.card>div>.tbl-w{border-radius:0}
 .tbl td:first-child,.tbl th:first-child{padding-left:18px} .tbl td:last-child,.tbl th:last-child{padding-right:18px}
+.badge.sin-punto.b-gris::before,.badge.sin-punto.b-acc::before{display:none}
+.filas>*+*{border-top:1px solid var(--line)} .fila{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 14px;padding:12px 18px}
+.nota{border-radius:14px;background:var(--bg);padding:9px 14px;font-size:12.5px;color:var(--muted-c)}
+.sub{border:1px solid var(--line);border-radius:16px;padding:12px 14px}
 .sec-t{font-size:15px;font-weight:600;color:var(--ink);letter-spacing:-.3px}
 .masonry{columns:2;column-gap:var(--gap)} .masonry>*{break-inside:avoid;margin-bottom:var(--gap)} @media (max-width:1000px){.masonry{columns:1}}
 /* pedido (bandeja) */
