@@ -9,7 +9,7 @@ import { correoInvitacionStaff } from "../../packages/domain-restaurantes/src/em
 import { correoDeAviso } from "../../packages/domain-restaurantes/src/whatsapp/cerebro-v2/avisos.ts";
 
 const APP = "https://app.useatiende.ai";
-const TOKEN = "EJEMPLO-no-es-un-token-real-4f9a2c7be1d0";
+const TOKEN = "ejemplo";
 const PARA = "duena@ejemplo.mx";
 const nombre = "atiende restaurantes";
 const MIN = 60_000;

@@ -24,7 +24,6 @@ for f in "$REPO_ROOT"/supabase/migrations/*.sql; do
   "${DB[@]}" -f "$f" >/dev/null
 done
 "${DB[@]}" -f "$HERE/post-migrations.sql" >/dev/null
-"${DB[@]}" -f "$HERE/fixtures.sql" >/dev/null
 echo "==> sin la 200: las consultas del código"
 "${DB[@]}" -v con200=0 -f "$HERE/assertions.sql"
 echo "==> con la 200 (dos veces: es repetible)"

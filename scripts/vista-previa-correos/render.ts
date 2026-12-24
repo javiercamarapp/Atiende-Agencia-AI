@@ -1,7 +1,7 @@
 // Vista previa local de TODOS los correos: HTML y texto en una carpeta, con capturas a 600 y 390 px, en modo oscuro y con imagenes bloqueadas.
 // No envia nada ni toca la red: las imagenes y la fuente se sirven desde apps/web/public y cualquier otra peticion se corta.
 //   node --experimental-strip-types scripts/vista-previa-correos/render.ts [carpeta] [--solo-html]
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -10,7 +10,7 @@ import { CORREOS } from "./correos.ts";
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const args = process.argv.slice(2);
-const salida = path.resolve(args.find((a) => !a.startsWith("--")) ?? path.join(tmpdir(), "atiende-correos"));
+const salida = path.resolve(args.find((a) => !a.startsWith("--")) ?? mkdtempSync(path.join(tmpdir(), "atiende-correos-")));
 const PUBLICO = path.join(RAIZ, "apps", "web", "public");
 const ORIGEN = "https://app.useatiende.ai/";
 mkdirSync(salida, { recursive: true });
