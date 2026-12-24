@@ -7,8 +7,13 @@
 // apps/api/src/salud/motor.ts (nunca un LLM opinando). Mismo patrón que
 // GastoApi.tsx/Facturacion.tsx: sin librerías de gráficas/fecha nuevas.
 import { useEffect, useState } from "react";
-import { AlertTriangle, CircleAlert, CircleCheck, Clock, DollarSign, ExternalLink, Inbox, Radio } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, statusTone } from "@atiende/ui";
+import { Clock, Inbox, Send } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, PageContainer, StatCard, StatusBadge, statusTone, useT } from "@atiende/ui";
+import type { DataTableColumna } from "@atiende/ui";
+import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { MensajesSinEntregar } from "../components/MensajesSinEntregar.tsx";
+import { fmtEntero } from "../lib/fichas-client.ts";
+import { nombreCanal, nombreTarea, textoAlerta } from "../lib/nombres-plataforma.ts";
 import { CRON_ESTADO_TONES, SEVERIDAD_ALERTA_TONES } from "../lib/status-tones.ts";
 
 type SeveridadAlerta = "critica" | "alta" | "media";
@@ -85,30 +90,23 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string): Pr
   return res.json() as Promise<T>;
 }
 
-function BadgeEstadoCron({ estado }: { readonly estado: EstadoCron }) {
-  return <StatusBadge tone={statusTone(CRON_ESTADO_TONES, estado)}>{estado === "ok" || estado === "vencido" || estado === "error" ? estado : "sin latido todavía"}</StatusBadge>;
-}
-
-function BadgeSeveridad({ severidad }: { readonly severidad: SeveridadAlerta }) {
-  return <StatusBadge tone={statusTone(SEVERIDAD_ALERTA_TONES, severidad)}>{severidad === "critica" ? "crítica" : severidad}</StatusBadge>;
-}
-
-function IconoSemaforo({ alertas }: { readonly alertas: readonly Alerta[] }) {
-  if (alertas.length === 0) return <CircleCheck className="w-5 h-5 text-success" strokeWidth={1.75} />;
-  if (alertas.some((a) => a.severidad === "critica")) return <CircleAlert className="w-5 h-5 text-destructive" strokeWidth={1.75} />;
-  return <AlertTriangle className="w-5 h-5 text-warning" strokeWidth={1.75} />;
+/** Las alertas de tareas y mensajes apuntan a su tabla en esta misma pantalla; la de gasto, a Consumo de IA. */
+function destinoAlerta(href: string): string {
+  if (href === "/superadmin/salud/crons") return "#salud-tareas";
+  if (href === "/superadmin/salud/colas") return "#salud-mensajes";
+  if (href === "/superadmin/consumo-ia") return "/superadmin/costos-facturacion?tab=consumo";
+  return href;
 }
 
 export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
+  const t = useT(superadminOperacion);
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [crons, setCrons] = useState<readonly CronConEstado[] | null>(null);
   const [colas, setColas] = useState<readonly Cola[] | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [cargando, setCargando] = useState(false);
 
   async function cargar() {
     setError(null);
-    setCargando(true);
     try {
       const [r, c, q] = await Promise.all([
         fetchJson<Resumen>(apiBaseUrl, token, "/superadmin/salud"),
@@ -120,8 +118,6 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
       setColas(q.colas);
     } catch {
       setError("No se pudo cargar la salud operativa.");
-    } finally {
-      setCargando(false);
     }
   }
 
@@ -132,19 +128,33 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
   if (error && !resumen) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
   if (!resumen || !crons || !colas) return <EstadoCargando etiqueta="Cargando salud operativa…" />;
 
-  const sinNingunLatidoTodavia = crons.length > 0 && crons.every((c) => c.estado === "sin_latido");
+  const sinCorrer = crons.length > 0 && crons.every((c) => c.estado === "sin_latido");
+  const tareas = resumen.resumen.crons;
+  const mensajes = resumen.resumen.colas;
+  const sinLectura = t("superadmin.operacion.salud.kpi.sinLectura");
+
+  const colsTareas: readonly DataTableColumna<CronConEstado>[] = [
+    { id: "tarea", encabezado: t("superadmin.operacion.salud.col.tarea"), principal: true, celda: (c) => <span className="font-medium text-foreground" title={c.cronName}>{nombreTarea(t, c.cronName)}</span> },
+    { id: "estado", encabezado: t("superadmin.operacion.salud.col.estado"), celda: (c) => <StatusBadge tone={statusTone(CRON_ESTADO_TONES, c.estado)}>{t(`superadmin.operacion.salud.estado.${c.estado}`)}</StatusBadge> },
+    { id: "ultima", encabezado: t("superadmin.operacion.salud.col.ultima"), celda: (c) => tiempoRelativo(c.heartbeat?.lastFinishedAt ?? null) },
+    { id: "duracion", encabezado: t("superadmin.operacion.salud.col.duracion"), alinear: "right", celda: (c) => duracion(c.heartbeat?.lastDurationMs ?? null) },
+    { id: "fallos", encabezado: t("superadmin.operacion.salud.col.fallos"), alinear: "right", celda: (c) => <span className={c.heartbeat && c.heartbeat.consecutiveFailures > 0 ? "font-medium text-destructive" : undefined}>{c.heartbeat?.consecutiveFailures ?? "—"}</span> },
+    { id: "error", encabezado: t("superadmin.operacion.salud.col.error"), celda: (c) => <span className="line-clamp-2 max-w-[320px] text-xs text-muted-foreground" title={c.heartbeat?.lastError ?? undefined}>{c.heartbeat?.lastError ?? "—"}</span> },
+  ];
+  const colsMensajes: readonly DataTableColumna<Cola>[] = [
+    { id: "canal", encabezado: t("superadmin.operacion.salud.col.canal"), principal: true, celda: (q) => <span className="font-medium text-foreground" title={q.queueName}>{nombreCanal(t, q.queueName)}</span> },
+    { id: "espera", encabezado: t("superadmin.operacion.salud.col.espera"), alinear: "right", celda: (q) => fmtEntero(q.pendingCount) },
+    { id: "enviando", encabezado: t("superadmin.operacion.salud.col.enviando"), alinear: "right", celda: (q) => fmtEntero(q.processingCount) },
+    { id: "enviados", encabezado: t("superadmin.operacion.salud.col.enviados"), alinear: "right", celda: (q) => fmtEntero(q.sentCount) },
+    { id: "fallidos", encabezado: t("superadmin.operacion.salud.col.fallidos"), alinear: "right", celda: (q) => fmtEntero(q.failedCount) },
+    { id: "muertos", encabezado: t("superadmin.operacion.salud.col.muertos"), alinear: "right", celda: (q) => <span className={q.deadCount > 0 ? "font-medium text-destructive" : undefined}>{fmtEntero(q.deadCount)}</span> },
+    { id: "viejo", encabezado: t("superadmin.operacion.salud.col.masViejo"), alinear: "right", celda: (q) => (q.oldestPendingSeconds === null ? "—" : `${Math.max(1, Math.round(q.oldestPendingSeconds / 60))} min`) },
+    { id: "ultimo", encabezado: t("superadmin.operacion.salud.col.ultimo"), alinear: "right", celda: (q) => (q.lastSentAt ? tiempoRelativo(q.lastSentAt) : "—") },
+  ];
 
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2.5">
-          <IconoSemaforo alertas={resumen.alertas} />
-          <div>
-            {!incrustada && <h1 className="text-2xl font-semibold text-foreground">Salud operativa</h1>}
-            <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>Crons y colas de mensajería, en un solo lugar.</p>
-          </div>
-        </div>
-      </div>
+      {!incrustada && <h1 className="text-2xl font-semibold text-foreground">{t("superadmin.operacion.salud.titulo")}</h1>}
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -152,163 +162,79 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
         </p>
       )}
 
-      {sinNingunLatidoTodavia && (
-        <Card className="">
-          <CardContent className="pt-6">
-            <EstadoVacio mensaje="Sin latidos todavía — ningún cron ha corrido en este entorno. Esto es normal justo después de un despliegue nuevo; vuelve en cuanto pase la primera cadencia de 24 h." />
+      {resumen.alertas.length > 0 ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("superadmin.operacion.salud.atencion")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <ul className="lista">
+              {resumen.alertas.map((a, i) => {
+                const { titulo, detalle } = textoAlerta(t, a);
+                return (
+                  <li key={`${a.titulo}-${i}`} className="li">
+                    <StatusBadge tone={statusTone(SEVERIDAD_ALERTA_TONES, a.severidad)} className="shrink-0">{t(`superadmin.operacion.alerta.${a.severidad}`)}</StatusBadge>
+                    <div className="sp" title={a.titulo}>
+                      <p className="li-t">{titulo}</p>
+                      <p className="li-s">{detalle}</p>
+                    </div>
+                    <Button asChild variant="outline" size="sm">
+                      <a href={destinoAlerta(a.href)}>{t("superadmin.operacion.salud.ver")}</a>
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
           </CardContent>
         </Card>
+      ) : sinCorrer ? (
+        <Callout tone="info" titulo={t("superadmin.operacion.salud.sinCorrerTitulo")}>
+          {t("superadmin.operacion.salud.sinCorrer")}
+        </Callout>
+      ) : (
+        <Callout tone="success" titulo={t("superadmin.operacion.salud.todoBien")}>
+          {t("superadmin.operacion.salud.sinAlertas")}
+        </Callout>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Alertas accionables</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {resumen.alertas.length === 0 ? (
-            <EstadoVacio mensaje="Sin alertas — todo lo que se pudo leer está dentro de lo esperado." />
-          ) : (
-            <ul className="flex flex-col gap-2">
-              {resumen.alertas.map((a, i) => (
-                <li key={`${a.titulo}-${i}`} className="flex items-start gap-3 sub">
-                  <BadgeSeveridad severidad={a.severidad} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium text-foreground">{a.titulo}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{a.detalle}</p>
-                  </div>
-                  <a href={a.href} className="text-xs text-primary flex items-center gap-1 shrink-0 hover:underline">
-                    ver <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-        </CardContent>
-      </Card>
-
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-        <Card>
-          <CardContent className="pt-6 flex items-center gap-3">
-            <Radio className="w-5 h-5 text-muted-foreground" strokeWidth={1.75} />
-            <div>
-              <p className="text-xs text-muted-foreground">Crons</p>
-              <p className="text-lg font-semibold text-foreground">{resumen.resumen.crons ? `${resumen.resumen.crons.ok} / ${resumen.resumen.crons.total} ok` : "no disponible"}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6 flex items-center gap-3">
-            <Inbox className="w-5 h-5 text-muted-foreground" strokeWidth={1.75} />
-            <div>
-              <p className="text-xs text-muted-foreground">Colas — mensajes muertos</p>
-              <p className="text-lg font-semibold text-foreground">{resumen.resumen.colas ? resumen.resumen.colas.muertos : "no disponible"}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="pt-6 flex items-center gap-3">
-            <DollarSign className="w-5 h-5 text-muted-foreground" strokeWidth={1.75} />
-            <div>
-              <p className="text-xs text-muted-foreground">Gasto de API de LLM</p>
-              <a href="/superadmin/costos-facturacion?tab=consumo" className="text-sm text-primary hover:underline">
-                Ver detalle →
-              </a>
-            </div>
-          </CardContent>
-        </Card>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <StatCard
+          icon={Clock}
+          label={t("superadmin.operacion.salud.kpi.tareas")}
+          value={tareas ? t("superadmin.operacion.salud.kpi.tareasValor", { ok: tareas.ok, total: tareas.total }) : "—"}
+          sinDato={tareas ? undefined : sinLectura}
+          nota={tareas ? t("superadmin.operacion.salud.kpi.tareasNota", { error: tareas.error, vencido: tareas.vencido, sin: tareas.sinLatido }) : undefined}
+        />
+        <StatCard icon={Send} label={t("superadmin.operacion.salud.kpi.pendientes")} value={mensajes ? fmtEntero(mensajes.pendientes) : "—"} sinDato={mensajes ? undefined : sinLectura} />
+        <StatCard
+          icon={Inbox}
+          label={t("superadmin.operacion.salud.kpi.muertos")}
+          value={mensajes ? fmtEntero(mensajes.muertos) : "—"}
+          sinDato={mensajes ? undefined : sinLectura}
+          nota={mensajes ? t(mensajes.muertos > 0 ? "superadmin.operacion.salud.kpi.muertosNota" : "superadmin.operacion.salud.kpi.muertosCero") : undefined}
+        />
       </div>
 
-      <Card>
+      <Card id="salud-tareas" className="scroll-mt-24">
         <CardHeader>
-          <CardTitle>Crons ({crons.length})</CardTitle>
+          <CardTitle>{t("superadmin.operacion.salud.tareas")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {crons.length === 0 ? (
-            <EstadoVacio mensaje="vercel.json no declara ningún cron todavía." />
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Cron</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead>Último latido</TableHead>
-                    <TableHead>Duración</TableHead>
-                    <TableHead>Fallos consecutivos</TableHead>
-                    <TableHead>Último error</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {crons.map((c) => (
-                    <TableRow key={c.cronName}>
-                      <TableCell className="text-xs">{c.cronName}</TableCell>
-                      <TableCell>
-                        <BadgeEstadoCron estado={c.estado} />
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">
-                        <span className="flex items-center gap-1">
-                          <Clock className="w-3 h-3" strokeWidth={1.75} />
-                          {tiempoRelativo(c.heartbeat?.lastFinishedAt ?? null)}
-                        </span>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{duracion(c.heartbeat?.lastDurationMs ?? null)}</TableCell>
-                      <TableCell className={c.heartbeat && c.heartbeat.consecutiveFailures > 0 ? "text-destructive font-medium" : "text-muted-foreground"}>{c.heartbeat?.consecutiveFailures ?? 0}</TableCell>
-                      <TableCell className="text-muted-foreground text-xs max-w-[280px] truncate" title={c.heartbeat?.lastError ?? undefined}>
-                        {c.heartbeat?.lastError ?? "—"}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+          <DataTable etiqueta={t("superadmin.operacion.salud.tareas")} columnas={colsTareas} filas={crons} obtenerId={(c) => c.cronName} paginacion={false} vacio={{ mensaje: t("superadmin.operacion.salud.tareasVacio") }} />
         </CardContent>
       </Card>
 
-      <Card>
+      <Card id="salud-mensajes" className="scroll-mt-24">
         <CardHeader>
-          <CardTitle>Colas de mensajería ({colas.length})</CardTitle>
+          <CardTitle>{t("superadmin.operacion.salud.mensajes")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {colas.length === 0 ? (
-            <EstadoVacio mensaje="Sin colas de mensajería registradas." />
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Vertical</TableHead>
-                    <TableHead>Pendientes</TableHead>
-                    <TableHead>Procesando</TableHead>
-                    <TableHead>Enviados</TableHead>
-                    <TableHead>Fallidos</TableHead>
-                    <TableHead>Muertos</TableHead>
-                    <TableHead>Pendiente más viejo</TableHead>
-                    <TableHead>Último enviado</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {colas.map((q) => (
-                    <TableRow key={q.queueName}>
-                      <TableCell className="font-medium text-foreground">{q.queueName}</TableCell>
-                      <TableCell>{q.pendingCount}</TableCell>
-                      <TableCell>{q.processingCount}</TableCell>
-                      <TableCell>{q.sentCount}</TableCell>
-                      <TableCell>{q.failedCount}</TableCell>
-                      <TableCell className={q.deadCount > 0 ? "text-destructive font-medium" : "text-muted-foreground"}>{q.deadCount}</TableCell>
-                      <TableCell className="text-muted-foreground">{q.oldestPendingSeconds === null ? "—" : `${Math.round(q.oldestPendingSeconds / 60)} min`}</TableCell>
-                      <TableCell className="text-muted-foreground">{q.lastSentAt ? tiempoRelativo(q.lastSentAt) : "no disponible"}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+          <DataTable etiqueta={t("superadmin.operacion.salud.mensajes")} columnas={colsMensajes} filas={colas} obtenerId={(q) => q.queueName} paginacion={false} vacio={{ mensaje: t("superadmin.operacion.salud.mensajesVacio") }} />
+          <p className="mt-3 text-xs text-muted-foreground">{t("superadmin.operacion.salud.meta")}</p>
         </CardContent>
       </Card>
 
-
-      {cargando && <p className="text-xs text-muted-foreground">Actualizando…</p>}
+      {mensajes !== null && mensajes.muertos > 0 && <MensajesSinEntregar apiBaseUrl={apiBaseUrl} token={token} onReintentado={() => void cargar()} />}
     </PageContainer>
   );
 }

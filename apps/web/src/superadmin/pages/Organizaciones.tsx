@@ -1,7 +1,6 @@
 // Cuentas: las cuentas de restaurantes con la composicion de "Flotas / Clientes" de Likida y los colores de Atiende.
-//   * total de organizaciones;
-//   * DataTable: Organizacion, Usuarios, Sucursales (no disponible aun), Estado, Plan, Operaciones y Costo de IA a 30 dias, Margen del mes, "Entrar" y "Ficha";
-//   * HBars "Top por costo de IA" (30 dias);
+//   * DataTable: Organizacion, Usuarios, Estado, Plan, Pedidos y Costo de IA a 30 dias, Margen del mes (solo si alguna cuenta lo tiene), "Entrar" y "Ficha";
+//   * HBars "Mayor costo de IA" (30 dias);
 //   * pestana "Gestion": el GestionOrganizaciones de siempre (alta, suspender, reactivar, plan; doble control y step-up intactos);
 //   * pestana "Entradas como la cuenta": las sesiones de impersonacion de solo lectura y su bitacora (Impersonacion.tsx).
 // Cada cifra sale de un endpoint real (GET /superadmin/organizaciones/resumen y /margen; apps/api/src/routes/superadmin-organizaciones-ficha.ts).
@@ -100,6 +99,9 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
     return undefined;
   };
 
+  // Sin margen en ninguna cuenta la columna seria una fila de «—»: se omite y el aviso de arriba dice por que.
+  const hayMargen = filas.some((f) => margenDe(f.id)?.valor != null);
+
   const topCosto = useMemo(
     () =>
       filas
@@ -117,7 +119,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       principal: true,
       valorOrden: (f) => f.nombre,
       celda: (f) => (
-        <span className="block min-w-0">
+        <span className="block min-w-0 md:max-w-[240px]" title={f.nombre}>
           <span className="block truncate font-medium text-foreground">{f.nombre}</span>
           <span className="block truncate text-xs text-muted-foreground">{f.slug}</span>
         </span>
@@ -125,18 +127,12 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
     },
     { id: "usuarios", encabezado: t("superadmin.paginas.cuentas.col.usuarios"), alinear: "right", valorOrden: (f) => f.staff, celda: (f) => <span className="tabular-nums">{entero(f.staff)}</span> },
     {
-      id: "sucursales",
-      encabezado: t("superadmin.paginas.cuentas.col.sucursales"),
-      alinear: "right",
-      celda: () => <CeldaCampo campo={{ valor: null, razon: t("superadmin.paginas.cuentas.sucursalesNoDisponible") }} formato={entero} />,
-    },
-    {
       id: "estado",
       encabezado: t("superadmin.comun.col.estado"),
       valorOrden: (f) => f.estado,
       celda: (f) => <StatusBadge tone={statusTone(ORG_STATUS_TONES, f.estado)}>{NOMBRE_ESTADO_ORG[f.estado] ?? f.estado}</StatusBadge>,
     },
-    { id: "plan", encabezado: t("superadmin.comun.col.plan"), valorOrden: (f) => f.plan.valor?.nombre ?? null, celda: (f) => <CeldaCampo campo={f.plan} formato={(p) => p.nombre} /> },
+    { id: "plan", encabezado: t("superadmin.comun.col.plan"), valorOrden: (f) => f.plan.valor?.nombre ?? null, celda: (f) => <span className="block md:max-w-[180px] md:truncate" title={f.plan.valor?.nombre}><CeldaCampo campo={f.plan} formato={(p) => p.nombre} /></span> },
     {
       id: "operaciones",
       encabezado: t("superadmin.organizaciones.col.operaciones"),
@@ -151,17 +147,21 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       valorOrden: (f) => f.costoIa30dUsd.valor,
       celda: (f) => <CeldaCampo campo={f.costoIa30dUsd} formato={usd} />,
     },
-    {
-      id: "margen",
-      encabezado: t("superadmin.organizaciones.col.margen"),
-      alinear: "right",
-      valorOrden: (f) => margenDe(f.id)?.valor?.mxn ?? null,
-      celda: (f) => <CeldaCampo campo={margenDe(f.id)} formato={(m) => `${mxn(m.mxn)} · ${Math.round(m.pct)}%`} />,
-    },
+    ...(hayMargen
+      ? [
+          {
+            id: "margen",
+            encabezado: t("superadmin.organizaciones.col.margen"),
+            alinear: "right" as const,
+            valorOrden: (f: FilaOrganizacion) => margenDe(f.id)?.valor?.mxn ?? null,
+            celda: (f: FilaOrganizacion) => <CeldaCampo campo={margenDe(f.id)} formato={(m) => `${mxn(m.mxn)} · ${Math.round(m.pct)} %`} />,
+          },
+        ]
+      : []),
     {
       id: "acciones",
       encabezado: t("superadmin.organizaciones.col.acciones"),
-      etiqueta: t("superadmin.organizaciones.col.acciones"),
+      etiqueta: "",
       alinear: "right",
       ocultarEnTarjeta: false,
       celda: (f) => (
@@ -192,20 +192,14 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
         titulo={t("superadmin.paginas.cuentas.titulo")}
         descripcion={t("superadmin.organizaciones.descripcion")}
       />
-      {total !== null && (
-        <p className="text-ui text-muted-foreground">
-          {t("superadmin.comun.organizaciones")} <span className="font-medium tabular-nums text-foreground">{total}</span>
-        </p>
-      )}
-
-      <Tabs value={tab} onValueChange={(v) => setParams(pestanaCuentas(v) === "clientes" ? {} : { tab: pestanaCuentas(v) }, { replace: true })} className="grid gap-2.5">
+      <Tabs value={tab} onValueChange={(v) => setParams(pestanaCuentas(v) === "clientes" ? {} : { tab: pestanaCuentas(v) }, { replace: true })} className="grid gap-4">
         <TabsList aria-label={t("superadmin.organizaciones.tabs")}>
           <TabsTrigger value="clientes">{t("superadmin.organizaciones.tab.clientes")}</TabsTrigger>
           <TabsTrigger value="gestion">{t("superadmin.organizaciones.tab.gestion")}</TabsTrigger>
           <TabsTrigger value="entradas">{t("superadmin.paginas.cuentas.tab.entradas")}</TabsTrigger>
         </TabsList>
 
-        <TabsContent value="clientes" className="mt-0 grid gap-2.5">
+        <TabsContent value="clientes" className="mt-0 grid gap-4">
           {noDisponible && (
             <Callout tone="warning" role="status">
               {resumen.data.mensaje ?? t("superadmin.organizaciones.metricasNoDisponibles")} {t("superadmin.organizaciones.listaCompleta")}
@@ -223,10 +217,13 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
           )}
 
           {/* El ranking va a un lado solo desde 2xl: a 1440 px, con 320 px fuera, la tabla se desplazaba y «Entrar»/«Ficha» quedaban cortados. */}
-          <div className="grid gap-2.5 2xl:grid-cols-[minmax(0,1fr)_320px]">
+          <div className="grid gap-4 2xl:grid-cols-[minmax(0,1fr)_320px]">
             <Card className="min-w-0">
               <CardHeader>
-                <CardTitle>{t("superadmin.organizaciones.todas")}</CardTitle>
+                <CardTitle>
+                  {t("superadmin.organizaciones.todas")}
+                  {total !== null && <span className="font-normal text-muted-foreground"> · {total}</span>}
+                </CardTitle>
               </CardHeader>
               <CardContent>
                 <DataTable
@@ -238,7 +235,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
                   vacio={{ mensaje: t("superadmin.organizaciones.vacio") }}
                   error={{ mensaje: resumen.estado === "error" ? resumen.mensaje : undefined, onReintentar: () => void cargar() }}
                   atributosFila={(f) => ({ "data-org-id": f.id })}
-                  paginacion={{ tamano: 10 }}
+                  paginacion={filas.length > 10 ? { tamano: 10 } : false}
                 />
               </CardContent>
             </Card>
@@ -264,7 +261,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
         </TabsContent>
 
         <TabsContent value="entradas" className="mt-0">
-          <SuperAdminImpersonacionPage apiBaseUrl={apiBaseUrl} token={token} incrustada />
+          <SuperAdminImpersonacionPage apiBaseUrl={apiBaseUrl} token={token} cuentas={filas} incrustada />
         </TabsContent>
       </Tabs>
       {dialogo}

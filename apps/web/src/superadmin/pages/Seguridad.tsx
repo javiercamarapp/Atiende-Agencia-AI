@@ -5,8 +5,10 @@
 // para esto -- se muestra el secreto para captura manual y el enlace otpauth:// (que las
 // apps autenticadoras de escritorio y los gestores de contrasenas abren directo).
 import { useEffect, useState, type FormEvent } from "react";
-import { KeyRound, ShieldCheck } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, PageContainer, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatusBadge, Textarea, cn, useT } from "@atiende/ui";
+import type { DataTableColumna, Traductor } from "@atiende/ui";
+import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
+import { nombrePersona, paginacionSi } from "../lib/nombres-plataforma.ts";
 import { fetchConStepUp, verificarMfa } from "../lib/stepup.ts";
 
 interface MfaEstado {
@@ -23,25 +25,19 @@ interface EventoSeguridad {
   readonly area: "mfa" | "switch" | "org";
   readonly evento: string;
   readonly actorUserId: string | null;
+  /** Quién fue: lo resuelve el servidor; null contra una base sin esa función (se muestra el identificador corto). */
+  readonly actor?: { readonly nombre: string | null; readonly correo: string | null } | null;
   readonly targetUserId: string | null;
   readonly organizationId: string | null;
   readonly ocurrioEnMs: number;
 }
 
-const ETIQUETA_EVENTO: Record<string, string> = {
-  mfa_enroll_started: "MFA: enrolamiento iniciado",
-  mfa_activated: "MFA: activada",
-  mfa_verified: "MFA: verificada",
-  mfa_failed: "MFA: código incorrecto",
-  mfa_locked: "MFA: bloqueada por intentos",
-  mfa_replay: "MFA: código reusado",
-  mfa_reset: "MFA: restablecida por otro superadmin",
-  switch_set: "Interruptor cambiado",
-  org_action_requested: "Organización: acción solicitada",
-  org_action_executed: "Organización: acción ejecutada",
-  org_action_cancelled: "Organización: acción cancelada",
-  org_action_expired: "Organización: acción vencida",
-};
+const PREFIJO_EVENTO = "superadmin.seguridad.evento.";
+/** El evento en claro; uno nuevo sin texto propio se muestra con su clave. */
+function textoEvento(t: Traductor, evento: string): string {
+  const clave = `${PREFIJO_EVENTO}${evento}`;
+  return Object.hasOwn(superadminSeguridad, clave) ? t(clave as Extract<keyof typeof superadminSeguridad, `${typeof PREFIJO_EVENTO}${string}`>) : evento;
+}
 
 async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, init?: RequestInit): Promise<T> {
   const res = await fetchConStepUp(apiBaseUrl, token, `${apiBaseUrl.replace(/\/$/, "")}${path}`, {
@@ -58,6 +54,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
 const fechaHora = (ms: number) => new Date(ms).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" });
 
 export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
+  const t = useT(superadminSeguridad);
   const [estado, setEstado] = useState<MfaEstado | null>(null);
   const [eventos, setEventos] = useState<readonly EventoSeguridad[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -70,6 +67,8 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
   const [usuarioId, setUsuarioId] = useState("");
   const [motivo, setMotivo] = useState("");
   const [resetMsg, setResetMsg] = useState<string | null>(null);
+  const [resetAbierto, setResetAbierto] = useState(false);
+  const [restableciendo, setRestableciendo] = useState(false);
 
   async function cargar() {
     setError(null);
@@ -97,7 +96,7 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
       setEnrolamiento(r);
       setCodigo("");
     } catch (err) {
-      setMensaje(err instanceof Error ? err.message : "No se pudo iniciar el enrolamiento.");
+      setMensaje(err instanceof Error ? err.message : t("superadmin.seguridad.errorActivar"));
     } finally {
       setTrabajando(false);
     }
@@ -120,7 +119,7 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
       }
       setEnrolamiento(null);
       setCodigo("");
-      setMensaje(r.activado ? "MFA activada. Las acciones sensibles pedirán tu código." : "Verificación correcta.");
+      setMensaje(r.activado ? t("superadmin.seguridad.listaActivada") : t("superadmin.seguridad.listaCorrecta"));
       await cargar();
     } finally {
       setTrabajando(false);
@@ -131,161 +130,143 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
     e.preventDefault();
     setResetMsg(null);
     if (!usuarioId.trim() || motivo.trim().length < 20) {
-      setResetMsg("Indica el id del superadmin y un motivo de al menos 20 caracteres.");
+      setResetMsg(t("superadmin.seguridad.otraFalta"));
       return;
     }
+    setRestableciendo(true);
     try {
       await fetchJson(apiBaseUrl, token, "/superadmin/mfa/reset", { method: "POST", body: JSON.stringify({ usuarioId: usuarioId.trim(), motivo }) });
-      setResetMsg("Factor restablecido: esa persona debe enrolar de nuevo.");
+      setResetAbierto(false);
+      setMensaje(t("superadmin.seguridad.otraLista"));
       setUsuarioId("");
       setMotivo("");
       await cargar();
     } catch (err) {
-      setResetMsg(err instanceof Error ? err.message : "No se pudo restablecer.");
+      setResetMsg(err instanceof Error ? err.message : t("superadmin.seguridad.otraError"));
+    } finally {
+      setRestableciendo(false);
     }
   }
 
   if (error && !estado) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
   if (!estado) return <EstadoCargando etiqueta="Cargando seguridad…" />;
 
+  const columnas: readonly DataTableColumna<EventoSeguridad>[] = [
+    { id: "que", encabezado: t("superadmin.seguridad.col.que"), principal: true, celda: (ev) => <span className="font-medium text-foreground">{textoEvento(t, ev.evento)}</span> },
+    { id: "quien", encabezado: t("superadmin.seguridad.col.quien"), celda: (ev) => <span title={ev.actorUserId ?? undefined}>{ev.actorUserId ? nombrePersona(t, ev.actorUserId, token, ev.actor?.nombre ?? ev.actor?.correo) : "—"}</span> },
+    { id: "cuando", encabezado: t("superadmin.seguridad.col.cuando"), alinear: "right", celda: (ev) => fechaHora(ev.ocurrioEnMs) },
+  ];
+
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <div>
-        {!incrustada && (
-          <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
-            <ShieldCheck className="w-5 h-5" strokeWidth={1.75} />
-            Seguridad (MFA)
-          </h1>
-        )}
-        <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>
-          Autenticador TOTP para el superadmin. Las acciones sensibles (entrar como una cuenta, cambiar topes, interruptores, gestionar organizaciones) piden tu código.
-        </p>
-      </div>
+      {!incrustada && <h1 className="text-2xl font-semibold text-foreground">Seguridad</h1>}
 
-      {!estado.disponible && (
-        <p role="alert" className="text-sm text-muted-foreground">
-          La MFA todavía no está disponible en esta base (migración 0025 pendiente de aplicar). Las acciones sensibles siguen funcionando como hasta ahora.
-        </p>
-      )}
+      {!estado.disponible && <Callout tone="warning">{t("superadmin.seguridad.noDisponible")}</Callout>}
 
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <KeyRound className="w-4 h-4" strokeWidth={1.75} />
-            Tu autenticador
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div className="flex items-center gap-2 flex-wrap">
-            {estado.inscrito ? <StatusBadge tone="success">MFA activa</StatusBadge> : <StatusBadge tone={estado.pendiente ? "warning" : "neutral"}>{estado.pendiente ? "Enrolamiento pendiente" : "Sin MFA"}</StatusBadge>}
-            {estado.obligatoria && <StatusBadge tone="info">Obligatoria en este despliegue</StatusBadge>}
-            {estado.bloqueadoHastaMs && <StatusBadge tone="danger">Bloqueada hasta {fechaHora(estado.bloqueadoHastaMs)}</StatusBadge>}
+        <CardHeader className={cn("flex flex-row flex-wrap items-center justify-between gap-3", !enrolamiento && !mensaje && "pb-[18px]")}>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <CardTitle>{t("superadmin.seguridad.tuya")}</CardTitle>
+              {estado.inscrito ? <StatusBadge tone="success">{t("superadmin.seguridad.activa")}</StatusBadge> : <StatusBadge tone={estado.pendiente ? "warning" : "neutral"}>{t(estado.pendiente ? "superadmin.seguridad.pendiente" : "superadmin.seguridad.inactiva")}</StatusBadge>}
+              {estado.obligatoria && <StatusBadge tone="info">{t("superadmin.seguridad.obligatoria")}</StatusBadge>}
+              {estado.bloqueadoHastaMs && <StatusBadge tone="danger">{t("superadmin.seguridad.bloqueada", { fecha: fechaHora(estado.bloqueadoHastaMs) })}</StatusBadge>}
+            </div>
+            <CardDescription>{t("superadmin.seguridad.descripcion")}</CardDescription>
           </div>
-
-          {estado.disponible && !estado.inscrito && !enrolamiento && (
-            <div>
-              <Button className="rounded-full" onClick={() => void enrolar()} disabled={trabajando}>
-                {estado.pendiente ? "Reiniciar enrolamiento" : "Enrolar autenticador"}
+          {estado.disponible && (
+            <div className="flex flex-wrap gap-2">
+              {!estado.inscrito && !enrolamiento && (
+                <Button size="sm" onClick={() => void enrolar()} disabled={trabajando}>
+                  {t(estado.pendiente ? "superadmin.seguridad.reiniciar" : "superadmin.seguridad.activar")}
+                </Button>
+              )}
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setResetMsg(null);
+                  setResetAbierto(true);
+                }}
+              >
+                {t("superadmin.seguridad.otra")}
               </Button>
             </div>
           )}
-
-          {enrolamiento && (
-            <form onSubmit={activar} className="flex flex-col gap-3 max-w-md">
-              <p className="text-sm text-muted-foreground">
-                Agrega esta cuenta en tu app autenticadora (Google Authenticator, 1Password, Authy…) con el secreto de abajo o abriendo el enlace, y escribe el primer código para activarla. El secreto se muestra solo ahora.
+        </CardHeader>
+        {(enrolamiento || mensaje) && (
+          <CardContent className="flex flex-col gap-3">
+            {enrolamiento && (
+              <form onSubmit={activar} className="grid items-end gap-3 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
+                <p className="text-sm text-muted-foreground md:col-span-3">{t("superadmin.seguridad.pasos")}</p>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="mfa-secreto">{t("superadmin.seguridad.clave")}</Label>
+                  <Input id="mfa-secreto" readOnly value={enrolamiento.secreto} className="font-mono" onFocus={(e) => e.currentTarget.select()} />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="mfa-codigo">{t("superadmin.seguridad.codigo")}</Label>
+                  <Input id="mfa-codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="123456" />
+                </div>
+                <Button type="submit" disabled={trabajando}>
+                  {t(trabajando ? "superadmin.seguridad.verificando" : "superadmin.seguridad.confirmar")}
+                </Button>
+                <a href={enrolamiento.otpauthUri} className="w-fit text-sm text-primary hover:underline md:col-span-3">
+                  {t("superadmin.seguridad.abrirApp")}
+                </a>
+              </form>
+            )}
+            {mensaje && (
+              <p role="status" className="text-sm text-muted-foreground">
+                {mensaje}
               </p>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="mfa-secreto">Secreto</Label>
-                <Input id="mfa-secreto" readOnly value={enrolamiento.secreto} className="font-mono" onFocus={(e) => e.currentTarget.select()} />
-              </div>
-              <a href={enrolamiento.otpauthUri} className="text-sm underline break-all">
-                Abrir en mi app autenticadora
-              </a>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="mfa-codigo">Código de 6 dígitos</Label>
-                <Input id="mfa-codigo" inputMode="numeric" autoComplete="one-time-code" maxLength={7} value={codigo} onChange={(e) => setCodigo(e.target.value)} placeholder="123456" />
-              </div>
-              <div>
-                <Button type="submit" className="rounded-full" disabled={trabajando}>
-                  {trabajando ? "Verificando…" : "Activar MFA"}
-                </Button>
-              </div>
-            </form>
-          )}
-
-          {mensaje && (
-            <p role="status" className="text-sm text-muted-foreground">
-              {mensaje}
-            </p>
-          )}
-        </CardContent>
-      </Card>
-
-      {estado.disponible && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Restablecer el factor de otro superadmin</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={restablecer} className="flex flex-col gap-3 max-w-md">
-              <p className="text-sm text-muted-foreground">Para quien perdió su dispositivo. No puedes restablecer el tuyo; pide a otro superadmin. Exige tu código MFA y queda en la bitácora.</p>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="mfa-reset-usuario">Id del superadmin</Label>
-                <Input id="mfa-reset-usuario" value={usuarioId} onChange={(e) => setUsuarioId(e.target.value)} placeholder="uuid del usuario" />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="mfa-reset-motivo">Motivo (mínimo 20 caracteres)</Label>
-                <Textarea id="mfa-reset-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} />
-              </div>
-              {resetMsg && (
-                <p role="status" className="text-sm text-muted-foreground">
-                  {resetMsg}
-                </p>
-              )}
-              <div>
-                <Button type="submit" variant="outline" className="rounded-full">
-                  Restablecer factor
-                </Button>
-              </div>
-            </form>
+            )}
           </CardContent>
-        </Card>
-      )}
+        )}
+      </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Bitácora de seguridad</CardTitle>
+          <CardTitle>{t("superadmin.seguridad.bitacora")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {eventos.length === 0 ? (
-            <EstadoVacio mensaje="Sin eventos de seguridad registrados todavía." />
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>#</TableHead>
-                    <TableHead>Evento</TableHead>
-                    <TableHead>Actor</TableHead>
-                    <TableHead>Cuándo</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {eventos.map((ev) => (
-                    <TableRow key={ev.id}>
-                      <TableCell className="text-muted-foreground">{ev.seq}</TableCell>
-                      <TableCell>{ETIQUETA_EVENTO[ev.evento] ?? ev.evento}</TableCell>
-                      <TableCell className="text-xs">{ev.actorUserId ?? "—"}</TableCell>
-                      <TableCell className="text-muted-foreground">{fechaHora(ev.ocurrioEnMs)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+          <DataTable etiqueta={t("superadmin.seguridad.bitacora")} columnas={columnas} filas={eventos} obtenerId={(ev) => ev.id} paginacion={paginacionSi(eventos, 15)} vacio={{ mensaje: t("superadmin.seguridad.bitacoraVacia") }} />
         </CardContent>
       </Card>
+
+      <FormDialog
+        open={resetAbierto}
+        onOpenChange={(open) => !open && !restableciendo && setResetAbierto(false)}
+        titulo={t("superadmin.seguridad.otra")}
+        subtitulo={t("superadmin.seguridad.otraNota")}
+        anchoClase="max-w-2xl"
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={() => setResetAbierto(false)} disabled={restableciendo}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="form-mfa-reset" variant="danger" disabled={restableciendo}>
+              {t(restableciendo ? "superadmin.seguridad.otraGuardando" : "superadmin.seguridad.otraBoton")}
+            </Button>
+          </>
+        }
+      >
+        <form id="form-mfa-reset" onSubmit={restablecer} className="flex flex-col gap-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="mfa-reset-usuario">{t("superadmin.seguridad.otraId")}</Label>
+            <Input id="mfa-reset-usuario" value={usuarioId} onChange={(e) => setUsuarioId(e.target.value)} autoComplete="off" aria-describedby="mfa-reset-usuario-nota" />
+            <p id="mfa-reset-usuario-nota" className="text-xs text-muted-foreground">{t("superadmin.seguridad.otraIdNota")}</p>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="mfa-reset-motivo">{t("superadmin.seguridad.otraMotivo")}</Label>
+            <Textarea id="mfa-reset-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} />
+          </div>
+          {resetMsg && (
+            <p role="alert" className="text-sm text-destructive">
+              {resetMsg}
+            </p>
+          )}
+        </form>
+      </FormDialog>
     </PageContainer>
   );
 }

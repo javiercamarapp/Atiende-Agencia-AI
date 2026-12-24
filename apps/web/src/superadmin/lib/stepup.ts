@@ -6,7 +6,7 @@
 //
 // `fetchConStepUp` es un `fetch` que (1) adjunta el token de step-up vigente si lo hay y
 // (2) si el servidor responde 403 `stepup_required`, pide el codigo TOTP con un dialogo
-// (registrado por `StepUpDialog`), lo verifica y REINTENTA UNA vez. Sin dialogo
+// (registrado por `StepUpDialog`), lo verifica y REINTENTA UNA vez (las lecturas de pantalla solo avisan: ver alHaberCifrasCerradas). Sin dialogo
 // registrado (p. ej. en tests) devuelve la respuesta 403 original, sin romper nada.
 
 interface CachedStepUp {
@@ -27,6 +27,15 @@ export function registrarStepUpPrompter(p: StepUpPrompter | null): void {
 export function limpiarStepUp(): void {
   cached = null;
 }
+
+// Una lectura protegida (márgenes, gasto) no interrumpe con el diálogo: avisa que hay cifras cerradas y el marco ofrece el código. Solo las
+// acciones y las descargas lo piden de inmediato.
+const alCerrar = new Set<() => void>();
+export function alHaberCifrasCerradas(f: () => void): () => void {
+  alCerrar.add(f);
+  return () => void alCerrar.delete(f);
+}
+const esLecturaDePantalla = (url: string, init: RequestInit) => (init.method ?? "GET").toUpperCase() === "GET" && !/\/export\.csv(\?|$)/.test(url);
 
 export function stepUpVigente(accessToken: string, nowMs: number = Date.now()): string | null {
   if (!cached || cached.accessToken !== accessToken || cached.expiresAtMs <= nowMs) return null;
@@ -71,6 +80,10 @@ export async function fetchConStepUp(apiBaseUrl: string, accessToken: string, ur
   if (first.status !== 403 || !prompter) return first;
   const body = (await first.clone().json().catch(() => null)) as { code?: string } | null;
   if (body?.code !== "stepup_required") return first;
+  if (esLecturaDePantalla(url, init)) {
+    alCerrar.forEach((f) => f());
+    return first;
+  }
   try {
     await prompter({ apiBaseUrl, accessToken });
   } catch {

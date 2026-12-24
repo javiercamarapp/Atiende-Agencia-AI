@@ -6,7 +6,11 @@
 // seguridad que esta pantalla copia).
 import { useEffect, useState, type FormEvent } from "react";
 import { History, LogIn, LogOut, ShieldAlert } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, Input, Label, PageContainer, StatCard, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Textarea } from "@atiende/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, StatCard, StatusBadge, Textarea, localeActivo, traductorActivo, useT } from "@atiende/ui";
+import type { DataTableColumna } from "@atiende/ui";
+import { comun } from "@atiende/ui/i18n/comun";
+import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
+import { superadminEntradas } from "@atiende/ui/i18n/superadmin/entradas";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
 export interface ImpersonacionSesion {
@@ -33,13 +37,13 @@ interface BitacoraEntry {
 }
 
 function fechaHoraEsMx(ms: number): string {
-  return new Date(ms).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" });
+  return new Date(ms).toLocaleString(localeActivo(), { dateStyle: "short", timeStyle: "short" });
 }
 
-function duracionRestante(remainingMs: number): string {
-  const totalMin = Math.max(0, Math.floor(remainingMs / 60_000));
-  return `${totalMin} min`;
-}
+const minutosRestantes = (remainingMs: number): number => Math.max(0, Math.floor(remainingMs / 60_000));
+
+// Fuera de React (error de red): sigue al idioma activo.
+const tr = traductorActivo(superadminComun);
 
 export async function fetchImpersonacionJson<T>(apiBaseUrl: string, token: string, path: string, init?: RequestInit): Promise<T> {
   const res = await fetchConStepUp(apiBaseUrl, token, `${apiBaseUrl.replace(/\/$/, "")}${path}`, {
@@ -48,12 +52,22 @@ export async function fetchImpersonacionJson<T>(apiBaseUrl: string, token: strin
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? "No se pudo completar la solicitud.");
+    throw new Error(body?.message ?? tr("superadmin.comun.error.solicitud"));
   }
   return res.json() as Promise<T>;
 }
 
-export function SuperAdminImpersonacionPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de Cuentas: sin h1 propio (el titulo lo pone la pagina contenedora). */ readonly incrustada?: boolean }) {
+export interface ImpersonacionPageProps {
+  readonly apiBaseUrl: string;
+  readonly token: string;
+  /** Cuentas ya cargadas por la pagina contenedora: dan nombre a cada fila y la lista para elegir. Sin ellas se pide el identificador. */
+  readonly cuentas?: readonly { readonly id: string; readonly nombre: string }[];
+  /** Dentro de Cuentas: sin h1 propio (el titulo lo pone la pagina contenedora). */
+  readonly incrustada?: boolean;
+}
+
+export function SuperAdminImpersonacionPage({ apiBaseUrl, token, cuentas = [], incrustada = false }: ImpersonacionPageProps) {
+  const t = useT(comun, superadminComun, superadminEntradas);
   const [sesiones, setSesiones] = useState<readonly ImpersonacionSesion[] | null>(null);
   const [bitacora, setBitacora] = useState<readonly BitacoraEntry[] | null>(null);
   const [available, setAvailable] = useState(true);
@@ -80,7 +94,7 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, incrustada = fa
       setSesiones(s.sessions);
       setBitacora(b.entries);
     } catch {
-      setError("No se pudo cargar el estado de impersonación.");
+      setError(t("superadmin.entradas.error.cargar"));
     } finally {
       setCargando(false);
     }
@@ -100,11 +114,11 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, incrustada = fa
   async function iniciarImpersonacion(e: FormEvent) {
     e.preventDefault();
     if (!orgId.trim()) {
-      setFormError("El id de la organización es obligatorio.");
+      setFormError(t("superadmin.entradas.error.cuenta"));
       return;
     }
     if (motivo.trim().length < 20) {
-      setFormError("El motivo debe tener al menos 20 caracteres -- una justificación real, no un placeholder.");
+      setFormError(t("superadmin.entradas.error.motivo"));
       return;
     }
     setFormError(null);
@@ -117,7 +131,7 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, incrustada = fa
       setAbriendo(false);
       await cargar();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "No se pudo iniciar la impersonación.");
+      setFormError(err instanceof Error ? err.message : t("superadmin.entradas.error.entrar"));
     } finally {
       setGuardando(false);
     }
@@ -129,40 +143,64 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, incrustada = fa
       await fetchImpersonacionJson(apiBaseUrl, token, `/superadmin/impersonacion/sesiones/${sesion.id}/terminar`, { method: "POST" });
       await cargar();
     } catch {
-      setError("No se pudo terminar la sesión de impersonación.");
+      setError(t("superadmin.entradas.error.terminar"));
     } finally {
       setTerminando(null);
     }
   }
 
   if (error && !sesiones) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!sesiones || !bitacora) return <EstadoCargando etiqueta="Cargando impersonación…" />;
+  if (!sesiones || !bitacora) return <EstadoCargando etiqueta={t("superadmin.entradas.cargando")} />;
 
   const activas = sesiones.filter((s) => s.activa);
 
+  const nombreCuenta = (id: string) => cuentas.find((c) => c.id === id)?.nombre ?? id;
+  const columnasSesion: readonly DataTableColumna<ImpersonacionSesion>[] = [
+    { id: "cuenta", encabezado: t("superadmin.comun.col.organizacion"), principal: true, valorOrden: (s) => nombreCuenta(s.organizationId), celda: (s) => <span className="font-medium text-foreground">{nombreCuenta(s.organizationId)}</span> },
+    { id: "quien", encabezado: t("superadmin.entradas.col.quien"), valorOrden: (s) => s.actorEmail, celda: (s) => <span className="break-all text-muted-foreground">{s.actorEmail ?? "—"}</span> },
+    { id: "motivo", encabezado: t("superadmin.comun.col.motivo"), celda: (s) => <span className="text-muted-foreground">{s.reason}</span> },
+    { id: "inicio", encabezado: t("superadmin.entradas.col.inicio"), valorOrden: (s) => s.startedAtMs, celda: (s) => <span className="whitespace-nowrap text-muted-foreground">{fechaHoraEsMx(s.startedAtMs)}</span> },
+    {
+      id: "estado",
+      encabezado: t("superadmin.comun.col.estado"),
+      celda: (s) => (
+        <span className="inline-flex flex-wrap items-center justify-end gap-2">
+          {s.activa ? <StatusBadge tone="warning">{t("superadmin.entradas.restantes", { min: minutosRestantes(s.remainingMs) })}</StatusBadge> : <StatusBadge tone="neutral">{t("superadmin.entradas.cerrada")}</StatusBadge>}
+          {s.activa && (
+            <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void terminarSesion(s)} disabled={terminando === s.id}>
+              <LogOut className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+              {terminando === s.id ? t("superadmin.entradas.terminando") : t("superadmin.entradas.terminar")}
+            </Button>
+          )}
+        </span>
+      ),
+    },
+  ];
+  const columnasBitacora: readonly DataTableColumna<BitacoraEntry>[] = [
+    { id: "cuenta", encabezado: t("superadmin.comun.col.organizacion"), principal: true, celda: (e) => <span className="font-medium text-foreground">{nombreCuenta(e.organizationId)}</span> },
+    { id: "movimiento", encabezado: t("superadmin.entradas.col.movimiento"), celda: (e) => <StatusBadge tone={e.eventType === "start" ? "info" : "neutral"}>{t(e.eventType === "start" ? "superadmin.entradas.evento.inicio" : "superadmin.entradas.evento.fin")}</StatusBadge> },
+    { id: "quien", encabezado: t("superadmin.entradas.col.quien"), celda: (e) => <span className="break-all text-muted-foreground">{e.actorEmail ?? "—"}</span> },
+    { id: "motivo", encabezado: t("superadmin.comun.col.motivo"), celda: (e) => <span className="text-muted-foreground">{e.reason ?? "—"}</span> },
+    { id: "cuando", encabezado: t("superadmin.entradas.col.cuando"), valorOrden: (e) => e.occurredAtMs, celda: (e) => <span className="whitespace-nowrap text-muted-foreground">{fechaHoraEsMx(e.occurredAtMs)}</span> },
+    { id: "seq", encabezado: "#", alinear: "right", valorOrden: (e) => e.seq, celda: (e) => <span className="text-muted-foreground">{e.seq}</span> },
+  ];
+
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          {!incrustada && (
-            <h1 className="text-2xl font-semibold text-foreground flex items-center gap-2">
-              <ShieldAlert className="w-5 h-5 text-destructive" strokeWidth={1.75} />
-              Impersonación de superadmin
-            </h1>
-          )}
-          <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>
-            Sesión auditada de solo lectura, con motivo obligatorio y duración acotada (15 minutos), verificada en Postgres.
-          </p>
+      <div className="flex flex-col items-start justify-between gap-3 md:flex-row md:items-center">
+        <div className="min-w-0">
+          {!incrustada && <h1 className="text-2xl font-semibold text-foreground">{t("superadmin.entradas.titulo")}</h1>}
+          <p className="text-ui text-muted-foreground">{t("superadmin.entradas.descripcion")}</p>
         </div>
-        <Button className="rounded-full gap-1.5" onClick={abrirModal}>
-          <LogIn className="w-3.5 h-3.5" strokeWidth={1.75} />
-          Iniciar impersonación
+        <Button className="shrink-0 gap-1.5" onClick={abrirModal}>
+          <LogIn className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+          {t("superadmin.entradas.entrar")}
         </Button>
       </div>
 
       {!available && (
         <p role="alert" className="text-sm text-muted-foreground">
-          La impersonación de superadmin todavía no está disponible en esta base (migración pendiente de aplicar).
+          {t("superadmin.entradas.noDisponible")}
         </p>
       )}
 
@@ -172,135 +210,66 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, incrustada = fa
         </p>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-        <StatCard label="Sesiones activas ahora (plataforma)" value={String(activas.length)} icon={LogIn} />
-        <StatCard label="Sesiones totales (histórico)" value={String(sesiones.length)} icon={History} />
-        <StatCard label="Eventos en la bitácora" value={String(bitacora.length)} icon={ShieldAlert} />
+      <div className="kpis k3">
+        <StatCard label={t("superadmin.entradas.kpi.activas")} value={String(activas.length)} icon={LogIn} />
+        <StatCard label={t("superadmin.entradas.kpi.total")} value={String(sesiones.length)} icon={History} />
+        <StatCard label={t("superadmin.entradas.kpi.eventos")} value={String(bitacora.length)} icon={ShieldAlert} />
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle>Sesiones de impersonación — oversight de plataforma</CardTitle>
+          <CardTitle>{t("superadmin.entradas.sesiones")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {sesiones.length === 0 ? (
-            <EstadoVacio mensaje="Todavía no se ha iniciado ninguna sesión de impersonación." />
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Actor</TableHead>
-                    <TableHead>Organización</TableHead>
-                    <TableHead>Motivo</TableHead>
-                    <TableHead>Iniciada</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sesiones.map((s) => (
-                    <TableRow key={s.id}>
-                      <TableCell className="text-muted-foreground">{s.actorEmail ?? "—"}</TableCell>
-                      <TableCell className="text-xs">{s.organizationId}</TableCell>
-                      <TableCell className="max-w-[280px] truncate" title={s.reason}>
-                        {s.reason}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{fechaHoraEsMx(s.startedAtMs)}</TableCell>
-                      <TableCell>
-                        {s.activa ? <StatusBadge tone="warning">Activa · {duracionRestante(s.remainingMs)} restantes</StatusBadge> : <StatusBadge tone="neutral">Terminada / vencida</StatusBadge>}
-                      </TableCell>
-                      <TableCell>
-                        {s.activa && (
-                          <Button variant="outline" size="sm" className="gap-1.5" onClick={() => void terminarSesion(s)} disabled={terminando === s.id}>
-                            <LogOut className="w-3.5 h-3.5" strokeWidth={1.75} />
-                            {terminando === s.id ? "Terminando…" : "Terminar"}
-                          </Button>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+          <DataTable etiqueta={t("superadmin.entradas.sesiones")} columnas={columnasSesion} filas={sesiones} obtenerId={(s) => s.id} paginacion={sesiones.length > 10 ? { tamano: 10 } : false} vacio={{ mensaje: t("superadmin.entradas.sesiones.vacio") }} />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle>Bitácora inmutable (inicio/fin de cada sesión)</CardTitle>
+          <CardTitle>{t("superadmin.entradas.registro")}</CardTitle>
         </CardHeader>
         <CardContent>
-          {bitacora.length === 0 ? (
-            <EstadoVacio mensaje="Sin eventos de impersonación registrados todavía." />
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>#</TableHead>
-                    <TableHead>Evento</TableHead>
-                    <TableHead>Actor</TableHead>
-                    <TableHead>Organización</TableHead>
-                    <TableHead>Motivo</TableHead>
-                    <TableHead>Cuándo</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {bitacora.map((e) => (
-                    <TableRow key={e.id}>
-                      <TableCell className="text-muted-foreground">{e.seq}</TableCell>
-                      <TableCell>
-                        <StatusBadge tone={e.eventType === "start" ? "warning" : "neutral"}>{e.eventType === "start" ? "Iniciada" : "Terminada"}</StatusBadge>
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{e.actorEmail ?? "—"}</TableCell>
-                      <TableCell className="text-xs">{e.organizationId}</TableCell>
-                      <TableCell className="max-w-[280px] truncate" title={e.reason ?? ""}>
-                        {e.reason ?? "—"}
-                      </TableCell>
-                      <TableCell className="text-muted-foreground">{fechaHoraEsMx(e.occurredAtMs)}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+          <DataTable etiqueta={t("superadmin.entradas.registro")} columnas={columnasBitacora} filas={bitacora} obtenerId={(e) => e.id} paginacion={bitacora.length > 10 ? { tamano: 10 } : false} vacio={{ mensaje: t("superadmin.entradas.registro.vacio") }} />
         </CardContent>
       </Card>
 
       <FormDialog
         open={abriendo}
         onOpenChange={(open) => setAbriendo(open)}
-        titulo="Iniciar impersonación"
-        subtitulo="Solo lectura, auditada, con motivo obligatorio y 15 minutos de duración."
+        titulo={t("superadmin.entradas.entrar")}
+        subtitulo={t("superadmin.entradas.form.subtitulo")}
         anchoClase="max-w-lg"
         footer={
           <>
-            <Button type="button" variant="outline" className="rounded-full px-6" onClick={() => setAbriendo(false)} disabled={guardando}>
-              Cancelar
+            <Button type="button" variant="outline" onClick={() => setAbriendo(false)} disabled={guardando}>
+              {t("comun.cancelar")}
             </Button>
-            <Button type="submit" form="form-iniciar-impersonacion" className="rounded-full px-6" disabled={guardando}>
-              {guardando ? "Iniciando…" : "Iniciar"}
+            <Button type="submit" form="form-iniciar-impersonacion" disabled={guardando}>
+              {guardando ? t("superadmin.entradas.entrando") : t("superadmin.comun.entrar")}
             </Button>
           </>
         }
       >
-        <form id="form-iniciar-impersonacion" onSubmit={iniciarImpersonacion} className="flex flex-col gap-3">
+        <form id="form-iniciar-impersonacion" onSubmit={iniciarImpersonacion} className="flex flex-col gap-3" noValidate>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="impersonacion-org-id">Id de la organización objetivo</Label>
-            <Input id="impersonacion-org-id" value={orgId} onChange={(e) => setOrgId(e.target.value)} placeholder="uuid de la organización" required />
+            <Label htmlFor="impersonacion-org-id">{cuentas.length > 0 ? t("superadmin.comun.col.organizacion") : t("superadmin.entradas.form.id")}</Label>
+            {cuentas.length > 0 ? (
+              <NativeSelect id="impersonacion-org-id" value={orgId} onChange={(e) => setOrgId(e.target.value)} required>
+                <option value="">{t("superadmin.entradas.form.elige")}</option>
+                {cuentas.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+              </NativeSelect>
+            ) : (
+              <Input id="impersonacion-org-id" value={orgId} onChange={(e) => setOrgId(e.target.value)} required />
+            )}
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="impersonacion-motivo">Motivo (obligatorio, mínimo 20 caracteres)</Label>
-            <Textarea
-              id="impersonacion-motivo"
-              value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
-              rows={4}
-              placeholder="Ej. Ticket SOP-9001: el tenant reporta que su checkout público falla, necesito revisar su configuración."
-              required
-            />
+            <Label htmlFor="impersonacion-motivo">{t("superadmin.comun.motivoEtiqueta", { n: 20 })}</Label>
+            <Textarea id="impersonacion-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={4} placeholder={t("superadmin.entradas.form.placeholder")} required />
           </div>
           {formError && (
             <p role="alert" className="text-sm text-destructive">
@@ -310,7 +279,7 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, incrustada = fa
         </form>
       </FormDialog>
 
-      {cargando && <p className="text-xs text-muted-foreground">Actualizando…</p>}
+      {cargando && <p className="text-xs text-muted-foreground">{t("superadmin.entradas.actualizando")}</p>}
     </PageContainer>
   );
 }

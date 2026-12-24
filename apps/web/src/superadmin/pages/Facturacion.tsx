@@ -12,9 +12,12 @@
 // disponible sin precio configurado") -- este archivo NUNCA calcula ni
 // inventa un número, solo formatea lo que la API ya resolvió.
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { AlertTriangle, Building2, Calendar, ChevronLeft, ChevronRight, Copy, ExternalLink, History, Link2, RefreshCw, ScaleIcon, TrendingDown, Webhook } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, Input, Label, NativeSelect, PageContainer, StatCard, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, Tabs, TabsList, TabsTrigger, formatMoney, statusTone } from "@atiende/ui";
-import { NOMBRE_VERTICAL } from "../lib/organizaciones.ts";
+import { AlertTriangle, Building2, ChevronLeft, ChevronRight, Copy, CreditCard, RefreshCw, TrendingUp } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, StatCard, StatusBadge, formatMoney, statusTone, useT } from "@atiende/ui";
+import type { DataTableColumna } from "@atiende/ui";
+import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
+import { paginacionSi } from "../lib/nombres-plataforma.ts";
 import { BILLING_ESTADO_TONES } from "../lib/status-tones.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
@@ -85,16 +88,6 @@ interface PaginaBitacora {
 
 const BITACORA_LIMIT = 20;
 
-// Revisión de PR #153 (bloqueante 3): el filtro de organización manda el
-// texto crudo del input al backend en CADA tecla -- mientras el usuario
-// todavía está tecleando, un UUID incompleto llegaría hasta el parámetro
-// `uuid` de la función SQL y Postgres lo rechazaría (22P02). La ruta ya
-// valida esto y responde 400 en vez de 500, pero enviar la request de todas
-// formas seguiría produciendo una ráfaga de errores mientras se teclea --
-// aquí se filtra ANTES de mandar la request: solo se envía `organizationId`
-// cuando el valor es un UUID completo.
-const UUID_COMPLETO_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 const NOMBRE_RESULTADO_BITACORA: Record<ResultadoBitacora, string> = {
   procesado: "Procesado",
   ignorado: "Ignorado",
@@ -104,16 +97,16 @@ const NOMBRE_RESULTADO_BITACORA: Record<ResultadoBitacora, string> = {
 
 const NOMBRE_MOTIVO_BITACORA: Record<string, string> = {
   aplicado: "Aplicado",
-  duplicado: "Duplicado (reintento)",
-  fuera_de_orden: "Fuera de orden (descartado)",
-  evento_no_reconocido: "Tipo de evento no manejado",
+  duplicado: "Repetido",
+  fuera_de_orden: "Llegó tarde, no se usó",
+  evento_no_reconocido: "No hace falta procesarlo",
   firma_invalida: "Firma inválida",
-  json_invalido: "JSON inválido",
-  tenant_id_ausente: "Sin tenant_id en la metadata",
-  tenant_no_existe: "tenant_id no corresponde a ninguna organización",
-  customer_no_coincide: "Customer no coincide (posible replay)",
-  email_no_coincide: "Email no coincide (posible replay)",
-  error_interno: "Error interno al procesar",
+  json_invalido: "Mensaje dañado",
+  tenant_id_ausente: "No dice de qué cuenta es",
+  tenant_no_existe: "La cuenta no existe",
+  customer_no_coincide: "El cliente no coincide",
+  email_no_coincide: "El correo no coincide",
+  error_interno: "Error al procesar",
 };
 
 function badgeResultadoBitacora(result: ResultadoBitacora) {
@@ -129,10 +122,23 @@ const NOMBRE_ESTADO: Record<EstadoBilling, string> = {
   cancelada: "Cancelada",
 };
 
+/** Tipos de aviso de Stripe que Atiende maneja; otro se muestra con su clave. */
+const NOMBRE_EVENTO: Readonly<Record<string, string>> = {
+  "checkout.session.completed": "Pago del enlace",
+  "customer.subscription.created": "Suscripción creada",
+  "customer.subscription.updated": "Suscripción actualizada",
+  "customer.subscription.deleted": "Suscripción cancelada",
+  "invoice.payment_failed": "Pago rechazado",
+  "invoice.payment_succeeded": "Pago recibido",
+  "invoice.paid": "Pago recibido",
+};
+
+const fechaHora = (iso: string) => new Date(iso).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+
 const FILTROS: readonly FiltroEstado[] = ["todos", "activa", "pago_pendiente", "sin_suscripcion", "cancelada"];
 
 function mxn(monto: number | null): string {
-  return monto === null ? "No disponible" : `$${formatMoney(monto, 2)} MXN`;
+  return monto === null ? "—" : `$${formatMoney(monto, 2)} MXN`;
 }
 
 function fecha(iso: string | null): string {
@@ -142,9 +148,10 @@ function fecha(iso: string | null): string {
 
 function antiguedad(iso: string): string {
   const dias = Math.floor((Date.now() - new Date(iso).getTime()) / (1000 * 60 * 60 * 24));
-  if (dias < 30) return `${dias} días`;
-  if (dias < 365) return `${Math.floor(dias / 30)} meses`;
-  return `${Math.floor(dias / 365)} años`;
+  const con = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`;
+  if (dias < 30) return con(dias, "día", "días");
+  if (dias < 365) return con(Math.floor(dias / 30), "mes", "meses");
+  return con(Math.floor(dias / 365), "año", "años");
 }
 
 function badgeEstado(estado: EstadoBilling) {
@@ -167,6 +174,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
 }
 
 function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUrl: string; readonly token: string; readonly org: OrganizacionFacturacion; readonly onClose: () => void }) {
+  const t = useT(superadminCostos);
   const [priceId, setPriceId] = useState(org.priceId ?? "");
   // Sugerencia inicial real (staff activo per-seat, o lo ya contratado como
   // último recurso) -- nunca por debajo de 1: un checkout de 0 asientos no es
@@ -185,11 +193,11 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
     e.preventDefault();
     const seatsNum = Number(seats);
     if (!priceId.trim()) {
-      setError("El price de Stripe es requerido.");
+      setError(t("superadmin.costos.fact.enlaceFaltaPrecio"));
       return;
     }
     if (!Number.isInteger(seatsNum) || seatsNum < 1) {
-      setError("Los asientos deben ser un entero positivo.");
+      setError(t("superadmin.costos.fact.enlaceFaltaAsientos"));
       return;
     }
     setError(null);
@@ -229,58 +237,52 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      titulo="Generar enlace de checkout"
-      subtitulo={`${org.name} — suscripción SaaS de Atiende (${org.seatLabel ?? "asiento"})`}
+      titulo={t("superadmin.costos.fact.enlace")}
+      subtitulo={org.name}
       anchoClase="max-w-lg"
       footer={
-        <Button type="button" variant="outline" className="rounded-full px-6" onClick={onClose}>
+        <Button type="button" variant="outline" onClick={onClose}>
           Cerrar
         </Button>
       }
     >
       <div className="flex flex-col gap-4">
-        <p className="text-sm text-muted-foreground">
-          Reutiliza la MISMA lógica de <code className="text-xs">POST /billing/checkout</code> -- nunca cobra, reembolsa ni cancela nada desde aquí, solo genera el enlace de pago para compartir con la organización.
-        </p>
+        <p className="text-sm text-muted-foreground">{t("superadmin.costos.fact.enlaceNota")}</p>
 
         {stripeNoConfigurado && (
-          <div className="flex flex-col gap-2 rounded-lg bg-muted px-3 py-2.5 text-sm">
-            <p className="flex items-center gap-1.5 font-medium text-foreground">
-              <AlertTriangle className="w-4 h-4" strokeWidth={1.75} />
-              Stripe no está configurado en este entorno
-            </p>
-            <p className="text-muted-foreground">No hay credenciales de Stripe (STRIPE_SECRET_KEY) para generar el checkout todavía.</p>
-            <a href="/superadmin/operacion?tab=integraciones" className="inline-flex items-center gap-1 text-primary underline w-fit">
-              Ir a Integraciones <ExternalLink className="w-3 h-3" strokeWidth={1.75} />
+          <Callout tone="warning" titulo={t("superadmin.costos.fact.stripeNoTitulo")}>
+            {t("superadmin.costos.fact.stripeNo")}{" "}
+            <a href="/superadmin/operacion?tab=integraciones" className="text-primary underline">
+              {t("superadmin.costos.fact.stripeIr")}
             </a>
-          </div>
+          </Callout>
         )}
 
         {!url ? (
           <form onSubmit={generar} className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="checkout-price-id">Price de Stripe</Label>
+              <Label htmlFor="checkout-price-id">{t("superadmin.costos.fact.enlacePrecio")}</Label>
               <Input id="checkout-price-id" value={priceId} onChange={(e) => setPriceId(e.target.value)} placeholder="price_..." required />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="checkout-seats">Asientos ({org.seatLabel ?? "asiento"})</Label>
+              <Label htmlFor="checkout-seats">{t("superadmin.costos.fact.enlaceAsientos")}</Label>
               <Input id="checkout-seats" type="number" min="1" value={seats} onChange={(e) => setSeats(e.target.value)} required />
               {org.seatsFacturablesSegunReal !== null && (
-                <p className="text-xs text-muted-foreground">Sugerido según staff real: {org.seatsFacturablesSegunReal}</p>
+                <p className="text-xs text-muted-foreground">{t("superadmin.costos.fact.enlaceSugerido", { n: org.seatsFacturablesSegunReal })}</p>
               )}
             </div>
             {error && (
-              <p role="alert" className="text-sm text-destructive">
+              <p role="alert" className="break-all text-sm text-destructive">
                 {error}
               </p>
             )}
-            <Button type="submit" className="rounded-full" disabled={generando}>
-              {generando ? "Generando…" : "Generar enlace"}
+            <Button type="submit" className="self-start" disabled={generando}>
+              {t(generando ? "superadmin.costos.fact.enlaceCreando" : "superadmin.costos.fact.enlaceCrear")}
             </Button>
           </form>
         ) : (
           <div className="flex flex-col gap-2">
-            <Label htmlFor="checkout-url">Enlace de checkout</Label>
+            <Label htmlFor="checkout-url">{t("superadmin.costos.fact.enlace")}</Label>
             <div className="flex gap-2">
               <Input id="checkout-url" readOnly value={url} className="text-xs" />
               <Button type="button" variant="outline" size="sm" onClick={() => void copiar()}>
@@ -289,7 +291,7 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
               </Button>
             </div>
             <Button type="button" variant="ghost" size="sm" className="w-fit" onClick={() => setUrl(null)}>
-              Generar otro
+              {t("superadmin.costos.fact.enlaceOtro")}
             </Button>
           </div>
         )}
@@ -299,6 +301,7 @@ function PanelCheckout({ apiBaseUrl, token, org, onClose }: { readonly apiBaseUr
 }
 
 export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de Costos y facturación: sin h1 propio (el titulo lo pone la pagina contenedora). */ readonly incrustada?: boolean }) {
+  const t = useT(superadminCostos);
   const [resumen, setResumen] = useState<Resumen | null>(null);
   const [organizaciones, setOrganizaciones] = useState<readonly OrganizacionFacturacion[] | null>(null);
   const [eventos, setEventos] = useState<{ eventos: readonly EventoWebhook[]; total: number } | null>(null);
@@ -323,12 +326,11 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
     try {
       const params = new URLSearchParams({ limit: String(BITACORA_LIMIT), offset: String(bitacoraOffset) });
       if (filtroResultado !== "todos") params.set("result", filtroResultado);
-      const organizationIdCompleto = filtroOrganizationId.trim();
-      if (organizationIdCompleto && UUID_COMPLETO_REGEX.test(organizationIdCompleto)) params.set("organizationId", organizationIdCompleto);
+      if (filtroOrganizationId) params.set("organizationId", filtroOrganizationId);
       const pagina = await fetchJson<PaginaBitacora>(apiBaseUrl, token, `/superadmin/facturacion/webhooks-bitacora?${params.toString()}`);
       setBitacora(pagina);
     } catch {
-      setBitacoraError("No se pudo cargar la bitácora de webhooks.");
+      setBitacoraError("No se pudieron cargar los movimientos de Stripe.");
     } finally {
       setBitacoraCargando(false);
     }
@@ -369,18 +371,60 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
   if (error && !resumen) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
   if (!resumen || !organizacionesFiltradas || !eventos) return <EstadoCargando etiqueta="Cargando facturación…" />;
 
+  const colsCuentas: readonly DataTableColumna<OrganizacionFacturacion>[] = [
+    { id: "cuenta", encabezado: t("superadmin.costos.cuenta"), principal: true, celda: (o) => <span className="font-medium text-foreground">{o.name}</span> },
+    { id: "estado", encabezado: t("superadmin.costos.fact.col.estado"), celda: (o) => badgeEstado(o.billingStatus) },
+    {
+      id: "asientos",
+      encabezado: t("superadmin.costos.fact.col.asientos"),
+      celda: (o) => (
+        <>
+          <span className="inline-flex flex-wrap items-center gap-2">
+            {o.seats} / {o.staffCount}
+            {o.descuadreAsientos !== 0 && <StatusBadge tone="warning">{t("superadmin.costos.fact.diferencia", { n: o.descuadreAsientos > 0 ? `+${o.descuadreAsientos}` : String(o.descuadreAsientos) })}</StatusBadge>}
+          </span>
+          {!o.precioConocido && <span className="block text-xs text-muted-foreground">{t("superadmin.costos.fact.sinPrecioAsiento")}</span>}
+        </>
+      ),
+    },
+    { id: "mrr", encabezado: t("superadmin.costos.fact.col.mrr"), alinear: "right", celda: (o) => mxn(o.mrrMxn) },
+    { id: "renueva", encabezado: t("superadmin.costos.fact.col.renueva"), alinear: "right", celda: (o) => fecha(o.currentPeriodEnd) },
+    { id: "antiguedad", encabezado: t("superadmin.costos.fact.col.antiguedad"), alinear: "right", celda: (o) => antiguedad(o.createdAt) },
+    {
+      id: "acciones",
+      encabezado: "",
+      etiqueta: "",
+      alinear: "right",
+      celda: (o) => (
+        <Button variant="outline" size="sm" onClick={() => setDetalle(o)}>
+          {t("superadmin.costos.fact.enlace")}
+        </Button>
+      ),
+    },
+  ];
+  const colsBitacora: readonly DataTableColumna<FilaBitacora>[] = [
+    { id: "tipo", encabezado: t("superadmin.costos.fact.col.tipo"), principal: true, celda: (f) => <span className="font-medium text-foreground" title={f.eventType ?? undefined}>{f.eventType ? (NOMBRE_EVENTO[f.eventType] ?? f.eventType) : "—"}</span> },
+    { id: "cuenta", encabezado: t("superadmin.costos.cuenta"), celda: (f) => f.organizationName ?? <span className="text-muted-foreground">{t("superadmin.costos.fact.sinResolver")}</span> },
+    { id: "resultado", encabezado: t("superadmin.costos.fact.col.resultado"), celda: (f) => badgeResultadoBitacora(f.result) },
+    { id: "motivo", encabezado: t("superadmin.costos.fact.col.motivo"), celda: (f) => NOMBRE_MOTIVO_BITACORA[f.reason] ?? f.reason },
+    { id: "cuando", encabezado: t("superadmin.costos.fact.col.cuando"), className: "whitespace-nowrap", celda: (f) => fechaHora(f.createdAt) },
+    { id: "folio", encabezado: t("superadmin.costos.fact.col.folio"), celda: (f) => <span className="break-all text-xs text-muted-foreground">{f.providerEventId ?? "—"}</span> },
+  ];
+  const sinPrecio = resumen.organizacionesActivasConPrecioDesconocido;
+
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          {!incrustada && <h1 className="text-2xl font-semibold text-foreground">Facturación</h1>}
-          <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>Suscripción SaaS que Atiende le cobra a cada organización cliente — estado real, asientos, y descuadres contra el staff activo.</p>
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => void cargar()} disabled={cargando}>
-          <RefreshCw className={cargando ? "animate-spin" : undefined} />
-          {cargando ? "Actualizando…" : "Actualizar"}
-        </Button>
-      </div>
+      <EncabezadoPagina
+        incrustada={incrustada}
+        titulo="Facturación"
+        descripcion={t("superadmin.costos.fact.descripcion")}
+        acciones={
+          <Button type="button" variant="outline" size="sm" onClick={() => void cargar()} disabled={cargando}>
+            <RefreshCw className={cargando ? "animate-spin" : undefined} />
+            {cargando ? "Actualizando…" : "Actualizar"}
+          </Button>
+        }
+      />
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -388,258 +432,147 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
         </p>
       )}
 
-      <div className="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <StatCard label="Organizaciones" value={String(resumen.totalOrganizaciones)} icon={Building2} />
-        <StatCard label="MRR (asientos contratados × precio conocido)" value={mxn(resumen.mrrMxn)} icon={TrendingDown} />
-        <StatCard label="Morosos (pago pendiente)" value={String(resumen.morosos)} icon={AlertTriangle} />
-        <StatCard label="Eventos de webhook procesados" value={String(resumen.webhooks.totalProcesados)} icon={Webhook} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label={t("superadmin.costos.fact.kpi.cuentas")} value={String(resumen.totalOrganizaciones)} icon={Building2} />
+        <StatCard label={t("superadmin.costos.fact.kpi.mrr")} value={mxn(resumen.mrrMxn)} nota={t("superadmin.costos.fact.kpi.mrrNota")} sinDato={resumen.mrrMxn === null ? t("superadmin.costos.fact.kpi.mrrSinDato") : undefined} icon={TrendingUp} />
+        <StatCard label={t("superadmin.costos.fact.kpi.morosos")} value={String(resumen.morosos)} icon={AlertTriangle} />
+        <StatCard label={t("superadmin.costos.fact.kpi.stripe")} value={String(resumen.webhooks.totalProcesados)} nota={resumen.webhooks.ultimoProcesadoAt ? t("superadmin.costos.fact.kpi.stripeNota", { fecha: fechaHora(resumen.webhooks.ultimoProcesadoAt) }) : undefined} icon={CreditCard} />
       </div>
 
-      {resumen.organizacionesActivasConPrecioDesconocido > 0 && (
-        <p className="text-xs text-muted-foreground flex items-center gap-1.5">
-          <ScaleIcon className="w-3.5 h-3.5" strokeWidth={1.75} />
-          {resumen.organizacionesActivasConPrecioDesconocido} organización(es) activa(s) tienen un vertical sin precio per-seat configurado en el código — su MRR queda fuera del total de arriba (no se inventa).
-        </p>
-      )}
+      {sinPrecio > 0 && <p className="text-xs text-muted-foreground">{sinPrecio === 1 ? t("superadmin.costos.fact.sinPrecioUna") : t("superadmin.costos.fact.sinPrecio", { n: sinPrecio })}</p>}
+
+      <Card>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
+          <CardTitle>{t("superadmin.costos.fact.cuentas")}</CardTitle>
+          <NativeSelect size="sm" wrapperClassName="w-auto" aria-label={t("superadmin.costos.fact.col.estado")} value={filtro} onChange={(e) => setFiltro(e.target.value as FiltroEstado)}>
+            {FILTROS.map((f) => (
+              <option key={f} value={f}>
+                {f === "todos" ? t("superadmin.costos.fact.todasCuentas") : NOMBRE_ESTADO[f]}
+              </option>
+            ))}
+          </NativeSelect>
+        </CardHeader>
+        <CardContent>
+          <DataTable etiqueta={t("superadmin.costos.fact.cuentas")} columnas={colsCuentas} filas={organizacionesFiltradas} obtenerId={(o) => o.organizationId} paginacion={paginacionSi(organizacionesFiltradas, 15)} vacio={{ mensaje: "Ninguna cuenta coincide con este filtro." }} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
-            Próximas renovaciones
-          </CardTitle>
+          <CardTitle>{t("superadmin.costos.fact.renovaciones")}</CardTitle>
         </CardHeader>
         <CardContent>
           {resumen.proximasRenovaciones.length === 0 ? (
-            <EstadoVacio mensaje="Ninguna organización activa tiene una fecha de fin de periodo registrada todavía." />
+            <p className="text-sm text-muted-foreground">{t("superadmin.costos.fact.renovacionesVacio")}</p>
           ) : (
-            <div className="flex flex-col gap-2">
+            <ul className="lista">
               {resumen.proximasRenovaciones.map((o) => (
-                <div key={o.organizationId} className="flex items-center justify-between gap-3 text-sm">
-                  <span className="font-medium text-foreground">{o.name}</span>
-                  <span className="text-muted-foreground">{fecha(o.currentPeriodEnd)}</span>
-                </div>
+                <li key={o.organizationId} className="li">
+                  <span className="sp li-t">{o.name}</span>
+                  <span className="text-sm text-muted-foreground">{fecha(o.currentPeriodEnd)}</span>
+                </li>
               ))}
-            </div>
+            </ul>
           )}
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Webhook className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
-            Últimos eventos de webhook (feed de plataforma)
-          </CardTitle>
-          <p className="text-xs text-muted-foreground mt-1">
-            Feed ligero (`core.billing_webhook_event`, solo id y hora de cada evento ya aplicado con éxito) — úsalo para confirmar "¿sigue vivo el webhook?". Para diagnosticar un cobro que no se reflejó,
-            incluidos los webhooks rechazados, usa la bitácora completa de abajo.
-          </p>
-        </CardHeader>
-        <CardContent>
-          {eventos.eventos.length === 0 ? (
-            <EstadoVacio mensaje="Ningún evento de webhook se ha procesado todavía en este ambiente." />
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              {eventos.eventos.map((e) => (
-                <div key={e.eventId} className="flex items-center justify-between gap-3 text-sm">
-                  <code className="text-xs text-muted-foreground">{e.eventId}</code>
-                  <span className="text-muted-foreground">{new Date(e.processedAt).toLocaleString("es-MX")}</span>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="flex flex-col gap-3">
-          <CardTitle className="flex items-center gap-2">
-            <History className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
-            Bitácora completa de webhooks
-          </CardTitle>
-          <p className="text-xs text-muted-foreground">
-            Cada intento de <code className="font-mono">POST /billing/webhook</code>, con o sin éxito — procesados, ignorados, y RECHAZADOS (firma inválida, evento desconocido, organización no resuelta, error al
-            procesar), sin datos de tarjeta ni payload crudo.
-          </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <NativeSelect
-              size="sm"
-              wrapperClassName="w-auto"
-              value={filtroResultado}
-              onChange={(e) => {
-                setFiltroResultado(e.target.value as ResultadoBitacora | "todos");
-                setBitacoraOffset(0);
-              }}
-              aria-label="Filtrar por resultado"
-            >
-              <option value="todos">Todos los resultados</option>
-              {(Object.keys(NOMBRE_RESULTADO_BITACORA) as ResultadoBitacora[]).map((r) => (
-                <option key={r} value={r}>
-                  {NOMBRE_RESULTADO_BITACORA[r]}
-                </option>
-              ))}
-            </NativeSelect>
-            <Input
-              value={filtroOrganizationId}
-              onChange={(e) => {
-                setFiltroOrganizationId(e.target.value);
-                setBitacoraOffset(0);
-              }}
-              placeholder="Filtrar por id de organización…"
-              className="h-8 w-64 text-xs"
-              aria-label="Filtrar por id de organización"
-            />
+        <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0 flex-1 basis-72">
+            <CardTitle>{t("superadmin.costos.fact.log")}</CardTitle>
+            <CardDescription>{t("superadmin.costos.fact.logNota")}</CardDescription>
           </div>
+          {bitacora?.disponible !== false && (
+            <div className="flex flex-wrap gap-2">
+              <NativeSelect
+                size="sm"
+                wrapperClassName="w-auto"
+                value={filtroResultado}
+                onChange={(e) => {
+                  setFiltroResultado(e.target.value as ResultadoBitacora | "todos");
+                  setBitacoraOffset(0);
+                }}
+                aria-label={t("superadmin.costos.fact.filtroResultado")}
+              >
+                <option value="todos">{t("superadmin.costos.fact.todosResultados")}</option>
+                {(Object.keys(NOMBRE_RESULTADO_BITACORA) as ResultadoBitacora[]).map((r) => (
+                  <option key={r} value={r}>
+                    {NOMBRE_RESULTADO_BITACORA[r]}
+                  </option>
+                ))}
+              </NativeSelect>
+              <NativeSelect
+                size="sm"
+                wrapperClassName="w-auto"
+                value={filtroOrganizationId}
+                onChange={(e) => {
+                  setFiltroOrganizationId(e.target.value);
+                  setBitacoraOffset(0);
+                }}
+                aria-label={t("superadmin.costos.fact.filtroCuenta")}
+              >
+                <option value="">{t("superadmin.costos.fact.todasCuentas")}</option>
+                {(organizaciones ?? []).map((o) => (
+                  <option key={o.organizationId} value={o.organizationId}>
+                    {o.name}
+                  </option>
+                ))}
+              </NativeSelect>
+            </div>
+          )}
         </CardHeader>
         <CardContent>
-          {/* Revisión de PR #153 (bloqueante 3): antes, un error nuevo
-             (`bitacoraError`) solo se mostraba si NUNCA se había cargado
-             ninguna página (`!bitacora`) -- una vez que había datos previos,
-             un error posterior quedaba silencioso y la tabla seguía
-             mostrando la página VIEJA sin filtrar, dato engañoso en una
-             pantalla de diagnóstico de cobros. Ahora, si YA hay datos
-             previos, el error se muestra como aviso ARRIBA de esos datos en
-             vez de desaparecer. */}
+          {/* Con datos ya cargados, un error nuevo se dice ARRIBA de ellos: callarlo dejaría a la vista una página vieja sin filtrar. */}
           {bitacoraError && bitacora && (
-            <p role="alert" className="text-sm text-destructive mb-3">
+            <p role="alert" className="mb-3 text-sm text-destructive">
               {bitacoraError}
             </p>
           )}
           {bitacoraError && !bitacora ? (
-            <EstadoError mensaje={bitacoraError} onReintentar={() => void cargarBitacora()} />
+            <EstadoError compacto mensaje={bitacoraError} onReintentar={() => void cargarBitacora()} />
           ) : bitacoraCargando && !bitacora ? (
-            <EstadoCargando etiqueta="Cargando bitácora…" />
+            <EstadoCargando etiqueta="Cargando movimientos…" />
           ) : !bitacora ? null : !bitacora.disponible ? (
-            <EstadoVacio mensaje="La bitácora completa no está disponible todavía en este ambiente (la migración 0018_billing_webhook_registro.sql no se ha aplicado a esta base real)." />
+            <>
+              <p className="text-sm text-muted-foreground">{t(eventos.eventos.length === 0 ? "superadmin.costos.fact.logSinEventos" : "superadmin.costos.fact.logNoDisponible")}</p>
+              <ul className="lista">
+                {eventos.eventos.map((e) => (
+                  <li key={e.eventId} className="li">
+                    <span className="sp break-all text-xs text-muted-foreground">{e.eventId}</span>
+                    <span className="text-sm text-muted-foreground">{fechaHora(e.processedAt)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
           ) : bitacora.rows.length === 0 ? (
-            <EstadoVacio mensaje="Ningún webhook coincide con este filtro todavía." />
+            <p className="text-sm text-muted-foreground">{t(filtroResultado === "todos" && !filtroOrganizationId ? "superadmin.costos.fact.logSinEventos" : "superadmin.costos.fact.logVacio")}</p>
           ) : (
             <div className="flex flex-col gap-3">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow>
-                      <TableHead>Cuándo</TableHead>
-                      <TableHead>Resultado</TableHead>
-                      <TableHead>Motivo</TableHead>
-                      <TableHead>Tipo de evento</TableHead>
-                      <TableHead>Organización</TableHead>
-                      <TableHead>Id de evento</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {bitacora.rows.map((f) => (
-                      <TableRow key={f.id}>
-                        <TableCell className="text-muted-foreground whitespace-nowrap">{new Date(f.createdAt).toLocaleString("es-MX")}</TableCell>
-                        <TableCell>{badgeResultadoBitacora(f.result)}</TableCell>
-                        <TableCell>{NOMBRE_MOTIVO_BITACORA[f.reason] ?? f.reason}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{f.eventType ?? "—"}</TableCell>
-                        <TableCell>{f.organizationName ? `${f.organizationName} (${f.organizationSlug})` : <span className="text-muted-foreground">Sin resolver</span>}</TableCell>
-                        <TableCell className="text-xs text-muted-foreground">{f.providerEventId ?? "—"}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
-              <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-                <span>
-                  {bitacoraOffset + 1}–{Math.min(bitacoraOffset + BITACORA_LIMIT, bitacora.total)} de {bitacora.total}
-                </span>
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" size="sm" disabled={bitacoraOffset === 0 || bitacoraCargando} onClick={() => setBitacoraOffset(Math.max(0, bitacoraOffset - BITACORA_LIMIT))}>
-                    <ChevronLeft className="w-3.5 h-3.5" strokeWidth={1.75} />
-                    Anterior
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={bitacoraOffset + BITACORA_LIMIT >= bitacora.total || bitacoraCargando}
-                    onClick={() => setBitacoraOffset(bitacoraOffset + BITACORA_LIMIT)}
-                  >
-                    Siguiente
-                    <ChevronRight className="w-3.5 h-3.5" strokeWidth={1.75} />
-                  </Button>
+              <DataTable etiqueta={t("superadmin.costos.fact.log")} columnas={colsBitacora} filas={bitacora.rows} obtenerId={(f) => f.id} paginacion={false} />
+              {bitacora.total > BITACORA_LIMIT && (
+                <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+                  <span>
+                    {bitacoraOffset + 1}–{Math.min(bitacoraOffset + BITACORA_LIMIT, bitacora.total)} de {bitacora.total}
+                  </span>
+                  <div className="flex gap-2">
+                    <Button type="button" variant="outline" size="sm" disabled={bitacoraOffset === 0 || bitacoraCargando} onClick={() => setBitacoraOffset(Math.max(0, bitacoraOffset - BITACORA_LIMIT))}>
+                      <ChevronLeft strokeWidth={1.75} />
+                      Anterior
+                    </Button>
+                    <Button type="button" variant="outline" size="sm" disabled={bitacoraOffset + BITACORA_LIMIT >= bitacora.total || bitacoraCargando} onClick={() => setBitacoraOffset(bitacoraOffset + BITACORA_LIMIT)}>
+                      Siguiente
+                      <ChevronRight strokeWidth={1.75} />
+                    </Button>
+                  </div>
                 </div>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader className="flex flex-col gap-3">
-          <CardTitle>Organizaciones</CardTitle>
-          <div className="overflow-x-auto">
-            <Tabs value={filtro} onValueChange={(v) => setFiltro(v as FiltroEstado)}>
-              <TabsList>
-                {FILTROS.map((f) => (
-                  <TabsTrigger aria-controls={undefined} key={f} value={f}>
-                    {f === "todos" ? "Todos" : NOMBRE_ESTADO[f]}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-          </div>
-        </CardHeader>
-        <CardContent>
-          {organizacionesFiltradas.length === 0 ? (
-            <EstadoVacio mensaje="Ninguna organización coincide con este filtro." />
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Organización</TableHead>
-                    <TableHead>Vertical</TableHead>
-                    <TableHead>Estado</TableHead>
-                    <TableHead>Asientos (contratados / staff real)</TableHead>
-                    <TableHead>MRR</TableHead>
-                    <TableHead>Fin de periodo</TableHead>
-                    <TableHead>Antigüedad</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {organizacionesFiltradas.map((org) => (
-                    <TableRow key={org.organizationId}>
-                      <TableCell>
-                        <span className="font-medium text-foreground">{org.name}</span>
-                        <span className="block text-xs text-muted-foreground">{org.slug}</span>
-                      </TableCell>
-                      <TableCell>{NOMBRE_VERTICAL[org.vertical] ?? org.vertical}</TableCell>
-                      <TableCell>{badgeEstado(org.billingStatus)}</TableCell>
-                      <TableCell>
-                        {org.seats} / {org.staffCount}
-                        {org.descuadreAsientos !== 0 && (
-                          <StatusBadge tone="danger" className="ml-2">
-                            {org.descuadreAsientos > 0 ? `+${org.descuadreAsientos}` : org.descuadreAsientos} descuadre
-                          </StatusBadge>
-                        )}
-                        {!org.precioConocido && <span className="block text-xs text-muted-foreground">Sin precio per-seat configurado</span>}
-                      </TableCell>
-                      <TableCell className="font-medium text-foreground">{mxn(org.mrrMxn)}</TableCell>
-                      <TableCell className="text-muted-foreground">{fecha(org.currentPeriodEnd)}</TableCell>
-                      <TableCell className="text-muted-foreground">{antiguedad(org.createdAt)}</TableCell>
-                      <TableCell>
-                        <Button variant="ghost" size="sm" className="gap-1.5" onClick={() => setDetalle(org)}>
-                          <Link2 className="w-3.5 h-3.5" strokeWidth={1.75} />
-                          Checkout
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+              )}
             </div>
           )}
         </CardContent>
       </Card>
 
       {detalle && <PanelCheckout apiBaseUrl={apiBaseUrl} token={token} org={detalle} onClose={() => setDetalle(null)} />}
-
-      {cargando && <p className="text-xs text-muted-foreground">Actualizando…</p>}
     </PageContainer>
   );
 }

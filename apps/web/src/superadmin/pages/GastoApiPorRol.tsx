@@ -4,8 +4,12 @@
 // Las tres rutas exigen step-up con factor MFA activo (fetchConStepUp pide el codigo y reintenta). Cada bloque maneja cargando, error,
 // "no disponible aun" (base sin la migracion 0047) y vacio de verdad; nunca muestra cifras inventadas.
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, NativeSelect, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@atiende/ui";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, Input, Label, NativeSelect, cn, useT } from "@atiende/ui";
+import type { DataTableColumna } from "@atiende/ui";
+import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
 import { fetchJson } from "../lib/fetch-json.ts";
+import { nombreRol, paginacionSi } from "../lib/nombres-plataforma.ts";
 
 interface FilaPorRol {
   readonly organizationId: string;
@@ -36,10 +40,11 @@ export interface OrganizacionOpcion {
 }
 
 function usd(microUsd: number): string {
-  return `$${(microUsd / 1_000_000).toLocaleString("es-MX", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`;
+  return `US$${(microUsd / 1_000_000).toLocaleString("es-MX", { minimumFractionDigits: 4, maximumFractionDigits: 4 })}`;
 }
 
 function FilaTope({ role, porDefecto, propio, turnosHoy, onGuardar }: { readonly role: string; readonly porDefecto: number; readonly propio: number | undefined; readonly turnosHoy: number | undefined; readonly onGuardar: (role: string, valor: number) => Promise<void> }) {
+  const t = useT(superadminCostos, superadminOperacion);
   const [valor, setValor] = useState(String(propio ?? porDefecto));
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -48,7 +53,7 @@ function FilaTope({ role, porDefecto, propio, turnosHoy, onGuardar }: { readonly
   async function guardar() {
     const n = Number(valor);
     if (!Number.isInteger(n) || n < 1 || n > 100_000) {
-      setError("Entero entre 1 y 100000.");
+      setError(t("superadmin.costos.rol.entero"));
       return;
     }
     setError(null);
@@ -62,33 +67,35 @@ function FilaTope({ role, porDefecto, propio, turnosHoy, onGuardar }: { readonly
     }
   }
 
+  const nombre = nombreRol(t, role);
   return (
-    <TableRow>
-      <TableCell className="font-medium text-foreground">{role}</TableCell>
-      <TableCell className="text-muted-foreground">{porDefecto}</TableCell>
-      <TableCell>{turnosHoy ?? 0}</TableCell>
-      <TableCell>
-        <div className="flex items-center gap-2">
-          <Label htmlFor={`tope-rol-${role}`} className="sr-only">
-            Tope diario de {role}
-          </Label>
-          <Input id={`tope-rol-${role}`} type="number" min="1" max="100000" step="1" value={valor} onChange={(e) => setValor(e.target.value)} className="h-8 w-[110px]" />
-          <Button type="button" variant="outline" size="sm" disabled={guardando || Number(valor) === (propio ?? porDefecto)} onClick={() => void guardar()}>
-            {guardando ? "Guardando…" : "Guardar"}
-          </Button>
-        </div>
+    <li className="li flex-wrap">
+      <div className="sp">
+        <p className="li-t" title={role}>{nombre}</p>
+        <p className="li-s">
+          {t(propio === undefined ? "superadmin.costos.rol.normal" : "superadmin.costos.rol.propio")} · {t("superadmin.costos.col.topeNormal").toLowerCase()}: {porDefecto} · {t("superadmin.costos.col.usadasHoy").toLowerCase()}: {turnosHoy ?? 0}
+        </p>
         {error && (
-          <p role="alert" className="text-xs text-destructive mt-1">
+          <p role="alert" className="mt-1 text-xs text-destructive">
             {error}
           </p>
         )}
-        <span className="block text-xs text-muted-foreground mt-1">{propio === undefined ? "Usa el tope por defecto" : "Tope propio de la organización"}</span>
-      </TableCell>
-    </TableRow>
+      </div>
+      <div className="flex items-center gap-2">
+        <Label htmlFor={`tope-rol-${role}`} className="sr-only">
+          {t("superadmin.costos.rol.topeDe", { rol: nombre })}
+        </Label>
+        <Input id={`tope-rol-${role}`} type="number" min="1" max="100000" step="1" value={valor} onChange={(e) => setValor(e.target.value)} className="w-[110px]" />
+        <Button type="button" variant="outline" size="sm" disabled={guardando || Number(valor) === (propio ?? porDefecto)} onClick={() => void guardar()}>
+          {guardando ? "Guardando…" : "Guardar"}
+        </Button>
+      </div>
+    </li>
   );
 }
 
 export function GastoApiPorRol({ apiBaseUrl, token, from, to, organizaciones }: { readonly apiBaseUrl: string; readonly token: string; readonly from: string; readonly to: string; readonly organizaciones: readonly OrganizacionOpcion[] }) {
+  const t = useT(superadminCostos, superadminOperacion);
   const [porRol, setPorRol] = useState<RespuestaPorRol | null>(null);
   const [errorPorRol, setErrorPorRol] = useState<string | null>(null);
   const [orgId, setOrgId] = useState("");
@@ -134,100 +141,69 @@ export function GastoApiPorRol({ apiBaseUrl, token, from, to, organizaciones }: 
     await cargarTopes();
   }
 
+  const columnas: readonly DataTableColumna<FilaPorRol>[] = [
+    { id: "cuenta", encabezado: t("superadmin.costos.cuenta"), principal: true, celda: (f) => <span className="font-medium text-foreground">{f.organizationName}</span> },
+    { id: "rol", encabezado: t("superadmin.costos.col.agente"), celda: (f) => <span title={f.role}>{nombreRol(t, f.role)}</span> },
+    { id: "mes", encabezado: t("superadmin.costos.col.mes"), celda: (f) => f.month },
+    { id: "costo", encabezado: t("superadmin.costos.col.gasto"), alinear: "right", celda: (f) => usd(f.costMicroUsd) },
+    { id: "llamadas", encabezado: t("superadmin.costos.col.llamadas"), alinear: "right", celda: (f) => f.callCount },
+    { id: "respaldo", encabezado: t("superadmin.costos.gasto.kpi.respaldo"), alinear: "right", celda: (f) => (f.callCount > 0 ? `${((f.fallbackCallCount / f.callCount) * 100).toFixed(1)}%` : "—") },
+  ];
+
   return (
     <>
       <Card>
         <CardHeader>
-          <CardTitle>Gasto por organización y rol (por mes)</CardTitle>
+          <CardTitle>{t("superadmin.costos.rol.titulo")}</CardTitle>
         </CardHeader>
         <CardContent>
           {errorPorRol ? (
-            <EstadoError mensaje={errorPorRol} onReintentar={() => void cargarPorRol()} />
+            <EstadoError compacto mensaje={errorPorRol} onReintentar={() => void cargarPorRol()} />
           ) : !porRol ? (
             <EstadoCargando etiqueta="Cargando gasto por rol…" />
           ) : !porRol.disponible ? (
-            <EstadoVacio mensaje={`No disponible aún: ${porRol.mensaje ?? "requiere la migración 0047."}`} />
+            <p className="text-sm text-muted-foreground">{t("superadmin.costos.rol.noDisponible")}</p>
           ) : porRol.filas.length === 0 ? (
-            <EstadoVacio mensaje="Sin llamadas al LLM registradas en este rango de fechas todavía." />
+            <p className="text-sm text-muted-foreground">{t("superadmin.costos.gasto.sinLlamadas")}</p>
           ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Mes</TableHead>
-                    <TableHead>Organización</TableHead>
-                    <TableHead>Rol</TableHead>
-                    <TableHead>Costo</TableHead>
-                    <TableHead>Llamadas</TableHead>
-                    <TableHead>Con respaldo</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {porRol.filas.map((f) => (
-                    <TableRow key={`${f.month}|${f.organizationId}|${f.role}`}>
-                      <TableCell>{f.month}</TableCell>
-                      <TableCell className="font-medium text-foreground">{f.organizationName}</TableCell>
-                      <TableCell className="text-muted-foreground">{f.role}</TableCell>
-                      <TableCell className="font-medium text-foreground">{usd(f.costMicroUsd)}</TableCell>
-                      <TableCell>{f.callCount}</TableCell>
-                      <TableCell>{f.callCount > 0 ? `${((f.fallbackCallCount / f.callCount) * 100).toFixed(1)}%` : "—"}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+            <DataTable etiqueta={t("superadmin.costos.rol.titulo")} columnas={columnas} filas={porRol.filas} obtenerId={(f) => `${f.month}|${f.organizationId}|${f.role}`} paginacion={paginacionSi(porRol.filas, 15)} />
           )}
         </CardContent>
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Tope diario de turnos por rol</CardTitle>
-          <p className="text-sm text-muted-foreground mt-1">Un turno es una llamada al modelo. Al agotarse el tope de un rol, el Copiloto responde en modo sin IA con las consultas directas.</p>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1 max-w-sm">
-            <Label htmlFor="topes-rol-organizacion" className="text-xs">
-              Organización
-            </Label>
-            <NativeSelect id="topes-rol-organizacion" value={orgId} onChange={(e) => setOrgId(e.target.value)}>
-              <option value="">Elige una organización…</option>
-              {organizaciones.map((o) => (
-                <option key={o.organizationId} value={o.organizationId}>
-                  {o.organizationName}
-                </option>
-              ))}
-            </NativeSelect>
+        <CardHeader className={cn("flex flex-row flex-wrap items-start justify-between gap-3", !orgId && "pb-[18px]")}>
+          <div className="min-w-0 flex-1 basis-72">
+            <CardTitle>{t("superadmin.costos.rol.topes")}</CardTitle>
+            <CardDescription>{t("superadmin.costos.rol.topesNota")}</CardDescription>
           </div>
-          {!orgId ? (
-            <EstadoVacio mensaje="Elige una organización para ver y ajustar sus topes diarios por rol." />
-          ) : errorTopes ? (
-            <EstadoError mensaje={errorTopes} onReintentar={() => void cargarTopes()} />
-          ) : cargandoTopes && !topes ? (
-            <EstadoCargando etiqueta="Cargando topes…" />
-          ) : topes && !topes.disponible ? (
-            <EstadoVacio mensaje={`No disponible aún: ${topes.mensaje ?? "requiere la migración 0047."}`} />
-          ) : topes ? (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Rol</TableHead>
-                    <TableHead>Por defecto</TableHead>
-                    <TableHead>Turnos hoy</TableHead>
-                    <TableHead>Tope diario</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {topes.defaults.map((d) => {
-                    const propio = topes.propios.find((p) => p.role === d.role);
-                    return <FilaTope key={d.role} role={d.role} porDefecto={d.maxTurnosDia} propio={propio?.maxTurnosDia} turnosHoy={propio?.turnosHoy} onGuardar={guardarTope} />;
-                  })}
-                </TableBody>
-              </Table>
-            </div>
-          ) : null}
-        </CardContent>
+          <NativeSelect id="topes-rol-organizacion" aria-label={t("superadmin.costos.cuenta")} wrapperClassName="w-full sm:w-64" value={orgId} onChange={(e) => setOrgId(e.target.value)}>
+            <option value="">{t("superadmin.costos.rol.elige")}</option>
+            {organizaciones.map((o) => (
+              <option key={o.organizationId} value={o.organizationId}>
+                {o.organizationName}
+              </option>
+            ))}
+          </NativeSelect>
+        </CardHeader>
+        {orgId && (
+          <CardContent>
+            {errorTopes ? (
+              <EstadoError compacto mensaje={errorTopes} onReintentar={() => void cargarTopes()} />
+            ) : cargandoTopes && !topes ? (
+              <EstadoCargando etiqueta="Cargando topes…" />
+            ) : topes && !topes.disponible ? (
+              <p className="text-sm text-muted-foreground">{t("superadmin.costos.rol.noDisponible")}</p>
+            ) : topes ? (
+              <ul className="lista">
+                {topes.defaults.map((d) => {
+                  const propio = topes.propios.find((p) => p.role === d.role);
+                  return <FilaTope key={d.role} role={d.role} porDefecto={d.maxTurnosDia} propio={propio?.maxTurnosDia} turnosHoy={propio?.turnosHoy} onGuardar={guardarTope} />;
+                })}
+              </ul>
+            ) : null}
+          </CardContent>
+        )}
       </Card>
     </>
   );

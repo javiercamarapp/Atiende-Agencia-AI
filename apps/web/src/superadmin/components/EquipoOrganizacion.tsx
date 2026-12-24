@@ -5,7 +5,7 @@
 // migracion) y vacio con la accion de invitar al primer dueno.
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Copy, MailPlus, RefreshCw, Trash2, Users } from "lucide-react";
+import { Copy, MailPlus, RefreshCw, ShieldOff, Trash2, Users } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, ConfirmDialog, EstadoCargando, EstadoError, EstadoVacio, FormDialog, Input, Label, NativeSelect, StatusBadge, Textarea, notify, traductorActivo, useT } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
@@ -13,7 +13,7 @@ import { superadminEquipo } from "@atiende/ui/i18n/superadmin/equipo";
 import { fechaHoraEsMx } from "../../lib/formato-fecha.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 import { MOTIVO_EQUIPO_MINIMO, nombreRolEquipo, rolesEquipoDe } from "../lib/equipo.ts";
-import type { EquipoInvitacion, RespuestaEquipo, ResultadoInvitacion } from "../lib/equipo.ts";
+import type { EquipoInvitacion, EquipoMiembro, RespuestaEquipo, ResultadoInvitacion } from "../lib/equipo.ts";
 
 // Textos fuera de React (errores de red, etiqueta de sucursales): siguen al idioma activo; los componentes usan `useT`.
 const tr = traductorActivo(superadminComun, superadminEquipo);
@@ -54,6 +54,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
   const [invitando, setInvitando] = useState(false);
   const [reenviando, setReenviando] = useState<EquipoInvitacion | null>(null);
   const [revocando, setRevocando] = useState<EquipoInvitacion | null>(null);
+  const [quitando, setQuitando] = useState<EquipoMiembro | null>(null);
   const [enlace, setEnlace] = useState<ResultadoInvitacion | null>(null);
 
   const cargar = useCallback(async () => {
@@ -110,6 +111,21 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
     void cargar();
   };
 
+  // Salida de emergencia: la persona perdio su telefono y sus codigos de recuperacion.
+  const quitarDosPasos = async (motivo?: string) => {
+    if (!quitando) return;
+    const texto = (motivo ?? "").trim();
+    if (texto.length < MOTIVO_EQUIPO_MINIMO) return;
+    const r = await llamar(apiBaseUrl, token, `/superadmin/organizaciones/${encodeURIComponent(organizacionId)}/miembros/${encodeURIComponent(quitando.userId)}/quitar-segundo-factor`, { method: "POST", body: JSON.stringify({ motivo: texto }) });
+    if (!r.ok) {
+      notify.error(r.mensaje);
+      throw new Error(r.mensaje);
+    }
+    notify.success(t("superadmin.equipo.dosPasosQuitados"));
+    setQuitando(null);
+    void cargar();
+  };
+
   const copiar = async (url: string) => {
     try {
       await navigator.clipboard.writeText(url);
@@ -133,7 +149,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
           </Button>
         )}
       </CardHeader>
-      <CardContent className="space-y-3">
+      <CardContent className="space-y-4">
         {carga.estado === "cargando" && <EstadoCargando etiqueta={t("superadmin.equipo.cargando")} />}
         {carga.estado === "error" && <EstadoError compacto titulo={t("superadmin.equipo.error.titulo")} mensaje={carga.mensaje} onReintentar={() => void cargar()} />}
         {datos && !datos.disponible && (
@@ -148,7 +164,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
             <p className="text-xs text-muted-foreground">
               {t("superadmin.equipo.unaVez")} {t(enlace.correoEncolado ? "superadmin.equipo.correoEncolado" : "superadmin.equipo.correoNoEncolado")}
             </p>
-            <div className="mt-2 flex items-center gap-2">
+            <div className="mt-2 flex flex-wrap items-center gap-2 sm:flex-nowrap">
               <Input readOnly aria-label={t("superadmin.equipo.enlace")} value={enlace.acceptUrl} onFocus={(e) => e.currentTarget.select()} />
               <Button type="button" variant="outline" size="sm" className="shrink-0 gap-1.5" onClick={() => void copiar(enlace.acceptUrl)}>
                 <Copy className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -175,9 +191,17 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
                         <span className="block truncate text-foreground">{m.correo}</span>
                         <span className="block truncate text-xs text-muted-foreground">{etiquetaSucursales(m.propertyIds, nombres)}</span>
                       </span>
-                      <span className="flex shrink-0 items-center gap-2">
+                      <span className="flex flex-wrap items-center gap-2">
+                        {m.segundoFactorActivo && <StatusBadge tone="success">{t("superadmin.equipo.dosPasos")}</StatusBadge>}
                         <StatusBadge tone="neutral">{nombreRolEquipo(datos.vertical, m.rol)}</StatusBadge>
                         <span className="text-xs text-muted-foreground">{t("superadmin.equipo.alta", { fecha: fechaHoraEsMx(m.altaEn) })}</span>
+                        {m.segundoFactorActivo && m.esSuperadmin === false && (
+                          <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setQuitando(m)}>
+                            <ShieldOff className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+                            {t("superadmin.equipo.quitarDosPasos")}
+                            <span className="sr-only"> {t("superadmin.equipo.srA", { correo: m.correo })}</span>
+                          </Button>
+                        )}
                       </span>
                     </li>
                   ))}
@@ -205,7 +229,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
                           {t("superadmin.equipo.reenviar")}
                           <span className="sr-only"> {t("superadmin.equipo.srA", { correo: i.correo })}</span>
                         </Button>
-                        <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => setRevocando(i)}>
+                        <Button type="button" variant="danger" size="sm" className="gap-1.5" onClick={() => setRevocando(i)}>
                           <Trash2 className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
                           {t("superadmin.equipo.revocar")}
                           <span className="sr-only"> {t("superadmin.equipo.srA", { correo: i.correo })}</span>
@@ -257,6 +281,16 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
         confirmar={t("superadmin.equipo.revocar")}
         campo={{ etiqueta: t("superadmin.comun.col.motivo"), ayuda: t("superadmin.comun.motivoAyuda", { n: MOTIVO_EQUIPO_MINIMO }), multilinea: true, minLength: MOTIVO_EQUIPO_MINIMO, maxLength: 500 }}
         onConfirm={revocar}
+      />
+      <ConfirmDialog
+        open={quitando !== null}
+        onOpenChange={(v) => !v && setQuitando(null)}
+        titulo={t("superadmin.equipo.quitarDosPasosTitulo")}
+        tono="danger"
+        descripcion={quitando ? t("superadmin.equipo.quitarDosPasosDescripcion", { correo: quitando.correo }) : undefined}
+        confirmar={t("superadmin.equipo.quitarDosPasos")}
+        campo={{ etiqueta: t("superadmin.comun.col.motivo"), ayuda: t("superadmin.comun.motivoAyuda", { n: MOTIVO_EQUIPO_MINIMO }), multilinea: true, minLength: MOTIVO_EQUIPO_MINIMO, maxLength: 500 }}
+        onConfirm={quitarDosPasos}
       />
     </Card>
   );
@@ -344,10 +378,10 @@ function FormularioInvitar({
       bloquearCierre={guardando}
       footer={
         <>
-          <Button type="button" variant="outline" className="rounded-full px-6" onClick={() => onOpenChange(false)} disabled={guardando}>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={guardando}>
             {t("comun.cancelar")}
           </Button>
-          <Button type="submit" form="form-invitar-equipo" className="rounded-full px-6" disabled={guardando}>
+          <Button type="submit" form="form-invitar-equipo" disabled={guardando}>
             {guardando ? t("superadmin.equipo.invitando") : t("superadmin.equipo.invitar")}
           </Button>
         </>

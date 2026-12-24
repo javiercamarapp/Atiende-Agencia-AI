@@ -4,8 +4,9 @@
 // apps/api/src/routes/superadmin-privacidad.ts (ver docs/PRIVACIDAD-PLATAFORMA.md). Referencia operativa,
 // no asesoria legal. Las solicitudes no traen telefono, correo ni nombre del titular.
 import { useCallback, useEffect, useState } from "react";
-import { Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, Tabs, TabsContent, TabsList, TabsTrigger, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@atiende/ui";
-import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
+import { Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, DataTable, EstadoCargando, EstadoError, PageContainer, StatusBadge, useT } from "@atiende/ui";
+import type { DataTableColumna } from "@atiende/ui";
+import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
 import {
   DERECHO_ETIQUETA,
   ESTADO_ARCO_ETIQUETA,
@@ -13,12 +14,12 @@ import {
   PLAZO_TONO,
   PURGA_ETIQUETA,
   PURGA_TONO,
-  VERTICAL_ETIQUETA,
   etiquetaClase,
   fechaMs,
   llamarJson,
   textoPlazo,
 } from "../../lib/privacidad-plataforma.ts";
+import { idCorto, paginacionSi } from "../lib/nombres-plataforma.ts";
 import type { PlazosReferencia, PurgaRegistro, SolicitudArcoPlataforma } from "../../lib/privacidad-plataforma.ts";
 
 interface FilaResumen {
@@ -61,7 +62,11 @@ interface Datos {
   readonly purgas: RespuestaPurgas;
 }
 
-export function SuperAdminPrivacidadPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
+/** Cada seccion es una pestana de `PrivacidadPestanas`; las tres salen de la misma carga. */
+export type SeccionPrivacidad = "arco" | "cuentas" | "purgas";
+
+export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }: { readonly apiBaseUrl: string; readonly token: string; readonly seccion?: SeccionPrivacidad }) {
+  const t = useT(superadminSeguridad);
   const base = `${apiBaseUrl.replace(/\/$/, "")}/superadmin/privacidad`;
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -88,22 +93,11 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, incrustada = false
   if (error && !datos) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
   if (!datos) return <EstadoCargando etiqueta="Cargando privacidad…" />;
 
-  const encabezado = (
-    <EncabezadoPagina
-      incrustada={incrustada}
-      titulo="Privacidad de plataforma"
-      descripcion="Solicitudes de derechos ARCO de todas las organizaciones con sus plazos, avisos de privacidad vigentes y registro de purgas por retención. Solo lectura; referencia operativa, no asesoría legal."
-    />
-  );
-
   if (!datos.resumen.disponible) {
     return (
-      <PageContainer padding={incrustada ? "none" : undefined}>
-        {encabezado}
-        <Callout tone="warning" titulo="Todavía no disponible en esta base">
-          La privacidad de plataforma aún no está habilitada (migración 0036 pendiente de aplicar). Nada se ha purgado ni registrado.
-        </Callout>
-      </PageContainer>
+      <Callout tone="warning" titulo={t("superadmin.seguridad.priv.noDisponibleTitulo")}>
+        {t("superadmin.seguridad.priv.noDisponible")}
+      </Callout>
     );
   }
 
@@ -112,169 +106,104 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, incrustada = false
   const vencidasTotal = organizaciones.reduce((a, o) => a + o.arcoVencidas, 0);
   const plazos = datos.arco.plazos;
 
+  const colsCuentas: readonly DataTableColumna<FilaResumen>[] = [
+    { id: "cuenta", encabezado: t("superadmin.seguridad.priv.col.cuenta"), principal: true, celda: (o) => <span className="font-medium text-foreground">{o.organizacion}</span> },
+    { id: "abiertas", encabezado: t("superadmin.seguridad.priv.col.abiertas"), alinear: "right", celda: (o) => o.arcoAbiertas },
+    { id: "vencidas", encabezado: t("superadmin.seguridad.priv.col.vencidas"), alinear: "right", celda: (o) => (o.arcoVencidas > 0 ? <StatusBadge tone="danger">{o.arcoVencidas}</StatusBadge> : 0) },
+    {
+      id: "aviso",
+      encabezado: t("superadmin.seguridad.priv.col.aviso"),
+      celda: (o) => (o.avisoVersion === null ? <StatusBadge tone="warning">{t("superadmin.seguridad.priv.sinAviso")}</StatusBadge> : `Versión ${o.avisoVersion} (${o.avisoAceptaciones} ${o.avisoAceptaciones === 1 ? "aceptación" : "aceptaciones"})`),
+    },
+    { id: "bloqueos", encabezado: t("superadmin.seguridad.priv.col.bloqueos"), celda: (o) => (o.bloqueosActivos > 0 ? <StatusBadge tone="warning">{o.bloqueosActivos} activo{o.bloqueosActivos === 1 ? "" : "s"}</StatusBadge> : "—") },
+    { id: "ultimo", encabezado: t("superadmin.seguridad.priv.col.ultimo"), celda: (o) => (o.ultimaPurgaEnMs === null ? "—" : `${fechaMs(o.ultimaPurgaEnMs)} · ${PURGA_ETIQUETA[o.ultimaPurgaEstado ?? ""] ?? o.ultimaPurgaEstado ?? ""}`) },
+  ];
+  const colsArco: readonly DataTableColumna<SolicitudArcoPlataforma>[] = [
+    { id: "cuenta", encabezado: t("superadmin.seguridad.priv.col.cuenta"), principal: true, celda: (r) => <span className="font-medium text-foreground">{r.organizacion ?? idCorto(r.organizacionId ?? "—")}</span> },
+    { id: "folio", encabezado: t("superadmin.seguridad.priv.col.folio"), celda: (r) => r.referencia },
+    { id: "derecho", encabezado: t("superadmin.seguridad.priv.col.derecho"), celda: (r) => DERECHO_ETIQUETA[r.derecho] ?? r.derecho },
+    { id: "estado", encabezado: t("superadmin.seguridad.priv.col.estado"), celda: (r) => ESTADO_ARCO_ETIQUETA[r.estado] ?? r.estado },
+    { id: "recibida", encabezado: t("superadmin.seguridad.priv.col.recibida"), celda: (r) => fechaMs(r.abiertaEnMs) },
+    { id: "plazo", encabezado: t("superadmin.seguridad.priv.col.plazo"), celda: (r) => <StatusBadge tone={PLAZO_TONO[r.plazo.estado]}>{r.plazo.diasRestantes === null ? PLAZO_ETIQUETA[r.plazo.estado] : textoPlazo(r.plazo)}</StatusBadge> },
+  ];
+  const colsPurgas: readonly DataTableColumna<PurgaRegistro>[] = [
+    { id: "fecha", encabezado: t("superadmin.seguridad.priv.col.fecha"), principal: true, className: "whitespace-nowrap", celda: (p) => fechaMs(p.ocurrioEnMs) },
+    { id: "cuenta", encabezado: t("superadmin.seguridad.priv.col.cuenta"), celda: (p) => p.organizacion ?? (p.organizacionId ? idCorto(p.organizacionId) : "—") },
+    { id: "clase", encabezado: t("superadmin.seguridad.priv.col.clase"), celda: (p) => etiquetaClase(p.claseDato) },
+    { id: "estado", encabezado: t("superadmin.seguridad.priv.col.estado"), celda: (p) => <StatusBadge tone={PURGA_TONO[p.estado] ?? "neutral"}>{PURGA_ETIQUETA[p.estado] ?? p.estado}</StatusBadge> },
+    { id: "retencion", encabezado: t("superadmin.seguridad.priv.col.retencion"), alinear: "right", celda: (p) => (p.retencionDias === null ? "—" : `${p.retencionDias} días`) },
+    { id: "borrados", encabezado: t("superadmin.seguridad.priv.col.borrados"), alinear: "right", celda: (p) => p.filasAfectadas },
+    { id: "anonimos", encabezado: t("superadmin.seguridad.priv.col.anonimos"), alinear: "right", celda: (p) => p.filasAnonimizadas },
+    { id: "protegidos", encabezado: t("superadmin.seguridad.priv.col.protegidos"), alinear: "right", celda: (p) => p.filasProtegidas },
+  ];
+  const parcial = (n: number, total: number) => (total > n ? <p className="mt-2 text-xs text-muted-foreground">{t("superadmin.seguridad.priv.mostrando", { n, total })}</p> : null);
+
   return (
-    <PageContainer padding={incrustada ? "none" : undefined}>
-      {encabezado}
+    <PageContainer padding="none" className="[&>*]:min-w-0">
       {vencidasTotal > 0 && (
-        <Callout tone="danger" titulo={`${vencidasTotal} solicitud${vencidasTotal === 1 ? "" : "es"} ARCO vencida${vencidasTotal === 1 ? "" : "s"}`}>
-          Avisa al responsable de cada organización: el plazo de referencia ya pasó.
+        <Callout tone="danger" titulo={vencidasTotal === 1 ? t("superadmin.seguridad.priv.vencida") : t("superadmin.seguridad.priv.vencidas", { n: vencidasTotal })}>
+          {t("superadmin.seguridad.priv.vencidasNota")}
         </Callout>
       )}
-      <Tabs defaultValue="organizaciones">
-        <TabsList>
-          <TabsTrigger value="organizaciones">Organizaciones</TabsTrigger>
-          <TabsTrigger value="arco">Solicitudes ARCO</TabsTrigger>
-          <TabsTrigger value="purgas">Purgas</TabsTrigger>
-        </TabsList>
 
-        <TabsContent value="organizaciones">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Resumen por organización</CardTitle>
-              <CardDescription>Primero las organizaciones con más solicitudes vencidas.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {organizaciones.length === 0 ? (
-                <EstadoVacio titulo="Sin organizaciones" mensaje="No hay organizaciones registradas." />
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Organización</TableHead>
-                        <TableHead>Vertical</TableHead>
-                        <TableHead>ARCO abiertas</TableHead>
-                        <TableHead>Vencidas</TableHead>
-                        <TableHead>Aviso vigente</TableHead>
-                        <TableHead>Bloqueos</TableHead>
-                        <TableHead>Última purga</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {organizaciones.map((o) => (
-                        <TableRow key={o.organizacionId}>
-                          <TableCell className="font-medium">{o.organizacion}</TableCell>
-                          <TableCell>{VERTICAL_ETIQUETA[o.vertical] ?? o.vertical}</TableCell>
-                          <TableCell>{o.arcoAbiertas}</TableCell>
-                          <TableCell>{o.arcoVencidas > 0 ? <StatusBadge tone="danger">{o.arcoVencidas}</StatusBadge> : 0}</TableCell>
-                          <TableCell>
-                            {o.avisoVersion === null ? <StatusBadge tone="warning">Sin aviso</StatusBadge> : `Versión ${o.avisoVersion} (${o.avisoAceptaciones} ${o.avisoAceptaciones === 1 ? "aceptación" : "aceptaciones"})`}
-                          </TableCell>
-                          <TableCell>{o.bloqueosActivos > 0 ? <StatusBadge tone="warning">{o.bloqueosActivos} activo{o.bloqueosActivos === 1 ? "" : "s"}</StatusBadge> : "—"}</TableCell>
-                          <TableCell>
-                            {o.ultimaPurgaEnMs === null ? "—" : `${fechaMs(o.ultimaPurgaEnMs)} · ${PURGA_ETIQUETA[o.ultimaPurgaEstado ?? ""] ?? o.ultimaPurgaEstado ?? ""}`}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                  {datos.resumen.total > organizaciones.length && <p className="mt-2 text-xs text-muted-foreground">Mostrando {organizaciones.length} de {datos.resumen.total} organizaciones.</p>}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
+      {seccion === "cuentas" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("superadmin.seguridad.priv.cuentas")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <DataTable etiqueta={t("superadmin.seguridad.priv.cuentas")} columnas={colsCuentas} filas={organizaciones} obtenerId={(o) => o.organizacionId} paginacion={paginacionSi(organizaciones, 20)} vacio={{ mensaje: t("superadmin.seguridad.priv.cuentasVacio") }} />
+            {parcial(organizaciones.length, datos.resumen.total)}
+          </CardContent>
+        </Card>
+      )}
 
-        <TabsContent value="arco">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Solicitudes ARCO abiertas</CardTitle>
-              <CardDescription>
-                {plazos ? `Referencia: ${plazos.respuestaDias} días para responder y ${plazos.ejecucionDias} más para ejecutar (días naturales). ` : ""}
-                <label className="ml-1 inline-flex items-center gap-1.5 text-xs">
-                  <Checkbox checked={soloVencidas} onChange={(e) => setSoloVencidas(e.target.checked)} />
-                  Solo vencidas
-                </label>
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {solicitudes.length === 0 ? (
-                <EstadoVacio titulo="Sin solicitudes" mensaje={soloVencidas ? "No hay solicitudes vencidas." : "No hay solicitudes ARCO abiertas."} />
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Organización</TableHead>
-                        <TableHead>Vertical</TableHead>
-                        <TableHead>Referencia</TableHead>
-                        <TableHead>Derecho</TableHead>
-                        <TableHead>Estado</TableHead>
-                        <TableHead>Recibida</TableHead>
-                        <TableHead>Plazo</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {solicitudes.map((r) => (
-                        <TableRow key={`${r.vertical}:${r.id}`}>
-                          <TableCell>{r.organizacion ?? r.organizacionId}</TableCell>
-                          <TableCell>{VERTICAL_ETIQUETA[r.vertical] ?? r.vertical}</TableCell>
-                          <TableCell className="text-xs">{r.referencia}</TableCell>
-                          <TableCell>{DERECHO_ETIQUETA[r.derecho] ?? r.derecho}</TableCell>
-                          <TableCell>{ESTADO_ARCO_ETIQUETA[r.estado] ?? r.estado}</TableCell>
-                          <TableCell>{fechaMs(r.abiertaEnMs)}</TableCell>
-                          <TableCell>
-                            <StatusBadge tone={PLAZO_TONO[r.plazo.estado]}>{PLAZO_ETIQUETA[r.plazo.estado]}</StatusBadge>
-                            <span className="ml-2 text-xs text-muted-foreground">{textoPlazo(r.plazo)}</span>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                  {datos.arco.total > datos.arco.solicitudes.length && <p className="mt-2 text-xs text-muted-foreground">Mostrando {datos.arco.solicitudes.length} de {datos.arco.total} solicitudes abiertas.</p>}
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
+      {seccion === "arco" && (
+        <Card>
+          <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-3">
+            <div className="min-w-0">
+              <CardTitle>{t("superadmin.seguridad.priv.arco")}</CardTitle>
+              {plazos && <CardDescription>{t("superadmin.seguridad.priv.arcoNota", { respuesta: plazos.respuestaDias, ejecucion: plazos.ejecucionDias })}</CardDescription>}
+            </div>
+            {datos.arco.solicitudes.length > 0 && (
+              <label className="inline-flex items-center gap-1.5 text-sm">
+                <Checkbox checked={soloVencidas} onChange={(e) => setSoloVencidas(e.target.checked)} />
+                {t("superadmin.seguridad.priv.soloVencidas")}
+              </label>
+            )}
+          </CardHeader>
+          <CardContent>
+            <DataTable
+              etiqueta={t("superadmin.seguridad.priv.arco")}
+              columnas={colsArco}
+              filas={solicitudes}
+              obtenerId={(r) => `${r.vertical}:${r.id}`}
+              paginacion={paginacionSi(solicitudes, 20)}
+              vacio={{ titulo: t("superadmin.seguridad.priv.arcoVacioTitulo"), mensaje: t(soloVencidas ? "superadmin.seguridad.priv.arcoVacioVencidas" : "superadmin.seguridad.priv.arcoVacio") }}
+            />
+            {parcial(datos.arco.solicitudes.length, datos.arco.total)}
+          </CardContent>
+        </Card>
+      )}
 
-        <TabsContent value="purgas">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-sm">Registro de purgas</CardTitle>
-              <CardDescription>Qué se purgó, cuándo y cuántas filas, sin datos personales. La purga no está programada: se dispara con el endpoint interno de plataforma.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              {datos.purgas.purgas.length === 0 ? (
-                <EstadoVacio titulo="Sin purgas registradas" mensaje="Todavía no se ha ejecutado ni simulado ninguna purga." />
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Fecha</TableHead>
-                        <TableHead>Organización</TableHead>
-                        <TableHead>Clase</TableHead>
-                        <TableHead>Estado</TableHead>
-                        <TableHead>Retención</TableHead>
-                        <TableHead>Afectadas</TableHead>
-                        <TableHead>Anonimizadas</TableHead>
-                        <TableHead>Protegidas</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {datos.purgas.purgas.map((p) => (
-                        <TableRow key={p.seq}>
-                          <TableCell>{fechaMs(p.ocurrioEnMs)}</TableCell>
-                          <TableCell>{p.organizacion ?? p.organizacionId}</TableCell>
-                          <TableCell>{etiquetaClase(p.claseDato)}</TableCell>
-                          <TableCell>
-                            <StatusBadge tone={PURGA_TONO[p.estado] ?? "neutral"}>{PURGA_ETIQUETA[p.estado] ?? p.estado}</StatusBadge>
-                          </TableCell>
-                          <TableCell>{p.retencionDias === null ? "—" : `${p.retencionDias} días`}</TableCell>
-                          <TableCell>{p.filasAfectadas}</TableCell>
-                          <TableCell>{p.filasAnonimizadas}</TableCell>
-                          <TableCell>{p.filasProtegidas}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
+      {seccion === "purgas" && (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("superadmin.seguridad.priv.purgas")}</CardTitle>
+            <CardDescription>{t("superadmin.seguridad.priv.purgasNota")}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <DataTable
+              etiqueta={t("superadmin.seguridad.priv.purgas")}
+              columnas={colsPurgas}
+              filas={datos.purgas.purgas}
+              obtenerId={(p) => String(p.seq)}
+              paginacion={paginacionSi(datos.purgas.purgas, 20)}
+              vacio={{ titulo: t("superadmin.seguridad.priv.purgasVacioTitulo"), mensaje: t("superadmin.seguridad.priv.purgasVacio") }}
+            />
+          </CardContent>
+        </Card>
+      )}
     </PageContainer>
   );
 }

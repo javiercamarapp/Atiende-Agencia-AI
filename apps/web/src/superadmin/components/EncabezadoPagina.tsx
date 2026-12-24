@@ -6,7 +6,7 @@ import { PageHeader } from "@atiende/ui";
 export function EncabezadoPagina({ incrustada, titulo, descripcion, acciones }: { readonly incrustada: boolean; readonly titulo: string; readonly descripcion: string; readonly acciones?: ReactNode }) {
   if (!incrustada) return <PageHeader titulo={titulo} descripcion={descripcion} acciones={acciones} />;
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
+    <div className="flex flex-wrap items-center justify-between gap-3">
       <p className="text-sm text-muted-foreground">{descripcion}</p>
       {acciones}
     </div>

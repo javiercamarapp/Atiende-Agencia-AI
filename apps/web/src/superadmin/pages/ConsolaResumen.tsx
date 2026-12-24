@@ -1,56 +1,43 @@
 // Resumen de la consola de superadmin (raiz /superadmin): la composicion del Resumen de Likida con las piezas de
-// @atiende/ui (StatCard, PillLink, Tarjeta, AgentRunCard, kit de graficas).
+// @atiende/ui (StatCard, PillLink, DataTable, kit de graficas).
 // Vive DENTRO de SuperAdminShell: la barra de pagina (icono + "Consola de Atiende", campana y fecha) la pone el shell.
 //
 // TODA cifra sale de un endpoint que ya existe y cada uno se pide POR SEPARADO; el que falla pinta su error solo en su
 // bloque. Fuentes:
-//   - tarjetas, odometro de MRR, operaciones y costo por dia, conversaciones ... GET /superadmin/consola/resumen
-//   - orquestacion de agentes, ultima corrida, dona de costo por agente ......... GET /superadmin/consola/agentes-actividad
-//   - tabla de organizaciones ................................................... GET /superadmin/organizations
-// Un campo `null` se pinta "—" con su motivo, nunca 0. Un solo `h1` (el saludo, dentro de `ResumenLayout`).
-//
-// Huecos declarados (ver cuerpo del PR): fichas de agente (SA-L-09: las tarjetas no llevan enlace), tareas x/y de las
-// corridas (SA-L-07: "no medido"), plan/operaciones/costo de IA POR organizacion (sin endpoint), y la politica del MRR
-// sin step-up (la decide Javier).
+//   - tarjetas, pedidos y costo por dia ........................................ GET /superadmin/consola/resumen
+//   - costo por agente y tareas automaticas .................................... GET /superadmin/consola/agentes-actividad
+//   - tabla de cuentas .......................................................... GET /superadmin/organizaciones/resumen
+// Un campo `null` se pinta "—" con su motivo, nunca 0; una serie sin nada que mostrar dice "Sin datos". Un solo `h1` (el saludo).
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
-  CifraTexto,
-  PageHeader,
-  Progreso,
-  Tarjeta,
-  AgentRunCard,
   AreaChartSimple,
   BarChartSimple,
   Button,
   Card,
   ChartCard,
+  CifraTexto,
   ConfirmDialog,
+  DataTable,
   Dona,
   EstadoError,
   EstadoVacio,
-  GlobalFilter,
-  HBars,
   PageContainer,
+  PageHeader,
   PillLink,
+  Progreso,
+  RadioSegmentado,
   SectionLabel,
   StatCard,
   StatusBadge,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   localeActivo,
   notify,
-  resolverRango,
   statusTone,
   traductorActivo,
   useT,
 } from "@atiende/ui";
-import type { Clave } from "@atiende/ui";
+import type { Clave, DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminConsola } from "@atiende/ui/i18n/superadmin/consola";
@@ -58,6 +45,7 @@ import {
   BadgeDollarSign,
   Building2,
   Bot,
+  ChevronRight,
   Cpu,
   LogIn,
   MessageCircle,
@@ -69,11 +57,11 @@ import {
 } from "lucide-react";
 import { primerNombreOCorreo } from "../../lib/greeting.ts";
 import { ORG_STATUS_TONES } from "../lib/status-tones.ts";
+import { nombreIa } from "../lib/nombres-ia.ts";
 import { PARTE_DIARIO } from "../rutas.ts";
 import {
   DIAS_SERIE,
   META_MRR_MXN,
-  NOMBRE_VERTICAL,
   actividadPorGrupo,
   costoPorAgente,
   fetchAgentesActividad,
@@ -118,6 +106,9 @@ function useCarga<T>(cargar: () => Promise<T>, dependencias: readonly unknown[],
   return { carga, recargar: () => setIntento((n) => n + 1) };
 }
 
+/** Una serie con todos los dias en cero no dibuja una linea ni barras al piso: se entrega vacia y la grafica dice "Sin datos". */
+const soloConDatos = <T extends { readonly valor: number }>(serie: readonly T[]): readonly T[] => (serie.some((p) => p.valor > 0) ? serie : []);
+
 interface Medida {
   readonly value: string;
   readonly nota?: string;
@@ -160,8 +151,8 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
   const { carga: agentes, recargar: recargarAgentes } = useCarga<AgentesActividad>(() => fetchAgentesActividad(apiBaseUrl, token), dep, t("superadmin.consola.error.agentes"));
   const { carga: organizaciones, recargar: recargarOrganizaciones } = useCarga<readonly CuentaResumen[]>(() => fetchCuentasResumen(apiBaseUrl, token), dep, t("superadmin.comun.error.organizaciones"));
 
-  const [params] = useSearchParams();
-  const r = resolverRango(params.get("rango"), "30");
+  const [params, setParams] = useSearchParams();
+  const rango = params.get("rango") === "7" ? "7" : "todo";
 
   const [entrando, setEntrando] = useState<CuentaResumen | null>(null);
 
@@ -190,7 +181,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
       <span className="kpi-l">{t("superadmin.consola.odometro")}</span>
       <b className="kpi-v">{mrrMxn === null ? <span className="sd">—</span> : <CifraTexto texto={`$${entero(mrrMxn)}`} />}</b>
       {avance === null ? null : <Progreso valor={avance} etiqueta={t("superadmin.consola.odometro")} />}
-      <span className="kpi-s">{mrrMxn === null ? sinDatoMrr : `${avance}% ${t("superadmin.consola.movilMeta")}${sinPrecio > 0 ? ` · ${plural("superadmin.consola.sinPrecio", sinPrecio)}` : ""}`}</span>
+      <span className="kpi-s">{mrrMxn === null ? sinDatoMrr : `${avance} % ${t("superadmin.consola.movilMeta")}${sinPrecio > 0 ? ` · ${plural("superadmin.consola.sinPrecio", sinPrecio)}` : ""}`}</span>
     </div>
   );
 
@@ -200,14 +191,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
     tarjeta(resumen, "organizaciones", Building2, t("superadmin.comun.organizaciones"), (d) => {
       const o = d.organizaciones.valor;
       if (!o) return nulo(d.organizaciones.razon, t("superadmin.consola.kpi.sinOrganizaciones"));
-      const verticales = o.porVertical.filter((v) => v.total > 0).length;
-      return {
-        value: entero(o.total),
-        nota:
-          o.total > 0 && o.demo === o.total
-            ? t("superadmin.consola.kpi.soloDemo")
-            : `${plural("superadmin.consola.kpi.verticales", verticales)}${o.demo > 0 ? ` · ${t("superadmin.consola.kpi.demo", { n: String(o.demo) })}` : ""}`,
-      };
+      return { value: entero(o.total), nota: o.demo === 0 ? undefined : o.demo === o.total ? t("superadmin.consola.kpi.soloDemo") : t("superadmin.consola.kpi.demo", { n: String(o.demo) }) };
     }),
     tarjeta(resumen, "gasto-ia", BadgeDollarSign, t("superadmin.consola.kpi.gastoIa"), (d) => {
       const g = d.gastoIa.valor;
@@ -215,7 +199,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
       const dl = g.delta7d.valor;
       // pct null = los 7 dias previos no tienen consumo: "sin periodo comparable", nunca un 0 %. Subir un costo no es "bueno".
       const delta = dl === null ? undefined : dl.pct === null ? null : { pct: Math.round(dl.pct * 10) / 10, bueno: dl.pct <= 0 };
-      return { value: usd(g.totalUsd), delta, deltaNota: "7d vs 7d", nota: delta === undefined ? t("superadmin.consola.kpi.llmOtros", { llm: usd(g.llmUsd), otros: usd(g.otrosUsd) }) : undefined };
+      return { value: usd(g.totalUsd), delta, deltaNota: t("superadmin.consola.kpi.vs7d"), nota: delta === undefined ? t("superadmin.consola.kpi.llmOtros", { llm: usd(g.llmUsd), otros: usd(g.otrosUsd) }) : undefined };
     }),
     tarjeta(resumen, "tokens", Cpu, t("superadmin.consola.kpi.tokens"), (d) => {
       const tk = d.tokens.valor;
@@ -225,7 +209,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
     tarjeta(resumen, "operaciones", Workflow, t("superadmin.consola.kpi.operaciones"), (d) => {
       const o = d.operaciones.valor;
       if (!o) return nulo(d.operaciones.razon, t("superadmin.consola.kpi.sinOperaciones"));
-      return { value: entero(o.total), nota: o.verticalesSinFuente.length > 0 ? t("superadmin.consola.kpi.sinFuente", { lista: o.verticalesSinFuente.join(", ") }) : t("superadmin.consola.kpi.todasVerticales") };
+      return { value: entero(o.total), nota: t("superadmin.consola.kpi.enTotal") };
     }),
     tarjeta(resumen, "voz", Phone, t("superadmin.consola.kpi.voz"), (d) => {
       const v = d.vozMinutos.valor;
@@ -240,20 +224,19 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
     tarjeta(resumen, "usuarios", Users, t("superadmin.consola.kpi.usuarios"), (d) => {
       const u = d.usuarios.valor;
       if (!u) return nulo(d.usuarios.razon, t("superadmin.consola.kpi.sinUsuarios"));
-      return { value: entero(u.total), nota: `${entero(u.staff)} staff · ${entero(u.superadmins)} superadmin` };
+      return { value: entero(u.total), nota: t("superadmin.consola.kpi.equipo", { staff: entero(u.staff), plataforma: entero(u.superadmins) }) };
     }),
     tarjeta(resumen, "whatsapp", MessageCircle, t("superadmin.consola.kpi.whatsapp"), (d) => {
       const w = d.conversacionesWa.valor;
       if (!w) return nulo(d.conversacionesWa.razon, t("superadmin.consola.kpi.sinConversaciones"));
-      const conFuente = w.porVertical.filter((v) => v.total !== null).length;
-      return { value: entero(w.total), nota: plural("superadmin.consola.kpi.conFuente", conFuente) };
+      return { value: entero(w.total), nota: t("superadmin.consola.kpi.enTotal") };
     }),
     // Tres ramas honestas: no se pudo leer / sin conversaciones hoy / "X de N".
     tarjeta(resumen, "sin-humano", MessagesSquare, t("superadmin.consola.kpi.sinHumano"), (d) => {
       const x = d.resueltasSinHumano.valor;
       if (!x) return nulo(d.resueltasSinHumano.razon, t("superadmin.consola.kpi.sinMetrica"));
       if (x.total === 0) return { value: t("superadmin.consola.kpi.deTotal", { a: "0", b: "0" }), nota: t("superadmin.consola.kpi.sinConversacionesHoy") };
-      return { value: t("superadmin.consola.kpi.deTotal", { a: entero(x.resueltas), b: entero(x.total) }), nota: `${x.porcentaje === null ? "" : `${x.porcentaje}% · `}${x.nota}` };
+      return { value: t("superadmin.consola.kpi.deTotal", { a: entero(x.resueltas), b: entero(x.total) }), nota: x.porcentaje === null ? undefined : `${x.porcentaje} %` };
     }),
   ];
 
@@ -266,73 +249,65 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
     </>
   );
 
-  const etiquetaRango = r.rango === "7" ? t("superadmin.consola.rango.siete") : t("superadmin.consola.rango.serie", { d: String(DIAS_SERIE) });
+  const dias = rango === "7" ? 7 : DIAS_SERIE;
+  const etiquetaRango = t("superadmin.consola.rango.ultimos", { d: dias });
   const subtituloCosto = `US$ · ${etiquetaRango}`; // i18n-ignorar: moneda, igual en los dos idiomas
 
   return (
     <PageContainer padding="none" size="xl" className="[&>*]:min-w-0">
       <PageHeader titulo={`${saludoMexico()}, ${nombre}`} descripcion={t("superadmin.consola.subtitulo")} acciones={acciones} />
       <div className="kpis k5">{kpis}</div>
-        <BloqueOrganizaciones organizaciones={organizaciones} onReintentar={recargarOrganizaciones} onEntrar={setEntrando} />
-        <BloqueOrquestacion agentes={agentes} onReintentar={recargarAgentes} />
-        <BloqueCorridas agentes={agentes} onReintentar={recargarAgentes} />
+      <BloqueOrganizaciones organizaciones={organizaciones} onReintentar={recargarOrganizaciones} onEntrar={setEntrando} />
 
-        <ChartCard
-          titulo={t("superadmin.consola.grafica.operaciones")}
-          subtitulo={etiquetaRango}
-          tamano="S"
-          accion={<GlobalFilter base="/superadmin" r={r} />}
-        >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <SectionLabel>{t("superadmin.consola.actividad")}</SectionLabel>
+        <RadioSegmentado
+          name="resumen-dias"
+          label={t("superadmin.consola.rango.etiqueta")}
+          value={rango}
+          onChange={(v) => setParams(v === "7" ? { rango: "7" } : {}, { replace: true })}
+          opciones={[
+            { id: "7", rotulo: t("superadmin.consola.rango.dias", { d: 7 }) },
+            { id: "todo", rotulo: t("superadmin.consola.rango.dias", { d: DIAS_SERIE }) },
+          ]}
+        />
+      </div>
+      <div className="grid g2">
+        <ChartCard titulo={t("superadmin.consola.grafica.operaciones")} subtitulo={etiquetaRango} tamano="S">
           {resumen.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoOperaciones")}</p>}
           {resumen.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: resumen.mensaje })} onReintentar={recargarResumen} />}
           {resumen.estado === "ok" &&
             (resumen.data.operaciones.valor ? (
               <BarChartSimple
-                datos={ventanaSerie(resumen.data.operaciones.valor.serie14d, r.rango).map((p) => ({ dia: p.dia, valor: p.cantidad }))}
+                datos={soloConDatos(ventanaSerie(resumen.data.operaciones.valor.serie14d, rango).map((p) => ({ dia: p.dia, valor: p.cantidad })))}
                 etiquetaValor={(v) => t("superadmin.consola.grafica.nOperaciones", { n: entero(v) })}
+                alto={200}
+                sinDatos={t("superadmin.consola.grafica.sinDatosDias")}
               />
             ) : (
               <p className="text-xs text-muted-foreground">{resumen.data.operaciones.razon ?? t("superadmin.consola.kpi.sinOperaciones")}</p>
             ))}
         </ChartCard>
-
-        <div className="grid g2">
-          <ChartCard titulo={t("superadmin.consola.grafica.costo")} subtitulo={subtituloCosto} tamano="S">
-            {resumen.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoCosto")}</p>}
-            {resumen.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: resumen.mensaje })} onReintentar={recargarResumen} />}
-            {resumen.estado === "ok" &&
-              (resumen.data.gastoIa.valor?.serie14d.valor ? (
-                <AreaChartSimple
-                  datos={ventanaSerie(resumen.data.gastoIa.valor.serie14d.valor, r.rango).map((p) => ({ dia: p.dia, valor: p.usd }))}
-                  etiquetaValor={usd}
-                />
-              ) : (
-                <p className="text-xs text-muted-foreground">{resumen.data.gastoIa.valor?.serie14d.razon ?? resumen.data.gastoIa.razon ?? t("superadmin.consola.grafica.sinCosto")}</p>
-              ))}
-          </ChartCard>
-          <ChartCard titulo={t("superadmin.consola.grafica.costoAgente")} subtitulo={t("superadmin.consola.grafica.historicoUsd")} tamano="S">
-            {agentes.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoAgentes")}</p>}
-            {agentes.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: agentes.mensaje })} onReintentar={recargarAgentes} />}
-            {agentes.estado === "ok" &&
-              (agentes.data.agentes.valor ? (
-                <Dona segmentos={costoPorAgente(agentes.data.agentes.valor)} sinDatos={t("superadmin.consola.grafica.sinCostoAgente")} />
-              ) : (
-                <p className="text-xs text-muted-foreground">{agentes.data.agentes.razon ?? t("superadmin.consola.grafica.sinAgentes")}</p>
-              ))}
-          </ChartCard>
-        </div>
-
-
-        <ChartCard titulo={t("superadmin.consola.grafica.whatsapp")} subtitulo={t("superadmin.consola.grafica.soloConteo")} tamano="S">
-          {resumen.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoConversaciones")}</p>}
+        <ChartCard titulo={t("superadmin.consola.grafica.costo")} subtitulo={subtituloCosto} tamano="S">
+          {resumen.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoCosto")}</p>}
           {resumen.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: resumen.mensaje })} onReintentar={recargarResumen} />}
           {resumen.estado === "ok" &&
-            (resumen.data.conversacionesWa.valor ? (
-              <ConversacionesPorVertical filas={resumen.data.conversacionesWa.valor.porVertical} />
+            (resumen.data.gastoIa.valor?.serie14d.valor ? (
+              <AreaChartSimple
+                datos={soloConDatos(ventanaSerie(resumen.data.gastoIa.valor.serie14d.valor, rango).map((p) => ({ dia: p.dia, valor: p.usd })))}
+                etiquetaValor={usd}
+                sinDatos={t("superadmin.consola.grafica.sinDatosDias")}
+              />
             ) : (
-              <p className="text-xs text-muted-foreground">{resumen.data.conversacionesWa.razon ?? t("superadmin.consola.kpi.sinConversaciones")}</p>
+              <p className="text-xs text-muted-foreground">{resumen.data.gastoIa.valor?.serie14d.razon ?? resumen.data.gastoIa.razon ?? t("superadmin.consola.grafica.sinCosto")}</p>
             ))}
         </ChartCard>
+      </div>
+
+      <div className="grid g12">
+        <BloqueAgentes agentes={agentes} onReintentar={recargarAgentes} />
+        <BloqueCorridas agentes={agentes} onReintentar={recargarAgentes} />
+      </div>
 
       <ConfirmDialog
         open={entrando !== null}
@@ -356,93 +331,81 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
 
 // ---- bloques ------------------------------------------------------------------------------------------------------------
 
-function BloqueOrquestacion({ agentes, onReintentar }: { agentes: Carga<AgentesActividad>; onReintentar: () => void }) {
+/** Cuanto ha costado cada agente (dona) y, abajo, su linea real con enlace a su ficha. */
+function BloqueAgentes({ agentes, onReintentar }: { agentes: Carga<AgentesActividad>; onReintentar: () => void }) {
   const t = useT(superadminComun, superadminConsola);
   const filas = agentes.estado === "ok" ? agentes.data.agentes.valor : null;
-  const actividad = filas ? actividadPorGrupo(filas) : null;
   return (
-    <Tarjeta titulo={t("superadmin.consola.orquestacion")}>
-      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-      {agentes.estado === "cargando" && <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">{t("superadmin.consola.grafica.cargandoAgentes")}</p>}
-      {agentes.estado === "error" && (
-        <div className="sm:col-span-2 lg:col-span-3">
-          <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: agentes.mensaje })} onReintentar={onReintentar} />
+    <ChartCard titulo={t("superadmin.consola.grafica.costoAgente")} subtitulo={t("superadmin.consola.grafica.historicoUsd")} tamano="S">
+      {agentes.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoAgentes")}</p>}
+      {agentes.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: agentes.mensaje })} onReintentar={onReintentar} />}
+      {agentes.estado === "ok" && filas === null && <p className="text-xs text-muted-foreground">{agentes.data.agentes.razon ?? t("superadmin.consola.grafica.sinAgentes")}</p>}
+      {filas && (
+        <div className="grid gap-3">
+          <Dona segmentos={costoPorAgente(filas)} formato={usd} sinDatos={t("superadmin.consola.grafica.sinCostoAgente")} />
+          {actividadPorGrupo(filas).map(({ grupo, llamadas, costoUsd }) => (
+            <Link key={grupo.clave} to={grupo.ruta} className="sub flex items-center gap-2.5 transition-colors hover:bg-canvas">
+              <Bot aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+              <span className="min-w-0 flex-1">
+                <span className="block text-ui font-medium text-foreground">{grupo.nombre}</span>
+                <span className="block text-xs text-muted-foreground">{llamadas > 0 ? t("superadmin.consola.llamadas", { n: entero(llamadas), costo: usd(costoUsd) }) : t("superadmin.consola.sinCorridasRegistradas")}</span>
+              </span>
+              <ChevronRight aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} />
+            </Link>
+          ))}
         </div>
       )}
-      {agentes.estado === "ok" && actividad === null && <p className="text-xs text-muted-foreground sm:col-span-2 lg:col-span-3">{agentes.data.agentes.razon ?? t("superadmin.consola.sinActividad")}</p>}
-      {actividad?.map(({ grupo, llamadas, costoUsd }) => {
-        const linea = llamadas > 0 ? t("superadmin.consola.llamadas", { n: entero(llamadas), costo: usd(costoUsd) }) : t("superadmin.consola.sinCorridasRegistradas");
-        // La flecha y el enlace solo existen si la ficha del agente tiene ruta en rutas.ts (SA-L-09 aun no las crea).
-        const conRuta = rutaExiste(grupo.ruta);
-        const cuerpo = (
-          <>
-            <Bot aria-hidden="true" className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" strokeWidth={1.75} />
-            <div className="min-w-0 flex-1">
-              <span className="block truncate text-ui font-medium text-foreground">{grupo.nombre}</span>
-              <p className={llamadas > 0 ? "mt-0.5 text-xs text-muted-foreground" : "mt-0.5 text-xs text-faint"}>{linea}</p>
-            </div>
-          </>
-        );
-        return conRuta ? (
-          <Link key={grupo.clave} to={grupo.ruta} className="sub flex items-start gap-2.5 transition-colors hover:bg-canvas">
-            {cuerpo}
-          </Link>
-        ) : (
-          <div key={grupo.clave} data-testid="tarjeta-agente" className="sub flex items-start gap-2.5">
-            {cuerpo}
-          </div>
-        );
-      })}
-      </div>
-    </Tarjeta>
+    </ChartCard>
   );
 }
 
+/** Las que fallaron van primero; el resto conserva el orden del servidor. */
+const fallidasPrimero = (corridas: readonly CorridaCron[]): readonly CorridaCron[] => [...corridas].sort((a, b) => Number(b.estado === "error") - Number(a.estado === "error"));
+
+/** Tareas automaticas de la plataforma: nombre, ultima ejecucion y resultado, en una linea cada una. */
 function BloqueCorridas({ agentes, onReintentar }: { agentes: Carga<AgentesActividad>; onReintentar: () => void }) {
   const t = useT(superadminComun, superadminConsola);
   const corridas = agentes.estado === "ok" ? agentes.data.ultimaCorrida.valor : null;
   return (
     <Card className="p-[18px]" role="region" aria-labelledby="resumen-ultima-corrida">
-      <SectionLabel id="resumen-ultima-corrida">{t("superadmin.consola.corrida.titulo")}</SectionLabel>
+      <div className="flex items-center justify-between gap-3">
+        <SectionLabel id="resumen-ultima-corrida">{t("superadmin.consola.corrida.titulo")}</SectionLabel>
+        <Link to="/superadmin/operacion?tab=salud" className="text-xs font-medium text-primary underline-offset-2 hover:underline">
+          {t("superadmin.consola.corrida.verDetalle")}
+        </Link>
+      </div>
       <div className="mt-2">
         {agentes.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.corrida.cargando")}</p>}
         {agentes.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: agentes.mensaje })} onReintentar={onReintentar} />}
         {agentes.estado === "ok" && corridas === null && <p className="text-xs text-muted-foreground">{agentes.data.ultimaCorrida.razon ?? t("superadmin.consola.corrida.sinDato")}</p>}
-        {corridas !== null && corridas.length === 0 && (
-          <EstadoVacio compacto titulo={t("superadmin.consola.corrida.vacioTitulo")} mensaje={t("superadmin.consola.corrida.vacio")} />
-        )}
+        {corridas !== null && corridas.length === 0 && <EstadoVacio compacto titulo={t("superadmin.consola.corrida.vacioTitulo")} mensaje={t("superadmin.consola.corrida.vacio")} />}
         {corridas !== null && corridas.length > 0 && (
-          <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {corridas.map((c) => (
-              <TarjetaCorrida key={c.cron} corrida={c} />
+          <ul className="grid gap-x-6 lg:grid-cols-2">
+            {fallidasPrimero(corridas).map((c) => (
+              <FilaCorrida key={c.cron} corrida={c} />
             ))}
-          </div>
+          </ul>
         )}
       </div>
     </Card>
   );
 }
 
-function TarjetaCorrida({ corrida }: { corrida: CorridaCron }) {
+function FilaCorrida({ corrida }: { corrida: CorridaCron }) {
   const t = useT(superadminComun, superadminConsola);
   const cuando = fechaHoraCorta(corrida.terminoEn);
-  if (cuando === null) return <AgentRunCard nombre={corrida.nombre} />;
-  const tono = AGENTE_CORRIDA_TONOS[corrida.estado];
-  const ok = "OK"; // i18n-ignorar: sigla igual en los dos idiomas
   return (
-    <AgentRunCard
-      nombre={corrida.nombre}
-      estado={{ tone: tono ?? "neutral", etiqueta: corrida.estado === "ok" ? ok : corrida.estado === "error" ? t("superadmin.consola.corrida.fallo") : corrida.estado }}
-      meta={
-        <>
-          {cuando} · {NOMBRE_VERTICAL[corrida.vertical] ?? corrida.vertical} · {t("superadmin.consola.corrida.tareas")}
-          {" — "}
-          <Link to="/superadmin/operacion?tab=salud" className="font-medium underline">
-            {t("superadmin.consola.corrida.verDetalle")}
-          </Link>
-        </>
-      }
-    />
+    <li className="flex items-center justify-between gap-3 border-t border-border py-2">
+      <span className="min-w-0">
+        <span className="block truncate text-ui text-foreground" title={corrida.nombre}>{nombreIa(corrida.cron)}</span>
+        <span className="block text-xs text-muted-foreground">{cuando ?? t("superadmin.consola.sinCorridasRegistradas")}</span>
+      </span>
+      {cuando !== null && (
+        <StatusBadge tone={AGENTE_CORRIDA_TONOS[corrida.estado] ?? "neutral"}>
+          {corrida.estado === "ok" ? t("superadmin.consola.corrida.ok") : corrida.estado === "error" ? t("superadmin.consola.corrida.fallo") : corrida.estado}
+        </StatusBadge>
+      )}
+    </li>
   );
 }
 
@@ -457,94 +420,51 @@ function CeldaCuenta({ campo, formato }: { campo: { readonly valor: number | nul
   return <span className="tabular-nums">{formato(campo.valor)}</span>;
 }
 
-/** Todas las cuentas de un vistazo: lo que se mide por cuenta; lo que aun no tiene fuente va en "—" con su razon. */
+/** Todas las cuentas de un vistazo, con lo que si se mide por cuenta. */
 function BloqueOrganizaciones({ organizaciones, onReintentar, onEntrar }: { organizaciones: Carga<readonly CuentaResumen[]>; onReintentar: () => void; onEntrar: (o: CuentaResumen) => void }) {
   const t = useT(superadminComun, superadminConsola);
-  const sinFuente = { valor: null, razon: t("superadmin.consola.cuentas.noDisponible") };
+  const filas = organizaciones.estado === "ok" ? organizaciones.data : [];
+  const columnas: readonly DataTableColumna<CuentaResumen>[] = [
+    { id: "cuenta", encabezado: t("superadmin.comun.col.organizacion"), principal: true, valorOrden: (o) => o.name, celda: (o) => <span className="block max-w-[260px] truncate font-medium text-foreground lg:max-w-[420px]" title={o.name}>{o.name}</span> },
+    {
+      id: "estado",
+      encabezado: t("superadmin.comun.col.estado"),
+      valorOrden: (o) => o.status,
+      celda: (o) => <StatusBadge tone={statusTone(ORG_STATUS_TONES, o.status)}>{t(o.status === "active" ? "superadmin.comun.estadoOrg.active" : o.status === "suspended" ? "superadmin.comun.estadoOrg.suspended" : "superadmin.comun.estadoOrg.trial")}</StatusBadge>,
+    },
+    { id: "pedidos", encabezado: t("superadmin.consola.cuentas.col.pedidos"), alinear: "right", valorOrden: (o) => o.pedidos30d.valor, celda: (o) => <span data-col="pedidos"><CeldaCuenta campo={o.pedidos30d} formato={entero} /></span> },
+    { id: "costo", encabezado: t("superadmin.consola.cuentas.col.costoIa"), alinear: "right", valorOrden: (o) => o.costoIa30dUsd.valor, celda: (o) => <span data-col="costo-ia"><CeldaCuenta campo={o.costoIa30dUsd} formato={usd} /></span> },
+    {
+      id: "acciones",
+      encabezado: <span className="sr-only">{t("superadmin.comun.entrar")}</span>,
+      etiqueta: "",
+      alinear: "right",
+      celda: (o) => (
+        <Button variant="outline" size="sm" className="gap-1.5" aria-label={t("superadmin.comun.entrarA", { nombre: o.name })} onClick={() => onEntrar(o)}>
+          <LogIn className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+          {t("superadmin.comun.entrar")}
+        </Button>
+      ),
+    },
+  ];
   return (
     <Card className="p-[18px]" role="region" aria-labelledby="resumen-organizaciones">
       <SectionLabel id="resumen-organizaciones">{t("superadmin.consola.cuentas.titulo")}</SectionLabel>
       <div className="mt-2">
         {organizaciones.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.comun.cargandoOrganizaciones")}</p>}
         {organizaciones.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: organizaciones.mensaje })} onReintentar={onReintentar} />}
-        {organizaciones.estado === "ok" && organizaciones.data.length === 0 && (
-          <EstadoVacio compacto titulo={t("superadmin.consola.orgs.vacioTitulo")} mensaje={t("superadmin.consola.orgs.vacio")} />
-        )}
-        {organizaciones.estado === "ok" && organizaciones.data.length > 0 && (
-          <>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("superadmin.comun.col.organizacion")}</TableHead>
-                    <TableHead>{t("superadmin.comun.col.estado")}</TableHead>
-                    <TableHead className="text-right">{t("superadmin.consola.cuentas.col.pedidos")}</TableHead>
-                    <TableHead className="text-right">{t("superadmin.consola.cuentas.col.ventas")}</TableHead>
-                    <TableHead className="text-right">{t("superadmin.consola.cuentas.col.agentes")}</TableHead>
-                    <TableHead className="text-right">{t("superadmin.consola.cuentas.col.alertas")}</TableHead>
-                    <TableHead className="text-right">{t("superadmin.consola.cuentas.col.gastoHoy")}</TableHead>
-                    <TableHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {organizaciones.data.map((o) => (
-                    <TableRow key={o.id} data-cuenta={o.slug}>
-                      <TableCell className="max-w-[160px] truncate font-medium text-foreground sm:max-w-[260px]" title={o.name}>
-                        {o.name}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge tone={statusTone(ORG_STATUS_TONES, o.status)}>{t(o.status === "active" ? "superadmin.comun.estadoOrg.active" : o.status === "suspended" ? "superadmin.comun.estadoOrg.suspended" : "superadmin.comun.estadoOrg.trial")}</StatusBadge>
-                      </TableCell>
-                      <TableCell className="text-right" data-col="pedidos">
-                        <CeldaCuenta campo={o.pedidos30d} formato={entero} />
-                      </TableCell>
-                      <TableCell className="text-right" data-col="ventas">
-                        <CeldaCuenta campo={sinFuente} formato={entero} />
-                      </TableCell>
-                      <TableCell className="text-right" data-col="agentes">
-                        <CeldaCuenta campo={sinFuente} formato={entero} />
-                      </TableCell>
-                      <TableCell className="text-right" data-col="alertas">
-                        <CeldaCuenta campo={sinFuente} formato={entero} />
-                      </TableCell>
-                      <TableCell className="text-right" data-col="gasto-hoy">
-                        <CeldaCuenta campo={o.gastoIaHoyUsd} formato={usd} />
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="outline" size="sm" className="gap-1.5 rounded-full" aria-label={t("superadmin.comun.entrarA", { nombre: o.name })} onClick={() => onEntrar(o)}>
-                          <LogIn className="size-3.5" strokeWidth={1.75} />
-                          {t("superadmin.comun.entrar")}
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-            <p className="mt-2 text-xs text-faint">{t("superadmin.consola.orgs.nota")}</p>
-          </>
+        {organizaciones.estado === "ok" && (
+          <DataTable
+            etiqueta={t("superadmin.consola.cuentas.titulo")}
+            columnas={columnas}
+            filas={filas}
+            obtenerId={(o) => o.id}
+            atributosFila={(o) => ({ "data-cuenta": o.slug })}
+            paginacion={filas.length > 10 ? { tamano: 10 } : false}
+            vacio={{ titulo: t("superadmin.consola.orgs.vacioTitulo"), mensaje: t("superadmin.consola.orgs.vacio") }}
+          />
         )}
       </div>
     </Card>
-  );
-}
-
-function ConversacionesPorVertical({ filas }: { filas: readonly { vertical: string; total: number | null; razon?: string }[] }) {
-  const t = useT(superadminComun, superadminConsola);
-  const conDato = filas.filter((f) => f.total !== null).map((f) => ({ etiqueta: NOMBRE_VERTICAL[f.vertical] ?? f.vertical, valor: f.total as number }));
-  const sinFuente = filas.filter((f) => f.total === null);
-  return (
-    <div className="space-y-3">
-      <HBars datos={conDato} sinDatos={t("superadmin.consola.grafica.sinWhatsapp")} />
-      {sinFuente.length > 0 && (
-        <ul className="space-y-0.5 text-xs text-faint">
-          {sinFuente.map((f) => (
-            <li key={f.vertical} className="truncate" title={f.razon}>
-              <span className="font-medium text-muted-foreground">{NOMBRE_VERTICAL[f.vertical] ?? f.vertical}</span>: — {f.razon ?? t("superadmin.comun.sinDato")}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
   );
 }

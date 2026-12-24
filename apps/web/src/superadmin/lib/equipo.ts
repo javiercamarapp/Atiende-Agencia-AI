@@ -14,6 +14,10 @@ export interface EquipoMiembro {
   /** null = todas las sucursales. */
   readonly propertyIds: readonly string[] | null;
   readonly altaEn: string;
+  /** Verificacion en dos pasos activa (migracion 0117); ausente contra una base sin ella. */
+  readonly segundoFactorActivo?: boolean;
+  /** Superadmin de plataforma: su verificacion no se quita desde aqui. */
+  readonly esSuperadmin?: boolean;
 }
 
 export interface EquipoInvitacion {
@@ -67,8 +71,8 @@ const rol = (valor: string, clave: Clave, esDueno: boolean): RolEquipo => ({
   esDueno,
 });
 
-/** Roles de la lista blanca (la base valida la lista, migracion 0070; aqui solo los rotulos). Atiende solo opera restaurantes:
- * una organizacion historica de una vertical retirada cae en los roles de restaurantes. */
+/** Roles de la lista blanca (la base valida la lista, migracion 0070; aqui solo los rotulos). Una vertical desconocida
+ * cae en los roles de restaurantes. */
 export const ROLES_EQUIPO_POR_VERTICAL: Readonly<Record<string, readonly RolEquipo[]>> = {
   restaurantes: [
     rol("owner", "superadmin.equipo.rol.owner", true),

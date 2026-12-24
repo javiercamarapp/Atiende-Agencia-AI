@@ -14,7 +14,6 @@ export function SuperAdminOperacionPage({ apiBaseUrl, token }: { readonly apiBas
     <PaginaConPestanas
       titulo={t("superadmin.paginas.operacion.titulo")}
       descripcion={t("superadmin.paginas.operacion.descripcion")}
-      cabecera={<p className="text-sm text-muted-foreground">{t("superadmin.paginas.operacion.webhooksMeta")}</p>}
       pestanas={[
         { valor: "salud", etiqueta: t("superadmin.paginas.operacion.tab.salud"), contenido: <SuperAdminSaludPage {...props} /> },
         { valor: "interruptores", etiqueta: t("superadmin.paginas.operacion.tab.interruptores"), contenido: <SuperAdminInterruptoresPage {...props} /> },

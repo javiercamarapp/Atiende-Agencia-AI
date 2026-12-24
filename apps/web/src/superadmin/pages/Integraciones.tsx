@@ -14,10 +14,14 @@
 // STARTUP_REQUIRED_ENV_VARS existe ahí pero nunca viaja en la respuesta HTTP) --
 // por disciplina de "nunca inventar dato que el backend no trae", esta pantalla
 // NO agrega ese distintivo visual. El texto de `habilita` (que sí describe en
-// prosa cuándo algo bloquea el arranque) se muestra tal cual, íntegro.
+// prosa cuándo algo bloquea el arranque) solo se usa si la integración no tiene su
+// frase corta en el catálogo (`superadmin.operacion.inte.uso.<id>`).
 import { useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, PlugZap, RefreshCw } from "lucide-react";
-import { Button, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatCard, StatusBadge } from "@atiende/ui";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatCard, StatusBadge, useT } from "@atiende/ui";
+import type { Traductor } from "@atiende/ui";
+import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 
 interface Integracion {
   readonly id: string;
@@ -36,42 +40,37 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string): Pr
   return res.json() as Promise<T>;
 }
 
-function TarjetaIntegracion({ integracion }: { readonly integracion: Integracion }) {
+const PREFIJO_USO = "superadmin.operacion.inte.uso.";
+/** Para que sirve, en una frase; una integracion nueva sin frase propia muestra la de la API. */
+function usoDe(t: Traductor, i: Integracion): string {
+  const clave = `${PREFIJO_USO}${i.id}`;
+  return Object.hasOwn(superadminOperacion, clave) ? t(clave as Extract<keyof typeof superadminOperacion, `${typeof PREFIJO_USO}${string}`>) : i.habilita;
+}
+
+function FilaIntegracion({ integracion }: { readonly integracion: Integracion }) {
+  const t = useT(superadminOperacion);
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-3">
-        <CardTitle className="text-base">{integracion.nombre}</CardTitle>
-        {integracion.configurada ? (
-          <StatusBadge tone="success" className="shrink-0">Configurada</StatusBadge>
-        ) : (
-          <StatusBadge tone="warning" className="shrink-0">
-            Falta configurar
-          </StatusBadge>
-        )}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">{integracion.habilita}</p>
+    <li className="li">
+      <div className="sp">
+        <p className="li-t">{integracion.nombre}</p>
+        <p className="li-s">{usoDe(t, integracion)}</p>
         {integracion.faltantes.length > 0 && (
-          <div className="flex flex-col gap-1.5 rounded-lg bg-muted px-3 py-2.5">
-            <p className="text-xs font-medium text-foreground">Variables de entorno faltantes</p>
-            <div className="flex flex-wrap gap-1.5">
-              {integracion.faltantes.map((nombre) => (
-                <code key={nombre} className="rounded bg-background px-1.5 py-0.5 text-xs text-foreground border border-border">
-                  {nombre}
-                </code>
-              ))}
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Se pegan como variables de entorno del despliegue (nunca aquí) — ver <code className="font-mono">docs/CREDENCIALES.md</code> para cómo generarlas u obtenerlas.
-            </p>
-          </div>
+          <p className="mt-1 flex flex-wrap gap-1.5">
+            {integracion.faltantes.map((nombre) => (
+              <code key={nombre} className="break-all text-xs">
+                {nombre}
+              </code>
+            ))}
+          </p>
         )}
-      </CardContent>
-    </Card>
+      </div>
+      <StatusBadge tone={integracion.configurada ? "success" : "warning"} className="shrink-0">{t(integracion.configurada ? "superadmin.operacion.inte.configurada" : "superadmin.operacion.inte.faltan")}</StatusBadge>
+    </li>
   );
 }
 
 export function SuperAdminIntegracionesPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
+  const t = useT(superadminOperacion);
   const [integraciones, setIntegraciones] = useState<readonly Integracion[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
@@ -101,16 +100,17 @@ export function SuperAdminIntegracionesPage({ apiBaseUrl, token, incrustada = fa
 
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
-      <div className="flex items-center justify-between gap-3 flex-wrap">
-        <div>
-          {!incrustada && <h1 className="text-2xl font-semibold text-foreground">Integraciones</h1>}
-          <p className={incrustada ? "text-sm text-muted-foreground" : "text-sm text-muted-foreground mt-1"}>Qué está listo y qué falta pegar en el ambiente de despliegue — nunca se muestra un valor de secreto, solo nombres de variable.</p>
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={() => void cargar()} disabled={cargando}>
-          <RefreshCw className={cargando ? "animate-spin" : undefined} />
-          {cargando ? "Actualizando…" : "Actualizar"}
-        </Button>
-      </div>
+      <EncabezadoPagina
+        incrustada={incrustada}
+        titulo="Integraciones"
+        descripcion={t("superadmin.operacion.inte.descripcion")}
+        acciones={
+          <Button type="button" variant="outline" size="sm" onClick={() => void cargar()} disabled={cargando}>
+            <RefreshCw className={cargando ? "animate-spin" : undefined} />
+            {cargando ? "Actualizando…" : "Actualizar"}
+          </Button>
+        }
+      />
 
       {error && (
         <p role="alert" className="text-sm text-destructive">
@@ -118,50 +118,47 @@ export function SuperAdminIntegracionesPage({ apiBaseUrl, token, incrustada = fa
         </p>
       )}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <StatCard icon={PlugZap} label="Integraciones configuradas" value={`${listas.length} de ${integraciones.length}`} />
-        <StatCard icon={AlertTriangle} label="Falta pegar credenciales" value={String(faltantes.length)} />
+      <div className="grid grid-cols-2 gap-3">
+        <StatCard icon={PlugZap} label={t("superadmin.operacion.inte.kpi.listas")} value={t("superadmin.operacion.inte.kpi.valor", { listas: listas.length, total: integraciones.length })} />
+        <StatCard icon={AlertTriangle} label={t("superadmin.operacion.inte.faltan")} value={String(faltantes.length)} />
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
-            Listas
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {listas.length === 0 ? (
-            <EstadoVacio mensaje="Todavía ninguna integración está completamente configurada en este ambiente." />
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {listas.map((i) => (
-                <TarjetaIntegracion key={i.id} integracion={i} />
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <div className="grid items-start gap-3 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("superadmin.operacion.inte.faltan")}</CardTitle>
+            {faltantes.length > 0 && <CardDescription>{t("superadmin.operacion.inte.dondeVan", { doc: "docs/CREDENCIALES.md" })}</CardDescription>}
+          </CardHeader>
+          <CardContent>
+            {faltantes.length === 0 ? (
+              <EstadoVacio compacto icon={CheckCircle2} titulo={t("superadmin.operacion.inte.todoListoTitulo")} mensaje={t("superadmin.operacion.inte.todoListo")} />
+            ) : (
+              <ul className="lista">
+                {faltantes.map((i) => (
+                  <FilaIntegracion key={i.id} integracion={i} />
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <AlertTriangle className="w-4 h-4 text-muted-foreground" strokeWidth={1.75} />
-            Falta pegar credenciales
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          {faltantes.length === 0 ? (
-            <EstadoVacio icon={CheckCircle2} titulo="Todo configurado" mensaje="Todas las integraciones de este inventario están completas en este ambiente." />
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {faltantes.map((i) => (
-                <TarjetaIntegracion key={i.id} integracion={i} />
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("superadmin.operacion.inte.listas")}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            {listas.length === 0 ? (
+              <EstadoVacio compacto mensaje={t("superadmin.operacion.inte.sinListas")} />
+            ) : (
+              <ul className="lista">
+                {listas.map((i) => (
+                  <FilaIntegracion key={i.id} integracion={i} />
+                ))}
+              </ul>
+            )}
+          </CardContent>
+        </Card>
+      </div>
     </PageContainer>
   );
 }

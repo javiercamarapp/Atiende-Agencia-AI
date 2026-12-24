@@ -4,8 +4,8 @@
 // inexistente da un 404 honesto (estado vacio con enlace de regreso), no una pantalla en blanco. Un solo <h1> (PageHeader).
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import { Activity, AlertOctagon, Boxes, CircleDollarSign, DoorOpen, Gauge, KeyRound, MessageSquare, Mic, ShieldAlert, TrendingUp, Users } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatCard, StatusBadge, etiquetasTraducidas, statusTone, traductorActivo, useT } from "@atiende/ui";
+import { Activity, CircleDollarSign, DoorOpen, Gauge, KeyRound, MessageSquare, Mic, ReceiptText, ShieldAlert, TrendingUp, Users } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatCard, StatusBadge, etiquetasTraducidas, localeActivo, statusTone, traductorActivo, useT } from "@atiende/ui";
 import { waMeta } from "@atiende/ui/i18n/waMeta";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
@@ -18,7 +18,9 @@ import { BILLING_ESTADO_TONES, ORG_STATUS_TONES } from "../lib/status-tones.ts";
 import { NOMBRE_ESTADO_ORG, entero, mxn, usd } from "../lib/organizaciones.ts";
 import type { CampoOrg, FichaNoDisponible, FichaOrganizacion, MargenOrg, RespuestaMargen } from "../lib/organizaciones.ts";
 import { useEntrarOrganizacion } from "../components/EntrarOrganizacion.tsx";
+import { nombreRolEquipo } from "../lib/equipo.ts";
 import { EquipoOrganizacion } from "../components/EquipoOrganizacion.tsx";
+import { SucursalesOrganizacion } from "../components/SucursalesOrganizacion.tsx";
 
 type Carga = { readonly estado: "cargando" } | { readonly estado: "error"; readonly mensaje: string } | { readonly estado: "no_encontrada" } | { readonly estado: "ok"; readonly ficha: FichaOrganizacion | FichaNoDisponible };
 
@@ -32,6 +34,20 @@ function datoCard<T>(campo: CampoOrg<T> | undefined, formato: (v: T) => string, 
   if (!campo) return { value: "—", sinDato: cargando ? tr("comun.cargando") : tr("superadmin.comun.sinDatoPunto") };
   if (campo.valor === null) return { value: "—", sinDato: campo.razon ?? tr("superadmin.comun.sinDatoPunto") };
   return { value: formato(campo.valor) };
+}
+
+/** «2026-09» -> «sep 2026», en el idioma activo; un formato inesperado se muestra tal cual. */
+function mesLegible(mes: string): string {
+  const d = new Date(`${mes}-15T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? mes : d.toLocaleDateString(localeActivo(), { month: "short", year: "numeric", timeZone: "UTC" });
+}
+
+/** El servidor manda «owner / staff» (rol de plataforma / rol en el restaurante): el dueño es dueño; los demas, por su rol en el restaurante. */
+function nombreAcceso(rol: string): string {
+  const [plataforma = rol, enCuenta] = rol.split(" / ");
+  if (plataforma === "owner") return nombreRolEquipo("restaurantes", "owner");
+  const propio = enCuenta ?? plataforma;
+  return propio === "member" ? tr("superadmin.ficha.miembro") : nombreRolEquipo("restaurantes", propio);
 }
 
 export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
@@ -91,39 +107,23 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
     />
   );
 
-  // Las dos acciones sobre la cuenta, cada una con su registro. «Entrar como la cuenta» abre la impersonacion de solo lectura (motivo
-  // obligatorio, 15 minutos, bitacora inmutable). «Romper cristal» no tiene backend para restaurantes: se dice, sin boton.
+  // «Entrar como la cuenta» abre la sesion de solo lectura (motivo obligatorio, 15 minutos, registro inmutable).
   const acceso = (
     <Card className="min-w-0">
-      <CardHeader>
-        <CardTitle>{t("superadmin.paginas.acceso.titulo")}</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-3 sm:grid-cols-2">
-        <div className="grid content-start gap-1.5" data-accion="entrar">
-          <p className="flex items-center gap-2 text-ui font-medium text-foreground">
-            <DoorOpen className="size-4" strokeWidth={1.75} aria-hidden="true" />
-            {t("superadmin.paginas.acceso.entrar")}
-          </p>
-          <p className="text-xs text-muted-foreground">{t("superadmin.paginas.acceso.entrarNota")}</p>
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => entrar({ id: org.id, nombre: org.nombre })}>
-              <DoorOpen className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-              {t("superadmin.paginas.acceso.entrar")}
-              <span className="sr-only"> {t("superadmin.comun.srA", { nombre: org.nombre })}</span>
-            </Button>
-            <Link to="/superadmin/organizaciones?tab=entradas" className="text-xs text-primary underline-offset-2 hover:underline">
-              {t("superadmin.paginas.acceso.verRegistro")}
-            </Link>
-          </div>
+      <CardContent className="flex flex-col items-start justify-between gap-3 pt-[18px] md:flex-row md:items-center" data-accion="entrar">
+        <div className="min-w-0">
+          <h2 className="sec-t">{t("superadmin.paginas.acceso.titulo")}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">{t("superadmin.paginas.acceso.entrarNota")}</p>
         </div>
-        <div className="grid content-start gap-1.5" data-accion="romper-cristal">
-          <p className="flex items-center gap-2 text-ui font-medium text-foreground">
-            <AlertOctagon className="size-4" strokeWidth={1.75} aria-hidden="true" />
-            {t("superadmin.paginas.acceso.romper")}
-          </p>
-          <p className="text-xs text-muted-foreground" role="status">
-            {t("superadmin.paginas.acceso.romperNoDisponible")}
-          </p>
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <Link to="/superadmin/organizaciones?tab=entradas" className="text-xs text-primary underline-offset-2 hover:underline">
+            {t("superadmin.paginas.acceso.verRegistro")}
+          </Link>
+          <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => entrar({ id: org.id, nombre: org.nombre })}>
+            <DoorOpen className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+            {t("superadmin.paginas.acceso.entrar")}
+            <span className="sr-only"> {t("superadmin.comun.srA", { nombre: org.nombre })}</span>
+          </Button>
         </div>
       </CardContent>
     </Card>
@@ -138,7 +138,8 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
           {f.mensaje}
         </Callout>
         {/* El equipo tiene su propia fuente: se puede dar de alta aunque las metricas de la ficha no esten disponibles. */}
-        <EquipoOrganizacion apiBaseUrl={apiBaseUrl} token={token} organizacionId={org.id} />
+        <SucursalesOrganizacion apiBaseUrl={apiBaseUrl} token={token} organizacionId={org.id} />
+      <EquipoOrganizacion apiBaseUrl={apiBaseUrl} token={token} organizacionId={org.id} />
         {dialogo}
       </PageContainer>
     );
@@ -155,7 +156,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
         <h2 id="ficha-uso" className="text-ui font-semibold text-muted-foreground">
           {t("superadmin.ficha.uso")}
         </h2>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div className="kpis k3">
           <StatCard variante="neutra" icon={Activity} label={t("superadmin.ficha.operaciones")} {...datoCard(f.uso.operaciones30d, entero)} />
           <StatCard variante="neutra" icon={MessageSquare} label={t("superadmin.ficha.conversaciones")} {...datoCard(f.uso.conversaciones30d, entero)} />
           <StatCard variante="neutra" icon={Mic} label={t("superadmin.ficha.minutosVoz")} {...datoCard(f.uso.minutosVoz30d, (v) => entero(Math.round(v)))} />
@@ -166,22 +167,23 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
         <h2 id="ficha-costo" className="text-ui font-semibold text-muted-foreground">
           {t("superadmin.ficha.costo")}
         </h2>
-        <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+        <div className="kpis k3">
           <StatCard variante="neutra" icon={CircleDollarSign} label={t("superadmin.ficha.costoIa")} {...datoCard(f.costo.llm30dUsd, usd)} />
           <StatCard variante="neutra" icon={Gauge} label={t("superadmin.ficha.costoEvento")} nota={t("superadmin.ficha.costoEventoNota")} {...datoCard(f.costo.costoPorEventoUsd, usd)} />
           <StatCard
             variante="neutra"
             icon={TrendingUp}
-            label={t("superadmin.ficha.margen", { mes: f.mes })}
-            {...datoCard(margenCampo, (m) => `${mxn(m.mxn)} (${Math.round(m.pct)}%)`, true)}
+            label={t("superadmin.ficha.margen", { mes: mesLegible(f.mes) })}
+            {...datoCard(margenCampo, (m) => `${mxn(m.mxn)} (${Math.round(m.pct)} %)`, true)}
             nota={margenCampo?.valor ? t("superadmin.ficha.ingresoEsperado", { monto: mxn(margenCampo.valor.ingresoMxn) }) : undefined}
           />
         </div>
       </section>
 
+      <SucursalesOrganizacion apiBaseUrl={apiBaseUrl} token={token} organizacionId={org.id} />
       <EquipoOrganizacion apiBaseUrl={apiBaseUrl} token={token} organizacionId={org.id} />
 
-      <div className="grid gap-2.5 lg:grid-cols-2">
+      <div className="grid g3">
         <Card className="min-w-0">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
@@ -196,7 +198,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
               <ul className="divide-y divide-dashed divide-line2" aria-label={t("superadmin.ficha.staffPorRol")}>
                 {f.membresias.porRol.map((r) => (
                   <li key={r.rol} className="flex items-center justify-between py-1.5 text-ui">
-                    <span className="text-foreground">{r.rol}</span>
+                    <span className="text-foreground">{nombreAcceso(r.rol)}</span>
                     <span className="tabular-nums text-muted-foreground">{r.cantidad}</span>
                   </li>
                 ))}
@@ -212,7 +214,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
                 <ul className="divide-y divide-dashed divide-line2" aria-label={t("superadmin.ficha.ultimosAccesos")}>
                   {f.membresias.ultimosAccesos.valor.map((a, i) => (
                     <li key={`${a.rol}-${i}`} className="flex items-center justify-between py-1.5 text-ui">
-                      <span className="text-foreground">{a.rol}</span>
+                      <span className="text-foreground">{nombreAcceso(a.rol)}</span>
                       <span className="text-muted-foreground">{a.ultimoAcceso ? fechaHoraEsMx(a.ultimoAcceso) : t("superadmin.ficha.sinSesion")}</span>
                     </li>
                   ))}
@@ -230,10 +232,25 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              <StatCard variante="neutra" icon={Boxes} label={t("superadmin.ficha.outbox")} {...datoCard(f.errores.outboxMuerto, entero)} />
-              <StatCard variante="neutra" icon={ShieldAlert} label={t("superadmin.ficha.denegados")} {...datoCard(f.errores.denegaciones30d, entero)} />
-            </div>
+            <dl className="divide-y divide-dashed divide-line2 text-ui">
+              {(
+                [
+                  ["superadmin.ficha.outbox", f.errores.outboxMuerto],
+                  ["superadmin.ficha.denegados", f.errores.denegaciones30d],
+                ] as const
+              ).map(([clave, campo]) => {
+                const dato = datoCard(campo, entero);
+                return (
+                  <div key={clave} className="flex items-baseline justify-between gap-3 py-1.5">
+                    <dt className="text-foreground">{t(clave)}</dt>
+                    <dd className="text-right tabular-nums text-muted-foreground">
+                      {dato.value}
+                      {dato.sinDato && <span className="block text-xs">{dato.sinDato}</span>}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
             {f.errores.denegaciones30d.ultimas.length > 0 && (
               <ul className="divide-y divide-dashed divide-line2" aria-label={t("superadmin.ficha.ultimasDenegaciones")}>
                 {f.errores.denegaciones30d.ultimas.map((d, i) => (
@@ -244,16 +261,14 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
                 ))}
               </ul>
             )}
-            {/* // i18n-ignorar: «Crons» se dice igual en ingles; la razon es del servidor */}
-            <p className="text-xs text-faint">Crons: — {f.errores.crons.razon}</p>
           </CardContent>
         </Card>
-      </div>
 
-      <div className="grid gap-2.5 lg:grid-cols-2">
         <Card className="min-w-0">
           <CardHeader>
-            <CardTitle>{t("superadmin.ficha.facturacion")}</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <ReceiptText className="size-4" strokeWidth={1.75} aria-hidden="true" />
+              {t("superadmin.ficha.facturacion")}</CardTitle>
           </CardHeader>
           <CardContent>
             <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-ui">
@@ -278,7 +293,6 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
             </dl>
           </CardContent>
         </Card>
-
       </div>
       {dialogo}
     </PageContainer>

@@ -5,9 +5,11 @@
 import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { useParams } from "react-router-dom";
 import { KeyRound, MessageCircle } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, NativeSelect, PageContainer, PageHeader, StatusBadge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, FormField, Input, NativeSelect, PageContainer, PageHeader, StatusBadge, useT } from "@atiende/ui";
+import type { DataTableColumna } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { waMeta } from "@atiende/ui/i18n/waMeta";
+import { PlantillasMeta } from "../components/PlantillasMeta.tsx";
 import { fetchJson } from "../lib/fetch-json.ts";
 
 interface Credencial {
@@ -133,6 +135,56 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
   const activas = datos.credenciales.filter((c) => c.activa);
   const nombreApp = (credencialId: string | null) => (credencialId ? (datos.credenciales.find((c) => c.id === credencialId)?.etiqueta ?? credencialId) : t("waMeta.appPlataforma"));
 
+  const columnasApp: readonly DataTableColumna<Credencial>[] = [
+    {
+      id: "nombre",
+      encabezado: t("waMeta.col.etiqueta"),
+      principal: true,
+      valorOrden: (c) => c.etiqueta,
+      celda: (c) => <span className="font-medium text-foreground">{c.etiqueta}</span>,
+    },
+    { id: "estado", encabezado: t("waMeta.col.estado"), celda: (c) => <StatusBadge tone={c.activa ? "success" : "neutral"}>{c.activa ? t("waMeta.estado.activa") : t("waMeta.estado.revocada")}</StatusBadge> },
+    { id: "app", encabezado: t("waMeta.col.appId"), celda: (c) => <span className="text-xs">{c.appId}</span> },
+    { id: "waba", encabezado: t("waMeta.col.waba"), celda: (c) => <span className="text-xs">{c.wabaId}</span> },
+    { id: "verify", encabezado: t("waMeta.col.verifyToken"), celda: (c) => (c.tieneVerifyToken ? t("waMeta.verifyPropio") : t("waMeta.verifyPlataforma")) },
+    { id: "numeros", encabezado: t("waMeta.col.numeros"), alinear: "right", celda: (c) => c.numeros },
+    { id: "rotado", encabezado: t("waMeta.col.rotado"), celda: (c) => (c.tokenRotadoEnMs === null ? "—" : fechaHora(c.tokenRotadoEnMs)) },
+    {
+      id: "acciones",
+      encabezado: <span className="sr-only">{t("waMeta.col.acciones")}</span>,
+      etiqueta: "",
+      alinear: "right",
+      celda: (c) =>
+        c.activa ? (
+          <span className="inline-flex flex-wrap justify-end gap-1.5">
+            <Button size="sm" variant="outline" onClick={() => abrir({ tipo: "rotar", credencial: c })}>
+              {t("waMeta.rotar")}
+            </Button>
+            <Button size="sm" variant="danger" onClick={() => abrir({ tipo: "revocar", credencial: c })}>
+              {t("waMeta.revocar")}
+            </Button>
+          </span>
+        ) : null,
+    },
+  ];
+  const columnasNumero: readonly DataTableColumna<Numero>[] = [
+    { id: "sucursal", encabezado: t("waMeta.col.sucursal"), principal: true, valorOrden: (n) => n.propertyNombre, celda: (n) => <span className="font-medium text-foreground">{n.propertyNombre ?? t("waMeta.sinSucursal")}</span> },
+    { id: "numero", encabezado: t("waMeta.col.phoneNumberId"), celda: (n) => <span className="text-xs">{n.phoneNumberId ?? t("waMeta.sinNumero")}</span> },
+    { id: "app", encabezado: t("waMeta.col.app"), celda: (n) => nombreApp(n.credencialId) },
+    {
+      id: "acciones",
+      encabezado: <span className="sr-only">{t("waMeta.col.acciones")}</span>,
+      etiqueta: "",
+      alinear: "right",
+      celda: (n) => (
+        <Button size="sm" variant="outline" className="gap-1.5" onClick={() => abrir({ tipo: "asignar", numero: n })}>
+          <MessageCircle className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+          {t("waMeta.asignar")}
+        </Button>
+      ),
+    },
+  ];
+
   return (
     <PageContainer>
       <PageHeader
@@ -141,7 +193,7 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
         atras={{ to: `/superadmin/organizaciones/${encodeURIComponent(id)}`, etiqueta: t("waMeta.volver") }}
         acciones={
           datos.disponible ? (
-            <Button className="rounded-full gap-1.5" onClick={() => abrir({ tipo: "registrar" })}>
+            <Button className="gap-1.5" onClick={() => abrir({ tipo: "registrar" })}>
               <KeyRound className="w-4 h-4" strokeWidth={1.75} />
               {t("waMeta.apps.registrar")}
             </Button>
@@ -162,59 +214,13 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
 
       {datos.disponible && (
         <>
-          <Callout tone="info">{t("waMeta.soloEscritura")}</Callout>
+          <p className="text-ui text-muted-foreground">{t("waMeta.soloEscritura")}</p>
           <Card>
             <CardHeader>
               <CardTitle>{t("waMeta.apps.titulo")}</CardTitle>
             </CardHeader>
             <CardContent>
-              {datos.credenciales.length === 0 ? (
-                <EstadoVacio mensaje={t("waMeta.apps.vacio")} />
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t("waMeta.col.etiqueta")}</TableHead>
-                        <TableHead>{t("waMeta.col.appId")}</TableHead>
-                        <TableHead>{t("waMeta.col.waba")}</TableHead>
-                        <TableHead>{t("waMeta.col.verifyToken")}</TableHead>
-                        <TableHead className="text-right">{t("waMeta.col.numeros")}</TableHead>
-                        <TableHead>{t("waMeta.col.rotado")}</TableHead>
-                        <TableHead>{t("waMeta.col.estado")}</TableHead>
-                        <TableHead className="text-right">{t("waMeta.col.acciones")}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {datos.credenciales.map((c) => (
-                        <TableRow key={c.id}>
-                          <TableCell>{c.etiqueta}</TableCell>
-                          <TableCell className="text-xs">{c.appId}</TableCell>
-                          <TableCell className="text-xs">{c.wabaId}</TableCell>
-                          <TableCell>{c.tieneVerifyToken ? t("waMeta.verifyPropio") : t("waMeta.verifyPlataforma")}</TableCell>
-                          <TableCell className="text-right">{c.numeros}</TableCell>
-                          <TableCell>{c.tokenRotadoEnMs === null ? "—" : fechaHora(c.tokenRotadoEnMs)}</TableCell>
-                          <TableCell>
-                            <StatusBadge tone={c.activa ? "success" : "neutral"}>{c.activa ? t("waMeta.estado.activa") : t("waMeta.estado.revocada")}</StatusBadge>
-                          </TableCell>
-                          <TableCell className="text-right">
-                            {c.activa && (
-                              <div className="flex justify-end gap-1.5">
-                                <Button size="sm" variant="outline" onClick={() => abrir({ tipo: "rotar", credencial: c })}>
-                                  {t("waMeta.rotar")}
-                                </Button>
-                                <Button size="sm" variant="outline" onClick={() => abrir({ tipo: "revocar", credencial: c })}>
-                                  {t("waMeta.revocar")}
-                                </Button>
-                              </div>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
+              <DataTable etiqueta={t("waMeta.apps.titulo")} columnas={columnasApp} filas={datos.credenciales} obtenerId={(c) => c.id} paginacion={datos.credenciales.length > 10 ? { tamano: 10 } : false} vacio={{ mensaje: t("waMeta.apps.vacio") }} />
             </CardContent>
           </Card>
 
@@ -223,41 +229,20 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
               <CardTitle>{t("waMeta.numeros.titulo")}</CardTitle>
             </CardHeader>
             <CardContent>
-              {datos.numeros.length === 0 ? (
-                <EstadoVacio mensaje={t("waMeta.numeros.vacio")} />
-              ) : (
-                <div className="overflow-x-auto">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t("waMeta.col.sucursal")}</TableHead>
-                        <TableHead>{t("waMeta.col.phoneNumberId")}</TableHead>
-                        <TableHead>{t("waMeta.col.app")}</TableHead>
-                        <TableHead className="text-right">{t("waMeta.col.acciones")}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {datos.numeros.map((n) => (
-                        <TableRow key={`${n.propertyId ?? "org"}:${n.phoneNumberId ?? "sin"}`}>
-                          <TableCell>{n.propertyNombre ?? t("waMeta.sinSucursal")}</TableCell>
-                          <TableCell className="text-xs">{n.phoneNumberId ?? t("waMeta.sinNumero")}</TableCell>
-                          <TableCell>{nombreApp(n.credencialId)}</TableCell>
-                          <TableCell className="text-right">
-                            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => abrir({ tipo: "asignar", numero: n })}>
-                              <MessageCircle className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-                              {t("waMeta.asignar")}
-                            </Button>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-              )}
+              <DataTable
+                etiqueta={t("waMeta.numeros.titulo")}
+                columnas={columnasNumero}
+                filas={datos.numeros}
+                obtenerId={(n) => `${n.propertyId ?? "org"}:${n.phoneNumberId ?? "sin"}`}
+                paginacion={datos.numeros.length > 10 ? { tamano: 10 } : false}
+                vacio={{ mensaje: t("waMeta.numeros.vacio") }}
+              />
             </CardContent>
           </Card>
         </>
       )}
+
+      <PlantillasMeta apiBaseUrl={apiBaseUrl} token={token} base={base} />
 
       <FormDialog
         open={dialogo !== null}
@@ -267,10 +252,10 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
         anchoClase="max-w-lg"
         footer={
           <>
-            <Button type="button" variant="outline" className="rounded-full px-6" onClick={cerrar} disabled={guardando}>
+            <Button type="button" variant="outline" onClick={cerrar} disabled={guardando}>
               {t("waMeta.cancelar")}
             </Button>
-            <Button type="submit" form="form-whatsapp-meta" className="rounded-full px-6" disabled={guardando}>
+            <Button type="submit" form="form-whatsapp-meta" variant={dialogo?.tipo === "revocar" ? "danger" : "default"} disabled={guardando}>
               {guardando ? t("waMeta.guardando") : dialogo?.tipo === "revocar" ? t("waMeta.revocar") : t("waMeta.guardar")}
             </Button>
           </>

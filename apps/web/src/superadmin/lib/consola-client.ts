@@ -94,14 +94,14 @@ export interface CampoCuenta<T> {
   readonly razon: string | null;
 }
 
-/** Una cuenta en el Resumen: lo que hoy se mide por cuenta. Ventas, agentes activos y alertas abiertas por cuenta aun no tienen fuente. */
+/** Una cuenta en el Resumen: lo que se mide por cuenta. */
 export interface CuentaResumen {
   readonly id: string;
   readonly name: string;
   readonly slug: string;
   readonly status: "trial" | "active" | "suspended";
   readonly pedidos30d: CampoCuenta<number>;
-  readonly gastoIaHoyUsd: CampoCuenta<number>;
+  readonly costoIa30dUsd: CampoCuenta<number>;
 }
 
 async function getJson<T>(apiBaseUrl: string, token: string, ruta: string, mensajeError: string): Promise<T> {
@@ -125,30 +125,13 @@ interface FilaResumenCuenta {
   readonly slug: string;
   readonly estado: "trial" | "active" | "suspended";
   readonly operaciones30d: CampoCuenta<number>;
+  readonly costoIa30dUsd: CampoCuenta<number>;
 }
 
-/**
- * Las cuentas con sus cifras: pedidos de 30 dias (GET /superadmin/organizaciones/resumen) y gasto de IA de hoy
- * (GET /superadmin/gasto-api/organizaciones del dia UTC, el mismo corte diario de core.llm_usage_daily). Si falla el gasto, la
- * columna queda en "—" con su razon y la tabla sigue; una cuenta sin uso registrado hoy gasto US$0.00 (dato medido, no inventado).
- */
-export async function fetchCuentasResumen(apiBaseUrl: string, token: string, ahora: Date = new Date()): Promise<readonly CuentaResumen[]> {
-  const dia = ahora.toISOString().slice(0, 10);
-  const [resumen, gasto] = await Promise.all([
-    getJson<{ organizaciones: FilaResumenCuenta[] }>(apiBaseUrl, token, "/superadmin/organizaciones/resumen", tr("superadmin.comun.error.organizaciones")),
-    getJson<{ organizaciones: { organizationId: string; costMicroUsd: number }[] }>(apiBaseUrl, token, `/superadmin/gasto-api/organizaciones?from=${dia}&to=${dia}`, tr("superadmin.consola.cuentas.sinGasto")).then(
-      (r) => new Map(r.organizaciones.map((o) => [o.organizationId, o.costMicroUsd / 1_000_000] as const)),
-      () => null,
-    ),
-  ]);
-  return resumen.organizaciones.map((o) => ({
-    id: o.id,
-    name: o.nombre,
-    slug: o.slug,
-    status: o.estado,
-    pedidos30d: o.operaciones30d,
-    gastoIaHoyUsd: gasto === null ? { valor: null, razon: tr("superadmin.consola.cuentas.sinGasto") } : { valor: gasto.get(o.id) ?? 0, razon: null },
-  }));
+/** Las cuentas con sus pedidos y su costo de IA de 30 dias (GET /superadmin/organizaciones/resumen). */
+export async function fetchCuentasResumen(apiBaseUrl: string, token: string): Promise<readonly CuentaResumen[]> {
+  const resumen = await getJson<{ organizaciones: FilaResumenCuenta[] }>(apiBaseUrl, token, "/superadmin/organizaciones/resumen", tr("superadmin.comun.error.organizaciones"));
+  return resumen.organizaciones.map((o) => ({ id: o.id, name: o.nombre, slug: o.slug, status: o.estado, pedidos30d: o.operaciones30d, costoIa30dUsd: o.costoIa30dUsd }));
 }
 
 // ---- saludo en hora de Mexico ---------------------------------------------------------------------------------------
@@ -236,12 +219,12 @@ export function fechaHoraCorta(iso: string | null): string | null {
   return d.toLocaleString(localeActivo(), { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
-// Atiende solo opera restaurantes; una fila historica de una vertical retirada se muestra con su clave tal cual (`?? vertical`).
+// Atiende solo opera restaurantes; una fila con otra vertical se muestra con su clave tal cual (`?? vertical`).
 const VERTICALES_CONSOLA = ["restaurantes", "plataforma"] as const;
 /** Nombre visible de cada vertical, en el idioma activo (traduce en cada lectura). */
 export const NOMBRE_VERTICAL: Readonly<Record<string, string>> = etiquetasTraducidas(VERTICALES_CONSOLA, (v) => `superadmin.comun.vertical.${v}` as const, superadminComun);
 
-/** Ventana de la serie diaria que el endpoint entrega (14 dias): 7d recorta; 30d y Todo muestran lo que hay, y se dice. */
+/** Ventana de la serie diaria que el endpoint entrega (14 dias): 7d recorta; el resto muestra los 14. */
 export const DIAS_SERIE = 14;
 export function ventanaSerie<T>(serie: readonly T[], rango: "7" | "30" | "todo"): readonly T[] {
   return rango === "7" ? serie.slice(-7) : serie;

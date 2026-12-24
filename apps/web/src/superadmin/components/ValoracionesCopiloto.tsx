@@ -5,6 +5,7 @@ import { Callout, ChartCard, DataTable, EstadoError } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { fmtEntero, fmtPct } from "../lib/fichas-client.ts";
+import { paginacionSi } from "../lib/nombres-plataforma.ts";
 import { useCarga } from "../lib/use-carga.ts";
 
 type Motivos = Readonly<Record<"dato_incorrecto" | "incompleta" | "no_entendio" | "otro" | "sin_motivo", number>>;
@@ -47,11 +48,10 @@ export function pctUtil(utiles: number, noUtiles: number): number | null {
 }
 
 const COLUMNAS: readonly DataTableColumna<FilaValoraciones>[] = [
-  { id: "org", encabezado: "Organización", principal: true, valorOrden: (f) => f.organizacion ?? "", celda: (f) => <span className="font-medium text-foreground">{f.organizacion ?? "Plataforma"}</span> },
-  { id: "vertical", encabezado: "Vertical", valorOrden: (f) => f.vertical, celda: (f) => f.vertical },
-  { id: "utiles", encabezado: "Útil", alinear: "right", valorOrden: (f) => f.utiles, celda: (f) => fmtEntero(f.utiles) },
-  { id: "noUtiles", encabezado: "No fue útil", alinear: "right", valorOrden: (f) => f.noUtiles, celda: (f) => fmtEntero(f.noUtiles) },
-  { id: "pct", encabezado: "% útil", alinear: "right", valorOrden: (f) => pctUtil(f.utiles, f.noUtiles), celda: (f) => { const p = pctUtil(f.utiles, f.noUtiles); return p === null ? "—" : fmtPct(p); } },
+  { id: "org", encabezado: "Cuenta", principal: true, celda: (f) => <span className="font-medium text-foreground">{f.organizacion ?? "Plataforma"}</span> },
+  { id: "utiles", encabezado: "Útil", alinear: "right", celda: (f) => fmtEntero(f.utiles) },
+  { id: "noUtiles", encabezado: "No fue útil", alinear: "right", celda: (f) => fmtEntero(f.noUtiles) },
+  { id: "pct", encabezado: "% útil", alinear: "right", celda: (f) => { const p = pctUtil(f.utiles, f.noUtiles); return p === null ? "—" : fmtPct(p); } },
   { id: "motivos", encabezado: "Motivos de «No fue útil»", celda: (f) => <span className="text-xs text-muted-foreground">{textoMotivos(f.motivos)}</span> },
 ];
 
@@ -80,7 +80,7 @@ export function ValoracionesCopiloto({ apiBaseUrl, token }: { readonly apiBaseUr
             columnas={COLUMNAS}
             filas={carga.data.filas}
             obtenerId={(f) => `${f.vertical}|${f.organizacionId ?? ""}`}
-            paginacion={{ tamano: 15 }}
+            paginacion={paginacionSi(carga.data.filas, 15)}
             vacio={{ titulo: "Sin valoraciones", mensaje: "Nadie ha marcado una respuesta como útil o no útil en este periodo." }}
           />
         )}

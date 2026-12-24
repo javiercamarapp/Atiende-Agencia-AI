@@ -2,8 +2,11 @@
 // "Agregar no contactar" (step-up MFA). Backend real: apps/api/src/routes/superadmin-supresion.ts
 // (ver docs/SUPRESION.md). Base sin migrar: aviso honesto y sin controles que no funcionarian.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { BellOff } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, NativeSelect, PageContainer, StatCard, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@atiende/ui";
+import { BellOff, FileText, MailX, MessageSquareWarning, UserX } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, NativeSelect, PageContainer, StatCard, useT } from "@atiende/ui";
+import type { DataTableColumna, Traductor } from "@atiende/ui";
+import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
+import { paginacionSi } from "../lib/nombres-plataforma.ts";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
@@ -29,13 +32,14 @@ interface Respuesta {
   readonly grupos: readonly Grupo[];
 }
 
-export const MOTIVO_ETIQUETA: Readonly<Record<string, string>> = {
-  baja: "Baja (BAJA / STOP)",
-  queja: "Queja",
-  rebote: "Rebote",
-  solicitud_arco: "Solicitud ARCO",
-  no_contactar: "No contactar (manual)",
-};
+const ICONO_MOTIVO: Readonly<Record<string, typeof BellOff>> = { queja: MessageSquareWarning, rebote: MailX, solicitud_arco: FileText };
+
+/** Texto de una clave de la API (`motivo` u `origen`); una sin texto propio se muestra tal cual. */
+function texto(t: Traductor, grupo: "motivo" | "origen", valor: string): string {
+  if (grupo === "origen" && valor.split(".")[0] === "whatsapp") return "WhatsApp";
+  const clave = `superadmin.seguridad.sup.${grupo}.${valor}`;
+  return Object.hasOwn(superadminSeguridad, clave) ? t(clave as keyof typeof superadminSeguridad) : valor;
+}
 
 async function llamar<T>(apiBaseUrl: string, token: string, path: string, init?: RequestInit): Promise<T> {
   const res = await fetchConStepUp(apiBaseUrl, token, `${apiBaseUrl.replace(/\/$/, "")}${path}`, {
@@ -54,6 +58,7 @@ function fecha(ms: number | null): string {
 }
 
 export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
+  const t = useT(superadminSeguridad);
   const [datos, setDatos] = useState<Respuesta | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
@@ -95,7 +100,7 @@ export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false 
       const r = await llamar<{ registrada: boolean; yaExistia: boolean }>(apiBaseUrl, token, "/superadmin/supresion/no-contactar", { method: "POST", body: JSON.stringify({ tipo, valor }) });
       setAbierto(false);
       setValor("");
-      setAviso(r.registrada ? "Contacto agregado: ya no recibirá avisos proactivos de ninguna vertical." : "Ese contacto ya estaba en la lista de no contactar.");
+      setAviso(r.registrada ? t("superadmin.seguridad.sup.agregado") : t("superadmin.seguridad.sup.yaEstaba"));
       await cargar();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : "No se pudo agregar el contacto.");
@@ -107,134 +112,74 @@ export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false 
   if (error && !datos) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
   if (!datos) return <EstadoCargando etiqueta="Cargando supresión…" />;
 
+  const columnas: readonly DataTableColumna<Grupo>[] = [
+    { id: "motivo", encabezado: t("superadmin.seguridad.deneg.col.motivo"), principal: true, celda: (g) => <span className="font-medium text-foreground">{texto(t, "motivo", g.motivo)}</span> },
+    { id: "tipo", encabezado: t("superadmin.seguridad.sup.col.tipo"), celda: (g) => t(g.tipo === "telefono" ? "superadmin.seguridad.sup.telefono" : "superadmin.seguridad.sup.correo") },
+    { id: "origen", encabezado: t("superadmin.seguridad.sup.col.origen"), celda: (g) => <span title={g.origen}>{texto(t, "origen", g.origen)}</span> },
+    { id: "total", encabezado: t("superadmin.seguridad.sup.col.contactos"), alinear: "right", celda: (g) => g.total },
+    { id: "ultimo", encabezado: t("superadmin.seguridad.sup.col.ultimo"), alinear: "right", celda: (g) => fecha(g.ultimoEnMs) },
+  ];
+
   return (
-    <PageContainer padding={incrustada ? "none" : undefined}>
+    <PageContainer padding="none" className="[&>*]:min-w-0">
       <EncabezadoPagina
         incrustada={incrustada}
-        titulo="Supresión de contactos"
-        descripcion="Contactos que no deben recibir recordatorios ni avisos proactivos. Siguen recibiendo solo las confirmaciones de lo que ellos mismos piden (su pedido). Solo se guardan huellas (hash), nunca el teléfono ni el correo; aquí ves conteos, no valores."
+        titulo="No contactar"
+        descripcion={t("superadmin.seguridad.sup.descripcion")}
         acciones={
           datos.disponible ? (
-            <Button className="rounded-full gap-1.5" onClick={abrirDialogo}>
-              <BellOff className="w-4 h-4" strokeWidth={1.75} />
-              Agregar no contactar
+            <Button size="sm" onClick={abrirDialogo}>
+              {t("superadmin.seguridad.sup.agregar")}
             </Button>
           ) : undefined
         }
       />
 
       {!datos.disponible && (
-        <Callout tone="warning" titulo="Todavía no disponible en esta base">
-          {datos.mensaje ?? "Falta aplicar la migración 0043_supresion_contacto_plataforma."} Mientras tanto los avisos siguen enviándose como antes.
+        <Callout tone="warning" titulo={t("superadmin.seguridad.priv.noDisponibleTitulo")}>
+          {t("superadmin.seguridad.sup.noDisponible")}
         </Callout>
       )}
       {aviso && (
-        <Callout tone="success" titulo="Listo" onDismiss={() => setAviso(null)}>
+        <Callout tone="success" onDismiss={() => setAviso(null)}>
           {aviso}
         </Callout>
       )}
 
-      {datos.disponible && (
-        <>
-          <StatCard icon={BellOff} label="Contactos suprimidos" value={String(datos.total)} />
-          {datos.grupos.length === 0 ? (
-            <EstadoVacio mensaje="Todavía no hay contactos suprimidos." />
-          ) : (
-            <div className="grid gap-4 md:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Por motivo</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Motivo</TableHead>
-                        <TableHead className="text-right">Contactos</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {datos.porMotivo.map((m) => (
-                        <TableRow key={m.clave}>
-                          <TableCell>{MOTIVO_ETIQUETA[m.clave] ?? m.clave}</TableCell>
-                          <TableCell className="text-right">{m.total}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-              <Card>
-                <CardHeader>
-                  <CardTitle>Por origen</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Origen</TableHead>
-                        <TableHead className="text-right">Contactos</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {datos.porOrigen.map((o) => (
-                        <TableRow key={o.clave}>
-                          <TableCell className="text-xs">{o.clave}</TableCell>
-                          <TableCell className="text-right">{o.total}</TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </CardContent>
-              </Card>
-              <Card className="md:col-span-2">
-                <CardHeader>
-                  <CardTitle>Detalle</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="overflow-x-auto">
-                    <Table>
-                      <TableHeader>
-                        <TableRow>
-                          <TableHead>Tipo</TableHead>
-                          <TableHead>Motivo</TableHead>
-                          <TableHead>Origen</TableHead>
-                          <TableHead className="text-right">Contactos</TableHead>
-                          <TableHead>Último</TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {datos.grupos.map((g) => (
-                          <TableRow key={`${g.tipo}:${g.motivo}:${g.origen}`}>
-                            <TableCell>{g.tipo === "telefono" ? "Teléfono" : "Correo"}</TableCell>
-                            <TableCell>{MOTIVO_ETIQUETA[g.motivo] ?? g.motivo}</TableCell>
-                            <TableCell className="text-xs">{g.origen}</TableCell>
-                            <TableCell className="text-right">{g.total}</TableCell>
-                            <TableCell>{fecha(g.ultimoEnMs)}</TableCell>
-                          </TableRow>
-                        ))}
-                      </TableBody>
-                    </Table>
-                  </div>
-                </CardContent>
-              </Card>
+      {datos.disponible &&
+        (datos.grupos.length === 0 ? (
+          <EstadoVacio icon={BellOff} titulo={t("superadmin.seguridad.sup.vacioTitulo")} mensaje={t("superadmin.seguridad.sup.vacio")} />
+        ) : (
+          <>
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <StatCard icon={BellOff} label={t("superadmin.seguridad.sup.total")} value={String(datos.total)} />
+              {datos.porMotivo.slice(0, 3).map((m) => (
+                <StatCard key={m.clave} icon={ICONO_MOTIVO[m.clave] ?? UserX} label={texto(t, "motivo", m.clave)} value={String(m.total)} />
+              ))}
             </div>
-          )}
-        </>
-      )}
+            <Card>
+              <CardHeader>
+                <CardTitle>{t("superadmin.seguridad.sup.detalle")}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <DataTable etiqueta={t("superadmin.seguridad.sup.detalle")} columnas={columnas} filas={datos.grupos} obtenerId={(g) => `${g.tipo}:${g.motivo}:${g.origen}`} paginacion={paginacionSi(datos.grupos, 20)} />
+              </CardContent>
+            </Card>
+          </>
+        ))}
 
       <FormDialog
         open={abierto}
         onOpenChange={(open) => !open && setAbierto(false)}
-        titulo="Agregar no contactar"
-        subtitulo="Pide tu código MFA. El valor se convierte en huella y no se guarda."
+        titulo={t("superadmin.seguridad.sup.agregar")}
+        subtitulo={t("superadmin.seguridad.sup.dialogoNota")}
         anchoClase="max-w-lg"
         footer={
           <>
-            <Button type="button" variant="outline" className="rounded-full px-6" onClick={() => setAbierto(false)} disabled={guardando}>
+            <Button type="button" variant="outline" onClick={() => setAbierto(false)} disabled={guardando}>
               Cancelar
             </Button>
-            <Button type="submit" form="form-no-contactar" className="rounded-full px-6" disabled={guardando}>
+            <Button type="submit" form="form-no-contactar" disabled={guardando}>
               {guardando ? "Agregando…" : "Agregar"}
             </Button>
           </>
