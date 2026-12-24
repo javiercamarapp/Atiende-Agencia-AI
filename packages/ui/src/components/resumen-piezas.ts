@@ -4,6 +4,5 @@ export * from "./SectionLabel.js";
 export * from "./AgentRunCard.js";
 export * from "./PillLink.js";
 export * from "./RadioSegmentado.js";
-export * from "./BarraAccionesInferior.js";
 export * from "./InfoCalculo.js";
 export * from "./error-textos.js";

@@ -34,7 +34,7 @@ test.describe("restaurantes CFO B @humo", () => {
       await page.getByTestId(`pestana-${slug}`).click();
       await expect(page).toHaveURL(new RegExp(`/cfo/${slug}\\?`));
       await expect(page.getByTestId(testid)).toBeVisible();
-      await expect(page.getByTestId(testid).getByText(texto, { exact: false }).first()).toBeVisible();
+      await expect(page.getByTestId(testid).getByText(texto, { exact: false }).filter({ visible: true }).first()).toBeVisible();
       await expect(page.getByTestId("pestana-" + slug)).toHaveAttribute("aria-current", "page");
       await afirmarPantallaSana(page, `CFO · ${slug}`);
       await afirmarSinScrollHorizontal(page);

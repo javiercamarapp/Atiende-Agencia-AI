@@ -2,7 +2,7 @@
 
 /* ---- 1. Entradas ----------------------------------------------------------------------------------------------------
  * `.at-aparecer`: 6 px hacia arriba + fundido, 320 ms; dentro de `.at-escalon` los primeros 6 hijos entran con 40 ms de escalon
- * (la ultima no tarda mas de 240 ms). `.at-destello`: la cifra cambio de valor (tinte --primary-soft que se apaga). */
+ * (la ultima no tarda mas de 240 ms). */
 @media (prefers-reduced-motion: no-preference) {
   .at-aparecer,
   .at-escalon > * { animation: at-aparecer 320ms var(--ease-out) both; }
@@ -11,29 +11,12 @@
   .at-escalon > :nth-child(4) { animation-delay: 120ms; }
   .at-escalon > :nth-child(5) { animation-delay: 160ms; }
   .at-escalon > :nth-child(n + 6) { animation-delay: 200ms; }
-  .at-destello { animation: at-destello 320ms var(--ease-out); }
-  .at-llenar { transform-origin: left center; animation: at-llenar 400ms var(--ease-out) both; }
-  .at-crecer { transform-origin: center bottom; animation: at-crecer 320ms var(--ease-out) both; }
   /* Indicador de «en vivo» (NO es una carga: las cargas siguen siendo CargandoLogo). Bucle infinito de 1.6 s. */
   .at-latido::after { animation: at-latir 1.6s var(--ease-out) infinite; }
-  .at-pausa,
-  .at-pausa::after { animation-play-state: paused; }
 
   @keyframes at-aparecer {
     from { opacity: 0; transform: translateY(6px); }
     to { opacity: 1; transform: none; }
-  }
-  @keyframes at-destello {
-    from { background-color: hsl(var(--primary-soft-hover)); }
-    to { background-color: transparent; }
-  }
-  @keyframes at-llenar {
-    from { transform: scaleX(0); }
-    to { transform: scaleX(1); }
-  }
-  @keyframes at-crecer {
-    from { transform: scaleY(0); }
-    to { transform: scaleY(1); }
   }
   @keyframes at-latir {
     0% { opacity: 0.55; transform: scale(1); }

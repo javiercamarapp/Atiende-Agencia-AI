@@ -9,6 +9,8 @@ const ETIQUETAS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 
 async function auditar(page: Page): Promise<string[]> {
   await expect(page.locator("main .sk-carga")).toHaveCount(0);
+  await page.waitForLoadState("networkidle"); // los datos ya llegaron: ninguna tarjeta queda a media entrada
+  await expect(page.locator("main .sk-carga")).toHaveCount(0);
   await esperarAnimaciones(page);
   // El mapa es de Leaflet y sus mosaicos llegan de fuera: se audita aparte de axe.
   // `label-content-name-mismatch` es experimental y cuenta como texto visible las iniciales, el atajo «Ctrl K» y la cifra del anillo, que van

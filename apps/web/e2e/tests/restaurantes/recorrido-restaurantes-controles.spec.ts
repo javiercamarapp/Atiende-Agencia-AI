@@ -66,7 +66,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
   test("Pedidos: Vista previa del ticket de cocina abre un dialogo con el pedido", async ({ page, vigilante }) => {
     await ir(page, "/pedidos");
-    await elegirOpcion(main(page).locator('[data-testid^="pedido-"]').filter({ hasText: "Marisol Pech" }).first(), "Vista previa");
+    await elegirOpcion(main(page).locator('[data-testid^="pedido-"]').filter({ hasText: "Marisol Pech" }).first(), "Vista previa del ticket");
     await expect(dialogo(page)).toBeVisible();
     await expect(dialogo(page)).toContainText("Marisol Pech");
     await page.keyboard.press("Escape");
@@ -160,7 +160,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
   test("Clientes: la busqueda pide customers?search= y la fila abre la ficha", async ({ page, mock, vigilante }) => {
     await ir(page, "/clientes");
     await mock.limpiarRegistro();
-    await page.getByLabel("Buscar").fill("Marisol");
+    await main(page).getByLabel("Buscar").fill("Marisol");
     await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "search=Marisol" })).length).toBeGreaterThan(0);
     await main(page).getByRole("link", { name: /Marisol Pech/ }).click();
     await expect(page.getByRole("heading", { name: "Marisol Pech" })).toBeVisible();

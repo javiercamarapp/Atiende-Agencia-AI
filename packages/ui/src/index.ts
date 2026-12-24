@@ -121,7 +121,6 @@ export type { CardProps, CardTono, CardVariante } from "./components/ui/card.js"
 export { Panel, Card, CardHeader, CardFooter, CardTitle, CardDescription, CardContent } from "./components/ui/card.js";
 export { Badge, badgeVariants, type BadgeProps } from "./components/ui/badge.js";
 export { StatusBadge, STATUS_TONES, statusTone, type StatusBadgeProps, type StatusTone } from "./components/ui/status-badge.js";
-export { KindBadge, KIND_TIPOS, KIND_ETIQUETAS, type KindBadgeProps, type KindTipo } from "./components/ui/kind-badge.js";
 export {
   Table,
   TableHeader,

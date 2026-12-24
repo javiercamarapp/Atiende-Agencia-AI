@@ -293,7 +293,6 @@
 .cop-hist-cabecera { padding-right: 56px; }
 .cop-hist-cerrar.cop-hist-cerrar:hover { background-color: hsl(var(--soft)); color: hsl(var(--foreground)); }
 .cop-hist-cerrar.cop-hist-cerrar:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
-.cop-en-linea { display: inline; }
 
 /* Fila superior: «Chat nuevo» (primario suave) y el buscador lado a lado. */
 .cop-hist-arriba.cop-hist-arriba {

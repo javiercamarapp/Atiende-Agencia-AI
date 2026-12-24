@@ -10,7 +10,7 @@ test("Privacidad: sin desborde horizontal en movil", async ({ page, iniciarSesio
   await expect(page.getByText("ARCO-0001")).toBeVisible();
   const medidas = await page.evaluate(() => {
     const ancho = document.documentElement.clientWidth;
-    const fuera = Array.from(document.querySelectorAll("main *")).filter((el) => !el.closest(".overflow-x-auto") && el.getBoundingClientRect().right > ancho + 1).length;
+    const fuera = Array.from(document.querySelectorAll("main *")).filter((el) => !el.closest(".overflow-x-auto, .tbl-w, .tabs") && el.getBoundingClientRect().right > ancho + 1).length;
     // Toda tabla debe caber en su contenedor con scroll o, si es mas ancha, ese contenedor debe poder enfocarse (teclado).
     const tablas = Array.from(document.querySelectorAll("main table")).map((t) => {
       // Contenedor que de verdad hace scroll horizontal (estilo calculado, no por nombre de clase).

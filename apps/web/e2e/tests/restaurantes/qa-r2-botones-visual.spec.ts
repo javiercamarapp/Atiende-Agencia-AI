@@ -60,9 +60,9 @@ test.describe("restaurantes R2 botones: matriz visual de ficha, 404 y dialogos @
     defectos.push(...(await medirDialogo(page, dialogo(page, "Reglas del autopiloto"), "Reglas del autopiloto", /Guardar/)));
     await elegirOpcion(tarjeta, "Cancelar pedido");
     defectos.push(...(await medirDialogo(page, dialogo(page, "¿Cancelar este pedido?"), "Cancelar pedido", "Sí, cancelar pedido")));
-    await elegirOpcion(tarjeta, "Historial");
+    await elegirOpcion(tarjeta, "Historial del pedido");
     defectos.push(...(await medirDialogo(page, dialogo(page), "Historial del pedido", /Cerrar/)));
-    await elegirOpcion(tarjeta, "Vista previa");
+    await elegirOpcion(tarjeta, "Vista previa del ticket");
     defectos.push(...(await medirDialogo(page, dialogo(page), "Ticket de cocina", /Imprimir|Reimprimir/)));
 
     expect(defectos, "defectos visuales").toEqual([]);

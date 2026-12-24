@@ -505,7 +505,7 @@ export function VerticalShell({
       <div className="sk-col" ref={fijarMarco}>
         <header className="sk-top" data-muchos={sections.length > 5 ? "" : undefined}>
           <div className="sk-marca">
-            <Link to={inicio} aria-label={`atiende · ${header.title}`}>
+            <Link to={inicio} aria-label={["atiende", header.title].join(" · ")}>
               <AtiendeWordmark variante="tinta" tamano="sidebar" />
             </Link>
             {marca ? (

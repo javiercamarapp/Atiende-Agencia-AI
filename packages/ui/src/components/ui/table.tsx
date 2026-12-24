@@ -2,13 +2,25 @@ import * as React from "react";
 
 import { cn } from "../../lib/utils";
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="tbl-w w-full min-w-0">
+/** La tabla que no cabe se desplaza dentro de su contenedor, y ese contenedor se alcanza con el teclado. */
+const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(({ className, ...props }, ref) => {
+  const marco = React.useRef<HTMLDivElement>(null);
+  const [desplaza, setDesplaza] = React.useState(false);
+  React.useEffect(() => {
+    const el = marco.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const medir = () => setDesplaza(el.scrollWidth > el.clientWidth + 1);
+    const o = new ResizeObserver(medir);
+    o.observe(el);
+    if (el.firstElementChild) o.observe(el.firstElementChild);
+    return () => o.disconnect();
+  }, []);
+  return (
+    <div ref={marco} tabIndex={desplaza ? 0 : undefined} className="tbl-w w-full min-w-0">
       <table ref={ref} className={cn("tbl caption-bottom", className)} {...props} />
     </div>
-  ),
-);
+  );
+});
 Table.displayName = "Table";
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(

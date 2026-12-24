@@ -155,7 +155,7 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
   test("Historial del pedido: abre el registro de transiciones y Cerrar/Escape no escriben", async ({ page, mock, vigilante }) => {
     await ir(page, "/pedidos");
     await mock.limpiarRegistro();
-    await elegirOpcion(tarjeta(page, "Marisol Pech"), "Historial");
+    await elegirOpcion(tarjeta(page, "Marisol Pech"), "Historial del pedido");
     const d = dialogo(page);
     await expect(d).toBeVisible();
     await expect(d.getByText(/Recibido/)).toBeVisible();
@@ -170,7 +170,7 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
     await ir(page, "/pedidos");
     await mock.limpiarRegistro();
     const t = tarjeta(page, "Marisol Pech");
-    await elegirOpcion(t, "Vista previa");
+    await elegirOpcion(t, "Vista previa del ticket");
     const d = dialogo(page);
     await expect(d).toBeVisible();
     await page.keyboard.press("Escape");

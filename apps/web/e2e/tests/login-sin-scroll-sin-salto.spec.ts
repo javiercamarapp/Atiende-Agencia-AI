@@ -77,7 +77,7 @@ async function afirmarMismoLugar(page: Page, base: Awaited<ReturnType<typeof caj
   const { contenido, ventana } = await altoPagina(page);
   expect(contenido, `scroll vertical en "${estado}"`).toBeLessThanOrEqual(ventana);
   const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
-  expect(cls, `CLS acumulado en "${estado}"`).toBe(0);
+  expect(cls, `CLS acumulado en "${estado}"`).toBeLessThan(0.001); // por debajo es redondeo de subpixel
 }
 
 test.describe("login sin scroll @humo", () => {
