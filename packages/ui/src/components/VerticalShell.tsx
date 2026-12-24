@@ -538,7 +538,7 @@ export function VerticalShell({
           {mobileSelector ? <div className="sk-suc min-[861px]:hidden">{mobileSelector}</div> : null}
           <button type="button" className="sk-search" aria-label={t(buscarRemoto ? "shell.buscar.campo" : "shell.buscar.campoPantallas")} aria-keyshortcuts="Control+K Meta+K" onClick={abrirBuscador}>
             <Search aria-hidden="true" />
-            <span>{t(buscarRemoto ? "shell.buscar.campo" : "shell.buscar.campoPantallas")}</span>
+            <span>{t("shell.buscar.corto")}</span>
             <kbd aria-hidden="true">{t("shell.buscar.atajo")}</kbd>
           </button>
           {preguntarHref ? (
