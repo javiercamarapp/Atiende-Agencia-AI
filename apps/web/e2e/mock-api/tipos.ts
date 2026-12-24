@@ -1,9 +1,8 @@
 // Tipos del servidor de API simulada para las pruebas E2E de apps/web.
 // Sin dependencias externas: solo Node. NUNCA apunta a la base ni a Supabase reales y no usa secretos.
 
-/** Solo `restaurantes` tiene API simulada (ver `VERTICALES` en personas.ts). Las demas siguen en el tipo porque specs de
- *  apps/web/e2e-ds3 aun las nombran; sus pruebas no tienen fixtures. */
-export type Vertical = "restaurantes" | "hoteles" | "rentas" | "despachos" | "licitaciones" | "citas";
+/** Unico giro con API simulada (ver `VERTICALES` en personas.ts). */
+export type Vertical = "restaurantes";
 
 /** Roles de organizacion de restaurantes que usan las fixtures. */
 export type Rol = "owner" | "admin" | "staff" | "repartidor";

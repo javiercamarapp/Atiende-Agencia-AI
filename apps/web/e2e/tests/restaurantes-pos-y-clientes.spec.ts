@@ -19,7 +19,7 @@ test.describe("restaurantes comandas al POS", () => {
     // 2) La insignia lleva a la cola; sin POS conectado el estado es honesto y el selector de modo esta deshabilitado.
     await insignia.click();
     await expect(page).toHaveURL(new RegExp(`${BASE}/comandas-pos$`));
-    await expect(page.getByTestId("pos-no-conectado")).toContainText("SoftRestaurant no conectado: requiere la API del distribuidor");
+    await expect(page.getByTestId("pos-no-conectado")).toContainText("SoftRestaurant aún no está conectado");
     await expect(page.locator("#pos-modo")).toBeDisabled();
     const tarjeta = page.getByTestId("comanda-cmd-3001");
     await expect(tarjeta).toContainText("Marisol Pech");

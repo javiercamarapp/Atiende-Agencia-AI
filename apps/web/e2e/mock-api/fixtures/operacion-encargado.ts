@@ -9,6 +9,7 @@ import type { CrearPedidoOperadorEntrada } from "../../../../../packages/domain-
 import type { AccionDisponible, ColaSalida, TarjetaPedido } from "../../../../../packages/domain-restaurantes/src/operacion/contratos.ts";
 import type { Peticion, Ruta } from "../tipos.ts";
 import { conContrato, errorApi } from "./operacion-comun.ts";
+import { listoEnTablero } from "./restaurantes-cobro.ts";
 import { rutasRestaurantesPanel } from "./restaurantes-panel.ts";
 
 const BASE = "/v1/restaurantes/:id/admin";
@@ -43,7 +44,6 @@ function acciones(m: PedidoMock): AccionDisponible[] {
   if (m.estado === "preparando" && m.canal === "recoger") return ["listo", "cancelar"];
   if (m.estado === "preparando") return m.listoAt ? ["salio", "cancelar"] : ["listo", "cancelar"];
   if (m.estado === "listo_para_recoger") return ["entregar", "cancelar"];
-  if (m.estado === "en_camino") return ["entregar", "marcar_problema"];
   return [];
 }
 
@@ -80,11 +80,12 @@ const ENVIO = 30;
 /** Una colonia fuera de cobertura para probar el aviso rojo. */
 const COLONIA_SIN_COBERTURA = "Zona sin reparto";
 
-function cotizar(entrada: { canal: string; items: Array<{ cantidad: number }>; direccion?: { colonia?: string | null } | null }) {
+function cotizar(entrada: { canal: string; items: ReadonlyArray<{ cantidad: number }>; direccion?: { colonia?: string | null } | null }) {
   const subtotal = entrada.items.reduce((s, i) => s + i.cantidad * PRECIO_UNITARIO, 0);
   const envio = entrada.canal === "domicilio" ? ENVIO : 0;
   const dentro = !(entrada.canal === "domicilio" && entrada.direccion?.colonia === COLONIA_SIN_COBERTURA);
-  return { cotizacion: { subtotal, envio, total: subtotal + envio, tiempoEstimadoMin: entrada.canal === "domicilio" ? [60, 65] : [25, 35] }, cobertura: { dentro } };
+  const descuento = subtotal >= 300 ? 50 : 0;
+  return { cotizacion: { subtotal, envio, descuento, promocion: descuento ? "Martes de $50 menos" : null, envioPorConfirmar: false, total: subtotal + envio - descuento, tiempoEstimadoMin: entrada.canal === "domicilio" ? [60, 65] : [25, 35] }, cobertura: { dentro } };
 }
 
 const rutasCaptura: readonly Ruta[] = [
@@ -96,8 +97,7 @@ const rutasCaptura: readonly Ruta[] = [
       const v = esquemaCotizarPedidoOperador.validar(p.cuerpo);
       if (!v.ok) return errorApi(400, "validation_error", "Cuerpo de cotización inválido.");
       const r = cotizar(v.valor);
-      if (!r.cobertura.dentro) return errorApi(422, "fuera_de_cobertura", "Esa dirección está fuera de la zona de reparto.");
-      return conContrato(esquemaRespuestaCotizar, r);
+      return conContrato(esquemaRespuestaCotizar, r.cobertura.dentro ? r : { ...r, cobertura: { dentro: false, sucursalAlterna: { nombre: "Centro", telefono: "999 555 0111" } } });
     },
   },
   {
@@ -126,6 +126,7 @@ const rutasCaptura: readonly Ruta[] = [
       if (repetido) return conContrato(esquemaRespuestaCrearPedido, { ...(repetido.respuesta as object), yaAplicado: true }, 200);
       if (!entrada.forzarDuplicado && hechos.some((h) => h.huella === huella)) return errorApi(409, "pedido_duplicado_reciente", "Hay un pedido igual de hace menos de 10 minutos.");
       const r = cotizar(entrada);
+      if (!r.cobertura.dentro) return errorApi(422, "fuera_de_cobertura", "Esa dirección está fuera de la zona de reparto.");
       const lista = pedidos(p);
       const numero = Math.max(150, ...lista.map((m) => m.numero)) + 1;
       const preparando = entrada.confirmarYa ?? true;
@@ -135,7 +136,7 @@ const rutasCaptura: readonly Ruta[] = [
         resumenItems: `${entrada.items.reduce((s, i) => s + i.cantidad, 0)} piezas`, total: r.cotizacion.total, creadoEn: ahora, aceptadoEn: preparando ? ahora : null,
         listoAt: null, salioAt: null, repartidorId: null, sinAviso: !entrada.consentimientoWhatsapp.otorgado,
       });
-      const aviso = entrada.consentimientoWhatsapp.otorgado ? { estado: "encolado", plantilla: preparando ? "pedido_confirmado" : "pedido_recibido", motivo: null } : { estado: "omitido", plantilla: null, motivo: "sin_consentimiento" };
+      const aviso = entrada.consentimientoWhatsapp.otorgado ? { estado: preparando ? "encolado" : "al_confirmar", plantilla: null, motivo: null } : { estado: "omitido", plantilla: null, motivo: "sin_consentimiento" };
       const respuesta = {
         pedido: { id: uuid(numero), numero, estado: preparando ? "preparando" : "pending", total: r.cotizacion.total, source: "admin", canalCaptura: entrada.canalCaptura, capturadoPor: null },
         cotizacion: r.cotizacion,
@@ -169,6 +170,7 @@ const rutasViajes: readonly Ruta[] = [
           { id: CHOFER_LUIS, nombre: "Luis (prueba)", activos: activos(CHOFER_LUIS), disponible: true, sugerido: true },
           { id: CHOFER_PEDRO, nombre: "Pedro (prueba)", activos: activos(CHOFER_PEDRO), disponible: false, sugerido: false },
         ],
+        puedeDespachar: true,
         actualizadoEn: new Date().toISOString(),
       });
     },
@@ -227,10 +229,9 @@ export const rutasOperacionEncargado: readonly Ruta[] = [
       // Un pedido que no es de la cola del panel lo atiende la fixture del panel de escritorio (Pedidos): esta ruta se registra antes y le cede el paso.
       if (!m) return rutaPatchEstadoEscritorio.manejador(p);
       const destino = String((p.cuerpo as { status?: unknown } | null)?.status ?? "");
-      if (destino === "en_camino") return errorApi(422, "usar_despacho", "Para sacar un pedido a reparto usa Viajes.");
       if (m.estado === destino) return { yaAplicado: true };
       const valido = (m.estado === "pending" && destino === "preparando") || (m.estado === "listo_para_recoger" && destino === "entregado");
-      if (!valido) return errorApi(409, "estado_cambio", `El pedido ya está en ${m.estado}.`);
+      if (!valido) return errorApi(409, "conflict", `El pedido ya está en ${m.estado}.`);
       m.estado = destino as PedidoMock["estado"];
       if (destino === "preparando") m.aceptadoEn = new Date().toISOString();
       return { yaAplicado: false };
@@ -243,7 +244,7 @@ export const rutasOperacionEncargado: readonly Ruta[] = [
     roles: ["owner", "admin", "staff"],
     manejador: (p) => {
       const m = buscar(p);
-      if (!m) return errorApi(404, "not_found", "Pedido no encontrado.");
+      if (!m) return listoEnTablero(p) ?? errorApi(404, "not_found", "Pedido no encontrado.");
       if (m.estado !== "preparando") return errorApi(409, "estado_cambio", `El pedido ya está en ${m.estado}.`);
       const yaAplicado = m.listoAt !== null;
       if (!m.listoAt) m.listoAt = new Date().toISOString();

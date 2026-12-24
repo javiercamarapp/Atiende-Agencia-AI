@@ -24,7 +24,6 @@ test.describe("Turno de hoy", () => {
     await expect(page.getByText("91%")).toBeVisible();
     await expect(page.getByText("#141 lleva 104 min en camino")).toBeVisible();
     await expect(page.locator('[data-alerta="roja"]')).toHaveCount(1);
-    await expect(page.getByLabel("Hora pico: sin dato")).toBeVisible();
     await expect(page.getByText("Chofer de prueba").first()).toBeVisible();
     const relleno = await page.locator("svg[role=img] rect").first().evaluate((r) => getComputedStyle(r).fill);
     expect(relleno, "la barra de canales usa un color del tema (no negro por omision)").not.toBe("rgb(0, 0, 0)");

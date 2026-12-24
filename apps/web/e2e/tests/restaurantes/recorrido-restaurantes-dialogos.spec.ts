@@ -89,8 +89,8 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
 
   test("Promociones > Editar vigencia: guardar hace exactamente un PATCH con las fechas", async ({ page, mock, vigilante }) => {
     await ir(page, "/promociones");
-    await main(page).getByRole("button", { name: "Editar vigencia" }).click();
-    const d = dialogo(page, "Editar vigencia");
+    await main(page).getByRole("button", { name: "Cambiar fechas" }).click();
+    const d = dialogo(page, "Cambiar fechas");
     await d.getByLabel("Vigente hasta").fill("2028-01-31");
     await mock.limpiarRegistro();
     await d.getByRole("button", { name: "Guardar" }).click();
@@ -134,9 +134,9 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
   const FORMULARIOS = [
     { sub: "/productos", disparador: "Nueva categoría", nombre: "Nueva categoría" },
     { sub: "/productos", disparador: "Nuevo producto", nombre: "Nuevo producto" },
-    { sub: "/promociones", disparador: "Crear un código nuevo", nombre: "Crear un código nuevo" },
-    { sub: "/promociones", disparador: "Editar vigencia", nombre: "Editar vigencia" },
-    { sub: "/staff", disparador: "Invitar a alguien", nombre: "Invitar a alguien nuevo" },
+    { sub: "/promociones", disparador: "Nueva promoción", nombre: "Nueva promoción" },
+    { sub: "/promociones", disparador: "Cambiar fechas", nombre: "Cambiar fechas" },
+    { sub: "/staff", disparador: "Invitar a alguien", nombre: "Invitar a alguien" },
   ] as const;
 
   for (const f of FORMULARIOS) {

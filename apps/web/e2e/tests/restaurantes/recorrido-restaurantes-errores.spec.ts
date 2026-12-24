@@ -16,7 +16,7 @@ interface Caso {
 }
 
 const CASOS: readonly Caso[] = [
-  { sub: "", ruta: /\/kpis\/sales(\?|$)/, listo: (p) => p.getByText("Número de órdenes") },
+  { sub: "", ruta: /\/kpis\/sales(\?|$)/, listo: (p) => p.getByText("Número de pedidos") },
   { sub: "/pedidos", ruta: "/orders?status=pending", listo: (p) => p.getByText("Marisol Pech").first() },
   { sub: "/historial", ruta: "/orders", listo: (p) => p.getByText("Marisol Pech").first() },
   { sub: "/productos", ruta: "/products", listo: (p) => p.getByText("Tacos al pastor (orden)").first() },
@@ -29,7 +29,7 @@ const CASOS: readonly Caso[] = [
   { sub: "/auditoria", ruta: "/auditoria", listo: (p) => p.getByTitle("producto.precio_actualizado") },
   { sub: "/turnos", ruta: "/turnos", listo: (p) => p.getByRole("button", { name: "Guardar turnos" }) },
   { sub: "/conversaciones", ruta: "/conversaciones?", listo: (p) => p.getByRole("button", { name: /WhatsApp · \+529995550101/ }) },
-  { sub: "/privacidad", ruta: "/privacidad/configuracion", listo: (p) => p.getByRole("button", { name: "Guardar configuración" }), bug: "BUG-E2E-REST-003: Privacidad muestra la falla de carga de la configuracion como texto suelto, sin EstadoError ni Reintentar (pages/Privacidad.tsx:119)" },
+  { sub: "/privacidad", ruta: "/privacidad/configuracion", listo: (p) => p.getByRole("button", { name: "Guardar" }), bug: "BUG-E2E-REST-003: Privacidad muestra la falla de carga de la configuracion como texto suelto, sin EstadoError ni Reintentar (pages/Privacidad.tsx:119)" },
   { sub: "/agente-whatsapp", ruta: "/whatsapp/kpi", listo: (p) => p.getByLabel("Periodo"), status: 500 },
   { sub: "/configuracion", ruta: "/config/zonas", listo: (p) => p.getByRole("button", { name: "Quitar zona Centro" }) },
   { sub: "/repartidor", ruta: "/repartidor/orders", listo: (p) => p.getByText("Marisol Pech").first(), sinShell: true },

@@ -9,13 +9,9 @@ import { esperarAnimaciones } from "../helpers/esperas.ts";
 import { expect, test, URL_API } from "../helpers/fixtures.ts";
 
 test.describe("publicas @humo", () => {
-  test("selector de vertical: enlaza al login de restaurantes y al alta", async ({ page, vigilante }) => {
+  test("la raíz lleva al acceso del restaurante, con su alta", async ({ page, vigilante }) => {
     await page.goto("/");
-    await expect(page.getByRole("heading", { name: "¿A qué negocio quieres entrar?" })).toBeVisible();
-    for (const v of VERTICALES) {
-      await expect(page.locator(`a[href="/${v}/login"]`)).toBeVisible();
-    }
-    // Alta autoservicio de restaurantes: CTA de registro.
+    await expect(page).toHaveURL(/\/restaurantes\/login$/);
     await expect(page.locator('a[href="/restaurantes/registro"]')).toBeVisible();
     await afirmarUnSoloMain(page);
     vigilante.verificar();
@@ -27,7 +23,7 @@ test.describe("publicas @humo", () => {
       await expect(page.getByRole("heading", { level: 1 })).toContainText(`atiende ${v}`);
       // El mock reporta Google sin configurar: el boton debe estar deshabilitado con explicacion, no fingir que funciona.
       await expect(page.getByRole("button", { name: "Continuar con Google" })).toBeDisabled();
-      await expect(page.getByText("Google: pendiente de configurar en este entorno.")).toBeVisible();
+      await expect(page.getByText("Entrar con Google no está disponible por ahora.")).toBeVisible();
       await expect(page.getByRole("button", { name: "Continuar con correo" })).toBeEnabled();
       await afirmarUnSoloMain(page);
 

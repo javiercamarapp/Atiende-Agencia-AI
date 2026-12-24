@@ -111,7 +111,7 @@ test.describe("captura de Pedidos de restaurantes @captura", () => {
   test("Programadas: pantalla completa con la hora y «en X»", async ({ page, vigilante }, info) => {
     await ir(page, "/pedidos");
     await main(page).getByRole("tab", { name: "Programadas" }).click();
-    await expect(main(page).getByText("Se promueven a Recibidas automáticamente 30 min antes de su hora")).toBeVisible();
+    await expect(main(page).getByText("Pasan solas a Recibidas 30 min antes de su hora")).toBeVisible();
     await expect(main(page).getByText("Lucia Xool")).toBeVisible();
     await expect(page.locator(".leaflet-container")).toHaveCount(0);
     await sana(page, "pedidos programadas");

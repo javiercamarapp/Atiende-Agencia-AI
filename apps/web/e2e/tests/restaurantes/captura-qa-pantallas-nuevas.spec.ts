@@ -187,16 +187,16 @@ for (const vista of VISTAS) {
     test("horarios: «Envio a domicilio» de la sucursal (tabulador)", async ({ page, iniciarSesion }) => {
       await iniciarSesion("restaurantes", "owner");
       await ir(page, "/horarios");
-      await main(page).getByRole("button", { name: "Editar horario, mínimos y puentes" }).click();
+      await main(page).getByRole("button", { name: "Editar horario y reglas" }).click();
       const envio = main(page).getByRole("region", { name: "Envío a domicilio" });
       await expect(envio).toBeVisible();
       // Con tarifa: el tabulador por km aparece debajo (la tarifa del mock vive en memoria del proceso).
-      await envio.getByLabel("Base ($)").fill("35");
+      await envio.getByLabel("Costo base ($)").fill("35");
       await envio.getByLabel("Km incluidos").fill("3");
-      await envio.getByLabel("Por km adicional ($)").fill("8");
-      await envio.getByLabel("Recargo con lluvia ($)").fill("10");
+      await envio.getByLabel("Cada km extra ($)").fill("8");
+      await envio.getByLabel("Extra con lluvia ($)").fill("10");
       await envio.getByRole("button", { name: "Guardar tarifa" }).click();
-      await expect(envio.getByText("Vista previa del tabulador")).toBeVisible();
+      await expect(envio.getByText("Así se cobraría")).toBeVisible();
       await envio.scrollIntoViewIfNeeded();
       await sana(page, "envio a domicilio");
       await foto(page, "horarios-envio-owner", vista.nombre);
@@ -224,7 +224,7 @@ for (const vista of VISTAS) {
       await iniciarSesion("restaurantes", "owner");
       await ir(page, "/clientes");
       // La lupa no tapa el texto del buscador: el campo conserva el hueco del icono.
-      const buscar = main(page).getByPlaceholder("Buscar por nombre o teléfono…");
+      const buscar = main(page).getByPlaceholder("Nombre o teléfono…");
       expect(await buscar.evaluate((el) => Number.parseFloat(getComputedStyle(el).paddingLeft))).toBeGreaterThanOrEqual(32);
       await sana(page, "clientes");
       await foto(page, "clientes-owner", vista.nombre);

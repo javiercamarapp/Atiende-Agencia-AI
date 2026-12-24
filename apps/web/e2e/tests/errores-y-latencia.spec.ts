@@ -5,7 +5,7 @@ import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 
 const RESUMEN = `/restaurantes/${restaurantes.orgSlug}`;
 // Primera tarjeta de KPI del Resumen: aparece solo cuando las lecturas de /admin/kpis/* ya respondieron.
-const KPI_ORDENES = "Número de órdenes";
+const KPI_ORDENES = "Número de pedidos";
 
 test.describe("errores y latencia @errores", () => {
   test("5xx al cargar sucursales: error visible con Reintentar y reintentar recupera el panel", async ({ page, iniciarSesion, mock, vigilante }) => {

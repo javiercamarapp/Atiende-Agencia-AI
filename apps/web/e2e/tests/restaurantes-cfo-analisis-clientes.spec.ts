@@ -22,7 +22,7 @@ test.describe("restaurantes CFO análisis de clientes @humo", () => {
       await expect(raiz.getByTestId(`bloque-${id}`)).toHaveAttribute("data-estado", "listo");
     }
     await expect(raiz.getByTestId("pareto-texto")).toContainText("El 30 % de tus clientes reúne el 50 % de la venta");
-    await expect(raiz.getByTestId("pendientes-lista")).toContainText("No disponible aún: requiere");
+    await expect(raiz.getByTestId("bloque-pendientes")).toContainText("Aún no se mide");
     await afirmarPantallaSana(page, "CFO · análisis de clientes");
     await afirmarSinScrollHorizontal(page);
     vigilante.verificar();
@@ -41,8 +41,8 @@ test.describe("restaurantes CFO análisis de clientes @humo", () => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`${BASE}/analisis-clientes?${RANGO}`);
     const bloque = page.getByTestId("bloque-reactivacion");
-    await expect(bloque.getByText("Otorgado").first()).toBeVisible();
-    await expect(bloque.getByText("Revocado").first()).toBeVisible();
+    await expect(bloque.getByText("Con permiso").first()).toBeVisible();
+    await expect(bloque.getByText("Pidió no recibir").first()).toBeVisible();
     const texto = await bloque.innerText();
     expect(texto).not.toMatch(/@|\+?\d{10}/);
     expect(await page.getByTestId("cfo-analisis-clientes").getByRole("button", { name: /preparar campaña|enviar/i }).count()).toBe(0);
@@ -53,7 +53,7 @@ test.describe("restaurantes CFO análisis de clientes @humo", () => {
   test("un rol sin acceso al CFO no ve el análisis", async ({ page, iniciarSesion }) => {
     await iniciarSesion("restaurantes", "staff");
     await page.goto(`${BASE}/analisis-clientes?${RANGO}`);
-    await expect(page.getByText("Tu rol no tiene acceso al CFO").first()).toBeVisible();
+    await expect(page.getByText("Tu rol no tiene acceso a Estadísticas").first()).toBeVisible();
     await expect(page.getByTestId("cfo-analisis-clientes")).toHaveCount(0);
   });
 });

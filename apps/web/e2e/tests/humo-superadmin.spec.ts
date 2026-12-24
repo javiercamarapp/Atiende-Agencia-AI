@@ -10,7 +10,7 @@ test.describe("superadmin @humo", () => {
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await expect(page.getByTestId("kpi-mrr")).toContainText("$48,900");
     await expect(page.getByTestId("kpi-mrr")).toContainText("$1,000,000");
-    await expect(page.getByText("Operaciones atendidas", { exact: true })).toBeVisible();
+    await expect(page.getByText("Pedidos atendidos", { exact: true })).toBeVisible();
     // SA-L-01: el listado de organizaciones ya no es la raiz; vive en su propia ruta.
     await page.goto("/superadmin/organizaciones");
     await afirmarPantallaSana(page, "organizaciones");
@@ -22,7 +22,7 @@ test.describe("superadmin @humo", () => {
 
   test("resumen: 'Entrar' abre el dialogo con motivo; Cancelar y Escape no escriben; el parte diario vive en su ruta", async ({ page, iniciarSesion, mock, vigilante }) => {
     await iniciarSesion("superadmin");
-    await expect(page.getByText("Orquestación de agentes")).toBeVisible();
+    await expect(page.getByText("Costo por agente")).toBeVisible();
     // Cero botones muertos: no existe /superadmin/analitica, asi que la pildora no se pinta.
     await expect(page.getByRole("link", { name: /Ver analítica/ })).toHaveCount(0);
     const entrar = page.getByRole("button", { name: /^Entrar a / }).first();
@@ -44,8 +44,8 @@ test.describe("superadmin @humo", () => {
     await page.goto("/superadmin/costos-facturacion");
     await afirmarPantallaSana(page, "consumo y costos");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText("Consumo y costos");
-    await expect(page.getByText("Gasto de IA histórico")).toBeVisible();
-    await page.getByRole("tab", { name: "P&L" }).click();
+    await expect(page.getByText("Gasto de IA hasta hoy")).toBeVisible();
+    await page.getByRole("tab", { name: "Resultados" }).click();
     await expect(page).toHaveURL(/\/superadmin\/costos-facturacion\?tab=pyl$/);
     await page.goto("/superadmin/contratos");
     await expect(page).toHaveURL(/\/superadmin\/costos-facturacion\?tab=contratos$/);
@@ -56,8 +56,8 @@ test.describe("superadmin @humo", () => {
     await afirmarPantallaSana(page, "consumo de IA");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await expect(page.getByRole("tab", { name: "Consumo de IA" })).toHaveAttribute("aria-selected", "true");
-    await expect(page.getByText("Gasto de hoy por rol / agente")).toBeVisible();
-    await expect(page.getByText("sin techo").first()).toBeVisible();
+    await expect(page.getByText("Gasto de hoy por agente")).toBeVisible();
+    await expect(page.getByText("sin tope").first()).toBeVisible();
     // El Dashboard CFO se retiro: su ruta vieja vuelve a Consumo y costos.
     await page.goto("/superadmin/cfo");
     await expect(page).toHaveURL(/\/superadmin\/costos-facturacion$/);
@@ -74,8 +74,8 @@ test.describe("superadmin @humo", () => {
     const fila = page.locator("[data-org-id]").filter({ hasText: "Taqueria El Faro" });
     await expect(fila).toBeVisible();
     if ((page.viewportSize()?.width ?? 0) >= 768) {
-      const tabla = page.getByRole("table", { name: "Organizaciones" });
-      for (const col of ["Organización", "Plan", "Operaciones 30 d", "Costo IA 30 d", "Margen"]) await expect(tabla.getByRole("columnheader", { name: new RegExp(col) })).toBeVisible();
+      const tabla = page.getByRole("table", { name: "Cuentas" });
+      for (const col of ["Cuenta", "Plan", "Pedidos 30 d", "Costo IA 30 d", "Margen"]) await expect(tabla.getByRole("columnheader", { name: new RegExp(col) })).toBeVisible();
     }
     await expect(page.getByTestId("hbars")).toBeVisible();
 
@@ -95,18 +95,18 @@ test.describe("superadmin @humo", () => {
     await afirmarPantallaSana(page, "ficha de organizacion");
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(/Taqueria El Faro/);
     for (const titulo of ["Uso · últimos 30 días", "Costo"]) await expect(page.getByRole("heading", { level: 2, name: titulo, exact: true })).toBeVisible();
-    for (const titulo of ["Membresías", "Últimos errores", "Facturación y contrato"]) await expect(page.getByText(titulo, { exact: true })).toBeVisible();
+    for (const titulo of ["Accesos por rol", "Errores recientes", "Facturación y contrato"]) await expect(page.getByText(titulo, { exact: true })).toBeVisible();
     // 1df7f3a14: la ficha ya no pinta el checklist de onboarding (ni la tabla su columna).
     await expect(page.getByText(/^Onboarding · \d+\/\d+$/)).toHaveCount(0);
 
     // Una organizacion inexistente: 404 honesto, no una pantalla en blanco.
     await page.goto("/superadmin/organizaciones/00000000-0000-4000-8000-000000000000");
-    await expect(page.getByText("No encontramos esta organización")).toBeVisible();
+    await expect(page.getByText("No encontramos esta cuenta")).toBeVisible();
 
     // La ruta vieja de gestion redirige a la pestana, sin 404; la pestana monta la gestion de siempre.
     await page.goto("/superadmin/gestion-organizaciones");
     await expect(page).toHaveURL(/\/superadmin\/organizaciones\?tab=gestion$/);
-    await expect(page.getByRole("button", { name: /Alta de organización/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Dar de alta una cuenta/ })).toBeVisible();
     vigilante.verificar();
   });
 
@@ -147,8 +147,8 @@ test.describe("superadmin @humo", () => {
   test("panel de agentes: una corrida abre su traza con el error redactado", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("superadmin");
     await page.goto("/superadmin/agentes");
-    await page.getByText("/internal/restaurantes/promover-programados").first().click();
-    const traza = page.getByRole("dialog", { name: "Traza de la corrida" });
+    await page.getByText("Activar pedidos programados", { exact: true }).first().click();
+    const traza = page.getByRole("dialog", { name: "Detalle de la ejecución" });
     await expect(traza.getByText("timeout de la base al promover pedidos programados")).toBeVisible();
     vigilante.verificar();
   });

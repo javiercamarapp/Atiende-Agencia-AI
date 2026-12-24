@@ -86,7 +86,7 @@ test.describe("restaurantes: avisos y cierres @recorrido", () => {
     await iniciarSesion("restaurantes", "staff");
     await mock.limpiarRegistro();
     await ir(page, "/cierres");
-    await expect(main(page).getByText(/Solo los roles/)).toBeVisible();
+    await expect(main(page).getByText(/Solo el dueño o un administrador ve los cierres/)).toBeVisible();
     expect(await mock.buscar({ metodo: "GET", ruta: "/admin/cierres" }), "no debe pedir datos de gestion").toEqual([]);
     vigilante.verificar();
   });

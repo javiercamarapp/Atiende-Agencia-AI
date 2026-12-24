@@ -91,7 +91,7 @@ function solicitudes(estado: EstadoEscenario): Record<string, Solicitud> {
 
 /** Organizacion recien creada: sucursal INACTIVA con el nombre del registro, sin menu, sin horario, sin zonas y sin hitos. */
 function sembrarRestauranteNuevo(estado: EstadoEscenario, s: Solicitud): void {
-  estado.guardar("rest.branches", [{ propertyId: PROP.id, name: s.nombreSucursal, slug: "sucursal-1" }]);
+  estado.guardar("rest.branches", [{ propertyId: PROP.id, name: s.nombreSucursal, slug: "sucursal-1", status: "inactive" }]);
   estado.guardar("rest.sucursal", { propertyId: PROP.id, name: s.nombreSucursal, slug: "sucursal-1", status: "inactive", phone: null, address: null, lat: null, lng: null });
   estado.guardar("rest.categorias", []);
   estado.guardar("rest.productos", []);
@@ -114,6 +114,30 @@ interface SucursalEstado {
   readonly name: string;
   status: "active" | "inactive";
 }
+
+export interface SucursalNueva {
+  readonly propertyId: string;
+  readonly name: string;
+  readonly slug: string;
+  status: "active" | "inactive";
+  phone: string | null;
+  address: string | null;
+  lat: number | null;
+  lng: number | null;
+  menuCopiado: boolean;
+}
+/** Sucursales dadas de alta con el asistente en este escenario (además de la del panel). */
+export function sucursalesNuevas(estado: EstadoEscenario): SucursalNueva[] {
+  return estado.obtener<SucursalNueva[]>("alta.sucursales", () => []);
+}
+
+const PASOS = ["menu", "horario", "zona_de_entrega"] as const;
+/** Pasos hechos de una sucursal nueva: los mismos tres que core.propiedad_pasos_activacion. */
+function hechosDeNueva(p: Peticion, b: SucursalNueva): Record<(typeof PASOS)[number], boolean> {
+  const politica = p.estado.obtener<PoliticaEstado>(`rest.politica.${b.propertyId}`, () => ({ horario: null }));
+  return { menu: b.menuCopiado, horario: (politica.horario?.length ?? 0) > 0, zona_de_entrega: politica.aceptaDomicilio === false || p.estado.obtener<string[]>(`rest.zonasreparto.${b.propertyId}`, () => []).length > 0 };
+}
+const fila = (propertyId: string, nombre: string, hechos: Record<(typeof PASOS)[number], boolean>) => ({ propertyId, nombre, seActivaDesdeElPanel: true, pasos: PASOS.map((id) => ({ id, hecho: hechos[id] })) });
 
 /** Las mismas lecturas que la ruta real (productos disponibles en la sucursal, politica, colonias con cobertura e hitos). */
 function lecturas(p: Peticion) {
@@ -185,12 +209,57 @@ export const rutasRestaurantesAlta: readonly Ruta[] = [
   },
 
   {
+    metodo: "GET",
+    patron: "/v1/restaurantes/:orgSlug/admin/alta-sucursal",
+    roles: GESTION,
+    manejador: (p) => {
+      const l = lecturas(p);
+      const delPanel = l.sucursal.status === "inactive" ? [fila(l.sucursal.propertyId, l.sucursal.name, { menu: l.productosDisponibles > 0, horario: l.tieneHorario, zona_de_entrega: !l.aceptaDomicilio || l.coloniasConCobertura > 0 })] : [];
+      return { disponible: true, sucursales: [...delPanel, ...sucursalesNuevas(p.estado).filter((b) => b.status === "inactive").map((b) => fila(b.propertyId, b.name, hechosDeNueva(p, b)))] };
+    },
+  },
+  {
+    metodo: "POST",
+    patron: "/v1/restaurantes/:orgSlug/admin/alta-sucursal",
+    roles: GESTION,
+    manejador: (p) => {
+      const nombre = String((p.cuerpo as { nombre?: unknown } | undefined)?.nombre ?? "").trim();
+      if (nombre.length < 2 || nombre.length > 120) return validacion("nombre: de 2 a 120 caracteres.");
+      const nuevas = sucursalesNuevas(p.estado);
+      if ([lecturas(p).sucursal.name, ...nuevas.map((b) => b.name)].some((n) => n.toLowerCase() === nombre.toLowerCase())) return conStatus(409, { code: "conflict", message: "ya existe una sucursal/propiedad con ese nombre" });
+      const propertyId = `00000000-0000-4000-8000-${String(nuevas.length + 1).padStart(12, "0")}`;
+      const slug = nombre.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+      nuevas.push({ propertyId, name: nombre, slug, status: "inactive", phone: null, address: null, lat: null, lng: null, menuCopiado: false });
+      return conStatus(201, { propertyId, slug, status: "inactive" });
+    },
+  },
+  {
+    metodo: "POST",
+    patron: "/v1/restaurantes/:prop/admin/sucursales/:branchId/copiar-menu",
+    roles: GESTION,
+    manejador: (p) => {
+      const b = sucursalesNuevas(p.estado).find((x) => x.propertyId === p.params["branchId"]);
+      if (!b) return conStatus(404, { code: "not_found", message: "Sucursal no encontrada." });
+      const copiados = b.menuCopiado ? 0 : 6;
+      b.menuCopiado = true;
+      return { copiados };
+    },
+  },
+  {
     metodo: "POST",
     patron: "/v1/restaurantes/:orgSlug/admin/alta-sucursal/:propertyId/activar",
     roles: GESTION,
     manejador: (p) => {
       const orgSlug = p.params["orgSlug"] ?? "";
       const propertyId = p.params["propertyId"] ?? "";
+      const nueva = sucursalesNuevas(p.estado).find((b) => b.propertyId === propertyId);
+      if (nueva) {
+        const hechos = hechosDeNueva(p, nueva);
+        const faltan = PASOS.filter((x) => !hechos[x]);
+        if (faltan.length > 0) return conStatus(409, { code: "configuracion_incompleta", message: `No se puede activar todavía: faltan pasos obligatorios antes de activar: ${faltan.join("; ")}`, faltantes: faltan });
+        nueva.status = "active";
+        return { propertyId, status: "active", yaEstabaActiva: false };
+      }
       if (!SLUG_RE.test(orgSlug) || !UUID_RE.test(propertyId)) return conStatus(404, { code: "not_found", message: "Sucursal no encontrada." });
       const l = lecturas(p);
       if (orgSlug !== p.persona?.orgSlug || propertyId !== l.sucursal.propertyId) return conStatus(404, { code: "not_found", message: "Sucursal no encontrada." });
@@ -205,6 +274,7 @@ export const rutasRestaurantesAlta: readonly Ruta[] = [
       }
       const yaEstabaActiva = l.sucursal.status === "active";
       l.sucursal.status = "active";
+      for (const b of p.estado.obtener<{ status?: string }[]>("rest.branches", () => [])) b.status = "active";
       return { propertyId: l.sucursal.propertyId, status: "active", yaEstabaActiva };
     },
   },

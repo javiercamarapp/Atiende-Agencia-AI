@@ -30,7 +30,7 @@ test.describe("restaurantes: Resumen @recorrido", () => {
       await route.fulfill({ response: res, json: { ...json, aiAdoptionPct: null } });
     });
     await ir(page, "");
-    await expect(main(page).getByText("Órdenes por canal")).toBeVisible();
+    await expect(main(page).getByText("Pedidos por canal")).toBeVisible();
     await expect(main(page).getByText("0%", { exact: true })).toHaveCount(0);
     vigilante.verificar();
   });

@@ -2,7 +2,7 @@
 // (`/:vertical/auth/google/callback?code=…`) canjea un codigo opaco en POST /auth/exchange-code y luego lee
 // GET /auth/me. Aqui el codigo es "<escenario>~<persona>" (p. ej. "t1~restaurantes-owner") y los tokens
 // repiten ambos datos para aislar el estado por prueba. Ver docs/QA-E2E.md.
-import { fallo } from "../respuestas.ts";
+import { conStatus, fallo } from "../respuestas.ts";
 import { organizacionesDe, resolverPersona } from "../personas.ts";
 import type { Persona, Ruta } from "../tipos.ts";
 import { leerToken } from "../tokens.ts";
@@ -38,8 +38,23 @@ export const rutasAuth: readonly Ruta[] = [
       const [escenario, personaId] = code.split("~");
       const persona = personaId ? resolverPersona(personaId) : null;
       if (!escenario || !persona) return fallo(400, "Codigo invalido o vencido");
+      // Verificación en dos pasos (`sesionOReto`): el escenario `dospasos...` tiene el factor activo y no recibe sesión hasta dar el código.
+      if (escenario.startsWith("dospasos")) return conStatus(403, { code: "second_factor_required", message: "Escribe el código de tu app de autenticación para entrar.", reto: `reto-simulado-${code}`, venceEn: new Date(Date.now() + 300_000).toISOString() });
       const s = sesionDe(persona, escenario, 1);
       return { token: s.token, refreshToken: s.refreshToken };
+    },
+  },
+  {
+    metodo: "POST",
+    patron: "/auth/second-factor",
+    publica: true,
+    manejador: (p) => {
+      const c = (p.cuerpo ?? {}) as { reto?: string; code?: string; backupCode?: string };
+      const [escenario, personaId] = String(c.reto ?? "").replace("reto-simulado-", "").split("~");
+      const persona = personaId ? resolverPersona(personaId) : null;
+      if (!escenario || !persona || c.code === "999999") return conStatus(410, { code: "second_factor_challenge_expired", message: "Se acabó el tiempo o los intentos para escribir el código. Vuelve a iniciar sesión." });
+      if (c.code !== "123456" && c.backupCode !== "AAAA2-AAAA2") return conStatus(422, { code: "second_factor_invalid", message: "El código es incorrecto o ya se usó." });
+      return sesionDe(persona, escenario, 1);
     },
   },
   {

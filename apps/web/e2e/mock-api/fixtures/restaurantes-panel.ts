@@ -5,12 +5,20 @@
 // Solo existe en la API simulada de e2e: jamas se usa contra el backend ni la base reales.
 import { conStatus, fallo } from "../respuestas.ts";
 import { propiedadDe } from "../personas.ts";
-import type { Ruta } from "../tipos.ts";
-import { CLAVES_ALTA } from "./restaurantes-alta.ts";
+import type { Peticion, Ruta } from "../tipos.ts";
+import { CLAVES_ALTA, sucursalesNuevas } from "./restaurantes-alta.ts";
 import { ORDENES_SEMILLA, ENTREGAS_SEMILLA, PROGRAMADOS_SEMILLA } from "./restaurantes.ts";
 
 const PROP = propiedadDe("restaurantes");
 const B = "/v1/restaurantes/:id/admin";
+
+function datosTransferencia(p: Peticion) {
+  const de = (clave: string) => {
+    const texto = p.estado.obtener<string | null>(clave, () => null);
+    return { configurado: texto !== null, texto };
+  };
+  return { disponible: true, cuenta: de("rest.transf.cuenta"), sucursal: de("rest.transf.sucursal") };
+}
 
 type Orden = (typeof ORDENES_SEMILLA)[number];
 type Entrega = (typeof ENTREGAS_SEMILLA)[number];
@@ -74,6 +82,14 @@ function sucursal(p: { estado: { obtener<T>(k: string, s: () => T): T } }) {
   return p.estado.obtener("rest.sucursal", () => ({ propertyId: PROP.id, name: PROP.nombre, slug: "centro", status: "active" as "active" | "inactive", phone: "+529995550100" as string | null, address: "Calle 60 #400, Centro, Merida" as string | null, lat: 20.9674 as number | null, lng: -89.6237 as number | null }));
 }
 
+/** La sucursal de `:branchId`: la del panel o una dada de alta en la prueba (restaurantes-alta.ts). */
+function laSucursal(p: Peticion) {
+  return p.params["branchId"] === PROP.id ? sucursal(p) : sucursalesNuevas(p.estado).find((b) => b.propertyId === p.params["branchId"]);
+}
+const esLaDelPanel = (p: Peticion) => !sucursalesNuevas(p.estado).some((b) => b.propertyId === p.params["branchId"]);
+/** Horario y colonias son de cada sucursal; la del panel conserva la clave de siempre (las pruebas la siembran). */
+const claveDe = (p: Peticion, base: string) => (esLaDelPanel(p) ? base : `${base}.${p.params["branchId"]}`);
+
 // ---------- Avisos y cierres: forma de apps/web/src/verticals/restaurantes/lib/{avisos,cierres}-client.ts ----------
 const EVENTOS_AVISO_MOCK = [
   { tipo: "restaurantes.pedido.nuevo", etiqueta: "Pedido nuevo", descripcion: "Entra un pedido por WhatsApp o voz.", sonidoAplica: true },
@@ -132,7 +148,9 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
       const estado = p.query.get("status");
       // Con varias sucursales sembradas (qa-r2-botones) cada sucursal ve solo sus pedidos, como el servidor real con branchId/propertyId.
       const multisucursal = p.estado.obtener<unknown[]>("rest.branches", () => [{ propertyId: PROP.id, name: PROP.nombre, slug: "centro" }]).length > 1;
-      return { orders: ordenes(p).filter((o) => (estado ? o.status === estado : true) && (!multisucursal || o.propertyId === p.params["id"])), nextCursor: null };
+      const porVerificar = p.query.get("transferencia") === "por_verificar";
+      const sinRevisar = (o: object): boolean => ["pendiente", "por_verificar"].includes(String((o as { pagoTransferenciaEstado?: string }).pagoTransferenciaEstado ?? ""));
+      return { orders: ordenes(p).filter((o) => (estado ? o.status === estado : true) && (!porVerificar || (sinRevisar(o) && o.status !== "cancelado")) && (!multisucursal || o.propertyId === p.params["id"])), nextCursor: null };
     },
   },
   {
@@ -369,13 +387,13 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
 
 
   // ---------- Sucursales ----------
-  { metodo: "GET", patron: `${B}/sucursales`, manejador: (p) => ({ branches: [sucursal(p)] }) },
-  { metodo: "PATCH", patron: `${B}/sucursales/:branchId`, manejador: (p) => { Object.assign(sucursal(p), p.cuerpo ?? {}); return { branch: sucursal(p) }; } },
-  { metodo: "GET", patron: `${B}/sucursales/:branchId`, manejador: (p) => ({ branch: sucursal(p) }) },
-  { metodo: "GET", patron: `${B}/config/sucursales/:branchId/politica`, manejador: (p) => p.estado.obtener("rest.politica", () => ({ horario: [{ dias: [1, 2, 3, 4, 5, 6], abre: "12:00", cierra: "01:00" }], pedidoMinimoDomicilio: 120, pedidoMinimoRecoger: null, propinaPolitica: "solo_tarjeta" })) },
-  { metodo: "PUT", patron: `${B}/config/sucursales/:branchId/politica`, manejador: (p) => { p.estado.guardar("rest.politica", p.cuerpo); return p.cuerpo; } },
-  { metodo: "GET", patron: `${B}/config/sucursales/:branchId/zonas-reparto`, manejador: (p) => ({ zoneIds: p.estado.obtener("rest.zonasreparto", () => [] as string[]) }) },
-  { metodo: "PUT", patron: `${B}/config/sucursales/:branchId/zonas-reparto`, manejador: (p) => { const z = ((p.cuerpo ?? {}) as { zoneIds?: string[] }).zoneIds ?? []; p.estado.guardar("rest.zonasreparto", z); return { zoneIds: z }; } },
+  { metodo: "GET", patron: `${B}/sucursales`, manejador: (p) => ({ branches: [sucursal(p), ...sucursalesNuevas(p.estado)] }) },
+  { metodo: "PATCH", patron: `${B}/sucursales/:branchId`, manejador: (p) => { const b = laSucursal(p); return b ? { branch: Object.assign(b, p.cuerpo ?? {}) } : fallo(404, "Sucursal no encontrada."); } },
+  { metodo: "GET", patron: `${B}/sucursales/:branchId`, manejador: (p) => { const b = laSucursal(p); return b ? { branch: b } : fallo(404, "Sucursal no encontrada."); } },
+  { metodo: "GET", patron: `${B}/config/sucursales/:branchId/politica`, manejador: (p) => p.estado.obtener(claveDe(p, "rest.politica"), () => (esLaDelPanel(p) ? { horario: [{ dias: [1, 2, 3, 4, 5, 6], abre: "12:00", cierra: "01:00" }], pedidoMinimoDomicilio: 120, pedidoMinimoRecoger: null, propinaPolitica: "solo_tarjeta" } : { horario: null, pedidoMinimoDomicilio: null, pedidoMinimoRecoger: null, propinaPolitica: null })) },
+  { metodo: "PUT", patron: `${B}/config/sucursales/:branchId/politica`, manejador: (p) => { p.estado.guardar(claveDe(p, "rest.politica"), p.cuerpo); return p.cuerpo; } },
+  { metodo: "GET", patron: `${B}/config/sucursales/:branchId/zonas-reparto`, manejador: (p) => ({ zoneIds: p.estado.obtener(claveDe(p, "rest.zonasreparto"), () => [] as string[]) }) },
+  { metodo: "PUT", patron: `${B}/config/sucursales/:branchId/zonas-reparto`, manejador: (p) => { const z = ((p.cuerpo ?? {}) as { zoneIds?: string[] }).zoneIds ?? []; p.estado.guardar(claveDe(p, "rest.zonasreparto"), z); return { zoneIds: z }; } },
   { metodo: "GET", patron: `${B}/config/sucursales/:branchId/whatsapp`, manejador: (p) => ({ phoneNumberId: p.estado.obtener<string | null>("rest.wa-sucursal", () => null) }) },
   { metodo: "PUT", patron: `${B}/config/sucursales/:branchId/whatsapp`, manejador: (p) => { const v = String(((p.cuerpo ?? {}) as { phoneNumberId?: string }).phoneNumberId ?? ""); p.estado.guardar("rest.wa-sucursal", v); return { phoneNumberId: v }; } },
   { metodo: "DELETE", patron: `${B}/config/sucursales/:branchId/whatsapp`, manejador: (p) => { p.estado.guardar("rest.wa-sucursal", null); return { ok: true }; } },
@@ -417,8 +435,9 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
     manejador: (p) => {
       const tipo = p.query.get("tipo");
       const items = [
-        { id: "aud-1", actorUserId: "usr-owner", action: "producto.precio_actualizado", entityType: "producto", entityId: "p-1", campo: "precio", antes: "90", despues: "95", creadoEn: "2026-09-30T17:00:00.000Z" },
-        { id: "aud-2", actorUserId: "usr-owner", action: "staff.rol_actualizado", entityType: "staff", entityId: "usr-1", campo: "rol", antes: "repartidor", despues: "staff", creadoEn: "2026-09-29T17:00:00.000Z" },
+        { id: "aud-1", actorUserId: "usr-owner", actor: { nombre: "Dueña de Prueba", correo: "d***@example.test", relacion: "equipo" }, action: "producto.precio_actualizado", entityType: "producto", entityId: "p-1", campo: "precio", antes: "90", despues: "95", creadoEn: "2026-09-30T17:00:00.000Z" },
+        { id: "aud-2", actorUserId: "usr-anterior", actor: { nombre: null, correo: "a***@example.test", relacion: "anterior" }, action: "staff.rol_actualizado", entityType: "staff", entityId: "usr-1", campo: "rol", antes: "repartidor", despues: "staff", creadoEn: "2026-09-29T17:00:00.000Z" },
+        { id: "aud-3", actorUserId: "usr-atiende", actor: { nombre: null, correo: null, relacion: "plataforma" }, action: "configuracion.politica_actualizada", entityType: "configuracion", entityId: null, campo: "horario", antes: null, despues: "lunes a sábado", creadoEn: "2026-09-28T17:00:00.000Z" },
       ].filter((x) => !tipo || x.entityType === tipo);
       return { disponible: true, total: items.length, nextOffset: null, items };
     },
@@ -464,6 +483,18 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
   // ---------- Configuracion (WhatsApp, zona horaria, zonas) ----------
   { metodo: "GET", patron: `${B}/config/whatsapp`, roles: ["owner", "admin"], manejador: (p) => ({ phoneNumberId: p.estado.obtener<string | null>("rest.wa", () => null) }) },
   { metodo: "PUT", patron: `${B}/config/whatsapp`, roles: ["owner", "admin"], manejador: (p) => { const v = String(((p.cuerpo ?? {}) as { phoneNumberId?: string }).phoneNumberId ?? ""); p.estado.guardar("rest.wa", v); return { phoneNumberId: v }; } },
+  // Datos para transferencia: vacios al inicio (nunca una cuenta precargada). Leen owner/admin/staff; solo el dueño guarda.
+  { metodo: "GET", patron: `${B}/whatsapp/datos-transferencia`, roles: ["owner", "admin", "staff"], manejador: (p) => datosTransferencia(p) },
+  {
+    metodo: "PUT",
+    patron: `${B}/whatsapp/datos-transferencia`,
+    roles: ["owner"],
+    manejador: (p) => {
+      const { alcance, texto } = (p.cuerpo ?? {}) as { alcance?: string; texto?: string | null };
+      p.estado.guardar(alcance === "sucursal" ? "rest.transf.sucursal" : "rest.transf.cuenta", texto?.trim() || null);
+      return datosTransferencia(p);
+    },
+  },
   { metodo: "GET", patron: `${B}/config/zona-horaria`, roles: ["owner", "admin"], manejador: (p) => ({ zonaHoraria: p.estado.obtener<string | null>("rest.tz", () => "America/Merida") }) },
   { metodo: "PATCH", patron: `${B}/config/zona-horaria`, roles: ["owner", "admin"], manejador: (p) => { const v = ((p.cuerpo ?? {}) as { zona_horaria?: string | null }).zona_horaria ?? null; p.estado.guardar("rest.tz", v); return { zonaHoraria: v }; } },
   { metodo: "GET", patron: `${B}/config/zonas`, roles: ["owner", "admin"], manejador: (p) => ({ zonas: lista(p, "rest.zonas", ZONAS_SEMILLA) }) },
@@ -597,6 +628,14 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
       fila.enabled = c.enabled;
       if (typeof c.sonido === "boolean") fila.sonido = c.sonido;
       return { ok: true, tipo: c.tipo, enabled: fila.enabled, sonido: fila.sonido };
+    } },
+  { metodo: "GET", patron: `${B}/avisos/correo`, roles: ["owner", "admin"], manejador: (p) => p.estado.obtener("rest.avisos.correo", () => ({ disponible: true, avisos: true, resumen: true })) },
+  { metodo: "PUT", patron: `${B}/avisos/correo`, roles: ["owner", "admin"], manejador: (p) => {
+      const c = (p.cuerpo ?? {}) as { canal?: string; enabled?: unknown };
+      if (c.canal !== "avisos" && c.canal !== "resumen") return fallo(400, "canal: debe ser avisos o resumen.");
+      if (typeof c.enabled !== "boolean") return fallo(400, "enabled: debe ser verdadero o falso.");
+      p.estado.guardar("rest.avisos.correo", { ...p.estado.obtener("rest.avisos.correo", () => ({ disponible: true, avisos: true, resumen: true })), [c.canal]: c.enabled });
+      return { ok: true, canal: c.canal, enabled: c.enabled };
     } },
   { metodo: "PUT", patron: `${B}/avisos/umbral`, roles: ["owner", "admin"], manejador: (p) => {
       const c = (p.cuerpo ?? {}) as { propertyId?: string; minutos?: unknown };

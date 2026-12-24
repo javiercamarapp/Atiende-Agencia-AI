@@ -17,7 +17,7 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
   test("crear una FAQ en Configuracion, verla en la pestana Conocimiento de voz y en el agente de WhatsApp", async ({ page, mock, vigilante }) => {
     await ir(page, "/configuracion");
     const seccion = page.getByTestId("conocimiento-negocio");
-    await expect(seccion.getByText("Sin conocimiento cargado")).toBeVisible();
+    await expect(seccion.getByText("Todavía no hay información")).toBeVisible();
 
     await seccion.getByRole("button", { name: "Agregar entrada" }).click();
     const form = seccion.getByRole("region", { name: "Nueva entrada" });
@@ -54,7 +54,7 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
 
   test("Sucursales > Reglas de pedido > apagar el agente de WhatsApp: Volver y Escape no escriben; confirmar hace un PUT {activo:false}", async ({ page, mock, vigilante }) => {
     await ir(page, "/sucursales");
-    await main(page).getByRole("button", { name: /Reglas de pedido/ }).click();
+    await main(page).getByRole("button", { name: /Horario, envío y reglas/ }).click();
     const casilla = main(page).getByLabel("El agente contesta los mensajes de WhatsApp de esta sucursal");
     await expect(casilla).toBeChecked();
 
@@ -65,7 +65,7 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
     await dialogo(page, /Apagar el agente de WhatsApp de esta sucursal/).getByRole("button", { name: "Apagar agente" }).click();
     const [put] = await esperarEscrituras(mock, { metodo: "PUT", ruta: /\/agente-whatsapp$/ });
     expect(cuerpoDe(put)).toEqual({ activo: false });
-    await expect(main(page).getByText(/Agente de WhatsApp apagado: los mensajes de esta sucursal llegan a la bandeja de Conversaciones/)).toBeVisible();
+    await expect(main(page).getByText(/Agente apagado: los mensajes llegan a Conversaciones/)).toBeVisible();
     await expect(casilla).not.toBeChecked();
     vigilante.verificar();
   });

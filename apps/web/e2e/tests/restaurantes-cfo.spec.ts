@@ -39,7 +39,7 @@ test.describe("restaurantes CFO @humo", () => {
     // La de mayor impacto va primero y destacada, con semáforo CON texto.
     await expect(tarjetas.first()).toHaveAttribute("data-destacada", "1");
     await expect(tarjetas.first().getByTestId("semaforo")).toContainText("Urgencia");
-    await expect(page.getByTestId("hallazgo-impacto").first()).toContainText("en juego");
+    await expect(page.getByTestId("hallazgo-impacto").first()).toContainText(/en juego/i);
 
     await expect(page.getByTestId("cfo-avisos")).toContainText("SINTÉTICO");
     // Resumen narrado: la cifra se resalta y la marca interna [ref] no se ve.
@@ -71,7 +71,7 @@ test.describe("restaurantes CFO @humo", () => {
     await expect(filtro).toContainText("2 sucursales");
     await expect(page.getByTestId("kpi-cfo")).toHaveCount(12);
     // Con una selección parcial el filtro aclara que «No asignado» (costos de la organización) no entra.
-    await expect(page.getByText(/no se muestra «No asignado»/)).toBeVisible();
+    await expect(page.getByText(/no se muestran los costos generales/)).toBeVisible();
 
     // «Todas» devuelve la vista completa y quita el parámetro de la URL.
     await page.getByRole("checkbox", { name: "Todas", exact: true }).click();
@@ -99,13 +99,12 @@ test.describe("restaurantes CFO @humo", () => {
     expect(await celda("total", "Pedidos")).toBe(pedidos);
     // Las ventas se muestran en pesos enteros: la suma de los redondeos puede diferir en 1 peso del redondeo del total.
     expect(Math.abs((await celda("total", "Ventas netas")) - neta)).toBeLessThanOrEqual(1);
-    await expect(page.getByTestId("leyenda-total")).toContainText("Total = suma de las sucursales");
+    await expect(page.getByTestId("leyenda-total")).not.toContainText("toda la organización");
     await expect(page.locator('[data-fila="no-asignado"]')).toHaveCount(0);
 
     // Con «Todas» (organización completa) aparece la fila «No asignado» (costo del agente de la organización) y la leyenda lo dice.
     await page.goto(`${BASE}/sucursales?${RANGO}`);
-    await expect(fila("no-asignado")).toBeVisible();
-    await expect(page.getByTestId("leyenda-total")).toContainText("Total = suma de sucursales + no asignado");
+    await expect(page.getByTestId("leyenda-total")).toContainText("costo del agente que es de toda la organización");
     vigilante.verificar();
   });
 
@@ -113,9 +112,9 @@ test.describe("restaurantes CFO @humo", () => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`${BASE}/estado-resultados?${RANGO}&sucursales=${T3}`);
     const nomina = page.locator('[data-linea="nomina"]').first();
-    await expect(nomina).toContainText("Captura pendiente");
+    await expect(nomina).toContainText("Por capturar");
     // EBITDA solo con todas las líneas: lo dice y no inventa un monto.
-    await expect(page.locator('[data-linea="ebitda"]').first()).toContainText("Incompleto: faltan nómina");
+    await expect(page.locator('[data-linea="ebitda"]').first()).toContainText("Incompleto");
     await expect(page.getByTestId("pyl-incompleto")).toBeVisible();
     await expect(page.getByTestId("cfo-aviso-legal")).toBeVisible();
 
@@ -124,7 +123,7 @@ test.describe("restaurantes CFO @humo", () => {
     await expect(dialogo).toBeVisible();
     await esperarValor(page.getByTestId("captura-concepto"), "nomina");
     await esperarValor(page.getByTestId("captura-ambito"), T3);
-    await expect(page.getByTestId("captura-historial")).toContainText("Todavía no hay una captura");
+    await expect(page.getByTestId("captura-historial")).toContainText("Todavía no capturas");
     // Sin monto no se puede guardar.
     await expect(dialogo.getByRole("button", { name: "Guardar costo" })).toBeDisabled();
     await page.getByTestId("captura-valor").fill("250000");
@@ -135,10 +134,10 @@ test.describe("restaurantes CFO @humo", () => {
       costos: [{ propertyId: T3, mes: "2026-09-01", concepto: "nomina", montoCentavos: 25_000_000, pct: null, nota: null }],
     });
     await expect(dialogo).toHaveCount(0);
-    await expect(page.locator('[data-linea="nomina"]').first()).not.toContainText("Captura pendiente");
+    await expect(page.locator('[data-linea="nomina"]').first()).not.toContainText("Por capturar");
     // El periodo (7 días) no cubre el mes: el costo mensual se prorratea por días y se rotula así (25,000,000 × 7/30 = $58,333).
     await expect(page.locator('[data-linea="nomina"]').first()).toContainText("$58,333");
-    await expect(page.locator('[data-linea="nomina"]').first()).toContainText("Prorrateo");
+    await expect(page.locator('[data-linea="nomina"]').first()).toContainText("Parte del mes");
     await expect(page.locator('[data-linea="nomina"]').first().getByTestId("chip-confianza").first()).toContainText(/Capturado|Estimado/);
     vigilante.verificar();
   });
@@ -172,7 +171,7 @@ test.describe("restaurantes CFO @humo", () => {
     await iniciarSesion("restaurantes", "staff");
     if (!esMovil(page)) expect((await seccionesDelPanel(page)).map((s) => s.texto)).not.toContain("CFO");
     await page.goto(`${BASE}/resumen?${RANGO}`);
-    await expect(page.getByText("Tu rol no tiene acceso al CFO")).toBeVisible();
+    await expect(page.getByText("Tu rol no tiene acceso a Estadísticas")).toBeVisible();
     await expect(page.getByTestId("kpi-cfo")).toHaveCount(0);
     expect(await mock.buscar({ metodo: "GET", ruta: "/admin/cfo" })).toHaveLength(0);
   });

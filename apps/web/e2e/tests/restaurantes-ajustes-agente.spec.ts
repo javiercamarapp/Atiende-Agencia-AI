@@ -16,12 +16,12 @@ test.describe("restaurantes: ajustes del agente", () => {
     await expect(modelo).toBeVisible();
     await expect(page.getByTestId("costo-whatsapp")).toContainText("≈ US$0.80 por 1,000 mensajes");
     // El predeterminado (Luna) no admite temperatura: lo dice en lugar de ofrecer un control que no hace nada.
-    await expect(page.getByTestId("sin-temperatura-whatsapp")).toContainText("GPT-6 Luna no admite temperatura");
+    await expect(page.getByTestId("sin-temperatura-whatsapp")).toContainText("GPT-6 Luna siempre contesta de forma estable");
 
     await elegirValor(modelo, "deepseek/deepseek-v4.1-flash");
     await expect(page.getByTestId("costo-whatsapp")).toContainText("≈ US$1.44 por 1,000 mensajes");
     await expect(page.getByTestId("sin-temperatura-whatsapp")).toHaveCount(0);
-    await page.getByRole("radiogroup", { name: "Temperatura del agente de WhatsApp" }).locator("label", { hasText: /^0\.4$/ }).click();
+    await page.getByRole("radiogroup", { name: "Variedad al contestar en WhatsApp" }).locator("label", { hasText: /^0\.4$/ }).click();
 
     await page.getByRole("button", { name: "Guardar ajustes" }).click();
     await expect(page.getByText("Ajustes guardados")).toBeVisible();
@@ -31,7 +31,7 @@ test.describe("restaurantes: ajustes del agente", () => {
 
     await page.reload();
     await esperarValor(page.locator("#ajustes-modelo-whatsapp"), "deepseek/deepseek-v4.1-flash");
-    await expect(page.getByRole("radiogroup", { name: "Temperatura del agente de WhatsApp" }).getByRole("radio", { name: "0.4" })).toBeChecked();
+    await expect(page.getByRole("radiogroup", { name: "Variedad al contestar en WhatsApp" }).getByRole("radio", { name: "0.4" })).toBeChecked();
     vigilante.verificar();
   });
 
@@ -39,9 +39,9 @@ test.describe("restaurantes: ajustes del agente", () => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(RUTA);
     await elegirValor(page.locator("#ajustes-modelo-whatsapp"), "deepseek/deepseek-v4.1-flash");
-    await page.getByRole("radiogroup", { name: "Temperatura del agente de WhatsApp" }).locator("label", { hasText: /^0\.6$/ }).click();
+    await page.getByRole("radiogroup", { name: "Variedad al contestar en WhatsApp" }).locator("label", { hasText: /^0\.6$/ }).click();
     await elegirValor(page.locator("#ajustes-modelo-whatsapp"), "anthropic/claude-haiku-5.5");
-    await expect(page.getByTestId("sin-temperatura-whatsapp")).toContainText("Claude Haiku 5.5 no admite temperatura");
+    await expect(page.getByTestId("sin-temperatura-whatsapp")).toContainText("Claude Haiku 5.5 siempre contesta de forma estable");
     await expect(page.getByTestId("costo-whatsapp")).toContainText("≈ US$0.80 por 1,000 mensajes");
     await page.getByRole("button", { name: "Guardar ajustes" }).click();
     await expect(page.getByText("Ajustes guardados")).toBeVisible();
@@ -55,16 +55,14 @@ test.describe("restaurantes: ajustes del agente", () => {
     const fondo = page.getByRole("switch", { name: "Activar el sonido de fondo" });
     await expect(fondo).toHaveAttribute("aria-checked", "false");
     await expect(page.getByRole("radiogroup", { name: "Volumen del sonido de fondo" })).toHaveCount(0);
-    await expect(page.getByTestId("aplica-fondo")).toContainText("servicio de llamadas");
-    await expect(page.getByTestId("aplica-cascada")).toContainText("servicio de llamadas");
-    await expect(page.getByTestId("nota-habla")).toContainText("no tiene un control numerico de velocidad");
+    await expect(page.getByTestId("aplica-llamadas")).toContainText("servicio de llamadas");
 
     await fondo.click();
     await expect(page.getByText("nunca pasa de 20 %")).toBeVisible();
     await page.getByRole("radiogroup", { name: "Volumen del sonido de fondo" }).locator("label", { hasText: /^12 %$/ }).click();
     await page.getByRole("radiogroup", { name: "Ritmo de habla" }).locator("label", { hasText: "Pausado" }).click();
     await page.getByRole("radiogroup", { name: "Estilo de habla" }).locator("label", { hasText: "Cálido" }).click();
-    await page.getByRole("radiogroup", { name: "Temperatura de la voz" }).locator("label", { hasText: /^0\.2$/ }).click();
+    await page.getByRole("radiogroup", { name: "Variedad al hablar" }).locator("label", { hasText: /^0\.2$/ }).click();
     // La cascada de voz solo ofrece modelos con endpoint ZDR en Vertex/Bedrock/Azure (vozZdr): DeepSeek V4.1 Flash queda solo para WhatsApp.
     await elegirValor(page.locator("#ajustes-modelo-cascada"), "anthropic/claude-haiku-5.5");
     await expect(page.getByTestId("costo-cascada")).toContainText("≈ US$1.85 por 1,000 minutos");
@@ -93,18 +91,18 @@ test.describe("restaurantes: ajustes del agente", () => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(RUTA);
     const menu = page.locator('[data-documento="menu_precios"]');
-    await expect(menu).toContainText("En la instrucción de voz");
+    await expect(menu).toContainText("Lo sabe");
     await menu.locator("summary").click();
     await expect(menu.locator("pre")).toContainText("Tacos al pastor (orden): $95");
     await expect(page.locator('[data-documento="colonias_sucursal"]')).toContainText("No hay colonias conocidas configuradas.");
-    await expect(page.getByTestId("conocimiento-nota")).toContainText("huella 9f2c4a7b");
+    await expect(page.getByTestId("conocimiento-nota")).toContainText("Actualizado a las");
     const omitidos = page.getByTestId("documentos-omitidos");
     await expect(omitidos).toContainText("Ventas:");
     await expect(omitidos).toContainText("Personal:");
 
     const clonacion = page.getByTestId("seccion-clonacion");
     await expect(clonacion).toContainText("No disponible");
-    await expect(page.getByTestId("clonacion-motivo")).toContainText("no clona voces");
+    await expect(page.getByTestId("clonacion-motivo")).toContainText("todavía no se puede copiar");
     await expect(clonacion.getByRole("button")).toHaveCount(0);
     vigilante.verificar();
   });
