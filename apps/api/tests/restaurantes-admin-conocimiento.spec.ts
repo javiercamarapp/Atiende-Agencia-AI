@@ -157,11 +157,11 @@ describe("interruptor del agente de WhatsApp — GET/PUT .../admin/config/sucurs
     const { deps, emisiones } = conEmisiones(ctx.deps);
     const app = buildApp(deps);
     const url = urlInterruptor(ctx, ctx.propertyIdB);
-    expect(await (await app.request(url, authedGet(ctx.staff.owner.token))).json()).toEqual({ disponible: true, agenteActivo: true });
+    expect(await (await app.request(url, authedGet(ctx.staff.owner.token))).json()).toEqual({ disponible: true, agenteActivo: true, numeroConectado: false });
 
     const apaga = await app.request(url, authedJson(ctx.staff.owner.token, { activo: false }, "PUT"));
     expect(apaga.status).toBe(200);
-    expect(await apaga.json()).toEqual({ disponible: true, agenteActivo: false });
+    expect(await apaga.json()).toEqual({ disponible: true, agenteActivo: false, numeroConectado: false });
     expect(await ctx.restaurantesRepo.findAgenteWhatsappActivo(ctx.propertyIdB)).toBe(false);
     // La otra sucursal sigue encendida: el interruptor es POR sucursal.
     expect(await ctx.restaurantesRepo.findAgenteWhatsappActivo(ctx.propertyIdA)).toBe(true);
@@ -203,7 +203,7 @@ describe("interruptor del agente de WhatsApp — GET/PUT .../admin/config/sucurs
     const app = buildApp(ctx.deps);
     expect((await app.request(urlInterruptor(ctx, ctx.propertyIdA), authedJson(ctx.staff.owner.token, { activo: "no" }, "PUT"))).status).toBe(400);
     ctx.restaurantesRepo.conocimiento.noDisponible = true;
-    expect(await (await app.request(urlInterruptor(ctx, ctx.propertyIdA), authedGet(ctx.staff.owner.token))).json()).toEqual({ disponible: false, agenteActivo: true });
+    expect(await (await app.request(urlInterruptor(ctx, ctx.propertyIdA), authedGet(ctx.staff.owner.token))).json()).toEqual({ disponible: false, agenteActivo: true, numeroConectado: false });
     expect((await app.request(urlInterruptor(ctx, ctx.propertyIdA), authedJson(ctx.staff.owner.token, { activo: false }, "PUT"))).status).toBe(503);
   });
 

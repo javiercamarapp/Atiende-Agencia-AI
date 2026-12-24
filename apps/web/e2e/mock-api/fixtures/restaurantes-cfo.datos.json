@@ -163,7 +163,7 @@
     "fuentes": [
       {
         "id": "pedidos",
-        "nombre": "Pedidos del agente (WhatsApp y voz)",
+        "nombre": "Pedidos registrados en Atiende",
         "confianza": "medido",
         "cobertura": {
           "desde": "2026-05-01",
@@ -247,21 +247,21 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-08-24",
-            "hasta": "2026-09-20"
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-05-01",
+            "desde": "2026-08-24",
             "hasta": "2026-09-27"
           },
           "disponible": true
@@ -278,7 +278,7 @@
         },
         {
           "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
+          "nombre": "Costos que capturaste",
           "confianza": "capturado",
           "cobertura": {
             "desde": "2026-09-01",
@@ -291,7 +291,7 @@
         "SINTÉTICO: datos de demostración generados por computadora; no son cifras reales de ningún negocio.",
         "Sin datos de mostrador de SoftRestaurant: suba el reporte de ventas por tipo de servicio o el listado de cuentas.",
         "Costo de Meta no medido: el costo del agente no lo incluye (no se muestra como $0).",
-        "Faltan costos por capturar para el EBITDA: el margen de contribución es parcial."
+        "Faltan costos por capturar: la ganancia que ves es parcial."
       ],
       "avisoLegal": "Este tablero organiza tus datos operativos para que tomes decisiones. No sustituye a tu contabilidad, ni a tus estados financieros dictaminados, ni da asesoría fiscal o financiera. Las cifras marcadas como estimadas o capturadas dependen de supuestos o de datos que tú ingresaste.",
       "titular": {
@@ -303,6 +303,8 @@
           "fuente": "cfo_ventas_diarias"
         }
       },
+      "sinVentasNuevas": null,
+      "periodoPedido": null,
       "kpis": {
         "porSucursal": [
           {
@@ -2535,21 +2537,21 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-08-24",
-            "hasta": "2026-09-20"
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-05-01",
+            "desde": "2026-08-24",
             "hasta": "2026-09-27"
           },
           "disponible": true
@@ -2566,7 +2568,7 @@
         },
         {
           "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
+          "nombre": "Costos que capturaste",
           "confianza": "capturado",
           "cobertura": {
             "desde": "2026-09-01",
@@ -2590,6 +2592,8 @@
           "fuente": "cfo_ventas_diarias"
         }
       },
+      "sinVentasNuevas": null,
+      "periodoPedido": null,
       "kpis": {
         "porSucursal": [
           {
@@ -3195,21 +3199,21 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-08-24",
-            "hasta": "2026-09-20"
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-05-01",
+            "desde": "2026-08-24",
             "hasta": "2026-09-27"
           },
           "disponible": true
@@ -3226,7 +3230,7 @@
         },
         {
           "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
+          "nombre": "Costos que capturaste",
           "confianza": "capturado",
           "cobertura": {
             "desde": "2026-09-01",
@@ -3239,7 +3243,7 @@
         "SINTÉTICO: datos de demostración generados por computadora; no son cifras reales de ningún negocio.",
         "Sin datos de mostrador de SoftRestaurant: suba el reporte de ventas por tipo de servicio o el listado de cuentas.",
         "Costo de Meta no medido: el costo del agente no lo incluye (no se muestra como $0).",
-        "Faltan costos por capturar para el EBITDA: el margen de contribución es parcial."
+        "Faltan costos por capturar: la ganancia que ves es parcial."
       ],
       "avisoLegal": "Este tablero organiza tus datos operativos para que tomes decisiones. No sustituye a tu contabilidad, ni a tus estados financieros dictaminados, ni da asesoría fiscal o financiera. Las cifras marcadas como estimadas o capturadas dependen de supuestos o de datos que tú ingresaste.",
       "titular": {
@@ -3251,6 +3255,8 @@
           "fuente": "cfo_ventas_diarias"
         }
       },
+      "sinVentasNuevas": null,
+      "periodoPedido": null,
       "kpis": {
         "porSucursal": [
           {
@@ -3856,21 +3862,21 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-08-24",
-            "hasta": "2026-09-20"
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-05-01",
+            "desde": "2026-08-24",
             "hasta": "2026-09-27"
           },
           "disponible": true
@@ -3887,7 +3893,7 @@
         },
         {
           "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
+          "nombre": "Costos que capturaste",
           "confianza": "capturado",
           "cobertura": {
             "desde": "2026-09-01",
@@ -3911,6 +3917,8 @@
           "fuente": "cfo_ventas_diarias"
         }
       },
+      "sinVentasNuevas": null,
+      "periodoPedido": null,
       "kpis": {
         "porSucursal": [
           {
@@ -4551,21 +4559,21 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-08-24",
-            "hasta": "2026-09-20"
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-05-01",
+            "desde": "2026-08-24",
             "hasta": "2026-09-27"
           },
           "disponible": true
@@ -4582,7 +4590,7 @@
         },
         {
           "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
+          "nombre": "Costos que capturaste",
           "confianza": "capturado",
           "cobertura": {
             "desde": "2026-09-01",
@@ -4606,6 +4614,8 @@
           "fuente": "cfo_ventas_diarias"
         }
       },
+      "sinVentasNuevas": null,
+      "periodoPedido": null,
       "kpis": {
         "porSucursal": [
           {
@@ -5489,8 +5499,18 @@
       },
       "fuentes": [
         {
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
+          "confianza": "medido",
+          "cobertura": {
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
+          },
+          "disponible": true
+        },
+        {
           "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
             "desde": "2026-09-21",
@@ -5510,21 +5530,11 @@
         },
         {
           "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
+          "nombre": "Costos que capturaste",
           "confianza": "capturado",
           "cobertura": {
             "desde": "2026-09-01",
             "hasta": "2026-09-01"
-          },
-          "disponible": true
-        },
-        {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
-          "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
           },
           "disponible": true
         }
@@ -7349,8 +7359,18 @@
       },
       "fuentes": [
         {
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
+          "confianza": "medido",
+          "cobertura": {
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
+          },
+          "disponible": true
+        },
+        {
           "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
             "desde": "2026-09-21",
@@ -7370,21 +7390,11 @@
         },
         {
           "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
+          "nombre": "Costos que capturaste",
           "confianza": "capturado",
           "cobertura": {
             "desde": "2026-09-01",
             "hasta": "2026-09-01"
-          },
-          "disponible": true
-        },
-        {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
-          "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
           },
           "disponible": true
         }
@@ -8369,8 +8379,18 @@
       },
       "fuentes": [
         {
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
+          "confianza": "medido",
+          "cobertura": {
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
+          },
+          "disponible": true
+        },
+        {
           "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
             "desde": "2026-09-21",
@@ -8390,21 +8410,11 @@
         },
         {
           "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
+          "nombre": "Costos que capturaste",
           "confianza": "capturado",
           "cobertura": {
             "desde": "2026-09-01",
             "hasta": "2026-09-01"
-          },
-          "disponible": true
-        },
-        {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
-          "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
           },
           "disponible": true
         }
@@ -9389,8 +9399,18 @@
       },
       "fuentes": [
         {
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
+          "confianza": "medido",
+          "cobertura": {
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
+          },
+          "disponible": true
+        },
+        {
           "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
             "desde": "2026-09-21",
@@ -9410,21 +9430,11 @@
         },
         {
           "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
+          "nombre": "Costos que capturaste",
           "confianza": "capturado",
           "cobertura": {
             "desde": "2026-09-01",
             "hasta": "2026-09-01"
-          },
-          "disponible": true
-        },
-        {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
-          "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
           },
           "disponible": true
         }
@@ -10387,8 +10397,18 @@
       },
       "fuentes": [
         {
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
+          "confianza": "medido",
+          "cobertura": {
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
+          },
+          "disponible": true
+        },
+        {
           "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
             "desde": "2026-09-21",
@@ -10408,21 +10428,11 @@
         },
         {
           "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
+          "nombre": "Costos que capturaste",
           "confianza": "capturado",
           "cobertura": {
             "desde": "2026-09-01",
             "hasta": "2026-09-01"
-          },
-          "disponible": true
-        },
-        {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
-          "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
           },
           "disponible": true
         }
@@ -11585,21 +11595,21 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-21",
+            "desde": "2026-05-01",
             "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-05-01",
+            "desde": "2026-09-21",
             "hasta": "2026-09-27"
           },
           "disponible": true
@@ -12085,21 +12095,21 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-21",
+            "desde": "2026-05-01",
             "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-05-01",
+            "desde": "2026-09-21",
             "hasta": "2026-09-27"
           },
           "disponible": true
@@ -12225,21 +12235,21 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-21",
+            "desde": "2026-05-01",
             "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-05-01",
+            "desde": "2026-09-21",
             "hasta": "2026-09-27"
           },
           "disponible": true
@@ -12365,21 +12375,21 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-21",
+            "desde": "2026-05-01",
             "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-05-01",
+            "desde": "2026-09-21",
             "hasta": "2026-09-27"
           },
           "disponible": true
@@ -12511,21 +12521,21 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-21",
+            "desde": "2026-05-01",
             "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-05-01",
+            "desde": "2026-09-21",
             "hasta": "2026-09-27"
           },
           "disponible": true
@@ -12744,22 +12754,22 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-21",
+            "desde": "2026-05-01",
             "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
-          "confianza": "capturado",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
+          "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-01",
-            "hasta": "2026-09-01"
+            "desde": "2026-09-21",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
@@ -12774,12 +12784,12 @@
           "disponible": false
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
+          "id": "costos_capturados",
+          "nombre": "Costos que capturaste",
+          "confianza": "capturado",
           "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
+            "desde": "2026-09-01",
+            "hasta": "2026-09-01"
           },
           "disponible": true
         }
@@ -12818,7 +12828,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -13006,7 +13016,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -10797115,
                       "confianza": "estimado",
@@ -13140,7 +13150,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -13328,7 +13338,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -12828399,
                       "confianza": "estimado",
@@ -13462,7 +13472,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -13650,7 +13660,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -13786,7 +13796,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -13974,7 +13984,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -11428781,
                       "confianza": "estimado",
@@ -14108,7 +14118,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -14296,7 +14306,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -12290466,
                       "confianza": "estimado",
@@ -14430,7 +14440,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -14618,7 +14628,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -15032448,
                       "confianza": "estimado",
@@ -14752,7 +14762,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -14940,7 +14950,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -15228401,
                       "confianza": "estimado",
@@ -15262,7 +15272,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -15271,7 +15281,7 @@
                     "faltaCaptura": false,
                     "faltantes": [],
                     "estimadoPorProrrateo": false,
-                    "nota": "El EBITDA se calcula por sucursal y en el total"
+                    "nota": "La ganancia de operación se calcula por sucursal y en el total"
                   }
                 ],
                 "margenContribucion": {
@@ -15586,7 +15596,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -15731,7 +15741,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -15919,7 +15929,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -10797115,
                     "confianza": "estimado",
@@ -16053,7 +16063,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -16241,7 +16251,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -12828399,
                     "confianza": "estimado",
@@ -16375,7 +16385,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -16563,7 +16573,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -16699,7 +16709,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -16887,7 +16897,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -11428781,
                     "confianza": "estimado",
@@ -17021,7 +17031,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -17209,7 +17219,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -12290466,
                     "confianza": "estimado",
@@ -17343,7 +17353,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -17531,7 +17541,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -15032448,
                     "confianza": "estimado",
@@ -17665,7 +17675,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -17853,7 +17863,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -15228401,
                     "confianza": "estimado",
@@ -18175,7 +18185,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -18184,7 +18194,7 @@
                   "faltaCaptura": false,
                   "faltantes": [],
                   "estimadoPorProrrateo": false,
-                  "nota": "El EBITDA se calcula por sucursal y en el total"
+                  "nota": "La ganancia de operación se calcula por sucursal y en el total"
                 }
               ],
               "margenContribucion": {
@@ -18499,7 +18509,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -18695,22 +18705,22 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-14",
-            "hasta": "2026-09-20"
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
-          "confianza": "capturado",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
+          "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-01",
-            "hasta": "2026-09-01"
+            "desde": "2026-09-14",
+            "hasta": "2026-09-20"
           },
           "disponible": true
         },
@@ -18725,12 +18735,12 @@
           "disponible": false
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
+          "id": "costos_capturados",
+          "nombre": "Costos que capturaste",
+          "confianza": "capturado",
           "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
+            "desde": "2026-09-01",
+            "hasta": "2026-09-01"
           },
           "disponible": true
         }
@@ -18769,7 +18779,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -18957,7 +18967,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -11042715,
                       "confianza": "estimado",
@@ -19091,7 +19101,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -19279,7 +19289,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -12609675,
                       "confianza": "estimado",
@@ -19413,7 +19423,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -19601,7 +19611,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -19737,7 +19747,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -19925,7 +19935,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -11654134,
                       "confianza": "estimado",
@@ -20059,7 +20069,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -20247,7 +20257,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -12441541,
                       "confianza": "estimado",
@@ -20381,7 +20391,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -20569,7 +20579,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -15167155,
                       "confianza": "estimado",
@@ -20703,7 +20713,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -20891,7 +20901,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -15284224,
                       "confianza": "estimado",
@@ -21213,7 +21223,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -21222,7 +21232,7 @@
                     "faltaCaptura": false,
                     "faltantes": [],
                     "estimadoPorProrrateo": false,
-                    "nota": "El EBITDA se calcula por sucursal y en el total"
+                    "nota": "La ganancia de operación se calcula por sucursal y en el total"
                   }
                 ],
                 "margenContribucion": {
@@ -21537,7 +21547,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -21682,7 +21692,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -21870,7 +21880,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -11042715,
                     "confianza": "estimado",
@@ -22004,7 +22014,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -22192,7 +22202,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -12609675,
                     "confianza": "estimado",
@@ -22326,7 +22336,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -22514,7 +22524,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -22650,7 +22660,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -22838,7 +22848,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -11654134,
                     "confianza": "estimado",
@@ -22972,7 +22982,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -23160,7 +23170,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -12441541,
                     "confianza": "estimado",
@@ -23294,7 +23304,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -23482,7 +23492,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -15167155,
                     "confianza": "estimado",
@@ -23616,7 +23626,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -23804,7 +23814,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -15284224,
                     "confianza": "estimado",
@@ -24126,7 +24136,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -24135,7 +24145,7 @@
                   "faltaCaptura": false,
                   "faltantes": [],
                   "estimadoPorProrrateo": false,
-                  "nota": "El EBITDA se calcula por sucursal y en el total"
+                  "nota": "La ganancia de operación se calcula por sucursal y en el total"
                 }
               ],
               "margenContribucion": {
@@ -24450,7 +24460,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -24610,22 +24620,22 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-21",
+            "desde": "2026-05-01",
             "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
-          "confianza": "capturado",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
+          "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-01",
-            "hasta": "2026-09-01"
+            "desde": "2026-09-21",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
@@ -24640,12 +24650,12 @@
           "disponible": false
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
+          "id": "costos_capturados",
+          "nombre": "Costos que capturaste",
+          "confianza": "capturado",
           "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
+            "desde": "2026-09-01",
+            "hasta": "2026-09-01"
           },
           "disponible": true
         }
@@ -24683,7 +24693,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -24871,7 +24881,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -10797115,
                       "confianza": "estimado",
@@ -25193,7 +25203,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -10797115,
                       "confianza": "estimado",
@@ -25337,7 +25347,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -25525,7 +25535,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -10797115,
                     "confianza": "estimado",
@@ -25847,7 +25857,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -10797115,
                     "confianza": "estimado",
@@ -26006,22 +26016,22 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-21",
+            "desde": "2026-05-01",
             "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
-          "confianza": "capturado",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
+          "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-01",
-            "hasta": "2026-09-01"
+            "desde": "2026-09-21",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
@@ -26036,12 +26046,12 @@
           "disponible": false
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
+          "id": "costos_capturados",
+          "nombre": "Costos que capturaste",
+          "confianza": "capturado",
           "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
+            "desde": "2026-09-01",
+            "hasta": "2026-09-01"
           },
           "disponible": true
         }
@@ -26080,7 +26090,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -26268,7 +26278,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -26594,7 +26604,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -26740,7 +26750,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -26928,7 +26938,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -27254,7 +27264,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -27415,22 +27425,22 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-21",
+            "desde": "2026-05-01",
             "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
-          "confianza": "capturado",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
+          "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-01",
-            "hasta": "2026-09-01"
+            "desde": "2026-09-21",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
@@ -27445,12 +27455,12 @@
           "disponible": false
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
+          "id": "costos_capturados",
+          "nombre": "Costos que capturaste",
+          "confianza": "capturado",
           "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
+            "desde": "2026-09-01",
+            "hasta": "2026-09-01"
           },
           "disponible": true
         }
@@ -27488,7 +27498,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -27676,7 +27686,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -13165016,
                       "confianza": "estimado",
@@ -27998,7 +28008,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -13165016,
                       "confianza": "estimado",
@@ -28142,7 +28152,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -28330,7 +28340,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -13165016,
                     "confianza": "estimado",
@@ -28652,7 +28662,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -13165016,
                     "confianza": "estimado",
@@ -28811,22 +28821,22 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-14",
-            "hasta": "2026-09-20"
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
-          "confianza": "capturado",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
+          "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-01",
-            "hasta": "2026-09-01"
+            "desde": "2026-09-14",
+            "hasta": "2026-09-20"
           },
           "disponible": true
         },
@@ -28841,12 +28851,12 @@
           "disponible": false
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
+          "id": "costos_capturados",
+          "nombre": "Costos que capturaste",
+          "confianza": "capturado",
           "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
+            "desde": "2026-09-01",
+            "hasta": "2026-09-01"
           },
           "disponible": true
         }
@@ -28885,7 +28895,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -29073,7 +29083,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -29399,7 +29409,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": null,
                       "confianza": "sin_dato",
@@ -29545,7 +29555,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -29733,7 +29743,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -30059,7 +30069,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": null,
                     "confianza": "sin_dato",
@@ -30220,22 +30230,22 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-14",
-            "hasta": "2026-09-20"
+            "desde": "2026-05-01",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
-          "confianza": "capturado",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
+          "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-01",
-            "hasta": "2026-09-01"
+            "desde": "2026-09-14",
+            "hasta": "2026-09-20"
           },
           "disponible": true
         },
@@ -30250,12 +30260,12 @@
           "disponible": false
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
+          "id": "costos_capturados",
+          "nombre": "Costos que capturaste",
+          "confianza": "capturado",
           "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
+            "desde": "2026-09-01",
+            "hasta": "2026-09-01"
           },
           "disponible": true
         }
@@ -30293,7 +30303,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -30481,7 +30491,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -13510271,
                       "confianza": "estimado",
@@ -30803,7 +30813,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -13510271,
                       "confianza": "estimado",
@@ -30947,7 +30957,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -31135,7 +31145,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -13510271,
                     "confianza": "estimado",
@@ -31457,7 +31467,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -13510271,
                     "confianza": "estimado",
@@ -31616,22 +31626,22 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-21",
+            "desde": "2026-05-01",
             "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
-          "confianza": "capturado",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
+          "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-01",
-            "hasta": "2026-09-01"
+            "desde": "2026-09-21",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
@@ -31646,12 +31656,12 @@
           "disponible": false
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
+          "id": "costos_capturados",
+          "nombre": "Costos que capturaste",
+          "confianza": "capturado",
           "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
+            "desde": "2026-09-01",
+            "hasta": "2026-09-01"
           },
           "disponible": true
         }
@@ -31689,7 +31699,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -31877,7 +31887,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -15032448,
                       "confianza": "estimado",
@@ -32199,7 +32209,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -15032448,
                       "confianza": "estimado",
@@ -32343,7 +32353,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -32531,7 +32541,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -15032448,
                     "confianza": "estimado",
@@ -32853,7 +32863,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -15032448,
                     "confianza": "estimado",
@@ -33018,22 +33028,22 @@
       },
       "fuentes": [
         {
-          "id": "agente",
-          "nombre": "Embudo y costo del agente",
+          "id": "pedidos",
+          "nombre": "Pedidos registrados en Atiende",
           "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-21",
+            "desde": "2026-05-01",
             "hasta": "2026-09-27"
           },
           "disponible": true
         },
         {
-          "id": "costos_capturados",
-          "nombre": "Costos capturados por el dueño",
-          "confianza": "capturado",
+          "id": "agente",
+          "nombre": "Conversaciones y costo del agente",
+          "confianza": "medido",
           "cobertura": {
-            "desde": "2026-09-01",
-            "hasta": "2026-09-01"
+            "desde": "2026-09-21",
+            "hasta": "2026-09-27"
           },
           "disponible": true
         },
@@ -33048,12 +33058,12 @@
           "disponible": false
         },
         {
-          "id": "pedidos",
-          "nombre": "Pedidos del agente (WhatsApp y voz)",
-          "confianza": "medido",
+          "id": "costos_capturados",
+          "nombre": "Costos que capturaste",
+          "confianza": "capturado",
           "cobertura": {
-            "desde": "2026-05-01",
-            "hasta": "2026-09-27"
+            "desde": "2026-09-01",
+            "hasta": "2026-09-01"
           },
           "disponible": true
         }
@@ -33091,7 +33101,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -33279,7 +33289,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -10797115,
                       "confianza": "estimado",
@@ -33413,7 +33423,7 @@
                   },
                   "desglose": null,
                   "ventasAgenteMemo": null,
-                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                  "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                   "coberturaParcialSr": null
                 },
                 "lineas": [
@@ -33601,7 +33611,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -12828399,
                       "confianza": "estimado",
@@ -33923,7 +33933,7 @@
                   },
                   {
                     "id": "ebitda",
-                    "etiqueta": "EBITDA operativo",
+                    "etiqueta": "Ganancia de operación",
                     "cifra": {
                       "valor": -23625514,
                       "confianza": "estimado",
@@ -34067,7 +34077,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -34255,7 +34265,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -10797115,
                     "confianza": "estimado",
@@ -34389,7 +34399,7 @@
                 },
                 "desglose": null,
                 "ventasAgenteMemo": null,
-                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos tomados por Atiende (WhatsApp y voz).",
+                "nota": "Sin datos de mostrador de SoftRestaurant: solo se cuentan los pedidos registrados en Atiende.",
                 "coberturaParcialSr": null
               },
               "lineas": [
@@ -34577,7 +34587,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -12828399,
                     "confianza": "estimado",
@@ -34899,7 +34909,7 @@
                 },
                 {
                   "id": "ebitda",
-                  "etiqueta": "EBITDA operativo",
+                  "etiqueta": "Ganancia de operación",
                   "cifra": {
                     "valor": -23625514,
                     "confianza": "estimado",

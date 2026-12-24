@@ -84,7 +84,7 @@ describe("roles por acción y alcance", () => {
       const r = await app.request(url(Q), authedGet(token));
       expect(r.status, rol).toBe(403);
       // staff y repartidor: el rol lo corta la matriz por acción; otra organización la corta antes la membresía de la propiedad.
-      if (rol !== "otra org") expect((await r.json()).message, rol).toBe("Tu rol no tiene acceso al CFO.");
+      if (rol !== "otra org") expect((await r.json()).message, rol).toBe("Tu rol no tiene acceso a las estadísticas.");
     }
     expect((await app.request(url(Q))).status).toBe(401);
   });
@@ -210,7 +210,7 @@ describe("contenido", () => {
 });
 
 describe("base sin migrar y errores", () => {
-  it("sin la 095: 200, las secciones de la 095 dicen «no disponible aún: requiere … 095» y la afinidad (081) sigue", async () => {
+  it("sin la 095: 200, las secciones de la 095 lo dicen sin tecnicismos y la afinidad (081) sigue", async () => {
     const { ctx, app, url } = await construir({ repo: { migraciones: { m095: false } } });
     const r = await app.request(url(Q), authedGet(ctx.staff.owner.token));
     expect(r.status).toBe(200);
@@ -219,7 +219,7 @@ describe("base sin migrar y errores", () => {
     for (const k of ["resumen", "segmentos", "concentracion", "intervalo", "reactivacion", "tortilla"]) {
       expect(j.secciones[k].disponible, k).toBe(false);
       expect(j.secciones[k].datos, k).toBeNull();
-      expect(j.secciones[k].motivo, k).toMatch(/No disponible aún: requiere .*095/);
+      expect(j.secciones[k].motivo, k).toBe("Todavía no está disponible en tu cuenta.");
     }
     expect(j.secciones.afinidad.disponible).toBe(true);
   });
@@ -231,7 +231,7 @@ describe("base sin migrar y errores", () => {
     const j = await r.json();
     expect(j.disponible).toBe(false);
     expect(Object.values(j.secciones as Record<string, { disponible: boolean }>).every((s) => s.disponible === false)).toBe(true);
-    expect(j.secciones.afinidad.motivo).toMatch(/081/);
+    expect(j.secciones.afinidad.motivo).toBe("Todavía no está disponible en tu cuenta.");
   });
 
   it("un error no recuperable en una lectura degrada SOLO esa sección", async () => {

@@ -159,14 +159,14 @@ describe("resumen", () => {
     expect(sin081.kpis.total.kpis.find((k) => k.id === "ventas_netas")!.valor.valor).toBeNull();
     expect(sin081.kpis.total.kpis.find((k) => k.id === "pedidos")!.valor.valor).toBeNull();
     expect(sin081.hallazgos).toEqual([]);
-    expect(sin081.avisos.some((a) => a.includes("actualización 081"))).toBe(true);
+    expect(sin081.avisos.some((a) => a.includes("Las ventas todavía no están disponibles"))).toBe(true);
     const sin082 = await armar({ repo: { migraciones: { m082: false } } }).servicio.resumen(Q);
     expect(sin082.bloques).toEqual({ ventas: true, clientes: false, captura: true });
     expect(sin082.kpis.total.kpis.find((k) => k.id === "clientes_activos")!.valor.valor).toBeNull();
     expect(sin082.kpis.total.kpis.find((k) => k.id === "ventas_netas")!.valor.valor).not.toBeNull();
     const sin083 = await armar({ repo: { migraciones: { m083: false } } }).servicio.resumen(Q);
     expect(sin083.bloques.captura).toBe(false);
-    expect(sin083.avisos.some((a) => a.includes("actualización 083"))).toBe(true);
+    expect(sin083.avisos.some((a) => a.includes("La captura de costos, los ajustes"))).toBe(true);
   });
 
   it("sin pedidos: avisos y listas vacías, sin dividir entre cero", async () => {
@@ -418,7 +418,7 @@ describe("degradación por bloque y periodos largos (revisión de #509)", () => 
     expect(r.kpis.total.kpis.find((k) => k.id === "ventas_netas")!.valor.valor).not.toBeNull();
     expect(r.kpis.total.kpis.find((k) => k.id === "clientes_activos")!.valor.valor).toBeNull();
     expect(errores).toEqual(["clientes"]);
-    expect(r.avisos.some((a) => a.includes("actualización 082"))).toBe(true);
+    expect(r.avisos.some((a) => a.includes("Clientes, agente y operación todavía no están disponibles"))).toBe(true);
   });
 
   it("un fallo en ventas degrada ventas (cifras sin dato) y en config usa los defaults con bloques.captura=false", async () => {
@@ -448,8 +448,8 @@ describe("degradación por bloque y periodos largos (revisión de #509)", () => 
   it("con «mismo día de la semana» las 4 ventanas salen de UNA lectura del tramo [desde−28, hasta−7], no de 4 barridos", async () => {
     const { repo, servicio } = armar();
     await servicio.resumen({ ...Q, comparar: "mismo_dia_semana_4" });
-    // actual + anterior (hallazgos) + tramo de ventanas = 3 lecturas de ventas diarias.
-    expect(repo.llamadas.get("ventasDiarias")).toBe(3);
+    // Periodo, anterior y 4 semanas previas se enciman: UNA lectura que se reparte por día.
+    expect(repo.llamadas.get("ventasDiarias")).toBe(1);
   });
 
   it("«mismo día de la semana» con rango de 365, 380 y 400 días: el tramo de las 4 ventanas (N+21) se lee en 1 o 2 lecturas <= 400 días, sin caer a barridos por ventana", async () => {

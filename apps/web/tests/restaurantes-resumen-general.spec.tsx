@@ -122,7 +122,7 @@ describe("resumen general: pagina", () => {
     expect(llamadas[0]).toContain("desde=2026-09-21");
     // Toda la organizacion: nunca manda filtro de sucursales.
     expect(llamadas[0]).not.toContain("sucursales=");
-    expect(c.querySelector("h1")?.textContent).toBe("Resumen general");
+    expect(c.querySelector("h1")?.textContent).toBe("Todo el grupo");
     expect(c.querySelector('[data-testid="resumen-general-frase"]')?.textContent).toContain("Tus 7 sucursales vendieron $238,186");
     expect(c.querySelector('[data-testid="resumen-general-frase"] strong')?.textContent).toBe("$238,186");
     expect(c.querySelector('[data-testid="resumen-general-datos"]')?.textContent).toContain("3 de 4");
@@ -140,6 +140,41 @@ describe("resumen general: pagina", () => {
     expect(r.container.querySelector('[data-testid="ubicacion"]')?.textContent).toBe(`/restaurantes/pm/copiloto?q=${encodeURIComponent("¿Qué sucursal vendió más?")}`);
   });
 
+  it("historial importado: dice la última venta, abre donde hay datos, no presume ventas del agente y solo pide moverse si nadie eligió rango", async () => {
+    const col = <T extends { sumas: ResumenVista["kpis"]["total"]["sumas"] }>(c: T): T => ({ ...c, sumas: { ...c.sumas, pedidosAgente: 0, netaAgenteCentavos: 0, pedidosOtrosOrigenes: c.sumas.pedidos, netaOtrosOrigenesCentavos: c.sumas.netaCentavos } });
+    const importada: ResumenVista = {
+      ...RESUMEN, hallazgos: [], sinVentasNuevas: { ultimaVenta: "2026-09-27" }, periodoPedido: { desde: "2026-12-18", hasta: "2026-12-24" }, titular: { ...RESUMEN.titular, etiqueta: "Ventas registradas" },
+      kpis: { ...RESUMEN.kpis, total: col(RESUMEN.kpis.total), porSucursal: RESUMEN.kpis.porSucursal.map(col) },
+    };
+    const urls: string[] = [];
+    const f = (async (u: string) => {
+      urls.push(String(u));
+      return { ok: true, status: 200, json: async () => importada, text: async () => JSON.stringify(importada), headers: new Headers() } as unknown as Response;
+    }) as unknown as typeof fetch;
+    let r!: RenderedComponent;
+    const montarEn = async (url: string) => {
+      r = renderComponent(
+        <MemoryRouter initialEntries={[url]}>
+          <ResumenGeneralPage apiBaseUrl="https://api.test" token="tok" propertyId="p1" orgSlug="demo" role="owner" staffFullName="D" staffEmail="d@example.test" capacidades={{ whatsapp: false }} fetchImpl={f} hoy="2026-12-24" />
+        </MemoryRouter>,
+      );
+      await act(async () => {
+        for (let i = 0; i < 8; i++) await Promise.resolve();
+      });
+      return r.container.textContent ?? "";
+    };
+    const texto = await montarEn("/restaurantes/demo/general");
+    expect(new URL(urls[0]!).searchParams.get("ultimo_con_datos")).toBe("1");
+    expect(texto).toMatch(/Última venta registrada: 27 sept? 2026\. Las nuevas aparecerán al conectar tu WhatsApp\./);
+    expect(texto).toContain("No hay ventas del 18 dic");
+    expect(texto).not.toMatch(/cayó|Nada urgente/);
+    expect(armarComparativo(importada).filas.every((x) => x.ventasAgente === 0 && (x.ventas ?? 0) > 0)).toBe(true);
+    r.unmount();
+    await montarEn("/restaurantes/demo/general?desde=2026-12-18&hasta=2026-12-24");
+    expect(new URL(urls.at(-1)!).searchParams.get("ultimo_con_datos")).toBeNull();
+    r.unmount();
+  });
+
   it("403 del CFO = estado honesto de sin acceso; 503 = aun no disponible; error = Reintentar vuelve a pedir", async () => {
     r = await montar((async () => json(403, { error: "forbidden" })) as unknown as typeof fetch);
     expect(r.container.textContent).toContain("Solo para dueño o administrador");
@@ -149,13 +184,13 @@ describe("resumen general: pagina", () => {
     r.unmount();
     let n = 0;
     r = await montar((async () => (++n === 1 ? json(500, { error: "x" }) : json(200, RESUMEN))) as unknown as typeof fetch);
-    expect(r.container.textContent).toContain("No se pudo cargar el resumen general");
+    expect(r.container.textContent).toContain("No se pudieron cargar las cifras del grupo");
     const boton = [...r.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Reintentar"))!;
     await act(async () => {
       click(boton);
       for (let i = 0; i < 5; i++) await Promise.resolve();
     });
-    expect(r.container.querySelector("h1")?.textContent).toBe("Resumen general");
+    expect(r.container.querySelector("h1")?.textContent).toBe("Todo el grupo");
   });
 
   it("el staff (sin `cfo.ver`) ve el estado de sin acceso y la pagina no consulta nada", async () => {

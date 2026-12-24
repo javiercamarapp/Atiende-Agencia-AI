@@ -272,7 +272,7 @@ describe("alertarHallazgosCfo", () => {
     await alertarHallazgosCfo(db, ORG, TICK, { sucursales: SUCURSALES, repo: repo() });
     expect(db.emisiones.length).toBeGreaterThan(0);
     for (const e of db.emisiones) {
-      expect(e.titulo).toMatch(/^El CFO encontró algo que revisar: [A-Z][A-Za-z-]+$/);
+      expect(e.titulo).toMatch(/^Tus estadísticas muestran algo que revisar: [A-Z][A-Za-z-]+$/);
       if (e.evento === "restaurantes.cfo.hallazgo") expect(e.cuerpo).toMatch(/^Impacto estimado del día: \$\d+ MXN\./);
     }
   });

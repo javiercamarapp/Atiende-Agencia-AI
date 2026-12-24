@@ -37,7 +37,7 @@ describe("PDF del CFO", () => {
   it("trae las secciones del reporte de consejo y cita las cifras de la vista (resumen narrado, hallazgos, KPIs, estado de resultados)", async () => {
     const { vistas, alcance } = await armarVistas({ formato: "pdf" });
     const texto = textoDelPdf(await construirReporteCfoPdf(vistas, alcance, GENERADO));
-    for (const t of ["Reporte del CFO", "Resumen ejecutivo", "Lo más importante", "Indicadores", "Tendencia de ventas netas", "Ventas netas por sucursal", "Mix de canal", "Cascada: ventas brutas a netas sin IVA", "Estado de resultados operativo", "Comparativo de sucursales", "Notas y supuestos"]) {
+    for (const t of ["Reporte de estadísticas", "Resumen ejecutivo", "Lo más importante", "Indicadores", "Tendencia de ventas netas", "Ventas netas por sucursal", "Mix de canal", "Cascada: ventas brutas a netas sin IVA", "Estado de resultados operativo", "Comparativo de sucursales", "Notas y supuestos"]) {
       expect(texto.includes(t), t).toBe(true);
     }
     // La narrativa determinista de CFO-04 va completa: su primera oración aparece palabra por palabra en el PDF.
@@ -73,7 +73,7 @@ describe("PDF del CFO", () => {
     const { vistas, alcance } = await armarVistas({ capturarCostos: false, nombreSucursal: "Café ☕ 日本", formato: "pdf" });
     const bytes = await construirReporteCfoPdf(vistas, alcance, GENERADO);
     const texto = textoDelPdf(bytes);
-    expect(texto.includes("EBITDA incompleto")).toBe(true);
+    expect(texto.includes("Ganancia de operación incompleta")).toBe(true);
     expect(texto.includes("Sucursal: Café ? ?")).toBe(true);
   });
 

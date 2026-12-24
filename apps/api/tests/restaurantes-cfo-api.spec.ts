@@ -75,10 +75,10 @@ describe("roles por acción y alcance", () => {
     }
   });
 
-  it("el 403 de rol dice «Tu rol no tiene acceso al CFO.» y no filtra datos", async () => {
+  it("el 403 de rol dice «Tu rol no tiene acceso a las estadísticas.» y no filtra datos", async () => {
     const { ctx, app, url } = await construir();
     const r = await app.request(url(`resumen?${Q}`), authedGet(ctx.staff.staffSucursalA.token));
-    expect((await r.json()).message).toBe("Tu rol no tiene acceso al CFO.");
+    expect((await r.json()).message).toBe("Tu rol no tiene acceso a las estadísticas.");
   });
 
   it("las escrituras piden su propia acción: staff y repartidor no capturan, importan ni exportan", async () => {
