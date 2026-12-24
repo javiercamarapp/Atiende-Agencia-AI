@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { Edit, PanelRightClose, Pencil, Search, Trash2, X } from "lucide-react";
+import { Edit, Pencil, Search, Trash2, X } from "lucide-react";
 import { AtiendeWordmark } from "../AtiendeLogo";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { HOJA_UMBRAL_CIERRE_PX } from "../ui/drawer";

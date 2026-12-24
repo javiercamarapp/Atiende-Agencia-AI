@@ -71,7 +71,6 @@ let rendered: RenderedComponent | undefined;
 beforeAll(() => cargarIdioma("en"));
 beforeEach(() => {
   window.localStorage.clear();
-  document.documentElement.dataset.diseno = "ds3";
   vi.stubGlobal("fetch", fetchSimulado);
 });
 afterEach(() => {
@@ -80,7 +79,6 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
 });
 
 async function montar(el: ReactElement): Promise<HTMLElement> {

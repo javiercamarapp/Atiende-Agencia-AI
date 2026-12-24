@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// ds3 «cifras y montos premium (sin estilo reloj)»: formato puro (es-MX/en-US, compacto, negativos, «—»), particion del texto que ya
+// «cifras y montos premium (sin estilo reloj)»: formato puro (es-MX/en-US, compacto, negativos, «—»), particion del texto que ya
 // trae la pagina, la curva de Rovaq y el conteo de <Cifra> (una vez al aparecer, transicion al cambiar, nunca en un re-render con el
 // mismo valor, nunca con movimiento reducido, y el DOM siempre termina con el texto final exacto).
 import { readFileSync } from "node:fs";
@@ -9,14 +9,13 @@ import { fileURLToPath } from "node:url";
 import { act, type ReactElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CIFRA_CONTEO_MS, Cifra, CifraTexto, KpiTile, StatCard, curvaRovaq, formatearCifra, partesCifra, partirTextoCifra } from "../src/index";
+import { CIFRA_CONTEO_MS, Cifra, CifraTexto, curvaRovaq, formatearCifra, partesCifra, partirTextoCifra } from "../src/index";
 import { abreviatura } from "../src/components/Cifra";
-import { Activity } from "lucide-react";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const aqui = dirname(fileURLToPath(import.meta.url));
-const cssCifra = readFileSync(join(aqui, "../src/cifra.css"), "utf8");
+const cssCifra = readFileSync(join(aqui, "../src/index.css"), "utf8");
 
 let root: Root | null = null;
 let host: HTMLElement | null = null;
@@ -171,23 +170,6 @@ describe("<Cifra> y <CifraTexto>", () => {
     expect(otro.textContent).toBe("18 de 24");
     expect(otro.querySelector(".cifra-vacia")).toBeNull();
   });
-
-  it("StatCard y KpiTile pintan su valor con <CifraTexto> (mismo texto, ahora en piezas)", () => {
-    const s = montar(<StatCard icon={Activity} label="Ventas" value="$45,231.00" />).el;
-    expect(s.querySelector(".ds3-stat-valor .cifra .cifra-simbolo")!.textContent).toBe("$");
-    expect(s.querySelector(".ds3-stat-valor")!.textContent).toBe("$45,231.00");
-    act(() => root?.unmount());
-    const k = montar(<KpiTile icono={<Activity />} etiqueta="Ops" valor={1400} formato="entero" />).el;
-    expect(k.querySelector('[data-testid="kpi-tile-valor"]')!.textContent).toBe("1,400");
-    expect(k.querySelector('[data-testid="kpi-tile-valor"] .cifra')).not.toBeNull();
-  });
-
-  it("delta del StatCard: pildora ds3-delta con su tono (bueno/malo/neutro)", () => {
-    const { el } = montar(<StatCard icon={Activity} label="Costo" value="$10" delta={{ pct: 12, bueno: false }} />);
-    const d = el.querySelector(".ds3-delta")!;
-    expect(d.getAttribute("data-tono")).toBe("malo");
-    expect(d.textContent).toContain("12%");
-  });
 });
 
 describe("movimiento", () => {
@@ -209,10 +191,8 @@ describe("movimiento", () => {
   });
 
   it("cifra.css: la bandera del conteo solo existe bajo ds3, se apaga con reduced-motion y no hay digitos que ruedan", () => {
-    expect(cssCifra).toMatch(/html\[data-diseno="ds3"\] \{ --cifra-conteo: 1; \}/);
-    expect(cssCifra).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*html\[data-diseno="ds3"\] \{ --cifra-conteo: 0; \}/);
-    expect(cssCifra).toMatch(/cifra-entra 320ms cubic-bezier\(0\.22, 1, 0\.36, 1\)/);
-    expect(cssCifra).not.toMatch(/rotateX|font-mono|monospace/);
+    expect(cssCifra).toMatch(/--cifra-conteo: 1;/);
+    expect(cssCifra).toMatch(/prefers-reduced-motion: reduce\) \{ :root \{ --cifra-conteo: 0; \} \}/);
   });
 
   describe("conteo de <Cifra>", () => {

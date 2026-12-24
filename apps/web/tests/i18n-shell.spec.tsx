@@ -7,7 +7,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { act } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { LayoutDashboard, Wrench } from "lucide-react";
-import { BottomNav, IdiomaProvider, Sidebar, cargarIdioma, crearTraductor, registrarModuloEs, traducir, type SidebarSection } from "@atiende/ui";
+import { IdiomaProvider, VerticalShell, cargarIdioma, crearTraductor, registrarModuloEs, traducir, type SidebarSection } from "@atiende/ui";
 import { guardarIdioma } from "../../../packages/ui/src/lib/idioma.ts";
 import { CLAVES_ROL, etiquetaRol } from "../src/lib/roles.ts";
 import { MOVIL_SUPERADMIN, PAGINAS_SUPERADMIN } from "../src/superadmin/rutas.ts";
@@ -36,8 +36,6 @@ beforeEach(() => {
   installMatchMediaStub();
   installMemoryLocalStorage();
   document.documentElement.lang = "es";
-  // El idioma solo cambia con el diseno ds3 (el unico con selector ES/EN).
-  document.documentElement.dataset.diseno = "ds3";
 });
 afterEach(() => {
   rendered?.unmount();
@@ -48,8 +46,9 @@ function marco(idioma?: "es" | "en"): RenderedComponent {
   return renderComponent(
     <IdiomaProvider idiomaInicial={idioma}>
       <MemoryRouter initialEntries={["/x/demo"]}>
-        <Sidebar sections={SECCIONES_DEMO} user={{ email: "a@b.com", rol: "owner", nombre: "Ana" }} onLogout={() => {}} storageScope="citas" />
-        <BottomNav items={[{ to: "/x/demo", label: "Resumen", icon: LayoutDashboard }]} moreSections={SECCIONES_DEMO} />
+        <VerticalShell vertical="citas" sections={SECCIONES_DEMO} mobileItems={[{ to: "/x/demo", label: "Resumen", icon: LayoutDashboard }]} user={{ email: "a@b.com", rol: "owner", nombre: "Ana" }} onLogout={() => {}} header={{ icon: null, title: "Demo" }}>
+          <h1>Demo</h1>
+        </VerticalShell>
       </MemoryRouter>
     </IdiomaProvider>,
   );
@@ -61,7 +60,7 @@ describe("shell en espanol (sin cambios)", () => {
   it("las etiquetas del marco son las de siempre", () => {
     rendered = marco("es");
     const l = etiquetas(rendered.container);
-    expect(l).toEqual(expect.arrayContaining(["Navegación principal", "Navegación móvil", "Cerrar sesión", "Tema de la interfaz", "Tema claro"]));
+    expect(l).toEqual(expect.arrayContaining(["Navegación principal", "Navegación móvil"]));
     expect(rendered.container.textContent).toContain("Más");
   });
 });
@@ -70,9 +69,10 @@ describe("shell en ingles", () => {
   it("el marco compartido habla ingles natural", () => {
     rendered = marco("en");
     const l = etiquetas(rendered.container);
-    expect(l).toEqual(expect.arrayContaining(["Main navigation", "Mobile navigation", "Sign out", "Interface theme", "Light theme", "Match system", "Dark theme"]));
-    expect(l.join(" ")).not.toMatch(/Navegación|Cerrar sesión|Tema /);
+    expect(l).toEqual(expect.arrayContaining(["Main navigation", "Mobile navigation"]));
+    expect(l.join(" ")).not.toMatch(/Navegación|Cerrar sesión/);
     expect(rendered.container.textContent).toContain("More");
+    expect(rendered.container.textContent).toContain("Sign out");
   });
 
   it("cambia en caliente cuando el selector guarda EN", () => {

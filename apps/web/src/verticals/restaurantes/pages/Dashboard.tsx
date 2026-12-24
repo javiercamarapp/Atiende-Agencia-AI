@@ -126,7 +126,12 @@ function fechaLarga(zona: string | null): string {
 
 const canalTexto = (canal: string): string => (canal === "recoger" ? "restaurantes.resumen.canal.recoger" : "restaurantes.resumen.canal.domicilio");
 
-export function RestaurantesDashboardPage({ apiBaseUrl, token, propertyId, orgSlug, role, staffFullName, staffEmail, nombreSucursal }: RestaurantesShellContext) {
+/** El repartidor no tiene Inicio (el marco ya lo manda a su panel): aquí se repite, y sin pedir ningún dato. */
+export function RestaurantesDashboardPage(ctx: RestaurantesShellContext) {
+  return ctx.role === "repartidor" ? <Navigate to={`/restaurantes/${ctx.orgSlug}/repartidor`} replace /> : <Inicio {...ctx} />;
+}
+
+function Inicio({ apiBaseUrl, token, propertyId, orgSlug, role, staffFullName, staffEmail, nombreSucursal }: RestaurantesShellContext) {
   const { t } = useI18n(restaurantesResumen, restaurantesEnVivo);
   const [period, setPeriod] = useState<StatsPeriod>("30");
   const [data, setData] = useState<DashboardData | null>(null);
@@ -137,7 +142,6 @@ export function RestaurantesDashboardPage({ apiBaseUrl, token, propertyId, orgSl
   const [loading, setLoading] = useState(false);
   const [configAbierta, setConfigAbierta] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const esRepartidor = role === "repartidor";
 
   const cargar = useCallback(
     async (p: StatsPeriod) => {
@@ -154,8 +158,8 @@ export function RestaurantesDashboardPage({ apiBaseUrl, token, propertyId, orgSl
     [apiBaseUrl, token, propertyId],
   );
   useEffect(() => {
-    if (!esRepartidor) void cargar(period);
-  }, [cargar, period, esRepartidor]);
+    void cargar(period);
+  }, [cargar, period]);
 
   // Lo que no cambia con el periodo se lee una vez por sucursal; cada lectura falla por separado.
   const cargarCfg = useCallback(async () => {
@@ -167,7 +171,6 @@ export function RestaurantesDashboardPage({ apiBaseUrl, token, propertyId, orgSl
     }
   }, [apiBaseUrl, token, propertyId]);
   useEffect(() => {
-    if (esRepartidor) return undefined;
     let vivo = true;
     void cargarCfg();
     void cargarExtras(apiBaseUrl, token, propertyId).then((e) => vivo && setExtras(e));
@@ -177,13 +180,12 @@ export function RestaurantesDashboardPage({ apiBaseUrl, token, propertyId, orgSl
     return () => {
       vivo = false;
     };
-  }, [apiBaseUrl, token, propertyId, esRepartidor, cargarCfg]);
+  }, [apiBaseUrl, token, propertyId, cargarCfg]);
 
   const { estado: ahora } = useLecturaViva((s) => fetchResumenMapas(fetch, apiBaseUrl, token, propertyId, "sucursal", s), `resumen:${propertyId}`, SONDEO_MS);
   const { estado: enCurso } = useLecturaViva((s) => fetchEnVivo(fetch, apiBaseUrl, token, propertyId, s), `en-curso:${propertyId}`, SONDEO_MS);
 
   const base = `/restaurantes/${orgSlug}`;
-  if (esRepartidor) return <Navigate to={`${base}/repartidor`} replace />;
 
   const nombre = primerNombreOCorreo(staffFullName, staffEmail);
   const encabezado = (

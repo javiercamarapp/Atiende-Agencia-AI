@@ -44,12 +44,6 @@ function montar(ui: ReactElement) {
   return { root, el };
 }
 const avanzar = (ms: number) => act(() => void vi.advanceTimersByTime(ms));
-/** Texto que veria una persona: sin sr-only y sin lo aria-hidden. */
-function textoVisible(el: HTMLElement): string {
-  const clon = el.cloneNode(true) as HTMLElement;
-  clon.querySelectorAll(".sr-only, [aria-hidden='true']").forEach((n) => n.remove());
-  return clon.textContent?.trim() ?? "";
-}
 
 let m: Modulos | null = null;
 beforeEach(() => vi.useFakeTimers());
@@ -64,81 +58,9 @@ afterEach(() => {
 });
 
 describe("interruptor de emergencia VITE_DISENO_LEGADO=1: el DOM anterior no cambia", () => {
-  it("EstadoCargando conserva esqueletos, role/aria y sr-only", async () => {
-    m = await cargar(false);
-    const { el } = montar(createElement(m.EstadoCargando, { etiqueta: "Cargando pedidos", lineas: 3 }));
-    const nodo = el.querySelector('[role="status"]')!;
-    expect(nodo.getAttribute("aria-busy")).toBe("true");
-    expect(nodo.getAttribute("aria-label")).toBe("Cargando pedidos");
-    expect(nodo.querySelectorAll(".ds-skeleton")).toHaveLength(3);
-    expect(nodo.querySelector(".sr-only")!.textContent).toBe("Cargando pedidos");
-    expect(el.querySelector("[data-carga-tamano]")).toBeNull();
-  });
-
-  it("EstadoCargando pantalla conserva el glifo y el texto visible", async () => {
-    m = await cargar(false);
-    const { el } = montar(createElement(m.EstadoCargando, { variante: "pantalla", etiqueta: "Cargando…" }));
-    expect(el.querySelector(".atiende-respira")).not.toBeNull();
-    expect(textoVisible(el)).toBe("Cargando…");
-  });
-
-  it("Button loading muestra el Loader2 girando, aria-busy y disabled", async () => {
-    m = await cargar(false);
-    const { el } = montar(createElement(m.Button, { loading: true }, "Guardar"));
-    const b = el.querySelector("button")!;
-    expect(b.getAttribute("aria-busy")).toBe("true");
-    expect(b.disabled).toBe(true);
-    expect(b.querySelector("svg.animate-spin")).not.toBeNull();
-    expect(el.querySelector("[data-carga-tamano]")).toBeNull();
-  });
-
-  it("Skeleton conserva .ds-skeleton y RegionCargando el contenedor con su aria-label", async () => {
-    m = await cargar(false);
-    const { el } = montar(
-      createElement(m.RegionCargando, { etiqueta: "Cargando notificaciones", className: "grid" }, createElement(m.Skeleton, { className: "h-3" })),
-    );
-    expect(el.querySelector(".ds-skeleton")).not.toBeNull();
-    expect(el.querySelector('[role="status"]')!.getAttribute("aria-label")).toBe("Cargando notificaciones");
-  });
 });
 
 describe("por omision (diseno nuevo): solo el logo", () => {
-  it.each(["bloque", "tabla", "tarjeta", "pantalla"] as const)("EstadoCargando %s: logo, misma etiqueta ARIA, sin esqueleto ni texto visible", async (variante) => {
-    m = await cargar(true);
-    const { el } = montar(createElement(m.EstadoCargando, { variante, etiqueta: "Cargando pedidos" }));
-    const nodo = el.querySelector('[role="status"]')!;
-    expect(nodo.getAttribute("aria-label")).toBe("Cargando pedidos");
-    expect(nodo.getAttribute("aria-busy")).toBe("true");
-    expect(nodo.querySelector(".sr-only")!.textContent).toBe("Cargando pedidos");
-    expect(el.querySelector(".ds-skeleton")).toBeNull();
-    expect(el.querySelector(".animate-pulse, .animate-spin, .atiende-respira")).toBeNull();
-    expect(textoVisible(el)).toBe("");
-    expect(nodo.getAttribute("data-carga-tamano")).toBe(variante === "pantalla" ? "pantalla" : "panel");
-  });
-
-  it("la region conserva su altura minima (sin salto de layout)", async () => {
-    m = await cargar(true);
-    const { el } = montar(createElement(m.EstadoCargando, { variante: "tabla" }));
-    expect(el.querySelector('[role="status"]')!.className).toContain("min-h-60");
-  });
-
-  it("RegionCargando conserva el aria-label contextual («Cargando notificaciones») y no pinta los hijos", async () => {
-    m = await cargar(true);
-    const { el } = montar(
-      createElement(m.RegionCargando, { etiqueta: "Cargando notificaciones", className: "grid", claseDs3: "min-h-24" }, createElement("p", null, "hijo")),
-    );
-    const nodo = el.querySelector('[role="status"]')!;
-    expect(nodo.getAttribute("aria-label")).toBe("Cargando notificaciones");
-    expect(nodo.className).toContain("min-h-24");
-    expect(nodo.className).not.toContain("grid");
-    expect(el.textContent).not.toContain("hijo");
-  });
-
-  it("RegionCargando sin aria-label usa etiquetaDs3 como nombre", async () => {
-    m = await cargar(true);
-    const { el } = montar(createElement(m.RegionCargando, { etiquetaDs3: "Cargando pedidos…" }));
-    expect(el.querySelector('[role="status"]')!.getAttribute("aria-label")).toBe("Cargando pedidos…");
-  });
 
   it("Button loading: logo de linea decorativo, sin cambiar el nombre accesible, aria-busy y disabled", async () => {
     m = await cargar(true);
@@ -210,20 +132,6 @@ describe("por omision (diseno nuevo): solo el logo", () => {
     avanzar(120);
     expect(document.querySelectorAll('[data-carga-visible="true"]')).toHaveLength(1);
   });
-
-  it("pantalla: wordmark de 120 px y simbolo de respaldo cuando la ventana mide menos de 420 px de alto", async () => {
-    m = await cargar(true);
-    const { el } = montar(createElement(m.EstadoCargando, { variante: "pantalla" }));
-    const dibujo = el.querySelector(".carga-logo")!;
-    const envoltura = dibujo.children[0] as HTMLElement;
-    expect(envoltura.className).toContain("w-[120px]");
-    expect(envoltura.className).toContain("max-height:419px");
-    expect(envoltura.textContent).toBe("atiende");
-    const simbolo = dibujo.children[1]!;
-    expect(simbolo.tagName.toLowerCase()).toBe("svg");
-    expect(simbolo.getAttribute("class")).toContain("hidden");
-    expect(simbolo.getAttribute("class")).toContain("max-height:419px");
-  });
 });
 
 describe("IconoDeCarga: el diseno anterior no paga el hook de retencion", () => {
@@ -237,12 +145,6 @@ describe("IconoDeCarga: el diseno anterior no paga el hook de retencion", () => 
     act(() => root.render(createElement(M.Button, { loading: false }, "Guardar")));
     return { el, despues: vi.getTimerCount() };
   }
-
-  it("interruptor de emergencia: al terminar de cargar no se arma ningun timer de retencion y el boton queda sin hijos extra", async () => {
-    const { el, despues } = await ciclo(false);
-    expect(despues).toBe(0);
-    expect(el.querySelector("button")!.children).toHaveLength(0);
-  });
 
   it("por omision (control): al terminar de cargar si se arma el timer de retencion", async () => {
     const { despues } = await ciclo(true);

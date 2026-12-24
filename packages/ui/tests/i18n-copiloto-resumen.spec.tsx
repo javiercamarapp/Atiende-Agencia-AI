@@ -1,12 +1,11 @@
 // @vitest-environment jsdom
 //
-// i18n ES/EN del Copiloto («Pregúntale a tus datos») y del marco del Resumen. En espanol los textos son los de siempre (las demas
+// i18n ES/EN del Copiloto («Pregúntale a tus datos»). En espanol los textos son los de siempre (las demas
 // pruebas de copiloto-* y resumen-* los fijan byte a byte); en ingles cambia la carroceria completa: compositor, acciones, avisos,
-// graficas, tarjeta de accion, fijados, antetitulo/H1 del Resumen y «Requiere tu atención». Lo que manda el servidor (texto de la
+// graficas, tarjeta de accion, fijados. Lo que manda el servidor (texto de la
 // respuesta, titulos de tabla, fuentes) y lo que escribe el cliente no se traduce aqui.
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { ResumenLayout } from "../src/components/ResumenLayout";
 import { CopilotoAcciones } from "../src/components/copiloto/CopilotoAcciones";
 import { CopilotoCompositor } from "../src/components/copiloto/CopilotoCompositor";
 import { textoAviso } from "../src/components/copiloto/CopilotoMensaje";
@@ -15,8 +14,8 @@ import { SeccionFijadosCopiloto } from "../src/components/copiloto/SeccionFijado
 import { planGrafica, resumenAria, valorCompacto } from "../src/components/copiloto/CopilotoGraficas";
 import { traductorCopiloto } from "../src/components/copiloto/idioma";
 import type { CopilotoAccionesCliente, CopilotoBloque, CopilotoTransporte, FijadosCliente } from "../src/components/copiloto/tipos";
-import { IdiomaProvider, cargarIdioma } from "../src/i18n/index";
-import { CLAVE_IDIOMA, guardarIdioma } from "../src/lib/idioma";
+import { cargarIdioma } from "../src/i18n/index";
+import { CLAVE_IDIOMA } from "../src/lib/idioma";
 import { montar, type Montado } from "./copiloto-utils";
 
 let montado: Montado | null = null;
@@ -27,11 +26,9 @@ afterEach(() => {
   montado?.unmount();
   montado = null;
   window.localStorage.removeItem(CLAVE_IDIOMA);
-  delete document.documentElement.dataset.diseno;
 });
 
 const enIngles = () => {
-  document.documentElement.dataset.diseno = "ds3";
   window.localStorage.setItem(CLAVE_IDIOMA, "en");
 };
 
@@ -46,39 +43,6 @@ describe("catalogo del Copiloto", () => {
       expect(en(clave)).not.toBe(es(clave));
       expect(en(clave)).not.toMatch(ESPANOL);
     }
-  });
-});
-
-describe("Resumen (marco)", () => {
-  it("en espanol el antetitulo y el H1 dicen «Resumen»; en ingles «Overview», con «Needs your attention»", () => {
-    montado = montar(
-      <IdiomaProvider>
-        <ResumenLayout saludo="Hola" nombre="Ana" atencion={[]} estadoDatos={[{ etiqueta: "x", valor: "1" }]} />
-      </IdiomaProvider>,
-    );
-    const c = montado.container;
-    expect(c.querySelector('[data-parte="eyebrow"]')?.textContent).toBe("Resumen");
-    expect(c.querySelector('[data-testid="resumen-titulo-ds3"]')?.textContent).toBe("Resumen");
-    expect(c.querySelector('[data-parte="atencion"] h2')?.textContent).toBe("Requiere tu atención (0)");
-    expect(c.querySelector('[data-parte="estado-datos"]')?.getAttribute("aria-label")).toBe("Estado de los datos");
-    document.documentElement.dataset.diseno = "ds3";
-    act(() => guardarIdioma("en"));
-    expect(c.querySelector('[data-parte="eyebrow"]')?.textContent).toBe("Overview");
-    expect(c.querySelector('[data-testid="resumen-titulo-ds3"]')?.textContent).toBe("Overview");
-    expect(c.querySelector('[data-parte="atencion"] h2')?.textContent).toBe("Needs your attention (0)");
-    expect(c.querySelector('[data-parte="atencion-vacia"]')?.textContent).toBe("Nothing needs your attention right now.");
-    expect(c.querySelector('[data-parte="estado-datos"]')?.getAttribute("aria-label")).toBe("Data status");
-  });
-
-  it("un antetitulo o titulo explicito de la pagina gana sobre el del catalogo", () => {
-    enIngles();
-    montado = montar(
-      <IdiomaProvider>
-        <ResumenLayout saludo="Hi" nombre="Ana" eyebrow="Money" titulo="Today" />
-      </IdiomaProvider>,
-    );
-    expect(montado.container.querySelector('[data-parte="eyebrow"]')?.textContent).toBe("Money");
-    expect(montado.container.querySelector('[data-testid="resumen-titulo-ds3"]')?.textContent).toBe("Today");
   });
 });
 
@@ -119,9 +83,9 @@ describe("Copiloto en ingles", () => {
     const c = montado.container;
     expect(c.querySelector("form")?.getAttribute("aria-label")).toBe("Ask the Copilot");
     expect(c.querySelector("label")?.textContent).toBe("Your question");
-    expect(c.querySelector('[data-ds3="consulta"]')?.textContent).toBe("Explore");
-    expect(c.querySelector('[data-ds3="enviar"]')?.getAttribute("aria-label")).toBe("Send");
-    expect(c.querySelector('[data-ds3="adjuntar"]')?.getAttribute("title")).toBe("Attach file (CSV, Excel or PDF)");
+    expect(c.querySelector('[data-cop="consulta"]')?.textContent).toBe("Explore");
+    expect(c.querySelector('[data-cop="enviar"]')?.getAttribute("aria-label")).toBe("Send");
+    expect(c.querySelector('[data-cop="adjuntar"]')?.getAttribute("title")).toBe("Attach file (CSV, Excel or PDF)");
   });
 
   it("acciones de la respuesta", () => {

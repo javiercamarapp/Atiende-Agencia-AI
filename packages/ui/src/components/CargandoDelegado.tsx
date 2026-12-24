@@ -18,6 +18,7 @@ export function RegionCargando({ etiqueta: etiquetaProp, className, lineas = 3, 
   const etiqueta = etiquetaProp ?? t("comun.cargando");
   return (
     <div role="status" aria-busy="true" aria-label={etiqueta} data-carga="" className={cn("sk-carga grid content-center gap-3", className)}>
+      <span className="sr">{etiqueta}</span>
       {children ?? Array.from({ length: lineas }).map((_, i) => <Skeleton key={i} className={cn("h-2.5", i === lineas - 1 ? "w-3/5" : "w-full")} />)}
     </div>
   );

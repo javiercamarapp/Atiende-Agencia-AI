@@ -110,7 +110,6 @@ const json = (body: unknown, status = 200) => ({ ok: status < 400, status, json:
 beforeAll(() => cargarIdioma("en"));
 
 beforeEach(() => {
-  document.documentElement.dataset.diseno = "ds3";
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
@@ -135,7 +134,6 @@ afterEach(() => {
   rendered = undefined;
   vi.unstubAllGlobals();
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
 });
 
 async function montar(el: ReactElement): Promise<HTMLElement> {

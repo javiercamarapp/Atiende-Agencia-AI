@@ -8,7 +8,7 @@
     "apps/web/src/verticals/restaurantes/pages/ComandasPos.tsx": 1,
     "packages/ui/src/components/CentroNotificaciones.tsx": 4,
     "packages/ui/src/components/copiloto/CopilotoHistorial.tsx": 4,
-    "packages/ui/src/components/EstadoCargando.tsx": 9,
+    "packages/ui/src/components/EstadoCargando.tsx": 2,
     "packages/ui/src/components/ui/skeleton.tsx": 2
   }
 }

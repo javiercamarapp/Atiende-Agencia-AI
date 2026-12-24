@@ -66,7 +66,7 @@ export function StatCard({ icon: Icon, label, value, nota, delta, deltaNota: del
   const deltaNota = deltaNotaProp ?? t("datos.kpi.vsPeriodoAnterior");
   const pie = pieDe({ t, mostrarSinDato, sinDato, delta, deltaNota, nota });
   return (
-    <div className={cn("kpi h-full", tono === "dark" && "dark", tono === "acc" && "acc", className)} aria-busy={cargando || undefined}>
+    <div data-testid="stat-card" className={cn("kpi h-full", tono === "dark" && "dark", tono === "acc" && "acc", className)} aria-busy={cargando || undefined}>
       <span className="kpi-l">
         <Icon className="size-[15px] shrink-0 opacity-80" strokeWidth={1.8} aria-hidden="true" />
         <span className="line-clamp-2 min-w-0">{label}</span>

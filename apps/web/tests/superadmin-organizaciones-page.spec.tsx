@@ -96,13 +96,13 @@ afterEach(() => {
 });
 
 describe("SuperAdminOrganizacionesPage", () => {
-  it("pinta el odometro con el total, las columnas reales de cada organizacion y el top por costo de IA", async () => {
+  it("pinta el total, las columnas reales de cada organizacion y el top por costo de IA", async () => {
     stub();
     rendered = render();
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(rendered.container.querySelectorAll("h1")).toHaveLength(1);
-    expect(rendered.container.querySelector('[data-testid="odometro"]')?.getAttribute("aria-label")).toContain("3");
+    expect(t).toContain("Organizaciones 3");
     for (const col of ["Organización", "Usuarios", "Sucursales", "Estado", "Plan", "Operaciones 30 d", "Costo IA 30 d", "Margen", "Acciones"]) expect(t).toContain(col);
     const taquitos = filaDe("o1").textContent ?? "";
     expect(taquitos).toContain("Los Taquitos de PM");

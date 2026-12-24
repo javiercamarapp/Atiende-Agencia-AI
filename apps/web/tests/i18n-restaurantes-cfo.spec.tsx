@@ -44,13 +44,11 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   window.localStorage.clear();
-  document.documentElement.dataset.diseno = "ds3";
 });
 afterEach(() => {
   rendered?.unmount();
   rendered = undefined;
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
 });
 
 function arbol(pestana: string, idioma?: "es" | "en"): ReactElement {

@@ -155,7 +155,7 @@ const posts = (m: ReturnType<typeof vi.fn>) => m.mock.calls.filter((c) => (c[1] 
 const dialogo = () => document.body.querySelector('[role="alertdialog"]');
 const botonDialogo = (nombre: string) => [...dialogo()!.querySelectorAll("button")].find((b) => b.textContent?.trim() === nombre) as HTMLButtonElement;
 const tarjeta = (etiqueta: string): HTMLElement => {
-  const el = [...rendered!.container.querySelectorAll('[data-testid="stat-card-chip"]')].map((c) => c.parentElement!.parentElement!.parentElement as HTMLElement).find((t) => t.textContent?.includes(etiqueta));
+  const el = [...rendered!.container.querySelectorAll<HTMLElement>('[data-testid="stat-card"]')].find((t) => t.textContent?.includes(etiqueta));
   if (!el) throw new Error(`sin tarjeta ${etiqueta}`);
   return el;
 };
@@ -219,16 +219,13 @@ describe("cifras reales, nulos honestos", () => {
   it("pinta las 9 tarjetas con su cifra y el odometro de MRR con la nota de organizaciones sin precio", async () => {
     stubApi();
     rendered = await montar();
-    expect(rendered.container.querySelectorAll('[data-testid="stat-card-chip"]')).toHaveLength(9);
+    expect(rendered.container.querySelectorAll('[data-testid="stat-card"]')).toHaveLength(9);
     expect(texto()).toContain("US$41.82");
     expect(texto()).toContain("5,400,000");
     expect(texto()).toContain("18 de 24");
     expect(texto()).toContain("318.5 min");
     expect(texto()).toContain("2 organizaciones sin precio");
-    expect(rendered.container.querySelector('[data-testid="odometro"]')!.getAttribute("aria-label")).toContain("$48,900");
-    // Sin estilo reloj: la cifra del MRR es una sola <Cifra> ($48,900), ya no 7 tableros con ceros a la izquierda.
-    expect(rendered.container.querySelector('[data-testid="odometro-cifra"]')!.textContent).toBe("$48,900");
-    expect(rendered.container.querySelectorAll('[data-testid="odometro-digito"]')).toHaveLength(0);
+    expect(rendered.container.querySelector('[data-testid="kpi-mrr"]')!.textContent).toContain("$48,900");
   });
 
   it("un campo null pinta '—' con su razon, no 0; el MRR null apaga el odometro con su motivo", async () => {
@@ -240,7 +237,7 @@ describe("cifras reales, nulos honestos", () => {
     rendered = await montar();
     expect(texto()).toContain("No disponible aún: falta aplicar la migración 0042.");
     expect(texto()).toContain("No disponible aún: falta la migración 0030.");
-    expect(rendered.container.querySelector('[data-testid="odometro"]')!.getAttribute("aria-label")).toContain("No disponible aún: falta la migración 0030.");
+    expect(rendered.container.querySelector('[data-testid="kpi-mrr"]')!.textContent).toContain("No disponible aún: falta la migración 0030.");
     expect(texto()).not.toContain("US$0");
     const sucursales = tarjeta("Sucursales");
     expect(sucursales.textContent).toContain("—");
@@ -286,7 +283,7 @@ describe("cifras reales, nulos honestos", () => {
   it("Conversaciones por vertical: solo conteo; la vertical sin fuente lista su razon y no una barra en 0", async () => {
     stubApi();
     rendered = await montar();
-    const bars = rendered.container.querySelectorAll('[data-testid="hbars-barra"]');
+    const bars = rendered.container.querySelectorAll('[data-testid="hbars"] .hb');
     expect(bars).toHaveLength(2);
     expect(texto()).toContain("Sin fuente: esta vertical no guarda conversaciones de WhatsApp.");
   });
@@ -305,7 +302,7 @@ describe("error por bloque", () => {
   it("si cae el resumen, las 9 tarjetas dicen que no se pudo cargar y los agentes y organizaciones siguen", async () => {
     stubApi({ resumen: "fallo", gastoHoy: GASTO_HOY_AMBAS });
     rendered = await montar();
-    expect(rendered.container.querySelectorAll('[data-testid="stat-card-chip"]')).toHaveLength(9);
+    expect(rendered.container.querySelectorAll('[data-testid="stat-card"]')).toHaveLength(9);
     expect(texto()).toContain("No se pudo cargar: No se pudo cargar el resumen de la consola.");
     expect(texto()).toContain("Recordatorios de citas");
     expect(texto()).toContain("Cocina Casa Azul");

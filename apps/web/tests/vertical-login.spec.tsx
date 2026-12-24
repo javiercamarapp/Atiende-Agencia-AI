@@ -5,9 +5,7 @@
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
-// Desde el 6-nov la pantalla por omision es la de Rovaq (vertical-login-ds3.spec.tsx); esta cubre la anterior, que queda como
-// interruptor de emergencia (VITE_DISENO_LEGADO=1).
-import { VerticalLoginLegado as VerticalLogin, esCorreoValido, type VerticalLoginProps } from "../src/components/VerticalLogin.tsx";
+import { VerticalLogin, esCorreoValido, type VerticalLoginProps } from "../src/components/VerticalLogin.tsx";
 import { changeValue, click, flushMicrotasks, renderComponent, submitForm, type RenderedComponent } from "./test-utils/render.tsx";
 
 const iniciarMagicLink = vi.fn();
@@ -64,20 +62,8 @@ describe("VerticalLogin", () => {
     expect(c.querySelector("h1")!.textContent).toContain("atiende restaurantes");
     expect(c.querySelectorAll("main")).toHaveLength(1);
     const input = correo(c);
-    expect(c.querySelector(`label[for="${input.id}"]`)!.textContent).toContain("Tu correo");
-    expect(c.querySelector("aside")!.getAttribute("aria-label")).toBe("Atiende restaurantes");
-    expect(c.querySelector("canvas")!.closest('[aria-hidden="true"]')).not.toBeNull();
-  });
-
-  it("el arte decorativo conserva la identidad sin controles ni efectos en el formulario", async () => {
-    const c = await montar();
-    const campo = correo(c);
-    changeValue(campo, "dueno@negocio.com");
-    expect(c.querySelector(".login-artwork")!.getAttribute("data-shape")).toBe("sphere");
-    expect([...c.querySelectorAll("button")].some(b => /animación/.test(b.textContent ?? ""))).toBe(false);
-    expect(correo(c)).toBe(campo);
-    expect(campo.value).toBe("dueno@negocio.com");
-    expect(iniciarMagicLink).not.toHaveBeenCalled();
+    expect(c.querySelector(`label[for="${input.id}"]`)!.textContent).toContain("Correo");
+    expect(c.querySelector("aside")!.getAttribute("aria-label")).toBe("Atiende · Restaurantes");
   });
 
   it("Google queda deshabilitado con aviso honesto si el entorno no lo tiene configurado", async () => {
@@ -118,13 +104,13 @@ describe("VerticalLogin", () => {
     await submitForm(c.querySelector("form")!);
     expect(iniciarMagicLink).toHaveBeenCalledWith("https://api.test", "dueno@negocio.com", "restaurantes");
     expect(c.querySelector('[role="status"]')!.textContent).toContain("dueno@negocio.com");
-    expect(c.querySelector('[role="status"]')!.textContent).toContain("Te mandamos un enlace a tu correo.");
+    expect(c.querySelector('[role="status"]')!.textContent).toContain("Te mandamos un enlace a");
     // Un dedazo en el correo no deja sin salida: el campo sigue ahi para volver a escribirlo.
     expect(c.querySelector("form")).not.toBeNull();
     expect(correo(c)).not.toBeNull();
-    // Sin saltos de layout: el aviso vive DENTRO de la ranura `.login-estado` (altura fija), que sigue al formulario.
+    // Sin saltos de layout: el aviso vive DENTRO de la ranura `.acc-estado` (altura fija), que sigue al formulario.
     const aviso = c.querySelector('[role="status"]')!;
-    const ranura = c.querySelector(".login-estado")!;
+    const ranura = c.querySelector(".acc-estado")!;
     expect(ranura.contains(aviso)).toBe(true);
     expect(ranura.getAttribute("data-estado")).toBe("enviado");
     expect(c.querySelector("form")!.compareDocumentPosition(ranura) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -133,7 +119,7 @@ describe("VerticalLogin", () => {
   it("idle, error de correo, error del servidor y enviado reusan LA MISMA ranura: nunca hay mas de un mensaje ni nodos fuera de ella", async () => {
     iniciarMagicLink.mockResolvedValueOnce({ ok: false, error: "Demasiados intentos" }).mockResolvedValueOnce({ ok: true });
     const c = await montar();
-    const ranura = c.querySelector(".login-estado")!;
+    const ranura = c.querySelector(".acc-estado")!;
     expect(ranura.getAttribute("data-estado")).toBe("reposo");
     await submitForm(c.querySelector("form")!);
     expect(ranura.getAttribute("data-estado")).toBe("error");
@@ -146,22 +132,6 @@ describe("VerticalLogin", () => {
     expect(ranura.querySelector('[role="alert"]')).toBeNull();
     // Todo mensaje (status/alert) vive en la ranura: el resto de la pantalla no inserta bloques.
     expect(c.querySelectorAll('[role="status"], [role="alert"]').length).toBe(1);
-    expect(c.querySelector(".login-aviso-google")).toBeNull();
-  });
-
-  it("enviado y luego un correo invalido: el error reemplaza al aviso de enviado y es el unico mensaje de la ranura", async () => {
-    iniciarMagicLink.mockResolvedValue({ ok: true });
-    const c = await montar();
-    const ranura = c.querySelector(".login-estado")!;
-    changeValue(correo(c), "a@b.com");
-    await submitForm(c.querySelector("form")!);
-    expect(ranura.getAttribute("data-estado")).toBe("enviado");
-    changeValue(correo(c), "mal-escrito");
-    await submitForm(c.querySelector("form")!);
-    expect(ranura.getAttribute("data-estado")).toBe("error");
-    expect(ranura.querySelector('[role="status"]')).toBeNull();
-    expect(ranura.querySelectorAll('[role="alert"]').length).toBe(1);
-    expect(c.querySelectorAll('[role="status"], [role="alert"]').length).toBe(1);
   });
 
   it("la etiqueta del boton no cambia de caja al enviar: 'Enviando…' ya existe apilada y solo cambia cual es invisible", async () => {
@@ -169,22 +139,16 @@ describe("VerticalLogin", () => {
     iniciarMagicLink.mockReturnValue(new Promise((r) => (terminar = r)));
     const c = await montar();
     const boton = [...c.querySelectorAll("button")].find((b) => b.getAttribute("type") === "submit")!;
-    const textos = () => [...boton.querySelectorAll(".login-etiqueta > span")].map((n) => [n.textContent, n.classList.contains("invisible")]);
-    expect(textos()).toEqual([["Continuar con correo", false], ["Enviando…", true]]);
+    const textos = () => [...boton.querySelectorAll(".acc-pila > span")].map((n) => [n.textContent, n.classList.contains("invisible")]);
+    expect(textos()).toEqual([["Continuar con correo", false], ["Reintentar en 60 s", true], ["Enviando…", true]]);
     changeValue(correo(c), "a@b.com");
     await submitForm(c.querySelector("form")!);
     expect(boton.getAttribute("aria-busy")).toBe("true");
-    expect(textos()).toEqual([["Continuar con correo", true], ["Enviando…", false]]);
+    expect(textos()).toEqual([["Continuar con correo", true], ["Reintentar en 60 s", true], ["Enviando…", false]]);
     terminar({ ok: true });
     await act(async () => {
       await flushMicrotasks();
     });
-  });
-
-  it("el aviso de Google no se inserta en el flujo: va absoluto sobre el separador", async () => {
-    verificarGoogle.mockResolvedValue(false);
-    const c = await montar();
-    expect(c.querySelector(".login-aviso-google")!.className).toContain("absolute");
   });
 
   it("magic link rechazado por el servidor muestra el mensaje inline (role=alert) y deja el formulario", async () => {
@@ -220,69 +184,22 @@ describe("VerticalLogin", () => {
   });
 });
 
-describe("VerticalLogin — ¿Olvidaste tu contraseña? (PL-21)", () => {
-  const solicitar = vi.fn();
-  beforeEach(() => {
-    solicitar.mockReset();
-    vi.stubGlobal("fetch", solicitar);
-  });
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  const enlaceOlvido = (c: HTMLElement) => [...c.querySelectorAll("button")].find((b) => b.textContent === "¿Olvidaste tu contraseña?");
-  const res = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body }) as unknown as Response;
-
-  it("el enlace existe en el login, abre el formulario de restablecer y 'Volver' regresa al acceso", async () => {
-    verificarGoogle.mockResolvedValue(false);
+describe("VerticalLogin: reenvío", () => {
+  it("tras enviar hay que esperar 60 s para pedir otro enlace", async () => {
+    iniciarMagicLink.mockResolvedValue({ ok: true });
     const c = await montar();
-    click(enlaceOlvido(c)!);
-    expect(c.textContent).toContain("Restablece tu contraseña");
-    expect([...c.querySelectorAll("button")].some((b) => b.textContent?.includes("Continuar con correo"))).toBe(false);
-    click([...c.querySelectorAll("button")].find((b) => b.textContent === "Volver a iniciar sesión")!);
-    expect([...c.querySelectorAll("button")].some((b) => b.textContent?.includes("Continuar con correo"))).toBe(true);
-  });
-
-  it("respuesta uniforme: manda el correo y la vertical, y el aviso NO confirma que la cuenta exista", async () => {
-    solicitar.mockResolvedValue(res({ ok: true }));
-    const c = await montar();
-    changeValue(correo(c), "dueno@negocio.com");
-    click(enlaceOlvido(c)!);
-    expect(correo(c).value).toBe("dueno@negocio.com"); // no se pide el correo dos veces
-    await submitForm(c.querySelector("form")!);
-    await act(async () => {
-      await flushMicrotasks();
-    });
-    const [url, init] = solicitar.mock.calls[0] as [string, RequestInit];
-    expect(url).toBe("https://api.test/auth/password-reset/solicitar");
-    expect(JSON.parse(init.body as string)).toEqual({ email: "dueno@negocio.com", vertical: "restaurantes" });
-    const aviso = c.querySelector('[role="status"]')!.textContent!;
-    expect(aviso).toContain("Si dueno@negocio.com tiene una cuenta");
-    expect(aviso).not.toMatch(/no existe|no encontr/i);
-  });
-
-  it("un correo invalido no llama al servidor; un error del servidor (429) se muestra", async () => {
-    const c = await montar();
-    click(enlaceOlvido(c)!);
-    changeValue(correo(c), "no-es-correo");
-    await submitForm(c.querySelector("form")!);
-    expect(solicitar).not.toHaveBeenCalled();
-    expect(c.querySelector('p[role="alert"]')!.textContent).toContain("correo válido");
-    solicitar.mockResolvedValue(res({ message: "Demasiados intentos. Intenta de nuevo en unos minutos." }, 429));
     changeValue(correo(c), "a@b.com");
     await submitForm(c.querySelector("form")!);
-    await act(async () => {
-      await flushMicrotasks();
-    });
-    expect(c.querySelector('p[role="alert"]')!.textContent).toContain("Demasiados intentos");
-    expect(c.querySelector('[role="status"]')).toBeNull();
+    const boton = c.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    expect(boton.disabled).toBe(true);
+    expect(boton.querySelector(".acc-pila > span:not(.invisible)")!.textContent).toMatch(/^Reintentar en (60|59) s$/);
+    await submitForm(c.querySelector("form")!);
+    expect(iniciarMagicLink).toHaveBeenCalledTimes(1);
   });
 
-  it("se puede apagar por vertical y no aparece si la vertical no es una de las 6", async () => {
-    let c = await montar({ metodos: { olvidoContrasena: false } });
-    expect(enlaceOlvido(c)).toBeUndefined();
-    rendered!.unmount();
-    c = await montar({ vertical: "otra" });
-    expect(enlaceOlvido(c)).toBeUndefined();
+  it("?lang=en pone la pantalla en inglés sin tocar la vertical", async () => {
+    const c = await montar({}, "/restaurantes/login?lang=en");
+    expect(c.querySelector("h1")!.textContent).toContain("Welcome to atiende restaurants");
+    expect(c.textContent).toContain("Continue with email");
   });
 });

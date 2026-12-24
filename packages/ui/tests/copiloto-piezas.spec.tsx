@@ -2,7 +2,7 @@
 //
 // «Pregúntale a tus datos» en el diseno ds3 (piezas nuevas del shell compartido): temas con preguntas, historial con la anatomia del
 // Drawer (cabecera, «Chat nuevo», grupos Hoy/Ayer/7/30 dias/Anteriores, pie y logo), «Cómo se calculó» con la evidencia que mando el
-// servidor, y textos en ES/EN. Todo lo nuevo nace con `hidden` (+ `ds3-solo`): la bandera lo revela por CSS (ds3-copiloto-css.spec.ts);
+// servidor, y textos en ES/EN. Todo lo nuevo nace con `hidden` (+ `ds3-solo`): la bandera lo revela por CSS (cop-css.spec.ts);
 // sin ella no se ve ni se anuncia y la pantalla actual no cambia.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatDatosShell } from "../src/components/copiloto/ChatDatosShell";
@@ -30,26 +30,18 @@ const CONVS: ConversacionResumen[] = [
 ];
 const visibles = (raiz: ParentNode, sel: string) => Array.from(raiz.querySelectorAll<HTMLElement>(sel)).filter((e) => !e.closest("[hidden]"));
 
-describe("temas sugeridos (ds3)", () => {
-  it("salen de las categorias de la vertical, nacen ocultos y elegir una pregunta la envia", async () => {
+describe("temas sugeridos", () => {
+  it("salen de las categorias de la vertical y elegir una pregunta la envia", async () => {
     const { t, enviar } = transporteFalso();
     montado = montar(<ChatDatosShell {...propsBase(t, { directas: { "Ticket medio": { tool: "ticket_medio" } } })} />);
     const temas = montado.container.querySelector("[data-testid=copiloto-temas]") as HTMLElement;
-    expect(temas.hidden).toBe(true);
-    expect(temas.className).toContain("ds3-solo");
     const botones = Array.from(temas.querySelectorAll<HTMLButtonElement>("button[aria-pressed]"));
-    // Titulo por CSS (data-titulo) y nombre accesible por aria-label: ningun texto extra en el DOM sin la bandera.
-    expect(botones.map((b) => [b.getAttribute("aria-label"), b.dataset.titulo, b.textContent])).toEqual([
-      ["Ventas", "Ventas", ""],
-      ["Operación", "Operación", ""],
-      ["Clientes", "Clientes", ""],
-    ]);
+    expect(botones.map((b) => b.textContent)).toEqual(["Ventas", "Operación", "Clientes"]);
     expect(botones.map((b) => b.dataset.serie)).toEqual(["1", "2", "3"]);
     expect(botones[0]?.getAttribute("aria-pressed")).toBe("true");
     clic(botones[1] as HTMLButtonElement);
     expect(botones[1]?.getAttribute("aria-pressed")).toBe("true");
-    // La pregunta se pinta por CSS (::before desde data-pregunta) y se anuncia por aria-label: no es texto del DOM sin la bandera.
-    expect(Array.from(temas.querySelectorAll("[data-pregunta]")).map((b) => [b.getAttribute("data-pregunta"), b.getAttribute("aria-label"), b.textContent])).toEqual([["Pedidos por canal", "Pedidos por canal", ""]]);
+    expect(temas.textContent).toContain("Pedidos por canal");
     clic(botones[0] as HTMLButtonElement);
     clic(temas.querySelector("[title='Ticket medio']") as HTMLButtonElement);
     await microtareas();
@@ -57,24 +49,15 @@ describe("temas sugeridos (ds3)", () => {
     expect(enviar.mock.calls[0]?.[0]).toMatchObject({ pregunta: "Ticket medio", directa: { tool: "ticket_medio" } });
   });
 
-  it("con temas, «Consulta» y los chips sueltos quedan marcados para apagarse bajo la bandera (sin cambiar la pantalla actual)", () => {
-    const { t } = transporteFalso();
-    montado = montar(<ChatDatosShell {...propsBase(t)} />);
-    const c = montado.container;
-    expect(c.querySelector("[data-ds3='consulta']")?.textContent).toContain("Consulta");
-    expect(c.querySelector("[data-ds3='chips-con-temas']")?.textContent).toContain("¿Cuánto vendí esta semana?");
-    expect(c.querySelector("[data-ds3-copiloto]")).not.toBeNull();
-  });
-
   it("sin categorias no hay temas y los chips siguen", () => {
     const { t } = transporteFalso();
     montado = montar(<ChatDatosShell {...propsBase(t, { categorias: [] })} />);
     expect(montado.container.querySelector("[data-testid=copiloto-temas]")).toBeNull();
-    expect(montado.container.querySelector("[data-ds3='chips']")).not.toBeNull();
+    expect(montado.container.querySelector("[data-cop='chips']")).not.toBeNull();
   });
 });
 
-describe("historial con la anatomia del Drawer (ds3)", () => {
+describe("historial con la anatomia del Drawer", () => {
   async function abrirHistorial(listar = vi.fn(async () => CONVS)) {
     const { t } = transporteFalso({ listar, borrar: vi.fn(async () => undefined), renombrar: vi.fn(async () => undefined) });
     montado = montar(<ChatDatosShell {...propsBase(t, { zonaHoraria: ZONA, ahora: () => AHORA })} />);
@@ -83,45 +66,31 @@ describe("historial con la anatomia del Drawer (ds3)", () => {
     return montado.container.querySelector("[role=dialog]") as HTMLElement;
   }
 
-  it("cabecera «Historial» con cuantos chats hay en la cuenta, pie de privacidad y logo: todo oculto sin la bandera", async () => {
+  it("cabecera «Historial» con cuantos chats hay en la cuenta, pie de privacidad y logo", async () => {
     const panel = await abrirHistorial();
     const cabecera = panel.querySelector("header") as HTMLElement;
-    expect(cabecera.hidden).toBe(true);
     expect(cabecera.textContent).toContain("Historial");
     expect(cabecera.textContent).toContain("3 chats guardados en tu cuenta");
     expect((panel.querySelector("footer") as HTMLElement).textContent).toContain("Se guardan en tu cuenta de Atiende");
     const marca = panel.querySelector("[data-testid=copiloto-hist-marca]") as HTMLElement;
-    expect(marca.hidden).toBe(true);
     expect(marca.getAttribute("aria-hidden")).toBe("true");
-    expect(panel.querySelector("[data-testid=copiloto-hist-agarre]")?.hasAttribute("hidden")).toBe(true);
-    // Sin la bandera, ningun control nuevo es alcanzable: los visibles son los de siempre.
     expect(visibles(panel, "button").map((b) => b.getAttribute("aria-label"))).toContain("Cerrar historial");
-    const cerrarDs3 = panel.querySelector(".ds3-copiloto-hist-cerrar") as HTMLButtonElement;
-    expect(cerrarDs3.hidden).toBe(true);
-    expect(cerrarDs3.getAttribute("aria-label")).toBe("Cerrar historial");
   });
 
-  it("«Chat nuevo» (ds3) es otro boton cuyo nombre accesible es su texto visible; el de siempre conserva «Nuevo chat»; filas de 40 px", async () => {
+  it("el foco entra en «Chat nuevo», cuyo nombre accesible es su texto visible", async () => {
     const panel = await abrirHistorial();
     expect(panel.getAttribute("aria-modal")).toBe("true");
-    const ds3 = panel.querySelector(".ds3-copiloto-hist-nuevo") as HTMLButtonElement;
-    expect(ds3.hidden).toBe(true);
-    expect(ds3.hasAttribute("aria-label")).toBe(false);
-    expect(ds3.textContent).toBe("Chat nuevo");
-    const actual = visibles(panel, "button").find((b) => b.getAttribute("aria-label") === "Nuevo chat") as HTMLButtonElement;
-    expect(actual.textContent).toBe("Nuevo chat");
-    expect(document.activeElement).toBe(actual);
-    expect(panel.querySelectorAll(".ds3-copiloto-hist-titulo")).toHaveLength(3);
+    const nuevo = panel.querySelector(".cop-hist-nuevo") as HTMLButtonElement;
+    expect(nuevo.hasAttribute("aria-label")).toBe(false);
+    expect(nuevo.textContent).toBe("Chat nuevo");
+    expect(document.activeElement).toBe(nuevo);
+    expect(panel.querySelectorAll(".cop-hist-titulo")).toHaveLength(3);
   });
 
-  it("«Anteriores» del diseno actual se parte en «Últimos 30 días» + «Anteriores» para ds3, sin cambiar lo que se ve hoy", async () => {
+  it("agrupa por fecha: hoy, últimos 30 días y anteriores", async () => {
     const panel = await abrirHistorial();
-    const encabezados = visibles(panel, "h2").map((h) => visibles(h, "span").map((s) => s.textContent).join("") || h.textContent);
-    expect(encabezados).toEqual(["Hoy", "Anteriores"]);
-    const ds3 = Array.from(panel.querySelectorAll<HTMLElement>("h2 .ds3-solo, h2.ds3-solo")).map((h) => h.textContent);
-    expect(ds3).toEqual(["Últimos 30 días", "Anteriores"]);
-    const titulos = Array.from(panel.querySelectorAll(".ds3-copiloto-hist-titulo")).map((b) => b.textContent);
-    expect(titulos).toEqual(["Ventas de hoy", "Hace dos semanas", "Hace dos meses"]);
+    expect(visibles(panel, "h2").map((h) => h.textContent)).toEqual(["Hoy", "Últimos 30 días", "Anteriores"]);
+    expect(Array.from(panel.querySelectorAll(".cop-hist-titulo")).map((b) => b.textContent)).toEqual(["Ventas de hoy", "Hace dos semanas", "Hace dos meses"]);
   });
 
   it("con el panel abierto el fondo queda inert (hilo, compositor y lo de fuera del chat) y se restaura al cerrar; «Historial» sigue vivo", async () => {
@@ -129,7 +98,7 @@ describe("historial con la anatomia del Drawer (ds3)", () => {
     document.body.appendChild(fuera);
     const panel = await abrirHistorial();
     const c = montado?.container as HTMLElement;
-    const cuerpoChat = c.querySelector("[data-ds3='cuerpo']") as HTMLElement;
+    const cuerpoChat = c.querySelector("[data-cop='cuerpo']") as HTMLElement;
     expect(cuerpoChat.hasAttribute("inert")).toBe(true);
     expect(fuera.hasAttribute("inert")).toBe(true);
     expect(panel.closest("[inert]")).toBeNull();
@@ -148,8 +117,7 @@ describe("historial con la anatomia del Drawer (ds3)", () => {
   it("el velo (clic fuera) cierra el panel", async () => {
     const panel = await abrirHistorial();
     expect(panel).not.toBeNull();
-    const velo = montado?.container.querySelector(".ds3-copiloto-velo") as HTMLElement;
-    expect(velo.hidden).toBe(true);
+    const velo = montado?.container.querySelector(".cop-velo") as HTMLElement;
     clic(velo);
     await new Promise((r) => setTimeout(r, 520));
     await microtareas();
@@ -164,7 +132,7 @@ describe("historial con la anatomia del Drawer (ds3)", () => {
   });
 });
 
-describe("«Cómo se calculó» (ds3)", () => {
+describe("«Cómo se calculó»", () => {
   it("bajo una respuesta con fuentes abre el Drawer con fuente, periodo, alcance y la consulta legible", async () => {
     const { t } = transporteFalso();
     montado = montar(<ChatDatosShell {...propsBase(t)} />);
@@ -172,8 +140,7 @@ describe("«Cómo se calculó» (ds3)", () => {
     clic(Array.from(c.querySelectorAll("button")).find((b) => b.textContent === "¿Cuánto vendí esta semana?") as HTMLButtonElement);
     await microtareas();
     await microtareas();
-    const boton = c.querySelector(".ds3-copiloto-calculo") as HTMLButtonElement;
-    expect(boton.closest("[hidden]")).not.toBeNull();
+    const boton = c.querySelector(".cop-calculo") as HTMLButtonElement;
     clic(boton);
     await microtareas();
     const drawer = document.querySelector("[data-testid=copiloto-como-se-calculo]") as HTMLElement;
@@ -194,7 +161,7 @@ describe("«Cómo se calculó» (ds3)", () => {
     clic(Array.from(montado.container.querySelectorAll("button")).find((b) => b.textContent === "¿Cuánto vendí esta semana?") as HTMLButtonElement);
     await microtareas();
     await microtareas();
-    clic(montado.container.querySelector(".ds3-copiloto-calculo") as HTMLButtonElement);
+    clic(montado.container.querySelector(".cop-calculo") as HTMLButtonElement);
     await microtareas();
     expect(document.body.textContent).toContain("Qué no sabemos");
     montado.unmount();
@@ -206,12 +173,12 @@ describe("«Cómo se calculó» (ds3)", () => {
     await microtareas();
     await microtareas();
     expect(montado.container.textContent).toContain("Hola.");
-    expect(montado.container.querySelector(".ds3-copiloto-calculo")).toBeNull();
+    expect(montado.container.querySelector(".cop-calculo")).toBeNull();
   });
 });
 
-describe("pensamiento en vivo y «Cómo llegué a esto» (ds3)", () => {
-  it("mientras piensa: «Pensamiento del sistema en vivo · n» (oculto sin bandera) pliega y despliega los pasos", async () => {
+describe("pensamiento en vivo y «Cómo llegué a esto»", () => {
+  it("mientras piensa: «Pensamiento del sistema en vivo · n» pliega y despliega los pasos", async () => {
     const colgado = envioColgado();
     const { t } = transporteFalso({ enviar: colgado.enviar });
     montado = montar(<ChatDatosShell {...propsBase(t)} />);
@@ -221,8 +188,7 @@ describe("pensamiento en vivo y «Cómo llegué a esto» (ds3)", () => {
     const { act } = await import("react");
     act(() => colgado.emitir({ t: "paso", fase: "inicio", herramienta: "ventas_por_dia" }));
     const pensando = c.querySelector("[data-testid=copiloto-pensando]") as HTMLElement;
-    const toggle = pensando.querySelector(".ds3-copiloto-pensamiento") as HTMLButtonElement;
-    expect(toggle.hidden).toBe(true);
+    const toggle = pensando.querySelector(".cop-pensamiento") as HTMLButtonElement;
     expect(toggle.textContent).toBe("Pensamiento del sistema en vivo · 1");
     expect(toggle.getAttribute("aria-expanded")).toBe("true");
     const lista = pensando.querySelector("ul") as HTMLElement;
@@ -248,10 +214,9 @@ describe("pensamiento en vivo y «Cómo llegué a esto» (ds3)", () => {
     await microtareas();
     await microtareas();
     const traza = montado.container.querySelector("[data-testid=copiloto-traza]") as HTMLElement;
-    expect(traza.closest("[hidden]")).not.toBeNull();
     expect(traza.querySelector("summary")?.textContent).toMatch(/^Cómo llegué a esto · 1 paso · \d+ ms$/);
     expect(traza.querySelector("li")?.textContent).toMatch(/^Leyendo ventas por día · \d+ ms$/);
-    expect(montado.container.querySelector(".ds3-copiloto-calculo")?.textContent).toBe("Ver cómo lo calculé");
+    expect(montado.container.querySelector(".cop-calculo")?.textContent).toBe("Ver cómo lo calculé");
     montado.unmount();
     limpiarDom();
 

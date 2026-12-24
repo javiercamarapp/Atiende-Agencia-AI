@@ -320,7 +320,7 @@ function BarraGrupos({ sections, activo }: { sections: readonly SidebarSection[]
     setCerrado((c) => (c === g ? null : c));
   };
   return (
-    <nav className="sk-gmenu" aria-label={t("shell.nav.secciones")} data-testid="barra-grupos">
+    <nav className="sk-gmenu" aria-label={t("shell.navPrincipal")} data-testid="barra-grupos">
       {sections.length === 1
         ? sections[0]!.items.map((it) => (
             <div key={it.to} className={cn("sk-g", activo?.to === it.to && "has-on")}>

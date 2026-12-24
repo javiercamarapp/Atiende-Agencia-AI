@@ -370,6 +370,31 @@ html:not([data-arranque="suelto"]) #arranque[hidden] { opacity: 1; visibility: v
 .at-arranque-texto { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
 @media (prefers-reduced-motion: no-preference) { .at-arranque-logo { animation: sk-respira 1.6s ease-in-out infinite; } }
 html:not([data-arranque="suelto"]) .carga-logo { visibility: hidden; }
+/* El logo respira (carga y «pensando»); la fase llega por --carga-fase para que un remonte no la reinicie. Solo opacity y transform. */
+@keyframes atiende-respira {
+  0%, 100% { opacity: 0.35; transform: scale(0.985); }
+  50%      { opacity: 1;    transform: scale(1); }
+}
+.atiende-respira { animation: atiende-respira 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .atiende-respira { animation: none; opacity: 0.6; }
+}
+.carga-logo { animation: atiende-respira 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; animation-delay: var(--carga-fase, 0ms); }
+@media (prefers-reduced-motion: reduce) {
+  .carga-logo { animation: none; opacity: 0.6; }
+}
+/* Las tres líneas del símbolo corren mientras el asistente piensa. */
+@keyframes atiende-linea-correr {
+  0%   { transform: translateX(-3px); opacity: 0.35; }
+  40%  { transform: translateX(0);    opacity: 1; }
+  100% { transform: translateX(2px);  opacity: 0.35; }
+}
+.atiende-glifo-animado .atiende-linea { transform-box: fill-box; transform-origin: left center; animation: atiende-linea-correr 1.1s ease-in-out infinite; }
+.atiende-glifo-animado .atiende-linea-2 { animation-delay: 0.15s; }
+.atiende-glifo-animado .atiende-linea-3 { animation-delay: 0.3s; }
+@media (prefers-reduced-motion: reduce) {
+  .atiende-glifo-animado .atiende-linea { animation: none; }
+}
 /* copiloto */
 /* Copiloto "Pregúntale a tus datos" (components/copiloto/*). El acento azul de
    atiende-restaurantes (D0 de la spec) vive SOLO dentro de .copiloto: si se decide

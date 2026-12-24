@@ -99,7 +99,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
 
         <TabsContent value="bandeja" className="flex flex-col gap-4">
           {data && (
-            <AvisoFila icono={UserRoundCheck} aria-label={t("restaurantes.conversaciones.guardia.titulo")}>
+            <AvisoFila role="note" icono={UserRoundCheck} aria-label={t("restaurantes.conversaciones.guardia.titulo")}>
               <span className="font-normal text-muted-foreground">{t("restaurantes.conversaciones.guardia.titulo")}: </span>
               {data.cobertura.sinCobertura ? (
                 <span className="text-destructive">{t("restaurantes.conversaciones.guardia.nadie")}</span>

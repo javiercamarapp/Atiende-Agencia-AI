@@ -92,6 +92,13 @@ export interface AreaChartSimpleProps {
   readonly sinDatos?: string;
 }
 
+/** Lo que la grafica dice, en una frase: extremos y maximo con su etiqueta. */
+function resumenSerie(tipo: string, datos: readonly PuntoSerie[], formato: (v: number) => string): string {
+  const mayor = datos.reduce((a, b) => (b.valor > a.valor ? b : a));
+  const fin = datos[datos.length - 1]!;
+  return `${tipo}: de ${formato(datos[0]!.valor)} (${datos[0]!.dia}) a ${formato(fin.valor)} (${fin.dia}). Máximo: ${formato(mayor.valor)} (${mayor.dia}).`;
+}
+
 /** Una metrica en el tiempo, un solo eje. */
 export function AreaChartSimple({ datos: crudos, etiquetaValor, comparativa, etiquetaComparativa = "periodo anterior", sinDatos = "Sin datos en este periodo" }: AreaChartSimpleProps) {
   if (crudos.length === 0) return <SinDatos texto={sinDatos} />;
@@ -106,7 +113,7 @@ export function AreaChartSimple({ datos: crudos, etiquetaValor, comparativa, eti
           Agrupado por semana ({datos.length} semanas): cada punto suma sus 7 días.
         </p>
       )}
-      <Linea valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => d.dia.slice(5))} comparativa={comp?.map((d) => d.valor)} formato={etiquetaValor} alto={200} aria="Gráfica de línea" />
+      <Linea valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => d.dia.slice(5))} comparativa={comp?.map((d) => d.valor)} formato={etiquetaValor} alto={200} aria={resumenSerie("Gráfica de línea", datos, etiquetaValor)} />
       {comp ? (
         <p className="leyenda">
           <span><i style={{ background: "var(--serie-1)" }} />actual</span>
@@ -131,7 +138,7 @@ export function BarChartSimple({ datos, etiquetaValor = (v) => String(v), alto =
   if (datos.length === 0) return <SinDatos texto={sinDatos} />;
   return (
     <div data-testid="bar-chart">
-      <Barras valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => d.dia.slice(8))} formato={etiquetaValor} alto={Math.max(alto, 120)} aria="Gráfica de barras" />
+      <Barras valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => d.dia.slice(8))} formato={etiquetaValor} alto={Math.max(alto, 120)} aria={resumenSerie("Gráfica de barras", datos, etiquetaValor)} />
     </div>
   );
 }
@@ -152,7 +159,7 @@ export function Dona({ segmentos, formato, sinDatos = "Sin datos en este periodo
   const texto = formato ?? ((v: number) => `${Math.round((v / total) * 100)}%`);
   return (
     <div data-testid="dona" className="row dona-fila min-w-0">
-      <Anillo partes={segmentos} centro={`${Math.round((mayor.valor / total) * 100)}%`} aria="Gráfica de dona" formato={texto} />
+      <Anillo partes={segmentos} centro={`${Math.round((mayor.valor / total) * 100)}%`} aria={`Gráfica de dona. ${segmentos.map((x) => `${x.etiqueta}: ${texto(x.valor)}`).join("; ")}.`} formato={texto} />
       <Leyenda partes={segmentos} formato={texto} />
     </div>
   );

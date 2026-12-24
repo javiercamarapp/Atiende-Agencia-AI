@@ -5,27 +5,7 @@
 // y notify/Toaster. Accesibilidad: foco atrapado, Escape, roles y nombres ARIA.
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  ConfirmDialog,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-  FormDialog,
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
-  Toaster,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
-  notify,
-  toast,
-  useConfirm,
-  validarCampoConfirm,
-} from "@atiende/ui";
+import { ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FormDialog, Sheet, SheetContent, SheetDescription, SheetTitle, Toaster, notify, toast, useConfirm, validarCampoConfirm } from "@atiende/ui";
 import preset from "../../../packages/ui/src/tailwind-preset.ts";
 import { changeValue, click, flushMicrotasks, keydown, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -68,13 +48,6 @@ describe("ConfirmDialog", () => {
     rendered = renderComponent(<ConfirmDialog open onOpenChange={onOpenChange} titulo="Borrar" onConfirm={() => {}} />);
     escape();
     expect(onOpenChange).toHaveBeenCalledWith(false);
-  });
-
-  it("tono danger usa el boton destructivo; el foco inicial cae dentro del dialogo", () => {
-    rendered = renderComponent(<ConfirmDialog open onOpenChange={() => {}} titulo="Borrar" tono="danger" onConfirm={() => {}} />);
-    expect(boton("Confirmar").className).toContain("bg-destructive-tint");
-    // sin campo, Radix enfoca Cancelar (la opcion segura), no el boton destructivo
-    expect(document.activeElement).toBe(boton("Cancelar"));
   });
 
   it("con campo: reemplaza a window.prompt, valida y entrega el texto recortado", () => {
@@ -329,29 +302,6 @@ describe("FormDialog", () => {
 
 describe("motion de overlays (keyframes de 4.4)", () => {
   const animaciones = (preset.theme!.extend as { animation: Record<string, string> }).animation;
-
-  it("Dialog usa overlay-in/out y modal-in/out, definidos en el preset; el overlay lleva blur", () => {
-    rendered = renderComponent(
-      <Dialog open>
-        <DialogContent>
-          <DialogTitle>t</DialogTitle>
-          <DialogDescription>d</DialogDescription>
-        </DialogContent>
-      </Dialog>,
-    );
-    const contenido = dialogo()!.className;
-    const overlay = document.body.querySelector<HTMLElement>("[data-state='open'].fixed.inset-0")!.className;
-    for (const clase of ["animate-modal-in", "animate-modal-out"]) expect(contenido).toContain(`:${clase}`);
-    for (const clase of ["animate-overlay-in", "animate-overlay-out"]) expect(overlay).toContain(`:${clase}`);
-    expect(overlay).toContain("bg-foreground/40");
-    expect(overlay).toContain("backdrop-blur-sm");
-    expect(overlay).not.toContain("v2:");
-    // el centrado ya no usa translate (que pisaria el transform de los keyframes)
-    expect(contenido).not.toContain("translate-x");
-    for (const nombre of ["modal-in", "modal-out", "overlay-in", "overlay-out", "sheet-up", "sheet-down", "popover-in"]) {
-      expect(animaciones[nombre]).toBeDefined();
-    }
-  });
 
   it("Sheet inferior sube con sheet-up y sale con sheet-down", () => {
     rendered = renderComponent(

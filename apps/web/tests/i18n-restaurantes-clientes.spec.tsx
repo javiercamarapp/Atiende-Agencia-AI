@@ -34,7 +34,6 @@ beforeAll(() => cargarIdioma("en"));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-03T12:00:00Z") });
-  document.documentElement.dataset.diseno = "ds3";
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
@@ -56,7 +55,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
   document.body.innerHTML = "";
 });
 

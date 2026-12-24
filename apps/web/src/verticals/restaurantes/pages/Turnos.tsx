@@ -132,7 +132,7 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
       {!error && turnos && disponible && (
         <>
           {cobertura && (
-            <AvisoFila icono={UserRoundCheck} aria-label={t("restaurantes.turnos.guardia.titulo")}>
+            <AvisoFila role="note" icono={UserRoundCheck} aria-label={t("restaurantes.turnos.guardia.titulo")}>
               <span className="font-normal text-muted-foreground">{t("restaurantes.turnos.guardia.titulo")}: </span>
               {cobertura.sinCobertura ? (
                 <span className="text-destructive">{t("restaurantes.turnos.guardia.nadie")}</span>

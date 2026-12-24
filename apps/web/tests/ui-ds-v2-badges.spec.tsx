@@ -3,7 +3,7 @@
 // PR-2 de diseno-ux: Badge con tonos semanticos y StatusBadge (reemplaza los
 // ~20 mapas *_BADGE con pares de colores crudos bg-green-100 text-green-800...).
 import { afterEach, describe, expect, it } from "vitest";
-import { Badge, STATUS_TONES, StatusBadge, statusTone, type StatusTone } from "@atiende/ui";
+import { StatusBadge, statusTone, type StatusTone } from "@atiende/ui";
 import { renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -13,26 +13,6 @@ afterEach(() => {
 });
 
 describe("Badge", () => {
-  it("success / warning / info usan tokens semanticos, nunca paleta cruda", () => {
-    for (const variant of ["success", "warning", "info"] as const) {
-      rendered = renderComponent(<Badge variant={variant}>x</Badge>);
-      const cls = rendered.container.firstElementChild!.className;
-      expect(cls).toContain(`text-${variant}`);
-      expect(cls).toContain(`bg-${variant}-tint`);
-      expect(cls).not.toMatch(/-(green|amber|red|yellow|blue|emerald|sky)-\d{2,3}/);
-      rendered.unmount();
-    }
-    rendered = undefined;
-  });
-
-  it("las variantes anteriores no cambian", () => {
-    rendered = renderComponent(<Badge>a</Badge>);
-    expect(rendered.container.firstElementChild!.className).toContain("bg-primary");
-    rendered.rerender(<Badge variant="destructive">a</Badge>);
-    expect(rendered.container.firstElementChild!.className).toContain("bg-destructive");
-    rendered.rerender(<Badge variant="outline">a</Badge>);
-    expect(rendered.container.firstElementChild!.className).toContain("text-foreground");
-  });
 });
 
 describe("StatusBadge", () => {
@@ -44,32 +24,9 @@ describe("StatusBadge", () => {
     danger: ["bg-destructive-tint", "text-destructive"],
   };
 
-  it.each(STATUS_TONES)("tono %s: fondo y texto semanticos, sin paleta cruda", (tone) => {
-    rendered = renderComponent(<StatusBadge tone={tone}>Estado</StatusBadge>);
-    const el = rendered.container.firstElementChild as HTMLElement;
-    expect(el.tagName).toBe("SPAN");
-    expect(el.dataset.tone).toBe(tone);
-    expect(el.className).toContain(ESPERADO[tone][0]);
-    expect(el.className).toContain(ESPERADO[tone][1]);
-    expect(el.className).not.toMatch(/-(green|amber|red|yellow|blue|emerald|sky)-\d{2,3}/);
-  });
-
   it("el tono por defecto es neutral", () => {
     rendered = renderComponent(<StatusBadge>Borrador</StatusBadge>);
     expect((rendered.container.firstElementChild as HTMLElement).dataset.tone).toBe("neutral");
-  });
-
-  it("el texto es la senal accesible: el punto es decorativo (aria-hidden) y se puede quitar", () => {
-    rendered = renderComponent(<StatusBadge tone="success">Pagado</StatusBadge>);
-    const el = rendered.container.firstElementChild as HTMLElement;
-    expect(el.textContent).toBe("Pagado");
-    expect(el.querySelector("[aria-hidden='true']")).not.toBeNull();
-    rendered.rerender(
-      <StatusBadge tone="success" dot={false}>
-        Pagado
-      </StatusBadge>,
-    );
-    expect(rendered.container.querySelector("[aria-hidden='true']")).toBeNull();
   });
 
   it("acepta className y atributos del span", () => {

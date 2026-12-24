@@ -33,7 +33,6 @@ let rendered: RenderedComponent | undefined;
 beforeAll(() => cargarIdioma("en"));
 beforeEach(() => {
   window.localStorage.clear();
-  document.documentElement.dataset.diseno = "ds3";
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(COLA), { status: 200, headers: { "content-type": "application/json" } })));
 });
 afterEach(() => {
@@ -42,7 +41,6 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
 });
 
 async function montar(el: ReactElement): Promise<HTMLElement> {

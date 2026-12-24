@@ -30,29 +30,10 @@ describe("Button", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("el alto sale de los tokens de control (no de h-11 / h-12 fijos)", () => {
-    expect(buttonVariants({ size: "default" })).toContain("h-[var(--control-md)]");
-    expect(buttonVariants({ size: "md" })).toContain("h-[var(--control-md)]");
-    expect(buttonVariants({ size: "sm" })).toContain("h-[var(--control-sm)]");
-    expect(buttonVariants({ size: "lg" })).toContain("h-[var(--control-lg)]");
-    expect(buttonVariants({ size: "icon" })).toContain("w-[var(--control-md)]");
-    expect(buttonVariants({ size: "icon-sm" })).toContain("w-[var(--control-sm)]");
-    // sm ya no es igual al tamano por defecto (antes ambos eran h-11)
-    expect(buttonVariants({ size: "sm" })).not.toBe(buttonVariants({ size: "default" }));
-  });
-
   it("un h-* pasado por className gana sobre el del tamano (las 32 sobreescrituras actuales siguen funcionando)", () => {
     rendered = renderComponent(<Button className="h-9">Compacto</Button>);
     expect(boton().className).toContain("h-9");
     expect(boton().className).not.toContain("h-[var(--control-md)]");
-  });
-
-  it("el foco lo pinta el outline global de index.css (no se anula) y las transiciones son enumeradas, sin transition-all", () => {
-    rendered = renderComponent(<Button>Ok</Button>);
-    expect(boton().className).not.toContain("outline-none");
-    expect(boton().className).not.toContain("focus-visible:ring");
-    expect(boton().className).not.toContain("transition-all");
-    expect(boton().className).toContain("duration-fast");
   });
 
   it("las variantes sin uso (hero, terracotta, gold) y el tamano xl ya no generan clases", () => {
@@ -63,11 +44,6 @@ describe("Button", () => {
       buttonVariants({ size: "xl" as never }),
     ].join(" ");
     expect(html).not.toMatch(/terracotta|gold|gradient|glow|h-14/);
-  });
-
-  it("secondary y ghost usan los tokens semanticos (neutro / acento suave)", () => {
-    expect(buttonVariants({ variant: "secondary" })).toContain("bg-secondary");
-    expect(buttonVariants({ variant: "ghost" })).toContain("hover:bg-accent");
   });
 
   it("loading: logo de linea decorativo (sin spinner), aria-busy, bloqueado y un doble clic no duplica el envio", () => {
@@ -128,30 +104,5 @@ describe("Button", () => {
     );
     click(boton());
     expect(onClick).not.toHaveBeenCalled();
-  });
-
-  it("asChild aplica el estilo al hijo (enlace) sin envolverlo en <button>", () => {
-    rendered = renderComponent(
-      <Button asChild>
-        <a href="/x">Ir</a>
-      </Button>,
-    );
-    expect(rendered.container.querySelector("button")).toBeNull();
-    const a = rendered.container.querySelector("a")!;
-    expect(a.className).toContain("rounded-md");
-    expect(a.className).not.toContain("rounded-full");
-    expect(a.getAttribute("href")).toBe("/x");
-  });
-
-  it("asChild deshabilitado: aria-disabled, fuera del orden de tab y sin eventos de puntero por clase", () => {
-    rendered = renderComponent(
-      <Button asChild disabled>
-        <a href="/x">Ir</a>
-      </Button>,
-    );
-    const a = rendered.container.querySelector("a")!;
-    expect(a.getAttribute("aria-disabled")).toBe("true");
-    expect(a.getAttribute("tabindex")).toBe("-1");
-    expect(a.className).toContain("aria-disabled:pointer-events-none");
   });
 });

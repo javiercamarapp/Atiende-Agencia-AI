@@ -67,7 +67,6 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  document.documentElement.dataset.diseno = "ds3";
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
@@ -87,7 +86,6 @@ afterEach(() => {
   rendered = undefined;
   vi.unstubAllGlobals();
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
   document.body.innerHTML = "";
 });
 
@@ -153,7 +151,7 @@ describe("Turnos, Cierres, Auditoria y Privacidad ES/EN", () => {
 
   it("Auditoria en ingles: filtros, tabla y conteo en ingles; lo que manda el servidor tal cual", async () => {
     const { texto, html } = await textoEn(<AuditoriaPage {...CTX} />);
-    for (const en of ["Audit log", "Filters", "Action type", "From", "To", "Team actions", "When", "Who", "Action", "Field", "Before", "After", "Products", "1 of 30", "Load more"]) expect(texto, en).toContain(en);
+    for (const en of ["Audit log", "Action type", "From", "To", "Team actions", "When", "Who", "Action", "Field", "Before", "After", "Products", "1 of 30", "Load more"]) expect(texto, en).toContain(en);
     for (const es of ["Filtros", "Tipo de acción", "Desde", "Acciones del staff", "Cuándo", "Productos", "Cargar más", " de 30"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("precio actualizado");
     expect(html).not.toMatch(CLAVE_CRUDA);
@@ -161,7 +159,7 @@ describe("Turnos, Cierres, Auditoria y Privacidad ES/EN", () => {
 
   it("Privacidad en ingles: configuracion y filtros en ingles; el responsable del aviso tal cual", async () => {
     const { texto, html } = await textoEn(<PrivacidadPage {...CTX} />);
-    for (const en of ["Privacy", "ARCO data rights requests", "not legal advice", "Privacy notice, retention and recording", "You haven't saved these settings yet", "Data controller (name on the notice)", "Keep WhatsApp conversations", "Require consent to record the call", "Save settings", "Filters", "Status", "Right", "1 of 1"]) expect(texto, en).toContain(en);
+    for (const en of ["Privacy", "ARCO data rights requests", "not legal advice", "Privacy notice, retention and recording", "You haven't saved these settings yet", "Data controller (name on the notice)", "Keep WhatsApp conversations", "Require consent to record the call", "Save settings", "Status", "Right", "1 of 1"]) expect(texto, en).toContain(en);
     // El panel ARCO compartido de @atiende/ui (tabla y semaforo) sigue en espanol: hueco conocido, fuera de este PR.
     for (const es of ["Solicitudes de derechos ARCO", "Todavía no guardas", "Responsable del tratamiento", "Guardar configuración", "Filtros", "Esperando confirmación del titular", "1 de 1"]) expect(texto, es).not.toContain(es);
     for (const en of ["Waiting for the data owner to confirm", "Objection"]) expect(texto, en).toContain(en);

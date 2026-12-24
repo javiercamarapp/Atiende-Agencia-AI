@@ -84,18 +84,12 @@ describe("apertura, cierre, foco y animacion", () => {
     await abrir(c);
     const el = panel(c) as HTMLElement;
     expect(el.className).toContain("copiloto-panel-entra");
-    expect(el.className).toContain("absolute right-3 inset-y-3 z-20 w-72 max-w-[85vw] bg-card border border-border rounded-2xl shadow-xl flex flex-col overflow-hidden");
-    expect(el.className).toContain("max-lg:fixed max-lg:inset-0 max-lg:w-full max-lg:max-w-none max-lg:rounded-none max-lg:z-40");
     expect(el.id).toBe(botonHistorial(c).getAttribute("aria-controls"));
     expect(botonHistorial(c).getAttribute("aria-expanded")).toBe("true");
-    expect(document.activeElement).toBe(porEtiqueta(el, "Nuevo chat"));
-    // la entrada es de 480 ms con la curva de Likida y cae en la regla global de movimiento reducido
-    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src/index.css"), "utf8");
-    expect(css).toMatch(/\.copiloto-panel-entra\s*\{\s*animation:\s*copiloto-panel-entra 480ms var\(--ease-out\) both;/);
-    expect(css).toMatch(/\.copiloto-categorias-entra\s*\{\s*animation:\s*copiloto-categorias-entra 250ms ease-out both;/);
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\) \{\s*\.copiloto-panel-entra,\s*\.copiloto-panel-sale,\s*\.copiloto-categorias-entra \{ animation: none; \}/);
-    expect(css).toMatch(/\.copiloto\s*\{\s*--copiloto-acento: 224 76% 48%;/);
-    expect(css).toMatch(/\.dark \.copiloto\s*\{\s*--copiloto-acento: 213 82% 62%;/);
+    expect(document.activeElement).toBe(porTexto(el, "button", "Chat nuevo"));
+    // toda animacion que se usa existe
+    const css = ["index.css", "estilo/preguntale.css"].map((a) => readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../src", a), "utf8")).join("\n");
+    for (const [, nombre] of css.matchAll(/animation:\s*((?:at|atiende|copiloto)-[\w-]+)/g)) expect(css, nombre).toContain(`@keyframes ${nombre} `);
   });
 
   it("Esc cierra tras la salida de 480 ms y devuelve el foco al boton Historial", async () => {
@@ -160,14 +154,12 @@ describe("contenido del historial", () => {
     const el = panel(c) as HTMLElement;
     const titulos = Array.from(el.querySelectorAll("h2")).map((h) => h.textContent);
     expect(titulos).toEqual(["Fijadas", "Hoy", "Ayer", "Últimos 7 días", "Anteriores"]);
-    expect((el.querySelector("h2") as HTMLElement).className).toContain("font-mono text-2xs uppercase tracking-[0.08em]");
     expect(botonHistorial(c).textContent).toContain("5");
     clic(porTexto(el, "button", "Ventas de hoy"));
     await microtareas();
     await abrir(c);
     const activo = porTexto(panel(c) as HTMLElement, "button", "Ventas de hoy");
     expect(activo.getAttribute("aria-current")).toBe("true");
-    expect(activo.className).toContain("bg-muted font-medium");
   });
 
   it("estado de carga con el logo (region «Cargando historial», sin esqueletos) y, si falla, el aviso con reintento que vuelve a pedir la lista", async () => {
@@ -203,7 +195,7 @@ describe("contenido del historial", () => {
     const { props: p } = props({ listar: async () => [] });
     montado = montar(<ChatDatosShell {...p} />);
     await abrir(montado.container);
-    expect(panel(montado.container)?.textContent).toContain("Sin chats recientes.");
+    expect(panel(montado.container)?.textContent).toContain("Aún sin chats guardados");
   });
 
   it("con 100 conversaciones avisa el tope y el boton muestra 100+", async () => {
@@ -228,7 +220,7 @@ describe("acciones sobre el historial", () => {
     await microtareas();
     expect(c.querySelector("[role=log]")).not.toBeNull();
     await abrir(c);
-    clic(porEtiqueta(c, "Nuevo chat"));
+    clic(porTexto(c, "button", "Chat nuevo"));
     await microtareas();
     expect(c.querySelector("[role=log]")).toBeNull();
     expect(c.querySelector("h1")).not.toBeNull();

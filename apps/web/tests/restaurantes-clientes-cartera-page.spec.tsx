@@ -203,7 +203,7 @@ describe("ClientesListPage -- cartera por nivel", () => {
     vi.stubGlobal("fetch", fetchMock);
     montar();
     await esperar();
-    expect(rendered!.container.textContent).toMatch(/No se pudo|boom/);
+    expect(rendered!.container.textContent).toMatch(/No disponible ahora/);
   });
 });
 

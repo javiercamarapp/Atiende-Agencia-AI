@@ -102,7 +102,6 @@ beforeAll(async () => {
 });
 
 beforeEach(() => {
-  document.documentElement.dataset.diseno = "ds3";
   vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => undefined);
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
   vi.stubGlobal(
@@ -129,7 +128,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
 });
 
 async function asentar(): Promise<void> {

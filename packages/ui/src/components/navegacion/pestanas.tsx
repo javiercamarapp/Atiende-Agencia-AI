@@ -15,7 +15,12 @@ export function pestanaActiva(items: readonly PestanaNav[], pathname: string): s
   return mejor;
 }
 
-export function PestanasNav({ items, etiqueta }: { items: readonly PestanaNav[]; etiqueta: string }) {
+/** Sin hermanas (o fuera del panel) no pinta nada ni exige un enrutador. */
+export function PestanasNav(props: { items: readonly PestanaNav[]; etiqueta: string }) {
+  return props.items.length < 2 ? null : <Pestanas {...props} />;
+}
+
+function Pestanas({ items, etiqueta }: { items: readonly PestanaNav[]; etiqueta: string }) {
   const { pathname } = useLocation();
   const activa = pestanaActiva(items, pathname);
   const ref = React.useRef<HTMLElement>(null);
@@ -38,7 +43,6 @@ export function PestanasNav({ items, etiqueta }: { items: readonly PestanaNav[];
       window.removeEventListener("resize", medir);
     };
   }, [activa, items.length]);
-  if (items.length < 2) return null;
   return (
     <nav ref={ref} className="tabs" aria-label={etiqueta} data-mas={mas}>
       {items.map((p) => (

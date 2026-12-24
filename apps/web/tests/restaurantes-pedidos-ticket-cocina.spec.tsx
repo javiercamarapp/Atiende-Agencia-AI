@@ -3,6 +3,7 @@
 // Ticket de cocina en el panel de pedidos (PM PR-7): boton Imprimir/Reimprimir, vista
 // previa y auto-impresion por sucursal con polling. `imprimirTicketsCocina` se
 // reemplaza (jsdom no imprime); todo lo demas -- ticket, cola, prefs, fetch -- es real.
+import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TicketCocina } from "@atiende/ui";
@@ -100,7 +101,7 @@ async function flush(): Promise<void> {
 
 function boton(texto: string): HTMLButtonElement {
   // Imprimir ticket / Vista previa / Historial son botones de icono con nombre accesible (aria-label) en el tablero nuevo.
-  const b = [...document.body.querySelectorAll("button")].find((x) => x.textContent?.includes(texto) || x.getAttribute("aria-label") === texto);
+  const b = [...document.body.querySelectorAll("button")].find((x) => x.textContent?.includes(texto) || x.getAttribute("aria-label") === texto) ?? opcionDeFila(texto);
   if (!b) throw new Error(`boton no encontrado: ${texto}`);
   return b as HTMLButtonElement;
 }

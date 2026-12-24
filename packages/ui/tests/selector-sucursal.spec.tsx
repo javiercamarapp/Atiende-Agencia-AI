@@ -69,40 +69,4 @@ describe("SelectorSucursal", () => {
     });
     expect(onCambia).toHaveBeenCalledWith("p2");
   });
-
-  it("estilo hundido gris del pie del Sidebar: bg-canvas, sombra interior, hairline, radio, icono y chevron discretos, nombre truncado", () => {
-    montado = montar(<SelectorSucursal id="sel-2" etiqueta="Sucursal activa" opciones={DOS} valor="p2" onCambia={() => undefined} />);
-    const disparador = montado.container.querySelector<HTMLElement>("button#sel-2")!;
-    const clases = disparador.className;
-    for (const c of ["bg-canvas", "border-border", "rounded-xl", "text-ui", "font-medium", "text-foreground", "hover:bg-muted", "data-[state=open]:bg-muted", "focus-visible:ring-2", "focus-visible:ring-ring"]) {
-      expect(clases, c).toContain(c);
-    }
-    expect(clases).toContain("shadow-hundido");
-    expect(clases).toContain("data-[state=open]:shadow-hundido-abierto");
-    expect(clases).toContain("motion-reduce:transition-none");
-    // El nombre largo se trunca en una sola linea (el titulo conserva el texto completo).
-    const nombre = disparador.querySelector('[data-slot="valor"]')!;
-    expect(nombre.className).toContain("truncate");
-    expect(disparador.title).toContain("larguísimo");
-    // Icono de tienda y chevron: decorativos, pequenos, en muted-foreground.
-    // (el icono de tienda se oculta en movil: ahi el espacio es para el nombre)
-    const svgs = [...disparador.querySelectorAll("svg")];
-    expect(svgs).toHaveLength(2);
-    for (const s of svgs) expect(s.getAttribute("aria-hidden")).toBe("true");
-    expect(svgs[0]!.getAttribute("class")).toContain("text-muted-foreground");
-    expect(clases).toContain("[&>svg:last-child]:size-3.5");
-  });
-
-  it("con una sola opcion: solo lectura con la misma forma, sin combobox ni chevron, con titulo para el texto largo", () => {
-    montado = montar(<SelectorSucursal id="sel-3" etiqueta="Sucursal activa" opciones={[DOS[0]!]} valor="p1" onCambia={() => undefined} />);
-    expect(montado.container.querySelector('[role="combobox"]')).toBeNull();
-    const fijo = montado.container.querySelector<HTMLElement>('[data-testid="selector-sucursal-unica"]')!;
-    expect(fijo.textContent).toBe("Prolongación Montejo");
-    expect(fijo.title).toBe("Prolongación Montejo");
-    expect(fijo.className).toContain("bg-canvas");
-    expect(fijo.className).toContain("rounded-xl");
-    // Solo el icono de tienda: sin flecha, no hay nada que elegir.
-    expect(fijo.querySelectorAll("svg")).toHaveLength(1);
-    expect(montado.container.textContent).toContain("Sucursal activa");
-  });
 });

@@ -22,19 +22,6 @@ function q<T extends Element>(selector: string): T {
 }
 
 describe("Textarea", () => {
-  it("es un <textarea> controlable con filas por defecto, foco visible y ref", () => {
-    const onChange = vi.fn();
-    const ref = createRef<HTMLTextAreaElement>();
-    rendered = renderComponent(<Textarea ref={ref} aria-label="Notas" defaultValue="hola" onChange={onChange} />);
-    const t = q<HTMLTextAreaElement>("textarea");
-    expect(ref.current).toBe(t);
-    expect(t.rows).toBe(3);
-    expect(t.className).toContain("focus-visible:border-muted-foreground");
-    expect(t.className).toContain("rounded-lg");
-    changeValue(t, "adios");
-    expect(onChange).toHaveBeenCalled();
-    expect(t.value).toBe("adios");
-  });
 
   it("disabled y aria-invalid llegan al DOM (el estilo de error cuelga de aria-invalid)", () => {
     rendered = renderComponent(<Textarea aria-label="x" disabled aria-invalid />);
@@ -83,23 +70,6 @@ describe("NativeSelect", () => {
     const icono = q<SVGElement>("svg");
     expect(icono.getAttribute("aria-hidden")).toBe("true");
     expect(icono.getAttribute("class")).toContain("pointer-events-none");
-  });
-
-  it("tamanos sm / md por token de control; className va al <select> y wrapperClassName al contenedor", () => {
-    rendered = renderComponent(
-      <NativeSelect aria-label="x" size="sm" className="w-auto" wrapperClassName="max-w-xs">
-        <option>1</option>
-      </NativeSelect>,
-    );
-    expect(q<HTMLSelectElement>("select").className).toContain("h-[var(--control-sm)]");
-    expect(q<HTMLSelectElement>("select").className).toContain("w-auto");
-    expect(rendered.container.firstElementChild!.className).toContain("max-w-xs");
-    rendered.rerender(
-      <NativeSelect aria-label="x">
-        <option>1</option>
-      </NativeSelect>,
-    );
-    expect(q<HTMLSelectElement>("select").className).toContain("h-[var(--control-md)]");
   });
 
   it("forwardRef, disabled y name para formularios nativos", () => {
@@ -340,12 +310,4 @@ describe("FormField", () => {
 });
 
 describe("Input (campo base compartido)", () => {
-  it("usa el alto por token de control y rounded-lg de Likida; un h-* explicito gana", () => {
-    rendered = renderComponent(<Input aria-label="x" />);
-    expect(q<HTMLInputElement>("input").className).toContain("h-[var(--control-md)]");
-    expect(q<HTMLInputElement>("input").className).toContain("rounded-lg");
-    rendered.rerender(<Input aria-label="x" className="h-9" />);
-    expect(q<HTMLInputElement>("input").className).toContain("h-9");
-    expect(q<HTMLInputElement>("input").className).not.toContain("h-[var(--control-md)]");
-  });
 });

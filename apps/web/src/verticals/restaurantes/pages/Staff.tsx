@@ -17,27 +17,7 @@
 // para el estado de cada invitación, `useConfirm` para la baja y `PageContainer` como
 // contenedor. Todos los gates de rol, fetches y payloads de abajo son los MISMOS.
 import { useEffect, useState } from "react";
-import {
-  Button,
-  Callout,
-  Card,
-  CardContent,
-  EstadoCargando,
-  EstadoError,
-  EstadoVacio,
-  FormDialog,
-  FormField,
-  Input,
-  Selector,
-  PageContainer,
-  PageHeader,
-  StatusBadge,
-  statusTone,
-  etiquetasTraducidas,
-  localeActivo,
-  useConfirm,
-  useT,
-} from "@atiende/ui";
+import { Button, Callout, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, Selector, PageContainer, PageHeader, StatusBadge, statusTone, etiquetasTraducidas, useConfirm, useT } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
 import { restaurantesStaff } from "@atiende/ui/i18n/restaurantes/staff";
 import { Smartphone, UserPlus, UserRoundCog } from "lucide-react";
@@ -50,6 +30,7 @@ import {
   revokeStaffInvite,
   updateStaffRole,
 } from "../lib/staff-client.ts";
+import { fechaCortaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import type { CreatedStaffInvite, OrgMember, RepartidorMember, StaffInvite, StaffVerticalRole } from "../lib/staff-client.ts";
 import { PerfilRepartidorDialogo } from "../components/PerfilRepartidorDialogo.tsx";
 import { TelefonoAccesoDialogo } from "../components/TelefonoAccesoDialogo.tsx";
@@ -343,7 +324,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
                       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                         <StatusBadge tone="neutral" dot={false}>{ROLE_LABELS[inv.verticalRole]}</StatusBadge>
                         <StatusBadge tone={statusTone(INVITE_STATUS_TONE, inv.status)}>{statusLabel(inv.status)}</StatusBadge>
-                        <span>{t("restaurantes.staff.expira", { fecha: new Date(inv.expiresAt).toLocaleString(localeActivo()) })}</span>
+                        <span>{t("restaurantes.staff.expira", { fecha: fechaCortaHoraEsMx(inv.expiresAt) })}</span>
                       </div>
                     </div>
                     <Button
