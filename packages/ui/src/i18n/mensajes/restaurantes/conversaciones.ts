@@ -44,6 +44,7 @@ export const restaurantesConversaciones = {
   "restaurantes.conversaciones.titulo": "Conversaciones",
   "restaurantes.conversaciones.intro": "WhatsApp y llamadas de esta sucursal. Si tomas una conversación, el agente deja de responder.",
   "restaurantes.conversaciones.tab.bandeja": "Bandeja",
+  "restaurantes.conversaciones.introWa": "WhatsApp de esta sucursal. Si tomas una conversación, el agente deja de responder.",
   "restaurantes.conversaciones.tab.callbacks": "Llamadas por devolver",
   "restaurantes.conversaciones.guardia.titulo": "De guardia ahora",
   "restaurantes.conversaciones.guardia.nadie": "Nadie está de guardia: las solicitudes llegan a administración. Define los turnos en «Turnos».",

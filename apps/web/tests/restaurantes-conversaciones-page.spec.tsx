@@ -50,6 +50,15 @@ describe("ConversacionesPage (restaurantes)", () => {
     expect(rendered.container.textContent).not.toContain("Sin conversaciones");
   });
 
+  it.each([[true, true], [undefined, true], [false, false]])("voz=%s: textos, pestaña y filtro de llamadas visibles = %s", async (voz, visibles) => {
+    fetchMock.mockResolvedValue(json({ disponible: true, total: 1, nextOffset: null, cobertura: COBERTURA, items: [ITEM] }));
+    rendered = renderComponent(<ConversacionesPage {...CTX} capacidades={voz === undefined ? {} : { voz }} />);
+    await esperar();
+    const texto = rendered.container.textContent ?? "";
+    expect(/llamadas/i.test(texto)).toBe(visibles);
+    expect(texto).toContain("Esperando a una persona");
+  });
+
   it("lista una toma pendiente con su aviso de escalacion y quien esta de guardia", async () => {
     fetchMock.mockResolvedValue(json({ disponible: true, total: 1, nextOffset: null, cobertura: COBERTURA, items: [ITEM] }));
     rendered = renderComponent(<ConversacionesPage {...CTX} />);

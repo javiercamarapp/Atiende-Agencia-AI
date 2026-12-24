@@ -147,15 +147,20 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
     },
   });
 
+  // Sin agente de voz solo hay WhatsApp: ni pestaña de llamadas, ni filtro con una sola opcion, ni textos que las mencionen.
+  const conVoz = ctx.capacidades?.voz !== false;
+
   return (
     <PageContainer padding="none">
-      <PageHeader titulo={t("restaurantes.conversaciones.titulo")} descripcion={t("restaurantes.conversaciones.intro")} />
+      <PageHeader titulo={t("restaurantes.conversaciones.titulo")} descripcion={t(conVoz ? "restaurantes.conversaciones.intro" : "restaurantes.conversaciones.introWa")} />
 
-      <Tabs value={pestana} onValueChange={setPestana}>
-        <TabsList>
-          <TabsTrigger value="bandeja">{t("restaurantes.conversaciones.tab.bandeja")}</TabsTrigger>
-          <TabsTrigger value="callbacks">{t("restaurantes.conversaciones.tab.callbacks")}</TabsTrigger>
-        </TabsList>
+      <Tabs value={conVoz ? pestana : "bandeja"} onValueChange={setPestana}>
+        {conVoz && (
+          <TabsList>
+            <TabsTrigger value="bandeja">{t("restaurantes.conversaciones.tab.bandeja")}</TabsTrigger>
+            <TabsTrigger value="callbacks">{t("restaurantes.conversaciones.tab.callbacks")}</TabsTrigger>
+          </TabsList>
+        )}
 
         <TabsContent value="bandeja" className="flex flex-col gap-4">
           {data && (
@@ -193,11 +198,13 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
                 </option>
               ))}
             </Selector>
-            <Selector aria-label={t("restaurantes.conversaciones.filtro.canal")} value={canal} onChange={(e) => setCanal(e.target.value as ConversacionCanal | "")} wrapperClassName="w-auto min-w-48">
-              <option value="">{t("restaurantes.conversaciones.filtro.todosCanales")}</option>
-              <option value="whatsapp">{t("restaurantes.conversaciones.canal.whatsapp")}</option>
-              {ctx.capacidades?.voz !== false && <option value="voz">{t("restaurantes.conversaciones.filtro.llamadas")}</option>}
-            </Selector>
+            {conVoz && (
+              <Selector aria-label={t("restaurantes.conversaciones.filtro.canal")} value={canal} onChange={(e) => setCanal(e.target.value as ConversacionCanal | "")} wrapperClassName="w-auto min-w-48">
+                <option value="">{t("restaurantes.conversaciones.filtro.todosCanales")}</option>
+                <option value="whatsapp">{t("restaurantes.conversaciones.canal.whatsapp")}</option>
+                <option value="voz">{t("restaurantes.conversaciones.filtro.llamadas")}</option>
+              </Selector>
+            )}
           </div>
 
           {error && <EstadoError mensaje={error} onReintentar={recargar} />}
