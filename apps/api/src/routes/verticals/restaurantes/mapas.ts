@@ -11,7 +11,7 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import { ApiError, assertVerticalRole, authMiddleware, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { BUSCAR_MAX_POR_TIPO, MANAGER_ROLES, MapasRechazadoError, REPARTIDOR_ROLES, INTERVALO_MIN_PING_S } from "@atiende/domain-restaurantes";
+import { BUSCAR_MAX_POR_TIPO, MANAGER_ROLES, MapasRechazadoError, REPARTIDOR_ROLES, puedeEjecutar, INTERVALO_MIN_PING_S } from "@atiende/domain-restaurantes";
 import type { LecturaMapas, MapasRepository, UbicacionNueva } from "@atiende/domain-restaurantes";
 import { Errors } from "../../../errors.ts";
 import { readJsonCapped } from "../../../http-security.ts";
@@ -132,7 +132,10 @@ export function restaurantesMapasRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv> {
     const alcance = leerAlcance(c.req.query("alcance"));
     const propertyIds = alcance === "cuenta" ? null : [c.req.param("propertyId")];
     const lectura = await conRechazos(() => repoMapas(deps, c).resumenEnVivo(c.get("organizationId"), propertyIds), "Sin acceso a esta sucursal.");
-    return c.json(respuesta(lectura));
+    if (!lectura.disponible || puedeEjecutar(c.get("verticalRole"), "ventas.ver")) return c.json(respuesta(lectura));
+    // El `staff` ve la operacion del momento sin la venta del dia.
+    const { ventaEntregadaHoyCentavos: _entregada, ventaEnCaminoCentavos: _enCamino, ...sinVenta } = lectura.valor;
+    return c.json(respuesta({ ...lectura, valor: sinVenta }));
   });
 
   // 114: carga de cocina de ESTA sucursal (abiertos ahora y p90 historico en la misma hora); la base decide el alcance.

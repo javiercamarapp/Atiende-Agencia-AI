@@ -15,7 +15,7 @@ import { emitirNotificacion } from "@atiende/db";
 import {
   CapturaRechazadaError, FueraDeCoberturaError, OperacionNoDisponibleError, OperacionRechazadaError, OrderConflictError, OrderStatusTransitionError, OrderValidationError, REPARTIDOR_ROLES,
   SucursalCerradaError, avisarEstado, calcularTurno, canonicalizeMexicanPhone, changeAssignedOrderStatus, changeOrderStatus, corteDeTurno, cotizarCaptura, crearCaptura, descripcionSeguraDeError,
-  deshacerEntregaPedido, despacharPedido, efectivoDe, entregaDe, entregarPedido, huellaDeCaptura, llaveGuardada, marcarPedidoListo, pedidosRecientesDelCliente, sugerirRepartidor, tarjetaDe,
+  deshacerEntregaPedido, despacharPedido, efectivoDe, entregaDe, entregarPedido, huellaDeCaptura, llaveGuardada, marcarPedidoListo, pedidosRecientesDelCliente, puedeEjecutar, sugerirRepartidor, tarjetaDe,
 } from "@atiende/domain-restaurantes";
 import type { AccionRestaurantes, AlcanceCaptura, AvisoAplicado, CapturaPrevia, CodigoRechazoOperacion, FilaOperacion, OperacionPanelRepository, Order, PermisosTarjeta, RestaurantesRepository } from "@atiende/domain-restaurantes";
 import {
@@ -371,7 +371,12 @@ export function restaurantesOperacionPanelRoutes(deps: AppDeps): Hono<CoreAuthHo
     const lectura = await panel.listar({ organizationId: c.get("organizationId"), propertyId: parametro(c, "propertyId"), ...corte, limite: MAX_TURNO });
     const nombres = new Map((await deps.coreStaffRepo(c.get("db")).listMembersByVerticalRole(c.get("organizationId"), "repartidor")).map((m) => [m.userId, m.fullName] as const));
     const hoy = calcularTurno(lectura, { ...corte, ahoraMs: ahora.getTime(), nombres });
-    return c.json({ ...hoy, corte: { ...hoy.corte, ...(corte.zona ? { zona: corte.zona } : {}) } } satisfies OperacionHoy);
+    const { ventas, ticketPromedio, ...operacion } = hoy;
+    return c.json({
+      ...operacion,
+      ...(puedeEjecutar(c.get("verticalRole"), "ventas.ver") ? { ventas, ticketPromedio } : {}),
+      corte: { ...hoy.corte, ...(corte.zona ? { zona: corte.zona } : {}) },
+    } satisfies OperacionHoy);
   });
 
   // ---------------------------------------------------------------------------------------------------------------------- repartidor

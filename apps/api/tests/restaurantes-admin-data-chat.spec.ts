@@ -83,7 +83,18 @@ describe("auth y roles", () => {
     expect(res.status).toBe(401);
   });
 
-  it("repartidor (fuera de MANAGER_ROLES) -> 403 y el LLM no se invoca", async () => {
+  it("staff (encargado o cajero): 403 en el estado, la pregunta, la consulta directa, el historial y los fijados; el LLM no se invoca", async () => {
+    const h = await harness([{ text: "x" }]);
+    const tok = h.ctx.staff.staffSucursalA.token;
+    const r = await h.app.request(url(h), post(tok, { question: "ventas" }));
+    expect(r.status).toBe(403);
+    expect(((await r.json()) as { message: string }).message).toContain("cifras de venta");
+    expect((await h.app.request(url(h), post(tok, { tool: "ventas_por_dia" }))).status).toBe(403);
+    for (const ruta of ["estado", "conversaciones", "pins"]) expect((await h.app.request(`${url(h)}/${ruta}`, { headers: { authorization: `Bearer ${tok}` } })).status, ruta).toBe(403);
+    expect(h.llmRequests).toHaveLength(0);
+  });
+
+  it("repartidor -> 403 y el LLM no se invoca", async () => {
     const h = await harness([{ text: "x" }]);
     const res = await h.app.request(url(h), post(h.ctx.staff.repartidor.token, { question: "ventas" }));
     expect(res.status).toBe(403);
@@ -111,9 +122,9 @@ describe("alcance del servidor", () => {
     expect(h.llmRequests[0]!.system).toContain("America/Merida");
   });
 
-  it("gerente de la sucursal A: SOLO ve A ($100), aunque el modelo pida Centro por nombre", async () => {
+  it("administrador de la sucursal A: SOLO ve A ($100), aunque el modelo pida Centro por nombre", async () => {
     const h = await harness([SALES_TODAY, { text: "ok" }]);
-    const res = await h.app.request(url(h), post(h.ctx.staff.staffSucursalA.token, { question: "ventas del último mes" }));
+    const res = await h.app.request(url(h), post(h.ctx.staff.adminSucursalA.token, { question: "ventas del último mes" }));
     const body = (await res.json()) as DataChatAnswer;
     expect(h.reader.windows[0]!.propertyIds).toEqual([h.ctx.propertyIdA]);
     expect(body.blocks[0]!.rows[0]).toMatchObject({ ventas: 100 });
@@ -121,7 +132,7 @@ describe("alcance del servidor", () => {
     expect(h.llmRequests[0]!.system).not.toContain("Centro");
 
     const h2 = await harness([{ toolCalls: [{ name: "ventas_por_dia", argumentsJson: '{"periodo":"hoy","sucursal":"Centro"}' }] }, { text: "Centro vendió $250.00 MXN" }]);
-    const res2 = await h2.app.request(url(h2), post(h2.ctx.staff.staffSucursalA.token, { question: "ventas de Centro hoy" }));
+    const res2 = await h2.app.request(url(h2), post(h2.ctx.staff.adminSucursalA.token, { question: "ventas de Centro hoy" }));
     const body2 = (await res2.json()) as DataChatAnswer;
     expect(body2.status).toBe("clarify");
     expect(JSON.stringify(body2)).not.toMatch(/250/);
@@ -131,7 +142,7 @@ describe("alcance del servidor", () => {
   it("la identidad del cuerpo NO cuenta: organization_id/property_ids/userId en el body -> 400", async () => {
     const h = await harness([{ text: "x" }]);
     for (const extra of [{ organizationId: h.ctx.otherOrganizationId }, { propertyIds: [h.ctx.propertyIdB] }, { userId: "otro" }]) {
-      const res = await h.app.request(url(h), post(h.ctx.staff.staffSucursalA.token, { question: "ventas", ...extra }));
+      const res = await h.app.request(url(h), post(h.ctx.staff.adminSucursalA.token, { question: "ventas", ...extra }));
       expect(res.status).toBe(400);
     }
     expect(h.llmRequests).toHaveLength(0);
@@ -226,9 +237,9 @@ describe("modo sin IA: botones de noAi.options (campo `tool`)", () => {
     expect(h.audit.at(-1)).toMatchObject({ tool: "ventas_por_dia", outcome: "ok" });
   });
 
-  it("gerente de la sucursal A: la consulta directa sigue acotada a SU sucursal (no ve la ajena)", async () => {
+  it("administrador de la sucursal A: la consulta directa sigue acotada a SU sucursal (no ve la ajena)", async () => {
     const h = await harness([]);
-    const res = await h.app.request(url(h), post(h.ctx.staff.staffSucursalA.token, { tool: "ventas_por_dia" }));
+    const res = await h.app.request(url(h), post(h.ctx.staff.adminSucursalA.token, { tool: "ventas_por_dia" }));
     const body = (await res.json()) as DataChatAnswer;
     expect(body.blocks[0]!.rows).toEqual([{ periodo: "2026-09-29", ventas: 100, pedidos: 1 }]);
   });

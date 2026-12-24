@@ -393,6 +393,7 @@ export {
   mapCreateOrderToolInput,
   toolDefinitionsForChannel,
 } from "./agent-tools/registry.ts";
+export { aceptaTransferencia } from "./agent-tools/registry.ts";
 export type { MotivoEscalacion } from "./agent-tools/registry.ts";
 export type { AgentChannel, AgentToolMode, AgentToolContext, AgentToolDefinition, AgentToolJsonSchema, AgentToolName, AgentToolOutcome } from "./agent-tools/registry.ts";
 export {

@@ -108,6 +108,15 @@ describe("GET admin/mapas/resumen", () => {
     expect(mapas.llamadas.at(-1)).toMatchObject({ metodo: "resumenEnVivo", args: [null] });
   });
 
+  it("la venta del dia solo viaja a owner/admin; el staff recibe el resto igual", async () => {
+    const { ctx, app, p } = await montar();
+    const leer = async (token: string) => (await (await app.request(`${p(ctx.propertyIdA)}/admin/mapas/resumen`, authedGet(token))).json()) as Record<string, unknown>;
+    const { ventaEntregadaHoyCentavos, ventaEnCaminoCentavos, generadoAt: _a, ...resto } = await leer(ctx.staff.owner.token);
+    expect([typeof ventaEntregadaHoyCentavos, typeof ventaEnCaminoCentavos]).toEqual(["number", "number"]);
+    const { generadoAt: _b, ...delStaff } = await leer(ctx.staff.staffSucursalA.token);
+    expect(delStaff).toEqual(resto);
+  });
+
   it("alcance invalido 400; repartidor 403; la base niega una sucursal fuera del alcance: 403", async () => {
     const { ctx, app, mapas, p } = await montar();
     expect((await app.request(`${p(ctx.propertyIdA)}/admin/mapas/resumen?alcance=todo`, authedGet(ctx.staff.owner.token))).status).toBe(400);

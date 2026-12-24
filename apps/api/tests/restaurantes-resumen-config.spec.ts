@@ -52,11 +52,11 @@ describe("admin/resumen/config", () => {
     }
   });
 
-  it("solo owner/admin escriben (staff y repartidor 403); staff lee; repartidor no", async () => {
+  it("solo owner/admin leen y escriben (staff y repartidor 403)", async () => {
     const { ctx, app, url } = await montar();
     expect((await app.request(url, authedJson(ctx.staff.staffSucursalA.token, VALIDO, "PUT"))).status).toBe(403);
     expect((await app.request(url, authedJson(ctx.staff.repartidor.token, VALIDO, "PUT"))).status).toBe(403);
-    expect((await app.request(url, authedGet(ctx.staff.staffSucursalA.token))).status).toBe(200);
+    expect((await app.request(url, authedGet(ctx.staff.staffSucursalA.token))).status).toBe(403);
     expect((await app.request(url, authedGet(ctx.staff.repartidor.token))).status).toBe(403);
     expect((await app.request(url)).status).toBe(401);
   });

@@ -62,6 +62,13 @@ describe("quien entra", () => {
       expect([200, 400, 404], n).toContain((await pedir(n, ctx.staff.repartidor.token)).status);
     }
   });
+  it("el turno del staff trae pedidos y efectivo, sin venta ni ticket; el dueño ve las dos", async () => {
+    sembrar({ status: "entregado", total: 200 });
+    const staff = (await pedir("hoy", ctx.staff.staffSucursalA.token)).body;
+    expect(staff).toMatchObject({ pedidos: { total: 1 }, efectivoPorChofer: { choferes: [] } });
+    expect(Object.keys(staff).filter((k) => k === "ventas" || k === "ticketPromedio")).toEqual([]);
+    expect((await pedir("hoy", ctx.staff.owner.token)).body).toMatchObject({ ventas: 200, ticketPromedio: 200 });
+  });
   it("el cajero no saca pedidos a reparto", async () => {
     await ctx.restaurantesRepo.guardarPerfilOperativo(ctx.organizationId, ctx.staff.staffSucursalA.id, "cajero");
     const o = sembrar();

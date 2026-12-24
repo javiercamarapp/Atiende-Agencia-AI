@@ -11,6 +11,7 @@ const ESPERADO: Record<string, Record<string, boolean>> = {
   "sucursal.ver": { owner: true, admin: true, staff: true, repartidor: false },
   "sucursal.editar": { owner: true, admin: true, staff: false, repartidor: false },
   "pedidos.gestionar": { owner: true, admin: true, staff: true, repartidor: false },
+  "ventas.ver": { owner: true, admin: true, staff: false, repartidor: false },
   "cfo.ver": { owner: true, admin: true, staff: false, repartidor: false },
   "cfo.capturar": { owner: true, admin: true, staff: false, repartidor: false },
   "cfo.importar_sr": { owner: true, admin: true, staff: false, repartidor: false },

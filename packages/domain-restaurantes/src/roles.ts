@@ -18,7 +18,8 @@ export const PLATFORM_ROLE_BY_VERTICAL_ROLE: Record<RestaurantesRole, "owner" | 
   repartidor: "member",
 };
 
-/** == can_manage_restaurant() del origen: gestión de catálogo/sucursales/clientes. */
+/** == can_manage_restaurant() del origen: gestión de catálogo/sucursales/clientes. Incluye al `staff` (encargado y cajero), que OPERA pedidos y cuadra su
+ * turno pero no ve dinero agregado: cualquier ruta que devuelva ventas, gasto de clientes o contabilidad pide la acción `ventas.ver`, nunca esta lista. */
 export const MANAGER_ROLES: readonly RestaurantesRole[] = ["owner", "admin", "staff"];
 
 /**
@@ -83,6 +84,9 @@ export const ACCIONES_RESTAURANTES = {
   "sucursal.editar": DUENO_Y_ADMIN,
   /** Pedidos: aceptar, avanzar, cancelar, asignar repartidor. Sin cambio respecto a MANAGER_ROLES. */
   "pedidos.gestionar": MANAGER_ROLES,
+  /** Cifras de venta agregadas: Inicio con ventas, tendencia, canales, KPIs y gasto de clientes, y «Pregúntale» (contesta con ventas). Regla del dueño
+   * (24-dic-2026): el `staff`, con o sin perfil operativo, no las ve. Si ve el total de cada pedido y el efectivo por cuadrar de su turno. */
+  "ventas.ver": DUENO_Y_ADMIN,
   /** CFO (diseno §4.5): ver las pantallas y API del CFO (ventas, clientes, platillos, patrones, operacion, estado de resultados). Solo dueño y admin; un admin acotado ve solo sus sucursales. */
   "cfo.ver": DUENO_Y_ADMIN,
   /** CFO: capturar costos mensuales y guardar la configuracion de umbrales (cfo_config). */

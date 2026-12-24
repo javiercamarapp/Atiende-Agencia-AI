@@ -428,8 +428,9 @@ export const esquemaOperacionHoy = objeto({
   /** `zona`: reloj de la sucursal con que se calculo (IANA). */
   corte: objeto({ desde: fechaIso(), hasta: fechaIso(), zona: opcional(texto({ max: 64 })) }),
   pedidos: objeto({ total: numero({ min: 0, entero: true }), porEstado: registro(numero({ min: 0, entero: true })) }),
-  ventas: numero({ min: 0 }),
-  ticketPromedio: numero({ min: 0 }),
+  /** Venta del corte y ticket: solo con `ventas.ver` (owner/admin). El `staff` cuadra pedidos y efectivo sin ellas. */
+  ventas: opcional(numero({ min: 0 })),
+  ticketPromedio: opcional(numero({ min: 0 })),
   puntuales: objeto({
     pct: nulable(numero({ min: 0, max: 100 })),
     evaluados: numero({ min: 0, entero: true }),
