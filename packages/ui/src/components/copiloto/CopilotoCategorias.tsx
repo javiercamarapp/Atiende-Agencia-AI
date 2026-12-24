@@ -30,8 +30,8 @@ export function CopilotoCategorias({
       )}
     >
       {categorias.map((c) => (
-        <section key={c.titulo} data-testid="copiloto-categoria" aria-label={c.titulo} className="flex h-full min-w-0 flex-col rounded-xl border border-border bg-card p-4">
-          <p className="font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground mb-2">{c.titulo}</p>
+        <section key={c.titulo} data-testid="copiloto-categoria" aria-label={c.titulo} className="flex h-full min-w-0 flex-col card p-4">
+          <p className=" text-xs text-muted-foreground mb-2">{c.titulo}</p>
           <div className="flex flex-col">
             {c.preguntas.map((q) => (
               <div key={q} data-testid="copiloto-pregunta" className="border-t border-border py-0.5 first:border-t-0 first:pt-0">

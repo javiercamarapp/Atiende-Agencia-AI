@@ -202,7 +202,7 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, incrustada = fa
                   {sesiones.map((s) => (
                     <TableRow key={s.id}>
                       <TableCell className="text-muted-foreground">{s.actorEmail ?? "—"}</TableCell>
-                      <TableCell className="font-mono text-xs">{s.organizationId}</TableCell>
+                      <TableCell className="text-xs">{s.organizationId}</TableCell>
                       <TableCell className="max-w-[280px] truncate" title={s.reason}>
                         {s.reason}
                       </TableCell>
@@ -255,7 +255,7 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, incrustada = fa
                         <StatusBadge tone={e.eventType === "start" ? "warning" : "neutral"}>{e.eventType === "start" ? "Iniciada" : "Terminada"}</StatusBadge>
                       </TableCell>
                       <TableCell className="text-muted-foreground">{e.actorEmail ?? "—"}</TableCell>
-                      <TableCell className="font-mono text-xs">{e.organizationId}</TableCell>
+                      <TableCell className="text-xs">{e.organizationId}</TableCell>
                       <TableCell className="max-w-[280px] truncate" title={e.reason ?? ""}>
                         {e.reason ?? "—"}
                       </TableCell>

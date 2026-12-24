@@ -1,4 +1,4 @@
-// ds3 / 2.4: LogoMarca (REDISENO §2.10). Cada marca tiene asset o esta en PENDIENTES_MARCA; sin hex fuera del archivo generado;
+// LogoMarca (REDISENO §2.10). Cada marca tiene asset o esta en PENDIENTES_MARCA; sin hex fuera del archivo generado;
 // accesibilidad; variante mono/color con el piso de contraste; procedencia verificable del generador.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -8,19 +8,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 import { describe, expect, it } from "vitest";
-import {
-  contrasteContraFondoClaro,
-  LOGO_MARCA_FONDO_CLARO_PEOR_HSL,
-  LOGO_MARCA_CLAVES,
-  LOGO_MARCA_CONTRASTE_MIN,
-  LogoMarca,
-  MARCAS_CON_ASSET,
-  MARCAS_PENDIENTES,
-  pxLogoMarca,
-  tieneAsset,
-  variantePermitida,
-  type LogoMarcaClave,
-} from "../src/components/LogoMarca";
+import { contrasteContraFondoClaro, LOGO_MARCA_CLAVES, LOGO_MARCA_CONTRASTE_MIN, LogoMarca, MARCAS_CON_ASSET, MARCAS_PENDIENTES, pxLogoMarca, tieneAsset, variantePermitida, type LogoMarcaClave } from "../src/components/LogoMarca";
 import { FUENTE_LOGOS_MARCA, LOGOS_MARCA_GENERADOS, PENDIENTES_MARCA } from "../src/lib/logos-marca.generated";
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -32,7 +20,7 @@ const MARCAS_DEL_DOC = [
   "whatsapp", "google", "google-calendar", "stripe", "airbnb", "booking", "vrbo", "expedia", "tripadvisor", "meta", "openstreetmap", "softrestaurant",
 ] as const;
 
-describe("LogoMarca ds3 / 2.4", () => {
+describe("LogoMarca ", () => {
   it("cubre las 12 marcas del doc: cada una tiene asset XOR esta en PENDIENTES_MARCA", () => {
     expect([...LOGO_MARCA_CLAVES].sort()).toEqual([...MARCAS_DEL_DOC].sort());
     for (const m of MARCAS_DEL_DOC) {
@@ -186,11 +174,7 @@ describe("LogoMarca ds3 / 2.4", () => {
     expect(gzip).toBeLessThanOrEqual(4608);
   });
 
-  it("los colores de marca se miden contra el peor fondo claro real: coincide con --sunken ds3 claro y Airbnb queda en mono", () => {
-    const css = leer("packages/ui/src/index.css");
-    const bloque = css.slice(css.indexOf('html[data-diseno="ds3"] {'));
-    const m = /--sunken:\s*([\d.]+) ([\d.]+)% ([\d.]+)%/.exec(bloque)!;
-    expect([Number(m[1]), Number(m[2]), Number(m[3])]).toEqual([...LOGO_MARCA_FONDO_CLARO_PEOR_HSL]);
+  it("los colores de marca se miden contra el peor fondo claro real: Airbnb queda en mono", () => {
     expect(contrasteContraFondoClaro(LOGOS_MARCA_GENERADOS.airbnb.hex)).toBeLessThan(LOGO_MARCA_CONTRASTE_MIN);
     expect(variantePermitida(LOGOS_MARCA_GENERADOS.airbnb, "color")).toBe("mono");
     expect(variantePermitida(LOGOS_MARCA_GENERADOS.stripe, "color")).toBe("color");

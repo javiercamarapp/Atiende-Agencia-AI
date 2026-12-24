@@ -4,7 +4,7 @@
 // sucursal destino antes de guardar; solo viajan fecha, numero de pedido y montos.
 import { useCallback, useEffect, useState } from "react";
 import { Lock, Receipt, Upload } from "lucide-react";
-import {
+import { BarChartSimple, ChartCard, Dona,
   Button,
   Card,
   CardContent,
@@ -162,14 +162,21 @@ function useDia(): (iso: string, estilo?: "diaMes" | "media") => string {
   return (iso, estilo = "media") => f.fecha(`${iso}T12:00:00`, estilo);
 }
 
+/** Suma por fecha: con «toda la cuenta» hay un renglon por sucursal y dia. */
+function cobradoPorDia(dias: readonly DiaCobros[]): { dia: string; valor: number }[] {
+  const suma = new Map<string, number>();
+  for (const d of dias) suma.set(d.dia, (suma.get(d.dia) ?? 0) + (d.cobradoCentavos ?? 0));
+  return [...suma].sort(([a], [b]) => a.localeCompare(b)).map(([dia, valor]) => ({ dia, valor }));
+}
+
 function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVista; readonly lotes: readonly LoteLiquidacion[]; readonly nombreSucursal: (id: string) => string }) {
   const t = useT(restaurantesCobros);
   const dia = useDia();
   const { totales, canales } = vista;
   return (
-    <div className="flex flex-col gap-3" data-testid="cobros">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-5">
-        <StatCard icon={Receipt} label={t("restaurantes.cobros.kpi.cobrado")} value={formatoMxn(totales.cobradoCentavos)} nota={t("restaurantes.cobros.kpi.pedidos", { n: totales.pedidos })} />
+    <div className="stack" data-testid="cobros">
+      <div className="kpis k5">
+        <StatCard tono="dark" icon={Receipt} label={t("restaurantes.cobros.kpi.cobrado")} value={formatoMxn(totales.cobradoCentavos)} nota={t("restaurantes.cobros.kpi.pedidos", { n: totales.pedidos })} />
         <StatCard icon={Receipt} label={t("restaurantes.cobros.kpi.efectivo")} value={formatoMxn(totales.porMetodo.efectivo)} />
         <StatCard icon={Receipt} label={t("restaurantes.cobros.kpi.tarjeta")} value={formatoMxn(totales.porMetodo.tarjeta)} />
         <StatCard icon={Receipt} label={t("restaurantes.cobros.kpi.transferencia")} value={formatoMxn(totales.porMetodo.transferencia)} />
@@ -187,8 +194,22 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
         />
       </div>
 
+      {vista.dias.length > 0 ? (
+        <div className="grid g21">
+          <ChartCard titulo={t("restaurantes.cobros.grafica.dias")}>
+            <BarChartSimple datos={cobradoPorDia(vista.dias)} etiquetaValor={formatoMxn} />
+          </ChartCard>
+          <ChartCard titulo={t("restaurantes.cobros.grafica.metodo")}>
+            <Dona
+              segmentos={(["efectivo", "tarjeta", "transferencia"] as const).map((m) => ({ etiqueta: t(`restaurantes.cobros.kpi.${m}`), valor: totales.porMetodo[m] ?? 0 })).filter((x) => x.valor > 0)}
+              formato={formatoMxn}
+            />
+          </ChartCard>
+        </div>
+      ) : null}
+
       <Card>
-        <CardHeader className="p-3 pb-2">
+        <CardHeader className="pb-2">
           <CardTitle>{t("restaurantes.cobros.tabla.titulo")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -215,8 +236,9 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
         </CardContent>
       </Card>
 
+      <div className="grid g2 items-start">
       <Card>
-        <CardHeader className="p-3 pb-2">
+        <CardHeader className="pb-2">
           <CardTitle>{t("restaurantes.cobros.plataformas.titulo")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -239,7 +261,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
       </Card>
 
       <Card>
-        <CardHeader className="p-3 pb-2">
+        <CardHeader className="pb-2">
           <CardTitle>{t("restaurantes.cobros.lotes.titulo")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -260,6 +282,7 @@ function Contenido({ vista, lotes, nombreSucursal }: { readonly vista: CobrosVis
           />
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }
@@ -413,7 +436,7 @@ function ImportarDialogo({ abierto, onCerrar, onTerminado, sucursales, sucursalI
         ) : null}
         {vista ? (
           <div className="flex flex-col gap-2" data-testid="cobros-vista-previa">
-            <p className="m-0 rounded-xl border border-action bg-soft px-3 py-2 text-sm font-semibold text-foreground">
+            <p className="m-0 rounded-xl bg-secondary px-3 py-2 text-ui font-semibold text-foreground">
               {t("restaurantes.cobros.importar.destino", { organizacion: vista.organizacion.nombre, sucursal: vista.sucursal.nombre })}
             </p>
             <p className="m-0 text-sm">
@@ -423,7 +446,7 @@ function ImportarDialogo({ abierto, onCerrar, onTerminado, sucursales, sucursalI
               {t("restaurantes.cobros.importar.totales", { bruto: formatoMxn(vista.totales.bruto), comision: formatoMxn(vista.totales.comision), neto: formatoMxn(vista.totales.neto) })}
             </p>
             <fieldset className="m-0 grid grid-cols-1 gap-2 border-0 p-0 sm:grid-cols-3">
-              <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("restaurantes.cobros.importar.mapeo")}</legend>
+              <legend className="mb-1 text-xs font-semibold text-muted-foreground">{t("restaurantes.cobros.importar.mapeo")}</legend>
               {CAMPOS_MAPEO.map((campo) => (
                 <div key={campo} className="flex flex-col gap-1">
                   <Label htmlFor={`cobros-mapeo-${campo}`}>{t(`restaurantes.cobros.campo.${campo}`)}</Label>

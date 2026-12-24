@@ -31,7 +31,7 @@ const CONTENEDOR: Record<CargandoLogoTamano, string> = {
 };
 
 /**
- * Estado de carga unico (ds3): SOLO el logo de Atiende que respira, sin texto visible. El coordinador garantiza un
+ * Estado de carga unico: SOLO el logo de Atiende que respira, sin texto visible. El coordinador garantiza un
  * unico dibujo visible a la vez; las demas instancias siguen siendo role=status con su texto sr-only. La region
  * conserva el `min-height` que le ponga quien llama (via `className`), asi no hay salto de layout.
  */

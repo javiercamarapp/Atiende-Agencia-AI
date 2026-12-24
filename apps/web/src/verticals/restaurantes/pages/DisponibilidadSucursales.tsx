@@ -74,7 +74,7 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
         celda: (p) => (
           <span className="flex flex-col">
             <span className="font-medium text-foreground">{p.nombre}</span>
-            <span className="text-2xs text-muted-foreground">{p.categoria ?? t("restaurantes.reportesOps.disp.sinCategoria")}</span>
+            <span className="text-xs text-muted-foreground">{p.categoria ?? t("restaurantes.reportesOps.disp.sinCategoria")}</span>
           </span>
         ),
       },
@@ -90,7 +90,7 @@ export function DisponibilidadSucursalesPage({ apiBaseUrl, token, propertyId, fe
                 {t(!celda ? "restaurantes.reportesOps.disp.noVende" : celda.disponible ? "restaurantes.reportesOps.disp.disponible" : "restaurantes.reportesOps.disp.agotado")}
               </StatusBadge>
               {celda && !celda.disponible && celda.agotadoHasta ? (
-                <span className="text-2xs text-muted-foreground">{t("restaurantes.reportesOps.disp.agotadoHasta", { fecha: f.fecha(`${celda.agotadoHasta}T12:00:00`, "diaMes") })}</span>
+                <span className="text-xs text-muted-foreground">{t("restaurantes.reportesOps.disp.agotadoHasta", { fecha: f.fecha(`${celda.agotadoHasta}T12:00:00`, "diaMes") })}</span>
               ) : null}
             </span>
           );

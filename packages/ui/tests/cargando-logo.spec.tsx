@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// ds3 / 2.1: CargandoLogo + coordinador (R15, E20, E23). Timers falsos: los 120 ms, la permanencia y la fase son deterministas.
+// CargandoLogo + coordinador (R15, E20, E23). Timers falsos: los 120 ms, la permanencia y la fase son deterministas.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";

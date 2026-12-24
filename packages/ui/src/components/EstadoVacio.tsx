@@ -49,26 +49,12 @@ export function EstadoVacio({
   const porDefecto = useContext(VarianteEstadoVacioContext);
   const variante = varianteProp ?? porDefecto;
   const nivel = tituloNivel1 ? ({ role: "heading", "aria-level": 1 } as const) : {};
-  if (variante === "centrado") {
-    return (
-      <div role="status" className={cn("card grid min-w-0 justify-items-center gap-1 rounded-lg border border-border bg-card px-4 text-center", compacto ? "py-6" : "py-10", className)}>
-        <Icon aria-hidden="true" className="mb-2 size-10 text-muted-foreground/40" strokeWidth={1.5} />
-        <p {...nivel} className="text-sm font-medium text-foreground">{titulo}</p>
-        <p className="max-w-sm text-ui text-muted-foreground">{mensaje}</p>
-        {accion ? <div className="mt-3">{accion}</div> : null}
-      </div>
-    );
-  }
   return (
-    <div role="status" className={cn("card flex min-w-0 items-start gap-3 rounded-lg border border-border bg-card shadow-card", compacto ? "p-3" : "p-4", className)}>
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg border border-border bg-canvas">
-        <Icon className="size-[17px] text-primary" strokeWidth={1.75} />
-      </div>
-      <div className="min-w-0 flex-1 pt-1 text-sm">
-        <p {...nivel} className="font-medium text-foreground">{titulo}</p>
-        <p className="mt-0.5 text-muted-foreground">{mensaje}</p>
-        {accion ? <div className="mt-2">{accion}</div> : null}
-      </div>
+    <div role="status" className={cn("vacio-box", compacto && "py-5", variante === "fila" && "sm:py-6", className)}>
+      <Icon aria-hidden="true" />
+      <p {...nivel} className="font-semibold text-foreground">{titulo}</p>
+      <p className="max-w-md text-ui">{mensaje}</p>
+      {accion ? <div className="mt-2">{accion}</div> : null}
     </div>
   );
 }

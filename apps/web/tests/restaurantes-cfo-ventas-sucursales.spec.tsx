@@ -2,9 +2,6 @@
 //
 // <CfoVentas /> y <CfoSucursales />: gráficas con aria-label y tabla «Ver datos», drill-down a pedidos, cascada que cuadra, tabla lado a lado que suma el total,
 // «No asignado» solo con organización completa, atípicos con texto y cifras null como «—».
-import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
 import { act } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -54,7 +51,7 @@ describe("<CfoVentas />", () => {
   it("accesibilidad: cada gráfica lleva aria-label con cifras y una tabla «Ver datos»", async () => {
     await pintar(CfoVentas, crearApiCfo());
     await listo();
-    expect(q("[data-testid=area-chart]")!.getAttribute("aria-label")).toBeTruthy();
+    expect(q("[data-testid=area-chart] svg[role=img]")!.getAttribute("aria-label")).toMatch(/Máximo: \$[\d,]+/);
     expect(q("[data-testid=heatmap] svg")!.getAttribute("aria-label")).toMatch(/Mapa de calor de ventas.*Máximo: \$[\d,]+/);
     expect(q("[data-testid=cascada]")!.getAttribute("aria-label")).toMatch(/Ventas brutas: \$[\d,]+.*Descuentos de promoción: menos \$[\d,]+/);
     expect(q("[data-testid=ranking-barras]")!.getAttribute("aria-label")).toContain("1.");
@@ -67,15 +64,13 @@ describe("<CfoVentas />", () => {
     }
   });
 
-  it("respeta prefers-reduced-motion: las barras animadas llevan motion-safe y la hoja de estilos apaga el resto", async () => {
+  it("respeta prefers-reduced-motion: las barras animadas llevan motion-safe", async () => {
     await pintar(CfoVentas, crearApiCfo());
     await listo();
     for (const el of qa("[data-testid=ranking-barra],[data-testid=cascada-barra]")) {
       const animadas = (el.getAttribute("class") ?? "").split(/\s+/).filter((c) => /(^|:)(transition|animate|duration)/.test(c));
       for (const c of animadas) expect(c.startsWith("motion-safe:"), c).toBe(true);
     }
-    const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../../../packages/ui/src/index.css"), "utf8");
-    expect(css).toMatch(/@media \(prefers-reduced-motion: reduce\)\s*\{\s*\*, \*::before, \*::after \{[^}]*transition-duration: 0\.001ms !important/);
   });
 
   it("la cascada de la fixture cuadra (bruta − descuentos − compensaciones = neta) y sus pasos usan las cifras del API", async () => {

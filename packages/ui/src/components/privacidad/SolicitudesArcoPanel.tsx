@@ -180,7 +180,7 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
                         <div className="flex flex-col gap-1">
                           <span>{s.telefono}</span>
                           {s.identidadVerificadaPor === "llamada_identificador" && (
-                            <Badge variant="secondary" className="w-fit text-2xs" title="El identificador de llamada puede falsearse">
+                            <Badge variant="secondary" className="w-fit text-xs" title="El identificador de llamada puede falsearse">
                               Llamada: verifica identidad por otra vía
                             </Badge>
                           )}
@@ -196,7 +196,7 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
                         <div className="flex flex-col gap-1">
                           <span>{formatearFecha(vence)}</span>
                           {s.plazo && (
-                            <Badge variant={plazoVariant(s.plazo)} className="w-fit text-2xs">
+                            <Badge variant={plazoVariant(s.plazo)} className="w-fit text-xs">
                               {PLAZO_LABEL[s.plazo]}
                             </Badge>
                           )}

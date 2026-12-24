@@ -319,7 +319,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
             {pendientes.map((a) => (
-              <div key={a.id} className="flex items-center justify-between gap-3 flex-wrap rounded-md border border-border p-3">
+              <div key={a.id} className="flex items-center justify-between gap-3 flex-wrap sub">
                 <div className="min-w-0">
                   <p className="text-sm font-medium">
                     {a.organizacion ?? a.organizationId} → {planPorId.get(a.planId)?.nombre ?? a.planId}

@@ -3,6 +3,7 @@
 // Autopiloto (migracion 050) en el panel: pestana "Por aprobar" de Pedidos con aprobacion de un clic, motivo de lista cerrada, compensaciones,
 // estados honestos (base sin migrar, vacio, error), reglas por sucursal (solo owner/admin) y "Agotado hasta manana" en Productos. Cada boton llama al
 // endpoint REAL: aqui se afirma la peticion exacta y el efecto en pantalla, no solo que el boton exista.
+import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { notify } from "@atiende/ui";
@@ -131,7 +132,7 @@ describe("Pedidos: pestana Por aprobar", () => {
   it("el chip lleva la insignia con las aprobaciones pendientes y la lista muestra pedido, total, espera y botones del tipo", async () => {
     stub({ solicitudes: [GRANDE, CANCELACION, COMPENSACION], disponible: true });
     await abrirPorAprobar();
-    expect(document.body.querySelector('[data-testid="insignia-por-aprobar"]')?.textContent).toBe("3");
+    expect(botones().find((b) => b.textContent?.includes("Por aprobar"))!.textContent).toMatch(/3$/);
     const lista = document.body.querySelector('[data-testid="aprobaciones-lista"]')!;
     expect(lista.textContent).toContain("Ana López");
     expect(lista.textContent).toContain("100× Tacos al pastor");
@@ -293,7 +294,7 @@ describe("Historial del pedido", () => {
     stub({ solicitudes: [], disponible: true, pedidosPendientes: [PEDIDO] });
     rendered = renderComponent(<PedidosPage {...ctx("owner")} />);
     await esperar();
-    click(boton("Historial")!);
+    click(opcionDeFila("Historial")!);
     await esperar();
     const lista = document.body.querySelector('[data-testid="historial-pedido"]')!;
     expect(lista.textContent).toContain("Creado como Recibido");
@@ -307,7 +308,7 @@ describe("Historial del pedido", () => {
     stub({ solicitudes: [], disponible: true, pedidosPendientes: [PEDIDO], historialDisponible: false });
     rendered = renderComponent(<PedidosPage {...ctx("owner")} />);
     await esperar();
-    click(boton("Historial")!);
+    click(opcionDeFila("Historial")!);
     await esperar();
     expect(document.body.textContent).toContain("El historial todavía no está disponible en esta cuenta");
   });

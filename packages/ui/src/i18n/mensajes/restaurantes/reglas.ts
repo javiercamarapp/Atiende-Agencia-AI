@@ -33,7 +33,7 @@ export const restaurantesReglas = {
   "restaurantes.reglas.error.turnos": "Cada turno necesita al menos un día y una hora de apertura distinta a la de cierre.",
   "restaurantes.reglas.guardadas": "Reglas guardadas.",
   "restaurantes.reglas.error.desconocido": "Error desconocido.",
-  "restaurantes.reglas.error.zonas": "El horario, los mínimos y la propina sí se guardaron, pero NO se pudieron guardar las zonas de reparto: {detalle}",
+  "restaurantes.reglas.error.zonas": "El horario, los mínimos y la propina sí se guardaron, pero NO se pudieron guardar las zonas de reparto.",
   "restaurantes.reglas.error.guardar": "No se pudieron guardar las reglas.",
   "restaurantes.reglas.wa.desconectarTitulo": "Desconectar el WhatsApp de la sucursal",
   "restaurantes.reglas.wa.desconectarDesc": "La sucursal se quedará sin número propio y dejará de recibir mensajes por su agente de WhatsApp. ¿Desconectarlo?",

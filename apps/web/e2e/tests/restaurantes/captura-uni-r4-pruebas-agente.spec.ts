@@ -4,7 +4,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { afirmarModo, afirmarSinScrollHorizontal } from "../../helpers/ds.ts";
+import { afirmarSinScrollHorizontal } from "../../helpers/ds.ts";
 import { esperarAnimaciones } from "../../helpers/esperas.ts";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { ARGUMENTOS_MICROFONO_FALSO, simularLlamada } from "../../helpers/llamada-simulada.ts";
@@ -22,7 +22,7 @@ async function foto(page: Page, nombre: string, proyecto: string): Promise<void>
   await page.screenshot({ path: join(destino, `${nombre}-${proyecto}.png`) });
 }
 
-test.describe("UNI-R4 pruebas del agente @recorrido @oscuro", () => {
+test.describe("UNI-R4 pruebas del agente @recorrido", () => {
   test.beforeEach(async ({ iniciarSesion }) => {
     await iniciarSesion("restaurantes", "owner");
   });
@@ -31,7 +31,6 @@ test.describe("UNI-R4 pruebas del agente @recorrido @oscuro", () => {
     await page.goto(`${BASE}/agente-whatsapp`);
     const iniciar = page.getByTestId("globo-whatsapp");
     await expect(iniciar).toBeVisible();
-    await afirmarModo(page, info.project.name.endsWith("oscuro") ? "oscuro" : "claro");
     await foto(page, "whatsapp-pagina", info.project.name);
 
     await mock.limpiarRegistro();
@@ -96,10 +95,8 @@ test.describe("UNI-R4 pruebas del agente @recorrido @oscuro", () => {
   test("Agente de voz: «Vista previa» arriba a la derecha, orbe, chip «● Llamada en curso» y boton que pasa a «Terminar llamada»", async ({ page, mock, vigilante }, info) => {
     await simularLlamada(page);
     await page.goto(`${BASE}/agente-voz`);
-    // «Vista previa» va dentro de la barra superior de la página (escritorio) y en el encabezado de la página en móvil.
     const abrir = page.getByRole("button", { name: "Vista previa", exact: true }).locator("visible=true").first();
     await expect(abrir).toBeVisible();
-    if (!info.project.name.startsWith("movil")) await expect(page.getByTestId("barra-pagina").getByRole("button", { name: "Vista previa" })).toBeVisible();
     await expect(page.getByTestId("globo-llamada")).toBeVisible();
     await foto(page, "voz-pagina", info.project.name);
     await foto(page, "voz-globo", info.project.name);
@@ -116,8 +113,7 @@ test.describe("UNI-R4 pruebas del agente @recorrido @oscuro", () => {
     // En escritorio la vista previa cubre tambien la barra superior (como el original).
     if (!info.project.name.startsWith("movil")) {
       const caja = await vista.boundingBox();
-      // La barra se aplana (display: contents) dentro de la zona del encabezado del marco: se mide la zona.
-      const barra = await page.locator(".ds3-cabecera-zona").boundingBox();
+      const barra = await page.locator("header.sk-top").boundingBox();
       expect(caja!.y).toBeLessThanOrEqual(barra!.y + 1);
     }
     await expect(vista.getByTestId("chip-estado")).toHaveText("Vista previa");

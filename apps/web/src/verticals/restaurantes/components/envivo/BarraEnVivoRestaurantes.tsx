@@ -68,7 +68,7 @@ export function BarraEnVivoRestaurantes({ apiBaseUrl, token, propertyId, alcance
       cifras={cifrasDeResumen(t as T, estado.datos, filtro, onFiltro)}
       actualizadoHaceS={hace}
       desactualizado={estado.fallo || (hace !== null && hace > (SONDEO_RESUMEN_MS * 2) / 1000)}
-      className="ds3-aparecer"
+      className="at-aparecer"
     />
   );
 }

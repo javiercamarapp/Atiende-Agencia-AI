@@ -1,4 +1,4 @@
-// ds3 / 2.2 -- sanidad de la regla de carga (`REGLA_CARGA_SOLO_LOGO`): demuestra con fixtures que SI falla ante cada una de las cuatro
+// sanidad de la regla de carga (`REGLA_CARGA_SOLO_LOGO`): demuestra con fixtures que SI falla ante cada una de las cuatro
 // formas prohibidas y que no se dispara con el codigo limpio. Es el gemelo de `web-ds-v2-guard-sanidad.spec.ts` (que no se toca: su
 // contrato exige un caso por cada regla de REGLAS en baseline 0, y esta regla es un trinquete aparte).
 import { describe, expect, it } from "vitest";

@@ -2,7 +2,7 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { restaurantesCfo } from "../../restaurantes/cfo.ts";
 
 export const restaurantesCfoEn: Traduccion<typeof restaurantesCfo> = {
-  "restaurantes.cfo.titulo": "CFO",
+  "restaurantes.cfo.titulo": "Analytics",
   "restaurantes.cfo.descripcion": "Your sales, branches and P&L in one place, with the source of every figure.",
   "restaurantes.cfo.todasOrganizacion": "All branches in your organization",
   "restaurantes.cfo.tusSucursales": "Your {n} branches",

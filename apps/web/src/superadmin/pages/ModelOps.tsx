@@ -25,7 +25,7 @@ const COLUMNAS: readonly DataTableColumna<ModelOpsFicha>[] = [
     valorOrden: (f) => f.modelo,
     celda: (f) => (
       <div className="grid gap-0.5">
-        <span className="font-mono text-xs">{f.modelo ?? "—"}</span>
+        <span className="text-xs">{f.modelo ?? "—"}</span>
         {f.escalera.length > 1 && <span className="text-xs text-faint">respaldo: {f.escalera.slice(1).map((e) => e.modelo).join(" → ")}</span>}
       </div>
     ),

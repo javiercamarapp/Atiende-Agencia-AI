@@ -153,7 +153,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
       )}
 
       {sinNingunLatidoTodavia && (
-        <Card className="border-dashed">
+        <Card className="">
           <CardContent className="pt-6">
             <EstadoVacio mensaje="Sin latidos todavía — ningún cron ha corrido en este entorno. Esto es normal justo después de un despliegue nuevo; vuelve en cuanto pase la primera cadencia de 24 h." />
           </CardContent>
@@ -170,7 +170,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
           ) : (
             <ul className="flex flex-col gap-2">
               {resumen.alertas.map((a, i) => (
-                <li key={`${a.titulo}-${i}`} className="flex items-start gap-3 rounded-lg border border-border p-3">
+                <li key={`${a.titulo}-${i}`} className="flex items-start gap-3 sub">
                   <BadgeSeveridad severidad={a.severidad} />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-medium text-foreground">{a.titulo}</p>
@@ -241,7 +241,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
                 <TableBody>
                   {crons.map((c) => (
                     <TableRow key={c.cronName}>
-                      <TableCell className="font-mono text-xs">{c.cronName}</TableCell>
+                      <TableCell className="text-xs">{c.cronName}</TableCell>
                       <TableCell>
                         <BadgeEstadoCron estado={c.estado} />
                       </TableCell>

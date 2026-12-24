@@ -1,13 +1,10 @@
 // Notificaciones de punta a punta contra la API simulada, en las dos consolas (restaurantes y superadmin):
-// la campana YA NO va en el encabezado (orden del dueno): es la campana de la barra de grupos (escritorio) y de
-// "Mas" > Cuenta (movil). Su aviso (punto rojo, o el contador de sin leer cuando la consola lo da, pintado por CSS: la fila no gana
-// texto) se enciende con avisos sin leer y se APAGA al leerlos, lleva a
-// la pagina (lista, filtros, marcar leida / todas, 'Resolver' a la pantalla origen) y una notificacion que llega
-// despues enciende el punto sin recargar (en movil el punto se ve en la pestana "Mas").
+// la campana vive en la barra superior (escritorio y movil), dice cuantos avisos hay sin leer, lleva a la lista (filtros, marcar leido,
+// «Resolver» a la pantalla de origen) y se vuelve a encender cuando llega uno nuevo, sin recargar.
 import { expect, test } from "../helpers/fixtures.ts";
 import type { ObjetivoLogin } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
-import { abrirMasMovil, barraMovil, esMovil } from "../helpers/navegacion.ts";
+import { esMovil } from "../helpers/navegacion.ts";
 import type { Locator, Page } from "@playwright/test";
 
 const CONSOLAS: ReadonlyArray<{ objetivo: ObjetivoLogin; destino: RegExp }> = [
@@ -18,23 +15,18 @@ const CONSOLAS: ReadonlyArray<{ objetivo: ObjetivoLogin; destino: RegExp }> = [
 
 /** Abre la pagina de notificaciones desde donde vive ahora el acceso: campana de la barra de grupos (escritorio) u hoja "Mas" (movil). */
 async function irANotificaciones(page: Page): Promise<void> {
-  if (esMovil(page)) {
-    const hoja = await abrirMasMovil(page);
-    await hoja.getByRole("link", { name: "Notificaciones" }).click();
-  } else {
-    await campana(page).click();
-  }
+  await campana(page).click();
   await expect(page).toHaveURL(/\/notificaciones$/);
 }
 
 /** Campana de la barra de grupos (escritorio; rediseño estilo Skipper): lleva a Notificaciones y su contador marca los sin leer. */
 function campana(page: Page): Locator {
-  return page.getByTestId("barra-grupos").getByTestId("barra-campana");
+  return page.getByTestId("barra-campana");
 }
 
 /** Aviso de sin leer de la campana: su contador visible (sin avisos no se pinta). */
 function avisoDeCampana(c: Locator): Locator {
-  return c.locator(".ds3-contador:visible");
+  return c.locator(".contador:visible");
 }
 
 for (const { objetivo, destino } of CONSOLAS) {
@@ -42,26 +34,11 @@ for (const { objetivo, destino } of CONSOLAS) {
     test("el punto rojo se enciende con avisos, se apaga al leerlos y vuelve al llegar uno nuevo", async ({ page, iniciarSesion, mock, vigilante }) => {
       await iniciarSesion(objetivo, objetivo === "superadmin" ? undefined : "owner");
       await afirmarPantallaSana(page, `${objetivo}: aterrizaje`);
-      // El encabezado de escritorio no trae campana, chat ni fecha. Decision de Omar 7-nov-2026: la cabecera movil SI lleva la campana.
-      await expect(page.getByTestId("barra-pagina").locator('[aria-label^="Notificaciones"]')).toHaveCount(0);
-      if (esMovil(page)) await expect(page.getByTestId("mobile-header").locator('[aria-label^="Notificaciones"]:visible')).toHaveCount(1);
       const punto = avisoDeCampana(campana(page));
-
-      // Hay dos sin leer en la semilla: el contador de la campana lo dice (escritorio; en movil la pildora esta dentro de "Mas").
-      if (!esMovil(page)) {
-        await expect(punto).toHaveText("2");
-        await expect(campana(page)).toHaveAttribute("aria-label", /2/);
-      }
-      // Movil: el aviso se ve en la pestana "Mas" (donde vive la pildora) y el estado va en el aria-label.
-      const puntoMas = barraMovil(page).getByRole("button", { name: /^Más/ }).locator('[data-testid="mas-indicador"]');
-      if (esMovil(page)) {
-        await expect(puntoMas).toBeVisible();
-        await expect(barraMovil(page).getByRole("button", { name: "Más, con avisos sin leer" })).toHaveCount(1);
-      }
-
-      // La pildora lleva a la pagina; la barra superior dice "Notificaciones" y hay un solo <h1>.
+      // Hay dos sin leer en la semilla: el contador y el nombre accesible lo dicen.
+      await expect(punto).toHaveText("2");
+      await expect(campana(page)).toHaveAttribute("aria-label", /2/);
       await irANotificaciones(page);
-      if (!esMovil(page)) await expect(page.getByTestId("barra-pagina-titulo")).toHaveText("Notificaciones");
       const tarjetas = page.getByTestId("notificacion");
       await expect(tarjetas).toHaveCount(2);
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
@@ -74,22 +51,20 @@ for (const { objetivo, destino } of CONSOLAS) {
       // Marcar una: la lista se queda con una y el punto sigue (aun hay otra sin leer).
       await tarjetas.first().getByRole("button", { name: "Marcar leído" }).click();
       await expect(tarjetas).toHaveCount(1);
-      if (!esMovil(page)) await expect(punto).toBeVisible();
+      await expect(punto).toBeVisible();
       expect((await mock.buscar({ metodo: "POST", ruta: /\/notifications\/ntf-[^/]+\/read$/ })).length).toBe(1);
 
       // Marcar todas: lista vacia honesta y el punto SE APAGA.
       await page.getByRole("button", { name: "Marcar todas" }).click();
       await expect(page.getByText("Sin novedades.")).toBeVisible();
       await expect(tarjetas).toHaveCount(0);
-      if (!esMovil(page)) await expect(punto).toHaveCount(0);
-      else await expect(puntoMas).toHaveCount(0);
+      await expect(punto).toHaveCount(0);
 
       // Llega un aviso nuevo (evento del ciclo): el sondeo lo detecta al volver el foco y el punto se enciende,
       // y la pagina abierta lo muestra sin recargar.
       await mock.emitirNotificacion({ titulo: "Llegó un aviso nuevo", severidad: "atencion", categoria: "operacion", enlace: "/superadmin/salud" });
       await page.evaluate(() => window.dispatchEvent(new Event("focus")));
-      if (!esMovil(page)) await expect(punto).toBeVisible();
-      else await expect(puntoMas).toBeVisible();
+      await expect(punto).toBeVisible();
       await expect(tarjetas).toHaveCount(1);
       await expect(tarjetas.first()).toContainText("Llegó un aviso nuevo");
 

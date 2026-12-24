@@ -3,7 +3,7 @@
 import { Link } from "react-router-dom";
 import { ArrowRight } from "lucide-react";
 import type { Hallazgo, Urgencia } from "@atiende/domain-restaurantes/cfo";
-import { Card, CifraTexto, Odometro, Semaforo } from "@atiende/ui";
+import { Card, CifraTexto, Semaforo } from "@atiende/ui";
 import type { EstadoSemaforo } from "@atiende/ui";
 import { cn, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
@@ -30,24 +30,25 @@ export function HallazgoTarjeta({ hallazgo: h, destacada = false, enlace }: Hall
   const sem = SEMAFORO_URGENCIA[h.urgencia];
   const impacto = h.impactoCentavos;
   return (
-    <Card data-testid="hallazgo" data-tipo={h.tipo} data-urgencia={h.urgencia} data-destacada={destacada ? "1" : undefined} className={cn("flex min-w-0 flex-col gap-2 p-4", destacada && "border-primary/40 md:col-span-2 lg:p-5")}>
+    <Card data-testid="hallazgo" data-tipo={h.tipo} data-urgencia={h.urgencia} data-destacada={destacada ? "1" : undefined} className={cn("sube flex min-w-0 flex-col gap-2 p-[18px]", destacada && "soft min-[1181px]:col-span-2")}>
       <div className="flex flex-wrap items-center gap-2">
         <Semaforo estado={sem.estado} texto={t(sem.clave)} />
-        {h.sucursal && <span className="rounded-full border border-border px-2 py-0.5 text-2xs text-muted-foreground">{h.sucursal}</span>}
+        {h.sucursal && <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{h.sucursal}</span>}
         <ChipDeCifra cifra={h.cifra} />
       </div>
       <div className={cn("flex flex-wrap items-start justify-between gap-3", destacada && "sm:flex-nowrap")}>
         <div className="min-w-0">
-          <h3 className={cn("font-display font-semibold", destacada ? "text-lg" : "text-sm")}>{h.titulo}</h3>
-          <p className={cn("mt-1 font-display font-semibold tabular-nums", destacada ? "text-3xl" : "text-xl")} data-testid="hallazgo-cifra">
+          <h3 className={cn("font-display font-semibold", destacada ? "text-lg" : "text-[15px]")}>{h.titulo}</h3>
+          <p className={cn("mt-1 font-display font-semibold tabular-nums", destacada ? "text-[34px] tracking-[-1.2px]" : "text-[22px] tracking-[-.6px]")} data-testid="hallazgo-cifra">
             <CifraTexto texto={h.cifraTexto} />
           </p>
           <p className="mt-0.5 text-xs text-muted-foreground">{h.comparacion}</p>
         </div>
         {destacada && impacto !== null && impacto >= 0 && (
-          <div aria-hidden="true" className="shrink-0">
-            <Odometro valor={Math.round(impacto / 100)} digitos={5} prefijo="$" etiqueta={t("restaurantes.cfo.enJuego")} tamano="md" className="items-end" />
-          </div>
+          <p aria-hidden="true" className="shrink-0 text-right">
+            <span className="muted sm block">{t("restaurantes.cfo.enJuego")}</span>
+            <b className="text-xl font-semibold tabular-nums">{pesos(impacto)}</b>
+          </p>
         )}
       </div>
       <p className="text-ui">
@@ -58,7 +59,7 @@ export function HallazgoTarjeta({ hallazgo: h, destacada = false, enlace }: Hall
         <span className="font-medium">{t("restaurantes.cfo.impacto")}</span>
         {impacto === null ? t("restaurantes.cfo.noCuantificable") : t("restaurantes.cfo.montoEnJuego", { monto: pesos(impacto) })}
       </p>
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-line2 pt-2">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line2 pt-2">
         {enlace ? (
           <Link to={enlace} className="inline-flex min-h-8 items-center gap-1 rounded-md text-ui font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="hallazgo-accion">
             {h.accion.texto}
@@ -69,7 +70,7 @@ export function HallazgoTarjeta({ hallazgo: h, destacada = false, enlace }: Hall
             {h.accion.texto} <span className="text-xs text-muted-foreground">{t("restaurantes.cfo.prontoSeccion")}</span>
           </p>
         )}
-        <p className="text-2xs text-muted-foreground">{t("restaurantes.cfo.fuente", { fuente: h.fuentes.join(", ") })}</p>
+        <p className="text-xs text-muted-foreground">{t("restaurantes.cfo.fuente", { fuente: h.fuentes.join(", ") })}</p>
 
       </div>
     </Card>

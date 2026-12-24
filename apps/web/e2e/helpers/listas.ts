@@ -28,3 +28,11 @@ export async function esperarValor(disparador: Locator, valor: string): Promise<
   await opcion.click();
   await expect(page.getByRole("listbox")).toBeHidden();
 }
+
+/** Elige una accion del menu «Más» de una fila (las acciones secundarias de un pedido viven ahi). */
+export async function elegirOpcion(fila: Locator, nombre: string | RegExp): Promise<void> {
+  const page: Page = fila.page();
+  await fila.locator('[aria-haspopup="menu"]').click();
+  await page.getByRole("menu").getByRole("menuitem", typeof nombre === "string" ? { name: nombre, exact: true } : { name: nombre }).click();
+  await expect(page.getByRole("menu")).toHaveCount(0);
+}

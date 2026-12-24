@@ -3,13 +3,13 @@
 // atiende-restaurantes (src/components/AtiendeLogo.tsx) — mismo SVG inline,
 // mismas props, mismos colores hex (REQ-UX-001, paridad de logo).
 //
-// ds3 / 2.3 (aditivo): `variante="ds3"` pinta el logo monocromo (tinta por `--logo-tinta`, con `--foreground` de
+// 2.3 (aditivo): `variante="tinta"` pinta el logo monocromo (tinta por `--logo-tinta`, con `--foreground` de
 // respaldo hasta que el lote 1.2 lo defina; positivo en claro, negativo en oscuro) con UN punto de acento
 // (`--primary`) que nunca se recolorea ni deforma. Sin degradado ni hex. Con `variante="legado"` (default) el
 // dibujo es el de siempre, asi que ningun consumidor actual cambia.
 
-/** `legado`: logo de dos tonos de hoy. `ds3`: monocromo + punto de acento. */
-export type AtiendeLogoVariante = "legado" | "ds3";
+/** `legado`: logo de dos tonos de hoy. `tinta`: monocromo + punto de acento. */
+export type AtiendeLogoVariante = "legado" | "tinta";
 /** `positivo`: tinta del tema (oscura en claro, clara en oscuro). `negativo`: siempre clara, para fondos oscuros fijos. */
 export type AtiendeLogoTono = "positivo" | "negativo";
 
@@ -25,7 +25,7 @@ const VIEWBOX_LIBRE = `${-ESPACIO_LIBRE} ${-ESPACIO_LIBRE} ${VIEWBOX_BASE.w + ES
 const TINTA = "text-[hsl(var(--logo-tinta,var(--foreground)))]";
 const TONO: Record<AtiendeLogoTono, string> = { positivo: TINTA, negativo: "text-white" };
 
-function MarkDs3({
+function MarkTinta({
   className,
   animado,
   tono,
@@ -49,7 +49,7 @@ function MarkDs3({
       role="img"
       aria-label="atiende"
       focusable="false"
-      data-atiende-logo="ds3"
+      data-atiende-logo="tinta"
       data-tono={tono}
     >
       <rect className="atiende-linea atiende-linea-1" x="0" y="4" width="13" height="4" rx="2" fill="currentColor" />
@@ -78,18 +78,18 @@ export function AtiendeMark({
 }: {
   className?: string;
   animado?: boolean;
-  /** Solo ds3: ver `AtiendeLogoVariante`. */
+  /** Solo `tinta`: ver `AtiendeLogoVariante`. */
   variante?: AtiendeLogoVariante;
-  /** Solo ds3: `negativo` para fondos oscuros fijos. */
+  /** Solo `tinta`: `negativo` para fondos oscuros fijos. */
   tono?: AtiendeLogoTono;
-  /** Solo ds3: aplica el minimo de 16 px de alto del simbolo. */
+  /** Solo `tinta`: aplica el minimo de 16 px de alto del simbolo. */
   respetarMinimos?: boolean;
-  /** Solo ds3: reserva 2 diametros del punto alrededor del simbolo (el SVG crece; ajusta `className`). */
+  /** Solo `tinta`: reserva 2 diametros del punto alrededor del simbolo (el SVG crece; ajusta `className`). */
   espacioLibre?: boolean;
 }) {
-  if (variante === "ds3") {
+  if (variante === "tinta") {
     return (
-      <MarkDs3 className={className} animado={animado} tono={tono} minimo={respetarMinimos} espacioLibre={espacioLibre} />
+      <MarkTinta className={className} animado={animado} tono={tono} minimo={respetarMinimos} espacioLibre={espacioLibre} />
     );
   }
   return (
@@ -127,12 +127,12 @@ export function AtiendeWordmark({
   respetarMinimos = true,
   espacioLibre = false,
 }: {
-  /** Solo ds3: monocromo con un punto de acento; el texto usa `--logo-tinta`. */
+  /** Solo `tinta`: monocromo con un punto de acento; el texto usa `--logo-tinta`. */
   variante?: AtiendeLogoVariante;
   tono?: AtiendeLogoTono;
-  /** Solo ds3: el lockup no baja de 100 px de ancho. */
+  /** Solo `tinta`: el lockup no baja de 100 px de ancho. */
   respetarMinimos?: boolean;
-  /** Solo ds3: espacio libre (2 diametros del punto) alrededor del simbolo. */
+  /** Solo `tinta`: espacio libre (2 diametros del punto) alrededor del simbolo. */
   espacioLibre?: boolean;
   className?: string;
   markClassName?: string;
@@ -146,14 +146,14 @@ export function AtiendeWordmark({
   tamano?: "normal" | "sidebar";
 }) {
   const sidebar = tamano === "sidebar";
-  if (variante === "ds3") {
+  if (variante === "tinta") {
     return (
       <span
-        data-atiende-wordmark="ds3"
+        data-atiende-wordmark="tinta"
         className={`inline-flex items-center ${respetarMinimos ? "min-w-[100px]" : ""} ${sidebar ? "h-[18px] gap-1.5" : "gap-2"} ${className}`}
       >
         <AtiendeMark
-          variante="ds3"
+          variante="tinta"
           tono={tono}
           respetarMinimos={respetarMinimos}
           espacioLibre={espacioLibre}

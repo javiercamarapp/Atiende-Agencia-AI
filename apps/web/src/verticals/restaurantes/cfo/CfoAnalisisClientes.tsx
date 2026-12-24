@@ -217,7 +217,7 @@ function Reactivacion({ d, seccion, ocupado, limite, onLimite, base }: { readonl
               paginacion={false}
               atributosFila={(f) => ({ "data-alias": f.alias })}
               columnas={[
-                { id: "a", encabezado: t("restaurantes.cfoAnalisis.col.alias"), principal: true, celda: (f) => <code className="font-mono text-xs">{f.alias}</code> },
+                { id: "a", encabezado: t("restaurantes.cfoAnalisis.col.alias"), principal: true, celda: (f) => <code className="text-xs">{f.alias}</code> },
                 { id: "u", encabezado: t("restaurantes.cfoAnalisis.col.ultimaVenta"), alinear: "right", className: "tabular-nums", celda: (f) => diaCorto(f.ultimaVenta) },
                 { id: "ds", encabezado: t("restaurantes.cfoAnalisis.col.sinPedir"), alinear: "right", className: "tabular-nums", celda: (f) => dias(f.diasSinPedir) },
                 { id: "i", encabezado: t("restaurantes.cfoAnalisis.col.ritmo"), alinear: "right", className: "tabular-nums", celda: (f) => (f.intervaloMedianoDias === null ? t("restaurantes.cfoAnalisis.sinRitmo") : t("restaurantes.cfoAnalisis.cada", { n: decimal(f.intervaloMedianoDias) })) },
@@ -388,7 +388,7 @@ function Esqueleto() {
   const bloques: ReadonlyArray<readonly [string, Clave]> = [["resumen", "restaurantes.cfoAnalisis.b.resumen"], ["segmentos", "restaurantes.cfoAnalisis.b.segmentos"], ["concentracion", "restaurantes.cfoAnalisis.b.concentracion"], ["reactivacion", "restaurantes.cfoAnalisis.b.reactivacion"], ["intervalo", "restaurantes.cfoAnalisis.b.intervalo"], ["afinidad", "restaurantes.cfoAnalisis.b.afinidad"], ["tortilla", "restaurantes.cfoAnalisis.b.tortilla"]];
   return (
     <>
-      <div className="space-y-2.5" data-testid="analisis-cargando">
+      <div className="stack" data-testid="analisis-cargando">
         {bloques.map(([id, titulo]) => (
           <Bloque key={id} id={id} titulo={t(titulo)} definicion="" periodo="" seccion={null}>
             {() => null}

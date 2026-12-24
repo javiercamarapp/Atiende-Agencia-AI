@@ -4,7 +4,7 @@
 // compatible con <select>/<option>). Teclado, ARIA, valor vacio, grupos, deshabilitadas y movimiento.
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Selector } from "@atiende/ui";
+import { Selector } from "@atiende/ui";
 import preset from "../../../packages/ui/src/tailwind-preset.ts";
 import { click, flushMicrotasks, keydown, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -158,25 +158,6 @@ describe("Selector", () => {
 });
 
 describe("Select compuesto", () => {
-  it("lista flotante con la receta unica: hairline, popover, sombra elevada y movimiento apagable", async () => {
-    rendered = renderComponent(
-      <Select value="a" onValueChange={() => {}}>
-        <SelectTrigger aria-label="Letra">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          <SelectItem value="a">Alfa</SelectItem>
-        </SelectContent>
-      </Select>,
-    );
-    await abrir();
-    const c = lista()!.closest<HTMLElement>("[data-radix-popper-content-wrapper] > *") ?? lista()!.parentElement!;
-    const clases = (document.body.querySelector<HTMLElement>('[role="listbox"]')!.closest("[data-side]") as HTMLElement).className;
-    for (const k of ["border-border", "bg-popover", "shadow-elevated", "rounded-lg", "motion-reduce:animate-none"]) expect(clases, k).toContain(k);
-    expect(c).toBeTruthy();
-    // la opcion elegida lleva el azul de marca y la palomita
-    expect(opciones()[0]!.className).toContain("data-[state=checked]:text-primary");
-  });
 
   it("el preset conserva los tokens de movimiento que usan los modales (no hay un segundo sistema)", () => {
     const keyframes = (preset.theme!.extend as { keyframes: Record<string, unknown> }).keyframes;

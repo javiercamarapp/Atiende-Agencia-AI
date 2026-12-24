@@ -68,8 +68,8 @@ export function LineaDeTiempoPedido({ apiBaseUrl, token, propertyId, orderId, on
           {linea ? (
             <>
               <section aria-label={t("restaurantes.enVivo.linea.hitos")} className="flex flex-col gap-2">
-                <h3 className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.enVivo.linea.hitos")}</h3>
-                <ol className="ds3-linea-tiempo ds3-escalon">
+                <h3 className="sec-t">{t("restaurantes.enVivo.linea.hitos")}</h3>
+                <ol className="at-linea-tiempo at-escalon">
                   {hitos.map(([clave, at]) => (
                     <li key={clave}>
                       <b>{t(`restaurantes.enVivo.linea.${clave}`)}</b>
@@ -79,11 +79,11 @@ export function LineaDeTiempoPedido({ apiBaseUrl, token, propertyId, orderId, on
                 </ol>
               </section>
               <section aria-label={t("restaurantes.enVivo.linea.eventos")} className="flex flex-col gap-2">
-                <h3 className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.enVivo.linea.eventos")}</h3>
+                <h3 className="sec-t">{t("restaurantes.enVivo.linea.eventos")}</h3>
                 {linea.eventos.length === 0 ? (
                   <EstadoVacio variante="fila" compacto mensaje={t("restaurantes.enVivo.linea.sinEventos")} />
                 ) : (
-                  <ol className="ds3-linea-tiempo">
+                  <ol className="at-linea-tiempo">
                     {linea.eventos.map((e, i) => (
                       <li key={`${e.at}-${i}`}>
                         <b>{etiquetaEstado(e.a)}</b>

@@ -56,7 +56,7 @@ function TarjetaIntegracion({ integracion }: { readonly integracion: Integracion
             <p className="text-xs font-medium text-foreground">Variables de entorno faltantes</p>
             <div className="flex flex-wrap gap-1.5">
               {integracion.faltantes.map((nombre) => (
-                <code key={nombre} className="rounded bg-background px-1.5 py-0.5 font-mono text-xs text-foreground border border-border">
+                <code key={nombre} className="rounded bg-background px-1.5 py-0.5 text-xs text-foreground border border-border">
                   {nombre}
                 </code>
               ))}

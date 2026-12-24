@@ -7,6 +7,7 @@
 //   - `window.confirm` NUNCA se llama;
 //   - Cancelar/cerrar NO ejecuta el DELETE;
 //   - Confirmar si lo ejecuta, con el nombre del objeto en el titulo del dialogo.
+import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -217,7 +218,7 @@ describe("Pedidos (restaurantes) — cancelar pedido con motivo de la lista cerr
     });
     rendered = renderComponent(<PedidosPage {...ctx()} />);
     await esperar();
-    const boton = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Cancelar pedido"))!;
+    const boton = ([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Cancelar pedido")) ?? opcionDeFila("Cancelar pedido"))!;
     click(boton);
     await esperar();
   }

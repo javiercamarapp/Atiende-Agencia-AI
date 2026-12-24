@@ -10,8 +10,8 @@ import { Link } from "react-router-dom";
 import { ArrowRight, Package, Receipt, User } from "lucide-react";
 import { Modal } from "../ui/drawer";
 import { Input } from "../ui/input";
-import type { SidebarSection } from "../Sidebar";
-import { moverFocoConFlechas } from "./BarraGrupos";
+import type { SidebarSection } from "./tipos";
+import { moverFocoConFlechas } from "./foco";
 import { useT } from "../../i18n/proveedor";
 import { shell } from "../../i18n/mensajes/shell.ts";
 
@@ -50,10 +50,14 @@ export function filtrarPantallas(sections: readonly SidebarSection[], q: string)
   const salida: ResultadoBusqueda[] = [];
   for (const s of sections) {
     for (const it of s.items) {
-      if (vistos.has(it.to)) continue;
-      if (n && !sinAcentos(it.label).includes(n) && !sinAcentos(s.title).includes(n)) continue;
-      vistos.add(it.to);
-      salida.push({ id: it.to, titulo: it.label, detalle: s.title, to: it.to });
+      // Las pestañas tambien se buscan: «Productos · Disponibilidad».
+      const destinos = it.pestanas?.length ? it.pestanas.map((p) => ({ to: p.to, label: p.to === it.to ? it.label : `${it.label} · ${p.label}` })) : [it];
+      for (const d of destinos) {
+        if (vistos.has(d.to)) continue;
+        if (n && !sinAcentos(d.label).includes(n) && !sinAcentos(s.title).includes(n)) continue;
+        vistos.add(d.to);
+        salida.push({ id: d.to, titulo: d.label, detalle: s.title, to: d.to });
+      }
     }
   }
   return salida;
@@ -116,15 +120,15 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, buscarRemoto }
     if (items.length === 0) return null;
     const Icono = ICONO_GRUPO[g];
     return (
-      <section key={g} className="ds3-buscador-grupo" aria-label={t(TITULO_GRUPO[g])}>
-        <h3 className="ds3-buscador-titulo">{t(TITULO_GRUPO[g])}</h3>
-        <ul className="ds3-buscador-lista">
+      <section key={g} className="sk-res-g" aria-label={t(TITULO_GRUPO[g])}>
+        <h3 className="sk-r-t">{t(TITULO_GRUPO[g])}</h3>
+        <ul className="grid">
           {items.map((r) => (
             <li key={r.id}>
-              <Link to={r.to} className="ds3-buscador-enlace" onClick={cerrar}>
-                <Icono aria-hidden="true" strokeWidth={1.75} />
+              <Link to={r.to} className="sk-r" onClick={cerrar}>
+                <Icono aria-hidden="true" className="size-4 text-primary" strokeWidth={1.8} />
                 <span className="min-w-0 truncate">{r.titulo}</span>
-                {r.detalle ? <small>{r.detalle}</small> : null}
+                {r.detalle ? <em>{r.detalle}</em> : null}
               </Link>
             </li>
           ))}
@@ -177,15 +181,15 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, buscarRemoto }
         }}
       >
         {pantallas.length > 0 ? (
-          <section className="ds3-buscador-grupo" aria-label={t("shell.buscar.pantallas")}>
-            <h3 className="ds3-buscador-titulo">{t("shell.buscar.pantallas")}</h3>
-            <ul className="ds3-buscador-lista">
+          <section className="sk-res-g" aria-label={t("shell.buscar.pantallas")}>
+            <h3 className="sk-r-t">{t("shell.buscar.pantallas")}</h3>
+            <ul className="grid">
               {pantallas.map((p) => (
                 <li key={p.id}>
-                  <Link to={p.to} className="ds3-buscador-enlace" onClick={cerrar}>
-                    <ArrowRight aria-hidden="true" strokeWidth={1.75} />
+                  <Link to={p.to} className="sk-r" onClick={cerrar}>
+                    <ArrowRight aria-hidden="true" className="size-4 text-primary" strokeWidth={1.8} />
                     <span className="min-w-0 truncate">{p.titulo}</span>
-                    {p.detalle ? <small>{p.detalle}</small> : null}
+                    {p.detalle ? <em>{p.detalle}</em> : null}
                   </Link>
                 </li>
               ))}
@@ -193,7 +197,7 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, buscarRemoto }
           </section>
         ) : null}
         {(["clientes", "pedidos", "productos"] as const).map(grupoRemoto)}
-        <p className="ds3-buscador-nota" role="status" aria-live="polite">
+        <p className="muted sm empty:hidden" role="status" aria-live="polite">
           {sinNada
             ? t("shell.buscar.sinResultados", { q: q.trim() })
             : remoto.fase === "buscando"

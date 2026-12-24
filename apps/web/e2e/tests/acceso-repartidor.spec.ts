@@ -35,8 +35,7 @@ test.describe("acceso del repartidor por celular", () => {
     vigilante.verificar();
   });
 
-  // @oscuro: la pantalla publica no monta el selector de tema, asi que en los proyectos oscuros solo se comprueba que sigue usable (controles >= 56 px y mensajes visibles).
-  test("celular invalido, codigo y codigo erroneo, con botones de al menos 56 px @oscuro", async ({ page, vigilante }) => {
+  test("celular invalido, codigo y codigo erroneo, con botones de al menos 56 px", async ({ page, vigilante }) => {
     await simular(page, true);
     await page.goto("/restaurantes/acceso-repartidor");
     const celular = page.getByLabel(/Tu celular/);

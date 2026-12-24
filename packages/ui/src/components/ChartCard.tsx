@@ -1,10 +1,10 @@
-// Tarjeta contenedora de una grafica (Likida `ChartCard`): titulo en mayusculas de 12 px que envuelve a dos
+// Tarjeta contenedora de una grafica (Likida `ChartCard`): titulo de 15 px que envuelve a dos
 // lineas antes de recortar, subtitulo, accion opcional (p. ej. `GlobalFilter`) y un alto minimo por tamano.
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
 import { Card } from "./ui/card";
 
-const ALTURA_TAMANO = { S: 120, M: 200, L: 280, XL: 380 } as const;
+const ALTURA_TAMANO = { S: 100, M: 130, L: 200, XL: 280 } as const;
 export type ChartCardTamano = keyof typeof ALTURA_TAMANO;
 
 export interface ChartCardProps {
@@ -20,11 +20,11 @@ export interface ChartCardProps {
 
 export function ChartCard({ titulo, subtitulo, tamano = "M", soft = false, accion, children, className }: ChartCardProps) {
   return (
-    <Card data-testid="chart-card" className={cn("rounded-2xl p-4", soft && "border-line2 bg-canvas shadow-none", className)}>
+    <Card data-testid="chart-card" className={cn("sube p-[18px]", soft && "soft", className)}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="line-clamp-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{titulo}</h3>
-          {subtitulo && <p className="mt-0.5 text-xs text-faint">{subtitulo}</p>}
+          <h3 className="sec-t line-clamp-2">{titulo}</h3>
+          {subtitulo && <p className="mt-0.5 text-xs text-muted-foreground">{subtitulo}</p>}
         </div>
         {accion}
       </div>

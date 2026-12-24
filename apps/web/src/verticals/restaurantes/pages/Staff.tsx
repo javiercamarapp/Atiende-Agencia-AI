@@ -17,27 +17,7 @@
 // para el estado de cada invitación, `useConfirm` para la baja y `PageContainer` como
 // contenedor. Todos los gates de rol, fetches y payloads de abajo son los MISMOS.
 import { useEffect, useState } from "react";
-import {
-  Button,
-  Callout,
-  Card,
-  CardContent,
-  EstadoCargando,
-  EstadoError,
-  EstadoVacio,
-  FormDialog,
-  FormField,
-  Input,
-  Selector,
-  PageContainer,
-  PageHeader,
-  StatusBadge,
-  statusTone,
-  etiquetasTraducidas,
-  localeActivo,
-  useConfirm,
-  useT,
-} from "@atiende/ui";
+import { Button, Callout, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, Selector, PageContainer, PageHeader, StatusBadge, statusTone, etiquetasTraducidas, useConfirm, useT } from "@atiende/ui";
 import type { StatusTone } from "@atiende/ui";
 import { restaurantesStaff } from "@atiende/ui/i18n/restaurantes/staff";
 import { Smartphone, UserPlus, UserRoundCog } from "lucide-react";
@@ -50,6 +30,7 @@ import {
   revokeStaffInvite,
   updateStaffRole,
 } from "../lib/staff-client.ts";
+import { fechaCortaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import type { CreatedStaffInvite, OrgMember, RepartidorMember, StaffInvite, StaffVerticalRole } from "../lib/staff-client.ts";
 import { PerfilRepartidorDialogo } from "../components/PerfilRepartidorDialogo.tsx";
 import { TelefonoAccesoDialogo } from "../components/TelefonoAccesoDialogo.tsx";
@@ -274,60 +255,25 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
 
             {t("restaurantes.staff.compartirTokenFin")}
           </p>
-          <code className="block break-all rounded-md border border-border bg-card px-2.5 py-2 font-mono text-xs text-foreground">{lastCreated.inviteToken}</code>
+          <code className="block break-all rounded-md border border-border bg-card px-2.5 py-2 text-xs text-foreground">{lastCreated.inviteToken}</code>
         </Callout>
       )}
 
+      <div className={canManage ? "grid g32 items-start" : "stack"}>
       {canManage && (
         <section className="flex flex-col gap-2">
-          <p className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.staff.pendientes")}</p>
-          {!invites && !error && <EstadoCargando etiqueta={t("restaurantes.staff.cargandoInvitaciones")} />}
-          {invites && invites.length === 0 && <EstadoVacio mensaje={t("restaurantes.staff.sinInvitaciones")} />}
-          {invites && invites.length > 0 && (
-            <div className="flex flex-col gap-2">
-              {invites.map((inv) => (
-                <Card key={inv.id}>
-                  <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3">
-                    <div>
-                      <p className="m-0 text-sm font-semibold text-foreground">{inv.email}</p>
-                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                        <StatusBadge tone="neutral" dot={false}>{ROLE_LABELS[inv.verticalRole]}</StatusBadge>
-                        <StatusBadge tone={statusTone(INVITE_STATUS_TONE, inv.status)}>{statusLabel(inv.status)}</StatusBadge>
-                        <span>{t("restaurantes.staff.expira", { fecha: new Date(inv.expiresAt).toLocaleString(localeActivo()) })}</span>
-                      </div>
-                    </div>
-                    <Button
-                      type="button"
-                      variant="danger"
-                      size="sm"
-                      onClick={() => void handleRevoke(inv)}
-                      loading={revokingId === inv.id}
-                    >
-                      {t("restaurantes.staff.revocar")}
-                    </Button>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
-
-      {canManage && (
-        <section className="flex flex-col gap-2">
-          <p className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.staff.activo")}</p>
+          <h2 className="sec-t">{t("restaurantes.staff.activo")}</h2>
           <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.staff.activoAyuda")}</p>
           {!members && !error && <EstadoCargando etiqueta={t("restaurantes.staff.cargandoStaff")} />}
           {members && members.length === 0 && <EstadoVacio mensaje={t("restaurantes.staff.sinStaff")} />}
           {members && members.length > 0 && (
-            <div className="flex flex-col gap-2">
+            <div className="card filas">
               {members.map((m) => {
                 const esUnoMismo = m.email === staffEmail;
                 return (
-                  <Card key={m.id}>
-                    <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3">
+                  <div key={m.id} className="fila">
                       <div>
-                        <p className="m-0 text-sm font-semibold text-foreground">{m.fullName}</p>
+                        <p className="li-t">{m.fullName}</p>
                         <p className="mt-0.5 text-xs text-muted-foreground">{m.email}</p>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -356,26 +302,56 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
                           {t("restaurantes.staff.darDeBaja")}
                         </Button>
                       </div>
-                    </CardContent>
-                  </Card>
+                    </div>
                 );
               })}
             </div>
           )}
         </section>
       )}
-
+      <div className="stack min-w-0">
+      {canManage && (
+        <section className="flex flex-col gap-2">
+          <h2 className="sec-t">{t("restaurantes.staff.pendientes")}</h2>
+          {!invites && !error && <EstadoCargando etiqueta={t("restaurantes.staff.cargandoInvitaciones")} />}
+          {invites && invites.length === 0 && <EstadoVacio mensaje={t("restaurantes.staff.sinInvitaciones")} />}
+          {invites && invites.length > 0 && (
+            <div className="card filas">
+              {invites.map((inv) => (
+                <div key={inv.id} className="fila">
+                    <div>
+                      <p className="li-t">{inv.email}</p>
+                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                        <StatusBadge tone="neutral" dot={false}>{ROLE_LABELS[inv.verticalRole]}</StatusBadge>
+                        <StatusBadge tone={statusTone(INVITE_STATUS_TONE, inv.status)}>{statusLabel(inv.status)}</StatusBadge>
+                        <span>{t("restaurantes.staff.expira", { fecha: fechaCortaHoraEsMx(inv.expiresAt) })}</span>
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="danger"
+                      size="sm"
+                      onClick={() => void handleRevoke(inv)}
+                      loading={revokingId === inv.id}
+                    >
+                      {t("restaurantes.staff.revocar")}
+                    </Button>
+                  </div>
+              ))}
+            </div>
+          )}
+        </section>
+      )}
       <section className="flex flex-col gap-2">
-        <p className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.staff.repartidoresActivos")}</p>
+        <h2 className="sec-t">{t("restaurantes.staff.repartidoresActivos")}</h2>
         {!repartidores && !error && <EstadoCargando etiqueta={t("restaurantes.staff.cargandoRepartidores")} />}
         {repartidores && repartidores.length === 0 && <EstadoVacio mensaje={t("restaurantes.staff.sinRepartidores")} />}
         {repartidores && repartidores.length > 0 && (
-          <div className="flex flex-col gap-2">
+          <div className="card filas">
             {repartidores.map((r) => (
-              <Card key={r.id}>
-                <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3">
+              <div key={r.id} className="fila">
                   <div>
-                    <p className="m-0 text-sm font-semibold text-foreground">{r.fullName}</p>
+                    <p className="li-t">{r.fullName}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">{r.email}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -392,12 +368,13 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
                       </Button>
                     )}
                   </div>
-                </CardContent>
-              </Card>
+                </div>
             ))}
           </div>
         )}
       </section>
+      </div>
+      </div>
       <FormDialog
         open={dialogoInvitar}
         onOpenChange={setDialogoInvitar}

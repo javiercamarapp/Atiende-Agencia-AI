@@ -17,13 +17,10 @@ export function PillLink({ to, children, className }: PillLinkProps) {
   return (
     <Link
       to={to}
-      className={cn(
-        "inline-flex items-center gap-1.5 rounded-full border border-border bg-card px-3 py-1.5 text-xs font-medium text-foreground-2 transition-colors hover:bg-canvas",
-        className,
-      )}
+      className={cn("btn btn-s btn-sm", className)}
     >
       {children}
-      <ArrowRight aria-hidden="true" className="size-3 text-muted-foreground" strokeWidth={1.75} />
+      <ArrowRight aria-hidden="true" />
     </Link>
   );
 }

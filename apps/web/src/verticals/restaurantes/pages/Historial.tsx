@@ -194,7 +194,6 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
   if (detalleId) {
     return (
       <PageContainer padding="none">
-        <h1 className="sr-only">{t("restaurantes.historial.detalle")}</h1>
         <PedidoDetalle
           apiBaseUrl={apiBaseUrl}
           token={token}
@@ -316,9 +315,9 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
 
       {!(error && orders.length === 0) && (
         <Card>
-          <CardHeader className="p-3 pb-2">
+          <CardHeader className="pb-2">
             <CardTitle className="sr-only">{t("restaurantes.historial.ordenes")}</CardTitle>
-            <p className="text-eyebrow tabular-nums text-muted-foreground" data-testid="historial-conteo">
+            <p className="text-xs tabular-nums text-muted-foreground" data-testid="historial-conteo">
               {orders.length === 0 ? t("restaurantes.historial.ceroPedidos") : t(nextCursor ? "restaurantes.historial.hayMas" : "restaurantes.historial.mostrando", { n: orders.length })}
             </p>
           </CardHeader>
@@ -339,11 +338,11 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
                   celda: (o) => (
                     <span className="block">
                       <span className="block font-medium text-foreground">{o.customerName}</span>
-                      {o.customerPhone ? <span className="block text-eyebrow text-muted-foreground">{o.customerPhone}</span> : null}
+                      {o.customerPhone ? <span className="block text-xs text-muted-foreground">{o.customerPhone}</span> : null}
                     </span>
                   ),
                 },
-                { id: "pedido", encabezado: t("restaurantes.historial.col.pedido"), className: "whitespace-nowrap font-mono text-eyebrow text-muted-foreground", celda: (o) => etiquetaFolio(o) },
+                { id: "pedido", encabezado: t("restaurantes.historial.col.pedido"), className: "whitespace-nowrap text-xs text-muted-foreground", celda: (o) => etiquetaFolio(o) },
                 { id: "sucursal", encabezado: t("restaurantes.historial.col.sucursal"), celda: (o) => o.branch ?? "—" },
                 { id: "total", encabezado: t("restaurantes.historial.col.monto"), alinear: "right", className: "font-semibold tabular-nums", celda: (o) => montoFila(o.total) },
                 { id: "estado", encabezado: t("restaurantes.historial.col.estado"), celda: (o) => <StatusBadge tone={statusTone(ORDER_STATUS_TONES, o.status)}>{ORDER_STATUS_LABELS[o.status]}</StatusBadge> },

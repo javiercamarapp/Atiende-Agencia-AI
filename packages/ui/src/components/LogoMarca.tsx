@@ -9,7 +9,7 @@ import {
 } from "../lib/logos-marca.generated";
 
 /**
- * Componente UNICO para logos de terceros (ds3 #7, REDISENO §2.10). Uso NOMINATIVO: el logo solo identifica la
+ * Componente UNICO para logos de terceros (#7, REDISENO §2.10). Uso NOMINATIVO: el logo solo identifica la
  * integracion o fuente a la que se refiere la pantalla; no sugiere alianza, patrocinio ni respaldo del titular.
  * Los SVG vienen de `lib/logos-marca.generated.ts` (simple-icons, CC0 sobre el archivo; la marca es del titular).
  * IMPORTAR por `@atiende/ui/logo-marca` (no esta en el barrel, para que `LogoMarcaDiferido` pueda dividir el chunk); `PENDIENTES_MARCA` por
@@ -68,7 +68,7 @@ export function tieneAsset(marca: LogoMarcaClave): marca is MarcaConAsset {
   return Object.prototype.hasOwnProperty.call(LOGOS_MARCA_GENERADOS, marca);
 }
 
-/** Fondo claro MAS OSCURO donde puede caer un logo `color`: `--sunken` del modo claro ds3 (HSL 224 57% 97% desde el rediseño Skipper, un spec lo compara con index.css). En el tema oscuro el logo va sobre baldosa blanca, que contrasta mas que esto. */
+/** Fondo claro MAS OSCURO donde puede caer un logo `color`: `--sunken` del modo claro (HSL 224 57% 97% desde el rediseño Skipper, un spec lo compara con index.css). En el tema oscuro el logo va sobre baldosa blanca, que contrasta mas que esto. */
 export const LOGO_MARCA_FONDO_CLARO_PEOR_HSL = [224, 57, 97] as const;
 
 function canalLineal(c: number): number {

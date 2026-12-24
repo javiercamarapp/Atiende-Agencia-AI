@@ -2,6 +2,8 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Indicadores del agente de WhatsApp: conversaciones, conversion, handoff, costo LLM y entrega de avisos. Ingles: `en/restaurantes/indicadoresWhatsapp.ts`. */
 export const restaurantesIndicadoresWhatsapp = {
+  "restaurantes.indicadoresWhatsapp.grafica.pedidos": "Pedidos por día",
+  "restaurantes.indicadoresWhatsapp.grafica.conversaciones": "Conversaciones por día",
   "restaurantes.indicadoresWhatsapp.periodo.7": "Últimos 7 días",
   "restaurantes.indicadoresWhatsapp.periodo.14": "Últimos 14 días",
   "restaurantes.indicadoresWhatsapp.periodo.30": "Últimos 30 días",

@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs
 import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig } from "vite";
 import type { Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 
@@ -29,18 +29,6 @@ function manifiestoFueraDeDist(): Plugin {
   };
 }
 
-// Diseno: el nuevo (ds3) es el de todos. Interruptor de emergencia de build (apagado por omision): VITE_DISENO_LEGADO=1 inyecta
-// <meta name="atiende-diseno-legado"> ANTES de /theme-boot.js para que el script no ponga html[data-diseno="ds3"] desde el
-// primer pintado; el mismo valor apaga DISENO_DS3 en el JS (@atiende/ui, lib/diseno.ts). Solo el valor exacto «1» cuenta.
-export function interruptorDisenoLegado(valor: string | undefined): Plugin {
-  const legado = (valor ?? "").trim() === "1";
-  return {
-    name: "interruptor-diseno-legado",
-    transformIndexHtml: (html) =>
-      legado ? html.replace('<script src="/theme-boot.js"></script>', '<meta name="atiende-diseno-legado" content="1" />\n    <script src="/theme-boot.js"></script>') : html,
-  };
-}
-
 // Rediseño estilo Skipper (mapas): maplibre corre sus calculos en un worker. Se sirve desde el mismo origen en RUTA_MOTOR_MAPA
 // (asi la CSP solo necesita worker-src 'self', sin blob:) y se toma del paquete instalado (misma version que la libreria, sin copia
 // versionada en public/). En dev lo sirve un middleware; en build se emite como archivo estatico.
@@ -61,8 +49,8 @@ function motorDeMapa(): Plugin {
   };
 }
 
-export default defineConfig(({ mode }) => ({
-  plugins: [react(), manifiestoFueraDeDist(), motorDeMapa(), interruptorDisenoLegado(process.env.VITE_DISENO_LEGADO ?? loadEnv(mode, aqui, "VITE_").VITE_DISENO_LEGADO)],
+export default defineConfig(() => ({
+  plugins: [react(), manifiestoFueraDeDist(), motorDeMapa()],
   server: { port: 5173 },
   build: { manifest: true },
 }));

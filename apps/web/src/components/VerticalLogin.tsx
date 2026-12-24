@@ -1,71 +1,57 @@
-// Login unificado de las verticales (PR-4 del plan de diseno-ux, 4.5): pantalla
-// passwordless -- Google (si el entorno lo tiene configurado) y "Continuar con
-// correo" (magic link) -- parametrizada por vertical. Sustituye a los Login.tsx
-// casi gemelos de cada vertical. La logica de red vive en lib/google-auth.ts; el
-// shell/hook de sesion NO interviene aqui (no hay sesion todavia).
-//
-// Los metodos son props: una vertical que no ofrece Google o magic link (o que
-// agregue contrasena el dia de manana) los enciende/apaga sin copiar la pantalla.
-//
-// Decision del dueno (6-nov): el inicio de sesion de las 6 verticales es el de Rovaq AI (`VerticalLoginDs3`, misma API y
-// mismos metodos de acceso) para TODOS, sin bandera: el login ocurre antes de conocer la organizacion, asi que una bandera
-// por organizacion no puede aplicar. La pantalla anterior (`VerticalLoginLegado`) queda solo bajo el interruptor de emergencia
-// unico del diseno anterior: `VITE_DISENO_LEGADO=1` en el build (apagado por omision; ver `disenoLegadoActivo` de @atiende/ui).
+// Inicio de sesión: formulario a la izquierda y, en escritorio, el panel azul a la derecha. Solo Google (si el entorno lo tiene) y enlace por
+// correo, sin contraseña (decisión del dueño, 6-nov): quien hoy tiene contraseña entra igual con el enlace a su mismo correo. El enlace solo se
+// envía a cuentas existentes, nunca crea una, y reenviarlo espera 60 s. El texto por vertical vive en login-copia.ts.
 import { useEffect, useId, useState } from "react";
-import { useSearchParams } from "react-router-dom";
-import { AtiendeMark, AtiendeWordmark, FormField, GoogleIcon, disenoLegadoActivo } from "@atiende/ui";
 import type { FormEvent } from "react";
-import { EtiquetaBoton } from "./EtiquetaBoton.tsx";
-import { OlvidoContrasena } from "../shell/cuenta/OlvidoContrasena.tsx";
-import { esVerticalCuenta } from "../shell/cuenta/cuenta-client.ts";
+import { useSearchParams } from "react-router-dom";
+import { BarChart3, Mail, MessageCircle, Truck } from "lucide-react";
+import { AtiendeMark, AtiendeWordmark, FormField, GoogleIcon, Input, cn, leerIdioma, useI18n } from "@atiende/ui";
 import { iniciarMagicLink, mensajeGoogleError, mensajeMagicLinkError, urlIniciarGoogleLogin, verificarGoogleConfigurado } from "../lib/google-auth.ts";
-import { LoginArtwork, LOGIN_STORIES } from "./LoginArtwork.tsx";
-import { VerticalLoginDs3 } from "./VerticalLoginDs3.tsx";
-import { esCorreoValido, useEscritorio, type VerticalLoginProps } from "./login-comun.ts";
-import "../pages/login.css";
+import { esCorreoValido, type VerticalLoginProps } from "./login-comun.ts";
+import { copiaLogin } from "./login-copia.ts";
+import "../pages/acceso.css";
 
 export { esCorreoValido, type VerticalLoginHero, type VerticalLoginProps } from "./login-comun.ts";
 
-const LOGIN_LEGADO = disenoLegadoActivo();
+/** Segundos de espera antes de poder pedir otro enlace . */
+export const ESPERA_REENVIO_S = 60;
 
-/** La constante se lee una vez al cargar el modulo: en una sesion siempre se monta la misma pantalla (los hooks no se mezclan). */
-export function VerticalLogin(props: VerticalLoginProps) {
-  return LOGIN_LEGADO ? <VerticalLoginLegado {...props} /> : <VerticalLoginDs3 {...props} />;
+/** Segundos siempre con dos cifras de ancho (un espacio de cifra delante de 1-9): el texto no cambia de ancho al contar. */
+export function segundosVisibles(n: number): string {
+  return n < 10 ? `\u2007${n}` : String(n);
 }
 
-export function VerticalLoginLegado({ apiBaseUrl, vertical, nombre, descripcion, kicker = "Acceso al panel", placeholderCorreo = "tu@negocio.com", metodos, hero, pie }: VerticalLoginProps) {
+export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, placeholderCorreo = "tu@negocio.com", metodos, hero, pie }: VerticalLoginProps) {
   const conGoogle = metodos?.google ?? true;
   const conMagicLink = metodos?.magicLink ?? true;
-  const conOlvido = (metodos?.olvidoContrasena ?? true) && esVerticalCuenta(vertical);
-  const [modoOlvido, setModoOlvido] = useState(false);
   const [correo, setCorreo] = useState("");
   const [errorCorreo, setErrorCorreo] = useState<string | null>(null);
   const [enviando, setEnviando] = useState(false);
   const [enviadoA, setEnviadoA] = useState<string | null>(null);
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null);
+  // Espera de reenvio por fecha limite (no por cuenta de ticks): sobrevive a pestanas en segundo plano y a relojes simulados.
+  const [hasta, setHasta] = useState(0);
+  const [ahora, setAhora] = useState(() => Date.now());
+  const espera = Math.max(0, Math.ceil((hasta - ahora) / 1000));
   const [searchParams, setSearchParams] = useSearchParams();
-  const locale = searchParams.get("lang") === "en" ? "en" : "es";
+  // i18n: `?lang=` manda en esta pantalla; sin el, la preferencia guardada. Solo el clic en ES/EN la guarda (cambiarIdioma).
+  const { cambiarIdioma: guardarIdiomaElegido } = useI18n();
+  const lang = searchParams.get("lang");
+  const locale = lang === "en" || lang === "es" ? lang : leerIdioma();
   const en = locale === "en";
-  const escritorio = useEscritorio();
-  const tr = (es: string, english: string) => en ? english : es;
-  const englishNames: Record<string, string> = { restaurantes: "restaurants" };
-  const englishDescriptions: Record<string, string> = {
-    restaurantes: "Your restaurant’s operations, in one place.",
-  };
-  function changeLocale(next: "es" | "en") {
-    const params = new URLSearchParams(searchParams);
-    params.set("lang", next);
-    setSearchParams(params, { replace: true });
-  }
-  const idCorreo = useId();
-  const idEstado = `${idCorreo}-estado`;
+  const tr = (es: string, english: string) => (en ? english : es);
+  const copia = copiaLogin(vertical, { nombre, descripcion, kicker: hero.kicker, texto: typeof hero.texto === "string" ? hero.texto : "" });
+  const idBase = useId();
+  const idCorreo = `${idBase}-correo`;
+  const idAlerta = `${idBase}-alerta`;
+  const idDisponibilidad = `${idBase}-google`;
   const [googleConfigurado, setGoogleConfigurado] = useState(false);
   const [comprobandoGoogle, setComprobandoGoogle] = useState(conGoogle);
 
   useEffect(() => {
-    if (!conGoogle) return;
+    if (!conGoogle) return undefined;
     let vivo = true;
-    verificarGoogleConfigurado(apiBaseUrl).then((ok) => {
+    void verificarGoogleConfigurado(apiBaseUrl).then((ok) => {
       if (vivo) {
         setGoogleConfigurado(ok);
         setComprobandoGoogle(false);
@@ -76,8 +62,20 @@ export function VerticalLoginLegado({ apiBaseUrl, vertical, nombre, descripcion,
     };
   }, [apiBaseUrl, conGoogle]);
 
-  const googleError = searchParams.get("google_error");
-  const magicLinkError = searchParams.get("magic_link_error");
+  // Cuenta regresiva del reenvio: se refresca cada segundo mientras falte tiempo.
+  useEffect(() => {
+    if (hasta <= ahora) return undefined;
+    const t = setInterval(() => setAhora(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [hasta, ahora]);
+
+  function cambiarIdioma(siguiente: "es" | "en") {
+    const params = new URLSearchParams(searchParams);
+    params.set("lang", siguiente);
+    setSearchParams(params, { replace: true });
+    guardarIdiomaElegido(siguiente);
+  }
+
   const googleHabilitado = conGoogle && googleConfigurado && !comprobandoGoogle;
   const avisoGoogle = comprobandoGoogle ? tr("Comprobando Google…", "Checking Google…") : tr("Google: pendiente de configurar en este entorno.", "Google sign-in is not configured in this environment.");
 
@@ -88,9 +86,8 @@ export function VerticalLoginLegado({ apiBaseUrl, vertical, nombre, descripcion,
 
   async function enviarMagicLink(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (enviando) return;
+    if (enviando || espera > 0) return;
     if (!esCorreoValido(correo)) {
-      // Un solo mensaje en la ranura: si antes se envio bien, el aviso de "enviado" se retira para que el error sea el unico visible.
       setEnviadoA(null);
       setErrorEnvio(null);
       setErrorCorreo(tr("Escribe un correo válido, por ejemplo tu@negocio.com.", "Enter a valid email, such as you@business.com."));
@@ -103,199 +100,154 @@ export function VerticalLoginLegado({ apiBaseUrl, vertical, nombre, descripcion,
     try {
       const resultado = await iniciarMagicLink(apiBaseUrl, correo.trim(), vertical);
       if (!resultado.ok) {
-        setErrorEnvio(resultado.error ?? "No se pudo enviar el enlace. Intenta de nuevo.");
+        setErrorEnvio(resultado.error ?? tr("No se pudo enviar el enlace. Intenta de nuevo.", "We couldn’t send the link. Try again."));
         return;
       }
       setEnviadoA(correo.trim());
+      const t = Date.now();
+      setAhora(t);
+      setHasta(t + ESPERA_REENVIO_S * 1000);
     } finally {
       setEnviando(false);
     }
   }
 
+  const googleError = searchParams.get("google_error");
+  const magicLinkError = searchParams.get("magic_link_error");
   const alertaExterna = googleError ? mensajeGoogleError(googleError) : magicLinkError ? mensajeMagicLinkError(magicLinkError) : null;
-  // UN SOLO mensaje a la vez en la ranura de altura fija `.login-estado`: error de correo, error del servidor, aviso de
-  // "enviado" o error que llega por la URL. Antes "enviado" se insertaba ENCIMA del formulario y los errores empujaban todo:
-  // cada cambio de estado movia el formulario y hacia aparecer el scroll.
-  const avisoEnviado = conMagicLink && enviadoA && !modoOlvido ? enviadoA : null;
-  const alerta = errorCorreo ?? errorEnvio ?? (avisoEnviado ? null : alertaExterna);
-  const idAlerta = `${idEstado}-alerta`;
+  const errorFormulario = errorCorreo ?? errorEnvio;
 
-  const story = LOGIN_STORIES[vertical];
-  const englishStories: Record<string, { title: string; description: string }> = {
-    restaurantes: { title: "Every order. Your whole operation.", description: "Conversations, orders and customers in one place. Your team has the context to carry every service through to completion." },
-  };
-  const displayStory = en ? englishStories[vertical] ?? story : story;
-
-  // El formulario mantiene sus estados y su orden de teclado; la lámina editorial es complementaria.
+  const ICONOS = [MessageCircle, Truck, BarChart3];
   return (
-    <main className={`login login-pantalla ${hero.lamina ? "login-lamina-pantalla" : "login-editorial"} lg:grid lg:grid-cols-2`} data-vertical={vertical} lang={locale}>
-      <section className="login-seccion flex flex-col px-6 sm:px-10 lg:px-14">
-        <div className="mx-auto flex w-full max-w-[530px] flex-1 flex-col">
-          <header className="login-entra login-access-header flex items-center">
-            <AtiendeWordmark markClassName="h-6 w-auto" className="[&>span]:text-xl [&>span]:leading-6" />
-            <nav className="login-locales" aria-label={tr("Idioma", "Language")}>
-              <button type="button" onClick={() => changeLocale("es")} aria-current={!en ? "true" : undefined} aria-label="Español">ES</button>
-              <span aria-hidden="true">/</span>
-              <button type="button" onClick={() => changeLocale("en")} aria-current={en ? "true" : undefined} aria-label="English">EN</button>
-            </nav>
-          </header>
+    <main className="acc" data-vertical={vertical} lang={locale}>
+      <section className="acc-form">
+        <header className="acc-marca">
+          <AtiendeWordmark markClassName="h-6 w-auto" className="[&>span]:text-xl [&>span]:leading-6" />
+          <nav className="acc-idiomas" aria-label={tr("Idioma", "Language")}>
+            <button type="button" lang="es" onClick={() => cambiarIdioma("es")} aria-current={!en ? "true" : undefined} aria-label="ES, español">ES</button>
+            <span aria-hidden="true">/</span>
+            <button type="button" lang="en" onClick={() => cambiarIdioma("en")} aria-current={en ? "true" : undefined} aria-label="EN, English">EN</button>
+          </nav>
+        </header>
 
-          <div className="login-contenido flex flex-1 items-center">
-            <div className="w-full">
-              <p className="login-entra [--retraso:40ms] login-kicker">{en ? "WORKSPACE ACCESS" : kicker}</p>
-              <h1 className="login-entra [--retraso:90ms] login-serif login-titulo mt-5 text-foreground">{tr("Bienvenido a atiende", "Welcome to atiende")}{" "}{en ? englishNames[vertical] ?? nombre : nombre}</h1>
-              {/* En "olvidé mi contraseña" el panel ya explica la pantalla: se omite la bajada para que esa vista tampoco pase del alto de la ventana. */}
-              {!modoOlvido && <p className="login-entra [--retraso:140ms] login-cuerpo login-descripcion mt-4 text-muted-foreground">{en ? englishDescriptions[vertical] ?? descripcion : descripcion}</p>}
+        <div className="acc-in">
+          <h1>
+            {tr("Bienvenido a atiende", "Welcome to atiende")} {en ? copia.nombreEn : nombre}
+          </h1>
+          <p className="acc-sub">{en ? copia.introEn : descripcion}</p>
 
-              <div className="login-entra [--retraso:180ms] login-regla mt-9 h-px bg-border" />
+          {alertaExterna && (
+            <p className="acc-alerta" role="alert">
+              {alertaExterna}
+            </p>
+          )}
 
-              {modoOlvido && esVerticalCuenta(vertical) ? (
-                <OlvidoContrasena apiBaseUrl={apiBaseUrl} vertical={vertical} correoInicial={correo} locale={locale} onVolver={() => setModoOlvido(false)} />
-              ) : (
-                <>
-                  {conGoogle && (
-                    <div className="login-entra [--retraso:220ms] login-bloque-google relative mt-8">
-                      <button
-                        type="button"
-                        onClick={irAGoogle}
-                        disabled={!googleHabilitado}
-                        title={!googleHabilitado ? avisoGoogle : undefined}
-                        className="login-btn login-btn-borde"
-                      >
-                        <GoogleIcon />
-                        {tr("Continuar con Google", "Continue with Google")}
-                      </button>
-                      {/* Sin separador (solo Google) el aviso va absoluto bajo el boton, sin ocupar lugar. */}
-                      {!googleHabilitado && !conMagicLink && <p className="login-aviso-google absolute inset-x-0 top-full mt-1 text-xs leading-none text-muted-foreground">{avisoGoogle}</p>}
-                    </div>
-                  )}
+          {conGoogle && (
+            <button type="button" onClick={irAGoogle} disabled={!googleHabilitado} aria-describedby={!googleHabilitado ? idDisponibilidad : undefined} className="btn btn-s btn-l">
+              <GoogleIcon />
+              {tr("Continuar con Google", "Continue with Google")}
+            </button>
+          )}
 
-                  {conGoogle && conMagicLink && (
-                    <div className="login-entra [--retraso:250ms] login-separador relative my-6 flex items-center gap-4">
-                      <span className="h-px flex-1 bg-border" />
-                      <span className="text-ui lowercase text-faint">{tr("o", "or")}</span>
-                      <span className="h-px flex-1 bg-border" />
-                      {/* El aviso "Google pendiente / comprobando" se pinta SOBRE el separador (absoluto, con el fondo de la pagina): aparece y desaparece al cargar sin empujar nada. */}
-                      {!googleHabilitado && (
-                        <p className="login-aviso-google absolute inset-0 flex items-center justify-center">
-                          <span className="bg-background px-2 text-xs leading-none text-muted-foreground">{avisoGoogle}</span>
-                        </p>
-                      )}
-                    </div>
-                  )}
+          {conGoogle && conMagicLink && (
+            <p id={idDisponibilidad} className="acc-o">
+              {googleHabilitado ? tr("o", "or") : avisoGoogle}
+            </p>
+          )}
 
-                  {conMagicLink && (
-                    <form onSubmit={enviarMagicLink} className={`login-entra [--retraso:280ms] flex flex-col gap-3 ${conGoogle ? "" : "mt-8"}`} noValidate>
-                      <FormField id={idCorreo} label={<span className="sr-only">{tr("Tu correo", "Your email")}</span>}>
-                        {(campo) => (
-                          <input
-                            {...campo}
-                            type="email"
-                            placeholder={placeholderCorreo}
-                            autoComplete="email"
-                            aria-required="true"
-                            aria-invalid={errorCorreo ? true : undefined}
-                            aria-describedby={errorCorreo ? idAlerta : undefined}
-                            value={correo}
-                            onChange={(e) => setCorreo(e.target.value)}
-                            className="login-campo"
-                          />
-                        )}
-                      </FormField>
-                      <button type="submit" disabled={enviando} aria-busy={enviando || undefined} className="login-btn login-btn-tinta mt-1">
-                        <span aria-hidden className="login-glifo">
-                          <AtiendeMark className="h-[17px] w-auto brightness-0 invert" />
-                        </span>
-                        <EtiquetaBoton ocupado={enviando} reposo={tr("Continuar con correo", "Continue with email")} enCurso={tr("Enviando…", "Sending…")} />
-                      </button>
-                    </form>
-                  )}
+          {conMagicLink && (
+            <form onSubmit={enviarMagicLink} className="acc-correo" aria-label={tr("Acceder por correo", "Sign in by email")} noValidate>
+              <FormField id={idCorreo} label={tr("Correo", "Email")}>
+                {(campo) => (
+                  <Input
+                    {...campo}
+                    type="email"
+                    placeholder={placeholderCorreo}
+                    autoComplete="email"
+                    maxLength={254}
+                    aria-required="true"
+                    aria-invalid={errorCorreo ? true : undefined}
+                    aria-describedby={errorFormulario ? idAlerta : undefined}
+                    value={correo}
+                    onChange={(e) => setCorreo(e.target.value)}
+                  />
+                )}
+              </FormField>
+              <button type="submit" disabled={enviando || espera > 0} aria-busy={enviando || undefined} className="btn btn-p btn-l">
+                <Mail aria-hidden="true" />
+                {/* Tres textos en la misma celda (solo uno visible): cambiar de estado o de segundo no mueve nada. */}
+                <span className="acc-pila">
+                  <span className={cn((enviando || espera > 0) && "invisible")}>{tr("Continuar con correo", "Continue with email")}</span>
+                  <span className={cn((enviando || espera === 0) && "invisible")}>
+                    {tr("Reintentar en", "Try again in")} <span className="tabular-nums">{segundosVisibles(espera || ESPERA_REENVIO_S)}</span> s
+                  </span>
+                  <span className={cn(!enviando && "invisible")}>{tr("Enviando…", "Sending…")}</span>
+                </span>
+              </button>
+              <div className="acc-estado" data-estado={enviadoA && !errorFormulario ? "enviado" : errorFormulario ? "error" : "reposo"}>
+                {enviadoA && !errorFormulario && (
+                  <div role="status">
+                    <p>
+                      {tr("Te mandamos un enlace a", "We sent a link to")} <strong>{enviadoA}</strong>.
+                    </p>
+                    <p>{tr("Ábrelo en este dispositivo · expira en 15 minutos.", "Open it on this device · expires in 15 minutes.")}</p>
+                  </div>
+                )}
+                {errorFormulario && (
+                  <p id={idAlerta} role="alert">
+                    {errorFormulario}
+                  </p>
+                )}
+              </div>
+            </form>
+          )}
 
-                  {/* Ranura de ALTURA FIJA para el resultado: idle, enviando, enviado, error y reenviar ocupan el mismo espacio (CLS 0). */}
-                  {(conMagicLink || alerta) && (
-                    <div className="login-estado" data-estado={avisoEnviado ? "enviado" : alerta ? "error" : "reposo"}>
-                      {avisoEnviado && (
-                        <div role="status">
-                          <p className="login-cuerpo font-semibold text-foreground">{tr("Te mandamos un enlace a tu correo.", "We sent a link to your email.")}</p>
-                          <p className="truncate text-sm text-muted-foreground">
-                            {tr("Enviado a", "Sent to")} <span className="font-semibold text-foreground">{avisoEnviado}</span>
-                          </p>
-                          <p className="truncate text-ui text-faint">{tr("Ábrelo en este dispositivo · expira en 15 minutos.", "Open it on this device · expires in 15 minutes.")}</p>
-                        </div>
-                      )}
-                      {alerta && (
-                        <p id={idAlerta} role="alert" className="line-clamp-3 text-sm text-destructive">
-                          {alerta}
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {conOlvido && (
-                    <button type="button" onClick={() => setModoOlvido(true)} className="login-entra [--retraso:300ms] mt-2 text-sm underline underline-offset-2 text-foreground transition-opacity hover:opacity-70">
-                      {tr("¿Olvidaste tu contraseña?", "Forgot your password?")}
-                    </button>
-                  )}
-                </>
-              )}
-
-              <p className="login-entra [--retraso:320ms] login-pie mt-5 text-pretty text-sm leading-relaxed text-muted-foreground">
-                {(!en && pie) || (
-                  <>
-                    {tr("¿Tu correo no tiene acceso?", "No access with this email?")} <span className="font-semibold text-foreground">{tr("Pídele a tu negocio que te dé de alta.", "Ask your business to add you.")}</span>
-                  </>
+            <details className="acc-ayuda">
+              <summary>{tr("¿Necesitas ayuda para entrar?", "Need help signing in?")}</summary>
+              <p>
+                {tr(
+                  "No necesitas contraseña. Usa el correo con el que tu equipo te dio de alta y abre el enlace seguro que recibas, o entra con Google si es ese mismo correo. Revisa también la carpeta de correo no deseado.",
+                  "No password needed. Use the email your team added and open the secure link you receive, or sign in with Google if it is that same email. Check your spam folder too.",
                 )}
               </p>
+            </details>
 
-              <p className="login-entra [--retraso:360ms] login-legales mt-6 text-pretty text-xs leading-[1.7] text-faint">
-                {tr("Al continuar, aceptas los", "By continuing, you accept the")}{" "}
-                <a href="/terminos" className="underline underline-offset-2 text-foreground transition-opacity hover:opacity-70">
-                  {tr("Términos de Servicio", "Terms of Service")}
-                </a>{" "}
-                {tr("y el", "and the")}{" "}
-                <a href="/privacidad" className="underline underline-offset-2 text-foreground transition-opacity hover:opacity-70">
-                  {tr("Aviso de Privacidad", "Privacy Notice")}
-                </a>{" "}
-                {tr("de atiende.ai.", "of atiende.ai.")}
-              </p>
-            </div>
-          </div>
+            <p className="acc-pie">
+              {(!en && pie) || (
+                <>
+                  {tr("¿Tu correo no tiene acceso?", "Does your email need access?")} <strong>{tr("Pide una invitación a tu equipo.", "Ask your team for an invitation.")}</strong>
+                </>
+              )}
+            </p>
+
+            <p className="acc-nota">
+              {tr(
+                "Acceso reservado a equipos autorizados. Inicia sesión sin contraseña con Google o un enlace seguro en tu correo. Al continuar, aceptas los",
+                "For authorized teams. Sign in without a password using Google or a secure email link. By continuing, you accept the",
+              )}{" "}
+              <a href="/terminos">{tr("Términos de Servicio", "Terms of Service")}</a> {tr("y el", "and the")}{" "}
+              <a href="/privacidad">{tr("Aviso de Privacidad", "Privacy Notice")}</a> {tr("de atiende.ai.", "of atiende.ai.")}
+            </p>
         </div>
       </section>
 
-      {hero.lamina ? (
-        escritorio ? (
-        <aside className="login-aside hidden lg:flex lg:flex-col lg:py-10 lg:pl-6 lg:pr-10" aria-label={`Atiende ${nombre}`}>
-          <figure className="login-lamina flex min-h-0 flex-1 items-center justify-center">
-            <img
-              src={`${import.meta.env.BASE_URL}${hero.imagen}`}
-              alt={en && hero.laminaEn ? hero.laminaEn.alt : hero.alt}
-              width={hero.laminaAncho}
-              height={hero.laminaAlto}
-              fetchPriority="high"
-              decoding="async"
-              className="login-foto"
-            />
-            <div className="login-velo" />
-            <figcaption className="login-lamina-texto absolute inset-x-0 bottom-0 z-10 p-9">
-              <p className="login-kicker">{en && hero.laminaEn ? hero.laminaEn.kicker : hero.kicker}</p>
-              <p className="login-serif mt-3.5 text-[clamp(20px,1.9vw,27px)]">{en && hero.laminaEn ? hero.laminaEn.texto : hero.texto}</p>
-            </figcaption>
-          </figure>
-        </aside>
-        ) : null
-      ) : (
-      <aside className="login-aside login-story-panel hidden lg:flex lg:flex-col" aria-label={`Atiende ${nombre}`}>
-        <div className="login-story-surface">
-          <div className="login-story-copy">
-            <p className="login-kicker">Atiende · {en ? englishNames[vertical] ?? nombre : nombre}</p>
-            <h2 className="login-serif">{displayStory?.title ?? hero.kicker}</h2>
-            <p className="login-story-description">{displayStory?.description ?? hero.texto}</p>
-          </div>
-          {story ? <LoginArtwork vertical={vertical} /> : <img src={`${import.meta.env.BASE_URL}${hero.imagen}`} alt={hero.alt} className="login-foto" />}
+      <aside className="acc-panel" aria-label={en ? copia.kicker.en : copia.kicker.es}>
+        <div className="acc-panel-in">
+          <AtiendeMark className="h-14 w-auto brightness-0 invert" />
+          <h2>{en ? copia.titulo.en : copia.titulo.es}</h2>
+          <ul>
+            {copia.puntos.map((p, i) => {
+              const Icono = ICONOS[i % ICONOS.length]!;
+              return (
+                <li key={p.es}>
+                  <Icono aria-hidden="true" />
+                  {en ? p.en : p.es}
+                </li>
+              );
+            })}
+          </ul>
         </div>
       </aside>
-      )}
     </main>
   );
 }

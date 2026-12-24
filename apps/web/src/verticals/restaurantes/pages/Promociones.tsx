@@ -283,17 +283,17 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
 
       <section className="flex flex-col gap-2">
-        <p className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.promociones.existentes")}</p>
+        <h2 className="sec-t">{t("restaurantes.promociones.existentes")}</h2>
         {!promotions && !error && <EstadoCargando etiqueta={t("restaurantes.promociones.cargando")} />}
         {promotions && promotions.length === 0 && <EstadoVacio mensaje={t("restaurantes.promociones.vacio")} />}
         {promotions && promotions.length > 0 && (
-          <div className="flex flex-col gap-2">
+          <div className="grid g3 items-stretch">
             {promotions.map((p) => (
               <Card key={p.id} className={p.isActive ? undefined : "opacity-60"}>
-                <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3">
+                <CardContent className="flex h-full flex-col items-start justify-between gap-3 p-[18px]">
                   <div>
                     <div className="m-0 flex flex-wrap items-center gap-1.5 text-sm font-semibold text-foreground">
-                      <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-foreground">{p.code}</code>
+                      <code className="rounded-lg bg-secondary px-2 py-0.5 font-sans text-[15px] font-semibold tracking-wide text-primary">{p.code}</code>
                       <span>· {p.name}</span>
                       {p.autoApply && <StatusBadge tone="neutral" dot={false}>{t("restaurantes.promociones.automatica")}</StatusBadge>}
                       {p.channels && p.channels.length > 0 && <StatusBadge tone="neutral" dot={false}>{p.channels.map((c) => t(c === "recoger" ? "restaurantes.promociones.soloRecoger" : "restaurantes.promociones.soloDomicilio")).join(" / ")}</StatusBadge>}

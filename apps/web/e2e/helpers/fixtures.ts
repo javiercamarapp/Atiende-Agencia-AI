@@ -34,20 +34,6 @@ export const test = base.extend<Fixtures>({
     await cliente.reiniciar().catch(() => undefined);
   },
 
-  // Tema: los proyectos "-oscuro" siguen al sistema (colorScheme dark); los claros usan el valor por defecto.
-  page: async ({ page }, use, info) => {
-    if (info.project.name.endsWith("oscuro")) {
-      await page.addInitScript(() => {
-        try {
-          window.localStorage.setItem("atiende-tema", "sistema");
-        } catch {
-          // localStorage bloqueado: la prueba de tema lo reportara.
-        }
-      });
-    }
-    await use(page);
-  },
-
   vigilante: async ({ page }, use, info) => {
     const v = new VigilanteConsola(page, URL_API) as VigilanteConsola & { verificar(): void };
     v.verificar = () => expect(v.resumen(), "consola/red con errores").toBe("");

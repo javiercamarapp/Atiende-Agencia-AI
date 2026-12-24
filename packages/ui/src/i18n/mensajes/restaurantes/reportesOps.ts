@@ -2,6 +2,10 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Indicadores de operacion, Solicitudes y Disponibilidad por sucursal (paginas «ops» del rediseno, migracion 116). Ingles: `en/restaurantes/reportesOps.ts`. */
 export const restaurantesReportesOps = {
+  "restaurantes.reportesOps.ind.grafica.meta": "Meta",
+  "restaurantes.reportesOps.ind.grafica.anterior": "Periodo anterior",
+  "restaurantes.reportesOps.ind.grafica.actual": "Este periodo",
+  "restaurantes.reportesOps.ind.grafica": "Contra el periodo anterior y tu meta",
   "restaurantes.reportesOps.ind.titulo": "Indicadores de operación",
   "restaurantes.reportesOps.ind.descripcion": "Cancelaciones, quejas y demoras del periodo, contra el periodo anterior y tus metas.",
   "restaurantes.reportesOps.ind.periodo": "Periodo",

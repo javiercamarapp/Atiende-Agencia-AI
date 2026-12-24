@@ -83,7 +83,7 @@ function Seccion({ titulo, accion, children }: { readonly titulo: string; readon
         <CardTitle>{titulo}</CardTitle>
         {accion}
       </CardHeader>
-      <CardContent className="p-4 pt-0">{children}</CardContent>
+      <CardContent>{children}</CardContent>
     </Card>
   );
 }
@@ -382,31 +382,31 @@ function Compras({ api }: { readonly api: Api }) {
             ) : (
               <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
                 <div>
-                  <dt className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.ticketPromedio")}</dt>
+                  <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.ticketPromedio")}</dt>
                   <dd className="m-0 text-ui font-medium text-foreground" data-testid="compras-ticket">
                     {metricas.ticketPromedio === null ? "—" : `$${formatMoney(metricas.ticketPromedio)}`}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.totalGastado")}</dt>
+                  <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.totalGastado")}</dt>
                   <dd className="m-0 text-ui font-medium text-foreground">${formatMoney(metricas.totalGastado)}</dd>
                   <dd className="m-0 text-xs text-muted-foreground">{t("restaurantes.clienteFicha.pedidosVigentes", { n: metricas.pedidos })}</dd>
                 </div>
                 <div>
-                  <dt className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.frecuencia")}</dt>
+                  <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.frecuencia")}</dt>
                   <dd className="m-0 text-ui font-medium text-foreground" data-testid="compras-frecuencia">
                     {metricas.frecuenciaDias === null ? t("restaurantes.clienteFicha.unaCompra") : t("restaurantes.clienteFicha.cadaDias", { dias: metricas.frecuenciaDias })}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.ultimaCompra")}</dt>
+                  <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.ultimaCompra")}</dt>
                   <dd className="m-0 text-ui font-medium text-foreground">{metricas.ultimaCompra ? fechaHoraEsMx(metricas.ultimaCompra) : "—"}</dd>
                 </div>
               </dl>
             )}
             {metricas.marcas.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5" data-testid="compras-marcas">
-                <span className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.pidioEn")}</span>
+                <span className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.pidioEn")}</span>
                 {metricas.marcas.map((m) => (
                   <StatusBadge key={m.propertyId} dot={false} tone="info" className="px-2 py-0.5">
                     {m.nombre ?? "—"} · {m.pedidos}
@@ -415,7 +415,7 @@ function Compras({ api }: { readonly api: Api }) {
               </div>
             )}
             <div className="flex flex-wrap items-center gap-1.5" data-testid="compras-procedencia">
-              <span className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.procedencia")}</span>
+              <span className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.procedencia")}</span>
               {!metricas.procedenciaDisponible ? (
                 <span className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.procedenciaNoDisponible")}</span>
               ) : metricas.procedencia && metricas.procedencia.length > 0 ? (
@@ -538,7 +538,7 @@ function Domicilios({ domicilios, ejecutar, api, confirmar }: { readonly domicil
       {domicilios.length === 0 && editando === null && <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.clienteFicha.sinDomicilios")}</p>}
       <ul className="m-0 grid list-none gap-3 p-0">
         {domicilios.map((d) => (
-          <li key={d.id} className="rounded-lg border border-border p-3 text-ui">
+          <li key={d.id} className="sub text-ui">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-semibold text-foreground">{d.label ?? t("restaurantes.clienteFicha.sinEtiqueta")}</span>
               {d.isDefault && <StatusBadge tone="info">{t("restaurantes.clienteFicha.principal")}</StatusBadge>}
@@ -582,7 +582,7 @@ function Domicilios({ domicilios, ejecutar, api, confirmar }: { readonly domicil
         ))}
       </ul>
       {editando !== null && (
-        <form onSubmit={guardar} className="mt-3 grid gap-3 rounded-lg border border-border p-3">
+        <form onSubmit={guardar} className="mt-3 grid gap-3 sub">
           <FormField label={t("restaurantes.clienteFicha.direccionCompleta")} required>
             <Input value={form.address} maxLength={1000} onChange={(e) => setForm({ ...form, address: e.target.value })} />
           </FormField>
@@ -701,7 +701,7 @@ function Pedidos({ pedidos, ejecutar, api }: { readonly pedidos: FichaCliente["o
       ) : (
         <ul className="m-0 grid list-none gap-3 p-0">
           {pedidos.map((p) => (
-            <li key={p.id} className="rounded-lg border border-border p-3 text-ui">
+            <li key={p.id} className="sub text-ui">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-foreground">{p.orderNumber === null ? t("restaurantes.clienteFicha.pedido") : t("restaurantes.clienteFicha.pedidoNum", { n: p.orderNumber })}</span>
                 <StatusBadge tone={statusTone(ORDER_STATUS_TONES, p.status)}>{p.status.replace(/_/g, " ")}</StatusBadge>

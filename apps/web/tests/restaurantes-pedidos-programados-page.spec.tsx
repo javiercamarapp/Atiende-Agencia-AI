@@ -3,6 +3,7 @@
 // R-11 -- pestana "Programados" y tiempo real de <PedidosPage />: lista de programados, base sin migrar,
 // adelantar/cancelar, y el sondeo (backoff ante fallos, pausa con la pestana oculta, un pedido nuevo recarga y
 // avisa). Reloj falso solo para setTimeout/Date (nunca setInterval).
+import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PedidosPage } from "../src/verticals/restaurantes/pages/Pedidos.tsx";
@@ -99,7 +100,7 @@ async function avanzar(ms: number): Promise<void> {
 
 function abrirPestana(nombre: string): void {
   // «Programados» es la pildora «Órdenes programadas» del tablero.
-  const etiqueta = nombre === "Programados" ? "Órdenes programadas" : nombre;
+  const etiqueta = nombre === "Programados" ? "Programadas" : nombre;
   const tab = [...rendered!.container.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === etiqueta)!;
   act(() => {
     tab.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
@@ -162,7 +163,7 @@ describe("pestana Programados", () => {
     await asentar();
     abrirPestana("Programados");
     await asentar();
-    const boton = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Cancelar pedido")!;
+    const boton = ([...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Cancelar pedido") ?? opcionDeFila("Cancelar pedido"))!;
     await act(async () => {
       boton.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
     });

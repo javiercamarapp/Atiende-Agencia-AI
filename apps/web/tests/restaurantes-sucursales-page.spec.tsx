@@ -88,7 +88,7 @@ describe("SucursalesPage (restaurantes)", () => {
     rendered = renderPage();
     await esperarCarga();
     expect(rendered.container.textContent).not.toContain("Cargando sucursales");
-    expect(rendered.container.textContent).toContain("No se pudo cargar https://api.test/v1/restaurantes/prop-1/admin/sucursales (500).");
+    expect(rendered.container.textContent).toContain("No disponible ahora");
   });
 
   it("reintentar tras un error vuelve a pedir las sucursales", async () => {
@@ -103,7 +103,7 @@ describe("SucursalesPage (restaurantes)", () => {
     vi.stubGlobal("fetch", fetchMock);
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("No se pudo cargar https://api.test/v1/restaurantes/prop-1/admin/sucursales (500).");
+    expect(rendered.container.textContent).toContain("No disponible ahora");
 
     ok = true;
     const retryBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Reintentar")!;

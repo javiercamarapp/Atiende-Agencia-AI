@@ -24,7 +24,6 @@ afterEach(() => {
   rendered?.unmount();
   rendered = undefined;
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
 });
 
 const AHORA = Date.parse("2026-10-02T18:00:00Z");
@@ -97,7 +96,6 @@ describe("autopiloto ES/EN", () => {
   }
 
   it("aprobaciones en ingles: acciones y estados traducidos, datos tal cual", () => {
-    document.documentElement.dataset.diseno = "ds3";
     rendered = renderComponent(<IdiomaProvider idiomaInicial="en">{pantallas()[0]![1]}</IdiomaProvider>);
     const texto = rendered.container.textContent ?? "";
     for (const en of ["Complaint: compensation", "Pickup", "Waiting for 12 min", "owner already notified", "Missing item", "order ready for pickup", "No compensation", "Replace item", "Discount on next order", "Order #88"]) {
@@ -110,7 +108,6 @@ describe("autopiloto ES/EN", () => {
   });
 
   it("programados en ingles", () => {
-    document.documentElement.dataset.diseno = "ds3";
     rendered = renderComponent(<IdiomaProvider idiomaInicial="en">{pantallas()[1]![1]}</IdiomaProvider>);
     const texto = rendered.container.textContent ?? "";
     for (const en of ["Moved to Received automatically 30 min before their time", "Send to kitchen now", "Cancel order", "goes to the kitchen at", "Delivery", "Scheduled"]) expect(texto, en).toContain(en);

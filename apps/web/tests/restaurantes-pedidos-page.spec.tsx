@@ -3,6 +3,7 @@
 // <PedidosPage /> (UNI-R1): el tablero de despacho del repo suelto sobre las llamadas REALES del monorepo. `fetch` global mockeado por ruta contra
 // orders-client.ts/staff-client.ts/branches-client.ts (nunca se mockea el modulo completo); reloj fijo (solo `Date`) para las horas, el ETA y
 // «Demorado». Se afirma la peticion exacta (metodo, ruta, cuerpo) y el efecto en pantalla.
+import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { PedidosPage } from "../src/verticals/restaurantes/pages/Pedidos.tsx";
@@ -113,9 +114,9 @@ async function esperarCarga(): Promise<void> {
 }
 
 const botones = () => [...document.body.querySelectorAll("button")] as HTMLButtonElement[];
-const boton = (texto: string) => botones().find((b) => b.textContent?.trim() === texto || b.getAttribute("aria-label") === texto);
+const boton = (texto: string) => botones().find((b) => b.textContent?.trim() === texto || b.getAttribute("aria-label") === texto) ?? opcionDeFila(texto);
 /** Boton dentro de la fila de un pedido (el chip de filtro «Incidencia» comparte nombre con el boton de la fila). */
-const botonFila = (id: string, texto: string) => [...document.body.querySelectorAll(`[data-testid="pedido-${id}"] button`)].find((b) => b.textContent?.trim() === texto || b.getAttribute("aria-label") === texto) as HTMLButtonElement | undefined;
+const botonFila = (id: string, texto: string) => ([...document.body.querySelectorAll(`[data-testid="pedido-${id}"] button`)].find((b) => b.textContent?.trim() === texto || b.getAttribute("aria-label") === texto) as HTMLButtonElement | undefined) ?? opcionDeFila(texto, id);
 const pestana = (texto: string) => [...document.body.querySelectorAll('[role="tab"]')].find((t) => t.textContent?.trim() === texto) as HTMLElement;
 const llamadas = (metodo: string, fin: string) => fetchMock.mock.calls.filter(([url, init]) => String(url).endsWith(fin) && ((init as RequestInit | undefined)?.method ?? "GET") === metodo);
 const cuerpoDe = (llamada: unknown[]) => JSON.parse(String((llamada[1] as RequestInit).body));
@@ -140,7 +141,7 @@ describe("PedidosPage: marco y estados", () => {
     rendered = renderPage();
     await esperarCarga();
     expect(rendered.container.textContent).not.toContain("Cargando pedidos");
-    expect(rendered.container.textContent).toContain("No se pudo cargar");
+    expect(rendered.container.textContent).toContain("No disponible ahora");
   });
 
   it("el fallo de repartidores nunca tumba la lista de pedidos (estados independientes) — solo muestra su propio error", async () => {
@@ -156,9 +157,9 @@ describe("PedidosPage: marco y estados", () => {
     rendered = renderPage();
     await esperarCarga();
     const nombres = [...document.body.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
-    expect(nombres).toEqual(["Órdenes recibidas", "Órdenes enviadas", "Órdenes programadas"]);
-    expect(pestana("Órdenes recibidas").getAttribute("aria-selected")).toBe("true");
-    expect(pestana("Órdenes enviadas").getAttribute("aria-selected")).toBe("false");
+    expect(nombres).toEqual(["Recibidas", "Enviadas", "Programadas"]);
+    expect(pestana("Recibidas").getAttribute("aria-selected")).toBe("true");
+    expect(pestana("Enviadas").getAttribute("aria-selected")).toBe("false");
   });
 });
 
@@ -212,7 +213,7 @@ describe("PedidosPage: fila de pedido", () => {
     expect(t).not.toContain("Dani Camino");
     expect(t).toContain("No contesta");
     expect(rendered.container.querySelector('[data-testid="estado-ord-4"]')?.textContent).toBe("Incidencia");
-    expect(rendered.container.querySelector('[data-testid="estado-ord-1"]')).toBeNull(); // Recibido no lleva chip: es el estado «normal» del original
+    expect(rendered.container.querySelector('[data-testid="estado-ord-1"]')?.textContent).toBe("Recibido");
     expect(rendered.container.querySelector('[data-testid="total-pedidos"]')?.textContent).toBe("4 en total");
   });
 
@@ -251,7 +252,7 @@ describe("PedidosPage: despacho (Asignar repartidor -> Confirmar envio)", () => 
     expect(estado).toHaveLength(1);
     expect(cuerpoDe(estado[0]!)).toEqual({ status: "en_camino" });
     // Tras confirmar, cambia a «Órdenes enviadas».
-    expect(pestana("Órdenes enviadas").getAttribute("aria-selected")).toBe("true");
+    expect(pestana("Enviadas").getAttribute("aria-selected")).toBe("true");
   });
 
   it("«Confirmar envío» NO salta cocina: un pedido recien recibido (pending) solo asigna repartidor, sin cambiar de estado", async () => {
@@ -417,7 +418,7 @@ describe("PedidosPage: enviadas", () => {
     stubFetch({ byStatus: { en_camino: [EN_CAMINO] }, repartidores: [REPARTIDOR] });
     rendered = renderPage();
     await esperarCarga();
-    click(pestana("Órdenes enviadas"));
+    click(pestana("Enviadas"));
     await esperarCarga();
     const t = rendered.container.textContent!;
     expect(t).toContain("Repartidor Uno");
@@ -431,7 +432,7 @@ describe("PedidosPage: enviadas", () => {
     stubFetch({ byStatus: { en_camino: [{ ...EN_CAMINO, estimatedDeliveryAt: "2026-10-08T19:50:00.000Z" }] }, repartidores: [REPARTIDOR] });
     rendered = renderPage();
     await esperarCarga();
-    click(pestana("Órdenes enviadas"));
+    click(pestana("Enviadas"));
     await esperarCarga();
     const eta = rendered.container.querySelector('[data-testid="eta-ord-7"]')!;
     expect(eta.textContent).toBe("Demorado — debía llegar 13:50");
@@ -442,7 +443,7 @@ describe("PedidosPage: enviadas", () => {
     stubFetch({ byStatus: { en_camino: [EN_CAMINO] }, repartidores: [REPARTIDOR] });
     rendered = renderPage();
     await esperarCarga();
-    click(pestana("Órdenes enviadas"));
+    click(pestana("Enviadas"));
     await esperarCarga();
     click(boton("Marcar entregado")!);
     await esperarCarga();
@@ -453,7 +454,7 @@ describe("PedidosPage: enviadas", () => {
     stubFetch({ byStatus: {} });
     rendered = renderPage();
     await esperarCarga();
-    click(pestana("Órdenes enviadas"));
+    click(pestana("Enviadas"));
     await esperarCarga();
     expect(rendered.container.textContent).toContain("No hay pedidos en camino");
   });
@@ -467,7 +468,7 @@ describe("PedidosPage: programadas", () => {
     stubFetch({ programados: [{ ...PROGRAMADO, id: "ord-p3", customerName: "Zoe Tarde", programadoPara: "2026-10-09T00:00:00.000Z" }, PROGRAMADO] });
     rendered = renderPage();
     await esperarCarga();
-    click(pestana("Órdenes programadas"));
+    click(pestana("Programadas"));
     await esperarCarga();
     const t = rendered.container.textContent!;
     expect(t).toContain("Se promueven a Recibidas automáticamente 30 min antes de su hora");
@@ -482,7 +483,7 @@ describe("PedidosPage: programadas", () => {
     stubFetch({ programados: [PROGRAMADO, YA_TOCA] });
     rendered = renderPage();
     await esperarCarga();
-    click(pestana("Órdenes programadas"));
+    click(pestana("Programadas"));
     await esperarCarga();
     expect(rendered.container.textContent).toContain("Pía Programada");
     expect(rendered.container.textContent).not.toContain("Quique YaToca");
@@ -492,7 +493,7 @@ describe("PedidosPage: programadas", () => {
     stubFetch({ programados: [] });
     rendered = renderPage();
     await esperarCarga();
-    click(pestana("Órdenes programadas"));
+    click(pestana("Programadas"));
     await esperarCarga();
     expect(rendered.container.textContent).toContain("No hay pedidos programados");
   });
@@ -501,7 +502,7 @@ describe("PedidosPage: programadas", () => {
     stubFetch({ programados: [PROGRAMADO] });
     rendered = renderPage();
     await esperarCarga();
-    click(pestana("Órdenes programadas"));
+    click(pestana("Programadas"));
     await esperarCarga();
     click(boton("Enviar a cocina ahora")!);
     await esperarCarga();

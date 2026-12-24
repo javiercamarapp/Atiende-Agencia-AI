@@ -2,10 +2,10 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Tablero de Pedidos en operacion: lista, fila, detalle, herramientas, incidencia y mapa de entrega. Ingles: `en/restaurantes/pedidos.ts`. */
 export const restaurantesPedidos = {
-  "restaurantes.pedidos.titulo": "Pedidos en operación",
-  "restaurantes.pedidos.vista.recibidas": "Órdenes recibidas",
-  "restaurantes.pedidos.vista.enviadas": "Órdenes enviadas",
-  "restaurantes.pedidos.vista.programadas": "Órdenes programadas",
+  "restaurantes.pedidos.titulo": "Órdenes",
+  "restaurantes.pedidos.vista.recibidas": "Recibidas",
+  "restaurantes.pedidos.vista.enviadas": "Enviadas",
+  "restaurantes.pedidos.vista.programadas": "Programadas",
   "restaurantes.pedidos.vista.aria": "Vista de pedidos",
   "restaurantes.pedidos.filtro.todos": "Todos",
   "restaurantes.pedidos.filtro.aria": "Filtrar por estado",
@@ -159,4 +159,6 @@ export const restaurantesPedidos = {
   "restaurantes.pedidos.origen.canal.whatsapp_manual": "por WhatsApp, capturado a mano",
   "restaurantes.pedidos.origen.fuente.rappi": "Rappi",
   "restaurantes.pedidos.origen.fuente.uber": "Uber Eats",
+  "restaurantes.pedidos.fila.mas": "Más acciones para {cliente}",
+  "restaurantes.pedidos.vacio.ayuda": "Cuando entre un pedido lo verás aquí y sonará el aviso.",
 } as const satisfies ModuloEs;

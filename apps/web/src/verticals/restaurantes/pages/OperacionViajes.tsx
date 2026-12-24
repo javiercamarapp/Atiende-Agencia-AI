@@ -142,7 +142,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
       <div className="mx-auto w-full max-w-3xl space-y-4 pb-6">
         <PageHeader titulo={t("restaurantes.viajes.titulo")} meta={<span>{etiquetaActualizado(ultimaOk, ahoraMs)}</span>} />
         {sinConexion && (
-          <div role="status" className="flex items-center gap-2 rounded-lg border-2 border-warning bg-warning-tint p-3 text-base text-warning">
+          <div role="status" className="flex items-center gap-2 rounded-[18px] bg-warning-tint px-4 py-3 text-ui text-warning">
             <WifiOff className="size-5 shrink-0" aria-hidden="true" />
             {t("restaurantes.operacion.sinConexionReintentando")}
           </div>
@@ -150,8 +150,8 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
         {error && datos !== null && !sinConexion && <EstadoError compacto mensaje={error.message} onReintentar={() => void cargar().catch(() => undefined)} />}
 
         <section aria-label={t("restaurantes.viajes.porSalirAria")} className="space-y-3">
-          <h2 className="text-lg font-semibold text-foreground">{t("restaurantes.viajes.porSalir", { n: porSalir.length })}</h2>
-          {!puedeDespachar && <p role="status" className="rounded-lg border border-border bg-card p-3 text-base text-muted-foreground">{t("restaurantes.viajes.soloConsulta")}</p>}
+          <h2 className="sec-t">{t("restaurantes.viajes.porSalir", { n: porSalir.length })}</h2>
+          {!puedeDespachar && <p role="status" className="card p-3 text-base text-muted-foreground">{t("restaurantes.viajes.soloConsulta")}</p>}
           {porSalir.length === 0 ? (
             <EstadoVacio icon={Hourglass} titulo={t("restaurantes.viajes.nadaPorSalir")} mensaje={t("restaurantes.viajes.nadaPorSalirTexto")} />
           ) : (
@@ -201,7 +201,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
           {topeAvisado && <p role="status" className="text-sm text-muted-foreground">{t("restaurantes.viajes.tope", { max: MAX_LOTE })}</p>}
 
           {porSalir.length > 0 && puedeDespachar && (
-            <div className="space-y-3 rounded-lg border border-border bg-card p-3">
+            <div className="space-y-3 card p-3">
               <FormField label={t("restaurantes.viajes.choferCampo")} required>
                 <Selector value={choferId} onChange={(e) => setChoferId(e.target.value)} className="h-14 text-base">
                   <option value="">{t("restaurantes.viajes.eligeChofer")}</option>
@@ -226,9 +226,9 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
         </section>
 
         <section aria-label={t("restaurantes.viajes.enCaminoAria")} className="space-y-3">
-          <h2 className="text-lg font-semibold text-foreground">{t("restaurantes.viajes.enCamino", { n: enCamino.length })}</h2>
+          <h2 className="sec-t">{t("restaurantes.viajes.enCamino", { n: enCamino.length })}</h2>
           {largos.length > 0 && (
-            <div role="alert" className="flex items-center gap-2 rounded-lg border-2 border-destructive bg-destructive-tint p-3 text-base text-destructive">
+            <div role="alert" className="flex items-center gap-2 rounded-[18px] bg-destructive-tint px-4 py-3 text-ui text-destructive">
               <AlertTriangle className="size-5 shrink-0" aria-hidden="true" />
               {t("restaurantes.viajes.largos", { count: largos.length, numero: String(largos[0]!.numero), min: EN_CAMINO_ROJO_MIN })}
             </div>
@@ -240,7 +240,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
               {enCamino.map((p) => {
                 const m = minutos(p);
                 return (
-                  <li key={p.id} data-testid={`en-camino-${p.numero}`} data-semaforo={semaforoPedido("en_camino", p.canal, m)} className="space-y-1 rounded-lg border border-border bg-card p-3">
+                  <li key={p.id} data-testid={`en-camino-${p.numero}`} data-semaforo={semaforoPedido("en_camino", p.canal, m)} className="space-y-1 card p-3">
                     <p className="text-lg font-bold text-foreground">
                       #{p.numero} · {p.clienteNombre}
                     </p>
@@ -257,7 +257,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
 
         {(datos?.recientes.length ?? 0) > 0 && (
           <section aria-label={t("restaurantes.viajes.recientesAria")} className="space-y-2">
-            <h2 className="text-lg font-semibold text-foreground">{t("restaurantes.viajes.recientes")}</h2>
+            <h2 className="sec-t">{t("restaurantes.viajes.recientes")}</h2>
             <ul className="space-y-1" aria-label={t("restaurantes.viajes.listaRecientes")}>
               {datos!.recientes.map((p) => (
                 <li key={p.id} className="flex justify-between gap-2 text-base text-muted-foreground">

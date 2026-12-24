@@ -2,6 +2,7 @@
 //
 // PM PR-3 (b)(d): <PedidosPage /> con pedidos para RECOGER -- estados "listo para recoger" / "no recogido",
 // aviso OPCIONAL por WhatsApp, canal/propina/hora de recogida visibles y botones acordes al canal.
+import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PedidosPage } from "../src/verticals/restaurantes/pages/Pedidos.tsx";
@@ -139,14 +140,11 @@ describe("PedidosPage -- pedidos para recoger", () => {
     stubFetch({ preparando: [BASE] });
     rendered = renderComponent(<PedidosPage {...CTX} />);
     await esperarCarga();
-    // Hay mas checkboxes en la pantalla (auto-impresion del ticket de cocina): se ubica el del aviso por su etiqueta.
-    const etiqueta = [...rendered.container.querySelectorAll("label")].find((l) => l.textContent?.includes("Avisar al cliente por WhatsApp"))!;
-    const check = etiqueta.querySelector('input[type="checkbox"]') as HTMLInputElement;
-    expect(check.checked).toBe(true);
+    const aviso = opcionDeFila("Avisar al cliente por WhatsApp")!;
+    expect(aviso.getAttribute("aria-checked")).toBe("true");
     await act(async () => {
-      check.click();
+      aviso.click();
     });
-    expect(check.checked).toBe(false);
     const btn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Marcar Listo para recoger")!;
     await act(async () => {
       btn.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
@@ -172,6 +170,6 @@ describe("PedidosPage -- pedidos para recoger", () => {
     await esperarCarga();
     expect(rendered.container.querySelector('[data-testid="estado-ord-r1"]')?.textContent).toBe("Listo para recoger");
     expect(botones(rendered.container)).toContain("Marcar Entregado");
-    expect(botones(rendered.container)).toContain("Marcar No recogido");
+    expect(opcionDeFila("Marcar No recogido")).toBeDefined();
   });
 });

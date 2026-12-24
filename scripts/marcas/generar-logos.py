@@ -2,7 +2,7 @@
 """Genera packages/ui/src/lib/logos-marca.generated.ts a partir del tarball npm de `simple-icons` (CC0 sobre el
 archivo; la MARCA sigue siendo de su titular, ver LICENCIAS-MARCAS.md).
 
-Garantias de procedencia (ds3 / 2.4):
+Garantias de procedencia:
   * Solo Python estandar (3.9+), sin Node. NO se instala el paquete ni se ejecuta ningun script suyo: se descarga el
     .tgz, se verifica su sha1 y sha512 contra los valores FIJADOS aqui (y contra los que publica el registro npm), y se
     LEEN en memoria unicamente los .svg listados en MARCAS_SIMPLE_ICONS (mas LICENSE.md y data/simple-icons.json).

@@ -100,7 +100,7 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
     const bloqueado = i?.bloqueado === true;
     return (
       <TableRow key={`${scope}:${target}`}>
-        <TableCell className="font-mono text-xs">{etiqueta}</TableCell>
+        <TableCell className="text-xs">{etiqueta}</TableCell>
         <TableCell>{bloqueado ? <StatusBadge tone="danger">Detenido</StatusBadge> : <StatusBadge tone="success">Activo</StatusBadge>}</TableCell>
         <TableCell className="max-w-[320px] truncate text-muted-foreground" title={i?.motivo ?? ""}>
           {i ? i.motivo : "—"}

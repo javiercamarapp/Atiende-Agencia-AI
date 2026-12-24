@@ -127,8 +127,8 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
       <Callout tone="info">{t("restaurantes.automatizaciones.regla")}</Callout>
       <Tabs value={vista} onValueChange={(v) => setVista(v === "historial" ? "historial" : "pendientes")}>
         <TabsList>
-          <TabsTrigger value="pendientes">{t("restaurantes.automatizaciones.vista.pendientes")}</TabsTrigger>
-          <TabsTrigger value="historial">{t("restaurantes.automatizaciones.vista.historial")}</TabsTrigger>
+          <TabsTrigger aria-controls={undefined} value="pendientes">{t("restaurantes.automatizaciones.vista.pendientes")}</TabsTrigger>
+          <TabsTrigger aria-controls={undefined} value="historial">{t("restaurantes.automatizaciones.vista.historial")}</TabsTrigger>
         </TabsList>
       </Tabs>
       {!puedeVer ? null : datos.estado === "cargando" ? (
@@ -158,7 +158,7 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
               principal: true,
               celda: (p) => (
                 <div className="flex flex-col gap-0.5">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t(`restaurantes.automatizaciones.tipo.${p.tipo}`)}</span>
+                  <span className="text-xs font-semibold text-muted-foreground">{t(`restaurantes.automatizaciones.tipo.${p.tipo}`)}</span>
                   <span className="text-sm font-semibold text-foreground">{p.titulo}</span>
                   {p.tipo === "aviso_retraso" && typeof p.payload.borrador === "string" ? (
                     <span className="text-xs text-muted-foreground">

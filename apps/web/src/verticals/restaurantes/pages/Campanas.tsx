@@ -147,35 +147,15 @@ function Contenido({
   const t = useT(restaurantesCampanas);
   const requisitosOk = config.tarifaCentavos !== null && config.plantillaAprobada && config.whatsappConectado;
   return (
-    <div className="space-y-2.5" data-testid="campanas">
-      <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-        <StatCard icon={Megaphone} label={t("restaurantes.campanas.kpi.consentimiento")} value={String(config.consentimientosVigentes)} nota={t("restaurantes.campanas.kpi.consentimientoNota")} />
+    <div className="stack" data-testid="campanas">
+      <div className="kpis k3">
+        <StatCard tono="dark" icon={Megaphone} label={t("restaurantes.campanas.kpi.consentimiento")} value={String(config.consentimientosVigentes)} nota={t("restaurantes.campanas.kpi.consentimientoNota")} />
         <StatCard icon={Megaphone} label={t("restaurantes.campanas.kpi.gastado")} value={formatoMxn(config.gastadoMesCentavos)} nota={config.topeMensualCentavos === null ? t("restaurantes.campanas.kpi.sinTope") : t("restaurantes.campanas.kpi.tope", { monto: formatoMxn(config.topeMensualCentavos) })} />
         <StatCard icon={Megaphone} label={t("restaurantes.campanas.kpi.porAprobar")} value={String(campanas.filter((c) => c.estado === "borrador").length)} nota={t("restaurantes.campanas.kpi.porAprobarNota")} />
       </div>
 
       <Card>
-        <CardHeader className="p-3 pb-2">
-          <CardTitle>{t("restaurantes.campanas.requisitos")}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-1.5 p-3 pt-0">
-          <ul className="m-0 list-none space-y-1 p-0">
-            <Requisito cumplido={config.activo} texto={t("restaurantes.campanas.req.activas")} falta={t("restaurantes.campanas.req.activasFalta")} />
-            <Requisito cumplido={config.hayPromocionVigente} texto={t("restaurantes.campanas.req.promo")} falta={t("restaurantes.campanas.req.promoFalta")} />
-            <Requisito cumplido={config.tarifaCentavos !== null} texto={t("restaurantes.campanas.req.tarifa", { monto: formatoMxn(config.tarifaCentavos) })} falta={t("restaurantes.campanas.req.tarifaFalta")} />
-            <Requisito cumplido={config.plantillaAprobada} texto={t("restaurantes.campanas.req.plantilla", { nombre: config.plantillaNombre ?? "" })} falta={t("restaurantes.campanas.req.plantillaFalta")} />
-            <Requisito cumplido={config.whatsappConectado} texto={t("restaurantes.campanas.req.whatsapp")} falta={t("restaurantes.campanas.req.whatsappFalta")} />
-          </ul>
-          {!requisitosOk ? (
-            <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.campanas.req.mientras")}</p>
-          ) : null}
-        </CardContent>
-      </Card>
-
-      <ConfigForm config={config} onGuardado={onGuardado} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} fetchImpl={fetchImpl} />
-
-      <Card>
-        <CardHeader className="p-3 pb-2">
+        <CardHeader className="pb-2">
           <CardTitle>{t("restaurantes.campanas.titulo")}</CardTitle>
         </CardHeader>
         <CardContent className="p-0">
@@ -218,6 +198,28 @@ function Contenido({
           />
         </CardContent>
       </Card>
+
+      <div className="grid g12 items-start">
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle>{t("restaurantes.campanas.requisitos")}</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-1.5 pt-0">
+          <ul className="m-0 list-none space-y-1 p-0">
+            <Requisito cumplido={config.activo} texto={t("restaurantes.campanas.req.activas")} falta={t("restaurantes.campanas.req.activasFalta")} />
+            <Requisito cumplido={config.hayPromocionVigente} texto={t("restaurantes.campanas.req.promo")} falta={t("restaurantes.campanas.req.promoFalta")} />
+            <Requisito cumplido={config.tarifaCentavos !== null} texto={t("restaurantes.campanas.req.tarifa", { monto: formatoMxn(config.tarifaCentavos) })} falta={t("restaurantes.campanas.req.tarifaFalta")} />
+            <Requisito cumplido={config.plantillaAprobada} texto={t("restaurantes.campanas.req.plantilla", { nombre: config.plantillaNombre ?? "" })} falta={t("restaurantes.campanas.req.plantillaFalta")} />
+            <Requisito cumplido={config.whatsappConectado} texto={t("restaurantes.campanas.req.whatsapp")} falta={t("restaurantes.campanas.req.whatsappFalta")} />
+          </ul>
+          {!requisitosOk ? (
+            <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.campanas.req.mientras")}</p>
+          ) : null}
+        </CardContent>
+      </Card>
+
+      <ConfigForm config={config} onGuardado={onGuardado} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} fetchImpl={fetchImpl} />
+      </div>
     </div>
   );
 }
@@ -285,11 +287,11 @@ function ConfigForm({
 
   return (
     <Card>
-      <CardHeader className="p-3 pb-2">
+      <CardHeader className="pb-2">
         <CardTitle>{t("restaurantes.campanas.cfg.titulo")}</CardTitle>
       </CardHeader>
-      <CardContent className="p-3 pt-0">
-        <form onSubmit={guardar} className="space-y-2.5" data-testid="campanas-config">
+      <CardContent className="pt-0">
+        <form onSubmit={guardar} className="stack" data-testid="campanas-config">
           <label className="flex items-start gap-2 text-sm">
             <Checkbox checked={activo} onChange={(e) => setActivo(e.target.checked)} aria-label={t("restaurantes.campanas.cfg.activarAria")} />
             <span>{t("restaurantes.campanas.cfg.activar")}</span>

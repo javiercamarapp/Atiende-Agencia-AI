@@ -14,7 +14,7 @@ import type { CopilotoBloque, CopilotoCelda, CopilotoColumna, CopilotoColumnaTip
 const ACENTO = "hsl(var(--copiloto-acento, 224 76% 48%))";
 const TEXTO_TENUE = "hsl(var(--muted-foreground))";
 const BORDE = "hsl(var(--border))";
-const FUENTE_EJE = { fontFamily: "IBM Plex Mono, ui-monospace, monospace", fontSize: 11.5, fill: TEXTO_TENUE } as const;
+const FUENTE_EJE = { fontFamily: "inherit", fontSize: 11.5, fill: TEXTO_TENUE } as const;
 
 export const MAX_BARRAS = 12;
 export const MAX_SEGMENTOS_DONA = 6;
@@ -428,7 +428,7 @@ export function Dona({ plan, etiqueta }: { plan: Extract<PlanGrafica, { tipo: "d
           <li key={i} className="flex items-center gap-2">
             <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ background: ACENTO, opacity: opacidadSegmento(i, n) }} />
             <span className="truncate flex-1">{s.etiqueta}</span>
-            <span className="font-mono tabular-nums text-muted-foreground text-xs">{formatoCelda("percent", Math.round(s.porcentaje * 10) / 10)}</span>
+            <span className="tabular-nums text-muted-foreground text-xs">{formatoCelda("percent", Math.round(s.porcentaje * 10) / 10)}</span>
           </li>
         ))}
       </ul>
@@ -457,7 +457,7 @@ export function Kpi({ items }: { items: readonly ItemKpi[] }) {
     <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="copiloto-kpi">
       {items.map((it, i) => (
         <div key={i} className="min-w-0">
-          <dt className="font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground truncate">{it.etiqueta}</dt>
+          <dt className=" text-xs text-muted-foreground truncate">{it.etiqueta}</dt>
           <dd className="font-display text-[22px] font-semibold tabular-nums leading-tight mt-0.5 break-words">{it.texto}</dd>
         </div>
       ))}
@@ -478,7 +478,7 @@ export function GraficaBloque({ bloque, tabla }: { bloque: CopilotoBloque; tabla
   return (
     <Card>
       <CardContent className="pt-4">
-        <p className="font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground mb-2">{bloque.title}</p>
+        <p className=" text-xs text-muted-foreground mb-2">{bloque.title}</p>
         <div className={alturaFija ? "h-[180px]" : undefined} data-testid="copiloto-grafica" data-tipo={plan.tipo}>
           {plan.tipo === "bar" ? <Barras plan={plan} etiqueta={etiqueta} /> : null}
           {plan.tipo === "line" ? <Linea plan={plan} etiqueta={etiqueta} /> : null}

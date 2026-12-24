@@ -153,7 +153,7 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
   return (
     <div className="space-y-2.5">
       <div className="flex items-start justify-between gap-3">
-        <p className="text-eyebrow text-faint">
+        <p className="text-xs text-faint">
           Lo que hoy necesita a una persona. Cada renglón lleva a la pantalla donde se resuelve; todos salen de un evento real de tu operación, ninguno de un contador de adorno.
         </p>
         {unreadCount > 0 && (
@@ -183,7 +183,7 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
       </div>
 
       {errorAccion && (
-        <p role="alert" className="text-eyebrow text-destructive">
+        <p role="alert" className="text-xs text-destructive">
           {errorAccion}
         </p>
       )}
@@ -194,7 +194,7 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
       {fase === "listo" && filas.length === 0 && (
         <Card className="p-8 text-center">
           <p className="text-ui font-medium">{vista === "sin-leer" && categoria === null ? "Sin novedades." : "Sin resultados."}</p>
-          <p className="mt-1 text-eyebrow text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             {vista === "sin-leer" && categoria === null
               ? "Nada de tu operación pide a una persona en este momento."
               : "No hay notificaciones con este filtro. Cambia a «Todas» para ver también las ya leídas."}
@@ -214,10 +214,10 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
       )}
 
       {fase === "listo" && vista === "sin-leer" && filas.length > 0 && (
-        <p className="pt-1 text-eyebrow text-faint">Lo leído se oculta de esta lista; «Todas» lo muestra.</p>
+        <p className="pt-1 text-xs text-faint">Lo leído se oculta de esta lista; «Todas» lo muestra.</p>
       )}
       {fase === "listo" && leidasOcultas > 0 && (
-        <p className="pt-1 text-eyebrow text-faint">
+        <p className="pt-1 text-xs text-faint">
           {leidasOcultas} {leidasOcultas === 1 ? "aviso ya leído" : "avisos ya leídos"} en esta lista.
         </p>
       )}
@@ -251,11 +251,11 @@ function TarjetaNotificacion({ fila, onLeer }: { fila: NotificacionFila; onLeer:
         <Icono aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", COLOR_ICONO[fila.severidad])} strokeWidth={1.75} />
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-1.5">
-            <StatusBadge tone={TONO[fila.severidad]} dot={false} className="text-eyebrow">
+            <StatusBadge tone={TONO[fila.severidad]} dot={false} className="text-xs">
               {SEVERIDAD_ROTULO[fila.severidad]}
             </StatusBadge>
-            {categoria && <span className="text-eyebrow text-faint">{categoria}</span>}
-            <span className="text-eyebrow text-faint">· {formatoRelativo(fila.createdAt)}</span>
+            {categoria && <span className="text-xs text-faint">{categoria}</span>}
+            <span className="text-xs text-faint">· {formatoRelativo(fila.createdAt)}</span>
           </div>
           <p className={cn("mt-1.5 text-ui", sinLeer ? "font-medium text-foreground" : "text-muted-foreground")}>{fila.titulo}</p>
           {fila.cuerpo && <p className="mt-1 text-xs text-muted-foreground">{fila.cuerpo}</p>}

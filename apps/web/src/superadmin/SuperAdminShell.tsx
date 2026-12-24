@@ -7,7 +7,7 @@
 // El shell es un LAYOUT: App.tsx lo monta una sola vez para todas las rutas /superadmin/*.
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
-import { Bell, LayoutGrid } from "lucide-react";
+import { Bell } from "lucide-react";
 import { useT, VerticalShell, VerticalShellEstado } from "@atiende/ui";
 import type { BottomNavItem, SidebarPiePildora, SidebarSection, Traductor } from "@atiende/ui";
 import { logout } from "../lib/auth-client.ts";
@@ -138,15 +138,13 @@ export function SuperAdminShell({ apiBaseUrl, onRequireLogin, children }: SuperA
     <>
       <VerticalShell
         vertical="superadmin"
-        // Rediseño estilo Skipper: en escritorio la barra superior con sus 7 destinos en linea y el riel con Buscar (Ctrl K, solo pantallas).
-        disposicion="superior"
         sections={SECTIONS}
         sidebarPie={pie}
         mobileItems={MOBILE_ITEMS}
         user={user}
         onLogout={() => void handleLogout()}
         loggingOut={loggingOut}
-        header={{ icon: <LayoutGrid className="size-[15px] text-muted-foreground" strokeWidth={1.75} />, title: t("consola.consolaAtiende"), resumenTo: "/superadmin" }}
+        header={{ title: t("consola.consolaAtiende"), resumenTo: "/superadmin" }}
         // Campana con contador en la cabecera movil.
         notificaciones={{ to: "/superadmin/notificaciones", contador: notif.unreadCount, hayNoLeidas: notif.hayNoLeidas }}
       >

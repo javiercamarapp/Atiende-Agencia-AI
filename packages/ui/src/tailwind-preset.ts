@@ -51,7 +51,7 @@ const preset: Omit<Config, "content"> = {
         xl: ["var(--text-xl)", { lineHeight: "var(--text-xl-lh)" }],
         "2xl": ["var(--text-2xl)", { lineHeight: "var(--text-2xl-lh)" }],
         display: ["var(--text-display)", { lineHeight: "var(--text-display-lh)" }],
-        // ds3 (L1): titulo de pagina 20/24 y cifra de KPI 26/28. Los tokens solo existen bajo la bandera; el respaldo es el tamano actual.
+        // (L1): titulo de pagina 20/24 y cifra de KPI 26/28. Los tokens solo existen bajo la bandera; el respaldo es el tamano actual.
         page: ["var(--text-page, 1.25rem)", { lineHeight: "var(--text-page-lh, 1.5rem)" }],
         kpi: ["var(--text-kpi, 1.25rem)", { lineHeight: "var(--text-kpi-lh, 1.75rem)" }],
       },
@@ -64,7 +64,7 @@ const preset: Omit<Config, "content"> = {
         primary: {
           DEFAULT: "hsl(var(--primary))",
           foreground: "hsl(var(--primary-foreground))",
-          // Lote 1.1 (ds3): tinte del boton `default`, su hover y tinta de texto/enlace.
+          // Lote 1.1: tinte del boton `default`, su hover y tinta de texto/enlace.
           soft: "hsl(var(--primary-soft))",
           "soft-hover": "hsl(var(--primary-soft-hover))",
           ink: "hsl(var(--primary-ink))",
@@ -81,7 +81,7 @@ const preset: Omit<Config, "content"> = {
           solido: "hsl(var(--destructive-solido))",
           "solido-foreground": "hsl(var(--destructive-solido-foreground))",
         },
-        // Lote 1.1 (ds3): API unica de estados `success|warning|danger|info` x `tint|ink` (aqui `danger`; el resto abajo).
+        // Lote 1.1: API unica de estados `success|warning|danger|info` x `tint|ink` (aqui `danger`; el resto abajo).
         danger: {
           tint: "hsl(var(--danger-tint))",
           ink: "hsl(var(--danger-ink))",
@@ -161,7 +161,7 @@ const preset: Omit<Config, "content"> = {
           8: "hsl(var(--chart-8))",
           ventas: "hsl(var(--chart-ventas))",
         },
-        // Lote 1.1 (ds3): tinte (`bg-chart-soft-n`) y texto sobre relleno (`text-on-chart-n`) por serie.
+        // Lote 1.1: tinte (`bg-chart-soft-n`) y texto sobre relleno (`text-on-chart-n`) por serie.
         "chart-soft": Object.fromEntries(SERIES.map((n) => [n, `hsl(var(--chart-soft-${n}))`])),
         "on-chart": Object.fromEntries(SERIES.map((n) => [n, `hsl(var(--on-chart-${n}))`])),
         // Marca Atiende: solo el logo.
@@ -207,7 +207,7 @@ const preset: Omit<Config, "content"> = {
         elevated: "var(--shadow-elevated)",
         // Elevacion del boton primario al hover (repo suelto: 0 10px 26px primary/26 %). En otras verticales = sin sombra.
         boton: "var(--shadow-boton)",
-        // Lote 1.1 (ds3): unica sombra de flotantes (popover, menu, dialogo), siempre con borde de 1 px.
+        // Lote 1.1: unica sombra de flotantes (popover, menu, dialogo), siempre con borde de 1 px.
         pop: "var(--shadow-pop)",
         hundido: "var(--shadow-hundido)",
         "hundido-abierto": "var(--shadow-hundido-abierto)",

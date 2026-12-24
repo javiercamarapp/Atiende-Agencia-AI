@@ -2,10 +2,10 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { restaurantesPedidos } from "../../restaurantes/pedidos.ts";
 
 export const restaurantesPedidosEn: Traduccion<typeof restaurantesPedidos> = {
-  "restaurantes.pedidos.titulo": "Live orders",
-  "restaurantes.pedidos.vista.recibidas": "Received orders",
-  "restaurantes.pedidos.vista.enviadas": "Out for delivery",
-  "restaurantes.pedidos.vista.programadas": "Scheduled orders",
+  "restaurantes.pedidos.titulo": "Orders",
+  "restaurantes.pedidos.vista.recibidas": "Received",
+  "restaurantes.pedidos.vista.enviadas": "Sent",
+  "restaurantes.pedidos.vista.programadas": "Scheduled",
   "restaurantes.pedidos.vista.aria": "Order view",
   "restaurantes.pedidos.filtro.todos": "All",
   "restaurantes.pedidos.filtro.aria": "Filter by status",
@@ -159,4 +159,6 @@ export const restaurantesPedidosEn: Traduccion<typeof restaurantesPedidos> = {
   "restaurantes.pedidos.origen.canal.whatsapp_manual": "via WhatsApp, entered by hand",
   "restaurantes.pedidos.origen.fuente.rappi": "Rappi",
   "restaurantes.pedidos.origen.fuente.uber": "Uber Eats",
+  "restaurantes.pedidos.fila.mas": "More actions for {cliente}",
+  "restaurantes.pedidos.vacio.ayuda": "New orders will show up here with an alert sound.",
 };

@@ -34,11 +34,11 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
   const whatsapp = enlaceWhatsapp(t.cliente.telefono);
   const folio = t.pedido.numero !== null ? `#${t.pedido.numero}` : "";
   return (
-    <Card data-testid={`tarjeta-agregado-${t.id}`} data-estado={t.estado} data-color={abierta ? color : undefined} className={cn("border-2", abierta ? (color === "rojo" ? "border-danger" : color === "ambar" ? "border-warning" : "border-primary") : "border-border")}>
-      <CardContent className="space-y-3 p-4">
+    <Card data-testid={`tarjeta-agregado-${t.id}`} data-estado={t.estado} data-color={abierta ? color : undefined} className="sube">
+      <CardContent className="space-y-3 p-[18px]">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
-            <h3 className="text-xl font-bold text-foreground">{tr("restaurantes.agregados.tarjeta.pedido", { folio })}</h3>
+            <h3 className="text-[17px] font-semibold tracking-[-.4px] text-foreground">{tr("restaurantes.agregados.tarjeta.pedido", { folio })}</h3>
             <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Store className="size-4 shrink-0" aria-hidden="true" />
               <span className="truncate">{t.sucursal ?? tr("restaurantes.agregados.tarjeta.sucursal")}</span>
@@ -47,7 +47,7 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
             </p>
           </div>
           {abierta ? (
-            <StatusBadge tone={TONO_COLOR[color]} dot={false} data-testid="cronometro" data-nivel={nivel} className="text-base">
+            <StatusBadge tone={TONO_COLOR[color]} dot={false} data-testid="cronometro" data-nivel={nivel} >
               <Icono className="size-4" aria-hidden="true" />
               <span>{textoCronometro(segundos)}</span>
             </StatusBadge>
@@ -59,32 +59,32 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
         </div>
 
         {abierta && nivel !== "en_tiempo" && (
-          <p role="status" className={cn("rounded-md border p-2 text-sm font-medium", nivel === "vencido" ? "border-danger text-danger" : "border-warning text-warning")}>
+          <p role="status" className={cn("rounded-xl px-3 py-2 text-ui font-medium", nivel === "vencido" ? "bg-destructive-tint text-destructive" : "bg-warning-tint text-warning")}>
             {TEXTO_NIVEL[nivel]}
           </p>
         )}
 
-        <section aria-label={tr("restaurantes.agregados.tarjeta.pedidoOriginal")} className="space-y-1 rounded-md bg-muted/40 p-3">
+        <section aria-label={tr("restaurantes.agregados.tarjeta.pedidoOriginal")} className="space-y-1 border-t border-border pt-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">{tr("restaurantes.agregados.tarjeta.pedidoOriginal")}</h4>
+            <h4 className="text-sm font-semibold text-muted-foreground">{tr("restaurantes.agregados.tarjeta.pedidoOriginal")}</h4>
             <StatusBadge tone="neutral" dot={false} className="text-sm">
               {ETIQUETA_ESTADO_PEDIDO[t.pedido.estado] ?? t.pedido.estado} · {horaEsMx(t.pedido.creadoEn)}
             </StatusBadge>
           </div>
-          <p className="text-base text-foreground">{t.pedido.renglones.map((r) => `${r.cantidad}× ${r.nombre}`).join(", ") || tr("restaurantes.agregados.tarjeta.sinRenglones")}</p>
-          <p className="text-base font-medium text-foreground">{tr("restaurantes.agregados.tarjeta.total", { total: formatMoney(t.pedido.total) })}</p>
+          <p className="text-ui text-foreground">{t.pedido.renglones.map((r) => `${r.cantidad}× ${r.nombre}`).join(", ") || tr("restaurantes.agregados.tarjeta.sinRenglones")}</p>
+          <p className="text-ui font-medium text-foreground">{tr("restaurantes.agregados.tarjeta.total", { total: formatMoney(t.pedido.total) })}</p>
           {abierta && t.pedido.yaEnCocina && (
-            <p role="note" className="rounded-md border border-warning p-2 text-sm text-warning">
+            <p role="note" className="rounded-xl bg-warning-tint px-3 py-2 text-ui text-warning">
               {tr("restaurantes.agregados.tarjeta.yaEnCocina")}
             </p>
           )}
         </section>
 
-        <section aria-label={tr("restaurantes.agregados.tarjeta.quiereAgregar")} className="space-y-1 rounded-md border-2 border-primary p-3">
-          <h4 className="text-sm font-semibold uppercase tracking-wide text-primary">{tr("restaurantes.agregados.tarjeta.quiereAgregar")}</h4>
+        <section aria-label={tr("restaurantes.agregados.tarjeta.quiereAgregar")} className="space-y-1 rounded-2xl bg-secondary p-3.5">
+          <h4 className="text-sm font-semibold text-primary">{tr("restaurantes.agregados.tarjeta.quiereAgregar")}</h4>
           <ul className="space-y-0.5">
             {t.agregado.renglones.map((r, i) => (
-              <li key={`${r.nombre}-${i}`} className="flex items-baseline justify-between gap-2 text-base text-foreground">
+              <li key={`${r.nombre}-${i}`} className="flex items-baseline justify-between gap-2 text-ui text-foreground">
                 <span>
                   {r.cantidad}× {r.nombre}
                 </span>
@@ -93,18 +93,18 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
             ))}
           </ul>
           {t.agregado.nota && <p className="text-sm text-muted-foreground">{tr("restaurantes.agregados.tarjeta.notaCliente", { nota: t.agregado.nota })}</p>}
-          <p className="text-lg font-bold text-foreground">
+          <p className="text-base font-semibold text-foreground">
             {tr("restaurantes.agregados.tarjeta.nuevoTotal", { total: formatMoney(t.agregado.nuevoTotal) })}
             <span className="text-sm font-normal text-muted-foreground">{tr("restaurantes.agregados.tarjeta.antes", { total: formatMoney(t.agregado.nuevoTotal - t.agregado.total) })}</span>
           </p>
         </section>
 
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-base font-medium text-foreground">{t.cliente.nombre}</p>
+          <p className="text-ui font-medium text-foreground">{t.cliente.nombre}</p>
           {abierta && (llamar || whatsapp) && (
             <div className="flex gap-2">
               {llamar && (
-                <Button asChild variant="outline" className="h-12">
+                <Button asChild variant="outline" size="sm">
                   <a href={llamar} aria-label={tr("restaurantes.agregados.tarjeta.llamarA", { nombre: t.cliente.nombre })}>
                     <PhoneCall className="mr-1.5 size-4" aria-hidden="true" />
                     {tr("restaurantes.agregados.tarjeta.llamar")}
@@ -112,7 +112,7 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
                 </Button>
               )}
               {whatsapp && (
-                <Button asChild variant="outline" className="h-12">
+                <Button asChild variant="outline" size="sm">
                   <a href={whatsapp} target="_blank" rel="noopener noreferrer" aria-label={tr("restaurantes.agregados.tarjeta.whatsappA", { nombre: t.cliente.nombre })}>
                     <MessageCircle className="mr-1.5 size-4" aria-hidden="true" />
                     {tr("restaurantes.fuente.whatsapp")}
@@ -124,15 +124,15 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
         </div>
 
         {vencida ? (
-          <p role="status" data-testid="agregado-vencido" className="rounded-md border-2 border-danger p-3 text-base font-medium text-danger">
+          <p role="status" data-testid="agregado-vencido" className="rounded-xl bg-destructive-tint px-3 py-2 text-ui font-medium text-destructive">
             {tr("restaurantes.agregados.tarjeta.vencida")}
           </p>
         ) : abierta ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Button type="button" className="h-14 text-lg" loading={ocupado} disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.aceptarAria", { folio })} onClick={() => alAceptar(t)}>
+            <Button type="button" className="h-14" loading={ocupado} disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.aceptarAria", { folio })} onClick={() => alAceptar(t)}>
               {tr("restaurantes.agregados.tarjeta.aceptar")}
             </Button>
-            <Button type="button" variant="danger" className="h-14 text-lg" disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.rechazarAria", { folio })} onClick={() => alRechazar(t)}>
+            <Button type="button" variant="danger" className="h-14" disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.rechazarAria", { folio })} onClick={() => alRechazar(t)}>
               {tr("restaurantes.agregados.tarjeta.rechazar")}
 
             </Button>

@@ -104,8 +104,7 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
 
   return (
     <PageContainer padding="none">
-      <PageHeader titulo={t("restaurantes.avisos.titulo")} />
-      <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.avisos.intro")}</p>
+      <PageHeader titulo={t("restaurantes.avisos.titulo")} descripcion={t("restaurantes.avisos.intro")} />
 
       {error && <EstadoError mensaje={error} onReintentar={() => setVersion((n) => n + 1)} />}
       {!error && datos === null && <EstadoCargando lineas={3} />}
@@ -121,17 +120,18 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
             </p>
           )}
 
+          <div className={esAdmin && datos.umbrales ? "grid g2 items-start" : "stack"}>
           <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.mios")}>
-            <p className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.avisos.mios")}</p>
+            <h2 className="sec-t">{t("restaurantes.avisos.mios")}</h2>
             <Card>
-              <CardContent className="flex flex-col divide-y divide-line2 p-0">
+              <CardContent className="filas p-0">
                 {datos.eventos.map((e) => {
                   const p = datos.mias.find((m) => m.tipo === e.tipo);
                   const encendido = p?.enabled ?? true;
                   return (
-                    <div key={e.tipo} className="flex flex-wrap items-center justify-between gap-3 p-3">
+                    <div key={e.tipo} className="fila">
                       <div className="min-w-0">
-                        <p className="m-0 text-sm font-semibold text-foreground">{e.etiqueta}</p>
+                        <p className="li-t">{e.etiqueta}</p>
                         <p className="m-0 mt-0.5 text-xs text-muted-foreground">{e.descripcion}</p>
                       </div>
                       <div className="flex items-center gap-4 text-xs text-foreground">
@@ -152,9 +152,51 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
             </Card>
           </section>
 
+          {esAdmin && datos.umbrales && (
+            <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.tardia")}>
+              <h2 className="sec-t">{t("restaurantes.avisos.tardia")}</h2>
+              <p className="m-0 text-xs text-muted-foreground">
+                {t("restaurantes.avisos.tardiaIntro", { min: datos.umbralDefectoMin })}
+              </p>
+              {datos.umbrales.length === 0 ? (
+                <EstadoVacio mensaje={t("restaurantes.avisos.sinSucursales")} />
+              ) : (
+                <div className="card filas">
+                  {datos.umbrales.map((u) => (
+                    <div key={u.propertyId} className="fila">
+                        <div>
+                          <p className="li-t">{u.nombre}</p>
+                          <p className="m-0 mt-0.5 text-xs text-muted-foreground">{u.entregaTardiaMin === null ? t("restaurantes.avisos.sinConfigurar", { min: datos.umbralDefectoMin }) : t("restaurantes.avisos.min", { min: u.entregaTardiaMin })}</p>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            type="number"
+                            inputMode="numeric"
+                            aria-label={t("restaurantes.avisos.graciaAria", { sucursal: u.nombre })}
+                            min={datos.umbralMin ?? 10}
+                            max={datos.umbralMax ?? 240}
+                            step={1}
+                            placeholder={String(datos.umbralDefectoMin)}
+                            value={minutos[u.propertyId] ?? ""}
+                            onChange={(ev) => setMinutos((m) => ({ ...m, [u.propertyId]: ev.target.value }))}
+                            className="w-24"
+                          />
+                          <Button type="button" size="sm" variant="outline" loading={ocupado === `umbral:${u.propertyId}`} onClick={() => void guardarUmbral(u.propertyId)}>
+                            {t("restaurantes.avisos.guardar")}
+
+                          </Button>
+                        </div>
+                      </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          )}
+          </div>
+
           {esAdmin && datos.equipo && (
             <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.equipo")}>
-              <p className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.avisos.equipo")}</p>
+              <h2 className="sec-t">{t("restaurantes.avisos.equipo")}</h2>
               <p className="m-0 text-xs text-muted-foreground">
                 {t("restaurantes.avisos.equipoIntro")}
               </p>
@@ -175,7 +217,7 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                           principal: true,
                           celda: (m) => (
                             <div>
-                              <p className="m-0 text-sm font-semibold text-foreground">{m.fullName || m.email}</p>
+                              <p className="li-t">{m.fullName || m.email}</p>
                               <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
                                 <StatusBadge tone="neutral" dot={false}>
                                   {ROLE_LABELS[m.verticalRole] ? t(ROLE_LABELS[m.verticalRole] as Clave) : m.verticalRole}
@@ -206,49 +248,6 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                     />
                   </CardContent>
                 </Card>
-              )}
-            </section>
-          )}
-
-          {esAdmin && datos.umbrales && (
-            <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.tardia")}>
-              <p className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.avisos.tardia")}</p>
-              <p className="m-0 text-xs text-muted-foreground">
-                {t("restaurantes.avisos.tardiaIntro", { min: datos.umbralDefectoMin })}
-              </p>
-              {datos.umbrales.length === 0 ? (
-                <EstadoVacio mensaje={t("restaurantes.avisos.sinSucursales")} />
-              ) : (
-                <div className="flex flex-col gap-2">
-                  {datos.umbrales.map((u) => (
-                    <Card key={u.propertyId}>
-                      <CardContent className="flex flex-wrap items-center justify-between gap-3 p-3">
-                        <div>
-                          <p className="m-0 text-sm font-semibold text-foreground">{u.nombre}</p>
-                          <p className="m-0 mt-0.5 text-xs text-muted-foreground">{u.entregaTardiaMin === null ? t("restaurantes.avisos.sinConfigurar", { min: datos.umbralDefectoMin }) : t("restaurantes.avisos.min", { min: u.entregaTardiaMin })}</p>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <Input
-                            type="number"
-                            inputMode="numeric"
-                            aria-label={t("restaurantes.avisos.graciaAria", { sucursal: u.nombre })}
-                            min={datos.umbralMin ?? 10}
-                            max={datos.umbralMax ?? 240}
-                            step={1}
-                            placeholder={String(datos.umbralDefectoMin)}
-                            value={minutos[u.propertyId] ?? ""}
-                            onChange={(ev) => setMinutos((m) => ({ ...m, [u.propertyId]: ev.target.value }))}
-                            className="w-24"
-                          />
-                          <Button type="button" size="sm" variant="outline" loading={ocupado === `umbral:${u.propertyId}`} onClick={() => void guardarUmbral(u.propertyId)}>
-                            {t("restaurantes.avisos.guardar")}
-
-                          </Button>
-                        </div>
-                      </CardContent>
-                    </Card>
-                  ))}
-                </div>
               )}
             </section>
           )}

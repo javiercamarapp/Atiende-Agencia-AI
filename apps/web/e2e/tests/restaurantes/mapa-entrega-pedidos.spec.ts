@@ -31,7 +31,7 @@ async function foto(page: Page, nombre: string, ancho: string, conMapa: boolean)
   mkdirSync(DIR, { recursive: true });
   if (conMapa) {
     await expect(page.locator(".maplibregl-canvas")).toBeVisible({ timeout: 25_000 });
-    await expect(page.locator(".ds3-mapa-estado")).toHaveCount(0, { timeout: 25_000 });
+    await expect(page.locator(".at-mapa-estado")).toHaveCount(0, { timeout: 25_000 });
     await page.waitForLoadState("networkidle"); // teselas y trazo por calle: espera a que la red quede quieta, no un tiempo fijo
   }
   await esperarAnimaciones(page);
@@ -43,13 +43,24 @@ test.describe("mapa de entrega en Pedidos", () => {
     await iniciarSesion("restaurantes", "owner");
   });
 
+  test("el lienzo del mapa llena su caja en En vivo y en Pedidos (la hoja de MapLibre no lo deja sin altura)", async ({ page }) => {
+    for (const sub of ["/en-vivo", "/pedidos"]) {
+      await ir(page, sub);
+      const lienzo = main(page).locator(".at-mapa-lienzo.maplibregl-map").first();
+      await expect(lienzo).toBeAttached({ timeout: 25_000 });
+      const caja = main(page).locator(".at-mapa-caja").first();
+      await expect.poll(async () => Math.abs((await lienzo.boundingBox())!.height - (await caja.boundingBox())!.height), { message: `${sub}: alto del lienzo` }).toBeLessThanOrEqual(3);
+      expect((await lienzo.boundingBox())!.height).toBeGreaterThan(150);
+    }
+  });
+
   test("en camino: sucursal, destino real y la ultima posicion del repartidor (de la sucursal del pedido)", async ({ page, mock, vigilante }, info) => {
     const ancho = await vista(page, info.project.name.startsWith("movil"));
     await ir(page, "/pedidos");
     await expect(main(page).getByText("Marisol Pech").first()).toBeVisible();
     await mock.agregarAEstado("rest.ordenes", enCamino);
     await mock.limpiarRegistro();
-    await main(page).getByRole("tab", { name: "Órdenes enviadas" }).click();
+    await main(page).getByRole("tab", { name: "Enviadas" }).click();
     const tarjeta = main(page).getByTestId("mapa-entrega");
     await expect(tarjeta.getByText("Pedro Chan")).toBeVisible();
     await expect(tarjeta.getByTestId("mapa-entrega-estado")).toHaveText("Ramon Uc · ubicación de hace 30 s");

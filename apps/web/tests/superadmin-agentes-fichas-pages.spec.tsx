@@ -106,7 +106,7 @@ async function montar(pagina: React.ReactElement): Promise<RenderedComponent> {
 }
 const texto = () => rendered!.container.textContent ?? "";
 const tarjeta = (etiqueta: string): HTMLElement => {
-  const el = [...rendered!.container.querySelectorAll('[data-testid="stat-card-chip"]')].map((c) => c.parentElement!.parentElement!.parentElement as HTMLElement).find((t) => t.textContent?.includes(etiqueta));
+  const el = [...rendered!.container.querySelectorAll<HTMLElement>('[data-testid="stat-card"]')].find((t) => t.textContent?.includes(etiqueta));
   if (!el) throw new Error(`sin tarjeta ${etiqueta}`);
   return el;
 };
@@ -118,7 +118,7 @@ describe("ficha del agente de WhatsApp y voz", () => {
     stubApi(whatsapp());
     rendered = await montar(whatsappPage());
     expect((fetchMock.mock.calls[0] as [string])[0]).toBe("https://api.test/superadmin/agentes/whatsapp");
-    expect(rendered.container.querySelectorAll('[data-testid="stat-card-chip"]')).toHaveLength(4);
+    expect(rendered.container.querySelectorAll('[data-testid="stat-card"]')).toHaveLength(4);
     expect(tarjeta("Gastado").textContent).toContain("LLM US$8.00 · voz US$0.50");
     expect(tarjeta("Conversaciones").textContent).toContain("48");
     expect(tarjeta("Minutos de voz").textContent).toContain("12.5");

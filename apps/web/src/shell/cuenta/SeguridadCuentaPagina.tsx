@@ -77,10 +77,16 @@ export function SeguridadCuentaPagina({ apiBaseUrl, token, orgSlug, vertical, ti
       )}
 
       {extra?.({ onAviso: setAviso, onError: setError })}
-      <CorreoCard {...comunes} estado={estado} />
-      <ContrasenaCard {...comunes} estado={estado} />
-      <GoogleCard {...comunes} orgSlug={orgSlug} estado={estado} onCambio={recargar} />
-      <SesionesCard {...comunes} sesiones={sesiones} onCambio={recargar} />
+      <div className="grid g2 items-start">
+        <div className="stack min-w-0">
+          <CorreoCard {...comunes} estado={estado} />
+          <ContrasenaCard {...comunes} estado={estado} />
+        </div>
+        <div className="stack min-w-0">
+          <GoogleCard {...comunes} orgSlug={orgSlug} estado={estado} onCambio={recargar} />
+          <SesionesCard {...comunes} sesiones={sesiones} onCambio={recargar} />
+        </div>
+      </div>
     </PageContainer>
   );
 }

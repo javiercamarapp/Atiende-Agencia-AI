@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // i18n ES/EN — restaurantes, agente de WhatsApp (indicadores, conocimiento del negocio y etiquetas del editor). Con la consola en
-// espanol el DOM es identico con y sin IdiomaProvider; con EN (diseno ds3) las pantallas salen en ingles, sin claves crudas, y los
+// espanol el DOM es identico con y sin IdiomaProvider; con EN las pantallas salen en ingles, sin claves crudas, y los
 // datos del negocio (titulos y textos del conocimiento, sucursales) quedan tal cual.
 import { act } from "react";
 import type { ReactElement } from "react";
@@ -40,7 +40,6 @@ beforeAll(async () => {
 beforeEach(() => {
   window.localStorage.clear();
   window.history.replaceState(null, "", "/");
-  document.documentElement.dataset.diseno = "ds3";
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
@@ -57,7 +56,6 @@ afterEach(() => {
   rendered = undefined;
   vi.unstubAllGlobals();
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
 });
 
 async function montar(el: ReactElement): Promise<HTMLElement> {

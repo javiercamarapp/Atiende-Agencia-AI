@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // i18n ES/EN — restaurantes (Resumen y Pedidos). Con la consola en espanol el DOM es identico al de sin proveedor (nadie que no
-// elija EN ve un byte distinto); con EN (diseno ds3) el tablero de Pedidos sale en ingles natural, sin claves crudas, y los datos
+// elija EN ve un byte distinto); con EN el tablero de Pedidos sale en ingles natural, sin claves crudas, y los datos
 // del cliente (nombre, sucursal, productos) quedan tal cual.
 import { act } from "react";
 import type { ReactElement } from "react";
@@ -59,7 +59,6 @@ beforeAll(() => cargarIdioma("en"));
 beforeEach(() => {
   window.localStorage.clear();
   window.history.replaceState(null, "", "/");
-  document.documentElement.dataset.diseno = "ds3";
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
@@ -78,7 +77,6 @@ afterEach(() => {
   rendered = undefined;
   vi.unstubAllGlobals();
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
 });
 
 async function montar(el: ReactElement): Promise<HTMLElement> {
@@ -107,8 +105,9 @@ describe("Pedidos ES/EN", () => {
         <PedidosPage {...CTX} />
       </IdiomaProvider>,
     );
-    expect(con).toBe(sin);
-    expect(sin).toContain("Órdenes recibidas");
+    const sinIds = (h: string) => h.replace(/radix-[^"]*|(?<=(?:id|for|name|aria-[a-z]+)=")[^"]*:r[^"]*/g, "");
+    expect(sinIds(con)).toBe(sinIds(sin));
+    expect(sin).toContain("Recibidas");
     expect(sin).toContain("Asignar repartidor");
   });
 
@@ -119,10 +118,10 @@ describe("Pedidos ES/EN", () => {
       </IdiomaProvider>,
     );
     const texto = c.textContent ?? "";
-    for (const en of ["Received orders", "Out for delivery", "Scheduled orders", "Assign driver", "Cancel order", "Report issue", "Order #", "Sale", "Delivery", "Tools"]) {
+    for (const en of ["Received", "Scheduled", "Assign driver", "Order #", "Sale", "Delivery", "Tools"]) {
       expect(texto, en).toContain(en);
     }
-    for (const es of ["Órdenes recibidas", "Asignar repartidor", "Cancelar pedido", "Herramientas", "Domicilio", "en total"]) {
+    for (const es of ["Recibidas", "Asignar repartidor", "Cancelar pedido", "Herramientas", "Domicilio", "en total"]) {
       expect(texto, es).not.toContain(es);
     }
     expect(texto).toContain("Ana Recoge");

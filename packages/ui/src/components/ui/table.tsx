@@ -2,23 +2,34 @@ import * as React from "react";
 
 import { cn } from "../../lib/utils";
 
-const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(
-  ({ className, ...props }, ref) => (
-    <div className="relative w-full min-w-0 max-w-full overflow-x-auto">
-      <table ref={ref} className={cn("w-full caption-bottom text-sm tabular-nums", className)} {...props} />
+/** La tabla que no cabe se desplaza dentro de su contenedor, y ese contenedor se alcanza con el teclado. */
+const Table = React.forwardRef<HTMLTableElement, React.HTMLAttributes<HTMLTableElement>>(({ className, ...props }, ref) => {
+  const marco = React.useRef<HTMLDivElement>(null);
+  const [desplaza, setDesplaza] = React.useState(false);
+  React.useEffect(() => {
+    const el = marco.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const medir = () => setDesplaza(el.scrollWidth > el.clientWidth + 1);
+    const o = new ResizeObserver(medir);
+    o.observe(el);
+    if (el.firstElementChild) o.observe(el.firstElementChild);
+    return () => o.disconnect();
+  }, []);
+  return (
+    <div ref={marco} tabIndex={desplaza ? 0 : undefined} className="tbl-w w-full min-w-0">
+      <table ref={ref} className={cn("tbl caption-bottom", className)} {...props} />
     </div>
-  ),
-);
+  );
+});
 Table.displayName = "Table";
 
 const TableHeader = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  // Cabecera teñida como la de Rovaq (`color-mix(chart-5 7%, surface)`), con el azul de Atiende: --primary-soft (auditoria R2 #10).
-  ({ className, ...props }, ref) => <thead ref={ref} className={cn("[&_tr]:border-b [&_tr]:border-line2 [&_th]:bg-primary-soft [&_th:first-child]:rounded-l-lg [&_th:last-child]:rounded-r-lg", className)} {...props} />,
+  ({ className, ...props }, ref) => <thead ref={ref} className={cn(className)} {...props} />,
 );
 TableHeader.displayName = "TableHeader";
 
 const TableBody = React.forwardRef<HTMLTableSectionElement, React.HTMLAttributes<HTMLTableSectionElement>>(
-  ({ className, ...props }, ref) => <tbody ref={ref} className={cn("[&_tr:last-child]:border-0", className)} {...props} />,
+  ({ className, ...props }, ref) => <tbody ref={ref} className={cn(className)} {...props} />,
 );
 TableBody.displayName = "TableBody";
 
@@ -33,7 +44,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <tr
       ref={ref}
-      className={cn("border-b border-line2 transition-colors data-[state=selected]:bg-sunken hover:bg-canvas", className)}
+      className={cn("data-[state=selected]:bg-primary-soft", className)}
       {...props}
     />
   ),
@@ -45,8 +56,7 @@ const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<
     <th
       ref={ref}
       className={cn(
-        // th de Rovaq: Hanken (sans) 13/600 en --foreground-2, sin mayusculas ni mono (antes IBM Plex Mono 10 px MAYUSCULAS; auditoria R2 #10).
-        "px-3 py-2 text-left align-middle text-ui font-semibold text-foreground-2 [&:has([role=checkbox])]:pr-0",
+        "align-middle [&:has([role=checkbox])]:pr-0",
         className,
       )}
       {...props}
@@ -57,7 +67,7 @@ TableHead.displayName = "TableHead";
 
 const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement>>(
   ({ className, ...props }, ref) => (
-    <td ref={ref} className={cn("px-3 py-2 align-middle [&:has([role=checkbox])]:pr-0", className)} {...props} />
+    <td ref={ref} className={cn("align-middle [&:has([role=checkbox])]:pr-0", className)} {...props} />
   ),
 );
 TableCell.displayName = "TableCell";

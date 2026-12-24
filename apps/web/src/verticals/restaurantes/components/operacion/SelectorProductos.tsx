@@ -64,7 +64,7 @@ export function SelectorProductos({
       {lineas.length > 0 && (
         <ul className="space-y-3" aria-label={t("restaurantes.captura.productosPedido")}>
           {lineas.map((l, i) => (
-            <li key={`${l.productId}-${i}`} className="space-y-2 rounded-lg border border-border bg-card p-3">
+            <li key={`${l.productId}-${i}`} className="space-y-2 card p-3">
               <div className="flex items-center justify-between gap-2">
                 <p className="text-base font-medium text-foreground">{l.nombre}</p>
                 <p className="text-base text-muted-foreground">${formatMoney((precios.get(l.productId) ?? 0) * l.cantidad)}</p>

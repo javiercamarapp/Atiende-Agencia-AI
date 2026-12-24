@@ -100,7 +100,7 @@ export function AprobacionesPanel({
         const espera = minutosEsperando(s.solicitadaAt, ahoraMs);
         return (
           <Card key={s.id} data-testid={`solicitud-${s.id}`}>
-            <CardContent className="p-4">
+            <CardContent>
               <div className="flex flex-wrap justify-between gap-2">
                 <div>
                   <p className="m-0 font-semibold text-foreground">

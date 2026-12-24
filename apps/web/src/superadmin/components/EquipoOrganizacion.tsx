@@ -164,7 +164,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
         {datos?.disponible && (
           <>
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("superadmin.equipo.miembrosN", { n: datos.miembros.length })}</p>
+              <p className="text-xs font-semibold text-muted-foreground">{t("superadmin.equipo.miembrosN", { n: datos.miembros.length })}</p>
               {datos.miembros.length === 0 ? (
                 <EstadoVacio compacto titulo={t("superadmin.equipo.sinMiembrosTitulo")} mensaje={t("superadmin.equipo.sinMiembros")} />
               ) : (
@@ -186,7 +186,7 @@ export function EquipoOrganizacion({ apiBaseUrl, token, organizacionId }: { read
             </div>
 
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("superadmin.equipo.invitacionesN", { n: datos.invitaciones.length })}</p>
+              <p className="text-xs font-semibold text-muted-foreground">{t("superadmin.equipo.invitacionesN", { n: datos.invitaciones.length })}</p>
               {datos.invitaciones.length === 0 ? (
                 <p className="py-1.5 text-ui text-muted-foreground">{t("superadmin.equipo.sinInvitaciones")}</p>
               ) : (

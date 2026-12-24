@@ -119,23 +119,18 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, fetc
                   {t("restaurantes.cfo.sucursalDescartada", { lo: t(validas && validas.length > 0 ? "restaurantes.cfo.sucursalDescartadaSolo" : "restaurantes.cfo.sucursalDescartadaTodas") })}
                 </Callout>
               )}
-              <nav ref={navRef} aria-label={t("restaurantes.cfo.secciones")} className="-mx-1 overflow-x-auto px-1">
-                <ul className="flex min-w-max gap-1 border-b border-border">
+              <nav ref={navRef} aria-label={t("restaurantes.cfo.secciones")} className="scrollbar-none -mx-1 overflow-x-auto px-1">
+                <ul className="tabs mb-0 min-w-max flex-nowrap">
                   {PAGINAS_CFO.map((p) => {
                     const activa = p.slug === slugActual;
-                    const Icono = p.icono;
                     return (
                       <li key={p.slug}>
                         <Link
                           to={`${base}/cfo/${p.slug}?${tabParams.toString()}`}
                           aria-current={activa ? "page" : undefined}
                           data-testid={`pestana-${p.slug}`}
-                          className={cn(
-                            "inline-flex min-h-10 items-center gap-1.5 whitespace-nowrap border-b-2 px-3 text-ui font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                            activa ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground",
-                          )}
+                          className={cn("tab", activa && "on")}
                         >
-                          <Icono className="size-4" aria-hidden="true" strokeWidth={1.75} />
                           {p.etiqueta}
                         </Link>
                       </li>

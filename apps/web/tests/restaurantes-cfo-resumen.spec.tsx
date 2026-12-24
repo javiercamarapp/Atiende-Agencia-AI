@@ -42,7 +42,7 @@ describe("<CfoResumen /> · con datos", () => {
     const primera = tarjetas[0]!;
     expect(primera.getAttribute("data-destacada")).toBe("1");
     expect(tarjetas[1]!.getAttribute("data-destacada")).toBeNull();
-    expect(primera.querySelector("[data-testid=odometro]")).not.toBeNull();
+    expect(primera.textContent).toContain("En juego");
     expect(primera.textContent).toContain("Por qué importa");
     expect(primera.textContent).toContain("Impacto: $");
     expect(primera.querySelector("[data-testid=hallazgo-cifra]")!.textContent!.length).toBeGreaterThan(0);

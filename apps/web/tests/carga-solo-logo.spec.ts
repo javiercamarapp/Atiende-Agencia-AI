@@ -1,4 +1,4 @@
-// ds3 / 2.2 -- trinquete de la carga: el unico estado de carga visible es CargandoLogo. Cuenta, por archivo, las ocurrencias de
+// trinquete de la carga: el unico estado de carga visible es CargandoLogo. Cuenta, por archivo, las ocurrencias de
 // `animate-spin|animate-pulse|Skeleton|Loader2` fuera de la implementacion (ver REGLA_CARGA_SOLO_LOGO) y exige que no suban. Cuando bajan, el
 // baseline baja con ellas (`carga-solo-logo-baseline.json`); en el retiro del diseno actual (lote 12) debe quedar vacio.
 import { readFileSync } from "node:fs";
@@ -14,7 +14,7 @@ const fuentes = cargarFuentesRepo(raizRepo);
 const actual = conteoCargaPorArchivo(fuentes);
 const suma = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
 
-describe("trinquete: la carga solo se pinta con CargandoLogo (ds3 / 2.2)", () => {
+describe("trinquete: la carga solo se pinta con CargandoLogo  ", () => {
   it("escanea el codigo real (no pasa en vacio) y la implementacion existe", () => {
     expect(fuentes.length).toBeGreaterThan(300);
     for (const ruta of ARCHIVOS_IMPLEMENTACION_CARGA) expect(fuentes.some((f) => f.ruta === ruta), ruta).toBe(true);

@@ -2,6 +2,7 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Cierre del dia y resumen semanal: KPIs, canales, dias, pendientes por generar y definiciones. Ingles: `en/restaurantes/cierres.ts`. */
 export const restaurantesCierres = {
+  "restaurantes.cierres.grafica.ventas": "Ventas por cierre",
   "restaurantes.cierres.canal.web": "Pedido en línea (histórico)",
   "restaurantes.cierres.canal.voice": "Llamada",
   "restaurantes.cierres.canal.admin": "Capturado por el equipo",

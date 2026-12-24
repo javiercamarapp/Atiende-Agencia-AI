@@ -1,7 +1,6 @@
 import { cn } from "../lib/utils";
 import { CargandoLogo } from "./CargandoLogo";
 import { CifraTexto } from "./Cifra";
-import { Card } from "./ui/card";
 import { useT } from "../i18n/proveedor";
 import type { Traductor } from "../i18n/traducir.ts";
 import { datos } from "../i18n/mensajes/datos.ts";
@@ -37,8 +36,10 @@ export interface StatCardProps {
    * circular, como en los Resumenes de las verticales. El resto (cifra, pie punteado, delta en texto) es identico.
    */
   variante?: StatCardVariante;
+  /** `dark` = la cifra protagonista en azul (una por fila); `acc` = filete azul. */
+  tono?: "dark" | "acc";
   /**
-   * ds3 (Rovaq KindBadge): sello «● Observado · fuente · cuando». Solo se pinta si la pagina sabe de verdad de donde sale la cifra
+   * Sello: sello «● Observado · fuente · cuando». Solo se pinta si la pagina sabe de verdad de donde sale la cifra
    * (nunca se infiere aqui). Sin la bandera queda oculto.
    */
   sello?: StatCardSello;
@@ -57,45 +58,33 @@ const CLASE_SELLO: Record<StatCardSello["clase"], string> = { observado: "Observ
 
 export type StatCardVariante = "marca" | "neutra";
 
-/**
- * KPI de dos capas de Likida (admin/ui/kit.tsx:160-208): tarjeta exterior blanca
- * (`card p-2`) con una tarjeta interior de borde fino (icono en circulo azul de
- * Atiende, etiqueta gris, cifra grande) y, debajo, un pie tras divisor punteado.
- * Con la disciplina de "nunca inventar una cifra": sin dato real muestra "—" y dice por que.
- */
-export function StatCard({ icon: Icon, label, value, nota, delta, deltaNota: deltaNotaProp, sinDato, cargando = false, variante = "marca", sello, className }: StatCardProps) {
+/** Cifra con su etiqueta y una linea de apoyo. Sin dato real muestra «—» y dice por que; nunca inventa un 0. */
+export function StatCard({ icon: Icon, label, value, nota, delta, deltaNota: deltaNotaProp, sinDato, cargando = false, tono, sello, className }: StatCardProps) {
   const mostrarSinDato = Boolean(sinDato);
-  // CargandoLogo es un div role=status: no puede vivir dentro de un <p>.
   const Valor = cargando ? "div" : "p";
   const t = useT(datos);
   const deltaNota = deltaNotaProp ?? t("datos.kpi.vsPeriodoAnterior");
   const pie = pieDe({ t, mostrarSinDato, sinDato, delta, deltaNota, nota });
   return (
-    <Card className={cn("ds3-stat flex h-full min-w-0 flex-col p-2", className)} aria-busy={cargando || undefined}>
-      <div className="ds3-stat-inner min-w-0 rounded-xl border border-line2 bg-canvas px-3 py-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <div data-testid="stat-card-chip" className={cn("ds3-stat-chip flex size-7 shrink-0 items-center justify-center bg-primary text-primary-foreground", variante === "neutra" ? "rounded-lg" : "rounded-full")}>
-            <Icon className="size-[15px]" strokeWidth={1.75} />
-          </div>
-          <span className="ds3-stat-label line-clamp-2 min-w-0 flex-1 text-ui text-muted-foreground">{label}</span>
-        </div>
-        <Valor
-          className={cn("ds3-stat-valor mt-0.5 min-w-0 truncate font-display text-xl font-semibold leading-tight tabular-nums", mostrarSinDato ? "text-faint" : "text-foreground", cargando && "flex min-h-7 items-center")}
-          title={mostrarSinDato || cargando ? undefined : value}
-          aria-label={mostrarSinDato ? t("datos.sinDato", { etiqueta: label }) : undefined}
-        >
-          {cargando ? <CargandoLogo tamano="linea" etiqueta={t("datos.cargandoEtiqueta", { etiqueta: label })} /> : mostrarSinDato ? "—" : <CifraTexto texto={value} />}
-        </Valor>
-      </div>
-      {/* El espaciador alinea los pies en una fila de tarjetas parejas aunque una etiqueta envuelva a dos lineas. */}
-      <div className="grow" />
-      {pie && <div aria-hidden={cargando || undefined} className={cn("ds3-stat-pie mx-1.5 mt-1.5 border-t border-dashed border-line2 pt-1.5 text-xs", cargando && "invisible")}>{pie}</div>}
+    <div data-testid="stat-card" className={cn("kpi h-full", tono === "dark" && "dark", tono === "acc" && "acc", className)} aria-busy={cargando || undefined}>
+      <span className="kpi-l">
+        <Icon className="size-[15px] shrink-0 opacity-80" strokeWidth={1.8} aria-hidden="true" />
+        <span className="line-clamp-2 min-w-0">{label}</span>
+      </span>
+      <Valor
+        className="kpi-v"
+        title={mostrarSinDato || cargando ? undefined : value}
+        aria-label={mostrarSinDato ? t("datos.sinDato", { etiqueta: label }) : undefined}
+      >
+        {cargando ? <CargandoLogo tamano="linea" etiqueta={t("datos.cargandoEtiqueta", { etiqueta: label })} /> : mostrarSinDato ? <span className="sd">—</span> : <CifraTexto texto={value} />}
+      </Valor>
+      {pie && <div aria-hidden={cargando || undefined} className={cn("kpi-s", cargando && "invisible")}>{pie}</div>}
       {sello && !cargando && !mostrarSinDato && (
-        <p data-testid="stat-card-sello" data-clase={sello.clase} className="ds3-sello hidden mx-1.5 mt-1">
+        <p data-testid="stat-card-sello" data-clase={sello.clase} className="kpi-s">
           {[CLASE_SELLO[sello.clase], sello.fuente, sello.cuando].filter(Boolean).join(" · ")}
         </p>
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -114,24 +103,24 @@ function pieDe({
   deltaNota: string;
   nota?: string;
 }): React.ReactNode {
-  if (mostrarSinDato) return <p className="text-faint">{sinDato}</p>;
+  if (mostrarSinDato) return <p>{sinDato}</p>;
   if (delta) {
     const cero = delta.pct === 0;
     return (
       <p className="flex min-w-0 items-baseline gap-1.5">
-        <span data-tono={cero ? "neutro" : delta.bueno ? "bueno" : "malo"} className={cn("ds3-delta shrink-0 font-medium tabular-nums", cero ? "text-faint" : delta.bueno ? "text-success" : "text-destructive")}>
+        <span data-tono={cero ? "neutro" : delta.bueno ? "bueno" : "malo"} className={cn("delta shrink-0", !cero && (delta.bueno ? "up" : "down"))}>
           {cero ? "" : delta.pct > 0 ? "↑ " : "↓ "}
           {Math.abs(delta.pct)}%
         </span>
-        <span className="truncate text-faint">{cero ? t("datos.kpi.sinCambio") : deltaNota}</span>
+        <span className="truncate">{cero ? t("datos.kpi.sinCambio") : deltaNota}</span>
       </p>
     );
   }
   if (nota) {
     const t = nota.trim();
-    return <p className={t.startsWith("+") ? "text-success" : t.startsWith("-") ? "text-destructive" : "text-faint"}>{nota}</p>;
+    return <p className={t.startsWith("+") ? "delta up" : t.startsWith("-") ? "delta down" : undefined}>{nota}</p>;
   }
-  if (delta === null) return <p className="text-faint">{t("datos.kpi.sinComparable")}</p>;
+  if (delta === null) return <p>{t("datos.kpi.sinComparable")}</p>;
   return null;
 }
 

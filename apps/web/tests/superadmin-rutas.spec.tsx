@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import { SuperAdminShell } from "../src/superadmin/SuperAdminShell.tsx";
 import { MOVIL_SUPERADMIN, PAGINAS_SUPERADMIN, PARTE_DIARIO, REDIRECCIONES_SUPERADMIN, RUTAS_SIN_MENU } from "../src/superadmin/rutas.ts";
-import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { installMatchMediaStub, installMemoryLocalStorage } from "./test-utils/memory-storage.ts";
 
 vi.mock("../src/lib/useNotifications.ts", () => ({
@@ -112,36 +112,24 @@ describe("mapa de rutas del superadmin (rutas.ts)", () => {
   });
 });
 
-describe("barra superior del superadmin (SuperAdminShell)", () => {
-  // Rediseño estilo Skipper: una sola seccion => los siete destinos van en linea como enlaces directos (sin menus ni acordeon).
-  const barra = (root: HTMLElement) => root.querySelector('[data-testid="barra-grupos"]')!;
-  it("pinta las siete paginas planas, sin menus de grupo", async () => {
+describe("menú del superadmin (SuperAdminShell)", () => {
+  it("las siete páginas van en línea, sin menús, y la actual queda marcada", async () => {
     rendered = await renderShell("/superadmin/operacion");
-    expect(barra(rendered.container).querySelectorAll("button.ds3-grupo-btn")).toHaveLength(0);
-    const enlaces = [...barra(rendered.container).querySelectorAll("a.ds3-grupo-btn")].map((a) => [a.getAttribute("href"), a.textContent?.trim()]);
-    expect(enlaces).toEqual(MENU);
-  });
-
-  it("fuera del menu solo esta la campana de Notificaciones (Costos de IA es la pagina Consumo y costos del menu)", async () => {
-    rendered = await renderShell("/superadmin");
-    const b = barra(rendered.container);
-    const navHrefs = new Set([...b.querySelectorAll("a.ds3-grupo-btn")].map((a) => a.getAttribute("href")));
-    const fuera = [...b.querySelectorAll("a")].map((a) => a.getAttribute("href")).filter((h) => !navHrefs.has(h));
-    expect(fuera).toEqual(["/superadmin/notificaciones"]);
+    const enlaces = [...rendered.container.querySelectorAll(".sk-gmenu a")];
+    expect(enlaces.map((a) => [a.getAttribute("href"), a.textContent?.trim()])).toEqual(MENU);
+    expect(rendered.container.querySelectorAll(".sk-gmenu .sk-dd")).toHaveLength(0);
+    expect(enlaces.filter((a) => a.getAttribute("aria-current") === "page").map((a) => a.getAttribute("href"))).toEqual(["/superadmin/operacion"]);
   });
 
   it("el menu de cuenta muestra el nombre (no el correo) y SUPERADMIN; sin nombre cae al correo", async () => {
     rendered = await renderShell("/superadmin");
-    click(barra(rendered.container).querySelector<HTMLButtonElement>("button.ds3-circulo-avatar")!);
-    let menu = document.body.querySelector(".ds3-cuenta-menu")!;
-    expect(menu.textContent).toContain("Ana Root");
-    expect(menu.textContent).not.toContain("root@example.com");
-    expect(menu.textContent?.toLowerCase()).toContain("superadmin");
+    let cuenta = rendered.container.querySelector(".sk-user")!;
+    expect(cuenta.textContent).toContain("Ana Root");
+    expect(cuenta.textContent).not.toContain("root@example.com");
+    expect(cuenta.textContent?.toLowerCase()).toContain("superadmin");
     rendered.unmount();
     rendered = await renderShell("/superadmin", { token: "tok", refreshToken: "reftok", email: "root@example.com" });
-    click(barra(rendered.container).querySelector<HTMLButtonElement>("button.ds3-circulo-avatar")!);
-    menu = document.body.querySelector(".ds3-cuenta-menu")!;
-    expect(menu.textContent).toContain("root@example.com");
+    cuenta = rendered.container.querySelector(".sk-user")!;
+    expect(cuenta.textContent).toContain("root@example.com");
   });
 });
-

@@ -1,1145 +1,242 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap');
-
+/*
+ * Atiende · sistema visual ÚNICO (decisión de Javier, 23-dic-2026): el diseño del panel de Likida (Urbanist, píldora superior, riel
+ * flotante, tarjetas de 24 px, cifras que cuentan, gráficas que se dibujan) en azul y blanco, con el logo de Atiende y el esqueleto por
+ * tareas del portal de Rappi. Sustituye por completo a las capas anteriores (Likida gris y ámbito restaurantes).
+ *   · index.css          tokens, reglas de elemento y utilidades de movimiento
+ *   · estilo/piezas.css  marco y piezas (.card, .kpi, .btn, .tab, .chip, .badge, .tbl, .chart…)
+ * Solo modo claro. Movimiento siempre bajo prefers-reduced-motion: no-preference.
+ */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/*
- * ===========================================================================
- * Tokens de Atiende: neutrales, fondo "gris sumido", tipografia, radios,
- * sombras y hairlines IDENTICOS a Likida (spec work/spec-diseno-likida-atiende.md,
- * UNI-0). Una sola capa, sin bandera: el modo claro es :root y el oscuro .dark
- * (clase que pone ThemeSelector).
- *
- * El AZUL de marca de Atiende NO cambia (decision final de Javier, 1-oct):
- * --primary / --ring / --sidebar-primary / --sidebar-ring (boton primario, foco,
- * pestana y pildora activas, enlaces) y --marca-atiende (logo) siguen azules.
- * Donde Likida usa tinta negra como acento, Atiende usa ese azul con la misma
- * forma. Las paletas de estado (success / warning / info / destructive)
- * tambien son las de Atiende; solo el rojo del modo oscuro se aclara para
- * llegar a AA (ver abajo).
- *
- * Neutrales (Likida, globals.css): --background = --bg, --sunken = --g1 del
- * tema neutro, --canvas, --card = --surface, --border = --line, --line2,
- * --foreground = --ink, --foreground-2 = --ink2, --muted-foreground = --muted,
- * --faint, sombras --shadow-card / --shadow-pop.
- *
- * Unica desviacion de contraste respecto a Likida: --input (borde de campo de
- * formulario) = #8a8a93, 3.42:1 sobre blanco (WCAG 1.4.11, 3:1). Likida usa su
- * hairline #ececef (1.18:1), que no llega; Javier aprobo la desviacion
- * (1-oct, decision 3). --border sigue siendo el hairline de Likida.
- *
- * Contrastes WCAG verificados por packages/ui/tests/tokens-likida.spec.ts.
- * ===========================================================================
- */
 @layer base {
   :root {
-    --background: 240 33% 98.8%;
-    --foreground: 18 27.8% 7.1%;
-    --foreground-2: 240 5.3% 26.1%;
+    /* ---- Paleta del diseño (hex, la usan las piezas) ---- */
+    --accent-c: #1d4ed8;
+    --accent-h: #1a3fb0;
+    --accent-soft: #e6eeff;
+    --ink: #0f1f4b;
+    --ink2: #2b3b69;
+    --txt: #35446f;
+    --muted-c: #55638c;
+    --bg: #f4f7fe;
+    --bg2: #e3ebfb;
+    --panel: #ffffff;
+    --panel2: #f6f9ff;
+    --line: #e0e8f8;
+    --line-2: #c9d7f3;
+    --oscuro-1: #2857e0;
+    --oscuro: #13297a;
+    --on-oscuro: #ffffff;
+    --on-oscuro-2: #d3e0ff;
+    --oscuro-line: rgba(255, 255, 255, 0.22);
+    --ok: #16784a;
+    --ok-bg: #e9f8f0;
+    --warn: #86580d;
+    --warn-bg: #fff6e0;
+    --bad: #ac2440;
+    --bad-bg: #fdeef0;
+    --senal: #c4264a;
+    --btn-soft: #edf3ff;
+    --btn-soft-hover: #dde8ff;
+    --seg-activo-bg: #dbe7ff;
+    --chip-gris-bg: #e6edfb;
+    --serie-1: #1d4ed8;
+    --serie-2: #8fb2f7;
+    --serie-3: #1c3a8c;
+    --serie-4: #bfd4fc;
+    --serie-5: #4d7eee;
+    --serie-6: #dae6fe;
+    --serie-borde: #6f8fd6;
+    --radius-c: 24px;
+    --radius-m: 16px;
+    --radius-s: 12px;
+    --pad: 28px;
+    --gap: 16px;
+    --h1: 34px;
+    --shadow-flota: 0 18px 40px -20px rgba(18, 38, 110, 0.34);
+    --shadow-s: 0 1px 2px rgba(18, 38, 110, 0.04);
+    --h-ctl: 36px;
+    --h-btn: 34px;
+    --h-chip: 28px;
+    --h-tab: 32px;
+    --h-row: 32px;
+    --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --t: 180ms;
+    --top-h: 64px;
+    --rail-w: 60px;
 
-    /* Gris sumido (fondo de la columna de contenido), lienzo y hairline fuerte. */
-    --sunken: 240 4.8% 95.9%;
-    --canvas: 240 9% 97.8%;
-    --line2: 240 6% 90%;
-    --faint: 240 4.1% 43.3%;
-
+    /* ---- Los mismos colores como tokens HSL de Tailwind ---- */
+    --background: 222 83% 97.6%;
+    --canvas: 222 83% 97.6%;
+    --sunken: 222 83% 97.6%;
     --card: 0 0% 100%;
-    --card-foreground: 18 27.8% 7.1%;
-
+    --card-foreground: 224 67% 18%;
     --popover: 0 0% 100%;
-    --popover-foreground: 18 27.8% 7.1%;
-
-    /* Azul de marca de Atiende (sin cambio). */
+    --popover-foreground: 224 67% 18%;
+    --foreground: 224 67% 18%;
+    --foreground-2: 224 35% 32%;
+    --texto-cuerpo: 224 35% 32%;
+    --muted: 220 75% 95%;
+    --muted-foreground: 225 24% 44%;
+    --faint: 225 24% 44%;
+    --soft: 220 100% 96.5%;
+    --secondary: 220 100% 96.5%;
+    --secondary-foreground: 224 67% 18%;
+    --accent: 220 100% 96.5%;
+    --accent-foreground: 224 67% 18%;
+    --border: 220 63% 92.5%;
+    --border-strong: 220 64% 87%;
+    --line2: 220 64% 87%;
+    --input: 224 22% 56%;
+    --control-off: 224 22% 56%;
+    --ring: 224 76% 48%;
     --primary: 224 76% 48%;
     --primary-foreground: 0 0% 100%;
-
-    /* secondary y muted = fondo de chip/hover neutro de Likida. */
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 18 27.8% 7.1%;
-
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 220 9.8% 42.2%;
-
-    /* accent = hover de ghost/menus (en Likida es el canvas), no el azul. */
-    --accent: 240 9% 97.8%;
-    --accent-foreground: 18 27.8% 7.1%;
-
-    --destructive: 352 83% 41%;
-    --destructive-foreground: 0 0% 100%;
-
-    --border: 240 9% 93.1%;
-    --input: 240 4% 55.9%;
-    --ring: 224 76% 48%;
-
-    --radius: 1rem;
-
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.12);
-    --shadow-elevated: 0 1px 2px rgba(0, 0, 0, 0.05), 0 12px 32px -8px rgba(0, 0, 0, 0.18);
-    /* Controles "hundidos" (SelectorSucursal): sombra interior sutil, y mas honda con la lista abierta. */
-    --shadow-hundido: inset 0 1px 2px rgba(0, 0, 0, 0.06);
-    --shadow-hundido-abierto: inset 0 1px 3px rgba(0, 0, 0, 0.12);
-
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 18 27.8% 7.1%;
-    --sidebar-primary: 224 76% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 240 4.8% 95.9%;
-    --sidebar-accent-foreground: 18 27.8% 7.1%;
-    --sidebar-border: 240 9% 93.1%;
-    --sidebar-ring: 224 76% 48%;
-
-    /* Logo de Atiende (excepcion de marca: solo lo usa AtiendeLogo). */
-    --marca-atiende: 224 76% 48%;
-    /* Final de la franja de los formularios (secondary del repo suelto). */
-    --franja-fin: 224 76% 48%;
-
-    /* Rampa neutra de graficas (--g1..--g5 de Likida). */
-    --chart-1: 240 4.8% 95.9%;
-    --chart-2: 240 5.9% 90%;
-    --chart-3: 240 5% 64.9%;
-    --chart-4: 240 5.3% 26.1%;
-    --chart-5: 240 5.9% 10%;
-    /* Serie de ventas/ingresos del Resumen del repo suelto (AdminDashboard: hsl(142 71% 45%)). */
-    --chart-ventas: 142 71% 45%;
-
-    /* Odometro (contador retro de Likida): degradado de cada digito y raya central. */
-    --odometro-a: #262626;
-    --odometro-b: #141414;
-    --odometro-raya: rgba(0, 0, 0, 0.5);
-
-    /* Semanticos: estado de negocio (paleta de Atiende). Texto = --x sobre fondo = --x-tint. */
-    --success: 142 71% 25%;
-    --success-tint: 142 60% 92%;
-    --warning: 28 90% 26%;
-    --warning-tint: 40 96% 90%;
-    --info: 219 65% 36%;
-    --info-tint: 219 70% 95%;
-    --destructive-tint: 352 80% 95%;
-    /* Trazo de controles de formulario (checkbox, track de Switch apagado):
-       >= 3:1 sobre el fondo y la tarjeta (WCAG 1.4.11). */
-    --control-off: 240 3.8% 46.1%;
-
-    /* Tipografia de Likida: Inter / Inter Tight / IBM Plex Mono. */
-    --font-body: "Inter", system-ui, sans-serif;
-    --font-sans: "Inter", system-ui, sans-serif;
-    --font-display: "Inter Tight", "Inter", sans-serif;
-    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
-
-    /* Escala tipografica (tamano / interlineado) = Tailwind v4 de Likida. Los
-       tamanos arbitrarios de Likida (10 / 11 / 12.5 / 13 / 17 px) llevan nombre
-       en el preset (2xs, eyebrow, pill, ui, widget) con interlineado 1.5. */
-    --text-2xs: 0.625rem;
-    --text-2xs-lh: 1.5;
-    --text-eyebrow: 0.6875rem;
-    --text-eyebrow-lh: 1.5;
-    --text-pill: 0.78125rem;
-    --text-pill-lh: 1.5;
-    --text-ui: 0.8125rem;
-    --text-ui-lh: 1.5;
-    --text-widget: 1.0625rem;
-    --text-widget-lh: 1.5;
-    --text-xs: 0.75rem;
-    --text-xs-lh: 1rem;
-    --text-sm: 0.875rem;
-    --text-sm-lh: 1.25rem;
-    --text-base: 1rem;
-    --text-base-lh: 1.5rem;
-    --text-lg: 1.125rem;
-    --text-lg-lh: 1.75rem;
-    --text-xl: 1.25rem;
-    --text-xl-lh: 1.75rem;
-    --text-2xl: 1.5rem;
-    --text-2xl-lh: 2rem;
-    --text-display: clamp(2rem, 4vw, 2.875rem);
-    --text-display-lh: 1.1;
-
-    /* Radios de Likida: rounded-lg = 16 px, rounded-md = 12 px (preset). Con
-       nombre: tarjeta, campo, dialogo y shell = 16 px; control = pildora. */
-    --radius-control: 9999px;
-    --radius-field: 1rem;
-    --radius-card: 1rem;
-    --radius-shell: 1rem;
-    --radius-dialog: 1rem;
-
-    /* Alto de controles = el de Likida (h-8 / h-9 / h-10). */
-    --control-sm: 2rem;
-    --control-md: 2.25rem;
-    --control-lg: 2.5rem;
-    /* Pestaña y chip: alturas propias (el ambito restaurantes las compacta a 32 / 28; con dedo, 44). */
-    --control-pestana: 2.25rem;
-    --control-chip: 1.75rem;
-
-    /* Motion: easing de la landing + duraciones. */
-    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
-    --dur-instant: 80ms;
-    --dur-fast: 150ms;
-    --dur-base: 250ms;
-    --dur-slow: 400ms;
-    --dur-enter: 600ms;
-
-    /* Utilidades safe-area (notch/home-indicator). */
-    --safe-area-top: env(safe-area-inset-top, 0px);
-    --safe-area-bottom: env(safe-area-inset-bottom, 0px);
-
-    /* Color de la vertical (Atiende solo opera restaurantes): contraste >= 3:1 (WCAG 1.4.11) sobre --card y
-       --canvas en claro y en oscuro; lo verifica packages/ui/tests/tokens-vertical.spec.ts. Es el unico lugar
-       donde se define: las pantallas leen el token, nunca un hex. */
-    --vertical-restaurantes: 14 82% 44%;
-
-    /* Familia "del repo suelto" (AMBITO restaurantes, ver el bloque html[data-ambito] mas abajo). Se definen aqui
-       para que existan siempre; las clases `rest:` que los usan no hacen nada fuera de restaurantes.
-       solido = el `terracotta` del original (azul 224 76% 48%): toast, superficie del menu. menu-activo = fondo del
-       elemento resaltado del menu (en el original es el MISMO azul que la superficie y no se ve: aqui es un tono mas oscuro).
-       destructive-solido = rojo del boton destructivo (blanco encima >= 4.5:1; --destructive sirve de texto). */
-    --solido: 224 76% 48%;
-    --solido-foreground: 0 0% 100%;
-    --menu-activo: 0 0% 100%;
-    --menu-activo-foreground: 224 76% 48%;
-    --destructive-solido: 352 83% 41%;
-    --destructive-solido-foreground: 0 0% 100%;
-    --scrim: hsl(0 0% 0% / 0.8);
-    --radius-menu: 1rem;
-    --radius-item: 0.75rem;
-    --shadow-boton: 0 0 0 0 transparent;
-
-    /* ---- Lote 1.1 (rediseno ds3): tokens PRE-DECLARADOS con el valor del diseno ACTUAL. Ningun componente los
-       consume todavia (cero cambio visual); el bloque html[data-diseno="ds3"] del lote 1.2 les pone el valor nuevo.
-       --sunken, --font-sans, --font-mono, --dur-fast/base/slow y --chart-1..5 ya existian y NO se tocan. ---- */
-    --soft: 240 4.8% 95.9%; /* = --muted */
-    --border-strong: 240 6% 90%; /* = --line2 */
-    --action: 224 76% 48%; /* hoy la accion principal es el azul de marca */
-    --action-foreground: 0 0% 100%;
-    --action-hover: 224 76% 43%;
-    --primary-soft: 224 76% 95%;
-    --primary-soft-hover: 224 76% 91%;
+    --primary-soft: 221 100% 95%;
+    --primary-soft-hover: 220 100% 93%;
     --primary-ink: 224 76% 36%;
-    --success-ink: 142 71% 25%; /* = --success */
-    --warning-ink: 28 90% 26%; /* = --warning */
-    --danger-tint: 352 80% 95%; /* = --destructive-tint */
-    --danger-ink: 352 83% 41%; /* = --destructive */
-    --info-ink: 219 65% 36%; /* = --info */
-    /* Series 6..8: sin color nuevo todavia, repiten la rampa neutra actual (4, 3 y 5). --chart-soft-n = tinte opaco
-       (--muted); --on-chart-n = el de mayor contraste entre tinta y blanco sobre --chart-n. */
-    --chart-6: 240 5.3% 26.1%;
-    --chart-7: 240 5% 64.9%;
-    --chart-8: 240 5.9% 10%;
-    --chart-soft-1: 240 4.8% 95.9%;
-    --chart-soft-2: 240 4.8% 95.9%;
-    --chart-soft-3: 240 4.8% 95.9%;
-    --chart-soft-4: 240 4.8% 95.9%;
-    --chart-soft-5: 240 4.8% 95.9%;
-    --chart-soft-6: 240 4.8% 95.9%;
-    --chart-soft-7: 240 4.8% 95.9%;
-    --chart-soft-8: 240 4.8% 95.9%;
-    --on-chart-1: 18 27.8% 7.1%;
-    --on-chart-2: 18 27.8% 7.1%;
-    --on-chart-3: 18 27.8% 7.1%;
-    --on-chart-4: 0 0% 100%;
-    --on-chart-5: 0 0% 100%;
-    --on-chart-6: 0 0% 100%;
-    --on-chart-7: 18 27.8% 7.1%;
-    --on-chart-8: 0 0% 100%;
-    --control-xs: 1.5rem;
-    --pad-card: 1rem; /* = p-4 de Card */
-    --gap-bloque: 0.75rem;
-    --header-h: 3rem;
-    --sidebar-w: 14.5rem; /* = lg:w-[232px] de Sidebar */
-    --sidebar-w-rail: 4.5rem; /* = w-[72px] */
-    --bottomnav-h: 3.5rem; /* = min-h-14 de BottomNav */
-    --nav-total: calc(var(--bottomnav-h) + env(safe-area-inset-bottom, 0px) + 0.75rem);
-    --shadow-pop: 0 1px 2px rgba(0, 0, 0, 0.05), 0 12px 32px -8px rgba(0, 0, 0, 0.18); /* = --shadow-elevated */
-    --carga-panel-h: 10rem;
-  }
-
-  .dark {
-    --background: 240 10% 3.9%;
-    --foreground: 240 4.8% 95.9%;
-    --foreground-2: 240 4.9% 83.9%;
-
-    --sunken: 240 7% 11.4%;
-    --canvas: 240 10% 6.1%;
-    --line2: 240 6% 17.1%;
-    --faint: 240 3.5% 61%;
-
-    --card: 240 7% 8%;
-    --card-foreground: 240 4.8% 95.9%;
-
-    --popover: 240 7% 8%;
-    --popover-foreground: 240 4.8% 95.9%;
-
-    --primary: 213 82% 62%;
-    --primary-foreground: 240 7% 8%;
-
-    --secondary: 240 7% 11.4%;
-    --secondary-foreground: 240 4.8% 95.9%;
-
-    --muted: 240 7% 11.4%;
-    --muted-foreground: 240 4.7% 66.7%;
-
-    --accent: 240 10% 6.1%;
-    --accent-foreground: 240 4.8% 95.9%;
-
-    /* Rojo AA en oscuro: el de Atiende (matiz 352) aclarado; texto oscuro encima. */
-    --destructive: 352 85% 70%;
-    --destructive-foreground: 240 7% 8%;
-
-    --border: 240 7% 14.7%;
-    --input: 240 4% 45%;
-    --ring: 213 82% 62%;
-
-    --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.02);
-    --shadow-elevated: 0 0 0 1px rgba(255, 255, 255, 0.03);
-    --shadow-hundido: inset 0 1px 2px rgba(0, 0, 0, 0.4);
-    --shadow-hundido-abierto: inset 0 1px 3px rgba(0, 0, 0, 0.55);
-
-    --sidebar-background: 240 7% 8%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 213 82% 62%;
-    --sidebar-primary-foreground: 240 7% 8%;
-    --sidebar-accent: 240 7% 11.4%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 7% 14.7%;
-    --sidebar-ring: 213 82% 62%;
-
-    --marca-atiende: 213 82% 62%;
-    --franja-fin: 199 89% 55%;
-
-    --chart-1: 240 6.9% 11.4%;
-    --chart-2: 240 6.7% 17.6%;
-    --chart-3: 240 3.4% 45.5%;
-    --chart-4: 240 4.9% 83.9%;
-    --chart-5: 240 4.8% 95.9%;
-    --chart-ventas: 142 71% 45%;
-
-    /* Tintes oscuros OPACOS (mezcla del color sobre --card), no alfa: asi
-       admiten bg-success-tint y el contraste es medible. */
-    --success: 142 60% 65%;
-    --success-tint: 145 35% 19%;
-    --warning: 40 92% 65%;
-    --warning-tint: 40 40% 19%;
-    --info: 218 75% 68%;
-    --info-tint: 218 40% 20%;
-    --destructive-tint: 352 40% 20%;
-    --control-off: 240 4% 45%;
-
-    --vertical-restaurantes: 14 90% 64%;
-
-    --solido: 224 76% 48%;
-    --solido-foreground: 0 0% 100%;
-    --menu-activo: 216 45% 9%;
-    --menu-activo-foreground: 210 30% 95%;
-    /* El rojo del original en oscuro (352 75% 55%) da 4.30:1 con blanco: 50 % de luminosidad llega a 4.77:1. */
-    --destructive-solido: 352 75% 50%;
-    --destructive-solido-foreground: 0 0% 100%;
-
-    /* Lote 1.1: ver el comentario del bloque :root. */
-    --soft: 240 7% 11.4%; /* = --muted */
-    --border-strong: 240 6% 17.1%; /* = --line2 */
-    --action: 213 82% 62%;
-    --action-foreground: 240 7% 8%;
-    --action-hover: 213 82% 70%;
-    --primary-soft: 224 40% 14%;
-    --primary-soft-hover: 224 40% 18%;
-    --primary-ink: 217 91% 80%;
-    --success-ink: 142 60% 65%; /* = --success */
-    --warning-ink: 40 92% 65%; /* = --warning */
-    --danger-tint: 352 40% 20%; /* = --destructive-tint */
-    --danger-ink: 352 85% 70%; /* = --destructive */
-    --info-ink: 218 75% 68%; /* = --info */
-    --chart-6: 240 4.9% 83.9%;
-    --chart-7: 240 3.4% 45.5%;
-    --chart-8: 240 4.8% 95.9%;
-    --chart-soft-1: 240 7% 11.4%;
-    --chart-soft-2: 240 7% 11.4%;
-    --chart-soft-3: 240 7% 11.4%;
-    --chart-soft-4: 240 7% 11.4%;
-    --chart-soft-5: 240 7% 11.4%;
-    --chart-soft-6: 240 7% 11.4%;
-    --chart-soft-7: 240 7% 11.4%;
-    --chart-soft-8: 240 7% 11.4%;
-    --on-chart-1: 240 4.8% 95.9%;
-    --on-chart-2: 240 4.8% 95.9%;
-    --on-chart-3: 240 4.8% 95.9%;
-    --on-chart-4: 240 7% 8%;
-    --on-chart-5: 240 7% 8%;
-    --on-chart-6: 240 7% 8%;
-    --on-chart-7: 240 4.8% 95.9%;
-    --on-chart-8: 240 7% 8%;
-    --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.03); /* = --shadow-elevated */
-  }
-}
-
-/*
- * ===========================================================================
- * AMBITO RESTAURANTES (UNI-R0b): paleta, radios, alto de controles y movimiento IDENTICOS al repo suelto
- * (atiende-restaurantes: index.css + tailwind.config.ts; inventario token a token en
- * pm/paridad-visual/tokens-original-vs-monorepo.md). useAmbitoVertical("restaurantes") pone data-ambito="restaurantes"
- * en <html> para que tambien lo hereden los portales de Radix (modales, menus, toasts), que viven en <body>. Las otras
- * verticales no ponen el atributo: nada de aqui las toca. El SIDEBAR conserva la paleta de Likida: su <aside> lleva
- * data-ambito-base y el bloque `[data-ambito-base]` de abajo repone SUS valores (iguales a :root/.dark; el test
- * tokens-restaurantes.spec.ts lo exige). En oscuro el original es azul marino (216 45% 9%), no neutro.
- * Desviaciones de contraste (WCAG AA) frente al original, verificadas en ese spec:
- *   --input: el borde de campo del original (214 32% 91%) da 1.2:1; se usa 215 15% 54% (3.67:1, 1.4.11).
- *   --destructive-solido (oscuro): 352 75% 50% en vez de 352 75% 55% (blanco encima: 4.77:1 vs 4.30:1).
- *   --menu-activo: el original resalta con el mismo azul de la superficie (invisible); aqui es blanco (claro) / marino (oscuro): >= 3:1 contra la superficie (1.4.11).
- * ===========================================================================
- */
-@layer base {
-  html[data-ambito="restaurantes"] {
-    --background: 210 40% 98%;
-    --foreground: 216 50% 12%;
-    --foreground-2: 216 25% 26%;
-    --sunken: 210 40% 98%;
-    --canvas: 210 40% 98%;
-    --line2: 214 25% 84%;
-    --faint: 215 18% 43%;
-    --card: 0 0% 100%;
-    --card-foreground: 216 50% 12%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 216 50% 12%;
-    --secondary: 224 76% 48%;
-    --secondary-foreground: 0 0% 100%;
-    --muted: 210 30% 95%;
-    --muted-foreground: 215 18% 43%;
-    --accent: 224 76% 48%;
-    --accent-foreground: 0 0% 100%;
-    --border: 214 32% 91%;
-    --input: 215 15% 54%;
-    --shadow-card: 0 4px 24px -4px hsl(216 50% 12% / 0.08);
-    --shadow-elevated: 0 12px 40px -8px hsl(216 50% 12% / 0.15);
-    --shadow-boton: 0 10px 26px hsl(224 76% 48% / 0.26);
-    --radius-dialog: 0.75rem;
-    --radius-field: 0.625rem;
-    --radius-menu: 0.625rem;
-    --radius-item: 0.5rem;
-    --control-sm: 2.25rem;
-    --control-md: 2.5rem;
-    --control-lg: 3rem;
-    /* Compactacion pedida (sistema-visual §a.3): boton y campo conservan 36/40/48; pestaña 32 y chip 28; con dedo, 44 (bloque tactil). */
-    --control-pestana: 2rem;
-    --control-chip: 1.75rem;
-    --dur-fast: 200ms;
-    --dur-base: 200ms;
-    --ease-out: cubic-bezier(0, 0, 0.2, 1);
-    --scrim: hsl(0 0% 0% / 0.8);
-  }
-
-  html[data-ambito="restaurantes"].dark {
-    --background: 216 45% 9%;
-    --foreground: 210 30% 95%;
-    --foreground-2: 210 25% 82%;
-    --sunken: 216 45% 9%;
-    --canvas: 216 40% 11%;
-    --line2: 216 30% 25%;
-    --faint: 215 18% 62%;
-    --card: 216 40% 13%;
-    --card-foreground: 210 30% 95%;
-    --popover: 216 40% 11%;
-    --popover-foreground: 210 30% 95%;
-    --primary-foreground: 216 45% 9%;
-    --secondary: 199 89% 55%;
-    --secondary-foreground: 216 45% 9%;
-    --muted: 216 30% 18%;
-    --muted-foreground: 215 18% 65%;
-    --accent: 199 89% 55%;
-    --accent-foreground: 216 45% 9%;
-    --destructive-foreground: 216 45% 9%;
-    --border: 216 30% 20%;
-    --input: 216 15% 48%;
-  }
-
-  /* Repone la paleta de Likida DENTRO del sidebar (y solo ahi). Debe igualar :root / .dark en cada token. */
-  [data-ambito-base] {
-    color: hsl(var(--foreground));
-    --accent: 240 9% 97.8%;
-    --accent-foreground: 18 27.8% 7.1%;
-    --background: 240 33% 98.8%;
-    --border: 240 9% 93.1%;
-    --canvas: 240 9% 97.8%;
-    --card: 0 0% 100%;
-    --card-foreground: 18 27.8% 7.1%;
-    --control-chip: 1.75rem;
-    --control-lg: 2.5rem;
-    --control-md: 2.25rem;
-    --control-pestana: 2.25rem;
-    --control-sm: 2rem;
-    --destructive-foreground: 0 0% 100%;
-    --dur-base: 250ms;
-    --dur-fast: 150ms;
-    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-    --faint: 240 4.1% 43.3%;
-    --foreground: 18 27.8% 7.1%;
-    --foreground-2: 240 5.3% 26.1%;
-    --input: 240 4% 55.9%;
-    --line2: 240 6% 90%;
-    --muted: 240 4.8% 95.9%;
-    --muted-foreground: 220 9.8% 42.2%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 18 27.8% 7.1%;
-    --primary-foreground: 0 0% 100%;
-    --radius-dialog: 1rem;
-    --radius-field: 1rem;
-    --radius-item: 0.75rem;
-    --radius-menu: 1rem;
-    --scrim: hsl(0 0% 0% / 0.8);
-    --secondary: 240 4.8% 95.9%;
-    --secondary-foreground: 18 27.8% 7.1%;
-    --shadow-boton: 0 0 0 0 transparent;
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.04), 0 8px 24px -12px rgba(0, 0, 0, 0.12);
-    --shadow-elevated: 0 1px 2px rgba(0, 0, 0, 0.05), 0 12px 32px -8px rgba(0, 0, 0, 0.18);
-    --sunken: 240 4.8% 95.9%;
-  }
-  .dark [data-ambito-base] {
-    color: hsl(var(--foreground));
-    --accent: 240 10% 6.1%;
-    --accent-foreground: 240 4.8% 95.9%;
-    --background: 240 10% 3.9%;
-    --border: 240 7% 14.7%;
-    --canvas: 240 10% 6.1%;
-    --card: 240 7% 8%;
-    --card-foreground: 240 4.8% 95.9%;
-    --control-chip: 1.75rem;
-    --control-lg: 2.5rem;
-    --control-md: 2.25rem;
-    --control-pestana: 2.25rem;
-    --control-sm: 2rem;
-    --destructive-foreground: 240 7% 8%;
-    --dur-base: 250ms;
-    --dur-fast: 150ms;
-    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-    --faint: 240 3.5% 61%;
-    --foreground: 240 4.8% 95.9%;
-    --foreground-2: 240 4.9% 83.9%;
-    --input: 240 4% 45%;
-    --line2: 240 6% 17.1%;
-    --muted: 240 7% 11.4%;
-    --muted-foreground: 240 4.7% 66.7%;
-    --popover: 240 7% 8%;
-    --popover-foreground: 240 4.8% 95.9%;
-    --primary-foreground: 240 7% 8%;
-    --radius-dialog: 1rem;
-    --radius-field: 1rem;
-    --radius-item: 0.75rem;
-    --radius-menu: 1rem;
-    --scrim: hsl(0 0% 0% / 0.8);
-    --secondary: 240 7% 11.4%;
-    --secondary-foreground: 240 4.8% 95.9%;
-    --shadow-boton: 0 0 0 0 transparent;
-    --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.02);
-    --shadow-elevated: 0 0 0 1px rgba(255, 255, 255, 0.03);
-    --sunken: 240 7% 11.4%;
-  }
-}
-
-/*
- * ===========================================================================
- * DISENO ds3 (lote 1.2): valores de referencia del sistema de diseno nuevo. TODO vive bajo la bandera
- * html[data-diseno="ds3"] (la pone /theme-boot.js a partir de ?diseno=ds3, ver lib/diseno.ts): sin ella ningun selector de
- * este bloque coincide y la produccion no cambia. Modo claro = html[data-diseno="ds3"]; oscuro = ...[data-diseno="ds3"].dark
- * (la clase .dark la sigue poniendo el tema). Va DESPUES de los bloques de ambito y de :root/.dark a proposito:
- *  - misma especificidad que html[data-ambito="restaurantes"] -> gana por orden; por eso redefine TODO lo que el ambito toca
- *    (paleta, radios, alto de controles, movimiento, sombras) y el ambito restaurantes no deja colores mezclados;
- *  - el sidebar ([data-ambito-base]) hereda el valor ds3 en vez de reponer el de Likida (regla `inherit` al final);
- *  - paleta (decision del dueno 6-nov): solo el color difiere de Vexa. --primary, --action y --ring = azul de Atiende;
- *    el resaltado de marca de Vexa (su rojo senal) = --highlight celeste, solo como relleno/borde/indicador; neutros = Vexa.
- * Los hex entre parentesis en los comentarios son la referencia verificada (+-1/255) por tests/tokens-ds3.spec.ts.
- * ===========================================================================
- */
-@layer base {
-  html[data-diseno="ds3"] {
-    /* Neutros del rediseño estilo Skipper (decisión de Javier, 14-dic-2026): los tonos de Skipper girados al matiz 224 del azul de
-       Atiende conservando saturación y luminosidad (ver atiende-rediseno/sistema-visual.md §a.2). Fondo azul muy pálido, tarjetas
-       blancas y tinta azul marino. */
-    --background: 224 57% 97%; /* #f4f6fc */
-    --canvas: 224 57% 97%;
-    --sunken: 224 57% 97%;
-    --card: 0 0% 100%;
-    --card-foreground: 224 56% 16%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 224 56% 16%;
-    --soft: 224 76% 95%; /* #e9eefc (hielo 2) */
-    --border: 224 33% 91%; /* #e2e7f3 */
-    --border-strong: 224 28% 84%; /* #cdd4e5 */
-    --line2: 224 28% 84%;
-    --input: 224 12% 52%; /* #7782a0 */
-    --control-off: 224 12% 52%;
-    --foreground: 224 56% 16%; /* #121e3f (tinta) */
-    --foreground-2: 224 23% 35%; /* #45506e (texto de cuerpo, 7:1 sobre card) */
-    --secondary: 224 76% 95%;
-    --secondary-foreground: 224 23% 35%;
-    --muted: 224 76% 95%;
-    --muted-foreground: 224 20% 38%; /* #4e5874 */
-    --faint: 224 20% 38%;
-    --accent: 224 76% 95%;
-    --accent-foreground: 224 56% 16%;
-    /* Familias nuevas del rediseño: oscuro de marca (tarjeta destacada, riel, dock), claro 3 (degradado héroe) y texto de cuerpo. */
-    --marino: 224 53% 26%; /* #1f3266 */
-    --marino-foreground: 0 0% 100%;
-    --hielo-3: 224 100% 98%; /* #f5f8ff */
-    --texto-cuerpo: 224 21% 39%; /* #4f5a79 */
-    --scrim: hsl(224 56% 16% / 0.42);
-
-    /* Accion solida y foco: azul de Atiende (decision del dueno 6-nov: solo la paleta difiere de Vexa; donde Vexa usa
-       tinta solida, ds3 usa el azul). Blanco sobre azul 6,65:1; anillo sobre fondo 6,22 y sobre sunken 5,89. */
-    --action: 224 76% 48%; /* #1d4fd7 */
+    --action: 224 76% 48%;
     --action-foreground: 0 0% 100%;
-    --action-hover: 224 76% 43%; /* #1a47c1 */
-    --ring: 224 76% 48%;
-
-    /* Resaltado de marca (el «rojo senal» de Vexa -> celeste de Atiende): filete del item activo del nav, estados
-       seleccionados, el dato resaltado de una grafica. SOLO relleno, borde o indicador: sobre blanco mide 2,41:1 y nunca
-       es texto. Trazo fino o icono sobre blanco -> --highlight-line (4,13:1, >= 3:1); texto -> --highlight-ink (5,51:1). */
-    --highlight: 199 89% 55%; /* #26b2f2 */
-    --highlight-foreground: 224 56% 16%; /* texto sobre el relleno celeste: 8,0:1 */
-    --highlight-line: 199 89% 39.2%; /* #0b85bd */
-    --highlight-ink: 199 89% 33%; /* #09709f */
-    --highlight-soft: 199 89% 95%; /* #e7f6fe */
-
-    /* Acento unico: azul de Atiende. --primary no se usa como texto (solo --primary-ink). */
-    --primary: 224 76% 48%; /* #1d4fd7 */
-    --primary-foreground: 0 0% 100%;
-    --primary-soft: 224 76% 95%; /* #e9eefc */
-    --primary-soft-hover: 224 76% 91%; /* #d7e0f9 */
-    --primary-ink: 224 76% 36%; /* #163ba2 */
+    --action-hover: 225 74% 40%;
+    --highlight: 224 76% 48%;
+    --highlight-foreground: 0 0% 100%;
+    --highlight-line: 224 76% 48%;
+    --highlight-ink: 224 76% 36%;
+    --highlight-soft: 221 100% 95%;
     --solido: 224 76% 48%;
     --solido-foreground: 0 0% 100%;
-    --menu-activo: 0 0% 100%;
+    --menu-activo: 221 100% 95%;
     --menu-activo-foreground: 224 76% 36%;
     --marca-atiende: 224 76% 48%;
+    --franja-fin: 224 76% 48%;
+    --vertical-restaurantes: 224 76% 48%;
+    --marino: 227 73% 28%;
+    --marino-foreground: 0 0% 100%;
+    --hielo-3: 222 83% 97.6%;
+    --scrim: rgba(18, 38, 110, 0.4);
+    --success: 152 69% 27.8%; --success-ink: 152 69% 27.8%; --success-tint: 148 52% 94%;
+    --warning: 37 82% 28.8%; --warning-ink: 37 82% 28.8%; --warning-tint: 43 100% 94%;
+    --destructive: 348 65% 40.8%; --destructive-foreground: 0 0% 100%; --destructive-tint: 352 79% 96%;
+    --destructive-solido: 348 65% 40.8%; --destructive-solido-foreground: 0 0% 100%;
+    --danger-ink: 348 65% 40.8%; --danger-tint: 352 79% 96%;
+    --info: 224 76% 36%; --info-ink: 224 76% 36%; --info-tint: 221 100% 95%;
+    --kind-inferred: 224 22% 56%;
+    --chart-1: 224 76% 48%; --on-chart-1: 0 0% 100%; --chart-soft-1: 222 85% 95%;
+    --chart-2: 221 88% 77%; --on-chart-2: 224 60% 22%; --chart-soft-2: 222 85% 95%;
+    --chart-3: 224 66% 33%; --on-chart-3: 0 0% 100%; --chart-soft-3: 222 85% 95%;
+    --chart-4: 219 92% 87%; --on-chart-4: 224 60% 22%; --chart-soft-4: 222 85% 95%;
+    --chart-5: 223 80% 62%; --on-chart-5: 0 0% 100%; --chart-soft-5: 222 85% 95%;
+    --chart-6: 218 90% 92%; --on-chart-6: 224 60% 22%; --chart-soft-6: 222 85% 95%;
+    --chart-7: 224 45% 45%; --on-chart-7: 0 0% 100%; --chart-soft-7: 222 85% 95%;
+    --chart-8: 224 60% 22%; --on-chart-8: 0 0% 100%; --chart-soft-8: 222 85% 95%;
+    --chart-ventas: 224 76% 48%;
+    --chart-bar: 221 88% 77%;
+    --chart-accent: 224 76% 48%;
+    --chart-grid: hsl(220 63% 92.5%);
+    --chart-axis: hsl(220 64% 87%);
+    --chart-tick: 225 24% 44%;
+    --chart-seq-1: 219 92% 93%; --chart-seq-2: 219 92% 85%; --chart-seq-3: 221 88% 72%; --chart-seq-4: 223 80% 58%; --chart-seq-5: 224 76% 42%;
+    --chart-h: 10.5rem;
+    --sidebar-background: 0 0% 100%; --sidebar-foreground: 224 67% 18%; --sidebar-primary: 224 76% 48%; --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 221 100% 95%; --sidebar-accent-foreground: 224 67% 18%; --sidebar-border: 220 63% 92.5%; --sidebar-ring: 224 76% 48%;
 
-    /* Estados: una sola API success|warning|danger|info x tint|ink; los nombres antiguos apuntan al mismo valor. */
-    --success-tint: 145 46.2% 94.9%;
-    --success-ink: 152 69% 27.8%;
-    --success: 152 69% 27.8%;
-    --warning-tint: 42 100% 94.9%;
-    --warning-ink: 37 82.3% 28.8%;
-    --warning: 37 82.3% 28.8%;
-    --danger-tint: 352 78.9% 96.3%;
-    --danger-ink: 348 65.4% 40.8%;
-    --destructive-tint: 352 78.9% 96.3%;
-    --destructive: 348 65.4% 40.8%;
-    --destructive-foreground: 0 0% 100%;
-    --destructive-solido: 348 65.4% 40.8%;
-    --destructive-solido-foreground: 0 0% 100%;
-    --info-tint: 189 39.4% 93.5%;
-    --info-ink: 190 67.2% 23.9%;
-    --info: 190 67.2% 23.9%;
-    --kind-inferred: 240 3% 52%;
+    --font-sans: "Urbanist", "Urbanist Respaldo", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-body: var(--font-sans);
+    --font-display: var(--font-sans);
+    --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+    --text-2xs: 0.6875rem; --text-2xs-lh: 1rem;
+    --text-eyebrow: 0.6875rem; --text-eyebrow-lh: 1rem;
+    --text-pill: 0.78125rem; --text-pill-lh: 1.15rem;
+    --text-ui: 0.84375rem; --text-ui-lh: 1.25rem;
+    --text-widget: 1.0625rem; --text-widget-lh: 1.5rem;
+    --text-xs: 0.78125rem; --text-xs-lh: 1.1rem;
+    --text-sm: 0.875rem; --text-sm-lh: 1.27rem;
+    --text-base: 0.9375rem; --text-base-lh: 1.35rem;
+    --text-lg: 1.0625rem; --text-lg-lh: 1.5rem;
+    --text-xl: 1.25rem; --text-xl-lh: 1.6rem;
+    --text-2xl: 1.75rem; --text-2xl-lh: 2rem;
+    --text-page: 2.125rem; --text-page-lh: 1.1;
+    --text-kpi: 1.75rem; --text-kpi-lh: 1.15;
+    --text-display: clamp(1.75rem, 4vw, 2.5rem); --text-display-lh: 1.1;
 
-    /* Datos categoricos (relleno): chart-1 = acento; chart-soft-n = tinte opaco de ~9 % sobre card; on-chart-n = texto sobre el relleno
-       (el de mayor contraste entre tinta y blanco; serie sin texto encima si ninguno llega a 4,5). */
-    --chart-1: 224 76% 48%;
-    --chart-2: 17 88.9% 54.1%; /* #f25d22 */
-    --chart-3: 156 59.5% 30%; /* #1f7a55 */
-    --chart-4: 39 66.7% 55.3%; /* #d9a441 */
-    --chart-5: 193 90% 32%; /* #087b9b */
-    --chart-6: 343 62.7% 40%; /* #a6264a */
-    --chart-7: 255 59.8% 60%; /* #7b5cd6 */
-    --chart-8: 224 56% 16%;
-    --chart-soft-1: 224 70.2% 95.3%;
-    --chart-soft-2: 17 88.9% 95.9%;
-    --chart-soft-3: 156 25.5% 93.7%;
-    --chart-soft-4: 39 66.7% 96%;
-    --chart-soft-5: 193 42.4% 93.9%;
-    --chart-soft-6: 343 41.8% 94.6%;
-    --chart-soft-7: 255 59.8% 96.4%;
-    --chart-soft-8: 224 76% 95%;
-    --on-chart-1: 0 0% 100%;
-    --on-chart-2: 224 56% 16%;
-    --on-chart-3: 0 0% 100%;
-    --on-chart-4: 224 56% 16%;
-    --on-chart-5: 0 0% 100%;
-    --on-chart-6: 0 0% 100%;
-    --on-chart-7: 0 0% 100%;
-    --on-chart-8: 0 0% 100%;
-    --chart-grid: hsl(224 56% 16% / 0.08);
-    --chart-axis: hsl(224 56% 16% / 0.2);
-    --chart-tick: 224 20% 38%;
-    /* Serie unica y escalas secuenciales: familia azul -> celeste (las categoricas 2..8 conservan los tonos de Vexa por
-       legibilidad). seq-1 (menos) -> seq-5 (mas): luminancia estrictamente decreciente en claro. */
-    --chart-bar: 224 76% 48%;
-    --chart-accent: 199 89% 55%; /* = --highlight: el UNICO dato resaltado de una grafica */
-    --chart-seq-1: 199 89% 90%; /* #cfeefc */
-    --chart-seq-2: 199 89% 75%; /* #87d4f8 */
-    --chart-seq-3: 199 89% 55%; /* #26b2f2 */
-    --chart-seq-4: 212 80% 50%; /* #1979e6 */
-    --chart-seq-5: 224 76% 48%; /* #1d4fd7 */
-
-    /* Sidebar: misma superficie que card. */
-    --sidebar-background: 0 0% 100%;
-    --sidebar-foreground: 224 56% 16%;
-    --sidebar-primary: 224 76% 48%;
-    --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 224 76% 95%;
-    --sidebar-accent-foreground: 224 56% 16%;
-    --sidebar-border: 224 33% 91%;
-    --sidebar-ring: 224 76% 48%;
-
-    /* Tipografia: las 4 --font-* de ds3 viven en apps/web/src/fuentes-ds3.css (se importa despues de esta hoja). */
-    /* 2xs: 10 px en Likida; bajo ds3 sube a 11.5 px (el xs de Skipper). sistema-visual R17: ningun texto visible < 11 px. */
-    --text-2xs: 0.71875rem;
-    --text-2xs-lh: 1rem;
-    --text-eyebrow: 0.6875rem;
-    --text-eyebrow-lh: 1rem;
-    --text-xs: 0.75rem;
-    --text-xs-lh: 1rem;
-    --text-ui: 0.8125rem;
-    --text-ui-lh: 1.21875rem;
-    --text-sm: 0.875rem;
-    --text-sm-lh: 1.125rem;
-    --text-base: 0.9375rem;
-    --text-base-lh: 1.25rem;
-    --text-page: 1.25rem;
-    --text-page-lh: 1.5rem;
-    --text-kpi: 1.625rem;
-    --text-kpi-lh: 1.75rem;
-    --text-display: clamp(1.75rem, 4vw, 2.5rem);
-    --text-display-lh: 1.1;
-    --tracking-eyebrow: 0.08em;
-    --tracking-sm: -0.01em;
-    --tracking-base: -0.015em;
-    --tracking-page: -0.025em;
-    --tracking-kpi: -0.03em;
-    --tracking-display: -0.025em;
-
-    /* Radios: sm 4 (kbd) / md 8 (controles, filas) / lg 12 (tarjetas, sidebar, dialogos) / xl 16 (solo hoja inferior movil). */
-    --radius: 0.75rem;
-    --radius-sm: 0.25rem;
-    --radius-md: 0.5rem;
-    --radius-lg: 0.75rem;
-    --radius-xl: 1rem;
-    --radius-full: 9999px;
-    --radius-control: 0.5rem;
-    --radius-field: 0.5rem;
-    --radius-card: 0.75rem;
-    --radius-shell: 0.75rem;
-    --radius-dialog: 0.75rem;
-    --radius-menu: 0.75rem;
-    --radius-item: 0.5rem;
-
-    /* Controles (escritorio; el bloque tactil de abajo los sube). */
-    --control-xs: 1.5rem;
-    --control-sm: 1.75rem;
-    --control-md: 2rem;
-    --control-lg: 2.25rem;
-    --control-pestana: 2rem;
-    --control-chip: 1.75rem;
-    --target-min: 2.75rem;
-
-    /* Espaciado y layout. */
-    --gap-bloque: 0.75rem;
-    --gap-interior: 0.5rem;
-    --pad-page: 1.25rem;
-    --pad-card: 0.875rem;
-    --header-h: 2.75rem;
-    --sidebar-w: 14.5rem;
-    --sidebar-w-rail: 4.5rem;
-    --bottomnav-h: 3.5rem;
-    --nav-total: calc(var(--bottomnav-h) + env(safe-area-inset-bottom, 0px) + 0.75rem);
-    --marco: 0px;
+    --radius: 1rem;
+    --radius-control: 9999px;
+    --radius-field: 12px;
+    --radius-card: 24px;
+    --radius-shell: 24px;
+    --radius-dialog: 24px;
+    --radius-menu: 16px;
+    --radius-item: 12px;
+    --control-xs: 26px;
+    --control-sm: 28px;
+    --control-md: 34px;
+    --control-lg: 40px;
+    --control-pestana: 32px;
+    --control-chip: 28px;
+    --target-min: 44px;
+    --pad-card: 18px;
+    --gap-bloque: 16px;
+    --gap-interior: 10px;
+    --nav-total: 96px;
     --carga-panel-h: 10rem;
     --carga-tabla-h: 15rem;
     --carga-kpi-h: 5.5rem;
-    --chart-h: 10.5rem;
-
-    /* Sombras casi nulas: --shadow-pop solo en flotantes, siempre con borde de 1 px. */
-    --shadow-rest: none;
-    --shadow-hover: none;
-    --shadow-card: 0 1px 2px hsl(224 53% 26% / 0.05), 0 4px 14px hsl(224 53% 26% / 0.06);
-    --shadow-destacada: 0 18px 40px -18px hsl(224 53% 26% / 0.28);
-    --shadow-menu: 0 24px 50px -16px hsl(224 53% 26% / 0.32);
+    --shadow-card: var(--shadow-s);
+    --shadow-elevated: var(--shadow-flota);
+    --shadow-pop: var(--shadow-flota);
+    --shadow-menu: var(--shadow-flota);
+    --shadow-destacada: var(--shadow-flota);
     --shadow-boton: 0 0 0 0 transparent;
-    --shadow-pop: 0 12px 32px -8px hsl(228 12% 10% / 0.18), 0 2px 6px hsl(228 12% 10% / 0.06);
-    --shadow-elevated: 0 12px 32px -8px hsl(228 12% 10% / 0.18), 0 2px 6px hsl(228 12% 10% / 0.06);
-    --shadow-hoja: 0 -12px 40px -12px hsl(240 7% 6% / 0.25);
-
-    /* Movimiento: un solo easing, tope operativo 400 ms. */
-    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
-    --dur-fast: 120ms;
+    --shadow-hundido: none;
+    --shadow-hundido-abierto: none;
+    --shadow-hoja: 0 -12px 40px -12px rgba(18, 38, 110, 0.3);
+    --ease-out: cubic-bezier(0.2, 0.7, 0.2, 1);
+    --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+    --dur-instant: 80ms;
+    --dur-fast: 140ms;
     --dur-base: 180ms;
-    --dur-slow: 240ms;
-    --dur-enter: 240ms;
-    --dur-salida: 120ms;
+    --dur-slow: 260ms;
+    --dur-enter: 450ms;
+    --dur-salida: 140ms;
+    --cifra-conteo: 1;
+    --safe-area-top: env(safe-area-inset-top, 0px);
+    --safe-area-bottom: env(safe-area-inset-bottom, 0px);
   }
-
-  html[data-diseno="ds3"].dark {
-    --background: 240 6.7% 5.9%; /* #0e0e10 */
-    --canvas: 240 6.7% 5.9%;
-    --sunken: 240 6.7% 5.9%;
-    --card: 240 6.1% 9.6%; /* #17171a */
-    --card-foreground: 240 4.8% 95.9%;
-    --popover: 240 6.1% 9.6%;
-    --popover-foreground: 240 4.8% 95.9%;
-    --soft: 240 6.1% 12.9%; /* #1f1f23 */
-    --border: 240 6.2% 15.9%; /* #26262b */
-    --border-strong: 240 5.5% 21.6%; /* #34343a */
-    --line2: 240 5.5% 21.6%;
-    --input: 240 3.6% 56.1%; /* #8b8b93 (5,29 sobre card) */
-    --control-off: 240 3.6% 56.1%;
-    --foreground: 240 4.8% 95.9%; /* #f4f4f5 */
-    --foreground-2: 240 4.9% 83.9%; /* #d4d4d8 */
-    --secondary: 240 6.1% 12.9%;
-    --secondary-foreground: 240 4.9% 83.9%;
-    --muted: 240 6.1% 12.9%;
-    --muted-foreground: 240 4.5% 65.5%; /* #a3a3ab */
-    --faint: 240 4.5% 65.5%;
-    --accent: 240 6.1% 12.9%;
-    --accent-foreground: 240 4.8% 95.9%;
-    --scrim: hsl(0 0% 0% / 0.67);
-    --marino: 224 45% 18%;
-    --marino-foreground: 0 0% 100%;
-    --hielo-3: 224 30% 14%;
-    --texto-cuerpo: 224 20% 72%;
-
-    /* Azul de Atiende en oscuro (#639cf8): tinta sobre azul 7,02:1; anillo sobre card 6,51 y sobre soft 5,99. */
-    --action: 217 91% 68%;
-    --action-foreground: 240 6.7% 5.9%;
-    --action-hover: 217 91% 74%; /* #80aff9 */
-    --ring: 217 91% 68%;
-
-    /* Celeste: sobre los neutros oscuros pasa 7,42:1 como relleno y como trazo; el texto usa la variante clara. */
-    --highlight: 199 89% 55%;
-    --highlight-foreground: 240 6.7% 5.9%;
-    --highlight-line: 199 89% 55%;
-    --highlight-ink: 199 89% 72%; /* #78cff7: 10,27 sobre card */
-    --highlight-soft: 199 40% 14%; /* #152932 */
-
-    --primary: 217 91% 68%; /* #639cf8 */
-    --primary-foreground: 240 6.7% 5.9%;
-    --primary-soft: 224 40% 14%; /* #151d32 */
-    --primary-soft-hover: 224 40% 18%; /* #1c2540 */
-    --primary-ink: 217 91% 80%; /* #9ec1fa */
-    --solido: 224 76% 48%;
-    --solido-foreground: 0 0% 100%;
-    --menu-activo: 0 0% 100%; /* >= 3:1 contra --solido (6,65) tambien en oscuro */
-    --menu-activo-foreground: 224 76% 36%;
-    --marca-atiende: 217 91% 68%;
-
-    --success-tint: 150 35.7% 11%;
-    --success-ink: 150 55.7% 63.7%;
-    --success: 150 55.7% 63.7%;
-    --warning-tint: 34 32.5% 15.1%;
-    --warning-ink: 38 77.8% 73.5%;
-    --warning: 38 77.8% 73.5%;
-    --danger-tint: 341 22.4% 16.7%;
-    --danger-ink: 347 100% 85.1%;
-    --destructive-tint: 341 22.4% 16.7%;
-    --destructive: 347 100% 85.1%;
-    --destructive-foreground: 240 6.7% 5.9%;
-    --destructive-solido: 347 100% 85.1%;
-    --destructive-solido-foreground: 240 6.7% 5.9%;
-    --info-tint: 192 37.5% 12.5%;
-    --info-ink: 190 48.8% 74.7%;
-    --info: 190 48.8% 74.7%;
-    --kind-inferred: 240 3% 56%;
-
-    --chart-1: 217 91% 68%;
-    --chart-2: 17 80.4% 53.9%;
-    --chart-3: 155 55.8% 37.3%;
-    --chart-4: 39 65.9% 43.7%;
-    --chart-5: 192 71.7% 40.2%;
-    --chart-6: 344 56% 54.5%;
-    --chart-7: 253 63.3% 66.9%;
-    --chart-8: 240 4.8% 95.9%;
-    --chart-soft-1: 221 21.2% 14.9%;
-    --chart-soft-2: 9 20.6% 13.6%;
-    --chart-soft-3: 172 16.2% 11.6%;
-    --chart-soft-4: 34 16.3% 12.7%;
-    --chart-soft-5: 200 25.3% 12.4%;
-    --chart-soft-6: 330 17.5% 13.1%;
-    --chart-soft-7: 250 16.4% 14.8%;
-    --chart-soft-8: 240 6.1% 12.9%;
-    --on-chart-1: 240 6.1% 9.6%;
-    --on-chart-2: 240 6.1% 9.6%;
-    --on-chart-3: 240 6.1% 9.6%;
-    --on-chart-4: 240 6.1% 9.6%;
-    --on-chart-5: 240 6.1% 9.6%;
-    --on-chart-6: 0 0% 100%; /* 4,41 (el mejor de los candidatos, <4,5): la serie 6 (oscuro) no lleva texto encima */
-    --on-chart-7: 240 6.1% 9.6%;
-    --on-chart-8: 240 6.1% 9.6%;
-    --chart-grid: hsl(240 4.8% 95.9% / 0.08);
-    --chart-axis: hsl(240 4.8% 95.9% / 0.2);
-    --chart-tick: 240 4.5% 65.5%;
-    /* Oscuro: la escala secuencial va de un marino apagado al celeste claro (luminancia estrictamente creciente). */
-    --chart-bar: 217 91% 68%;
-    --chart-accent: 199 89% 55%;
-    --chart-seq-1: 210 40% 20%; /* #1f3347 */
-    --chart-seq-2: 205 60% 32%; /* #215a83 */
-    --chart-seq-3: 199 80% 45%; /* #1794cf */
-    --chart-seq-4: 205 89% 62%; /* #48acf4 */
-    --chart-seq-5: 199 89% 75%; /* #87d4f8 */
-
-    --sidebar-background: 240 6.1% 9.6%;
-    --sidebar-foreground: 240 4.8% 95.9%;
-    --sidebar-primary: 217 91% 68%;
-    --sidebar-primary-foreground: 240 6.7% 5.9%;
-    --sidebar-accent: 240 6.1% 12.9%;
-    --sidebar-accent-foreground: 240 4.8% 95.9%;
-    --sidebar-border: 240 6.2% 15.9%;
-    --sidebar-ring: 217 91% 68%;
-
-    --shadow-pop: 0 12px 32px -8px hsl(0 0% 0% / 0.8), 0 2px 6px hsl(0 0% 0% / 0.4);
-    --shadow-elevated: 0 12px 32px -8px hsl(0 0% 0% / 0.8), 0 2px 6px hsl(0 0% 0% / 0.4);
-  }
-
-  /* Tactil (puntero grueso o <768): controles mas altos; el area de toque llega a 44. */
-  @media (pointer: coarse), (max-width: 767.98px) {
-    html[data-diseno="ds3"] {
-      --control-xs: 2rem;
-      --control-sm: 2.25rem;
-      --control-md: 44px; /* en px: tokens-likida prohibe el literal 2.75rem como alto de control de produccion */
-      --control-lg: 44px;
+  @media (pointer: coarse) {
+    :root {
+      --h-ctl: 44px; --h-btn: 44px; --h-chip: 36px; --h-tab: 40px; --h-row: 44px;
+      --control-xs: 36px; --control-sm: 40px; --control-md: 44px; --control-lg: 46px; --control-pestana: 40px; --control-chip: 36px;
     }
   }
-  /* Tactil del ambito restaurantes: pestaña y chip llegan a 44 (area de toque). Va en `body` (hereda a todo, portales incluidos) para no
-     tocar los bloques de tokens del ambito ni el bloque tactil ds3, que fijan sus pruebas. */
-  @media (pointer: coarse), (max-width: 767.98px) {
-    html[data-ambito="restaurantes"] body {
-      --control-pestana: 44px;
-      --control-chip: 44px;
-    }
-  }
-  @media (max-width: 767.98px) {
-    html[data-diseno="ds3"] {
-      --pad-page: 1rem;
-      --pad-card: 0.75rem;
-      --header-h: 3.5rem;
-    }
-  }
-  @media (min-width: 768px) {
-    html[data-diseno="ds3"] { --marco: 0.75rem; }
-  }
-  @media (min-width: 1280px) {
-    html[data-diseno="ds3"] { --marco: 1rem; }
-  }
+  @media (max-width: 860px) { :root { --pad: 14px; --h1: 26px; } }
+  @media (prefers-reduced-motion: reduce) { :root { --cifra-conteo: 0; } }
 
-  /* El sidebar ([data-ambito-base]) repone la paleta de Likida con valores literales; bajo ds3 hereda la del documento
-     (misma lista de propiedades que ese bloque). Especificidad mayor que `.dark [data-ambito-base]`. */
-  html[data-diseno="ds3"] [data-ambito-base] {
-    --accent: inherit;
-    --accent-foreground: inherit;
-    --background: inherit;
-    --border: inherit;
-    --canvas: inherit;
-    --card: inherit;
-    --card-foreground: inherit;
-    --control-chip: inherit;
-    --control-lg: inherit;
-    --control-md: inherit;
-    --control-pestana: inherit;
-    --control-sm: inherit;
-    --destructive-foreground: inherit;
-    --dur-base: inherit;
-    --dur-fast: inherit;
-    --ease-out: inherit;
-    --faint: inherit;
-    --foreground: inherit;
-    --foreground-2: inherit;
-    --input: inherit;
-    --line2: inherit;
-    --muted: inherit;
-    --muted-foreground: inherit;
-    --popover: inherit;
-    --popover-foreground: inherit;
-    --primary-foreground: inherit;
-    --radius-dialog: inherit;
-    --radius-field: inherit;
-    --radius-item: inherit;
-    --radius-menu: inherit;
-    --scrim: inherit;
-    --secondary: inherit;
-    --secondary-foreground: inherit;
-    --shadow-boton: inherit;
-    --shadow-card: inherit;
-    --shadow-elevated: inherit;
-    --sunken: inherit;
-  }
-
-  /* Puente de nombres Vexa -> Atiende: las hojas y piezas que se porten de Vexa leen --ui-*, --ux-accent* y
-     --login-particle-* (colores completos, no tripletes). Aqui SOLO apuntan a los tokens de arriba, sin un color propio:
-     el modo oscuro los sigue solo porque .dark redefine los tokens base en el mismo <html>. */
-  html[data-diseno="ds3"] {
-    --ui-canvas: hsl(var(--canvas));
-    --ui-surface: hsl(var(--card));
-    --ui-soft: hsl(var(--soft));
-    --ui-sunken: hsl(var(--sunken));
-    --ui-elevated: hsl(var(--popover));
-    --ui-border: hsl(var(--border));
-    --ui-line-strong: hsl(var(--border-strong));
-    --ui-input: hsl(var(--input));
-    --ui-secondary: hsl(var(--foreground-2));
-    --ui-action: hsl(var(--action));
-    --ui-action-hover: hsl(var(--action-hover));
-    --ui-action-ink: hsl(var(--action-foreground));
-    --ui-nav-active: hsl(var(--action));
-    --ui-nav-text: hsl(var(--action-foreground));
-    --ui-focus: hsl(var(--ring));
-    --ui-danger: hsl(var(--danger-ink));
-    --ui-danger-soft: hsl(var(--danger-tint));
-    --ui-warning: hsl(var(--warning-ink));
-    --ui-warning-soft: hsl(var(--warning-tint));
-    --ui-chart: hsl(var(--chart-bar));
-    --ui-chart-muted: hsl(var(--chart-seq-2));
-    --ui-highlight: hsl(var(--highlight));
-    --ux-accent: hsl(var(--primary));
-    --ux-accent-on: hsl(var(--primary-foreground));
-    --ux-accent-soft: hsl(var(--primary-soft));
-    --ux-accent-hover: hsl(var(--primary-soft-hover));
-    --ux-accent-line: hsl(var(--primary) / 0.3);
-    /* Particulas del login: la ilustracion es oscura en los DOS temas (como en Vexa), por eso son fijas y no siguen a
-       .dark: glifos blancos al frente, celeste claro en medio, azul claro al fondo y celeste de ambiente. */
-    --login-particle-glow: hsl(0 0% 100% / 0.13);
-    --login-particle-wash: hsl(0 0% 100% / 0.04);
-    --login-particle-clear: hsl(0 0% 100% / 0);
-    --login-particle-front: hsl(0 0% 100%);
-    --login-particle-middle: hsl(199 89% 75%);
-    --login-particle-rear: hsl(217 91% 68%);
-    --login-particle-ambient: hsl(199 89% 55%);
-  }
-
-  /* Cuerpo: 13 px / 1.5, sin tracking global, cifras tabulares, sin cursivas ni negritas sinteticas. El tamano va SOLO en body: la raiz <html> se
-     queda en 16 px para que todo lo que mide en rem (alturas h-*, radios, paddings, --control-*, text-*) conserve su valor de
-     referencia; con 13 px en la raiz cada rem encogia al 81 % (cuerpo de 10,6 px, encabezado de 36 en vez de 44, radios de 9,75). */
-  html[data-diseno="ds3"] {
-    line-height: 1.5;
-    letter-spacing: 0;
-    font-variant-numeric: tabular-nums;
-    font-synthesis: weight;
-  }
-  html[data-diseno="ds3"] body {
-    font-size: 0.8125rem;
-    line-height: 1.5;
-    letter-spacing: 0;
-    font-variant-numeric: tabular-nums;
-    font-synthesis: weight;
-  }
-
-  /* Foco: anillo de 2 px, offset 2, color --ring (= tinta) en todo. */
-  html[data-diseno="ds3"] :focus-visible {
-    outline: 2px solid hsl(var(--ring));
-    outline-offset: 2px;
-  }
-  html[data-diseno="ds3"] label:has(> input.sr-only:focus-visible) {
-    outline: 2px solid hsl(var(--ring));
-    outline-offset: 2px;
-  }
-}
-
-@layer components {
-  html[data-diseno="ds3"] .font-display { letter-spacing: 0; }
-}
-
-@layer utilities {
-  /* Sin tracking tampoco en el sidebar del ambito restaurantes (sus reglas de arriba viven en esta capa). */
-  html[data-diseno="ds3"][data-ambito="restaurantes"] [data-ambito-base],
-  html[data-diseno="ds3"][data-ambito="restaurantes"] [data-ambito-base] .font-display { letter-spacing: 0; }
-
-  /* Keyframes legados a las duraciones nuevas mientras existan (se borran en el retiro). */
-  html[data-diseno="ds3"] .animate-fade-up { animation-duration: var(--dur-slow); animation-timing-function: var(--ease-out); }
-  html[data-diseno="ds3"] .animate-fade-in,
-  html[data-diseno="ds3"] .animate-scale-in,
-  html[data-diseno="ds3"] .animate-slide-in-right { animation-duration: var(--dur-base); animation-timing-function: var(--ease-out); }
-  html[data-diseno="ds3"] [class*="stagger-"] { animation-delay: 0s; }
-
-  /* Reduced-motion: un solo mecanismo global bajo ds3. */
-  @media (prefers-reduced-motion: reduce) {
-    html[data-diseno="ds3"] *,
-    html[data-diseno="ds3"] *::before,
-    html[data-diseno="ds3"] *::after {
-      animation: none !important;
-      transition: none !important;
-    }
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border;
-  }
-
-  html {
-    overflow-x: clip;
-  }
-
+  * { @apply border-border; }
+  html { overflow-x: clip; }
+  html, body { font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   body {
     overflow-x: clip;
     overscroll-behavior-x: none;
+    font-size: 14px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums lining-nums;
+    color: var(--txt);
+    background: radial-gradient(1200px 520px at 85% -10%, #dfe9ff 0, rgba(223, 233, 255, 0) 60%), var(--bg);
+    background-attachment: fixed;
   }
-
-  /* Tipografia global de Likida (globals.css:219-225). */
-  html,
-  body {
-    font-family: var(--font-sans);
-    -webkit-font-smoothing: antialiased;
-    letter-spacing: -0.011em;
-  }
-
-  body {
-    @apply bg-background text-foreground antialiased;
-  }
-
-  h1, h2, h3, h4, h5, h6 {
-    @apply font-body;
-  }
-
-  /* Foco visible AA en toda la app (REQ-UX-003) — nunca depender solo del
-     outline por defecto del navegador, que algunos temas de SO ocultan. Foco de
-     3 px como Likida (globals.css:381-386). */
-  :focus-visible {
-    outline: 3px solid hsl(var(--ring));
-    outline-offset: 2px;
-  }
-
-  /* RadioSegmentado (label + input.sr-only): el foco se pinta en el label. */
-  label:has(> input.sr-only:focus-visible) {
-    outline: 3px solid hsl(var(--ring));
-    outline-offset: 2px;
-  }
-
-  /* Tamaño táctil mínimo 44px para controles interactivos en pantallas
-     operativas (recepción/housekeeping/mantenimiento desde tablet/celular). */
-  button, a, [role="button"], input, select, textarea {
-    min-height: 0;
-  }
-}
-
-@layer components {
-  /* Utilidades tipograficas de Likida (globals.css:342-353, 266). */
-  .font-display {
-    letter-spacing: -0.02em;
-  }
-  .etiqueta-mono {
-    font-family: var(--font-mono);
-    letter-spacing: 0.08em;
-  }
-  .cifra-mono {
-    font-family: var(--font-mono);
-    font-variant-numeric: tabular-nums;
-  }
-  .tabular {
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* Tablas dentro de una tarjeta: filas punteadas, cabecera solida (globals.css:410-411). */
-  .card table tbody tr {
-    border-bottom-style: dashed;
-  }
-  .card table thead tr {
-    border-bottom-style: solid;
-  }
-
-  /* Cierra el hueco de safe-area citado en 05§2.6 (mobile real). */
-  .safe-area-top {
-    padding-top: var(--safe-area-top);
-  }
-  .safe-area-bottom {
-    padding-bottom: var(--safe-area-bottom);
-  }
+  h1, h2, h3, h4 { color: var(--ink); font-weight: 600; letter-spacing: -0.4px; }
+  b, strong { font-weight: 650; color: var(--ink); }
+  /* Una rejilla sin columnas declaradas mide lo que su contenedor, no lo que su contenido (si no, una tabla ancha ensancha la página en móvil). */
+  .grid { grid-auto-columns: minmax(0, 1fr); }
+  :focus-visible { outline: 2px solid var(--accent-c); outline-offset: 2px; }
+  label:has(> input.sr-only:focus-visible) { outline: 2px solid var(--accent-c); outline-offset: 2px; }
 }
 
 @layer utilities {
+  .safe-area-top { padding-top: var(--safe-area-top); }
+  .safe-area-bottom { padding-bottom: var(--safe-area-bottom); }
   .animate-fade-up { animation: fadeUp 0.6s ease-out forwards; }
   .animate-fade-in { animation: fadeIn 0.5s ease-out forwards; }
   .animate-scale-in { animation: scaleIn 0.4s ease-out forwards; }
@@ -1249,11 +346,6 @@
     }
   }
 
-  /* Skeleton de Likida (globals.css:279-290): un barrido de brillo canvas ->
-     line2 cruzando el bloque. .ds-skeleton la pone el componente Skeleton.
-     animation lleva !important: Skeleton conserva animate-pulse (layer
-     utilities, que gana a components) y solo !important lo supera desde un
-     layer anterior. Con reduced-motion el bloque global de abajo lo detiene. */
   .ds-skeleton {
     animation: ds-shimmer 1.4s ease infinite !important;
     background-image: linear-gradient(
@@ -1269,462 +361,18 @@
     to   { background-position: -100% 0; }
   }
 
-  /* Toast del ambito restaurantes (repo suelto, sonner.tsx): bloque AZUL solido con texto blanco (bg-terracotta text-white), el boton
-     de accion en blanco con texto azul y el de cancelar en blanco al 20 %. Las MEJORAS del Toaster se conservan (icono por tipo, barra
-     de autocierre, pausa al hover, apilado, anuncio aria-live, reduced-motion). El error va en rojo SOLIDO (el original lo pintaba
-     azul como todo lo demas; un error azul no se distingue). Blanco sobre --solido = 6.65:1; sobre --destructive-solido >= 4.77:1. */
-  html[data-ambito="restaurantes"] .toaster .toast {
-    background: hsl(var(--solido));
-    border-color: hsl(var(--solido));
-    color: hsl(var(--solido-foreground));
-  }
-  html[data-ambito="restaurantes"] .toaster .toast[data-type="error"] {
-    background: hsl(var(--destructive-solido));
-    border-color: hsl(var(--destructive-solido));
-    color: hsl(var(--destructive-solido-foreground));
-  }
-  html[data-ambito="restaurantes"] .toaster .toast [data-title],
-  html[data-ambito="restaurantes"] .toaster .toast [data-description],
-  html[data-ambito="restaurantes"] .toaster .toast [data-icon] {
-    color: inherit !important;
-  }
-  html[data-ambito="restaurantes"] .toaster .toast [data-description] { opacity: 0.8; }
-  html[data-ambito="restaurantes"] .toaster .toast[data-type="error"] [data-description] { opacity: 1; }
-  html[data-ambito="restaurantes"] .toaster .toast [data-button]:not([data-cancel]) {
-    background: hsl(var(--solido-foreground));
-    color: hsl(var(--solido));
-  }
-  html[data-ambito="restaurantes"] .toaster .toast[data-type="error"] [data-button]:not([data-cancel]) {
-    color: hsl(var(--destructive-solido));
-  }
-  html[data-ambito="restaurantes"] .toaster .toast [data-cancel] {
-    background: transparent;
-    border: 1px solid hsl(var(--solido-foreground) / 0.6);
-    color: hsl(var(--solido-foreground));
-  }
-  html[data-ambito="restaurantes"] .toaster .toast [data-close-button] {
-    background: hsl(var(--solido));
-    border-color: hsl(var(--solido-foreground) / 0.4);
-    color: hsl(var(--solido-foreground));
-  }
-  html[data-ambito="restaurantes"] .toaster .toast[data-type="error"] [data-close-button] {
-    background: hsl(var(--destructive-solido));
-  }
 
-  /* Tipografia del ambito: el original no aplica tracking (Likida: -0.011em en el cuerpo y -0.02em en .font-display). El sidebar lo conserva. */
-  html[data-ambito="restaurantes"],
-  html[data-ambito="restaurantes"] body,
-  html[data-ambito="restaurantes"] .font-display {
-    letter-spacing: normal;
-  }
-  html[data-ambito="restaurantes"] [data-ambito-base] { letter-spacing: -0.011em; }
-  html[data-ambito="restaurantes"] [data-ambito-base] .font-display { letter-spacing: -0.02em; }
-
-  /* Boton y campo del ambito restaurantes (repo suelto: button-variants.ts / input.tsx). Las clases `ambito-*` las ponen Button y campoBase;
-     fuera de html[data-ambito="restaurantes"], o dentro del sidebar ([data-ambito-base]), no hacen nada (el Button y los campos de Likida quedan
-     intactos). Especificidad mayor que la de las utilidades (html + atributo + clase) para ganar al `rounded-md` / `px-4` / `text-ui` de base;
-     cuando quien llama fija radio, relleno, tamano de texto o peso en su className, Button agrega `ambito-ov-*` y el ambito se aparta (como tailwind-merge en
-     el original). El hover de elevacion y la escala del press solo con movimiento permitido. Todo color por token. Altos: --control-sm/md/lg (36/40/48 px).
-     Peligro: el original NO usa destructive en las acciones de fila (Cancelar pedido = contorno rojo con tinte, border red/30, hover red/10); el rojo
-     SOLIDO es solo del boton de las confirmaciones destructivas (AlertDialogAction bg-destructive): ConfirmDialog agrega `ambito-peligro-solido`. */
-  html[data-ambito="restaurantes"] .ambito-boton:where(:not([data-ambito-base] *)):not(.ambito-ov-radio) { border-radius: var(--radius-control); }
-  html[data-ambito="restaurantes"] .ambito-boton:where(:not([data-ambito-base] *)):not(.ambito-ov-peso) { font-weight: 600; }
-  html[data-ambito="restaurantes"] .ambito-boton:where(:not([data-ambito-base] *)) {
-    letter-spacing: 0.005em;
-    transition-property: color, background-color, border-color, opacity, transform, box-shadow;
-  }
-  html[data-ambito="restaurantes"] .ambito-boton-md:where(:not([data-ambito-base] *)):not(.ambito-ov-px) { padding-inline: 1.25rem; }
-  html[data-ambito="restaurantes"] .ambito-boton-sm:where(:not([data-ambito-base] *)):not(.ambito-ov-px) { padding-inline: 1rem; }
-  html[data-ambito="restaurantes"] .ambito-boton-sm:where(:not([data-ambito-base] *)):not(.ambito-ov-texto) { font-size: 0.875rem; line-height: 1.25rem; }
-  html[data-ambito="restaurantes"] .ambito-boton-xs:where(:not([data-ambito-base] *)):not(.ambito-ov-px) { padding-inline: 0.75rem; }
-  html[data-ambito="restaurantes"] .ambito-boton-lg:where(:not([data-ambito-base] *)):not(.ambito-ov-px) { padding-inline: 2rem; }
-  html[data-ambito="restaurantes"] .ambito-boton-lg:where(:not([data-ambito-base] *)):not(.ambito-ov-texto) { font-size: 1rem; line-height: 1.5rem; }
-  html[data-ambito="restaurantes"] .ambito-boton-primario:where(:not([data-ambito-base] *)) { box-shadow: var(--shadow-card); }
-  html[data-ambito="restaurantes"] .ambito-boton-peligro-borde:where(:not([data-ambito-base] *)) {
-    background-color: hsl(var(--card));
-    border: 1px solid hsl(var(--destructive) / 0.3);
-    color: hsl(var(--destructive));
-  }
-  html[data-ambito="restaurantes"] .ambito-boton-peligro-borde:where(:not([data-ambito-base] *)):hover:not(:disabled) {
-    background-color: hsl(var(--destructive) / 0.1);
-    opacity: 1;
-  }
-  html[data-ambito="restaurantes"] .ambito-boton-peligro:where(:not([data-ambito-base] *)),
-  html[data-ambito="restaurantes"] .ambito-peligro-solido:where(:not([data-ambito-base] *)) {
-    background-color: hsl(var(--destructive-solido));
-    border-color: transparent;
-    color: hsl(var(--destructive-solido-foreground));
-  }
-  html[data-ambito="restaurantes"] .ambito-boton-peligro:where(:not([data-ambito-base] *)):hover:not(:disabled),
-  html[data-ambito="restaurantes"] .ambito-peligro-solido:where(:not([data-ambito-base] *)):hover:not(:disabled) {
-    background-color: hsl(var(--destructive-solido) / 0.9);
-    opacity: 1;
-  }
-  html[data-ambito="restaurantes"] .ambito-boton-borde:where(:not([data-ambito-base] *)):hover:not(:disabled) {
-    background-color: hsl(var(--card));
-    border-color: hsl(var(--foreground) / 0.26);
-  }
-  @media (prefers-reduced-motion: no-preference) {
-    html[data-ambito="restaurantes"] .ambito-boton-primario:where(:not([data-ambito-base] *)):hover:not(:disabled) {
-      transform: translateY(-1px);
-      box-shadow: var(--shadow-boton);
-    }
-    html[data-ambito="restaurantes"] .ambito-boton-borde:where(:not([data-ambito-base] *)):hover:not(:disabled) { transform: translateY(-1px); }
-    html[data-ambito="restaurantes"] .ambito-boton:where(:not([data-ambito-base] *)):active:not(:disabled) { transform: scale(0.97); }
-  }
-
-  /* ds3 / 3.1 Button. Las clases `ds3-btn*` las pone ui/button.tsx; sin la bandera no coinciden con nada. Doble clase para ganar al `rounded-md`/`h-*`
-     de base y a las reglas `ambito-boton*` (misma capa, despues de ellas); radio, relleno, texto, peso y alto de 56 px o mas (operacion)
-     respetan los `ambito-ov-*` de quien llama.
-     Alto = --control-xs/sm/md/lg (24/28/32/36; tactil 32/36/44/44), fuente 12/500, gap 6, icono 14 (xs 12), radio 8. Sin escala de press ni
-     elevacion al hover (§3.1/E10). El foco lo pinta el anillo global de ds3 (:focus-visible); aqui nunca se quita el outline. */
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn {
-    gap: 0.375rem;
-    border: 1px solid transparent;
-    font-size: 0.75rem;
-    line-height: 1rem;
-    text-transform: none;
-    letter-spacing: 0;
-    transition-duration: var(--dur-fast);
-    transition-timing-function: var(--ease-out);
-  }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn:not([class~="ambito-ov-radio"]) { border-radius: var(--radius-control); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn:not([class~="ambito-ov-peso"]) { font-weight: 500; }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn:not([class~="ambito-ov-texto"]) { font-size: 0.75rem; line-height: 1rem; }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn svg:not([class*="size-"]) { width: 0.875rem; height: 0.875rem; }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-xs svg:not([class*="size-"]),
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-icon-xs svg:not([class*="size-"]) { width: 0.75rem; height: 0.75rem; }
-
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-xs:not([class~="ambito-ov-alto"]) { height: var(--control-xs); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-sm:not([class~="ambito-ov-alto"]) { height: var(--control-sm); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-md:not([class~="ambito-ov-alto"]) { height: var(--control-md); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-lg:not([class~="ambito-ov-alto"]) { height: var(--control-lg); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-icon { height: var(--control-md); width: var(--control-md); padding: 0; }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-icon-sm { height: var(--control-sm); width: var(--control-sm); padding: 0; }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-icon-xs { height: var(--control-xs); width: var(--control-xs); padding: 0; }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-xs:not([class~="ambito-ov-px"]) { padding-inline: 0.5rem; }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-sm:not([class~="ambito-ov-px"]) { padding-inline: 0.625rem; }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-md:not([class~="ambito-ov-px"]) { padding-inline: 0.75rem; }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-lg:not([class~="ambito-ov-px"]) { padding-inline: 0.875rem; }
-
-  /* Tactil: xs/sm miden 32/36 y su area de toque llega a 44 con un pseudo-elemento centrado (no cambia el layout). */
-  @media (pointer: coarse), (max-width: 767.98px) {
-    html[data-diseno="ds3"] .ds3-btn.ds3-btn:is(.ds3-btn-xs, .ds3-btn-sm, .ds3-btn-icon-xs, .ds3-btn-icon-sm):not(.absolute, .fixed, .sticky) { position: relative; }
-    html[data-diseno="ds3"] .ds3-btn.ds3-btn:is(.ds3-btn-xs, .ds3-btn-sm, .ds3-btn-icon-xs, .ds3-btn-icon-sm)::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: 100%;
-      min-width: var(--target-min);
-      height: 100%;
-      min-height: var(--target-min);
-      transform: translate(-50%, -50%);
-    }
-  }
-
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-default { background-color: hsl(var(--primary-soft)); color: hsl(var(--primary-ink)); border-color: hsl(var(--primary) / 0.3); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-default:hover:not(:disabled, [aria-disabled="true"]) { background-color: hsl(var(--primary-soft-hover)); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-solid { background-color: hsl(var(--action)); color: hsl(var(--action-foreground)); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-solid:hover:not(:disabled, [aria-disabled="true"]) { background-color: hsl(var(--action-hover)); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-secondary { background-color: hsl(var(--card)); color: hsl(var(--foreground-2)); border-color: hsl(var(--border-strong)); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-secondary:hover:not(:disabled, [aria-disabled="true"]) { background-color: hsl(var(--soft)); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-outline { background-color: transparent; color: hsl(var(--foreground-2)); border-color: hsl(var(--border-strong)); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-outline:hover:not(:disabled, [aria-disabled="true"]) { background-color: hsl(var(--soft)); border-color: hsl(var(--border-strong)); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-ghost { background-color: transparent; color: hsl(var(--foreground-2)); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-ghost:hover:not(:disabled, [aria-disabled="true"]) { background-color: hsl(var(--soft)); color: hsl(var(--foreground)); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-danger { background-color: hsl(var(--danger-tint)); color: hsl(var(--danger-ink)); border-color: hsl(var(--danger-ink) / 0.3); }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-danger:hover:not(:disabled, [aria-disabled="true"]) { background-color: hsl(var(--danger-tint)); border-color: hsl(var(--danger-ink) / 0.5); opacity: 1; }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-link { background-color: transparent; color: hsl(var(--primary-ink)); text-decoration-line: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn-v-link:hover:not(:disabled, [aria-disabled="true"]) { text-decoration-thickness: 2px; }
-
-  /* Sin press global ni elevacion al hover bajo ds3 (el :active del bloque de arriba y el del ambito quedan para produccion). */
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn:hover:not(:disabled),
-  html[data-diseno="ds3"] .ds3-btn.ds3-btn:active:not(:disabled) { transform: none; box-shadow: none; }
-  html[data-diseno="ds3"] button:not(:disabled):active { transform: none; }
-
-  html[data-ambito="restaurantes"] .ambito-campo:where(:not([data-ambito-base] *)) {
-    border-radius: var(--radius-field);
-    background-color: hsl(var(--background));
-    font-size: 1rem;
-    line-height: 1.5rem;
-  }
-  @media (min-width: 768px) {
-    html[data-ambito="restaurantes"] .ambito-campo:where(:not([data-ambito-base] *)) { font-size: 0.875rem; line-height: 1.25rem; }
-  }
-  html[data-ambito="restaurantes"] .ambito-campo:where(:not([data-ambito-base] *)):focus-visible {
-    border-color: hsl(var(--input));
-    box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--ring));
-  }
-  html[data-ambito="restaurantes"] .ambito-campo:where(:not([data-ambito-base] *))[aria-invalid="true"]:focus-visible {
-    border-color: hsl(var(--destructive));
-    box-shadow: 0 0 0 2px hsl(var(--background)), 0 0 0 4px hsl(var(--destructive));
-  }
-
-  /* Toaster (sonner) en movil: queda por encima de la barra inferior de 63 px
-     + safe-area (spec Likida/Atiende §5.3). */
-  @media (max-width: 767px) {
-    [data-sonner-toaster][data-y-position="bottom"] {
-      bottom: calc(79px + env(safe-area-inset-bottom, 0px)) !important;
-    }
-  }
-
-  /* prefers-reduced-motion global: apaga cualquier animación/transición no
-     gateada explícitamente arriba (REQ-UX-003). */
-  @media (prefers-reduced-motion: reduce) {
-    *, *::before, *::after {
-      animation-duration: 0.001ms !important;
-      animation-iteration-count: 1 !important;
-      transition-duration: 0.001ms !important;
-      scroll-behavior: auto !important;
-    }
-  }
-
-  /* ======================================================================================================================
-     ds3 / L1 (§3.2-§3.5): Card, StatCard, KpiTile, campos, Checkbox, Switch, FormField, Badge, StatusBadge, Tabs.
-     Igual que Button: las clases `ds3-*` las ponen los componentes y sin la bandera no coinciden con ninguna regla.
-     Doble clase para ganar a las utilidades de base (misma capa) sin !important. Sombras nulas; bordes de 1 px;
-     alturas por --control-*; areas de toque a 44 con pseudo-elemento (no cambia el layout).
-     ====================================================================================================================== */
-
-  /* ---- Card / Panel (§3.2): radio 12, borde 1 px, sin sombra, padding --pad-card (14; 12 movil). ---- */
-  html[data-diseno="ds3"] .ds3-card.ds3-card {
-    border-radius: var(--radius-card);
-    border-color: hsl(var(--border));
-    background-color: hsl(var(--card));
-    box-shadow: none;
-  }
-  html[data-diseno="ds3"] .ds3-card.ds3-card-panel-md { padding: var(--pad-card); }
-  html[data-diseno="ds3"] .ds3-card.ds3-card-panel-sm { padding: var(--pad-card); }
-  html[data-diseno="ds3"] .ds3-card.ds3-card-flush { overflow: hidden; }
-  html[data-diseno="ds3"] .ds3-card.ds3-card-bare { border-color: transparent; background-color: transparent; }
-  html[data-diseno="ds3"] .ds3-card.ds3-card-interactive {
-    cursor: pointer;
-    transition: border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
-  }
-  html[data-diseno="ds3"] .ds3-card.ds3-card-interactive:hover { border-color: hsl(var(--border-strong)); transform: translateY(-1px); }
-  html[data-diseno="ds3"] .ds3-card.ds3-card-highlight { border-top-width: 3px; }
-  html[data-diseno="ds3"] .ds3-card-header { padding: var(--pad-card) var(--pad-card) 0.625rem; gap: 0.125rem; }
-  html[data-diseno="ds3"] .ds3-card-title { font-size: var(--text-sm); line-height: var(--text-sm-lh); font-weight: 600; letter-spacing: var(--tracking-sm); text-wrap: balance; }
-  html[data-diseno="ds3"] .ds3-card-desc { font-size: var(--text-xs); line-height: var(--text-xs-lh); }
-  html[data-diseno="ds3"] .ds3-card-content { padding: 0 var(--pad-card) var(--pad-card); }
-  html[data-diseno="ds3"] .ds3-card-footer { padding: 0.625rem var(--pad-card); border-top: 1px solid hsl(var(--border)); }
-
-  /* ---- StatCard / KpiTile (§3.2): una capa, pad 14, etiqueta 12/500, cifra --text-kpi tabular, circulo de 24, pie solido. ---- */
-  html[data-diseno="ds3"] .ds3-stat.ds3-stat { padding: var(--pad-card); }
-  html[data-diseno="ds3"] .ds3-stat-inner.ds3-stat-inner {
-    border: 0;
-    border-radius: 0;
-    background-color: transparent;
-    padding: 0;
-  }
-  html[data-diseno="ds3"] .ds3-stat-chip.ds3-stat-chip,
-  html[data-diseno="ds3"] .ds3-kpi-chip.ds3-kpi-chip {
-    width: 1.5rem;
-    height: 1.5rem;
-    border: 0;
-    background-color: hsl(var(--soft));
-    color: hsl(var(--foreground-2));
-  }
-  html[data-diseno="ds3"] .ds3-stat-chip.ds3-stat-chip { border-radius: 9999px; }
-  html[data-diseno="ds3"] .ds3-kpi-chip.ds3-kpi-chip { border-radius: 9999px; }
-  html[data-diseno="ds3"] .ds3-stat-chip svg,
-  html[data-diseno="ds3"] .ds3-kpi-chip svg { width: 0.875rem; height: 0.875rem; }
-  html[data-diseno="ds3"] .ds3-stat-label,
-  html[data-diseno="ds3"] .ds3-kpi-label { font-size: var(--text-xs); line-height: var(--text-xs-lh); font-weight: 500; }
-  html[data-diseno="ds3"] .ds3-stat-valor.ds3-stat-valor,
-  html[data-diseno="ds3"] .ds3-kpi-valor.ds3-kpi-valor {
-    font-family: var(--font-sans);
-    font-size: var(--text-kpi);
-    line-height: var(--text-kpi-lh);
-    font-weight: 600;
-    letter-spacing: var(--tracking-kpi);
-    font-variant-numeric: tabular-nums;
-  }
-  html[data-diseno="ds3"] .ds3-stat-pie.ds3-stat-pie {
-    margin-inline: 0;
-    margin-top: 0.5rem;
-    padding-top: 0.5rem;
-    border-top-style: solid;
-    border-top-color: hsl(var(--border));
-    min-height: 1.25rem;
-    line-height: 1.25rem;
-  }
-  @media (max-width: 767.98px) {
-    html[data-diseno="ds3"] .ds3-kpi-spark { display: none; }
-  }
-
-  /* ---- Campos (§3.3): alto --control-md, radio 8, borde --input (>=3:1), pad-x 10, 13 px (16 tactil), foco = anillo 2 px + borde --ring. ---- */
-  html[data-diseno="ds3"] .ds3-campo.ds3-campo {
-    border-radius: var(--radius-field);
-    border-color: hsl(var(--input));
-    background-color: hsl(var(--card));
-    padding-inline: 0.625rem;
-    font-size: var(--text-ui);
-    line-height: var(--text-ui-lh);
-    transition-duration: var(--dur-fast);
-    transition-timing-function: var(--ease-out);
-  }
-  html[data-diseno="ds3"] .ds3-campo.ds3-campo:focus-visible {
-    border-color: hsl(var(--ring));
-    box-shadow: 0 0 0 2px hsl(var(--ring));
-    outline: none;
-  }
-  html[data-diseno="ds3"] .ds3-campo.ds3-campo[aria-invalid="true"] { border-color: hsl(var(--danger-ink)); }
-  html[data-diseno="ds3"] .ds3-campo.ds3-campo[aria-invalid="true"]:focus-visible { border-color: hsl(var(--danger-ink)); box-shadow: 0 0 0 2px hsl(var(--danger-ink)); }
-  html[data-diseno="ds3"] .ds3-campo.ds3-campo:disabled { background-color: hsl(var(--soft)); cursor: not-allowed; }
-  html[data-diseno="ds3"] .ds3-campo.ds3-campo::file-selector-button {
-    margin-right: 0.5rem;
-    border: 0;
-    border-radius: var(--radius-sm);
-    background-color: hsl(var(--soft));
-    padding: 0.125rem 0.5rem;
-    font-size: var(--text-xs);
-    font-weight: 500;
-    color: hsl(var(--foreground));
-  }
-  html[data-diseno="ds3"] .ds3-campo.ds3-textarea { min-height: 4rem; padding-block: 0.5rem; }
-  /* Campo con icono a la izquierda (buscador de Clientes, filtros de Historial): quien llama pide el hueco con `pl-9`; el pad-x de arriba
-     lo pisaba y la lupa quedaba encima del texto. */
-  html[data-diseno="ds3"] .ds3-campo.ds3-campo.pl-9 { padding-left: 2.25rem; }
-  html[data-diseno="ds3"] .ds3-native-select.ds3-native-select { padding-right: 2rem; }
-  html[data-diseno="ds3"] .ds3-native-chevron { right: 0.625rem; width: 0.875rem; height: 0.875rem; }
-  @media (pointer: coarse), (max-width: 767.98px) {
-    html[data-diseno="ds3"] .ds3-campo.ds3-campo { font-size: 1rem; line-height: 1.5rem; scroll-margin-bottom: var(--nav-total); }
-  }
-
-  /* ---- Checkbox (§2.3): caja de 16, radio 4, borde --input; area de toque 44 en tactil. ---- */
-  html[data-diseno="ds3"] .ds3-check.ds3-check { width: 1rem; height: 1rem; }
-  html[data-diseno="ds3"] .ds3-check-input.ds3-check-input {
-    border-radius: var(--radius-sm);
-    border-color: hsl(var(--input));
-    accent-color: hsl(var(--primary));
-  }
-  html[data-diseno="ds3"] .ds3-check-input.ds3-check-input:checked,
-  html[data-diseno="ds3"] .ds3-check-input.ds3-check-input:indeterminate { border-color: hsl(var(--primary)); }
-  html[data-diseno="ds3"] .ds3-check-input.ds3-check-input[aria-invalid="true"] { border-color: hsl(var(--danger-ink)); }
-  html[data-diseno="ds3"] .ds3-check svg { width: 0.625rem; height: 0.625rem; }
-  @media (pointer: coarse), (max-width: 767.98px) {
-    html[data-diseno="ds3"] .ds3-check-input.ds3-check-input { position: relative; }
-    html[data-diseno="ds3"] .ds3-check-input.ds3-check-input::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: var(--target-min);
-      height: var(--target-min);
-      transform: translate(-50%, -50%);
-    }
-  }
-
-  /* ---- Switch (§2.3): 32x18 con perilla de 14; area de toque 44 en tactil. ---- */
-  html[data-diseno="ds3"] .ds3-switch.ds3-switch { width: 2rem; height: 1.125rem; background-color: hsl(var(--control-off)); }
-  html[data-diseno="ds3"] .ds3-switch.ds3-switch[data-state="checked"] { background-color: hsl(var(--primary)); }
-  html[data-diseno="ds3"] .ds3-switch-perilla.ds3-switch-perilla {
-    width: 0.875rem;
-    height: 0.875rem;
-    box-shadow: none;
-    transform: translateX(1px);
-  }
-  html[data-diseno="ds3"] .ds3-switch-perilla.ds3-switch-perilla[data-state="checked"] { transform: translateX(15px); }
-  @media (pointer: coarse), (max-width: 767.98px) {
-    html[data-diseno="ds3"] .ds3-switch.ds3-switch::after {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 50%;
-      width: max(100%, var(--target-min));
-      height: var(--target-min);
-      transform: translate(-50%, -50%);
-    }
-  }
-
-  /* ---- FormField (§3.3): etiqueta 12/500 siempre visible, ayuda 12 muted, error 12 en --danger-ink con icono (mascara CSS, sin tocar el DOM). ---- */
-  html[data-diseno="ds3"] .ds3-label { font-size: var(--text-xs); line-height: var(--text-xs-lh); font-weight: 500; }
-  html[data-diseno="ds3"] .ds3-field { gap: 0.375rem; }
-  html[data-diseno="ds3"] .ds3-field-hint { font-size: var(--text-xs); line-height: var(--text-xs-lh); }
-  html[data-diseno="ds3"] .ds3-field-error.ds3-field-error {
-    display: flex;
-    align-items: flex-start;
-    gap: 0.25rem;
-    font-size: var(--text-xs);
-    line-height: var(--text-xs-lh);
-    color: hsl(var(--danger-ink));
-  }
-  html[data-diseno="ds3"] .ds3-field-error::before {
-    content: "";
-    flex: none;
-    width: 0.75rem;
-    height: 0.75rem;
-    margin-top: 0.125rem;
-    background-color: currentColor;
-    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='12' x2='12' y1='8' y2='12'/%3E%3Cline x1='12' x2='12.01' y1='16' y2='16'/%3E%3C/svg%3E") center / contain no-repeat;
-    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cline x1='12' x2='12' y1='8' y2='12'/%3E%3Cline x1='12' x2='12.01' y1='16' y2='16'/%3E%3C/svg%3E") center / contain no-repeat;
-  }
-
-  /* ---- Badge / StatusBadge (§3.4): alto 20, pad-x 8, 12/500, borde ink/22, mismos tonos 1:1 con STATUS_TONES. ---- */
-  html[data-diseno="ds3"] .ds3-badge.ds3-badge,
-  html[data-diseno="ds3"] .ds3-status.ds3-status {
-    height: 1.25rem;
-    padding: 0 0.5rem;
-    border: 1px solid transparent;
-    border-radius: 9999px;
-    font-size: var(--text-xs);
-    line-height: 1rem;
-    font-weight: 500;
-  }
-  html[data-diseno="ds3"] .ds3-badge-v-default { background-color: hsl(var(--primary-soft)); color: hsl(var(--primary-ink)); border-color: hsl(var(--primary) / 0.3); }
-  html[data-diseno="ds3"] .ds3-badge-v-secondary,
-  html[data-diseno="ds3"] .ds3-status-neutral { background-color: hsl(var(--soft)); color: hsl(var(--muted-foreground)); border-color: hsl(var(--border)); }
-  html[data-diseno="ds3"] .ds3-badge-v-outline { background-color: transparent; color: hsl(var(--foreground-2)); border-color: hsl(var(--border-strong)); }
-  html[data-diseno="ds3"] .ds3-badge-v-destructive,
-  html[data-diseno="ds3"] .ds3-status-danger { background-color: hsl(var(--danger-tint)); color: hsl(var(--danger-ink)); border-color: hsl(var(--danger-ink) / 0.22); }
-  html[data-diseno="ds3"] .ds3-badge-v-success,
-  html[data-diseno="ds3"] .ds3-status-success { background-color: hsl(var(--success-tint)); color: hsl(var(--success-ink)); border-color: hsl(var(--success-ink) / 0.22); }
-  html[data-diseno="ds3"] .ds3-badge-v-warning,
-  html[data-diseno="ds3"] .ds3-status-warning { background-color: hsl(var(--warning-tint)); color: hsl(var(--warning-ink)); border-color: hsl(var(--warning-ink) / 0.22); }
-  html[data-diseno="ds3"] .ds3-badge-v-info,
-  html[data-diseno="ds3"] .ds3-status-info { background-color: hsl(var(--info-tint)); color: hsl(var(--info-ink)); border-color: hsl(var(--info-ink) / 0.22); }
-  html[data-diseno="ds3"] .ds3-status-punto { width: 0.375rem; height: 0.375rem; }
-  /* KindBadge (§3.4): el patron (punto solido / discontinuo / punteado / signo ?) acompana SIEMPRE al texto. */
-  html[data-diseno="ds3"] .ds3-kind.ds3-kind { background-color: transparent; color: hsl(var(--muted-foreground)); border-color: hsl(var(--border-strong)); }
-  html[data-diseno="ds3"] .ds3-kind-estimado.ds3-kind-estimado { border-style: dashed; }
-  html[data-diseno="ds3"] .ds3-kind-inferido.ds3-kind-inferido { border-style: dotted; border-color: hsl(var(--kind-inferred)); }
-
-  /* ---- Tabs (§3.5): cambia de VISTA; subrayado de 2 px en tinta, alto 36 (44 tactil), borde inferior de 1 px. ---- */
-  html[data-diseno="ds3"] .ds3-tabs-list.ds3-tabs-list {
-    gap: 0.25rem;
-    border-radius: 0;
-    background-color: transparent;
-    padding: 0;
-    border-bottom: 1px solid hsl(var(--border));
-    scroll-snap-type: x proximity;
-  }
-  html[data-diseno="ds3"] .ds3-tabs-list.ds3-tabs-list:not(.flex-wrap) { height: max(2.25rem, var(--control-md)); }
-  html[data-diseno="ds3"] .ds3-tabs-trigger.ds3-tabs-trigger {
-    height: 100%;
-    border-radius: var(--radius-md);
-    padding-inline: 0.75rem;
-    font-size: var(--text-xs);
-    line-height: var(--text-xs-lh);
-    color: hsl(var(--muted-foreground));
-    scroll-snap-align: center;
-    transition-duration: var(--dur-fast);
-    transition-timing-function: var(--ease-out);
-  }
-  html[data-diseno="ds3"] .ds3-tabs-trigger.ds3-tabs-trigger:hover:not(:disabled) { color: hsl(var(--foreground)); background-color: hsl(var(--soft)); }
-  html[data-diseno="ds3"] .ds3-tabs-trigger.ds3-tabs-trigger[data-state="active"] {
-    background-color: transparent;
-    color: hsl(var(--foreground));
-    border-radius: var(--radius-md) var(--radius-md) 0 0;
-    box-shadow: inset 0 -2px 0 hsl(var(--action));
-  }
-  html[data-diseno="ds3"] .ds3-tabs-trigger.ds3-tabs-trigger:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: -2px; }
-  /* Ambito restaurantes: la pestaña compacta mide --control-pestana (32; 44 con dedo). Fuera del sidebar. */
-  html[data-diseno="ds3"][data-ambito="restaurantes"] .ds3-tabs-list.ds3-tabs-list:not(.flex-wrap):where(:not([data-ambito-base] *)) { height: var(--control-pestana); }
-  html[data-diseno="ds3"] .ds3-tabs-content { margin-top: var(--gap-bloque); }
 }
 
+/* Capa de arranque: el logo de Atiende que respira mientras carga la app (index.html; la suelta CapaArranque). */
+#arranque[hidden] { display: grid; position: fixed; inset: 0; z-index: 200; place-items: center; background: var(--bg); color: var(--ink); transition: opacity 0.22s var(--ease), visibility 0s linear 0.22s; opacity: 0; visibility: hidden; pointer-events: none; }
+html:not([data-arranque="suelto"]) #arranque[hidden] { opacity: 1; visibility: visible; }
+.at-arranque-logo { display: inline-flex; align-items: center; gap: 8px; }
+.at-arranque-punto { fill: var(--accent-c); }
+.at-arranque-texto { font-size: 24px; font-weight: 700; letter-spacing: -0.02em; line-height: 1; }
+@media (prefers-reduced-motion: no-preference) { .at-arranque-logo { animation: sk-respira 1.6s ease-in-out infinite; } }
+html:not([data-arranque="suelto"]) .carga-logo { visibility: hidden; }
+/* El logo respira (carga y «pensando»); la fase llega por --carga-fase para que un remonte no la reinicie. Solo opacity y transform. */
 @keyframes atiende-respira {
   0%, 100% { opacity: 0.35; transform: scale(0.985); }
   50%      { opacity: 1;    transform: scale(1); }
@@ -1733,30 +381,22 @@
 @media (prefers-reduced-motion: reduce) {
   .atiende-respira { animation: none; opacity: 0.6; }
 }
-/* CargandoLogo (ds3 / 2.1): mismos keyframes; la fase llega por --carga-fase (reloj global) para que un remonte no la reinicie.
-   Solo opacity y transform. Sin consumidores todavia. */
 .carga-logo { animation: atiende-respira 1.6s cubic-bezier(0.22, 1, 0.36, 1) infinite; animation-delay: var(--carga-fase, 0ms); }
 @media (prefers-reduced-motion: reduce) {
   .carga-logo { animation: none; opacity: 0.6; }
 }
-
+/* Las tres líneas del símbolo corren mientras el asistente piensa. */
 @keyframes atiende-linea-correr {
   0%   { transform: translateX(-3px); opacity: 0.35; }
   40%  { transform: translateX(0);    opacity: 1; }
   100% { transform: translateX(2px);  opacity: 0.35; }
 }
-.atiende-glifo-animado .atiende-linea {
-  transform-box: fill-box;
-  transform-origin: left center;
-  animation: atiende-linea-correr 1.1s ease-in-out infinite;
-}
-.atiende-glifo-animado .atiende-linea-1 { animation-delay: 0s; }
+.atiende-glifo-animado .atiende-linea { transform-box: fill-box; transform-origin: left center; animation: atiende-linea-correr 1.1s ease-in-out infinite; }
 .atiende-glifo-animado .atiende-linea-2 { animation-delay: 0.15s; }
 .atiende-glifo-animado .atiende-linea-3 { animation-delay: 0.3s; }
 @media (prefers-reduced-motion: reduce) {
   .atiende-glifo-animado .atiende-linea { animation: none; }
 }
-
 /* copiloto */
 /* Copiloto "Pregúntale a tus datos" (components/copiloto/*). El acento azul de
    atiende-restaurantes (D0 de la spec) vive SOLO dentro de .copiloto: si se decide
@@ -1764,10 +404,6 @@
 .copiloto {
   --copiloto-acento: 224 76% 48%;
   --copiloto-acento-fg: 0 0% 100%;
-}
-.dark .copiloto {
-  --copiloto-acento: 213 82% 62%;
-  --copiloto-acento-fg: 222 47% 11%;
 }
 /* Panel de historial: entra con translateX(16px)->0 y opacidad en 480 ms con la
    curva de Likida; sale en sentido inverso. */

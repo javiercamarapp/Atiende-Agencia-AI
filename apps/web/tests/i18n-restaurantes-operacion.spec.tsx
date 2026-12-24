@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // i18n ES/EN — restaurantes, operacion del dia (Cola, Turno, Nuevo pedido, Viajes, Agregados). Con la consola en espanol el DOM es identico al
-// de sin proveedor; con EN (diseno ds3) la cola sale en ingles natural, sin claves crudas, y los datos del cliente quedan tal cual. Las etiquetas
+// de sin proveedor; con EN la cola sale en ingles natural, sin claves crudas, y los datos del cliente quedan tal cual. Las etiquetas
 // de los lib/*.ts del panel siguen al idioma activo. El guion de consentimiento que se lee al cliente final se queda en espanol.
 import { act } from "react";
 import type { ReactElement } from "react";
@@ -33,7 +33,6 @@ let rendered: RenderedComponent | undefined;
 beforeAll(() => cargarIdioma("en"));
 beforeEach(() => {
   window.localStorage.clear();
-  document.documentElement.dataset.diseno = "ds3";
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify(COLA), { status: 200, headers: { "content-type": "application/json" } })));
 });
 afterEach(() => {
@@ -42,7 +41,6 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.unstubAllGlobals();
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
 });
 
 async function montar(el: ReactElement): Promise<HTMLElement> {

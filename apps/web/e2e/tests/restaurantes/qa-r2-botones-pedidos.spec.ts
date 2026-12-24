@@ -7,7 +7,7 @@ import { dialogo } from "../../helpers/dialogos.ts";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { BASE, afirmarSinEscrituras, cuerpoDe, esperarEscrituras, ir } from "../../helpers/recorrido.ts";
 import { propiedadDe } from "../../mock-api/personas.ts";
-import { elegirEtiqueta, elegirValor } from "../../helpers/listas.ts";
+import { elegirEtiqueta, elegirValor, elegirOpcion } from "../../helpers/listas.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
 /** La fila de un pedido del tablero (UNI-R1: ya no es una tarjeta por pedido sino una fila de la lista). */
@@ -76,7 +76,7 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
     await ir(page, "/pedidos");
     await expect(tarjeta(page, "Marisol Pech")).toBeVisible();
     await mock.inyectarFalla({ metodo: "GET", ruta: "status=en_camino", status: 503 });
-    await main(page).getByRole("tab", { name: "Órdenes enviadas" }).click();
+    await main(page).getByRole("tab", { name: "Enviadas" }).click();
     await expect(main(page).getByRole("alert").filter({ has: page.getByRole("button", { name: "Reintentar" }) })).toBeVisible();
     // La semilla no tiene pedidos "En camino": nada de lo que se ve aqui puede ser de esta pestana.
     await expect(main(page).getByText("Marisol Pech")).toHaveCount(0);
@@ -98,7 +98,7 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
 
   test("Cancelar pedido: Volver, Escape y clic fuera no hacen PATCH; el motivo es obligatorio", async ({ page, mock, vigilante }) => {
     await ir(page, "/pedidos");
-    const boton = tarjeta(page, "Marisol Pech").getByRole("button", { name: "Cancelar pedido" });
+    const boton = { click: () => elegirOpcion(tarjeta(page, "Marisol Pech"), "Cancelar pedido") };
     await mock.limpiarRegistro();
     // Volver
     await boton.click();
@@ -139,7 +139,7 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
     vigilante.permitirRespuesta5xx(/\/status/);
     await ir(page, "/pedidos");
     await mock.inyectarFalla({ metodo: "PATCH", ruta: "/status", status: 503, veces: 1 });
-    await tarjeta(page, "Marisol Pech").getByRole("button", { name: "Cancelar pedido" }).click();
+    await elegirOpcion(tarjeta(page, "Marisol Pech"), "Cancelar pedido");
     const d = dialogo(page, "¿Cancelar este pedido?");
     await elegirValor(d.getByRole("combobox"), "cliente_desistio");
     await d.getByRole("button", { name: "Sí, cancelar pedido" }).click();
@@ -155,7 +155,7 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
   test("Historial del pedido: abre el registro de transiciones y Cerrar/Escape no escriben", async ({ page, mock, vigilante }) => {
     await ir(page, "/pedidos");
     await mock.limpiarRegistro();
-    await tarjeta(page, "Marisol Pech").getByRole("button", { name: "Historial", exact: true }).click();
+    await elegirOpcion(tarjeta(page, "Marisol Pech"), "Historial del pedido");
     const d = dialogo(page);
     await expect(d).toBeVisible();
     await expect(d.getByText(/Recibido/)).toBeVisible();
@@ -170,14 +170,16 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
     await ir(page, "/pedidos");
     await mock.limpiarRegistro();
     const t = tarjeta(page, "Marisol Pech");
-    await t.getByRole("button", { name: "Vista previa" }).click();
+    await elegirOpcion(t, "Vista previa del ticket");
     const d = dialogo(page);
     await expect(d).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(d).toBeHidden();
     await afirmarSinEscrituras(mock, "vista previa del ticket");
-    await t.getByRole("button", { name: "Imprimir ticket" }).click();
-    await expect(t.getByRole("button", { name: "Reimprimir ticket" })).toBeVisible();
+    await elegirOpcion(t, "Imprimir ticket");
+    await t.locator('[aria-haspopup="menu"]').click();
+    await expect(page.getByRole("menuitem", { name: "Reimprimir ticket" })).toBeVisible();
+    await page.keyboard.press("Escape");
     await esperarEscrituras(mock, { metodo: "POST", ruta: "/ticket-impreso" }, 1);
     vigilante.verificar();
   });
@@ -225,7 +227,7 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
 
   test("Por aprobar: compensacion y cancelacion -- Reponer/Descuento/Cancelar con Escape o Volver no resuelven; Descuento y Mantener mandan UNA resolucion", async ({ page, mock, vigilante }) => {
     await ir(page, "/pedidos");
-    await expect(main(page).getByTestId("insignia-por-aprobar")).toHaveText("1");
+    await expect(main(page).getByRole("button", { name: /Por aprobar/ })).toContainText("1");
     const base = { propertyId: PROP.id, estado: "pendiente", decision: null, motivoResolucion: null, codigoDescuento: null, solicitadaAt: new Date(Date.now() - 3 * 60_000).toISOString(), escaladaAt: null, resueltaAt: null };
     await mock.agregarAEstado("rest.autopiloto.solicitudes", { ...base, id: "5a000000-0000-4000-8000-0000000000c1", tipo: "compensacion", orderId: "ord-0999", detalle: { subtipo: "frio" }, pedido: { numero: 999, total: 143, status: "entregado", clienteNombre: "Queja Frio", canal: "domicilio", renglones: [{ indice: 0, nombre: "Tacos al pastor (orden)", cantidad: 1 }, { indice: 1, nombre: "Horchata", cantidad: 1 }] }, decisionesPosibles: ["sin_compensacion", "reponer_producto", "descuento_proximo"] });
     await mock.agregarAEstado("rest.autopiloto.solicitudes", { ...base, id: "5a000000-0000-4000-8000-0000000000c2", tipo: "cancelacion", orderId: "ord-1002", detalle: {}, pedido: { numero: 1002, total: 190, status: "preparando", clienteNombre: "Cancela Cocina", canal: "recoger", renglones: [{ indice: 0, nombre: "Cochinita pibil (torta)", cantidad: 2 }] }, decisionesPosibles: ["cancelar", "mantener"] });
@@ -233,7 +235,7 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
     const queja = main(page).getByTestId("solicitud-5a000000-0000-4000-8000-0000000000c1");
     const cancela = main(page).getByTestId("solicitud-5a000000-0000-4000-8000-0000000000c2");
     await expect(queja).toContainText("Queja Frio");
-    await expect(main(page).getByTestId("insignia-por-aprobar")).toHaveText("3");
+    await expect(main(page).getByRole("button", { name: /Por aprobar/ })).toContainText("3");
     await mock.limpiarRegistro();
 
     await queja.getByRole("button", { name: "Reponer producto" }).click();
@@ -259,7 +261,7 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
     await expect(cancela).toHaveCount(0);
     const resoluciones = await mock.buscar({ metodo: "POST", ruta: "/resolver" });
     expect(resoluciones.map((r) => cuerpoDe(r))).toEqual([{ decision: "descuento_proximo", valor: 10 }, { decision: "mantener" }]);
-    await expect(main(page).getByTestId("insignia-por-aprobar")).toHaveText("1");
+    await expect(main(page).getByRole("button", { name: /Por aprobar/ })).toContainText("1");
     vigilante.verificar();
   });
 
@@ -273,12 +275,12 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
     const t = tarjeta(page, "Viaje Completo");
     await expect(t).toBeVisible();
     await t.getByRole("button", { name: "Marcar Preparando" }).click();
-    // «Asignar repartidor» -> «Confirmar envío» asigna Y manda a reparto (preparando -> en_camino); el pedido pasa a «Órdenes enviadas».
+    // «Asignar repartidor» -> «Confirmar envío» asigna Y manda a reparto (preparando -> en_camino); el pedido pasa a «Enviadas».
     await t.getByRole("button", { name: "Asignar repartidor" }).click();
     await elegirEtiqueta(t.getByLabel("Elegir repartidor"), "Ramon Uc");
     await t.getByRole("button", { name: "Confirmar envío" }).click();
     await esperarEscrituras(mock, { metodo: "PATCH", ruta: "/ord-e2e-1/assign-repartidor" }, 1);
-    await expect(main(page).getByRole("tab", { name: "Órdenes enviadas" })).toHaveAttribute("aria-selected", "true");
+    await expect(main(page).getByRole("tab", { name: "Enviadas" })).toHaveAttribute("aria-selected", "true");
     await expect(t.getByRole("button", { name: "Marcar entregado" })).toBeVisible();
     await t.getByRole("button", { name: "Marcar entregado" }).click();
     // Entregado ya no es un estado operativo: sale de Pedidos y se cierra desde Historial.

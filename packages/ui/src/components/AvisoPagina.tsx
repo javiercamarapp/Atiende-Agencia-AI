@@ -40,7 +40,7 @@ export function RanuraAvisosPagina() {
     return registrar(ref.current);
   }, [registrar]);
   if (!ctx) return null;
-  return <div ref={ref} data-testid="ranura-avisos-pagina" className="ds3-ranura-avisos" />;
+  return <div ref={ref} data-testid="ranura-avisos-pagina" className="empty:hidden" />;
 }
 
 /** Aviso global de la pantalla: se pinta en la ranura vigente (debajo del encabezado). Fuera de un shell se pinta en su lugar. */

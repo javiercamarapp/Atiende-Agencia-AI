@@ -22,7 +22,7 @@ export const restaurantesStaff = {
   "restaurantes.staff.revocarDesc": "La persona ya no podrá aceptarla con el token que recibió.",
   "restaurantes.staff.revocar": "Revocar",
   "restaurantes.staff.errorRevocar": "No se pudo revocar la invitación.",
-  "restaurantes.staff.titulo": "Staff",
+  "restaurantes.staff.titulo": "Equipo",
   "restaurantes.staff.soloLectura": "Invitar o revocar staff está reservado a dueños y administradores. Con tu rol actual ({rol}) solo puedes ver a los repartidores ya activos.",
   "restaurantes.staff.invitar": "Invitar a alguien",
   "restaurantes.staff.invitacionCreada": "Invitación creada para {correo} ({rol})",

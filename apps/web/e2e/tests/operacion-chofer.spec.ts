@@ -17,7 +17,7 @@ test.describe("chofer: Mis entregas", () => {
     await expect(page.getByRole("tab", { name: "Historial del día" })).toBeVisible();
   }
 
-  test("muestra solo sus pedidos en camino, sin telefono, con botones de 56 dp @oscuro", async ({ page, iniciarSesion, mock, vigilante }) => {
+  test("muestra solo sus pedidos en camino, sin telefono, con botones de 56 dp", async ({ page, iniciarSesion, mock, vigilante }) => {
     await abrirPanelNuevo(page, iniciarSesion, mock);
     await expect(page.getByRole("article", { name: "Pedido 146" })).toBeVisible();
     const ana = page.getByRole("article", { name: "Pedido 145" });

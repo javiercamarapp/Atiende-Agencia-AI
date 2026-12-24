@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Mide el peso PROPIO de LogoMarca (presupuesto ds3 / 2.4: <= 4096 B gzip -9). Bundlea con esbuild (ya es devDependency del repo),
+// Mide el peso PROPIO de LogoMarca (presupuesto: <= 4096 B gzip -9). Bundlea con esbuild (ya es devDependency del repo),
 // minificado, con react, clsx, tailwind-merge y lucide-react como externos (se comparten con el resto de la app).
 // Uso: node scripts/marcas/medir-peso.mjs   (exit 1 si excede)    |    import { medirPesoLogoMarca } desde un spec.
 import { gzipSync } from "node:zlib";

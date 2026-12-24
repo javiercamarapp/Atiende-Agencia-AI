@@ -140,7 +140,7 @@ describe("PromocionesPage (restaurantes)", () => {
     rendered = renderPage();
     await esperarCarga();
     expect(rendered.container.textContent).not.toContain("Cargando promociones");
-    expect(rendered.container.textContent).toContain("No se pudo cargar https://api.test/v1/restaurantes/prop-1/admin/promotions (500).");
+    expect(rendered.container.textContent).toContain("No disponible ahora");
   });
 
   it("reintentar tras un error vuelve a pedir las promociones", async () => {
@@ -155,7 +155,7 @@ describe("PromocionesPage (restaurantes)", () => {
     vi.stubGlobal("fetch", fetchMock);
     rendered = renderPage();
     await esperarCarga();
-    expect(rendered.container.textContent).toContain("No se pudo cargar https://api.test/v1/restaurantes/prop-1/admin/promotions (500).");
+    expect(rendered.container.textContent).toContain("No disponible ahora");
 
     ok = true;
     const retryBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Reintentar")!;

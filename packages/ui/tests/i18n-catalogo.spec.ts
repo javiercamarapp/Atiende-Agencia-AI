@@ -109,6 +109,7 @@ const IGUALES_PERMITIDOS = new Set<string>([
   "OK",
   "Night audit",
   "Callbacks",
+  "General",
 ]);
 
 

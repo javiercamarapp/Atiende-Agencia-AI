@@ -19,7 +19,7 @@ export function CopilotoPensando({
 }) {
   const etiqueta = (p: PasoHerramienta) => etiquetas[p.herramienta] ?? p.herramienta;
   const { t } = useIdiomaCopiloto();
-  // ds3: los pasos se pueden plegar con «Pensamiento del sistema en vivo · n» (abiertos de entrada, como hoy).
+  // los pasos se pueden plegar con «Pensamiento del sistema en vivo · n» (abiertos de entrada, como hoy).
   const [abierto, setAbierto] = useState(true);
   const idLista = useId();
   return (
@@ -30,8 +30,7 @@ export function CopilotoPensando({
         {pasos.length > 0 ? (
           <button
             type="button"
-            hidden
-            className="ds3-solo ds3-copiloto-pensamiento"
+            className="cop-pensamiento"
             aria-expanded={abierto}
             aria-controls={idLista}
             onClick={() => setAbierto((v) => !v)}

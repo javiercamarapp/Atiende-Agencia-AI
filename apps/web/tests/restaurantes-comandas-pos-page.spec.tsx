@@ -138,7 +138,7 @@ describe("ComandasPosPage -- estado del POS", () => {
     stub({ config: json({ error: "x" }, 500), comandas: json({ error: "x" }, 500) });
     rendered = renderComponent(<ComandasPosPage {...CTX} />);
     await esperar();
-    expect(rendered.container.textContent).toContain("No se pudo");
+    expect(rendered.container.textContent).toContain("No disponible ahora");
     expect(q("[data-testid^='comanda-']")).toBeNull();
   });
 });

@@ -128,7 +128,7 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
       aria-label={`Vista previa de llamada: ${nombreAgente}`}
       tabIndex={-1}
       onKeyDown={atraparTab}
-      className={`voz-aparece ${enBody ? "fixed inset-0 z-50" : "absolute inset-0 z-30"} bg-background flex flex-col outline-none`}
+      className={`voz-aparece ${enBody ? "fixed inset-0 z-50" : "absolute inset-0 z-50"} bg-background flex flex-col outline-none`}
       data-modo={estado.modo}
     >
       <header className="h-12 shrink-0 border-b border-border flex items-center justify-between px-4">
@@ -144,7 +144,7 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
         </div>
         <div className="flex items-center gap-2 shrink-0">
           {etiquetaSimulacion ? (
-            <span className="font-mono text-2xs uppercase tracking-wide rounded-full px-2.5 py-1 border border-amber-500/40 text-amber-600 bg-amber-500/10">{etiquetaSimulacion}</span>
+            <span className=" text-xs rounded-full px-2.5 py-1 border border-amber-500/40 text-amber-600 bg-amber-500/10">{etiquetaSimulacion}</span>
           ) : null}
           <span
             data-testid="chip-estado"

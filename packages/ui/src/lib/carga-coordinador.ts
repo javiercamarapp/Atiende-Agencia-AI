@@ -1,5 +1,5 @@
 /**
- * Coordinador de carga (ds3 / lote 2.1). Garantiza que SOLO UN dibujo de `CargandoLogo` sea visible a la vez
+ * Coordinador de carga. Garantiza que SOLO UN dibujo de `CargandoLogo` sea visible a la vez
  * (E23) y concentra los tiempos de R15:
  *
  *  - Retardo: un logo no se muestra hasta pasados 120 ms desde que se monta; si la carga termina antes, nunca se ve.

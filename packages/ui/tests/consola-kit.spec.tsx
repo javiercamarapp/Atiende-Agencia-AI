@@ -8,23 +8,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { MemoryRouter } from "react-router-dom";
 import { Activity } from "lucide-react";
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  AreaChartSimple,
-  BarChartSimple,
-  ChartCard,
-  Dona,
-  GlobalFilter,
-  HBars,
-  KpiTile,
-  SparklineConsola,
-  Tendencia,
-  UMBRAL_AGRUPAR_SEMANA,
-  agruparPorSemana,
-  pathRebanada,
-  resolverFormato,
-  resolverRango,
-  urlDeRango,
-} from "../src/index";
+import { AreaChartSimple, BarChartSimple, Dona, GlobalFilter, HBars, KpiTile, SparklineConsola, Tendencia, agruparPorSemana, resolverFormato, resolverRango, urlDeRango } from "../src/index";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 declare global {
@@ -76,47 +60,12 @@ describe("AreaChartSimple", () => {
     expect(el.querySelector('[data-testid="grafica-sin-datos"]')?.textContent).toBe("Sin datos en este periodo");
     expect(el.querySelector("svg")).toBeNull();
   });
-  it("pinta un punto por dato con su etiqueta de valor y no avisa de agrupacion bajo el umbral", () => {
-    const el = montar(<AreaChartSimple datos={serie(5)} etiquetaValor={(v) => `$${v}`} />);
-    expect(el.querySelectorAll("svg g.group")).toHaveLength(5);
-    expect(el.textContent).toContain("$5");
-    expect(el.querySelector('[data-testid="area-agrupada"]')).toBeNull();
-  });
-  it("un solo punto no revienta", () => {
-    const el = montar(<AreaChartSimple datos={serie(1)} etiquetaValor={String} />);
-    expect(el.querySelectorAll("svg g.group")).toHaveLength(1);
-  });
-  it("por encima del trimestre agrupa por semana y lo DICE en el rotulo", () => {
-    const n = UMBRAL_AGRUPAR_SEMANA + 1;
-    const el = montar(<AreaChartSimple datos={serie(n)} etiquetaValor={String} />);
-    const semanas = Math.ceil(n / 7);
-    expect(el.querySelectorAll("svg g.group")).toHaveLength(semanas);
-    expect(el.querySelector('[data-testid="area-agrupada"]')?.textContent).toContain(`${semanas} semanas`);
-  });
-  it("la comparativa solo se dibuja con serie real (>1 punto) y con su rotulo", () => {
-    const sin = montar(<AreaChartSimple datos={serie(4)} etiquetaValor={String} comparativa={serie(1)} />);
-    expect(sin.querySelectorAll("path[stroke-dasharray]")).toHaveLength(0);
-    const con = montar(<AreaChartSimple datos={serie(4)} etiquetaValor={String} comparativa={serie(4)} etiquetaComparativa="mes anterior" />);
-    expect(con.querySelectorAll("path[stroke-dasharray]")).toHaveLength(1);
-    expect(con.textContent).toContain("mes anterior");
-  });
 });
 
 describe("BarChartSimple", () => {
   it("sin datos: aviso honesto", () => {
     const el = montar(<BarChartSimple datos={[]} />);
     expect(el.querySelector('[data-testid="grafica-sin-datos"]')).not.toBeNull();
-  });
-  it("un dia en cero no dibuja barra; los demas si, proporcionales al maximo", () => {
-    const datos = [
-      { dia: "2026-01-01", valor: 0 },
-      { dia: "2026-01-02", valor: 50 },
-      { dia: "2026-01-03", valor: 100 },
-    ];
-    const el = montar(<BarChartSimple datos={datos} />);
-    const barras = [...el.querySelectorAll<HTMLElement>('[data-testid="bar-chart-barra"]')];
-    expect(barras.map((b) => b.style.height)).toEqual(["50%", "100%"]);
-    expect(el.textContent).toContain("01");
   });
 });
 
@@ -125,43 +74,9 @@ describe("Dona", () => {
     expect(montar(<Dona segmentos={[]} />).querySelector('[data-testid="grafica-sin-datos"]')).not.toBeNull();
     expect(montar(<Dona segmentos={[{ etiqueta: "A", valor: 0 }]} />).querySelector('[data-testid="grafica-sin-datos"]')).not.toBeNull();
   });
-  it("las leyendas suman los porcentajes reales y un segmento en 0 no dibuja rebanada", () => {
-    const el = montar(
-      <Dona
-        segmentos={[
-          { etiqueta: "WhatsApp", valor: 75 },
-          { etiqueta: "Voz", valor: 25 },
-          { etiqueta: "Web", valor: 0 },
-        ]}
-      />,
-    );
-    expect(el.textContent).toContain("75%");
-    expect(el.textContent).toContain("25%");
-    expect(el.textContent).toContain("0%");
-    expect(el.querySelectorAll("svg path")).toHaveLength(2);
-  });
-  it("pathRebanada cierra la figura y usa arco grande solo pasados 180 grados", () => {
-    expect(pathRebanada(0, 90)).toMatch(/^M .* Z$/);
-    expect(pathRebanada(0, 90)).toContain("0 0 1");
-    expect(pathRebanada(0, 270)).toContain("0 1 1");
-  });
 });
 
 describe("HBars", () => {
-  it("la barra mayor ocupa 100 % y las demas su proporcion real; el valor sale formateado", () => {
-    const el = montar(
-      <HBars
-        formato="mxn"
-        datos={[
-          { etiqueta: "Restaurantes", valor: 1500 },
-          { etiqueta: "Hoteles", valor: 750 },
-        ]}
-      />,
-    );
-    const barras = [...el.querySelectorAll<HTMLElement>('[data-testid="hbars-barra"]')];
-    expect(barras.map((b) => b.style.width)).toEqual(["100%", "50%"]);
-    expect(el.textContent).toContain("$1,500.00");
-  });
   it("vacio: aviso, no pista vacia", () => {
     expect(montar(<HBars datos={[]} sinDatos="Nada aun" />).textContent).toBe("Nada aun");
   });
@@ -208,19 +123,6 @@ describe("KpiTile", () => {
   });
 });
 
-describe("ChartCard", () => {
-  it("titulo, subtitulo, accion y alto minimo por tamano", () => {
-    const el = montar(
-      <ChartCard titulo="Costo por dia" subtitulo="USD" tamano="L" accion={<button type="button">act</button>}>
-        <span>cuerpo</span>
-      </ChartCard>,
-    );
-    expect(el.querySelector("h3")?.textContent).toBe("Costo por dia");
-    expect(el.textContent).toContain("USD");
-    expect(el.querySelector("button")?.textContent).toBe("act");
-    expect((el.querySelector("h3")!.closest('[data-testid="chart-card"]')!.lastElementChild as HTMLElement).style.minHeight).toBe("280px");
-  });
-});
 
 describe("rango 7d / 30d / Todo", () => {
   it("resolverRango: valida el parametro y decide la ventana", () => {

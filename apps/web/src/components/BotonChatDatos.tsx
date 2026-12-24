@@ -59,7 +59,7 @@ export function BotonChatDatos({ className, nombreNegocio, chat, href }: { class
       >
         <MessageCircle className="w-3.5 h-3.5" />
         Pregúntale a tus datos
-        {disponible ? null : <span className="font-mono text-2xs uppercase tracking-[0.06em] text-muted-foreground">Pronto</span>}
+        {disponible ? null : <span className=" text-xs text-muted-foreground">Pronto</span>}
       </Button>
       {abierto && <PanelChateaConTusDatos onClose={() => setAbierto(false)} nombreNegocio={nombreNegocio} chat={disponible ? chat : undefined} />}
     </>

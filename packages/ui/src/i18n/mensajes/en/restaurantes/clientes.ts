@@ -24,7 +24,7 @@ export const restaurantesClientesEn: Traduccion<typeof restaurantesClientes> = {
   "restaurantes.clientes.distribucion.sinNivel": "No tier yet: {n}",
   "restaurantes.clientes.distribucion.sinDatos": "There are no orders to classify yet.",
   "restaurantes.clientes.distribucion.porFrecuencia": "Tier is based on order frequency (few orders have spend data yet): “no tier” and the tiers don't add up to the total customer base.",
-  "restaurantes.clientes.distribucion.noCambia": "Not affected by the filters below.",
+  "restaurantes.clientes.distribucion.noCambia": "Not affected by the filters.",
   "restaurantes.clientes.kpisNoDisponible": "Customer base summary not available yet",
   "restaurantes.clientes.requiereMigracion": "Requires restaurants migration 054 on this database.",
   "restaurantes.clientes.filtrosAria": "Customer filters",

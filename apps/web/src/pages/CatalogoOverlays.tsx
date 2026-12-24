@@ -47,7 +47,6 @@ import {
   TooltipProvider,
   TooltipTrigger,
   notify,
-  useAmbitoVertical,
   type CentroNotificacionItem,
 } from "@atiende/ui";
 
@@ -62,7 +61,7 @@ type Abierto = null | "modal-sm" | "modal-md" | "modal-lg" | "modal-xl" | "modal
 function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <Panel as="section" aria-labelledby={`s-${titulo}`}>
-      <h2 id={`s-${titulo}`} className="font-mono text-eyebrow uppercase tracking-[0.08em] text-muted-foreground">
+      <h2 id={`s-${titulo}`} className=" text-xs text-muted-foreground">
         {titulo}
       </h2>
       <div className="flex flex-wrap items-start gap-3">{children}</div>
@@ -74,7 +73,6 @@ export function CatalogoOverlaysPage() {
   const [params] = useSearchParams();
   // Ambito de restaurantes (UNI-R0b), como en las pantallas reales. `?ambito=ninguno` apaga la paleta/botones/overlays del repo suelto
   // para capturar el "antes" (otra vertical) con el mismo estado.
-  useAmbitoVertical(params.get("ambito") === "ninguno" ? "ninguno" : "restaurantes");
   const inicial = params.get("abrir");
   const [abierto, setAbierto] = useState<Abierto>(inicial && inicial.startsWith("modal") ? (inicial as Abierto) : (["confirmar", "peligro", "lateral", "elegante", "hoja"].includes(inicial ?? "") ? (inicial as Abierto) : null));
   const [valor, setValor] = useState("pendiente");

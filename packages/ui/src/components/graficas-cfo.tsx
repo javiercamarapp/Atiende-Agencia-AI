@@ -130,44 +130,45 @@ export function Heatmap({ celdas, etiquetasFilas = DIAS_CORTOS, filas = 7, colum
   if (conDato.length === 0) return <SinDatos texto={sinDatos} />;
   const max = Math.max(...conDato.map((c) => c.valor), 0);
   const porClave = new Map(conDato.map((c) => [`${c.fila}:${c.columna}`, c.valor] as const));
-  // El SVG nunca baja de 34rem (544 px) y su viewBox mide ~610: escala >= 0.89, asi 13 unidades = >= 11.5 px (R17).
-  const IZQ = 36;
+  // El SVG nunca baja de 56rem (896 px) y su viewBox mide 896: escala >= 1, asi 11 unidades = >= 11 px (R17).
+  const IZQ = 32;
   const TOP = 18;
-  const LADO = 22;
+  const LADO = 34;
+  const ALTO = 20;
   const GAP = 2;
   const ancho = IZQ + columnas * (LADO + GAP);
-  const alto = TOP + filas * (LADO + GAP);
+  const alto = TOP + filas * (ALTO + GAP);
   const pico = conDato.reduce((m, c) => (c.valor > m.valor ? c : m), conDato[0]!);
   const etiqueta = ariaLabel ?? `Mapa de calor de ${metrica} por día de la semana y hora. Máximo: ${formato(pico.valor)} el ${etiquetasFilas[pico.fila] ?? "día"} a las ${pico.columna} h.`;
   return (
     <div data-testid="heatmap" className="overflow-x-auto">
-      <svg viewBox={`0 0 ${ancho} ${alto}`} role="img" aria-label={etiqueta} className="block h-auto min-w-[34rem] w-full">
+      <svg viewBox={`0 0 ${ancho} ${alto}`} role="img" aria-label={etiqueta} className="block h-auto min-w-[56rem] w-full">
         {Array.from({ length: columnas }, (_, c) =>
           c % 3 === 0 ? (
-            <text key={`h${c}`} x={IZQ + c * (LADO + GAP) + LADO / 2} y={12} textAnchor="middle" fontSize={13} fill={TENUE}>
+            <text key={`h${c}`} x={IZQ + c * (LADO + GAP) + LADO / 2} y={12} textAnchor="middle" fontSize={11} fill={TENUE}>
               {c}
             </text>
           ) : null,
         )}
         {Array.from({ length: filas }, (_, f) => (
           <g key={`f${f}`}>
-            <text x={IZQ - 6} y={TOP + f * (LADO + GAP) + LADO / 2 + 4} textAnchor="end" fontSize={13} fill={TENUE}>
+            <text x={IZQ - 6} y={TOP + f * (ALTO + GAP) + ALTO / 2 + 3.5} textAnchor="end" fontSize={11} fill={TENUE}>
               {etiquetasFilas[f] ?? String(f + 1)}
             </text>
             {Array.from({ length: columnas }, (_, c) => {
               const x = IZQ + c * (LADO + GAP);
-              const y = TOP + f * (LADO + GAP);
+              const y = TOP + f * (ALTO + GAP);
               const v = porClave.get(`${f}:${c}`);
               if (v === undefined) {
                 return (
-                  <rect key={c} data-testid="heatmap-celda-vacia" x={x} y={y} width={LADO} height={LADO} rx={4} fill="none" stroke={TENUE} strokeOpacity={0.35} strokeDasharray="2 2">
+                  <rect key={c} data-testid="heatmap-celda-vacia" x={x} y={y} width={LADO} height={ALTO} rx={4} fill="var(--track, #edf2fd)">
                     <title>{`${etiquetasFilas[f] ?? f + 1}, ${c} h: sin datos`}</title>
                   </rect>
                 );
               }
               const intensidad = max > 0 ? 0.12 + 0.88 * (v / max) : 0.12;
               return (
-                <rect key={c} data-testid="heatmap-celda" data-valor={v} x={x} y={y} width={LADO} height={LADO} rx={4} fill={TRAZO} fillOpacity={intensidad}>
+                <rect key={c} data-testid="heatmap-celda" data-valor={v} x={x} y={y} width={LADO} height={ALTO} rx={4} fill={TRAZO} fillOpacity={intensidad}>
                   <title>{`${etiquetasFilas[f] ?? f + 1}, ${c} h: ${formato(v)}`}</title>
                 </rect>
               );
@@ -175,9 +176,9 @@ export function Heatmap({ celdas, etiquetasFilas = DIAS_CORTOS, filas = 7, colum
           </g>
         ))}
       </svg>
-      <p className="mt-1 flex items-center gap-2 text-2xs text-muted-foreground">
+      <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
         <span aria-hidden="true" className="inline-block h-2 w-16 rounded bg-gradient-to-r from-primary/10 to-primary" />
-        menos → más {metrica} · celda punteada = sin datos
+        menos → más {metrica} · celda clara = sin datos
       </p>
     </div>
   );
@@ -283,9 +284,9 @@ export function RankingBarras({ filas, formato = fmtDefecto, etiquetaOutlier = "
             {f.valor !== null && <span data-testid="ranking-barra" className="block h-full rounded-md bg-primary motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${Math.max(0, (Math.abs(f.valor) / max) * 100)}%` }} />}
           </span>
           <span className="w-20 shrink-0 text-right text-xs font-medium tabular-nums">{f.valor === null ? SIN_DATO : formato(f.valor)}</span>
-          <span className="hidden w-12 shrink-0 text-right text-2xs tabular-nums text-muted-foreground sm:block">{f.participacionPct == null ? "" : `${f.participacionPct} %`}</span>
+          <span className="hidden w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground sm:block">{f.participacionPct == null ? "" : `${f.participacionPct} %`}</span>
           {f.outlier ? (
-            <span data-testid="ranking-outlier" className="shrink-0 rounded-full border border-warning/30 bg-warning-tint px-1.5 py-0.5 text-2xs font-medium text-warning">
+            <span data-testid="ranking-outlier" className="shrink-0 rounded-full border border-warning/30 bg-warning-tint px-1.5 py-0.5 text-xs font-medium text-warning">
               {etiquetaOutlier}
             </span>
           ) : null}
@@ -329,7 +330,7 @@ export function BarrasAgrupadas({ series, grupos, formato = fmtDefecto, ariaLabe
   return (
     <div data-testid="barras-agrupadas" role="group" aria-label={ariaLabel ?? `Barras agrupadas. ${resumen}`}>
       {series.length > 1 && (
-        <div className="mb-2 flex flex-wrap items-center gap-3 text-2xs text-muted-foreground">
+        <div className="mb-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           {series.map((s, i) => (
             <span key={s.id} className="inline-flex items-center gap-1.5">
               <span aria-hidden="true" className="inline-block size-2.5 rounded-sm bg-primary" style={{ opacity: OPACIDAD[i] ?? 0.18 }} />
@@ -352,7 +353,7 @@ export function BarrasAgrupadas({ series, grupos, formato = fmtDefecto, ariaLabe
                     <div className="h-4 flex-1 overflow-hidden rounded-md bg-sunken" aria-hidden="true">
                       {v !== null && <div data-testid="barras-barra" className="h-full rounded-md bg-primary" style={{ width: `${Math.max(0, (Math.abs(v) / max) * 100)}%`, opacity: OPACIDAD[i] ?? 0.18 }} />}
                     </div>
-                    <span className="w-24 shrink-0 text-right text-2xs font-medium tabular-nums">{v === null ? SIN_DATO : formato(v)}</span>
+                    <span className="w-24 shrink-0 text-right text-xs font-medium tabular-nums">{v === null ? SIN_DATO : formato(v)}</span>
                   </div>
                 );
               })}
@@ -361,7 +362,7 @@ export function BarrasAgrupadas({ series, grupos, formato = fmtDefecto, ariaLabe
         ))}
       </div>
       {grupos.length > MAX_GRUPOS_BARRAS && (
-        <p data-testid="barras-recortadas" className="mt-2 text-2xs text-muted-foreground">
+        <p data-testid="barras-recortadas" className="mt-2 text-xs text-muted-foreground">
           Se muestran {MAX_GRUPOS_BARRAS} de {grupos.length} grupos; el resto está en la tabla de datos.
         </p>
       )}

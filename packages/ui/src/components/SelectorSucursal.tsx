@@ -30,8 +30,7 @@ export interface SelectorSucursalProps {
   readonly className?: string;
 }
 
-const FORMA =
-  "flex h-9 max-md:h-auto max-md:min-h-9 max-md:py-1 w-full min-w-0 items-center gap-2 rounded-xl border border-border bg-canvas px-2 text-left md:px-2.5 text-ui font-medium text-foreground shadow-hundido";
+const FORMA = "flex w-full min-w-0 items-center gap-2 text-left text-ui";
 
 export function SelectorSucursal({ etiqueta, opciones, valor, onCambia, id, className }: SelectorSucursalProps) {
   const disparadorRef = React.useRef<HTMLButtonElement>(null);
@@ -42,7 +41,7 @@ export function SelectorSucursal({ etiqueta, opciones, valor, onCambia, id, clas
   if (opciones.length <= 1) {
     return (
       <div className={className}>
-        <p className="mb-1 font-mono text-2xs uppercase tracking-[0.06em] text-muted-foreground">{etiqueta}</p>
+        <p className="mb-1 text-xs text-muted-foreground">{etiqueta}</p>
         <div data-testid="selector-sucursal-unica" title={actual?.etiqueta} className={FORMA}>
           {icono}
           <span className="min-w-0 flex-1 truncate max-md:line-clamp-2 max-md:whitespace-normal max-md:break-words max-md:leading-tight">{actual?.etiqueta}</span>
@@ -52,7 +51,7 @@ export function SelectorSucursal({ etiqueta, opciones, valor, onCambia, id, clas
   }
   return (
     <div className={className}>
-      <label htmlFor={id} className="block mb-1 font-mono text-2xs uppercase tracking-[0.06em] text-muted-foreground">
+      <label htmlFor={id} className="block mb-1 text-xs text-muted-foreground">
         {etiqueta}
       </label>
       <Select value={actual?.valor ?? ""} onValueChange={onCambia} onOpenChange={(abierto) => abierto && setEnBase(disparadorRef.current?.closest("[data-ambito-base]") != null)}>
@@ -63,9 +62,7 @@ export function SelectorSucursal({ etiqueta, opciones, valor, onCambia, id, clas
           title={actual?.etiqueta}
           className={cn(
             FORMA,
-            "h-9 cursor-pointer py-0 max-md:h-auto max-md:min-h-9 max-md:py-1 transition-[background-color,box-shadow] duration-fast ease-brand motion-reduce:transition-none",
-            "hover:bg-muted data-[state=open]:bg-muted data-[state=open]:shadow-hundido-abierto",
-            "focus-visible:border-border focus-visible:ring-2 focus-visible:ring-ring",
+            "cursor-pointer hover:border-border-strong",
             // El chevron lo pinta SelectTrigger: aqui queda pequeno y gira al abrir (sin giro con movimiento reducido).
             "[&>svg:last-child]:size-3.5 [&>svg:last-child]:transition-transform [&>svg:last-child]:duration-fast motion-reduce:[&>svg:last-child]:transition-none data-[state=open]:[&>svg:last-child]:rotate-180",
           )}

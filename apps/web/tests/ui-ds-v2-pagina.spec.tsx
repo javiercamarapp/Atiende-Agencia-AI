@@ -14,6 +14,17 @@ afterEach(() => {
 });
 
 describe("PageHeader", () => {
+  it("atras: enlace con etiqueta por defecto Volver", () => {
+    rendered = renderComponent(
+      <MemoryRouter>
+        <PageHeader titulo="Detalle" atras={{ to: "/lista" }} />
+      </MemoryRouter>,
+    );
+    const a = rendered.container.querySelector<HTMLAnchorElement>("header a")!;
+    expect(a.getAttribute("href")).toBe("/lista");
+    expect(a.textContent).toBe("Volver");
+  });
+
   it("renderiza un unico h1 con descripcion, meta y acciones", () => {
     rendered = renderComponent(
       <MemoryRouter>
@@ -26,21 +37,6 @@ describe("PageHeader", () => {
     expect(c.textContent).toContain("Todas las reservas del mes");
     expect(c.textContent).toContain("12 activas");
     expect(c.querySelector("header button")!.textContent).toBe("Nueva reserva");
-  });
-
-  it("h1 de 20 px sin columna angosta: text-xl, truncate y descripcion text-ui", () => {
-    rendered = renderComponent(
-      <MemoryRouter>
-        <PageHeader titulo="Reservas" descripcion="Detalle" />
-      </MemoryRouter>,
-    );
-    const h1 = rendered.container.querySelector("h1")!;
-    expect(h1.className).toContain("text-xl");
-    expect(h1.className).not.toContain("text-2xl");
-    expect(h1.className).toContain("truncate");
-    const desc = rendered.container.querySelector("header p")!;
-    expect(desc.className).toContain("text-ui");
-    expect(desc.className).not.toContain("max-w-prose");
   });
 
   it("migas: nav con nombre, enlaces reales salvo la ultima que lleva aria-current=page", () => {
@@ -67,17 +63,6 @@ describe("PageHeader", () => {
     expect(rendered.container.querySelectorAll("nav a")).toHaveLength(1);
   });
 
-  it("atras: enlace con etiqueta por defecto Volver", () => {
-    rendered = renderComponent(
-      <MemoryRouter>
-        <PageHeader titulo="Detalle" atras={{ to: "/lista" }} />
-      </MemoryRouter>,
-    );
-    const a = rendered.container.querySelector<HTMLAnchorElement>("header > a")!;
-    expect(a.getAttribute("href")).toBe("/lista");
-    expect(a.textContent).toBe("Volver");
-  });
-
   it("sin migas, atras ni acciones no pinta nav ni contenedores vacios", () => {
     rendered = renderComponent(
       <MemoryRouter>
@@ -91,17 +76,6 @@ describe("PageHeader", () => {
 });
 
 describe("PageContainer", () => {
-  it("contrato de pagina: ancho completo (sin max-w), gap-2.5, sin relleno y sin animacion propia", () => {
-    rendered = renderComponent(<PageContainer>contenido</PageContainer>);
-    const el = rendered.container.firstElementChild as HTMLElement;
-    expect(el.tagName).toBe("DIV");
-    expect(el.className).toContain("gap-2.5");
-    expect(el.className).toContain("w-full");
-    expect(el.className).not.toMatch(/max-w/);
-    expect(el.className).not.toMatch(/\bp-\d/);
-    expect(el.className).not.toContain("animate-page-in");
-    expect(el.className).not.toContain("mx-auto");
-  });
 
   it("padding default fuera de un shell, as=section y className propio", () => {
     rendered = renderComponent(

@@ -13,7 +13,7 @@ test.describe("Turno de hoy", () => {
     vigilante.verificar();
   });
 
-  test("con la ruta: tarjetas reales, alerta roja y corte «Todo el día» @oscuro", async ({ page, iniciarSesion, mock, vigilante }) => {
+  test("con la ruta: tarjetas reales, alerta roja y corte «Todo el día»", async ({ page, iniciarSesion, mock, vigilante }) => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(RUTA);
     await expect(page.getByText("No disponible aún")).toBeVisible();

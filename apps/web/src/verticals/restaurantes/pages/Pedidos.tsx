@@ -9,8 +9,8 @@
 // Programado. Las funciones del monorepo que el original no tiene (sondeo, sonido, auto-impresion, vista previa, reglas del autopiloto) se
 // compactan en el boton «Herramientas».
 import { useEffect, useRef, useState } from "react";
-import { Package, Truck, CalendarClock } from "lucide-react";
-import { EstadoError, PageContainer, PageHeader, RegionCargando, StatusBadge, TicketCocinaDialog, cn, construirTicketCocina, imprimirTicketsCocina, notify, pedidosPorImprimir, useT } from "@atiende/ui";
+import { Package, Truck } from "lucide-react";
+import { Chips, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tarjeta, TicketCocinaDialog, construirTicketCocina, imprimirTicketsCocina, notify, pedidosPorImprimir, useT } from "@atiende/ui";
 import type { Clave, TicketCocina } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
@@ -49,10 +49,10 @@ type PestanaPedidos = OrderStatus | "todos" | "programados";
 /** Estados que siguen «en el restaurante» (todas las recibidas). */
 const RECIBIDAS_STATUSES: readonly OrderStatus[] = ["pending", "preparando", "listo_para_recoger", "no_recogido", "problema"];
 
-const VISTAS: readonly { readonly id: Vista; readonly clave: Clave; readonly icono: typeof Package }[] = [
-  { id: "recibidas", clave: "restaurantes.pedidos.vista.recibidas", icono: Package },
-  { id: "enviadas", clave: "restaurantes.pedidos.vista.enviadas", icono: Truck },
-  { id: "programadas", clave: "restaurantes.pedidos.vista.programadas", icono: CalendarClock },
+const VISTAS: readonly { readonly id: Vista; readonly clave: Clave }[] = [
+  { id: "recibidas", clave: "restaurantes.pedidos.vista.recibidas" },
+  { id: "enviadas", clave: "restaurantes.pedidos.vista.enviadas" },
+  { id: "programadas", clave: "restaurantes.pedidos.vista.programadas" },
 ];
 
 // Los chips de estado dicen lo mismo que la etiqueta del estado (restaurantes.estado.*).
@@ -591,7 +591,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
 
   // ---- Derivados de la vista ----
   const listaVisible: readonly OrderSummary[] = vista === "programadas" ? (programados ?? []).filter((o) => sigueProgramado(o, ahoraMs)) : (orders ?? []);
-  const conteo = status === "por_aprobar" ? (aprobaciones?.solicitudes.length ?? 0) : listaVisible.length;
+  // Antes de tener la lista no se dice ningún total (un «0» afirmaría que no hay pedidos).
+  const conteo = status === "por_aprobar" ? (aprobaciones?.solicitudes.length ?? null) : (vista === "programadas" ? programados : orders) === null ? null : listaVisible.length;
   // La fila seleccionada (la ultima abierta o despachada; si no, la primera) alimenta el mapa «Entrega en curso».
   const seleccionado = listaVisible.find((o) => o.id === selectedOrderId) ?? listaVisible[0] ?? null;
   const repartidorDe = (o: OrderSummary | null): string | null => {
@@ -616,9 +617,33 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
   const IconoVacio = vista === "enviadas" ? Truck : Package;
 
   return (
-    <PageContainer padding="none">
-      {/* Encabezado de pagina ds3 (antetitulo del grupo del menu + H1); en el detalle el h1 queda solo para lectores de pantalla. */}
-      {detalleId ? <h1 className="sr-only">{t("restaurantes.pedidos.titulo")}</h1> : <PageHeader titulo={t("restaurantes.pedidos.titulo")} />}
+    <PageContainer>
+      {detalleId ? null : (
+        <PageHeader
+          titulo={t("restaurantes.pedidos.titulo")}
+          descripcion={<span data-testid="total-pedidos">{conteo === null ? "\u00a0" : t("restaurantes.pedidos.total", { n: conteo })}</span>}
+          acciones={
+            <HerramientasPedidos
+              estadoActualizacion={estadoActualizacion}
+              consultando={sondeo.consultando}
+              onActualizar={() => sondeo.refrescar()}
+              nuevos={nuevosAviso}
+              sonido={sonido}
+              sonidoPermitido={sonidoPermitido}
+              onSonido={(activo) => {
+                setSonido(activo);
+                guardarSonido(storageLocal(), orgSlug, propertyId, activo);
+                if (activo) reproducirAviso();
+              }}
+              autoImprimir={prefs.autoImprimir}
+              onAutoImprimir={(activo) => (activo ? void activarAutoImpresion() : desactivarAutoImpresion())}
+              intervaloAutoImpresionS={AUTO_IMPRESION_INTERVALO_MS / 1000}
+              onReglas={role === "owner" || role === "admin" ? () => setReglasAbiertas(true) : null}
+              tiempoPrometido={textoTiempos}
+            />
+          }
+        />
+      )}
 
       {detalleId ? (
         <PedidoDetalle
@@ -633,73 +658,23 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
         />
       ) : (
         <>
-          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-              <p className="text-eyebrow tabular-nums text-muted-foreground" data-testid="total-pedidos">
-                {t("restaurantes.pedidos.total", { n: conteo })}
-              </p>
-              <HerramientasPedidos
-                estadoActualizacion={estadoActualizacion}
-                consultando={sondeo.consultando}
-                onActualizar={() => sondeo.refrescar()}
-                nuevos={nuevosAviso}
-                sonido={sonido}
-                sonidoPermitido={sonidoPermitido}
-                onSonido={(activo) => {
-                  setSonido(activo);
-                  guardarSonido(storageLocal(), orgSlug, propertyId, activo);
-                  if (activo) reproducirAviso();
-                }}
-                autoImprimir={prefs.autoImprimir}
-                onAutoImprimir={(activo) => (activo ? void activarAutoImpresion() : desactivarAutoImpresion())}
-                intervaloAutoImpresionS={AUTO_IMPRESION_INTERVALO_MS / 1000}
-                onReglas={role === "owner" || role === "admin" ? () => setReglasAbiertas(true) : null}
-                tiempoPrometido={textoTiempos}
-              />
-            </div>
-            <div role="tablist" aria-label={t("restaurantes.pedidos.vista.aria")} className="inline-flex w-full items-center gap-1 rounded-full border border-border bg-muted/40 p-1 sm:w-auto">
-              {VISTAS.map(({ id, clave, icono: Icono }) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="tab"
-                  aria-selected={vista === id}
-                  onClick={() => setVista(id)}
-                  className={cn(
-                    "inline-flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full px-2 py-1.5 text-center text-2xs font-medium leading-tight transition-colors sm:flex-none sm:flex-row sm:gap-1.5 sm:px-3 sm:text-pill",
-                    vista === id ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  <Icono className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <div className="toolbar">
+            <div role="tablist" aria-label={t("restaurantes.pedidos.vista.aria")} className="periodos mb-0">
+              {VISTAS.map(({ id, clave }) => (
+                <button key={id} type="button" role="tab" aria-selected={vista === id} onClick={() => setVista(id)} className={vista === id ? "on" : undefined}>
                   {t(clave)}
                 </button>
               ))}
             </div>
+            {vista === "recibidas" && (
+              <Chips
+                etiqueta={t("restaurantes.pedidos.filtro.aria")}
+                valor={filtro}
+                onCambia={setFiltro}
+                items={CHIPS_RECIBIDAS.map((c) => ({ id: c.id, texto: t(c.clave), n: c.id === "por_aprobar" && porAprobar > 0 ? porAprobar : null }))}
+              />
+            )}
           </div>
-
-          {vista === "recibidas" && (
-            <div role="group" aria-label={t("restaurantes.pedidos.filtro.aria")} className="flex flex-wrap items-center gap-1.5">
-              {CHIPS_RECIBIDAS.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  aria-pressed={filtro === c.id}
-                  onClick={() => setFiltro(c.id)}
-                  className={cn(
-                    "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-eyebrow font-medium transition-colors",
-                    filtro === c.id ? "border-primary/40 bg-primary/10 text-primary" : "border-border text-muted-foreground hover:text-foreground",
-                  )}
-                >
-                  {t(c.clave)}
-                  {c.id === "por_aprobar" && porAprobar > 0 && (
-                    <StatusBadge tone="warning" dot={false} className="px-1.5 py-0 text-2xs" data-testid="insignia-por-aprobar">
-                      {porAprobar}
-                    </StatusBadge>
-                  )}
-                </button>
-              ))}
-            </div>
-          )}
 
           {avisoImpresion && (
             <p role="alert" className="m-0 text-xs text-destructive">
@@ -728,15 +703,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
             />
           ) : cargandoLista ? (
             !error && (
-              <RegionCargando
-                ocupado
-                etiquetaDs3={t(vista === "programadas" ? "restaurantes.pedidos.cargandoProgramados" : "restaurantes.pedidos.cargando")}
-                className="flex items-center justify-center rounded-2xl border border-border bg-card p-12"
-                claseDs3="min-h-40 rounded-2xl border border-border bg-card"
-                giro="h-5 w-5 text-muted-foreground"
-              >
-                <span className="sr-only">{t(vista === "programadas" ? "restaurantes.pedidos.cargandoProgramados" : "restaurantes.pedidos.cargando")}</span>
-              </RegionCargando>
+              <EstadoCargando variante="tarjeta" etiqueta={t(vista === "programadas" ? "restaurantes.pedidos.cargandoProgramados" : "restaurantes.pedidos.cargando")} />
             )
           ) : vista === "programadas" ? (
             <ProgramadosPanel
@@ -749,15 +716,12 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
               onCancelar={(o) => void handleChangeStatus(o, "cancelado")}
             />
           ) : (
-            <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-[minmax(0,1fr)_380px]">
-              <div className="space-y-3 rounded-2xl border border-border bg-card p-4">
+            <div className="grid g21 items-start">
+              <Tarjeta variante="flush" etiqueta={t(VISTAS.find((v) => v.id === vista)!.clave)}>
                 {listaVisible.length === 0 ? (
-                  <div role="status" className="py-12 text-center">
-                    <IconoVacio className="mx-auto mb-3 h-10 w-10 text-muted-foreground/30" strokeWidth={1.5} aria-hidden="true" />
-                    <p className="text-ui text-muted-foreground">{vacioTexto}</p>
-                  </div>
+                  <EstadoVacio icon={IconoVacio} titulo={vacioTexto} mensaje={t("restaurantes.pedidos.vacio.ayuda")} />
                 ) : (
-                  <div className="overflow-hidden rounded-xl border border-border">
+                  <div>
                     {listaVisible.map((o) => (
                       <FilaPedido
                         key={o.id}
@@ -795,7 +759,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
                     ))}
                   </div>
                 )}
-              </div>
+              </Tarjeta>
               <MapaEntrega apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={seleccionado} repartidorNombre={repartidorDe(seleccionado)} />
             </div>
           )}

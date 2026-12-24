@@ -2,6 +2,8 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { restaurantesIndicadoresWhatsapp } from "../../restaurantes/indicadoresWhatsapp.ts";
 
 export const restaurantesIndicadoresWhatsappEn: Traduccion<typeof restaurantesIndicadoresWhatsapp> = {
+  "restaurantes.indicadoresWhatsapp.grafica.pedidos": "Orders per day",
+  "restaurantes.indicadoresWhatsapp.grafica.conversaciones": "Conversations per day",
   "restaurantes.indicadoresWhatsapp.periodo.7": "Last 7 days",
   "restaurantes.indicadoresWhatsapp.periodo.14": "Last 14 days",
   "restaurantes.indicadoresWhatsapp.periodo.30": "Last 30 days",

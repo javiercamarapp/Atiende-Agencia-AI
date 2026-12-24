@@ -84,11 +84,11 @@ export function MapaEntrega({ order, repartidorNombre, variante = "columna", ...
   const t = useT(restaurantesComun, restaurantesPedidos);
   return (
     <section
-      className={cn("space-y-3 rounded-2xl border border-border bg-card p-4", variante === "columna" && "xl:sticky xl:top-4")}
+      className={cn("space-y-3 card p-4", variante === "columna" && "xl:sticky xl:top-4")}
       aria-label={t("restaurantes.pedidos.mapa.titulo")}
       data-testid="mapa-entrega"
     >
-      <p className="flex items-center gap-1.5 font-mono text-eyebrow uppercase tracking-[0.08em] text-muted-foreground">
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <Radar className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> {t("restaurantes.pedidos.mapa.titulo")}
       </p>
       {!order ? (
@@ -108,7 +108,7 @@ function EntregaDePedido({ order, repartidorNombre, apiBaseUrl, token, propertyI
   const linea = useLecturaViva((senal) => fetchLineaDeTiempo(fetch, apiBaseUrl, token, propertyId, order.id, senal), `${order.id}:${order.status}`, SONDEO_LINEA_MS);
   const e = linea.estado;
   if (e.fase === "cargando") {
-    return <RegionCargando ocupado pulso etiqueta={t("restaurantes.pedidos.mapa.cargando")} className="min-h-40 rounded-xl border border-border bg-canvas" claseDs3="min-h-40 rounded-xl border border-border" />;
+    return <RegionCargando etiqueta={t("restaurantes.pedidos.mapa.cargando")} className="min-h-40 rounded-xl border border-border bg-canvas" />;
   }
   if (e.fase === "no_disponible") return <EstadoVacio variante="centrado" compacto icon={MapPinOff} titulo={t("restaurantes.pedidos.mapa.titulo")} mensaje={t("restaurantes.pedidos.mapa.noDisponible")} />;
   if (e.fase === "error") return <EstadoError compacto titulo={t("restaurantes.pedidos.mapa.error")} mensaje={e.mensaje} onReintentar={linea.refrescar} />;
@@ -161,7 +161,7 @@ function Vista({
   return (
     <>
       {linea.destino ? (
-        <Suspense fallback={<RegionCargando ocupado pulso etiqueta={t("restaurantes.pedidos.mapa.cargando")} className="min-h-40 rounded-xl border border-border bg-canvas" claseDs3="min-h-40 rounded-xl border border-border" />}>
+        <Suspense fallback={<RegionCargando etiqueta={t("restaurantes.pedidos.mapa.cargando")} className="min-h-40 rounded-xl border border-border bg-canvas" />}>
           <MapaBase etiqueta={t("restaurantes.pedidos.mapa.aria")} alto="m" puntos={puntos} lineas={lineas} leyenda={leyenda} centro={centro ? { lat: centro.lat, lng: centro.lng } : null} />
         </Suspense>
       ) : (
@@ -176,9 +176,9 @@ function Vista({
           {linea.estado === "en_camino" ? <Bike className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> : <Package className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />}
           {linea.estado === "en_camino" ? textoRepartidor(t, nombreRepartidor, posicion, repartidor) : ANTES_DE_SALIR.has(linea.estado) ? t("restaurantes.pedidos.mapa.aunNoSale") : etiquetaEstado(linea.estado)}
         </p>
-        {linea.destino?.fuente === "zona_centroide" ? <p className="text-eyebrow leading-snug text-muted-foreground">{t("restaurantes.pedidos.mapa.aproximado")}</p> : null}
+        {linea.destino?.fuente === "zona_centroide" ? <p className="text-xs leading-snug text-muted-foreground">{t("restaurantes.pedidos.mapa.aproximado")}</p> : null}
         {linea.destino && !linea.origen ? (
-          <p className="text-eyebrow leading-snug text-muted-foreground">
+          <p className="text-xs leading-snug text-muted-foreground">
             {t("restaurantes.pedidos.mapa.sinUbicacion")}. {t("restaurantes.pedidos.mapa.agregarUbicacion")}
           </p>
         ) : null}

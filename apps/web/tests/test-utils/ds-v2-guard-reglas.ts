@@ -129,7 +129,7 @@ export function violacionesDelegacion(fuentes: ReadonlyArray<Fuente>, regla: Reg
 }
 
 /**
- * ds3 / 2.2 -- regla de CARGA con TRINQUETE (no va en `REGLAS`: esas estan en baseline 0 y todas exigen un caso de sanidad en
+ * regla de CARGA con TRINQUETE (no va en `REGLAS`: esas estan en baseline 0 y todas exigen un caso de sanidad en
  * `web-ds-v2-guard-sanidad.spec.ts`). Prohibe `animate-spin|animate-pulse|Skeleton|Loader2` fuera de la implementacion de la carga:
  * el unico estado de carga visible es `CargandoLogo` (decisiones #1/#1b). Hoy hay infractores (los que aun no migraron); su conteo por
  * archivo vive en `carga-solo-logo-baseline.json` y SOLO puede bajar (llega a 0 en el retiro, lote 12).

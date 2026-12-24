@@ -2,6 +2,7 @@
 // con Google. Nace en prueba de 14 dias con su primera sucursal inactiva (backend real: apps/api/src/routes/registro-restaurantes.ts,
 // migracion 0077). Sin la migracion o sin repositorio el servidor dice «no disponible aún» y esta pantalla lo muestra tal cual.
 // Anti-abuso sin captcha: campo oculto `sitioWeb` (trampa) y el tiempo de llenado (`msLlenado`) que el servidor revisa.
+import { MarcoPublico } from "../../../components/MarcoPublico.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -112,12 +113,8 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
   const noDisponible = estadoError || (estado !== null && !estado.disponible);
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
-      <form onSubmit={onSubmit} noValidate className="flex w-[min(520px,94vw)] flex-col gap-4" aria-label="Registro de restaurante">
-        <div>
-          <h1 className="m-0 mb-1 font-display text-xl font-semibold text-foreground">Crea tu restaurante en atiende</h1>
-          <p className="m-0 text-sm text-muted-foreground">14 días de prueba. Tu agente de WhatsApp queda listo cuando cargues tu menú, horario y zonas.</p>
-        </div>
+    <MarcoPublico ancho="lista" titulo="Crea tu restaurante en atiende" descripcion="14 días de prueba. Tu agente de WhatsApp queda listo cuando cargues tu menú, horario y zonas.">
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" aria-label="Registro de restaurante">
 
         {noDisponible ? (
           <Callout tone="warning" titulo="No disponible aún">
@@ -130,8 +127,8 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
           </Callout>
         ) : null}
 
-        <fieldset className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-4" disabled={noDisponible || enviando !== null}>
-          <legend className="px-1 text-sm font-semibold text-foreground">Tu restaurante</legend>
+        <fieldset className="flex flex-col gap-2.5" disabled={noDisponible || enviando !== null}>
+          <legend className="sec-t mb-2">Tu restaurante</legend>
           <Label className={LABEL_CLASES} htmlFor="registro-negocio">
             Nombre del restaurante
             <Input id="registro-negocio" value={nombreNegocio} onChange={(e) => setNombreNegocio(e.target.value)} maxLength={120} autoComplete="organization" required />
@@ -151,8 +148,8 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
           </div>
         </fieldset>
 
-        <fieldset className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-4" disabled={noDisponible || enviando !== null}>
-          <legend className="px-1 text-sm font-semibold text-foreground">Cómo vas a entrar</legend>
+        <fieldset className="flex flex-col gap-2.5" disabled={noDisponible || enviando !== null}>
+          <legend className="sec-t mb-2">Cómo vas a entrar</legend>
           {estado?.google ? (
             <>
               <Button type="button" variant="outline" className="w-full" onClick={() => void enviar("google")}>
@@ -179,6 +176,6 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
           </Link>
         </p>
       </form>
-    </main>
+    </MarcoPublico>
   );
 }

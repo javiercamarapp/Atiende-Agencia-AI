@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// i18n ES/EN — restaurantes: clientes y equipo. Con la consola en espanol el DOM es identico al de sin proveedor; con EN (diseno ds3)
+// i18n ES/EN — restaurantes: clientes y equipo. Con la consola en espanol el DOM es identico al de sin proveedor; con EN
 // Clientes y Staff salen en ingles, sin claves crudas, y los datos del cliente (nombres, telefonos) quedan tal cual. Las etiquetas que
 // arman los lib/ (tipo de gusto, campos de importacion, vehiculo, disponibilidad, validaciones) siguen al idioma activo.
 import { act } from "react";
@@ -34,7 +34,6 @@ beforeAll(() => cargarIdioma("en"));
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-01-03T12:00:00Z") });
-  document.documentElement.dataset.diseno = "ds3";
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
@@ -56,7 +55,6 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.useRealTimers();
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
   document.body.innerHTML = "";
 });
 

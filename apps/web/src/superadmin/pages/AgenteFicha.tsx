@@ -27,7 +27,7 @@ function tarjeta<F extends FichaBase>(ficha: Carga<F>, clave: string, icon: Icon
 }
 
 const COLUMNAS_MODELO: readonly DataTableColumna<FichaModeloFila>[] = [
-  { id: "modelo", encabezado: "Modelo", principal: true, valorOrden: (m) => m.modelo, celda: (m) => <span className="font-mono text-xs">{m.modelo}</span> },
+  { id: "modelo", encabezado: "Modelo", principal: true, valorOrden: (m) => m.modelo, celda: (m) => <span className="text-xs">{m.modelo}</span> },
   { id: "proveedor", encabezado: "Proveedor", valorOrden: (m) => m.proveedor, celda: (m) => <span className="text-muted-foreground">{m.proveedor}</span> },
   { id: "llamadas", encabezado: "Llamadas", alinear: "right", valorOrden: (m) => m.llamadas, celda: (m) => fmtEntero(m.llamadas) },
   { id: "fallbacks", encabezado: "Fallbacks", alinear: "right", valorOrden: (m) => m.fallbacks, celda: (m) => fmtEntero(m.fallbacks) },

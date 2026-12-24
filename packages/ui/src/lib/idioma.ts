@@ -1,6 +1,6 @@
 /**
  * Preferencia de idioma de la interfaz (ES/EN). Solo la GUARDA y la anuncia: hoy la consola esta en espanol y los catalogos de
- * traduccion son de otro carril (i18n). El selector del pie del sidebar (ds3) escribe aqui; quien traduzca escucha
+ * traduccion son de otro carril (i18n). El selector del pie del sidebar escribe aqui; quien traduzca escucha
  * `IDIOMA_CAMBIO_EVENTO` o lee `leerIdioma()`. Orden de resolucion: `?lang=` -> localStorage -> "es".
  * El login ya resuelve su idioma con `?lang=en`: misma convencion.
  */

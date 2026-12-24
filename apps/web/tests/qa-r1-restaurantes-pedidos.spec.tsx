@@ -2,6 +2,7 @@
 //
 // QA R1 (restaurantes) en Pedidos: botones-01 (carrera de pestanas), botones-02 (pedido que llega antes del primer sondeo) y
 // caos-18 (dos pestanas con auto-impresion imprimen el mismo ticket dos veces).
+import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TicketCocina } from "@atiende/ui";
@@ -80,7 +81,7 @@ async function abrirFiltro(nombre: string) {
   await flush();
 }
 const botones = (t: string) => [...document.body.querySelectorAll("button")].filter((b) => b.textContent?.includes(t) || b.getAttribute("aria-label") === t) as HTMLButtonElement[];
-const boton = (t: string) => botones(t)[0] as HTMLButtonElement;
+const boton = (t: string) => (botones(t)[0] ?? opcionDeFila(t)) as HTMLButtonElement;
 /** Sondeo, sonido y auto-impresion viven en el menu «Herramientas» (una por pantalla montada; `indice` elige la pestana del navegador). */
 async function abrirHerramientas(indice = 0) {
   await act(async () => {

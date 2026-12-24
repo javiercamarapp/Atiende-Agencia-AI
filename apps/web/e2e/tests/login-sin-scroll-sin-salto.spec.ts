@@ -1,5 +1,5 @@
 // Login sin scroll y sin saltos (orden de Javier, 3-oct): (1) toda pantalla de acceso cabe en la ventana sin scroll
-// vertical en 6 tamanos, en claro y oscuro; (2) pasar de reposo -> enviando -> enviado -> error -> reenviar no mueve
+// vertical en 6 tamanos; (2) pasar de reposo -> enviando -> enviado -> error -> reenviar no mueve
 // NI UN pixel (tolerancia 1 px) ninguna pieza de la pagina ni agrega scroll, y el CLS medido por el navegador es 0.
 // La API es la simulada de e2e/mock-api (NUNCA la real); el POST del magic link se intercepta por prueba para
 // controlar la latencia y el resultado.
@@ -15,7 +15,7 @@ const VIEWPORTS = [
   { nombre: "iPhone 14 390x844", width: 390, height: 844 },
   { nombre: "Android 360x740", width: 360, height: 740 },
 ] as const;
-const TEMAS = ["light", "dark"] as const;
+const TEMAS = ["light"] as const;
 
 // Las pruebas fijan su propio viewport y tema: basta un proyecto (los 4 de la matriz solo las repetirian).
 // eslint-disable-next-line no-empty-pattern -- Playwright exige la forma desestructurada aunque no se use ninguna fixture
@@ -55,7 +55,7 @@ async function altoPagina(page: Page) {
   return page.evaluate(() => ({ contenido: document.scrollingElement!.scrollHeight, ventana: window.innerHeight, ancho: document.scrollingElement!.scrollWidth, anchoVentana: window.innerWidth }));
 }
 
-const PIEZAS = ["h1", "form", "form button[type=submit]", "form input[type=email]", ".login-estado", ".login-legales", ".login-pie"] as const;
+const PIEZAS = ["h1", "form", "form button[type=submit]", "form input[type=email]", ".acc-estado", ".acc-pie", ".acc-nota"] as const;
 
 async function cajas(page: Page) {
   const out: Record<string, { x: number; y: number; width: number; height: number } | null> = {};
@@ -77,7 +77,7 @@ async function afirmarMismoLugar(page: Page, base: Awaited<ReturnType<typeof caj
   const { contenido, ventana } = await altoPagina(page);
   expect(contenido, `scroll vertical en "${estado}"`).toBeLessThanOrEqual(ventana);
   const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
-  expect(cls, `CLS acumulado en "${estado}"`).toBe(0);
+  expect(cls, `CLS acumulado en "${estado}"`).toBeLessThan(0.001); // por debajo es redondeo de subpixel
 }
 
 test.describe("login sin scroll @humo", () => {
@@ -107,7 +107,7 @@ test.describe("login sin saltos @humo", () => {
           return ruta.fulfill({ status: modo === "ok" ? 200 : 429, headers: { "access-control-allow-origin": "*", "content-type": "application/json" }, body: JSON.stringify({ ok: modo === "ok" }) });
         });
         // Reloj controlable: tras un envio exitoso el login (como el de Rovaq) espera 60 s antes de dejar pedir otro enlace.
-        // Movimiento reducido: la esfera de particulas queda quieta y adelantar el reloj no pinta 60 s de cuadros.
+        // Movimiento reducido: adelantar el reloj no pinta 60 s de cuadros.
         await page.emulateMedia({ reducedMotion: "reduce" });
         await page.clock.install();
         await abrir(page, "/restaurantes/login", tema, v);
@@ -179,7 +179,7 @@ test.describe("login sin saltos @humo", () => {
 
 // Carga con tipografias LENTAS (1.2 s por archivo de fuente, propias y de Google): el usuario no debe ver ningun salto
 // al abrir el login aunque la fuente llegue tarde (fuentes propias precargadas + caras de respaldo con las metricas de
-// la fuente real, ver pages/login.css). Medido sin reiniciar el CLS: se mide la CARGA completa.
+// la fuente real, ver pages/acceso.css). Medido sin reiniciar el CLS: se mide la CARGA completa.
 const MOVILES = VIEWPORTS.filter((v) => v.nombre.startsWith("iPhone SE") || v.nombre.startsWith("Android"));
 test.describe("login: carga con fuentes lentas @humo", () => {
   for (const v of MOVILES) {
@@ -199,11 +199,11 @@ test.describe("login: carga con fuentes lentas @humo", () => {
       await page.goto("/restaurantes/login");
       await expect(page.locator("main")).toHaveCount(1);
       // Ya pinto con la fuente de respaldo: el pie (lo mas bajo de la pagina) no puede moverse cuando llegue la real.
-      const pieAntes = await page.locator(".login-pie").first().boundingBox();
+      const pieAntes = await page.locator(".acc-nota").first().boundingBox();
       await page.waitForLoadState("networkidle");
       await page.evaluate(() => document.fonts.ready);
-      await expect.poll(() => page.evaluate(() => document.fonts.check("400 44px Fraunces")), { timeout: 10_000 }).toBe(true);
-      const pieDespues = await page.locator(".login-pie").first().boundingBox();
+      await expect.poll(() => page.evaluate(() => document.fonts.check("600 28px Urbanist")), { timeout: 10_000 }).toBe(true);
+      const pieDespues = await page.locator(".acc-nota").first().boundingBox();
       expect(Math.abs(pieDespues!.y - pieAntes!.y), "el pie bajo/subio al llegar la fuente real").toBeLessThanOrEqual(1);
       const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
       expect(cls, "CLS de la carga con fuentes lentas").toBe(0);

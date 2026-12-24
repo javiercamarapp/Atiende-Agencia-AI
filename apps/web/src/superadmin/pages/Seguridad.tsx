@@ -276,7 +276,7 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
                     <TableRow key={ev.id}>
                       <TableCell className="text-muted-foreground">{ev.seq}</TableCell>
                       <TableCell>{ETIQUETA_EVENTO[ev.evento] ?? ev.evento}</TableCell>
-                      <TableCell className="font-mono text-xs">{ev.actorUserId ?? "—"}</TableCell>
+                      <TableCell className="text-xs">{ev.actorUserId ?? "—"}</TableCell>
                       <TableCell className="text-muted-foreground">{fechaHora(ev.ocurrioEnMs)}</TableCell>
                     </TableRow>
                   ))}

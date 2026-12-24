@@ -84,15 +84,15 @@ export function VozYSaludo({ apiBaseUrl, token, propertyId, crearAudio }: VozYSa
 
   return (
     <Card data-testid="seccion-voz-saludo">
-      <CardHeader className="p-4 pb-2">
+      <CardHeader>
         <CardTitle>{t("restaurantes.ajustesAgente.saludo.titulo")}</CardTitle>
         <CardDescription>{t("restaurantes.ajustesAgente.saludo.descripcion")}</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3 p-4 pt-0">
+      <CardContent className="space-y-3">
         {estado.fase === "cargando" ? <EstadoCargando etiqueta={t("restaurantes.ajustesAgente.saludo.cargando")} /> : null}
         {estado.fase === "error" ? <EstadoError mensaje={estado.mensaje} onReintentar={reintentar} /> : null}
         {estado.fase === "no_disponible" ? (
-          <p role="status" data-testid="voz-no-disponible" className="rounded-lg border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+          <p role="status" data-testid="voz-no-disponible" className="nota">
             {t("restaurantes.ajustesAgente.saludo.noDisponible")}
           </p>
         ) : null}
@@ -100,7 +100,7 @@ export function VozYSaludo({ apiBaseUrl, token, propertyId, crearAudio }: VozYSa
           <>
             <SelectorVoz vozId={vozId} onElegir={setVozId} baseUrl={import.meta.env.BASE_URL} {...(crearAudio ? { crearAudio } : {})} />
             <div>
-              <label htmlFor="ajustes-saludo" className="block text-sm font-medium text-foreground mb-1.5">
+              <label htmlFor="ajustes-saludo" className="block mb-1.5 text-ui font-semibold text-foreground">
                 {t("restaurantes.ajustesAgente.saludo.frase")}
               </label>
               {/* // i18n-ignorar: ejemplo del saludo que la voz le dice al cliente; va en espanol en los dos idiomas. */}

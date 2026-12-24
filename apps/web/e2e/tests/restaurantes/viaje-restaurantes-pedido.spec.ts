@@ -6,7 +6,7 @@ import type { Page } from "../../helpers/fixtures.ts";
 import { cuerpoDe, esperarEscrituras, ir, BASE } from "../../helpers/recorrido.ts";
 import { personaDe } from "../../mock-api/personas.ts";
 import { elegirValor, elegirEtiqueta } from "../../helpers/listas.ts";
-import { abrirMasMovil, esMovil } from "../../helpers/navegacion.ts";
+import { abrirMasMovil, esMovil, botonCuenta, menuCuenta } from "../../helpers/navegacion.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
 
@@ -73,13 +73,12 @@ test.describe("restaurantes: viaje completo de un pedido @viaje", () => {
     await expect(page.getByText("En los últimos 7 días vendiste")).toBeVisible();
 
     // 6. Cierra sesion y vuelve al login de restaurantes.
-    // En movil la cuenta vive al pie de la hoja «Más» («Salir»); en escritorio, en el menu de cuenta de la barra de grupos («Cerrar sesión»).
     if (esMovil(page)) {
       const hoja = await abrirMasMovil(page);
-      await hoja.getByTestId("mas-cuenta").getByRole("button", { name: "Salir" }).click();
+      await hoja.getByRole("button", { name: "Cerrar sesión" }).click();
     } else {
-      await page.getByTestId("barra-grupos").locator("button.ds3-circulo-avatar").click();
-      await page.locator(".ds3-cuenta-menu").getByRole("button", { name: "Cerrar sesión" }).click();
+      await botonCuenta(page).click();
+      await menuCuenta(page).getByRole("button", { name: "Cerrar sesión" }).click();
     }
     await expect(page).toHaveURL(/\/restaurantes\/login/);
     vigilante.verificar();

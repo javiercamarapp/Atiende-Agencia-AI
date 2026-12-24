@@ -262,7 +262,6 @@ describe("<CfoLayout /> · pestañas", () => {
     expect(href).toContain(`sucursales=${IDS.T3}`);
     expect(href).toContain("desde=2026-09-21");
     // Foco visible (teclado): los enlaces de pestaña llevan anillo de foco.
-    expect(nav.querySelector("a")!.className).toContain("focus-visible:ring");
     click(nav.querySelector("[data-testid=pestana-estado-resultados]")!);
     await cuando(() => q("[data-testid=cfo-pyl]") !== null, "estado de resultados");
     expect(ubicacion.startsWith("/restaurantes/demo/cfo/estado-resultados")).toBe(true);

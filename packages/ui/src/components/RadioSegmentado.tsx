@@ -2,8 +2,6 @@
 // spec): `role="radiogroup"` con una pildora `<label>` por opcion y un `<input type="radio"
 // class="sr-only">` real (teclado y lector de pantalla nativos, sin RadioGroup de Radix). El foco
 // se pinta en el label con la regla `label:has(> input.sr-only:focus-visible)` de index.css.
-// Activa = primario suave de Rovaq con el azul de Atiende (tinte --primary-soft, texto --primary-ink y anillo de 1 px al 30 %), no el azul
-// solido (auditoria R2 #8); inactiva = hairline sobre tarjeta. 28 px de alto y radio de control (8 px bajo ds3).
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
 
@@ -28,16 +26,16 @@ export interface RadioSegmentadoProps<T extends string = string> {
 
 export function RadioSegmentado<T extends string = string>({ name, label, opciones, value, onChange, disabled = false, className }: RadioSegmentadoProps<T>) {
   return (
-    <div role="radiogroup" aria-label={label} className={cn("ds3-segmentado flex flex-wrap gap-2", className)}>
+    <div role="radiogroup" aria-label={label} className={cn("periodos mb-0 max-w-full flex-wrap", className)}>
       {opciones.map((o) => {
         const activa = o.id === value;
         return (
           <label
             key={o.id}
             className={cn(
-              "inline-flex min-h-7 items-center gap-1.5 rounded-control border px-3 py-1 text-pill font-medium transition-colors duration-fast ease-brand",
+              "inline-flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-full px-[11px] text-xs font-semibold transition-colors duration-base ease-brand [@media(pointer:coarse)]:h-9",
               disabled ? "cursor-not-allowed opacity-60" : "cursor-pointer",
-              activa ? "border-primary/30 bg-primary-soft text-primary-ink" : "border-border bg-card text-foreground hover:bg-soft",
+              activa ? "bg-primary text-white" : "text-foreground-2 hover:text-foreground",
             )}
           >
             <input type="radio" name={name} value={o.id} checked={activa} disabled={disabled} onChange={() => onChange(o.id)} className="sr-only" />

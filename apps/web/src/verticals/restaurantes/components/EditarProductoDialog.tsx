@@ -162,7 +162,7 @@ export function EditarProductoDialog({ producto, categorias, apiBaseUrl, token, 
             </div>
           </Callout>
         )}
-        <div className="flex items-start justify-between gap-3 rounded-md border border-border p-3">
+        <div className="flex items-start justify-between gap-3 sub">
           <div className="grid gap-0.5">
             <label htmlFor="producto-se-vende" className="text-sm font-medium text-foreground">
               {t("restaurantes.productos.editar.seVende")}

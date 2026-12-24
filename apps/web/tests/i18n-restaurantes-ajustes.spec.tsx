@@ -37,7 +37,6 @@ afterEach(() => {
   rendered = undefined;
   vi.unstubAllGlobals();
   fijarIdiomaActivo("es");
-  delete document.documentElement.dataset.diseno;
   document.body.innerHTML = "";
 });
 
@@ -64,7 +63,6 @@ describe("ajustes ES/EN", () => {
   }
 
   it("en ingles", () => {
-    document.documentElement.dataset.diseno = "ds3";
     const textos = pantallas().map(([, el]) => {
       rendered = renderComponent(<IdiomaProvider idiomaInicial="en">{el}</IdiomaProvider>);
       const t = document.body.textContent ?? "";

@@ -660,11 +660,11 @@ export function MapaBase({
   const bases: BaseMapa[] = ["mapa", "claro", "oscuro", "satelite"];
 
   return (
-    <figure ref={figura} className="ds3-mapa" data-alto={alto} role="region" aria-label={etiqueta} data-testid="mapa-base">
-      <div className="ds3-mapa-caja">
-        <div key={intento} ref={caja} className="ds3-mapa-lienzo" />
+    <figure ref={figura} className="at-mapa" data-alto={alto} role="region" aria-label={etiqueta} data-testid="mapa-base">
+      <div className="at-mapa-caja">
+        <div key={intento} ref={caja} className="at-mapa-lienzo" />
         {estado !== "listo" ? (
-          <div className="ds3-mapa-estado">
+          <div className="at-mapa-estado">
             {estado === "cargando" ? (
               <CargandoLogo tamano="panel" etiqueta={t("shell.mapa.cargando")} />
             ) : (
@@ -673,8 +673,8 @@ export function MapaBase({
           </div>
         ) : null}
         {estado === "listo" && filtros && filtros.length > 0 ? (
-          <div className="ds3-mapa-filtros">
-            <div className="ds3-mapa-seg ds3-mapa-vidrio" role="group" aria-label={etiqueta}>
+          <div className="at-mapa-filtros">
+            <div className="at-mapa-seg at-mapa-vidrio" role="group" aria-label={etiqueta}>
               {filtros.map((f) => (
                 <button key={f.id} type="button" aria-pressed={filtro === f.id} onClick={() => onFiltro?.(f.id)}>
                   {f.texto}
@@ -685,8 +685,8 @@ export function MapaBase({
           </div>
         ) : null}
         {estado === "listo" ? (
-          <div className="ds3-mapa-ctl">
-            <div className="ds3-mapa-grupo ds3-mapa-vidrio">
+          <div className="at-mapa-ctl">
+            <div className="at-mapa-grupo at-mapa-vidrio">
               <button type="button" aria-label={t("shell.mapa.acercar")} onClick={() => mapa.current?.zoomIn()}>
                 <Plus aria-hidden="true" />
               </button>
@@ -694,18 +694,18 @@ export function MapaBase({
                 <Minus aria-hidden="true" />
               </button>
             </div>
-            <div className="ds3-mapa-grupo ds3-mapa-vidrio">
+            <div className="at-mapa-grupo at-mapa-vidrio">
               <button type="button" aria-label={t("shell.mapa.norte")} onClick={() => mapa.current?.easeTo({ bearing: 0, pitch: tres ? 60 : 0, duration: menosMovimiento() ? 0 : 400 })}>
                 <Compass ref={brujula} aria-hidden="true" />
               </button>
               <button type="button" aria-pressed={tres} aria-label={t("shell.mapa.vista")} onClick={alternar3d}>
-                {tres ? <span className="ds3-mapa-txt">{t("shell.mapa.tresD")}</span> : <Box aria-hidden="true" />}
+                {tres ? <span className="at-mapa-txt">{t("shell.mapa.tresD")}</span> : <Box aria-hidden="true" />}
               </button>
               <button type="button" aria-expanded={menu} aria-label={t("shell.mapa.estilo")} onClick={() => setMenu((m) => !m)}>
                 <Layers aria-hidden="true" />
               </button>
               {menu ? (
-                <div className="ds3-mapa-estilos ds3-mapa-vidrio" role="group" aria-label={t("shell.mapa.estilo")}>
+                <div className="at-mapa-estilos at-mapa-vidrio" role="group" aria-label={t("shell.mapa.estilo")}>
                   {bases.map((b) => (
                     <button
                       key={b}
@@ -722,7 +722,7 @@ export function MapaBase({
                 </div>
               ) : null}
             </div>
-            <div className="ds3-mapa-grupo ds3-mapa-vidrio">
+            <div className="at-mapa-grupo at-mapa-vidrio">
               <button type="button" aria-label={t("shell.mapa.encuadrar")} onClick={() => encuadrar(true)}>
                 <Scan aria-hidden="true" />
               </button>
@@ -739,7 +739,7 @@ export function MapaBase({
         ) : null}
         {estado === "listo" && leyenda && leyenda.length > 0 ? (
           <details
-            className="ds3-mapa-ley ds3-mapa-vidrio"
+            className="at-mapa-ley at-mapa-vidrio"
             open={leyendaAbierta ?? false}
             onToggle={(e) => setLeyendaAbierta((e.currentTarget as HTMLDetailsElement).open)}
           >
@@ -747,7 +747,7 @@ export function MapaBase({
             <ul>
               {leyenda.map((l) => (
                 <li key={l.id}>
-                  <span className="ds3-mapa-muestra" data-forma={l.forma ?? "punto"} style={{ ["--muestra" as string]: `var(${l.token})` }} aria-hidden="true" />
+                  <span className="at-mapa-muestra" data-forma={l.forma ?? "punto"} style={{ ["--muestra" as string]: `var(${l.token})` }} aria-hidden="true" />
                   {l.texto}
                 </li>
               ))}
@@ -755,8 +755,8 @@ export function MapaBase({
           </details>
         ) : null}
         {puntoTocado ? (
-          <div className="ds3-mapa-ficha ds3-mapa-vidrio" data-testid="mapa-ficha">
-            <button type="button" className="ds3-mapa-ficha-cerrar" aria-label={t("shell.mapa.cerrarFicha")} onClick={() => setTocado(null)}>
+          <div className="at-mapa-ficha at-mapa-vidrio" data-testid="mapa-ficha">
+            <button type="button" className="at-mapa-ficha-cerrar" aria-label={t("shell.mapa.cerrarFicha")} onClick={() => setTocado(null)}>
               <X aria-hidden="true" className="size-4" />
             </button>
             {ficha ? (

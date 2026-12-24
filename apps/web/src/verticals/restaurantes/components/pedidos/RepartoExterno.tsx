@@ -59,7 +59,7 @@ export function RepartoExterno({ apiBaseUrl, token, propertyId, orderId, ahora =
     return () => ctrl.abort();
   }, [apiBaseUrl, token, propertyId, orderId, vuelta]);
 
-  if (estado.fase === "cargando") return <RegionCargando ocupado etiqueta={t("restaurantes.reparto.titulo")} className="flex justify-center py-6" claseDs3="min-h-20" giro="h-5 w-5 text-muted-foreground" />;
+  if (estado.fase === "cargando") return <RegionCargando etiqueta={t("restaurantes.reparto.titulo")} className="flex justify-center py-6" />;
   if (estado.fase === "error") return <EstadoError titulo={t("restaurantes.reparto.error")} mensaje={estado.mensaje} onReintentar={() => setVuelta((n) => n + 1)} />;
   if (estado.fase === "no_disponible") return <EstadoVacio variante="fila" compacto mensaje={t("restaurantes.reparto.noDisponible")} />;
 
@@ -107,9 +107,9 @@ export function RepartoExterno({ apiBaseUrl, token, propertyId, orderId, ahora =
   }
 
   return (
-    <section aria-label={t("restaurantes.reparto.titulo")} className="space-y-3 rounded-2xl border border-border bg-card p-5" data-testid="reparto-externo">
+    <section aria-label={t("restaurantes.reparto.titulo")} className="space-y-3 card p-5" data-testid="reparto-externo">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="m-0 flex items-center gap-2 text-sm font-semibold text-foreground">
+        <h3 className="m-0 flex items-center gap-2 sec-t">
           <Bike className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
           {t("restaurantes.reparto.titulo")}
         </h3>
@@ -118,13 +118,13 @@ export function RepartoExterno({ apiBaseUrl, token, propertyId, orderId, ahora =
           {t("restaurantes.reparto.copiar")}
         </Button>
       </div>
-      <pre className="m-0 whitespace-pre-wrap rounded-xl border border-border bg-muted/40 p-3 font-mono text-sm text-foreground" data-testid="reparto-mensaje">
+      <pre className="m-0 whitespace-pre-wrap rounded-xl border border-border bg-muted/40 p-3 text-sm text-foreground" data-testid="reparto-mensaje">
         {reparto.mensaje}
       </pre>
       <p className="m-0 text-xs text-muted-foreground">{t(reparto.datosCompletos ? "restaurantes.reparto.datosCompletos" : "restaurantes.reparto.soloColonia")}</p>
 
       {asignacion ? (
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border p-3" data-testid="reparto-asignacion">
+        <div className="flex flex-wrap items-center justify-between gap-2 sub" data-testid="reparto-asignacion">
           <div className="min-w-0">
             <p className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.reparto.asignado", { nombre: asignacion.nombre })}</p>
             <p className="m-0 text-xs text-muted-foreground">

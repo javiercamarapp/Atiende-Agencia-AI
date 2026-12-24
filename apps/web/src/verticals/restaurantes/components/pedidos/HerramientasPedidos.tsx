@@ -25,7 +25,7 @@ export function HerramientasPedidos(p: HerramientasPedidosProps) {
   const t = useT(restaurantesPedidos);
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span role="status" aria-live="polite" data-testid="indicador-actualizacion" className="inline-flex items-center gap-1.5 text-eyebrow tabular-nums text-muted-foreground">
+      <span role="status" aria-live="polite" data-testid="indicador-actualizacion" className="inline-flex items-center gap-1.5 text-xs tabular-nums text-muted-foreground">
         <RefreshCw className={`h-3 w-3 ${p.consultando ? "animate-spin" : ""}`} strokeWidth={1.75} aria-hidden="true" />
         {p.estadoActualizacion}
       </span>
@@ -36,14 +36,14 @@ export function HerramientasPedidos(p: HerramientasPedidosProps) {
       )}
       <Popover>
         <PopoverTrigger asChild>
-          <Button type="button" size="sm" variant="ghost" className="h-7 rounded-full px-2.5 text-eyebrow" aria-label={t("restaurantes.pedidos.herramientas.aria")}>
-            <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+          <Button type="button" variant="outline" aria-label={t("restaurantes.pedidos.herramientas.aria")}>
+            <SlidersHorizontal aria-hidden="true" />
             {t("restaurantes.pedidos.herramientas.boton")}
           </Button>
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 space-y-3">
+        <PopoverContent align="end" className="w-80 space-y-3">
           <Button type="button" size="xs" variant="outline" onClick={p.onActualizar} disabled={p.consultando}>
-            <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+            <RefreshCw aria-hidden="true" />
             {t("restaurantes.pedidos.herramientas.actualizar")}
           </Button>
           <Checkbox
@@ -73,7 +73,7 @@ export function HerramientasPedidos(p: HerramientasPedidosProps) {
           )}
           {p.onReglas && (
             <Button type="button" size="sm" variant="outline" className="w-full" onClick={p.onReglas}>
-              <SlidersHorizontal className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" />
+              <SlidersHorizontal aria-hidden="true" />
               {t("restaurantes.pedidos.herramientas.reglas")}
             </Button>
           )}

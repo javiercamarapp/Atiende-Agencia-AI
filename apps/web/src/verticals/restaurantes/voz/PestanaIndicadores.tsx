@@ -110,7 +110,7 @@ export function PestanaIndicadores({ apiBaseUrl, token, propertyId, fetchImpl }:
 
       <section aria-label={t("restaurantes.indicadoresVoz.ultimos14")} className="space-y-2">
         <Card>
-          <CardHeader className="p-3 pb-2">
+          <CardHeader className="pb-2">
             <CardTitle>{t("restaurantes.indicadoresVoz.ultimos14")}</CardTitle>
           </CardHeader>
           <CardContent className="p-0">
@@ -252,19 +252,19 @@ function FormularioUmbrales({ umbrales, apiBaseUrl, token, propertyId, fetchImpl
       <CardContent className="space-y-3">
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <label htmlFor="umbral-costo" className="block text-sm font-medium text-foreground mb-1.5">
+            <label htmlFor="umbral-costo" className="block mb-1.5 text-ui font-semibold text-foreground">
               {t("restaurantes.indicadoresVoz.umbral.costo")}
             </label>
             <Input id="umbral-costo" inputMode="decimal" value={costo} onChange={(e) => setCosto(e.target.value)} placeholder={t("restaurantes.indicadoresVoz.umbral.costoEjemplo")} />
           </div>
           <div>
-            <label htmlFor="umbral-tasa" className="block text-sm font-medium text-foreground mb-1.5">
+            <label htmlFor="umbral-tasa" className="block mb-1.5 text-ui font-semibold text-foreground">
               {t("restaurantes.indicadoresVoz.umbral.tasa")}
             </label>
             <Input id="umbral-tasa" inputMode="numeric" value={tasa} onChange={(e) => setTasa(e.target.value)} placeholder={t("restaurantes.indicadoresVoz.umbral.tasaEjemplo")} />
           </div>
           <div>
-            <label htmlFor="umbral-minimo" className="block text-sm font-medium text-foreground mb-1.5">
+            <label htmlFor="umbral-minimo" className="block mb-1.5 text-ui font-semibold text-foreground">
               {t("restaurantes.indicadoresVoz.umbral.minimo")}
             </label>
             <Input id="umbral-minimo" inputMode="numeric" value={minimo} onChange={(e) => setMinimo(e.target.value)} />

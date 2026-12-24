@@ -173,7 +173,7 @@ describe("<VistaPreviaLlamada />", () => {
       oyentes.forEach((f) => f());
     });
     expect(dialogo().parentElement).toBe(marco);
-    expect(dialogo().className).toContain("absolute inset-0 z-30");
+    expect(dialogo().className).toContain("absolute inset-0 z-50");
     rendered!.unmount();
     rendered = undefined;
     marco.remove();

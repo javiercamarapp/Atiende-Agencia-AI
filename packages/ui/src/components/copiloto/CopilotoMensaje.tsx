@@ -64,9 +64,9 @@ function TablaDatos({ bloque }: { bloque: CopilotoBloque }) {
       {lista ? (
         <ul className="space-y-2 text-sm" aria-label={bloque.title}>
           {filas.map((r, i) => (
-            <li key={i} className="flex justify-between border-b border-dashed border-border last:border-0 pb-2">
+            <li key={i} className="flex justify-between border-b border-border last:border-0 pb-2">
               <span>{formatoCelda(a.kind, r[a.key] ?? null)}</span>
-              <span className="font-mono tabular-nums text-muted-foreground">{formatoCelda(b.kind, r[b.key] ?? null)}</span>
+              <span className="tabular-nums text-muted-foreground">{formatoCelda(b.kind, r[b.key] ?? null)}</span>
             </li>
           ))}
         </ul>
@@ -76,12 +76,12 @@ function TablaDatos({ bloque }: { bloque: CopilotoBloque }) {
             <thead>
               <tr>
                 {bloque.columns.map((c) => (
-                  <th key={c.key} scope="col" className="text-left font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground pb-2 pr-3 font-normal">
+                  <th key={c.key} scope="col" className="text-left text-xs text-muted-foreground pb-2 pr-3 font-normal">
                     {c.label}
                   </th>
                 ))}
                 {spark ? (
-                  <th scope="col" className="text-left font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground pb-2 pr-3 font-normal">
+                  <th scope="col" className="text-left text-xs text-muted-foreground pb-2 pr-3 font-normal">
                     {spark.label}
                   </th>
                 ) : null}
@@ -89,9 +89,9 @@ function TablaDatos({ bloque }: { bloque: CopilotoBloque }) {
             </thead>
             <tbody>
               {filas.map((r, i) => (
-                <tr key={i} className="border-b border-dashed border-border last:border-0">
+                <tr key={i} className="border-b border-border last:border-0">
                   {bloque.columns.map((c, j) => (
-                    <td key={c.key} className={j === 0 ? "py-2 pr-3" : "py-2 pr-3 font-mono tabular-nums text-muted-foreground"}>
+                    <td key={c.key} className={j === 0 ? "py-2 pr-3" : "py-2 pr-3 tabular-nums text-muted-foreground"}>
                       {formatoCelda(c.kind, r[c.key] ?? null)}
                     </td>
                   ))}
@@ -125,7 +125,7 @@ function TarjetaTabla({ bloque }: { bloque: CopilotoBloque }) {
   return (
     <Card>
       <CardContent className="pt-4">
-        <p className="font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground mb-2">{bloque.title}</p>
+        <p className=" text-xs text-muted-foreground mb-2">{bloque.title}</p>
         <TablaDatos bloque={bloque} />
       </CardContent>
     </Card>
@@ -158,14 +158,14 @@ export function CopilotoMensajeVista({
   vertical?: string;
   /** Solo Copiloto de superadmin: dibuja los bloques `proponer_accion` como tarjeta de accion. */
   acciones?: CopilotoAccionesCliente;
-  /** Etiquetas legibles de las herramientas del catalogo (para «Cómo se calculó» en ds3). */
+  /** Etiquetas legibles de las herramientas del catalogo (para «Cómo se calculó» en ). */
   etiquetasHerramienta?: Readonly<Record<string, string>>;
 }) {
   const { t } = useIdiomaCopiloto();
   if (mensaje.role === "user") {
     return (
-      <div data-ds3="usuario" className="flex justify-end copiloto-categorias-entra">
-        <div data-ds3="burbuja" className="max-w-[80%] bg-card border border-border rounded-2xl px-4 py-2 text-sm text-foreground shadow-sm whitespace-pre-wrap break-words">
+      <div data-cop="usuario" className="flex justify-end copiloto-categorias-entra">
+        <div data-cop="burbuja" className="max-w-[80%] bg-card border border-border rounded-2xl px-4 py-2 text-sm text-foreground shadow-sm whitespace-pre-wrap break-words">
           {mensaje.text}
         </div>
       </div>
@@ -182,7 +182,7 @@ export function CopilotoMensajeVista({
   const exito = !aviso;
 
   return (
-    <div data-ds3="respuesta" className="space-y-3 copiloto-categorias-entra">
+    <div data-cop="respuesta" className="space-y-3 copiloto-categorias-entra">
       <div className="flex items-start gap-2">
         <AtiendeMark className="h-4 w-auto shrink-0 mt-0.5" />
         {aviso ? (
@@ -223,7 +223,7 @@ export function CopilotoMensajeVista({
               ) : null;
             }
             return (
-              <div key={`${b.tool}-${i}`} data-ds3="bloque" className="ml-6">
+              <div key={`${b.tool}-${i}`} data-cop="bloque" className="ml-6">
                 <BloqueDatos bloque={b} />
                 <CopilotoAccionesBloque bloque={b} transporte={transporte} />
               </div>
@@ -232,7 +232,7 @@ export function CopilotoMensajeVista({
         : null}
 
       {exito && mensaje.sources && mensaje.sources.length > 0 ? (
-        <div data-ds3="fuentes" className="ml-6 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+        <div data-cop="fuentes" className="ml-6 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           <CoberturaFuentes cobertura={mensaje.cobertura} />
           <span>{t("fuentes")}</span>
           {mensaje.sources.map((s, i) => {
@@ -254,7 +254,7 @@ export function CopilotoMensajeVista({
       ) : null}
 
       {exito && ((mensaje.traza?.length ?? 0) > 0 || (mensaje.sources?.length ?? 0) > 0 || (mensaje.blocks ?? []).some((b) => b.tool !== TOOL_PROPONER_ACCION)) ? (
-        <div hidden className="ds3-solo ds3-copiloto-evidencia ml-6">
+        <div className="cop-evidencia ml-6">
           {mensaje.traza && mensaje.traza.length > 0 ? <CopilotoTraza traza={mensaje.traza} duracionMs={mensaje.duracionMs} etiquetas={etiquetasHerramienta} /> : null}
           <CopilotoComoSeCalculo
             bloques={(mensaje.blocks ?? []).filter((b) => b.tool !== TOOL_PROPONER_ACCION)}

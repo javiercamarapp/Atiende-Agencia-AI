@@ -189,8 +189,8 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
                       {datos.credenciales.map((c) => (
                         <TableRow key={c.id}>
                           <TableCell>{c.etiqueta}</TableCell>
-                          <TableCell className="font-mono text-xs">{c.appId}</TableCell>
-                          <TableCell className="font-mono text-xs">{c.wabaId}</TableCell>
+                          <TableCell className="text-xs">{c.appId}</TableCell>
+                          <TableCell className="text-xs">{c.wabaId}</TableCell>
                           <TableCell>{c.tieneVerifyToken ? t("waMeta.verifyPropio") : t("waMeta.verifyPlataforma")}</TableCell>
                           <TableCell className="text-right">{c.numeros}</TableCell>
                           <TableCell>{c.tokenRotadoEnMs === null ? "—" : fechaHora(c.tokenRotadoEnMs)}</TableCell>
@@ -240,7 +240,7 @@ export function SuperAdminWhatsappMetaPage({ apiBaseUrl, token }: { readonly api
                       {datos.numeros.map((n) => (
                         <TableRow key={`${n.propertyId ?? "org"}:${n.phoneNumberId ?? "sin"}`}>
                           <TableCell>{n.propertyNombre ?? t("waMeta.sinSucursal")}</TableCell>
-                          <TableCell className="font-mono text-xs">{n.phoneNumberId ?? t("waMeta.sinNumero")}</TableCell>
+                          <TableCell className="text-xs">{n.phoneNumberId ?? t("waMeta.sinNumero")}</TableCell>
                           <TableCell>{nombreApp(n.credencialId)}</TableCell>
                           <TableCell className="text-right">
                             <Button size="sm" variant="outline" className="gap-1.5" onClick={() => abrir({ tipo: "asignar", numero: n })}>

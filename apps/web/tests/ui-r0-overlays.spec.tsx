@@ -10,26 +10,7 @@ import { fileURLToPath } from "node:url";
 import { MemoryRouter } from "react-router-dom";
 import { Trash2 } from "lucide-react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  CentroNotificaciones,
-  ConfirmDialog,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  EstadoVacio,
-  FormDialogElegante,
-  NotificationBell,
-  Panel,
-  TAMANOS_MODAL,
-  TOASTS_VISIBLES,
-  VarianteEstadoVacioProvider,
-  Toaster,
-  notify,
-  type CentroNotificacionItem,
-} from "@atiende/ui";
+import { CentroNotificaciones, ConfirmDialog, Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, FormDialogElegante, NotificationBell, TAMANOS_MODAL, TOASTS_VISIBLES, Toaster, notify, type CentroNotificacionItem } from "@atiende/ui";
 import { click, flushMicrotasks, keydown, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -253,35 +234,3 @@ describe("CentroNotificaciones", () => {
   });
 });
 
-describe("Panel y EstadoVacio", () => {
-  it("Panel: una sola receta de borde, radio, fondo y relleno; relleno none para tablas", () => {
-    rendered = renderComponent(
-      <>
-        <Panel data-testid="p">a</Panel>
-        <Panel relleno="none" data-testid="n">
-          b
-        </Panel>
-      </>,
-    );
-    const p = rendered.container.querySelector<HTMLElement>('[data-testid="p"]')!;
-    for (const c of ["rounded-lg", "border", "border-border", "bg-card", "p-4", "space-y-3"]) expect(p.className.split(/\s+/)).toContain(c);
-    expect(rendered.container.querySelector<HTMLElement>('[data-testid="n"]')!.className).not.toContain("p-4");
-  });
-
-  it("EstadoVacio: fila por defecto (Likida); centrado con la variante o con el proveedor de restaurantes; ambos role=status", () => {
-    rendered = renderComponent(
-      <>
-        <EstadoVacio mensaje="Sin datos" />
-        <VarianteEstadoVacioProvider value="centrado">
-          <EstadoVacio mensaje="Sin pedidos" />
-        </VarianteEstadoVacioProvider>
-        <EstadoVacio variante="centrado" mensaje="Explicito" />
-      </>,
-    );
-    const [a, b, c] = [...rendered.container.querySelectorAll<HTMLElement>('[role="status"]')];
-    expect(a!.className).toContain("items-start");
-    expect(b!.querySelector("svg")!.getAttribute("class")).toContain("size-10");
-    expect(b!.className).toContain("justify-items-center");
-    expect(c!.className).toContain("justify-items-center");
-  });
-});

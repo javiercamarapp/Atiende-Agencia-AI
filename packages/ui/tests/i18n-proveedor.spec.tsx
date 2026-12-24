@@ -49,8 +49,6 @@ beforeEach(() => {
   window.localStorage.clear();
   window.history.replaceState(null, "", "/");
   document.documentElement.lang = "es";
-  // El idioma solo cambia con el diseno ds3 (el unico con selector ES/EN).
-  document.documentElement.dataset.diseno = "ds3";
 });
 
 afterEach(() => {
@@ -125,7 +123,6 @@ describe("IdiomaProvider", () => {
   });
 
   it("por omision (diseno nuevo, sin atributo en <html> ni parametros) el EN guardado aplica desde el primer render", async () => {
-    delete document.documentElement.dataset.diseno;
     window.localStorage.setItem(CLAVE_IDIOMA, "en");
     const c = montar(createElement(IdiomaProvider, null, createElement(Muestra)));
     await act(async () => {

@@ -204,7 +204,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
           <Input type="tel" inputMode="tel" autoComplete="off" className="h-12 text-lg" value={form.telefono} onChange={(e) => cambiar({ telefono: e.target.value })} />
         </FormField>
         {cliente && (
-          <div role="status" className="space-y-2 rounded-lg border border-border bg-card p-3 text-base" data-testid="cliente-existente">
+          <div role="status" className="space-y-2 card p-3 text-base" data-testid="cliente-existente">
             <p className="font-medium text-foreground">{t("restaurantes.captura.clienteExistente")}</p>
             <p className="text-muted-foreground">{t("restaurantes.captura.clienteExistenteAyuda")}</p>
             {cliente.colonias.length > 0 && (
@@ -244,14 +244,14 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
         )}
 
         <section aria-label={t("restaurantes.captura.productos")} className="space-y-2">
-          <h2 className="text-lg font-semibold text-foreground">{t("restaurantes.captura.productos")}</h2>
+          <h2 className="sec-t">{t("restaurantes.captura.productos")}</h2>
           {productos === null && errorProductos === null && <EstadoCargando variante="tarjeta" etiqueta={t("restaurantes.captura.cargandoMenu")} />}
           {errorProductos !== null && <EstadoError compacto mensaje={errorProductos} onReintentar={cargarProductos} />}
           {productos !== null && <SelectorProductos productos={productos} lineas={form.lineas} alCambiar={(lineas) => cambiar({ lineas })} />}
         </section>
 
         <section aria-label={t("restaurantes.captura.pago")} className="space-y-2">
-          <h2 className="text-lg font-semibold text-foreground">{t("restaurantes.captura.pago")}</h2>
+          <h2 className="sec-t">{t("restaurantes.captura.pago")}</h2>
           <Opciones etiqueta={t("restaurantes.captura.formaPago")} valor={form.forma} opciones={[{ valor: "efectivo", texto: t("restaurantes.captura.efectivo") }, { valor: "tarjeta", texto: t("restaurantes.captura.tarjeta") }]} alCambiar={(forma) => cambiar({ forma })} />
           {form.forma === "efectivo" && (
             <FormField label={t("restaurantes.captura.pagaCon")} hint={t("restaurantes.captura.pagaConAyuda")}>
@@ -263,7 +263,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
         <div aria-live="polite" className="space-y-2" data-testid="resumen-total">
           {cotizando && <p className="text-base text-muted-foreground">{t("restaurantes.captura.calculando")}</p>}
           {cotizacion && (
-            <div className="rounded-lg border border-border bg-card p-3">
+            <div className="card p-3">
               <p className="text-2xl font-bold text-foreground">{t("restaurantes.captura.total", { total: formatMoney(cotizacion.cotizacion.total) })}</p>
               <p className="text-base text-muted-foreground">
                 {t("restaurantes.captura.subtotal", { subtotal: formatMoney(cotizacion.cotizacion.subtotal) })}
@@ -276,7 +276,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
             </div>
           )}
           {fueraCobertura && (
-            <div role="alert" className="rounded-lg border-2 border-destructive bg-destructive-tint p-3 text-base text-destructive">
+            <div role="alert" className="rounded-[18px] bg-destructive-tint px-4 py-3 text-ui text-destructive">
               <p className="flex items-center gap-1.5 font-semibold">
                 <AlertTriangle className="size-5" aria-hidden="true" />
                 {t("restaurantes.captura.fueraCobertura")}
@@ -295,7 +295,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
         <ConsentimientoWhatsapp valor={form.consentimiento} alCambiar={(consentimiento) => cambiar({ consentimiento })} />
 
         {/* Toda la fila es el objetivo tactil (>= 56 dp): el interruptor solo mide 24x40 px y el panel se usa con el pulgar. */}
-        <label htmlFor="confirmar-ya" className="flex min-h-14 cursor-pointer items-center justify-between gap-3 rounded-lg border border-border bg-card p-3 text-base text-foreground">
+        <label htmlFor="confirmar-ya" className="flex min-h-14 cursor-pointer items-center justify-between gap-3 card p-3 text-base text-foreground">
           <span>{t("restaurantes.captura.confirmarYa")}</span>
           <Switch id="confirmar-ya" checked={form.confirmarYa} onCheckedChange={(confirmarYa) => cambiar({ confirmarYa })} />
         </label>
