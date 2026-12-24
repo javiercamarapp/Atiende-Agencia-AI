@@ -24,6 +24,14 @@ const SONDEO_POSICION_MS = 15_000;
 /** Estados en los que el pedido aun no sale del restaurante. */
 const ANTES_DE_SALIR = new Set(["pending", "por_aprobar", "preparando", "listo_para_recoger"]);
 
+/** El titulo dice en que va la entrega: «en curso» solo cuando el pedido ya salio. */
+export function claveTituloEntrega(estado: string | null) {
+  if (estado === "en_camino") return "restaurantes.pedidos.mapa.titulo" as const;
+  if (estado !== null && ANTES_DE_SALIR.has(estado)) return "restaurantes.pedidos.mapa.titulo.porSalir" as const;
+  if (estado === "entregado" || estado === "completado") return "restaurantes.pedidos.mapa.titulo.terminada" as const;
+  return "restaurantes.pedidos.mapa.titulo.entrega" as const;
+}
+
 export interface TextosEntrega {
   readonly sucursal: string;
   readonly cliente: string;
@@ -82,17 +90,18 @@ export interface MapaEntregaProps extends PropsBase {
 
 export function MapaEntrega({ order, repartidorNombre, variante = "columna", ...base }: MapaEntregaProps) {
   const t = useT(restaurantesComun, restaurantesPedidos);
+  const titulo = t(claveTituloEntrega(order === null || order.canal === "recoger" ? null : order.status));
   return (
     <section
       className={cn("space-y-3 card p-[18px]", variante === "columna" && "xl:sticky xl:top-4")}
-      aria-label={t("restaurantes.pedidos.mapa.titulo")}
+      aria-label={titulo}
       data-testid="mapa-entrega"
     >
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-        <Radar className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> {t("restaurantes.pedidos.mapa.titulo")}
+        <Radar className="h-3.5 w-3.5" strokeWidth={1.75} aria-hidden="true" /> {titulo}
       </p>
       {!order ? (
-        <EstadoVacio variante="centrado" compacto icon={Radar} titulo={t("restaurantes.pedidos.mapa.titulo")} mensaje={t("restaurantes.pedidos.mapa.seleccionar")} />
+        <EstadoVacio variante="centrado" compacto icon={Radar} titulo={titulo} mensaje={t("restaurantes.pedidos.mapa.seleccionar")} />
       ) : order.canal === "recoger" ? (
         <EstadoVacio variante="centrado" compacto icon={Package} titulo={order.customerName} mensaje={t("restaurantes.pedidos.mapa.recoger")} />
       ) : (
@@ -110,7 +119,7 @@ function EntregaDePedido({ order, repartidorNombre, apiBaseUrl, token, propertyI
   if (e.fase === "cargando") {
     return <RegionCargando etiqueta={t("restaurantes.pedidos.mapa.cargando")} className="min-h-40 rounded-xl border border-border bg-canvas" />;
   }
-  if (e.fase === "no_disponible") return <EstadoVacio variante="centrado" compacto icon={MapPinOff} titulo={t("restaurantes.pedidos.mapa.titulo")} mensaje={t("restaurantes.pedidos.mapa.noDisponible")} />;
+  if (e.fase === "no_disponible") return <EstadoVacio variante="centrado" compacto icon={MapPinOff} titulo={t(claveTituloEntrega(order.status))} mensaje={t("restaurantes.pedidos.mapa.noDisponible")} />;
   if (e.fase === "error") return <EstadoError compacto titulo={t("restaurantes.pedidos.mapa.error")} mensaje={e.mensaje} onReintentar={linea.refrescar} />;
   const datos = e.datos;
   const nombre = datos.repartidor?.nombre || repartidorNombre || t("restaurantes.repartidorAsignado");
