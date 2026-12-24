@@ -7,7 +7,6 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { cn } from "../../lib/utils";
-import { AtiendeWordmark } from "../AtiendeLogo";
 import { useT } from "../../i18n/proveedor";
 import { comun } from "../../i18n/mensajes/comun.ts";
 
@@ -31,16 +30,16 @@ export function tamanoDrawerPara(anchoPx: number): TamanoDrawer {
 export const HOJA_UMBRAL_CIERRE_PX = 80;
 
 const ANCHO_DRAWER: Record<TamanoDrawer, string> = {
-  sm: "min-[820px]:w-[min(420px,calc(100vw-16px))]",
-  md: "min-[820px]:w-[min(480px,calc(100vw-16px))]",
-  lg: "min-[820px]:w-[min(640px,calc(100vw-16px))]",
+  sm: "min-[820px]:w-[min(420px,100vw)]",
+  md: "min-[820px]:w-[min(480px,100vw)]",
+  lg: "min-[820px]:w-[min(640px,100vw)]",
 };
 const ANCHO_MODAL: Record<TamanoModalDs3, string> = {
   sm: "w-[min(440px,calc(100vw-32px))]",
   md: "w-[min(560px,calc(100vw-32px))]",
 };
 
-const VELO = "ds3-velo fixed inset-0 z-50 bg-scrim data-[state=open]:animate-overlay-in data-[state=closed]:animate-overlay-out";
+const VELO = "velo fixed inset-0 z-50 data-[state=closed]:animate-overlay-out";
 
 interface BaseProps {
   readonly open: boolean;
@@ -86,15 +85,15 @@ function useRetornoDeFoco(open: boolean): (e: Event) => void {
 
 function Cabecera({ titulo, subtitulo }: { titulo: React.ReactNode; subtitulo?: React.ReactNode }) {
   return (
-    <header className="ds3-ov-cabecera flex shrink-0 items-start gap-3 border-b border-border px-4 py-3">
+    <header className="capa-h shrink-0">
       <div className="min-w-0 flex-1">
-        <DialogPrimitive.Title className="ds3-ov-titulo text-sm font-semibold leading-snug text-foreground">{titulo}</DialogPrimitive.Title>
+        <DialogPrimitive.Title >{titulo}</DialogPrimitive.Title>
         {subtitulo !== undefined ? (
-          <DialogPrimitive.Description className="ds3-ov-subtitulo mt-0.5 text-xs text-muted-foreground">{subtitulo}</DialogPrimitive.Description>
+          <DialogPrimitive.Description >{subtitulo}</DialogPrimitive.Description>
         ) : null}
       </div>
-      <DialogPrimitive.Close className="ds3-ov-cerrar relative -mr-1 flex size-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors duration-fast ease-brand after:absolute after:-inset-2 after:content-[''] hover:bg-soft hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-        <X aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
+      <DialogPrimitive.Close className="icon-btn relative after:absolute after:-inset-1 after:content-['']">
+        <X aria-hidden="true" className="size-[18px]" strokeWidth={1.8} />
         <TextoCerrar />
       </DialogPrimitive.Close>
     </header>
@@ -102,13 +101,13 @@ function Cabecera({ titulo, subtitulo }: { titulo: React.ReactNode; subtitulo?: 
 }
 
 function Cuerpo({ children }: { children: React.ReactNode }) {
-  return <div className="ds3-ov-cuerpo flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-4 text-ui">{children}</div>;
+  return <div className="flex min-h-0 flex-1 flex-col gap-3.5 overflow-y-auto overscroll-contain p-[18px]">{children}</div>;
 }
 
 function Pie({ pie, notaPie }: { pie?: React.ReactNode; notaPie?: React.ReactNode }) {
   if (pie === undefined && notaPie === undefined) return null;
   return (
-    <footer className="ds3-ov-pie flex shrink-0 items-center justify-end gap-2 border-t border-border px-4 pt-3 pb-[calc(0.75rem+var(--safe-area-bottom))] min-[820px]:pb-3">
+    <footer className="capa-f shrink-0 max-md:pb-[calc(0.75rem+var(--safe-area-bottom))]">
       {notaPie !== undefined ? <p className="mr-auto min-w-0 text-xs text-muted-foreground">{notaPie}</p> : null}
       {pie}
     </footer>
@@ -146,13 +145,12 @@ export function Drawer({ open, onOpenChange, titulo, subtitulo, pie, notaPie, ta
           onOpenAutoFocus={(e) => enfocarInicial(e, contenido.current)}
           onCloseAutoFocus={devolverFoco}
           className={cn(
-            "ds3-drawer fixed z-50 flex flex-col overflow-hidden border border-border bg-card text-card-foreground shadow-pop outline-none",
-            // Escritorio: flota a 8 px del borde derecho, alto completo.
-            "min-[820px]:bottom-2 min-[820px]:right-2 min-[820px]:top-2 min-[820px]:rounded-xl",
-            "min-[820px]:data-[state=open]:animate-in min-[820px]:data-[state=open]:fade-in-0 min-[820px]:data-[state=open]:slide-in-from-right-4 min-[820px]:data-[state=closed]:animate-out min-[820px]:data-[state=closed]:fade-out-0 min-[820px]:data-[state=closed]:slide-out-to-right-4",
+            "capa capa-cajon fixed z-50 flex flex-col overflow-hidden outline-none",
+            // Escritorio: a la derecha, de borde a borde.
+            "min-[820px]:bottom-0 min-[820px]:right-0 min-[820px]:top-0 min-[820px]:data-[state=closed]:animate-out min-[820px]:data-[state=closed]:fade-out-0 min-[820px]:data-[state=closed]:slide-out-to-right-8",
             ANCHO_DRAWER[tamano],
             // Movil: hoja inferior de 90dvh, radio 16 arriba.
-            "max-[819.98px]:inset-x-0 max-[819.98px]:bottom-0 max-[819.98px]:max-h-[90dvh] max-[819.98px]:w-full max-[819.98px]:rounded-t-2xl max-[819.98px]:border-x-0 max-[819.98px]:border-b-0 max-[819.98px]:data-[state=open]:animate-sheet-up max-[819.98px]:data-[state=closed]:animate-sheet-down",
+            "max-[819.98px]:inset-x-0 max-[819.98px]:bottom-0 max-[819.98px]:max-h-[90dvh] max-[819.98px]:w-full max-[819.98px]:data-[state=closed]:animate-sheet-down",
             className,
           )}
           {...(subtitulo === undefined ? { "aria-describedby": undefined } : {})}
@@ -162,7 +160,7 @@ export function Drawer({ open, onOpenChange, titulo, subtitulo, pie, notaPie, ta
           <div
             aria-hidden="true"
             data-testid="drawer-agarre"
-            className="ds3-drawer-agarre flex shrink-0 touch-none justify-center pb-1 pt-2 min-[820px]:hidden"
+            className="flex shrink-0 touch-none justify-center pb-1 pt-2 min-[820px]:hidden"
             onPointerDown={(e) => {
               arrastre.current = { y: e.clientY, id: e.pointerId };
               e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -186,12 +184,6 @@ export function Drawer({ open, onOpenChange, titulo, subtitulo, pie, notaPie, ta
           <Cabecera titulo={titulo} subtitulo={subtitulo} />
           <Cuerpo>{children}</Cuerpo>
           <Pie pie={pie} notaPie={notaPie} />
-          {/* Logo al pie del panel (escritorio): marca de Atiende de 64 px, centrada, al 60 %. */}
-          <div aria-hidden="true" data-testid="drawer-marca" className="ds3-drawer-marca hidden shrink-0 justify-center border-t border-border pb-[11px] pt-[9px] opacity-60 min-[820px]:flex">
-            <span className="ds3-drawer-marca-logo inline-flex w-16 justify-center overflow-hidden">
-              <AtiendeWordmark variante="ds3" tamano="sidebar" respetarMinimos={false} />
-            </span>
-          </div>
         </DialogPrimitive.Content>
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>
@@ -217,7 +209,7 @@ export function Modal({ open, onOpenChange, titulo, subtitulo, pie, notaPie, tam
           onOpenAutoFocus={(e) => enfocarInicial(e, contenido.current)}
           onCloseAutoFocus={devolverFoco}
           className={cn(
-            "ds3-modal fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-32px)] flex-col overflow-hidden rounded-xl border border-border bg-card text-card-foreground shadow-pop outline-none data-[state=open]:animate-modal-in data-[state=closed]:animate-modal-out",
+            "capa capa-modal fixed inset-0 z-50 m-auto flex h-fit max-h-[calc(100dvh-32px)] flex-col overflow-hidden outline-none data-[state=closed]:animate-modal-out",
             ANCHO_MODAL[tamano],
             className,
           )}

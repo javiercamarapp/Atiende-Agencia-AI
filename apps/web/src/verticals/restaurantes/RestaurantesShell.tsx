@@ -12,45 +12,26 @@
 import type { ReactNode } from "react";
 import { Navigate } from "react-router-dom";
 import {
-  Bike,
-  BellRing,
-  Building2,
-  CalendarCheck,
-  CalendarClock,
-  ClipboardCheck,
+  Activity,
+  Bot,
   ClipboardList,
-  ClipboardPaste,
-  History,
-  Clock,
-  Gauge,
-  Inbox,
   LayoutDashboard,
   LineChart,
-  ListPlus,
-  Lock,
   Megaphone,
-  MessageSquare,
   MessageCircle,
-  Mic,
-  PlusCircle,
-  Receipt,
+  MessageSquare,
   Radio,
+  Receipt,
   Settings,
-  ShieldCheck,
-  SlidersHorizontal,
   Sparkles,
   Store,
   Tag,
-  Truck,
   UserCog,
   Users,
   UtensilsCrossed,
-  Activity,
-  LayoutGrid,
-  ListChecks,
 } from "lucide-react";
-import { MarcaNegocio, SelectorSucursal, useAmbitoVertical, useT, VarianteEstadoVacioProvider, VerticalShellEstado } from "@atiende/ui";
-import type { BottomNavItem, SidebarSection, Traductor } from "@atiende/ui";
+import { MarcaNegocio, SelectorSucursal, useT, VarianteEstadoVacioProvider, VerticalShellEstado } from "@atiende/ui";
+import type { BottomNavItem, PestanaNav, SidebarItem, SidebarSection, Traductor } from "@atiende/ui";
 import { VerticalShellConectado } from "../../components/VerticalShellConectado.tsx";
 import type { ChatDatosConexion } from "../../components/PanelChateaConTusDatos.tsx";
 import { clearSession, decideLandingPath, logout, readPersistedSession } from "../../lib/auth-client.ts";
@@ -126,132 +107,89 @@ const STAFF_NAV_ROLES: ReadonlySet<string> = new Set(["owner", "admin"]);
  * (admin-data-chat.ts); nunca es la única barrera. Un repartidor ya es redirigido a `/repartidor` antes de pintar el nav. */
 const COPILOTO_ROLES: ReadonlySet<string> = new Set(["owner", "admin", "staff"]);
 
-// Rediseño estilo Skipper (14-dic-2026): seis grupos de la barra superior (Inicio, Operación, Menú y clientes, Números, Agentes,
-// Ajustes), cada uno de 7 destinos o menos. Mismas rutas y mismos filtros de rol que antes: ningún enlace nuevo salvo En vivo y
-// Horarios (pantallas nuevas con backend real); solo se reagrupan. Agentes y los de gestión siguen detrás de STAFF_NAV_ROLES.
+/** Un destino del menú con sus pantallas hermanas como pestañas; las que el rol no ve no llegan aquí. Sin ninguna, no hay destino. */
+function tarea(label: string, icon: SidebarItem["icon"], pantallas: readonly (PestanaNav | false)[], end = false): SidebarItem[] {
+  const visibles = pantallas.filter((p): p is PestanaNav => p !== false);
+  const primera = visibles[0];
+  if (!primera) return [];
+  return [{ to: primera.to, label: visibles.length === 1 && primera.label !== label && pantallas.length > 1 ? primera.label : label, icon, end, pestanas: visibles.length > 1 ? visibles : undefined }];
+}
+
+// Esqueleto por tareas del portal de Rappi (decisión de Javier, 23-dic-2026): Inicio (el día), Análisis, Marketing, Administrar y
+// Agentes. Cada destino junta sus pantallas hermanas en pestañas: ninguna ruta cambia ni desaparece. Los filtros de rol son los del
+// servidor: aquí solo se oculta lo que él rechazaría.
 export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolean, canSeeCopiloto: boolean, canSeePromociones = true, canSeeCfo = false, canSeeOperacion = false, canSeeAgregados = false): SidebarSection[] {
   const base = `/restaurantes/${orgSlug}`;
-  const sections: SidebarSection[] = [
+  const p = (ruta: string, clave: Parameters<Traductor>[0]): PestanaNav => ({ to: `${base}${ruta}`, label: t(clave) });
+  const secciones: SidebarSection[] = [
     {
       title: t("nav.inicio"),
-      siempreAbierto: true,
       items: [
-        { to: base, label: t("nav.resumen"), icon: LayoutDashboard, end: true },
-        // En vivo: pedidos abiertos y repartidores en el mapa (lecturas de MANAGER_ROLES, igual que el servidor).
-        { to: `${base}/en-vivo`, label: t("nav.enVivo"), icon: Radio },
-        // Resumen general: todas las sucursales en una vista (mismo permiso que el CFO, `cfo.ver`: dueño/admin; el API responde 403 a los demás).
-        ...(canSeeCfo ? [{ to: `${base}/general`, label: t("nav.resumenGeneral"), icon: Building2 }] : []),
-        // CHAT-08: el Copiloto ("Pregúntale a tus datos").
-        ...(canSeeCopiloto ? [{ to: `${base}/copiloto`, label: t("nav.copiloto"), icon: Sparkles }] : []),
+        ...tarea(t("nav.resumen"), LayoutDashboard, [p("", "nav.resumen"), canSeeCfo && p("/general", "nav.todasSucursales")], true),
+        ...tarea(t("nav.ordenes"), ClipboardList, [
+          p("/pedidos", "nav.pedidos"),
+          canSeeAgregados && p("/operacion/agregados", "nav.agregados"),
+          canSeeOperacion && p("/operacion", "nav.cola"),
+          canSeeOperacion && p("/operacion/nuevo", "nav.nuevoPedido"),
+          canSeeOperacion && p("/operacion/viajes", "nav.viajes"),
+          canSeeOperacion && p("/operacion/turno", "nav.turno"),
+          p("/historial", "nav.historial"),
+          p("/comandas-pos", "nav.comandasPos"),
+        ]),
+        ...tarea(t("nav.enVivo"), Radio, [p("/en-vivo", "nav.mapa"), p("/reparto", "nav.reparto")]),
+        ...tarea(t("nav.conversaciones"), MessageSquare, [p("/conversaciones", "nav.conversaciones")]),
+        ...tarea(t("nav.pagos"), Receipt, [canSeeCfo && p("/finanzas/cobros", "nav.cobros"), canSeeStaff && p("/cierres", "nav.cierreDelDia")]),
       ],
     },
     {
-      title: t("nav.operacion"),
+      title: t("nav.analisis"),
       items: [
-        { to: `${base}/pedidos`, label: t("nav.pedidos"), icon: ClipboardList },
-        // Reparto fase 1 (migracion 119): repartidores externos, tiempos y vigilancia del agente (lee el equipo; cambia owner/admin, como el servidor).
-        { to: `${base}/reparto`, label: t("nav.reparto"), icon: Bike },
-        // Agregados por validar (099): lo que un cliente pide agregar a un pedido ya enviado (`pedidos.agregados`).
-        ...(canSeeAgregados ? [{ to: `${base}/operacion/agregados`, label: t("nav.agregados"), icon: ListPlus }] : []),
-        // Panel movil del operador (cola, captura, viajes, turno): solo con el interruptor encendido y `pedidos.capturar`.
-        ...(canSeeOperacion
-          ? [
-              { to: `${base}/operacion`, label: t("nav.cola"), icon: Inbox, end: true },
-              { to: `${base}/operacion/nuevo`, label: t("nav.nuevoPedido"), icon: PlusCircle },
-              { to: `${base}/operacion/viajes`, label: t("nav.viajes"), icon: Truck },
-              { to: `${base}/operacion/turno`, label: t("nav.turno"), icon: Gauge },
-            ]
-          : []),
-        // R-21: bandeja de conversaciones (WhatsApp y llamadas) con toma por una persona, y turnos de personal.
-        { to: `${base}/conversaciones`, label: t("nav.conversaciones"), icon: MessageSquare },
-        // Captura asistida de SoftRestaurant (MANAGER_ROLES, igual que el servidor).
-        { to: `${base}/comandas-pos`, label: t("nav.comandasPos"), icon: ClipboardPaste },
-        { to: `${base}/turnos`, label: t("nav.turnos"), icon: Clock },
-        // R-16: "Mis avisos" para quien no ve Ajustes (el staff de piso); owner/admin lo tienen en Ajustes.
-        ...(canSeeStaff ? [] : [{ to: `${base}/avisos`, label: t("nav.avisos"), icon: BellRing }]),
-        // N8 (117): el staff de piso decide agotados y avisos de retraso de su sucursal (owner/admin lo tienen en Agentes).
-        ...(canSeeStaff ? [] : [{ to: `${base}/agentes/automatizaciones`, label: t("nav.automatizaciones"), icon: Sparkles }]),
+        ...tarea(t("nav.estadisticas"), LineChart, [canSeeCfo && p("/cfo", "nav.estadisticas")]),
+        ...tarea(t("nav.operacion"), Activity, [canSeeStaff && p("/reportes/operacion", "nav.indicadores"), canSeeStaff && p("/reportes/solicitudes", "nav.solicitudes")]),
       ],
     },
     {
-      title: t("nav.menuYClientes"),
+      title: t("nav.marketing"),
       items: [
-        { to: `${base}/productos`, label: t("nav.productos"), icon: UtensilsCrossed },
-        // PL-23: las promociones son de owner/admin (el servidor las rechaza con 403 para staff).
-        ...(canSeePromociones ? [{ to: `${base}/promociones`, label: t("nav.promociones"), icon: Tag }] : []),
-        { to: `${base}/clientes`, label: t("nav.clientes"), icon: Users },
-        // Paginas ops (migracion 116): matriz producto x sucursal; la edicion es de owner/admin y el staff general la lee.
-        { to: `${base}/menu/disponibilidad`, label: t("nav.disponibilidad"), icon: LayoutGrid },
-        // Autopiloto 2: campañas de reactivación (solo owner/admin: el servidor exige el mismo umbral).
-        ...(canSeeStaff ? [{ to: `${base}/campanas`, label: t("nav.campanas"), icon: Megaphone }] : []),
+        ...tarea(t("nav.campanas"), Megaphone, [canSeeStaff && p("/campanas", "nav.campanas")]),
+        ...tarea(t("nav.promociones"), Tag, [canSeePromociones && p("/promociones", "nav.promociones")]),
+        ...tarea(t("nav.clientes"), Users, [p("/clientes", "nav.clientes")]),
       ],
     },
     {
-      title: t("nav.numeros"),
+      title: t("nav.administrar"),
       items: [
-        // CFO-07: tablero financiero (solo owner/admin, `cfo.ver`).
-        ...(canSeeCfo ? [{ to: `${base}/cfo`, label: t("nav.cfo"), icon: LineChart }] : []),
-        // N4 (117): cobros por metodo y conciliacion contra cierre, SoftRestaurant y plataformas (`cfo.ver`, igual que el servidor).
-        ...(canSeeCfo ? [{ to: `${base}/finanzas/cobros`, label: t("nav.cobros"), icon: Receipt }] : []),
-        // R-42: cierre del día y resumen semanal (solo owner/admin).
-        ...(canSeeStaff ? [{ to: `${base}/cierres`, label: t("nav.cierreDelDia"), icon: CalendarCheck }] : []),
-        { to: `${base}/historial`, label: t("nav.historial"), icon: History },
-        // FASE 3: bitácora de auditoría, lectura SOLO owner/admin (mismo mandato que el servidor).
-        ...(canSeeStaff ? [{ to: `${base}/auditoria`, label: t("nav.auditoria"), icon: ClipboardCheck }] : []),
-        // Paginas ops (migracion 116): indicadores de operacion y solicitudes (owner/admin, igual que el servidor).
-        ...(canSeeStaff
-          ? [
-              { to: `${base}/reportes/operacion`, label: t("nav.indicadoresOperacion"), icon: Activity },
-              { to: `${base}/reportes/solicitudes`, label: t("nav.solicitudes"), icon: ListChecks },
-            ]
-          : []),
+        ...tarea(t("nav.productos"), UtensilsCrossed, [p("/productos", "nav.catalogoMarca"), p("/menu/disponibilidad", "nav.disponibilidad")]),
+        ...tarea(t("nav.sucursales"), Store, [p("/sucursales", "nav.sucursales"), canSeeStaff && p("/horarios", "nav.horarios")]),
+        ...tarea(t("nav.equipo"), UserCog, [canSeeStaff && p("/staff", "nav.personas"), p("/turnos", "nav.turnos")]),
+        ...tarea(t("nav.configuracion"), Settings, [
+          canSeeStaff && p("/configuracion", "nav.general"),
+          p("/avisos", "nav.avisos"),
+          canSeeStaff && p("/privacidad", "nav.privacidad"),
+          canSeeStaff && p("/privacidad-organizacion", "nav.organizacionCorta"),
+          canSeeStaff && p("/auditoria", "nav.auditoria"),
+        ]),
+      ],
+    },
+    {
+      title: t("nav.agentes"),
+      items: [
+        ...tarea(t("nav.whatsappYVoz"), Bot, [canSeeStaff && p("/agente-whatsapp", "nav.whatsapp"), canSeeStaff && p("/agente-voz", "nav.voz"), canSeeStaff && p("/agente-ajustes", "nav.ajustes")]),
+        ...tarea(t("nav.automatizaciones"), Sparkles, [p("/agentes/automatizaciones", "nav.automatizaciones")]),
+        ...tarea(t("nav.preguntale"), MessageCircle, [canSeeCopiloto && p("/copiloto", "nav.preguntale")]),
       ],
     },
   ];
-  if (canSeeStaff) {
-    // Agente de voz y de WhatsApp: configuración de gestión (owner/admin).
-    sections.push({
-      title: t("nav.agentes"),
-      items: [
-        { to: `${base}/agente-whatsapp`, label: t("nav.agenteWhatsapp"), icon: MessageCircle },
-        { to: `${base}/agente-voz`, label: t("nav.agenteVoz"), icon: Mic },
-        { to: `${base}/agente-ajustes`, label: t("nav.ajustesAgente"), icon: SlidersHorizontal },
-        // N8 (117): propuestas del agente que una persona aprueba o rechaza.
-        { to: `${base}/agentes/automatizaciones`, label: t("nav.automatizaciones"), icon: Sparkles },
-      ],
-    });
-  }
-  sections.push({
-    title: t("nav.ajustes"),
-    items: [
-      { to: `${base}/sucursales`, label: t("nav.sucursales"), icon: Store },
-      // Horario semanal y puentes (política de sucursal: owner/admin, igual que el servidor en admin-modelo-pm.ts).
-      ...(canSeeStaff
-        ? [
-            { to: `${base}/horarios`, label: t("nav.horarios"), icon: CalendarClock },
-            { to: `${base}/configuracion`, label: t("nav.configuracion"), icon: Settings },
-            { to: `${base}/staff`, label: t("nav.staff"), icon: UserCog },
-            // R-16: avisos por persona y tiempo de gracia de la entrega tardía por sucursal.
-            { to: `${base}/avisos`, label: t("nav.avisos"), icon: BellRing },
-            // PM PR-9 -- solicitudes ARCO y privacidad (owner/admin); PL-13 -- privacidad de TODA la organización.
-            { to: `${base}/privacidad`, label: t("nav.privacidad"), icon: Lock },
-            { to: `${base}/privacidad-organizacion`, label: t("nav.privacidadOrganizacion"), icon: ShieldCheck },
-          ]
-        : []),
-    ],
-  });
-  return sections;
+  return secciones.filter((s) => s.items.length > 0);
 }
 
-/** Barra inferior móvil: los 4 destinos operativos de cada día; el 5.º lugar es "Más" (lo agrega `VerticalShell`) y lista TODAS
- * las secciones, así Clientes, Conversaciones, Turnos, Promociones, Sucursales y las de gestión también se alcanzan en móvil
- * (antes eran 5 destinos fijos y el resto no tenía acceso móvil). Ningún ítem nuevo: los 4 ya existen en `buildSections`. */
+/** Dock móvil: los destinos de cada día. Después van «Preguntar» y «Más», que lista todo el menú. */
 function buildMobileItems(t: Traductor, orgSlug: string): BottomNavItem[] {
   const base = `/restaurantes/${orgSlug}`;
   return [
-    { to: base, label: t("nav.resumen"), icon: LayoutDashboard, end: true },
-    { to: `${base}/pedidos`, label: t("nav.pedidos"), icon: ClipboardList },
-    { to: `${base}/historial`, label: t("nav.historial"), icon: History },
+    { to: base, label: t("nav.inicio"), icon: LayoutDashboard, end: true },
+    { to: `${base}/pedidos`, label: t("nav.ordenes"), icon: ClipboardList },
+    { to: `${base}/en-vivo`, label: t("nav.enVivo"), icon: Radio },
     { to: `${base}/productos`, label: t("nav.productos"), icon: UtensilsCrossed },
   ];
 }
@@ -260,8 +198,6 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
   // Título de pestaña por vertical/organización (ver use-document-title.ts). El hook va ANTES de los returns condicionales.
   const t = useT(nav, shell, consola, restaurantesEnVivo);
   useDocumentTitle(t("consola.vertical.restaurantes"), orgSlug);
-  // Ambito visual del repo suelto (UNI-R0b): tokens, botones en pildora y overlays; el sidebar conserva su paleta.
-  useAmbitoVertical("restaurantes");
   const s = useVerticalSession({ adapter: RESTAURANTES_SESSION, apiBaseUrl, orgSlug, onRequireLogin });
   // Medidor de carga de cocina del riel (114): solo roles con lectura de mapas y con la sesion lista; sin dato real no se dibuja.
   const medidor = useMedidorCocina(
@@ -301,11 +237,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
     sugerencias: SUGERENCIAS_RESTAURANTES,
   };
 
-  // Selector real, visible solo cuando hay más de una sucursal (si no, solo el nombre). Se ofrece en el bloque de
-  // cuenta del Sidebar (escritorio) y en el MobileHeader, para no perder la función en viewport angosto.
-  // El MISMO selector se pinta en el Sidebar y en el MobileHeader (ambos viven en el DOM; CSS oculta uno): cada copia lleva su
-  // propio id y su propio <label for>, para que no haya ids duplicados y el select visible tenga nombre accesible
-  // (QA-restaurantes-R1-botones-03).
+  // Cada copia del selector (escritorio y móvil) lleva su propio id y su <label for>.
   const sucursalSelector = (idSelect: string) => (
     <SelectorSucursal id={idSelect} etiqueta={t("consola.selector.sucursal")} valor={propertyId} onCambia={s.selectBranch} opciones={branches.map((b) => ({ valor: b.propertyId, etiqueta: b.name }))} />
   );
@@ -323,7 +255,6 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
 
   return (
     <VerticalShellConectado
-      disposicion="superior"
       medidor={medidor}
       marca={<MarcaNegocio nombre={activeBranch.name} logoUrl={activeBranch.logoUrl ?? null} />}
       accionesRapidas={accionesRapidas(orgSlug, { operacion, gestion: STAFF_NAV_ROLES.has(role) })}
@@ -340,8 +271,8 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       user={{ email: session.email, rol: role, nombre: session.fullName, rolEtiqueta: etiquetaRol(role, t) }}
       onLogout={() => void s.logout()}
       loggingOut={s.loggingOut}
-      header={{ icon: <UtensilsCrossed className="size-[15px] text-muted-foreground" strokeWidth={1.75} />, title: t("consola.titulo", { vertical: t("consola.vertical.restaurantes"), nombre: orgSlug }), resumenTo: `/restaurantes/${orgSlug}` }}
-      branchSelector={sucursalSelector("restaurantes-sucursal-activa")}
+      header={{ title: t("consola.titulo", { vertical: t("consola.vertical.restaurantes"), nombre: orgSlug }), resumenTo: `/restaurantes/${orgSlug}` }}
+      branchSelector={branches.length > 1 ? sucursalSelector("restaurantes-sucursal-activa") : undefined}
       mobileSelector={branches.length > 1 ? sucursalSelector("restaurantes-sucursal-activa-movil") : null}
       contentKey={propertyId}
     >

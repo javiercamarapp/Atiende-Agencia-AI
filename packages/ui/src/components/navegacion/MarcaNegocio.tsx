@@ -18,17 +18,15 @@ export function MarcaNegocio({ nombre, logoUrl }: MarcaNegocioProps) {
   useEffect(() => setFallo(false), [logoUrl]);
   const conLogo = Boolean(logoUrl) && logoUrl!.startsWith("https://") && !fallo;
   return (
-    <span className="flex min-w-0 items-center gap-2.5" data-testid="marca-negocio">
+    <span className="neg" data-testid="marca-negocio">
       {conLogo ? (
-        <span className="ds3-nav-logo">
-          <img src={logoUrl!} alt="" width={36} height={36} decoding="async" onError={() => setFallo(true)} />
-        </span>
+        <img src={logoUrl!} alt="" width={28} height={28} decoding="async" onError={() => setFallo(true)} />
       ) : (
-        <span className="ds3-nav-logo ds3-nav-monograma" aria-hidden="true" data-testid="marca-monograma">
+        <b className="mono" aria-hidden="true" data-testid="marca-monograma">
           {inicialDe(nombre)}
-        </span>
+        </b>
       )}
-      <span className="ds3-nav-marca-texto">{nombre}</span>
+      <span>{nombre}</span>
     </span>
   );
 }

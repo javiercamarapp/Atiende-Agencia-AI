@@ -7,10 +7,10 @@
 // correo (POST /auth/magic-link/iniciar solo envia a cuentas existentes, nunca crea una) o con Google (vincula por correo
 // verificado). Se conserva el pie propio de cada vertical (alta en rentas, acceso de repartidor en restaurantes). Siempre en
 // tema claro, como Rovaq. El copy por vertical vive en login-ds3-copia.ts.
-import { useEffect, useId, useLayoutEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import type { FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
-import { aplicarTema, AtiendeMark, AtiendeWordmark, FormField, GoogleIcon, leerIdioma, leerTema, useI18n } from "@atiende/ui";
+import { AtiendeMark, AtiendeWordmark, FormField, GoogleIcon, leerIdioma, useI18n } from "@atiende/ui";
 import { LoginArtwork } from "./LoginArtwork.tsx";
 import { iniciarMagicLink, mensajeGoogleError, mensajeMagicLinkError, urlIniciarGoogleLogin, verificarGoogleConfigurado } from "../lib/google-auth.ts";
 import { esCorreoValido, useEscritorio, type VerticalLoginProps } from "./login-comun.ts";
@@ -26,20 +26,7 @@ export function segundosVisibles(n: number): string {
   return n < 10 ? `\u2007${n}` : String(n);
 }
 
-/** El login es siempre claro (Rovaq: `color-scheme: light`): quita `dark` mientras la pantalla vive y repone el tema guardado al salir. */
-function useTemaClaro(): void {
-  useLayoutEffect(() => {
-    const raiz = document.documentElement;
-    if (!raiz.classList.contains("dark")) return undefined;
-    raiz.classList.remove("dark");
-    return () => {
-      aplicarTema(leerTema());
-    };
-  }, []);
-}
-
 export function VerticalLoginDs3({ apiBaseUrl, vertical, nombre, descripcion, kicker = "Acceso al panel", placeholderCorreo = "tu@negocio.com", metodos, hero, pie }: VerticalLoginProps) {
-  useTemaClaro();
   const conGoogle = metodos?.google ?? true;
   const conMagicLink = metodos?.magicLink ?? true;
   const [correo, setCorreo] = useState("");

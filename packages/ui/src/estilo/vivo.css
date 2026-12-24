@@ -1,0 +1,327 @@
+/* ds3 / vivo (rediseño estilo Skipper, 14-dic-2026): movimiento con proposito y piezas «en vivo». Spec: atiende-rediseno/
+ * sistema-visual.md §d. Todo cuelga de html[data-diseno="ds3"]; sin colores literales, sin !important; transiciones y animaciones
+ * finitas <= 400 ms; solo los bucles infinitos (el latido de «en vivo») duran mas; toda animacion vive bajo
+ * prefers-reduced-motion: no-preference. Guard: tests/ds3-vivo-css.spec.ts.
+ *
+ * Contenido: (1) entradas (aparecer, crecer, llenar, destello), (2) barra «en vivo», (3) capa de particulas al pulsar, (4) mapa
+ * (controles de cristal, filtros, leyenda y ficha), (5) linea de tiempo del pedido.
+ */
+
+/* ---- 1. Entradas ----------------------------------------------------------------------------------------------------
+ * `.ds3-aparecer`: 6 px hacia arriba + fundido, 320 ms; dentro de `.ds3-escalon` los primeros 6 hijos entran con 40 ms de escalon
+ * (la ultima no tarda mas de 240 ms). `.ds3-destello`: la cifra cambio de valor (tinte --primary-soft que se apaga). */
+@media (prefers-reduced-motion: no-preference) {
+  .ds3-aparecer,
+  .ds3-escalon > * { animation: ds3-aparecer 320ms var(--ease-out) both; }
+  .ds3-escalon > :nth-child(2) { animation-delay: 40ms; }
+  .ds3-escalon > :nth-child(3) { animation-delay: 80ms; }
+  .ds3-escalon > :nth-child(4) { animation-delay: 120ms; }
+  .ds3-escalon > :nth-child(5) { animation-delay: 160ms; }
+  .ds3-escalon > :nth-child(n + 6) { animation-delay: 200ms; }
+  .ds3-destello { animation: ds3-destello 320ms var(--ease-out); }
+  .ds3-llenar { transform-origin: left center; animation: ds3-llenar 400ms var(--ease-out) both; }
+  .ds3-crecer { transform-origin: center bottom; animation: ds3-crecer 320ms var(--ease-out) both; }
+  /* Indicador de «en vivo» (NO es una carga: las cargas siguen siendo CargandoLogo). Bucle infinito de 1.6 s. */
+  .ds3-latido::after { animation: ds3-latir 1.6s var(--ease-out) infinite; }
+  .ds3-pausa,
+  .ds3-pausa::after { animation-play-state: paused; }
+
+  @keyframes ds3-aparecer {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes ds3-destello {
+    from { background-color: hsl(var(--primary-soft-hover)); }
+    to { background-color: transparent; }
+  }
+  @keyframes ds3-llenar {
+    from { transform: scaleX(0); }
+    to { transform: scaleX(1); }
+  }
+  @keyframes ds3-crecer {
+    from { transform: scaleY(0); }
+    to { transform: scaleY(1); }
+  }
+  @keyframes ds3-latir {
+    0% { opacity: 0.55; transform: scale(1); }
+    70% { opacity: 0; transform: scale(2.4); }
+    100% { opacity: 0; transform: scale(2.4); }
+  }
+}
+
+/* ---- 2. Barra «en vivo» -----------------------------------------------------------------------------------------------
+ * Ancho completo; escritorio: una sola linea (las cifras se desplazan si no caben, nunca envuelven); < 768: dos lineas de cifras.
+ * Cada cifra es un boton (abre su filtro en el mapa) de 32 px con etiqueta 11.5 y valor 13/700. «sin dato» va en gris, nunca 0. */
+.ds3-envivo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 6px 8px 6px 14px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 999px;
+  background-color: hsl(var(--card));
+  box-shadow: var(--shadow-card);
+}
+.ds3-envivo-titulo {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: hsl(var(--primary-ink));
+}
+.ds3-latido { position: relative; display: inline-block; width: 8px; height: 8px; border-radius: 999px; background-color: hsl(var(--success-ink)); }
+.ds3-latido::after { content: ""; position: absolute; top: 0; left: 0; width: 100%; height: 100%; border-radius: inherit; background-color: inherit; opacity: 0; }
+.ds3-latido[data-estado="desactualizado"] { background-color: hsl(var(--warning-ink)); }
+.ds3-envivo-cifras {
+  display: flex;
+  flex: 1 1 auto;
+  gap: 4px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  overflow-x: auto;
+  list-style: none;
+  scrollbar-width: none;
+}
+.ds3-envivo-cifra {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  height: 32px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  white-space: nowrap;
+  color: hsl(var(--foreground));
+  transition: background-color 180ms var(--ease-out), border-color 180ms var(--ease-out);
+}
+.ds3-envivo-cifra span { font-size: 11.5px; font-weight: 600; color: hsl(var(--muted-foreground)); }
+.ds3-envivo-cifra b { font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 32px; }
+.ds3-envivo-cifra b[data-sin-dato] { font-weight: 600; color: hsl(var(--muted-foreground)); }
+.ds3-envivo-cifra small { font-size: 11px; color: hsl(var(--muted-foreground)); }
+button.ds3-envivo-cifra:hover { background-color: hsl(var(--primary-soft)); }
+.ds3-envivo-cifra[aria-pressed="true"] { border-color: hsl(var(--action)); background-color: hsl(var(--primary-soft)); color: hsl(var(--primary-ink)); }
+.ds3-envivo-cifra:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 1px; }
+.ds3-envivo-hora { flex: none; font-size: 11.5px; color: hsl(var(--muted-foreground)); white-space: nowrap; }
+@media (max-width: 767.98px) {
+  .ds3-envivo { flex-wrap: wrap; gap: 6px; padding: 8px 10px; border-radius: 16px; }
+  /* En movil, dos columnas sin scroll: ninguna cifra queda cortada a la mitad (la de la orilla se veia sin su valor). */
+  .ds3-envivo-cifras {
+    display: grid;
+    flex-basis: 100%;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 4px;
+    overflow-x: visible;
+    order: 3;
+  }
+  .ds3-envivo-hora { margin-left: auto; }
+  .ds3-envivo-cifra { justify-content: space-between; width: 100%; min-width: 0; height: 30px; padding: 0 8px; }
+  .ds3-envivo-cifra b { line-height: 30px; }
+}
+
+/* ---- 3. Capa de particulas al pulsar (chispas / vapor / confeti) --------------------------------------------------------
+ * Una sola capa por shell; no recibe eventos ni ocupa lugar. Sin movimiento permitido no se crean particulas (lo decide el JS). */
+.ds3-capa-particulas { position: fixed; top: 0; left: 0; z-index: 45; width: 100vw; height: 100dvh; pointer-events: none; contain: strict; }
+.ds3-particula {
+  position: absolute;
+  width: var(--tam, 4px);
+  height: var(--tam, 4px);
+  border-radius: 999px;
+  background-color: hsl(var(--color-particula, var(--action)));
+  opacity: 0;
+}
+.ds3-particula[data-forma="cuadro"] { border-radius: 2px; }
+.ds3-particula[data-tema="vapor"] { filter: blur(2px); }
+@media (prefers-reduced-motion: no-preference) {
+  .ds3-particula { animation: ds3-particula 380ms var(--ease-out) forwards; }
+  .ds3-particula[data-tema="vapor"] { animation-name: ds3-particula-vapor; }
+  [data-particulas][data-pulsado] { animation: ds3-pulsar 360ms var(--ease-out); }
+  @keyframes ds3-particula {
+    0% { opacity: 0.95; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(0.6) rotate(var(--giro, 0deg)); }
+  }
+  @keyframes ds3-particula-vapor {
+    0% { opacity: 0.35; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(1.6); }
+  }
+  @keyframes ds3-pulsar {
+    0% { transform: scale(1); }
+    40% { transform: scale(0.94); }
+    100% { transform: scale(1); }
+  }
+}
+
+/* ---- 4. Mapa (MapaBase con maplibre) ------------------------------------------------------------------------------------
+ * Controles flotantes de cristal (36; 44 con dedo), filtros en una linea arriba a la izquierda, leyenda plegable abajo, ficha al
+ * tocar (hoja inferior en telefono). Alto por variante: m 320, l 420, xl 560 (en telefono no pasa de 60 % de la pantalla). */
+.ds3-mapa {
+  --mapa-c: 36px;
+  position: relative;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: 16px;
+  background-color: hsl(var(--primary-soft));
+  isolation: isolate;
+  font-size: 13px;
+}
+@media (pointer: coarse) {
+  .ds3-mapa { --mapa-c: 44px; }
+}
+.ds3-mapa-caja { position: relative; height: 420px; }
+.ds3-mapa[data-alto="m"] .ds3-mapa-caja { height: 320px; }
+.ds3-mapa[data-alto="xl"] .ds3-mapa-caja { height: 560px; }
+@media (max-width: 767.98px) {
+  .ds3-mapa .ds3-mapa-caja { height: min(420px, 60dvh); }
+  .ds3-mapa[data-alto="m"] .ds3-mapa-caja { height: min(320px, 50dvh); }
+}
+.ds3-mapa:fullscreen { border-radius: 0; }
+.ds3-mapa:fullscreen .ds3-mapa-caja { height: 100dvh; }
+.ds3-mapa-lienzo { position: absolute; top: 0; right: 0; bottom: 0; left: 0; }
+.ds3-mapa-vidrio {
+  border: 1px solid hsl(var(--card) / 0.8);
+  border-radius: 12px;
+  background-color: hsl(var(--card) / 0.86);
+  box-shadow: 0 8px 28px hsl(var(--foreground) / 0.16);
+  backdrop-filter: blur(20px) saturate(1.7);
+  color: hsl(var(--foreground));
+}
+.ds3-mapa-ctl { position: absolute; top: 10px; right: 10px; z-index: 3; display: flex; flex-direction: column; gap: 8px; }
+.ds3-mapa-grupo { position: relative; display: flex; flex-direction: column; }
+.ds3-mapa-grupo > button {
+  display: grid;
+  place-items: center;
+  width: var(--mapa-c);
+  height: var(--mapa-c);
+  border: 0;
+  background-color: transparent;
+  transition: background-color 180ms var(--ease-out);
+}
+.ds3-mapa-grupo > button:first-child { border-radius: 11px 11px 0 0; }
+.ds3-mapa-grupo > button:last-child { border-radius: 0 0 11px 11px; }
+.ds3-mapa-grupo > button:only-child { border-radius: 11px; }
+.ds3-mapa-grupo > button + button { border-top: 1px solid hsl(var(--border)); }
+.ds3-mapa-grupo > button:hover { background-color: hsl(var(--primary-soft)); }
+.ds3-mapa-grupo > button[aria-pressed="true"] { background-color: hsl(var(--primary-soft-hover)); color: hsl(var(--primary-ink)); }
+.ds3-mapa-grupo svg { width: 17px; height: 17px; }
+.ds3-mapa-txt { font-size: 11.5px; font-weight: 700; letter-spacing: 0.02em; }
+.ds3-mapa button:focus-visible { outline: 2px solid hsl(var(--ring)); outline-offset: 2px; }
+.ds3-mapa-estilos { position: absolute; top: 0; right: calc(var(--mapa-c) + 8px); display: flex; flex-direction: column; gap: 2px; min-width: 132px; padding: 4px; }
+.ds3-mapa-estilos button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--mapa-c);
+  padding: 0 10px;
+  border: 0;
+  border-radius: 9px;
+  background-color: transparent;
+  font-size: 12.5px;
+  text-align: left;
+}
+.ds3-mapa-estilos button:hover { background-color: hsl(var(--primary-soft)); }
+.ds3-mapa-estilos button[aria-pressed="true"] { background-color: hsl(var(--card)); color: hsl(var(--primary-ink)); font-weight: 700; box-shadow: var(--shadow-card); }
+.ds3-mapa-filtros {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: calc(var(--mapa-c) + 20px);
+  z-index: 3;
+  display: flex;
+  pointer-events: none;
+}
+.ds3-mapa-seg { display: inline-flex; gap: 2px; max-width: 100%; padding: 3px; overflow-x: auto; pointer-events: auto; scrollbar-width: none; }
+.ds3-mapa-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: calc(var(--mapa-c) - 6px);
+  padding: 0 12px;
+  border: 0;
+  border-radius: 9px;
+  background-color: transparent;
+  font-size: 12.5px;
+  white-space: nowrap;
+  transition: background-color 180ms var(--ease-out), color 180ms var(--ease-out);
+}
+.ds3-mapa-seg button:hover { background-color: hsl(var(--primary-soft)); }
+.ds3-mapa-seg button[aria-pressed="true"] { background-color: hsl(var(--card)); color: hsl(var(--primary-ink)); font-weight: 700; box-shadow: var(--shadow-card); }
+.ds3-mapa-seg b { font-weight: 600; font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
+.ds3-mapa-ley { position: absolute; left: 10px; bottom: 10px; z-index: 2; max-width: min(340px, calc(100% - 20px)); font-size: 12px; }
+.ds3-mapa-ley summary { display: flex; align-items: center; gap: 8px; min-height: var(--mapa-c); padding: 0 12px; font-weight: 600; cursor: pointer; list-style: none; }
+.ds3-mapa-ley summary::-webkit-details-marker { display: none; }
+.ds3-mapa-ley ul { display: grid; gap: 5px; margin: 0; padding: 0 12px 10px; list-style: none; }
+.ds3-mapa-ley li { display: flex; align-items: center; gap: 8px; }
+.ds3-mapa-ley small { color: hsl(var(--muted-foreground)); }
+.ds3-mapa-muestra { width: 12px; height: 12px; flex: none; border: 2px solid hsl(var(--card)); border-radius: 999px; background-color: hsl(var(--muestra, var(--action))); box-shadow: 0 0 0 1px hsl(var(--border-strong)); }
+.ds3-mapa-muestra[data-forma="anillo"] { background-color: hsl(var(--card)); box-shadow: 0 0 0 2px hsl(var(--muestra, var(--action))); }
+.ds3-mapa-muestra[data-forma="calor"] { width: 28px; border-radius: 6px; background-image: linear-gradient(90deg, hsl(var(--chart-seq-1) / 0.2), hsl(var(--chart-seq-3)), hsl(var(--chart-2))); }
+.ds3-mapa-estado {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background-color: hsl(var(--primary-soft));
+  text-align: center;
+}
+.ds3-mapa-ficha {
+  position: absolute;
+  bottom: 12px;
+  left: 50%;
+  z-index: 4;
+  width: min(360px, calc(100% - 24px));
+  padding: 12px 14px;
+  transform: translateX(-50%);
+}
+.ds3-mapa-ficha h4 { margin: 0 34px 2px 0; font-size: 14px; font-weight: 700; line-height: 1.25; }
+.ds3-mapa-ficha p { margin: 0; font-size: 12.5px; color: hsl(var(--muted-foreground)); }
+.ds3-mapa-ficha-cerrar { position: absolute; top: 6px; right: 6px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 999px; background-color: transparent; }
+.ds3-mapa-ficha-cerrar:hover { background-color: hsl(var(--primary-soft)); }
+.ds3-mapa-ficha-acciones { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.ds3-mapa .maplibregl-ctrl-bottom-right { z-index: 2; }
+.ds3-mapa .maplibregl-ctrl-attrib.maplibregl-compact { margin: 0 10px 10px 0; }
+@media (max-width: 639.98px) {
+  .ds3-mapa-ficha { right: 0; bottom: 0; left: 0; width: auto; border-radius: 16px 16px 0 0; transform: none; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ds3-mapa-estilos { animation: ds3-mapa-entra 220ms var(--ease-out); }
+  .ds3-mapa-ficha { animation: ds3-mapa-ficha 280ms var(--ease-out); }
+  @keyframes ds3-mapa-entra {
+    from { opacity: 0; transform: translateX(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  @keyframes ds3-mapa-ficha {
+    from { opacity: 0; transform: translate(-50%, 8px); }
+    to { opacity: 1; transform: translateX(-50%); }
+  }
+}
+
+/* ---- 5. Linea de tiempo del pedido (Drawer) ------------------------------------------------------------------------------ */
+.ds3-linea-tiempo { display: flex; flex-direction: column; margin: 0; padding: 0; list-style: none; }
+.ds3-linea-tiempo li { position: relative; display: grid; grid-template-columns: 14px 1fr auto; gap: 2px 10px; padding: 0 0 14px; }
+.ds3-linea-tiempo li::before {
+  content: "";
+  grid-row: 1 / span 2;
+  width: 10px;
+  height: 10px;
+  margin-top: 4px;
+  border: 2px solid hsl(var(--action));
+  border-radius: 999px;
+  background-color: hsl(var(--card));
+}
+.ds3-linea-tiempo li:last-child::before { background-color: hsl(var(--action)); }
+.ds3-linea-tiempo li::after { content: ""; position: absolute; top: 18px; bottom: 2px; left: 6px; width: 2px; background-color: hsl(var(--border)); }
+.ds3-linea-tiempo li:last-child::after { display: none; }
+.ds3-linea-tiempo b { font-size: 13px; font-weight: 600; color: hsl(var(--foreground)); }
+.ds3-linea-tiempo time { font-size: 12px; font-variant-numeric: tabular-nums; color: hsl(var(--muted-foreground)); }
+.ds3-linea-tiempo small { grid-column: 2 / span 2; font-size: 12px; color: hsl(var(--muted-foreground)); }

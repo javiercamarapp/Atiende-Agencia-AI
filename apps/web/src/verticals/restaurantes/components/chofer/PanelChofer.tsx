@@ -5,7 +5,7 @@
 import { useCallback, useState } from "react";
 import type { ReactNode } from "react";
 import { CompartirUbicacion } from "./CompartirUbicacion.tsx";
-import { PageContainer, Tabs, TabsContent, TabsList, TabsTrigger, useAmbitoVertical, useT } from "@atiende/ui";
+import { PageContainer, Tabs, TabsContent, TabsList, TabsTrigger, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import { HistorialDiaTab, MiPerfilTab } from "../RepartidorPestanas.tsx";
 import { MisEntregas } from "./MisEntregas.tsx";
@@ -19,7 +19,6 @@ export interface PanelChoferProps extends Omit<MisEntregasProps, "onNoDisponible
 type Modo = "probando" | "nuevo" | "legado";
 
 export function PanelChofer({ legado, ...conexion }: PanelChoferProps) {
-  useAmbitoVertical("restaurantes");
   const t = useT(restaurantesChofer);
   const [modo, setModo] = useState<Modo>("probando");
   const alNoDisponible = useCallback(() => setModo("legado"), []);

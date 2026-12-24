@@ -1,36 +1,29 @@
-// Shell unico de las verticales de Atiende (PR-4 del plan de diseno-ux, 4.5/4.6).
+// Marco ÚNICO del panel (restaurantes y superadmin): el de Likida en azul y blanco. Barra superior con los grupos en píldora, riel
+// flotante con accesos del día, buscador Ctrl K, campana y menú de cuenta; en móvil, encabezado con el nombre de la pantalla y dock.
 //
-// Sustituye al shell artesanal que cada vertical repetia (sidebar, cabecera
-// movil, BottomNav, menu de cuenta, cabecera de escritorio, <main>). Es
-// deliberadamente "tonto" como el resto de @atiende/ui: no hace fetch ni conoce
-// sesiones; recibe ya armados los datos y los slots (campana, chat, selector de
-// sucursal u organizacion). La sesion vive en `useVerticalSession` (apps/web).
-//
-// Marco (spec UNI-1 §4-5): lienzo `--background`; sidebar sticky `top-4` a `100dvh - 2rem`; columna de
-// contenido gris sumido con hairline, `rounded-2xl` y scroll interno (misma altura y tope que el Sidebar);
-// en movil, MobileHeader fijo (logo + nombre de la pagina) y BottomNav de 63 px, con los paddings de
-// safe-area (`--safe-area-*`, que valen algo gracias a `viewport-fit=cover` en index.html).
+// Es "tonto": no hace fetch ni conoce sesiones; recibe armados los datos y los slots. La sesión vive en `useVerticalSession` (apps/web).
+// El menú muestra un destino por tarea (esqueleto del portal de Rappi); las pantallas hermanas son `pestanas` del destino y las pinta
+// el encabezado de la página.
 import * as React from "react";
 import { flushSync } from "react-dom";
-import { useLocation } from "react-router-dom";
-import { Compass, Ellipsis, ShieldCheck } from "lucide-react";
-import { AtiendeWordmark } from "./AtiendeLogo";
-import { BottomNav, CampanaMovil, MAS_ABRIR_EVENTO, MobileHeader, type BottomNavItem, type CampanaMovilProps } from "./BottomNav";
-import { BarraPagina } from "./BarraPagina";
+import { Link, NavLink, useLocation } from "react-router-dom";
+import { Bell, ChevronDown, Ellipsis, LogOut, MessageCircle, Search, ShieldCheck } from "lucide-react";
+import { AtiendeMark, AtiendeWordmark } from "./AtiendeLogo";
 import { EstadoCargando } from "./EstadoCargando";
 import { EstadoError } from "./EstadoError";
 import { EstadoVacio } from "./EstadoVacio";
-import { MobileAccountMenu } from "./MobileAccountMenu";
-import { Sidebar, type SidebarItem, type SidebarPiePildora, type SidebarSection, type SidebarUser } from "./Sidebar";
+import { SelectorIdioma } from "./SelectorIdioma";
+import type { BottomNavItem, CampanaMovilProps, SidebarItem, SidebarPiePildora, SidebarSection, SidebarUser } from "./navegacion/tipos";
 import { I18nContexto, useT, type ContextoI18n } from "../i18n/proveedor";
 import { shell } from "../i18n/mensajes/shell.ts";
 import { GrupoNavContext } from "./PageHeader";
 import { RanuraAvisosProvider, useRanuraAvisosShell } from "./AvisoPagina";
-import { BarraGrupos } from "./navegacion/BarraGrupos";
-import { RielAcciones, useAtajoBuscar, type AccionRiel, type MedidorRiel } from "./navegacion/RielAcciones";
+import { PestanasNav, PestanasNavContext } from "./navegacion/pestanas";
+import { moverFocoConFlechas } from "./navegacion/foco";
 import { BuscadorGlobal, type BuscadorGlobalProps } from "./navegacion/BuscadorGlobal";
-import { CapaParticulas } from "./vivo/CapaParticulas";
-import { leerDisenoDs3 } from "../lib/diseno";
+import { Prensa } from "./vivo/Prensa";
+import { Drawer } from "./ui/drawer";
+import { cn } from "../lib/utils";
 
 export const VERTICAL_SHELL_MAIN_ID = "contenido-principal";
 
@@ -64,10 +57,16 @@ export function construirMigas(sections: readonly SidebarSection[], pathname: st
  */
 export function itemActivo(sections: readonly SidebarSection[], pathname: string): { grupo: string | null; item: SidebarItem } | null {
   let mejor: { grupo: string | null; item: SidebarItem } | null = null;
+  let largo = -1;
   for (const s of sections) {
     for (const it of s.items) {
-      const coincide = pathname === it.to || pathname.startsWith(`${it.to}/`);
-      if (coincide && (!mejor || it.to.length > mejor.item.to.length)) mejor = { grupo: s.siempreAbierto ? null : s.title, item: it };
+      for (const to of [it.to, ...(it.pestanas ?? []).map((p) => p.to)]) {
+        const coincide = pathname === to || pathname.startsWith(`${to}/`);
+        if (coincide && to.length > largo) {
+          largo = to.length;
+          mejor = { grupo: s.title, item: it };
+        }
+      }
     }
   }
   return mejor;
@@ -204,76 +203,228 @@ export class RutaBoundary extends React.Component<RutaBoundaryProps, RutaBoundar
 // completo (Sidebar, BottomNav, menus) al chunk de arranque; aqui solo se re-exporta para no romper importaciones existentes.
 export { VerticalNoEncontrado, type VerticalNoEncontradoProps } from "./VerticalNoEncontrado";
 
-// ---- Shell ------------------------------------------------------------------
+// ---- Marco ------------------------------------------------------------------
+
+type IconType = SidebarItem["icon"];
+
+/** Un acceso del riel (ruta que ya existe). */
+export interface AccionRiel {
+  readonly id: string;
+  readonly titulo: string;
+  readonly icono: IconType;
+  readonly to: string;
+}
+
+/** Medidor del riel (carga de cocina). Solo con dato real. */
+export interface MedidorRiel {
+  /** Fraccion 0..1. */
+  readonly valor: number;
+  /** Nombre accesible completo, p. ej. «Carga de cocina: 6 de 9 pedidos abiertos». */
+  readonly etiqueta: string;
+  /** Cifra corta dentro del anillo. */
+  readonly texto: string;
+  readonly to?: string;
+}
 
 export interface VerticalShellProps {
-  /** Identificador de la vertical ("citas"); namespace de las preferencias del Sidebar. */
+  /** Identificador de la consola ("restaurantes", "superadmin"). */
   readonly vertical: string;
   readonly sections: SidebarSection[];
-  /** Destinos curados de la barra inferior (hasta 4; el 5.o lugar es "Más", que lista TODAS las `sections`). */
+  /** Destinos del dock movil (hasta 4; despues van «Preguntar» y «Más»). */
   readonly mobileItems: BottomNavItem[];
   readonly user: SidebarUser | null;
-  /**
-   * Pildoras del pie del Sidebar de escritorio ("Costos de IA", "Ver los otros paneles", "Pregúntale a tus
-   * datos", "Notificaciones"); en movil se agregan a la hoja "Mas" como seccion "Cuenta". Cada una necesita un destino real.
-   */
+  /** Filas del menu de cuenta con destino real. */
   readonly sidebarPie?: SidebarPiePildora[];
   readonly onLogout: () => void;
   readonly loggingOut?: boolean;
-  /**
-   * Barra de escritorio (`BarraPagina`). `title`/`icon` son los de la raiz del panel ("Consola de
-   * <vertical>") y solo se pintan en el Resumen (`resumenTo`) o si la ruta no coincide con ningun
-   * item; en las demas paginas la barra muestra la etiqueta y el icono del item activo del
-   * Sidebar, y la pagina puede sobrescribirlos con `useTituloBarra`.
-   */
-  readonly header: { readonly icon: React.ReactNode; readonly title: string; readonly resumenTo?: string };
-  /** Slot: selector (o nombre) de sucursal, bajo el logo del Sidebar. */
+  /** Nombre de la consola: titulo del encabezado movil cuando la ruta no es del menu. */
+  readonly header: { readonly icon?: React.ReactNode; readonly title: string; readonly resumenTo?: string };
+  /** Selector (o nombre) de sucursal. */
   readonly branchSelector?: React.ReactNode;
-  /** Slot: selector de organizacion, sobre el de sucursal. */
   readonly organizationSelector?: React.ReactNode;
-  /** Selector que ademas se muestra en el MobileHeader (solo si hay varias opciones). */
+  /** Selector que ademas se muestra en movil (solo si hay varias opciones). */
   readonly mobileSelector?: React.ReactNode;
-  /** Panel lateral derecho (p. ej. el Copiloto Cmd+J del superadmin): hermano de la columna de contenido; el propio panel anima su ancho. Sin el, nada cambia. */
+  /** Panel lateral derecho propio de la consola (Copiloto del superadmin). */
   readonly panelLateral?: React.ReactNode;
-  /**
-   * Ranura del historial de «Pregúntale a tus datos» (ds3): el carril del chat monta aqui UN `Drawer` (sm, 420) con el historial; el
-   * shell solo le da un lugar unico y estable fuera del <main> (no se remonta al navegar ni al cambiar de sucursal). Sin ella no se pinta nada.
-   */
+  /** Ranura del historial de «Pregúntale». */
   readonly historialChat?: React.ReactNode;
-  /** `key` del <main>: al cambiar (sucursal activa) las paginas hijas se remontan. */
+  /** Al cambiar (sucursal activa) las paginas hijas se remontan. */
   readonly contentKey?: string;
-  /** Nombre de la organizacion activa: en ds3 la tarjeta de cuenta del pie lo muestra junto al rol. Opcional. */
   readonly organizacion?: string;
-  /**
-   * Enlace a la administracion de la plataforma (solo para administradores de plataforma; quien arma el shell decide si lo pasa).
-   * Va como ultima fila del pie del sidebar y de la hoja «Más». Sin el, no se pinta.
-   */
+  /** Enlace a la administracion de la plataforma, solo para administradores. */
   readonly adminHref?: string;
-  /**
-   * ds3 (decision de Omar 7-nov-2026): campana con contador en la cabecera movil, enlace a la pagina de notificaciones. Sin la bandera
-   * existe oculta (las notificaciones siguen en la pildora del pie / hoja «Más»).
-   */
   readonly notificaciones?: CampanaMovilProps;
-  /**
-   * ds3 (decision de Omar 7-nov-2026): ruta del chat de datos («Pregúntale a tus datos») como destino fijo de la barra inferior movil,
-   * entre los destinos curados y «Más». Solo para roles con acceso; sin ella no se pinta. Sin la bandera existe oculto.
-   */
+  /** Ruta de «Pregúntale a tus datos»; ausente = el rol no la abre. */
   readonly preguntarHref?: string;
-  /**
-   * Rediseño estilo Skipper (14-dic-2026): `"superior"` cambia el Sidebar por la barra de grupos arriba (mismas `sections`, mismas
-   * rutas), el riel marino de acciones rapidas a la izquierda y el buscador Ctrl K. En movil no cambia nada (MobileHeader + barra
-   * inferior). Por omision `"lateral"`: las demas consolas (superadmin) quedan igual.
-   */
-  readonly disposicion?: "lateral" | "superior";
-  /** Solo en `"superior"`: logo y nombre del negocio a la izquierda de la barra (sin el, el logo de Atiende). */
+  /** Logo y nombre del negocio, junto al logo de Atiende. */
   readonly marca?: React.ReactNode;
-  /** Solo en `"superior"`: acciones rapidas del rol en el riel (rutas que ya existen). */
   readonly accionesRapidas?: readonly AccionRiel[];
-  /** Solo en `"superior"`: medidor del riel (carga de cocina) con dato real; null/ausente = no se pinta. */
   readonly medidor?: MedidorRiel | null;
-  /** Solo en `"superior"`: busqueda de clientes, pedidos y productos del buscador Ctrl K (endpoint real con RLS). */
   readonly buscarRemoto?: BuscadorGlobalProps["buscarRemoto"];
   readonly children: React.ReactNode;
+}
+
+/** Ctrl K / Cmd K abre el buscador. */
+export function useAtajoBuscar(abrir: () => void): void {
+  React.useEffect(() => {
+    const alTeclear = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        if (!e.repeat) abrir();
+      }
+    };
+    window.addEventListener("keydown", alTeclear);
+    return () => window.removeEventListener("keydown", alTeclear);
+  }, [abrir]);
+}
+
+function Contador({ n }: { n: number }) {
+  return n > 0 ? (
+    <em className="contador" aria-hidden="true">
+      {n > 99 ? "99+" : n}
+    </em>
+  ) : null;
+}
+
+function Anillo({ valor, texto }: { valor: number; texto: string }) {
+  const pct = Math.round(Math.min(1, Math.max(0, valor)) * 100);
+  return (
+    <svg className="anillo" viewBox="0 0 40 40" aria-hidden="true">
+      <circle cx="20" cy="20" r="16" />
+      <circle className="v" data-nivel={pct >= 85 ? "alto" : undefined} cx="20" cy="20" r="16" pathLength={100} strokeDasharray={`${pct} 100`} transform="rotate(-90 20 20)" />
+      <text x="20" y="23.5" textAnchor="middle">
+        {texto}
+      </text>
+    </svg>
+  );
+}
+
+function EnlaceMenu({ item, activo, onIr }: { item: SidebarItem; activo: boolean; onIr?: () => void }) {
+  const Icono = item.icon;
+  return (
+    <Link to={item.to} className={cn("sk-link", activo && "on")} aria-current={activo ? "page" : undefined} onClick={onIr}>
+      <Icono aria-hidden="true" />
+      <span>{item.label}</span>
+    </Link>
+  );
+}
+
+/** La píldora de grupos. Abre con el puntero, con el foco o con clic; Esc cierra y devuelve el foco al grupo. */
+function BarraGrupos({ sections, activo }: { sections: readonly SidebarSection[]; activo: SidebarItem | null }) {
+  const t = useT(shell);
+  const [abierto, setAbierto] = React.useState<string | null>(null);
+  const [cerrado, setCerrado] = React.useState<string | null>(null);
+  if (sections.length === 0) return null;
+  const soltar = (g: string) => {
+    setAbierto((a) => (a === g ? null : a));
+    setCerrado((c) => (c === g ? null : c));
+  };
+  return (
+    <nav className="sk-gmenu" aria-label={t("shell.nav.secciones")} data-testid="barra-grupos">
+      {sections.length === 1
+        ? sections[0]!.items.map((it) => (
+            <div key={it.to} className={cn("sk-g", activo?.to === it.to && "has-on")}>
+              <Link to={it.to} className="t" aria-current={activo?.to === it.to ? "page" : undefined}>
+                {it.label}
+              </Link>
+            </div>
+          ))
+        : sections.map((g, i) => {
+            const id = `sk-dd-${i}`;
+            return (
+              <div
+                key={g.title}
+                className={cn("sk-g", g.items.some((d) => d.to === activo?.to) && "has-on", abierto === g.title && "abierto", cerrado === g.title && "cerrado")}
+                onMouseLeave={() => soltar(g.title)}
+                onBlur={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node | null)) soltar(g.title);
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setAbierto(null);
+                    setCerrado(g.title);
+                    e.currentTarget.querySelector<HTMLElement>(".t")?.focus();
+                  } else moverFocoConFlechas(e);
+                }}
+              >
+                <button
+                  type="button"
+                  className="t"
+                  aria-expanded={abierto === g.title}
+                  aria-controls={id}
+                  onClick={() => {
+                    setCerrado(null);
+                    setAbierto((a) => (a === g.title ? null : g.title));
+                  }}
+                >
+                  {g.title}
+                  <ChevronDown aria-hidden="true" />
+                </button>
+                <div className="sk-dd" id={id}>
+                  <div>
+                    {g.items.map((d) => (
+                      <EnlaceMenu
+                        key={d.to}
+                        item={d}
+                        activo={d.to === activo?.to}
+                        onIr={() => {
+                          setAbierto(null);
+                          setCerrado(g.title);
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+    </nav>
+  );
+}
+
+/** Filas del menu de cuenta (menu del avatar y cajon «Más»). */
+function FilasCuenta({ pie, onIr, clase }: { pie: readonly SidebarPiePildora[]; onIr: () => void; clase?: string }) {
+  return (
+    <>
+      {pie.map((p) => {
+        const Icono = p.icon ?? ShieldCheck;
+        const dentro = (
+          <>
+            <Icono aria-hidden="true" />
+            <span>{p.label}</span>
+            {typeof p.contador === "number" ? <Contador n={p.contador} /> : null}
+          </>
+        );
+        if (p.to)
+          return (
+            <Link key={p.label} to={p.to} className={clase} onClick={onIr}>
+              {dentro}
+            </Link>
+          );
+        if (p.href)
+          return (
+            <a key={p.label} href={p.href} className={clase}>
+              {dentro}
+            </a>
+          );
+        if (!p.onClick) return null;
+        const alPulsar = p.onClick;
+        return (
+          <button
+            key={p.label}
+            type="button"
+            className={clase}
+            onClick={() => {
+              onIr();
+              alPulsar();
+            }}
+          >
+            {dentro}
+          </button>
+        );
+      })}
+    </>
+  );
 }
 
 export function VerticalShell({
@@ -295,206 +446,257 @@ export function VerticalShell({
   adminHref,
   notificaciones,
   preguntarHref,
-  disposicion = "lateral",
   marca,
-  accionesRapidas,
+  accionesRapidas = [],
   medidor,
   buscarRemoto,
   children,
 }: VerticalShellProps) {
   const t = useT(shell);
-  // Con el interruptor de emergencia del diseno anterior no hay hoja ds3 que acomode la barra: se queda el Sidebar.
-  const superior = disposicion === "superior" && leerDisenoDs3();
-  const [buscadorAbierto, setBuscadorAbierto] = React.useState(false);
-  const abrirBuscador = React.useCallback(() => setBuscadorAbierto(true), []);
-  useAtajoBuscar(abrirBuscador, superior);
-  const pie: SidebarPiePildora[] | undefined = adminHref
-    ? [...(sidebarPie ?? []), { label: t("shell.administracionAtiende"), to: adminHref, icon: ShieldCheck }]
-    : sidebarPie;
   const { pathname } = useLocation();
-  const mainRef = React.useRef<HTMLElement>(null);
-  const [sinH1, setSinH1] = React.useState(false);
-  // Una pagina sin <h1> propio no deja la pantalla sin encabezado: la barra (y, bajo ds3, el encabezado de respaldo del shell) hace de
-  // nivel 1 hasta que la pagina pinte el suyo. Se mide solo dentro de la pagina: el encabezado de respaldo del shell no cuenta.
+  const [buscador, setBuscador] = React.useState(false);
+  const abrirBuscador = React.useCallback(() => setBuscador(true), []);
+  useAtajoBuscar(abrirBuscador);
+  // El menu y el cajon recuerdan en que ruta se abrieron: al navegar se leen cerrados.
+  const [cuentaEn, setCuentaEn] = React.useState<string | null>(null);
+  const cuentaAbierta = cuentaEn === pathname;
+  const [masEn, setMasEn] = React.useState<string | null>(null);
+  const cuentaRef = React.useRef<HTMLDivElement>(null);
   React.useEffect(() => {
-    const main = mainRef.current;
-    if (!main) return undefined;
-    const medir = () => setSinH1(main.querySelector(':scope > .ds3-shell-pagina :is(h1, [role="heading"][aria-level="1"])') === null);
+    if (!cuentaAbierta) return undefined;
+    const fuera = (e: MouseEvent) => {
+      if (!cuentaRef.current?.contains(e.target as Node)) setCuentaEn(null);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setCuentaEn(null);
+      cuentaRef.current?.querySelector<HTMLElement>("button")?.focus();
+    };
+    document.addEventListener("mousedown", fuera);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", fuera);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [cuentaAbierta]);
+
+  const pie = [...(sidebarPie ?? []), ...(adminHref ? [{ label: t("shell.administracionAtiende"), to: adminHref, icon: ShieldCheck }] : [])];
+  const mainRef = React.useRef<HTMLElement>(null);
+  // Una pantalla sin encabezado propio recibe el del marco (un solo nivel 1 siempre).
+  const [sinH1, setSinH1] = React.useState(false);
+  React.useEffect(() => {
+    const pagina = mainRef.current?.querySelector(":scope > .sk-pagina");
+    if (!pagina) return undefined;
+    const medir = () => setSinH1(pagina.querySelector('h1:not(.sr-only), [role="heading"][aria-level="1"], [data-sin-encabezado]') === null);
     medir();
-    // Sincrono (flushSync): si el cambio se aplicara en una tarea posterior, entre que la pagina pinta su <h1> (p. ej. al bajar
-    // su chunk perezoso o sus datos) y que la barra deja de hacer de nivel 1 habria un instante con DOS encabezados de nivel 1.
     const observador = new MutationObserver(() => flushSync(medir));
-    observador.observe(main, { childList: true, subtree: true });
+    observador.observe(pagina, { childList: true, subtree: true });
     return () => observador.disconnect();
   }, [pathname, contentKey]);
+
   const [sobrescrito, fijarTitulo] = React.useState<TituloBarra | null>(null);
-  const [accionesBarra, fijarAcciones] = React.useState<React.ReactNode>(null);
+  const [acciones, fijarAcciones] = React.useState<React.ReactNode>(null);
   const [marco, fijarMarco] = React.useState<HTMLElement | null>(null);
   const ranuraAvisos = useRanuraAvisosShell();
-  // Los destinos del pie del Sidebar ("Ver los otros paneles") tambien son paginas del panel aunque no esten en `sections`:
-  // la barra les pone su nombre en vez del titulo de la consola. Van DESPUES de `sections`, asi un destino que ya es de una
-  // categoria (p. ej. "Costos de IA" -> "Costos y margen") conserva el nombre de su categoria.
-  const destinosPie: SidebarSection[] = (pie ?? []).some((p) => p.to)
-    ? [{ title: t("shell.cuenta"), items: (pie ?? []).filter((p) => p.to).map((p) => ({ to: p.to as string, label: p.label, icon: p.icon ?? Compass })) }]
-    : [];
-  const activo = itemActivo([...sections, ...destinosPie], pathname);
-  const esResumen = header.resumenTo !== undefined && pathname === header.resumenTo;
-  const barraDeRuta = !activo || esResumen ? null : activo.item;
-  // `titulo: ""` (useBarraDeConsola) = la pagina no pone su nombre en la barra: vale el titulo y el icono de la consola.
-  const barraDeConsola = sobrescrito?.titulo === "";
-  const IconoBarra = barraDeConsola ? undefined : (sobrescrito?.icono ?? barraDeRuta?.icon);
-  const tituloBarra = barraDeConsola ? header.title : (sobrescrito?.titulo ?? barraDeRuta?.label ?? header.title);
-  // ds3: el encabezado lleva SIEMPRE el nombre de la pagina (tambien en el Resumen); el de la consola queda solo si la ruta no es del menu.
-  const tituloDs3 = sobrescrito?.titulo || activo?.item.label || header.title;
-  // ds3: categoria del menu de la pantalla activa, antetitulo del PageHeader (null en la seccion raiz y fuera del menu).
-  const grupoNav = activo?.grupo ?? null;
-  const iconoBarra = IconoBarra ? <IconoBarra className="size-[15px] text-muted-foreground" strokeWidth={1.75} /> : header.icon;
-  const selectores =
-    organizationSelector || branchSelector ? (
-      <div className="space-y-2">
-        {organizationSelector}
-        {branchSelector}
-      </div>
-    ) : undefined;
+  const activo = itemActivo(sections, pathname);
+  const item = activo?.item ?? null;
+  const pestanas = item?.pestanas ?? [];
+  const dePie = pie.find((p) => p.to && (pathname === p.to || pathname.startsWith(`${p.to}/`)));
+  const nombrePantalla = sobrescrito?.titulo || pestanas.find((p) => p.to === pathname)?.label || item?.label || dePie?.label || header.title;
+  const sinLeer = typeof notificaciones?.contador === "number" ? notificaciones.contador : 0;
+  const etiquetaCampana = sinLeer > 0 ? t("shell.notificacionesSinLeer", { n: sinLeer }) : notificaciones?.hayNoLeidas ? t("shell.notificacionesConAvisos") : t("shell.notificaciones");
+  const nombre = user?.nombre?.trim() || user?.email || t("shell.sinSesion");
+  const iniciales = nombre.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("") || "?";
+  const rol = [user?.rolEtiqueta ?? user?.rol, organizacion].filter(Boolean).join(" · ");
+  const inicio = header.resumenTo ?? sections[0]?.items[0]?.to ?? "/";
+  const enDock = mobileItems.some((d) => d.to === item?.to || (d.end ? pathname === d.to : pathname.startsWith(d.to) && d.to !== inicio)) || pathname === preguntarHref;
+  const cerrarMas = () => setMasEn(null);
 
   return (
-    <div
-      data-vertical={vertical}
-      data-disposicion={superior ? "superior" : undefined}
-      data-con-riel={superior ? "" : undefined}
-      className="ds3-shell min-h-[100dvh] bg-background flex w-full"
-    >
-      <a
-        href={`#${VERTICAL_SHELL_MAIN_ID}`}
-        className="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-[60] focus:rounded-lg focus:border focus:border-border focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-elevated"
-      >
+    <div className="sk-app" data-vertical={vertical}>
+      <Prensa />
+      <a href={`#${VERTICAL_SHELL_MAIN_ID}`} className="sk-saltar">
         {t("shell.saltarAlContenido")}
       </a>
-
-      {superior ? (
-        <>
-          <BarraGrupos
-            sections={sections}
-            marca={marca ?? <AtiendeWordmark variante="ds3" tamano="sidebar" />}
-            sucursal={selectores}
-            notificaciones={notificaciones}
-            onBuscar={abrirBuscador}
-            cuenta={{ user, organizacion, pie: (pie ?? []).filter((p) => !notificaciones || p.to !== notificaciones.to), onLogout, loggingOut }}
-          />
-          <RielAcciones onBuscar={abrirBuscador} preguntarHref={preguntarHref} acciones={accionesRapidas ?? []} medidor={medidor} />
-          <BuscadorGlobal abierto={buscadorAbierto} onOpenChange={setBuscadorAbierto} sections={sections} buscarRemoto={buscarRemoto} />
-          <CapaParticulas />
-        </>
-      ) : (
-        <div className="ds3-shell-lateral hidden md:block md:p-4 md:pr-0">
-          <Sidebar sections={sections} user={user} onLogout={onLogout} hotelSelector={selectores} storageScope={vertical} pie={pie} organizacion={organizacion} />
-        </div>
-      )}
-
-      <MobileHeader
-        title={<AtiendeWordmark className="scale-90 origin-left" />}
-        pagina={{ icon: iconoBarra, title: tituloBarra, comoH1: sinH1, comoH1Ds3: false }}
-        action={
-          <div className="ds3-movil-acciones flex items-center gap-1 min-w-0">
-            {mobileSelector ? <div className="min-w-0 max-w-[48vw]">{mobileSelector}</div> : null}
-            {/* ds3 (decision de Omar 7-nov-2026, igual que Rovaq): campana con contador y «Más» de 44 que abre la hoja con el sidebar
-                completo (cuenta, tema y salir incluidos); el menu de cuenta del diseno actual se oculta. El chat de datos no va aqui: es
-                «Preguntar» de la barra inferior. */}
-            {notificaciones ? <CampanaMovil {...notificaciones} /> : null}
-            <button
-              type="button"
-              hidden
-              aria-label={t("shell.abrirMasSecciones")}
-              aria-haspopup="dialog"
-              onClick={() => window.dispatchEvent(new Event(MAS_ABRIR_EVENTO))}
-              className="ds3-solo ds3-movil-mas"
-            >
-              <Ellipsis aria-hidden="true" strokeWidth={1.75} />
-            </button>
-            <span className="ds3-no contents">
-              <MobileAccountMenu user={user} onLogout={onLogout} loggingOut={loggingOut} />
-            </span>
-          </div>
-        }
-      />
-
-      {/* Marco de Likida: columna de contenido gris tenue (--sunken = --g1) con hairline y esquinas
-          redondeadas; la barra queda dentro, blanca, y las tarjetas blancas encima. */}
-      <div ref={fijarMarco} data-pantalla={barraDeConsola ? "chat" : undefined} className="ds3-shell-marco relative flex min-w-0 flex-1 flex-col bg-sunken md:sticky md:top-4 md:m-4 md:h-[calc(100dvh-2rem)] md:overflow-hidden md:rounded-2xl md:border md:border-border">
-        {/* ds3: la zona es la barra de 44 px (la cabecera interna se aplana con display:contents). */}
-        <div className="ds3-cabecera-zona hidden md:block shrink-0" data-sin-cabecera={barraDeConsola ? "" : undefined}>
-          {/* Sin <h1> de la pagina, bajo ds3 el nivel 1 es el encabezado de respaldo del contenido (no la barra): la barra pinta su nombre
-              con la pieza ds3 (que nunca es encabezado) y la del diseno actual, que si lo es, queda apagada por ds3-no. */}
-          <BarraPagina
-            icon={iconoBarra}
-            title={tituloBarra}
-            tituloDs3={tituloDs3 !== tituloBarra || sinH1 ? tituloDs3 : undefined}
-            acciones={accionesBarra}
-            comoH1={sinH1}
-            comoH1Ds3={false}
-            className="ds3-cabecera"
-          />
-        </div>
-        {/* `key` fuerza el remontaje de las paginas hijas cuando cambia la sucursal activa. */}
-        <main
-          ref={mainRef}
-          id={VERTICAL_SHELL_MAIN_ID}
-          tabIndex={-1}
-          key={contentKey}
-          className="ds3-shell-contenido flex-1 min-h-0 overflow-y-auto focus:outline-none px-4 pt-[calc(5.5rem+var(--safe-area-top))] pb-[calc(7rem+var(--safe-area-bottom))] md:px-5 md:pt-3.5 md:pb-5"
-        >
-          {/* ds3: encabezado de respaldo de las pantallas sin PageHeader ni ResumenLayout (que traen el suyo): antetitulo (= categoria del
-              menu) y, si la pagina no pinta ningun <h1>, el nombre de la pantalla como nivel 1 (20/600), juntos y ANTES de los avisos
-              (auditoria R2 #5). ds3/contenido.css lo apaga cuando la pagina ya tiene encabezado y en el chat, y apaga el nombre cuando la
-              pagina trae su propio <h1> visible (uno sr-only no cuenta: ~31 pantallas lo usan porque el nombre visible era el de la barra). Texto real: nunca un <p> vacio. Fuera de la pagina para no tocar su contenido. */}
-          <header hidden data-testid="encabezado-shell" className="ds3-solo ds3-encabezado-shell">
-            {grupoNav ? (
-              <p hidden data-testid="eyebrow-pagina" className="ds3-solo ds3-eyebrow-pagina">
-                {grupoNav}
-              </p>
+      <div className="sk-col" ref={fijarMarco}>
+        <header className="sk-top" data-muchos={sections.length > 5 ? "" : undefined}>
+          <div className="sk-marca">
+            <Link to={inicio} aria-label={header.title}>
+              <AtiendeWordmark variante="ds3" tamano="sidebar" />
+            </Link>
+            {marca ? (
+              <>
+                <i aria-hidden="true" />
+                {marca}
+              </>
             ) : null}
-            {/* Nivel 1 solo si la pagina no trae <h1>. Si trae uno solo para lectores de pantalla (sr-only: el nombre visible era el de la
-                barra), aqui se ve el nombre pero queda fuera del arbol accesible para no duplicar el nivel 1. */}
-            <p
-              role={sinH1 ? "heading" : undefined}
-              aria-level={sinH1 ? 1 : undefined}
-              aria-hidden={sinH1 ? undefined : true}
-              data-testid="encabezado-shell-titulo"
-              className="ds3-encabezado-shell-titulo truncate font-display text-xl font-semibold text-foreground"
-            >
-              {tituloDs3}
-            </p>
-          </header>
-          {/* Ranura de avisos de respaldo (banners globales) cuando la pagina no trae encabezado propio con la suya. */}
-          <div ref={ranuraAvisos.refShell} data-testid="ranura-avisos-shell" className="ds3-ranura-avisos" />
-          {/* Transicion de navegacion: entrada breve (tokens de motion) al cambiar de ruta, solo con movimiento permitido. Sin `max-w`: ancho completo del marco. */}
-          <div key={pathname} className="ds3-shell-pagina motion-safe:animate-page-in">
-            <TituloBarraContext.Provider value={fijarTitulo}>
-              <AccionesBarraContext.Provider value={fijarAcciones}>
-                <MarcoShellContext.Provider value={marco}>
-                  <GrupoNavContext.Provider value={grupoNav}>
-                    <RanuraAvisosProvider value={ranuraAvisos.valor}>
-                      <RutaBoundary resetKey={pathname}>{children}</RutaBoundary>
-                    </RanuraAvisosProvider>
-                  </GrupoNavContext.Provider>
-                </MarcoShellContext.Provider>
-              </AccionesBarraContext.Provider>
-            </TituloBarraContext.Provider>
           </div>
+          <div className="sk-crumb" data-testid="mobile-header">
+            <b>{nombrePantalla}</b>
+            {activo?.grupo && activo.grupo !== nombrePantalla ? <span>{activo.grupo}</span> : null}
+          </div>
+          <BarraGrupos sections={sections} activo={item} />
+          {acciones}
+          {organizationSelector ? <div className="sk-suc">{organizationSelector}</div> : null}
+          {branchSelector ? <div className="sk-suc max-[860px]:hidden">{branchSelector}</div> : null}
+          {mobileSelector ? <div className="sk-suc min-[861px]:hidden">{mobileSelector}</div> : null}
+          <button type="button" className="sk-search" aria-label={t("shell.buscar")} aria-keyshortcuts="Control+K Meta+K" onClick={abrirBuscador}>
+            <Search aria-hidden="true" />
+            <span>{t("shell.buscar.campo")}</span>
+            <kbd aria-hidden="true">{t("shell.buscar.atajo")}</kbd>
+          </button>
+          {preguntarHref ? (
+            <NavLink to={preguntarHref} className="sk-iconb max-[860px]:hidden" aria-label={t("shell.preguntale")} title={t("shell.preguntale")}>
+              <MessageCircle aria-hidden="true" />
+            </NavLink>
+          ) : null}
+          {notificaciones ? (
+            <NavLink to={notificaciones.to} className="sk-iconb" aria-label={etiquetaCampana} title={t("shell.notificaciones")} data-testid="barra-campana">
+              <Bell aria-hidden="true" />
+              <Contador n={sinLeer} />
+            </NavLink>
+          ) : null}
+          <div className="sk-user" ref={cuentaRef}>
+            <button type="button" aria-haspopup="true" aria-expanded={cuentaAbierta} aria-label={t("shell.nav.cuenta")} onClick={() => setCuentaEn(cuentaAbierta ? null : pathname)}>
+              <span className="av" aria-hidden="true">
+                {iniciales}
+              </span>
+              <span className="nm">{nombre}</span>
+            </button>
+            <div className={cn("pop", cuentaAbierta && "on")} onKeyDown={(e) => moverFocoConFlechas(e, "a[href], button:not([disabled])")}>
+              <div className="cta">
+                <span>
+                  <b>{nombre}</b>
+                  <span className="muted sm">{rol}</span>
+                </span>
+              </div>
+              <hr />
+              <FilasCuenta pie={pie} onIr={() => setCuentaEn(null)} />
+              <div className="px-2.5 py-1.5">
+                <SelectorIdioma />
+              </div>
+              <hr />
+              <button type="button" onClick={onLogout} disabled={loggingOut}>
+                <LogOut aria-hidden="true" />
+                {loggingOut ? t("shell.saliendo") : t("shell.cerrarSesion")}
+              </button>
+            </div>
+          </div>
+        </header>
+
+        {/* `key` remonta la pagina cuando cambia la sucursal activa. */}
+        <main ref={mainRef} id={VERTICAL_SHELL_MAIN_ID} tabIndex={-1} key={contentKey} className="sk-view">
+          <PestanasNavContext.Provider value={pestanas}>
+            {sinH1 ? (
+              <div data-testid="encabezado-marco">
+                <div className="ph">
+                  <h1>{nombrePantalla}</h1>
+                </div>
+                <PestanasNav items={pestanas} etiqueta={t("shell.nav.secciones")} />
+              </div>
+            ) : null}
+            <div ref={ranuraAvisos.refShell} data-testid="ranura-avisos-shell" className="empty:hidden" />
+            <div key={pathname} className="sk-pagina anim">
+              <TituloBarraContext.Provider value={fijarTitulo}>
+                <AccionesBarraContext.Provider value={fijarAcciones}>
+                  <MarcoShellContext.Provider value={marco}>
+                    <GrupoNavContext.Provider value={activo?.grupo ?? null}>
+                      <RanuraAvisosProvider value={ranuraAvisos.valor}>
+                        <RutaBoundary resetKey={pathname}>{children}</RutaBoundary>
+                      </RanuraAvisosProvider>
+                    </GrupoNavContext.Provider>
+                  </MarcoShellContext.Provider>
+                </AccionesBarraContext.Provider>
+              </TituloBarraContext.Provider>
+            </div>
+          </PestanasNavContext.Provider>
         </main>
       </div>
 
+      <aside className="sk-rail" aria-label={t("shell.riel")} data-testid="riel-acciones">
+        <Link to={inicio} data-tip="Atiende" aria-label={header.title}>
+          <AtiendeMark variante="ds3" tono="negativo" className="h-[18px] w-auto [&_[data-atiende-punto]]:fill-white" />
+        </Link>
+        <i />
+        <button type="button" data-tip={t("shell.buscar")} aria-label={t("shell.buscar")} onClick={abrirBuscador}>
+          <Search aria-hidden="true" />
+        </button>
+        {preguntarHref ? (
+          <Link to={preguntarHref} data-tip={t("shell.preguntale")} aria-label={t("shell.preguntale")} className={pathname === preguntarHref ? "on" : undefined}>
+            <MessageCircle aria-hidden="true" />
+          </Link>
+        ) : null}
+        {accionesRapidas.length > 0 ? <i /> : null}
+        {accionesRapidas.map((a) => {
+          const Icono = a.icono;
+          const on = pathname === a.to;
+          return (
+            <Link key={a.id} to={a.to} data-tip={a.titulo} aria-label={a.titulo} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>
+              <Icono aria-hidden="true" />
+            </Link>
+          );
+        })}
+        {medidor ? (
+          <>
+            <i />
+            <Link to={medidor.to ?? inicio} className="med" data-tip={medidor.etiqueta} aria-label={medidor.etiqueta} data-testid="riel-medidor">
+              <Anillo valor={medidor.valor} texto={medidor.texto} />
+            </Link>
+          </>
+        ) : null}
+      </aside>
+
+      <nav className="sk-dock" aria-label={t("shell.navMovil")}>
+        {mobileItems.slice(0, preguntarHref ? 3 : 4).map((d) => {
+          const on = d.end ? pathname === d.to : pathname === d.to || pathname.startsWith(`${d.to}/`);
+          return (
+            <Link key={d.to} to={d.to} className={on ? "on" : undefined} aria-current={on ? "page" : undefined}>
+              <d.icon aria-hidden="true" />
+              <span>{d.label}</span>
+            </Link>
+          );
+        })}
+        {preguntarHref ? (
+          <Link to={preguntarHref} className={pathname === preguntarHref ? "on" : undefined} aria-current={pathname === preguntarHref ? "page" : undefined}>
+            <MessageCircle aria-hidden="true" />
+            <span>{t("shell.preguntar")}</span>
+          </Link>
+        ) : null}
+        <button type="button" aria-haspopup="dialog" aria-label={t("shell.abrirMasSecciones")} className={!enDock ? "on" : undefined} onClick={() => setMasEn(pathname)}>
+          <Ellipsis aria-hidden="true" />
+          <span>{t("shell.mas")}</span>
+        </button>
+      </nav>
+
+      <Drawer open={masEn === pathname} onOpenChange={(v) => setMasEn(v ? pathname : null)} titulo={t("shell.masSecciones")}>
+        {sections.map((s) => (
+          <div key={s.title}>
+            <p className="sk-grp-t">{s.title}</p>
+            {s.items.map((it) => (
+              <EnlaceMenu key={it.to} item={it} activo={it.to === item?.to} onIr={cerrarMas} />
+            ))}
+          </div>
+        ))}
+        <div>
+          <p className="sk-grp-t">{t("shell.cuenta")}</p>
+          <FilasCuenta pie={pie} onIr={cerrarMas} clase="sk-link w-full" />
+          <button type="button" className="sk-link w-full" onClick={onLogout} disabled={loggingOut}>
+            <LogOut aria-hidden="true" />
+            <span>{loggingOut ? t("shell.saliendo") : t("shell.cerrarSesion")}</span>
+          </button>
+          <div className="px-2.5 pt-2">
+            <SelectorIdioma />
+          </div>
+        </div>
+      </Drawer>
+
+      <BuscadorGlobal abierto={buscador} onOpenChange={setBuscador} sections={sections} buscarRemoto={buscarRemoto} />
       {panelLateral}
-
-      {historialChat ? <div data-testid="ranura-historial-chat" className="contents">{historialChat}</div> : null}
-
-      <BottomNav
-        items={mobileItems}
-        moreSections={sections}
-        pie={pie}
-        cuenta={{ user, onLogout, loggingOut }}
-        preguntar={preguntarHref ? { to: preguntarHref } : undefined}
-      />
+      {historialChat ? (
+        <div data-testid="ranura-historial-chat" className="contents">
+          {historialChat}
+        </div>
+      ) : null}
     </div>
   );
 }

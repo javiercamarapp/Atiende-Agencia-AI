@@ -50,7 +50,6 @@ import {
   statusTone,
   useConfirm,
   useT,
-  useTemaGlobal,
 } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
@@ -273,7 +272,6 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBa
 
 export function RepartidorPedidosPage() {
   // Esta ruta vive fuera de todo shell (el que aplica el tema): se aplica aqui, con la bandera de diseno apagada o no (BUG-E2E-REST-004).
-  useTemaGlobal();
   const navigate = useNavigate();
   const t = useT(restaurantesChofer);
   const { orgSlug } = useParams<{ orgSlug: string }>();

@@ -22,14 +22,10 @@
     "./i18n/waMeta": "./src/i18n/mensajes/waMeta.ts",
     "./i18n/superadmin/*": "./src/i18n/mensajes/superadmin/*.ts",
     "./i18n/general": "./src/i18n/mensajes/general.ts",
-    "./cifra.css": "./src/cifra.css",
-    "./ds3-shell.css": "./src/ds3/shell.css",
-    "./ds3-copiloto.css": "./src/ds3/copiloto.css",
-    "./ds3-contenido.css": "./src/ds3/contenido.css",
-    "./ds3-navegacion-superior.css": "./src/ds3/navegacion-superior.css",
-    "./ds3-vivo.css": "./src/ds3/vivo.css",
-    "./tailwind-preset": "./src/tailwind-preset.ts",
-    "./tailwind-ambito": "./src/tailwind-ambito.ts"
+    "./estilo/piezas.css": "./src/estilo/piezas.css",
+    "./estilo/preguntale.css": "./src/estilo/preguntale.css",
+    "./estilo/vivo.css": "./src/estilo/vivo.css",
+    "./tailwind-preset": "./src/tailwind-preset.ts"
   },
   "scripts": {
     "lint": "eslint .",

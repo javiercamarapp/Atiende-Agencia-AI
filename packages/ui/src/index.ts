@@ -5,7 +5,6 @@ export { formatMoney } from "./lib/formatMoney.js";
 export { Cifra, CifraTexto, type CifraProps, type CifraTextoProps, type CifraTamano } from "./components/Cifra.js";
 export { CIFRA_CONTEO_MS, SIN_CIFRA, curvaRovaq, formatearCifra, partesCifra, partirTextoCifra, type CifraLocale, type CifraVariante, type OpcionesCifra, type PartesCifra } from "./lib/cifra.js";
 export { contraste, luminancia, parseHsl, type Hsl } from "./lib/contraste.js";
-export { useAmbitoVertical, ATRIBUTO_AMBITO } from "./lib/ambito.js";
 
 // Ticket de cocina imprimible (restaurantes, PM PR-7).
 export {
@@ -35,7 +34,6 @@ export { GoogleIcon } from "./components/GoogleIcon.js";
 export type { LogoMarcaClave, LogoMarcaTamano, LogoMarcaVariante } from "./components/LogoMarca.js";
 export { LogoMarcaDiferido } from "./components/LogoMarcaDiferido.js";
 export { AtiendeMark, AtiendeWordmark } from "./components/AtiendeLogo.js";
-export { ThemeSelector } from "./components/ThemeSelector.js";
 export { SelectorIdioma } from "./components/SelectorIdioma.js";
 export { CapaArranque } from "./components/CapaArranque.js";
 export {
@@ -49,9 +47,6 @@ export {
   hayCargaPendiente,
 } from "./lib/arranque.js";
 export { CLAVE_IDIOMA, IDIOMAS, IDIOMA_CAMBIO_EVENTO, guardarIdioma, leerIdioma, type Idioma } from "./lib/idioma.js";
-export { ThemeBoot, useTemaGlobal } from "./components/ThemeBoot.js";
-export { aplicarTema, aplicarBanderaDiseno, leerTema, type Tema } from "./lib/tema.js";
-export { DISENO_DS3, disenoLegadoActivo, leerDisenoDs3 } from "./lib/diseno.js";
 export { StatCard, TrendStatCard, type StatCardSello, type StatCardVariante } from "./components/StatCard.js";
 export { EstadoVacio, VarianteEstadoVacioProvider } from "./components/EstadoVacio.js";
 export { EstadoError } from "./components/EstadoError.js";
@@ -83,9 +78,10 @@ export { PageHeader, GrupoNavContext, type PageHeaderAtras, type PageHeaderMiga,
 export { AvisoPagina, RanuraAvisosPagina } from "./components/AvisoPagina.js";
 export { PageContainer, type PageContainerProps } from "./components/PageContainer.js";
 export { Callout, CALLOUT_TONES, type CalloutProps, type CalloutTone } from "./components/Callout.js";
-export { Sidebar, categoriaDeRuta, type SidebarItem, type SidebarSection, type SidebarProps, type SidebarPiePildora, type SidebarUser } from "./components/Sidebar.js";
-export { MobileAccountMenu, type MobileAccountMenuProps } from "./components/MobileAccountMenu.js";
-export { BottomNav, BOTTOM_NAV_MAX_DESTINOS, CampanaMovil, MAS_ABRIR_EVENTO, MobileHeader, type BottomNavItem, type BottomNavProps, type CampanaMovilProps, type MobileHeaderTitulo } from "./components/BottomNav.js";
+export type { BottomNavItem, CampanaMovilProps, PestanaNav, SidebarItem, SidebarSection, SidebarPiePildora, SidebarUser } from "./components/navegacion/tipos.js";
+export { PestanasNav, PestanasNavContext } from "./components/navegacion/pestanas.js";
+export * from "./components/piezas.js";
+export { Anillo, Barras, BarrasH, Globo, Leyenda, Linea, Periodos, Progreso, type PanelPeriodo, type ParteDona } from "./components/graficas-dibujo.js";
 export {
   VerticalShell,
   VerticalShellEstado,
@@ -101,9 +97,10 @@ export {
   type VerticalNoEncontradoProps,
   type VerticalShellEstadoProps,
   type VerticalShellProps,
+  useAtajoBuscar,
+  type AccionRiel,
+  type MedidorRiel,
 } from "./components/VerticalShell.js";
-export { BarraPagina, type BarraPaginaProps } from "./components/BarraPagina.js";
-export { BarraAlcance, BarraAlcanceEspaciador, BotonFiltros, ChipFiltro, type BarraAlcanceProps, type BotonFiltrosProps, type ChipFiltroProps } from "./components/BarraAlcance.js";
 export {
   ChatDatosDialog,
   formatChatCell,
@@ -284,8 +281,6 @@ export * from "./components/graficas-cfo.js";
 export * from "./i18n/index.js";
 // Rediseño estilo Skipper (14-dic-2026): navegacion superior por grupos, riel de acciones rapidas y buscador Ctrl K.
 export { MarcaNegocio, inicialDe, type MarcaNegocioProps } from "./components/navegacion/MarcaNegocio.js";
-export { BarraGrupos, seccionActiva, moverFocoConFlechas, type BarraGruposProps, type CuentaBarra } from "./components/navegacion/BarraGrupos.js";
-export { RielAcciones, useAtajoBuscar, type AccionRiel, type MedidorRiel, type RielAccionesProps } from "./components/navegacion/RielAcciones.js";
 export {
   BuscadorGlobal,
   filtrarPantallas,
@@ -297,5 +292,5 @@ export {
   type RespuestaBusquedaRemota,
   type ResultadoBusqueda,
 } from "./components/navegacion/BuscadorGlobal.js";
+export { moverFocoConFlechas } from "./components/navegacion/foco.js";
 export { BarraEnVivo, type BarraEnVivoProps, type CifraEnVivo } from "./components/vivo/BarraEnVivo.js";
-export { CapaParticulas } from "./components/vivo/CapaParticulas.js";

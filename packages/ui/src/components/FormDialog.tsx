@@ -113,9 +113,9 @@ export function FormDialog({
           <div className="flex flex-col gap-3 border-b border-border bg-muted/30 p-5 pr-12 md:gap-6 md:border-b-0 md:border-r">
             <AtiendeMark className="hidden h-7 w-auto md:block" />
             <div>
-              <DialogTitle className="mb-1 font-display text-base font-semibold rest:text-base rest:leading-snug rest:tracking-normal">{titulo}</DialogTitle>
+              <DialogTitle className="mb-1 font-display text-base font-semibold">{titulo}</DialogTitle>
               {subtitulo ? (
-                <DialogDescription className="text-ui rest:text-ui">{subtitulo}</DialogDescription>
+                <DialogDescription className="text-ui">{subtitulo}</DialogDescription>
               ) : (
                 <DialogDescription className="sr-only">{titulo}</DialogDescription>
               )}
@@ -162,7 +162,7 @@ export function FormDialog({
             type="button"
             onClick={() => onOpenChange(false)}
             aria-label={t("comun.cerrar")}
-            className="absolute right-2 top-3 z-10 flex size-11 items-center justify-center rounded-full text-muted-foreground transition-[color,background-color] duration-fast ease-brand hover:bg-muted hover:text-foreground md:right-3 md:size-7 rest:focus-visible:outline-none rest:focus-visible:ring-2 rest:focus-visible:ring-ring rest:focus-visible:ring-offset-2 rest:ring-offset-card"
+            className="absolute right-2 top-3 z-10 flex size-11 items-center justify-center rounded-full text-muted-foreground transition-[color,background-color] duration-fast ease-brand hover:bg-muted hover:text-foreground md:right-3 md:size-7"
           >
             <X aria-hidden="true" className="size-4" strokeWidth={1.75} />
           </button>
