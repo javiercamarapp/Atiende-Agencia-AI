@@ -21,9 +21,9 @@ test.describe("publicas @humo", () => {
     test(`login de ${v}: carga, Google honesto (pendiente) y ruta protegida redirige`, async ({ page, vigilante }) => {
       await page.goto(`/${v}/login`);
       await expect(page.getByRole("heading", { level: 1 })).toContainText(`atiende ${v}`);
-      // El mock reporta Google sin configurar: el boton debe estar deshabilitado con explicacion, no fingir que funciona.
-      await expect(page.getByRole("button", { name: "Continuar con Google" })).toBeDisabled();
-      await expect(page.getByText("Entrar con Google no está disponible por ahora.")).toBeVisible();
+      // El mock reporta Google sin configurar: no se ofrece ni se menciona.
+      await expect(page.getByRole("button", { name: "Continuar con Google" })).toHaveCount(0);
+      await expect(page.getByText(/Google/)).toHaveCount(0);
       await expect(page.getByRole("button", { name: "Continuar con correo" })).toBeEnabled();
       await afirmarUnSoloMain(page);
 

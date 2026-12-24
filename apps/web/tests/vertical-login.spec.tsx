@@ -66,12 +66,12 @@ describe("VerticalLogin", () => {
     expect(c.querySelector("aside")!.getAttribute("aria-label")).toBe("Atiende · Restaurantes");
   });
 
-  it("Google queda deshabilitado con aviso honesto si el entorno no lo tiene configurado", async () => {
+  it("sin Google configurado no hay botón, ni separador, ni texto que lo mencione", async () => {
     verificarGoogle.mockResolvedValue(false);
     const c = await montar();
-    const google = [...c.querySelectorAll("button")].find((b) => b.textContent?.includes("Continuar con Google"))!;
-    expect(google.disabled).toBe(true);
-    expect(c.textContent).toContain("Entrar con Google no está disponible por ahora.");
+    expect(c.textContent).not.toMatch(/Google/);
+    expect(c.querySelector(".acc-o")).toBeNull();
+    expect(c.querySelector('input[type="email"]')).not.toBeNull();
   });
 
   it("Google habilitado redirige al inicio de sesion de la vertical", async () => {

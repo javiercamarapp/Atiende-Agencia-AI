@@ -52,12 +52,12 @@ describe("App — rutas de cuenta en las 6 verticales", () => {
     expect(enlace?.getAttribute("href")).toBe(`/${v}/login`);
   });
 
-  it.each(VERTICALES_CUENTA)("login sin contrasena: solo enlace por correo y Google (sin '¿Olvidaste tu contraseña?')", async (v) => {
+  it.each(VERTICALES_CUENTA)("login sin contrasena: solo enlace por correo; Google no se ofrece si el servidor no lo tiene (sin '¿Olvidaste tu contraseña?')", async (v) => {
     rendered = await renderEn(`/${v}/login`);
     const botones = [...rendered.container.querySelectorAll("button")].map((b) => b.textContent ?? "");
     expect(botones.some((t) => t === "¿Olvidaste tu contraseña?")).toBe(false);
     expect(rendered.container.querySelector('input[type="password"]')).toBeNull();
-    expect(botones.some((t) => t.includes("Continuar con Google"))).toBe(true);
+    expect(botones.some((t) => t.includes("Continuar con Google"))).toBe(false);
     expect(botones.some((t) => t.includes("Continuar con correo"))).toBe(true);
   });
 
