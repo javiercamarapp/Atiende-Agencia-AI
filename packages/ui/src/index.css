@@ -142,7 +142,7 @@
     --sidebar-background: 0 0% 100%; --sidebar-foreground: 224 67% 18%; --sidebar-primary: 224 76% 48%; --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 221 100% 95%; --sidebar-accent-foreground: 224 67% 18%; --sidebar-border: 220 63% 92.5%; --sidebar-ring: 224 76% 48%;
 
-    --font-sans: "Urbanist", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-sans: "Urbanist", "Urbanist Respaldo", system-ui, -apple-system, "Segoe UI", sans-serif;
     --font-body: var(--font-sans);
     --font-display: var(--font-sans);
     --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;

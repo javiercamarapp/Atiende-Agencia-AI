@@ -202,7 +202,7 @@ test.describe("login: carga con fuentes lentas @humo", () => {
       const pieAntes = await page.locator(".acc-nota").first().boundingBox();
       await page.waitForLoadState("networkidle");
       await page.evaluate(() => document.fonts.ready);
-      await expect.poll(() => page.evaluate(() => document.fonts.check("400 44px Fraunces")), { timeout: 10_000 }).toBe(true);
+      await expect.poll(() => page.evaluate(() => document.fonts.check("600 28px Urbanist")), { timeout: 10_000 }).toBe(true);
       const pieDespues = await page.locator(".acc-nota").first().boundingBox();
       expect(Math.abs(pieDespues!.y - pieAntes!.y), "el pie bajo/subio al llegar la fuente real").toBeLessThanOrEqual(1);
       const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls);
