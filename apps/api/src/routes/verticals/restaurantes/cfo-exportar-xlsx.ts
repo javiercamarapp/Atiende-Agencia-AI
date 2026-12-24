@@ -288,7 +288,7 @@ const ETIQUETA_LINEA: Readonly<Record<LineaId, string>> = {
   renta: "Renta",
   servicios: "Servicios",
   otros: "Otros",
-  ebitda: "EBITDA operativo",
+  ebitda: "Ganancia de operación",
 };
 
 /** Líneas que son resultado de una resta de otras (subtotales): `[destino, +minuendo, -sustraendos...]`. */
@@ -428,7 +428,7 @@ function fechaSerial(d: Date): number {
 function hojaPortada(est: Estilos, usados: Set<string>, v: VistasCfo, a: AlcanceExportacion, generadoEn: Date): Hoja {
   const h = new Hoja(nombreHojaSeguro("Portada", usados), est).ancho([34, 90]);
   const cab = cabeceraDe(v);
-  h.titulo("Reporte del CFO");
+  h.titulo("Reporte de estadísticas");
   h.par("Organización", a.organizacion);
   h.par("Periodo", `${a.desde} a ${a.hasta}`);
   h.par("Alcance", a.alcance.etiqueta);
@@ -535,7 +535,7 @@ function hojaEstadoResultados(est: Estilos, usados: Set<string>, e: EstadoResult
   const total = cols.find((c) => c.clave === "total");
   if (total) {
     if (total.incompleto.length > 0) {
-      h.parrafo(`EBITDA incompleto: faltan ${total.incompleto.map((id) => ETIQUETA_LINEA[id].toLowerCase()).join(", ")}. Se muestra el margen de contribución.`);
+      h.parrafo(`Ganancia de operación incompleta: faltan ${total.incompleto.map((id) => ETIQUETA_LINEA[id].toLowerCase()).join(", ")}. Se muestra el margen de contribución.`);
     }
     for (const n of total.notas) h.parrafo(n);
     h.r += 1;
@@ -856,7 +856,7 @@ function hojaSucursal(est: Estilos, usados: Set<string>, nombre: string, propert
     const fila = h.r;
     escribirEstadoResultados(h, [col], fila, 1, () => "Periodo");
     h.r = fila + 1 + ORDEN_LINEAS.length + 1;
-    if (col.incompleto.length > 0) h.parrafo(`EBITDA incompleto: faltan ${col.incompleto.map((id) => ETIQUETA_LINEA[id].toLowerCase()).join(", ")}.`);
+    if (col.incompleto.length > 0) h.parrafo(`Ganancia de operación incompleta: faltan ${col.incompleto.map((id) => ETIQUETA_LINEA[id].toLowerCase()).join(", ")}.`);
     h.r += 1;
     h.r = escribirRatiosYMemo(h, h.r, col);
   }

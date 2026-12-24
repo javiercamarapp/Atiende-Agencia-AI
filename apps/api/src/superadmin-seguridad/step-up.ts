@@ -74,7 +74,7 @@ export function isSensitiveRoute(method: string, path: string): boolean {
   return SENSITIVE_ROUTES.some((r) => r.method === m && r.pattern.test(path));
 }
 
-export function stepUpRequiredError(message = "Esta acción exige verificar tu código MFA (step-up). Verifica y reintenta."): ApiError {
+export function stepUpRequiredError(message = "Para continuar, confirma que eres tú con el código de tu app de autenticación y vuelve a intentarlo."): ApiError {
   return new ApiError(403, "stepup_required", message);
 }
 

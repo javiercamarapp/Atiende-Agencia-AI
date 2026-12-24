@@ -44,6 +44,8 @@ export interface ConsultaParseada {
   readonly sucursales: readonly string[] | null;
   readonly comparar: CompararCfo;
   readonly granularidad: Granularidad;
+  /** `?ultimo_con_datos=1`: el rango es el de omision; si no tiene ventas, `/resumen` responde con el ultimo que si. */
+  readonly ultimoConDatos: boolean;
 }
 
 export function parsearRango(desde: string | undefined, hasta: string | undefined): { desde: string; hasta: string } {
@@ -71,7 +73,7 @@ export function parsearConsulta(q: (k: string) => string | undefined): ConsultaP
   if (!(COMPARAR_CFO as readonly string[]).includes(comparar)) throw invalido("comparar debe ser periodo_anterior, anio_anterior o mismo_dia_semana_4.");
   const granularidad = q("granularidad") ?? "dia";
   if (!(GRANULARIDADES_CFO as readonly string[]).includes(granularidad)) throw invalido("granularidad debe ser dia, semana o mes.");
-  return { desde, hasta, sucursales: parsearSucursales(q("sucursales")), comparar: comparar as CompararCfo, granularidad: granularidad as Granularidad };
+  return { desde, hasta, sucursales: parsearSucursales(q("sucursales")), comparar: comparar as CompararCfo, granularidad: granularidad as Granularidad, ultimoConDatos: q("ultimo_con_datos") === "1" };
 }
 
 export function parsearOrden(raw: string | undefined): "impacto" | "urgencia" {
@@ -153,7 +155,7 @@ export function parsearConfig(body: unknown): Record<string, number | null> {
   if (entradas.length === 0) throw invalido("No hay cambios que guardar.");
   const out: Record<string, number | null> = {};
   for (const [k, v] of entradas) {
-    if (!Object.hasOwn(RANGOS_CONFIG_CFO, k)) throw invalido(`La llave «${k}» no es una configuración del CFO.`);
+    if (!Object.hasOwn(RANGOS_CONFIG_CFO, k)) throw invalido(`La llave «${k}» no es un ajuste de las estadísticas.`);
     if (k === "comisionTerminalPct" && v === null) {
       out[SNAKE[k]!] = null;
       continue;

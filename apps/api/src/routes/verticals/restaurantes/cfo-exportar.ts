@@ -125,7 +125,7 @@ export function restaurantesCfoExportarRoutes(deps: AppDeps): Hono<CoreAuthHonoE
       if (err instanceof CfoPdfDemasiadasPaginas) throw Errors.payloadTooLarge("El reporte excede las 40 páginas. Acota el rango o las sucursales, o descarga el Excel.");
       if (err instanceof CfoParametroInvalidoError) throw Errors.validation(err.message);
       if (err instanceof CfoSinAccesoError) throw Errors.forbidden(MENSAJE_SIN_ACCESO_CFO);
-      if (err instanceof CfoNoDisponibleError) throw Errors.serviceUnavailable("El CFO todavía no está disponible: falta aplicar la actualización de base de datos correspondiente.");
+      if (err instanceof CfoNoDisponibleError) throw Errors.serviceUnavailable("Las estadísticas todavía no están disponibles en tu cuenta.");
       throw err;
     }
 

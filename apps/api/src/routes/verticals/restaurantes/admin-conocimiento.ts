@@ -292,7 +292,9 @@ export function restaurantesAdminConocimientoRoutes(deps: AppDeps): Hono<CoreAut
     assertVerticalRole(c, STAFF_INVITE_ROLES);
     const { organizationId, branch, repo } = await resolverSucursal(c);
     const estado = await repo.listarAgentesWhatsappApagados(organizationId);
-    return c.json({ disponible: estado.disponible, agenteActivo: !estado.propertyIdsApagados.includes(branch.propertyId) });
+    // Encendido sin numero no contesta nada: el panel lo dice.
+    const numeroConectado = (await repo.resolveActiveWhatsAppPhoneNumberId(organizationId, branch.propertyId)) !== null;
+    return c.json({ disponible: estado.disponible, agenteActivo: !estado.propertyIdsApagados.includes(branch.propertyId), numeroConectado });
   });
 
   app.put(interruptorPath, async (c) => {
@@ -329,7 +331,7 @@ export function restaurantesAdminConocimientoRoutes(deps: AppDeps): Hono<CoreAut
         entidadId: branch.propertyId,
       });
     }
-    return c.json({ disponible: true, agenteActivo: raw.activo });
+    return c.json({ disponible: true, agenteActivo: raw.activo, numeroConectado: (await repo.resolveActiveWhatsAppPhoneNumberId(organizationId, branch.propertyId)) !== null });
   });
 
   return app;
