@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 //
-// PM PR-3 (b)(d): <PedidosPage /> con pedidos para RECOGER -- estados "listo para recoger" / "no recogido",
+// PM PR-3 (b)(d): <MemoryRouter><PedidosPage /></MemoryRouter> con pedidos para RECOGER -- estados "listo para recoger" / "no recogido",
 // aviso OPCIONAL por WhatsApp, canal/propina/hora de recogida visibles y botones acordes al canal.
+import { MemoryRouter } from "react-router-dom";
 import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -90,7 +91,7 @@ describe("nextStatusesForCanal", () => {
 describe("PedidosPage -- pedidos para recoger", () => {
   it("muestra canal, hora de recogida y propina, y NO ofrece repartidor ni 'En camino'", async () => {
     stubFetch({ preparando: [BASE] });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await esperarCarga();
     const text = rendered.container.textContent!;
     expect(rendered.container.querySelector('[data-testid="canal-ord-r1"]')?.textContent).toBe("Recoger");
@@ -104,7 +105,7 @@ describe("PedidosPage -- pedidos para recoger", () => {
 
   it("un pedido a domicilio conserva repartidor y 'En camino' y no ofrece los estados de recoger", async () => {
     stubFetch({ preparando: [{ ...BASE, canal: "domicilio", customerAddress: "Calle 5", propina: null, horaRecogida: null }] });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await esperarCarga();
     // «Asignar repartidor» -> «Confirmar envío» reemplaza al viejo «Marcar En camino» (el envio sigue siendo preparando -> en_camino).
     expect(botones(rendered.container)).toContain("Asignar repartidor");
@@ -114,7 +115,7 @@ describe("PedidosPage -- pedidos para recoger", () => {
 
   it("un pedido historico sin canal se ve como siempre (sin badge de canal)", async () => {
     stubFetch({ preparando: [{ ...BASE, canal: null, propina: null, horaRecogida: null }] });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await esperarCarga();
     expect(rendered.container.querySelector('[data-testid="canal-ord-r1"]')).toBeNull();
     // Sin canal conocido se ofrecen ambos caminos (el servidor valida igual): despacho y «Marcar Listo para recoger».
@@ -124,7 +125,7 @@ describe("PedidosPage -- pedidos para recoger", () => {
 
   it("'Marcar Listo para recoger' avisa al cliente por defecto: PATCH {status} sin notifyCustomer", async () => {
     stubFetch({ preparando: [BASE] });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await esperarCarga();
     const btn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Marcar Listo para recoger")!;
     await act(async () => {
@@ -138,7 +139,7 @@ describe("PedidosPage -- pedidos para recoger", () => {
 
   it("aviso opcional: desmarcar 'Avisar al cliente' manda notifyCustomer:false", async () => {
     stubFetch({ preparando: [BASE] });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await esperarCarga();
     const aviso = opcionDeFila("Avisar al cliente por WhatsApp")!;
     expect(aviso.getAttribute("aria-checked")).toBe("true");
@@ -157,7 +158,7 @@ describe("PedidosPage -- pedidos para recoger", () => {
 
   it("no recogido: aparece en su pestana, con la accion 'Marcar Preparando' (vuelve a cocina)", async () => {
     stubFetch({ no_recogido: [{ ...BASE, status: "no_recogido" }] });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await esperarCarga();
     expect(rendered.container.textContent).toContain("No recogido");
     expect(botones(rendered.container)).toContain("Marcar Preparando");
@@ -166,7 +167,7 @@ describe("PedidosPage -- pedidos para recoger", () => {
 
   it("un pedido recogido en «Listo para recoger» se ve en Recibidas con su chip de estado y la accion «Marcar Entregado»", async () => {
     stubFetch({ listo_para_recoger: [{ ...BASE, status: "listo_para_recoger" }] });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await esperarCarga();
     expect(rendered.container.querySelector('[data-testid="estado-ord-r1"]')?.textContent).toBe("Listo para recoger");
     expect(botones(rendered.container)).toContain("Marcar Entregado");

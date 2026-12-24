@@ -128,6 +128,7 @@ const hoyMock = (turno: string, p: Peticion) => {
 export const rutasOperacionTurno: readonly Ruta[] = [
   { metodo: "GET", patron: RUTAS_OPERACION.hoy.patron, roles: ["owner", "admin", "staff"], manejador: (p) => {
       if (!habilitado(p)) return respuestaNoImplementada();
-      return conContrato(esquemaOperacionHoy, hoyMock(p.query.get("turno") === "dia" ? "dia" : "actual", p));
+      const { ventas, ticketPromedio, ...hoy } = hoyMock(p.query.get("turno") === "dia" ? "dia" : "actual", p);
+      return conContrato(esquemaOperacionHoy, p.persona?.rol === "staff" ? hoy : { ...hoy, ventas, ticketPromedio });
     } },
 ];

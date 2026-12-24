@@ -3,12 +3,11 @@
 // apunta a la MISMA consulta directa que su original (misma herramienta y argumentos: el servidor ejecuta lo mismo).
 import { describe, expect, it } from "vitest";
 import { configEnIdioma, textoSinAccesoEn } from "../src/lib/copiloto/config/idioma.ts";
-import { COPILOTO_RESTAURANTES, COPILOTO_RESTAURANTES_SIN_CFO } from "../src/lib/copiloto/config/restaurantes.ts";
+import { COPILOTO_RESTAURANTES } from "../src/lib/copiloto/config/restaurantes.ts";
 import type { CopilotoConfigVertical } from "../src/lib/copiloto/config/tipos.ts";
 
 const CASOS: readonly [string, CopilotoConfigVertical][] = [
   ["restaurantes", COPILOTO_RESTAURANTES],
-  ["restaurantes (sin cfo.ver)", COPILOTO_RESTAURANTES_SIN_CFO],
 ];
 
 /** Rastros de espanol que no deberian quedar en un texto «en ingles» (acentos, ¿¡ y palabras muy frecuentes). */

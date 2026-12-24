@@ -116,7 +116,10 @@ function calor() {
 
 export const rutasRestaurantesMapas: readonly Ruta[] = [
   { metodo: "GET", patron: `${B}/mapas/en-vivo`, roles: GESTION, manejador: () => enVivo() },
-  { metodo: "GET", patron: `${B}/mapas/resumen`, roles: GESTION, manejador: (p) => resumen(p.query.get("alcance") ?? "sucursal") },
+  { metodo: "GET", patron: `${B}/mapas/resumen`, roles: GESTION, manejador: (p) => {
+      const { ventaEntregadaHoyCentavos, ventaEnCaminoCentavos, ...sinVenta } = resumen(p.query.get("alcance") ?? "sucursal");
+      return p.persona?.rol === "staff" ? sinVenta : { ...sinVenta, ventaEntregadaHoyCentavos, ventaEnCaminoCentavos };
+    } },
   { metodo: "GET", patron: `${B}/mapas/pedidos/:orderId/linea-de-tiempo`, roles: GESTION, manejador: (p) => lineaDeTiempo(String(p.params["orderId"])) },
   { metodo: "GET", patron: `${B}/mapas/calor`, roles: GESTION, manejador: () => calor() },
   { metodo: "GET", patron: `${B}/mapas/carga-cocina`, roles: GESTION, manejador: () => ({ disponible: true, abiertos: 2, capacidadP90: 6, muestras: 31, horaLocal: 14, generadoAt: hace(0) }) },

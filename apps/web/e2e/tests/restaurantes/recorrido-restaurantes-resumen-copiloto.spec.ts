@@ -2,7 +2,6 @@
 // destino; en el Copiloto: pregunta libre, abort con "Detener", historial y rol sin acceso.
 import { expect, test } from "../../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../../helpers/humo.ts";
-import { esMovil } from "../../helpers/navegacion.ts";
 import { BASE, ir } from "../../helpers/recorrido.ts";
 import type { Page } from "@playwright/test";
 
@@ -35,11 +34,20 @@ test.describe("restaurantes: Resumen @recorrido", () => {
     vigilante.verificar();
   });
 
-  test("staff llega al chat desde «Pregúntale» del riel", async ({ page, iniciarSesion }) => {
-    test.skip(esMovil(page), "el riel es de escritorio");
+  test("staff: su Inicio es el tablero de pedidos, sin ventas ni «Pregúntale», y no pide ninguna ruta de ventas", async ({ page, iniciarSesion, mock, vigilante }) => {
     await iniciarSesion("restaurantes", "staff");
+    await mock.limpiarRegistro();
     await ir(page, "");
-    await expect(page.getByTestId("riel-acciones").getByRole("link", { name: "Pregúntale", exact: true })).toHaveAttribute("href", `${BASE}/copiloto`);
+    await expect(main(page).getByText("Pedidos atrasados")).toBeVisible();
+    for (const [nombre, ruta] of [["Nuevo pedido", "/operacion/nuevo"], ["Cola", "/operacion"], ["Viajes", "/operacion/viajes"], ["Turno", "/operacion/turno"]] as const) {
+      await expect(main(page).getByRole("list", { name: "Accesos" }).getByRole("link", { name: new RegExp(`^${nombre}`) })).toHaveAttribute("href", `${BASE}${ruta}`);
+    }
+    await expect(page.locator('a[href$="/copiloto"]')).toHaveCount(0);
+    expect(await mock.buscar({ ruta: /\/(kpis|chat-datos|resumen\/config|customers\/kpis)/ })).toEqual([]);
+    await ir(page, "/copiloto");
+    await expect(page.getByText("Solo para dueño o administrador")).toBeVisible();
+    expect(await mock.buscar({ ruta: /chat-datos/ })).toEqual([]);
+    vigilante.verificar();
   });
 });
 

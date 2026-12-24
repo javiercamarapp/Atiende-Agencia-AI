@@ -216,7 +216,7 @@ describe("Pedidos (restaurantes) — cancelar pedido con motivo de la lista cerr
       if (method === "PATCH" && url.endsWith("/status")) return jsonResponse({ order: { ...PEDIDO, status: "cancelado" } });
       return null;
     });
-    rendered = renderComponent(<PedidosPage {...ctx()} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...ctx()} /></MemoryRouter>);
     await esperar();
     const boton = ([...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Cancelar pedido")) ?? opcionDeFila("Cancelar pedido"))!;
     click(boton);

@@ -220,16 +220,21 @@ describe("Inicio de restaurantes", () => {
     expect(enlace("3 conversaciones")).toBe("/restaurantes/demo/conversaciones");
   });
 
-  it("agentes: con llamadas da las de hoy y del mes; sin la lectura de voz no inventa cifras; el staff no recibe el enlace al agente", async () => {
+  it("agentes: con llamadas da las de hoy y del mes; sin la lectura de voz no inventa cifras; una cuenta sin voz no la ve ni la consulta", async () => {
     stubFetch({ voz: true });
     await montar();
     expect(texto()).toContain("4 llamadas hoy");
     expect(enlace("Agente de voz")).toBe("/restaurantes/demo/agente-voz");
     rendered!.unmount();
     stubFetch({});
-    await montar({ ...CTX, role: "staff" });
+    await montar();
     expect(texto()).not.toContain("llamadas hoy");
-    expect(enlace("Agente de voz")).toBe("/restaurantes/demo/conversaciones");
+    rendered!.unmount();
+    stubFetch({ voz: true });
+    await montar({ ...CTX, capacidades: { voz: false, transferencias: false } });
+    expect(enlace("Agente de voz")).toBeUndefined();
+    expect(texto()).not.toContain("Ventas por llamada");
+    expect([peticiones("/admin/voz/kpi"), peticiones("canal=voz"), peticiones("transferencia")]).toEqual([0, 0, 0]);
   });
 
   it("horas ahorradas: sin configurar no hay cifra; con minutos aplica la fórmula; ilegible ofrece reintentar", async () => {
@@ -250,12 +255,23 @@ describe("Inicio de restaurantes", () => {
     expect(peticiones("/admin/resumen/config")).toBe(2);
   });
 
-  it("solo dueño y administración pueden configurar horas y metas", async () => {
-    stubFetch({});
-    await montar();
-    expect(texto()).toContain("Configurar horas y metas");
-    rendered!.unmount();
+  it("el personal recibe el tablero operativo: pedidos por estado, atrasados, pendientes, repartidores y accesos, sin tocar rutas de ventas", async () => {
+    const pedido = (numero: number, estado: string, semaforo: string, mas: object = {}) => ({ id: `o${numero}`, numero, estado, canal: "domicilio", origen: "whatsapp", clienteNombre: "Ana R.", resumenItems: "2 tacos", total: 90, creadoEn: "2026-12-24T18:00:00.000Z", aceptadoEn: null, listoAt: null, salioAt: null, repartidorId: null, sinAviso: false, minutos: 50, semaforo, accionesDisponibles: [], ...mas });
+    fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/operacion/cola")) return jsonResponse({ pedidos: [pedido(1, "pending", "verde"), pedido(2, "preparando", "rojo"), pedido(3, "preparando", "verde", { listoAt: "x" }), pedido(4, "problema", "rojo")], conteos: {}, actualizadoEn: "x" });
+      if (url.includes("/operacion/viajes")) return jsonResponse({ porSalir: [], enCamino: [], recientes: [], repartidores: [{ id: "r1", nombre: "Luis", activos: 2, disponible: true, sugerido: false }], actualizadoEn: "x" });
+      if (url.includes("/agregados")) return jsonResponse({ disponible: true, pendientes: 2, agregados: [] });
+      if (url.includes("/admin/orders?")) return jsonResponse({ orders: [{ id: "t1" }], nextCursor: null });
+      if (url.includes("/admin/conversaciones")) return jsonResponse({ disponible: true, total: 0, items: [] });
+      throw new Error(`fetch inesperado en el test: ${url}`);
+    });
+    vi.stubGlobal("fetch", fetchMock);
     await montar({ ...CTX, role: "staff" });
-    expect(texto()).not.toContain("Configurar horas y metas");
+    await esperarCarga();
+    for (const x of ["#2 · Ana R.", "50 min", "2 agregados por validar", "1 transferencia por verificar", "1 pedido con incidencia", "Lleva 2 pedidos"]) expect(texto(), x).toContain(x);
+    expect(texto()).not.toContain("#4 · Ana R.");
+    expect(texto()).not.toContain("$");
+    expect([enlace("Nuevo pedido"), enlace("Cola"), enlace("Viajes"), enlace("Turno")]).toEqual(["/operacion/nuevo", "/operacion", "/operacion/viajes", "/operacion/turno"].map((r) => `/restaurantes/demo${r}`));
+    expect(fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => /kpis|chat-datos|resumen|voz/.test(u))).toEqual([]);
   });
 });

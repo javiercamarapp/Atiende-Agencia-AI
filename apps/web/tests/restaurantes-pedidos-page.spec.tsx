@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 //
-// <PedidosPage /> (UNI-R1): el tablero de despacho del repo suelto sobre las llamadas REALES del monorepo. `fetch` global mockeado por ruta contra
+// <MemoryRouter><PedidosPage /></MemoryRouter> (UNI-R1): el tablero de despacho del repo suelto sobre las llamadas REALES del monorepo. `fetch` global mockeado por ruta contra
 // orders-client.ts/staff-client.ts/branches-client.ts (nunca se mockea el modulo completo); reloj fijo (solo `Date`) para las horas, el ETA y
 // «Demorado». Se afirma la peticion exacta (metodo, ruta, cuerpo) y el efecto en pantalla.
+import { MemoryRouter } from "react-router-dom";
 import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -104,7 +105,7 @@ function stubFetch(handlers: Handlers) {
 }
 
 function renderPage(ctx: RestaurantesShellContext = CTX): RenderedComponent {
-  return renderComponent(<PedidosPage {...ctx} />);
+  return renderComponent(<MemoryRouter><PedidosPage {...ctx} /></MemoryRouter>);
 }
 
 async function esperarCarga(): Promise<void> {
@@ -122,6 +123,20 @@ const llamadas = (metodo: string, fin: string) => fetchMock.mock.calls.filter(([
 const cuerpoDe = (llamada: unknown[]) => JSON.parse(String((llamada[1] as RequestInit).body));
 
 describe("PedidosPage: marco y estados", () => {
+  it("la Cola se abre desde aquí; una cuenta que no recibe transferencias no ve ese filtro ni lo consulta", async () => {
+    stubFetch({ byStatus: {} });
+    rendered = renderPage();
+    await esperarCarga();
+    expect([...rendered.container.querySelectorAll("a")].find((a) => a.textContent === "Cola")?.getAttribute("href")).toBe(`/restaurantes/${CTX.orgSlug}/operacion`);
+    expect(boton("Transferencia por verificar")).toBeDefined();
+    rendered.unmount();
+    fetchMock.mockClear();
+    rendered = renderPage({ ...CTX, capacidades: { transferencias: false } });
+    await esperarCarga();
+    expect(boton("Transferencia por verificar")).toBeUndefined();
+    expect(fetchMock.mock.calls.filter(([u]) => String(u).includes("transferencia"))).toEqual([]);
+  });
+
   it("muestra el estado de carga primero", async () => {
     stubFetch({ byStatus: {} });
     rendered = renderPage();

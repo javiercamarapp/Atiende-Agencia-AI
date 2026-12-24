@@ -20,7 +20,7 @@ export const DESTINOS: readonly Destino[] = [
   { sub: "", nombre: "Resumen", soloGestion: false },
   // Rediseño estilo Skipper + Rappi (14-dic-2026): En vivo (todos) y Horarios (gestion).
   { sub: "/en-vivo", nombre: "En vivo", soloGestion: false },
-  { sub: "/copiloto", nombre: "Copiloto", soloGestion: false },
+  { sub: "/copiloto", nombre: "Copiloto", soloGestion: true },
   { sub: "/general", nombre: "Resumen general", soloGestion: true },
   { sub: "/cfo", nombre: "CFO", soloGestion: true },
   { sub: "/operacion/agregados", nombre: "Agregados", soloGestion: false },

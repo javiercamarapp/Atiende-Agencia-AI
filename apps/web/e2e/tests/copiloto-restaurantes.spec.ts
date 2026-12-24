@@ -36,7 +36,7 @@ test.describe("copiloto de restaurantes @copiloto", () => {
   });
 
   test("el historial lista la conversacion guardada, empieza un chat nuevo y la reabre", async ({ page, iniciarSesion, mock, vigilante }) => {
-    await iniciarSesion("restaurantes", "staff");
+    await iniciarSesion("restaurantes", "admin");
     await page.goto(RUTA);
     await afirmarPantallaSana(page, "copiloto");
     await page.getByRole("button", { name: PREGUNTA }).click();

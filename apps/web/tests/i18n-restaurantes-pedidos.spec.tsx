@@ -3,6 +3,7 @@
 // i18n ES/EN — restaurantes (Resumen y Pedidos). Con la consola en espanol el DOM es identico al de sin proveedor (nadie que no
 // elija EN ve un byte distinto); con EN el tablero de Pedidos sale en ingles natural, sin claves crudas, y los datos
 // del cliente (nombre, sucursal, productos) quedan tal cual.
+import { MemoryRouter } from "react-router-dom";
 import { act } from "react";
 import type { ReactElement } from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
@@ -99,10 +100,10 @@ const CLAVE_CRUDA = /\brestaurantes\.[a-z]+\.[A-Za-z0-9.]+/;
 
 describe("Pedidos ES/EN", () => {
   it("en espanol el DOM es identico con y sin IdiomaProvider", async () => {
-    const sin = await htmlDe(<PedidosPage {...CTX} />);
+    const sin = await htmlDe(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     const con = await htmlDe(
       <IdiomaProvider idiomaInicial="es">
-        <PedidosPage {...CTX} />
+        <MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>
       </IdiomaProvider>,
     );
     const sinIds = (h: string) => h.replace(/radix-[^"]*|(?<=(?:id|for|name|aria-[a-z]+)=")[^"]*:r[^"]*/g, "");
@@ -114,7 +115,7 @@ describe("Pedidos ES/EN", () => {
   it("en ingles el tablero sale en ingles y los datos del cliente quedan tal cual", async () => {
     const c = await montar(
       <IdiomaProvider idiomaInicial="en">
-        <PedidosPage {...CTX} />
+        <MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>
       </IdiomaProvider>,
     );
     const texto = c.textContent ?? "";

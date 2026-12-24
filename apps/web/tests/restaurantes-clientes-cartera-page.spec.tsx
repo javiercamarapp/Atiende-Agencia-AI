@@ -208,6 +208,16 @@ describe("ClientesListPage -- cartera por nivel", () => {
 });
 
 describe("ClientesListPage -- importar clientes", () => {
+  it("el personal ve la cartera sin cifras ni orden por gasto, y no consulta las rutas de ventas", async () => {
+    stub();
+    montar({ ...CTX, role: "staff" });
+    await esperar();
+    expect(rendered!.container.querySelector('[data-testid="cartera-kpis"]')).toBeNull();
+    expect(rendered!.container.querySelector('[data-testid="distribucion-tier"]')).toBeNull();
+    expect(rendered!.container.querySelector('option[value="gastado"]')).toBeNull();
+    expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.filter(([u]) => /kpis/.test(String(u)))).toEqual([]);
+  });
+
   it("el repartidor/rol sin gestion no ve el boton; owner y staff si", async () => {
     stub();
     montar({ ...CTX, role: "repartidor" });

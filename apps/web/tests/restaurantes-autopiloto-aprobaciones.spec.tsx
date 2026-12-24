@@ -3,6 +3,7 @@
 // Autopiloto (migracion 050) en el panel: pestana "Por aprobar" de Pedidos con aprobacion de un clic, motivo de lista cerrada, compensaciones,
 // estados honestos (base sin migrar, vacio, error), reglas por sucursal (solo owner/admin) y "Agotado hasta manana" en Productos. Cada boton llama al
 // endpoint REAL: aqui se afirma la peticion exacta y el efecto en pantalla, no solo que el boton exista.
+import { MemoryRouter } from "react-router-dom";
 import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -121,7 +122,7 @@ const posts = () => fetchMock.mock.calls.filter(([url, init]) => /\/resolver$/.t
 const cuerpo = (i = 0) => JSON.parse(String((posts()[i]![1] as RequestInit).body));
 
 async function abrirPorAprobar(role = "owner") {
-  rendered = renderComponent(<PedidosPage {...ctx(role)} />);
+  rendered = renderComponent(<MemoryRouter><PedidosPage {...ctx(role)} /></MemoryRouter>);
   await esperar();
   // «Por aprobar» es un filtro (chip) dentro de «Órdenes recibidas».
   click(botones().find((b) => b.textContent?.includes("Por aprobar"))!);
@@ -276,7 +277,7 @@ describe("Pedidos: pestana Por aprobar", () => {
 describe("Tiempo prometido hoy", () => {
   it("muestra el tiempo por canal (aprendido o fijo del dueno) y avisa la alta carga", async () => {
     stub({ solicitudes: [], disponible: true, saturado: true });
-    rendered = renderComponent(<PedidosPage {...ctx("owner")} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...ctx("owner")} /></MemoryRouter>);
     await esperar();
     await abrirHerramientas();
     const linea = document.body.querySelector('[data-testid="tiempo-prometido"]')!.textContent!;
@@ -292,7 +293,7 @@ describe("Historial del pedido", () => {
 
   it("muestra quien movio el pedido, de que estado a cual, cuando y el motivo de la lista cerrada", async () => {
     stub({ solicitudes: [], disponible: true, pedidosPendientes: [PEDIDO] });
-    rendered = renderComponent(<PedidosPage {...ctx("owner")} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...ctx("owner")} /></MemoryRouter>);
     await esperar();
     click(opcionDeFila("Historial")!);
     await esperar();
@@ -306,7 +307,7 @@ describe("Historial del pedido", () => {
 
   it("base sin migrar: estado honesto", async () => {
     stub({ solicitudes: [], disponible: true, pedidosPendientes: [PEDIDO], historialDisponible: false });
-    rendered = renderComponent(<PedidosPage {...ctx("owner")} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...ctx("owner")} /></MemoryRouter>);
     await esperar();
     click(opcionDeFila("Historial")!);
     await esperar();
@@ -317,13 +318,13 @@ describe("Historial del pedido", () => {
 describe("Reglas del autopiloto", () => {
   it("solo owner/admin ven el boton; el staff de piso no", async () => {
     stub({ solicitudes: [], disponible: true });
-    rendered = renderComponent(<PedidosPage {...ctx("staff")} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...ctx("staff")} /></MemoryRouter>);
     await esperar();
     await abrirHerramientas();
     expect(boton("Reglas del autopiloto")).toBeUndefined();
     rendered.unmount();
     stub({ solicitudes: [], disponible: true });
-    rendered = renderComponent(<PedidosPage {...ctx("admin")} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...ctx("admin")} /></MemoryRouter>);
     await esperar();
     await abrirHerramientas();
     expect(boton("Reglas del autopiloto")).toBeDefined();
@@ -331,7 +332,7 @@ describe("Reglas del autopiloto", () => {
 
   it("muestra los valores seguros por omision (cancelacion y aceptacion automaticas apagadas) y el estado honesto de plantillas y POS", async () => {
     stub({ solicitudes: [], disponible: true });
-    rendered = renderComponent(<PedidosPage {...ctx("owner")} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...ctx("owner")} /></MemoryRouter>);
     await esperar();
     await abrirHerramientas();
     click(boton("Reglas del autopiloto")!);
@@ -347,7 +348,7 @@ describe("Reglas del autopiloto", () => {
 
   it("valida rangos antes de llamar y guarda con PUT .../autopiloto/config", async () => {
     stub({ solicitudes: [], disponible: true });
-    rendered = renderComponent(<PedidosPage {...ctx("owner")} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...ctx("owner")} /></MemoryRouter>);
     await esperar();
     await abrirHerramientas();
     click(boton("Reglas del autopiloto")!);

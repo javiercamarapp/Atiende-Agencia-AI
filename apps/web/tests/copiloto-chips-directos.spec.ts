@@ -4,13 +4,12 @@
 import { describe, expect, it } from "vitest";
 import { parseArgs, type DataChatCatalog } from "@atiende/agent-core/data-chat";
 import { buildRestaurantesDataChatCatalog } from "@atiende/domain-restaurantes";
-import { COPILOTO_RESTAURANTES, COPILOTO_RESTAURANTES_SIN_CFO } from "../src/lib/copiloto/config/restaurantes.ts";
+import { COPILOTO_RESTAURANTES } from "../src/lib/copiloto/config/restaurantes.ts";
 import type { CopilotoConfigVertical } from "../src/lib/copiloto/config/tipos.ts";
 
 const stub = {} as never;
 const CASOS: readonly [string, CopilotoConfigVertical, DataChatCatalog][] = [
   ["restaurantes", COPILOTO_RESTAURANTES, buildRestaurantesDataChatCatalog(stub, { verticalRole: "owner" })],
-  ["restaurantes (sin cfo.ver)", COPILOTO_RESTAURANTES_SIN_CFO, buildRestaurantesDataChatCatalog(stub, { verticalRole: "staff" })],
 ];
 
 describe.each(CASOS)("chips directos de %s", (_vertical, config, catalog) => {

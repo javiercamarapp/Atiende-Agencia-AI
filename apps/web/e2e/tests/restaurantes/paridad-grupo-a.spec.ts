@@ -94,12 +94,3 @@ test.describe("restaurantes paridad grupo A: Resumen, teclado del dialogo de con
     // no se afirma aqui para no duplicarlo ni esconderlo: cuando se arregle ese defecto, esos test.fail avisaran.
   });
 });
-
-test.describe("restaurantes paridad grupo A: Resumen como staff @recorrido", () => {
-  test("el staff ve las horas y no puede configurarlas", async ({ page, iniciarSesion }) => {
-    await iniciarSesion("restaurantes", "staff");
-    await ir(page, "");
-    await expect(main(page).getByText("Horas de atención ahorradas", { exact: true })).toBeVisible();
-    await expect(main(page).getByRole("button", { name: "Configurar horas y metas" })).toHaveCount(0);
-  });
-});

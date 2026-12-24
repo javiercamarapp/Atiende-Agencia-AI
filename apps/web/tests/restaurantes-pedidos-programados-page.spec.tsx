@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 //
-// R-11 -- pestana "Programados" y tiempo real de <PedidosPage />: lista de programados, base sin migrar,
+// R-11 -- pestana "Programados" y tiempo real de <MemoryRouter><PedidosPage /></MemoryRouter>: lista de programados, base sin migrar,
 // adelantar/cancelar, y el sondeo (backoff ante fallos, pausa con la pestana oculta, un pedido nuevo recarga y
 // avisa). Reloj falso solo para setTimeout/Date (nunca setInterval).
+import { MemoryRouter } from "react-router-dom";
 import { opcionDeFila } from "./test-utils/fila-pedido.ts";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -113,7 +114,7 @@ describe("pestana Programados", () => {
   it("lista los programados con su hora, la cuenta regresiva y a que hora entran a cocina", async () => {
     const programados = [pedido("p1", { status: "programado", programadoPara: "2026-10-02T20:00:00.000Z", canal: "recoger" })];
     stubFetch({ pending: [], programados, programadosDisponible: true, fallar: false });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await asentar();
     abrirPestana("Programados");
     await asentar();
@@ -127,7 +128,7 @@ describe("pestana Programados", () => {
 
   it("estado vacio explicito y, si la base no esta migrada, un mensaje honesto (nunca un error)", async () => {
     stubFetch({ pending: [], programados: [], programadosDisponible: true, fallar: false });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await asentar();
     abrirPestana("Programados");
     await asentar();
@@ -135,7 +136,7 @@ describe("pestana Programados", () => {
     rendered.unmount();
 
     stubFetch({ pending: [], programados: [], programadosDisponible: false, fallar: false });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await asentar();
     abrirPestana("Programados");
     await asentar();
@@ -144,7 +145,7 @@ describe("pestana Programados", () => {
 
   it("'Enviar a cocina ahora' manda PATCH status:'pending'", async () => {
     stubFetch({ pending: [], programados: [pedido("p1", { status: "programado", programadoPara: "2026-10-02T20:00:00.000Z" })], programadosDisponible: true, fallar: false });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await asentar();
     abrirPestana("Programados");
     await asentar();
@@ -159,7 +160,7 @@ describe("pestana Programados", () => {
 
   it("'Cancelar pedido' pide confirmacion antes de llamar a la API", async () => {
     stubFetch({ pending: [], programados: [pedido("p1", { status: "programado", programadoPara: "2026-10-02T20:00:00.000Z" })], programadosDisponible: true, fallar: false });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await asentar();
     abrirPestana("Programados");
     await asentar();
@@ -177,7 +178,7 @@ describe("sondeo de pedidos nuevos", () => {
   it("consulta cada 20 s solo los pendientes; un pedido nuevo recarga la lista y muestra el aviso (el primero NO avisa)", async () => {
     const estado: Estado = { pending: [pedido("a")], programados: [], programadosDisponible: true, fallar: false };
     stubFetch(estado);
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await asentar();
     const base = llamadasPending();
     await avanzar(20_000); // primera consulta del sondeo: fija la linea base, sin aviso
@@ -192,7 +193,7 @@ describe("sondeo de pedidos nuevos", () => {
   it("backoff: tras un fallo espera el doble y lo muestra; al recuperarse vuelve al intervalo base", async () => {
     const estado: Estado = { pending: [], programados: [], programadosDisponible: true, fallar: false };
     stubFetch(estado);
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await asentar();
     estado.fallar = true;
     await avanzar(20_000);
@@ -208,7 +209,7 @@ describe("sondeo de pedidos nuevos", () => {
 
   it("con la pestana oculta no consulta; al volver visible consulta de inmediato", async () => {
     stubFetch({ pending: [], programados: [], programadosDisponible: true, fallar: false });
-    rendered = renderComponent(<PedidosPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><PedidosPage {...CTX} /></MemoryRouter>);
     await asentar();
     Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" });
     act(() => {
