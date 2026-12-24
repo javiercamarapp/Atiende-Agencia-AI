@@ -8,9 +8,9 @@ import type { ModuloEs } from "../tipos.ts";
 export const nav = {
   // Comunes
   "nav.resumen": "Resumen",
-  "nav.resumenGeneral": "Resumen general",
+  "nav.resumenGeneral": "Todo el grupo",
   "nav.copiloto": "Copiloto",
-  "nav.cfo": "CFO",
+  "nav.cfo": "Estadísticas",
   "nav.operacion": "Operación",
   "nav.catalogo": "Catálogo",
   "nav.clientes": "Clientes",

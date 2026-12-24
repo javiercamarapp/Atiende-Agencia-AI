@@ -22,6 +22,8 @@ export interface CfoPaginaProps {
   readonly abrirPedidos: (filtro: FiltroPedidosDetalle) => void;
   /** Slugs de las pestañas registradas: una acción que apunta a otra no se enlaza (no hay enlaces muertos). */
   readonly pestanasDisponibles: ReadonlySet<string>;
+  /** La cuenta no tiene ningún número de WhatsApp conectado. */
+  readonly sinWhatsapp?: boolean;
 }
 
 const CLAVES_TEXTO = ["canal", "source", "status", "payment_method", "producto_ref"] as const;

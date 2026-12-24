@@ -124,6 +124,17 @@ export function filtrosPorDefecto(hoy: string): FiltrosCfo {
   return { desde: r.desde, hasta: r.hasta, sucursales: null, comparar: "periodo_anterior", vista: "total" };
 }
 
+/** ¿El enlace ya trae un rango válido? Si no, el rango es el de omisión y la pantalla puede moverlo a donde haya datos. */
+export function rangoElegido(sp: URLSearchParams): boolean {
+  return errorDeRango(sp.get("desde") ?? "", sp.get("hasta") ?? "") === null;
+}
+
+/** El último periodo del mismo largo con datos, si `r` quedó entero después de la última venta. `null` = `r` está bien. */
+export function ultimoPeriodoConDatos(r: { readonly desde: string; readonly hasta: string }, ultimoDia: string | null): { readonly desde: string; readonly hasta: string } | null {
+  if (ultimoDia === null || ultimoDia >= r.desde) return null;
+  return { desde: sumarDias(ultimoDia, 1 - diasEntre(r.desde, r.hasta)), hasta: ultimoDia };
+}
+
 /** Valida un rango como lo hace el API (fechas reales, desde <= hasta, máx. 400 días). Devuelve el mensaje de error o null. */
 export function errorDeRango(desde: string, hasta: string): string | null {
   if (!fechaValida(desde) || !fechaValida(hasta)) return tr("restaurantes.cfo.rango.fechasInvalidas");

@@ -9,13 +9,13 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ClipboardList, Lock, Receipt, Sparkles, Store, Wallet, XCircle } from "lucide-react";
-import { Button, Card, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, PageHeader, RadioSegmentado, StatCard, cn, useT } from "@atiende/ui";
+import { Button, Callout, Card, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, PageHeader, RadioSegmentado, StatCard, cn, useT } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { general } from "@atiende/ui/i18n/general";
 import type { ResumenVista } from "@atiende/domain-restaurantes/cfo";
 import { CfoNoDisponibleError, CfoSinAccesoError, fetchResumen, type ContextoCfo } from "../cfo/cfo-client.ts";
 import { enlaceDeAccion } from "../cfo/contexto.ts";
-import { ATAJOS_RANGO, atajoActivo, escribirFiltros, hoyLocal, leerFiltros, type FiltrosCfo } from "../cfo/filtros-url.ts";
+import { ATAJOS_RANGO, atajoActivo, escribirFiltros, hoyLocal, leerFiltros, rangoElegido, type FiltrosCfo } from "../cfo/filtros-url.ts";
 import { PAGINAS_CFO } from "../cfo/paginas.ts";
 import { puedeEn } from "../lib/permisos.ts";
 import { ATAJOS_RESUMEN_GENERAL, armarAtencion, armarComparativo, armarEstadoDatos, sucursalLider, variacionDe, type AtajoResumenGeneral, type FilaComparativo } from "../lib/resumen-general.ts";
@@ -52,7 +52,7 @@ export function ResumenGeneralPage(props: ResumenGeneralPageProps) {
   return <ResumenGeneralConAcceso {...props} />;
 }
 
-function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetchImpl, hoy: hoyProp }: ResumenGeneralPageProps) {
+function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capacidades, fetchImpl, hoy: hoyProp }: ResumenGeneralPageProps) {
   const t = useT(general);
   const f = useFormatos();
   const navigate = useNavigate();
@@ -60,6 +60,8 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
   const hoy = hoyProp ?? hoyLocal();
   // Siempre toda la organizacion (las sucursales que permite la membresia): el filtro de sucursal del CFO no aplica aqui.
   const filtros: FiltrosCfo = { ...leerFiltros(sp, hoy), sucursales: null, vista: "total" };
+  // Sin rango en el enlace, el de omision puede moverse al ultimo periodo con datos (lo decide y lo dice el servidor); el elegido nunca.
+  const elegido = rangoElegido(sp);
   const base = `/restaurantes/${encodeURIComponent(orgSlug)}`;
   const api = useMemo<ContextoCfo>(() => ({ fetchImpl: fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a)), apiBaseUrl, token, propertyId }), [fetchImpl, apiBaseUrl, token, propertyId]);
   const [carga, setCarga] = useState<Carga>({ fase: "cargando" });
@@ -69,7 +71,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
   useEffect(() => {
     let vigente = true;
     setCarga({ fase: "cargando" });
-    fetchResumen(api, filtros, "impacto").then(
+    fetchResumen(api, filtros, "impacto", !elegido).then(
       (d) => vigente && setCarga({ fase: "listo", d }),
       (e: unknown) => {
         if (!vigente) return;
@@ -82,9 +84,8 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
       vigente = false;
     };
     // `filtros` se deriva de la URL en cada render: la carga depende solo del rango y de la API.
-  }, [api, filtros.desde, filtros.hasta, filtros.comparar, intento]);
+  }, [api, filtros.desde, filtros.hasta, filtros.comparar, elegido, intento]);
 
-  const atajo = atajoActivo(filtros.desde, filtros.hasta, hoy);
   const elegirAtajo = (id: string) => {
     const r = ATAJOS_RANGO.find((a) => a.id === id)?.rango(hoy);
     if (r) setSp(escribirFiltros(new URLSearchParams(sp), { ...filtros, ...r }), { replace: true });
@@ -100,7 +101,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
 
   const dinero = (centavos: number | null) => (centavos === null ? null : f.moneda(centavos / 100, { decimales: 0 }));
   const fecha = (dia: string, estilo: "diaMes" | "media") => f.fecha(`${dia}T12:00:00`, estilo);
-  const rango = filtros.desde === filtros.hasta ? fecha(filtros.hasta, "media") : `${fecha(filtros.desde, "diaMes")} – ${fecha(filtros.hasta, "media")}`;
+  const textoRango = (r: { readonly desde: string; readonly hasta: string }) => (r.desde === r.hasta ? fecha(r.hasta, "media") : `${fecha(r.desde, "diaMes")} – ${fecha(r.hasta, "media")}`);
 
   if (carga.fase === "cargando") return <PageContainer><EstadoCargando etiqueta={t("general.cargando")} /></PageContainer>;
   if (carga.fase === "sin_acceso") return <PageContainer><EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} tituloNivel1 /></PageContainer>;
@@ -108,6 +109,11 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
   if (carga.fase === "error") return <PageContainer><EstadoError titulo={t("general.error.titulo")} mensaje={t("general.error.mensaje")} onReintentar={() => setIntento((n) => n + 1)} /></PageContainer>;
 
   const { d } = carga;
+  // Lo que se ve es lo que respondio el servidor: puede ser otro periodo que el de omision.
+  const visto = d.periodoPedido ? { desde: d.periodo.desde, hasta: d.periodo.hasta } : filtros;
+  const rango = textoRango(visto);
+  const atajo = atajoActivo(visto.desde, visto.hasta, hoy);
+  const avisoUltima = d.sinVentasNuevas ? t(capacidades?.whatsapp === false ? "general.ultimaVenta.conectar" : "general.ultimaVenta", { fecha: fecha(d.sinVentasNuevas.ultimaVenta, "media") }) : null;
   const comparativo = armarComparativo(d);
   const estado = armarEstadoDatos(d);
   const atencion = armarAtencion(d.hallazgos);
@@ -140,6 +146,12 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
         }
       />
 
+        {(d.periodoPedido || avisoUltima) && (
+          <Callout tone="info" data-testid="resumen-general-ultima-venta">
+            {[d.periodoPedido ? t("general.periodoPedido", { pedido: textoRango(d.periodoPedido), rango }) : null, avisoUltima].filter(Boolean).join(" ")}
+          </Callout>
+        )}
+
         <Card className="flex flex-wrap items-center gap-x-5 gap-y-1 px-3.5 py-2.5 text-xs" data-testid="resumen-general-datos" aria-label={t("general.datos.etiqueta")}>
           <span>
             <span className="text-muted-foreground">{t("general.datos.fuentes")}</span> <strong className="font-semibold">{t("general.datos.fuentesValor", { con: estado.conDatos, total: estado.total })}</strong>
@@ -154,7 +166,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
         <div aria-label={t("general.kpis.etiqueta")} role="group" className="kpis">
           <StatCard tono="dark" icon={Wallet} label={d.titular.etiqueta} value={totalTexto ?? ""} sinDato={totalTexto ? undefined : t("general.kpi.sinDato")} delta={delta(d.titular.origen === "softrestaurant" ? "ventas_negocio_sr" : "ventas_netas")} deltaNota={t("general.kpi.vsAnterior")} />
           {d.titular.origen === "softrestaurant" ? (
-            <StatCard icon={Sparkles} label={t("general.kpi.ventasAgente")} value={dinero(k("ventas_netas")) ?? ""} sinDato={k("ventas_netas") === null ? t("general.kpi.sinDato") : undefined} delta={delta("ventas_netas")} deltaNota={t("general.kpi.vsAnterior")} />
+            <StatCard icon={Sparkles} label={t(comparativo.conOtrasVentas ? "general.kpi.ventas" : "general.kpi.ventasAgente")} value={dinero(k("ventas_netas")) ?? ""} sinDato={k("ventas_netas") === null ? t("general.kpi.sinDato") : undefined} delta={delta("ventas_netas")} deltaNota={t("general.kpi.vsAnterior")} />
           ) : (
             <StatCard icon={XCircle} label={t("general.kpi.cancelacion")} value={k("cancelacion_pct") === null ? "" : `${k("cancelacion_pct")}%`} sinDato={k("cancelacion_pct") === null ? t("general.kpi.sinDato") : undefined} delta={delta("cancelacion_pct")} deltaNota={t("general.kpi.vsAnterior")} />
           )}
@@ -171,7 +183,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
               {atencion.total > atencion.avisos.length && <Link className="text-xs font-medium text-primary hover:underline" to={`${base}/cfo/resumen`}>{t("general.atencion.verTodo")}</Link>}
             </div>
             {atencion.avisos.length === 0 ? (
-              <p className="text-ui text-muted-foreground">{t("general.atencion.vacio")}</p>
+              <p className="text-ui text-muted-foreground">{avisoUltima ?? t("general.atencion.vacio")}</p>
             ) : (
               <ul className="divide-y divide-border">
                 {atencion.avisos.map((a) => {
@@ -231,6 +243,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
             columnas={[
               { id: "sucursal", encabezado: t("general.col.sucursal"), principal: true, celda: (fila) => (fila.activa ? fila.nombre : `${fila.nombre} (${t("general.fila.inactiva")})`) },
               ...(comparativo.conVentasNegocio ? [{ id: "negocio", encabezado: t("general.col.ventasNegocio"), alinear: "right" as const, className: "tabular-nums", celda: (fila: FilaComparativo) => dinero(fila.ventasNegocio) ?? "—" }] : []),
+              ...(comparativo.conOtrasVentas ? [{ id: "ventas", encabezado: t("general.col.ventas"), alinear: "right" as const, className: "tabular-nums", celda: (fila: FilaComparativo) => dinero(fila.ventas) ?? "—" }] : []),
               { id: "agente", encabezado: t("general.col.ventasAgente"), alinear: "right", className: "tabular-nums", celda: (fila) => dinero(fila.ventasAgente) ?? "—" },
               { id: "pedidos", encabezado: t("general.col.pedidos"), alinear: "right", className: "tabular-nums", celda: (fila) => (fila.pedidos === null ? "—" : f.numero(fila.pedidos)) },
               { id: "ticket", encabezado: t("general.col.ticket"), alinear: "right", className: "tabular-nums", celda: (fila) => dinero(fila.ticket) ?? "—" },

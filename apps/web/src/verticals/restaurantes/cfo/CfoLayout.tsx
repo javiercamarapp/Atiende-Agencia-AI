@@ -11,7 +11,7 @@ import { puedeEn } from "../lib/permisos.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { CfoExportarNoDisponibleError, descargarExportacionCfo, fetchAlcance, guardarArchivo, type ContextoCfo, type FormatoExportacionCfo } from "./cfo-client.ts";
 import { aplicarDrill, filtroDeParams, pedidosAbiertos, quitarDrill, type CfoPaginaProps } from "./contexto.ts";
-import { escribirFiltros, hoyLocal, leerFiltros, type FiltrosCfo } from "./filtros-url.ts";
+import { escribirFiltros, etiquetaRango, hoyLocal, leerFiltros, rangoElegido, ultimoPeriodoConDatos, type FiltrosCfo } from "./filtros-url.ts";
 import { FiltrosCfoBarra } from "./FiltrosCfo.tsx";
 import { PAGINAS_CFO, SLUG_INICIAL_CFO } from "./paginas.ts";
 import { PedidosDrill } from "./PedidosDrill.tsx";
@@ -30,7 +30,7 @@ export function CfoLayout(props: CfoLayoutProps) {
   return <CfoLayoutConAcceso {...props} />;
 }
 
-function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, fetchImpl, hoy }: CfoLayoutProps) {
+function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capacidades, fetchImpl, hoy }: CfoLayoutProps) {
   const t = useT(restaurantesCfo);
   const navRef = useRef<HTMLElement>(null);
   const [sp, setSp] = useSearchParams();
@@ -40,12 +40,19 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, fetc
   const base = `/restaurantes/${orgSlug}`;
   const api = useMemo<ContextoCfo>(() => ({ fetchImpl: fetchImpl ?? ((...a: Parameters<typeof fetch>) => fetch(...a)), apiBaseUrl, token, propertyId }), [fetchImpl, apiBaseUrl, token, propertyId]);
 
-  // Un enlace sin fechas se completa con el rango por defecto, para que lo que se comparte sea exactamente lo que se ve.
-  useEffect(() => {
-    if (!sp.get("desde") || !sp.get("hasta")) setSp(escribirFiltros(sp, filtros), { replace: true });
-  }, [sp, filtros, setSp]);
-
   const { carga, recargar } = useCargaCfo(() => fetchAlcance(api), [api]);
+
+  // Un enlace sin fechas se completa con el rango por defecto, para que lo que se comparte sea exactamente lo que se ve. Si ese rango quedó después de la última
+  // venta (cuenta recién cargada), se abre en el último periodo con datos y se dice; con fechas en el enlace o elegidas en la barra nunca se cambia nada.
+  const [pedido, setPedido] = useState<{ readonly desde: string; readonly hasta: string } | null>(null);
+  const listo = rangoElegido(sp);
+  useEffect(() => {
+    if (listo || carga.estado === "cargando") return;
+    const dias = carga.estado === "listo" ? [...carga.datos.cobertura.pedidos.map((c) => c.ultimoDia), ...carga.datos.cobertura.softrestaurant.map((c) => c.diaMax)] : [];
+    const mover = ultimoPeriodoConDatos(filtros, dias.filter((x): x is string => x !== null).sort().at(-1) ?? null);
+    setPedido(mover ? { desde: filtros.desde, hasta: filtros.hasta } : null);
+    setSp(escribirFiltros(sp, { ...filtros, ...mover }), { replace: true });
+  }, [sp, listo, filtros, setSp, carga]);
 
   // Filtros EFECTIVOS, calculados UNA vez: la URL manda, pero solo con sucursales que este actor puede ver. Una ajena o borrada se descarta (el API
   // respondería 403 y se leería como «sin acceso»). Todo lo que sale hacia el API (páginas, drill, exportar) y todo lo que se escribe en la URL parte de aquí.
@@ -60,7 +67,10 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, fetc
 
   // Al primer cambio la sucursal ajena sale de la URL (parte de `filtrosEf`), y con ella el aviso.
   const setFiltros = useCallback(
-    (cambios: Partial<FiltrosCfo>) => setSp(escribirFiltros(quitarDrill(sp), { ...filtrosEf, ...cambios })),
+    (cambios: Partial<FiltrosCfo>) => {
+      if (cambios.desde !== undefined || cambios.hasta !== undefined) setPedido(null);
+      setSp(escribirFiltros(quitarDrill(sp), { ...filtrosEf, ...cambios }));
+    },
     [sp, filtrosEf, setSp],
   );
   const abrirPedidos = useCallback((f: FiltroPedidosDetalle) => setSp(aplicarDrill(escribirFiltros(sp, filtrosEf), f)), [sp, filtrosEf, setSp]);
@@ -102,7 +112,7 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, fetc
       />
       <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfo.cargando")}>
         {(alcance) => {
-          const paginaProps: CfoPaginaProps = { api, role, orgSlug, base, filtros: filtrosEf, alcance, setFiltros, abrirPedidos, pestanasDisponibles: disponibles };
+          const paginaProps: CfoPaginaProps = { api, role, orgSlug, base, filtros: filtrosEf, alcance, setFiltros, abrirPedidos, pestanasDisponibles: disponibles, sinWhatsapp: capacidades?.whatsapp === false };
           const Pagina = pagina?.componente;
           const tabParams = escribirFiltros(quitarDrill(sp), filtrosEf);
           return (
@@ -133,12 +143,19 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, fetc
                 onCambiar={setFiltros}
                 exportar={{ visible: puedeEn(role, "cfo.exportar") && Boolean(pagina?.vistaExportacion) && !exportarOculto, exportando, onExportar: (f) => void exportar(f) }}
               />
+              {pedido && (
+                <Callout tone="info" data-testid="cfo-periodo-con-datos">
+                  {t("restaurantes.cfo.periodoPedido", { pedido: etiquetaRango(pedido.desde, pedido.hasta), rango: etiquetaRango(filtrosEf.desde, filtrosEf.hasta) })}
+                </Callout>
+              )}
               {descartadas && (
                 <Callout tone="warning" data-testid="cfo-sucursal-descartada">
                   {t("restaurantes.cfo.sucursalDescartada", { lo: t(validas && validas.length > 0 ? "restaurantes.cfo.sucursalDescartadaSolo" : "restaurantes.cfo.sucursalDescartadaTodas") })}
                 </Callout>
               )}
-              {Pagina ? (
+              {!listo ? (
+                <EstadoCargando etiqueta={t("restaurantes.cfo.cargandoSeccion")} />
+              ) : Pagina ? (
                 <Suspense fallback={<EstadoCargando etiqueta={t("restaurantes.cfo.cargandoSeccion")} />}>
                   <Pagina {...paginaProps} />
                 </Suspense>

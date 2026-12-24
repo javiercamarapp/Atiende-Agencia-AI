@@ -3,9 +3,9 @@ import type { nav } from "../nav.ts";
 
 export const navEn: Traduccion<typeof nav> = {
   "nav.resumen": "Overview",
-  "nav.resumenGeneral": "Company overview",
+  "nav.resumenGeneral": "Whole group",
   "nav.copiloto": "Copilot",
-  "nav.cfo": "CFO",
+  "nav.cfo": "Statistics",
   "nav.operacion": "Operations",
   "nav.catalogo": "Catalog",
   "nav.clientes": "Customers",

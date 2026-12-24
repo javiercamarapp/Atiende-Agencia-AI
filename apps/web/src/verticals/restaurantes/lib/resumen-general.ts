@@ -5,11 +5,14 @@
 // acotado a sus sucursales), incluye TODAS las sucursales con historia (tambien las de «solo venta local», como Galerias, cuya venta
 // entra por el reporte importado de SoftRestaurant) y trae por sucursal las mismas cifras que el total. Una cifra `null` es «sin dato»,
 // nunca 0.
-import type { Hallazgo, KpiTarjeta, ResumenVista } from "@atiende/domain-restaurantes/cfo";
+import type { Hallazgo, KpiTarjeta, ResumenColumna, ResumenVista } from "@atiende/domain-restaurantes/cfo";
 
-/** Id del KPI de ventas segun el origen del titular: con SoftRestaurant importado, las ventas del negocio; si no, las del agente. */
-export const KPI_VENTAS_AGENTE = "ventas_netas";
+/** Id del KPI de ventas segun el origen del titular: con SoftRestaurant importado, las ventas del negocio; si no, las registradas en Atiende. */
+export const KPI_VENTAS = "ventas_netas";
 export const KPI_VENTAS_SR = "ventas_negocio_sr";
+
+/** Lo que tomo el agente (WhatsApp y voz), sin el historial importado ni lo que capturo el personal. `null` = sin dato de ventas. */
+export const ventasAgente = (c: Pick<ResumenColumna, "kpis" | "sumas">): number | null => (valorDe(c.kpis, KPI_VENTAS) === null ? null : c.sumas.netaAgenteCentavos);
 
 const valorDe = (kpis: readonly KpiTarjeta[], id: string): number | null => kpis.find((k) => k.id === id)?.valor.valor ?? null;
 
@@ -37,6 +40,8 @@ export interface FilaComparativo {
   readonly activa: boolean;
   /** Ventas del negocio (SoftRestaurant importado), centavos. */
   readonly ventasNegocio: number | null;
+  /** Ventas registradas en Atiende por cualquier canal, centavos. */
+  readonly ventas: number | null;
   /** Ventas tomadas por el agente (WhatsApp y voz), centavos. */
   readonly ventasAgente: number | null;
   readonly pedidos: number | null;
@@ -51,13 +56,15 @@ export interface Comparativo {
   readonly origen: "agente" | "softrestaurant";
   /** true si alguna sucursal trae ventas del negocio: la columna se muestra. */
   readonly conVentasNegocio: boolean;
+  /** true si no todo lo vendio el agente (historial, personal, web): la columna de ventas se muestra. */
+  readonly conOtrasVentas: boolean;
   readonly filas: readonly FilaComparativo[];
   readonly total: Omit<FilaComparativo, "propertyId" | "nombre" | "activa">;
 }
 
 export function armarComparativo(d: ResumenVista): Comparativo {
   const origen = d.titular.origen;
-  const idVentas = origen === "softrestaurant" ? KPI_VENTAS_SR : KPI_VENTAS_AGENTE;
+  const idVentas = origen === "softrestaurant" ? KPI_VENTAS_SR : KPI_VENTAS;
   const totalVentas = valorDe(d.kpis.total.kpis, idVentas);
   const activa = new Map(d.sucursales.map((s) => [s.propertyId, s.activa !== false]));
   const participacion = (v: number | null): number | null => (v === null || totalVentas === null || totalVentas <= 0 ? null : v / totalVentas);
@@ -68,7 +75,8 @@ export function armarComparativo(d: ResumenVista): Comparativo {
       nombre: s.nombre,
       activa: activa.get(s.propertyId) ?? true,
       ventasNegocio: valorDe(s.kpis, KPI_VENTAS_SR),
-      ventasAgente: valorDe(s.kpis, KPI_VENTAS_AGENTE),
+      ventas: valorDe(s.kpis, KPI_VENTAS),
+      ventasAgente: ventasAgente(s),
       pedidos: valorDe(s.kpis, "pedidos"),
       ticket: valorDe(s.kpis, "ticket"),
       variacion: variacionDe(s.kpis.find((k) => k.id === idVentas)),
@@ -79,10 +87,12 @@ export function armarComparativo(d: ResumenVista): Comparativo {
   return {
     origen,
     conVentasNegocio: filas.some((f) => f.ventasNegocio !== null) || valorDe(t, KPI_VENTAS_SR) !== null,
+    conOtrasVentas: d.kpis.total.sumas.pedidosOtrosOrigenes > 0,
     filas,
     total: {
       ventasNegocio: valorDe(t, KPI_VENTAS_SR),
-      ventasAgente: valorDe(t, KPI_VENTAS_AGENTE),
+      ventas: valorDe(t, KPI_VENTAS),
+      ventasAgente: ventasAgente(d.kpis.total),
       pedidos: valorDe(t, "pedidos"),
       ticket: valorDe(t, "ticket"),
       variacion: variacionDe(t.find((k) => k.id === idVentas)),

@@ -119,8 +119,9 @@ export function fetchAlcance(c: ContextoCfo): Promise<AlcanceVista> {
   return leer<AlcanceVista>(c.fetchImpl, url(c, "/alcance"), c.token);
 }
 
-export function fetchResumen(c: ContextoCfo, f: FiltrosCfo, orden: CriterioOrden): Promise<ResumenVista> {
-  return leer<ResumenVista>(c.fetchImpl, url(c, "/resumen", consultaApi(f, { orden })), c.token);
+/** `ultimoConDatos`: el rango es el de omisión; si no tiene ventas, el servidor responde con el último que sí (`periodoPedido`). */
+export function fetchResumen(c: ContextoCfo, f: FiltrosCfo, orden: CriterioOrden, ultimoConDatos = false): Promise<ResumenVista> {
+  return leer<ResumenVista>(c.fetchImpl, url(c, "/resumen", consultaApi(f, { orden, ultimo_con_datos: ultimoConDatos ? "1" : undefined })), c.token);
 }
 
 export function fetchVentas(c: ContextoCfo, f: FiltrosCfo, granularidad: Granularidad): Promise<VentasVista> {
