@@ -186,7 +186,7 @@ export function ChatDatosShell({
           >
             <History className="w-3.5 h-3.5" aria-hidden />
             {t("historial")}
-            {contador ? <span data-ds3="hist-contador" className="font-mono text-2xs bg-muted rounded-full px-1.5 py-0.5 text-foreground">{contador}</span> : null}
+            {contador ? <span data-ds3="hist-contador" className="font-mono text-xs bg-muted rounded-full px-1.5 py-0.5 text-foreground">{contador}</span> : null}
           </button>
         </div>
       ) : null}

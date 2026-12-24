@@ -167,7 +167,7 @@ export function CapturaCostosDialogo({ abierto, onCerrar, api, sucursales, puede
         </FormField>
 
         <section aria-label={t("restaurantes.cfoCostos.historial")} data-testid="captura-historial" className="rounded-lg border border-border p-3">
-          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("restaurantes.cfoCostos.historial")}</h3>
+          <h3 className="mb-1 text-xs font-semibold text-muted-foreground">{t("restaurantes.cfoCostos.historial")}</h3>
           {historial.estado === "cargando" ? (
             <EstadoCargando lineas={1} etiqueta={t("restaurantes.cfoCostos.cargandoHistorial")} />
           ) : historial.estado === "error" ? (
@@ -181,7 +181,7 @@ export function CapturaCostosDialogo({ abierto, onCerrar, api, sucursales, puede
                   <span className="font-medium">{t("restaurantes.cfoCostos.version", { n: String(h.version) })}</span>
                   <span className="tabular-nums">{h.pct !== null ? porcentaje(h.pct) : h.montoCentavos !== null ? pesosExactos(h.montoCentavos) : SIN_DATO}</span>
                   <span className="text-muted-foreground">{etiquetaFecha(h.creadoEn.slice(0, 10))}</span>
-                  {h.vigente && <span className="rounded-full bg-success-tint px-1.5 py-0.5 text-2xs font-medium text-success">{t("restaurantes.cfoCostos.vigente")}</span>}
+                  {h.vigente && <span className="rounded-full bg-success-tint px-1.5 py-0.5 text-xs font-medium text-success">{t("restaurantes.cfoCostos.vigente")}</span>}
 
                   {h.nota && <span className="text-muted-foreground">· {h.nota}</span>}
                 </li>

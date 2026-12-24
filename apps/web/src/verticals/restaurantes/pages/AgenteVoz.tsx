@@ -93,7 +93,7 @@ export function AgenteVozPage({ apiBaseUrl, token, propertyId, role, nombreSucur
   // «Vista previa» vive en la barra superior de la página (escritorio), como en el original; en móvil (sin esa barra) queda el botón del encabezado de la página.
   const botonVistaPrevia = useMemo(
     () => (
-    <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 rounded-full px-2.5 text-eyebrow" onClick={() => setVistaPrevia(true)}>
+    <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 rounded-full px-2.5 text-xs" onClick={() => setVistaPrevia(true)}>
       <PlayCircle className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
       {t("restaurantes.agenteVoz.vistaPrevia")}
     </Button>
@@ -330,7 +330,7 @@ export function AgenteVozPage({ apiBaseUrl, token, propertyId, role, nombreSucur
               <p className="text-xs text-muted-foreground">{t("restaurantes.agenteVoz.herramientas.nota")}</p>
               <ul className="grid gap-2">
                 {HERRAMIENTAS_AGENTE.map((h) => (
-                  <li key={h.nombre} data-herramienta={h.nombre} className="rounded-xl border border-border bg-card p-3 flex items-start justify-between gap-3">
+                  <li key={h.nombre} data-herramienta={h.nombre} className="card p-3 flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
                         <Wrench className="h-3.5 w-3.5" strokeWidth={1.75} />
@@ -343,7 +343,7 @@ export function AgenteVozPage({ apiBaseUrl, token, propertyId, role, nombreSucur
                         (ejecuciones.cuentas[h.nombre] ?? 0) > 0 ? (
                           <>
                             {t("restaurantes.agenteVoz.herramientas.ejecuciones", { count: ejecuciones.cuentas[h.nombre] ?? 0 })}
-                            <span className="block text-2xs">{t("restaurantes.agenteVoz.herramientas.enUltimas", { n: ejecuciones.llamadas })}</span>
+                            <span className="block text-xs">{t("restaurantes.agenteVoz.herramientas.enUltimas", { n: ejecuciones.llamadas })}</span>
                           </>
                         ) : (
                           <>{t("restaurantes.agenteVoz.herramientas.sinEjecuciones", { n: ejecuciones.llamadas })}</>
@@ -483,15 +483,15 @@ function ResumenLlamadas({ lista }: { lista: readonly ConversacionVoz[] }) {
   return (
     <dl className="grid grid-cols-3 gap-2">
       <div>
-        <dt className="text-2xs uppercase tracking-wide text-muted-foreground">{t("restaurantes.agenteVoz.pestana.conversaciones")}</dt>
+        <dt className="text-xs text-muted-foreground">{t("restaurantes.agenteVoz.pestana.conversaciones")}</dt>
         <dd className="text-base font-semibold tabular-nums">{lista.length}</dd>
       </div>
       <div>
-        <dt className="text-2xs uppercase tracking-wide text-muted-foreground">{t("restaurantes.agenteVoz.duracionTotal")}</dt>
+        <dt className="text-xs text-muted-foreground">{t("restaurantes.agenteVoz.duracionTotal")}</dt>
         <dd className="text-base font-semibold tabular-nums">{conDuracion.length > 0 ? formatoDuracion(totalSeg) : "—"}</dd>
       </div>
       <div>
-        <dt className="text-2xs uppercase tracking-wide text-muted-foreground">{t("restaurantes.agenteVoz.costoTotal")}</dt>
+        <dt className="text-xs text-muted-foreground">{t("restaurantes.agenteVoz.costoTotal")}</dt>
         <dd className="text-base font-semibold tabular-nums">{conCosto.length > 0 ? formatoCostoUsd(totalCosto) : "—"}</dd>
       </div>
     </dl>

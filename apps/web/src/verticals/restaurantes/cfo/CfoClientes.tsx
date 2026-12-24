@@ -108,7 +108,7 @@ function CeldaCohorte({ c, ventana }: { readonly c: CohorteApi; readonly ventana
   return (
     <div className={cn("rounded-md px-2 py-1 text-right tabular-nums", clase, fuerte && "text-primary-foreground")} data-testid="cohorte-celda" data-valor={valor ?? ""}>
       {valor === null ? SIN_DATO : porcentaje(valor)}
-      <span className="block text-2xs">{valor === null ? t("restaurantes.cfoClientes.aunNoObservable") : t("restaurantes.cfoClientes.deObservables", { con: entero(v.con), observables: entero(v.observables) })}</span>
+      <span className="block text-xs">{valor === null ? t("restaurantes.cfoClientes.aunNoObservable") : t("restaurantes.cfoClientes.deObservables", { con: entero(v.con), observables: entero(v.observables) })}</span>
     </div>
   );
 }
@@ -220,7 +220,7 @@ function PorSegmento({ d }: { readonly d: ClientesVista }) {
             { id: "ticket", encabezado: t("restaurantes.cfoClientes.col.ticket"), alinear: "right", className: "tabular-nums", celda: (f) => pesos(f.ticket) },
           ]}
         />
-        <p className="mt-2 text-2xs text-muted-foreground">{t("restaurantes.cfoClientes.unSegmento")}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.cfoClientes.unSegmento")}</p>
       </ChartCard>
       <ChartCard
         titulo={t("restaurantes.cfoClientes.horario")}

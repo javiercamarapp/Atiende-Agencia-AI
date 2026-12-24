@@ -251,7 +251,7 @@ export function CopilotoHistorial({
       )}
     </li>
   );
-  const claseGrupo = "ds3-copiloto-hist-grupo px-4 pb-2 pt-1 font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground font-normal";
+  const claseGrupo = "ds3-copiloto-hist-grupo px-4 pb-2 pt-1 text-xs text-muted-foreground font-normal";
 
   return (
     <>
@@ -355,7 +355,7 @@ export function CopilotoHistorial({
           </p>
         ) : null}
         {estado === "cargando" ? (
-          <RegionCargando etiqueta={t("cargandoHistorial")} className="px-3 space-y-2" claseDs3="min-h-24">
+          <RegionCargando etiqueta={t("cargandoHistorial")} className="px-3 space-y-2">
             <Skeleton className="h-8 w-full" />
             <Skeleton className="h-8 w-full" />
             <Skeleton className="h-8 w-full" />

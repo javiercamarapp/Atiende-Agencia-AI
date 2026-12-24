@@ -104,8 +104,7 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
 
   return (
     <PageContainer padding="none">
-      <PageHeader titulo={t("restaurantes.avisos.titulo")} />
-      <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.avisos.intro")}</p>
+      <PageHeader titulo={t("restaurantes.avisos.titulo")} descripcion={t("restaurantes.avisos.intro")} />
 
       {error && <EstadoError mensaje={error} onReintentar={() => setVersion((n) => n + 1)} />}
       {!error && datos === null && <EstadoCargando lineas={3} />}

@@ -123,8 +123,7 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
 
   return (
     <PageContainer padding="none">
-      <PageHeader titulo={t("restaurantes.turnos.titulo")} />
-      <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.turnos.descripcion")}</p>
+      <PageHeader titulo={t("restaurantes.turnos.titulo")} descripcion={t("restaurantes.turnos.descripcion")} />
 
       {error && <EstadoError mensaje={error} onReintentar={() => setVersion((n) => n + 1)} />}
       {!error && turnos === null && <EstadoCargando lineas={3} />}

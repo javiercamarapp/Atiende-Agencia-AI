@@ -175,7 +175,7 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
   }
 
   const fila = (e: EntradaConocimiento) => (
-    <li key={e.id} data-entrada={e.id} className="flex flex-wrap items-start justify-between gap-2 rounded-lg border border-border bg-card p-2.5 text-sm">
+    <li key={e.id} data-entrada={e.id} className="flex flex-wrap items-start justify-between gap-2 card p-2.5 text-sm">
       <div className="min-w-0 flex-1">
         <p className="m-0 flex flex-wrap items-center gap-1.5 font-semibold text-foreground">
           {e.titulo}

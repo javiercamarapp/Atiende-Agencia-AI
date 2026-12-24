@@ -114,7 +114,7 @@ function EfectivoPorChofer({ datos }: { readonly datos: OperacionHoy }) {
   const t = useT(restaurantesOperacion);
   const { disponible, choferes } = datos.efectivoPorChofer;
   return (
-    <section aria-label={t("restaurantes.operacion.turno.efectivoAria")} className="rounded-xl border border-border bg-card p-4">
+    <section aria-label={t("restaurantes.operacion.turno.efectivoAria")} className="card p-4">
       <h2 className="m-0 mb-2 text-base font-semibold text-foreground">{t("restaurantes.operacion.turno.efectivo")}</h2>
       {!disponible ? (
         <p className="m-0 text-sm text-muted-foreground">{t("restaurantes.operacion.turno.efectivoNoDisponible")}</p>

@@ -168,7 +168,7 @@ function Canasta({ d }: { readonly d: ProductosVista }) {
             { id: "l", encabezado: t("restaurantes.cfoPlatillos.col.lift"), alinear: "right", className: "tabular-nums", celda: (f) => (f.lift === null ? SIN_DATO : f.lift.toFixed(2)) },
           ]}
         />
-        <p className="mt-2 text-2xs text-muted-foreground">{t("restaurantes.cfoPlatillos.canastaNota")}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.cfoPlatillos.canastaNota")}</p>
       </ChartCard>
       <ChartCard titulo={t("restaurantes.cfoPlatillos.ticketProductos")} subtitulo={t("restaurantes.cfoPlatillos.ticketProductosSub")} tamano="M">
         <BarChartSimple datos={d.ticketPorNumeroProductos.map((x) => ({ dia: x.nProductos >= 5 ? t("restaurantes.cfoPlatillos.cincoOMas") : `${x.nProductos}`, valor: x.ticketCentavos ?? 0 }))} etiquetaValor={pesos} sinDatos={t("restaurantes.cfoPlatillos.sinPedidos")} />
@@ -209,7 +209,7 @@ function Promociones({ d }: { readonly d: ProductosVista }) {
           },
         ]}
       />
-      <p className="mt-2 text-2xs text-muted-foreground">{t("restaurantes.cfoPlatillos.promosNota")}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.cfoPlatillos.promosNota")}</p>
     </ChartCard>
   );
 }

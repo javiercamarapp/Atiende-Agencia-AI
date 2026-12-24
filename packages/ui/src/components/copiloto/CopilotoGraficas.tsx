@@ -457,7 +457,7 @@ export function Kpi({ items }: { items: readonly ItemKpi[] }) {
     <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3" data-testid="copiloto-kpi">
       {items.map((it, i) => (
         <div key={i} className="min-w-0">
-          <dt className="font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground truncate">{it.etiqueta}</dt>
+          <dt className=" text-xs text-muted-foreground truncate">{it.etiqueta}</dt>
           <dd className="font-display text-[22px] font-semibold tabular-nums leading-tight mt-0.5 break-words">{it.texto}</dd>
         </div>
       ))}
@@ -478,7 +478,7 @@ export function GraficaBloque({ bloque, tabla }: { bloque: CopilotoBloque; tabla
   return (
     <Card>
       <CardContent className="pt-4">
-        <p className="font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground mb-2">{bloque.title}</p>
+        <p className=" text-xs text-muted-foreground mb-2">{bloque.title}</p>
         <div className={alturaFija ? "h-[180px]" : undefined} data-testid="copiloto-grafica" data-tipo={plan.tipo}>
           {plan.tipo === "bar" ? <Barras plan={plan} etiqueta={etiqueta} /> : null}
           {plan.tipo === "line" ? <Linea plan={plan} etiqueta={etiqueta} /> : null}

@@ -111,7 +111,7 @@ export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; 
           </Callout>
         )}
         {disponible && (
-          <section aria-label="Conversación de demostración" className="flex h-[calc(100vh-7.5rem)] min-h-[28rem] flex-col overflow-hidden rounded-xl border border-border bg-card">
+          <section aria-label="Conversación de demostración" className="flex h-[calc(100vh-7.5rem)] min-h-[28rem] flex-col overflow-hidden card">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-2">
               <div className="flex items-center gap-2">
                 <span className="grid size-8 place-items-center rounded-full bg-muted text-xs font-semibold" aria-hidden="true">
@@ -173,7 +173,7 @@ export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; 
                 Enviar
               </Button>
             </form>
-            <p className="px-3 pb-2 text-2xs text-muted-foreground">
+            <p className="px-3 pb-2 text-xs text-muted-foreground">
               {restante === 0 ? "Esta conversación alcanzó su tope de mensajes: inicie una nueva." : `Mensajes restantes en esta conversación: ${restante}.`} Nada de esto se envía a WhatsApp.
             </p>
           </section>

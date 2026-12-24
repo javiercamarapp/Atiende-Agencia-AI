@@ -108,9 +108,9 @@ export function CopilotoTarjetaAccion({ propuesta, cliente }: { propuesta: Copil
   const estado = terminal ? ESTADOS[fase] : null;
 
   return (
-    <section className="rounded-xl border border-border bg-card p-3" aria-label={t("accionAria")} data-testid="copiloto-tarjeta-accion" data-fase={fase}>
+    <section className="card p-3" aria-label={t("accionAria")} data-testid="copiloto-tarjeta-accion" data-fase={fase}>
       <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="flex items-center gap-1.5 font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground">
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
           <ShieldCheck className="h-3.5 w-3.5" aria-hidden />
           {t("accionPropuesta")}
         </p>
@@ -147,7 +147,7 @@ export function CopilotoTarjetaAccion({ propuesta, cliente }: { propuesta: Copil
                 className="min-h-0 text-sm"
                 placeholder={t("motivoPlaceholder")}
               />
-              <p id={idAyuda} className="mt-1 text-2xs text-muted-foreground">
+              <p id={idAyuda} className="mt-1 text-xs text-muted-foreground">
                 {t("motivoAyuda", { min: MOTIVO_MIN, n: Math.min(motivo.trim().length, MOTIVO_MIN) })}
               </p>
             </div>
@@ -171,12 +171,12 @@ export function CopilotoTarjetaAccion({ propuesta, cliente }: { propuesta: Copil
             <Button type="button" size="sm" variant="outline" disabled={fase === "confirmando"} onClick={() => setFase("cancelada")}>
               {t("cancelar")}
             </Button>
-            <p className="text-2xs text-muted-foreground">{t("notaMfa")}</p>
+            <p className="text-xs text-muted-foreground">{t("notaMfa")}</p>
           </div>
         </>
       )}
 
-      <p className="mt-3 border-t border-dashed border-border pt-2 text-xs">
+      <p className="mt-3 border-t border-border pt-2 text-xs">
         <Link to={cliente.enlacePendientes} className="inline-flex items-center gap-1.5 text-muted-foreground underline underline-offset-2 hover:text-foreground">
           <ListChecks className="h-3.5 w-3.5" aria-hidden />
           {t("verPendientes")}

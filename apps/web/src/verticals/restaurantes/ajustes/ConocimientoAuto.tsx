@@ -103,7 +103,7 @@ export function ConocimientoAuto({ apiBaseUrl, token, propertyId }: Conocimiento
 
             <ul className="grid gap-2">
               {estado.datos.documentos.map((d) => (
-                <li key={d.tipo} data-documento={d.tipo} className="rounded-xl border border-border bg-card p-3">
+                <li key={d.tipo} data-documento={d.tipo} className="card p-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-medium text-foreground">{d.titulo}</p>
                     {d.vacio ? (

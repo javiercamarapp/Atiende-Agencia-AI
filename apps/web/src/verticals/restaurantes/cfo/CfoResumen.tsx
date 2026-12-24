@@ -46,21 +46,21 @@ function KpiCard({ k }: { readonly k: KpiTarjeta }) {
   const tono = tonoVariacion(k.variacion, k.mejorSi);
   const sinDato = k.valor.valor === null;
   return (
-    <Card data-testid="kpi-cfo" data-kpi={k.id} className="flex min-w-0 flex-col gap-1 p-3.5">
+    <div data-testid="kpi-cfo" data-kpi={k.id} className="kpi">
       <div className="flex items-start justify-between gap-2">
-        <span className="line-clamp-2 min-w-0 text-xs text-muted-foreground">{k.etiqueta}</span>
+        <span className="kpi-l line-clamp-2 min-w-0">{k.etiqueta}</span>
         <Semaforo estado={SEMAFORO_KPI[k.semaforo]} />
       </div>
-      <p className={cn("min-w-0 truncate font-display text-xl font-semibold tabular-nums", sinDato && "text-faint")} aria-label={sinDato ? t("restaurantes.cfoResumen.sinDato", { etiqueta: k.etiqueta }) : undefined} title={sinDato ? undefined : textoCifra(k.valor, k.tipo)}>
+      <p className={cn("kpi-v min-w-0 truncate", sinDato && "text-faint")} aria-label={sinDato ? t("restaurantes.cfoResumen.sinDato", { etiqueta: k.etiqueta }) : undefined} title={sinDato ? undefined : textoCifra(k.valor, k.tipo)}>
         <CifraTexto texto={textoCifra(k.valor, k.tipo)} />
       </p>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        <span className={cn("ds3-delta", CLASE_TONO[tono])} data-tono={tono} data-testid="kpi-variacion">
+        <span className={cn("delta", CLASE_TONO[tono])} data-tono={tono} data-testid="kpi-variacion">
           {textoVariacion(k.variacion)}
         </span>
         <ChipDeCifra cifra={k.valor} />
       </div>
-    </Card>
+    </div>
   );
 }
 
@@ -123,7 +123,7 @@ export function CfoResumen(props: CfoPaginaProps) {
               {d.hallazgos.length === 0 ? (
                 <EstadoVacio icon={Lightbulb} titulo={t("restaurantes.cfoResumen.nadaUrgente")} mensaje={t("restaurantes.cfoResumen.nadaUrgenteMensaje")} />
               ) : (
-                <div className="grid gap-2.5 md:grid-cols-2 xl:grid-cols-3" data-testid="hallazgos" data-orden={orden}>
+                <div className="grid g3" data-testid="hallazgos" data-orden={orden}>
                   {d.hallazgos.map((h, i) => (
                     <HallazgoTarjeta key={h.id} hallazgo={h} destacada={i === 0} enlace={enlaceDeAccion(h.accion.ruta, base, filtros, pestanasDisponibles)} />
                   ))}
@@ -166,7 +166,7 @@ export function CfoResumen(props: CfoPaginaProps) {
               {props.filtros.vista === "sucursal" ? (
                 <KpiPorSucursal d={d} />
               ) : (
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4" data-testid="kpis">
+                <div className="kpis" data-testid="kpis">
                   {d.kpis.total.kpis.map((k) => (
                     <KpiCard key={k.id} k={k} />
                   ))}

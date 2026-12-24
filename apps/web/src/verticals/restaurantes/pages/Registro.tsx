@@ -130,7 +130,7 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
           </Callout>
         ) : null}
 
-        <fieldset className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-4" disabled={noDisponible || enviando !== null}>
+        <fieldset className="flex flex-col gap-2.5 card p-4" disabled={noDisponible || enviando !== null}>
           <legend className="px-1 text-sm font-semibold text-foreground">Tu restaurante</legend>
           <Label className={LABEL_CLASES} htmlFor="registro-negocio">
             Nombre del restaurante
@@ -151,7 +151,7 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
           </div>
         </fieldset>
 
-        <fieldset className="flex flex-col gap-2.5 rounded-lg border border-border bg-card p-4" disabled={noDisponible || enviando !== null}>
+        <fieldset className="flex flex-col gap-2.5 card p-4" disabled={noDisponible || enviando !== null}>
           <legend className="px-1 text-sm font-semibold text-foreground">Cómo vas a entrar</legend>
           {estado?.google ? (
             <>

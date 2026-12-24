@@ -85,7 +85,7 @@ function Comandas({ d, base, abrir }: { readonly d: OperacionVista; readonly bas
         <span>{t("restaurantes.cfoSr.foliosPos", { n: entero(s.conFolioPos) })}</span>
         <span className="inline-flex items-center gap-1">
           {t("restaurantes.cfoSr.foliosDeclarados", { n: entero(s.conFolioDeclarado) })}
-          <span className="rounded-full border border-warning/30 bg-warning-tint px-1.5 py-0.5 text-2xs font-medium text-warning">{t("restaurantes.cfoSr.textoLibre")}</span>
+          <span className="rounded-full border border-warning/30 bg-warning-tint px-1.5 py-0.5 text-xs font-medium text-warning">{t("restaurantes.cfoSr.textoLibre")}</span>
         </span>
         <ChipDeCifra cifra={c.tasaCaptura} mostrarMedido />
       </p>
@@ -204,7 +204,7 @@ function Cuadre({ d, props, onSubir, onUmbrales }: { readonly d: CuadreSrVista; 
           encabezados={[t("restaurantes.cfoSr.col.sucursal"), t("restaurantes.cfoSr.serieAgente"), "SoftRestaurant"]}
           filas={grupos.map((g) => [g.etiqueta, pesosExactos(suma(g.id, "nuestroDomicilioCentavos")), pesosExactos(suma(g.id, "srDomicilioCentavos"))])}
         />
-        <p className="mt-2 text-2xs text-muted-foreground" data-testid="cuadre-sin-desglose">
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="cuadre-sin-desglose">
           {t("restaurantes.cfoSr.sinDesglose")}
         </p>
       </ChartCard>
@@ -236,7 +236,7 @@ function Cuadre({ d, props, onSubir, onUmbrales }: { readonly d: CuadreSrVista; 
             { id: "sm", encabezado: t("restaurantes.cfoSr.col.semaforo"), celda: (f) => <Semaforo estado={SEMAFORO_CUADRE[f.semaforo].estado} texto={t(SEMAFORO_CUADRE[f.semaforo].clave)} /> },
           ]}
         />
-        <p className="mt-2 text-2xs text-muted-foreground" data-testid="cuadre-umbrales">
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="cuadre-umbrales">
           {t("restaurantes.cfoSr.umbralesTexto", { verdePct: porcentaje(u.verdePct), verdeMonto: pesos(u.verdeCentavos), ambarPct: porcentaje(u.ambarPct) })}
         </p>
         <div className="mt-2">

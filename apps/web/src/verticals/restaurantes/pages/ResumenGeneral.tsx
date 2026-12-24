@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ClipboardList, Lock, Receipt, Sparkles, Store, Wallet, XCircle } from "lucide-react";
-import { Button, Card, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, RadioSegmentado, SectionLabel, StatCard, cn, useT } from "@atiende/ui";
+import { Button, Card, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, PageHeader, RadioSegmentado, StatCard, cn, useT } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
 import { general } from "@atiende/ui/i18n/general";
 import type { ResumenVista } from "@atiende/domain-restaurantes/cfo";
@@ -123,30 +123,22 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
 
   return (
     <PageContainer padding="none" data-testid="resumen-general">
-      <div className="ds3-resumen min-w-0 space-y-2.5" data-con-frase="">
-        <div className="flex min-w-0 flex-col gap-2.5 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
-          <div className="min-w-0">
-            <p data-parte="eyebrow" className="hidden" aria-hidden="true">{t("general.eyebrow")}</p>
-            {/* `titulo-ds3`, no `titulo`: aqui el <h1> ES el nombre de la pagina. `data-parte="titulo"` es el saludo del ResumenLayout, que
-                ds3/contenido.css apaga bajo ds3 (`.ds3-resumen h1[data-parte="titulo"]`): con esa marca la pantalla quedaba sin nivel 1. */}
-            <h1 data-parte="titulo-ds3" className="truncate font-display text-xl font-semibold text-foreground">{t("general.titulo")}</h1>
-            <p data-parte="subtitulo" className="mt-1 truncate text-ui text-muted-foreground">{t("general.subtitulo", { count: n })}</p>
-            <p data-parte="frase" className="hidden" data-testid="resumen-general-frase">
-              {conNegritas(`${fraseVentas}${fraseTop}`, [totalTexto ?? "", rango, lider && fraseTop ? lider.nombre : "", fraseTop && liderPct ? liderPct : ""])}
-            </p>
-          </div>
+      <PageHeader
+        titulo={t("general.titulo")}
+        descripcion={<span data-testid="resumen-general-frase">{conNegritas(`${fraseVentas}${fraseTop}`, [totalTexto ?? "", rango, lider && fraseTop ? lider.nombre : "", fraseTop && liderPct ? liderPct : ""])}</span>}
+        acciones={
           <RadioSegmentado<string>
             name="resumen-general-periodo"
             label={t("general.periodo.etiqueta")}
             value={atajo}
             onChange={elegirAtajo}
-            className="gap-1"
-            opciones={[
+                        opciones={[
               ...ATAJOS_RESUMEN_GENERAL.map((id: AtajoResumenGeneral) => ({ id, rotulo: t(ETIQUETA_ATAJO[id]) })),
               ...(ATAJOS_RESUMEN_GENERAL.includes(atajo as AtajoResumenGeneral) ? [] : [{ id: atajo, rotulo: t("general.periodo.otro") }]),
             ]}
           />
-        </div>
+        }
+      />
 
         <Card className="flex flex-wrap items-center gap-x-5 gap-y-1 px-3.5 py-2.5 text-xs" data-testid="resumen-general-datos" aria-label={t("general.datos.etiqueta")}>
           <span>
@@ -159,8 +151,8 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
           <Link className="font-medium text-primary underline-offset-2 hover:underline" to={`${base}/cfo/resumen`}>{t("general.datos.verCfo")}</Link>
         </Card>
 
-        <div data-parte="kpis" aria-label={t("general.kpis.etiqueta")} className="grid grid-cols-2 gap-2 md:grid-cols-4">
-          <StatCard icon={Wallet} label={d.titular.etiqueta} value={totalTexto ?? ""} sinDato={totalTexto ? undefined : t("general.kpi.sinDato")} delta={delta(d.titular.origen === "softrestaurant" ? "ventas_negocio_sr" : "ventas_netas")} deltaNota={t("general.kpi.vsAnterior")} />
+        <div aria-label={t("general.kpis.etiqueta")} role="group" className="kpis">
+          <StatCard tono="dark" icon={Wallet} label={d.titular.etiqueta} value={totalTexto ?? ""} sinDato={totalTexto ? undefined : t("general.kpi.sinDato")} delta={delta(d.titular.origen === "softrestaurant" ? "ventas_negocio_sr" : "ventas_netas")} deltaNota={t("general.kpi.vsAnterior")} />
           {d.titular.origen === "softrestaurant" ? (
             <StatCard icon={Sparkles} label={t("general.kpi.ventasAgente")} value={dinero(k("ventas_netas")) ?? ""} sinDato={k("ventas_netas") === null ? t("general.kpi.sinDato") : undefined} delta={delta("ventas_netas")} deltaNota={t("general.kpi.vsAnterior")} />
           ) : (
@@ -170,8 +162,8 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
           <StatCard icon={Receipt} label={t("general.kpi.ticket")} value={dinero(k("ticket")) ?? ""} sinDato={k("ticket") === null ? t("general.kpi.sinDato") : undefined} delta={delta("ticket")} deltaNota={t("general.kpi.vsAnterior")} />
         </div>
 
-        <div className="grid min-w-0 gap-2.5 lg:grid-cols-2">
-          <Card className="min-w-0 p-3.5" data-testid="resumen-general-atencion">
+        <div className="grid g2">
+          <Card className="p-[18px]" data-testid="resumen-general-atencion">
             <div className="mb-1.5 flex items-baseline justify-between gap-2">
               <h2 className="text-sm font-semibold">
                 {t("general.atencion.titulo")} <span className="font-normal text-muted-foreground">({atencion.total})</span>
@@ -211,7 +203,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
             )}
           </Card>
 
-          <Card className="min-w-0 p-3.5" data-testid="resumen-general-preguntar">
+          <Card className="p-[18px]" data-testid="resumen-general-preguntar">
             <h2 className="text-sm font-semibold">{t("general.preguntar.titulo")}</h2>
             <p className="mb-2 text-xs text-muted-foreground">{t("general.preguntar.descripcion", { count: n })}</p>
             <form onSubmit={alEnviar} className="flex min-w-0 gap-2">
@@ -227,7 +219,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
         </div>
 
         <section aria-labelledby="resumen-general-comparativo" className="space-y-1.5">
-          <SectionLabel id="resumen-general-comparativo">{t("general.comparativo.titulo")}</SectionLabel>
+          <h2 id="resumen-general-comparativo" className="sec-t">{t("general.comparativo.titulo")}</h2>
           <p className="text-xs text-muted-foreground">{t("general.comparativo.descripcion")}</p>
           <DataTable<FilaComparativo>
             etiqueta={t("general.comparativo.titulo")}
@@ -250,7 +242,6 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, fetch
             {t("general.col.total")}: <strong className="font-semibold tabular-nums">{totalTexto ?? "—"}</strong>
           </p>
         </section>
-      </div>
     </PageContainer>
   );
 }
@@ -259,7 +250,7 @@ function Delta({ v }: { readonly v: FilaComparativo["variacion"] }) {
   if (!v) return <>—</>;
   const tono = v.pct === 0 ? "neutro" : v.bueno ? "bueno" : "malo";
   return (
-    <span className={cn("ds3-delta", tono === "bueno" ? "text-success" : tono === "malo" ? "text-destructive" : "text-muted-foreground")} data-tono={tono}>
+    <span className={cn("delta", tono === "bueno" ? "text-success" : tono === "malo" ? "text-destructive" : "text-muted-foreground")} data-tono={tono}>
       {v.pct > 0 ? "↑ " : v.pct < 0 ? "↓ " : ""}
       {Math.abs(v.pct)}%
     </span>

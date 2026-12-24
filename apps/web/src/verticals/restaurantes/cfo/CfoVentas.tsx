@@ -136,7 +136,7 @@ function CascadaCard({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f
       )}
       <Cascada pasos={pasos} formato={pesos} sinDatos={t("restaurantes.cfoVentas.sinVentas")} />
       {noMedidas.length > 0 && (
-        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
+        <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
           {t("restaurantes.cfoVentas.confianzaDerivadas")}
           {noMedidas.map(([nombre, x]) => (
             <span key={nombre} className="inline-flex items-center gap-1" data-testid="cascada-confianza">
@@ -242,7 +242,7 @@ function PorSucursal({ d }: { readonly d: VentasVista }) {
             { id: "total", encabezado: t("restaurantes.cfo.filtros.total"), alinear: "right" as const, className: "tabular-nums font-medium", celda: (f: Fila) => f.valor(d.ventas.total) },
           ]}
         />
-        <p className="mt-2 text-2xs text-muted-foreground">{t("restaurantes.cfoVentas.sinDatoNoCero", { sinDato: SIN_DATO })}</p>
+        <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.cfoVentas.sinDatoNoCero", { sinDato: SIN_DATO })}</p>
       </ChartCard>
     </>
   );

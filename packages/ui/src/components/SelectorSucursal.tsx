@@ -41,7 +41,7 @@ export function SelectorSucursal({ etiqueta, opciones, valor, onCambia, id, clas
   if (opciones.length <= 1) {
     return (
       <div className={className}>
-        <p className="mb-1 font-mono text-2xs uppercase tracking-[0.06em] text-muted-foreground">{etiqueta}</p>
+        <p className="mb-1 text-xs text-muted-foreground">{etiqueta}</p>
         <div data-testid="selector-sucursal-unica" title={actual?.etiqueta} className={FORMA}>
           {icono}
           <span className="min-w-0 flex-1 truncate max-md:line-clamp-2 max-md:whitespace-normal max-md:break-words max-md:leading-tight">{actual?.etiqueta}</span>
@@ -51,7 +51,7 @@ export function SelectorSucursal({ etiqueta, opciones, valor, onCambia, id, clas
   }
   return (
     <div className={className}>
-      <label htmlFor={id} className="block mb-1 font-mono text-2xs uppercase tracking-[0.06em] text-muted-foreground">
+      <label htmlFor={id} className="block mb-1 text-xs text-muted-foreground">
         {etiqueta}
       </label>
       <Select value={actual?.valor ?? ""} onValueChange={onCambia} onOpenChange={(abierto) => abierto && setEnBase(disparadorRef.current?.closest("[data-ambito-base]") != null)}>

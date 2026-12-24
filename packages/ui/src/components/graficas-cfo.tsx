@@ -175,7 +175,7 @@ export function Heatmap({ celdas, etiquetasFilas = DIAS_CORTOS, filas = 7, colum
           </g>
         ))}
       </svg>
-      <p className="mt-1 flex items-center gap-2 text-2xs text-muted-foreground">
+      <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
         <span aria-hidden="true" className="inline-block h-2 w-16 rounded bg-gradient-to-r from-primary/10 to-primary" />
         menos → más {metrica} · celda punteada = sin datos
       </p>
@@ -283,9 +283,9 @@ export function RankingBarras({ filas, formato = fmtDefecto, etiquetaOutlier = "
             {f.valor !== null && <span data-testid="ranking-barra" className="block h-full rounded-md bg-primary motion-safe:transition-[width] motion-safe:duration-500" style={{ width: `${Math.max(0, (Math.abs(f.valor) / max) * 100)}%` }} />}
           </span>
           <span className="w-20 shrink-0 text-right text-xs font-medium tabular-nums">{f.valor === null ? SIN_DATO : formato(f.valor)}</span>
-          <span className="hidden w-12 shrink-0 text-right text-2xs tabular-nums text-muted-foreground sm:block">{f.participacionPct == null ? "" : `${f.participacionPct} %`}</span>
+          <span className="hidden w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground sm:block">{f.participacionPct == null ? "" : `${f.participacionPct} %`}</span>
           {f.outlier ? (
-            <span data-testid="ranking-outlier" className="shrink-0 rounded-full border border-warning/30 bg-warning-tint px-1.5 py-0.5 text-2xs font-medium text-warning">
+            <span data-testid="ranking-outlier" className="shrink-0 rounded-full border border-warning/30 bg-warning-tint px-1.5 py-0.5 text-xs font-medium text-warning">
               {etiquetaOutlier}
             </span>
           ) : null}
@@ -329,7 +329,7 @@ export function BarrasAgrupadas({ series, grupos, formato = fmtDefecto, ariaLabe
   return (
     <div data-testid="barras-agrupadas" role="group" aria-label={ariaLabel ?? `Barras agrupadas. ${resumen}`}>
       {series.length > 1 && (
-        <div className="mb-2 flex flex-wrap items-center gap-3 text-2xs text-muted-foreground">
+        <div className="mb-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           {series.map((s, i) => (
             <span key={s.id} className="inline-flex items-center gap-1.5">
               <span aria-hidden="true" className="inline-block size-2.5 rounded-sm bg-primary" style={{ opacity: OPACIDAD[i] ?? 0.18 }} />
@@ -352,7 +352,7 @@ export function BarrasAgrupadas({ series, grupos, formato = fmtDefecto, ariaLabe
                     <div className="h-4 flex-1 overflow-hidden rounded-md bg-sunken" aria-hidden="true">
                       {v !== null && <div data-testid="barras-barra" className="h-full rounded-md bg-primary" style={{ width: `${Math.max(0, (Math.abs(v) / max) * 100)}%`, opacity: OPACIDAD[i] ?? 0.18 }} />}
                     </div>
-                    <span className="w-24 shrink-0 text-right text-2xs font-medium tabular-nums">{v === null ? SIN_DATO : formato(v)}</span>
+                    <span className="w-24 shrink-0 text-right text-xs font-medium tabular-nums">{v === null ? SIN_DATO : formato(v)}</span>
                   </div>
                 );
               })}
@@ -361,7 +361,7 @@ export function BarrasAgrupadas({ series, grupos, formato = fmtDefecto, ariaLabe
         ))}
       </div>
       {grupos.length > MAX_GRUPOS_BARRAS && (
-        <p data-testid="barras-recortadas" className="mt-2 text-2xs text-muted-foreground">
+        <p data-testid="barras-recortadas" className="mt-2 text-xs text-muted-foreground">
           Se muestran {MAX_GRUPOS_BARRAS} de {grupos.length} grupos; el resto está en la tabla de datos.
         </p>
       )}

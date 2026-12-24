@@ -398,11 +398,11 @@ function BloqueOrquestacion({ agentes, onReintentar }: { agentes: Carga<AgentesA
           </>
         );
         return conRuta ? (
-          <Link key={grupo.clave} to={grupo.ruta} className="flex items-start gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5 transition-colors hover:bg-canvas">
+          <Link key={grupo.clave} to={grupo.ruta} className="flex items-start gap-2.5 card px-3 py-2.5 transition-colors hover:bg-canvas">
             {cuerpo}
           </Link>
         ) : (
-          <div key={grupo.clave} data-testid="tarjeta-agente" className="flex items-start gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5">
+          <div key={grupo.clave} data-testid="tarjeta-agente" className="flex items-start gap-2.5 card px-3 py-2.5">
             {cuerpo}
           </div>
         );

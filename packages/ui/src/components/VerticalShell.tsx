@@ -61,7 +61,7 @@ export function itemActivo(sections: readonly SidebarSection[], pathname: string
   for (const s of sections) {
     for (const it of s.items) {
       for (const to of [it.to, ...(it.pestanas ?? []).map((p) => p.to)]) {
-        const coincide = pathname === to || pathname.startsWith(`${to}/`);
+        const coincide = pathname === to || (!(it.end && to === it.to) && pathname.startsWith(`${to}/`));
         if (coincide && to.length > largo) {
           largo = to.length;
           mejor = { grupo: s.title, item: it };

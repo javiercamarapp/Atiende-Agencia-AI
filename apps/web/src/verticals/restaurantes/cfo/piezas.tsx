@@ -25,7 +25,7 @@ export function ChipConfianza({ confianza, fuente, mostrarMedido = false }: { re
   const t = useT(restaurantesCfo);
   if (confianza === "medido" && !mostrarMedido) return null;
   return (
-    <StatusBadge tone={TONO[confianza]} data-testid="chip-confianza" data-confianza={confianza} title={fuente ? t("restaurantes.cfo.fuente", { fuente }) : undefined} className="px-1.5 py-0 text-2xs">
+    <StatusBadge tone={TONO[confianza]} data-testid="chip-confianza" data-confianza={confianza} title={fuente ? t("restaurantes.cfo.fuente", { fuente }) : undefined} className="px-1.5 py-0 text-xs">
       {ETIQUETA_CONFIANZA[confianza]}
     </StatusBadge>
   );
@@ -44,15 +44,22 @@ export function AvisosCfo({ vista }: { readonly vista: Pick<VistaCfoBase, "aviso
   if (!vista.bloques.captura) faltantes.push(t("restaurantes.cfo.faltaCaptura"));
   if (vista.avisos.length === 0 && faltantes.length === 0) return null;
   return (
-    <Callout tone={faltantes.length > 0 ? "warning" : "info"} titulo={t(faltantes.length > 0 ? "restaurantes.cfo.datosIncompletos" : "restaurantes.cfo.avisosDatos")} data-testid="cfo-avisos">
-      {faltantes.length > 0 && <p>{t("restaurantes.cfo.sinDatosDe", { lista: faltantes.join(", ") })}</p>}
-      {vista.avisos.length > 0 && (
-        <ul className="list-disc space-y-0.5 pl-4">
-          {vista.avisos.map((a) => (
-            <li key={a}>{a}</li>
-          ))}
-        </ul>
-      )}
+    <Callout tone={faltantes.length > 0 ? "warning" : "info"} data-testid="cfo-avisos" className="py-2.5">
+      <details>
+        <summary className="cursor-pointer font-semibold text-foreground">
+          {t(faltantes.length > 0 ? "restaurantes.cfo.datosIncompletos" : "restaurantes.cfo.avisosDatos")} <span className="font-normal text-muted-foreground">({vista.avisos.length + (faltantes.length > 0 ? 1 : 0)})</span>
+        </summary>
+        <div className="mt-1.5 space-y-1">
+          {faltantes.length > 0 && <p>{t("restaurantes.cfo.sinDatosDe", { lista: faltantes.join(", ") })}</p>}
+          {vista.avisos.length > 0 && (
+            <ul className="list-disc space-y-0.5 pl-4">
+              {vista.avisos.map((a) => (
+                <li key={a}>{a}</li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </details>
     </Callout>
   );
 }

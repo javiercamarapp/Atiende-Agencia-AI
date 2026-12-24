@@ -122,7 +122,7 @@ export function CopilotoCompositor({
         </div>
         <div data-ds3="compositor-fin" className="flex items-center gap-2">
           {valor.length >= umbralContador ? (
-            <span className="text-2xs font-mono text-muted-foreground" aria-live="polite">
+            <span className="text-xs font-mono text-muted-foreground" aria-live="polite">
               {valor.length}/{maxCaracteres}
             </span>
           ) : null}

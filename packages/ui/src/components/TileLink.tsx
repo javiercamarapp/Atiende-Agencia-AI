@@ -24,7 +24,7 @@ export function TileLink({ to, icon: Icon, titulo, descripcion, badge, className
   return (
     <Link
       to={to}
-      className={cn("flex items-start gap-2.5 rounded-lg border border-border bg-card px-3 py-2.5 transition-colors hover:bg-canvas", className)}
+      className={cn("flex items-start gap-2.5 card px-3 py-2.5 transition-colors hover:bg-canvas", className)}
     >
       <Icon aria-hidden="true" className="mt-0.5 size-[15px] shrink-0 text-muted-foreground" strokeWidth={1.75} />
       <div className="min-w-0 flex-1">

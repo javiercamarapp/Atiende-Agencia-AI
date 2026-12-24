@@ -423,7 +423,7 @@ function ImportarDialogo({ abierto, onCerrar, onTerminado, sucursales, sucursalI
               {t("restaurantes.cobros.importar.totales", { bruto: formatoMxn(vista.totales.bruto), comision: formatoMxn(vista.totales.comision), neto: formatoMxn(vista.totales.neto) })}
             </p>
             <fieldset className="m-0 grid grid-cols-1 gap-2 border-0 p-0 sm:grid-cols-3">
-              <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("restaurantes.cobros.importar.mapeo")}</legend>
+              <legend className="mb-1 text-xs font-semibold text-muted-foreground">{t("restaurantes.cobros.importar.mapeo")}</legend>
               {CAMPOS_MAPEO.map((campo) => (
                 <div key={campo} className="flex flex-col gap-1">
                   <Label htmlFor={`cobros-mapeo-${campo}`}>{t(`restaurantes.cobros.campo.${campo}`)}</Label>

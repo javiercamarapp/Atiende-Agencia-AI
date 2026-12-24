@@ -42,7 +42,7 @@ export function InfoCalculo({ datos, className }: { readonly datos: InfoCalculoD
   const [abierto, setAbierto] = useState(false);
   const t = useT(resumen);
   const sello = datos.clase ? (
-    <span className="ds3-sello" data-clase={datos.clase}>
+    <span className="badge b-gris" data-clase={datos.clase}>
       {t(CLASE[datos.clase])}
     </span>
   ) : undefined;
@@ -51,14 +51,13 @@ export function InfoCalculo({ datos, className }: { readonly datos: InfoCalculoD
     <>
       <button
         type="button"
-        hidden
         aria-label={`${t("resumen.info.comoSeCalculo")}: ${datos.titulo}`}
         title={t("resumen.info.comoSeCalculo")}
         data-testid="info-calculo"
         onClick={() => setAbierto(true)}
-        className={cn("ds3-solo ds3-info-calculo", className)}
+        className={cn("icon-btn size-7", className)}
       >
-        <Info aria-hidden="true" strokeWidth={1.75} />
+        <Info aria-hidden="true" className="size-4" strokeWidth={1.8} />
       </button>
       <Drawer
         open={abierto}
@@ -78,13 +77,11 @@ export function InfoCalculo({ datos, className }: { readonly datos: InfoCalculoD
             </Caja>
           ) : null}
           {hayPares ? (
-            <dl className="ds3-copiloto-calculo-dl">
-              <div className="ds3-copiloto-calculo-fuente">
+            <dl className="kv">
                 <Par etiqueta={t("resumen.info.deDondeSale")} valor={datos.fuente} />
                 <Par etiqueta={t("resumen.info.periodo")} valor={datos.periodo} />
                 <Par etiqueta={t("resumen.info.alcance")} valor={datos.alcance} />
-              </div>
-            </dl>
+              </dl>
           ) : null}
           {datos.queNoSabemos && datos.queNoSabemos.length > 0 ? (
             <Caja titulo={t("resumen.info.queNoSabemos")}>
@@ -103,8 +100,8 @@ export function InfoCalculo({ datos, className }: { readonly datos: InfoCalculoD
 
 function Caja({ titulo, children }: { readonly titulo: string; readonly children: ReactNode }) {
   return (
-    <section className="ds3-copiloto-calculo-caja" aria-label={titulo}>
-      <p className="ds3-copiloto-calculo-caja-titulo">{titulo}</p>
+    <section className="grid gap-1" aria-label={titulo}>
+      <p className="strong">{titulo}</p>
       {children}
     </section>
   );
@@ -116,9 +113,9 @@ function Caja({ titulo, children }: { readonly titulo: string; readonly children
  */
 export function ConInfoCalculo({ datos, children }: { readonly datos: InfoCalculoDatos; readonly children: ReactNode }) {
   return (
-    <div className="ds3-con-info relative min-w-0">
+    <div className="relative min-w-0">
       {children}
-      <InfoCalculo datos={datos} className="ds3-info-flotante" />
+      <InfoCalculo datos={datos} className="absolute right-2.5 top-2.5" />
     </div>
   );
 }

@@ -27,7 +27,7 @@ export function KindBadge({ kind, className, children, ...props }: KindBadgeProp
       data-kind={kind}
       className={cn(
         "ds3-status ds3-kind inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground",
-        kind === "estimado" && "ds3-kind-estimado border-dashed",
+        kind === "estimado" && "ds3-kind-estimado",
         kind === "inferido" && "ds3-kind-inferido border-dotted",
         className,
       )}

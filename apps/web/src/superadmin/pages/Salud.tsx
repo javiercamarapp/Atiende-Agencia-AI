@@ -153,7 +153,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
       )}
 
       {sinNingunLatidoTodavia && (
-        <Card className="border-dashed">
+        <Card className="">
           <CardContent className="pt-6">
             <EstadoVacio mensaje="Sin latidos todavía — ningún cron ha corrido en este entorno. Esto es normal justo después de un despliegue nuevo; vuelve en cuanto pase la primera cadencia de 24 h." />
           </CardContent>

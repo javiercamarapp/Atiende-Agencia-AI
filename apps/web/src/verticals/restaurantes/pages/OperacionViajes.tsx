@@ -151,7 +151,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
 
         <section aria-label={t("restaurantes.viajes.porSalirAria")} className="space-y-3">
           <h2 className="text-lg font-semibold text-foreground">{t("restaurantes.viajes.porSalir", { n: porSalir.length })}</h2>
-          {!puedeDespachar && <p role="status" className="rounded-lg border border-border bg-card p-3 text-base text-muted-foreground">{t("restaurantes.viajes.soloConsulta")}</p>}
+          {!puedeDespachar && <p role="status" className="card p-3 text-base text-muted-foreground">{t("restaurantes.viajes.soloConsulta")}</p>}
           {porSalir.length === 0 ? (
             <EstadoVacio icon={Hourglass} titulo={t("restaurantes.viajes.nadaPorSalir")} mensaje={t("restaurantes.viajes.nadaPorSalirTexto")} />
           ) : (
@@ -201,7 +201,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
           {topeAvisado && <p role="status" className="text-sm text-muted-foreground">{t("restaurantes.viajes.tope", { max: MAX_LOTE })}</p>}
 
           {porSalir.length > 0 && puedeDespachar && (
-            <div className="space-y-3 rounded-lg border border-border bg-card p-3">
+            <div className="space-y-3 card p-3">
               <FormField label={t("restaurantes.viajes.choferCampo")} required>
                 <Selector value={choferId} onChange={(e) => setChoferId(e.target.value)} className="h-14 text-base">
                   <option value="">{t("restaurantes.viajes.eligeChofer")}</option>
@@ -240,7 +240,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
               {enCamino.map((p) => {
                 const m = minutos(p);
                 return (
-                  <li key={p.id} data-testid={`en-camino-${p.numero}`} data-semaforo={semaforoPedido("en_camino", p.canal, m)} className="space-y-1 rounded-lg border border-border bg-card p-3">
+                  <li key={p.id} data-testid={`en-camino-${p.numero}`} data-semaforo={semaforoPedido("en_camino", p.canal, m)} className="space-y-1 card p-3">
                     <p className="text-lg font-bold text-foreground">
                       #{p.numero} · {p.clienteNombre}
                     </p>

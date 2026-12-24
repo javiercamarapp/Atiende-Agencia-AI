@@ -44,7 +44,7 @@ export function SelectorIdioma({ className }: { className?: string }) {
               setIdioma(valor);
               cambiarIdioma(valor);
             }}
-            className="ds3-idioma-opcion flex items-center justify-center rounded-full text-2xs font-medium uppercase"
+            className="ds3-idioma-opcion flex items-center justify-center rounded-full text-xs font-medium"
           >
             {valor}
           </button>

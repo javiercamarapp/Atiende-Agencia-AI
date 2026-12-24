@@ -107,8 +107,8 @@ export function PestanaConversaciones({ conversaciones, onReintentar, cargarDeta
 
 function Dato({ titulo, valor }: { titulo: string; valor: string }) {
   return (
-    <div className="rounded-lg border border-border bg-card p-2.5">
-      <dt className="text-2xs uppercase tracking-wide text-muted-foreground">{titulo}</dt>
+    <div className="card p-2.5">
+      <dt className="text-xs text-muted-foreground">{titulo}</dt>
       <dd className="mt-0.5 text-sm text-foreground">{valor}</dd>
     </div>
   );

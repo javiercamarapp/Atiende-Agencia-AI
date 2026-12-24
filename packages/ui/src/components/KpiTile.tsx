@@ -54,7 +54,7 @@ export function KpiTile({ icono, etiqueta, valor, formato = "numero", tendencia,
       {vacio ? (
         <p className="mt-2 text-xs text-faint">{vacio}</p>
       ) : sparkline && sparkline.length > 1 ? (
-        <div className="mt-2 flex items-center gap-2 border-t border-dashed border-line2 pt-2">
+        <div className="mt-2 flex items-center gap-2 border-t border-line2 pt-2">
           <div className="ds3-kpi-spark min-w-0 flex-1">
             <SparklineConsola valores={sparkline} alto={20} />
           </div>

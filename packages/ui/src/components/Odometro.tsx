@@ -39,7 +39,7 @@ export function avanceHaciaMeta(valor: number, meta: number): number {
   return Math.min(100, Math.max(0, Math.round((valor / meta) * 100)));
 }
 
-const ROTULO = "whitespace-nowrap text-xs font-semibold uppercase tracking-wide text-muted-foreground";
+const ROTULO = "whitespace-nowrap text-xs font-semibold text-muted-foreground";
 
 export function Odometro({ valor, prefijo, etiqueta, sinDato: sinDatoProp, tamano = "md", meta, className }: OdometroProps) {
   const t = useT(datos);
@@ -55,7 +55,7 @@ export function Odometro({ valor, prefijo, etiqueta, sinDato: sinDatoProp, taman
           —
         </span>
         <span className={ROTULO}>{etiqueta}</span>
-        <span className="text-2xs normal-case text-faint">{sinDato}</span>
+        <span className="text-xs normal-case text-faint">{sinDato}</span>
       </div>
     );
   }
@@ -81,7 +81,7 @@ export function Odometro({ valor, prefijo, etiqueta, sinDato: sinDatoProp, taman
           <div role="progressbar" aria-label={t("datos.meta.avance")} aria-valuemin={0} aria-valuemax={100} aria-valuenow={avance} className="h-1 flex-1 overflow-hidden rounded-full bg-canvas">
             <div data-testid="odometro-avance" className="h-full rounded-full bg-primary" style={{ width: `${avance}%` }} />
           </div>
-          <span className="text-2xs font-medium tabular-nums text-muted-foreground">{t("datos.meta.porcentaje", { avance })}</span>
+          <span className="text-xs font-medium tabular-nums text-muted-foreground">{t("datos.meta.porcentaje", { avance })}</span>
         </div>
       )}
     </div>

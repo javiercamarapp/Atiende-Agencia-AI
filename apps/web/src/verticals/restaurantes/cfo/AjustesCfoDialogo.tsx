@@ -180,7 +180,7 @@ function Formulario({ config, api, onCerrar, onGuardado }: { readonly config: Co
       {error && <Callout tone="danger">{error}</Callout>}
       {GRUPOS.map((g) => (
         <fieldset key={g.titulo} className="space-y-3">
-          <legend className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{g.titulo}</legend>
+          <legend className="mb-1 text-xs font-semibold text-muted-foreground">{g.titulo}</legend>
           <div className="grid gap-3 sm:grid-cols-2">
             {g.campos.map((c) => {
               const i = interpretados.find((x) => x.campo.llave === c.llave);

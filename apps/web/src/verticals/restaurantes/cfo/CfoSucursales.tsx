@@ -54,7 +54,7 @@ function filasDe(d: SucursalesVista): FilaTabla[] {
 function Atipica({ visible }: { readonly visible: boolean }) {
   const t = useT(restaurantesCfoSucursales);
   return visible ? (
-    <span data-testid="celda-atipica" className="ml-1 rounded-full border border-warning/30 bg-warning-tint px-1.5 py-0.5 text-2xs font-medium text-warning">
+    <span data-testid="celda-atipica" className="ml-1 rounded-full border border-warning/30 bg-warning-tint px-1.5 py-0.5 text-xs font-medium text-warning">
       {t("restaurantes.cfoSucursales.atipica")}
     </span>
   ) : null;

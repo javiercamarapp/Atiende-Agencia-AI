@@ -3,7 +3,7 @@
 // (plazo de 10 min), banner persistente + sonido de dos tonos cada 60 s mientras haya pendientes, titulo de la pestana parpadeante. Sondeo cada 15 s.
 // Sin datos de ejemplo: lee `GET admin/agregados`; sin la actualizacion de base de datos lo dice con claridad y no pinta nada falso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, Tabs, TabsList, TabsTrigger, notify, useConfirm, useT } from "@atiende/ui";
+import { AvisoFila, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tabs, TabsList, TabsTrigger, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesAgregados } from "@atiende/ui/i18n/restaurantes/agregados";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { ListaAgregados, RechazarAgregadoEntrada, ResolverAgregadoSalida, TarjetaAgregado as TarjetaAgregadoDato } from "@atiende/domain-restaurantes/operacion";
@@ -209,15 +209,20 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
 
   return (
     <PageContainer padding="none">
-      <div className="mx-auto w-full min-w-0 max-w-3xl space-y-3 pb-6">
-        <PageHeader titulo={tr("restaurantes.agregados.titulo")} meta={<span aria-live="off">{etiquetaActualizado(ultimaOk, ahoraMs)}</span>} />
-
-        {sinConexion && (
-          <div role="status" className="flex items-center gap-2 rounded-lg border-2 border-warning bg-warning-tint p-3 text-base text-warning">
-            <WifiOff className="size-5 shrink-0" aria-hidden="true" />
-            {tr("restaurantes.operacion.sinConexionReintentando")}
-          </div>
-        )}
+      <PageHeader
+        titulo={tr("restaurantes.agregados.titulo")}
+        descripcion={
+          <>
+            {tr("restaurantes.agregados.agenteNoConfirma")} <span aria-live="off">{etiquetaActualizado(ultimaOk, ahoraMs)}</span>
+          </>
+        }
+        acciones={
+          <Button type="button" variant={sonido ? "outline" : "default"} onClick={sonido ? desactivarSonido : activarSonido} title={tr("restaurantes.operacion.avisoSonidoLimites")} iconLeft={sonido ? <Volume2 aria-hidden="true" /> : <VolumeX aria-hidden="true" />}>
+            {tr(sonido ? "restaurantes.operacion.sonidoActivado" : "restaurantes.agregados.activarSonido")}
+          </Button>
+        }
+      />
+        {sinConexion && <Callout tone="warning" icon={<WifiOff aria-hidden="true" />} titulo={tr("restaurantes.operacion.sinConexionReintentando")} />}
         {error && lista !== null && !sinConexion && <EstadoError compacto mensaje={error.message} onReintentar={() => void cargar().catch(() => undefined)} />}
 
         {lista !== null && !lista.disponible ? (
@@ -225,48 +230,39 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
         ) : (
           <>
             {pendientes.length > 0 && (
-              <div role="alert" data-testid="banner-agregados" className="space-y-2 rounded-lg border-2 border-primary bg-card p-3">
-                <p className="text-lg font-bold text-foreground">{textoPendientes(pendientes.length)}</p>
-                <p className="text-sm text-muted-foreground">{tr("restaurantes.agregados.agenteNoConfirma")}</p>
-                {sonido && silenciadaHasta <= ahoraMs ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-14 w-full text-lg"
-                    onClick={() => {
-                      alerta.silenciar();
-                      setSilenciadaHasta(Date.now() + SILENCIO_MS);
-                    }}
-                  >
-                    {tr("restaurantes.agregados.silenciar")}
-                  </Button>
-                ) : null}
-                {sonido && silenciadaHasta > ahoraMs && <p className="text-sm text-muted-foreground">{tr("restaurantes.agregados.silenciado")}</p>}
-              </div>
+              <AvisoFila
+                role="alert"
+                data-testid="banner-agregados"
+                icono={ListChecks}
+                accion={
+                  sonido && silenciadaHasta <= ahoraMs ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        alerta.silenciar();
+                        setSilenciadaHasta(Date.now() + SILENCIO_MS);
+                      }}
+                    >
+                      {tr("restaurantes.agregados.silenciar")}
+                    </Button>
+                  ) : sonido ? (
+                    <span className="muted sm">{tr("restaurantes.agregados.silenciado")}</span>
+                  ) : null
+                }
+              >
+                {textoPendientes(pendientes.length)}
+              </AvisoFila>
             )}
 
-            <div className="space-y-2 rounded-lg border border-border bg-card p-3">
-              {sonido ? (
-                <Button type="button" variant="outline" className="h-auto min-h-14 w-full whitespace-normal py-2 text-lg" onClick={desactivarSonido} iconLeft={<Volume2 className="size-5" aria-hidden="true" />}>
-                  {tr("restaurantes.operacion.sonidoActivado")}
-                </Button>
-              ) : (
-                <Button type="button" className="h-auto min-h-14 w-full whitespace-normal py-2 text-lg" onClick={activarSonido} iconLeft={<VolumeX className="size-5" aria-hidden="true" />}>
-                  {tr("restaurantes.agregados.activarSonido")}
-                </Button>
-              )}
-              <p className="text-sm text-muted-foreground">{tr("restaurantes.operacion.avisoSonidoLimites")}</p>
-            </div>
-
             <Tabs value={pestana} onValueChange={(v) => setPestana(v as EstadoLista)}>
-              <TabsList className="grid h-auto w-full grid-cols-2 gap-1">
-                <TabsTrigger value="pendientes" className="h-12 text-base" data-testid="pestana-pendientes">
+              <TabsList className="mb-0">
+                <TabsTrigger value="pendientes" data-testid="pestana-pendientes">
                   {tr("restaurantes.agregados.porValidar")}
-                  <StatusBadge tone={pendientes.length > 0 ? "danger" : "neutral"} dot={false} className="ml-1.5 text-sm" aria-label={tr("restaurantes.agregados.porValidarAria", { n: pendientes.length })}>
-                    {lista?.pendientes ?? pendientes.length}
-                  </StatusBadge>
+                  <em aria-label={tr("restaurantes.agregados.porValidarAria", { n: pendientes.length })}>{lista?.pendientes ?? pendientes.length}</em>
                 </TabsTrigger>
-                <TabsTrigger value="recientes" className="h-12 text-base" data-testid="pestana-recientes">
+                <TabsTrigger value="recientes" data-testid="pestana-recientes">
                   {tr("restaurantes.agregados.recientes")}
                 </TabsTrigger>
               </TabsList>
@@ -275,7 +271,7 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
             {tarjetas.length === 0 ? (
               <EstadoVacio icon={ListChecks} titulo={tr(pestana === "pendientes" ? "restaurantes.agregados.nadaPorValidar" : "restaurantes.agregados.sinRecientes")} mensaje={tr(pestana === "pendientes" ? "restaurantes.agregados.nadaPorValidarTexto" : "restaurantes.agregados.sinRecientesTexto")} />
             ) : (
-              <ul className="space-y-3" aria-label={tr(pestana === "pendientes" ? "restaurantes.agregados.titulo" : "restaurantes.agregados.listaRecientes")}>
+              <ul className="grid g3 items-start" aria-label={tr(pestana === "pendientes" ? "restaurantes.agregados.titulo" : "restaurantes.agregados.listaRecientes")}>
                 {tarjetas.map((t) => (
                   <li key={t.id}>
                     <TarjetaAgregado
@@ -294,7 +290,6 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
             )}
           </>
         )}
-      </div>
 
       <MotivoDialogo
         open={rechazando !== null}

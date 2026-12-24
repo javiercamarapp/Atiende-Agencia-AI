@@ -363,7 +363,7 @@ export function AgenteWhatsappSeccion({ apiBaseUrl, token, propertyId, nombreSuc
                 <h3 className="m-0 text-sm font-semibold">{t("restaurantes.agenteWhatsapp.historial")}</h3>
                 {historial.length === 0 && <p className="m-0 text-sm text-muted-foreground">{t("restaurantes.agenteWhatsapp.historialVacio")}</p>}
                 {historial.map((h) => (
-                  <div key={h.version} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-2.5 text-sm">
+                  <div key={h.version} className="flex flex-wrap items-center justify-between gap-2 card p-2.5 text-sm">
                     <div>
                       <p className="m-0 font-semibold">
                         {t("restaurantes.agenteWhatsapp.version", { version: h.version })} <StatusBadge tone={h.accion === "restablecido" ? "warning" : "info"}>{t(h.accion === "restablecido" ? "restaurantes.agenteWhatsapp.restablecidoEtiqueta" : "restaurantes.agenteWhatsapp.actualizado")}</StatusBadge>

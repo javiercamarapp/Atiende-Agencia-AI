@@ -85,8 +85,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
 
   return (
     <PageContainer padding="none">
-      <PageHeader titulo={t("restaurantes.conversaciones.titulo")} />
-      <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.conversaciones.intro")}</p>
+      <PageHeader titulo={t("restaurantes.conversaciones.titulo")} descripcion={t("restaurantes.conversaciones.intro")} />
 
       <Tabs defaultValue="bandeja">
         <TabsList>

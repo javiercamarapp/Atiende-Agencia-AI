@@ -101,7 +101,7 @@ function FijadoTarjeta({
       {resultado && bloque ? <BloqueDatos bloque={bloque} /> : null}
       {resultado && !bloque ? (
         <Card className="p-3">
-          <p className="etiqueta-mono text-eyebrow font-medium uppercase text-muted-foreground">{fijado.titulo}</p>
+          <p className="etiqueta-mono text-xs font-medium text-muted-foreground">{fijado.titulo}</p>
           <p className="mt-2 text-ui text-muted-foreground">{resultado.text}</p>
         </Card>
       ) : null}

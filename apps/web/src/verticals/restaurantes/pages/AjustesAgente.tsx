@@ -140,8 +140,7 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
 
   return (
     <PageContainer padding="none">
-      <PageHeader titulo={t("restaurantes.ajustesAgente.titulo")} />
-      <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.ajustesAgente.subtitulo")}</p>
+      <PageHeader titulo={t("restaurantes.ajustesAgente.titulo")} descripcion={t("restaurantes.ajustesAgente.subtitulo")} />
 
       {carga.estado === "cargando" ? <EstadoCargando etiqueta={t("restaurantes.ajustesAgente.cargando")} /> : null}
       {carga.estado === "error" ? <EstadoError mensaje={carga.mensaje} onReintentar={reintentar} /> : null}
@@ -185,7 +184,7 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
                     {modeloWhatsapp.precioVerificadoEn ? t("restaurantes.ajustesAgente.precioVerificado", { fecha: fechaCorta(modeloWhatsapp.precioVerificadoEn) }) : ""}.
                   </p>
                 ) : null}
-                <p className="mt-1 text-2xs text-muted-foreground" data-testid="supuestos-costo">
+                <p className="mt-1 text-xs text-muted-foreground" data-testid="supuestos-costo">
                   <Info aria-hidden="true" className="mr-1 inline size-3 align-[-2px]" strokeWidth={1.75} />
                   {t("restaurantes.ajustesAgente.supuesto", { entrada: formatMoney(vista.supuestosCosto.whatsappMensaje.tokensEntrada, 0), salida: formatMoney(vista.supuestosCosto.whatsappMensaje.tokensSalida, 0) })} {vista.supuestosCosto.nota} {t("restaurantes.ajustesAgente.respaldo")}
                 </p>
@@ -262,7 +261,7 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
                   <Button type="button" variant="outline" onClick={aplicarPresetHumano} disabled={!ambienteListo}>
                     {t("restaurantes.ajustesAgente.preset.aplicar")}
                   </Button>
-                  <p className="mt-1.5 text-2xs text-muted-foreground">{t("restaurantes.ajustesAgente.preset.aplicarNota")}</p>
+                  <p className="mt-1.5 text-xs text-muted-foreground">{t("restaurantes.ajustesAgente.preset.aplicarNota")}</p>
                 </div>
               </CardContent>
             </Card>

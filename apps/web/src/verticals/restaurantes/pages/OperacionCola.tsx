@@ -219,7 +219,7 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
           )}
         </div>
 
-        <div className="space-y-2 rounded-lg border border-border bg-card p-3">
+        <div className="space-y-2 card p-3">
           {sonido ? (
             <Button type="button" variant="outline" className="h-auto min-h-14 w-full whitespace-normal py-2 text-lg" onClick={desactivarSonido} iconLeft={<Volume2 className="size-5" aria-hidden="true" />}>
               {t("restaurantes.operacion.sonidoActivado")}

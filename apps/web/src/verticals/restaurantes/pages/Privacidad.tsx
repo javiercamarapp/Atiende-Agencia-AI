@@ -202,13 +202,8 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
   // min-w-0 en la pagina y en cada hijo: la tabla de solicitudes ARCO (min-content ancho) no debe ensanchar la pagina mas alla de 375 px.
   return (
     <PageContainer padding="none" className="min-w-0 *:min-w-0">
-      <PageHeader titulo={t("restaurantes.privacidad.titulo")} />
-      <div>
-        <p className="m-0 text-ui text-muted-foreground">
-          {t("restaurantes.privacidad.descripcion")}
-        </p>
-        <p className="m-0 mt-1 text-xs text-muted-foreground">{t("restaurantes.privacidad.nota")}</p>
-      </div>
+      <PageHeader titulo={t("restaurantes.privacidad.titulo")} descripcion={t("restaurantes.privacidad.descripcion")} />
+      <p className="muted sm">{t("restaurantes.privacidad.nota")}</p>
 
       {!puedeLeer ? (
         <Callout tone="info">

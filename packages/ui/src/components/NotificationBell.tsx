@@ -36,7 +36,7 @@ export function NotificationBell({ href, hayNoLeidas, className, centro }: Notif
       aria-label={hayNoLeidas ? t("notif.conAvisos") : t("notif.titulo")}
       data-no-leidas={hayNoLeidas ? "true" : "false"}
       className={cn(
-        "relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-canvas",
+        "relative inline-flex h-8 w-8 shrink-0 items-center justify-center card text-foreground transition-colors hover:bg-canvas",
         className,
       )}
     >

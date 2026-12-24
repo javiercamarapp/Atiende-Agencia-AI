@@ -65,7 +65,7 @@ function Dato({ icono, etiqueta, children, className }: { readonly icono: React.
       <span className="mt-0.5 shrink-0 text-muted-foreground">{icono}</span>
       <div className="min-w-0">
         <p className="truncate text-foreground">{children}</p>
-        <p className="text-eyebrow text-muted-foreground">{etiqueta}</p>
+        <p className="text-xs text-muted-foreground">{etiqueta}</p>
       </div>
     </div>
   );
@@ -152,7 +152,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
       </Button>
 
       {cargando ? (
-        <RegionCargando ocupado etiqueta={t("restaurantes.pedidos.detalle.cargando")} className="flex justify-center py-16" claseDs3="min-h-40" giro="h-6 w-6 text-muted-foreground" />
+        <RegionCargando etiqueta={t("restaurantes.pedidos.detalle.cargando")} className="flex justify-center py-16" />
       ) : errorDetalle || !detalle ? (
         <div role="alert" className="w-full rounded-2xl border border-destructive/30 bg-card p-5 text-center">
           <AlertTriangle className="mx-auto mb-3 h-8 w-8 text-destructive" aria-hidden="true" />
@@ -164,7 +164,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
         </div>
       ) : (
         <>
-          <div className="space-y-4 rounded-2xl border border-border bg-card p-5">
+          <div className="space-y-4 card p-5">
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 ref={encabezado} tabIndex={-1} className="font-display text-2xl font-semibold text-foreground outline-none">{etiquetaVenta(detalle)}</h2>
@@ -258,7 +258,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
               <div className="divide-y divide-dashed divide-border border-t border-border bg-muted/40">
                 {detalle.envio ? (
                   <div className="flex items-center justify-between gap-3 px-3 py-2" data-testid="detalle-envio">
-                    <span className="font-mono text-eyebrow uppercase tracking-wide text-muted-foreground">
+                    <span className=" text-xs text-muted-foreground">
                       {t(detalle.envio.conLluvia ? "restaurantes.pedidos.detalle.envioLluvia" : "restaurantes.pedidos.detalle.envio", { km: formatMoney(detalle.envio.distanciaKm) })}
                     </span>
                     <span className="tabular-nums text-muted-foreground">{dinero(detalle.envio.monto)}</span>
@@ -266,12 +266,12 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                 ) : null}
                 {detalle.propina != null && (
                   <div className="flex items-center justify-between gap-3 px-3 py-2">
-                    <span className="font-mono text-eyebrow uppercase tracking-wide text-muted-foreground">{t("restaurantes.pedidos.detalle.propina")}</span>
+                    <span className=" text-xs text-muted-foreground">{t("restaurantes.pedidos.detalle.propina")}</span>
                     <span className="tabular-nums text-muted-foreground">{dinero(detalle.propina)}</span>
                   </div>
                 )}
                 <div className="flex items-center justify-between gap-3 px-3 py-2.5">
-                  <span className="font-mono text-eyebrow uppercase tracking-wide text-muted-foreground">{t("restaurantes.pedidos.detalle.total")}</span>
+                  <span className=" text-xs text-muted-foreground">{t("restaurantes.pedidos.detalle.total")}</span>
                   <span className="font-display text-base font-semibold tabular-nums text-foreground" data-testid="detalle-total">
                     {dinero(Number(detalle.total))}
                   </span>
@@ -284,7 +284,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                 <StickyNote className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="text-ui text-foreground">{detalle.notes}</p>
-                  <p className="text-eyebrow text-muted-foreground">{t("restaurantes.pedidos.detalle.instrucciones")}</p>
+                  <p className="text-xs text-muted-foreground">{t("restaurantes.pedidos.detalle.instrucciones")}</p>
                 </div>
               </div>
             )}
@@ -294,7 +294,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                 <AlertTriangle className="pedido-incidencia-texto mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="text-ui text-foreground">{detalle.incidentNote}</p>
-                  <p className="pedido-incidencia-texto text-eyebrow">{t("restaurantes.pedidos.detalle.incidencia")}</p>
+                  <p className="pedido-incidencia-texto text-xs">{t("restaurantes.pedidos.detalle.incidencia")}</p>
                 </div>
               </div>
             )}
@@ -309,22 +309,22 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
           {detalle.canal !== "recoger" ? <RepartoExterno apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orderId={detalle.id} /> : null}
 
           <div className="space-y-2">
-            <p className="px-1 font-mono text-eyebrow uppercase tracking-[0.08em] text-muted-foreground">{t("restaurantes.pedidos.detalle.recientes")}</p>
+            <p className="px-1 text-xs text-muted-foreground">{t("restaurantes.pedidos.detalle.recientes")}</p>
             {cargandoRecientes ? (
-              <RegionCargando ocupado etiqueta={t("restaurantes.pedidos.detalle.cargandoRecientes")} className="flex justify-center py-8" claseDs3="min-h-24" giro="h-5 w-5 text-muted-foreground" />
+              <RegionCargando etiqueta={t("restaurantes.pedidos.detalle.cargandoRecientes")} className="flex justify-center py-8" />
             ) : recientes.length === 0 ? (
               <p className="px-1 text-pill text-muted-foreground">{t("restaurantes.pedidos.detalle.sinRecientes")}</p>
             ) : (
-              <div className="overflow-hidden rounded-2xl border border-border bg-card">
+              <div className="overflow-hidden card">
                 {recientes.map((r) => (
-                  <button key={r.id} type="button" onClick={() => onSelect(r.id)} className="flex w-full items-center justify-between gap-3 border-b border-dashed border-border p-3 text-left transition-colors last:border-0 hover:bg-muted/40">
+                  <button key={r.id} type="button" onClick={() => onSelect(r.id)} className="flex w-full items-center justify-between gap-3 border-b border-border p-3 text-left transition-colors last:border-0 hover:bg-muted/40">
                     <div className="flex min-w-0 items-center gap-3">
                       <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary/10">
                         {r.source === "voice" || r.source === "whatsapp" ? <IconoFuente source={r.source} className="h-4 w-4 text-primary" /> : <ShoppingCart className="h-4 w-4 text-primary" strokeWidth={1.75} aria-hidden="true" />}
                       </div>
                       <div className="min-w-0">
                         <p className="truncate text-ui font-medium text-foreground">{r.customerName}</p>
-                        <p className="flex items-center gap-1 truncate text-eyebrow text-muted-foreground">
+                        <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
                           {etiquetaVenta(r)}
                           {r.branch && (
                             <>
@@ -338,7 +338,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                     </div>
                     <div className="flex shrink-0 items-center gap-2">
                       <p className="font-display text-ui font-semibold tabular-nums text-foreground">{dinero(Number(r.total))}</p>
-                      <StatusBadge tone={statusTone(ORDER_STATUS_TONES, r.status)} dot={false} className="text-2xs">
+                      <StatusBadge tone={statusTone(ORDER_STATUS_TONES, r.status)} dot={false} className="text-xs">
                         {ORDER_STATUS_LABELS[r.status]}
                       </StatusBadge>
                     </div>

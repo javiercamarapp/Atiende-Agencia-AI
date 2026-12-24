@@ -137,7 +137,7 @@ export function SelectorVoz({ vozId, onElegir, baseUrl, crearAudio = audioPorDef
         </p>
       </div>
       <p className="text-xs text-muted-foreground mb-2">{t("restaurantes.agenteVoz.selector.nota")}</p>
-      <div className="flex items-center gap-1.5 h-8 rounded-lg border border-border bg-card px-2.5 mb-2">
+      <div className="flex items-center gap-1.5 h-8 card px-2.5 mb-2">
         <Search className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
         <input
           value={busqueda}
@@ -173,7 +173,7 @@ export function SelectorVoz({ vozId, onElegir, baseUrl, crearAudio = audioPorDef
               </button>
               <button type="button" onClick={() => onElegir(v.id)} className="min-w-0 flex-1 text-left" aria-label={t("restaurantes.agenteVoz.selector.elegir", { nombre: v.nombre })}>
                 <span className="block text-sm text-foreground truncate">{v.nombre}</span>
-                <span className="block text-2xs text-muted-foreground truncate">{v.tono}</span>
+                <span className="block text-xs text-muted-foreground truncate">{v.tono}</span>
               </button>
               {elegida ? <CheckCircle2 className="w-4 h-4 text-primary shrink-0" aria-label={t("restaurantes.agenteVoz.vozElegida")} /> : null}
             </li>

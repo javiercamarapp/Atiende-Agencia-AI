@@ -56,7 +56,7 @@ export function tonoVigilancia(estado: VigilanciaAgente["estado"]): "success" | 
 function SeccionVigilancia({ carga, reintentar }: { readonly carga: Carga<VigilanciaAgente>; readonly reintentar: () => void }) {
   const t = useT(restaurantesReparto);
   return (
-    <section aria-label={t("restaurantes.reparto.vigilancia.titulo")} className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-card" data-testid="reparto-vigilancia">
+    <section aria-label={t("restaurantes.reparto.vigilancia.titulo")} className="flex flex-col gap-2 card p-4 shadow-card" data-testid="reparto-vigilancia">
       <h2 className="m-0 flex items-center gap-2 text-sm font-semibold text-foreground">
         <Activity className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         {t("restaurantes.reparto.vigilancia.titulo")}
@@ -92,7 +92,7 @@ function SeccionMetricas({ carga, reintentar }: { readonly carga: Carga<Metricas
   const t = useT(restaurantesReparto);
   const min = (n: number | null) => (n === null ? t("restaurantes.reparto.metricas.sinDato") : t("restaurantes.reparto.metricas.min", { n }));
   return (
-    <section aria-label={t("restaurantes.reparto.metricas.titulo", { dias: DIAS })} className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-4 shadow-card" data-testid="reparto-metricas">
+    <section aria-label={t("restaurantes.reparto.metricas.titulo", { dias: DIAS })} className="flex flex-col gap-2 card p-4 shadow-card" data-testid="reparto-metricas">
       <h2 className="m-0 flex items-center gap-2 text-sm font-semibold text-foreground">
         <Timer className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         {t("restaurantes.reparto.metricas.titulo", { dias: DIAS })}
@@ -187,7 +187,7 @@ function SeccionConfig({ ctx, gestion, carga, reintentar }: { readonly ctx: Rest
   }
 
   return (
-    <section aria-label={t("restaurantes.reparto.config.titulo")} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-card" data-testid="reparto-config">
+    <section aria-label={t("restaurantes.reparto.config.titulo")} className="flex flex-col gap-3 card p-4 shadow-card" data-testid="reparto-config">
       <h2 className="m-0 text-sm font-semibold text-foreground">{t("restaurantes.reparto.config.titulo")}</h2>
       {carga.fase === "cargando" ? <CargandoLogo tamano="panel" etiqueta={t("restaurantes.reparto.config.titulo")} /> : null}
       {carga.fase === "error" ? <EstadoError titulo={t("restaurantes.reparto.config.error")} mensaje={carga.mensaje} onReintentar={reintentar} /> : null}
@@ -264,7 +264,7 @@ function SeccionExternos({ ctx, gestion, carga, reintentar }: { readonly ctx: Re
   }
 
   return (
-    <section aria-label={t("restaurantes.reparto.externos.titulo")} className="flex flex-col gap-3 rounded-2xl border border-border bg-card p-4 shadow-card" data-testid="reparto-externos">
+    <section aria-label={t("restaurantes.reparto.externos.titulo")} className="flex flex-col gap-3 card p-4 shadow-card" data-testid="reparto-externos">
       <h2 className="m-0 flex items-center gap-2 text-sm font-semibold text-foreground">
         <Bike className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
         {t("restaurantes.reparto.externos.titulo")}

@@ -64,7 +64,7 @@ function TablaDatos({ bloque }: { bloque: CopilotoBloque }) {
       {lista ? (
         <ul className="space-y-2 text-sm" aria-label={bloque.title}>
           {filas.map((r, i) => (
-            <li key={i} className="flex justify-between border-b border-dashed border-border last:border-0 pb-2">
+            <li key={i} className="flex justify-between border-b border-border last:border-0 pb-2">
               <span>{formatoCelda(a.kind, r[a.key] ?? null)}</span>
               <span className="font-mono tabular-nums text-muted-foreground">{formatoCelda(b.kind, r[b.key] ?? null)}</span>
             </li>
@@ -76,12 +76,12 @@ function TablaDatos({ bloque }: { bloque: CopilotoBloque }) {
             <thead>
               <tr>
                 {bloque.columns.map((c) => (
-                  <th key={c.key} scope="col" className="text-left font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground pb-2 pr-3 font-normal">
+                  <th key={c.key} scope="col" className="text-left text-xs text-muted-foreground pb-2 pr-3 font-normal">
                     {c.label}
                   </th>
                 ))}
                 {spark ? (
-                  <th scope="col" className="text-left font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground pb-2 pr-3 font-normal">
+                  <th scope="col" className="text-left text-xs text-muted-foreground pb-2 pr-3 font-normal">
                     {spark.label}
                   </th>
                 ) : null}
@@ -89,7 +89,7 @@ function TablaDatos({ bloque }: { bloque: CopilotoBloque }) {
             </thead>
             <tbody>
               {filas.map((r, i) => (
-                <tr key={i} className="border-b border-dashed border-border last:border-0">
+                <tr key={i} className="border-b border-border last:border-0">
                   {bloque.columns.map((c, j) => (
                     <td key={c.key} className={j === 0 ? "py-2 pr-3" : "py-2 pr-3 font-mono tabular-nums text-muted-foreground"}>
                       {formatoCelda(c.kind, r[c.key] ?? null)}
@@ -125,7 +125,7 @@ function TarjetaTabla({ bloque }: { bloque: CopilotoBloque }) {
   return (
     <Card>
       <CardContent className="pt-4">
-        <p className="font-mono text-2xs uppercase tracking-[0.08em] text-muted-foreground mb-2">{bloque.title}</p>
+        <p className=" text-xs text-muted-foreground mb-2">{bloque.title}</p>
         <TablaDatos bloque={bloque} />
       </CardContent>
     </Card>

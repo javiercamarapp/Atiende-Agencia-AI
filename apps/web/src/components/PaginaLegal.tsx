@@ -22,7 +22,7 @@ export function PaginaLegal({ etiqueta, titulo, bajada, secciones, aviso }: Pagi
   return (
     <main className="mx-auto min-h-screen max-w-2xl bg-background px-5 py-10 text-base leading-relaxed text-muted-foreground">
       <header className="border-b border-border pb-6">
-        <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{etiqueta}</p>
+        <p className="text-xs font-medium text-muted-foreground">{etiqueta}</p>
         <h1 className="mt-2 text-2xl font-semibold text-foreground">{titulo}</h1>
         <p className="mt-3 text-sm text-muted-foreground">{bajada}</p>
       </header>

@@ -61,7 +61,7 @@ type Abierto = null | "modal-sm" | "modal-md" | "modal-lg" | "modal-xl" | "modal
 function Seccion({ titulo, children }: { titulo: string; children: React.ReactNode }) {
   return (
     <Panel as="section" aria-labelledby={`s-${titulo}`}>
-      <h2 id={`s-${titulo}`} className="font-mono text-eyebrow uppercase tracking-[0.08em] text-muted-foreground">
+      <h2 id={`s-${titulo}`} className=" text-xs text-muted-foreground">
         {titulo}
       </h2>
       <div className="flex flex-wrap items-start gap-3">{children}</div>

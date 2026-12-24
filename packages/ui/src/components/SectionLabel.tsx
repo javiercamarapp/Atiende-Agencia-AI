@@ -13,7 +13,7 @@ export interface SectionLabelProps {
 
 export function SectionLabel({ children, as: Tag = "h2", id, className }: SectionLabelProps) {
   return (
-    <Tag id={id} className={cn("etiqueta-mono text-eyebrow font-medium uppercase text-muted-foreground", className)}>
+    <Tag id={id} className={cn("sec-t", className)}>
       {children}
     </Tag>
   );

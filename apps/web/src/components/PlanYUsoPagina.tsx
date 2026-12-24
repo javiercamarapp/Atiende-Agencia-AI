@@ -81,14 +81,14 @@ export function PlanYUsoPagina({ apiBaseUrl, token }: PlanYUsoPaginaProps) {
 
   return (
     <div className="space-y-3">
-      <p className="text-eyebrow text-faint">Tu plan, los mensajes del mes contra su tope y el estado de tu cuenta. Todo sale del consumo real de tu organización.</p>
+      <p className="text-xs text-faint">Tu plan, los mensajes del mes contra su tope y el estado de tu cuenta. Todo sale del consumo real de tu organización.</p>
 
       {fase === "cargando" && <EstadoCargando variante="tarjeta" etiqueta="Cargando plan…" />}
       {fase === "error" && <EstadoError titulo="No se pudo cargar el plan" mensaje={mensaje ?? undefined} onReintentar={() => void cargar()} compacto />}
       {fase === "no-disponible" && (
         <Card className="p-4">
           <p className="text-ui font-medium">Todavía no disponible</p>
-          <p className="mt-1 text-eyebrow text-muted-foreground">{mensaje}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{mensaje}</p>
         </Card>
       )}
 
@@ -106,50 +106,50 @@ function ContenidoPlan({ uso, abriendo, errorPortal, onAbrirPortal }: { uso: Pla
       <Card className="p-4" data-testid="plan-mensajes">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-ui font-medium">Mensajes de {formatoMes(uso.periodo)}</p>
-          {plan ? <StatusBadge tone="neutral" dot={false} className="text-eyebrow">{plan.nombre}</StatusBadge> : <span className="text-eyebrow text-faint">Sin plan asignado</span>}
+          {plan ? <StatusBadge tone="neutral" dot={false} className="text-xs">{plan.nombre}</StatusBadge> : <span className="text-xs text-faint">Sin plan asignado</span>}
         </div>
         <p className="mt-2 text-ui">
           <span className="font-medium">{mensajes.usado.toLocaleString("es-MX")}</span>
           {mensajes.limite !== null ? <span className="text-muted-foreground"> de {mensajes.limite.toLocaleString("es-MX")}</span> : <span className="text-muted-foreground"> enviados · sin tope configurado</span>}
         </p>
         {pct !== null && <BarraProgreso valor={pct} tono={tono} className="mt-2" aria-label={`Mensajes del mes: ${pct} por ciento del tope`} />}
-        {mensajes.accion && mensajes.limite !== null && <p className="mt-2 text-eyebrow text-muted-foreground">{ACCION_TEXTO[mensajes.accion]}</p>}
+        {mensajes.accion && mensajes.limite !== null && <p className="mt-2 text-xs text-muted-foreground">{ACCION_TEXTO[mensajes.accion]}</p>}
         {mensajes.excedente > 0 && (
-          <p className="mt-1 text-eyebrow text-destructive">
+          <p className="mt-1 text-xs text-destructive">
             {mensajes.excedente.toLocaleString("es-MX")} {mensajes.excedente === 1 ? "mensaje por encima" : "mensajes por encima"} del tope este mes.
           </p>
         )}
         {mensajes.proactivosOmitidos > 0 && (
-          <p className="mt-1 text-eyebrow text-warning">
+          <p className="mt-1 text-xs text-warning">
             {mensajes.proactivosOmitidos.toLocaleString("es-MX")} {mensajes.proactivosOmitidos === 1 ? "aviso proactivo omitido" : "avisos proactivos omitidos"} por el tope del plan.
           </p>
         )}
-        <p className="mt-2 text-eyebrow text-faint">El mes se cuenta en la zona horaria de tu negocio ({uso.zonaHoraria}).</p>
+        <p className="mt-2 text-xs text-faint">El mes se cuenta en la zona horaria de tu negocio ({uso.zonaHoraria}).</p>
       </Card>
 
       <Card className="p-4" data-testid="plan-prueba">
         <p className="text-ui font-medium">Estado de la cuenta</p>
         {prueba.activa && prueba.diasRestantes !== null ? (
-          <p className="mt-1 text-eyebrow text-muted-foreground">
+          <p className="mt-1 text-xs text-muted-foreground">
             Tu prueba termina {prueba.terminaEn ? `el ${formatoFecha(prueba.terminaEn)}` : "pronto"} ({prueba.diasRestantes <= 0 ? "hoy" : `en ${prueba.diasRestantes} ${prueba.diasRestantes === 1 ? "día" : "días"}`}).
           </p>
         ) : (
-          <p className="mt-1 text-eyebrow text-muted-foreground">Sin fecha de fin de prueba.</p>
+          <p className="mt-1 text-xs text-muted-foreground">Sin fecha de fin de prueba.</p>
         )}
       </Card>
 
       <Card className="p-4" data-testid="plan-facturacion">
         <p className="text-ui font-medium">Facturación</p>
-        <p className="mt-1 text-eyebrow text-muted-foreground">Administra tu método de pago, facturas y suscripción en el portal de Stripe.</p>
+        <p className="mt-1 text-xs text-muted-foreground">Administra tu método de pago, facturas y suscripción en el portal de Stripe.</p>
         <div className="mt-2.5 flex flex-wrap items-center gap-3">
           <Button type="button" variant="outline" size="xs" onClick={onAbrirPortal} disabled={!portal.disponible || abriendo}>
             <ExternalLink className="size-[13px]" strokeWidth={1.75} />
             {abriendo ? "Abriendo…" : "Administrar facturación"}
           </Button>
-          {!portal.disponible && portal.explicacion && <span className="text-eyebrow text-muted-foreground">{portal.explicacion}</span>}
+          {!portal.disponible && portal.explicacion && <span className="text-xs text-muted-foreground">{portal.explicacion}</span>}
         </div>
         {errorPortal && (
-          <p role="alert" className="mt-2 text-eyebrow text-destructive">
+          <p role="alert" className="mt-2 text-xs text-destructive">
             {errorPortal}
           </p>
         )}

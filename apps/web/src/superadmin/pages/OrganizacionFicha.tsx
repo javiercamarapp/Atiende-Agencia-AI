@@ -152,7 +152,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
       {acceso}
 
       <section aria-labelledby="ficha-uso" className="grid gap-2.5">
-        <h2 id="ficha-uso" className="text-ui font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 id="ficha-uso" className="text-ui font-semibold text-muted-foreground">
           {t("superadmin.ficha.uso")}
         </h2>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -163,7 +163,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
       </section>
 
       <section aria-labelledby="ficha-costo" className="grid gap-2.5">
-        <h2 id="ficha-costo" className="text-ui font-semibold uppercase tracking-wide text-muted-foreground">
+        <h2 id="ficha-costo" className="text-ui font-semibold text-muted-foreground">
           {t("superadmin.ficha.costo")}
         </h2>
         <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -203,7 +203,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
               </ul>
             )}
             <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{t("superadmin.ficha.ultimosAccesos")}</p>
+              <p className="text-xs font-semibold text-muted-foreground">{t("superadmin.ficha.ultimosAccesos")}</p>
               {f.membresias.ultimosAccesos.valor === null ? (
                 <p className="text-ui text-muted-foreground">— {f.membresias.ultimosAccesos.razon}</p>
               ) : f.membresias.ultimosAccesos.valor.length === 0 ? (

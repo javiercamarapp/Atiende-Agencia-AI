@@ -246,7 +246,7 @@ export function DataTable<T>({
       {comoTarjetas ? (
         <ul aria-label={etiqueta} className="grid gap-2">
           {seleccionable && (
-            <li className="flex items-center rounded-lg border border-border bg-card px-3 py-2">
+            <li className="flex items-center card px-3 py-2">
               <Checkbox
                 label={t("datos.tabla.seleccionarTodas")}
                 checked={todasVisibles}
@@ -267,7 +267,7 @@ export function DataTable<T>({
                 onClick={(e) => clicFila(e, fila)}
                 onKeyDown={(e) => teclaFila(e, fila)}
                 className={cn(
-                  "rounded-lg border border-border bg-card p-3 shadow-card data-[state=selected]:border-primary/50 data-[state=selected]:bg-sunken",
+                  "card p-3 shadow-card data-[state=selected]:border-primary/50 data-[state=selected]:bg-sunken",
                   onFilaClick && "cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
                 )}
               >
@@ -296,7 +296,7 @@ export function DataTable<T>({
           })}
         </ul>
       ) : (
-        <Table aria-label={etiqueta} className="[&_tbody_tr]:border-dashed">
+        <Table aria-label={etiqueta} className="[&_tbody_tr]:">
           <TableHeader>
             <TableRow>
               {seleccionable && (

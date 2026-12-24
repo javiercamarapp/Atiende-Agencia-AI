@@ -66,7 +66,7 @@ export function CentroNotificaciones({ href, hayNoLeidas, items, estado, onAbrir
           aria-label={hayNoLeidas ? t("notif.conAvisos") : t("notif.titulo")}
           data-no-leidas={hayNoLeidas ? "true" : "false"}
           className={cn(
-            "relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground transition-colors hover:bg-canvas",
+            "relative inline-flex h-8 w-8 shrink-0 items-center justify-center card text-foreground transition-colors hover:bg-canvas",
             className,
           )}
         >
@@ -86,7 +86,7 @@ export function CentroNotificaciones({ href, hayNoLeidas, items, estado, onAbrir
 
         <div className="max-h-[min(24rem,60dvh)] overflow-y-auto">
           {estado === "cargando" && (
-            <RegionCargando etiqueta={t("notif.cargando")} className="grid gap-3 p-4" claseDs3="min-h-24">
+            <RegionCargando etiqueta={t("notif.cargando")} className="grid gap-3 p-4">
               {[0, 1, 2].map((i) => (
                 <div key={i} className="flex items-start gap-3">
                   <Skeleton className="size-8 shrink-0 rounded-full" />
@@ -130,7 +130,7 @@ export function CentroNotificaciones({ href, hayNoLeidas, items, estado, onAbrir
                         {n.titulo}
                       </span>
                       {n.cuerpo && <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{n.cuerpo}</span>}
-                      <span className="mt-1 block text-eyebrow text-faint">{n.cuando}</span>
+                      <span className="mt-1 block text-xs text-faint">{n.cuando}</span>
                     </span>
                     {n.sinLeer && <span data-testid="centro-sin-leer" aria-label={t("notif.sinLeer")} role="img" className="mt-2 size-2 shrink-0 rounded-full bg-primary" />}
                   </>

@@ -293,7 +293,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
             {zonas && zonas.length === 0 && <EstadoVacio mensaje={t("restaurantes.configuracion.zonas.vacio")} />}
             {zonas &&
               zonas.map((z) => (
-                <div key={z.id} className="flex items-center justify-between gap-3 rounded-lg border border-border bg-card p-2.5">
+                <div key={z.id} className="flex items-center justify-between gap-3 card p-2.5">
                   <div>
                     <p className="m-0 text-sm font-semibold text-foreground">{z.name}</p>
                     <p className="mt-0.5 text-xs text-muted-foreground">

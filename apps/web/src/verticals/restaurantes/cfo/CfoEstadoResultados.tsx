@@ -63,7 +63,7 @@ function celdaLinea(c: ColumnaPyl, l: LineaPyl | undefined): ReactNode {
     <span className="inline-flex flex-wrap items-center justify-end gap-1" title={l.nota ?? undefined}>
       <span className="tabular-nums">{pesos(l.cifra.valor)}</span>
       <ChipDeCifra cifra={l.cifra} mostrarMedido />
-      {l.estimadoPorProrrateo && <span className="rounded-full border border-warning/30 bg-warning-tint px-1.5 text-2xs text-warning">{tr("restaurantes.cfoResultados.prorrateo")}</span>}
+      {l.estimadoPorProrrateo && <span className="rounded-full border border-warning/30 bg-warning-tint px-1.5 text-xs text-warning">{tr("restaurantes.cfoResultados.prorrateo")}</span>}
     </span>
   );
 }
@@ -90,7 +90,7 @@ function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosV
           <span className="tabular-nums">{pesos(c.titular.cifra.valor)}</span>
           <ChipDeCifra cifra={c.titular.cifra} mostrarMedido={c.titular.origen === "softrestaurant"} />
         </span>
-        {c.titular.ventasAgenteMemo && c.titular.ventasAgenteMemo.valor !== null ? <span className="text-2xs text-muted-foreground">{tr("restaurantes.cfoResultados.delAgente", { monto: pesos(c.titular.ventasAgenteMemo.valor) })}</span> : null}
+        {c.titular.ventasAgenteMemo && c.titular.ventasAgenteMemo.valor !== null ? <span className="text-xs text-muted-foreground">{tr("restaurantes.cfoResultados.delAgente", { monto: pesos(c.titular.ventasAgenteMemo.valor) })}</span> : null}
       </span>
     ),
     variacion: null,
@@ -106,7 +106,7 @@ function construirFilas(d: EstadoResultadosVista, comparativo: EstadoResultadosV
     celda: (c) => (
       <span className="inline-flex flex-wrap items-center justify-end gap-1" title={c.margenContribucion.parcial ? tr("restaurantes.cfoResultados.parcialFaltan", { lista: c.margenContribucion.faltan.join(", ") }) : undefined}>
         <span className="tabular-nums">{pesos(c.margenContribucion.cifra.valor)}</span>
-        {c.margenContribucion.parcial && c.margenContribucion.cifra.valor !== null ? <span className="text-2xs text-warning">{tr("restaurantes.cfoResultados.parcial")}</span> : null}
+        {c.margenContribucion.parcial && c.margenContribucion.cifra.valor !== null ? <span className="text-xs text-warning">{tr("restaurantes.cfoResultados.parcial")}</span> : null}
         <ChipDeCifra cifra={c.margenContribucion.cifra} mostrarMedido />
       </span>
     ),

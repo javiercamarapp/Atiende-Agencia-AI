@@ -29,7 +29,7 @@ export function AgentRunCard({ nombre, estado, meta, href, className }: AgentRun
   const t = useT(datos);
   const conCorrida = estado !== undefined || (meta !== undefined && meta !== null && meta !== "");
   return (
-    <div className={cn("rounded-lg border border-border bg-card px-3 py-2.5", className)}>
+    <div className={cn("card px-3 py-2.5", className)}>
       <div className="flex items-center gap-2">
         <span className="truncate text-ui font-medium text-foreground">{nombre}</span>
         {estado && (

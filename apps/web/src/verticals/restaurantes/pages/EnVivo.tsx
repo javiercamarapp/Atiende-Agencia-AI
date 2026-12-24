@@ -185,7 +185,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
             {filtro === "calor" ? <EstadoCalor t={tt} estado={calor.estado} /> : null}
           </div>
           <aside className="flex min-w-0 flex-col gap-3" aria-label={t("restaurantes.enVivo.lista.pedidos")}>
-            <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-3 shadow-card">
+            <section className="flex flex-col gap-2 card p-3 shadow-card">
               <h2 className="m-0 text-sm font-semibold text-foreground">
                 {t("restaurantes.enVivo.lista.pedidos")} <span className="font-normal text-muted-foreground">{pedidos.length}</span>
               </h2>
@@ -213,7 +213,7 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
                 </ul>
               )}
             </section>
-            <section className="flex flex-col gap-2 rounded-2xl border border-border bg-card p-3 shadow-card">
+            <section className="flex flex-col gap-2 card p-3 shadow-card">
               <h2 className="m-0 text-sm font-semibold text-foreground">
                 {t("restaurantes.enVivo.lista.repartidores")} <span className="font-normal text-muted-foreground">{datos.repartidores.length}</span>
               </h2>

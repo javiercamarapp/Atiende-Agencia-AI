@@ -178,7 +178,7 @@ function TarjetaResumen({ resumen }: { readonly resumen: Resumen }) {
 
       {a.salud.alertas.length > 0 && (
         <div className="flex flex-col gap-2">
-          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">{t("superadmin.resumen.alertasOperativa")}</p>
+          <p className="text-xs font-medium text-muted-foreground">{t("superadmin.resumen.alertasOperativa")}</p>
           <ul className="flex flex-col gap-2">
             {a.salud.alertas.map((al, i) => (
               <li key={`${al.titulo}-${i}`} className="flex items-start gap-3 rounded-lg border border-border p-3">
@@ -279,13 +279,13 @@ export function SuperAdminResumenPage({ apiBaseUrl, token }: { readonly apiBaseU
       )}
 
       {!disponible ? (
-        <Card className="border-dashed">
+        <Card className="">
           <CardContent className="pt-6">
             <EstadoVacio mensaje={t("superadmin.resumen.noDisponible")} />
           </CardContent>
         </Card>
       ) : resumenes.length === 0 ? (
-        <Card className="border-dashed">
+        <Card className="">
           <CardContent className="pt-6">
             <EstadoVacio mensaje={t("superadmin.resumen.vacio")} />
           </CardContent>

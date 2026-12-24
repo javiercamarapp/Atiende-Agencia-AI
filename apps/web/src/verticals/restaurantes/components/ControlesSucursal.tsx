@@ -128,7 +128,7 @@ export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, bra
           disabled={voz.fase !== "listo" || vozSinConfig || guardando !== null}
           onCheckedChange={(v) => void cambiarVoz(v)}
         />
-        <label htmlFor={`ctrl-voz-${branchId}`} className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <label htmlFor={`ctrl-voz-${branchId}`} className="text-xs font-medium text-muted-foreground">
           {t("restaurantes.sucursales.ctrl.voz")}
         </label>
         {voz.fase === "error" && <span role="status" aria-live="polite" className="text-xs text-danger">{t("restaurantes.sucursales.ctrl.noSePudoLeer")}</span>}
@@ -142,7 +142,7 @@ export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, bra
           disabled={wa.fase !== "listo" || waNoDisponible || guardando !== null}
           onCheckedChange={(v) => void cambiarWhatsapp(v)}
         />
-        <label htmlFor={`ctrl-wa-${branchId}`} className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        <label htmlFor={`ctrl-wa-${branchId}`} className="text-xs font-medium text-muted-foreground">
           {t("restaurantes.sucursales.ctrl.whatsapp")}
         </label>
         {wa.fase === "error" && <span role="status" aria-live="polite" className="text-xs text-danger">{t("restaurantes.sucursales.ctrl.noSePudoLeer")}</span>}

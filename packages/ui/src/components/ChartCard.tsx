@@ -23,7 +23,7 @@ export function ChartCard({ titulo, subtitulo, tamano = "M", soft = false, accio
     <Card data-testid="chart-card" className={cn("rounded-2xl p-4", soft && "border-line2 bg-canvas shadow-none", className)}>
       <div className="mb-3 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="line-clamp-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{titulo}</h3>
+          <h3 className="line-clamp-2 text-xs font-semibold text-muted-foreground">{titulo}</h3>
           {subtitulo && <p className="mt-0.5 text-xs text-faint">{subtitulo}</p>}
         </div>
         {accion}

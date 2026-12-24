@@ -68,7 +68,7 @@ function SelectorSucursales({ filtros, alcance, onCambiar }: Pick<FiltrosCfoProp
               />
             ))}
           </div>
-          {alcance.organizacionCompleta && elegidas !== null && <p className="text-2xs text-muted-foreground">{t("restaurantes.cfo.filtros.parcial")}</p>}
+          {alcance.organizacionCompleta && elegidas !== null && <p className="text-xs text-muted-foreground">{t("restaurantes.cfo.filtros.parcial")}</p>}
         </fieldset>
       </PopoverContent>
     </Popover>
@@ -138,7 +138,7 @@ function SelectorRango({ filtros, hoy, onCambiar }: Pick<FiltrosCfoProps, "filtr
           {error}
         </p>
       ) : (
-        <p className="text-2xs text-muted-foreground" data-testid="rango-actual">
+        <p className="text-xs text-muted-foreground" data-testid="rango-actual">
           {etiquetaRango(filtros.desde, filtros.hasta)}
         </p>
       )}
@@ -149,8 +149,8 @@ function SelectorRango({ filtros, hoy, onCambiar }: Pick<FiltrosCfoProps, "filtr
 export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar }: FiltrosCfoProps) {
   const t = useT(restaurantesCfo);
   return (
-    <section aria-label={t("restaurantes.cfo.filtros.aria")} data-testid="cfo-filtros" className="rounded-xl border border-border bg-card p-3 md:sticky md:top-0 md:z-10">
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
+    <section aria-label={t("restaurantes.cfo.filtros.aria")} data-testid="cfo-filtros" className="min-w-0">
+      <div className="flex flex-wrap items-start gap-2">
         <SelectorRango filtros={filtros} hoy={hoy} onCambiar={onCambiar} />
         <SelectorSucursales filtros={filtros} alcance={alcance} onCambiar={onCambiar} />
         <div className="flex items-center gap-1.5">

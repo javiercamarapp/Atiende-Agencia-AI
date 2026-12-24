@@ -38,14 +38,14 @@ function Entregas({ d, abrir }: { readonly d: OperacionVista; readonly abrir: Cf
             celda: (f) => (
               <span>
                 {textoCifra(f.p90Min, "minutos")}
-                {f.conjunto && <span className="block text-2xs text-muted-foreground">{t("restaurantes.cfoOperacion.notaP90")}</span>}
+                {f.conjunto && <span className="block text-xs text-muted-foreground">{t("restaurantes.cfoOperacion.notaP90")}</span>}
               </span>
             ),
           },
           { id: "ta", encabezado: t("restaurantes.cfoOperacion.col.sobrePromesa"), alinear: "right", className: "tabular-nums", celda: (f) => textoCifra(f.tardePct, "pct") },
         ]}
       />
-      <p className="mt-2 text-2xs text-muted-foreground">{t("restaurantes.cfoOperacion.p90Nota")}</p>
+      <p className="mt-2 text-xs text-muted-foreground">{t("restaurantes.cfoOperacion.p90Nota")}</p>
     </ChartCard>
   );
 }
@@ -165,7 +165,7 @@ function Costo({ d }: { readonly d: OperacionVista }) {
         <StatCard icon={Phone} label={t("restaurantes.cfoOperacion.telefonia")} value={pesosExactos(c.telefonia.valor)} nota={t("restaurantes.cfoOperacion.telefoniaNota")} {...(c.telefonia.valor === null ? { sinDato: t("restaurantes.cfoOperacion.sinLlamadas") } : {})} />
         <StatCard icon={Bot} label={t("restaurantes.cfoOperacion.meta")} value={metaNoMedida ? t("restaurantes.cfoOperacion.noMedido") : pesosExactos(c.meta.valor)} nota={metaNoMedida ? t("restaurantes.cfoOperacion.metaNoMedido") : t("restaurantes.cfoOperacion.metaNota")} />
       </div>
-      <p className="mt-2 flex flex-wrap items-center gap-1.5 text-2xs text-muted-foreground">
+      <p className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
         {t("restaurantes.cfoOperacion.confianza")}<ChipDeCifra cifra={c.total} mostrarMedido /> {metaNoMedida && <span data-testid="meta-no-medido">{t("restaurantes.cfoOperacion.metaExplica")}</span>}
       </p>
     </ChartCard>

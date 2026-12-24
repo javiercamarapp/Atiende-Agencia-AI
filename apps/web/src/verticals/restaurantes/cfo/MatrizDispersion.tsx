@@ -96,7 +96,7 @@ export function MatrizDispersion({ puntos, formatoIngreso, formatoUnidades, sinD
           );
         })}
       </svg>
-      <p className={cn("mt-1 text-2xs text-muted-foreground")} data-testid="matriz-sin-margen">
+      <p className={cn("mt-1 text-xs text-muted-foreground")} data-testid="matriz-sin-margen">
         {t("restaurantes.cfoPlatillos.matrizNota")}
 
       </p>

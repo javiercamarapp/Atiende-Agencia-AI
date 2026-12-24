@@ -382,31 +382,31 @@ function Compras({ api }: { readonly api: Api }) {
             ) : (
               <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
                 <div>
-                  <dt className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.ticketPromedio")}</dt>
+                  <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.ticketPromedio")}</dt>
                   <dd className="m-0 text-ui font-medium text-foreground" data-testid="compras-ticket">
                     {metricas.ticketPromedio === null ? "—" : `$${formatMoney(metricas.ticketPromedio)}`}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.totalGastado")}</dt>
+                  <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.totalGastado")}</dt>
                   <dd className="m-0 text-ui font-medium text-foreground">${formatMoney(metricas.totalGastado)}</dd>
                   <dd className="m-0 text-xs text-muted-foreground">{t("restaurantes.clienteFicha.pedidosVigentes", { n: metricas.pedidos })}</dd>
                 </div>
                 <div>
-                  <dt className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.frecuencia")}</dt>
+                  <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.frecuencia")}</dt>
                   <dd className="m-0 text-ui font-medium text-foreground" data-testid="compras-frecuencia">
                     {metricas.frecuenciaDias === null ? t("restaurantes.clienteFicha.unaCompra") : t("restaurantes.clienteFicha.cadaDias", { dias: metricas.frecuenciaDias })}
                   </dd>
                 </div>
                 <div>
-                  <dt className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.ultimaCompra")}</dt>
+                  <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.ultimaCompra")}</dt>
                   <dd className="m-0 text-ui font-medium text-foreground">{metricas.ultimaCompra ? fechaHoraEsMx(metricas.ultimaCompra) : "—"}</dd>
                 </div>
               </dl>
             )}
             {metricas.marcas.length > 0 && (
               <div className="flex flex-wrap items-center gap-1.5" data-testid="compras-marcas">
-                <span className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.pidioEn")}</span>
+                <span className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.pidioEn")}</span>
                 {metricas.marcas.map((m) => (
                   <StatusBadge key={m.propertyId} dot={false} tone="info" className="px-2 py-0.5">
                     {m.nombre ?? "—"} · {m.pedidos}
@@ -415,7 +415,7 @@ function Compras({ api }: { readonly api: Api }) {
               </div>
             )}
             <div className="flex flex-wrap items-center gap-1.5" data-testid="compras-procedencia">
-              <span className="text-eyebrow text-muted-foreground">{t("restaurantes.clienteFicha.procedencia")}</span>
+              <span className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.procedencia")}</span>
               {!metricas.procedenciaDisponible ? (
                 <span className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.procedenciaNoDisponible")}</span>
               ) : metricas.procedencia && metricas.procedencia.length > 0 ? (

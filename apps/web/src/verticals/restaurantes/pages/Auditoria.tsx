@@ -223,7 +223,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: Restauran
                       encabezado: t("restaurantes.auditoria.col.accion"),
                       celda: (item) => (
                         <div className="flex flex-col gap-1">
-                          <StatusBadge tone="neutral" dot={false} className="w-fit text-2xs">
+                          <StatusBadge tone="neutral" dot={false} className="w-fit text-xs">
                             {AUDIT_LOG_ENTITY_TYPE_LABELS[item.entityType as AuditLogEntityType] ?? item.entityType}
                           </StatusBadge>
                           <span className="text-xs text-muted-foreground" title={item.action}>
