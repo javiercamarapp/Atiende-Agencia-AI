@@ -42,7 +42,7 @@ interface Props {
 type Seccion = "reglas" | "puente" | "whatsapp" | "agente";
 interface Fallo {
   readonly seccion: Seccion;
-  readonly mensaje: string;
+  readonly titulo?: string; readonly mensaje: string;
   readonly reintentar?: () => void;
 }
 
@@ -193,7 +193,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
       const detalle = err instanceof Error ? err.message : t("restaurantes.reglas.error.desconocido");
       setFallo(
         politicaGuardada
-          ? { seccion: "reglas", mensaje: t("restaurantes.reglas.error.zonas", { detalle }), reintentar: () => void handleGuardarReglas(true) }
+          ? { seccion: "reglas", titulo: t("restaurantes.reglas.error.zonas"), mensaje: detalle, reintentar: () => void handleGuardarReglas(true) }
           : { seccion: "reglas", mensaje: err instanceof Error ? err.message : t("restaurantes.reglas.error.guardar"), reintentar: () => void handleGuardarReglas(false) },
       );
     } finally {
@@ -284,7 +284,7 @@ export function ReglasSucursal({ apiBaseUrl, token, propertyId, branchId }: Prop
   }
 
   const falloDe = (seccion: Seccion) =>
-    fallo?.seccion === seccion ? <EstadoError titulo={t("restaurantes.reglas.noSeGuardo")} mensaje={fallo.mensaje} compacto className="w-full basis-full" onReintentar={fallo.reintentar ?? (() => setFallo(null))} /> : null;
+    fallo?.seccion === seccion ? <EstadoError titulo={fallo.titulo ?? t("restaurantes.reglas.noSeGuardo")} mensaje={fallo.mensaje} compacto className="w-full basis-full" onReintentar={fallo.reintentar ?? (() => setFallo(null))} /> : null;
 
   if (!loaded) {
     return error ? <EstadoError mensaje={error} onReintentar={() => void load()} /> : <EstadoCargando etiqueta={t("restaurantes.reglas.cargando")} />;

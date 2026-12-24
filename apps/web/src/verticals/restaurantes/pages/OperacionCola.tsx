@@ -236,7 +236,7 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
         <Tabs value={pestana} onValueChange={(v) => setPestana(v as PestanaCola)}>
           <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4">
             {PESTANAS_COLA.map((pes) => (
-              <TabsTrigger key={pes.valor} value={pes.valor} className="h-12 text-base" data-testid={`pestana-${pes.valor}`}>
+              <TabsTrigger aria-controls={undefined} key={pes.valor} value={pes.valor} className="h-12 text-base" data-testid={`pestana-${pes.valor}`}>
                 {pes.etiqueta}
                 <StatusBadge tone={pes.valor === "nuevos" && conteos.nuevos > 0 ? "danger" : "neutral"} dot={false} className="ml-1.5 text-sm" aria-label={t("restaurantes.operacion.cola.conteoAria", { n: conteos[pes.valor] })}>
                   {conteos[pes.valor]}

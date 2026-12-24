@@ -575,7 +575,7 @@ export function SuperAdminFacturacionPage({ apiBaseUrl, token, incrustada = fals
             <Tabs value={filtro} onValueChange={(v) => setFiltro(v as FiltroEstado)}>
               <TabsList>
                 {FILTROS.map((f) => (
-                  <TabsTrigger key={f} value={f}>
+                  <TabsTrigger aria-controls={undefined} key={f} value={f}>
                     {f === "todos" ? "Todos" : NOMBRE_ESTADO[f]}
                   </TabsTrigger>
                 ))}

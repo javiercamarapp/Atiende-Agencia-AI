@@ -290,7 +290,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
           <Tabs value={filtro} onValueChange={(v) => setFiltro(v as FiltroCola)}>
             <TabsList className="flex-wrap">
               {FILTROS.map((f) => (
-                <TabsTrigger key={f.valor} value={f.valor}>
+                <TabsTrigger aria-controls={undefined} key={f.valor} value={f.valor}>
                   {t(f.clave)}
                   {f.valor !== "activas" && f.valor !== "resueltas" && resumen ? ` (${resumen[f.valor] ?? 0})` : ""}
                 </TabsTrigger>

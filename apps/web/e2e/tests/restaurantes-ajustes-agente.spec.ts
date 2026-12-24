@@ -109,12 +109,15 @@ test.describe("restaurantes: ajustes del agente", () => {
     vigilante.verificar();
   });
 
-  test("el menu ofrece 'Ajustes del agente' al owner y no al staff", async ({ page, iniciarSesion }) => {
+  test("las pestañas ofrecen «Ajustes» del agente al owner y no al staff", async ({ page, iniciarSesion }) => {
     await iniciarSesion("restaurantes", "owner");
-    expect((await seccionesDelPanel(page)).some((s) => s.href.endsWith("/agente-ajustes"))).toBe(true);
+    const ajustes = page.locator(`main a[href="/restaurantes/${restaurantes.orgSlug}/agente-ajustes"]`);
+    await page.goto(`/restaurantes/${restaurantes.orgSlug}/agente-whatsapp`);
+    await expect(ajustes).toBeVisible();
     await page.context().clearCookies();
     await page.evaluate(() => window.localStorage.clear());
     await iniciarSesion("restaurantes", "staff");
     expect((await seccionesDelPanel(page)).some((s) => s.href.endsWith("/agente-ajustes"))).toBe(false);
+    await expect(ajustes).toHaveCount(0);
   });
 });

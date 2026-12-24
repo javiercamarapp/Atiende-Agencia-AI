@@ -190,7 +190,7 @@ describe("movimiento", () => {
     expect(CIFRA_CONTEO_MS).toBeLessThanOrEqual(360);
   });
 
-  it("cifra.css: la bandera del conteo solo existe bajo ds3, se apaga con reduced-motion y no hay digitos que ruedan", () => {
+  it("cifra.css: la bandera del conteo se apaga con reduced-motion y no hay digitos que ruedan", () => {
     expect(cssCifra).toMatch(/--cifra-conteo: 1;/);
     expect(cssCifra).toMatch(/prefers-reduced-motion: reduce\) \{ :root \{ --cifra-conteo: 0; \} \}/);
   });
@@ -263,7 +263,7 @@ describe("movimiento", () => {
       expect(m.el.textContent).toBe("200");
     });
 
-    it("sin la bandera de CSS (--cifra-conteo != 1, es decir fuera de ds3) no hay conteo", () => {
+    it("sin la bandera de CSS (--cifra-conteo != 1) no hay conteo", () => {
       entorno({ conteo: "" });
       const { el } = montar(<Cifra valor={500} />);
       expect(cola.length).toBe(0);

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // i18n ES/EN — restaurantes: turnos, cierres, auditoria y privacidad. Con la consola en espanol el DOM es identico al de sin
-// proveedor; con EN (diseno ds3) las cuatro pantallas salen en ingles, sin claves crudas, y los datos del negocio (nombres del
+// proveedor; con EN las cuatro pantallas salen en ingles, sin claves crudas, y los datos del negocio (nombres del
 // personal, nombres de turno, responsable del aviso) quedan tal cual. Las etiquetas y validaciones que arman lib/ y las funciones
 // de la pagina (tipos de la bitacora, validarTurnosLocal, formatoDia) siguen al idioma activo.
 import { act } from "react";

@@ -194,7 +194,6 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
   if (detalleId) {
     return (
       <PageContainer padding="none">
-        <h1 className="sr-only">{t("restaurantes.historial.detalle")}</h1>
         <PedidoDetalle
           apiBaseUrl={apiBaseUrl}
           token={token}

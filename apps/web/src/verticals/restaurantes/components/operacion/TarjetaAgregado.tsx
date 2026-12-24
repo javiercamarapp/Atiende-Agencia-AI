@@ -129,10 +129,10 @@ export function TarjetaAgregado({ tarjeta: t, segundos, ocupado, alAceptar, alRe
           </p>
         ) : abierta ? (
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Button type="button" className="h-11 md:h-10" loading={ocupado} disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.aceptarAria", { folio })} onClick={() => alAceptar(t)}>
+            <Button type="button" className="h-14" loading={ocupado} disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.aceptarAria", { folio })} onClick={() => alAceptar(t)}>
               {tr("restaurantes.agregados.tarjeta.aceptar")}
             </Button>
-            <Button type="button" variant="danger" className="h-11 md:h-10" disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.rechazarAria", { folio })} onClick={() => alRechazar(t)}>
+            <Button type="button" variant="danger" className="h-14" disabled={ocupado} aria-label={tr("restaurantes.agregados.tarjeta.rechazarAria", { folio })} onClick={() => alRechazar(t)}>
               {tr("restaurantes.agregados.tarjeta.rechazar")}
 
             </Button>

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // i18n ES/EN — restaurantes (Resumen y Pedidos). Con la consola en espanol el DOM es identico al de sin proveedor (nadie que no
-// elija EN ve un byte distinto); con EN (diseno ds3) el tablero de Pedidos sale en ingles natural, sin claves crudas, y los datos
+// elija EN ve un byte distinto); con EN el tablero de Pedidos sale en ingles natural, sin claves crudas, y los datos
 // del cliente (nombre, sucursal, productos) quedan tal cual.
 import { act } from "react";
 import type { ReactElement } from "react";

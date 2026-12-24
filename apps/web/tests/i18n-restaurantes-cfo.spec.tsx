@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // i18n ES/EN — CFO de restaurantes. En espanol el DOM de cada pestana es identico con y sin IdiomaProvider (nadie que no elija EN
-// ve un byte distinto); en ingles (diseno ds3) el marco, los filtros y las pestanas salen en ingles natural, sin claves crudas.
+// ve un byte distinto); en ingles el marco, los filtros y las pestanas salen en ingles natural, sin claves crudas.
 // Los datos que arma el servidor (etiquetas de KPI, hallazgos, narrativa) siguen como llegan.
 import { act } from "react";
 import type { ReactElement } from "react";

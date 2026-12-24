@@ -244,7 +244,7 @@ export function DataTable<T>({
   return (
     <div className={cn("grid min-w-0 gap-2.5", className)}>
       {comoTarjetas ? (
-        <ul aria-label={etiqueta} className="grid gap-2">
+        <ul aria-label={etiqueta} className="dt-tarjetas grid gap-2">
           {seleccionable && (
             <li className="flex items-center card px-3 py-2">
               <Checkbox
@@ -284,10 +284,13 @@ export function DataTable<T>({
                 <dl className="mt-2 grid gap-1.5">
                   {columnas
                     .filter((c) => c !== principal && !c.ocultarEnTarjeta)
-                    .map((c) => (
+                    .map((c) => ({ c, contenido: c.celda(fila) }))
+                    // Una celda sin nada (p. ej. acciones que no aplican) no deja un rótulo suelto.
+                    .filter(({ contenido }) => contenido !== null && contenido !== undefined && contenido !== false)
+                    .map(({ c, contenido }) => (
                       <div key={c.id} className="flex items-baseline justify-between gap-3 text-ui">
                         <dt className="shrink-0 text-xs text-muted-foreground">{textoColumna(c)}</dt>
-                        <dd className="min-w-0 text-right text-foreground">{c.celda(fila)}</dd>
+                        <dd className="min-w-0 text-right text-foreground">{contenido}</dd>
                       </div>
                     ))}
                 </dl>

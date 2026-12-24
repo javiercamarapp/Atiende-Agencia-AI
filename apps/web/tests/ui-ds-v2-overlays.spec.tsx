@@ -6,7 +6,6 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConfirmDialog, DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger, FormDialog, Sheet, SheetContent, SheetDescription, SheetTitle, Toaster, notify, toast, useConfirm, validarCampoConfirm } from "@atiende/ui";
-import preset from "../../../packages/ui/src/tailwind-preset.ts";
 import { changeValue, click, flushMicrotasks, keydown, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
@@ -301,8 +300,6 @@ describe("FormDialog", () => {
 });
 
 describe("motion de overlays (keyframes de 4.4)", () => {
-  const animaciones = (preset.theme!.extend as { animation: Record<string, string> }).animation;
-
   it("Sheet inferior sube con sheet-up y sale con sheet-down", () => {
     rendered = renderComponent(
       <Sheet open>

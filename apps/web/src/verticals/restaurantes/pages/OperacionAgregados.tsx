@@ -258,11 +258,11 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
 
             <Tabs value={pestana} onValueChange={(v) => setPestana(v as EstadoLista)}>
               <TabsList className="mb-0">
-                <TabsTrigger value="pendientes" data-testid="pestana-pendientes">
+                <TabsTrigger aria-controls={undefined} value="pendientes" data-testid="pestana-pendientes">
                   {tr("restaurantes.agregados.porValidar")}
                   <em aria-label={tr("restaurantes.agregados.porValidarAria", { n: pendientes.length })}>{lista?.pendientes ?? pendientes.length}</em>
                 </TabsTrigger>
-                <TabsTrigger value="recientes" data-testid="pestana-recientes">
+                <TabsTrigger aria-controls={undefined} value="recientes" data-testid="pestana-recientes">
                   {tr("restaurantes.agregados.recientes")}
                 </TabsTrigger>
               </TabsList>

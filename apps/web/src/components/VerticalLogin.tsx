@@ -124,9 +124,9 @@ export function VerticalLogin({ apiBaseUrl, vertical, nombre, descripcion, place
         <header className="acc-marca">
           <AtiendeWordmark markClassName="h-6 w-auto" className="[&>span]:text-xl [&>span]:leading-6" />
           <nav className="acc-idiomas" aria-label={tr("Idioma", "Language")}>
-            <button type="button" lang="es" onClick={() => cambiarIdioma("es")} aria-current={!en ? "true" : undefined} aria-label="Español">ES</button>
+            <button type="button" lang="es" onClick={() => cambiarIdioma("es")} aria-current={!en ? "true" : undefined} aria-label="ES, español">ES</button>
             <span aria-hidden="true">/</span>
-            <button type="button" lang="en" onClick={() => cambiarIdioma("en")} aria-current={en ? "true" : undefined} aria-label="English">EN</button>
+            <button type="button" lang="en" onClick={() => cambiarIdioma("en")} aria-current={en ? "true" : undefined} aria-label="EN, English">EN</button>
           </nav>
         </header>
 

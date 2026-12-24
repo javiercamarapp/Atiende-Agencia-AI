@@ -13,15 +13,14 @@ test.describe("restaurantes paridad grupo A: Resumen e Historial @recorrido", ()
     await iniciarSesion("restaurantes", "owner");
   });
 
-  test("Resumen: periodos del original y Tendencias con ejes; cada periodo pide sus datos", async ({ page, mock, vigilante }) => {
+  test("Inicio: siete periodos y gráficas con datos; cada periodo pide sus datos", async ({ page, mock, vigilante }) => {
     await ir(page, "");
     const rotulos = ["Hoy", "7 días", "1 mes", "3 meses", "6 meses", "1 año", "Histórico"];
     for (const r of rotulos) await expect(main(page).getByText(r, { exact: true }).first()).toBeVisible();
-    const graficas = main(page).getByTestId("grafica-tendencia");
+    const graficas = main(page).locator("svg.chart");
     await expect(graficas).toHaveCount(2);
-    await expect(main(page).getByText("Tendencias", { exact: true })).toBeVisible();
-    await expect(graficas.first().locator("circle")).not.toHaveCount(0);
-    await expect(graficas.first().locator("text").first()).toBeVisible();
+    await expect(graficas.locator("circle")).not.toHaveCount(0);
+    await expect(graficas.locator("rect")).not.toHaveCount(0);
     await afirmarPantallaSana(page, "resumen");
 
     await main(page).getByText("3 meses", { exact: true }).first().click();
@@ -70,7 +69,7 @@ test.describe("restaurantes paridad grupo A: Resumen e Historial @recorrido", ()
     await dlg.getByRole("button", { name: "Guardar cambios" }).click();
     await expect(dlg).toBeHidden();
     expect((await mock.buscar({ metodo: "PUT", ruta: "/resumen/config" })).length).toBe(1);
-    await expect(main(page).getByText("conversaciones (histórico, sucursales que ves) × 6 min ÷ 60", { exact: false })).toBeVisible();
+    await expect(main(page).getByText(/conversaciones × 6 min; estimación con tu supuesto/)).toBeVisible();
     await expect(main(page).getByText("Tu meta: 80%", { exact: false })).toBeVisible();
     vigilante.verificar();
   });

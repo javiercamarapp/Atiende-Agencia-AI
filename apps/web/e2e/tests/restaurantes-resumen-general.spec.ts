@@ -1,10 +1,10 @@
 // «Resumen general» de restaurantes contra la API SIMULADA (datos SINTÉTICOS del CFO, 21–27 sep 2026, 7 sucursales de PM con Galerías):
 // el dueño ve frase, KPI, estado de los datos, «Requiere tu atención» y el comparativo por sucursal; «Pregúntale a tus datos» abre el
-// Copiloto con la pregunta; el staff no tiene la entrada ni las cifras. Con y sin la bandera ds3.
-// Capturas opcionales (claro, oscuro y móvil): RESUMEN_GENERAL_CAPTURAS=<carpeta>; en CI no se escribe nada.
+// Copiloto con la pregunta; el staff no tiene la entrada ni las cifras.
+// Capturas opcionales (escritorio y móvil): RESUMEN_GENERAL_CAPTURAS=<carpeta>; en CI no se escribe nada.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { afirmarModo, afirmarSinScrollHorizontal } from "../helpers/ds.ts";
+import { afirmarSinScrollHorizontal } from "../helpers/ds.ts";
 import { expect, test } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
 import { esMovil, seccionesDelPanel } from "../helpers/navegacion.ts";
@@ -20,7 +20,7 @@ test.describe("restaurantes resumen general @humo", () => {
     await page.goto(URL_GENERAL);
     await afirmarPantallaSana(page, "Resumen general");
     await expect(page.getByRole("heading", { level: 1, name: "Resumen general" })).toBeVisible();
-    if (!esMovil(page)) expect((await seccionesDelPanel(page)).map((s) => s.texto)).toContain("Resumen general");
+    await expect(page.locator(`main a[href="${BASE}/general"]`)).toHaveAttribute("aria-current", "page");
     await expect(page.getByTestId("resumen-general-datos")).toContainText("3 de 4");
     await expect(page.getByTestId("resumen-general-datos")).toContainText("SoftRestaurant");
     await expect(page.getByTestId("resumen-general-aviso")).toHaveCount(3);
@@ -30,17 +30,9 @@ test.describe("restaurantes resumen general @humo", () => {
     vigilante.verificar();
   });
 
-  test("con ds3: eyebrow y frase con las cifras en negritas", async ({ page, iniciarSesion, vigilante }) => {
-    await page.addInitScript(() => {
-      try {
-        window.localStorage.setItem("atiende-diseno", "ds3");
-      } catch {
-        // sin almacenamiento: falla la afirmacion de la bandera
-      }
-    });
+  test("la frase lleva las cifras en negritas", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(URL_GENERAL);
-    await expect(page.locator("html")).toHaveAttribute("data-diseno", "ds3");
     const frase = page.getByTestId("resumen-general-frase");
     await expect(frase).toBeVisible();
     await expect(frase).toContainText("Tus 7 sucursales vendieron");
@@ -68,14 +60,7 @@ test.describe("restaurantes resumen general @humo", () => {
     vigilante.verificar();
   });
 
-  test("capturas del Resumen general (claro, oscuro y móvil; con ds3) @oscuro", async ({ page, iniciarSesion, vigilante }, info) => {
-    await page.addInitScript(() => {
-      try {
-        window.localStorage.setItem("atiende-diseno", "ds3");
-      } catch {
-        // sin almacenamiento: la captura sale sin ds3
-      }
-    });
+  test("capturas del Resumen general (escritorio y móvil)", async ({ page, iniciarSesion, vigilante }, info) => {
     await iniciarSesion("restaurantes", "owner");
     const destino = process.env["RESUMEN_GENERAL_CAPTURAS"];
     if (destino) mkdirSync(destino, { recursive: true });
@@ -83,7 +68,6 @@ test.describe("restaurantes resumen general @humo", () => {
     await expect(page.getByTestId("resumen-general-aviso").first()).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
     await afirmarSinScrollHorizontal(page);
-    await afirmarModo(page, info.project.name.endsWith("oscuro") ? "oscuro" : "claro");
     if (destino) await page.screenshot({ path: join(destino, `${info.project.name}-resumen-general.png`), fullPage: true });
     vigilante.verificar();
   });

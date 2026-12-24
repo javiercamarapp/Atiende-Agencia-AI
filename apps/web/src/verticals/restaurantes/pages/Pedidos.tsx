@@ -591,7 +591,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
 
   // ---- Derivados de la vista ----
   const listaVisible: readonly OrderSummary[] = vista === "programadas" ? (programados ?? []).filter((o) => sigueProgramado(o, ahoraMs)) : (orders ?? []);
-  const conteo = status === "por_aprobar" ? (aprobaciones?.solicitudes.length ?? 0) : listaVisible.length;
+  // Antes de tener la lista no se dice ningún total (un «0» afirmaría que no hay pedidos).
+  const conteo = status === "por_aprobar" ? (aprobaciones?.solicitudes.length ?? null) : (vista === "programadas" ? programados : orders) === null ? null : listaVisible.length;
   // La fila seleccionada (la ultima abierta o despachada; si no, la primera) alimenta el mapa «Entrega en curso».
   const seleccionado = listaVisible.find((o) => o.id === selectedOrderId) ?? listaVisible[0] ?? null;
   const repartidorDe = (o: OrderSummary | null): string | null => {
@@ -617,12 +618,10 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
 
   return (
     <PageContainer>
-      {detalleId ? (
-        <h1 className="sr-only">{t("restaurantes.pedidos.titulo")}</h1>
-      ) : (
+      {detalleId ? null : (
         <PageHeader
           titulo={t("restaurantes.pedidos.titulo")}
-          descripcion={<span data-testid="total-pedidos">{t("restaurantes.pedidos.total", { n: conteo })}</span>}
+          descripcion={<span data-testid="total-pedidos">{conteo === null ? "\u00a0" : t("restaurantes.pedidos.total", { n: conteo })}</span>}
           acciones={
             <HerramientasPedidos
               estadoActualizacion={estadoActualizacion}

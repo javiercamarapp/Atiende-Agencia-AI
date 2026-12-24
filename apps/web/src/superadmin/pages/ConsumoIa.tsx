@@ -72,7 +72,7 @@ const COLUMNAS: readonly DataTableColumna<RolConsumo>[] = [
       r.techoTurnosDia === null || r.pctTecho === null ? (
         <StatusBadge tone="warning">sin techo</StatusBadge>
       ) : (
-        <div className="grid min-w-[140px] gap-1">
+        <div className="grid w-[140px] max-w-full gap-1">
           <BarraProgreso valor={r.pctTecho} tono={r.pctTecho >= 100 ? "danger" : r.pctTecho >= 80 ? "warning" : "primary"} aria-label={`Uso del techo de ${r.role}`} />
           <span className="text-xs text-muted-foreground">
             {fmtEntero(r.maxTurnosOrganizacionHoy)} de {fmtEntero(r.techoTurnosDia)} · {fmtPct(r.pctTecho)}

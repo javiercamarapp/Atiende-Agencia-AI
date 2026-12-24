@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // i18n ES/EN — restaurantes, agente de voz (pagina, indicadores, resumen del canal, conversaciones, ajustes del agente y etiquetas de lib/). Con la
-// consola en espanol el DOM es identico con y sin IdiomaProvider; con EN (diseno ds3) las pantallas salen en ingles, sin claves
+// consola en espanol el DOM es identico con y sin IdiomaProvider; con EN las pantallas salen en ingles, sin claves
 // crudas, y lo que no es interfaz (saludo de ejemplo que la voz dice al cliente, nombres de las voces, periodo que redacta la API)
 // queda tal cual.
 import { act } from "react";

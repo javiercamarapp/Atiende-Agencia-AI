@@ -228,6 +228,8 @@
   }
   h1, h2, h3, h4 { color: var(--ink); font-weight: 600; letter-spacing: -0.4px; }
   b, strong { font-weight: 650; color: var(--ink); }
+  /* Una rejilla sin columnas declaradas mide lo que su contenedor, no lo que su contenido (si no, una tabla ancha ensancha la página en móvil). */
+  .grid { grid-auto-columns: minmax(0, 1fr); }
   :focus-visible { outline: 2px solid var(--accent-c); outline-offset: 2px; }
   label:has(> input.sr-only:focus-visible) { outline: 2px solid var(--accent-c); outline-offset: 2px; }
 }

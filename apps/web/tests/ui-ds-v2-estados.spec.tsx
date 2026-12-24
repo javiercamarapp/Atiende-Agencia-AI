@@ -39,8 +39,6 @@ describe("Skeleton", () => {
   });
 });
 
-describe("EstadoVacio y EstadoError", () => {
-});
 
 describe("Callout", () => {
 

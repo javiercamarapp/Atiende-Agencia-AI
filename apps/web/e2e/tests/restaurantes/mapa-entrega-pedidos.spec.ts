@@ -49,7 +49,7 @@ test.describe("mapa de entrega en Pedidos", () => {
     await expect(main(page).getByText("Marisol Pech").first()).toBeVisible();
     await mock.agregarAEstado("rest.ordenes", enCamino);
     await mock.limpiarRegistro();
-    await main(page).getByRole("tab", { name: "Órdenes enviadas" }).click();
+    await main(page).getByRole("tab", { name: "Enviadas" }).click();
     const tarjeta = main(page).getByTestId("mapa-entrega");
     await expect(tarjeta.getByText("Pedro Chan")).toBeVisible();
     await expect(tarjeta.getByTestId("mapa-entrega-estado")).toHaveText("Ramon Uc · ubicación de hace 30 s");

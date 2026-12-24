@@ -1,5 +1,6 @@
 // Recorrido por ROL del panel de restaurantes: cada rol entra, ve exactamente los destinos que le tocan, cada destino pinta sin error
 // de render, y un rol sin acceso recibe un 403 MANEJADO (estado de error, sin escrituras ni 5xx) al forzar la URL.
+import type { Page } from "@playwright/test";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { afirmarPantallaSana, TEXTO_PANTALLA_ROTA } from "../../helpers/humo.ts";
 import { irASeccion, seccionesDelPanel } from "../../helpers/navegacion.ts";
@@ -7,32 +8,32 @@ import { BASE, DESTINOS, afirmarSinEscrituras, ir } from "../../helpers/recorrid
 
 const href = (sub: string): string => `${BASE}${sub}`;
 
+/** Recorre el menu con clics reales y junta lo alcanzable: los destinos del menu y las pestañas hermanas de cada pantalla. */
+async function recorrer(page: Page, rol: string): Promise<string[]> {
+  const alcanzables = new Set<string>();
+  for (const seccion of await seccionesDelPanel(page)) {
+    alcanzables.add(seccion.href);
+    await irASeccion(page, seccion);
+    await afirmarPantallaSana(page, `${rol} ${seccion.href}`);
+    const pestanas = page.getByRole("main").getByRole("navigation", { name: "Secciones del panel" }).getByRole("link");
+    for (const h of await pestanas.evaluateAll((as) => as.map((a) => a.getAttribute("href") ?? ""))) alcanzables.add(h);
+  }
+  return [...alcanzables].sort();
+}
+
 test.describe("restaurantes: recorrido por rol @recorrido", () => {
   for (const rol of ["owner", "admin"] as const) {
-    test(`${rol}: el menu lista todos los destinos y cada uno pinta sano`, async ({ page, iniciarSesion, vigilante }) => {
-      // Con la barra superior cada destino se alcanza abriendo el menu de su grupo (hasta seis popovers por clic real); con todos los
-      // destinos de gestion el recorrido rebasa el tope por defecto.
+    test(`${rol}: el menu y las pestañas alcanzan todos los destinos y cada pantalla pinta sana`, async ({ page, iniciarSesion, vigilante }) => {
       test.slow();
       await iniciarSesion("restaurantes", rol);
-      const secciones = await seccionesDelPanel(page);
-      expect(secciones.map((s) => s.href).sort()).toEqual(DESTINOS.map((d) => href(d.sub)).sort());
-      for (const seccion of secciones) {
-        await irASeccion(page, seccion);
-        await afirmarPantallaSana(page, `${rol} ${seccion.href}`);
-      }
+      expect(await recorrer(page, rol)).toEqual(DESTINOS.map((d) => href(d.sub)).sort());
       vigilante.verificar();
     });
   }
 
   test("staff: el menu omite los destinos de gestion y los de operacion pintan sanos", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("restaurantes", "staff");
-    const secciones = await seccionesDelPanel(page);
-    const esperados = DESTINOS.filter((d) => !d.soloGestion).map((d) => href(d.sub));
-    expect(secciones.map((s) => s.href).sort()).toEqual(esperados.sort());
-    for (const seccion of secciones) {
-      await irASeccion(page, seccion);
-      await afirmarPantallaSana(page, `staff ${seccion.href}`);
-    }
+    expect(await recorrer(page, "staff")).toEqual(DESTINOS.filter((d) => !d.soloGestion).map((d) => href(d.sub)).sort());
     vigilante.verificar();
   });
 

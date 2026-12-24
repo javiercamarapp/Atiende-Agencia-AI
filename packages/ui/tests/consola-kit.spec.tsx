@@ -123,8 +123,6 @@ describe("KpiTile", () => {
   });
 });
 
-describe("ChartCard", () => {
-});
 
 describe("rango 7d / 30d / Todo", () => {
   it("resolverRango: valida el parametro y decide la ventana", () => {

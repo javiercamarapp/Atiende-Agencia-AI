@@ -1,20 +1,19 @@
 // QA adversarial ronda 2 (lente botones) -- matriz visual de lo que la matriz base no recorre: la ficha del cliente (Cliente 360), el 404 dentro
 // del shell y los dialogos nuevos de Pedidos (Reglas del autopiloto, Cancelar con motivo, Historial del pedido, ticket de cocina), en los 4
-// proyectos (claro/oscuro x escritorio/movil): tema aplicado, sin desborde horizontal, un solo <main>, a lo mucho un <h1>, y cada dialogo
+// proyectos (escritorio y movil): sin desborde horizontal, un solo <main>, a lo mucho un <h1>, y cada dialogo
 // cabe en el ancho de la pantalla con su boton principal alcanzable.
 import type { Locator, Page } from "@playwright/test";
-import { afirmarModo } from "../../helpers/ds.ts";
 import { dialogo } from "../../helpers/dialogos.ts";
 import { expect, test } from "../../helpers/fixtures.ts";
+import { elegirOpcion } from "../../helpers/listas.ts";
 import { afirmarPantallaSana } from "../../helpers/humo.ts";
 import { BASE, ir } from "../../helpers/recorrido.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
 
-async function medirPagina(page: Page, contexto: string, oscuro: boolean): Promise<string[]> {
+async function medirPagina(page: Page, contexto: string): Promise<string[]> {
   await expect(page.getByText(/^Cargando/)).toHaveCount(0, { timeout: 15_000 });
   await afirmarPantallaSana(page, contexto);
-  await afirmarModo(page, oscuro ? "oscuro" : "claro");
   const defectos: string[] = [];
   const h1 = await page.locator("h1").count();
   if (h1 > 1) defectos.push(`${contexto}: ${h1} <h1>`);
@@ -38,33 +37,32 @@ async function medirDialogo(page: Page, d: Locator, contexto: string, botonPrinc
   return defectos;
 }
 
-test.describe("restaurantes R2 botones: matriz visual de ficha, 404 y dialogos @oscuro @recorrido", () => {
-  test("ficha del cliente, 404 del shell y dialogos de Pedidos se ven sanos en este proyecto", async ({ page, iniciarSesion, vigilante }, info) => {
+test.describe("restaurantes R2 botones: matriz visual de ficha, 404 y dialogos @recorrido", () => {
+  test("ficha del cliente, 404 del shell y dialogos de Pedidos se ven sanos en este proyecto", async ({ page, iniciarSesion, vigilante }) => {
     test.setTimeout(120_000);
-    const oscuro = info.project.name.endsWith("oscuro");
     await iniciarSesion("restaurantes", "owner");
     const defectos: string[] = [];
 
     await ir(page, "/clientes/cli-1");
     await expect(main(page).getByRole("heading", { name: "Marisol Pech" })).toBeVisible();
-    defectos.push(...(await medirPagina(page, "/clientes/cli-1", oscuro)));
+    defectos.push(...(await medirPagina(page, "/clientes/cli-1")));
 
     await page.goto(`${BASE}/no-existe-esta-ruta`);
     await expect(main(page)).toBeVisible();
-    defectos.push(...(await medirPagina(page, "404 en el shell", oscuro)));
+    defectos.push(...(await medirPagina(page, "404 en el shell")));
 
     await ir(page, "/pedidos");
     const tarjeta = main(page).locator('[data-testid^="pedido-"]').filter({ hasText: "Marisol Pech" }).first();
     await expect(tarjeta).toBeVisible();
-    defectos.push(...(await medirPagina(page, "/pedidos", oscuro)));
+    defectos.push(...(await medirPagina(page, "/pedidos")));
     await main(page).getByRole("button", { name: "Herramientas de pedidos" }).click();
     await page.getByRole("button", { name: "Reglas del autopiloto" }).click();
     defectos.push(...(await medirDialogo(page, dialogo(page, "Reglas del autopiloto"), "Reglas del autopiloto", /Guardar/)));
-    await tarjeta.getByRole("button", { name: "Cancelar pedido" }).click();
+    await elegirOpcion(tarjeta, "Cancelar pedido");
     defectos.push(...(await medirDialogo(page, dialogo(page, "¿Cancelar este pedido?"), "Cancelar pedido", "Sí, cancelar pedido")));
-    await tarjeta.getByRole("button", { name: "Historial", exact: true }).click();
+    await elegirOpcion(tarjeta, "Historial");
     defectos.push(...(await medirDialogo(page, dialogo(page), "Historial del pedido", /Cerrar/)));
-    await tarjeta.getByRole("button", { name: "Vista previa" }).click();
+    await elegirOpcion(tarjeta, "Vista previa");
     defectos.push(...(await medirDialogo(page, dialogo(page), "Ticket de cocina", /Imprimir|Reimprimir/)));
 
     expect(defectos, "defectos visuales").toEqual([]);

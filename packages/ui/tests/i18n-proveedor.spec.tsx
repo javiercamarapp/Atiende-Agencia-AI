@@ -49,7 +49,6 @@ beforeEach(() => {
   window.localStorage.clear();
   window.history.replaceState(null, "", "/");
   document.documentElement.lang = "es";
-  // El idioma solo cambia con el diseno ds3 (el unico con selector ES/EN).
 });
 
 afterEach(() => {

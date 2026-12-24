@@ -111,21 +111,6 @@ export function useBarraDeConsola(): void {
 
 // ---- Acciones de pagina en la barra superior y marco de contenido ------------
 
-const AccionesBarraContext = React.createContext<((n: React.ReactNode) => void) | null>(null);
-
-/**
- * Una pagina pinta acciones propias en la barra superior de escritorio (junto al chat y la campana), p. ej. «Vista previa» del agente de voz.
- * Al desmontarse la pagina se quitan. Fuera de un `VerticalShell` no hace nada (la pagina debe tener su propio acceso, p. ej. para movil,
- * donde esta barra no existe).
- */
-export function useAccionesBarra(acciones: React.ReactNode): void {
-  const fijar = React.useContext(AccionesBarraContext);
-  React.useEffect(() => {
-    if (!fijar) return undefined;
-    fijar(acciones);
-    return () => fijar(null);
-  }, [fijar, acciones]);
-}
 
 const MarcoShellContext = React.createContext<HTMLElement | null>(null);
 
@@ -495,7 +480,6 @@ export function VerticalShell({
   }, [pathname, contentKey]);
 
   const [sobrescrito, fijarTitulo] = React.useState<TituloBarra | null>(null);
-  const [acciones, fijarAcciones] = React.useState<React.ReactNode>(null);
   const [marco, fijarMarco] = React.useState<HTMLElement | null>(null);
   const ranuraAvisos = useRanuraAvisosShell();
   const activo = itemActivo(sections, pathname);
@@ -521,7 +505,7 @@ export function VerticalShell({
       <div className="sk-col" ref={fijarMarco}>
         <header className="sk-top" data-muchos={sections.length > 5 ? "" : undefined}>
           <div className="sk-marca">
-            <Link to={inicio} aria-label={header.title}>
+            <Link to={inicio} aria-label={`atiende · ${header.title}`}>
               <AtiendeWordmark variante="tinta" tamano="sidebar" />
             </Link>
             {marca ? (
@@ -536,11 +520,10 @@ export function VerticalShell({
             {activo?.grupo && activo.grupo !== nombrePantalla ? <span>{activo.grupo}</span> : null}
           </div>
           <BarraGrupos sections={sections} activo={item} />
-          {acciones}
           {organizationSelector ? <div className="sk-suc">{organizationSelector}</div> : null}
           {branchSelector ? <div className="sk-suc max-[860px]:hidden">{branchSelector}</div> : null}
           {mobileSelector ? <div className="sk-suc min-[861px]:hidden">{mobileSelector}</div> : null}
-          <button type="button" className="sk-search" aria-label={t("shell.buscar")} aria-keyshortcuts="Control+K Meta+K" onClick={abrirBuscador}>
+          <button type="button" className="sk-search" aria-label={t("shell.buscar.campo")} aria-keyshortcuts="Control+K Meta+K" onClick={abrirBuscador}>
             <Search aria-hidden="true" />
             <span>{t("shell.buscar.campo")}</span>
             <kbd aria-hidden="true">{t("shell.buscar.atajo")}</kbd>
@@ -557,7 +540,7 @@ export function VerticalShell({
             </NavLink>
           ) : null}
           <div className="sk-user" ref={cuentaRef}>
-            <button type="button" aria-haspopup="true" aria-expanded={cuentaAbierta} aria-label={t("shell.nav.cuenta")} onClick={() => setCuentaEn(cuentaAbierta ? null : pathname)}>
+            <button type="button" aria-haspopup="true" aria-expanded={cuentaAbierta} aria-label={`${t("shell.nav.cuenta")}: ${nombre}`} onClick={() => setCuentaEn(cuentaAbierta ? null : pathname)}>
               <span className="av" aria-hidden="true">
                 {iniciales}
               </span>
@@ -598,7 +581,6 @@ export function VerticalShell({
             <div ref={ranuraAvisos.refShell} data-testid="ranura-avisos-shell" className="empty:hidden" />
             <div key={pathname} className="sk-pagina anim">
               <TituloBarraContext.Provider value={fijarTitulo}>
-                <AccionesBarraContext.Provider value={fijarAcciones}>
                   <MarcoShellContext.Provider value={marco}>
                     <GrupoNavContext.Provider value={activo?.grupo ?? null}>
                       <RanuraAvisosProvider value={ranuraAvisos.valor}>
@@ -606,7 +588,6 @@ export function VerticalShell({
                       </RanuraAvisosProvider>
                     </GrupoNavContext.Provider>
                   </MarcoShellContext.Provider>
-                </AccionesBarraContext.Provider>
               </TituloBarraContext.Provider>
             </div>
           </PestanasNavContext.Provider>
@@ -639,7 +620,7 @@ export function VerticalShell({
         {medidor ? (
           <>
             <i />
-            <Link to={medidor.to ?? inicio} className="med" data-tip={medidor.etiqueta} aria-label={medidor.etiqueta} data-testid="riel-medidor">
+            <Link to={medidor.to ?? inicio} className="med" data-tip={medidor.etiqueta} aria-label={`${medidor.etiqueta} (${medidor.texto})`} data-testid="riel-medidor">
               <Anillo valor={medidor.valor} texto={medidor.texto} />
             </Link>
           </>

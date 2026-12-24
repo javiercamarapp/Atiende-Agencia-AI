@@ -1,6 +1,6 @@
-// Lote 1.1 del rediseno ds3: compila Tailwind 3.4 de verdad (postcss) con el preset y confirma que los tripletes HSL
+// Lote 1.1: compila Tailwind 3.4 de verdad (postcss) con el preset y confirma que los tripletes HSL
 // ("224 76% 48%" dentro de hsl(var(--x))) componen alfa con el modificador `/N`. El preset no usa <alpha-value>:
-// el plan de ds3 depende de bg-primary/10, border-destructive/40 y bg-sunken/50.
+// el diseño depende de bg-primary/10, border-destructive/40 y bg-sunken/50.
 import postcss from "postcss";
 import tailwindcss from "tailwindcss";
 import { describe, expect, it } from "vitest";

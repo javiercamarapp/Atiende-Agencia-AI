@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // i18n ES/EN — restaurantes, operacion del dia (Cola, Turno, Nuevo pedido, Viajes, Agregados). Con la consola en espanol el DOM es identico al
-// de sin proveedor; con EN (diseno ds3) la cola sale en ingles natural, sin claves crudas, y los datos del cliente quedan tal cual. Las etiquetas
+// de sin proveedor; con EN la cola sale en ingles natural, sin claves crudas, y los datos del cliente quedan tal cual. Las etiquetas
 // de los lib/*.ts del panel siguen al idioma activo. El guion de consentimiento que se lee al cliente final se queda en espanol.
 import { act } from "react";
 import type { ReactElement } from "react";

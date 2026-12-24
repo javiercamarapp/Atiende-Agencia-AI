@@ -128,7 +128,7 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
       aria-label={`Vista previa de llamada: ${nombreAgente}`}
       tabIndex={-1}
       onKeyDown={atraparTab}
-      className={`voz-aparece ${enBody ? "fixed inset-0 z-50" : "absolute inset-0 z-30"} bg-background flex flex-col outline-none`}
+      className={`voz-aparece ${enBody ? "fixed inset-0 z-50" : "absolute inset-0 z-50"} bg-background flex flex-col outline-none`}
       data-modo={estado.modo}
     >
       <header className="h-12 shrink-0 border-b border-border flex items-center justify-between px-4">

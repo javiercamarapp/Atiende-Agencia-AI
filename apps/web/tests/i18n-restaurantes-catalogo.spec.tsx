@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // i18n ES/EN — restaurantes: catalogo, sucursales y marketing. Con la consola en espanol el DOM es identico con y sin IdiomaProvider
-// (nadie que no elija EN ve un byte distinto); con EN (diseno ds3) Productos, Sucursales y Promociones salen en ingles natural, sin
+// (nadie que no elija EN ve un byte distinto); con EN Productos, Sucursales y Promociones salen en ingles natural, sin
 // claves crudas, y los datos del negocio (productos, categorias, sucursales, codigos) quedan tal cual. Las etiquetas de lib/ siguen al
 // idioma activo.
 import { act } from "react";

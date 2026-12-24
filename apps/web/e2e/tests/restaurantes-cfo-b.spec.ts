@@ -5,7 +5,7 @@
 import { mkdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { afirmarModo, afirmarSinScrollHorizontal } from "../helpers/ds.ts";
+import { afirmarSinScrollHorizontal } from "../helpers/ds.ts";
 import { expect, test } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
 import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
@@ -168,7 +168,7 @@ test.describe("restaurantes CFO B @humo", () => {
     vigilante.verificar();
   });
 
-  test("capturas: las cinco pestañas B (claro, oscuro y móvil) @oscuro", async ({ page, iniciarSesion, vigilante }, info) => {
+  test("capturas: las cinco pestañas B (escritorio y móvil)", async ({ page, iniciarSesion, vigilante }, info) => {
     await iniciarSesion("restaurantes", "owner");
     const destino = process.env["CAPTURAS_CFO_DIR"];
     if (destino) mkdirSync(destino, { recursive: true });
@@ -188,7 +188,6 @@ test.describe("restaurantes CFO B @humo", () => {
       await afirmarPantallaSana(page, nombre);
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
       await afirmarSinScrollHorizontal(page);
-      await afirmarModo(page, info.project.name.endsWith("oscuro") ? "oscuro" : "claro");
       if (destino) await page.screenshot({ path: join(destino, `${info.project.name}-${nombre}.png`) });
     }
     vigilante.verificar();

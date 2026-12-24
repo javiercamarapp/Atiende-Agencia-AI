@@ -309,5 +309,3 @@ describe("FormField", () => {
   });
 });
 
-describe("Input (campo base compartido)", () => {
-});

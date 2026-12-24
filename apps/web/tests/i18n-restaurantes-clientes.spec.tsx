@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// i18n ES/EN — restaurantes: clientes y equipo. Con la consola en espanol el DOM es identico al de sin proveedor; con EN (diseno ds3)
+// i18n ES/EN — restaurantes: clientes y equipo. Con la consola en espanol el DOM es identico al de sin proveedor; con EN
 // Clientes y Staff salen en ingles, sin claves crudas, y los datos del cliente (nombres, telefonos) quedan tal cual. Las etiquetas que
 // arman los lib/ (tipo de gusto, campos de importacion, vehiculo, disponibilidad, validaciones) siguen al idioma activo.
 import { act } from "react";

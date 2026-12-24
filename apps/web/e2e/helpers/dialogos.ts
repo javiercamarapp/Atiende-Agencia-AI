@@ -7,7 +7,7 @@ export function dialogo(page: Page, nombre?: string | RegExp): Locator {
   return nombre === undefined ? page.getByRole("dialog").or(page.getByRole("alertdialog")) : page.getByRole("dialog", { name: nombre }).or(page.getByRole("alertdialog", { name: nombre }));
 }
 
-export async function abrirDialogo(page: Page, disparador: Locator, nombre?: string | RegExp): Promise<Locator> {
+export async function abrirDialogo(page: Page, disparador: Pick<Locator, "click">, nombre?: string | RegExp): Promise<Locator> {
   await disparador.click();
   const d = dialogo(page, nombre);
   await expect(d).toBeVisible();
@@ -30,13 +30,13 @@ export async function cerrarConCancelar(d: Locator, nombreBoton: string | RegExp
  * al disparador al cerrar (WCAG 2.4.3). Hoy los confirm de useConfirm lo pierden (BUG-E2E-001, ver docs/QA-E2E.md):
  * los humos pasan `verificarFoco: false` y una prueba aparte, marcada test.fail, documenta el defecto.
  */
-export async function afirmarCancelarNoEscribe(page: Page, mock: ClienteMock, disparador: Locator, opciones: { nombre?: string | RegExp; botonCancelar?: string | RegExp; verificarFoco?: boolean } = {}): Promise<void> {
+export async function afirmarCancelarNoEscribe(page: Page, mock: ClienteMock, disparador: Pick<Locator, "click">, opciones: { nombre?: string | RegExp; botonCancelar?: string | RegExp; verificarFoco?: boolean } = {}): Promise<void> {
   await mock.limpiarRegistro();
   for (const via of ["cancelar", "escape"] as const) {
     const d = await abrirDialogo(page, disparador, opciones.nombre);
     if (via === "cancelar") await cerrarConCancelar(d, opciones.botonCancelar);
     else await cerrarConEscape(page, d);
-    if (opciones.verificarFoco ?? true) await expect(disparador).toBeFocused();
+    if (opciones.verificarFoco ?? true) await expect(disparador as Locator).toBeFocused();
     const escrituras = await mock.escrituras();
     expect(escrituras, `Tras cerrar con ${via} no debe haber escrituras`).toEqual([]);
   }

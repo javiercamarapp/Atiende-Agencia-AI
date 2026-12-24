@@ -1,4 +1,4 @@
-// ds3 / 2.3: AtiendeLogo. Variante `ds3` monocroma con punto de acento fijo; `legado` (default) no cambia.
+// Logo de Atiende: tres tonos de azul por omisión y variante `tinta` de un solo color.
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,8 +13,8 @@ const fuente = readFileSync(
   "utf8",
 );
 
-describe("AtiendeLogo ds3 / 2.3", () => {
-  it("el default (legado) conserva los tres tonos de hoy y no lleva marcas ds3", () => {
+describe("AtiendeLogo", () => {
+  it("por omision lleva los tres tonos de azul", () => {
     const s = html(createElement(AtiendeMark));
     expect(s).toContain("#7DD3FC");
     expect(s).toContain("#38BDF8");
@@ -26,7 +26,7 @@ describe("AtiendeLogo ds3 / 2.3", () => {
   });
 
   it("animado reutiliza las clases de movimiento existentes", () => {
-    expect(html(createElement(AtiendeMark, { variante: "ds3", animado: true }))).toContain("atiende-glifo-animado");
+    expect(html(createElement(AtiendeMark, { variante: "tinta", animado: true }))).toContain("atiende-glifo-animado");
   });
 
   it("el codigo nuevo no mete style={{}} ni text-[Npx]", () => {

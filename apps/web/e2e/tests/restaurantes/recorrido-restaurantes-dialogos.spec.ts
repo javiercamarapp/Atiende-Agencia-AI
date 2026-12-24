@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import { afirmarCancelarNoEscribe, dialogo } from "../../helpers/dialogos.ts";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { cuerpoDe, esperarEscrituras, ir } from "../../helpers/recorrido.ts";
-import { elegirValor } from "../../helpers/listas.ts";
+import { elegirValor, elegirOpcion } from "../../helpers/listas.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
 
@@ -19,7 +19,7 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
 
   test("Pedidos > Cancelar pedido: Volver y Escape no escriben; confirmar (con motivo) hace un PATCH cancelado", async ({ page, mock, vigilante }) => {
     await ir(page, "/pedidos");
-    const cancelar = main(page).getByRole("button", { name: "Cancelar pedido" }).first();
+    const cancelar = { click: () => elegirOpcion(main(page).locator('[data-testid^="pedido-"]').filter({ hasText: "Marisol Pech" }).first(), "Cancelar pedido") };
     await afirmarCancelarNoEscribe(page, mock, cancelar, { nombre: "¿Cancelar este pedido?", botonCancelar: "Volver", ...SIN_FOCO });
     await cancelar.click();
     const dlg = dialogo(page, "¿Cancelar este pedido?");

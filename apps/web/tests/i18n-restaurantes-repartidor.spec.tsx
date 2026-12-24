@@ -2,7 +2,7 @@
 //
 // i18n ES/EN — restaurantes, pantalla del repartidor (Mis entregas del panel nuevo y de la vista anterior, tarjeta de entrega, confirmar,
 // «No pude entregar», Historial del dia y acceso por celular). Con la consola en espanol el DOM es identico al de sin proveedor; con EN
-// (diseno ds3) sale en ingles natural, sin claves crudas, y los datos del cliente (nombre, direccion, indicaciones, productos) quedan tal
+// sale en ingles natural, sin claves crudas, y los datos del cliente (nombre, direccion, indicaciones, productos) quedan tal
 // cual. Los mensajes de respaldo de lib/ siguen al idioma activo; el `message` que manda el servidor se muestra sin traducir.
 import { act } from "react";
 import type { ReactElement } from "react";

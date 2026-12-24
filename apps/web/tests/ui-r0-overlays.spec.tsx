@@ -234,5 +234,3 @@ describe("CentroNotificaciones", () => {
   });
 });
 
-describe("Panel y EstadoVacio", () => {
-});

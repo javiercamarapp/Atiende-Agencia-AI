@@ -1,4 +1,4 @@
-// ds3 / 2.4: LogoMarca (REDISENO §2.10). Cada marca tiene asset o esta en PENDIENTES_MARCA; sin hex fuera del archivo generado;
+// LogoMarca (REDISENO §2.10). Cada marca tiene asset o esta en PENDIENTES_MARCA; sin hex fuera del archivo generado;
 // accesibilidad; variante mono/color con el piso de contraste; procedencia verificable del generador.
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
@@ -20,7 +20,7 @@ const MARCAS_DEL_DOC = [
   "whatsapp", "google", "google-calendar", "stripe", "airbnb", "booking", "vrbo", "expedia", "tripadvisor", "meta", "openstreetmap", "softrestaurant",
 ] as const;
 
-describe("LogoMarca ds3 / 2.4", () => {
+describe("LogoMarca ", () => {
   it("cubre las 12 marcas del doc: cada una tiene asset XOR esta en PENDIENTES_MARCA", () => {
     expect([...LOGO_MARCA_CLAVES].sort()).toEqual([...MARCAS_DEL_DOC].sort());
     for (const m of MARCAS_DEL_DOC) {

@@ -33,7 +33,7 @@ export const restaurantesReglasEn: Traduccion<typeof restaurantesReglas> = {
   "restaurantes.reglas.error.turnos": "Each shift needs at least one day and an opening time different from the closing time.",
   "restaurantes.reglas.guardadas": "Rules saved.",
   "restaurantes.reglas.error.desconocido": "Unknown error.",
-  "restaurantes.reglas.error.zonas": "The hours, minimums and tip were saved, but the delivery zones could NOT be saved: {detalle}",
+  "restaurantes.reglas.error.zonas": "The hours, minimums and tip were saved, but the delivery zones could NOT be saved.",
   "restaurantes.reglas.error.guardar": "Couldn't save the rules.",
   "restaurantes.reglas.wa.desconectarTitulo": "Disconnect the branch's WhatsApp",
   "restaurantes.reglas.wa.desconectarDesc": "The branch will be left without its own number and will stop receiving messages through its WhatsApp agent. Disconnect it?",

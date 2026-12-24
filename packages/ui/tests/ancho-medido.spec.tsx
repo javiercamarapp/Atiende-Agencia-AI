@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// R17 (ningun texto visible < 11 px): el token 2xs bajo ds3 mide 11.5 px y las graficas SVG se dibujan 1:1 con el ancho medido.
+// R17 (ningun texto visible < 11 px): el token 2xs mide 11.5 px y las graficas SVG se dibujan 1:1 con el ancho medido.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";

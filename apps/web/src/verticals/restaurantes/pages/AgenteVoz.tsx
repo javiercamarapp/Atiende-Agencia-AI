@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { BookOpen, CheckCircle2, Circle, PlayCircle, Wrench } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Selector, Textarea, VistaPreviaLlamada, StatusBadge, useAccionesBarra, useMarcoShell, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Selector, Textarea, VistaPreviaLlamada, StatusBadge, useMarcoShell, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesAgenteVoz } from "@atiende/ui/i18n/restaurantes/agenteVoz";
 import { VozNoDisponibleError, crearSesionPreviewVoz, ejecutarHerramientaPreviewVoz, fetchConversacionesVoz, fetchConversacionVoz, fetchSaludVoz, fetchVozConfig, updateVozConfig } from "../lib/voz-client.ts";
@@ -91,16 +91,12 @@ export function AgenteVozPage({ apiBaseUrl, token, propertyId, role, nombreSucur
   const [version, setVersion] = useState(0);
   const marco = useMarcoShell();
   // «Vista previa» vive en la barra superior de la página (escritorio), como en el original; en móvil (sin esa barra) queda el botón del encabezado de la página.
-  const botonVistaPrevia = useMemo(
-    () => (
-    <Button type="button" variant="outline" size="sm" className="h-7 gap-1.5 rounded-full px-2.5 text-xs" onClick={() => setVistaPrevia(true)}>
-      <PlayCircle className="h-3 w-3" strokeWidth={1.75} aria-hidden="true" />
+  const botonVistaPrevia = (
+    <Button type="button" variant="outline" size="sm" onClick={() => setVistaPrevia(true)}>
+      <PlayCircle aria-hidden="true" />
       {t("restaurantes.agenteVoz.vistaPrevia")}
     </Button>
-  ),
-    [t],
   );
-  useAccionesBarra(botonVistaPrevia);
 
   useEffect(() => {
     let cancelado = false;
@@ -184,7 +180,7 @@ export function AgenteVozPage({ apiBaseUrl, token, propertyId, role, nombreSucur
         <PageHeader
           titulo={t("restaurantes.agenteVoz.titulo")}
           descripcion={t("restaurantes.agenteVoz.subtitulo")}
-          acciones={<div className="md:hidden">{botonVistaPrevia}</div>}
+          acciones={botonVistaPrevia}
         />
 
         <div role="tablist" aria-label={t("restaurantes.agenteVoz.secciones")} onKeyDown={alTeclearPestanas} className="tabs mb-0">

@@ -3,14 +3,14 @@
 import { expect, test } from "../helpers/fixtures.ts";
 import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 import { SOLICITUD_GRANDE_ID } from "../mock-api/fixtures/restaurantes-autopiloto.ts";
-import { elegirValor } from "../helpers/listas.ts";
+import { elegirOpcion, elegirValor } from "../helpers/listas.ts";
 
 test.describe("restaurantes autopiloto @humo", () => {
   test("owner: Por aprobar muestra el pedido grande y Aprobar lo resuelve una sola vez", async ({ page, iniciarSesion, mock, vigilante }) => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`/restaurantes/${restaurantes.orgSlug}/pedidos`);
-    const insignia = page.getByTestId("insignia-por-aprobar");
-    await expect(insignia).toHaveText("1");
+    const chip = page.getByRole("button", { name: /Por aprobar/ });
+    await expect(chip).toContainText("1");
 
     await page.getByRole("button", { name: /Por aprobar/ }).click();
     const tarjeta = page.getByTestId(`solicitud-${SOLICITUD_GRANDE_ID}`);
@@ -19,7 +19,7 @@ test.describe("restaurantes autopiloto @humo", () => {
 
     await tarjeta.getByRole("button", { name: "Aprobar", exact: true }).click();
     await expect(page.getByText("No hay nada por aprobar")).toBeVisible();
-    await expect(insignia).toHaveCount(0);
+    await expect(chip).toHaveText("Por aprobar");
 
     const resoluciones = await mock.buscar({ metodo: "POST", ruta: "/autopiloto/solicitudes/" });
     expect(resoluciones).toHaveLength(1);
@@ -43,7 +43,7 @@ test.describe("restaurantes autopiloto @humo", () => {
   test("cancelar un pedido desde Pedidos exige un motivo: sin motivo no hay PATCH", async ({ page, iniciarSesion, mock }) => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`/restaurantes/${restaurantes.orgSlug}/pedidos`);
-    await page.getByRole("button", { name: "Cancelar pedido" }).first().click();
+    await elegirOpcion(page.locator('[data-testid^="pedido-"]').first(), "Cancelar pedido");
     const dialogo = page.getByRole("dialog");
     await expect(dialogo.getByRole("button", { name: "Sí, cancelar pedido" })).toBeDisabled();
     expect(await mock.buscar({ metodo: "PATCH", ruta: "/status" })).toHaveLength(0);

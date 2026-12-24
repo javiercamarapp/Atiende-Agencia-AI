@@ -5,7 +5,7 @@
 // CAPTURAS_CFO_DIR apunta a una carpeta (docs/diseno-ux-capturas-cfo-restaurantes): así CI no genera nada.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { afirmarModo, afirmarSinScrollHorizontal } from "../helpers/ds.ts";
+import { afirmarSinScrollHorizontal } from "../helpers/ds.ts";
 import { expect, test } from "../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
 import { esMovil, seccionesDelPanel } from "../helpers/navegacion.ts";
@@ -29,8 +29,8 @@ test.describe("restaurantes CFO @humo", () => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`${BASE}/resumen?${RANGO}`);
     await afirmarPantallaSana(page, "CFO · Resumen");
-    await expect(page.getByRole("heading", { level: 1, name: "CFO" })).toBeVisible();
-    if (!esMovil(page)) expect((await seccionesDelPanel(page)).map((s) => s.texto)).toContain("CFO");
+    await expect(page.getByRole("heading", { level: 1, name: "Estadísticas" })).toBeVisible();
+    if (!esMovil(page)) expect((await seccionesDelPanel(page)).map((s) => s.texto)).toContain("Estadísticas");
 
     await expect(page.getByRole("heading", { name: "Lo más importante" })).toBeAttached();
     const tarjetas = page.getByTestId("hallazgo");
@@ -188,7 +188,7 @@ test.describe("restaurantes CFO @humo", () => {
     await expect(page.getByTestId("cfo-ventas")).toBeVisible();
   });
 
-  test("capturas: Resumen, Ventas, Sucursales y Estado de resultados (claro, oscuro y móvil) @oscuro", async ({ page, iniciarSesion, vigilante }, info) => {
+  test("capturas: Resumen, Ventas, Sucursales y Estado de resultados (escritorio y móvil)", async ({ page, iniciarSesion, vigilante }, info) => {
     await iniciarSesion("restaurantes", "owner");
     const destino = process.env["CAPTURAS_CFO_DIR"];
     if (destino) mkdirSync(destino, { recursive: true });
@@ -204,7 +204,6 @@ test.describe("restaurantes CFO @humo", () => {
       await afirmarPantallaSana(page, nombre);
       await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
       await afirmarSinScrollHorizontal(page);
-      await afirmarModo(page, info.project.name.endsWith("oscuro") ? "oscuro" : "claro");
       if (destino) await page.screenshot({ path: join(destino, `${info.project.name}-${nombre}.png`) });
     }
     vigilante.verificar();

@@ -127,8 +127,8 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
       <Callout tone="info">{t("restaurantes.automatizaciones.regla")}</Callout>
       <Tabs value={vista} onValueChange={(v) => setVista(v === "historial" ? "historial" : "pendientes")}>
         <TabsList>
-          <TabsTrigger value="pendientes">{t("restaurantes.automatizaciones.vista.pendientes")}</TabsTrigger>
-          <TabsTrigger value="historial">{t("restaurantes.automatizaciones.vista.historial")}</TabsTrigger>
+          <TabsTrigger aria-controls={undefined} value="pendientes">{t("restaurantes.automatizaciones.vista.pendientes")}</TabsTrigger>
+          <TabsTrigger aria-controls={undefined} value="historial">{t("restaurantes.automatizaciones.vista.historial")}</TabsTrigger>
         </TabsList>
       </Tabs>
       {!puedeVer ? null : datos.estado === "cargando" ? (

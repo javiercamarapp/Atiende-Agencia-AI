@@ -100,7 +100,7 @@
 
 /* ---- Vista previa (gemelo de la de llamada): absoluta sobre el marco del shell en escritorio; fija sobre todo en móvil ---- */
 .wa-vista { display: flex; flex-direction: column; background: hsl(var(--background)); color: hsl(var(--foreground)); outline: none; }
-.wa-vista--marco { position: absolute; inset: 0; z-index: 30; }
+.wa-vista--marco { position: absolute; inset: 0; z-index: 50; }
 /* Móvil: dvh para la barra de direcciones; con el teclado abierto el JS fija --wa-alto/--wa-arriba desde visualViewport para que la barra de entrada quede visible. */
 .wa-vista--fija { position: fixed; inset: auto 0 auto 0; top: var(--wa-arriba, 0px); height: var(--wa-alto, 100dvh); z-index: 50; }
 

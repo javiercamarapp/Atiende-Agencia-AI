@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // i18n ES/EN — restaurantes, agente de WhatsApp (indicadores, conocimiento del negocio y etiquetas del editor). Con la consola en
-// espanol el DOM es identico con y sin IdiomaProvider; con EN (diseno ds3) las pantallas salen en ingles, sin claves crudas, y los
+// espanol el DOM es identico con y sin IdiomaProvider; con EN las pantallas salen en ingles, sin claves crudas, y los
 // datos del negocio (titulos y textos del conocimiento, sucursales) quedan tal cual.
 import { act } from "react";
 import type { ReactElement } from "react";

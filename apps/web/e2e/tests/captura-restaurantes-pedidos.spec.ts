@@ -1,15 +1,16 @@
 // Capturas de Pedidos de restaurantes para la aceptacion de UNI-R1 (paridad con el repo suelto): lista con mapa, enviadas (Demorado), programadas,
-// vacio, detalle y dialogos, en claro/oscuro y movil 375 px (las pruebas @oscuro corren en los 4 proyectos). Las comprobaciones (modo, un solo h1,
+// vacio, detalle y dialogos, en escritorio y movil 375 px. Las comprobaciones (modo, un solo h1,
 // sin desborde horizontal, mapa cargado, sin errores de consola) corren siempre; el PNG solo se escribe si CAPTURAS_RESTAURANTES_DIR apunta a una
 // carpeta (CI no genera nada). El mapa «Entrega en curso» ya usa datos reales (MapaBase + linea de tiempo del pedido): aqui solo se afirma que la
 // tarjeta esta y que nada queda «Simulado» ni pide teselas de Leaflet/OpenStreetMap; el mapa en si lo cubre mapa-entrega-pedidos.spec.ts.
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import type { Page } from "@playwright/test";
-import { afirmarModo, afirmarSinScrollHorizontal } from "../helpers/ds.ts";
+import { afirmarSinScrollHorizontal } from "../helpers/ds.ts";
 import { dialogo } from "../helpers/dialogos.ts";
 import { esperarAnimaciones } from "../helpers/esperas.ts";
 import { expect, test } from "../helpers/fixtures.ts";
+import { elegirOpcion } from "../helpers/listas.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
 import { ir } from "../helpers/recorrido.ts";
 import { propiedadDe } from "../mock-api/personas.ts";
@@ -26,11 +27,10 @@ async function foto(page: Page, nombre: string, proyecto: string): Promise<void>
   await page.screenshot({ path: join(destino, `${nombre}-${proyecto}.png`), fullPage: true });
 }
 
-async function sana(page: Page, contexto: string, oscuro: boolean): Promise<void> {
+async function sana(page: Page, contexto: string): Promise<void> {
   await afirmarPantallaSana(page, contexto);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await afirmarSinScrollHorizontal(page);
-  await afirmarModo(page, oscuro ? "oscuro" : "claro");
 }
 
 const enCamino = {
@@ -63,8 +63,7 @@ test.describe("captura de Pedidos de restaurantes @captura", () => {
     await iniciarSesion("restaurantes", "owner");
   });
 
-  test("Recibidas: lista y tarjeta «Entrega en curso» con datos reales (sin Simulado ni teselas de Leaflet) @oscuro", async ({ page, vigilante }, info) => {
-    const oscuro = info.project.name.endsWith("oscuro");
+  test("Recibidas: lista y tarjeta «Entrega en curso» con datos reales (sin Simulado ni teselas de Leaflet)", async ({ page, vigilante }, info) => {
     const teselas: string[] = [];
     page.on("request", (r) => {
       if (new URL(r.url()).hostname.endsWith(".openstreetmap.org") || new URL(r.url()).hostname === "openstreetmap.org") teselas.push(r.url());
@@ -74,15 +73,15 @@ test.describe("captura de Pedidos de restaurantes @captura", () => {
     await expect(page.locator(".leaflet-container")).toHaveCount(0);
     await expect(main(page).getByTestId("mapa-entrega")).toBeVisible();
     await expect(main(page).getByText("Simulado")).toHaveCount(0);
-    await expect(main(page).getByRole("tab", { name: "Órdenes recibidas" })).toHaveAttribute("aria-selected", "true");
+    await expect(main(page).getByRole("tab", { name: "Recibidas" })).toHaveAttribute("aria-selected", "true");
     await expect(main(page).getByTestId("total-pedidos")).toHaveText("2 en total");
-    await sana(page, "pedidos recibidas", oscuro);
+    await sana(page, "pedidos recibidas");
     vigilante.verificar();
     expect(teselas, "el mapa real usa OpenFreeMap: ninguna tesela de tile.openstreetmap.org (Leaflet retirado)").toEqual([]);
     await foto(page, "pedidos-recibidas", info.project.name);
   });
 
-  test("Recibidas: Asignar repartidor abre el selector con «Confirmar envío» @oscuro", async ({ page }, info) => {
+  test("Recibidas: Asignar repartidor abre el selector con «Confirmar envío»", async ({ page }, info) => {
     await ir(page, "/pedidos");
     const fila = main(page).locator('[data-testid^="pedido-"]').filter({ hasText: "Jorge Canul" }).first();
     await expect(fila).toBeVisible();
@@ -91,45 +90,45 @@ test.describe("captura de Pedidos de restaurantes @captura", () => {
     await marisol.getByRole("button", { name: "Marcar Preparando" }).click();
     await marisol.getByRole("button", { name: "Asignar repartidor" }).click();
     await expect(marisol.getByRole("button", { name: "Confirmar envío" })).toBeVisible();
-    await sana(page, "asignar repartidor", info.project.name.endsWith("oscuro"));
+    await sana(page, "asignar repartidor");
     await foto(page, "pedidos-asignar-repartidor", info.project.name);
   });
 
-  test("Enviadas: repartidor, hora y «Demorado — debía llegar» @oscuro", async ({ page, mock, vigilante }, info) => {
+  test("Enviadas: repartidor, hora y «Demorado — debía llegar»", async ({ page, mock, vigilante }, info) => {
     await ir(page, "/pedidos");
     await expect(main(page).getByText("Marisol Pech").first()).toBeVisible();
     await mock.agregarAEstado("rest.ordenes", enCamino);
-    await main(page).getByRole("tab", { name: "Órdenes enviadas" }).click();
+    await main(page).getByRole("tab", { name: "Enviadas" }).click();
     await expect(main(page).getByText("Pedro Chan").first()).toBeVisible();
     await expect(main(page).getByText(/Demorado — debía llegar/)).toBeVisible();
     await expect(page.locator(".leaflet-container")).toHaveCount(0);
     await expect(main(page).getByText("posición simulada en tránsito")).toHaveCount(0);
-    await sana(page, "pedidos enviadas", info.project.name.endsWith("oscuro"));
+    await sana(page, "pedidos enviadas");
     vigilante.verificar();
     await foto(page, "pedidos-enviadas", info.project.name);
   });
 
-  test("Programadas: pantalla completa con la hora y «en X» @oscuro", async ({ page, vigilante }, info) => {
+  test("Programadas: pantalla completa con la hora y «en X»", async ({ page, vigilante }, info) => {
     await ir(page, "/pedidos");
-    await main(page).getByRole("tab", { name: "Órdenes programadas" }).click();
+    await main(page).getByRole("tab", { name: "Programadas" }).click();
     await expect(main(page).getByText("Se promueven a Recibidas automáticamente 30 min antes de su hora")).toBeVisible();
     await expect(main(page).getByText("Lucia Xool")).toBeVisible();
     await expect(page.locator(".leaflet-container")).toHaveCount(0);
-    await sana(page, "pedidos programadas", info.project.name.endsWith("oscuro"));
+    await sana(page, "pedidos programadas");
     vigilante.verificar();
     await foto(page, "pedidos-programadas", info.project.name);
   });
 
-  test("Vacio: «No hay pedidos en este filtro» con el icono tenue @oscuro", async ({ page }, info) => {
+  test("Vacio: «No hay pedidos en este filtro» con el icono tenue", async ({ page }, info) => {
     await ir(page, "/pedidos");
     await main(page).getByRole("button", { name: "No recogido", exact: true }).click();
     await expect(main(page).getByText("No hay pedidos en este filtro")).toBeVisible();
     await expect(main(page).getByTestId("total-pedidos")).toHaveText("0 en total");
-    await sana(page, "pedidos vacio", info.project.name.endsWith("oscuro"));
+    await sana(page, "pedidos vacio");
     await foto(page, "pedidos-vacio", info.project.name);
   });
 
-  test("Detalle a pagina completa (clic en una fila) y «Volver» @oscuro", async ({ page, vigilante }, info) => {
+  test("Detalle a pagina completa (clic en una fila) y «Volver»", async ({ page, vigilante }, info) => {
     await ir(page, "/pedidos");
     await main(page).getByRole("button", { name: "Abrir el pedido de Marisol Pech" }).click();
     const detalle = main(page).getByTestId("pedido-detalle");
@@ -137,7 +136,7 @@ test.describe("captura de Pedidos de restaurantes @captura", () => {
     await expect(detalle.getByText("Tacos al pastor (orden)")).toBeVisible();
     await expect(detalle.getByText("Pedidos recientes")).toBeVisible();
     await expect(detalle.getByTestId("detalle-total")).toHaveText("$286.00");
-    await sana(page, "detalle de pedido", info.project.name.endsWith("oscuro"));
+    await sana(page, "detalle de pedido");
     vigilante.verificar();
     await foto(page, "pedido-detalle", info.project.name);
     // Foco: al abrir cae en el encabezado del pedido (no en <body>) y al «Volver» regresa a la fila que lo abrio.
@@ -147,12 +146,11 @@ test.describe("captura de Pedidos de restaurantes @captura", () => {
     await expect(main(page).getByTestId("pedido-ord-1001").locator(":focus")).toHaveCount(1);
   });
 
-  test("Dialogos: Reportar incidencia (nota obligatoria) y «¿Cancelar este pedido?» @oscuro", async ({ page, mock, vigilante }, info) => {
-    const oscuro = info.project.name.endsWith("oscuro");
+  test("Dialogos: Reportar incidencia (nota obligatoria) y «¿Cancelar este pedido?»", async ({ page, mock, vigilante }, info) => {
     await ir(page, "/pedidos");
     const fila = main(page).locator('[data-testid^="pedido-"]').filter({ hasText: "Marisol Pech" }).first();
     await mock.limpiarRegistro();
-    await fila.getByRole("button", { name: "Incidencia" }).click();
+    await elegirOpcion(fila, "Incidencia");
     const incidencia = dialogo(page, "Reportar incidencia");
     await expect(incidencia).toBeVisible();
     await incidencia.getByRole("button", { name: "Reportar incidencia" }).click();
@@ -162,13 +160,12 @@ test.describe("captura de Pedidos de restaurantes @captura", () => {
     await page.keyboard.press("Escape");
     await expect(incidencia).toBeHidden();
 
-    await fila.getByRole("button", { name: "Cancelar pedido" }).click();
+    await elegirOpcion(fila, "Cancelar pedido");
     const cancelar = dialogo(page, "¿Cancelar este pedido?");
     await expect(cancelar).toBeVisible();
     await expect(cancelar.getByRole("button", { name: "Sí, cancelar pedido" })).toBeDisabled();
     // Con un dialogo modal el resto de la pagina queda oculto a la accesibilidad (sin h1): se mide solo desborde y tema.
     await afirmarSinScrollHorizontal(page);
-    await afirmarModo(page, oscuro ? "oscuro" : "claro");
     await foto(page, "pedidos-dialogo-cancelar", info.project.name);
     vigilante.verificar();
   });

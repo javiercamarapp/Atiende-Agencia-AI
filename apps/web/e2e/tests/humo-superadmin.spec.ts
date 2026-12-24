@@ -8,8 +8,8 @@ test.describe("superadmin @humo", () => {
     expect(aterrizaje).toBe("/superadmin");
     await afirmarPantallaSana(page, "resumen");
     await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
-    // El MRR contra la meta va en la frase del Resumen (cifras clave en negritas), en escritorio y en movil.
-    await expect(page.locator('[data-parte="frase"]')).toContainText("MRR $48,900 de la meta de $1,000,000");
+    await expect(page.getByTestId("kpi-mrr")).toContainText("$48,900");
+    await expect(page.getByTestId("kpi-mrr")).toContainText("$1,000,000");
     await expect(page.getByText("Operaciones atendidas", { exact: true })).toBeVisible();
     // SA-L-01: el listado de organizaciones ya no es la raiz; vive en su propia ruta.
     await page.goto("/superadmin/organizaciones");
@@ -78,7 +78,6 @@ test.describe("superadmin @humo", () => {
       for (const col of ["Organización", "Plan", "Operaciones 30 d", "Costo IA 30 d", "Margen"]) await expect(tabla.getByRole("columnheader", { name: new RegExp(col) })).toBeVisible();
     }
     await expect(page.getByTestId("hbars")).toBeVisible();
-    if ((page.viewportSize()?.width ?? 0) >= 640) await expect(page.getByTestId("odometro")).toBeVisible();
 
     // "Entrar" abre el dialogo con motivo; Cancelar y Escape NO escriben; con un motivo corto el boton queda bloqueado.
     const entrar = page.getByRole("button", { name: /^Entrar a Taqueria El Faro/ }).first();

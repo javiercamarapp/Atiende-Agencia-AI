@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { dialogo } from "../../helpers/dialogos.ts";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { cuerpoDe, esperarEscrituras, ir } from "../../helpers/recorrido.ts";
-import { elegirValor, elegirEtiqueta } from "../../helpers/listas.ts";
+import { elegirValor, elegirEtiqueta, elegirOpcion } from "../../helpers/listas.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
 
@@ -14,15 +14,12 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await iniciarSesion("restaurantes", "owner");
   });
 
-  test("Resumen: cambia el periodo y Actualizar vuelven a pedir los KPIs", async ({ page, mock, vigilante }) => {
+  test("Inicio: cambiar el periodo vuelve a pedir las cifras", async ({ page, mock, vigilante }) => {
     await ir(page, "");
     await expect(main(page).getByText("Número de órdenes")).toBeVisible();
     await mock.limpiarRegistro();
     await main(page).getByText("7 días", { exact: true }).click();
     await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "/kpis/sales" })).length).toBeGreaterThan(0);
-    const antes = (await mock.buscar({ metodo: "GET", ruta: "/kpis/sales" })).length;
-    await main(page).getByRole("button", { name: "Actualizar" }).click();
-    await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "/kpis/sales" })).length).toBeGreaterThan(antes);
     vigilante.verificar();
   });
 
@@ -69,7 +66,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
 
   test("Pedidos: Vista previa del ticket de cocina abre un dialogo con el pedido", async ({ page, vigilante }) => {
     await ir(page, "/pedidos");
-    await main(page).getByRole("button", { name: "Vista previa" }).first().click();
+    await elegirOpcion(main(page).locator('[data-testid^="pedido-"]').filter({ hasText: "Marisol Pech" }).first(), "Vista previa");
     await expect(dialogo(page)).toBeVisible();
     await expect(dialogo(page)).toContainText("Marisol Pech");
     await page.keyboard.press("Escape");

@@ -185,7 +185,7 @@ test.describe("publicas @humo", () => {
     vigilante.verificar();
   });
 
-  test("capturas: login y 404 en claro, oscuro y movil (adjuntas) @oscuro", async ({ page, vigilante }, info) => {
+  test("capturas: login y 404 en escritorio y movil (adjuntas)", async ({ page, vigilante }, info) => {
     await page.goto("/restaurantes/login");
     await expect(page.getByRole("heading", { level: 1 })).toContainText("atiende restaurantes");
     await afirmarSinScrollHorizontal(page);

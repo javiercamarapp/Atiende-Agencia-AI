@@ -16,7 +16,6 @@ test.describe("errores y latencia @errores", () => {
     const reintentar = page.getByRole("button", { name: "Reintentar" });
     await expect(reintentar).toBeVisible();
     await reintentar.click();
-    // ds3 por omision (#758): el panel recuperado se reconoce por su nivel 1 «Resumen», no por el saludo legado.
     await afirmarEncabezadoResumen(page);
     await expect(page.getByText(KPI_ORDENES).first()).toBeVisible();
     // Una falla inyectada deja huella en el registro (para aserciones del tipo "se reintento").

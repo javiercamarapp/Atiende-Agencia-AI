@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // i18n ES/EN — superadmin, grupo «base» (Resumen diario, consola, Organizaciones, Gestion, Ficha 360 y Equipo). Con la consola en
-// espanol el DOM es identico al de sin proveedor (nadie que no elija EN ve un byte distinto); con EN (diseno ds3) la interfaz sale en
+// espanol el DOM es identico al de sin proveedor (nadie que no elija EN ve un byte distinto); con EN la interfaz sale en
 // ingles, sin claves crudas, y los datos (narrativa del LLM, nombres de organizaciones, razones del servidor, correos) quedan tal cual.
 import { act } from "react";
 import type { ReactElement } from "react";

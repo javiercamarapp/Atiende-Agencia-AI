@@ -87,7 +87,6 @@ export {
   VerticalShellEstado,
   useTituloBarra,
   useBarraDeConsola,
-  useAccionesBarra,
   useMarcoShell,
   VerticalNoEncontrado,
   RutaBoundary,

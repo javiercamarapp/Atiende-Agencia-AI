@@ -17,9 +17,6 @@ const urlApi = `http://127.0.0.1:${puertoApi}`;
 
 const comandoBuild = process.env.E2E_SKIP_BUILD === "1" ? "" : `npx vite build --outDir dist-e2e --emptyOutDir && `;
 
-// Los proyectos oscuros solo corren las pruebas marcadas @oscuro (ver e2e/tests/ds-shell.spec.ts).
-const soloOscuro = /@oscuro/;
-
 export default defineConfig({
   testDir: "./e2e/tests",
   outputDir: "./test-results",
@@ -45,8 +42,6 @@ export default defineConfig({
   projects: [
     { name: "escritorio-claro", use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, colorScheme: "light" } },
     { name: "movil-claro", use: { ...devices["Pixel 7"], viewport: { width: 375, height: 812 }, colorScheme: "light" } },
-    { name: "escritorio-oscuro", grep: soloOscuro, use: { ...devices["Desktop Chrome"], viewport: { width: 1280, height: 800 }, colorScheme: "dark" } },
-    { name: "movil-oscuro", grep: soloOscuro, use: { ...devices["Pixel 7"], viewport: { width: 375, height: 812 }, colorScheme: "dark" } },
   ],
   webServer: [
     {

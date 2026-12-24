@@ -19,7 +19,7 @@ Con ~35 PRs abiertos, cada push disparaba 6-8 workflows y la cola se saturaba. R
   al mismo PR cancela la corrida anterior de ese PR; en `push` a `main` no se cancela nada
   (cada commit de `main` conserva su veredicto).
 - **Borradores:** en un PR en borrador se omiten los jobs pesados (shards de `test:unit`,
-  gates de Postgres, E2E, clock-guard, CodeQL, drill de respaldo, capturas ds3). Sí corren
+  gates de Postgres, E2E, clock-guard, CodeQL, drill de respaldo). Sí corren
   typecheck/lint/build (`estatico`) y gitleaks. Al marcar el PR como listo
   (`ready_for_review`) todo vuelve a correr. Los agregadores (`test:unit`, `typecheck + lint
   + test:unit + build de apps/web`, `Migraciones reales + assertions RLS/GRANT contra Postgres

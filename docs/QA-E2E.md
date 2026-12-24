@@ -35,11 +35,8 @@ una prueba falla: `npx playwright show-trace apps/web/test-results/<prueba>/trac
 |---|---|---|---|
 | `escritorio-claro` | 1280x800 | light | todo |
 | `movil-claro` | 375x812 | light | todo |
-| `escritorio-oscuro` | 1280x800 | dark | solo pruebas con `@oscuro` en el título |
-| `movil-oscuro` | 375x812 | dark | solo pruebas con `@oscuro` en el título |
 
-En los proyectos oscuros el helper `page` fija `localStorage["atiende-tema"]="sistema"`, de modo que el shell aplica `html.dark`
-siguiendo `prefers-color-scheme`. Marca con `@oscuro` solo lo que cambia de verdad con el tema.
+El diseño tiene un solo tema (claro), así que no hay proyectos oscuros.
 
 ## La API simulada (`apps/web/e2e/mock-api`)
 
@@ -75,7 +72,7 @@ Servidor Node sin dependencias (`node --experimental-strip-types e2e/mock-api/ma
 | `vigilante.ts` | consola y red: `pageerror`, `console.error` y respuestas 5xx fallan; 4xx sin fixture se anotan |
 | `navegacion.ts` | sidebar de escritorio y barra móvil: `seccionesDelPanel`, `irASeccion` |
 | `dialogos.ts` | `afirmarCancelarNoEscribe`: Cancelar y Escape cierran y **no** disparan ninguna escritura |
-| `ds.ts` | un solo `<main>`, skip link, claro/oscuro, sin scroll horizontal |
+| `ds.ts` | un solo `<main>`, skip link, sin scroll horizontal |
 | `esperas.ts` | `esperarAnimaciones`, `esperarCuadros`, `esperarQuieto` |
 | `humo.ts`, `recorrido.ts` | plantillas del recorrido humo y de los recorridos de restaurantes |
 
@@ -94,16 +91,15 @@ Servidor Node sin dependencias (`node --experimental-strip-types e2e/mock-api/ma
 
 Plantillas: `tests/humo-restaurantes.spec.ts` (menú por rol + confirmación destructiva), `tests/humo-superadmin.spec.ts` (diálogo con
 motivo), `tests/errores-y-latencia.spec.ts` (fallas e inyección) y los recorridos de `tests/restaurantes/` (roles, controles,
-diálogos, errores, viaje de un pedido con dos sesiones, alta autoservicio y matriz visual de claro/oscuro/escritorio/móvil).
+diálogos, errores, viaje de un pedido con dos sesiones, alta autoservicio y matriz visual de escritorio y móvil).
 
 ## Convenciones
 
 - Localizadores por rol y nombre accesible (`getByRole`, `getByLabel`, `getByText`); si falta un nombre accesible, se arregla la UI, no
   se usa CSS frágil.
 - Sin `waitForTimeout`: aserciones web-first (`toBeVisible`, `toHaveText`, `toHaveCount`), `expect.poll`, `page.waitForResponse`,
-  `page.waitForFunction` y los helpers de `esperas.ts`. Guard: `apps/web/tests/e2e-sin-waitfortimeout.spec.ts` (cero en `e2e/`; en
-  `e2e-ds3/` quedan casos heredados con trinquete que solo baja).
-- Títulos en español, con etiqueta de grupo (`@humo`, `@ds`, `@errores`) y `@oscuro` solo donde aplique.
+  `page.waitForFunction` y los helpers de `esperas.ts`. Guard: `apps/web/tests/e2e-sin-waitfortimeout.spec.ts` (cero en `e2e/`).
+- Títulos en español, con etiqueta de grupo (`@humo`, `@ds`, `@errores`).
 - Datos ficticios: dominio `example.test`, teléfonos `+52999555xxxx`, ningún literal con forma de credencial.
 - Las pruebas no corrigen código del producto: un defecto real se reporta con el formato de abajo y, mientras no se corrija, se
   documenta con `test.fail(true, "<ID>: ...")` (falla si "pasa", avisando que ya se puede quitar) en vez de debilitar la aserción.
@@ -134,26 +130,10 @@ Para hacerlo requerido en `main`, el nombre del check es `e2e (chromium, escrito
 no toca sus rutas nunca reporta el check: antes de exigirlo hay que quitar el filtro (o agregar un job hermano con el mismo nombre que pase
 cuando no aplique). La protección de rama la cambia solo el dueño del repositorio.
 
-## Accesibilidad con axe (`e2e-ds3/axe.spec.ts`)
+## Accesibilidad con axe (`e2e/tests/axe.spec.ts`)
 
-`@axe-core/playwright` audita con `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` y `wcag22aa` las pantallas de login y el Resumen con su
-owner de `personas.ts`, en cada proyecto de `playwright.ds3.config.ts`. Corre con `npm run e2e:ds3`, contra la API simulada.
-
-**Trinquete** contra `apps/web/e2e-ds3/axe-baseline.json` (`[{ "ruta": "<ruta> @<proyecto>", "regla": "color-contrast", "nodos": 3 }]`):
-una violación nueva o con más nodos **falla**; una entrada que bajó o desapareció **también falla** y pide bajar la baseline (el piso solo
-desciende). Lógica en `e2e-ds3/axe-trinquete.ts`, prueba en `apps/web/tests/axe-trinquete.spec.ts` (vitest, sin navegador).
-
-Para medir la baseline (en `apps/web`, con chromium instalado):
-
-```bash
-rm -rf test-results-ds3/axe-medicion
-VITE_API_BASE_URL=http://127.0.0.1:8788 npx vite build --outDir dist-e2e --emptyOutDir
-E2E_SKIP_BUILD=1 AXE_MEDIR=1 npx playwright test -c playwright.ds3.config.ts axe.spec.ts
-node --experimental-strip-types e2e-ds3/axe-unir-baseline.ts
-git diff e2e-ds3/axe-baseline.json
-```
-
-`AXE_MEDIR=1` no afirma nada: escribe un JSON por pantalla y proyecto, y `axe-unir-baseline.ts` los junta en `axe-baseline.json`. La
-baseline es deuda declarada, no permiso: cada entrada debería tener su arreglo pendiente.
+`@axe-core/playwright` audita con `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa` y `wcag22aa` el acceso y **todas** las pantallas del menú de
+las dos consolas, en escritorio y móvil, dentro de la suite normal. Cero violaciones y sin línea base: lo que falle se corrige. El mapa
+(Leaflet) queda fuera de la auditoría automática.
 
 Un E2E contra Postgres real y la API real no existe: las pruebas del servidor viven en `apps/api/tests` y en el gate de Postgres real.

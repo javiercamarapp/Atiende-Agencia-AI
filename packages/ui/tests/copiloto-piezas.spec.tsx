@@ -1,9 +1,8 @@
 // @vitest-environment jsdom
 //
-// «Pregúntale a tus datos» en el diseno ds3 (piezas nuevas del shell compartido): temas con preguntas, historial con la anatomia del
+// «Pregúntale a tus datos»: temas con preguntas, historial con la anatomia del
 // Drawer (cabecera, «Chat nuevo», grupos Hoy/Ayer/7/30 dias/Anteriores, pie y logo), «Cómo se calculó» con la evidencia que mando el
-// servidor, y textos en ES/EN. Todo lo nuevo nace con `hidden` (+ `ds3-solo`): la bandera lo revela por CSS (cop-css.spec.ts);
-// sin ella no se ve ni se anuncia y la pantalla actual no cambia.
+// servidor, y textos en ES/EN.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatDatosShell } from "../src/components/copiloto/ChatDatosShell";
 import { partirUltimoMes } from "../src/components/copiloto/formato";
