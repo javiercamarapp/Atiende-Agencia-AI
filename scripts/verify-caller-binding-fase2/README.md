@@ -29,10 +29,10 @@ sesión de sistema") — en 14 funciones más del esquema `core`, corregidas por
 Ver el comentario de cabecera de `0012_caller_binding_fase2.sql` para el
 razonamiento completo de cada una (incluido el inventario de por qué el resto
 de funciones `security definer` con un parámetro de identidad/alcance de
-`supabase/migrations/` — las RPC anti-duplicado de citas/hoteles/restaurantes,
+`supabase/migrations/` — las RPC anti-duplicado de restaurantes,
 `enqueue_messaging_outbox`/`claim_email_outbox_batch`/`complete_email_outbox_job`
-de las 6 verticales, `list_org_members(_by_vertical_role)`,
-`update_membership_role`, `create_owner_portal_invite` — ya estaban
+de restaurantes, `list_org_members(_by_vertical_role)`,
+`update_membership_role` — ya estaban
 protegidas, "Clase D").
 
 ## Qué demuestra
@@ -78,7 +78,7 @@ archivos), sin tocar el workflow. Corrida local contra Postgres real (Postgres
 (`run-gate.mjs` sin argumento, las 5 verificaciones de `scripts/verify-*/`
 existentes) también en verde — sin regresiones sobre
 `verify-superadmin-caller-binding`/`verify-llm-usage-budget-guard`/
-`verify-outbox-grants`/`verify-rentas-cron-rls`.
+`verify-outbox-grants`.
 
 ## Por qué no es parte de `npm test`
 
@@ -87,52 +87,7 @@ monorepo no tiene todavía ningún tier de pruebas contra Postgres real dentro
 de `npm test`/`vitest` — `InMemoryCoreRepository` nunca aplica `GRANT`/
 `auth.uid()` reales, así que no puede detectar este tipo de hueco por diseño.
 
-## Fuera de alcance de esta migración (documentado, no ignorado)
+## Fuera de alcance de esta migración
 
-Se encontraron hallazgos DEL MISMO PATRÓN en esquemas de vertical, fuera de
-`core`:
-
-- `despachos.record_audit_log` (`008_despachos_audit_log.sql`) — sin ningún
-  guard, `p_actor_user_id`/`p_organization_id` explícitos, GRANT a
-  `authenticated`; su único call site real (`ProductionDespachosAuditSink`) ya
-  corre siempre en sesión de sistema.
-- `hoteles.record_fraude_audit_log` (`017_fraude_audit_log.sql`) — mismo
-  patrón, mismo tipo de call site único en sesión de sistema.
-- `restaurantes.enqueue_staff_order_notification`
-  (`009_order_notifications.sql`) y `restaurantes.increment_promotion_uses`
-  (`010_promotions.sql`) — mismo patrón, ambas con único call site en
-  `createOrder` (checkout público, sesión de sistema).
-- `rentas.find_owner_credential_by_email` (`013_owner_portal_security_
-  definer.sql`) — devuelve `password_hash` en texto (columna hasheada, pero
-  el hash en sí) para CUALQUIER `authenticated` que la invoque por RPC
-  directo; su único call site real (login del portal de propietario) ya corre
-  siempre en sesión de sistema — candidata al mismo guard `auth.uid() is
-  null` que `core.create_magic_link_token`.
-- `rentas.revoke_owner_refresh_token` (`017_owner_portal_refresh_revocation.
-  sql`) — mismo patrón que `core.revoke_all_refresh_tokens`, con la ventaja
-  de que su único call site YA abre la sesión como el owner real
-  (`withAppSession({ userId: ownerId })`) — el fix sería puramente SQL, cero
-  cambio de TypeScript.
-
-Los seis quedan FUERA de esta migración a propósito: cada uno vive en un
-paquete de dominio distinto (`packages/domain-despachos/migrations/`,
-`packages/domain-hoteles/migrations/`, `packages/domain-restaurantes/
-migrations/`, `packages/domain-rentas/migrations/`), y el espejo de
-`supabase/migrations/` exige que cada archivo mirror tenga una fuente
-byte-idéntica en SU paquete (`scripts/verify-migration-versions/README.md`) —
-arreglarlos exigiría un archivo/prefijo de timestamp propio por paquete, y
-esta tarea tiene instrucción explícita de usar EXACTAMENTE el prefijo
-`20240101000128` para un solo archivo (`core`, mismo paquete que la Fase 1).
-Se reportan aquí como hallazgo relacionado para una PR de seguimiento
-dedicada, mismo criterio que esta misma investigación ya aplicó a
-`get_organization_billing_for_checkout` en la Fase 1 (`scripts/verify-
-superadmin-caller-binding/README.md`, sección "Fuera de alcance" — ese
-hallazgo específico SÍ se cerró aquí).
-
-`core.has_property_access`/`core.get_organization_billing_info` se revisaron
-y se dejan sin cambio: son primitivas INTERNAS (la primera, usada dentro de
-~40 policies RLS de las 6 verticales vía `core.has_property_access(auth.uid(),
-property_id)`, nunca invocada con un `auth.uid()` ajeno desde código de la
-aplicación; la segunda, sin GRANT directo a `authenticated`, solo alcanzable
-por las dos funciones de arriba que ya validan por su cuenta) — no son una
-superficie de API con contrato propio.
+`restaurantes.enqueue_staff_order_notification` (`009_order_notifications.sql`) y `restaurantes.increment_promotion_uses`
+(`010_promotions.sql`) tenían el mismo patrón en otro paquete: se cerraron en la Fase 3 (`scripts/verify-caller-binding-fase3/`).

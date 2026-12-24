@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Verificación manual, opt-in, contra un Postgres LOCAL real -- mismo patrón EXACTO
-# que scripts/verify-rentas-bitacora-auditoria/run.sh (ver ese archivo para el
-# porqué de cada paso). Se agrega junto con
+# Verificación manual, opt-in, contra un Postgres LOCAL real. Se agrega junto con
 # packages/domain-restaurantes/migrations/019_restaurantes_audit_log.sql para dejar,
 # en el repo, la prueba reproducible de que restaurantes.audit_log/
 # restaurantes.record_audit_log funcionan contra RLS/GRANT/auth.uid() reales -- el

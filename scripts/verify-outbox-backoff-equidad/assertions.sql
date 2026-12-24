@@ -2,8 +2,7 @@
 -- que el repositorio en memoria de cada domain-* nunca aplica) de
 -- packages/db/migrations/0031_outbox_backoff_y_equidad_por_tenant.sql (PL-07).
 --
--- Qué demuestra (positivo, negativo, cross-tenant, anon), en la cola de restaurantes (la única que queda: las de las verticales retiradas
--- se borraron con sus esquemas, migraciones 0104 y 0107):
+-- Qué demuestra (positivo, negativo, cross-tenant, anon), en la cola de restaurantes:
 --   1. core.outbox_backoff_seconds: tabla del backoff exponencial 60 s * 2^(n-1), tope 6 h.
 --   2. correo, equidad por tenant: una organizacion con 12 filas viejas ya NO acapara el lote;
 --      las organizaciones con pocas filas reciben su turno (con el claim anterior la
@@ -65,17 +64,9 @@ begin
   end loop;
   for k in 1..3 loop
     o := org_ids[k];
-    if v = 'hoteles' then
-      insert into core.property (organization_id, vertical, name) values (o, v, 'prop') returning id into prop;
-    end if;
     for i in 1..counts[k] loop
-      if v = 'hoteles' then
-        execute format('insert into %I.messaging_outbox (organization_id, property_id, channel, event_type, dedupe_key, payload, created_at) values ($1, $2, $3, ''t'', $4, ''{}''::jsonb, $5)', v)
-          using o, prop, p_channel, 'k' || i, now() - edad[k] + i * interval '1 minute';
-      else
-        execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload, created_at) values ($1, $2, ''t'', $3, ''{}''::jsonb, $4)', v)
-          using o, p_channel, 'k' || i, now() - edad[k] + i * interval '1 minute';
-      end if;
+      execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload, created_at) values ($1, $2, ''t'', $3, ''{}''::jsonb, $4)', v)
+        using o, p_channel, 'k' || i, now() - edad[k] + i * interval '1 minute';
     end loop;
   end loop;
 end $f$;
@@ -109,15 +100,8 @@ language plpgsql as $f$
 declare o uuid; prop uuid; i integer;
 begin
   insert into core.organization (vertical, name, slug) values (v, 'uno ' || v, 'uno-' || v) returning id into o;
-  if v = 'hoteles' then
-    insert into core.property (organization_id, vertical, name) values (o, v, 'prop') returning id into prop;
-  end if;
   for i in 1..n loop
-    if v = 'hoteles' then
-      execute format('insert into %I.messaging_outbox (organization_id, property_id, channel, event_type, dedupe_key, payload) values ($1, $2, ''email'', ''t'', $3, ''{}''::jsonb)', v) using o, prop, 'k' || i;
-    else
-      execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload) values ($1, ''email'', ''t'', $2, ''{}''::jsonb)', v) using o, 'k' || i;
-    end if;
+    execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload) values ($1, ''email'', ''t'', $2, ''{}''::jsonb)', v) using o, 'k' || i;
   end loop;
 end $f$;
 select pg_temp.seed_one(v, 10) from unnest(array['restaurantes']) as v;
@@ -142,15 +126,8 @@ language plpgsql as $f$
 declare o uuid; prop uuid; i integer;
 begin
   insert into core.organization (vertical, name, slug) values (v, 'uno ' || v, 'uno-' || v) returning id into o;
-  if v = 'hoteles' then
-    insert into core.property (organization_id, vertical, name) values (o, v, 'prop') returning id into prop;
-  end if;
   for i in 1..n loop
-    if v = 'hoteles' then
-      execute format('insert into %I.messaging_outbox (organization_id, property_id, channel, event_type, dedupe_key, payload) values ($1, $2, ''email'', ''t'', $3, ''{}''::jsonb)', v) using o, prop, 'k' || i;
-    else
-      execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload) values ($1, ''email'', ''t'', $2, ''{}''::jsonb)', v) using o, 'k' || i;
-    end if;
+    execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload) values ($1, ''email'', ''t'', $2, ''{}''::jsonb)', v) using o, 'k' || i;
   end loop;
 end $f$;
 select pg_temp.seed_one(v, 1) from unnest(array['restaurantes']) as v;
@@ -228,15 +205,8 @@ language plpgsql as $f$
 declare o uuid; prop uuid; i integer;
 begin
   insert into core.organization (vertical, name, slug) values (v, 'uno ' || v, 'uno-' || v) returning id into o;
-  if v = 'hoteles' then
-    insert into core.property (organization_id, vertical, name) values (o, v, 'prop') returning id into prop;
-  end if;
   for i in 1..n loop
-    if v = 'hoteles' then
-      execute format('insert into %I.messaging_outbox (organization_id, property_id, channel, event_type, dedupe_key, payload, status, attempts, next_attempt_at) values ($1, $2, ''email'', ''t'', $3, ''{}''::jsonb, ''failed'', $4, now() - interval ''1 hour'')', v) using o, prop, 'k' || i, case when i = 1 then 3 else 5 end;
-    else
-      execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload, status, attempts, next_attempt_at) values ($1, ''email'', ''t'', $2, ''{}''::jsonb, ''failed'', $3, now() - interval ''1 hour'')', v) using o, 'k' || i, case when i = 1 then 3 else 5 end;
-    end if;
+    execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload, status, attempts, next_attempt_at) values ($1, ''email'', ''t'', $2, ''{}''::jsonb, ''failed'', $3, now() - interval ''1 hour'')', v) using o, 'k' || i, case when i = 1 then 3 else 5 end;
   end loop;
 end $f$;
 select pg_temp.seed_one(v, 2) from unnest(array['restaurantes']) as v;
@@ -273,17 +243,9 @@ begin
   end loop;
   for k in 1..3 loop
     o := org_ids[k];
-    if v = 'hoteles' then
-      insert into core.property (organization_id, vertical, name) values (o, v, 'prop') returning id into prop;
-    end if;
     for i in 1..counts[k] loop
-      if v = 'hoteles' then
-        execute format('insert into %I.messaging_outbox (organization_id, property_id, channel, event_type, dedupe_key, payload, created_at) values ($1, $2, $3, ''t'', $4, ''{}''::jsonb, $5)', v)
-          using o, prop, p_channel, 'k' || i, now() - edad[k] + i * interval '1 minute';
-      else
-        execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload, created_at) values ($1, $2, ''t'', $3, ''{}''::jsonb, $4)', v)
-          using o, p_channel, 'k' || i, now() - edad[k] + i * interval '1 minute';
-      end if;
+      execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload, created_at) values ($1, $2, ''t'', $3, ''{}''::jsonb, $4)', v)
+        using o, p_channel, 'k' || i, now() - edad[k] + i * interval '1 minute';
     end loop;
   end loop;
 end $f$;
@@ -312,21 +274,11 @@ language plpgsql as $f$
 declare o uuid; prop uuid; i integer;
 begin
   insert into core.organization (vertical, name, slug) values (v, 'ws ' || v, 'ws-' || v) returning id into o;
-  if v = 'hoteles' then
-    insert into core.property (organization_id, vertical, name) values (o, v, 'prop') returning id into prop;
-  end if;
   for i in 1..4 loop
-    if v = 'hoteles' then
-      execute format('insert into %I.messaging_outbox (organization_id, property_id, channel, event_type, dedupe_key, payload, status, next_attempt_at, claimed_at) values ($1, $2, ''whatsapp'', ''t'', $3, ''{}''::jsonb, $4, $5, $6)', v)
-        using o, prop, 'k' || i, case when i <= 2 then 'pending' else 'processing' end,
-              case when i = 1 then now() + interval '1 hour' else now() - interval '1 minute' end,
-              case when i = 3 then now() - interval '10 seconds' when i = 4 then now() - interval '1 hour' else null end;
-    else
-      execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload, status, next_attempt_at, claimed_at) values ($1, ''whatsapp'', ''t'', $2, ''{}''::jsonb, $3, $4, $5)', v)
-        using o, 'k' || i, case when i <= 2 then 'pending' else 'processing' end,
-              case when i = 1 then now() + interval '1 hour' else now() - interval '1 minute' end,
-              case when i = 3 then now() - interval '10 seconds' when i = 4 then now() - interval '1 hour' else null end;
-    end if;
+    execute format('insert into %I.messaging_outbox (organization_id, channel, event_type, dedupe_key, payload, status, next_attempt_at, claimed_at) values ($1, ''whatsapp'', ''t'', $2, ''{}''::jsonb, $3, $4, $5)', v)
+      using o, 'k' || i, case when i <= 2 then 'pending' else 'processing' end,
+            case when i = 1 then now() + interval '1 hour' else now() - interval '1 minute' end,
+            case when i = 3 then now() - interval '10 seconds' when i = 4 then now() - interval '1 hour' else null end;
   end loop;
 end $f$;
 select pg_temp.seed_ws(v) from unnest(array['restaurantes']) as v;

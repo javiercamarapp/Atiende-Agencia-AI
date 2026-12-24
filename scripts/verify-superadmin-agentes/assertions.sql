@@ -35,7 +35,7 @@ on conflict do nothing;
 select core.record_agent_run('restaurantes:whatsapp_agent', 'restaurantes', '00000000-0000-0000-0000-0000000001b1', 'whatsapp', 'ok', null, null, null, null, now() - interval '3 hours', now() - interval '3 hours' + interval '2 seconds');
 select core.record_agent_run('restaurantes:whatsapp_agent', 'restaurantes', '00000000-0000-0000-0000-0000000001b2', 'whatsapp', 'ok', null, null, null, null, now() - interval '2 hours', now() - interval '2 hours' + interval '3 seconds');
 select core.record_agent_run('restaurantes:whatsapp_agent', 'restaurantes', '00000000-0000-0000-0000-0000000001b1', 'whatsapp', 'fallo', null, null, null, 'timeout del proveedor', now() - interval '1 hour', now() - interval '1 hour' + interval '1 second');
-select core.record_agent_run('/internal/hoteles/night-audit', 'hoteles', null, 'cron', 'parcial', 3, 4, null, 'una propiedad fallo', now() - interval '30 minutes', now() - interval '29 minutes');
+select core.record_agent_run('/internal/restaurantes/cierre-dia', 'restaurantes', null, 'cron', 'parcial', 3, 4, null, 'una sucursal fallo', now() - interval '30 minutes', now() - interval '29 minutes');
 insert into core.agent_run (id, agente, vertical, organization_id, disparo, estado, iniciado_en, terminado_en) values
   ('00000000-0000-0000-0000-0000000001c1', 'restaurantes:whatsapp_agent', 'restaurantes', '00000000-0000-0000-0000-0000000001b1', 'whatsapp', 'ok', now() - interval '40 days', now() - interval '40 days' + interval '1 second'),
   ('00000000-0000-0000-0000-0000000001c2', 'restaurantes:whatsapp_agent', 'restaurantes', '00000000-0000-0000-0000-0000000001b1', 'whatsapp', 'ok', now() - interval '100 days', now() - interval '100 days' + interval '1 second');
@@ -50,66 +50,66 @@ select core.record_llm_usage('00000000-0000-0000-0000-0000000001b1', 'restaurant
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select count(core.record_agent_run('hoteles:whatsapp_agent', 'hoteles', null, 'whatsapp', 'ok', null, null, null, null, now() - interval '1 minute', now())) as deberia_ser_1;
+select count(core.record_agent_run('restaurantes:whatsapp_agent', 'restaurantes', null, 'whatsapp', 'ok', null, null, null, null, now() - interval '1 minute', now())) as deberia_ser_1;
 rollback;
 
 \echo '=== 2. record_agent_run: una sesion REAL (staff de un tenant) es RECHAZADA -- 42501 ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001a1', true);
-select core.record_agent_run('hoteles:whatsapp_agent', 'hoteles', null, 'whatsapp', 'ok', null, null, null, null, now() - interval '1 minute', now()) as should_fail;
+select core.record_agent_run('restaurantes:whatsapp_agent', 'restaurantes', null, 'whatsapp', 'ok', null, null, null, null, now() - interval '1 minute', now()) as should_fail;
 rollback;
 
 \echo '=== 3. record_agent_run: ni un superadmin REAL puede escribir (es solo sistema) -- 42501 ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001a3', true);
-select core.record_agent_run('hoteles:whatsapp_agent', 'hoteles', null, 'whatsapp', 'ok', null, null, null, null, now() - interval '1 minute', now()) as should_fail;
+select core.record_agent_run('restaurantes:whatsapp_agent', 'restaurantes', null, 'whatsapp', 'ok', null, null, null, null, now() - interval '1 minute', now()) as should_fail;
 rollback;
 
 \echo '=== 4. record_agent_run: anon no puede ni ejecutar la funcion ==='
 begin;
 set local role anon;
-select core.record_agent_run('hoteles:whatsapp_agent', 'hoteles', null, 'whatsapp', 'ok', null, null, null, null, now() - interval '1 minute', now()) as should_fail;
+select core.record_agent_run('restaurantes:whatsapp_agent', 'restaurantes', null, 'whatsapp', 'ok', null, null, null, null, now() - interval '1 minute', now()) as should_fail;
 rollback;
 
 \echo '=== 5. record_agent_run: un estado fuera de ok|parcial|fallo es rechazado (22023) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select core.record_agent_run('hoteles:whatsapp_agent', 'hoteles', null, 'whatsapp', 'roto', null, null, null, null, now() - interval '1 minute', now()) as should_fail;
+select core.record_agent_run('restaurantes:whatsapp_agent', 'restaurantes', null, 'whatsapp', 'roto', null, null, null, null, now() - interval '1 minute', now()) as should_fail;
 rollback;
 
 \echo '=== 6. record_agent_run: tareas_hechas > tareas_total es rechazado por el CHECK de la tabla ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select core.record_agent_run('/internal/hoteles/night-audit', 'hoteles', null, 'cron', 'parcial', 5, 2, null, null, now() - interval '1 minute', now()) as should_fail;
+select core.record_agent_run('/internal/restaurantes/cierre-dia', 'restaurantes', null, 'cron', 'parcial', 5, 2, null, null, now() - interval '1 minute', now()) as should_fail;
 rollback;
 
 \echo '=== 7. record_agent_run: un disparo fuera de cron|whatsapp|voz|manual es rechazado por el CHECK ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select core.record_agent_run('hoteles:whatsapp_agent', 'hoteles', null, 'sms', 'ok', null, null, null, null, now() - interval '1 minute', now()) as should_fail;
+select core.record_agent_run('restaurantes:whatsapp_agent', 'restaurantes', null, 'sms', 'ok', null, null, null, null, now() - interval '1 minute', now()) as should_fail;
 rollback;
 
 \echo '=== 8. record_agent_run: el correo y el telefono del error se redactan en la base (nunca se persisten) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select core.record_agent_run('hoteles:whatsapp_agent', 'hoteles', null, 'whatsapp', 'fallo', null, null, null, 'falla con ana.perez@example.com y el telefono +5215512345678 y 55 1234 5678', now() - interval '1 minute', now());
+select core.record_agent_run('restaurantes:whatsapp_agent', 'restaurantes', null, 'whatsapp', 'fallo', null, null, null, 'falla con ana.perez@example.com y el telefono +5215512345678 y 55 1234 5678', now() - interval '1 minute', now());
 reset role;
-select (count(*) filter (where error like '%[correo]%' and error like '%[numero]%' and error not like '%@%' and error not like '%5512345678%' and error not like '%1234 5678%'))::int as deberia_ser_1 from core.agent_run where agente = 'hoteles:whatsapp_agent' and error like 'falla con%';
+select (count(*) filter (where error like '%[correo]%' and error like '%[numero]%' and error not like '%@%' and error not like '%5512345678%' and error not like '%1234 5678%'))::int as deberia_ser_1 from core.agent_run where agente = 'restaurantes:whatsapp_agent' and error like 'falla con%';
 rollback;
 
 \echo '=== 9. record_agent_run: un error de 900 caracteres se guarda truncado a 500 ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select core.record_agent_run('hoteles:whatsapp_agent', 'hoteles', null, 'whatsapp', 'fallo', null, null, null, repeat('x', 900), now() - interval '1 minute', now());
+select core.record_agent_run('restaurantes:whatsapp_agent', 'restaurantes', null, 'whatsapp', 'fallo', null, null, null, repeat('x', 900), now() - interval '1 minute', now());
 reset role;
-select max(char_length(error)) as deberia_ser_500 from core.agent_run where agente = 'hoteles:whatsapp_agent' and error like 'xxxx%';
+select max(char_length(error)) as deberia_ser_500 from core.agent_run where agente = 'restaurantes:whatsapp_agent' and error like 'xxxx%';
 rollback;
 
 -- ═══ acceso directo a las tablas ═══
@@ -131,7 +131,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001a3', true);
-insert into core.agent_run (agente, vertical, disparo, estado, iniciado_en, terminado_en) values ('hoteles:whatsapp_agent', 'hoteles', 'whatsapp', 'ok', now(), now()) returning id as should_fail;
+insert into core.agent_run (agente, vertical, disparo, estado, iniciado_en, terminado_en) values ('restaurantes:whatsapp_agent', 'restaurantes', 'whatsapp', 'ok', now(), now()) returning id as should_fail;
 rollback;
 
 \echo '=== 13. core.agent_definition: authenticated no lee ni escribe la tabla directo ==='
@@ -167,7 +167,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001a3', true);
-select tareas_hechas * 10 + tareas_total as deberia_ser_34 from core.list_agent_runs_for_superadmin('00000000-0000-0000-0000-0000000001a3', '/internal/hoteles/night-audit');
+select tareas_hechas * 10 + tareas_total as deberia_ser_34 from core.list_agent_runs_for_superadmin('00000000-0000-0000-0000-0000000001a3', '/internal/restaurantes/cierre-dia');
 rollback;
 
 \echo '=== 18. list_agent_runs: el limite se acota a 200 aunque se pida 100000 (no explota) ==='
@@ -220,11 +220,11 @@ rollback;
 
 -- ═══ core.get_agent_panel_for_superadmin ═══
 
-\echo '=== 25. panel: el superadmin ve las 15 filas del catalogo sembrado (14 de la 0044 + superadmin:copiloto de la 0048) ==='
+\echo '=== 25. panel: el superadmin ve las 3 filas del catalogo (2 agentes de restaurantes y superadmin:copiloto) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001a3', true);
-select count(*) as deberia_ser_15 from core.get_agent_panel_for_superadmin('00000000-0000-0000-0000-0000000001a3', current_date);
+select count(*) as deberia_ser_3 from core.get_agent_panel_for_superadmin('00000000-0000-0000-0000-0000000001a3', current_date);
 rollback;
 
 \echo '=== 26. panel: corridas de 30 dias del agente = 3 (la de 40 y la de 100 dias quedan fuera de la ventana) ==='
@@ -259,7 +259,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000001a3', true);
-select (corridas_30d = 0 and costo_30d_micro_usd = 0 and ultima_corrida_en is null)::int as deberia_ser_1 from core.get_agent_panel_for_superadmin('00000000-0000-0000-0000-0000000001a3', current_date) where id = 'citas:data_chat';
+select (corridas_30d = 0 and costo_30d_micro_usd = 0 and ultima_corrida_en is null)::int as deberia_ser_1 from core.get_agent_panel_for_superadmin('00000000-0000-0000-0000-0000000001a3', current_date) where id = 'restaurantes:data_chat';
 rollback;
 
 \echo '=== 31. panel: con p_hoy dentro de 41 dias ninguna corrida cae en la ventana (corridas_30d = 0): la ventana depende de p_hoy ==='
@@ -366,7 +366,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select core.system_agent_is_live('/internal/hoteles/night-audit')::int as deberia_ser_0;
+select core.system_agent_is_live('/internal/restaurantes/cierre-dia')::int as deberia_ser_0;
 rollback;
 
 \echo '=== 46. system_agent_is_live: una sesion REAL (superadmin) es RECHAZADA -- 42501 ==='

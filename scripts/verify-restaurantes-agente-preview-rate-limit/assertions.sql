@@ -6,8 +6,6 @@
 --      consumo del contador a una sesion de sistema.
 --   B. Con la sesion de SISTEMA (auth.uid() nulo, la que ahora usa la ruta) el contador funciona: tope por staff de «Probar agente» (40 mensajes /
 --      10 min: el 41 se rechaza), tope por organizacion (400/dia: el 401 se rechaza), aislamiento entre staff y entre organizaciones.
---   C. La misma clase en citas («Probar conexion» de Cal.com/CalDAV): el limitador y la lectura del secreto del Vault de citas tambien son de
---      solo sistema y rechazan al staff.
 --
 -- Convenciones del gate (run-gate.mjs): cada escenario es `begin; ... rollback;`; `as should_fail` marca el que debe terminar en ERROR;
 -- `..._deberia_ser_N` el valor esperado; cualquier otro debe completar sin error (los bloques DO lanzan excepcion si algo no cumple).

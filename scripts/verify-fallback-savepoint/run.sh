@@ -9,12 +9,10 @@
 #
 # A diferencia del resto de scripts/verify-*/ de este repo, este NO sigue el
 # contrato genérico de scripts/verify-real-postgres-ci/run-gate.mjs (bootstrap.sql +
-# post-migrations.sql + assertions.sql, TODO envuelto en begin;...rollback;) por dos
-# razones que ese framework no puede cubrir:
-#   1. Necesita ver el tag de comando de un COMMIT REAL (el framework genérico
+# post-migrations.sql + assertions.sql, TODO envuelto en begin;...rollback;) por una
+# razón que ese framework no puede cubrir:
+#   Necesita ver el tag de comando de un COMMIT REAL (el framework genérico
 #      siempre envuelve en rollback -- un COMMIT real nunca ocurre ahí).
-#   2. (Antes: el escenario 3, 23514 de citas, necesitaba la base SIN la migración 019. Se retiró con la vertical
-#      citas -- la 0107 borra su esquema --; hoy se aplican todas las migraciones.)
 # Por eso este script hace su PROPIO pass/fail (grep sobre la salida real de psql,
 # entre marcadores \echo de pg-scenarios.sql) y se invoca desde un JOB APARTE
 # (fallback-savepoint-gate) del mismo workflow .github/workflows/postgres-real-

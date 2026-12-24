@@ -15,10 +15,9 @@
 -- Cubre, con al menos un representante de LECTURA y uno de ESCRITURA por cada
 -- migración fuente: `0010_platform_superadmin.sql`
 -- (`list_all_organizations_for_superadmin`), `0012_superadmin_prospectos.sql`
--- (`create_prospecto_for_superadmin`), `0014_superadmin_demo_access.sql`
--- (`ensure_demo_access_for_superadmin`) y las funciones de back office de
+-- (`create_prospecto_for_superadmin`) y las funciones de back office de
 -- `0010_llm_usage_budget_schema.sql` (`get_llm_usage_summary_for_superadmin`/
--- `set_llm_org_monthly_cap_for_superadmin`) — las 7 restantes comparten
+-- `set_llm_org_monthly_cap_for_superadmin`) — las restantes comparten
 -- LITERALMENTE el mismo guard (`auth.uid() is not null and auth.uid() =
 -- p_caller_id`) en el mismo archivo de migración, así que no se repiten aquí
 -- escenario por escenario (ver el comentario de cabecera de
@@ -47,7 +46,7 @@
 --     para poder demostrar que un caller no autorizado NO ve el número real
 --     (fuga de datos), no solo que "falla".
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-0000000000b1', 'hoteles', 'Org binding A', 'org-binding-a'),
+  ('00000000-0000-0000-0000-0000000000b1', 'restaurantes', 'Org binding A', 'org-binding-a'),
   ('00000000-0000-0000-0000-0000000000b2', 'restaurantes', 'Org binding B', 'org-binding-b')
 on conflict do nothing;
 
@@ -65,7 +64,7 @@ insert into core.membership (user_id, organization_id, property_ids, platform_ro
 on conflict do nothing;
 
 insert into core.llm_usage_daily (organization_id, usage_date, vertical, role, provider_id, model, lane, tokens_in, tokens_out, cost_micro_usd, call_count, fallback_call_count) values
-  ('00000000-0000-0000-0000-0000000000b1', current_date, 'hoteles', 'hoteles:whatsapp_agent', 'anthropic', 'claude-x', 'interactive', 1234, 500, 90000, 10, 0)
+  ('00000000-0000-0000-0000-0000000000b1', current_date, 'restaurantes', 'restaurantes:whatsapp_agent', 'anthropic', 'claude-x', 'interactive', 1234, 500, 90000, 10, 0)
 on conflict do nothing;
 
 -- ═══ 0010_platform_superadmin.sql — core.list_all_organizations_for_superadmin ═══
@@ -126,43 +125,27 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b9', true);
-select core.create_prospecto_for_superadmin('00000000-0000-0000-0000-0000000000b9', 'Empresa de prueba', 'hoteles', null, null, null, null, null, null);
+select core.create_prospecto_for_superadmin('00000000-0000-0000-0000-0000000000b9', 'Empresa de prueba', 'restaurantes', null, null, null, null, null, null);
 rollback;
 
 \echo '=== 9. create_prospecto_for_superadmin: un staff NORMAL que pasa el UUID del superadmin es RECHAZADO -- el hueco real: antes de este fix creaba el prospecto (con creado_por = el superadmin suplantado) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ba', true);
-select core.create_prospecto_for_superadmin('00000000-0000-0000-0000-0000000000b9', 'Empresa suplantada', 'hoteles', null, null, null, null, null, null) as should_fail;
+select core.create_prospecto_for_superadmin('00000000-0000-0000-0000-0000000000b9', 'Empresa suplantada', 'restaurantes', null, null, null, null, null, null) as should_fail;
 rollback;
 
 \echo '=== 10. create_prospecto_for_superadmin: sesion de SISTEMA pasando el UUID del superadmin tambien es RECHAZADA -- mismo criterio que el escenario 3 ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select core.create_prospecto_for_superadmin('00000000-0000-0000-0000-0000000000b9', 'Empresa suplantada sistema', 'hoteles', null, null, null, null, null, null) as should_fail;
+select core.create_prospecto_for_superadmin('00000000-0000-0000-0000-0000000000b9', 'Empresa suplantada sistema', 'restaurantes', null, null, null, null, null, null) as should_fail;
 rollback;
 
 \echo '=== 11. create_prospecto_for_superadmin: anon NO puede ni ejecutar la funcion ==='
 begin;
 set local role anon;
-select core.create_prospecto_for_superadmin('00000000-0000-0000-0000-0000000000b9', 'Empresa anon', 'hoteles', null, null, null, null, null, null) as should_fail;
-rollback;
-
--- ═══ 0014_superadmin_demo_access.sql — core.ensure_demo_access_for_superadmin ═══
-
-\echo '=== 12. ensure_demo_access_for_superadmin: el superadmin real, con su propia sesion, SI puede entrar a un panel demo ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000b9', true);
-select demo_slug from core.ensure_demo_access_for_superadmin('00000000-0000-0000-0000-0000000000b9', 'licitaciones');
-rollback;
-
-\echo '=== 13. ensure_demo_access_for_superadmin: un staff NORMAL que pasa el UUID del superadmin es RECHAZADO -- el hueco real: antes de este fix le daba membership real (como el superadmin suplantado) en la organizacion demo ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000ba', true);
-select core.ensure_demo_access_for_superadmin('00000000-0000-0000-0000-0000000000b9', 'licitaciones') as should_fail;
+select core.create_prospecto_for_superadmin('00000000-0000-0000-0000-0000000000b9', 'Empresa anon', 'restaurantes', null, null, null, null, null, null) as should_fail;
 rollback;
 
 -- ═══ 0010_llm_usage_budget_schema.sql (back office) — core.set_llm_org_monthly_cap_for_superadmin ═══

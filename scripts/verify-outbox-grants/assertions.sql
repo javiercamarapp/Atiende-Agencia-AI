@@ -1,9 +1,7 @@
 -- Fixtures + assertions that verify, against REAL Postgres (real RLS + real GRANT —
 -- NOT the in-memory test repo, which never applies either), that the fix in
 -- migrations 86-91 (*_email_outbox_authenticated_grants.sql) actually works for the
--- only outbox that remains (restaurantes; Atiende is restaurants-only since 21-dic-2026
--- and migration 0107 dropped the hoteles/citas/despachos/licitaciones schemas, so their
--- outbox scenarios were removed): the outbox functions are callable by `authenticated`,
+-- only outbox that remains (restaurantes): the outbox functions are callable by `authenticated`,
 -- AND the internal authorization check each function adds actually blocks a staff
 -- session without real access to the target organization (never a silent cross-tenant
 -- leak from the GRANT).
@@ -27,9 +25,9 @@ insert into core.membership (user_id, organization_id, property_ids, platform_ro
   ('00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-00000000000d', null, 'admin', 'admin')
 on conflict do nothing;
 
-\echo '=== 1. (retiro de verticales, 0104 y 0107) ya no existen las colas de rentas, hoteles, citas, despachos ni licitaciones ==='
+\echo '=== 1. la unica cola de mensajeria es la de restaurantes ==='
 begin;
-select count(*) as esquemas_retirados_deberia_ser_0 from pg_namespace where nspname in ('rentas', 'hoteles', 'citas', 'despachos', 'licitaciones');
+select count(*) as colas_fuera_de_restaurantes_deberia_ser_0 from pg_class c join pg_namespace n on n.oid = c.relnamespace where c.relkind = 'r' and c.relname = 'messaging_outbox' and n.nspname <> 'restaurantes';
 rollback;
 
 \echo '=== 2. sesion de sistema (auth.uid() IS NULL) SI puede encolar (restaurantes.enqueue_messaging_outbox) ==='

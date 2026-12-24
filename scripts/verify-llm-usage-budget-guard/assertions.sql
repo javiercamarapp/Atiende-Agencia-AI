@@ -20,7 +20,7 @@
 \pset pager off
 
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-0000000000a1', 'hoteles', 'Org gasto-api A', 'org-gasto-api-a'),
+  ('00000000-0000-0000-0000-0000000000a1', 'restaurantes', 'Org gasto-api A', 'org-gasto-api-a'),
   ('00000000-0000-0000-0000-0000000000a2', 'restaurantes', 'Org gasto-api B (ajena)', 'org-gasto-api-b')
 on conflict do nothing;
 
@@ -32,14 +32,14 @@ on conflict do nothing;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select core.record_llm_usage('00000000-0000-0000-0000-0000000000a1', 'hoteles', 'hoteles:whatsapp_agent', 'anthropic', 'claude-x', 'interactive', 100, 50, 12000, false);
+select core.record_llm_usage('00000000-0000-0000-0000-0000000000a1', 'restaurantes', 'restaurantes:whatsapp_agent', 'anthropic', 'claude-x', 'interactive', 100, 50, 12000, false);
 rollback;
 
 \echo '=== 2. record_llm_usage: staff con sesion REAL (auth.uid() no nulo) es RECHAZADO, aunque sea de la MISMA organizacion que intenta registrar ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a9', true);
-select core.record_llm_usage('00000000-0000-0000-0000-0000000000a1', 'hoteles', 'hoteles:whatsapp_agent', 'anthropic', 'claude-x', 'interactive', 100, 50, 12000, false) as should_fail;
+select core.record_llm_usage('00000000-0000-0000-0000-0000000000a1', 'restaurantes', 'restaurantes:whatsapp_agent', 'anthropic', 'claude-x', 'interactive', 100, 50, 12000, false) as should_fail;
 rollback;
 
 \echo '=== 3. reserve_llm_monthly_budget: sesion de SISTEMA SI puede reservar tope mensual ==='

@@ -4,9 +4,7 @@
 -- exactamente lo que dice cerrar: "los reintentos de WhatsApp entrante no tienen
 -- tope, y cada reintento de Meta vuelve a gastar un turno de LLM".
 --
--- Mismo diseño EXACTO que scripts/verify-hoteles-whatsapp-retry-cap/assertions.sql
--- (ver ese archivo para el porqué de cada escenario) -- aquí sobre
--- `organization_id` en vez de `property_id` (partición de restaurantes).
+-- La cola se parte por `organization_id`.
 --
 --   1. Sesión de sistema real: un caller con `auth.uid()` NO nulo (staff
 --      autenticado real) es rechazado -- este RPC es solo para el webhook.

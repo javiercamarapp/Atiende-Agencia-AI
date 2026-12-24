@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Verificación manual, opt-in, contra un Postgres LOCAL real -- mismo patrón EXACTO
-# que scripts/verify-hoteles-whatsapp-retry-cap/run.sh (ver ese archivo para el
-# porqué de cada paso). Se agrega junto con
+# Verificación manual, opt-in, contra un Postgres LOCAL real. Se agrega junto con
 # packages/domain-restaurantes/migrations/020_whatsapp_retry_cap.sql para dejar, en
 # el repo, la prueba reproducible de que `restaurantes.claim_whatsapp_message` ahora
 # topa los reintentos de un mensaje 'failed' contra RLS/GRANT/`auth.uid()` reales --

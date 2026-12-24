@@ -11,7 +11,7 @@
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000e1000', 'restaurantes', 'Real restaurantes', 'real-rest', 'active'),
   ('00000000-0000-0000-0000-0000000e1001', 'restaurantes', 'Demo por marca', 'tizon-ficticio', 'active'),
-  ('00000000-0000-0000-0000-0000000e1002', 'hoteles', 'Demo por slug', 'demo-hoteles', 'active')
+  ('00000000-0000-0000-0000-0000000e1002', 'restaurantes', 'Demo por slug', 'demo-por-slug', 'active')
 on conflict do nothing;
 insert into restaurantes.demo_organization (organization_id, seed_version) values
   ('00000000-0000-0000-0000-0000000e1001', 'verify')
@@ -24,7 +24,7 @@ insert into core.platform_superadmin (staff_user_id) values ('00000000-0000-0000
 insert into core.organization_plan (organization_id, plan_id) values
   ('00000000-0000-0000-0000-0000000e1000', 'restaurantes-estandar'),
   ('00000000-0000-0000-0000-0000000e1001', 'restaurantes-estandar'),
-  ('00000000-0000-0000-0000-0000000e1002', 'hoteles-estandar')
+  ('00000000-0000-0000-0000-0000000e1002', 'restaurantes-estandar')
 on conflict do nothing;
 
 \echo 'E1. la org real SI aparece en el dashboard CFO'

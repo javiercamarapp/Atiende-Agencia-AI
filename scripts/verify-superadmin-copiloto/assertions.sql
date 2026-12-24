@@ -5,14 +5,14 @@
 -- Sesion de sistema = sin `set local role` ni claim (auth.uid() es null); usuario real = `set local role authenticated` + claim
 -- `request.jwt.claim.sub`; anon = `set local role anon`.
 -- Sujetos: s1 superadmin completo, s2 superadmin restringido a `finanzas`, s3 owner de la organizacion A (no superadmin), s4 staff sin
--- membresia. Organizaciones: A = restaurantes, B = hoteles.
+-- membresia. Organizaciones: A y B, dos restaurantes.
 -- Filas de bitacora sembradas: plataforma (s1, 1.000.000 micro-USD, ahora), plataforma (s2, 2.500.000, ahora), plataforma (s1, 9.000.000,
 -- enero de 2020: fuera del mes), restaurantes (s3, organizacion A, 7.000.000, ahora).
 \pset pager off
 
 insert into core.organization (id, vertical, name, slug) values
   ('00000000-0000-0000-0000-0000000a1601', 'restaurantes', 'Restaurante A', 'restaurante-a-copiloto-plat'),
-  ('00000000-0000-0000-0000-0000000a1602', 'hoteles', 'Hotel B', 'hotel-b-copiloto-plat')
+  ('00000000-0000-0000-0000-0000000a1602', 'restaurantes', 'Restaurante B', 'resto-b-copiloto-plat')
 on conflict do nothing;
 insert into core.staff_user (id, email, full_name, created_via) values
   ('00000000-0000-0000-0000-0000000c1601', 'copiloto-plat-s1@example.com', 'S1', 'seed'),

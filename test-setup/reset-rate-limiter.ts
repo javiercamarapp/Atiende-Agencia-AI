@@ -5,10 +5,8 @@
 // POR-PROCESO (ver su README, sección "API simple") — el mismo proceso de Vitest que
 // corre TODA la suite de `apps/api/tests`.
 //
-// Varios fixtures reales de esa suite (`despachos-fixtures.ts`, `hoteles-fixtures.ts`,
-// `citas-fixtures.ts`, `rentas-fixtures.ts`, `licitaciones-fixtures.ts`,
-// `restaurantes-admin-kpis-fixtures.ts`) inician sesión contra `POST /auth/login` con
-// emails de prueba FIJOS (ej. `admin@despacho-de-prueba.mx`) decenas de veces a lo
+// Varios fixtures reales de esa suite (p. ej. `restaurantes-admin-kpis-fixtures.ts`) inician sesión contra `POST /auth/login` con
+// emails de prueba FIJOS (ej. `admin@restaurante-de-prueba.mx`) decenas de veces a lo
 // largo de la suite completa, dentro del MISMO proceso — sin este reset, esos logins
 // de fixture (nunca un intento real de fuerza bruta) chocarían contra el límite real y
 // empezarían a devolver 429 en tests que no tienen nada que ver con rate-limiting.

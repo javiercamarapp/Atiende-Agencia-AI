@@ -23,9 +23,9 @@
 -- Fixtures (como dueño, sin pasar por las funciones).
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000f1000', 'restaurantes', 'CFO Org A restaurantes', 'org-cfo-a', 'active'),
-  ('00000000-0000-0000-0000-0000000f1001', 'hoteles', 'CFO Org B hoteles', 'org-cfo-b', 'active'),
-  ('00000000-0000-0000-0000-0000000f1002', 'rentas', 'CFO Org C sin plan', 'org-cfo-c', 'active'),
-  ('00000000-0000-0000-0000-0000000f1003', 'rentas', 'CFO Org D plan sin precio', 'org-cfo-d', 'active')
+  ('00000000-0000-0000-0000-0000000f1001', 'restaurantes', 'CFO Org B restaurantes', 'org-cfo-b', 'active'),
+  ('00000000-0000-0000-0000-0000000f1002', 'restaurantes', 'CFO Org C sin plan', 'org-cfo-c', 'active'),
+  ('00000000-0000-0000-0000-0000000f1003', 'restaurantes', 'CFO Org D plan sin precio', 'org-cfo-d', 'active')
 on conflict do nothing;
 
 -- A tiene 3 sucursales activas y 1 inactiva (no cuenta).
@@ -34,7 +34,7 @@ insert into core.property (id, organization_id, vertical, name, status) values
   ('00000000-0000-0000-0000-0000000f3001', '00000000-0000-0000-0000-0000000f1000', 'restaurantes', 'A2', 'active'),
   ('00000000-0000-0000-0000-0000000f3002', '00000000-0000-0000-0000-0000000f1000', 'restaurantes', 'A3', 'active'),
   ('00000000-0000-0000-0000-0000000f3003', '00000000-0000-0000-0000-0000000f1000', 'restaurantes', 'A4 inactiva', 'inactive'),
-  ('00000000-0000-0000-0000-0000000f3004', '00000000-0000-0000-0000-0000000f1001', 'hoteles', 'B1', 'active')
+  ('00000000-0000-0000-0000-0000000f3004', '00000000-0000-0000-0000-0000000f1001', 'restaurantes', 'B1', 'active')
 on conflict do nothing;
 
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -46,12 +46,17 @@ insert into core.membership (user_id, organization_id, property_ids, platform_ro
   ('00000000-0000-0000-0000-0000000f0102', '00000000-0000-0000-0000-0000000f1000', null, 'owner', 'staff')
 on conflict do nothing;
 
--- Planes: A (restaurantes-estandar: base 0, 799 MXN/asiento, 1 incluido), B (hoteles-estandar: 89 MXN/asiento,
--- 5 incluidos), D (rentas-estandar: sin precio). C no tiene plan.
+-- Planes: A (restaurantes-estandar: base 0, 799 MXN/asiento, 1 incluido), B (plan-prueba-b: 89 MXN/asiento,
+-- 5 incluidos), D (plan-prueba-sin-precio). C no tiene plan.
+-- Segundo plan de prueba: 89 MXN/asiento, 5 incluidos. Tercero: sin precio configurado.
+insert into core.plan (id, nombre, vertical, precio_base_mxn_centavos, precio_asiento_mxn_centavos, asientos_incluidos) values
+  ('plan-prueba-b', 'Plan de prueba B', 'restaurantes', 0, 8900, 5),
+  ('plan-prueba-sin-precio', 'Plan de prueba sin precio', 'restaurantes', null, null, 0)
+on conflict do nothing;
 insert into core.organization_plan (organization_id, plan_id) values
   ('00000000-0000-0000-0000-0000000f1000', 'restaurantes-estandar'),
-  ('00000000-0000-0000-0000-0000000f1001', 'hoteles-estandar'),
-  ('00000000-0000-0000-0000-0000000f1003', 'rentas-estandar')
+  ('00000000-0000-0000-0000-0000000f1001', 'plan-prueba-b'),
+  ('00000000-0000-0000-0000-0000000f1003', 'plan-prueba-sin-precio')
 on conflict do nothing;
 insert into core.plan_limit (plan_id, metrica, limite, accion_al_exceder) values
   ('restaurantes-estandar', 'minutos_voz_mes', 3, 'avisar')
@@ -68,7 +73,7 @@ insert into core.usage_cost_event (organization_id, property_id, vertical, occur
   ('00000000-0000-0000-0000-0000000f1000', '00000000-0000-0000-0000-0000000f3000', 'restaurantes', '2026-03-15 12:00+00', 'voz', 'livekit', 'minuto', 3, 1500000, true, 'voice_call', 'cfo-va-1'),
   ('00000000-0000-0000-0000-0000000f1000', '00000000-0000-0000-0000-0000000f3000', 'restaurantes', '2026-03-16 12:00+00', 'voz', 'livekit', 'segundo', 120, 1500000, true, 'voice_call', 'cfo-va-2'),
   ('00000000-0000-0000-0000-0000000f1000', null, 'restaurantes', '2026-03-17 12:00+00', 'whatsapp', 'meta', 'mensaje', 100, 400000, false, 'whatsapp_msg', 'cfo-wa-1'),
-  ('00000000-0000-0000-0000-0000000f1001', '00000000-0000-0000-0000-0000000f3004', 'hoteles', '2026-03-20 12:00+00', 'telefonia', 'twilio', 'unidad', 1, 250000, true, 'twilio_call', 'cfo-tw-1')
+  ('00000000-0000-0000-0000-0000000f1001', '00000000-0000-0000-0000-0000000f3004', 'restaurantes', '2026-03-20 12:00+00', 'telefonia', 'twilio', 'unidad', 1, 250000, true, 'twilio_call', 'cfo-tw-1')
 on conflict do nothing;
 insert into core.llm_usage_daily (organization_id, usage_date, vertical, role, provider_id, model, lane, cost_micro_usd, call_count) values
   ('00000000-0000-0000-0000-0000000f1000', '2026-03-10', 'restaurantes', 'restaurantes:whatsapp_agent', 'anthropic', 'modelo-1', 'interactive', 6000000, 10)
@@ -311,11 +316,11 @@ rollback;
 \echo 'E5. la foto no admite meses que no sean el primer dia (CHECK) -- RECHAZADO'
 begin;
 insert into core.billing_snapshot_monthly (organization_id, mes, vertical, org_status, sucursales_activas, mrr_razon)
-values ('00000000-0000-0000-0000-0000000f1002', '2026-05-15', 'rentas', 'active', 0, 'sin_plan') returning 1 as should_fail;
+values ('00000000-0000-0000-0000-0000000f1002', '2026-05-15', 'restaurantes', 'active', 0, 'sin_plan') returning 1 as should_fail;
 rollback;
 
 \echo 'E6. mrr NULL exige razon y mrr con valor no admite razon (CHECK) -- RECHAZADO'
 begin;
 insert into core.billing_snapshot_monthly (organization_id, mes, vertical, org_status, sucursales_activas, mrr_mxn_centavos)
-values ('00000000-0000-0000-0000-0000000f1002', '2026-05-01', 'rentas', 'active', 0, null) returning 1 as should_fail;
+values ('00000000-0000-0000-0000-0000000f1002', '2026-05-01', 'restaurantes', 'active', 0, null) returning 1 as should_fail;
 rollback;

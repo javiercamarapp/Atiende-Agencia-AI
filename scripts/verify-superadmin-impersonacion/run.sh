@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Verificación manual, opt-in, contra un Postgres LOCAL real -- mismo patrón
-# EXACTO que scripts/verify-rentas-break-glass/run.sh (ver ese archivo para el
-# porqué de cada paso). Se agrega junto con
+# Verificación manual, opt-in, contra un Postgres LOCAL real. Se agrega junto con
 # packages/db/migrations/0020_superadmin_impersonacion.sql (Bloque C:
 # impersonación de superadmin con bitácora) para dejar, en el repo, la prueba
 # reproducible de que el ciclo de vida completo (iniciar/terminar/leer,

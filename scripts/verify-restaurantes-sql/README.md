@@ -126,15 +126,12 @@ ningún test de este repo puede verlo (el repositorio en memoria nunca aplica RL
 
 **Por qué NO se corrige en esta rama** (regla explícita de la tarea: "si un
 hallazgo exige una decisión de diseño grande, documéntalo como fallo conocido, no
-lo disfraces de should_fail"): `core.property` es una tabla `core` compartida por
-las 6 verticales (hoteles/citas/rentas/licitaciones/despachos/restaurantes) — un
-cambio a su RLS no es una decisión de "solo restaurantes", afecta a cualquier otra
-vertical con un flujo público/de sistema equivalente, y otra rama trabaja en
+lo disfraces de should_fail"): `core.property` es una tabla `core` compartida
+por toda la plataforma — un cambio a su RLS afecta a todo flujo público o de sistema, y otra rama trabaja en
 paralelo sobre partes adyacentes del monorepo (facturación/billing, prefijo
 `...000132`). Agregar el mismo escape hatch `auth.uid() is null or
 core.has_property_access(...)` ya usado consistentemente en el resto del repo
-(`hoteles.night_audit_run`, las policies de cron de rentas, y el propio
-`restaurantes.known_zone` de este PR) es la corrección obviamente correcta, pero
+(p. ej. `restaurantes.known_zone` de este PR) es la corrección obviamente correcta, pero
 es una decisión de plataforma, no de este script.
 
 El escenario 6 de `assertions.sql` por eso NO ejercitaba (histórico, ver arriba)

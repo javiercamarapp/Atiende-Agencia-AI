@@ -1,8 +1,7 @@
 -- Verifica, contra Postgres REAL (RLS + GRANT + auth.uid() reales), packages/db/migrations/0071_alta_sucursal_propiedad.sql:
 --   A) dueño/admin de toda la organizacion crea sucursal/propiedad; staff, admin acotado, otra organizacion, sistema y anon no.
 --   B) detalle de restaurantes (branch_detail con slug unico).
---   C) reglas: nombre, zona IANA, nombre repetido, organizacion suspendida; las verticales retiradas (Atiende es solo restaurantes desde
---      el 21-dic-2026, migracion 0105) ya no dan de alta (22023).
+--   C) reglas: nombre, zona IANA, nombre repetido, organizacion suspendida; la ruta de otro giro no encuentra a la organizacion.
 --   D) superadmin: con su uid y motivo; staff normal no; caller-binding falso no.
 --   E) bitacora: una fila por alta, legible solo por owner/admin de la organizacion; sin escritura directa; interno sin EXECUTE.
 --   T) tope de una sola fuente (core.propiedad_tope_por_organizacion, tope temporal hasta ligarlo al plan); sin EXECUTE para authenticated.
@@ -17,8 +16,6 @@
 
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000a7100', 'restaurantes', 'Resto alta', 'resto-alta', 'trial'),
-  ('00000000-0000-0000-0000-0000000a7102', 'hoteles', 'Hotel alta', 'hotel-alta', 'trial'),
-  ('00000000-0000-0000-0000-0000000a7104', 'despachos', 'Desp alta', 'desp-alta', 'trial'),
   ('00000000-0000-0000-0000-0000000a7105', 'restaurantes', 'Resto suspendido', 'resto-susp', 'suspended')
 on conflict do nothing;
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -30,8 +27,6 @@ on conflict do nothing;
 insert into core.platform_superadmin (staff_user_id) values ('00000000-0000-0000-0000-0000000a7203') on conflict do nothing;
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
   ('00000000-0000-0000-0000-0000000a7200', '00000000-0000-0000-0000-0000000a7100', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-0000000a7200', '00000000-0000-0000-0000-0000000a7102', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-0000000a7200', '00000000-0000-0000-0000-0000000a7104', null, 'owner', 'admin'),
   ('00000000-0000-0000-0000-0000000a7200', '00000000-0000-0000-0000-0000000a7105', null, 'owner', 'owner'),
   ('00000000-0000-0000-0000-0000000a7201', '00000000-0000-0000-0000-0000000a7100', null, 'member', 'staff')
 on conflict do nothing;
@@ -95,13 +90,6 @@ reset role;
 select (select count(distinct slug) from restaurantes.branch_detail where organization_id = '00000000-0000-0000-0000-0000000a7100')::int as deberia_ser_2;
 rollback;
 
-\echo 'C1. vertical retirada (hoteles, fila historica): ya no da de alta (22023) -- RECHAZADO'
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select * from core.crear_propiedad_organizacion('hotel-alta', 'hoteles', 'Hotel Centro', null) as should_fail;
-rollback;
-
 \echo 'C2. nombre repetido sin distinguir mayusculas (23505) -- RECHAZADO'
 begin;
 set local role authenticated;
@@ -117,13 +105,6 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200
 select * from core.crear_propiedad_organizacion('resto-alta', 'restaurantes', 'Sucursal Playa', 'Mars/Olympus') as should_fail;
 rollback;
 
-\echo 'C4. despachos (vertical retirada, fila historica): sin alta (22023) -- RECHAZADO'
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select * from core.crear_propiedad_organizacion('desp-alta', 'despachos', 'Cliente', null) as should_fail;
-rollback;
-
 \echo 'C5. organizacion suspendida (42501) -- RECHAZADO'
 begin;
 set local role authenticated;
@@ -131,11 +112,11 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200
 select * from core.crear_propiedad_organizacion('resto-susp', 'restaurantes', 'Sucursal', null) as should_fail;
 rollback;
 
-\echo 'C6. slug de una vertical por la ruta de otra: P0002 -- RECHAZADO'
+\echo 'C6. slug de un restaurante por la ruta de otro giro: P0002 -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000a7200', true);
-select * from core.crear_propiedad_organizacion('hotel-alta', 'citas', 'Sucursal', null) as should_fail;
+select * from core.crear_propiedad_organizacion('resto-alta', 'otro_giro', 'Sucursal', null) as should_fail;
 rollback;
 
 \echo 'D1. superadmin crea con motivo; la bitacora dice origen superadmin -- OK'
@@ -205,11 +186,6 @@ rollback;
 \echo 'T1. tope de restaurantes: 50 (una sola fuente) -- OK'
 begin;
 select core.propiedad_tope_por_organizacion('restaurantes') as deberia_ser_50;
-rollback;
-
-\echo 'T2. tope de licitaciones: 1 -- OK'
-begin;
-select core.propiedad_tope_por_organizacion('licitaciones') as deberia_ser_1;
 rollback;
 
 \echo 'T3. authenticated no ejecuta la funcion del tope -- RECHAZADO'

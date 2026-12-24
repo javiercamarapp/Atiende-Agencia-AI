@@ -9,7 +9,7 @@
 \pset pager off
 
 insert into core.organization (id, vertical, name, slug, status) values
-  ('00000000-0000-0000-0000-0000000f6a00', 'citas', 'Supresion Org A', 'org-supresion-a', 'active'),
+  ('00000000-0000-0000-0000-0000000f6a00', 'restaurantes', 'Supresion Org A', 'org-supresion-a', 'active'),
   ('00000000-0000-0000-0000-0000000f6b00', 'restaurantes', 'Supresion Org B', 'org-supresion-b', 'active')
 on conflict do nothing;
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -30,21 +30,21 @@ on conflict do nothing;
 \echo '1. el sistema registra una baja nueva: devuelve true'
 begin;
 set local role authenticated;
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', '00000000-0000-0000-0000-0000000f6a00')::int as nueva_deberia_ser_1;
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', '00000000-0000-0000-0000-0000000f6a00')::int as nueva_deberia_ser_1;
 rollback;
 
 \echo '2. idempotente: registrar dos veces el mismo contacto y motivo deja UNA fila y la segunda devuelve false'
 begin;
 set local role authenticated;
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null);
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.hoteles', null)::int as segunda_deberia_ser_0;
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null);
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.plataforma', null)::int as segunda_deberia_ser_0;
 rollback;
 
 \echo '2b. tras dos registros iguales solo existe una fila'
 begin;
 set local role authenticated;
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null);
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null);
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null);
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null);
 reset role;
 select count(*)::int as filas_deberia_ser_1 from core.supresion_contacto where valor_hash = 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120';
 rollback;
@@ -52,7 +52,7 @@ rollback;
 \echo '3. esta_suprimido devuelve true para un contacto registrado'
 begin;
 set local role authenticated;
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null);
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null);
 select core.esta_suprimido('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120')::int as suprimido_deberia_ser_1;
 rollback;
 
@@ -65,7 +65,7 @@ rollback;
 \echo '4b. el tipo cuenta: el mismo hash como correo NO esta suprimido si solo se registro como telefono'
 begin;
 set local role authenticated;
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null);
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null);
 select core.esta_suprimido('correo', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120')::int as suprimido_deberia_ser_0;
 rollback;
 
@@ -77,14 +77,14 @@ rollback;
 \echo '5b. supresion GLOBAL (cross-tenant): lo registrado con origen en la org A suprime tambien para consultas de cualquier otra org'
 begin;
 set local role authenticated;
-select core.registrar_supresion('correo', '7e332a7fd228e7bc82f19ca61fbd151da629c35b1a54cb511486aabbe23b6399', 'queja', 'correo.citas', '00000000-0000-0000-0000-0000000f6a00');
+select core.registrar_supresion('correo', '7e332a7fd228e7bc82f19ca61fbd151da629c35b1a54cb511486aabbe23b6399', 'queja', 'correo.restaurantes', '00000000-0000-0000-0000-0000000f6a00');
 select core.esta_suprimido('correo', '7e332a7fd228e7bc82f19ca61fbd151da629c35b1a54cb511486aabbe23b6399')::int as suprimido_global_deberia_ser_1;
 rollback;
 
 \echo '5c. motivos distintos del mismo contacto son filas distintas'
 begin;
 set local role authenticated;
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null);
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null);
 select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'solicitud_arco', 'arco', null);
 reset role;
 select count(*)::int as filas_deberia_ser_2 from core.supresion_contacto where valor_hash = 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120';
@@ -95,7 +95,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f6a01', true);
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null) as should_fail;
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null) as should_fail;
 rollback;
 
 \echo '7. sesion de staff NO puede consultar'
@@ -109,13 +109,13 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f6c00', true);
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null) as should_fail;
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null) as should_fail;
 rollback;
 
 \echo '8. anon NO puede registrar'
 begin;
 set local role anon;
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null) as should_fail;
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null) as should_fail;
 rollback;
 
 \echo '8b. anon NO puede consultar'
@@ -189,19 +189,19 @@ rollback;
 \echo '10. un telefono en claro NO se acepta como hash'
 begin;
 set local role authenticated;
-select core.registrar_supresion('telefono', '+525512345678', 'baja', 'whatsapp.citas', null) as should_fail;
+select core.registrar_supresion('telefono', '+525512345678', 'baja', 'whatsapp.restaurantes', null) as should_fail;
 rollback;
 
 \echo '10b. un correo en claro NO se acepta como hash'
 begin;
 set local role authenticated;
-select core.registrar_supresion('correo', 'ana@example.com', 'baja', 'correo.citas', null) as should_fail;
+select core.registrar_supresion('correo', 'ana@example.com', 'baja', 'correo.restaurantes', null) as should_fail;
 rollback;
 
 \echo '10c. un hash en mayusculas o de longitud distinta se rechaza'
 begin;
 set local role authenticated;
-select core.registrar_supresion('telefono', 'A896F05198562634B8AAB833A835EB1C8BA3009CB6DA337746EF4120', 'baja', 'whatsapp.citas', null) as should_fail;
+select core.registrar_supresion('telefono', 'A896F05198562634B8AAB833A835EB1C8BA3009CB6DA337746EF4120', 'baja', 'whatsapp.restaurantes', null) as should_fail;
 rollback;
 
 \echo '10d. la tabla rechaza un hash invalido aunque se escriba como dueno'
@@ -212,12 +212,12 @@ rollback;
 \echo '10e. motivo, tipo y origen invalidos se rechazan'
 begin;
 set local role authenticated;
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'porque_si', 'whatsapp.citas', null) as should_fail;
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'porque_si', 'whatsapp.restaurantes', null) as should_fail;
 rollback;
 
 begin;
 set local role authenticated;
-select core.registrar_supresion('sms', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null) as should_fail;
+select core.registrar_supresion('sms', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null) as should_fail;
 rollback;
 
 begin;
@@ -226,24 +226,24 @@ select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf44
 rollback;
 
 \echo '=== SUPERADMIN: listado agregado y no contactar manual ==='
-\echo '11. el superadmin real lista conteos agrupados (3 grupos: baja/whatsapp.citas x2 contactos, queja/correo.citas, rebote/correo.hoteles)'
+\echo '11. el superadmin real lista conteos agrupados (3 grupos: baja/whatsapp.restaurantes x2 contactos, queja/correo.restaurantes, rebote/correo.plataforma)'
 begin;
 set local role authenticated;
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null);
-select core.registrar_supresion('telefono', '2222222222222222222222222222222222222222222222222222222222222222', 'baja', 'whatsapp.citas', null);
-select core.registrar_supresion('correo', '7e332a7fd228e7bc82f19ca61fbd151da629c35b1a54cb511486aabbe23b6399', 'queja', 'correo.citas', null);
-select core.registrar_supresion('correo', '3333333333333333333333333333333333333333333333333333333333333333', 'rebote', 'correo.hoteles', null);
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null);
+select core.registrar_supresion('telefono', '2222222222222222222222222222222222222222222222222222222222222222', 'baja', 'whatsapp.restaurantes', null);
+select core.registrar_supresion('correo', '7e332a7fd228e7bc82f19ca61fbd151da629c35b1a54cb511486aabbe23b6399', 'queja', 'correo.restaurantes', null);
+select core.registrar_supresion('correo', '3333333333333333333333333333333333333333333333333333333333333333', 'rebote', 'correo.plataforma', null);
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f6c00', true);
 select count(*)::int as grupos_deberia_ser_3 from core.list_supresiones_for_superadmin('00000000-0000-0000-0000-0000000f6c00');
 rollback;
 
-\echo '11b. el grupo de bajas por WhatsApp de citas cuenta 2'
+\echo '11b. el grupo de bajas por WhatsApp de restaurantes cuenta 2'
 begin;
 set local role authenticated;
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null);
-select core.registrar_supresion('telefono', '2222222222222222222222222222222222222222222222222222222222222222', 'baja', 'whatsapp.citas', null);
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null);
+select core.registrar_supresion('telefono', '2222222222222222222222222222222222222222222222222222222222222222', 'baja', 'whatsapp.restaurantes', null);
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f6c00', true);
-select coalesce(sum(total), 0)::int as total_deberia_ser_2 from core.list_supresiones_for_superadmin('00000000-0000-0000-0000-0000000f6c00') where motivo = 'baja' and origen = 'whatsapp.citas';
+select coalesce(sum(total), 0)::int as total_deberia_ser_2 from core.list_supresiones_for_superadmin('00000000-0000-0000-0000-0000000f6c00') where motivo = 'baja' and origen = 'whatsapp.restaurantes';
 rollback;
 
 \echo '11c. el listado NO expone hashes ni valores (ninguna columna de salida los contiene)'
@@ -268,7 +268,7 @@ rollback;
 \echo '12c. el superadmin restringido a finanzas SI puede listar (funcion de solo lectura: conteos, sin valores)'
 begin;
 set local role authenticated;
-select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.citas', null);
+select core.registrar_supresion('telefono', 'a896f05198562634b8aaab833a835eeaf440ba8c1bb3009cb6da337746ef4120', 'baja', 'whatsapp.restaurantes', null);
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f6c02', true);
 select count(*)::int as grupos_deberia_ser_1 from core.list_supresiones_for_superadmin('00000000-0000-0000-0000-0000000f6c02');
 rollback;

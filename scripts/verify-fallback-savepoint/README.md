@@ -3,10 +3,10 @@
 Verificación, contra un Postgres **real**, del mecanismo que motiva
 `packages/db/src/savepoint-fallback.ts` (`runWithSavepointFallback`) —
 corrector prioritario de los hallazgos CRITICO/ALTO de la auditoría a1
-("una fila venenosa revierte citas en silencio" / "invitar staff sigue roto
+("una fila venenosa revierte el lote en silencio" / "invitar staff sigue roto
 contra la base sin migrar").
 
-## Qué demuestra (`pg-scenarios.sql`, tres escenarios)
+## Qué demuestra (`pg-scenarios.sql`, dos escenarios)
 
 1. **SIN SAVEPOINT**: un error cualquiera (`select 1/0`) dentro de un bloque
    `begin;...` deja la transacción **abortada** — cualquier consulta
@@ -18,8 +18,6 @@ contra la base sin migrar").
 2. **CON SAVEPOINT**: el mismo error, pero protegido por `SAVEPOINT`/
    `ROLLBACK TO SAVEPOINT`/`RELEASE SAVEPOINT` — la sesión queda recuperada,
    el camino de respaldo SÍ corre, y el `COMMIT` final es real.
-3. *(Retirado el 21-dic-2026.)* El escenario de `citas.appointments` contra el CHECK viejo (`23514`) se fue con la
-   vertical citas: la migración 0107 borra su esquema. Los escenarios 1 y 2 demuestran el mecanismo completo.
 
 ## Por qué este script NO usa `scripts/verify-real-postgres-ci/run-gate.mjs`
 

@@ -38,8 +38,8 @@ leer), reutilizados tanto por el test unitario como por la CLI:
 3. **`findOrphanMirrors`** (Ola 4, G1) — un espejo **sin ningún candidato** ya no
    pasa en silencio: es un **espejo huérfano** (SQL aplicado en producción sin fuente
    canónica en el paquete) y hace fallar el guard. Excepción: los espejos que se
-   **renombraron** al copiarlos (p. ej. `003_cierre_mensual_schema.sql` ->
-   `20240101000048_003_despachos_cierre_mensual_schema.sql`) se declaran en
+   **renombraron** al copiarlos (p. ej. `NNN_nombre.sql` ->
+   `<version>_NNN_paquete_nombre.sql`) se declaran en
    `RENAMED_MIRRORS` (espejo -> fuente) y también se exigen byte-idénticos; si la
    fuente declarada desaparece, vuelve a contar como huérfano.
 

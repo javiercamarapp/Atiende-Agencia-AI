@@ -34,9 +34,7 @@ Ver `docs/CREDENCIALES.md` y su propio `README.md`.
 
 ## `verify-outbox-grants/`, `verify-llm-usage-budget-guard/`, `verify-superadmin-caller-binding/`, `verify-caller-binding-fase2/`, `verify-superadmin-facturacion/`, `verify-restaurantes-sql/`, `verify-superadmin-salud/`, `verify-crons-transaccion-por-unidad/`, `verify-whatsapp-inline-sesion-staff/`, `verify-restaurantes-audit-log/`, `verify-restaurantes-voz-seguridad/`, `verify-restaurantes-softrestaurant-outbox/`, `verify-restaurantes-privacidad-arco/`, `verify-restaurantes-conversaciones-handoff/`, `verify-restaurantes-voz-kpi/`, `verify-restaurantes-whatsapp-kpi/`, `verify-restaurantes-cierre-dia/`, `verify-restaurantes-canales-escritura/`, `verify-restaurantes-voz-huerfanas/`, `verify-restaurantes-repartidor-perfil/`, `verify-restaurantes-cliente-360/`, `verify-restaurantes-ajustes-agente/`, `verify-plataforma-privacidad/`
 
-`verify-whatsapp-inline-sesion-staff/` (auditoría a2b, CRÍTICO; su primo de correo,
-`verify-correo-inline-sesion-staff/`, se retiró con las verticales citas/hoteles/despachos/licitaciones el
-21-dic-2026) es distinto de los demás de esta lista: no verifican un
+`verify-whatsapp-inline-sesion-staff/` (auditoría a2b, CRÍTICO) es distinto de los demás de esta lista: no verifican un
 GRANT/policy puntual aislado en su propio `begin;...rollback;`, sino un
 mecanismo de dos pasos que necesita un `commit;` real (drenado inline dentro de
 la transacción de una ruta de staff, sin SAVEPOINT aborta esa transacción
@@ -49,7 +47,7 @@ directorio. `verify-crons-transaccion-por-unidad/` es distinta de las demás: no
 verifica RLS/GRANT de ninguna tabla de negocio, sino el MECANISMO de
 transacciones de Postgres (COMMIT sobre una transacción abortada devuelve
 ROLLBACK sin lanzar) detrás del fix "una transacción por unidad" en los crons
-de barrido (night-audit/cobranza-reminders/alert-notifications/etc.).
+de barrido.
 
 ## `verify-outbox-backoff-equidad/`
 

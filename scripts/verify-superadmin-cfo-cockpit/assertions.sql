@@ -9,7 +9,7 @@
 
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000c0c01', 'restaurantes', 'Cockpit real', 'cockpit-real', 'active'),
-  ('00000000-0000-0000-0000-0000000c0c02', 'hoteles', 'Cockpit hotel', 'cockpit-hotel', 'active'),
+  ('00000000-0000-0000-0000-0000000c0c02', 'restaurantes', 'Cockpit resto', 'cockpit-resto', 'active'),
   ('00000000-0000-0000-0000-0000000c0c03', 'restaurantes', 'Cockpit demo', 'demo-cockpit', 'active')
 on conflict do nothing;
 insert into core.property (id, organization_id, name) values
@@ -103,12 +103,12 @@ select count(*) as deberia_ser_3 from core.get_cfo_uso_for_superadmin('00000000-
   where organization_id = '00000000-0000-0000-0000-0000000c0c01';
 rollback;
 
-\echo 'U8. una org que no es de restaurantes trae llamadas NULL (no 0: no hay medidor de voz para ella)'
+\echo 'U8. una org sin actividad trae 0 llamadas y 0 pedidos medidos (no NULL)'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000c0e01', true);
 select count(*) as deberia_ser_1 from core.get_cfo_uso_for_superadmin('00000000-0000-0000-0000-0000000c0e01', '2026-03-01', '2026-03-01')
-  where organization_id = '00000000-0000-0000-0000-0000000c0c02' and llamadas is null and pedidos is null;
+  where organization_id = '00000000-0000-0000-0000-0000000c0c02' and llamadas = 0 and pedidos = 0;
 rollback;
 
 \echo 'U9. sin el medidor de cobro (#771) las conversaciones facturables salen NULL, nunca 0 (o el valor del medidor si ya existe)'

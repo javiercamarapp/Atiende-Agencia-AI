@@ -1,9 +1,7 @@
 -- Verificación ANTES/DESPUÉS contra Postgres REAL del hallazgo de la auditoría
 -- a2b (CRÍTICO): "el drenado inline de WhatsApp aborta la transacción de negocio
 -- en TODA ruta de staff que lo dispara" — primo directo del hallazgo ya cerrado en
--- PR #166 para el drenado de CORREO (ver
--- scripts/verify-correo-inline-sesion-staff/assertions.sql, del que este archivo
--- es copia adaptada, "cópialo como plantilla").
+-- PR #166 para el drenado de CORREO.
 --
 -- Mecanismo que esto reproduce, IDÉNTICO al que corre `apps/api/src/routes/
 -- internal/whatsapp-dispatch.ts::triggerInline` sobre `c.get("db")` desde
@@ -39,12 +37,7 @@
 --      el cambio de estado del pedido.
 --
 -- Cubre restaurantes (`restaurantes.orders` -- el flujo REAL, mismo UPDATE que
--- `admin-orders.ts`/`repartidor-orders.ts` disparan hoy) como prueba principal, y
--- citas (`citas.providers`)/hoteles (`hoteles.guest`) como defensa en profundidad
--- (mismo `triggerInline` compartido por las 3 verticales -- ver whatsapp-dispatch.ts
--- -- aunque hoy solo restaurantes tiene call sites de sesión de staff, un cambio
--- futuro que agregue uno en citas/hoteles queda cubierto por el mismo SAVEPOINT sin
--- tocar este archivo).
+-- `admin-orders.ts`/`repartidor-orders.ts` disparan hoy).
 --
 -- Cada bloque ANTES/DESPUÉS hace su propio `begin; ... commit;` real (con una
 -- `rollback;` final inofensiva solo para calzar con el contrato de
@@ -57,30 +50,21 @@
 \pset pager off
 
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-0000000010a1', 'restaurantes', 'Taqueria a2b', 'taqueria-a2b'),
-  ('00000000-0000-0000-0000-0000000010a2', 'citas', 'Org Citas a2b', 'org-citas-a2b'),
-  ('00000000-0000-0000-0000-0000000010a3', 'hoteles', 'Org Hoteles a2b', 'org-hoteles-a2b')
+  ('00000000-0000-0000-0000-0000000010a1', 'restaurantes', 'Taqueria a2b', 'taqueria-a2b')
 on conflict do nothing;
 
 insert into core.property (id, organization_id, vertical, name) values
-  ('00000000-0000-0000-0000-0000000010b1', '00000000-0000-0000-0000-0000000010a1', 'restaurantes', 'Taqueria a2b - Sucursal 1'),
-  ('00000000-0000-0000-0000-0000000010b3', '00000000-0000-0000-0000-0000000010a3', 'hoteles', 'Hotel a2b')
+  ('00000000-0000-0000-0000-0000000010b1', '00000000-0000-0000-0000-0000000010a1', 'restaurantes', 'Taqueria a2b - Sucursal 1')
 on conflict do nothing;
 
 insert into core.staff_user (id, email, full_name, created_via) values
   ('00000000-0000-0000-0000-0000000010c1', 'staff-a2b@example.com', 'Staff a2b', 'seed')
 on conflict do nothing;
 
--- vertical_role='gm' para hoteles porque hoteles.can_manage_reservations() exige
--- ('owner','gm','frontdesk','reservations'); citas no filtra por rol (solo
--- membership de la organización); restaurantes.orders tampoco filtra por
--- vertical_role a nivel de policy (ver migrations/007_admin_backoffice_grants_
--- and_policies.sql -- "staff actualiza pedidos de su organización" solo exige
--- membership), 'owner' alcanza.
+-- restaurantes.orders no filtra por vertical_role a nivel de policy (ver migrations/007_admin_backoffice_grants_
+-- and_policies.sql -- "staff actualiza pedidos de su organización" solo exige membership), 'owner' alcanza.
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
-  ('00000000-0000-0000-0000-0000000010c1', '00000000-0000-0000-0000-0000000010a1', null, 'owner', 'owner'),
-  ('00000000-0000-0000-0000-0000000010c1', '00000000-0000-0000-0000-0000000010a2', null, 'admin', 'admin'),
-  ('00000000-0000-0000-0000-0000000010c1', '00000000-0000-0000-0000-0000000010a3', null, 'admin', 'gm')
+  ('00000000-0000-0000-0000-0000000010c1', '00000000-0000-0000-0000-0000000010a1', null, 'owner', 'owner')
 on conflict do nothing;
 
 -- Dos pedidos "pending" reales de la taqueria a2b -- uno para el escenario ANTES,
@@ -232,4 +216,4 @@ grant select on restaurantes.whatsapp_channel_config to authenticated;
 
 
 
-\echo '=== FIN — 16 escenarios: los 4 *_antes_*_deberia_ser_0 y los 4 *_despues_*_deberia_ser_1 son las verificaciones de valor (restaurantes original, restaurantes Blocker A, citas, hoteles); los 8 bloques ANTES/DESPUES de arriba deben completar sin ERROR (la excepción 42501 se absorbe con \set ON_ERROR_STOP off, a propósito). ==='
+\echo '=== FIN — 8 escenarios: los 2 *_antes_*_deberia_ser_0 y los 2 *_despues_*_deberia_ser_1 son las verificaciones de valor (flujo original y Blocker A); los 4 bloques ANTES/DESPUES de arriba deben completar sin ERROR (la excepción 42501 se absorbe con \set ON_ERROR_STOP off, a propósito). ==='

@@ -82,7 +82,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7320', true);
-select core.registrar_onboarding_evento('00000000-0000-0000-0000-0000000f7300', 'citas', 'prueba_agente_whatsapp', null, '{}'::jsonb) as should_fail;
+select core.registrar_onboarding_evento('00000000-0000-0000-0000-0000000f7300', 'otro_giro', 'prueba_agente_whatsapp', null, '{}'::jsonb) as should_fail;
 rollback;
 
 \echo '9. sesion de sistema (uid nulo) registra -- OK'

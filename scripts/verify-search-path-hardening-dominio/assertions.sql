@@ -53,7 +53,7 @@ on conflict do nothing;
 
 -- ═══════════════════════════════════════════════════════════════════════════
 
-\echo '=== 1. proconfig es exactamente el search_path esperado en las 4 funciones que quedan (las de rentas, citas, hoteles y licitaciones se fueron con sus esquemas, 0104 y 0107) ==='
+\echo '=== 1. proconfig es exactamente el search_path esperado en las 4 funciones ==='
 begin;
 select count(*) as proconfig_exacto_deberia_ser_4
 from (values

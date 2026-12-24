@@ -37,7 +37,6 @@ end $$;
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000f6001', 'restaurantes', 'Login Org A', 'login-a', 'trial'),
   ('00000000-0000-0000-0000-0000000f6002', 'restaurantes', 'Login Org B (ajena)', 'login-b', 'active'),
-  ('00000000-0000-0000-0000-0000000f6003', 'hoteles', 'Login Hotel', 'login-h', 'active'),
   ('00000000-0000-0000-0000-0000000f6004', 'restaurantes', 'Login Org suspendida', 'login-s', 'suspended')
 on conflict do nothing;
 
@@ -51,7 +50,6 @@ insert into core.staff_user (id, email, full_name, created_via) values
   ('00000000-0000-0000-0000-0000000f6017', 'owner-b@login.example.com', 'Owner B', 'seed'),
   ('00000000-0000-0000-0000-0000000f6018', 'rep-b@login.example.com', 'Repartidor B', 'seed'),
   ('00000000-0000-0000-0000-0000000f6019', 'rep-multi@login.example.com', 'Repartidor con otra membresia', 'seed'),
-  ('00000000-0000-0000-0000-0000000f6020', 'rep-hotel@login.example.com', 'Repartidor de hotel', 'seed'),
   ('00000000-0000-0000-0000-0000000f6021', 'rep-super@login.example.com', 'Repartidor superadmin', 'seed'),
   ('00000000-0000-0000-0000-0000000f6022', 'rep-susp@login.example.com', 'Repartidor org suspendida', 'seed'),
   ('00000000-0000-0000-0000-0000000f6023', 'rep-doble@login.example.com', 'Repartidor en dos organizaciones', 'seed')
@@ -68,7 +66,6 @@ insert into core.membership (user_id, organization_id, property_ids, platform_ro
   ('00000000-0000-0000-0000-0000000f6018', '00000000-0000-0000-0000-0000000f6002', null, 'member', 'repartidor'),
   ('00000000-0000-0000-0000-0000000f6019', '00000000-0000-0000-0000-0000000f6001', null, 'member', 'repartidor'),
   ('00000000-0000-0000-0000-0000000f6019', '00000000-0000-0000-0000-0000000f6002', null, 'member', 'staff'),
-  ('00000000-0000-0000-0000-0000000f6020', '00000000-0000-0000-0000-0000000f6003', null, 'member', 'repartidor'),
   ('00000000-0000-0000-0000-0000000f6021', '00000000-0000-0000-0000-0000000f6001', null, 'member', 'repartidor'),
   ('00000000-0000-0000-0000-0000000f6022', '00000000-0000-0000-0000-0000000f6004', null, 'member', 'repartidor'),
   ('00000000-0000-0000-0000-0000000f6023', '00000000-0000-0000-0000-0000000f6001', null, 'member', 'repartidor'),
@@ -88,7 +85,6 @@ insert into core.chofer_login_telefono (user_id, organization_id, telefono_e164)
   ('00000000-0000-0000-0000-0000000f6014', '00000000-0000-0000-0000-0000000f6001', '+529990000013'),
   ('00000000-0000-0000-0000-0000000f6019', '00000000-0000-0000-0000-0000000f6001', '+529990000014'),
   ('00000000-0000-0000-0000-0000000f6021', '00000000-0000-0000-0000-0000000f6001', '+529990000015'),
-  ('00000000-0000-0000-0000-0000000f6020', '00000000-0000-0000-0000-0000000f6003', '+529990000016'),
   ('00000000-0000-0000-0000-0000000f6022', '00000000-0000-0000-0000-0000000f6004', '+529990000017'),
   ('00000000-0000-0000-0000-0000000f6018', '00000000-0000-0000-0000-0000000f6002', '+529990000018'),
   ('00000000-0000-0000-0000-0000000f6023', '00000000-0000-0000-0000-0000000f6002', '+529990000019')
@@ -356,7 +352,7 @@ select core.chofer_login_emitir('00000000-0000-0000-0000-0000000f6015','00000000
 select count(*) as filas_deberia_ser_0 from core.chofer_login_codigo where code_hash !~ '^[0-9a-f]{64}$' or code_salt !~ '^[0-9a-f]{32}$';
 rollback;
 
-\echo '=== D1. encargado, cajero, admin, owner, superadmin, repartidor con otra membresia, de hotel y de org suspendida NO resuelven aunque tengan telefono ==='
+\echo '=== D1. encargado, cajero, admin, owner, superadmin, repartidor con otra membresia y de org suspendida NO resuelven aunque tengan telefono ==='
 begin;
 set local role authenticated;
 select count(*) as filas_deberia_ser_0 from unnest(array['+529990000010','+529990000011','+529990000012','+529990000013','+529990000014','+529990000015','+529990000016','+529990000017']) p, lateral core.chofer_login_resolver(p);

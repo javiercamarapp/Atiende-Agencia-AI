@@ -4,8 +4,8 @@
 --
 --   A) Cada funcion AGREGA bien sobre datos sembrados (positivo): organizaciones por vertical y demo,
 --      serie diaria con el corte de dia de Mexico (un pedido a las 23:30 hora de Mexico es del dia
---      anterior aunque en UTC ya sea el siguiente), historico por fuente, operaciones por vertical (con la
---      vertical SIN fuente: despachos), sucursales y usuarios (una persona que es staff y superadmin cuenta
+--      anterior aunque en UTC ya sea el siguiente), historico por fuente, operaciones de
+--      restaurantes, sucursales y usuarios (una persona que es staff y superadmin cuenta
 --      una vez; el staff de una organizacion suspendida no cuenta), conversaciones de WhatsApp (solo
 --      conteo), resueltas sin humano y actividad por rol.
 --   B) Fuente ausente: si la tabla de una vertical no existe, SOLO esa fila sale con razon
@@ -26,15 +26,15 @@
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000f5001', 'restaurantes', 'Consola R1', 'org-consola-r1', 'active'),
   ('00000000-0000-0000-0000-0000000f5002', 'restaurantes', 'Consola R2 demo', 'org-consola-r2', 'trial'),
-  ('00000000-0000-0000-0000-0000000f5003', 'hoteles', 'Consola H1', 'org-consola-h1', 'active'),
-  ('00000000-0000-0000-0000-0000000f5004', 'citas', 'Consola C1 demo por slug', 'demo-citas', 'active'),
-  ('00000000-0000-0000-0000-0000000f5005', 'licitaciones', 'Consola S1 suspendida', 'org-consola-s1', 'suspended')
+  ('00000000-0000-0000-0000-0000000f5003', 'restaurantes', 'Consola H1', 'org-consola-h1', 'active'),
+  ('00000000-0000-0000-0000-0000000f5004', 'restaurantes', 'Consola C1 demo por slug', 'demo-por-slug', 'active'),
+  ('00000000-0000-0000-0000-0000000f5005', 'restaurantes', 'Consola S1 suspendida', 'org-consola-s1', 'suspended')
 on conflict do nothing;
 insert into restaurantes.demo_organization (organization_id, seed_version) values ('00000000-0000-0000-0000-0000000f5002', 'verify-1') on conflict do nothing;
 insert into core.property (id, organization_id, name, status) values
   ('00000000-0000-0000-0000-0000000f5011', '00000000-0000-0000-0000-0000000f5001', 'Sucursal R1', 'active'),
   ('00000000-0000-0000-0000-0000000f5012', '00000000-0000-0000-0000-0000000f5002', 'Sucursal R2 inactiva', 'inactive'),
-  ('00000000-0000-0000-0000-0000000f5013', '00000000-0000-0000-0000-0000000f5003', 'Hotel H1', 'active')
+  ('00000000-0000-0000-0000-0000000f5013', '00000000-0000-0000-0000-0000000f5003', 'Sucursal H1', 'active')
 on conflict do nothing;
 insert into core.staff_user (id, email, full_name, created_via) values
   ('00000000-0000-0000-0000-0000000f5100', 'sa-consola@example.com', 'Superadmin Consola', 'seed'),
@@ -58,8 +58,8 @@ insert into restaurantes.orders (organization_id, property_id, customer_name, cu
 insert into core.llm_usage_daily (organization_id, usage_date, vertical, role, provider_id, model, lane, tokens_in, tokens_out, cost_micro_usd, call_count, fallback_call_count) values
   ('00000000-0000-0000-0000-0000000f5001', '2026-09-30', 'restaurantes', 'restaurantes:whatsapp_agent', 'prov', 'm1', 'interactive', 100, 50, 2000000, 4, 1),
   ('00000000-0000-0000-0000-0000000f5001', '2026-10-01', 'restaurantes', 'restaurantes:whatsapp_agent', 'prov', 'm1', 'interactive', 20, 10, 1000000, 3, 0),
-  ('00000000-0000-0000-0000-0000000f5003', '2026-09-10', 'hoteles', 'hoteles:whatsapp_agent', 'prov', 'm1', 'interactive', 10, 10, 1000000, 2, 0),
-  ('00000000-0000-0000-0000-0000000f5003', '2026-07-01', 'hoteles', 'hoteles:whatsapp_agent', 'prov', 'm1', 'interactive', 5, 5, 500000, 1, 1);
+  ('00000000-0000-0000-0000-0000000f5003', '2026-09-10', 'restaurantes', 'restaurantes:data_chat', 'prov', 'm1', 'interactive', 10, 10, 1000000, 2, 0),
+  ('00000000-0000-0000-0000-0000000f5003', '2026-07-01', 'restaurantes', 'restaurantes:data_chat', 'prov', 'm1', 'interactive', 5, 5, 500000, 1, 1);
 -- Eventos de costo: WhatsApp a las 23:30 de Mexico del 30-sep (05:30 UTC del 1-oct) y voz de 120 s el 1-oct.
 insert into core.usage_cost_event (organization_id, vertical, occurred_at, categoria, proveedor, unidad, cantidad, costo_micro_usd, ref_tipo, ref_id) values
   ('00000000-0000-0000-0000-0000000f5001', 'restaurantes', timestamptz '2026-09-30 23:30:00-06', 'whatsapp', 'meta', 'mensaje', 1, 5000, 'verify', 'consola-wa-1'),
@@ -75,11 +75,11 @@ insert into restaurantes.conversation_handoff (organization_id, property_id, can
 
 -- ═══ A) Positivos con datos sembrados ═══
 
-\echo 'A1. organizaciones: restaurantes 2 (1 demo por tabla), hoteles 1, citas 1 (demo por slug), licitaciones 1 suspendida (0 activas)'
+\echo 'A1. organizaciones: una sola fila (restaurantes), 5 en total, 2 demo (una por tabla y otra por slug), 1 suspendida que no cuenta como activa'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5100', true);
-select ((select count(*) from core.get_consola_organizaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100')) = 4 and (select total = 2 and demo = 1 and activas = 1 from core.get_consola_organizaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100') where vertical = 'restaurantes') and (select total = 1 and demo = 0 from core.get_consola_organizaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100') where vertical = 'hoteles') and (select total = 1 and demo = 1 from core.get_consola_organizaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100') where vertical = 'citas') and (select total = 1 and activas = 0 from core.get_consola_organizaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100') where vertical = 'licitaciones'))::int as deberia_ser_1;
+select ((select count(*) from core.get_consola_organizaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100')) = 1 and (select total = 5 and demo = 2 and activas = 3 from core.get_consola_organizaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100') where vertical = 'restaurantes'))::int as deberia_ser_1;
 rollback;
 
 \echo 'A2. costo diario: el WhatsApp de las 23:30 de Mexico cae en el 30-sep y los tokens suman in+out'
@@ -110,7 +110,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5100
 select ((select sucursales_activas = 2 and staff_con_membresia = 2 and superadmins >= 1 and usuarios_con_acceso = staff_con_membresia + superadmins - 1 from core.get_consola_alcance_for_superadmin('00000000-0000-0000-0000-0000000f5100')))::int as deberia_ser_1;
 rollback;
 
-\echo 'A6. conversaciones de WhatsApp: solo conteo, solo restaurantes (las verticales retiradas ya no emiten filas, 0105)'
+\echo 'A6. conversaciones de WhatsApp: solo conteo, solo restaurantes'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5100', true);
@@ -128,7 +128,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5100', true);
-select ((select count(*) from core.get_consola_agentes_actividad_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-10-01')) = 2 and (select llamadas_hist = 7 and costo_hist_micro_usd = 3000000 and fallback_hist = 1 and llamadas_30d = 7 and costo_30d_micro_usd = 3000000 from core.get_consola_agentes_actividad_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-10-01') where role = 'restaurantes:whatsapp_agent') and (select llamadas_hist = 3 and costo_hist_micro_usd = 1500000 and fallback_hist = 1 and llamadas_30d = 2 and costo_30d_micro_usd = 1000000 and fallback_30d = 0 from core.get_consola_agentes_actividad_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-10-01') where role = 'hoteles:whatsapp_agent'))::int as deberia_ser_1;
+select ((select count(*) from core.get_consola_agentes_actividad_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-10-01')) = 2 and (select llamadas_hist = 7 and costo_hist_micro_usd = 3000000 and fallback_hist = 1 and llamadas_30d = 7 and costo_30d_micro_usd = 3000000 from core.get_consola_agentes_actividad_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-10-01') where role = 'restaurantes:whatsapp_agent') and (select llamadas_hist = 3 and costo_hist_micro_usd = 1500000 and fallback_hist = 1 and llamadas_30d = 2 and costo_30d_micro_usd = 1000000 and fallback_30d = 0 from core.get_consola_agentes_actividad_for_superadmin('00000000-0000-0000-0000-0000000f5100', date '2026-10-01') where role = 'restaurantes:data_chat'))::int as deberia_ser_1;
 rollback;
 
 \echo 'B2. sin restaurantes.conversation_handoff: resueltas sin humano sale fuente_no_migrada (PL-14), no un 0'
@@ -144,7 +144,7 @@ begin;
 drop table restaurantes.demo_organization cascade;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5100', true);
-select ((select demo = 0 from core.get_consola_organizaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100') where vertical = 'restaurantes') and (select demo = 1 from core.get_consola_organizaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100') where vertical = 'citas'))::int as deberia_ser_1;
+select (select demo = 1 from core.get_consola_organizaciones_for_superadmin('00000000-0000-0000-0000-0000000f5100') where vertical = 'restaurantes')::int as deberia_ser_1;
 rollback;
 
 -- ═══ C) Rechazo: staff normal, uid que no coincide, sesion de sistema y anon ═══

@@ -10,6 +10,7 @@
 //
 // Codigos de salida: 0 verde, 1 amarillo, 2 rojo, 3 uso incorrecto (argumentos o token ausente).
 import { pathToFileURL } from "node:url";
+import { PLANTILLAS_META } from "../../apps/api/src/mensajeria/plantillas-meta.ts";
 import {
   MetaGraphReadError,
   MetaGraphWhatsAppReader,
@@ -22,23 +23,8 @@ import {
 
 export type Semaforo = "verde" | "amarillo" | "rojo";
 
-/** Plantillas de restaurantes que espera el producto (nombre en Meta, idioma es_MX). Un test las compara con el codigo fuente. */
-export const PLANTILLAS_ESPERADAS: readonly string[] = [
-  // PLANTILLAS_ESTADO_PEDIDO (packages/domain-restaurantes/src/order-notifications.ts)
-  "pedido_confirmado",
-  "pedido_en_camino",
-  "pedido_listo_para_recoger",
-  "pedido_entregado",
-  "pedido_cancelado",
-  // PLANTILLAS_AUTOPILOTO (packages/domain-restaurantes/src/autopiloto/servicio.ts); ver docs/PLANTILLAS-WHATSAPP.md
-  "pedido_aprobado",
-  "pedido_no_confirmado",
-  "cancelacion_no_posible",
-  "compensacion_sin_costo_extra",
-  "compensacion_reposicion",
-  "compensacion_descuento",
-  "pedido_recibido",
-];
+/** Plantillas que el producto envia (es_MX): salen del catalogo unico, nunca de una lista aparte. */
+export const PLANTILLAS_ESPERADAS: readonly string[] = PLANTILLAS_META.map((p) => p.nombre);
 
 export interface Motivo {
   readonly nivel: "amarillo" | "rojo";

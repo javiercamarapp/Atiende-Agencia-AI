@@ -32,13 +32,13 @@ end $$;
 insert into core.organization (id, vertical, name, slug) values
   ('00000000-0000-0000-0000-0000000e7001', 'restaurantes', 'R2 Org A', 'r2seg-org-a'),
   ('00000000-0000-0000-0000-0000000e7002', 'restaurantes', 'R2 Org B (ajena)', 'r2seg-org-b'),
-  ('00000000-0000-0000-0000-0000000e7003', 'hoteles', 'R2 Hotel H', 'r2seg-hotel-h')
+  ('00000000-0000-0000-0000-0000000e7003', 'restaurantes', 'R2 Org H', 'r2seg-resto-h')
 on conflict do nothing;
 insert into core.property (id, organization_id, vertical, name, status) values
   ('00000000-0000-0000-0000-0000000e70a1', '00000000-0000-0000-0000-0000000e7001', 'restaurantes', 'A1', 'active'),
   ('00000000-0000-0000-0000-0000000e70a2', '00000000-0000-0000-0000-0000000e7001', 'restaurantes', 'A2', 'active'),
   ('00000000-0000-0000-0000-0000000e70b1', '00000000-0000-0000-0000-0000000e7002', 'restaurantes', 'B1', 'active'),
-  ('00000000-0000-0000-0000-0000000e70f1', '00000000-0000-0000-0000-0000000e7003', 'hoteles', 'H1', 'active')
+  ('00000000-0000-0000-0000-0000000e70f1', '00000000-0000-0000-0000-0000000e7003', 'restaurantes', 'H1', 'active')
 on conflict do nothing;
 insert into restaurantes.branch_detail (property_id, organization_id, slug, zona_horaria) values
   ('00000000-0000-0000-0000-0000000e70a1', '00000000-0000-0000-0000-0000000e7001', 'a1', 'America/Mexico_City'),
@@ -96,7 +96,7 @@ insert into restaurantes.data_rights_requests (id, organization_id, customer_pho
 values ('00000000-0000-0000-0000-0000000e7e11', '00000000-0000-0000-0000-0000000e7001', '+529990000001', 'acceso', 'whatsapp', 'resuelta', now(), now(), now() + interval '20 days', now() + interval '35 days', now());
 insert into restaurantes.data_rights_events (organization_id, request_id, actor_kind, event, to_status) values ('00000000-0000-0000-0000-0000000e7001', '00000000-0000-0000-0000-0000000e7e11', 'sistema', 'registrada', 'recibida');
 
-\echo '=== P1. owner de un HOTEL (otra organizacion y vertical) no ve los codigos de compensacion de A ==='
+\echo '=== P1. owner de OTRA organizacion no ve los codigos de compensacion de A ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e7031', true);
@@ -269,7 +269,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e7013', true);
-select public.t_esperar_error($q$select core.emit_notification('00000000-0000-0000-0000-0000000e7001', null, 'hoteles.ticket.sla_vencido', 'pedidos', 'info', 'Titulo', null, '/r2', null, null, 'hoteles.ticket.sla_vencido:x', null, null)$q$, '42501');
+select public.t_esperar_error($q$select core.emit_notification('00000000-0000-0000-0000-0000000e7001', null, 'otro_giro.prueba.pendiente', 'pedidos', 'info', 'Titulo', null, '/r2', null, null, 'otro_giro.prueba.pendiente:x', null, null)$q$, '42501');
 rollback;
 
 \echo '=== E1e. un staff no se adelanta a una clave de dedupe de otro tipo -> 42501 ==='
@@ -298,13 +298,6 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 select core.emit_notification('00000000-0000-0000-0000-0000000e7001', null, 'restaurantes.aprobacion.vencida', 'pedidos', 'critica', 'Titulo', null, '/r2', null, null, 'restaurantes.aprobacion.vencida:s1', null, null) as sistema_critico_deberia_ser_1;
-rollback;
-
-\echo '=== E2d. otras verticales no cambian: el owner de un hotel emite un aviso critico ==='
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e7031', true);
-select core.emit_notification('00000000-0000-0000-0000-0000000e7003', null, 'hoteles.ticket.sla_vencido', 'pedidos', 'critica', 'Titulo', null, '/r2', null, null, 'hoteles.ticket.sla_vencido:t1', null, null) as hotel_sin_cambio_deberia_ser_1;
 rollback;
 
 \echo '=== E3. el relleno de un usuario no agota el cupo del sistema: el aviso real del sistema llega ==='

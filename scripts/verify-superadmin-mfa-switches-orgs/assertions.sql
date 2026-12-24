@@ -27,9 +27,9 @@
 -- ═══════════════════════════════════════════════════════════════════════════
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000d1000', 'restaurantes', 'Org A activa', 'org-sa-a', 'active'),
-  ('00000000-0000-0000-0000-0000000d1001', 'hoteles', 'Org B prueba', 'org-sa-b', 'trial'),
-  ('00000000-0000-0000-0000-0000000d1002', 'citas', 'Org C suspendida', 'org-sa-c', 'suspended'),
-  ('00000000-0000-0000-0000-0000000d1003', 'rentas', 'Org D activa', 'org-sa-d', 'active')
+  ('00000000-0000-0000-0000-0000000d1001', 'restaurantes', 'Org B prueba', 'org-sa-b', 'trial'),
+  ('00000000-0000-0000-0000-0000000d1002', 'restaurantes', 'Org C suspendida', 'org-sa-c', 'suspended'),
+  ('00000000-0000-0000-0000-0000000d1003', 'restaurantes', 'Org D activa', 'org-sa-d', 'active')
 on conflict do nothing;
 
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -546,28 +546,28 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000d0100', true);
-select core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', null, '{"vertical":"citas","name":"Clinica Nueva","slug":"Slug Invalido!"}', 'Alta con un slug que no cumple el formato permitido por la base.') as should_fail;
+select core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', null, '{"vertical":"restaurantes","name":"Restaurante Nuevo","slug":"Slug Invalido!"}', 'Alta con un slug que no cumple el formato permitido por la base.') as should_fail;
 rollback;
 
 \echo 'C12. alta con slug que YA existe -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000d0100', true);
-select core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', null, '{"vertical":"citas","name":"Clinica Nueva","slug":"org-sa-a"}', 'Alta con un slug que ya pertenece a otra organizacion existente.') as should_fail;
+select core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', null, '{"vertical":"restaurantes","name":"Restaurante Nuevo","slug":"org-sa-a"}', 'Alta con un slug que ya pertenece a otra organizacion existente.') as should_fail;
 rollback;
 
 \echo 'C13. alta con vertical invalida -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000d0100', true);
-select core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', null, '{"vertical":"pizzerias","name":"Clinica Nueva","slug":"clinica-nueva"}', 'Alta con una vertical que no existe en el catalogo de la plataforma.') as should_fail;
+select core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', null, '{"vertical":"pizzerias","name":"Restaurante Nuevo","slug":"resto-nuevo"}', 'Alta con una vertical que no existe en el catalogo de la plataforma.') as should_fail;
 rollback;
 
 \echo 'C14. alta que recibe organization_id -- RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000d0100', true);
-select core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', '00000000-0000-0000-0000-0000000d1000', '{"vertical":"citas","name":"Clinica Nueva","slug":"clinica-nueva"}', 'Alta que intenta colgarse de una organizacion ya existente.') as should_fail;
+select core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', '00000000-0000-0000-0000-0000000d1000', '{"vertical":"restaurantes","name":"Restaurante Nuevo","slug":"resto-nuevo"}', 'Alta que intenta colgarse de una organizacion ya existente.') as should_fail;
 rollback;
 
 \echo 'C15. tipo desconocido -- RECHAZADO'
@@ -775,30 +775,30 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000d0100', true);
-create temp table _a on commit drop as select (core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', null, '{"vertical":"citas","name":"Clinica Nueva","slug":"clinica-nueva-sa"}', 'Cliente nuevo cerrado por ventas, se da de alta su organizacion.')).id as id;
+create temp table _a on commit drop as select (core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', null, '{"vertical":"restaurantes","name":"Restaurante Nuevo","slug":"resto-nuevo-sa"}', 'Cliente nuevo cerrado por ventas, se da de alta su organizacion.')).id as id;
 grant select on _a to authenticated;
 select core.confirm_org_admin_action('00000000-0000-0000-0000-0000000d0100', (select id from _a));
 reset role;
-select count(*) as deberia_ser_1 from core.organization where slug = 'clinica-nueva-sa' and status = 'trial' and vertical = 'citas';
+select count(*) as deberia_ser_1 from core.organization where slug = 'resto-nuevo-sa' and status = 'trial' and vertical = 'restaurantes';
 rollback;
 
 \echo 'C36. alta solo solicitada NO crea la organizacion'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000d0100', true);
-select core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', null, '{"vertical":"citas","name":"Clinica Nueva","slug":"clinica-nueva-sa"}', 'Cliente nuevo cerrado por ventas, se da de alta su organizacion.');
+select core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', null, '{"vertical":"restaurantes","name":"Restaurante Nuevo","slug":"resto-nuevo-sa"}', 'Cliente nuevo cerrado por ventas, se da de alta su organizacion.');
 reset role;
-select count(*) as deberia_ser_0 from core.organization where slug = 'clinica-nueva-sa';
+select count(*) as deberia_ser_0 from core.organization where slug = 'resto-nuevo-sa';
 rollback;
 
 \echo 'C37. alta: si el slug se ocupa entre solicitar y confirmar -- el confirmar RECHAZADO'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000d0100', true);
-create temp table _a on commit drop as select (core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', null, '{"vertical":"citas","name":"Clinica Nueva","slug":"clinica-carrera"}', 'Cliente nuevo cerrado por ventas, se da de alta su organizacion.')).id as id;
+create temp table _a on commit drop as select (core.request_org_admin_action('00000000-0000-0000-0000-0000000d0100', 'alta', null, '{"vertical":"restaurantes","name":"Restaurante Nuevo","slug":"resto-carrera"}', 'Cliente nuevo cerrado por ventas, se da de alta su organizacion.')).id as id;
 grant select on _a to authenticated;
 reset role;
-insert into core.organization (vertical, name, slug) values ('citas', 'Otro con el mismo slug', 'clinica-carrera');
+insert into core.organization (vertical, name, slug) values ('restaurantes', 'Otro con el mismo slug', 'resto-carrera');
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000d0100', true);
 select core.confirm_org_admin_action('00000000-0000-0000-0000-0000000d0100', (select id from _a)) as should_fail;
@@ -861,7 +861,7 @@ rollback;
 -- ═══════════════════════════════════════════════════════════════════════════
 insert into core.property (id, organization_id, vertical, name) values
   ('00000000-0000-0000-0000-0000000d3000', '00000000-0000-0000-0000-0000000d1000', 'restaurantes', 'Sucursal A'),
-  ('00000000-0000-0000-0000-0000000d3002', '00000000-0000-0000-0000-0000000d1002', 'citas', 'Sucursal C')
+  ('00000000-0000-0000-0000-0000000d3002', '00000000-0000-0000-0000-0000000d1002', 'restaurantes', 'Sucursal C')
 on conflict do nothing;
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
   ('00000000-0000-0000-0000-0000000d0102', '00000000-0000-0000-0000-0000000d1002', null, 'owner', 'staff')

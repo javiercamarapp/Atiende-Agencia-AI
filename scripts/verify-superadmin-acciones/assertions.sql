@@ -13,7 +13,7 @@
 --     superadmin.
 --   - superadmin-acciones-1 / superadmin-acciones-2: dos superadmins REALES
 --     distintos (para probar que uno no puede confirmar el intent del otro).
---   - org-acciones: organización real de vertical 'hoteles'.
+--   - org-acciones: organización real de vertical 'restaurantes'.
 insert into core.staff_user (id, email, full_name, created_via) values
   ('00000000-0000-0000-0000-000000000201', 'staff-acciones-a@example.com', 'Staff Acciones A', 'seed'),
   ('00000000-0000-0000-0000-000000000202', 'superadmin-acciones-1@example.com', 'Superadmin Acciones 1', 'seed'),
@@ -37,7 +37,7 @@ on conflict do nothing;
 -- candidato real para `_marcar_prospectos_sin_movimiento` y luego para
 -- `cerrar_prospecto`.
 insert into core.prospecto (id, empresa, vertical, estado, created_at, updated_at) values
-  ('00000000-0000-0000-0000-000000000210', 'Prospecto Acciones Abandonado', 'hoteles', 'contactado', '2020-01-01T10:00:00Z', '2020-01-01T10:00:00Z')
+  ('00000000-0000-0000-0000-000000000210', 'Prospecto Acciones Abandonado', 'restaurantes', 'contactado', '2020-01-01T10:00:00Z', '2020-01-01T10:00:00Z')
 on conflict do nothing;
 
 insert into core.property (id, organization_id, name) values
@@ -294,11 +294,11 @@ reset role;
 select (estado = 'failed' and error is not null)::int as deberia_ser_1 from core.superadmin_action_intent where id = (select intent_id from t23);
 rollback;
 
-\echo '=== 23b. reencolar_mensaje_muerto con una cola retirada (hoteles, 0105): la confirmacion no ejecuta nada (cola desconocida) ==='
+\echo '=== 23b. reencolar_mensaje_muerto con una cola que no existe: la confirmacion no ejecuta nada (cola desconocida) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000202', true);
-select id as intent_id into temp t23b from core.crear_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', 'reencolar_mensaje_muerto', jsonb_build_object('queue', 'hoteles', 'mensajeId', '00000000-0000-0000-0000-000000000224'), 'Cola retirada', 5);
+select id as intent_id into temp t23b from core.crear_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', 'reencolar_mensaje_muerto', jsonb_build_object('queue', 'otro_giro', 'mensajeId', '00000000-0000-0000-0000-000000000224'), 'Cola inexistente', 5);
 select core.confirmar_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', (select intent_id from t23b));
 reset role;
 select (estado <> 'executed')::int as deberia_ser_1 from core.superadmin_action_intent where id = (select intent_id from t23b);
@@ -431,40 +431,40 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000202', true);
-select core._reencolar_mensaje_muerto('00000000-0000-0000-0000-000000000000'::uuid, 'hoteles', '00000000-0000-0000-0000-000000000224') as should_fail;
+select core._reencolar_mensaje_muerto('00000000-0000-0000-0000-000000000000'::uuid, 'restaurantes', '00000000-0000-0000-0000-000000000224') as should_fail;
 rollback;
 
 \echo '=== 40. _reencolar_mensaje_muerto: sesion authenticated SIN auth.uid() (simulando sistema) tampoco puede ejecutarla directo -- permission denied (capa 1: revoke) -- NUNCA hay un caso legitimo de sistema para esta funcion ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select core._reencolar_mensaje_muerto('00000000-0000-0000-0000-000000000000'::uuid, 'hoteles', '00000000-0000-0000-0000-000000000224') as should_fail;
+select core._reencolar_mensaje_muerto('00000000-0000-0000-0000-000000000000'::uuid, 'restaurantes', '00000000-0000-0000-0000-000000000224') as should_fail;
 rollback;
 
 \echo '=== 41. _reencolar_mensaje_muerto: anon no puede ni ejecutar la funcion ==='
 begin;
 set local role anon;
-select core._reencolar_mensaje_muerto('00000000-0000-0000-0000-000000000000'::uuid, 'hoteles', '00000000-0000-0000-0000-000000000224') as should_fail;
+select core._reencolar_mensaje_muerto('00000000-0000-0000-0000-000000000000'::uuid, 'restaurantes', '00000000-0000-0000-0000-000000000224') as should_fail;
 rollback;
 
 \echo '=== 42. _reencolar_mensaje_muerto: AUNQUE tuviera EXECUTE, un superadmin real SIN un intent reencolar_mensaje_muerto confirmandose (id inventado) es RECHAZADO por el guard interno (capa 2) -- nunca reencola nada (el ROLLBACK del propio bloque ya garantiza que el mensaje no cambió, no hace falta un SELECT de verificación después del error: un statement DESPUÉS de uno fallido en la misma transacción solo vería "current transaction is aborted") ==='
 begin;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000202', true);
-select core._reencolar_mensaje_muerto('00000000-0000-0000-0000-000000000000'::uuid, 'hoteles', '00000000-0000-0000-0000-000000000224') as should_fail;
+select core._reencolar_mensaje_muerto('00000000-0000-0000-0000-000000000000'::uuid, 'restaurantes', '00000000-0000-0000-0000-000000000224') as should_fail;
 rollback;
 
 \echo '=== 43. _reencolar_mensaje_muerto: sesion de SISTEMA (auth.uid() null), sin cambiar de rol (capa 2), es RECHAZADA SIEMPRE -- creado_por nunca puede ser igual a un auth.uid() nulo, esta funcion NUNCA tiene un caso legitimo de sistema ==='
 begin;
 select set_config('request.jwt.claim.sub', '', true);
-select core._reencolar_mensaje_muerto('00000000-0000-0000-0000-000000000000'::uuid, 'hoteles', '00000000-0000-0000-0000-000000000224') as should_fail;
+select core._reencolar_mensaje_muerto('00000000-0000-0000-0000-000000000000'::uuid, 'restaurantes', '00000000-0000-0000-0000-000000000224') as should_fail;
 rollback;
 
 \echo '=== 44. _reencolar_mensaje_muerto: un intent REAL, confirmado y YA ejecutado (estado != pending) NO puede reutilizarse para una segunda llamada directa al helper -- el mensaje sigue igual ==='
 begin;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-000000000202', true);
-select id as intent_id into temp t44 from core.crear_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', 'reencolar_mensaje_muerto', jsonb_build_object('queue', 'hoteles', 'mensajeId', '00000000-0000-0000-0000-000000000224'), 'x', 5);
+select id as intent_id into temp t44 from core.crear_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', 'reencolar_mensaje_muerto', jsonb_build_object('queue', 'restaurantes', 'mensajeId', '00000000-0000-0000-0000-000000000224'), 'x', 5);
 select core.confirmar_superadmin_action_intent_for_superadmin('00000000-0000-0000-0000-000000000202', (select intent_id from t44));
-select core._reencolar_mensaje_muerto((select intent_id from t44), 'hoteles', '00000000-0000-0000-0000-000000000224') as should_fail;
+select core._reencolar_mensaje_muerto((select intent_id from t44), 'restaurantes', '00000000-0000-0000-0000-000000000224') as should_fail;
 rollback;
 
 -- ═══ cerrar_prospecto: re-validación del estado ACTUAL del prospecto antes de

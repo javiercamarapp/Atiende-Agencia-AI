@@ -4,8 +4,7 @@
 -- escenarios `begin;.../rollback;` que verify-search-path-hardening-dominio
 -- (lo corre scripts/verify-real-postgres-ci/run-gate.mjs en CI):
 --   1. `pg_proc.proconfig` de las 3 funciones es exactamente el esperado.
---   2. GUARD: ninguna funcion (no de extension) de core/citas/hoteles/rentas/
---      despachos/licitaciones/restaurantes/public queda sin `search_path` en
+--   2. GUARD: ninguna funcion (no de extension) de core/restaurantes/public queda sin `search_path` en
 --      `proconfig`. Falla si una migracion futura agrega una sin fijarlo.
 --   3. Con el `search_path` de sesion vaciado, UPDATE y DELETE sobre las 3
 --      bitacoras siguen bloqueados (SQLSTATE 0A000) y el INSERT sigue
@@ -24,7 +23,7 @@ insert into restaurantes.data_rights_events (id, organization_id, request_id, ac
   ('00000000-0000-0000-0000-0000000d9b11', '00000000-0000-0000-0000-0000000d9b00', '00000000-0000-0000-0000-0000000d9b20', 'sistema', 'registrada')
 on conflict do nothing;
 
-\echo '=== 1. proconfig es exactamente pg_catalog, pg_temp en la funcion que queda (las 2 de citas se fueron con su esquema, 0107) ==='
+\echo '=== 1. proconfig es exactamente pg_catalog, pg_temp en la funcion del trigger ==='
 begin;
 select count(*) as proconfig_exacto_deberia_ser_1
 from (values

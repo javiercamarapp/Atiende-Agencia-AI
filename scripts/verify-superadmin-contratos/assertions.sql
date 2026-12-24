@@ -23,7 +23,7 @@
 -- Fixtures (como dueño, sin pasar por las funciones).
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000e5000', 'restaurantes', 'Org A contratos', 'org-ct-a', 'active'),
-  ('00000000-0000-0000-0000-0000000e5001', 'hoteles', 'Org B contratos', 'org-ct-b', 'active')
+  ('00000000-0000-0000-0000-0000000e5001', 'restaurantes', 'Org B contratos', 'org-ct-b', 'active')
 on conflict do nothing;
 
 -- A: 3 sucursales activas y 1 inactiva (no cuenta). B: ninguna.

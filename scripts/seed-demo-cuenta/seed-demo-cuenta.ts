@@ -14,6 +14,7 @@ import { parseArgs } from "../../packages/domain-restaurantes/src/seed/demo-cuen
 import { DEMO_CUENTA } from "../../packages/domain-restaurantes/src/seed/demo-cuenta/definicion.ts";
 import { construirPlanDemoCuenta, DemoCuentaError } from "../../packages/domain-restaurantes/src/seed/demo-cuenta/plan.ts";
 import { renderDemoCuentaArchivoSql } from "../../packages/domain-restaurantes/src/seed/demo-cuenta/emit-sql.ts";
+import { renderOperacionArchivoSql, renderOperacionLimpiezaSql } from "../../packages/domain-restaurantes/src/seed/demo-cuenta/operacion-sql.ts";
 import { normalizarOwnerEmail, renderDemoCuentaDoBlock, renderEsquemaRequeridoDemoCuenta } from "../../packages/domain-restaurantes/src/seed/demo-cuenta/sql.ts";
 import { assertPuedeAplicar, describirObjetivo, SeedTargetError } from "../../packages/domain-restaurantes/src/seed/target-safety.ts";
 
@@ -21,13 +22,34 @@ const USO = `Uso: vite-node scripts/seed-demo-cuenta/seed-demo-cuenta.ts -- [--a
      vite-node scripts/seed-demo-cuenta/seed-demo-cuenta.ts -- --emit-sql=<archivo.sql> [--owner-email=<correo>]
   (sin --apply: dry-run, no abre ninguna conexion)
   --emit-sql=<archivo>: escribe un .sql completo (begin ... commit + verificacion) para pegarlo en el SQL Editor de Supabase; NO abre conexion ni pide credenciales
+  --emit-sql-operacion=<archivo> [--conservar-pedidos-ajenos]: escribe el .sql con la OPERACION ficticia (clientes, 90 dias de pedidos, conversaciones, cierres...); repetible
+  --emit-sql-operacion-limpiar=<archivo>: escribe el .sql que retira SOLO esa operacion ficticia
   --owner-email=<correo>: enlaza como owner a un usuario de staff que YA existe con ese correo (opcional; sin el, la cuenta queda sin dueno)
   SEED_DATABASE_URL=postgresql://usuario@host:puerto/base   (obligatoria con --apply)`;
+
+function escribirSql(ruta: string, sql: string): void {
+  const destino = path.resolve(ruta);
+  mkdirSync(path.dirname(destino), { recursive: true });
+  try {
+    writeFileSync(destino, sql, "utf8"); // sin chequeo previo con stat (carrera TOCTOU): si es un directorio, el propio write falla con EISDIR
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "EISDIR") throw new SeedTargetError(`la ruta apunta a un directorio: ${destino}`);
+    throw err;
+  }
+  console.log(`\nSQL generado SIN abrir ninguna conexion: ${destino}`);
+  console.log(`  ${sql.split("\n").length} lineas, ${Buffer.byteLength(sql, "utf8")} bytes, sha256 ${createHash("sha256").update(sql).digest("hex")}`);
+}
 
 async function main(): Promise<number> {
   const args = parseArgs(process.argv.slice(2));
   if (args.help) {
     console.log(USO);
+    return 0;
+  }
+  if (args.emitSqlOperacion !== null || args.emitSqlOperacionLimpiar !== null) {
+    if (args.emitSqlOperacion !== null) escribirSql(args.emitSqlOperacion, renderOperacionArchivoSql({ conservarAjenos: args.conservarPedidosAjenos }));
+    if (args.emitSqlOperacionLimpiar !== null) escribirSql(args.emitSqlOperacionLimpiar, renderOperacionLimpiezaSql());
+    console.log("  Siguiente: revise el archivo y peguelo completo en el SQL Editor de Supabase (rol postgres). Requiere la siembra base ya aplicada.");
     return 0;
   }
   const plan = construirPlanDemoCuenta(DEMO_CUENTA);
@@ -40,18 +62,8 @@ async function main(): Promise<number> {
   console.log("  voz: DESHABILITADA (sin gasto de proveedores). No se crean usuarios, credenciales ni pedidos.");
 
   if (args.emitSql !== null) {
-    const destino = path.resolve(args.emitSql);
-    const sql = renderDemoCuentaArchivoSql(plan, { ownerEmail: args.ownerEmail });
-    mkdirSync(path.dirname(destino), { recursive: true });
-    try {
-      writeFileSync(destino, sql, "utf8"); // sin chequeo previo con stat (carrera TOCTOU): si es un directorio, el propio write falla con EISDIR
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "EISDIR") throw new SeedTargetError(`--emit-sql apunta a un directorio: ${destino}`);
-      throw err;
-    }
+    escribirSql(args.emitSql, renderDemoCuentaArchivoSql(plan, { ownerEmail: args.ownerEmail }));
     const duenio = normalizarOwnerEmail(args.ownerEmail);
-    console.log(`\nSQL generado SIN abrir ninguna conexion: ${destino}`);
-    console.log(`  ${sql.split("\n").length} lineas, ${Buffer.byteLength(sql, "utf8")} bytes, sha256 ${createHash("sha256").update(sql).digest("hex")}`);
     console.log(`  dueno: ${duenio ? `membresia owner si ya existe el usuario de staff ${duenio}` : "ninguno (la cuenta queda sin dueno)"}`);
     console.log("  Siguiente: revise el archivo, peguelo completo en el SQL Editor de Supabase (rol postgres), ejecute y compruebe que la tabla final tenga ok = true.");
     return 0;

@@ -12,31 +12,8 @@
 set lock_timeout = '5s';
 
 create index concurrently if not exists messaging_outbox_email_reintento_idx
-  on citas.messaging_outbox (channel, next_attempt_at)
-  where status in ('pending', 'failed');
-
-create index concurrently if not exists messaging_outbox_email_reintento_idx
-  on despachos.messaging_outbox (channel, next_attempt_at)
-  where status in ('pending', 'failed');
-
-create index concurrently if not exists messaging_outbox_email_reintento_idx
-  on hoteles.messaging_outbox (channel, next_attempt_at)
-  where status in ('pending', 'failed');
-
-create index concurrently if not exists messaging_outbox_email_reintento_idx
-  on licitaciones.messaging_outbox (channel, next_attempt_at)
-  where status in ('pending', 'failed');
-
-create index concurrently if not exists messaging_outbox_email_reintento_idx
-  on rentas.messaging_outbox (channel, next_attempt_at)
-  where status in ('pending', 'failed');
-
-create index concurrently if not exists messaging_outbox_email_reintento_idx
   on restaurantes.messaging_outbox (channel, next_attempt_at)
   where status in ('pending', 'failed');
-
-create index concurrently if not exists mensaje_conversacion_creado_idx
-  on rentas.mensaje (conversacion_id, creado_en);
 
 create index concurrently if not exists authz_audit_log_org_denegado_idx
   on core.authz_audit_log (organization_id, occurred_at desc)

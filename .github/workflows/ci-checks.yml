@@ -28,6 +28,7 @@ name: CI (typecheck, lint, tests, build)
 # - `npm run typecheck` (tsc del monorepo raíz + `--workspaces --if-present`,
 #   que incluye el tsconfig propio de apps/web con jsx/Bundler).
 # - `npm run lint` (ESLint flat config raíz, todo el árbol).
+# - `npm run audit:deps` (vulnerabilidades altas o críticas en dependencias de producción).
 # - `npm run test:unit` (vitest run, la suite completa de *.spec.ts/.spec.tsx
 #   listada en vitest.config.ts — incluye el inventario de credenciales
 #   (apps/api/tests/env-inventory-guard.spec.ts) y el drift de documentación
@@ -141,6 +142,15 @@ jobs:
 
       - name: Lint (ESLint, todo el árbol)
         run: npm run lint
+
+      # Dependencias que llegan a produccion: una vulnerabilidad alta o critica bloquea. Lo de desarrollo (vitest, ESLint) no se despliega y su arreglo
+      # puede exigir un cambio de version mayor, asi que solo se informa.
+      - name: Vulnerabilidades en dependencias de produccion (altas bloquean)
+        run: npm run audit:deps
+
+      - name: Vulnerabilidades en dependencias de desarrollo (informativo)
+        continue-on-error: true
+        run: npm audit --audit-level=high
 
       # PL-12: `lint` solo falla con errores; este paso falla si las ADVERTENCIAS superan el baseline versionado
       # (scripts/lint-ratchet/baseline.json). Segunda pasada de ESLint, solo lectura, sin red ni secretos.

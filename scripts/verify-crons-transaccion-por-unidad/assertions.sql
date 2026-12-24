@@ -2,9 +2,7 @@
 -- repositorio en memoria, que no es transaccional -- ver auditoria-a1b-resultado.json
 -- hallazgo #1 punto 7), el MECANISMO EXACTO detrás del hallazgo de auditoría a1b
 -- #1 (ALTA)/#2 (MEDIA) que este PR corrige en TypeScript
--- (apps/worker/src/jobs/{hoteles/night-audit,despachos/cobranza-reminders,
--- licitaciones/alert-notifications}.ts + los 2 crons más listados en el cuerpo del
--- PR): "una sola transacción compartida para TODAS las unidades de un barrido +
+-- (los barridos de cron): "una sola transacción compartida para TODAS las unidades de un barrido +
 -- try/catch POR unidad sin SAVEPOINT" hace que un error SQL real en UNA unidad
 -- revierta en silencio el trabajo de TODAS -- incluidas las que ya habían
 -- 'cerrado bien' -- porque `COMMIT` sobre una transacción ABORTADA (Postgres
@@ -12,8 +10,7 @@
 -- Postgres, reproducido idéntico por el driver `pg` que usa
 -- packages/db/src/managed-postgres-engine.ts).
 --
--- Este script NO depende de ninguna migración de negocio (hoteles/despachos/
--- licitaciones) -- el mecanismo que prueba es una propiedad de Postgres/del
+-- Este script NO depende de ninguna migración de negocio -- el mecanismo que prueba es una propiedad de Postgres/del
 -- patrón de transacciones, no de una tabla de vertical concreta. Usa el schema
 -- `demo` de bootstrap.sql (una sola tabla, `demo.unit_result`) para poder
 -- comparar, dentro de la MISMA base efímera, el patrón "antes" (1 transacción

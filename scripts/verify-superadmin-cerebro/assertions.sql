@@ -19,34 +19,34 @@ insert into core.cfo_zone_role (staff_user_id, rol, reason) values ('00000000-00
 insert into core.prospecto (id, empresa, vertical, estado) values
   ('00000000-0000-0000-0000-0000000f7d01', 'Taqueria Ficticia', 'restaurantes', 'nuevo');
 insert into core.prospecto (id, empresa, vertical, estado, telefono, base_licitud, consentimiento_en) values
-  ('00000000-0000-0000-0000-0000000f7d02', 'Hotel Ficticio', 'hoteles', 'nuevo', '5555550100', 'interes_declarado', now());
+  ('00000000-0000-0000-0000-0000000f7d02', 'Restaurante Ficticio', 'restaurantes', 'nuevo', '5555550100', 'interes_declarado', now());
 
 \echo '=== MODELO: CHECKs de core.prospecto ==='
 \echo '1. con telefono y sin base de licitud NO se inserta (CHECK, la fila no es legado)'
 begin;
-insert into core.prospecto (empresa, vertical, telefono) values ('Sin base', 'citas', '5555550101') returning 1 as should_fail;
+insert into core.prospecto (empresa, vertical, telefono) values ('Sin base', 'restaurantes', '5555550101') returning 1 as should_fail;
 rollback;
 
 \echo '1b. con base fuente_publica_b2b y telefono SI se inserta'
 begin;
-insert into core.prospecto (empresa, vertical, telefono, base_licitud) values ('Con base', 'citas', '5555550101', 'fuente_publica_b2b');
+insert into core.prospecto (empresa, vertical, telefono, base_licitud) values ('Con base', 'restaurantes', '5555550101', 'fuente_publica_b2b');
 select count(*)::int as filas_deberia_ser_1 from core.prospecto where empresa = 'Con base';
 rollback;
 
 \echo '1c. sin datos de contacto y sin base SI se inserta'
 begin;
-insert into core.prospecto (empresa, vertical) values ('Solo empresa', 'citas');
+insert into core.prospecto (empresa, vertical) values ('Solo empresa', 'restaurantes');
 select count(*)::int as filas_deberia_ser_1 from core.prospecto where empresa = 'Solo empresa';
 rollback;
 
 \echo '2. interes_declarado sin consentimiento_en NO se guarda'
 begin;
-insert into core.prospecto (empresa, vertical, base_licitud) values ('Sin fecha', 'citas', 'interes_declarado') returning 1 as should_fail;
+insert into core.prospecto (empresa, vertical, base_licitud) values ('Sin fecha', 'restaurantes', 'interes_declarado') returning 1 as should_fail;
 rollback;
 
 \echo '3. base de licitud fuera del catalogo NO se guarda'
 begin;
-insert into core.prospecto (empresa, vertical, base_licitud) values ('Base rara', 'citas', 'por_default') returning 1 as should_fail;
+insert into core.prospecto (empresa, vertical, base_licitud) values ('Base rara', 'restaurantes', 'por_default') returning 1 as should_fail;
 rollback;
 
 \echo '4. un score fuera de 0-100 NO se guarda'
@@ -210,7 +210,7 @@ rollback;
 
 \echo '10f. editar una fila legado no exige base mientras no cambie el contacto; cambiarlo si la exige'
 begin;
-insert into core.prospecto (id, empresa, vertical, telefono, contacto_legado) values ('00000000-0000-0000-0000-0000000f7d03', 'Legado Ficticio', 'citas', '5555550103', true);
+insert into core.prospecto (id, empresa, vertical, telefono, contacto_legado) values ('00000000-0000-0000-0000-0000000f7d03', 'Legado Ficticio', 'restaurantes', '5555550103', true);
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c00', true);
 select core.save_prospecto_cerebro_for_superadmin('00000000-0000-0000-0000-0000000f7c00', '00000000-0000-0000-0000-0000000f7d03', '{"zona":"Norte"}'::jsonb, null);
@@ -219,7 +219,7 @@ select count(*)::int as filas_deberia_ser_1 from core.prospecto where id = '0000
 rollback;
 
 begin;
-insert into core.prospecto (id, empresa, vertical, telefono, contacto_legado) values ('00000000-0000-0000-0000-0000000f7d03', 'Legado Ficticio', 'citas', '5555550103', true);
+insert into core.prospecto (id, empresa, vertical, telefono, contacto_legado) values ('00000000-0000-0000-0000-0000000f7d03', 'Legado Ficticio', 'restaurantes', '5555550103', true);
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c00', true);
 select core.save_prospecto_cerebro_for_superadmin('00000000-0000-0000-0000-0000000f7c00', '00000000-0000-0000-0000-0000000f7d03', '{"telefono":"5555550199"}'::jsonb, null) as should_fail;
@@ -240,9 +240,9 @@ select count(*)::int as filas_deberia_ser_2 from core.list_prospectos_cerebro_fo
 rollback;
 
 \echo '=== TAXONOMIA ==='
-\echo '11. la semilla trae las 6 verticales en version 1, marcadas propuesta'
+\echo '11. la semilla de restaurantes, y solo esa, esta en version 1 marcada propuesta'
 begin;
-select count(*)::int as semilla_deberia_ser_6 from core.cerebro_taxonomia where version = 1 and estado_validacion = 'propuesta_validar_con_javier';
+select count(*)::int as semilla_deberia_ser_1 from core.cerebro_taxonomia where version = 1 and vertical = 'restaurantes' and estado_validacion = 'propuesta_validar_con_javier';
 rollback;
 
 \echo '11b. los mensajes base de la semilla no traen cifras prometidas'
@@ -254,14 +254,15 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c00', true);
-select count(*)::int as con_precio_deberia_ser_3 from core.list_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00') where vigente and plan_precio_asiento_mxn_centavos is not null;
+select count(*)::int as con_precio_deberia_ser_1 from core.list_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00') where vigente and plan_precio_asiento_mxn_centavos is not null;
 rollback;
 
-\echo '11d. rentas, licitaciones y despachos quedan sin precio (precio por definir)'
+\echo '11d. con un plan sin precio configurado la taxonomia sale sin precio (precio por definir)'
 begin;
+update core.plan set precio_base_mxn_centavos = null, precio_asiento_mxn_centavos = null where id = 'restaurantes-estandar';
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c00', true);
-select count(*)::int as sin_precio_deberia_ser_3 from core.list_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00') where vigente and plan_precio_asiento_mxn_centavos is null and plan_precio_base_mxn_centavos is null;
+select count(*)::int as sin_precio_deberia_ser_1 from core.list_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00') where vigente and plan_precio_asiento_mxn_centavos is null and plan_precio_base_mxn_centavos is null;
 rollback;
 
 \echo '12. editar la taxonomia crea la version 2 y la marca vigente; la 1 queda como historial'
@@ -288,18 +289,20 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c00
 select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'restaurantes', '{"mensajes_base":[{"canal":"whatsapp","variante":"A","texto":"Hola, aumenta tus ventas 30% con atiende.ai"}]}'::jsonb, 'restaurantes-estandar', null, false) as should_fail;
 rollback;
 
-\echo '12d. un plan de OTRA vertical se rechaza'
+\echo '12d. un plan de OTRO giro se rechaza'
 begin;
+alter table core.plan drop constraint plan_vertical_check;
+insert into core.plan (id, nombre, vertical) values ('plan-otro-giro', 'Plan de otro giro', 'otro_giro');
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c00', true);
-select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'restaurantes', '{}'::jsonb, 'hoteles-estandar', null, false) as should_fail;
+select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'restaurantes', '{}'::jsonb, 'plan-otro-giro', null, false) as should_fail;
 rollback;
 
 \echo '12e. una vertical invalida se rechaza'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c00', true);
-select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'gasolineras', '{}'::jsonb, null, null, false) as should_fail;
+select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'otro_giro', '{}'::jsonb, null, null, false) as should_fail;
 rollback;
 
 \echo '12f. dos versiones iguales de la misma vertical no existen (unique)'
@@ -311,8 +314,8 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c00', true);
-select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'citas', '{}'::jsonb, 'citas-estandar', 'validada por Javier', true);
-select count(*)::int as validadas_deberia_ser_1 from core.list_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00') where vertical = 'citas' and version = 2 and estado_validacion = 'validada';
+select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'restaurantes', '{}'::jsonb, 'restaurantes-estandar', 'validada por Javier', true);
+select count(*)::int as validadas_deberia_ser_1 from core.list_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00') where vertical = 'restaurantes' and version = 2 and estado_validacion = 'validada';
 rollback;
 
 \echo '=== AUTORIZACION: caller-binding, staff comun, finanzas, anon ==='
@@ -352,33 +355,33 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7a01', true);
-select core.save_prospecto_cerebro_for_superadmin('00000000-0000-0000-0000-0000000f7a01', null, '{"empresa":"X","vertical":"citas"}'::jsonb, null) as should_fail;
+select core.save_prospecto_cerebro_for_superadmin('00000000-0000-0000-0000-0000000f7a01', null, '{"empresa":"X","vertical":"restaurantes"}'::jsonb, null) as should_fail;
 rollback;
 
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7a01', true);
-select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7a01', 'citas', '{}'::jsonb, null, null, false) as should_fail;
+select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7a01', 'restaurantes', '{}'::jsonb, null, null, false) as should_fail;
 rollback;
 
 \echo '13d. caller-binding en escritura: id de otro superadmin se rechaza'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c00', true);
-select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c01', 'citas', '{}'::jsonb, null, null, false) as should_fail;
+select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c01', 'restaurantes', '{}'::jsonb, null, null, false) as should_fail;
 rollback;
 
 \echo '13e. el superadmin de finanzas (solo lectura) NO escribe pero SI lee'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c02', true);
-select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c02', 'citas', '{}'::jsonb, null, null, false) as should_fail;
+select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c02', 'restaurantes', '{}'::jsonb, null, null, false) as should_fail;
 rollback;
 
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c02', true);
-select count(*)::int as filas_deberia_ser_6 from core.list_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c02') where vigente;
+select count(*)::int as filas_deberia_ser_1 from core.list_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c02') where vigente;
 rollback;
 
 \echo '13f. anon NO ejecuta ninguna funcion nueva'
@@ -389,12 +392,12 @@ rollback;
 
 begin;
 set local role anon;
-select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'citas', '{}'::jsonb, null, null, false) as should_fail;
+select core.save_cerebro_taxonomia_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'restaurantes', '{}'::jsonb, null, null, false) as should_fail;
 rollback;
 
 begin;
 set local role anon;
-select core.save_prospecto_cerebro_for_superadmin('00000000-0000-0000-0000-0000000f7c00', null, '{"empresa":"X","vertical":"citas"}'::jsonb, null) as should_fail;
+select core.save_prospecto_cerebro_for_superadmin('00000000-0000-0000-0000-0000000f7c00', null, '{"empresa":"X","vertical":"restaurantes"}'::jsonb, null) as should_fail;
 rollback;
 
 \echo '13g. una sesion de sistema (sin sub) tampoco ejecuta las funciones de superadmin'
@@ -406,7 +409,7 @@ rollback;
 
 \echo '13h. cross-tenant: un usuario con membresia de organizacion pero no superadmin no ve nada del cerebro'
 begin;
-insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7b00', 'citas', 'Cerebro Org', 'org-cerebro-a', 'active') on conflict do nothing;
+insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000f7b00', 'restaurantes', 'Cerebro Org', 'org-cerebro-a', 'active') on conflict do nothing;
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values ('00000000-0000-0000-0000-0000000f7a01', '00000000-0000-0000-0000-0000000f7b00', null, 'owner', 'owner') on conflict do nothing;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7a01', true);
@@ -437,7 +440,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c00', true);
-insert into core.cerebro_taxonomia (vertical, version, subtipos, rangos_tamano, senales, icp, objeciones, mensajes_base) values ('citas', 9, '[]', '{}', '[]', '{}', '[]', '[]') returning 1 as should_fail;
+insert into core.cerebro_taxonomia (vertical, version, subtipos, rangos_tamano, senales, icp, objeciones, mensajes_base) values ('restaurantes', 9, '[]', '{}', '[]', '{}', '[]', '[]') returning 1 as should_fail;
 rollback;
 
 \echo '14c. anon no lee las tablas nuevas'
@@ -500,7 +503,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c00', true);
-select core.create_prospecto_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'Solo Empresa Legada', 'citas', null, null, null, null, null, null);
+select core.create_prospecto_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'Solo Empresa Legada', 'restaurantes', null, null, null, null, null, null);
 select count(*)::int as filas_deberia_ser_1 from core.list_prospectos_for_superadmin('00000000-0000-0000-0000-0000000f7c00') where empresa = 'Solo Empresa Legada';
 rollback;
 
@@ -508,5 +511,5 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f7c00', true);
-select core.create_prospecto_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'Con Telefono Legado', 'citas', null, null, '5555550104', null, null, null) as should_fail;
+select core.create_prospecto_for_superadmin('00000000-0000-0000-0000-0000000f7c00', 'Con Telefono Legado', 'restaurantes', null, null, '5555550104', null, null, null) as should_fail;
 rollback;

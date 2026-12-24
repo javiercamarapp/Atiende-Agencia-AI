@@ -90,12 +90,8 @@ export default defineConfig({
       // forma sostenida.
       //
       // Medido el 2026-09-19 (rama test/web-componentes-verticales, tras sumar
-      // tests reales de componentes React de apps/web -- shells/nav móvil de las
-      // 6 verticales + Reservas/Folio de hoteles, Pedidos de restaurantes, Agenda
-      // de citas, portal de propietario de rentas, Cierre mensual/Cobranza de
-      // despachos, decisión go/no-go de licitaciones, MÁS la ronda de corrección
-      // de una revisión independiente del PR #154: check-out/asignar-habitación
-      // en Reservas, caso de sesión ausente en el portal de propietario):
+      // tests reales de componentes React de apps/web -- shell/nav móvil y
+      // Pedidos de restaurantes, entre otros):
       // 60.93% líneas/sentencias, 81.8% ramas, 75.41% funciones
       // (`TZ=UTC npm run test:coverage`, 459 archivos / 4920 tests, todos en
       // verde).

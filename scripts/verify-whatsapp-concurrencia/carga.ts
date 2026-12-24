@@ -21,7 +21,7 @@ const ORG_ID = "00000000-0000-0000-0000-0000000e0a01";
 
 Object.assign(process.env, {
   JWT_SECRET: "verify-jwt-secret-local-0123456789abcdef", VOICE_TOOL_SECRET: "verify-voice-tool-secret-local", WHATSAPP_VERIFY_TOKEN: "verify-token",
-  WHATSAPP_APP_SECRET: APP_SECRET, INTERNAL_SECRET: "verify-internal-secret-local", RENTAS_OWNER_JWT_SECRET: "verify-rentas-owner-secret-local-0123456789",
+  WHATSAPP_APP_SECRET: APP_SECRET, INTERNAL_SECRET: "verify-internal-secret-local",
   WHATSAPP_ACCESS_TOKEN: "verify-graph-token-local", NODE_ENV: "development", VOICE_PREVIEW_TOKEN_SECRET: "verify-voice-preview-secret-local",
   ALLOWED_ORIGINS: "http://localhost:5173", OPENROUTER_API_KEY: "verify-fake-openrouter-key",
 });

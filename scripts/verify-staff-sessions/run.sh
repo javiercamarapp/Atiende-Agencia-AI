@@ -23,8 +23,7 @@ done
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$HERE/../.." && pwd)"
 WORKDIR="$(mktemp -d)"
-# Puerto aleatorio (mismo criterio que verify-citas-whatsapp-config-sesion-sistema/
-# run.sh) -- varios verify-*/ corren en paralelo entre distintos constructores en
+# Puerto aleatorio -- varios verify-*/ corren en paralelo entre distintos constructores en
 # esta Mac; un puerto fijo colisionaría con otro run.sh activo al mismo tiempo.
 PGPORT=$(( (RANDOM % 20000) + 40000 ))
 PGDATA="$WORKDIR/pgdata"

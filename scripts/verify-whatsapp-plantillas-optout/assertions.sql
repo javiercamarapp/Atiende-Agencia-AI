@@ -7,7 +7,6 @@
 --       APROBADA de la organizacion pedida (cross-tenant), y 42501 para staff y anon.
 --   (C) core.reactivar_supresion_baja (ALTA): quita solo la baja voluntaria (motivo 'baja'), nunca quejas/rebotes/ARCO;
 --       idempotente, solo-sistema (42501 staff/anon) y hash invalido 22023.
---   (D) citas.ultimo_mensaje_entrante: marca de tiempo de la ultima entrada por organizacion; solo-sistema.
 --
 -- Cada escenario va en su propio begin; ... rollback; (el gate run-gate.mjs los ejecuta como conexiones independientes).
 
@@ -15,8 +14,8 @@
 -- Fixtures (se confirman fuera de los escenarios).
 -- ============================================================================
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-0000000e3101', 'citas', 'Org PL31 (A)', 'org-pl31-a'),
-  ('00000000-0000-0000-0000-0000000e3102', 'citas', 'Org PL31 (B, cross-tenant)', 'org-pl31-b')
+  ('00000000-0000-0000-0000-0000000e3101', 'restaurantes', 'Org PL31 (A)', 'org-pl31-a'),
+  ('00000000-0000-0000-0000-0000000e3102', 'restaurantes', 'Org PL31 (B, cross-tenant)', 'org-pl31-b')
 on conflict do nothing;
 
 insert into core.staff_user (id, email, full_name, created_via) values
@@ -33,16 +32,16 @@ on conflict do nothing;
 
 -- A tiene una plantilla aprobada y una en borrador; B tiene una aprobada con OTRO nombre para el mismo evento.
 insert into core.whatsapp_plantilla (organization_id, vertical, evento, nombre, idioma, variables, estado) values
-  ('00000000-0000-0000-0000-0000000e3101', 'citas', 'appointment.reminder_24h', 'recordatorio_cita_a', 'es_MX', array['nombre', 'fecha', 'hora'], 'aprobada'),
-  ('00000000-0000-0000-0000-0000000e3101', 'citas', 'waitlist.slot_offered', 'hueco_lista_espera_a', 'es_MX', array['nombre'], 'borrador'),
-  ('00000000-0000-0000-0000-0000000e3102', 'citas', 'appointment.reminder_24h', 'recordatorio_cita_b', 'es_MX', array['nombre', 'hora'], 'aprobada')
+  ('00000000-0000-0000-0000-0000000e3101', 'restaurantes', 'appointment.reminder_24h', 'recordatorio_cita_a', 'es_MX', array['nombre', 'fecha', 'hora'], 'aprobada'),
+  ('00000000-0000-0000-0000-0000000e3101', 'restaurantes', 'waitlist.slot_offered', 'hueco_lista_espera_a', 'es_MX', array['nombre'], 'borrador'),
+  ('00000000-0000-0000-0000-0000000e3102', 'restaurantes', 'appointment.reminder_24h', 'recordatorio_cita_b', 'es_MX', array['nombre', 'hora'], 'aprobada')
 on conflict do nothing;
 
 -- Lista de supresion de plataforma: 1 = solo baja voluntaria; 2 = solo queja; 3 = baja y queja.
 insert into core.supresion_contacto (tipo, valor_hash, motivo, origen) values
-  ('telefono', encode(sha256(convert_to('atiende:supresion:v1:telefono:+5219981110001', 'UTF8')), 'hex'), 'baja', 'whatsapp.citas'),
+  ('telefono', encode(sha256(convert_to('atiende:supresion:v1:telefono:+5219981110001', 'UTF8')), 'hex'), 'baja', 'whatsapp.restaurantes'),
   ('telefono', encode(sha256(convert_to('atiende:supresion:v1:telefono:+5219981110002', 'UTF8')), 'hex'), 'queja', 'superadmin'),
-  ('telefono', encode(sha256(convert_to('atiende:supresion:v1:telefono:+5219981110003', 'UTF8')), 'hex'), 'baja', 'whatsapp.citas'),
+  ('telefono', encode(sha256(convert_to('atiende:supresion:v1:telefono:+5219981110003', 'UTF8')), 'hex'), 'baja', 'whatsapp.restaurantes'),
   ('telefono', encode(sha256(convert_to('atiende:supresion:v1:telefono:+5219981110003', 'UTF8')), 'hex'), 'queja', 'superadmin')
 on conflict do nothing;
 
@@ -62,7 +61,7 @@ begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e3111', true);
 insert into core.whatsapp_plantilla (organization_id, vertical, evento, nombre, variables, estado, creado_por)
-values ('00000000-0000-0000-0000-0000000e3101', 'citas', 'waitlist.slot_available_broadcast', 'hueco_difusion_a', array['nombre'], 'borrador', '00000000-0000-0000-0000-0000000e3111');
+values ('00000000-0000-0000-0000-0000000e3101', 'restaurantes', 'waitlist.slot_available_broadcast', 'hueco_difusion_a', array['nombre'], 'borrador', '00000000-0000-0000-0000-0000000e3111');
 select count(*)::int as alta_propia_deberia_ser_1 from core.whatsapp_plantilla where nombre = 'hueco_difusion_a';
 rollback;
 
@@ -87,7 +86,7 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e3113
 do $$
 begin
   insert into core.whatsapp_plantilla (organization_id, vertical, evento, nombre, creado_por)
-  values ('00000000-0000-0000-0000-0000000e3101', 'citas', 'evento.intruso', 'plantilla_intrusa', '00000000-0000-0000-0000-0000000e3113');
+  values ('00000000-0000-0000-0000-0000000e3101', 'restaurantes', 'evento.intruso', 'plantilla_intrusa', '00000000-0000-0000-0000-0000000e3113');
   raise exception 'BLOQUEANTE: se esperaba 42501 al insertar en la organizacion de otro tenant pero tuvo exito';
 exception
   when sqlstate '42501' then null;
@@ -132,7 +131,7 @@ rollback;
 begin;
 do $$
 begin
-  insert into core.whatsapp_plantilla (organization_id, vertical, evento, nombre) values ('00000000-0000-0000-0000-0000000e3101', 'citas', 'evento.malo', 'Nombre Con Espacios');
+  insert into core.whatsapp_plantilla (organization_id, vertical, evento, nombre) values ('00000000-0000-0000-0000-0000000e3101', 'restaurantes', 'evento.malo', 'Nombre Con Espacios');
   raise exception 'BLOQUEANTE: se esperaba 23514 pero el INSERT tuvo exito';
 exception
   when sqlstate '23514' then null;
@@ -143,7 +142,7 @@ rollback;
 begin;
 do $$
 begin
-  insert into core.whatsapp_plantilla (organization_id, vertical, evento, nombre, variables) values ('00000000-0000-0000-0000-0000000e3101', 'citas', 'evento.malo2', 'nombre_ok', array['Nombre']);
+  insert into core.whatsapp_plantilla (organization_id, vertical, evento, nombre, variables) values ('00000000-0000-0000-0000-0000000e3101', 'restaurantes', 'evento.malo2', 'nombre_ok', array['Nombre']);
   raise exception 'BLOQUEANTE: se esperaba 23514 pero el INSERT tuvo exito';
 exception
   when sqlstate '23514' then null;

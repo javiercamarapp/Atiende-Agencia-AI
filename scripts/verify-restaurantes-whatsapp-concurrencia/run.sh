@@ -5,7 +5,7 @@
 # reales de restaurantes. El resto de scripts/verify-restaurantes-*/ corre cada escenario en UNA conexion (y
 # `verify-restaurantes-sql` solo SIMULA la carrera con dos llamadas seguidas).
 #
-# Garantia de que la carrera es real (mismo patron que scripts/verify-citas-concurrencia): una "pistola de salida" (un
+# Garantia de que la carrera es real: una "pistola de salida" (un
 # controlador retiene un advisory lock exclusivo; los N trabajadores se bloquean en el y se comprueba en pg_locks que TODOS
 # esperan) los libera juntos.
 #

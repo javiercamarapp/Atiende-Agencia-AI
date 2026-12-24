@@ -7,7 +7,7 @@ escrituras de SOLO-SISTEMA + 2 lecturas para el back office).
 
 | Función | Qué expone |
 |---|---|
-| `core.list_cron_heartbeats_for_system` / `core.get_outbox_health_for_system` / `core.list_licitaciones_source_runs_for_system` / `core.get_llm_platform_budget_for_system` | Equivalentes de SOLO-SISTEMA (`auth.uid() is null`) de las 4 funciones `*_for_superadmin` ya existentes (Salud operativa/Gasto de API) — el agregador del resumen diario corre en sesión de sistema, así que las originales (atadas a `auth.uid() = p_caller_id`) nunca le devolverían nada. |
+| `core.list_cron_heartbeats_for_system` / `core.get_outbox_health_for_system` / `core.get_llm_platform_budget_for_system` | Equivalentes de SOLO-SISTEMA (`auth.uid() is null`) de las funciones `*_for_superadmin` ya existentes (Salud operativa/Gasto de API) — el agregador del resumen diario corre en sesión de sistema, así que las originales (atadas a `auth.uid() = p_caller_id`) nunca le devolverían nada. |
 | `core.get_llm_usage_total_for_system` / `core.list_llm_usage_top_organizaciones_for_system` | Gasto de LLM del día (total de plataforma + top organizaciones). |
 | `core.get_organizaciones_staff_nuevos_for_system` / `core.get_prospectos_agregado_for_system` / `core.get_facturacion_agregado_for_system` / `core.count_break_glass_abiertos_for_system` | Secciones nuevas del resumen — todas filtran por la ventana `[p_desde, p_hasta)` de un día calendario en America/Mexico_City, resuelta en TS (`apps/api/src/resumen-diario/motor.ts::ventanaDiaMexico`). |
 | `core.list_platform_superadmin_emails_for_system` | Destinatarios reales del correo del resumen. |
@@ -20,10 +20,10 @@ escrituras de SOLO-SISTEMA + 2 lecturas para el back office).
 
 1. **Las 11 funciones `*_for_system`**: una sesión de SISTEMA (`auth.uid()`
    null) SÍ puede leer — verificado contra datos reales sembrados (un latido
-   de cron, las 6 colas de mensajería, una corrida de licitaciones, el tope
+   de cron, la cola de mensajería, el tope
    semilla de $1000 USD/mes de plataforma, un gasto de LLM real registrado
    vía `core.record_llm_usage`, una organización/staff/prospecto/factura
-   dentro y fuera de la ventana de prueba, un acceso break-glass real, el
+   dentro y fuera de la ventana de prueba, el
    correo real de un superadmin). Una sesión **REAL** (`auth.uid()` de un
    superadmin de verdad) es RECHAZADA con `42501` — nunca solo un chequeo de
    rol en la capa TS; `anon` no puede ni ejecutar (sin GRANT).
@@ -111,9 +111,8 @@ escrituras de SOLO-SISTEMA + 2 lecturas para el back office).
 
 ## Por qué esto importa
 
-`core.daily_ops_summary`/`core.cron_heartbeat`/las 6 tablas
-`messaging_outbox`/`licitaciones.source_run`/`core.organization_billing`/
-`core.prospecto`/`rentas.break_glass_session` no tienen GRANT directo a
+`core.daily_ops_summary`/`core.cron_heartbeat`/`restaurantes.messaging_outbox`/`core.organization_billing`/
+`core.prospecto` no tienen GRANT directo a
 `authenticated` para este feature — sin la atadura a `auth.uid()` dentro de
 cada función `security definer`, cualquier sesión `authenticated` real
 (staff de CUALQUIER organización) podría haber llamado estas funciones por

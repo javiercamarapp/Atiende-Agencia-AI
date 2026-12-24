@@ -7,8 +7,7 @@
 --      `auth.uid()`, nunca de un parámetro -- sin sesión autenticada (`auth.uid()`
 --      NULL, la sesión de sistema), la función RECHAZA en vez de insertar un actor
 --      NULL.
---   2. Rol suficiente (nace validado desde el día uno, a diferencia de
---      rentas.record_audit_log): SOLO owner/admin/staff (MANAGER_ROLES) pueden
+--   2. Rol suficiente (validado desde el día uno): SOLO owner/admin/staff (MANAGER_ROLES) pueden
 --      escribir -- un "repartidor" con membership REAL en la organización es
 --      RECHAZADO, aunque pertenezca a esa misma organización.
 --   3. Cross-tenant: un actor autenticado real que NO pertenece a la organización
@@ -32,8 +31,7 @@
 --      INSERT (desde el día uno, ver el comentario de cabecera de
 --      `restaurantes.record_audit_log`).
 --  10. Orden TOTAL determinista dentro de UNA transacción y paginación por offset
---      ESTABLE sobre ese empate (`seq` ya vive en la migración 019 -- a diferencia
---      de rentas, nunca hace falta una segunda migración para esto).
+--      ESTABLE sobre ese empate (`seq` ya vive en la migración 019).
 --  11. Esquema de PRODUCCIÓN a medio migrar (019 no aplicada -- "REGLA DURA DE
 --      COMPATIBILIDAD CON LA BASE SIN MIGRAR" del AGENTS.md de esta fase): el SQL
 --      REAL de las dos sentencias que `PostgresRestaurantesRepository` emite
@@ -48,7 +46,7 @@
 --      `packages/domain-restaurantes/tests/audit-log-savepoint.spec.ts`.
 --
 -- Run vía ./run.sh -- ver ese archivo para cómo se levanta el Postgres efímero + el
--- mock mínimo de plataforma (mismo patrón que scripts/verify-rentas-bitacora-auditoria/).
+-- mock mínimo de plataforma.
 --
 -- Cada escenario corre en su propio `begin; ... rollback;` -- nada de esto persiste
 -- (salvo las fixtures de arriba, insertadas directo como el superusuario que corre
@@ -129,7 +127,7 @@ from restaurantes.audit_log where entity_id = '00000000-0000-0000-0000-000000000
 rollback;
 
 \echo ''
-\echo '=== 2) rol suficiente (nace validado desde el dia uno, a diferencia de rentas) ==='
+\echo '=== 2) rol suficiente (validado desde el dia uno) ==='
 \echo ''
 
 \echo '--- 3. staff real (MANAGER_ROLES, no solo owner/admin) SI puede escribir ---'
@@ -308,7 +306,7 @@ rollback;
 \echo ''
 \echo '=== 11) orden TOTAL determinista dentro de UNA transaccion + paginacion estable (seq desde el dia uno) ==='
 \echo ''
-\echo 'Bug real que esto previene (ya corregido para rentas en el PR #173, r6): now()'
+\echo 'Bug real que esto previene: now()'
 \echo '(created_at) es CONSTANTE dentro de una transaccion de Postgres -- varias filas'
 \echo 'de bitacora escritas en la MISMA transaccion (una accion de staff que audita 2+'
 \echo 'cambios, o un batch) quedarian con el MISMO created_at sin un desempate. Aqui'
@@ -317,14 +315,12 @@ rollback;
 \echo 'orden TOTAL exacto desde el dia uno.'
 \echo ''
 
--- Corrección aplicada desde el diseño (no en revisión, a diferencia de rentas #173):
--- la premisa (mismo created_at) y el orden exacto se combinan en UN SOLO booleano
+-- La premisa (mismo created_at) y el orden exacto se combinan en UN SOLO booleano
 -- con un UNICO alias `deberia_ser_N` -- `scripts/verify-real-postgres-ci/run-gate.mjs`
 -- solo evalua automaticamente el PRIMER alias `deberia_ser_N` de cada bloque
 -- (ver su propio comentario de cabecera, "aisla ... hasta el alias objetivo"); dos
 -- alias en el mismo bloque dejaria el segundo (el que de verdad importa, el orden
--- exacto) sin verificar en el gate automatico -- exactamente el hallazgo no
--- bloqueante que la revision r6 de rentas señaló sobre su propio escenario 17.
+-- exacto) sin verificar en el gate automatico.
 \echo '--- 21. 5 filas de la MISMA transaccion (mismo created_at) -- el orden exacto por seq desc es siempre orden-5..orden-1 (premisa + orden combinados en un solo booleano) ---'
 begin;
 set local role authenticated;

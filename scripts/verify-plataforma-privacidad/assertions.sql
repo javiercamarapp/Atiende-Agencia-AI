@@ -45,8 +45,7 @@ insert into core.membership (user_id, organization_id, property_ids, platform_ro
   ('00000000-0000-0000-0000-0000000f5a03', '00000000-0000-0000-0000-0000000f5a00', null, 'member', 'staff'),
   ('00000000-0000-0000-0000-0000000f5b01', '00000000-0000-0000-0000-0000000f5b00', null, 'owner', 'owner')
 on conflict do nothing;
--- Solicitudes ARCO (todas de restaurantes: Atiende es solo restaurantes desde el 21-dic-2026 y las de citas/hoteles se fueron con
--- sus esquemas, migracion 0107). Organizacion A: 6 = en proceso a tiempo, pendiente de confirmar, recibida del telefono ...002 que
+-- Solicitudes ARCO. Organizacion A: 6 = en proceso a tiempo, pendiente de confirmar, recibida del telefono ...002 que
 -- protege su conversacion, dos recibidas vencidas y una recibida a tiempo. Organizacion B: una recibida a tiempo.
 insert into restaurantes.data_rights_requests (organization_id, customer_phone, right_type, channel, status, confirmed_at, response_due_at, execution_due_at) values
   ('00000000-0000-0000-0000-0000000f5a00', '+521555000901', 'acceso', 'whatsapp', 'recibida', now() - interval '30 days', now() - interval '10 days', now() + interval '5 days'),
@@ -243,11 +242,13 @@ select count(*)::int as b12_deberia_ser_0 from core.platform_privacy_overview('0
 rollback;
 
 -- ═══ C) Retencion por organizacion ═══
-\echo 'C1. owner A ve las 5 clases del catalogo (3 de PL-13 + 2 de rentas, migracion rentas 028)'
+\echo 'C1. owner A ve todas las clases del catalogo que no son de la plataforma'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5a01', true);
-select count(*)::int as c1_deberia_ser_5 from core.org_list_retention_policies('00000000-0000-0000-0000-0000000f5a00');
+create temp table _c1 on commit drop as select count(*) as n from core.org_list_retention_policies('00000000-0000-0000-0000-0000000f5a00');
+reset role;
+select ((select n from _c1) = (select count(*) from core.retention_class where vertical <> 'plataforma') and (select n from _c1) >= 2)::int as c1_deberia_ser_1;
 rollback;
 
 \echo 'C2. sin politica ni config de vertical rige el defecto documentado (180 dias)'
@@ -281,9 +282,10 @@ rollback;
 
 \echo 'C6. una clase que gobierna el vertical no admite politica de plataforma'
 begin;
+insert into core.retention_class (data_class, vertical, description, default_days, min_days, max_days, executor) values ('prueba_ejecutor_vertical', 'restaurantes', 'Clase de prueba cuya purga corre el vertical', 30, 0, 365, 'vertical');
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f5a01', true);
-select core.org_set_retention_policy('00000000-0000-0000-0000-0000000f5a00', 'hoteles_identidad_documento', 30) as should_fail;
+select core.org_set_retention_policy('00000000-0000-0000-0000-0000000f5a00', 'prueba_ejecutor_vertical', 30) as should_fail;
 rollback;
 
 \echo 'C7. clase desconocida es RECHAZADA'
@@ -566,9 +568,10 @@ rollback;
 
 \echo 'E16. una clase que corre el vertical responde sin_ejecutor y no borra nada'
 begin;
+insert into core.retention_class (data_class, vertical, description, default_days, min_days, max_days, executor) values ('prueba_ejecutor_vertical', 'restaurantes', 'Clase de prueba cuya purga corre el vertical', 30, 0, 365, 'vertical');
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select (out_status = 'sin_ejecutor' and out_rows_affected = 0)::int as e16_deberia_ser_1 from core.system_run_retention_purge('00000000-0000-0000-0000-0000000f5a00', 'hoteles_identidad_documento', false, 500);
+select (out_status = 'sin_ejecutor' and out_rows_affected = 0)::int as e16_deberia_ser_1 from core.system_run_retention_purge('00000000-0000-0000-0000-0000000f5a00', 'prueba_ejecutor_vertical', false, 500);
 rollback;
 
 \echo 'E17. clase desconocida es RECHAZADA'
@@ -953,9 +956,9 @@ begin;
 select count(*)::int as g_rls_deberia_ser_0 from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'core' and c.relname in ('retention_class','retention_policy','purge_hold','purge_run_log','privacy_notice_version','privacy_notice_acceptance') and not c.relrowsecurity;
 rollback;
 
-\echo 'G. el catalogo trae las 3 clases con sus rangos documentados'
+\echo 'G. el catalogo trae las 2 clases de restaurantes con sus rangos documentados'
 begin;
-select count(*)::int as g_catalogo_deberia_ser_3 from core.retention_class where (data_class = 'restaurantes_whatsapp_conversaciones' and default_days = 180 and min_days = 30 and max_days = 1095 and executor = 'plataforma') or (data_class = 'restaurantes_voz_transcripciones' and default_days = 30 and min_days = 0 and max_days = 365 and executor = 'plataforma') or (data_class = 'hoteles_identidad_documento' and default_days = 30 and min_days = 0 and max_days = 365 and executor = 'vertical');
+select count(*)::int as g_catalogo_deberia_ser_2 from core.retention_class where (data_class = 'restaurantes_whatsapp_conversaciones' and default_days = 180 and min_days = 30 and max_days = 1095 and executor = 'plataforma') or (data_class = 'restaurantes_voz_transcripciones' and default_days = 30 and min_days = 0 and max_days = 365 and executor = 'plataforma');
 rollback;
 
 \echo 'verify-plataforma-privacidad: fin de los escenarios'

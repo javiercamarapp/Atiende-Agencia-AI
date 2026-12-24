@@ -12,7 +12,7 @@ funciones de back office de `0010_llm_usage_budget_schema.sql`) reciben
 
 ## Qué demuestra
 
-`supabase/config.toml::api.schemas = ["public","core","restaurantes","hoteles"]`
+`supabase/config.toml::api.schemas = ["public","core","restaurantes"]`
 expone el schema `core` por PostgREST, y las 12 funciones tienen
 `grant execute ... to authenticated`. Antes de este fix, cualquier sesión
 `authenticated` (staff de CUALQUIER tenant — no solo el propio superadmin — o
@@ -27,8 +27,7 @@ las invocaba) podía llamarlas pasando el UUID de un superadmin real como
   y las demás de `0010_llm_usage_budget_schema.sql`).
 - Escribir en nombre del superadmin suplantado: crear/editar prospectos
   (`create_prospecto_for_superadmin`/`update_prospecto_for_superadmin`),
-  ganar membership real en organizaciones demo
-  (`ensure_demo_access_for_superadmin`), o fijar el tope mensual de gasto de
+  o fijar el tope mensual de gasto de
   LLM de cualquier organización o de plataforma completa
   (`set_llm_org_monthly_cap_for_superadmin`/
   `set_llm_platform_monthly_cap_for_superadmin`).

@@ -13,7 +13,7 @@
 --   - staff-resumen-a: staff REAL (member normal) de org-resumen, sin
 --     ninguna autoridad de superadmin.
 --   - superadmin-resumen: superadmin REAL (fila en core.platform_superadmin).
---   - org-resumen: organización real de vertical 'licitaciones', con
+--   - org-resumen: organización real, con
 --     staff-resumen-a como 'member'.
 insert into core.staff_user (id, email, full_name, created_via) values
   ('00000000-0000-0000-0000-0000000000f1', 'staff-resumen-a@example.com', 'Staff Resumen A', 'seed'),
@@ -25,7 +25,7 @@ insert into core.platform_superadmin (staff_user_id) values
 on conflict do nothing;
 
 insert into core.organization (id, vertical, name, slug, created_at) values
-  ('00000000-0000-0000-0000-0000000000f9', 'licitaciones', 'Org Resumen', 'org-resumen', now() - interval '30 days')
+  ('00000000-0000-0000-0000-0000000000f9', 'restaurantes', 'Org Resumen', 'org-resumen', now() - interval '30 days')
 on conflict do nothing;
 
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
@@ -42,7 +42,7 @@ on conflict do nothing;
 -- vs. uno viejo (fuera de la ventana) -- para verificar que
 -- get_organizaciones_staff_nuevos_for_system SÍ filtra por ventana.
 insert into core.organization (id, vertical, name, slug, created_at) values
-  ('00000000-0000-0000-0000-0000000000fb', 'hoteles', 'Org Nueva De Hoy', 'org-nueva-de-hoy', '2026-06-15T12:00:00Z')
+  ('00000000-0000-0000-0000-0000000000fb', 'restaurantes', 'Org Nueva De Hoy', 'org-nueva-de-hoy', '2026-06-15T12:00:00Z')
 on conflict do nothing;
 insert into core.staff_user (id, email, full_name, created_via, created_at) values
   ('00000000-0000-0000-0000-0000000000fc', 'staff-nuevo-de-hoy@example.com', 'Staff Nuevo De Hoy', 'seed', '2026-06-15T12:00:00Z')
@@ -52,18 +52,18 @@ on conflict do nothing;
 -- estado HOY (creado antes, actualizado dentro de ventana), uno sin
 -- movimiento desde hace mucho en estado NO terminal.
 insert into core.prospecto (id, empresa, vertical, estado, created_at, updated_at) values
-  ('00000000-0000-0000-0000-0000000000fd', 'Prospecto Alta De Hoy', 'hoteles', 'nuevo', '2026-06-15T10:00:00Z', '2026-06-15T10:00:00Z'),
-  ('00000000-0000-0000-0000-0000000000fe', 'Prospecto Cambio De Hoy', 'hoteles', 'demo', '2026-05-01T10:00:00Z', '2026-06-15T11:00:00Z'),
-  ('00000000-0000-0000-0000-0000000000ff', 'Prospecto Abandonado', 'hoteles', 'contactado', '2025-01-01T10:00:00Z', '2025-01-01T10:00:00Z')
+  ('00000000-0000-0000-0000-0000000000fd', 'Prospecto Alta De Hoy', 'restaurantes', 'nuevo', '2026-06-15T10:00:00Z', '2026-06-15T10:00:00Z'),
+  ('00000000-0000-0000-0000-0000000000fe', 'Prospecto Cambio De Hoy', 'restaurantes', 'demo', '2026-05-01T10:00:00Z', '2026-06-15T11:00:00Z'),
+  ('00000000-0000-0000-0000-0000000000ff', 'Prospecto Abandonado', 'restaurantes', 'contactado', '2025-01-01T10:00:00Z', '2025-01-01T10:00:00Z')
 on conflict do nothing;
 
 -- Facturación: una organización que pasó a 'activa' HOY (alta) y otra
 -- 'cancelada' HOY (baja), más un total 'pago_pendiente' fuera de la ventana
 -- (no cuenta como "moroso nuevo", pero sí en el total vigente).
 insert into core.organization (id, vertical, name, slug, created_at) values
-  ('00000000-0000-0000-0000-00000000010a', 'hoteles', 'Org Alta Facturacion', 'org-alta-facturacion', now() - interval '60 days'),
-  ('00000000-0000-0000-0000-00000000010b', 'hoteles', 'Org Baja Facturacion', 'org-baja-facturacion', now() - interval '60 days'),
-  ('00000000-0000-0000-0000-00000000010c', 'hoteles', 'Org Morosa Vieja', 'org-morosa-vieja', now() - interval '60 days')
+  ('00000000-0000-0000-0000-00000000010a', 'restaurantes', 'Org Alta Facturacion', 'org-alta-facturacion', now() - interval '60 days'),
+  ('00000000-0000-0000-0000-00000000010b', 'restaurantes', 'Org Baja Facturacion', 'org-baja-facturacion', now() - interval '60 days'),
+  ('00000000-0000-0000-0000-00000000010c', 'restaurantes', 'Org Morosa Vieja', 'org-morosa-vieja', now() - interval '60 days')
 on conflict do nothing;
 insert into core.organization_billing (organization_id, status, seats, updated_at) values
   ('00000000-0000-0000-0000-00000000010a', 'activa', 3, '2026-06-15T09:00:00Z'),
@@ -74,7 +74,7 @@ on conflict (organization_id) do update set status = excluded.status, updated_at
 -- Gasto de LLM real del día, vía la RPC de sistema real (mismo camino que
 -- production/llm-usage-gateway-adapters.ts) -- nunca un INSERT directo, para
 -- probar el camino real de escritura también.
-select core.record_llm_usage('00000000-0000-0000-0000-0000000000f9', 'licitaciones', 'licitaciones:requirement_extractor', 'anthropic', 'claude-test', 'interactive', 1000, 200, 15000, false);
+select core.record_llm_usage('00000000-0000-0000-0000-0000000000f9', 'restaurantes', 'restaurantes:clasificador', 'anthropic', 'claude-test', 'interactive', 1000, 200, 15000, false);
 
 -- ═══ core.list_cron_heartbeats_for_system ═══
 
@@ -100,7 +100,7 @@ rollback;
 
 -- ═══ core.get_outbox_health_for_system ═══
 
-\echo '=== 4. get_outbox_health_for_system: sesion de sistema ve la cola real que queda (restaurantes; rentas se retiro en la 0103 y las demas en la 0105) ==='
+\echo '=== 4. get_outbox_health_for_system: sesion de sistema ve la cola real (restaurantes) ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
@@ -213,9 +213,9 @@ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000f3
 select * from core.get_facturacion_agregado_for_system('2026-06-15T00:00:00Z', '2026-06-16T00:00:00Z') as should_fail;
 rollback;
 
--- ═══ core.count_break_glass_abiertos_for_system -- el break-glass solo existio en rentas (retirada; 0103) ═══
+-- ═══ core.count_break_glass_abiertos_for_system ═══
 
-\echo '=== 21. count_break_glass_abiertos_for_system: sesion de sistema corre y da 0 (no hay break-glass en ninguna vertical desde la 0103) ==='
+\echo '=== 21. count_break_glass_abiertos_for_system: sesion de sistema corre y da 0 ==='
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);

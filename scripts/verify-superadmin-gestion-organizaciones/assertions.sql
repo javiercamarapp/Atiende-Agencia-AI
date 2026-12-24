@@ -26,10 +26,10 @@
 --   O5 e7004: suspendida, sin contrato
 insert into core.organization (id, vertical, name, slug, status) values
   ('00000000-0000-0000-0000-0000000e7000', 'restaurantes', 'Org O1 gestion', 'org-go-1', 'active'),
-  ('00000000-0000-0000-0000-0000000e7001', 'hoteles', 'Org O2 gestion', 'org-go-2', 'active'),
-  ('00000000-0000-0000-0000-0000000e7002', 'citas', 'Org O3 gestion', 'org-go-3', 'active'),
-  ('00000000-0000-0000-0000-0000000e7003', 'rentas', 'Org O4 gestion', 'org-go-4', 'trial'),
-  ('00000000-0000-0000-0000-0000000e7004', 'despachos', 'Org O5 gestion', 'org-go-5', 'suspended')
+  ('00000000-0000-0000-0000-0000000e7001', 'restaurantes', 'Org O2 gestion', 'org-go-2', 'active'),
+  ('00000000-0000-0000-0000-0000000e7002', 'restaurantes', 'Org O3 gestion', 'org-go-3', 'active'),
+  ('00000000-0000-0000-0000-0000000e7003', 'restaurantes', 'Org O4 gestion', 'org-go-4', 'trial'),
+  ('00000000-0000-0000-0000-0000000e7004', 'restaurantes', 'Org O5 gestion', 'org-go-5', 'suspended')
 on conflict do nothing;
 
 insert into core.property (id, organization_id, vertical, name, status) values
@@ -345,10 +345,10 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000e7100', true);
-create temp table _a on commit drop as select (core.request_org_admin_action('00000000-0000-0000-0000-0000000e7100', 'alta', null, '{"vertical":"citas","name":"Clinica Nueva","slug":"clinica-nueva-go"}', 'Cliente nuevo cerrado por ventas, se da de alta su organizacion.')).id as id;
+create temp table _a on commit drop as select (core.request_org_admin_action('00000000-0000-0000-0000-0000000e7100', 'alta', null, '{"vertical":"restaurantes","name":"Restaurante Nuevo","slug":"resto-nuevo-go"}', 'Cliente nuevo cerrado por ventas, se da de alta su organizacion.')).id as id;
 select core.confirm_org_admin_action('00000000-0000-0000-0000-0000000e7100', (select id from _a));
 reset role;
-select count(*) as deberia_ser_1 from core.organization where slug = 'clinica-nueva-go' and status = 'trial';
+select count(*) as deberia_ser_1 from core.organization where slug = 'resto-nuevo-go' and status = 'trial';
 rollback;
 
 -- ═══════════════════════════════════════════════════════════════════════════

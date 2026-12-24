@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Verificación manual, opt-in, contra un Postgres LOCAL real -- mismo patrón EXACTO
-# que scripts/verify-rentas-break-glass/run.sh (ver ese archivo para el porqué de
-# cada paso). Se agrega para ejercitar contra Postgres real el ÚNICO hueco real que
+# Verificación manual, opt-in, contra un Postgres LOCAL real. Se agrega para ejercitar contra Postgres real el ÚNICO hueco real que
 # la auditoría del 18-sep señaló para restaurantes: los 443 tests de
 # domain-restaurantes corren SIEMPRE contra el repositorio en memoria, nunca contra
 # el repositorio Postgres real (postgres-repository.ts) — RPC/RLS/GRANT reales

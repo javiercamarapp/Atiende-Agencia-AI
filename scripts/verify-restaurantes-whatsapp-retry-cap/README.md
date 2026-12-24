@@ -3,10 +3,8 @@
 Verificación, contra un Postgres **real**, de
 `packages/domain-restaurantes/migrations/020_whatsapp_retry_cap.sql`: cierra el
 hueco de Fase 2 (integridad) — "los reintentos de WhatsApp entrante no tienen
-tope, y cada reintento de Meta vuelve a gastar un turno de LLM". Mismo diseño
-exacto que `scripts/verify-hoteles-whatsapp-retry-cap/` (ver su README para el
-detalle completo de cada escenario) sobre `restaurantes.claim_whatsapp_message` y
-`organization_id` en vez de `property_id`.
+tope, y cada reintento de Meta vuelve a gastar un turno de LLM". Prueba
+`restaurantes.claim_whatsapp_message`.
 
 ## Qué demuestra (9 escenarios)
 

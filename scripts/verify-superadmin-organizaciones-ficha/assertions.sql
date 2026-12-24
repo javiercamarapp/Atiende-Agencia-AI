@@ -3,9 +3,8 @@
 --
 --   A) Caller-binding: solo un superadmin real con su propio uid ve algo; staff normal, uid ajeno, sesion de sistema -> CERO filas;
 --      anon no ejecuta nada (sin GRANT).
---   B) Checklist por vertical: organizacion completa 6/6; organizacion vacia con pendientes; despachos (desde 0074: clientes con ficha
---      y CFDI importados como catalogo y primera operacion)
---      -> 'no_se_pudo_medir' con razon, NUNCA 'pendiente'; una fuente ausente (tabla renombrada) tambien -> no_se_pudo_medir.
+--   B) Checklist por vertical: organizacion completa 6/6; organizacion vacia con todo pendiente; una fuente ausente (tabla renombrada)
+--      -> 'no_se_pudo_medir' con razon, NUNCA 'pendiente'.
 --   C) Aislamiento entre organizaciones: las operaciones, el menu y el WhatsApp de una organizacion no cuentan en otra.
 --   D) Metricas a 30 dias: la ventana excluye lo viejo (operaciones y costo), la 'primera operacion' mira toda la historia.
 --   E) Ficha 360: bloques con datos reales, sin nombre/correo de personas, organizacion inexistente -> cero filas.
@@ -20,12 +19,11 @@
 \pset pager off
 
 -- Fixtures (como dueño, sin pasar por las funciones).
---   F1 f2000 restaurantes COMPLETA (6/6)        F2 f2001 citas vacia            F3 f2002 despachos
+--   F1 f2000 restaurantes COMPLETA (6/6)        F2 f2001 restaurantes VACIA
 --   F4 f2003 restaurantes con 3 pedidos y nada mas (ruido para el aislamiento)   F5 f2004 restaurantes COMPLETA pero de hace 90 dias
 insert into core.organization (id, vertical, name, slug, status, created_at) values
   ('00000000-0000-0000-0000-0000000f2000', 'restaurantes', 'Org F1 ficha', 'org-of-1', 'active', now() - interval '5 days'),
-  ('00000000-0000-0000-0000-0000000f2001', 'citas', 'Org F2 ficha', 'org-of-2', 'active', now() - interval '5 days'),
-  ('00000000-0000-0000-0000-0000000f2002', 'despachos', 'Org F3 ficha', 'org-of-3', 'active', now() - interval '5 days'),
+  ('00000000-0000-0000-0000-0000000f2001', 'restaurantes', 'Org F2 ficha', 'org-of-2', 'active', now() - interval '5 days'),
   ('00000000-0000-0000-0000-0000000f2003', 'restaurantes', 'Org F4 ficha', 'org-of-4', 'active', now() - interval '5 days'),
   ('00000000-0000-0000-0000-0000000f2004', 'restaurantes', 'Org F5 ficha', 'org-of-5', 'active', now() - interval '90 days')
 on conflict do nothing;
@@ -44,12 +42,11 @@ insert into core.staff_user (id, email, full_name, created_via) values
 on conflict do nothing;
 insert into core.platform_superadmin (staff_user_id) values ('00000000-0000-0000-0000-0000000f2100') on conflict do nothing;
 
--- Membresias: F1 y F5 con 2 personas (staff invitado); F2/F3 con 1; F4 con 1.
+-- Membresias: F1 y F5 con 2 personas (staff invitado); F2 y F4 con 1.
 insert into core.membership (user_id, organization_id, property_ids, platform_role, vertical_role) values
   ('00000000-0000-0000-0000-0000000f2101', '00000000-0000-0000-0000-0000000f2000', null, 'owner', 'staff'),
   ('00000000-0000-0000-0000-0000000f2102', '00000000-0000-0000-0000-0000000f2000', null, 'member', 'staff'),
   ('00000000-0000-0000-0000-0000000f2101', '00000000-0000-0000-0000-0000000f2001', null, 'owner', 'staff'),
-  ('00000000-0000-0000-0000-0000000f2101', '00000000-0000-0000-0000-0000000f2002', null, 'owner', 'staff'),
   ('00000000-0000-0000-0000-0000000f2101', '00000000-0000-0000-0000-0000000f2003', null, 'owner', 'staff'),
   ('00000000-0000-0000-0000-0000000f2101', '00000000-0000-0000-0000-0000000f2004', null, 'owner', 'staff'),
   ('00000000-0000-0000-0000-0000000f2102', '00000000-0000-0000-0000-0000000f2004', null, 'member', 'staff')
@@ -156,24 +153,12 @@ select (count(*) = 6 and count(*) filter (where estado = 'hecho') = 6) ::int as 
 from core.get_org_onboarding_for_superadmin('00000000-0000-0000-0000-0000000f2100', '00000000-0000-0000-0000-0000000f2000');
 rollback;
 
-\echo 'B2. F2 (citas, vertical retirada en la 0105, fila historica): sin pasos de whatsapp ni catalogo; la primera operacion ya no se puede medir (sin fuente) y staff, plan y contrato siguen pendientes -- OK'
+\echo 'B2. F2 (restaurante vacio): los 6 pasos salen pendientes, ninguno sin poder medirse -- OK'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f2100', true);
-select (count(*) = 4
-        and count(*) filter (where estado = 'pendiente' and paso in ('staff_invitado', 'plan_asignado', 'contrato_registrado')) = 3
-        and count(*) filter (where paso = 'primera_operacion' and estado = 'no_se_pudo_medir') = 1)::int as deberia_ser_1
+select (count(*) = 6 and count(*) filter (where estado = 'pendiente') = 6)::int as deberia_ser_1
 from core.get_org_onboarding_for_superadmin('00000000-0000-0000-0000-0000000f2100', '00000000-0000-0000-0000-0000000f2001');
-rollback;
-
-\echo 'B3. F3 (despachos, vertical retirada en la 0105, fila historica): sin whatsapp ni catalogo; los primeros CFDI ya no se pueden medir (sin fuente) -- OK'
-begin;
-set local role authenticated;
-select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f2100', true);
-select (count(*) = 4
-        and count(*) filter (where paso in ('whatsapp', 'catalogo')) = 0
-        and count(*) filter (where paso = 'primera_operacion' and estado = 'no_se_pudo_medir') = 1)::int as deberia_ser_1
-from core.get_org_onboarding_for_superadmin('00000000-0000-0000-0000-0000000f2100', '00000000-0000-0000-0000-0000000f2002');
 rollback;
 
 \echo 'B4. una fuente ausente (tabla de WhatsApp renombrada) sale no_se_pudo_medir con fuente_no_migrada, no pendiente -- OK'
@@ -186,13 +171,12 @@ select (count(*) filter (where paso = 'whatsapp' and estado = 'no_se_pudo_medir'
 from core.get_org_onboarding_for_superadmin('00000000-0000-0000-0000-0000000f2100', '00000000-0000-0000-0000-0000000f2004');
 rollback;
 
-\echo 'B5. el resumen x/y de todas las organizaciones: F1 6/6; F2 y F3 (verticales retiradas) 0/4 con 1 no medible -- OK'
+\echo 'B5. el resumen x/y de todas las organizaciones: F1 6/6; F2 (vacia) 0/6 sin ninguno no medible -- OK'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f2100', true);
 select ((select hechos = 6 and total = 6 and no_medibles = 0 from core.get_orgs_onboarding_resumen_for_superadmin('00000000-0000-0000-0000-0000000f2100') where organization_id = '00000000-0000-0000-0000-0000000f2000')
-    and (select hechos = 0 and total = 4 and no_medibles = 1 from core.get_orgs_onboarding_resumen_for_superadmin('00000000-0000-0000-0000-0000000f2100') where organization_id = '00000000-0000-0000-0000-0000000f2001')
-    and (select hechos = 0 and total = 4 and no_medibles = 1 from core.get_orgs_onboarding_resumen_for_superadmin('00000000-0000-0000-0000-0000000f2100') where organization_id = '00000000-0000-0000-0000-0000000f2002'))::int as deberia_ser_1;
+    and (select hechos = 0 and total = 6 and no_medibles = 0 from core.get_orgs_onboarding_resumen_for_superadmin('00000000-0000-0000-0000-0000000f2100') where organization_id = '00000000-0000-0000-0000-0000000f2001'))::int as deberia_ser_1;
 rollback;
 
 -- ═══════════════════════════════════════════════════════════════════════════
@@ -227,12 +211,12 @@ select (llm_30d_micro_usd = 5000 and eventos_30d_micro_usd = 900 and plan_id = '
 from core.get_orgs_metricas_for_superadmin('00000000-0000-0000-0000-0000000f2100', (now() at time zone 'America/Mexico_City')::date) where organization_id = '00000000-0000-0000-0000-0000000f2000';
 rollback;
 
-\echo 'D2. despachos (vertical retirada en la 0105): operaciones sin fuente (null con razon sin_fuente) y sin plan (null sin razon) -- OK'
+\echo 'D2. F2 vacia: 0 operaciones (medidas de verdad, sin razon) y sin plan (null sin razon) -- OK'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000f2100', true);
-select (operaciones_30d is null and operaciones_razon = 'sin_fuente' and plan_id is null and plan_razon is null)::int as deberia_ser_1
-from core.get_orgs_metricas_for_superadmin('00000000-0000-0000-0000-0000000f2100', (now() at time zone 'America/Mexico_City')::date) where organization_id = '00000000-0000-0000-0000-0000000f2002';
+select (operaciones_30d = 0 and operaciones_razon is null and plan_id is null and plan_razon is null)::int as deberia_ser_1
+from core.get_orgs_metricas_for_superadmin('00000000-0000-0000-0000-0000000f2100', (now() at time zone 'America/Mexico_City')::date) where organization_id = '00000000-0000-0000-0000-0000000f2001';
 rollback;
 
 \echo 'D3. F5 (solo un pedido de hace 80 dias): 0 operaciones a 30 dias pero la primera operacion SI esta hecha -- OK'
@@ -335,14 +319,14 @@ select ((select count(*) from _ids1) = 1 and (select count(*) from _ids2) = 0
     and (select count(*) from core.org_onboarding_aviso where organization_id = '00000000-0000-0000-0000-0000000f2000') = 1)::int as deberia_ser_1;
 rollback;
 
-\echo 'F3. las organizaciones con un paso pendiente o no_se_pudo_medir (F2 citas vacia, F3 despachos, F4 sin menu/WhatsApp) NO se marcan -- OK'
+\echo 'F3. las organizaciones con un paso pendiente o no_se_pudo_medir (F2 vacia, F4 sin menu/WhatsApp) NO se marcan -- OK'
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
 select count(*) from core.avisar_organizaciones_listas_for_system();
 reset role;
 select (count(*) = 0)::int as deberia_ser_1 from core.org_onboarding_aviso where organization_id in
-  ('00000000-0000-0000-0000-0000000f2001', '00000000-0000-0000-0000-0000000f2002', '00000000-0000-0000-0000-0000000f2003');
+  ('00000000-0000-0000-0000-0000000f2001', '00000000-0000-0000-0000-0000000f2003');
 rollback;
 
 \echo 'F4. un uid real (aunque sea superadmin) no dispara el marcador: cero filas y no escribe nada -- OK'

@@ -11,7 +11,7 @@
 \pset pager off
 
 insert into core.organization (id, vertical, name, slug) values
-  ('00000000-0000-0000-0000-0000000000b1', 'hoteles', 'Org tokens A', 'org-tokens-a'),
+  ('00000000-0000-0000-0000-0000000000b1', 'restaurantes', 'Org tokens A', 'org-tokens-a'),
   ('00000000-0000-0000-0000-0000000000b2', 'restaurantes', 'Org tokens B (ajena)', 'org-tokens-b')
 on conflict do nothing;
 
@@ -50,7 +50,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select core.record_llm_usage('00000000-0000-0000-0000-0000000000b1', 'hoteles', 'hoteles:data_chat', 'openrouter:openai/gpt-6-luna', 'openai/gpt-6-luna', 'interactive', 100, 50, 12, false);
+select core.record_llm_usage('00000000-0000-0000-0000-0000000000b1', 'restaurantes', 'restaurantes:data_chat', 'openrouter:openai/gpt-6-luna', 'openai/gpt-6-luna', 'interactive', 100, 50, 12, false);
 reset role;
 select tokens_cached as deberia_ser_0 from core.llm_usage_daily where organization_id = '00000000-0000-0000-0000-0000000000b1';
 rollback;
@@ -59,7 +59,7 @@ rollback;
 begin;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '', true);
-select core.record_llm_usage('00000000-0000-0000-0000-0000000000b1', 'hoteles', 'hoteles:data_chat', 'openrouter:openai/gpt-6-luna', 'openai/gpt-6-luna', 'interactive', 100, 50, 12, false, -500, -9);
+select core.record_llm_usage('00000000-0000-0000-0000-0000000000b1', 'restaurantes', 'restaurantes:data_chat', 'openrouter:openai/gpt-6-luna', 'openai/gpt-6-luna', 'interactive', 100, 50, 12, false, -500, -9);
 reset role;
 select tokens_cached + tokens_reasoning as deberia_ser_0 from core.llm_usage_daily where organization_id = '00000000-0000-0000-0000-0000000000b1';
 rollback;
