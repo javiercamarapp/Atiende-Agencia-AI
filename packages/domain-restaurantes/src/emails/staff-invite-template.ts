@@ -12,14 +12,15 @@
 // El correo electrónico del invitado (`c.email`, ver CreateInviteBody de esa
 // ruta) ya pasó por `EMAIL_RE` ahí mismo antes de llegar aquí — nunca se
 // revalida dos veces.
-import { escapeHtml, renderCorreo } from "./layout.ts";
+import { COLOR_ETIQUETA, componerCorreo, escapeHtml } from "./layout.ts";
+import type { CorreoListo } from "./layout.ts";
 
 export type StaffInviteVerticalRole = "owner" | "admin" | "staff" | "repartidor";
 
 const ROLE_LABEL: Record<StaffInviteVerticalRole, string> = {
   owner: "Dueño/a",
   admin: "Administrador/a",
-  staff: "Staff",
+  staff: "Personal",
   repartidor: "Repartidor",
 };
 
@@ -35,35 +36,20 @@ export interface StaffInviteCorreo {
   readonly expiresAtTexto: string;
 }
 
-export interface Correo {
-  readonly asunto: string;
-  readonly html: string;
-  readonly texto: string;
-}
-
-function botonPildoraHtml(url: string, texto: string): string {
-  const href = escapeHtml(url);
-  return `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:6px 0 2px 0;"><tr><td bgcolor="#1D4ED8" style="border-radius:999px;"><a href="${href}" style="display:inline-block;padding:12px 26px;font-family:Inter,-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif;font-size:14px;font-weight:600;color:#ffffff;text-decoration:none;border-radius:999px;">${escapeHtml(texto)}</a></td></tr></table>`;
-}
+export type Correo = CorreoListo;
 
 export function correoInvitacionStaff(c: StaffInviteCorreo): Correo {
-  const roleLabel = ROLE_LABEL[c.verticalRole];
-  const html = renderCorreo({
-    titulo: "Te invitaron a unirte a atiende",
-    preheader: `Acceso como ${roleLabel} — el enlace vence el ${c.expiresAtTexto}`,
-    etiqueta: { texto: "Invitación de staff", color: "#1D4ED8" },
-    parrafosHtml: [
-      `Te invitaron a unirte al panel de restaurantes de <strong>atiende</strong> con el rol <strong>${escapeHtml(roleLabel)}</strong>.`,
-      botonPildoraHtml(c.acceptUrl, "Activar mi cuenta"),
-      `Si el botón no funciona, copia y pega este enlace en tu navegador:<br><span style="word-break:break-all;color:#1D4ED8;">${escapeHtml(c.acceptUrl)}</span>`,
-    ],
-    tabla: { filas: [{ etiqueta: "Rol", valor: roleLabel }, { etiqueta: "Enlace vence", valor: c.expiresAtTexto }] },
-    nota: "Si no esperabas esta invitación, ignora este correo — el enlace deja de funcionar solo cuando vence.",
-    piePorQueLlego: `Recibes este correo porque alguien te invitó a colaborar en atiende con la dirección ${c.email}.`,
+  const rol = ROLE_LABEL[c.verticalRole];
+  return componerCorreo(`Te invitaron a unirte a atiende · ${rol}`, {
+    titulo: "Te invitaron al equipo",
+    preheader: `Activa tu cuenta antes del ${c.expiresAtTexto}.`,
+    imagen: "bienvenida",
+    etiqueta: { texto: "Invitación", color: COLOR_ETIQUETA.azul },
+    parrafosHtml: [`Te invitaron al panel del restaurante en <strong>atiende</strong> con el rol <strong>${escapeHtml(rol)}</strong>. Activa tu cuenta para entrar.`],
+    boton: { texto: "Activar mi cuenta", url: c.acceptUrl },
+    enlaceVisible: true,
+    tabla: { filas: [{ etiqueta: "Cuenta", valor: c.email }, { etiqueta: "Rol", valor: rol }, { etiqueta: "El enlace vence el", valor: c.expiresAtTexto }] },
+    nota: "<strong>¿No esperabas esta invitación?</strong> Ignora este correo: el enlace deja de funcionar cuando vence.",
+    piePorQueLlego: `Recibes este correo porque te invitaron a colaborar en atiende con la dirección ${c.email}.`,
   });
-  return {
-    asunto: `Te invitaron a unirte a atiende · ${roleLabel}`,
-    html,
-    texto: `Te invitaron a unirte al panel de restaurantes de atiende con el rol ${roleLabel}.\nActiva tu cuenta aquí: ${c.acceptUrl}\nEste enlace vence el ${c.expiresAtTexto}.`,
-  };
 }

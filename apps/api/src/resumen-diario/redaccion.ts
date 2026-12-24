@@ -123,7 +123,7 @@ export function redactarPlantillaDeterminista(a: DiarioAgregados): string {
  * SOLO lo que este módulo le manda al LLM -- el JSON de agregados YA
  * calculados tal cual (`DiarioAgregados`), serializado sin transformación
  * adicional. Verificado por diseño (nunca por confianza): `DiarioAgregados`
- * nunca contiene nombre/teléfono/correo de huésped o cliente, ni texto libre
+ * nunca contiene nombre/teléfono/correo de cliente, ni texto libre
  * de un prospecto -- solo conteos, montos, estados y nombres de
  * ORGANIZACIÓN (explícitamente permitidos, ver el comentario de cabecera de
  * la migración). `apps/api/tests/resumen-diario-redaccion.spec.ts` lo
@@ -135,7 +135,7 @@ export function construirPromptLlm(agregados: DiarioAgregados): string {
 }
 
 const SYSTEM_PROMPT_LLM =
-  "Eres un redactor ejecutivo. A partir de un JSON de métricas YA CALCULADAS de una plataforma SaaS B2B, escribe UN SOLO párrafo narrativo en español neutro, claro y directo, dirigido al dueño de la plataforma para que entienda en un minuto cómo amaneció la operación. Reglas estrictas: nunca inventes ni menciones un número que no esté literalmente en el JSON; nunca decidas ni sugieras qué es una alerta o qué tan grave es (esa clasificación ya viene resuelta en el JSON, solo repórtala); nunca recomiendes ninguna acción de negocio; nunca menciones a ningún cliente, huésped o persona por nombre (el JSON no trae nombres de personas, solo de organizaciones, y sí puedes mencionarlas). Responde solo con el párrafo, sin título ni viñetas.";
+  "Eres un redactor ejecutivo. A partir de un JSON de métricas YA CALCULADAS de una plataforma SaaS B2B, escribe UN SOLO párrafo narrativo en español neutro, claro y directo, dirigido al dueño de la plataforma para que entienda en un minuto cómo amaneció la operación. Reglas estrictas: nunca inventes ni menciones un número que no esté literalmente en el JSON; nunca decidas ni sugieras qué es una alerta o qué tan grave es (esa clasificación ya viene resuelta en el JSON, solo repórtala); nunca recomiendes ninguna acción de negocio; nunca menciones a ningún cliente o persona por nombre (el JSON no trae nombres de personas, solo de organizaciones, y sí puedes mencionarlas). Responde solo con el párrafo, sin título ni viñetas.";
 
 /**
  * Intenta redactar el párrafo narrativo vía el gateway dedicado

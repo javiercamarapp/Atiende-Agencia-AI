@@ -11,6 +11,7 @@
 //     (solo numeros y el slug de la organizacion).
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { decidirEnvio, emitirNotificacion, registrarMensaje } from "@atiende/db";
+import { emitirNotificacionConCorreo } from "@atiende/domain-restaurantes";
 import type { MedidorMensajes } from "@atiende/whatsapp-gateway";
 
 export type VerticalMedidor = "restaurantes";
@@ -48,7 +49,7 @@ export function crearMedidorMensajes(db: TenantDbSession, vertical: VerticalMedi
       const eventos = EVENTOS_ORGANIZACION[vertical];
       const eventoOrg = r.cruce === "aviso80" ? eventos.aviso80 : eventos.excedido;
       const eventoSuper = r.cruce === "aviso80" ? EVENTOS_SUPERADMIN.aviso80 : EVENTOS_SUPERADMIN.excedido;
-      await emitirNotificacion(db, { evento: eventoOrg, organizationId: ctx.organizationId, clave, parametros, entidadTipo: "plan_mensajes" });
+      await emitirNotificacionConCorreo(db, { evento: eventoOrg, organizationId: ctx.organizationId, clave, parametros, entidadTipo: "plan_mensajes" });
       await emitirNotificacion(db, { evento: eventoSuper, organizationId: null, clave, parametros: { ...parametros, organizacion: slugCorto(r.slug) }, entidadTipo: "plan_mensajes" });
     },
   };
