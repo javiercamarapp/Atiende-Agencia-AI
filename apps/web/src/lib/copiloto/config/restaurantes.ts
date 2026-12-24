@@ -91,8 +91,8 @@ export const COPILOTO_RESTAURANTES: CopilotoConfigVertical = {
     ],
   },
   sugerencias: SUGERENCIAS_COPILOTO_RESTAURANTES,
-  // Temas alineados con los grupos del panel (equivalencias §3): Ventas, Operación, Menú, Clientes y CFO (5 = una fila en escritorio). Las
-  // preguntas `cfo_*` fuera de la tarjeta CFO tambien exigen `cfo.ver`: a quien no lo tiene se le quitan (ver COPILOTO_RESTAURANTES_SIN_CFO).
+  // Temas alineados con los grupos del panel (equivalencias §3): Ventas, Operación, Menú, Clientes y CFO (5 = una fila en escritorio). Solo lo usa quien
+  // tiene `ventas.ver` (owner/admin), que tambien tiene `cfo.ver`.
   categorias: [
     {
       titulo: "Ventas",
@@ -184,37 +184,4 @@ export const COPILOTO_RESTAURANTES: CopilotoConfigVertical = {
   maxCaracteres: 600,
   textoSinAcceso: "Tu rol no tiene acceso al Copiloto. Pídele acceso al dueño.",
   en: COPILOTO_RESTAURANTES_EN,
-};
-
-/** Chips de quien NO tiene `cfo.ver` (staff): los de siempre, sin ninguna pregunta del CFO. */
-export const SUGERENCIAS_COPILOTO_RESTAURANTES_SIN_CFO: readonly string[] = [
-  "¿Cuánto vendí esta semana?",
-  "¿Cuáles son mis productos más vendidos este mes?",
-  "¿A qué horas tengo más pedidos en los últimos 30 días?",
-  "¿Qué canal me trae más pedidos este mes?",
-  "¿Cuántos clientes recurrentes tuve este mes?",
-];
-
-const sinCfo = <T>(m: Readonly<Record<string, T>>): Record<string, T> => Object.fromEntries(Object.entries(m).filter(([k]) => !k.startsWith("cfo_")));
-
-/** Config para roles sin `cfo.ver`: el servidor tampoco les expone las herramientas `cfo_*` (catalogo por rol), asi que no se les ofrece nada del CFO. */
-export const COPILOTO_RESTAURANTES_SIN_CFO: CopilotoConfigVertical = {
-  ...COPILOTO_RESTAURANTES,
-  textos: { ...COPILOTO_RESTAURANTES.textos, nota: "Solo usa cifras de tu cuenta y te dice de dónde salen. Si no hay dato, te lo dice." },
-  en: {
-    ...COPILOTO_RESTAURANTES_EN,
-    textos: { ...COPILOTO_RESTAURANTES_EN.textos, nota: "It only uses figures from your account and tells you where they come from. If there’s no data, it says so." },
-  },
-  sugerencias: SUGERENCIAS_COPILOTO_RESTAURANTES_SIN_CFO,
-  // Sin la tarjeta CFO y sin las preguntas `cfo_*` de los demas temas; un tema que se queda sin preguntas no se pinta.
-  categorias: COPILOTO_RESTAURANTES.categorias
-    .filter((c) => c.titulo !== "CFO")
-    .map((c) => ({ ...c, preguntas: c.preguntas.filter((q) => !COPILOTO_RESTAURANTES.directas[q]?.tool.startsWith("cfo_")) }))
-    .filter((c) => c.preguntas.length > 0),
-  directas: {
-    ...Object.fromEntries(Object.entries(COPILOTO_RESTAURANTES.directas).filter(([, d]) => !d.tool.startsWith("cfo_"))),
-    "¿Qué canal me trae más pedidos este mes?": { tool: "pedidos_por_canal", args: { periodo: "este_mes" } },
-  },
-  etiquetasHerramienta: sinCfo(COPILOTO_RESTAURANTES.etiquetasHerramienta),
-  rutasFuente: sinCfo(COPILOTO_RESTAURANTES.rutasFuente),
 };

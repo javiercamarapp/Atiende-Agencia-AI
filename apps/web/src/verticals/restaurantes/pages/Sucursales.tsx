@@ -27,7 +27,7 @@ import { esEnlaceCortoDeMaps, fueraDeYucatan, interpretarCoordenadasPegadas, tex
 // + RLS) es el enforcement real.
 const REGLAS_ROLES: ReadonlySet<string> = new Set(["owner", "admin"]);
 
-export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, recargarSucursales }: RestaurantesShellContext) {
+export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, recargarSucursales, capacidades }: RestaurantesShellContext) {
   const t = useT(restaurantesComun, restaurantesSucursales, restaurantesAltaSucursal);
   const { lectura: porActivar, recargar: recargarPorActivar } = usePorActivar(apiBaseUrl, token, orgSlug, REGLAS_ROLES.has(role));
   const [creando, setCreando] = useState(false);
@@ -217,7 +217,7 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
 
               {/* Los agentes de una sucursal que aún no abre no tienen a quién contestar: sus interruptores salen al activarla. */}
               {!pendiente && <div className="mt-3">
-                <ControlesSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={b.propertyId} branchName={b.name} puedeCambiar={REGLAS_ROLES.has(role)} />
+                <ControlesSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={b.propertyId} branchName={b.name} puedeCambiar={REGLAS_ROLES.has(role)} conVoz={capacidades?.voz !== false} />
               </div>}
 
               {editing === b.propertyId ? (

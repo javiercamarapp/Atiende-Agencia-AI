@@ -40,7 +40,6 @@ import {
   TableHeader,
   TableRow,
   Tarjeta,
-  localeActivo,
   useI18n,
 } from "@atiende/ui";
 import { restaurantesResumen } from "@atiende/ui/i18n/restaurantes/resumen";
@@ -55,20 +54,19 @@ import { fetchBandeja } from "../lib/conversaciones-client.ts";
 import { fetchTransferenciasPorVerificar } from "../lib/orders-client.ts";
 import { fetchVozKpi } from "../lib/voz-kpi-client.ts";
 import type { VozKpi } from "../lib/voz-kpi-client.ts";
-import { actividadMasReciente, cuandoEnZona, deltaDe, saludoEnZona } from "../lib/resumen-formato.ts";
+import { actividadMasReciente, cuandoEnZona, deltaDe, fechaLarga, saludoEnZona } from "../lib/resumen-formato.ts";
 import { etiquetaEstado, textoAntiguedad, textoCentavos, textoMinutos } from "../lib/en-vivo-presentacion.ts";
 import { fetchEnVivo, fetchResumenMapas } from "../mapas-client.ts";
 import { useLecturaViva } from "../components/envivo/useLecturaViva.ts";
 import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
 import { primerNombreOCorreo } from "../../../lib/greeting.ts";
 import { cargaPerezosa } from "../../../lib/carga-perezosa.tsx";
+import { puedeEn } from "../lib/permisos.ts";
 import { RestaurantesFijadosCopiloto } from "./Copiloto.tsx";
+import { InicioOperativo } from "./InicioOperativo.tsx";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const PrimerosPasos = cargaPerezosa(() => import("../components/sucursales/PrimerosPasos.tsx"), "PrimerosPasos");
-
-/** Roles con la pantalla "Agente de voz" (= STAFF_NAV_ROLES del Shell): el tile solo se pinta a quien puede abrirla. */
-const ROLES_VOZ: ReadonlySet<string> = new Set(["owner", "admin"]);
 
 /** Datos complementarios (best effort): cada campo `null` = no disponible, el bloque se pinta sin metrica. */
 interface Extras {
@@ -94,19 +92,20 @@ async function cargarExtras(
   apiBaseUrl: string,
   token: string,
   propertyId: string,
+  usa: { readonly voz: boolean; readonly transferencias: boolean },
 ): Promise<Extras> {
   const [tz, voz, pend, wa, vz, tr] = await Promise.allSettled([
     fetchBranchTimezone(fetch, apiBaseUrl, token, propertyId),
-    fetchVozKpi(fetch, apiBaseUrl, token, propertyId),
+    usa.voz ? fetchVozKpi(fetch, apiBaseUrl, token, propertyId) : null,
     fetchBandeja(fetch, apiBaseUrl, token, propertyId, { estado: "pendiente" }),
     fetchBandeja(fetch, apiBaseUrl, token, propertyId, { canal: "whatsapp" }),
-    fetchBandeja(fetch, apiBaseUrl, token, propertyId, { canal: "voz" }),
-    fetchTransferenciasPorVerificar(fetch, apiBaseUrl, token, propertyId),
+    usa.voz ? fetchBandeja(fetch, apiBaseUrl, token, propertyId, { canal: "voz" }) : null,
+    usa.transferencias ? fetchTransferenciasPorVerificar(fetch, apiBaseUrl, token, propertyId) : null,
   ]);
   const bandeja = (
-    r: PromiseSettledResult<Awaited<ReturnType<typeof fetchBandeja>>>,
+    r: PromiseSettledResult<Awaited<ReturnType<typeof fetchBandeja>> | null>,
   ) =>
-    r.status === "fulfilled" && r.value.disponible !== false ? r.value : null;
+    r.status === "fulfilled" && r.value && r.value.disponible !== false ? r.value : null;
   const bPend = bandeja(pend);
   const bWa = bandeja(wa);
   const bVz = bandeja(vz);
@@ -123,26 +122,20 @@ async function cargarExtras(
 const SONDEO_MS = 20_000;
 const FILAS_EN_CURSO = 6;
 
-/** «miércoles 23 de diciembre» en la zona de la sucursal. */
-function fechaLarga(zona: string | null): string {
-  const o: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" };
-  try {
-    return new Intl.DateTimeFormat(localeActivo(), zona ? { ...o, timeZone: zona } : o).format(new Date());
-  } catch {
-    return new Intl.DateTimeFormat(localeActivo(), o).format(new Date());
-  }
-}
-
 const canalTexto = (canal: string): string => (canal === "recoger" ? "restaurantes.resumen.canal.recoger" : "restaurantes.resumen.canal.domicilio");
 
 /** El repartidor no tiene Inicio (el marco ya lo manda a su panel): aquí se repite, y sin pedir ningún dato. */
 export function RestaurantesDashboardPage(ctx: RestaurantesShellContext) {
   if (ctx.role === "repartidor") return <Navigate to={`/restaurantes/${ctx.orgSlug}/repartidor`} replace />;
+  // El personal (encargado o cajero) opera pedidos y no ve ventas: su Inicio es otro tablero y no toca ninguna ruta de ventas.
+  if (!puedeEn(ctx.role, "ventas.ver")) return <InicioOperativo {...ctx} />;
   return ctx.sucursalInactiva ? <PrimerosPasos {...ctx} /> : <Inicio {...ctx} />;
 }
 
-function Inicio({ apiBaseUrl, token, propertyId, orgSlug, role, staffFullName, staffEmail, nombreSucursal }: RestaurantesShellContext) {
+function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEmail, nombreSucursal, capacidades }: RestaurantesShellContext) {
   const { t } = useI18n(restaurantesResumen, restaurantesEnVivo);
+  const conVoz = capacidades?.voz !== false;
+  const conTransferencias = capacidades?.transferencias !== false;
   const [period, setPeriod] = useState<StatsPeriod>("30");
   const [data, setData] = useState<DashboardData | null>(null);
   const [extras, setExtras] = useState<Extras>(EXTRAS_VACIOS);
@@ -183,14 +176,14 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, role, staffFullName, s
   useEffect(() => {
     let vivo = true;
     void cargarCfg();
-    void cargarExtras(apiBaseUrl, token, propertyId).then((e) => vivo && setExtras(e));
+    void cargarExtras(apiBaseUrl, token, propertyId, { voz: conVoz, transferencias: conTransferencias }).then((e) => vivo && setExtras(e));
     fetchProducts(fetch, apiBaseUrl, token, propertyId)
       .then((p) => vivo && setProductos(p.length))
       .catch(() => vivo && setProductos(null));
     return () => {
       vivo = false;
     };
-  }, [apiBaseUrl, token, propertyId, cargarCfg]);
+  }, [apiBaseUrl, token, propertyId, cargarCfg, conVoz, conTransferencias]);
 
   const { estado: ahora } = useLecturaViva((s) => fetchResumenMapas(fetch, apiBaseUrl, token, propertyId, "sucursal", s), `resumen:${propertyId}`, SONDEO_MS);
   const { estado: enCurso } = useLecturaViva((s) => fetchEnVivo(fetch, apiBaseUrl, token, propertyId, s), `en-curso:${propertyId}`, SONDEO_MS);
@@ -227,7 +220,6 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, role, staffFullName, s
   const r = ahora.fase === "ok" ? ahora.datos : null;
   const cifra = (v: number | undefined): string | null => (v === undefined ? null : formatInt(v));
   const notaVivo = ahora.fase === "cargando" ? t("restaurantes.resumen.cargandoCorto") : ahora.fase === "ok" ? undefined : t("restaurantes.resumen.sinLecturaVivo");
-  const puedeConfigurar = ROLES_VOZ.has(role);
 
   const pedidosIa = channels.voice.orders + channels.whatsapp.orders;
   const otros = Math.max(0, channels.totalOrders - pedidosIa);
@@ -280,7 +272,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, role, staffFullName, s
               sub={notaVivo ?? (r ? t("restaurantes.resumen.ahora.repartidores", { count: r.repartidoresEnRuta.length, n: formatInt(r.repartidoresEnRuta.length) }) : undefined)}
               to={`${base}/en-vivo?filtro=en_camino`}
             />
-            <CifraKpi etiqueta={t("restaurantes.enVivo.cifra.entregadas")} valor={cifra(r?.entregadosHoy)} sub={notaVivo ?? (r ? t("restaurantes.resumen.ahora.venta", { monto: textoCentavos(r.ventaEntregadaHoyCentavos) }) : undefined)} to={`${base}/historial`} />
+            <CifraKpi etiqueta={t("restaurantes.enVivo.cifra.entregadas")} valor={cifra(r?.entregadosHoy)} sub={notaVivo ?? (r?.ventaEntregadaHoyCentavos !== undefined ? t("restaurantes.resumen.ahora.venta", { monto: textoCentavos(r.ventaEntregadaHoyCentavos) }) : undefined)} to={`${base}/historial`} />
             <CifraKpi
               etiqueta={t("restaurantes.enVivo.cifra.tiempoEntrega")}
               valor={r ? textoMinutos(r.tiempoPromedioEntregaMin) : null}
@@ -377,10 +369,12 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, role, staffFullName, s
                     <span>{t("restaurantes.resumen.ventasWhatsapp")}</span>
                     <b>{formatMoney(channels.whatsapp.revenue)}</b>
                   </span>
+                  {conVoz && (
                   <span className="dato">
                     <span>{t("restaurantes.resumen.ventasVoz")}</span>
                     <b>{formatMoney(channels.voice.revenue)}</b>
                   </span>
+                  )}
                 </div>
                 </>
               ) : (
@@ -455,7 +449,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, role, staffFullName, s
             className="max-[1180px]:order-5"
             titulo={t("restaurantes.resumen.tusAgentes")}
             accion={
-              puedeConfigurar && resumenCfg != null ? (
+              resumenCfg != null ? (
                 <Button variant="ghost" size="sm" onClick={() => setConfigAbierta(true)} iconLeft={<Settings2 aria-hidden="true" />}>
                   {t("restaurantes.resumen.configurar")}
                 </Button>
@@ -464,14 +458,15 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, role, staffFullName, s
           >
             <Lista etiqueta={t("restaurantes.resumen.tusAgentes")}>
               <FilaLista
-                to={ROLES_VOZ.has(role) ? `${base}/agente-whatsapp` : `${base}/conversaciones`}
+                to={`${base}/agente-whatsapp`}
                 icono={MessageCircle}
                 titulo={t("restaurantes.resumen.agenteWhatsapp")}
                 sub={ultimaWa ? t("restaurantes.resumen.ultimaConversacion", { cuando: ultimaWa }) : t("restaurantes.resumen.sinConversaciones")}
                 fin={<b className="sm whitespace-nowrap">{t("restaurantes.resumen.nOrdenes", { count: channels.whatsapp.orders, n: formatInt(channels.whatsapp.orders) })}</b>}
               />
+              {conVoz && (
               <FilaLista
-                to={ROLES_VOZ.has(role) ? `${base}/agente-voz` : `${base}/conversaciones`}
+                to={`${base}/agente-voz`}
                 icono={Mic}
                 titulo={t("restaurantes.resumen.agenteVoz")}
                 sub={
@@ -486,6 +481,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, role, staffFullName, s
                 }
                 fin={<b className="sm whitespace-nowrap">{t("restaurantes.resumen.nOrdenes", { count: channels.voice.orders, n: formatInt(channels.voice.orders) })}</b>}
               />
+              )}
               <FilaLista
                 icono={Clock}
                 titulo={t("restaurantes.resumen.horas")}

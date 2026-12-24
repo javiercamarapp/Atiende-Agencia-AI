@@ -394,16 +394,18 @@ function Compras({ api }: { readonly api: Api }) {
               <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.clienteFicha.sinCompras")}</p>
             ) : (
               <dl className="m-0 grid grid-cols-2 gap-x-3 gap-y-2 sm:grid-cols-4">
+                {metricas.ticketPromedio !== undefined && (
+                  <div>
+                    <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.ticketPromedio")}</dt>
+                    <dd className="m-0 text-ui font-medium text-foreground" data-testid="compras-ticket">
+                      {metricas.ticketPromedio === null ? "—" : `$${formatMoney(metricas.ticketPromedio)}`}
+                    </dd>
+                  </div>
+                )}
                 <div>
-                  <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.ticketPromedio")}</dt>
-                  <dd className="m-0 text-ui font-medium text-foreground" data-testid="compras-ticket">
-                    {metricas.ticketPromedio === null ? "—" : `$${formatMoney(metricas.ticketPromedio)}`}
-                  </dd>
-                </div>
-                <div>
-                  <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.totalGastado")}</dt>
-                  <dd className="m-0 text-ui font-medium text-foreground">${formatMoney(metricas.totalGastado)}</dd>
-                  <dd className="m-0 text-xs text-muted-foreground">{t("restaurantes.clienteFicha.pedidosVigentes", { n: metricas.pedidos })}</dd>
+                  <dt className="text-xs text-muted-foreground">{t(metricas.totalGastado === undefined ? "restaurantes.clienteFicha.compras" : "restaurantes.clienteFicha.totalGastado")}</dt>
+                  {metricas.totalGastado !== undefined && <dd className="m-0 text-ui font-medium text-foreground">${formatMoney(metricas.totalGastado)}</dd>}
+                  <dd className={metricas.totalGastado === undefined ? "m-0 text-ui font-medium text-foreground" : "m-0 text-xs text-muted-foreground"}>{t("restaurantes.clienteFicha.pedidosVigentes", { n: metricas.pedidos })}</dd>
                 </div>
                 <div>
                   <dt className="text-xs text-muted-foreground">{t("restaurantes.clienteFicha.frecuencia")}</dt>

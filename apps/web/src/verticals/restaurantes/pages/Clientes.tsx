@@ -37,6 +37,7 @@ import { ImportarClientesDialog } from "../components/ImportarClientesDialog.tsx
 import { CUSTOMER_TIER_META, CUSTOMER_TIER_TONES, tierBadgeClase } from "../lib/status-tones.ts";
 import { BotonExportar } from "../components/BotonExportar.tsx";
 import { urlExportarClientes } from "../lib/exportar-client.ts";
+import { puedeEn } from "../lib/permisos.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const NIVELES: readonly CustomerTier[] = ["BLACK", "PLATINUM", "GOLD", "BLUE"];
@@ -70,6 +71,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
   const [importando, setImportando] = useState(false);
   const [version, setVersion] = useState(0);
   const puedeImportar = ADMIN_ROLES.has(role);
+  // Cifras de la cartera y gasto de cada cliente: solo quien ve ventas (el servidor responde 403 a los demas).
+  const veVentas = puedeEn(role, "ventas.ver");
 
   const filtrosActivos = {
     nivel: nivel || undefined,
@@ -105,6 +108,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
 
   // KPIs de cartera (no dependen de los filtros). Sin respuesta no se pintan: nunca tumban la lista.
   useEffect(() => {
+    if (!veVentas) return undefined;
     let cancelado = false;
     fetchCarteraKpis(fetch, apiBaseUrl, token, propertyId)
       .then((k) => !cancelado && setKpis(k))
@@ -116,6 +120,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
 
   // Distribucion por nivel (cartera completa de la organizacion). Si falla, se dice «no disponible» sin tumbar la lista.
   useEffect(() => {
+    if (!veVentas) return undefined;
     let cancelado = false;
     fetchDistribucionTier(fetch, apiBaseUrl, token, propertyId)
       .then((d) => !cancelado && setDistribucion(d))
@@ -277,7 +282,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
         {procedencias?.disponible && (
           <Selector id="restaurantes-clientes-orden" aria-label={t("restaurantes.clientes.filtro.orden")} size="sm" value={orden} onChange={(e) => setOrden(e.target.value as OrdenCartera | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
             <option value="">{t("restaurantes.clientes.filtro.ordenNormal")}</option>
-            <option value="gastado">{t("restaurantes.clientes.filtro.ordenGasto")}</option>
+            {veVentas && <option value="gastado">{t("restaurantes.clientes.filtro.ordenGasto")}</option>}
             <option value="pedidos">{t("restaurantes.clientes.filtro.ordenPedidos")}</option>
           </Selector>
         )}
@@ -359,6 +364,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
         </div>
       )}
       </div>
+      {veVentas && (
       <section aria-labelledby="clientes-distribucion-titulo" className="card p-[18px]" data-testid="distribucion-tier">
         <h2 id="clientes-distribucion-titulo" className="sec-t mb-3">
           {t("restaurantes.clientes.distribucion.titulo")}
@@ -387,6 +393,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           </>
         )}
       </section>
+      )}
       </div>
 
       <ImportarClientesDialog open={importando} onOpenChange={setImportando} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} onTerminado={() => setVersion((v) => v + 1)} />

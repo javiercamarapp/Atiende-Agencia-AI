@@ -44,7 +44,7 @@ import { useVerticalSession } from "../../lib/useVerticalSession.ts";
 import type { VerticalSessionAdapter } from "../../lib/useVerticalSession.ts";
 import { useDocumentTitle } from "../../shell/use-document-title.ts";
 import { fetchBranches, resolveActivePropertyId } from "./dashboard-client.ts";
-import type { BranchOption } from "./dashboard-client.ts";
+import type { BranchOption, CapacidadesCuenta } from "./dashboard-client.ts";
 import { SUGERENCIAS_RESTAURANTES, ejecutarConsultaDirecta, fetchDataChatDisponible, preguntarDatos } from "./data-chat-client.ts";
 import { persistPropertyId, readPersistedPropertyId } from "./lib/property-selection.ts";
 import { BannerAgregados } from "./components/operacion/BannerAgregados.tsx";
@@ -95,6 +95,8 @@ export interface RestaurantesShellContext {
   readonly sucursalInactiva?: boolean;
   /** Vuelve a leer las sucursales del panel (tras dar de alta o activar una). */
   readonly recargarSucursales?: () => void;
+  /** Que usa la cuenta (voz, transferencias). Ausente o sin el campo = no se sabe: se muestra todo. */
+  readonly capacidades?: CapacidadesCuenta;
 }
 
 export interface RestaurantesShellProps {
@@ -110,11 +112,6 @@ export interface RestaurantesShellProps {
  * rechazaría de todas formas (403 en admin-staff.ts) — nunca la única barrera. */
 const STAFF_NAV_ROLES: ReadonlySet<string> = new Set(["owner", "admin"]);
 
-/** Roles con acceso al Copiloto = `MANAGER_ROLES` de domain-restaurantes/src/roles.ts (duplicado aquí a propósito, igual que
- * STAFF_NAV_ROLES): solo oculta la entrada del Sidebar, la pildora y el botón a quien el servidor rechazaría con 403
- * (admin-data-chat.ts); nunca es la única barrera. Un repartidor ya es redirigido a `/repartidor` antes de pintar el nav. */
-const COPILOTO_ROLES: ReadonlySet<string> = new Set(["owner", "admin", "staff"]);
-
 /** Valor del selector para «Todo el grupo» (los demás son ids de sucursal). */
 const TODO_EL_GRUPO = "grupo";
 
@@ -129,7 +126,7 @@ function tarea(label: string, icon: SidebarItem["icon"], pantallas: readonly (Pe
 // Esqueleto por tareas del portal de Rappi (decisión de Javier, 23-dic-2026): Inicio (el día), Análisis, Marketing, Administrar y
 // Agentes. Cada destino junta sus pantallas hermanas en pestañas: ninguna ruta cambia ni desaparece. Los filtros de rol son los del
 // servidor: aquí solo se oculta lo que él rechazaría.
-export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolean, canSeeCopiloto: boolean, canSeePromociones = true, canSeeCfo = false, canSeeOperacion = false, canSeeAgregados = false): SidebarSection[] {
+export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolean, canSeeCopiloto: boolean, canSeePromociones = true, canSeeCfo = false, canSeeOperacion = false, canSeeAgregados = false, conVoz = true): SidebarSection[] {
   const base = `/restaurantes/${orgSlug}`;
   const p = (ruta: string, clave: Parameters<Traductor>[0]): PestanaNav => ({ to: `${base}${ruta}`, label: t(clave) });
   const secciones: SidebarSection[] = [
@@ -139,7 +136,8 @@ export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolea
         ...tarea(t("nav.resumen"), LayoutDashboard, [p("", "nav.resumen"), canSeeCfo && p("/general", "nav.todasSucursales")], true),
         ...tarea(t("nav.ordenes"), ClipboardList, [
           p("/pedidos", "nav.pedidos"),
-          // La Cola (una lista con sonido para la cocina) no es pestaña: mostraria los mismos pedidos que «Pedidos». Se abre desde las acciones rapidas.
+          // La Cola (una lista con sonido para la cocina) no es pestaña: mostraria los mismos pedidos que «Pedidos». Se abre desde el boton de Pedidos, el Inicio
+          // del personal y las acciones rapidas.
           canSeeOperacion && p("/operacion/nuevo", "nav.nuevoPedido"),
           canSeeAgregados && p("/operacion/agregados", "nav.agregados"),
           canSeeOperacion && p("/operacion/viajes", "nav.viajes"),
@@ -185,7 +183,7 @@ export function buildSections(t: Traductor, orgSlug: string, canSeeStaff: boolea
     {
       title: t("nav.agentes"),
       items: [
-        ...tarea(t("nav.whatsappYVoz"), Bot, [canSeeStaff && p("/agente-whatsapp", "nav.whatsapp"), canSeeStaff && p("/agente-voz", "nav.voz"), canSeeStaff && p("/agente-ajustes", "nav.ajustes")]),
+        ...tarea(t(conVoz ? "nav.whatsappYVoz" : "nav.whatsapp"), Bot, [canSeeStaff && p("/agente-whatsapp", "nav.whatsapp"), canSeeStaff && conVoz && p("/agente-voz", "nav.voz"), canSeeStaff && p("/agente-ajustes", "nav.ajustes")]),
         ...tarea(t("nav.automatizaciones"), Sparkles, [p("/agentes/automatizaciones", "nav.automatizaciones")]),
         ...tarea(t("nav.preguntale"), MessageCircle, [canSeeCopiloto && p("/copiloto", "nav.preguntale")]),
       ],
@@ -223,9 +221,9 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
   const { pathname } = useLocation();
   useDocumentTitle(t("consola.vertical.restaurantes"), orgSlug);
   const s = useVerticalSession({ adapter: RESTAURANTES_SESSION, apiBaseUrl, orgSlug, onRequireLogin });
-  // Medidor de carga de cocina del riel (114): solo roles con lectura de mapas y con la sesion lista; sin dato real no se dibuja.
+  // Medidor de carga de cocina del riel (114): cuenta pedidos, no ventas, asi que lo ve todo el que opera pedidos; sin dato real no se dibuja.
   const medidor = useMedidorCocina(
-    s.fase === "listo" && s.session && COPILOTO_ROLES.has(s.role)
+    s.fase === "listo" && s.session && puedeEn(s.role, "pedidos.gestionar")
       ? { apiBaseUrl, token: s.session.token, propertyId: s.propertyId, to: `/restaurantes/${orgSlug}/pedidos` }
       : null,
   );
@@ -248,7 +246,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
   // Ronda 13 — hallazgo de auditoría (severidad ALTA): un repartidor que entra por URL directa a
   // `/restaurantes/:orgSlug` (no por el link de su invitación, que ya lo manda a `/repartidor`, ver
   // shell-landing-path.spec.ts) llegaba hasta aquí con el nav de gestión completo, y el `<Dashboard>` respondía 403
-  // porque el backend sí aplica `MANAGER_ROLES`. Se redirige ANTES de pintar ese nav al único panel que el backend le
+  // porque el backend no le deja ver ventas. Se redirige ANTES de pintar ese nav al único panel que el backend le
   // permite (mismo REPARTIDOR_ROLES). Cualquier rol vertical que no se reconozca cae a "staff" (`defaultRole`), así
   // que solo "repartidor" exacto dispara esto; "Repartidor" nunca aparece como ítem del Sidebar.
   if (role === "repartidor") {
@@ -297,6 +295,11 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       sinNombre: t("restaurantes.enVivo.buscar.sinNombre"),
     }, senal);
   const operacion = OPERACION_PANEL_ACTIVO && puedeEn(role, "pedidos.capturar");
+  // «Pregúntale» contesta con ventas: solo quien puede verlas (el servidor responde 403 a los demas en admin-data-chat.ts).
+  const veVentas = puedeEn(role, "ventas.ver");
+  const capacidades = activeBranch.capacidades ?? {};
+  // Sin voz configurada no se anuncia. La plataforma, que es quien la da de alta, la ve siempre que entra a la cuenta.
+  const conVoz = capacidades.voz !== false || cuentaPropia(window.localStorage, orgSlug) !== null;
 
   return (
     <VerticalShellConectado
@@ -305,15 +308,15 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       adminHref={cuentaPropia(window.localStorage, orgSlug) ? "/superadmin" : undefined}
       marca={enGrupo ? undefined : <MarcaNegocio nombre={activeBranch.name} logoUrl={activeBranch.logoUrl ?? null} />}
       accionesRapidas={accionesRapidas(orgSlug, { operacion, gestion: STAFF_NAV_ROLES.has(role) })}
-      buscarRemoto={COPILOTO_ROLES.has(role) ? buscarRemoto : undefined}
+      buscarRemoto={puedeEn(role, "pedidos.gestionar") ? buscarRemoto : undefined}
       apiBaseUrl={apiBaseUrl}
       token={session.token}
       notificacionesHref={`/restaurantes/${orgSlug}/notificaciones`}
       chat={chatConexion}
       vertical="restaurantes"
       copilotoHref={`/restaurantes/${orgSlug}/copiloto`}
-      ocultarChat={!COPILOTO_ROLES.has(role)}
-      sections={buildSections(t, orgSlug, STAFF_NAV_ROLES.has(role), COPILOTO_ROLES.has(role), puedeEn(role, "promociones.ver"), puedeEn(role, "cfo.ver"), operacion, puedeEn(role, "pedidos.agregados"))}
+      ocultarChat={!veVentas}
+      sections={buildSections(t, orgSlug, STAFF_NAV_ROLES.has(role), veVentas, puedeEn(role, "promociones.ver"), puedeEn(role, "cfo.ver"), operacion, puedeEn(role, "pedidos.agregados"), conVoz)}
       mobileItems={buildMobileItems(t, orgSlug)}
       user={{ email: session.email, rol: role, nombre: session.fullName, rolEtiqueta: etiquetaRol(role, t) }}
       onLogout={() => void s.logout()}
@@ -327,7 +330,7 @@ export function RestaurantesShell({ apiBaseUrl, orgSlug, onRequireLogin, childre
       <VarianteEstadoVacioProvider value="centrado">
         {/* Banner persistente de agregados por validar en cualquier pantalla (solo con permiso; se oculta en la propia pantalla de Agregados). */}
         <BannerAgregados apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} orgSlug={orgSlug} activo={puedeEn(role, "pedidos.agregados")} />
-        {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name, sucursalInactiva: activeBranch.status === "inactive", recargarSucursales: s.reintentar })}
+        {children({ apiBaseUrl, token: session.token, propertyId, orgSlug, role, staffFullName: session.fullName, staffEmail: session.email, nombreSucursal: activeBranch.name, sucursalInactiva: activeBranch.status === "inactive", recargarSucursales: s.reintentar, capacidades: { ...capacidades, voz: conVoz } })}
       </VarianteEstadoVacioProvider>
     </VerticalShellConectado>
   );

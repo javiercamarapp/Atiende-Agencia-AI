@@ -124,8 +124,8 @@ export const restaurantesStaffEn: Traduccion<typeof restaurantesStaff> = {
   "restaurantes.staff.perfil.encargado": "Shift lead",
   "restaurantes.staff.perfil.cajero": "Cashier",
   "restaurantes.staff.perfil.titulo": "Shift lead or cashier",
-  "restaurantes.staff.perfil.encargadoPuede": "Takes and prepares orders, assigns drivers, sends orders out, marks them delivered and cancels them.",
-  "restaurantes.staff.perfil.cajeroPuede": "Takes and prepares orders. Can't assign drivers, send orders out or cancel them: they ask the shift lead.",
+  "restaurantes.staff.perfil.encargadoPuede": "Takes and prepares orders, assigns drivers, sends orders out, marks them delivered, cancels them and settles the cash for the shift. Can’t see sales or statistics.",
+  "restaurantes.staff.perfil.cajeroPuede": "Takes and prepares orders and sees the shift. Can’t assign drivers, send orders out or cancel them: they ask the shift lead. Can’t see sales or statistics.",
   "restaurantes.staff.perfil.ok": "{nombre} is now {perfil}.",
   "restaurantes.staff.perfil.error": "Couldn't change what that person can do.",
 };

@@ -9,11 +9,15 @@
 // Programado. Las funciones del monorepo que el original no tiene (sondeo, sonido, auto-impresion, vista previa, reglas del autopiloto) se
 // compactan en el boton «Herramientas».
 import { useEffect, useRef, useState } from "react";
-import { Package, Truck } from "lucide-react";
-import { Chips, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tarjeta, TicketCocinaDialog, construirTicketCocina, imprimirTicketsCocina, notify, pedidosPorImprimir, useT } from "@atiende/ui";
+import { Link } from "react-router-dom";
+import { Inbox, Package, Truck } from "lucide-react";
+import { Button, Chips, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tarjeta, TicketCocinaDialog, construirTicketCocina, imprimirTicketsCocina, notify, pedidosPorImprimir, useT } from "@atiende/ui";
 import type { Clave, TicketCocina } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
+import { nav } from "@atiende/ui/i18n/nav";
+import { OPERACION_PANEL_ACTIVO } from "../lib/operacion-flag.ts";
+import { puedeEn } from "../lib/permisos.ts";
 import { fetchAvisos, sonidoPedidoNuevoPermitido } from "../lib/avisos-client.ts";
 import { fetchAutopilotoConfig, fetchSolicitudes, fetchTiempoPrometido, registrarTicketImpreso } from "../lib/autopiloto-client.ts";
 import type { AutopilotoConfigRespuesta, MotivoCancelacion, SolicitudesRespuesta, TiempoPrometido } from "../lib/autopiloto-client.ts";
@@ -89,12 +93,14 @@ function filtroDeEnlace(): FiltroRecibidas {
   return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("filtro") === "transferencia" ? "transferencia" : "todos";
 }
 
-export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: RestaurantesShellContext) {
-  const t = useT(restaurantesComun, restaurantesPedidos);
+export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capacidades }: RestaurantesShellContext) {
+  const t = useT(restaurantesComun, restaurantesPedidos, nav);
   const [vista, setVista] = useState<Vista>("recibidas");
-  const [filtro, setFiltro] = useState<FiltroRecibidas>(filtroDeEnlace);
+  const [filtro, setFiltro] = useState<FiltroRecibidas>(() => (capacidades?.transferencias === false ? "todos" : filtroDeEnlace()));
   // Transferencias que nadie ha revisado (número del filtro). `null` = no se sabe: el filtro sale sin número.
   const [porVerificar, setPorVerificar] = useState<number | null>(null);
+  // Una cuenta que no recibe transferencias no ve su filtro ni las consulta. Sin el dato, todo sigue como siempre.
+  const conTransferencias = capacidades?.transferencias !== false;
   // Lo que se consulta segun la pildora y el chip activos.
   const status: PestanaPedidos | "por_aprobar" = vista === "enviadas" ? "en_camino" : vista === "programadas" ? "programados" : filtro;
   const [orders, setOrders] = useState<readonly OrderSummary[] | null>(null);
@@ -332,6 +338,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
 
   /** Transferencias por verificar: la lista del filtro y su número salen de la misma lectura. Un fallo del número nunca tumba la lista de pedidos. */
   async function contarTransferencias(): Promise<void> {
+    if (!conTransferencias) return;
     try {
       setPorVerificar((await fetchTransferenciasPorVerificar(fetch, apiBaseUrl, token, propertyId)).orders.length);
     } catch {
@@ -670,6 +677,15 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
           titulo={t("restaurantes.pedidos.titulo")}
           descripcion={<span data-testid="total-pedidos">{conteo === null ? "\u00a0" : t("restaurantes.pedidos.total", { n: conteo })}</span>}
           acciones={
+            <>
+            {OPERACION_PANEL_ACTIVO && puedeEn(role, "pedidos.capturar") && (
+              <Button asChild variant="outline">
+                <Link to={`/restaurantes/${orgSlug}/operacion`}>
+                  <Inbox aria-hidden="true" />
+                  {t("nav.cola")}
+                </Link>
+              </Button>
+            )}
             <HerramientasPedidos
               estadoActualizacion={estadoActualizacion}
               consultando={sondeo.consultando}
@@ -688,6 +704,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
               onReglas={role === "owner" || role === "admin" ? () => setReglasAbiertas(true) : null}
               tiempoPrometido={textoTiempos}
             />
+            </>
           }
         />
       )}
@@ -722,7 +739,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role }: Re
                 etiqueta={t("restaurantes.pedidos.filtro.aria")}
                 valor={filtro}
                 onCambia={setFiltro}
-                items={CHIPS_RECIBIDAS.map((c) => ({ id: c.id, texto: t(c.clave), n: c.id === "por_aprobar" && porAprobar > 0 ? porAprobar : c.id === "transferencia" && porVerificar !== null && porVerificar > 0 ? porVerificar : null }))}
+                items={CHIPS_RECIBIDAS.filter((c) => conTransferencias || c.id !== "transferencia").map((c) => ({ id: c.id, texto: t(c.clave), n: c.id === "por_aprobar" && porAprobar > 0 ? porAprobar : c.id === "transferencia" && porVerificar !== null && porVerificar > 0 ? porVerificar : null }))}
               />
             )}
           </div>

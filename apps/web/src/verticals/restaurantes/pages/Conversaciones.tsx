@@ -196,7 +196,7 @@ export function ConversacionesPage(ctx: RestaurantesShellContext) {
             <Selector aria-label={t("restaurantes.conversaciones.filtro.canal")} value={canal} onChange={(e) => setCanal(e.target.value as ConversacionCanal | "")} wrapperClassName="w-auto min-w-48">
               <option value="">{t("restaurantes.conversaciones.filtro.todosCanales")}</option>
               <option value="whatsapp">{t("restaurantes.conversaciones.canal.whatsapp")}</option>
-              <option value="voz">{t("restaurantes.conversaciones.filtro.llamadas")}</option>
+              {ctx.capacidades?.voz !== false && <option value="voz">{t("restaurantes.conversaciones.filtro.llamadas")}</option>}
             </Selector>
           </div>
 

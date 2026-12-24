@@ -60,8 +60,8 @@ export function tarjetasTurno(h: OperacionHoy): readonly TarjetaTurno[] {
 
   return [
     { clave: "pedidos", label: tr("restaurantes.operacion.turno.pedidos"), value: String(h.pedidos.total), nota: sinPedidos ? tr("restaurantes.operacion.turno.sinPedidos") : tr("restaurantes.operacion.turno.enCurso", { n: enCurso }) },
-    { clave: "ventas", label: tr("restaurantes.operacion.turno.ventas"), value: dinero(h.ventas), nota: tr("restaurantes.operacion.turno.sinCancelados"), ...(sinPedidos ? { sinDato: tr("restaurantes.operacion.turno.sinPedidosPunto") } : {}) },
-    { clave: "ticket", label: tr("restaurantes.operacion.turno.ticket"), value: dinero(h.ticketPromedio), ...(sinPedidos ? { sinDato: tr("restaurantes.operacion.turno.sinPedidosPunto") } : {}) },
+    ...(h.ventas === undefined ? [] : [{ clave: "ventas", label: tr("restaurantes.operacion.turno.ventas"), value: dinero(h.ventas), nota: tr("restaurantes.operacion.turno.sinCancelados"), ...(sinPedidos ? { sinDato: tr("restaurantes.operacion.turno.sinPedidosPunto") } : {}) } satisfies TarjetaTurno]),
+    ...(h.ticketPromedio === undefined ? [] : [{ clave: "ticket", label: tr("restaurantes.operacion.turno.ticket"), value: dinero(h.ticketPromedio), ...(sinPedidos ? { sinDato: tr("restaurantes.operacion.turno.sinPedidosPunto") } : {}) } satisfies TarjetaTurno]),
     {
       clave: "puntuales", label: tr("restaurantes.operacion.turno.aTiempo"), value: pct === null ? "—" : `${Math.round(pct)}%`,
       nota: `${tr("restaurantes.operacion.turno.entregasEvaluadas", { count: evaluados })} · ${umbralMin.domicilio}/${umbralMin.recoger} min`,

@@ -25,12 +25,21 @@ export const PERIOD_OPTIONS: ReadonlyArray<{ readonly id: StatsPeriod; readonly 
   },
 }));
 
+export interface CapacidadesCuenta {
+  /** `false` = ninguna sucursal tiene el agente de voz configurado. */
+  readonly voz?: boolean;
+  /** `false` = el agente de esta cuenta no recibe transferencias ni hay datos bancarios capturados. */
+  readonly transferencias?: boolean;
+}
+
 export interface BranchOption {
   readonly propertyId: string;
   readonly name: string;
   readonly slug: string;
   /** 113: logo publico de la sucursal; ausente/null (base sin migrar o sin logo) = monograma. */
   readonly logoUrl?: string | null;
+  /** Que usa la cuenta (señales del servidor). Campo ausente = no se sabe: se muestra todo, como antes. */
+  readonly capacidades?: CapacidadesCuenta;
   /** "inactive" solo llega a dueño/administración de una cuenta que todavía no tiene ninguna sucursal activa. */
   readonly status?: "active" | "inactive";
 }

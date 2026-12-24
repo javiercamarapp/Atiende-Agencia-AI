@@ -12,6 +12,7 @@ export type AccionRestaurantes =
   | "sucursal.ver"
   | "sucursal.editar"
   | "pedidos.gestionar"
+  | "ventas.ver"
   | "cfo.ver"
   | "cfo.capturar"
   | "cfo.importar_sr"
@@ -35,6 +36,7 @@ export const ROLES_POR_ACCION: Readonly<Record<AccionRestaurantes, readonly stri
   "sucursal.ver": GESTORES,
   "sucursal.editar": DUENO_Y_ADMIN,
   "pedidos.gestionar": GESTORES,
+  "ventas.ver": DUENO_Y_ADMIN,
   "cfo.ver": DUENO_Y_ADMIN,
   "cfo.capturar": DUENO_Y_ADMIN,
   "cfo.importar_sr": DUENO_Y_ADMIN,

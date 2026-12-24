@@ -2,9 +2,12 @@
 // `/v1/restaurantes/:propertyId/admin/chat-datos` (sesion con refresh de `restaurantesAuthContext`). El alcance
 // (organizacion, sucursales, rol) lo decide el servidor a partir del token; aqui solo viaja la sucursal activa en la URL.
 import { useMemo } from "react";
-import { SeccionFijadosCopiloto } from "@atiende/ui";
+import { Lock } from "lucide-react";
+import { EstadoVacio, PageContainer, SeccionFijadosCopiloto, useI18n } from "@atiende/ui";
+import { general } from "@atiende/ui/i18n/general";
 import { apiBaseUrlFromRequestUrl, withAuthRefresh } from "../../../lib/authed-fetch.ts";
-import { COPILOTO_RESTAURANTES, COPILOTO_RESTAURANTES_SIN_CFO } from "../../../lib/copiloto/config/restaurantes.ts";
+import { textoSinAccesoEn } from "../../../lib/copiloto/config/idioma.ts";
+import { COPILOTO_RESTAURANTES } from "../../../lib/copiloto/config/restaurantes.ts";
 import { crearClienteFijados } from "../../../lib/copiloto/fijados.ts";
 import { consultarEstadoCopiloto, crearTransporteCopiloto } from "../../../lib/copiloto/transporte.ts";
 import type { CopilotoTransporteConfig } from "../../../lib/copiloto/transporte.ts";
@@ -18,7 +21,18 @@ export function urlChatDatosRestaurantes(apiBaseUrl: string, propertyId: string)
   return `${apiBaseUrl}/v1/restaurantes/${encodeURIComponent(propertyId)}/admin/chat-datos`;
 }
 
-export function RestaurantesCopilotoPage({ apiBaseUrl, token, propertyId, orgSlug, role }: RestaurantesShellContext) {
+/** Contesta con ventas y clientes: quien no puede verlas (`ventas.ver`) recibe la explicacion, sin pedirle nada al servidor. */
+export function RestaurantesCopilotoPage(props: RestaurantesShellContext) {
+  const { t, idioma } = useI18n(general);
+  if (puedeEn(props.role, "ventas.ver")) return <CopilotoConAcceso {...props} />;
+  return (
+    <PageContainer>
+      <EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={textoSinAccesoEn(COPILOTO_RESTAURANTES, idioma)} tituloNivel1 />
+    </PageContainer>
+  );
+}
+
+function CopilotoConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role }: RestaurantesShellContext) {
   const cfg = useMemo<CopilotoTransporteConfig>(() => {
     const baseUrl = urlChatDatosRestaurantes(apiBaseUrl, propertyId);
     const fetchImpl: typeof fetch = (...args) => fetch(...args);
@@ -38,7 +52,7 @@ export function RestaurantesCopilotoPage({ apiBaseUrl, token, propertyId, orgSlu
 
   return (
     <CopilotoPage
-      config={puedeEn(role, "cfo.ver") ? COPILOTO_RESTAURANTES : COPILOTO_RESTAURANTES_SIN_CFO}
+      config={COPILOTO_RESTAURANTES}
       transporte={transporte}
       consultarEstado={(senal) => consultarEstadoCopiloto(cfg, senal)}
       propertyId={propertyId}

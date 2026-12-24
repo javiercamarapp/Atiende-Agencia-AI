@@ -51,7 +51,9 @@ function SelectorTemperatura({ nombre, etiqueta, valor, onCambio, deshabilitado 
   );
 }
 
-export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }: AjustesAgentePageProps) {
+export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio, capacidades }: AjustesAgentePageProps) {
+  // Sin agente de voz en la cuenta, los ajustes de llamadas no se muestran (se conservan tal cual al guardar).
+  const conVoz = capacidades?.voz !== false;
   const t = useT(restaurantesAjustesAgente);
   const [carga, setCarga] = useState<Carga<AjustesAgenteVista>>({ estado: "cargando" });
   const [guardado, setGuardado] = useState<AjustesAgente | null>(null);
@@ -201,7 +203,7 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
             </CardContent>
           </Card>
 
-          {presetHumano ? (
+          {presetHumano && conVoz ? (
             <Card data-testid="seccion-preset-humano">
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -266,6 +268,8 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
             </Card>
           ) : null}
 
+          {conVoz && (
+            <>
           <Card data-testid="seccion-voz">
             <CardHeader>
               <CardTitle>{t("restaurantes.ajustesAgente.voz.titulo")}</CardTitle>
@@ -408,6 +412,8 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio }:
               </p>
             </CardContent>
           </Card>
+            </>
+          )}
           </div>
 
           <div className="flex flex-wrap items-center gap-3">

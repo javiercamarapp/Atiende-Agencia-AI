@@ -51,7 +51,7 @@ const ZONA_HORARIA_OPTIONS: readonly { readonly value: string; readonly clave: C
  * `null` antes de llamar a la API. */
 const SIN_CONFIGURAR = "";
 
-export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreSucursal }: RestaurantesShellContext) {
+export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreSucursal, capacidades }: RestaurantesShellContext) {
   const t = useT(restaurantesConfiguracion);
   const canManage = STAFF_INVITE_ROLES.has(role);
   const { confirmar, dialogo } = useConfirm();
@@ -313,7 +313,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
       </Card>
       </div>
 
-      <DatosTransferenciaTarjeta apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} puedeEditar={role === "owner"} />
+      {capacidades?.transferencias !== false && <DatosTransferenciaTarjeta apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} puedeEditar={role === "owner"} />}
 
       <AvisoEnCaminoTarjeta apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} puedeEditar={STAFF_INVITE_ROLES.has(role)} />
 

@@ -76,3 +76,13 @@ export function actividadMasReciente(
   }
   return mejor?.iso ?? null;
 }
+
+/** «miércoles 23 de diciembre» en la zona de la sucursal. */
+export function fechaLarga(zona: string | null): string {
+  const o: Intl.DateTimeFormatOptions = { weekday: "long", day: "numeric", month: "long" };
+  try {
+    return new Intl.DateTimeFormat(localeActivo(), zona ? { ...o, timeZone: zona } : o).format(new Date());
+  } catch {
+    return new Intl.DateTimeFormat(localeActivo(), o).format(new Date());
+  }
+}

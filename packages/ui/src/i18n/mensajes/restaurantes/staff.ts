@@ -124,8 +124,8 @@ export const restaurantesStaff = {
   "restaurantes.staff.perfil.encargado": "Encargado",
   "restaurantes.staff.perfil.cajero": "Cajero",
   "restaurantes.staff.perfil.titulo": "Encargado o cajero",
-  "restaurantes.staff.perfil.encargadoPuede": "Recibe y prepara pedidos, asigna repartidor, los manda a reparto, los marca entregados y los cancela.",
-  "restaurantes.staff.perfil.cajeroPuede": "Recibe y prepara pedidos. No asigna repartidor, no los manda a reparto ni los cancela: eso se lo pide al encargado.",
+  "restaurantes.staff.perfil.encargadoPuede": "Recibe y prepara pedidos, asigna repartidor, los manda a reparto, los marca entregados, los cancela y cuadra el efectivo de su turno. No ve ventas ni estadísticas.",
+  "restaurantes.staff.perfil.cajeroPuede": "Recibe y prepara pedidos y ve su turno. No asigna repartidor, no los manda a reparto ni los cancela: eso se lo pide al encargado. No ve ventas ni estadísticas.",
   "restaurantes.staff.perfil.ok": "{nombre} ahora es {perfil}.",
   "restaurantes.staff.perfil.error": "No se pudo cambiar qué puede hacer esa persona.",
 } as const satisfies ModuloEs;

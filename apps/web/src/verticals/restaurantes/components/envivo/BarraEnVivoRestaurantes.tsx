@@ -46,8 +46,8 @@ export function cifrasDeResumen(t: T, r: ResumenMapas, filtro: FiltroEnVivo | nu
     cifra("en-camino", "en_camino", t("restaurantes.enVivo.cifra.enCamino"), String(r.pedidosEnCamino)),
     cifra("pendientes", "pendientes", t("restaurantes.enVivo.cifra.pendientes"), String(r.pedidosPendientes)),
     ...(r.pedidosConProblema > 0 ? [cifra("problema", "problema", t("restaurantes.enVivo.cifra.problema"), String(r.pedidosConProblema))] : []),
-    cifra("venta-entregada", "calor", t("restaurantes.enVivo.cifra.ventaEntregada"), textoCentavos(r.ventaEntregadaHoyCentavos)),
-    cifra("venta-camino", "en_camino", t("restaurantes.enVivo.cifra.ventaEnCamino"), textoCentavos(r.ventaEnCaminoCentavos)),
+    ...(r.ventaEntregadaHoyCentavos === undefined ? [] : [cifra("venta-entregada", "calor", t("restaurantes.enVivo.cifra.ventaEntregada"), textoCentavos(r.ventaEntregadaHoyCentavos))]),
+    ...(r.ventaEnCaminoCentavos === undefined ? [] : [cifra("venta-camino", "en_camino", t("restaurantes.enVivo.cifra.ventaEnCamino"), textoCentavos(r.ventaEnCaminoCentavos))]),
     cifra("tiempo", "en_camino", t("restaurantes.enVivo.cifra.tiempoEntrega"), textoMinutos(r.tiempoPromedioEntregaMin)),
   ];
 }
