@@ -12,6 +12,7 @@
 // `@atiende/domain-restaurantes/cfo/postgres`.
 import { runWithSavepointFallback } from "@atiende/db";
 import type { TenantDbSession } from "@atiende/core-tenancy";
+import { SQL_FUENTES_PLATAFORMA, SQL_PATRON_RENGLON_HISTORICO } from "../pedido-historico.ts";
 import {
   CfoNoDisponibleError,
   CfoParametroInvalidoError,
@@ -750,7 +751,7 @@ export class PostgresCfoRepository implements CfoRepository {
       `select property_id, ${D("dia_negocio")}, canal, source, payment_method, pedidos, bruta_centavos, desc_promo_centavos, desc_comp_centavos,
               neta_centavos, propina_centavos, cancelados, cancelados_centavos, no_recogidos, no_recogidos_centavos, reposiciones,
               reposicion_unidades, entregados, entrega_min_suma, entrega_tarde
-         from restaurantes.cfo_ventas_diarias($1::uuid, $2::uuid[], $3::date, $4::date, $5::integer);`,
+         from restaurantes.cfo_ventas_diarias($1::uuid, $2::uuid[], $3::date, $4::date, $5::integer) where source not in ${SQL_FUENTES_PLATAFORMA};`,
       [p.organizationId, PROPS(p), r.desde, r.hasta, promesaMin],
       mapVentasDiarias,
     );
@@ -770,7 +771,7 @@ export class PostgresCfoRepository implements CfoRepository {
     return this.leer(
       "ventas_hora",
       `select property_id, dow_negocio, hora_local, source, pedidos, neta_centavos
-         from restaurantes.cfo_ventas_hora($1::uuid, $2::uuid[], $3::date, $4::date);`,
+         from restaurantes.cfo_ventas_hora($1::uuid, $2::uuid[], $3::date, $4::date) where source not in ${SQL_FUENTES_PLATAFORMA};`,
       [p.organizationId, PROPS(p), r.desde, r.hasta],
       mapVentasHora,
     );
@@ -780,7 +781,7 @@ export class PostgresCfoRepository implements CfoRepository {
     return this.leer(
       "productos",
       `select property_id, producto_ref, nombre_actual, categoria, ${D("dia_negocio")}, dow_negocio, unidades, ingreso_centavos, pedidos
-         from restaurantes.cfo_productos($1::uuid, $2::uuid[], $3::date, $4::date);`,
+         from restaurantes.cfo_productos($1::uuid, $2::uuid[], $3::date, $4::date) where nombre_actual !~* '${SQL_PATRON_RENGLON_HISTORICO}';`,
       [p.organizationId, PROPS(p), r.desde, r.hasta],
       mapProducto,
     );

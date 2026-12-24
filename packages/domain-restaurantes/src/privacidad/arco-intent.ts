@@ -1,5 +1,5 @@
 // PM PR-9 (restaurantes) — fast-path DETERMINISTA de derechos ARCO en el agente de WhatsApp y de
-// voz. Mismo patrón que domain-citas/src/arco-intent.ts: corre ANTES del LLM, así
+// voz. Corre ANTES del LLM, así
 // que una solicitud de privacidad nunca depende de que el modelo la entienda ni de
 // que "recuerde" registrarla, y el LLM nunca improvisa una respuesta legal.
 //

@@ -7,8 +7,11 @@
 //   * Toda notificacion in-app sale por `emitirNotificacion` (catalogo `restaurantes.aprobacion.*`, `restaurantes.pedido.*`), sin PII.
 import { descripcionSeguraDeError } from "../log-seguro.ts";
 import { emitirNotificacion } from "@atiende/db";
+import { emitirNotificacionConCorreo } from "../avisos-correo-duenio.ts";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { notifyCustomerOnOrderStatusChangeCore } from "../order-notifications.ts";
+import { TIEMPO_SIN_DATO, folioDe } from "../aviso-en-camino.ts";
+import { consintioMercadotecnia } from "../marketing/campanas.ts";
 import { toWhatsAppRecipient } from "../phone.ts";
 import type { RestaurantesRepository } from "../repository.ts";
 import type { SoftRestaurantPort, SucursalPos } from "../softrestaurant/types.ts";
@@ -31,8 +34,8 @@ export interface AutopilotoServicioDeps {
   readonly cortarComandaCancelado?: (order: Order) => Promise<unknown>;
 }
 
-/** Plantillas HSM (Meta) que hay que crear y aprobar para los avisos fuera de la ventana de 24 h (R-25). Todas llevan 3 variables:
- * {{1}} nombre del cliente, {{2}} sucursal, {{3}} detalle (total, folio o codigo). Sin plantilla aprobada el gateway manda el texto libre
+/** Plantillas HSM (Meta) que hay que crear y aprobar para los avisos fuera de la ventana de 24 h (R-25). El texto y el orden de las variables
+ * estan en apps/api/src/mensajeria/plantillas-meta.ts (docs/PLANTILLAS-META.md); los valores van en `AvisoCliente.plantilla.params`. Sin plantilla aprobada el gateway manda el texto libre
  * (valido dentro de la ventana de 24 h) y, fuera de ella, el dispatcher lo marca `dead` (nunca `sent` fingido). */
 export const PLANTILLAS_AUTOPILOTO = {
   aprobado: { name: "pedido_aprobado", language: "es_MX" },
@@ -57,12 +60,19 @@ function sucursalDe(order: Order): string {
   return order.branch ? ` de ${order.branch}` : "";
 }
 
+/** Valores {{1}} nombre, {{2}} sucursal y {{3}} el dato del aviso (folio, total o codigo), que comparten casi todas estas plantillas. */
+function conPedido(plantilla: { readonly name: string; readonly language: string }, order: Order, ...datos: readonly string[]): AvisoCliente["plantilla"] {
+  return { ...plantilla, params: [varPlantilla(order.customerName, "cliente"), varPlantilla(order.branch, "la sucursal"), ...datos] };
+}
+
 export interface AvisoCliente {
   readonly tipoOutbox: string;
   readonly dedupeKey: string;
   readonly cuerpo: string;
-  readonly plantilla: { readonly name: string; readonly language: string };
-  readonly detalle: string;
+  /** Ausente = solo texto libre (ver el descuento por queja sin consentimiento de promociones). */
+  readonly plantilla?: { readonly name: string; readonly language: string; readonly params: readonly string[] };
+  /** `true` = mensaje de mercadotecnia: respeta la lista de bajas y el tope del plan. Por omision, aviso transaccional del pedido. */
+  readonly mercadotecnia?: boolean;
 }
 
 /** Encola el WhatsApp al cliente del pedido (mismo outbox y mismo dispatcher que el aviso de estado). Idempotente por `dedupeKey`. */
@@ -75,8 +85,8 @@ export async function encolarAvisoCliente(repo: RestaurantesRepository, order: O
     to: recipient,
     phone_number_id: phoneNumberId,
     body: aviso.cuerpo,
-    transaccional: true,
-    template: { ...aviso.plantilla, params: [varPlantilla(order.customerName, "cliente"), varPlantilla(order.branch, "la sucursal"), varPlantilla(aviso.detalle, "-")] },
+    transaccional: aviso.mercadotecnia !== true,
+    ...(aviso.plantilla ? { template: aviso.plantilla } : {}),
   });
   return { enqueued: true };
 }
@@ -170,8 +180,7 @@ export async function resolverSolicitudAprobacion(
             resultado.estadoPedido === "programado"
               ? `${saludo(order)}su pedido${sucursalDe(order)} (${formatoMxn(order.total)}) quedó confirmado por la sucursal para la hora indicada.`
               : `${saludo(order)}su pedido${sucursalDe(order)} (${formatoMxn(order.total)}) fue confirmado por la sucursal y ya está en preparación.`,
-          plantilla: PLANTILLAS_AUTOPILOTO.aprobado,
-          detalle: formatoMxn(order.total),
+          plantilla: conPedido(PLANTILLAS_AUTOPILOTO.aprobado, order, formatoMxn(order.total)),
         }),
       );
     } else if (input.decision === "rechazar" && resultado.estadoPedido === "cancelado") {
@@ -180,8 +189,7 @@ export async function resolverSolicitudAprobacion(
           tipoOutbox: "order.no_confirmado",
           dedupeKey: `order-no-confirmado:${order.id}`,
           cuerpo: `${saludo(order)}lamentamos avisarle que la sucursal no pudo confirmar su pedido${sucursalDe(order)}. Una persona le contactará por este medio para ayudarle.`,
-          plantilla: PLANTILLAS_AUTOPILOTO.rechazado,
-          detalle: "sin confirmar",
+          plantilla: conPedido(PLANTILLAS_AUTOPILOTO.rechazado, order, folioDe(order)),
         }),
       );
       await marca("callback", () =>
@@ -206,8 +214,7 @@ export async function resolverSolicitudAprobacion(
           tipoOutbox: "order.cancelacion_no_posible",
           dedupeKey: `order-cancelacion-no:${input.solicitudId}`,
           cuerpo: `${saludo(order)}la sucursal no pudo cancelar su pedido${sucursalDe(order)} porque ya está en proceso. Si necesita algo más, escríbanos por aquí.`,
-          plantilla: PLANTILLAS_AUTOPILOTO.cancelacionMantenida,
-          detalle: "sigue en proceso",
+          plantilla: conPedido(PLANTILLAS_AUTOPILOTO.cancelacionMantenida, order, folioDe(order)),
         }),
       );
     }
@@ -218,8 +225,7 @@ export async function resolverSolicitudAprobacion(
           tipoOutbox: "order.compensacion",
           dedupeKey: `order-compensacion:${input.solicitudId}`,
           cuerpo: `${saludo(order)}lamentamos el inconveniente con su pedido${sucursalDe(order)}. Gracias por avisarnos: lo tomamos en cuenta para mejorar.`,
-          plantilla: PLANTILLAS_AUTOPILOTO.compensacionSin,
-          detalle: "gracias por avisarnos",
+          plantilla: conPedido(PLANTILLAS_AUTOPILOTO.compensacionSin, order, folioDe(order)),
         }),
       );
     } else if (input.decision === "reponer_producto" && resultado.reposicionOrderId) {
@@ -230,21 +236,22 @@ export async function resolverSolicitudAprobacion(
           tipoOutbox: "order.compensacion",
           dedupeKey: `order-compensacion:${input.solicitudId}`,
           cuerpo: `${saludo(order)}lamentamos el inconveniente con su pedido${sucursalDe(order)}. La sucursal le enviará la reposición sin costo.`,
-          plantilla: PLANTILLAS_AUTOPILOTO.compensacionReposicion,
-          detalle: "reposición sin costo",
+          plantilla: conPedido(PLANTILLAS_AUTOPILOTO.compensacionReposicion, order, folioDe(order)),
         }),
       );
     } else if (input.decision === "descuento_proximo" && resultado.codigoDescuento) {
       const codigo = resultado.codigoDescuento;
-      await marca("aviso_cliente_compensacion", () =>
-        encolarAvisoCliente(deps.repo, order, {
+      await marca("aviso_cliente_compensacion", async () => {
+        // Meta trata como mercadotecnia todo mensaje con codigo de descuento: la plantilla solo va con consentimiento vigente. Sin el, texto libre
+        // (respuesta a su queja), que solo se entrega si el cliente escribio en las ultimas 24 h.
+        const conPromociones = await consintioMercadotecnia(deps.db, input.organizationId, order.customerId);
+        return encolarAvisoCliente(deps.repo, order, {
           tipoOutbox: "order.compensacion",
           dedupeKey: `order-compensacion:${input.solicitudId}`,
           cuerpo: `${saludo(order)}lamentamos el inconveniente con su pedido${sucursalDe(order)}. Use el código ${codigo} en su próximo pedido para un ${input.valor ?? ""}% de descuento (un solo uso, vigente 30 días).`,
-          plantilla: PLANTILLAS_AUTOPILOTO.compensacionDescuento,
-          detalle: codigo,
-        }),
-      );
+          ...(conPromociones ? { plantilla: conPedido(PLANTILLAS_AUTOPILOTO.compensacionDescuento, order, codigo, String(input.valor ?? "")), mercadotecnia: true } : {}),
+        });
+      });
     }
   }
   return { resultado, efectos };
@@ -339,7 +346,7 @@ export async function escalarSolicitudesVencidas(deps: AutopilotoServicioDeps, a
   if (!r.disponible) return { disponible: false, escaladas: 0 };
   let falloTransitorio: string | null = null;
   for (const s of r.valor) {
-    const emision = await emitirNotificacion(deps.db, {
+    const emision = await emitirNotificacionConCorreo(deps.db, {
       evento: "restaurantes.aprobacion.vencida",
       organizationId: s.organizationId,
       propertyId: s.propertyId,
@@ -558,7 +565,7 @@ export async function escalarHandoffsSinTomar(deps: AutopilotoServicioDeps, ahor
   const r = await deps.auto.handoffsPendientesPorEscalar(ahora, 50);
   if (!r.disponible) return { disponible: false, escalados: 0 };
   for (const h of r.valor) {
-    await emitirNotificacion(deps.db, {
+    await emitirNotificacionConCorreo(deps.db, {
       evento: "restaurantes.handoff.sin_tomar",
       organizationId: h.organizationId,
       propertyId: h.propertyId,
@@ -617,8 +624,7 @@ export async function confirmarPedidoRecibido(repo: RestaurantesRepository, orde
     tipoOutbox: "order.recibido",
     dedupeKey: `order-recibido:${order.id}`,
     cuerpo: `${saludo(order)}recibimos su pedido${etiqueta}${sucursalDe(order)}. Tiempo estimado: ${tiempoTexto}.`,
-    plantilla: PLANTILLAS_AUTOPILOTO.recibido,
-    detalle: folio === null ? tiempoTexto : `${folio} - ${tiempoTexto}`,
+    plantilla: { ...PLANTILLAS_AUTOPILOTO.recibido, params: [varPlantilla(order.branch, "la sucursal"), folio === null ? folioDe(order) : String(folio), varPlantilla(tiempoTexto, TIEMPO_SIN_DATO)] },
   });
   if (r.enqueued) return { enviado: true };
   return { enviado: false, motivo: r.reason === "no_customer_phone" ? "sin_telefono" : "sin_canal_whatsapp" };

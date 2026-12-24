@@ -4,6 +4,10 @@
 // el origen (400 validación, 409 conflicto de idempotencia).
 export class OrderValidationError extends Error {}
 export class OrderConflictError extends OrderValidationError {}
+/** El domicilio cae fuera de la zona o de la distancia que reparte la sucursal. Subclase para que un llamador lo distinga sin leer el mensaje. */
+export class FueraDeCoberturaError extends OrderValidationError {}
+/** La sucursal esta cerrada o ya paso la hora del ultimo pedido. */
+export class SucursalCerradaError extends OrderValidationError {}
 /** Cerebro v2: rechazo de crear_pedido que trae su CLASE (suelto R84-1: alergia en espera o la guarda del pedido en la sesion), para que el texto final del turno
  *  lo arme el servidor segun la clase. Para todo lo demas es un OrderValidationError normal (el modelo ve solo `{error}`). */
 export class RechazoConClaseError extends OrderValidationError {

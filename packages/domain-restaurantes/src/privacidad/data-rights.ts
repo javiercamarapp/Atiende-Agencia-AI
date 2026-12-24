@@ -1,7 +1,7 @@
 // PM PR-9 (restaurantes) -- solicitudes de derechos ARCO (acceso, rectificacion, cancelacion,
 // oposicion): tipos, plazos de referencia, estado de vencimiento y textos de la respuesta guiada
 // del agente de WhatsApp y de voz. Persistencia en migrations/030_privacidad_arco_aviso_retencion.sql;
-// deteccion de intencion en arco-intent.ts. Mismo patron que domain-citas/src/data-rights.ts.
+// deteccion de intencion en arco-intent.ts.
 //
 // Esto es documentacion operativa, NO asesoria legal: los plazos son una referencia conservadora
 // (dias de calendario) y cada responsable debe validar su aviso de privacidad y su procedimiento

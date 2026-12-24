@@ -6,6 +6,7 @@
 // fallback dev/CI sin Postgres real — mismo rol que InMemoryStateStore en
 // @atiende/core-conversation.
 import { normalizePhone } from "./phone.ts";
+import { esFuentePlataforma } from "./pedido-historico.ts";
 import {
   ESTADOS_PEDIDO_VIGENTE,
   cursorDeRanking,
@@ -17,7 +18,8 @@ import {
   type MarcaCliente,
   type ProcedenciasCartera,
 } from "./clientes-procedencia.ts";
-import { PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError, type AvisoPagoTransferencia, type EstadoPagoTransferencia, type LecturaDatosTransferencia } from "./pago-transferencia.ts";
+import type { OrderCobroInfo } from "./cobro-entrega.ts";
+import { PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError, type AvisoPagoTransferencia, type EstadoPagoTransferencia, type LecturaDatosTransferencia, ESTADOS_TRANSFERENCIA_POR_REVISAR } from "./pago-transferencia.ts";
 import type { SolicitudRepartoInput } from "./reparto/mensajes.ts";
 import { avanzarEstadoEntrega } from "@atiende/whatsapp-gateway";
 import type { VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
@@ -89,6 +91,7 @@ import type {
   AccesoRegistrado,
   RegistrarAccesoInput,
   RegistrarAuditoriaInput,
+  ActorAuditoria,
   RestaurantesAuditLogFiltro,
   RestaurantesAuditLogPagina,
   RestaurantesAuditLogPaginacion,
@@ -123,8 +126,7 @@ import type {
 } from "./repository.ts";
 
 // FASE 3 (producto) -- mismos límites que el CHECK de `restaurantes.audit_log`
-// (ver migrations/019_restaurantes_audit_log.sql) -- mismo criterio EXACTO que
-// `InMemoryRentasRepository` (@atiende/domain-rentas, ver el comentario dentro
+// (ver migrations/019_restaurantes_audit_log.sql) (ver el comentario dentro
 // de `registrarAuditoria` de abajo).
 const AUDIT_LOG_CAMPO_MAX = 200;
 const AUDIT_LOG_TEXTO_MAX = 500;
@@ -393,8 +395,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
   private readonly noDomicilioCategories = new Set<string>();
 
   // ---- FASE 3 (producto) -- bitácora de auditoría del staff ----
-  /** Expuesto también como referencia tipada directa (mismo criterio que
-   *  `InMemoryRentasRepository.auditLog`) para que un test pueda inspeccionar lo
+  /** Expuesto también como referencia tipada directa para que un test pueda inspeccionar lo
    *  que quedó registrado sin depender de `listAuditoria`. */
   readonly auditLog: (RestaurantesAuditLogRow & { readonly organizationId: string; readonly seq: number })[] = [];
   /** Desempate monótono, EQUIVALENTE en memoria a la columna `seq bigint
@@ -1050,6 +1051,8 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
         // R-30 + QA R1 viaje-09: ventas netas; un pedido cancelado, no recogido (no se cobro) o programado (aun no es venta) no cuenta.
         // QA R2 viaje-04: un pedido retenido (por_aprobar) tampoco es venta. QA R2 viaje-03: el dia es el de la promocion si la hay.
         if (o.status === "cancelado" || o.status === "no_recogido" || o.status === "programado" || o.status === "por_aprobar") return false;
+        // Migracion 200: la venta de plataforma entra por sus liquidaciones, no por aqui.
+        if (esFuentePlataforma(o.source)) return false;
         const createdMs = Date.parse(o.promovidoAt ?? o.createdAt);
         return createdMs >= startMs && createdMs < endMs;
       });
@@ -1076,7 +1079,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     const scope = propertyIds ? new Set(propertyIds) : null;
     // Espejo de orders_channel_stats(_periodo) (036): ingresos SIN cancelados; conteos con cancelados.
     const relevantes = this.orders.filter((o) => {
-      if (o.organizationId !== organizationId || (scope !== null && !scope.has(o.propertyId))) return false;
+      if (o.organizationId !== organizationId || esFuentePlataforma(o.source) || (scope !== null && !scope.has(o.propertyId))) return false;
       if (!range) return true;
       const ms = Date.parse(o.createdAt);
       return ms >= range.start.getTime() && ms < range.end.getTime();
@@ -1121,7 +1124,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     const ordenesOrg = this.orders.filter((o) => o.organizationId === organizationId);
 
     // R-30: el ticket promedio no promedia pedidos cancelados (espejo de la migracion 036).
-    const ordenesNetas = ordenesOrg.filter((o) => o.status !== "cancelado");
+    const ordenesNetas = ordenesOrg.filter((o) => o.status !== "cancelado" && !esFuentePlataforma(o.source));
     const averageOrderValue = ordenesNetas.length > 0 ? ordenesNetas.reduce((sum, o) => sum + o.total, 0) / ordenesNetas.length : null;
     const customersWithOrders = clientes.filter((c) => c.orderCount > 0).length;
     const recurringCustomers = clientes.filter((c) => c.orderCount > 1).length;
@@ -1484,11 +1487,11 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     const candidato = this.orders
       .filter((o) => o.organizationId === organizationId && o.customerPhone.replace(/\D/g, "").slice(-10) === phone10 && o.paymentMethod === "transferencia")
       .filter((o) => !["cancelado", "entregado", "completado", "no_recogido"].includes(o.status) && Date.parse(o.createdAt) >= desde)
-      .filter((o) => { const e = this.pagosTransferencia.get(o.id)?.estado; return e === "pendiente" || e === "por_verificar"; })
+      .filter((o) => { const e = this.pagosTransferencia.get(o.id)?.estado; return e === "pendiente" || e === "por_verificar" || e === "no_llego"; })
       .sort((a, b) => (a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt)))[0];
     if (!candidato) return null;
     const actual = this.pagosTransferencia.get(candidato.id)!;
-    if (actual.estado === "pendiente") this.pagosTransferencia.set(candidato.id, { estado: "por_verificar", avisoAt: new Date().toISOString() });
+    if (actual.estado !== "por_verificar") this.pagosTransferencia.set(candidato.id, { estado: "por_verificar", avisoAt: new Date().toISOString() });
     return { orderId: candidato.id, propertyId: candidato.propertyId };
   }
 
@@ -1509,6 +1512,49 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     if (o.paymentMethod !== "transferencia" || !actual) throw new PagoTransferenciaNoAplicaError("el pedido no es un pago por transferencia");
     this.pagosTransferencia.set(orderId, { ...actual, estado: "verificado" });
     return { disponible: true, anterior: actual.estado };
+  }
+
+  async marcarTransferenciaNoLlego(organizationId: string, orderId: string): Promise<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }> {
+    if (!this.pagoTransferenciaDisponible) return { disponible: false };
+    const o = this.orders.find((x) => x.id === orderId && x.organizationId === organizationId);
+    if (!o) throw new PagoTransferenciaSinAccesoError("pedido inexistente");
+    const actual = this.pagosTransferencia.get(orderId);
+    if (o.paymentMethod !== "transferencia" || !actual) throw new PagoTransferenciaNoAplicaError("el pedido no es un pago por transferencia");
+    this.pagosTransferencia.set(orderId, { ...actual, estado: "no_llego" });
+    return { disponible: true, anterior: actual.estado };
+  }
+
+  // ---- Cobro, indicaciones y marcas de tiempo (columnas de la 090; las escribe la 196) ----
+  private readonly cobrosPedido = new Map<string, { pagaCon: number | null; indicaciones: string | null }>();
+  private readonly marcasPedido = new Map<string, { listoAt: string | null; salioAt: string | null }>();
+
+  async registrarCobroPedido(organizationId: string, orderId: string, cobro: { readonly pagaCon: number | null; readonly indicaciones: string | null }): Promise<void> {
+    if (!this.orders.some((o) => o.id === orderId && o.organizationId === organizationId)) return;
+    const previo = this.cobrosPedido.get(orderId);
+    this.cobrosPedido.set(orderId, { pagaCon: previo?.pagaCon ?? cobro.pagaCon, indicaciones: previo?.indicaciones ?? cobro.indicaciones });
+  }
+
+  async listOrderCobroInfo(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderCobroInfo[]> {
+    const ids = new Set(orderIds);
+    return this.orders
+      .filter((o) => o.organizationId === organizationId && ids.has(o.id))
+      .map((o) => ({
+        orderId: o.id,
+        pagoTransferenciaEstado: this.pagosTransferencia.get(o.id)?.estado ?? null,
+        pagaCon: this.cobrosPedido.get(o.id)?.pagaCon ?? null,
+        indicacionesEntrega: this.cobrosPedido.get(o.id)?.indicaciones ?? null,
+        listoAt: this.marcasPedido.get(o.id)?.listoAt ?? null,
+        salioAt: this.marcasPedido.get(o.id)?.salioAt ?? null,
+      }));
+  }
+
+  /** Mismas reglas que `conMarcasDeTiempo` del repositorio de Postgres. */
+  private marcarTiempos(orderId: string, desde: OrderStatus, hacia: OrderStatus): void {
+    const previas = this.marcasPedido.get(orderId) ?? { listoAt: null, salioAt: null };
+    const ahora = new Date().toISOString();
+    if (hacia === "listo_para_recoger") this.marcasPedido.set(orderId, { ...previas, listoAt: previas.listoAt ?? ahora });
+    else if (hacia === "en_camino") this.marcasPedido.set(orderId, { ...previas, salioAt: ahora });
+    else if (hacia === "preparando" && (desde === "problema" || desde === "no_recogido")) this.marcasPedido.set(orderId, { listoAt: null, salioAt: null });
   }
 
   async encolarSolicitudReparto(input: SolicitudRepartoInput): Promise<"encolada" | "duplicada" | "no_disponible"> {
@@ -1832,11 +1878,19 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     // Iteración en orden de inserción del Map (equivalente en memoria de `order by
     // created_at asc` — mismo criterio que claimMessagingOutboxBatch de arriba,
     // que tampoco ordena explícitamente por la misma razón).
+    const ahora = Date.now();
     const eligible = [...this.outbox.values()]
-      .filter((o) => o.channel === "email" && (o.status === "pending" || o.status === "failed") && o.attempts < 5)
+      // Espejo de la 0031 (espera creciente) y la 202 (un `processing` de mas de 30 min se rescata).
+      .filter(
+        (o) =>
+          o.channel === "email" &&
+          o.attempts < 5 &&
+          (((o.status === "pending" || o.status === "failed") && o.nextAttemptAt <= ahora) || (o.status === "processing" && o.claimedAt !== null && o.claimedAt < ahora - 30 * 60_000)),
+      )
       .slice(0, Math.max(limit, 0));
     for (const row of eligible) {
       row.status = "processing";
+      row.claimedAt = ahora;
       row.attempts += 1;
     }
     return eligible.map((row) => ({ id: row.id, organizationId: row.organizationId, attempts: row.attempts, payload: (row.payload ?? {}) as Record<string, unknown> }));
@@ -1846,6 +1900,8 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     const row = this.outbox.get(id);
     if (!row || row.channel !== "email") return;
     row.status = status;
+    row.claimedAt = null;
+    if (status === "failed") row.nextAttemptAt = Date.now() + 60_000 * 2 ** (row.attempts - 1);
     row.lastErrorClass = error ? error.slice(0, 120) : null;
   }
 
@@ -2192,11 +2248,24 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return { propertyId, productId, price, isAvailable };
   }
 
+  async copiarMenuDeSucursal(organizationId: string, origenId: string, destinoId: string): Promise<number> {
+    const deLaOrg = (id: string) => this.branches.get(id)?.organizationId === organizationId;
+    if (!deLaOrg(origenId) || !deLaOrg(destinoId)) return 0;
+    const yaTiene = new Set(this.branchProducts.filter((bp) => bp.propertyId === destinoId).map((bp) => bp.productId));
+    const nuevos = this.branchProducts.filter((bp) => bp.propertyId === origenId && !yaTiene.has(bp.productId));
+    for (const bp of nuevos) this.branchProducts.push({ propertyId: destinoId, productId: bp.productId, price: bp.price, isAvailable: bp.isAvailable || Boolean(bp.agotadoHasta) });
+    return nuevos.length;
+  }
+
   async setBranchProductAvailability(propertyId: string, productId: string, isAvailable: boolean): Promise<BranchProductState | null> {
     const existing = this.branchProducts.find((bp) => bp.propertyId === propertyId && bp.productId === productId);
     if (!existing) return null;
     existing.isAvailable = isAvailable;
     return { propertyId, productId, price: existing.price, isAvailable };
+  }
+
+  async totalesDePedidos(organizationId: string, orderIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    return new Map(this.orders.filter((o) => o.organizationId === organizationId && orderIds.includes(o.id)).map((o) => [o.id, o.total]));
   }
 
   async findOrderById(organizationId: string, orderId: string): Promise<Order | null> {
@@ -2228,6 +2297,10 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
       const createdMs = Date.parse(o.createdAt);
       if (fromMs !== null && createdMs < fromMs) return false;
       if (toMs !== null && createdMs >= toMs) return false;
+      if (filter.transferenciaPorVerificar) {
+        const estado = this.pagosTransferencia.get(o.id)?.estado;
+        if (o.paymentMethod !== "transferencia" || o.status === "cancelado" || !estado || !ESTADOS_TRANSFERENCIA_POR_REVISAR.includes(estado)) return false;
+      }
       if (filter.soloIncidencias && !ESTADOS_INCIDENCIA.includes(o.status)) return false;
       if (filter.busqueda !== undefined) {
         const digitos = digitosBusquedaTelefono(filter.busqueda);
@@ -2256,6 +2329,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     const existing = this.orders[index]!;
     const updated: Order = { ...existing, status: toStatus, ...(toStatus === "problema" && incidentNote ? { incidentNote } : {}) };
     this.orders[index] = updated;
+    this.marcarTiempos(orderId, fromStatus, toStatus);
     return updated;
   }
 
@@ -2279,6 +2353,11 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     const updated: Order = { ...this.orders[index]!, assignedRepartidorId: repartidorId, estimatedDeliveryAt };
     this.orders[index] = updated;
     return updated;
+  }
+
+  /** Filas vivas para el doble del panel del operador (`operacion-panel/in-memory-repository.ts`), que lee y mueve los mismos pedidos. */
+  pedidosEnMemoria(): Order[] {
+    return this.orders;
   }
 
   async listOrdersForRepartidor(organizationId: string, repartidorId: string): Promise<readonly Order[]> {
@@ -2320,6 +2399,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
       deliveredAt: toStatus === "entregado" ? new Date().toISOString() : existing.deliveredAt,
     };
     this.orders[index] = updated;
+    this.marcarTiempos(orderId, fromStatus, toStatus);
     return updated;
   }
 
@@ -2617,6 +2697,10 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return (this.perfilesOperativos.get(`${input.organizationId}:${input.userId}`) ?? "encargado") === "encargado";
   }
 
+  async leerPerfilesOperativos(organizationId: string, userIds: readonly string[]): Promise<ReadonlyMap<string, PerfilOperativo | null> | null> {
+    return new Map(userIds.map((u) => [u, this.perfilesOperativos.get(`${organizationId}:${u}`) ?? null]));
+  }
+
   async guardarPerfilOperativo(organizationId: string, userId: string, perfil: PerfilOperativo | null): Promise<GuardarPerfilOperativoResultado> {
     const antes = this.perfilesOperativos.get(`${organizationId}:${userId}`) ?? null;
     this.perfilesOperativos.set(`${organizationId}:${userId}`, perfil);
@@ -2654,6 +2738,15 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     }
     await this.registrarAuditoria({ organizationId: input.organizationId, actorUserId: input.actorUserId, action: input.action, entityType: "acceso", entityId: input.entityId, campo: input.propertyId, despues });
     return { registrado: true, intentos: mismos().filter((r) => r.createdAtMs > ahora - 24 * 3600 * 1000 && !(r.despues ?? "").endsWith(":r")).length };
+  }
+
+  /** Personas de la bitácora para las pruebas (equivalente a `restaurantes.auditoria_actores`). */
+  readonly actoresAuditoria: (ActorAuditoria & { readonly organizationId: string })[] = [];
+
+  async listActoresAuditoria(organizationId: string, userIds: readonly string[]): Promise<readonly ActorAuditoria[]> {
+    return this.actoresAuditoria
+      .filter((a) => a.organizationId === organizationId && userIds.includes(a.userId))
+      .map(({ userId, nombre, correoEnmascarado, relacion }) => ({ userId, nombre, correoEnmascarado, relacion }));
   }
 
   async listAuditoria(organizationId: string, filtro: RestaurantesAuditLogFiltro, paginacion: RestaurantesAuditLogPaginacion): Promise<RestaurantesAuditLogPagina> {

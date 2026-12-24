@@ -112,7 +112,7 @@ captura_manual / fallida / pendiente -> capturada_manual     (el staff la captur
 Mientras no haya adaptador real, el pedido entra por voz, WhatsApp o web y alguien lo teclea en SoftRestaurant: la pantalla
 `/restaurantes/:orgSlug/comandas-pos` (apps/web, `pages/ComandasPos.tsx`) es esa cola (filtros por estado y sucursal, «Copiar para POS» con los codigos POS,
 «Marcar capturada» con el folio del POS opcional). Una comanda en `captura_manual` que pasa el umbral de su sucursal sin capturarse emite la notificacion
-`restaurantes.comanda.captura_manual_vencida` (una por comanda, sin PII) desde el tick `/internal/restaurantes/softrestaurant-dispatch`, **antes** de
+`restaurantes.comanda.captura_manual_vencida` (una por comanda, sin PII) desde el tick `/internal/restaurantes/promover-programados` y desde la ruta manual de despacho, **antes** de
 revisar el adaptador real (la captura asistida es justo el caso de "sin POS"); la logica vive en `alerta-vencida.ts` y los candidatos los decide la base
 (`restaurantes.pos_comandas_captura_manual_vencidas`, solo sistema).
 
@@ -144,7 +144,7 @@ bandera efectiva es `apagado`, encolar/reclamar no hacen nada y las lecturas res
 4. Cargar el mapeo: producto -> codigo (`construirMapaDesdeCatalogo` con `syncCatalog`; revisar
    `sinCodigo` con el dueño) y sucursal -> `T1..T8` (`crearResolverSucursalPos`). Inyectarlos
    como `softRestaurantMapeo`. Hoy no hay tabla de mapeo persistida (ver huecos).
-5. Programar `/internal/restaurantes/softrestaurant-dispatch` (cron o scheduler externo).
+5. Volver a agendar `/internal/restaurantes/softrestaurant-dispatch` en `vercel.json`, `SWITCHABLE_CRONS` y `consola/agentes-cron.ts` (hoy solo es manual, ver docs/CRONS.md).
 6. Aplicar la migracion 024 en la base real **antes** de prender nada.
 7. Prender `sombra` en una sucursal, comparar folios contra lo que captura caja, y solo despues `activo`.
    Confirmar con el distribuidor que crear la cuenta imprime en cocina (`impresaEnCocina`).

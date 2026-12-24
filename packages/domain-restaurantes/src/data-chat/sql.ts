@@ -1,3 +1,5 @@
+import { SQL_FUENTES_PLATAFORMA, SQL_PATRON_RENGLON_HISTORICO } from "../pedido-historico.ts";
+
 // SQL de SOLO LECTURA del catalogo de "Chatea con tus datos" de restaurantes. Una constante por
 // herramienta, todas parametrizadas ($1..$6, nunca interpolacion) y con la MISMA forma de alcance:
 //   $1 organizacion · $2 sucursales permitidas (uuid[] | null = todas) · $3 inicio (inclusive)
@@ -22,6 +24,9 @@
 export const FECHA_PEDIDO = "coalesce(o.promovido_at, o.created_at)";
 export const FECHA_PEDIDO_LEGADA = "o.created_at";
 
+// Venta directa: los pedidos de plataforma se excluyen (su venta entra por las liquidaciones). Solo `SQL_ORDERS_BY_CHANNEL` los muestra, con su nombre.
+const DIRECTA = `o.source not in ${SQL_FUENTES_PLATAFORMA}`;
+
 const SCOPE = `o.organization_id = $1
     and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
     and ${FECHA_PEDIDO} >= $3 and ${FECHA_PEDIDO} < $4`;
@@ -39,13 +44,13 @@ export const SQL_SALES_BY_PERIOD = `select to_char(date_trunc($7::text, ${FECHA_
     coalesce(sum(o.total), 0) as revenue, count(*) as orders
   from restaurantes.orders o
   join core.property p on p.id = o.property_id
-  where ${SCOPE} and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+  where ${SCOPE} and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and ${DIRECTA}
   group by 1 order by 1 limit $6`;
 
 export const SQL_SALES_BY_BRANCH = `select p.name as branch, coalesce(sum(o.total), 0) as revenue, count(*) as orders
   from restaurantes.orders o
   join core.property p on p.id = o.property_id
-  where ${SCOPE} and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+  where ${SCOPE} and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and ${DIRECTA}
   group by p.id, p.name order by revenue desc, p.name limit $5`;
 
 const PRODUCTS = (order: string) => `select it->>'name' as product,
@@ -56,6 +61,7 @@ const PRODUCTS = (order: string) => `select it->>'name' as product,
   cross join lateral jsonb_array_elements(case when jsonb_typeof(o.items) = 'array' then o.items else '[]'::jsonb end) as it
   where ${SCOPE} and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
     and (it->>'quantity') ~ '^[0-9]+(\\.[0-9]+)?$' and (it->>'price') ~ '^[0-9]+(\\.[0-9]+)?$' and (it->>'name') is not null
+    and (it->>'name') !~* '${SQL_PATRON_RENGLON_HISTORICO}' and ${DIRECTA}
   group by 1 order by ${order} desc, 1 limit $5`;
 export const SQL_TOP_PRODUCTS_BY_QUANTITY = PRODUCTS("quantity");
 export const SQL_TOP_PRODUCTS_BY_REVENUE = PRODUCTS("revenue");
@@ -65,7 +71,7 @@ export const SQL_ORDER_STATS = `select count(*) filter (where o.status not in ('
     count(*) filter (where o.status = 'cancelado') as cancelled
   from restaurantes.orders o
   join core.property p on p.id = o.property_id
-  where ${SCOPE}
+  where ${SCOPE} and ${DIRECTA}
   limit $5`;
 
 export const SQL_ORDERS_BY_CHANNEL = `select o.source as channel, count(*) as orders, coalesce(sum(o.total), 0) as revenue
@@ -78,7 +84,7 @@ export const SQL_PEAK_HOURS = `select extract(hour from (${FECHA_PEDIDO} at time
     coalesce(sum(o.total), 0) as revenue
   from restaurantes.orders o
   join core.property p on p.id = o.property_id
-  where ${SCOPE} and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+  where ${SCOPE} and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and ${DIRECTA}
   group by 1 order by orders desc, hour limit $6`;
 
 // Cliente = customer_id si existe, si no el telefono: la clave NUNCA sale de la consulta, solo conteos.
@@ -86,14 +92,14 @@ export const SQL_RECURRING_CUSTOMERS = `with in_period as (
     select coalesce(o.customer_id::text, o.customer_phone) as ckey, count(*) as n
     from restaurantes.orders o
     join core.property p on p.id = o.property_id
-    where ${SCOPE} and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+    where ${SCOPE} and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and ${DIRECTA}
     group by 1
   ), before_period as (
     select distinct coalesce(o.customer_id::text, o.customer_phone) as ckey
     from restaurantes.orders o
     join core.property p on p.id = o.property_id
     where o.organization_id = $1 and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
-      and ${FECHA_PEDIDO} < $3 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+      and ${FECHA_PEDIDO} < $3 and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar') and ${DIRECTA}
   )
   select count(*) as customers,
     count(*) filter (where i.n >= 2 or b.ckey is not null) as recurring,

@@ -24,6 +24,7 @@
   },
   "dependencies": {
     "@atiende/agent-core": "*",
+    "@atiende/core-email": "*",
     "@atiende/core-pii": "*",
     "@atiende/core-tenancy": "*",
     "@atiende/db": "*",

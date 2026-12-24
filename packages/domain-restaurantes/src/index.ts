@@ -64,6 +64,7 @@ export type {
   RequestedComplement,
   RequestedOrderItemInput,
   RestaurantesAuditEntityType,
+  ActorAuditoria,
   RestaurantesAuditLogFiltro,
   RestaurantesAuditLogPagina,
   RestaurantesAuditLogPaginacion,
@@ -76,7 +77,7 @@ export type {
 export { RESUMEN_CONFIG_VACIA, RESUMEN_META_MAX, RESUMEN_META_MIN, RESUMEN_MINUTOS_MAX, RESUMEN_MINUTOS_MIN, ResumenConfigInvalidaError, ResumenConfigNoDisponibleError, ResumenConfigRechazadaError, validarResumenConfig, EMPTY_BRANCH_POLICY, CUSTOMER_FRECUENCIAS, CUSTOMER_TIERS, BUSQUEDA_PEDIDOS_MAX, BUSQUEDA_PEDIDOS_MIN, ESTADOS_INCIDENCIA, digitosBusquedaTelefono, normalizarBusquedaPedidos } from "./types.ts";
 export type { LecturaResumenConfig, ResumenConfig } from "./types.ts";
 
-export { OrderConflictError, OrderValidationError, PromotionError, esGuardaSqlDeNegocioDePedido, WhatsappNumberInUseError } from "./errors.ts";
+export { FueraDeCoberturaError, OrderConflictError, OrderValidationError, PromotionError, SucursalCerradaError, esGuardaSqlDeNegocioDePedido, WhatsappNumberInUseError } from "./errors.ts";
 
 export {
   validarHorario,
@@ -194,6 +195,7 @@ export {
   quitarNumerosDeCuenta,
   resolverDatosTransferencia,
 } from "./pago-transferencia.ts";
+export { cobroDePedido, cobroDesdeNotas, indicacionesDeEntrega, type CobroDePedido, type OrderCobroInfo } from "./cobro-entrega.ts";
 export type { AvisoPagoTransferencia, EstadoPagoTransferencia, FormaPago, LecturaDatosTransferencia } from "./pago-transferencia.ts";
 export { MOTIVO_REPARTO_NO_DISPONIBLE, mensajeSolicitudReparto } from "./reparto/mensajes.ts";
 export type { DatosMensajeReparto, EstadoSolicitudReparto, SolicitudRepartoInput } from "./reparto/mensajes.ts";
@@ -225,11 +227,17 @@ export {
 export type { AsignacionReparto, ConfigReparto, ConfigRepartoInput, EstadoVigilancia, MedicionPedido, MetricasReparto, RepartidorExterno, RepartoPedido, ResultadoAsignacion, ResultadoBarrido, UmbralesEscalacionAgente, VigilanciaAgente } from "./reparto/fase1.ts";
 export { COPY_ESCALACION_PLAZO, debeEscalarPorPlazo } from "./whatsapp/escalacion-por-plazo.ts";
 
+export { emitirNotificacionConCorreo, encolarResumenDelDia, EVENTOS_CON_CORREO } from "./avisos-correo-duenio.ts";
+export type { CierreParaCorreo } from "./avisos-correo-duenio.ts";
+export { CANALES_CORREO, esCanalCorreo, guardarPreferenciaCorreo, leerPreferenciasCorreo } from "./avisos-correo-preferencias.ts";
+export type { CanalCorreo, PreferenciasCorreo } from "./avisos-correo-preferencias.ts";
+export { correoAvisoDuenio, correoResumenDia } from "./emails/aviso-duenio.ts";
+export { correoDeAviso } from "./whatsapp/cerebro-v2/avisos.ts";
 // Fase de correo — ver emails/layout.ts, emails/order-templates.ts,
 // emails/staff-invite-template.ts, email-dispatch.ts.
 export { escapeHtml, renderCorreo } from "./emails/layout.ts";
 export type { EtiquetaPlantilla, FilaPlantilla, SeccionPlantilla } from "./emails/layout.ts";
-export { correoConfirmacionPedido } from "./emails/order-templates.ts";
+export { correoConfirmacionPedido, correoRespaldoEstadoPedido } from "./emails/order-templates.ts";
 export type { PedidoCorreo, PedidoCorreoItem, Correo as PedidoCorreoResultado } from "./emails/order-templates.ts";
 export { correoInvitacionStaff } from "./emails/staff-invite-template.ts";
 export type { StaffInviteCorreo, StaffInviteVerticalRole, Correo as StaffInviteCorreoResultado } from "./emails/staff-invite-template.ts";
@@ -458,7 +466,7 @@ export {
   evaluarTimeoutsAgente,
   vigilarAgenteWhatsapp,
 } from "./alertas-duenio/timeouts-agente.ts";
-export type { DiagnosticoAgente, LectorTurnosAgente, OpcionesTimeoutsAgente, RachaOrganizacion, ResultadoTurnoAgente, ResultadoVigilanciaAgente, TurnoAgente } from "./alertas-duenio/timeouts-agente.ts";
+export type { AlertaAgenteNueva, DiagnosticoAgente, LectorTurnosAgente, OpcionesTimeoutsAgente, RachaOrganizacion, ResultadoTurnoAgente, ResultadoVigilanciaAgente, TurnoAgente } from "./alertas-duenio/timeouts-agente.ts";
 
 export * from "./encuesta-reglas.ts";
 export * from "./resenas-provider.ts";
@@ -480,6 +488,7 @@ export {
   guardarConfigMarketing,
   leerConfigMarketing,
   listarCampanas,
+  consintioMercadotecnia,
   registrarConsentimientoMarketing,
   revocarMarketingPorTelefono,
 } from "./marketing/campanas.ts";
@@ -527,3 +536,4 @@ export { cotizarEnvio, ENVIO_POR_CONFIRMAR_MENSAJE, FACTOR_CALLES, mensajeFueraD
 export * from "./cobros/index.ts";
 export * from "./propuestas/index.ts";
 export * from "./clientes-procedencia.ts";
+export * from "./operacion-panel/index.ts";

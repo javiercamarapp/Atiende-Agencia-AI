@@ -7,6 +7,7 @@
 import { buscarPedidoReciente } from "./pedido-reciente.ts";
 import { proponerGustos } from "./cliente-360/gustos.ts";
 import { cargarMemoria, evaluarReincidencia } from "./cliente-360/memoria.ts";
+import { pedidosConDetalle, renglonesConDetalle } from "./pedido-historico.ts";
 import { fusionarRenglonesPorProducto } from "./promotions.ts";
 import type { CustomerMemory } from "./cliente-360/types.ts";
 import { normalizePhone } from "./phone.ts";
@@ -29,7 +30,7 @@ export function vipNote(tier: CustomerTier | null): string | null {
 function countFrequentItems(orders: ReadonlyArray<{ items: readonly PersistedOrderItem[] }>): OrderHistoryItem[] {
   const conteo = new Map<string, { name: string; quantity: number }>();
   for (const order of orders) {
-    for (const item of order.items) {
+    for (const item of renglonesConDetalle(order.items)) {
       const key = item.id ?? item.name;
       const actual = conteo.get(key);
       if (actual) actual.quantity += item.quantity;
@@ -37,6 +38,12 @@ function countFrequentItems(orders: ReadonlyArray<{ items: readonly PersistedOrd
     }
   }
   return [...conteo.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 3);
+}
+
+/** Platillos del ultimo pedido; `null` si no hay pedido o si se importo sin detalle (nunca «Pedido histórico»). */
+function renglonesDelUltimo(pedido: { readonly items: readonly PersistedOrderItem[] } | null): readonly OrderHistoryItem[] | null {
+  const items = pedido ? renglonesConDetalle(pedido.items) : [];
+  return items.length > 0 ? fusionarRenglonesPorProducto(items).map((i) => ({ name: i.name, quantity: i.quantity })) : null;
 }
 
 /**
@@ -79,7 +86,7 @@ export async function lookupCustomer(repo: RestaurantesRepository, organizationI
     name: customer.name,
     orderCount: customer.orderCount,
     addresses,
-    lastOrderItems: lastOrder ? fusionarRenglonesPorProducto(lastOrder.items).map((i) => ({ name: i.name, quantity: i.quantity })) : null,
+    lastOrderItems: renglonesDelUltimo(lastOrder),
     frequentItems,
     tier,
     agentNotes,
@@ -131,7 +138,7 @@ export async function getCustomerDetailById(repo: RestaurantesRepository, organi
     name: customer.name,
     orderCount: customer.orderCount,
     addresses,
-    lastOrderItems: lastOrder ? fusionarRenglonesPorProducto(lastOrder.items).map((i) => ({ name: i.name, quantity: i.quantity })) : null,
+    lastOrderItems: renglonesDelUltimo(lastOrder),
     frequentItems,
     tier,
     agentNotes,
@@ -168,13 +175,13 @@ async function resultadoDesdeMemoria(repo: RestaurantesRepository, organizationI
     name: memoria.customer.name,
     orderCount: memoria.customer.orderCount,
     addresses: memoria.addresses.map((a) => ({ address: a.address, label: a.label, isDefault: a.isDefault })),
-    lastOrderItems: lastOrder ? fusionarRenglonesPorProducto(lastOrder.items).map((i) => ({ name: i.name, quantity: i.quantity })) : null,
+    lastOrderItems: renglonesDelUltimo(lastOrder),
     frequentItems,
     tier,
     agentNotes,
     domicilios: memoria.addresses,
     gustos: proponerGustos(memoria.preferences),
-    pedidosAnteriores: memoria.orders.slice(0, 5).map((o) => ({
+    pedidosAnteriores: pedidosConDetalle(memoria.orders).slice(0, 5).map((o) => ({
       numero: o.orderNumber,
       fecha: o.createdAt,
       canal: o.canal,

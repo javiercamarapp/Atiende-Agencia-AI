@@ -19,7 +19,7 @@
 //
 // SIN TARIFA = COMPORTAMIENTO DE SIEMPRE: una sucursal sin tarifa (Los Taquitos de PM, o cualquier cuenta que no la configuro), un pedido para
 // recoger o una base sin la migracion 115 devuelven `null` y la cotizacion/pedido no cambia en nada.
-import { OrderValidationError } from "./errors.ts";
+import { FueraDeCoberturaError } from "./errors.ts";
 import { haversineKmExact } from "./nearest-branch.ts";
 import { normalizePhone } from "./phone.ts";
 import { matchKnownZone } from "./reglas-pedido.ts";
@@ -124,7 +124,7 @@ async function marcaQueYaPagoElEnvio(repo: RestaurantesRepository, branch: Branc
 
 /**
  * Envio de un pedido a domicilio. `null` = no aplica (para recoger, sucursal sin tarifa, base sin la 115): nada cambia.
- * Mas alla del km maximo lanza `OrderValidationError` (sin cobertura: el agente ofrece recoger).
+ * Mas alla del km maximo lanza `FueraDeCoberturaError` (sin cobertura: el agente ofrece recoger).
  */
 export async function cotizarEnvio(
   repo: RestaurantesRepository,
@@ -149,7 +149,7 @@ export async function cotizarEnvio(
   const kmRuta = distancia.destino && repo.medirRutaKm ? await repo.medirRutaKm({ lat: a.branch.lat!, lng: a.branch.lng! }, distancia.destino) : null;
   const fuenteDistancia: FuenteDistanciaEnvio = kmRuta === null ? distancia.fuente : "ruta_google";
   const cargo = calcularCargoEnvio(config.tarifa, kmRuta ?? distancia.km, config.lloviendo);
-  if (cargo.tipo === "fuera_de_cobertura") throw new OrderValidationError(mensajeFueraDeCobertura(a.branch.name, cargo.kmCobrados, cargo.kmMaximo));
+  if (cargo.tipo === "fuera_de_cobertura") throw new FueraDeCoberturaError(mensajeFueraDeCobertura(a.branch.name, cargo.kmCobrados, cargo.kmMaximo));
   const compartidoCon = a.telefono ? await marcaQueYaPagoElEnvio(repo, a.branch, a.telefono, distancia.km) : null;
   if (compartidoCon) {
     return { estado: "cobrado", concepto: "Envío", monto: 0, distanciaKm: distancia.km, kmCobrados: cargo.kmCobrados, conLluvia: cargo.conLluvia, fuenteDistancia, compartidoCon };

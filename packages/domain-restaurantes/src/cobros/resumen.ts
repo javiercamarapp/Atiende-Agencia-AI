@@ -1,5 +1,6 @@
 // Arma la vista de «Cobros y conciliacion» a partir de la lectura cruda de `cobros_leer` (117). Puro: el API la devuelve tal cual y la web solo
 // la pinta. Una comparacion sin dato del otro lado viaja como null (nunca como 0): «sin cierre», «sin SoftRestaurant», «sin liquidaciones».
+import { esFuentePlataforma } from "../pedido-historico.ts";
 import type { LecturaCobrosSql, Plataforma } from "./tipos.ts";
 
 export const METODOS_COBRO = ["efectivo", "tarjeta", "transferencia", "sin_dato"] as const;
@@ -39,7 +40,7 @@ export interface ResumenCobros {
   readonly totales: { readonly pedidos: number; readonly cobradoCentavos: number; readonly propinaCentavos: number; readonly porMetodo: PorMetodo };
   readonly dias: readonly DiaCobros[];
   readonly plataformas: readonly TotalPlataforma[];
-  /** % de ventas por canal: directo = pedidos de Atiende; apps = liquidaciones importadas (o, sin ellas, SoftRestaurant «plataforma»). */
+  /** % de ventas por canal: directo = pedidos de Atiende (sin los de plataforma); apps = liquidaciones importadas (o, sin ellas, SoftRestaurant «plataforma»). */
   readonly canales: {
     readonly directoCentavos: number;
     readonly appsCentavos: number | null;
@@ -72,6 +73,8 @@ export function armarResumenCobros(l: LecturaCobrosSql, desde: string, hasta: st
   let cobrado = 0;
   let propina = 0;
   for (const m of l.metodos) {
+    // La venta de Rappi, Uber Eats y DiDi entra por sus liquidaciones: contarla tambien como cobro directo la sumaria dos veces.
+    if (esFuentePlataforma(m.source)) continue;
     const d = asegurar(m.dia, m.propertyId);
     const met = metodo(m.metodo);
     d.pedidos += Number(m.pedidos);

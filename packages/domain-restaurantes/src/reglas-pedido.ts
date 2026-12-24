@@ -8,7 +8,7 @@
 // su cuenta porque corre dentro de la transaccion unica del request.
 import { aperturaConExcepciones, componentesLocales, etiquetaHoraLocal, fechaAnterior, fechaLocal, horaHablada, horaLegible, mensajeProgramadoFueraDeHorario, mensajeRecogidaDespuesDelCierre, mensajeUltimoPedidoPasado, ultimoPedidoConExcepciones, mensajeSucursalCerrada, type EstadoApertura } from "./horarios.ts";
 import { resolverZonaHorariaNegocio } from "@atiende/core-tenancy";
-import { OrderValidationError } from "./errors.ts";
+import { FueraDeCoberturaError, OrderValidationError, SucursalCerradaError } from "./errors.ts";
 import { normalizeZoneText } from "./nearest-branch.ts";
 import { opcionesDeReferencia, referenciaDeColonia, SUCURSALES_QUE_NO_REPARTEN_PM, sucursalesDeDespacho } from "./sugerencia-despacho.ts";
 import type { RestaurantesRepository } from "./repository.ts";
@@ -152,7 +152,7 @@ export async function aplicarReglasDeSucursal(repo: RestaurantesRepository, args
     apertura = r.estado;
     diaNegocio = r.diaNegocio;
     if (!apertura.abierto && (args.source !== "admin" || args.exigirAbierto === true)) {
-      throw new OrderValidationError(args.mensajeCerrado ? args.mensajeCerrado(apertura, zona) : mensajeSucursalCerrada(branch.name, apertura));
+      throw new SucursalCerradaError(args.mensajeCerrado ? args.mensajeCerrado(apertura, zona) : mensajeSucursalCerrada(branch.name, apertura));
     }
     // Ultimo pedido (30 min antes del cierre por omision): el SERVIDOR deja de aceptar aunque el local siga abierto. Solo mira el instante del pedido
     // (ahora, o la hora programada): un pedido ya creado no se toca. El panel del negocio (`admin`) puede capturar pedidos hasta el cierre.
@@ -162,7 +162,7 @@ export async function aplicarReglasDeSucursal(repo: RestaurantesRepository, args
       // (ya validado arriba como "abierto"): no se le aplica el ultimo pedido de recoger. Sin hora fija configurada rige el margen de 30 min como siempre.
       const recogidaProgramadaConHoraFija = args.exigirAbierto === true && canal === "recoger" && ultimo.recoger.configurado;
       if (!ultimo[canal].aceptaPedidos && !recogidaProgramadaConHoraFija) {
-        throw new OrderValidationError(mensajeUltimoPedidoPasado(branch.name, ultimo, args.exigirAbierto === true ? etiquetaHoraLocal(ahora, zona) : undefined, canal, args.source === "voice" ? horaHablada : horaLegible));
+        throw new SucursalCerradaError(mensajeUltimoPedidoPasado(branch.name, ultimo, args.exigirAbierto === true ? etiquetaHoraLocal(ahora, zona) : undefined, canal, args.source === "voice" ? horaHablada : horaLegible));
       }
     }
   }
@@ -210,12 +210,12 @@ export async function aplicarReglasDeSucursal(repo: RestaurantesRepository, args
           const esPm = (await repo.findWhatsAppAgentConfig(branch.organizationId, null))?.perfil === "taqueria_pm";
           const cercana = opcionesDeReferencia(await referenciaDeColonia(repo, branch.organizationId, match.id), await sucursalesDeDespacho(repo, branch.organizationId, esPm ? SUCURSALES_QUE_NO_REPARTEN_PM : []))[0];
           const recogerEn = cercana ? ` Para recoger, una sucursal cercana es ${cercana.nombre}.` : "";
-          throw new OrderValidationError(
+          throw new FueraDeCoberturaError(
             `${match.name} está fuera de la zona de reparto de ${branch.name}: todavía no tiene una sucursal de reparto asignada, así que no puedo confirmar el domicilio a esa colonia.${recogerEn} ` +
               `Ofrezca recoger en sucursal o pase el pedido con una persona del negocio para que confirme la zona.`,
           );
         }
-        throw new OrderValidationError(
+        throw new FueraDeCoberturaError(
           `${match.name} está fuera de la zona de reparto de ${branch.name}: no se puede enviar el pedido a domicilio desde esta sucursal. Ofrezca recoger en sucursal o, si corresponde, otra sucursal.`,
         );
       }

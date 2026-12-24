@@ -203,7 +203,7 @@ export function detectarOutliers(
 export function etiquetaAlcance(n: number, todas: boolean, organizacionCompleta: boolean, nombres: readonly string[]): string {
   if (!todas) return n === 1 ? (nombres[0] ?? "1 sucursal") : `${n} sucursales seleccionadas`;
   if (!organizacionCompleta) return n === 1 ? "Su sucursal" : `Sus ${n} sucursales`;
-  return n === 1 ? "Su única sucursal" : "Todas sus sucursales";
+  return n === 1 ? "Tu única sucursal" : "Todas tus sucursales";
 }
 
 export function textoComparado(c: CompararCfo): string {

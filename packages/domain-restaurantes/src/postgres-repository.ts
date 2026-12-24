@@ -44,7 +44,8 @@ import { OrderConflictError, OrderValidationError, WhatsAppAgentConfigConflictEr
 import { AvisoEnCaminoConfigRechazadaError, mapearContextoAvisoEnCamino } from "./aviso-en-camino.ts";
 import { PostgresMapasRepository } from "./mapas/postgres-repository.ts";
 import type { Destino } from "./mapas/tipos.ts";
-import { PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError, type AvisoPagoTransferencia, type EstadoPagoTransferencia, type LecturaDatosTransferencia } from "./pago-transferencia.ts";
+import { ESTADOS_TRANSFERENCIA_POR_REVISAR, estadoPagoTransferencia, PagoTransferenciaNoAplicaError, PagoTransferenciaSinAccesoError, type AvisoPagoTransferencia, type EstadoPagoTransferencia, type LecturaDatosTransferencia } from "./pago-transferencia.ts";
+import { SQL_FUENTES_PLATAFORMA } from "./pedido-historico.ts";
 import type { SolicitudRepartoInput } from "./reparto/mensajes.ts";
 import type { EstadoAvisoEnCamino, LecturaConfigAvisoEnCamino, LecturaContextoAvisoEnCamino } from "./aviso-en-camino.ts";
 import type { LecturaResumenConfig, ResumenConfig, VoiceSecretMatch, VoiceToolAuditInput } from "./types.ts";
@@ -101,6 +102,7 @@ import type {
   AccesoRegistrado,
   RegistrarAccesoInput,
   RegistrarAuditoriaInput,
+  ActorAuditoria,
   RestaurantesAuditLogFiltro,
   RestaurantesAuditLogPagina,
   RestaurantesAuditLogPaginacion,
@@ -139,6 +141,7 @@ import type {
   WhatsAppConversationStatsRow,
 } from "./repository.ts";
 import { RestaurantesConfigUnavailableError } from "./repository.ts";
+import type { OrderCobroInfo } from "./cobro-entrega.ts";
 import type { ConfigEnvioSucursal, EnvioDePedido, LluviaSucursal, OrderEnvioInfo, TarifaEnvio } from "./tarifa-envio.ts";
 
 interface BranchRow {
@@ -508,10 +511,7 @@ function mapBranchProductState(row: BranchProductRow): BranchProductState {
 
 // ---------------------------------------------------------------------------
 // FASE 3 (producto) -- bitácora de auditoría del staff (ver
-// migrations/019_restaurantes_audit_log.sql). Mismo mecanismo de SAVEPOINT que
-// @atiende/domain-rentas::PostgresRentasRepository (ver ese archivo para el
-// diseño completo) -- copiado a propósito para que ambas verticales se
-// comporten IGUAL contra la base sin migrar.
+// migrations/019_restaurantes_audit_log.sql).
 //
 // COMPATIBILIDAD CON LA BASE SIN MIGRAR (regla dura de esta fase, ver
 // AGENTS.md): mergear a main despliega este código al instante, pero la base
@@ -700,9 +700,13 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     if (opciones.medirRutaKm) this.medirRutaKm = opciones.medirRutaKm;
   }
 
+  // Una organizacion archivada (core.organization.archived_at, 0109) no se resuelve por slug: ni pagina publica, ni voz, ni widget.
+  // `to_jsonb(o) ->> 'archived_at'` da NULL cuando la columna no existe, asi que la misma consulta sirve contra la base sin migrar sin
+  // provocar un 42703 (que abortaria la transaccion compartida) ni pagar un SAVEPOINT en la ruta de voz.
   async findOrganizationBySlug(slug: string): Promise<{ id: string; slug: string; name: string } | null> {
     const { rows } = await this.db.query<{ id: string; slug: string; name: string }>(
-      `select id, slug, name from core.organization where slug = $1 and vertical = 'restaurantes';`,
+      `select o.id, o.slug, o.name from core.organization o
+       where o.slug = $1 and o.vertical = 'restaurantes' and (to_jsonb(o) ->> 'archived_at') is null;`,
       [slug],
     );
     return rows[0] ?? null;
@@ -924,8 +928,7 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     // 25P02 en vez de devolver la fila ganadora, y el error que finalmente sale no
     // es un 500 aislado de este upsert sino que tumba el REQUEST completo (misma
     // transacción por-request de `dbSession`, ver packages/core-auth/src/middleware.ts).
-    // Mismo patrón ya establecido en domain-rentas/src/aplicacion/reservas.ts
-    // (`crearReservaConfirmada`): SAVEPOINT antes del INSERT con riesgo real de
+    // SAVEPOINT antes del INSERT con riesgo real de
     // choque, `ROLLBACK TO SAVEPOINT` + `RELEASE SAVEPOINT` para recuperar la
     // transacción ANTES de reintentar con una consulta nueva.
     await this.db.exec("SAVEPOINT sp_upsert_customer_race");
@@ -1082,8 +1085,7 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   }
 
   // NOTA (r3, no-bloqueante de la re-revisión del PR #158 -- convertido por
-  // simetría/defensa en profundidad con `createAppointmentIdempotent` de
-  // `domain-citas`): hoy los dos callers reales de este método ya quedan a salvo del
+  // simetría/defensa en profundidad): hoy los dos callers reales de este método ya quedan a salvo del
   // `COMMIT`-que-en-realidad-es-`ROLLBACK` (`AbortedTransactionCommitError`) SIN este
   // SAVEPOINT -- la ruta HTTP (`apps/api/.../restaurantes/public.ts`) siempre
   // RELANZA `OrderConflictError`/`Errors.conflict` fuera del callback de
@@ -1410,8 +1412,8 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   }
 
   // Aislamiento por tool call del turno de WhatsApp (ver el comentario de cabecera
-  // de `runWithRowSavepoint` en `repository.ts` para el diseño completo) -- mismo
-  // `runWithSavepointFallback` que `PostgresCitasRepository`, con `isRecoverable`
+  // de `runWithRowSavepoint` en `repository.ts` para el diseño completo) --
+  // `runWithSavepointFallback` con `isRecoverable`
   // fijo en `true` y un `fallback` que simplemente relanza el mismo error DESPUÉS de
   // que `ROLLBACK TO SAVEPOINT` ya dejó la transacción del turno utilizable para el
   // resto del loop de tool-use / el commit final.
@@ -1628,8 +1630,7 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   }
 
   // ============================================================================
-  // Dispatcher real de correo (ver migrations/011_email_outbox_dispatch.sql) —
-  // mismo patrón exacto que @atiende/domain-citas::PostgresCitasRepository, sobre
+  // Dispatcher real de correo (ver migrations/011_email_outbox_dispatch.sql) sobre
   // la columna real de este dominio (`last_error_class`, ver `complete_error` más
   // abajo de restaurantes.messaging_outbox).
   // ============================================================================
@@ -1808,7 +1809,7 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       primary: async () => {
         const { rows } = await this.db.query<{ e: string | null }>(`select restaurantes.sistema_pago_transferencia_reciente($1::uuid, $2, null) as e;`, [organizationId, phone10]);
         const e = rows[0]?.e ?? null;
-        return e === "pendiente" || e === "por_verificar" || e === "verificado" ? e : null;
+        return estadoPagoTransferencia(e);
       },
       isRecoverable: (err) => isMigrationPendingError(err),
       fallback: async () => undefined,
@@ -1823,7 +1824,7 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
         primary: async () => {
           const { rows } = await this.db.query<{ e: string | null }>(`select restaurantes.pago_transferencia_verificar($1::uuid, $2::uuid) as e;`, [organizationId, orderId]);
           const e = rows[0]?.e;
-          return { disponible: true, anterior: e === "por_verificar" || e === "verificado" ? e : "pendiente" };
+          return { disponible: true, anterior: estadoPagoTransferencia(e) ?? "pendiente" };
         },
         isRecoverable: (err) => isMigrationPendingError(err),
         fallback: async () => ({ disponible: false }) as const,
@@ -1834,6 +1835,66 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       if (code === "22023") throw new PagoTransferenciaNoAplicaError("el pedido no es un pago por transferencia");
       throw err;
     }
+  }
+
+  async marcarTransferenciaNoLlego(organizationId: string, orderId: string): Promise<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }> {
+    try {
+      return await runWithSavepointFallback<{ readonly disponible: false } | { readonly disponible: true; readonly anterior: EstadoPagoTransferencia }>({
+        session: this.db,
+        savepointName: "sp_restaurantes_pago_transferencia_no_llego",
+        primary: async () => {
+          const { rows } = await this.db.query<{ e: string | null }>(`select restaurantes.pago_transferencia_no_llego($1::uuid, $2::uuid) as e;`, [organizationId, orderId]);
+          return { disponible: true, anterior: estadoPagoTransferencia(rows[0]?.e) ?? "pendiente" };
+        },
+        isRecoverable: (err) => isMigrationPendingError(err),
+        fallback: async () => ({ disponible: false }) as const,
+      });
+    } catch (err) {
+      const code = (err as { code?: unknown })?.code;
+      if (code === "42501") throw new PagoTransferenciaSinAccesoError("sin acceso a este pedido");
+      if (code === "22023") throw new PagoTransferenciaNoAplicaError("el pedido no es un pago por transferencia");
+      throw err;
+    }
+  }
+
+  async listOrderCobroInfo(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderCobroInfo[]> {
+    if (orderIds.length === 0) return [];
+    return runWithSavepointFallback<readonly OrderCobroInfo[]>({
+      session: this.db,
+      savepointName: "sp_restaurantes_order_cobro_info",
+      primary: async () => {
+        const { rows } = await this.db.query<{ id: string; pago_transferencia_estado: string | null; paga_con: string | null; indicaciones_entrega: string | null; listo_at: string | Date | null; salio_at: string | Date | null }>(
+          `select id, pago_transferencia_estado, paga_con, indicaciones_entrega, listo_at, salio_at from restaurantes.orders
+            where organization_id = $1 and id = any($2::uuid[]);`,
+          [organizationId, [...orderIds]],
+        );
+        return rows.map((r) => ({
+          orderId: r.id,
+          pagoTransferenciaEstado: estadoPagoTransferencia(r.pago_transferencia_estado),
+          pagaCon: r.paga_con === null || r.paga_con === undefined ? null : Number(r.paga_con),
+          indicacionesEntrega: r.indicaciones_entrega ?? null,
+          listoAt: aIsoONull(r.listo_at ?? null),
+          salioAt: aIsoONull(r.salio_at ?? null),
+        }));
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async () => [],
+    });
+  }
+
+  async registrarCobroPedido(organizationId: string, orderId: string, cobro: { readonly pagaCon: number | null; readonly indicaciones: string | null }): Promise<void> {
+    await runWithSavepointFallback<void>({
+      session: this.db,
+      savepointName: "sp_restaurantes_pedido_cobro_registrar",
+      primary: async () => {
+        await this.db.query(`select restaurantes.sistema_pedido_cobro_registrar($1::uuid, $2::uuid, $3::numeric, $4);`, [organizationId, orderId, cobro.pagaCon, cobro.indicaciones]);
+      },
+      // Best-effort: las notas del pedido ya llevan los dos datos; un pedido creado nunca se revierte por esto.
+      isRecoverable: () => true,
+      fallback: async (err) => {
+        if (!isMigrationPendingError(err)) console.warn("restaurantes: no se pudo guardar el cobro del pedido", descripcionSeguraDeError(err));
+      },
+    });
   }
 
   async leerUmbralesEscalacionAgente(organizationId: string): Promise<{ readonly minutos: number | null; readonly intentos: number | null } | null> {
@@ -1985,6 +2046,7 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
        left join restaurantes.orders o
          on o.organization_id = $1
          and o.status not in ('cancelado', 'no_recogido', 'programado', 'por_aprobar')
+         and o.source not in ${SQL_FUENTES_PLATAFORMA}
          and ($2::uuid[] is null or o.property_id = any($2::uuid[]))
          and ${fecha} >= b.bucket_start
          and ${fecha} < b.bucket_end
@@ -2745,6 +2807,24 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     return mapBranchProductState(rows[0]!);
   }
 
+  async copiarMenuDeSucursal(organizationId: string, origenId: string, destinoId: string): Promise<number> {
+    // Ambas sucursales y el producto deben ser de la organización; además la RLS exige owner/admin de la sucursal destino (065).
+    // `to_jsonb(...)->>'agotado_hasta'` no falla en una base sin la 050.
+    const { rows } = await this.db.query<{ id: string }>(
+      `insert into restaurantes.branch_products (property_id, product_id, price, is_available)
+       select d.id, bp.product_id, bp.price, bp.is_available or to_jsonb(bp)->>'agotado_hasta' is not null
+       from restaurantes.branch_products bp
+       join core.property o on o.id = bp.property_id and o.organization_id = $1
+       join core.property d on d.id = $3 and d.organization_id = $1
+       join restaurantes.products pr on pr.id = bp.product_id and pr.organization_id = $1
+       where bp.property_id = $2
+       on conflict (property_id, product_id) do nothing
+       returning product_id as id;`,
+      [organizationId, origenId, destinoId],
+    );
+    return rows.length;
+  }
+
   async setBranchProductAvailability(propertyId: string, productId: string, isAvailable: boolean): Promise<BranchProductState | null> {
     const { rows } = await this.db.query<BranchProductRow>(
       `update restaurantes.branch_products set is_available = $3, updated_at = now()
@@ -2753,6 +2833,13 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       [propertyId, productId, isAvailable],
     );
     return rows[0] ? mapBranchProductState(rows[0]) : null;
+  }
+
+  async totalesDePedidos(organizationId: string, orderIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
+    const ids = [...new Set(orderIds)].filter((id) => UUID_TEXT.test(id));
+    if (ids.length === 0) return new Map();
+    const { rows } = await this.db.query<{ id: string; total: string | number }>(`select id, total from restaurantes.orders where organization_id = $1 and id = any($2::uuid[]);`, [organizationId, ids]);
+    return new Map(rows.map((r) => [r.id, Number(r.total)]));
   }
 
   async findOrderById(organizationId: string, orderId: string): Promise<Order | null> {
@@ -2820,6 +2907,18 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   }
 
   async listOrders(organizationId: string, filter: OrderListFilter): Promise<OrderListPage> {
+    if (!filter.transferenciaPorVerificar) return this.consultarPedidos(organizationId, filter);
+    // El filtro usa la columna de la 108: sin ella (42703) no hay transferencias por verificar.
+    return runWithSavepointFallback<OrderListPage>({
+      session: this.db,
+      savepointName: "sp_restaurantes_transferencias_por_verificar",
+      primary: () => this.consultarPedidos(organizationId, filter),
+      isRecoverable: (err) => isMigrationPendingError(err),
+      fallback: async () => ({ orders: [], nextCursor: null }),
+    });
+  }
+
+  private async consultarPedidos(organizationId: string, filter: OrderListFilter): Promise<OrderListPage> {
     const conditions: string[] = [`organization_id = $1`];
     const params: unknown[] = [organizationId];
 
@@ -2856,6 +2955,11 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       }
     }
 
+    if (filter.transferenciaPorVerificar) {
+      params.push([...ESTADOS_TRANSFERENCIA_POR_REVISAR]);
+      conditions.push(`payment_method = 'transferencia' and pago_transferencia_estado = any($${params.length}::text[]) and status <> 'cancelado'`);
+    }
+
     const cursor = decodeCursor(filter.cursor);
     if (cursor) {
       params.push(cursor.createdAt, cursor.id);
@@ -2889,17 +2993,17 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     // `order-lifecycle.ts` validó (con una lectura que para este punto puede ya
     // estar obsoleta por una escritura concurrente). Devuelve 0 filas (null) tanto
     // si el pedido no existe como si su estado real ya cambió — ver repository.ts.
-    const run = async () => {
+    const run = () => this.conMarcasDeTiempo(async (marcas) => {
       const { rows } = await this.db.query<OrderRow>(
         `update restaurantes.orders
          set status = $3, delivered_at = case when $3 = 'entregado' then now() else delivered_at end,
-             incident_note = case when $3 = 'problema' and $5::text is not null then $5::text else incident_note end
+             incident_note = case when $3 = 'problema' and $5::text is not null then $5::text else incident_note end${marcas("$3", "$4")}
          where id = $1 and organization_id = $2 and status = $4
          returning ${ORDER_COLUMNS};`,
         [orderId, organizationId, toStatus, fromStatus, toStatus === "problema" ? (incidentNote ?? null) : null],
       );
       return rows[0] ? mapOrder(rows[0]) : null;
-    };
+    });
     // Los estados de recoger (`listo_para_recoger`/`no_recogido`) los acepta el CHECK de la migracion 031:
     // contra la base SIN migrar el UPDATE falla con 23514 (check_violation). Este UPDATE corre dentro de la
     // transaccion unica del request, asi que el respaldo EXIGE SAVEPOINT; sin el, la transaccion quedaria
@@ -2996,16 +3100,38 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
   ): Promise<Order | null> {
     // Mismo fix TOCTOU que `updateOrderStatus` (`and status = $6`) — ver ese
     // comentario de cabecera.
-    const { rows } = await this.db.query<OrderRow>(
-      `update restaurantes.orders
-       set status = $4,
-           delivered_at = case when $4 = 'entregado' then now() else delivered_at end,
-           incident_note = case when $4 = 'problema' then $5 else incident_note end
-       where id = $1 and organization_id = $2 and assigned_repartidor_id = $3 and status = $6
-       returning ${ORDER_COLUMNS};`,
-      [orderId, organizationId, repartidorId, toStatus, incidentNote, fromStatus],
-    );
-    return rows[0] ? mapOrder(rows[0]) : null;
+    return this.conMarcasDeTiempo(async (marcas) => {
+      const { rows } = await this.db.query<OrderRow>(
+        `update restaurantes.orders
+         set status = $4,
+             delivered_at = case when $4 = 'entregado' then now() else delivered_at end,
+             incident_note = case when $4 = 'problema' then $5 else incident_note end${marcas("$4", "$6")}
+         where id = $1 and organization_id = $2 and assigned_repartidor_id = $3 and status = $6
+         returning ${ORDER_COLUMNS};`,
+        [orderId, organizationId, repartidorId, toStatus, incidentNote, fromStatus],
+      );
+      return rows[0] ? mapOrder(rows[0]) : null;
+    });
+  }
+
+  /**
+   * Cambio de estado con sus marcas de tiempo (columnas de la migracion 090): `salio_at` al pasar a `en_camino` y `listo_at` al pasar a
+   * `listo_para_recoger` (o la que ya puso cocina). Un pedido que regresa a cocina tras una incidencia o sin recogerse empieza de nuevo: sus dos marcas se
+   * limpian, para que los avisos «listo sin repartidor» y «no ha salido» vuelvan a contar. Base sin la 090 (42703): el cambio de estado de siempre.
+   */
+  private async conMarcasDeTiempo<T>(actualizar: (marcas: (destino: string, origen: string) => string) => Promise<T>): Promise<T> {
+    return runWithSavepointFallback<T>({
+      session: this.db,
+      savepointName: "sp_restaurantes_estado_marcas",
+      primary: () =>
+        actualizar(
+          (destino, origen) => `,
+             listo_at = case when ${destino} = 'listo_para_recoger' then coalesce(listo_at, now()) when ${destino} = 'preparando' and ${origen} in ('problema', 'no_recogido') then null else listo_at end,
+             salio_at = case when ${destino} = 'en_camino' then now() when ${destino} = 'preparando' and ${origen} in ('problema', 'no_recogido') then null else salio_at end`,
+        ),
+      isRecoverable: (err) => (err as { code?: string } | null)?.code === "42703",
+      fallback: () => actualizar(() => ""),
+    });
   }
 
   async findCustomerById(organizationId: string, customerId: string): Promise<Customer | null> {
@@ -3327,7 +3453,6 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
    * "abortada" si no se recupera con un SAVEPOINT -- la SIGUIENTE consulta
    * (incluido el `commit` final del request) fallaría con 25P02, revirtiendo
    * la acción de negocio que ya había corrido con éxito antes de llamar aquí.
-   * Mismo patrón EXACTO que `PostgresRentasRepository.registrarAuditoria`.
    */
   async registrarAuditoria(input: RegistrarAuditoriaInput): Promise<void> {
     try {
@@ -3410,6 +3535,21 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     return !cierra;
   }
 
+  async leerPerfilesOperativos(organizationId: string, userIds: readonly string[]): Promise<ReadonlyMap<string, PerfilOperativo | null> | null> {
+    if (userIds.length === 0) return new Map();
+    return runWithSavepointFallback<ReadonlyMap<string, PerfilOperativo | null> | null>({
+      session: this.db,
+      savepointName: "sp_restaurantes_perfiles_operativos",
+      primary: async () => {
+        const { rows } = await this.db.query<{ id: string; p: string | null }>(`select u.id, restaurantes.staff_perfil_operativo_leer($1::uuid, u.id) as p from unnest($2::uuid[]) as u(id);`, [organizationId, [...userIds]]);
+        return new Map(rows.map((r) => [r.id, r.p === "cajero" || r.p === "encargado" ? r.p : null]));
+      },
+      // 42501: administrador de una sola sucursal (la base no le deja leer ni cambiar perfiles). P0404: la persona dejo de ser staff entre las dos lecturas.
+      isRecoverable: (err) => esErrorPerfilOperativoSinMigrar(err) || ["42501", "P0404"].includes((err as { code?: string } | null)?.code ?? ""),
+      fallback: async () => null,
+    });
+  }
+
   async guardarPerfilOperativo(organizationId: string, userId: string, perfil: PerfilOperativo | null): Promise<GuardarPerfilOperativoResultado> {
     // Perfil previo para la bitacora (migracion 100). Si la funcion de lectura no existe se sigue guardando, pero queda registrado en el log.
     const lectura = await runWithSavepointFallback<{ antes: PerfilOperativo | null; ok: boolean }>({
@@ -3477,6 +3617,35 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     });
   }
 
+  async listActoresAuditoria(organizationId: string, userIds: readonly string[]): Promise<readonly ActorAuditoria[]> {
+    const ids = [...new Set(userIds)].slice(0, 200);
+    if (ids.length === 0) return [];
+    return runWithSavepointFallback<readonly ActorAuditoria[]>({
+      session: this.db,
+      primary: async () => {
+        const { rows } = await this.db.query<{ user_id: string; nombre: string | null; correo_enmascarado: string | null; relacion: string }>(
+          `select user_id, nombre, correo_enmascarado, relacion from restaurantes.auditoria_actores($1, $2::uuid[]);`,
+          [organizationId, ids],
+        );
+        return rows.map((r) => ({
+          userId: r.user_id,
+          nombre: r.nombre,
+          correoEnmascarado: r.correo_enmascarado,
+          relacion: r.relacion === "plataforma" || r.relacion === "anterior" ? r.relacion : "equipo",
+        }));
+      },
+      isRecoverable: (err) => isMigrationPendingError(err),
+      // Base sin la 197: solo el equipo vigente (core.list_org_members, 0007). Quien ya no está queda sin resolver.
+      fallback: async () => {
+        const { rows } = await this.db.query<{ user_id: string; full_name: string | null }>(
+          `select user_id, full_name from core.list_org_members($1) where user_id = any ($2::uuid[]);`,
+          [organizationId, ids],
+        );
+        return rows.map((r) => ({ userId: r.user_id, nombre: r.full_name?.trim() || null, correoEnmascarado: null, relacion: "equipo" as const }));
+      },
+    });
+  }
+
   async listAuditoria(organizationId: string, filtro: RestaurantesAuditLogFiltro, paginacion: RestaurantesAuditLogPaginacion): Promise<RestaurantesAuditLogPagina> {
     const limit = Math.min(200, Math.max(1, paginacion.limit ?? 50));
     const offset = Math.max(0, paginacion.offset ?? 0);
@@ -3487,7 +3656,7 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
       params.push(filtro.entityType);
       condiciones.push(`entity_type = $${params.length}`);
     }
-    // Mismo criterio EXACTO que `PostgresRentasRepository.listAuditoria`: ancla
+    // Ancla
     // `desde`/`hasta` a America/Mexico_City con offset fijo `-06:00` (México no
     // tiene horario de verano nacional desde 2022) -- comparar contra
     // `created_at >= $n::date` usaría la zona horaria de la SESIÓN de Postgres
@@ -3514,7 +3683,7 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
 
         const limitOffsetParams = [...params, limit, offset];
         // Orden TOTAL desde el día uno (`seq` ya existe en migrations/019, ver su
-        // comentario de cabecera) -- a diferencia de rentas, nunca hace falta un
+        // comentario de cabecera): nunca hace falta un
         // fallback anidado por "seq no existe todavía".
         const { rows } = await this.db.query<RestaurantesAuditLogRowSql>(
           `select id, actor_user_id, action, entity_type, entity_id, campo, antes, despues, created_at::text as created_at

@@ -10,9 +10,18 @@
 import type { RestaurantesRepository } from "./repository.ts";
 
 export type FormaPago = "efectivo" | "tarjeta" | "transferencia";
-export type EstadoPagoTransferencia = "pendiente" | "por_verificar" | "verificado";
+/** `no_llego` (migracion 196): una persona reviso la cuenta y el dinero no esta; si el cliente vuelve a avisar, regresa a `por_verificar`. */
+export type EstadoPagoTransferencia = "pendiente" | "por_verificar" | "verificado" | "no_llego";
 
-export const ESTADOS_PAGO_TRANSFERENCIA: readonly EstadoPagoTransferencia[] = ["pendiente", "por_verificar", "verificado"];
+export const ESTADOS_PAGO_TRANSFERENCIA: readonly EstadoPagoTransferencia[] = ["pendiente", "por_verificar", "verificado", "no_llego"];
+
+/** Estados que siguen esperando a que alguien del equipo revise la cuenta. */
+export const ESTADOS_TRANSFERENCIA_POR_REVISAR: readonly EstadoPagoTransferencia[] = ["pendiente", "por_verificar"];
+
+/** Valor de la columna -> estado conocido; cualquier otra cosa (columna nueva, vacia) = `null`. */
+export function estadoPagoTransferencia(valor: unknown): EstadoPagoTransferencia | null {
+  return ESTADOS_PAGO_TRANSFERENCIA.find((e) => e === valor) ?? null;
+}
 
 /** Lo que el servidor responde a `crear_pedido` / `cotizar_pedido` con transferencia en una cuenta que no la recibe (PM, sin configuracion, voz). */
 export const TRANSFERENCIA_NO_ACEPTADA = "Esta cuenta no recibe transferencias; ofrezca efectivo o tarjeta.";

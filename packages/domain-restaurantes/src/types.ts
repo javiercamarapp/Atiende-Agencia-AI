@@ -588,6 +588,8 @@ export interface OrderListFilter {
   readonly busqueda?: string;
   /** Historial: solo pedidos que no llegaron a `entregado` por problema: `problema` (incidencia) y `cancelado`. Se combina con `status` (AND). */
   readonly soloIncidencias?: boolean;
+  /** Solo pedidos con transferencia que nadie ha revisado (`pendiente` o `por_verificar`) y que no se cancelaron. Base sin la 108: lista vacia. */
+  readonly transferenciaPorVerificar?: boolean;
   readonly limit: number;
   readonly cursor?: string;
 }
@@ -840,9 +842,7 @@ export interface PromotionPatch {
 
 // ---------------------------------------------------------------------------
 // FASE 3 (producto) — bitácora de auditoría del staff, ver
-// migrations/019_restaurantes_audit_log.sql. Mismo shape exacto que
-// domain-rentas/src/types.ts (RegistrarAuditoriaInput/RentasAuditLog*) — copiado
-// a propósito para que ambas verticales se lean igual, ver comentario de cabecera
+// migrations/019_restaurantes_audit_log.sql. Ver comentario de cabecera
 // de esa migración para las 2 correcciones que nacen resueltas aquí (orden total
 // desde el día uno, validación de rol). 'configuracion' ya tiene caller real
 // desde FASE 3 (producto): `admin-config.ts::PUT .../admin/config/whatsapp` y
@@ -925,6 +925,14 @@ export interface RestaurantesAuditLogRow {
   readonly antes: string | null;
   readonly despues: string | null;
   readonly createdAtMs: number;
+}
+
+/** Persona que aparece en la bitácora (migración 197). `plataforma` = equipo de Atiende: nunca trae nombre ni correo. */
+export interface ActorAuditoria {
+  readonly userId: string;
+  readonly nombre: string | null;
+  readonly correoEnmascarado: string | null;
+  readonly relacion: "equipo" | "anterior" | "plataforma";
 }
 
 export interface RestaurantesAuditLogFiltro {

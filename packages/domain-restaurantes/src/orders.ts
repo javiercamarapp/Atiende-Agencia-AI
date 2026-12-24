@@ -3,6 +3,7 @@
 // re-cotiza server-side contra el catálogo real de la sucursal — nunca se confía en
 // un total mandado por el cliente/LLM (guardia anti-alucinación de precio, ver
 // product-search.ts::resolveOrderItemsAgainstProducts).
+import { indicacionesDeEntrega } from "./cobro-entrega.ts";
 import { buscarEnCatalogo } from "./whatsapp/cerebro-v2/busqueda.ts";
 import { descripcionSeguraDeError } from "./log-seguro.ts";
 import { createHash } from "node:crypto";
@@ -823,6 +824,11 @@ export async function createOrder(
   if (envio?.estado === "cobrado" && repo.registrarEnvioPedido) {
     await repo.registrarEnvioPedido(payload.organizationId, order.id, { monto: envio.monto, distanciaKm: envio.distanciaKm, conLluvia: envio.conLluvia });
   }
+
+  // Migracion 196: con cuanto paga y como llegar, en columnas del pedido (mensaje a repartidores y pantalla del repartidor). Las notas ya lo llevan.
+  const pagaCon = payload.paymentMethod === "efectivo" ? (payload.efectivoCon ?? null) : null;
+  const indicaciones = indicacionesDeEntrega(payload);
+  if ((pagaCon !== null || indicaciones !== null) && repo.registrarCobroPedido) await repo.registrarCobroPedido(payload.organizationId, order.id, { pagaCon, indicaciones });
 
   const retenido = options.retener ? await options.retener(order, prepared) : false;
   if (!retenido) await tryNotifyStaffNewOrder(repo, order);

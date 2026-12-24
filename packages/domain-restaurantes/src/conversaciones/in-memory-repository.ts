@@ -14,6 +14,7 @@ import type {
   CallbackEstado,
   CallbackIntentoEntrada,
   CallbackItem,
+  ContextoRetomar,
   ConversacionCanal,
   ConversacionDetalle,
   ConversacionesLectura,
@@ -221,14 +222,30 @@ export class InMemoryConversacionesRepository implements ConversacionesRepositor
     const conv = this.conversaciones.find((c) => c.id === h.conversationId);
     if (!conv?.telefono) throw new ConversacionesRechazadaError();
     if (!this.numeroPorSucursal.has(propertyId)) throw new SinNumeroWhatsappError();
-    // Ventana de 24 h (migracion 045): el ultimo mensaje del CLIENTE (o el ping del agente mientras la toma estaba abierta) fija el ancla.
-    const ultimoMensajeCliente = [...conv.mensajes].reverse().find((m) => m.rol === "cliente")?.createdAt ?? null;
-    const ancla = [h.ultimoClienteAt, ultimoMensajeCliente, h.solicitadoPor === "agente" ? h.solicitadaAt : null, conv.actividadAt].filter((x): x is string => Boolean(x)).map((x) => Date.parse(x)).reduce((a, b) => Math.max(a, b), Number.NEGATIVE_INFINITY);
+    const ancla = this.anclaCliente(h, conv);
     if (this.now().getTime() - ancla > VENTANA_WHATSAPP_HORAS * 3_600_000) throw new VentanaWhatsappCerradaError();
     conv.mensajes.push({ rol: "humano", texto, createdAt: this.now().toISOString() });
     const id = randomUUID();
     this.outbox.push({ organizationId, to: conv.telefono, body: texto });
     return id;
+  }
+
+  /** Ventana de 24 h (migracion 045): el ultimo mensaje del CLIENTE (o el ping del agente mientras la toma estaba abierta) fija el ancla. */
+  private anclaCliente(h: HandoffRow, conv: ConvSeed): number {
+    const ultimoMensajeCliente = [...conv.mensajes].reverse().find((m) => m.rol === "cliente")?.createdAt ?? null;
+    return [h.ultimoClienteAt, ultimoMensajeCliente, h.solicitadoPor === "agente" ? h.solicitadaAt : null, conv.actividadAt].filter((x): x is string => Boolean(x)).map((x) => Date.parse(x)).reduce((a, b) => Math.max(a, b), Number.NEGATIVE_INFINITY);
+  }
+
+  async contextoRetomar(organizationId: string, propertyId: string, handoffId: string): Promise<ConversacionesLectura<ContextoRetomar | null>> {
+    if (!this.disponible) return { disponible: false, valor: null };
+    const h = this.handoffs.find((x) => x.id === handoffId && x.organizationId === organizationId && x.propertyId === propertyId && x.canal === "whatsapp");
+    const conv = h && this.conversaciones.find((c) => c.id === h.conversationId);
+    if (!h || !conv?.telefono) return { disponible: true, valor: null };
+    return { disponible: true, valor: { estado: h.estado, tomadaPor: h.tomadaPor, telefono: conv.telefono, ultimoClienteAt: new Date(this.anclaCliente(h, conv)).toISOString() } };
+  }
+
+  async listarNotas(_organizationId: string, _propertyId: string, handoffId: string): Promise<ConversacionesLectura<readonly NotaInterna[]>> {
+    return this.disponible ? { disponible: true, valor: this.notas.filter((n) => n.handoffId === handoffId) } : { disponible: false, valor: [] };
   }
 
   async listarTurnos(organizationId: string, propertyId: string): Promise<ConversacionesLectura<readonly TurnoPersonal[]>> {

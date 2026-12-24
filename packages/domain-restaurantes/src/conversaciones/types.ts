@@ -57,6 +57,15 @@ export interface HandoffDetalle {
   readonly tomadaAt: string | null;
 }
 
+/** Lo necesario para decidir si se puede retomar una conversacion pasadas 24 h. Con el telefono del cliente: es de uso interno de la API, nunca sale al panel. */
+export interface ContextoRetomar {
+  readonly estado: Exclude<HandoffEstado, "agente">;
+  readonly tomadaPor: string | null;
+  readonly telefono: string;
+  /** Ultimo mensaje conocido del cliente, con la misma regla que `handoff_responder_whatsapp` (migraciones 045 y 102). */
+  readonly ultimoClienteAt: string;
+}
+
 export interface NotaInterna {
   readonly id: string;
   readonly autorId: string | null;

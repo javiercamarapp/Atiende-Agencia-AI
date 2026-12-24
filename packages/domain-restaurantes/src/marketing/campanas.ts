@@ -110,6 +110,27 @@ const num = (v: unknown): number => (v === null || v === undefined ? 0 : Number(
 const numONull = (v: unknown): number | null => (v === null || v === undefined ? null : Number(v));
 const iso = (v: unknown): string => (v instanceof Date ? v.toISOString() : String(v));
 
+/**
+ * `true` SOLO si el cliente tiene consentimiento de promociones vigente por WhatsApp. Cualquier duda es «no»: sin cliente, sin la migracion 052, o una sesion que
+ * la RLS no deja leerlo (solo owner/admin con alcance a toda la organizacion).
+ */
+export async function consintioMercadotecnia(session: TenantDbSession, organizationId: string, customerId: string | null): Promise<boolean> {
+  if (!customerId) return false;
+  return runWithSavepointFallback<boolean>({
+    session,
+    savepointName: "sp_marketing_consentimiento_leer",
+    primary: async () => {
+      const { rows } = await session.query<{ estado: string }>(
+        `select mc.estado from restaurantes.marketing_consentimiento mc where mc.organization_id = $1::uuid and mc.customer_id = $2::uuid and mc.canal = 'whatsapp';`,
+        [organizationId, customerId],
+      );
+      return rows[0]?.estado === "otorgado";
+    },
+    isRecoverable: (err) => isMigrationPendingError(err) || sqlstate(err) === "42501",
+    fallback: async () => false,
+  });
+}
+
 export async function leerConfigMarketing(session: TenantDbSession, organizationId: string): Promise<LecturaMarketing<ConfigMarketing | null>> {
   return runWithSavepointFallback<LecturaMarketing<ConfigMarketing | null>>({
     session,

@@ -6,6 +6,7 @@
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { runWithSavepointFallback } from "@atiende/db";
 import { ClienteMemoriaNoDisponibleError } from "../errors.ts";
+import { renglonesConDetalle } from "../pedido-historico.ts";
 import type { CustomerTier, PersistedOrderItem } from "../types.ts";
 import type {
   CustomerAddressChanges,
@@ -81,7 +82,7 @@ function mapPastOrder(raw: Json): PastOrder {
     items: (Array.isArray(raw.items) ? raw.items : []) as PersistedOrderItem[],
     branch: str(raw.branch),
     propertyId: str(raw.property_id),
-    paymentMethod: raw.payment_method === "efectivo" || raw.payment_method === "tarjeta" ? raw.payment_method : null,
+    paymentMethod: raw.payment_method === "efectivo" || raw.payment_method === "tarjeta" || raw.payment_method === "transferencia" ? raw.payment_method : null,
     canal: raw.canal === "domicilio" || raw.canal === "recoger" ? raw.canal : null,
     propina: raw.propina == null ? null : num(raw.propina),
     source: String(raw.source ?? ""),
@@ -185,7 +186,7 @@ export async function getCustomerFicha(db: TenantDbSession, organizationId: stri
         createdAt: String(o.created_at ?? ""),
         status: String(o.status ?? ""),
         total: num(o.total),
-        items: (Array.isArray(o.items) ? o.items : []) as PersistedOrderItem[],
+        items: renglonesConDetalle((Array.isArray(o.items) ? o.items : []) as PersistedOrderItem[]),
         branch: str(o.branch),
         source: String(o.source ?? ""),
         paymentMethod: str(o.payment_method),

@@ -1008,7 +1008,7 @@ export class ServicioCfo {
     }
     const heatmap = [...celdas.values()].sort((a, b) => a.dow - b.dow || a.hora - b.hora);
 
-    const pagos = new Map<"efectivo" | "tarjeta" | "sin_dato", { pedidos: number; neta: number }>();
+    const pagos = new Map<"efectivo" | "tarjeta" | "transferencia" | "sin_dato", { pedidos: number; neta: number }>();
     for (const f of ventas.filas) {
       const k = f.paymentMethod ?? "sin_dato";
       const a = pagos.get(k) ?? { pedidos: 0, neta: 0 };
@@ -1016,7 +1016,7 @@ export class ServicioCfo {
       a.neta += f.netaCentavos;
       pagos.set(k, a);
     }
-    const formaPago = (["efectivo", "tarjeta", "sin_dato"] as const).filter((k) => pagos.has(k)).map((k) => ({ formaPago: k, pedidos: pagos.get(k)!.pedidos, netaCentavos: pagos.get(k)!.neta }));
+    const formaPago = (["efectivo", "tarjeta", "transferencia", "sin_dato"] as const).filter((k) => pagos.has(k)).map((k) => ({ formaPago: k, pedidos: pagos.get(k)!.pedidos, netaCentavos: pagos.get(k)!.neta }));
 
     const avisos: string[] = [];
     if (ventas.disponible && ventas.filas.length === 0) avisos.push("No hay pedidos en el periodo seleccionado.");

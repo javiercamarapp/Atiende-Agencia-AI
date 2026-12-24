@@ -14,6 +14,7 @@
 // El reloj es el inyectado: nunca `new Date()` aqui. Los umbrales son constantes de este archivo y se pueden sobrescribir por llamada.
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { emitirNotificacion, isMigrationPendingError, runWithSavepointFallback } from "@atiende/db";
+import { emitirNotificacionConCorreo } from "../avisos-correo-duenio.ts";
 import { diaMerida } from "./dia.ts";
 
 /** Ventana (minutos) en que se mide la tasa de timeouts. */
@@ -129,7 +130,14 @@ export interface ResultadoVigilanciaAgente {
   readonly diagnostico: DiagnosticoAgente | null;
   readonly emitidas: number;
   readonly errores: number;
+  /** Alertas de plataforma que tocaba avisar en esta corrida (no repetidas por el dedupe): quien llama las manda tambien por los canales salientes. */
+  readonly nuevas?: readonly AlertaAgenteNueva[];
 }
+
+/** Sin PII: la organizacion va como los 8 primeros caracteres de su id, igual que en la campana. */
+export type AlertaAgenteNueva =
+  | { readonly tipo: "timeouts_altos"; readonly porcentaje: number; readonly turnos: number }
+  | { readonly tipo: "fallos_seguidos"; readonly organizacion: string; readonly cantidad: number };
 
 const SIN_DATOS: ResultadoVigilanciaAgente = { disponible: false, diagnostico: null, emitidas: 0, errores: 0 };
 
@@ -147,6 +155,7 @@ export async function vigilarAgenteWhatsapp(session: TenantDbSession, lector: Le
   const d = evaluarTimeoutsAgente(turnos, ahora, opciones);
   let emitidas = 0;
   let errores = 0;
+  const nuevas: AlertaAgenteNueva[] = [];
   const contar = (estado: string): void => {
     if (estado === "emitida") emitidas += 1;
     else if (estado !== "sin_nuevas" && estado !== "no_disponible") errores += 1;
@@ -161,25 +170,24 @@ export async function vigilarAgenteWhatsapp(session: TenantDbSession, lector: Le
         parametros: { porcentaje: Math.round(d.tasaPct * 10) / 10, turnos: d.turnosVentana },
       });
       contar(r.estado);
+      if (r.estado !== "sin_nuevas") nuevas.push({ tipo: "timeouts_altos", porcentaje: Math.round(d.tasaPct * 10) / 10, turnos: d.turnosVentana });
     }
     const dia = diaMerida(ahora);
     for (const r of d.rachas) {
-      contar((await emitirNotificacion(session, { evento: "restaurantes.proveedor.falla", organizationId: r.organizationId, clave: `agente:${dia}`, parametros: { proveedor: "agente" } })).estado);
-      contar(
-        (
-          await emitirNotificacion(session, {
-            evento: "superadmin.agente.fallos_seguidos",
-            organizationId: null,
-            clave: `${r.organizationId}:${dia}`,
-            parametros: { organizacion: r.organizationId.slice(0, 8), cantidad: r.fallos },
-          })
-        ).estado,
-      );
+      contar((await emitirNotificacionConCorreo(session, { evento: "restaurantes.proveedor.falla", organizationId: r.organizationId, clave: `agente:${dia}`, parametros: { proveedor: "agente" } })).estado);
+      const e = await emitirNotificacion(session, {
+        evento: "superadmin.agente.fallos_seguidos",
+        organizationId: null,
+        clave: `${r.organizationId}:${dia}`,
+        parametros: { organizacion: r.organizationId.slice(0, 8), cantidad: r.fallos },
+      });
+      contar(e.estado);
+      if (e.estado !== "sin_nuevas") nuevas.push({ tipo: "fallos_seguidos", organizacion: r.organizationId.slice(0, 8), cantidad: r.fallos });
     }
   } catch {
     errores += 1;
   }
-  return { disponible: true, diagnostico: d, emitidas, errores };
+  return { disponible: true, diagnostico: d, emitidas, errores, ...(nuevas.length > 0 ? { nuevas } : {}) };
 }
 
 /** Adaptador Postgres del puerto: lee `restaurantes.agente_turnos_recientes` (migracion 085, SOLO sistema). Base sin migrar -> `null`. */

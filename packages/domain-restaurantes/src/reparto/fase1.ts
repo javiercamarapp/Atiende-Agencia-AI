@@ -4,6 +4,7 @@
 // dentro de un SAVEPOINT (42883/42P01/42703) y las escrituras lanzan RepartoNoDisponibleError (503 honesto en la ruta).
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { emitirNotificacion, isMigrationPendingError, runWithSavepointFallback } from "@atiende/db";
+import { emitirNotificacionConCorreo } from "../avisos-correo-duenio.ts";
 import { diaMerida } from "../alertas-duenio/dia.ts";
 import { mensajeGrupoRepartidores } from "./mensaje-grupo.ts";
 
@@ -565,7 +566,7 @@ export async function barrerVigilanciaAgente(session: TenantDbSession, options: 
       errores += 1;
       continue;
     }
-    const r = await emitirNotificacion(session, {
+    const r = await emitirNotificacionConCorreo(session, {
       evento: String(c["tipo"]),
       organizationId: String(c["organization_id"]),
       clave: hora,

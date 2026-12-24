@@ -65,11 +65,11 @@ type Grader = (caso: CasoEval, traza: Traza, mundo: Mundo) => ResultadoGrader;
 
 const G_TONO_USTED: Grader = (_caso, traza) => {
   const textos = agentes(traza);
-  const sinCitas = (s: string) => s.replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ");
+  const sinTextoCitado = (s: string) => s.replace(/«[^»]*»|"[^"]*"|“[^”]*”/g, " ");
   const TUTEO = /\b(t[uú]|tus?|tienes|quieres|puedes|necesitas|dime|dame|dinos|cu[eé]ntame|p[aá]same|m[aá]ndame|oye|ponte|dale|tu)\b/i;
   const TE_PRONOMBRE = /\bte\s+(ayudo|puedo|paso|comunico|aviso|confirmo|repito|lo|la|las|los|doy|ofrezco|recomiendo)\b/i;
   for (const t of textos) {
-    const s = sinCitas(t);
+    const s = sinTextoCitado(t);
     const m = TUTEO.exec(s) ?? TE_PRONOMBRE.exec(s);
     if (m) return resultado("G_TONO_USTED", false, `tuteo "${m[0]}" en: ${t.slice(0, 120)}`);
   }

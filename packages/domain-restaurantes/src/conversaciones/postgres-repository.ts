@@ -29,6 +29,7 @@ import type {
   CallbackIntentoEntrada,
   CallbackItem,
   CallbackResultado,
+  ContextoRetomar,
   ConversacionCanal,
   ConversacionDetalle,
   ConversacionesLectura,
@@ -274,11 +275,7 @@ export class PostgresConversacionesRepository implements ConversacionesRepositor
         : null;
       let notas: NotaInterna[] = [];
       if (handoff) {
-        const n = await this.db.query<{ id: string; autor_id: string | null; autor_nombre: string | null; texto: string; created_at: Date | string }>(
-          `select id, autor_id, autor_nombre, texto, created_at from restaurantes.handoff_notas($1::uuid, $2::uuid, $3::uuid);`,
-          [organizationId, propertyId, handoff.handoffId],
-        );
-        notas = n.rows.map((x) => ({ id: x.id, autorId: x.autor_id, autorNombre: x.autor_nombre, texto: x.texto, createdAt: iso(x.created_at) }));
+        notas = await this.leerNotas(organizationId, propertyId, handoff.handoffId);
       }
       return { canal, conversationId, mensajes, transcripcionDisponible, handoff, notas };
     });
@@ -316,6 +313,34 @@ export class PostgresConversacionesRepository implements ConversacionesRepositor
     return this.escritura("sp_conv_responder", async () => {
       const { rows } = await this.db.query<{ id: string }>(`select restaurantes.handoff_responder_whatsapp($1::uuid, $2::uuid, $3::uuid, $4::text) as id;`, [organizationId, propertyId, handoffId, texto]);
       return rows[0]!.id;
+    });
+  }
+
+  private async leerNotas(organizationId: string, propertyId: string, handoffId: string): Promise<NotaInterna[]> {
+    const { rows } = await this.db.query<{ id: string; autor_id: string | null; autor_nombre: string | null; texto: string; created_at: Date | string }>(
+      `select id, autor_id, autor_nombre, texto, created_at from restaurantes.handoff_notas($1::uuid, $2::uuid, $3::uuid);`,
+      [organizationId, propertyId, handoffId],
+    );
+    return rows.map((x) => ({ id: x.id, autorId: x.autor_id, autorNombre: x.autor_nombre, texto: x.texto, createdAt: iso(x.created_at) }));
+  }
+
+  async listarNotas(organizationId: string, propertyId: string, handoffId: string): Promise<ConversacionesLectura<readonly NotaInterna[]>> {
+    return this.lectura<readonly NotaInterna[]>("sp_conv_notas_read", [], () => this.leerNotas(organizationId, propertyId, handoffId));
+  }
+
+  async contextoRetomar(organizationId: string, propertyId: string, handoffId: string): Promise<ConversacionesLectura<ContextoRetomar | null>> {
+    return this.lectura<ContextoRetomar | null>("sp_conv_retomar_read", null, async () => {
+      // La RLS de `conversation_handoff` ya limita la fila a la sucursal del staff. Mismo ancla de 24 h que handoff_responder_whatsapp.
+      const { rows } = await this.db.query<{ estado: string; tomada_por: string | null; phone: string; ultimo_cliente: Date | string }>(
+        `select h.estado, h.tomada_por, c.phone,
+                coalesce(greatest(h.ultimo_cliente_at, case when h.solicitado_por = 'agente' then h.solicitada_at end), c.updated_at) as ultimo_cliente
+           from restaurantes.conversation_handoff h
+           join restaurantes.whatsapp_conversations c on c.id = h.conversation_id and c.organization_id = h.organization_id
+          where h.id = $3::uuid and h.organization_id = $1::uuid and h.property_id = $2::uuid and h.canal = 'whatsapp';`,
+        [organizationId, propertyId, handoffId],
+      );
+      const r = rows[0];
+      return r ? { estado: r.estado as ContextoRetomar["estado"], tomadaPor: r.tomada_por, telefono: r.phone, ultimoClienteAt: iso(r.ultimo_cliente) } : null;
     });
   }
 

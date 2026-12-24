@@ -9,11 +9,13 @@
 //   * SLA por sucursal (sin distinguir cajero de encargado): a los 10 min sin respuesta se avisa al dueno y al cliente (aviso UNICO); a los 20 min se cierra como
 //     `vencido` y se ofrece pedido aparte o recoger. El sistema nunca acepta solo. Se calcula al LEER (estado derivado) y en el tick existente de 5 min.
 //   * Ningun texto lleva «retraso», dinero a devolver ni minutos prometidos. Los mensajes al cliente van como texto libre dentro de la ventana de 24 h (el cliente
-//     acaba de escribir); no inventan plantillas de Meta.
+//     acaba de escribir) y llevan ademas su plantilla (`PLANTILLAS_AGREGADO`): quien pidio el agregado por LLAMADA no abrio esa ventana y sin plantilla no lo recibiria.
 import { emitirNotificacion } from "@atiende/db";
+import { emitirNotificacionConCorreo } from "../avisos-correo-duenio.ts";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { descripcionSeguraDeError } from "../log-seguro.ts";
 import { registerCallbackRequest } from "../callback-requests.ts";
+import { folioDe } from "../aviso-en-camino.ts";
 import { toWhatsAppRecipient } from "../phone.ts";
 import type { RestaurantesRepository } from "../repository.ts";
 import { FRASE_MOTIVO_AL_CLIENTE, SLA_AGREGADO } from "./tipos.ts";
@@ -57,10 +59,33 @@ export const textoAgregadoVencido = (a: AgregadoVista): string =>
   `Si gustas, te tomamos un pedido aparte con eso, o puedes recogerlo en la sucursal. Respóndenos por aquí.`;
 
 /** El motivo depende del estado REAL del pedido: uno cancelado no «salio de la sucursal». */
+const motivoNoAplicable = (a: AgregadoVista): string =>
+  a.orderStatus === "cancelado" ? "fue cancelado" : a.orderStatus === "entregado" || a.orderStatus === "completado" ? "ya fue entregado" : "ya salió de la sucursal";
+
 export const textoAgregadoNoAplicable = (a: AgregadoVista): string => {
-  const motivo = a.orderStatus === "cancelado" ? "fue cancelado" : a.orderStatus === "entregado" || a.orderStatus === "completado" ? "ya fue entregado" : "ya salió de la sucursal";
-  return `${saludo(a)}una disculpa: tu pedido${folio(a)} ya no admite agregados porque ${motivo}. Si gustas, te tomamos un pedido nuevo con ${listaProductos(a.itemsAdded)}; respóndenos por aquí.`;
+  return `${saludo(a)}una disculpa: tu pedido${folio(a)} ya no admite agregados porque ${motivoNoAplicable(a)}. Si gustas, te tomamos un pedido nuevo con ${listaProductos(a.itemsAdded)}; respóndenos por aquí.`;
 };
+
+export type TipoAvisoAgregado = "aceptado" | "rechazado" | "seguimiento" | "vencido" | "no_aplicable";
+
+/** Plantillas de Meta de cada aviso (texto y orden de variables en apps/api/src/mensajeria/plantillas-meta.ts, docs/PLANTILLAS-META.md). */
+export const PLANTILLAS_AGREGADO: Readonly<Record<TipoAvisoAgregado, { readonly name: string; readonly language: string }>> = {
+  aceptado: { name: "agregado_aceptado", language: "es_MX" },
+  rechazado: { name: "agregado_rechazado", language: "es_MX" },
+  seguimiento: { name: "agregado_en_revision", language: "es_MX" },
+  vencido: { name: "agregado_vencido", language: "es_MX" },
+  no_aplicable: { name: "agregado_no_aplicable", language: "es_MX" },
+};
+
+/** Una variable de plantilla: sin saltos de linea, nunca vacia y corta (el mensaje completo no puede pasar de 1024 caracteres). */
+const variable = (valor: string | null | undefined, respaldo: string, max: number): string => (valor ?? "").replace(/\s+/g, " ").trim().slice(0, max) || respaldo;
+
+/** Plantilla del aviso con sus valores: nombre, productos, folio y, segun el aviso, el nuevo total o el motivo. */
+export function plantillaAgregado(tipo: TipoAvisoAgregado, a: AgregadoVista): { readonly name: string; readonly language: string; readonly params: readonly string[] } {
+  const base = [variable(a.customerName, "cliente", 80), variable(listaProductos(a.itemsAdded), "los productos solicitados", 400), folioDe({ id: a.orderId, orderNumber: a.orderNumber ?? undefined })];
+  const extra = tipo === "aceptado" ? [formatoMxn(a.totalAfter)] : tipo === "no_aplicable" ? [motivoNoAplicable(a)] : [];
+  return { ...PLANTILLAS_AGREGADO[tipo], params: [...base, ...extra] };
+}
 
 /** Guion sugerido para quien devuelve la llamada (solo texto: nunca se lee en voz alta por la IA). */
 export function guionDevolverLlamada(a: AgregadoVista, motivo: keyof typeof FRASE_MOTIVO_AL_CLIENTE): string {
@@ -71,12 +96,12 @@ export function guionDevolverLlamada(a: AgregadoVista, motivo: keyof typeof FRAS
 }
 
 /** Encola el WhatsApp al cliente del pedido (mismo outbox y dispatcher que el aviso de estado). Idempotente por `dedupeKey`. Devuelve si se encolo. */
-async function avisarCliente(deps: AgregadosServicioDeps, a: AgregadoVista, tipo: string, cuerpo: string): Promise<boolean> {
+async function avisarCliente(deps: AgregadosServicioDeps, a: AgregadoVista, tipo: TipoAvisoAgregado, cuerpo: string): Promise<boolean> {
   const recipient = a.customerPhone ? toWhatsAppRecipient(a.customerPhone) : null;
   if (!recipient) return false;
   const phoneNumberId = await deps.repo.resolveActiveWhatsAppPhoneNumberId(a.organizationId, a.propertyId);
   if (!phoneNumberId) return false;
-  await deps.repo.enqueueMessagingOutbox(a.organizationId, "whatsapp", `agregado.${tipo}`, `agregado-${tipo}:${a.id}`, { to: recipient, phone_number_id: phoneNumberId, body: cuerpo, transaccional: true });
+  await deps.repo.enqueueMessagingOutbox(a.organizationId, "whatsapp", `agregado.${tipo}`, `agregado-${tipo}:${a.id}`, { to: recipient, phone_number_id: phoneNumberId, body: cuerpo, transaccional: true, template: plantillaAgregado(tipo, a) });
   return true;
 }
 
@@ -91,7 +116,7 @@ async function conSavepoint(deps: AgregadosServicioDeps, nombre: string, fn: () 
   }
 }
 
-async function avisoClienteConBitacora(deps: AgregadosServicioDeps, a: AgregadoVista, tipo: string, cuerpo: string, actor: ActorBitacora): Promise<void> {
+async function avisoClienteConBitacora(deps: AgregadosServicioDeps, a: AgregadoVista, tipo: TipoAvisoAgregado, cuerpo: string, actor: ActorBitacora): Promise<void> {
   await conSavepoint(deps, `aviso_cliente_${tipo}`, async () => {
     const encolado = await avisarCliente(deps, a, tipo, cuerpo);
     await deps.agregados.registrarEvento({ amendmentId: a.id, organizationId: a.organizationId, propertyId: a.propertyId, tipoEvento: "cliente_avisado", actor, detalle: { tipo, encolado } });
@@ -176,7 +201,7 @@ export async function resolverAgregado(
 }
 
 async function notificarSinRespuesta(deps: AgregadosServicioDeps, a: AgregadoVista, minutos: number): Promise<void> {
-  await emitirNotificacion(deps.db, {
+  await emitirNotificacionConCorreo(deps.db, {
     evento: "restaurantes.pedido.agregado_sin_respuesta",
     organizationId: a.organizationId,
     propertyId: a.propertyId,

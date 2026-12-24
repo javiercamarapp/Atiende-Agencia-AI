@@ -1,4 +1,4 @@
-// Aviso «su pedido va en camino» por WhatsApp (decision del dueno de PM, 9-nov-2026; migracion 107, docs/restaurantes/AVISO-EN-CAMINO.md).
+// Aviso «su pedido va en camino» por WhatsApp (decision del dueno de PM, 9-nov-2026; migracion 107, docs/PLANTILLAS-META.md).
 //
 // Cuando un pedido a DOMICILIO pasa a `en_camino` (salio con el repartidor) se avisa al cliente UNA vez, venga de WhatsApp, de una llamada (agente de
 // voz) o del panel. Es el unico estado con estas reglas; preparando/entregado/cancelado siguen con el aviso de siempre (`order-notifications.ts`).
@@ -21,7 +21,7 @@ import type { RestaurantesRepository } from "./repository.ts";
 /** Evento del catalogo de plantillas (`core.whatsapp_plantilla.evento`) que usa este aviso. */
 export const EVENTO_PLANTILLA_EN_CAMINO = "order.en_camino";
 
-/** Plantilla que el dueno da de alta en su Administrador de WhatsApp (texto exacto en docs/restaurantes/AVISO-EN-CAMINO.md). */
+/** Plantilla que el dueno da de alta en su Administrador de WhatsApp (texto exacto en docs/PLANTILLAS-META.md). */
 export const PLANTILLA_EN_CAMINO_SUGERIDA: PlantillaAvisoEnCamino = { nombre: "pedido_en_camino", idioma: "es_MX", variables: ["sucursal", "folio", "tiempo"] };
 
 /** Variables que este aviso sabe calcular (cualquier orden). Una plantilla que pida otra no se puede llenar y se trata como faltante. */
@@ -110,7 +110,8 @@ function variable(valor: string | null | undefined, respaldo: string): string {
   return limpio.length > 0 ? limpio : respaldo;
 }
 
-function folioDe(order: Order): string {
+/** Numero corto del pedido; sin el, los primeros 8 caracteres de su id (Meta rechaza variables vacias). */
+export function folioDe(order: Pick<Order, "id" | "orderNumber">): string {
   return order.orderNumber !== undefined && order.orderNumber !== null ? String(order.orderNumber) : order.id.slice(0, 8).toUpperCase();
 }
 

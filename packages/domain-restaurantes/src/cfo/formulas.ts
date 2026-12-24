@@ -175,7 +175,7 @@ export function descuentoPromocion(s: Pick<SumasVentas, "descPromoCentavos">): C
 }
 
 export function compensacion(s: Pick<SumasVentas, "descCompCentavos">): Cifra {
-  return cifra(s.descCompCentavos, "medido", `${F_VENTAS} (derivado: códigos GRACIAS-)`);
+  return cifra(s.descCompCentavos, "medido", `${F_VENTAS}`);
 }
 
 /** Cortesías (reposiciones a $0) valuadas a PRECIO DE LISTA: siempre estimado. */
