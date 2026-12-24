@@ -64,6 +64,7 @@ export const restaurantesSucursalesEn: Traduccion<typeof restaurantesSucursales>
   "restaurantes.sucursales.ctrl.waActivo": "WhatsApp agent on, {sucursal}",
   "restaurantes.sucursales.ctrl.whatsapp": "WhatsApp",
   "restaurantes.sucursales.ctrl.noDisponible": "Not available yet",
+  "restaurantes.sucursales.ctrl.sinNumero": "No number connected",
   "restaurantes.sucursales.ctrl.volverALeer": "Load again",
   "restaurantes.sucursales.ctrl.copiarIdAria": "Copy ID for {sucursal}",
   "restaurantes.sucursales.ctrl.copiarId": "Copy ID",

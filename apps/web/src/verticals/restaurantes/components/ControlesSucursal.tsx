@@ -27,7 +27,7 @@ export interface ControlesSucursalProps {
 export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, branchName, puedeCambiar, conVoz = true }: ControlesSucursalProps) {
   const t = useT(restaurantesSucursales);
   const { confirmar, dialogo } = useConfirm();
-  const [wa, setWa] = useState<Estado<{ disponible: boolean; activo: boolean }>>({ fase: "cargando" });
+  const [wa, setWa] = useState<Estado<{ disponible: boolean; activo: boolean; sinNumero: boolean }>>({ fase: "cargando" });
   const [voz, setVoz] = useState<Estado<VozConfig | null>>({ fase: "cargando" });
   const [guardando, setGuardando] = useState<"voz" | "wa" | null>(null);
 
@@ -38,7 +38,7 @@ export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, bra
     setVoz({ fase: "cargando" });
     await Promise.all([
       fetchInterruptorAgenteWhatsapp(fetch, apiBaseUrl, token, propertyId, branchId).then(
-        (v) => setWa({ fase: "listo", valor: { disponible: v.disponible, activo: v.agenteActivo } }),
+        (v) => setWa({ fase: "listo", valor: { disponible: v.disponible, activo: v.agenteActivo, sinNumero: v.numeroConectado === false } }),
         (e) => setWa({ fase: "error", mensaje: e instanceof Error ? e.message : t("restaurantes.sucursales.ctrl.errorWa") }),
       ),
       ...(conVoz
@@ -70,7 +70,7 @@ export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, bra
     setGuardando("wa");
     try {
       const v = await updateInterruptorAgenteWhatsapp(fetch, apiBaseUrl, token, propertyId, branchId, activo);
-      setWa({ fase: "listo", valor: { disponible: v.disponible, activo: v.agenteActivo } });
+      setWa({ fase: "listo", valor: { disponible: v.disponible, activo: v.agenteActivo, sinNumero: v.numeroConectado === false } });
       notify.success(t(activo ? "restaurantes.sucursales.ctrl.waEncendido" : "restaurantes.sucursales.ctrl.waApagado", { sucursal: branchName }));
     } catch (e) {
       notify.error(e instanceof Error ? e.message : t("restaurantes.sucursales.ctrl.errorCambiarWa"));
@@ -154,6 +154,7 @@ export function ControlesSucursal({ apiBaseUrl, token, propertyId, branchId, bra
           {t("restaurantes.sucursales.ctrl.whatsapp")}
         </label>
         {wa.fase === "error" && <span role="status" aria-live="polite" className="text-xs text-danger">{t("restaurantes.sucursales.ctrl.noSePudoLeer")}</span>}
+        {wa.fase === "listo" && wa.valor.disponible && wa.valor.activo && wa.valor.sinNumero && <span role="status" className="text-xs text-warning">{t("restaurantes.sucursales.ctrl.sinNumero")}</span>}
         {waNoDisponible && <span role="status" aria-live="polite" className="text-xs text-muted-foreground">{t("restaurantes.sucursales.ctrl.noDisponible")}</span>}
       </div>
       {(wa.fase === "error" || voz.fase === "error") && (
