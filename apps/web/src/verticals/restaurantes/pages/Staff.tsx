@@ -122,6 +122,7 @@ export function StaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: R
   const [telefonoDe, setTelefonoDe] = useState<RepartidorMember | null>(null);
 
   async function cargarTelefonos() {
+    if (!STAFF_INVITE_ROLES.has(role)) return; // el servidor lo rechaza (403)
     try {
       const filas = await fetchTelefonosAcceso(fetch, apiBaseUrl, token, propertyId);
       setTelefonos(new Map(filas.map((f) => [f.userId, f.telefonoEnmascarado])));
