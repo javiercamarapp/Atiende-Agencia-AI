@@ -47,6 +47,7 @@ export const datosEn: Traduccion<typeof datos> = {
   "datos.cambiosSinGuardar": "You have unsaved changes",
   "datos.riel.estimada": "Estimated",
   "datos.riel.sinHora": "No time",
+  "datos.riel.falta": "Not yet",
   "datos.riel.detenido": "The order stopped here",
   "datos.escena.pausar": "Pause",
   "datos.escena.repetir": "Watch again",

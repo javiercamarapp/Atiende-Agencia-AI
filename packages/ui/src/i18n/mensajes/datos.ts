@@ -49,6 +49,7 @@ export const datos = {
   "datos.cambiosSinGuardar": "Tienes cambios sin guardar",
   "datos.riel.estimada": "Estimada",
   "datos.riel.sinHora": "Sin hora",
+  "datos.riel.falta": "Falta",
   "datos.riel.detenido": "Aquí se detuvo el pedido",
   "datos.escena.pausar": "Pausar",
   "datos.escena.repetir": "Ver de nuevo",

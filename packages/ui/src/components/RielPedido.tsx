@@ -16,7 +16,7 @@ export interface HitoPedido {
 }
 
 /**
- * Paradas del pedido. Punto lleno = ya pasó; hueco = falta o es estimada (y se dice con palabra); con tache = ahí se detuvo.
+ * Paradas del pedido. Lo que falta no lleva hora ni la reclama; lo que pasó y no la guardó va con «—» (y «sin hora» para el lector). Punto lleno = ya pasó; hueco = falta o es estimada (y se dice con palabra); con tache = ahí se detuvo.
  * Con `bolsa`, la bolsa del pedido va en la última parada que de verdad pasó; al abrir (o al avanzar) llega ahí desde la anterior.
  * `horizontal` se acomoda en vertical cuando su contenedor es angosto.
  */
@@ -36,10 +36,19 @@ export function RielPedido({ hitos, orientacion = "horizontal", bolsa = false, a
             ) : null}
             {h.estado === "detenido" ? <X className="riel-x" aria-hidden="true" /> : null}
             <b>{h.etiqueta}</b>
-            <span className="riel-hora">
-              {h.estado === "estimado" ? `${t("datos.riel.estimada")} ` : null}
-              {h.hora === null ? t("datos.riel.sinHora") : <time dateTime={h.iso}>{h.hora}</time>}
-            </span>
+            {h.hora !== null ? (
+              <span className="riel-hora">
+                {h.estado === "estimado" ? `${t("datos.riel.estimada")} ` : null}
+                <time dateTime={h.iso}>{h.hora}</time>
+              </span>
+            ) : h.estado === "hecho" ? (
+              <span className="riel-hora">
+                <span aria-hidden="true">—</span>
+                <span className="sr">{t("datos.riel.sinHora")}</span>
+              </span>
+            ) : h.estado === "falta" ? (
+              <span className="sr">{t("datos.riel.falta")}</span>
+            ) : null}
             {h.desdeAnterior ? <small>{h.desdeAnterior}</small> : null}
             {h.estado === "detenido" ? <span className="sr">{t("datos.riel.detenido")}</span> : null}
           </li>

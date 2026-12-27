@@ -4,7 +4,7 @@
 // canal, direccion, pago, productos, notas, incidencia, entrega) y «Pedidos recientes». `fetch` mockeado por ruta; reloj fijo no necesario (fechas ISO fijas).
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { PedidoDetalle } from "../src/verticals/restaurantes/components/pedidos/PedidoDetalle.tsx";
+import { enlaceLlamar, PedidoDetalle } from "../src/verticals/restaurantes/components/pedidos/PedidoDetalle.tsx";
 import type { OrderSummary } from "../src/verticals/restaurantes/lib/orders-client.ts";
 import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -100,6 +100,29 @@ describe("PedidoDetalle", () => {
     expect(t).toContain("Sin cebolla");
     expect(t).toContain("Instrucciones especiales");
     expect(t).toContain("Entregado el 8 oct 2026, 3:40 p.m.");
+  });
+
+  it("«Llamar» marca al cliente; con el número enmascarado no hay botón", async () => {
+    stub({});
+    montar();
+    await esperar();
+    const llamar = rendered!.container.querySelector<HTMLAnchorElement>('a[href^="tel:"]')!;
+    expect([llamar.getAttribute("href"), llamar.getAttribute("aria-label")]).toEqual(["tel:+529995550101", "Llamar al cliente del pedido 1001"]);
+    expect(enlaceLlamar("999 555 0101")).toBe("tel:+529995550101");
+    expect(enlaceLlamar("******0101")).toBeNull();
+    rendered!.unmount();
+    stub({ pedido: { ...PEDIDO, customerPhone: "******0101" } });
+    montar();
+    await esperar();
+    expect(rendered!.container.querySelector('a[href^="tel:"]')).toBeNull();
+  });
+
+  it("lo que falta por pasar no dice «Sin hora»", async () => {
+    stub({ pedido: { ...PEDIDO, status: "pending", deliveredAt: null, estimatedDeliveryAt: null, assignedRepartidorId: null } });
+    montar();
+    await esperar();
+    expect(rendered!.container.querySelectorAll(".riel-hora")).toHaveLength(1);
+    expect(rendered!.container.textContent).not.toContain("Sin hora");
   });
 
   it("tabla de productos con cantidad, precio unitario, subtotal y total (formato es-MX)", async () => {

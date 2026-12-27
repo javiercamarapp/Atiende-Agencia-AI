@@ -170,10 +170,13 @@ describe("datos sin inventar", () => {
     pintar(<RielPedido aria="Pedido" hitos={[
       { id: "1", etiqueta: "Listo", hora: null, estado: "hecho" },
       { id: "2", etiqueta: "Entrega", hora: "11:08", estado: "estimado" },
+      { id: "f", etiqueta: "Salió", hora: null, estado: "falta" },
       { id: "3", etiqueta: "Cancelado", hora: "11:20", iso: "2026-12-27T11:20:00Z", estado: "detenido" },
     ]} />);
-    const [a, b, c] = qa("li").map((l) => l.textContent);
-    expect(a).toBe("ListoSin hora");
+    const [a, b, falta, c] = qa("li").map((l) => l.textContent);
+    expect(a).toBe("Listo—Sin hora");
+    expect(falta).toBe("SalióFalta");
+    expect(qa(".riel-hora")).toHaveLength(3);
     expect(b).toBe("EntregaEstimada 11:08");
     expect(c).toContain("Aquí se detuvo el pedido");
     expect(q("time[datetime='2026-12-27T11:20:00Z']")).not.toBeNull();

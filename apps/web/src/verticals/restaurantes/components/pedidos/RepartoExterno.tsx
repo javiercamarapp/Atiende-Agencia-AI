@@ -3,7 +3,7 @@
 // La base decide permisos, candado y ventana de desempate (409 pasada la ventana) y si el mensaje lleva nombre y direccion. Sin la 119: aviso honesto.
 import { useEffect, useState } from "react";
 import { Bike, ClipboardCopy } from "lucide-react";
-import { Button, EstadoError, EstadoVacio, Input, Label, RegionCargando, Selector, notify, useT } from "@atiende/ui";
+import { Button, EstadoError, EstadoVacio, Input, Label, RegionCargando, Selector, cn, notify, useT } from "@atiende/ui";
 import { restaurantesReparto } from "@atiende/ui/i18n/restaurantes/reparto";
 import { horaEsMx } from "../../../../lib/formato-fecha.ts";
 import {
@@ -150,7 +150,7 @@ export function RepartoExterno({ apiBaseUrl, token, propertyId, orderId, ahora =
             void asignar();
           }}
         >
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <div className={cn("grid grid-cols-1 gap-2", eleccion === OTRO && "sm:grid-cols-3 min-[1181px]:grid-cols-1")}>
             <div className="flex flex-col gap-1">
               <Label htmlFor={`reparto-eleccion-${orderId}`}>{t("restaurantes.reparto.elegir")}</Label>
               <Selector id={`reparto-eleccion-${orderId}`} value={eleccion} onValueChange={setEleccion} data-testid="reparto-eleccion">
