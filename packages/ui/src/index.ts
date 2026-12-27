@@ -60,7 +60,10 @@ export { Plegado, type PlegadoProps } from "./components/Plegado.js";
 export { TarjetaDecision, type AccionDecision, type TarjetaDecisionProps } from "./components/TarjetaDecision.js";
 export { BarraGuardar, type BarraGuardarProps } from "./components/BarraGuardar.js";
 export { ListaPorDia, type ListaPorDiaProps } from "./components/ListaPorDia.js";
-export { FotoPlatillo } from "./components/FotoPlatillo.js";
+export { FotoPlatillo, iconoDePlatillo, type FotoPlatilloProps } from "./components/FotoPlatillo.js";
+export { EncuadreFoto } from "./components/EncuadreFoto.js";
+export { MotoCarga } from "./components/MotoCarga.js";
+export { ComandaPapel, type ComandaPapelProps, type RenglonComanda } from "./components/ComandaPapel.js";
 export { EstadoError } from "./components/EstadoError.js";
 export { EstadoCargando, type EstadoCargandoVariante } from "./components/EstadoCargando.js";
 export { CargandoLogo, type CargandoLogoTamano } from "./components/CargandoLogo.js";
@@ -290,7 +293,7 @@ export * from "./components/graficas-cfo.js";
 // i18n ES/EN: proveedor, `t()` con claves tipadas, plurales y formato es-MX / en-US. La preferencia vive en lib/idioma.
 export * from "./i18n/index.js";
 // Rediseño estilo Skipper (14-dic-2026): navegacion superior por grupos, riel de acciones rapidas y buscador Ctrl K.
-export { MarcaNegocio, inicialDe, type MarcaNegocioProps } from "./components/navegacion/MarcaNegocio.js";
+export { LogoNegocio, MarcaNegocio, inicialDe, type MarcaNegocioProps } from "./components/navegacion/MarcaNegocio.js";
 export {
   BuscadorGlobal,
   filtrarPantallas,

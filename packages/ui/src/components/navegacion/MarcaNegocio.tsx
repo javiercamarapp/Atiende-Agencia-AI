@@ -13,19 +13,24 @@ export function inicialDe(nombre: string): string {
   return letra ? letra.toLocaleUpperCase("es-MX") : "·";
 }
 
-export function MarcaNegocio({ nombre, logoUrl }: MarcaNegocioProps) {
+/** Solo el logo (o su monograma), para renglones y tarjetas donde el nombre ya va escrito al lado. */
+export function LogoNegocio({ nombre, logoUrl, tamano = 28 }: MarcaNegocioProps & { readonly tamano?: 28 | 44 }) {
   const [fallo, setFallo] = useState(false);
   useEffect(() => setFallo(false), [logoUrl]);
   const conLogo = Boolean(logoUrl) && logoUrl!.startsWith("https://") && !fallo;
+  return conLogo ? (
+    <img className="logo-neg" data-tamano={tamano} src={logoUrl!} alt="" width={tamano} height={tamano} decoding="async" onError={() => setFallo(true)} />
+  ) : (
+    <b className="logo-neg mono" data-tamano={tamano} aria-hidden="true" data-testid="marca-monograma">
+      {inicialDe(nombre)}
+    </b>
+  );
+}
+
+export function MarcaNegocio({ nombre, logoUrl }: MarcaNegocioProps) {
   return (
     <span className="neg" data-testid="marca-negocio">
-      {conLogo ? (
-        <img src={logoUrl!} alt="" width={28} height={28} decoding="async" onError={() => setFallo(true)} />
-      ) : (
-        <b className="mono" aria-hidden="true" data-testid="marca-monograma">
-          {inicialDe(nombre)}
-        </b>
-      )}
+      <LogoNegocio nombre={nombre} logoUrl={logoUrl} />
       <span>{nombre}</span>
     </span>
   );

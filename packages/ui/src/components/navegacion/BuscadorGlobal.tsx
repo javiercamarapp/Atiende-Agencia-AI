@@ -14,6 +14,7 @@ import type { SidebarSection } from "./tipos";
 import { moverFocoConFlechas } from "./foco";
 import { useT } from "../../i18n/proveedor";
 import { shell } from "../../i18n/mensajes/shell.ts";
+import { sinAcentos } from "../../lib/sin-acentos";
 
 export interface ResultadoBusqueda {
   readonly id: string;
@@ -47,10 +48,7 @@ export interface BuscadorGlobalProps {
 export const BUSCAR_ESPERA_MS = 250;
 export const BUSCAR_MINIMO = 2;
 
-/** Minusculas sin acentos (NFD) para comparar «menú» con «menu». */
-export function sinAcentos(s: string): string {
-  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
-}
+export { sinAcentos };
 
 /** Pantallas del menu cuyo nombre o grupo contiene la consulta (sin acentos); sin consulta, todas las del menu. Sin duplicados por ruta. */
 export function filtrarPantallas(sections: readonly SidebarSection[], q: string, destinos: readonly DestinoBusqueda[] = []): ResultadoBusqueda[] {
