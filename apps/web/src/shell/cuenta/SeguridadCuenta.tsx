@@ -5,7 +5,7 @@
 // Medidas de Likida: tarjeta `p-4`, titulo `text-ui font-medium`, texto de apoyo `text-eyebrow` muted, botones `xs`.
 import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Callout, Card, EstadoCargando, FormField, Input, StatusBadge, traductorActivo, useConfirm, useT } from "@atiende/ui";
+import { Button, Callout, Card, EstadoCargando, FormField, Input, Plegado, StatusBadge, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import { cuenta as textos } from "@atiende/ui/i18n/cuenta";
 import { clienteCuenta, describirDispositivo, validarNuevaContrasena } from "./cuenta-client.ts";
 import type { CuentaEstado, SesionesEstado, VerticalCuenta } from "./cuenta-client.ts";
@@ -126,10 +126,10 @@ export function ContrasenaCard({ apiBaseUrl, token, vertical, estado }: Omit<Cue
   }
 
   return (
-    <Card className="p-[18px]">
-      <h2 className="sec-t">{t("cuenta.pass.titulo")}</h2>
-      <p className="mt-1 text-xs text-muted-foreground">{t("cuenta.pass.nota")}</p>
-      <form onSubmit={(e) => void cambiar(e)} className="mt-2.5 flex flex-col gap-3" noValidate>
+    <Card className="px-[18px] py-1">
+      <Plegado titulo={t("cuenta.pass.titulo")}>
+      <p className="m-0 text-xs text-muted-foreground">{t("cuenta.pass.nota")}</p>
+      <form onSubmit={(e) => void cambiar(e)} className="mt-2.5 flex flex-col gap-3 pb-2" noValidate>
         <FormField label={t("cuenta.pass.actual")}>
           <Input id="cuenta-pass-actual" type="password" autoComplete="current-password" value={actual} onChange={(e) => setActual(e.target.value)} />
         </FormField>
@@ -151,6 +151,7 @@ export function ContrasenaCard({ apiBaseUrl, token, vertical, estado }: Omit<Cue
           )}
         </div>
       </form>
+      </Plegado>
     </Card>
   );
 }
