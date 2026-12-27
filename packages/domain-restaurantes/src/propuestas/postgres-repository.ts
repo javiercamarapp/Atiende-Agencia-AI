@@ -66,7 +66,7 @@ export class PostgresPropuestasRepository implements PropuestasRepository {
         `select id, property_id, tipo, nivel,
                 case when estado = 'pendiente' and vence_at <= now() then 'vencida' else estado end as estado,
                 titulo, payload, evidencia, resultado, propuesta_at, vence_at, decidida_at, motivo,
-                case when tipo = 'agotado' then (select p.image_url from restaurantes.product p where p.id::text = agente_propuesta.payload->>'product_id' and p.organization_id = agente_propuesta.organization_id) end as imagen_url
+                case when tipo = 'agotado' then (select p.image_url from restaurantes.products p where p.id::text = agente_propuesta.payload->>'product_id' and p.organization_id = agente_propuesta.organization_id) end as imagen_url
            from restaurantes.agente_propuesta
           where organization_id = $1
             and (case when estado = 'pendiente' and vence_at <= now() then 'vencida' else estado end) = any ($2::text[])
