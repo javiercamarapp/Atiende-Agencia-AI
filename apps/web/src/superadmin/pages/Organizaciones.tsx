@@ -37,6 +37,7 @@ import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { ORG_STATUS_TONES } from "../lib/status-tones.ts";
 import { NOMBRE_ESTADO_ORG, entero, mxn, usd } from "../lib/organizaciones.ts";
+import { mensajeDeCarga } from "../lib/use-carga.ts";
 import type { CampoOrg, FilaOrganizacion, MargenOrg, RespuestaMargen, RespuestaResumen } from "../lib/organizaciones.ts";
 import { useEntrarOrganizacion } from "../components/EntrarOrganizacion.tsx";
 import { SuperAdminGestionOrganizacionesPage } from "./GestionOrganizaciones.tsx";
@@ -83,7 +84,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       .catch(() => setResumen({ estado: "error", mensaje: t("superadmin.comun.error.organizaciones") }));
     const pedirMargen = fetchJson<RespuestaMargen>(apiBaseUrl, token, "/superadmin/organizaciones/margen")
       .then((data) => setMargen({ estado: "ok", data }))
-      .catch((err: unknown) => setMargen({ estado: "error", mensaje: err instanceof Error ? err.message : t("superadmin.comun.error.margen") }));
+      .catch((err: unknown) => setMargen({ estado: "error", mensaje: mensajeDeCarga(err, t("superadmin.comun.error.margen")) }));
     await Promise.all([pedirResumen, pedirMargen]);
     // Sin `t` en las dependencias: cambiar de idioma no debe volver a pedir los datos (el mensaje de error es de esta carga).
   }, [apiBaseUrl, token]);
@@ -125,14 +126,15 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
         </span>
       ),
     },
-    { id: "usuarios", encabezado: t("superadmin.paginas.cuentas.col.usuarios"), alinear: "right", valorOrden: (f) => f.staff, celda: (f) => <span className="tabular-nums">{entero(f.staff)}</span> },
+    // En ventana mediana usuarios y plan se ven en la ficha: asi el costo y las acciones caben sin deslizar.
+    { id: "usuarios", className: "max-xl:hidden", encabezado: t("superadmin.paginas.cuentas.col.usuarios"), alinear: "right", valorOrden: (f) => f.staff, celda: (f) => <span className="tabular-nums">{entero(f.staff)}</span> },
     {
       id: "estado",
       encabezado: t("superadmin.comun.col.estado"),
       valorOrden: (f) => f.estado,
       celda: (f) => <StatusBadge tone={statusTone(ORG_STATUS_TONES, f.estado)}>{NOMBRE_ESTADO_ORG[f.estado] ?? f.estado}</StatusBadge>,
     },
-    { id: "plan", encabezado: t("superadmin.comun.col.plan"), valorOrden: (f) => f.plan.valor?.nombre ?? null, celda: (f) => <span className="block md:max-w-[180px] md:truncate" title={f.plan.valor?.nombre}><CeldaCampo campo={f.plan} formato={(p) => p.nombre} /></span> },
+    { id: "plan", className: "max-xl:hidden", encabezado: t("superadmin.comun.col.plan"), valorOrden: (f) => f.plan.valor?.nombre ?? null, celda: (f) => <span className="block md:max-w-[180px] md:truncate" title={f.plan.valor?.nombre}><CeldaCampo campo={f.plan} formato={(p) => p.nombre} /></span> },
     {
       id: "operaciones",
       encabezado: t("superadmin.organizaciones.col.operaciones"),
@@ -162,6 +164,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       id: "acciones",
       encabezado: t("superadmin.organizaciones.col.acciones"),
       etiqueta: "",
+      className: "col-fija-der",
       alinear: "right",
       ocultarEnTarjeta: false,
       celda: (f) => (
@@ -247,6 +250,8 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
               <CardContent>
                 {resumen.estado === "cargando" ? (
                   <p className="text-ui text-muted-foreground">{t("comun.cargando")}</p>
+                ) : resumen.estado === "error" ? (
+                  <p className="text-ui text-muted-foreground">{resumen.mensaje}</p>
                 ) : (
                   <HBars datos={topCosto} formato="usd" sinDatos={noDisponible ? t("superadmin.organizaciones.top.sinMetricas") : t("superadmin.organizaciones.top.sinCosto")} />
                 )}

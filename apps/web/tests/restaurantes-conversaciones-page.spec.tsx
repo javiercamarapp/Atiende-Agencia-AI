@@ -6,7 +6,7 @@ import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ConversacionesPage } from "../src/verticals/restaurantes/pages/Conversaciones.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
-import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { changeValue, click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -58,6 +58,39 @@ describe("ConversacionesPage (restaurantes)", () => {
     expect(/llamadas/i.test(texto)).toBe(visibles);
     expect(texto).toContain(visibles ? "Llamadas por devolver" : "Clientes por contactar");
     expect(texto).toContain("Esperando a una persona");
+  });
+
+  it("«Ver más» trae la página siguiente sin repetir y desaparece al llegar al final; lo escrito se conserva al cambiar de conversación", async () => {
+    const otro = (n: number) => ({ ...ITEM, conversationId: `c-${n}`, handoffId: `h-${n}`, estado: "tomada", telefono: `+521999000000${n}` });
+    fetchMock.mockImplementation(async (url: string) => {
+      const u = new URL(String(url));
+      const m = /\/conversaciones\/whatsapp\/(c-\d)$/.exec(u.pathname);
+      if (m) return json({ canal: "whatsapp", conversationId: m[1], transcripcionDisponible: true, mensajes: [], handoff: { handoffId: "h", estado: "tomada", solicitadoPor: "agente", motivo: null, solicitadaEn: ITEM.solicitadaEn, tomadaPor: "u1", tomadaPorNombre: "Ana" }, notas: [] });
+      if (u.pathname.endsWith("/conversaciones")) {
+        const segunda = u.searchParams.get("offset") !== "0";
+        return json({ disponible: true, total: 3, nextOffset: segunda ? null : 25, cobertura: COBERTURA, items: segunda ? [otro(2), otro(3)] : [otro(1), otro(2)] });
+      }
+      return json({});
+    });
+    rendered = renderComponent(<ConversacionesPage {...CTX} />);
+    await esperar();
+    const filas = () => [...rendered!.container.querySelectorAll<HTMLElement>("[aria-label='Conversaciones'] li button")];
+    const verMas = () => [...rendered!.container.querySelectorAll("button")].find((b) => b.textContent === "Ver más conversaciones");
+    expect(filas()).toHaveLength(2);
+    click(verMas()!);
+    await esperar();
+    expect(filas()).toHaveLength(3);
+    expect(verMas()).toBeUndefined();
+    click(filas()[0]!);
+    await esperar();
+    const respuesta = () => rendered!.container.querySelector("textarea")!;
+    await act(async () => changeValue(respuesta(), "Con gusto, en un momento"));
+    click(filas()[2]!);
+    await esperar();
+    expect(respuesta().value).toBe("");
+    click(filas()[0]!);
+    await esperar();
+    expect(respuesta().value).toBe("Con gusto, en un momento");
   });
 
   it("lista una toma pendiente con su aviso de escalacion y quien esta de guardia", async () => {

@@ -13,6 +13,8 @@ export type {
   CreateStaffInviteInput,
   AcceptStaffInviteInput,
   AcceptStaffInviteResult,
+  InvitacionPendiente,
+  ReenviarStaffInviteInput,
   RevokeRefreshTokenInput,
   SuperadminOrganizationRow,
   NotificationRow,
@@ -36,6 +38,8 @@ export type {
 } from "./core-repository.ts";
 export {
   StaffInviteInvalidError,
+  StaffInviteCuentaError,
+  StaffInviteYaMiembroError,
   MembershipRoleUpdateError,
   MembershipRemovalError,
   MembershipRemovalUnavailableError,

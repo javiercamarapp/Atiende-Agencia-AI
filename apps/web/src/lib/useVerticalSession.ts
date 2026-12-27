@@ -37,7 +37,8 @@ export interface UseVerticalSessionOptions<B extends VerticalBranch> {
   readonly adapter: VerticalSessionAdapter<B>;
   readonly apiBaseUrl: string;
   readonly orgSlug: string;
-  readonly onRequireLogin: () => void;
+  /** `"vencida"`: la persona tenía sesión y caducó (el acceso lo dice); sin motivo, nunca entró o cerró sesión. */
+  readonly onRequireLogin: (motivo?: "vencida") => void;
   /** Rol cuando la organizacion no aparece en la sesion. @default "staff" */
   readonly defaultRole?: string;
 }
@@ -124,7 +125,7 @@ export function useVerticalSession<B extends VerticalBranch>({ adapter, apiBaseU
       if (detail?.vertical !== adapter.vertical) return;
       adapter.clearSession(window.localStorage);
       setSession(null);
-      onRequireLogin();
+      onRequireLogin("vencida");
     }
     window.addEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, handleSessionExpired);

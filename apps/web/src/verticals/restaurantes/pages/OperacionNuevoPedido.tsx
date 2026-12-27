@@ -214,9 +214,8 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
   const esDomicilio = form.canal === "domicilio";
   return (
     <PageContainer padding="none">
+      <PageHeader titulo={t("restaurantes.captura.titulo")} />
       <div className="mx-auto w-full max-w-3xl space-y-4 pb-4">
-        <PageHeader titulo={t("restaurantes.captura.titulo")} />
-
         <FormField label={t("restaurantes.captura.comoEntro")}>
           <div className="grid grid-cols-3 gap-2" role="group" aria-label={t("restaurantes.captura.comoEntro")}>
             {CANALES_CAPTURA.map((c) => (
@@ -330,7 +329,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
               )}
             </div>
           )}
-          {errorCotizar && !fueraCobertura && <EstadoError compacto mensaje={errorCotizar} />}
+          {errorCotizar && !fueraCobertura && <EstadoError compacto mensaje={errorCotizar} onReintentar={() => setReCotizar((n) => n + 1)} />}
         </div>
 
         <ConsentimientoWhatsapp valor={form.consentimiento} alCambiar={(consentimiento) => cambiar({ consentimiento })} />

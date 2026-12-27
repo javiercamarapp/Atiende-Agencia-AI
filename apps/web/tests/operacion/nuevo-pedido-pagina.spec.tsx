@@ -186,6 +186,18 @@ describe("Nuevo pedido", () => {
     expect(f.mock.calls.filter((c) => String(c[0]).endsWith("/cotizar"))).toHaveLength(2);
   });
 
+  it("si el cálculo del total falla, «Reintentar» vuelve a pedirlo y conserva lo capturado", async () => {
+    let cae = true;
+    const f = servidor({ cotizar: () => (cae ? json(503, { message: "Sin servicio" }) : json(200, cotizacionOk)) });
+    await montar(f);
+    await llenar();
+    cae = false;
+    click(boton("Reintentar"));
+    await esperar(700);
+    expect(textos()).toContain("220.00");
+    expect(campo(/^Nombre/).value).toBe("Ana R.");
+  });
+
   it("con «No» el cuerpo viaja con otorgado:false", async () => {
     const f = servidor();
     await montar(f);

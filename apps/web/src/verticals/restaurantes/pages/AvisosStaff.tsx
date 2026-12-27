@@ -4,7 +4,7 @@
 // bitacora (apps/api/.../restaurantes/admin-avisos.ts); el servidor y la base re-validan quien puede editar a quien.
 import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
-import { Button, Card, CardContent, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, PageContainer, PageHeader, StatusBadge, Switch, useT } from "@atiende/ui";
+import { Button, Card, CardContent, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, notify, PageContainer, PageHeader, StatusBadge, Switch, traductorActivo, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesAvisos } from "@atiende/ui/i18n/restaurantes/avisos";
 import { fetchAvisos, guardarPreferenciaAviso, guardarUmbralEntrega } from "../lib/avisos-client.ts";
@@ -29,12 +29,20 @@ function reemplazar(lista: readonly PreferenciaAvisoWire[], tipo: string, parche
   return lista.map((p) => (p.tipo === tipo ? { ...p, ...parche } : p));
 }
 
+const tr = traductorActivo(restaurantesAvisos);
+/** Nombre y ayuda del aviso en el idioma activo, por su tipo; uno que esta version no conoce usa el texto del servidor. */
+function textoEvento(e: { readonly tipo: string; readonly etiqueta: string; readonly descripcion: string }): { readonly etiqueta: string; readonly descripcion: string } {
+  const clave = `restaurantes.avisos.evento.${e.tipo.replace(/^restaurantes\./, "")}`;
+  return clave in restaurantesAvisos ? { etiqueta: tr(clave as Clave), descripcion: tr(`${clave}.ayuda` as Clave) } : e;
+}
+
 export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: RestaurantesShellContext) {
   const t = useT(restaurantesAvisos);
   const esAdmin = ADMINS.has(role);
   const [datos, setDatos] = useState<AvisosWire | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [estado, setEstado] = useState<{ readonly tono: "ok" | "error"; readonly texto: string } | null>(null);
+  /** Minutos de gracia mal escritos: el error va en el campo de esa sucursal. */
+  const [errorMinutos, setErrorMinutos] = useState<Readonly<Record<string, string>>>({});
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [version, setVersion] = useState(0);
   const [minutos, setMinutos] = useState<Record<string, string>>({});
@@ -67,7 +75,6 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
     const siguiente = { enabled: parche.enabled ?? actual.enabled, sonido: parche.sonido ?? actual.sonido };
     const clave = `${miembro?.userId ?? "yo"}:${tipo}`;
     setOcupado(clave);
-    setEstado(null);
     try {
       await guardarPreferenciaAviso(fetch, apiBaseUrl, token, propertyId, { tipo, enabled: siguiente.enabled, sonido: siguiente.sonido, ...(propia ? {} : { userId: miembro.userId }) });
       setDatos((d) => {
@@ -78,9 +85,9 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
           equipo: miembro && d.equipo ? d.equipo.map((m) => (m.userId === miembro.userId ? { ...m, preferencias: reemplazar(m.preferencias, tipo, siguiente) } : m)) : d.equipo,
         };
       });
-      setEstado({ tono: "ok", texto: t("restaurantes.avisos.ok.cambio") });
+      notify.success(t("restaurantes.avisos.ok.cambio"));
     } catch (err) {
-      setEstado({ tono: "error", texto: mensaje(err, t("restaurantes.avisos.error.cambio")) });
+      notify.error(mensaje(err, t("restaurantes.avisos.error.cambio")));
     } finally {
       setOcupado(null);
     }
@@ -88,17 +95,20 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
 
   async function guardarUmbral(sucursalId: string) {
     const texto = (minutos[sucursalId] ?? "").trim();
+    // Vacio o con letras NO es 0: se rechaza antes de llamar al servidor.
+    if (!/^\d+$/.test(texto)) {
+      setErrorMinutos((m) => ({ ...m, [sucursalId]: t("restaurantes.avisos.error.minutosEntero") }));
+      return;
+    }
+    setErrorMinutos({});
     setOcupado(`umbral:${sucursalId}`);
-    setEstado(null);
     try {
-      // Vacio o con letras NO es 0: se rechaza antes de llamar al servidor.
-      if (!/^\d+$/.test(texto)) throw new Error(t("restaurantes.avisos.error.minutosEntero"));
       const valor = Number(texto);
       await guardarUmbralEntrega(fetch, apiBaseUrl, token, propertyId, { propertyId: sucursalId, minutos: valor });
-      setEstado({ tono: "ok", texto: t("restaurantes.avisos.ok.gracia") });
+      notify.success(t("restaurantes.avisos.ok.gracia"));
       setVersion((n) => n + 1);
     } catch (err) {
-      setEstado({ tono: "error", texto: mensaje(err, t("restaurantes.avisos.error.gracia")) });
+      notify.error(mensaje(err, t("restaurantes.avisos.error.gracia")));
     } finally {
       setOcupado(null);
     }
@@ -116,12 +126,6 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
 
       {!error && datos && datos.disponible && (
         <>
-          {estado && (
-            <p role="status" className={`m-0 text-sm ${estado.tono === "error" ? "text-destructive" : "text-foreground"}`}>
-              {estado.texto}
-            </p>
-          )}
-
           <div className={esAdmin && datos.umbrales ? "grid g2 items-start" : "stack"}>
           <section className="flex flex-col gap-2" aria-label={t("restaurantes.avisos.mios")}>
             <h2 className="sec-t">{t("restaurantes.avisos.mios")}</h2>
@@ -133,8 +137,8 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                   return (
                     <div key={e.tipo} className="fila flex-nowrap">
                       <div className="min-w-0">
-                        <p className="li-t">{e.etiqueta}</p>
-                        <p className="m-0 mt-0.5 text-xs text-muted-foreground">{e.descripcion}</p>
+                        <p className="li-t">{textoEvento(e).etiqueta}</p>
+                        <p className="m-0 mt-0.5 text-xs text-muted-foreground">{textoEvento(e).descripcion}</p>
                         {e.sonidoAplica && (
                           <Checkbox
                             wrapperClassName="mt-2 text-xs"
@@ -145,7 +149,7 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                           />
                         )}
                       </div>
-                        <Switch aria-label={t("restaurantes.avisos.avisarme", { aviso: e.etiqueta })} checked={encendido} disabled={ocupado === `yo:${e.tipo}`} onCheckedChange={(v) => void cambiar(e.tipo, { enabled: v })} />
+                        <Switch aria-label={t("restaurantes.avisos.avisarme", { aviso: textoEvento(e).etiqueta })} checked={encendido} disabled={ocupado === `yo:${e.tipo}`} onCheckedChange={(v) => void cambiar(e.tipo, { enabled: v })} />
                     </div>
                   );
                 })}
@@ -168,6 +172,11 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                         <div>
                           <p className="li-t">{u.nombre}</p>
                           <p className="m-0 mt-0.5 text-xs text-muted-foreground">{u.entregaTardiaMin === null ? t("restaurantes.avisos.sinConfigurar", { min: datos.umbralDefectoMin }) : t("restaurantes.avisos.min", { min: u.entregaTardiaMin })}</p>
+                          {errorMinutos[u.propertyId] && (
+                            <p role="alert" id={`gracia-error-${u.propertyId}`} className="m-0 mt-0.5 text-xs text-destructive">
+                              {errorMinutos[u.propertyId]}
+                            </p>
+                          )}
                         </div>
                         <div className="flex items-center gap-2">
                           <Input
@@ -180,6 +189,8 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                             placeholder={String(datos.umbralDefectoMin)}
                             value={minutos[u.propertyId] ?? ""}
                             onChange={(ev) => setMinutos((m) => ({ ...m, [u.propertyId]: ev.target.value }))}
+                            aria-invalid={errorMinutos[u.propertyId] ? true : undefined}
+                            aria-describedby={errorMinutos[u.propertyId] ? `gracia-error-${u.propertyId}` : undefined}
                             className="w-24"
                           />
                           <Button type="button" size="sm" variant="outline" loading={ocupado === `umbral:${u.propertyId}`} onClick={() => void guardarUmbral(u.propertyId)}>
@@ -237,14 +248,14 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                         },
                         ...datos.eventos.map((e) => ({
                           id: e.tipo,
-                          encabezado: e.etiqueta,
+                          encabezado: textoEvento(e).etiqueta,
                           alinear: "center" as const,
                           celda: (m: MiembroAvisosWire) => {
                             const p = m.preferencias.find((x) => x.tipo === e.tipo);
                             const bloqueado = role === "admin" && m.verticalRole === "owner" && m.email !== staffEmail;
                             return (
                               <Checkbox
-                                aria-label={t("restaurantes.avisos.para", { aviso: e.etiqueta, persona: m.fullName || m.email })}
+                                aria-label={t("restaurantes.avisos.para", { aviso: textoEvento(e).etiqueta, persona: m.fullName || m.email })}
                                 checked={p?.enabled ?? true}
                                 disabled={bloqueado || ocupado === `${m.userId}:${e.tipo}`}
                                 onChange={(ev) => void cambiar(e.tipo, { enabled: ev.target.checked }, m)}

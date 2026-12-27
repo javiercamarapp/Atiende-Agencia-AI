@@ -6,6 +6,7 @@
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ProductosPage } from "../src/verticals/restaurantes/pages/Productos.tsx";
+import { slugDeNombre } from "../src/verticals/restaurantes/lib/catalog-client.ts";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -42,6 +43,7 @@ function stub(marks: { productIds: string[]; categoryIds: string[] } | "no-dispo
         current = { ...current, [key]: noDomicilio ? [...current[key], put[2]!] : current[key].filter((id) => id !== put[2]) };
         return json({ id: put[2], noDomicilio });
       }
+      if (method === "PATCH" && url.endsWith("/branch-availability")) return json({ branch: PRODUCTOS[0]!.branch });
       throw new Error(`fetch inesperado en el test: ${method} ${url}`);
     }),
   );
@@ -102,5 +104,51 @@ describe("ProductosPage — marcas no_domicilio", () => {
     expect(rendered.container.textContent).toContain("Sol");
     expect(rendered.container.querySelector('input[aria-label$="no se vende a domicilio"]')).toBeNull();
     expect(rendered.container.textContent).not.toContain("No a domicilio");
+  });
+});
+
+describe("ProductosPage — cuenta con varias marcas", () => {
+  it("primero lo que se vende en la sucursal, en su orden, y después lo de las otras", async () => {
+    const [sol, taco] = PRODUCTOS;
+    const lista = [{ ...taco, id: "x1", name: "Ajeno A" }, { ...sol, id: "x2", name: "Propio 1" }, { ...taco, id: "x3", name: "Ajeno B" }, { ...sol, id: "x4", name: "Propio 2" }];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.endsWith("/categories") ? json({ categories: CATEGORIAS }) : url.endsWith("/products") ? json({ products: lista }) : json({ message: "no disponible" }, 503))));
+    rendered = renderComponent(<ProductosPage {...CTX} />);
+    await settle();
+    const texto = rendered.container.textContent ?? "";
+    const posiciones = ["Propio 1", "Propio 2", "Ajeno A", "Ajeno B"].map((n) => texto.indexOf(n));
+    expect(posiciones.every((i) => i >= 0)).toBe(true);
+    expect([...posiciones].sort((a, b) => a - b)).toEqual(posiciones);
+  });
+});
+
+describe("ProductosPage — precio en la sucursal", () => {
+  it("vacío o sin cambio no guarda; un precio nuevo viaja solo, sin tocar la disponibilidad", async () => {
+    const calls: Array<{ method: string; url: string; body?: unknown }> = [];
+    stub("no-disponible", calls);
+    rendered = renderComponent(<ProductosPage {...CTX} />);
+    await settle();
+    const campo = (nombre: string) => rendered!.container.querySelector<HTMLInputElement>(`input[aria-label="Precio de ${nombre} en esta sucursal"]`)!;
+    const escribir = async (nombre: string, valor: string) => {
+      const c = campo(nombre);
+      await act(async () => {
+        c.value = valor;
+        c.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+      });
+      await settle();
+    };
+    const escrituras = () => calls.filter((c) => c.method === "PATCH").map((c) => c.body);
+    await escribir("Sol", "66");
+    await escribir("Sol", "");
+    expect(campo("Sol").value).toBe("66");
+    expect(escrituras()).toEqual([]);
+    await escribir("Sol", "70");
+    // Sin alta en la sucursal: el precio se guarda apagado, no la pone a la venta.
+    await escribir("Taco", "45");
+    expect(escrituras()).toEqual([{ price: 70 }, { price: 45, isAvailable: false }]);
+  });
+
+  it("slugDeNombre: acentos, signos y espacios", () => {
+    expect(slugDeNombre("  ¡Postres Ricos del Año! ")).toBe("postres-ricos-del-ano");
+    expect(slugDeNombre("¿?")).toBe("");
   });
 });

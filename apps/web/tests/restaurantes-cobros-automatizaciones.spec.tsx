@@ -10,7 +10,7 @@ import type { Propuesta } from "@atiende/domain-restaurantes";
 import { CobrosPage, diferencia } from "../src/verticals/restaurantes/pages/Cobros.tsx";
 import { AutomatizacionesPage, textoResultado } from "../src/verticals/restaurantes/pages/Automatizaciones.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
-import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -64,8 +64,8 @@ describe("CobrosPage", () => {
     rendered = renderComponent(<CobrosPage {...CTX} />);
     await esperar();
     const texto = rendered.container.textContent ?? "";
-    expect(texto).toContain("$450.00 MXN");
-    expect(texto).toContain("$300.00 MXN");
+    expect(texto).toContain("$450.00");
+    expect(texto).toContain("$300.00");
     expect(texto).toContain("Sin liquidaciones importadas");
     expect(texto).toContain("Centro");
     expect(texto).toContain("—");
@@ -106,10 +106,33 @@ describe("CobrosPage", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("importar: un segundo archivo demasiado grande suelta al primero; no queda nada que enviar", async () => {
+    stubCobros(() => respuesta(RESUMEN));
+    rendered = renderComponent(<CobrosPage {...CTX} />);
+    await esperar();
+    const boton = (t: string) => [...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === t)!;
+    click(boton("Importar liquidación"));
+    await esperar();
+    const campo = document.querySelector<HTMLInputElement>("#cobros-archivo")!;
+    const elegir = async (nombre: string, tamano: number) => {
+      const archivo = new File(["fecha,pedido"], nombre, { type: "text/csv" });
+      Object.defineProperty(archivo, "size", { value: tamano });
+      Object.defineProperty(archivo, "text", { value: async () => "fecha,pedido" });
+      Object.defineProperty(campo, "files", { value: [archivo], configurable: true });
+      await act(async () => void campo.dispatchEvent(new Event("change", { bubbles: true })));
+      await esperar();
+    };
+    await elegir("bueno.csv", 100);
+    expect(boton("Ver vista previa").disabled).toBe(false);
+    await elegir("GRANDE.csv", 3 * 1024 * 1024);
+    expect(boton("Ver vista previa").disabled).toBe(true);
+    expect(document.querySelector("[data-testid=cobros-importar-error]")?.textContent).toContain("más de 2.5 MB");
+  });
+
   it("diferencia: con signo, y «—» sin dato", () => {
     expect(diferencia(null)).toBe("—");
-    expect(diferencia(1500)).toBe("+$15.00 MXN");
-    expect(diferencia(-1500)).toBe("−$15.00 MXN");
+    expect(diferencia(1500)).toBe("+$15.00");
+    expect(diferencia(-1500)).toBe("−$15.00");
   });
 });
 

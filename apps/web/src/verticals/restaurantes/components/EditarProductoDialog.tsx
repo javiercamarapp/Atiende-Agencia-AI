@@ -3,6 +3,7 @@
 // consulta el agente) y conserva su descripción y sus alias para cuando se vuelva a encender.
 import { useEffect, useState } from "react";
 import { Button, Callout, FormDialog, FormField, Input, Selector, Switch, Textarea, useT } from "@atiende/ui";
+import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
 import { AliasChips } from "./AliasChips.tsx";
 import { setBranchAvailability, updateProduct } from "../lib/catalog-client.ts";
@@ -55,6 +56,7 @@ export function EditarProductoDialog({ producto, categorias, apiBaseUrl, token, 
     setGuardando(false);
   }, [producto]);
 
+  const formatos = useFormatos();
   const agotadoHasta = producto?.branch?.agotadoHasta ?? null;
 
   async function guardar() {
@@ -150,7 +152,7 @@ export function EditarProductoDialog({ producto, categorias, apiBaseUrl, token, 
               <p>
                 {dejarDeVender
                   ? t("restaurantes.productos.editar.dejaraDeVender")
-                  : t("restaurantes.productos.editar.agotadoHasta", { fecha: agotadoHasta })}
+                  : t("restaurantes.productos.editar.agotadoHasta", { fecha: formatos.fecha(`${agotadoHasta}T12:00:00`, "diaMes") })}
               </p>
               {!dejarDeVender && !seVende && (
                 <div>

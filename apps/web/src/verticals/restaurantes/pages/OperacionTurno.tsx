@@ -70,13 +70,13 @@ export function OperacionTurnoPage({ apiBaseUrl, token, propertyId, nombreSucurs
   const alertas = useMemo(() => (datos ? alertasTurno(datos.alertas) : []), [datos, idioma]);
 
   return (
-    <PageContainer padding="none" className="mx-auto w-full max-w-3xl gap-3">
+    <PageContainer padding="none">
       <PageHeader titulo={`${t("restaurantes.operacion.turno.titulo")}${nombreSucursal ? ` · ${nombreSucursal}` : ""}`} />
 
       {carga.fase === "no_disponible" ? (
         <EstadoVacio icon={Hourglass} titulo={t("restaurantes.operacion.turno.titulo")} mensaje={t("restaurantes.operacion.turno.noDisponible")} />
       ) : (
-        <>
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <RadioSegmentado name="corte-turno" label={t("restaurantes.operacion.turno.corte")} opciones={OPCIONES} value={turno} onChange={setTurno} />
             <div className="flex items-center gap-2">
@@ -107,7 +107,7 @@ export function OperacionTurnoPage({ apiBaseUrl, token, propertyId, nombreSucurs
               <EfectivoPorChofer datos={datos} />
             </>
           )}
-        </>
+        </div>
       )}
     </PageContainer>
   );

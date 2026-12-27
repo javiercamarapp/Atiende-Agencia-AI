@@ -54,7 +54,7 @@ export function LineaDeTiempoPedido({ apiBaseUrl, token, propertyId, orderId, on
     <Sheet open={orderId !== null} onOpenChange={(abierto) => !abierto && onCerrar()}>
       <SheetContent side="right" data-testid="linea-de-tiempo">
         <SheetHeader>
-          <SheetTitle>{linea ? t("restaurantes.enVivo.linea.titulo", { numero: linea.numero }) : t("restaurantes.enVivo.linea.tituloCorto")}</SheetTitle>
+          <SheetTitle>{linea ? t("restaurantes.enVivo.linea.titulo", { numero: String(linea.numero) }) : t("restaurantes.enVivo.linea.tituloCorto")}</SheetTitle>
           {linea ? (
             <SheetDescription>
               {[etiquetaEstado(linea.estado), linea.repartidor ? t("restaurantes.enVivo.linea.repartidor", { nombre: linea.repartidor.nombre ?? t("restaurantes.enVivo.rep.sinNombre") }) : null].filter(Boolean).join(" · ")}

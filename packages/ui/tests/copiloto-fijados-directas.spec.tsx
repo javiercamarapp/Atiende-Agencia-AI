@@ -127,7 +127,7 @@ describe("SeccionFijadosCopiloto", () => {
     await microtareas();
     await microtareas();
     const c = montado.container;
-    expect(c.textContent).toContain("Fijados del Copiloto");
+    expect(c.textContent).toContain("Respuestas fijadas");
     expect(f.resultado).toHaveBeenCalledTimes(2);
     expect(c.textContent).toContain("Ventas a");
     expect(c.textContent).toContain("Pedidos · esta semana · todas tus sucursales");

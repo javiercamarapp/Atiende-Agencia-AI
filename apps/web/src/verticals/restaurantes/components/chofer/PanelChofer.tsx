@@ -7,18 +7,20 @@ import type { ReactNode } from "react";
 import { CompartirUbicacion, UBICACION_AUTORIZADA } from "./CompartirUbicacion.tsx";
 import { PageContainer, Tabs, TabsContent, TabsList, TabsTrigger, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
-import { HistorialDiaTab, MiPerfilTab } from "../RepartidorPestanas.tsx";
+import { CerrarSesionChofer, HistorialDiaTab, MiPerfilTab } from "../RepartidorPestanas.tsx";
 import { MisEntregas } from "./MisEntregas.tsx";
 import type { MisEntregasProps } from "./MisEntregas.tsx";
 
 export interface PanelChoferProps extends Omit<MisEntregasProps, "onNoDisponible" | "onListaLista"> {
   /** Vista anterior del chofer: se muestra hasta que la lista nueva responda bien y para siempre si el servidor no tiene las rutas. */
   readonly legado: ReactNode;
+  /** Salir de la cuenta desde «Mi perfil». */
+  readonly onCerrarSesion?: () => Promise<void>;
 }
 
 type Modo = "probando" | "nuevo" | "legado";
 
-export function PanelChofer({ legado, ...conexion }: PanelChoferProps) {
+export function PanelChofer({ legado, onCerrarSesion, ...conexion }: PanelChoferProps) {
   const t = useT(restaurantesChofer);
   const [modo, setModo] = useState<Modo>("probando");
   const alNoDisponible = useCallback(() => setModo("legado"), []);
@@ -46,6 +48,7 @@ export function PanelChofer({ legado, ...conexion }: PanelChoferProps) {
           </TabsContent>
           <TabsContent value="perfil" className="mt-0">
             <MiPerfilTab apiBaseUrl={conexion.apiBaseUrl} token={conexion.token} propertyId={conexion.propertyId} />
+            {onCerrarSesion && <CerrarSesionChofer onCerrarSesion={onCerrarSesion} />}
           </TabsContent>
         </Tabs>
       </PageContainer>

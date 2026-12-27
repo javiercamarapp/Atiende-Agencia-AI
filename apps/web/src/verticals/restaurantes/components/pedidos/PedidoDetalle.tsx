@@ -17,7 +17,6 @@ import { RepartoExterno } from "./RepartoExterno.tsx";
 import { MapaEntrega } from "./MapaEntrega.tsx";
 import { RecuadroTransferencia, useRevisarTransferencia } from "./Transferencia.tsx";
 import { ORDER_STATUS_TONES } from "../../lib/status-tones.ts";
-import "./mapa-entrega.css";
 
 const dinero = (n: number): string => `$${formatMoney(n)}`;
 
@@ -176,7 +175,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
             <div>
               <div className="flex flex-wrap items-center gap-2.5">
                 <h2 ref={encabezado} tabIndex={-1} className="font-display text-2xl font-semibold text-foreground outline-none">{etiquetaVenta(detalle)}</h2>
-                <StatusBadge tone={statusTone(ORDER_STATUS_TONES, detalle.status)} className={cn(detalle.status === "problema" && "pedido-incidencia-chip")}>
+                <StatusBadge tone={statusTone(ORDER_STATUS_TONES, detalle.status)}>
                   {ORDER_STATUS_LABELS[detalle.status]}
                 </StatusBadge>
                 <Button type="button" variant="ghost" size="xs" className="ml-auto" onClick={() => onHistorial(detalle)}>
@@ -322,11 +321,11 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
             )}
 
             {detalle.status === "problema" && detalle.incidentNote && (
-              <div className="pedido-incidencia-aviso flex items-start gap-2 rounded-xl border p-3">
-                <AlertTriangle className="pedido-incidencia-texto mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              <div className="flex items-start gap-2 rounded-xl border border-destructive/30 bg-destructive/5 p-3">
+                <AlertTriangle className="text-destructive mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
                 <div className="min-w-0">
                   <p className="text-ui text-foreground">{detalle.incidentNote}</p>
-                  <p className="pedido-incidencia-texto text-xs">{t("restaurantes.pedidos.detalle.incidencia")}</p>
+                  <p className="text-xs text-destructive">{t("restaurantes.pedidos.detalle.incidencia")}</p>
                 </div>
               </div>
             )}
@@ -338,7 +337,7 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
             <MapaEntrega variante="detalle" apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={detalle} repartidorNombre={repartidor ? repartidor.fullName || repartidor.email : null} />
           ) : null}
 
-          {detalle.canal !== "recoger" ? <RepartoExterno key={detalle.pagoTransferenciaEstado ?? "sin-transferencia"} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orderId={detalle.id} /> : null}
+          {detalle.canal !== "recoger" ? <RepartoExterno key={`${detalle.id}-${detalle.pagoTransferenciaEstado ?? "sin-transferencia"}`} apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} orderId={detalle.id} /> : null}
 
           <div className="space-y-2">
             <p className="px-1 text-xs text-muted-foreground">{t("restaurantes.pedidos.detalle.recientes")}</p>

@@ -48,6 +48,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
       gap={10}
       offset={20}
       className="toaster group"
+      style={{ fontFamily: "var(--font-sans)" }}
       aria-live="polite"
       icons={{
         success: <CheckCircle2 aria-hidden="true" className="size-5" strokeWidth={1.75} />,

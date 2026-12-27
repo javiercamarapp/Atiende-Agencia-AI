@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actividadMasReciente, cuandoEnZona, deltaDe, horaEnZona, saludoEnZona } from "../src/verticals/restaurantes/lib/resumen-formato.ts";
+import { comparacionEnganosa, actividadMasReciente, cuandoEnZona, deltaDe, horaEnZona, saludoEnZona } from "../src/verticals/restaurantes/lib/resumen-formato.ts";
 
 describe("resumen-formato (Resumen de restaurantes)", () => {
   it("el saludo usa la hora de la zona de la sucursal", () => {
@@ -36,5 +36,17 @@ describe("resumen-formato (Resumen de restaurantes)", () => {
     expect(actividadMasReciente([])).toBeNull();
     expect(actividadMasReciente([{ actividadEn: "x" }])).toBeNull();
     expect(actividadMasReciente([{ actividadEn: "2026-10-01T10:00:00Z" }, { actividadEn: "2026-10-02T10:00:00Z" }, { actividadEn: "2026-09-30T10:00:00Z" }])).toBe("2026-10-02T10:00:00Z");
+  });
+});
+
+describe("comparacionEnganosa", () => {
+  it.each([
+    [false, "2026-12-06", true],
+    [false, "2026-12-19", false],
+    [false, null, false],
+    [true, "2026-12-06", false],
+    [undefined, "2026-12-06", false],
+  ])("WhatsApp conectado=%s, última venta %s → %s", (conectado, ultima, esperado) => {
+    expect(comparacionEnganosa(conectado, ultima, "2026-12-26")).toBe(esperado);
   });
 });

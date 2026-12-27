@@ -6,6 +6,8 @@
 
 insert into core.staff_user (id, email, full_name, created_via) values ('00000000-0000-0000-0000-0000000b8801', 'staff-0108@example.com', 'Staff 0108', 'seed') on conflict do nothing;
 insert into core.organization (id, vertical, name, slug, status) values ('00000000-0000-0000-0000-0000000b8800', 'restaurantes', 'Org 0108', 'org-0108', 'active') on conflict do nothing;
+-- Quien invita es dueña: desde la 0119 la invitación solo vale si su creadora todavía podría crearla.
+insert into core.membership (user_id, organization_id, platform_role, vertical_role) values ('00000000-0000-0000-0000-0000000b8801', '00000000-0000-0000-0000-0000000b8800', 'owner', 'owner') on conflict do nothing;
 insert into core.magic_link_token (staff_user_id, token_hash, expires_at) values ('00000000-0000-0000-0000-0000000b8801', 'mag-ok', now() + interval '1 hour'), ('00000000-0000-0000-0000-0000000b8801', 'mag-viejo', now() - interval '1 hour') on conflict do nothing;
 insert into core.auth_exchange_code (staff_user_id, code_hash, expires_at) values ('00000000-0000-0000-0000-0000000b8801', 'cod-ok', now() + interval '1 hour') on conflict do nothing;
 insert into core.revoked_refresh_token (jti, user_id, expires_at) values ('00000000-0000-0000-0000-0000000b88aa', '00000000-0000-0000-0000-0000000b8801', now() + interval '1 day') on conflict do nothing;

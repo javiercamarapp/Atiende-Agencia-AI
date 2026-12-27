@@ -44,7 +44,7 @@ import {
   fijarModoPos,
   fijarUmbralCapturaManual,
   marcarComandaCapturada,
-  referenciaPedido,
+  folioVisible,
   telefonoEnmascarado,
   textoParaPos,
 } from "../lib/pos-comandas-client.ts";
@@ -182,7 +182,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
 
   async function marcarCapturada(c: ComandaWire) {
     const nota = await pedirTexto({
-      titulo: t("restaurantes.comandas.capturar.titulo", { ref: referenciaPedido(c.orderId) }),
+      titulo: t("restaurantes.comandas.capturar.titulo", { ref: folioVisible(c) }),
       descripcion: t("restaurantes.comandas.capturar.descripcion"),
       confirmar: t("restaurantes.comandas.capturar.confirmar"),
       cancelar: t("restaurantes.volver"),
@@ -343,7 +343,7 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
                   <div className="flex flex-wrap justify-between gap-2">
                     <div>
                       <p className="m-0 font-semibold text-foreground">
-                        {t("restaurantes.comandas.pedido", { ref: referenciaPedido(c.orderId), cliente: p.cliente.nombre })}
+                        {t("restaurantes.comandas.pedido", { ref: folioVisible(c), cliente: p.cliente.nombre })}
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {telefonoEnmascarado(p.cliente.telefono)} · {nombreSucursal(c.propertyId)} (POS {p.sucursal}) · {antiguedadTexto(c.creadoEn, ahoraMs)}{/* // i18n-ignorar: «POS» es sigla, igual en ingles */}

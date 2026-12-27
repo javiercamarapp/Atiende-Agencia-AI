@@ -11,6 +11,7 @@ import {
   fetchRepartidoresExternos,
   fetchRepartoPedido,
   liberarRepartidorExterno,
+  RepartoError,
   type RepartidorExterno,
   type RepartoPedido,
 } from "../../lib/reparto-client.ts";
@@ -50,7 +51,8 @@ export function RepartoExterno({ apiBaseUrl, token, propertyId, orderId, ahora =
         }
         const activos = l && l.estado === "ok" ? l.datos.filter((x) => x.activo) : [];
         setLista(activos);
-        setEleccion(activos[0]?.id ?? OTRO);
+        // Una recarga tras un error no cambia de persona: se conserva lo elegido (o lo que se estaba capturando en «Otro»).
+        setEleccion((e) => ((e === OTRO && nombre !== "") || activos.some((a) => a.id === e) ? e : (activos[0]?.id ?? OTRO)));
         setEstado({ fase: "ok", reparto: r.datos });
       })
       .catch((err: unknown) => {
@@ -87,7 +89,8 @@ export function RepartoExterno({ apiBaseUrl, token, propertyId, orderId, ahora =
       setVuelta((n) => n + 1);
     } catch (err) {
       notify.error(err instanceof Error ? err.message : String(err));
-      setVuelta((n) => n + 1);
+      // Solo un conflicto (alguien mas lo asigno o paso la ventana) cambia lo que hay que ver.
+      if (err instanceof RepartoError && err.status === 409) setVuelta((n) => n + 1);
     } finally {
       setEnviando(false);
     }

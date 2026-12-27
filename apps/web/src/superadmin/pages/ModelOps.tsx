@@ -24,7 +24,7 @@ export function SuperAdminModelOpsPage({ apiBaseUrl, token, incrustada = false }
     <PageContainer padding={incrustada ? "none" : undefined}>
       {!incrustada && <EncabezadoPagina incrustada={false} titulo={t("superadmin.agentes.mo.titulo")} descripcion={t("superadmin.agentes.mo.descripcion")} />}
       {carga.estado === "cargando" && <EstadoCargando etiqueta={t("superadmin.agentes.mo.cargando")} />}
-      {carga.estado === "error" && <EstadoError mensaje={t("superadmin.agentes.noSePudo", { mensaje: carga.mensaje })} onReintentar={recargar} />}
+      {carga.estado === "error" && <EstadoError mensaje={carga.mensaje} onReintentar={recargar} />}
       {carga.estado === "ok" && <Contenido d={carga.data} />}
     </PageContainer>
   );

@@ -41,7 +41,8 @@ export function InterruptorLluvia({ apiBaseUrl, token, propertyId }: Props) {
     try {
       const nuevo = await updateLluvia(fetch, apiBaseUrl, token, propertyId, lloviendo);
       setLluvia(nuevo);
-      notify.success(t(nuevo.lloviendo ? "restaurantes.enVivo.lluvia.encendida" : "restaurantes.enVivo.lluvia.apagada"));
+      const cobra = nuevo.conTarifa && (nuevo.recargoLluvia ?? 0) > 0;
+      notify.success(t(!nuevo.lloviendo ? (cobra ? "restaurantes.enVivo.lluvia.apagada" : "restaurantes.enVivo.lluvia.apagadaSinCambio") : cobra ? "restaurantes.enVivo.lluvia.encendida" : "restaurantes.enVivo.lluvia.encendidaSinCambio"));
     } catch (err) {
       notify.error(err instanceof Error ? err.message : t("restaurantes.enVivo.lluvia.error"));
     } finally {

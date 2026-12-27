@@ -24,6 +24,7 @@ import type { AutopilotoConfigRespuesta, MotivoCancelacion, SolicitudesRespuesta
 import { fetchTransferenciasPorVerificar, marcarListo, assignRepartidor, etiquetaFolio, fetchOrders, fetchRepartidorSugerido, fetchScheduledOrders, updateOrderStatus } from "../lib/orders-client.ts";
 import type { OrderStatus, OrderSummary, RepartidorSugerido } from "../lib/orders-client.ts";
 import { guardarSonido, idsNuevos, leerSonido, etiquetaActualizado, reproducirAviso, SONDEO_BASE_MS } from "../lib/sondeo-pedidos.ts";
+import { usePedidoAbierto } from "../lib/use-pedido-abierto.ts";
 import { useSondeoPedidos } from "../lib/use-sondeo-pedidos.ts";
 import { ProgramadosPanel, sigueProgramado } from "./ProgramadosPanel.tsx";
 import { AprobacionesPanel } from "./AprobacionesPanel.tsx";
@@ -107,8 +108,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
   const [error, setError] = useState<string | null>(null);
   const [changingId, setChangingId] = useState<string | null>(null);
   const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
-  // Detalle a pagina completa (como el original: estado local, «Volver» regresa a la lista).
-  const [detalleId, setDetalleId] = useState<string | null>(null);
+  // Detalle a pagina completa: vive en la direccion (?pedido=); «Volver» y «Atrás» regresan a la lista.
+  const { detalleId, abrir: abrirPedido, cambiar: cambiarPedido, cerrar: cerrarDetalle } = usePedidoAbierto();
   const [incidencia, setIncidencia] = useState<OrderSummary | null>(null);
   const [errorIncidencia, setErrorIncidencia] = useState<string | null>(null);
   const ultimoRevisionProgramados = useRef(0);
@@ -182,7 +183,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
   const autoEnCurso = useRef(false);
   // `load` cambia con el filtro de estado; el ciclo de auto-impresión debe refrescar
   // siempre con el filtro vigente, no con el del momento en que se activó.
-  const loadRef = useRef<() => Promise<void>>(async () => undefined);
+  const loadRef = useRef<(silencioso?: boolean) => Promise<void>>(async () => undefined);
+  const errorDeCarga = useRef(false);
   // Generacion de la carga vigente (QA-restaurantes-R1-botones-01): una respuesta vieja (p. ej. la lenta de "Todos" tras
   // elegir "Preparando") se descarta en vez de pisar la lista de la pestana actual.
   const cargaGenRef = useRef(0);
@@ -371,9 +373,11 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
     }
   }
 
-  async function load() {
+  /** `silencioso` = refresco de fondo: no borra un aviso que la persona aun no lee, salvo el de una carga anterior que ya se recupero. */
+  async function load(silencioso = false) {
     const gen = ++cargaGenRef.current;
-    setError(null);
+    if (!silencioso || errorDeCarga.current) setError(null);
+    errorDeCarga.current = false;
     void loadAprobaciones();
     try {
       if (status === "por_aprobar") {
@@ -402,7 +406,9 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
         if (status === "pending") fijarLineaBase(page.orders);
       }
     } catch (err) {
-      if (gen === cargaGenRef.current) setError(err instanceof Error ? err.message : t("restaurantes.pedidos.error.pedidos"));
+      if (gen !== cargaGenRef.current) return;
+      errorDeCarga.current = true;
+      setError(err instanceof Error ? err.message : t("restaurantes.pedidos.error.pedidos"));
     }
   }
 
@@ -462,8 +468,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
   }, [apiBaseUrl, token, propertyId]);
 
   // R-11 -- tiempo real por sondeo con backoff y pausa con la pestana oculta (ver lib/sondeo-pedidos.ts). Cada
-  // consulta pide SOLO los pendientes (una peticion liviana; el servidor ademas promueve los programados
-  // vencidos); la lista completa se recarga unicamente si aparecio un pedido nuevo o cambio el conjunto.
+  // consulta pide los pendientes (el servidor ademas promueve los programados vencidos) y recarga la lista visible: otra persona pudo
+  // mover un pedido. Solo «Recibido» se ahorra la recarga, porque ya se compara con esa misma consulta de pendientes.
   const sondeo = useSondeoPedidos({
     clave: `${apiBaseUrl}|${propertyId}|${status}`,
     activo: true,
@@ -480,7 +486,6 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
         setNuevosAviso((n) => n + nuevos.length);
         if (sonido && sonidoPermitido) reproducirAviso();
       }
-      void loadAprobaciones();
       // La consulta de programados la promueve el servidor (los que ya les toca entrar a cocina pasan a «Recibido»): se revisa cada minuto
       // en cualquier pildora, como el original, y si promovio alguno se recarga la lista.
       let promovio = false;
@@ -497,7 +502,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
           // Mejor esfuerzo: un fallo aqui nunca tumba el sondeo de los pendientes.
         }
       }
-      if (cambio || promovio || status === "programados") await loadRef.current();
+      if (cambio || promovio || (status !== "pending" && status !== "por_aprobar")) await loadRef.current(true);
+      else void loadAprobaciones();
     },
   });
 
@@ -552,6 +558,8 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
       setError(mensaje);
       if (extra.motivo) setErrorCancelar(mensaje);
       if (extra.incidentNote !== undefined) setErrorIncidencia(mensaje);
+      // Si otra persona ya lo movio, la fila vieja no se queda ofreciendo la misma accion.
+      void load(true);
       return false;
     } finally {
       setChangingId(null);
@@ -621,18 +629,14 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
 
   function abrirDetalle(order: OrderSummary): void {
     setSelectedOrderId(order.id);
-    setDetalleId(order.id);
+    abrirPedido(order.id);
   }
-  // Foco: al pulsar «Volver» regresa a la fila que abrio el detalle (no se pierde en <body>).
+  // Foco: al volver (boton o «Atrás») regresa a la fila que abrio el detalle (no se pierde en <body>).
   const volverAFila = useRef<string | null>(null);
-  function cerrarDetalle(): void {
-    volverAFila.current = detalleId;
-    setDetalleId(null);
-  }
   useEffect(() => {
     const id = volverAFila.current;
+    volverAFila.current = detalleId;
     if (detalleId !== null || id === null) return;
-    volverAFila.current = null;
     const fila = document.querySelector<HTMLElement>(`[data-testid="pedido-${CSS.escape(id)}"], [data-testid="programado-${CSS.escape(id)}"]`);
     const objetivo = fila?.querySelector<HTMLElement>("button") ?? fila;
     if (objetivo) {
@@ -717,7 +721,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
           orderId={detalleId}
           repartidores={repartidores}
           onVolver={cerrarDetalle}
-          onSelect={setDetalleId}
+          onSelect={cambiarPedido}
           onHistorial={setHistorialDe}
           onTransferencia={() => {
             void loadRef.current();
@@ -784,10 +788,10 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
               onCancelar={(o) => void handleChangeStatus(o, "cancelado")}
             />
           ) : (
-            <div className="grid g21 items-start">
+            <div className={listaVisible.length === 0 ? "grid" : "grid g21 items-start"}>
               <Tarjeta variante="flush" etiqueta={t(VISTAS.find((v) => v.id === vista)!.clave)}>
                 {listaVisible.length === 0 ? (
-                  <EstadoVacio icon={IconoVacio} titulo={vacioTexto} mensaje={t(status === "transferencia" ? "restaurantes.pedidos.transferencia.vacioAyuda" : "restaurantes.pedidos.vacio.ayuda")} />
+                  <EstadoVacio icon={IconoVacio} titulo={vacioTexto} mensaje={t(status === "transferencia" ? "restaurantes.pedidos.transferencia.vacioAyuda" : vista === "enviadas" ? "restaurantes.pedidos.vacio.ayudaEnCamino" : filtro === "todos" || filtro === "pending" ? "restaurantes.pedidos.vacio.ayuda" : "restaurantes.pedidos.vacio.ayudaFiltro")} />
                 ) : (
                   <div>
                     {listaVisible.map((o) => (
@@ -831,7 +835,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
                   </div>
                 )}
               </Tarjeta>
-              <MapaEntrega apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={seleccionado} repartidorNombre={repartidorDe(seleccionado)} />
+              {seleccionado && <MapaEntrega apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} order={seleccionado} repartidorNombre={repartidorDe(seleccionado)} />}
             </div>
           )}
         </>

@@ -51,21 +51,20 @@
     "apps/web/src/lib/copiloto/config/restaurantes.ts"
   ],
   "baseline": {
-    "apps/web/src/superadmin/components/ImpersonacionBanner.tsx": 5,
     "apps/web/src/superadmin/components/StepUpDialog.tsx": 7,
     "apps/web/src/superadmin/lib/stepup.ts": 1,
     "apps/web/src/superadmin/pages/AuthzAuditoria.tsx": 3,
-    "apps/web/src/superadmin/pages/ConsumoIa.tsx": 6,
-    "apps/web/src/superadmin/pages/Contratos.tsx": 43,
+    "apps/web/src/superadmin/pages/ConsumoIa.tsx": 4,
+    "apps/web/src/superadmin/pages/Contratos.tsx": 1,
     "apps/web/src/superadmin/pages/CostosFacturacion.tsx": 1,
     "apps/web/src/superadmin/pages/CostosMargen.tsx": 14,
-    "apps/web/src/superadmin/pages/Facturacion.tsx": 26,
-    "apps/web/src/superadmin/pages/GastoApi.tsx": 11,
+    "apps/web/src/superadmin/pages/Facturacion.tsx": 1,
+    "apps/web/src/superadmin/pages/GastoApi.tsx": 10,
     "apps/web/src/superadmin/pages/GastoApiPorRol.tsx": 4,
     "apps/web/src/superadmin/pages/Integraciones.tsx": 4,
     "apps/web/src/superadmin/pages/Interruptores.tsx": 4,
-    "apps/web/src/superadmin/pages/Planes.tsx": 51,
-    "apps/web/src/superadmin/pages/Privacidad.tsx": 5,
+    "apps/web/src/superadmin/pages/Planes.tsx": 1,
+    "apps/web/src/superadmin/pages/Privacidad.tsx": 4,
     "apps/web/src/superadmin/pages/PylVertical.tsx": 4,
     "apps/web/src/superadmin/pages/Salud.tsx": 1,
     "apps/web/src/superadmin/pages/Seguridad.tsx": 5,
@@ -76,13 +75,9 @@
     "apps/web/src/verticals/restaurantes/demo/DemoWhatsAppPage.tsx": 20,
     "apps/web/src/verticals/restaurantes/lib/status-tones.ts": 4,
     "apps/web/src/verticals/restaurantes/pages/Login.tsx": 13,
-    "apps/web/src/verticals/restaurantes/components/ConectarWhatsappMeta.tsx": 8,
-    "apps/web/src/verticals/restaurantes/components/ImportarMenuDialog.tsx": 24,
-    "apps/web/src/verticals/restaurantes/lib/menu-importar-client.ts": 2,
     "apps/web/src/verticals/restaurantes/lib/registro-client.ts": 5,
     "apps/web/src/verticals/restaurantes/lib/whatsapp-embedded-signup.ts": 3,
     "apps/web/src/verticals/restaurantes/pages/Registro.tsx": 28,
-    "apps/web/src/verticals/restaurantes/pages/RegistroConfirmar.tsx": 7,
-    "apps/web/src/superadmin/components/ValoracionesCopiloto.tsx": 17
+    "apps/web/src/verticals/restaurantes/pages/RegistroConfirmar.tsx": 6
   }
 }

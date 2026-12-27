@@ -97,7 +97,7 @@ export const superadminCostos = {
   "superadmin.costos.fact.enlaceNota": "Crea un enlace para que la cuenta pague su suscripción. No cobra nada por sí solo.",
   "superadmin.costos.fact.enlacePrecio": "Precio de Stripe",
   "superadmin.costos.fact.enlaceAsientos": "Asientos",
-  "superadmin.costos.fact.enlaceSugerido": "En uso hoy: {n}",
+  "superadmin.costos.fact.enlaceSugerido": "Por cobrar según el equipo actual: {n}",
   "superadmin.costos.fact.enlaceCrear": "Crear enlace",
   "superadmin.costos.fact.enlaceCreando": "Creando…",
   "superadmin.costos.fact.enlaceOtro": "Crear otro",

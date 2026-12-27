@@ -7,6 +7,7 @@ import {
   fetchEstadosComandaPorPedido,
   fijarModoPos,
   fijarUmbralCapturaManual,
+  folioVisible,
   marcarComandaCapturada,
   referenciaPedido,
   telefonoEnmascarado,
@@ -85,6 +86,14 @@ describe("funciones puras", () => {
 
   it("referenciaPedido: 8 caracteres del id en mayusculas", () => {
     expect(referenciaPedido("6129984c-4f5e-4a0f-9b7e-0d4d8a1b2c01")).toBe("6129984C");
+  });
+
+  it("folioVisible: el numero del panel; sin el, la referencia corta. El texto para el POS conserva su referencia y agrega el numero", () => {
+    expect(folioVisible({ ...COMANDA, numeroPedido: 1001 })).toBe("#1001");
+    expect(folioVisible({ ...COMANDA, numeroPedido: null })).toBe("6129984C");
+    expect(folioVisible(COMANDA)).toBe("6129984C");
+    const t = textoParaPos({ ...COMANDA, numeroPedido: 1001 }).split("\n");
+    expect(t.slice(0, 2)).toEqual(["COMANDA 6129984C - SUCURSAL T2 - DOMICILIO", "Pedido: #1001"]);
   });
 
   it("antiguedadTexto: minutos, horas y dias", () => {

@@ -18,13 +18,15 @@ export interface TarjetaPedidoProps {
   readonly ocupado: boolean;
   /** Pedido nuevo que aun no se ha tocado (suena la alerta): borde fijo, sin parpadeo. */
   readonly sinReconocer: boolean;
+  /** El aviso esta sonando de verdad (sonido encendido y sin silencio): solo entonces se dice como detenerlo. */
+  readonly sonando: boolean;
   readonly alAccion: (pedido: TarjetaPedidoDato, accion: "aceptar" | "listo" | "entregar") => void;
   readonly alReconocer: (pedido: TarjetaPedidoDato) => void;
   /** Ruta de Viajes para los domicilios listos (el despacho se hace alli, con chofer). */
   readonly rutaViajes: string;
 }
 
-export function TarjetaPedido({ pedido, minutos, ocupado, sinReconocer, alAccion, alReconocer, rutaViajes }: TarjetaPedidoProps) {
+export function TarjetaPedido({ pedido, minutos, ocupado, sinReconocer, sonando, alAccion, alReconocer, rutaViajes }: TarjetaPedidoProps) {
   const t = useT(restaurantesComun, restaurantesOperacion);
   const semaforo = semaforoPedido(pedido.estado, pedido.canal, minutos);
   const accion = accionPrincipal(pedido);
@@ -88,7 +90,7 @@ export function TarjetaPedido({ pedido, minutos, ocupado, sinReconocer, alAccion
             </Link>
           </Button>
         )}
-        {sinReconocer && (
+        {sinReconocer && sonando && (
           <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <BellOff className="size-4" aria-hidden="true" />
             {t("restaurantes.operacion.tarjeta.tocaParaDetener")}

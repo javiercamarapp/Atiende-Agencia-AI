@@ -85,6 +85,26 @@ export function HistorialDiaTab({ apiBaseUrl, token, propertyId, fetchImpl }: Pr
   );
 }
 
+/** «Cerrar sesión» al pie de Mi perfil: fuera del formulario, para que se pueda salir aunque el perfil no cargue. */
+export function CerrarSesionChofer({ onCerrarSesion }: { readonly onCerrarSesion: () => Promise<void> }) {
+  const t = useT(restaurantesChofer);
+  const [saliendo, setSaliendo] = useState(false);
+  return (
+    <Button
+      type="button"
+      variant="outline"
+      className="mt-4 w-full max-[700px]:h-14"
+      loading={saliendo}
+      onClick={() => {
+        setSaliendo(true);
+        void onCerrarSesion().finally(() => setSaliendo(false));
+      }}
+    >
+      {t("restaurantes.chofer.sesion.cerrar")}
+    </Button>
+  );
+}
+
 export function MiPerfilTab({ apiBaseUrl, token, propertyId, fetchImpl }: Props) {
   const [carga, setCarga] = useState<Carga<PerfilRespuesta>>({ estado: "cargando" });
   const [form, setForm] = useState<PerfilForm>({ ...PERFIL_FORM_VACIO });

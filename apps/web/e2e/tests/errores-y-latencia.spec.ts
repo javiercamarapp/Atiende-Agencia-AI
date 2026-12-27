@@ -37,13 +37,14 @@ test.describe("errores y latencia @errores", () => {
     vigilante.verificar();
   });
 
-  test("refresh rechazado: la sesion se limpia y vuelve al login de la vertical", async ({ page, iniciarSesion, mock }) => {
+  test("refresh rechazado: la sesion se limpia y vuelve al login de la vertical, que dice por que", async ({ page, iniciarSesion, mock }) => {
     await iniciarSesion("restaurantes", "owner");
     await expect(page.getByText(KPI_ORDENES).first()).toBeVisible();
     await mock.inyectarFalla({ metodo: "GET", ruta: "/admin/kpis/channels", status: 401, veces: 1 });
     await mock.inyectarFalla({ metodo: "POST", ruta: "/auth/refresh", status: 401, veces: 1 });
     await page.goto(RESUMEN);
-    await expect(page).toHaveURL(/\/restaurantes\/login$/);
+    await expect(page).toHaveURL(/\/restaurantes\/login\?sesion=vencida$/);
+    await expect(page.getByRole("alert")).toContainText("Tu sesión venció");
   });
 
   test("403 por rol: staff abre /staff por URL directa y la SPA ni se rompe ni pide endpoints de gestion", async ({ page, iniciarSesion, mock, vigilante }) => {

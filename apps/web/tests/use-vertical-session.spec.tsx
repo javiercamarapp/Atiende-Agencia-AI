@@ -164,6 +164,7 @@ describe("useVerticalSession", () => {
     act(() => {
       window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT, { detail: { vertical: "restaurantes" } }));
     });
+    expect(onRequireLogin).toHaveBeenCalledWith("vencida");
     expect(onRequireLogin).toHaveBeenCalledTimes(1);
     expect(storage.getItem(SESSION_KEY)).toBeNull();
     expect(ultimo!.fase).toBe("sin-sesion");

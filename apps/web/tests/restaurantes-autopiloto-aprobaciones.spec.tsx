@@ -137,7 +137,7 @@ describe("Pedidos: pestana Por aprobar", () => {
     const lista = document.body.querySelector('[data-testid="aprobaciones-lista"]')!;
     expect(lista.textContent).toContain("Ana López");
     expect(lista.textContent).toContain("100× Tacos al pastor");
-    expect(lista.textContent).toContain("Espera hace 12 min");
+    expect(lista.textContent).toContain("Esperando 12 min");
     for (const t of ["Aprobar", "Rechazar", "Cancelar el pedido", "Mantener el pedido", "Sin compensación", "Reponer producto", "Descuento en el próximo pedido"]) expect(boton(t), t).toBeDefined();
     expect(lista.textContent).toContain("no se ejecuta desde aquí");
   });

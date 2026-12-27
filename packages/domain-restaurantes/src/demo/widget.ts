@@ -54,14 +54,14 @@ export type DemoWidgetMotivoNoDisponible =
 export interface DemoWidgetEstado {
   readonly disponible: boolean;
   readonly motivo: DemoWidgetMotivoNoDisponible | null;
-  /** Texto honesto para el visitante cuando no esta disponible. */
+  /** Texto para el visitante cuando no esta disponible; la causa tecnica va solo en `motivo`. */
   readonly mensaje: string | null;
 }
 
 export const DEMO_WIDGET_MENSAJES: Record<DemoWidgetMotivoNoDisponible, string> = {
-  no_es_demo: "Esta demo no esta disponible: la organizacion no esta cargada como demo en este entorno.",
-  apagada: "Esta demo esta apagada por el operador.",
-  sin_agente: "Agente no disponible: requiere OPENROUTER_API_KEY (o la llave de otro proveedor LLM) configurada en el servidor.",
+  no_es_demo: "Esta demostración no está disponible.",
+  apagada: "Esta demostración está en pausa por ahora.",
+  sin_agente: "La demostración no está disponible por ahora. Inténtalo más tarde.",
 };
 
 /** Estado del widget para una organizacion: demo cargada y activa + agente real disponible. */

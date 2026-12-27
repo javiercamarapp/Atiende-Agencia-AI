@@ -84,7 +84,9 @@ describe("CFO ES/EN", () => {
   it.each(PESTANAS)("%s: en ingles no quedan frases fijas del CFO en espanol ni claves crudas", async (pestana) => {
     const c = await montar(pestana, "en");
     const texto = c.textContent ?? "";
-    for (const en of ["Sales, branches and results for the period you choose", "Compare with", "Overview", "Sales", "Profit & loss", "Customers", "Dishes", "Customer analysis", "Patterns", "Operations & agent", "By branch"]) expect(texto, en).toContain(en);
+    for (const en of ["Sales, branches and results for the period you choose", "Compare with", "Overview", "Sales", "Profit & loss", "Customers", "Dishes", "Customer analysis", "Patterns", "Operations & agent"]) expect(texto, en).toContain(en);
+    // «Total / Por sucursal» solo sale en las pestañas que cambian con él.
+    expect(texto.includes("By branch"), "By branch").toBe(PAGINAS_CFO.find((p) => p.slug === pestana)!.porSucursal === true);
     for (const es of ["Ventas, sucursales y resultados", "Comparar contra", "Estado de resultados", "Platillos", "Análisis de clientes", "Patrones", "Operación y agente", "Cargando", "Por sucursal", "Este tablero organiza", "Ver pedidos"]) expect(texto.match(new RegExp(`.{0,60}${es}.{0,40}`))?.[0] ?? "", es).toBe("");
     expect(c.innerHTML).not.toMatch(CLAVE_CRUDA);
     expect(c.querySelector("nav")?.getAttribute("aria-label")).toBe("Statistics sections");

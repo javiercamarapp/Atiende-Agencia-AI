@@ -411,7 +411,16 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
       const invs = lista<Record<string, unknown>>(p, "rest.invitaciones", []);
       const inv = { id: `inv-${invs.length + 1}`, email: cuerpo.email, verticalRole: cuerpo.verticalRole ?? "staff", propertyIds: null, status: "pendiente", expiresAt: new Date(Date.now() + 7 * 86_400_000).toISOString(), createdAt: new Date().toISOString() };
       invs.push(inv);
-      return conStatus(201, { ...inv, inviteToken: "token-de-prueba" });
+      return conStatus(201, { ...inv, correoEncolado: true });
+    },
+  },
+  {
+    metodo: "POST",
+    patron: `${B}/staff/invitaciones/:inviteId/reenviar`,
+    roles: ["owner", "admin"],
+    manejador: (p) => {
+      const inv = lista<Record<string, unknown>>(p, "rest.invitaciones", []).find((x) => x["id"] === p.params["inviteId"]);
+      return inv ? { ...inv, correoEncolado: false } : fallo(404, "Esa invitacion no existe");
     },
   },
   {

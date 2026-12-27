@@ -177,22 +177,22 @@ describe("GET admin/softrestaurant/estados (insignia de Pedidos)", () => {
 });
 
 describe("GET admin/softrestaurant/comandas -- total del pedido", () => {
-  it("cada comanda trae el total del pedido de Atiende (la comanda nunca cobra: solo informa a quien captura); sin pedido, null", async () => {
+  it("cada comanda trae el total y el número visible del pedido de Atiende (la comanda nunca cobra: solo informa a quien captura); sin pedido, null", async () => {
     const t = await construir();
     const con = await t.sembrarCapturaManual();
     const sin = await t.sembrarCapturaManual();
     t.ctx.restaurantesRepo.seedOrder({
       id: con.orderId, customerId: null, customerName: "Ana", customerPhone: "9991112222", customerAddress: null, customerEmail: null, branch: null, total: 345.5, status: "pending", items: [],
       source: "voice", notes: null, paymentMethod: null, callTranscript: null, callRecordingUrl: null, dedupeFingerprint: null, idempotencyKey: null, createdAt: new Date().toISOString(),
-      assignedRepartidorId: null, estimatedDeliveryAt: null, incidentNote: null, organizationId: t.ctx.organizationId, propertyId: t.ctx.propertyIdA,
+      assignedRepartidorId: null, estimatedDeliveryAt: null, incidentNote: null, organizationId: t.ctx.organizationId, propertyId: t.ctx.propertyIdA, orderNumber: 1001,
     } as never);
     const uno = vi.spyOn(t.ctx.restaurantesRepo, "findOrderById");
-    const lote = vi.spyOn(t.ctx.restaurantesRepo, "totalesDePedidos");
+    const lote = vi.spyOn(t.ctx.restaurantesRepo, "totalYNumeroDePedidos");
     const res = await t.app.request(`${t.base}/comandas`, authedGet(t.ctx.staff.owner.token));
     // Una consulta para toda la lista, no una por comanda.
     expect([uno.mock.calls.length, lote.mock.calls.length]).toEqual([0, 1]);
-    const cuerpo = (await res.json()) as { comandas: Array<{ orderId: string; totalPedido: number | null }> };
-    expect(cuerpo.comandas.find((c) => c.orderId === con.orderId)!.totalPedido).toBe(345.5);
-    expect(cuerpo.comandas.find((c) => c.orderId === sin.orderId)!.totalPedido).toBeNull();
+    const cuerpo = (await res.json()) as { comandas: Array<{ orderId: string; totalPedido: number | null; numeroPedido: number | null }> };
+    expect(cuerpo.comandas.find((c) => c.orderId === con.orderId)).toMatchObject({ totalPedido: 345.5, numeroPedido: 1001, orderId: con.orderId });
+    expect(cuerpo.comandas.find((c) => c.orderId === sin.orderId)).toMatchObject({ totalPedido: null, numeroPedido: null });
   });
 });

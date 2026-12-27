@@ -347,7 +347,7 @@ describe("ProductosPage — agotado «solo por hoy» y «Dejar de venderlo»", (
   it("un producto agotado hasta mañana lo dice en el diálogo y ofrece «Dejar de venderlo»", async () => {
     await montar(ADMIN, mundoAgotado(), []);
     await abrirEditar("Taco dorado");
-    expect(dialogo()!.textContent).toContain("Agotado hasta el 2026-10-08: vuelve a la venta solo.");
+    expect(dialogo()!.textContent).toContain("Agotado hasta el 8 oct: vuelve a la venta solo.");
     expect(botonDejar()).toBeDefined();
   });
 

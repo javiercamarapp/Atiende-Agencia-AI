@@ -27,9 +27,21 @@ export function urlExportarHistorial(apiBaseUrl: string, propertyId: string, for
   return `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/exportar/historial?${p.toString()}`;
 }
 
-export function urlExportarClientes(apiBaseUrl: string, propertyId: string, formato: FormatoExportacion, search?: string): string {
+/** Los mismos filtros de la lista de Clientes. */
+export interface FiltrosExportarClientes {
+  readonly search?: string;
+  readonly nivel?: string;
+  readonly frecuencia?: string;
+  readonly inactivoDias?: number;
+  readonly branchId?: string;
+  readonly procedencia?: string;
+  readonly segmento?: string;
+  readonly orden?: string;
+}
+
+export function urlExportarClientes(apiBaseUrl: string, propertyId: string, formato: FormatoExportacion, filtros: FiltrosExportarClientes = {}): string {
   const p = new URLSearchParams({ formato });
-  if (search) p.set("search", search);
+  for (const [k, v] of Object.entries(filtros)) if (v !== undefined && v !== "") p.set(k, String(v));
   return `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/exportar/clientes?${p.toString()}`;
 }
 

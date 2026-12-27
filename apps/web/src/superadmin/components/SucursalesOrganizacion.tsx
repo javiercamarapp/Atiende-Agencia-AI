@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Plus, Store } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialogElegante, FormField, Input, NativeSelect, StatusBadge, Textarea, notify, useT } from "@atiende/ui";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";
+import { comun } from "@atiende/ui/i18n/comun";
 import { superadminFicha } from "@atiende/ui/i18n/superadmin/ficha";
 import { MOTIVO_EQUIPO_MINIMO } from "../lib/equipo.ts";
 import type { RespuestaEquipo } from "../lib/equipo.ts";
@@ -83,7 +84,7 @@ export function SucursalesOrganizacion({ apiBaseUrl, token, organizacionId }: Pr
 }
 
 function AgregarSucursal({ apiBaseUrl, token, url, onCerrar, onCreada }: { readonly apiBaseUrl: string; readonly token: string; readonly url: string; readonly onCerrar: () => void; readonly onCreada: (nombre: string) => void }) {
-  const t = useT(superadminFicha, restaurantesConfiguracion);
+  const t = useT(comun, superadminFicha, restaurantesConfiguracion);
   const [nombre, setNombre] = useState("");
   const [zona, setZona] = useState<string>(ZONAS_HORARIAS_MX[0][0]);
   const [motivo, setMotivo] = useState("");
@@ -113,8 +114,18 @@ function AgregarSucursal({ apiBaseUrl, token, url, onCerrar, onCreada }: { reado
     }
   }
 
+  const pie = (
+    <div className="flex flex-col-reverse gap-2 md:flex-row md:justify-end">
+      <Button type="button" variant="outline" onClick={onCerrar} disabled={guardando}>
+        {t("comun.cancelar")}
+      </Button>
+      <Button type="submit" loading={guardando}>
+        {t("superadmin.ficha.sucursales.crear")}
+      </Button>
+    </div>
+  );
   return (
-    <FormDialogElegante open onOpenChange={onCerrar} icono={Store} titulo={t("superadmin.ficha.sucursales.agregar")} subtitulo={t("superadmin.ficha.sucursales.subtitulo")} bloquearCierre={guardando} guardando={guardando} textoBotonGuardar={t("superadmin.ficha.sucursales.crear")} onGuardar={() => void guardar()}>
+    <FormDialogElegante open onOpenChange={onCerrar} icono={Store} titulo={t("superadmin.ficha.sucursales.agregar")} subtitulo={t("superadmin.ficha.sucursales.subtitulo")} bloquearCierre={guardando} guardando={guardando} footer={pie} onGuardar={() => void guardar()}>
       {error && <Callout tone="danger">{error}</Callout>}
       <FormField label={t("superadmin.ficha.sucursales.nombre")} id="ficha-sucursal-nombre" error={mal.nombre ? t("superadmin.ficha.sucursales.nombreError") : undefined}>
         <Input value={nombre} maxLength={120} onChange={(e) => setNombre(e.target.value)} />

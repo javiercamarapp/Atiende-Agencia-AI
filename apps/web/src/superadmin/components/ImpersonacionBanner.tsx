@@ -10,19 +10,19 @@
 // activa, no solo en /superadmin/impersonacion.
 import { useEffect, useState } from "react";
 import { ShieldAlert } from "lucide-react";
-import { Button } from "@atiende/ui";
+import { Button, notify, useT } from "@atiende/ui";
+import { superadminEntradas } from "@atiende/ui/i18n/superadmin/entradas";
+import { EVENTO_ENTRADA_CUENTA, useNombresCuentas } from "../lib/entrada-cuenta.ts";
+import { idCorto } from "../lib/nombres-plataforma.ts";
 import { fetchImpersonacionJson, type ImpersonacionSesion } from "../pages/Impersonacion.tsx";
 
 const POLL_MS = 30_000;
 
-function duracionRestante(remainingMs: number): string {
-  const totalMin = Math.max(0, Math.ceil(remainingMs / 60_000));
-  return `${totalMin} min`;
-}
-
 export function ImpersonacionBanner({ apiBaseUrl, token }: { readonly apiBaseUrl: string; readonly token: string }) {
   const [sesion, setSesion] = useState<ImpersonacionSesion | null>(null);
   const [terminando, setTerminando] = useState(false);
+  const t = useT(superadminEntradas);
+  const nombres = useNombresCuentas(apiBaseUrl, token, sesion !== null);
 
   useEffect(() => {
     // `available: false` (base sin migrar, ver 0020_superadmin_impersonacion.sql)
@@ -55,8 +55,12 @@ export function ImpersonacionBanner({ apiBaseUrl, token }: { readonly apiBaseUrl
 
     void consultar();
     intervalId = window.setInterval(() => void consultar(), POLL_MS);
+    // Al entrar a una cuenta (o salir) desde otra pantalla el aviso cambia de inmediato.
+    const alCambiar = () => void consultar();
+    window.addEventListener(EVENTO_ENTRADA_CUENTA, alCambiar);
     return () => {
       cancelado = true;
+      window.removeEventListener(EVENTO_ENTRADA_CUENTA, alCambiar);
       if (intervalId !== undefined) window.clearInterval(intervalId);
     };
   }, [apiBaseUrl, token]);
@@ -68,8 +72,8 @@ export function ImpersonacionBanner({ apiBaseUrl, token }: { readonly apiBaseUrl
       await fetchImpersonacionJson(apiBaseUrl, token, `/superadmin/impersonacion/sesiones/${sesion.id}/terminar`, { method: "POST" });
       setSesion(null);
     } catch {
-      // El estado real se re-verifica en el próximo poll -- no se asume éxito
-      // en silencio si la petición falló.
+      // No se asume éxito: la sesión sigue abierta y se dice.
+      notify.error(t("superadmin.entradas.aviso.error"));
     } finally {
       setTerminando(false);
     }
@@ -78,16 +82,18 @@ export function ImpersonacionBanner({ apiBaseUrl, token }: { readonly apiBaseUrl
   if (!sesion || !sesion.activa) return null;
 
   return (
-    <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm">
-      <div className="flex items-center gap-2 min-w-0">
-        <ShieldAlert className="w-4 h-4 text-destructive shrink-0" strokeWidth={1.75} />
-        <span className="text-destructive font-medium shrink-0">Impersonando (solo lectura)</span>
-        <span className="text-muted-foreground truncate">
-          organización <span className="font-mono">{sesion.organizationId}</span> · {duracionRestante(sesion.remainingMs)} restantes
-        </span>
+    <div role="alert" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-2.5 text-sm">
+      <div className="flex min-w-0 flex-1 basis-60 items-start gap-2">
+        <ShieldAlert className="mt-0.5 size-4 shrink-0 text-destructive" strokeWidth={1.75} aria-hidden="true" />
+        <p className="min-w-0">
+          <span className="font-medium text-destructive" title={sesion.organizationId}>
+            {t("superadmin.entradas.aviso.dentro", { cuenta: nombres.get(sesion.organizationId) ?? idCorto(sesion.organizationId) })}
+          </span>{" "}
+          <span className="text-muted-foreground">{t("superadmin.entradas.aviso.quedan", { min: Math.max(0, Math.ceil(sesion.remainingMs / 60_000)) })}</span>
+        </p>
       </div>
       <Button variant="outline" size="sm" className="shrink-0" onClick={() => void terminar()} disabled={terminando}>
-        {terminando ? "Terminando…" : "Terminar impersonación"}
+        {t(terminando ? "superadmin.entradas.terminando" : "superadmin.entradas.aviso.terminar")}
       </Button>
     </div>
   );

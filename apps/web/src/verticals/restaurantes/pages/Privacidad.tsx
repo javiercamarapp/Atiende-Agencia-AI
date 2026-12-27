@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, Input, Label, Selector, PageContainer, PageHeader, SolicitudesArcoPanel, SOLICITUD_ARCO_DERECHO_LABEL, SOLICITUD_ARCO_ESTADO_LABEL, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, FormField, Input, Label, Selector, PageContainer, PageHeader, SolicitudesArcoPanel, SOLICITUD_ARCO_DERECHO_LABEL, SOLICITUD_ARCO_ESTADO_LABEL, useT } from "@atiende/ui";
 import { restaurantesPrivacidad } from "@atiende/ui/i18n/restaurantes/privacidad";
 import type { SolicitudArcoAccion, SolicitudArcoDerecho, SolicitudArcoEstado, SolicitudArcoVista } from "@atiende/ui";
 import { actualizarEstadoSolicitudArco, fetchConfiguracionPrivacidad, fetchSolicitudesArco, guardarConfiguracionPrivacidad } from "../lib/privacidad-client.ts";
@@ -21,6 +21,7 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
   const t = useT(restaurantesPrivacidad);
   const [config, setConfig] = useState<ConfiguracionPrivacidad | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [errores, setErrores] = useState<{ readonly conv?: string; readonly voz?: string }>({});
   const [guardando, setGuardando] = useState(false);
   const [guardado, setGuardado] = useState(false);
   const [responsable, setResponsable] = useState("");
@@ -57,9 +58,17 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
 
   async function guardar(e: FormEvent) {
     e.preventDefault();
+    setGuardado(false);
+    // Vacio no es 0: en los chats lo rechazaria el servidor y en las llamadas dejaria de guardar su texto sin que nadie lo pidiera.
+    const enRango = (texto: string, min: number, max: number) => /^\d+$/.test(texto.trim()) && Number(texto) >= min && Number(texto) <= max;
+    const faltan = {
+      ...(enRango(diasConv, 30, 1095) ? {} : { conv: t("restaurantes.privacidad.error.dias", { min: 30, max: String(1095) }) }),
+      ...(enRango(diasVoz, 0, 365) ? {} : { voz: t("restaurantes.privacidad.error.dias", { min: 0, max: 365 }) }),
+    };
+    setErrores(faltan);
+    if (Object.keys(faltan).length > 0) return;
     setGuardando(true);
     setError(null);
-    setGuardado(false);
     try {
       const saved = await guardarConfiguracionPrivacidad(fetch, apiBaseUrl, token, propertyId, {
         responsable: responsable.trim() === "" ? null : responsable.trim(),
@@ -86,7 +95,7 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
         <CardTitle>{t("restaurantes.privacidad.config.titulo")}</CardTitle>
       </CardHeader>
       <CardContent>
-        <form onSubmit={guardar} className="flex flex-col gap-4">
+        <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
           {config && !config.configurada && (
             <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.privacidad.config.porDefecto")}</p>
           )}
@@ -104,14 +113,12 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
               {t("restaurantes.privacidad.campo.version")}
               <Input value={avisoVersion} maxLength={32} onChange={(e) => setAvisoVersion(e.target.value)} />
             </Label>
-            <Label className={LABEL_CLASES}>
-              {t("restaurantes.privacidad.campo.diasConv")}
-              <Input type="number" min={30} max={1095} value={diasConv} onChange={(e) => setDiasConv(e.target.value)} />
-            </Label>
-            <Label className={LABEL_CLASES}>
-              {t("restaurantes.privacidad.campo.diasVoz")}
-              <Input type="number" min={0} max={365} value={diasVoz} onChange={(e) => setDiasVoz(e.target.value)} />
-            </Label>
+            <FormField label={t("restaurantes.privacidad.campo.diasConv")} error={errores.conv}>
+              <Input id="privacidad-dias-chats" type="number" min={30} max={1095} value={diasConv} onChange={(e) => setDiasConv(e.target.value)} />
+            </FormField>
+            <FormField label={t("restaurantes.privacidad.campo.diasVoz")} error={errores.voz}>
+              <Input id="privacidad-dias-llamadas" type="number" min={0} max={365} value={diasVoz} onChange={(e) => setDiasVoz(e.target.value)} />
+            </FormField>
             <Checkbox
               checked={exigirConsentimiento}
               onChange={(e) => setExigirConsentimiento(e.target.checked)}

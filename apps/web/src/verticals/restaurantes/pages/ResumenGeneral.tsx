@@ -101,7 +101,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
 
   const dinero = (centavos: number | null) => (centavos === null ? null : f.moneda(centavos / 100, { decimales: 0 }));
   const fecha = (dia: string, estilo: "diaMes" | "media") => f.fecha(`${dia}T12:00:00`, estilo);
-  const textoRango = (r: { readonly desde: string; readonly hasta: string }) => (r.desde === r.hasta ? fecha(r.hasta, "media") : `${fecha(r.desde, "diaMes")} – ${fecha(r.hasta, "media")}`);
+  const textoRango = (r: { readonly desde: string; readonly hasta: string }) => (r.desde === r.hasta ? fecha(r.hasta, "media") : `${fecha(r.desde, r.desde.slice(0, 4) === r.hasta.slice(0, 4) ? "diaMes" : "media")} – ${fecha(r.hasta, "media")}`);
 
   if (carga.fase === "cargando") return <PageContainer><EstadoCargando etiqueta={t("general.cargando")} /></PageContainer>;
   if (carga.fase === "sin_acceso") return <PageContainer><EstadoVacio icon={Lock} titulo={t("general.sinAcceso.titulo")} mensaje={t("general.sinAcceso.mensaje")} tituloNivel1 /></PageContainer>;

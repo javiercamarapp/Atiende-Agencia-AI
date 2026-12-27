@@ -31,6 +31,7 @@
 // quedó hecho, esta fase solo decide no exponerlo TODAVÍA para no abrir superficie
 // HTTP sin probarla en las otras 5.
 import { Hono } from "hono";
+import type { Context } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership, generateInviteToken } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { canInviteStaff } from "@atiende/core-authz";
@@ -38,9 +39,10 @@ import type { PlatformRole } from "@atiende/core-tenancy";
 import { correoInvitacionStaff, isRestaurantesRole, MANAGER_ROLES, PLATFORM_ROLE_BY_VERTICAL_ROLE, STAFF_INVITE_ROLES } from "@atiende/domain-restaurantes";
 import type { RestaurantesRepository } from "@atiende/domain-restaurantes";
 import { MembershipRemovalError, MembershipRemovalUnavailableError, MembershipRoleUpdateError } from "@atiende/db";
-import type { OrganizationMemberRow, OrganizationMemberWithRoleRow, StaffInviteRow } from "@atiende/db";
+import type { CoreStaffRepository, OrganizationMemberRow, OrganizationMemberWithRoleRow, StaffInviteRow } from "@atiende/db";
+import { rateLimit } from "@atiende/core-ratelimit";
 import { Errors } from "../../../errors.ts";
-import { readJsonCapped } from "../../../http-security.ts";
+import { readJsonCapped, requestActor } from "../../../http-security.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { assertAdminGeneral, resolveEffectivePropertyIds } from "./admin-scope.ts";
@@ -48,6 +50,9 @@ import { assertAdminGeneral, resolveEffectivePropertyIds } from "./admin-scope.t
 // 7 días: razonable para que quien invita
 // comparta el link sin presión y sin dejarlo abierto indefinidamente.
 const STAFF_INVITE_TTL_MS = 1000 * 60 * 60 * 24 * 7;
+
+const REENVIO_RATE_LIMIT = { max: 20, windowMs: 5 * 60_000 } as const;
+const INVITACION_NO_ENCONTRADA = "Invitación no encontrada, ya fue usada, o ya estaba revocada.";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -69,6 +74,26 @@ export function enmascararCorreoInvitado(email: string): string {
 interface CreateInviteBody {
   readonly email?: unknown;
   readonly verticalRole?: unknown;
+}
+
+/** ¿`sucursales` (null = todas) cabe en el alcance de quien gestiona (null = todas)? Un administrador de sucursal solo gobierna las suyas. */
+function dentroDelAlcance(alcance: readonly string[] | null, sucursales: readonly string[] | null): boolean {
+  if (alcance === null) return true;
+  return sucursales !== null && sucursales.length > 0 && sucursales.every((id) => alcance.includes(id));
+}
+
+/**
+ * Al dar de baja o cambiar de rol a alguien dejan de valer, en la misma transacción, las invitaciones pendientes dirigidas a esa persona y las que
+ * creó y su rol nuevo ya no le permitiría crear (`nuevoRol` null = ya no pertenece). Devuelve cuántas revocó.
+ */
+async function revocarInvitacionesDe(repo: CoreStaffRepository, organizationId: string, persona: { readonly userId: string; readonly email: string }, nuevoRol: PlatformRole | null): Promise<number> {
+  const correo = persona.email.trim().toLowerCase();
+  let revocadas = 0;
+  for (const i of await repo.listPendingStaffInvites(organizationId)) {
+    const suya = i.invitedBy === persona.userId && (nuevoRol === null || !canInviteStaff(nuevoRol, i.platformRole));
+    if ((suya || i.email.trim().toLowerCase() === correo) && (await repo.revokeStaffInvite(i.id, organizationId))) revocadas += 1;
+  }
+  return revocadas;
 }
 
 function serializeInvite(invite: StaffInviteRow) {
@@ -107,10 +132,12 @@ export async function tryEnqueueStaffInviteEmail(
   inviteId: string,
   email: string,
   correo: { readonly asunto: string; readonly html: string; readonly texto: string },
+  /** Distinta por envío (parte del hash del token): con la misma llave, la cola ignora el reenvío de un correo que ya salió. */
+  llaveEnvio: string,
 ): Promise<boolean> {
   try {
     await repo.runWithRowSavepoint(() =>
-      repo.enqueueMessagingOutbox(organizationId, "email", "staff.invite", `staff-invite:${inviteId}`, {
+      repo.enqueueMessagingOutbox(organizationId, "email", "staff.invite", `staff-invite:${inviteId}:${llaveEnvio}`, {
         to: email,
         subject: correo.asunto,
         html: correo.html,
@@ -153,6 +180,19 @@ function serializeMemberWithRole(member: OrganizationMemberWithRoleRow) {
   };
 }
 
+/** Arma y encola el correo de una invitación recién creada o reenviada. Es la ÚNICA vía por la que viaja el token: nunca vuelve a quien invita.
+ *  `false` = no se pudo encolar o la plataforma no tiene correo configurado; la pantalla lo dice y ofrece reenviar. */
+async function enviarInvitacion(deps: AppDeps, repo: RestaurantesRepository, invite: StaffInviteRow, token: { readonly tokenPlain: string; readonly tokenHash: string }): Promise<boolean> {
+  const correo = correoInvitacionStaff({
+    email: invite.email,
+    verticalRole: isRestaurantesRole(invite.verticalRole) ? invite.verticalRole : "staff",
+    acceptUrl: `${deps.env.appBaseUrl}/aceptar-invitacion?token=${encodeURIComponent(token.tokenPlain)}`,
+    expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "America/Mexico_City" }).format(new Date(invite.expiresAt)),
+  });
+  const encolado = await tryEnqueueStaffInviteEmail(repo, invite.organizationId, invite.id, invite.email, correo, token.tokenHash.slice(0, 16));
+  return encolado && deps.env.resend.apiKey !== null;
+}
+
 interface UpdateMemberRoleBody {
   readonly verticalRole?: unknown;
 }
@@ -182,6 +222,7 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
   const miembroItemPath = "/v1/restaurantes/:propertyId/admin/staff/miembros/:userId";
 
   app.use(collectionPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+  app.use(`${itemPath}/reenviar`, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
   app.use(itemPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
   app.use(repartidoresPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
   app.use(miembrosPath, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
@@ -241,7 +282,14 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     const { tokenPlain, tokenHash } = generateInviteToken();
     const expiresAt = new Date(Date.now() + STAFF_INVITE_TTL_MS).toISOString();
 
-    const invite = await deps.coreStaffRepo(c.get("db")).createStaffInvite({
+    // Una sola invitación viva por correo: con dos, la de menor rango podría aceptarse después. La vencida se retira para poder invitar de nuevo.
+    for (const previa of await staffRepo.listPendingStaffInvites(organizationId)) {
+      if (previa.email.trim().toLowerCase() !== email) continue;
+      if (new Date(previa.expiresAt).getTime() > Date.now()) throw Errors.conflict("Ya hay una invitación pendiente para ese correo: reenvíala o revócala.");
+      await staffRepo.revokeStaffInvite(previa.id, organizationId);
+    }
+
+    const invite = await staffRepo.createStaffInvite({
       email,
       organizationId,
       platformRole: targetPlatformRole,
@@ -252,24 +300,8 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
       expiresAt,
     });
 
-    // Hallazgo de auditoría cerrado en esta misma pasada: hasta ahora el envío por
-    // correo real quedaba fuera de fase: quien invita
-    // tenía que copiar/pegar este token a mano. Ahora se encola además el correo
-    // real vía `restaurantes.messaging_outbox` (channel='email',
-    // @atiende/domain-restaurantes::email-dispatch.ts drena el envío real, ver
-    // email-dispatch.ts de este mismo directorio) con el enlace de activación ya
-    // armado — best-effort: un fallo al encolar el correo NUNCA debe revertir la
-    // invitación que sí quedó creada. El token se sigue devolviendo UNA sola vez
-    // en la respuesta HTTP (solo el hash persiste, nunca se puede recuperar de
-    // nuevo) por si quien invita prefiere compartirlo por otro medio.
-    const acceptUrl = `${deps.env.appBaseUrl}/aceptar-invitacion?token=${encodeURIComponent(tokenPlain)}`;
-    const correo = correoInvitacionStaff({
-      email,
-      verticalRole,
-      acceptUrl,
-      expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long" }).format(new Date(expiresAt)),
-    });
-    await tryEnqueueStaffInviteEmail(deps.restaurantesRepo(c.get("db")), organizationId, invite.id, email, correo);
+    // Best-effort: un fallo al encolar NUNCA revierte la invitación; la respuesta dice si el correo salió, sin el token.
+    const correoEncolado = await enviarInvitacion(deps, deps.restaurantesRepo(c.get("db")), invite, { tokenPlain, tokenHash });
 
     // Hallazgo de auditoría (observabilidad) — trazabilidad de acciones
     // administrativas de staff: quién (actorUserId), qué (evento), sobre qué
@@ -304,22 +336,48 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
       despues: `${enmascararCorreoInvitado(email)} (${verticalRole})`,
     });
 
-    return c.json({ ...serializeInvite(invite), inviteToken: tokenPlain }, 201);
+    return c.json({ ...serializeInvite(invite), puedeGestionar: true, correoEncolado }, 201);
   });
 
   app.get(collectionPath, async (c) => {
     assertVerticalRole(c, STAFF_INVITE_ROLES);
     const organizationId = c.get("organizationId");
-    const invites = await deps.coreStaffRepo(c.get("db")).listPendingStaffInvites(organizationId);
-    return c.json({ invitations: invites.map(serializeInvite) });
+    const alcance = await resolveEffectivePropertyIds(deps, c, organizationId, null);
+    const rol = c.get("platformRole");
+    const invites = (await deps.coreStaffRepo(c.get("db")).listPendingStaffInvites(organizationId)).filter((i) => dentroDelAlcance(alcance, i.propertyIds));
+    return c.json({ invitations: invites.map((i) => ({ ...serializeInvite(i), puedeGestionar: rol !== undefined && canInviteStaff(rol, i.platformRole) })) });
+  });
+
+  /** La invitación pendiente que quien llama SÍ puede reenviar o revocar: dentro de sus sucursales (si no, 404: tampoco la ve) y de su rango (403). */
+  async function invitacionGestionable(c: Context<CoreAuthHonoEnv>): Promise<StaffInviteRow> {
+    const organizationId = c.get("organizationId");
+    const alcance = await resolveEffectivePropertyIds(deps, c, organizationId, null);
+    const invite = (await deps.coreStaffRepo(c.get("db")).listPendingStaffInvites(organizationId)).find((i) => i.id === c.req.param("inviteId"));
+    if (!invite || !dentroDelAlcance(alcance, invite.propertyIds)) throw Errors.notFound(INVITACION_NO_ENCONTRADA);
+    const rol = c.get("platformRole");
+    if (!rol || !canInviteStaff(rol, invite.platformRole)) throw Errors.staffInviteRolInsuficiente();
+    return invite;
+  }
+
+  app.post(`${itemPath}/reenviar`, async (c) => {
+    assertVerticalRole(c, STAFF_INVITE_ROLES);
+    const staffId = c.get("userId");
+    const permitido = await rateLimit(`admin:staff-reenviar:${requestActor(c.req.raw, staffId)}`, REENVIO_RATE_LIMIT.max, REENVIO_RATE_LIMIT.windowMs, { category: "admin" });
+    if (!permitido) throw Errors.tooManyRequests("Demasiados reenvíos en poco tiempo. Intenta de nuevo en unos minutos.");
+    const { id, organizationId } = await invitacionGestionable(c);
+    const token = generateInviteToken();
+    const invite = await deps.coreStaffRepo(c.get("db")).reenviarStaffInvite({ id, organizationId, tokenHash: token.tokenHash, invitedBy: staffId, expiresAt: new Date(Date.now() + STAFF_INVITE_TTL_MS).toISOString() });
+    if (!invite) throw Errors.notFound(INVITACION_NO_ENCONTRADA);
+    const correoEncolado = await enviarInvitacion(deps, deps.restaurantesRepo(c.get("db")), invite, token);
+    logEvent(c, "info", "restaurantes_admin_staff_invitacion_reenviada", { actorUserId: staffId, organizationId, inviteId: id });
+    return c.json({ ...serializeInvite(invite), puedeGestionar: true, correoEncolado });
   });
 
   app.delete(itemPath, async (c) => {
     assertVerticalRole(c, STAFF_INVITE_ROLES);
-    const organizationId = c.get("organizationId");
-    const inviteId = c.req.param("inviteId");
+    const { id: inviteId, organizationId } = await invitacionGestionable(c);
     const revoked = await deps.coreStaffRepo(c.get("db")).revokeStaffInvite(inviteId, organizationId);
-    if (!revoked) throw Errors.notFound("Invitación no encontrada, ya fue usada, o ya estaba revocada.");
+    if (!revoked) throw Errors.notFound(INVITACION_NO_ENCONTRADA);
     logEvent(c, "info", "restaurantes_admin_staff_invitacion_revocada", { actorUserId: c.get("userId"), organizationId, inviteId });
 
     // FASE 3 (producto) — "baja ... de staff": revocar una invitación PENDIENTE
@@ -414,9 +472,11 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     if (!callerPlatformRole || !canInviteStaff(callerPlatformRole, target.platformRole) || !canInviteStaff(callerPlatformRole, newPlatformRole)) {
       throw Errors.staffRoleChangeRolInsuficiente();
     }
+    if (!dentroDelAlcance(await resolveEffectivePropertyIds(deps, c, organizationId, null), target.propertyIds)) throw Errors.staffInviteFueraDeAlcance();
 
     try {
       const updated = await deps.coreStaffRepo(c.get("db")).updateMemberVerticalRole(organizationId, targetUserId, newPlatformRole, newVerticalRole);
+      await revocarInvitacionesDe(deps.coreStaffRepo(c.get("db")), organizationId, target, newPlatformRole);
 
       // FASE 3 (producto) — "cambio de rol de staff". Nunca guarda el correo del
       // target aquí (ya visible en `target.email` del listado, no hace falta
@@ -520,6 +580,7 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     if (!callerPlatformRole || !canInviteStaff(callerPlatformRole, target.platformRole)) {
       throw Errors.staffRemovalRolInsuficiente();
     }
+    if (!dentroDelAlcance(await resolveEffectivePropertyIds(deps, c, organizationId, null), target.propertyIds)) throw Errors.staffInviteFueraDeAlcance();
 
     // Caso límite decidido explícitamente para esta fase (ver comentario de
     // cabecera): nunca dejar la organización sin ningún owner.
@@ -535,7 +596,9 @@ export function restaurantesAdminStaffRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
       throw err;
     }
 
-    logEvent(c, "info", "restaurantes_admin_staff_dado_de_baja", { actorUserId: callerUserId, organizationId, targetUserId });
+    const invitacionesRevocadas = await revocarInvitacionesDe(deps.coreStaffRepo(c.get("db")), organizationId, target, null);
+
+    logEvent(c, "info", "restaurantes_admin_staff_dado_de_baja", { actorUserId: callerUserId, organizationId, targetUserId, invitacionesRevocadas });
 
     // BAJA INMEDIATA: borrar la membresia ya corta la API (cada request contrasta la membresia EN VIVO) y arrastra el vinculo de celular del
     // repartidor (`core.chofer_login_telefono` cae en cascada). Ademas, si la persona se queda SIN ninguna membresia, se invalidan todos sus

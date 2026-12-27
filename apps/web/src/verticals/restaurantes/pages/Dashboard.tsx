@@ -54,7 +54,7 @@ import { fetchBandeja } from "../lib/conversaciones-client.ts";
 import { fetchTransferenciasPorVerificar } from "../lib/orders-client.ts";
 import { fetchVozKpi } from "../lib/voz-kpi-client.ts";
 import type { VozKpi } from "../lib/voz-kpi-client.ts";
-import { actividadMasReciente, cuandoEnZona, deltaDe, fechaLarga, saludoEnZona } from "../lib/resumen-formato.ts";
+import { actividadMasReciente, comparacionEnganosa, cuandoEnZona, deltaDe, fechaLarga, saludoEnZona } from "../lib/resumen-formato.ts";
 import { etiquetaFecha, hoyLocal } from "../cfo/filtros-url.ts";
 import { etiquetaEstado, textoAntiguedad, textoCentavos, textoMinutos } from "../lib/en-vivo-presentacion.ts";
 import { fetchEnVivo, fetchResumenMapas } from "../mapas-client.ts";
@@ -142,7 +142,10 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
   /** El periodo por omision estaba vacio y se abrio en otro. En cuanto la persona elige, manda ella. */
   const [periodoVacio, setPeriodoVacio] = useState<StatsPeriod | null>(null);
   const eligio = useRef(false);
-  const [data, setData] = useState<DashboardData | null>(null);
+  /** Las cifras viajan con su periodo: los rotulos nombran lo que se ve, no lo que se acaba de pedir. */
+  const [visto, setVisto] = useState<{ readonly periodo: StatsPeriod; readonly datos: DashboardData } | null>(null);
+  /** Numero de la ultima carga pedida: una respuesta atrasada de otro periodo o sucursal se descarta. */
+  const ultimaCarga = useRef(0);
   const [extras, setExtras] = useState<Extras>(EXTRAS_VACIOS);
   /** `undefined` = cargando, `null` = no se pudo leer. */
   const [resumenCfg, setResumenCfg] = useState<ResumenConfigVista | null | undefined>(undefined);
@@ -153,10 +156,13 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
 
   const cargar = useCallback(
     async (p: StatsPeriod) => {
+      const carga = ++ultimaCarga.current;
+      const vigente = () => carga === ultimaCarga.current;
       setLoading(true);
       setError(null);
       try {
         const d = await fetchDashboardData(fetch, apiBaseUrl, token, propertyId, p);
+        if (!vigente()) return;
         if (d.sales.orders === 0 && d.sales.ultimaVenta && !eligio.current) {
           const conDatos = periodoConDatos(d.sales.ultimaVenta, hoyLocal());
           if (conDatos !== p) {
@@ -166,11 +172,11 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
             return;
           }
         }
-        setData(d);
+        setVisto({ periodo: p, datos: d });
       } catch (err) {
-        setError(err instanceof Error ? err.message : t("restaurantes.resumen.errorKpis"));
+        if (vigente()) setError(err instanceof Error ? err.message : t("restaurantes.resumen.errorKpis"));
       } finally {
-        setLoading(false);
+        if (vigente()) setLoading(false);
       }
     },
     [apiBaseUrl, token, propertyId],
@@ -220,7 +226,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
       }
     />
   );
-  if (data === null) {
+  if (visto === null) {
     return (
       <PageContainer>
         {encabezado}
@@ -229,20 +235,21 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
     );
   }
 
-  const { sales, channels, customers, trend } = data;
+  const { sales, channels, customers, trend } = visto.datos;
+  const periodoVisto = visto.periodo;
   // Con ventas por llamada en el periodo se muestran aunque hoy el agente de voz este apagado: son dinero real.
   const conVoz = vozEncendida || channels.voice.orders > 0;
   const importados = channels.importados?.orders ?? 0;
   const nombrePeriodo = (p: StatsPeriod) => (PERIOD_OPTIONS.find((o) => o.id === p)?.label ?? p).toLowerCase();
   // Sin numero conectado las ventas nuevas no pueden entrar: se dice hasta cuando hay y que falta, en vez de dejar un cero sin explicacion.
   const avisoVentas = [
-    periodoVacio !== null ? t("restaurantes.resumen.periodoConDatos", { pedido: nombrePeriodo(periodoVacio), mostrado: nombrePeriodo(period) }) : null,
+    periodoVacio !== null ? t("restaurantes.resumen.periodoConDatos", { pedido: nombrePeriodo(periodoVacio), mostrado: nombrePeriodo(periodoVisto) }) : null,
     sales.ultimaVenta && (capacidades?.whatsapp === false || sales.orders === 0)
       ? t(capacidades?.whatsapp === false ? "restaurantes.resumen.ultimaVenta.conectar" : "restaurantes.resumen.ultimaVenta", { fecha: etiquetaFecha(sales.ultimaVenta) })
       : null,
   ].filter((x): x is string => x !== null);
-  const historico = period === "historico";
-  const etiquetaPeriodo = PERIOD_OPTIONS.find((o) => o.id === period)?.label ?? period;
+  const historico = periodoVisto === "historico";
+  const etiquetaPeriodo = PERIOD_OPTIONS.find((o) => o.id === periodoVisto)?.label ?? periodoVisto;
   const r = ahora.fase === "ok" ? ahora.datos : null;
   const cifra = (v: number | undefined): string | null => (v === undefined ? null : formatInt(v));
   const notaVivo = ahora.fase === "cargando" ? t("restaurantes.resumen.cargandoCorto") : ahora.fase === "ok" ? undefined : t("restaurantes.resumen.sinLecturaVivo");
@@ -258,7 +265,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
   const metaPedidos = resumenCfg?.config.metaPedidosIaPct ?? null;
   const minutos = resumenCfg?.config.minutosPorConversacion ?? null;
   const horas = horasAhorradas(channels.whatsappConversations.total, minutos);
-  const delta = historico ? null : deltaDe(sales.revenueChangePct);
+  const delta = historico || comparacionEnganosa(capacidades?.whatsapp, sales.ultimaVenta, hoyLocal()) ? null : deltaDe(sales.revenueChangePct);
   const ultimaWa = extras.ultimaWhatsapp ? cuandoEnZona(extras.ultimaWhatsapp, extras.zona) : null;
   const ultimaVz = extras.ultimaVoz ? cuandoEnZona(extras.ultimaVoz, extras.zona) : null;
   const pedidos = enCurso.fase === "ok" ? enCurso.datos.pedidos : [];
@@ -444,14 +451,14 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
               <RadioSegmentado name="resumen-periodo" label={t("restaurantes.resumen.periodo")} opciones={PERIOD_OPTIONS.map((o) => ({ id: o.id, rotulo: <span title={o.label}>{t(`restaurantes.resumen.periodoCorto.${o.id}`)}</span> }))} value={period} onChange={(p) => { eligio.current = true; setPeriodoVacio(null); setPeriod(p); }} className="mb-3 max-[480px]:[&_label]:px-2" />
               {error !== null ? (
                 <p role="alert" className="sm">
-                  {error}{" "}
+                  {t("restaurantes.resumen.errorKpis")}{" "}
                   <button type="button" className="underline" onClick={() => void cargar(period)}>
                     {t("restaurantes.resumen.reintentar")}
                   </button>
                 </p>
               ) : trend.length > 0 ? (
                 <Barras
-                  key={`${period}-${trend.length}`}
+                  key={`${periodoVisto}-${trend.length}`}
                   valores={trend.map((p) => p.revenue)}
                   etiquetas={trend.map((p) => p.label)}
                   hi={trend.length - 1}
@@ -574,30 +581,34 @@ function ConfigResumenDialogo({
   const [metaIngresos, setMetaIngresos] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errores, setErrores] = useState<{ readonly minutos?: string; readonly metaPedidos?: string; readonly metaIngresos?: string }>({});
   useEffect(() => {
     if (!abierto) return;
     setMinutos(vista.config.minutosPorConversacion?.toString() ?? "");
     setMetaPedidos(vista.config.metaPedidosIaPct?.toString() ?? "");
     setMetaIngresos(vista.config.metaIngresosIaPct?.toString() ?? "");
     setError(null);
+    setErrores({});
   }, [abierto, vista]);
 
-  const leer = (texto: string, nombre: string, min: number, max: number): number | null | "error" => {
+  const leer = (texto: string, min: number, max: number): number | null | "error" => {
     const limpio = texto.trim();
     if (limpio === "") return null;
     const n = Number(limpio);
-    if (!Number.isInteger(n) || n < min || n > max) {
-      setError(t("restaurantes.resumen.config.enteroEntre", { campo: nombre, min, max }));
-      return "error";
-    }
-    return n;
+    return Number.isInteger(n) && n >= min && n <= max ? n : "error";
   };
 
   async function guardar() {
     setError(null);
-    const m = leer(minutos, t("restaurantes.resumen.config.minutosCampo"), vista.rangos.minutos.min, vista.rangos.minutos.max);
-    const mp = leer(metaPedidos, t("restaurantes.resumen.config.metaPedidosCampo"), vista.rangos.meta.min, vista.rangos.meta.max);
-    const mi = leer(metaIngresos, t("restaurantes.resumen.config.metaIngresosCampo"), vista.rangos.meta.min, vista.rangos.meta.max);
+    const { minutos: rm, meta } = vista.rangos;
+    const m = leer(minutos, rm.min, rm.max);
+    const mp = leer(metaPedidos, meta.min, meta.max);
+    const mi = leer(metaIngresos, meta.min, meta.max);
+    setErrores({
+      ...(m === "error" ? { minutos: t("restaurantes.resumen.config.enteroEntre", { campo: t("restaurantes.resumen.config.minutosCampo"), min: rm.min, max: rm.max }) } : {}),
+      ...(mp === "error" ? { metaPedidos: t("restaurantes.resumen.config.enteroEntre", { campo: t("restaurantes.resumen.config.metaPedidosCampo"), min: meta.min, max: meta.max }) } : {}),
+      ...(mi === "error" ? { metaIngresos: t("restaurantes.resumen.config.enteroEntre", { campo: t("restaurantes.resumen.config.metaIngresosCampo"), min: meta.min, max: meta.max }) } : {}),
+    });
     if (m === "error" || mp === "error" || mi === "error") return;
     setGuardando(true);
     try {
@@ -623,13 +634,13 @@ function ConfigResumenDialogo({
     >
       <div className="grid gap-4">
         {!vista.disponible && <p className="text-ui text-muted-foreground">{t("restaurantes.resumen.config.noDisponible")}</p>}
-        <FormField label={t("restaurantes.resumen.config.minutos")}>
+        <FormField label={t("restaurantes.resumen.config.minutos")} error={errores.minutos}>
           <Input id="resumen-minutos" inputMode="numeric" value={minutos} onChange={(e) => setMinutos(e.target.value)} placeholder={t("restaurantes.resumen.config.rango", { min: vista.rangos.minutos.min, max: vista.rangos.minutos.max })} />
         </FormField>
-        <FormField label={t("restaurantes.resumen.config.metaPedidos")}>
+        <FormField label={t("restaurantes.resumen.config.metaPedidos")} error={errores.metaPedidos}>
           <Input id="resumen-meta-pedidos" inputMode="numeric" value={metaPedidos} onChange={(e) => setMetaPedidos(e.target.value)} placeholder={t("restaurantes.resumen.config.rango", { min: vista.rangos.meta.min, max: vista.rangos.meta.max })} />
         </FormField>
-        <FormField label={t("restaurantes.resumen.config.metaIngresos")}>
+        <FormField label={t("restaurantes.resumen.config.metaIngresos")} error={errores.metaIngresos}>
           <Input id="resumen-meta-ingresos" inputMode="numeric" value={metaIngresos} onChange={(e) => setMetaIngresos(e.target.value)} placeholder={t("restaurantes.resumen.config.rango", { min: vista.rangos.meta.min, max: vista.rangos.meta.max })} />
         </FormField>
         {error !== null && <p role="alert" className="text-ui text-destructive">{error}</p>}

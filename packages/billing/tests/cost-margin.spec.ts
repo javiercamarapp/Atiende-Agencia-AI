@@ -145,6 +145,8 @@ describe('calcularFilaCostoMargen', () => {
     expect(f.costoMxnPorCategoria).toBeNull();
     expect(f.costoUsd).toBe(4);
     expect(f.ingresoMxn).toBe(1598);
+    // Sin margen no se puede decir «Sano».
+    expect(f.riesgo).toBe('desconocido');
   });
   it('sin plan: ingreso null, riesgo desconocido si no hay otra alerta', () => {
     const f = calcularFilaCostoMargen(entrada({ plan: null }), { mxnPorUsd: 20 });

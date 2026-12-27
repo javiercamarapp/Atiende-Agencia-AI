@@ -2,6 +2,7 @@
 //
 // Reglas de pedido por sucursal (modelo PM) dentro de <SucursalesPage />: visible solo para
 // owner/admin, carga bajo demanda, y guardar manda la politica COMPLETA + la cobertura.
+import { notify } from "@atiende/ui";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi, beforeAll } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -17,6 +18,7 @@ afterEach(() => {
   rendered?.unmount();
   rendered = undefined;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const json = (body: unknown, status = 200): Response => ({ ok: status < 400, status, json: async () => body }) as unknown as Response;
@@ -102,6 +104,7 @@ describe("reglas de pedido por sucursal (UI)", () => {
   });
 
   it("guardar manda la politica COMPLETA y la cobertura editadas", async () => {
+    const aviso = vi.spyOn(notify, "success").mockImplementation(() => undefined as never);
     const calls: Array<{ method: string; url: string; body?: unknown }> = [];
     stub(calls);
     render();
@@ -129,7 +132,7 @@ describe("reglas de pedido por sucursal (UI)", () => {
       propinaPolitica: null,
     });
     expect(calls.find((c) => c.method === "PUT" && c.url.endsWith("/zonas-reparto"))!.body).toEqual({ zoneIds: ["z1", "z2"] });
-    expect(rendered!.container.textContent).toContain("Reglas guardadas.");
+    expect(aviso).toHaveBeenCalledWith("Reglas guardadas.");
   });
 
   it("un minimo invalido no llama a la API y muestra el error", async () => {

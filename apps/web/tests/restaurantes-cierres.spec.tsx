@@ -78,15 +78,15 @@ describe("<CierresPage />", () => {
     await pintar(stub({ [`GET ${BASE}?tipo=dia`]: { status: 200, body: lista() } }));
     const t = texto();
     expect(t).toContain("Cierre del día");
-    expect(t).toContain("$385.75 MXN");
-    expect(t).toContain("$77.15 MXN");
-    expect(t).toContain("16.7% de los pedidos");
+    expect(t).toContain("$385.75");
+    expect(t).toContain("$77.15");
+    expect(t).toContain("16.7 % de los pedidos");
     expect(t).toContain("1 no recogidos");
     expect(t).toContain("45 min");
     expect(t).toContain("2 entregados");
     expect(t).toContain("vs sem. pasada");
     expect(t).toContain("WhatsApp");
-    expect(t).toContain("$300.50 MXN");
+    expect(t).toContain("$300.50");
     expect(t).toContain("Ya no cambia");
     expect(t).not.toMatch(/\+52|telefono|teléfono:/i);
   });
@@ -123,7 +123,7 @@ describe("<CierresPage />", () => {
     expect(post).toBeDefined();
     expect(JSON.parse(String(post![1]!.body))).toEqual({ tipo: "dia", fecha: "2026-03-09" });
     expect(rendered!.container.querySelector("[data-testid=cierres-pendientes]")).toBeNull();
-    expect(texto()).toContain("$385.75 MXN");
+    expect(texto()).toContain("$385.75");
   });
 
   it("si generar falla (503), no se inventa el cierre y el botón sigue disponible", async () => {
@@ -155,7 +155,7 @@ describe("<CierresPage />", () => {
     expect(texto()).toContain("vs semana anterior");
     const dias = Array.from(rendered!.container.querySelectorAll("tr[data-dia]")).map((f) => f.getAttribute("data-dia"));
     expect(dias).toEqual(["2026-03-02", "2026-03-03"]);
-    expect(texto()).toContain("$123.45 MXN");
+    expect(texto()).toContain("$123.45");
   });
 
   it("elegir un cierre anterior muestra su detalle", async () => {
@@ -166,7 +166,7 @@ describe("<CierresPage />", () => {
     click(ver);
     await settle();
     expect(rendered!.container.querySelector("[data-testid=cierre-detalle]")!.getAttribute("data-cierre-id")).toBe("c0");
-    expect(texto()).toContain("$999.00 MXN");
+    expect(texto()).toContain("$999.00");
   });
 
   it("base sin migrar (disponible=false o 503): estado honesto, sin cifras", async () => {
@@ -186,7 +186,7 @@ describe("<CierresPage />", () => {
     click(reintentar!);
     await settle();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(texto()).toContain("$385.75 MXN");
+    expect(texto()).toContain("$385.75");
   });
 
   it("rol sin acceso (staff): aviso y NO se llama a la API", async () => {

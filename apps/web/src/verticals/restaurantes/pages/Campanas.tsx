@@ -3,11 +3,11 @@
 // estimado de Meta); NADA se envia hasta que la persona aprueba con un clic. Rechazar o ignorar no envia nada. Estado honesto cuando falta un
 // requisito (tarifa, plantilla aprobada de Meta, WhatsApp conectado, promocion vigente): se dice "requiere X", jamas se finge que funciona.
 // Todo viene del API real; sin datos inventados. Sin telefonos ni nombres de clientes en pantalla.
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CircleCheck, CircleX, Megaphone } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, PageContainer, PageHeader, StatCard, StatusBadge, etiquetasTraducidas, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesCampanas } from "@atiende/ui/i18n/restaurantes/campanas";
-import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
+import { fechaCortaEsMx, fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
 import { decidirCampana, ETIQUETA_SEGMENTO, fetchMarketing, guardarConfigMarketing, recompraIncremental } from "../lib/marketing-client.ts";
 import type { CampanaMarketing, ConfigMarketing, EstadoCampana, PanelMarketing } from "../lib/marketing-client.ts";
 import { desdeError } from "../voz/carga.ts";
@@ -16,9 +16,6 @@ import { formatoMxn, pesosACentavos } from "../voz/formato-kpi.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const ROLES_CAMPANAS: ReadonlySet<string> = new Set(["owner", "admin"]);
-// Codigos de rol y nombre tecnico de plantilla de Meta: se muestran tal cual en los dos idiomas (no son texto de interfaz).
-const ROL_OWNER = "owner";
-const ROL_ADMIN = "admin";
 const PLANTILLA_EJEMPLO = "reactivacion_promo";
 
 const TONO_ESTADO: Readonly<Record<EstadoCampana, "info" | "success" | "neutral" | "warning">> = { borrador: "info", aprobada: "success", rechazada: "neutral", expirada: "warning" };
@@ -42,6 +39,7 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
   const puedeVer = ROLES_CAMPANAS.has(role);
   const f = fetchImpl ?? fetch;
   const [datos, setDatos] = useState<Carga<PanelMarketing>>({ estado: "cargando" });
+  const sucursalLeida = useRef<string | null>(null);
   const [version, setVersion] = useState(0);
   const [decidiendo, setDecidiendo] = useState<string | null>(null);
   const { confirmar, dialogo } = useConfirm();
@@ -50,11 +48,14 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
   useEffect(() => {
     if (!puedeVer) return;
     let cancelado = false;
-    setDatos({ estado: "cargando" });
+    // Al recargar tras una accion se conserva lo pintado: volver a «cargando» desmontaba la configuracion y borraba lo escrito sin guardar.
+    setDatos((d) => (d.estado === "listo" && sucursalLeida.current === propertyId ? d : { estado: "cargando" }));
     (async () => {
       try {
         const panel = await fetchMarketing(f, apiBaseUrl, token, propertyId);
-        if (!cancelado) setDatos({ estado: "listo", datos: panel });
+        if (cancelado) return;
+        sucursalLeida.current = propertyId;
+        setDatos({ estado: "listo", datos: panel });
       } catch (err) {
         if (!cancelado) setDatos(desdeError(err, t("restaurantes.campanas.error.cargar")));
       }
@@ -71,6 +72,15 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
         titulo: t("restaurantes.campanas.aprobarTitulo"),
         descripcion: t("restaurantes.campanas.aprobarDesc", { codigo: c.promoCodigo, conteo: c.conteo, costo: formatoMxn(c.costoEstimadoCentavos) }),
         confirmar: t("restaurantes.campanas.aprobarEnviar"),
+        cancelar: t("restaurantes.campanas.volver"),
+      });
+      if (!ok) return;
+    } else {
+      const ok = await confirmar({
+        titulo: t("restaurantes.campanas.rechazarTitulo"),
+        descripcion: t("restaurantes.campanas.rechazarDesc", { segmento: ETIQUETA_SEGMENTO[c.segmento] }),
+        tono: "danger",
+        confirmar: t("restaurantes.campanas.rechazar"),
         cancelar: t("restaurantes.campanas.volver"),
       });
       if (!ok) return;
@@ -94,7 +104,7 @@ export function CampanasPage({ apiBaseUrl, token, propertyId, role, fetchImpl }:
 
       {!puedeVer ? (
         <Callout tone="info">
-          {t("restaurantes.campanas.soloRoles.antes")}<strong className="text-foreground">{ROL_OWNER}</strong>/<strong className="text-foreground">{ROL_ADMIN}</strong>{t("restaurantes.campanas.soloRoles.despues")}<strong className="text-foreground">{role}</strong>.
+          {t("restaurantes.campanas.soloDueno")}
         </Callout>
       ) : datos.estado === "cargando" ? (
         <EstadoCargando etiqueta={t("restaurantes.campanas.cargando")} />
@@ -167,12 +177,11 @@ function Contenido({
             vacio={{ titulo: t("restaurantes.campanas.sinCampanas"), mensaje: t("restaurantes.campanas.sinCampanasMensaje") }}
             paginacion={false}
             columnas={[
-              { id: "segmento", encabezado: t("restaurantes.campanas.col.segmento"), principal: true, celda: (c) => ETIQUETA_SEGMENTO[c.segmento] },
-              { id: "estado", encabezado: t("restaurantes.campanas.col.estado"), celda: (c) => <StatusBadge tone={TONO_ESTADO[c.estado]}>{ETIQUETA_ESTADO[c.estado]}</StatusBadge> },
+              { id: "segmento", encabezado: t("restaurantes.campanas.col.segmento"), principal: true, celda: (c) => <span className="flex flex-col items-start gap-1">{ETIQUETA_SEGMENTO[c.segmento]}<StatusBadge tone={TONO_ESTADO[c.estado]}>{ETIQUETA_ESTADO[c.estado]}</StatusBadge></span> },
               { id: "promo", encabezado: t("restaurantes.campanas.col.promo"), celda: (c) => `${c.promoNombre} (${c.promoCodigo})` },
               { id: "clientes", encabezado: t("restaurantes.campanas.col.clientes"), alinear: "right", className: "tabular-nums", celda: (c) => (c.estado === "aprobada" ? (c.encolados ?? 0) : c.conteo) },
               { id: "costo", encabezado: t("restaurantes.campanas.col.costo"), alinear: "right", className: "tabular-nums", celda: (c) => formatoMxn(c.costoEstimadoCentavos) },
-              { id: "creada", encabezado: t("restaurantes.campanas.col.creada"), alinear: "right", celda: (c) => fecha(c.creadaAt) },
+              { id: "creada", encabezado: t("restaurantes.campanas.col.creada"), alinear: "right", className: "whitespace-nowrap", celda: (c) => <span title={fecha(c.creadaAt)}>{fechaCortaEsMx(new Date(c.creadaAt), "America/Merida")}</span> },
               {
                 id: "resultado",
                 encabezado: t("restaurantes.campanas.col.recompra"),

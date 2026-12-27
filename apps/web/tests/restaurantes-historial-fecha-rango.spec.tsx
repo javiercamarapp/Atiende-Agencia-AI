@@ -8,6 +8,7 @@
 // `timestamptz` reales, ver postgres-repository.ts de domain-restaurantes) contra el
 // día de calendario del NEGOCIO: "hasta el 15" debía incluir TODO el 15 local, y en
 // cambio excluía el día completo. Verificado con TZ=America/Mexico_City.
+import { MemoryRouter } from "react-router-dom";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HistorialPage } from "../src/verticals/restaurantes/pages/Historial.tsx";
@@ -55,7 +56,7 @@ function ultimaUrlLlamada(): URL {
 
 describe("HistorialPage (restaurantes) -- filtro de fecha usa el día de calendario CDMX del negocio, no la medianoche UTC del navegador", () => {
   it("'Desde' manda la medianoche LOCAL de ese día (no la medianoche UTC, que es el día anterior en CDMX)", async () => {
-    rendered = renderComponent(<HistorialPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><HistorialPage {...CTX} /></MemoryRouter>);
     await esperarCarga();
 
     const desde = rendered.container.querySelector<HTMLInputElement>("#restaurantes-historial-desde")!;
@@ -69,7 +70,7 @@ describe("HistorialPage (restaurantes) -- filtro de fecha usa el día de calenda
   });
 
   it("'Hasta el 15' incluye TODO el día 15 local -- el límite exclusivo mandado al servidor es la medianoche del día 16, no del 15", async () => {
-    rendered = renderComponent(<HistorialPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><HistorialPage {...CTX} /></MemoryRouter>);
     await esperarCarga();
 
     const hasta = rendered.container.querySelector<HTMLInputElement>("#restaurantes-historial-hasta")!;

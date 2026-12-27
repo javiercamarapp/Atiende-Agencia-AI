@@ -45,6 +45,8 @@ export interface ComandaWire {
   readonly creadoEn: string;
   /** Total del pedido en Atiende; `null` si el pedido ya no se encuentra. */
   readonly totalPedido: number | null;
+  /** Numero visible del pedido (#1001); ausente con un servidor anterior, `null` si el pedido ya no se encuentra. */
+  readonly numeroPedido?: number | null;
   readonly comanda: ComandaPayloadWire;
 }
 
@@ -170,6 +172,11 @@ export function referenciaPedido(orderId: string): string {
   return orderId.replace(/-/g, "").slice(0, 8).toUpperCase();
 }
 
+/** Como se nombra el pedido en pantalla: el mismo «#1001» del resto del panel o, sin numero, la referencia corta. */
+export function folioVisible(c: Pick<ComandaWire, "orderId" | "numeroPedido">): string {
+  return typeof c.numeroPedido === "number" ? `#${c.numeroPedido}` : referenciaPedido(c.orderId);
+}
+
 export function antiguedadTexto(desdeIso: string, ahoraMs: number): string {
   const min = Math.max(0, Math.floor((ahoraMs - Date.parse(desdeIso)) / 60_000));
   const tr = traductorActivo(restaurantesComandas);
@@ -204,6 +211,7 @@ export function textoParaPos(c: ComandaWire): string {
   const p = c.comanda;
   const lineas: string[] = [];
   lineas.push(`COMANDA ${referenciaPedido(c.orderId)} - SUCURSAL ${p.sucursal} - ${p.tipo === "domicilio" ? "DOMICILIO" : "PARA RECOGER"}`);
+  if (typeof c.numeroPedido === "number") lineas.push(`Pedido: ${folioVisible(c)}`);
   lineas.push(`Cliente: ${p.cliente.nombre}`);
   lineas.push(`Telefono: ${p.cliente.telefono}`);
   if (p.tipo === "domicilio" && p.direccion) {

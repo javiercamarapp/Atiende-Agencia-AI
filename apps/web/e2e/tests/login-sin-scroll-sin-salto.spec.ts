@@ -150,7 +150,7 @@ test.describe("login sin saltos @humo", () => {
         modo = "falla";
         await campo.fill("una.persona@un-dominio.example.com");
         await enviar();
-        await expect(page.getByRole("alert")).toContainText("429");
+        await expect(page.getByRole("alert")).toContainText("Pediste varios enlaces seguidos");
         await afirmarMismoLugar(page, base, "error del servidor");
 
         // Reenviar con exito.

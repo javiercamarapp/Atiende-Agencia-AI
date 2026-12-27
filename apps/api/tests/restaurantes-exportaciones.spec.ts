@@ -172,6 +172,14 @@ describe("GET .../admin/exportar/clientes", () => {
     expect(filtrado).toEqual(['Nombre,Teléfono,Pedidos', '"Ñandú, José",9991112233,4']);
   });
 
+  it("aplica los filtros de la pantalla con sus mismos validadores", async () => {
+    const { ctx, app, base } = await conClientes();
+    const pedir = (q: string) => app.request(`${base()}/clientes?formato=csv&${q}`, authedGet(ctx.staff.owner.token));
+    expect(lineas(await (await pedir("frecuencia=recurrentes")).text())).toEqual(["Nombre,Teléfono,Pedidos", '"Ñandú, José",9991112233,4']);
+    expect((await pedir("nivel=INVENTADO")).status).toBe(400);
+    expect((await pedir("inactivoDias=abc")).status).toBe(400);
+  });
+
   it("PDF: se abre, lista a los clientes y lleva pie con fecha y alcance", async () => {
     ahora();
     const { ctx, app, base } = await conClientes();

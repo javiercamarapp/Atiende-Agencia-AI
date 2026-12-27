@@ -14,6 +14,7 @@ export const restaurantesPrivacidad = {
   "restaurantes.privacidad.campo.version": "Versión del aviso (cámbiala para mostrarlo otra vez)",
   "restaurantes.privacidad.campo.diasConv": "Días que se guardan los chats de WhatsApp (30 a 1095)",
   "restaurantes.privacidad.campo.diasVoz": "Días que se guarda el texto de las llamadas (0 = no guardar)",
+  "restaurantes.privacidad.error.dias": "Escribe un número entero de {min} a {max}.",
   "restaurantes.privacidad.campo.consentimiento": "Pedir permiso antes de grabar la llamada",
   "restaurantes.privacidad.guardada": "Configuración guardada.",
   "restaurantes.privacidad.guardar": "Guardar",

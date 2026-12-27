@@ -2277,8 +2277,8 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     return { propertyId, productId, price: existing.price, isAvailable };
   }
 
-  async totalesDePedidos(organizationId: string, orderIds: readonly string[]): Promise<ReadonlyMap<string, number>> {
-    return new Map(this.orders.filter((o) => o.organizationId === organizationId && orderIds.includes(o.id)).map((o) => [o.id, o.total]));
+  async totalYNumeroDePedidos(organizationId: string, orderIds: readonly string[]): Promise<ReadonlyMap<string, { readonly total: number; readonly numero: number | null }>> {
+    return new Map(this.orders.filter((o) => o.organizationId === organizationId && orderIds.includes(o.id)).map((o) => [o.id, { total: o.total, numero: o.orderNumber ?? null }]));
   }
 
   async findOrderById(organizationId: string, orderId: string): Promise<Order | null> {

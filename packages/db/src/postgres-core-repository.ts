@@ -17,6 +17,8 @@ import { runWithSavepointFallback } from "./savepoint-fallback.ts";
 import type {
   AcceptStaffInviteInput,
   AcceptStaffInviteResult,
+  InvitacionPendiente,
+  ReenviarStaffInviteInput,
   BillingWebhookEventMark,
   BillingWebhookTxRepository,
   BillingWebhookEventSummaryRow,
@@ -55,6 +57,8 @@ import {
   OrganizationNotFoundError,
   ProspectoNotFoundError,
   StaffInviteInvalidError,
+  StaffInviteCuentaError,
+  StaffInviteYaMiembroError,
 } from "./core-repository.ts";
 import { isMigrationPendingError, isUndefinedFunctionError } from "./sql-errors.ts";
 
@@ -479,6 +483,16 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
     return rows.length > 0;
   }
 
+  async reenviarStaffInvite(input: ReenviarStaffInviteInput): Promise<StaffInviteRow | null> {
+    const { rows } = await this.db.query<StaffInviteRawRow>(
+      `update core.staff_invite set token_hash = $3, expires_at = $4, invited_by = $5
+       where id = $1 and organization_id = $2 and status = 'pending'
+       returning id, email, organization_id, platform_role, vertical_role, property_ids, status, invited_by, expires_at, accepted_at, accepted_by, created_at;`,
+      [input.id, input.organizationId, input.tokenHash, input.expiresAt, input.invitedBy],
+    );
+    return rows[0] ? mapStaffInvite(rows[0]) : null;
+  }
+
   // Fase 12 — hallazgo de auditoría ("asignar repartidor a un pedido no tiene UI"):
   // `core.membership` restringe SELECT a `user_id = auth.uid()` (política "staff ve su
   // propia membership", `0001_core_schema.sql`) -- una query directa aquí NUNCA vería
@@ -703,12 +717,60 @@ export class PostgresCoreRepository implements CoreRepository, CoreStaffReposito
     return rows[0] ? mapStaffInvite(rows[0]) : null;
   }
 
+  // `core.staff_invite` no es legible sin `auth.uid()` (RLS), así que lo que haría la invitación se averigua ensayando la función SQL dentro de un
+  // SAVEPOINT que SIEMPRE se deshace. A mano y no con `runWithSavepointFallback`: ese ayudante sigue adelante sin transacción abierta, y aquí eso
+  // dejaría escrito el ensayo; sin transacción el `savepoint` lanza (25P01) y no se ejecuta nada.
+  async consultarInvitacionPendiente(tokenHash: string): Promise<InvitacionPendiente | null> {
+    let ensayo: { readonly fila: AcceptStaffInviteResult; readonly organizacion: string | null } | null = null;
+    await this.db.exec("savepoint sp_consulta_invitacion");
+    try {
+      const fila = await this.ejecutarAcceptStaffInvite(tokenHash, "consulta", "consulta");
+      const despues = await this.findMembershipsByUserId(fila.staffId);
+      ensayo = { fila, organizacion: despues.find((m) => m.organizationId === fila.organizationId)?.organizationName ?? null };
+    } catch (err) {
+      if (!(err instanceof StaffInviteInvalidError)) throw err;
+    } finally {
+      await this.db.exec("rollback to savepoint sp_consulta_invitacion");
+      await this.db.exec("release savepoint sp_consulta_invitacion");
+    }
+    // Sin organización visible: está archivada (0109) y nadie puede entrar a ella.
+    if (!ensayo || ensayo.organizacion === null) return null;
+    const cuenta = await this.findStaffById(ensayo.fila.staffId);
+    const antes = cuenta ? await this.findMembershipsByUserId(cuenta.id) : [];
+    return {
+      email: ensayo.fila.email,
+      organizationId: ensayo.fila.organizationId,
+      organizationName: ensayo.organizacion,
+      verticalRole: ensayo.fila.verticalRole,
+      cuentaId: cuenta?.id ?? null,
+      yaMiembro: antes.some((m) => m.organizationId === ensayo.fila.organizationId),
+    };
+  }
+
+  // Las comprobaciones posteriores a la escritura lanzan, y con eso `withAppSession` revierte todo: exige su propia transacción (así la llama
+  // `ProductionCoreRepository`), nunca una compartida donde alguien atrape el error y siga.
   async acceptStaffInvite(input: AcceptStaffInviteInput): Promise<AcceptStaffInviteResult> {
+    if (input.cuentaId !== null) {
+      // Dos invitaciones de la misma persona a la vez: la segunda espera y ya ve la membresía que dejó la primera.
+      await this.db.query(`select pg_advisory_xact_lock(hashtextextended($1, 0));`, [`staff-invite:${input.cuentaId}`]);
+      const antes = await this.findMembershipsByUserId(input.cuentaId);
+      const fila = await this.ejecutarAcceptStaffInvite(input.tokenHash, input.fullName, input.passwordHash);
+      if (fila.staffId !== input.cuentaId) throw new StaffInviteCuentaError();
+      if (antes.some((m) => m.organizationId === fila.organizationId)) throw new StaffInviteYaMiembroError();
+      return fila;
+    }
+    const fila = await this.ejecutarAcceptStaffInvite(input.tokenHash, input.fullName, input.passwordHash);
+    // El hash lleva sal aleatoria: solo coincide si ESTA llamada creó la cuenta.
+    if ((await this.findStaffById(fila.staffId))?.passwordHash !== input.passwordHash) throw new StaffInviteCuentaError();
+    return fila;
+  }
+
+  private async ejecutarAcceptStaffInvite(tokenHash: string, fullName: string, passwordHash: string): Promise<AcceptStaffInviteResult> {
     try {
       const { rows } = await this.db.query<AcceptStaffInviteRawRow>(`select * from core.accept_staff_invite($1, $2, $3);`, [
-        input.tokenHash,
-        input.fullName,
-        input.passwordHash,
+        tokenHash,
+        fullName,
+        passwordHash,
       ]);
       const row = rows[0];
       if (!row) throw new StaffInviteInvalidError();

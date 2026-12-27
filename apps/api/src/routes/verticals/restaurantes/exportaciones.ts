@@ -5,7 +5,7 @@
 // truncado en silencio. No hay streaming: la sesion de base de datos es la del request y se cierra al responder.
 //
 //   GET /v1/restaurantes/:propertyId/admin/exportar/historial?formato=csv|pdf&status=&dateFrom=&dateTo=&branchId=
-//   GET /v1/restaurantes/:propertyId/admin/exportar/clientes?formato=csv|pdf&search=
+//   GET /v1/restaurantes/:propertyId/admin/exportar/clientes?formato=csv|pdf&search=&nivel=&frecuencia=&inactivoDias=&branchId=&procedencia=&segmento=&orden=
 //
 // CSV: UTF-8 con BOM, separador coma, fechas en la zona horaria de CADA sucursal, dinero plano sin simbolo (ver domain-restaurantes/src/exportar).
 // PDF: pie en cada pagina con fecha de generacion, alcance y numero de pagina. Bitacora (migracion 019/044, tipo `exportacion`): quien exporto,
@@ -28,6 +28,7 @@ import { Errors } from "../../../errors.ts";
 import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
 import { resolveEffectivePropertyIds, parseBranchId } from "./admin-scope.ts";
+import { parseFrecuencia, parseInactivoDias, parseNivel, parseOrden, parseProcedencia, parseSegmento } from "./admin-customers.ts";
 import { parseBusqueda, parseIncidencias } from "./admin-orders.ts";
 import { tablaAPdf } from "./exportar-pdf.ts";
 
@@ -165,12 +166,26 @@ export function restaurantesExportacionesRoutes(deps: AppDeps): Hono<CoreAuthHon
     const formato = leerFormato(c.req.query("formato"));
     const search = c.req.query("search") || undefined;
     if (search !== undefined && search.length > 160) throw Errors.validation("search: demasiado largo.");
+    // Los mismos filtros y validadores que la lista: el archivo trae lo que se ve en pantalla.
+    const branchId = parseBranchId(c.req.query("branchId"));
+    const filtros = {
+      nivel: parseNivel(c.req.query("nivel")),
+      frecuencia: parseFrecuencia(c.req.query("frecuencia")),
+      inactivoDias: parseInactivoDias(c.req.query("inactivoDias")),
+      propertyId: branchId === null ? undefined : (await resolveEffectivePropertyIds(deps, c, organizationId, branchId))?.[0],
+      procedencia: parseProcedencia(c.req.query("procedencia")),
+      segmento: parseSegmento(c.req.query("segmento")),
+    };
+    const orden = parseOrden(c.req.query("orden"));
+    const hayFiltros = Object.values(filtros).some((v) => v !== undefined);
 
     const tope = formato === "csv" ? EXPORTAR_MAX_FILAS_CSV : EXPORTAR_MAX_FILAS_PDF;
     const lista: Customer[] = [];
     let cursor: string | undefined;
     do {
-      const page = await repo.listCustomers(organizationId, { search, limit: PAGINA, cursor });
+      const page = await repo.listCustomers(organizationId, { search, limit: PAGINA, cursor, ...filtros, orden });
+      // Base sin la migracion de ese filtro: un archivo vacio (o con todos) seria mentira.
+      if (page.filtrosDisponibles === false) throw Errors.serviceUnavailable("Estos filtros todavía no están disponibles para exportar en tu cuenta.");
       lista.push(...page.customers);
       if (lista.length > tope) demasiadas(tope);
       cursor = page.nextCursor ?? undefined;
@@ -185,7 +200,7 @@ export function restaurantesExportacionesRoutes(deps: AppDeps): Hono<CoreAuthHon
     else {
       cuerpo = await tablaAPdf({
         titulo: "Clientes",
-        contexto: [`${lista.length} ${lista.length === 1 ? "cliente" : "clientes"} · ${search ? "Con búsqueda aplicada" : "Sin búsqueda: todos los clientes de la organización"}`],
+        contexto: [`${lista.length} ${lista.length === 1 ? "cliente" : "clientes"} · ${search || hayFiltros ? `Con ${[search ? "búsqueda" : null, hayFiltros ? "filtros" : null].filter(Boolean).join(" y ")}` : "Sin filtros: todos los clientes de la organización"}`],
         columnas: [
           { titulo: "Nombre", ancho: 3 },
           { titulo: "Teléfono", ancho: 2 },
@@ -207,7 +222,7 @@ export function restaurantesExportacionesRoutes(deps: AppDeps): Hono<CoreAuthHon
       entityId: null,
       campo: `formato=${formato}`,
       antes: null,
-      despues: `${lista.length} filas${search ? "; con búsqueda" : ""}`,
+      despues: `${lista.length} filas${search ? "; con búsqueda" : ""}${hayFiltros ? "; con filtros" : ""}`,
     });
     return respuesta(cuerpo, formato, archivo);
   });

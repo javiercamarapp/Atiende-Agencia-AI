@@ -22,6 +22,8 @@ import type { Traductor } from "@atiende/ui";
 import { restaurantesAuditoria } from "@atiende/ui/i18n/restaurantes/auditoria";
 import { AUDIT_LOG_ENTITY_TYPE_LABELS, AUDIT_LOG_ENTITY_TYPES, fetchAuditoria } from "../lib/auditoria-client.ts";
 import type { AuditLogEntityType, AuditLogEntry } from "../lib/auditoria-client.ts";
+import { fetchBranches } from "../dashboard-client.ts";
+import { textoAccion, textoCambio, textoCampo } from "../lib/auditoria-presentacion.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const AUDITORIA_LECTURA_ROLES = new Set(["owner", "admin"]);
@@ -37,14 +39,6 @@ function formatearFechaHora(iso: string): string {
   }
 }
 
-/** Texto corto de la acción, ej. "producto.precio_actualizado" -> "precio
- *  actualizado" -- puramente cosmético, la fuente de verdad sigue siendo `action`
- *  completo (visible en el título de la fila para quien necesite el valor exacto). */
-function etiquetaAccion(action: string): string {
-  const partes = action.split(".");
-  return (partes.length > 1 ? partes.slice(1) : partes).join(" ").replace(/_/g, " ");
-}
-
 /** Nombre de quien actuó; sin nombre, su correo enmascarado. El identificador completo queda en el título de la celda. */
 function quien({ actor }: AuditLogEntry, t: Traductor): { readonly nombre: string; readonly nota?: string } {
   if (!actor) return { nombre: t("restaurantes.auditoria.quien.desconocido") };
@@ -52,7 +46,7 @@ function quien({ actor }: AuditLogEntry, t: Traductor): { readonly nombre: strin
   return { nombre: actor.nombre ?? actor.correo ?? t("restaurantes.auditoria.quien.desconocido"), ...(actor.relacion === "anterior" ? { nota: t("restaurantes.auditoria.quien.anterior") } : {}) };
 }
 
-export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
+export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: RestaurantesShellContext) {
   const t = useT(restaurantesAuditoria);
   const puedeLeer = AUDITORIA_LECTURA_ROLES.has(role);
 
@@ -77,9 +71,24 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: Restauran
   // vuelo, la generación capturada queda vieja y esa respuesta se descarta en vez
   // de anexarse a una lista que ya no corresponde a los filtros actuales.
   const generacionRef = useRef(0);
-
+  // Nombres de las sucursales para leer los cambios; si no se pueden leer, el registro se muestra igual.
+  const [sucursales, setSucursales] = useState<ReadonlyMap<string, string>>(new Map());
   useEffect(() => {
     if (!puedeLeer) return;
+    let cancelado = false;
+    fetchBranches(fetch, apiBaseUrl, token, orgSlug)
+      .then((b) => !cancelado && setSucursales(new Map(b.map((x) => [x.propertyId.toLowerCase(), x.name]))))
+      .catch(() => undefined);
+    return () => {
+      cancelado = true;
+    };
+  }, [apiBaseUrl, token, orgSlug, puedeLeer]);
+
+  const alReves = desde !== "" && hasta !== "" && hasta < desde;
+
+  useEffect(() => {
+    // Un rango imposible daria una lista vacia que se lee como «no hubo cambios».
+    if (!puedeLeer || alReves) return;
     let cancelado = false;
     generacionRef.current += 1;
     setItems(null);
@@ -149,13 +158,19 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: Restauran
               </Label>
               <Label className={`${LABEL_CLASES} min-w-[160px]`}>
                 {t("restaurantes.auditoria.desde")}
-                <Input type="date" value={desde} onChange={(e) => setDesde(e.target.value)} />
+                <Input type="date" value={desde} max={hasta || undefined} aria-invalid={alReves || undefined} onChange={(e) => setDesde(e.target.value)} />
               </Label>
               <Label className={`${LABEL_CLASES} min-w-[160px]`}>
                 {t("restaurantes.auditoria.hasta")}
-                <Input type="date" value={hasta} onChange={(e) => setHasta(e.target.value)} />
+                <Input type="date" value={hasta} min={desde || undefined} aria-invalid={alReves || undefined} onChange={(e) => setHasta(e.target.value)} />
               </Label>
           </div>
+
+          {alReves && (
+            <p role="alert" className="m-0 text-sm text-destructive">
+              {t("restaurantes.auditoria.error.fechas")}
+            </p>
+          )}
 
           {error && (
             <EstadoError
@@ -222,14 +237,14 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, role }: Restauran
                             {AUDIT_LOG_ENTITY_TYPE_LABELS[item.entityType as AuditLogEntityType] ?? item.entityType}
                           </StatusBadge>
                           <span className="text-xs text-muted-foreground" title={item.action}>
-                            {etiquetaAccion(item.action)}
+                            {textoAccion(item.action)}
                           </span>
                         </div>
                       ),
                     },
-                    { id: "campo", encabezado: t("restaurantes.auditoria.col.campo"), celda: (item) => <span className="text-xs">{item.campo ?? "—"}</span> },
-                    { id: "antes", encabezado: t("restaurantes.auditoria.col.antes"), celda: (item) => <span className="text-xs text-muted-foreground">{item.antes ?? "—"}</span> },
-                    { id: "despues", encabezado: t("restaurantes.auditoria.col.despues"), celda: (item) => <span className="text-xs">{item.despues ?? "—"}</span> },
+                    { id: "campo", encabezado: t("restaurantes.auditoria.col.campo"), celda: (item) => <span className="text-xs">{textoCampo(item.campo) ?? "—"}</span> },
+                    { id: "antes", encabezado: t("restaurantes.auditoria.col.antes"), celda: (item) => <span className="block max-w-[260px] break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">{textoCambio(item, sucursales).antes ?? "—"}</span> },
+                    { id: "despues", encabezado: t("restaurantes.auditoria.col.despues"), celda: (item) => <span className="block max-w-[260px] break-words text-xs [overflow-wrap:anywhere]">{textoCambio(item, sucursales).despues ?? "—"}</span> },
                   ]}
                 />
               </CardContent>

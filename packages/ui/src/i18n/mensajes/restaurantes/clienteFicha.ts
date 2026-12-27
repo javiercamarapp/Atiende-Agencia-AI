@@ -44,7 +44,7 @@ export const restaurantesClienteFicha = {
   "restaurantes.clienteFicha.conversaciones": "Conversaciones",
   "restaurantes.clienteFicha.whatsapp": "WhatsApp: {estado}",
   "restaurantes.clienteFicha.sinConversacion": "sin conversación registrada",
-  "restaurantes.clienteFicha.mensajes": { one: "{count} mensaje guardados", other: "{count} mensajes guardados" },
+  "restaurantes.clienteFicha.mensajes": { one: "{count} mensaje guardado", other: "{count} mensajes guardados" },
   "restaurantes.clienteFicha.ultimaActividad": " · última actividad {fecha}",
   "restaurantes.clienteFicha.sinLlamadas": "Sin llamadas registradas para este número.",
   "restaurantes.clienteFicha.enCurso": "en curso",

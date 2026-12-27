@@ -252,6 +252,8 @@ export interface VerticalShellProps {
   readonly marca?: React.ReactNode;
   readonly accionesRapidas?: readonly AccionRiel[];
   readonly medidor?: MedidorRiel | null;
+  /** Pantallas fuera del menu que el buscador tambien ofrece (p. ej. las pestañas del superadmin). */
+  readonly destinosBusqueda?: BuscadorGlobalProps["destinos"];
   readonly buscarRemoto?: BuscadorGlobalProps["buscarRemoto"];
   readonly children: React.ReactNode;
 }
@@ -442,6 +444,7 @@ export function VerticalShell({
   marca,
   accionesRapidas = [],
   medidor,
+  destinosBusqueda = [],
   buscarRemoto,
   children,
 }: VerticalShellProps) {
@@ -530,7 +533,7 @@ export function VerticalShell({
           </div>
           <div className="sk-crumb" data-testid="mobile-header">
             <b>{nombrePantalla}</b>
-            {activo?.grupo && activo.grupo !== nombrePantalla ? <span>{activo.grupo}</span> : null}
+            {sections.length > 1 && activo?.grupo && activo.grupo !== nombrePantalla ? <span>{activo.grupo}</span> : null}
           </div>
           <BarraGrupos sections={sections} activo={item} />
           {organizationSelector ? <div className="sk-suc">{organizationSelector}</div> : null}
@@ -665,7 +668,7 @@ export function VerticalShell({
       <Drawer open={masEn === pathname} onOpenChange={(v) => setMasEn(v ? pathname : null)} titulo={t("shell.masSecciones")}>
         {sections.map((s) => (
           <div key={s.title}>
-            <p className="sk-grp-t">{s.title}</p>
+            {sections.length > 1 ? <p className="sk-grp-t">{s.title}</p> : null}
             {s.items.map((it) => (
               <EnlaceMenu key={it.to} item={it} activo={it.to === item?.to} onIr={cerrarMas} />
             ))}
@@ -684,7 +687,7 @@ export function VerticalShell({
         </div>
       </Drawer>
 
-      <BuscadorGlobal abierto={buscador} onOpenChange={setBuscador} sections={sections} buscarRemoto={buscarRemoto} />
+      <BuscadorGlobal abierto={buscador} onOpenChange={setBuscador} sections={sections} destinos={[...pie.flatMap((p) => (p.to ? [{ titulo: p.label, detalle: t("shell.cuenta"), to: p.to }] : [])), ...destinosBusqueda]} buscarRemoto={buscarRemoto} />
       {panelLateral}
       {historialChat ? (
         <div data-testid="ranura-historial-chat" className="contents">

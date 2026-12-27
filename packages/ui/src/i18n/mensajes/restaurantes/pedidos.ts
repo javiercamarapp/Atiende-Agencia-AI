@@ -164,6 +164,8 @@ export const restaurantesPedidos = {
   "restaurantes.pedidos.origen.fuente.uber": "Uber Eats",
   "restaurantes.pedidos.fila.mas": "Más acciones para {cliente}",
   "restaurantes.pedidos.vacio.ayuda": "Cuando entre un pedido lo verás aquí y sonará el aviso.",
+  "restaurantes.pedidos.vacio.ayudaEnCamino": "Aquí salen los pedidos que ya van con un repartidor.",
+  "restaurantes.pedidos.vacio.ayudaFiltro": "Cuando un pedido pase a este estado lo verás aquí.",
   "restaurantes.pedidos.sondeo.automatico": "Se actualiza cada {s} s",
   "restaurantes.pedidos.transferencia.estado.pendiente": "Transferencia pendiente",
   "restaurantes.pedidos.transferencia.estado.por_verificar": "Transferencia por verificar",

@@ -32,6 +32,7 @@ import {
   useT,
   cn,
 } from "@atiende/ui";
+import { useFormatos } from "@atiende/ui/i18n/formato";
 import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
 import { FileUp, FolderPlus, Pencil, Plus } from "lucide-react";
 import {
@@ -40,8 +41,7 @@ import {
   fetchCategories,
   fetchProducts,
   setBranchAvailability,
-  updateProduct,
-} from "../lib/catalog-client.ts";
+  updateProduct, slugDeNombre } from "../lib/catalog-client.ts";
 import type { Category, Product } from "../lib/catalog-client.ts";
 import { AliasChips } from "../components/AliasChips.tsx";
 import { CategoriasCatalogo } from "../components/CategoriasCatalogo.tsx";
@@ -57,6 +57,9 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
   // PL-23: el staff (cajero/cocina) ve el menu y marca agotado/disponible; precios y alta/edicion del catalogo son de owner/admin.
   const t = useT(restaurantesProductos);
   const puedeEditarCatalogo = puedeEn(role, "catalogo.precio");
+  const formatos = useFormatos();
+  /** `YYYY-MM-DD` -> «28 dic» (al mediodia: sin corrimiento de zona). */
+  const diaMes = (fecha: string) => formatos.fecha(`${fecha}T12:00:00`, "diaMes");
   const [categories, setCategories] = useState<readonly Category[] | null>(null);
   const [products, setProducts] = useState<readonly Product[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,13 +71,12 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
   const [marks, setMarks] = useState<NoDomicilioMarks | null>(null);
 
   const [newCatName, setNewCatName] = useState("");
-  const [newCatSlug, setNewCatSlug] = useState("");
   const [creatingCategory, setCreatingCategory] = useState(false);
   // Alta de categoría y de producto: FormDialog abierto desde el CTA de cabecera. El error del servidor se pinta DENTRO del diálogo
   // (el global `error` quedaría tapado por el modal); los campos vacíos se marcan en su FormField.
   const [dialogoCategoria, setDialogoCategoria] = useState(false);
   const [errorCategoria, setErrorCategoria] = useState<string | null>(null);
-  const [erroresCategoria, setErroresCategoria] = useState<{ nombre?: string; slug?: string }>({});
+  const [erroresCategoria, setErroresCategoria] = useState<{ nombre?: string }>({});
 
   const [newProdName, setNewProdName] = useState("");
   const [newProdPrice, setNewProdPrice] = useState("");
@@ -94,7 +96,8 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
     try {
       const [cats, prods] = await Promise.all([fetchCategories(fetch, apiBaseUrl, token, propertyId), fetchProducts(fetch, apiBaseUrl, token, propertyId)]);
       setCategories(cats);
-      setProducts(prods);
+      // Primero lo que se vende en esta sucursal: con varias marcas en la cuenta, lo de las otras iba mezclado arriba como «No disponible».
+      setProducts([...prods].sort((a, b) => Number(a.branch === null) - Number(b.branch === null)));
       setMarks(await fetchNoDomicilio(fetch, apiBaseUrl, token, propertyId).catch(() => null));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("restaurantes.productos.error.cargar"));
@@ -107,26 +110,22 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
 
   function abrirCategoria() {
     setNewCatName("");
-    setNewCatSlug("");
     setErrorCategoria(null);
     setErroresCategoria({});
     setDialogoCategoria(true);
   }
 
   async function handleCreateCategory() {
-    const faltantes = {
-      nombre: newCatName.trim() ? undefined : t("restaurantes.productos.error.nombreCategoria"),
-      slug: newCatSlug.trim() ? undefined : t("restaurantes.productos.error.slugCategoria"),
-    };
-    setErroresCategoria(faltantes);
-    if (faltantes.nombre || faltantes.slug) return;
+    // La clave tecnica sale del nombre: nadie tiene que escribirla.
+    const slug = slugDeNombre(newCatName);
+    setErroresCategoria(slug ? {} : { nombre: t("restaurantes.productos.error.nombreCategoria") });
+    if (!slug) return;
     setCreatingCategory(true);
     setErrorCategoria(null);
     setError(null);
     try {
-      await createCategory(fetch, apiBaseUrl, token, propertyId, { name: newCatName.trim(), slug: newCatSlug.trim() });
+      await createCategory(fetch, apiBaseUrl, token, propertyId, { name: newCatName.trim(), slug });
       setNewCatName("");
-      setNewCatSlug("");
       setDialogoCategoria(false);
       await load();
     } catch (err) {
@@ -194,7 +193,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
       await setBranchAvailability(fetch, apiBaseUrl, token, propertyId, product.id, { isAvailable: nextAvailable });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.productos.error.disponibilidad"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.productos.error.disponibilidad"));
     } finally {
       setSavingId(null);
     }
@@ -207,25 +206,37 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
     setError(null);
     try {
       const r = await marcarAgotadoHastaManana(fetch, apiBaseUrl, token, propertyId, product.id);
-      notify.success(t("restaurantes.productos.agotadoToast", { producto: product.name, fecha: r.agotadoHasta }));
+      notify.success(t("restaurantes.productos.agotadoToast", { producto: product.name, fecha: diaMes(r.agotadoHasta) }));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.productos.error.agotado"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.productos.error.agotado"));
     } finally {
       setSavingId(null);
     }
   }
 
-  async function handlePriceChange(product: Product, rawPrice: string) {
-    const price = Number(rawPrice);
-    if (!Number.isFinite(price) || price < 0) return;
+  async function handlePriceChange(product: Product, campo: HTMLInputElement) {
+    const anterior = product.branch?.price ?? product.price;
+    const texto = campo.value.trim();
+    const price = Number(texto);
+    // Vacio no es 0: se avisa y se vuelve al precio de antes, sin guardar nada.
+    if (texto === "" || !Number.isFinite(price) || price < 0) {
+      campo.value = String(anterior);
+      notify.error(t("restaurantes.productos.error.precioInvalido", { producto: product.name }));
+      return;
+    }
+    // Solo pasar por el campo no es un cambio.
+    if (price === anterior) return;
     setSavingId(product.id);
-    setError(null);
     try {
-      await setBranchAvailability(fetch, apiBaseUrl, token, propertyId, product.id, { price, isAvailable: product.branch?.isAvailable ?? true });
+      // Solo el precio: mandar tambien la disponibilidad cancelaba la reposicion de lo agotado por hoy. Sin alta en la sucursal se crea apagado,
+      // para que ponerle precio no lo ponga a la venta.
+      await setBranchAvailability(fetch, apiBaseUrl, token, propertyId, product.id, product.branch === null ? { price, isAvailable: false } : { price });
+      notify.success(t("restaurantes.productos.precioGuardado", { producto: product.name, precio: `$${formatMoney(price)}` }));
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.productos.error.precio"));
+      campo.value = String(anterior);
+      notify.error(err instanceof Error ? err.message : t("restaurantes.productos.error.precio"));
     } finally {
       setSavingId(null);
     }
@@ -238,7 +249,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
       await setNoDomicilio(fetch, apiBaseUrl, token, propertyId, kind, id, !current);
       setMarks(await fetchNoDomicilio(fetch, apiBaseUrl, token, propertyId));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.productos.error.domicilio"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.productos.error.domicilio"));
     } finally {
       setSavingId(null);
     }
@@ -251,7 +262,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
       await updateProduct(fetch, apiBaseUrl, token, propertyId, product.id, { isPopular: !product.isPopular });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.productos.error.producto"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.productos.error.producto"));
     } finally {
       setSavingId(null);
     }
@@ -316,7 +327,7 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                           step="0.01"
                           aria-label={t("restaurantes.productos.precioAria", { nombre: p.name })}
                           defaultValue={p.branch?.price ?? p.price}
-                          onBlur={(e) => void handlePriceChange(p, e.target.value)}
+                          onBlur={(e) => void handlePriceChange(p, e.currentTarget)}
                           disabled={savingId === p.id}
                           className="w-[100px]"
                         />
@@ -339,8 +350,10 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
                       disabled={savingId === p.id || (!puedeEditarCatalogo && p.branch === null)}
                       title={!puedeEditarCatalogo && p.branch === null ? t("restaurantes.productos.activarPrimero") : undefined}
                     >
-                      <span aria-hidden="true" className={cn("size-2 rounded-full", p.branch?.isAvailable ? "bg-success" : "bg-destructive")} />
-                      {t(p.branch?.isAvailable ? "restaurantes.productos.disponible" : "restaurantes.productos.noDisponible")}
+                      <span aria-hidden="true" className={cn("size-2 rounded-full", p.branch?.isAvailable ? "bg-success" : p.branch?.agotadoHasta ? "bg-warning" : "bg-destructive")} />
+                      {!p.branch?.isAvailable && p.branch?.agotadoHasta
+                        ? t("restaurantes.productos.agotadoHastaFecha", { fecha: diaMes(p.branch.agotadoHasta) })
+                        : t(p.branch?.isAvailable ? "restaurantes.productos.disponible" : "restaurantes.productos.noDisponible")}
                     </Button>
                   ),
                 },
@@ -462,9 +475,6 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
           {errorCategoria && <Callout tone="danger">{errorCategoria}</Callout>}
           <FormField label={t("restaurantes.productos.nombre")} required error={erroresCategoria.nombre}>
             <Input placeholder={t("restaurantes.productos.nombreCategoriaPh")} value={newCatName} onChange={(e) => setNewCatName(e.target.value)} />
-          </FormField>
-          <FormField label={t("restaurantes.productos.slug")} required error={erroresCategoria.slug} hint={t("restaurantes.productos.slugAyuda")}>
-            <Input placeholder={t("restaurantes.productos.slugPh")} value={newCatSlug} onChange={(e) => setNewCatSlug(e.target.value)} />
           </FormField>
         </div>
       </FormDialog>

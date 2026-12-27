@@ -5,10 +5,10 @@
 // para esto -- se muestra el secreto para captura manual y el enlace otpauth:// (que las
 // apps autenticadoras de escritorio y los gestores de contrasenas abren directo).
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatusBadge, Textarea, cn, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, StatusBadge, Textarea, cn, localeActivo, useT } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
-import { nombrePersona, paginacionSi } from "../lib/nombres-plataforma.ts";
+import { idEnSesion, nombrePersona, paginacionSi } from "../lib/nombres-plataforma.ts";
 import { fetchConStepUp, verificarMfa } from "../lib/stepup.ts";
 
 interface MfaEstado {
@@ -32,6 +32,8 @@ interface EventoSeguridad {
   readonly ocurrioEnMs: number;
 }
 
+const OTRA_PERSONA = "otra";
+
 const PREFIJO_EVENTO = "superadmin.seguridad.evento.";
 /** El evento en claro; uno nuevo sin texto propio se muestra con su clave. */
 function textoEvento(t: Traductor, evento: string): string {
@@ -51,7 +53,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
   return res.json() as Promise<T>;
 }
 
-const fechaHora = (ms: number) => new Date(ms).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" });
+const fechaHora = (ms: number) => new Date(ms).toLocaleString(localeActivo(), { dateStyle: "short", timeStyle: "short" });
 
 export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
   const t = useT(superadminSeguridad);
@@ -65,6 +67,7 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
   const [trabajando, setTrabajando] = useState(false);
 
   const [usuarioId, setUsuarioId] = useState("");
+  const [otroId, setOtroId] = useState(false);
   const [motivo, setMotivo] = useState("");
   const [resetMsg, setResetMsg] = useState<string | null>(null);
   const [resetAbierto, setResetAbierto] = useState(false);
@@ -151,6 +154,13 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
   if (error && !estado) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
   if (!estado) return <EstadoCargando etiqueta="Cargando seguridad…" />;
 
+  // Las personas que ya salen en la bitácora (menos quien está en sesión: no sirve para la cuenta propia). El identificador solo se
+  // escribe a mano para quien nunca ha aparecido.
+  const personas = [...new Map(eventos.flatMap((ev) => (ev.actorUserId ? [[ev.actorUserId, ev.actor?.nombre ?? ev.actor?.correo ?? null] as const] : []))).entries()]
+    .filter(([id]) => id !== idEnSesion(token))
+    .map(([id, nombre]) => ({ id, nombre: nombrePersona(t, id, token, nombre) }));
+  const escribirId = otroId || personas.length === 0;
+
   const columnas: readonly DataTableColumna<EventoSeguridad>[] = [
     { id: "que", encabezado: t("superadmin.seguridad.col.que"), principal: true, celda: (ev) => <span className="font-medium text-foreground">{textoEvento(t, ev.evento)}</span> },
     { id: "quien", encabezado: t("superadmin.seguridad.col.quien"), celda: (ev) => <span title={ev.actorUserId ?? undefined}>{ev.actorUserId ? nombrePersona(t, ev.actorUserId, token, ev.actor?.nombre ?? ev.actor?.correo) : "—"}</span> },
@@ -186,6 +196,8 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
                 size="sm"
                 onClick={() => {
                   setResetMsg(null);
+                  setUsuarioId("");
+                  setOtroId(false);
                   setResetAbierto(true);
                 }}
               >
@@ -251,11 +263,34 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
         }
       >
         <form id="form-mfa-reset" onSubmit={restablecer} className="flex flex-col gap-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="mfa-reset-usuario">{t("superadmin.seguridad.otraId")}</Label>
-            <Input id="mfa-reset-usuario" value={usuarioId} onChange={(e) => setUsuarioId(e.target.value)} autoComplete="off" aria-describedby="mfa-reset-usuario-nota" />
-            <p id="mfa-reset-usuario-nota" className="text-xs text-muted-foreground">{t("superadmin.seguridad.otraIdNota")}</p>
-          </div>
+          {personas.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="mfa-reset-persona">{t("superadmin.seguridad.otraPersona")}</Label>
+              <NativeSelect
+                id="mfa-reset-persona"
+                value={otroId ? OTRA_PERSONA : usuarioId}
+                onChange={(e) => {
+                  setOtroId(e.target.value === OTRA_PERSONA);
+                  setUsuarioId(e.target.value === OTRA_PERSONA ? "" : e.target.value);
+                }}
+              >
+                <option value="">{t("superadmin.seguridad.otraElige")}</option>
+                {personas.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nombre}
+                  </option>
+                ))}
+                <option value={OTRA_PERSONA}>{t("superadmin.seguridad.otraNoEsta")}</option>
+              </NativeSelect>
+            </div>
+          )}
+          {escribirId && (
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="mfa-reset-usuario">{t("superadmin.seguridad.otraId")}</Label>
+              <Input id="mfa-reset-usuario" value={usuarioId} onChange={(e) => setUsuarioId(e.target.value)} autoComplete="off" aria-describedby="mfa-reset-usuario-nota" />
+              <p id="mfa-reset-usuario-nota" className="text-xs text-muted-foreground">{t("superadmin.seguridad.otraIdNota")}</p>
+            </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="mfa-reset-motivo">{t("superadmin.seguridad.otraMotivo")}</Label>
             <Textarea id="mfa-reset-motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={3} />

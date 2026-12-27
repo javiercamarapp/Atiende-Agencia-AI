@@ -4,8 +4,10 @@
 // inconfundible que el Bloque C exige mientras hay una sesión activa.
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { Toaster } from "@atiende/ui";
+import { anunciarEntradaCuenta } from "../src/superadmin/lib/entrada-cuenta.ts";
 import { ImpersonacionBanner } from "../src/superadmin/components/ImpersonacionBanner.tsx";
-import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
 
@@ -64,12 +66,43 @@ describe("ImpersonacionBanner", () => {
     rendered = renderBanner();
     await esperar();
 
-    expect(rendered.container.textContent).toContain("Impersonando (solo lectura)");
+    expect(rendered.container.textContent).toContain("solo lectura");
     expect(rendered.container.textContent).toContain("org-1");
     const banner = rendered.container.querySelector('[role="alert"]');
     expect(banner).not.toBeNull();
-    const terminarBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Terminar impersonación"));
+    const terminarBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Terminar sesión"));
     expect(terminarBtn).toBeDefined();
+  });
+
+  it("aparece en cuanto se entra a una cuenta (sin esperar al sondeo), con su nombre, y un fallo al terminar se avisa", async () => {
+    let abierta = false;
+    const sesion = { id: "s1", organizationId: "org-1", reason: "x", actorEmail: null, startedAtMs: 0, expiresAtMs: 0, activa: true, remainingMs: 60_000 };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url.endsWith("/terminar")) return { ok: false, status: 500, json: async () => ({}) } as unknown as Response;
+        if (url.endsWith("/superadmin/organizations")) return jsonResponse({ organizations: [{ id: "org-1", name: "Taquería El Faro" }] });
+        return jsonResponse({ available: true, session: abierta ? sesion : null });
+      }),
+    );
+    rendered = renderComponent(
+      <>
+        <Toaster />
+        <ImpersonacionBanner apiBaseUrl="https://api.test" token="tok-123" />
+      </>,
+    );
+    await esperar();
+    expect(rendered.container.querySelector('[role="alert"]')).toBeNull();
+    abierta = true;
+    act(() => anunciarEntradaCuenta());
+    await esperar();
+    await esperar();
+    expect(rendered.container.querySelector('[role="alert"]')?.textContent).toContain("Dentro de Taquería El Faro");
+    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Terminar sesión")!);
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 30));
+    });
+    expect(rendered.container.textContent).toContain("Sigue abierta");
   });
 
   it("no revienta cuando el fetch falla -- simplemente no muestra el banner", async () => {

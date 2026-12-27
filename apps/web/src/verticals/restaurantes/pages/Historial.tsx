@@ -33,6 +33,7 @@ import { AlertTriangle, CalendarDays, ChevronDown, Search, Store } from "lucide-
 import { etiquetaFolio, fetchOrders, ORDER_STATUS_LABELS, updateOrderStatus } from "../lib/orders-client.ts";
 import type { OrderStatus, OrderSummary } from "../lib/orders-client.ts";
 import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
+import { usePedidoAbierto } from "../lib/use-pedido-abierto.ts";
 import { BotonExportar } from "../components/BotonExportar.tsx";
 import { urlExportarHistorial } from "../lib/exportar-client.ts";
 import { fetchAdminBranches } from "../lib/branches-client.ts";
@@ -53,7 +54,7 @@ const PERIODOS: ReadonlyArray<{ readonly id: string; readonly clave: Clave; read
 ];
 const BUSQUEDA_MIN = 2;
 
-const ALL_STATUSES: readonly OrderStatus[] = ["pending", "preparando", "en_camino", "entregado", "cancelado", "completado", "problema"];
+const ALL_STATUSES: readonly OrderStatus[] = ["pending", "preparando", "listo_para_recoger", "en_camino", "entregado", "no_recogido", "cancelado", "completado", "problema"];
 
 export function HistorialPage({ apiBaseUrl, token, propertyId, role }: RestaurantesShellContext) {
   const t = useT(restaurantesComun, restaurantesHistorial);
@@ -76,7 +77,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
   const [accionError, setAccionError] = useState<string | null>(null);
   const [accionId, setAccionId] = useState<string | null>(null);
   // Clic en una fila = detalle del pedido a pagina completa (como el original); «Volver» regresa a la lista con los mismos filtros.
-  const [detalleId, setDetalleId] = useState<string | null>(null);
+  const { detalleId, abrir: abrirPedido, cambiar: cambiarPedido, cerrar: cerrarDetalle } = usePedidoAbierto();
   const [historialDe, setHistorialDe] = useState<OrderSummary | null>(null);
   const { pedirTexto, dialogo } = useConfirm();
   // Generacion de la carga vigente (QA-restaurantes-R1-botones-06/07): cambiar un filtro la incrementa y una respuesta de una
@@ -200,8 +201,8 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
           propertyId={propertyId}
           orderId={detalleId}
           repartidores={null}
-          onVolver={() => setDetalleId(null)}
-          onSelect={setDetalleId}
+          onVolver={cerrarDetalle}
+          onSelect={cambiarPedido}
           onHistorial={setHistorialDe}
         />
         <HistorialPedidoDialogo
@@ -318,7 +319,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
           <CardHeader className="pb-2">
             <CardTitle className="sr-only">{t("restaurantes.historial.ordenes")}</CardTitle>
             <p className="text-xs tabular-nums text-muted-foreground" data-testid="historial-conteo">
-              {orders.length === 0 ? t("restaurantes.historial.ceroPedidos") : t(nextCursor ? "restaurantes.historial.hayMas" : "restaurantes.historial.mostrando", { n: orders.length })}
+              {loading && orders.length === 0 ? "\u00a0" : orders.length === 0 ? t("restaurantes.historial.ceroPedidos") : t(nextCursor ? "restaurantes.historial.hayMas" : "restaurantes.historial.mostrando", { n: orders.length })}
             </p>
           </CardHeader>
           <CardContent className="p-0">
@@ -329,7 +330,7 @@ export function HistorialPage({ apiBaseUrl, token, propertyId, role }: Restauran
               estado={loading && orders.length === 0 ? "loading" : orders.length === 0 ? "empty" : "ok"}
               vacio={{ titulo: t("restaurantes.historial.vacioTitulo"), mensaje: t("restaurantes.historial.vacioMensaje") }}
               paginacion={false}
-              onFilaClick={(o) => setDetalleId(o.id)}
+              onFilaClick={(o) => abrirPedido(o.id)}
               columnas={[
                 {
                   id: "cliente",

@@ -19,7 +19,7 @@ function resumen(desde: string, hasta: string, alcance: string) {
   const porMetodo = (e: number, t: number, tr: number) => ({ efectivo: e, tarjeta: t, transferencia: tr, sin_dato: 0 });
   const dias = [
     { dia: dia(0), propertyId: PROP.id, pedidos: 18, porMetodo: porMetodo(182_000, 95_500, 41_000), cobradoCentavos: 318_500, propinaCentavos: 12_000, cierreCentavos: null, diferenciaCierreCentavos: null, softrestaurantCentavos: null, diferenciaSrCentavos: null, plataformasBrutoCentavos: null },
-    { dia: dia(1), propertyId: PROP.id, pedidos: 22, porMetodo: porMetodo(201_000, 120_000, 52_500), cobradoCentavos: 373_500, propinaCentavos: 15_500, cierreCentavos: 373_500, diferenciaCierreCentavos: 0, softrestaurantCentavos: 512_000, diferenciaSrCentavos: 138_500, plataformasBrutoCentavos: lotes.length > 0 ? 96_000 : null },
+    { dia: dia(1), propertyId: PROP.id, pedidos: 22, porMetodo: porMetodo(201_000, 120_000, 52_500), cobradoCentavos: 373_500, propinaCentavos: 15_500, cierreCentavos: 373_500, diferenciaCierreCentavos: 0, softrestaurantCentavos: 512_000, diferenciaSrCentavos: -138_500, plataformasBrutoCentavos: lotes.length > 0 ? 96_000 : null },
   ];
   const apps = lotes.reduce((s, l) => s + l.brutoCentavos, 0);
   return {

@@ -94,7 +94,7 @@ describe("<HistorialDiaTab />", () => {
     expect(t).toContain("Marisol Pech");
     expect(t).toContain("Luis Uc");
     expect(t).toContain("Efectivo a rendir");
-    expect(t).toContain("$150.00 MXN");
+    expect(t).toContain("$150.00");
     expect(t).toContain("1 pedido pagado en efectivo");
     expect(t).toContain("Hay pedidos sin método de pago registrado");
     expect(f).toHaveBeenCalledTimes(1);

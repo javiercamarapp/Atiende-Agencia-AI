@@ -26,7 +26,7 @@
 }
 
 /* ---- 2. Barra «en vivo» -----------------------------------------------------------------------------------------------
- * Ancho completo; escritorio: una sola linea (las cifras se desplazan si no caben, nunca envuelven); < 768: dos lineas de cifras.
+ * Ancho completo; escritorio: una linea; ventana mediana (hasta 1280): las cifras bajan de renglon si no caben; < 768: dos columnas de cifras.
  * Cada cifra es un boton (abre su filtro en el mapa) de 32 px con etiqueta 11.5 y valor 13/700. «sin dato» va en gris, nunca 0. */
 .at-envivo {
   display: flex;
@@ -64,6 +64,8 @@
   list-style: none;
   scrollbar-width: none;
 }
+/* Ventana mediana: las cifras bajan de renglón en vez de cortarse. */
+@media (min-width: 768px) and (max-width: 1280px) { .at-envivo { border-radius: 20px; } .at-envivo-cifras { flex-wrap: wrap; } }
 .at-envivo-cifra {
   display: inline-flex;
   align-items: baseline;

@@ -47,37 +47,37 @@ function serializeCustomer(cust: CustomerListItem, minima: boolean, conGasto: bo
   };
 }
 
-function parseProcedencia(raw: string | undefined): string | undefined {
+export function parseProcedencia(raw: string | undefined): string | undefined {
   if (raw === undefined || raw === "") return undefined;
   if (!esProcedenciaValida(raw)) throw Errors.validation("procedencia: se esperaba una fuente en minusculas (letras, numeros y guion bajo).");
   return raw;
 }
 
-function parseSegmento(raw: string | undefined): CustomerSegmento | undefined {
+export function parseSegmento(raw: string | undefined): CustomerSegmento | undefined {
   if (raw === undefined || raw === "") return undefined;
   if (!(CUSTOMER_SEGMENTOS as readonly string[]).includes(raw)) throw Errors.validation(`segmento: se esperaba uno de ${CUSTOMER_SEGMENTOS.join(", ")}.`);
   return raw as CustomerSegmento;
 }
 
-function parseOrden(raw: string | undefined): CustomerOrdenCartera | undefined {
+export function parseOrden(raw: string | undefined): CustomerOrdenCartera | undefined {
   if (raw === undefined || raw === "") return undefined;
   if (!(CUSTOMER_ORDENES as readonly string[]).includes(raw)) throw Errors.validation(`orden: se esperaba uno de ${CUSTOMER_ORDENES.join(", ")}.`);
   return raw as CustomerOrdenCartera;
 }
 
-function parseNivel(raw: string | undefined): CustomerTier | undefined {
+export function parseNivel(raw: string | undefined): CustomerTier | undefined {
   if (raw === undefined || raw === "") return undefined;
   if (!(CUSTOMER_TIERS as readonly string[]).includes(raw)) throw Errors.validation(`nivel: se esperaba uno de ${CUSTOMER_TIERS.join(", ")}.`);
   return raw as CustomerTier;
 }
 
-function parseFrecuencia(raw: string | undefined): CustomerFrecuencia | undefined {
+export function parseFrecuencia(raw: string | undefined): CustomerFrecuencia | undefined {
   if (raw === undefined || raw === "") return undefined;
   if (!(CUSTOMER_FRECUENCIAS as readonly string[]).includes(raw)) throw Errors.validation(`frecuencia: se esperaba uno de ${CUSTOMER_FRECUENCIAS.join(", ")}.`);
   return raw as CustomerFrecuencia;
 }
 
-function parseInactivoDias(raw: string | undefined): number | undefined {
+export function parseInactivoDias(raw: string | undefined): number | undefined {
   if (raw === undefined || raw === "") return undefined;
   const n = Number(raw);
   if (!/^\d+$/.test(raw) || !Number.isInteger(n) || n < 1 || n > 3650) throw Errors.validation("inactivoDias: se esperaba un entero entre 1 y 3650.");

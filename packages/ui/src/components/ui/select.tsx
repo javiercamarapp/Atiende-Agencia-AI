@@ -30,7 +30,7 @@ const SelectTrigger = React.forwardRef<React.ElementRef<typeof SelectPrimitive.T
       className={cn(
         campoBase,
         "flex items-center justify-between gap-2 py-0 text-left data-[placeholder]:text-muted-foreground",
-        size === "sm" ? "h-[var(--control-sm)]" : "h-[var(--control-md)]",
+        size === "sm" ? "h-[var(--control-sm)]" : "h-[var(--h-ctl)]",
         className,
       )}
       {...props}

@@ -34,7 +34,7 @@ export const restaurantesAutopiloto = {
   "restaurantes.autopiloto.aprob.vacio": "No hay nada por aprobar.",
   "restaurantes.autopiloto.aprob.errorDecision": "No se pudo aplicar la decisión.",
   "restaurantes.autopiloto.aprob.pedidoNum": "Pedido #{numero}",
-  "restaurantes.autopiloto.aprob.espera": "Espera hace {tiempo}",
+  "restaurantes.autopiloto.aprob.espera": "Esperando {tiempo}",
   "restaurantes.autopiloto.aprob.menosDeUnMinuto": "menos de 1 minuto",
   "restaurantes.autopiloto.aprob.minutos": "{min} min",
   "restaurantes.autopiloto.aprob.yaSeAviso": " · ya se avisó al dueño",

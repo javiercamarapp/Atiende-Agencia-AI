@@ -22,6 +22,13 @@ export interface ResultadoBusqueda {
   readonly to: string;
 }
 
+/** Pantalla fuera del menu que tambien se puede buscar. */
+export interface DestinoBusqueda {
+  readonly titulo: string;
+  readonly detalle?: string;
+  readonly to: string;
+}
+
 export type GrupoRemoto = "clientes" | "pedidos" | "productos";
 
 export type RespuestaBusquedaRemota =
@@ -32,6 +39,8 @@ export interface BuscadorGlobalProps {
   readonly abierto: boolean;
   readonly onOpenChange: (abierto: boolean) => void;
   readonly sections: readonly SidebarSection[];
+  /** Destinos que no son del menu (cuenta, pestañas de una consola): solo aparecen al escribir. */
+  readonly destinos?: readonly DestinoBusqueda[];
   readonly buscarRemoto?: (q: string, senal: AbortSignal) => Promise<RespuestaBusquedaRemota>;
 }
 
@@ -43,8 +52,8 @@ export function sinAcentos(s: string): string {
   return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().trim();
 }
 
-/** Pantallas del menu cuyo nombre o grupo contiene la consulta (sin acentos); sin consulta, todas. Sin duplicados por ruta. */
-export function filtrarPantallas(sections: readonly SidebarSection[], q: string): ResultadoBusqueda[] {
+/** Pantallas del menu cuyo nombre o grupo contiene la consulta (sin acentos); sin consulta, todas las del menu. Sin duplicados por ruta. */
+export function filtrarPantallas(sections: readonly SidebarSection[], q: string, destinos: readonly DestinoBusqueda[] = []): ResultadoBusqueda[] {
   const n = sinAcentos(q);
   const vistos = new Set<string>();
   const salida: ResultadoBusqueda[] = [];
@@ -60,6 +69,13 @@ export function filtrarPantallas(sections: readonly SidebarSection[], q: string)
       }
     }
   }
+  if (n) {
+    for (const d of destinos) {
+      if (vistos.has(d.to) || !sinAcentos(`${d.titulo} ${d.detalle ?? ""}`).includes(n)) continue;
+      vistos.add(d.to);
+      salida.push({ id: d.to, titulo: d.titulo, detalle: d.detalle, to: d.to });
+    }
+  }
   return salida;
 }
 
@@ -68,7 +84,7 @@ type EstadoRemoto = { fase: "inactivo" } | { fase: "buscando" } | { fase: "listo
 const ICONO_GRUPO = { clientes: User, pedidos: Receipt, productos: Package } as const;
 const TITULO_GRUPO = { clientes: "shell.buscar.clientes", pedidos: "shell.buscar.pedidos", productos: "shell.buscar.productos" } as const;
 
-export function BuscadorGlobal({ abierto, onOpenChange, sections, buscarRemoto }: BuscadorGlobalProps) {
+export function BuscadorGlobal({ abierto, onOpenChange, sections, destinos, buscarRemoto }: BuscadorGlobalProps) {
   const t = useT(shell);
   const [q, setQ] = React.useState("");
   const [remoto, setRemoto] = React.useState<EstadoRemoto>({ fase: "inactivo" });
@@ -112,7 +128,7 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, buscarRemoto }
     };
   }, [q, abierto, hayRemoto]);
 
-  const pantallas = filtrarPantallas(sections, q).slice(0, 8);
+  const pantallas = filtrarPantallas(sections, q, destinos).slice(0, 8);
   const cerrar = () => onOpenChange(false);
   const grupoRemoto = (g: GrupoRemoto) => {
     if (remoto.fase !== "listo") return null;
@@ -137,7 +153,7 @@ export function BuscadorGlobal({ abierto, onOpenChange, sections, buscarRemoto }
     );
   };
   const hayRemotos = remoto.fase === "listo" && (["clientes", "pedidos", "productos"] as const).some((g) => (remoto.grupos[g] ?? []).length > 0);
-  const sinNada = q.trim().length > 0 && pantallas.length === 0 && !hayRemotos && remoto.fase !== "buscando";
+  const sinNada = q.trim().length > 0 && pantallas.length === 0 && !hayRemotos && (remoto.fase === "listo" || remoto.fase === "inactivo");
 
   return (
     <Modal open={abierto} onOpenChange={onOpenChange} titulo={t("shell.buscar.titulo")} tamano="md" notaPie={t("shell.buscar.ayuda")}>

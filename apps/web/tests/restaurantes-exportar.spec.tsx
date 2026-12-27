@@ -3,6 +3,7 @@
 // R-17 en la web: botón "Exportar" de Historial y Clientes. Cada caso afirma el EFECTO: a qué URL real se llama (con los filtros vigentes de la
 // pantalla), que solo se ofrezca a owner/admin, que se entregue el archivo al navegador con el nombre que manda el servidor, y que un error del
 // servidor (p. ej. 413 por pasar del tope de filas) se muestre con su mensaje en vez de descargar nada.
+import { MemoryRouter } from "react-router-dom";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from "vitest";
 import { ClientesListPage } from "../src/verticals/restaurantes/pages/Clientes.tsx";
@@ -70,7 +71,7 @@ describe("URLs de exportacion (puras)", () => {
   });
   it("Clientes: la busqueda viaja codificada", () => {
     expect(urlExportarClientes(API, "p1", "csv")).toBe(`${API}/v1/restaurantes/p1/admin/exportar/clientes?formato=csv`);
-    expect(urlExportarClientes(API, "p1", "pdf", "Ñandú & co")).toBe(`${API}/v1/restaurantes/p1/admin/exportar/clientes?formato=pdf&search=%C3%91and%C3%BA+%26+co`);
+    expect(urlExportarClientes(API, "p1", "pdf", { search: "Ñandú & co", nivel: undefined, inactivoDias: 30 })).toBe(`${API}/v1/restaurantes/p1/admin/exportar/clientes?formato=pdf&search=%C3%91and%C3%BA+%26+co&inactivoDias=30`);
   });
 });
 
@@ -147,7 +148,7 @@ describe("pantallas: el boton exporta con los filtros VIGENTES", () => {
       return respuesta({ status: 200, body: { orders: [], nextCursor: null } });
     });
     vi.stubGlobal("fetch", f);
-    rendered = renderComponent(<HistorialPage {...ctx("owner")} />);
+    rendered = renderComponent(<MemoryRouter><HistorialPage {...ctx("owner")} /></MemoryRouter>);
     await settle();
     const estado = document.getElementById("restaurantes-historial-estado") as HTMLElement;
     elegirValor(estado, "entregado");
@@ -169,7 +170,7 @@ describe("pantallas: el boton exporta con los filtros VIGENTES", () => {
 
   it("Historial para staff de piso: no hay boton Exportar", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => respuesta({ status: 200, body: { orders: [], nextCursor: null } })));
-    rendered = renderComponent(<HistorialPage {...ctx("staff")} />);
+    rendered = renderComponent(<MemoryRouter><HistorialPage {...ctx("staff")} /></MemoryRouter>);
     await settle();
     expect(texto()).not.toContain("Exportar");
   });

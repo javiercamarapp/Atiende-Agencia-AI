@@ -12,7 +12,7 @@
 // avisos persistentes y FormField/Input/NativeSelect/Textarea para los formularios.
 import { useCallback, useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, NativeSelect, PageContainer, PageHeader, StatusBadge, Textarea, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, NativeSelect, PageContainer, PageHeader, StatusBadge, Textarea, Table, TableBody, TableCell, TableHead, TableHeader, TableRow, useConfirm } from "@atiende/ui";
 import {
   DERECHO_ETIQUETA,
   ESTADO_ARCO_ETIQUETA,
@@ -85,6 +85,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
   const [accionError, setAccionError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [dias, setDias] = useState<Record<string, string>>({});
+  const [erroresDias, setErroresDias] = useState<Record<string, string>>({});
   const [claseBloqueo, setClaseBloqueo] = useState("");
   const [motivoBloqueo, setMotivoBloqueo] = useState("");
   const [titulo, setTitulo] = useState("");
@@ -106,6 +107,8 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
     void cargar();
   }, [cargar]);
 
+  const { confirmar, dialogo } = useConfirm();
+
   async function ejecutar(accion: () => Promise<unknown>): Promise<boolean> {
     setOcupado(true);
     setAccionError(null);
@@ -119,6 +122,17 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
     } finally {
       setOcupado(false);
     }
+  }
+
+  /** Quitar un bloqueo legal permite que esos datos se borren: siempre se confirma. */
+  async function liberar(b: { readonly id: string; readonly claseDato: string | null }) {
+    const ok = await confirmar({
+      titulo: "¿Quitar este bloqueo?",
+      descripcion: `${etiquetaClase(b.claseDato)}: estos datos podrán borrarse cuando cumplan su plazo. Quítalo solo si el caso legal ya se cerró.`,
+      confirmar: "Quitar bloqueo",
+      tono: "danger",
+    });
+    if (ok) await ejecutar(() => llamarJson(fetch, `${base}/bloqueos/${b.id}/liberar`, token, { method: "POST", body: {} }));
   }
 
   if (prohibido) return <EstadoError mensaje="Solo los dueños y administradores pueden administrar la privacidad." />;
@@ -154,7 +168,12 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
   const vigente = avisos.find((a) => a.vigente);
 
   function guardarPolitica(p: Politica) {
-    const n = Number(dias[p.claseDato] ?? p.diasEfectivos);
+    // Vacio no es 0: se pide un entero dentro del rango de la clase antes de enviar nada.
+    const texto = (dias[p.claseDato] ?? String(p.diasEfectivos)).trim();
+    const n = Number(texto);
+    const valido = /^\d+$/.test(texto) && n >= p.minimoDias && n <= p.maximoDias;
+    setErroresDias({ ...erroresDias, [p.claseDato]: valido ? "" : `Escribe un número entero de ${p.minimoDias} a ${p.maximoDias}.` });
+    if (!valido) return;
     return ejecutar(() => llamarJson(fetch, `${base}/retencion/${p.claseDato}`, token, { method: "PUT", body: { dias: n } }));
   }
 
@@ -260,7 +279,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
                 </div>
                 {editable && (
                   <div className="flex flex-wrap items-end gap-2">
-                    <FormField label="Días" id={idCampo}>
+                    <FormField label="Días" id={idCampo} error={erroresDias[p.claseDato] || undefined}>
                       <Input type="number" min={p.minimoDias} max={p.maximoDias} value={dias[p.claseDato] ?? String(p.diasEfectivos)} onChange={(e) => setDias({ ...dias, [p.claseDato]: e.target.value })} className="w-28" />
                     </FormField>
                     <Button type="button" disabled={ocupado} onClick={() => void guardarPolitica(p)}>
@@ -318,7 +337,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
                     </span>
                   </span>
                   {b.activo && (
-                    <Button type="button" variant="outline" disabled={ocupado} onClick={() => void ejecutar(() => llamarJson(fetch, `${base}/bloqueos/${b.id}/liberar`, token, { method: "POST", body: {} }))}>
+                    <Button type="button" variant="outline" disabled={ocupado} onClick={() => void liberar(b)}>
                       Liberar
                     </Button>
                   )}
@@ -433,6 +452,7 @@ export function PrivacidadOrganizacionPage({ apiBaseUrl, token, notaVertical }: 
           </form>
         </CardContent>
       </Card>
+      {dialogo}
     </PageContainer>
   );
 }

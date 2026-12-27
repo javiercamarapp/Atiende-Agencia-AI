@@ -70,11 +70,11 @@ const boton = (t: string) => Array.from(rendered!.container.querySelectorAll("bu
 
 describe("formato", () => {
   it("dinero desde centavos enteros, sin dato = guion, y pesos -> centavos exactos", () => {
-    expect(formatoMxn(123456)).toBe("$1,234.56 MXN");
-    expect(formatoMxn(0)).toBe("$0.00 MXN");
+    expect(formatoMxn(123456)).toBe("$1,234.56");
+    expect(formatoMxn(0)).toBe("$0.00");
     expect(formatoMxn(null)).toBe("—");
     expect(formatoPct(null)).toBe("—");
-    expect(formatoPct(0)).toBe("0%");
+    expect(formatoPct(0)).toBe("0 %");
     expect(formatoMs(950)).toBe("950 ms");
     expect(formatoMs(1500)).toBe("1.5 s");
     expect(pesosACentavos("500")).toBe(50000);
@@ -93,15 +93,15 @@ describe("<PestanaIndicadores />", () => {
     await pintar(stub({}));
     const t = texto();
     expect(t).toContain("Hoy es 10 mar");
-    expect(t).toContain("$40.00 MXN"); // costo del dia (4000 centavos)
-    expect(t).toContain("$1,234.56 MXN"); // costo del mes
+    expect(t).toContain("$40.00"); // costo del dia (4000 centavos)
+    expect(t).toContain("$1,234.56"); // costo del mes
     expect(t).not.toContain("ElevenLabs");
     expect(t).toContain("Teléfono 1");
     expect(t).toContain("950 ms");
     expect(t).toContain("7:10"); // duracion promedio 430 s
-    expect(t).toContain("33% de las llamadas");
+    expect(t).toContain("33 % de las llamadas");
     expect(t).toContain("la IA de texto de todas las sucursales");
-    expect(t).toContain("$60.00 MXN");
+    expect(t).toContain("$60.00");
     expect(rendered!.container.querySelectorAll("[data-dia]")).toHaveLength(2);
     expect(rendered!.container.querySelector("[data-dia]")!.getAttribute("data-dia")).toBe("2026-03-10"); // mas reciente primero
   });
@@ -157,8 +157,8 @@ describe("<PestanaIndicadores />", () => {
     await pintar(f);
     expect(f.mock.calls.some(([u, i]) => u === `${BASE}/alertas/evaluar` && (i as RequestInit).method === "POST")).toBe(true);
     const avisos = rendered!.container.querySelector('[data-testid="alertas-hoy"]')!.textContent!;
-    expect(avisos).toContain("$100.00 MXN");
-    expect(avisos).toContain("$80.00 MXN");
+    expect(avisos).toContain("$100.00");
+    expect(avisos).toContain("$80.00");
     expect(rendered!.container.querySelector('[data-testid="alertas-recientes"]')!.textContent).toContain("50%");
     // Solo avisos internos: ninguna llamada fuera de los endpoints de voz de la API.
     expect(f.mock.calls.every(([u]) => String(u).startsWith(BASE))).toBe(true);
@@ -222,7 +222,7 @@ describe("<PestanaIndicadores /> llamadas no contestadas por el personal (desbor
     expect(t).toContain("5");
     expect(t).toContain("3");
     expect(t).toContain("60% de esas llamadas");
-    expect(t).toContain("$650.50 MXN");
+    expect(t).toContain("$650.50");
     expect(t).toContain("1.1 s");
     expect(t).toContain("Dentro del objetivo de 1.5 s");
     expect(t).toContain("normal 600 ms");
@@ -238,7 +238,7 @@ describe("<PestanaIndicadores /> llamadas no contestadas por el personal (desbor
     const t = seccion();
     expect(t).toContain("Sin llamadas no contestadas en el periodo.");
     expect(t).toContain("Sin tiempos medidos en el periodo.");
-    expect(t).toContain("$0.00 MXN"); // las ventas son una suma verificable: 0 pedidos = $0, no un dato faltante
+    expect(t).toContain("$0.00"); // las ventas son una suma verificable: 0 pedidos = $0, no un dato faltante
   });
 
   it.each([
@@ -248,7 +248,7 @@ describe("<PestanaIndicadores /> llamadas no contestadas por el personal (desbor
     await pintar(stub({ desborde }));
     expect(rendered!.container.querySelector('[data-testid="kpi-desborde-no-disponible"]')?.textContent).toMatch(/Todavía no está activo en tu cuenta/);
     expect(texto()).toContain("Mes en curso");
-    expect(texto()).toContain("$1,234.56 MXN");
+    expect(texto()).toContain("$1,234.56");
   });
 
   it("un error real de la seccion se muestra con Reintentar y no tumba los demas indicadores", async () => {

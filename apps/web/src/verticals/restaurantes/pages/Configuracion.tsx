@@ -18,7 +18,7 @@
 // inventar sin dirección explícita.
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, Selector, PageContainer, PageHeader, useConfirm, StatusBadge, FormField, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Input, Label, Selector, notify, PageContainer, PageHeader, useConfirm, StatusBadge, FormField, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";
 import { Clock, MapPin, MessageCircle, Trash2 } from "lucide-react";
@@ -27,6 +27,7 @@ import type { BranchTimezoneConfig, KnownZone, WhatsappChannelConfig } from "../
 import { AvisoEnCaminoTarjeta } from "../components/AvisoEnCaminoTarjeta.tsx";
 import { DatosTransferenciaTarjeta } from "../components/DatosTransferenciaTarjeta.tsx";
 import { AgenteWhatsappSeccion } from "./AgenteWhatsappSeccion.tsx";
+import { validarPar } from "../lib/coordenadas.ts";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const STAFF_INVITE_ROLES: ReadonlySet<string> = new Set(["owner", "admin"]);
@@ -65,6 +66,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
   const [zoneName, setZoneName] = useState("");
   const [zoneLat, setZoneLat] = useState("");
   const [zoneLng, setZoneLng] = useState("");
+  const [erroresZona, setErroresZona] = useState<{ readonly nombre?: string | null; readonly lat?: string | null; readonly lng?: string | null }>({});
   const [creatingZone, setCreatingZone] = useState(false);
   const [deletingZoneId, setDeletingZoneId] = useState<string | null>(null);
 
@@ -73,6 +75,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
   const [savingZonaHoraria, setSavingZonaHoraria] = useState(false);
   const [zonaHorariaSaved, setZonaHorariaSaved] = useState(false);
 
+  /** Solo de la carga: su «Reintentar» vuelve a leer. Un guardado fallido sale como aviso y lo escrito se queda. */
   const [error, setError] = useState<string | null>(null);
 
   async function load() {
@@ -102,13 +105,12 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     e.preventDefault();
     setSavingWhatsapp(true);
     setWhatsappSaved(false);
-    setError(null);
     try {
       const updated = await updateWhatsappConfig(fetch, apiBaseUrl, token, propertyId, phoneNumberId.trim());
       setWhatsapp(updated);
       setWhatsappSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.configuracion.error.whatsapp"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.configuracion.error.whatsapp"));
     } finally {
       setSavingWhatsapp(false);
     }
@@ -118,13 +120,12 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     e.preventDefault();
     setSavingZonaHoraria(true);
     setZonaHorariaSaved(false);
-    setError(null);
     try {
       const updated = await updateBranchTimezone(fetch, apiBaseUrl, token, propertyId, zonaHorariaSelect === SIN_CONFIGURAR ? null : zonaHorariaSelect);
       setZonaHoraria(updated);
       setZonaHorariaSaved(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.configuracion.error.zonaHoraria"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.configuracion.error.zonaHoraria"));
     } finally {
       setSavingZonaHoraria(false);
     }
@@ -132,11 +133,11 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
 
   async function handleCreateZone(e: FormEvent) {
     e.preventDefault();
-    const lat = Number(zoneLat);
-    const lng = Number(zoneLng);
-    if (!zoneName.trim() || !Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const { lat, lng, errorLat, errorLng } = validarPar(zoneLat, zoneLng);
+    const faltan = { nombre: zoneName.trim() ? null : t("restaurantes.configuracion.zonas.faltaNombre"), lat: errorLat ?? (lat === null ? t("restaurantes.configuracion.zonas.faltaCoordenada") : null), lng: errorLng ?? (lng === null ? t("restaurantes.configuracion.zonas.faltaCoordenada") : null) };
+    setErroresZona(faltan);
+    if (faltan.nombre || faltan.lat || faltan.lng || lat === null || lng === null) return;
     setCreatingZone(true);
-    setError(null);
     try {
       const created = await createKnownZone(fetch, apiBaseUrl, token, propertyId, { name: zoneName.trim(), lat, lng });
       setZonas((prev) => (prev ? [created, ...prev] : [created]));
@@ -144,7 +145,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
       setZoneLat("");
       setZoneLng("");
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.configuracion.error.agregarZona"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.configuracion.error.agregarZona"));
     } finally {
       setCreatingZone(false);
     }
@@ -159,12 +160,11 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     });
     if (!ok) return;
     setDeletingZoneId(zone.id);
-    setError(null);
     try {
       await deleteKnownZone(fetch, apiBaseUrl, token, propertyId, zone.id);
       setZonas((prev) => (prev ? prev.filter((z) => z.id !== zone.id) : prev));
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.configuracion.error.quitarZona"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.configuracion.error.quitarZona"));
     } finally {
       setDeletingZoneId(null);
     }
@@ -275,15 +275,15 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleCreateZone} className="grid grid-cols-2 items-end gap-2">
-            <FormField label={t("restaurantes.configuracion.zonas.nombre")} className="col-span-2">
+          <form onSubmit={handleCreateZone} noValidate className="grid grid-cols-2 items-start gap-2">
+            <FormField label={t("restaurantes.configuracion.zonas.nombre")} error={erroresZona.nombre} className="col-span-2">
               {/* // i18n-ignorar: ejemplo de colonia (dato), igual en ingles */}
               <Input id="config-zona-nombre" value={zoneName} onChange={(e) => setZoneName(e.target.value)} placeholder="Altabrisa" required />
             </FormField>
-            <FormField label={t("restaurantes.configuracion.zonas.latitud")}>
+            <FormField label={t("restaurantes.configuracion.zonas.latitud")} error={erroresZona.lat}>
               <Input id="config-zona-lat" value={zoneLat} onChange={(e) => setZoneLat(e.target.value)} placeholder="21.0619" required />
             </FormField>
-            <FormField label={t("restaurantes.configuracion.zonas.longitud")}>
+            <FormField label={t("restaurantes.configuracion.zonas.longitud")} error={erroresZona.lng}>
               <Input id="config-zona-lng" value={zoneLng} onChange={(e) => setZoneLng(e.target.value)} placeholder="-89.6216" required />
             </FormField>
             <Button type="submit" variant="outline" loading={creatingZone} className="col-span-2 justify-self-start">

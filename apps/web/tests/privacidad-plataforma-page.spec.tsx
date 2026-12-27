@@ -138,6 +138,19 @@ describe("PrivacidadOrganizacionPage", () => {
     expect(calls).toEqual([{ url: "https://api.test/v1/privacidad/retencion/restaurantes_whatsapp_conversaciones", method: "PUT", body: { dias: 90 } }]);
   });
 
+  it.each(["", "0", "29", "1096", "30.5"])("días «%s»: no se envía nada y el aviso sale junto al campo", async (valor) => {
+    const calls = stubOrg(RESUMEN_ORG);
+    rendered = renderComponent(<PrivacidadOrganizacionPage apiBaseUrl="https://api.test" token="tok" />);
+    await esperar();
+    const input = rendered.container.querySelector<HTMLInputElement>('input[type="number"]')!;
+    changeValue(input, valor);
+    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Guardar")!);
+    await esperar();
+    expect(calls).toEqual([]);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(rendered.container.textContent).toContain("Escribe un número entero de 30 a 1095.");
+  });
+
   it("solo la clase que ejecuta la plataforma es editable (la del vertical no tiene campo ni boton)", async () => {
     stubOrg(RESUMEN_ORG);
     rendered = renderComponent(<PrivacidadOrganizacionPage apiBaseUrl="https://api.test" token="tok" />);
@@ -160,11 +173,17 @@ describe("PrivacidadOrganizacionPage", () => {
     expect(calls).toEqual([{ url: "https://api.test/v1/privacidad/bloqueos", method: "POST", body: { claseDato: null, motivo: "Requerimiento de autoridad nuevo" } }]);
   });
 
-  it("liberar un bloqueo activo manda POST a /liberar", async () => {
+  it("liberar un bloqueo activo pide confirmación y manda POST a /liberar", async () => {
     const calls = stubOrg(RESUMEN_ORG);
     rendered = renderComponent(<PrivacidadOrganizacionPage apiBaseUrl="https://api.test" token="tok" />);
     await esperar();
     click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Liberar")!);
+    await esperar();
+    // Es un bloqueo legal: nada sale al servidor hasta confirmar.
+    expect(calls).toEqual([]);
+    const dialogo = document.body.querySelector('[role="alertdialog"]')!;
+    expect(dialogo.textContent).toContain("podrán borrarse");
+    click([...dialogo.querySelectorAll("button")].find((b) => b.textContent === "Quitar bloqueo")!);
     await esperar();
     expect(calls[0]).toEqual({ url: "https://api.test/v1/privacidad/bloqueos/h1/liberar", method: "POST", body: {} });
   });

@@ -9,6 +9,7 @@ import { ConfirmDialog, notify, useT } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminOrganizaciones } from "@atiende/ui/i18n/superadmin/organizaciones";
 import { cuentaPropia, entrarAlPanel } from "../../lib/entrar-panel.ts";
+import { anunciarEntradaCuenta } from "../lib/entrada-cuenta.ts";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { MOTIVO_IMPERSONACION_MINIMO } from "../lib/organizaciones.ts";
 
@@ -34,6 +35,7 @@ export function useEntrarOrganizacion(apiBaseUrl: string, token: string): { read
         notify.error(err instanceof Error ? err.message : t("superadmin.organizaciones.entrar.error"));
         throw err;
       }
+      anunciarEntradaCuenta();
       notify.success(t("superadmin.organizaciones.entrar.abierta", { nombre: objetivo.nombre }));
       setObjetivo(null);
       navigate("/superadmin/organizaciones?tab=entradas");

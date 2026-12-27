@@ -11,7 +11,7 @@
 // sin credencial en el servidor dice "no disponible: falta GEMINI_API_KEY" en vez de simular.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { KeyboardEvent } from "react";
-import { BookOpen, CheckCircle2, Circle, PlayCircle, Wrench } from "lucide-react";
+import { BookOpen, CheckCircle2, Circle, Lock, PlayCircle, Wrench } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Selector, Textarea, VistaPreviaLlamada, StatusBadge, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesAgenteVoz } from "@atiende/ui/i18n/restaurantes/agenteVoz";
@@ -77,7 +77,19 @@ export interface AgenteVozPageProps extends RestaurantesShellContext {
   readonly entornoVoz?: EntornoVoz;
 }
 
-export function AgenteVozPage({ apiBaseUrl, token, propertyId, role, nombreSucursal, crearAudio, entornoVoz }: AgenteVozPageProps) {
+/** Configurar el agente es de dueño o administrador (el servidor lo exige): a los demas se les dice, sin pedir datos que van a rechazarse. */
+export function AgenteVozPage(props: AgenteVozPageProps) {
+  const t = useT(restaurantesAgenteVoz);
+  if (props.role === "owner" || props.role === "admin") return <AgenteVozContenido {...props} />;
+  return (
+    <PageContainer padding="none">
+      <PageHeader titulo={t("restaurantes.agenteVoz.titulo")} />
+      <EstadoVacio icon={Lock} titulo={t("restaurantes.agenteVoz.sinAcceso")} mensaje={t("restaurantes.agenteVoz.soloGestion")} />
+    </PageContainer>
+  );
+}
+
+function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursal, crearAudio, entornoVoz }: AgenteVozPageProps) {
   const t = useT(restaurantesAgenteVoz);
   const [pestana, setPestana] = useState<PestanaId>("resumen");
   const [config, setConfig] = useState<Carga<VozConfig | null>>({ estado: "cargando" });

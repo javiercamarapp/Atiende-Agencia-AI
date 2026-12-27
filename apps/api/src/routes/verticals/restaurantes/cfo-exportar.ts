@@ -1,4 +1,4 @@
-// CFO-06 · `GET /v1/restaurantes/:propertyId/admin/cfo/exportar?formato=xlsx|pdf&vista=completo|resumen|estado-resultados|sucursales&desde&hasta&sucursales=`
+// CFO-06 · `GET /v1/restaurantes/:propertyId/admin/cfo/exportar?formato=xlsx|pdf&vista=completo|resumen|estado-resultados|sucursales&desde&hasta&comparar&sucursales=`
 // Descarga el reporte del CFO como Excel (.xlsx, una hoja por sucursal) o PDF («reporte de consejo»).
 //
 // Seguridad y comportamiento:
@@ -20,7 +20,7 @@ import type { AppDeps } from "../../../deps.ts";
 import { assertAccion } from "./permisos-accion.ts";
 import { consumirTopesEnSesionDeSistema } from "./rate-limit-sistema.ts";
 import { construirContextoCfo, MENSAJE_SIN_ACCESO_CFO } from "./cfo.ts";
-import { invalido, parsearRango, parsearSucursales } from "./cfo-esquemas.ts";
+import { invalido, parsearComparar, parsearRango, parsearSucursales } from "./cfo-esquemas.ts";
 import { construirLibroCfo, VISTAS_EXPORTAR_CFO, XLSX_CONTENT_TYPE } from "./cfo-exportar-xlsx.ts";
 import type { AlcanceExportacion, VistaExportarCfo, VistasCfo } from "./cfo-exportar-xlsx.ts";
 import { CfoPdfDemasiadasPaginas, construirReporteCfoPdf } from "./cfo-exportar-pdf.ts";
@@ -104,6 +104,7 @@ export function restaurantesCfoExportarRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     const formato = parsearFormato(c.req.query("formato"));
     const vista = parsearVista(c.req.query("vista"));
     const { desde, hasta } = parsearRango(c.req.query("desde"), c.req.query("hasta"));
+    const comparar = parsearComparar(c.req.query("comparar"));
     const ids = parsearSucursales(c.req.query("sucursales"));
 
     let ctx;
@@ -111,7 +112,7 @@ export function restaurantesCfoExportarRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     const generadoEn = new Date();
     try {
       ctx = await construirContextoCfo(deps, c, ids);
-      const q: ConsultaCfo = { desde, hasta, comparar: "periodo_anterior", granularidad: "dia" };
+      const q: ConsultaCfo = { desde, hasta, comparar, granularidad: "dia" };
       const vistas = await cargarVistasCfo(ctx.servicio, vista, formato, q);
       const alcance: AlcanceExportacion = {
         organizacion: `Organización ${orgCorta(ctx.organizationId)}`,

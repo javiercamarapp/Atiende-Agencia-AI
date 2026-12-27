@@ -284,7 +284,7 @@ export function calcularFilaCostoMargen(entrada: EntradaCostoMargen, opciones: O
 
   const hayAlta = alertas.some((a) => a.severidad === 'alta');
   const hayMedia = alertas.some((a) => a.severidad === 'media');
-  const riesgo: Riesgo = hayAlta ? 'alto' : hayMedia ? 'medio' : margenPct === null && ingreso.ingresoMxn === null ? 'desconocido' : 'bajo';
+  const riesgo: Riesgo = hayAlta ? 'alto' : hayMedia ? 'medio' : margenPct === null ? 'desconocido' : 'bajo';
 
   return {
     organizationId: entrada.organizationId,

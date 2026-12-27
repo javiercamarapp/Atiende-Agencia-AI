@@ -3,7 +3,7 @@
 // Conocimiento de Agente de voz y en el editor del agente de WhatsApp. Solo owner/admin (el servidor, admin-conocimiento.ts + RLS, es el
 // enforcement real). Nunca precios ni productos: el servidor rechaza el texto y aqui se muestra su mensaje. Las entradas importadas de un
 // documento llegan como BORRADOR y no entran al agente hasta que una persona las aprueba una por una. Contrato: lib/conocimiento-client.ts.
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Pencil, Plus, Trash2 } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Selector, StatusBadge, Textarea, resolverFormato, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import { restaurantesConocimiento } from "@atiende/ui/i18n/restaurantes/conocimiento";
@@ -104,6 +104,21 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
     setForm((f) => (f ? { ...f, [campo]: valor } : f));
   }
 
+  // Abrir o cancelar limpia el resultado anterior. Al abrir, el formulario (esta al final de la lista) se lleva a la vista con el foco en el titulo.
+  const seccionForm = useRef<HTMLElement>(null);
+  const [aperturas, setAperturas] = useState(0);
+  function abrirForm(f: Formulario | null) {
+    setFallo(null);
+    setAviso(null);
+    setForm(f);
+    if (f) setAperturas((n) => n + 1);
+  }
+  useEffect(() => {
+    if (aperturas === 0) return;
+    seccionForm.current?.scrollIntoView?.({ block: "start" });
+    seccionForm.current?.querySelector("input")?.focus({ preventScroll: true });
+  }, [aperturas]);
+
   async function guardar() {
     if (!form) return;
     const prioridad = Number(form.prioridad);
@@ -199,7 +214,7 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
             {t(e.activo ? "restaurantes.conocimiento.apagar" : "restaurantes.conocimiento.encender")}
           </Button>
         )}
-        <Button type="button" size="icon-sm" variant="ghost" aria-label={t("restaurantes.conocimiento.editarTitulo", { titulo: e.titulo })} disabled={ocupado} onClick={() => setForm(formDe(e))}>
+        <Button type="button" size="icon-sm" variant="ghost" aria-label={t("restaurantes.conocimiento.editarTitulo", { titulo: e.titulo })} disabled={ocupado} onClick={() => abrirForm(formDe(e))}>
           <Pencil className="h-4 w-4" strokeWidth={1.75} />
         </Button>
         <Button type="button" size="icon-sm" variant="ghost" aria-label={t("restaurantes.conocimiento.eliminarTitulo", { titulo: e.titulo })} disabled={ocupado} onClick={() => void borrar(e)}>
@@ -238,7 +253,7 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
                 {aviso}
               </p>
             )}
-            {fallo && (
+            {fallo && form === null && (
               <p role="alert" className="m-0 text-xs text-destructive">
                 {fallo}
               </p>
@@ -271,13 +286,13 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
 
             {form === null ? (
               <div>
-                <Button type="button" size="sm" onClick={() => setForm(FORM_VACIO)} disabled={ocupado}>
+                <Button type="button" size="sm" onClick={() => abrirForm(FORM_VACIO)} disabled={ocupado}>
                   <Plus className="mr-1.5 h-4 w-4" strokeWidth={1.75} />
                   {t("restaurantes.conocimiento.agregar")}
                 </Button>
               </div>
             ) : (
-              <section aria-label={t(form.id ? "restaurantes.conocimiento.editar" : "restaurantes.conocimiento.nueva")} className="flex flex-col gap-3 rounded-card border border-border p-3">
+              <section ref={seccionForm} aria-label={t(form.id ? "restaurantes.conocimiento.editar" : "restaurantes.conocimiento.nueva")} className="scroll-mt-24 flex flex-col gap-3 rounded-card border border-border p-3">
                 <h3 className="sec-t">{t(form.id ? "restaurantes.conocimiento.editar" : "restaurantes.conocimiento.nueva")}</h3>
                 <div className="grid items-start gap-3 sm:grid-cols-2">
                   <FormField label={t("restaurantes.conocimiento.campoTitulo")} hint={`${form.titulo.length}/${TITULO_MAX}`}>
@@ -329,11 +344,16 @@ export function ConocimientoNegocio({ apiBaseUrl, token, propertyId, canal }: Pr
                     </Selector>
                   </FormField>
                 )}
+                {fallo && (
+                  <p role="alert" className="m-0 text-xs text-destructive">
+                    {fallo}
+                  </p>
+                )}
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" size="sm" loading={ocupado} onClick={() => void guardar()}>
                     {t("restaurantes.conocimiento.guardar")}
                   </Button>
-                  <Button type="button" size="sm" variant="outline" disabled={ocupado} onClick={() => setForm(null)}>
+                  <Button type="button" size="sm" variant="outline" disabled={ocupado} onClick={() => abrirForm(null)}>
                     {t("restaurantes.conocimiento.cancelar")}
                   </Button>
                 </div>

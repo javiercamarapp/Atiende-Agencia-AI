@@ -8,7 +8,7 @@
 //   - costo por agente y tareas automaticas .................................... GET /superadmin/consola/agentes-actividad
 //   - tabla de cuentas .......................................................... GET /superadmin/organizaciones/resumen
 // Un campo `null` se pinta "—" con su motivo, nunca 0; una serie sin nada que mostrar dice "Sin datos". Un solo `h1` (el saludo).
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -73,6 +73,8 @@ import {
   usd,
   ventanaSerie,
 } from "../lib/consola-client.ts";
+import { useCarga } from "../lib/use-carga.ts";
+import type { Carga } from "../lib/use-carga.ts";
 import type { AgentesActividad, CorridaCron, ConsolaResumen, CuentaResumen } from "../lib/consola-client.ts";
 import { fetchImpersonacionJson } from "./Impersonacion.tsx";
 
@@ -80,31 +82,6 @@ const MOTIVO_MINIMO = 20;
 
 // Helpers fuera de React (tarjetas, plurales): traducen al idioma activo; la pagina usa `useT` y se repinta al cambiarlo.
 const tr = traductorActivo(comun, superadminComun, superadminConsola);
-
-// ---- carga independiente por bloque ---------------------------------------------------------------------------------
-
-type Carga<T> = { readonly estado: "cargando" } | { readonly estado: "ok"; readonly data: T } | { readonly estado: "error"; readonly mensaje: string };
-
-function useCarga<T>(cargar: () => Promise<T>, dependencias: readonly unknown[], mensajeVacio: string): { carga: Carga<T>; recargar: () => void } {
-  const [carga, setCarga] = useState<Carga<T>>({ estado: "cargando" });
-  const [intento, setIntento] = useState(0);
-  useEffect(() => {
-    let cancelado = false;
-    setCarga({ estado: "cargando" });
-    cargar()
-      .then((data) => {
-        if (!cancelado) setCarga({ estado: "ok", data });
-      })
-      .catch((err) => {
-        if (!cancelado) setCarga({ estado: "error", mensaje: err instanceof Error && err.message ? err.message : mensajeVacio });
-      });
-    return () => {
-      cancelado = true;
-    };
-    // `cargar` se recrea en cada render: la identidad de la carga la fijan `dependencias`.
-  }, [intento, ...dependencias]);
-  return { carga, recargar: () => setIntento((n) => n + 1) };
-}
 
 /** Una serie con todos los dias en cero no dibuja una linea ni barras al piso: se entrega vacia y la grafica dice "Sin datos". */
 const soloConDatos = <T extends { readonly valor: number }>(serie: readonly T[]): readonly T[] => (serie.some((p) => p.valor > 0) ? serie : []);
@@ -121,7 +98,7 @@ type Icono = typeof Building2;
 /** Una `StatCard` a partir del resumen: dato real, "Cargando…", error del bloque o "—" + razon del campo. Nunca un cero inventado. */
 function tarjeta(resumen: Carga<ConsolaResumen>, clave: string, icon: Icono, label: string, medir: (r: ConsolaResumen) => Medida | { readonly sinDato: string }) {
   if (resumen.estado === "cargando") return <StatCard key={clave} variante="neutra" icon={icon} label={label} value="—" sinDato={tr("comun.cargando")} />;
-  if (resumen.estado === "error") return <StatCard key={clave} variante="neutra" icon={icon} label={label} value="—" sinDato={tr("superadmin.comun.noSePudoCargar", { mensaje: resumen.mensaje })} />;
+  if (resumen.estado === "error") return <StatCard key={clave} variante="neutra" icon={icon} label={label} value="—" sinDato={resumen.mensaje} />;
   const m = medir(resumen.data);
   if ("sinDato" in m) return <StatCard key={clave} variante="neutra" icon={icon} label={label} value="—" sinDato={m.sinDato} />;
   return <StatCard key={clave} variante="neutra" icon={icon} label={label} value={m.value} nota={m.nota} delta={m.delta} deltaNota={m.deltaNota} />;
@@ -174,7 +151,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
   const mrrMxn = mrr?.valor ? Math.round(mrr.valor.totalMxn) : null;
   const sinPrecio = mrr?.valor?.organizacionesSinPrecio ?? 0;
   const sinDatoMrr =
-    resumen.estado === "error" ? t("superadmin.comun.noSePudoCargar", { mensaje: resumen.mensaje }) : resumen.estado === "cargando" ? t("comun.cargando") : (mrr?.razon ?? t("superadmin.consola.sinDatoMrr"));
+    resumen.estado === "error" ? resumen.mensaje : resumen.estado === "cargando" ? t("comun.cargando") : (mrr?.razon ?? t("superadmin.consola.sinDatoMrr"));
   const avance = mrrMxn === null ? null : Math.min(100, Math.round((mrrMxn / META_MRR_MXN) * 100));
   const destacado = (
     <div key="mrr" className="kpi dark h-full" data-testid="kpi-mrr">
@@ -275,7 +252,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
       <div className="grid g2">
         <ChartCard titulo={t("superadmin.consola.grafica.operaciones")} subtitulo={etiquetaRango} tamano="S">
           {resumen.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoOperaciones")}</p>}
-          {resumen.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: resumen.mensaje })} onReintentar={recargarResumen} />}
+          {resumen.estado === "error" && <EstadoError compacto mensaje={resumen.mensaje} onReintentar={recargarResumen} />}
           {resumen.estado === "ok" &&
             (resumen.data.operaciones.valor ? (
               <BarChartSimple
@@ -290,7 +267,7 @@ export function SuperAdminConsolaResumenPage({ apiBaseUrl, token, staffFullName,
         </ChartCard>
         <ChartCard titulo={t("superadmin.consola.grafica.costo")} subtitulo={subtituloCosto} tamano="S">
           {resumen.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoCosto")}</p>}
-          {resumen.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: resumen.mensaje })} onReintentar={recargarResumen} />}
+          {resumen.estado === "error" && <EstadoError compacto mensaje={resumen.mensaje} onReintentar={recargarResumen} />}
           {resumen.estado === "ok" &&
             (resumen.data.gastoIa.valor?.serie14d.valor ? (
               <AreaChartSimple
@@ -338,7 +315,7 @@ function BloqueAgentes({ agentes, onReintentar }: { agentes: Carga<AgentesActivi
   return (
     <ChartCard titulo={t("superadmin.consola.grafica.costoAgente")} subtitulo={t("superadmin.consola.grafica.historicoUsd")} tamano="S">
       {agentes.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.grafica.cargandoAgentes")}</p>}
-      {agentes.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: agentes.mensaje })} onReintentar={onReintentar} />}
+      {agentes.estado === "error" && <EstadoError compacto mensaje={agentes.mensaje} onReintentar={onReintentar} />}
       {agentes.estado === "ok" && filas === null && <p className="text-xs text-muted-foreground">{agentes.data.agentes.razon ?? t("superadmin.consola.grafica.sinAgentes")}</p>}
       {filas && (
         <div className="grid gap-3">
@@ -376,7 +353,7 @@ function BloqueCorridas({ agentes, onReintentar }: { agentes: Carga<AgentesActiv
       </div>
       <div className="mt-2">
         {agentes.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.consola.corrida.cargando")}</p>}
-        {agentes.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: agentes.mensaje })} onReintentar={onReintentar} />}
+        {agentes.estado === "error" && <EstadoError compacto mensaje={agentes.mensaje} onReintentar={onReintentar} />}
         {agentes.estado === "ok" && corridas === null && <p className="text-xs text-muted-foreground">{agentes.data.ultimaCorrida.razon ?? t("superadmin.consola.corrida.sinDato")}</p>}
         {corridas !== null && corridas.length === 0 && <EstadoVacio compacto titulo={t("superadmin.consola.corrida.vacioTitulo")} mensaje={t("superadmin.consola.corrida.vacio")} />}
         {corridas !== null && corridas.length > 0 && (
@@ -452,7 +429,7 @@ function BloqueOrganizaciones({ organizaciones, onReintentar, onEntrar }: { orga
       <SectionLabel id="resumen-organizaciones">{t("superadmin.consola.cuentas.titulo")}</SectionLabel>
       <div className="mt-2">
         {organizaciones.estado === "cargando" && <p className="text-xs text-muted-foreground">{t("superadmin.comun.cargandoOrganizaciones")}</p>}
-        {organizaciones.estado === "error" && <EstadoError compacto mensaje={t("superadmin.comun.noSePudoCargar", { mensaje: organizaciones.mensaje })} onReintentar={onReintentar} />}
+        {organizaciones.estado === "error" && <EstadoError compacto mensaje={organizaciones.mensaje} onReintentar={onReintentar} />}
         {organizaciones.estado === "ok" && (
           <DataTable
             etiqueta={t("superadmin.consola.cuentas.titulo")}

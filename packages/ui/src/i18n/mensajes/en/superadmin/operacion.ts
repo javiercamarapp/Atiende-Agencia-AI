@@ -62,6 +62,7 @@ export const superadminOperacionEn: Traduccion<typeof superadminOperacion> = {
   "superadmin.operacion.salud.sinCorrer": "This is normal after a new release. Check again tomorrow.",
   "superadmin.operacion.salud.col.tarea": "Task",
   "superadmin.operacion.salud.col.estado": "Status",
+  "superadmin.operacion.salud.nunca": "never",
   "superadmin.operacion.salud.col.ultima": "Last run",
   "superadmin.operacion.salud.col.duracion": "Duration",
   "superadmin.operacion.salud.col.fallos": "Failures in a row",

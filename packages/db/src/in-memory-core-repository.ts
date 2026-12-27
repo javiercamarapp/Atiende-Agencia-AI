@@ -17,6 +17,8 @@ import { randomUUID } from "node:crypto";
 import type {
   AcceptStaffInviteInput,
   AcceptStaffInviteResult,
+  InvitacionPendiente,
+  ReenviarStaffInviteInput,
   BillingWebhookEventMark,
   BillingWebhookTxRepository,
   BillingWebhookEventSummaryRow,
@@ -52,6 +54,8 @@ import {
   OrganizationNotFoundError,
   ProspectoNotFoundError,
   StaffInviteInvalidError,
+  StaffInviteCuentaError,
+  StaffInviteYaMiembroError,
 } from "./core-repository.ts";
 
 export interface SeedOrganization {
@@ -314,6 +318,16 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
     return true;
   }
 
+  async reenviarStaffInvite(input: ReenviarStaffInviteInput): Promise<StaffInviteRow | null> {
+    const invite = this.invitesById.get(input.id);
+    if (!invite || invite.organizationId !== input.organizationId || invite.status !== "pending") return null;
+    for (const [hash, id] of this.inviteIdByTokenHash) if (id === input.id) this.inviteIdByTokenHash.delete(hash);
+    const row: StaffInviteRow = { ...invite, invitedBy: input.invitedBy, expiresAt: input.expiresAt };
+    this.invitesById.set(input.id, row);
+    this.inviteIdByTokenHash.set(input.tokenHash, input.id);
+    return row;
+  }
+
   // Fase 12 — ver el contrato completo (y el gap de RLS real que este método existe
   // para corregir) en `core-repository.ts`/`postgres-core-repository.ts`. En memoria
   // no hay ninguna sesión/RLS que emular (mismo criterio que el resto de este
@@ -410,6 +424,21 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
     return id ? (this.invitesById.get(id) ?? null) : null;
   }
 
+  async consultarInvitacionPendiente(tokenHash: string): Promise<InvitacionPendiente | null> {
+    const invite = await this.findStaffInviteByTokenHash(tokenHash);
+    const org = invite ? this.organizations.get(invite.organizationId) : undefined;
+    if (!invite || !org || org.archivedAt || invite.status !== "pending" || new Date(invite.expiresAt).getTime() < Date.now()) return null;
+    const cuenta = await this.findStaffByEmail(invite.email);
+    return {
+      email: invite.email,
+      organizationId: org.id,
+      organizationName: org.name,
+      verticalRole: invite.verticalRole,
+      cuentaId: cuenta?.id ?? null,
+      yaMiembro: this.memberships.some((m) => m.userId === cuenta?.id && m.organizationId === org.id),
+    };
+  }
+
   async acceptStaffInvite(input: AcceptStaffInviteInput): Promise<AcceptStaffInviteResult> {
     const invite = await this.findStaffInviteByTokenHash(input.tokenHash);
     if (!invite || invite.status !== "pending" || new Date(invite.expiresAt).getTime() < Date.now()) {
@@ -417,6 +446,8 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
     }
 
     let staff = await this.findStaffByEmail(invite.email);
+    if ((staff?.id ?? null) !== input.cuentaId) throw new StaffInviteCuentaError();
+    if (staff && this.memberships.some((m) => m.userId === staff!.id && m.organizationId === invite.organizationId)) throw new StaffInviteYaMiembroError();
     if (!staff) {
       staff = {
         id: randomUUID(),
@@ -430,7 +461,6 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
       this.staffIdByEmail.set(staff.email, staff.id);
     }
 
-    const existingIdx = this.memberships.findIndex((m) => m.userId === staff!.id && m.organizationId === invite.organizationId);
     const membership: SeedMembership = {
       userId: staff.id,
       organizationId: invite.organizationId,
@@ -438,8 +468,7 @@ export class InMemoryCoreRepository implements CoreRepository, CoreStaffReposito
       verticalRole: invite.verticalRole,
       propertyIds: invite.propertyIds,
     };
-    if (existingIdx >= 0) this.memberships[existingIdx] = membership;
-    else this.memberships.push(membership);
+    this.memberships.push(membership);
 
     this.invitesById.set(invite.id, { ...invite, status: "accepted", acceptedAt: new Date().toISOString(), acceptedBy: staff.id });
 

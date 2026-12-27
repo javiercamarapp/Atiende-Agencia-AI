@@ -4,11 +4,15 @@
 // Cubre: copiar el mensaje (portapapeles), asignar con nombre y telefono capturados (cuerpo que viaja), asignacion vigente dentro y fuera de la
 // ventana de desempate, liberar, 409 del servidor mostrado tal cual, base sin la 119 (aviso honesto) y error con reintento.
 import { act } from "react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { RepartoExterno } from "../src/verticals/restaurantes/components/pedidos/RepartoExterno.tsx";
 import { RepartoPage, numeroDeCampo, tonoVigilancia } from "../src/verticals/restaurantes/pages/Reparto.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { changeValue, click, flushMicrotasks, renderComponent, submitForm, type RenderedComponent } from "./test-utils/render.tsx";
+
+import { elegirValor, prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
+
+beforeAll(prepararJsdomParaRadix);
 
 let rendered: RenderedComponent | undefined;
 
@@ -108,6 +112,20 @@ describe("RepartoExterno", () => {
     await esperar();
     expect(llamadas.find((l) => l.method === "POST")!.body).toEqual({ repartidorExternoId: "00000000-0000-0000-0000-00000000e001" });
     expect(porTestId("reparto-externo")).not.toBeNull();
+  });
+
+  it("un 400 conserva «Otro» y lo escrito para corregirlo: no salta a la primera persona de la lista", async () => {
+    stub({ asignar: json({ message: "Teléfono inválido" }, 400), lista: [{ id: "00000000-0000-0000-0000-00000000e001", nombre: "Beto", telefono: "9990000001", proveedor: null, activo: true }] });
+    montar();
+    await esperar();
+    elegirValor(porTestId("reparto-eleccion")!, "otro");
+    await esperar();
+    changeValue(porTestId("reparto-nombre") as HTMLInputElement, "Chuy");
+    changeValue(porTestId("reparto-telefono") as HTMLInputElement, "999");
+    await submitForm(porTestId("reparto-asignar")!.closest("form")!);
+    await esperar();
+    expect((porTestId("reparto-nombre") as HTMLInputElement).value).toBe("Chuy");
+    expect((porTestId("reparto-telefono") as HTMLInputElement).value).toBe("999");
   });
 
   it("base sin la 119: aviso honesto sin controles; error de red: reintento", async () => {

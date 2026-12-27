@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { Landmark } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, FormField, NativeSelect, Textarea, useConfirm, useT } from "@atiende/ui";
+import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesConfiguracion } from "@atiende/ui/i18n/restaurantes/configuracion";
 import { DATOS_TRANSFERENCIA_MAX, fetchDatosTransferencia, guardarDatosTransferencia } from "../lib/config-client.ts";
 import type { AlcanceTransferencia, DatosTransferencia } from "../lib/config-client.ts";
@@ -16,7 +17,7 @@ export interface DatosTransferenciaTarjetaProps {
 }
 
 export function DatosTransferenciaTarjeta({ apiBaseUrl, token, propertyId, puedeEditar }: DatosTransferenciaTarjetaProps) {
-  const t = useT(restaurantesConfiguracion);
+  const t = useT(restaurantesConfiguracion, restaurantesComun);
   const [datos, setDatos] = useState<DatosTransferencia | null>(null);
   const [errorCarga, setErrorCarga] = useState<string | null>(null);
   const [alcance, setAlcance] = useState<AlcanceTransferencia>("cuenta");
@@ -50,6 +51,22 @@ export function DatosTransferenciaTarjeta({ apiBaseUrl, token, propertyId, puede
 
   const guardado = datos?.[alcance].texto ?? null;
   const sucio = texto.trim() !== (guardado ?? "");
+
+  async function cambiarAlcance(nuevo: AlcanceTransferencia) {
+    if (
+      sucio &&
+      !(await confirmar({
+        titulo: t("restaurantes.sinGuardar.titulo"),
+        descripcion: t("restaurantes.sinGuardar.texto"),
+        tono: "danger",
+        confirmar: t("restaurantes.sinGuardar.descartar"),
+        cancelar: t("restaurantes.volver"),
+      }))
+    )
+      return;
+    setAlcance(nuevo);
+    setAviso(null);
+  }
 
   async function enviar(accion: "guardar" | "quitar") {
     setOcupado(accion);
@@ -96,10 +113,7 @@ export function DatosTransferenciaTarjeta({ apiBaseUrl, token, propertyId, puede
                 <NativeSelect
                   value={alcance}
                   disabled={ocupado !== null}
-                  onChange={(e) => {
-                    setAlcance(e.target.value as AlcanceTransferencia);
-                    setAviso(null);
-                  }}
+                  onChange={(e) => void cambiarAlcance(e.target.value as AlcanceTransferencia)}
                 >
                   <option value="cuenta">{t("restaurantes.configuracion.transferencia.todas")}</option>
                   <option value="sucursal">{t("restaurantes.configuracion.transferencia.soloEsta")}</option>

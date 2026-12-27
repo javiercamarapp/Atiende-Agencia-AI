@@ -14,6 +14,7 @@ import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
 import { fechaHoraEsMx } from "../../lib/formato-fecha.ts";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
+import { mensajeDeCarga } from "../lib/use-carga.ts";
 import { BILLING_ESTADO_TONES, ORG_STATUS_TONES } from "../lib/status-tones.ts";
 import { NOMBRE_ESTADO_ORG, entero, mxn, usd } from "../lib/organizaciones.ts";
 import type { CampoOrg, FichaNoDisponible, FichaOrganizacion, MargenOrg, RespuestaMargen } from "../lib/organizaciones.ts";
@@ -68,7 +69,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
     // El margen es de la zona CFO (step-up): su rechazo solo deja esa tarjeta en "—".
     const pedirMargen = fetchJson<RespuestaMargen>(apiBaseUrl, token, "/superadmin/organizaciones/margen")
       .then((r) => setMargen({ estado: "listo", campo: r.margenes[id] ?? { valor: null, razon: r.mensaje ?? tr("superadmin.comun.sinMargen") } }))
-      .catch((err: unknown) => setMargen({ estado: "listo", campo: { valor: null, razon: err instanceof Error ? err.message : tr("superadmin.comun.error.margen") } }));
+      .catch((err: unknown) => setMargen({ estado: "listo", campo: { valor: null, razon: mensajeDeCarga(err, tr("superadmin.comun.error.margen")) } }));
     await Promise.all([pedirFicha, pedirMargen]);
   }, [apiBaseUrl, token, id]);
 

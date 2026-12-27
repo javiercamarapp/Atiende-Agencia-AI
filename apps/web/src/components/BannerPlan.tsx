@@ -3,9 +3,10 @@
 // datos, sin permiso o con la base sin migrar NO muestra nada (nunca un aviso de adorno). Cada aviso se puede cerrar por sesion.
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { AvisoPagina, Button, Callout } from "@atiende/ui";
+import { AvisoPagina, Button, Callout, useT } from "@atiende/ui";
+import { cuenta } from "@atiende/ui/i18n/cuenta";
 import { avisosDePlan, leerPlanUso } from "../lib/plan-uso-client.ts";
-import type { AvisoPlan } from "../lib/plan-uso-client.ts";
+import type { PlanUso } from "../lib/plan-uso-client.ts";
 
 const CLAVE_CERRADOS = "atiende:banner-plan-cerrados";
 
@@ -35,7 +36,8 @@ export interface BannerPlanProps {
 }
 
 export function BannerPlan({ apiBaseUrl, token, planHref }: BannerPlanProps) {
-  const [avisos, setAvisos] = useState<readonly AvisoPlan[]>([]);
+  const t = useT(cuenta);
+  const [uso, setUso] = useState<PlanUso | null>(null);
   const [cerrados, setCerrados] = useState<readonly string[]>(() => leerCerrados());
   const { pathname } = useLocation();
 
@@ -44,7 +46,7 @@ export function BannerPlan({ apiBaseUrl, token, planHref }: BannerPlanProps) {
     let vigente = true;
     leerPlanUso(fetch, apiBaseUrl, token)
       .then((r) => {
-        if (vigente && r.disponible) setAvisos(avisosDePlan(r.uso));
+        if (vigente && r.disponible) setUso(r.uso);
       })
       .catch(() => {
         // Sin datos no se muestra nada: el banner solo existe cuando hay algo real que avisar.
@@ -55,7 +57,7 @@ export function BannerPlan({ apiBaseUrl, token, planHref }: BannerPlanProps) {
   }, [apiBaseUrl, token]);
 
   // En la propia pantalla Plan y uso el banner sobra: ahi esta el detalle.
-  const visibles = pathname === planHref ? [] : avisos.filter((a) => !cerrados.includes(a.clave));
+  const visibles = pathname === planHref || uso === null ? [] : avisosDePlan(uso).filter((a) => !cerrados.includes(a.clave));
   if (visibles.length === 0) return null;
 
   // Debajo del encabezado de la pantalla (ranura de avisos), no entre el antetitulo y el contenido (auditoria R2 #5).
@@ -69,7 +71,7 @@ export function BannerPlan({ apiBaseUrl, token, planHref }: BannerPlanProps) {
             titulo={a.titulo}
             accion={
               <Button asChild variant="outline" size="xs">
-                <Link to={planHref}>Ver plan y uso</Link>
+                <Link to={planHref}>{t("cuenta.plan.ver")}</Link>
               </Button>
             }
             onDismiss={() => {

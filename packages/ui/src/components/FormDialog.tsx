@@ -96,7 +96,8 @@ export function FormDialog({
         className={cn(
           // Escritorio: dialogo centrado. Movil: hoja inferior que sube desde abajo.
           anchoClase,
-          "gap-0 overflow-hidden p-0",
+          // Filas acotadas: el contenido se desplaza dentro y el pie con «Guardar» siempre queda a la vista.
+          "grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0",
           "max-md:max-h-[92dvh] max-md:pb-0",
         )}
         onInteractOutside={bloquearCierre ? (e) => e.preventDefault() : undefined}
@@ -106,11 +107,11 @@ export function FormDialog({
         <div aria-hidden="true" className="h-1 bg-gradient-to-r from-primary to-franja" />
 
         <div
-          className={cn("grid min-h-0 grid-cols-1 md:[grid-template-columns:var(--form-dialog-rail)_1fr]", altoMinimoClase)}
+          className={cn("grid min-h-0 grid-cols-1 max-md:grid-rows-[auto_minmax(0,1fr)] md:grid-rows-[minmax(0,1fr)] md:[grid-template-columns:var(--form-dialog-rail)_1fr]", altoMinimoClase)}
           style={{ ["--form-dialog-rail" as string]: anchoRiel }}
         >
           {/* Riel (escritorio) / cabecera (movil): marca + titulo + subtitulo + pasos */}
-          <div className="flex flex-col gap-3 border-b border-border bg-muted/30 p-5 pr-12 md:gap-6 md:border-b-0 md:border-r">
+          <div className="flex flex-col gap-3 overflow-y-auto border-b border-border bg-muted/30 p-5 pr-12 md:gap-6 md:border-b-0 md:border-r">
             <AtiendeMark className="hidden h-7 w-auto md:block" />
             <div>
               <DialogTitle className="mb-1 font-display text-base font-semibold">{titulo}</DialogTitle>

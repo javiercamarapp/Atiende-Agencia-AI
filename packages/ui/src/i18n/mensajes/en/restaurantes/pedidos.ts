@@ -164,6 +164,8 @@ export const restaurantesPedidosEn: Traduccion<typeof restaurantesPedidos> = {
   "restaurantes.pedidos.origen.fuente.uber": "Uber Eats",
   "restaurantes.pedidos.fila.mas": "More actions for {cliente}",
   "restaurantes.pedidos.vacio.ayuda": "New orders will show up here with an alert sound.",
+  "restaurantes.pedidos.vacio.ayudaEnCamino": "Orders already out with a courier show up here.",
+  "restaurantes.pedidos.vacio.ayudaFiltro": "When an order moves to this status you'll see it here.",
   "restaurantes.pedidos.sondeo.automatico": "Updates every {s} s",
   "restaurantes.pedidos.transferencia.estado.pendiente": "Transfer pending",
   "restaurantes.pedidos.transferencia.estado.por_verificar": "Transfer to verify",

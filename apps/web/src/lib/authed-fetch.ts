@@ -145,49 +145,46 @@ function looksLikeFreshSession(value: unknown): value is AuthedSession {
   return typeof candidate.token === "string" && candidate.token.length > 0 && typeof candidate.refreshToken === "string" && candidate.refreshToken.length > 0;
 }
 
-/** POST {apiBaseUrl}/auth/refresh con `refreshToken` — devuelve la sesión nueva
- * completa (mismo shape que login, ver comentario de `AuthedSession`) o `null` si
- * el refresh token ya no sirve (401/400, ver apps/api/src/routes/auth.ts) o la red
- * falló. Nunca lanza: el llamador (`withAuthRefresh`) decide qué hacer con `null`. */
-async function tryRefresh<S extends AuthedSession>(fetchImpl: typeof fetch, apiBaseUrl: string, refreshToken: string, refreshPath: string): Promise<S | null> {
+/** No se pudo renovar AHORA (sin red, servidor caído o demasiadas peticiones): la sesión sigue siendo válida y no se borra. */
+export class SessionRefreshUnavailableError extends Error {
+  constructor(message = "Sin conexión con Atiende. Revisa tu internet e inténtalo de nuevo.") {
+    super(message);
+    this.name = "SessionRefreshUnavailableError";
+  }
+}
+
+type ResultadoRefresh<S> = { readonly tipo: "ok"; readonly sesion: S } | { readonly tipo: "vencida" } | { readonly tipo: "no_disponible" };
+
+/** POST {apiBaseUrl}/auth/refresh. Nunca lanza. Solo un «no» del servidor vence la sesión; una falla de red, un 429 o un 5xx no dicen nada de ella. */
+async function tryRefresh<S extends AuthedSession>(fetchImpl: typeof fetch, apiBaseUrl: string, refreshToken: string, refreshPath: string): Promise<ResultadoRefresh<S>> {
   try {
     const res = await fetchImpl(`${apiBaseUrl}${refreshPath}`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ refreshToken }),
     });
-    if (!res.ok) return null;
+    if (!res.ok) return { tipo: res.status === 429 || res.status >= 500 ? "no_disponible" : "vencida" };
     const body: unknown = await res.json().catch(() => null);
-    return looksLikeFreshSession(body) ? (body as S) : null;
+    return looksLikeFreshSession(body) ? { tipo: "ok", sesion: body as S } : { tipo: "vencida" };
   } catch {
-    // Sin red, API caída, lo que sea — tratado exactamente igual que un refresh
-    // que respondió no-ok (ver comentario de cabecera de `logout()` en
-    // apps/web/src/lib/auth-client.ts: la red fallando nunca debe verse distinto
-    // de "el servidor dijo que no").
-    return null;
+    return { tipo: "no_disponible" };
   }
 }
 
+/** Renovaciones en curso por refresh token: varias consultas que vencen a la vez comparten UNA (el servidor limita cuántas acepta). */
+const renovando = new Map<string, Promise<ResultadoRefresh<AuthedSession>>>();
+/** Access tokens que esta página ya sabe vencidos. Las pantallas conservan el token con que se montaron: sin esto, cada consulta repetía el 401 y renovaba. */
+const vencidos = new Set<string>();
+
 /**
- * Ejecuta `makeRequest(currentToken)`. Si la respuesta NO es 401, la devuelve tal
- * cual (caso normal — la inmensa mayoría de las llamadas). Si es 401:
+ * Ejecuta `makeRequest(token)`. Si responde 401 renueva la sesión UNA vez y reintenta una sola vez:
  *
- * 1. Lee la sesión persistida de `ctx.store` (el `refreshToken` vive ahí, nunca se
- *    le pasa a este helper como parámetro — el `token` de acceso que expiró SÍ,
- *    porque es el que ya se estaba usando para esta llamada en particular).
- * 2. Intenta refrescarla UNA vez vía POST /auth/refresh (`tryRefresh`).
- * 3. Si funciona: persiste la sesión nueva completa (access token nuevo Y refresh
- *    token nuevo — la respuesta de /auth/refresh siempre trae ambos, ver
- *    `issueSession` en apps/api/src/routes/auth.ts) y reintenta `makeRequest` una
- *    sola vez con el token nuevo, sea cual sea su resultado (si ese segundo intento
- *    también fallara con 401 —reloj muy adelantado, condición de carrera rarísima—
- *    no se reintenta en bucle: se deja esa Response para que el caller la reporte
- *    con su manejo normal de "no-ok", ver comentario de `fetchJson` en cada
- *    admin-client.ts).
- * 4. Si NO funciona (sin sesión que refrescar, refresh 401/400, o red caída):
- *    limpia la sesión persistida, dispara `SESSION_EXPIRED_EVENT` y lanza
- *    `SessionExpiredError` — nunca deja una Response 401 "colgada" sin que algo se
- *    haya hecho con la sesión rota.
+ * - Un token que ya se sabe vencido no se vuelve a mandar: se usa el de la sesión persistida.
+ * - Si otra consulta (u otra pestaña) ya renovó, se usa ese token sin pedir otra renovación.
+ * - Si el servidor rechaza la renovación, o no hay sesión que renovar: limpia la sesión, dispara `SESSION_EXPIRED_EVENT` y lanza `SessionExpiredError`.
+ * - Si la renovación no se pudo pedir (red, 429, 5xx): conserva la sesión y lanza `SessionRefreshUnavailableError`; el siguiente intento la renueva.
+ *
+ * El segundo intento se devuelve sea cual sea su resultado: nunca hay bucle.
  */
 export async function withAuthRefresh<S extends AuthedSession>(
   fetchImpl: typeof fetch,
@@ -196,20 +193,42 @@ export async function withAuthRefresh<S extends AuthedSession>(
   currentToken: string,
   makeRequest: (token: string) => Promise<Response>,
 ): Promise<Response> {
-  const first = await makeRequest(currentToken);
+  const usado = vencidos.has(currentToken) ? (ctx.store.read()?.token ?? currentToken) : currentToken;
+  const first = await makeRequest(usado);
   if (first.status !== 401) return first;
 
   const previous = ctx.store.read();
-  const refreshed = previous ? await tryRefresh<S>(fetchImpl, apiBaseUrl, previous.refreshToken, ctx.refreshPath ?? "/auth/refresh") : null;
+  if (previous && previous.token !== usado && !vencidos.has(previous.token)) {
+    vencidos.add(usado);
+    const conElVigente = await makeRequest(previous.token);
+    if (conElVigente.status !== 401) return conElVigente;
+  }
 
-  if (!refreshed) {
+  const refreshed = previous ? await renovar<S>(fetchImpl, apiBaseUrl, ctx, previous) : ({ tipo: "vencida" } as const);
+  if (refreshed.tipo === "no_disponible") throw new SessionRefreshUnavailableError();
+  if (refreshed.tipo === "vencida") {
     ctx.store.clear();
     notifySessionExpired(ctx.vertical);
     throw new SessionExpiredError();
   }
+  vencidos.add(usado);
+  vencidos.add(previous!.token);
+  return makeRequest(refreshed.sesion.token);
+}
 
-  ctx.store.persist(refreshed);
-  return makeRequest(refreshed.token);
+function renovar<S extends AuthedSession>(fetchImpl: typeof fetch, apiBaseUrl: string, ctx: AuthedFetchContext<S>, previa: S): Promise<ResultadoRefresh<S>> {
+  const ruta = ctx.refreshPath ?? "/auth/refresh";
+  const llave = `${apiBaseUrl}${ruta}|${previa.refreshToken}`;
+  const enCurso = renovando.get(llave) as Promise<ResultadoRefresh<S>> | undefined;
+  if (enCurso) return enCurso;
+  const nueva = tryRefresh<S>(fetchImpl, apiBaseUrl, previa.refreshToken, ruta)
+    .then((r) => {
+      if (r.tipo === "ok") ctx.store.persist(r.sesion);
+      return r;
+    })
+    .finally(() => renovando.delete(llave));
+  renovando.set(llave, nueva);
+  return nueva;
 }
 
 /** `apiBaseUrl` se deriva del `url` completo que ya arma cada caller

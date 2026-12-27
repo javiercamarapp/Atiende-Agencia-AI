@@ -11,6 +11,7 @@ import type { DataTableColumna } from "@atiende/ui";
 import { comun } from "@atiende/ui/i18n/comun";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminEntradas } from "@atiende/ui/i18n/superadmin/entradas";
+import { anunciarEntradaCuenta } from "../lib/entrada-cuenta.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
 
 export interface ImpersonacionSesion {
@@ -129,6 +130,7 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, cuentas = [], i
         body: JSON.stringify({ organizationId: orgId.trim(), reason: motivo }),
       });
       setAbriendo(false);
+      anunciarEntradaCuenta();
       await cargar();
     } catch (err) {
       setFormError(err instanceof Error ? err.message : t("superadmin.entradas.error.entrar"));
@@ -141,6 +143,7 @@ export function SuperAdminImpersonacionPage({ apiBaseUrl, token, cuentas = [], i
     setTerminando(sesion.id);
     try {
       await fetchImpersonacionJson(apiBaseUrl, token, `/superadmin/impersonacion/sesiones/${sesion.id}/terminar`, { method: "POST" });
+      anunciarEntradaCuenta();
       await cargar();
     } catch {
       setError(t("superadmin.entradas.error.terminar"));

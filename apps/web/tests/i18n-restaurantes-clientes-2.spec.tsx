@@ -138,7 +138,7 @@ describe("Turnos, Cierres, Auditoria y Privacidad ES/EN", () => {
 
   it("Cierres en ingles: KPIs, canales, pendientes y definiciones en ingles; cifras con formatMoney", async () => {
     const { texto, html } = await textoEn(<CierresPage {...CTX} />);
-    for (const en of ["Daily closeout", "Generate Mar 10", "Closeout for Mar 9, generated automatically", "Average ticket", "1 not picked up", "9 out of 10 in 57 min or less (2 delivered)", "By channel", "Online order (legacy)", "Phone call", "Entered by the team", "Definitions:", "Comparison: Mar 2 (2 orders, $200.00 MXN).", "$385.75 MXN"]) expect(texto, en).toContain(en);
+    for (const en of ["Daily closeout", "Generate Mar 10", "Closeout for Mar 9, generated automatically", "Average ticket", "1 not picked up", "9 out of 10 in 57 min or less (2 delivered)", "By channel", "Online order (legacy)", "Phone call", "Entered by the team", "Definitions:", "Comparison: Mar 2 (2 orders, $200.00).", "$385.75"]) expect(texto, en).toContain(en);
     for (const es of ["Cierre del día", "Generar", "Ticket promedio", "Por canal", "Llamada", "Capturado por el equipo", "Definiciones", "Comparativo", "pedidos"]) expect(texto, es).not.toContain(es);
     expect(texto).toContain("WhatsApp");
     expect(html).not.toMatch(CLAVE_CRUDA);
@@ -149,11 +149,11 @@ describe("Turnos, Cierres, Auditoria y Privacidad ES/EN", () => {
     expect(texto).toContain("Only the owner or an administrator can see closeouts.");
   });
 
-  it("Auditoria en ingles: filtros, tabla y conteo en ingles; lo que manda el servidor tal cual", async () => {
+  it("Auditoria en ingles: filtros, tabla, acciones y conteo en ingles", async () => {
     const { texto, html } = await textoEn(<AuditoriaPage {...CTX} />);
     for (const en of ["Audit log", "Action type", "From", "To", "Team changes", "When", "Who", "Action", "Field", "Before", "After", "Products", "1 of 30", "Load more"]) expect(texto, en).toContain(en);
     for (const es of ["Filtros", "Tipo de acción", "Desde", "Cambios del equipo", "Cuándo", "Productos", "Cargar más", " de 30"]) expect(texto, es).not.toContain(es);
-    expect(texto).toContain("precio actualizado");
+    expect(texto).toContain("Price updated");
     expect(html).not.toMatch(CLAVE_CRUDA);
   });
 

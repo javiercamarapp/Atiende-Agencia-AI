@@ -99,3 +99,14 @@ export async function setBranchAvailability(
   const body = await sendJson<{ branch: BranchProductState }>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/products/${productId}/branch-availability`, token, "PATCH", patch);
   return body.branch;
 }
+
+/** «Postres Ricos!» -> «postres-ricos» (el formato que exige el servidor); vacio si el nombre no tiene letras ni numeros. */
+export function slugDeNombre(nombre: string): string {
+  return nombre
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .slice(0, 100)
+    .replace(/^-+|-+$/g, "");
+}

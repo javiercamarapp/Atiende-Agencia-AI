@@ -5,8 +5,10 @@
 // Un plan NO cobra nada: define el contrato interno del que sale el ingreso esperado del
 // margen. Un precio vacio significa "por configurar" (se muestra «—», nunca 0).
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, StatusBadge, Textarea, formatMoney, statusTone, useConfirm, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, NativeSelect, PageContainer, StatusBadge, Textarea, formatMoney, etiquetasTraducidas, statusTone, traductorActivo, useConfirm, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
+import { comun } from "@atiende/ui/i18n/comun";
+import { superadminComercial } from "@atiende/ui/i18n/superadmin/comercial";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { idCorto, paginacionSi } from "../lib/nombres-plataforma.ts";
@@ -56,15 +58,10 @@ interface Asignacion {
   readonly venceEnMs: number;
 }
 
-const ETIQUETA_METRICA: Record<string, string> = {
-  llm_costo_micro_usd_mes: "Gasto de IA al mes (US$)",
-  minutos_voz_mes: "Minutos de voz al mes",
-  mensajes_mes: "Mensajes al mes",
-  sucursales: "Sucursales activas",
-  asientos: "Asientos contratados",
-};
-const ETIQUETA_ESTADO: Record<Asignacion["estado"], string> = { pending: "Pendiente de confirmar", executed: "Aplicada", cancelled: "Cancelada", expired: "Vencida" };
-const ETIQUETA_ACCION: Record<string, string> = { avisar: "avisar", cobrar: "cobrar excedente", pausar: "pausar" };
+const tr = traductorActivo(superadminComercial);
+const ETIQUETA_METRICA: Readonly<Record<string, string>> = etiquetasTraducidas(["llm_costo_micro_usd_mes", "minutos_voz_mes", "mensajes_mes", "sucursales", "asientos"] as const, (m) => `superadmin.comercial.metrica.${m}` as const, superadminComercial);
+const ETIQUETA_ESTADO: Readonly<Record<Asignacion["estado"], string>> = etiquetasTraducidas(["pending", "executed", "cancelled", "expired"] as const, (e) => `superadmin.comercial.asignacion.${e}` as const, superadminComercial);
+const ETIQUETA_ACCION: Readonly<Record<string, string>> = etiquetasTraducidas(["avisar", "cobrar", "pausar"] as const, (a) => `superadmin.comercial.tope.${a}` as const, superadminComercial);
 
 const pesos = (n: number | null) => (n === null ? "—" : `$${formatMoney(n)}`);
 
@@ -80,7 +77,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? "No se pudo completar la solicitud.");
+    throw new Error(body?.message ?? tr("superadmin.comercial.errSolicitud"));
   }
   return res.json() as Promise<T>;
 }
@@ -94,7 +91,7 @@ function parsePrecio(raw: string): number | null | undefined {
 }
 
 export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
-  const t = useT(superadminCostos);
+  const t = useT(comun, superadminComercial, superadminCostos);
   const { confirmar, dialogo } = useConfirm();
   const [planes, setPlanes] = useState<readonly Plan[] | null>(null);
   const [catalogo, setCatalogo] = useState<Catalogo | null>(null);
@@ -151,7 +148,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
         setPlanDeOrg({});
       }
     } catch {
-      setError("No se pudo cargar el catálogo de planes.");
+      setError(t("superadmin.comercial.plan.errCarga"));
     }
   }
 
@@ -177,18 +174,18 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
     const asiento = parsePrecio(pAsiento);
     const incluidos = Number(pIncluidos);
     if (!/^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/u.test(pId)) return setPError(t("superadmin.costos.plan.claveError"));
-    if (pNombre.trim().length < 2) return setPError("Indica el nombre del plan.");
-    if (base === undefined || asiento === undefined) return setPError("Los precios deben ser montos en MXN mayores o iguales a 0 (vacío = por configurar).");
-    if (!Number.isInteger(incluidos) || incluidos < 0) return setPError("Los asientos incluidos deben ser un entero mayor o igual a 0.");
+    if (pNombre.trim().length < 2) return setPError(t("superadmin.comercial.plan.vNombre"));
+    if (base === undefined || asiento === undefined) return setPError(t("superadmin.comercial.plan.vPrecios"));
+    if (!Number.isInteger(incluidos) || incluidos < 0) return setPError(t("superadmin.comercial.plan.vAsientos"));
     setTrabajando("plan");
     setPError(null);
     try {
       await fetchJson(apiBaseUrl, token, `/superadmin/planes/${pId}`, { method: "PUT", body: JSON.stringify({ nombre: pNombre.trim(), vertical: pVertical, precioBaseMxn: base, precioAsientoMxn: asiento, asientosIncluidos: incluidos, activo: pActivo }) });
       setPlanForm(null);
-      setAviso("Plan guardado.");
+      setAviso(t("superadmin.comercial.plan.guardado"));
       await cargar();
     } catch (err) {
-      setPError(err instanceof Error ? err.message : "No se pudo guardar el plan.");
+      setPError(err instanceof Error ? err.message : t("superadmin.comercial.plan.errGuardar"));
     } finally {
       setTrabajando(null);
     }
@@ -197,10 +194,12 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
   async function guardarLimite(e: FormEvent) {
     e.preventDefault();
     if (!limitesDe) return;
+    // Number("") vale 0: sin esto, un campo vacío fijaba el tope de todas las cuentas del plan en cero.
+    if (!lValor.trim()) return setLError(t("superadmin.comercial.plan.vLimite"));
     const n = Number(lValor);
-    if (!Number.isFinite(n) || n < 0) return setLError("Indica un límite mayor o igual a 0.");
+    if (!Number.isFinite(n) || n < 0) return setLError(t("superadmin.comercial.plan.vLimiteCero"));
     const limite = lMetrica === "llm_costo_micro_usd_mes" ? Math.round(n * 1_000_000) : n;
-    if (!Number.isInteger(limite)) return setLError("El límite debe ser un número entero.");
+    if (!Number.isInteger(limite)) return setLError(t("superadmin.comercial.plan.vLimiteEntero"));
     setTrabajando("limite");
     setLError(null);
     try {
@@ -208,7 +207,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
       setLValor("");
       await cargar();
     } catch (err) {
-      setLError(err instanceof Error ? err.message : "No se pudo guardar el límite.");
+      setLError(err instanceof Error ? err.message : t("superadmin.comercial.plan.errLimite"));
     } finally {
       setTrabajando(null);
     }
@@ -217,10 +216,10 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
   async function quitarLimite(planId: string, metrica: string) {
     // Quitar un límite cambia el tope de TODAS las organizaciones con ese plan: Cancelar / cerrar el diálogo NO ejecuta nada.
     const ok = await confirmar({
-      titulo: `Quitar el límite «${ETIQUETA_METRICA[metrica] ?? metrica}»`,
-      descripcion: "Las cuentas con este plan dejarán de tener este tope. Para volver a ponerlo tendrás que capturarlo de nuevo.",
+      titulo: t("superadmin.comercial.plan.quitarTitulo", { limite: ETIQUETA_METRICA[metrica] ?? metrica }),
+      descripcion: t("superadmin.comercial.plan.quitarNota"),
       tono: "danger",
-      confirmar: "Quitar límite",
+      confirmar: t("superadmin.comercial.plan.quitarLimite"),
     });
     if (!ok) return;
     setTrabajando(`${planId}|${metrica}`);
@@ -229,7 +228,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
       await fetchJson(apiBaseUrl, token, `/superadmin/planes/${planId}/limites/${metrica}`, { method: "DELETE" });
       await cargar();
     } catch (err) {
-      setLError(err instanceof Error ? err.message : "No se pudo quitar el límite.");
+      setLError(err instanceof Error ? err.message : t("superadmin.comercial.plan.errQuitar"));
     } finally {
       setTrabajando(null);
     }
@@ -238,8 +237,8 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
   async function solicitarAsignacion(e: FormEvent) {
     e.preventDefault();
     if (!asignarA) return;
-    if (!aPlan) return setAError("Elige el plan.");
-    if (aMotivo.trim().length < 20) return setAError("El motivo debe tener al menos 20 caracteres.");
+    if (!aPlan) return setAError(t("superadmin.comercial.plan.vPlan"));
+    if (aMotivo.trim().length < 20) return setAError(t("superadmin.comercial.vMotivo"));
     setTrabajando("asignar");
     setAError(null);
     try {
@@ -248,7 +247,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
       setAviso(t("superadmin.costos.plan.solicitudCreada"));
       await cargar();
     } catch (err) {
-      setAError(err instanceof Error ? err.message : "No se pudo crear la solicitud.");
+      setAError(err instanceof Error ? err.message : t("superadmin.comercial.plan.errSolicitud"));
     } finally {
       setTrabajando(null);
     }
@@ -258,9 +257,9 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
     if (que === "confirmar") {
       // Confirmar aplica el cambio de plan (y su facturación) a la organización: Cancelar / cerrar el diálogo NO ejecuta nada.
       const ok = await confirmar({
-        titulo: `Asignar el plan «${planes?.find((p) => p.id === a.planId)?.nombre ?? a.planId}» a ${a.organizacion ?? idCorto(a.organizationId)}`,
-        descripcion: `Motivo registrado: ${a.motivo}`,
-        confirmar: "Asignar plan",
+        titulo: t("superadmin.comercial.plan.asignarTitulo", { plan: planes?.find((p) => p.id === a.planId)?.nombre ?? a.planId, cuenta: a.organizacion ?? idCorto(a.organizationId) }),
+        descripcion: t("superadmin.comercial.plan.motivoReg", { motivo: a.motivo }),
+        confirmar: t("superadmin.comercial.plan.asignar"),
       });
       if (!ok) return;
     }
@@ -268,17 +267,17 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
     setAviso(null);
     try {
       await fetchJson(apiBaseUrl, token, `/superadmin/planes/asignaciones/${a.id}/${que}`, { method: "POST", body: JSON.stringify({}) });
-      setAviso(que === "confirmar" ? "Plan asignado." : "Solicitud cancelada.");
+      setAviso(que === "confirmar" ? t("superadmin.comercial.plan.asignado") : t("superadmin.comercial.plan.cancelada"));
       await cargar();
     } catch (err) {
-      setAviso(err instanceof Error ? err.message : "No se pudo completar.");
+      setAviso(err instanceof Error ? err.message : t("superadmin.comercial.errCompletar"));
     } finally {
       setTrabajando(null);
     }
   }
 
   if (error && !planes) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!planes || !catalogo) return <EstadoCargando etiqueta="Cargando el catálogo de planes…" />;
+  if (!planes || !catalogo) return <EstadoCargando etiqueta={t("superadmin.comercial.plan.cargando")} />;
 
   const planPorId = new Map(planes.map((p) => [p.id, p]));
   const pendientes = asignaciones.filter((a) => a.estado === "pending" && a.venceEnMs > Date.now());
@@ -296,12 +295,12 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
       celda: (p) => (
         <span className="inline-flex flex-wrap items-center gap-1.5" title={p.id}>
           <span className="font-medium text-foreground">{p.nombre}</span>
-          {!p.activo && <StatusBadge tone="neutral">Inactivo</StatusBadge>}
+          {!p.activo && <StatusBadge tone="neutral">{t("superadmin.comercial.plan.inactivo")}</StatusBadge>}
         </span>
       ),
     },
     { id: "base", encabezado: t("superadmin.costos.plan.col.base"), alinear: "right", celda: (p) => pesos(p.precioBaseMxn) },
-    { id: "asiento", encabezado: t("superadmin.costos.plan.col.asiento"), alinear: "right", celda: (p) => (p.precioAsientoMxn === null && p.precioBaseMxn === null ? "— por configurar" : pesos(p.precioAsientoMxn)) },
+    { id: "asiento", encabezado: t("superadmin.costos.plan.col.asiento"), alinear: "right", celda: (p) => (p.precioAsientoMxn === null && p.precioBaseMxn === null ? t("superadmin.comercial.plan.porConfigurar") : pesos(p.precioAsientoMxn)) },
     { id: "incluidos", encabezado: t("superadmin.costos.plan.col.incluidos"), alinear: "right", celda: (p) => p.asientosIncluidos },
     {
       id: "limites",
@@ -325,7 +324,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
         disponible ? (
           <span className="inline-flex flex-wrap justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => abrirPlan(p)}>
-              Editar
+              {t("superadmin.comercial.plan.editar")}
             </Button>
             <Button
               variant="outline"
@@ -336,7 +335,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
                 setLValor("");
               }}
             >
-              Límites
+              {t("superadmin.comercial.plan.limites")}
             </Button>
           </span>
         ) : null,
@@ -369,7 +368,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
               setAError(null);
             }}
           >
-            {planDeOrg[o.id] ? "Cambiar plan" : "Asignar plan"}
+            {planDeOrg[o.id] ? t("superadmin.comercial.plan.cambiar") : t("superadmin.comercial.plan.asignar")}
           </Button>
         ) : null,
     },
@@ -379,22 +378,22 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
     { id: "plan", encabezado: t("superadmin.costos.plan.col.plan"), celda: (a) => nombrePlan(a.planId) },
     {
       id: "estado",
-      encabezado: "Estado",
+      encabezado: t("superadmin.comercial.estado"),
       celda: (a) => {
         const estado = a.estado === "pending" ? "expired" : a.estado;
         return <StatusBadge tone={statusTone(ACCION_ESTADO_TONES, estado)}>{ETIQUETA_ESTADO[estado]}</StatusBadge>;
       },
     },
-    { id: "motivo", encabezado: "Motivo", celda: (a) => <span className="text-muted-foreground">{a.motivo}</span> },
+    { id: "motivo", encabezado: t("superadmin.comercial.motivo"), celda: (a) => <span className="text-muted-foreground">{a.motivo}</span> },
   ];
 
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
       <EncabezadoPagina
         incrustada={incrustada}
-        titulo="Planes y precios"
+        titulo={t("superadmin.comercial.plan.titulo")}
         descripcion={t("superadmin.costos.plan.descripcion")}
-        acciones={disponible ? <Button onClick={() => abrirPlan(null)}>Nuevo plan</Button> : undefined}
+        acciones={disponible ? <Button onClick={() => abrirPlan(null)}>{t("superadmin.comercial.plan.nuevo")}</Button> : undefined}
       />
 
       {!disponible && <Callout tone="warning">{t("superadmin.costos.plan.noDisponible")}</Callout>}
@@ -407,7 +406,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
       {disponible && pendientes.length > 0 && (
         <Card>
           <CardHeader>
-            <CardTitle>Pendientes de confirmar</CardTitle>
+            <CardTitle>{t("superadmin.comercial.plan.pendientes")}</CardTitle>
           </CardHeader>
           <CardContent>
             <ul className="lista">
@@ -421,10 +420,10 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
                   </div>
                   <div className="flex gap-2">
                     <Button variant="outline" size="sm" onClick={() => void resolver(a, "cancelar")} disabled={trabajando === a.id}>
-                      Cancelar
+                      {t("comun.cancelar")}
                     </Button>
                     <Button size="sm" onClick={() => void resolver(a, "confirmar")} disabled={trabajando === a.id}>
-                      {trabajando === a.id ? "Aplicando…" : "Confirmar"}
+                      {trabajando === a.id ? t("superadmin.comercial.plan.aplicando") : t("comun.confirmar")}
                     </Button>
                   </div>
                 </li>
@@ -466,16 +465,16 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
       <FormDialog
         open={planForm !== null}
         onOpenChange={(open) => !open && setPlanForm(null)}
-        titulo={planForm?.nuevo ? "Nuevo plan" : "Editar plan"}
-        subtitulo="Precios en MXN. Déjalos vacíos si todavía no están definidos."
+        titulo={planForm?.nuevo ? t("superadmin.comercial.plan.nuevo") : t("superadmin.comercial.plan.editarPlan")}
+        subtitulo={t("superadmin.comercial.plan.preciosNota")}
         anchoClase="max-w-lg"
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setPlanForm(null)} disabled={trabajando === "plan"}>
-              Cancelar
+              {t("comun.cancelar")}
             </Button>
             <Button type="submit" form="form-plan" disabled={trabajando === "plan"}>
-              {trabajando === "plan" ? "Guardando…" : "Guardar"}
+              {trabajando === "plan" ? t("superadmin.comercial.guardando") : t("comun.guardar")}
             </Button>
           </>
         }
@@ -486,7 +485,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
             <Input id="plan-id" value={pId} onChange={(e) => setPId(e.target.value)} disabled={planForm?.nuevo === false} placeholder="restaurantes-pro" />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="plan-nombre">Nombre</Label>
+            <Label htmlFor="plan-nombre">{t("superadmin.comercial.plan.nombre")}</Label>
             <Input id="plan-nombre" value={pNombre} onChange={(e) => setPNombre(e.target.value)} placeholder="Restaurantes Pro" />
           </div>
           {catalogo.verticales.length > 1 && (
@@ -503,21 +502,21 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
           )}
           <div className="grid grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="plan-base">Mensualidad (MXN)</Label>
+              <Label htmlFor="plan-base">{t("superadmin.comercial.mensualidad")}</Label>
               <Input id="plan-base" inputMode="decimal" value={pBase} onChange={(e) => setPBase(e.target.value)} placeholder="5900" />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="plan-asiento">Por asiento extra (MXN)</Label>
+              <Label htmlFor="plan-asiento">{t("superadmin.comercial.plan.fAsiento")}</Label>
               <Input id="plan-asiento" inputMode="decimal" value={pAsiento} onChange={(e) => setPAsiento(e.target.value)} placeholder="799" />
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="plan-incluidos">Asientos incluidos</Label>
+            <Label htmlFor="plan-incluidos">{t("superadmin.comercial.plan.fIncluidos")}</Label>
             <Input id="plan-incluidos" inputMode="numeric" value={pIncluidos} onChange={(e) => setPIncluidos(e.target.value)} />
           </div>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={pActivo} onChange={(e) => setPActivo(e.target.checked)} />
-            Activo: se puede asignar a cuentas
+            {t("superadmin.comercial.plan.fActivo")}
           </label>
           {pError && (
             <p role="alert" className="text-sm text-destructive">
@@ -530,12 +529,12 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
       <FormDialog
         open={limitesDe !== null}
         onOpenChange={(open) => !open && setLimitesDe(null)}
-        titulo={`Límites — ${planEditando?.nombre ?? ""}`}
+        titulo={t("superadmin.comercial.plan.limitesDe", { plan: planEditando?.nombre ?? "" })}
         subtitulo={t("superadmin.costos.plan.limitesNota")}
         anchoClase="max-w-lg"
         footer={
           <Button type="button" variant="outline" onClick={() => setLimitesDe(null)}>
-            Cerrar
+            {t("comun.cerrar")}
           </Button>
         }
       >
@@ -546,7 +545,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
                 <li key={l.metrica} className="flex items-center justify-between gap-2">
                   <span>{textoLimite(l)}</span>
                   <Button variant="outline" size="sm" onClick={() => void quitarLimite(planEditando.id, l.metrica)} disabled={trabajando === `${planEditando.id}|${l.metrica}`}>
-                    Quitar
+                    {t("superadmin.comercial.plan.quitar")}
                   </Button>
                 </li>
               ))}
@@ -554,7 +553,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
           )}
           <form id="form-limite" onSubmit={guardarLimite} className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="lim-metrica">Qué se limita</Label>
+              <Label htmlFor="lim-metrica">{t("superadmin.comercial.plan.fMetrica")}</Label>
               <NativeSelect id="lim-metrica" value={lMetrica} onChange={(e) => setLMetrica(e.target.value)}>
                 {catalogo.metricas.map((m) => (
                   <option key={m} value={m}>
@@ -565,11 +564,11 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="lim-valor">Límite</Label>
+                <Label htmlFor="lim-valor">{t("superadmin.comercial.plan.fLimite")}</Label>
                 <Input id="lim-valor" inputMode="decimal" value={lValor} onChange={(e) => setLValor(e.target.value)} />
               </div>
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="lim-accion">Al pasarse</Label>
+                <Label htmlFor="lim-accion">{t("superadmin.comercial.plan.fAlPasarse")}</Label>
                 <NativeSelect id="lim-accion" value={lAccion} onChange={(e) => setLAccion(e.target.value)}>
                   {catalogo.acciones.map((a) => (
                     <option key={a} value={a}>
@@ -585,7 +584,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
               </p>
             )}
             <Button type="submit" className="self-start" disabled={trabajando === "limite"}>
-              {trabajando === "limite" ? "Guardando…" : "Fijar límite"}
+              {trabajando === "limite" ? t("superadmin.comercial.guardando") : t("superadmin.comercial.plan.fijar")}
             </Button>
           </form>
         </div>
@@ -594,25 +593,25 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
       <FormDialog
         open={asignarA !== null}
         onOpenChange={(open) => !open && setAsignarA(null)}
-        titulo={`Asignar plan — ${asignarA?.name ?? ""}`}
+        titulo={t("superadmin.comercial.plan.asignarDe", { cuenta: asignarA?.name ?? "" })}
         subtitulo={t("superadmin.costos.plan.asignarNota")}
         anchoClase="max-w-lg"
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setAsignarA(null)} disabled={trabajando === "asignar"}>
-              Cancelar
+              {t("comun.cancelar")}
             </Button>
             <Button type="submit" form="form-asignar" disabled={trabajando === "asignar"}>
-              {trabajando === "asignar" ? "Enviando…" : "Solicitar"}
+              {trabajando === "asignar" ? t("superadmin.comercial.plan.enviando") : t("superadmin.comercial.plan.solicitar")}
             </Button>
           </>
         }
       >
-        <form id="form-asignar" onSubmit={solicitarAsignacion} className="flex flex-col gap-3">
+        <form id="form-asignar" onSubmit={solicitarAsignacion} className="flex flex-col gap-3" noValidate>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="asig-plan">Plan</Label>
+            <Label htmlFor="asig-plan">{t("superadmin.costos.plan.col.plan")}</Label>
             <NativeSelect id="asig-plan" value={aPlan} onChange={(e) => setAPlan(e.target.value)}>
-              <option value="">Elige un plan…</option>
+              <option value="">{t("superadmin.comercial.plan.elige")}</option>
               {planesParaOrg.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.nombre}
@@ -621,7 +620,7 @@ export function SuperAdminPlanesPage({ apiBaseUrl, token, incrustada = false }: 
             </NativeSelect>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="asig-motivo">Motivo (obligatorio, mínimo 20 caracteres)</Label>
+            <Label htmlFor="asig-motivo">{t("superadmin.comercial.fMotivo")}</Label>
             <Textarea
               id="asig-motivo"
               value={aMotivo}

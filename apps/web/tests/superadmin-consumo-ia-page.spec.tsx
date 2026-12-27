@@ -149,7 +149,7 @@ describe("SuperAdminConsumoIaPage", () => {
   it("si el endpoint falla muestra el error con reintento y no tumba el resto de la pagina", async () => {
     stubApi({ consumo: "fallo" });
     rendered = await montar();
-    expect(texto()).toContain("No se pudo cargar");
+    expect(texto()).toContain("No disponible ahora");
     expect(texto()).toContain("Reintentar");
     expect(texto()).toContain("Tope de toda la plataforma");
   });

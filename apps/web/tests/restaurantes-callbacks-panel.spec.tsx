@@ -4,7 +4,7 @@
 // listado de siempre, sin botones de estado.
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from "vitest";
-import { CallbacksPanel } from "../src/verticals/restaurantes/pages/CallbacksPanel.tsx";
+import { CallbacksPanel, duracion } from "../src/verticals/restaurantes/pages/CallbacksPanel.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import { click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 import { elegirValor, etiquetasDe, prepararJsdomParaRadix } from "./test-utils/seleccionar.tsx";
@@ -147,5 +147,11 @@ describe("CallbacksPanel (restaurantes)", () => {
     elegirValor(rendered.container.querySelector("#callbacks-filtro") as HTMLElement, "resuelto");
     await esperar();
     expect(fetchMock.mock.calls.some((c) => String(c[0]).endsWith("/callbacks?estado=resuelto"))).toBe(true);
+  });
+});
+
+describe("duracion", () => {
+  it("minutos hasta 59, luego horas y días, con singular y plural", () => {
+    expect([1, 59, 60, 150, 1440, 2885].map(duracion)).toEqual(["1 min", "59 min", "1 hora", "2 horas", "1 día", "2 días"]);
   });
 });

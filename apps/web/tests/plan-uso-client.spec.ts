@@ -108,8 +108,10 @@ describe("avisosDePlan (banner)", () => {
   it("80 por ciento: 800 de 1000 aun no avisa (es exactamente 80), 801 si; 1001 avisa del tope superado; sin tope nada", () => {
     const con = (usado: number, limite: number | null) => avisosDePlan(uso({ mensajes: { usado, limite, accion: "avisar", excedente: Math.max(0, usado - (limite ?? usado)), proactivosOmitidos: 0 } }));
     expect(con(800, 1000)).toEqual([]);
-    expect(con(801, 1000)[0]).toMatchObject({ tono: "warning", titulo: "Ya usaste el 80 % de los mensajes de tu plan", detalle: "Mensajes del mes: 801 de 1000." });
+    expect(con(801, 1000)[0]).toMatchObject({ tono: "warning", titulo: "Ya usaste el 80 % de los mensajes de tu plan", detalle: "Mensajes del mes: 801 de 1,000." });
     expect(con(1000, 1000)[0]).toMatchObject({ tono: "warning" });
+    // El porcentaje es el real, no el umbral, y las cifras llevan separador de miles.
+    expect(con(4720, 5000)[0]).toMatchObject({ titulo: "Ya usaste el 94 % de los mensajes de tu plan", detalle: "Mensajes del mes: 4,720 de 5,000." });
     expect(con(1001, 1000)[0]).toMatchObject({ tono: "danger", titulo: "Pasaste el tope de mensajes de tu plan" });
     expect(con(5000, null)).toEqual([]);
     expect(con(5, 0)).toEqual([]);

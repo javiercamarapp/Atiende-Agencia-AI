@@ -34,7 +34,7 @@ export interface LoginSession {
 
 export class LoginError extends Error {}
 
-/** Entrada de `POST /auth/accept-invite` (ver `apps/api/src/routes/auth.ts`). Vive junto a `login` porque el servidor
+/** Entrada de `POST /auth/accept-invite` (ver `apps/api/src/routes/auth.ts`) para una cuenta nueva. Vive junto a `login` porque el servidor
  * devuelve exactamente la misma forma de sesión. */
 export interface AcceptInviteInput {
   readonly token: string;
@@ -43,10 +43,56 @@ export interface AcceptInviteInput {
 }
 
 export function validateAcceptInviteForm(input: AcceptInviteInput): string | null {
-  if (!input.token.trim()) return "Pega el token de invitación que te compartieron.";
+  if (!input.token.trim()) return "Falta el código de invitación: abre el enlace del correo.";
   if (!input.fullName.trim()) return "Escribe tu nombre completo.";
   if (input.password.length < 8) return "La contraseña debe tener al menos 8 caracteres.";
   return null;
+}
+
+/** El correo invitado ya tiene cuenta y falta entrar con ella (`sin_sesion`), se entró con otra (`otra_cuenta`) o ya es del equipo (`ya_miembro`). */
+export type MotivoInvitacion = "sin_sesion" | "otra_cuenta" | "ya_miembro";
+export class InvitacionNoAceptadaError extends LoginError {
+  constructor(
+    readonly motivo: MotivoInvitacion,
+    mensaje: string,
+  ) {
+    super(mensaje);
+  }
+}
+
+const MOTIVO_POR_CODIGO: Readonly<Record<string, MotivoInvitacion>> = {
+  staff_invite_requiere_sesion: "sin_sesion",
+  staff_invite_otra_cuenta: "otra_cuenta",
+  staff_invite_ya_miembro: "ya_miembro",
+};
+
+async function errorDeInvitacion(res: Response): Promise<LoginError> {
+  const body = (await res.json().catch(() => null)) as { code?: string; message?: string } | null;
+  const mensaje = body?.message ?? "No se pudo aceptar la invitación. Intenta de nuevo en unos minutos.";
+  const motivo = res.status === 401 ? "sin_sesion" : MOTIVO_POR_CODIGO[body?.code ?? ""];
+  return motivo ? new InvitacionNoAceptadaError(motivo, mensaje) : new LoginError(mensaje);
+}
+
+function pedirInvitacion(fetchImpl: typeof fetch, apiBaseUrl: string, ruta: string, cuerpo: object, tokenSesion?: string): Promise<Response> {
+  return fetchImpl(`${apiBaseUrl}/auth/accept-invite${ruta}`, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(tokenSesion ? { authorization: `Bearer ${tokenSesion}` } : {}) },
+    body: JSON.stringify(cuerpo),
+  });
+}
+
+export interface InvitacionConsultada {
+  readonly cuenta: "nueva" | "existente";
+  /** Enmascarado. */
+  readonly correo: string;
+  readonly organizacion: string;
+}
+
+/** Qué hay detrás de un token vigente: si hay que crear la cuenta o entrar con la que ya existe. */
+export async function consultarInvitacion(fetchImpl: typeof fetch, apiBaseUrl: string, token: string): Promise<InvitacionConsultada> {
+  const res = await pedirInvitacion(fetchImpl, apiBaseUrl, "/consultar", { token: token.trim() });
+  if (!res.ok) throw await errorDeInvitacion(res);
+  return (await res.json()) as InvitacionConsultada;
 }
 
 /** `fetchImpl` inyectado (nunca `globalThis.fetch` directo) — mismo criterio que
@@ -55,18 +101,26 @@ export async function acceptInvite(fetchImpl: typeof fetch, apiBaseUrl: string, 
   const validationError = validateAcceptInviteForm(input);
   if (validationError) throw new LoginError(validationError);
 
-  const res = await fetchImpl(`${apiBaseUrl}/auth/accept-invite`, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ token: input.token.trim(), fullName: input.fullName.trim(), password: input.password }),
-  });
-
+  const res = await pedirInvitacion(fetchImpl, apiBaseUrl, "", { token: input.token.trim(), fullName: input.fullName.trim(), password: input.password });
   await lanzarSiPideSegundoFactor(res);
-  if (!res.ok) {
-    const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new LoginError(body?.message ?? "No se pudo aceptar la invitación. Verifica el token e intenta de nuevo.");
-  }
+  if (!res.ok) throw await errorDeInvitacion(res);
+  return (await res.json()) as LoginSession;
+}
 
+/** Acepta con la cuenta que ya tiene sesión abierta. El token de acceso dura minutos: si venció se renueva una vez; si tampoco se puede, `sin_sesion`.
+ * Renovar gasta el refresh token anterior: `alRenovar` recibe la sesión nueva para guardarla aunque la invitación no se acepte. */
+export async function aceptarInvitacionConSesion(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, sesion: LoginSession, alRenovar: (s: LoginSession) => void): Promise<LoginSession> {
+  const cuerpo = { token: token.trim() };
+  let res = await pedirInvitacion(fetchImpl, apiBaseUrl, "", cuerpo, sesion.token);
+  if (res.status === 401) {
+    const renovada = await fetchImpl(`${apiBaseUrl}/auth/refresh`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ refreshToken: sesion.refreshToken }) });
+    if (renovada.ok) {
+      const nueva = (await renovada.json()) as LoginSession;
+      alRenovar(nueva);
+      res = await pedirInvitacion(fetchImpl, apiBaseUrl, "", cuerpo, nueva.token);
+    }
+  }
+  if (!res.ok) throw await errorDeInvitacion(res);
   return (await res.json()) as LoginSession;
 }
 
@@ -183,6 +237,35 @@ export interface SessionStorageLike {
   setItem(key: string, value: string): void;
   getItem(key: string): string | null;
   removeItem(key: string): void;
+}
+
+// Invitación a medias: la persona se fue a iniciar sesión (Google o el enlace del correo, que puede abrirse en otra pestaña) y debe volver a ella.
+const INVITACION_KEY = "atiende.invitacion.pendiente";
+/** Más que los 15 minutos del enlace de acceso; menos que lo que alguien tarda en olvidar que la dejó abierta. */
+const INVITACION_VIGENCIA_MS = 60 * 60_000;
+
+export function guardarInvitacionPendiente(storage: SessionStorageLike, token: string, ahora = Date.now()): void {
+  storage.setItem(INVITACION_KEY, JSON.stringify({ token, hasta: ahora + INVITACION_VIGENCIA_MS }));
+}
+
+export function leerInvitacionPendiente(storage: SessionStorageLike, ahora = Date.now()): string | null {
+  try {
+    const v = JSON.parse(storage.getItem(INVITACION_KEY) ?? "null") as { token?: unknown; hasta?: unknown } | null;
+    if (typeof v?.token === "string" && typeof v.hasta === "number" && v.hasta > ahora) return v.token;
+  } catch {
+    // Valor ilegible: se descarta abajo.
+  }
+  storage.removeItem(INVITACION_KEY);
+  return null;
+}
+
+export function olvidarInvitacionPendiente(storage: SessionStorageLike): void {
+  storage.removeItem(INVITACION_KEY);
+}
+
+/** A dónde ir después de iniciar sesión: de vuelta a la invitación que quedó a medias o, si no hay, a `destino`. */
+export function rutaTrasEntrar(storage: SessionStorageLike, destino: string): string {
+  return leerInvitacionPendiente(storage) ? "/aceptar-invitacion" : destino;
 }
 
 const SESSION_KEY = "atiende.restaurantes.session";

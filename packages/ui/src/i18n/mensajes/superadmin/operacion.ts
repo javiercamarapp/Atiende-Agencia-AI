@@ -62,6 +62,7 @@ export const superadminOperacion = {
   "superadmin.operacion.salud.sinCorrer": "Es normal después de publicar una versión nueva. Vuelve a revisar mañana.",
   "superadmin.operacion.salud.col.tarea": "Tarea",
   "superadmin.operacion.salud.col.estado": "Estado",
+  "superadmin.operacion.salud.nunca": "nunca",
   "superadmin.operacion.salud.col.ultima": "Última vez",
   "superadmin.operacion.salud.col.duracion": "Duración",
   "superadmin.operacion.salud.col.fallos": "Fallos seguidos",

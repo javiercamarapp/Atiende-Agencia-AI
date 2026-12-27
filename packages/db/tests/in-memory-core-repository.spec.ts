@@ -155,7 +155,7 @@ describe("InMemoryCoreRepository — invitación de staff (Fase 10)", () => {
       expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
     });
 
-    const result = await repo.acceptStaffInvite({ tokenHash: "hash-token-2", fullName: "Repartidor Nuevo", passwordHash: "hash-nuevo" });
+    const result = await repo.acceptStaffInvite({ tokenHash: "hash-token-2", fullName: "Repartidor Nuevo", passwordHash: "hash-nuevo", cuentaId: null });
     expect(result.email).toBe("repartidor@x.mx");
     expect(result.organizationId).toBe("org-1");
     expect(result.vertical).toBe("restaurantes");
@@ -176,7 +176,7 @@ describe("InMemoryCoreRepository — invitación de staff (Fase 10)", () => {
 
   it("acceptStaffInvite lanza StaffInviteInvalidError si el token no existe", async () => {
     const repo = new InMemoryCoreRepository();
-    await expect(repo.acceptStaffInvite({ tokenHash: "no-existe", fullName: "X", passwordHash: "h" })).rejects.toThrow(StaffInviteInvalidError);
+    await expect(repo.acceptStaffInvite({ tokenHash: "no-existe", fullName: "X", passwordHash: "h", cuentaId: null })).rejects.toThrow(StaffInviteInvalidError);
   });
 
   it("acceptStaffInvite lanza StaffInviteInvalidError si ya fue aceptada (no se puede reusar)", async () => {
@@ -192,8 +192,8 @@ describe("InMemoryCoreRepository — invitación de staff (Fase 10)", () => {
       invitedBy: "owner-1",
       expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
     });
-    await repo.acceptStaffInvite({ tokenHash: "hash-token-3", fullName: "Una Vez", passwordHash: "h" });
-    await expect(repo.acceptStaffInvite({ tokenHash: "hash-token-3", fullName: "Otra Vez", passwordHash: "h" })).rejects.toThrow(StaffInviteInvalidError);
+    await repo.acceptStaffInvite({ tokenHash: "hash-token-3", fullName: "Una Vez", passwordHash: "h", cuentaId: null });
+    await expect(repo.acceptStaffInvite({ tokenHash: "hash-token-3", fullName: "Otra Vez", passwordHash: "h", cuentaId: null })).rejects.toThrow(StaffInviteInvalidError);
   });
 
   it("acceptStaffInvite lanza StaffInviteInvalidError si ya expiró", async () => {
@@ -209,7 +209,7 @@ describe("InMemoryCoreRepository — invitación de staff (Fase 10)", () => {
       invitedBy: "owner-1",
       expiresAt: new Date(Date.now() - 1000).toISOString(),
     });
-    await expect(repo.acceptStaffInvite({ tokenHash: "hash-token-4", fullName: "Tarde", passwordHash: "h" })).rejects.toThrow(StaffInviteInvalidError);
+    await expect(repo.acceptStaffInvite({ tokenHash: "hash-token-4", fullName: "Tarde", passwordHash: "h", cuentaId: null })).rejects.toThrow(StaffInviteInvalidError);
   });
 
   // Fase 12 — hallazgo de auditoría (severidad ALTA, "asignar repartidor a un pedido

@@ -110,6 +110,8 @@ export const restaurantesIndicadoresVoz = {
   "restaurantes.indicadoresVoz.kpis.sinTelemetria": "Todavía no medimos las llamadas en tu cuenta.",
   "restaurantes.indicadoresVoz.kpis.seccion": "Indicadores del canal de voz",
   "restaurantes.indicadoresVoz.kpis.intro": "{periodo}. Los pedidos son de todas las sucursales; las llamadas, de esta sucursal en el mes.",
+  "restaurantes.indicadoresVoz.kpis.periodo30": "Últimos 30 días",
+  "restaurantes.indicadoresVoz.kpis.periodoTodo": "Todo el tiempo registrado",
   "restaurantes.indicadoresVoz.kpis.completados": "Pedidos completados",
   "restaurantes.indicadoresVoz.kpis.sinPedidosVoz": "Aún no hay pedidos por voz",
   "restaurantes.indicadoresVoz.kpis.completadosNota": "{completados} de {pedidos} · referencia 90%",

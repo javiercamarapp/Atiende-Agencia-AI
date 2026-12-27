@@ -7,6 +7,9 @@
 // categoria la dona ocupa el anillo completo; con total 0 dice que no hay nada que repartir.
 import { cn } from "../lib/utils";
 import { Anillo, Barras, BarrasH, Leyenda, Linea } from "./graficas-dibujo";
+import { useT } from "../i18n/proveedor";
+import { graficas } from "../i18n/mensajes/graficas.ts";
+import type { Traductor } from "../i18n/traducir";
 import { resolverFormato, type FormatoPreset } from "../lib/formato-preset";
 
 export interface PuntoSerie {
@@ -17,10 +20,11 @@ export interface PuntoSerie {
 
 const TRAZO = "hsl(var(--primary))";
 
-function SinDatos({ texto, className }: { texto: string; className?: string }) {
+function SinDatos({ texto, className }: { texto?: string; className?: string }) {
+  const t = useT(graficas);
   return (
     <p role="status" data-testid="grafica-sin-datos" className={cn("py-6 text-center text-xs text-faint", className)}>
-      {texto}
+      {texto ?? t("graficas.sinDatos")}
     </p>
   );
 }
@@ -100,14 +104,15 @@ function diaCorto(dia: string): string {
 }
 
 /** Lo que la grafica dice, en una frase: extremos y maximo con su etiqueta. */
-function resumenSerie(tipo: string, datos: readonly PuntoSerie[], formato: (v: number) => string): string {
+function resumenSerie(t: Traductor, tipo: string, datos: readonly PuntoSerie[], formato: (v: number) => string): string {
   const mayor = datos.reduce((a, b) => (b.valor > a.valor ? b : a));
   const fin = datos[datos.length - 1]!;
-  return `${tipo}: de ${formato(datos[0]!.valor)} (${datos[0]!.dia}) a ${formato(fin.valor)} (${fin.dia}). Máximo: ${formato(mayor.valor)} (${mayor.dia}).`;
+  return t("graficas.serie.aria", { tipo, ini: formato(datos[0]!.valor), iniDia: datos[0]!.dia, fin: formato(fin.valor), finDia: fin.dia, max: formato(mayor.valor), maxDia: mayor.dia });
 }
 
 /** Una metrica en el tiempo, un solo eje. */
-export function AreaChartSimple({ datos: crudos, etiquetaValor, comparativa, etiquetaComparativa = "periodo anterior", sinDatos = "Sin datos en este periodo" }: AreaChartSimpleProps) {
+export function AreaChartSimple({ datos: crudos, etiquetaValor, comparativa, etiquetaComparativa, sinDatos }: AreaChartSimpleProps) {
+  const t = useT(graficas);
   if (crudos.length === 0 || crudos.every((d) => d.valor === 0)) return <SinDatos texto={sinDatos} />;
   // Por encima del trimestre se agrupa por semana y el rotulo lo DICE. La comparativa, con el mismo criterio.
   const agrupada = crudos.length > UMBRAL_AGRUPAR_SEMANA;
@@ -117,14 +122,14 @@ export function AreaChartSimple({ datos: crudos, etiquetaValor, comparativa, eti
     <div data-testid="area-chart">
       {agrupada && (
         <p data-testid="area-agrupada" className="muted sm">
-          Agrupado por semana ({datos.length} semanas): cada punto suma sus 7 días.
+          {t("graficas.serie.semanas", { n: datos.length })}
         </p>
       )}
-      <Linea valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => diaCorto(d.dia))} comparativa={comp?.map((d) => d.valor)} formato={etiquetaValor} alto={200} aria={resumenSerie("Gráfica de línea", datos, etiquetaValor)} />
+      <Linea valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => diaCorto(d.dia))} comparativa={comp?.map((d) => d.valor)} formato={etiquetaValor} alto={200} aria={resumenSerie(t, t("graficas.serie.linea"), datos, etiquetaValor)} />
       {comp ? (
         <p className="leyenda">
-          <span><i style={{ background: "var(--serie-1)" }} />actual</span>
-          <span><i style={{ background: "var(--serie-2)" }} />{etiquetaComparativa}</span>
+          <span><i style={{ background: "var(--serie-1)" }} />{t("graficas.serie.actual")}</span>
+          <span><i style={{ background: "var(--serie-2)" }} />{etiquetaComparativa ?? t("graficas.serie.anterior")}</span>
         </p>
       ) : null}
     </div>
@@ -141,11 +146,12 @@ export interface BarChartSimpleProps {
 }
 
 /** Una magnitud por dia. */
-export function BarChartSimple({ datos, etiquetaValor = (v) => String(v), alto = 150, sinDatos = "Sin datos en este periodo" }: BarChartSimpleProps) {
+export function BarChartSimple({ datos, etiquetaValor = (v) => String(v), alto = 150, sinDatos }: BarChartSimpleProps) {
+  const t = useT(graficas);
   if (datos.length === 0 || datos.every((d) => d.valor === 0)) return <SinDatos texto={sinDatos} />;
   return (
     <div data-testid="bar-chart">
-      <Barras valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => diaCorto(d.dia))} formato={etiquetaValor} alto={Math.max(alto, 120)} aria={resumenSerie("Gráfica de barras", datos, etiquetaValor)} />
+      <Barras valores={datos.map((d) => d.valor)} etiquetas={datos.map((d) => diaCorto(d.dia))} formato={etiquetaValor} alto={Math.max(alto, 120)} aria={resumenSerie(t, t("graficas.serie.barras"), datos, etiquetaValor)} />
     </div>
   );
 }
@@ -155,18 +161,19 @@ export function BarChartSimple({ datos, etiquetaValor = (v) => String(v), alto =
 export interface DonaSegmento {
   readonly etiqueta: string;
   readonly valor: number;
+  readonly color?: string;
 }
 
 /** Reparto de un total: anillo con su leyenda al lado. */
-/** `formato` = la cantidad en su unidad; sin el, la leyenda y el globo dicen solo el porcentaje (nunca un numero crudo). */
-export function Dona({ segmentos, formato, sinDatos = "Sin datos en este periodo" }: { segmentos: readonly DonaSegmento[]; formato?: (v: number) => string; sinDatos?: string }) {
+/** `formato` = la cantidad en su unidad; sin el, la leyenda y el globo dicen solo el porcentaje (nunca un numero crudo). `nombrarMayor` = dice al centro de quien es el porcentaje. */
+export function Dona({ segmentos, formato, sinDatos, nombrarMayor = false }: { segmentos: readonly DonaSegmento[]; formato?: (v: number) => string; sinDatos?: string; nombrarMayor?: boolean }) {
   const total = segmentos.reduce((s, x) => s + x.valor, 0);
   if (segmentos.length === 0 || total <= 0) return <SinDatos texto={sinDatos} />;
   const mayor = segmentos.reduce((a, b) => (b.valor > a.valor ? b : a));
   const texto = formato ?? ((v: number) => `${Math.round((v / total) * 100)}%`);
   return (
     <div data-testid="dona" className="row dona-fila min-w-0">
-      <Anillo partes={segmentos} centro={`${Math.round((mayor.valor / total) * 100)}%`} aria={`Gráfica de dona. ${segmentos.map((x) => `${x.etiqueta}: ${texto(x.valor)}`).join("; ")}.`} formato={texto} />
+      <Anillo partes={segmentos} centro={`${Math.round((mayor.valor / total) * 100)}%`} centroNota={nombrarMayor ? mayor.etiqueta : undefined} aria={`Gráfica de dona. ${segmentos.map((x) => `${x.etiqueta}: ${texto(x.valor)}`).join("; ")}.`} formato={texto} />
       <Leyenda partes={segmentos} formato={texto} />
     </div>
   );
@@ -181,7 +188,7 @@ export interface HBarsProps {
 }
 
 /** Barras horizontales: comparar categorias. */
-export function HBars({ datos, formato = "numero", sinDatos = "Sin datos en este periodo" }: HBarsProps) {
+export function HBars({ datos, formato = "numero", sinDatos }: HBarsProps) {
   if (datos.length === 0) return <SinDatos texto={sinDatos} />;
   return (
     <div data-testid="hbars">

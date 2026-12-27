@@ -43,14 +43,25 @@ function mensaje(err: unknown, porDefecto: string): string {
   return err instanceof Error ? err.message : porDefecto;
 }
 
+/** Unidad en que se lee una espera: minutos hasta 59, luego horas y luego dias. */
+function unidad(min: number): readonly [number, "min" | "horas" | "dias"] {
+  if (min < 60) return [Math.round(min), "min"];
+  return min < 24 * 60 ? [Math.floor(min / 60), "horas"] : [Math.floor(min / (24 * 60)), "dias"];
+}
+const cantidad = (min: number): number => unidad(min)[0];
+export function duracion(min: number): string {
+  const [n, u] = unidad(min);
+  return traductorActivo(restaurantesConversaciones)(`restaurantes.conversaciones.duracion.${u}`, u === "min" ? { min: n } : { count: n });
+}
+
 /** "Faltan 12 min" / "Vencido hace 5 min" mientras nadie lo ha contactado. */
 function textoSla(cb: CallbackWire): string {
   const { sla } = cb;
   if (sla.minutosRestantes === null) return SLA_LABEL[sla.estado];
   const tr = traductorActivo(restaurantesConversaciones);
   return sla.minutosRestantes >= 0
-    ? tr("restaurantes.conversaciones.sla.faltan", { sla: SLA_LABEL[sla.estado], min: sla.minutosRestantes, objetivo: sla.objetivoMin })
-    : tr("restaurantes.conversaciones.sla.hace", { sla: SLA_LABEL[sla.estado], min: -sla.minutosRestantes, objetivo: sla.objetivoMin });
+    ? tr("restaurantes.conversaciones.sla.faltan", { sla: SLA_LABEL[sla.estado], count: cantidad(sla.minutosRestantes), tiempo: duracion(sla.minutosRestantes), objetivo: sla.objetivoMin })
+    : tr("restaurantes.conversaciones.sla.hace", { sla: SLA_LABEL[sla.estado], tiempo: duracion(-sla.minutosRestantes), objetivo: sla.objetivoMin });
 }
 
 export function CallbacksPanel({ ctx }: { ctx: RestaurantesShellContext }) {

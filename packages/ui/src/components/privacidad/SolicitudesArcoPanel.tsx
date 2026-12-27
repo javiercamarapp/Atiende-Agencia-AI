@@ -8,7 +8,7 @@ import { Badge } from "../ui/badge.js";
 import { Button } from "../ui/button.js";
 import { Card, CardContent } from "../ui/card.js";
 import { Input } from "../ui/input.js";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table.js";
+import { DataTable, type DataTableColumna } from "../DataTable.js";
 import { EstadoVacio } from "../EstadoVacio.js";
 import { StatCard } from "../StatCard.js";
 
@@ -143,6 +143,109 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
     }
   }
 
+  function celdaAcciones(s: SolicitudArcoVista) {
+    const acciones = accionesDisponibles(s.estado, s.derecho);
+    const editando = accionando?.id === s.id;
+    return acciones.length === 0 ? (
+      <span className="text-xs text-muted-foreground">—</span>
+    ) : editando ? (
+      <div className="flex flex-col gap-2 min-w-[220px]">
+        <Input
+          aria-label={accionando.accion === "rechazada" ? "Motivo del rechazo" : "Nota (opcional)"}
+          placeholder={accionando.accion === "rechazada" ? "Motivo del rechazo (obligatorio)" : "Nota (opcional)"}
+          value={nota}
+          maxLength={1000}
+          onChange={(e) => setNota(e.target.value)}
+        />
+        {errorAccion && (
+          <span role="alert" className="text-[11px] text-destructive">
+            {errorAccion}
+          </span>
+        )}
+        <div className="flex gap-2">
+          <Button type="button" size="sm" onClick={confirmar} disabled={enviando}>
+            {enviando ? "Guardando…" : `Confirmar: ${ACCION_LABEL[accionando.accion]}`}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={enviando}
+            onClick={() => {
+              setAccionando(null);
+              setNota("");
+              setErrorAccion(null);
+            }}
+          >
+            Cancelar
+          </Button>
+        </div>
+      </div>
+    ) : (
+      <div className="flex flex-wrap gap-1.5 max-md:justify-end">
+        {acciones.map((accion) => (
+          <Button
+            key={accion}
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setAccionando({ id: s.id, accion });
+              setNota("");
+              setErrorAccion(null);
+            }}
+          >
+            {ACCION_LABEL[accion]}
+          </Button>
+        ))}
+      </div>
+    );
+  }
+
+  const columnas: DataTableColumna<SolicitudArcoVista>[] = [
+    { id: "folio", encabezado: "Folio", principal: true, celda: (s) => <span className="font-mono text-xs">{s.folio}</span> },
+    { id: "derecho", encabezado: "Derecho", celda: (s) => <span className="text-xs">{SOLICITUD_ARCO_DERECHO_LABEL[s.derecho]}</span> },
+    {
+      id: "titular",
+      encabezado: "Titular",
+      celda: (s) => (
+        <div className="flex flex-col gap-1 text-xs text-muted-foreground max-md:items-end">
+          <span>{s.telefono}</span>
+          {s.identidadVerificadaPor === "llamada_identificador" && (
+            <Badge variant="secondary" className="w-fit text-xs" title="El identificador de llamada puede falsearse">
+              Llamada: verifica identidad por otra vía
+            </Badge>
+          )}
+        </div>
+      ),
+    },
+    {
+      id: "estado",
+      encabezado: "Estado",
+      celda: (s) => (
+        <div className="flex flex-col gap-1 max-md:items-end">
+          <span className="text-xs">{SOLICITUD_ARCO_ESTADO_LABEL[s.estado]}</span>
+          {s.notaResolucion && <span className="text-[11px] text-muted-foreground">{s.notaResolucion}</span>}
+        </div>
+      ),
+    },
+    {
+      id: "vence",
+      encabezado: "Vence",
+      celda: (s) => (
+        <div className="flex flex-col gap-1 whitespace-nowrap text-xs max-md:items-end">
+          <span>{formatearFecha(s.estado === "recibida" ? s.respuestaVenceEn : s.ejecucionVenceEn)}</span>
+          {s.plazo && (
+            <Badge variant={plazoVariant(s.plazo)} className="w-fit text-xs">
+              {PLAZO_LABEL[s.plazo]}
+            </Badge>
+          )}
+        </div>
+      ),
+    },
+    ...(puedeGestionar ? [{ id: "acciones", encabezado: "Acciones", celda: celdaAcciones }] : []),
+  ];
+
   return (
     <div className="flex flex-col gap-4">
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -154,117 +257,9 @@ export function SolicitudesArcoPanel({ solicitudes, disponible, puedeGestionar, 
       {solicitudes.length === 0 ? (
         <EstadoVacio icon={CheckCircle2} titulo="Sin solicitudes" mensaje="Todavía no hay solicitudes de derechos ARCO con estos filtros." />
       ) : (
-        <Card>
+        <Card className="overflow-hidden">
           <CardContent className="p-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Folio</TableHead>
-                  <TableHead>Derecho</TableHead>
-                  <TableHead>Titular</TableHead>
-                  <TableHead>Estado</TableHead>
-                  <TableHead>Vence</TableHead>
-                  {puedeGestionar && <TableHead>Acciones</TableHead>}
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {solicitudes.map((s) => {
-                  const acciones = accionesDisponibles(s.estado, s.derecho);
-                  const vence = s.estado === "recibida" ? s.respuestaVenceEn : s.ejecucionVenceEn;
-                  const editando = accionando?.id === s.id;
-                  return (
-                    <TableRow key={s.id}>
-                      <TableCell className="font-mono text-xs">{s.folio}</TableCell>
-                      <TableCell className="text-xs">{SOLICITUD_ARCO_DERECHO_LABEL[s.derecho]}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        <div className="flex flex-col gap-1">
-                          <span>{s.telefono}</span>
-                          {s.identidadVerificadaPor === "llamada_identificador" && (
-                            <Badge variant="secondary" className="w-fit text-xs" title="El identificador de llamada puede falsearse">
-                              Llamada: verifica identidad por otra vía
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-1">
-                          <span className="text-xs">{SOLICITUD_ARCO_ESTADO_LABEL[s.estado]}</span>
-                          {s.notaResolucion && <span className="text-[11px] text-muted-foreground">{s.notaResolucion}</span>}
-                        </div>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap text-xs">
-                        <div className="flex flex-col gap-1">
-                          <span>{formatearFecha(vence)}</span>
-                          {s.plazo && (
-                            <Badge variant={plazoVariant(s.plazo)} className="w-fit text-xs">
-                              {PLAZO_LABEL[s.plazo]}
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      {puedeGestionar && (
-                        <TableCell>
-                          {acciones.length === 0 ? (
-                            <span className="text-xs text-muted-foreground">—</span>
-                          ) : editando ? (
-                            <div className="flex flex-col gap-2 min-w-[220px]">
-                              <Input
-                                aria-label={accionando.accion === "rechazada" ? "Motivo del rechazo" : "Nota (opcional)"}
-                                placeholder={accionando.accion === "rechazada" ? "Motivo del rechazo (obligatorio)" : "Nota (opcional)"}
-                                value={nota}
-                                maxLength={1000}
-                                onChange={(e) => setNota(e.target.value)}
-                              />
-                              {errorAccion && (
-                                <span role="alert" className="text-[11px] text-destructive">
-                                  {errorAccion}
-                                </span>
-                              )}
-                              <div className="flex gap-2">
-                                <Button type="button" size="sm" onClick={confirmar} disabled={enviando}>
-                                  {enviando ? "Guardando…" : `Confirmar: ${ACCION_LABEL[accionando.accion]}`}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={enviando}
-                                  onClick={() => {
-                                    setAccionando(null);
-                                    setNota("");
-                                    setErrorAccion(null);
-                                  }}
-                                >
-                                  Cancelar
-                                </Button>
-                              </div>
-                            </div>
-                          ) : (
-                            <div className="flex flex-wrap gap-1.5">
-                              {acciones.map((accion) => (
-                                <Button
-                                  key={accion}
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => {
-                                    setAccionando({ id: s.id, accion });
-                                    setNota("");
-                                    setErrorAccion(null);
-                                  }}
-                                >
-                                  {ACCION_LABEL[accion]}
-                                </Button>
-                              ))}
-                            </div>
-                          )}
-                        </TableCell>
-                      )}
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
+            <DataTable columnas={columnas} filas={solicitudes} obtenerId={(s) => s.id} etiqueta="Solicitudes de derechos ARCO" paginacion={false} />
           </CardContent>
         </Card>
       )}

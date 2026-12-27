@@ -44,6 +44,12 @@ export function deltaDe(pct: number | null | undefined): DeltaKpi | null {
   return { pct: Math.round(pct * 10) / 10, bueno: pct >= 0 };
 }
 
+/** Sin numero conectado y con mas de una semana sin ventas, comparar contra el periodo anterior mide que falta conectar la cuenta, no que el negocio cayo. */
+export function comparacionEnganosa(whatsappConectado: boolean | undefined, ultimaVenta: string | null | undefined, hoy: string): boolean {
+  if (whatsappConectado !== false || !ultimaVenta) return false;
+  return Date.parse(`${hoy}T00:00:00Z`) - Date.parse(`${ultimaVenta}T00:00:00Z`) > 7 * 86_400_000;
+}
+
 /** "2 oct, 14:05" en la zona de la sucursal (locale activo: es-MX / en-US); fecha invalida = null (no se pinta nada). */
 export function cuandoEnZona(iso: string, zona: string | null): string | null {
   const d = new Date(iso);

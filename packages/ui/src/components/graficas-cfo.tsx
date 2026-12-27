@@ -8,14 +8,18 @@
 //  - Los números llegan ya formateados por la página (`formato`); estas piezas no calculan ni redondean dinero.
 import type { ReactNode } from "react";
 import { cn } from "../lib/utils";
+import { useT } from "../i18n/proveedor";
+import { etiquetasTraducidas } from "../i18n/traductor-activo.ts";
+import { graficas } from "../i18n/mensajes/graficas.ts";
 
 const TENUE = "hsl(var(--muted-foreground))";
 const TRAZO = "hsl(var(--primary))";
 
-function SinDatos({ texto, className }: { texto: string; className?: string }) {
+function SinDatos({ texto, className }: { texto?: string; className?: string }) {
+  const t = useT(graficas);
   return (
     <p role="status" data-testid="grafica-sin-datos" className={cn("py-6 text-center text-xs text-faint", className)}>
-      {texto}
+      {texto ?? t("graficas.sinDatos")}
     </p>
   );
 }
@@ -35,11 +39,12 @@ export interface TablaDatosGraficaProps {
 }
 
 /** `<details>` accesible con los datos de una gráfica en forma de tabla (alternativa textual para lectores de pantalla y para copiar). */
-export function TablaDatosGrafica({ titulo, encabezados, filas, etiqueta = "Ver datos", className }: TablaDatosGraficaProps) {
+export function TablaDatosGrafica({ titulo, encabezados, filas, etiqueta, className }: TablaDatosGraficaProps) {
+  const t = useT(graficas);
   if (filas.length === 0) return null;
   return (
     <details data-testid="tabla-datos-grafica" className={cn("mt-2 text-xs", className)}>
-      <summary className="inline-flex min-h-8 cursor-pointer items-center rounded-md px-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{etiqueta}</summary>
+      <summary className="inline-flex min-h-8 cursor-pointer items-center rounded-md px-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{etiqueta ?? t("graficas.verDatos")}</summary>
       <div className="mt-1 max-h-64 overflow-auto rounded-md border border-border">
         <table className="w-full min-w-max border-collapse text-left tabular-nums">
           <caption className="sr-only">{titulo}</caption>
@@ -79,22 +84,23 @@ export function TablaDatosGrafica({ titulo, encabezados, filas, etiqueta = "Ver 
 
 export type EstadoSemaforo = "verde" | "ambar" | "rojo" | "sin_dato";
 
-const SEMAFORO: Readonly<Record<EstadoSemaforo, { readonly texto: string; readonly punto: string; readonly clase: string }>> = {
-  verde: { texto: "En orden", punto: "bg-success", clase: "text-success" },
-  ambar: { texto: "Atención", punto: "bg-warning", clase: "text-warning" },
-  rojo: { texto: "Crítico", punto: "bg-destructive", clase: "text-destructive" },
-  sin_dato: { texto: "Sin dato", punto: "bg-faint", clase: "text-muted-foreground" },
+const SEMAFORO: Readonly<Record<EstadoSemaforo, { readonly punto: string; readonly clase: string }>> = {
+  verde: { punto: "bg-success", clase: "text-success" },
+  ambar: { punto: "bg-warning", clase: "text-warning" },
+  rojo: { punto: "bg-destructive", clase: "text-destructive" },
+  sin_dato: { punto: "bg-faint", clase: "text-muted-foreground" },
 };
 
-export const TEXTO_SEMAFORO: Readonly<Record<EstadoSemaforo, string>> = { verde: SEMAFORO.verde.texto, ambar: SEMAFORO.ambar.texto, rojo: SEMAFORO.rojo.texto, sin_dato: SEMAFORO.sin_dato.texto };
+export const TEXTO_SEMAFORO: Readonly<Record<EstadoSemaforo, string>> = etiquetasTraducidas<EstadoSemaforo>(["verde", "ambar", "rojo", "sin_dato"], (e) => `graficas.semaforo.${e}` as const, graficas);
 
 /** Punto + texto: el estado nunca se comunica solo con color. `texto` reemplaza la palabra por defecto («En orden», «Atención», «Crítico»). */
 export function Semaforo({ estado, texto, className }: { readonly estado: EstadoSemaforo; readonly texto?: string; readonly className?: string }) {
   const s = SEMAFORO[estado];
+  const t = useT(graficas);
   return (
     <span data-testid="semaforo" data-estado={estado} className={cn("inline-flex items-center gap-1.5 text-xs font-medium", s.clase, className)}>
       <span aria-hidden="true" className={cn("inline-block size-2.5 shrink-0 rounded-full", s.punto)} />
-      {texto ?? s.texto}
+      {texto ?? t(`graficas.semaforo.${estado}`)}
     </span>
   );
 }
@@ -122,10 +128,11 @@ export interface HeatmapProps {
   readonly sinDatos?: string;
 }
 
-const DIAS_CORTOS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"] as const;
-
 /** Escala secuencial de un solo tono (opacidad del color primario). Celda sin dato = contorno punteado sin relleno; celda con 0 = tono mínimo. */
-export function Heatmap({ celdas, etiquetasFilas = DIAS_CORTOS, filas = 7, columnas = 24, formato = fmtDefecto, metrica = "valor", ariaLabel, sinDatos = "Sin datos en este periodo" }: HeatmapProps) {
+export function Heatmap({ celdas, etiquetasFilas: etiquetasFilasProp, filas = 7, columnas = 24, formato = fmtDefecto, metrica: metricaProp, ariaLabel, sinDatos }: HeatmapProps) {
+  const t = useT(graficas);
+  const etiquetasFilas = etiquetasFilasProp ?? ([0, 1, 2, 3, 4, 5, 6] as const).map((d) => t(`graficas.dia.${d}`));
+  const metrica = metricaProp ?? t("graficas.calor.valor");
   const conDato = celdas.filter((c): c is CeldaHeatmapUi & { valor: number } => c.valor !== null && Number.isFinite(c.valor));
   if (conDato.length === 0) return <SinDatos texto={sinDatos} />;
   const max = Math.max(...conDato.map((c) => c.valor), 0);
@@ -139,7 +146,7 @@ export function Heatmap({ celdas, etiquetasFilas = DIAS_CORTOS, filas = 7, colum
   const ancho = IZQ + columnas * (LADO + GAP);
   const alto = TOP + filas * (ALTO + GAP);
   const pico = conDato.reduce((m, c) => (c.valor > m.valor ? c : m), conDato[0]!);
-  const etiqueta = ariaLabel ?? `Mapa de calor de ${metrica} por día de la semana y hora. Máximo: ${formato(pico.valor)} el ${etiquetasFilas[pico.fila] ?? "día"} a las ${pico.columna} h.`;
+  const etiqueta = ariaLabel ?? t("graficas.calor.aria", { metrica, maximo: formato(pico.valor), dia: etiquetasFilas[pico.fila] ?? t("graficas.calor.dia"), hora: String(pico.columna) });
   return (
     <div data-testid="heatmap" className="overflow-x-auto">
       <svg viewBox={`0 0 ${ancho} ${alto}`} role="img" aria-label={etiqueta} className="block h-auto min-w-[56rem] w-full">
@@ -162,7 +169,7 @@ export function Heatmap({ celdas, etiquetasFilas = DIAS_CORTOS, filas = 7, colum
               if (v === undefined) {
                 return (
                   <rect key={c} data-testid="heatmap-celda-vacia" x={x} y={y} width={LADO} height={ALTO} rx={4} fill="var(--track, #edf2fd)">
-                    <title>{`${etiquetasFilas[f] ?? f + 1}, ${c} h: sin datos`}</title>
+                    <title>{t("graficas.calor.celdaVacia", { fila: etiquetasFilas[f] ?? String(f + 1), hora: String(c) })}</title>
                   </rect>
                 );
               }
@@ -178,7 +185,7 @@ export function Heatmap({ celdas, etiquetasFilas = DIAS_CORTOS, filas = 7, colum
       </svg>
       <p className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
         <span aria-hidden="true" className="inline-block h-2 w-16 rounded bg-gradient-to-r from-primary/10 to-primary" />
-        menos → más {metrica} · celda clara = sin datos
+        {t("graficas.calor.leyenda", { metrica })}
       </p>
     </div>
   );
@@ -205,7 +212,8 @@ export interface CascadaProps {
  * Bruta → descuentos → compensaciones → neta → IVA → sin IVA. Las barras de resta flotan desde el total corriente en tono recesivo y
  * con su signo («−») y etiqueta; los totales parten de 0. Un paso sin dato dice «—» y no dibuja barra.
  */
-export function Cascada({ pasos, formato = fmtDefecto, ariaLabel, sinDatos = "Sin datos en este periodo" }: CascadaProps) {
+export function Cascada({ pasos, formato = fmtDefecto, ariaLabel, sinDatos }: CascadaProps) {
+  const t = useT(graficas);
   const medibles = pasos.filter((p) => p.valor !== null && Number.isFinite(p.valor));
   if (medibles.length === 0) return <SinDatos texto={sinDatos} />;
   const max = Math.max(...medibles.map((p) => Math.abs(p.valor as number)), 1);
@@ -222,9 +230,9 @@ export function Cascada({ pasos, formato = fmtDefecto, ariaLabel, sinDatos = "Si
     corriente = ini;
     return fila;
   });
-  const resumen = pasos.map((p) => `${p.etiqueta}: ${p.valor === null ? "sin dato" : `${p.tipo === "resta" ? "menos " : ""}${formato(Math.abs(p.valor))}`}`).join("; ");
+  const resumen = pasos.map((p) => `${p.etiqueta}: ${p.valor === null ? t("graficas.sinDato") : `${p.tipo === "resta" ? t("graficas.menos") : ""}${formato(Math.abs(p.valor))}`}`).join("; ");
   return (
-    <div data-testid="cascada" role="group" aria-label={ariaLabel ?? `Cascada de ventas. ${resumen}`} className="space-y-2">
+    <div data-testid="cascada" role="group" aria-label={ariaLabel ?? t("graficas.cascada.aria", { resumen })} className="space-y-2">
       {filas.map((f) => (
         <div key={f.etiqueta} data-testid="cascada-paso" data-tipo={f.tipo} className="flex items-center gap-3">
           <div className="w-32 shrink-0 text-right text-xs text-muted-foreground sm:w-44" title={f.etiqueta}>
@@ -268,12 +276,13 @@ export interface RankingBarrasProps {
 }
 
 /** HBars con posición, participación y marca de atípico (texto, no solo color). */
-export function RankingBarras({ filas, formato = fmtDefecto, etiquetaOutlier = "Atípica", ariaLabel, sinDatos = "Sin datos en este periodo" }: RankingBarrasProps) {
+export function RankingBarras({ filas, formato = fmtDefecto, etiquetaOutlier, ariaLabel, sinDatos }: RankingBarrasProps) {
+  const t = useT(graficas);
   if (filas.length === 0) return <SinDatos texto={sinDatos} />;
   const max = Math.max(...filas.map((f) => (f.valor === null ? 0 : Math.abs(f.valor))), 1);
-  const resumen = filas.map((f, i) => `${f.posicion ?? i + 1}. ${f.etiqueta} ${f.valor === null ? "sin dato" : formato(f.valor)}`).join("; ");
+  const resumen = filas.map((f, i) => `${f.posicion ?? i + 1}. ${f.etiqueta} ${f.valor === null ? t("graficas.sinDato") : formato(f.valor)}`).join("; ");
   return (
-    <ol data-testid="ranking-barras" aria-label={ariaLabel ?? `Ranking. ${resumen}`} className="space-y-2.5">
+    <ol data-testid="ranking-barras" aria-label={ariaLabel ?? t("graficas.ranking.aria", { resumen })} className="space-y-2.5">
       {filas.map((f, i) => (
         <li key={f.id} data-testid="ranking-fila" className="flex items-center gap-3">
           <span className="w-5 shrink-0 text-right text-xs font-semibold tabular-nums text-muted-foreground">{f.posicion ?? i + 1}</span>
@@ -287,7 +296,7 @@ export function RankingBarras({ filas, formato = fmtDefecto, etiquetaOutlier = "
           <span className="hidden w-12 shrink-0 text-right text-xs tabular-nums text-muted-foreground sm:block">{f.participacionPct == null ? "" : `${f.participacionPct} %`}</span>
           {f.outlier ? (
             <span data-testid="ranking-outlier" className="shrink-0 rounded-full border border-warning/30 bg-warning-tint px-1.5 py-0.5 text-xs font-medium text-warning">
-              {etiquetaOutlier}
+              {etiquetaOutlier ?? t("graficas.atipica")}
             </span>
           ) : null}
         </li>
@@ -320,15 +329,16 @@ export interface BarrasAgrupadasProps {
 }
 
 /** Sucursal × métrica. Máximo 8 grupos (los demás se avisan, no se amontonan). Cada serie conserva su escala PROPIA solo si se pasa una sola serie; con varias comparten escala. */
-export function BarrasAgrupadas({ series, grupos, formato = fmtDefecto, ariaLabel, sinDatos = "Sin datos en este periodo" }: BarrasAgrupadasProps) {
+export function BarrasAgrupadas({ series, grupos, formato = fmtDefecto, ariaLabel, sinDatos }: BarrasAgrupadasProps) {
+  const t = useT(graficas);
   const visibles = grupos.slice(0, MAX_GRUPOS_BARRAS);
   const todos = visibles.flatMap((g) => series.map((s) => g.valores[s.id] ?? null)).filter((v): v is number => v !== null && Number.isFinite(v));
   if (visibles.length === 0 || todos.length === 0) return <SinDatos texto={sinDatos} />;
   const max = Math.max(...todos.map(Math.abs), 1);
   const OPACIDAD = [1, 0.55, 0.3, 0.18];
-  const resumen = visibles.map((g) => `${g.etiqueta}: ${series.map((s) => `${s.etiqueta} ${g.valores[s.id] == null ? "sin dato" : formato(g.valores[s.id] as number)}`).join(", ")}`).join("; ");
+  const resumen = visibles.map((g) => `${g.etiqueta}: ${series.map((s) => `${s.etiqueta} ${g.valores[s.id] == null ? t("graficas.sinDato") : formato(g.valores[s.id] as number)}`).join(", ")}`).join("; ");
   return (
-    <div data-testid="barras-agrupadas" role="group" aria-label={ariaLabel ?? `Barras agrupadas. ${resumen}`}>
+    <div data-testid="barras-agrupadas" role="group" aria-label={ariaLabel ?? t("graficas.barras.aria", { resumen })}>
       {series.length > 1 && (
         <div className="mb-2 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
           {series.map((s, i) => (
@@ -363,7 +373,7 @@ export function BarrasAgrupadas({ series, grupos, formato = fmtDefecto, ariaLabe
       </div>
       {grupos.length > MAX_GRUPOS_BARRAS && (
         <p data-testid="barras-recortadas" className="mt-2 text-xs text-muted-foreground">
-          Se muestran {MAX_GRUPOS_BARRAS} de {grupos.length} grupos; el resto está en la tabla de datos.
+          {t("graficas.barras.recortadas", { n: MAX_GRUPOS_BARRAS, total: grupos.length })}
         </p>
       )}
     </div>

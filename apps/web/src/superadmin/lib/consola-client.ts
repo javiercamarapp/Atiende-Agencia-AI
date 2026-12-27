@@ -216,7 +216,7 @@ export function fechaHoraCorta(iso: string | null): string | null {
   if (!iso) return null;
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return null;
-  return d.toLocaleString(localeActivo(), { timeZone: TZ, day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+  return d.toLocaleString(localeActivo(), { timeZone: TZ, day: "numeric", month: "short", hour: "numeric", minute: "2-digit" });
 }
 
 // Atiende solo opera restaurantes; una fila con otra vertical se muestra con su clave tal cual (`?? vertical`).

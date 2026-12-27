@@ -110,6 +110,8 @@ export const restaurantesIndicadoresVozEn: Traduccion<typeof restaurantesIndicad
   "restaurantes.indicadoresVoz.kpis.sinTelemetria": "We don’t measure calls on your account yet.",
   "restaurantes.indicadoresVoz.kpis.seccion": "Voice channel metrics",
   "restaurantes.indicadoresVoz.kpis.intro": "{periodo}. Orders cover all branches; calls are this branch’s for the month.",
+  "restaurantes.indicadoresVoz.kpis.periodo30": "Last 30 days",
+  "restaurantes.indicadoresVoz.kpis.periodoTodo": "All recorded time",
   "restaurantes.indicadoresVoz.kpis.completados": "Orders completed",
   "restaurantes.indicadoresVoz.kpis.sinPedidosVoz": "No voice orders yet",
   "restaurantes.indicadoresVoz.kpis.completadosNota": "{completados} of {pedidos} · reference 90%",

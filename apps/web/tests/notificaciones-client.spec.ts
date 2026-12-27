@@ -84,7 +84,7 @@ describe("presentacion", () => {
   });
 
   it("rotulos de severidad como Likida", () => {
-    expect(SEVERIDAD_ROTULO).toEqual({ info: "Aviso", atencion: "Requiere atención", critica: "Crítica" });
+    expect({ ...SEVERIDAD_ROTULO }).toEqual({ info: "Informativa", atencion: "Requiere atención", critica: "Crítica" });
   });
 
   it("formatoRelativo", () => {

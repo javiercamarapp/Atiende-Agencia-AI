@@ -59,7 +59,7 @@ export function FormDialogElegante({
     );
   const cuerpo = (
     <>
-      <div className="grid gap-4 px-5 py-5 text-left">{children}</div>
+      <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto px-5 py-5 text-left">{children}</div>
       <div className="px-5 pb-5 max-md:pb-[calc(1.25rem+var(--safe-area-bottom))]">{pie}</div>
     </>
   );
@@ -68,7 +68,7 @@ export function FormDialogElegante({
       <DialogContent
         hideDefaultClose={bloquearCierre}
         size={tamano}
-        className="gap-0 overflow-hidden p-0"
+        className="grid-rows-[auto_auto_minmax(0,1fr)] gap-0 overflow-hidden p-0"
         onInteractOutside={bloquearCierre ? (e) => e.preventDefault() : undefined}
         onEscapeKeyDown={bloquearCierre ? (e) => e.preventDefault() : undefined}
       >
@@ -90,6 +90,7 @@ export function FormDialogElegante({
         </div>
         {onGuardar ? (
           <form
+            className="flex min-h-0 flex-col"
             onSubmit={(e) => {
               e.preventDefault();
               if (!guardando && !guardarDeshabilitado) onGuardar();
@@ -98,7 +99,7 @@ export function FormDialogElegante({
             {cuerpo}
           </form>
         ) : (
-          <div>{cuerpo}</div>
+          <div className="flex min-h-0 flex-col">{cuerpo}</div>
         )}
       </DialogContent>
     </Dialog>

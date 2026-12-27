@@ -153,6 +153,7 @@ describe("GET /admin/cfo/exportar", () => {
   it.each([
     ["sin formato", Q],
     ["formato inválido", `formato=csv&${Q}`],
+    ["comparación inválida", `formato=xlsx&vista=resumen&comparar=otra&${Q}`],
     ["vista inválida", `formato=xlsx&vista=todo&${Q}`],
     ["sin fechas", "formato=xlsx"],
     ["fecha inválida", "formato=xlsx&desde=2026-02-30&hasta=2026-03-05"],

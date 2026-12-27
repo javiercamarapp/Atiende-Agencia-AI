@@ -27,6 +27,7 @@ export function HistorialPedidoDialogo({
   const t = useT(restaurantesAutopiloto);
   const [datos, setDatos] = useState<{ readonly disponible: boolean; readonly eventos: readonly EventoEstado[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     if (!orderId) return;
@@ -39,7 +40,7 @@ export function HistorialPedidoDialogo({
     return () => {
       cancelado = true;
     };
-  }, [orderId, apiBaseUrl, token, propertyId]);
+  }, [orderId, apiBaseUrl, token, propertyId, intento]);
 
   return (
     <FormDialog
@@ -55,7 +56,7 @@ export function HistorialPedidoDialogo({
       }
     >
       {error ? (
-        <EstadoError mensaje={error} />
+        <EstadoError mensaje={error} onReintentar={() => setIntento((n) => n + 1)} />
       ) : datos === null ? (
         <EstadoCargando etiqueta={t("restaurantes.autopiloto.historial.cargando")} />
       ) : !datos.disponible ? (

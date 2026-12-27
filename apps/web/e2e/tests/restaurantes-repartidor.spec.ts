@@ -5,8 +5,7 @@ import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 
 test.describe("restaurantes repartidor", () => {
   test("lista las entregas; Volver/Escape no escriben; reportar incidencia hace un PATCH con la nota", async ({ page, iniciarSesion, mock, vigilante }) => {
-    await iniciarSesion("restaurantes", "owner");
-    await page.goto(`/restaurantes/${restaurantes.orgSlug}/repartidor`);
+    await iniciarSesion("restaurantes", "repartidor");
     await expect(page.getByRole("heading", { name: "Mis entregas" })).toBeVisible();
     await expect(page.getByText("Marisol Pech")).toBeVisible();
     await expect(page.getByRole("button", { name: "Marcar en camino" })).toBeVisible();
@@ -24,6 +23,16 @@ test.describe("restaurantes repartidor", () => {
     expect(patch?.cuerpo).toMatchObject({ status: "problema", incidentNote: "El cliente no contesta el teléfono." });
     await expect(d).toBeHidden();
     await expect(page.getByText("El cliente no contesta el teléfono.")).toBeVisible();
+    vigilante.verificar();
+  });
+
+  test("dueño, administrador y equipo que abren /repartidor vuelven al Inicio del panel", async ({ page, iniciarSesion, vigilante }) => {
+    for (const rol of ["owner", "admin", "staff"] as const) {
+      await iniciarSesion("restaurantes", rol);
+      await page.goto(`/restaurantes/${restaurantes.orgSlug}/repartidor`);
+      await expect(page).toHaveURL(new RegExp(`/restaurantes/${restaurantes.orgSlug}$`));
+      await expect(page.locator("main#contenido-principal")).toBeVisible();
+    }
     vigilante.verificar();
   });
 });

@@ -6,7 +6,7 @@
 // `Input`/`Label` para el formulario de edición y `Button` para Editar/Guardar/
 // Cancelar. Toda la lógica de carga/edición/guardado de abajo es la MISMA.
 import { useEffect, useState } from "react";
-import { Button, Callout, Card, CardContent, EstadoCargando, EstadoError, FormField, Input, Label, PageContainer, PageHeader, StatusBadge, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, EstadoCargando, EstadoError, FormField, Input, Label, notify, PageContainer, PageHeader, StatusBadge, useT } from "@atiende/ui";
 import { restaurantesAltaSucursal } from "@atiende/ui/i18n/restaurantes/altaSucursal";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";
@@ -126,7 +126,7 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
       setEditing(null);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.sucursales.error.guardar"));
+      notify.error(err instanceof Error ? err.message : t("restaurantes.sucursales.error.guardar"));
     } finally {
       setSaving(false);
     }

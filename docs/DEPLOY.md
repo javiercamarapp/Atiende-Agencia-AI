@@ -104,6 +104,11 @@ activar (`/auth/2fa/status` responde `available: false`) y todos entran como sie
 sesión (`sesionOReto`, `apps/api/src/routes/auth.ts`). Si una persona pierde el teléfono y sus códigos de recuperación, un superadmin se lo quita en la ficha de la cuenta,
 sección Equipo (migración `0117`): pide motivo y verificación reciente, avisa a la persona por correo y queda en la bitácora de seguridad. No sirve para uno mismo ni para otro superadmin.
 
+**Invitaciones del equipo (migración 0119).** Cualquier orden es seguro: la API ya exige la sesión de la cuenta cuando el correo invitado tiene una, no
+cambia el acceso de quien ya es miembro y revoca las invitaciones al dar de baja o degradar. La 0119 repite esas reglas junto al dato y además rechaza
+las invitaciones cuyo creador perdió su rango por cualquier otra vía o antes de desplegar ese código. El enlace viaja solo en el correo: sin
+`RESEND_API_KEY` la invitación se guarda y la pantalla avisa que el correo no pudo salir.
+
 **Índices en tablas grandes (migración 0100).** Solo índices; ningún código depende de ellos. En producción, **antes** de `supabase db push`:
 `psql "$URL" -v ON_ERROR_STOP=1 -f scripts/indices-concurrentes/0100_indices_tablas_grandes.sql` (autocommit, nunca `-1`: `create index
 concurrently` no bloquea escrituras). Con los índices ya creados la 0100 es un no-op; si encuentra uno INVALID aborta y dice cuál borrar.

@@ -119,16 +119,16 @@ describe("RestaurantesCopilotoPage", () => {
     expect(root.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("12");
   });
 
-  it("'Consulta' despliega las categorias de la config con sus preguntas (Ventas, Operación, Menú, Clientes, CFO)", async () => {
+  it("'Consulta' despliega las categorias de la config con sus preguntas (Ventas, Operación, Menú, Clientes, Finanzas)", async () => {
     instalarFetch(estadoOk);
     const root = await montar();
     click(porTexto(root, "Consulta")!);
     for (const c of COPILOTO_RESTAURANTES.categorias) {
       expect(root.textContent).toContain(c.titulo);
       expect(c.preguntas.length).toBeGreaterThanOrEqual(2);
-      expect(c.preguntas.length).toBeLessThanOrEqual(c.titulo === "CFO" ? 5 : 3);
+      expect(c.preguntas.length).toBeLessThanOrEqual(c.titulo === "Finanzas" ? 5 : 3);
     }
-    expect(COPILOTO_RESTAURANTES.categorias.map((c) => c.titulo)).toEqual(["Ventas", "Operación", "Menú", "Clientes", "CFO"]);
+    expect(COPILOTO_RESTAURANTES.categorias.map((c) => c.titulo)).toEqual(["Ventas", "Operación", "Menú", "Clientes", "Finanzas"]);
   });
 
   it("elegir un chip hace POST NDJSON de consulta DIRECTA (tool + args + label) + conversationId 'new' y pinta la respuesta con su fuente enlazada a la pantalla interna", async () => {
@@ -187,7 +187,7 @@ describe("RestaurantesCopilotoPage", () => {
   it("rol sin acceso (403 en /estado): EstadoVacio con el texto del brief y SIN compositor ni chips", async () => {
     instalarFetch(() => json(403, { message: "forbidden" }));
     const root = await montar();
-    expect(root.textContent).toContain("Tu rol no tiene acceso al Copiloto. Pídele acceso al dueño.");
+    expect(root.textContent).toContain("Tu rol no tiene acceso a Pregúntale. Pídele acceso al dueño.");
     expect(root.querySelector("textarea")).toBeNull();
     expect(llamadas.filter((l) => l.method === "POST")).toHaveLength(0);
   });

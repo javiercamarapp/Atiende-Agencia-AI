@@ -13,7 +13,7 @@ const CASOS: readonly [string, CopilotoConfigVertical][] = [
 /** Rastros de espanol que no deberian quedar en un texto «en ingles» (acentos, ¿¡ y palabras muy frecuentes). */
 const ESPANOL = /[áéíóúñ¿¡]|\b(de|del|el|la|los|las|para|tus|mis|una?|qué|cuánto|este|esta)\b/i;
 // Siglas y nombres propios que se escriben igual en los dos idiomas.
-const IGUALES = new Set(["CFO"]);
+const IGUALES = new Set<string>();
 
 describe.each(CASOS)("Copiloto de %s en ES/EN", (_vertical, config) => {
   const preguntasEs = [...new Set([...config.sugerencias, ...config.categorias.flatMap((c) => c.preguntas), ...Object.keys(config.directas)])];

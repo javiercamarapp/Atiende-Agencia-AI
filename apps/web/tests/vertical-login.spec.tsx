@@ -102,7 +102,7 @@ describe("VerticalLogin", () => {
     const c = await montar();
     changeValue(correo(c), " dueno@negocio.com ");
     await submitForm(c.querySelector("form")!);
-    expect(iniciarMagicLink).toHaveBeenCalledWith("https://api.test", "dueno@negocio.com", "restaurantes");
+    expect(iniciarMagicLink).toHaveBeenCalledWith("https://api.test", "dueno@negocio.com", "restaurantes", false);
     expect(c.querySelector('[role="status"]')!.textContent).toContain("dueno@negocio.com");
     expect(c.querySelector('[role="status"]')!.textContent).toContain("Te mandamos un enlace a");
     // Un dedazo en el correo no deja sin salida: el campo sigue ahi para volver a escribirlo.
@@ -168,6 +168,24 @@ describe("VerticalLogin", () => {
     rendered!.unmount();
     c = await montar({}, "/restaurantes/login?magic_link_error=cualquiera");
     expect(c.querySelector('p[role="alert"]')).not.toBeNull();
+  });
+
+  it("?sesion=vencida explica por qué se volvió al acceso", async () => {
+    await montar({}, "/restaurantes/login?sesion=vencida");
+    expect(rendered!.container.querySelector('[role="alert"]')?.textContent).toContain("Tu sesión venció");
+  });
+
+  it("con la sesión abierta entra directo al panel, salvo que se vuelva con un motivo", async () => {
+    window.localStorage.setItem("atiende.restaurantes.session", JSON.stringify({ token: "t", refreshToken: "r", email: "a@b.mx", organizations: [{ id: "o", slug: "uno", nombre: "Uno", vertical: "restaurantes", rol: "owner" }] }));
+    try {
+      await montar();
+      expect(rendered!.container.querySelector("form")).toBeNull();
+      rendered!.unmount();
+      await montar({}, "/restaurantes/login?magic_link_error=invalido");
+      expect(rendered!.container.querySelector("form")).not.toBeNull();
+    } finally {
+      window.localStorage.removeItem("atiende.restaurantes.session");
+    }
   });
 
   it("los metodos son props: sin Google ni su aviso, sin separador y sin consultar al servidor", async () => {

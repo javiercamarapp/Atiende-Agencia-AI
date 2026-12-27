@@ -2,6 +2,7 @@
 //
 // Paridad con el repo suelto (grupo A): Historial con las columnas del original (cliente + telefono, N° de pedido, sucursal, monto, estado,
 // fecha), conteo honesto y clic de fila que abre el detalle a pagina completa con «Volver»; y la grafica de Tendencias del Resumen con ejes.
+import { MemoryRouter } from "react-router-dom";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi, beforeAll } from "vitest";
 import { HistorialPage } from "../src/verticals/restaurantes/pages/Historial.tsx";
@@ -43,7 +44,7 @@ describe("Historial: paridad con el original", () => {
         return json({ orders: [orden("ord-1", "Marisol Pech", 1001)], nextCursor: null });
       }),
     );
-    rendered = renderComponent(<HistorialPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><HistorialPage {...CTX} /></MemoryRouter>);
     await esperar();
     const cabeceras = [...rendered.container.querySelectorAll("th")].map((th) => th.textContent?.trim());
     expect(cabeceras.slice(0, 6)).toEqual(["Cliente", "N° de pedido", "Sucursal", "Monto", "Estado", "Fecha"]);

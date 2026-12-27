@@ -6,7 +6,7 @@ export const restaurantesDosPasos = {
   "restaurantes.dosPasos.activa": "Activa",
   "restaurantes.dosPasos.inactiva": "Sin activar",
   "restaurantes.dosPasos.texto": "Liga tu cuenta a una app de autenticación (Google Authenticator, Microsoft Authenticator, 1Password u otra) que da un código nuevo cada 30 segundos. Es voluntaria.",
-  "restaurantes.dosPasos.alcance": "Al iniciar sesión, además del enlace, Google o tu contraseña, te pediremos el código.",
+  "restaurantes.dosPasos.alcance": "Al iniciar sesión, además del enlace o tu contraseña, te pediremos el código.",
   "restaurantes.dosPasos.noDisponible": "Todavía no está disponible.",
   "restaurantes.dosPasos.errorLeer": "No se pudo revisar si la tienes activa.",
   "restaurantes.dosPasos.sinContrasena": "Para activarla primero necesitas una contraseña: se pide si algún día quieres quitarla.",

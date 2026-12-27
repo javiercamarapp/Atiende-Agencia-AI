@@ -89,8 +89,14 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
     };
   }, [apiBaseUrl, token, propertyId, puedeEditar, version]);
 
+  /** Todo cambio en la pantalla quita el aviso anterior: ya no habla de lo que se ve. */
+  function editar(cambio: (actual: readonly TurnoWire[]) => readonly TurnoWire[]) {
+    setAviso(null);
+    setTurnos((actual) => cambio(actual ?? []));
+  }
+
   function cambiar(i: number, parche: Partial<TurnoWire>) {
-    setTurnos((actual) => (actual ?? []).map((tu, j) => (j === i ? { ...tu, ...parche } : tu)));
+    editar((actual) => actual.map((tu, j) => (j === i ? { ...tu, ...parche } : tu)));
   }
 
   function alternarMiembro(i: number, userId: string) {
@@ -169,7 +175,7 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
                     <Input type="time" aria-label={t("restaurantes.turnos.aria.fin", { n: String(i + 1) })} value={tu.termina} disabled={!puedeEditar} onChange={(e) => cambiar(i, { termina: e.target.value })} className="w-auto" />
                   </label>
                   {puedeEditar && (
-                    <Button variant="danger" onClick={() => setTurnos((a) => (a ?? []).filter((_, j) => j !== i))}>
+                    <Button variant="danger" onClick={() => editar((a) => a.filter((_, j) => j !== i))}>
                       {t("restaurantes.turnos.quitar")}
                     </Button>
                   )}
@@ -220,12 +226,12 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
           {puedeEditar && (
             <div className="flex flex-wrap gap-2">
               {turnos.length < 4 && (
-                <Button variant="outline" onClick={() => setTurnos((a) => [...(a ?? []), turnos.length === 0 ? TURNOS_SUGERIDOS[0]! : { nombre: nombreTurnoLibre(turnos), dias: [0, 1, 2, 3, 4, 5, 6], inicia: "12:00", termina: "18:00", miembros: [] }])}>
+                <Button variant="outline" onClick={() => editar((a) => [...a, turnos.length === 0 ? TURNOS_SUGERIDOS[0]! : { nombre: nombreTurnoLibre(turnos), dias: [0, 1, 2, 3, 4, 5, 6], inicia: "12:00", termina: "18:00", miembros: [] }])}>
                   {t("restaurantes.turnos.agregar")}
                 </Button>
               )}
               {turnos.length === 0 && (
-                <Button variant="outline" onClick={() => setTurnos(TURNOS_SUGERIDOS)}>
+                <Button variant="outline" onClick={() => editar(() => TURNOS_SUGERIDOS)}>
                   {t("restaurantes.turnos.usarDoble")}
                 </Button>
               )}

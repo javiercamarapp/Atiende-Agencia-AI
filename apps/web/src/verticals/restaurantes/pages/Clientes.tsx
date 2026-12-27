@@ -7,7 +7,7 @@
 // y para los bloques de la ficha, `Input` para la búsqueda, `Badge` para el tier,
 // `Button` para volver) — mismo acabado que RestaurantesShell.tsx. La lógica de
 // fetch/estado de abajo es idéntica: solo cambia el JSX.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { Dona,
   Button,
@@ -34,7 +34,7 @@ import type { BranchOption } from "../dashboard-client.ts";
 import { etiquetaProcedencia, fetchCarteraKpis, fetchCustomers, fetchDistribucionTier, fetchProcedencias } from "../lib/customers-client.ts";
 import type { CarteraKpisWire, CustomerSummary, DistribucionTierWire, CustomerTier, FrecuenciaCliente, OrdenCartera, ProcedenciasWire, SegmentoCliente } from "../lib/customers-client.ts";
 import { ImportarClientesDialog } from "../components/ImportarClientesDialog.tsx";
-import { CUSTOMER_TIER_META, CUSTOMER_TIER_TONES, tierBadgeClase } from "../lib/status-tones.ts";
+import { CUSTOMER_TIER_COLOR, CUSTOMER_TIER_META, CUSTOMER_TIER_TONES, tierBadgeClase } from "../lib/status-tones.ts";
 import { BotonExportar } from "../components/BotonExportar.tsx";
 import { urlExportarClientes } from "../lib/exportar-client.ts";
 import { puedeEn } from "../lib/permisos.ts";
@@ -146,15 +146,22 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
     };
   }, [apiBaseUrl, token, propertyId, search, nivel, frecuencia, inactivoDias, branchId, procedencia, segmento, orden, version]);
 
+  // Una pagina pedida con otros filtros no se agrega a la lista de los actuales.
+  const claveLista = JSON.stringify([propertyId, search, filtrosActivos, version]);
+  const claveVigente = useRef(claveLista);
+  claveVigente.current = claveLista;
+
   async function verMas() {
     if (!nextCursor) return;
+    const pedida = claveLista;
     setCargandoMas(true);
     try {
       const page = await fetchCustomers(fetch, apiBaseUrl, token, propertyId, { search: search || undefined, limit: 50, cursor: nextCursor, ...filtrosActivos });
+      if (claveVigente.current !== pedida) return;
       setCustomers((previos) => [...(previos ?? []), ...page.customers]);
       setNextCursor(page.nextCursor);
     } catch (err) {
-      setError(err instanceof Error ? err.message : t("restaurantes.clientes.errorCargarMas"));
+      if (claveVigente.current === pedida) setError(err instanceof Error ? err.message : t("restaurantes.clientes.errorCargarMas"));
     } finally {
       setCargandoMas(false);
     }
@@ -177,8 +184,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
                 {t("restaurantes.clientes.importar")}
               </Button>
             )}
-            {/* R-17: exporta TODOS los clientes que coinciden con la búsqueda vigente (no solo los 50 en pantalla). Solo owner/admin. */}
-            <BotonExportar role={role} token={token} urlPara={(formato) => urlExportarClientes(apiBaseUrl, propertyId, formato, search || undefined)} />
+            {/* R-17: exporta TODOS los clientes que coinciden con la búsqueda y los filtros vigentes (no solo los 50 en pantalla). Solo owner/admin. */}
+            <BotonExportar role={role} token={token} urlPara={(formato) => urlExportarClientes(apiBaseUrl, propertyId, formato, { search: search || undefined, ...filtrosActivos })} />
           </>
         }
       />
@@ -381,7 +388,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
         )}
         {distribucion !== null && distribucion !== "error" && (
           <>
-            {NIVELES.some((n) => distribucion[n] > 0) && <Dona segmentos={NIVELES.filter((n) => distribucion[n] > 0).map((n) => ({ etiqueta: CUSTOMER_TIER_META[n].label, valor: distribucion[n] }))} formato={(v) => String(v)} />}
+            {NIVELES.some((n) => distribucion[n] > 0) && <Dona segmentos={NIVELES.filter((n) => distribucion[n] > 0).map((n) => ({ etiqueta: CUSTOMER_TIER_META[n].label, valor: distribucion[n], color: CUSTOMER_TIER_COLOR[n] }))} nombrarMayor formato={(v) => String(v)} />}
             {distribucion.withoutTier > 0 && <span className="mb-1 mt-2 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinNivel", { n: distribucion.withoutTier })}</span>}
             {distribucion.metric === "sin_datos" && <span className="mb-1 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinDatos")}</span>}
             {distribucion.metric === "frecuencia" && (

@@ -57,12 +57,14 @@ async function enviar(form: HTMLFormElement) {
 describe("Staff (restaurantes) — invitar con FormDialog", () => {
   const INVITACION = { id: "inv-1", email: "nueva@example.com", verticalRole: "staff", status: "pending", expiresAt: "2026-10-30T00:00:00.000Z" };
 
+  let correoSale = true;
   function stubStaff() {
     stub((method, url, body) => {
       if (method === "GET" && url === `${BASE}/staff/repartidores`) return json({ repartidores: [] });
       if (method === "GET" && url === `${BASE}/staff/invitaciones`) return json({ invitations: [INVITACION] });
       if (method === "GET" && url === `${BASE}/staff/miembros`) return json({ miembros: [] });
-      if (method === "POST" && url === `${BASE}/staff/invitaciones`) return json({ id: "inv-2", email: (body as { email: string }).email, verticalRole: (body as { verticalRole: string }).verticalRole, status: "pending", expiresAt: "2026-10-30T00:00:00.000Z", inviteToken: "TOKEN-UNICO" });
+      if (method === "POST" && url === `${BASE}/staff/invitaciones`) return json({ id: "inv-2", email: (body as { email: string }).email, verticalRole: (body as { verticalRole: string }).verticalRole, status: "pending", expiresAt: "2026-10-30T00:00:00.000Z", correoEncolado: correoSale });
+      if (method === "POST" && url === `${BASE}/staff/invitaciones/inv-1/reenviar`) return json({ ...INVITACION, correoEncolado: correoSale });
       if (method === "DELETE" && url === `${BASE}/staff/invitaciones/inv-1`) return json({ ok: true });
       return null;
     });
@@ -111,7 +113,7 @@ describe("Staff (restaurantes) — invitar con FormDialog", () => {
     expect(escrituras()).toHaveLength(0);
   });
 
-  it("guardar manda POST .../staff/invitaciones con el correo en minusculas y el rol, cierra el dialogo y muestra el token una vez", async () => {
+  it("guardar manda POST .../staff/invitaciones con el correo en minusculas y el rol, cierra el dialogo y dice que se envio por correo, sin enlace que copiar", async () => {
     await montar();
     click(boton(rendered!.container, "Invitar a alguien")!);
     await esperar();
@@ -125,7 +127,20 @@ describe("Staff (restaurantes) — invitar con FormDialog", () => {
     expect(posts).toHaveLength(1);
     expect(JSON.parse((posts[0]![1] as RequestInit).body as string)).toEqual({ email: "ana@example.com", verticalRole: "staff" });
     expect(dialogo()).toBeNull();
-    expect(rendered!.container.textContent).toContain("TOKEN-UNICO");
+    expect(rendered!.container.textContent).toContain("Le mandamos el enlace por correo");
+    expect(rendered!.container.textContent).not.toContain("aceptar-invitacion");
+    expect([...rendered!.container.querySelectorAll("button")].some((b) => /copiar/i.test(b.textContent ?? ""))).toBe(false);
+  });
+
+  it("Reenviar manda el POST y, si el correo no pudo salir, lo dice", async () => {
+    await montar();
+    correoSale = false;
+    click(boton(rendered!.container, "Reenviar")!);
+    await esperar();
+    correoSale = true;
+    expect(escrituras().map(([url, init]) => `${(init as RequestInit).method} ${String(url)}`)).toEqual([`POST ${BASE}/staff/invitaciones/inv-1/reenviar`]);
+    expect(rendered!.container.textContent).toContain("El correo para nueva@example.com no pudo salir");
+    expect(rendered!.container.textContent).not.toContain("Invitación reenviada");
   });
 
   it("Revocar pide confirmacion: Cancelar no escribe y Revocar manda el DELETE", async () => {
@@ -202,24 +217,20 @@ describe("Productos (restaurantes) — altas con FormDialog", () => {
     expect(dialogo()).toBeNull();
   });
 
-  it("categoria sin slug: marca el campo y NO escribe; valida manda POST .../categories", async () => {
+  it("categoria sin nombre: marca el campo y NO escribe; con nombre manda POST .../categories con la clave derivada", async () => {
     await montar();
     click(boton(rendered!.container, "Nueva categoría")!);
     await esperar();
-    const [nombre, slug] = [...dialogo()!.querySelectorAll("input")] as HTMLInputElement[];
-    await act(async () => {
-      changeValue(nombre!, "Postres");
-      await flushMicrotasks();
-    });
+    const [nombre] = [...dialogo()!.querySelectorAll("input")] as HTMLInputElement[];
     await enviar(dialogo()!.querySelector("form")!);
-    expect(dialogo()!.textContent).toContain("Escribe la clave de la categoría.");
+    expect(dialogo()!.querySelector("[aria-invalid=true]")).not.toBeNull();
     expect(escrituras()).toHaveLength(0);
     await act(async () => {
-      changeValue(slug!, "postres");
+      changeValue(nombre!, "Postres Ricos");
       await flushMicrotasks();
     });
     await enviar(dialogo()!.querySelector("form")!);
     expect(escrituras()).toHaveLength(1);
-    expect(JSON.parse((escrituras()[0]![1] as RequestInit).body as string)).toEqual({ name: "Postres", slug: "postres" });
+    expect(JSON.parse((escrituras()[0]![1] as RequestInit).body as string)).toEqual({ name: "Postres Ricos", slug: "postres-ricos" });
   });
 });

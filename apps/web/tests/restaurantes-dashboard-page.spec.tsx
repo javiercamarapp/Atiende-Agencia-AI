@@ -13,7 +13,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { RestaurantesDashboardPage } from "../src/verticals/restaurantes/pages/Dashboard.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import type { ChannelKpis, CustomerKpis, SalesKpis } from "../src/verticals/restaurantes/dashboard-client.ts";
-import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { changeValue, click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -172,6 +172,40 @@ describe("Inicio de restaurantes", () => {
     expect(enlace("Clientes registrados")).toBe("/restaurantes/demo/clientes");
   });
 
+  it("una respuesta atrasada de otro periodo no pisa al elegido y, si un periodo falla, los rótulos siguen siendo los de las cifras visibles", async () => {
+    stubFetch({});
+    await montar();
+    const normal = fetchMock.getMockImplementation() as (u: string) => Promise<Response>;
+    let soltar = () => {};
+    const espera = new Promise<void>((r) => (soltar = r));
+    fetchMock.mockImplementation(async (url: string) => {
+      const p = new URL(url).searchParams.get("period");
+      if (url.includes("/kpis/") && p === "historico") await espera;
+      if (url.includes("/kpis/") && p === "7") return { ok: false, status: 502, json: async () => Promise.reject(new Error("sin cuerpo")) } as unknown as Response;
+      if (url.includes("/kpis/sales?")) return jsonResponse({ ...SALES_30, revenue: p === "historico" ? 999999 : 111 });
+      return normal(url);
+    });
+    const elegir = async (p: string) => {
+      await act(async () => {
+        rendered!.container.querySelector<HTMLInputElement>(`input[type="radio"][value="${p}"]`)!.click();
+        await flushMicrotasks();
+      });
+      await esperarCarga();
+    };
+    await elegir("historico");
+    await elegir("today");
+    expect(texto()).toContain("$111.00");
+    await act(async () => soltar());
+    await esperarCarga();
+    expect(texto()).toContain("$111.00");
+    expect(texto()).not.toContain("$999,999");
+    const pedidos = () => [...rendered!.container.querySelectorAll(".card")].map((c) => c.textContent ?? "").find((x) => x.startsWith("Pedidos"));
+    const antes = pedidos();
+    await elegir("7");
+    expect(pedidos()).toBe(antes);
+    expect(rendered!.container.querySelector(".card.dark [role=alert]")!.textContent).toBe("No se pudieron cargar las cifras. Reintentar");
+  });
+
   it("sin lectura en vivo las cifras del momento dicen «sin dato», nunca 0", async () => {
     stubFetch({});
     await montar();
@@ -254,6 +288,18 @@ describe("Inicio de restaurantes", () => {
       await flushMicrotasks();
     });
     expect(peticiones("/admin/resumen/config")).toBe(2);
+  });
+
+  it("«Horas y metas» señala cada campo fuera de rango, no solo el último, y no guarda", async () => {
+    stubFetch({});
+    await montar();
+    click([...rendered!.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Configurar"))!);
+    const campos = ["minutos", "meta-pedidos", "meta-ingresos"].map((x) => document.querySelector<HTMLInputElement>(`#resumen-${x}`)!);
+    for (const c of campos) await act(async () => changeValue(c, "-5"));
+    click([...document.querySelectorAll("button")].find((b) => b.textContent?.trim().startsWith("Guardar"))!);
+    await esperarCarga();
+    expect(campos.map((c) => c.getAttribute("aria-invalid"))).toEqual(["true", "true", "true"]);
+    expect(fetchMock.mock.calls.some(([, i]) => (i as RequestInit | undefined)?.method === "PUT")).toBe(false);
   });
 
   it("el personal recibe el tablero operativo: pedidos por estado, atrasados, pendientes, repartidores y accesos, sin tocar rutas de ventas", async () => {

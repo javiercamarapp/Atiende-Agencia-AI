@@ -65,14 +65,14 @@ describe("<IndicadoresWhatsappPage />", () => {
     const t = texto();
     expect(t).toContain("Conversaciones nuevas");
     expect(t).toContain("Terminaron en pedido");
-    expect(t).toContain("40%");
+    expect(t).toContain("40 %");
     expect(t).toContain("4 de 10 conversaciones nuevas");
     expect(t).toContain("Pasaron a una persona");
     expect(t).toContain("Costo de IA por pedido");
     expect(t).not.toMatch(/costo por pedido real/i);
-    expect(t).toContain("$2.67 MXN");
+    expect(t).toContain("$2.67");
     expect(t).toContain("Promedio de todas las sucursales");
-    expect(t).toContain("$16.00 MXN");
+    expect(t).toContain("$16.00");
     const filas = Array.from(rendered!.container.querySelectorAll("tr[data-dia]")).map((f) => f.getAttribute("data-dia"));
     expect(filas).toEqual(["2026-03-10", "2026-03-09"]);
     expect(t).not.toMatch(/\+52|telefono|teléfono:/i);
@@ -132,7 +132,7 @@ describe("<IndicadoresWhatsappPage />", () => {
     elegirValor(rendered!.container.querySelector("#periodo-whatsapp") as HTMLElement, "30");
     await settle();
     expect(fetchMock).toHaveBeenLastCalledWith(URL_KPI(30), expect.anything());
-    expect(texto()).toContain("12.5%");
+    expect(texto()).toContain("12.5 %");
   });
 
   it("rol sin acceso (staff): aviso y NO se llama a la API", async () => {
@@ -157,7 +157,7 @@ describe("<IndicadoresWhatsappPage />", () => {
       await pintar(stub({ 14: { status: 200, body: kpi({ entrega: entrega() }) } }));
       const t = texto();
       expect(t).toContain("Entregados");
-      expect(t).toContain("60%");
+      expect(t).toContain("60 %");
       expect(t).toContain("6 de 10 llegaron al teléfono del cliente · 1 sin confirmación todavía");
       expect(t).toContain("Leídos");
       expect(t).toContain("3 de 6 entregados");

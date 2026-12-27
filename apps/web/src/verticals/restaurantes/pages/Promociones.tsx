@@ -16,7 +16,7 @@
 // `Button` de `@atiende/ui`. Los campos, la validación de cliente, los payloads
 // enviados y las llamadas al backend son EXACTAMENTE los mismos que antes: lo único
 // que cambia es que los formularios ya no viven siempre abiertos en la página.
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Button, Callout, Card, CardContent, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, Label, Selector, PageContainer, PageHeader, StatusBadge, formatMoney, localeActivo, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
@@ -52,6 +52,13 @@ function textoVigencia(t: Traductor, inicio: string | null, fin: string | null):
   return fin ? t("restaurantes.promociones.vig.hasta", { hasta: f(fin) }) : t("restaurantes.promociones.vig.siempre");
 }
 
+/** Segun sus fechas: una vencida o que aun no empieza no se aplica aunque este activa. */
+function etapaDe(p: Pick<Promotion, "startsAt" | "endsAt">): "vencida" | "futura" | "vigente" {
+  const ahora = Date.now();
+  if (p.endsAt && Date.parse(p.endsAt) < ahora) return "vencida";
+  return p.startsAt && Date.parse(p.startsAt) > ahora ? "futura" : "vigente";
+}
+
 function formatValue(t: Traductor, type: PromotionType, value: number): string {
   if (type === "bogo") return t("restaurantes.promociones.valor.bogo");
   if (type === "cortesia") return t("restaurantes.promociones.valor.cortesia");
@@ -82,6 +89,9 @@ function dateInputToIso(value: string, endOfDay: boolean): string | null {
   if (!value) return null;
   return new Date(`${value}T${endOfDay ? "23:59:59" : "00:00:00"}`).toISOString();
 }
+
+/** `YYYY-MM-DD` de los dos campos; con uno vacio no hay orden que revisar. */
+const fechasAlReves = (desde: string, hasta: string): boolean => desde !== "" && hasta !== "" && hasta < desde;
 
 interface FormState {
   readonly code: string;
@@ -125,6 +135,22 @@ function alternarProducto(elegidos: readonly string[], id: string, marcado: bool
   else set.delete(id);
   const ordenados = (catalogo ?? []).filter((p) => set.has(p.id)).map((p) => p.id);
   return ordenados.length === set.size ? ordenados : [...set];
+}
+
+/** Error de un dato del formulario, junto al boton y siempre a la vista. Sin «Reintentar»: se corrige y se vuelve a enviar. */
+function AvisoFormulario({ titulo, mensaje }: { readonly titulo: string; readonly mensaje: string | null }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (mensaje) ref.current?.scrollIntoView?.({ block: "nearest" });
+  }, [mensaje]);
+  if (!mensaje) return null;
+  return (
+    <div ref={ref} className="sm:col-span-2">
+      <Callout tone="danger" role="alert" titulo={titulo}>
+        {mensaje}
+      </Callout>
+    </div>
+  );
 }
 
 /** PL-23: las promociones son de owner/admin. Un staff que llega por URL ve un estado honesto en vez de un 403 del servidor. */
@@ -193,8 +219,12 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
       setErrorCrear(t("restaurantes.promociones.error.codigoNombre"));
       return;
     }
-    if (!Number.isFinite(value) || value <= 0) {
+    if (!Number.isFinite(value) || value <= 0 || (form.type === "percentage" && value > 100)) {
       setErrorCrear(t(form.type === "percentage" ? "restaurantes.promociones.error.valorPct" : "restaurantes.promociones.error.valor"));
+      return;
+    }
+    if (fechasAlReves(form.startsAt, form.endsAt)) {
+      setErrorCrear(t("restaurantes.promociones.error.fechas"));
       return;
     }
     // Mismas reglas que el servidor (que re-valida): automatica exige canal; cortesia exige listas y cantidad.
@@ -244,6 +274,10 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
   }
 
   async function handleSaveEdit(promotionId: string) {
+    if (fechasAlReves(editStartsAt, editEndsAt)) {
+      setErrorEdicion(t("restaurantes.promociones.error.fechas"));
+      return;
+    }
     setSavingEdit(true);
     setErrorEdicion(null);
     try {
@@ -310,6 +344,11 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
                       <span>{p.name}</span>
                       {p.autoApply && <StatusBadge tone="neutral" dot={false}>{t("restaurantes.promociones.automatica")}</StatusBadge>}
                       {p.channels && p.channels.length === 1 && <StatusBadge tone="neutral" dot={false}>{p.channels.map((c) => t(c === "recoger" ? "restaurantes.promociones.soloRecoger" : "restaurantes.promociones.soloDomicilio")).join(" / ")}</StatusBadge>}
+                      {etapaDe(p) !== "vigente" && (
+                        <StatusBadge tone={etapaDe(p) === "vencida" ? "warning" : "info"} dot={false}>
+                          {t(etapaDe(p) === "vencida" ? "restaurantes.promociones.vencida" : "restaurantes.promociones.porEmpezar")}
+                        </StatusBadge>
+                      )}
                       {!p.isActive && (
                         <StatusBadge tone="neutral" dot={false} className="text-muted-foreground">
                           {t("restaurantes.promociones.inactiva")}
@@ -324,7 +363,9 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
                       {p.startTime && p.endTime ? ` · ${p.startTime}-${p.endTime}` : ""}
                     </p>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {t("restaurantes.promociones.vigencia", { rango: textoVigencia(t, p.startsAt, p.endsAt) })}
+                      {etapaDe(p) === "vencida"
+                        ? t("restaurantes.promociones.vencio", { fecha: new Date(p.endsAt!).toLocaleDateString(localeActivo()) })
+                        : t(etapaDe(p) === "futura" ? "restaurantes.promociones.vigenciaFutura" : "restaurantes.promociones.vigencia", { rango: textoVigencia(t, p.startsAt, p.endsAt) })}
                     </p>
                   </div>
                   <div className="flex shrink-0 gap-2">
@@ -362,11 +403,6 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
         }
       >
         <form id="restaurantes-promocion-nueva" onSubmit={handleCreate} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {errorCrear && (
-            <div className="sm:col-span-2">
-              <EstadoError titulo={t("restaurantes.promociones.error.crearCodigo")} mensaje={errorCrear} compacto />
-            </div>
-          )}
           <GrupoCampos titulo={t("restaurantes.promociones.grupo.descuento")} />
           <FormField label={t("restaurantes.promociones.codigo")}>
             <Input
@@ -513,6 +549,7 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
           <FormField label={t("restaurantes.promociones.vigenteHasta")}>
             <Input id="promocion-hasta" type="date" value={form.endsAt} onChange={(e) => setForm((f) => ({ ...f, endsAt: e.target.value }))} />
           </FormField>
+          <AvisoFormulario titulo={t("restaurantes.promociones.error.crearCodigo")} mensaje={errorCrear} />
         </form>
       </FormDialog>
 
@@ -529,18 +566,13 @@ function PromocionesContenido({ apiBaseUrl, token, propertyId }: RestaurantesShe
         }}
       >
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          {errorEdicion && (
-            <div className="sm:col-span-2">
-              <EstadoError titulo={t("restaurantes.promociones.error.vigenciaTitulo")}
- mensaje={errorEdicion} compacto />
-            </div>
-          )}
           <FormField label={t("restaurantes.promociones.vigenteDesde")}>
             <Input id="promocion-edit-desde" type="date" value={editStartsAt} onChange={(e) => setEditStartsAt(e.target.value)} />
           </FormField>
           <FormField label={t("restaurantes.promociones.vigenteHasta")}>
             <Input id="promocion-edit-hasta" type="date" value={editEndsAt} onChange={(e) => setEditEndsAt(e.target.value)} />
           </FormField>
+          <AvisoFormulario titulo={t("restaurantes.promociones.error.vigenciaTitulo")} mensaje={errorEdicion} />
         </div>
       </FormDialog>
     </PageContainer>

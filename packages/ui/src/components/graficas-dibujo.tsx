@@ -182,12 +182,14 @@ export function Linea({ valores, etiquetas = [], alto = 170, aria, formato = ent
 export interface ParteDona {
   readonly etiqueta: string;
   readonly valor: number;
+  /** Color propio (variable del sistema) cuando la parte ya tiene uno en otra pieza; sin el, el tono de la serie. */
+  readonly color?: string;
 }
 const ARCO = ["a0", "a1", "a2", "a3", "a4", "a5"] as const;
 const TONO = ["var(--serie-1)", "var(--serie-2)", "var(--serie-4)", "var(--serie-3)", "var(--serie-5)", "var(--serie-6)"] as const;
 
-/** Anillo con una cifra al centro. */
-export function Anillo({ partes, centro, lado = 124, aria, formato = entero }: { readonly partes: readonly ParteDona[]; readonly centro?: string; readonly lado?: number; readonly aria?: string; readonly formato?: Formato }) {
+/** Anillo con una cifra al centro y, si hace falta, de que es (`centroNota`). */
+export function Anillo({ partes, centro, centroNota, lado = 124, aria, formato = entero }: { readonly partes: readonly ParteDona[]; readonly centro?: string; readonly centroNota?: string; readonly lado?: number; readonly aria?: string; readonly formato?: Formato }) {
   const r = lado / 2 - 12;
   const tot = partes.reduce((a, x) => a + x.valor, 0) || 1;
   let inicio = 0;
@@ -201,15 +203,20 @@ export function Anillo({ partes, centro, lado = 124, aria, formato = entero }: {
             inicio += largo;
             const visible = partes.length === 1 ? 100 : Math.max(largo - 0.8, 0.2);
             return (
-              <circle key={x.etiqueta} className={cn("arc", ARCO[i % 6])} cx={lado / 2} cy={lado / 2} r={r} pathLength={100} strokeDasharray={`${visible.toFixed(2)} ${(100 - visible).toFixed(2)}`} strokeDashoffset={(-desde).toFixed(2)}>
+              <circle key={x.etiqueta} className={cn("arc", ARCO[i % 6])} style={x.color ? { stroke: x.color } : undefined} cx={lado / 2} cy={lado / 2} r={r} pathLength={100} strokeDasharray={`${visible.toFixed(2)} ${(100 - visible).toFixed(2)}`} strokeDashoffset={(-desde).toFixed(2)}>
                 <title>{`${x.etiqueta}: ${formato(x.valor)} (${Math.round(largo)}%)`}</title>
               </circle>
             );
           })}
         </g>
-        <text className="donut-n" x="50%" y="50%" textAnchor="middle" dominantBaseline="central">
+        <text className="donut-n" x="50%" y={centroNota ? "44%" : "50%"} textAnchor="middle" dominantBaseline="central">
           {centro ?? ""}
         </text>
+        {centroNota ? (
+          <text className="donut-s" x="50%" y="61%" textAnchor="middle" dominantBaseline="central">
+            {centroNota}
+          </text>
+        ) : null}
       </svg>
     </Globo>
   );
@@ -221,7 +228,7 @@ export function Leyenda({ partes, formato = entero }: { readonly partes: readonl
     <div className="leyenda">
       {partes.map((x, i) => (
         <span key={x.etiqueta}>
-          <i style={{ background: TONO[i % 6] }} />
+          <i style={{ background: x.color ?? TONO[i % 6] }} />
           {x.etiqueta} · {formato(x.valor)}
         </span>
       ))}

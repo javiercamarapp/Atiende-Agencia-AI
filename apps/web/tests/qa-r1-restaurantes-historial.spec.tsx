@@ -2,6 +2,7 @@
 //
 // QA R1 (restaurantes) en Historial: botones-06 (fila de otro filtro tras un error), botones-07 (carrera de filtros) y viaje-11
 // (cerrar un pedido entregado / registrar incidencia con nota).
+import { MemoryRouter } from "react-router-dom";
 import { act } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi, beforeAll } from "vitest";
 import { HistorialPage } from "../src/verticals/restaurantes/pages/Historial.tsx";
@@ -46,7 +47,7 @@ describe("Historial: filtros", () => {
       "fetch",
       vi.fn(async (url: string) => (url.includes("status=cancelado") ? json({ message: "Servicio no disponible" }, 503) : json({ orders: [orden("o1", "Marisol Pech", "pending")], nextCursor: null }))),
     );
-    rendered = renderComponent(<HistorialPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><HistorialPage {...CTX} /></MemoryRouter>);
     await esperar();
     expect(texto()).toContain("Marisol Pech");
     elegirValor(estadoSelect(), "cancelado");
@@ -65,7 +66,7 @@ describe("Historial: filtros", () => {
         return Promise.resolve(json({ orders: [orden("o1", "Marisol Pech", "pending")], nextCursor: null }));
       }),
     );
-    rendered = renderComponent(<HistorialPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><HistorialPage {...CTX} /></MemoryRouter>);
     await esperar();
     elegirValor(estadoSelect(), "completado");
     elegirValor(estadoSelect(), "preparando");
@@ -98,7 +99,7 @@ describe("Historial: pedidos entregados", () => {
   it("viaje-11: solo los entregados ofrecen acciones y 'Cerrar (completado)' hace PATCH status completado", async () => {
     const patches: Array<{ url: string; body: unknown }> = [];
     stub(patches);
-    rendered = renderComponent(<HistorialPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><HistorialPage {...CTX} /></MemoryRouter>);
     await esperar();
     expect([...rendered.container.querySelectorAll("button")].filter((b) => b.textContent?.includes("Cerrar (completado)"))).toHaveLength(1);
     await act(async () => {
@@ -114,7 +115,7 @@ describe("Historial: pedidos entregados", () => {
   it("viaje-11: 'Registrar incidencia' pide la nota (Volver no escribe) y manda status problema con incidentNote", async () => {
     const patches: Array<{ url: string; body: unknown }> = [];
     stub(patches);
-    rendered = renderComponent(<HistorialPage {...CTX} />);
+    rendered = renderComponent(<MemoryRouter><HistorialPage {...CTX} /></MemoryRouter>);
     await esperar();
     await act(async () => {
       click(boton("Registrar incidencia"));

@@ -7,7 +7,8 @@
 //   * clonacion de voz: no se construye (Gemini no clona): estado honesto.
 // La voz, el saludo por sucursal y el conocimiento automatico viven aqui mismo como secciones propias.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Selector, PageContainer, PageHeader, RadioSegmentado, StatusBadge, Switch, useT } from "@atiende/ui";
+import { Lock } from "lucide-react";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, Selector, PageContainer, PageHeader, Pila, RadioSegmentado, StatusBadge, Switch, useT } from "@atiende/ui";
 import { restaurantesAjustesAgente } from "@atiende/ui/i18n/restaurantes/ajustesAgente";
 import { fechaCortaEsMx } from "../../../lib/formato-fecha.ts";
 import { fetchAjustesAgente, guardarAjustesAgente } from "../lib/ajustes-agente-client.ts";
@@ -51,7 +52,19 @@ function SelectorTemperatura({ nombre, etiqueta, valor, onCambio, deshabilitado 
   );
 }
 
-export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio, capacidades }: AjustesAgentePageProps) {
+/** Igual que en Agente de voz: solo dueño o administrador; a los demas no se les piden datos que el servidor rechaza. */
+export function AjustesAgentePage(props: AjustesAgentePageProps) {
+  const t = useT(restaurantesAjustesAgente);
+  if (props.role === "owner" || props.role === "admin") return <AjustesAgenteContenido {...props} />;
+  return (
+    <PageContainer padding="none">
+      <PageHeader titulo={t("restaurantes.ajustesAgente.titulo")} />
+      <EstadoVacio icon={Lock} titulo={t("restaurantes.ajustesAgente.sinAcceso")} mensaje={t("restaurantes.ajustesAgente.soloGestion")} />
+    </PageContainer>
+  );
+}
+
+function AjustesAgenteContenido({ apiBaseUrl, token, propertyId, crearAudio, capacidades }: AjustesAgentePageProps) {
   // Sin agente de voz en la cuenta, los ajustes de llamadas no se muestran (se conservan tal cual al guardar).
   const conVoz = capacidades?.voz !== false;
   const t = useT(restaurantesAjustesAgente);
@@ -159,8 +172,10 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio, c
             </Callout>
           ) : null}
 
-          <div className="masonry">
-          <Card data-testid="seccion-whatsapp">
+          {/* Dos columnas parejas; por debajo de 1001 px, una sola en el orden de lectura. */}
+          <div className="grid g2 items-start max-[1000px]:grid-cols-1">
+          <Pila className="max-[1000px]:contents">
+          <Card className="max-[1000px]:order-1" data-testid="seccion-whatsapp">
             <CardHeader>
               <CardTitle>{t("restaurantes.ajustesAgente.whatsapp.titulo")}</CardTitle>
               <CardDescription>
@@ -202,9 +217,8 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio, c
               </div>
             </CardContent>
           </Card>
-
           {presetHumano && conVoz ? (
-            <Card data-testid="seccion-preset-humano">
+            <Card className="max-[1000px]:order-2" data-testid="seccion-preset-humano">
               <CardHeader>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <CardTitle>{t("restaurantes.ajustesAgente.preset.titulo")}</CardTitle>
@@ -267,10 +281,63 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio, c
               </CardContent>
             </Card>
           ) : null}
-
           {conVoz && (
-            <>
-          <Card data-testid="seccion-voz">
+          <Card className="max-[1000px]:order-5" data-testid="seccion-tecleo">
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <CardTitle>{t("restaurantes.ajustesAgente.tecleo.titulo")}</CardTitle>
+                {!ambienteListo ? (
+                  <StatusBadge tone="neutral" dot={false}>
+                    {t("restaurantes.ajustesAgente.noDisponibleAun")}
+                  </StatusBadge>
+                ) : null}
+              </div>
+              <CardDescription>{t("restaurantes.ajustesAgente.tecleo.descripcion")}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {!ambienteListo ? (
+                <p role="status" data-testid="tecleo-no-disponible" className="text-xs text-muted-foreground">
+                  {t("restaurantes.ajustesAgente.tecleo.noDisponible")}
+                </p>
+              ) : null}
+              <div className="flex items-center gap-2">
+                <Switch id="ajustes-tecleo" checked={borrador.vozTecleoActivo} disabled={!ambienteListo} onCheckedChange={(v) => cambiar({ vozTecleoActivo: v })} aria-label={t("restaurantes.ajustesAgente.tecleo.activar")} />
+                <label htmlFor="ajustes-tecleo" className="text-sm text-foreground">
+                  {t("restaurantes.ajustesAgente.tecleo.estado", { estado: t(borrador.vozTecleoActivo ? "restaurantes.ajustesAgente.tecleo.activado" : "restaurantes.ajustesAgente.tecleo.apagado") })}
+                </label>
+              </div>
+              {borrador.vozTecleoActivo ? (
+                <div>
+                  <p className="block mb-1.5 text-ui font-semibold text-foreground">{t("restaurantes.ajustesAgente.tecleo.volumen", { max: String(vista.tecleo?.volumenMax ?? 25) })}</p>
+                  <RadioSegmentado
+                    name="ajustes-tecleo-volumen"
+                    label={t("restaurantes.ajustesAgente.tecleo.volumenEtiqueta")}
+                    value={String(borrador.vozTecleoVolumen)}
+                    disabled={!ambienteListo}
+                    onChange={(v) => cambiar({ vozTecleoVolumen: Number(v) })}
+                    opciones={(NIVELES_TECLEO.includes(borrador.vozTecleoVolumen) ? NIVELES_TECLEO : [...NIVELES_TECLEO, borrador.vozTecleoVolumen].sort((a, b) => a - b)).map((n) => ({ id: String(n), rotulo: `${n} %` }))}
+                  />
+                </div>
+              ) : null}
+              <p className="text-xs text-muted-foreground" data-testid="nota-tecleo">
+                {t("restaurantes.ajustesAgente.tecleo.notaPorOmision")}
+              </p>
+              <div className="flex items-center gap-2">
+                <Switch id="ajustes-humanizar" checked={borrador.vozHumanizar} disabled={!ambienteListo} onCheckedChange={(v) => cambiar({ vozHumanizar: v })} aria-label={t("restaurantes.ajustesAgente.humanizar.activar")} />
+                <label htmlFor="ajustes-humanizar" className="text-sm text-foreground">
+                  {t("restaurantes.ajustesAgente.humanizar.estado", { estado: t(borrador.vozHumanizar ? "restaurantes.ajustesAgente.humanizar.activada" : "restaurantes.ajustesAgente.humanizar.apagada") })}
+                </label>
+              </div>
+              <p className="text-xs text-muted-foreground" data-testid="nota-vista-previa-sonido">
+                {t("restaurantes.ajustesAgente.vistaPreviaSonido")}
+              </p>
+            </CardContent>
+          </Card>
+          )}
+          </Pila>
+          {conVoz && (
+          <Pila className="max-[1000px]:contents">
+          <Card className="max-[1000px]:order-3" data-testid="seccion-voz">
             <CardHeader>
               <CardTitle>{t("restaurantes.ajustesAgente.voz.titulo")}</CardTitle>
               <CardDescription>{t("restaurantes.ajustesAgente.voz.motor")} <span data-testid="aplica-llamadas">{t("restaurantes.ajustesAgente.aplica.llamadas")}</span></CardDescription>
@@ -324,7 +391,7 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio, c
             </CardContent>
           </Card>
 
-          <Card data-testid="seccion-fondo">
+          <Card className="max-[1000px]:order-4" data-testid="seccion-fondo">
             <CardHeader>
               <CardTitle>{t("restaurantes.ajustesAgente.fondo.titulo")}</CardTitle>
               <CardDescription>{t("restaurantes.ajustesAgente.fondo.descripcion")}</CardDescription>
@@ -360,59 +427,7 @@ export function AjustesAgentePage({ apiBaseUrl, token, propertyId, crearAudio, c
               ) : null}
             </CardContent>
           </Card>
-
-          <Card data-testid="seccion-tecleo">
-            <CardHeader>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <CardTitle>{t("restaurantes.ajustesAgente.tecleo.titulo")}</CardTitle>
-                {!ambienteListo ? (
-                  <StatusBadge tone="neutral" dot={false}>
-                    {t("restaurantes.ajustesAgente.noDisponibleAun")}
-                  </StatusBadge>
-                ) : null}
-              </div>
-              <CardDescription>{t("restaurantes.ajustesAgente.tecleo.descripcion")}</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              {!ambienteListo ? (
-                <p role="status" data-testid="tecleo-no-disponible" className="text-xs text-muted-foreground">
-                  {t("restaurantes.ajustesAgente.tecleo.noDisponible")}
-                </p>
-              ) : null}
-              <div className="flex items-center gap-2">
-                <Switch id="ajustes-tecleo" checked={borrador.vozTecleoActivo} disabled={!ambienteListo} onCheckedChange={(v) => cambiar({ vozTecleoActivo: v })} aria-label={t("restaurantes.ajustesAgente.tecleo.activar")} />
-                <label htmlFor="ajustes-tecleo" className="text-sm text-foreground">
-                  {t("restaurantes.ajustesAgente.tecleo.estado", { estado: t(borrador.vozTecleoActivo ? "restaurantes.ajustesAgente.tecleo.activado" : "restaurantes.ajustesAgente.tecleo.apagado") })}
-                </label>
-              </div>
-              {borrador.vozTecleoActivo ? (
-                <div>
-                  <p className="block mb-1.5 text-ui font-semibold text-foreground">{t("restaurantes.ajustesAgente.tecleo.volumen", { max: String(vista.tecleo?.volumenMax ?? 25) })}</p>
-                  <RadioSegmentado
-                    name="ajustes-tecleo-volumen"
-                    label={t("restaurantes.ajustesAgente.tecleo.volumenEtiqueta")}
-                    value={String(borrador.vozTecleoVolumen)}
-                    disabled={!ambienteListo}
-                    onChange={(v) => cambiar({ vozTecleoVolumen: Number(v) })}
-                    opciones={(NIVELES_TECLEO.includes(borrador.vozTecleoVolumen) ? NIVELES_TECLEO : [...NIVELES_TECLEO, borrador.vozTecleoVolumen].sort((a, b) => a - b)).map((n) => ({ id: String(n), rotulo: `${n} %` }))}
-                  />
-                </div>
-              ) : null}
-              <p className="text-xs text-muted-foreground" data-testid="nota-tecleo">
-                {t("restaurantes.ajustesAgente.tecleo.notaPorOmision")}
-              </p>
-              <div className="flex items-center gap-2">
-                <Switch id="ajustes-humanizar" checked={borrador.vozHumanizar} disabled={!ambienteListo} onCheckedChange={(v) => cambiar({ vozHumanizar: v })} aria-label={t("restaurantes.ajustesAgente.humanizar.activar")} />
-                <label htmlFor="ajustes-humanizar" className="text-sm text-foreground">
-                  {t("restaurantes.ajustesAgente.humanizar.estado", { estado: t(borrador.vozHumanizar ? "restaurantes.ajustesAgente.humanizar.activada" : "restaurantes.ajustesAgente.humanizar.apagada") })}
-                </label>
-              </div>
-              <p className="text-xs text-muted-foreground" data-testid="nota-vista-previa-sonido">
-                {t("restaurantes.ajustesAgente.vistaPreviaSonido")}
-              </p>
-            </CardContent>
-          </Card>
-            </>
+          </Pila>
           )}
           </div>
 

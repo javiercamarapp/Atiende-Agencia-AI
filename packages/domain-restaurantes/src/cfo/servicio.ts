@@ -1158,6 +1158,7 @@ export class ServicioCfo {
     const total = sumarVentas(ventas.filas);
     const agPor = indexarPor(agente.filas, (f) => f.propertyId);
     const p90 = new Map(percentiles.filas.filter((f) => f.alcance === "sucursal" && f.propertyId !== null).map((f) => [f.propertyId as string, f.p90Min]));
+    const p90Conjunto = percentiles.filas.find((f) => f.alcance === "conjunto")?.p90Min ?? null;
     const tabla: FilaSucursalApi[] = ids.map((id) => {
       const fs = ventas.filas.filter((f) => f.propertyId === id);
       const s = sumarVentas(fs);
@@ -1187,7 +1188,12 @@ export class ServicioCfo {
     return {
       ...cab,
       tabla,
-      total: { pedidos: total.pedidos, netaCentavos: total.netaCentavos, ticket: ticketPromedio(total), descuentoPct: descuentoPct(total), cancelacionPct: cancelacionPct(total) },
+      total: {
+        pedidos: total.pedidos, netaCentavos: total.netaCentavos, ticket: ticketPromedio(total), descuentoPct: descuentoPct(total), cancelacionPct: cancelacionPct(total),
+        entregaPromedioMin: entregaPromedioMin(total),
+        entregaP90Min: p90Conjunto !== null ? cifra(p90Conjunto, "medido", "cfo_entregas_percentiles") : sinDato("cfo_entregas_percentiles"),
+        costoPorPedidoAgente: costoPorPedidoAgente(costoAgente(sumarAgente(agente.filas), this.verNoAsignado).total.valor, total.pedidosAgente),
+      },
       noAsignado: noAsig.length > 0 ? { costoAgenteCentavos: costoAgente(sumarAgente(noAsig), true).total } : null,
       ranking,
       outliers,

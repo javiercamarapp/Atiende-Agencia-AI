@@ -5,6 +5,8 @@ export const restaurantesAjustesAgenteEn: Traduccion<typeof restaurantesAjustesA
   "restaurantes.ajustesAgente.error.cargar": "Couldn't load the agent settings.",
   "restaurantes.ajustesAgente.error.guardar": "Couldn't save the settings.",
   "restaurantes.ajustesAgente.titulo": "Agent settings",
+  "restaurantes.ajustesAgente.sinAcceso": "Owner or administrator only",
+  "restaurantes.ajustesAgente.soloGestion": "The owner or an administrator changes the agent settings.",
   "restaurantes.ajustesAgente.subtitulo": "How the agent thinks, sounds and greets on WhatsApp and calls.",
   "restaurantes.ajustesAgente.cargando": "Loading the agent settings…",
   "restaurantes.ajustesAgente.noDisponible": "The agent settings are not active on your account yet.",

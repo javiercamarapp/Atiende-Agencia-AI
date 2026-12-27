@@ -62,6 +62,18 @@ describe("RestaurantesRegistroPage", () => {
     expect(typeof (iniciar.body as { msLlenado: number }).msLlenado).toBe("number");
   });
 
+  it("sin Google configurado la pantalla no lo menciona", async () => {
+    const f = fetchFalso({ google: false });
+    rendered = renderComponent(
+      <MemoryRouter initialEntries={["/restaurantes/registro"]}>
+        <RestaurantesRegistroPage apiBaseUrl="https://api.test" fetchImpl={f.impl} />
+      </MemoryRouter>,
+    );
+    await esperarHasta(() => f.llamadas.some((l) => l.url.endsWith("/estado")), "estado del registro");
+    expect(rendered.container.textContent).toContain("entras con un enlace a tu correo.");
+    expect(rendered.container.textContent).not.toContain("Google");
+  });
+
   it("con Google: navega a la URL que devuelve el servidor", async () => {
     const f = fetchFalso({ iniciar: () => respuesta(200, { ok: true, metodo: "google", url: "https://accounts.google.com/o/oauth2?x=1" }) });
     const irA = vi.fn();
@@ -124,14 +136,16 @@ describe("RestaurantesRegistroConfirmarPage", () => {
     expect(llamadas).toEqual([{ token }]);
   });
 
-  it("sin token en el fragmento: aviso y boton deshabilitado", () => {
+  it("sin token en el fragmento: ni confirma el correo ni ofrece crear; queda volver al registro", () => {
     rendered = renderComponent(
       <MemoryRouter>
         <RestaurantesRegistroConfirmarPage apiBaseUrl="https://api.test" hash="" />
       </MemoryRouter>,
     );
     expect(rendered.container.textContent).toContain("El enlace está incompleto");
-    expect(([...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Crear mi restaurante") as HTMLButtonElement).disabled).toBe(true);
+    expect(rendered.container.textContent).not.toContain("Tu correo quedó confirmado");
+    expect(rendered.container.querySelector("button")).toBeNull();
+    expect(rendered.container.querySelector("a[href='/restaurantes/registro']")?.textContent).toBe("Volver al registro");
   });
 
   it("tokenDelFragmento solo acepta tokens base64url de 20 a 128", () => {

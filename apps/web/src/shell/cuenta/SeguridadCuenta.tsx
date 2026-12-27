@@ -5,7 +5,8 @@
 // Medidas de Likida: tarjeta `p-4`, titulo `text-ui font-medium`, texto de apoyo `text-eyebrow` muted, botones `xs`.
 import { useMemo, useState } from "react";
 import type { FormEvent } from "react";
-import { Button, Card, EstadoCargando, FormField, Input, StatusBadge, useConfirm } from "@atiende/ui";
+import { Button, Callout, Card, EstadoCargando, FormField, Input, StatusBadge, traductorActivo, useConfirm, useT } from "@atiende/ui";
+import { cuenta as textos } from "@atiende/ui/i18n/cuenta";
 import { clienteCuenta, describirDispositivo, validarNuevaContrasena } from "./cuenta-client.ts";
 import type { CuentaEstado, SesionesEstado, VerticalCuenta } from "./cuenta-client.ts";
 import { solicitarRestablecerContrasena } from "./cuenta-client.ts";
@@ -15,16 +16,17 @@ export interface CuentaCardProps {
   readonly apiBaseUrl: string;
   readonly token: string;
   readonly vertical: VerticalCuenta;
-  /** Muestra un aviso/error global de la pantalla. */
+  /** Aviso o error general de la pantalla (emergente). */
   readonly onAviso: (mensaje: string | null) => void;
   readonly onError: (mensaje: string | null) => void;
 }
 
 function mensaje(err: unknown): string {
-  return err instanceof Error ? err.message : "No se pudo completar la acción.";
+  return err instanceof Error ? err.message : traductorActivo(textos)("cuenta.error");
 }
 
 export function CorreoCard({ apiBaseUrl, token, vertical, estado, onAviso, onError }: CuentaCardProps & { readonly estado: CuentaEstado }) {
+  const t = useT(textos);
   const cuenta = useMemo(() => clienteCuenta(vertical), [vertical]);
   const [ocupado, setOcupado] = useState(false);
   if (!estado.available) {
@@ -37,9 +39,9 @@ export function CorreoCard({ apiBaseUrl, token, vertical, estado, onAviso, onErr
     onAviso(null);
     try {
       const r = await cuenta.enviarVerificacionCorreo(fetch, apiBaseUrl, token);
-      if (r.alreadyVerified) onAviso("Tu correo ya estaba verificado.");
-      else if (r.sent) onAviso(`Te enviamos un enlace a ${estado.email}. Expira en 24 horas y solo funciona una vez.`);
-      else onError("No pudimos enviar el correo en este momento (el envío de correo no está disponible en este ambiente). Intenta más tarde.");
+      if (r.alreadyVerified) onAviso(t("cuenta.correo.yaVerificado"));
+      else if (r.sent) onAviso(t("cuenta.correo.enviado", { correo: estado.email }));
+      else onError(t("cuenta.correo.noEnviado"));
     } catch (err) {
       onError(mensaje(err));
     } finally {
@@ -50,15 +52,15 @@ export function CorreoCard({ apiBaseUrl, token, vertical, estado, onAviso, onErr
   return (
     <Card className="p-[18px]">
       <div className="flex flex-wrap items-center gap-2">
-        <h2 className="sec-t">Correo</h2>
-        <StatusBadge tone={estado.emailVerified ? "success" : "neutral"}>{estado.emailVerified ? "Verificado" : "Sin verificar"}</StatusBadge>
+        <h2 className="sec-t">{t("cuenta.correo.titulo")}</h2>
+        <StatusBadge tone={estado.emailVerified ? "success" : "neutral"}>{t(estado.emailVerified ? "cuenta.correo.verificado" : "cuenta.correo.sinVerificar")}</StatusBadge>
       </div>
       <p className="mt-1 text-xs text-muted-foreground">{estado.email}</p>
       {!estado.emailVerified && (
         <div className="mt-2.5 flex flex-col gap-2">
-          <p className="text-xs text-muted-foreground">Confirma que este correo es tuyo: te enviamos un enlace de un solo uso.</p>
+          <p className="text-xs text-muted-foreground">{t("cuenta.correo.confirma")}</p>
           <Button size="xs" variant="outline" className="self-start" onClick={() => void enviar()} loading={ocupado}>
-            Enviar correo de verificación
+            {t("cuenta.correo.enviar")}
           </Button>
         </div>
       )}
@@ -66,30 +68,33 @@ export function CorreoCard({ apiBaseUrl, token, vertical, estado, onAviso, onErr
   );
 }
 
-export function ContrasenaCard({ apiBaseUrl, token, vertical, estado, onAviso, onError }: CuentaCardProps & { readonly estado: CuentaEstado }) {
+/** Sus avisos van junto al formulario: con la tarjeta a la vista, un mensaje en otra parte de la pagina parece que el boton no hizo nada. */
+export function ContrasenaCard({ apiBaseUrl, token, vertical, estado }: Omit<CuentaCardProps, "onAviso" | "onError"> & { readonly estado: CuentaEstado }) {
+  const t = useT(textos);
   const cuenta = useMemo(() => clienteCuenta(vertical), [vertical]);
   const [actual, setActual] = useState("");
   const [nueva, setNueva] = useState("");
   const [confirmacion, setConfirmacion] = useState("");
   const [ocupado, setOcupado] = useState(false);
+  const [aviso, setAviso] = useState<{ readonly tono: "success" | "danger"; readonly texto: string } | null>(null);
+  const onError = (texto: string) => setAviso({ tono: "danger", texto });
 
   async function cambiar(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (ocupado) return;
-    onAviso(null);
-    const invalida = actual.length === 0 ? "Escribe tu contraseña actual." : validarNuevaContrasena(nueva, confirmacion, actual);
+    setAviso(null);
+    const invalida = actual.length === 0 ? t("cuenta.pass.faltaActual") : validarNuevaContrasena(nueva, confirmacion, actual);
     if (invalida) {
       onError(invalida);
       return;
     }
     setOcupado(true);
-    onError(null);
     try {
       await cuenta.cambiarContrasena(fetch, apiBaseUrl, token, actual, nueva);
       setActual("");
       setNueva("");
       setConfirmacion("");
-      onAviso("Contraseña actualizada. Se cerraron tus otras sesiones; esta sigue activa.");
+      setAviso({ tono: "success", texto: t("cuenta.pass.lista") });
     } catch (err) {
       onError(mensaje(err));
     } finally {
@@ -99,10 +104,10 @@ export function ContrasenaCard({ apiBaseUrl, token, vertical, estado, onAviso, o
 
   async function olvide() {
     setOcupado(true);
-    onError(null);
+    setAviso(null);
     try {
       await solicitarRestablecerContrasena(fetch, apiBaseUrl, estado.email, vertical);
-      onAviso(`Si ${estado.email} tiene una cuenta, te enviamos un enlace para elegir una contraseña nueva. Expira en 1 hora.`);
+      setAviso({ tono: "success", texto: t("cuenta.pass.enlace", { correo: estado.email }) });
     } catch (err) {
       onError(mensaje(err));
     } finally {
@@ -114,33 +119,34 @@ export function ContrasenaCard({ apiBaseUrl, token, vertical, estado, onAviso, o
   if (estado.available && !estado.hasPassword) {
     return (
       <Card className="p-[18px]">
-        <h2 className="sec-t">Contraseña</h2>
-        <p className="mt-1 text-xs text-muted-foreground">Tu cuenta no tiene contraseña: entras con Google o con un enlace por correo.</p>
+        <h2 className="sec-t">{t("cuenta.pass.titulo")}</h2>
+        <p className="mt-1 text-xs text-muted-foreground">{t(estado.google.configured || estado.google.identities.length > 0 ? "cuenta.pass.sinPassGoogle" : "cuenta.pass.sinPass")}</p>
       </Card>
     );
   }
 
   return (
     <Card className="p-[18px]">
-      <h2 className="sec-t">Contraseña</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Al cambiarla se cierran las sesiones abiertas en otros dispositivos.</p>
+      <h2 className="sec-t">{t("cuenta.pass.titulo")}</h2>
+      <p className="mt-1 text-xs text-muted-foreground">{t("cuenta.pass.nota")}</p>
       <form onSubmit={(e) => void cambiar(e)} className="mt-2.5 flex flex-col gap-3" noValidate>
-        <FormField label="Contraseña actual">
+        <FormField label={t("cuenta.pass.actual")}>
           <Input id="cuenta-pass-actual" type="password" autoComplete="current-password" value={actual} onChange={(e) => setActual(e.target.value)} />
         </FormField>
-        <FormField label="Contraseña nueva (mínimo 8 caracteres)">
+        <FormField label={t("cuenta.pass.nueva")}>
           <Input id="cuenta-pass-nueva" type="password" autoComplete="new-password" value={nueva} onChange={(e) => setNueva(e.target.value)} />
         </FormField>
-        <FormField label="Repite la contraseña nueva">
+        <FormField label={t("cuenta.pass.repite")}>
           <Input id="cuenta-pass-confirmar" type="password" autoComplete="new-password" value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} />
         </FormField>
+        {aviso && <Callout tone={aviso.tono}>{aviso.texto}</Callout>}
         <div className="flex flex-wrap items-center gap-2">
           <Button type="submit" size="xs" loading={ocupado}>
-            Cambiar contraseña
+            {t("cuenta.pass.cambiar")}
           </Button>
           {estado.available && (
             <Button type="button" size="xs" variant="ghost" onClick={() => void olvide()} disabled={ocupado}>
-              No recuerdo la actual: enviarme un enlace
+              {t("cuenta.pass.olvide")}
             </Button>
           )}
         </div>
@@ -159,6 +165,7 @@ export function GoogleCard({
   onError,
   onCambio,
 }: CuentaCardProps & { readonly orgSlug: string; readonly estado: CuentaEstado; readonly onCambio: () => Promise<void> }) {
+  const t = useT(textos);
   const cuenta = useMemo(() => clienteCuenta(vertical), [vertical]);
   const [ocupado, setOcupado] = useState(false);
   const [quitando, setQuitando] = useState<string | null>(null);
@@ -182,7 +189,7 @@ export function GoogleCard({
     event.preventDefault();
     if (ocupado) return;
     if (estado.hasPassword && password.length === 0) {
-      onError("Escribe tu contraseña actual para desvincular Google.");
+      onError(t("cuenta.google.faltaPass"));
       return;
     }
     setOcupado(true);
@@ -191,7 +198,7 @@ export function GoogleCard({
       await cuenta.desvincularGoogle(fetch, apiBaseUrl, token, id, password);
       setPassword("");
       setQuitando(null);
-      onAviso("Cuenta de Google desvinculada.");
+      onAviso(t("cuenta.google.quitada"));
       await onCambio();
     } catch (err) {
       onError(mensaje(err));
@@ -200,39 +207,41 @@ export function GoogleCard({
     }
   }
 
+  // Sin Google en el servidor y sin nada vinculado no hay nada que ofrecer: no se menciona (igual que en el acceso).
+  if (!configured && identities.length === 0) return null;
+
   return (
     <Card className="p-[18px]">
-      <h2 className="sec-t">Google</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Vincula tu cuenta de Google para entrar con «Continuar con Google».</p>
+      <h2 className="sec-t">{t("cuenta.google.titulo")}</h2>
+      <p className="mt-1 text-xs text-muted-foreground">{t("cuenta.google.nota")}</p>
       <div className="mt-2.5 flex flex-col gap-3">
-        {!estado.available && <p className="text-xs text-muted-foreground">Vincular Google todavía no está disponible.</p>}
-        {estado.available && available && identities.length === 0 && <p className="text-xs text-muted-foreground">Todavía no hay ninguna cuenta de Google vinculada.</p>}
+        {estado.available && available && identities.length === 0 && <p className="text-xs text-muted-foreground">{t("cuenta.google.ninguna")}</p>}
         {identities.map((g) => (
           <div key={g.id} className="flex flex-col gap-2 rounded-lg border border-border px-3 py-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <p className="text-ui font-medium text-foreground">{g.email}</p>
-                <p className="text-xs text-muted-foreground">Vinculada el {fechaHoraEsMx(g.linkedAt)}</p>
+                <p className="text-xs text-muted-foreground">{t("cuenta.google.desde", { fecha: fechaHoraEsMx(g.linkedAt) })}</p>
               </div>
               {quitando !== g.id && (
                 <Button size="xs" variant="outline" onClick={() => setQuitando(g.id)} disabled={ocupado}>
-                  Desvincular…
+                  {t("cuenta.google.quitar")}
                 </Button>
               )}
             </div>
             {quitando === g.id && (
               <form onSubmit={(e) => void quitar(e, g.id)} className="flex flex-col gap-2" noValidate>
                 {estado.hasPassword && (
-                  <FormField label="Tu contraseña actual">
+                  <FormField label={t("cuenta.google.tuPass")}>
                     <Input id="cuenta-google-pass" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
                   </FormField>
                 )}
                 <div className="flex gap-2">
                   <Button type="submit" size="xs" variant="destructive" loading={ocupado}>
-                    Desvincular
+                    {t("cuenta.google.quitarConfirmar")}
                   </Button>
                   <Button type="button" size="xs" variant="ghost" onClick={() => setQuitando(null)} disabled={ocupado}>
-                    Cancelar
+                    {t("cuenta.cancelar")}
                   </Button>
                 </div>
               </form>
@@ -242,9 +251,9 @@ export function GoogleCard({
         {estado.available && available && (
           <>
             <Button size="xs" variant="outline" className="self-start" onClick={() => void vincular()} disabled={ocupado || !configured}>
-              {ocupado ? "Abriendo Google…" : "Vincular una cuenta de Google"}
+              {t(ocupado ? "cuenta.google.abriendo" : "cuenta.google.vincular")}
             </Button>
-            {!configured && <p className="text-xs text-muted-foreground">Entrar con Google no está disponible por ahora.</p>}
+            {!configured && <p className="text-xs text-muted-foreground">{t("cuenta.google.apagado")}</p>}
           </>
         )}
       </div>
@@ -261,6 +270,7 @@ export function SesionesCard({
   onError,
   onCambio,
 }: CuentaCardProps & { readonly sesiones: SesionesEstado | null; readonly onCambio: () => Promise<void> }) {
+  const t = useT(textos);
   const cuenta = useMemo(() => clienteCuenta(vertical), [vertical]);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const { confirmar, dialogo } = useConfirm();
@@ -282,27 +292,27 @@ export function SesionesCard({
     }
   }
 
-  if (!sesiones) return <EstadoCargando variante="tarjeta" etiqueta="Cargando sesiones…" />;
+  if (!sesiones) return <EstadoCargando variante="tarjeta" etiqueta={t("cuenta.ses.cargando")} />;
   const otras = sesiones.sessions.filter((s) => !s.current);
 
   return (
     <Card className="p-[18px]">
-      <h2 className="sec-t">Sesiones activas</h2>
-      <p className="mt-1 text-xs text-muted-foreground">Dispositivos con la sesión abierta. Cierra los que no reconozcas.</p>
+      <h2 className="sec-t">{t("cuenta.ses.titulo")}</h2>
+      <p className="mt-1 text-xs text-muted-foreground">{t("cuenta.ses.nota")}</p>
       <div className="mt-2.5 flex flex-col gap-3">
         {sesiones.available ? (
           <>
-            {sesiones.sessions.length === 0 && <p className="text-xs text-muted-foreground">No hay sesiones registradas todavía. Aparecerán la próxima vez que inicies sesión.</p>}
+            {sesiones.sessions.length === 0 && <p className="text-xs text-muted-foreground">{t("cuenta.ses.ninguna")}</p>}
             <ul className="filas">
               {sesiones.sessions.map((s) => (
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
                   <div>
                     <p className="flex items-center gap-2 text-ui font-medium text-foreground">
                       {describirDispositivo(s.userAgent)}
-                      {s.current && <StatusBadge tone="info">Este dispositivo</StatusBadge>}
+                      {s.current && <StatusBadge tone="info">{t("cuenta.ses.este")}</StatusBadge>}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Iniciada el {fechaHoraEsMx(s.startedAt)} · actividad {fechaHoraEsMx(s.issuedAt)}
+                      {t("cuenta.ses.fechas", { inicio: fechaHoraEsMx(s.startedAt), actividad: fechaHoraEsMx(s.issuedAt) })}
                     </p>
                   </div>
                   {!s.current && (
@@ -310,15 +320,15 @@ export function SesionesCard({
                       size="xs"
                       variant="outline"
                       onClick={() =>
-                        void ejecutar(s.id, () => cuenta.cerrarSesion(fetch, apiBaseUrl, token, s.id), "Sesión cerrada.", {
-                          titulo: `Cerrar la sesión de ${describirDispositivo(s.userAgent)}`,
-                          descripcion: "Ese dispositivo perderá el acceso y tendrá que iniciar sesión de nuevo.",
-                          confirmar: "Cerrar sesión",
+                        void ejecutar(s.id, () => cuenta.cerrarSesion(fetch, apiBaseUrl, token, s.id), t("cuenta.ses.cerrada"), {
+                          titulo: t("cuenta.ses.cerrarDe", { dispositivo: describirDispositivo(s.userAgent) }),
+                          descripcion: t("cuenta.ses.cerrarNota"),
+                          confirmar: t("cuenta.ses.cerrar"),
                         })
                       }
                       disabled={ocupado !== null}
                     >
-                      {ocupado === s.id ? "Cerrando…" : "Cerrar sesión"}
+                      {t(ocupado === s.id ? "cuenta.ses.cerrando" : "cuenta.ses.cerrar")}
                     </Button>
                   )}
                 </li>
@@ -329,34 +339,34 @@ export function SesionesCard({
               variant="outline"
               className="self-start"
               onClick={() =>
-                void ejecutar("todas", () => cuenta.cerrarOtrasSesiones(fetch, apiBaseUrl, token), "Se cerraron tus otras sesiones.", {
-                  titulo: "Cerrar todas las demás sesiones",
-                  descripcion: `${otras.length === 1 ? "Se cerrará 1 sesión" : `Se cerrarán ${otras.length} sesiones`} en otros dispositivos; esta sigue abierta.`,
-                  confirmar: "Cerrar todas las demás",
+                void ejecutar("todas", () => cuenta.cerrarOtrasSesiones(fetch, apiBaseUrl, token), t("cuenta.ses.todasListo"), {
+                  titulo: t("cuenta.ses.todasTitulo"),
+                  descripcion: t("cuenta.ses.todasNota", { count: otras.length }),
+                  confirmar: t("cuenta.ses.todas"),
                 })
               }
               disabled={ocupado !== null || otras.length === 0}
             >
-              {ocupado === "todas" ? "Cerrando…" : "Cerrar todas las demás"}
+              {t(ocupado === "todas" ? "cuenta.ses.cerrando" : "cuenta.ses.todas")}
             </Button>
           </>
         ) : (
           <>
-            <p className="text-xs text-muted-foreground">La lista de dispositivos todavía no está disponible, pero puedes cerrar tus otras sesiones.</p>
+            <p className="text-xs text-muted-foreground">{t("cuenta.ses.sinLista")}</p>
             <Button
               size="xs"
               variant="outline"
               className="self-start"
               onClick={() =>
-                void ejecutar("todas", () => cuenta.cerrarOtrasSesionesPorCorte(fetch, apiBaseUrl, token), "Se cerraron tus otras sesiones. Esta sesión sigue activa hasta que expire.", {
-                  titulo: "Cerrar mis otras sesiones",
-                  descripcion: "Los demás dispositivos perderán el acceso; esta sesión sigue activa hasta que expire.",
-                  confirmar: "Cerrar mis otras sesiones",
+                void ejecutar("todas", () => cuenta.cerrarOtrasSesionesPorCorte(fetch, apiBaseUrl, token), t("cuenta.ses.misListo"), {
+                  titulo: t("cuenta.ses.mis"),
+                  descripcion: t("cuenta.ses.misNota"),
+                  confirmar: t("cuenta.ses.mis"),
                 })
               }
               disabled={ocupado !== null}
             >
-              {ocupado === "todas" ? "Cerrando…" : "Cerrar mis otras sesiones"}
+              {t(ocupado === "todas" ? "cuenta.ses.cerrando" : "cuenta.ses.mis")}
             </Button>
           </>
         )}

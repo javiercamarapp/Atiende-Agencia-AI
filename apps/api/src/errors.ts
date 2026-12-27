@@ -37,6 +37,13 @@ export const Errors = {
   // packages/db/migrations/0002_staff_invite_schema.sql) ----
   staffInviteTokenInvalido: () =>
     new ApiError(400, "staff_invite_token_invalido", "La invitación es inválida, ya fue usada/revocada, o expiró. Pide que te reenvíen la invitación."),
+  staffInviteRequiereSesion: () =>
+    new ApiError(409, "staff_invite_requiere_sesion", "Ese correo ya tiene una cuenta. Inicia sesión con ella y vuelve a abrir la invitación para aceptarla."),
+  staffInviteOtraCuenta: (correo: string) =>
+    new ApiError(403, "staff_invite_otra_cuenta", `Esta invitación es para ${correo}. Cierra tu sesión y entra con esa cuenta para aceptarla.`),
+  staffInviteYaMiembro: () => new ApiError(409, "staff_invite_ya_miembro", "Ya eres parte de este equipo. Tu acceso no cambió."),
+  staffInviteFueraDeAlcance: () =>
+    new ApiError(403, "staff_invite_fuera_de_alcance", "Tu acceso está limitado a algunas sucursales: solo puedes gestionar al personal de esas sucursales."),
   staffInviteRolInsuficiente: () =>
     new ApiError(403, "staff_invite_rol_insuficiente", "No puedes invitar a un rol con más alcance que el tuyo."),
   // Hallazgo de auditoría (rubro 15, roles/permisos, severidad MEDIA, "solo

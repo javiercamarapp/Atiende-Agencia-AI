@@ -5,6 +5,8 @@ export const restaurantesAjustesAgente = {
   "restaurantes.ajustesAgente.error.cargar": "No se pudieron cargar los ajustes del agente.",
   "restaurantes.ajustesAgente.error.guardar": "No se pudieron guardar los ajustes.",
   "restaurantes.ajustesAgente.titulo": "Ajustes del agente",
+  "restaurantes.ajustesAgente.sinAcceso": "Solo para dueño o administrador",
+  "restaurantes.ajustesAgente.soloGestion": "Los ajustes del agente los cambia el dueño o un administrador.",
   "restaurantes.ajustesAgente.subtitulo": "Cómo piensa, suena y saluda el agente en WhatsApp y en las llamadas.",
   "restaurantes.ajustesAgente.cargando": "Cargando los ajustes del agente…",
   "restaurantes.ajustesAgente.noDisponible": "Los ajustes del agente todavía no están activos en tu cuenta.",

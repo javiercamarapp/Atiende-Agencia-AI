@@ -94,7 +94,6 @@ export const superadminAgentesEn: Traduccion<typeof superadminAgentes> = {
   "superadmin.agentes.wa.titulo": "WhatsApp and voice agent",
   "superadmin.agentes.wa.descripcion": "Handles the restaurants' WhatsApp messages and calls.",
   "superadmin.agentes.wa.error": "Couldn't load the agent's profile.",
-  "superadmin.agentes.noSePudo": "Couldn't load: {mensaje}",
   "superadmin.agentes.cargandoCorto": "Loading…",
   "superadmin.agentes.wa.gastado": "Spend",
   "superadmin.agentes.wa.sinGasto": "No spend data.",

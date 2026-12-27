@@ -111,7 +111,7 @@ describe("armarResumenCobros", () => {
     const r = armarResumenCobros(base, "2026-12-01", "2026-12-02");
     expect(r.totales).toEqual({ pedidos: 4, cobradoCentavos: 45000, propinaCentavos: 1000, porMetodo: { efectivo: 30000, tarjeta: 10000, transferencia: 5000, sin_dato: 0 } });
     const d1 = r.dias.find((d) => d.dia === "2026-12-01")!;
-    expect(d1).toMatchObject({ cobradoCentavos: 40000, cierreCentavos: 39000, diferenciaCierreCentavos: 1000, softrestaurantCentavos: 90000, diferenciaSrCentavos: 50000 });
+    expect(d1).toMatchObject({ cobradoCentavos: 40000, cierreCentavos: 39000, diferenciaCierreCentavos: 1000, softrestaurantCentavos: 90000, diferenciaSrCentavos: -50000 });
     const d2 = r.dias.find((d) => d.dia === "2026-12-02")!;
     expect(d2).toMatchObject({ cierreCentavos: null, diferenciaCierreCentavos: null, softrestaurantCentavos: null, plataformasBrutoCentavos: null });
     expect(r.dias[0]!.dia).toBe("2026-12-02");

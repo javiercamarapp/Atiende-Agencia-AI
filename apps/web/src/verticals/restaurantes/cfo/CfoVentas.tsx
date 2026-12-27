@@ -49,7 +49,7 @@ function Tendencia({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: 
   const rotulo = (p: (typeof serie)[number]): string => (/^\d{4}-\d{2}$/.test(p.clave) ? mesCorto(p.clave) : diaCorto(p.desde));
   const textos = serie.map((p) => `${rotulo(p)}: ${pesos(p.netaCentavos)}`);
   return (
-    <ChartCard titulo={t("restaurantes.cfoVentas.tendencia")} subtitulo={t(comparativa ? "restaurantes.cfoVentas.conComparativa" : "restaurantes.cfoVentas.sinComparativa")} tamano="L" accion={<BotonPedidos etiqueta={t("restaurantes.cfoVentas.verPedidos")} ariaLabel={t("restaurantes.cfoVentas.verPedidosPeriodo")} onClick={() => abrir({})} />}>
+    <ChartCard titulo={t("restaurantes.cfoVentas.tendencia")} subtitulo={t(comparativa ? "restaurantes.cfoVentas.conComparativa" : "restaurantes.cfoVentas.sinComparativa")} tamano="L" accion={<BotonPedidos etiqueta={t("restaurantes.cfoVentas.verPedidos")} ariaLabel={t("restaurantes.cfoVentas.verPedidosPeriodo")} onClick={() => abrir({ es_venta: true })} />}>
       {serie.length === 0 || serie.every((p) => p.netaCentavos === 0) ? (
         <p role="status" data-testid="grafica-sin-datos" className="py-6 text-center text-xs text-faint">{t("restaurantes.cfoVentas.sinVentas")}</p>
       ) : serie.length === 1 ? (
@@ -87,7 +87,7 @@ function Canales({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: Fi
         <div className="mt-2 flex flex-wrap items-center gap-1">
           <span className="text-xs text-muted-foreground">{t("restaurantes.cfoVentas.verPedidosGrupo")}</span>
           {filas.map((f) => (
-            <BotonPedidos key={f.id} etiqueta={f.etiqueta} ariaLabel={t("restaurantes.cfoVentas.verPedidosDe", { etiqueta: f.etiqueta })} onClick={() => abrir({ canal: f.canal, source: f.source === "importado" ? "whatsapp" : f.source })} />
+            <BotonPedidos key={f.id} etiqueta={f.etiqueta} ariaLabel={t("restaurantes.cfoVentas.verPedidosDe", { etiqueta: f.etiqueta })} onClick={() => abrir({ es_venta: true, canal: f.canal, source: f.source === "importado" ? "whatsapp" : f.source })} />
           ))}
         </div>
       )}
@@ -109,7 +109,7 @@ function MapaCalor({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: 
       titulo={t("restaurantes.cfoVentas.diaHora")}
       subtitulo={t("restaurantes.cfoVentas.diaHoraSub")}
       tamano="M"
-      accion={pico ? <BotonPedidos etiqueta={t("restaurantes.cfoVentas.verHoraPico")} ariaLabel={t("restaurantes.cfoVentas.verHoraPicoAria", { dia: String(DIAS_CORTOS[pico.dow - 1]), hora: pico.hora })} onClick={() => abrir({ dow_negocio: pico.dow, hora_local: pico.hora })} /> : undefined}
+      accion={pico ? <BotonPedidos etiqueta={t("restaurantes.cfoVentas.verHoraPico")} ariaLabel={t("restaurantes.cfoVentas.verHoraPicoAria", { dia: String(DIAS_CORTOS[pico.dow - 1]), hora: pico.hora })} onClick={() => abrir({ es_venta: true, dow_negocio: pico.dow, hora_local: pico.hora })} /> : undefined}
     >
       <Heatmap celdas={celdas} formato={pesos} metrica="ventas" sinDatos={t("restaurantes.cfoVentas.sinVentasHora")} />
       <TablaDatosGrafica
@@ -185,7 +185,7 @@ function FormaPago({ d, abrir }: { readonly d: VentasVista; readonly abrir: (f: 
           {filas
             .filter((f) => f.formaPago !== "sin_dato")
             .map((f) => (
-              <BotonPedidos key={f.formaPago} etiqueta={etiquetaFormaPago(f.formaPago)} ariaLabel={t("restaurantes.cfoVentas.pagadosCon", { forma: etiquetaFormaPago(f.formaPago).toLowerCase() })} onClick={() => abrir({ payment_method: f.formaPago })} />
+              <BotonPedidos key={f.formaPago} etiqueta={etiquetaFormaPago(f.formaPago)} ariaLabel={t("restaurantes.cfoVentas.pagadosCon", { forma: etiquetaFormaPago(f.formaPago).toLowerCase() })} onClick={() => abrir({ es_venta: true, payment_method: f.formaPago })} />
             ))}
         </div>
       )}

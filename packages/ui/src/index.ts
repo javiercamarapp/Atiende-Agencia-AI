@@ -286,6 +286,7 @@ export {
   BUSCAR_ESPERA_MS,
   BUSCAR_MINIMO,
   type BuscadorGlobalProps,
+  type DestinoBusqueda,
   type GrupoRemoto,
   type RespuestaBusquedaRemota,
   type ResultadoBusqueda,

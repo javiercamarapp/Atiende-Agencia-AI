@@ -89,7 +89,6 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await main(page).getByRole("button", { name: "Nueva categoría" }).click();
     let d = dialogo(page, "Nueva categoría");
     await d.getByLabel("Nombre").fill("Postres");
-    await d.getByLabel("Clave").fill("postres");
     await d.getByRole("button", { name: "Crear categoría" }).click();
     const [cat] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/categories" });
     expect(cuerpoDe(cat)).toMatchObject({ name: "Postres", slug: "postres" });
@@ -195,9 +194,16 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     const [inv] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/staff/invitaciones" });
     expect(cuerpoDe(inv)).toMatchObject({ email: "nuevo.staff@example.test" });
     await expect(main(page).getByText("nuevo.staff@example.test").first()).toBeVisible();
+    // El enlace va solo en el correo: la pantalla dice que se envió y no ofrece copiarlo.
+    await expect(main(page).getByText("Le mandamos el enlace por correo")).toBeVisible();
+    await expect(main(page).getByText(/aceptar-invitacion/)).toHaveCount(0);
+    await main(page).getByRole("button", { name: "Reenviar la invitación a nuevo.staff@example.test" }).click();
+    await esperarEscrituras(mock, { metodo: "POST", ruta: "/staff/invitaciones/inv-1/reenviar" });
+    await expect(main(page).getByText("El correo para nuevo.staff@example.test no pudo salir")).toBeVisible();
 
     await mock.limpiarRegistro();
     await elegirValor(page.getByLabel("Rol de Lucia Xool"), "admin");
+    await page.getByRole("alertdialog").getByRole("button", { name: "Cambiar rol" }).click();
     const [rol] = await esperarEscrituras(mock, { metodo: "PATCH", ruta: "/staff/miembros/usr-1" });
     expect(cuerpoDe(rol)).toEqual({ verticalRole: "admin" });
 

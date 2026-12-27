@@ -77,7 +77,7 @@ describe("CampanasPage (restaurantes)", () => {
     expect(texto).toContain("Clientes con permiso");
     expect(texto).toContain("30 a 59 días sin pedir");
     expect(texto).toContain("Vuelve con 10 por ciento (VUELVE10)");
-    expect(texto).toContain("$18.40 MXN"); // costo estimado visible ANTES de aprobar
+    expect(texto).toContain("$18.40"); // costo estimado visible ANTES de aprobar
     expect(texto).toContain("Por aprobar");
     // 4 de 21 recompraron con mensaje, 0 de 2 sin mensaje: +19 puntos incrementales (4/21 - 0/2).
     expect(q('[data-testid="resultado-camp-2"]').textContent).toContain("Efecto: +19 puntos");
@@ -119,7 +119,7 @@ describe("CampanasPage (restaurantes)", () => {
     rendered = renderComponent(<CampanasPage {...CTX} role="staff" />);
     await esperar();
     expect(fetchMock).not.toHaveBeenCalled();
-    expect(rendered.container.textContent).toContain("Solo los roles");
+    expect(rendered.container.textContent).toContain("Solo el dueño o un administrador");
   });
 
   it("aprobar pide confirmacion con el costo estimado y SOLO tras confirmar llama POST .../decidir {accion: aprobar}", async () => {
@@ -128,7 +128,7 @@ describe("CampanasPage (restaurantes)", () => {
     await esperar();
     click(q('button[aria-label="Aprobar la campaña de 30 a 59 días sin pedir"]'));
     await esperar();
-    expect(dialogo()!.textContent).toContain("$18.40 MXN");
+    expect(dialogo()!.textContent).toContain("$18.40");
     expect(dialogo()!.textContent).toContain("23 clientes");
     expect(llamadas("POST")).toHaveLength(0);
     await pulsarEnDialogo("Volver");
@@ -145,12 +145,14 @@ describe("CampanasPage (restaurantes)", () => {
     expect(fetchMock.mock.calls.filter(([url, init]) => url === URL_PANEL && (init as RequestInit).method === "GET")).toHaveLength(2);
   });
 
-  it("rechazar no pide confirmar y llama POST .../decidir {accion: rechazar}: no se envia nada", async () => {
+  it("rechazar pide confirmar (no se puede deshacer) y SOLO entonces llama POST .../decidir {accion: rechazar}: no se envia nada", async () => {
     stubFetch({ decidir: () => respuesta({ estado: "rechazada", encolados: 0, control: 0 }) });
     rendered = renderComponent(<CampanasPage {...CTX} />);
     await esperar();
     click(q('button[aria-label="Rechazar la campaña de 30 a 59 días sin pedir"]'));
     await esperar();
+    expect(llamadas("POST")).toHaveLength(0);
+    await pulsarEnDialogo("Rechazar");
     const post = llamadas("POST");
     expect(post).toHaveLength(1);
     expect(JSON.parse((post[0]![1] as RequestInit).body as string)).toEqual({ accion: "rechazar" });

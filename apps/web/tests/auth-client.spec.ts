@@ -1,13 +1,18 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   acceptInvite,
+  aceptarInvitacionConSesion,
   clearSession,
   decideLandingPath,
+  guardarInvitacionPendiente,
+  InvitacionNoAceptadaError,
+  leerInvitacionPendiente,
   login,
   logout,
   LoginError,
   persistSession,
   readPersistedSession,
+  rutaTrasEntrar,
   validateAcceptInviteForm,
   validateLoginForm,
 } from "../src/lib/auth-client.ts";
@@ -133,7 +138,7 @@ describe("decideLandingPath", () => {
 // ninguna UI"): cliente real de POST /auth/accept-invite (routes/auth.ts).
 describe("validateAcceptInviteForm", () => {
   it("exige token, fullName y una contraseña de al menos 8 caracteres", () => {
-    expect(validateAcceptInviteForm({ token: "", fullName: "X", password: "12345678" })).toMatch(/token/i);
+    expect(validateAcceptInviteForm({ token: "", fullName: "X", password: "12345678" })).toMatch(/código de invitación/i);
     expect(validateAcceptInviteForm({ token: "tok", fullName: "  ", password: "12345678" })).toMatch(/nombre/i);
     expect(validateAcceptInviteForm({ token: "tok", fullName: "X", password: "corta" })).toMatch(/8 caracteres/i);
     expect(validateAcceptInviteForm({ token: "tok", fullName: "X", password: "12345678" })).toBeNull();
@@ -168,6 +173,50 @@ describe("acceptInvite", () => {
     const fetchImpl = fakeFetch(200, {});
     await expect(acceptInvite(fetchImpl, "http://api.local", { token: "x", fullName: "X", password: "corta" })).rejects.toThrow(LoginError);
     expect(fetchImpl).not.toHaveBeenCalled();
+  });
+});
+
+describe("aceptar con la cuenta que ya tiene sesión", () => {
+  const SESION: LoginSession = { token: "viejo", refreshToken: "r1", email: "ana@x.mx", organizations: [] };
+  const RENOVADA: LoginSession = { ...SESION, token: "nuevo", refreshToken: "r2" };
+  const respuesta = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+  it("manda la sesión y solo el token de la invitación", async () => {
+    const fetchImpl = vi.fn(async () => respuesta(200, SESION));
+    await aceptarInvitacionConSesion(fetchImpl as unknown as typeof fetch, "http://api.local", " inv ", SESION, () => undefined);
+    expect(fetchImpl).toHaveBeenCalledWith("http://api.local/auth/accept-invite", expect.objectContaining({ headers: expect.objectContaining({ authorization: "Bearer viejo" }), body: JSON.stringify({ token: "inv" }) }));
+  });
+
+  it("si la sesión venció la renueva una vez y entrega la renovada para guardarla, aunque la invitación sea de otra cuenta", async () => {
+    const guardadas: LoginSession[] = [];
+    const fetchImpl = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith("/auth/refresh")) return respuesta(200, RENOVADA);
+      return (init.headers as Record<string, string>)["authorization"] === "Bearer nuevo" ? respuesta(403, { code: "staff_invite_otra_cuenta", message: "Es de otra cuenta." }) : respuesta(401, { code: "unauthorized", message: "Venció." });
+    });
+    const err = await aceptarInvitacionConSesion(fetchImpl as unknown as typeof fetch, "http://api.local", "inv", SESION, (s) => guardadas.push(s)).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(InvitacionNoAceptadaError);
+    expect((err as InvitacionNoAceptadaError).motivo).toBe("otra_cuenta");
+    expect(guardadas).toEqual([RENOVADA]);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+
+  it("sin forma de renovarla: hay que iniciar sesión", async () => {
+    await expect(aceptarInvitacionConSesion(fakeFetch(401, { message: "Venció." }), "http://api.local", "inv", SESION, () => undefined)).rejects.toMatchObject({ motivo: "sin_sesion" });
+  });
+});
+
+describe("invitación a medias mientras se inicia sesión", () => {
+  it("después de entrar se vuelve a ella; vencida o ilegible se descarta y manda al destino normal", () => {
+    const storage = fakeStorage();
+    expect(rutaTrasEntrar(storage, "/restaurantes/x")).toBe("/restaurantes/x");
+    guardarInvitacionPendiente(storage, "inv");
+    expect(leerInvitacionPendiente(storage)).toBe("inv");
+    expect(rutaTrasEntrar(storage, "/restaurantes/x")).toBe("/aceptar-invitacion");
+    guardarInvitacionPendiente(storage, "inv", Date.now() - 61 * 60_000);
+    expect(rutaTrasEntrar(storage, "/restaurantes/x")).toBe("/restaurantes/x");
+    storage.setItem("atiende.invitacion.pendiente", "{roto");
+    expect(leerInvitacionPendiente(storage)).toBeNull();
+    expect(storage.getItem("atiende.invitacion.pendiente")).toBeNull();
   });
 });
 

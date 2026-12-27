@@ -17,9 +17,9 @@
 // `restaurantes.messaging_outbox` (channel='email', event 'staff.invite') con el enlace `${APP_BASE_URL}/aceptar-invitacion?token=...`. El superadmin NO es miembro de la organizacion y el guard de
 // esa funcion lo rechazaria en su sesion, asi que el encolado corre en una sesion de sistema PROPIA (otra transaccion, despues de que la
 // invitacion ya quedo confirmada): un fallo del correo nunca revierte la invitacion y nada mas corre tras un error de Postgres en esa
-// transaccion. El token en claro se devuelve UNA sola vez en la respuesta (solo el hash persiste) por si el correo aun no esta listo.
+// transaccion. El token en claro viaja SOLO en ese correo: nunca vuelve en la respuesta (seria una llave de la cuenta de otra persona).
 // Atiende solo opera restaurantes: una organizacion historica de otra vertical (retirada) no recibe correo y la respuesta dice
-// `correoEncolado: false` (el token sigue en la respuesta). Una base sin la llave `vertical` (sin 0070) usa el outbox de restaurantes.
+// `correoEncolado: false`. Una base sin la llave `vertical` (sin 0070) usa el outbox de restaurantes.
 //
 // Compatibilidad con la base sin migrar: sin la 0053 la lectura responde 200 `disponible: false` (con su razon) y las mutaciones 503; nunca 500.
 // Roles: aqui solo se valida que el rol exista en la lista blanca (ver ROLES_INVITABLES_POR_VERTICAL de @atiende/db); la base decide con la
@@ -135,24 +135,24 @@ export function superadminOrganizacionesEquipoRoutes(deps: AppDeps): Hono<CoreAu
    * Postgres aqui nunca toca la invitacion ya confirmada; `enqueue_messaging_outbox` acepta auth.uid() null).
    * Best-effort: devuelve si quedo encolado, nunca lanza.
    */
-  async function encolarCorreo(organizationId: string, invitacion: InvitacionEquipo, tokenPlain: string, destino: DestinoCorreo): Promise<{ readonly acceptUrl: string; readonly encolado: boolean }> {
+  async function encolarCorreo(organizationId: string, invitacion: InvitacionEquipo, token: { readonly tokenPlain: string; readonly tokenHash: string }, destino: DestinoCorreo): Promise<boolean> {
     const { vertical } = destino;
-    const acceptUrl = `${deps.env.appBaseUrl}/aceptar-invitacion?token=${encodeURIComponent(tokenPlain)}`;
-    // Organizacion historica de una vertical retirada: no hay outbox donde encolar (el token va en la respuesta).
-    if (vertical !== undefined && vertical !== "restaurantes") return { acceptUrl, encolado: false };
+    const acceptUrl = `${deps.env.appBaseUrl}/aceptar-invitacion?token=${encodeURIComponent(token.tokenPlain)}`;
+    // Organizacion historica de una vertical retirada: no hay outbox donde encolar.
+    if (vertical !== undefined && vertical !== "restaurantes") return false;
     try {
       const correo = correoInvitacionSuperadmin({
         email: invitacion.email,
         verticalRole: invitacion.verticalRole,
         acceptUrl,
-        expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long" }).format(new Date(invitacion.expiresAt)),
+        expiresAtTexto: new Intl.DateTimeFormat("es-MX", { dateStyle: "long", timeZone: "America/Mexico_City" }).format(new Date(invitacion.expiresAt)),
       });
       // restaurantes, o base sin la llave `vertical` (sin 0070): outbox de restaurantes, como antes.
-      const encolado = await deps.engine.withAppSession({ userId: null }, (db) => tryEnqueueStaffInviteEmail(deps.restaurantesRepo(db), organizationId, invitacion.id, invitacion.email, correo));
-      return { acceptUrl, encolado };
+      const encolado = await deps.engine.withAppSession({ userId: null }, (db) => tryEnqueueStaffInviteEmail(deps.restaurantesRepo(db), organizationId, invitacion.id, invitacion.email, correo, token.tokenHash.slice(0, 16)));
+      return encolado && deps.env.resend.apiKey !== null;
     } catch (err) {
       console.error("superadmin-organizaciones-equipo: no se pudo encolar el correo de invitacion:", err);
-      return { acceptUrl, encolado: false };
+      return false;
     }
   }
 
@@ -216,9 +216,9 @@ export function superadminOrganizacionesEquipoRoutes(deps: AppDeps): Hono<CoreAu
       return traducirError(err);
     }
 
-    const { acceptUrl, encolado } = await encolarCorreo(organizationId, invitacion, tokenPlain, destino);
+    const correoEncolado = await encolarCorreo(organizationId, invitacion, { tokenPlain, tokenHash }, destino);
     logEvent(c, "info", "superadmin_equipo_invitacion_creada", { actorUserId: callerId, organizationId, inviteId: invitacion.id, invitedEmail: enmascararCorreoInvitado(invitacion.email), verticalRole: invitacion.verticalRole });
-    return c.json({ invitacion: serializar(invitacion), inviteToken: tokenPlain, acceptUrl, correoEncolado: encolado }, 201);
+    return c.json({ invitacion: serializar(invitacion), correoEncolado }, 201);
   });
 
   app.post(`${base}/:inviteId/reenviar`, async (c) => {
@@ -243,9 +243,9 @@ export function superadminOrganizacionesEquipoRoutes(deps: AppDeps): Hono<CoreAu
     } catch (err) {
       return traducirError(err);
     }
-    const { acceptUrl, encolado } = await encolarCorreo(organizationId, invitacion, tokenPlain, destino);
+    const correoEncolado = await encolarCorreo(organizationId, invitacion, { tokenPlain, tokenHash }, destino);
     logEvent(c, "info", "superadmin_equipo_invitacion_reenviada", { actorUserId: callerId, organizationId, inviteId });
-    return c.json({ invitacion: serializar(invitacion), inviteToken: tokenPlain, acceptUrl, correoEncolado: encolado });
+    return c.json({ invitacion: serializar(invitacion), correoEncolado });
   });
 
   app.delete(`${base}/:inviteId`, async (c) => {

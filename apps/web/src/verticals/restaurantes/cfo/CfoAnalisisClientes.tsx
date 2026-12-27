@@ -391,7 +391,7 @@ export function CfoAnalisisClientes(props: CfoPaginaProps) {
   const [limite, setLimite] = useState<number>(LIMITE_INICIAL);
   const { carga, recargando, recargar } = useCargaCfo(() => fetchAnalisisClientes(api, filtros, LIMITE_INICIAL), [claveCarga(filtros), api.propertyId, api.token]);
   // Reactivación con otro límite: se pide la vista y solo se toma ese bloque (el endpoint es uno solo); lo demás se conserva tal cual.
-  const [otra, setOtra] = useState<{ readonly limite: number; readonly seccion: SeccionAnalisis<ReactivacionAnalisis> } | null>(null);
+  const [otra, setOtra] = useState<{ readonly clave: string; readonly limite: number; readonly seccion: SeccionAnalisis<ReactivacionAnalisis> } | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const clave = claveCarga(filtros);
   useEffect(() => {
@@ -403,10 +403,10 @@ export function CfoAnalisisClientes(props: CfoPaginaProps) {
     setOcupado(true);
     fetchAnalisisClientes(api, filtros, limite)
       .then((v) => {
-        if (!cancelado) setOtra({ limite, seccion: v.secciones.reactivacion });
+        if (!cancelado) setOtra({ clave, limite, seccion: v.secciones.reactivacion });
       })
       .catch(() => {
-        if (!cancelado) setOtra({ limite, seccion: { disponible: false, motivo: tr("restaurantes.cfoAnalisis.errorLista"), datos: null } });
+        if (!cancelado) setOtra({ clave, limite, seccion: { disponible: false, motivo: tr("restaurantes.cfoAnalisis.errorLista"), datos: null } });
       })
       .finally(() => {
         if (!cancelado) setOcupado(false);
@@ -421,7 +421,7 @@ export function CfoAnalisisClientes(props: CfoPaginaProps) {
         <Esqueleto />
       ) : (
         <CargaCfoVista carga={carga} onReintentar={recargar} etiqueta={t("restaurantes.cfoAnalisis.cargando")}>
-          {(d) => <Contenido d={d} props={props} limite={limite} onLimite={setLimite} reactivacion={otra && otra.limite === limite ? otra.seccion : d.secciones.reactivacion} ocupado={ocupado} />}
+          {(d) => <Contenido d={d} props={props} limite={limite} onLimite={setLimite} reactivacion={otra && otra.limite === limite && otra.clave === clave ? otra.seccion : d.secciones.reactivacion} ocupado={ocupado} />}
         </CargaCfoVista>
       )}
     </PageContainer>

@@ -40,7 +40,7 @@ function filasDe(d: SucursalesVista): FilaTabla[] {
   }));
   filas.push({
     id: "total", tipo: "total", nombre: tr("restaurantes.cfoSucursales.total"), pedidos: d.total.pedidos, netaCentavos: d.total.netaCentavos, participacion: null, ticket: d.total.ticket, descuento: d.total.descuentoPct, cancelacion: d.total.cancelacionPct,
-    entregaProm: null, entregaP90: null, costoPedido: null, tendencia: [], atipicas: new Set(),
+    entregaProm: d.total.entregaPromedioMin, entregaP90: d.total.entregaP90Min, costoPedido: d.total.costoPorPedidoAgente, tendencia: [], atipicas: new Set(),
   });
   return filas;
 }

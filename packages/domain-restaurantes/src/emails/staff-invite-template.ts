@@ -1,13 +1,5 @@
-// Plantilla de correo de invitación de staff, construida sobre el marco de
-// layout.ts. GAP QUE CIERRA (hallazgo de auditoría): `POST .../admin/staff/
-// invitaciones` (ver ../../../../apps/api/src/routes/verticals/restaurantes/
-// admin-staff.ts) ya genera un token real (`generateInviteToken`,
-// `core.staff_invite`) pero lo devuelve UNA sola vez en la respuesta HTTP, sin
-// ningún canal de envío — "quien invita copia/pega este token en el mensaje que
-// le mande al invitado" (comentario original de esa ruta). Esta plantilla + el
-// enqueue real en esa misma ruta cierran ese hueco: el invitado recibe el
-// enlace de activación por correo real, sin que quien invita tenga que copiar
-// nada a mano.
+// Plantilla de correo de invitación de staff, construida sobre el marco de layout.ts. El enlace lleva el token de un solo uso y este correo es la única
+// vía por la que viaja: quien invita no lo ve (apps/api/src/routes/verticals/restaurantes/admin-staff.ts).
 //
 // El correo electrónico del invitado (`c.email`, ver CreateInviteBody de esa
 // ruta) ya pasó por `EMAIL_RE` ahí mismo antes de llegar aquí — nunca se
@@ -18,9 +10,9 @@ import type { CorreoListo } from "./layout.ts";
 export type StaffInviteVerticalRole = "owner" | "admin" | "staff" | "repartidor";
 
 const ROLE_LABEL: Record<StaffInviteVerticalRole, string> = {
-  owner: "Dueño/a",
-  admin: "Administrador/a",
-  staff: "Personal",
+  owner: "Dueño",
+  admin: "Administrador",
+  staff: "Equipo",
   repartidor: "Repartidor",
 };
 
@@ -45,8 +37,8 @@ export function correoInvitacionStaff(c: StaffInviteCorreo): Correo {
     preheader: `Activa tu cuenta antes del ${c.expiresAtTexto}.`,
     imagen: "bienvenida",
     etiqueta: { texto: "Invitación", color: COLOR_ETIQUETA.azul },
-    parrafosHtml: [`Te invitaron al panel del restaurante en <strong>atiende</strong> con el rol <strong>${escapeHtml(rol)}</strong>. Activa tu cuenta para entrar.`],
-    boton: { texto: "Activar mi cuenta", url: c.acceptUrl },
+    parrafosHtml: [`Te invitaron al panel del restaurante en <strong>atiende</strong> con el rol <strong>${escapeHtml(rol)}</strong>. Activa tu cuenta para entrar; si ya tienes una con este correo, entra con ella y acepta.`],
+    boton: { texto: "Aceptar la invitación", url: c.acceptUrl },
     enlaceVisible: true,
     tabla: { filas: [{ etiqueta: "Cuenta", valor: c.email }, { etiqueta: "Rol", valor: rol }, { etiqueta: "El enlace vence el", valor: c.expiresAtTexto }] },
     nota: "<strong>¿No esperabas esta invitación?</strong> Ignora este correo: el enlace deja de funcionar cuando vence.",

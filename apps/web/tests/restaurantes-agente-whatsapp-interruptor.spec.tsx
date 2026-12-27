@@ -2,6 +2,7 @@
 //
 // Interruptor DURO del agente de WhatsApp por sucursal (migracion 053) dentro de las reglas de la sucursal: lee el estado real, pide
 // confirmacion antes de APAGAR (Volver no cambia nada), manda PUT {activo} y muestra el resultado; con la base sin migrar lo dice (no finge).
+import { notify } from "@atiende/ui";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -14,6 +15,7 @@ afterEach(() => {
   rendered?.unmount();
   rendered = undefined;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const json = (body: unknown, status = 200): Response => ({ ok: status < 400, status, json: async () => body }) as unknown as Response;
@@ -84,6 +86,7 @@ describe("interruptor del agente de WhatsApp de la sucursal (UI)", () => {
   });
 
   it("apagar pide confirmacion: Volver no manda nada; Apagar agente manda PUT {activo:false} y avisa que los mensajes llegan a Conversaciones", async () => {
+    const aviso = vi.spyOn(notify, "success").mockImplementation(() => undefined as never);
     const llamadas: Llamada[] = [];
     stub(llamadas);
     await abrir();
@@ -103,7 +106,7 @@ describe("interruptor del agente de WhatsApp de la sucursal (UI)", () => {
     await enDialogo("Apagar agente");
     expect(llamadas.find((c) => c.method === "PUT" && c.url.endsWith("/agente-whatsapp"))!.body).toEqual({ activo: false });
     expect(casilla().checked).toBe(false);
-    expect(rendered!.container.textContent).toContain("Agente apagado: los mensajes llegan a Conversaciones.");
+    expect(aviso).toHaveBeenCalledWith("Agente apagado: los mensajes llegan a Conversaciones.");
   });
 
   it("encender no pide confirmacion y manda PUT {activo:true}", async () => {

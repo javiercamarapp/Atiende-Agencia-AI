@@ -6,9 +6,10 @@
 // GET /superadmin/authz-auditoria en apps/api/src/routes/superadmin.ts.
 import { useEffect, useState } from "react";
 import { CircleCheck } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, localeActivo, useT } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
+import { useNombresCuentas } from "../lib/entrada-cuenta.ts";
 import { idCorto, nombrePersona } from "../lib/nombres-plataforma.ts";
 
 export interface AuthzAuditLogEntry {
@@ -36,7 +37,7 @@ function textoMotivo(t: Traductor, motivo: string | null): string {
 }
 
 function fechaHoraEsMx(ms: number): string {
-  return new Date(ms).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" });
+  return new Date(ms).toLocaleString(localeActivo(), { dateStyle: "short", timeStyle: "short" });
 }
 
 async function fetchJson<T>(apiBaseUrl: string, token: string, path: string): Promise<T> {
@@ -55,6 +56,7 @@ export function SuperAdminAuthzAuditoriaPage({ apiBaseUrl, token, incrustada = f
   const [hasMore, setHasMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cargandoMas, setCargandoMas] = useState(false);
+  const nombres = useNombresCuentas(apiBaseUrl, token, entradas?.some((e) => e.organizationId !== null) ?? false);
 
   async function cargarPagina(offset: number, acumular: boolean) {
     if (acumular) setCargandoMas(true);
@@ -101,7 +103,7 @@ export function SuperAdminAuthzAuditoriaPage({ apiBaseUrl, token, incrustada = f
     { id: "motivo", encabezado: t("superadmin.seguridad.deneg.col.motivo"), celda: (e) => <StatusBadge tone="neutral" dot={false}>{textoMotivo(t, e.reason)}</StatusBadge> },
     { id: "ruta", encabezado: t("superadmin.seguridad.deneg.col.ruta"), celda: (e) => <span className="break-all text-xs text-muted-foreground" title={`${e.method} ${e.route}`}>{e.route}</span> },
     { id: "desde", encabezado: t("superadmin.seguridad.deneg.col.desde"), celda: (e) => e.actorIp ?? "—" },
-    { id: "cuenta", encabezado: t("superadmin.seguridad.deneg.col.cuenta"), celda: (e) => <span title={e.organizationId ?? undefined}>{e.organizationId ? idCorto(e.organizationId) : "—"}</span> },
+    { id: "cuenta", encabezado: t("superadmin.seguridad.deneg.col.cuenta"), celda: (e) => <span title={e.organizationId ?? undefined}>{e.organizationId ? (nombres.get(e.organizationId) ?? idCorto(e.organizationId)) : "—"}</span> },
   ];
 
   return (

@@ -139,8 +139,8 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
 
   return (
     <PageContainer padding="none">
+      <PageHeader titulo={t("restaurantes.viajes.titulo")} meta={<span>{etiquetaActualizado(ultimaOk, ahoraMs)}</span>} />
       <div className="mx-auto w-full max-w-3xl space-y-4 pb-6">
-        <PageHeader titulo={t("restaurantes.viajes.titulo")} meta={<span>{etiquetaActualizado(ultimaOk, ahoraMs)}</span>} />
         {sinConexion && (
           <div role="status" className="flex items-center gap-2 rounded-[18px] bg-warning-tint px-4 py-3 text-ui text-warning">
             <WifiOff className="size-5 shrink-0" aria-hidden="true" />

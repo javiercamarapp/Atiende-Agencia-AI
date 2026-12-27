@@ -14,7 +14,7 @@ async function setup() {
   const core = ctx.deps.coreRepo as InMemoryCoreRepository;
   const security = new InMemoryStaffSecurityRepository(core);
   const app = buildApp({ ...ctx.deps, staffSecurityRepo: security });
-  const { owner, admin } = ctx.staff;
+  const { owner, admin, otroOrgOwner } = ctx.staff;
   const post = (ruta: string, cuerpo: unknown) => app.request(ruta, jsonRequestInit(cuerpo, { "x-forwarded-for": `10.${randomBytes(3).join(".")}` }));
   const activar = async (token: string) => {
     const { secret } = (await (await app.request("/auth/2fa/setup", authedJson(token, {}))).json()) as { secret: string };
@@ -31,7 +31,7 @@ async function setup() {
     return cuerpo["reto"] as string;
   };
   const canjear = (r: string, factor: object) => post("/auth/second-factor", { reto: r, ...factor });
-  return { ctx, app, core, security, owner, admin, post, activar, entrar, reto, canjear };
+  return { ctx, app, core, security, owner, admin, otroOrgOwner, post, activar, entrar, reto, canjear };
 }
 
 describe("con el factor activo ninguna entrada da sesión", () => {
@@ -52,12 +52,20 @@ describe("con el factor activo ninguna entrada da sesión", () => {
     await t.reto(await t.post("/auth/exchange-code", { code: "c1" }));
   });
 
-  it("invitación para una cuenta que ya existía", async () => {
+  it("invitación para una cuenta que ya existía: el token no llega ni al reto, hay que entrar con esa cuenta (y su factor) primero", async () => {
     const t = await setup();
-    await t.activar(t.owner.token);
+    const { siguiente } = await t.activar(t.otroOrgOwner.token);
     const org = (await t.core.findMembershipsByUserId(t.owner.id))[0]!;
-    await t.core.createStaffInvite({ email: t.owner.email, organizationId: org.organizationId, platformRole: "owner", verticalRole: "owner", propertyIds: null, invitedBy: t.admin.id, tokenHash: hashInviteToken("inv"), expiresAt: new Date(Date.now() + 60_000).toISOString() } as Parameters<InMemoryCoreRepository["createStaffInvite"]>[0]);
-    await t.reto(await t.post("/auth/accept-invite", { token: "inv", fullName: "Ana", password: randomBytes(9).toString("hex") }));
+    await t.core.createStaffInvite({ email: t.otroOrgOwner.email, organizationId: org.organizationId, platformRole: "admin", verticalRole: "admin", propertyIds: null, invitedBy: t.owner.id, tokenHash: hashInviteToken("inv"), expiresAt: new Date(Date.now() + 60_000).toISOString() });
+    const sin = await t.post("/auth/accept-invite", { token: "inv", fullName: "Ana", password: randomBytes(9).toString("hex") });
+    expect(sin.status).toBe(409);
+    expect(await sin.json()).toEqual(expect.objectContaining({ code: "staff_invite_requiere_sesion" }));
+
+    const reto = await t.reto(await t.entrar(t.otroOrgOwner));
+    const { token } = (await (await t.canjear(reto, { code: siguiente() })).json()) as { token: string };
+    const con = await t.app.request("/auth/accept-invite", authedJson(token, { token: "inv" }));
+    expect(con.status).toBe(200);
+    expect((await t.core.findMembershipsByUserId(t.otroOrgOwner.id)).map((m) => m.organizationId)).toContain(org.organizationId);
   });
 
   it("restablecer la contraseña no quita el factor ni inicia sesión", async () => {

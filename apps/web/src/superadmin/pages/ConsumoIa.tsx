@@ -109,7 +109,7 @@ export function SuperAdminConsumoIaPage({ apiBaseUrl, token, incrustada = false 
       <EncabezadoPagina incrustada={incrustada} titulo="Consumo de IA" descripcion={t("superadmin.costos.consumo.descripcion")} />
 
       {consumo.estado === "cargando" && <EstadoCargando etiqueta="Cargando consumo por rol…" />}
-      {consumo.estado === "error" && <EstadoError mensaje={`No se pudo cargar: ${consumo.mensaje}`} onReintentar={recargarConsumo} />}
+      {consumo.estado === "error" && <EstadoError mensaje={consumo.mensaje} onReintentar={recargarConsumo} />}
       {consumo.estado === "ok" && (
         <>
           {!consumo.data.disponible && (
@@ -134,7 +134,7 @@ export function SuperAdminConsumoIaPage({ apiBaseUrl, token, incrustada = false 
 
       <ChartCard titulo={t("superadmin.costos.consumo.porDia")} subtitulo={t("superadmin.costos.consumo.porDiaNota")} tamano="S">
         {resumen.estado === "cargando" && <p className="text-xs text-muted-foreground">Cargando costo…</p>}
-        {resumen.estado === "error" && <EstadoError compacto mensaje={`No se pudo cargar: ${resumen.mensaje}`} onReintentar={recargarResumen} />}
+        {resumen.estado === "error" && <EstadoError compacto mensaje={resumen.mensaje} onReintentar={recargarResumen} />}
         {resumen.estado === "ok" &&
           (puntos && !puntos.some((p) => p.usd > 0) ? (
             <EstadoVacio compacto titulo={t("superadmin.costos.consumo.hoyVacioTitulo")} mensaje={t("superadmin.costos.consumo.sinGasto")} />

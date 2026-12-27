@@ -163,6 +163,30 @@ export interface AcceptStaffInviteInput {
   readonly tokenHash: string;
   readonly fullName: string;
   readonly passwordHash: string;
+  /** Cuenta que acepta, ya autenticada por quien llama; `null` = se espera crear una cuenta nueva. Si la invitación resuelve a otra cosa se lanza
+   *  `StaffInviteCuentaError` y no queda nada escrito: el token solo nunca basta para actuar sobre una cuenta que ya existe. */
+  readonly cuentaId: string | null;
+}
+
+/** Lo que una invitación vigente significaría al aceptarla (ver `CoreRepository.consultarInvitacionPendiente`). */
+export interface InvitacionPendiente {
+  readonly email: string;
+  readonly organizationId: string;
+  readonly organizationName: string;
+  readonly verticalRole: string;
+  /** Cuenta que ya existe con ese correo; `null` = al aceptar se crea. */
+  readonly cuentaId: string | null;
+  /** Esa cuenta ya pertenece a la organización: la invitación no debe tocar su acceso. */
+  readonly yaMiembro: boolean;
+}
+
+export interface ReenviarStaffInviteInput {
+  readonly id: string;
+  readonly organizationId: string;
+  readonly tokenHash: string;
+  /** Quien reenvía responde por la invitación desde ese momento. */
+  readonly invitedBy: string;
+  readonly expiresAt: string;
 }
 
 export interface AcceptStaffInviteResult {
@@ -331,6 +355,9 @@ export interface CoreRepository {
    *  expirado (mismo criterio que `findStaffByEmail` para login: este puerto solo
    *  resuelve datos, nunca decide el 401/400 de la ruta). */
   findStaffInviteByTokenHash(tokenHash: string): Promise<StaffInviteRow | null>;
+  /** Lectura para la pantalla de aceptar y para decidir ANTES de escribir: `null` si la invitación no existe, ya no está pendiente, venció o es de
+   *  una organización archivada. No deja nada escrito. */
+  consultarInvitacionPendiente(tokenHash: string): Promise<InvitacionPendiente | null>;
   /** Atómico: valida pending+no-expirado, crea (o reutiliza) `core.staff_user`,
    *  crea/actualiza `core.membership`, marca la invitación 'accepted' — TODO en una
    *  sola llamada a la función SQL `core.accept_staff_invite` (`security definer`).
@@ -729,6 +756,8 @@ export interface CoreStaffRepository {
    *  existía, ya no estaba 'pending', o pertenecía a otra organización (nunca lanza
    *  por "no encontrado" — el caller decide el 404). */
   revokeStaffInvite(id: string, organizationId: string): Promise<boolean>;
+  /** Token y vigencia nuevos para una invitación 'pending' (el token anterior deja de servir). `null` si ya no está pendiente en esa organización. */
+  reenviarStaffInvite(input: ReenviarStaffInviteInput): Promise<StaffInviteRow | null>;
   /** Fase 12 — hallazgo de auditoría (severidad ALTA, "asignar repartidor a un
    *  pedido no tiene UI"): `PATCH .../admin/orders/:orderId/assign-repartidor`
    *  (Fase 8, `admin-orders.ts`) es el ÚNICO lugar que despacha un pedido, pero
@@ -817,6 +846,22 @@ export class StaffInviteInvalidError extends Error {
   constructor() {
     super("La invitación es inválida, ya fue usada/revocada, o expiró.");
     this.name = "StaffInviteInvalidError";
+  }
+}
+
+/** La invitación es de una cuenta que ya existe y quien acepta no demostró ser esa cuenta. */
+export class StaffInviteCuentaError extends Error {
+  constructor() {
+    super("La invitación es para una cuenta que ya existe: hay que iniciar sesión con ella.");
+    this.name = "StaffInviteCuentaError";
+  }
+}
+
+/** La persona ya es parte de esa organización: aceptar no cambia su rol ni sus sucursales. */
+export class StaffInviteYaMiembroError extends Error {
+  constructor() {
+    super("Esa cuenta ya es parte del equipo.");
+    this.name = "StaffInviteYaMiembroError";
   }
 }
 

@@ -2,6 +2,7 @@
 //
 // QA R1 (restaurantes) en Sucursales > Reglas de pedido: botones-12 (Reintentar), botones-13 / caos-19 (guardado a medias),
 // botones-14 (rango de fechas), botones-15 (quitar puente), botones-16 (desconectar WhatsApp) y caos-16 (cerrar una fecha).
+import { notify } from "@atiende/ui";
 import { act } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
@@ -14,6 +15,7 @@ afterEach(() => {
   rendered?.unmount();
   rendered = undefined;
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 const json = (body: unknown, status = 200): Response => ({ ok: status < 400, status, json: async () => body }) as unknown as Response;
@@ -97,6 +99,7 @@ const texto = () => rendered!.container.textContent ?? "";
 
 describe("Reglas de pedido: errores y reintentos", () => {
   it("botones-12: 'Reintentar' vuelve a mandar el PUT de la politica (no solo oculta el mensaje) y el error sale junto a Guardar reglas", async () => {
+    const aviso = vi.spyOn(notify, "success").mockImplementation(() => undefined as never);
     const calls: Call[] = [];
     stub(calls, { fallas: { "PUT /politica": [503] } });
     await abrirReglas();
@@ -107,11 +110,12 @@ describe("Reglas de pedido: errores y reintentos", () => {
     await pulsar("Reintentar");
     expect(escrituras(calls, "PUT", "/politica")).toHaveLength(2);
     expect(escrituras(calls, "PUT", "/zonas-reparto")).toHaveLength(1);
-    expect(texto()).toContain("Reglas guardadas.");
+    expect(aviso).toHaveBeenCalledWith("Reglas guardadas.");
     expect(texto()).not.toContain("Servicio no disponible");
   });
 
   it("botones-13 / caos-19: si fallan las zonas, el aviso dice que horario y minimos SI se guardaron y 'Reintentar' repite SOLO las zonas", async () => {
+    const aviso = vi.spyOn(notify, "success").mockImplementation(() => undefined as never);
     const calls: Call[] = [];
     stub(calls, { fallas: { "PUT /zonas-reparto": [503] } });
     await abrirReglas();
@@ -120,11 +124,11 @@ describe("Reglas de pedido: errores y reintentos", () => {
     expect(escrituras(calls, "PUT", "/politica")).toHaveLength(1);
     expect(texto()).toContain("la propina se guardaron");
     expect(texto()).toContain("las zonas de reparto no");
-    expect(texto()).not.toContain("Reglas guardadas.");
+    expect(aviso).not.toHaveBeenCalled();
     await pulsar("Reintentar");
     expect(escrituras(calls, "PUT", "/politica")).toHaveLength(1);
     expect(escrituras(calls, "PUT", "/zonas-reparto")).toHaveLength(2);
-    expect(texto()).toContain("Reglas guardadas.");
+    expect(aviso).toHaveBeenCalledWith("Reglas guardadas.");
   });
 });
 
@@ -171,6 +175,7 @@ describe("Reglas de pedido: puentes", () => {
 
 describe("Reglas de pedido: WhatsApp de la sucursal", () => {
   it("botones-16: vaciar el numero pide confirmacion; Volver no desconecta y Desconectar si", async () => {
+    const aviso = vi.spyOn(notify, "success").mockImplementation(() => undefined as never);
     const calls: Call[] = [];
     stub(calls, { whatsapp: "109876543210" });
     await abrirReglas();
@@ -182,7 +187,7 @@ describe("Reglas de pedido: WhatsApp de la sucursal", () => {
     await pulsar("Guardar número");
     await pulsarEnDialogo("Desconectar número");
     expect(escrituras(calls, "DELETE", "/whatsapp")).toHaveLength(1);
-    expect(texto()).toContain("desconectado");
+    expect(aviso).toHaveBeenCalledWith(expect.stringContaining("desconectado"));
   });
 
   it("guardar un numero nuevo no pide confirmacion", async () => {

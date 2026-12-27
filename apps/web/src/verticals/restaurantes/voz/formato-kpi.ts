@@ -1,4 +1,5 @@
-// Formato de los KPI de voz. Dinero SIEMPRE desde centavos enteros; sin dato = "—", nunca 0. Fechas y alertas siguen al idioma de la consola.
+// Formato de los KPI de voz, cobros y cierres: el mismo que Estadisticas («$1,234.50», «8 %»). No importa el dominio del CFO: tambien lo usa el celular del repartidor.
+// Dinero SIEMPRE desde centavos enteros; sin dato = "—", nunca 0. Fechas y alertas siguen al idioma de la consola.
 import { formatMoney, localeActivo, traductorActivo } from "@atiende/ui";
 import { restaurantesIndicadoresVoz } from "@atiende/ui/i18n/restaurantes/indicadoresVoz";
 
@@ -6,11 +7,11 @@ const tr = traductorActivo(restaurantesIndicadoresVoz);
 
 export function formatoMxn(centavos: number | null): string {
   if (centavos === null || !Number.isFinite(centavos)) return "—";
-  return `$${formatMoney(centavos / 100, 2)} MXN`;
+  return `$${formatMoney(centavos / 100, 2)}`;
 }
 
 export function formatoPct(pct: number | null): string {
-  return pct === null || !Number.isFinite(pct) ? "—" : `${pct}%`;
+  return pct === null || !Number.isFinite(pct) ? "—" : `${Number.isInteger(pct) ? pct : pct.toFixed(1)} %`;
 }
 
 export function formatoMs(ms: number | null): string {

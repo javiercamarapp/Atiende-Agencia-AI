@@ -9,7 +9,7 @@
 // solo react/react-dom/react-router-dom), mismo aislamiento que ya mantiene
 // auth-client.ts al no importar tipos de @atiende/core-auth. Los valores deben
 // mantenerse en sync con `STATS_PERIODS` de packages/domain-restaurantes/src/kpis.ts.
-import { etiquetasTraducidas, formatMoney as formatMoneyUi } from "@atiende/ui";
+import { etiquetasTraducidas, formatMoney as formatMoneyUi, traductorActivo } from "@atiende/ui";
 import { restaurantesResumen } from "@atiende/ui/i18n/restaurantes/resumen";
 
 export type StatsPeriod = "today" | "7" | "30" | "90" | "180" | "365" | "historico";
@@ -124,6 +124,8 @@ export { SessionExpiredError };
 
 export class DashboardError extends Error {}
 
+const tr = traductorActivo(restaurantesResumen);
+
 /** Contexto de refresh de sesion de restaurantes, reutilizado por los demas clientes de este vertical (chat con datos). */
 export function restaurantesAuthContext(): AuthedFetchContext<LoginSession> {
   return defaultAuthCtx();
@@ -149,7 +151,7 @@ async function fetchJson<T>(fetchImpl: typeof fetch, url: string, token: string,
   const res = await withAuthRefresh(fetchImpl, apiBaseUrlFromRequestUrl(url), authCtx, token, (t) => fetchImpl(url, { headers: { authorization: `Bearer ${t}` } }));
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new DashboardError(body?.message ?? `No se pudo cargar ${url} (${res.status}).`);
+    throw new DashboardError(body?.message ?? tr("restaurantes.resumen.errorLectura", { estado: String(res.status) }));
   }
   return (await res.json()) as T;
 }
