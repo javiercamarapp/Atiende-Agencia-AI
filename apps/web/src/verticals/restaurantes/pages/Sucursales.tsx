@@ -40,9 +40,18 @@ function MapaSucursales({ puntos }: { readonly puntos: readonly PuntoMapa[] }) {
   const [visible, setVisible] = useState(false);
   useEffect(() => {
     if (visible || !caja.current || typeof IntersectionObserver === "undefined") return undefined;
-    const vigia = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setVisible(true), { rootMargin: "120px" });
+    // Al verse, espera un respiro del navegador: primero responden las fichas y sus botones.
+    let espera: number | undefined;
+    const vigia = new IntersectionObserver((e) => {
+      if (!e.some((x) => x.isIntersecting)) return;
+      vigia.disconnect();
+      espera = window.setTimeout(() => setVisible(true), 600);
+    }, { rootMargin: "120px" });
     vigia.observe(caja.current);
-    return () => vigia.disconnect();
+    return () => {
+      vigia.disconnect();
+      window.clearTimeout(espera);
+    };
   }, [visible]);
   const espera = <RegionCargando etiqueta={t("restaurantes.sucursales.mapa.cargando")} className="min-h-80 rounded-xl bg-canvas" />;
   return (
