@@ -4,7 +4,7 @@
 // Datos: GET/POST .../admin/propuestas (owner/admin/staff; la base filtra: el staff ve solo agotados y avisos de su sucursal).
 import { useCallback, useEffect, useState } from "react";
 import { Sparkles } from "lucide-react";
-import { Button, DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, Tabs, TabsList, TabsTrigger, notify, useConfirm, useT } from "@atiende/ui";
+import { DataTable, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, StatusBadge, Tabs, TabsList, TabsTrigger, TarjetaDecision, notify, useConfirm, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesAutomatizaciones } from "@atiende/ui/i18n/restaurantes/automatizaciones";
 import { fechaHoraEsMx } from "../../../lib/formato-fecha.ts";
@@ -18,10 +18,10 @@ import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 const ROLES: ReadonlySet<string> = new Set(["owner", "admin", "staff"]);
 const TONO: Readonly<Record<EstadoPropuesta, "info" | "success" | "neutral" | "warning">> = {
   pendiente: "info",
-  aprobada: "success",
-  aplicada: "success",
+  aprobada: "neutral",
+  aplicada: "neutral",
   rechazada: "neutral",
-  vencida: "warning",
+  vencida: "neutral",
 };
 
 type T = Traductor;
@@ -136,6 +136,34 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
         <EstadoVacio icon={Sparkles} titulo={t("restaurantes.automatizaciones.noDisponibleTitulo")} mensaje={t("restaurantes.automatizaciones.noDisponible")} />
       ) : datos.estado === "error" ? (
         <EstadoError mensaje={datos.mensaje} onReintentar={recargar} />
+      ) : vista === "pendientes" && datos.datos.length === 0 ? (
+        <EstadoVacio imagen="comanda" titulo={t("restaurantes.automatizaciones.vacioPendientes")} mensaje={t("restaurantes.automatizaciones.vacioPendientesMensaje")} />
+      ) : vista === "pendientes" ? (
+        // Lo que vence antes, primero. Una propuesta de nivel C solo se lee: no lleva botones.
+        <ul className="grid g2 m-0 list-none p-0" aria-label={t("restaurantes.automatizaciones.tabla")}>
+          {[...datos.datos].sort((x, y) => x.venceAt.localeCompare(y.venceAt)).map((p) => {
+            const decidible = p.estado === "pendiente" && p.nivel !== "C";
+            const vence = t("restaurantes.automatizaciones.siVence", { fecha: fechaHoraEsMx(p.venceAt, "America/Merida") });
+            return (
+              <li key={p.id} data-propuesta={p.id} data-tipo={p.tipo} data-estado={p.estado}>
+                <TarjetaDecision
+                  tipo={t(`restaurantes.automatizaciones.tipo.${p.tipo}`)}
+                  titulo={p.titulo}
+                  evidencia={textoEvidencia(p, t) ?? undefined}
+                  mensaje={p.tipo === "aviso_retraso" && typeof p.payload.borrador === "string" ? `${t("restaurantes.automatizaciones.borrador")}: «${p.payload.borrador}»` : undefined}
+                  nota={decidible ? vence : `${t("restaurantes.automatizaciones.nivel.C")} · ${vence}`}
+                  ocupado={decidiendo !== null}
+                  {...(decidible
+                    ? {
+                        rechazar: { texto: t("restaurantes.automatizaciones.rechazar"), onClick: () => void decidir(p, "rechazar") },
+                        aprobar: { texto: t("restaurantes.automatizaciones.aprobar"), onClick: () => void decidir(p, "aprobar") },
+                      }
+                    : {})}
+                />
+              </li>
+            );
+          })}
+        </ul>
       ) : (
         // La tabla ya es su propia tarjeta (y en movil, una tarjeta por propuesta): envuelta en otra Card quedaban tarjetas dentro de
         // tarjeta, sin margen arriba, y el vacio con doble borde.
@@ -144,11 +172,7 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
           filas={[...datos.datos]}
           obtenerId={(p) => p.id}
           atributosFila={(p) => ({ "data-propuesta": p.id, "data-tipo": p.tipo, "data-estado": p.estado })}
-          vacio={
-            vista === "pendientes"
-              ? { titulo: t("restaurantes.automatizaciones.vacioPendientes"), mensaje: t("restaurantes.automatizaciones.vacioPendientesMensaje") }
-              : { titulo: t("restaurantes.automatizaciones.vacioHistorial"), mensaje: "" }
-          }
+          vacio={{ titulo: t("restaurantes.automatizaciones.vacioHistorial"), mensaje: "" }}
           paginacion={false}
           columnas={[
             {
@@ -187,24 +211,6 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
               id: "estado",
               encabezado: t("restaurantes.automatizaciones.col.estado"),
               celda: (p) => <StatusBadge tone={TONO[p.estado]}>{t(`restaurantes.automatizaciones.estado.${p.estado}`)}</StatusBadge>,
-            },
-            {
-              id: "acciones",
-              encabezado: "",
-              alinear: "right",
-              celda: (p) =>
-                p.estado !== "pendiente" ? null : p.nivel === "C" ? (
-                  <span className="text-xs text-muted-foreground">{t("restaurantes.automatizaciones.nivel.C")}</span>
-                ) : (
-                  <div className="flex justify-end gap-1.5">
-                    <Button type="button" size="sm" variant="outline" disabled={decidiendo !== null} onClick={() => void decidir(p, "rechazar")} aria-label={t("restaurantes.automatizaciones.rechazarAria", { titulo: p.titulo })}>
-                      {t("restaurantes.automatizaciones.rechazar")}
-                    </Button>
-                    <Button type="button" size="sm" loading={decidiendo === p.id} disabled={decidiendo !== null} onClick={() => void decidir(p, "aprobar")} aria-label={t("restaurantes.automatizaciones.aprobarAria", { titulo: p.titulo })}>
-                      {t("restaurantes.automatizaciones.aprobar")}
-                    </Button>
-                  </div>
-                ),
             },
           ]}
         />
