@@ -47,12 +47,12 @@ export function SuperAdminCostosFacturacionPage({ apiBaseUrl, token }: { readonl
   // Las dos cifras son de la IA: solo acompanan a Consumo; las demas pestanas abren con lo suyo.
   const cifras = (
     <div className="grid grid-cols-2 gap-3">
-      <CifraConsola etiqueta={t("superadmin.costos.kpi.gasto")} valor={gasto ? usd(gasto.totalUsd) : null} sinDato={cargando ? "Cargando…" : (error ?? resumen?.gastoIa.razon ?? t("superadmin.costos.kpi.sinGasto"))} />
+      <CifraConsola etiqueta={t("superadmin.costos.kpi.gasto")} valor={gasto ? usd(gasto.totalUsd) : null} sinDato={cargando ? "" : (error ?? resumen?.gastoIa.razon ?? t("superadmin.costos.kpi.sinGasto"))} />
       <CifraConsola
         etiqueta={t("superadmin.costos.kpi.porOperacion")}
         valor={typeof porOperacion?.valor === "number" ? `US$${porOperacion.valor.toFixed(4)}` : null}
         nota={porOperacion?.nota}
-        sinDato={cargando ? "Cargando…" : (error ?? porOperacion?.razon)}
+        sinDato={cargando ? "" : (error ?? porOperacion?.razon)}
       />
     </div>
   );
