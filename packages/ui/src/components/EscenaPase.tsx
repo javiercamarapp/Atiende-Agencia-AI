@@ -27,6 +27,11 @@ export function EscenaPase({ className }: { readonly className?: string }) {
   const [apto, setApto] = useState(false);
   const [pedido, setPedido] = useState(false);
   const [anda, setAnda] = useState(false);
+  const [cuadro, setCuadro] = useState(false);
+  const parar = () => {
+    setAnda(false);
+    setCuadro(false);
+  };
 
   useEffect(() => {
     const revisar = () => {
@@ -35,6 +40,7 @@ export function EscenaPase({ className }: { readonly className?: string }) {
       if (!si) {
         setPedido(false);
         setAnda(false);
+        setCuadro(false);
       }
     };
     revisar();
@@ -81,7 +87,7 @@ export function EscenaPase({ className }: { readonly className?: string }) {
     <div ref={caja} className={cn("escena-pase", className)} data-testid="escena-pase">
       <img src={`${BASE}.webp`} width={1280} height={720} alt="" loading="lazy" decoding="async" draggable={false} />
       {apto && pedido ? (
-        <video ref={video} muted playsInline autoPlay preload="auto" aria-hidden="true" tabIndex={-1} data-visible={anda || undefined} onPlaying={() => setAnda(true)} onPause={() => setAnda(false)} onEnded={() => setAnda(false)} onError={() => setAnda(false)}>
+        <video ref={video} muted playsInline autoPlay preload="auto" aria-hidden="true" tabIndex={-1} data-visible={cuadro || undefined} onPlay={() => setAnda(true)} onPlaying={() => setCuadro(true)} onPause={() => setAnda(false)} onEnded={parar} onError={parar}>
           <source src={`${BASE}.mp4`} type="video/mp4" />
           <source src={`${BASE}.webm`} type="video/webm" />
         </video>
@@ -89,7 +95,7 @@ export function EscenaPase({ className }: { readonly className?: string }) {
       {apto ? (
         <button type="button" className="escena-pase-ctl" onClick={alternar}>
           {anda ? <Pause aria-hidden="true" /> : <RotateCcw aria-hidden="true" />}
-          {anda ? t("datos.escena.pausar") : t("datos.escena.repetir")}
+          {t(anda ? "datos.escena.pausar" : "datos.escena.repetir")}
         </button>
       ) : null}
     </div>
