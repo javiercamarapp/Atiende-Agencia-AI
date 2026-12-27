@@ -16,8 +16,7 @@
 //  - lista con datos -- tabla + "cargar más" (paginado por `nextOffset`, nunca
 //    trae todo el historial en un solo request).
 import { useEffect, useRef, useState } from "react";
-import { ClipboardList } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, DataTable, Input, Label, Selector, PageContainer, PageHeader, StatusBadge, localeActivo, useT } from "@atiende/ui";
+import { Button, Callout, EstadoCargando, EstadoError, EstadoVacio, Input, Label, ListaPorDia, Selector, PageContainer, PageHeader, Tarjeta, localeActivo, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { restaurantesAuditoria } from "@atiende/ui/i18n/restaurantes/auditoria";
 import { AUDIT_LOG_ENTITY_TYPE_LABELS, AUDIT_LOG_ENTITY_TYPES, fetchAuditoria } from "../lib/auditoria-client.ts";
@@ -31,12 +30,18 @@ const PAGE_SIZE = 25;
 
 const LABEL_CLASES = "flex flex-col gap-1.5 text-sm text-foreground";
 
-function formatearFechaHora(iso: string): string {
-  try {
-    return new Date(iso).toLocaleString(localeActivo(), { dateStyle: "medium", timeStyle: "short" });
-  } catch {
-    return iso;
-  }
+/** Día y hora en la zona de quien mira, como el resto de la pantalla. */
+function diaLocal(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso.slice(0, 10) : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+function tituloDeDia(dia: string): string {
+  const d = new Date(`${dia}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? dia : d.toLocaleDateString(localeActivo(), { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+function horaLocal(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? "" : d.toLocaleTimeString(localeActivo(), { timeStyle: "short" });
 }
 
 /** Nombre de quien actuó; sin nombre, su correo enmascarado. El identificador completo queda en el título de la celda. */
@@ -84,6 +89,7 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
     };
   }, [apiBaseUrl, token, orgSlug, puedeLeer]);
 
+  const conFiltros = tipo !== "" || desde !== "" || hasta !== "";
   const alReves = desde !== "" && hasta !== "" && hasta < desde;
 
   useEffect(() => {
@@ -186,69 +192,45 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
 
           {!error && items !== null && !disponible && (
             <EstadoVacio
-              icon={ClipboardList}
+              imagen="archivo"
               titulo={t("restaurantes.auditoria.noDisponible.titulo")}
               mensaje={t("restaurantes.auditoria.noDisponible.mensaje")}
             />
           )}
 
           {!error && items !== null && disponible && items.length === 0 && (
-            <EstadoVacio icon={ClipboardList} titulo={t("restaurantes.auditoria.vacio.titulo")} mensaje={t("restaurantes.auditoria.vacio.mensaje")} />
+            conFiltros ? (
+              <p role="status" className="m-0 flex flex-wrap items-center gap-3 text-ui text-muted-foreground">
+                {t("restaurantes.auditoria.sinResultados")}
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setTipo("");
+                    setDesde("");
+                    setHasta("");
+                  }}
+                >
+                  {t("restaurantes.auditoria.quitarFiltros")}
+                </Button>
+              </p>
+            ) : (
+              <EstadoVacio imagen="archivo" titulo={t("restaurantes.auditoria.vacio.titulo")} mensaje={t("restaurantes.auditoria.vacio.mensaje")} />
+            )
           )}
 
           {!error && items !== null && disponible && items.length > 0 && (
-            <Card>
-              <CardHeader className="pb-2">
-                <CardTitle>{t("restaurantes.auditoria.tabla.titulo")}</CardTitle>
-              </CardHeader>
-              <CardContent className="p-0">
-                <DataTable<AuditLogEntry>
-                  etiqueta={t("restaurantes.auditoria.tabla.aria")}
-                  filas={items}
-                  obtenerId={(item) => item.id}
-                  paginacion={false}
-                  columnas={[
-                    {
-                      id: "cuando",
-                      encabezado: t("restaurantes.auditoria.col.cuando"),
-                      principal: true,
-                      className: "whitespace-nowrap",
-                      celda: (item) => <span className="text-xs text-muted-foreground">{formatearFechaHora(item.creadoEn)}</span>,
-                    },
-                    {
-                      id: "quien",
-                      encabezado: t("restaurantes.auditoria.col.quien"),
-                      celda: (item) => {
-                        const { nombre, nota } = quien(item, t);
-                        return (
-                          <span className="block min-w-0 text-xs" title={item.actorUserId}>
-                            <span className="block font-medium text-foreground">{nombre}</span>
-                            {nota && <span className="block text-muted-foreground">{nota}</span>}
-                          </span>
-                        );
-                      },
-                    },
-                    {
-                      id: "accion",
-                      encabezado: t("restaurantes.auditoria.col.accion"),
-                      celda: (item) => (
-                        <div className="flex flex-col gap-1">
-                          <StatusBadge tone="neutral" dot={false} className="w-fit text-xs">
-                            {AUDIT_LOG_ENTITY_TYPE_LABELS[item.entityType as AuditLogEntityType] ?? item.entityType}
-                          </StatusBadge>
-                          <span className="text-xs text-muted-foreground" title={item.action}>
-                            {textoAccion(item.action)}
-                          </span>
-                        </div>
-                      ),
-                    },
-                    { id: "campo", encabezado: t("restaurantes.auditoria.col.campo"), celda: (item) => <span className="text-xs">{textoCampo(item.campo) ?? "—"}</span> },
-                    { id: "antes", encabezado: t("restaurantes.auditoria.col.antes"), celda: (item) => <span className="block max-w-[260px] break-words text-xs text-muted-foreground [overflow-wrap:anywhere]">{textoCambio(item, sucursales).antes ?? "—"}</span> },
-                    { id: "despues", encabezado: t("restaurantes.auditoria.col.despues"), celda: (item) => <span className="block max-w-[260px] break-words text-xs [overflow-wrap:anywhere]">{textoCambio(item, sucursales).despues ?? "—"}</span> },
-                  ]}
-                />
-              </CardContent>
-            </Card>
+            <Tarjeta titulo={t("restaurantes.auditoria.tabla.titulo")}>
+              <ListaPorDia<AuditLogEntry>
+                aria={t("restaurantes.auditoria.tabla.aria")}
+                filas={items}
+                idDe={(item) => item.id}
+                diaDe={(item) => diaLocal(item.creadoEn)}
+                tituloDia={(dia) => (dia === diaLocal(new Date().toISOString()) ? t("restaurantes.auditoria.hoy", { fecha: tituloDeDia(dia) }) : tituloDeDia(dia))}
+                fila={(item) => <Cambio item={item} sucursales={sucursales} />}
+              />
+            </Tarjeta>
           )}
 
           {!error && items !== null && disponible && items.length > 0 && (
@@ -264,5 +246,37 @@ export function AuditoriaPage({ apiBaseUrl, token, propertyId, orgSlug, role }: 
         </>
       )}
     </PageContainer>
+  );
+}
+
+/** «Dueña de Prueba · Precio actualizado» y debajo «Precio: $90.00 → $95.00». Sin colores: un cambio no es bueno ni malo. */
+function Cambio({ item, sucursales }: { readonly item: AuditLogEntry; readonly sucursales: ReadonlyMap<string, string> }) {
+  const t = useT(restaurantesAuditoria);
+  const { nombre, nota } = quien(item, t);
+  const { antes, despues } = textoCambio(item, sucursales);
+  const campo = textoCampo(item.campo);
+  const cambio = antes !== null || despues !== null ? t("restaurantes.auditoria.cambio", { antes: antes ?? "—", despues: despues ?? "—" }) : null;
+  return (
+    <div className="flex gap-3 text-ui">
+      <time dateTime={item.creadoEn} className="w-20 shrink-0 tabular-nums text-muted-foreground">
+        {horaLocal(item.creadoEn)}
+      </time>
+      <div className="min-w-0 flex-1">
+        <p className="m-0">
+          <b className="font-semibold text-foreground" title={item.actorUserId}>
+            {nombre}
+          </b>
+          {nota ? <span className="text-muted-foreground"> ({nota})</span> : null} · <span title={item.action}>{textoAccion(item.action)}</span>
+          <span className="text-muted-foreground"> · {AUDIT_LOG_ENTITY_TYPE_LABELS[item.entityType as AuditLogEntityType] ?? item.entityType}</span>
+        </p>
+        {campo || cambio ? (
+          <p className="m-0 mt-0.5 text-foreground [overflow-wrap:anywhere] first-letter:uppercase">
+            {campo}
+            {campo && cambio ? ": " : ""}
+            {cambio}
+          </p>
+        ) : null}
+      </div>
+    </div>
   );
 }
