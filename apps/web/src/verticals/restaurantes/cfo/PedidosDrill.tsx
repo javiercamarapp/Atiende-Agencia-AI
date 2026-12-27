@@ -119,9 +119,8 @@ export function PedidosDrill({ abierto, onCerrar, api, base, filtros, filtroPedi
                     alinear: "right",
                     ocultarEnTarjeta: false,
                     celda: (p) => (
-                      <Button type="button" size="sm" variant="ghost" className="gap-1" onClick={() => setHistorial(p)} aria-label={t("restaurantes.cfo.pedidos.verHistorial", { n: String(p.orderNumber) })}>
+                      <Button type="button" size="sm" variant="ghost" onClick={() => setHistorial(p)} title={t("restaurantes.historial")} aria-label={t("restaurantes.cfo.pedidos.verHistorial", { n: String(p.orderNumber) })}>
                         <History className="size-3.5" aria-hidden="true" />
-                        {t("restaurantes.historial")}
                       </Button>
                     ),
                   },
