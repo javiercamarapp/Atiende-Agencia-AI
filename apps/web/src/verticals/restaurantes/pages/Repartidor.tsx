@@ -54,7 +54,7 @@ import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { AlertTriangle, MapPin, Map as MapIcon, Phone, WifiOff } from "lucide-react";
 import { fechaCortaHoraEsMx } from "../../../lib/formato-fecha.ts";
-import { clearSession, readPersistedSession } from "../../../lib/auth-client.ts";
+import { clearSession, logout, readPersistedSession } from "../../../lib/auth-client.ts";
 import type { LoginSession } from "../../../lib/auth-client.ts";
 import { fetchBranches } from "../dashboard-client.ts";
 import { fetchAssignedOrders, isSessionExpiredEventForRepartidor, nuevaLlaveIdempotencia, pedirTelefonoCliente, REPARTIDOR_NEXT_STATUS, updateAssignedOrderStatus } from "../lib/repartidor-client.ts";
@@ -62,8 +62,8 @@ import { enlaceTelefono } from "../lib/chofer-entregas.ts";
 import type { RepartidorOrder, RepartidorOrderStatus } from "../lib/repartidor-client.ts";
 import { destinoEsPin, urlDestinoMapa } from "../lib/destino-mapa.ts";
 import { ORDER_STATUS_TONES } from "../lib/status-tones.ts";
-import { HistorialDiaTab, MiPerfilTab } from "../components/RepartidorPestanas.tsx";
-import { almacenDelNavegador, purgarColas } from "../lib/cola-entrega-offline.ts";
+import { CerrarSesionChofer, HistorialDiaTab, MiPerfilTab } from "../components/RepartidorPestanas.tsx";
+import { almacenDelNavegador, claveCola, leerPendientes, purgarColas } from "../lib/cola-entrega-offline.ts";
 import { identidadDeSesion } from "../lib/identidad-sesion.ts";
 import { AvisoPedidoNuevo, SonidoPedidos, useAvisoPedidos } from "../components/chofer/AvisoPedidoNuevo.tsx";
 import { CobroEntrega, ComoLlegar } from "../components/chofer/CobroEntrega.tsx";
@@ -95,7 +95,7 @@ const NEXT_STATUS_CLAVE: Partial<Record<RepartidorOrderStatus, "restaurantes.cho
 const POR_ENTREGAR: ReadonlySet<RepartidorOrderStatus> = new Set(["pending", "preparando", "en_camino"]);
 
 /** Vista de las entregas del repartidor (exportada para probarla sin sesión/router; la ruta usa `RepartidorPedidosPage`). */
-export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBaseUrl: string; token: string; propertyId: string }) {
+export function RepartidorPedidosView({ apiBaseUrl, token, propertyId, onCerrarSesion }: { apiBaseUrl: string; token: string; propertyId: string; onCerrarSesion?: () => Promise<void> }) {
   const [orders, setOrders] = useState<readonly RepartidorOrder[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [changingId, setChangingId] = useState<string | null>(null);
@@ -301,6 +301,7 @@ export function RepartidorPedidosView({ apiBaseUrl, token, propertyId }: { apiBa
       </TabsContent>
       <TabsContent value="perfil" className="mt-0">
         <MiPerfilTab apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} />
+        {onCerrarSesion && <CerrarSesionChofer onCerrarSesion={onCerrarSesion} />}
       </TabsContent>
       </Tabs>
 
@@ -321,6 +322,7 @@ export function RepartidorPedidosPage() {
   const [propertyId, setPropertyId] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [intento, setIntento] = useState(0);
+  const { confirmar, dialogo } = useConfirm();
 
   useEffect(() => {
     const s = readPersistedSession(window.localStorage);
@@ -390,6 +392,29 @@ export function RepartidorPedidosPage() {
     );
   }
 
+  const identidad = identidadDeSesion(session);
+
+  // El celular puede ser compartido: al salir no queda ni la sesion ni la cola de esta persona. Si hay entregas sin enviar, se pregunta antes.
+  async function cerrarSesion() {
+    if (!session || !propertyId) return;
+    const almacen = almacenDelNavegador();
+    const pendientes = leerPendientes(almacen, claveCola(propertyId, identidad), Date.now()).length;
+    if (pendientes > 0) {
+      const ok = await confirmar({
+        titulo: t("restaurantes.chofer.sesion.pendientesTitulo"),
+        descripcion: t("restaurantes.chofer.sesion.pendientesTexto", { count: pendientes }),
+        tono: "danger",
+        confirmar: t("restaurantes.chofer.sesion.cerrar"),
+      });
+      if (!ok) return;
+    }
+    await logout(fetch, apiBaseUrl, session.refreshToken);
+    clearSession(window.localStorage);
+    purgarColas(almacen, null);
+    setSession(null);
+    navigate("/restaurantes/login", { replace: true });
+  }
+
   // Panel nuevo del chofer (PLAN-PANEL-OPERADOR, paquete C1); cae a la vista anterior si el servidor aun no tiene sus rutas (501).
   return (
     <>
@@ -397,9 +422,11 @@ export function RepartidorPedidosPage() {
         apiBaseUrl={apiBaseUrl}
         token={session.token}
         propertyId={propertyId}
-        identidad={identidadDeSesion(session)}
-        legado={<RepartidorPedidosView apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} />}
+        identidad={identidad}
+        onCerrarSesion={cerrarSesion}
+        legado={<RepartidorPedidosView apiBaseUrl={apiBaseUrl} token={session.token} propertyId={propertyId} onCerrarSesion={cerrarSesion} />}
       />
+      {dialogo}
     </>
   );
 }
