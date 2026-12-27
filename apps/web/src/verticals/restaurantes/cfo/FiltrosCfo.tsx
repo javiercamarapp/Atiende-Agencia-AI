@@ -25,6 +25,8 @@ export interface FiltrosCfoProps {
   readonly hoy: string;
   readonly onCambiar: (cambios: Partial<FiltrosCfo>) => void;
   readonly exportar: ExportarProps;
+  /** La pestaña responde a «Total / Por sucursal». */
+  readonly porSucursal: boolean;
 }
 
 const tr = traductorActivo(restaurantesCfo);
@@ -149,7 +151,7 @@ function SelectorRango({ filtros, hoy, onCambiar }: Pick<FiltrosCfoProps, "filtr
   );
 }
 
-export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar }: FiltrosCfoProps) {
+export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar, porSucursal }: FiltrosCfoProps) {
   const t = useT(restaurantesCfo);
   return (
     <section aria-label={t("restaurantes.cfo.filtros.aria")} data-testid="cfo-filtros" className="min-w-0">
@@ -170,7 +172,7 @@ export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar }: 
         </div>
         {/* Envuelto: el padre directo de un segmentado va en una sola linea (contenido.css §3); sin envoltura esa regla
             impedia que esta barra de filtros se partiera y en el movil la pagina CFO media ~950 px de ancho. */}
-        <div className="min-w-0 max-w-full">
+        {porSucursal && <div className="min-w-0 max-w-full">
           <RadioSegmentado<VistaCfo>
             name="cfo-vista"
             label={t("restaurantes.cfo.filtros.vista")}
@@ -182,7 +184,7 @@ export function FiltrosCfoBarra({ filtros, alcance, hoy, onCambiar, exportar }: 
             onChange={(v) => onCambiar({ vista: v })}
             className="gap-1"
           />
-        </div>
+        </div>}
         {exportar.visible && (
           <div className="flex items-center gap-1.5 md:ml-auto" role="group" aria-label={t("restaurantes.cfo.filtros.exportar")}>
             <Button type="button" variant="outline" size="sm" loading={exportar.exportando === "xlsx"} disabled={exportar.exportando !== null} onClick={() => exportar.onExportar("xlsx")} className="gap-1.5" aria-label={t("restaurantes.cfo.filtros.exportarExcel")} title={t("restaurantes.cfo.filtros.exportarExcel")}>

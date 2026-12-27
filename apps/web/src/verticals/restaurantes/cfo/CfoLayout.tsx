@@ -141,6 +141,7 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
                 alcance={alcance}
                 hoy={hoyStr}
                 onCambiar={setFiltros}
+                porSucursal={pagina?.porSucursal === true}
                 exportar={{ visible: puedeEn(role, "cfo.exportar") && Boolean(pagina?.vistaExportacion) && !exportarOculto, pdf: !pagina?.soloExcel, exportando, onExportar: (f) => void exportar(f) }}
               />
               {pedido && (

@@ -20,6 +20,8 @@ export interface PaginaCfo {
   readonly componente: LazyExoticComponent<ComponentType<CfoPaginaProps>>;
   /** Vista que se pide a `/exportar` (CFO-06). null = esta pestaña no exporta y el botón se oculta. */
   readonly vistaExportacion: VistaExportacionCfo | null;
+  /** La pestaña cambia con «Total / Por sucursal»; en las demás el conmutador no se muestra. */
+  readonly porSucursal?: true;
   /** El PDF no trae esta sección (solo el Excel): se ofrece únicamente Excel. */
   readonly soloExcel?: true;
 }
@@ -37,14 +39,14 @@ function pagina(clave: Clave, p: Omit<PaginaCfo, "etiqueta">): PaginaCfo {
 }
 
 export const PAGINAS_CFO: readonly PaginaCfo[] = [
-  pagina("restaurantes.cfo.pagina.resumen", { slug: "resumen", icono: LayoutDashboard, componente: lazy(() => import("./CfoResumen.tsx").then((m) => ({ default: m.CfoResumen }))), vistaExportacion: "resumen" }),
-  pagina("restaurantes.cfo.pagina.ventas", { slug: "ventas", icono: ShoppingBag, componente: lazy(() => import("./CfoVentas.tsx").then((m) => ({ default: m.CfoVentas }))), vistaExportacion: "ventas" }),
+  pagina("restaurantes.cfo.pagina.resumen", { slug: "resumen", icono: LayoutDashboard, componente: lazy(() => import("./CfoResumen.tsx").then((m) => ({ default: m.CfoResumen }))), vistaExportacion: "resumen", porSucursal: true }),
+  pagina("restaurantes.cfo.pagina.ventas", { slug: "ventas", icono: ShoppingBag, componente: lazy(() => import("./CfoVentas.tsx").then((m) => ({ default: m.CfoVentas }))), vistaExportacion: "ventas", porSucursal: true }),
   pagina("restaurantes.cfo.pagina.sucursales", { slug: "sucursales", icono: Store, componente: lazy(() => import("./CfoSucursales.tsx").then((m) => ({ default: m.CfoSucursales }))), vistaExportacion: "sucursales" }),
-  pagina("restaurantes.cfo.pagina.estadoResultados", { slug: "estado-resultados", icono: Receipt, componente: lazy(() => import("./CfoEstadoResultados.tsx").then((m) => ({ default: m.CfoEstadoResultados }))), vistaExportacion: "estado_resultados" }),
-  pagina("restaurantes.cfo.pagina.clientes", { slug: "clientes", icono: Users, componente: lazy(() => import("./CfoClientes.tsx").then((m) => ({ default: m.CfoClientes }))), vistaExportacion: "clientes" }),
+  pagina("restaurantes.cfo.pagina.estadoResultados", { slug: "estado-resultados", icono: Receipt, componente: lazy(() => import("./CfoEstadoResultados.tsx").then((m) => ({ default: m.CfoEstadoResultados }))), vistaExportacion: "estado_resultados", porSucursal: true }),
+  pagina("restaurantes.cfo.pagina.clientes", { slug: "clientes", icono: Users, componente: lazy(() => import("./CfoClientes.tsx").then((m) => ({ default: m.CfoClientes }))), vistaExportacion: "clientes", porSucursal: true }),
   // Solo lectura (SQL 095). Sin exportación todavía: la vista `analisis_clientes` del exportador queda para una fase posterior (docs/restaurantes/ANALISIS-CLIENTES.md).
   pagina("restaurantes.cfo.pagina.analisisClientes", { slug: "analisis-clientes", icono: ChartNoAxesCombined, componente: lazy(() => import("./CfoAnalisisClientes.tsx").then((m) => ({ default: m.CfoAnalisisClientes }))), vistaExportacion: null }),
-  pagina("restaurantes.cfo.pagina.platillos", { slug: "platillos", icono: UtensilsCrossed, componente: lazy(() => import("./CfoPlatillos.tsx").then((m) => ({ default: m.CfoPlatillos }))), vistaExportacion: "platillos", soloExcel: true }),
+  pagina("restaurantes.cfo.pagina.platillos", { slug: "platillos", icono: UtensilsCrossed, componente: lazy(() => import("./CfoPlatillos.tsx").then((m) => ({ default: m.CfoPlatillos }))), vistaExportacion: "platillos", soloExcel: true, porSucursal: true }),
   // Los patrones no están en ningún formato del reporte: sin exportación.
   pagina("restaurantes.cfo.pagina.patrones", { slug: "patrones", icono: CalendarRange, componente: lazy(() => import("./CfoPatrones.tsx").then((m) => ({ default: m.CfoPatrones }))), vistaExportacion: null }),
   pagina("restaurantes.cfo.pagina.operacion", { slug: "operacion", icono: Truck, componente: lazy(() => import("./CfoOperacion.tsx").then((m) => ({ default: m.CfoOperacion }))), vistaExportacion: "operacion", soloExcel: true }),
