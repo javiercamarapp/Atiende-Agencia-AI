@@ -24,6 +24,7 @@ import {
   StatusBadge,
   Textarea,
   formatMoney,
+  notify,
   statusTone,
   useConfirm,
   useT,
@@ -100,7 +101,6 @@ export function ClienteFichaPage({ apiBaseUrl, token, propertyId, orgSlug, role,
   const [basica, setBasica] = useState<CustomerDetail | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [noDisponible, setNoDisponible] = useState(false);
-  const [aviso, setAviso] = useState<{ tono: "success" | "danger"; texto: string } | null>(null);
   const [recarga, setRecarga] = useState(0);
   // QA-restaurantes-R2-botones-08: una sola escritura de la ficha a la vez (candado en ref contra el doble clic + estado para deshabilitar los botones).
   const [ocupado, setOcupado] = useState(false);
@@ -163,17 +163,17 @@ export function ClienteFichaPage({ apiBaseUrl, token, propertyId, orgSlug, role,
       if (enCursoRef.current) return false;
       enCursoRef.current = true;
       setOcupado(true);
-      setAviso(null);
       try {
         await tarea();
-        setAviso({ tono: "success", texto: exito });
+        // Aviso flotante: las acciones estan a lo largo de una pagina larga y un texto fijo arriba no se veia.
+        notify.success(exito);
         recargar();
         return true;
       } catch (err) {
         const mensaje = mensajeDeError(err, t("restaurantes.clienteFicha.errorGuardar"));
-        // Con `alFallar` el error se muestra junto al formulario que lo origino (no arriba de la pagina).
+        // Con `alFallar` el error se muestra junto al formulario que lo origino.
         if (alFallar) alFallar(mensaje);
-        else setAviso({ tono: "danger", texto: mensaje });
+        else notify.error(mensaje);
         return false;
       } finally {
         enCursoRef.current = false;
@@ -195,11 +195,6 @@ export function ClienteFichaPage({ apiBaseUrl, token, propertyId, orgSlug, role,
       {error && <EstadoError mensaje={error} onReintentar={reintentarCarga} />}
       {!ficha && !basica && !error && <EstadoCargando etiqueta={t("restaurantes.clienteFicha.cargando")} />}
       {noDisponible && <Callout tone="warning">{t("restaurantes.clienteFicha.noDisponible")}</Callout>}
-      {aviso && (
-        <p role={aviso.tono === "danger" ? "alert" : "status"} className={`m-0 text-ui ${aviso.tono === "danger" ? "text-destructive" : "text-success"}`}>
-          {aviso.texto}
-        </p>
-      )}
 
       {noDisponible && basica && (
         <>
