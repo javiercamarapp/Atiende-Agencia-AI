@@ -132,12 +132,15 @@ export class OpenRouterError extends GatewayError {
   constructor(
     message: string,
     readonly status: number | undefined,
-    opts: { transient: boolean; ladderRetryable: boolean; retryAfterMs?: number },
+    opts: { transient: boolean; ladderRetryable: boolean; retryAfterMs?: number; pudoCobrarse?: boolean },
   ) {
     super(message, opts.ladderRetryable);
     this.transient = opts.transient;
     this.retryAfterMs = opts.retryAfterMs;
+    this.pudoCobrarse = opts.pudoCobrarse === true;
   }
+  /** La peticion salio y no hubo una respuesta legible (tiempo agotado, cuerpo cortado): el proveedor puede cobrarla. */
+  readonly pudoCobrarse: boolean;
   readonly retryAfterMs: number | undefined;
 }
 
@@ -311,6 +314,7 @@ export class OpenRouterProvider implements LlmProvider {
         throw new OpenRouterError(`OpenRouter ${timedOut ? 'timeout' : 'network error'} (${this.model}): ${err instanceof Error ? err.message : String(err)}`.slice(0, 300), undefined, {
           transient: true,
           ladderRetryable: true,
+          pudoCobrarse: timedOut,
         });
       }
 
@@ -331,6 +335,7 @@ export class OpenRouterProvider implements LlmProvider {
         throw new OpenRouterError(`OpenRouter ${timedOut ? 'timeout' : 'respuesta invalida'} (${this.model}): ${err instanceof Error ? err.message : String(err)}`.slice(0, 300), undefined, {
           transient: true,
           ladderRetryable: true,
+          pudoCobrarse: true,
         });
       }
     } finally {
