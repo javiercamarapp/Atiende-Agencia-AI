@@ -89,7 +89,6 @@ test.describe("restaurantes paridad grupo A: Resumen, teclado del dialogo de con
     await expect.poll(() => page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'))).toBe(true);
     await page.keyboard.press("Escape");
     await expect(dlg).toBeHidden();
-    // Que el foco VUELVA al boton al cerrar es el defecto conocido BUG-E2E-001 de FormDialog (hay test.fail en humo-restaurantes y recorrido-dialogos);
-    // no se afirma aqui para no duplicarlo ni esconderlo: cuando se arregle ese defecto, esos test.fail avisaran.
+    await expect(boton).toBeFocused();
   });
 });

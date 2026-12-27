@@ -40,7 +40,7 @@ test.describe("restaurantes @humo", () => {
       },
     };
 
-    await afirmarCancelarNoEscribe(page, mock, baja, { nombre: /Dar de baja a/, verificarFoco: false });
+    await afirmarCancelarNoEscribe(page, mock, baja, { nombre: /Dar de baja a/, foco: page.getByRole("button", { name: "Más acciones de Lucia Xool" }) });
 
     // Confirmar si dispara exactamente una escritura DELETE.
     await baja.click();
@@ -49,10 +49,8 @@ test.describe("restaurantes @humo", () => {
     vigilante.verificar();
   });
 
-  // BUG-E2E-001: el AlertDialog de useConfirm no tiene <Trigger>, asi que Radix no sabe a donde devolver el foco y este
-  // cae en <body> al cerrar. test.fail() lo documenta y avisa (falla si "pasa") cuando se corrija en packages/ui.
-  test("el foco vuelve al boton que abrio el confirm (BUG-E2E-001, defecto conocido)", async ({ page, iniciarSesion, mock }) => {
-    test.fail(true, "BUG-E2E-001: useConfirm pierde el foco al cerrar; quitar test.fail al corregir packages/ui/src/components/ConfirmDialog.tsx");
+  // BUG-E2E-001 (corregido en packages/ui/src/lib/retorno-foco.ts): la opcion del menu ya no existe al cerrar; el foco va a su boton.
+  test("el foco vuelve al boton que abrio el confirm (BUG-E2E-001)", async ({ page, iniciarSesion, mock }) => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`/restaurantes/${restaurantes.orgSlug}/staff`);
     const menu = page.getByRole("button", { name: "Más acciones de Lucia Xool" });

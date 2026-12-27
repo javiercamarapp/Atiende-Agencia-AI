@@ -3,7 +3,7 @@
 // llega antes del primer sondeo, doble clic, dialogos que no deben escribir con Cancelar/Escape, reglas del autopiloto y aprobaciones.
 // Los defectos R2-01..08 estaban como `test.fail`; se corrigieron y estas pruebas son su regresion (fallan sin el arreglo).
 import type { Page } from "@playwright/test";
-import { dialogo } from "../../helpers/dialogos.ts";
+import { dialogo, terminoDeEntrar } from "../../helpers/dialogos.ts";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { BASE, afirmarSinEscrituras, cuerpoDe, esperarEscrituras, ir } from "../../helpers/recorrido.ts";
 import { propiedadDe } from "../../mock-api/personas.ts";
@@ -110,6 +110,7 @@ test.describe("restaurantes R2 botones: Pedidos @recorrido", () => {
     await boton.click();
     d = dialogo(page, "¿Cancelar este pedido?");
     await expect(d).toBeVisible();
+    await terminoDeEntrar(d);
     await page.keyboard.press("Escape");
     await expect(d).toBeHidden();
     // Clic fuera (esquina de la pantalla, sobre el velo)

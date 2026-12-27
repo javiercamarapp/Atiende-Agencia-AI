@@ -27,7 +27,7 @@ test.describe("superadmin @humo", () => {
     await expect(page.getByRole("link", { name: /Ver analítica/ })).toHaveCount(0);
     const entrar = page.getByRole("button", { name: /^Entrar a / }).first();
     await expect(entrar).toBeVisible();
-    await afirmarCancelarNoEscribe(page, mock, entrar, { nombre: /Entrar a /, verificarFoco: false });
+    await afirmarCancelarNoEscribe(page, mock, entrar, { nombre: /Entrar a / });
 
     await page.getByRole("link", { name: /Ver parte diario/ }).click();
     await expect(page).toHaveURL(/\/superadmin\/parte-diario$/);
@@ -80,7 +80,7 @@ test.describe("superadmin @humo", () => {
 
     // "Entrar" abre el dialogo con motivo; Cancelar y Escape NO escriben; con un motivo corto el boton queda bloqueado.
     const entrar = page.getByRole("button", { name: /^Entrar a Taqueria El Faro/ }).first();
-    await afirmarCancelarNoEscribe(page, mock, entrar, { nombre: /Entrar a /, verificarFoco: false });
+    await afirmarCancelarNoEscribe(page, mock, entrar, { nombre: /Entrar a / });
     await entrar.click();
     const dialogo = page.getByRole("alertdialog", { name: /Entrar a / });
     await dialogo.getByLabel(/Motivo/).fill("corto");
@@ -116,7 +116,7 @@ test.describe("superadmin @humo", () => {
     const detener = page.getByRole("button", { name: "Detener" }).first();
     await expect(detener).toBeVisible();
 
-    await afirmarCancelarNoEscribe(page, mock, detener, { nombre: "Detener", verificarFoco: false });
+    await afirmarCancelarNoEscribe(page, mock, detener, { nombre: "Detener" });
 
     await detener.click();
     const dialogo = page.getByRole("dialog", { name: "Detener" });
@@ -132,7 +132,7 @@ test.describe("superadmin @humo", () => {
     const detener = page.getByRole("button", { name: "Detener Agente de WhatsApp de restaurantes" });
     await expect(detener).toBeVisible();
 
-    await afirmarCancelarNoEscribe(page, mock, detener, { nombre: /Detener Agente de WhatsApp de restaurantes/, verificarFoco: false });
+    await afirmarCancelarNoEscribe(page, mock, detener, { nombre: /Detener Agente de WhatsApp de restaurantes/ });
 
     await detener.click();
     const dialogo = page.getByRole("alertdialog", { name: /Detener Agente de WhatsApp de restaurantes/ });

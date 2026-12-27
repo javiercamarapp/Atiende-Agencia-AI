@@ -7,7 +7,6 @@ import { expect, test } from "../../helpers/fixtures.ts";
 import { cuerpoDe, esperarEscrituras, ir } from "../../helpers/recorrido.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
-const SIN_FOCO = { verificarFoco: false } as const;
 
 test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @recorrido", () => {
   test.beforeEach(async ({ iniciarSesion }) => {
@@ -60,7 +59,7 @@ test.describe("restaurantes: conocimiento del negocio y agente de WhatsApp @reco
     const casilla = main(page).getByLabel("El agente contesta los mensajes de WhatsApp de esta sucursal");
     await expect(casilla).toBeChecked();
 
-    await afirmarCancelarNoEscribe(page, mock, casilla, { nombre: /Apagar el agente de WhatsApp de esta sucursal/, botonCancelar: "Volver", ...SIN_FOCO });
+    await afirmarCancelarNoEscribe(page, mock, casilla, { nombre: /Apagar el agente de WhatsApp de esta sucursal/, botonCancelar: "Volver" });
     await expect(casilla).toBeChecked();
 
     await casilla.click();

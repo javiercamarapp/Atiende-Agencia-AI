@@ -8,10 +8,6 @@ import { elegirValor, elegirOpcion } from "../../helpers/listas.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
 
-// El foco no vuelve al disparador al cerrar (BUG-E2E-001, ya documentado en humo-restaurantes.spec.ts): estos recorridos
-// verifican la regla de negocio (cero escrituras) y dejan el foco a ese test marcado test.fail.
-const SIN_FOCO = { verificarFoco: false } as const;
-
 test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorrido", () => {
   test.beforeEach(async ({ iniciarSesion }) => {
     await iniciarSesion("restaurantes", "owner");
@@ -20,7 +16,7 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
   test("Pedidos > Cancelar pedido: Volver y Escape no escriben; confirmar (con motivo) hace un PATCH cancelado", async ({ page, mock, vigilante }) => {
     await ir(page, "/pedidos");
     const cancelar = { click: () => elegirOpcion(main(page).locator('[data-testid^="pedido-"]').filter({ hasText: "Marisol Pech" }).first(), "Cancelar pedido") };
-    await afirmarCancelarNoEscribe(page, mock, cancelar, { nombre: "¿Cancelar este pedido?", botonCancelar: "Volver", ...SIN_FOCO });
+    await afirmarCancelarNoEscribe(page, mock, cancelar, { nombre: "¿Cancelar este pedido?", botonCancelar: "Volver", foco: main(page).locator('[data-testid^="pedido-"]').filter({ hasText: "Marisol Pech" }).first().locator('[aria-haspopup="menu"]') });
     await cancelar.click();
     const dlg = dialogo(page, "¿Cancelar este pedido?");
     // Con el autopiloto el boton queda desactivado hasta elegir un motivo de la lista cerrada y el PATCH lo lleva.
@@ -41,7 +37,7 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
         await page.getByRole("menuitem", { name: "Dar de baja" }).click();
       },
     };
-    await afirmarCancelarNoEscribe(page, mock, baja, { nombre: /Dar de baja a/, ...SIN_FOCO });
+    await afirmarCancelarNoEscribe(page, mock, baja, { nombre: /Dar de baja a/, foco: page.getByRole("button", { name: "Más acciones de Ramon Uc" }) });
     await baja.click();
     await dialogo(page, /Dar de baja a/).getByRole("button", { name: "Dar de baja" }).click();
     await esperarEscrituras(mock, { metodo: "DELETE", ruta: "/staff/miembros/usr-2" });
@@ -54,7 +50,7 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
     await page.reload();
     const revocar = main(page).getByRole("button", { name: "Revocar" });
     await expect(revocar).toBeVisible();
-    await afirmarCancelarNoEscribe(page, mock, revocar, { nombre: /Revocar la invitación/, ...SIN_FOCO });
+    await afirmarCancelarNoEscribe(page, mock, revocar, { nombre: /Revocar la invitación/ });
     await revocar.click();
     await dialogo(page, /Revocar la invitación/).getByRole("button", { name: "Revocar" }).click();
     await esperarEscrituras(mock, { metodo: "DELETE", ruta: "/staff/invitaciones/inv-seed" });
@@ -66,7 +62,7 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
     await page.getByRole("button", { name: /^Zonas conocidas/ }).click();
     const quitar = page.getByRole("button", { name: "Quitar zona Centro" });
     await expect(quitar).toBeVisible();
-    await afirmarCancelarNoEscribe(page, mock, quitar, { nombre: /Quitar "Centro"/, ...SIN_FOCO });
+    await afirmarCancelarNoEscribe(page, mock, quitar, { nombre: /Quitar "Centro"/ });
     await quitar.click();
     await dialogo(page, /Quitar "Centro"/).getByRole("button", { name: "Quitar zona" }).click();
     await esperarEscrituras(mock, { metodo: "DELETE", ruta: "/config/zonas/zona-1" });
@@ -78,7 +74,7 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
     await page.getByRole("button", { name: /^Agente de WhatsApp/ }).click();
     const volver = page.getByRole("button", { name: "Volver al perfil por defecto" });
     await expect(volver).toBeVisible();
-    await afirmarCancelarNoEscribe(page, mock, volver, SIN_FOCO);
+    await afirmarCancelarNoEscribe(page, mock, volver);
     vigilante.verificar();
   });
 
@@ -169,9 +165,7 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
     });
   }
 
-  // BUG-E2E-001 tambien afecta a los FormDialog: documentado aqui con test.fail para que avise cuando se corrija packages/ui.
-  test("el foco vuelve al boton que abrio un FormDialog (BUG-E2E-001, defecto conocido)", async ({ page, mock }) => {
-    test.fail(true, "BUG-E2E-001: el foco cae en <body> al cerrar el dialogo; quitar test.fail al corregir packages/ui");
+  test("el foco vuelve al boton que abrio un FormDialog (BUG-E2E-001)", async ({ page, mock }) => {
     await ir(page, "/productos");
     const disparador = main(page).getByRole("button", { name: "Nueva categoría" });
     await afirmarCancelarNoEscribe(page, mock, disparador, { nombre: "Nueva categoría", botonCancelar: "Cerrar" });
