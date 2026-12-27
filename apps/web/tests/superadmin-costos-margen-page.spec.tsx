@@ -70,10 +70,21 @@ describe("SuperAdminCostosMargenPage", () => {
     expect(t).toContain("Riesgo alto");
     expect(t).toContain("Excede el limite de su plan");
     expect(t).toContain("— sin plan");
-    expect(t).toContain("Sin datos");
+    expect(t).toContain("Sin calcular");
     expect(t).toContain("1 cuenta sin precio");
     expect(t).toContain("Supuesto de prueba uno.");
     expect(t).not.toContain("Falta el tipo de cambio");
+  });
+
+  it("con margen nulo nunca dice «Sano» ni 0 en riesgo: dice «Sin calcular»", async () => {
+    const sinMargen = { ...FILA, costoMxn: null, margenMxn: null, margenPct: null, riesgo: "bajo", alertas: [] };
+    stub({ ...base, tipoCambio: null, resumen: { organizaciones: 1, costoUsd: 8, costoMxn: null, ingresoMxn: 1598, organizacionesSinIngreso: 0, margenMxn: null, margenPct: null, enRiesgoAlto: 0, enRiesgoMedio: 0 }, organizaciones: [sinMargen] });
+    rendered = render();
+    await esperar();
+    const t = rendered.container.textContent ?? "";
+    expect(t).not.toContain("Sano");
+    expect(rendered.container.querySelector('[aria-label="Cuentas en riesgo: sin dato"]')).not.toBeNull();
+    expect(t).toContain("Falta el margen de 1 de 1 cuentas");
   });
 
   it("sin tipo de cambio avisa que el costo en pesos y el margen no se calculan", async () => {

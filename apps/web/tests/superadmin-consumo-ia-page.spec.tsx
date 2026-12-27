@@ -113,15 +113,17 @@ describe("SuperAdminConsumoIaPage", () => {
   it("los insights que entrega el endpoint se pintan con su severidad; sin insights no aparece ninguna alerta", async () => {
     stubApi();
     rendered = await montar();
-    const alertas = rendered.container.querySelector('section[aria-label="Alertas de consumo de IA"]')!;
+    const alertas = rendered.container.querySelector('ul[aria-label="Alertas de consumo de IA"]')!;
     expect(alertas.textContent).toContain("112 % de su tope mensual");
     expect(alertas.textContent).toContain("modelo de respaldo 20 %");
     expect(alertas.textContent).toContain("no tiene tope diario");
+    // Lo mas grave va primero y cada alerta dice su severidad con palabra.
+    expect(alertas.querySelector("li")!.textContent).toContain("Urgente");
     rendered.unmount();
 
     stubApi({ consumo: VACIO });
     rendered = await montar();
-    expect(rendered.container.querySelector('section[aria-label="Alertas de consumo de IA"]')).toBeNull();
+    expect(rendered.container.querySelector('ul[aria-label="Alertas de consumo de IA"]')).toBeNull();
     expect(texto()).toContain("Ningún agente ha usado la IA");
   });
 
