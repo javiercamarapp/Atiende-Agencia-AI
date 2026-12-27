@@ -320,6 +320,7 @@ export function RepartidorPedidosPage() {
   const [session, setSession] = useState<LoginSession | null | undefined>(undefined);
   const [propertyId, setPropertyId] = useState<string | null | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
+  const [intento, setIntento] = useState(0);
 
   useEffect(() => {
     const s = readPersistedSession(window.localStorage);
@@ -345,6 +346,7 @@ export function RepartidorPedidosPage() {
   useEffect(() => {
     if (!session || !orgSlug) return;
     let cancelado = false;
+    setError(null);
     (async () => {
       try {
         const branches = await fetchBranches(fetch, apiBaseUrl, session.token, orgSlug);
@@ -366,16 +368,16 @@ export function RepartidorPedidosPage() {
     return () => {
       cancelado = true;
     };
-  }, [session, orgSlug, apiBaseUrl]);
+  }, [session, orgSlug, apiBaseUrl, intento]);
 
   if (!orgSlug) return null;
-  if (session === undefined || (session && propertyId === undefined)) return null;
+  if (session === undefined) return null;
   if (!session) return null; // ya redirigió a login
 
   if (error) {
     return (
       <PageContainer as="main" padding="default" className="mx-auto max-w-2xl gap-6 min-h-screen bg-background">
-        <EstadoError mensaje={error} />
+        <EstadoError mensaje={error} onReintentar={() => setIntento((n) => n + 1)} />
       </PageContainer>
     );
   }
