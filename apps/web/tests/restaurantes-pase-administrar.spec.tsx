@@ -38,7 +38,7 @@ describe("Sucursales y Horarios", () => {
   it("un turno que pasa de medianoche se parte donde ocurre, lleva «+1» y el día cerrado no tiene tramo propio", () => {
     const filas = filasDeSemana([{ dias: [5], abre: "19:30", cierra: "01:00" }], 5, { cerrado: "Cerrado", nombre: String });
     const viernes = filas.find((f) => f.id === "5")!;
-    expect(viernes).toMatchObject({ texto: "19:30–01:00 +1", resaltada: true, tramos: [{ desde: 19.5, hasta: 24, tono: "acento" }] });
+    expect(viernes).toMatchObject({ texto: "7:30 p.m. – 1 a.m. +1", resaltada: true, tramos: [{ desde: 19.5, hasta: 24, tono: "acento" }] });
     expect(filas.find((f) => f.id === "6")).toMatchObject({ texto: "Cerrado", tramos: [{ desde: 0, hasta: 1, tono: "suave" }] });
     expect(filas.find((f) => f.id === "1")!.tramos).toEqual([]);
   });

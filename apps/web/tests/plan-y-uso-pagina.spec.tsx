@@ -147,10 +147,12 @@ describe("PlanYUsoPagina", () => {
 });
 
 describe("BannerPlan", () => {
+  // El banner recuerda por sesión lo último leído: cada montaje de la prueba es otra sesión.
+  let sesion = 0;
   async function montarBanner(ruta = "/restaurantes/resto-a/inicio") {
     rendered = renderComponent(
       <MemoryRouter initialEntries={[ruta]}>
-        <BannerPlan apiBaseUrl="https://api.test" token="tok" planHref="/restaurantes/resto-a/plan" />
+        <BannerPlan apiBaseUrl="https://api.test" token={`tok-${++sesion}`} planHref="/restaurantes/resto-a/plan" />
       </MemoryRouter>,
     );
     await esperar();

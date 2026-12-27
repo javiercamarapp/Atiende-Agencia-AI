@@ -2,6 +2,7 @@
 // seguirlo, soltarlo con un gesto y retomarlo; y el panel de cocina en pantalla completa. Las teselas se sirven vacías: la prueba no depende de internet.
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../helpers/fixtures.ts";
+import { esperarCuadros } from "../../helpers/esperas.ts";
 import { ir } from "../../helpers/recorrido.ts";
 
 const INICIO = { lat: 20.9742, lng: -89.6155 };
@@ -77,7 +78,7 @@ test("la lista y el mapa van a la par; seguir, soltar con un gesto y retomar", a
   await tarjeta.getByRole("button", { name: "Seguir en el mapa" }).click();
   await expect(tarjeta.getByRole("button", { name: "Dejar de seguir" })).toBeVisible();
   if (!info.project.name.startsWith("movil")) {
-    await page.waitForTimeout(500);
+    await esperarCuadros(page, 20); // la cámara ya empezó a acompañarlo
     const c = (await page.locator(".at-mapa-lienzo").first().boundingBox())!;
     await page.mouse.move(c.x + 80, c.y + 200);
     await page.mouse.down();
