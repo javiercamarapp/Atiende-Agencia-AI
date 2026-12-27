@@ -50,6 +50,8 @@ export const test = base.extend<Fixtures>({
       const persona = objetivo === "superadmin" ? SUPERADMIN : personaDe(objetivo, rol);
       // Cualquier vertical valida sirve de puente para el superadmin: la SPA lo manda a /superadmin.
       const puente = objetivo === "superadmin" ? "restaurantes" : objetivo;
+      // Con otra cuenta abierta el panel pregunta antes de cambiarla: cada persona de la prueba entra en un navegador sin sesión.
+      if (page.url().startsWith("http")) await page.evaluate(() => window.localStorage.clear());
       await page.goto(`/${puente}/auth/google/callback?code=${encodeURIComponent(mock.codigoLogin(persona.id))}`);
       await page.waitForURL((url) => !url.pathname.includes("/auth/google/callback"), { timeout: 15_000 });
       // Hasta que el shell REAL pinto (menu lateral en escritorio, barra inferior en movil; sesion y sucursales ya cargadas): si no, una falla
