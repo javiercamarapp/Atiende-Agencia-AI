@@ -48,7 +48,7 @@ export function AprobacionesPanel({
   /** Recarga lista y pedidos tras resolver. */
   readonly onResuelta: () => Promise<void>;
 }) {
-  const { t, idioma } = useI18n(restaurantesComun, restaurantesAutopiloto);
+  const { t } = useI18n(restaurantesComun, restaurantesAutopiloto);
   const [procesandoId, setProcesandoId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
@@ -123,8 +123,7 @@ export function AprobacionesPanel({
                 {t("restaurantes.autopiloto.aprob.espera", { tiempo: espera < 1 ? t("restaurantes.autopiloto.aprob.menosDeUnMinuto") : t("restaurantes.autopiloto.aprob.minutos", { min: espera }) })}
                 {s.escaladaAt ? t("restaurantes.autopiloto.aprob.yaSeAviso") : ""}
                 {s.tipo === "compensacion" && typeof s.detalle.subtipo === "string" ? ` · ${QUEJA_ETIQUETAS[s.detalle.subtipo] ? t(QUEJA_ETIQUETAS[s.detalle.subtipo] as Clave) : s.detalle.subtipo}` : ""}
-                {/* En espanol, el estado crudo de siempre («listo para recoger»); en ingles, su etiqueta traducida. */}
-                {s.pedido && s.tipo !== "pedido_grande" ? t("restaurantes.autopiloto.aprob.pedidoEstado", { estado: idioma === "es" ? s.pedido.status.replace(/_/g, " ") : ORDER_STATUS_LABELS[s.pedido.status].toLowerCase() }) : ""}
+                {s.pedido && s.tipo !== "pedido_grande" ? t("restaurantes.autopiloto.aprob.pedidoEstado", { estado: ORDER_STATUS_LABELS[s.pedido.status].toLowerCase() }) : ""}
               </p>
 
               <div className="mt-2.5 flex flex-wrap gap-1.5">
