@@ -113,4 +113,5 @@ export const restaurantesAutopiloto = {
   "restaurantes.autopiloto.reglas.completadoAyuda": "Pasan solos a Completado.",
   "restaurantes.autopiloto.reglas.topeAyuda": "Por una queja.",
   "restaurantes.autopiloto.reglas.extraAyuda": "Al prometer con mucha demanda.",
+  "restaurantes.autopiloto.prog.vacioAyuda": "Los pedidos para más tarde esperan aquí hasta que les toca entrar a cocina.",
 } as const satisfies ModuloEs;

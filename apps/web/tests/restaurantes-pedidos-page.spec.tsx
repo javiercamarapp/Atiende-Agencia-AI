@@ -179,7 +179,7 @@ describe("PedidosPage: marco y estados", () => {
 });
 
 describe("PedidosPage: fila de pedido", () => {
-  it("replica la fila del original: nombre, «PEDIDO #ID · VENTA nnnn», direccion, sucursal, monto sin decimales enteros y fecha corta", async () => {
+  it("replica la fila del original: nombre, «PEDIDO #ID · VENTA nnnn», productos, direccion, sucursal, monto sin decimales enteros y cuánto lleva", async () => {
     stubFetch({ byStatus: { pending: [{ ...PEDIDO_PENDING, id: "a1b2c3d4-0000-4000-8000-000000000000", total: 286 }] } });
     rendered = renderPage();
     await esperarCarga();
@@ -192,8 +192,10 @@ describe("PedidosPage: fila de pedido", () => {
     expect(texto).toContain("Centro");
     expect(texto).toContain("$286");
     expect(texto).not.toContain("$286.00");
-    // 19:30 UTC = 13:30 en America/Mexico_City.
-    expect(texto).toContain("8 oct, 13:30");
+    expect(texto).toContain("3× Tacos al pastor");
+    // La fecha completa queda al señalar. 19:30 UTC = 13:30 en America/Mexico_City.
+    expect(fila.querySelector('[data-testid^="hace-"]')!.textContent).toMatch(/^Hace /);
+    expect(fila.querySelector('[data-testid^="hace-"]')!.getAttribute("title")).toBe("8 oct 2026, 13:30");
     expect(rendered.container.querySelector('[data-testid="total-pedidos"]')?.textContent).toBe("1 en total");
   });
 

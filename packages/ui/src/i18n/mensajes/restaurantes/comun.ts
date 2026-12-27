@@ -39,4 +39,13 @@ export const restaurantesComun = {
   "restaurantes.sinGuardar.titulo": "Tienes cambios sin guardar",
   "restaurantes.sinGuardar.texto": "Si continúas se pierde lo que escribiste.",
   "restaurantes.sinGuardar.descartar": "Descartar cambios",
+  "restaurantes.riel.aria": "Paradas del pedido",
+  "restaurantes.riel.recibido": "Recibido",
+  "restaurantes.riel.listo": "Listo",
+  "restaurantes.riel.salio": "Salió",
+  "restaurantes.riel.entregado": "Entregado",
+  "restaurantes.riel.entrega": "Entrega",
+  "restaurantes.riel.recogido": "Recogido",
+  "restaurantes.riel.recoge": "Recoge",
+  "restaurantes.riel.despues": "{tiempo} después",
 } as const satisfies ModuloEs;

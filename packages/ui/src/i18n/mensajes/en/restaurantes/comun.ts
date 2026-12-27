@@ -39,4 +39,13 @@ export const restaurantesComunEn: Traduccion<typeof restaurantesComun> = {
   "restaurantes.sinGuardar.titulo": "You have unsaved changes",
   "restaurantes.sinGuardar.texto": "If you continue, what you typed is lost.",
   "restaurantes.sinGuardar.descartar": "Discard changes",
+  "restaurantes.riel.aria": "Order stops",
+  "restaurantes.riel.recibido": "Received",
+  "restaurantes.riel.listo": "Ready",
+  "restaurantes.riel.salio": "Left",
+  "restaurantes.riel.entregado": "Delivered",
+  "restaurantes.riel.entrega": "Delivery",
+  "restaurantes.riel.recogido": "Picked up",
+  "restaurantes.riel.recoge": "Pickup",
+  "restaurantes.riel.despues": "{tiempo} later",
 };

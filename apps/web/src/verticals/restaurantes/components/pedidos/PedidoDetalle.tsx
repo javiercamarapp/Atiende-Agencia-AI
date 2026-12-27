@@ -4,8 +4,8 @@
 // asignado, la propina, la hora de recogida / programacion y el boton «Historial» (bitacora de transiciones). Reparto fase 1: mensaje para el grupo y
 // repartidor externo (RepartoExterno) en pedidos que no son para recoger. Entrega a domicilio: mapa real de origen, destino y repartidor (MapaEntrega).
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, ArrowLeft, Banknote, Bike, ChefHat, Clock, CreditCard, Globe, History, MapPin, MessageCircle, Mic, Navigation, Phone, ShoppingCart, StickyNote, Store, Truck, User, UserCheck, Wallet } from "lucide-react";
-import { Button, DataTable, RegionCargando, StatusBadge, cn, formatMoney, statusTone, useT } from "@atiende/ui";
+import { AlertTriangle, ArrowLeft, Banknote, Bike, Clock, CreditCard, Globe, History, MapPin, MessageCircle, Mic, Navigation, Phone, ShoppingCart, StickyNote, Store, Truck, User, UserCheck, Wallet } from "lucide-react";
+import { Button, DataTable, RegionCargando, RielPedido, StatusBadge, cn, formatMoney, statusTone, useT } from "@atiende/ui";
 import type { Clave, Traductor } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
@@ -17,6 +17,7 @@ import { RepartoExterno } from "./RepartoExterno.tsx";
 import { MapaEntrega } from "./MapaEntrega.tsx";
 import { RecuadroTransferencia, useRevisarTransferencia } from "./Transferencia.tsx";
 import { ORDER_STATUS_TONES } from "../../lib/status-tones.ts";
+import { hitosDePedido } from "./riel.ts";
 import "./mapa-entrega.css";
 
 const dinero = (n: number): string => `$${formatMoney(n)}`;
@@ -190,6 +191,11 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
               </p>
             </div>
 
+            <RielPedido
+              aria={t("restaurantes.riel.aria")}
+              hitos={hitosDePedido(detalle, hora24EsMx, (e) => ORDER_STATUS_LABELS[e as OrderSummary["status"]])}
+            />
+
             <div className="grid grid-cols-2 gap-4 text-ui sm:grid-cols-3">
               <Dato icono={<User className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.cliente")}>
                 {detalle.customerName}
@@ -238,22 +244,8 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                   {repartidor?.fullName || repartidor?.email || t("restaurantes.repartidorAsignado")}
                 </Dato>
               )}
-              {detalle.listoAt && (
-                <Dato icono={<ChefHat className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.listoALas")}>
-                  {hora24EsMx(detalle.listoAt)}
-                </Dato>
-              )}
-              {detalle.salioAt && (
-                <Dato icono={<Truck className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.salioALas")}>
-                  {hora24EsMx(detalle.salioAt)}
-                </Dato>
-              )}
-              {detalle.estimatedDeliveryAt && (
-                <Dato icono={<Clock className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.llegadaEstimada")}>
-                  {hora24EsMx(detalle.estimatedDeliveryAt)}
-                </Dato>
-              )}
-              {detalle.horaRecogida && (
+              {/* La hora prometida va hueca en el riel; ya recogido o detenido, aquí queda el dato. */}
+              {detalle.horaRecogida && (detalle.deliveredAt || ["entregado", "completado", "cancelado", "problema", "no_recogido"].includes(detalle.status)) && (
                 <Dato icono={<Clock className="h-4 w-4" aria-hidden="true" />} etiqueta={t("restaurantes.pedidos.detalle.recogeA")}>
                   {hora24EsMx(detalle.horaRecogida)}
                 </Dato>
