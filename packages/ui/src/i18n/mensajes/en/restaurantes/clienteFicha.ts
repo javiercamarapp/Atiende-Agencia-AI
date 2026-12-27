@@ -152,4 +152,9 @@ export const restaurantesClienteFichaEn: Traduccion<typeof restaurantesClienteFi
   "restaurantes.clienteFicha.ritmoPedidos": "Last {n} orders",
   "restaurantes.clienteFicha.ritmoHueco": "Hollow dot: cancelled or not picked up.",
   "restaurantes.clienteFicha.pedidosNum": "Orders: {n}",
+  "restaurantes.clienteFicha.ultimoHoy": "ordered today",
+  "restaurantes.clienteFicha.suelePedir": "What they usually order",
+  "restaurantes.clienteFicha.suelePedirDe": "In their last {n} orders",
+  "restaurantes.clienteFicha.enPedidos": "in {n} orders",
+  "restaurantes.clienteFicha.ultimoHace": { one: "the last one {n} day ago", other: "the last one {n} days ago" },
 };

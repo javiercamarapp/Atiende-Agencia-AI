@@ -152,4 +152,9 @@ export const restaurantesClienteFicha = {
   "restaurantes.clienteFicha.ritmoPedidos": "Últimos {n} pedidos",
   "restaurantes.clienteFicha.ritmoHueco": "Punto hueco: cancelado o no recogido.",
   "restaurantes.clienteFicha.pedidosNum": "Pedidos: {n}",
+  "restaurantes.clienteFicha.ultimoHoy": "pidió hoy",
+  "restaurantes.clienteFicha.suelePedir": "Lo que suele pedir",
+  "restaurantes.clienteFicha.suelePedirDe": "En sus últimos {n} pedidos",
+  "restaurantes.clienteFicha.enPedidos": "en {n} pedidos",
+  "restaurantes.clienteFicha.ultimoHace": { one: "el último hace {n} día", other: "el último hace {n} días" },
 } as const satisfies ModuloEs;

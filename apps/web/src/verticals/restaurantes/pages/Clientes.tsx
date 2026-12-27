@@ -195,6 +195,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
     <PageContainer padding="none">
       <PageHeader
         titulo={t("restaurantes.clientes.titulo")}
+        // En el teléfono la barra de arriba ya dice «Clientes»: el buscador sube y las cifras van después.
+        className="max-[860px]:-order-2 max-[860px]:[&_h1]:sr-only"
         acciones={
           <>
             {puedeImportar && (
@@ -273,8 +275,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
 
       {/* Filtros en una sola linea de pildoras (Rovaq); las etiquetas quedan para lectores de pantalla. */}
       {/* Movil: buscador a todo el ancho y filtros en dos columnas parejas; desde sm, una fila de pildoras que se envuelve. */}
-      <div role="group" aria-label={t("restaurantes.clientes.filtrosAria")} className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center">
-        <div className="col-span-2 w-full sm:w-56">
+      <div role="group" aria-label={t("restaurantes.clientes.filtrosAria")} className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-2 max-[860px]:-order-1 sm:flex sm:flex-wrap sm:items-center">
+        <div className="col-span-3 w-full sm:w-56">
           <Label htmlFor="restaurantes-clientes-buscar" className="sr-only">
             {t("restaurantes.clientes.buscar")}
           </Label>
@@ -315,12 +317,12 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
             <option value="pedidos">{t("restaurantes.clientes.filtro.ordenPedidos")}</option>
           </Selector>
         )}
-        <Button type="button" variant="outline" size="sm" className="col-span-2 gap-1.5 rounded-full sm:col-span-1" aria-expanded={masFiltros} aria-controls="clientes-mas-filtros" onClick={() => setMasFiltros((v) => !v)} data-testid="clientes-mas-filtros-abrir">
+        <Button type="button" variant="outline" size="sm" className="gap-1.5 rounded-full max-sm:last-of-type:col-start-3" aria-label={`${t("restaurantes.clientes.masFiltros")}${ocultosActivos > 0 ? ` (${ocultosActivos})` : ""}`} aria-expanded={masFiltros} aria-controls="clientes-mas-filtros" onClick={() => setMasFiltros((v) => !v)} data-testid="clientes-mas-filtros-abrir">
           <SlidersHorizontal className="size-3.5" aria-hidden="true" />
-          {t("restaurantes.clientes.masFiltros")}
+          <span className="max-sm:hidden">{t("restaurantes.clientes.masFiltros")}</span>
           {ocultosActivos > 0 ? ` (${ocultosActivos})` : ""}
         </Button>
-        <div id="clientes-mas-filtros" hidden={!masFiltros} className={cn("col-span-2 grid-cols-2 gap-2 sm:w-full sm:flex-wrap", masFiltros && "grid sm:flex")}>
+        <div id="clientes-mas-filtros" hidden={!masFiltros} className={cn("col-span-3 grid-cols-2 gap-2 sm:w-full sm:flex-wrap", masFiltros && "grid sm:flex")}>
           <Selector id="restaurantes-clientes-frecuencia" aria-label={t("restaurantes.clientes.filtro.frecuencia")} size="sm" value={frecuencia} onChange={(e) => setFrecuencia(e.target.value as FrecuenciaCliente | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
           <option value="">{t("restaurantes.clientes.filtro.cualquiera")}</option>
           <option value="una_vez">{t("restaurantes.clientes.filtro.unaVez")}</option>
@@ -399,10 +401,12 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate li-t">{c.name ?? c.phone}</span>
-                        <span className="block truncate text-xs text-muted-foreground">{telefonoLegible(c.phone)}</span>
-                        <span className="block truncate text-xs text-muted-foreground sm:hidden">{resumenPedidos}</span>
+                        <span className="block truncate text-xs text-muted-foreground">
+                          {telefonoLegible(c.phone)}
+                          <span className="sm:hidden"> · {resumenPedidos}</span>
+                        </span>
                         {((c.procedencia?.length ?? 0) > 0 || (c.totalGastado ?? 0) > 0 || (c.marcas?.length ?? 0) > 0) && (
-                          <span className="mt-1 flex flex-wrap items-center gap-1" data-testid="cliente-procedencia">
+                          <span className="mt-1 flex flex-wrap items-center gap-1 max-sm:hidden" data-testid="cliente-procedencia">
                             {(c.totalGastado ?? 0) > 0 && (
                               <span className="text-xs font-medium text-foreground">{t("restaurantes.clientes.gastado", { monto: `$${formatMoney(c.totalGastado ?? 0)}` })}</span>
                             )}
