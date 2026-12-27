@@ -13,7 +13,7 @@ async function sesionDePlataforma(fetchImpl: typeof fetch, apiBaseUrl: string, s
   if (!s) return null;
   const vence = venceTokenEnMs(s.token);
   if (vence === null || vence - Date.now() > MARGEN_RENOVACION_MS) return s;
-  const nueva = await renovarSesionSuperadmin(fetchImpl, apiBaseUrl, s);
+  const nueva = await renovarSesionSuperadmin(fetchImpl, apiBaseUrl, s, () => readPersistedSuperadminSession(storage));
   if (nueva) persistSuperadminSession(storage, nueva);
   return nueva;
 }
@@ -33,7 +33,7 @@ export async function entrarAlPanel(fetchImpl: typeof fetch, apiBaseUrl: string,
     const res = await fetchImpl(`${apiBaseUrl.replace(/\/$/, "")}/auth/select-org`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${base.token}` },
-      body: JSON.stringify({ organizationId: org.id }),
+      body: JSON.stringify({ organizationId: org.id, refreshToken: base.refreshToken }),
     });
     if (!res.ok) return null;
     const cuerpo = (await res.json().catch(() => null)) as { token?: unknown; refreshToken?: unknown } | null;

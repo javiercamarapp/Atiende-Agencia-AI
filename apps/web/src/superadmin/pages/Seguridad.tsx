@@ -64,6 +64,9 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
   const [enrolamiento, setEnrolamiento] = useState<{ secreto: string; otpauthUri: string } | null>(null);
   const [codigo, setCodigo] = useState("");
   const [mensaje, setMensaje] = useState<string | null>(null);
+  const [pidePassword, setPidePassword] = useState(false);
+  const [password, setPassword] = useState("");
+  const [passwordMsg, setPasswordMsg] = useState<string | null>(null);
   const [trabajando, setTrabajando] = useState(false);
 
   const [usuarioId, setUsuarioId] = useState("");
@@ -91,15 +94,23 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
     void cargar();
   }, [apiBaseUrl, token]);
 
-  async function enrolar() {
+  async function enrolar(e: FormEvent) {
+    e.preventDefault();
     setMensaje(null);
+    if (password === "") {
+      setPasswordMsg(t("superadmin.seguridad.passFalta"));
+      return;
+    }
+    setPasswordMsg(null);
     setTrabajando(true);
     try {
-      const r = await fetchJson<{ secreto: string; otpauthUri: string }>(apiBaseUrl, token, "/superadmin/mfa/enrolar", { method: "POST", body: JSON.stringify({}) });
+      const r = await fetchJson<{ secreto: string; otpauthUri: string }>(apiBaseUrl, token, "/superadmin/mfa/enrolar", { method: "POST", body: JSON.stringify({ password }) });
+      setPidePassword(false);
+      setPassword("");
       setEnrolamiento(r);
       setCodigo("");
     } catch (err) {
-      setMensaje(err instanceof Error ? err.message : t("superadmin.seguridad.errorActivar"));
+      setPasswordMsg(err instanceof Error ? err.message : t("superadmin.seguridad.errorActivar"));
     } finally {
       setTrabajando(false);
     }
@@ -187,7 +198,13 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
           {estado.disponible && (
             <div className="flex flex-wrap gap-2">
               {!estado.inscrito && !enrolamiento && (
-                <Button size="sm" onClick={() => void enrolar()} disabled={trabajando}>
+                <Button size="sm" onClick={() => {
+                    setPasswordMsg(null);
+                    setPassword("");
+                    setPidePassword(true);
+                  }}
+                  disabled={trabajando}
+                >
                   {t(estado.pendiente ? "superadmin.seguridad.reiniciar" : "superadmin.seguridad.activar")}
                 </Button>
               )}
@@ -244,6 +261,33 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
           <DataTable etiqueta={t("superadmin.seguridad.bitacora")} columnas={columnas} filas={eventos} obtenerId={(ev) => ev.id} paginacion={paginacionSi(eventos, 15)} vacio={{ mensaje: t("superadmin.seguridad.bitacoraVacia") }} />
         </CardContent>
       </Card>
+
+      <FormDialog
+        open={pidePassword}
+        onOpenChange={(open) => !open && !trabajando && setPidePassword(false)}
+        titulo={t("superadmin.seguridad.passTitulo")}
+        subtitulo={t("superadmin.seguridad.passNota")}
+        footer={
+          <>
+            <Button type="button" variant="outline" onClick={() => setPidePassword(false)} disabled={trabajando}>
+              Cancelar
+            </Button>
+            <Button type="submit" form="form-mfa-password" disabled={trabajando}>
+              {t("superadmin.seguridad.passContinuar")}
+            </Button>
+          </>
+        }
+      >
+        <form id="form-mfa-password" onSubmit={(e) => void enrolar(e)} className="flex flex-col gap-1.5" noValidate>
+          <Label htmlFor="mfa-password">{t("superadmin.seguridad.pass")}</Label>
+          <Input id="mfa-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          {passwordMsg && (
+            <p role="alert" className="text-sm text-destructive">
+              {passwordMsg}
+            </p>
+          )}
+        </form>
+      </FormDialog>
 
       <FormDialog
         open={resetAbierto}

@@ -404,7 +404,8 @@ export const esquemaProblemaSalida = objeto({ resultado: enumerado(["problema", 
 export type ProblemaSalida = Inferir<typeof esquemaProblemaSalida>;
 
 /** `POST repartidor/orders/:id/llamar` — pide el telefono (auditado como evento `chofer_llamo`, max 5 por pedido). */
-export const esquemaLlamarSalida = objeto({ telefono: telefonoE164 });
+/** `telefonoAlterno`: el que el cliente dejó en el pedido, si dejó uno. */
+export const esquemaLlamarSalida = objeto({ telefono: telefonoE164, telefonoAlterno: opcional(telefonoE164) });
 export type LlamarSalida = Inferir<typeof esquemaLlamarSalida>;
 
 /** `GET repartidor/hoy` — solo lo suyo. */

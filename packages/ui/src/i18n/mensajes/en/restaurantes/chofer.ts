@@ -25,6 +25,7 @@ export const restaurantesChoferEn: Traduccion<typeof restaurantesChofer> = {
   "restaurantes.chofer.legado.errorSucursales": "Couldn't load the branches.",
   "restaurantes.chofer.llamar": "Call",
   "restaurantes.chofer.numeroInvalido": "The customer's number isn't valid. Let the manager know.",
+  "restaurantes.chofer.telefonoAlterno": "Other number they left: {telefono}",
   "restaurantes.chofer.errorNumero": "Couldn't get the customer's number.",
   "restaurantes.chofer.errorNumeroSinRed": "No connection: couldn't get the number.",
   "restaurantes.chofer.pendienteEnviado": "A delivery saved on your phone was sent.",

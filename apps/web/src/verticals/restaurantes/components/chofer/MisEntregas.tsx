@@ -242,8 +242,9 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
   async function llamar(e: EntregaChofer) {
     marcarEnCurso(e.id, "llamar");
     try {
-      const { telefono } = await pedirTelefonoCliente(http, apiBaseUrl, token, propertyId, e.id, nuevaLlaveIdempotencia());
+      const { telefono, telefonoAlterno } = await pedirTelefonoCliente(http, apiBaseUrl, token, propertyId, e.id, nuevaLlaveIdempotencia());
       const enlace = enlaceTelefono(telefono);
+      if (telefonoAlterno) notify.info(t("restaurantes.chofer.telefonoAlterno", { telefono: telefonoAlterno }));
       if (enlace) abrirTelefono(enlace);
       else notify.error(t("restaurantes.chofer.numeroInvalido"));
     } catch (err) {

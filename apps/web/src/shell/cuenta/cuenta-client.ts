@@ -240,8 +240,8 @@ export function clienteCuenta(vertical: VerticalCuenta) {
     },
 
     /** Devuelve la URL de Google a la que hay que navegar para vincular la cuenta. */
-    async iniciarVinculoGoogle(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, orgSlug: string): Promise<string> {
-      const r = await enviar<{ url: string }>(fetchImpl, `${apiBaseUrl}/auth/google/vincular/iniciar`, token, { orgSlug, vertical });
+    async iniciarVinculoGoogle(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, orgSlug: string, password: string): Promise<string> {
+      const r = await enviar<{ url: string }>(fetchImpl, `${apiBaseUrl}/auth/google/vincular/iniciar`, token, { orgSlug, vertical, password });
       return r.url;
     },
 
@@ -256,7 +256,7 @@ export function clienteCuenta(vertical: VerticalCuenta) {
     },
 
     /** Empieza el alta: el secreto llega UNA vez y no queda activo hasta confirmar un código. */
-    iniciarDosPasos: (fetchImpl: typeof fetch, apiBaseUrl: string, token: string) => enviarDosPasos<{ secret: string; otpauthUrl: string }>(fetchImpl, `${apiBaseUrl}/auth/2fa/setup`, token, {}),
+    iniciarDosPasos: (fetchImpl: typeof fetch, apiBaseUrl: string, token: string, password: string) => enviarDosPasos<{ secret: string; otpauthUrl: string }>(fetchImpl, `${apiBaseUrl}/auth/2fa/setup`, token, { password }),
 
     /** Activa; devuelve los códigos de recuperación (única vez). */
     confirmarDosPasos: async (fetchImpl: typeof fetch, apiBaseUrl: string, token: string, code: string) =>
