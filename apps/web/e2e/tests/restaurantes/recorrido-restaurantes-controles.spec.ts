@@ -176,7 +176,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await main(page).getByRole("button", { name: "Guardar" }).click();
     const [patch] = await esperarEscrituras(mock, { metodo: "PATCH", ruta: "/sucursales/" });
     expect(cuerpoDe(patch)).toMatchObject({ phone: "+529995550111" });
-    await expect(main(page).getByText("+529995550111")).toBeVisible();
+    await expect(main(page).getByText("999 555 0111")).toBeVisible();
     // Cancelar no escribe.
     await main(page).getByRole("button", { name: "Editar" }).click();
     await mock.limpiarRegistro();
