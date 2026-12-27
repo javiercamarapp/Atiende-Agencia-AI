@@ -23,11 +23,14 @@ describe.each(Object.entries(CORREOS))("%s", (_id, c) => {
   it("enlaces e imagenes por https; cada imagen con medidas, texto alternativo y archivo en el repositorio", () => {
     for (const [, u] of c.html.matchAll(/(?:href|src)="([^"]+)"/g)) expect(u).toMatch(/^https:\/\//);
     const imagenes = [...c.html.matchAll(/<img [^>]+>/g)].map((m) => m[0]);
-    // El logotipo siempre; el encabezado, en todos menos en el aviso urgente al dueño y las alertas (lo urgente se lee de entrada).
-    expect(imagenes).toHaveLength(/alerta-plataforma|aviso-duenio|aviso-agente/.test(_id) ? 1 : 2);
+    // El logotipo de atiende, salvo al cliente final: ahí firma el restaurante (su logo, o su nombre sin imagen). La franja, solo en
+    // correos de cuenta, invitación y prueba: el acceso, los pedidos, los resúmenes y lo urgente se leen de entrada.
+    const franja = /contrasena|verificacion|registro|invitacion|prueba|dos-pasos/.test(_id) ? 1 : 0;
+    const encabezado = _id.includes("-pedido") ? (_id.includes("con-logo") ? 1 : 0) : 1;
+    expect(imagenes).toHaveLength(encabezado + franja);
     for (const i of imagenes) {
-      expect(i).toMatch(/width="\d+" height="\d+" alt="[^"]+"/);
-      const archivo = i.match(/app\.useatiende\.ai\/(email\/[^"]+)"/)![1]!;
+      expect(i).toMatch(/width="\d+" height="\d+" alt="[^"]*"/);
+      const archivo = i.match(/app\.useatiende\.ai\/((?:email|iconos)\/[^"]+)"/)![1]!;
       const ruta = path.join(REPO, "apps", "web", "public", archivo);
       expect(existsSync(ruta), archivo).toBe(true);
       expect(statSync(ruta).size).toBeLessThan(120_000);

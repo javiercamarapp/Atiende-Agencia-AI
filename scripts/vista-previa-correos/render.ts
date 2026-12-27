@@ -17,7 +17,7 @@ mkdirSync(salida, { recursive: true });
 
 for (const [id, c] of Object.entries(CORREOS)) {
   // Al abrir el archivo a mano se ven las imagenes de este repositorio, no las publicadas.
-  writeFileSync(path.join(salida, `${id}.html`), c.html.replaceAll(`${ORIGEN}email/`, `file://${PUBLICO}/email/`).replaceAll(`${ORIGEN}fonts/`, `file://${PUBLICO}/fonts/`));
+  writeFileSync(path.join(salida, `${id}.html`), c.html.replaceAll(`${ORIGEN}email/`, `file://${PUBLICO}/email/`).replaceAll(`${ORIGEN}iconos/`, `file://${PUBLICO}/iconos/`).replaceAll(`${ORIGEN}fonts/`, `file://${PUBLICO}/fonts/`));
   writeFileSync(path.join(salida, `${id}.txt`), `Asunto: ${c.asunto}\n\n${c.texto}\n`);
 }
 
