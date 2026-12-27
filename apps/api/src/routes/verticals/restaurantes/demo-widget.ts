@@ -23,6 +23,7 @@ import { originAllowed, readJsonCapped, requestActor } from "../../../http-secur
 import type { AppDeps } from "../../../deps.ts";
 import { CupoPorClave } from "../../../cupo-por-clave.ts";
 import { consumirTopesEnSesionDeSistema } from "./rate-limit-sistema.ts";
+import { tramosDeSistema } from "./whatsapp-tramos.ts";
 
 interface DemoMessageBody {
   readonly session_id?: unknown;
@@ -139,25 +140,21 @@ export function restaurantesDemoWidgetRoutes(deps: AppDeps): Hono {
     });
     if ("respuesta" in previo) return previo.respuesta;
 
-    return turnos.usar(previo.organizationId, TURNOS_DE_DEMO.esperaMs, () =>
-      deps.engine.withAppSession({ userId: null }, async (db) => {
-        const repo = deps.restaurantesRepo(db);
-        const result = await runDemoWidgetTurn(
-          { repo, turnHandler: deps.turnHandler, ...(deps.privacidadRepo ? { privacy: deps.privacidadRepo(db) } : {}), ...(deps.handoffGate ? { handoffGate: deps.handoffGate(db) } : {}) },
-          { organizationId: previo.organizationId, sessionId, message: mensaje, propertyId: previo.propertyId, phone: previo.phone },
-        );
-        if (result.kind === "reply") {
-          const pedido = result.orderId ? await repo.findOrderById(previo.organizationId, result.orderId) : null;
-          return c.json({
-            tipo: "respuesta",
-            respuesta: result.reply,
-            escalado: result.escalated,
-            pedido: pedido ? { id: pedido.id, total: pedido.total, estado: pedido.status } : null,
-          });
-        }
-        return c.json({ tipo: result.kind, respuesta: result.mensaje, escalado: false, pedido: null });
-      }),
-    );
+    return turnos.usar(previo.organizationId, TURNOS_DE_DEMO.esperaMs, async () => {
+      const result = await runDemoWidgetTurn(
+        { tramos: tramosDeSistema(deps), turnHandler: deps.turnHandler },
+        { organizationId: previo.organizationId, sessionId, message: mensaje, propertyId: previo.propertyId, phone: previo.phone },
+      );
+      if (result.kind !== "reply") return c.json({ tipo: result.kind, respuesta: result.mensaje, escalado: false, pedido: null });
+      const { orderId } = result;
+      const pedido = orderId ? await deps.engine.withAppSession({ userId: null }, (db) => deps.restaurantesRepo(db).findOrderById(previo.organizationId, orderId)) : null;
+      return c.json({
+        tipo: "respuesta",
+        respuesta: result.reply,
+        escalado: result.escalated,
+        pedido: pedido ? { id: pedido.id, total: pedido.total, estado: pedido.status } : null,
+      });
+    });
   });
 
   return app;

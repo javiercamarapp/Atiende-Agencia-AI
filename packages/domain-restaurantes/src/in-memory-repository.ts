@@ -1630,6 +1630,13 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     });
   }
 
+  async renovarTurnoWhatsApp(organizationId: string, phoneHash: string, owner: string, leaseSeconds: number): Promise<boolean | null> {
+    const lease = this.whatsappLeases.get(`${organizationId}:${phoneHash}`);
+    if (!lease || lease.ownerMessageId !== owner) return false;
+    lease.lockedUntil = Math.max(lease.lockedUntil, Date.now() + leaseSeconds * 1000);
+    return true;
+  }
+
   async appendWhatsAppUserMessageOnce(organizationId: string, phone: string, message: ConversationMessage): Promise<readonly ConversationMessage[]> {
     return this.whatsappAppendTurn(organizationId, phone, [message], null, null, null);
   }

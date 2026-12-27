@@ -29,6 +29,9 @@ export interface WhatsAppTurnHandler {
     /** Turno ASINCRONO (cerebro v2 / `WHATSAPP_TURNO_ASINCRONO`): Meta ya recibio su 200 y la fase B corre con la vida extendida de la funcion. Con la marca
      * el tope del turno es SOLO `finTurnoMs` (el presupuesto corto por omision, pensado para el camino sincrono de 30 s, no aplica). Ausente = como siempre. */
     readonly turnoAsincrono?: true;
+    /** ¿Este turno sigue siendo de quien lo tomo? Lo pregunta cada tramo de base que se abre DESPUES de esperar al modelo (con el repositorio de ese tramo): si ya no lo es, el turno
+     * se corta con `TurnoPerdidoError` sin escribir nada mas. Ausente = no hay arrendamiento que cuidar (prueba del panel, evaluaciones). */
+    readonly sigueVigente?: (repo: RestaurantesRepository) => Promise<boolean>;
     /** Voz: el telefono solo lo dicto quien llama (la linea no lo dio). El turno atiende igual, pero las herramientas no leen ni tocan nada del titular de ese
      * numero (ver `AgentToolContext.phoneDeclared`). Lo fija el servidor, nunca el modelo. */
     readonly telefonoDictado?: boolean;

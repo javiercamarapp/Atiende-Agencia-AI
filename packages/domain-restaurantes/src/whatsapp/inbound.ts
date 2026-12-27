@@ -20,7 +20,8 @@ import type { HandoffAgentGate } from "../conversaciones/repository.ts";
 import type { WhatsAppTurnHandler } from "./turn-handler.ts";
 import { PM_COPY } from "./perfil-pm.ts";
 import { TEXTO_BOTONES_APARTE, cabeEnMensajeInteractivo, construirBotonesDeConfirmacion, contenidoDeMensajeConToque, dentroDeVentanaDeServicio } from "./botones-confirmacion.ts";
-import { resolverCuerpoConNotaDeVoz, type TranscripcionDeEntrada } from "./nota-de-voz.ts";
+import { avisarTopeDeOrganizacion, cobrarTopesDeNotaDeVoz, descargarYTranscribir, type TranscripcionDeEntrada } from "./nota-de-voz.ts";
+import { ArrendamientoDeTurno, TurnoPerdidoError, comoTramos, type PuertosDeTramo, type TramosDeTurno } from "./turno-por-tramos.ts";
 import { CLASE_FALLA_DEL_SISTEMA, claseErrorTurno } from "../alertas-duenio/timeouts-agente.ts";
 import { resolverZonaHorariaNegocio } from "@atiende/core-tenancy";
 import { aperturaConExcepciones, fechaAnterior, fechaLocal, horaLegible, type EstadoApertura } from "../horarios.ts";
@@ -48,11 +49,10 @@ export interface InboundMessageOutcome {
 }
 
 /**
- * Procesa UN mensaje entrante de WhatsApp de punta a punta: dedupe -> lease ->
- * append del mensaje del usuario (a salvo aunque el turn handler tarde) -> memoria de
- * cliente -> turno (inyectado, ver turn-handler.ts) -> append de la respuesta ->
- * liberar el lease. Cualquier fallo se marca explícitamente como reintentable o no,
- * nunca se pierde en silencio — mismo contrato que el origen.
+ * Procesa UN mensaje entrante de WhatsApp de punta a punta (recepcion + una sola pasada de respuesta): dedupe -> arrendamiento -> append del mensaje del
+ * usuario (a salvo aunque el turno falle) -> turno (inyectado, ver turn-handler.ts) -> append de la respuesta -> soltar. Cada paso con base es un tramo corto
+ * (`turno-por-tramos.ts`); el turno corre sin transaccion. Con la conversacion ocupada no espera: pide reintento. Cualquier fallo se marca explicitamente como
+ * reintentable o no, nunca se pierde en silencio.
  */
 /** Turnos del agente que un mismo telefono puede consumir por ventana antes de que se le deje de contestar con el modelo. Un pedido normal usa unos 6-12. */
 /** Tope de caracteres de UN mensaje de cliente que llega al historial y al modelo. Un pedido real mide decenas de caracteres; un mensaje de miles ("quiero tacos por favor por favor ...") solo
@@ -184,7 +184,7 @@ async function agenteApagadoEnSucursal(repo: RestaurantesRepository, propertyId:
 const ahoraIso = (): string => new Date().toISOString();
 
 export async function handleInboundWhatsAppMessage(
-  repo: RestaurantesRepository,
+  base: RestaurantesRepository | TramosDeTurno,
   turnHandler: WhatsAppTurnHandler,
   args: {
     readonly organizationId: string;
@@ -217,165 +217,32 @@ export async function handleInboundWhatsAppMessage(
     readonly finFuncionMs?: number;
   },
 ): Promise<InboundMessageOutcome> {
-  const { organizationId, messageId, phone, phoneNumberId, propertyId, handoffGate, privacy } = args;
-  const deliverReply = args.deliverReply !== false;
-  const phoneHash = actorHash(phone);
-
-  const claimed = await repo.claimWhatsAppMessage(organizationId, messageId, phoneHash);
-  // Meta delivery es at-least-once; un id ya procesado/en curso se acusa sin reprocesar.
-  if (!claimed) return { ok: true, retryable: false };
-
-  const lease = await repo.claimWhatsAppConversation(organizationId, phoneHash, messageId, 120);
-  if (!lease) {
-    await repo.markInboundEventFailed(organizationId, messageId, "ConversationBusy");
-    return { ok: false, retryable: true };
-  }
-
-  try {
-    // Hallazgo de revisores (19-sep-2026, mismo defecto que expuso PR #158 en los
-    // 3 turn handlers): TODO este bloque corre en la ÚNICA transacción del
-    // request (`ManagedPostgresEngine.withAppSession`, un solo `begin ... commit`).
-    // Si `turnHandler.handleInboundMessage`, `appendWhatsAppUserMessageOnce`,
-    // `whatsappAppendTurn` o `enqueueMessagingOutbox` lanzan un error real de
-    // Postgres (SQLSTATE, no un `throw` de negocio), la transacción queda
-    // ABORTADA (25P02) — sin `SAVEPOINT`, el `catch` de abajo reutilizaría esa
-    // MISMA sesión abortada para `finishWhatsAppMessage(..., "failed", ...)`, esa
-    // llamada fallaría también con 25P02, el error escaparía sin marcar nada, el
-    // `COMMIT` de `withAppSession` lanzaría `AbortedTransactionCommitError` -> 500
-    // a Meta -> reintentos sin tope que re-corren el turno completo del LLM
-    // (gasto real) mientras el cliente nunca recibe respuesta. `runWithRowSavepoint`
-    // (mismo helper que ya protege `executeToolCall` en turn-handler.ts) deja la
-    // sesión UTILIZABLE de nuevo antes de repropagar, para que el `catch` de abajo
-    // sí pueda registrar el fallo.
-    return await repo.runWithRowSavepoint(async () => {
-      const body = limitarLargoDelMensaje(await resolverCuerpoConNotaDeVoz(repo, { organizationId, phone, body: args.body, transcripcion: args.transcripcion }));
-      const userMessage: ConversationMessage = { role: "user", content: contenidoDeMensajeConToque(redactSensitiveInfo(sanearTexto(body)), args.botonId), at: ahoraIso() };
-      const messagesAfterUser = await repo.appendWhatsAppUserMessageOnce(organizationId, phone, userMessage);
-
-      // PM PR-9 -- derechos ARCO: fast-path determinista ANTES del LLM (el modelo nunca improvisa
-      // una respuesta legal ni depende de "acordarse" de registrar la solicitud). La identidad es
-      // el telefono que escribe (Meta lo autentica), nunca texto del mensaje. `null` = no es ARCO
-      // (o la base no tiene la migracion 030): el turno sigue como antes. Corre tambien con una toma
-      // de handoff abierta: es una obligacion legal y solo responde a frases explicitas de ARCO.
-      // Un mensaje que mezcla ARCO con otro motivo de alto riesgo (alergia, cobro, queja...) NO toma el
-      // fast-path: pasa al agente, cuyo clasificador de #226 escala al equipo con el texto completo.
-      const arco = privacy && !matchesHighRiskOtherThan(body, "privacidad_arco") ? await runArcoFastPath(privacy, organizationId, phone, body, "whatsapp") : null;
-
-      // R-21: con una toma de handoff abierta (pendiente o tomada) el agente calla; el mensaje del cliente ya
-      // quedo guardado en el historial para quien atiende la conversacion.
-      if (handoffGate && !arco) {
-        const handoff = await handoffGate.estadoParaAgente(organizationId, phone);
-        if (handoff && !(await siAlResumenConTomaPendiente(repo, organizationId, phone, body, handoff, handoffGate))) {
-          // PM PR-2 (coexistencia): con la toma abierta por el eco de la app el asistente calla y el panel se entera de que el cliente escribio (el mensaje ya quedo guardado). Un fallo del aviso nunca afecta el turno.
-          if (handoff === "tomada" && handoffGate.avisarClienteConTomaDeApp) await handoffGate.avisarClienteConTomaDeApp(organizationId, phone).catch(() => undefined);
-          // Paquete C (G7-8-10): con la toma pendiente por OTRO motivo (cambio, cancelacion...) una queja con detalle no puede quedarse sin su aviso `queja`.
-          if (handoff === "pendiente") await avisarQuejaConTomaPendiente(repo, { organizationId, phone, body, messageId, propertyId: propertyId ?? null });
-          const acuseBase = handoff === "pendiente" && handoffGate.acusePendiente ? await handoffGate.acusePendiente(organizationId, phone, ACUSE_PENDIENTE_ESPERA_MIN, ACUSE_PENDIENTE_REPETIR_MIN) : false;
-          // R16: con la toma pendiente SIEMPRE se contesta (la base solo marca el acuse "oficial"); con la toma tomada atiende la persona y el bot calla.
-          const textoEstado = handoff === "pendiente" && handoffGate.acusePendiente !== undefined ? await estadoDePedidoParaToma(repo, organizationId, phone, body, propertyId) : null;
-          const permitido = textoEstado !== null || (handoff === "pendiente" && handoffGate.acusePendiente !== undefined ? await recordatorioPermitido(repo, organizationId, phone) : false);
-          const acuse = permitido && (textoEstado !== null || acuseBase || !(await agenteApagadoEnSucursal(repo, propertyId)));
-          const textoAcuse = textoEstado !== null ? textoEstado : acuse ? textoParaTomaPendiente(body, acuseBase, acuseBase ? await textoDelAcuse(repo, organizationId, propertyId) : ACUSE_HANDOFF_PENDIENTE) : ACUSE_HANDOFF_PENDIENTE;
-          if (acuse) {
-            await repo.whatsappAppendTurn(organizationId, phone, [{ role: "assistant", content: textoAcuse, at: ahoraIso() }], null, null, null);
-            if (deliverReply) {
-              await repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.inbound_reply", `inbound-reply:${messageId}`, {
-                to: phone,
-                phone_number_id: phoneNumberId,
-                body: textoAcuse,
-                transaccional: true,
-              });
-            }
-          }
-          await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, "processed", null);
-          return acuse ? { ok: true, retryable: false, reply: textoAcuse, orderId: null, escalated: false } : { ok: true, retryable: false };
-        }
-      }
-
-      // Tope por REMITENTE antes del LLM: cada mensaje de un mismo telefono es un turno pagado, y el unico tope del webhook es por NUMERO de la
-      // sucursal (compartido por todos sus clientes). Pasado el tope no se llama al modelo: se avisa UNA vez por ventana y despues se calla (el
-      // mensaje ya quedo en el historial para quien atienda). El ARCO (obligacion legal) no se limita.
-      // Interruptor duro de la sucursal (053): antes del limite y del modelo, sin costo de IA. El ARCO (obligacion legal) corre aunque el agente este apagado.
-      const apagado = arco ? null : await decisionAgenteApagado(repo, organizationId, phone, propertyId, handoffGate !== undefined);
-      if (apagado === "callar") {
-        await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, "processed", null);
-        return { ok: true, retryable: false };
-      }
-      const limite = arco || apagado ? null : await limiteDeRemitente(repo, organizationId, phone);
-      if (limite === "callar") {
-        await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, "processed", null);
-        return { ok: true, retryable: false };
-      }
-
-      // Un sticker (el «gracias» de siempre) tras un pedido ya cerrado no se contesta: el mensaje queda en el historial y procesado.
-      if (!arco && limite === null && (await stickerSobraTrasPedidoCerrado(repo, organizationId, phone, body))) {
-        await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, "processed", null);
-        return { ok: true, retryable: false };
-      }
-
-      const turn = arco
-        ? { reply: arco.reply, orderId: null, propertyId: propertyId ?? null }
-        : apagado
-          ? { reply: AGENTE_APAGADO_TEXTO, orderId: null, propertyId: propertyId ?? null, escalacion: { motivo: MOTIVO_AGENTE_APAGADO } }
-          : limite === "avisar"
-            ? { reply: REMITENTE_EXCEDIDO_TEXTO, orderId: null, propertyId: propertyId ?? null }
-            : await turnHandler.handleInboundMessage({
-                organizationId,
-                phone,
-                messages: messagesAfterUser,
-                customer: await lookupCustomerConPedidoReciente(repo, organizationId, phone),
-                propertyId: propertyId ?? null,
-                messageId,
-                ...(args.finFuncionMs !== undefined ? { finTurnoMs: args.finFuncionMs - MARGEN_CIERRE_TURNO_MS } : {}),
-              });
-
-      // PM PR-2 (carrera): el personal pudo contestar desde la app MIENTRAS el modelo pensaba (la toma por eco se abrio en otra transaccion). Se vuelve a mirar justo antes de enviar:
-      // si la toma ya es de la app, la respuesta del asistente se descarta (el mensaje del cliente y el del personal ya estan en el hilo) y el panel se entera. Un turno que creo un pedido o escalo se entrega igual.
-      if (!arco && !apagado && limite === null && !turn.orderId && !turn.escalacion && !turn.accionMutante && handoffGate?.tomaPorEcoDeApp && (await handoffGate.tomaPorEcoDeApp(organizationId, phone).catch(() => false))) {
-        if (handoffGate.avisarClienteConTomaDeApp) await handoffGate.avisarClienteConTomaDeApp(organizationId, phone).catch(() => undefined);
-        await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, "processed", null);
-        return { ok: true, retryable: false };
-      }
-
-      // PM PR-9 -- aviso de privacidad simplificado + "asistente virtual" en el PRIMER mensaje de
-      // cada telefono (y de nuevo cuando se sube la version del aviso). La entrega queda registrada
-      // en la misma transaccion; si el turno falla, el registro se revierte con el savepoint y el
-      // reintento vuelve a anteponerlo. Base sin migrar: se usa "primer mensaje de la conversacion".
-      let reply = turn.reply;
-      if (privacy) {
-        const config = await privacy.getPrivacyConfig(organizationId);
-        const claimed = await privacy.claimPrivacyNotice(organizationId, phoneHash, "whatsapp", config.noticeVersion);
-        // Lo que el personal escribio desde la app (eco) no es una respuesta del asistente: no cuenta como «ya hubo contacto» para el aviso de privacidad.
-        const isFirstContact = claimed ?? messagesAfterUser.filter((m) => m.autor !== "humano_app").length === 1;
-        if (isFirstContact) reply = composeWithPrivacyNotice(privacyNoticeWhatsApp(config), reply);
-      }
-
-      const assistantMessage: ConversationMessage = { role: "assistant", content: reply, ...(turn.orderId ? { pedidoCreado: true as const } : {}), at: ahoraIso(), ...(turn.herramientas?.length ? { herramientas: turn.herramientas } : {}) };
-      await repo.whatsappAppendTurn(organizationId, phone, [assistantMessage], turn.orderId ? "completed" : "active", turn.orderId, turn.propertyId);
-
-      // R-21: el agente pidio una persona -> abre la toma de handoff (misma transaccion que la conversacion).
-      const abreToma = Boolean(turn.escalacion && handoffGate && (await escalacionAbreToma(repo, organizationId, phone, turn, messagesAfterUser)));
-      if (turn.escalacion && handoffGate && abreToma) {
-        await handoffGate.solicitarHumano({ organizationId, propertyId: turn.propertyId ?? propertyId ?? null, phone, motivo: turn.escalacion.motivo });
-      }
-
-      // Encola el envío REAL de la respuesta — antes de este cambio, `outcome.reply`
-      // solo se guardaba en el historial de la conversación y nunca llegaba de
-      // verdad al cliente (ver @atiende/whatsapp-gateway/README.md).
-      if (deliverReply) {
-        await encolarRespuesta(repo, organizationId, { messageId, sufijo: "", phone, phoneNumberId, reply, confirmacion: turn.pedirConfirmacion, recibidoEnMs: args.recibidoEnMs });
-        if (turn.pedirUbicacion) await encolarSolicitudUbicacion(repo, organizationId, `inbound-ubicacion:${messageId}`, phone, phoneNumberId);
-      }
-
-      // QA-PM-R6-whatsapp-02: un turno que termino en «problema tecnico» (LLM sin credito, proveedor caido) responde y queda procesado, pero cuenta como FALLO para la alerta de racha.
-      await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, "processed", turn.escalacion?.motivo === "falla_sistema" ? CLASE_FALLA_DEL_SISTEMA : null);
-      return { ok: true, retryable: false, reply, orderId: turn.orderId ?? null, escalated: abreToma };
-    });
-  } catch (err) {
-    const errorClass = claseErrorTurno(err);
-    await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, "failed", errorClass);
-    return { ok: false, retryable: true };
-  }
+  const tramos = comoTramos(base, { ...(args.privacy ? { privacy: args.privacy } : {}), ...(args.handoffGate ? { handoffGate: args.handoffGate } : {}) });
+  const recepcion = await recibirMensajeConEspera(tramos, {
+    organizationId: args.organizationId,
+    messageId: args.messageId,
+    phone: args.phone,
+    body: args.body,
+    ...(args.transcripcion ? { transcripcion: args.transcripcion } : {}),
+    ...(args.botonId ? { botonId: args.botonId } : {}),
+    leaseSegundos: LEASE_TURNO_ASINCRONO_SEGUNDOS,
+    siOcupado: "reintentar",
+  });
+  if (recepcion.estado === "duplicado") return { ok: true, retryable: false };
+  if (recepcion.estado !== "responder") return { ok: false, retryable: true };
+  return responderTrasEspera(tramos, turnHandler, {
+    organizationId: args.organizationId,
+    messageId: args.messageId,
+    phone: args.phone,
+    phoneNumberId: args.phoneNumberId,
+    propertyId: args.propertyId ?? null,
+    deliverReply: args.deliverReply !== false,
+    turno: recepcion.turno,
+    desdeUsuario: recepcion.desdeUsuario,
+    maxPasadas: 1,
+    ...(args.finFuncionMs !== undefined ? { finFuncionMs: args.finFuncionMs } : {}),
+    ...(args.recibidoEnMs !== undefined ? { recibidoEnMs: args.recibidoEnMs } : {}),
+  });
 }
 
 /**
@@ -395,7 +262,7 @@ async function encolarRespuesta(
   // R11-12: Meta rechaza (no reintentable) un texto de mas de 4096 caracteres. Una respuesta larga sale en partes <= 4000: la primera conserva la llave de siempre
   // (`inbound-reply:<id>`) y las siguientes llevan `:<n>`. Las llaves son deterministas: el reintento del webhook ya no llega aqui (dedupe por message.id) y, si una
   // llave se re-encolara, el outbox no crea fila nueva (la reescribe solo mientras esta pending/failed). Si la misma llave base se re-encolara con OTRO numero de
-  // partes quedarian partes huerfanas de la primera tanda; hoy no ocurre porque todo el encolado va en la transaccion unica del webhook.
+  // partes quedarian partes huerfanas de la primera tanda; hoy no ocurre porque todo el encolado de una respuesta va en un solo tramo.
   // ORDEN DE SALIDA: las partes se encolan EN ORDEN (p0, p1, ..., y por ultimo el aviso de botones) y el claim las ofrece por `created_at`. `enqueue_messaging_outbox` fija
   // `created_at = clock_timestamp()` (migracion 088) para que filas de la MISMA transaccion queden estrictamente ordenadas; sin esa migracion `created_at` es el
   // inicio de la transaccion, el desempate es el uuid al azar y las partes pueden llegar revueltas. Limite que no cierra: si la parte n falla y espera su reintento, la n+1 puede salir antes.
@@ -675,24 +542,27 @@ export function esperaEfectivaMs(esperaSegundos: number, transcurridoMs: number)
 }
 
 /**
- * La fase B fallo de forma detectable (la transaccion no pudo confirmar): su `failed` quedo revertido con ella y el mensaje seguia en
+ * La fase B fallo de forma detectable y ni siquiera pudo marcarlo (la base no respondio): el mensaje seguia en
  * 'processing' con el turno tomado. En una transaccion NUEVA se marca `failed` y se suelta el turno para que el reintento de Meta lo reclame
  * y los mensajes que lleguen no se absorban sin respuesta. Si la funcion muere por timeout esto no corre: ahi manda el vencimiento del lease.
  */
 export async function liberarTurnoTrasFalloDeFaseB(
   repo: RestaurantesRepository,
-  args: { readonly organizationId: string; readonly messageId: string; readonly phone: string },
+  args: { readonly organizationId: string; readonly messageId: string; readonly phone: string; readonly turno?: ArrendamientoDeTurno },
 ): Promise<void> {
+  await args.turno?.soltar(repo);
   await repo.finishWhatsAppMessage(args.organizationId, args.messageId, actorHash(args.phone), "failed", "FaseBFallo");
 }
 
 export type RecepcionConEspera =
-  /** Ya reclamado o procesado (Meta entrega al menos una vez): nada que hacer. */
+  /** Ya reclamado o procesado (Meta entrega al menos una vez): nada que hacer. Si quien lo reclamo murio a la mitad, lo retoma el barredor de turnos huerfanos. */
   | { readonly estado: "duplicado" }
   /** Otro mensaje de este telefono tiene el turno de responder y vera este texto en el historial. */
   | { readonly estado: "absorbido" }
-  /** Este mensaje tiene el turno: hay que esperar y llamar a `responderTrasEspera`. */
-  | { readonly estado: "responder" }
+  /** Este mensaje tiene el turno: hay que esperar y llamar a `responderTrasEspera` con este mismo arrendamiento. `desdeUsuario` = cuantos mensajes del cliente habia antes. */
+  | { readonly estado: "responder"; readonly turno: ArrendamientoDeTurno; readonly desdeUsuario: number }
+  /** Solo con `siOcupado: "reintentar"`: otro tiene la conversacion; el mensaje no se guardo y quien llama debe reintentar. */
+  | { readonly estado: "ocupado" }
   /** Fallo real: Meta debe reintentar. */
   | { readonly estado: "fallo"; readonly retryable: true };
 
@@ -707,12 +577,18 @@ export function mensajesSinResponder(messages: readonly ConversationMessage[]): 
   return messages.slice(ultimaRespuesta + 1).filter((m) => m.role === "user");
 }
 
-/** Cuantos mensajes del cliente hay ANTES de la ultima respuesta del agente (los que ya tuvieron su turno). */
+/** Cuantos mensajes del cliente ya tuvieron su turno: hasta el que vio la ultima respuesta (`hasta`) o, si esa respuesta no lo dice (anterior a esa marca, o de una persona),
+ * todos los de antes. Con la marca, uno que llego mientras el modelo pensaba no se da por contestado aunque este guardado antes de la respuesta. */
 export function usuariosRespondidos(messages: readonly ConversationMessage[]): number {
   let ultimaRespuesta = -1;
   messages.forEach((m, i) => {
     if (m.role === "assistant") ultimaRespuesta = i;
   });
+  const hasta = messages[ultimaRespuesta]?.hasta;
+  if (hasta !== undefined) {
+    const visto = messages.findLastIndex((m) => m.role === "user" && m.wamid === hasta);
+    if (visto >= 0) ultimaRespuesta = visto;
+  }
   return messages.slice(0, ultimaRespuesta + 1).filter((m) => m.role === "user").length;
 }
 
@@ -737,11 +613,25 @@ export function analizarHistorial(
       resto.push(m);
     }
   }
+  // Una nota de voz se guarda cuando termina su transcripcion: el modelo la ve en el orden en que el cliente la mando.
+  if (pendientes.every((m) => m.at !== undefined)) pendientes.sort((a, b) => a.at!.localeCompare(b.at!));
   return { pendientes, vista: [...resto, ...pendientes], totalUsuarios: ordinal };
 }
 
+/** Ordinal (entre los mensajes del cliente) del mensaje con ese wamid, o -1. */
+function ordinalDeUsuario(messages: readonly ConversationMessage[], wamid: string): number {
+  return messages.filter((m) => m.role === "user").findIndex((m) => m.wamid === wamid);
+}
+
+const leerHistorial = (repo: RestaurantesRepository, organizationId: string, phone: string) => repo.whatsappAppendTurn(organizationId, phone, [], null, null, null);
+
+/**
+ * Fase A: registra el mensaje y toma el turno de responder. Una sola transaccion corta; con nota de voz son dos, con la descarga y la transcripcion EN MEDIO, sin ninguna abierta.
+ *
+ * Orden de candados (igual en todos los tramos, para que dos no se esperen en circulo): mensaje -> arrendamiento -> conversacion.
+ */
 export async function recibirMensajeConEspera(
-  repo: RestaurantesRepository,
+  base: RestaurantesRepository | TramosDeTurno,
   args: {
     readonly organizationId: string;
     readonly messageId: string;
@@ -751,39 +641,213 @@ export async function recibirMensajeConEspera(
     readonly botonId?: string;
     /** Vigencia del turno de responder; por omision `LEASE_RAFAGA_SEGUNDOS`. El modo asincrono pasa `LEASE_TURNO_ASINCRONO_SEGUNDOS`. */
     readonly leaseSegundos?: number;
+    /** Con la conversacion ocupada: `absorber` (por omision) guarda el mensaje para que lo conteste quien tiene el turno; `reintentar` no guarda nada y devuelve `ocupado`. */
+    readonly siOcupado?: "absorber" | "reintentar";
   },
 ): Promise<RecepcionConEspera> {
-  const { organizationId, messageId, phone } = args;
+  const { organizationId, messageId, phone, transcripcion } = args;
+  const tramos = comoTramos(base);
   const phoneHash = actorHash(phone);
-  const claimed = await repo.claimWhatsAppMessage(organizationId, messageId, phoneHash);
-  if (!claimed) return { estado: "duplicado" };
-  try {
-    return await repo.runWithRowSavepoint(async (): Promise<RecepcionConEspera> => {
-      const body = limitarLargoDelMensaje(await resolverCuerpoConNotaDeVoz(repo, { organizationId, phone, body: args.body, transcripcion: args.transcripcion }));
-      await repo.appendWhatsAppUserMessageOnce(organizationId, phone, { role: "user", content: contenidoDeMensajeConToque(redactSensitiveInfo(sanearTexto(body)), args.botonId), at: ahoraIso() });
-      const turno = await repo.claimWhatsAppConversation(organizationId, phoneHash, messageId, args.leaseSegundos ?? LEASE_RAFAGA_SEGUNDOS);
-      if (!turno) {
+  const recibidoAt = ahoraIso();
+  const nuevoTurno = () => new ArrendamientoDeTurno(organizationId, phoneHash, messageId, args.leaseSegundos ?? LEASE_RAFAGA_SEGUNDOS);
+
+  /** Con el mensaje ya reclamado y su texto en la mano. */
+  const registrar = (repo: RestaurantesRepository, texto: string, turno: ArrendamientoDeTurno): Promise<RecepcionConEspera> =>
+    repo.runWithRowSavepoint(async (): Promise<RecepcionConEspera> => {
+      const tomado = await turno.tomar(repo);
+      if (!tomado && args.siOcupado === "reintentar") {
+        await repo.markInboundEventFailed(organizationId, messageId, "ConversationBusy");
+        return { estado: "ocupado" };
+      }
+      // Un reintento (el turno anterior fallo o murio despues de guardar el mensaje) no lo repite en el hilo.
+      let historial = await leerHistorial(repo, organizationId, phone);
+      if (ordinalDeUsuario(historial, messageId) < 0) {
+        historial = await repo.appendWhatsAppUserMessageOnce(organizationId, phone, {
+          role: "user",
+          content: contenidoDeMensajeConToque(redactSensitiveInfo(sanearTexto(limitarLargoDelMensaje(texto))), args.botonId),
+          at: recibidoAt,
+          wamid: messageId,
+        });
+      }
+      if (!tomado) {
         await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, "processed", null);
         return { estado: "absorbido" };
       }
-      return { estado: "responder" };
+      return { estado: "responder", turno, desdeUsuario: Math.max(0, ordinalDeUsuario(historial, messageId)) };
     });
-  } catch {
-    // Mismo contrato que el camino sin espera: el fallo se marca y Meta reintenta (el append quedo revertido por el savepoint).
+
+  const recibir = (texto: string): Promise<RecepcionConEspera> =>
+    tramos.tramo(async ({ repo }) => {
+      if (!(await repo.claimWhatsAppMessage(organizationId, messageId, phoneHash))) return { estado: "duplicado" };
+      const turno = nuevoTurno();
+      try {
+        return await registrar(repo, texto, turno);
+      } catch {
+        // El fallo se marca y Meta reintenta (lo escrito, arrendamiento incluido, quedo revertido por el savepoint; se suelta de todos modos por si no hay transaccion real).
+        await turno.soltar(repo);
+        await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, "failed", "RecepcionConEsperaFallo");
+        return { estado: "fallo", retryable: true };
+      }
+    });
+
+  if (!transcripcion) return recibir(args.body);
+
+  // Nota de voz: mientras se transcribe el mensaje queda «sin recibir» (`failed`, con la clase que solo reintenta Meta). Si el proceso muere ahi, Meta no tuvo su 200 y el reintento
+  // empieza de cero; una segunda entrega simultanea la descarta el reclamo de `recibir`.
+  const previa = await tramos.tramo(async ({ repo }) => {
+    if (!(await repo.claimWhatsAppMessage(organizationId, messageId, phoneHash))) return null;
+    const tope = await cobrarTopesDeNotaDeVoz(repo, { organizationId, phone });
     await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, "failed", "RecepcionConEsperaFallo");
-    return { estado: "fallo", retryable: true };
-  }
+    return { tope };
+  });
+  if (!previa) return { estado: "duplicado" };
+  if (previa.tope) await avisarTopeDeOrganizacion(previa.tope, transcripcion.alTopeDeOrganizacion);
+  const nota = previa.tope ?? (await descargarYTranscribir(transcripcion.puerto, { organizationId, audio: transcripcion.audio }));
+  return recibir(nota.ok ? nota.texto : args.body);
 }
 
+type RespuestaDelTurno = Awaited<ReturnType<WhatsAppTurnHandler["handleInboundMessage"]>>;
+type ClienteDelTurno = Awaited<ReturnType<typeof lookupCustomerConPedidoReciente>>;
+
+interface ContextoDePasada {
+  readonly organizationId: string;
+  readonly phone: string;
+  readonly phoneHash: string;
+  readonly phoneNumberId: string;
+  readonly propertyId: string | null;
+  readonly deliverReply: boolean;
+  readonly messageId: string;
+  /** `""` en la primera pasada; `:p2`, `:p3` en las siguientes (llaves de idempotencia del envio). */
+  readonly sufijo: string;
+  /** Lo pendiente de contestar, en un solo texto. */
+  readonly texto: string;
+  readonly historial: readonly ConversationMessage[];
+  /** wamid del ultimo mensaje del cliente que ve esta pasada. */
+  readonly hasta: string | undefined;
+  readonly recibidoEnMs: number | undefined;
+}
+
+type DecisionPrevia =
+  /** Ya quedo resuelto sin modelo. `silencio` = lo pendiente es de una persona (o no se contesta): no hay mas pasadas. */
+  | { readonly tipo: "resuelto"; readonly salida: InboundMessageOutcome; readonly silencio: boolean }
+  /** Hay que preguntarle al agente, ya fuera de esta transaccion. */
+  | { readonly tipo: "modelo"; readonly customer: ClienteDelTurno };
+
+/** Todo lo que se decide ANTES del modelo, en el primer tramo de la pasada: derechos ARCO, toma de una persona, agente apagado, sticker y tope por remitente. */
+async function decidirAntesDelModelo(p: PuertosDeTramo, c: ContextoDePasada): Promise<DecisionPrevia> {
+  const { repo, privacy, handoffGate } = p;
+  const { organizationId, phone, propertyId, texto } = c;
+  const callado = { tipo: "resuelto", salida: { ok: true, retryable: false }, silencio: true } as const;
+  // PM PR-9 -- derechos ARCO: fast-path determinista ANTES del LLM (el modelo nunca improvisa una respuesta legal ni depende de "acordarse" de registrar la
+  // solicitud). La identidad es el telefono que escribe (Meta lo autentica), nunca texto del mensaje. `null` = no es ARCO (o la base no tiene la migracion 030).
+  // Corre tambien con una toma de handoff abierta: es una obligacion legal y solo responde a frases explicitas de ARCO. Un mensaje que mezcla ARCO con otro motivo
+  // de alto riesgo (alergia, cobro, queja...) NO toma el fast-path: pasa al agente, cuyo clasificador de #226 escala al equipo con el texto completo.
+  const arco = privacy && !matchesHighRiskOtherThan(texto, "privacidad_arco") ? await runArcoFastPath(privacy, organizationId, phone, texto, "whatsapp") : null;
+  if (arco) return { tipo: "resuelto", salida: await guardarRespuesta(p, c, { reply: arco.reply, orderId: null, propertyId }), silencio: false };
+
+  // R-21: con una toma de handoff abierta (pendiente o tomada) el agente calla; el mensaje del cliente ya quedo guardado en el historial para quien atiende.
+  if (handoffGate) {
+    const handoff = await handoffGate.estadoParaAgente(organizationId, phone);
+    if (handoff && !(await siAlResumenConTomaPendiente(repo, organizationId, phone, texto, handoff, handoffGate))) {
+      // PM PR-2 (coexistencia): toma abierta por el eco de la app -> el asistente calla y el panel se entera de que el cliente escribio. Un fallo del aviso nunca afecta el turno.
+      if (handoff === "tomada" && handoffGate.avisarClienteConTomaDeApp) await handoffGate.avisarClienteConTomaDeApp(organizationId, phone).catch(() => undefined);
+      // Paquete C (G7-8-10): con la toma pendiente por OTRO motivo (cambio, cancelacion...) una queja con detalle no puede quedarse sin su aviso `queja`.
+      if (handoff === "pendiente") await avisarQuejaConTomaPendiente(repo, { organizationId, phone, body: texto, messageId: `${c.messageId}${c.sufijo}`, propertyId });
+      const acuseBase = handoff === "pendiente" && handoffGate.acusePendiente ? await handoffGate.acusePendiente(organizationId, phone, ACUSE_PENDIENTE_ESPERA_MIN, ACUSE_PENDIENTE_REPETIR_MIN) : false;
+      // R16: con la toma pendiente SIEMPRE se contesta (la base solo marca el acuse "oficial"); con la toma tomada atiende la persona y el bot calla.
+      const textoEstado = handoff === "pendiente" && handoffGate.acusePendiente ? await estadoDePedidoParaToma(repo, organizationId, phone, texto, propertyId) : null;
+      const permitido = textoEstado !== null || (handoff === "pendiente" && handoffGate.acusePendiente ? await recordatorioPermitido(repo, organizationId, phone) : false);
+      if (!permitido || (textoEstado === null && !acuseBase && (await agenteApagadoEnSucursal(repo, propertyId)))) return callado;
+      const textoAcuse = textoEstado ?? textoParaTomaPendiente(texto, acuseBase, acuseBase ? await textoDelAcuse(repo, organizationId, propertyId) : ACUSE_HANDOFF_PENDIENTE);
+      await repo.whatsappAppendTurn(organizationId, phone, [{ role: "assistant", content: textoAcuse, at: ahoraIso(), ...(c.hasta ? { hasta: c.hasta } : {}) }], null, null, null);
+      if (c.deliverReply) {
+        await repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.inbound_reply", `inbound-reply:${c.messageId}${c.sufijo}`, {
+          to: phone,
+          phone_number_id: c.phoneNumberId,
+          body: textoAcuse,
+          transaccional: true,
+        });
+      }
+      return { tipo: "resuelto", salida: { ok: true, retryable: false, reply: textoAcuse, orderId: null, escalated: false }, silencio: true };
+    }
+  }
+
+  // Interruptor duro de la sucursal (053): antes del limite y del modelo, sin costo de IA. Texto fijo + toma de handoff; las pasadas siguientes las calla la propia toma abierta.
+  const apagado = await decisionAgenteApagado(repo, organizationId, phone, propertyId, handoffGate !== undefined);
+  if (apagado === "callar") return callado;
+  if (apagado) {
+    return { tipo: "resuelto", salida: await guardarRespuesta(p, c, { reply: AGENTE_APAGADO_TEXTO, orderId: null, propertyId, escalacion: { motivo: MOTIVO_AGENTE_APAGADO } }), silencio: false };
+  }
+  // Un sticker (el «gracias» de siempre) tras un pedido ya cerrado no se contesta: el mensaje queda en el historial y procesado.
+  if (await stickerSobraTrasPedidoCerrado(repo, organizationId, phone, texto)) return callado;
+  // Tope por REMITENTE antes del LLM: cada pasada de un mismo telefono es un turno pagado, y el unico tope del webhook es por NUMERO de la sucursal (compartido por todos sus
+  // clientes). Pasado el tope no se llama al modelo: se avisa UNA vez por ventana y despues se calla (el mensaje ya quedo en el historial para quien atienda).
+  const limite = await limiteDeRemitente(repo, organizationId, phone);
+  if (limite === "callar") return callado;
+  if (limite === "avisar") return { tipo: "resuelto", salida: await guardarRespuesta(p, c, { reply: REMITENTE_EXCEDIDO_TEXTO, orderId: null, propertyId }), silencio: false };
+  return { tipo: "modelo", customer: await lookupCustomerConPedidoReciente(repo, organizationId, phone) };
+}
+
+/** Una persona tomo la conversacion MIENTRAS el modelo pensaba (desde el panel, o contestando desde la app de WhatsApp): manda ella y la respuesta del asistente se descarta.
+ * Un turno que ya creo un pedido o cambio algo se entrega igual: el cliente tiene que saber que paso. */
+async function laTomoUnaPersona({ handoffGate }: PuertosDeTramo, organizationId: string, phone: string, turn: RespuestaDelTurno): Promise<boolean> {
+  if (!handoffGate || turn.orderId || turn.accionMutante) return false;
+  if ((await handoffGate.estadoParaAgente(organizationId, phone)) === "tomada") return true;
+  return !turn.escalacion && handoffGate.tomaPorEcoDeApp !== undefined && (await handoffGate.tomaPorEcoDeApp(organizationId, phone).catch(() => false));
+}
+
+/** Guarda la respuesta, abre la toma si el turno la pidio y encola el envio: las tres cosas en la transaccion del tramo que llama, o ninguna. */
+async function guardarRespuesta({ repo, privacy, handoffGate }: PuertosDeTramo, c: ContextoDePasada, turn: RespuestaDelTurno): Promise<InboundMessageOutcome> {
+  const { organizationId, phone, historial, propertyId } = c;
+  // PM PR-9 -- aviso de privacidad simplificado + "asistente virtual" en el PRIMER mensaje de cada telefono (y de nuevo cuando se sube la version del aviso). La entrega queda
+  // registrada en la misma transaccion que la respuesta; si no se confirma, el reintento vuelve a anteponerlo.
+  let reply = turn.reply;
+  if (privacy) {
+    const config = await privacy.getPrivacyConfig(organizationId);
+    const claimed = await privacy.claimPrivacyNotice(organizationId, c.phoneHash, "whatsapp", config.noticeVersion);
+    // Base sin migrar: "primer contacto" = el asistente nunca ha contestado. Lo que el personal escribio desde la app (eco) no es una respuesta del asistente.
+    const isFirstContact = claimed ?? !historial.some((m) => m.role === "assistant" && m.autor !== "humano_app");
+    if (isFirstContact) reply = composeWithPrivacyNotice(privacyNoticeWhatsApp(config), reply);
+  }
+  const respuesta: ConversationMessage = {
+    role: "assistant",
+    content: reply,
+    ...(turn.orderId ? { pedidoCreado: true as const } : {}),
+    at: ahoraIso(),
+    ...(turn.herramientas?.length ? { herramientas: turn.herramientas } : {}),
+    ...(c.hasta ? { hasta: c.hasta } : {}),
+  };
+  await repo.whatsappAppendTurn(organizationId, phone, [respuesta], turn.orderId ? "completed" : "active", turn.orderId, turn.propertyId);
+  // R-21: el agente pidio una persona -> abre la toma de handoff.
+  const abreToma = Boolean(turn.escalacion && handoffGate && (await escalacionAbreToma(repo, organizationId, phone, turn, historial)));
+  if (turn.escalacion && handoffGate && abreToma) {
+    await handoffGate.solicitarHumano({ organizationId, propertyId: turn.propertyId ?? propertyId, phone, motivo: turn.escalacion.motivo });
+  }
+  if (c.deliverReply) {
+    await encolarRespuesta(repo, organizationId, { messageId: c.messageId, sufijo: c.sufijo, phone, phoneNumberId: c.phoneNumberId, reply, confirmacion: turn.pedirConfirmacion, recibidoEnMs: c.recibidoEnMs });
+    if (turn.pedirUbicacion) await encolarSolicitudUbicacion(repo, organizationId, `inbound-ubicacion:${c.messageId}${c.sufijo}`, phone, c.phoneNumberId);
+  }
+  return { ok: true, retryable: false, reply, orderId: turn.orderId ?? null, escalated: abreToma };
+}
+
+/**
+ * Fase B: contesta todo lo pendiente de la conversacion. Requiere el arrendamiento que tomo la fase A. Por pasada: un tramo que decide, el modelo SIN transaccion y un tramo que
+ * comprueba el arrendamiento, guarda y encola. Si el arrendamiento se perdio no escribe nada: contesta quien lo tiene ahora.
+ */
 export async function responderTrasEspera(
-  repo: RestaurantesRepository,
+  base: RestaurantesRepository | TramosDeTurno,
   turnHandler: WhatsAppTurnHandler,
   args: {
     readonly organizationId: string;
     readonly messageId: string;
     readonly phone: string;
     readonly phoneNumberId: string;
+    /** El arrendamiento que devolvio la fase A (o el que tomo el barredor de turnos huerfanos). */
+    readonly turno: ArrendamientoDeTurno;
+    /** Cuantos mensajes del cliente habia antes del que tomo el turno: lo anterior no se vuelve a evaluar aunque nadie lo haya contestado. Ausente = segun la ultima respuesta. */
+    readonly desdeUsuario?: number;
     readonly propertyId?: string | null;
+    /** Solo cuando `base` es un repositorio suelto; con tramos, cada uno trae los suyos. */
     readonly handoffGate?: HandoffAgentGate;
     readonly privacy?: PrivacidadRepository;
     readonly deliverReply?: boolean;
@@ -793,125 +857,112 @@ export async function responderTrasEspera(
     readonly reloj?: () => number;
     /** Instante (ms) en que el cliente envio el mensaje que tomo el turno (ver `handleInboundWhatsAppMessage`). */
     readonly recibidoEnMs?: number;
-    /** Modo asincrono: el turno del agente usa como tope solo `finFuncionMs - MARGEN_CIERRE_TURNO_MS` y el turno de responder se re-toma con el lease largo. */
+    /** Modo asincrono: el turno del agente usa como tope solo `finFuncionMs - MARGEN_CIERRE_TURNO_MS`. */
     readonly turnoAsincrono?: boolean;
+    readonly maxPasadas?: number;
   },
 ): Promise<InboundMessageOutcome> {
-  const { organizationId, messageId, phone, phoneNumberId, propertyId, handoffGate, privacy } = args;
-  const leaseSegundos = args.turnoAsincrono ? LEASE_TURNO_ASINCRONO_SEGUNDOS : LEASE_RAFAGA_SEGUNDOS;
+  const { organizationId, messageId, phone, turno } = args;
+  const tramos = comoTramos(base, { ...(args.privacy ? { privacy: args.privacy } : {}), ...(args.handoffGate ? { handoffGate: args.handoffGate } : {}) });
   const reloj = args.reloj ?? Date.now;
-  const deliverReply = args.deliverReply !== false;
   const phoneHash = actorHash(phone);
-  const leerHistorial = () => repo.whatsappAppendTurn(organizationId, phone, [], null, null, null);
-  let owner = messageId;
+  const propertyId = args.propertyId ?? null;
+  const maxPasadas = args.maxPasadas ?? MAX_PASADAS_RAFAGA;
   let ultimo: InboundMessageOutcome = { ok: true, retryable: false };
   let falloDelSistema = false;
   let respondidos = -1; // se fija con el primer historial leido
+  const terminar = async (repo: RestaurantesRepository, estado: "processed" | "failed", clase: string | null): Promise<void> => {
+    await repo.finishWhatsAppMessage(organizationId, messageId, phoneHash, estado, clase);
+    await turno.soltar(repo);
+  };
+  // QA-PM-R6-whatsapp-02: un turno que termino en «problema tecnico» (LLM sin credito, proveedor caido) responde y queda procesado, pero cuenta como FALLO para la alerta de racha.
+  const terminarProcesado = (repo: RestaurantesRepository) => terminar(repo, "processed", falloDelSistema ? CLASE_FALLA_DEL_SISTEMA : null);
+
   try {
-    for (let pasada = 1; pasada <= MAX_PASADAS_RAFAGA; pasada++) {
-      const historialCrudo = await leerHistorial();
-      if (respondidos < 0) respondidos = usuariosRespondidos(historialCrudo);
-      const { pendientes, vista: historial, totalUsuarios } = analizarHistorial(historialCrudo, respondidos);
-      if (pendientes.length === 0) {
-        // Nada que contestar (lo hizo una pasada anterior): se suelta el turno y se revisa una vez mas por si llego un mensaje justo ahora.
-        await repo.finishWhatsAppMessage(organizationId, owner, phoneHash, "processed", falloDelSistema ? CLASE_FALLA_DEL_SISTEMA : null);
-        if (analizarHistorial(await leerHistorial(), respondidos).pendientes.length === 0) return ultimo;
-        owner = `${messageId}:p${pasada + 1}`;
-        if (!(await repo.claimWhatsAppConversation(organizationId, phoneHash, owner, leaseSegundos))) return ultimo; // otro mensaje tomo el turno: lo contestara
+    for (let pasada = 1; ; pasada += 1) {
+      const plan = await tramos.tramo(async (p) => {
+        if (!(await turno.sigueVigente(p.repo))) throw new TurnoPerdidoError();
+        const crudo = await leerHistorial(p.repo, organizationId, phone);
+        if (respondidos < 0) respondidos = Math.max(usuariosRespondidos(crudo), args.desdeUsuario ?? 0);
+        const { pendientes, vista, totalUsuarios } = analizarHistorial(crudo, respondidos);
+        // Nada que contestar (otro ya lo hizo). Con el arrendamiento bloqueado nadie puede dejar aqui un mensaje sin dueno: o ya se ve, o tomara el turno en cuanto se suelte.
+        if (pendientes.length === 0) {
+          await terminarProcesado(p.repo);
+          return { tipo: "fin" } as const;
+        }
+        if (pasada > maxPasadas || (pasada > 1 && args.finFuncionMs !== undefined && reloj() + PASADA_ESTIMADA_MS > args.finFuncionMs)) {
+          // No cabe otra pasada: lo pendiente queda sin responder y se marca `failed` para que el reintento (o el barredor) lo conteste; lo ya contestado queda como esta.
+          await terminar(p.repo, "failed", "SinTiempoParaPasada");
+          return { tipo: "sin_tiempo" } as const;
+        }
+        const contexto: ContextoDePasada = {
+          organizationId,
+          phone,
+          phoneHash,
+          phoneNumberId: args.phoneNumberId,
+          propertyId,
+          deliverReply: args.deliverReply !== false,
+          messageId,
+          sufijo: pasada === 1 ? "" : `:p${pasada}`,
+          texto: pendientes.map((m) => m.content).join("\n"),
+          historial: vista,
+          hasta: crudo.findLast((m) => m.role === "user")?.wamid,
+          recibidoEnMs: args.recibidoEnMs,
+        };
+        const decision = await decidirAntesDelModelo(p, contexto);
+        // Con una toma de handoff abierta el agente calla: lo pendiente es de la persona que atiende, no se repite el intento.
+        if (decision.tipo === "resuelto" && decision.silencio) await terminarProcesado(p.repo);
+        return { tipo: "seguir", contexto, decision, totalUsuarios } as const;
+      });
+      if (plan.tipo === "fin") return ultimo;
+      if (plan.tipo === "sin_tiempo") return { ok: false, retryable: true };
+      const { contexto, decision } = plan;
+      if (decision.tipo === "resuelto") {
+        ultimo = decision.salida;
+        if (decision.silencio) return ultimo;
+        respondidos = plan.totalUsuarios;
         continue;
       }
-      if (pasada > 1 && args.finFuncionMs !== undefined && reloj() + PASADA_ESTIMADA_MS > args.finFuncionMs) {
-        // No cabe otra pasada: un timeout a medias revertiria tambien la respuesta ya dada en las anteriores (misma transaccion). Se cierra aqui, lo
-        // pendiente queda sin responder y se marca `failed` para que Meta reintente y el reintento lo conteste (esas respuestas ya estan en el historial).
-        await repo.finishWhatsAppMessage(organizationId, owner, phoneHash, "failed", "SinTiempoParaPasada");
-        return { ok: false, retryable: true };
-      }
-      const textoPendiente = pendientes.map((m) => m.content).join("\n");
-      const turnoDePasada = await repo.runWithRowSavepoint(async (): Promise<{ readonly salida: InboundMessageOutcome; readonly silencio: boolean }> => {
-        const arco = privacy && !matchesHighRiskOtherThan(textoPendiente, "privacidad_arco") ? await runArcoFastPath(privacy, organizationId, phone, textoPendiente, "whatsapp") : null;
-        if (handoffGate && !arco) {
-          const handoff = await handoffGate.estadoParaAgente(organizationId, phone);
-          if (handoff && !(await siAlResumenConTomaPendiente(repo, organizationId, phone, textoPendiente, handoff, handoffGate))) {
-            // PM PR-2 (coexistencia): toma abierta por el eco de la app -> el asistente calla y el panel se entera de que el cliente escribio.
-            if (handoff === "tomada" && handoffGate.avisarClienteConTomaDeApp) await handoffGate.avisarClienteConTomaDeApp(organizationId, phone).catch(() => undefined);
-            // PM R18 (G7-8-10): esta es la ruta de produccion (espera de mensajes). Con la toma pendiente por OTRO motivo una queja con detalle tambien deja su aviso `queja` (antes solo lo hacia la ruta directa).
-            if (handoff === "pendiente") await avisarQuejaConTomaPendiente(repo, { organizationId, phone, body: textoPendiente, messageId: pasada === 1 ? messageId : `${messageId}:p${pasada}`, propertyId: propertyId ?? null });
-            const acuseBase = handoff === "pendiente" && handoffGate.acusePendiente ? await handoffGate.acusePendiente(organizationId, phone, ACUSE_PENDIENTE_ESPERA_MIN, ACUSE_PENDIENTE_REPETIR_MIN) : false;
-            const textoEstado = handoff === "pendiente" && handoffGate.acusePendiente ? await estadoDePedidoParaToma(repo, organizationId, phone, textoPendiente, propertyId) : null;
-            const permitido = textoEstado !== null || (handoff === "pendiente" && handoffGate.acusePendiente ? await recordatorioPermitido(repo, organizationId, phone) : false);
-            if (!permitido || (textoEstado === null && !acuseBase && (await agenteApagadoEnSucursal(repo, propertyId)))) return { salida: { ok: true, retryable: false }, silencio: true };
-            const textoAcuse = textoEstado ?? textoParaTomaPendiente(textoPendiente, acuseBase, acuseBase ? await textoDelAcuse(repo, organizationId, propertyId) : ACUSE_HANDOFF_PENDIENTE);
-            await repo.whatsappAppendTurn(organizationId, phone, [{ role: "assistant", content: textoAcuse, at: ahoraIso() }], null, null, null);
-            if (deliverReply) {
-              await repo.enqueueMessagingOutbox(organizationId, "whatsapp", "whatsapp.inbound_reply", pasada === 1 ? `inbound-reply:${messageId}` : `inbound-reply:${messageId}:p${pasada}`, {
-                to: phone,
-                phone_number_id: phoneNumberId,
-                body: textoAcuse,
-                transaccional: true,
-              });
-            }
-            return { salida: { ok: true, retryable: false, reply: textoAcuse, orderId: null, escalated: false }, silencio: true };
-          }
-        }
-        // Interruptor duro de la sucursal (053): sin modelo, texto fijo + toma de handoff; las pasadas siguientes las calla la propia toma abierta.
-        const apagado = arco ? null : await decisionAgenteApagado(repo, organizationId, phone, propertyId, handoffGate !== undefined);
-        if (apagado === "callar") return { salida: { ok: true, retryable: false }, silencio: true };
-        if (!arco && (await stickerSobraTrasPedidoCerrado(repo, organizationId, phone, textoPendiente))) return { salida: { ok: true, retryable: false }, silencio: true };
-        // Mismo tope por remitente que la ruta directa: cada pasada que llega al modelo cuenta como un turno.
-        const limite = arco || apagado ? null : await limiteDeRemitente(repo, organizationId, phone);
-        if (limite === "callar") return { salida: { ok: true, retryable: false }, silencio: true };
-        const turn = arco
-          ? { reply: arco.reply, orderId: null, propertyId: propertyId ?? null }
-          : apagado
-            ? { reply: AGENTE_APAGADO_TEXTO, orderId: null, propertyId: propertyId ?? null, escalacion: { motivo: MOTIVO_AGENTE_APAGADO } }
-            : limite === "avisar"
-              ? { reply: REMITENTE_EXCEDIDO_TEXTO, orderId: null, propertyId: propertyId ?? null }
-              : await turnHandler.handleInboundMessage({
-                organizationId,
-                phone,
-                messages: historial,
-                customer: await lookupCustomerConPedidoReciente(repo, organizationId, phone),
-                propertyId: propertyId ?? null,
-                messageId,
-                ...(args.finFuncionMs !== undefined ? { finTurnoMs: args.finFuncionMs - MARGEN_CIERRE_TURNO_MS } : {}),
-                ...(args.turnoAsincrono ? { turnoAsincrono: true as const } : {}),
-              });
-        // PM PR-2 (carrera): el personal pudo contestar desde la app mientras el modelo pensaba; se mira otra vez justo antes de guardar/enviar (ver la ruta directa).
-        if (!arco && !apagado && limite === null && !turn.orderId && !turn.escalacion && !turn.accionMutante && handoffGate?.tomaPorEcoDeApp && (await handoffGate.tomaPorEcoDeApp(organizationId, phone).catch(() => false))) {
-          if (handoffGate.avisarClienteConTomaDeApp) await handoffGate.avisarClienteConTomaDeApp(organizationId, phone).catch(() => undefined);
-          return { salida: { ok: true, retryable: false }, silencio: true };
-        }
-        if (turn.escalacion?.motivo === "falla_sistema") falloDelSistema = true;
-        let reply = turn.reply;
-        if (privacy) {
-          const config = await privacy.getPrivacyConfig(organizationId);
-          const claimed = await privacy.claimPrivacyNotice(organizationId, phoneHash, "whatsapp", config.noticeVersion);
-          // Con varios mensajes antes de la primera respuesta el historial ya no tiene 1 solo: "primer contacto" = el agente nunca ha contestado.
-          const isFirstContact = claimed ?? !historial.some((m) => m.role === "assistant" && m.autor !== "humano_app");
-          if (isFirstContact) reply = composeWithPrivacyNotice(privacyNoticeWhatsApp(config), reply);
-        }
-        await repo.whatsappAppendTurn(organizationId, phone, [{ role: "assistant", content: reply, ...(turn.orderId ? { pedidoCreado: true as const } : {}), at: ahoraIso(), ...(turn.herramientas?.length ? { herramientas: turn.herramientas } : {}) }], turn.orderId ? "completed" : "active", turn.orderId, turn.propertyId);
-        const abreToma = Boolean(turn.escalacion && handoffGate && (await escalacionAbreToma(repo, organizationId, phone, turn, historial)));
-        if (turn.escalacion && handoffGate && abreToma) {
-          await handoffGate.solicitarHumano({ organizationId, propertyId: turn.propertyId ?? propertyId ?? null, phone, motivo: turn.escalacion.motivo });
-        }
-        if (deliverReply) {
-          await encolarRespuesta(repo, organizationId, { messageId, sufijo: pasada === 1 ? "" : `:p${pasada}`, phone, phoneNumberId, reply, confirmacion: turn.pedirConfirmacion, recibidoEnMs: args.recibidoEnMs });
-          if (turn.pedirUbicacion) await encolarSolicitudUbicacion(repo, organizationId, pasada === 1 ? `inbound-ubicacion:${messageId}` : `inbound-ubicacion:${messageId}:p${pasada}`, phone, phoneNumberId);
-        }
-        return { salida: { ok: true, retryable: false, reply, orderId: turn.orderId ?? null, escalated: abreToma }, silencio: false };
+
+      const turn = await turnHandler.handleInboundMessage({
+        organizationId,
+        phone,
+        messages: contexto.historial,
+        customer: decision.customer,
+        propertyId,
+        messageId,
+        sigueVigente: (repo) => turno.sigueVigente(repo),
+        ...(args.finFuncionMs !== undefined ? { finTurnoMs: args.finFuncionMs - MARGEN_CIERRE_TURNO_MS } : {}),
+        ...(args.turnoAsincrono ? { turnoAsincrono: true as const } : {}),
       });
-      ultimo = turnoDePasada.salida;
-      // Todo lo que el turno vio ya tuvo su respuesta; lo que llegue mientras tanto es lo siguiente.
-      respondidos = totalUsuarios;
-      // Con una toma de handoff abierta el agente calla: lo pendiente es de la persona que atiende, no se repite el intento.
-      if (turnoDePasada.silencio) break;
+      if (turn.escalacion?.motivo === "falla_sistema") falloDelSistema = true;
+
+      const cierre = await tramos.tramo(async (p) => {
+        if (!(await turno.sigueVigente(p.repo))) throw new TurnoPerdidoError();
+        if (await laTomoUnaPersona(p, organizationId, phone, turn)) {
+          if (p.handoffGate?.avisarClienteConTomaDeApp) await p.handoffGate.avisarClienteConTomaDeApp(organizationId, phone).catch(() => undefined);
+          await terminarProcesado(p.repo);
+          return { salida: { ok: true, retryable: false } as InboundMessageOutcome, fin: true };
+        }
+        const salida = await guardarRespuesta(p, contexto, turn);
+        // Si nadie escribio mientras tanto, la respuesta y el «procesado» se confirman juntos: no queda un instante en que otro pueda contestar lo mismo.
+        const fin = analizarHistorial(await leerHistorial(p.repo, organizationId, phone), plan.totalUsuarios).pendientes.length === 0;
+        if (fin) await terminarProcesado(p.repo);
+        return { salida, fin };
+      });
+      ultimo = cierre.salida;
+      if (cierre.fin) return ultimo;
+      // Todo lo que el turno vio ya tuvo su respuesta; lo que llego mientras tanto es lo siguiente.
+      respondidos = plan.totalUsuarios;
     }
-    await repo.finishWhatsAppMessage(organizationId, owner, phoneHash, "processed", falloDelSistema ? CLASE_FALLA_DEL_SISTEMA : null);
-    return ultimo;
   } catch (err) {
+    if (err instanceof TurnoPerdidoError) {
+      // Sin PII: solo el hecho. El mensaje no se marca: lo cierra quien lo tomo, o el barredor.
+      console.warn(JSON.stringify({ level: "warn", event: "whatsapp_turno_perdido", organizationId }));
+      return { ok: false, retryable: false };
+    }
     const errorClass = claseErrorTurno(err);
-    await repo.finishWhatsAppMessage(organizationId, owner, phoneHash, "failed", errorClass);
+    await tramos.tramo(({ repo }) => terminar(repo, "failed", errorClass));
     return { ok: false, retryable: true };
   }
 }
