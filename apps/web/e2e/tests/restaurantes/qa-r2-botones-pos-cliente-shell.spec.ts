@@ -78,6 +78,7 @@ test.describe("restaurantes R2 botones: Cliente 360 @recorrido", () => {
     let d = dialogo(page, "Eliminar este domicilio");
     await d.getByRole("button", { name: /Cancelar|Volver/ }).click();
     await expect(d).toBeHidden();
+    await main(page).getByRole("button", { name: "Privacidad del cliente" }).click(); // lo poco usado va plegado
     await main(page).getByRole("button", { name: "Borrar sus datos" }).click();
     d = dialogo(page, "Borrar los datos de este cliente");
     await page.keyboard.press("Escape");

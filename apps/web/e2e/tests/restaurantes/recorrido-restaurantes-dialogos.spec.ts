@@ -1,6 +1,7 @@
 // Dialogos del panel de restaurantes: para CADA accion con confirmacion o formulario en dialogo, Cancelar y Escape NO hacen ninguna
 // escritura (vigilante de red del mock) y confirmar hace EXACTAMENTE una, con el cuerpo esperado.
 import type { Page } from "@playwright/test";
+import { elegirFechas } from "../../helpers/fechas.ts";
 import { afirmarCancelarNoEscribe, dialogo } from "../../helpers/dialogos.ts";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { cuerpoDe, esperarEscrituras, ir } from "../../helpers/recorrido.ts";
@@ -96,7 +97,7 @@ test.describe("restaurantes: dialogos, Cancelar y Escape nunca ejecutan @recorri
     await ir(page, "/promociones");
     await main(page).getByRole("button", { name: "Cambiar fechas" }).click();
     const d = dialogo(page, "Cambiar fechas");
-    await d.getByLabel("Vigente hasta").fill("2028-01-31");
+    await elegirFechas(page, d.locator("#promocion-edit-hasta"), "2028-01-31");
     await mock.limpiarRegistro();
     await d.getByRole("button", { name: "Guardar" }).click();
     const patches = await esperarEscrituras(mock, { metodo: "PATCH", ruta: "/promotions/promo-1" });

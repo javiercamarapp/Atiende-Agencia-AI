@@ -141,7 +141,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
     await d.getByRole("button", { name: "Crear promoción" }).click();
     const [crear] = await esperarEscrituras(mock, { metodo: "POST", ruta: "/promotions" });
     expect(cuerpoDe(crear)).toMatchObject({ code: "TACOS20", name: "Martes de tacos", value: 20 });
-    await expect(main(page).getByText("TACOS20")).toBeVisible();
+    await expect(main(page).getByText("TACOS20", { exact: true })).toBeVisible();
 
     await mock.limpiarRegistro();
     await main(page).getByRole("button", { name: "Desactivar", exact: true }).first().click();
