@@ -20,6 +20,9 @@ export function huellaSeguimiento(codigo: string): string {
 }
 
 export function presentarSeguimiento(c: SeguimientoCrudo, ahoraMs: number): SeguimientoPublico {
+  const enCamino = c.paso === "en_camino" && !c.conProblema;
+  // Falla cerrada: si la base no dijo expresamente que no hay otra entrega, la posicion no sale (y en la demostracion tampoco se calcula).
+  const callada = c.otraEntrega !== false;
   const base: SeguimientoPublico = {
     restaurante: c.restaurante,
     sucursalNombre: c.sucursalNombre && c.sucursalNombre !== c.restaurante ? c.sucursalNombre : null,
@@ -31,12 +34,12 @@ export function presentarSeguimiento(c: SeguimientoCrudo, ahoraMs: number): Segu
     venceAt: c.venceAt,
     sucursal: c.sucursal ? { lat: c.sucursal.lat, lng: c.sucursal.lng } : null,
     destino: c.destino ? { lat: c.destino.lat, lng: c.destino.lng, aproximado: c.destino.aproximado } : null,
-    viajeDirecto: c.viajeDirecto === true,
+    otraEntrega: enCamino && callada,
     repartidor:
-      c.paso === "en_camino" && !c.conProblema && c.repartidor
+      enCamino && c.repartidor
         ? {
             nombre: c.repartidor.nombre,
-            ubicacion: c.repartidor.ubicacion
+            ubicacion: !callada && c.repartidor.ubicacion
               ? { lat: c.repartidor.ubicacion.lat, lng: c.repartidor.ubicacion.lng, rumbo: c.repartidor.ubicacion.rumbo, recordedAt: c.repartidor.ubicacion.recordedAt, antiguedadS: c.repartidor.ubicacion.antiguedadS }
               : null,
           }
@@ -44,7 +47,8 @@ export function presentarSeguimiento(c: SeguimientoCrudo, ahoraMs: number): Segu
     demostracion: false,
   };
   // Cuenta marcada como demo y sin posicion real: la misma moto calculada que se ve en el panel.
-  if (c.interno.esDemo !== true || base.paso !== "en_camino" || base.conProblema || base.repartidor?.ubicacion || !base.sucursal) return base;
+  if (c.interno.esDemo !== true || !enCamino || base.repartidor?.ubicacion || !base.sucursal) return base;
+  if (callada) return { ...base, demostracion: true };
   const destino = base.destino ?? { ...destinoDemo(base.sucursal, c.interno.orderId), aproximado: false };
   const p = posicionDemo(c.interno.orderId, base.sucursal, destino, ahoraMs);
   return {

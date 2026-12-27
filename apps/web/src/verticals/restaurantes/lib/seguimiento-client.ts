@@ -18,7 +18,8 @@ export interface Seguimiento {
   readonly venceAt: string;
   readonly sucursal: Coordenada | null;
   readonly destino: (Coordenada & { readonly aproximado: boolean }) | null;
-  readonly viajeDirecto: boolean;
+  /** El repartidor atiende otra entrega: no llega ninguna posición. */
+  readonly otraEntrega: boolean;
   readonly repartidor: { readonly nombre: string | null; readonly ubicacion: (Coordenada & { readonly rumbo: number | null; readonly recordedAt: string; readonly antiguedadS: number }) | null } | null;
   readonly demostracion: boolean;
 }
@@ -87,13 +88,13 @@ export type Llegada =
   | { readonly tipo: "sin_dato" };
 
 /**
- * Llegada que se puede sostener con datos: por la ruta (distancia por calle y velocidad vista) solo si el viaje es directo y la posición es de hace
- * menos de 2 minutos; si no, la hora que dio el restaurante; si no hay ninguna, se dice. Con un destino que es el centro de la colonia no se cuentan
+ * Llegada que se puede sostener con datos: por la ruta (distancia por calle y velocidad vista) solo si la posición es de hace menos de 2 minutos (el
+ * servidor solo la manda cuando este pedido es la siguiente parada); si no, la hora que dio el restaurante; si no hay ninguna, se dice. Con un destino que es el centro de la colonia no se cuentan
  * minutos (misma regla que el panel): la ruta no termina en su puerta. `segundosDesdeConsulta` envejece la posición si el sondeo falla.
  */
-export function llegadaDe(s: Pick<Seguimiento, "llegadaEstimadaAt" | "viajeDirecto" | "repartidor" | "demostracion" | "destino">, segundosPorRuta: number | null, ahoraMs: number, segundosDesdeConsulta = 0): Llegada {
+export function llegadaDe(s: Pick<Seguimiento, "llegadaEstimadaAt" | "repartidor" | "demostracion" | "destino">, segundosPorRuta: number | null, ahoraMs: number, segundosDesdeConsulta = 0): Llegada {
   const antiguedad = (s.repartidor?.ubicacion?.antiguedadS ?? Infinity) + segundosDesdeConsulta;
-  const conRuta = !s.demostracion && s.viajeDirecto && s.destino?.aproximado === false && antiguedad <= POSICION_VIEJA_S && segundosPorRuta !== null;
+  const conRuta = !s.demostracion && s.destino?.aproximado === false && antiguedad <= POSICION_VIEJA_S && segundosPorRuta !== null;
   if (conRuta) return { tipo: "minutos", minutos: Math.max(1, Math.ceil((segundosPorRuta - antiguedad) / 60)) };
   const ms = s.llegadaEstimadaAt ? Date.parse(s.llegadaEstimadaAt) : Number.NaN;
   if (Number.isNaN(ms)) return { tipo: "sin_dato" };

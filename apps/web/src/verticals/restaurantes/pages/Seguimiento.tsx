@@ -1,4 +1,4 @@
-// Página pública /seguir/:codigo: el cliente ve en qué va su pedido, a qué hora llega y, solo mientras va en camino, dónde viene el repartidor.
+// Página pública /seguir/:codigo: el cliente ve en qué va su pedido, a qué hora llega y, solo cuando su pedido es la siguiente parada, dónde viene el repartidor.
 // Sin sesión y sin nada que tocar para enterarse: arriba qué pasa y cuándo llega, después el mapa y el avance. El servidor decide qué se ve
 // (apps/api/.../seguimiento.ts); al entregar, cancelar o vencer, responde que terminó y aquí se dice.
 import { lazy, Suspense, useEffect, useMemo, useState } from "react";
@@ -94,7 +94,9 @@ function Vista({ s, recibidoAt, sinConexion }: { readonly s: Seguimiento; readon
       : t(`restaurantes.seguimiento.titulo.${s.paso}`);
   const donde = s.conProblema
     ? t("restaurantes.seguimiento.problema")
-    : s.demostracion
+    : s.otraEntrega
+      ? t("restaurantes.seguimiento.ubicacion.otra")
+      : s.demostracion
       ? t("restaurantes.seguimiento.demostracion.nota")
       : s.paso !== "en_camino"
       ? t("restaurantes.seguimiento.ubicacion.antes")

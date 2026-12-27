@@ -38,7 +38,13 @@ detalle del pedido («Copiar enlace de seguimiento»); **nada se manda solo**.
 - `GET|POST|DELETE /v1/restaurantes/:propertyId/admin/mapas/pedidos/:orderId/seguimiento` (owner, admin y staff con alcance a la sucursal del pedido).
 - `POST /v1/seguimiento` `{ "codigo": "..." }`, sin sesión: 200 con una lista cerrada de campos; **404 idéntico** para mal formado, inexistente, vencido,
   revocado o pedido cerrado; 429 por IP o por código; 503 sin la 220. `no-store` y no indexable.
-- Sin teléfono, dirección escrita, ids, productos ni otros pedidos. La posición y el nombre del repartidor salen solo mientras **ese** pedido va en camino.
+- Sin teléfono, dirección escrita, ids, productos ni otros pedidos. El nombre del repartidor sale solo mientras **ese** pedido va en camino.
+- Su posición sale solo cuando **ese** pedido es la siguiente parada. Mientras hace otra entrega la respuesta trae `otraEntrega: true` y ninguna
+  posición, rumbo ni hora de aviso; la página dice «Tu repartidor está haciendo otra entrega», sin cuántas ni dónde, con los cuatro pasos y la hora
+  prometida. Lo decide la base (`restaurantes.seguimiento_turno`) con el orden por cercanía del teléfono del repartidor, tomado al cambiar su lista de
+  paradas: el temblor del GPS no lo altera.
+- Ante la duda no se muestra: otra parada sin punto exacto o de otra sucursal, dos paradas a distancia parecida (menos de 150 m) o vecinas (menos de 400 m), o
+  el repartidor pasó a menos de 300 m de otra parada. Tras una entrega, el mapa espera al primer aviso a más de 400 m de ella.
 
 ## Recorridos de demostración
 
