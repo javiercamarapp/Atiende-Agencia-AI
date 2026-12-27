@@ -2,7 +2,7 @@
 // «Salió» con confirmacion que llama a `POST admin/orders/dispatch` (despacho atomico en el servidor: nunca dos PATCH). Lista de «en camino»
 // con tiempo transcurrido y rojo + alerta a los 90 min. Sin datos de ejemplo: lee `GET admin/operacion/viajes`.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Button, ConfirmDialog, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, PageContainer, PageHeader, Progreso, RadioSegmentado, Selector, StatusBadge, formatMoney, notify, useT } from "@atiende/ui";
+import { Button, ConfirmDialog, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, MotoCarga, PageContainer, PageHeader, Progreso, RadioSegmentado, Selector, StatusBadge, formatMoney, notify, useT } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import { restaurantesViajes } from "@atiende/ui/i18n/restaurantes/viajes";
 import type { TarjetaPedido, ViajesSalida } from "@atiende/domain-restaurantes/operacion";
@@ -133,6 +133,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
   }
 
   const enCamino = datos?.enCamino ?? [];
+  const enCaminoDe = (id: string) => enCamino.filter((p) => p.repartidorId === id).map((p) => p.numero);
   const nombreChofer = (id: string | null) => datos?.repartidores.find((c) => c.id === id)?.nombre ?? t("restaurantes.viajes.choferSinNombre");
   const minutos = (p: TarjetaPedido) => minutosVivos(p, consultadoEnMs, ahoraMs);
   const largos = enCamino.filter((p) => minutos(p) >= EN_CAMINO_ROJO_MIN);
@@ -203,7 +204,26 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
           {topeAvisado && <p role="status" className="text-sm text-muted-foreground">{t("restaurantes.viajes.tope", { max: MAX_LOTE })}</p>}
 
           {porSalir.length > 0 && puedeDespachar && (
-            <div className="space-y-3 card p-3">
+            <div className="space-y-4 card p-4">
+              {/* La caja se llena con lo marcado: cuántos caben todavía y cuánto dinero sale. */}
+              <div className="space-y-2" data-testid="viaje-carga">
+                <div className="flex items-center gap-4">
+                  <MotoCarga bolsas={elegidos.length} />
+                  <div className="min-w-0">
+                    <p className="text-lg font-bold leading-tight text-foreground">{chofer ? t("restaurantes.viajes.viajeDe", { chofer: chofer.nombre }) : t("restaurantes.viajes.viajeSinChofer")}</p>
+                    <p className="text-base text-muted-foreground" aria-live="polite">
+                      {elegidos.length === 0 ? t("restaurantes.viajes.cajaVacia", { max: MAX_LOTE }) : t("restaurantes.viajes.cajaLleva", { n: elegidos.length, max: MAX_LOTE, total: formatMoney(elegidos.reduce((s, p) => s + p.total, 0)) })}
+                    </p>
+                  </div>
+                </div>
+                <ul className="casillas" aria-hidden="true">
+                  {Array.from({ length: MAX_LOTE }, (_, i) => (
+                    <li key={elegidos[i]?.id ?? i} data-llena={elegidos[i] ? "" : undefined}>
+                      {elegidos[i] ? `#${elegidos[i]!.numero}` : ""}
+                    </li>
+                  ))}
+                </ul>
+              </div>
               {choferes.length > 0 && choferes.length <= MAX_CHOFERES_A_LA_VISTA ? (
                 <div className="space-y-1.5">
                   <p className="text-ui font-semibold text-foreground" aria-hidden="true">
@@ -213,7 +233,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
                   <RadioSegmentado
                     name="viaje-chofer"
                     label={t("restaurantes.viajes.choferCampo")}
-                    className={`!grid w-full grid-cols-2 gap-1 !rounded-2xl ${choferes.length > 2 ? "sm:grid-cols-3" : ""} [&>label]:!h-14 [&>label]:justify-center [&>label]:!rounded-xl`}
+                    className={`!grid w-full grid-cols-2 gap-1 !rounded-2xl ${choferes.length > 2 ? "sm:grid-cols-3" : ""} [&>label]:!h-auto [&>label]:min-h-16 [&>label]:justify-center [&>label]:py-1.5 [&>label]:!rounded-xl`}
                     value={choferId}
                     onChange={setChoferId}
                     opciones={choferes.map((c) => ({
@@ -221,7 +241,7 @@ export function OperacionViajesPage({ apiBaseUrl, token, propertyId, role }: Res
                       rotulo: (
                         <span className="min-w-0 text-center leading-tight">
                           <span className="block truncate text-base">{c.nombre}</span>
-                          <span className="block truncate text-xs font-medium">{cargaChofer(c)}</span>
+                          <span className="block text-xs font-medium [overflow-wrap:anywhere]">{cargaChofer(c, enCaminoDe(c.id))}</span>
                         </span>
                       ),
                     }))}

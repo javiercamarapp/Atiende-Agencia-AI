@@ -2,10 +2,10 @@
 // Estados honestos: cargando, error con Reintentar, «no disponible aun» si el servidor no tiene la ruta (501/404) y «—» con motivo por tarjeta.
 // Visible para quien tiene `turno.ver` (owner, admin, staff): el acceso real lo impone el servidor; aqui solo se pinta lo que devuelve.
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Button, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Pila, RadioSegmentado, Rejilla, Tarjeta, formatMoney, useI18n, useT } from "@atiende/ui";
+import { Button, CeldaConBarra, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Pila, RadioSegmentado, Rejilla, Tarjeta, formatMoney, useI18n, useT } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { OperacionHoy, TurnoHoy } from "@atiende/domain-restaurantes/operacion";
-import { RefreshCw } from "lucide-react";
+import { Banknote, RefreshCw } from "lucide-react";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { AlertasTurno } from "../components/hoy/AlertasTurno.tsx";
 import { BarraCanales } from "../components/hoy/BarraCanales.tsx";
@@ -124,6 +124,10 @@ export function OperacionTurnoPage({ apiBaseUrl, token, propertyId, nombreSucurs
 function EfectivoPorChofer({ datos }: { readonly datos: OperacionHoy }) {
   const t = useT(restaurantesOperacion);
   const { disponible, choferes } = datos.efectivoPorChofer;
+  const total = choferes.reduce((s, c) => s + c.efectivoPorEntregar, 0);
+  // Primero quien trae más: es a quien conviene recibirle antes.
+  const orden = [...choferes].sort((a, b) => b.efectivoPorEntregar - a.efectivoPorEntregar);
+  const mayor = orden[0]?.efectivoPorEntregar ?? 0;
   return (
     <Tarjeta variante="dark" titulo={t("restaurantes.operacion.turno.efectivo")}>
       {!disponible ? (
@@ -131,17 +135,28 @@ function EfectivoPorChofer({ datos }: { readonly datos: OperacionHoy }) {
       ) : choferes.length === 0 ? (
         <p className="muted m-0 text-base">{t("restaurantes.operacion.turno.efectivoVacio")}</p>
       ) : (
-        <ul className="m-0 list-none divide-y divide-[var(--oscuro-line)] p-0" aria-label={t("restaurantes.operacion.turno.efectivoAria")}>
-          {choferes.map((c) => (
-            <li key={c.repartidorId} className="flex items-baseline justify-between gap-3 py-3 first:pt-0 last:pb-0">
-              <span className="min-w-0">
-                <span className="block text-base">{c.nombre}</span>
-                <span className="muted block text-sm">{t("restaurantes.operacion.turno.entregas", { count: c.entregas })}</span>
-              </span>
-              <b className="shrink-0 text-2xl font-semibold tabular-nums">${formatMoney(c.efectivoPorEntregar)}</b>
-            </li>
-          ))}
-        </ul>
+        <>
+          <div className="mb-3 flex items-end justify-between gap-3 border-b border-[var(--oscuro-line)] pb-3" data-testid="efectivo-total">
+            <p className="m-0 min-w-0">
+              <b className="kpi-v block text-3xl font-semibold tabular-nums">${formatMoney(total)}</b>
+              <span className="muted block text-sm">{t("restaurantes.operacion.turno.efectivoFalta", { count: choferes.length })}</span>
+            </p>
+            <Banknote className="size-9 shrink-0 opacity-80" strokeWidth={1.4} aria-hidden="true" />
+          </div>
+          <ul className="m-0 list-none divide-y divide-[var(--oscuro-line)] p-0" aria-label={t("restaurantes.operacion.turno.efectivoAria")}>
+            {orden.map((c) => (
+              <li key={c.repartidorId} className="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                <span className="min-w-0">
+                  <span className="block text-base">{c.nombre}</span>
+                  <span className="muted block text-sm">{t("restaurantes.operacion.turno.entregas", { count: c.entregas })}</span>
+                </span>
+                <span className="shrink-0 text-right text-2xl font-semibold tabular-nums text-white">
+                  <CeldaConBarra valor={c.efectivoPorEntregar} max={mayor} texto={`$${formatMoney(c.efectivoPorEntregar)}`} />
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </Tarjeta>
   );

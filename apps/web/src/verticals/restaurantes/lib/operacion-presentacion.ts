@@ -3,6 +3,7 @@ import type { AccionDisponible, EstadoPanel, TarjetaPedido } from "@atiende/doma
 import { semaforoPedido } from "./semaforo.ts";
 import type { Semaforo } from "@atiende/domain-restaurantes/operacion";
 import { etiquetasTraducidas } from "@atiende/ui";
+import type { RenglonComanda } from "@atiende/ui";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 
 export type PestanaCola = "nuevos" | "preparacion" | "listos" | "camino";
@@ -90,4 +91,15 @@ const PESO: Readonly<Record<Semaforo, number>> = { rojo: 0, amarillo: 1, verde: 
 export function ordenarCola(pedidos: readonly TarjetaPedido[], consultadoEnMs: number, ahoraMs: number): readonly TarjetaPedido[] {
   const clave = (p: TarjetaPedido) => PESO[semaforoPedido(p.estado, p.canal, minutosVivos(p, consultadoEnMs, ahoraMs))];
   return [...pedidos].sort((a, b) => clave(a) - clave(b) || Date.parse(a.creadoEn) - Date.parse(b.creadoEn) || a.numero - b.numero);
+}
+
+/** «2 Tacos al pastor (maíz), 1 Horchata» -> un renglón por producto, para leerse como comanda. Una coma dentro del nombre no parte el renglón. */
+export function renglonesDe(resumen: string): readonly RenglonComanda[] {
+  return resumen
+    .split(/, (?=\d+(?:\.\d+)? \S)/)
+    .filter((x) => x.trim() !== "")
+    .map((x) => {
+      const m = /^(\d+(?:\.\d+)?) (.+)$/s.exec(x);
+      return m ? { cantidad: m[1]!, texto: m[2]! } : { texto: x };
+    });
 }

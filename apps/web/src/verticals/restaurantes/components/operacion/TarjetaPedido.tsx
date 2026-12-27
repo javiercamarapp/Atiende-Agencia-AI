@@ -1,15 +1,16 @@
 // Tarjeta de un pedido de la cola movil del encargado (PLAN-PANEL-OPERADOR §5.4-A). Presentacional: no hace red; recibe la accion ya
 // resuelta por el servidor (`accionesDisponibles`). Boton grande >= 56 dp (h-14), desactivado tras el primer toque.
-import { Button, Card, CardContent, StatusBadge, cn, formatMoney, useT } from "@atiende/ui";
+import { Button, ComandaPapel, StatusBadge, formatMoney, useT } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { TarjetaPedido as TarjetaPedidoDato } from "@atiende/domain-restaurantes/operacion";
-import { Home, MessageSquareOff, Store } from "lucide-react";
+import { AlertTriangle, Clock, Home, MessageSquareOff, Store } from "lucide-react";
 import { Link } from "react-router-dom";
 import { horaEsMx } from "../../../../lib/formato-fecha.ts";
-import { ETIQUETA_ACCION, accionPrincipal, etiquetaOrigen } from "../../lib/operacion-presentacion.ts";
-import { semaforoPedido } from "../../lib/semaforo.ts";
-import { SemaforoMinutos } from "./SemaforoMinutos.tsx";
+import { ETIQUETA_ACCION, accionPrincipal, etiquetaOrigen, renglonesDe } from "../../lib/operacion-presentacion.ts";
+import { ETIQUETA_SEMAFORO, semaforoPedido, textoMinutos } from "../../lib/semaforo.ts";
+
+const TONO = { verde: "normal", amarillo: "aviso", rojo: "tarde" } as const;
 
 export interface TarjetaPedidoProps {
   readonly pedido: TarjetaPedidoDato;
@@ -31,26 +32,32 @@ export function TarjetaPedido({ pedido, minutos, ocupado, sinReconocer, alAccion
   const listoDomicilio = pedido.canal === "domicilio" && pedido.estado === "preparando" && pedido.listoAt !== null;
   const domicilio = pedido.canal === "domicilio";
   const Canal = domicilio ? Home : Store;
+  const Reloj = semaforo === "rojo" ? AlertTriangle : Clock;
+  const prefijo = pedido.estado === "pending" ? t("restaurantes.operacion.tarjeta.esperando") : pedido.estado === "en_camino" ? t("restaurantes.operacion.tarjeta.enCamino") : null;
   return (
-    <Card
-      data-testid={`tarjeta-pedido-${pedido.numero}`}
-      data-semaforo={semaforo}
-      className={cn("border-2", sinReconocer ? "border-primary" : "border-border")}
-      onClick={sinReconocer ? () => alReconocer(pedido) : undefined}
-    >
-      <CardContent className="space-y-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-2xl font-bold tabular-nums text-foreground">#{pedido.numero}</h3>
-          <span className="text-sm text-muted-foreground">{horaEsMx(pedido.creadoEn)}</span>
-        </div>
+    <div data-testid={`tarjeta-pedido-${pedido.numero}`} data-semaforo={semaforo} onClick={sinReconocer ? () => alReconocer(pedido) : undefined}>
+      <ComandaPapel
+        titulo={`#${pedido.numero}`}
+        sub={`${pedido.clienteNombre} · ${horaEsMx(pedido.creadoEn)}`}
+        tiempo={textoMinutos(minutos)}
+        tiempoNota={
+          <>
+            <Reloj aria-hidden="true" />
+            {[prefijo, ETIQUETA_SEMAFORO[semaforo]].filter(Boolean).join(" · ")}
+          </>
+        }
+        tono={TONO[semaforo]}
+        renglones={renglonesDe(pedido.resumenItems)}
+        renglonesAria={t("restaurantes.operacion.tarjeta.productosAria", { numero: String(pedido.numero) })}
+        marcada={sinReconocer}
+      >
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge tone="neutral" dot={false} className="text-sm">
             <Canal className="size-4" aria-hidden="true" />
             {t(domicilio ? "restaurantes.canal.domicilio" : "restaurantes.canal.recoger")}
           </StatusBadge>
-          <StatusBadge tone="neutral" dot={false} className="text-sm">
-            {etiquetaOrigen(pedido.origen)}
-          </StatusBadge>
+          <span className="text-sm text-muted-foreground">{etiquetaOrigen(pedido.origen)}</span>
+          <span className="ml-auto text-base font-semibold tabular-nums text-foreground">${formatMoney(pedido.total)}</span>
           {pedido.sinAviso && (
             <StatusBadge tone="warning" dot={false} className="text-sm">
               <MessageSquareOff className="size-4" aria-hidden="true" />
@@ -58,18 +65,10 @@ export function TarjetaPedido({ pedido, minutos, ocupado, sinReconocer, alAccion
             </StatusBadge>
           )}
         </div>
-        <div className="space-y-0.5">
-          <p className="text-lg font-semibold leading-snug text-foreground">{pedido.resumenItems}</p>
-          <p className="text-base text-muted-foreground">{pedido.clienteNombre}</p>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-base tabular-nums text-foreground">${formatMoney(pedido.total)}</p>
-          <SemaforoMinutos semaforo={semaforo} minutos={minutos} prefijo={pedido.estado === "pending" ? t("restaurantes.operacion.tarjeta.esperando") : pedido.estado === "en_camino" ? t("restaurantes.operacion.tarjeta.enCamino") : undefined} />
-        </div>
         {accion && accion !== "salio" && (
           <Button
             type="button"
-            className="h-14 w-full text-lg"
+            className="mt-3 h-14 w-full text-lg"
             disabled={ocupado}
             loading={ocupado}
             aria-label={t("restaurantes.operacion.tarjeta.accionAria", { accion: ETIQUETA_ACCION[accion] ?? accion, numero: String(pedido.numero) })}
@@ -82,13 +81,13 @@ export function TarjetaPedido({ pedido, minutos, ocupado, sinReconocer, alAccion
           </Button>
         )}
         {(accion === "salio" || listoDomicilio) && (
-          <Button asChild className="h-14 w-full text-lg" variant="outline">
+          <Button asChild className="mt-3 h-14 w-full text-lg" variant="outline">
             <Link to={rutaViajes} aria-label={t("restaurantes.operacion.tarjeta.despacharAria", { numero: String(pedido.numero) })}>
               {t("restaurantes.operacion.tarjeta.despachar")}
             </Link>
           </Button>
         )}
-      </CardContent>
-    </Card>
+      </ComandaPapel>
+    </div>
   );
 }
