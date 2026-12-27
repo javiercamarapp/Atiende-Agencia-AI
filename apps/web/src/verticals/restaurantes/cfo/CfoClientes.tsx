@@ -106,7 +106,7 @@ function CeldaCohorte({ c, ventana }: { readonly c: CohorteApi; readonly ventana
   const valor = v.pct.valor;
   const { clase, fuerte } = rellenoCelda(valor, 100);
   return (
-    <div className={cn("rounded-md px-2 py-1 text-right tabular-nums", clase, fuerte && "text-primary-foreground")} data-testid="cohorte-celda" data-valor={valor ?? ""}>
+    <div className={cn("rounded-md px-2 py-1 text-right tabular-nums", clase, fuerte ? "text-primary-foreground" : "text-foreground")} data-testid="cohorte-celda" data-valor={valor ?? ""}>
       {valor === null ? SIN_DATO : porcentaje(valor)}
       <span className="block text-xs">{valor === null ? t("restaurantes.cfoClientes.aunNoObservable") : t("restaurantes.cfoClientes.deObservables", { con: entero(v.con), observables: entero(v.observables) })}</span>
     </div>
@@ -117,8 +117,10 @@ function Cohortes({ d }: { readonly d: ClientesVista }) {
   const t = useT(restaurantesCfoClientes);
   const cs = cohortesDelAlcance(d);
   const acum = (ventana: VentanaRecompra) => {
-    const con = cs.reduce((s, c) => s + c[ventana].con, 0);
-    const obs = cs.reduce((s, c) => s + c[ventana].observables, 0);
+    // Solo los meses cuya ventana ya se cumplió: los demás aportan recompras pero 0 al divisor e inflaban el total.
+    const cumplidos = cs.filter((c) => c[ventana].observables > 0);
+    const con = cumplidos.reduce((s, c) => s + c[ventana].con, 0);
+    const obs = cumplidos.reduce((s, c) => s + c[ventana].observables, 0);
     return { con, obs, pct: pct(con, obs) };
   };
   const ventana = (id: VentanaRecompra, encabezado: string) => ({ id, encabezado, alinear: "right" as const, celda: (c: CohorteApi) => <CeldaCohorte c={c} ventana={id} /> });
