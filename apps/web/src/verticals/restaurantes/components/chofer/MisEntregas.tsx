@@ -3,7 +3,7 @@
 // entregado a los 2 min. Sin senal, «Entregado» se guarda en el celular y se reenvia con la MISMA llave de idempotencia al volver la red.
 // Si el servidor aun no tiene la ruta (501, backend A1 sin desplegar) avisa con `onNoDisponible` y el panel cae a la vista anterior.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { EstadoCargando, EstadoError, EstadoVacio, formatMoney, notify, useT } from "@atiende/ui";
+import { EstadoCargando, EstadoError, EstadoVacio, notify, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import type { EntregaChofer, HoyChoferSalida, ProblemaEntrada } from "@atiende/domain-restaurantes/operacion";
 import { RefreshCw, WifiOff } from "lucide-react";
@@ -14,6 +14,7 @@ import type { AlmacenLocal } from "../../lib/cola-entrega-offline.ts";
 import { enlaceTelefono, registrarCerrados, visiblesEnPantalla } from "../../lib/chofer-entregas.ts";
 import { etiquetaActualizado } from "../../lib/sondeo-pedidos.ts";
 import { useSondeoPedidos } from "../../lib/use-sondeo-pedidos.ts";
+import { EfectivoQueTraes } from "./AccionesEntrega.tsx";
 import { AvisoPedidoNuevo, SonidoPedidos, useAvisoPedidos } from "./AvisoPedidoNuevo.tsx";
 import { FilaEntrega, useEntregaAbierta } from "./FilaEntrega.tsx";
 import { ConfirmarEntrega } from "./ConfirmarEntrega.tsx";
@@ -305,9 +306,7 @@ export function MisEntregas({ apiBaseUrl, token, propertyId, fetchImpl, identida
       </div>
 
       {carga.fase === "listo" && <AvisoPedidoNuevo aviso={aviso} />}
-      {hoy && hoy.efectivoPorEntregar !== null && (
-        <p className="card m-0 p-3 text-base text-foreground tabular-nums">{t("restaurantes.chofer.hoy", { n: hoy.entregasHoy, monto: formatMoney(hoy.efectivoPorEntregar) })}</p>
-      )}
+      {hoy && <EfectivoQueTraes entregas={hoy.entregasHoy} efectivo={hoy.efectivoPorEntregar} />}
       {sinConexion && (
         <p role="status" className="m-0 flex items-center gap-2 rounded-lg bg-warning-tint px-3 py-2 text-sm text-warning">
           <WifiOff className="size-4 shrink-0" aria-hidden="true" />

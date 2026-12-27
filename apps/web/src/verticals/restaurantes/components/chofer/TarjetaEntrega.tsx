@@ -1,22 +1,15 @@
 // Tarjeta grande de una entrega del chofer (PLAN-PANEL-OPERADOR §5.4 boceto E). Solo pinta y avisa: la logica (red, cola, confirmaciones) vive
 // en `MisEntregas.tsx`. Botones de 56 dp (`h-14`), el telefono NUNCA aparece (el boton «Llamar» lo pide al servidor, auditado), y todo boton queda
 // desactivado en cuanto hay una accion en curso sobre ESTE pedido (un solo toque, sin dobles envios).
-import { Card, CardContent, StatusBadge, Button, cn, useT } from "@atiende/ui";
+import { Card, CardContent, StatusBadge, Button, useT } from "@atiende/ui";
 import { restaurantesChofer } from "@atiende/ui/i18n/restaurantes/chofer";
 import type { ReactNode } from "react";
 import type { EntregaChofer } from "@atiende/domain-restaurantes/operacion";
-import { Check, MapPin, Navigation, Phone, Route, Undo2 } from "lucide-react";
+import { Check, MapPin, Navigation, Undo2 } from "lucide-react";
 import type { Parada } from "../../lib/paradas-client.ts";
+import { NavegarYLlamar } from "./AccionesEntrega.tsx";
 import { CobroEntrega, ComoLlegar } from "./CobroEntrega.tsx";
 import { minutosEnCamino, segundosParaDeshacer, TONO_SEMAFORO, enlacesNavegar } from "../../lib/chofer-entregas.ts";
-
-/** Tres acciones en una fila a 390 px: ícono arriba y texto de 12 px abajo, 56 px de alto. */
-const BOTON_ALTO = "h-14 w-full flex-col gap-0.5 px-1 text-xs";
-
-const APPS_PARA_NAVEGAR = [
-  { app: "Google Maps", Icono: Navigation, enlace: "google", aria: "restaurantes.chofer.tarjeta.navegarGoogleAria" },
-  { app: "Waze", Icono: Route, enlace: "waze", aria: "restaurantes.chofer.tarjeta.navegarWazeAria" },
-] as const;
 
 export type AccionEnCurso = "salir" | "entregar" | "deshacer" | "problema" | "llamar";
 
@@ -85,29 +78,7 @@ export function TarjetaEntrega({ entrega: e, ahoraMs, enCurso, pendienteDeEnvio,
           )}
           {activa && (
             <>
-              <div className={cn("grid gap-2", navegar ? "grid-cols-3" : "grid-cols-1")}>
-                {navegar
-                  ? APPS_PARA_NAVEGAR.map(({ app, Icono, enlace, aria }) =>
-                      ocupado ? (
-                        <Button key={app} type="button" variant="outline" className={BOTON_ALTO} disabled>
-                          <Icono />
-                          {app}
-                        </Button>
-                      ) : (
-                        <Button key={app} asChild variant="outline" className={BOTON_ALTO}>
-                          <a href={navegar[enlace]} target="_blank" rel="noreferrer" aria-label={t(aria, { numero })}>
-                            <Icono />
-                            {app}
-                          </a>
-                        </Button>
-                      ),
-                    )
-                  : null}
-                <Button type="button" variant="outline" className={navegar ? BOTON_ALTO : "h-14 w-full"} disabled={ocupado} loading={enCurso === "llamar"} aria-label={t("restaurantes.chofer.tarjeta.llamarAria", { numero })} onClick={() => onLlamar(e)}>
-                  <Phone />
-                  {t("restaurantes.chofer.llamar")}
-                </Button>
-              </div>
+              <NavegarYLlamar numero={numero} navegar={navegar} ocupado={ocupado} llamando={enCurso === "llamar"} onLlamar={() => onLlamar(e)} />
               <Button type="button" className="h-14 w-full text-base" disabled={ocupado} loading={enCurso === "entregar"} aria-label={t("restaurantes.chofer.tarjeta.entregadoAria", { numero })} onClick={() => onEntregar(e)}>
                 <Check />
                 {t("restaurantes.chofer.tarjeta.entregado")}

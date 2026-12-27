@@ -21,6 +21,18 @@ export function urlDestinoMapa(notes: string | null | undefined, direccion: stri
   return dir ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(dir)}` : null;
 }
 
+/**
+ * Destinos para «Google Maps» y «Waze» con lo que guardan las notas: el punto del cliente, su enlace corto (solo Google lo abre) o, si no dejó, la
+ * dirección escrita.
+ */
+export function enlacesDeNotas(notes: string | null | undefined, direccion: string | null | undefined): { readonly google: string; readonly waze: string | null } | null {
+  const google = urlDestinoMapa(notes, direccion);
+  if (google === null) return null;
+  const punto = /destination=(-?[\d.]+,-?[\d.]+)$/.exec(google);
+  if (punto) return { google, waze: `https://waze.com/ul?ll=${encodeURIComponent(punto[1]!)}&navigate=yes` };
+  return { google, waze: destinoEsPin(notes) ? null : `https://waze.com/ul?q=${encodeURIComponent((direccion ?? "").trim())}&navigate=yes` };
+}
+
 /** true cuando el destino sale del pin o link del cliente y no de la direccion escrita. */
 export function destinoEsPin(notes: string | null | undefined): boolean {
   return Boolean(notes && (NOTA_COORD_RE.test(notes) || NOTA_CORTO_RE.test(notes)));
