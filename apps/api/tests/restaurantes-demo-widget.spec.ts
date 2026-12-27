@@ -95,11 +95,12 @@ describe("estado del widget", () => {
     expect((await t.json(await t.app.request(`${BASE}/estado`))).sucursal_predeterminada).toBeNull();
   });
 
-  it("sin proveedor LLM: estado honesto 'requiere OPENROUTER_API_KEY' (no es una respuesta simulada)", async () => {
+  it("sin proveedor LLM: estado honesto, sin nombres internos, (no es una respuesta simulada)", async () => {
     const s = await setup({ agente: false });
     const body = await s.json(await s.app.request(`${BASE}/estado`));
     expect(body).toMatchObject({ disponible: false, motivo: "sin_agente" });
-    expect(body.mensaje).toContain("OPENROUTER_API_KEY");
+    expect(body.mensaje).toContain("no está disponible");
+    expect(body.mensaje).not.toMatch(/OPENROUTER|API_KEY|servidor/i);
   });
 
   it("organizacion real (sin marca demo): no disponible y no revela sucursales ni nombre", async () => {
@@ -174,7 +175,8 @@ describe("POST mensaje: solo demos, agente real, sin Meta", () => {
     expect(res.status).toBe(503);
     const body = await s.json(res);
     expect(body).toMatchObject({ code: "demo_no_disponible", motivo: "sin_agente" });
-    expect(body.message).toContain("OPENROUTER_API_KEY");
+    expect(body.message).toContain("no está disponible");
+    expect(body.message).not.toMatch(/OPENROUTER|API_KEY|servidor/i);
     expect(s.calls()).toBe(0);
   });
 
