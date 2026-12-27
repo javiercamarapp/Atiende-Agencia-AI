@@ -40,6 +40,7 @@ test.describe("restaurantes R2 botones: Comandas al POS @recorrido", () => {
   test("Marcar capturada: doble clic en confirmar manda UN solo POST", async ({ page, mock, vigilante }) => {
     await ir(page, "/comandas-pos");
     const tarjeta = page.getByTestId("comanda-cmd-3001");
+    await expect(tarjeta, "el mismo número que en Pedidos").toContainText("#1001");
     await tarjeta.getByRole("button", { name: "Marcar capturada" }).click();
     const d = dialogo(page, /Marcar capturada la comanda/);
     await mock.configurar({ latenciaMs: 500 });
@@ -84,7 +85,7 @@ test.describe("restaurantes R2 botones: Cliente 360 @recorrido", () => {
     await main(page).getByRole("button", { name: "Borrar sus datos" }).click();
     await dialogo(page, "Borrar los datos de este cliente").getByRole("button", { name: "Borrar datos" }).click();
     await esperarEscrituras(mock, { metodo: "POST", ruta: "/borrar-memoria" }, 1);
-    await expect(main(page).getByRole("status").filter({ hasText: "Datos del cliente borrados." })).toBeVisible();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Datos del cliente borrados." })).toBeVisible();
     vigilante.verificar();
   });
 
@@ -112,7 +113,7 @@ test.describe("restaurantes R2 botones: Cliente 360 @recorrido", () => {
     await mock.limpiarRegistro();
     await main(page).getByRole("button", { name: "Guardar domicilio" }).dblclick();
     await expect.poll(async () => (await mock.buscar({ metodo: "POST", ruta: "/customers/cli-1/addresses" })).length).toBeGreaterThan(0);
-    await expect(main(page).getByRole("status").filter({ hasText: "Domicilio guardado." })).toBeVisible();
+    await expect(page.locator("[data-sonner-toast]").filter({ hasText: "Domicilio guardado." })).toBeVisible();
     expect((await mock.buscar({ metodo: "POST", ruta: "/customers/cli-1/addresses" })).length, "un doble clic no debe crear dos domicilios").toBe(1);
   });
 

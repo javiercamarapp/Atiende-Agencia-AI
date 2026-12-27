@@ -1,4 +1,4 @@
-// Privacidad a 375 px: la tabla de solicitudes ARCO no ensancha la pagina (antes la pagina medía ~549 px y se cortaba por la derecha).
+// Privacidad a 375 px: las solicitudes ARCO salen como tarjetas, con sus botones a la vista, y no ensanchan la pagina (antes la pagina medía ~549 px y se cortaba por la derecha).
 import { expect, test } from "../../helpers/fixtures.ts";
 import { esMovil } from "../../helpers/navegacion.ts";
 import { BASE } from "../../helpers/recorrido.ts";
@@ -23,13 +23,14 @@ test("Privacidad: sin desborde horizontal en movil", async ({ page, iniciarSesio
   });
   expect(medidas.fuera, "elementos fuera de la pantalla (fuera de un contenedor con scroll propio)").toBe(0);
   expect(medidas.paginaAncha, "la pagina no debe tener scroll horizontal").toBeLessThanOrEqual(1);
-  expect(medidas.tablas.length, "debe haber al menos una tabla").toBeGreaterThan(0);
   for (const t of medidas.tablas) {
     expect(t.tieneContenedor, "toda tabla va dentro de un contenedor con scroll propio").toBe(true);
     if (t.masAncha) expect(t.enfocable, "una tabla mas ancha que su contenedor exige un contenedor enfocable").toBe(true);
   }
-  const region = page.getByRole("region", { name: "Solicitudes ARCO" });
-  await expect(region).toBeVisible();
-  await expect(region).toHaveAttribute("tabindex", "0");
+  const tarjeta = page.getByRole("list", { name: "Solicitudes de derechos ARCO" }).getByRole("listitem").filter({ hasText: "ARCO-0001" });
+  await expect(tarjeta).toBeVisible();
+  const accion = tarjeta.getByRole("button").first();
+  await accion.evaluate((el) => el.scrollIntoView({ block: "center", inline: "nearest" }));
+  await expect(accion).toBeInViewport({ ratio: 1 });
   vigilante.verificar();
 });
