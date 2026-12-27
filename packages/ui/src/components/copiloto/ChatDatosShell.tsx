@@ -266,7 +266,7 @@ export function ChatDatosShell({
 
         {!hayConversacion ? (
           <>
-            <CopilotoTemas categorias={categorias} onElegir={preguntarChip} ocupado={enviando} />
+            <CopilotoTemas categorias={categorias} directas={directas} onElegir={preguntarChip} ocupado={enviando} />
             {sugerencias.length > 0 ? (
               <div data-cop={categorias.some((c) => c.preguntas.length > 0) ? "chips-con-temas" : "chips"} className="flex flex-wrap gap-1.5 justify-center mt-4 max-w-xl">
                 {sugerencias.slice(0, 5).map((s) => (

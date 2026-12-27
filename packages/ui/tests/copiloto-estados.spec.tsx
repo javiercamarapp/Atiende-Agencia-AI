@@ -111,7 +111,7 @@ describe("fuentes", () => {
   it("sin ruta no hay enlace", async () => {
     const { c } = await preguntarCon(RESPUESTA_OK);
     expect(c.querySelector("a[href]")).toBeNull();
-    expect(c.textContent).toContain("Fuentes:");
+    expect(c.textContent).toContain("Fuente:");
   });
 
   it("solo se aceptan rutas internas (lista blanca): nada de URLs externas ni protocolos", async () => {

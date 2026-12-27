@@ -152,8 +152,8 @@ describe("render dentro del mensaje", () => {
 
   it("linea y dona se dibujan; la dona incluye leyenda con porcentajes", () => {
     let c = vista(bloque({ chart: { kind: "line", x: "dia", y: "ventas" } }));
-    expect(c.querySelector('[data-tipo="line"] path[stroke-width="2"]')).not.toBeNull();
-    expect(c.querySelectorAll('[data-tipo="line"] circle')).toHaveLength(3);
+    expect(c.querySelector('[data-tipo="line"] path.ln')).not.toBeNull();
+    expect(c.querySelectorAll('[data-tipo="line"] circle')).toHaveLength(4); // tres puntos y el más alto, con su dato escrito
     montado?.unmount();
     limpiarDom();
     c = vista(bloque({ chart: { kind: "donut", x: "dia", y: "ventas" } }));
