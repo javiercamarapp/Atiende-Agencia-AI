@@ -95,7 +95,12 @@ export async function vigilarSaludMetaBestEffort(deps: AppDeps): Promise<Resulta
             );
           }),
       };
-      const r = await deps.engine.withAppSession({ userId: null }, (db) => vigilarTokenMeta(db, conTope, ahora));
+      // La lectura a Meta va ANTES de abrir la sesion: adentro solo se evalua lo ya leido.
+      const lectura = await conTope.leer().then(
+        (v) => ({ leer: () => Promise.resolve(v) }),
+        (e: unknown) => ({ leer: () => Promise.reject(e) }),
+      );
+      const r = await deps.engine.withAppSession({ userId: null }, (db) => vigilarTokenMeta(db, lectura, ahora));
       token = r.estado;
     } catch {
       token = "error";
