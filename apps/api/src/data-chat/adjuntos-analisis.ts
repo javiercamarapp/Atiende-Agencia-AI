@@ -16,6 +16,10 @@ export const ADJUNTO_MAX_BYTES = 5 * 1024 * 1024;
 export const ADJUNTO_MAX_FILAS = 50_000;
 export const ADJUNTO_MAX_COLUMNAS = 200;
 const XLSX_MAX_XML_BYTES = 30_000_000;
+/** Tope de texto de UNA celda: el mismo que impone Excel. */
+export const ADJUNTO_MAX_CELDA = 32_767;
+/** Tope del texto de TODAS las celdas ya resueltas: muchas celdas pueden apuntar al mismo texto compartido y sumar mucho mas que el XML. */
+const ADJUNTO_MAX_TEXTO_TOTAL = 30_000_000;
 const MAX_FILAS_TABLA = 50;
 const EXTRACTO_PDF_CHARS = 600;
 
@@ -91,9 +95,14 @@ export function parsearCsv(texto: string): string[][] {
   let fila: string[] = [];
   let celda = "";
   let comillas = false;
-  const cerrarFila = (): void => {
+  const cerrarCelda = (): void => {
+    if (celda.length > ADJUNTO_MAX_CELDA) throw new LimiteAdjunto(MOTIVO_CELDA);
     fila.push(celda);
     celda = "";
+    if (fila.length > ADJUNTO_MAX_COLUMNAS && filas.length === 0) throw new LimiteAdjunto(`El archivo tiene más de ${ADJUNTO_MAX_COLUMNAS} columnas.`);
+  };
+  const cerrarFila = (): void => {
+    cerrarCelda();
     if (fila.length > 1 || (fila[0] ?? "").trim() !== "") filas.push(fila);
     fila = [];
   };
@@ -108,8 +117,7 @@ export function parsearCsv(texto: string): string[][] {
       } else celda += ch;
     } else if (ch === '"') comillas = true;
     else if (ch === sep) {
-      fila.push(celda);
-      celda = "";
+      cerrarCelda();
     } else if (ch === "\n" || ch === "\r") {
       if (ch === "\r" && limpio[i + 1] === "\n") i++;
       cerrarFila();
@@ -125,6 +133,44 @@ export function parsearCsv(texto: string): string[][] {
 // ---------------------------------------------------------------------------------------------------------------------------
 
 class LimiteAdjunto extends Error {}
+const MOTIVO_CELDA = `El archivo tiene una celda con más de ${miles(ADJUNTO_MAX_CELDA)} caracteres.`;
+
+interface Elemento {
+  readonly atributos: string;
+  readonly cuerpo: string;
+}
+
+/**
+ * Recorre los elementos `<nombre ...>...</nombre>` de un XML con un cursor que NUNCA retrocede: el costo es lineal con el largo del texto, este bien
+ * formado o no (una etiqueta sin cierre termina el recorrido). `<nombre/>` se entrega con cuerpo vacio.
+ */
+function* elementos(xml: string, nombre: string, soloApertura = false): Generator<Elemento> {
+  const abre = `<${nombre}`;
+  const cierra = `</${nombre}>`;
+  let i = 0;
+  for (;;) {
+    i = xml.indexOf(abre, i);
+    if (i < 0) return;
+    const tras = xml[i + abre.length];
+    i += abre.length;
+    if (tras === undefined) return;
+    if (tras !== ">" && tras !== "/" && !/\s/.test(tras)) continue; // otro elemento con el mismo comienzo (<sheets>, <col>, <rowBreaks>)
+    const fin = xml.indexOf(">", i);
+    if (fin < 0) return;
+    const vacio = xml[fin - 1] === "/";
+    const atributos = xml.slice(i, vacio ? fin - 1 : fin);
+    i = fin + 1;
+    if (vacio || soloApertura) {
+      yield { atributos, cuerpo: "" };
+      continue;
+    }
+    const cierre = xml.indexOf(cierra, i);
+    if (cierre < 0) return;
+    const cuerpo = xml.slice(i, cierre);
+    i = cierre + cierra.length;
+    yield { atributos, cuerpo };
+  }
+}
 
 function decodificarXml(s: string): string {
   return s
@@ -138,8 +184,16 @@ function decodificarXml(s: string): string {
 
 function textoDeSi(xml: string): string {
   let out = "";
-  for (const m of xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)) out += decodificarXml(m[1] ?? "");
+  for (const t of elementos(xml, "t")) {
+    out += decodificarXml(t.cuerpo);
+    if (out.length > ADJUNTO_MAX_CELDA) throw new LimiteAdjunto(MOTIVO_CELDA);
+  }
   return out;
+}
+
+function primerCuerpo(xml: string, nombre: string): string | undefined {
+  for (const e of elementos(xml, nombre)) return e.cuerpo;
+  return undefined;
 }
 
 function columnaDe(ref: string): number {
@@ -190,40 +244,46 @@ export async function parsearXlsx(bytes: Uint8Array): Promise<string[][]> {
   if (!libro) throw new LimiteAdjunto("El archivo no parece un libro de Excel (.xlsx).");
   const rels = (await leerXml(zip, "xl/_rels/workbook.xml.rels")) ?? "";
   // Primera hoja del libro: su r:id apunta, en las relaciones, al archivo real.
-  const rid = /<sheet\b[^>]*\br:id="([^"]+)"/.exec(libro)?.[1];
+  let rid: string | undefined;
+  for (const h of elementos(libro, "sheet", true)) {
+    rid = /\br:id="([^"]+)"/.exec(h.atributos)?.[1];
+    if (rid) break;
+  }
   let ruta = "xl/worksheets/sheet1.xml";
   if (rid) {
-    for (const m of rels.matchAll(/<Relationship\b[^>]*>/g)) {
-      const tag = m[0];
-      if (new RegExp(`\\bId="${rid}"`).test(tag)) {
-        const destino = /\bTarget="([^"]+)"/.exec(tag)?.[1];
+    for (const rel of elementos(rels, "Relationship", true)) {
+      // Comparacion de texto, nunca un patron armado con contenido del archivo.
+      if (/\bId="([^"]*)"/.exec(rel.atributos)?.[1] === rid) {
+        const destino = /\bTarget="([^"]+)"/.exec(rel.atributos)?.[1];
         if (destino) ruta = destino.startsWith("/") ? destino.slice(1) : `xl/${destino}`;
       }
     }
   }
   const compartidas: string[] = [];
   const sst = await leerXml(zip, "xl/sharedStrings.xml");
-  if (sst) for (const m of sst.matchAll(/<si\b[^>]*>([\s\S]*?)<\/si>/g)) compartidas.push(textoDeSi(m[1] ?? ""));
+  if (sst) for (const si of elementos(sst, "si")) compartidas.push(textoDeSi(si.cuerpo));
   const hoja = await leerXml(zip, ruta);
   if (!hoja) throw new LimiteAdjunto("No encontré la primera hoja del libro.");
 
   const filas: string[][] = [];
-  for (const fm of hoja.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+  let textoTotal = 0;
+  for (const renglon of elementos(hoja, "row")) {
     const fila: string[] = [];
-    for (const cm of (fm[1] ?? "").matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const attrs = cm[1] ?? "";
-      const cuerpo = cm[2] ?? "";
+    for (const { atributos: attrs, cuerpo } of elementos(renglon.cuerpo, "c")) {
       const ref = /\br="([A-Z]+)\d+"/.exec(attrs)?.[1];
       const idx = ref ? columnaDe(ref) : fila.length;
       if (idx >= ADJUNTO_MAX_COLUMNAS) throw new LimiteAdjunto(`El archivo tiene más de ${ADJUNTO_MAX_COLUMNAS} columnas.`);
       const tipo = /\bt="([^"]+)"/.exec(attrs)?.[1] ?? "n";
-      const v = /<v>([\s\S]*?)<\/v>/.exec(cuerpo)?.[1];
+      const v = primerCuerpo(cuerpo, "v");
       let valor = "";
       if (tipo === "s") valor = v === undefined ? "" : (compartidas[Number(v)] ?? "");
       else if (tipo === "inlineStr") valor = textoDeSi(cuerpo);
       else if (tipo === "b") valor = v === "1" ? "verdadero" : "falso";
       else if (tipo === "e") valor = "";
       else valor = v === undefined ? "" : decodificarXml(v);
+      if (valor.length > ADJUNTO_MAX_CELDA) throw new LimiteAdjunto(MOTIVO_CELDA);
+      textoTotal += valor.length;
+      if (textoTotal > ADJUNTO_MAX_TEXTO_TOTAL) throw new LimiteAdjunto("La hoja de Excel es demasiado grande para analizarla.");
       while (fila.length < idx) fila.push("");
       fila[idx] = valor;
     }
@@ -238,14 +298,18 @@ export async function parsearXlsx(bytes: Uint8Array): Promise<string[][]> {
 // ---------------------------------------------------------------------------------------------------------------------------
 
 const ENCABEZADO_PERSONAL_RE = /(nombre|name|apellido|tel[eé]fono|telefono|phone|celular|whatsapp|m[oó]vil|correo|mail|email|direcci[oó]n|direccion|domicilio|address|rfc|curp|cliente|customer|hu[eé]sped|huesped|guest|paciente|contacto|clabe|tarjeta|card|nss|\bine\b|pasaporte)/i;
-const CORREO_RE = /[^\s@]+@[^\s@]+\.[^\s@]{2,}/;
+/** Basta UN caracter antes de la arroba: mismo resultado que pedir varios, sin volver a recorrer la celda desde cada posicion. */
+const CORREO_RE = /[^\s@]@[^\s@]+\.[^\s@]{2,}/;
 const TELEFONO_RE = /(?:\+?\d[\s().-]*){10,}/;
 /** Fechas y fechas con hora (ISO o dd/mm/aaaa): tienen muchos digitos pero no son telefonos. */
 const FECHA_RE = /^(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/\d{2,4})/;
 
 /** Numero con formato de captura comun ("1,234.50", "$1 234", "1.234,56", "12%"); null si no es un numero. */
 export function numeroDe(crudo: string): number | null {
-  let s = crudo.trim().replace(/^\$\s*/, "").replace(/\s*%$/, "");
+  let s = crudo.trim();
+  if (s.length > 64) return null; // ningun numero capturado llega a ese largo
+  s = s.replace(/^\$\s*/, "");
+  if (s.endsWith("%")) s = s.slice(0, -1).trimEnd();
   if (s === "" || /[a-z]/i.test(s)) return null;
   s = s.replace(/\s/g, "");
   if (/^[-+]?\d{1,3}(\.\d{3})+,\d+$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
