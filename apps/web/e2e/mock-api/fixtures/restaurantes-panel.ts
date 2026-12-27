@@ -68,8 +68,12 @@ function dias(n: number): Array<{ fecha: string; conversaciones: number; convers
 
 const totalesVoz = (d: number) => ({ dias: d, llamadas: 14 * d, llamadasCerradas: 13 * d, duracionPromedioS: 96, pedidosVoz: 9 * d, escaladas: d, abandonadas: d, tasaResolucionPct: 70, tasaHandoffPct: 8, tasaAbandonoPct: 8, erroresProveedor: 0, erroresTwilio: 0, erroresOtros: 0, tasaErrorPct: 0, toolCalls: 40 * d, toolP95PeorDiaMs: 820, costoVozMicroUsd: 1_800_000 * d, costoTelefoniaMicroUsd: 400_000 * d, costoCentavosMxn: 4200 * d, costoCompleto: true, costoPorLlamadaCentavosMxn: 300, costoLlmOrgCentavosMxn: 900 * d });
 
+const haceMin = (n: number): string => new Date(Date.now() - n * 60_000).toISOString();
+const MINUTOS_ABIERTOS: Readonly<Record<string, number>> = { "ord-1001": 6, "ord-1002": 18 };
+
 function ordenes(p: { estado: { obtener<T>(k: string, s: () => T): T } }): Orden[] {
-  return p.estado.obtener<Orden[]>("rest.ordenes", () => structuredClone(ORDENES_SEMILLA));
+  // Lo que sigue abierto entró hace un rato (los mismos minutos que el mapa en vivo): con fecha fija, cada pantalla lo daba por atrasado de meses.
+  return p.estado.obtener<Orden[]>("rest.ordenes", () => structuredClone(ORDENES_SEMILLA).map((o) => (MINUTOS_ABIERTOS[o.id] === undefined ? o : { ...o, createdAt: haceMin(MINUTOS_ABIERTOS[o.id]!) })));
 }
 function entregas(p: { estado: { obtener<T>(k: string, s: () => T): T } }): Entrega[] {
   return p.estado.obtener<Entrega[]>("rest.entregas", () => structuredClone(ENTREGAS_SEMILLA));
@@ -150,7 +154,9 @@ export const rutasRestaurantesPanel: readonly Ruta[] = [
       const multisucursal = p.estado.obtener<unknown[]>("rest.branches", () => [{ propertyId: PROP.id, name: PROP.nombre, slug: "centro" }]).length > 1;
       const porVerificar = p.query.get("transferencia") === "por_verificar";
       const sinRevisar = (o: object): boolean => ["pendiente", "por_verificar"].includes(String((o as { pagoTransferenciaEstado?: string }).pagoTransferenciaEstado ?? ""));
-      return { orders: ordenes(p).filter((o) => (estado ? o.status === estado : true) && (!porVerificar || (sinRevisar(o) && o.status !== "cancelado")) && (!multisucursal || o.propertyId === p.params["id"])), nextCursor: null };
+      // El pedido que el mapa trae en camino: solo en la página larga y sin filtros con la que el Inicio busca desde cuándo cuenta cada uno.
+      const enCamino = !estado && p.query.get("limit") === "100" ? [{ ...ORDENES_SEMILLA[0]!, id: "ord-1003", orderNumber: 1003, customerName: "Lucia Xool", status: "en_camino", createdAt: haceMin(34) }] : [];
+      return { orders: [...enCamino, ...ordenes(p)].filter((o) => (estado ? o.status === estado : true) && (!porVerificar || (sinRevisar(o) && o.status !== "cancelado")) && (!multisucursal || o.propertyId === p.params["id"])), nextCursor: null };
     },
   },
   {

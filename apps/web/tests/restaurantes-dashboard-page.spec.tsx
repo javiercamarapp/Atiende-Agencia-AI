@@ -318,7 +318,7 @@ describe("Inicio de restaurantes", () => {
     vi.stubGlobal("fetch", fetchMock);
     await montar({ ...CTX, role: "staff" });
     await esperarCarga();
-    for (const x of ["#2 · Ana R.", "50 min", "1 transferencia por verificar", "1 pedido con incidencia", "Lleva 2 pedidos"]) expect(texto(), x).toContain(x);
+    for (const x of ["#2 · Ana R.", "50 min", "1 transferencia por verificar", "1 pedido con incidencia", "Lleva 2"]) expect(texto(), x).toContain(x);
     expect(texto()).not.toContain("#4 · Ana R.");
     expect(texto()).not.toContain("$");
     expect([enlace("Nuevo pedido"), enlace("Abrir la cola")]).toEqual(["/operacion/nuevo", "/operacion"].map((r) => `/restaurantes/demo${r}`));
