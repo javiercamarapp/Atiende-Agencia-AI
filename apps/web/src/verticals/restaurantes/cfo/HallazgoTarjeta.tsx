@@ -1,9 +1,10 @@
-// CFO-07 · tarjeta de «Lo más importante»: título, cifra, comparación, por qué importa, acción (enlace al drill-down) e impacto en pesos
-// o «no cuantificable». La de mayor impacto va primero y más grande, con la cifra del impacto en `Odometro` y semáforo con texto.
+// CFO-07 · renglón de «Lo más importante»: título, dinero en juego y, abierto, cifra, comparación, por qué importa y acción (enlace al
+// drill-down). El primero llega abierto. La urgencia lleva color solo en alta y media, siempre con palabra.
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, ChevronDown } from "lucide-react";
 import type { Hallazgo, Urgencia } from "@atiende/domain-restaurantes/cfo";
-import { Card, CifraTexto, Semaforo } from "@atiende/ui";
+import { CifraTexto, Semaforo } from "@atiende/ui";
 import type { EstadoSemaforo } from "@atiende/ui";
 import { cn, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
@@ -14,65 +15,66 @@ import { pesos } from "./formato.ts";
 const SEMAFORO_URGENCIA: Readonly<Record<Urgencia, { readonly estado: EstadoSemaforo; readonly clave: Clave }>> = {
   alta: { estado: "rojo", clave: "restaurantes.cfo.urgencia.alta" },
   media: { estado: "ambar", clave: "restaurantes.cfo.urgencia.media" },
-  baja: { estado: "verde", clave: "restaurantes.cfo.urgencia.baja" },
+  baja: { estado: "sin_dato", clave: "restaurantes.cfo.urgencia.baja" },
 };
 
 export interface HallazgoTarjetaProps {
   readonly hallazgo: Hallazgo;
-  /** La primera: más grande y con el impacto en Odometro. */
+  /** El primero de la lista: llega abierto. */
   readonly destacada?: boolean;
   /** Enlace de la acción; null = la pestaña de destino aún no existe (se muestra el texto sin enlace). */
   readonly enlace: string | null;
 }
 
+/** Renglón de «Lo más importante»: urgencia, título, sucursal y dinero en juego; al abrirlo, la prueba y su acción. */
 export function HallazgoTarjeta({ hallazgo: h, destacada = false, enlace }: HallazgoTarjetaProps) {
   const t = useT(restaurantesCfo);
+  const id = useId();
+  const [abierto, setAbierto] = useState(destacada);
   const sem = SEMAFORO_URGENCIA[h.urgencia];
-  const impacto = h.impactoCentavos;
   return (
-    <Card data-testid="hallazgo" data-tipo={h.tipo} data-urgencia={h.urgencia} data-destacada={destacada ? "1" : undefined} className={cn("sube flex min-w-0 flex-col gap-2 p-[18px]", destacada && "soft min-[1181px]:col-span-2")}>
-      <div className="flex flex-wrap items-center gap-2">
-        <Semaforo estado={sem.estado} texto={t(sem.clave)} />
-        {h.sucursal && <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">{h.sucursal}</span>}
-        <ChipDeCifra cifra={h.cifra} />
-      </div>
-      <div className={cn("flex flex-wrap items-start justify-between gap-3", destacada && "sm:flex-nowrap")}>
-        <div className="min-w-0">
-          <h3 className={cn("font-display font-semibold", destacada ? "text-lg" : "text-[15px]")}>{h.titulo}</h3>
-          <p className={cn("mt-1 font-display font-semibold tabular-nums", destacada ? "text-[34px] tracking-[-1.2px]" : "text-[22px] tracking-[-.6px]")} data-testid="hallazgo-cifra">
+    <li data-testid="hallazgo" data-tipo={h.tipo} data-urgencia={h.urgencia} data-destacada={destacada ? "1" : undefined} className="border-b border-border last:border-0">
+      <h3>
+        <button type="button" aria-expanded={abierto} aria-controls={id} onClick={() => setAbierto((v) => !v)} className="flex min-h-14 w-full items-center gap-3 px-[18px] py-2.5 text-left transition-colors duration-fast hover:bg-canvas">
+          <span className="grid min-w-0 flex-1 gap-x-4 gap-y-0.5 md:grid-cols-[8.5rem_minmax(0,1fr)_auto] md:items-center">
+            <Semaforo estado={sem.estado} texto={t(sem.clave)} />
+            <span className="min-w-0 text-ui font-semibold text-foreground">{h.titulo}</span>
+            {h.sucursal ? <span className="text-xs font-normal text-muted-foreground">{h.sucursal}</span> : <span className="hidden md:block" />}
+          </span>
+          {h.impactoCentavos !== null ? (
+            <span className="shrink-0 text-right md:w-24" data-testid="hallazgo-impacto">
+              <span className="block text-xs font-normal text-muted-foreground">{t("restaurantes.cfo.enJuego")}</span>
+              <b className="text-ui font-semibold tabular-nums text-foreground">{pesos(h.impactoCentavos)}</b>
+            </span>
+          ) : (
+            <span className="hidden shrink-0 md:block md:w-24" />
+          )}
+          <ChevronDown className={cn("size-[18px] shrink-0 text-muted-foreground motion-safe:transition-transform motion-safe:duration-fast", abierto && "rotate-180")} aria-hidden="true" />
+        </button>
+      </h3>
+      <div id={id} hidden={!abierto} className="px-[18px] pb-4 md:pl-[calc(18px+9.5rem)]">
+        <p className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1">
+          <span className="font-display text-[22px] font-semibold tracking-[-.6px] tabular-nums text-foreground" data-testid="hallazgo-cifra">
             <CifraTexto texto={h.cifraTexto} />
-          </p>
-          <p className="mt-0.5 text-xs text-muted-foreground">{h.comparacion}</p>
-        </div>
-        {destacada && impacto !== null && (
-          <p className="shrink-0 text-right" data-testid="hallazgo-impacto">
-            <span className="muted sm block">{t("restaurantes.cfo.enJuego")}</span>
-            <b className="text-xl font-semibold tabular-nums">{pesos(impacto)}</b>
-          </p>
-        )}
-      </div>
-      <p className="text-ui">
-        <span className="font-medium">{t("restaurantes.cfo.porQueImporta")}</span>
-        {h.porQueImporta}
-      </p>
-      {!destacada && impacto !== null && (
-        <p className="text-ui" data-testid="hallazgo-impacto">
-          <span className="font-medium">{t("restaurantes.cfo.impacto")}</span>
-          {t("restaurantes.cfo.montoEnJuego", { monto: pesos(impacto) })}
+          </span>
+          <ChipDeCifra cifra={h.cifra} />
         </p>
-      )}
-      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-line2 pt-2">
+        <p className="text-xs text-muted-foreground">{h.comparacion}</p>
+        <p className="mt-2 max-w-[80ch] text-ui">
+          <span className="font-medium">{t("restaurantes.cfo.porQueImporta")}</span>
+          {h.porQueImporta}
+        </p>
         {enlace ? (
-          <Link to={enlace} className="inline-flex min-h-8 items-center gap-1 rounded-md text-left text-ui font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="hallazgo-accion">
+          <Link to={enlace} className="mt-1.5 inline-flex min-h-8 items-center gap-1 rounded-md text-left text-ui font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="hallazgo-accion">
             {h.accion.texto}
             <ArrowRight className="size-3.5" aria-hidden="true" />
           </Link>
         ) : (
-          <p className="text-ui" data-testid="hallazgo-accion-sin-enlace">
+          <p className="mt-1.5 text-ui" data-testid="hallazgo-accion-sin-enlace">
             {h.accion.texto} <span className="text-xs text-muted-foreground">{t("restaurantes.cfo.prontoSeccion")}</span>
           </p>
         )}
       </div>
-    </Card>
+    </li>
   );
 }

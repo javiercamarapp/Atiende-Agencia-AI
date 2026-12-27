@@ -1,12 +1,11 @@
-// CFO-07 · pestaña Resumen: «Lo más importante» (hallazgos priorizados con cifra citada), resumen narrado con las cifras resaltadas y la fila
-// de KPI con semáforo y variación. Vista «Por sucursal»: las mismas cifras en una tabla KPI × sucursal. Una cifra `null` es «—», nunca 0.
-import { Fragment, useState } from "react";
-import { Lightbulb } from "lucide-react";
+// CFO-07 · pestaña Resumen: cuatro cifras (ventas al frente), resumen narrado con las cifras resaltadas, «Lo más importante» en lista por dinero
+// en juego y el resto de indicadores plegado. Vista «Por sucursal»: las mismas cifras en una tabla KPI × sucursal. Una cifra `null` es «—», nunca 0.
+import { Fragment, useState, type ReactNode } from "react";
 import type { CriterioOrden, KpiTarjeta, ResumenVista } from "@atiende/domain-restaurantes/cfo";
-import { Button, Callout, Card, CifraTexto, DataTable, EstadoVacio, PageContainer, RadioSegmentado, Semaforo, SectionLabel, cn, traductorActivo, useT } from "@atiende/ui";
+import { Button, CifraTexto, DataTable, EstadoVacio, PageContainer, Plegado, RadioSegmentado, Semaforo, Tarjeta, cn, traductorActivo, useT } from "@atiende/ui";
 import { restaurantesCfo } from "@atiende/ui/i18n/restaurantes/cfo";
 import { restaurantesCfoResumen } from "@atiende/ui/i18n/restaurantes/cfoResumen";
-import type { Clave, EstadoSemaforo } from "@atiende/ui";
+import type { Clave } from "@atiende/ui";
 import { fetchResumen } from "./cfo-client.ts";
 import { enlaceDeAccion, type CfoPaginaProps } from "./contexto.ts";
 import { etiquetaFecha } from "./filtros-url.ts";
@@ -16,7 +15,6 @@ import { AvisosCfo, CargaCfoVista, ChipDeCifra } from "./piezas.tsx";
 import { diaCorto } from "./piezas-b.tsx";
 import { useCargaCfo } from "./use-carga-cfo.ts";
 
-const SEMAFORO_KPI: Readonly<Record<KpiTarjeta["semaforo"], EstadoSemaforo>> = { verde: "verde", ambar: "ambar", rojo: "rojo", sin_dato: "sin_dato" };
 const CLASE_TONO = { bueno: "text-success", malo: "text-destructive", neutro: "text-muted-foreground" } as const;
 
 /**
@@ -47,31 +45,79 @@ const tr = traductorActivo(restaurantesCfo);
 /** Indicadores cuyo nombre técnico se dice en palabras; los demás usan la etiqueta del servicio. */
 const NOMBRE_KPI: Readonly<Record<string, Clave>> = { entrega_p90: "restaurantes.cfo.kpi.entrega_p90", mix_domicilio: "restaurantes.cfo.kpi.mix_domicilio" };
 const etiquetaKpi = (k: KpiTarjeta): string => (NOMBRE_KPI[k.id] ? tr(NOMBRE_KPI[k.id]!) : k.etiqueta);
-/** Hallazgos a la vista: la destacada (doble) y tres más llenan dos filas; el resto se abre con un botón. */
+/** Hallazgos a la vista; el resto se abre con un botón. */
 const HALLAZGOS_VISIBLES = 5;
 
-function KpiCard({ k }: { readonly k: KpiTarjeta }) {
-  const t = useT(restaurantesCfo, restaurantesCfoResumen);
-  const etiqueta = etiquetaKpi(k);
+/** Las cuatro cifras de arriba; las demás van plegadas en «Más indicadores». */
+const PRINCIPALES: readonly string[] = ["ventas_netas", "pedidos", "ticket", "cancelacion_pct"];
+
+function PieKpi({ k }: { readonly k: KpiTarjeta }) {
   const tono = tonoVariacion(k.variacion, k.mejorSi);
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+      {/* La variación del margen se calcula en Estado de resultados: aquí no viene, y decir «sin comparación» lo contradecía. */}
+      {k.id === "margen_contribucion" && k.variacion.valor === null ? null : (
+        <span className={cn("delta", CLASE_TONO[tono])} data-tono={tono} data-testid="kpi-variacion">
+          {textoVariacion(k.variacion)}
+        </span>
+      )}
+      {(k.semaforo === "ambar" || k.semaforo === "rojo") && <Semaforo estado={k.semaforo} />}
+      <ChipDeCifra cifra={k.valor} />
+    </span>
+  );
+}
+
+function ValorKpi({ k, className }: { readonly k: KpiTarjeta; readonly className: string }) {
+  const t = useT(restaurantesCfoResumen);
   const sinDato = k.valor.valor === null;
   return (
-    <div data-testid="kpi-cfo" data-kpi={k.id} className="kpi">
-      <span className="kpi-l min-w-0">{etiqueta}</span>
-      <p className={cn("kpi-v min-w-0 truncate", sinDato && "text-faint")} aria-label={sinDato ? t("restaurantes.cfoResumen.sinDato", { etiqueta }) : undefined} title={sinDato ? undefined : textoCifra(k.valor, k.tipo)}>
-        <CifraTexto texto={textoCifra(k.valor, k.tipo)} />
-      </p>
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        {/* La variación del margen se calcula en Estado de resultados: aquí no viene, y decir «sin comparación» lo contradecía. */}
-        {k.id === "margen_contribucion" && k.variacion.valor === null ? null : (
-          <span className={cn("delta", CLASE_TONO[tono])} data-tono={tono} data-testid="kpi-variacion">
-            {textoVariacion(k.variacion)}
-          </span>
-        )}
-        {k.semaforo !== "sin_dato" && <Semaforo estado={SEMAFORO_KPI[k.semaforo]} />}
-        <ChipDeCifra cifra={k.valor} />
-      </div>
+    <p className={cn(className, "min-w-0 truncate", sinDato && "sd text-faint")} aria-label={sinDato ? t("restaurantes.cfoResumen.sinDato", { etiqueta: etiquetaKpi(k) }) : undefined} title={sinDato ? undefined : textoCifra(k.valor, k.tipo)}>
+      <CifraTexto texto={textoCifra(k.valor, k.tipo)} />
+    </p>
+  );
+}
+
+/** `titular`: la tarjeta oscura; su pie dice de dónde salen las ventas y, si esa cifra es otra (SoftRestaurant), también la escribe. */
+function KpiCard({ k, titular }: { readonly k: KpiTarjeta; readonly titular?: ResumenVista["titular"] }) {
+  const distinta = titular !== undefined && titular.cifra.valor !== k.valor.valor;
+  return (
+    <div data-testid="kpi-cfo" data-kpi={k.id} className={cn("kpi", titular && "dark")}>
+      <span className="kpi-l min-w-0">{etiquetaKpi(k)}</span>
+      <ValorKpi k={k} className="kpi-v" />
+      <PieKpi k={k} />
+      {titular && (
+        <span className="kpi-s" data-testid="cfo-titular">
+          {titular.etiqueta}
+          {distinta && (
+            <>
+              : <strong className="font-semibold tabular-nums">{pesos(titular.cifra.valor)}</strong> <ChipDeCifra cifra={titular.cifra} mostrarMedido={titular.origen === "softrestaurant"} />
+            </>
+          )}
+        </span>
+      )}
     </div>
+  );
+}
+
+function MasIndicadores({ kpis, children }: { readonly kpis: readonly KpiTarjeta[]; readonly children: ReactNode }) {
+  const t = useT(restaurantesCfoResumen);
+  return (
+    <Tarjeta variante="flush" etiqueta={t("restaurantes.cfoResumen.masIndicadores")}>
+      <Plegado titulo={t("restaurantes.cfoResumen.masIndicadores")} cuenta={kpis.length}>
+        <div className="grid gap-x-10 sm:grid-cols-2">
+          {kpis.map((k) => (
+            <div key={k.id} data-testid="kpi-cfo" data-kpi={k.id} className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-0.5 border-b border-line2 py-2">
+              <span className="text-ui text-muted-foreground">{etiquetaKpi(k)}</span>
+              <span className="flex flex-wrap items-center gap-x-3">
+                <PieKpi k={k} />
+                <ValorKpi k={k} className="text-ui font-semibold tabular-nums text-foreground" />
+              </span>
+            </div>
+          ))}
+        </div>
+        <div className="space-y-1 pt-3 empty:hidden">{children}</div>
+      </Plegado>
+    </Tarjeta>
   );
 }
 
@@ -100,6 +146,27 @@ function KpiPorSucursal({ d }: { readonly d: ResumenVista }) {
   );
 }
 
+const principales = (d: ResumenVista): KpiTarjeta[] => PRINCIPALES.flatMap((id) => d.kpis.total.kpis.find((k) => k.id === id) ?? []);
+
+function NotasKpi({ d }: { readonly d: ResumenVista }) {
+  const t = useT(restaurantesCfoResumen);
+  return (
+    <>
+      {d.kpis.noAsignado && (
+        <p className="text-xs text-muted-foreground" data-testid="kpi-no-asignado">
+          {t("restaurantes.cfoResumen.costoAgente", { monto: textoValor("centavos", d.kpis.noAsignado.costoAgenteCentavos.valor) })}
+          {d.kpis.noAsignado.llmTexto.valor === null ? t("restaurantes.cfoResumen.llmSinDato") : ""}.
+        </p>
+      )}
+      {d.multiSucursal.texto && (
+        <p className="text-xs text-muted-foreground" data-testid="multi-sucursal">
+          {d.multiSucursal.texto}
+        </p>
+      )}
+    </>
+  );
+}
+
 export function CfoResumen(props: CfoPaginaProps) {
   const { api, filtros, base, pestanasDisponibles } = props;
   const t = useT(restaurantesCfo, restaurantesCfoResumen);
@@ -115,45 +182,28 @@ export function CfoResumen(props: CfoPaginaProps) {
           <>
             <AvisosCfo vista={d} />
             {d.sinVentasNuevas && (
-              <Callout tone="info" data-testid="cfo-ultima-venta">
+              <p className="text-xs text-muted-foreground" data-testid="cfo-ultima-venta">
                 {t(props.sinWhatsapp ? "restaurantes.cfo.ultimaVenta.conectar" : "restaurantes.cfo.ultimaVenta", { fecha: etiquetaFecha(d.sinVentasNuevas.ultimaVenta) })}
-              </Callout>
+              </p>
             )}
 
-            <section aria-labelledby="cfo-kpis" className="space-y-2.5">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <SectionLabel id="cfo-kpis">{t("restaurantes.cfoResumen.indicadores")}</SectionLabel>
-                </div>
-                <p className="text-xs text-muted-foreground" data-testid="cfo-titular">
-                  {d.titular.etiqueta}: <strong className="font-semibold text-foreground tabular-nums">{pesos(d.titular.cifra.valor)}</strong> <ChipDeCifra cifra={d.titular.cifra} mostrarMedido={d.titular.origen === "softrestaurant"} />
-                </p>
-              </div>
-              {props.filtros.vista === "sucursal" ? (
+            {props.filtros.vista === "sucursal" ? (
+              <section aria-label={t("restaurantes.cfoResumen.indicadores")} className="space-y-1.5">
                 <KpiPorSucursal d={d} />
-              ) : (
+                <NotasKpi d={d} />
+              </section>
+            ) : (
+              <section aria-label={t("restaurantes.cfoResumen.indicadores")}>
                 <div className="kpis" data-testid="kpis">
-                  {d.kpis.total.kpis.map((k) => (
-                    <KpiCard key={k.id} k={k} />
+                  {principales(d).map((k) => (
+                    <KpiCard key={k.id} k={k} {...(k.id === "ventas_netas" ? { titular: d.titular } : {})} />
                   ))}
                 </div>
-              )}
-              {d.kpis.noAsignado && (
-                <p className="text-xs text-muted-foreground" data-testid="kpi-no-asignado">
-                  {t("restaurantes.cfoResumen.costoAgente", { monto: textoValor("centavos", d.kpis.noAsignado.costoAgenteCentavos.valor) })}
-                  {d.kpis.noAsignado.llmTexto.valor === null ? t("restaurantes.cfoResumen.llmSinDato") : ""}.
-                </p>
-              )}
-              {d.multiSucursal.texto && (
-                <p className="text-xs text-muted-foreground" data-testid="multi-sucursal">
-                  {d.multiSucursal.texto}
-                </p>
-              )}
-            </section>
+              </section>
+            )}
 
-            <section aria-labelledby="cfo-narrativa" className="space-y-2">
-              <SectionLabel id="cfo-narrativa">{t("restaurantes.cfoResumen.narrado")}</SectionLabel>
-              <Card className="p-4" data-testid="cfo-narrativa">
+            <Tarjeta titulo={t("restaurantes.cfoResumen.narrado")}>
+              <div data-testid="cfo-narrativa">
                 {d.narrativa.oraciones.length === 0 ? (
                   <p className="text-ui text-muted-foreground">{d.narrativa.texto || t("restaurantes.cfoResumen.sinNarrativa")}</p>
                 ) : (
@@ -165,41 +215,49 @@ export function CfoResumen(props: CfoPaginaProps) {
                     ))}
                   </p>
                 )}
-              </Card>
-            </section>
-
-            <section aria-labelledby="cfo-lo-importante" className="space-y-2.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <SectionLabel id="cfo-lo-importante">{t("restaurantes.cfoResumen.loImportante")}</SectionLabel>
-                </div>
-                <RadioSegmentado<CriterioOrden>
-                  name="cfo-orden-hallazgos"
-                  label={t("restaurantes.cfoResumen.ordenar")}
-                  opciones={[
-                    { id: "impacto", rotulo: t("restaurantes.cfoResumen.porImpacto") },
-                    { id: "urgencia", rotulo: t("restaurantes.cfoResumen.porUrgencia") },
-                  ]}
-                  value={orden}
-                  onChange={setOrden}
-                  className="gap-1"
-                />
               </div>
-              {d.hallazgos.length === 0 ? (
-                <EstadoVacio icon={Lightbulb} titulo={t("restaurantes.cfoResumen.nadaUrgente")} mensaje={t("restaurantes.cfoResumen.nadaUrgenteMensaje")} />
-              ) : (
-                <div className="grid g3" data-testid="hallazgos" data-orden={orden}>
+            </Tarjeta>
+
+            {d.hallazgos.length === 0 ? (
+              <EstadoVacio imagen="reloj" titulo={t("restaurantes.cfoResumen.nadaUrgente")} mensaje={t("restaurantes.cfoResumen.nadaUrgenteMensaje")} />
+            ) : (
+              <Tarjeta
+                variante="flush"
+                titulo={t("restaurantes.cfoResumen.loImportante")}
+                accion={
+                  <RadioSegmentado<CriterioOrden>
+                    name="cfo-orden-hallazgos"
+                    label={t("restaurantes.cfoResumen.ordenar")}
+                    opciones={[
+                      { id: "impacto", rotulo: t("restaurantes.cfoResumen.porImpacto") },
+                      { id: "urgencia", rotulo: t("restaurantes.cfoResumen.porUrgencia") },
+                    ]}
+                    value={orden}
+                    onChange={setOrden}
+                    className="gap-1"
+                  />
+                }
+              >
+                <ul className="border-t border-border" data-testid="hallazgos" data-orden={orden}>
                   {(todos ? d.hallazgos : d.hallazgos.slice(0, HALLAZGOS_VISIBLES)).map((h, i) => (
-                    <HallazgoTarjeta key={h.id} hallazgo={h} destacada={i === 0} enlace={enlaceDeAccion(h.accion.ruta, base, filtros, pestanasDisponibles)} />
+                    <HallazgoTarjeta key={`${i === 0 ? "primero" : "otro"}-${h.id}`} hallazgo={h} destacada={i === 0} enlace={enlaceDeAccion(h.accion.ruta, base, filtros, pestanasDisponibles)} />
                   ))}
-                </div>
-              )}
-              {d.hallazgos.length > HALLAZGOS_VISIBLES && (
-                <Button type="button" variant="outline" size="sm" aria-expanded={todos} onClick={() => setTodos((v) => !v)} data-testid="hallazgos-todos">
-                  {todos ? t("restaurantes.cfoResumen.verMenos") : t("restaurantes.cfoResumen.verTodos", { n: d.hallazgos.length - HALLAZGOS_VISIBLES })}
-                </Button>
-              )}
-            </section>
+                </ul>
+                {d.hallazgos.length > HALLAZGOS_VISIBLES && (
+                  <div className="border-t border-border px-[18px] py-2">
+                    <Button type="button" variant="ghost" size="sm" aria-expanded={todos} onClick={() => setTodos((v) => !v)} data-testid="hallazgos-todos">
+                      {todos ? t("restaurantes.cfoResumen.verMenos") : t("restaurantes.cfoResumen.verTodos", { n: d.hallazgos.length - HALLAZGOS_VISIBLES })}
+                    </Button>
+                  </div>
+                )}
+              </Tarjeta>
+            )}
+
+            {props.filtros.vista !== "sucursal" && (
+              <MasIndicadores kpis={d.kpis.total.kpis.filter((k) => !PRINCIPALES.includes(k.id))}>
+                <NotasKpi d={d} />
+              </MasIndicadores>
+            )}
           </>
         )}
       </CargaCfoVista>
