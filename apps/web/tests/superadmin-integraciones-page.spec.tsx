@@ -80,6 +80,20 @@ describe("SuperAdminIntegracionesPage", () => {
     expect(rendered.container.textContent).toContain("docs/CREDENCIALES.md");
   });
 
+  it("agrupa por lo que se cae: lo que falta primero con su consecuencia, lo opcional plegado y lo desconocido a la vista", async () => {
+    const i = (id: string, configurada: boolean) => ({ id, nombre: id, configurada, faltantes: configurada ? [] : ["X"], habilita: "x" });
+    stubFetch({ integraciones: [i("database", true), i("llm-openrouter", false), i("stripe", true), i("sentry", false), i("una-nueva", false)] });
+    rendered = renderPage();
+    await esperarCarga();
+    const grupos = [...rendered.container.querySelectorAll("[data-grupo]")];
+    expect(grupos.map((g) => [g.getAttribute("data-grupo"), g.hasAttribute("data-falta")])).toEqual([["contestar", true], ["cobrar", false], ["otras", true]]);
+    expect([...grupos[0]!.querySelectorAll(".li-t")].map((x) => x.textContent)).toEqual(["llm-openrouter", "database"]);
+    expect(grupos[0]!.textContent).toContain("puede quedarse sin respuesta");
+    expect(grupos[1]!.textContent).toContain("Completo");
+    expect(rendered.container.textContent).toContain("Opcional");
+    expect(rendered.container.textContent).toContain("1 opcional");
+  });
+
   it("estado vacío real en 'Listas' cuando ninguna integración está configurada todavía", async () => {
     stubFetch({
       integraciones: [{ id: "stripe", nombre: "Stripe", configurada: false, faltantes: ["STRIPE_SECRET_KEY"], habilita: "Cobro." }],

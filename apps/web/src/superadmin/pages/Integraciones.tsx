@@ -18,7 +18,7 @@
 // frase corta en el catálogo (`superadmin.operacion.inte.uso.<id>`).
 import { useEffect, useState } from "react";
 import { CheckCircle2, RefreshCw } from "lucide-react";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, useT } from "@atiende/ui";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, Plegado, StatusBadge, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
 import { mensajeAviso } from "../lib/avisos.ts";
@@ -49,7 +49,35 @@ function usoDe(t: Traductor, i: Integracion): string {
   return Object.hasOwn(superadminOperacion, clave) ? t(clave as Extract<keyof typeof superadminOperacion, `${typeof PREFIJO_USO}${string}`>) : i.habilita;
 }
 
-function FilaIntegracion({ integracion }: { readonly integracion: Integracion }) {
+const GRUPOS = ["contestar", "enviar", "cobrar", "vigilar", "entrar", "otras"] as const;
+type Grupo = (typeof GRUPOS)[number] | "opcional";
+
+/** Qué se cae si falta. «Opcional»: el sistema sigue igual sin ella (tiene respaldo o nadie la usa). Una integración nueva cae en «Otras», a la vista. */
+const GRUPO_DE: Readonly<Record<string, Grupo>> = {
+  "llm-openrouter": "contestar",
+  "whatsapp-meta": "contestar",
+  database: "contestar",
+  "voice-tool-secret": "contestar",
+  "voz-elevenlabs": "contestar",
+  "resend-correo": "enviar",
+  stripe: "cobrar",
+  "internal-cron-secret": "vigilar",
+  "alertas-correo": "vigilar",
+  "auth-jwt-staff": "entrar",
+  "google-staff-login": "entrar",
+  "whatsapp-credenciales-por-organizacion": "opcional",
+  "alertas-webhook": "opcional",
+  sentry: "opcional",
+  "google-routes": "opcional",
+  "voz-gemini-live": "opcional",
+  "voz-cascada-v2": "opcional",
+  "llm-openai": "opcional",
+  "redis-ratelimit": "opcional",
+};
+const grupoDe = (id: string): Grupo => (Object.hasOwn(GRUPO_DE, id) ? GRUPO_DE[id]! : "otras");
+const faltaPrimero = (lista: readonly Integracion[]) => [...lista].sort((a, b) => Number(a.configurada) - Number(b.configurada));
+
+function FilaIntegracion({ integracion, opcional = false }: { readonly integracion: Integracion; readonly opcional?: boolean }) {
   const t = useT(superadminOperacion);
   return (
     <li className="li items-start">
@@ -69,7 +97,7 @@ function FilaIntegracion({ integracion }: { readonly integracion: Integracion })
           </details>
         )}
       </div>
-      <StatusBadge tone={integracion.configurada ? "neutral" : "warning"} className="shrink-0">{t(integracion.configurada ? "superadmin.operacion.inte.configurada" : "superadmin.operacion.inte.faltan")}</StatusBadge>
+      <StatusBadge tone={integracion.configurada || opcional ? "neutral" : "warning"} className="shrink-0">{t(integracion.configurada ? "superadmin.operacion.inte.configurada" : "superadmin.operacion.inte.faltan")}</StatusBadge>
     </li>
   );
 }
@@ -102,6 +130,8 @@ export function SuperAdminIntegracionesPage({ apiBaseUrl, token, incrustada = fa
 
   const listas = integraciones.filter((i) => i.configurada);
   const faltantes = integraciones.filter((i) => !i.configurada);
+  const opcionales = integraciones.filter((i) => grupoDe(i.id) === "opcional");
+  const opcionalesQueFaltan = opcionales.filter((i) => !i.configurada).length;
 
   return (
     <PageContainer padding="none" className="[&>*]:min-w-0">
@@ -126,47 +156,64 @@ export function SuperAdminIntegracionesPage({ apiBaseUrl, token, incrustada = fa
       <LineaDatos
         aria={t("superadmin.operacion.inte.kpi.listas")}
         datos={[
-          { id: "faltan", etiqueta: t("superadmin.operacion.inte.faltan"), valor: String(faltantes.length) },
+          { id: "faltan", etiqueta: t("superadmin.operacion.inte.faltan"), valor: String(faltantes.length), nota: opcionalesQueFaltan > 0 ? t("superadmin.operacion.inte.opcionales", { count: opcionalesQueFaltan }) : undefined },
           { id: "listas", etiqueta: t("superadmin.operacion.inte.kpi.listas"), valor: t("superadmin.operacion.inte.kpi.valor", { listas: listas.length, total: integraciones.length }) },
         ]}
       />
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle>{t("superadmin.operacion.inte.faltan")}</CardTitle>
-            {faltantes.length > 0 && <CardDescription>{t("superadmin.operacion.inte.dondeVan", { doc: "docs/CREDENCIALES.md" })}</CardDescription>}
-          </CardHeader>
-          <CardContent>
-            {faltantes.length === 0 ? (
-              <EstadoVacio compacto icon={CheckCircle2} titulo={t("superadmin.operacion.inte.todoListoTitulo")} mensaje={t("superadmin.operacion.inte.todoListo")} />
-            ) : (
-              <ul className="lista">
-                {faltantes.map((i) => (
-                  <FilaIntegracion key={i.id} integracion={i} />
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+      {faltantes.length === 0 ? (
+        <EstadoVacio compacto icon={CheckCircle2} titulo={t("superadmin.operacion.inte.todoListoTitulo")} mensaje={t("superadmin.operacion.inte.todoListo")} />
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          {listas.length === 0 ? `${t("superadmin.operacion.inte.sinListas")} ` : ""}
+          {t("superadmin.operacion.inte.dondeVan", { doc: "docs/CREDENCIALES.md" })}
+        </p>
+      )}
 
+      <div className="grid items-start gap-4 lg:grid-cols-2">
+        {GRUPOS.map((g) => {
+          const suyas = integraciones.filter((i) => grupoDe(i.id) === g);
+          if (suyas.length === 0) return null;
+          const falta = suyas.some((i) => !i.configurada);
+          return (
+            <Card key={g} data-grupo={g} data-falta={falta || undefined}>
+              <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2">
+                <div className="min-w-0">
+                  <CardTitle>{t(`superadmin.operacion.inte.grupo.${g}`)}</CardTitle>
+                  {falta && <CardDescription>{t(`superadmin.operacion.inte.seCae.${g}`)}</CardDescription>}
+                </div>
+                {falta ? null : (
+                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                    <CheckCircle2 aria-hidden="true" className="size-4" strokeWidth={1.75} />
+                    {t("superadmin.operacion.inte.completo")}
+                  </span>
+                )}
+              </CardHeader>
+              <CardContent>
+                <ul className="lista">
+                  {faltaPrimero(suyas).map((i) => (
+                    <FilaIntegracion key={i.id} integracion={i} />
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+
+      {opcionales.length > 0 && (
         <Card>
-          <CardHeader>
-            <CardTitle>{t("superadmin.operacion.inte.listas")}</CardTitle>
-          </CardHeader>
-          <CardContent>
-            {listas.length === 0 ? (
-              <EstadoVacio compacto mensaje={t("superadmin.operacion.inte.sinListas")} />
-            ) : (
+          <CardContent className="py-1.5">
+            <Plegado titulo={t("superadmin.operacion.inte.grupo.opcional")} cuenta={opcionales.length}>
               <ul className="lista">
-                {listas.map((i) => (
-                  <FilaIntegracion key={i.id} integracion={i} />
+                {faltaPrimero(opcionales).map((i) => (
+                  <FilaIntegracion key={i.id} integracion={i} opcional />
                 ))}
               </ul>
-            )}
+            </Plegado>
           </CardContent>
         </Card>
-      </div>
+      )}
     </PageContainer>
   );
 }

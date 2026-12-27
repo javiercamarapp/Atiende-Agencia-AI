@@ -3,8 +3,9 @@
 // estados, y registro global de purgas (sin datos personales). Backend real:
 // apps/api/src/routes/superadmin-privacidad.ts (ver docs/PRIVACIDAD-PLATAFORMA.md). Referencia operativa,
 // no asesoria legal. Las solicitudes no traen telefono, correo ni nombre del titular.
-import { useCallback, useEffect, useState } from "react";
-import { Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, useT } from "@atiende/ui";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { FileWarning } from "lucide-react";
+import { AvisoFila, Callout, Card, CardContent, CardDescription, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { superadminComercial } from "@atiende/ui/i18n/superadmin/comercial";
 import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
@@ -20,6 +21,7 @@ import {
   llamarJson,
   textoPlazo,
 } from "../../lib/privacidad-plataforma.ts";
+import { PistaPlazo } from "@atiende/ui/plan/PistaPlazo";
 import { TablaConsola } from "../components/TablaConsola.tsx";
 import { idCorto, paginacionSi } from "../lib/nombres-plataforma.ts";
 import type { PlazosReferencia, PurgaRegistro, SolicitudArcoPlataforma } from "../../lib/privacidad-plataforma.ts";
@@ -67,7 +69,7 @@ interface Datos {
 /** Cada seccion es una pestana de `PrivacidadPestanas`; las tres salen de la misma carga. */
 export type SeccionPrivacidad = "arco" | "cuentas" | "purgas";
 
-export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }: { readonly apiBaseUrl: string; readonly token: string; readonly seccion?: SeccionPrivacidad }) {
+export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco", accionCuentas }: { readonly apiBaseUrl: string; readonly token: string; readonly seccion?: SeccionPrivacidad; /** Botón que lleva a la pestaña de las cuentas. */ readonly accionCuentas?: ReactNode }) {
   const t = useT(superadminComercial, superadminSeguridad);
   const base = `${apiBaseUrl.replace(/\/$/, "")}/superadmin/privacidad`;
   const [datos, setDatos] = useState<Datos | null>(null);
@@ -109,6 +111,7 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }
     .sort((a, b) => (a.plazo.diasRestantes ?? Number.POSITIVE_INFINITY) - (b.plazo.diasRestantes ?? Number.POSITIVE_INFINITY));
   const vencidasTotal = organizaciones.reduce((a, o) => a + o.arcoVencidas, 0);
   const plazos = datos.arco.plazos;
+  const ahora = Date.now();
 
   const colsCuentas: readonly DataTableColumna<FilaResumen>[] = [
     { id: "cuenta", encabezado: t("superadmin.seguridad.priv.col.cuenta"), principal: true, celda: (o) => <span className="font-medium text-foreground">{o.organizacion}</span> },
@@ -124,8 +127,12 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }
   ];
   // El plazo manda: va en la primera columna y ordena la lista; con tiempo de sobra va en gris.
   const plazo = (r: SolicitudArcoPlataforma) => <StatusBadge tone={PLAZO_TONO[r.plazo.estado] === "success" ? "neutral" : PLAZO_TONO[r.plazo.estado]}>{r.plazo.diasRestantes === null ? PLAZO_ETIQUETA[r.plazo.estado] : textoPlazo(r.plazo)}</StatusBadge>;
+  // El plazo que corre, dibujado desde que llegó la solicitud; sin fecha de vencimiento queda solo el texto.
+  const pista = (r: SolicitudArcoPlataforma) =>
+    r.plazo.venceEnMs === null || r.plazo.diasRestantes === null ? plazo(r) : <PistaPlazo inicio={r.abiertaEnMs} vence={r.plazo.venceEnMs} ahora={ahora} texto={textoPlazo(r.plazo)} />;
+  const sinAviso = organizaciones.filter((o) => o.avisoVersion === null).length;
   const colsArco: readonly DataTableColumna<SolicitudArcoPlataforma>[] = [
-    { id: "plazo", encabezado: t("superadmin.seguridad.priv.col.plazo"), celda: plazo },
+    { id: "plazo", encabezado: t("superadmin.seguridad.priv.col.plazo"), className: "min-w-[200px]", celda: pista },
     { id: "cuenta", encabezado: t("superadmin.seguridad.priv.col.cuenta"), principal: true, celda: (r) => <span className="font-medium text-foreground">{r.organizacion ?? idCorto(r.organizacionId ?? "—")}</span> },
     { id: "folio", encabezado: t("superadmin.seguridad.priv.col.folio"), celda: (r) => r.referencia },
     { id: "derecho", encabezado: t("superadmin.seguridad.priv.col.derecho"), celda: (r) => DERECHO_ETIQUETA[r.derecho] ?? r.derecho },
@@ -150,6 +157,12 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }
         <Callout tone="danger" titulo={vencidasTotal === 1 ? t("superadmin.seguridad.priv.vencida") : t("superadmin.seguridad.priv.vencidas", { n: vencidasTotal })}>
           {t("superadmin.seguridad.priv.vencidasNota")}
         </Callout>
+      )}
+
+      {seccion === "arco" && sinAviso > 0 && (
+        <AvisoFila icono={FileWarning} accion={accionCuentas}>
+          {t("superadmin.seguridad.priv.cuentasSinAviso", { count: sinAviso })}
+        </AvisoFila>
       )}
 
       {seccion === "cuentas" && (
@@ -183,7 +196,7 @@ export function SuperAdminPrivacidadPage({ apiBaseUrl, token, seccion = "arco" }
               <EstadoVacio imagen="archivo" titulo={t("superadmin.seguridad.priv.arcoVacioTitulo")} mensaje={t("superadmin.seguridad.priv.arcoVacio")} />
             ) : (
               <TablaConsola
-                telefono={(r) => ({ titulo: r.organizacion ?? idCorto(r.organizacionId ?? "—"), marca: plazo(r), sub: `${r.referencia} · ${DERECHO_ETIQUETA[r.derecho] ?? r.derecho} · ${ESTADO_ARCO_ETIQUETA[r.estado] ?? r.estado} · ${fechaMs(r.abiertaEnMs)}` })}
+                telefono={(r) => ({ titulo: r.organizacion ?? idCorto(r.organizacionId ?? "—"), sub: <>{`${r.referencia} · ${DERECHO_ETIQUETA[r.derecho] ?? r.derecho} · ${ESTADO_ARCO_ETIQUETA[r.estado] ?? r.estado} · ${fechaMs(r.abiertaEnMs)}`}<span className="mt-1.5 block">{pista(r)}</span></> })}
                 etiqueta={t("superadmin.seguridad.priv.arco")}
                 columnas={colsArco}
                 filas={solicitudes}

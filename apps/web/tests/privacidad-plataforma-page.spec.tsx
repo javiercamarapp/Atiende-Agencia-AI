@@ -273,6 +273,10 @@ describe("SuperAdminPrivacidadPage", () => {
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("CCCCCCCC");
     expect(t).toContain("DDDDDDDD");
+    expect(t).toContain("1 cuenta sin aviso de privacidad publicado");
+    const pistas = [...rendered.container.querySelectorAll('[data-testid="pista-plazo"]')];
+    expect(pistas).toHaveLength(2);
+    expect(pistas.map((p) => p.hasAttribute("data-vencido"))).toEqual([true, false]);
     const check = rendered.container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
     click(check);
     expect(rendered.container.textContent).not.toContain("DDDDDDDD");
