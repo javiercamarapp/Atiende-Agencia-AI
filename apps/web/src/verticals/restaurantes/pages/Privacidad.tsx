@@ -22,6 +22,7 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
   const [config, setConfig] = useState<ConfiguracionPrivacidad | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [errores, setErrores] = useState<{ readonly conv?: string; readonly voz?: string }>({});
+  const [intento, setIntento] = useState(0);
   const [guardando, setGuardando] = useState(false);
   const [guardado, setGuardado] = useState(false);
   const [responsable, setResponsable] = useState("");
@@ -54,7 +55,7 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
     return () => {
       cancelado = true;
     };
-  }, [apiBaseUrl, token, propertyId]);
+  }, [apiBaseUrl, token, propertyId, intento]);
 
   async function guardar(e: FormEvent) {
     e.preventDefault();
@@ -87,7 +88,19 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
     }
   }
 
-  if (config === null && error === null) return <EstadoCargando lineas={3} />;
+  // Sin la configuración leída no hay formulario: guardar los valores de relleno cambiaría la real.
+  if (config === null) {
+    if (error === null) return <EstadoCargando lineas={3} />;
+    return (
+      <EstadoError
+        mensaje={error}
+        onReintentar={() => {
+          setError(null);
+          setIntento((n) => n + 1);
+        }}
+      />
+    );
+  }
 
   return (
     <Card>
@@ -96,7 +109,7 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
       </CardHeader>
       <CardContent>
         <form onSubmit={guardar} noValidate className="flex flex-col gap-4">
-          {config && !config.configurada && (
+          {!config.configurada && (
             <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.privacidad.config.porDefecto")}</p>
           )}
           <div className="grid grid-cols-1 items-end gap-4 sm:grid-cols-2">
