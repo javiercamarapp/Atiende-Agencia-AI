@@ -1,4 +1,6 @@
 // Importador de menu (alta autoservicio) -- apps/api/src/routes/verticals/restaurantes/admin-menu-importar.ts.
+import { etiquetasTraducidas } from "@atiende/ui";
+import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
 import { sendJson } from "./admin-client.ts";
 
 export type DudaImportacion = "sin_precio" | "precio_inusual" | "duplicado" | "sin_categoria";
@@ -26,12 +28,11 @@ export interface ResultadoImportacionMenu {
   readonly categoriasCreadas: number;
 }
 
-export const ETIQUETA_DUDA: Readonly<Record<DudaImportacion, string>> = {
-  sin_precio: "Sin precio",
-  precio_inusual: "Precio fuera de lo común",
-  duplicado: "Repetido",
-  sin_categoria: "Sin categoría",
-};
+export const ETIQUETA_DUDA: Readonly<Record<DudaImportacion, string>> = etiquetasTraducidas<DudaImportacion>(
+  ["sin_precio", "precio_inusual", "duplicado", "sin_categoria"],
+  (d) => `restaurantes.menuImp.duda.${d}` as const,
+  restaurantesProductos,
+);
 
 export const ARCHIVO_MENU_MAX_BYTES = 3 * 1024 * 1024;
 

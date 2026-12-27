@@ -4,7 +4,7 @@
 // bitacora (apps/api/.../restaurantes/admin-avisos.ts); el servidor y la base re-validan quien puede editar a quien.
 import { useEffect, useState } from "react";
 import { BellRing } from "lucide-react";
-import { Button, Card, CardContent, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, notify, PageContainer, PageHeader, StatusBadge, Switch, useT } from "@atiende/ui";
+import { Button, Card, CardContent, Checkbox, DataTable, EstadoCargando, EstadoError, EstadoVacio, Input, notify, PageContainer, PageHeader, StatusBadge, Switch, traductorActivo, useT } from "@atiende/ui";
 import type { Clave } from "@atiende/ui";
 import { restaurantesAvisos } from "@atiende/ui/i18n/restaurantes/avisos";
 import { fetchAvisos, guardarPreferenciaAviso, guardarUmbralEntrega } from "../lib/avisos-client.ts";
@@ -27,6 +27,13 @@ function mensaje(err: unknown, porDefecto: string): string {
 
 function reemplazar(lista: readonly PreferenciaAvisoWire[], tipo: string, parche: Partial<PreferenciaAvisoWire>): PreferenciaAvisoWire[] {
   return lista.map((p) => (p.tipo === tipo ? { ...p, ...parche } : p));
+}
+
+const tr = traductorActivo(restaurantesAvisos);
+/** Nombre y ayuda del aviso en el idioma activo, por su tipo; uno que esta version no conoce usa el texto del servidor. */
+function textoEvento(e: { readonly tipo: string; readonly etiqueta: string; readonly descripcion: string }): { readonly etiqueta: string; readonly descripcion: string } {
+  const clave = `restaurantes.avisos.evento.${e.tipo.replace(/^restaurantes\./, "")}`;
+  return clave in restaurantesAvisos ? { etiqueta: tr(clave as Clave), descripcion: tr(`${clave}.ayuda` as Clave) } : e;
 }
 
 export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmail }: RestaurantesShellContext) {
@@ -130,8 +137,8 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                   return (
                     <div key={e.tipo} className="fila flex-nowrap">
                       <div className="min-w-0">
-                        <p className="li-t">{e.etiqueta}</p>
-                        <p className="m-0 mt-0.5 text-xs text-muted-foreground">{e.descripcion}</p>
+                        <p className="li-t">{textoEvento(e).etiqueta}</p>
+                        <p className="m-0 mt-0.5 text-xs text-muted-foreground">{textoEvento(e).descripcion}</p>
                         {e.sonidoAplica && (
                           <Checkbox
                             wrapperClassName="mt-2 text-xs"
@@ -142,7 +149,7 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                           />
                         )}
                       </div>
-                        <Switch aria-label={t("restaurantes.avisos.avisarme", { aviso: e.etiqueta })} checked={encendido} disabled={ocupado === `yo:${e.tipo}`} onCheckedChange={(v) => void cambiar(e.tipo, { enabled: v })} />
+                        <Switch aria-label={t("restaurantes.avisos.avisarme", { aviso: textoEvento(e).etiqueta })} checked={encendido} disabled={ocupado === `yo:${e.tipo}`} onCheckedChange={(v) => void cambiar(e.tipo, { enabled: v })} />
                     </div>
                   );
                 })}
@@ -241,14 +248,14 @@ export function AvisosStaffPage({ apiBaseUrl, token, propertyId, role, staffEmai
                         },
                         ...datos.eventos.map((e) => ({
                           id: e.tipo,
-                          encabezado: e.etiqueta,
+                          encabezado: textoEvento(e).etiqueta,
                           alinear: "center" as const,
                           celda: (m: MiembroAvisosWire) => {
                             const p = m.preferencias.find((x) => x.tipo === e.tipo);
                             const bloqueado = role === "admin" && m.verticalRole === "owner" && m.email !== staffEmail;
                             return (
                               <Checkbox
-                                aria-label={t("restaurantes.avisos.para", { aviso: e.etiqueta, persona: m.fullName || m.email })}
+                                aria-label={t("restaurantes.avisos.para", { aviso: textoEvento(e).etiqueta, persona: m.fullName || m.email })}
                                 checked={p?.enabled ?? true}
                                 disabled={bloqueado || ocupado === `${m.userId}:${e.tipo}`}
                                 onChange={(ev) => void cambiar(e.tipo, { enabled: ev.target.checked }, m)}

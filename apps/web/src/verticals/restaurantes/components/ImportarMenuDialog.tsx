@@ -4,7 +4,8 @@
 // Nada se guarda sin precio: las filas con duda «Sin precio» quedan sin marcar hasta que el dueño escribe uno.
 import { useRef, useState } from "react";
 import { Upload } from "lucide-react";
-import { Button, Callout, Checkbox, DataTable, FormDialog, Input, Label, StatusBadge } from "@atiende/ui";
+import { Button, Callout, Checkbox, DataTable, FormDialog, Input, Label, StatusBadge, useT } from "@atiende/ui";
+import { restaurantesProductos } from "@atiende/ui/i18n/restaurantes/productos";
 import type { DataTableColumna } from "@atiende/ui";
 import { aBase64, ARCHIVO_MENU_MAX_BYTES, ETIQUETA_DUDA, extraerMenu, guardarMenu } from "../lib/menu-importar-client.ts";
 import type { BorradorMenu, DudaImportacion, ResultadoImportacionMenu } from "../lib/menu-importar-client.ts";
@@ -48,6 +49,7 @@ function precioValido(t: string): number | null {
 }
 
 export function ImportarMenuDialog({ open, onOpenChange, apiBaseUrl, token, propertyId, fetchImpl = fetch, onTerminado }: ImportarMenuDialogProps) {
+  const t = useT(restaurantesProductos);
   const [filas, setFilas] = useState<Fila[] | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const [resultado, setResultado] = useState<ResultadoImportacionMenu | null>(null);
@@ -67,7 +69,7 @@ export function ImportarMenuDialog({ open, onOpenChange, apiBaseUrl, token, prop
     if (!f) return;
     setError(null);
     if (f.size > ARCHIVO_MENU_MAX_BYTES) {
-      setError("El archivo pesa más de 3 MB: sube una foto más ligera o un PDF con menos páginas.");
+      setError(t("restaurantes.menuImp.muyGrande"));
       return;
     }
     setTrabajando("leyendo");
@@ -77,11 +79,11 @@ export function ImportarMenuDialog({ open, onOpenChange, apiBaseUrl, token, prop
       const { borrador } = await extraerMenu(fetchImpl, apiBaseUrl, token, propertyId, entrada);
       setFilas(filasDe(borrador));
       const partes: string[] = [];
-      if (borrador.ilegibles > 0) partes.push(`${borrador.ilegibles} renglones no se pudieron leer`);
-      if (borrador.recortado) partes.push("el menú tiene más de 300 productos: se muestran los primeros 300");
-      setAviso(partes.length > 0 ? `Ojo: ${partes.join("; ")}.` : null);
+      if (borrador.ilegibles > 0) partes.push(t("restaurantes.menuImp.ilegibles", { count: borrador.ilegibles }));
+      if (borrador.recortado) partes.push(t("restaurantes.menuImp.recortado"));
+      setAviso(partes.length > 0 ? t("restaurantes.menuImp.ojo", { detalle: partes.join("; ") }) : null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No pudimos leer el archivo.");
+      setError(err instanceof Error ? err.message : t("restaurantes.menuImp.errorLeer"));
     } finally {
       setTrabajando(null);
     }
@@ -92,23 +94,23 @@ export function ImportarMenuDialog({ open, onOpenChange, apiBaseUrl, token, prop
   }
 
   const columnas: readonly DataTableColumna<Fila>[] = [
-    { id: "incluir", encabezado: "Guardar", celda: (f) => <Checkbox checked={f.incluir} onChange={(e) => cambiar(f.id, { incluir: e.target.checked })} aria-label={`Guardar ${f.nombre}`} /> },
+    { id: "incluir", encabezado: t("restaurantes.menuImp.col.guardar"), celda: (f) => <Checkbox checked={f.incluir} onChange={(e) => cambiar(f.id, { incluir: e.target.checked })} aria-label={t("restaurantes.menuImp.guardarAria", { nombre: f.nombre })} /> },
     {
       id: "nombre",
-      encabezado: "Producto",
+      encabezado: t("restaurantes.menuImp.col.producto"),
       principal: true,
       celda: (f) => (
         <div className="flex flex-col gap-1">
-          <Input value={f.nombre} onChange={(e) => cambiar(f.id, { nombre: e.target.value })} aria-label="Producto" maxLength={160} />
+          <Input value={f.nombre} onChange={(e) => cambiar(f.id, { nombre: e.target.value })} aria-label={t("restaurantes.menuImp.col.producto")} maxLength={160} />
           {f.descripcion && <span className="text-xs text-muted-foreground">{f.descripcion}</span>}
         </div>
       ),
     },
-    { id: "categoria", encabezado: "Categoría", celda: (f) => <Input value={f.categoria} onChange={(e) => cambiar(f.id, { categoria: e.target.value })} aria-label="Categoría" maxLength={120} /> },
-    { id: "precio", encabezado: "Precio", className: "w-28", celda: (f) => <Input value={f.precio} inputMode="decimal" onChange={(e) => cambiar(f.id, { precio: e.target.value })} aria-label={`Precio de ${f.nombre}`} /> },
+    { id: "categoria", encabezado: t("restaurantes.menuImp.col.categoria"), celda: (f) => <Input value={f.categoria} onChange={(e) => cambiar(f.id, { categoria: e.target.value })} aria-label={t("restaurantes.menuImp.col.categoria")} maxLength={120} /> },
+    { id: "precio", encabezado: t("restaurantes.menuImp.col.precio"), className: "w-28", celda: (f) => <Input value={f.precio} inputMode="decimal" onChange={(e) => cambiar(f.id, { precio: e.target.value })} aria-label={t("restaurantes.menuImp.precioAria", { nombre: f.nombre })} /> },
     {
       id: "dudas",
-      encabezado: "Revisar",
+      encabezado: t("restaurantes.menuImp.col.revisar"),
       celda: (f) => (
         <div className="flex flex-wrap gap-1">
           {f.dudas.map((d) => (
@@ -139,7 +141,7 @@ export function ImportarMenuDialog({ open, onOpenChange, apiBaseUrl, token, prop
       setResultado(r);
       onTerminado();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo guardar el menú.");
+      setError(err instanceof Error ? err.message : t("restaurantes.menuImp.errorGuardar"));
     } finally {
       setTrabajando(null);
     }
@@ -152,23 +154,23 @@ export function ImportarMenuDialog({ open, onOpenChange, apiBaseUrl, token, prop
         if (!o && !trabajando) reiniciar();
         onOpenChange(o);
       }}
-      titulo="Importar menú"
-      subtitulo="Sube tu menú en PDF, foto o CSV. Lo leemos, revisas cada producto y precio, y solo entonces se guarda en esta sucursal."
+      titulo={t("restaurantes.menuImp.titulo")}
+      subtitulo={t("restaurantes.menuImp.subtitulo")}
       anchoClase="max-w-5xl"
       bloquearCierre={trabajando !== null}
       footer={
         resultado ? (
           <Button type="button" className="rounded-full px-6" onClick={() => onOpenChange(false)}>
-            Cerrar
+            {t("restaurantes.menuImp.cerrar")}
           </Button>
         ) : (
           <>
             <Button type="button" variant="outline" className="rounded-full px-6" onClick={() => onOpenChange(false)} disabled={trabajando !== null}>
-              Cancelar
+              {t("restaurantes.menuImp.cancelar")}
             </Button>
             <Button type="button" className="rounded-full px-6" onClick={() => void guardar()} disabled={!filas || marcadas.length === 0 || invalidas.length > 0 || trabajando !== null} loading={trabajando === "guardando"}>
               <Upload />
-              {`Guardar ${marcadas.length} ${marcadas.length === 1 ? "producto" : "productos"}`}
+              {t("restaurantes.menuImp.guardarN", { count: marcadas.length })}
             </Button>
           </>
         )
@@ -177,7 +179,7 @@ export function ImportarMenuDialog({ open, onOpenChange, apiBaseUrl, token, prop
       <div className="flex flex-col gap-3">
         {!filas && !resultado && (
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="menu-import-archivo">Archivo (PDF, JPG, PNG, WebP o CSV; hasta 3 MB)</Label>
+            <Label htmlFor="menu-import-archivo">{t("restaurantes.menuImp.archivo")}</Label>
             <input
               id="menu-import-archivo"
               ref={inputRef}
@@ -187,8 +189,8 @@ export function ImportarMenuDialog({ open, onOpenChange, apiBaseUrl, token, prop
               onChange={(e) => void elegirArchivo(e.target.files?.[0])}
               disabled={trabajando !== null}
             />
-            <p className="m-0 text-xs text-muted-foreground">CSV: encabezado con al menos «nombre» y «precio» (opcionales: categoria, descripcion, paquete, incluye).</p>
-            {trabajando === "leyendo" && <p className="m-0 text-xs text-muted-foreground">Leyendo tu menú… puede tardar hasta 20 segundos.</p>}
+            <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.menuImp.csvAyuda")}</p>
+            {trabajando === "leyendo" && <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.menuImp.leyendo")}</p>}
           </div>
         )}
 
@@ -202,22 +204,21 @@ export function ImportarMenuDialog({ open, onOpenChange, apiBaseUrl, token, prop
         {filas && !resultado && (
           <div className="flex flex-col gap-2" data-testid="menu-revision">
             <p className="m-0 text-sm text-foreground">
-              {filas.length} productos leídos · {marcadas.length} marcados para guardar
-              {invalidas.length > 0 ? ` · ${invalidas.length} marcados sin precio o nombre válido` : ""}. Revisa los precios contra tu menú: los que no pudimos leer
-              quedan vacíos y sin marcar.
+              {t("restaurantes.menuImp.leidos", { count: filas.length })} · {t("restaurantes.menuImp.marcados", { count: marcadas.length })}
+              {invalidas.length > 0 ? ` · ${t("restaurantes.menuImp.invalidos", { count: invalidas.length })}` : ""}. {t("restaurantes.menuImp.revisa")}
             </p>
-            <DataTable etiqueta="Productos leídos del menú" columnas={columnas} filas={filas} obtenerId={(f) => String(f.id)} paginacion={{ tamano: 25 }} vista="tabla" />
+            <DataTable etiqueta={t("restaurantes.menuImp.tabla")} columnas={columnas} filas={filas} obtenerId={(f) => String(f.id)} paginacion={{ tamano: 25 }} vista="tabla" />
           </div>
         )}
 
         {resultado && (
           <div className="flex flex-col gap-2" data-testid="menu-resultado">
             <dl className="m-0 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
-              <dt className="text-muted-foreground">Productos nuevos (a la venta en esta sucursal)</dt>
+              <dt className="text-muted-foreground">{t("restaurantes.menuImp.nuevos")}</dt>
               <dd className="m-0 font-semibold text-foreground">{resultado.creados}</dd>
-              <dt className="text-muted-foreground">Omitidos (ya existían)</dt>
+              <dt className="text-muted-foreground">{t("restaurantes.menuImp.omitidos")}</dt>
               <dd className="m-0 text-foreground">{resultado.omitidos}</dd>
-              <dt className="text-muted-foreground">Categorías nuevas</dt>
+              <dt className="text-muted-foreground">{t("restaurantes.menuImp.categoriasNuevas")}</dt>
               <dd className="m-0 text-foreground">{resultado.categoriasCreadas}</dd>
             </dl>
           </div>
