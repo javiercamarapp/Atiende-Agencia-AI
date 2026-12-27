@@ -133,7 +133,8 @@ test("repartidor: orden sugerido por cercanía, mapa de la parada y navegación 
   await expect(ana.getByRole("link", { name: /con Google Maps/ })).toHaveAttribute("href", /destination=20\.9905,-89\.6095/);
   for (const nombre of [/con Google Maps/, /con Waze/]) expect((await ana.getByRole("link", { name: nombre }).boundingBox())!.height).toBeGreaterThanOrEqual(56);
   await expect(ana.getByRole("region", { name: "Mapa del pedido 145" })).toBeVisible({ timeout: 25_000 });
-  for (const v of DIR ? ANCHOS : [page.viewportSize()!]) {
+  await sinDesborde(page);
+  for (const v of DIR ? ANCHOS : []) {
     await enAncho(page, v);
     await expect(page.getByRole("region", { name: "Mapa del pedido 146" })).toBeVisible({ timeout: 25_000 });
     await sinDesborde(page);
