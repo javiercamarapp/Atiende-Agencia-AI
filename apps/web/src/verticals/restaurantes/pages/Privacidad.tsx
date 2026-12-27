@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { ShieldCheck } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, FormField, Input, Label, Selector, PageContainer, PageHeader, SolicitudesArcoPanel, SOLICITUD_ARCO_DERECHO_LABEL, SOLICITUD_ARCO_ESTADO_LABEL, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, Checkbox, EstadoCargando, EstadoError, EstadoVacio, FormField, Input, Label, Selector, PageContainer, PageHeader, SolicitudesArcoPanel, SOLICITUD_ARCO_DERECHO_LABEL, SOLICITUD_ARCO_ESTADO_LABEL, useT } from "@atiende/ui";
 import { restaurantesPrivacidad } from "@atiende/ui/i18n/restaurantes/privacidad";
 import type { SolicitudArcoAccion, SolicitudArcoDerecho, SolicitudArcoEstado, SolicitudArcoVista } from "@atiende/ui";
 import { actualizarEstadoSolicitudArco, fetchConfiguracionPrivacidad, fetchSolicitudesArco, guardarConfiguracionPrivacidad } from "../lib/privacidad-client.ts";
@@ -252,7 +252,10 @@ export function PrivacidadPage({ apiBaseUrl, token, propertyId, role }: Restaura
           )}
           {!error && items === null && <EstadoCargando lineas={4} />}
           {/* El Table de @atiende/ui trae su propio contenedor overflow-x-auto: se neutraliza para que el unico scroller sea esta region enfocable (teclado). */}
-          {!error && items !== null && (
+          {!error && items !== null && disponible && items.length === 0 && estado === "" && derecho === "" ? (
+            <EstadoVacio imagen="seguridad" titulo={t("restaurantes.privacidad.vacio.titulo")} mensaje={t("restaurantes.privacidad.vacio.mensaje")} />
+          ) : null}
+          {!error && items !== null && !(disponible && items.length === 0 && estado === "" && derecho === "") && (
             <div className="min-w-0 overflow-x-auto p-0.5 [&_.overflow-x-auto]:overflow-x-visible" tabIndex={0} role="region" aria-label={t("restaurantes.privacidad.region.aria")}>
               <SolicitudesArcoPanel solicitudes={items} disponible={disponible} puedeGestionar respuestaDias={plazos.respuestaDias} ejecucionDias={plazos.ejecucionDias} onCambiarEstado={cambiarEstado} />
             </div>
