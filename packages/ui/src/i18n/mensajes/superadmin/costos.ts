@@ -271,4 +271,6 @@ export const superadminCostos = {
   "superadmin.costos.contrato.versiones": "Versiones",
   "superadmin.costos.contrato.sinContratoNota": "Registra las condiciones que se acordaron y desde cuándo aplican.",
   "superadmin.costos.contrato.descuento": "Descuento",
+  "superadmin.costos.gasto.usoTope": "Uso del tope",
+  "superadmin.costos.consumo.deTope": "{a} de {b} · {pct}",
 } as const satisfies ModuloEs;

@@ -271,4 +271,6 @@ export const superadminCostosEn: Traduccion<typeof superadminCostos> = {
   "superadmin.costos.contrato.versiones": "Versions",
   "superadmin.costos.contrato.sinContratoNota": "Record the agreed terms and when they start.",
   "superadmin.costos.contrato.descuento": "Discount",
+  "superadmin.costos.gasto.usoTope": "Cap usage",
+  "superadmin.costos.consumo.deTope": "{a} of {b} · {pct}",
 };

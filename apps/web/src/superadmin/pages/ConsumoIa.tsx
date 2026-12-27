@@ -82,7 +82,7 @@ const columnasRol = (t: Traductor): readonly DataTableColumna<RolConsumo>[] => [
         <div className="ml-auto grid w-[140px] max-w-full gap-1 md:ml-0">
           <BarraProgreso valor={r.pctTecho} tono={r.pctTecho >= 100 ? "danger" : r.pctTecho >= 80 ? "warning" : "primary"} aria-label={t("superadmin.costos.usoTope", { nombre: nombreRol(t, r.role) })} />
           <span className="text-xs text-muted-foreground">
-            {fmtEntero(r.maxTurnosOrganizacionHoy)} de {fmtEntero(r.techoTurnosDia)} · {fmtPct(r.pctTecho)}
+            {t("superadmin.costos.consumo.deTope", { a: fmtEntero(r.maxTurnosOrganizacionHoy), b: fmtEntero(r.techoTurnosDia), pct: fmtPct(r.pctTecho) })}
           </span>
         </div>
       ),

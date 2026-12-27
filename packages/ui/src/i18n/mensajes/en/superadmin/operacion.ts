@@ -156,4 +156,7 @@ export const superadminOperacionEn: Traduccion<typeof superadminOperacion> = {
   "superadmin.operacion.inte.uso.llm-openai": "Previous connection. No longer used.",
   "superadmin.operacion.inte.uso.redis-ratelimit": "Limits excess requests across the system.",
   "superadmin.operacion.inte.variables": { one: "View the missing variable", other: "View the {n} missing variables" },
+  "superadmin.operacion.inte.actualizar": "Refresh",
+  "superadmin.operacion.inte.actualizando": "Refreshing…",
+  "superadmin.operacion.inte.cargando": "Loading integration status…",
 };

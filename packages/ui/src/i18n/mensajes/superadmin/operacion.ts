@@ -156,4 +156,7 @@ export const superadminOperacion = {
   "superadmin.operacion.inte.uso.llm-openai": "Conexión anterior. Ya no se usa.",
   "superadmin.operacion.inte.uso.redis-ratelimit": "Limita el exceso de solicitudes en todo el sistema.",
   "superadmin.operacion.inte.variables": { one: "Ver la variable que falta", other: "Ver las {n} variables que faltan" },
+  "superadmin.operacion.inte.actualizar": "Actualizar",
+  "superadmin.operacion.inte.actualizando": "Actualizando…",
+  "superadmin.operacion.inte.cargando": "Cargando estado de integraciones…",
 } as const satisfies ModuloEs;

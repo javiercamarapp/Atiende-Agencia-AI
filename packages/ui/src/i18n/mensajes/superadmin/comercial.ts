@@ -211,4 +211,5 @@ export const superadminComercial = {
   "superadmin.comercial.priv.vence": { one: "Vence en {count} día", other: "Vence en {count} días" },
   "superadmin.comercial.priv.errCarga": "No se pudo cargar la privacidad de plataforma.",
   "superadmin.comercial.priv.cargando": "Cargando privacidad…",
+  "superadmin.comercial.con.sinFin": "sin fin",
 } as const satisfies ModuloEs;

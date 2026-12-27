@@ -74,11 +74,12 @@ function hace30DiasIso(): string {
 }
 
 function BarraTope({ pct, alerta }: { readonly pct: number; readonly alerta: boolean }) {
+  const t = useT(superadminCostos);
   const tono = pct >= 100 ? "danger" : alerta ? "warning" : "primary";
   return (
     <div className="flex min-w-[120px] flex-col gap-1">
-      <BarraProgreso valor={pct} tono={tono} aria-label="Uso del tope" />
-      <span className="text-xs text-muted-foreground">{pct.toFixed(1)}% del tope</span>
+      <BarraProgreso valor={pct} tono={tono} aria-label={t("superadmin.costos.gasto.usoTope")} />
+      <span className="text-xs text-muted-foreground">{t("superadmin.costos.gasto.delTope", { pct: `${pct.toFixed(1)}%` })}</span>
     </div>
   );
 }

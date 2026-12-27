@@ -3,7 +3,7 @@
 // (ver docs/SUPRESION.md). Base sin migrar: aviso honesto y sin controles que no funcionarian.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { BellOff } from "lucide-react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, NativeSelect, PageContainer, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, NativeSelect, PageContainer, localeActivo, useT } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
 import { paginacionSi } from "../lib/nombres-plataforma.ts";
@@ -54,7 +54,7 @@ async function llamar<T>(apiBaseUrl: string, token: string, path: string, init?:
 }
 
 function fecha(ms: number | null): string {
-  return ms === null ? "—" : new Date(ms).toLocaleString("es-MX", { dateStyle: "medium", timeStyle: "short" });
+  return ms === null ? "—" : new Date(ms).toLocaleString(localeActivo(), { dateStyle: "medium", timeStyle: "short" });
 }
 
 export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {

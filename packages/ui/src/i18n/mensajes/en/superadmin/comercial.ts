@@ -211,4 +211,5 @@ export const superadminComercialEn: Traduccion<typeof superadminComercial> = {
   "superadmin.comercial.priv.vence": { one: "Due in {count} day", other: "Due in {count} days" },
   "superadmin.comercial.priv.errCarga": "Platform privacy couldn't be loaded.",
   "superadmin.comercial.priv.cargando": "Loading privacy…",
+  "superadmin.comercial.con.sinFin": "no end date",
 };

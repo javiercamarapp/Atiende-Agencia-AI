@@ -266,7 +266,7 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
   // Lo acordado hoy: la ultima version de cada contrato de la cuenta (casi siempre una).
   const vigentes = [...ultimas.values()];
   const sinContrato = versiones !== null && versiones.versiones.length === 0;
-  const vigencia = (v: Version) => `${fechaIsoATexto(v.vigenteDesde)} → ${fechaIsoATexto(v.vigenteHasta)}`;
+  const vigencia = (v: Version) => `${fechaIsoATexto(v.vigenteDesde)} → ${v.vigenteHasta === null ? t("superadmin.comercial.con.sinFin") : fechaIsoATexto(v.vigenteHasta)}`;
   const descuento = (v: Version) => [v.descuentoBp === 0 && v.descuentoFijoCentavos > 0 ? null : bpATexto(v.descuentoBp), v.descuentoFijoCentavos > 0 ? t("superadmin.comercial.con.descFijo", { monto: centavosAPesos(v.descuentoFijoCentavos) }) : null].filter(Boolean).join(" · ");
 
   const colsVersiones: readonly DataTableColumna<Version>[] = [
@@ -278,7 +278,7 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
         <span className="inline-flex flex-wrap items-center gap-1.5">
           <span className="font-medium text-foreground">v{v.version}</span>
           {ultimas.get(v.contractId)?.id === v.id && <StatusBadge tone="neutral">{t("superadmin.comercial.con.vigente")}</StatusBadge>}
-          <span className="block w-full text-xs text-muted-foreground">{`${fechaIsoATexto(v.vigenteDesde)} → ${fechaIsoATexto(v.vigenteHasta)}`}</span>
+          <span className="block w-full text-xs text-muted-foreground">{`${fechaIsoATexto(v.vigenteDesde)} → ${v.vigenteHasta === null ? t("superadmin.comercial.con.sinFin") : fechaIsoATexto(v.vigenteHasta)}`}</span>
         </span>
       ),
     },

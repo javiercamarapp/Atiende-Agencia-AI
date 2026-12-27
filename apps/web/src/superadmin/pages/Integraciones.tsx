@@ -97,7 +97,7 @@ export function SuperAdminIntegracionesPage({ apiBaseUrl, token, incrustada = fa
   }, [apiBaseUrl, token]);
 
   if (error && !integraciones) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!integraciones) return <EstadoCargando etiqueta="Cargando estado de integraciones…" />;
+  if (!integraciones) return <EstadoCargando etiqueta={t("superadmin.operacion.inte.cargando")} />;
 
   const listas = integraciones.filter((i) => i.configurada);
   const faltantes = integraciones.filter((i) => !i.configurada);
@@ -111,7 +111,7 @@ export function SuperAdminIntegracionesPage({ apiBaseUrl, token, incrustada = fa
         acciones={
           <Button type="button" variant="outline" size="sm" onClick={() => void cargar()} disabled={cargando}>
             <RefreshCw className={cargando ? "animate-spin" : undefined} />
-            {cargando ? "Actualizando…" : "Actualizar"}
+            {t(cargando ? "superadmin.operacion.inte.actualizando" : "superadmin.operacion.inte.actualizar")}
           </Button>
         }
       />
