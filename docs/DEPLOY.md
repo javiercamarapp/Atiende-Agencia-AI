@@ -115,6 +115,9 @@ junto al dato, completan el borrado de un cliente y hacen que la purga respete l
 hay Redis (sin ella cada instancia cuenta por su cuenta). Verificación: `scripts/verify-sesiones-y-alcance`. Tras desplegar, vincular Google y activar la verificación en
 dos pasos piden la contraseña actual, y quien tenga una pestaña abierta con la versión anterior solo tiene que recargarla para esas dos acciones.
 
+**Barridos con reparto justo (migración 215).** Cualquier orden es seguro: mismas firmas y columnas. Reparte entre organizaciones el tope de los barridos de avisos, tomas y
+propuestas, conserva los últimos 2,000 mensajes por conversación y corta la calle de la colonia que va al grupo de repartidores. Verificación: `scripts/verify-barridos-reparto-justo`.
+
 **Índices en tablas grandes (migración 0100).** Solo índices; ningún código depende de ellos. En producción, **antes** de `supabase db push`:
 `psql "$URL" -v ON_ERROR_STOP=1 -f scripts/indices-concurrentes/0100_indices_tablas_grandes.sql` (autocommit, nunca `-1`: `create index
 concurrently` no bloquea escrituras). Con los índices ya creados la 0100 es un no-op; si encuentra uno INVALID aborta y dice cuál borrar.
