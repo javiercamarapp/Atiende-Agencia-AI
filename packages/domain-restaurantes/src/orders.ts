@@ -14,6 +14,7 @@ import { normalizePhone, canonicalizeMexicanPhone } from "./phone.ts";
 import { ADDRESS_MASK_MARKER, ADDRESS_OMITTED_MARKER, sanitizeInlineText, sanitizeNotes } from "./text-sanitize.ts";
 import { formatUbicacionEntregaNota } from "./whatsapp/location.ts";
 import { cerrarCicloDelCliente } from "./cliente-360/memoria.ts";
+import { DEMO_PHONE_PREFIX_WIDGET } from "./demo/types.ts";
 import { fijarDestinoDelPedido } from "./mapas/destino.ts";
 import { piezasPorOrdenDe } from "./unidades-pm.ts";
 import { buildComplementNotes, buildDoubleSalsaLine, buildOrderQuoteFromProducts, DEFAULT_COMPLEMENTS, etiquetaOrdenConPiezas, isTortillaChoice, MAX_PIEZAS_POR_RENGLON, mensajeCantidadInvalida } from "./order-quote.ts";
@@ -371,6 +372,11 @@ export function validateCreateOrderPayload(raw: CreateOrderInput): ValidatedCrea
   // La referencia parcial del prompt no es una direccion de entrega: si el modelo la copia tal cual, se rechaza.
   if (cleanAddress && (cleanAddress.includes(ADDRESS_MASK_MARKER) || cleanAddress.includes(ADDRESS_OMITTED_MARKER))) {
     throw new OrderValidationError("La dirección guardada solo es una referencia parcial: pide al cliente la dirección completa (o consúltala con buscar_cliente) y vuelve a intentar.");
+  }
+
+  // El rango 0009 es de la demo publica y los reportes lo descartan: un pedido real capturado con el quedaria fuera del cierre.
+  if (raw.source !== "whatsapp" && (voicePhone ?? normalizePhone(raw.customerPhone)).startsWith(DEMO_PHONE_PREFIX_WIDGET)) {
+    throw new OrderValidationError("Ese teléfono no existe: revise los 10 dígitos del cliente.");
   }
 
   return {
