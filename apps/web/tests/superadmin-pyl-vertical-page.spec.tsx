@@ -70,9 +70,9 @@ describe("SuperAdminPylVerticalPage", () => {
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Resultados por cuenta");
     expect(t).toContain("$1,598.00");
-    expect(t).toContain("95.0%");
+    expect(t).toContain("95.0 %");
     expect(t).toContain("Comparado con agosto de 2026");
-    expect(t).toContain("+$598.00 (+59.8%)");
+    expect(t).toContain("+$598.00 (+59.8 %)");
     expect(t).toContain("Los Taquitos de PM");
     expect(t).toContain("Casa Playa");
     expect(t).toContain("Supuesto de prueba uno.");

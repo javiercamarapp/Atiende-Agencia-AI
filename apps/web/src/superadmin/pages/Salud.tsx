@@ -11,6 +11,7 @@ import { CircleCheck } from "lucide-react";
 import { AvisoFila, Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, PageContainer, StatusBadge, statusTone, traductorActivo, useT } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { mensajeAviso } from "../lib/avisos.ts";
 import { formatoRelativo } from "../../lib/notificaciones-presentacion.ts";
 import { CifraConsola } from "../components/CifraConsola.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
@@ -80,7 +81,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string): Pr
   const res = await fetch(`${apiBaseUrl.replace(/\/$/, "")}${path}`, { headers: { authorization: `Bearer ${token}` } });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? "No se pudo completar la solicitud.");
+    throw new Error(body?.message ?? mensajeAviso("solicitud"));
   }
   return res.json() as Promise<T>;
 }
@@ -112,7 +113,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
       setCrons(c.crons);
       setColas(q.colas);
     } catch {
-      setError("No se pudo cargar la salud operativa.");
+      setError(mensajeAviso("salud"));
     }
   }
 
@@ -121,7 +122,7 @@ export function SuperAdminSaludPage({ apiBaseUrl, token, incrustada = false }: {
   }, [apiBaseUrl, token]);
 
   if (error && !resumen) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!resumen || !crons || !colas) return <EstadoCargando etiqueta="Cargando salud operativa…" />;
+  if (!resumen || !crons || !colas) return <EstadoCargando />;
 
   const sinCorrer = crons.length > 0 && crons.every((c) => c.estado === "sin_latido");
   const tareas = resumen.resumen.crons;

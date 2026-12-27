@@ -111,7 +111,7 @@ export const restaurantesAgenteVozEn: Traduccion<typeof restaurantesAgenteVoz> =
   "restaurantes.agenteVoz.telefono.Alejandro": "Male, Mexican, corporate",
   "restaurantes.agenteVoz.telefono.Daniela": "Mexican female",
   "restaurantes.agenteVoz.cliente.noDisponible": "The voice service is not active on your account yet.",
-  "restaurantes.agenteVoz.cliente.solicitud": "Couldn't complete the request to {url} ({status}).",
+  "restaurantes.agenteVoz.cliente.solicitud": "Couldn't complete the request (error {status}). Try again.",
   "restaurantes.agenteVoz.cliente.elegirVoz": "Choose a voice before saving.",
   "restaurantes.agenteVoz.cliente.sinEstado": "The voice service didn't report its status.",
   "restaurantes.agenteVoz.tono.Zephyr": "Bright",

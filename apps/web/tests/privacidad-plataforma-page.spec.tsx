@@ -85,10 +85,10 @@ describe("PrivacidadOrganizacionPage", () => {
   it("muestra cargando y luego ARCO con plazos, retencion con su defecto, bloqueo, purgas y aviso", async () => {
     stubOrg(RESUMEN_ORG);
     rendered = renderComponent(<PrivacidadOrganizacionPage apiBaseUrl="https://api.test" token="tok" />);
-    expect(rendered.container.textContent).toContain("Cargando privacidad");
+    expect(rendered.container.textContent).toContain("Cargando…");
     await esperar();
     const t = rendered.container.textContent ?? "";
-    expect(t).toContain("20 días para responder y 15 más para ejecutar");
+    expect(t).toContain("20 días para responder y 15 más para cumplir");
     expect(t).toContain("1 vencida");
     expect(t).toContain("AAAAAAAA");
     expect(t).toContain("Venció hace 3 días");
@@ -241,7 +241,7 @@ describe("SuperAdminPrivacidadPage", () => {
   it("resumen por organizacion con vencidas, aviso, bloqueos y ultima purga; aviso de vencidas arriba", async () => {
     stubSa();
     rendered = renderComponent(<SuperAdminPrivacidadPage apiBaseUrl="https://api.test" token="tok" seccion="cuentas" />);
-    expect(rendered.container.textContent).toContain("Cargando privacidad");
+    expect(rendered.container.textContent).toContain("Cargando privacidad…");
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("2 solicitudes ARCO vencidas");

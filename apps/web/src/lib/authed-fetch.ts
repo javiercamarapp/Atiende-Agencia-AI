@@ -32,6 +32,12 @@
 // este evento en un `useEffect` y llama a su `onRequireLogin` ya existente — ver
 // comentario en cada Shell.
 
+import { idiomaActivo } from "@atiende/ui";
+
+/** Los dos avisos que salen de aquí llegan a la persona: van en el idioma de la consola. */
+const aviso = (es: string, en: string): string => (idiomaActivo() === "en" ? en : es);
+const sinConexion = (): string => aviso("Sin conexión con Atiende. Revisa tu internet e inténtalo de nuevo.", "Can't reach Atiende. Check your connection and try again.");
+
 /** Forma mínima de una sesión que este módulo sabe refrescar — el shape real
  * (`LoginSession` de apps/web/src/lib/auth-client.ts y de cada
  * verticals/<vertical>/lib/auth-client.ts) siempre trae también `email` y
@@ -113,7 +119,7 @@ export interface SessionExpiredEventDetail {
  * pintarse, pero sigue siendo un `Error` real con `.message` legible por si algún
  * caller lo captura antes de que la navegación ocurra. */
 export class SessionExpiredError extends Error {
-  constructor(message = "Tu sesión expiró. Vuelve a iniciar sesión.") {
+  constructor(message = aviso("Tu sesión expiró. Vuelve a iniciar sesión.", "Your session expired. Sign in again.")) {
     super(message);
     this.name = "SessionExpiredError";
   }
@@ -147,7 +153,7 @@ function looksLikeFreshSession(value: unknown): value is AuthedSession {
 
 /** No se pudo renovar AHORA (sin red, servidor caído o demasiadas peticiones): la sesión sigue siendo válida y no se borra. */
 export class SessionRefreshUnavailableError extends Error {
-  constructor(message = "Sin conexión con Atiende. Revisa tu internet e inténtalo de nuevo.") {
+  constructor(message = sinConexion()) {
     super(message);
     this.name = "SessionRefreshUnavailableError";
   }
@@ -177,7 +183,7 @@ const renovando = new Map<string, Promise<ResultadoRefresh<AuthedSession>>>();
 const vencidos = new Set<string>();
 
 /**
- * Ejecuta `makeRequest(token)`. Si responde 401 renueva la sesión UNA vez y reintenta una sola vez:
+ * Ejecuta `peticion(token)`. Si responde 401 renueva la sesión UNA vez y reintenta una sola vez:
  *
  * - Un token que ya se sabe vencido no se vuelve a mandar: se usa el de la sesión persistida.
  * - Si otra consulta (u otra pestaña) ya renovó, se usa ese token sin pedir otra renovación.
@@ -191,8 +197,14 @@ export async function withAuthRefresh<S extends AuthedSession>(
   apiBaseUrl: string,
   ctx: AuthedFetchContext<S>,
   currentToken: string,
-  makeRequest: (token: string) => Promise<Response>,
+  peticion: (token: string) => Promise<Response>,
 ): Promise<Response> {
+  // Sin red, `fetch` lanza un `TypeError` con el texto del navegador («Failed to fetch», «Load failed»). Sigue siendo un `TypeError` (las colas sin
+  // conexión lo reconocen así), pero con palabras que la persona entiende.
+  const makeRequest = (token: string): Promise<Response> =>
+    peticion(token).catch((err: unknown) => {
+      throw err instanceof TypeError ? new TypeError(sinConexion(), { cause: err }) : err;
+    });
   const usado = vencidos.has(currentToken) ? (ctx.store.read()?.token ?? currentToken) : currentToken;
   const first = await makeRequest(usado);
   if (first.status !== 401) return first;

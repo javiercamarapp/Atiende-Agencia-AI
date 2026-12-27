@@ -6,6 +6,7 @@ import { BellOff } from "lucide-react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, FormDialog, FormField, Input, NativeSelect, PageContainer, localeActivo, useT } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
+import { textoBoton } from "../../lib/textos-comunes.ts";
 import { paginacionSi } from "../lib/nombres-plataforma.ts";
 import { CifraConsola } from "../components/CifraConsola.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
@@ -110,7 +111,7 @@ export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false 
   }
 
   if (error && !datos) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!datos) return <EstadoCargando etiqueta="Cargando supresión…" />;
+  if (!datos) return <EstadoCargando />;
 
   const columnas: readonly DataTableColumna<Grupo>[] = [
     { id: "motivo", encabezado: t("superadmin.seguridad.deneg.col.motivo"), principal: true, celda: (g) => <span className="font-medium text-foreground">{texto(t, "motivo", g.motivo)}</span> },
@@ -177,7 +178,7 @@ export function SuperAdminSupresionPage({ apiBaseUrl, token, incrustada = false 
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setAbierto(false)} disabled={guardando}>
-              Cancelar
+              {textoBoton.cancelar()}
             </Button>
             <Button type="submit" form="form-no-contactar" disabled={guardando}>
               {guardando ? "Agregando…" : "Agregar"}

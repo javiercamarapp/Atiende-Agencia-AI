@@ -54,7 +54,7 @@ describe("SuperAdminAuthzAuditoriaPage", () => {
     fetchMock = vi.fn(async () => jsonResponse({ available: true, entries: [], hasMore: false }));
     vi.stubGlobal("fetch", fetchMock);
     rendered = renderPage();
-    expect(rendered.container.textContent).toContain("Cargando bitácora de denegaciones");
+    expect(rendered.container.textContent).toContain("Cargando…");
 
     await esperarCarga();
     expect(rendered.container.textContent).toContain("Accesos denegados");

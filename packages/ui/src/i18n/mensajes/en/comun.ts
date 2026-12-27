@@ -30,4 +30,7 @@ export const comunEn: Traduccion<typeof comun> = {
   "comun.error.verDetalle": "Show technical details",
   "comun.error.ocultarDetalle": "Hide technical details",
   "comun.comoLeerEsto": "How to read this",
+  "comun.campo.obligatorio": "{campo} is required.",
+  "comun.campo.minimo": "{campo} must be at least {n} characters long.",
+  "comun.campo.maximo": "{campo} can't be longer than {n} characters.",
 };

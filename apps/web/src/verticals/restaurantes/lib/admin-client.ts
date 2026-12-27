@@ -13,6 +13,7 @@
 // RestaurantesShell.tsx) y reintenta la request original una sola vez con el
 // token nuevo. Firma SIN CAMBIOS: branches-client.ts/catalog-client.ts/
 // customers-client.ts/orders-client.ts siguen llamándolos exactamente igual.
+import { idiomaActivo } from "@atiende/ui";
 import { apiBaseUrlFromRequestUrl, defaultBrowserStorage, withAuthRefresh, SessionExpiredError, readErrorMessage, readWriteErrorMessage } from "../../../lib/authed-fetch.ts";
 import type { AuthedFetchContext } from "../../../lib/authed-fetch.ts";
 import { clearSession, persistSession, readPersistedSession } from "../../../lib/auth-client.ts";
@@ -38,10 +39,16 @@ export function defaultAuthCtx(): AuthedFetchContext<LoginSession> {
   };
 }
 
+/** Lo que se dice cuando el servidor no mandó su propio mensaje: sin la dirección de la API, que a la persona no le sirve. */
+function textoFalla(accion: "cargar" | "guardar", status: number): string {
+  if (idiomaActivo() === "en") return accion === "cargar" ? `Couldn't load the information (error ${status}). Try again.` : `Couldn't save the change (error ${status}). Try again.`;
+  return accion === "cargar" ? `No se pudo cargar la información (error ${status}). Inténtalo de nuevo.` : `No se pudo guardar el cambio (error ${status}). Inténtalo de nuevo.`;
+}
+
 export async function fetchJson<T>(fetchImpl: typeof fetch, url: string, token: string, authCtx: AuthedFetchContext<LoginSession> = defaultAuthCtx()): Promise<T> {
   const res = await withAuthRefresh(fetchImpl, apiBaseUrlFromRequestUrl(url), authCtx, token, (t) => fetchImpl(url, { headers: { authorization: `Bearer ${t}` } }));
   if (!res.ok) {
-    throw new RestaurantesAdminError(await readErrorMessage(res, `No se pudo cargar ${url} (${res.status}).`));
+    throw new RestaurantesAdminError(await readErrorMessage(res, textoFalla("cargar", res.status)));
   }
   return (await res.json()) as T;
 }
@@ -62,7 +69,7 @@ export async function sendJson<T>(
     }),
   );
   if (!res.ok) {
-    throw new RestaurantesAdminError(await readWriteErrorMessage(res, `No se pudo completar la solicitud a ${url} (${res.status}).`));
+    throw new RestaurantesAdminError(await readWriteErrorMessage(res, textoFalla("guardar", res.status)));
   }
   return (await res.json()) as T;
 }
@@ -75,7 +82,7 @@ export async function sendJson<T>(
 export async function deleteJson<T>(fetchImpl: typeof fetch, url: string, token: string, authCtx: AuthedFetchContext<LoginSession> = defaultAuthCtx()): Promise<T> {
   const res = await withAuthRefresh(fetchImpl, apiBaseUrlFromRequestUrl(url), authCtx, token, (t) => fetchImpl(url, { method: "DELETE", headers: { authorization: `Bearer ${t}` } }));
   if (!res.ok) {
-    throw new RestaurantesAdminError(await readWriteErrorMessage(res, `No se pudo completar la solicitud a ${url} (${res.status}).`));
+    throw new RestaurantesAdminError(await readWriteErrorMessage(res, textoFalla("guardar", res.status)));
   }
   return (await res.json()) as T;
 }

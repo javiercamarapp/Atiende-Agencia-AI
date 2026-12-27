@@ -6,9 +6,12 @@
 // margen se muestran como "—" con su razon; sin plan o con plan sin precio, el ingreso
 // se muestra como "—" con su razon. El costo en USD siempre se muestra.
 import { useEffect, useState, type FormEvent } from "react";
-import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatusBadge, formatMoney, statusTone, useT } from "@atiende/ui";
+import { Button, Callout, Card, CardContent, CardHeader, CardTitle, DataTable, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, StatusBadge, formatMoney, statusTone, useT, conPct } from "@atiende/ui";
 import type { DataTableColumna, Traductor } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { textoBoton } from "../../lib/textos-comunes.ts";
+import { mensajeAviso } from "../lib/avisos.ts";
+import { fechaHoraEsMx } from "../../lib/formato-fecha.ts";
 import { CifraConsola } from "../components/CifraConsola.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
 import { ComoSeCalcula } from "../components/ComoSeCalcula.tsx";
@@ -114,7 +117,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? "No se pudo completar la solicitud.");
+    throw new Error(body?.message ?? mensajeAviso("solicitud"));
   }
   return res.json() as Promise<T>;
 }
@@ -156,7 +159,7 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
     try {
       setDatos(await fetchJson<Respuesta>(apiBaseUrl, token, `/superadmin/costos/resumen?mes=${encodeURIComponent(mes)}`));
     } catch {
-      setError("No se pudo cargar el reporte de costos.");
+      setError(mensajeAviso("costos"));
     }
   }
 
@@ -173,7 +176,7 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
       const r = await fetchJson<{ eventos: Evento[] }>(apiBaseUrl, token, `/superadmin/costos/organizaciones/${f.organizationId}/eventos?limit=100`);
       setEventos(r.eventos);
     } catch {
-      setEventosError("No se pudieron cargar los eventos.");
+      setEventosError(mensajeAviso("eventos"));
     }
   }
 
@@ -181,11 +184,11 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
     e.preventDefault();
     const valor = Number(fxValor);
     if (!Number.isFinite(valor) || valor <= 0 || valor >= 1000) {
-      setFxError("Indica un tipo de cambio mayor a 0 (MXN por 1 USD).");
+      setFxError(mensajeAviso("tipoCambio"));
       return;
     }
     if (fxFuente.trim().length < 3) {
-      setFxError("Indica la fuente del dato (por ejemplo, Banxico FIX).");
+      setFxError(mensajeAviso("fuente"));
       return;
     }
     setFxEnviando(true);
@@ -196,14 +199,14 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
       setAviso(t("superadmin.costos.margen.guardado"));
       await cargar();
     } catch (err) {
-      setFxError(err instanceof Error ? err.message : "No se pudo guardar.");
+      setFxError(err instanceof Error ? err.message : mensajeAviso("guardar"));
     } finally {
       setFxEnviando(false);
     }
   }
 
   if (error && !datos) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!datos) return <EstadoCargando etiqueta="Calculando costos y margen…" />;
+  if (!datos) return <EstadoCargando />;
 
   const r = datos.resumen;
   const sinCalcular = t("superadmin.costos.sinCalcular");
@@ -217,7 +220,7 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
       <StatusBadge tone={statusTone(RIESGO_MARGEN_TONES, f.riesgo)}>{t(`superadmin.costos.margen.riesgo.${f.riesgo}`)}</StatusBadge>
     );
   const costo = (f: Fila) => (f.costoMxn === null ? usd(f.costoMicroUsd.total) : `${mxn(f.costoMxn)} (${usd(f.costoMicroUsd.total)})`);
-  const margen = (f: Fila) => (f.margenPct === null ? sinCalcular : `${f.margenPct.toFixed(1)}% (${mxn(f.margenMxn)})`);
+  const margen = (f: Fila) => (f.margenPct === null ? sinCalcular : `${conPct(f.margenPct.toFixed(1))} (${mxn(f.margenMxn)})`);
   const verDetalle = (f: Fila) => (
     <Button variant="outline" size="sm" onClick={() => void abrirDetalle(f)}>
       {t("superadmin.costos.detalle")}
@@ -276,7 +279,7 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
     },
   ];
   const colsEventos: readonly DataTableColumna<Evento>[] = [
-    { id: "fecha", encabezado: t("superadmin.costos.margen.col.fecha"), principal: true, className: "whitespace-nowrap", celda: (ev) => new Date(ev.ocurrioEnMs).toLocaleString("es-MX", { dateStyle: "short", timeStyle: "short" }) },
+    { id: "fecha", encabezado: t("superadmin.costos.margen.col.fecha"), principal: true, className: "whitespace-nowrap", celda: (ev) => fechaHoraEsMx(new Date(ev.ocurrioEnMs)) },
     { id: "concepto", encabezado: t("superadmin.costos.margen.col.concepto"), celda: (ev) => `${categoriaLegible(t, ev.categoria)} · ${ev.proveedor}` },
     { id: "cantidad", encabezado: t("superadmin.costos.margen.col.cantidad"), alinear: "right", celda: (ev) => `${ev.cantidad} ${ev.unidad}` },
     { id: "costo", encabezado: t("superadmin.costos.margen.col.costo"), alinear: "right", celda: (ev) => `${usd(ev.costoMicroUsd)}${ev.costoEstimado ? " (estimado)" : ""}` },
@@ -286,7 +289,7 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
     <PageContainer padding="none" className="[&>*]:min-w-0">
       <EncabezadoPagina
         incrustada={incrustada}
-        titulo="Costos y margen por cuenta"
+        titulo={t("superadmin.costos.margen.titulo")}
         descripcion={t("superadmin.costos.margen.descripcion")}
         acciones={
           <div className="flex flex-wrap items-center gap-2">
@@ -323,7 +326,7 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
             </Callout>
           )}
           <div className="kpis">
-            <CifraConsola etiqueta={t("superadmin.costos.margen.kpi.margen")} valor={r.margenPct === null ? null : `${r.margenPct.toFixed(1)}%`} nota={r.margenMxn === null ? undefined : mxn(r.margenMxn)} sinDato={`${sinCalcular}. ${t("superadmin.costos.margen.kpi.margenSin")}`} />
+            <CifraConsola etiqueta={t("superadmin.costos.margen.kpi.margen")} valor={r.margenPct === null ? null : conPct(r.margenPct.toFixed(1))} nota={r.margenMxn === null ? undefined : mxn(r.margenMxn)} sinDato={`${sinCalcular}. ${t("superadmin.costos.margen.kpi.margenSin")}`} />
             <CifraConsola
               etiqueta={t("superadmin.costos.margen.kpi.ingreso")}
               valor={mxn(r.ingresoMxn)}
@@ -354,31 +357,31 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
       <FormDialog
         open={fxAbierto}
         onOpenChange={setFxAbierto}
-        titulo="Tipo de cambio"
+        titulo={t("superadmin.costos.margen.fxTitulo")}
         subtitulo={t("superadmin.costos.margen.fxNota")}
         anchoClase="max-w-lg"
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setFxAbierto(false)} disabled={fxEnviando}>
-              Cancelar
+              {textoBoton.cancelar()}
             </Button>
             <Button type="submit" form="form-fx" disabled={fxEnviando}>
-              {fxEnviando ? "Guardando…" : "Guardar"}
+              {fxEnviando ? textoBoton.guardando() : textoBoton.guardar()}
             </Button>
           </>
         }
       >
         <form id="form-fx" onSubmit={guardarFx} className="flex flex-col gap-3">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="fx-fecha">Fecha</Label>
+            <Label htmlFor="fx-fecha">{t("superadmin.costos.margen.fxFecha")}</Label>
             <Input id="fx-fecha" type="date" value={fxFecha} onChange={(e) => setFxFecha(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="fx-valor">Pesos por dólar</Label>
+            <Label htmlFor="fx-valor">{t("superadmin.costos.margen.fxValor")}</Label>
             <Input id="fx-valor" inputMode="decimal" value={fxValor} onChange={(e) => setFxValor(e.target.value)} placeholder="18.25" />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="fx-fuente">Fuente</Label>
+            <Label htmlFor="fx-fuente">{t("superadmin.costos.margen.fxFuente")}</Label>
             <Input id="fx-fuente" value={fxFuente} onChange={(e) => setFxFuente(e.target.value)} placeholder="Banxico FIX" />
           </div>
           {fxError && (
@@ -397,7 +400,7 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
         anchoClase="max-w-2xl"
         footer={
           <Button type="button" variant="outline" onClick={() => setDetalle(null)}>
-            Cerrar
+            {textoBoton.cerrar()}
           </Button>
         }
       >
@@ -418,7 +421,7 @@ export function SuperAdminCostosMargenPage({ apiBaseUrl, token, incrustada = fal
                     <li key={c.metrica} className="flex flex-wrap items-center justify-between gap-x-3">
                       <span>{ETIQUETA_METRICA[c.metrica] ?? c.metrica}</span>
                       <span className="text-muted-foreground">
-                        {c.uso === null ? "sin dato" : `${c.uso} / ${c.limite}${c.pct === null ? "" : ` (${c.pct.toFixed(0)}%)`}`} · {t(c.aplicadoPorSistema ? "superadmin.costos.margen.cortar" : "superadmin.costos.margen.avisar")}
+                        {c.uso === null ? "sin dato" : `${c.uso} / ${c.limite}${c.pct === null ? "" : ` (${conPct(c.pct.toFixed(0))})`}`} · {t(c.aplicadoPorSistema ? "superadmin.costos.margen.cortar" : "superadmin.costos.margen.avisar")}
                       </span>
                     </li>
                   ))}

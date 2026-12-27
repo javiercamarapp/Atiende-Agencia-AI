@@ -4,10 +4,12 @@
 // Las tres rutas exigen step-up con factor MFA activo (fetchConStepUp pide el codigo y reintenta). Cada bloque maneja cargando, error,
 // "no disponible aun" (base sin la migracion 0047) y vacio de verdad; nunca muestra cifras inventadas.
 import { useCallback, useEffect, useState } from "react";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Input, Label, NativeSelect, Plegado, cn, useT } from "@atiende/ui";
+import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, Input, Label, NativeSelect, Plegado, cn, useT, conPct } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { textoBoton } from "../../lib/textos-comunes.ts";
+import { mensajeAviso } from "../lib/avisos.ts";
 import { TablaConsola } from "../components/TablaConsola.tsx";
 import { fetchJson } from "../lib/fetch-json.ts";
 import { nombreRol, paginacionSi } from "../lib/nombres-plataforma.ts";
@@ -62,7 +64,7 @@ function FilaTope({ role, porDefecto, propio, turnosHoy, onGuardar }: { readonly
     try {
       await onGuardar(role, n);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo guardar.");
+      setError(err instanceof Error ? err.message : mensajeAviso("guardar"));
     } finally {
       setGuardando(false);
     }
@@ -88,7 +90,7 @@ function FilaTope({ role, porDefecto, propio, turnosHoy, onGuardar }: { readonly
         </Label>
         <Input id={`tope-rol-${role}`} type="number" min="1" max="100000" step="1" value={valor} onChange={(e) => setValor(e.target.value)} className="w-[110px]" />
         <Button type="button" variant="outline" size="sm" disabled={guardando || Number(valor) === (propio ?? porDefecto)} onClick={() => void guardar()}>
-          {guardando ? "Guardando…" : "Guardar"}
+          {guardando ? textoBoton.guardando() : textoBoton.guardar()}
         </Button>
       </div>
     </li>
@@ -110,7 +112,7 @@ export function GastoApiPorRol({ apiBaseUrl, token, from, to, organizaciones }: 
     try {
       setPorRol(await fetchJson<RespuestaPorRol>(apiBaseUrl, token, `/superadmin/gasto-api/por-rol?from=${from}&to=${to}`));
     } catch (err) {
-      setErrorPorRol(err instanceof Error ? err.message : "No se pudo cargar el gasto por rol.");
+      setErrorPorRol(err instanceof Error ? err.message : mensajeAviso("gastoRol"));
     }
   }, [apiBaseUrl, token, from, to]);
 
@@ -122,7 +124,7 @@ export function GastoApiPorRol({ apiBaseUrl, token, from, to, organizaciones }: 
       setTopes(await fetchJson<RespuestaTopes>(apiBaseUrl, token, `/superadmin/gasto-api/organizaciones/${orgId}/topes-rol`));
     } catch (err) {
       setTopes(null);
-      setErrorTopes(err instanceof Error ? err.message : "No se pudieron cargar los topes.");
+      setErrorTopes(err instanceof Error ? err.message : mensajeAviso("topes"));
     } finally {
       setCargandoTopes(false);
     }
@@ -148,7 +150,7 @@ export function GastoApiPorRol({ apiBaseUrl, token, from, to, organizaciones }: 
     { id: "mes", encabezado: t("superadmin.costos.col.mes"), celda: (f) => f.month },
     { id: "costo", encabezado: t("superadmin.costos.col.gasto"), alinear: "right", celda: (f) => usd(f.costMicroUsd) },
     { id: "llamadas", encabezado: t("superadmin.costos.col.llamadas"), alinear: "right", celda: (f) => f.callCount },
-    { id: "respaldo", encabezado: t("superadmin.costos.gasto.kpi.respaldo"), alinear: "right", celda: (f) => (f.callCount > 0 ? `${((f.fallbackCallCount / f.callCount) * 100).toFixed(1)}%` : "—") },
+    { id: "respaldo", encabezado: t("superadmin.costos.gasto.kpi.respaldo"), alinear: "right", celda: (f) => (f.callCount > 0 ? conPct(((f.fallbackCallCount / f.callCount) * 100).toFixed(1)) : "—") },
   ];
 
   return (
@@ -159,7 +161,7 @@ export function GastoApiPorRol({ apiBaseUrl, token, from, to, organizaciones }: 
             {errorPorRol ? (
               <EstadoError compacto mensaje={errorPorRol} onReintentar={() => void cargarPorRol()} />
             ) : !porRol ? (
-              <EstadoCargando etiqueta="Cargando gasto por rol…" />
+              <EstadoCargando />
             ) : !porRol.disponible ? (
               <p className="text-sm text-muted-foreground">{t("superadmin.costos.rol.noDisponible")}</p>
             ) : porRol.filas.length === 0 ? (
@@ -191,7 +193,7 @@ export function GastoApiPorRol({ apiBaseUrl, token, from, to, organizaciones }: 
             {errorTopes ? (
               <EstadoError compacto mensaje={errorTopes} onReintentar={() => void cargarTopes()} />
             ) : cargandoTopes && !topes ? (
-              <EstadoCargando etiqueta="Cargando topes…" />
+              <EstadoCargando />
             ) : topes && !topes.disponible ? (
               <p className="text-sm text-muted-foreground">{t("superadmin.costos.rol.noDisponible")}</p>
             ) : topes ? (

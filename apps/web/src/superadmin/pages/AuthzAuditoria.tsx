@@ -91,7 +91,7 @@ export function SuperAdminAuthzAuditoriaPage({ apiBaseUrl, token, incrustada = f
   }
 
   if (error && !entradas) return <EstadoError mensaje={error} onReintentar={() => void cargarPagina(0, false)} />;
-  if (!entradas) return <EstadoCargando etiqueta="Cargando bitácora de denegaciones…" />;
+  if (!entradas) return <EstadoCargando />;
 
   // Los intentos SEGUIDOS del mismo dia, la misma direccion y el mismo motivo son un solo renglon con su cuenta y su detalle.
   const grupos = agruparSeguidos(entradas, (e) => `${diaDeMs(e.occurredAtMs)}|${e.actorIp ?? "—"}|${e.reason ?? "—"}`);

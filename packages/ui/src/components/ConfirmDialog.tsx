@@ -18,6 +18,9 @@ import { Input } from "./ui/input";
 import { Textarea } from "./ui/textarea";
 import { useT } from "../i18n/proveedor";
 import { comun } from "../i18n/mensajes/comun.ts";
+import { traductorActivo } from "../i18n/traductor-activo.ts";
+
+const tr = traductorActivo(comun);
 
 export type ConfirmTono = "default" | "danger";
 
@@ -65,12 +68,12 @@ export interface ConfirmDialogProps {
 export function validarCampoConfirm(campo: ConfirmCampo, valor: string): string | null {
   const limpio = valor.trim();
   const requerido = campo.requerido ?? true;
-  if (requerido && limpio.length === 0) return `${campo.etiqueta} es obligatorio.`;
+  if (requerido && limpio.length === 0) return tr("comun.campo.obligatorio", { campo: campo.etiqueta });
   if (limpio.length > 0 && campo.minLength !== undefined && limpio.length < campo.minLength) {
-    return `${campo.etiqueta} debe tener al menos ${campo.minLength} caracteres.`;
+    return tr("comun.campo.minimo", { campo: campo.etiqueta, n: campo.minLength });
   }
   if (campo.maxLength !== undefined && limpio.length > campo.maxLength) {
-    return `${campo.etiqueta} no puede pasar de ${campo.maxLength} caracteres.`;
+    return tr("comun.campo.maximo", { campo: campo.etiqueta, n: campo.maxLength });
   }
   return campo.validar?.(limpio) ?? null;
 }

@@ -9,6 +9,8 @@ import { Button, Callout, Card, CardContent, CardDescription, CardHeader, CardTi
 import type { Traductor } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminSeguridad } from "@atiende/ui/i18n/superadmin/seguridad";
+import { textoBoton } from "../../lib/textos-comunes.ts";
+import { mensajeAviso } from "../lib/avisos.ts";
 import { diaDeMs, horaDe, tituloDia } from "../lib/dia-bitacora.ts";
 import { idEnSesion, nombrePersona } from "../lib/nombres-plataforma.ts";
 import { fetchConStepUp, verificarMfa } from "../lib/stepup.ts";
@@ -51,12 +53,12 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? "No se pudo completar la solicitud.");
+    throw new Error(body?.message ?? mensajeAviso("solicitud"));
   }
   return res.json() as Promise<T>;
 }
 
-const fechaHora = (ms: number) => new Date(ms).toLocaleString(localeActivo(), { dateStyle: "short", timeStyle: "short" });
+const fechaHora = (ms: number) => new Date(ms).toLocaleString(localeActivo(), { dateStyle: "medium", timeStyle: "short" });
 
 export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de una pagina con pestanas: sin h1 propio (el titulo lo pone la contenedora). */ readonly incrustada?: boolean }) {
   const t = useT(superadminComun, superadminSeguridad);
@@ -90,7 +92,7 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
       setEstado(e);
       setEventos(b.eventos);
     } catch {
-      setError("No se pudo cargar el estado de seguridad.");
+      setError(mensajeAviso("seguridad"));
     }
   }
 
@@ -125,14 +127,14 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
     setMensaje(null);
     const limpio = codigo.replace(/\s+/gu, "");
     if (!/^\d{6}$/u.test(limpio)) {
-      setMensaje("El código tiene 6 dígitos.");
+      setMensaje(mensajeAviso("codigo6"));
       return;
     }
     setTrabajando(true);
     try {
       const r = await verificarMfa(apiBaseUrl, token, limpio);
       if (!r.ok) {
-        setMensaje(r.message ?? "Código incorrecto.");
+        setMensaje(r.message ?? mensajeAviso("codigoMal"));
         return;
       }
       setEnrolamiento(null);
@@ -167,7 +169,7 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
   }
 
   if (error && !estado) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!estado) return <EstadoCargando etiqueta="Cargando seguridad…" />;
+  if (!estado) return <EstadoCargando />;
 
   // Las personas que ya salen en la bitácora (menos quien está en sesión: no sirve para la cuenta propia). El identificador solo se
   // escribe a mano para quien nunca ha aparecido.
@@ -324,7 +326,7 @@ export function SuperAdminSeguridadPage({ apiBaseUrl, token, incrustada = false 
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setResetAbierto(false)} disabled={restableciendo}>
-              Cancelar
+              {textoBoton.cancelar()}
             </Button>
             <Button type="submit" form="form-mfa-reset" variant="danger" disabled={restableciendo}>
               {t(restableciendo ? "superadmin.seguridad.otraGuardando" : "superadmin.seguridad.otraBoton")}

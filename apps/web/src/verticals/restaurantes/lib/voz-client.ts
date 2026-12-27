@@ -88,7 +88,7 @@ export async function pedir<T>(fetchImpl: typeof fetch, url: string, token: stri
   );
   if (esNoDisponible(res.status)) throw new VozNoDisponibleError(res.status);
   if (!res.ok) {
-    const fallback = tr("restaurantes.agenteVoz.cliente.solicitud", { url, status: String(res.status) });
+    const fallback = tr("restaurantes.agenteVoz.cliente.solicitud", { status: String(res.status) });
     throw new RestaurantesAdminError(init.method === "GET" ? await readErrorMessage(res, fallback) : await readWriteErrorMessage(res, fallback));
   }
   return (await res.json()) as T;

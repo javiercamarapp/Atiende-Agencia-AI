@@ -7,6 +7,7 @@
 import { AreaChartSimple, Callout, Card, CardContent, CardHeader, CardTitle, ChartCard, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, useT } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { mensajeAviso } from "../lib/avisos.ts";
 import { TablaConsola } from "../components/TablaConsola.tsx";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import type { DataTableColumna, StatusTone, Traductor } from "@atiende/ui";
@@ -102,7 +103,7 @@ export function SuperAdminConsumoIaPage({ apiBaseUrl, token, incrustada = false 
   const t = useT(superadminCostos, superadminOperacion);
   const dep = [apiBaseUrl, token] as const;
   const { carga: consumo, recargar: recargarConsumo } = useCarga<RespuestaConsumoIa>(() => fetchJson<RespuestaConsumoIa>(apiBaseUrl, token, "/superadmin/gasto-api/consumo-ia"), dep, "No se pudo cargar el consumo por rol.");
-  const { carga: resumen, recargar: recargarResumen } = useCarga<ConsolaResumen>(() => fetchConsolaResumen(apiBaseUrl, token), dep, "No se pudo cargar el costo diario.");
+  const { carga: resumen, recargar: recargarResumen } = useCarga<ConsolaResumen>(() => fetchConsolaResumen(apiBaseUrl, token), dep, mensajeAviso("costoDiario"));
 
   const puntos = resumen.estado === "ok" ? resumen.data.gastoIa.valor?.serie14d.valor : undefined;
 
@@ -139,7 +140,7 @@ export function SuperAdminConsumoIaPage({ apiBaseUrl, token, incrustada = false 
     <PageContainer padding="none" className="[&>*]:min-w-0">
       {!incrustada && <EncabezadoPagina incrustada={false} titulo="Consumo de IA" descripcion={t("superadmin.costos.consumo.descripcion")} />}
 
-      {consumo.estado === "cargando" && <EstadoCargando className="min-h-[188px] content-start" etiqueta="Cargando consumo por rol…" />}
+      {consumo.estado === "cargando" && <EstadoCargando className="min-h-[188px] content-start" />}
       {consumo.estado === "error" && <EstadoError mensaje={consumo.mensaje} onReintentar={recargarConsumo} />}
       {consumo.estado === "ok" && (
         <>

@@ -30,13 +30,13 @@ describe("Gasto por organizacion y rol", () => {
   it("muestra cargando primero y luego las filas REALES (mes, organizacion, rol, costo, llamadas, % con respaldo)", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.includes("/por-rol") ? res({ disponible: true, filas: [{ organizationId: ORGS[0]!.organizationId, organizationName: "Restaurante Test", role: "restaurantes:data_chat", month: "2026-10", costMicroUsd: 2_000_000, callCount: 20, fallbackCallCount: 2 }] }) : res({}))));
     rendered = render();
-    expect(rendered.container.textContent).toContain("Cargando gasto por rol");
+    expect(rendered.container.textContent).toContain("Cargando…");
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Restaurante TestCopiloto2026-10");
     expect(t).toContain("2026-10");
     expect(t).toContain("$2.0000");
-    expect(t).toContain("10.0%");
+    expect(t).toContain("10.0 %");
   });
 
   it("estado vacio honesto cuando no hay llamadas en el rango", async () => {
@@ -58,7 +58,7 @@ describe("Gasto por organizacion y rol", () => {
     rendered = render();
     await esperar();
     expect(rendered.container.textContent).toContain("Falla del servidor.");
-    expect(rendered.container.textContent).not.toContain("Cargando gasto por rol");
+    expect(rendered.container.textContent).not.toContain("Cargando…");
   });
 });
 

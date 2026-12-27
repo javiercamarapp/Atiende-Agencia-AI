@@ -273,4 +273,9 @@ export const superadminCostosEn: Traduccion<typeof superadminCostos> = {
   "superadmin.costos.contrato.descuento": "Discount",
   "superadmin.costos.gasto.usoTope": "Cap usage",
   "superadmin.costos.consumo.deTope": "{a} of {b} · {pct}",
+  "superadmin.costos.margen.titulo": "Costs and margin by account",
+  "superadmin.costos.margen.fxTitulo": "Exchange rate",
+  "superadmin.costos.margen.fxFecha": "Date",
+  "superadmin.costos.margen.fxValor": "Pesos per dollar",
+  "superadmin.costos.margen.fxFuente": "Source",
 };

@@ -6,6 +6,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Button, Callout, Card, CardContent, CardHeader, CardTitle, EstadoCargando, EstadoError, FormDialog, Label, PageContainer, StatusBadge, Textarea, useT } from "@atiende/ui";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { textoBoton } from "../../lib/textos-comunes.ts";
+import { mensajeAviso } from "../lib/avisos.ts";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 import { nombreRol, nombreTarea } from "../lib/nombres-plataforma.ts";
 import { fetchConStepUp } from "../lib/stepup.ts";
@@ -40,7 +42,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, ini
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? "No se pudo completar la solicitud.");
+    throw new Error(body?.message ?? mensajeAviso("solicitud"));
   }
   return res.json() as Promise<T>;
 }
@@ -59,7 +61,7 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
     try {
       setDatos(await fetchJson<Respuesta>(apiBaseUrl, token, "/superadmin/interruptores"));
     } catch {
-      setError("No se pudieron cargar los interruptores.");
+      setError(mensajeAviso("interruptores"));
     }
   }
 
@@ -87,14 +89,14 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
       setCambio(null);
       await cargar();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "No se pudo aplicar el cambio.");
+      setFormError(err instanceof Error ? err.message : mensajeAviso("aplicar"));
     } finally {
       setGuardando(false);
     }
   }
 
   if (error && !datos) return <EstadoError mensaje={error} onReintentar={() => void cargar()} />;
-  if (!datos) return <EstadoCargando etiqueta="Cargando interruptores…" />;
+  if (!datos) return <EstadoCargando />;
 
   const estadoDe = (scope: Scope, target: string) => datos.interruptores.find((i) => i.scope === scope && i.target === target);
 
@@ -158,7 +160,7 @@ export function SuperAdminInterruptoresPage({ apiBaseUrl, token, incrustada = fa
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setCambio(null)} disabled={guardando}>
-              Cancelar
+              {textoBoton.cancelar()}
             </Button>
             <Button type="submit" variant={cambio?.bloquear ? "danger" : "default"} form="form-interruptor" disabled={guardando}>
               {guardando ? "Aplicando…" : cambio ? verbo(cambio.bloquear) : ""}

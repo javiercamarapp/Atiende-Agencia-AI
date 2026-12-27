@@ -320,3 +320,18 @@ describe("defaultBrowserStorage", () => {
     expect(defaultBrowserStorage()).toBe(fake);
   });
 });
+
+describe("sin red", () => {
+  it("el aviso es legible y sigue siendo un TypeError (las colas sin conexión lo reconocen así)", async () => {
+    const ctx = { vertical: "restaurantes", store: { read: () => null, persist: () => undefined, clear: () => undefined } };
+    const err = await withAuthRefresh(fetch, "https://api.test", ctx, "tok", () => Promise.reject(new TypeError("Load failed"))).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(TypeError);
+    expect((err as Error).message).toBe("Sin conexión con Atiende. Revisa tu internet e inténtalo de nuevo.");
+  });
+
+  it("otro error pasa tal cual", async () => {
+    const ctx = { vertical: "restaurantes", store: { read: () => null, persist: () => undefined, clear: () => undefined } };
+    const propio = new Error("cancelado");
+    await expect(withAuthRefresh(fetch, "https://api.test", ctx, "tok", () => Promise.reject(propio))).rejects.toBe(propio);
+  });
+});

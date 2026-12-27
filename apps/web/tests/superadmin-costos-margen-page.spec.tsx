@@ -66,7 +66,7 @@ describe("SuperAdminCostosMargenPage", () => {
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Los Taquitos de PM");
     expect(t).toContain("$1,598.00");
-    expect(t).toContain("95.6%");
+    expect(t).toContain("95.6 %");
     expect(t).toContain("Riesgo alto");
     expect(t).toContain("Excede el limite de su plan");
     expect(t).toContain("— sin plan");

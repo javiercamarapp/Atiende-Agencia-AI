@@ -6,6 +6,8 @@ import { LockKeyhole } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { AvisoFila, Button, Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Input, Label, useT } from "@atiende/ui";
 import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
+import { textoBoton } from "../../lib/textos-comunes.ts";
+import { mensajeAviso } from "../lib/avisos.ts";
 import { alHaberCifrasCerradas, registrarStepUpPrompter, solicitarStepUp, verificarMfa } from "../lib/stepup.ts";
 
 interface Pendiente {
@@ -83,7 +85,7 @@ export function StepUpDialog() {
     e.preventDefault();
     if (!pendiente) return;
     if (!/^\d{6}$/u.test(codigo.replace(/\s+/gu, ""))) {
-      setError("El código tiene 6 dígitos.");
+      setError(mensajeAviso("codigo6"));
       return;
     }
     setVerificando(true);
@@ -97,7 +99,7 @@ export function StepUpDialog() {
         return;
       }
       if (r.code === "conflict" || r.code === "mfa_enrollment_required") setEnrolar(true);
-      setError(r.message ?? "No se pudo verificar el código.");
+      setError(r.message ?? mensajeAviso("codigoFalla"));
     } finally {
       setVerificando(false);
     }
@@ -127,7 +129,7 @@ export function StepUpDialog() {
           )}
           <div className="flex justify-end gap-2">
             <Button type="button" variant="outline" onClick={cerrar} disabled={verificando}>
-              Cancelar
+              {textoBoton.cancelar()}
             </Button>
             <Button type="submit" disabled={verificando}>
               {verificando ? "Verificando…" : "Verificar"}

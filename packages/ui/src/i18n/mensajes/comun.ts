@@ -30,4 +30,7 @@ export const comun = {
   "comun.error.verDetalle": "Ver detalle técnico",
   "comun.error.ocultarDetalle": "Ocultar detalle técnico",
   "comun.comoLeerEsto": "¿Cómo leer esto?",
+  "comun.campo.obligatorio": "{campo} es obligatorio.",
+  "comun.campo.minimo": "{campo} debe tener al menos {n} caracteres.",
+  "comun.campo.maximo": "{campo} no puede pasar de {n} caracteres.",
 } as const satisfies ModuloEs;

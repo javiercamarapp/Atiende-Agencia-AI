@@ -111,7 +111,7 @@ export const restaurantesAgenteVoz = {
   "restaurantes.agenteVoz.telefono.Alejandro": "Masculina mexicana, corporativa",
   "restaurantes.agenteVoz.telefono.Daniela": "Femenina mexicana",
   "restaurantes.agenteVoz.cliente.noDisponible": "El servicio de voz todavía no está activo en tu cuenta.",
-  "restaurantes.agenteVoz.cliente.solicitud": "No se pudo completar la solicitud a {url} ({status}).",
+  "restaurantes.agenteVoz.cliente.solicitud": "No se pudo completar la solicitud (error {status}). Inténtalo de nuevo.",
   "restaurantes.agenteVoz.cliente.elegirVoz": "Elige una voz antes de guardar.",
   "restaurantes.agenteVoz.cliente.sinEstado": "El servicio de voz no informó su estado.",
   "restaurantes.agenteVoz.tono.Zephyr": "Brillante",

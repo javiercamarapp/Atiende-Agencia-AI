@@ -56,7 +56,7 @@ describe("SuperAdminSaludPage", () => {
   it("muestra el estado de carga primero, y después el título real", async () => {
     stubFetch({});
     rendered = renderPage();
-    expect(rendered.container.textContent).toContain("Cargando salud operativa");
+    expect(rendered.container.textContent).toContain("Cargando…");
 
     await esperarCarga();
     expect(rendered.container.textContent).toContain("Salud operativa");

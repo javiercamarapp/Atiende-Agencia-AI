@@ -21,6 +21,7 @@ import { CheckCircle2, RefreshCw } from "lucide-react";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, EstadoCargando, EstadoError, EstadoVacio, PageContainer, StatusBadge, useT } from "@atiende/ui";
 import type { Traductor } from "@atiende/ui";
 import { superadminOperacion } from "@atiende/ui/i18n/superadmin/operacion";
+import { mensajeAviso } from "../lib/avisos.ts";
 import { LineaDatos } from "../components/CifraConsola.tsx";
 import { EncabezadoPagina } from "../components/EncabezadoPagina.tsx";
 
@@ -36,7 +37,7 @@ async function fetchJson<T>(apiBaseUrl: string, token: string, path: string): Pr
   const res = await fetch(`${apiBaseUrl.replace(/\/$/, "")}${path}`, { headers: { authorization: `Bearer ${token}` } });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? "No se pudo completar la solicitud.");
+    throw new Error(body?.message ?? mensajeAviso("solicitud"));
   }
   return res.json() as Promise<T>;
 }
@@ -86,7 +87,7 @@ export function SuperAdminIntegracionesPage({ apiBaseUrl, token, incrustada = fa
       const body = await fetchJson<{ integraciones: Integracion[] }>(apiBaseUrl, token, "/superadmin/integraciones");
       setIntegraciones(body.integraciones);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo cargar el estado de las integraciones.");
+      setError(err instanceof Error ? err.message : mensajeAviso("integraciones"));
     } finally {
       setCargando(false);
     }

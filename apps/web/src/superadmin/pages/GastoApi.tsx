@@ -11,9 +11,11 @@
 // ningún uso -- esta pantalla sigue funcionando igual y muestra ceros reales
 // (nunca datos inventados, ver los estados vacíos de abajo).
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { Button, Card, CardContent, CardHeader, CardTitle, CeldaConBarra, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, Plegado, Rejilla, StatusBadge, formatMoney, useT } from "@atiende/ui";
+import { Button, Card, CardContent, CardHeader, CardTitle, CeldaConBarra, EstadoCargando, EstadoError, FormDialog, Input, Label, PageContainer, Plegado, Rejilla, StatusBadge, formatMoney, useT, conPct } from "@atiende/ui";
 import type { DataTableColumna } from "@atiende/ui";
 import { superadminCostos } from "@atiende/ui/i18n/superadmin/costos";
+import { textoBoton } from "../../lib/textos-comunes.ts";
+import { mensajeAviso } from "../lib/avisos.ts";
 import { BarraProgreso } from "../../components/BarraProgreso.tsx";
 import { LineaDatos } from "../components/CifraConsola.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
@@ -79,7 +81,7 @@ function BarraTope({ pct, alerta }: { readonly pct: number; readonly alerta: boo
   return (
     <div className="flex min-w-[120px] flex-col gap-1">
       <BarraProgreso valor={pct} tono={tono} aria-label={t("superadmin.costos.gasto.usoTope")} />
-      <span className="text-xs text-muted-foreground">{t("superadmin.costos.gasto.delTope", { pct: `${pct.toFixed(1)}%` })}</span>
+      <span className="text-xs text-muted-foreground">{t("superadmin.costos.gasto.delTope", { pct: conPct(pct.toFixed(1)) })}</span>
     </div>
   );
 }
@@ -87,9 +89,9 @@ function BarraTope({ pct, alerta }: { readonly pct: number; readonly alerta: boo
 /** Mismos límites que los campos (mínimo US$1; aviso de 1 a 100 %, vacío = 80), dichos en la pantalla y no por el navegador. */
 export function revisarTope(tope: string, aviso: string): string | null {
   const monto = Number(tope);
-  if (!tope.trim() || !Number.isFinite(monto) || monto < 1) return "Escribe un tope de US$1 o más.";
+  if (!tope.trim() || !Number.isFinite(monto) || monto < 1) return mensajeAviso("topeMinimo");
   const pct = Number(aviso || 80);
-  return Number.isFinite(pct) && pct >= 1 && pct <= 100 ? null : "El aviso va de 1 a 100 %.";
+  return Number.isFinite(pct) && pct >= 1 && pct <= 100 ? null : mensajeAviso("avisoRango");
 }
 
 export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false, grafica, hoy }: { readonly apiBaseUrl: string; readonly token: string; /** Dentro de Consumo de IA: sin h1 propio (el titulo lo pone la pagina contenedora). */ readonly incrustada?: boolean; /** Línea de costo por día: va junto al tope, y se ve aunque esta carga falle. */ readonly grafica?: ReactNode; /** Gasto de hoy por agente. */ readonly hoy?: ReactNode }) {
@@ -124,7 +126,7 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false, 
       setOrganizaciones(orgs.organizaciones);
       setDesglose(d.desglose);
     } catch {
-      setError("No se pudo cargar el gasto de IA.");
+      setError(mensajeAviso("gastoIa"));
     }
   }
 
@@ -155,7 +157,7 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false, 
       setEditando(null);
       await cargar();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "No se pudo guardar el tope.");
+      setFormError(err instanceof Error ? err.message : mensajeAviso("tope"));
     } finally {
       setGuardando(false);
     }
@@ -184,7 +186,7 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false, 
       setEditandoPlataforma(false);
       await cargar();
     } catch (err) {
-      setFormError(err instanceof Error ? err.message : "No se pudo guardar el tope de plataforma.");
+      setFormError(err instanceof Error ? err.message : mensajeAviso("topePlataforma"));
     } finally {
       setGuardando(false);
     }
@@ -195,7 +197,7 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false, 
       <PageContainer padding="none" className="[&>*]:min-w-0">
         {grafica}
         {hoy}
-        {error ? <EstadoError mensaje={error} onReintentar={() => void cargar()} /> : <EstadoCargando etiqueta="Cargando gasto de IA…" />}
+        {error ? <EstadoError mensaje={error} onReintentar={() => void cargar()} /> : <EstadoCargando />}
       </PageContainer>
     );
   }
@@ -306,7 +308,7 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false, 
           <CardTitle>{t("superadmin.costos.gasto.porCuenta")}</CardTitle>
         </CardHeader>
         <CardContent>
-          <TablaConsola telefono={(o) => ({ titulo: o.organizationName, marca: o.pctTopeUsado >= o.alertThresholdPct ? <StatusBadge tone={o.pctTopeUsado >= 100 ? "danger" : "warning"}>{t("superadmin.costos.gasto.alerta")}</StatusBadge> : null, sub: `${usd(o.costMicroUsd)} · ${t("superadmin.costos.gasto.delTope", { pct: `${o.pctTopeUsado.toFixed(1)}%` })} (${usd(o.monthlyCapMicroUsd)})`, fin: editarTope(o) })} etiqueta={t("superadmin.costos.gasto.porCuenta")} columnas={colsCuentas} filas={organizaciones} obtenerId={(o) => o.organizationId} paginacion={paginacionSi(organizaciones, 15)} vacio={{ mensaje: t("superadmin.costos.sinCuentas") }} />
+          <TablaConsola telefono={(o) => ({ titulo: o.organizationName, marca: o.pctTopeUsado >= o.alertThresholdPct ? <StatusBadge tone={o.pctTopeUsado >= 100 ? "danger" : "warning"}>{t("superadmin.costos.gasto.alerta")}</StatusBadge> : null, sub: `${usd(o.costMicroUsd)} · ${t("superadmin.costos.gasto.delTope", { pct: conPct(o.pctTopeUsado.toFixed(1)) })} (${usd(o.monthlyCapMicroUsd)})`, fin: editarTope(o) })} etiqueta={t("superadmin.costos.gasto.porCuenta")} columnas={colsCuentas} filas={organizaciones} obtenerId={(o) => o.organizationId} paginacion={paginacionSi(organizaciones, 15)} vacio={{ mensaje: t("superadmin.costos.sinCuentas") }} />
         </CardContent>
       </Card>
 
@@ -339,10 +341,10 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false, 
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setEditando(null)} disabled={guardando}>
-              Cancelar
+              {textoBoton.cancelar()}
             </Button>
             <Button type="submit" form="form-tope-organizacion" disabled={guardando}>
-              {guardando ? "Guardando…" : "Guardar tope"}
+              {guardando ? textoBoton.guardando() : mensajeAviso("guardarTope")}
             </Button>
           </>
         }
@@ -373,10 +375,10 @@ export function SuperAdminGastoApiPage({ apiBaseUrl, token, incrustada = false, 
         footer={
           <>
             <Button type="button" variant="outline" onClick={() => setEditandoPlataforma(false)} disabled={guardando}>
-              Cancelar
+              {textoBoton.cancelar()}
             </Button>
             <Button type="submit" form="form-tope-plataforma" disabled={guardando}>
-              {guardando ? "Guardando…" : "Guardar tope"}
+              {guardando ? textoBoton.guardando() : mensajeAviso("guardarTope")}
             </Button>
           </>
         }

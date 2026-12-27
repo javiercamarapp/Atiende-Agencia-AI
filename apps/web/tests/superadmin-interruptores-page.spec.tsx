@@ -42,7 +42,7 @@ describe("SuperAdminInterruptoresPage", () => {
       interruptores: [{ scope: "agente", target: "restaurantes:whatsapp_agent", bloqueado: true, motivo: "Incidente de proveedor verificado en produccion.", actualizadoPor: "u", actualizadoEnMs: 1 }],
     });
     rendered = renderComponent(<SuperAdminInterruptoresPage apiBaseUrl="https://api.test" token="tok" />);
-    expect(rendered.container.textContent).toContain("Cargando interruptores");
+    expect(rendered.container.textContent).toContain("Cargando…");
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Toda la IA");

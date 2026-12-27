@@ -1,4 +1,5 @@
 // fetch JSON del back office de plataforma con step-up (compartido por las pantallas de Gasto de API).
+import { mensajeAviso } from "./avisos.ts";
 import { fetchConStepUp } from "./stepup.ts";
 
 export async function fetchJson<T>(apiBaseUrl: string, token: string, path: string, init?: RequestInit): Promise<T> {
@@ -8,7 +9,7 @@ export async function fetchJson<T>(apiBaseUrl: string, token: string, path: stri
   });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { message?: string } | null;
-    throw new Error(body?.message ?? "No se pudo completar la solicitud.");
+    throw new Error(body?.message ?? mensajeAviso("solicitud"));
   }
   return res.json() as Promise<T>;
 }
