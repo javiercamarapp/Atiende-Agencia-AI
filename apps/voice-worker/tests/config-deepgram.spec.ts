@@ -12,6 +12,7 @@ const ENV_BASE = {
   ATIENDE_API_URL: "https://api.ejemplo.invalid/",
   INTERNAL_SECRET: "secreto-interno",
   OPENROUTER_API_KEY: "llave-openrouter",
+  GEMINI_API_KEY: "llave-gemini",
   VOICE_DNIS_MAP: JSON.stringify({ "+52 999 111 0001": { orgSlug: "los-taquitos-de-pm", organizationId: ORG, propertyId: SUC, branchSlug: "fco-montejo", secretoEnv: "VOICE_SECRET_FCO" } }),
   VOICE_SECRET_FCO: "secreto-sucursal",
 };

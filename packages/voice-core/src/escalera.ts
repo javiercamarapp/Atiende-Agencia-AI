@@ -1,4 +1,4 @@
-// Escalera de proveedores de UNA llamada: abre el primer escalon que responde (Gemini Live -> cascada OpenRouter) y, si el escalon que atiende
+// Escalera de proveedores de UNA llamada: abre el primer escalon que responde (Gemini Live -> cascada v2) y, si el escalon que atiende
 // se cae a media llamada, la reconexion del controlador cae al SIGUIENTE (no reintenta al que acaba de fallar). Cuando no queda ninguno, `abrirSesion`
 // lanza el ultimo error y la maquina de la llamada hace lo suyo: pregrabado `proveedor_caido` + persona/buzon con callback.
 //

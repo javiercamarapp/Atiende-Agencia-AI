@@ -12,6 +12,8 @@ const ENV_BASE = {
   ATIENDE_API_URL: "https://api.ejemplo.invalid/",
   INTERNAL_SECRET: "secreto-interno",
   OPENROUTER_API_KEY: "llave-openrouter",
+  DEEPGRAM_API_KEY: "llave-dg",
+  VOZ_CASCADA_V2_HABILITADA: "1",
   VOICE_DNIS_MAP: JSON.stringify({ "+52 999 111 0001": { orgSlug: "los-taquitos-de-pm", organizationId: ORG, propertyId: SUC, branchSlug: "fco-montejo", secretoEnv: "VOICE_SECRET_FCO" } }),
   VOICE_SECRET_FCO: "secreto-sucursal",
 };
@@ -31,9 +33,20 @@ describe("ELEVENLABS_API_KEY", () => {
 });
 
 describe("VOZ_ESCALERA", () => {
-  it("por omision null (el orden de la plataforma); PM la pone en cascada-v2,cascada-openrouter (cascada, no voz a voz)", () => {
+  it("por omision null (el orden de la plataforma); PM la pone en cascada-v2 (cascada, no voz a voz)", () => {
     expect(cargarConfig(ENV_BASE).escalera).toBeNull();
-    expect(cargarConfig({ ...ENV_BASE, VOZ_ESCALERA: " cascada-v2 , cascada-openrouter " }).escalera).toEqual(["cascada-v2", "cascada-openrouter"]);
+    expect(cargarConfig({ ...ENV_BASE, VOZ_ESCALERA: " cascada-v2 " }).escalera).toEqual(["cascada-v2"]);
+  });
+  it("cascada-openrouter se retiro: el worker no arranca con ella y dice por que", () => {
+    const c = cargarConfig({ ...ENV_BASE, VOZ_ESCALERA: "cascada-v2,cascada-openrouter" });
+    expect(c.estado).toBe("no_configurado");
+    expect(c.motivos.join(" ")).toContain("cascada-openrouter se retiro");
+  });
+  it("una escalera cuyos escalones no tienen con que abrir deja el worker sin configurar", () => {
+    expect(cargarConfig({ ...ENV_BASE, VOZ_CASCADA_V2_HABILITADA: "" }).estado).toBe("no_configurado");
+    expect(cargarConfig({ ...ENV_BASE, DEEPGRAM_API_KEY: "", ELEVENLABS_API_KEY: "" }).estado).toBe("no_configurado");
+    expect(cargarConfig({ ...ENV_BASE, VOZ_ESCALERA: "gemini-3.8-live" }).estado).toBe("no_configurado");
+    expect(cargarConfig({ ...ENV_BASE, VOZ_ESCALERA: "gemini-3.8-live", GEMINI_API_KEY: "g" }).estado).toBe("configurado");
   });
   it.each([["cascada-v2,inventado"], ["cascada-v2,cascada-v2"], [" , "]])("%j deja el worker sin configurar (nunca atiende con una escalera a medias)", (v) => {
     const c = cargarConfig({ ...ENV_BASE, VOZ_ESCALERA: v });
