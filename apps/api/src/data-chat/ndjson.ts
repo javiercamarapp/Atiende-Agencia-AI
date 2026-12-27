@@ -13,10 +13,14 @@
 // abre su PROPIA sesion RLS del mismo usuario (`engine.withAppSession`) dentro del flujo; el alcance (organizacion,
 // membership, zona horaria, rol) ya lo verifico el handler con la sesion del request ANTES de abrirlo, y las
 // consultas siguen corriendo bajo RLS del usuario, nunca con una sesion de sistema.
+//
+// CONEXIONES: en los dos formatos la sesion del turno es POR TRAMOS (`conSesionPorTramos`): se suelta antes de cada llamada a un modelo (`sinRetenerSesion`) y se
+// reabre con los mismos claims en la siguiente consulta. Una pregunta que espera varios segundos no ocupa una de las pocas conexiones que comparten todas las cuentas.
 import type { Context } from "hono";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
-import { isDataChatAbortedError, type DataChatAnswer, type DataChatPasoEvento } from "@atiende/agent-core/data-chat";
+import { isDataChatAbortedError, type DataChatAnswer, type DataChatCompletion, type DataChatPasoEvento } from "@atiende/agent-core/data-chat";
 import type { TenantDbSession } from "@atiende/core-tenancy";
+import { conSesionPorTramos, soltarSesion } from "@atiende/db";
 import type { AppDeps } from "../deps.ts";
 import type { PersistedDataChatAnswer } from "./conversaciones.ts";
 
@@ -32,6 +36,14 @@ export const NDJSON_ERROR_MENSAJE = "No pude completar la consulta en este momen
 
 /** Corre un turno con la sesion RLS que se le da y reporta pasos. */
 export type DataChatTurnRunner = (db: TenantDbSession, onEvento: (e: DataChatPasoEvento) => void, signal: AbortSignal) => Promise<PersistedDataChatAnswer>;
+
+/** La misma llamada al modelo, que antes suelta la conexion de la sesion por tramos `db` (con cualquier otra sesion no cambia nada). */
+export function sinRetenerSesion(db: TenantDbSession, completar: DataChatCompletion): DataChatCompletion {
+  return async (...args) => {
+    await soltarSesion(db);
+    return completar(...args);
+  };
+}
 
 /** Respuesta fija cuando el asistente no esta activado para la cuenta (sin proveedor de IA o sin lector de la vertical). */
 export const DATA_CHAT_NOT_ACTIVATED: DataChatAnswer = {
@@ -82,8 +94,7 @@ export function respondDataChat(c: Context<CoreAuthHonoEnv>, deps: AppDeps, run:
           // ya cerrado por el cliente
         }
       };
-      void deps.engine
-        .withAppSession({ userId: userId ?? null }, (db) => run(db, (e) => send(e), abort.signal))
+      void conSesionPorTramos(deps.engine, { userId: userId ?? null }, ({ db }) => run(db, (e) => send(e), abort.signal))
         .then(
           (respuesta) => {
             // Con conversacion guardada, el evento `fin` lleva su id y el seq (contrato de CopilotoTransporte).

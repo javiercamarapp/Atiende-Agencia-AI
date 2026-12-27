@@ -194,7 +194,7 @@ describe("NDJSON: errores", () => {
 });
 
 describe("NDJSON: abort", () => {
-  it("cancelar la lectura (Detener) aborta el turno: no hay mas pasos, no se escribe bitacora y la sesion se cierra", async () => {
+  it("cancelar la lectura (Detener) aborta el turno: no hay mas pasos, no se escribe bitacora y no queda ninguna sesion abierta", async () => {
     let liberar: (() => void) | undefined;
     const colgado = new Promise<never>((_, rej) => {
       liberar = () => rej(new Error("liberado"));
@@ -203,11 +203,27 @@ describe("NDJSON: abort", () => {
     const res = await h.app.request(url(h), ndjsonReq(h.ctx.staff.owner.token, { question: "x" }));
     expect(res.status).toBe(200);
     const reader = res.body!.getReader();
-    await vi.waitFor(() => expect(h.abiertas.n).toBe(1)); // el turno esta esperando al modelo, dentro de su sesion
+    await vi.waitFor(() => expect(h.abiertas.n).toBe(0)); // el turno esta esperando al modelo, sin retener una sesion
     await reader.cancel();
     await vi.waitFor(() => expect(h.abiertas.n).toBe(0));
     expect(h.audit).toHaveLength(0);
     liberar?.();
+  });
+});
+
+describe("la espera del modelo no retiene una sesion de base", () => {
+  it("en JSON y en NDJSON, mientras el modelo piensa no hay ninguna sesion abierta y las consultas siguen con la del usuario", async () => {
+    for (const formato of ["json", "ndjson"] as const) {
+      const vistas: number[] = [];
+      const guion = scriptedCompletion([VENTAS, RESPUESTA]);
+      const h: H = await harness([], { completion: () => async (...a: Parameters<DataChatCompletion>) => (vistas.push(h.abiertas.n), guion.complete(...a)) });
+      const token = h.ctx.staff.owner.token;
+      const res = await h.app.request(url(h), formato === "json" ? authedJson(token, { question: "x" }) : ndjsonReq(token, { question: "x" }));
+      await res.text();
+      expect(vistas, formato).toEqual([0, 0]);
+      expect(h.audit.some((a) => a.tool === "ventas_por_dia" && a.outcome === "ok")).toBe(true);
+      expect(h.abiertas.n).toBe(0);
+    }
   });
 });
 

@@ -2,6 +2,8 @@
 // del catalogo con argumentos validados, sin llamar al modelo. Por eso la ruta directa NO exige proveedor de IA: funciona aunque
 // el modelo este caido, apagado o sin configurar (es justo el caso en que el usuario mas la necesita).
 import type { DataChatCache, DataChatCompletion, RunDataChatTurnOptions } from "@atiende/agent-core/data-chat";
+import type { TenantDbSession } from "@atiende/core-tenancy";
+import { sinRetenerSesion } from "./ndjson.ts";
 import { COMPUERTA_ESCALAMIENTO_ROLE, ENRUTADOR_TURNO_ROLE } from "../production/llm-models.ts";
 
 /** Completador que nunca se usa en la ruta directa (el motor no llama al modelo cuando hay `directTool`). Si algo lo llamara, falla fuerte. */
@@ -26,8 +28,9 @@ export function directTurnOptions(
 export function auxiliaryTurnOptions(
   dataChat: { readonly completion: ((organizationId: string, role?: string) => DataChatCompletion) | undefined; readonly rolesAuxiliares?: boolean | undefined },
   organizationId: string,
+  db: TenantDbSession,
 ): Pick<RunDataChatTurnOptions, "completeRouter" | "completeGate"> {
   const completion = dataChat.completion;
   if (!completion || !dataChat.rolesAuxiliares) return {};
-  return { completeRouter: completion(organizationId, ENRUTADOR_TURNO_ROLE), completeGate: completion(organizationId, COMPUERTA_ESCALAMIENTO_ROLE) };
+  return { completeRouter: sinRetenerSesion(db, completion(organizationId, ENRUTADOR_TURNO_ROLE)), completeGate: sinRetenerSesion(db, completion(organizationId, COMPUERTA_ESCALAMIENTO_ROLE)) };
 }
