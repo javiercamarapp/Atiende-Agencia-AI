@@ -5,7 +5,7 @@ import { restaurantes } from "../mock-api/fixtures/restaurantes.ts";
 
 test.describe("restaurantes repartidor", () => {
   test("lista las entregas; Volver/Escape no escriben; reportar incidencia hace un PATCH con la nota", async ({ page, iniciarSesion, mock, vigilante }) => {
-    await iniciarSesion("restaurantes", "owner");
+    await iniciarSesion("restaurantes", "repartidor");
     await page.goto(`/restaurantes/${restaurantes.orgSlug}/repartidor`);
     await expect(page.getByRole("heading", { name: "Mis entregas" })).toBeVisible();
     await expect(page.getByText("Marisol Pech")).toBeVisible();

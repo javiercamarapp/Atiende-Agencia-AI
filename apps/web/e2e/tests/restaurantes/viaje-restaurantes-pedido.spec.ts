@@ -51,10 +51,10 @@ test.describe("restaurantes: viaje completo de un pedido @viaje", () => {
       await otra.goto(`/restaurantes/auth/google/callback?code=${encodeURIComponent(mock.codigoLogin(persona.id))}`);
       await expect(otra.getByRole("heading", { name: "Mis entregas" })).toBeVisible();
       await expect(otra).toHaveURL(new RegExp(`${BASE}/repartidor$`));
-      // Mis entregas lista primero lo activo en el orden del servidor: el pedido recien asignado (ord-1001) queda ULTIMO entre los
-      // activos (2 «Marcar entregado»: el de Jorge, sembrado en camino, y el nuestro).
-      await expect(otra.getByRole("button", { name: "Marcar entregado" })).toHaveCount(2);
-      await otra.getByRole("button", { name: "Marcar entregado" }).last().click();
+      // Solo una entrega va abierta: la de Jorge, sembrada en camino. La nuestra espera en un renglón y se abre al tocarla.
+      await otra.locator('[data-testid^="entrega-cerrada-"]').filter({ hasText: "Marisol Pech" }).first().click();
+      await expect(otra.getByRole("button", { name: "Marcar entregado" })).toHaveCount(1);
+      await otra.getByRole("button", { name: "Marcar entregado" }).click();
       const entregado = await esperarEscrituras(mock, { metodo: "PATCH", ruta: "/repartidor/orders/ord-1001/status" });
       expect(cuerpoDe(entregado[0])).toMatchObject({ status: "entregado" });
     } finally {
