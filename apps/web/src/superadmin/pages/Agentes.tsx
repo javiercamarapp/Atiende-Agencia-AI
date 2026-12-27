@@ -194,10 +194,11 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
   const gris = (texto: string) => <span className="text-muted-foreground">{texto}</span>;
 
   const columnas: readonly DataTableColumna<AgentePanel>[] = [
-    { id: "agente", encabezado: t("superadmin.agentes.col.agente"), principal: true, valorOrden: (a) => a.nombre, celda: (a) => <span className="block min-w-[9rem] font-medium text-foreground" title={a.id}>{a.nombre}</span> },
+    { id: "agente", encabezado: t("superadmin.agentes.col.agente"), principal: true, valorOrden: (a) => a.nombre, celda: (a) => <div className="min-w-[9rem]"><span className="block font-medium text-foreground" title={a.id}>{a.nombre}</span><span className="hidden text-xs text-muted-foreground md:max-xl:block">{[a.disparador, a.modelo].filter(Boolean).join(" · ")}</span></div> },
     { id: "estado", encabezado: t("superadmin.agentes.col.estado"), valorOrden: (a) => a.estado, celda: (a) => <StatusBadge tone={statusTone(AGENTE_ESTADO_TONES, a.estado)}>{etiqueta("estado", a.estado)}</StatusBadge> },
     {
       id: "disparador",
+      className: "max-xl:hidden",
       encabezado: t("superadmin.agentes.col.disparador"),
       celda: (a) => (
         <div className="min-w-[9rem]">
@@ -220,7 +221,7 @@ export function SuperAdminAgentesPage({ apiBaseUrl, token, incrustada = false }:
           gris(t("superadmin.agentes.sinCorridas"))
         ),
     },
-    { id: "modelo", encabezado: t("superadmin.agentes.col.modelo"), celda: (a) => (a.modelo ? <span className="text-xs">{a.modelo}</span> : gris("—")) },
+    { id: "modelo", className: "max-xl:hidden", encabezado: t("superadmin.agentes.col.modelo"), celda: (a) => (a.modelo ? <span className="text-xs">{a.modelo}</span> : gris("—")) },
     {
       id: "exito",
       encabezado: t("superadmin.agentes.col.exito"),

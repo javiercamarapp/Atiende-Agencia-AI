@@ -272,18 +272,18 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
         <span className="inline-flex flex-wrap items-center gap-1.5">
           <span className="font-medium text-foreground">v{v.version}</span>
           {ultimas.get(v.contractId)?.id === v.id && <StatusBadge tone="success">{t("superadmin.comercial.con.vigente")}</StatusBadge>}
+          <span className="block w-full text-xs text-muted-foreground">{`${fechaIsoATexto(v.vigenteDesde)} → ${fechaIsoATexto(v.vigenteHasta)}`}</span>
         </span>
       ),
     },
-    { id: "vigencia", encabezado: t("superadmin.comercial.con.vigencia"), celda: (v) => `${fechaIsoATexto(v.vigenteDesde)} → ${fechaIsoATexto(v.vigenteHasta)}` },
-    { id: "base", encabezado: t("superadmin.costos.contrato.fijo"), alinear: "right", celda: (v) => centavosAPesos(v.baseCentavos) },
     {
-      id: "sucursal",
-      encabezado: t("superadmin.comercial.con.porSucursal"),
+      id: "base",
+      encabezado: t("superadmin.costos.contrato.fijo"),
       alinear: "right",
       celda: (v) => (
         <>
-          {centavosAPesos(v.porSucursalCentavos)}
+          {centavosAPesos(v.baseCentavos)}
+          <span className="block text-xs text-muted-foreground">{t("superadmin.comercial.con.sucursalExtra", { monto: centavosAPesos(v.porSucursalCentavos) })}</span>
           <span className="block text-xs text-muted-foreground">{t("superadmin.comercial.con.nIncluidas", { count: v.sucursalesIncluidas })}</span>
         </>
       ),
@@ -315,8 +315,8 @@ export function SuperAdminContratosPage({ apiBaseUrl, token, incrustada = false 
       id: "quien",
       encabezado: t("superadmin.comercial.con.quien"),
       celda: (v) => (
-        <span className="block md:max-w-[220px]">
-          <span className="block break-all" title={v.creadoPor}>{v.creadoPorCorreo ?? idCorto(v.creadoPor)}</span>
+        <span className="block md:min-w-[180px] md:max-w-[260px]">
+          <span className="block [overflow-wrap:anywhere]" title={v.creadoPor}>{v.creadoPorCorreo ?? idCorto(v.creadoPor)}</span>
           <span className="block text-xs text-muted-foreground">{fechaHora(v.creadoEnMs)}</span>
           <span className="line-clamp-2 text-xs text-muted-foreground" title={v.motivo}>{v.motivo}</span>
         </span>

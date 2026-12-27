@@ -125,14 +125,15 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
         </span>
       ),
     },
-    { id: "usuarios", encabezado: t("superadmin.paginas.cuentas.col.usuarios"), alinear: "right", valorOrden: (f) => f.staff, celda: (f) => <span className="tabular-nums">{entero(f.staff)}</span> },
+    // En ventana mediana usuarios y plan se ven en la ficha: asi el costo y las acciones caben sin deslizar.
+    { id: "usuarios", className: "max-xl:hidden", encabezado: t("superadmin.paginas.cuentas.col.usuarios"), alinear: "right", valorOrden: (f) => f.staff, celda: (f) => <span className="tabular-nums">{entero(f.staff)}</span> },
     {
       id: "estado",
       encabezado: t("superadmin.comun.col.estado"),
       valorOrden: (f) => f.estado,
       celda: (f) => <StatusBadge tone={statusTone(ORG_STATUS_TONES, f.estado)}>{NOMBRE_ESTADO_ORG[f.estado] ?? f.estado}</StatusBadge>,
     },
-    { id: "plan", encabezado: t("superadmin.comun.col.plan"), valorOrden: (f) => f.plan.valor?.nombre ?? null, celda: (f) => <span className="block md:max-w-[180px] md:truncate" title={f.plan.valor?.nombre}><CeldaCampo campo={f.plan} formato={(p) => p.nombre} /></span> },
+    { id: "plan", className: "max-xl:hidden", encabezado: t("superadmin.comun.col.plan"), valorOrden: (f) => f.plan.valor?.nombre ?? null, celda: (f) => <span className="block md:max-w-[180px] md:truncate" title={f.plan.valor?.nombre}><CeldaCampo campo={f.plan} formato={(p) => p.nombre} /></span> },
     {
       id: "operaciones",
       encabezado: t("superadmin.organizaciones.col.operaciones"),
