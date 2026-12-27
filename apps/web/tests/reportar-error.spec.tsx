@@ -38,6 +38,12 @@ describe("reportarErrorNavegador", () => {
     expect(await leer(enviados[0]!.cuerpo)).toEqual({ tipo: "carga", nombre: "TypeError", mensaje: 'fallo /assets/a.js "…"', ruta: "/restaurantes/x/pedidos/:id" });
   });
 
+  it("el código de un enlace de seguimiento no sale en el reporte, aunque no traiga números", async () => {
+    window.history.replaceState(null, "", "/seguir/abcdefghijklmnopqrstuvwxyzABCDEF");
+    reportarErrorNavegador("pantalla", new Error("x"));
+    expect(await leer(enviados[0]!.cuerpo)).toMatchObject({ ruta: "/seguir/:id" });
+  });
+
   it("no repite el mismo error y se detiene a los 5 distintos por pagina", () => {
     for (let i = 0; i < 3; i += 1) reportarErrorNavegador("pantalla", new Error("igual"));
     expect(enviados).toHaveLength(1);

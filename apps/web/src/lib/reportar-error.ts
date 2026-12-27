@@ -10,7 +10,7 @@ export type TipoFalla = "carga" | "pantalla";
 function rutaLimpia(camino: string): string {
   return camino
     .split("/")
-    .map((s) => (/^\d+$/.test(s) || /^[0-9a-f-]{32,}$/i.test(s) || s.length > 32 || (/\d/.test(s) && s.length >= 16) ? ":id" : s))
+    .map((s) => (/^\d+$/.test(s) || /^[0-9a-f-]{32,}$/i.test(s) || s.length >= 32 || (/\d/.test(s) && s.length >= 16) ? ":id" : s))
     .join("/")
     .slice(0, 200);
 }
