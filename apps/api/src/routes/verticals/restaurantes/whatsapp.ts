@@ -62,6 +62,7 @@ const EVENTOS_ENTREGA_FALLIDA = [
 
 export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
   const app = new Hono();
+  const cupoRecepcion = new CupoPorClave({ porClave: TURNOS_A_LA_VEZ }); // la recepcion sin espera corre el turno ahi mismo
   const cupoNumero = new CupoPorClave({ porClave: TRABAJOS_POR_NUMERO });
   const cupoRespuesta = new CupoPorClave({ porClave: TURNOS_A_LA_VEZ });
 
@@ -169,7 +170,7 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
       return puerto;
     };
 
-    const fase1 = await cupoNumero.usar(phoneNumberId ?? "sin-numero", ESPERA_DE_LUGAR_MS, () => deps.engine.withAppSession({ userId: null }, async (db) => {
+    const fase1 = await cupoRecepcion.usar(phoneNumberId ?? "sin-numero", ESPERA_DE_LUGAR_MS, () => cupoNumero.usar(phoneNumberId ?? "sin-numero", ESPERA_DE_LUGAR_MS, () => deps.engine.withAppSession({ userId: null }, async (db) => {
       const repo = deps.restaurantesRepo(db);
       // Modelo PM: un numero de WhatsApp por sucursal. `resolveWhatsAppChannel` devuelve la
       // organizacion y, si el numero pertenece a una sucursal, esa sucursal; contra una base
@@ -367,7 +368,7 @@ export function restaurantesWhatsAppRoutes(deps: AppDeps): Hono {
       await triggerRestaurantesEmailDispatchInline(deps, db, repo);
 
       return { ack: false as const, hadRetryableFailure: hadRetryableFailure || ecoFallo };
-    }));
+    })));
     if (fase1.ack) return c.json({ ok: true });
     let hadRetryableFailure = fase1.hadRetryableFailure;
 
