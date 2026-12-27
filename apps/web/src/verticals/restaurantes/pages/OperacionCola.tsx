@@ -268,6 +268,7 @@ export function OperacionColaPage({ apiBaseUrl, token, propertyId, orgSlug }: Re
                   minutos={minutosVivos(p, consultadoEnMs, ahoraMs)}
                   ocupado={ocupados.has(p.id)}
                   sinReconocer={p.estado === "pending" && !reconocidos.has(p.id)}
+                  sonando={sonido && silenciadaHasta <= ahoraMs}
                   alAccion={(pedido, accion) => void ejecutar(pedido, accion)}
                   alReconocer={reconocer}
                   rutaViajes={`${base}/viajes`}
