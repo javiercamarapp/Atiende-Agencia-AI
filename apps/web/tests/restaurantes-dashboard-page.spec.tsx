@@ -13,7 +13,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { RestaurantesDashboardPage } from "../src/verticals/restaurantes/pages/Dashboard.tsx";
 import type { RestaurantesShellContext } from "../src/verticals/restaurantes/RestaurantesShell.tsx";
 import type { ChannelKpis, CustomerKpis, SalesKpis } from "../src/verticals/restaurantes/dashboard-client.ts";
-import { flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
+import { changeValue, click, flushMicrotasks, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
 let rendered: RenderedComponent | undefined;
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -288,6 +288,18 @@ describe("Inicio de restaurantes", () => {
       await flushMicrotasks();
     });
     expect(peticiones("/admin/resumen/config")).toBe(2);
+  });
+
+  it("«Horas y metas» señala cada campo fuera de rango, no solo el último, y no guarda", async () => {
+    stubFetch({});
+    await montar();
+    click([...rendered!.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Configurar"))!);
+    const campos = ["minutos", "meta-pedidos", "meta-ingresos"].map((x) => document.querySelector<HTMLInputElement>(`#resumen-${x}`)!);
+    for (const c of campos) await act(async () => changeValue(c, "-5"));
+    click([...document.querySelectorAll("button")].find((b) => b.textContent?.trim() === "Guardar")!);
+    await esperarCarga();
+    expect(campos.map((c) => c.getAttribute("aria-invalid"))).toEqual(["true", "true", "true"]);
+    expect(fetchMock.mock.calls.some(([, i]) => (i as RequestInit | undefined)?.method === "PUT")).toBe(false);
   });
 
   it("el personal recibe el tablero operativo: pedidos por estado, atrasados, pendientes, repartidores y accesos, sin tocar rutas de ventas", async () => {

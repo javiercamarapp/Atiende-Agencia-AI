@@ -581,30 +581,34 @@ function ConfigResumenDialogo({
   const [metaIngresos, setMetaIngresos] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errores, setErrores] = useState<{ readonly minutos?: string; readonly metaPedidos?: string; readonly metaIngresos?: string }>({});
   useEffect(() => {
     if (!abierto) return;
     setMinutos(vista.config.minutosPorConversacion?.toString() ?? "");
     setMetaPedidos(vista.config.metaPedidosIaPct?.toString() ?? "");
     setMetaIngresos(vista.config.metaIngresosIaPct?.toString() ?? "");
     setError(null);
+    setErrores({});
   }, [abierto, vista]);
 
-  const leer = (texto: string, nombre: string, min: number, max: number): number | null | "error" => {
+  const leer = (texto: string, min: number, max: number): number | null | "error" => {
     const limpio = texto.trim();
     if (limpio === "") return null;
     const n = Number(limpio);
-    if (!Number.isInteger(n) || n < min || n > max) {
-      setError(t("restaurantes.resumen.config.enteroEntre", { campo: nombre, min, max }));
-      return "error";
-    }
-    return n;
+    return Number.isInteger(n) && n >= min && n <= max ? n : "error";
   };
 
   async function guardar() {
     setError(null);
-    const m = leer(minutos, t("restaurantes.resumen.config.minutosCampo"), vista.rangos.minutos.min, vista.rangos.minutos.max);
-    const mp = leer(metaPedidos, t("restaurantes.resumen.config.metaPedidosCampo"), vista.rangos.meta.min, vista.rangos.meta.max);
-    const mi = leer(metaIngresos, t("restaurantes.resumen.config.metaIngresosCampo"), vista.rangos.meta.min, vista.rangos.meta.max);
+    const { minutos: rm, meta } = vista.rangos;
+    const m = leer(minutos, rm.min, rm.max);
+    const mp = leer(metaPedidos, meta.min, meta.max);
+    const mi = leer(metaIngresos, meta.min, meta.max);
+    setErrores({
+      ...(m === "error" ? { minutos: t("restaurantes.resumen.config.enteroEntre", { campo: t("restaurantes.resumen.config.minutosCampo"), min: rm.min, max: rm.max }) } : {}),
+      ...(mp === "error" ? { metaPedidos: t("restaurantes.resumen.config.enteroEntre", { campo: t("restaurantes.resumen.config.metaPedidosCampo"), min: meta.min, max: meta.max }) } : {}),
+      ...(mi === "error" ? { metaIngresos: t("restaurantes.resumen.config.enteroEntre", { campo: t("restaurantes.resumen.config.metaIngresosCampo"), min: meta.min, max: meta.max }) } : {}),
+    });
     if (m === "error" || mp === "error" || mi === "error") return;
     setGuardando(true);
     try {
@@ -630,13 +634,13 @@ function ConfigResumenDialogo({
     >
       <div className="grid gap-4">
         {!vista.disponible && <p className="text-ui text-muted-foreground">{t("restaurantes.resumen.config.noDisponible")}</p>}
-        <FormField label={t("restaurantes.resumen.config.minutos")}>
+        <FormField label={t("restaurantes.resumen.config.minutos")} error={errores.minutos}>
           <Input id="resumen-minutos" inputMode="numeric" value={minutos} onChange={(e) => setMinutos(e.target.value)} placeholder={t("restaurantes.resumen.config.rango", { min: vista.rangos.minutos.min, max: vista.rangos.minutos.max })} />
         </FormField>
-        <FormField label={t("restaurantes.resumen.config.metaPedidos")}>
+        <FormField label={t("restaurantes.resumen.config.metaPedidos")} error={errores.metaPedidos}>
           <Input id="resumen-meta-pedidos" inputMode="numeric" value={metaPedidos} onChange={(e) => setMetaPedidos(e.target.value)} placeholder={t("restaurantes.resumen.config.rango", { min: vista.rangos.meta.min, max: vista.rangos.meta.max })} />
         </FormField>
-        <FormField label={t("restaurantes.resumen.config.metaIngresos")}>
+        <FormField label={t("restaurantes.resumen.config.metaIngresos")} error={errores.metaIngresos}>
           <Input id="resumen-meta-ingresos" inputMode="numeric" value={metaIngresos} onChange={(e) => setMetaIngresos(e.target.value)} placeholder={t("restaurantes.resumen.config.rango", { min: vista.rangos.meta.min, max: vista.rangos.meta.max })} />
         </FormField>
         {error !== null && <p role="alert" className="text-ui text-destructive">{error}</p>}
