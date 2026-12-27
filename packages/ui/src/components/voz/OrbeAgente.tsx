@@ -6,7 +6,7 @@ import type { ModoOrb } from "./tipos.js";
 
 const BASE = "/media/esfera-agente";
 /** Prefijo de las claves con que se nombra cada estado. */
-export const ETIQUETA_MODO_ORB = "restaurantes.agenteVoz.llamada.modo";
+const ETIQUETA_MODO_ORB = "restaurantes.agenteVoz.llamada.modo";
 
 /**
  * Qué nivel de audio mueve a la esfera en cada estado: el del usuario mientras el agente escucha, el del agente mientras habla, y nada en los demás.

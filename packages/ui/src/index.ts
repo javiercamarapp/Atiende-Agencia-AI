@@ -285,7 +285,7 @@ export {
 } from "./components/voz/medidor-volumen.js";
 export { CampoPixeles } from "./components/voz/CampoPixeles.js";
 export { TextoEscribiendose } from "./components/voz/TextoEscribiendose.js";
-export { ETIQUETA_MODO_ORB, OrbeAgente, volumenObjetivo, type OrbeAgenteProps } from "./components/voz/OrbeAgente.js";
+export { OrbeAgente, volumenObjetivo, type OrbeAgenteProps } from "./components/voz/OrbeAgente.js";
 export { TranscripcionEnVivo, type TranscripcionEnVivoProps } from "./components/voz/TranscripcionEnVivo.js";
 export { VistaPreviaLlamada, type VistaPreviaLlamadaProps } from "./components/voz/VistaPreviaLlamada.js";
 export * from "./components/resumen-piezas.js";
