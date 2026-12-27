@@ -24,7 +24,6 @@ export const restaurantesClientes = {
   "restaurantes.clientes.distribucion.sinNivel": "Sin nivel todavía: {n}",
   "restaurantes.clientes.distribucion.sinDatos": "Aún no hay pedidos para clasificar.",
   "restaurantes.clientes.distribucion.porFrecuencia": "El nivel sale de cuántas veces pide cada cliente.",
-  "restaurantes.clientes.distribucion.noCambia": "Cuenta a todos, sin importar los filtros.",
   "restaurantes.clientes.kpisNoDisponible": "El resumen aún no está disponible",
   "restaurantes.clientes.requiereMigracion": "Se activará con la próxima actualización de tu cuenta.",
   "restaurantes.clientes.filtrosAria": "Filtros de clientes",
@@ -125,4 +124,8 @@ export const restaurantesClientes = {
   "restaurantes.clientes.proc.contactos_telefono": "Contactos del teléfono",
   "restaurantes.clientes.proc.whatsapp": "WhatsApp {nombre}",
   "restaurantes.clientes.proc.contactos": "Contactos de {nombre}",
+  "restaurantes.clientes.masFiltros": "Más filtros",
+  "restaurantes.clientes.quitarFiltros": "Quitar filtros",
+  "restaurantes.clientes.sinCartera": "Aún no tienes clientes",
+  "restaurantes.clientes.distribucion.todaLaCartera": "Los niveles cuentan a toda la cartera.",
 } as const satisfies ModuloEs;

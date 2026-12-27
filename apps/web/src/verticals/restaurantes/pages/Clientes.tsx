@@ -9,10 +9,12 @@
 // fetch/estado de abajo es idéntica: solo cambia el JSX.
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { Dona,
+import {
   Button,
   Callout,
   Card,
+  Chips,
+  CifraKpi,
   EstadoCargando,
   EstadoError,
   EstadoVacio,
@@ -21,14 +23,14 @@ import { Dona,
   Selector,
   PageContainer,
   PageHeader,
-  StatCard,
   StatusBadge,
+  cn,
   formatMoney,
   statusTone,
   useT,
 } from "@atiende/ui";
 import { restaurantesClientes } from "@atiende/ui/i18n/restaurantes/clientes";
-import { Crown, Receipt, Repeat, Search, Upload, Users } from "lucide-react";
+import { Search, SlidersHorizontal, Upload, Users } from "lucide-react";
 import { fetchBranches } from "../dashboard-client.ts";
 import type { BranchOption } from "../dashboard-client.ts";
 import { etiquetaProcedencia, fetchCarteraKpis, fetchCustomers, fetchDistribucionTier, fetchProcedencias } from "../lib/customers-client.ts";
@@ -69,6 +71,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
   const [kpis, setKpis] = useState<CarteraKpisWire | null>(null);
   const [distribucion, setDistribucion] = useState<DistribucionTierWire | null | "error">(null);
   const [importando, setImportando] = useState(false);
+  const [masFiltros, setMasFiltros] = useState(false);
   const [version, setVersion] = useState(0);
   const puedeImportar = ADMIN_ROLES.has(role);
   // Cifras de la cartera y gasto de cada cliente: solo quien ve ventas (el servidor responde 403 a los demas).
@@ -168,9 +171,21 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
   }
 
   const hayFiltros = nivel !== "" || frecuencia !== "" || inactivoDias !== "" || branchId !== "" || search !== "" || procedencia !== "" || segmento !== "";
+  const quitarFiltros = () => {
+    setSearch("");
+    setNivel("");
+    setFrecuencia("");
+    setInactivoDias("");
+    setBranchId("");
+    setProcedencia("");
+    setSegmento("");
+  };
   const fuentes = procedencias && procedencias.disponible ? procedencias.procedencias : [];
   const hayGym = fuentes.some((f) => f.valor === "gym");
   const k = kpis && kpis.disponible ? kpis : null;
+  /** Distribucion que sirve para filtrar; `null` = cargando, sin permiso, con error o sin pedidos que clasificar. */
+  const niveles = distribucion !== null && distribucion !== "error" && distribucion.metric !== "sin_datos" ? distribucion : null;
+  const ocultosActivos = [frecuencia, branchId, procedencia, segmento].filter((x) => x !== "").length;
 
   return (
     <PageContainer padding="none">
@@ -192,25 +207,21 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
 
       {k && (
         <section aria-label={t("restaurantes.clientes.kpis.aria")} className="kpis" data-testid="cartera-kpis">
-          <StatCard tono="dark" icon={Users} label={t("restaurantes.clientes.kpis.clientes")} value={String(k.total ?? 0)} nota={t("restaurantes.clientes.kpis.carteraTotal")} variante="neutra" />
-          <StatCard icon={Repeat} label={t("restaurantes.clientes.kpis.recurrentes")} value={String(k.recurrentes ?? 0)} nota={t("restaurantes.clientes.kpis.recurrentesNota")} variante="neutra" />
-          <StatCard
-            icon={Receipt}
-            label={t("restaurantes.clientes.kpis.ticket")}
-            value={k.ticketPromedio === null || k.ticketPromedio === undefined ? "—" : `$${formatMoney(k.ticketPromedio)}`}
-            nota={t(k.ticketPromedio === null || k.ticketPromedio === undefined ? "restaurantes.clientes.kpis.sinPedidos" : "restaurantes.clientes.kpis.pedidosVigentes")}
-            variante="neutra"
+          <CifraKpi etiqueta={t("restaurantes.clientes.kpis.clientes")} valor={String(k.total ?? 0)} sub={t("restaurantes.clientes.kpis.carteraTotal")} />
+          <CifraKpi etiqueta={t("restaurantes.clientes.kpis.recurrentes")} valor={String(k.recurrentes ?? 0)} sub={t("restaurantes.clientes.kpis.recurrentesNota")} />
+          <CifraKpi
+            etiqueta={t("restaurantes.clientes.kpis.ticket")}
+            valor={k.ticketPromedio === null || k.ticketPromedio === undefined ? "—" : `$${formatMoney(k.ticketPromedio)}`}
+            sub={t(k.ticketPromedio === null || k.ticketPromedio === undefined ? "restaurantes.clientes.kpis.sinPedidos" : "restaurantes.clientes.kpis.pedidosVigentes")}
           />
-          <StatCard
-            icon={Crown}
-            label={t("restaurantes.clientes.kpis.masFrecuente")}
-            value={k.masFrecuente ? t("restaurantes.clientes.kpis.nPedidos", { n: k.masFrecuente.pedidos }) : "—"}
-            nota={
+          <CifraKpi
+            etiqueta={t("restaurantes.clientes.kpis.masFrecuente")}
+            valor={k.masFrecuente ? t("restaurantes.clientes.kpis.nPedidos", { n: k.masFrecuente.pedidos }) : "—"}
+            sub={
               k.masFrecuente
                 ? `${k.masFrecuente.nombre ?? t("restaurantes.clientes.sinNombre")} (${k.masFrecuente.telefonoEnmascarado})${k.masFrecuente.diasDesdeUltimoPedido === null ? "" : t("restaurantes.clientes.kpis.ultimoPedidoHace", { dias: k.masFrecuente.diasDesdeUltimoPedido })}`
                 : t("restaurantes.clientes.kpis.nadie")
             }
-            variante="neutra"
           />
         </section>
       )}
@@ -218,6 +229,34 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
         <Callout tone="neutral" titulo={t("restaurantes.clientes.kpisNoDisponible")} data-testid="cartera-kpis-sin-migracion">
           {t("restaurantes.clientes.requiereMigracion")}
         </Callout>
+      )}
+
+      {veVentas && (
+        <section aria-labelledby="clientes-distribucion-titulo" className="space-y-1.5 max-sm:[&_.chips]:flex-nowrap max-sm:[&_.chips]:overflow-x-auto max-sm:[&_.chip]:shrink-0" data-testid="distribucion-tier">
+          <h2 id="clientes-distribucion-titulo" className="sr-only">
+            {t("restaurantes.clientes.distribucion.titulo")}
+          </h2>
+          {niveles ? (
+            <>
+              {/* Las fichas son el filtro de nivel, con lo que cuenta cada uno en toda la cartera. */}
+              <Chips<CustomerTier | "todos">
+                etiqueta={t("restaurantes.clientes.filtro.nivel")}
+                valor={nivel || "todos"}
+                onCambia={(n) => setNivel(n === "todos" ? "" : n)}
+                items={[{ id: "todos", texto: t("restaurantes.clientes.filtro.todosNiveles") }, ...NIVELES.map((n) => ({ id: n, texto: CUSTOMER_TIER_META[n].label, n: niveles[n] }))]}
+              />
+              <p className="text-xs text-muted-foreground">
+                {t("restaurantes.clientes.distribucion.todaLaCartera")}
+                {niveles.withoutTier > 0 ? ` ${t("restaurantes.clientes.distribucion.sinNivel", { n: niveles.withoutTier })}.` : ""}
+                {niveles.metric === "frecuencia" ? <span data-testid="distribucion-tier-nota"> {t("restaurantes.clientes.distribucion.porFrecuencia")}</span> : null}
+              </p>
+            </>
+          ) : (
+            <p role="status" className="text-xs text-muted-foreground">
+              {t(distribucion === null ? "restaurantes.clientes.distribucion.cargando" : distribucion === "error" ? "restaurantes.clientes.distribucion.noDisponible" : "restaurantes.clientes.distribucion.sinDatos")}
+            </p>
+          )}
+        </section>
       )}
 
       {/* Filtros en una sola linea de pildoras (Rovaq); las etiquetas quedan para lectores de pantalla. */}
@@ -238,19 +277,17 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
             />
           </div>
         </div>
-        <Selector id="restaurantes-clientes-nivel" aria-label={t("restaurantes.clientes.filtro.nivel")} size="sm" value={nivel} onChange={(e) => setNivel(e.target.value as CustomerTier | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
-          <option value="">{t("restaurantes.clientes.filtro.todosNiveles")}</option>
-          {NIVELES.map((n) => (
-            <option key={n} value={n}>
-              {CUSTOMER_TIER_META[n].label}
-            </option>
-          ))}
-        </Selector>
-        <Selector id="restaurantes-clientes-frecuencia" aria-label={t("restaurantes.clientes.filtro.frecuencia")} size="sm" value={frecuencia} onChange={(e) => setFrecuencia(e.target.value as FrecuenciaCliente | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
-          <option value="">{t("restaurantes.clientes.filtro.cualquiera")}</option>
-          <option value="una_vez">{t("restaurantes.clientes.filtro.unaVez")}</option>
-          <option value="recurrentes">{t("restaurantes.clientes.filtro.recurrentes")}</option>
-        </Selector>
+        {/* Quien no recibe la distribucion conserva el selector de nivel. */}
+        {!niveles && (
+          <Selector id="restaurantes-clientes-nivel" aria-label={t("restaurantes.clientes.filtro.nivel")} size="sm" value={nivel} onChange={(e) => setNivel(e.target.value as CustomerTier | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
+            <option value="">{t("restaurantes.clientes.filtro.todosNiveles")}</option>
+            {NIVELES.map((n) => (
+              <option key={n} value={n}>
+                {CUSTOMER_TIER_META[n].label}
+              </option>
+            ))}
+          </Selector>
+        )}
         <Selector id="restaurantes-clientes-inactivo" aria-label={t("restaurantes.clientes.filtro.sinPedirEn")} size="sm" value={String(inactivoDias)} onChange={(e) => setInactivoDias(e.target.value === "" ? "" : Number(e.target.value))} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
           <option value="">{t("restaurantes.clientes.filtro.cualquierMomento")}</option>
           {DIAS_SIN_PEDIR.map((d) => (
@@ -258,6 +295,24 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
               {t("restaurantes.clientes.filtro.dias", { d })}
             </option>
           ))}
+        </Selector>
+        {procedencias?.disponible && (
+          <Selector id="restaurantes-clientes-orden" aria-label={t("restaurantes.clientes.filtro.orden")} size="sm" value={orden} onChange={(e) => setOrden(e.target.value as OrdenCartera | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
+            <option value="">{t("restaurantes.clientes.filtro.ordenNormal")}</option>
+            {veVentas && <option value="gastado">{t("restaurantes.clientes.filtro.ordenGasto")}</option>}
+            <option value="pedidos">{t("restaurantes.clientes.filtro.ordenPedidos")}</option>
+          </Selector>
+        )}
+        <Button type="button" variant="outline" size="sm" className="col-span-2 gap-1.5 rounded-full sm:col-span-1" aria-expanded={masFiltros} aria-controls="clientes-mas-filtros" onClick={() => setMasFiltros((v) => !v)} data-testid="clientes-mas-filtros-abrir">
+          <SlidersHorizontal className="size-3.5" aria-hidden="true" />
+          {t("restaurantes.clientes.masFiltros")}
+          {ocultosActivos > 0 ? ` (${ocultosActivos})` : ""}
+        </Button>
+        <div id="clientes-mas-filtros" hidden={!masFiltros} className={cn("col-span-2 grid-cols-2 gap-2 sm:w-full sm:flex-wrap", masFiltros && "grid sm:flex")}>
+          <Selector id="restaurantes-clientes-frecuencia" aria-label={t("restaurantes.clientes.filtro.frecuencia")} size="sm" value={frecuencia} onChange={(e) => setFrecuencia(e.target.value as FrecuenciaCliente | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
+          <option value="">{t("restaurantes.clientes.filtro.cualquiera")}</option>
+          <option value="una_vez">{t("restaurantes.clientes.filtro.unaVez")}</option>
+          <option value="recurrentes">{t("restaurantes.clientes.filtro.recurrentes")}</option>
         </Selector>
         {sucursales.length > 1 && (
           <Selector id="restaurantes-clientes-sucursal" aria-label={t("restaurantes.clientes.filtro.pidioEn")} size="sm" value={branchId} onChange={(e) => setBranchId(e.target.value)} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
@@ -286,13 +341,7 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
             <option value="sin_gym">{t("restaurantes.clientes.filtro.sinGym")}</option>
           </Selector>
         )}
-        {procedencias?.disponible && (
-          <Selector id="restaurantes-clientes-orden" aria-label={t("restaurantes.clientes.filtro.orden")} size="sm" value={orden} onChange={(e) => setOrden(e.target.value as OrdenCartera | "")} wrapperClassName="w-full min-w-0 sm:w-auto" className="rounded-full">
-            <option value="">{t("restaurantes.clientes.filtro.ordenNormal")}</option>
-            {veVentas && <option value="gastado">{t("restaurantes.clientes.filtro.ordenGasto")}</option>}
-            <option value="pedidos">{t("restaurantes.clientes.filtro.ordenPedidos")}</option>
-          </Selector>
-        )}
+        </div>
       </div>
 
       {!filtrosDisponibles && (
@@ -300,11 +349,19 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
           {t(pidioFiltro118 ? "restaurantes.clientes.filtrosRequieren118" : "restaurantes.clientes.filtrosRequieren")}
         </Callout>
       )}
-      <div className="grid items-start gap-[var(--gap)] min-[1181px]:grid-cols-[minmax(0,1fr)_330px]">
       <div className="stack min-w-0">
       {error && <EstadoError mensaje={error} onReintentar={() => setVersion((v) => v + 1)} />}
       {!customers && !error && <EstadoCargando etiqueta={t("restaurantes.clientes.cargando")} />}
-      {customers && customers.length === 0 && filtrosDisponibles && <EstadoVacio mensaje={t(hayFiltros ? "restaurantes.clientes.vacioFiltros" : "restaurantes.clientes.vacio")} />}
+      {customers && customers.length === 0 && filtrosDisponibles && (hayFiltros ? (
+        <p role="status" className="flex flex-wrap items-center gap-x-3 gap-y-1 px-1 text-ui text-muted-foreground">
+          {t("restaurantes.clientes.vacioFiltros")}
+          <Button type="button" variant="outline" size="sm" onClick={quitarFiltros}>
+            {t("restaurantes.clientes.quitarFiltros")}
+          </Button>
+        </p>
+      ) : (
+        <EstadoVacio imagen="clientes" titulo={t("restaurantes.clientes.sinCartera")} mensaje={t("restaurantes.clientes.vacio")} />
+      ))}
 
       {customers && customers.length > 0 && (
         <section aria-labelledby="clientes-lista-titulo" className="flex flex-col gap-2">
@@ -369,37 +426,6 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
             {t("restaurantes.clientes.verMas")}
           </Button>
         </div>
-      )}
-      </div>
-      {veVentas && (
-      <section aria-labelledby="clientes-distribucion-titulo" className="card p-[18px]" data-testid="distribucion-tier">
-        <h2 id="clientes-distribucion-titulo" className="sec-t mb-3">
-          {t("restaurantes.clientes.distribucion.titulo")}
-        </h2>
-        {distribucion === null && (
-          <span role="status" className="mb-1 block text-xs text-muted-foreground">
-            {t("restaurantes.clientes.distribucion.cargando")}
-          </span>
-        )}
-        {distribucion === "error" && (
-          <span role="status" className="mb-1 block text-xs text-muted-foreground">
-            {t("restaurantes.clientes.distribucion.noDisponible")}
-          </span>
-        )}
-        {distribucion !== null && distribucion !== "error" && (
-          <>
-            {NIVELES.some((n) => distribucion[n] > 0) && <Dona segmentos={NIVELES.filter((n) => distribucion[n] > 0).map((n) => ({ etiqueta: CUSTOMER_TIER_META[n].label, valor: distribucion[n] }))} formato={(v) => String(v)} />}
-            {distribucion.withoutTier > 0 && <span className="mb-1 mt-2 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinNivel", { n: distribucion.withoutTier })}</span>}
-            {distribucion.metric === "sin_datos" && <span className="mb-1 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.sinDatos")}</span>}
-            {distribucion.metric === "frecuencia" && (
-              <span className="mb-1 block text-xs text-muted-foreground" data-testid="distribucion-tier-nota">
-                {t("restaurantes.clientes.distribucion.porFrecuencia")}
-              </span>
-            )}
-            <span className="mb-1 block text-xs text-muted-foreground">{t("restaurantes.clientes.distribucion.noCambia")}</span>
-          </>
-        )}
-      </section>
       )}
       </div>
 

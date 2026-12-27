@@ -55,6 +55,8 @@ function stub(opts: { lista?: unknown; kpis?: unknown; branches?: unknown; tiers
 }
 const listados = () => fetchMock.mock.calls.map((c) => String(c[0])).filter((u) => u.startsWith(BASE) && !u.includes("/kpis") && !u.includes("/import") && !u.includes("/procedencias"));
 const q = (sel: string) => rendered!.container.querySelector<HTMLElement>(sel);
+/** Ficha de nivel: filtra y trae su conteo. */
+const ficha = (nivel: string) => [...rendered!.container.querySelectorAll("[data-testid=distribucion-tier] button")].find((b) => b.textContent!.startsWith(nivel))!;
 const montar = (ctx: RestaurantesShellContext = CTX) => {
   rendered = renderComponent(
     <MemoryRouter>
@@ -89,13 +91,15 @@ describe("ClientesListPage -- cartera por nivel", () => {
     montar();
     await esperar();
     const t = q("[data-testid='distribucion-tier']")!.textContent!;
-    expect(t).toContain("Black · 1");
-    expect(t).toContain("Platinum · 2");
-    expect(t).toContain("Gold · 3");
-    expect(t).toContain("Blue · 4");
+    expect(t).toContain("Black1");
+    expect(t).toContain("Platinum2");
+    expect(t).toContain("Gold3");
+    expect(t).toContain("Blue4");
     expect(t).toContain("Sin nivel todavía: 1");
     expect(t).toContain("Clientes por nivel");
-    expect(t).toContain("sin importar los filtros");
+    expect(t).toContain("Los niveles cuentan a toda la cartera");
+    // Con fichas no hay un segundo selector de nivel.
+    expect(q("#restaurantes-clientes-nivel")).toBeNull();
     expect(q("[data-testid='distribucion-tier']")!.getAttribute("aria-label")).toBeNull();
     expect(q("[data-testid='distribucion-tier-nota']")).toBeNull();
   });
@@ -145,7 +149,7 @@ describe("ClientesListPage -- cartera por nivel", () => {
     stub();
     montar();
     await esperar();
-    elegirValor(q("#restaurantes-clientes-nivel"), "GOLD");
+    click(ficha("Gold"));
     await esperar();
     elegirValor(q("#restaurantes-clientes-frecuencia"), "recurrentes");
     await esperar();
@@ -173,9 +177,22 @@ describe("ClientesListPage -- cartera por nivel", () => {
     stub({ lista: { customers: [], nextCursor: null, filtrosDisponibles: true } });
     montar();
     await esperar();
-    elegirValor(q("#restaurantes-clientes-nivel"), "BLUE");
+    click(ficha("Blue"));
     await esperar();
     expect(rendered!.container.textContent).toContain("Ningún cliente coincide con estos filtros.");
+    // «Quitar filtros» vuelve a pedir la cartera completa.
+    click([...rendered!.container.querySelectorAll("button")].find((b) => b.textContent === "Quitar filtros")!);
+    await esperar();
+    expect(new URL(listados().at(-1)!).searchParams.get("nivel")).toBeNull();
+  });
+
+  it("quien no recibe la distribucion conserva el selector de nivel", async () => {
+    stub({ tiers: "falla" });
+    montar();
+    await esperar();
+    elegirValor(q("#restaurantes-clientes-nivel"), "GOLD");
+    await esperar();
+    expect(new URL(listados().at(-1)!).searchParams.get("nivel")).toBe("GOLD");
   });
 
   it("'Ver mas clientes' pide la siguiente pagina con el cursor y suma sin repetir", async () => {
