@@ -197,7 +197,7 @@ function AgenteVozContenido({ apiBaseUrl, token, propertyId, role, nombreSucursa
 
   return (
     <div className="relative min-h-[620px] h-full">
-      <PageContainer padding="none">
+      <PageContainer padding="none" className="pb-24">
         {/* «Vista previa» arriba a la derecha de la página, como en el original (píldora compacta con PlayCircle); en escritorio vive en la barra. */}
         <PageHeader
           titulo={t("restaurantes.agenteVoz.titulo")}

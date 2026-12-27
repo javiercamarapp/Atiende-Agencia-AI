@@ -188,7 +188,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
   }
 
   return (
-    <PageContainer padding="none">
+    <PageContainer padding="none" className="pb-24">
       <PageHeader titulo={t("restaurantes.configuracion.titulo")} />
 
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
