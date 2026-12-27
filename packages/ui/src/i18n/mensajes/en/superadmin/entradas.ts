@@ -13,9 +13,6 @@ export const superadminEntradasEn: Traduccion<typeof superadminEntradas> = {
   "superadmin.entradas.error.cuenta": "Choose the account.",
   "superadmin.entradas.error.motivo": "The reason must be at least 20 characters long.",
   "superadmin.entradas.noDisponible": "Entering as an account isn't available on this database yet.",
-  "superadmin.entradas.kpi.activas": "Open now",
-  "superadmin.entradas.kpi.total": "Entries all time",
-  "superadmin.entradas.kpi.eventos": "Logged events",
   "superadmin.entradas.sesiones": "Sessions",
   "superadmin.entradas.sesiones.vacio": "No one has entered an account yet.",
   "superadmin.entradas.registro": "Log (can't be modified)",
@@ -39,4 +36,7 @@ export const superadminEntradasEn: Traduccion<typeof superadminEntradas> = {
   "superadmin.entradas.aviso.terminar": "End session",
   "superadmin.entradas.aviso.error": "The session couldn't be ended. It's still open; try again.",
   "superadmin.entradas.actualizando": "Refreshing…",
+  "superadmin.entradas.abierta": "Open now",
+  "superadmin.entradas.cuenta": "Open now: {activas} · Total visits: {total} · Logged events: {eventos}",
+  "superadmin.entradas.sesiones.sinCerradas": "No closed visits yet.",
 };

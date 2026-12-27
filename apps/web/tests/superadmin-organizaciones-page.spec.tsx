@@ -95,8 +95,11 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+const ORDEN_POR_COSTO = [...FILAS].sort((a, b) => (b.costoIa30dUsd.valor ?? -1) - (a.costoIa30dUsd.valor ?? -1)).map((f) => f.id);
+const SIN_COSTO = FILAS.find((f) => f.costoIa30dUsd.valor === 0)!.id;
+
 describe("SuperAdminOrganizacionesPage", () => {
-  it("pinta el total, las columnas reales de cada organizacion y el top por costo de IA", async () => {
+  it("pinta el total, las columnas reales de cada organizacion y el costo de IA con su barra, de mayor a menor", async () => {
     stub();
     rendered = render();
     await esperar();
@@ -111,11 +114,11 @@ describe("SuperAdminOrganizacionesPage", () => {
     expect(taquitos).toContain("US$41.50");
     expect(taquitos).toContain("$1,498 · 94 %");
     expect(filaDe("o3").textContent).toContain("Suspendida");
-    // Top por costo de IA: ordenado de mayor a menor, y el de costo 0 no aparece.
-    const barras = rendered.container.querySelector('[data-testid="hbars"]')?.textContent ?? "";
-    expect(barras.indexOf("Los Taquitos de PM")).toBeGreaterThanOrEqual(0);
-    expect(barras.indexOf("Los Taquitos de PM")).toBeLessThan(barras.indexOf("Mariscos del Mar"));
-    expect(barras).not.toContain("Cocina Peña");
+    // La que mas gasta en IA va primero y su barra llena la celda; un costo 0 se escribe sin barra.
+    expect([...rendered.container.querySelectorAll("tr[data-org-id]")].map((f) => f.getAttribute("data-org-id"))).toEqual(ORDEN_POR_COSTO);
+    const barra = (id: string) => filaDe(id).querySelector<HTMLElement>('[data-testid="celda-con-barra"] .celda-barra-t i')?.style.width;
+    expect(barra(ORDEN_POR_COSTO[0]!)).toMatch(/^100/);
+    expect(barra(SIN_COSTO)).toBeUndefined();
   });
 
   it("un dato no medible es '—' con su razon accesible, nunca 0 (cuenta sin operaciones, plan y margen sin dato)", async () => {
@@ -154,7 +157,7 @@ describe("SuperAdminOrganizacionesPage", () => {
     expect(rendered.container.textContent).toContain("0052_superadmin_organizaciones_ficha_onboarding");
     expect(rendered.container.querySelectorAll("tr[data-org-id]")).toHaveLength(3);
     expect(filaDe("o1").textContent).not.toContain("120");
-    expect(rendered.container.textContent).toContain("las métricas por cuenta no están disponibles aún");
+    expect(rendered.container.querySelectorAll('[data-testid="celda-con-barra"]')).toHaveLength(0);
   });
 
   it("error de carga: estado de error con reintento", async () => {

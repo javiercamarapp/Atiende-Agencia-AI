@@ -199,8 +199,8 @@ const PANTALLAS: ReadonlyArray<{
         </Routes>
       </MemoryRouter>
     ),
-    es: ["Todas las cuentas", "Mayor costo de IA", "Gestión"],
-    en: ["All accounts", "Highest AI cost", "Management", "Customers", "Profile"],
+    es: ["Todas las cuentas", "Costo IA 30 d", "Gestión"],
+    en: ["All accounts", "AI cost 30 d", "Management", "Customers", "Profile"],
     fuera: ["Todas las cuentas", "Gestión"],
     datos: ["Los Taquitos de PM", "taquitos"],
   },
