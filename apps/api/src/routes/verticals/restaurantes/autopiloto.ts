@@ -141,7 +141,8 @@ export function restaurantesAutopilotoRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
     const visibles = await auto.listarSolicitudes(organizationId, { propertyIds: scope, estado: "pendiente", limite: 200 });
     const previa = visibles.valor.find((s) => s.id === solicitudId);
     // Cancelar o rechazar anula la venta: el mismo permiso que cancelar desde el pedido.
-    if (previa && (raw.decision === "cancelar" || raw.decision === "rechazar")) await assertOperadorPuede(deps, c, previa.propertyId, "cancelar");
+    // Si la solicitud no vino en la lista (hay más de las que se leen), se pregunta por la sucursal de la ruta: nunca se omite.
+    if (raw.decision === "cancelar" || raw.decision === "rechazar") await assertOperadorPuede(deps, c, previa?.propertyId ?? c.req.param("propertyId") ?? "", "cancelar");
     try {
       const r = await resolverSolicitudAprobacion(
         {
