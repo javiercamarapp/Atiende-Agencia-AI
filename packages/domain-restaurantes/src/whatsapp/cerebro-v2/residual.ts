@@ -27,9 +27,13 @@ const CONTENIDO_RESIDUAL = new RegExp(
 );
 /** Revisión 61: una cláusula que solo nombra productos («la coca», «2 tacos de pastor»): sigue la enumeración de antes. */
 // Revisión 63 (R63-1): con cortesía al final («cancelen el pedido de 2 tacos y la coca porfa») sigue siendo la enumeración.
-const SOLO_PRODUCTOS_RESIDUAL = new RegExp(
-  String.raw`^(?:(?:${ARTICULO_RECLAMO}|de|del|con|sin|mas|otro|otra|otros|otras|tambien|y|e|ni|porfa|porfis|plis|pls|please|por|favor|gracias|${COMIDA_RECLAMO}|${PROTEINA_RECLAMO})(?:\s+|$))+$`,
+// Palabra por palabra contra un conjunto (no una alternación repetida): el costo es lineal con el largo del mensaje.
+const PALABRAS_SOLO_PRODUCTOS = new Set(
+  `${ARTICULO_RECLAMO}|de|del|con|sin|mas|otro|otra|otros|otras|tambien|y|e|ni|porfa|porfis|plis|pls|please|por|favor|gracias|${COMIDA_RECLAMO}|${PROTEINA_RECLAMO}`.split("|"),
 );
+function soloNombraProductos(plano: string): boolean {
+  return plano !== "" && plano.split(" ").every((w) => /^\d+$/.test(w) || PALABRAS_SOLO_PRODUCTOS.has(w));
+}
 /** Separador de cláusulas del residual: puntuación, «y», «pero» (texto plano; los signos de pregunta se quedan). */
 const SEPARA_CLAUSULAS_RESIDUAL = /[,.;:!\n]+|\s+(?:y|e|pero)\s+/;
 /** Revisión 62 (R62-2): pedir en presente («quiero», «dame», «mándame», «pásame», «me da»…), texto plano al inicio. */
@@ -85,7 +89,7 @@ export function hayResidualConContenido(
       // Revisión 62 (R62-2): antes del disparo, solo describir el pedido pasado («pedí una de bistec», «me mandaron…») es
       // contexto; pedir algo en presente con producto o cantidad («quiero 2 tacos de pastor, me faltó la coca») es residual.
       if (!trasElRiesgo) return esPeticionPresente(plano);
-      if (SOLO_PRODUCTOS_RESIDUAL.test(plano) && (disparo || /^(?:(?:y|e|ni)\s+)?(?:la|el|los|las|mi|mis|su|sus)\b/.test(plano))) {
+      if (soloNombraProductos(plano) && (disparo || /^(?:(?:y|e|ni)\s+)?(?:la|el|los|las|mi|mis|su|sus)\b/.test(plano))) {
         return false;
       }
       return clausulaConContenido(clausula, disparo);
