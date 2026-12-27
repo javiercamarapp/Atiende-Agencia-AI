@@ -193,8 +193,11 @@ describe("PromocionesPage (restaurantes)", () => {
     expect(text).toContain("Bienvenida 10%");
     expect(text).toContain("10% de descuento");
     expect(text).toContain("pedido mín. $200.00");
-    expect(text).toContain("usado 37/100");
-    expect(text).toContain("Lun/Mar/Mié");
+    expect(text).toContain("37 de 100 usos");
+    expect(rendered.container.querySelector("[role=progressbar]")!.getAttribute("aria-valuenow")).toBe("37");
+    expect(text).toContain("Lun, Mar, Mié");
+    // L M M J V S D: lunes primero aunque el dato use 0 = domingo.
+    expect([...rendered.container.querySelectorAll("[data-corre]")].map((d) => `${d.textContent}${d.getAttribute("data-corre")}`).join("")).toBe("L1M1M1J0V0S0D0");
     expect(text).toContain("12:00-18:00");
     // Fechas reales, no solo la etiqueta -- `new Date(...).toLocaleDateString("es-MX")`
     // sobre startsAt/endsAt en TZ America/Mexico_City (fijada arriba).
