@@ -118,7 +118,7 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
           return (
             <>
               <nav ref={navRef} aria-label={t("restaurantes.cfo.secciones")} className="scrollbar-none -mx-1 overflow-x-auto px-1">
-                <ul className="tabs mb-0 min-w-max flex-nowrap">
+                <ul className="tabs mb-0 min-w-max flex-nowrap sm:min-w-0 sm:flex-wrap">
                   {PAGINAS_CFO.map((p) => {
                     const activa = p.slug === slugActual;
                     return (
