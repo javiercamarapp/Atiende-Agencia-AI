@@ -97,8 +97,11 @@ describe("DemoWhatsAppPage", () => {
     rendered = renderComponent(<DemoWhatsAppPage apiBaseUrl="https://api.test" orgSlug="los-taquitos-de-pm" />);
     await esperar();
     expect(rendered.container.textContent).toContain("Los Taquitos de PM");
+    campo().focus();
     await act(async () => changeValue(campo(), "Quiero 2 coca colas"));
     await act(async () => click(boton("Enviar")!));
+    expect(campo().disabled).toBe(false); // de solo lectura mientras responde: deshabilitarlo tiraba el foco
+    expect(document.activeElement).toBe(campo());
     await esperar();
     const t = rendered.container.textContent ?? "";
     expect(t).toContain("Quiero 2 coca colas");

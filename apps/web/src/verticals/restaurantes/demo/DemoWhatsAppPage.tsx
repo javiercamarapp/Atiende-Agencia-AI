@@ -119,14 +119,14 @@ export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; 
                 </span>
                 <div>
                   <p className="text-sm font-medium leading-tight">{disponible.restaurante?.nombre ?? "Restaurante"}</p>
-                  <p className="text-xs text-muted-foreground">Asistente virtual · agente real, sin Meta</p>
+                  <p className="text-xs text-muted-foreground">Asistente virtual</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
                 <label className="sr-only" htmlFor="demo-sucursal">
                   Sucursal del chat
                 </label>
-                <NativeSelect id="demo-sucursal" value={sucursal} onChange={(e) => setSucursal(e.target.value)} disabled={burbujas.length > 0}>
+                <NativeSelect id="demo-sucursal" className="min-w-0" value={sucursal} onChange={(e) => setSucursal(e.target.value)} disabled={burbujas.length > 0}>
                   <option value="">Número general</option>
                   {disponible.sucursales.map((s) => (
                     <option key={s.slug} value={s.slug}>
@@ -134,7 +134,7 @@ export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; 
                     </option>
                   ))}
                 </NativeSelect>
-                <Button type="button" variant="outline" size="sm" onClick={nueva} disabled={enviando}>
+                <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={nueva} disabled={enviando}>
                   <RotateCcw className="size-3.5" aria-hidden="true" />
                   Nueva conversación
                 </Button>
@@ -167,7 +167,7 @@ export function DemoWhatsAppPage({ apiBaseUrl, orgSlug }: { apiBaseUrl: string; 
               <label className="sr-only" htmlFor="demo-mensaje">
                 Mensaje
               </label>
-              <Input id="demo-mensaje" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={disponible.limites.caracteres_por_mensaje} placeholder="Escriba un mensaje" autoComplete="off" disabled={enviando || restante === 0} />
+              <Input id="demo-mensaje" value={texto} onChange={(e) => setTexto(e.target.value)} maxLength={disponible.limites.caracteres_por_mensaje} placeholder="Escriba un mensaje" autoComplete="off" readOnly={enviando} disabled={restante === 0} />
               <Button type="submit" size="sm" disabled={enviando || !texto.trim() || restante === 0}>
                 <Send className="size-3.5" aria-hidden="true" />
                 Enviar
