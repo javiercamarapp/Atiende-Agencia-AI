@@ -330,7 +330,7 @@ export function OperacionNuevoPedidoPage({ apiBaseUrl, token, propertyId, orgSlu
               )}
             </div>
           )}
-          {errorCotizar && !fueraCobertura && <EstadoError compacto mensaje={errorCotizar} />}
+          {errorCotizar && !fueraCobertura && <EstadoError compacto mensaje={errorCotizar} onReintentar={() => setReCotizar((n) => n + 1)} />}
         </div>
 
         <ConsentimientoWhatsapp valor={form.consentimiento} alCambiar={(consentimiento) => cambiar({ consentimiento })} />
