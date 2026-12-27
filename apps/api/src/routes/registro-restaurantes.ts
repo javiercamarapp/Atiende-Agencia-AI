@@ -124,7 +124,7 @@ function zonaHorariaExiste(zona: string): boolean {
 
 /** El nombre va en un correo que sale ANTES de confirmar la dirección: con algo que el lector del correo pueda volver enlace se usa un genérico. */
 export function nombreParaCorreo(nombre: string): string {
-  return /[\p{L}\p{N}_-]{2,}\.\p{L}{2,}|[\p{L}\p{N}]\/[\p{L}\p{N}]|@/u.test(nombre) ? "tu restaurante" : nombre;
+  return /[\p{L}\p{N}_-][.。．｡]\p{L}[\p{L}\p{N}-]+|[\p{L}\p{N}]\/[\p{L}\p{N}]|@/u.test(nombre) ? "tu restaurante" : nombre;
 }
 
 export function validarCapturaRegistro(body: IniciarBody): CapturaRegistroValidada {

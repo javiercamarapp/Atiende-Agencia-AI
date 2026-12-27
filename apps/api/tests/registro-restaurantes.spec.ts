@@ -160,8 +160,8 @@ describe("registro autoservicio de restaurantes: correo", () => {
   });
 
   it("un nombre con forma de dirección web no viaja en el correo sin confirmar", () => {
-    for (const malo of ["Gana premio.mx ya", "bit.ly/abc", "soporte@algo"]) expect(nombreParaCorreo(malo)).toBe("tu restaurante");
-    for (const bueno of ["Taquería Lupita", "Tacos S.A. de C.V.", "Mariscos No. 5"]) expect(nombreParaCorreo(bueno)).toBe(bueno);
+    for (const malo of ["Gana premio.mx ya", "bit.ly/abc", "soporte@algo", "Tacos x.co", "Tacos premio。com"]) expect(nombreParaCorreo(malo)).toBe("tu restaurante");
+    for (const bueno of ["Taquería Lupita", "Tacos S.A. de C.V.", "Mariscos No. 5", "Tacos a 2.50"]) expect(nombreParaCorreo(bueno)).toBe(bueno);
   });
 
   it("enlace vencido o inventado -> 404; token mal formado -> 400", async () => {
