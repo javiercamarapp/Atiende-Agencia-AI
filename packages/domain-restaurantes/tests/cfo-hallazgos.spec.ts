@@ -463,3 +463,21 @@ describe("determinismo", () => {
     expect(tipos(detectarHallazgos(e, C))).toEqual(["entrega_lenta", "entrega_lenta"]);
   });
 });
+
+describe("prueba: los dos números de la comparación", () => {
+  const D = generarDatasetSintetico({ diasRango: 60 });
+  it("son los mismos que dice la frase, en la unidad del hallazgo", () => {
+    const base = sumarVentas([vf({ netaCentavos: 1_000_000, brutaCentavos: 1_000_000, descPromoCentavos: 0 })]);
+    const hs = detectarHallazgos(entrada([sana(A, { base4Semanas: base, actual: sumarVentas([vf({ netaCentavos: 600_000, brutaCentavos: 600_000, descPromoCentavos: 0 })]), entregaP90Min: 72, cortesiasCentavos: 50_000, cortesiasBase4SemanasCentavos: 7_000 })]), C);
+    expect(de(hs, "caida_ventas")!.prueba).toEqual({ actual: 600_000, referencia: 1_000_000, unidad: "centavos", contra: "normal" });
+    expect(de(hs, "compensaciones_inusuales")!.prueba).toEqual({ actual: 50_000, referencia: 7_000, unidad: "centavos", contra: "normal" });
+    expect(de(hs, "entrega_lenta")!.prueba).toMatchObject({ actual: 72, unidad: "minutos", contra: "limite" });
+    for (const h of hs) if (h.prueba) expect(h.prueba.actual).not.toBe(h.prueba.referencia);
+  });
+  it("una comanda vencida con la captura sobre el mínimo no lleva prueba; bajo el mínimo sí", () => {
+    const filas = D.comandasPos.filter((f) => f.encoladas > 0).slice(0, 1);
+    const con = (p: Partial<FilaComandasPos>) => de(detectarHallazgos(entrada([sana(A, { comandas: sumarComandas([{ ...filas[0]!, encoladas: 100, confirmadas: 98, capturadasManual: 0, vencidasUmbral: 1, ...p }]) })]), C), "comandas_sin_capturar")!;
+    expect(con({}).prueba).toBeUndefined();
+    expect(con({ confirmadas: 80 }).prueba).toEqual({ actual: 80, referencia: 95, unidad: "pct", contra: "minimo" });
+  });
+});
