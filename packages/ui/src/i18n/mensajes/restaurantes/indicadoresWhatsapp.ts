@@ -2,8 +2,6 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Indicadores del agente de WhatsApp: conversaciones, conversion, handoff, costo LLM y entrega de avisos. Ingles: `en/restaurantes/indicadoresWhatsapp.ts`. */
 export const restaurantesIndicadoresWhatsapp = {
-  "restaurantes.indicadoresWhatsapp.grafica.pedidos": "Pedidos por día",
-  "restaurantes.indicadoresWhatsapp.grafica.conversaciones": "Conversaciones por día",
   "restaurantes.indicadoresWhatsapp.periodo.7": "Últimos 7 días",
   "restaurantes.indicadoresWhatsapp.periodo.14": "Últimos 14 días",
   "restaurantes.indicadoresWhatsapp.periodo.30": "Últimos 30 días",
@@ -58,18 +56,12 @@ export const restaurantesIndicadoresWhatsapp = {
   "restaurantes.indicadoresWhatsapp.rango": "Del {desde} al {hasta}, solo esta sucursal.",
   "restaurantes.indicadoresWhatsapp.avisoDemo": "Cuenta de demostración: no se muestra el costo.",
   "restaurantes.indicadoresWhatsapp.kpi.conversaciones": "Conversaciones nuevas",
-  "restaurantes.indicadoresWhatsapp.kpi.conversacionesNota": "Clientes que escribieron por primera vez",
   "restaurantes.indicadoresWhatsapp.kpi.conversion": "Terminaron en pedido",
   "restaurantes.indicadoresWhatsapp.kpi.sinConversaciones": "Sin conversaciones nuevas en el periodo.",
-  "restaurantes.indicadoresWhatsapp.kpi.conversionNota": "{con} de {total} conversaciones nuevas",
   "restaurantes.indicadoresWhatsapp.kpi.handoff": "Pasaron a una persona",
   "restaurantes.indicadoresWhatsapp.kpi.handoffNota": "{con} de {total} conversaciones nuevas",
-  "restaurantes.indicadoresWhatsapp.kpi.pedidos": "Pedidos de WhatsApp",
-  "restaurantes.indicadoresWhatsapp.kpi.pedidosNota": "Sin contar cancelados",
   "restaurantes.indicadoresWhatsapp.kpi.costoPedido": "Costo de IA por pedido",
   "restaurantes.indicadoresWhatsapp.kpi.costoPedidoNota": "Promedio de todas las sucursales",
-  "restaurantes.indicadoresWhatsapp.kpi.costoOrg": "Costo de IA del periodo",
-  "restaurantes.indicadoresWhatsapp.kpi.costoOrgNota": "Todas las sucursales, {n} pedidos",
   "restaurantes.indicadoresWhatsapp.porDia": "Por día",
   "restaurantes.indicadoresWhatsapp.tablaEtiqueta": "Indicadores del agente de WhatsApp por día",
   "restaurantes.indicadoresWhatsapp.sinDiasTexto": "Todavía no hay actividad del agente de WhatsApp en este periodo.",
@@ -80,4 +72,10 @@ export const restaurantesIndicadoresWhatsapp = {
   "restaurantes.indicadoresWhatsapp.col.costo": "Costo de IA / pedido",
   "restaurantes.indicadoresWhatsapp.entregaTitulo": "Entrega de avisos de pedido",
   "restaurantes.indicadoresWhatsapp.definiciones": "Una conversación nueva es la primera vez que un cliente escribe a esta sucursal. Los pedidos no incluyen cancelados. El costo de IA es el promedio de todas las sucursales.",
+  "restaurantes.indicadoresWhatsapp.kpi.deTotal": "{con} de {total}",
+  "restaurantes.indicadoresWhatsapp.kpi.conversionPct": "{pct} de las conversaciones nuevas",
+  "restaurantes.indicadoresWhatsapp.kpi.costoPeriodo": "{costo} en el periodo, {n} pedidos",
+  "restaurantes.indicadoresWhatsapp.grafica.titulo": "Conversaciones y pedidos por día",
+  "restaurantes.indicadoresWhatsapp.grafica.aria": "Conversaciones nuevas y pedidos de WhatsApp por día, a la misma escala",
+  "restaurantes.indicadoresWhatsapp.grafica.leyPedidos": "Pedidos, sin cancelados",
 } as const satisfies ModuloEs;

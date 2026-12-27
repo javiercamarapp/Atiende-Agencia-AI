@@ -2,8 +2,6 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { restaurantesIndicadoresWhatsapp } from "../../restaurantes/indicadoresWhatsapp.ts";
 
 export const restaurantesIndicadoresWhatsappEn: Traduccion<typeof restaurantesIndicadoresWhatsapp> = {
-  "restaurantes.indicadoresWhatsapp.grafica.pedidos": "Orders per day",
-  "restaurantes.indicadoresWhatsapp.grafica.conversaciones": "Conversations per day",
   "restaurantes.indicadoresWhatsapp.periodo.7": "Last 7 days",
   "restaurantes.indicadoresWhatsapp.periodo.14": "Last 14 days",
   "restaurantes.indicadoresWhatsapp.periodo.30": "Last 30 days",
@@ -58,18 +56,12 @@ export const restaurantesIndicadoresWhatsappEn: Traduccion<typeof restaurantesIn
   "restaurantes.indicadoresWhatsapp.rango": "From {desde} to {hasta}, this branch only.",
   "restaurantes.indicadoresWhatsapp.avisoDemo": "Demo account: the cost is not shown.",
   "restaurantes.indicadoresWhatsapp.kpi.conversaciones": "New conversations",
-  "restaurantes.indicadoresWhatsapp.kpi.conversacionesNota": "Customers who wrote for the first time",
   "restaurantes.indicadoresWhatsapp.kpi.conversion": "Ended in an order",
   "restaurantes.indicadoresWhatsapp.kpi.sinConversaciones": "No new conversations in this period.",
-  "restaurantes.indicadoresWhatsapp.kpi.conversionNota": "{con} of {total} new conversations",
   "restaurantes.indicadoresWhatsapp.kpi.handoff": "Passed to a person",
   "restaurantes.indicadoresWhatsapp.kpi.handoffNota": "{con} of {total} new conversations",
-  "restaurantes.indicadoresWhatsapp.kpi.pedidos": "WhatsApp orders",
-  "restaurantes.indicadoresWhatsapp.kpi.pedidosNota": "Cancelled orders not counted",
   "restaurantes.indicadoresWhatsapp.kpi.costoPedido": "AI cost per order",
   "restaurantes.indicadoresWhatsapp.kpi.costoPedidoNota": "Average across all branches",
-  "restaurantes.indicadoresWhatsapp.kpi.costoOrg": "AI cost for the period",
-  "restaurantes.indicadoresWhatsapp.kpi.costoOrgNota": "All branches, {n} orders",
   "restaurantes.indicadoresWhatsapp.porDia": "By day",
   "restaurantes.indicadoresWhatsapp.tablaEtiqueta": "WhatsApp agent metrics by day",
   "restaurantes.indicadoresWhatsapp.sinDiasTexto": "No WhatsApp agent activity in this period yet.",
@@ -80,4 +72,10 @@ export const restaurantesIndicadoresWhatsappEn: Traduccion<typeof restaurantesIn
   "restaurantes.indicadoresWhatsapp.col.costo": "AI cost / order",
   "restaurantes.indicadoresWhatsapp.entregaTitulo": "Order notification delivery",
   "restaurantes.indicadoresWhatsapp.definiciones": "A new conversation is the first time a customer writes to this branch. Orders exclude cancellations. The AI cost is the average across all branches.",
+  "restaurantes.indicadoresWhatsapp.kpi.deTotal": "{con} of {total}",
+  "restaurantes.indicadoresWhatsapp.kpi.conversionPct": "{pct} of new conversations",
+  "restaurantes.indicadoresWhatsapp.kpi.costoPeriodo": "{costo} in the period, {n} orders",
+  "restaurantes.indicadoresWhatsapp.grafica.titulo": "Conversations and orders per day",
+  "restaurantes.indicadoresWhatsapp.grafica.aria": "New conversations and WhatsApp orders per day, on the same scale",
+  "restaurantes.indicadoresWhatsapp.grafica.leyPedidos": "Orders, excluding cancelled",
 };
