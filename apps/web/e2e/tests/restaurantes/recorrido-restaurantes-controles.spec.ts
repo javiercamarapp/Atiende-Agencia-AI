@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { dialogo } from "../../helpers/dialogos.ts";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { cuerpoDe, esperarEscrituras, ir } from "../../helpers/recorrido.ts";
-import { elegirValor, elegirEtiqueta, elegirOpcion } from "../../helpers/listas.ts";
+import { elegirFiltroPedidos, elegirValor, elegirEtiqueta, elegirOpcion } from "../../helpers/listas.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
 
@@ -52,7 +52,7 @@ test.describe("restaurantes: controles, camino feliz @recorrido", () => {
   test("Pedidos: los filtros de estado y Actualizar ahora piden con GET real", async ({ page, mock, vigilante }) => {
     await ir(page, "/pedidos");
     await mock.limpiarRegistro();
-    await main(page).getByRole("button", { name: "Preparando", exact: true }).click();
+    await elegirFiltroPedidos(page, "Preparando");
     await expect(main(page).getByText("Jorge Canul").first()).toBeVisible();
     await expect(main(page).getByText("Marisol Pech")).toHaveCount(0);
     await expect.poll(async () => (await mock.buscar({ metodo: "GET", ruta: "/orders?status=preparando" })).length).toBeGreaterThan(0);

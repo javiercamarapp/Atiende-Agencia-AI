@@ -10,7 +10,7 @@ import { afirmarSinScrollHorizontal } from "../helpers/ds.ts";
 import { dialogo } from "../helpers/dialogos.ts";
 import { esperarAnimaciones } from "../helpers/esperas.ts";
 import { expect, test } from "../helpers/fixtures.ts";
-import { elegirOpcion } from "../helpers/listas.ts";
+import { abrirRutaDePedido, elegirFiltroPedidos, elegirOpcion } from "../helpers/listas.ts";
 import { afirmarPantallaSana } from "../helpers/humo.ts";
 import { ir } from "../helpers/recorrido.ts";
 import { propiedadDe } from "../mock-api/personas.ts";
@@ -71,6 +71,7 @@ test.describe("captura de Pedidos de restaurantes @captura", () => {
     await ir(page, "/pedidos");
     await expect(main(page).getByText("Marisol Pech").first()).toBeVisible();
     await expect(page.locator(".leaflet-container")).toHaveCount(0);
+    await abrirRutaDePedido(page);
     await expect(main(page).getByTestId("mapa-entrega")).toBeVisible();
     await expect(main(page).getByText("Simulado")).toHaveCount(0);
     await expect(main(page).getByRole("tab", { name: "Recibidas" })).toHaveAttribute("aria-selected", "true");
@@ -121,7 +122,7 @@ test.describe("captura de Pedidos de restaurantes @captura", () => {
 
   test("Vacio: «No hay pedidos en este filtro» con el icono tenue", async ({ page }, info) => {
     await ir(page, "/pedidos");
-    await main(page).getByRole("button", { name: "No recogido", exact: true }).click();
+    await elegirFiltroPedidos(page, "No recogido");
     await expect(main(page).getByText("No hay pedidos en este filtro")).toBeVisible();
     await expect(main(page).getByTestId("total-pedidos")).toHaveText("0 en total");
     await sana(page, "pedidos vacio");

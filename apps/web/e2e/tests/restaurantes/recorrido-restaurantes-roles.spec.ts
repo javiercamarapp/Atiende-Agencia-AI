@@ -3,7 +3,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { afirmarPantallaSana, TEXTO_PANTALLA_ROTA } from "../../helpers/humo.ts";
-import { irASeccion, seccionesDelPanel } from "../../helpers/navegacion.ts";
+import { esMovil, irASeccion, seccionesDelPanel } from "../../helpers/navegacion.ts";
 import { BASE, DESTINOS, afirmarSinEscrituras, ir } from "../../helpers/recorrido.ts";
 
 const href = (sub: string): string => `${BASE}${sub}`;
@@ -33,7 +33,9 @@ test.describe("restaurantes: recorrido por rol @recorrido", () => {
 
   test("staff: el menu omite los destinos de gestion y los de operacion pintan sanos", async ({ page, iniciarSesion, vigilante }) => {
     await iniciarSesion("restaurantes", "staff");
-    expect(await recorrer(page, "staff")).toEqual(DESTINOS.filter((d) => !d.soloGestion).map((d) => href(d.sub)).sort());
+    // En el telefono la Cola es uno de los accesos grandes de «Más»; en escritorio vive en el riel.
+    const accesos = esMovil(page) ? [href("/operacion")] : [];
+    expect(await recorrer(page, "staff")).toEqual([...DESTINOS.filter((d) => !d.soloGestion).map((d) => href(d.sub)), ...accesos].sort());
     vigilante.verificar();
   });
 

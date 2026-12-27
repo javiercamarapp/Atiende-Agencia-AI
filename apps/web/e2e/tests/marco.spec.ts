@@ -73,7 +73,7 @@ for (const objetivo of ["superadmin", "restaurantes"] as readonly ObjetivoLogin[
       const n = await lugares.count();
       expect(n).toBeGreaterThanOrEqual(2);
       expect(n).toBeLessThanOrEqual(5);
-      const recortadas = await dock.locator("span").evaluateAll((ss) => ss.filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent));
+      const recortadas = await dock.locator("span:not(.sr-only)").evaluateAll((ss) => ss.filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent));
       expect(recortadas).toEqual([]);
       for (const caja of await lugares.evaluateAll((es) => es.map((e) => e.getBoundingClientRect().height))) expect(caja).toBeGreaterThanOrEqual(44);
       const hoja = new Set((await enlacesMasMovil(page)).map((e) => e.href));

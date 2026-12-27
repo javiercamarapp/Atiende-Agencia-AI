@@ -1,5 +1,6 @@
 // Segunda tanda de controles del panel de restaurantes (Conversaciones, Turnos, Productos "no a domicilio", Pedidos hasta Entregado):
 // cada uno hace la peticion exacta al mock y la pantalla refleja el estado nuevo. Ver docs/QA-E2E.md (cobertura por pantalla).
+import { elegirFiltroPedidos } from "../../helpers/listas.ts";
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { cuerpoDe, esperarEscrituras, ir } from "../../helpers/recorrido.ts";
@@ -69,14 +70,14 @@ test.describe("restaurantes: controles, segunda tanda @recorrido", () => {
 
   test("Pedidos: un pedido para recoger pasa de Preparando a Listo para recoger y a Entregado con un PATCH cada vez", async ({ page, mock, vigilante }) => {
     await ir(page, "/pedidos");
-    await main(page).getByRole("button", { name: "Preparando", exact: true }).click();
+    await elegirFiltroPedidos(page, "Preparando");
     const tarjeta = main(page).locator('[data-testid^="pedido-"]').filter({ hasText: "Jorge Canul" }).first();
     await expect(tarjeta).toBeVisible();
     await mock.limpiarRegistro();
     await tarjeta.getByRole("button", { name: "Marcar Listo para recoger" }).click();
     const [uno] = await esperarEscrituras(mock, { metodo: "PATCH", ruta: "/orders/ord-1002/status" });
     expect(cuerpoDe(uno)).toEqual({ status: "listo_para_recoger" });
-    await main(page).getByRole("button", { name: "Listo para recoger", exact: true }).click();
+    await elegirFiltroPedidos(page, "Listo para recoger");
     await main(page).getByRole("button", { name: "Marcar Entregado" }).first().click();
     await expect.poll(async () => (await mock.buscar({ metodo: "PATCH", ruta: "/orders/ord-1002/status" })).length).toBe(2);
     expect(cuerpoDe((await mock.buscar({ metodo: "PATCH", ruta: "/orders/ord-1002/status" }))[1])).toEqual({ status: "entregado" });

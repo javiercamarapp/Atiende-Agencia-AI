@@ -4,6 +4,7 @@
 import type { Page } from "@playwright/test";
 import { expect, test } from "../../helpers/fixtures.ts";
 import { afirmarPantallaSana } from "../../helpers/humo.ts";
+import { esMovil } from "../../helpers/navegacion.ts";
 import { ir } from "../../helpers/recorrido.ts";
 
 const main = (page: Page) => page.locator("main#contenido-principal");
@@ -46,9 +47,12 @@ test.describe("restaurantes paridad grupo A: Resumen e Historial @recorrido", ()
     await page.keyboard.press("Escape");
 
     await main(page).getByText("Marisol Pech").first().click();
-    await expect(main(page).getByRole("button", { name: /Volver/ }).first()).toBeVisible();
-    await expect(main(page).getByText("Marisol Pech").first()).toBeVisible();
-    await main(page).getByRole("button", { name: /Volver/ }).first().click();
+    // En el telefono el detalle es la pagina; en escritorio se abre a un lado y la lista se queda.
+    const detalle = page.getByTestId("pedido-detalle");
+    await expect(detalle.getByText("Marisol Pech").first()).toBeVisible();
+    expect(await main(page).getByTestId("historial-conteo").count()).toBe(esMovil(page) ? 0 : 1);
+    await detalle.getByRole("button", { name: /Volver/ }).click();
+    await expect(detalle).toHaveCount(0);
     await expect(main(page).getByTestId("historial-conteo")).toBeVisible();
     vigilante.verificar();
   });
