@@ -458,7 +458,7 @@ function DetalleConversacion({ ctx, canal, conversationId, onCambio, borradores 
   return (
     <section className="card overflow-hidden text-ui" aria-label={t("restaurantes.conversaciones.titulo")}>
       <div className="conv-h">
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-[1_1_16rem]">
           <h2 className="sec-t">
             {CANAL_LABEL[canal]} — {h ? ESTADO_LABEL[h.estado] : ESTADO_LABEL.agente}
           </h2>
