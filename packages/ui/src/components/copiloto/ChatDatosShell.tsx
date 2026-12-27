@@ -17,6 +17,8 @@ import type { ChatDatosShellProps, CopilotoDirecta } from "./tipos";
 import { useCopiloto } from "./useCopiloto";
 
 const DURACION_PANEL_MS = 480;
+/** El uso del día solo importa cuando se acerca al tope. */
+const USO_VISIBLE_PCT = 70;
 
 function movimientoReducido(): boolean {
   try {
@@ -281,7 +283,7 @@ export function ChatDatosShell({
           </>
         ) : null}
 
-        {uso ? (
+        {uso && uso.pct >= USO_VISIBLE_PCT ? (
           <div data-cop="uso" className="mt-4 w-full max-w-xs text-xs text-muted-foreground">
             <div className="flex justify-between mb-1">
               <span>{uso.etiqueta}</span>
