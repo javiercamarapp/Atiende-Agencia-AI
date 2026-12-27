@@ -23,7 +23,7 @@ export function PaginaLegal({ etiqueta, titulo, bajada, secciones, aviso }: Pagi
   return (
     <main className="mx-auto min-h-screen max-w-2xl px-5 py-10 text-base leading-relaxed text-muted-foreground">
       <header className="border-b border-border pb-6">
-        <Link to="/" aria-label="atiende, ir al inicio" className="mb-6 inline-flex">
+        <Link to="/" aria-label="atiende, ir al inicio" className="toque mb-6 inline-flex">
           <AtiendeWordmark markClassName="h-6 w-auto" className="[&>span]:text-xl [&>span]:leading-6" />
         </Link>
         <p className="text-xs font-medium text-muted-foreground">{etiqueta}</p>
@@ -46,10 +46,10 @@ export function PaginaLegal({ etiqueta, titulo, bajada, secciones, aviso }: Pagi
 
       <footer className="mt-12 border-t border-border pt-6 text-sm text-muted-foreground">
         <p className="flex gap-4">
-          <Link to="/terminos" className="underline underline-offset-2 transition-opacity hover:opacity-70">
+          <Link to="/terminos" className="toque inline-block underline underline-offset-2 transition-opacity hover:opacity-70">
             Términos de servicio
           </Link>
-          <Link to="/privacidad" className="underline underline-offset-2 transition-opacity hover:opacity-70">
+          <Link to="/privacidad" className="toque inline-block underline underline-offset-2 transition-opacity hover:opacity-70">
             Aviso de privacidad
           </Link>
         </p>

@@ -37,7 +37,7 @@ function mensajeDeEnlace(err: unknown, vencido: string, respaldo: string): strin
 function IrAIniciarSesion({ vertical }: { readonly vertical: VerticalCuenta }) {
   const t = useT(cuenta);
   return (
-    <Link to={`/${vertical}/login`} className="text-sm underline underline-offset-2">
+    <Link to={`/${vertical}/login`} className="toque inline-block text-sm underline underline-offset-2">
       {t("cuenta.enlace.irALogin")}
     </Link>
   );
