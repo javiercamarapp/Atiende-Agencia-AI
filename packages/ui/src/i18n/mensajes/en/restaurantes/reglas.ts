@@ -2,6 +2,20 @@ import type { Traduccion } from "../../../tipos.ts";
 import type { restaurantesReglas } from "../../restaurantes/reglas.ts";
 
 export const restaurantesReglasEn: Traduccion<typeof restaurantesReglas> = {
+  "restaurantes.reglas.es.conectar": "Connect my number with Meta",
+  "restaurantes.reglas.es.ayuda": "A Meta window opens. Use a new number or the one you already have in the WhatsApp Business app on your phone: the app keeps working.",
+  "restaurantes.reglas.es.error": "Couldn't connect the number.",
+  "restaurantes.reglas.es.fallo.sdk": "Meta's window didn't load. Check whether your browser blocks ads or pop-ups.",
+  "restaurantes.reglas.es.fallo.cancelado": "You canceled the connection with Meta.",
+  "restaurantes.reglas.es.fallo.sinAutorizacion": "The authorization at Meta wasn't completed.",
+  "restaurantes.reglas.es.fallo.sinRespuesta": "Meta didn't confirm the chosen number. Try again.",
+  "restaurantes.reglas.es.porSucursal": "In this account each branch connects its own number: Branches → “Hours, delivery and rules”.",
+  "restaurantes.reglas.es.noDisponible": "Connecting your own number from here isn't available yet: the platform's Meta app needs to be configured ({faltantes}). Meanwhile, ask support to connect your number.",
+  "restaurantes.reglas.es.conectado": "Number connected",
+  "restaurantes.reglas.es.listo": "{numero} now receives and sends messages with Atiende.",
+  "restaurantes.reglas.es.pin": "Save this two-step verification PIN for your number; we won't show it again:",
+  "restaurantes.reglas.es.celular": "You can keep replying from the app on your phone: when you answer in a chat, the agent goes quiet in that chat. Open the app at least once every 14 days so it doesn't disconnect.",
+  "restaurantes.reglas.es.mensajes": "We also sent Meta the messages it has to approve. It usually answers in under 24 hours and they turn on by themselves.",
   "restaurantes.reglas.whatsappNumeroDeCuenta": "This account uses a single WhatsApp number for all its branches. Register it under Settings → WhatsApp.",
   "restaurantes.reglas.dia.0": "Sun",
   "restaurantes.reglas.dia.1": "Mon",

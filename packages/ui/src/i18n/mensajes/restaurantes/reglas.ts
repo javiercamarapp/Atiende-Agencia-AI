@@ -2,6 +2,20 @@ import type { ModuloEs } from "../../tipos.ts";
 
 /** Reglas de pedido por sucursal: horario, minimos, propina, zonas, colonias por revisar, puentes, agente y WhatsApp de la sucursal. Ingles: `en/restaurantes/reglas.ts`. */
 export const restaurantesReglas = {
+  "restaurantes.reglas.es.conectar": "Conectar mi número con Meta",
+  "restaurantes.reglas.es.ayuda": "Se abre una ventana de Meta. Puedes usar un número nuevo o el que ya tienes en la app WhatsApp Business de tu celular: la app sigue funcionando.",
+  "restaurantes.reglas.es.error": "No se pudo conectar el número.",
+  "restaurantes.reglas.es.fallo.sdk": "No cargó la ventana de Meta. Revisa si tu navegador bloquea anuncios o ventanas emergentes.",
+  "restaurantes.reglas.es.fallo.cancelado": "Cancelaste la conexión con Meta.",
+  "restaurantes.reglas.es.fallo.sinAutorizacion": "No se completó la autorización en Meta.",
+  "restaurantes.reglas.es.fallo.sinRespuesta": "Meta no confirmó el número elegido. Vuelve a intentarlo.",
+  "restaurantes.reglas.es.porSucursal": "En esta cuenta cada sucursal conecta su propio número: Sucursales → «Horario, envío y reglas».",
+  "restaurantes.reglas.es.noDisponible": "Conectar tu propio número desde aquí no está disponible aún: requiere configurar la app de Meta de la plataforma ({faltantes}). Mientras tanto, pide a soporte que conecte tu número.",
+  "restaurantes.reglas.es.conectado": "Número conectado",
+  "restaurantes.reglas.es.listo": "{numero} ya recibe y envía mensajes con Atiende.",
+  "restaurantes.reglas.es.pin": "Guarda este PIN de verificación en dos pasos de tu número; no lo volveremos a mostrar:",
+  "restaurantes.reglas.es.celular": "Puedes seguir contestando desde la app de tu celular: cuando tú respondes en un chat, el agente se calla en ese chat. Abre la app al menos una vez cada 14 días para que no se desconecte.",
+  "restaurantes.reglas.es.mensajes": "También mandamos a Meta los mensajes que debe aprobar. Suele responder en menos de 24 horas y se activan solos.",
   "restaurantes.reglas.whatsappNumeroDeCuenta": "Esta cuenta usa un solo número de WhatsApp para todas sus sucursales. Regístralo en Configuración → WhatsApp.",
   "restaurantes.reglas.dia.0": "Dom",
   "restaurantes.reglas.dia.1": "Lun",
