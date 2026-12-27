@@ -15,10 +15,14 @@ const reglasGlobales = reglas.filter((r) => r.source === "/(.*)");
 const todas = new Map(reglasGlobales.flatMap((r) => r.headers.map((h) => [h.key.toLowerCase(), h.value] as const)));
 
 describe("vercel.json headers", () => {
-  it("las de seguridad aplican a TODAS las rutas: la unica regla por ruta es la cache de /assets y no toca ninguna de ellas", () => {
+  it("las de seguridad aplican a TODAS las rutas: las reglas por ruta son la cache de /assets y el enlace privado /seguir, y no tocan ninguna de ellas", () => {
     expect(reglasGlobales.length).toBeGreaterThan(0);
     const porRuta = reglas.filter((r) => r.source !== "/(.*)");
-    expect(porRuta).toEqual([{ source: "/assets/(.*)", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] }]);
+    expect(porRuta).toEqual([
+      { source: "/assets/(.*)", headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }] },
+      // Enlace de seguimiento de una persona: ni se guarda en cache ni lo indexa un buscador.
+      { source: "/seguir/(.*)", headers: [{ key: "Cache-Control", value: "no-store" }, { key: "X-Robots-Tag", value: "noindex, nofollow, noarchive" }] },
+    ]);
     expect(todas.has("cache-control")).toBe(false); // nunca en la regla global: index.html y /menu-pdf deben revalidarse
   });
 
