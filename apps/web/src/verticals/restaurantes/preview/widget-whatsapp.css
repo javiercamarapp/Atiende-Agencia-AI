@@ -94,7 +94,7 @@
   animation: globo-whatsapp-respira 4.2s ease-in-out infinite;
 }
 .globo-whatsapp__logo svg { width: 1.5rem; height: 1.5rem; }
-@media (max-width: 767px) {
+@media (max-width: 860px) {
   .globo-whatsapp { right: 1rem; bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px)); }
 }
 
