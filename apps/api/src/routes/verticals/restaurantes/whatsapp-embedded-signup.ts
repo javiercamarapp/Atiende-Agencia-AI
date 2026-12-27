@@ -45,6 +45,15 @@ export function faltantesEmbeddedSignup(env: ApiEnv): string[] {
 export const MENSAJE_NUMERO_DE_CUENTA =
   "Esta cuenta usa un solo número de WhatsApp para todas sus sucursales. Regístralo en Configuración → WhatsApp; no se conecta por sucursal.";
 
+/**
+ * Un número que ya tiene credencial de Meta registrada a nombre de otra organización no se puede escribir a mano en esta: el número decide a quién
+ * pertenecen los mensajes. Sin credenciales por organización configuradas no hay con qué comparar y decide la base (unicidad entre organizaciones).
+ */
+export async function assertNumeroNoEsDeOtraCuenta(deps: AppDeps, organizationId: string, phoneNumberId: string): Promise<void> {
+  const credencial = deps.whatsappMeta ? await deps.whatsappMeta.resolutor.credencialDeNumero(phoneNumberId) : null;
+  if (credencial && credencial.organizationId !== organizationId) throw Errors.conflict("Ese número ya está conectado a otra organización.");
+}
+
 /** El alta con Meta guarda el número en UNA sucursal: en una cuenta que ya tiene número propio, o que reúne varias marcas, todos los chats entrarían como esa sucursal. */
 export async function usaNumeroDeCuenta(repo: RestaurantesRepository, organizationId: string): Promise<boolean> {
   if ((await repo.getWhatsappChannelConfig(organizationId)).phoneNumberId) return true;
