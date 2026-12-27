@@ -75,6 +75,7 @@ export const restaurantesCobrosEn: Traduccion<typeof restaurantesCobros> = {
   "restaurantes.cobros.importar.listo": "Settlement imported: {n} rows.",
   "restaurantes.cobros.importar.repetido": "That file was already imported; nothing was duplicated.",
   "restaurantes.cobros.importar.errorLeer": "Could not read the file.",
+  "restaurantes.cobros.importar.muyGrande": "The file is larger than 2.5 MB. Split it by period and import it in parts.",
   "restaurantes.cobros.importar.elegirArchivo": "Choose a CSV file.",
   "restaurantes.cobros.lotes.titulo": "Imported files",
   "restaurantes.cobros.lotes.etiqueta": "Imported settlement files",

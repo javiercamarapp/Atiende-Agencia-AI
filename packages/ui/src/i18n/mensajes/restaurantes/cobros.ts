@@ -75,6 +75,7 @@ export const restaurantesCobros = {
   "restaurantes.cobros.importar.listo": "Liquidación importada: {n} renglones.",
   "restaurantes.cobros.importar.repetido": "Ese archivo ya estaba importado; no se duplicó.",
   "restaurantes.cobros.importar.errorLeer": "No se pudo leer el archivo.",
+  "restaurantes.cobros.importar.muyGrande": "El archivo pesa más de 2.5 MB. Divídelo por periodos e impórtalo en partes.",
   "restaurantes.cobros.importar.elegirArchivo": "Elige un archivo CSV.",
   "restaurantes.cobros.lotes.titulo": "Archivos importados",
   "restaurantes.cobros.lotes.etiqueta": "Archivos de liquidación importados",

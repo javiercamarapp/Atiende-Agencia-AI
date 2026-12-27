@@ -320,11 +320,14 @@ function ImportarDialogo({ abierto, onCerrar, onTerminado, sucursales, sucursalI
     archivo ? { orgSlug, propertyId: sucursal, plataforma, archivoNombre: archivo.nombre.slice(0, 120), contenido: archivo.contenido, ...(mapeo ? { mapeo } : {}) } : null;
 
   async function elegirArchivo(file: File | undefined) {
+    // El anterior se suelta antes de validar: si el nuevo no sirve, no queda nada que enviar bajo su nombre.
+    setArchivo(null);
+    setValida(false);
     setVista(null);
     setMapeo(null);
     setError(null);
-    if (!file) return setArchivo(null);
-    if (file.size > MAX_BYTES) return setError(t("restaurantes.cobros.importar.errorLeer"));
+    if (!file) return;
+    if (file.size > MAX_BYTES) return setError(t("restaurantes.cobros.importar.muyGrande"));
     try {
       setArchivo({ nombre: file.name, contenido: await file.text() });
     } catch {
