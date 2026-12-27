@@ -162,6 +162,9 @@ const ESTILO = `
   [data-ogsc] .t2{color:#B9C5E4 !important;}
   [data-ogsc] .enlace{color:#9DBBFF !important;}`;
 
+/** Una dirección o un enlace largo se parte: sin esto el correo se ensancha y se mueve de lado en el celular. */
+const PARTIBLE = "overflow-wrap:anywhere;word-break:break-word;";
+
 const TAGLINE = "Pedidos por WhatsApp y voz para restaurantes";
 
 export function renderCorreo(s: SeccionPlantilla): string {
@@ -206,7 +209,7 @@ export function renderCorreo(s: SeccionPlantilla): string {
             : ""
         }
         <h1 class="titulo t1" style="margin:0 0 14px 0;font-family:${FUENTE};font-size:28px;line-height:35px;font-weight:700;color:${MARINO};">${titulo}</h1>
-        ${s.parrafosHtml.map((p) => `<p class="t2" style="margin:0 0 18px 0;font-family:${FUENTE};font-size:16px;line-height:25px;color:${TEXTO};">${p}</p>`).join("\n        ")}
+        ${s.parrafosHtml.map((p) => `<p class="t2" style="${PARTIBLE}margin:0 0 18px 0;font-family:${FUENTE};font-size:16px;line-height:25px;color:${TEXTO};">${p}</p>`).join("\n        ")}
         ${s.kpis && s.kpis.length > 0 ? kpisHtml(s.kpis) : ""}
         ${(s.enlaceVisible ? [boton, tabla, enlace] : [tabla, boton]).join("\n        ")}
         ${
@@ -217,8 +220,8 @@ export function renderCorreo(s: SeccionPlantilla): string {
         </td></tr></table>
       </td></tr>
       <tr><td align="left" style="padding:22px 8px 0 8px;">
-        <p class="t2" style="margin:0 0 6px 0;font-family:${FUENTE};font-size:13px;line-height:19px;color:${TEXTO};"><strong>atiende</strong> · ${escapeHtml(s.marcaTagline ?? TAGLINE)}</p>
-        <p class="t2" style="margin:0;font-family:${FUENTE};font-size:12px;line-height:18px;color:${TEXTO};">${escapeHtml(s.piePorQueLlego)}</p>
+        <p class="t2" style="${PARTIBLE}margin:0 0 6px 0;font-family:${FUENTE};font-size:13px;line-height:19px;color:${TEXTO};"><strong>atiende</strong> · ${escapeHtml(s.marcaTagline ?? TAGLINE)}</p>
+        <p class="t2" style="${PARTIBLE}margin:0;font-family:${FUENTE};font-size:12px;line-height:18px;color:${TEXTO};">${escapeHtml(s.piePorQueLlego)}</p>
       </td></tr>
     </table>
     <!--[if mso]></td></tr></table><![endif]-->

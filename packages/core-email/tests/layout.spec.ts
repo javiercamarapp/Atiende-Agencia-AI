@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { componerCorreo, correoEnlaceAcceso, correoEnlaceRegistro, describirDispositivo, renderCorreo, renderCorreoTexto, textoVigencia } from "../src/index.ts";
+import { componerCorreo, correoEnlaceAcceso, correoEnlaceRegistro, correoResumenPlataforma, describirDispositivo, renderCorreo, renderCorreoTexto, textoVigencia } from "../src/index.ts";
 
 const base = { titulo: "Título", preheader: "Avance", parrafosHtml: ["Hola"], piePorQueLlego: "Porque sí." };
 
@@ -56,5 +56,21 @@ describe("correos de cuenta", () => {
     const c = correoEnlaceRegistro({ para: "a@b.mx", nombreNegocio: "<b>Tacos</b>", url: datos.url, vigenciaMs: 1_800_000 });
     expect(c.html).not.toContain("<b>Tacos");
     expect(c.texto).toContain("<b>Tacos</b>");
+  });
+});
+
+describe("correos de plataforma y direcciones largas", () => {
+  it("el resumen diario abre el parte diario y su asunto lleva la fecha legible", () => {
+    const c = correoResumenPlataforma({ fecha: "2026-12-25", narrativa: "Todo en orden.", alertas: 0, kpis: [], filas: [] });
+    expect(c.asunto).toContain("25 de diciembre de 2026");
+    expect(c.html).toContain("/superadmin/parte-diario");
+  });
+
+  it("todo párrafo permite partir una dirección larga", () => {
+    const html = renderCorreo({ ...base, parrafosHtml: ["una-direccion-larguisima@ejemplo.mx"] });
+    const cuerpo = html.slice(html.indexOf("<body"));
+    const parrafos = cuerpo.match(/<p class="t2" style="[^"]*"/g) ?? [];
+    expect(parrafos.length).toBeGreaterThanOrEqual(3);
+    for (const p of parrafos) expect(p).toContain("overflow-wrap:anywhere");
   });
 });

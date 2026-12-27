@@ -18,9 +18,9 @@ import type { CorreoListo } from "./layout.ts";
 export type StaffInviteVerticalRole = "owner" | "admin" | "staff" | "repartidor";
 
 const ROLE_LABEL: Record<StaffInviteVerticalRole, string> = {
-  owner: "Dueño/a",
-  admin: "Administrador/a",
-  staff: "Personal",
+  owner: "Dueño",
+  admin: "Administrador",
+  staff: "Equipo",
   repartidor: "Repartidor",
 };
 

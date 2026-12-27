@@ -45,7 +45,7 @@ export function correoAlertaPlataforma(a: {
 
 export function correoResumenPlataforma(r: { readonly fecha: string; readonly narrativa: string; readonly alertas: number; readonly kpis: readonly FilaPlantilla[]; readonly filas: readonly FilaPlantilla[] }): CorreoListo {
   const fecha = new Intl.DateTimeFormat("es-MX", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" }).format(new Date(`${r.fecha}T00:00:00Z`));
-  return componerCorreo(`Resumen diario de operación — ${r.fecha}`, {
+  return componerCorreo(`Resumen diario de operación — ${fecha}`, {
     titulo: `Operación del ${fecha}`,
     preheader: r.narrativa.slice(0, 140),
     imagen: "resumen",
@@ -53,7 +53,7 @@ export function correoResumenPlataforma(r: { readonly fecha: string; readonly na
     parrafosHtml: [escapeHtml(r.narrativa).replace(/\n+/g, "<br>")],
     kpis: r.kpis,
     tabla: { filas: r.filas },
-    boton: { texto: "Ver el resumen completo", url: `${URL_PANEL}/superadmin/resumen` },
+    boton: { texto: "Ver el resumen completo", url: `${URL_PANEL}/superadmin/parte-diario` },
     nota: "Correo informativo: no ejecuta ninguna acción ni contacta a ningún cliente.",
     marcaTagline: "Administración de la plataforma",
     piePorQueLlego: "Recibes este correo porque tu cuenta es superadministradora de atiende.",
