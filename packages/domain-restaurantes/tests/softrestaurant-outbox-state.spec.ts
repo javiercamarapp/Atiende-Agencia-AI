@@ -4,6 +4,7 @@ import {
   POLITICA_REINTENTO_DEFAULT,
   backoffMs,
   decidirTransicion,
+  esPorConfirmar,
   estaReclamable,
   puedeTransicionar,
   respuestaAgenteComanda,
@@ -50,6 +51,15 @@ describe("decidirTransicion", () => {
     expect(d).toMatchObject({ estado: "captura_manual", alertarCapturaManual: true });
     expect(d.ultimoError).toContain("intentos_agotados");
   });
+  it("sin respuesta => revision humana desde el PRIMER intento, sin proximo intento y con alerta", () => {
+    for (const causa of ["tiempo_agotado", "fallo_del_adaptador"] as const) {
+      const d = decidirTransicion({ status: "sin_respuesta", causa }, 1, AHORA);
+      expect(d).toEqual({ estado: "captura_manual", folio: null, ultimoError: `por_confirmar:${causa}`, proximoIntentoEn: null, alertarCapturaManual: true });
+      expect(esPorConfirmar(d)).toBe(true);
+    }
+    expect(esPorConfirmar({ estado: "captura_manual", ultimoError: "no_disponible:timeout:intentos_agotados" })).toBe(false);
+    expect(esPorConfirmar({ estado: "capturada_manual", ultimoError: "por_confirmar:sin_respuesta" })).toBe(false);
+  });
   it("NINGUNA decision distinta de confirmada trae folio", () => {
     for (const r of [
       { status: "rechazada", motivo: "otro", detalle: "" },
@@ -75,15 +85,13 @@ describe("puedeTransicionar / estaReclamable", () => {
     expect(puedeTransicionar("capturada_manual", "enviada")).toBe(false);
     expect(puedeTransicionar("captura_manual", "enviada")).toBe(false);
   });
-  it("reclamable: pendiente/fallida vencidas y enviada con lease vencido; nunca terminales ni captura manual", () => {
+  it("reclamable: solo pendiente/fallida vencidas; nunca una enviada (seria reenviarla a ciegas), una terminal ni una de captura manual", () => {
     const pasado = new Date(AHORA.getTime() - 1000);
     const futuro = new Date(AHORA.getTime() + 1000);
-    expect(estaReclamable({ estado: "pendiente", proximoIntentoEn: pasado, reclamadaEn: null }, AHORA)).toBe(true);
-    expect(estaReclamable({ estado: "fallida", proximoIntentoEn: futuro, reclamadaEn: null }, AHORA)).toBe(false);
-    expect(estaReclamable({ estado: "enviada", proximoIntentoEn: pasado, reclamadaEn: new Date(AHORA.getTime() - 10_000) }, AHORA)).toBe(false);
-    expect(estaReclamable({ estado: "enviada", proximoIntentoEn: pasado, reclamadaEn: new Date(AHORA.getTime() - 200_000) }, AHORA)).toBe(true);
-    for (const e of ["confirmada", "captura_manual", "capturada_manual"] as EstadoComanda[]) {
-      expect(estaReclamable({ estado: e, proximoIntentoEn: pasado, reclamadaEn: null }, AHORA)).toBe(false);
+    expect(estaReclamable({ estado: "pendiente", proximoIntentoEn: pasado }, AHORA)).toBe(true);
+    expect(estaReclamable({ estado: "fallida", proximoIntentoEn: futuro }, AHORA)).toBe(false);
+    for (const e of ["enviada", "confirmada", "captura_manual", "capturada_manual"] as EstadoComanda[]) {
+      expect(estaReclamable({ estado: e, proximoIntentoEn: pasado }, AHORA)).toBe(false);
     }
   });
 });

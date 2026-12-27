@@ -4,7 +4,7 @@ import { createOrder } from "../src/orders.ts";
 import { MapaProductoCodigo } from "../src/softrestaurant/catalog-map.ts";
 import { FakeSoftRestaurantAdapter } from "../src/softrestaurant/fake-adapter.ts";
 import { InMemoryComandaOutboxStore } from "../src/softrestaurant/outbox-memory-store.ts";
-import { NOTA_COMANDA_CORTADA_POR_CANCELACION, cortarComandaDePedidoCancelado, crearResolverSucursalPos, drenarComandas, encolarComandaParaPedido } from "../src/softrestaurant/outbox-service.ts";
+import { NOTA_COMANDA_CORTADA_POR_CANCELACION, cortarComandaDePedidoCancelado, crearResolverSucursalPos, drenarComandas, encolarComandaParaPedido, type DepsComandaPos } from "../src/softrestaurant/outbox-service.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
 
 const T0 = new Date("2026-09-30T18:00:00.000Z");
@@ -21,8 +21,8 @@ async function preparar() {
   store.ponerModo(fx.organizationId, "activo");
   const port = new FakeSoftRestaurantAdapter({ ahora });
   const mapa = new MapaProductoCodigo([{ productId: fx.products.cocaCola, codigo: "FAKE-003" }]);
-  const deps = { store, port, resolverCodigos: mapa, resolverSucursal: crearResolverSucursalPos({ [fx.propertyId]: "T2" }), ahora, politica: { maxIntentos: 3, baseMs: 30_000, maxMs: 900_000, leaseMs: 120_000 } };
-  return { fx, cancelado, vivo, store, port, deps, avanzar: (ms: number) => (reloj = new Date(reloj.getTime() + ms)), drenar: () => drenarComandas({ port, abrirUnidad: async (fn) => fn({ store }), resolverCodigos: mapa, politica: deps.politica, ahora }, 10) };
+  const deps: DepsComandaPos = { store, port, abrirUnidad: async (fn) => fn({ store }), resolverCodigos: mapa, resolverSucursal: crearResolverSucursalPos({ [fx.propertyId]: "T2" }), ahora, politica: { maxIntentos: 3, baseMs: 30_000, maxMs: 900_000, leaseMs: 120_000 } };
+  return { fx, cancelado, vivo, store, port, deps, avanzar: (ms: number) => (reloj = new Date(reloj.getTime() + ms)), drenar: () => drenarComandas({ port, abrirUnidad: async (fn) => fn({ store }), politica: deps.politica, ahora }, 10) };
 }
 
 describe("cortarComandaDePedidoCancelado", () => {

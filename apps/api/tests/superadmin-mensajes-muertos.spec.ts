@@ -52,7 +52,7 @@ describe("motivoNoReintentable", () => {
 
 describe(`GET ${LISTA}`, () => {
   it("lista con el motivo depurado y el bloqueo; nunca telefono, texto ni payload; 403 a quien no es superadmin", async () => {
-    const t = await armar([fila(), fila({ error: "envio_incierto: Graph API no respondio en 8000 ms" }), fila({ eventType: "auth.codigo_acceso" })]);
+    const t = await armar([fila({ createdAt: hace(1) }), fila({ error: "envio_incierto: Graph API no respondio en 8000 ms", createdAt: hace(1.1) }), fila({ eventType: "auth.codigo_acceso", createdAt: hace(1.2) })]);
     const res = await t.listar();
     const texto = await res.text();
     const { mensajes, disponible } = JSON.parse(texto) as { disponible: boolean; mensajes: { incierto: boolean; bloqueo: string | null }[] };

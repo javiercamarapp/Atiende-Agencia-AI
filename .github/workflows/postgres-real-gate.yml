@@ -485,6 +485,11 @@ jobs:
         if: always()
         run: bash scripts/verify-restaurantes-whatsapp-turno-por-tramos/run.sh
 
+      # La comanda al punto de venta contra Postgres real, con y sin la 218: el adaptador nunca se llama con una transaccion abierta y un envio en duda no se repite.
+      - name: scripts/verify-restaurantes-comanda-sin-transaccion/run.sh
+        if: always()
+        run: bash scripts/verify-restaurantes-comanda-sin-transaccion/run.sh
+
   restaurantes-whatsapp-concurrencia-gate:
     name: WhatsApp y pedidos de restaurantes con 2+ conexiones simultaneas (scripts/verify-restaurantes-whatsapp-concurrencia)
     needs: cambios

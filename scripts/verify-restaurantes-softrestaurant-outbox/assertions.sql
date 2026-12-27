@@ -6,7 +6,7 @@
 --   A) bandera: lectura/escritura por rol, default apagado, cross-tenant, anon.
 --   B) encolar: solo sistema, idempotente, payload acotado, sin mezclar tenants.
 --   C) reclamar/completar: solo sistema, kill switch (modo apagado), backoff,
---      lease vencido en el ultimo intento -> captura manual, folio solo si confirmada.
+--      envio vencido -> captura manual «por confirmar» (218), folio solo si confirmada.
 --   D) captura manual: rol, sucursal, estados permitidos, corta los reintentos.
 --   E) RLS/GRANT de lectura: por rol/sucursal/tenant, columnas internas ocultas,
 --      sin escritura directa para nadie.
@@ -342,7 +342,7 @@ reset role;
 select count(*)::int as deberia_ser_1 from restaurantes.pos_comanda_outbox where estado = 'captura_manual' and folio is null;
 rollback;
 
-\echo '--- C15. lease vencido en el ULTIMO intento: no se reclama, pasa a captura_manual ---'
+\echo '--- C15. envio vencido en el ULTIMO intento: no se reclama, pasa a captura_manual ---'
 begin;
 insert into restaurantes.pos_comanda_outbox (id, organization_id, property_id, order_id, idempotency_key, estado, modo, payload, intentos, max_intentos, reclamada_en) values ('00000000-0000-0000-0000-0000000e4a01', '00000000-0000-0000-0000-0000000e1a00', '00000000-0000-0000-0000-0000000e1a01', '00000000-0000-0000-0000-0000000e3a01', 'llave-1', 'enviada', 'activo', '{"sucursal":"T1","tipo":"recoger","items":[]}'::jsonb, 5, 5, now() - interval '1 hour');
 insert into restaurantes.softrestaurant_config (organization_id, modo) values ('00000000-0000-0000-0000-0000000e1a00', 'activo') on conflict (organization_id) do update set modo = excluded.modo;
@@ -352,12 +352,12 @@ reset role;
 select count(*)::int as deberia_ser_1 from restaurantes.pos_comanda_outbox where estado = 'captura_manual';
 rollback;
 
-\echo '--- C16. lease vencido con intentos disponibles: SI se reclama otra vez (intentos +1) ---'
+\echo '--- C16. envio vencido con intentos disponibles: tampoco se reclama (218: seria reenviarlo a ciegas) ---'
 begin;
 insert into restaurantes.pos_comanda_outbox (id, organization_id, property_id, order_id, idempotency_key, estado, modo, payload, intentos, reclamada_en) values ('00000000-0000-0000-0000-0000000e4a01', '00000000-0000-0000-0000-0000000e1a00', '00000000-0000-0000-0000-0000000e1a01', '00000000-0000-0000-0000-0000000e3a01', 'llave-1', 'enviada', 'activo', '{"sucursal":"T1","tipo":"recoger","items":[]}'::jsonb, 2, now() - interval '1 hour');
 insert into restaurantes.softrestaurant_config (organization_id, modo) values ('00000000-0000-0000-0000-0000000e1a00', 'activo') on conflict (organization_id) do update set modo = excluded.modo;
 set local role authenticated;
-select count(*)::int as deberia_ser_1 from restaurantes.pos_comanda_reclamar(null, 10, 120) where intentos = 3;
+select count(*)::int as deberia_ser_0 from restaurantes.pos_comanda_reclamar(null, 10, 120);
 rollback;
 
 \echo '--- C17. bandera apagada DESPUES de encolar: la comanda se queda quieta (no se reclama) ---'

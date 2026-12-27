@@ -52,7 +52,7 @@ export async function barrerAutopilotoTick(deps: AppDeps, c: Context, ahora: Dat
           auto: autoFactory(db),
           repo,
           db,
-          encolarComandas: (orders) => encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db, repo), orders),
+          encolarComandas: (orders) => encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db), orders),
         });
       });
     } catch (err) {

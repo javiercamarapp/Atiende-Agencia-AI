@@ -27,7 +27,8 @@ Si cambias `vercel.json`, el merge a `main` despliega los crons nuevos: dilo en 
 
 - `/internal/restaurantes/softrestaurant-dispatch` — drena el outbox de comandas a SoftRestaurant. Producción no tiene adaptador real, así que cada
   corrida respondía 503 y solo servía para avisar de comandas por capturar; ese aviso sale ahora en el tick de `promover-programados`. La ruta sigue
-  disponible a mano (mismo guard y latido). Al conectar el POS real hay que volver a agendarla (`vercel.json`, `SWITCHABLE_CRONS`, `consola/agentes-cron.ts`).
+  disponible a mano (mismo guard y latido). El tick de `promover-programados` también pasa a revisión humana los envíos que quedaron a la mitad
+  (migración 218). Al conectar el POS real hay que volver a agendarla (`vercel.json`, `SWITCHABLE_CRONS`, `consola/agentes-cron.ts`).
 
 ## Tabla de crons
 

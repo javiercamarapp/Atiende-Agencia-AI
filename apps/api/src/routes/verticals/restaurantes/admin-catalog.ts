@@ -232,9 +232,8 @@ export function restaurantesAdminCatalogRoutes(deps: AppDeps): Hono<CoreAuthHono
     // Se anexa el estado real EN ESTA sucursal (precio/disponibilidad de
     // branch_products) a cada producto del catálogo — `null` cuando el producto
     // nunca se dio de alta ahí, nunca se asume un precio/disponibilidad implícitos.
-    const withBranchState = await Promise.all(
-      products.map(async (p) => ({ ...serializeProduct(p), eligeTortilla: requiresTortillaChoice(p.name, p.description), conAlcohol: requiresAdultConfirmation(p.name, p.categoryName), branch: await repo.getBranchProductState(propertyId, p.id) })),
-    );
+    const enSucursal = new Map((await repo.listBranchProductStates(propertyId)).map((e) => [e.productId, e]));
+    const withBranchState = products.map((p) => ({ ...serializeProduct(p), eligeTortilla: requiresTortillaChoice(p.name, p.description), conAlcohol: requiresAdultConfirmation(p.name, p.categoryName), branch: enSucursal.get(p.id) ?? null }));
     return c.json({ products: withBranchState });
   });
 

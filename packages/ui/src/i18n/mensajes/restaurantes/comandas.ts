@@ -73,6 +73,7 @@ export const restaurantesComandas = {
   "restaurantes.comandas.motivoCodigo.producto": "un producto no tiene clave de SoftRestaurant",
   "restaurantes.comandas.motivoCodigo.sucursal": "la sucursal no tiene clave de SoftRestaurant",
   "restaurantes.comandas.motivoCodigo.rechazada": "SoftRestaurant rechazó la comanda",
+  "restaurantes.comandas.motivoCodigo.porConfirmar": "no se sabe si entró a SoftRestaurant; búscala ahí antes de capturarla",
   "restaurantes.comandas.motivoCodigo.sinRespuesta": "no se pudo entregar a SoftRestaurant",
   "restaurantes.comandas.vacioAyuda": "Cuando falte capturar una, aparecerá aquí.",
   "restaurantes.comandas.forma.transferencia": "Transferencia",

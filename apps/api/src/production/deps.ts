@@ -54,7 +54,7 @@ import { encolarComandaParaPedido } from "@atiende/domain-restaurantes/softresta
 import { crearPuertoNotasDeVoz } from "../routes/verticals/restaurantes/transcripcion-voz.ts";
 import { construirWhatsAppMeta } from "../whatsapp-credenciales/produccion.ts";
 import { construirPuertoPlantillas } from "../mensajeria/puerto-plantillas.ts";
-import { softRestaurantComandaDeps, type SoftRestaurantDeps } from "../routes/verticals/restaurantes/softrestaurant-wiring.ts";
+import { softRestaurantComandaDeps, unidadesDeLaSesion, type SoftRestaurantDeps } from "../routes/verticals/restaurantes/softrestaurant-wiring.ts";
 import { PersistentAuthzAuditSink } from "./authz-audit-sink.ts";
 import { ProductionLlmUsageRepository } from "./llm-usage-repository.ts";
 import { ProductionSaludRepository } from "./salud-repository.ts";
@@ -89,7 +89,7 @@ import {
  */
 /** Handler de restaurantes sobre UNA sesion: tambien encola la comanda de SoftRestaurant de los pedidos
  * creados por WhatsApp (mismo helper y mismo cableado que voz/web en public.ts). Produccion no inyecta
- * puerto ni mapeo propios todavia, asi que usa los valores por omision del cableado. */
+ * puerto ni mapeo propios todavia, asi que usa los valores por omision del cableado. El pedido se confirma y la conexion se suelta antes de llamar al POS (`unidadesDeLaSesion`). */
 export function buildRestaurantesTurnHandlerForSession(
   db: TenantDbSession,
   gateway: NonNullable<AppDeps["llmGateway"]>,
@@ -104,7 +104,7 @@ export function buildRestaurantesTurnHandlerForSession(
     escalatedRole: RESTAURANTES_WHATSAPP_AGENT_ESCALATED_ROLE,
     // Cerebro v2: clasificadores del suelto («¿aparte?», alergia semantica) por su rol con escalera ZDR (actividad clasificacion_whatsapp). Solo corren con cerebro_v2.
     clasificadorRole: RESTAURANTES_WHATSAPP_CLASIFICADOR_ROLE,
-    encolarComanda: (pedido) => encolarComandaParaPedido(softRestaurantComandaDeps(softRestaurantDeps, db, repo), pedido),
+    encolarComanda: (pedido) => encolarComandaParaPedido({ ...softRestaurantComandaDeps(softRestaurantDeps, db), abrirUnidad: unidadesDeLaSesion(softRestaurantDeps, db, repo) }, pedido),
     urlFacturacion: urlFacturacionDeEntorno(),
     // PDF del menu por sucursal (enviar_menu): sin la variable el agente comparte el enlace de la pagina oficial del menu.
     menuPdfBaseUrl: menuPdfBaseDeEntorno(),
@@ -171,7 +171,7 @@ export function soltarAntesDelModelo(gateway: NonNullable<AppDeps["llmGateway"]>
   });
 }
 
-export function buildRealRestaurantesTurnHandler(engine: TenancyEngine, gateway: NonNullable<AppDeps["llmGateway"]>, observabilidad?: ObservabilidadTurno): WhatsAppTurnHandler {
+export function buildRealRestaurantesTurnHandler(engine: TenancyEngine, gateway: NonNullable<AppDeps["llmGateway"]>, observabilidad?: ObservabilidadTurno, softRestaurantDeps: SoftRestaurantDeps = {}): WhatsAppTurnHandler {
   return {
     // Ninguna conexion queda tomada mientras el modelo piensa: la sesion se suelta antes de cada llamada y cada herramienta corre en su propio tramo (mismo rol, claims y RLS), que se
     // confirma entero o se revierte entero. Al volver del modelo, el primer tramo comprueba que el turno siga siendo de este proceso; si otro lo tomo, el turno se corta sin escribir.
@@ -179,7 +179,7 @@ export function buildRealRestaurantesTurnHandler(engine: TenancyEngine, gateway:
       conSesionPorTramos(
         engine,
         { userId: null },
-        ({ db, soltar }) => buildRestaurantesTurnHandlerForSession(db, soltarAntesDelModelo(gateway, soltar), {}, observabilidad).handleInboundMessage(args),
+        ({ db, soltar }) => buildRestaurantesTurnHandlerForSession(db, soltarAntesDelModelo(gateway, soltar), softRestaurantDeps, observabilidad).handleInboundMessage(args),
         {
           alReabrir: async (db) => {
             if (args.sigueVigente && !(await args.sigueVigente(nuevoRepoRestaurantes(db)))) throw new TurnoPerdidoError();

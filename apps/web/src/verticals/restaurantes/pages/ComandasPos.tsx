@@ -250,7 +250,9 @@ export function ComandasPosPage({ apiBaseUrl, token, propertyId, orgSlug, role }
           ? "restaurantes.comandas.motivoCodigo.sucursal"
           : codigo.startsWith("rechazada:")
             ? "restaurantes.comandas.motivoCodigo.rechazada"
-            : "restaurantes.comandas.motivoCodigo.sinRespuesta",
+            : codigo.startsWith("por_confirmar:")
+              ? "restaurantes.comandas.motivoCodigo.porConfirmar"
+              : "restaurantes.comandas.motivoCodigo.sinRespuesta",
     );
 
   return (

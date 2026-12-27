@@ -255,7 +255,7 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
         const promovidos = r.promovidos;
         c.get("postCommitTasks").push(async () => {
           const resumen = await deps.engine.withAppSession({ userId: null }, (db) =>
-            encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db, deps.restaurantesRepo(db)), promovidos),
+            encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db), promovidos),
           );
           logEvent(c, "info", "restaurantes_programados_comanda_encolada", { organizationId, ...resumen });
         });
@@ -407,7 +407,7 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
             logEvent(c, "warn", "restaurantes_programados_aviso_adelanto_fallido", { organizationId, error: err instanceof Error ? err.message : String(err) });
           }
           await deps.engine.withAppSession({ userId: null }, (db) =>
-            encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db, deps.restaurantesRepo(db)), [adelantado]),
+            encolarComandasDePromovidos(softRestaurantComandaDeps(deps, db), [adelantado]),
           );
         });
       }

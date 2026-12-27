@@ -5,7 +5,7 @@ import { randomUUID } from "node:crypto";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { describe, expect, it } from "vitest";
 import {
-  AutopilotoAccesoError, AutopilotoValidacionError, InMemoryAutopilotoRepository, aplicarEstadosSinClic, avanzarDesdePos, confirmarPedidoRecibido, destinoDesdeEstadoPos,
+  AutopilotoAccesoError, AutopilotoValidacionError, InMemoryAutopilotoRepository, aplicarEstadosSinClic, confirmarPedidoRecibido, destinoDesdeEstadoPos,
   devolverHandoffsVencidos, escalarHandoffsSinTomar, escalarSolicitudesVencidas, reponerAgotadosDelDia, resolverSolicitudAprobacion, retenerPedidoGrande, solicitarCancelacion,
   registrarQuejaConPedido, estimarTiempoSucursal,
 } from "../src/autopiloto/index.ts";
@@ -14,6 +14,7 @@ import type { Order } from "../src/types.ts";
 import type { SoftRestaurantPort } from "../src/softrestaurant/types.ts";
 import { createOrder } from "../src/orders.ts";
 import { buildRestaurantFixture } from "./fixtures.ts";
+import { avanzarDesdePos } from "./support/avanzar-desde-pos.ts";
 
 /** Sesion falsa: registra cada emision de notificacion (core.emit_notification) y responde "1 destinatario". */
 class SesionFalsa implements TenantDbSession {
@@ -488,9 +489,9 @@ describe("avance de estados sin clic", () => {
 });
 
 describe("avance desde el POS", () => {
-  function puerto(estado: string, real = true): SoftRestaurantPort {
+  function puerto(estado: string): SoftRestaurantPort {
     return {
-      esReal: real,
+      esReal: true,
       syncCatalog: async () => ({ items: [] }) as never,
       crearComanda: async () => ({ status: "no_disponible", causa: "no_configurado" }) as never,
       obtenerHistorialPorTelefono: async () => [],
@@ -512,12 +513,11 @@ describe("avance desde el POS", () => {
     const t = await montar();
     const { mem } = await t.pedido();
     mem.comanda = { estado: "confirmada", folio: "F-1" };
-    const r = await avanzarDesdePos(t.deps, puerto("en_preparacion"), sucursal);
-    expect(r.avanzadas).toBe(1);
+    expect(await avanzarDesdePos(t.deps, puerto("en_preparacion"), sucursal)).toBe(1);
     expect(mem.status).toBe("preparando");
     expect(t.outbox("order.status.preparando")).toHaveLength(1);
     // Segunda corrida: ya esta preparando y el POS sigue en preparacion: nada.
-    expect((await avanzarDesdePos(t.deps, puerto("en_preparacion"), sucursal)).avanzadas).toBe(0);
+    expect(await avanzarDesdePos(t.deps, puerto("en_preparacion"), sucursal)).toBe(0);
     expect(t.outbox("order.status.preparando")).toHaveLength(1);
   });
 
@@ -536,15 +536,6 @@ describe("avance desde el POS", () => {
     mem.comanda = { estado: "confirmada", folio: "F-3" };
     await avanzarDesdePos(t.deps, puerto("lista"), sucursal);
     expect(mem.status).toBe("en_camino");
-  });
-
-  it("sin adaptador REAL no consulta nada: estado honesto 'requiere API de SoftRestaurant'", async () => {
-    const t = await montar();
-    const { mem } = await t.pedido();
-    mem.comanda = { estado: "confirmada", folio: "F-4" };
-    const r = await avanzarDesdePos(t.deps, puerto("en_preparacion", false), sucursal);
-    expect(r).toEqual({ disponible: true, consultadas: 0, avanzadas: 0, sinAdaptadorReal: true });
-    expect(mem.status).toBe("pending");
   });
 });
 

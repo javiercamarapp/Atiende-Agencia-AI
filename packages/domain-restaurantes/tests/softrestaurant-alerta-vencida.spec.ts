@@ -42,8 +42,8 @@ async function capturaManualHace(store: InMemoryComandaOutboxStore, propertyId: 
   const orderId = crypto.randomUUID();
   const r = await store.encolar({ organizationId: ORG, propertyId, orderId, idempotencyKey: `k-${orderId}`, modo: "activo", payload: PAYLOAD, maxIntentos: 5 });
   if (!r.disponible) throw new Error("no disponible");
-  await store.reclamarPorId(r.fila.id, reloj.ahora, 1000);
-  await store.completar(r.fila.id, { estado: "captura_manual", folio: null, ultimoError: "rechazada:x", proximoIntentoEn: null, alertarCapturaManual: true });
+  const reclamada = await store.reclamarPorId(r.fila.id, reloj.ahora, 1000);
+  await store.completar(r.fila.id, reclamada!.reclamo, { estado: "captura_manual", folio: null, ultimoError: "rechazada:x", proximoIntentoEn: null, alertarCapturaManual: true });
   return r.fila.id;
 }
 

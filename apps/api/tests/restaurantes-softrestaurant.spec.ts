@@ -129,9 +129,10 @@ describe("rutas de staff de SoftRestaurant", () => {
       if (!r.disponible) throw new Error("store no disponible");
       store.ponerModo(organizationId, "activo");
       if (estado !== "pendiente") {
-        await store.reclamarPorId(r.fila.id, new Date(), 1000);
+        const reclamada = await store.reclamarPorId(r.fila.id, new Date(), 1000);
         await store.completar(
           r.fila.id,
+          reclamada!.reclamo,
           estado === "confirmada"
             ? { estado: "confirmada", folio: "T1-000001", ultimoError: null, proximoIntentoEn: null, alertarCapturaManual: false }
             : estado === "fallida"

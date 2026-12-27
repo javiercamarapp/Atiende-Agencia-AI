@@ -37,8 +37,8 @@ async function construir(opciones: { alEmitir?: () => number } = {}) {
     const r = await store.encolar({ organizationId: ctx.organizationId, propertyId, orderId, idempotencyKey: `k-${orderId}`, modo: "activo", payload: PAYLOAD, maxIntentos: 5 });
     if (!r.disponible) throw new Error("store no disponible");
     store.ponerModo(ctx.organizationId, "activo");
-    await store.reclamarPorId(r.fila.id, hace10min, 1000);
-    await store.completar(r.fila.id, { estado: "captura_manual", folio: null, ultimoError: "rechazada:producto_sin_codigo_pos", proximoIntentoEn: null, alertarCapturaManual: true });
+    const reclamada = await store.reclamarPorId(r.fila.id, hace10min, 1000);
+    await store.completar(r.fila.id, reclamada!.reclamo, { estado: "captura_manual", folio: null, ultimoError: "rechazada:producto_sin_codigo_pos", proximoIntentoEn: null, alertarCapturaManual: true });
     return { comandaId: r.fila.id, orderId };
   }
   return { ctx, store, app, emisiones, tick, sembrarCapturaManual, base: `/v1/restaurantes/${ctx.propertyIdA}/admin/softrestaurant` };
