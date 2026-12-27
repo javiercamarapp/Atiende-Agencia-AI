@@ -9,5 +9,6 @@ export function construirPuertoPlantillas(env: Pick<ApiEnv, "whatsappGraphApiVer
   return {
     crear: (accessToken, wabaId, cuerpo) => new MetaTemplateClient({ accessToken, ...version }).crear(wabaId, cuerpo),
     listar: (accessToken, wabaId) => new MetaGraphWhatsAppReader({ accessToken, fetchImpl: fetchConTope, ...version }).plantillas(wabaId),
+    numeros: async (accessToken, wabaId) => (await new MetaGraphWhatsAppReader({ accessToken, fetchImpl: fetchConTope, ...version }).numerosDeWaba(wabaId)).map((n) => n.id),
   };
 }

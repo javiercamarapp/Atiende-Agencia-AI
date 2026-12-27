@@ -16,6 +16,8 @@ import { PLANTILLAS_META, cuerpoCreacionMeta } from "./plantillas-meta.ts";
 export interface PuertoPlantillasMeta {
   crear(accessToken: string, wabaId: string, cuerpo: object): Promise<AltaPlantilla>;
   listar(accessToken: string, wabaId: string): Promise<readonly MetaPlantilla[]>;
+  /** Identificadores (`phone_number_id`) de los numeros de la cuenta: comprueba que un numero escrito a mano es de quien lo escribe. */
+  numeros?(accessToken: string, wabaId: string): Promise<readonly string[]>;
 }
 
 export type DepsPlantillas = Pick<AppDeps, "engine" | "env" | "whatsappMeta" | "plantillasMeta">;
