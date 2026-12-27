@@ -86,6 +86,17 @@ test.describe("restaurantes CFO @humo", () => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`${BASE}/sucursales?${RANGO}&sucursales=${T1},${T2}`);
     await expect(page.getByTestId("cfo-tabla-sucursales")).toBeVisible();
+    if (esMovil(page)) {
+      // En el teléfono la tabla es una lista con el total al pie: mismas cifras.
+      const renglones = page.getByTestId("cfo-tabla-sucursales").getByTestId("renglon-cfo");
+      await expect(renglones).toHaveCount(2);
+      const montos = (await renglones.allInnerTexts()).map((t) => numero(t.match(/\$[\d,]+/g)?.at(-1) ?? null));
+      const total = numero(/\$[\d,]+/.exec(await page.getByTestId("sucursales-total").innerText())?.[0] ?? null);
+      expect(montos.every((m) => m > 0)).toBe(true);
+      expect(Math.abs(total - montos[0]! - montos[1]!)).toBeLessThanOrEqual(1);
+      vigilante.verificar();
+      return;
+    }
     const fila = (id: string) => page.locator(`[data-fila="${id}"]`).first();
     await expect(fila(T1)).toBeVisible();
     await expect(fila(T2)).toBeVisible();
@@ -149,9 +160,12 @@ test.describe("restaurantes CFO @humo", () => {
     await page.goto(`${BASE}/resumen?${RANGO}`);
     // Con las pestañas de CFO-08 registradas ninguna acción queda como texto: todas son enlaces reales.
     await expect(page.getByTestId("hallazgo-accion-sin-enlace")).toHaveCount(0);
-    const primera = page.getByTestId("hallazgo").first();
-    await expect(primera).toContainText("compensaciones de Galerías");
-    await primera.getByTestId("hallazgo-accion").click();
+    // La urgencia alta va primero; la de compensaciones se abre en su renglón.
+    await expect(page.getByTestId("hallazgo").first()).toHaveAttribute("data-urgencia", "alta");
+    const compensaciones = page.getByTestId("hallazgo").filter({ hasText: "compensaciones de Galerías" });
+    const accion = compensaciones.getByTestId("hallazgo-accion");
+    if (!(await accion.isVisible())) await compensaciones.getByRole("button").first().click();
+    await accion.click();
 
     await expect(page).toHaveURL(new RegExp(`/cfo/ventas\\?.*sucursales=${T4}`));
     await expect(page).toHaveURL(/pedidos=1/);
@@ -181,14 +195,14 @@ test.describe("restaurantes CFO @humo", () => {
   test("la exportación (CFO-06) aún no existe en la API simulada: el botón responde con aviso y se oculta, sin romper la pantalla", async ({ page, iniciarSesion }) => {
     await iniciarSesion("restaurantes", "owner");
     await page.goto(`${BASE}/ventas?${RANGO}`);
-    // En el teléfono, comparar, vista y exportar viven dentro de «Filtros».
-    if (esMovil(page)) await page.getByTestId("filtros-mas").click();
+    // Comparar, vista y exportar viven dentro de «Filtros»: globo en escritorio, hoja en el teléfono.
+    await page.getByTestId(esMovil(page) ? "filtros-mas" : "filtros-mas-escritorio").click();
     const excel = page.getByRole("button", { name: "Exportar Excel" });
     await expect(excel).toBeVisible();
     await excel.click();
     await expect(page.getByText("La exportación todavía no está disponible")).toBeVisible();
     await expect(page.getByRole("button", { name: "Exportar Excel" })).toHaveCount(0);
-    if (esMovil(page)) await page.keyboard.press("Escape");
+    await page.keyboard.press("Escape");
     await expect(page.getByTestId("cfo-ventas")).toBeVisible();
   });
 

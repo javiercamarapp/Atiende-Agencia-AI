@@ -149,7 +149,8 @@ function CfoLayoutConAcceso({ apiBaseUrl, token, propertyId, orgSlug, role, capa
                 data-pegada={pegada || undefined}
                 className={cn(
                   "sticky top-[var(--top-h)] z-20 flex min-h-[3.25rem] items-center max-[1179px]:-my-2 max-[860px]:-mx-[14px] max-[860px]:px-[14px] min-[1180px]:-mt-[4.625rem] min-[1180px]:-order-1 min-[1180px]:justify-end",
-                  pegada && "border-b border-border bg-card min-[861px]:px-3",
+                  // Suelta comparte el renglón con el título: su hueco no puede tapar «avisos de los datos».
+                  pegada ? "border-b border-border bg-card min-[861px]:px-3" : "min-[1180px]:pointer-events-none min-[1180px]:[&>*]:pointer-events-auto",
                 )}
               >
                 {pegada && pagina ? (
