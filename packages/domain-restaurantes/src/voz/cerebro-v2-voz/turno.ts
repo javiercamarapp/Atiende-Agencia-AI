@@ -7,6 +7,7 @@
 // seq vea la marca y reciba 409 sin gastar modelo; (2) turno del agente + guardar la respuesta en la MISMA transaccion (el pedido y su respuesta se
 // confirman juntos: si el compare-and-swap pierde, el pedido tambien se revierte); (3) si (2) falla, se libera la marca (mejor esfuerzo; caduca sola).
 import { canonicalizeMexicanPhone } from "../../phone.ts";
+import { redactarTranscripcion } from "../transcripcion.ts";
 import type { CambioHiloVoz, HiloVoz, MensajeHiloVoz, RepositorioHilosVoz, RespuestaVozTurno } from "./hilos.ts";
 import {
   AVISO_VOZ_INICIAL,
@@ -50,6 +51,8 @@ export interface EntradaVozTurno {
   readonly texto?: unknown;
   readonly seq?: unknown;
   readonly aviso_dado?: unknown;
+  /** `true` = el telefono es el que dio la LINEA (caller ID confiable). Ausente o `false` = lo dicto quien llama: sirve para el pedido, pero no identifica a nadie. */
+  readonly telefono_de_linea?: unknown;
 }
 
 export interface EntradaValidada {
@@ -58,6 +61,7 @@ export interface EntradaValidada {
   readonly texto: string;
   readonly seq: number;
   readonly avisoDado: boolean;
+  readonly telefonoDictado: boolean;
 }
 
 export function validarEntradaVoz(entrada: EntradaVozTurno): EntradaValidada {
@@ -75,13 +79,27 @@ export function validarEntradaVoz(entrada: EntradaVozTurno): EntradaValidada {
   if (entrada.aviso_dado !== undefined && entrada.aviso_dado !== null && typeof entrada.aviso_dado !== "boolean") {
     throw new VozTurnoInvalidoError("aviso_dado inválido: solo true o false");
   }
-  return { callId: entrada.call_id, telefono, texto, seq, avisoDado: entrada.aviso_dado === true && seq === 0 && !texto.trim() };
+  if (entrada.telefono_de_linea !== undefined && entrada.telefono_de_linea !== null && typeof entrada.telefono_de_linea !== "boolean") {
+    throw new VozTurnoInvalidoError("telefono_de_linea inválido: solo true o false");
+  }
+  return {
+    callId: entrada.call_id,
+    telefono,
+    // Tarjetas y codigos de seguridad dichos en voz alta se quitan ANTES de guardar el hilo y de llamar al modelo, igual que en la otra ruta de voz. Un texto
+    // fuera del tope no se guarda (se pide por partes), asi que no se procesa.
+    texto: texto.length > MAX_TEXTO_VOZ_CHARS * 2 ? texto : redactarTranscripcion(texto),
+    seq,
+    avisoDado: entrada.aviso_dado === true && seq === 0 && !texto.trim(),
+    telefonoDictado: entrada.telefono_de_linea !== true,
+  };
 }
 
 /** El turno del cerebro (el handler de WhatsApp de restaurantes con el adaptador de voz). */
 export type AgenteVoz = (args: {
   readonly mensajes: readonly MensajeHiloVoz[];
   readonly telefono: string;
+  /** El numero lo dicto quien llama: el turno no puede leer ni tocar datos de su titular. */
+  readonly telefonoDictado: boolean;
   readonly callId: string;
   readonly turno: number;
 }) => Promise<{ readonly reply: string; readonly orderId: string | null }>;
@@ -244,7 +262,7 @@ export async function turnoVoz(entrada: EntradaVozTurno, deps: DepsTurnoVoz): Pr
   try {
     return await deps.enTransaccion(async (tx) => {
       const mensajes: MensajeHiloVoz[] = [...hilo.mensajes, { role: "user", content: texto }];
-      const res = await tx.agente({ mensajes, telefono: e.telefono, callId: e.callId, turno });
+      const res = await tx.agente({ mensajes, telefono: e.telefono, telefonoDictado: e.telefonoDictado, callId: e.callId, turno });
       const pedidoId = res.orderId ?? hilo.pedidoId;
       // Fallo del proveedor del modelo (texto fijo de problema tecnico): al 2.º seguido se deriva a una persona y se cierra.
       const fallo = !res.orderId && FALLO_PROVEEDOR.test(res.reply);

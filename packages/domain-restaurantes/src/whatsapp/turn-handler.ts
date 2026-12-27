@@ -29,6 +29,9 @@ export interface WhatsAppTurnHandler {
     /** Turno ASINCRONO (cerebro v2 / `WHATSAPP_TURNO_ASINCRONO`): Meta ya recibio su 200 y la fase B corre con la vida extendida de la funcion. Con la marca
      * el tope del turno es SOLO `finTurnoMs` (el presupuesto corto por omision, pensado para el camino sincrono de 30 s, no aplica). Ausente = como siempre. */
     readonly turnoAsincrono?: true;
+    /** Voz: el telefono solo lo dicto quien llama (la linea no lo dio). El turno atiende igual, pero las herramientas no leen ni tocan nada del titular de ese
+     * numero (ver `AgentToolContext.phoneDeclared`). Lo fija el servidor, nunca el modelo. */
+    readonly telefonoDictado?: boolean;
     /** Prueba del dueno en el panel (NO el webhook): `preview` corre las herramientas SIN efectos (pedido simulado, sin avisos).
      * Lo fija solo el servidor desde la ruta de preview; nunca sale de un argumento del modelo ni del cliente de WhatsApp. */
     readonly modo?: "real" | "preview";
