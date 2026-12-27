@@ -24,6 +24,7 @@ import { BuscadorGlobal, type BuscadorGlobalProps } from "./navegacion/BuscadorG
 import { Prensa } from "./vivo/Prensa";
 import { Drawer } from "./ui/drawer";
 import { cn } from "../lib/utils";
+import { useEntradaUnica } from "../lib/entrada-unica";
 
 export const VERTICAL_SHELL_MAIN_ID = "contenido-principal";
 
@@ -478,6 +479,7 @@ export function VerticalShell({
 
   const pie = [...(sidebarPie ?? []), ...(adminHref ? [{ label: t("shell.administracionAtiende"), to: adminHref, icon: ShieldCheck }] : [])];
   const mainRef = React.useRef<HTMLElement>(null);
+  const entrada = useEntradaUnica(pathname);
   // Una pantalla sin encabezado propio recibe el del marco (un solo nivel 1 siempre).
   const [sinH1, setSinH1] = React.useState(false);
   // Titulo de la propia pagina: nombra el encabezado movil cuando la ruta no esta en el menu del rol.
@@ -595,7 +597,7 @@ export function VerticalShell({
               </div>
             ) : null}
             <div ref={ranuraAvisos.refShell} data-testid="ranura-avisos-shell" className="empty:hidden" />
-            <div key={pathname} className="sk-pagina anim">
+            <div key={pathname} className={cn("sk-pagina", entrada.animar && "anim")} onPointerDownCapture={entrada.terminar} onKeyDownCapture={entrada.terminar}>
               <TituloBarraContext.Provider value={fijarTitulo}>
                   <MarcoShellContext.Provider value={marco}>
                     <GrupoNavContext.Provider value={activo?.grupo ?? null}>
