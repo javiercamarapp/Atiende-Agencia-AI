@@ -95,7 +95,9 @@ function Vista({ s, recibidoAt, sinConexion }: { readonly s: Seguimiento; readon
       : t(`restaurantes.seguimiento.titulo.${s.paso}`);
   const donde = s.conProblema
     ? t("restaurantes.seguimiento.problema")
-    : s.paso !== "en_camino"
+    : s.demostracion
+      ? t("restaurantes.seguimiento.demostracion.nota")
+      : s.paso !== "en_camino"
       ? t("restaurantes.seguimiento.ubicacion.antes")
       : u
         ? t("restaurantes.seguimiento.ubicacion.hace", { tiempo: textoAntiguedad(u.antiguedadS + desdeConsulta) })
@@ -117,7 +119,7 @@ function Vista({ s, recibidoAt, sinConexion }: { readonly s: Seguimiento; readon
             <h1 className="m-0 !text-left font-display text-2xl font-semibold leading-tight text-foreground [overflow-wrap:anywhere]">{titulo}</h1>
             <p className="m-0 mt-1 text-sm text-muted-foreground" data-testid="seguimiento-donde">{donde}</p>
           </div>
-          {s.conProblema ? null : <LlegadaEstimada llegada={llegada} />}
+          {s.conProblema ? null : <LlegadaEstimada llegada={llegada} demostracion={s.demostracion} />}
           <Avance s={s} />
           {sinConexion ? <p role="status" className="m-0 rounded-lg bg-warning-tint px-3 py-2 text-sm text-warning">{t("restaurantes.seguimiento.sinConexion")}</p> : null}
         </section>
@@ -134,14 +136,14 @@ function Vista({ s, recibidoAt, sinConexion }: { readonly s: Seguimiento; readon
       </div>
 
       <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-muted-foreground">
-        <p className="m-0">{t(s.demostracion ? "restaurantes.seguimiento.demostracion.nota" : "restaurantes.seguimiento.privacidad")}</p>
+        <p className="m-0">{t("restaurantes.seguimiento.privacidad")}</p>
         <AtiendeWordmark markClassName="h-4 w-auto" className="[&>span]:text-sm" />
       </footer>
     </main>
   );
 }
 
-function LlegadaEstimada({ llegada }: { readonly llegada: ReturnType<typeof llegadaDe> }) {
+function LlegadaEstimada({ llegada, demostracion }: { readonly llegada: ReturnType<typeof llegadaDe>; readonly demostracion: boolean }) {
   const t = useT(restaurantesSeguimiento);
   const hora = "iso" in llegada ? horaEsMx(llegada.iso) : "";
   const [valor, nota] =
@@ -156,7 +158,7 @@ function LlegadaEstimada({ llegada }: { readonly llegada: ReturnType<typeof lleg
     <div data-testid="seguimiento-llegada">
       <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.seguimiento.llegada")}</p>
       <p className={cn("m-0 text-xl font-semibold tabular-nums", llegada.tipo === "sin_dato" ? "text-muted-foreground" : "text-foreground")}>{valor}</p>
-      <p className="m-0 text-xs text-muted-foreground">{nota}</p>
+      {demostracion ? null : <p className="m-0 text-xs text-muted-foreground">{nota}</p>}
     </div>
   );
 }
