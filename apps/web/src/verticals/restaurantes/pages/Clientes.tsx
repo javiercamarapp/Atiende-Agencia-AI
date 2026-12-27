@@ -177,8 +177,8 @@ export function ClientesListPage({ apiBaseUrl, token, propertyId, orgSlug, role 
                 {t("restaurantes.clientes.importar")}
               </Button>
             )}
-            {/* R-17: exporta TODOS los clientes que coinciden con la búsqueda vigente (no solo los 50 en pantalla). Solo owner/admin. */}
-            <BotonExportar role={role} token={token} urlPara={(formato) => urlExportarClientes(apiBaseUrl, propertyId, formato, search || undefined)} />
+            {/* R-17: exporta TODOS los clientes que coinciden con la búsqueda y los filtros vigentes (no solo los 50 en pantalla). Solo owner/admin. */}
+            <BotonExportar role={role} token={token} urlPara={(formato) => urlExportarClientes(apiBaseUrl, propertyId, formato, { search: search || undefined, ...filtrosActivos })} />
           </>
         }
       />
