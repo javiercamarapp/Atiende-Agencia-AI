@@ -3,7 +3,7 @@
 // PR-4 del plan de diseno-ux: `useVerticalSession` unifica la sesion que cada
 // *Shell.tsx repetia (lectura persistida, SESSION_EXPIRED_EVENT por vertical,
 // sucursales, sucursal activa persistida, organizacion/rol, logout limpio).
-import { act } from "react";
+import { act, useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useVerticalSession, type VerticalSession, type VerticalSessionAdapter, type VerticalBranch } from "../src/lib/useVerticalSession.ts";
 import { SESSION_EXPIRED_EVENT } from "../src/lib/authed-fetch.ts";
@@ -35,8 +35,8 @@ let onRequireLogin: ReturnType<typeof vi.fn>;
 let ultimo: VerticalSession | undefined;
 let rendered: RenderedComponent | undefined;
 
-function Sonda({ orgSlug = "demo" }: { orgSlug?: string }) {
-  ultimo = useVerticalSession({ adapter, apiBaseUrl: "https://api.test", orgSlug, onRequireLogin });
+function Sonda({ orgSlug = "demo", ruta }: { orgSlug?: string; ruta?: string }) {
+  ultimo = useVerticalSession({ adapter, apiBaseUrl: "https://api.test", orgSlug, onRequireLogin, ruta });
   return null;
 }
 
@@ -229,5 +229,61 @@ describe("useVerticalSession", () => {
     });
     expect(consola).not.toHaveBeenCalled();
     consola.mockRestore();
+  });
+
+  describe("al cambiar de pantalla con el marco montado", () => {
+    let cambiar: (ruta: string) => void = () => undefined;
+    function ConRuta() {
+      const [ruta, setRuta] = useState("/a");
+      cambiar = setRuta;
+      return <Sonda ruta={ruta} />;
+    }
+    const fases: string[] = [];
+    async function abrir() {
+      storage.setItem(SESSION_KEY, JSON.stringify(SESSION));
+      rendered = renderComponent(<ConRuta />);
+      await act(async () => {
+        await flushMicrotasks();
+      });
+      fases.length = 0;
+    }
+    async function ir(ruta: string) {
+      act(() => cambiar(ruta));
+      fases.push(ultimo!.fase);
+      await act(async () => {
+        await flushMicrotasks();
+      });
+      fases.push(ultimo!.fase);
+    }
+
+    it("relee las sucursales sin volver a la carga, y con la misma lista conserva la referencia", async () => {
+      await abrir();
+      const antes = ultimo!.fase === "listo" ? ultimo!.branches : null;
+      fetchBranches.mockResolvedValue(BRANCHES.map((b) => ({ ...b })));
+      await ir("/b");
+      expect(fetchBranches).toHaveBeenCalledTimes(2);
+      expect(fases).toEqual(["listo", "listo"]);
+      expect(ultimo!.fase === "listo" && ultimo!.branches).toBe(antes);
+      fetchBranches.mockResolvedValue([{ propertyId: "p1", name: "Centro nuevo" }]);
+      await ir("/c");
+      expect(ultimo!.fase === "listo" && ultimo!.activeBranch.name).toBe("Centro nuevo");
+    });
+
+    it("toma el token renovado, y un fallo al releer no tira la pantalla", async () => {
+      await abrir();
+      storage.setItem(SESSION_KEY, JSON.stringify({ ...SESSION, token: "tok-2" }));
+      fetchBranches.mockRejectedValue(new Error("red"));
+      await ir("/b");
+      expect(ultimo!.fase === "listo" && ultimo!.session.token).toBe("tok-2");
+      expect(fases).toEqual(["listo", "listo"]);
+    });
+
+    it("si la sesión se cerró en otra pestaña, manda a iniciar sesión", async () => {
+      await abrir();
+      storage.removeItem(SESSION_KEY);
+      await ir("/b");
+      expect(ultimo!.fase).toBe("sin-sesion");
+      expect(onRequireLogin).toHaveBeenCalledTimes(1);
+    });
   });
 });
