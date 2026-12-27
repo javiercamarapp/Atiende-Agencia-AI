@@ -60,6 +60,7 @@ import {
 } from "../lib/customers-client.ts";
 import type { CustomerDetail, DomicilioFicha, FichaCliente, GustoFicha, MetricasCliente, PoliticaReincidencia, TipoGusto } from "../lib/customers-client.ts";
 import { esEnlaceDeMapa } from "../lib/enlace-mapa.ts";
+import { useFotosCatalogo } from "../lib/use-fotos-catalogo.ts";
 import { CUSTOMER_TIER_META, CUSTOMER_TIER_TONES, ORDER_STATUS_TONES, tierBadgeClase } from "../lib/status-tones.ts";
 import { fetchBranches } from "../dashboard-client.ts";
 import { ORDER_STATUS_LABELS } from "../lib/orders-client.ts";
@@ -291,15 +292,17 @@ function FichaBasica({ detalle }: { readonly detalle: CustomerDetail }) {
 const SUELE_PEDIR = 3;
 
 /** Los platillos que más se repiten en los pedidos que llegaron con la ficha (sin cancelados ni no recogidos). Uno por pedido: pedir seis de golpe no es costumbre. */
-export function platillosRepetidos(pedidos: FichaCliente["orders"]): { readonly de: number; readonly filas: readonly { readonly nombre: string; readonly veces: number }[] } {
+export function platillosRepetidos(pedidos: FichaCliente["orders"]): { readonly de: number; readonly filas: readonly { readonly nombre: string; readonly veces: number; readonly id?: string }[] } {
   const cumplidos = pedidos.filter((p) => !NO_CUMPLIDO.has(p.status) && p.items.length > 0);
   const veces = new Map<string, number>();
+  const ids = new Map<string, string>();
+  for (const p of cumplidos) for (const i of p.items) if (i.id && !ids.has(i.name)) ids.set(i.name, i.id);
   for (const p of cumplidos) for (const n of new Set(p.items.map((i) => i.name))) veces.set(n, (veces.get(n) ?? 0) + 1);
-  const filas = [...veces].map(([nombre, v]) => ({ nombre, veces: v })).filter((x) => x.veces > 1).sort((a, b) => b.veces - a.veces || (a.nombre < b.nombre ? -1 : 1));
+  const filas = [...veces].map(([nombre, v]) => ({ nombre, veces: v, ...(ids.has(nombre) ? { id: ids.get(nombre)! } : {}) })).filter((x) => x.veces > 1).sort((a, b) => b.veces - a.veces || (a.nombre < b.nombre ? -1 : 1));
   return { de: cumplidos.length, filas: filas.slice(0, SUELE_PEDIR) };
 }
 
-function LoQueSuelePedir({ pedidos }: { readonly pedidos: FichaCliente["orders"] }) {
+function LoQueSuelePedir({ pedidos, fotos }: { readonly pedidos: FichaCliente["orders"]; readonly fotos: Readonly<Record<string, string>> }) {
   const t = useT(restaurantesClienteFicha);
   const { de, filas } = platillosRepetidos(pedidos);
   if (filas.length === 0) return null;
@@ -309,7 +312,7 @@ function LoQueSuelePedir({ pedidos }: { readonly pedidos: FichaCliente["orders"]
       <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-3" data-testid="suele-pedir">
         {filas.map((x) => (
           <li key={x.nombre} className="flex min-w-0 items-center gap-3">
-            <FotoPlatillo src={null} nombre={x.nombre} />
+            <FotoPlatillo src={(x.id && fotos[x.id]) || null} nombre={x.nombre} />
             <span className="min-w-0">
               <span className="block truncate text-ui font-semibold text-foreground" title={x.nombre}>
                 {x.nombre}
@@ -324,6 +327,7 @@ function LoQueSuelePedir({ pedidos }: { readonly pedidos: FichaCliente["orders"]
 }
 
 function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly ficha: FichaCliente; readonly puedeAdministrar: boolean; readonly ejecutar: Ejecutar; readonly api: Api }) {
+  const fotos = useFotosCatalogo(api.apiBaseUrl, api.token, api.propertyId);
   const t = useT(restaurantesClienteFicha);
   const { confirmar, dialogo } = useConfirm();
   const { customer, reliability } = ficha;
@@ -407,7 +411,7 @@ function FichaCompleta({ ficha, puedeAdministrar, ejecutar, api }: { readonly fi
         </CardContent>
       </Card>
 
-      <LoQueSuelePedir pedidos={ficha.orders} />
+      <LoQueSuelePedir pedidos={ficha.orders} fotos={fotos} />
 
       <Rejilla cols="g2">
       <Pila>
