@@ -25,6 +25,8 @@ import type { AppDeps } from "../../../deps.ts";
 import { parseBranchId, resolveEffectivePropertyIds } from "./admin-scope.ts";
 import { softRestaurantComandaDeps, softRestaurantStoreFor } from "./softrestaurant-wiring.ts";
 
+const ENVIO_REVISADO_NO_DISPONIBLE = "Marcar el envío como revisado todavía no está disponible en esta base.";
+
 /** Canal, propina y hora de recogida (migracion 031). `null` en los tres cuando la base aun no esta migrada o
  * el pedido es anterior: los listados no seleccionan esas columnas, se leen aparte con SAVEPOINT. */
 async function pickupInfoByOrder(repo: RestaurantesRepository, organizationId: string, orders: readonly Order[]): Promise<ReadonlyMap<string, OrderPickupInfo>> {
@@ -96,7 +98,7 @@ function serializeOrder(o: Order, minima: boolean, pickup?: OrderPickupInfo, sch
     estimatedDeliveryAt: o.estimatedDeliveryAt,
     incidentNote: o.incidentNote,
     // Migracion 115: cargo de envio por distancia YA incluido en `total` (monto, km y si llevo el recargo por lluvia). `null` sin envio cobrado.
-    envio: envio ? { monto: envio.monto, distanciaKm: envio.distanciaKm, conLluvia: envio.conLluvia } : null,
+    envio: envio ? { monto: envio.monto, distanciaKm: envio.distanciaKm, conLluvia: envio.conLluvia, ...(envio.porRevisar ? { porRevisar: true } : {}) } : null,
   };
 }
 
@@ -589,6 +591,31 @@ export function restaurantesAdminOrdersRoutes(deps: AppDeps): Hono<CoreAuthHonoE
     }
     const notifications = await repo.listStaffOrderNotifications(organizationId, propertyIds, { unacknowledgedOnly, limit });
     return c.json({ notifications: notifications.map(serializeStaffNotification) });
+  });
+
+  // Migracion 209: se cancelo el pedido que pagaba el viaje de este; una persona ya decidio si cobra el envio y quita la marca. El total no se toca aqui.
+  app.post("/v1/restaurantes/:propertyId/admin/orders/:orderId/envio-revisado", async (c) => {
+    assertVerticalRole(c, MANAGER_ROLES);
+    const repo = deps.restaurantesRepo(c.get("db"));
+    const organizationId = c.get("organizationId");
+    const orderId = c.req.param("orderId");
+    const order = await repo.findOrderById(organizationId, orderId);
+    if (!order) throw Errors.notFound("Pedido no encontrado.");
+    const scope = await resolveEffectivePropertyIds(deps, c, organizationId, null);
+    if (scope !== null && !scope.includes(order.propertyId)) throw Errors.forbidden("No tienes acceso a este pedido.");
+    if (!repo.marcarEnvioRevisado) throw Errors.serviceUnavailable(ENVIO_REVISADO_NO_DISPONIBLE);
+    let habia: boolean;
+    try {
+      habia = await repo.marcarEnvioRevisado(organizationId, orderId);
+    } catch (err) {
+      if (err instanceof RestaurantesConfigUnavailableError) throw Errors.serviceUnavailable(ENVIO_REVISADO_NO_DISPONIBLE);
+      throw err;
+    }
+    if (habia) {
+      logEvent(c, "info", "restaurantes_admin_pedido_envio_revisado", { actorUserId: c.get("userId"), organizationId, orderId });
+      await repo.registrarAuditoria({ organizationId, actorUserId: c.get("userId"), action: "pedido.envio_revisado", entityType: "pedido", entityId: orderId, campo: "envio", antes: "por revisar", despues: "revisado" });
+    }
+    return c.json({ ok: true });
   });
 
   app.post("/v1/restaurantes/:propertyId/admin/order-notifications/:notificationId/acknowledge", async (c) => {

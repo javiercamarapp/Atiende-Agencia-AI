@@ -107,7 +107,13 @@ export interface OrderSummary {
   readonly promovidoAt?: string | null;
   /** Migración 115: envío por distancia cobrado en el pedido (YA incluido en `total`). `null`/ausente sin envío, en pedidos anteriores,
    * de sucursales sin tarifa o contra una base sin migrar. */
-  readonly envio?: { readonly monto: number; readonly distanciaKm: number; readonly conLluvia: boolean } | null;
+  readonly envio?: {
+    readonly monto: number;
+    readonly distanciaKm: number;
+    readonly conLluvia: boolean;
+    /** Migración 209: se canceló el pedido que pagaba el viaje de este. El equipo decide si cobra el envío; el total no cambia solo. */
+    readonly porRevisar?: boolean;
+  } | null;
 }
 
 export interface OrderListFilter {
@@ -246,6 +252,11 @@ export async function assignRepartidor(
   if (estimatedDeliveryAt !== undefined) payload.estimatedDeliveryAt = estimatedDeliveryAt;
   const body = await sendJson<{ order: OrderSummary }>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/orders/${orderId}/assign-repartidor`, token, "PATCH", payload);
   return body.order;
+}
+
+/** El equipo ya decidió qué hacer con el envío de un pedido cuyo viaje pagaba otro que se canceló: quita la marca. */
+export async function marcarEnvioRevisado(fetchImpl: typeof fetch, apiBaseUrl: string, token: string, propertyId: string, orderId: string): Promise<void> {
+  await sendJson<{ ok: true }>(fetchImpl, `${apiBaseUrl}/v1/restaurantes/${propertyId}/admin/orders/${orderId}/envio-revisado`, token, "POST", {});
 }
 
 /** Repartidor sugerido por el servidor (carga y tiempo sin recibir pedido). Solo lectura: asignar sigue siendo `assignRepartidor`. */

@@ -47,6 +47,7 @@ export const restaurantesAuditoria = {
   "restaurantes.auditoria.accion.configuracion.conocimiento_eliminado": "Conocimiento eliminado",
   "restaurantes.auditoria.accion.pedido.marcado_falso": "Pedido marcado como falso",
   "restaurantes.auditoria.accion.pedido.desmarcado_falso": "Se quitó la marca de pedido falso",
+  "restaurantes.auditoria.accion.pedido.envio_revisado": "Envío revisado",
   "restaurantes.auditoria.accion.pedido.pago_transferencia_verificado": "Transferencia verificada",
   "restaurantes.auditoria.accion.pedido.pago_transferencia_no_llego": "Transferencia que no llegó",
   "restaurantes.auditoria.accion.pedido.cancelado": "Pedido cancelado",
