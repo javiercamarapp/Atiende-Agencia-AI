@@ -43,6 +43,8 @@ export function canonicalizeMexicanPhone(phone: string): string | null {
   if (phone.trim().startsWith("00") && digits.startsWith("0052")) return canonicalizeMexicanPhone(`+${digits.slice(2)}`);
   if (digits.length === 12 && digits.startsWith("52")) return digits.slice(2);
   if (digits.length === 13 && digits.startsWith("521")) return digits.slice(3);
+  // «+52 044 999 123 4567»: asi quedaron muchos contactos guardados cuando el celular llevaba prefijo de marcacion.
+  if (/^52(?:01|04[45])\d{10}$/.test(digits)) return digits.slice(-10);
   return null;
 }
 

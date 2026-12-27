@@ -35,7 +35,7 @@ describe("clave de un número de otro país", () => {
   });
 
   it("México conserva su clave de 10 dígitos en todas sus formas", () => {
-    for (const forma of ["9841234567", "+529841234567", "+5219841234567", "5219841234567", "0052 984 123 4567", "044 984 123 4567", "01 984 123 4567"]) expect(normalizePhone(forma), forma).toBe("9841234567");
+    for (const forma of ["9841234567", "+529841234567", "+5219841234567", "5219841234567", "0052 984 123 4567", "044 984 123 4567", "01 984 123 4567", "+52 044 984 123 4567", "+52 01 984 123 4567"]) expect(normalizePhone(forma), forma).toBe("9841234567");
   });
 
   it("la lada ficticia 000 de la demostración no es un prefijo internacional", () => {

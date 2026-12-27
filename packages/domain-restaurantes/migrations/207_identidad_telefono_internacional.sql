@@ -28,6 +28,8 @@ as $$
            when char_length(x.d) < 7 then btrim(p_telefono)
            -- Mexico: 10 digitos, 52 + 10 o 521 + 10. Con prefijo internacional, 10 digitos en total son de otro pais.
            when x.d ~ '^(52|521)?[0-9]{10}$' and not (x.internacional and char_length(x.d) = 10) then right(x.d, 10)
+           -- «+52 044 999 123 4567»: lada de pais y ademas el prefijo de marcacion de antes.
+           when x.d ~ '^52(01|044|045)[0-9]{10}$' then right(x.d, 10)
            when x.internacional then '+' || x.d
            when char_length(x.d) < 10 then x.d
            when x.d like '0%' then right(x.d, 10)
