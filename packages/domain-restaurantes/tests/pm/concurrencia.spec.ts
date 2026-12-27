@@ -122,7 +122,7 @@ describe("E.10 WhatsApp: reintentos y mensajes simultáneos", () => {
     falla = false;
     const r = await handleInboundWhatsAppMessage(f.repo, handler, args);
     expect(r.ok).toBe(true);
-    expect(r.reply).toBe("vi 2"); // el mensaje del usuario quedó guardado en el primer intento; el reintento no lo pierde
+    expect(r.reply).toBe("vi 1"); // el mensaje del usuario quedó guardado en el primer intento; el reintento no lo pierde ni lo repite
   });
 });
 

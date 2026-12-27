@@ -23,7 +23,7 @@ import { describe, expect, it } from "vitest";
 import { handleInboundWhatsAppMessage } from "../src/whatsapp/inbound.ts";
 import { PostgresRestaurantesRepository } from "../src/postgres-repository.ts";
 import type { WhatsAppTurnHandler } from "../src/whatsapp/turn-handler.ts";
-import { AbortAwareFakeSession } from "./support/aborting-fake-session.ts";
+import { AbortAwareFakeSession, reglasDeHilo } from "./support/aborting-fake-session.ts";
 
 function genericPostgresError(): Error & { code: string } {
   // No hace falta que sea un SQLSTATE reconocido -- el punto es que el `catch` de
@@ -48,10 +48,9 @@ describe("handleInboundWhatsAppMessage (restaurantes) — SAVEPOINT alrededor de
     const session = new AbortAwareFakeSession([
       { match: /select restaurantes\.claim_whatsapp_message/, respond: () => [{ claim_whatsapp_message: true }] },
       { match: /select restaurantes\.claim_whatsapp_conversation/, respond: () => [{ claim_whatsapp_conversation: true }] },
-      { match: /select restaurantes\.append_whatsapp_user_message_once/, respond: () => [] },
+      ...reglasDeHilo(),
       // Cliente nunca visto -- `lookupCustomer` corta ahí, sin más consultas.
       { match: /select id, organization_id, phone, name, order_count from restaurantes\.customers/, respond: () => [] },
-      { match: /select restaurantes\.whatsapp_append_turn/, respond: () => [] },
       // El paso que revienta -- DESPUÉS de que el turno completo ya produjo una
       // respuesta y se guardó en el historial.
       { match: /select restaurantes\.enqueue_messaging_outbox/, respond: () => genericPostgresError() },
@@ -121,12 +120,11 @@ describe("handleInboundWhatsAppMessage (restaurantes) — tope por remitente con
     return [
       { match: /select restaurantes\.claim_whatsapp_message/, respond: () => [{ claim_whatsapp_message: true }] },
       { match: /select restaurantes\.claim_whatsapp_conversation/, respond: () => [{ claim_whatsapp_conversation: true }] },
-      { match: /select restaurantes\.append_whatsapp_user_message_once/, respond: () => [] },
+      ...reglasDeHilo(),
       { match: /consume_api_rate_limit/, respond: consume },
       { match: /select id, organization_id, phone, name, order_count from restaurantes\.customers/, respond: () => [] },
       // Cliente 360: la memoria del cliente llega por la funcion de sistema; cliente nuevo = sin memoria.
       { match: /select restaurantes\.cliente_memoria/, respond: () => [{ r: null }] },
-      { match: /select restaurantes\.whatsapp_append_turn/, respond: () => [] },
       { match: /select restaurantes\.enqueue_messaging_outbox/, respond: () => [] },
       { match: /select restaurantes\.finish_whatsapp_message/, respond: () => [] },
       { match: /select 1/, respond: () => [] },

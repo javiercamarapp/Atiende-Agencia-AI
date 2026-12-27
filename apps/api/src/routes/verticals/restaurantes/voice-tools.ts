@@ -31,6 +31,7 @@
 // de colgar), los 3 vía x-atiende-tool-secret, está probado explícitamente en
 // apps/api/tests/voice-order-closed-loop.spec.ts.
 import { Hono } from "hono";
+import { sesionConConsultasExternas } from "@atiende/db";
 import type { Context } from "hono";
 import { atiendeClientes, canonicalizeMexicanPhone, confirmaDatoDelCliente, consumeRateLimit, crearHookAgregados, INTENTOS_DATO_POR_LLAMADA, INTENTOS_DATO_POR_TELEFONO_AL_DIA, invokeAgentTool, MAX_DATO_CHARS, OrderValidationError } from "@atiende/domain-restaurantes";
 import type { TenantDbSession } from "@atiende/core-tenancy";
@@ -90,7 +91,8 @@ export async function runVoiceToolRoute(
   options: VoiceToolRouteOptions,
   exec: (args: { repo: RestaurantesRepository; db: TenantDbSession; org: { id: string }; caller: VoiceCaller; toolCtx: AgentToolContext }) => Promise<Response>,
 ): Promise<Response> {
-  return deps.engine.withAppSession({ userId: null }, async (db) => {
+  // Cotizar a domicilio puede medir la ruta con un servicio externo: la peticion se revierte, mide SIN conexion y se repite con el dato.
+  return sesionConConsultasExternas(deps.engine, { userId: null }, async (db) => {
     const repo = deps.restaurantesRepo(db);
     const org = await resolveOrganizationOrNotFound(repo, orgSlug);
     const auth = await authenticateVoiceTool(deps, c, repo, org, { tool: options.tool, accept: options.accept });

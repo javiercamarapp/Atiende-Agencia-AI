@@ -4,8 +4,10 @@
 // de grabacion, el silencio, los cierres sin modelo y la limpieza para TTS.
 //
 // Transacciones: (1) leer + decidir + marcar «en proceso» (o guardar la respuesta sin modelo) y confirmar, para que un reintento concurrente del mismo
-// seq vea la marca y reciba 409 sin gastar modelo; (2) turno del agente + guardar la respuesta en la MISMA transaccion (el pedido y su respuesta se
-// confirman juntos: si el compare-and-swap pierde, el pedido tambien se revierte); (3) si (2) falla, se libera la marca (mejor esfuerzo; caduca sola).
+// seq vea la marca y reciba 409 sin gastar modelo; (2) turno del agente POR TRAMOS (sin transaccion mientras el modelo piensa; cada herramienta confirma la suya) y guardar la
+// respuesta con compare-and-swap. Cada tramo comprueba antes que la marca siga siendo la suya: una llamada que ya avanzo no recibe un pedido tarde. Si el pedido se creo y la
+// respuesta no se pudo guardar, el reintento del mismo seq no lo duplica (estado del pedido de la llamada + llave por turno); (3) si (2) falla, se libera la marca (mejor
+// esfuerzo; caduca sola).
 import { canonicalizeMexicanPhone } from "../../phone.ts";
 import { redactarConversacion, redactarTranscripcion } from "../transcripcion.ts";
 import type { CambioHiloVoz, HiloVoz, MensajeHiloVoz, RepositorioHilosVoz, RespuestaVozTurno } from "./hilos.ts";
@@ -106,6 +108,8 @@ export type AgenteVoz = (args: {
   readonly telefonoDictado: boolean;
   readonly callId: string;
   readonly turno: number;
+  /** ¿La llamada sigue esperando ESTE turno? Lo pregunta cada tramo que se abre despues de esperar al modelo; si no, el turno se corta sin escribir nada mas. */
+  readonly sigueVigente: (hilos: RepositorioHilosVoz) => Promise<boolean>;
 }) => Promise<{ readonly reply: string; readonly orderId: string | null }>;
 
 /** Lo disponible DENTRO de una transaccion de sistema. */
@@ -131,7 +135,7 @@ export const LIMITES_VOZ_DEFECTO: LimitesVoz = { porLlamadaPorMinuto: 30, porTel
 export interface DepsTurnoVoz {
   readonly organizationId: string;
   readonly propertyId: string | null;
-  /** Abre UNA transaccion de sistema, corre `fn` y la confirma (o la revierte si `fn` lanza). */
+  /** Abre una sesion de sistema, corre `fn` y la confirma (o la revierte si `fn` lanza). Dentro, `agente` la suelta mientras espera al modelo: lo escrito antes queda confirmado. */
   enTransaccion<T>(fn: (tx: TransaccionVoz) => Promise<T>): Promise<T>;
   readonly ahora?: () => Date;
   readonly limites?: LimitesVoz;
@@ -281,7 +285,7 @@ export async function turnoVoz(entrada: EntradaVozTurno, deps: DepsTurnoVoz): Pr
   try {
     return await deps.enTransaccion(async (tx) => {
       const mensajes: MensajeHiloVoz[] = [...limpio.hilo, { role: "user", content: limpio.texto }];
-      const res = await tx.agente({ mensajes, telefono: e.telefono, telefonoDictado: e.telefonoDictado, callId: e.callId, turno });
+      const res = await tx.agente({ mensajes, telefono: e.telefono, telefonoDictado: e.telefonoDictado, callId: e.callId, turno, sigueVigente: async (hilos) => (await hilos.leer(organizationId, e.callId))?.version === versionMarcada });
       const pedidoId = res.orderId ?? hilo.pedidoId;
       // Fallo del proveedor del modelo (texto fijo de problema tecnico): al 2.º seguido se deriva a una persona y se cierra.
       const fallo = !res.orderId && FALLO_PROVEEDOR.test(res.reply);
@@ -307,7 +311,7 @@ export async function turnoVoz(entrada: EntradaVozTurno, deps: DepsTurnoVoz): Pr
         enProcesoDesde: null,
         ahora: ahora(),
       });
-      // Otra peticion movio el hilo mientras el modelo pensaba: se revierte TODO (incluido el pedido) y el worker reintenta.
+      // Otra peticion movio el hilo mientras el modelo pensaba: esta respuesta se descarta y el worker reintenta.
       if (!ok) throw new VozTurnoConflictoError("otra petición de la misma llamada se adelantó");
       return respuesta;
     });

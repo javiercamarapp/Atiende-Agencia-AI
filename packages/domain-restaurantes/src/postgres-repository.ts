@@ -26,7 +26,7 @@ import {
 } from "./clientes-procedencia.ts";
 import type { MedirRutaKm } from "./ruta-google.ts";
 import type { TenantDbSession } from "@atiende/core-tenancy";
-import { emitirNotificacion, isMigrationPendingError, runWithSavepointFallback } from "@atiende/db";
+import { emitirNotificacion, isMigrationPendingError, runWithSavepointFallback, soltarSesion } from "@atiende/db";
 import * as cliente360 from "./cliente-360/postgres.ts";
 import type { CustomerAddressChanges, CustomerPolicy, CustomerProfilePatch, OrderClosureInput, PreferenceAction } from "./cliente-360/types.ts";
 import type { OrderFlowContext, OrderFlowSnapshot, OrderFlowState, OrderFlowWriteResult } from "./agent-tools/order-flow.ts";
@@ -1327,6 +1327,19 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
     return rows[0]?.claim_whatsapp_conversation === true;
   }
 
+  async renovarTurnoWhatsApp(organizationId: string, phoneHash: string, owner: string, leaseSeconds: number): Promise<boolean | null> {
+    return runWithSavepointFallback<boolean | null>({
+      session: this.db,
+      savepointName: "sp_renovar_turno_whatsapp",
+      primary: async () => {
+        const { rows } = await this.db.query<{ vigente: boolean }>(`select restaurantes.renovar_turno_whatsapp($1::uuid, $2::text, $3::text, $4::integer) as vigente;`, [organizationId, phoneHash, owner, leaseSeconds]);
+        return rows[0]?.vigente === true;
+      },
+      isRecoverable: isMigrationPendingError,
+      fallback: async () => null,
+    });
+  }
+
   async appendWhatsAppUserMessageOnce(organizationId: string, phone: string, message: ConversationMessage): Promise<readonly ConversationMessage[]> {
     const { rows } = await this.db.query<{ append_whatsapp_user_message_once: ConversationMessage[] }>(
       `select restaurantes.append_whatsapp_user_message_once($1, $2, $3, $4::jsonb) as append_whatsapp_user_message_once;`,
@@ -1428,6 +1441,10 @@ export class PostgresRestaurantesRepository implements RestaurantesRepository {
         throw err;
       },
     });
+  }
+
+  async soltarConexion(): Promise<void> {
+    await soltarSesion(this.db);
   }
 
   // ---- Voz: secretos por sucursal y bitacora (migracion 026) ----

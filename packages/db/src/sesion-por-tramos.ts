@@ -8,7 +8,11 @@
 // nuevo en cada uno; nunca se reutiliza una conexion entre tramos ni entre usuarios.
 //
 // Lo que cambia y hay que saber antes de usarla: lo escrito ANTES de `soltar()` queda CONFIRMADO aunque despues algo falle. Sirve para lecturas y bitacoras; no
-// para un trabajo que dependa de revertirse entero. Tras soltar, el trabajo sigue en el nivel de anidamiento de la sesion original (admision del motor).
+// para un trabajo que dependa de revertirse entero.
+//
+// Admision del motor: TODOS los tramos se abren en el nivel de anidamiento de quien creo la sesion (no en el del trabajo), asi que un tramo reabierto ocupa el
+// mismo tipo de cupo que el primero y una sesion hija nunca compite por el cupo que retiene su madre.
+import { AsyncLocalStorage } from "node:async_hooks";
 import type { TenancyEngine, TenantDbSession } from "@atiende/core-tenancy";
 
 export interface SesionPorTramos {
@@ -29,15 +33,23 @@ class DescarteDeTramo extends Error {}
 const SAVEPOINT_RE = /^\s*(savepoint|release\s+savepoint|rollback\s+to\s+savepoint)\s+([a-z0-9_"]+)/i;
 const soltarPorSesion = new WeakMap<TenantDbSession, () => Promise<void>>();
 
+export interface OpcionesPorTramos {
+  /** Corre al REABRIR (tras un `soltar`), dentro del tramo nuevo y antes de su primera consulta: comprueba que el trabajo aun puede seguir. Si lanza, el tramo se
+   *  revierte, la sesion queda cerrada con ese error (ninguna consulta ni `soltar` posterior pasa) y `conSesionPorTramos` termina con el, aunque `fn` lo trague. */
+  readonly alReabrir?: (sesion: TenantDbSession) => Promise<void>;
+}
+
 /** Suelta la conexion de `db` si es una sesion por tramos; con cualquier otra sesion no hace nada. */
 export async function soltarSesion(db: TenantDbSession): Promise<void> {
   await soltarPorSesion.get(db)?.();
 }
 
 /** Corre `fn` con una sesion por tramos: confirma lo pendiente al terminar y revierte el tramo abierto si `fn` lanza. Al salir, la sesion ya no acepta consultas. */
-export async function conSesionPorTramos<T>(engine: TenancyEngine, claims: { userId: string | null }, fn: (s: SesionPorTramos) => Promise<T>): Promise<T> {
+export async function conSesionPorTramos<T>(engine: TenancyEngine, claims: { userId: string | null }, fn: (s: SesionPorTramos) => Promise<T>, opciones: OpcionesPorTramos = {}): Promise<T> {
   let actual: Promise<Tramo> | null = null;
   let terminada = false;
+  let rota: { readonly error: unknown } | null = null;
+  const enNivelDeOrigen = AsyncLocalStorage.snapshot();
 
   /** `alAbrir` corre DENTRO del contexto de la sesion: asi el trabajo conserva su nivel de anidamiento para el motor. */
   const abrir = (alAbrir?: () => void): Promise<Tramo> =>
@@ -47,7 +59,7 @@ export async function conSesionPorTramos<T>(engine: TenancyEngine, claims: { use
         terminar = (error) => (error ? mal(error) : ok());
       });
       cierre.catch(() => undefined);
-      const fin = engine.withAppSession(claims, async (sesion) => {
+      const fin = enNivelDeOrigen(() => engine.withAppSession(claims, async (sesion) => {
         entregar({
           sesion,
           savepoints: new Set(),
@@ -62,13 +74,26 @@ export async function conSesionPorTramos<T>(engine: TenancyEngine, claims: { use
         await Promise.resolve();
         alAbrir?.();
         await cierre;
-      });
+      }));
       fin.catch(fallar);
     });
 
+  const reabrir = async (): Promise<Tramo> => {
+    const t = await abrir();
+    try {
+      await opciones.alReabrir?.(t.sesion);
+      return t;
+    } catch (error) {
+      rota = { error };
+      await t.cerrar(new DescarteDeTramo("tramo descartado")).catch(() => undefined);
+      throw error;
+    }
+  };
+
   const tramo = async (): Promise<Tramo> => {
     if (terminada) throw new Error("sesion por tramos: la sesion ya termino");
-    actual ??= abrir();
+    if (rota) throw rota.error;
+    actual ??= reabrir();
     const esta = actual;
     try {
       return await esta;
@@ -109,6 +134,7 @@ export async function conSesionPorTramos<T>(engine: TenancyEngine, claims: { use
     await t?.cerrar(error);
   };
   const soltar = async (): Promise<void> => {
+    if (rota) throw rota.error;
     const t = await actual?.catch(() => null);
     // Con un savepoint abierto hay otro trabajo a la mitad en este tramo: no se le quita la transaccion.
     if (!t || t.savepoints.size > 0) return;
@@ -121,6 +147,7 @@ export async function conSesionPorTramos<T>(engine: TenancyEngine, claims: { use
       try {
         const r = await fn({ db, soltar });
         terminada = true;
+        if (rota) throw (rota as { readonly error: unknown }).error;
         await cerrarActual();
         ok(r);
       } catch (e) {

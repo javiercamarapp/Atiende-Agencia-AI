@@ -5,8 +5,9 @@
 // Reglas de este modulo:
 //   * Un audio NUNCA salta cotizar/confirmar: la transcripcion entra como un mensaje de texto mas del cliente y el agente aplica las
 //     mismas reglas (el prompt agrega que puede traer errores de cantidades/nombres/direcciones y que se confirman).
-//   * Sin credencial, sin modelo, tope alcanzado o cualquier error: `transcribirNotaDeVoz` devuelve un MOTIVO y el llamador conserva
+//   * Sin credencial, sin modelo, tope alcanzado o cualquier error: se devuelve un MOTIVO y el llamador conserva
 //     EXACTAMENTE el comportamiento anterior (pedir texto). Nunca lanza.
+//   * Conexiones: son dos pasos. Los topes se cobran en una transaccion corta y la descarga + transcripcion corren sin ninguna abierta (ver `recibirMensajeConEspera`).
 //   * Idempotencia: se invoca DESPUES de reclamar el mensaje en el ledger de entrada (`claimWhatsAppMessage`), asi que un replay de Meta
 //     con el mismo message.id no llega aqui ni gasta una segunda transcripcion.
 //   * Privacidad: ni los bytes, ni el id de media, ni la URL firmada, ni el telefono se registran; el log lleva solo el motivo.
@@ -94,44 +95,56 @@ export function formatearNotaDeVoz(texto: string): string {
   return `${PREFIJO_NOTA_DE_VOZ} ${limpio}`;
 }
 
-/** Transcribe una nota de voz respetando topes. Nunca lanza: ante cualquier problema devuelve el motivo y el llamador cae al camino anterior. */
-export async function transcribirNotaDeVoz(
-  repo: RestaurantesRepository,
-  puerto: PuertoNotasDeVoz,
-  args: { readonly organizationId: string; readonly phone: string; readonly audio: NotaDeVozEntrante; readonly alTopeDeOrganizacion?: () => Promise<void> },
-): Promise<ResultadoNotaDeVoz> {
-  const { organizationId, phone, audio } = args;
-  const sinTranscribir = (motivo: MotivoSinTranscripcion): ResultadoNotaDeVoz => {
-    registrarMotivo(motivo, organizationId);
-    return { ok: false, motivo };
-  };
+type EntradaNotaDeVoz = { readonly organizationId: string; readonly phone: string; readonly audio: NotaDeVozEntrante; readonly alTopeDeOrganizacion?: () => Promise<void> };
 
+const sinTranscribir = (motivo: MotivoSinTranscripcion, organizationId: string): ResultadoNotaDeVoz => {
+  registrarMotivo(motivo, organizationId);
+  return { ok: false, motivo };
+};
+
+/** Paso 1 (dentro de una transaccion corta): cobra los topes. `null` = se puede transcribir; si no, el motivo ya registrado. */
+export async function cobrarTopesDeNotaDeVoz(repo: RestaurantesRepository, args: Pick<EntradaNotaDeVoz, "organizationId" | "phone">): Promise<ResultadoNotaDeVoz | null> {
+  const { organizationId, phone } = args;
   const porConversacion = await tomarCupo(repo, "whatsapp-voz-conversacion", `${organizationId}:${actorHash(phone)}`, LIMITE_NOTAS_POR_CONVERSACION_HORA, 3600);
-  if (porConversacion === "error") return sinTranscribir("tope_no_disponible");
-  if (!porConversacion) return sinTranscribir("tope_conversacion");
+  if (porConversacion === "error") return sinTranscribir("tope_no_disponible", organizationId);
+  if (!porConversacion) return sinTranscribir("tope_conversacion", organizationId);
   const porOrganizacion = await tomarCupo(repo, "whatsapp-voz-organizacion", organizationId, LIMITE_NOTAS_POR_ORGANIZACION_DIA, 86_400);
-  if (porOrganizacion === "error") return sinTranscribir("tope_no_disponible");
-  if (!porOrganizacion) {
-    await args.alTopeDeOrganizacion?.().catch(() => undefined);
-    return sinTranscribir("tope_organizacion");
-  }
+  if (porOrganizacion === "error") return sinTranscribir("tope_no_disponible", organizationId);
+  if (!porOrganizacion) return sinTranscribir("tope_organizacion", organizationId);
+  return null;
+}
 
+/** Paso 2 (SIN transaccion abierta: descarga de Meta y modelo, varios segundos). Nunca lanza. */
+export async function descargarYTranscribir(puerto: PuertoNotasDeVoz, args: Pick<EntradaNotaDeVoz, "organizationId" | "audio">): Promise<ResultadoNotaDeVoz> {
+  const { organizationId, audio } = args;
   let descargado: AudioDescargado;
   try {
     descargado = await puerto.descargar(audio.mediaId, { maxBytes: NOTA_DE_VOZ_MAX_BYTES, maxDurationSeconds: NOTA_DE_VOZ_MAX_SEGUNDOS });
   } catch (err) {
-    return sinTranscribir(err instanceof NotaDeVozError ? err.motivo : "descarga_fallo");
+    return sinTranscribir(err instanceof NotaDeVozError ? err.motivo : "descarga_fallo", organizationId);
   }
-  if (descargado.durationSeconds !== null && descargado.durationSeconds > NOTA_DE_VOZ_MAX_SEGUNDOS) return sinTranscribir("demasiado_larga");
-  if (descargado.bytes.byteLength > NOTA_DE_VOZ_MAX_BYTES) return sinTranscribir("demasiado_grande");
+  if (descargado.durationSeconds !== null && descargado.durationSeconds > NOTA_DE_VOZ_MAX_SEGUNDOS) return sinTranscribir("demasiado_larga", organizationId);
+  if (descargado.bytes.byteLength > NOTA_DE_VOZ_MAX_BYTES) return sinTranscribir("demasiado_grande", organizationId);
 
   try {
     const { texto } = await puerto.transcribir(descargado, { organizationId });
-    if (texto.replace(/\s+/g, "").length < 2) return sinTranscribir("transcripcion_vacia");
+    if (texto.replace(/\s+/g, "").length < 2) return sinTranscribir("transcripcion_vacia", organizationId);
     return { ok: true, texto: formatearNotaDeVoz(texto) };
   } catch (err) {
-    return sinTranscribir(err instanceof NotaDeVozError ? err.motivo : "transcripcion_fallo");
+    return sinTranscribir(err instanceof NotaDeVozError ? err.motivo : "transcripcion_fallo", organizationId);
   }
+}
+
+/** Los dos pasos seguidos, para quien ya corre sin transaccion que cuidar. Nunca lanza: ante cualquier problema devuelve el motivo y el llamador cae al camino anterior. */
+export async function transcribirNotaDeVoz(repo: RestaurantesRepository, puerto: PuertoNotasDeVoz, args: EntradaNotaDeVoz): Promise<ResultadoNotaDeVoz> {
+  const tope = await cobrarTopesDeNotaDeVoz(repo, args);
+  if (!tope) return descargarYTranscribir(puerto, args);
+  await avisarTopeDeOrganizacion(tope, args.alTopeDeOrganizacion);
+  return tope;
+}
+
+export async function avisarTopeDeOrganizacion(r: ResultadoNotaDeVoz, avisar: (() => Promise<void>) | undefined): Promise<void> {
+  if (!r.ok && r.motivo === "tope_organizacion") await avisar?.().catch(() => undefined);
 }
 
 /** Cuerpo del mensaje: la transcripcion si hubo, o el texto anterior (pedir que escriba) si no. */

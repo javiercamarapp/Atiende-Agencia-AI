@@ -37,7 +37,7 @@ export interface FakeSessionHandler {
   /** Devuelve las filas (para `query`) o `undefined` (para `exec`) en caso de éxito,
    *  o una instancia de `Error` para simular que la consulta falla -- ese error deja
    *  la sesión "abortada" para toda consulta posterior, igual que Postgres real. */
-  readonly respond: () => unknown;
+  readonly respond: (params?: readonly unknown[]) => unknown;
 }
 
 function transactionAbortedError(): Error & { code: string } {
@@ -57,10 +57,10 @@ export class AbortAwareFakeSession implements TenantDbSession {
    *  `runWithSavepointFallback` sin transacción abierta. */
   noActiveTransaction = false;
 
-  async query<T>(sql: string, _params?: unknown[]): Promise<{ rows: T[] }> {
+  async query<T>(sql: string, params?: unknown[]): Promise<{ rows: T[] }> {
     this.calls.push(this.firstLine(sql));
     if (this.aborted) throw transactionAbortedError();
-    return { rows: (await this.dispatch(sql)) as T[] };
+    return { rows: (await this.dispatch(sql, params)) as T[] };
   }
 
   async exec(sql: string): Promise<void> {
@@ -92,10 +92,10 @@ export class AbortAwareFakeSession implements TenantDbSession {
     return sql.trim().toLowerCase().split("\n")[0]!;
   }
 
-  private async dispatch(sql: string): Promise<unknown[]> {
+  private async dispatch(sql: string, params?: readonly unknown[]): Promise<unknown[]> {
     for (const h of this.handlers) {
       if (h.match.test(sql)) {
-        const result = h.respond();
+        const result = h.respond(params);
         if (result instanceof Error) {
           this.aborted = true;
           throw result;
@@ -113,4 +113,19 @@ export class AbortAwareFakeSession implements TenantDbSession {
     }
     throw new Error(`AbortAwareFakeSession: ninguna regla coincide con la consulta -> ${sql}`);
   }
+}
+
+/** El hilo de UNA conversacion como lo guarda Postgres: lo que se agrega se vuelve a leer. Mas el arrendamiento, que siempre sigue vigente. */
+export function reglasDeHilo(): FakeSessionHandler[] {
+  const hilo: unknown[] = [];
+  const agregar = (json: unknown) => {
+    const nuevo = JSON.parse(String(json)) as unknown;
+    hilo.push(...(Array.isArray(nuevo) ? nuevo : [nuevo]));
+    return [...hilo];
+  };
+  return [
+    { match: /select restaurantes\.renovar_turno_whatsapp/, respond: () => [{ vigente: true }] },
+    { match: /select restaurantes\.append_whatsapp_user_message_once/, respond: (p) => [{ append_whatsapp_user_message_once: agregar(p?.[3]) }] },
+    { match: /select restaurantes\.whatsapp_append_turn/, respond: (p) => [{ whatsapp_append_turn: agregar(p?.[2]) }] },
+  ];
 }

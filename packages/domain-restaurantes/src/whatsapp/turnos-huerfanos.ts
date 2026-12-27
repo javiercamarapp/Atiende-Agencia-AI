@@ -4,7 +4,8 @@
 //      reintentables de los ultimos 10 min y devuelve telefono y numero emisor. Sin la 192 (base sin migrar) -> null, nada que hacer.
 //   2. `retomarTurnoHuerfano`: toma el turno de conversacion (lease largo) y corre `responderTrasEspera`, que relee el historial y contesta SOLO lo
 //      pendiente: si alguien ya contesto (otro mensaje tomo el turno) no hay pendientes y solo marca el mensaje procesado. Nunca contesta dos veces.
-// Un pedido que el turno muerto alcanzo a crear no se duplica: crear_pedido con cerebro v2 es idempotente por mensaje de Meta (orders.ts).
+// Un pedido que el turno muerto alcanzo a crear no se duplica: el estado del pedido quedo en `creado` en la misma transaccion (order-flow.ts), y con cerebro v2 crear_pedido es
+// ademas idempotente por mensaje de Meta (orders.ts). Y si el turno no estaba muerto sino atrasado, al volver ve que el arrendamiento ya no es suyo y no escribe nada.
 import { runWithSavepointFallback } from "@atiende/db";
 import type { TenantDbSession } from "@atiende/core-tenancy";
 import { actorHash } from "../rate-limit.ts";
@@ -13,6 +14,7 @@ import type { PrivacidadRepository } from "../privacidad/repository.ts";
 import type { HandoffAgentGate } from "../conversaciones/repository.ts";
 import type { WhatsAppTurnHandler } from "./turn-handler.ts";
 import { FUNCION_ASINCRONA_MAX_MS, LEASE_TURNO_ASINCRONO_SEGUNDOS, responderTrasEspera, type InboundMessageOutcome } from "./inbound.ts";
+import { ArrendamientoDeTurno, comoTramos, type TramosDeTurno } from "./turno-por-tramos.ts";
 
 export interface TurnoHuerfano {
   readonly organizationId: string;
@@ -28,6 +30,8 @@ export interface TurnoHuerfano {
 export const CLASE_HUERFANO_SIN_CONVERSACION = "HuerfanoSinConversacion";
 /** Clase de fallo cuando otro dueno tiene el turno de la conversacion: el siguiente barrido lo vuelve a intentar (si ese dueno contesto, no habra pendientes). */
 export const CLASE_HUERFANO_TURNO_OCUPADO = "HuerfanoTurnoOcupado";
+/** Ids de los mensajes de la demo publica (`demo/widget.ts`): no salen por WhatsApp, asi que el barredor nunca los contesta. */
+export const PREFIJO_MENSAJE_DEMO = "demo-widget:";
 /** Huerfanos por barrido: cada uno puede ser un turno de hasta ~54 s y corren en paralelo dentro de la misma funcion de 60 s. */
 export const HUERFANOS_POR_BARRIDO = 3;
 
@@ -58,29 +62,33 @@ export async function reclamarTurnosHuerfanos(db: TenantDbSession, opts: { reado
  * vuelve a tomar.
  */
 export async function retomarTurnoHuerfano(
-  repo: RestaurantesRepository,
+  base: RestaurantesRepository | TramosDeTurno,
   turnHandler: WhatsAppTurnHandler,
   h: TurnoHuerfano,
   extras: { readonly inicioMs: number; readonly reloj?: () => number; readonly privacy?: PrivacidadRepository; readonly handoffGate?: HandoffAgentGate },
 ): Promise<InboundMessageOutcome> {
-  if (!h.phone || !h.phoneNumberId) {
-    // Sin telefono no hay hash con que soltar un lease; solo se marca el mensaje.
-    await repo.finishWhatsAppMessage(h.organizationId, h.messageId, actorHash(h.phone ?? ""), "failed", CLASE_HUERFANO_SIN_CONVERSACION);
+  const tramos = comoTramos(base, { ...(extras.privacy ? { privacy: extras.privacy } : {}), ...(extras.handoffGate ? { handoffGate: extras.handoffGate } : {}) });
+  const { phone, phoneNumberId } = h;
+  if (!phone || !phoneNumberId || h.messageId.startsWith(PREFIJO_MENSAJE_DEMO)) {
+    // Sin telefono no hay hash con que soltar un arrendamiento; solo se marca el mensaje.
+    await tramos.tramo(({ repo }) => repo.finishWhatsAppMessage(h.organizationId, h.messageId, actorHash(phone ?? ""), "failed", CLASE_HUERFANO_SIN_CONVERSACION));
     return { ok: false, retryable: false };
   }
-  const phoneHash = actorHash(h.phone);
-  if (!(await repo.claimWhatsAppConversation(h.organizationId, phoneHash, h.messageId, LEASE_TURNO_ASINCRONO_SEGUNDOS))) {
+  const phoneHash = actorHash(phone);
+  const turno = new ArrendamientoDeTurno(h.organizationId, phoneHash, h.messageId, LEASE_TURNO_ASINCRONO_SEGUNDOS);
+  const tomado = await tramos.tramo(async ({ repo }) => {
+    if (await turno.tomar(repo)) return true;
     await repo.finishWhatsAppMessage(h.organizationId, h.messageId, phoneHash, "failed", CLASE_HUERFANO_TURNO_OCUPADO);
-    return { ok: false, retryable: true };
-  }
-  return responderTrasEspera(repo, turnHandler, {
+    return false;
+  });
+  if (!tomado) return { ok: false, retryable: true };
+  return responderTrasEspera(tramos, turnHandler, {
     organizationId: h.organizationId,
     messageId: h.messageId,
-    phone: h.phone,
-    phoneNumberId: h.phoneNumberId,
+    phone,
+    phoneNumberId,
+    turno,
     propertyId: h.propertyId,
-    ...(extras.privacy ? { privacy: extras.privacy } : {}),
-    ...(extras.handoffGate ? { handoffGate: extras.handoffGate } : {}),
     finFuncionMs: extras.inicioMs + FUNCION_ASINCRONA_MAX_MS,
     reloj: extras.reloj ?? Date.now,
     turnoAsincrono: true,

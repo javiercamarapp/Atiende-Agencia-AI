@@ -17,6 +17,7 @@
 // preview -> 503. Sin credencial del proveedor (`GEMINI_API_KEY`) o sin secreto del token
 // (`VOICE_PREVIEW_TOKEN_SECRET`): 503 "voz no configurada", NUNCA un falso éxito ni una fila huérfana.
 import { Hono } from "hono";
+import { conSesionPorTramos, motorPorTramos, soltarSesion } from "@atiende/db";
 import type { Context } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
@@ -151,7 +152,8 @@ export function restaurantesVozAdminRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
   const conversacionPath = `${base}/conversaciones/:conversationId`;
 
   for (const path of [catalogoPath, configPath, previewPath, previewHerramientaPath, conversacionesPath, conversacionPath]) {
-    app.use(path, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+    // Por tramos: la vista previa le pide un token al proveedor de voz y sus herramientas pueden medir una ruta.
+    app.use(path, authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)), requirePropertyMembership("propertyId"));
   }
 
   function vozRepo(c: Context<CoreAuthHonoEnv>): VozRepository {
@@ -308,6 +310,9 @@ export function restaurantesVozAdminRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
     // al final y ganen. Sin entradas o con la base sin migrar el texto es identico al guardado.
     const bloqueConocimiento = await bloqueConocimientoDelTurno(restaurantes, organizationId, propertyId, "America/Merida", new Date());
     let emitida;
+    // La fila de la prueba queda confirmada antes de llamar al proveedor (no se retiene una conexion mientras contesta). Si no contesta, esa fila vence sola a los pocos minutos: sin el
+    // token firmado de abajo no sirve para nada.
+    await soltarSesion(c.get("db"));
     try {
       emitida = await provider.emitirSesionPreview({
         organizationId,
@@ -394,7 +399,8 @@ export function restaurantesVozAdminRoutes(deps: AppDeps): Hono<CoreAuthHonoEnv>
     // confirmar ni simular un pedido en la llamada de prueba). Se ejecuta en una sesion de sistema (`userId: null`), igual que las rutas de voz reales
     // (`voice-tools.ts`). Esto NO abre un hueco: organizacion y sucursal ya salieron de la membership del staff y del token de preview firmado ARRIBA
     // (nada del cuerpo las elige), y `modo: "preview"` lo fija el servidor, asi que el registro simula `crear_pedido`/avisos sin escribir dominio.
-    const outcome = await deps.engine.withAppSession({ userId: null }, (db) =>
+    await soltarSesion(c.get("db"));
+    const outcome = await conSesionPorTramos(deps.engine, { userId: null }, ({ db }) =>
       executeAgentToolSafely(
         deps.restaurantesRepo(db),
         {

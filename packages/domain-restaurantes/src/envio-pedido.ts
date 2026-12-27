@@ -23,13 +23,14 @@
 //
 // SIN TARIFA = COMPORTAMIENTO DE SIEMPRE: una sucursal sin tarifa (Los Taquitos de PM, o cualquier cuenta que no la configuro), un pedido para
 // recoger o una base sin la migracion 115 devuelven `null` y la cotizacion/pedido no cambia en nada.
+import { consultaExterna } from "@atiende/db";
 import { FueraDeCoberturaError } from "./errors.ts";
 import { haversineKmExact, normalizeZoneText } from "./nearest-branch.ts";
 import { normalizePhone } from "./phone.ts";
 import { matchKnownZone } from "./reglas-pedido.ts";
 import type { RestaurantesRepository } from "./repository.ts";
 import { parseUbicacionEntregaNota } from "./whatsapp/location.ts";
-import type { Punto } from "./ruta-google.ts";
+import type { MedirRutaKm, Punto } from "./ruta-google.ts";
 import { calcularCargoEnvio } from "./tarifa-envio.ts";
 import type { Branch, CanalPedido, ColoniaReferencia, KnownZone, Order } from "./types.ts";
 
@@ -187,6 +188,9 @@ function pinDelPedido(pedido: Order): Punto | null {
   return u?.fuente === "pin" ? { lat: u.lat, lng: u.lng } : null;
 }
 
+/** La medicion es una llamada a un servicio externo y la cotizacion corre a la mitad de una transaccion: se consulta fuera de ella (ver `consultaExterna`). */
+const medirRuta = (medir: MedirRutaKm, origen: Punto, destino: Punto): Promise<number | null> => consultaExterna(`ruta:${origen.lat},${origen.lng}>${destino.lat},${destino.lng}`, () => medir(origen, destino), null);
+
 /**
  * Envio de un pedido a domicilio. `null` = no aplica (para recoger, sucursal sin tarifa, base sin la 115): nada cambia.
  * Mas alla del km maximo lanza `FueraDeCoberturaError` (sin cobertura: el agente ofrece recoger).
@@ -227,7 +231,7 @@ export async function cotizarEnvio(
   // La ruta por calles nunca es menor que la linea recta: si esta ya pasa del maximo, no se gasta una medicion de pago para decir lo mismo.
   const maximo = config.tarifa.kmMaximo;
   const yaFuera = distancia.destino !== undefined && typeof maximo === "number" && distancia.km / FACTOR_CALLES > maximo + 1;
-  const kmRuta = distancia.destino && repo.medirRutaKm && !yaFuera ? await repo.medirRutaKm({ lat: a.branch.lat!, lng: a.branch.lng! }, distancia.destino) : null;
+  const kmRuta = distancia.destino && repo.medirRutaKm && !yaFuera ? await medirRuta(repo.medirRutaKm, { lat: a.branch.lat!, lng: a.branch.lng! }, distancia.destino) : null;
   const fuenteDistancia: FuenteDistanciaEnvio = kmRuta === null ? distancia.fuente : "ruta_google";
   const cargo = calcularCargoEnvio(config.tarifa, kmRuta ?? distancia.km, config.lloviendo);
   if (cargo.tipo === "fuera_de_cobertura") throw new FueraDeCoberturaError(mensajeFueraDeCobertura(a.branch.name, cargo.kmCobrados, cargo.kmMaximo));

@@ -12,6 +12,7 @@
 //   * Si el contexto fija una sucursal (`ctx.lockedPropertyId`: token de llamada o numero de
 //     WhatsApp de sucursal), una tool que apunte a otra sucursal de la organizacion se
 //     rechaza.
+import { conConsultasExternas, ConsultaExternaPendienteError } from "@atiende/db";
 import { descripcionSeguraDeError } from "../log-seguro.ts";
 import { createHash } from "node:crypto";
 import { registerCallbackRequest } from "../callback-requests.ts";
@@ -4017,9 +4018,19 @@ export const AVISO_CREAR_PEDIDO_FALLO_INTERNO = "crear_pedido falló por un erro
  * transaccion abortada ni en una excepcion que tumbe el resto del turno.
  */
 export async function executeAgentToolSafely(repo: RestaurantesRepository, ctx: AgentToolContext, name: string, input: Record<string, unknown>): Promise<AgentToolOutcome> {
+  const enSavepoint = (comprobar: () => void) =>
+    repo.runWithRowSavepoint(async () => {
+      const r = await invokeAgentTool(repo, ctx, name, input, { rechazoComoResultado: true });
+      comprobar();
+      return r;
+    });
   try {
-    return await repo.runWithRowSavepoint(() => invokeAgentTool(repo, ctx, name, input, { rechazoComoResultado: true }));
+    // Una herramienta puede necesitar un servicio externo a la mitad (km de la ruta, clasificador): se revierte, se consulta SIN conexion y se repite con la respuesta. Un repositorio
+    // sin transaccion real (en memoria) no puede revertir: consulta en el momento.
+    return await (repo.soltarConexion ? conConsultasExternas(enSavepoint, () => repo.soltarConexion!()) : enSavepoint(() => undefined));
   } catch (err) {
+    // La unidad que se revierte es la de quien llama (una peticion completa): su aviso no es un fallo de la herramienta.
+    if (err instanceof ConsultaExternaPendienteError) throw err;
     // QA-PM-R3-reglas-10: la guarda SQL `raise exception ... using errcode = '22023'` (p. ej. "programado_para debe ser una hora futura") es una REGLA de negocio con un mensaje
     // pensado para el agente: antes salia como "Error interno" (y como fallo del sistema, que sube de rol), sin dejar rastro de la causa.
     const reglaSql = esGuardaSqlDeNegocioDePedido(err);

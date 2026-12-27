@@ -21,6 +21,7 @@
 import { randomInt } from "node:crypto";
 import { Hono } from "hono";
 import type { Context } from "hono";
+import { motorPorTramos, soltarSesion } from "@atiende/db";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
 import { rateLimit } from "@atiende/core-ratelimit";
@@ -68,6 +69,8 @@ export async function assertNumeroEsDeLaCuenta(deps: AppDeps, repo: Restaurantes
   if (credencial) return;
   if ((await repo.getWhatsappChannelConfig(organizationId)).phoneNumberId === phoneNumberId) return;
   if ((await repo.listWhatsappBranchChannels(organizationId)).some((n) => n.phoneNumberId === phoneNumberId)) return;
+  // Hasta aqui solo se leyo: la conexion se devuelve mientras Meta contesta.
+  await repo.soltarConexion?.();
   const leer = deps.plantillasMeta?.numeros;
   let sinRespuesta = false;
   if (leer) {
@@ -107,7 +110,7 @@ export function restaurantesWhatsappEmbeddedSignupRoutes(deps: AppDeps): Hono<Co
   const path = "/v1/restaurantes/:propertyId/admin/config/sucursales/:branchId/whatsapp/embedded-signup";
   const pathCuenta = "/v1/restaurantes/:propertyId/admin/config/whatsapp/embedded-signup";
   const pathPlantillas = "/v1/restaurantes/:propertyId/admin/config/whatsapp/plantillas";
-  for (const p of [path, pathCuenta, pathPlantillas]) app.use(p, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+  for (const p of [path, pathCuenta, pathPlantillas]) app.use(p, authMiddleware(deps.env), dbSession(motorPorTramos(deps.engine)), requirePropertyMembership("propertyId"));
 
   const configuracion = (disponible: boolean, faltantes: readonly string[]) => ({
     disponible,
@@ -158,6 +161,8 @@ export function restaurantesWhatsappEmbeddedSignupRoutes(deps: AppDeps): Hono<Co
     });
     const pin = String(randomInt(0, 1_000_000)).padStart(6, "0");
     let conexion;
+    // El alta son varias llamadas a Meta: los permisos ya se verificaron y no hay nada escrito, asi que corre sin retener una conexion de base.
+    await soltarSesion(c.get("db"));
     try {
       conexion = await cliente.conectar({ code: raw.code, wabaId: raw.wabaId, phoneNumberId, appDelCelular: raw.appDelCelular === true, systemUserId: deps.env.whatsappSystemUserId as string, pin });
     } catch (err) {
@@ -188,6 +193,8 @@ export function restaurantesWhatsappEmbeddedSignupRoutes(deps: AppDeps): Hono<Co
       antes,
       despues: `${conexion.phoneNumberId} (WABA ${conexion.wabaId})`,
     });
+    // El numero ya quedo guardado: se confirma antes de volver a llamar a Meta con las plantillas.
+    await soltarSesion(c.get("db"));
     const mensajes = await altaTrasConectar(deps, { organizationId, wabaId: conexion.wabaId, coexistencia: conexion.coexistencia }, async (tarea) => {
       // En Vercel sigue despues de responder; fuera de el (local, pruebas) se espera.
       const sostener = waitUntilDeVercel();

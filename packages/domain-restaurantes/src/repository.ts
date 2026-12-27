@@ -153,8 +153,11 @@ export interface ConversationMessage {
   readonly pedidoCreado?: true;
   /** Quien escribio un mensaje del asistente: `agente` (el asistente), `humano` (una persona desde el panel, con `staffId`) o `humano_app` (el personal desde la app de WhatsApp Business: eco de coexistencia). Ausente = mensaje viejo o de cliente. */
   readonly autor?: "agente" | "humano" | "humano_app";
-  /** wamid de Meta (solo `humano_app`): llave de idempotencia del eco. */
+  /** wamid de Meta: llave de idempotencia del mensaje en el hilo (del cliente o del eco `humano_app`). Ausente en mensajes anteriores a esta version. */
   readonly wamid?: string;
+  /** Solo en una respuesta del asistente: wamid del ultimo mensaje del cliente que ese turno VIO. Uno que llego mientras el modelo pensaba queda guardado antes de la
+   * respuesta sin haber sido contestado; con esta marca se distingue aunque otro proceso retome la conversacion. */
+  readonly hasta?: string;
   /** Hora real del mensaje (ISO 8601). Ausente en mensajes anteriores a esta version. */
   readonly at?: string;
   /** Persona del panel que contesto (`autor: "humano"`). */
@@ -330,6 +333,9 @@ export interface RestaurantesRepository {
   contadorAgenteWhatsApp(organizationId: string, phone: string, clave: ClaveContadorAgente, accion: "incrementar" | "reiniciar"): Promise<number | null>;
   claimWhatsAppMessage(organizationId: string, messageId: string, phoneHash: string): Promise<boolean>;
   claimWhatsAppConversation(organizationId: string, phoneHash: string, messageId: string, leaseSeconds: number): Promise<boolean>;
+  /** ¿El arrendamiento de la conversacion SIGUE siendo de `owner`? Lo extiende y deja la fila bloqueada hasta que confirme la transaccion (migracion 217). `null` = la base no
+   * lo sabe decir (sin la 217): quien llama se guia por el tiempo transcurrido. */
+  renovarTurnoWhatsApp?(organizationId: string, phoneHash: string, owner: string, leaseSeconds: number): Promise<boolean | null>;
   appendWhatsAppUserMessageOnce(organizationId: string, phone: string, message: ConversationMessage): Promise<readonly ConversationMessage[]>;
   whatsappAppendTurn(
     organizationId: string,
@@ -366,6 +372,8 @@ export interface RestaurantesRepository {
    * cliente -- nunca enmascara el fallo, solo evita que tumbe el resto del turno.
    * No-op en `InMemoryRestaurantesRepository` (sin transacción real que aislar). */
   runWithRowSavepoint<T>(fn: () => Promise<T>): Promise<T>;
+  /** Confirma lo escrito y devuelve la conexion, si la sesion lo permite (sesion por tramos, sin SAVEPOINT abierto); si no, no hace nada. Ausente = sin transaccion real. */
+  soltarConexion?(): Promise<void>;
 
   // ---- Voz: secretos por sucursal y bitacora (migracion 026) ----
   /** Busca el secreto presentado (ya hasheado con sha256) entre los secretos vigentes por sucursal de

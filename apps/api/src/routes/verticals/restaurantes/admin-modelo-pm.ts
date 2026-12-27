@@ -15,6 +15,7 @@
 // Base sin migrar: las lecturas devuelven "sin configurar" (vacío honesto) y las escrituras
 // responden 503 (`RestaurantesConfigUnavailableError`), nunca 500.
 import { Hono } from "hono";
+import { motorPorTramos } from "@atiende/db";
 import type { Context } from "hono";
 import { authMiddleware, assertVerticalRole, dbSession, requirePropertyMembership } from "@atiende/core-auth";
 import type { CoreAuthHonoEnv } from "@atiende/core-auth";
@@ -179,7 +180,8 @@ export function restaurantesAdminModeloPmRoutes(deps: AppDeps): Hono<CoreAuthHon
   const noDomicilioCategoriaPath = `${noDomicilioPath}/categorias/:categoryId`;
 
   for (const path of [politicaPath, zonasRepartoPath, whatsappPath, coloniasAmbiguasPath, puentesPath, puentePath, noDomicilioPath, noDomicilioProductoPath, noDomicilioCategoriaPath]) {
-    app.use(path, authMiddleware(deps.env), dbSession(deps.engine), requirePropertyMembership("propertyId"));
+    // Por tramos el del numero: comprobar que es de la cuenta puede preguntarle a Meta.
+    app.use(path, authMiddleware(deps.env), dbSession(path === whatsappPath ? motorPorTramos(deps.engine) : deps.engine), requirePropertyMembership("propertyId"));
   }
 
   /** La sucursal debe existir en ESTA organización y estar dentro del alcance del staff. */

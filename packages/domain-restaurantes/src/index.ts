@@ -279,6 +279,8 @@ export type { EcoDeApp, ExtraccionDeEcos, ResultadoEco } from "./whatsapp/eco-ap
 export type { MetaChannelBatch } from "./whatsapp/batch-routing.ts";
 export { redactSensitiveInfo, handleInboundWhatsAppMessage, recibirMensajeConEspera, responderTrasEspera, mensajesSinResponder, usuariosRespondidos, analizarHistorial, MAX_PASADAS_RAFAGA, esperaEfectivaMs, FUNCION_MAX_MS, FUNCION_ASINCRONA_MAX_MS, LEASE_TURNO_ASINCRONO_SEGUNDOS, MARGEN_CIERRE_TURNO_MS, PASADA_ESTIMADA_MS, liberarTurnoTrasFalloDeFaseB } from "./whatsapp/inbound.ts";
 export type { RecepcionConEspera } from "./whatsapp/inbound.ts";
+export { ArrendamientoDeTurno, TurnoPerdidoError } from "./whatsapp/turno-por-tramos.ts";
+export type { PuertosDeTramo, TramosDeTurno } from "./whatsapp/turno-por-tramos.ts";
 export { reclamarTurnosHuerfanos, retomarTurnoHuerfano, HUERFANOS_POR_BARRIDO, CLASE_HUERFANO_SIN_CONVERSACION, CLASE_HUERFANO_TURNO_OCUPADO } from "./whatsapp/turnos-huerfanos.ts";
 export type { TurnoHuerfano } from "./whatsapp/turnos-huerfanos.ts";
 export type { InboundMessageOutcome } from "./whatsapp/inbound.ts";

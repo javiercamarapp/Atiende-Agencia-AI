@@ -2,7 +2,8 @@
 // Con la toma pendiente, «¿ya salio mi pedido?» recibe el estado que marco la sucursal aunque llegue dentro del minuto del acuse anterior
 // (antes el limitador de recordatorios lo dejaba sin respuesta).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ESTADO_TOMA_VENTANA_SEGUNDOS, esPreguntaDeEstadoSegura, handleInboundWhatsAppMessage, recibirMensajeConEspera, responderTrasEspera, textoEstadoEnTomaPendiente } from "../src/whatsapp/inbound.ts";
+import { ESTADO_TOMA_VENTANA_SEGUNDOS, esPreguntaDeEstadoSegura, handleInboundWhatsAppMessage, textoEstadoEnTomaPendiente } from "../src/whatsapp/inbound.ts";
+import { recibirMensajeConEspera, responderTrasEspera } from "./support/rafaga.ts";
 import { createOrder } from "../src/orders.ts";
 import { classifyHighRiskIntent } from "../src/whatsapp/guards.ts";
 import { MARTES_14H, nuevoViaje, TEL_CLIENTE, type Viaje } from "./qa-viaje/arnes-viaje.ts";
