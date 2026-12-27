@@ -178,8 +178,9 @@ export class ProductionLlmUsageRecorder implements UsageRecorder {
  *  agota (`superadmin.costo.ia_umbral`, umbral 100; sin PII: solo el porcentaje). Dedupe por mes en la base; el
  *  `emitidoEn` evita abrir una sesion por cada llamada rechazada del mismo mes en esta instancia. Best-effort: nunca
  *  lanza ni cambia el error de presupuesto que ya se propaga. */
-export async function notificarTopeIaAgotadoBestEffort(engine: TenancyEngine, emitidoEn: Set<string>, ahora: Date = new Date()): Promise<void> {
-  const clave = `100:${ahora.toISOString().slice(0, 7)}`;
+export async function notificarTopeIaAgotadoBestEffort(engine: TenancyEngine, emitidoEn: Set<string>, ahora: Date = new Date(), organizacion: string | null = null): Promise<void> {
+  // El tope de UNA cuenta (una de prueba lo alcanza pronto) no gasta el aviso unico del mes de que se agoto el de toda la plataforma.
+  const clave = `100:${ahora.toISOString().slice(0, 7)}${organizacion ? `:${organizacion}` : ""}`;
   if (emitidoEn.has(clave)) return;
   try {
     const res = await engine.withAppSession({ userId: null }, (session) =>
@@ -233,7 +234,7 @@ export class ProductionOrgMonthlyBudgetStore implements OrgMonthlyBudgetStore {
     } catch (err) {
       if (err instanceof LlmMonthlyBudgetExceededError) {
         // El subtope del Copiloto no agota el presupuesto de la organizacion: no es el aviso de "tope agotado".
-        if (err.scope !== "copilot") await notificarTopeIaAgotadoBestEffort(this.engine, this.topeNotificado);
+        if (err.scope !== "copilot") await notificarTopeIaAgotadoBestEffort(this.engine, this.topeNotificado, new Date(), err.scope === "organization" ? err.organizationId : null);
         // Tope de la ORGANIZACION agotado: tambien se avisa a su dueno (el de plataforma no es culpa de una organizacion).
         if (err.scope === "organization") await notificarPresupuestoIaDuenioBestEffort(this.engine, this.duenioNotificado, err.organizationId, 100, undefined, this.duenioSinMigrar);
         throw new MonthlyBudgetExceededError(err.scope, err.organizationId, err.requestedMicroUsd, err.limitMicroUsd);
