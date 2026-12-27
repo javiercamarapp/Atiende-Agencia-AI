@@ -115,6 +115,8 @@ export interface MapaBaseProps {
   /** Contenido al lado del mapa en pantalla completa (monitor de cocina). */
   readonly panel?: React.ReactNode;
   readonly centro?: { readonly lat: number; readonly lng: number } | null;
+  /** Para ubicar algo: tocar el mapa entrega ese punto. Quien llama lo dibuja (en `puntos`) y ofrece también escribirlo. */
+  readonly alElegirPunto?: (punto: { readonly lat: number; readonly lng: number }) => void;
 }
 
 /** `224 76% 48%` (token) -> `hsl(224, 76%, 48%)` (sintaxis que maplibre acepta siempre); con alfa, `hsla(...)`. */
@@ -464,6 +466,7 @@ export function MapaBase({
   seguirInicial = false,
   tresInicial = false,
   centro,
+  alElegirPunto,
   rutas: rutasDadas,
   seleccion,
   onSeleccion,
@@ -480,6 +483,8 @@ export function MapaBase({
   const mapa = React.useRef<MapaML | null>(null);
   const flota = React.useRef<Flota | null>(null);
   const brujula = React.useRef<SVGSVGElement | null>(null);
+  const elegirRef = React.useRef(alElegirPunto);
+  elegirRef.current = alElegirPunto;
   const [intento, setIntento] = React.useState(0);
   const [estado, setEstado] = React.useState<"cargando" | "listo" | "error">("cargando");
   const [base, setBase] = React.useState<BaseMapa>(baseInicial);
@@ -641,7 +646,7 @@ export function MapaBase({
         map.on("mousemove", (e) => {
           const capas = TOCABLES.filter((c) => map.getLayer(c));
           const f = capas.length > 0 ? map.queryRenderedFeatures(e.point, { layers: capas })[0] : undefined;
-          map.getCanvas().style.cursor = f ? "pointer" : "";
+          map.getCanvas().style.cursor = f ? "pointer" : elegirRef.current ? "crosshair" : "";
           const id = f && f.layer.id !== "at-cumulos" ? String((f.properties as { id?: string }).id ?? "") || null : null;
           if (id === senaladoEnMapa) return;
           senaladoEnMapa = id;
@@ -649,6 +654,11 @@ export function MapaBase({
         });
         map.on("click", (e) => {
           setMenu(false);
+          if (elegirRef.current) {
+            // Seis decimales: unos 10 cm, lo mismo que da Google Maps.
+            elegirRef.current({ lat: Number(e.lngLat.lat.toFixed(6)), lng: Number(e.lngLat.lng.toFixed(6)) });
+            return;
+          }
           const capas = TOCABLES.filter((c) => map.getLayer(c));
           if (capas.length === 0) return;
           const f = map.queryRenderedFeatures(

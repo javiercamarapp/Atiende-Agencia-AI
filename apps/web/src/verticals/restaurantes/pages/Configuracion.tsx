@@ -29,7 +29,9 @@ import { ParadasWhatsapp, useAvancePlantillas } from "../components/AvancePlanti
 import { ConectarWhatsappMeta } from "../components/ConectarWhatsappMeta.tsx";
 import { DatosTransferenciaTarjeta } from "../components/DatosTransferenciaTarjeta.tsx";
 import { AgenteWhatsappSeccion } from "./AgenteWhatsappSeccion.tsx";
-import { validarPar } from "../lib/coordenadas.ts";
+import { ElegirPunto } from "../components/sucursales/ElegirPunto.tsx";
+import { esEnlaceCortoDeMaps, interpretarCoordenadasPegadas, urlVerEnMapa, validarPar } from "../lib/coordenadas.ts";
+import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 const STAFF_INVITE_ROLES: ReadonlySet<string> = new Set(["owner", "admin"]);
@@ -55,7 +57,7 @@ const ZONA_HORARIA_OPTIONS: readonly { readonly value: string; readonly clave: C
 const SIN_CONFIGURAR = "";
 
 export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreSucursal, capacidades }: RestaurantesShellContext) {
-  const t = useT(restaurantesConfiguracion);
+  const t = useT(restaurantesConfiguracion, restaurantesSucursales);
   const canManage = STAFF_INVITE_ROLES.has(role);
   const { confirmar, dialogo } = useConfirm();
 
@@ -74,6 +76,9 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
   const [zoneLat, setZoneLat] = useState("");
   const [zoneLng, setZoneLng] = useState("");
   const [erroresZona, setErroresZona] = useState<{ readonly nombre?: string | null; readonly lat?: string | null; readonly lng?: string | null }>({});
+  /** Lo que se pega de Google Maps; si trae un punto, llena la latitud y la longitud. */
+  const [zonePegado, setZonePegado] = useState("");
+  const [errorPegado, setErrorPegado] = useState<string | null>(null);
   const [creatingZone, setCreatingZone] = useState(false);
   const [deletingZoneId, setDeletingZoneId] = useState<string | null>(null);
 
@@ -138,6 +143,22 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     }
   }
 
+  function pegarPunto(texto: string) {
+    setZonePegado(texto);
+    const c = interpretarCoordenadasPegadas(texto);
+    setErrorPegado(!texto.trim() || c ? null : t(esEnlaceCortoDeMaps(texto) ? "restaurantes.sucursales.error.enlaceCorto" : "restaurantes.configuracion.zonas.pegadoError"));
+    if (c) ponerPunto(c.lat, c.lng);
+  }
+  function ponerPunto(lat: number, lng: number) {
+    setZoneLat(String(lat));
+    setZoneLng(String(lng));
+    setErroresZona((e) => ({ ...e, lat: null, lng: null }));
+  }
+  const puntoZona = (() => {
+    const { lat, lng, errorLat, errorLng } = validarPar(zoneLat, zoneLng);
+    return lat !== null && lng !== null && !errorLat && !errorLng ? { lat, lng } : null;
+  })();
+
   async function handleCreateZone(e: FormEvent) {
     e.preventDefault();
     const { lat, lng, errorLat, errorLng } = validarPar(zoneLat, zoneLng);
@@ -151,6 +172,7 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
       setZoneName("");
       setZoneLat("");
       setZoneLng("");
+      setZonePegado("");
     } catch (err) {
       notify.error(err instanceof Error ? err.message : t("restaurantes.configuracion.error.agregarZona"));
     } finally {
@@ -298,12 +320,24 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
               {/* // i18n-ignorar: ejemplo de colonia (dato), igual en ingles */}
               <Input id="config-zona-nombre" value={zoneName} onChange={(e) => setZoneName(e.target.value)} placeholder="Altabrisa" required />
             </FormField>
+            <FormField label={t("restaurantes.configuracion.zonas.pegado")} hint={t("restaurantes.configuracion.zonas.pegadoAyuda")} error={errorPegado} className="col-span-2">
+              <Input id="config-zona-pegado" value={zonePegado} onChange={(e) => pegarPunto(e.target.value)} />
+            </FormField>
+            <div className="col-span-2">
+              <ElegirPunto valor={puntoZona} nombre={zoneName} alElegir={(c) => ponerPunto(c.lat, c.lng)} centro={zonas?.flatMap((z) => (z.lat !== null && z.lng !== null ? [{ lat: z.lat, lng: z.lng }] : []))[0] ?? null} />
+            </div>
+            <div className="col-span-2">
+              <Plegado titulo={t("restaurantes.configuracion.zonas.escribir")} abierto={Boolean(erroresZona.lat || erroresZona.lng)}>
+                <div className="grid grid-cols-2 items-start gap-2">
             <FormField label={t("restaurantes.configuracion.zonas.latitud")} error={erroresZona.lat}>
               <Input id="config-zona-lat" value={zoneLat} onChange={(e) => setZoneLat(e.target.value)} placeholder="21.0619" required />
             </FormField>
             <FormField label={t("restaurantes.configuracion.zonas.longitud")} error={erroresZona.lng}>
               <Input id="config-zona-lng" value={zoneLng} onChange={(e) => setZoneLng(e.target.value)} placeholder="-89.6216" required />
             </FormField>
+                </div>
+              </Plegado>
+            </div>
             <Button type="submit" variant="outline" loading={creatingZone} className="col-span-2 justify-self-start">
               {t("restaurantes.configuracion.zonas.agregar")}
             </Button>
@@ -317,11 +351,15 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
                 <div key={z.id} className="flex items-center justify-between gap-3 py-2">
                   <div>
                     <p className="li-t">{z.name}</p>
-                    <p className="mt-0.5 text-xs text-muted-foreground">
-                      {z.lat === null || z.lng === null ? t("restaurantes.configuracion.zonas.sinCoordenadas") : `${z.lat}, ${z.lng}`}
-                    </p>
+                    {z.lat === null || z.lng === null ? (
+                      <p className="mt-0.5 text-xs text-muted-foreground">{t("restaurantes.configuracion.zonas.sinCoordenadas")}</p>
+                    ) : (
+                      <a href={urlVerEnMapa(z.lat, z.lng)!} target="_blank" rel="noopener noreferrer" title={`${z.lat}, ${z.lng}`} className="mt-0.5 inline-flex items-center text-xs text-primary underline max-md:min-h-11">
+                        {t("restaurantes.configuracion.zonas.verEnMapa")}
+                      </a>
+                    )}
                   </div>
-                  <Button type="button" variant="ghost" size="icon-sm" aria-label={t("restaurantes.configuracion.zonas.quitarAria", { zona: z.name })} onClick={() => void handleDeleteZone(z)} disabled={deletingZoneId === z.id}>
+                  <Button type="button" variant="ghost" size="icon-sm" className="max-md:size-11" aria-label={t("restaurantes.configuracion.zonas.quitarAria", { zona: z.name })} onClick={() => void handleDeleteZone(z)} disabled={deletingZoneId === z.id}>
                     <Trash2 className="h-4 w-4" strokeWidth={1.75} />
                   </Button>
                 </div>

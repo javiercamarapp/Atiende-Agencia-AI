@@ -1,5 +1,6 @@
 // Asistente de sucursal: la da de alta y la deja lista (datos, dirección, horario, entregas y menú). Cada paso se guarda en su propio
 // endpoint al avanzar, así que cerrar a medias no pierde nada: lo que falte queda en la lista de la sucursal. Con `solo` abre un paso.
+import { ElegirPunto } from "./ElegirPunto.tsx";
 import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -248,7 +249,6 @@ function FormUbicacion({ apiBaseUrl, token, ruta, sucursal, guardar, direccionIn
   const [punto, setPunto] = useState(puntoInicial);
   const [errores, setErrores] = useState<{ direccion?: string; punto?: string }>({});
   const par = interpretarCoordenadasPegadas(punto.trim());
-  const mapa = par ? urlVerEnMapa(par.lat, par.lng) : null;
   return (
     <Formulario
       alEnviar={() => {
@@ -269,18 +269,8 @@ function FormUbicacion({ apiBaseUrl, token, ruta, sucursal, guardar, direccionIn
       <FormField label={t("restaurantes.alta.ubicacion.punto")} id="alta-punto" hint={t("restaurantes.alta.ubicacion.puntoAyuda")} error={errores.punto}>
         <Input value={punto} placeholder={t("restaurantes.alta.ubicacion.puntoPh")} onChange={(e) => setPunto(e.target.value)} />
       </FormField>
-      {mapa && <EnlaceMapa href={mapa} />}
+      <ElegirPunto valor={par} nombre={sucursal.nombre} alElegir={(c) => { setPunto(`${c.lat}, ${c.lng}`); setErrores((e) => ({ ...e, punto: undefined })); }} />
     </Formulario>
-  );
-}
-
-function EnlaceMapa({ href }: { readonly href: string }) {
-  const t = useT(restaurantesAltaSucursal);
-  return (
-    <a href={href} target="_blank" rel="noopener noreferrer" className="inline-flex w-fit items-center gap-1 text-xs text-primary underline">
-      {t("restaurantes.alta.ubicacion.verEnMapa")}
-      <ExternalLink className="size-3" aria-hidden="true" />
-    </a>
   );
 }
 
@@ -453,6 +443,7 @@ function FormEntregas({ apiBaseUrl, token, ruta, sucursal, guardar, falla, inici
                 {t("restaurantes.alta.entregas.agregar")}
               </Button>
             </div>
+            <ElegirPunto valor={interpretarCoordenadasPegadas(punto.trim())} nombre={nombre} alElegir={(c) => setPunto(`${c.lat}, ${c.lng}`)} />
             {errorNueva && (
               <p role="alert" className="m-0 text-xs text-destructive">
                 {errorNueva}
