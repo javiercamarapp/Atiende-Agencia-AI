@@ -28,6 +28,10 @@ function guardarCerrados(lista: readonly string[]): void {
   }
 }
 
+/** Último uso leído en esta pestaña: el aviso ya está en su lugar al cambiar de pantalla y el plan no se consulta en cada clic. */
+let ultimo: { readonly token: string; readonly leidoAt: number; readonly uso: PlanUso } | null = null;
+export const VIGENCIA_PLAN_MS = 60_000;
+
 export interface BannerPlanProps {
   readonly apiBaseUrl: string;
   readonly token: string;
@@ -37,16 +41,18 @@ export interface BannerPlanProps {
 
 export function BannerPlan({ apiBaseUrl, token, planHref }: BannerPlanProps) {
   const t = useT(cuenta);
-  const [uso, setUso] = useState<PlanUso | null>(null);
+  const [uso, setUso] = useState<PlanUso | null>(() => (ultimo?.token === token ? ultimo.uso : null));
   const [cerrados, setCerrados] = useState<readonly string[]>(() => leerCerrados());
   const { pathname } = useLocation();
 
   useEffect(() => {
-    if (token === "") return;
+    if (token === "" || (ultimo?.token === token && Date.now() - ultimo.leidoAt < VIGENCIA_PLAN_MS)) return;
     let vigente = true;
     leerPlanUso(fetch, apiBaseUrl, token)
       .then((r) => {
-        if (vigente && r.disponible) setUso(r.uso);
+        if (!r.disponible) return;
+        ultimo = { token, leidoAt: Date.now(), uso: r.uso };
+        if (vigente) setUso(r.uso);
       })
       .catch(() => {
         // Sin datos no se muestra nada: el banner solo existe cuando hay algo real que avisar.
