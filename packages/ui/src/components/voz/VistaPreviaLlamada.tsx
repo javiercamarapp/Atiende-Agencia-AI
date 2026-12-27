@@ -133,7 +133,7 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
     >
       <header className="h-12 shrink-0 border-b border-border flex items-center justify-between px-4">
         <div className="flex items-center gap-3 min-w-0">
-          <button type="button" onClick={onCerrar} className="text-[13px] text-muted-foreground hover:text-foreground transition-colors shrink-0">
+          <button type="button" onClick={onCerrar} className="toque text-[13px] text-muted-foreground hover:text-foreground transition-colors shrink-0">
             ‹ Atrás
           </button>
           <span className="text-border shrink-0">|</span>
@@ -220,7 +220,7 @@ export function VistaPreviaLlamada({ controller, nombreAgente, nombreSucursal, o
               type="button"
               onClick={alternar}
               disabled={conectando || bloqueada}
-              className={`flex-1 flex items-center justify-center gap-2 h-10 rounded-full text-[13px] font-medium transition-colors disabled:opacity-50 ${
+              className={`toque flex-1 flex items-center justify-center gap-2 h-10 rounded-full text-[13px] font-medium transition-colors disabled:opacity-50 ${
                 activa ? "bg-destructive text-destructive-foreground hover:opacity-90" : "bg-primary text-primary-foreground hover:opacity-90"
               }`}
             >
