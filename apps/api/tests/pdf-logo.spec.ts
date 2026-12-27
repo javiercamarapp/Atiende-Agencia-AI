@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { PDFDocument } from "pdf-lib";
 import { describe, expect, it, vi } from "vitest";
-import { descargarLogo, esLogoDePlataforma, incrustarLogo, logoComun } from "../src/pdf/logo.ts";
+import { LADO_MAXIMO, descargarLogo, esLogoDePlataforma, incrustarLogo, logoComun } from "../src/pdf/logo.ts";
 
 const BUENO = "https://abcdefgh.supabase.co/storage/v1/object/public/logos-sucursales/uno.png";
 const PNG = new Uint8Array(readFileSync(path.resolve(__dirname, "../../web/public/iconos/icono-180.png")));
@@ -39,6 +39,30 @@ describe("logo en los PDF", () => {
     expect(await descargarLogo(BUENO, responde(PNG, { "content-length": "9000000" }))).toBeNull();
     expect(await descargarLogo(BUENO, vi.fn(async () => Promise.reject(new Error("red"))) as unknown as typeof fetch)).toBeNull();
     expect(await incrustarLogo(await PDFDocument.create(), { tipo: "png", bytes: PNG.slice(0, 20) })).toBeNull();
+  });
+
+  it("una imagen chica en bytes y enorme en medidas, animada o sin fin declarado no se abre", async () => {
+    const conMedidas = (lado: number): Uint8Array => {
+      const b = PNG.slice();
+      new DataView(b.buffer).setUint32(16, lado);
+      new DataView(b.buffer).setUint32(20, lado);
+      return b;
+    };
+    expect(await descargarLogo(BUENO, responde(conMedidas(LADO_MAXIMO)))).not.toBeNull();
+    expect(await descargarLogo(BUENO, responde(conMedidas(LADO_MAXIMO + 1)))).toBeNull();
+    expect(await descargarLogo(BUENO, responde(conMedidas(0)))).toBeNull();
+    const animado = new Uint8Array([...PNG.slice(0, 33), 0, 0, 0, 0, ...new TextEncoder().encode("acTL"), 0, 0, 0, 0, ...PNG.slice(33)]);
+    expect(await descargarLogo(BUENO, responde(animado))).toBeNull();
+    expect(await descargarLogo(BUENO, responde(PNG.slice(0, 200)))).toBeNull();
+  });
+
+  it("deja de bajar al pasar el tope aunque el otro lado no diga cuánto pesa", async () => {
+    let partes = 0;
+    let cancelado = false;
+    const cuerpo = new ReadableStream<Uint8Array>({ pull: (c) => { partes += 1; c.enqueue(new Uint8Array(256 * 1024)); }, cancel: () => { cancelado = true; } });
+    expect(await descargarLogo(BUENO, vi.fn(async () => new Response(cuerpo)) as unknown as typeof fetch)).toBeNull();
+    expect(cancelado).toBe(true);
+    expect(partes).toBeLessThan(10);
   });
 
   it("con varias marcas en el alcance no se escoge una", () => {
