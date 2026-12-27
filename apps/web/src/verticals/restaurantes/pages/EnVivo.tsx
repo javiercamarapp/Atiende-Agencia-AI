@@ -141,6 +141,12 @@ export function EnVivoPage({ apiBaseUrl, token, propertyId, nombreSucursal, role
       />
       <BarraEnVivoRestaurantes apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} alcance={alcance} filtro={filtro === "todos" ? null : filtro} onFiltro={(f) => cambiar("filtro", f === filtro ? "todos" : f)} />
 
+      {alcance === "cuenta" ? (
+        <p role="status" className="m-0 text-xs text-muted-foreground">
+          {nombreSucursal ? t("restaurantes.enVivo.alcance.nota", { sucursal: nombreSucursal }) : t("restaurantes.enVivo.alcance.notaSinNombre")}
+        </p>
+      ) : null}
+
       {vivo.estado.fase === "cargando" ? <CargandoLogo tamano="panel" etiqueta={t("restaurantes.enVivo.titulo")} /> : null}
       {vivo.estado.fase === "no_disponible" ? <EstadoVacio mensaje={t("restaurantes.enVivo.noDisponible")} /> : null}
       {vivo.estado.fase === "error" ? <EstadoError titulo={t("restaurantes.enVivo.error")} mensaje={vivo.estado.mensaje} onReintentar={vivo.refrescar} /> : null}
