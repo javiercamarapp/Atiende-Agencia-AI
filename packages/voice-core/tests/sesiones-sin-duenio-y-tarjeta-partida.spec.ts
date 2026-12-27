@@ -91,10 +91,12 @@ describe("tarjeta dictada en partes", () => {
     let h!: ManejadoresSesion;
     const c = controlador(async (m) => ((h = m), sesionFalsa().sesion));
     await c.iniciar(INICIO);
-    for (const grupo of PAN) h.usuarioDijo?.(grupo);
+    for (const grupo of PAN.slice(0, -1)) h.usuarioDijo?.(grupo);
+    await c.vacio();
+    expect(c.turnosEstables()).toBe(0);
+    h.usuarioDijo?.(PAN.at(-1)!);
     await c.vacio();
     expect(JSON.stringify(c.transcripcion)).not.toContain(PAN[0]);
-    expect(c.turnosEstables()).toBe(0);
     h.agenteDijo("De acuerdo.");
     await c.vacio();
     expect(c.turnosEstables()).toBe(c.transcripcion.length);

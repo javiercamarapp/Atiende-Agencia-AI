@@ -110,6 +110,20 @@ describe("POST /v1/restaurantes/voz/turno", () => {
     expect(t.llamadasAgente[0]!.at(-1)!.content).toBe("quiero una orden de pastor");
   });
 
+  it("una tarjeta repartida entre turnos no queda en el hilo ni llega completa al modelo, y a medio dictar se retiene", async () => {
+    const t = await construir();
+    await t.turno(llamada(0, ""));
+    await t.turno(llamada(1, "le paso mi tarjeta 4242 4242 4242"));
+    expect(t.llamadasAgente[0]!.at(-1)!.content).toBe("le paso mi tarjeta [NÚMERO INCOMPLETO]");
+    await t.turno(llamada(2, "4242"));
+    await t.turno(llamada(3, "y el código de atrás es"));
+    await t.turno(llamada(4, "uno dos tres. Quiero 2 órdenes de pastor"));
+    const guardado = JSON.stringify([...t.hilos.filas.values()][0]!.mensajes);
+    expect(guardado).not.toMatch(/4242|uno dos tres/);
+    expect(guardado).toContain("Quiero 2 órdenes de pastor");
+    expect(JSON.stringify(t.llamadasAgente)).not.toMatch(/4242|uno dos tres/);
+  });
+
   it("idempotencia por (call_id, seq): el mismo seq devuelve la respuesta guardada sin volver a llamar al modelo; un seq viejo es 409 sin «en proceso»", async () => {
     const t = await construir();
     t.estado.agente = async () => ({ reply: "Listo, su pedido quedó registrado.", orderId: "00000000-0000-0000-0000-00000000a001" });
