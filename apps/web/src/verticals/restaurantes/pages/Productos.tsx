@@ -94,7 +94,8 @@ export function ProductosPage({ apiBaseUrl, token, propertyId, role }: Restauran
     try {
       const [cats, prods] = await Promise.all([fetchCategories(fetch, apiBaseUrl, token, propertyId), fetchProducts(fetch, apiBaseUrl, token, propertyId)]);
       setCategories(cats);
-      setProducts(prods);
+      // Primero lo que se vende en esta sucursal: con varias marcas en la cuenta, lo de las otras iba mezclado arriba como «No disponible».
+      setProducts([...prods].sort((a, b) => Number(a.branch === null) - Number(b.branch === null)));
       setMarks(await fetchNoDomicilio(fetch, apiBaseUrl, token, propertyId).catch(() => null));
     } catch (err) {
       setError(err instanceof Error ? err.message : t("restaurantes.productos.error.cargar"));

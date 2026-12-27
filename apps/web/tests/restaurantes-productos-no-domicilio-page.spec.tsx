@@ -104,3 +104,17 @@ describe("ProductosPage — marcas no_domicilio", () => {
     expect(rendered.container.textContent).not.toContain("No a domicilio");
   });
 });
+
+describe("ProductosPage — cuenta con varias marcas", () => {
+  it("primero lo que se vende en la sucursal, en su orden, y después lo de las otras", async () => {
+    const [sol, taco] = PRODUCTOS;
+    const lista = [{ ...taco, id: "x1", name: "Ajeno A" }, { ...sol, id: "x2", name: "Propio 1" }, { ...taco, id: "x3", name: "Ajeno B" }, { ...sol, id: "x4", name: "Propio 2" }];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => (url.endsWith("/categories") ? json({ categories: CATEGORIAS }) : url.endsWith("/products") ? json({ products: lista }) : json({ message: "no disponible" }, 503))));
+    rendered = renderComponent(<ProductosPage {...CTX} />);
+    await settle();
+    const texto = rendered.container.textContent ?? "";
+    const posiciones = ["Propio 1", "Propio 2", "Ajeno A", "Ajeno B"].map((n) => texto.indexOf(n));
+    expect(posiciones.every((i) => i >= 0)).toBe(true);
+    expect([...posiciones].sort((a, b) => a - b)).toEqual(posiciones);
+  });
+});
