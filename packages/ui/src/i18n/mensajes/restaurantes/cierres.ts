@@ -42,7 +42,7 @@ export const restaurantesCierres = {
   "restaurantes.cierres.detalle.semana": "Resumen de la semana del {periodo}, generado {quien}. Ya no cambia.",
   "restaurantes.cierres.generado.sistema": "automáticamente",
   "restaurantes.cierres.generado.equipo": "por el equipo",
-  "restaurantes.cierres.kpi.ventasNota": "Sin cancelados, no recogidos ni programados pendientes",
+  "restaurantes.cierres.kpi.ventasNota": "No cuentan cancelados, no recogidos ni programados pendientes",
   "restaurantes.cierres.kpi.conProblema": "{n} con problema",
   "restaurantes.cierres.kpi.ticket": "Ticket promedio",
   "restaurantes.cierres.kpi.sinPedidos": "Sin pedidos en el periodo.",
