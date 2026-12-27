@@ -179,7 +179,7 @@ export function SeccionFijadosCopiloto({ cliente, rutaCopiloto, className, sinCo
   const rutaSegura = rutaCopiloto && rutaCopiloto.startsWith("/") && !rutaCopiloto.startsWith("//") ? rutaCopiloto : undefined;
 
   return (
-    <Card className={cn("p-3", className)} role="region" aria-labelledby={idTitulo}>
+    <Card className={cn("px-[18px] py-3.5", className)} role="region" aria-labelledby={idTitulo}>
       <SectionLabel id={idTitulo}>{t("fijadosTitulo")}</SectionLabel>
       <div className="mt-2">
         {carga.fase === "cargando" ? <EstadoCargando etiqueta={t("fijadosCargando")} /> : null}
@@ -190,7 +190,7 @@ export function SeccionFijadosCopiloto({ cliente, rutaCopiloto, className, sinCo
             <Pin className="h-3.5 w-3.5" aria-hidden />
             {t("fijadosVacio")}
             {rutaSegura ? (
-              <Link to={rutaSegura} className="text-foreground underline underline-offset-4">
+              <Link to={rutaSegura} className="toque inline-block text-foreground underline underline-offset-4">
                 {t("abrirCopiloto")}
               </Link>
             ) : null}

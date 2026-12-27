@@ -65,7 +65,7 @@ export function HallazgoTarjeta({ hallazgo: h, destacada = false, enlace }: Hall
           {h.porQueImporta}
         </p>
         {enlace ? (
-          <Link to={enlace} className="mt-1.5 inline-flex min-h-8 items-center gap-1 rounded-md text-left text-ui font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="hallazgo-accion">
+          <Link to={enlace} className="toque mt-1.5 inline-flex min-h-8 items-center gap-1 rounded-md text-left text-ui font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid="hallazgo-accion">
             {h.accion.texto}
             <ArrowRight className="size-3.5" aria-hidden="true" />
           </Link>

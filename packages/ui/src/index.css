@@ -206,8 +206,8 @@
   }
   @media (pointer: coarse) {
     :root {
-      --h-ctl: 44px; --h-btn: 44px; --h-chip: 36px; --h-tab: 40px; --h-row: 44px;
-      --control-xs: 36px; --control-sm: 40px; --control-md: 44px; --control-lg: 46px; --control-pestana: 40px; --control-chip: 36px;
+      --h-ctl: 44px; --h-btn: 44px; --h-chip: 36px; --h-tab: 44px; --h-row: 44px;
+      --control-xs: 36px; --control-sm: 44px; --control-md: 44px; --control-lg: 46px; --control-pestana: 44px; --control-chip: 36px;
     }
   }
   @media (max-width: 860px) { :root { --pad: 14px; --h1: 26px; } }

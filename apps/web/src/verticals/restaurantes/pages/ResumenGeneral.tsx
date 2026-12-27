@@ -163,7 +163,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
             {t("general.datos.linea", { con: estado.conDatos, total: estado.total, fecha: estado.hasta ? fecha(estado.hasta, "media") : t("general.datos.sinFecha") })}
             {estado.sinCargar.length > 0 && `; ${t("general.datos.sinCargar", { lista: f.lista(estado.sinCargar) })}`}.
           </span>
-          <Link className="font-medium text-primary underline-offset-2 hover:underline" to={`${base}/cfo/resumen`}>{t("general.datos.verCfo")}</Link>
+          <Link className="toque inline-block font-medium text-primary underline-offset-2 hover:underline" to={`${base}/cfo/resumen`}>{t("general.datos.verCfo")}</Link>
         </p>
 
         <section aria-label={t("general.kpis.etiqueta")}>
@@ -225,7 +225,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
               <h2 className="sec-t">
                 {t("general.atencion.titulo")} <span className="font-normal text-muted-foreground">({atencion.total})</span>
               </h2>
-              {atencion.total > atencion.avisos.length && <Link className="text-xs font-medium text-primary hover:underline" to={`${base}/cfo/resumen`}>{t("general.atencion.verTodo")}</Link>}
+              {atencion.total > atencion.avisos.length && <Link className="toque text-xs font-medium text-primary hover:underline" to={`${base}/cfo/resumen`}>{t("general.atencion.verTodo")}</Link>}
             </div>
             {atencion.avisos.length === 0 ? (
               <p className="text-ui text-muted-foreground">{avisoUltima ?? t("general.atencion.vacio")}</p>

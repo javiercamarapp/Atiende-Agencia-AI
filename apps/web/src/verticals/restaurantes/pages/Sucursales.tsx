@@ -354,7 +354,7 @@ export function SucursalesPage({ apiBaseUrl, token, propertyId, role, orgSlug, r
                   <dd className="m-0 text-foreground">
                     {b.lat !== null && b.lng !== null ? (
                       <>
-                        <a href={urlVerEnMapa(b.lat, b.lng) ?? undefined} target="_blank" rel="noopener noreferrer" title={`${b.lat}, ${b.lng}`} className="inline-flex items-center gap-1 text-primary underline">
+                        <a href={urlVerEnMapa(b.lat, b.lng) ?? undefined} target="_blank" rel="noopener noreferrer" title={`${b.lat}, ${b.lng}`} className="toque inline-flex items-center gap-1 text-primary underline">
                           {t("restaurantes.sucursales.verEnMapa")}<ExternalLink className="size-3" aria-hidden="true" />
                         </a>
                       </>

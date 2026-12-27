@@ -121,6 +121,8 @@ button.at-envivo-cifra:hover { background-color: hsl(var(--primary-soft)); }
 }
 @media (pointer: coarse) {
   .at-mapa { --mapa-c: 44px; }
+  .at-mapa-seg button { height: 44px; }
+  button.at-envivo-cifra { height: 44px; }
 }
 .at-mapa-caja { position: relative; height: 420px; }
 .at-mapa[data-alto="m"] .at-mapa-caja { height: 320px; }

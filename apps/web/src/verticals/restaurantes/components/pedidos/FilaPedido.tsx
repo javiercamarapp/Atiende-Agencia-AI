@@ -94,7 +94,7 @@ export function FilaPedido(props: FilaPedidoProps) {
       </span>
       <div className="min-w-0">
         <div className="ped-t">
-          <button type="button" onClick={(e) => { detener(e); props.onAbrir(order); }} className="max-w-full truncate text-left hover:underline" aria-label={t("restaurantes.pedidos.fila.abrir", { cliente: order.customerName })}>
+          <button type="button" onClick={(e) => { detener(e); props.onAbrir(order); }} className="max-w-full truncate text-left hover:underline [@media(pointer:coarse)]:-my-3 [@media(pointer:coarse)]:py-3" aria-label={t("restaurantes.pedidos.fila.abrir", { cliente: order.customerName })}>
             {order.customerName}
           </button>
           <StatusBadge tone={statusTone(ORDER_STATUS_TONES, order.status)} data-testid={`estado-${order.id}`}>

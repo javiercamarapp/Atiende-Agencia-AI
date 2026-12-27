@@ -148,7 +148,7 @@ export function Heatmap({ celdas, etiquetasFilas: etiquetasFilasProp, filas = 7,
   const pico = conDato.reduce((m, c) => (c.valor > m.valor ? c : m), conDato[0]!);
   const etiqueta = ariaLabel ?? t("graficas.calor.aria", { metrica, maximo: formato(pico.valor), dia: etiquetasFilas[pico.fila] ?? t("graficas.calor.dia"), hora: String(pico.columna) });
   return (
-    <div data-testid="heatmap" className="overflow-x-auto">
+    <div data-testid="heatmap" className="overflow-x-auto" role="group" aria-label={metrica} tabIndex={0}>
       <svg viewBox={`0 0 ${ancho} ${alto}`} role="img" aria-label={etiqueta} className="block h-auto min-w-[56rem] w-full">
         {Array.from({ length: columnas }, (_, c) =>
           c % 3 === 0 ? (
