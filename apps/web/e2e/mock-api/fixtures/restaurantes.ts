@@ -99,12 +99,12 @@ const conversacionesMock = (p: { estado: { obtener<T>(k: string, s: () => T): T 
 
 // ---- Comandas al POS (captura asistida) y cartera de clientes: estado mutable por escenario --------------------------------------------------
 // Solo existe en la API simulada de e2e. La comanda de ord-1001 empieza en "captura_manual" (el POS aun no esta conectado).
-interface ComandaMock { id: string; propertyId: string; orderId: string; estado: string; intentos: number; maxIntentos: number; folio: string | null; ultimoError: string | null; notaCaptura: string | null; capturadoEn: string | null; creadoEn: string; totalPedido: number | null; comanda: unknown }
+interface ComandaMock { id: string; propertyId: string; orderId: string; estado: string; intentos: number; maxIntentos: number; folio: string | null; ultimoError: string | null; notaCaptura: string | null; capturadoEn: string | null; creadoEn: string; totalPedido: number | null; numeroPedido: number | null; comanda: unknown }
 const comandasMock = (p: { estado: { obtener<T>(k: string, s: () => T): T } }) =>
   p.estado.obtener<ComandaMock[]>("rest.comandas", () => [
     {
       id: "cmd-3001", propertyId: PROP.id, orderId: "ord-1001", estado: "captura_manual", intentos: 5, maxIntentos: 5, folio: null, ultimoError: "rechazada:producto_sin_codigo_pos", notaCaptura: null, capturadoEn: null,
-      creadoEn: new Date(Date.now() - 12 * 60_000).toISOString(), totalPedido: 286,
+      creadoEn: new Date(Date.now() - 12 * 60_000).toISOString(), totalPedido: 286, numeroPedido: 1001,
       comanda: { sucursal: "T1", tipo: "domicilio", cliente: { nombre: "Marisol Pech", telefono: "9995550101" }, direccion: { texto: "Calle 60 #412, Centro" }, formaPago: "efectivo", items: [{ codigo: "TAQ-PASTOR", cantidad: 2, nombre: "Tacos al pastor (orden)", modificadores: [] }, { codigo: "BEB-HORCHATA", cantidad: 2, nombre: "Horchata", modificadores: [] }] },
     },
   ]);
