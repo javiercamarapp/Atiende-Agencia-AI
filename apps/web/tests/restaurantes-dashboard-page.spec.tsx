@@ -258,6 +258,21 @@ describe("Inicio de restaurantes", () => {
     expect(enlace("3 conversaciones")).toBe("/restaurantes/demo/conversaciones");
   });
 
+  it("si una lectura de pendientes falla no dice «Nada pendiente»", async () => {
+    stubFetch({});
+    const normal = fetchMock.getMockImplementation() as (u: string) => Promise<Response>;
+    fetchMock.mockImplementation(async (u: string) => (u.includes("transferencia=por_verificar") ? jsonResponse({ orders: [], nextCursor: null }) : normal(u)));
+    await montar();
+    await esperarCarga();
+    expect(texto()).toContain("Nada pendiente por ahora.");
+    rendered!.unmount();
+    fetchMock.mockImplementation(async (u: string) => (u.includes("transferencia=por_verificar") ? jsonResponse({ orders: [], nextCursor: null }) : u.includes("estado=pendiente") ? jsonResponse({}, false) : normal(u)));
+    await montar();
+    await esperarCarga();
+    expect(texto()).not.toContain("Nada pendiente por ahora.");
+    expect(texto()).toContain("No se pudo revisar si hay pendientes.");
+  });
+
   it("agentes: con llamadas da las de hoy y del mes; sin la lectura de voz no inventa cifras; una cuenta sin voz no la ve ni la consulta", async () => {
     const conVoz = { ...CTX, capacidades: { voz: true, vozActiva: true } };
     stubFetch({ voz: true });

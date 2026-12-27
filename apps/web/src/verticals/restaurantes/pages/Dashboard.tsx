@@ -301,7 +301,9 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
       ? [{ id: "problema", icono: Package, titulo: t("restaurantes.resumen.atencion.problema", { count: r.pedidosConProblema, n: formatInt(r.pedidosConProblema) }), sub: t("restaurantes.resumen.atencion.problemaDetalle"), to: `${base}/en-vivo?filtro=problema` }]
       : []),
   ];
-  const sabePendientes = porTomar !== null || extras.transferencias !== null || r !== null;
+  /** «Nada pendiente» solo con todo leído: una lectura que falló no es «nada». Lo que la cuenta no tiene (no disponible) no cuenta. */
+  const leyendoPendientes = conversaciones.fase === "cargando" || ahora.fase === "cargando" || extras === EXTRAS_VACIOS;
+  const sabePendientes = conversaciones.fase !== "error" && ahora.fase !== "error" && (!conTransferencias || extras.transferencias !== null);
 
   return (
     <PageContainer>
@@ -430,7 +432,7 @@ function Inicio({ apiBaseUrl, token, propertyId, orgSlug, staffFullName, staffEm
                 ))}
               </Lista>
             ) : (
-              <p className="muted">{t(sabePendientes ? "restaurantes.resumen.atencion.nada" : "restaurantes.resumen.atencion.sinDato")}</p>
+              <p className="muted">{t(leyendoPendientes ? "restaurantes.resumen.cargandoCorto" : sabePendientes ? "restaurantes.resumen.atencion.nada" : "restaurantes.resumen.atencion.sinDato")}</p>
             )}
           </Tarjeta>
 
