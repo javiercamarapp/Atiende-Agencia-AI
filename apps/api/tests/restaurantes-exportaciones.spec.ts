@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildApp } from "../src/app.ts";
 import { EXPORTAR_MAX_FILAS_PDF } from "../src/routes/verticals/restaurantes/exportaciones.ts";
 import { authedGet, buildRestaurantesKpiTestContext, makeOrder } from "./restaurantes-admin-kpis-fixtures.ts";
+import { conNombreDeOrganizacion } from "./support/organizacion-con-nombre.ts";
 import { textoDelPdf } from "./support/pdf-text.ts";
 
 afterEach(() => vi.useRealTimers());
@@ -97,6 +98,16 @@ describe("GET .../admin/exportar/historial", () => {
     expect(t.split("Alcance: todas las sucursales a las que tienes acceso").length - 1).toBe(doc.getPageCount());
     expect(t).toContain(`Página ${doc.getPageCount()} de ${doc.getPageCount()}`);
     expect(t.split("Teléfono").length - 1).toBe(doc.getPageCount()); // encabezado repetido en cada pagina
+  });
+
+  it("PDF de Historial y de Clientes: el encabezado dice de que negocio es", async () => {
+    const { ctx, base } = await construir();
+    const app = buildApp(conNombreDeOrganizacion(ctx.deps, "Taquería El Faro"));
+    for (const cual of ["historial", "clientes"]) {
+      const res = await app.request(`${base()}/${cual}?formato=pdf`, authedGet(ctx.staff.owner.token));
+      expect(res.status, cual).toBe(200);
+      expect(textoDelPdf(new Uint8Array(await res.arrayBuffer())), cual).toContain("Taquería El Faro");
+    }
   });
 
   it("PDF sin pedidos: mensaje honesto, una pagina, sin tabla vacia", async () => {
