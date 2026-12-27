@@ -49,7 +49,7 @@ export interface Banco {
   readonly engine: ManagedPostgresEngine;
   readonly deps: AppDeps;
   readonly app: ReturnType<typeof buildApp>;
-  mandar(negocio: Negocio, telefono: string, texto: string | { readonly audio: string }, id?: string): Promise<Response>;
+  mandar(negocio: Negocio, telefono: string, texto: string | { readonly audio: string }, id?: string, destino?: Banco["app"]): Promise<Response>;
   mensajes(negocio: Negocio, telefono: string): Promise<readonly { role: string; content: string }[]>;
   salidas(negocio: Negocio): Promise<readonly { dedupe_key: string; to: string; body: string }[]>;
   cerrar(): Promise<void>;
@@ -75,11 +75,11 @@ export async function abrirBanco(url: string, modelo: Modelo, opts: { readonly p
     engine,
     deps,
     app,
-    mandar: async (negocio, telefono, texto, id = `wamid.${randomUUID()}`) => {
+    mandar: async (negocio, telefono, texto, id = `wamid.${randomUUID()}`, destino = app) => {
       const contenido = typeof texto === "string" ? { type: "text", text: { body: texto } } : { type: "audio", audio: { id: texto.audio, mime_type: "audio/ogg; codecs=opus", voice: true } };
       const raw = JSON.stringify({ entry: [{ changes: [{ value: { metadata: { phone_number_id: negocio.phoneNumberId }, messages: [{ id, from: telefono, ...contenido }] } }] }] });
       const firma = createHmac("sha256", TEST_ENV.whatsappAppSecret).update(raw).digest("hex");
-      return app.request("/v1/restaurantes/whatsapp/webhook", { method: "POST", body: raw, headers: { "content-type": "application/json", "content-length": String(Buffer.byteLength(raw)), "x-hub-signature-256": `sha256=${firma}` } });
+      return destino.request("/v1/restaurantes/whatsapp/webhook", { method: "POST", body: raw, headers: { "content-type": "application/json", "content-length": String(Buffer.byteLength(raw)), "x-hub-signature-256": `sha256=${firma}` } });
     },
     mensajes: async (negocio, telefono) => (await admin.query("select messages from restaurantes.whatsapp_conversations where organization_id = $1 and phone = $2", [negocio.organizationId, `+${telefono}`])).rows[0]?.messages ?? [],
     salidas: async (negocio) =>
@@ -127,4 +127,26 @@ export async function medirRetencion<T>(url: string, umbralMs: number, fn: () =>
     await ronda;
     await vigia.end();
   }
+}
+
+/** Ultimo mensaje del cliente que ve el modelo. */
+export const ultimo = (p: Parameters<Modelo>[0]): string => String([...p.request.messages].reverse().find((m) => m.role === "user")?.content ?? "");
+
+/** Cotiza en el primer mensaje; en el segundo confirma y crea, y al final contesta. */
+export function guionDePedido(n: Negocio, pago: "efectivo" | "transferencia" = "efectivo"): { readonly modelo: Modelo } {
+  const items = [{ product_id: n.productoId, product_name: "Hamburguesa", requested_quantity: 2 }];
+  const datos = { branch_slug: n.slugSucursal, items, canal: "recoger", payment_method: pago, customer_name: "Ana" };
+  let llamada = 0;
+  const herramienta = (name: string, input: Record<string, unknown>) => ({ toolCalls: [{ id: `t${(llamada += 1)}`, name, argumentsJson: JSON.stringify(input) }] });
+  return {
+    modelo: async (p) => {
+      await dormir(350);
+      const conf = ultimo(p).startsWith("Sí");
+      const hechas = p.request.messages.flatMap((m) => ((m as { toolCalls?: { name: string }[] }).toolCalls ?? []).map((t) => t.name));
+      if (!conf) return hechas.includes("cotizar_pedido") ? { text: `Son 2 hamburguesas para recoger, total $200, pago ${pago}. ¿Confirma?` } : herramienta("cotizar_pedido", datos);
+      if (!hechas.includes("confirmar_resumen")) return herramienta("confirmar_resumen", {});
+      if (!hechas.includes("crear_pedido")) return herramienta("crear_pedido", datos);
+      return { text: "Listo, su pedido quedó registrado." };
+    },
+  };
 }
