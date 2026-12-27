@@ -66,12 +66,31 @@ describe("ImpersonacionBanner", () => {
     rendered = renderBanner();
     await esperar();
 
-    expect(rendered.container.textContent).toContain("solo lectura");
+    expect(rendered.container.textContent).toContain("Solo lectura");
     expect(rendered.container.textContent).toContain("org-1");
     const banner = rendered.container.querySelector('[role="alert"]');
     expect(banner).not.toBeNull();
-    const terminarBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent?.includes("Terminar sesión"));
+    const terminarBtn = [...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Terminar");
     expect(terminarBtn).toBeDefined();
+    expect(rendered.container.querySelector('[role="timer"]')?.textContent).toMatch(/^1(5:00|4:59)$/);
+    expect(rendered.container.querySelector("[data-por-terminar]")).toBeNull();
+  });
+
+  it("cuenta con lo que manda el servidor aunque el reloj del equipo esté mal; a los 2 minutos pasa a ámbar y al acabarse se quita", async () => {
+    const sesion = (remainingMs: number) => ({ id: "s1", organizationId: "org-1", reason: "x", actorEmail: null, startedAtMs: 1_000, expiresAtMs: 901_000, activa: true, remainingMs });
+    let quedan = 872_000;
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse({ available: true, session: sesion(quedan) })));
+    rendered = renderBanner();
+    await esperar();
+    expect(rendered.container.querySelector('[role="timer"]')?.textContent).toMatch(/^14:3[12]$/);
+    quedan = 90_000;
+    act(() => anunciarEntradaCuenta());
+    await esperar();
+    expect(rendered.container.querySelector("[data-por-terminar]")).not.toBeNull();
+    quedan = 0;
+    act(() => anunciarEntradaCuenta());
+    await esperar();
+    expect(rendered.container.textContent).toBe("");
   });
 
   it("aparece en cuanto se entra a una cuenta (sin esperar al sondeo), con su nombre, y un fallo al terminar se avisa", async () => {
@@ -98,7 +117,7 @@ describe("ImpersonacionBanner", () => {
     await esperar();
     await esperar();
     expect(rendered.container.querySelector('[role="alert"]')?.textContent).toContain("Dentro de Taquería El Faro");
-    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Terminar sesión")!);
+    click([...rendered.container.querySelectorAll("button")].find((b) => b.textContent === "Terminar")!);
     await act(async () => {
       await new Promise((r) => setTimeout(r, 30));
     });
