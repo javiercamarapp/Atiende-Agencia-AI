@@ -9,8 +9,10 @@ test.describe("restaurantes repartidor", () => {
     await page.goto(`/restaurantes/${restaurantes.orgSlug}/repartidor`);
     await expect(page.getByRole("heading", { name: "Mis entregas" })).toBeVisible();
     await expect(page.getByText("Marisol Pech")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Marcar en camino" })).toBeVisible();
+    // Abierta solo la que ya va en camino; la que sigue en cocina, en un renglón que se abre al tocarlo.
     await expect(page.getByRole("button", { name: "Marcar entregado" })).toBeVisible();
+    await page.getByTestId(/^entrega-cerrada-/).click();
+    await expect(page.getByRole("button", { name: "Marcar en camino" })).toBeVisible();
 
     const incidencia = page.getByRole("button", { name: "Reportar incidencia" }).first();
     await afirmarCancelarNoEscribe(page, mock, incidencia, { nombre: /Reportar incidencia/, botonCancelar: "Volver", verificarFoco: false });

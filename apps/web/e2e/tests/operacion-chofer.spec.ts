@@ -64,6 +64,9 @@ test.describe("chofer: Mis entregas", () => {
     const luis = page.getByRole("article", { name: "Pedido 146" });
     // Tarjeta: sin cobro en efectivo que registrar.
     await expect(luis).toContainText("Tarjeta");
+    // Solo una entrega va abierta: al tocar la otra, se abre y la primera queda en un renglón.
+    await luis.getByRole("button").click();
+    await expect(page.getByTestId("entrega-cerrada-145")).toBeVisible();
     await luis.getByRole("button", { name: /No pude entregar el pedido 146/ }).click();
     const hoja = page.getByRole("dialog");
     await hoja.getByText("No encontré la dirección").click();

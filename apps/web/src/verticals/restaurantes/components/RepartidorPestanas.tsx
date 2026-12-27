@@ -71,7 +71,7 @@ export function HistorialDiaTab({ apiBaseUrl, token, propertyId, fetchImpl }: Pr
                   <p className="mt-0.5 text-xs text-muted-foreground">{e.deliveredAt ? t("restaurantes.chofer.historial.entregadoA", { hora: horaEsMx(e.deliveredAt, zonaHoraria) }) : t("restaurantes.chofer.historial.entregado")}</p>
                 </div>
                 <div className="flex items-center gap-2">
-                  <StatusBadge tone={e.paymentMethod === "efectivo" ? "warning" : e.paymentMethod === "tarjeta" || e.paymentMethod === "transferencia" ? "success" : "neutral"} dot={false}>
+                  <StatusBadge tone="neutral" dot={false}>
                     {e.paymentMethod === "efectivo" ? t("restaurantes.chofer.historial.pago.efectivo") : e.paymentMethod === "tarjeta" ? t("restaurantes.chofer.historial.pago.tarjeta") : e.paymentMethod === "transferencia" ? t("restaurantes.chofer.historial.pago.transferencia") : t("restaurantes.chofer.historial.pago.sinMetodo")}
                   </StatusBadge>
                   <span className="text-sm font-semibold tabular-nums text-foreground">${formatMoney(e.total)}</span>
