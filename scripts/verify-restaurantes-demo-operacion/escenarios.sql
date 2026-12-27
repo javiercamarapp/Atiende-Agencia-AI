@@ -144,7 +144,8 @@ rollback;
 
 \echo '=== 16. Refrescar cinco dias despues: los pedidos de los dias que siguen en la ventana conservan identidad, monto y resultado, y SoftRestaurant solo reemplaza lo que salio de ella o era «hoy» ==='
 begin;
-create temp table antes as select id, total, replace(status, 'entregado', 'completado') as e from restaurantes.orders where organization_id = public.op_org() and created_at between now() - interval '80 days' and now() - interval '2 days';
+create temp table antes as select id, total, replace(status, 'entregado', 'completado') as e from restaurantes.orders where organization_id = public.op_org() and created_at between now() - interval '80 days' and now() - interval '2 days'
+  and coalesce(notes, '') not like 'Reposicion sin costo%'; -- las 2 reposiciones salen de las quejas mas recientes: cambian con la fecha
 select public.op_correr_en(5);
 select ((select count(*) from antes) > 2500 and not exists (select 1 from antes a where not exists (select 1 from restaurantes.orders o where o.id = a.id and o.total = a.total and replace(o.status, 'entregado', 'completado') = a.e))
   and (select count(*) from restaurantes.sr_resumen_dia where organization_id = public.op_org() and estado = 'reemplazado') < 300 and (select count(*) from restaurantes.orders where organization_id = public.op_org() and created_at < now() - interval '86 days') = 0)::int as refresco_estable_deberia_ser_1;
