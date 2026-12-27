@@ -43,6 +43,12 @@ export interface FormDialogProps {
   readonly bloquearCierre?: boolean;
 }
 
+/** En teléfono el contexto se recorta a 120 px y se desplaza: solo entonces entra en el orden del teclado. Un cuadro después, para que el foco con que
+ *  abre el diálogo siga yendo al formulario. */
+function alcanzableSiSeDesplaza(el: HTMLDivElement | null): void {
+  if (el) requestAnimationFrame(() => el.scrollHeight > el.clientHeight + 1 && el.setAttribute("tabindex", "0"));
+}
+
 /**
  * Dialogo de formulario (ModalFormularioLateral movido a @atiende/ui y hecho
  * responsive): en >= md es un dialogo centrado con riel izquierdo de marca +
@@ -145,7 +151,7 @@ export function FormDialog({
               )}
             </div>
             {contexto ? (
-              <div data-testid="form-dialog-contexto" className="min-w-0 text-ui text-foreground -mr-7 max-md:max-h-[120px] max-md:overflow-y-auto">
+              <div data-testid="form-dialog-contexto" ref={alcanzableSiSeDesplaza} className="min-w-0 text-ui text-foreground -mr-7 max-md:max-h-[120px] max-md:overflow-y-auto">
                 {contexto}
               </div>
             ) : null}
