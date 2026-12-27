@@ -5,6 +5,7 @@
 import { randomUUID } from "node:crypto";
 import { act } from "react";
 import { MemoryRouter } from "react-router-dom";
+import { Toaster } from "@atiende/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RestablecerContrasenaPage, VerificarCorreoPage } from "../src/shell/cuenta/CuentaEnlaces.tsx";
 import { SeguridadCuentaPagina } from "../src/shell/cuenta/SeguridadCuentaPagina.tsx";
@@ -57,7 +58,12 @@ function api(over: Record<string, (init?: RequestInit) => Response> = {}) {
 }
 
 async function mountSeguridad() {
-  rendered = renderComponent(<SeguridadCuentaPagina apiBaseUrl="https://api.test" token={TOKEN} orgSlug="demo" vertical="restaurantes" />);
+  rendered = renderComponent(
+    <>
+      <Toaster />
+      <SeguridadCuentaPagina apiBaseUrl="https://api.test" token={TOKEN} orgSlug="demo" vertical="restaurantes" />
+    </>,
+  );
   await settle();
   return rendered;
 }
@@ -215,7 +221,10 @@ describe("Seguridad de la cuenta: contrasena", () => {
     const form = r.container.querySelector<HTMLInputElement>("#cuenta-pass-actual")!.closest("form")!;
     await submitForm(form);
     await settle();
-    expect(r.container.textContent).toContain("Las contraseñas no coinciden.");
+    // El aviso va dentro del formulario, sin borrar lo escrito ni ofrecer una recarga.
+    expect(form.querySelector('[role="alert"]')?.textContent).toContain("Las contraseñas no coinciden.");
+    expect(r.container.querySelector<HTMLInputElement>("#cuenta-pass-nueva")!.value).toBe(PW_NUEVA);
+    expect(boton(r, "Reintentar")).toBeUndefined();
     expect(f.mock.calls.some(([u]) => String(u).endsWith("/auth/change-password"))).toBe(false);
 
     changeValue(r.container.querySelector<HTMLInputElement>("#cuenta-pass-confirmar")!, PW_NUEVA);
@@ -295,11 +304,12 @@ describe("Seguridad de la cuenta: correo y Google", () => {
     expect(r.container.textContent).toContain("Todavía no hay ninguna cuenta de Google vinculada.");
   });
 
-  it("Google sin configurar o sin migrar: deshabilitado/honesto, nunca finge", async () => {
+  it("Google sin configurar y sin nada vinculado: no se menciona", async () => {
     vi.stubGlobal("fetch", api({ "/auth/account/estado": () => res({ ...ESTADO, google: { configured: false, available: true, identities: [] } }) }));
     const r = await mountSeguridad();
-    expect(boton(r, "Vincular una cuenta de Google")!.hasAttribute("disabled")).toBe(true);
-    expect(r.container.textContent).toContain("no está disponible por ahora");
+    expect(r.container.querySelector("#cuenta-google-pass")).toBeNull();
+    expect(boton(r, "Vincular una cuenta de Google")).toBeUndefined();
+    expect([...r.container.querySelectorAll("h2")].map((h) => h.textContent)).not.toContain("Google");
   });
 
   it("regreso del flujo de Google: ?google_link=ok muestra el aviso y limpia la URL; un error muestra el mensaje", async () => {
@@ -336,6 +346,7 @@ describe("paginas publicas de los enlaces del correo", () => {
     await settle();
     expect(cuerpos).toHaveLength(0);
     expect(r.container.textContent).toContain("no coinciden");
+    expect(boton(r, "Reintentar")).toBeUndefined();
     changeValue(r.container.querySelector<HTMLInputElement>("#restablecer-confirmar")!, PW_NUEVA);
     await submitForm(r.container.querySelector("form")!);
     await settle();
@@ -383,7 +394,12 @@ describe("paginas publicas de los enlaces del correo", () => {
 
 describe("Seguridad de la cuenta compartida", () => {
   async function mountVertical(vertical: (typeof VERTICALES_CUENTA)[number]) {
-    rendered = renderComponent(<SeguridadCuentaPagina apiBaseUrl="https://api.test" token={TOKEN} orgSlug="demo" vertical={vertical} />);
+    rendered = renderComponent(
+      <>
+        <Toaster />
+        <SeguridadCuentaPagina apiBaseUrl="https://api.test" token={TOKEN} orgSlug="demo" vertical={vertical} />
+      </>,
+    );
     await settle();
     return rendered;
   }

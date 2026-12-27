@@ -10,10 +10,14 @@
 // migracion 0033 ni por un fallo de red (devuelven "no disponible"): la pantalla sigue mostrando lo que SI
 // funciona (cambio de contrasena, verificacion, cerrar sesiones por corte). `fetchImpl` se inyecta (nunca
 // `globalThis.fetch` directo) para probar la logica real de red sin DOM.
+import { traductorActivo } from "@atiende/ui";
+import { cuenta as textos } from "@atiende/ui/i18n/cuenta";
 import { apiBaseUrlFromRequestUrl, defaultBrowserStorage, readErrorMessage, readWriteErrorMessage, withAuthRefresh } from "../../lib/authed-fetch.ts";
 import type { AuthedFetchContext } from "../../lib/authed-fetch.ts";
 import type { LoginSession } from "../../lib/auth-client.ts";
 import type { SegundoFactor } from "../../lib/segundo-factor.ts";
+
+const t = traductorActivo(textos);
 
 export const VERTICALES_CUENTA = ["restaurantes"] as const;
 export type VerticalCuenta = (typeof VERTICALES_CUENTA)[number];
@@ -73,10 +77,10 @@ export interface DosPasosEstado {
   readonly backupCodesRemaining: number;
 }
 export function validarNuevaContrasena(nueva: string, confirmacion: string, actual?: string): string | null {
-  if (nueva.length < 8) return "La contraseña nueva debe tener al menos 8 caracteres.";
-  if (nueva.length > 200) return "La contraseña nueva no puede pasar de 200 caracteres.";
-  if (nueva !== confirmacion) return "Las contraseñas no coinciden.";
-  if (actual !== undefined && nueva === actual) return "La contraseña nueva debe ser distinta de la actual.";
+  if (nueva.length < 8) return t("cuenta.pass.corta");
+  if (nueva.length > 200) return t("cuenta.pass.larga");
+  if (nueva !== confirmacion) return t("cuenta.pass.distintas");
+  if (actual !== undefined && nueva === actual) return t("cuenta.pass.igual");
   return null;
 }
 
@@ -271,10 +275,10 @@ export type ClienteCuenta = ReturnType<typeof clienteCuenta>;
 
 /** Texto corto para una sesion a partir de su User-Agent ("Chrome en macOS"). Solo cosmetico. */
 export function describirDispositivo(userAgent: string | null): string {
-  if (!userAgent) return "Dispositivo desconocido";
+  if (!userAgent) return t("cuenta.dispositivoDesconocido");
   const ua = userAgent;
   const navegador = /Edg\//u.test(ua) ? "Edge" : /OPR\/|Opera/u.test(ua) ? "Opera" : /Firefox\//u.test(ua) ? "Firefox" : /Chrome\/|CriOS\//u.test(ua) ? "Chrome" : /Safari\//u.test(ua) ? "Safari" : null;
   const sistema = /iPhone|iPad|iPod/u.test(ua) ? "iOS" : /Android/u.test(ua) ? "Android" : /Windows/u.test(ua) ? "Windows" : /Mac OS X|Macintosh/u.test(ua) ? "macOS" : /Linux/u.test(ua) ? "Linux" : null;
-  if (navegador && sistema) return `${navegador} en ${sistema}`;
-  return navegador ?? sistema ?? "Dispositivo desconocido";
+  if (navegador && sistema) return t("cuenta.dispositivo", { navegador, sistema });
+  return navegador ?? sistema ?? t("cuenta.dispositivoDesconocido");
 }

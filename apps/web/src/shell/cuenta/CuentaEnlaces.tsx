@@ -8,7 +8,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Button, EstadoCargando, EstadoError, FormField, Input } from "@atiende/ui";
+import { Button, Callout, EstadoCargando, FormField, Input, useT } from "@atiende/ui";
+import { cuenta } from "@atiende/ui/i18n/cuenta";
 import { MarcoPublico } from "../../components/MarcoPublico.tsx";
 import { confirmarRestablecerContrasena, confirmarVerificacionCorreo, validarNuevaContrasena } from "./cuenta-client.ts";
 import type { VerticalCuenta } from "./cuenta-client.ts";
@@ -27,15 +28,23 @@ function useTokenDeLaUrl(): string {
   return token;
 }
 
+/** Un enlace vencido se explica con un paso que si existe: el acceso no usa contraseña, los enlaces se piden en Seguridad de la cuenta. */
+function mensajeDeEnlace(err: unknown, vencido: string, respaldo: string): string {
+  const mensaje = err instanceof Error ? err.message : "";
+  return /enlace/iu.test(mensaje) ? vencido : mensaje || respaldo;
+}
+
 function IrAIniciarSesion({ vertical }: { readonly vertical: VerticalCuenta }) {
+  const t = useT(cuenta);
   return (
     <Link to={`/${vertical}/login`} className="text-sm underline underline-offset-2">
-      Ir a iniciar sesión
+      {t("cuenta.enlace.irALogin")}
     </Link>
   );
 }
 
 export function RestablecerContrasenaPage({ apiBaseUrl, vertical }: CuentaEnlacesProps) {
+  const t = useT(cuenta);
   const token = useTokenDeLaUrl();
   const [nueva, setNueva] = useState("");
   const [confirmacion, setConfirmacion] = useState("");
@@ -57,7 +66,7 @@ export function RestablecerContrasenaPage({ apiBaseUrl, vertical }: CuentaEnlace
       await confirmarRestablecerContrasena(fetch, apiBaseUrl, token, nueva);
       setListo(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "No se pudo restablecer la contraseña.");
+      setError(mensajeDeEnlace(err, t("cuenta.enlace.vencido"), t("cuenta.enlace.errorPass")));
     } finally {
       setOcupado(false);
     }
@@ -65,8 +74,8 @@ export function RestablecerContrasenaPage({ apiBaseUrl, vertical }: CuentaEnlace
 
   if (!token) {
     return (
-      <MarcoPublico titulo="Enlace incompleto">
-        <p className="text-sm text-muted-foreground">Este enlace no trae el código para restablecer tu contraseña. Abre el enlace completo del correo o pide uno nuevo desde «¿Olvidaste tu contraseña?» en el inicio de sesión.</p>
+      <MarcoPublico titulo={t("cuenta.enlace.incompleto")}>
+        <p className="text-sm text-muted-foreground">{t("cuenta.enlace.incompletoNota")}</p>
         <IrAIniciarSesion vertical={vertical} />
       </MarcoPublico>
     );
@@ -74,9 +83,9 @@ export function RestablecerContrasenaPage({ apiBaseUrl, vertical }: CuentaEnlace
 
   if (listo) {
     return (
-      <MarcoPublico titulo="Contraseña actualizada">
+      <MarcoPublico titulo={t("cuenta.enlace.passLista")}>
         <p role="status" className="text-sm text-foreground">
-          Listo. Por seguridad se cerraron todas tus sesiones: inicia sesión de nuevo (con Google o con un enlace por correo).
+          {t("cuenta.enlace.passListaNota")}
         </p>
         <IrAIniciarSesion vertical={vertical} />
       </MarcoPublico>
@@ -84,17 +93,17 @@ export function RestablecerContrasenaPage({ apiBaseUrl, vertical }: CuentaEnlace
   }
 
   return (
-    <MarcoPublico titulo="Elige una contraseña nueva" descripcion="El enlace funciona una sola vez y expira a la hora de pedirlo.">
+    <MarcoPublico titulo={t("cuenta.enlace.elige")} descripcion={t("cuenta.enlace.eligeNota")}>
       <form onSubmit={(e) => void enviar(e)} className="flex flex-col gap-3" noValidate>
-        {error && <EstadoError mensaje={error} compacto />}
-        <FormField label="Contraseña nueva (mínimo 8 caracteres)" required>
+        {error && <Callout tone="danger">{error}</Callout>}
+        <FormField label={t("cuenta.pass.nueva")} required>
           <Input id="restablecer-nueva" type="password" autoComplete="new-password" value={nueva} onChange={(e) => setNueva(e.target.value)} />
         </FormField>
-        <FormField label="Repite la contraseña nueva" required>
+        <FormField label={t("cuenta.pass.repite")} required>
           <Input id="restablecer-confirmar" type="password" autoComplete="new-password" value={confirmacion} onChange={(e) => setConfirmacion(e.target.value)} />
         </FormField>
         <Button type="submit" loading={ocupado}>
-          Guardar contraseña
+          {t("cuenta.enlace.guardar")}
         </Button>
       </form>
     </MarcoPublico>
@@ -102,9 +111,10 @@ export function RestablecerContrasenaPage({ apiBaseUrl, vertical }: CuentaEnlace
 }
 
 export function VerificarCorreoPage({ apiBaseUrl, vertical }: CuentaEnlacesProps) {
+  const t = useT(cuenta);
   const token = useTokenDeLaUrl();
   const [estado, setEstado] = useState<"cargando" | "ok" | "error">(token ? "cargando" : "error");
-  const [error, setError] = useState<string | null>(token ? null : "Este enlace no trae el código de verificación. Abre el enlace completo del correo.");
+  const [error, setError] = useState<string | null>(token ? null : t("cuenta.enlace.verSinCodigo"));
   // React StrictMode monta el efecto dos veces en desarrollo: el token es de un solo uso, un segundo canje
   // fallaria espuriamente.
   const yaCanjeado = useRef(false);
@@ -115,20 +125,20 @@ export function VerificarCorreoPage({ apiBaseUrl, vertical }: CuentaEnlacesProps
     confirmarVerificacionCorreo(fetch, apiBaseUrl, token)
       .then(() => setEstado("ok"))
       .catch((err: unknown) => {
-        setError(err instanceof Error ? err.message : "No se pudo verificar el correo.");
+        setError(mensajeDeEnlace(err, t("cuenta.enlace.vencido"), t("cuenta.enlace.verError")));
         setEstado("error");
       });
-  }, [apiBaseUrl, token]);
+  }, [apiBaseUrl, token, t]);
 
   return (
-    <MarcoPublico titulo="Verificación de correo">
-      {estado === "cargando" && <EstadoCargando etiqueta="Verificando tu correo…" />}
+    <MarcoPublico titulo={t("cuenta.enlace.verTitulo")}>
+      {estado === "cargando" && <EstadoCargando etiqueta={t("cuenta.enlace.verCargando")} />}
       {estado === "ok" && (
         <p role="status" className="text-sm text-foreground">
-          Tu correo quedó verificado.
+          {t("cuenta.enlace.verListo")}
         </p>
       )}
-      {estado === "error" && <EstadoError mensaje={error ?? "No se pudo verificar el correo."} compacto />}
+      {estado === "error" && <Callout tone="danger">{error ?? t("cuenta.enlace.verError")}</Callout>}
       <IrAIniciarSesion vertical={vertical} />
     </MarcoPublico>
   );

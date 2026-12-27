@@ -6,12 +6,17 @@
 import { useCallback, useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { ShieldCheck } from "lucide-react";
-import { EstadoError, PageContainer, PageHeader, useTituloBarra } from "@atiende/ui";
+import { PageContainer, PageHeader, notify, useT, useTituloBarra } from "@atiende/ui";
+import { cuenta as textos } from "@atiende/ui/i18n/cuenta";
 import { mensajeGoogleError } from "../../lib/google-auth.ts";
 import { clienteCuenta } from "./cuenta-client.ts";
 import type { CuentaEstado, SesionesEstado, VerticalCuenta } from "./cuenta-client.ts";
 import { DosPasosCard } from "./DosPasosCard.tsx";
 import { ContrasenaCard, CorreoCard, GoogleCard, SesionesCard } from "./SeguridadCuenta.tsx";
+
+// Avisos generales de la pantalla: emergentes, visibles sin importar a qué altura esté la persona. El formulario de contraseña muestra los suyos.
+const avisar = (mensaje: string | null) => void (mensaje && notify.success(mensaje));
+const avisarError = (mensaje: string | null) => void (mensaje && notify.error(mensaje));
 
 /** Mientras carga el estado de la cuenta: sin `available` ni identidades (las tarjetas no ofrecen nada). */
 const CARGANDO: CuentaEstado = { available: false, email: "", emailVerified: true, hasPassword: true, google: { configured: false, available: false, identities: [] } };
@@ -21,18 +26,17 @@ export interface SeguridadCuentaPaginaProps {
   readonly token: string;
   readonly orgSlug: string;
   readonly vertical: VerticalCuenta;
-  /** Nombre de la barra superior. `null` deja el del item activo del Sidebar. @default "Seguridad de la cuenta" */
+  /** Nombre de la barra superior. `null` deja el del item activo del Sidebar; sin el, «Seguridad de la cuenta». */
   readonly tituloBarra?: string | null;
   /** Tarjetas propias de la vertical, antes de las comunes; reciben los avisos globales de la pantalla. */
   readonly extra?: (avisos: { readonly onAviso: (mensaje: string | null) => void; readonly onError: (mensaje: string | null) => void }) => ReactNode;
 }
 
-export function SeguridadCuentaPagina({ apiBaseUrl, token, orgSlug, vertical, tituloBarra = "Seguridad de la cuenta", extra }: SeguridadCuentaPaginaProps) {
-  useTituloBarra(tituloBarra, ShieldCheck);
+export function SeguridadCuentaPagina({ apiBaseUrl, token, orgSlug, vertical, tituloBarra, extra }: SeguridadCuentaPaginaProps) {
+  const t = useT(textos);
+  useTituloBarra(tituloBarra === undefined ? t("cuenta.titulo") : tituloBarra, ShieldCheck);
   const [cuenta, setCuenta] = useState<CuentaEstado | null>(null);
   const [sesiones, setSesiones] = useState<SesionesEstado | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  const [aviso, setAviso] = useState<string | null>(null);
 
   const recargar = useCallback(async () => {
     const cliente = clienteCuenta(vertical);
@@ -58,30 +62,23 @@ export function SeguridadCuentaPagina({ apiBaseUrl, token, orgSlug, vertical, ti
   useEffect(() => {
     const resultado = new URLSearchParams(window.location.search).get("google_link");
     if (!resultado) return;
-    if (resultado === "ok") setAviso("Cuenta de Google vinculada.");
-    else setError(mensajeGoogleError(resultado));
+    if (resultado === "ok") avisar(t("cuenta.googleVinculada"));
+    else avisarError(mensajeGoogleError(resultado));
     window.history.replaceState(null, "", window.location.pathname);
-  }, []);
+  }, [t]);
 
-  const comunes = { apiBaseUrl, token, vertical, onAviso: setAviso, onError: setError } as const;
+  const comunes = { apiBaseUrl, token, vertical, onAviso: avisar, onError: avisarError } as const;
   const estado = cuenta ?? CARGANDO;
 
   return (
     <PageContainer className="gap-3 [&>*]:min-w-0">
-      <PageHeader titulo="Seguridad de la cuenta" descripcion="Tu correo, tu contraseña, la verificación en dos pasos, Google y los dispositivos con la sesión abierta." />
+      <PageHeader titulo={t("cuenta.titulo")} descripcion={t("cuenta.descripcion")} />
 
-      {error && <EstadoError mensaje={error} compacto />}
-      {aviso && (
-        <p role="status" className="text-ui text-foreground">
-          {aviso}
-        </p>
-      )}
-
-      {extra?.({ onAviso: setAviso, onError: setError })}
+      {extra?.({ onAviso: avisar, onError: avisarError })}
       <div className="grid g2 items-start">
         <div className="stack min-w-0">
           <CorreoCard {...comunes} estado={estado} />
-          <ContrasenaCard {...comunes} estado={estado} />
+          <ContrasenaCard apiBaseUrl={apiBaseUrl} token={token} vertical={vertical} estado={estado} />
           <DosPasosCard {...comunes} estado={estado} onCambio={recargar} />
         </div>
         <div className="stack min-w-0">
