@@ -21,6 +21,8 @@ export interface FormDialogProps {
   readonly titulo: string;
   /** Texto secundario; se asocia como descripcion accesible. */
   readonly subtitulo?: string;
+  /** Lo que ayuda a decidir (valor actual, vista previa, lo que falta): bajo el titulo en escritorio; en movil, arriba del formulario y de 120 px como maximo. */
+  readonly contexto?: React.ReactNode;
   /** Pasos de un formulario multi-paso real. Omitir en formularios de un solo paso. */
   readonly pasos?: readonly FormDialogPaso[];
   readonly pasoActivo?: string;
@@ -53,6 +55,7 @@ export function FormDialog({
   onOpenChange,
   titulo,
   subtitulo,
+  contexto,
   pasos,
   pasoActivo,
   children,
@@ -141,6 +144,11 @@ export function FormDialog({
                 </p>
               )}
             </div>
+            {contexto ? (
+              <div data-testid="form-dialog-contexto" className="min-w-0 text-ui text-foreground -mr-7 max-md:max-h-[120px] max-md:overflow-y-auto">
+                {contexto}
+              </div>
+            ) : null}
           </div>
 
           {onGuardar ? (

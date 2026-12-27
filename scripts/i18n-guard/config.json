@@ -1,6 +1,7 @@
 {
   "alcance": [
     "packages/ui/src/i18n",
+    "packages/ui/src/plan",
     "apps/web/src/main.tsx",
     "packages/ui/src/components/VerticalShell.tsx",
     "packages/ui/src/components/NotificationBell.tsx",

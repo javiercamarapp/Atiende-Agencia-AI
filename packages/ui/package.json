@@ -25,6 +25,7 @@
     "./i18n/superadmin/*": "./src/i18n/mensajes/superadmin/*.ts",
     "./i18n/general": "./src/i18n/mensajes/general.ts",
     "./i18n/cuenta": "./src/i18n/mensajes/cuenta.ts",
+    "./plan/*": "./src/plan/*.tsx",
     "./estilo/piezas.css": "./src/estilo/piezas.css",
     "./estilo/preguntale.css": "./src/estilo/preguntale.css",
     "./estilo/vivo.css": "./src/estilo/vivo.css",
