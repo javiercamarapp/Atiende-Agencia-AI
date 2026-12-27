@@ -22,7 +22,7 @@ import {
   validarArchivosAgente,
   validarComportamientoVoz,
 } from "../src/seed/pm-demo.ts";
-import { assertPuedeAplicar, describirObjetivo, parseSeedArgs, SeedTargetError } from "../src/seed/target-safety.ts";
+import { assertPuedeAplicar, describirObjetivo, opcionesConexionSeed, parseSeedArgs, SeedTargetError } from "../src/seed/target-safety.ts";
 import { construirAssertions } from "../../../scripts/verify-restaurantes-seed-pm/generar-assertions.ts";
 import { loadSeedInputs } from "../../../scripts/seed-pm-demo/seed-pm-demo.ts";
 import { dataConP5Aprobado } from "./support/pm-seed-p5.ts";
@@ -308,6 +308,21 @@ describe("salvaguardas de la CLI", () => {
     for (const url of ["postgresql://u@localhost/db", "postgres://u@127.0.0.1:5433/db", "postgresql://u@[::1]/db", "postgresql:///db?host=/tmp/pgsock"]) {
       expect(describirObjetivo(url).isLocal, url).toBe(true);
     }
+  });
+
+  it("una base remota siempre va por TLS, con o sin sslmode en la URL, y con certificado se comprueba el servidor", () => {
+    const remota = "postgresql://u@db.prod.example.com:5432/postgres";
+    expect(opcionesConexionSeed(remota)).toEqual({ connectionString: remota, ssl: { rejectUnauthorized: false } });
+    expect(opcionesConexionSeed(`${remota}?sslmode=require`)).toEqual({ connectionString: remota, ssl: { rejectUnauthorized: false } });
+    const pem = "-----BEGIN CERTIFICATE-----\\nAA\\n-----END CERTIFICATE-----";
+    expect(opcionesConexionSeed(remota, pem).ssl).toEqual({ ca: pem.replace(/\\n/g, "\n"), rejectUnauthorized: true });
+    for (const debil of ["disable", "allow", "prefer", "no-verify", "verify-full"]) expect(() => opcionesConexionSeed(`${remota}?sslmode=${debil}`), debil).toThrow(SeedTargetError);
+    expect(() => opcionesConexionSeed(remota, "no es un certificado")).toThrow(/PEM/);
+    expect(opcionesConexionSeed("postgresql://u@127.0.0.1/db").ssl).toBeUndefined();
+  });
+
+  it("un host remoto en la consulta de la URL no pasa por local", () => {
+    expect(describirObjetivo("postgresql://u@localhost/db?host=db.prod.example.com")).toMatchObject({ host: "db.prod.example.com", isLocal: false });
   });
 
   it("sin URL, con URL basura o con otro protocolo se rechaza (y no lee DATABASE_URL)", () => {

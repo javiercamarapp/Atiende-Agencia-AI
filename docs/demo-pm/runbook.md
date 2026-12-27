@@ -14,6 +14,8 @@ Se presenta con `docs/demo-pm/guion.md`.
 ```bash
 export SEED_DATABASE_URL='postgresql://usuario@host:5432/base'   # contraseña en PGPASSWORD o keychain; a propósito NO se lee DATABASE_URL
 
+export DATABASE_CA_CERT="$(cat supabase-ca.crt)"                  # base remota: siempre va por TLS; con el certificado además se comprueba el servidor
+
 npm run demo:pm                                                   # 1. DRY-RUN: valida y muestra el plan; no abre ninguna conexión
 npm run demo:pm -- --apply --confirm-host=host [--owner-email=correo-del-dueno@ejemplo.com]   # 2. CARGA (idempotente)
 npm run demo:verificar -- --api-url=https://<api>                  # 3. VERIFICA (solo lectura): checklist con veredicto

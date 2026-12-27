@@ -9,7 +9,7 @@
 //   SEED_DATABASE_URL=postgresql://... node --experimental-strip-types scripts/seed-pm-demo/limpiar-demo.ts --modo=todo --apply --confirm-host=<host>
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { assertPuedeAplicar, describirObjetivo, parseCleanupArgs, SeedTargetError } from "../../packages/domain-restaurantes/src/seed/target-safety.ts";
+import { assertPuedeAplicar, describirObjetivo, opcionesConexionSeed, parseCleanupArgs, SeedTargetError } from "../../packages/domain-restaurantes/src/seed/target-safety.ts";
 
 const USO = `Uso: node --experimental-strip-types scripts/seed-pm-demo/limpiar-demo.ts --modo=volumen|sesiones_widget|todo [--horas=N] [--org-slug=<slug>] [--apply] [--confirm-host=<host>]
   --modo volumen          pedidos, clientes y conversaciones del seed de volumen (telefonos 0001xxxxxx)
@@ -29,7 +29,7 @@ async function main(): Promise<number> {
   if (args.apply) assertPuedeAplicar(target, { apply: true, confirmHost: args.confirmHost });
 
   const { default: pg } = await import("pg");
-  const client = new pg.Client({ connectionString: process.env.SEED_DATABASE_URL });
+  const client = new pg.Client(opcionesConexionSeed(process.env.SEED_DATABASE_URL, process.env.DATABASE_CA_CERT));
   await client.connect();
   try {
     const org = await client.query<{ id: string; demo: boolean }>(

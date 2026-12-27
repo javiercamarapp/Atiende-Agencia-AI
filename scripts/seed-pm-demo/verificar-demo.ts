@@ -7,7 +7,7 @@
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { demoLista, evaluarVerificacionDemo, renderDemoVerificationSql, type DemoFacts } from "../../packages/domain-restaurantes/src/seed/demo-verification.ts";
-import { DEMO_ORG_SLUG_POR_OMISION, describirObjetivo, SeedTargetError } from "../../packages/domain-restaurantes/src/seed/target-safety.ts";
+import { DEMO_ORG_SLUG_POR_OMISION, describirObjetivo, opcionesConexionSeed, SeedTargetError } from "../../packages/domain-restaurantes/src/seed/target-safety.ts";
 
 const USO = `Uso: node --experimental-strip-types scripts/seed-pm-demo/verificar-demo.ts [--org-slug=<slug>] [--api-url=<url de la API>]
   Solo lectura. SEED_DATABASE_URL obligatoria. Con --api-url tambien consulta GET /v1/restaurantes/demo/<slug>/estado (agente disponible o no).`;
@@ -36,7 +36,7 @@ async function main(): Promise<number> {
   const target = describirObjetivo(process.env.SEED_DATABASE_URL);
   console.log(`Base objetivo: ${target.label} (solo lectura)`);
   const { default: pg } = await import("pg");
-  const client = new pg.Client({ connectionString: process.env.SEED_DATABASE_URL });
+  const client = new pg.Client(opcionesConexionSeed(process.env.SEED_DATABASE_URL, process.env.DATABASE_CA_CERT));
   await client.connect();
   let facts: DemoFacts;
   try {
