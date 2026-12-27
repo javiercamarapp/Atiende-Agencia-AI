@@ -17,7 +17,7 @@ export type LecturaMapas<T> = { readonly disponible: true; readonly valor: T } |
 /** Rechazo de la base: 42501 (sin acceso) o 22023/23514 (entrada invalida). La ruta lo traduce a 403/400. */
 export class MapasRechazadoError extends Error {
   constructor(
-    readonly motivo: "sin_acceso" | "invalido",
+    readonly motivo: "sin_acceso" | "invalido" | "no_encontrado",
     message: string,
   ) {
     super(message);
@@ -69,6 +69,8 @@ export interface RepartidorEnVivo {
   readonly pedidosAbiertos: number;
   readonly estadoUbicacion: EstadoUbicacion;
   readonly ubicacion: UbicacionRepartidor | null;
+  /** Solo en una cuenta marcada como demo: posicion calculada por el servidor (ver demostracion.ts). */
+  readonly demostracion?: true;
 }
 
 export interface PedidoEnVivo {
@@ -83,6 +85,8 @@ export interface PedidoEnVivo {
   readonly estimatedDeliveryAt: string | null;
   readonly destino: Destino | null;
   readonly repartidor: RepartidorEnVivo | null;
+  /** Solo en una cuenta marcada como demo: posicion calculada por el servidor (ver demostracion.ts). */
+  readonly demostracion?: true;
 }
 
 export interface OperacionEnVivo {
@@ -91,6 +95,8 @@ export interface OperacionEnVivo {
   readonly sucursal: { readonly lat: number | null; readonly lng: number | null } | null;
   readonly pedidos: readonly PedidoEnVivo[];
   readonly repartidores: readonly RepartidorEnVivo[];
+  /** Solo en una cuenta marcada como demo: posicion calculada por el servidor (ver demostracion.ts). */
+  readonly demostracion?: true;
 }
 
 export interface RepartidorEnRuta {
@@ -117,6 +123,8 @@ export interface ResumenEnVivo {
   readonly tiempoPromedioEntregaMuestra: number;
   /** created_at -> delivered_at de los entregados hoy; null si no hay entregas. */
   readonly tiempoPromedioTotalMin: number | null;
+  /** Solo en una cuenta marcada como demo: posicion calculada por el servidor (ver demostracion.ts). */
+  readonly demostracion?: true;
 }
 
 export interface EventoLineaTiempo {
@@ -143,6 +151,8 @@ export interface LineaTiempoPedido {
   readonly destino: Destino | null;
   readonly repartidor: { readonly userId: string; readonly nombre: string | null } | null;
   readonly eventos: readonly EventoLineaTiempo[];
+  /** Solo en una cuenta marcada como demo: posicion calculada por el servidor (ver demostracion.ts). */
+  readonly demostracion?: true;
 }
 
 export interface CeldaCalor {
@@ -177,6 +187,67 @@ export interface CargaCocina {
   readonly generadoAt: string;
 }
 
+/** Una parada del repartidor en sesion. Sin destino no hay punto: se navega por la direccion escrita. */
+export interface ParadaRepartidor {
+  readonly orderId: string;
+  readonly destino: Destino | null;
+  readonly sucursal: { readonly lat: number; readonly lng: number } | null;
+}
+
+/** Pedido ficticio de una cuenta demo que se usa para que el mapa tenga movimiento. */
+export interface PedidoDemostracion {
+  readonly id: string;
+  readonly numero: number | null;
+  readonly cliente: string;
+  readonly destino: Destino | null;
+}
+
+export type PasoSeguimiento = "recibido" | "preparando" | "en_camino";
+
+/** Lo que devuelve la base (220). `interno` nunca sale del servidor. */
+export interface SeguimientoCrudo {
+  readonly interno: { readonly orderId: string; readonly esDemo: boolean };
+  readonly restaurante: string;
+  readonly sucursalNombre: string | null;
+  readonly paso: PasoSeguimiento;
+  readonly conProblema: boolean;
+  readonly recibidoAt: string;
+  readonly salioAt: string | null;
+  readonly llegadaEstimadaAt: string | null;
+  readonly venceAt: string;
+  readonly sucursal: { readonly lat: number; readonly lng: number } | null;
+  readonly destino: { readonly lat: number; readonly lng: number; readonly aproximado: boolean } | null;
+  readonly repartidor: {
+    readonly nombre: string | null;
+    readonly ubicacion: { readonly lat: number; readonly lng: number; readonly rumbo: number | null; readonly recordedAt: string; readonly antiguedadS: number } | null;
+  } | null;
+}
+
+/** Respuesta publica de /seguir/:codigo: lista cerrada de campos. */
+export interface SeguimientoPublico {
+  readonly restaurante: string;
+  readonly sucursalNombre: string | null;
+  readonly paso: PasoSeguimiento;
+  readonly conProblema: boolean;
+  readonly recibidoAt: string;
+  readonly salioAt: string | null;
+  readonly llegadaEstimadaAt: string | null;
+  readonly venceAt: string;
+  readonly sucursal: { readonly lat: number; readonly lng: number } | null;
+  readonly destino: { readonly lat: number; readonly lng: number; readonly aproximado: boolean } | null;
+  readonly repartidor: {
+    readonly nombre: string | null;
+    readonly ubicacion: { readonly lat: number; readonly lng: number; readonly rumbo: number | null; readonly antiguedadS: number } | null;
+  } | null;
+  readonly demostracion: boolean;
+}
+
+export type ResultadoCrearSeguimiento = { readonly resultado: "creado"; readonly vigentes: number; readonly venceAt: string } | { readonly resultado: "no_aplica" | "tope" };
+export interface EstadoSeguimiento {
+  readonly vigentes: number;
+  readonly venceAt: string | null;
+}
+
 export interface MapasRepository {
   /** Fija el destino del pedido (una fuente menos precisa nunca pisa a una mas precisa). */
   fijarDestino(organizationId: string, orderId: string, destino: Destino): Promise<"fijado" | "sin_cambio" | "no_disponible">;
@@ -194,4 +265,15 @@ export interface MapasRepository {
   cargaCocina(organizationId: string, propertyId: string): Promise<LecturaMapas<CargaCocina>>;
   /** Solo sesion de sistema. null = base sin la 112. */
   purgarUbicaciones(limite: number): Promise<number | null>;
+  /** Paradas abiertas (por salir y en camino) del repartidor en sesion, con su destino si se conoce. */
+  paradasRepartidor(organizationId: string, repartidorId: string): Promise<LecturaMapas<readonly ParadaRepartidor[]>>;
+  /** Pedidos ficticios de una cuenta demo. La consulta exige la marca: en una cuenta real devuelve vacio. */
+  pedidosDeDemostracion(organizationId: string, propertyId: string, limite: number): Promise<readonly PedidoDemostracion[]>;
+  /** 220: recibe la huella, nunca el codigo. */
+  crearSeguimiento(organizationId: string, orderId: string, huella: string): Promise<LecturaMapas<ResultadoCrearSeguimiento>>;
+  estadoSeguimiento(organizationId: string, orderId: string): Promise<LecturaMapas<EstadoSeguimiento>>;
+  /** Cuantos enlaces quedaron desactivados. */
+  revocarSeguimiento(organizationId: string, orderId: string): Promise<LecturaMapas<number>>;
+  /** Solo sesion de sistema. valor null = inexistente, vencido, revocado o pedido cerrado (no se distingue). */
+  seguimientoPublico(huella: string): Promise<LecturaMapas<SeguimientoCrudo | null>>;
 }

@@ -7,8 +7,9 @@ import type { TenantDbSession } from "@atiende/core-tenancy";
 import { MapasRechazadoError } from "./tipos.ts";
 import type {
   CargaCocina, CeldaCalor, ConsultaCalor, Destino, LecturaMapas, LineaTiempoPedido, MapasRepository, OperacionEnVivo, ResultadoBusqueda, ResultadoUbicacion, ResumenEnVivo,
-  UbicacionNueva,
+  UbicacionNueva, EstadoSeguimiento, ParadaRepartidor, PedidoDemostracion, ResultadoCrearSeguimiento, SeguimientoCrudo,
 } from "./tipos.ts";
+import { DEMO_PHONE_PREFIX_VOLUME, DEMO_PHONE_PREFIX_WIDGET } from "../demo/types.ts";
 
 const NO_DISPONIBLE = { disponible: false, valor: null } as const;
 
@@ -28,12 +29,23 @@ export function camelizar(valor: unknown): unknown {
 function traducirRechazo(err: unknown): never {
   const c = codigo(err);
   if (c === "42501") throw new MapasRechazadoError("sin_acceso", "Sin acceso a esa sucursal, pedido u organización.");
+  if (c === "P0002") throw new MapasRechazadoError("no_encontrado", "Pedido no encontrado.");
   if (c === "22023" || c === "23514" || c === "22P02") throw new MapasRechazadoError("invalido", "Datos inválidos.");
   throw err;
 }
 
 function advertirNoDisponible(err: unknown): void {
-  console.warn("mapas: migracion 112 pendiente, se responde no disponible", { code: codigo(err) ?? "desconocido" });
+  console.warn("mapas: migracion pendiente, se responde no disponible", { code: codigo(err) ?? "desconocido" });
+}
+
+interface FilaDestino {
+  readonly destino_lat: number | null;
+  readonly destino_lng: number | null;
+  readonly destino_fuente: Destino["fuente"] | null;
+}
+
+function destinoDe(r: FilaDestino): Destino | null {
+  return r.destino_fuente === null || r.destino_lat === null || r.destino_lng === null ? null : { lat: Number(r.destino_lat), lng: Number(r.destino_lng), fuente: r.destino_fuente };
 }
 
 export class PostgresMapasRepository implements MapasRepository {
@@ -154,6 +166,60 @@ export class PostgresMapasRepository implements MapasRepository {
     return this.degradable<number | null>("purga", null, async () => {
       const { rows } = await this.db.query<{ n: number | string }>(`select restaurantes.repartidor_ubicacion_purgar($1) as n;`, [limite]);
       return Number(rows[0]?.n ?? 0);
+    });
+  }
+
+  async paradasRepartidor(organizationId: string, repartidorId: string): Promise<LecturaMapas<readonly ParadaRepartidor[]>> {
+    return this.degradable<LecturaMapas<readonly ParadaRepartidor[]>>("paradas", NO_DISPONIBLE, async () => {
+      const { rows } = await this.db.query<FilaDestino & { id: string; suc_lat: number | null; suc_lng: number | null }>(
+        `select o.id, o.destino_lat, o.destino_lng, o.destino_fuente, bd.lat as suc_lat, bd.lng as suc_lng
+           from restaurantes.orders o left join restaurantes.branch_detail bd on bd.property_id = o.property_id
+          where o.organization_id = $1::uuid and o.assigned_repartidor_id = $2::uuid and o.status in ('preparando', 'listo_para_recoger', 'en_camino')
+            and coalesce(o.canal, 'domicilio') = 'domicilio'
+          order by o.created_at, o.id limit 30;`,
+        [organizationId, repartidorId],
+      );
+      return {
+        disponible: true,
+        valor: rows.map((r) => ({ orderId: r.id, destino: destinoDe(r), sucursal: r.suc_lat === null || r.suc_lng === null ? null : { lat: Number(r.suc_lat), lng: Number(r.suc_lng) } })),
+      };
+    });
+  }
+
+  async pedidosDeDemostracion(organizationId: string, propertyId: string, limite: number): Promise<readonly PedidoDemostracion[]> {
+    return this.degradable<readonly PedidoDemostracion[]>("demostracion", [], async () => {
+      const { rows } = await this.db.query<FilaDestino & { id: string; order_number: number | string | null; customer_name: string }>(
+        `select o.id, o.order_number, o.customer_name, o.destino_lat, o.destino_lng, o.destino_fuente
+           from restaurantes.orders o join restaurantes.demo_organization d on d.organization_id = o.organization_id
+          where o.organization_id = $1::uuid and o.property_id = $2::uuid and coalesce(o.canal, 'domicilio') = 'domicilio'
+            and left(right(regexp_replace(o.customer_phone, '[^0-9]', '', 'g'), 10), 4) = any ($4::text[])
+          order by o.created_at desc, o.id limit $3;`,
+        [organizationId, propertyId, limite, [DEMO_PHONE_PREFIX_VOLUME, DEMO_PHONE_PREFIX_WIDGET]],
+      );
+      return rows.map((r) => ({ id: r.id, numero: r.order_number === null ? null : Number(r.order_number), cliente: r.customer_name, destino: destinoDe(r) }));
+    });
+  }
+
+  async crearSeguimiento(organizationId: string, orderId: string, huella: string): Promise<LecturaMapas<ResultadoCrearSeguimiento>> {
+    return this.jsonb<ResultadoCrearSeguimiento>("seguimiento_crear", `select restaurantes.seguimiento_crear($1, $2, $3) as v;`, [organizationId, orderId, huella]);
+  }
+
+  async estadoSeguimiento(organizationId: string, orderId: string): Promise<LecturaMapas<EstadoSeguimiento>> {
+    return this.jsonb<EstadoSeguimiento>("seguimiento_estado", `select restaurantes.seguimiento_estado($1, $2) as v;`, [organizationId, orderId]);
+  }
+
+  async revocarSeguimiento(organizationId: string, orderId: string): Promise<LecturaMapas<number>> {
+    return this.jsonb<number>("seguimiento_revocar", `select restaurantes.seguimiento_revocar($1, $2) as v;`, [organizationId, orderId]);
+  }
+
+  async seguimientoPublico(huella: string): Promise<LecturaMapas<SeguimientoCrudo | null>> {
+    return this.jsonb<SeguimientoCrudo | null>("seguimiento_publico", `select restaurantes.seguimiento_publico($1) as v;`, [huella]);
+  }
+
+  private jsonb<T>(nombre: string, sql: string, valores: unknown[]): Promise<LecturaMapas<T>> {
+    return this.degradable<LecturaMapas<T>>(nombre, NO_DISPONIBLE, async () => {
+      const { rows } = await this.db.query<{ v: unknown }>(sql, valores);
+      return { disponible: true, valor: camelizar(rows[0]?.v ?? null) as T };
     });
   }
 }

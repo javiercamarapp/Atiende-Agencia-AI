@@ -29,7 +29,29 @@ Columnas nuevas en `restaurantes.orders`: `destino_lat`, `destino_lng`, `destino
 Sin ninguno de esos datos, el destino queda `null`. No se geocodifica texto contra un servicio externo. Una fuente menos precisa nunca pisa
 a una más precisa (`restaurantes.pedido_destino_fijar`).
 
+## Enlace de seguimiento para el cliente (migración 220)
+
+Página pública `/seguir/:codigo` con mapa, avance en cuatro pasos, llegada estimada y nombre de pila del repartidor. Lo crea el equipo desde el
+detalle del pedido («Copiar enlace de seguimiento»); **nada se manda solo**.
+
+- Código de 192 bits al azar; la base guarda solo su huella SHA-256. Vence al entregar, al cancelar o a las 6 horas; se puede desactivar.
+- `GET|POST|DELETE /v1/restaurantes/:propertyId/admin/mapas/pedidos/:orderId/seguimiento` (owner, admin y staff con alcance a la sucursal del pedido).
+- `POST /v1/seguimiento` `{ "codigo": "..." }`, sin sesión: 200 con una lista cerrada de campos; **404 idéntico** para mal formado, inexistente, vencido,
+  revocado o pedido cerrado; 429 por IP o por código; 503 sin la 220. `no-store` y no indexable.
+- Sin teléfono, dirección escrita, ids, productos ni otros pedidos. La posición y el nombre del repartidor salen solo mientras **ese** pedido va en camino.
+
+## Recorridos de demostración
+
+Solo en una organización con marca en `restaurantes.demo_organization` (037). El servidor calcula la posición como función de la hora sobre pedidos
+ficticios de esa cuenta (`packages/domain-restaurantes/src/mapas/demostracion.ts`), sin escribir en la base. `en-vivo`, `resumen`, `linea-de-tiempo` y
+el seguimiento llevan entonces `demostracion: true` y la pantalla dice «Recorrido de demostración». Una cuenta real nunca los recibe.
+
 ## Endpoints
+
+### GET `/v1/restaurantes/:propertyId/repartidor/paradas`
+
+Paradas abiertas del repartidor en sesión: `{ "disponible": true, "paradas": [{ "orderId", "destino": {lat,lng,fuente}|null, "sucursal": {lat,lng}|null }] }`.
+El orden sugerido por cercanía lo calcula su pantalla.
 
 ### POST `/v1/restaurantes/:propertyId/repartidor/ubicacion`
 
