@@ -3,6 +3,8 @@ import { Button } from "./ui/button";
 
 export interface AccionDecision {
   readonly texto: string;
+  /** Nombre accesible completo; empieza con `texto` («Aprobar: Avisar retraso del pedido #1003»). */
+  readonly aria?: string;
   readonly onClick: () => void;
   readonly deshabilitada?: boolean;
 }
@@ -36,12 +38,12 @@ export function TarjetaDecision({ tipo, titulo, evidencia, mensaje, nota, rechaz
       {rechazar || aprobar ? (
         <div className="decision-a">
           {rechazar ? (
-            <Button type="button" variant="outline" disabled={ocupado || rechazar.deshabilitada} aria-describedby={id} onClick={rechazar.onClick}>
+            <Button type="button" variant="outline" disabled={ocupado || rechazar.deshabilitada} aria-label={rechazar.aria} aria-describedby={rechazar.aria ? undefined : id} onClick={rechazar.onClick}>
               {rechazar.texto}
             </Button>
           ) : null}
           {aprobar ? (
-            <Button type="button" disabled={ocupado || aprobar.deshabilitada} aria-describedby={id} onClick={aprobar.onClick}>
+            <Button type="button" disabled={ocupado || aprobar.deshabilitada} aria-label={aprobar.aria} aria-describedby={aprobar.aria ? undefined : id} onClick={aprobar.onClick}>
               {aprobar.texto}
             </Button>
           ) : null}

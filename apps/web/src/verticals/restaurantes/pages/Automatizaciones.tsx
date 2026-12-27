@@ -155,8 +155,8 @@ export function AutomatizacionesPage({ apiBaseUrl, token, propertyId, role, fetc
                   ocupado={decidiendo !== null}
                   {...(decidible
                     ? {
-                        rechazar: { texto: t("restaurantes.automatizaciones.rechazar"), onClick: () => void decidir(p, "rechazar") },
-                        aprobar: { texto: t("restaurantes.automatizaciones.aprobar"), onClick: () => void decidir(p, "aprobar") },
+                        rechazar: { texto: t("restaurantes.automatizaciones.rechazar"), aria: t("restaurantes.automatizaciones.rechazarAria", { titulo: p.titulo }), onClick: () => void decidir(p, "rechazar") },
+                        aprobar: { texto: t("restaurantes.automatizaciones.aprobar"), aria: t("restaurantes.automatizaciones.aprobarAria", { titulo: p.titulo }), onClick: () => void decidir(p, "aprobar") },
                       }
                     : {})}
                 />
