@@ -94,6 +94,12 @@ describe("construirTicketCocina", () => {
     expect(() => construirTicketCocina(pedido(), { timeZone: "No/Existe" })).not.toThrow();
   });
 
+  it("con número de pedido, el folio es el mismo que ve el resto del panel", () => {
+    const base = { id: "ord-1", branch: null, customerName: "Ana", customerPhone: "", customerAddress: null, total: 0, items: [], notes: null, paymentMethod: null, createdAt: "2026-09-30T18:00:00Z", estimatedDeliveryAt: null } as const;
+    expect(construirTicketCocina({ ...base, orderNumber: 1001 }).folio).toBe("1001");
+    expect(construirTicketCocina({ ...base, orderNumber: null }).folio).toBe(folioTicket("ord-1"));
+  });
+
   it("folio estable y tolerante a ids raros", () => {
     expect(folioTicket("abc-123-def")).toBe("C123DEF".slice(-6));
     expect(folioTicket("---")).toBe("SIN-ID");

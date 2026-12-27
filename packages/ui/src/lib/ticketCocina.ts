@@ -22,6 +22,8 @@ export interface TicketPedidoItem {
 /** Subconjunto de `OrderSummary` (apps/web) que necesita el ticket. */
 export interface TicketPedidoFuente {
   readonly id: string;
+  /** Numero de pedido que ve el resto del panel (#1001); sin el, el folio sale del id. */
+  readonly orderNumber?: number | null;
   readonly branch: string | null;
   readonly customerName: string;
   readonly customerPhone: string;
@@ -44,7 +46,7 @@ export interface TicketCocinaLinea {
 }
 
 export interface TicketCocina {
-  /** Folio interno corto derivado del id del pedido (no es el folio de SoftRestaurant). */
+  /** Numero de pedido del panel; si falta, folio corto derivado del id (no es el folio de SoftRestaurant). */
   readonly folio: string;
   readonly sucursal: string;
   readonly canal: TicketCanal;
@@ -257,7 +259,7 @@ export function construirTicketCocina(pedido: TicketPedidoFuente, opciones: Opci
   const canal: TicketCanal = notas.canal ?? (direccionLimpia ? "domicilio" : "sin_especificar");
   const formaPago = pedido.paymentMethod === "tarjeta" ? "Tarjeta" : pedido.paymentMethod === "efectivo" ? "Efectivo" : pedido.paymentMethod === "transferencia" ? "Transferencia" : "Por definir";
   return {
-    folio: folioTicket(pedido.id),
+    folio: pedido.orderNumber != null ? String(pedido.orderNumber) : folioTicket(pedido.id),
     sucursal: limpiarTexto(pedido.branch) || "Sin sucursal",
     canal,
     canalEtiqueta: canal === "domicilio" ? "DOMICILIO" : canal === "recoger" ? "RECOGER EN SUCURSAL" : "CANAL NO ESPECIFICADO",
