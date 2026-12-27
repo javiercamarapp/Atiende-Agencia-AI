@@ -25,7 +25,7 @@ import { Clock, MapPin, MessageCircle, Trash2 } from "lucide-react";
 import { createKnownZone, deleteKnownZone, fetchBranchTimezone, fetchKnownZones, fetchWhatsappConfig, updateBranchTimezone, updateWhatsappConfig } from "../lib/config-client.ts";
 import type { BranchTimezoneConfig, KnownZone, WhatsappChannelConfig } from "../lib/config-client.ts";
 import { AvisoEnCaminoTarjeta } from "../components/AvisoEnCaminoTarjeta.tsx";
-import { AvancePlantillasWhatsapp } from "../components/AvancePlantillasWhatsapp.tsx";
+import { ParadasWhatsapp, useAvancePlantillas } from "../components/AvancePlantillasWhatsapp.tsx";
 import { ConectarWhatsappMeta } from "../components/ConectarWhatsappMeta.tsx";
 import { DatosTransferenciaTarjeta } from "../components/DatosTransferenciaTarjeta.tsx";
 import { AgenteWhatsappSeccion } from "./AgenteWhatsappSeccion.tsx";
@@ -64,6 +64,10 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
   const [savingWhatsapp, setSavingWhatsapp] = useState(false);
   const [whatsappSaved, setWhatsappSaved] = useState(false);
   const [conexiones, setConexiones] = useState(0);
+  const avance = useAvancePlantillas(apiBaseUrl, token, propertyId, canManage, conexiones);
+  /** ¿Va primero y abierta? Se decide al cargar y no cambia al conectar: el PIN que entrega Meta se ve una sola vez y no puede irse con un cambio de lugar. */
+  const [conectarPrimero, setConectarPrimero] = useState<boolean | null>(null);
+  if (conectarPrimero === null && whatsapp !== null && avance !== undefined) setConectarPrimero(!whatsapp.phoneNumberId && avance?.conectada !== true);
 
   const [zonas, setZonas] = useState<readonly KnownZone[] | null>(null);
   const [zoneName, setZoneName] = useState("");
@@ -187,57 +191,71 @@ export function ConfiguracionPage({ apiBaseUrl, token, propertyId, role, nombreS
     );
   }
 
+  const conexion = (
+    <>
+      <ParadasWhatsapp conNumero={Boolean(whatsapp?.phoneNumberId) || avance?.conectada === true} avance={avance ?? null} />
+      <ConectarWhatsappMeta
+        apiBaseUrl={apiBaseUrl}
+        token={token}
+        propertyId={propertyId}
+        branchId={null}
+        onConectado={(numero) => {
+          setWhatsapp({ phoneNumberId: numero });
+          setPhoneNumberId(numero);
+          setConexiones((n) => n + 1);
+        }}
+      />
+      <Plegado titulo={t("restaurantes.configuracion.whatsapp.yaTengo")}>
+        <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.configuracion.whatsapp.descripcion")}</p>
+        <form onSubmit={handleSaveWhatsapp} className="flex flex-wrap items-end gap-2">
+          <FormField label={t("restaurantes.configuracion.whatsapp.campo")} className="min-w-0 flex-1">
+            <Input
+              id="config-whatsapp-phone-number-id"
+              value={phoneNumberId}
+              onChange={(e) => {
+                setPhoneNumberId(e.target.value);
+                setWhatsappSaved(false);
+              }}
+              placeholder="109876543210123"
+              required
+            />
+          </FormField>
+          <Button type="submit" loading={savingWhatsapp}>
+            {t("restaurantes.configuracion.guardar")}
+          </Button>
+          {whatsappSaved && <StatusBadge tone="success" dot={false}>{t("restaurantes.configuracion.guardado")}</StatusBadge>}
+        </form>
+      </Plegado>
+    </>
+  );
+
   return (
     <PageContainer padding="none" className="pb-24">
       <PageHeader titulo={t("restaurantes.configuracion.titulo")} />
 
       {error && <EstadoError mensaje={error} onReintentar={() => void load()} />}
 
+      {conectarPrimero === null && !error ? <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} /> : null}
+      {conectarPrimero ? (
+        <Tarjeta titulo={t("restaurantes.configuracion.whatsapp.conecta")} etiqueta={t("restaurantes.configuracion.whatsapp.conecta")}>
+          <div className="flex flex-col gap-4">
+            <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.configuracion.whatsapp.conectaTexto")}</p>
+            {conexion}
+          </div>
+        </Tarjeta>
+      ) : null}
+
       <Tarjeta variante="flush" titulo={t("restaurantes.configuracion.grupo.negocio")}>
         <div>
-          <Plegado
-            titulo={t("restaurantes.configuracion.whatsapp.titulo")}
-            icono={MessageCircle}
-            {...(whatsapp && !whatsapp.phoneNumberId ? { falta: t("restaurantes.configuracion.whatsapp.falta") } : { valor: whatsapp ? t("restaurantes.configuracion.whatsapp.conectado") : "" })}
-          >
-            <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.configuracion.whatsapp.descripcion")}</p>
-            <div className="flex flex-col gap-3">
-          <AvancePlantillasWhatsapp apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} version={conexiones} />
-          <ConectarWhatsappMeta
-            apiBaseUrl={apiBaseUrl}
-            token={token}
-            propertyId={propertyId}
-            branchId={null}
-            onConectado={(numero) => {
-              setWhatsapp({ phoneNumberId: numero });
-              setPhoneNumberId(numero);
-              setConexiones((n) => n + 1);
-            }}
-          />
-          {!whatsapp && !error && <EstadoCargando etiqueta={t("restaurantes.configuracion.cargando")} />}
-          {whatsapp && (
-            <form onSubmit={handleSaveWhatsapp} className="flex flex-wrap items-end gap-2">
-              <FormField label={t("restaurantes.configuracion.whatsapp.campo")} className="min-w-0 flex-1">
-                <Input
-                  id="config-whatsapp-phone-number-id"
-                  value={phoneNumberId}
-                  onChange={(e) => {
-                    setPhoneNumberId(e.target.value);
-                    setWhatsappSaved(false);
-                  }}
-                  placeholder="109876543210123"
-                  required
-                />
-              </FormField>
-              <Button type="submit" loading={savingWhatsapp}>
-                {t("restaurantes.configuracion.guardar")}
-              </Button>
-              {whatsappSaved && <StatusBadge tone="success" dot={false}>{t("restaurantes.configuracion.guardado")}</StatusBadge>}
-            </form>
-          )}
-          {whatsapp && !whatsapp.phoneNumberId && <p className="m-0 text-xs text-muted-foreground">{t("restaurantes.configuracion.whatsapp.sinNumero")}</p>}
-            </div>
-          </Plegado>
+          {conectarPrimero === false ? (
+            <Plegado
+              titulo={t("restaurantes.configuracion.whatsapp.titulo")}
+              icono={MessageCircle}
+              valor={avance && avance.total > 0 ? t("restaurantes.configuracion.whatsapp.conectadoAvance", { n: avance.aprobados, total: avance.total }) : t("restaurantes.configuracion.whatsapp.conectado")}
+            >
+              <div className="flex flex-col gap-4">{conexion}</div>
+            </Plegado>
+          ) : null}
           {capacidades?.transferencias !== false && <DatosTransferenciaTarjeta apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} puedeEditar={role === "owner"} />}
           <Plegado titulo={t("restaurantes.configuracion.tz.titulo")} icono={Clock} valor={zonaHoraria ? textoZona(zonaHoraria.zonaHoraria) : ""}>
             <p className="m-0 mb-3 text-xs text-muted-foreground">{t("restaurantes.configuracion.tz.descripcion")}</p>

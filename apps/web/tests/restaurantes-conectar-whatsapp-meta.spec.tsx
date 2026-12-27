@@ -4,7 +4,7 @@
 // Meta (doble), manda code + ids al servidor y muestra el PIN una vez. Y el lector del mensaje WA_EMBEDDED_SIGNUP solo acepta facebook.com.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ConectarWhatsappMeta } from "../src/verticals/restaurantes/components/ConectarWhatsappMeta.tsx";
-import { AvancePlantillasWhatsapp } from "../src/verticals/restaurantes/components/AvancePlantillasWhatsapp.tsx";
+import { ParadasWhatsapp, useAvancePlantillas } from "../src/verticals/restaurantes/components/AvancePlantillasWhatsapp.tsx";
 import { correrEmbeddedSignup, leerMensajeEmbeddedSignup } from "../src/verticals/restaurantes/lib/whatsapp-embedded-signup.ts";
 import { click, esperarHasta, renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
 
@@ -92,26 +92,38 @@ describe("correrEmbeddedSignup", () => {
   });
 });
 
-describe("AvancePlantillasWhatsapp", () => {
+function Avance({ fetchImpl }: { readonly fetchImpl: typeof fetch }) {
+  const avance = useAvancePlantillas("https://api.test", "t", "p1", true, 0, fetchImpl);
+  return avance === undefined ? null : <ParadasWhatsapp conNumero={avance?.conectada === true} avance={avance} />;
+}
+
+describe("ParadasWhatsapp", () => {
   const montar = (cuerpo: unknown, status = 200) => {
     const fetchImpl = vi.fn(async () => respuesta(status, cuerpo)) as unknown as typeof fetch;
-    rendered = renderComponent(<AvancePlantillasWhatsapp apiBaseUrl="https://api.test" token="t" propertyId="p1" fetchImpl={fetchImpl} />);
-    return fetchImpl;
+    rendered = renderComponent(<Avance fetchImpl={fetchImpl} />);
   };
-  it("muestra cuántos mensajes aprobó Meta y qué pasa con los demás", async () => {
-    montar({ conectada: true, total: 20, aprobados: 14, enRevision: 5, conProblema: 1 });
-    await esperarHasta(() => rendered!.container.textContent!.includes("14 de 20"), "avance");
+  const hechas = () => [...rendered!.container.querySelectorAll("li[data-hecha]")].map((l) => l.getAttribute("data-testid"));
+  it("dice cuántos mensajes aprobó Meta, qué pasa con los demás y no da por lista la cuenta", async () => {
+    montar({ conectada: true, total: 20, aprobados: 12, enRevision: 5, conProblema: 1 });
+    await esperarHasta(() => rendered!.container.textContent!.includes("12 de 20"), "avance");
     expect(rendered!.container.textContent).toContain("5 en revisión");
     expect(rendered!.container.textContent).toContain("1 rechazado o detenido");
+    expect(rendered!.container.textContent).toContain("2Sin enviar");
+    expect(hechas()).toEqual(["parada-numero"]);
   });
-  it("sin número conectado dice qué pasará; si no se puede leer no inventa nada", async () => {
+  it("lista solo con número y todo aprobado", async () => {
+    montar({ conectada: true, total: 20, aprobados: 20, enRevision: 0, conProblema: 0 });
+    await esperarHasta(() => hechas().length === 3, "lista");
+  });
+  it("sin número conectado dice qué pasará; si no se puede leer no inventa cifras", async () => {
     montar({ conectada: false, total: 20, aprobados: 0, enRevision: 0, conProblema: 0 });
     await esperarHasta(() => rendered!.container.textContent!.includes("Al conectar tu número"), "aviso");
     expect(rendered!.container.textContent).not.toContain("0 de 20");
     rendered!.unmount();
-    const f = montar({ message: "x" }, 500);
-    await esperarHasta(() => (f as unknown as { mock: { calls: unknown[] } }).mock.calls.length > 0, "lectura");
-    expect(rendered!.container.textContent).toBe("");
+    montar({ message: "x" }, 500);
+    await esperarHasta(() => rendered!.container.querySelector("ol") !== null, "paradas");
+    expect(rendered!.container.textContent).not.toMatch(/\d+ de \d+/);
+    expect(hechas()).toEqual([]);
   });
 });
 
