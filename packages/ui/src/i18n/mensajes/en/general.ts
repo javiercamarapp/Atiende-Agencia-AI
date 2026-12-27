@@ -60,4 +60,7 @@ export const generalEn: Traduccion<typeof general> = {
   "general.datos.linea": "Sources with data: {con} of {total}, through {fecha}",
   "general.kpi.sinComparable": "No comparable period",
   "general.fila.pedidos": "{n} orders",
+  "general.fila.ver": "See analytics for {nombre}",
+  "general.fila.antes": "Previous period: {monto}",
+  "general.comparativo.marca": "The line marks the previous period",
 };

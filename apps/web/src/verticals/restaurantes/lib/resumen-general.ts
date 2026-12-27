@@ -44,6 +44,8 @@ export interface FilaComparativo {
   readonly ventas: number | null;
   /** Ventas tomadas por el agente (WhatsApp y voz), centavos. */
   readonly ventasAgente: number | null;
+  /** La venta del periodo con el que se compara, sobre la misma base que `participacion`. `null` = sin comparación. */
+  readonly antes: number | null;
   readonly pedidos: number | null;
   readonly ticket: number | null;
   readonly variacion: VariacionKpiGeneral | null | undefined;
@@ -77,6 +79,7 @@ export function armarComparativo(d: ResumenVista): Comparativo {
       ventasNegocio: valorDe(s.kpis, KPI_VENTAS_SR),
       ventas: valorDe(s.kpis, KPI_VENTAS),
       ventasAgente: ventasAgente(s),
+      antes: s.kpis.find((k) => k.id === idVentas)?.base ?? null,
       pedidos: valorDe(s.kpis, "pedidos"),
       ticket: valorDe(s.kpis, "ticket"),
       variacion: variacionDe(s.kpis.find((k) => k.id === idVentas)),
@@ -93,6 +96,7 @@ export function armarComparativo(d: ResumenVista): Comparativo {
       ventasNegocio: valorDe(t, KPI_VENTAS_SR),
       ventas: valorDe(t, KPI_VENTAS),
       ventasAgente: ventasAgente(d.kpis.total),
+      antes: t.find((k) => k.id === idVentas)?.base ?? null,
       pedidos: valorDe(t, "pedidos"),
       ticket: valorDe(t, "ticket"),
       variacion: variacionDe(t.find((k) => k.id === idVentas)),

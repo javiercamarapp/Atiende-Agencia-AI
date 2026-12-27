@@ -9,8 +9,9 @@
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { Lock } from "lucide-react";
-import { Button, Card, CeldaConBarra, CifraKpi, DataTable, EstadoCargando, EstadoError, EstadoVacio, FilaKpi, Input, LogoNegocio, PageContainer, PageHeader, RadioSegmentado, Rejilla, Semaforo, Tarjeta, cn, useT, conPct } from "@atiende/ui";
+import { Button, Card, CifraKpi, DataTable, EstadoCargando, EstadoError, EstadoVacio, FilaKpi, Input, LogoNegocio, PageContainer, PageHeader, RadioSegmentado, Rejilla, Semaforo, Tarjeta, cn, useT, conPct } from "@atiende/ui";
 import { useFormatos } from "@atiende/ui/i18n/formato";
+import { BarraConMarca } from "@atiende/ui/plan/BarraConMarca";
 import { general } from "@atiende/ui/i18n/general";
 import type { ResumenVista } from "@atiende/domain-restaurantes/cfo";
 import { nombreTitular } from "../cfo/formato.ts";
@@ -25,6 +26,7 @@ import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 
 type Carga = { readonly fase: "cargando" } | { readonly fase: "listo"; readonly d: ResumenVista } | { readonly fase: "sin_acceso" } | { readonly fase: "no_disponible" } | { readonly fase: "error" };
 
+const MONTO = "font-semibold text-foreground";
 const PESTANAS_CFO: ReadonlySet<string> = new Set(PAGINAS_CFO.map((p) => p.slug));
 const ETIQUETA_ATAJO = { "7d": "general.periodo.7d", "30d": "general.periodo.30d", mes: "general.periodo.mes", "12m": "general.periodo.12m" } as const;
 
@@ -134,7 +136,12 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
   const ordenadas = porVenta(comparativo.filas);
   const nombreDe = (fila: FilaComparativo) => (fila.activa ? fila.nombre : `${fila.nombre} (${t("general.fila.inactiva")})`);
   const logoDe = (fila: FilaComparativo) => <LogoNegocio nombre={fila.nombre} logoUrl={sucursales?.find((s) => s.propertyId === fila.propertyId)?.logoUrl ?? null} />;
+  // «Entrar» a la sucursal: sus estadísticas del mismo periodo.
+  const enlaceDe = (fila: FilaComparativo) => `${base}/cfo/resumen?${escribirFiltros(new URLSearchParams(), { ...filtros, ...visto, sucursales: [fila.propertyId] }).toString()}`;
   const ventaDe = (fila: FilaComparativo) => (comparativo.origen === "softrestaurant" ? fila.ventasNegocio : fila.ventas);
+
+  const escala = Math.max(0, ...comparativo.filas.flatMap((x) => [ventaDe(x) ?? 0, x.antes ?? 0]));
+  const hayAntes = comparativo.filas.some((x) => x.antes !== null && x.antes > 0);
 
   return (
     <PageContainer padding="none" data-testid="resumen-general">
@@ -180,7 +187,7 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
         </section>
 
         <Tarjeta variante="flush" titulo={t("general.comparativo.titulo")}>
-          <p className="px-[18px] pb-2 text-xs text-muted-foreground">{t("general.comparativo.descripcion")}</p>
+          <p className="px-[18px] pb-2 text-xs text-muted-foreground">{t("general.comparativo.descripcion")}{hayAntes ? <span className="hidden lg:inline"> {t("general.comparativo.marca")}.</span> : null}</p>
           <div className="max-lg:px-[18px] max-lg:pb-2">
           <TablaODosLineas
             barra
@@ -197,6 +204,8 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
               ].filter(Boolean).join(" · "),
               valor: fila.participacion,
               texto: dinero(ventaDe(fila)) ?? "—",
+              ariaLabel: t("general.fila.ver", { nombre: nombreDe(fila) }),
+              onClick: () => navigate(enlaceDe(fila)),
             }))}
             tabla={
           <DataTable<FilaComparativo>
@@ -207,14 +216,16 @@ function ResumenGeneralConAcceso({ apiBaseUrl, token, propertyId, orgSlug, capac
             vista="tabla"
             atributosFila={(fila) => ({ "data-sucursal": fila.nombre })}
             columnas={[
-              { id: "sucursal", encabezado: t("general.col.sucursal"), principal: true, celda: (fila) => <span className="flex items-center gap-2.5">{logoDe(fila)}{nombreDe(fila)}</span> },
-              ...(comparativo.conVentasNegocio ? [{ id: "negocio", encabezado: t("general.col.ventasNegocio"), alinear: "right" as const, className: "tabular-nums", celda: (fila: FilaComparativo) => dinero(fila.ventasNegocio) ?? "—" }] : []),
-              ...(comparativo.conOtrasVentas ? [{ id: "ventas", encabezado: t("general.col.ventas"), alinear: "right" as const, className: "tabular-nums", celda: (fila: FilaComparativo) => dinero(fila.ventas) ?? "—" }] : []),
-              { id: "agente", encabezado: t("general.col.ventasAgente"), alinear: "right", className: "tabular-nums", celda: (fila) => dinero(fila.ventasAgente) ?? "—" },
+              { id: "sucursal", encabezado: t("general.col.sucursal"), principal: true, className: "w-64", celda: (fila) => <Link to={enlaceDe(fila)} className="toque flex items-center gap-2.5 font-medium text-foreground hover:underline" title={t("general.fila.ver", { nombre: nombreDe(fila) })}>{logoDe(fila)}<span className="min-w-0">{nombreDe(fila)}</span></Link> },
+              { id: "barra", encabezado: "", className: "w-1/3", celda: (fila) => <BarraConMarca valor={ventaDe(fila)} max={escala} antes={fila.antes} resaltada={fila === lider} textoAntes={fila.antes === null ? undefined : t("general.fila.antes", { monto: dinero(fila.antes) ?? "—" })} /> },
+              { id: "variacion", encabezado: t("general.col.variacion"), alinear: "right", className: "tabular-nums", celda: (fila) => <Delta v={fila.variacion} /> },
+              { id: "participacion", encabezado: t("general.col.participacion"), alinear: "right", className: "tabular-nums", celda: (fila) => (fila.participacion === null ? "—" : f.porcentaje(fila.participacion, 1)) },
               { id: "pedidos", encabezado: t("general.col.pedidos"), alinear: "right", className: "tabular-nums", celda: (fila) => (fila.pedidos === null ? "—" : f.numero(fila.pedidos)) },
               { id: "ticket", encabezado: t("general.col.ticket"), alinear: "right", className: "tabular-nums", celda: (fila) => dinero(fila.ticket) ?? "—" },
-              { id: "variacion", encabezado: t("general.col.variacion"), alinear: "right", className: "tabular-nums", celda: (fila) => <Delta v={fila.variacion} /> },
-              { id: "participacion", encabezado: t("general.col.participacion"), alinear: "right", className: "tabular-nums", celda: (fila) => <CeldaConBarra valor={fila.participacion} max={lider?.participacion ?? 0} texto={fila.participacion === null ? "" : f.porcentaje(fila.participacion, 1)} resaltada={fila === lider} /> },
+              // La venta que manda (la de la barra y la participación) va al final, en negritas.
+              { id: "agente", encabezado: t("general.col.ventasAgente"), alinear: "right", className: cn("whitespace-nowrap tabular-nums", !comparativo.conOtrasVentas && !comparativo.conVentasNegocio && MONTO), celda: (fila) => dinero(fila.ventasAgente) ?? "—" },
+              ...(comparativo.conOtrasVentas ? [{ id: "ventas", encabezado: t("general.col.ventas"), alinear: "right" as const, className: cn("whitespace-nowrap tabular-nums", !comparativo.conVentasNegocio && MONTO), celda: (fila: FilaComparativo) => dinero(fila.ventas) ?? "—" }] : []),
+              ...(comparativo.conVentasNegocio ? [{ id: "negocio", encabezado: t("general.col.ventasNegocio"), alinear: "right" as const, className: cn("whitespace-nowrap tabular-nums", MONTO), celda: (fila: FilaComparativo) => dinero(fila.ventasNegocio) ?? "—" }] : []),
             ]}
           />
             }
