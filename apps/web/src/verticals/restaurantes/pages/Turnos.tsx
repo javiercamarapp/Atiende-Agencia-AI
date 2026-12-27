@@ -250,7 +250,7 @@ export function TurnosPage({ apiBaseUrl, token, propertyId, role }: Restaurantes
             ) : (
               <Tarjeta variante="dark" titulo={t("restaurantes.turnos.contesta")}>
                 <p className="m-0 text-2xl font-semibold tracking-tight">
-                  {principal.nombre ?? t("restaurantes.turnos.sinNombre")} · {principal.turno}
+                  <b className="font-semibold">{principal.nombre ?? t("restaurantes.turnos.sinNombre")} · {principal.turno}</b>
                 </p>
                 {cobertura.guardia.length > 1 ? (
                   <p className="m-0 mt-1 text-sm">{t("restaurantes.turnos.siNoContesta", { personas: cobertura.guardia.slice(1).map((g) => g.nombre ?? t("restaurantes.turnos.sinNombre")).join(", ") })}</p>
