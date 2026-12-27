@@ -21,11 +21,12 @@ paquete). La suite de contrato esta en `@atiende/domain-restaurantes/softrestaur
 | `contract.ts` | `runSoftRestaurantPortContract`: la suite que TODO adaptador debe pasar |
 | `outbox-state.ts` | Maquina de estados pura, backoff, `respuestaAgenteComanda` |
 | `outbox-store.ts`, `outbox-memory-store.ts`, `outbox-postgres-store.ts` | Persistencia del outbox y de la bandera |
-| `outbox-service.ts` | `encolarComandaParaPedido`, `procesarFilaReclamada`, `drenarComandas`, alerta de captura manual |
+| `outbox-service.ts` | `encolarComandaParaPedido`, `enviarComandaEncolada`, `drenarComandas`, `revisarEnviosVencidos`, alerta de captura manual |
 
 Migracion: `packages/domain-restaurantes/migrations/024_softrestaurant_comanda_outbox.sql`
 (espejo `supabase/migrations/20240101000197_024_softrestaurant_comanda_outbox.sql`).
-Verificacion contra Postgres real: `scripts/verify-restaurantes-softrestaurant-outbox/`.
+Dueno y vencimiento del envio: `218_comanda_pos_sin_transaccion.sql` (espejo `20240101001630_...`).
+Verificacion contra Postgres real: `scripts/verify-restaurantes-softrestaurant-outbox/` y `scripts/verify-restaurantes-comanda-sin-transaccion/`.
 
 ## El contrato (`SoftRestaurantPort`)
 
@@ -62,7 +63,7 @@ Reglas del contrato que el adaptador real debe respetar:
   actual queda intacto. No se encola nada ni se toca el POS.
 - `sombra`: la comanda se encola **en paralelo** y nunca bloquea el pedido ni cambia lo que
   dice el agente. Sirve para comparar contra lo que capturan en caja antes de depender del POS.
-- `activo`: se encola y se intenta **una vez en linea** (timeout 4 s). El agente solo puede
+- `activo`: se encola con el pedido y, ya confirmado este, se intenta **una vez en linea** (tope 4 s; 1.5 s por voz). El agente solo puede
   decir lo que devuelve `respuestaAgenteComanda`.
 
 Prender `sombra`/`activo` desde `PUT .../admin/softrestaurant/config` exige un adaptador
@@ -84,12 +85,18 @@ La base lo refuerza: `CHECK (folio is null or estado = 'confirmada')` y una conf
 pendiente -> enviada -> confirmada
                 |-> fallida (backoff) -> enviada ...        (POS no respondio, quedan intentos)
                 |-> captura_manual                          (POS rechazo, o intentos agotados)
+                |-> captura_manual «por confirmar»          (nadie sabe si entro al POS: nunca se reenvia)
 captura_manual / fallida / pendiente -> capturada_manual     (el staff la capturo a mano; corta reintentos)
 ```
 
 - Backoff: 30 s, 60 s, 120 s ... tope 15 min. Intentos maximos: 5 (se persiste por fila).
-- Una fila `enviada` cuyo proceso murio vuelve a ser reclamable al vencer el lease (120 s); si
-  era su ultimo intento pasa a `captura_manual`.
+- **El POS se llama sin transaccion abierta.** Un tramo corto reclama la comanda (`reclamo_token` + `reclamo_vence_en`, 120 s) y confirma; se llama al
+  POS sin conexion; otro tramo corto comprueba que el reclamo sigue siendo suyo y guarda. Los tramos los da `abrirUnidad`; un llamador
+  que no lo pasa solo encola. El despachador reclama de una en una y deja de tomar comandas a los 20 s.
+- **Por confirmar** (`esPorConfirmar`: `captura_manual` con `ultimo_error` `por_confirmar:*`): el proceso murio con la comanda en vuelo, se dejo de
+  esperar al adaptador, o el adaptador lanzo. Pudo haber entrado al POS, asi que NO se reenvia: se avisa al staff para que la busque ahi antes de
+  capturarla. Los envios vencidos los pasa a este estado el tick de cada 5 minutos (y el despachador). Cancelar el pedido tampoco la cierra.
+- Un `no_disponible` que SI contesto el adaptador se reintenta: el contrato (regla 2) obliga a que la misma llave no cree una segunda comanda.
 - `rechazada`, comanda invalida, producto sin codigo POS o sucursal sin clave T# van a
   `captura_manual` **sin reintentar y sin inventar codigos**.
 - Al entrar a `captura_manual` se alerta al staff por la bandeja existente de notificaciones
@@ -119,7 +126,8 @@ revisar el adaptador real (la captura asistida es justo el caso de "sin POS"); l
 ## Compatibilidad con la base sin migrar
 
 Todo acceso del store corre dentro de `runWithSavepointFallback` (SAVEPOINT / ROLLBACK TO
-SAVEPOINT) porque la sesion es una sola transaccion por request. Sin la migracion 024: la
+SAVEPOINT) porque la sesion es una sola transaccion por request. Con la 024 pero sin la 218 se encola igual y no se manda nada al POS
+(la comanda queda `pendiente`). Sin la migracion 024: la
 bandera efectiva es `apagado`, encolar/reclamar no hacen nada y las lecturas responden
 `disponible: false` con lista vacia. Cubierto por `AbortAwareFakeSession` en
 `tests/softrestaurant-outbox-postgres-savepoint.spec.ts`.
@@ -128,7 +136,7 @@ bandera efectiva es `apagado`, encolar/reclamar no hacen nada y las lecturas res
 
 1. Crear `SoftRestaurantHttpAdapter implements SoftRestaurantPort` (p. ej. en
    `apps/api/src/production/softrestaurant-http-adapter.ts`). Mapear timeout/5xx/red a
-   `{ status: "no_disponible", causa }` y respuestas 4xx de negocio a `rechazada`. Si la
+   `{ status: "no_disponible", causa }` (con un tope propio menor que `timeoutInlineMs`; si no contesta, la comanda va a revision humana) y respuestas 4xx de negocio a `rechazada`. Si la
    integracion es un agente local por sucursal, el adaptador habla con ese agente; el contrato
    no cambia. `esReal` debe ser `true`.
 2. **Pasar la suite de contrato** contra un sandbox o POS de prueba:
@@ -145,7 +153,7 @@ bandera efectiva es `apagado`, encolar/reclamar no hacen nada y las lecturas res
    `sinCodigo` con el dueño) y sucursal -> `T1..T8` (`crearResolverSucursalPos`). Inyectarlos
    como `softRestaurantMapeo`. Hoy no hay tabla de mapeo persistida (ver huecos).
 5. Volver a agendar `/internal/restaurantes/softrestaurant-dispatch` en `vercel.json`, `SWITCHABLE_CRONS` y `consola/agentes-cron.ts` (hoy solo es manual, ver docs/CRONS.md).
-6. Aplicar la migracion 024 en la base real **antes** de prender nada.
+6. Aplicar las migraciones 024 y 218 en la base real **antes** de prender nada.
 7. Prender `sombra` en una sucursal, comparar folios contra lo que captura caja, y solo despues `activo`.
    Confirmar con el distribuidor que crear la cuenta imprime en cocina (`impresaEnCocina`).
 
