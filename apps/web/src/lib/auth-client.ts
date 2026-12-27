@@ -263,6 +263,25 @@ export function olvidarInvitacionPendiente(storage: SessionStorageLike): void {
   storage.removeItem(INVITACION_KEY);
 }
 
+const ENTRADA_KEY = "atiende.entrada.pedida";
+/** Lo que tarda como mucho en volver quien pidió entrar aquí: el enlace por correo vale 15 minutos y el registro con Google, algo más. */
+const ENTRADA_VIGENCIA_MS = 60 * 60_000;
+
+/** Se llama al pedir entrar DESDE este navegador (Google, enlace por correo, registro). El enlace de regreso no demuestra por sí solo quién lo pidió. */
+export function marcarEntradaPedida(storage: SessionStorageLike, ahora = Date.now()): void {
+  storage.setItem(ENTRADA_KEY, String(ahora + ENTRADA_VIGENCIA_MS));
+}
+
+/** `true` si el regreso corresponde a algo que se pidió aquí. Sin la marca (otro dispositivo, enlace ajeno) la pantalla dice qué cuenta abre y pregunta. */
+export function entradaPedidaAqui(storage: SessionStorageLike, ahora = Date.now()): boolean {
+  const hasta = Number(storage.getItem(ENTRADA_KEY) ?? 0);
+  return hasta > ahora && hasta <= ahora + ENTRADA_VIGENCIA_MS;
+}
+
+export function olvidarEntradaPedida(storage: SessionStorageLike): void {
+  storage.removeItem(ENTRADA_KEY);
+}
+
 /** A dónde ir después de iniciar sesión: de vuelta a la invitación que quedó a medias o, si no hay, a `destino`. */
 export function rutaTrasEntrar(storage: SessionStorageLike, destino: string): string {
   return leerInvitacionPendiente(storage) ? "/aceptar-invitacion" : destino;

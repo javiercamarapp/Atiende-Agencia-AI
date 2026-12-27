@@ -61,11 +61,9 @@ Uso real: `packages/domain-restaurantes/src/voz/` (pedido). El test de contrato
 
 1. **Gemini Live directo** (`GEMINI_API_KEY`, `gemini-3.8-live`): principal. El protocolo se escribio segun la documentacion publica y esta probado
    contra un WebSocket falso, **no contra la API real**.
-2. **Cascada OpenRouter** (`OPENROUTER_API_KEY`, la misma del texto): STT (`/audio/transcriptions`) -> el LLM de texto detras del puerto `PuertoLlmVoz`
-   (en la app, el gateway de agent-core con su presupuesto y kill-switch) -> TTS (`/audio/speech`). Respaldo AUTOMATICO si Google falla al abrir, si
-   se cae a media llamada o si no hay `GEMINI_API_KEY`. Al cambiar a media llamada, la cascada recibe un resumen REDACTADO de lo dicho (no hay handle de
-   reanudacion entre proveedores) y el escalon que fallo no se reintenta en esa llamada. Sus peticiones STT/TTS se probaron con `fetch` falso, no
-   contra la API real; los modelos se cambian en `VOZ_PLATAFORMA` y aplican a todas las verticales.
+2. **Cascada v2** (`ELEVENLABS_API_KEY` o `DEEPGRAM_API_KEY`, `OPENROUTER_API_KEY` y `VOZ_CASCADA_V2_HABILITADA`): STT en streaming -> el LLM de texto detras del puerto
+   `PuertoLlmVoz`, solo por endpoints con retencion cero -> TTS en streaming. Al cambiar a media llamada recibe un resumen REDACTADO de lo dicho (no hay handle de
+   reanudacion entre proveedores). La cascada v1 (`cascada-openrouter`) se retiro de las llamadas porque no exigia retencion cero; solo la usa el simulador.
 3. **Persona / buzon con callback**: cuando ningun escalon abre (o caen mas de `reconexionesMax` veces), la maquina dice el pregrabado `proveedor_caido` y
    escala (`falla_sistema`). Si la llamada ya logro su objetivo, solo se despide.
 

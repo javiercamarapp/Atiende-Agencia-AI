@@ -256,7 +256,7 @@ export interface CreateOrderInput {
   readonly colonia?: string;
   /** Pin de ubicacion que el cliente compartio por WhatsApp. Lo pone el SERVIDOR (contexto del turno), nunca el modelo: sirve para
    * asignar por distancia un domicilio de PM cuando la sucursal no tiene zonas cargadas (`pin-reparto.ts`, CR12). */
-  readonly ubicacion?: { readonly lat: number; readonly lng: number };
+  readonly ubicacion?: { readonly lat: number; readonly lng: number; readonly dePedidoAnterior?: boolean };
   /** Propina en pesos capturada en terminal. Solo se acepta si la politica de la sucursal
    * lo permite (PM: solo con tarjeta); no modifica `total`, se registra en las notas. */
   readonly propina?: number;

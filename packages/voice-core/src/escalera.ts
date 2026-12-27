@@ -1,4 +1,4 @@
-// Escalera de proveedores de UNA llamada: abre el primer escalon que responde (Gemini Live -> cascada OpenRouter) y, si el escalon que atiende
+// Escalera de proveedores de UNA llamada: abre el primer escalon que responde (Gemini Live -> cascada v2) y, si el escalon que atiende
 // se cae a media llamada, la reconexion del controlador cae al SIGUIENTE (no reintenta al que acaba de fallar). Cuando no queda ninguno, `abrirSesion`
 // lanza el ultimo error y la maquina de la llamada hace lo suyo: pregrabado `proveedor_caido` + persona/buzon con callback.
 //
@@ -9,7 +9,7 @@ import { VozNoConfiguradaError } from "./provider.ts";
 import type { EscalonVoz } from "./config-plataforma.ts";
 import { escalonAdmiteComponentes, motivoComponenteInvalido } from "./costo.ts";
 import type { ComponenteCosto, TramoLlamada } from "./costo.ts";
-import { redactarTranscripcion } from "./transcripcion.ts";
+import { redactarConversacion } from "./transcripcion.ts";
 import { instruccionConReglasFijas } from "./llamada/cascada-v2/reglas-condicionales.ts";
 import type { AbrirSesionLlamada, AperturaLlamada, ManejadoresSesion, VozSesionLlamada } from "./llamada/sesion.ts";
 
@@ -65,7 +65,7 @@ export function crearEscaleraLlamada(escalones: readonly EscalonLlamada[], opts:
     return true;
   };
   const fallidos: EscalonVoz[] = [];
-  const dicho: string[] = [];
+  const dicho: { rol: "cliente" | "agente"; texto: string }[] = [];
   const tramos: TramoAbierto[] = [];
   let actual: EscalonVoz | null = null;
   let invalidos = 0;
@@ -82,11 +82,11 @@ export function crearEscaleraLlamada(escalones: readonly EscalonLlamada[], opts:
       const envueltos: ManejadoresSesion = {
         ...manejadores,
         agenteDijo: (texto) => {
-          dicho.push(`Agente: ${texto}`);
+          dicho.push({ rol: "agente", texto });
           manejadores.agenteDijo(texto);
         },
         usuarioDijo: (texto) => {
-          dicho.push(`Cliente: ${texto}`);
+          dicho.push({ rol: "cliente", texto });
           manejadores.usuarioDijo?.(texto);
         },
         costo: (microUsd, real, componente) => {
@@ -170,8 +170,9 @@ function envolverSesion(sesion: VozSesionLlamada, tramo: TramoAbierto, cerrarTra
   };
 }
 
-function resumenContexto(dicho: readonly string[], n: number): string {
+function resumenContexto(dicho: readonly { readonly rol: "cliente" | "agente"; readonly texto: string }[], n: number): string {
   if (dicho.length === 0) return "\n\nLa llamada se reconecto por una falla tecnica: continua con naturalidad, sin volver a saludar.";
-  const recientes = dicho.slice(-n).map((l) => redactarTranscripcion(l));
+  const limpios = redactarConversacion(dicho, { retenerFinal: true });
+  const recientes = dicho.map((d, i) => `${d.rol === "cliente" ? "Cliente" : "Agente"}: ${limpios[i]}`).slice(-n);
   return `\n\nLa llamada se reconecto por una falla tecnica. Lo dicho hasta ahora (continua sin volver a saludar ni repetir lo ya resuelto):\n${recientes.join("\n")}`;
 }

@@ -21,6 +21,21 @@ async function sesionSigueViva(session: AbortAwareFakeSession) {
   expect(session.calls.some((c) => c.startsWith("rollback to savepoint"))).toBe(true);
 }
 
+describe("PostgresDemoRepository.telefonoDeSesion", () => {
+  const TEL = /restaurantes\.demo_widget_telefono/;
+  it("usa el que asigna la base; sin la 0125 lo calcula y la sesion sigue viva", async () => {
+    const con = new AbortAwareFakeSession([{ match: TEL, respond: () => [{ phone: "+520009123456" }] }]);
+    expect(await new PostgresDemoRepository(con).telefonoDeSesion(ORG_ID, "a".repeat(64))).toBe("+520009123456");
+    const sin = new AbortAwareFakeSession([{ match: TEL, respond: () => pgError("42883", "function restaurantes.demo_widget_telefono(uuid, text) does not exist") }, SIGUIENTE]);
+    expect(await new PostgresDemoRepository(sin).telefonoDeSesion(ORG_ID, "a".repeat(64))).toMatch(/^\+520009\d{6}$/);
+    await sesionSigueViva(sin);
+  });
+  it("un rechazo de la base no se disfraza de base sin migrar", async () => {
+    const session = new AbortAwareFakeSession([{ match: TEL, respond: () => pgError("42501", "la organizacion no es demo") }, SIGUIENTE]);
+    await expect(new PostgresDemoRepository(session).telefonoDeSesion(ORG_ID, "a".repeat(64))).rejects.toMatchObject({ code: "42501" });
+  });
+});
+
 describe("PostgresDemoRepository.findDemoOrganization", () => {
   it("lee la marca (organizacion demo activa)", async () => {
     const session = new AbortAwareFakeSession([{ match: LEER, respond: () => [{ organization_id: ORG_ID, seed_version: "pm-1", activo: true }] }]);

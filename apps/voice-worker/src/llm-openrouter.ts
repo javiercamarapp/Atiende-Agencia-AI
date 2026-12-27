@@ -1,62 +1,11 @@
-// Puerto LLM de la cascada (escalon 2) sobre el proveedor de OpenRouter del gateway de agent-core, con la MISMA `OPENROUTER_API_KEY` del texto.
+// Puerto LLM de la cascada v2 sobre el proveedor de OpenRouter del gateway de agent-core, con la MISMA `OPENROUTER_API_KEY` del texto. Es la unica ruta del worker hacia un
+// modelo de texto y siempre exige retencion cero en los proveedores permitidos.
 // El worker no tiene presupuesto ni kill-switch del gateway completo (corre aparte de la API y sin base): el costo real de cada turno (`usage.cost`
 // de OpenRouter) sube a la sesion, que lo suma al costo de la llamada y a los topes por llamada y mensual.
 import { OpenRouterProvider } from "@atiende/agent-core";
 import type { LlmMessage } from "@atiende/agent-core";
-import { modeloAgentePorId } from "@atiende/domain-restaurantes";
 import { VOZ_PLATAFORMA } from "@atiende/voice-core";
 import type { ConfigPlataformaVoz, PuertoLlmVoz } from "@atiende/voice-core";
-
-/** `temperature` del modelo de voz. La lista de modelos que la aceptan ya existe (`MODELOS_AGENTE.aceptaTemperatura`, verificada contra los endpoints permitidos de OpenRouter):
- * un modelo que la rechaza (Luna, Sonnet 5.5) o que NO esta verificado en esa lista (Haiku 5.5 y cualquier id nuevo) recibe `"omit"`, porque con `require_parameters: true`
- * mandarla deja la ruta sin endpoints (404, docs/LLM-GATEWAY.md). Para uno que la acepta, la temperatura pedida si es un numero finito (0 incluido) y, si no, no se manda.
- * NOTA para la cascada v2: este puerto no manda `provider.zdr` ni `only` (rutas de EE.UU.), y el modelo por omision `google/gemini-3.8-flash` con `temperature: 0` solo lo
- * aceptan los endpoints de Google AI Studio (no los de Vertex). */
-/** Modelos que aceptan temperatura aunque ya no esten en la lista elegible del panel (`MODELOS_AGENTE`): el modelo POR OMISION de la cascada v1
- *  (Gemini 3.8 Flash) salio de la lista con la migracion 104 (modelos por actividad), pero la voz no cambia en ese PR: conserva su temperatura. */
-const ACEPTAN_TEMPERATURA_FUERA_DE_LISTA: ReadonlySet<string> = new Set([VOZ_PLATAFORMA.cascada.modeloLlm]);
-
-export function temperaturaParaModelo(modelo: string, temperatura: number | null | undefined): number | "omit" | undefined {
-  const acepta = modeloAgentePorId(modelo)?.aceptaTemperatura ?? ACEPTAN_TEMPERATURA_FUERA_DE_LISTA.has(modelo);
-  if (!acepta) return "omit";
-  return typeof temperatura === "number" && Number.isFinite(temperatura) ? temperatura : undefined;
-}
-
-export function crearPuertoLlmOpenRouter(apiKey: string, fetchImpl?: typeof fetch, opciones: { modelo?: string; temperatura?: number | null } = {}): PuertoLlmVoz {
-  const modelo = opciones.modelo ?? VOZ_PLATAFORMA.cascada.modeloLlm;
-  const temperatura = temperaturaParaModelo(modelo, "temperatura" in opciones ? opciones.temperatura : VOZ_PLATAFORMA.cascada.temperatura);
-  const proveedor = new OpenRouterProvider({
-    apiKey,
-    model: modelo,
-    appName: "atiende-voice-worker",
-    params: temperatura === undefined ? {} : { temperature: temperatura },
-    // Un turno de voz que tarda mas de 8 s ya perdio al cliente: mejor fallar y que la escalera/maquina decidan.
-    timeoutMs: 8_000,
-    maxRetries: 0,
-    ...(fetchImpl ? { fetchImpl } : {}),
-  });
-  return {
-    async completar(p) {
-      const mensajes: LlmMessage[] = p.mensajes.map((m) => {
-        if (m.role === "assistant") return { role: "assistant", content: m.content, ...(m.toolCalls ? { toolCalls: m.toolCalls.map((t) => ({ id: t.id, name: t.nombre, argumentsJson: t.argsJson })) } : {}) };
-        if (m.role === "tool") return { role: "tool", toolCallId: m.toolCallId, content: m.content };
-        return { role: "user", content: m.content };
-      });
-      const r = await proveedor.complete({
-        system: p.system,
-        messages: mensajes,
-        tools: p.herramientas.map((h) => ({ name: h.name, description: h.description, parameters: h.parameters as unknown as Record<string, unknown> })),
-        maxOutputTokens: 400,
-        ...(p.senal ? { signal: p.senal } : {}),
-      });
-      return {
-        texto: r.text,
-        toolCalls: (r.toolCalls ?? []).map((t) => ({ id: t.id, nombre: t.name, argsJson: t.argumentsJson })),
-        costoMicroUsd: Math.max(0, Math.round(r.costUsd * 1_000_000)),
-      };
-    },
-  };
-}
 
 /** Prefijos de modelos que aceptan `reasoning.effort` en OpenRouter. Con `require_parameters: true` mandar `reasoning` a un modelo que no lo lista deja la ruta sin endpoints (404).
  * OpenAI entra el 6-nov-2026: GPT-6 Luna (endpoint ZDR de Azure) lista `reasoning`, y SIN esfuerzo bajo su primer token tardo 5.7-6.4 s contra 1.1-1.3 s con `low` (medicion real). */

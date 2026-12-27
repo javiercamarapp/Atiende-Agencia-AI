@@ -7,6 +7,7 @@ import { buildApp } from "../src/app.ts";
 import type { AppDeps } from "../src/deps.ts";
 import { accionDeCambio } from "../src/routes/verticals/restaurantes/admin-orders.ts";
 import { authedGet, authedJson, buildRestaurantesKpiTestContext, makeOrder } from "./restaurantes-admin-kpis-fixtures.ts";
+import { numerosEnMeta } from "./support/numeros-meta.ts";
 
 async function contexto() {
   const ctx = await buildRestaurantesKpiTestContext(buildApp);
@@ -197,12 +198,14 @@ describe("número de WhatsApp", () => {
   it("el número compartido de la cuenta no se amarra a una sucursal, ni se toma uno con credencial de otra organización", async () => {
     const t = await contexto();
     await t.restaurantesRepo.upsertWhatsappChannelConfig(t.organizationId, "111112222233333");
-    const credencial = { organizationId: t.otherOrganizationId };
-    const app = buildApp({ ...t.deps, whatsappMeta: { resolutor: { credencialDeNumero: async (n: string) => (n === "999998888877777" ? credencial : null) } } as unknown as AppDeps["whatsappMeta"] });
+    const app = buildApp({ ...t.deps, ...numerosEnMeta(t.deps, { [t.organizationId]: ["444445555566666", "999998888877777"] }, { "999998888877777": t.otherOrganizationId }) });
     const sucursal = `${t.base}/config/sucursales/${t.propertyIdA}/whatsapp`;
     expect((await app.request(sucursal, authedJson(t.staff.adminSucursalA.token, { phoneNumberId: "111112222233333" }, "PUT"))).status).toBe(409);
     expect((await app.request(sucursal, authedJson(t.staff.owner.token, { phoneNumberId: "999998888877777" }, "PUT"))).status).toBe(409);
     expect((await app.request(`${t.base}/config/whatsapp`, authedJson(t.staff.owner.token, { phoneNumberId: "999998888877777" }, "PUT"))).status).toBe(409);
     expect((await app.request(sucursal, authedJson(t.staff.owner.token, { phoneNumberId: "444445555566666" }, "PUT"))).status).toBe(200);
+    // Uno que Meta no lista en la cuenta de esta organización no se guarda en la sucursal.
+    expect((await app.request(sucursal, authedJson(t.staff.owner.token, { phoneNumberId: "777778888899999" }, "PUT"))).status).toBe(409);
+    expect((await t.restaurantesRepo.listWhatsappBranchChannels(t.organizationId)).map((n) => n.phoneNumberId)).toEqual(["444445555566666"]);
   });
 });

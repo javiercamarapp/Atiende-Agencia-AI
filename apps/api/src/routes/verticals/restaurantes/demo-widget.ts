@@ -111,7 +111,7 @@ export function restaurantesDemoWidgetRoutes(deps: AppDeps): Hono {
 
     // Sesion corta: resuelve la demo y cobra los topes. Se confirma antes de llamar al agente (el turno del modelo no retiene esta conexion ni el candado
     // de los contadores).
-    const previo = await deps.engine.withAppSession({ userId: null }, async (db): Promise<{ readonly respuesta: Response } | { readonly organizationId: string; readonly propertyId: string | null }> => {
+    const previo = await deps.engine.withAppSession({ userId: null }, async (db): Promise<{ readonly respuesta: Response } | { readonly organizationId: string; readonly propertyId: string | null; readonly phone: string }> => {
       const repo = deps.restaurantesRepo(db);
       const org = await resolveOrg(repo, c.req.param("orgSlug"));
       const estado = await estadoDe(db, org.id);
@@ -135,7 +135,7 @@ export function restaurantesDemoWidgetRoutes(deps: AppDeps): Hono {
         await emitirNotificacion(db, { evento: "restaurantes.demo.tope_diario_alcanzado", organizationId: org.id, clave: dia, parametros: { cantidad: DEMO_WIDGET_LIMITS.perOrganizationPerDay } });
         return { respuesta: c.json({ code: "demo_tope_alcanzado", message: "La demo alcanzó su tope de mensajes de hoy. Inténtelo mañana o avise al equipo." }, 429) };
       }
-      return { organizationId: org.id, propertyId };
+      return { organizationId: org.id, propertyId, phone: await deps.demoRepo!(db).telefonoDeSesion(org.id, sessionId) };
     });
     if ("respuesta" in previo) return previo.respuesta;
 
@@ -144,7 +144,7 @@ export function restaurantesDemoWidgetRoutes(deps: AppDeps): Hono {
         const repo = deps.restaurantesRepo(db);
         const result = await runDemoWidgetTurn(
           { repo, turnHandler: deps.turnHandler, ...(deps.privacidadRepo ? { privacy: deps.privacidadRepo(db) } : {}), ...(deps.handoffGate ? { handoffGate: deps.handoffGate(db) } : {}) },
-          { organizationId: previo.organizationId, sessionId, message: mensaje, propertyId: previo.propertyId },
+          { organizationId: previo.organizationId, sessionId, message: mensaje, propertyId: previo.propertyId, phone: previo.phone },
         );
         if (result.kind === "reply") {
           const pedido = result.orderId ? await repo.findOrderById(previo.organizationId, result.orderId) : null;

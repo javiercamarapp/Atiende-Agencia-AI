@@ -209,9 +209,12 @@ export function buildProductionDeps(): AppDeps {
     );
   }
 
-  // Con el certificado de la autoridad del proveedor la conexion verifica al servidor; sin la variable, se cifra sin autenticarlo (como siempre).
+  // Supabase se comprueba de fabrica con sus raices publicas; DATABASE_CA_CERT las sustituye. El interruptor de emergencia deja rastro en cada arranque
+  // (docs/runbooks/CERTIFICADO-DE-LA-BASE.md).
   const sslCa = process.env.DATABASE_CA_CERT?.replace(/\\n/g, "\n").trim() || undefined;
-  const engine = openManagedPostgres({ connectionString: databaseUrl, ...(sslCa ? { sslCa } : {}) });
+  const sslSinVerificar = process.env.DATABASE_TLS_SIN_VERIFICAR === "1";
+  if (sslSinVerificar) console.error(JSON.stringify({ level: "error", event: "db_tls_sin_verificar", timestamp: new Date().toISOString() }));
+  const engine = openManagedPostgres({ connectionString: databaseUrl, ...(sslCa ? { sslCa } : {}), ...(sslSinVerificar ? { sslSinVerificar } : {}) });
   registrarLimitesCompartidos(engine);
 
   // Gateway LLM real — `undefined` si NINGÚN proveedor (Anthropic/OpenAI/

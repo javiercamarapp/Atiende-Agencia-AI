@@ -31,9 +31,29 @@ import { crearSttDeepgram, keytermsDe } from "./deepgram-stt.ts";
 import { crearTtsDeepgram, resolverVozAura2 } from "./deepgram-tts.ts";
 import { crearSttElevenLabs } from "./elevenlabs-stt.ts";
 import { crearTtsElevenLabs, resolverVozElevenLabs } from "./elevenlabs-tts.ts";
+import { redactarConversacion } from "../../transcripcion.ts";
 import { completarConPlazo } from "./plazo-llm.ts";
 import { sttConRespaldo, ttsConRespaldo } from "./respaldo.ts";
 import type { CrearSocketDeepgram } from "./socket.ts";
+
+/** Separa las reglas que se anteponen a un turno de lo que dijo el cliente. */
+const ENCABEZADO_CLIENTE = "\n\n# LO QUE DIJO EL CLIENTE\n";
+
+/** Lo que recibe el modelo: las tarjetas y codigos dictados se quitan sobre TODO lo dicho en la llamada, y una tarjeta a medio dictar se retiene hasta saber como termina. */
+export function mensajesSinTarjetas(mensajes: readonly MensajeLlmVoz[]): readonly MensajeLlmVoz[] {
+  const partes = mensajes.map((m) => {
+    const corte = m.role === "user" ? m.content.lastIndexOf(ENCABEZADO_CLIENTE) : -1;
+    const desde = corte < 0 ? 0 : corte + ENCABEZADO_CLIENTE.length;
+    return { rol: m.role, prefijo: m.content.slice(0, desde), texto: m.content.slice(desde) };
+  });
+  const dichos = partes.flatMap((p, i) => (p.rol === "tool" ? [] : [i]));
+  const limpios = redactarConversacion(dichos.map((i) => partes[i]!), { rolCliente: "user", retenerFinal: true });
+  const salida = [...mensajes];
+  dichos.forEach((i, k) => {
+    if (limpios[k] !== partes[i]!.texto) salida[i] = { ...mensajes[i]!, content: partes[i]!.prefijo + limpios[k]! } as MensajeLlmVoz;
+  });
+  return salida;
+}
 
 export interface CascadaV2Opciones {
   /** `DEEPGRAM_API_KEY`: UNA sola llave para STT y TTS. Con ElevenLabs es el RESPALDO de cada etapa. Sin ninguna llave (y sin puertos inyectados) el escalon se salta con `VozNoConfiguradaError`. */
@@ -396,7 +416,7 @@ class SesionCascadaV2 implements VozSesionLlamada {
         this.o.llm,
         {
           system: this.apertura.instruccion,
-          mensajes: this.mensajes,
+          mensajes: mensajesSinTarjetas(this.mensajes),
           herramientas: this.apertura.herramientas,
           modeloPreferido: modelo,
           esfuerzo: cfgLlm.esfuerzo,
@@ -464,7 +484,7 @@ class SesionCascadaV2 implements VozSesionLlamada {
     const nuevas = reglasActivadas(this.apertura.reglasCondicionales, texto, this.reglasActivas);
     for (const r of nuevas) this.reglasActivas.add(r.id);
     if (nuevas.length > 0) this.log("v2_reglas_activadas", { cantidad: nuevas.length });
-    this.mensajes.push({ role: "user", content: nuevas.length > 0 ? `${TITULO_REGLAS_CONDICIONALES}\n${nuevas.map((r) => r.texto).join("\n")}\n\n# LO QUE DIJO EL CLIENTE\n${texto}` : texto });
+    this.mensajes.push({ role: "user", content: nuevas.length > 0 ? `${TITULO_REGLAS_CONDICIONALES}\n${nuevas.map((r) => r.texto).join("\n")}${ENCABEZADO_CLIENTE}${texto}` : texto });
     this.esperandoAlCliente.cotizoEnTurno = false;
     this.esperandoAlCliente.huellaCotizada = null;
     this.esperandoAlCliente.totalCotizado = null;

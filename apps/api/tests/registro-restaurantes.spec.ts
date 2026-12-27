@@ -7,14 +7,18 @@ import { resetDefaultRateLimiterForTests } from "@atiende/core-ratelimit";
 import { InMemoryRegistroAutoservicioRepository } from "@atiende/db";
 import { buildApp } from "../src/app.ts";
 import { DOMINIOS_DESECHABLES, pareceBot, validarCapturaRegistro } from "../src/routes/registro-restaurantes.ts";
-import { buildTestDeps, jsonRequestInit } from "./fixtures.ts";
+import { crearReto, resolverReto, RETO_REGISTRO, verificarReto } from "../src/reto-registro.ts";
+import { buildTestDeps, jsonRequestInit, TEST_ENV } from "./fixtures.ts";
 import { startFakeGoogleOAuthServer, type FakeGoogleOAuthServer } from "./support/fakeGoogleOAuth.ts";
 
 const INICIAR = "/auth/registro/restaurantes/iniciar";
 const CONFIRMAR = "/auth/registro/restaurantes/confirmar";
 
+/** Reto firmado como el del servidor pero fácil de resolver (la dificultad va dentro de la firma). */
+const retoResuelto = () => resolverReto(crearReto(TEST_ENV.jwtSecret, Date.now(), 1));
+
 function cuerpo(over: Record<string, unknown> = {}) {
-  return { metodo: "correo", correo: "dueña@taqueria-lupita.mx", nombreNegocio: "Taquería Lupita", nombreSucursal: "Centro", nombreCompleto: "Lupita Pérez", zonaHoraria: "America/Merida", sitioWeb: "", msLlenado: 12_000, ...over };
+  return { reto: retoResuelto(), metodo: "correo", correo: "dueña@taqueria-lupita.mx", nombreNegocio: "Taquería Lupita", nombreSucursal: "Centro", nombreCompleto: "Lupita Pérez", zonaHoraria: "America/Merida", sitioWeb: "", msLlenado: 12_000, ...over };
 }
 
 interface Correo {
@@ -72,6 +76,50 @@ function tokenDelCorreo(c: Correo): string {
   expect(m, "el correo lleva el enlace con el token en el fragmento (#), que el navegador no manda al servidor").not.toBeNull();
   return m![1]!;
 }
+
+describe("reto del registro", () => {
+  const pedir = (app: ReturnType<typeof buildApp>, over: Record<string, unknown>) => app.request(INICIAR, jsonRequestInit(cuerpo(over)));
+
+  it("el que entrega el servidor, resuelto con su dificultad real, sirve una sola vez", async () => {
+    const t = await setup();
+    const entregado = (await (await t.app.request("/auth/registro/restaurantes/reto")).json()) as ReturnType<typeof crearReto>;
+    expect(entregado).toMatchObject({ partes: RETO_REGISTRO.partes, bits: RETO_REGISTRO.bits });
+    const reto = resolverReto(entregado);
+    expect((await pedir(t.app, { reto })).status).toBe(202);
+    const repetido = await pedir(t.app, { reto, correo: "otra@taqueria-lupita.mx" });
+    expect(repetido.status).toBe(409);
+    expect(((await repetido.json()) as { code: string }).code).toBe("reto_invalido");
+    expect(t.repo.solicitudes).toHaveLength(1);
+  }, 20_000);
+
+  it("sin reto, sin resolver, vencido, de otra llave o con la dificultad cambiada: 409, sin solicitud ni correo", async () => {
+    const t = await setup();
+    const bueno = crearReto(TEST_ENV.jwtSecret);
+    const facil = resolverReto(crearReto(TEST_ENV.jwtSecret, Date.now(), 1));
+    const casos: unknown[] = [
+      undefined,
+      null,
+      { reto: bueno.reto, soluciones: [0, 0, 0, 0, 0, 0, 0, 0] },
+      { reto: bueno.reto, soluciones: [] },
+      resolverReto(crearReto(TEST_ENV.jwtSecret, Date.now() - RETO_REGISTRO.ttlMs - 1, 1)),
+      resolverReto(crearReto("otra-llave-de-prueba-que-no-es-la-del-servidor", Date.now(), 1)),
+      { ...facil, reto: facil.reto.replace(/\.1\./, ".0.") },
+    ];
+    for (const reto of casos) expect(verificarReto(TEST_ENV.jwtSecret, reto)).toBeNull();
+    for (const reto of casos.slice(0, 3)) expect((await pedir(t.app, { reto })).status).toBe(409);
+    expect(t.repo.solicitudes).toHaveLength(0);
+    expect(t.correos).toHaveLength(0);
+  });
+
+  it("muchas solicitudes con Google no cierran el registro por correo", async () => {
+    const t = await setup();
+    const base = { vertical: "restaurantes" as const, correo: null, nombreNegocio: "Fonda", nombreSucursal: "Centro", nombreCompleto: "Ana", zonaHoraria: null, ttlMinutos: 15 };
+    for (let i = 0; i < 1000; i += 1) await t.repo.solicitar({ ...base, metodo: "google", tokenHash: `t${i}`, origenHash: `o${i}`, retoHash: `r${i}` });
+    await expect(t.repo.solicitar({ ...base, metodo: "google", tokenHash: "x", origenHash: "x", retoHash: "x" })).rejects.toMatchObject({ codigo: "tope" });
+    expect((await pedir(t.app, {})).status).toBe(202);
+    expect(t.correos).toHaveLength(1);
+  });
+});
 
 describe("registro autoservicio de restaurantes: correo", () => {
   it("iniciar -> 202 generico + correo con enlace; confirmar -> 201 con codigo de intercambio; nace en prueba 14 dias con sucursal inactiva", async () => {
@@ -142,7 +190,7 @@ describe("registro autoservicio de restaurantes: correo", () => {
   it("tope en la base (3 enlaces vigentes por correo): el mismo 202 que con una cuenta existente, y no sale otro correo", async () => {
     const t = await setup();
     const correo = "repetido@restaurante.mx";
-    for (let i = 0; i < 3; i++) await t.repo.solicitar({ vertical: "restaurantes", metodo: "correo", correo, nombreNegocio: "Resto", nombreSucursal: "Centro", nombreCompleto: "Ana", zonaHoraria: null, tokenHash: `h${i}`.padEnd(64, "0"), origenHash: `o${i}`.padEnd(64, "0"), ttlMinutos: 30 });
+    for (let i = 0; i < 3; i++) await t.repo.solicitar({ vertical: "restaurantes", metodo: "correo", correo, nombreNegocio: "Resto", nombreSucursal: "Centro", nombreCompleto: "Ana", zonaHoraria: null, tokenHash: `h${i}`.padEnd(64, "0"), origenHash: `o${i}`.padEnd(64, "0"), retoHash: `r${i}`, ttlMinutos: 30 });
     expect((await t.app.request(INICIAR, jsonRequestInit(cuerpo({ correo })))).status).toBe(202);
     expect(t.correos).toHaveLength(0);
   });
@@ -160,8 +208,8 @@ describe("registro autoservicio de restaurantes: correo", () => {
   });
 
   it("un nombre con forma de dirección web no viaja en el correo sin confirmar", () => {
-    for (const malo of ["Gana premio.mx ya", "bit.ly/abc", "soporte@algo"]) expect(nombreParaCorreo(malo)).toBe("tu restaurante");
-    for (const bueno of ["Taquería Lupita", "Tacos S.A. de C.V.", "Mariscos No. 5"]) expect(nombreParaCorreo(bueno)).toBe(bueno);
+    for (const malo of ["Gana premio.mx ya", "bit.ly/abc", "soporte@algo", "Tacos x.co", "Tacos premio。com"]) expect(nombreParaCorreo(malo)).toBe("tu restaurante");
+    for (const bueno of ["Taquería Lupita", "Tacos S.A. de C.V.", "Mariscos No. 5", "Tacos a 2.50"]) expect(nombreParaCorreo(bueno)).toBe(bueno);
   });
 
   it("enlace vencido o inventado -> 404; token mal formado -> 400", async () => {

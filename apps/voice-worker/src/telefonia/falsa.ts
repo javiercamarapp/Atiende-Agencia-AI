@@ -9,6 +9,8 @@ export interface OpcionesLlamadaFalsa {
   /** Telefono del llamante en cualquier forma habitual; `null` = llamante anonimo (sin caller ID). */
   readonly desde?: string | null;
   readonly desviadaDesde?: string | null;
+  /** La red certifico el numero de origen (por omision no, como en la red real). */
+  readonly numeroCertificado?: boolean;
   /** Salida mezclada: `true` (por omision) la vacia sola y rapido; `false` NO la consume nunca (como un bombeo parado o una linea caida): la voz en cola se queda en cola. */
   readonly vaciarMezclada?: boolean;
   /** Al colgar el cliente, la telefonia libera la voz en cola del mezclador (como LiveKit). `false` lo omite para probar que la llamada NO depende de ello. */
@@ -27,6 +29,7 @@ export class LlamadaFalsa implements LlamadaTelefonica {
   readonly dnis: string | null;
   readonly sipFrom: string | null;
   readonly desviadaDesde: string | null;
+  readonly numeroCertificado: boolean;
   /** Todo lo que el agente reproduce, en orden. */
   readonly salida: TrozoSalida[] = [];
   cortes = 0;
@@ -45,6 +48,7 @@ export class LlamadaFalsa implements LlamadaTelefonica {
     this.dnis = opts.dnis === undefined ? null : opts.dnis;
     this.sipFrom = opts.desde === undefined || opts.desde === null ? (opts.desde === null ? "<sip:anonymous@anonymous.invalid>" : null) : `<sip:${opts.desde}@trunk.sim.invalid;user=phone>`;
     this.desviadaDesde = opts.desviadaDesde ?? null;
+    this.numeroCertificado = opts.numeroCertificado === true;
   }
 
   alAudio(cb: (pcm: Int16Array, hz: number) => void): void {

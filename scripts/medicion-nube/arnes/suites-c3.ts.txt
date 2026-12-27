@@ -131,7 +131,7 @@ async function sembrarCliente(s: Stack, ref: Ref, phone: string, cli: any): Prom
   const slug = cerca.slug && ref.suc.get(cerca.slug)?.status === "active" ? cerca.slug : "garcia-lavin";
   for (const [i, pp] of (cli.pedidos_previos ?? []).entries()) {
     const callId = `call-qa-c3-${Date.now()}-${i}-${Math.floor(Math.random() * 1e6)}`;
-    const t = await api(s, "/voice/call-token", { call_id: callId, caller_phone: phone, branch_slug: slug });
+    const t = await api(s, "/voice/call-token", { call_id: callId, caller_phone: phone, telefono_verificado: true, branch_slug: slug });
     if (t.status !== 200 || !t.j?.call_token) throw new Error(`semilla: call-token HTTP ${t.status} ${t.txt.slice(0, 160)}`);
     const hdr = { "x-atiende-call-token": t.j.call_token };
     const items = (pp.items ?? []).map((x: any) => ({ nombre: x.name, cantidad: x.quantity }));

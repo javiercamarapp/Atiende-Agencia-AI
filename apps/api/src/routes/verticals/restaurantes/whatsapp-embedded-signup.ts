@@ -33,7 +33,7 @@ import { logEvent } from "../../../logger.ts";
 import type { AppDeps } from "../../../deps.ts";
 import type { ApiEnv } from "../../../env.ts";
 import { waitUntilDeVercel } from "../../../en-segundo-plano.ts";
-import { altaTrasConectar, avancePlantillas } from "../../../mensajeria/alta-plantillas.ts";
+import { altaTrasConectar, avancePlantillas, cuentasDeOrganizacion } from "../../../mensajeria/alta-plantillas.ts";
 import { assertAdminGeneral, resolveEffectivePropertyIds } from "./admin-scope.ts";
 
 export const EMBEDDED_SIGNUP_INTENTOS_POR_HORA = 10;
@@ -53,13 +53,35 @@ export function faltantesEmbeddedSignup(env: ApiEnv): string[] {
 export const MENSAJE_NUMERO_DE_CUENTA =
   "Esta cuenta usa un solo número de WhatsApp para todas sus sucursales. Regístralo en Configuración → WhatsApp; no se conecta por sucursal.";
 
+export const MENSAJE_NUMERO_SIN_COMPROBAR =
+  "No pudimos comprobar con Meta que ese número sea de tu cuenta, así que no se guardó. Conéctalo con el botón de Meta o pide a soporte de Atiende que te lo asigne.";
+export const MENSAJE_META_NO_RESPONDE = "Meta no respondió y no pudimos comprobar que el número sea tuyo. No se cambió nada; intenta de nuevo en unos minutos.";
+
 /**
- * Un número que ya tiene credencial de Meta registrada a nombre de otra organización no se puede escribir a mano en esta: el número decide a quién
- * pertenecen los mensajes. Sin credenciales por organización configuradas no hay con qué comparar y decide la base (unicidad entre organizaciones).
+ * El número decide a quién le llegan los mensajes: uno escrito a mano solo se guarda si se comprueba que es de esta organización. Vale cuando ya lo tiene
+ * conectado, cuando el superadmin lo asignó a una credencial suya, o cuando Meta lo lista en una cuenta de WhatsApp Business de la organización (con la credencial
+ * de esa cuenta). Sin ninguna de las tres no se guarda: queda el alta con Meta o la asignación del superadmin.
  */
-export async function assertNumeroNoEsDeOtraCuenta(deps: AppDeps, organizationId: string, phoneNumberId: string): Promise<void> {
+export async function assertNumeroEsDeLaCuenta(deps: AppDeps, repo: RestaurantesRepository, organizationId: string, phoneNumberId: string): Promise<void> {
   const credencial = deps.whatsappMeta ? await deps.whatsappMeta.resolutor.credencialDeNumero(phoneNumberId) : null;
   if (credencial && credencial.organizationId !== organizationId) throw Errors.conflict("Ese número ya está conectado a otra organización.");
+  if (credencial) return;
+  if ((await repo.getWhatsappChannelConfig(organizationId)).phoneNumberId === phoneNumberId) return;
+  if ((await repo.listWhatsappBranchChannels(organizationId)).some((n) => n.phoneNumberId === phoneNumberId)) return;
+  const leer = deps.plantillasMeta?.numeros;
+  let sinRespuesta = false;
+  if (leer) {
+    for (const cuenta of (await cuentasDeOrganizacion(deps, organizationId)).cuentas) {
+      if (!cuenta.token) continue;
+      try {
+        if ((await leer(cuenta.token, cuenta.wabaId)).includes(phoneNumberId)) return;
+      } catch {
+        sinRespuesta = true;
+      }
+    }
+  }
+  if (sinRespuesta) throw Errors.serviceUnavailable(MENSAJE_META_NO_RESPONDE);
+  throw Errors.conflict(MENSAJE_NUMERO_SIN_COMPROBAR);
 }
 
 /** El alta con Meta guarda el número en UNA sucursal: en una cuenta que ya tiene número propio, o que reúne varias marcas, todos los chats entrarían como esa sucursal. */

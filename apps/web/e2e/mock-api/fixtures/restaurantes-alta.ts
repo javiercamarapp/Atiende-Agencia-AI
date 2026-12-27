@@ -1,5 +1,6 @@
 // Alta autoservicio de restaurantes en la API simulada de e2e. Mismo contrato que las rutas reales:
 //   - apps/api/src/routes/registro-restaurantes.ts    GET  /auth/registro/restaurantes/estado
+//                                                     GET  /auth/registro/restaurantes/reto
 //                                                     POST /auth/registro/restaurantes/iniciar   (202 generico; trampa de bots)
 //                                                     POST /auth/registro/restaurantes/confirmar (201 con codigo de intercambio)
 //   - apps/api/src/routes/alta-sucursal.ts            POST /v1/restaurantes/:orgSlug/admin/alta-sucursal/:propertyId/activar (409 con faltantes)
@@ -159,6 +160,8 @@ function lecturas(p: Peticion) {
 export const rutasRestaurantesAlta: readonly Ruta[] = [
   // ---------- Registro autoservicio (sin sesion) ----------
   { metodo: "GET", patron: "/auth/registro/restaurantes/estado", publica: true, manejador: () => ({ disponible: true, google: false, correo: true }) },
+  // Reto fácil: aquí solo se prueba que la pantalla lo pide y lo manda resuelto.
+  { metodo: "GET", patron: "/auth/registro/restaurantes/reto", publica: true, manejador: () => ({ reto: "reto-e2e", partes: 1, bits: 1 }) },
   {
     metodo: "POST",
     patron: "/auth/registro/restaurantes/iniciar",

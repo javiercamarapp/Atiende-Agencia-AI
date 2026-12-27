@@ -849,6 +849,8 @@ export interface RestaurantesRepository {
   /** Sesion de sistema: guarda el envio cobrado de un pedido recien creado (best-effort: base sin la 115, no hace nada). */
   registrarEnvioPedido?(organizationId: string, orderId: string, envio: EnvioDePedido): Promise<void>;
   /** Envio guardado de varios pedidos. `[]` contra la base sin migrar. */
+  /** El equipo ya resolvio el envio de un pedido marcado (209). `false` = no habia marca. Lanza `RestaurantesConfigUnavailableError` con la base sin migrar. */
+  marcarEnvioRevisado?(organizationId: string, orderId: string): Promise<boolean>;
   listOrderEnvioInfo?(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderEnvioInfo[]>;
 
   // ---- Pedidos programados (migracion 034). Toda LECTURA degrada contra la base sin migrar (SAVEPOINT) a

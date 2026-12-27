@@ -54,8 +54,8 @@ async function construir(o: Opciones = {}) {
   };
   const deps: AppDeps = { ...ctx.deps, vozTurno: puertos };
   const app = buildApp(deps);
-  const turno = async (cuerpo: Record<string, unknown>, secreto: string | null = SECRETO) => {
-    const r = await app.request(RUTA, { method: "POST", headers: { "content-type": "application/json", ...(secreto ? { "x-voz-turno-secret": secreto } : {}) }, body: JSON.stringify(cuerpo) });
+  const turno = async (cuerpo: Record<string, unknown>, secreto: string | null = SECRETO, extra: Record<string, string> = {}) => {
+    const r = await app.request(RUTA, { method: "POST", headers: { "content-type": "application/json", ...extra, ...(secreto ? { "x-voz-turno-secret": secreto } : {}) }, body: JSON.stringify(cuerpo) });
     return { status: r.status, retryAfter: r.headers.get("retry-after"), json: (await r.json()) as Record<string, unknown> };
   };
   return { ctx, hilos, llamadasAgente, estado, turno };
@@ -108,6 +108,31 @@ describe("POST /v1/restaurantes/voz/turno", () => {
     expect(r.json.texto).toBe("¡Con gusto! La orden de pastor cuesta ciento ochenta pesos. ¿Algo más?");
     expect(t.llamadasAgente[0]!.map((m) => m.role)).toEqual(["assistant", "user"]);
     expect(t.llamadasAgente[0]!.at(-1)!.content).toBe("quiero una orden de pastor");
+  });
+
+  it("el numero solo identifica si la red lo certifico y lo afirma el servicio de voz con el secreto interno", async () => {
+    const t = await construir();
+    const vistos: boolean[] = [];
+    t.estado.agente = async (a) => (vistos.push(a.telefonoDictado), { reply: "¿Algo más?", orderId: null });
+    const interno = { "x-atiende-internal-secret": "test-internal-secret" };
+    await t.turno(llamada(1, "hola", { telefono_de_linea: true, telefono_verificado: true }));
+    await t.turno(llamada(2, "hola", { telefono_de_linea: true }), SECRETO, interno);
+    await t.turno(llamada(3, "hola", { telefono_de_linea: true, telefono_verificado: true }), SECRETO, interno);
+    expect(vistos).toEqual([true, true, false]);
+  });
+
+  it("una tarjeta repartida entre turnos no queda en el hilo ni llega completa al modelo, y a medio dictar se retiene", async () => {
+    const t = await construir();
+    await t.turno(llamada(0, ""));
+    await t.turno(llamada(1, "le paso mi tarjeta 4242 4242 4242"));
+    expect(t.llamadasAgente[0]!.at(-1)!.content).toBe("le paso mi tarjeta [NÚMERO INCOMPLETO]");
+    await t.turno(llamada(2, "4242"));
+    await t.turno(llamada(3, "y el código de atrás es"));
+    await t.turno(llamada(4, "uno dos tres. Quiero 2 órdenes de pastor"));
+    const guardado = JSON.stringify([...t.hilos.filas.values()][0]!.mensajes);
+    expect(guardado).not.toMatch(/4242|uno dos tres/);
+    expect(guardado).toContain("Quiero 2 órdenes de pastor");
+    expect(JSON.stringify(t.llamadasAgente)).not.toMatch(/4242|uno dos tres/);
   });
 
   it("idempotencia por (call_id, seq): el mismo seq devuelve la respuesta guardada sin volver a llamar al modelo; un seq viejo es 409 sin «en proceso»", async () => {

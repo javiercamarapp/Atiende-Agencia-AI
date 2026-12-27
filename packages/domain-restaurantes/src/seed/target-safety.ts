@@ -3,6 +3,8 @@
 // (`--confirm-host=<host>`): evita aplicar a produccion por accidente con una URL pegada de memoria.
 // Puro (sin red ni fs) para poder probarse.
 
+import { esAnfitrionSupabase, SUPABASE_ROOT_CAS } from "@atiende/db";
+
 export interface SeedTarget {
   /** Host (o "socket local"), puerto y base; NUNCA incluye usuario ni contraseña. */
   readonly host: string;
@@ -45,7 +47,7 @@ export interface OpcionesConexionSeed {
 
 /**
  * Opciones de `pg.Client` para los scripts del seed. Una base remota SIEMPRE va cifrada (el driver, sin esto, se conecta en claro si
- * la URL no trae `sslmode`); con el certificado del proveedor (`ca`, PEM) ademas se comprueba el servidor. Local: como venga la URL.
+ * la URL no trae `sslmode`); una de Supabase se comprueba con sus raices publicas y otra con el certificado del proveedor (`ca`, PEM). Local: como venga la URL.
  */
 export function opcionesConexionSeed(databaseUrl: string | undefined, ca?: string): OpcionesConexionSeed {
   const target = describirObjetivo(databaseUrl);
@@ -55,10 +57,12 @@ export function opcionesConexionSeed(databaseUrl: string | undefined, ca?: strin
   if (modo !== null && !SSLMODES_CIFRADOS.has(modo)) throw new SeedTargetError(`La base ${target.label} es remota y sslmode=${modo} no garantiza TLS: use verify-full o quite el parametro.`);
   const pem = ca?.replace(/\\n/g, "\n").trim();
   if (pem && !pem.includes("-----BEGIN CERTIFICATE-----")) throw new SeedTargetError("DATABASE_CA_CERT no es un certificado PEM.");
-  if (!pem && modo?.startsWith("verify-")) throw new SeedTargetError(`sslmode=${modo} necesita el certificado del proveedor en DATABASE_CA_CERT.`);
+  const supabase = esAnfitrionSupabase(target.host);
+  if (!pem && !supabase && modo?.startsWith("verify-")) throw new SeedTargetError(`sslmode=${modo} necesita el certificado del proveedor en DATABASE_CA_CERT.`);
   // Los parametros de TLS de la URL pisan la opcion `ssl` en el driver: se quitan para que mande esta.
   for (const p of ["sslmode", "ssl", "sslrootcert", "sslcert", "sslkey", "uselibpqcompat"]) url.searchParams.delete(p);
-  return { connectionString: url.toString(), ssl: pem ? { ca: pem, rejectUnauthorized: true } : { rejectUnauthorized: false } };
+  const raiz = pem || (supabase ? SUPABASE_ROOT_CAS : undefined);
+  return { connectionString: url.toString(), ssl: raiz ? { ca: raiz, rejectUnauthorized: true } : { rejectUnauthorized: false } };
 }
 
 export interface SeedFlags {

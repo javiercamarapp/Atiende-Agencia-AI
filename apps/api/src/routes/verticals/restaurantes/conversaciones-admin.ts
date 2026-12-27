@@ -320,7 +320,7 @@ export function restaurantesConversacionesAdminRoutes(deps: AppDeps): Hono<CoreA
         })
         .filter(({ estado }) => !estadoFiltro || estado === estadoFiltro)
         .map(({ cb, estado }) => ({
-          id: cb.id, sucursalId: cb.propertyId, nombre: cb.customerName, telefono: cb.customerPhone, motivo: cb.reason, mensaje: cb.message, origen: cb.source, resuelto: cb.resolved, creadoEn: cb.createdAt,
+          id: cb.id, sucursalId: cb.propertyId, nombre: cb.customerName, telefono: telefonoDeConversacion(vistaMinimaPii(c), cb.customerPhone, estado === "resuelto" ? "cerrada" : "pendiente"), motivo: cb.reason, mensaje: cb.message, origen: cb.source, resuelto: cb.resolved, creadoEn: cb.createdAt,
           // R-12 (migracion 033). `gestionable: false` = base sin 033: solo hay abierto/resuelto, sin asignacion.
           estado,
           gestionable: cb.estado !== undefined,

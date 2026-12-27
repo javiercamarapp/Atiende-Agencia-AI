@@ -2,8 +2,9 @@
 // de la transaccion unica del request y la migracion 037 no se aplica sola al mergear. Un 42P01/42703/42883/42501
 // sin SAVEPOINT dejaria la transaccion abortada (25P02) y el siguiente paso del request fallaria; con SAVEPOINT cae a
 // "no es demo" (el widget responde "no disponible") y la sesion sigue viva.
-import { runWithSavepointFallback } from "@atiende/db";
+import { isMigrationPendingError, runWithSavepointFallback } from "@atiende/db";
 import type { TenantDbSession } from "@atiende/core-tenancy";
+import { demoPhoneForSession } from "./widget.ts";
 import type { DemoOrganizationInfo, DemoRepository } from "./types.ts";
 
 function esBaseSinMigrar(err: unknown): boolean {
@@ -28,6 +29,21 @@ export class PostgresDemoRepository implements DemoRepository {
       },
       isRecoverable: esBaseSinMigrar,
       fallback: async () => null,
+    });
+  }
+
+  async telefonoDeSesion(organizationId: string, sesionHash: string): Promise<string> {
+    return runWithSavepointFallback<string>({
+      session: this.db,
+      savepointName: "sp_restaurantes_demo_telefono",
+      primary: async () => {
+        const { rows } = await this.db.query<{ phone: string }>(`select restaurantes.demo_widget_telefono($1, $2) as phone;`, [organizationId, sesionHash]);
+        const phone = rows[0]?.phone;
+        if (!phone) throw new Error("demo_widget_telefono no devolvio un telefono");
+        return phone;
+      },
+      isRecoverable: isMigrationPendingError,
+      fallback: async () => demoPhoneForSession(sesionHash),
     });
   }
 }

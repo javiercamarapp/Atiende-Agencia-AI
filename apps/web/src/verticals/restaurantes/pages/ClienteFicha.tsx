@@ -57,6 +57,7 @@ import {
   marcarPedidoFalso,
 } from "../lib/customers-client.ts";
 import type { CustomerDetail, DomicilioFicha, FichaCliente, GustoFicha, MetricasCliente, PoliticaReincidencia, TipoGusto } from "../lib/customers-client.ts";
+import { esEnlaceDeMapa } from "../lib/enlace-mapa.ts";
 import { CUSTOMER_TIER_META, CUSTOMER_TIER_TONES, ORDER_STATUS_TONES, tierBadgeClase } from "../lib/status-tones.ts";
 import { fetchBranches } from "../dashboard-client.ts";
 import { ORDER_STATUS_LABELS } from "../lib/orders-client.ts";
@@ -662,11 +663,14 @@ function Domicilios({ domicilios, ejecutar, api, confirmar }: { readonly domicil
             <p className="m-0 mt-1 text-foreground">{d.address}</p>
             {d.colonia && <p className="m-0 text-muted-foreground">{t("restaurantes.clienteFicha.coloniaValor", { colonia: d.colonia })}</p>}
             {d.accessNotes && <p className="m-0 text-muted-foreground">{t("restaurantes.clienteFicha.referenciasValor", { referencias: d.accessNotes })}</p>}
-            {d.mapsUrl && (
-              <a href={d.mapsUrl} target="_blank" rel="noopener noreferrer" className="text-foreground underline">
-                {t("restaurantes.clienteFicha.verMapa")}
-              </a>
-            )}
+            {d.mapsUrl &&
+              (esEnlaceDeMapa(d.mapsUrl) ? (
+                <a href={d.mapsUrl} target="_blank" rel="noopener noreferrer" className="text-foreground underline">
+                  {t("restaurantes.clienteFicha.verMapa")}
+                </a>
+              ) : (
+                <p className="m-0 break-all text-muted-foreground">{d.mapsUrl}</p>
+              ))}
             <p className="m-0 mt-1 text-muted-foreground">
               {t("restaurantes.clienteFicha.usado", { count: d.timesUsed })}
               {d.lastUsedAt ? t("restaurantes.clienteFicha.ultimoUso", { fecha: fechaHoraEsMx(d.lastUsedAt) }) : ""}

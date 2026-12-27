@@ -77,7 +77,7 @@ async function armar(opts: { agente: () => AgenteGuionado; mundo?: MundoApi; log
     agenteActual = agente;
     // Se cuenta ANTES de llamar: tras crear el pedido la despedida del agente cuelga la llamada (QA-PM-R2-voz-16) y la llamada puede cerrar antes que el cliente.
     const antes = worker.salud().llamadasAtendidas;
-    const llamada = telefonia.llamar({ id, dnis: NUMERO_SUCURSAL, desde: SIP_DESDE });
+    const llamada = telefonia.llamar({ id, dnis: NUMERO_SUCURSAL, desde: SIP_DESDE, numeroCertificado: true });
     await vi.waitFor(() => expect(agente.saludos).toBe(1), { timeout: 5_000, interval: 5 });
     for (let i = 1; i <= agente.turnos.length; i++) await turnoCliente(llamada, api.reloj, () => agente.respondidos, i);
     llamada.clienteCuelga();

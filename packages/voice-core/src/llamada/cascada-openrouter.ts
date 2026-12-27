@@ -2,7 +2,8 @@
 //   audio del cliente -> STT   POST {base}/audio/transcriptions
 //                     -> LLM   por el PUERTO `PuertoLlmVoz` (en produccion el gateway de agent-core, con su presupuesto, kill-switch y registro de uso)
 //                     -> TTS   POST {base}/audio/speech
-// Es el respaldo automatico cuando Gemini Live falla o no hay `GEMINI_API_KEY` (config unica en `config-plataforma.ts`).
+// RETIRADA de las llamadas (ver `config-plataforma.ts`): ni el STT ni el TTS de esta ruta garantizan retencion cero. Solo la usan las pruebas ciegas del simulador, sin audio y
+// con clientes ficticios. Los tipos del puerto del modelo (`PuertoLlmVoz`) los comparte con la cascada v2.
 //
 // ESTADO DE VERIFICACION (honesto): las formas de las peticiones de STT/TTS siguen la documentacion publica de OpenRouter y se prueban aqui
 // contra un `fetch` FALSO; NO se probaron contra la API real (no hay credencial en este entorno). Los modelos se fijan en `VOZ_PLATAFORMA`.

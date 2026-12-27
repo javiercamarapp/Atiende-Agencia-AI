@@ -1,6 +1,7 @@
 // La sesion por tramos suelta la conexion mientras el trabajo espera a un modelo, sin perder el aislamiento por cuenta: cada tramo vuelve a fijar rol y claims.
 // Y una sesion terminada no acepta mas consultas, aunque un trabajo abandonado siga vivo. Con un pool doble del driver (sin Postgres).
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { SUPABASE_ROOT_CAS } from "../src/tls-conexion.ts";
 
 const reg = vi.hoisted(() => ({ activas: 0, sql: [] as string[], params: [] as unknown[][], config: [] as unknown[] }));
 vi.mock("pg", () => {
@@ -130,5 +131,13 @@ describe("certificado del servidor", () => {
     openManagedPostgres({ connectionString: "postgres://x", sslCa: pem });
     expect(reg.config.at(-1)).toMatchObject({ ssl: { ca: pem, rejectUnauthorized: true } });
     expect(() => openManagedPostgres({ connectionString: "postgres://x", sslCa: "no-es-pem" })).toThrow(/PEM/);
+  });
+
+  it("una base de Supabase se verifica sin configurar nada y la emergencia es explicita", () => {
+    const connectionString = "postgres://u:p@aws-0-us-east-1.pooler.supabase.com:6543/postgres";
+    openManagedPostgres({ connectionString: `${connectionString}?sslmode=no-verify` });
+    expect(reg.config.at(-1)).toMatchObject({ connectionString, ssl: { ca: SUPABASE_ROOT_CAS, rejectUnauthorized: true } });
+    openManagedPostgres({ connectionString, sslSinVerificar: true });
+    expect(reg.config.at(-1)).toMatchObject({ ssl: { rejectUnauthorized: false } });
   });
 });

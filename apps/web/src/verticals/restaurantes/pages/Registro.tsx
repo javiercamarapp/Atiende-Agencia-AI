@@ -1,15 +1,18 @@
 // Registro autoservicio de restaurantes (/restaurantes/registro): el dueño crea su restaurante con su correo (enlace de un solo uso) o
 // con Google. Nace en prueba de 14 dias con su primera sucursal inactiva (backend real: apps/api/src/routes/registro-restaurantes.ts,
 // migracion 0077). Sin la migracion o sin repositorio el servidor dice «no disponible aún» y esta pantalla lo muestra tal cual.
-// Anti-abuso sin captcha: campo oculto `sitioWeb` (trampa) y el tiempo de llenado (`msLlenado`) que el servidor revisa.
+// Anti-abuso sin captcha: campo oculto `sitioWeb` (trampa), el tiempo de llenado (`msLlenado`) que el servidor revisa y un reto que el navegador resuelve
+// solo mientras la persona escribe (lib/reto-registro.ts): no hay nada que hacer ni que ver.
 import { MarcoPublico } from "../../../components/MarcoPublico.tsx";
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { Button, Callout, GoogleIcon, ImagenPase, Input, Label, useT } from "@atiende/ui";
 import { restaurantesPublicas } from "@atiende/ui/i18n/restaurantes/publicas";
-import { correoConForma, ERRORES_REGISTRO, fetchRegistroEstado, iniciarRegistro, RegistroError } from "../lib/registro-client.ts";
+import { correoConForma, ERRORES_REGISTRO, fetchRegistroEstado, iniciarRegistroConReto, prepararReto, RegistroError } from "../lib/registro-client.ts";
+import { marcarEntradaPedida } from "../../../lib/auth-client.ts";
 import type { RegistroEstado } from "../lib/registro-client.ts";
+import type { RetoResuelto } from "../lib/reto-registro.ts";
 
 export interface RestaurantesRegistroPageProps {
   readonly apiBaseUrl: string;
@@ -34,6 +37,7 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
   const [searchParams] = useSearchParams();
   const errorGoogle = searchParams.get("registro_error");
   const montadoEn = useRef(Date.now());
+  const reto = useRef<Promise<RetoResuelto> | null>(null);
   const [estado, setEstado] = useState<RegistroEstado | null>(null);
   const [estadoError, setEstadoError] = useState(false);
   const [nombreNegocio, setNombreNegocio] = useState("");
@@ -48,7 +52,13 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
   useEffect(() => {
     let vivo = true;
     fetchRegistroEstado(fetchImpl, apiBaseUrl)
-      .then((e) => vivo && setEstado(e))
+      .then((e) => {
+        if (!vivo) return;
+        setEstado(e);
+        if (!e.disponible) return;
+        reto.current = prepararReto(fetchImpl, apiBaseUrl);
+        reto.current.catch(() => undefined); // se vuelve a intentar al enviar
+      })
       .catch(() => vivo && setEstadoError(true));
     return () => {
       vivo = false;
@@ -67,7 +77,9 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
     }
     setEnviando(metodo);
     try {
-      const { url } = await iniciarRegistro(fetchImpl, apiBaseUrl, {
+      const adelantado = reto.current;
+      reto.current = null;
+      const { url } = await iniciarRegistroConReto(fetchImpl, apiBaseUrl, {
         metodo,
         ...(metodo === "correo" ? { correo: correo.trim() } : {}),
         nombreNegocio,
@@ -76,8 +88,9 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
         zonaHoraria: zonaDelNavegador(),
         sitioWeb,
         msLlenado: Date.now() - montadoEn.current,
-      });
+      }, adelantado);
       if (metodo === "google" && url) {
+        marcarEntradaPedida(window.localStorage);
         irA(url);
         return;
       }
@@ -162,7 +175,7 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
           <legend className="sec-t mb-2">{t("restaurantes.publicas.reg.comoEntras")}</legend>
           {estado?.google ? (
             <>
-              <Button type="button" variant="outline" className="w-full" onClick={() => void enviar("google")}>
+              <Button type="button" variant="outline" className="w-full" loading={enviando === "google"} onClick={() => void enviar("google")}>
                 <GoogleIcon className="mr-2 h-4 w-4" />
                 {t(enviando === "google" ? "restaurantes.publicas.reg.googleAbriendo" : "restaurantes.publicas.reg.google")}
               </Button>
@@ -173,7 +186,7 @@ export function RestaurantesRegistroPage({ apiBaseUrl, fetchImpl = fetch, irA = 
             {t("restaurantes.publicas.reg.correo")}
             <Input id="registro-correo" type="email" value={correo} onChange={(e) => setCorreo(e.target.value)} maxLength={254} autoComplete="email" />
           </Label>
-          <Button type="submit" className="w-full">
+          <Button type="submit" className="w-full" loading={enviando === "correo"}>
             {t(enviando === "correo" ? "restaurantes.publicas.reg.enviando" : "restaurantes.publicas.reg.enviar")}
           </Button>
           <p className="m-0 text-xs text-muted-foreground">{t(estado?.google ? "restaurantes.publicas.reg.sinPass" : "restaurantes.publicas.reg.sinPassCorreo")}</p>

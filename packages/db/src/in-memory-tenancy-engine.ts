@@ -50,6 +50,7 @@ export class InMemoryTenancyEngine implements TenancyEngine {
   private readonly estados = new Map<string, string>();
   /** SA-L-46: lista de supresion de plataforma (core.supresion_contacto), solo `tipo:hash` (como la real). */
   private readonly suprimidos = new Set<string>();
+  private readonly bajasDeOrganizacion = new Set<string>();
   private readonly plantillasAprobadas = new Set<string>();
 
   seedProperty(property: SeedTenancyProperty): void {
@@ -107,6 +108,14 @@ export class InMemoryTenancyEngine implements TenancyEngine {
           const nueva = !this.suprimidos.has(`${tipo}:${hash}`);
           this.suprimidos.add(`${tipo}:${hash}`);
           return { rows: [{ nueva }] as unknown as R[] };
+        }
+        // Bajas de una sola organizacion (migracion 208), modelo minimo en memoria.
+        if (sql.includes("restaurantes.baja_organizacion_")) {
+          const llave = `${params[0] as string}:${params[1] as string}`;
+          const habia = this.bajasDeOrganizacion.has(llave);
+          if (sql.includes("_registrar(")) this.bajasDeOrganizacion.add(llave);
+          if (sql.includes("_quitar(")) this.bajasDeOrganizacion.delete(llave);
+          return { rows: [{ r: sql.includes("_registrar(") ? !habia : habia }] as unknown as R[] };
         }
         // PL-32: core.reactivar_supresion_baja (migracion 0050), modelo minimo: el modelo en memoria no distingue motivos.
         if (sql.includes("core.reactivar_supresion_baja")) {

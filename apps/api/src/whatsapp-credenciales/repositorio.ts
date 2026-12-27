@@ -267,6 +267,11 @@ export function asignarNumero(
   );
 }
 
+/** El numero que usan todas las sucursales de la cuenta (migracion 206). La autoridad (superadmin con escritura) la decide la base. */
+export function asignarNumeroDeCuenta(db: TenantDbSession, p: { callerId: string; organizationId: string; phoneNumberId: string }): Promise<ResultadoEscritura> {
+  return escribir(db, "asignar_cuenta", "select restaurantes.whatsapp_asignar_numero_de_cuenta($1, $2, $3);", [p.callerId, p.organizationId, p.phoneNumberId], () => undefined);
+}
+
 /** Rastro de una accion de la consola sobre las plantillas (migracion 0118). La autoridad (superadmin con escritura) la decide la base. */
 export function registrarAccionPlantillas(db: TenantDbSession, p: { callerId: string; organizationId: string; evento: "plantillas_enviadas" | "plantillas_actualizadas" }): Promise<ResultadoEscritura> {
   return escribir(db, "plantillas", "select core.whatsapp_plantillas_registrar_accion($1, $2, $3);", [p.callerId, p.organizationId, p.evento], () => undefined);

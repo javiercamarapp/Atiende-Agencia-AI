@@ -21,6 +21,8 @@ export interface LlamadaTelefonica {
   readonly sipFrom: string | null;
   /** Cabecera de desvio (`Diversion` / `History-Info`) si la llamada llega por desvio condicional del conmutador; null si es directa. */
   readonly desviadaDesde: string | null;
+  /** La red certifico el numero de origen. Sin esto el numero es solo lo que declara quien llama: la ficha del cliente no se abre hasta que confirme un dato suyo. */
+  readonly numeroCertificado: boolean;
   /** Suscribe el audio del llamante. Un solo suscriptor. */
   alAudio(cb: (pcm: Int16Array, hz: number) => void): void;
   alDtmf(cb: (digito: string) => void): void;

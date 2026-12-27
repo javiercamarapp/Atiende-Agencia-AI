@@ -36,6 +36,7 @@ export const restaurantesAgregados = {
   "restaurantes.agregados.otraPersona": "otra persona",
   "restaurantes.agregados.noAplicable": "El pedido ya no admitía agregados (ya salió o se cerró). Se avisó al cliente que puede pedir aparte.",
   "restaurantes.agregados.aceptado": "Agregado aceptado. Se avisó al cliente.",
+  "restaurantes.agregados.aceptadoTransferencia": "Agregado aceptado y cliente avisado. Este pedido se paga por transferencia y ahora es de {total}: revisa que llegue la diferencia antes de entregarlo.",
   "restaurantes.agregados.rechazado": "Agregado rechazado. Se creó una tarea para devolver la llamada.",
   "restaurantes.agregados.errorSinRed": "No hay conexión. La acción no se aplicó; vuelve a intentarlo.",
   "restaurantes.agregados.enCocinaTitulo": "El pedido ya está en preparación",

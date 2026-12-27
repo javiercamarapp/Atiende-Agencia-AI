@@ -106,8 +106,12 @@ export interface EnvioDePedido {
   readonly monto: number;
   readonly distanciaKm: number;
   readonly conLluvia: boolean;
+  /** Pedido que pago el viaje de este (migracion 209): entonces `monto` es 0. */
+  readonly compartidoConPedido?: string;
 }
 
-export interface OrderEnvioInfo extends EnvioDePedido {
+export interface OrderEnvioInfo extends Omit<EnvioDePedido, "compartidoConPedido"> {
   readonly orderId: string;
+  /** Se cancelo el pedido que pagaba el envio de este y nadie lo ha revisado (209). Ausente = nada que revisar o base sin migrar. */
+  readonly porRevisar?: true;
 }

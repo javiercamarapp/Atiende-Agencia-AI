@@ -3,6 +3,7 @@
 import { act } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { marcarEntradaPedida } from "../src/lib/auth-client.ts";
 import { GoogleCallbackPage } from "../src/shell/GoogleCallback.tsx";
 import { SeleccionarOrganizacionPage } from "../src/shell/SeleccionarOrganizacion.tsx";
 import { renderComponent, type RenderedComponent } from "./test-utils/render.tsx";
@@ -15,7 +16,8 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-async function volver(rutas: Record<string, { status: number; body: unknown }>) {
+async function volver(rutas: Record<string, { status: number; body: unknown }>, pedida = true) {
+  if (pedida) marcarEntradaPedida(window.localStorage);
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
@@ -54,6 +56,25 @@ describe("GoogleCallbackPage", () => {
     const boton = (texto: string) => [...c.querySelectorAll("button")].find((b) => b.textContent?.includes(texto))!;
     act(() => boton("Entrar como").click());
     expect(guardada().email).toBe("otra@b.mx");
+  });
+
+  it("un acceso que no se pidió en este navegador dice qué cuenta abre y no guarda nada hasta el clic", async () => {
+    const rutas = { "/auth/exchange-code": { status: 200, body: { token: "t", refreshToken: "r" } }, "/auth/me": { status: 200, body: { email: "otra@b.mx", organizations: [] } }, "/auth/logout": { status: 200, body: { ok: true } } };
+    const boton = (c: Element, texto: string) => [...c.querySelectorAll("button")].find((b) => b.textContent?.includes(texto))!;
+    let c = await volver(rutas, false);
+    expect(c.textContent).toContain("otra@b.mx");
+    expect(window.localStorage.getItem("atiende.restaurantes.session")).toBeNull();
+    act(() => boton(c, "No es mi cuenta").click());
+    expect(window.localStorage.getItem("atiende.restaurantes.session")).toBeNull();
+    expect(vi.mocked(fetch).mock.calls.some(([u]) => String(u).endsWith("/auth/logout"))).toBe(true);
+    rendered!.unmount();
+    // Una marca vencida o puesta con otra vigencia no cuenta.
+    window.localStorage.setItem("atiende.entrada.pedida", String(Date.now() + 10 * 24 * 60 * 60_000));
+    c = await volver(rutas, false);
+    expect(window.localStorage.getItem("atiende.restaurantes.session")).toBeNull();
+    act(() => boton(c, "Entrar como").click());
+    expect(JSON.parse(window.localStorage.getItem("atiende.restaurantes.session")!)).toMatchObject({ email: "otra@b.mx" });
+    expect(window.localStorage.getItem("atiende.entrada.pedida")).toBeNull();
   });
 
   it("un enlace ya usado ofrece volver a entrar, sin mencionar a Google", async () => {

@@ -22,6 +22,7 @@ import {
   validarArchivosAgente,
   validarComportamientoVoz,
 } from "../src/seed/pm-demo.ts";
+import { SUPABASE_ROOT_CAS } from "@atiende/db";
 import { assertPuedeAplicar, describirObjetivo, opcionesConexionSeed, parseSeedArgs, SeedTargetError } from "../src/seed/target-safety.ts";
 import { construirAssertions } from "../../../scripts/verify-restaurantes-seed-pm/generar-assertions.ts";
 import { loadSeedInputs } from "../../../scripts/seed-pm-demo/seed-pm-demo.ts";
@@ -319,6 +320,13 @@ describe("salvaguardas de la CLI", () => {
     for (const debil of ["disable", "allow", "prefer", "no-verify", "verify-full"]) expect(() => opcionesConexionSeed(`${remota}?sslmode=${debil}`), debil).toThrow(SeedTargetError);
     expect(() => opcionesConexionSeed(remota, "no es un certificado")).toThrow(/PEM/);
     expect(opcionesConexionSeed("postgresql://u@127.0.0.1/db").ssl).toBeUndefined();
+  });
+
+  it("una base de Supabase se comprueba con sus raices publicas aunque la URL solo pida require", () => {
+    const supa = "postgresql://u:p@aws-0-us-east-1.pooler.supabase.com:5432/postgres";
+    for (const url of [supa, `${supa}?sslmode=require`, `${supa}?sslmode=verify-full`]) {
+      expect(opcionesConexionSeed(url)).toEqual({ connectionString: supa, ssl: { ca: SUPABASE_ROOT_CAS, rejectUnauthorized: true } });
+    }
   });
 
   it("un host remoto en la consulta de la URL no pasa por local", () => {

@@ -63,5 +63,7 @@ export interface RechazarAgregadoEntrada {
 export interface ResolverAgregadoSalida {
   /** `aplicado`: esta llamada resolvio la solicitud. `ya_resuelto`: otra persona (o el sistema) llego antes; no se repitio nada. `no_aplicable`: al aceptar, el pedido ya no admitia agregados. */
   readonly resultado: "aplicado" | "ya_resuelto" | "no_aplicable";
+  /** Al aceptar un agregado de un pedido por transferencia: falta recibir la diferencia. */
+  readonly transferenciaPorRevisar?: boolean;
   readonly agregado: TarjetaAgregado;
 }

@@ -101,6 +101,10 @@ describe("marcador de ubicacion en el historial", () => {
       ]),
     ).toEqual({ lat: 21.0, lng: -89.6 });
     expect(latestSharedLocation([{ role: "user", content: first }, { role: "user", content: second }])).toEqual({ lat: 21.03, lng: -89.62 });
+    // Mandada antes del último pedido registrado: se marca, para que no mida por sí sola el envío del pedido nuevo.
+    const conPedido = [{ role: "user", content: first }, { role: "assistant", content: "Pedido registrado", pedidoCreado: true }, { role: "user", content: "otro pedido" }];
+    expect(latestSharedLocation(conPedido)).toMatchObject({ dePedidoAnterior: true });
+    expect(latestSharedLocation([...conPedido, { role: "user", content: second }])).toEqual({ lat: 21.03, lng: -89.62 });
     expect(latestSharedLocation([{ role: "user", content: "hola" }])).toBeNull();
   });
 });

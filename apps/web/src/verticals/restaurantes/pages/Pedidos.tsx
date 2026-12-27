@@ -728,6 +728,7 @@ export function PedidosPage({ apiBaseUrl, token, propertyId, orgSlug, role, capa
             void loadRef.current();
             void contarTransferencias();
           }}
+          onEnvioRevisado={() => void loadRef.current()}
         />
       ) : (
         <>

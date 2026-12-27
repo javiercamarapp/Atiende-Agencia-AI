@@ -30,6 +30,9 @@ describe("orden y contacto", () => {
   it("enlaces de llamada y WhatsApp solo con numero utilizable", () => {
     expect(enlaceLlamar("9995550101")).toBe("tel:+529995550101");
     expect(enlaceWhatsapp("+52 999 555 0101")).toBe("https://wa.me/529995550101");
+    // Un número de otro país se guarda con «+» y su código: no se le antepone el 52.
+    expect(enlaceLlamar("+4598412345")).toBe("tel:+4598412345");
+    expect(enlaceWhatsapp("+19841234567")).toBe("https://wa.me/19841234567");
     expect(enlaceLlamar(null)).toBeNull();
     expect(enlaceWhatsapp("123")).toBeNull();
   });

@@ -5,7 +5,7 @@
 // conversación). Sirve como fixture de seed para tests determinísticos y como
 // fallback dev/CI sin Postgres real — mismo rol que InMemoryStateStore en
 // @atiende/core-conversation.
-import { normalizePhone } from "./phone.ts";
+import { mismoTelefono, normalizePhone } from "./phone.ts";
 import { esFuentePlataforma, esPedidoImportado } from "./pedido-historico.ts";
 import {
   ESTADOS_PEDIDO_VIGENTE,
@@ -388,6 +388,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
   private readonly tarifasEnvio = new Map<string, TarifaEnvio>();
   private readonly lluvias = new Map<string, LluviaSucursal>();
   private readonly enviosPedido = new Map<string, EnvioDePedido>();
+  private readonly enviosRevisados = new Set<string>();
   /** Solo para pruebas: avisos de lluvia emitidos (evento + clave de dedupe), como los veria la campana. */
   readonly avisosLluvia: { readonly evento: string; readonly organizationId: string; readonly propertyId: string; readonly clave: string }[] = [];
   private readonly whatsAppAgentConfigs = new Map<string, WhatsAppAgentConfigRow>();
@@ -1500,7 +1501,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     if (!this.pagoTransferenciaDisponible) return undefined;
     const desde = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const candidato = this.orders
-      .filter((o) => o.organizationId === organizationId && o.customerPhone.replace(/\D/g, "").slice(-10) === phone10 && o.paymentMethod === "transferencia")
+      .filter((o) => o.organizationId === organizationId && mismoTelefono(o.customerPhone, phone10) && o.paymentMethod === "transferencia")
       .filter((o) => !["cancelado", "entregado", "completado", "no_recogido"].includes(o.status) && Date.parse(o.createdAt) >= desde)
       .filter((o) => { const e = this.pagosTransferencia.get(o.id)?.estado; return e === "pendiente" || e === "por_verificar" || e === "no_llego"; })
       .sort((a, b) => (a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt)))[0];
@@ -1514,7 +1515,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     if (!this.pagoTransferenciaDisponible) return undefined;
     const desde = Date.now() - 7 * 24 * 60 * 60 * 1000;
     const o = this.orders
-      .filter((x) => x.organizationId === organizationId && x.customerPhone.replace(/\D/g, "").slice(-10) === phone10 && x.paymentMethod === "transferencia" && x.status !== "cancelado" && Date.parse(x.createdAt) >= desde)
+      .filter((x) => x.organizationId === organizationId && mismoTelefono(x.customerPhone, phone10) && x.paymentMethod === "transferencia" && x.status !== "cancelado" && Date.parse(x.createdAt) >= desde)
       .sort((a, b) => (a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt)))[0];
     return o ? (this.pagosTransferencia.get(o.id)?.estado ?? null) : null;
   }
@@ -2130,11 +2131,11 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
 
   /** Solo pruebas: emite a `phone` un codigo de compensacion (espejo de solicitud_resolver con `descuento_proximo`). */
   seedCompensationCode(organizationId: string, phone: string, code: string): void {
-    this.compensationCodes.set(`${organizationId}:${phone.replace(/\D/g, "").slice(-10)}`, code);
+    this.compensationCodes.set(`${organizationId}:${normalizePhone(phone)}`, code);
   }
 
   async findCompensationCode(organizationId: string, phone: string): Promise<string | null> {
-    const code = this.compensationCodes.get(`${organizationId}:${phone.replace(/\D/g, "").slice(-10)}`);
+    const code = this.compensationCodes.get(`${organizationId}:${normalizePhone(phone)}`);
     if (!code) return null;
     const p = await this.findPromotionByCode(organizationId, code);
     const now = Date.now();
@@ -2291,7 +2292,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
   async findLatestOrderByPhone(organizationId: string, customerPhone: string, sinceIso: string): Promise<Order | null | undefined> {
     const sinceMs = Date.parse(sinceIso);
     const mios = this.orders
-      .filter((o) => o.organizationId === organizationId && o.status !== "cancelado" && Date.parse(o.createdAt) >= sinceMs && o.customerPhone.replace(/\D/g, "").slice(-10) === customerPhone)
+      .filter((o) => o.organizationId === organizationId && o.status !== "cancelado" && Date.parse(o.createdAt) >= sinceMs && mismoTelefono(o.customerPhone, customerPhone))
       .sort((a, b) => (a.createdAt === b.createdAt ? b.id.localeCompare(a.id) : b.createdAt.localeCompare(a.createdAt)));
     const reciente = mios[0];
     if (!reciente) return null;
@@ -3076,7 +3077,7 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     if (!this.envioDisponible) return;
     const order = this.orders.find((o) => o.id === orderId && o.organizationId === organizationId);
     if (!order || this.enviosPedido.has(orderId)) return;
-    this.enviosPedido.set(orderId, { monto: Math.round(envio.monto * 100) / 100, distanciaKm: Math.round(envio.distanciaKm * 100) / 100, conLluvia: envio.conLluvia });
+    this.enviosPedido.set(orderId, { monto: Math.round(envio.monto * 100) / 100, distanciaKm: Math.round(envio.distanciaKm * 100) / 100, conLluvia: envio.conLluvia, ...(envio.compartidoConPedido ? { compartidoConPedido: envio.compartidoConPedido } : {}) });
   }
 
   async listOrderEnvioInfo(organizationId: string, orderIds: readonly string[]): Promise<readonly OrderEnvioInfo[]> {
@@ -3084,7 +3085,19 @@ export class InMemoryRestaurantesRepository implements RestaurantesRepository {
     const wanted = new Set(orderIds);
     return this.orders
       .filter((o) => o.organizationId === organizationId && wanted.has(o.id) && this.enviosPedido.has(o.id))
-      .map((o) => ({ orderId: o.id, ...this.enviosPedido.get(o.id)! }));
+      .map((o) => {
+        const { compartidoConPedido, ...envio } = this.enviosPedido.get(o.id)!;
+        // La 209 pone la marca al cancelar el pedido que pago el viaje; aqui se deduce de su estado.
+        const porRevisar = compartidoConPedido && !this.enviosRevisados.has(o.id) && o.status !== "cancelado" && this.orders.some((p) => p.id === compartidoConPedido && p.status === "cancelado");
+        return { orderId: o.id, ...envio, ...(porRevisar ? { porRevisar: true as const } : {}) };
+      });
+  }
+
+  async marcarEnvioRevisado(organizationId: string, orderId: string): Promise<boolean> {
+    const [envio] = await this.listOrderEnvioInfo(organizationId, [orderId]);
+    if (!envio?.porRevisar) return false;
+    this.enviosRevisados.add(orderId);
+    return true;
   }
 
   // ---- Pedidos programados (migracion 034), espejo en memoria ----

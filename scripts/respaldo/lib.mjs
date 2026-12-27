@@ -6,6 +6,7 @@
 // orquestan pg_dump / pg_restore / initdb.
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { createReadStream } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 // Esquemas de aplicación que se respaldan. Atiende es solo restaurantes. `mcp_cfdi`
 // NO está: es un esquema de utilería de un MCP, no datos de negocio de los tenants (si Javier lo quiere,
@@ -70,17 +71,27 @@ export function esLocal(hostOrUrl) {
 const SSLMODES = new Set(["disable", "allow", "prefer", "require", "verify-ca", "verify-full"]);
 const SSLMODES_CIFRADOS = new Set(["require", "verify-ca", "verify-full"]);
 
+/** Raíces públicas de Supabase (las mismas de `packages/db/src/tls-conexion.ts`; una prueba exige que coincidan). */
+export const CERTIFICADO_SUPABASE = fileURLToPath(new URL("./supabase-ca.crt", import.meta.url));
+
+const esSupabase = (host) => /(^|\.)supabase\.(com|co)$/.test(host.replace(/\.$/, ""));
+
 /**
  * TLS de la conexión. Local: lo que se haya pedido. Remota: nunca por debajo de `require`; con el certificado de la
- * autoridad (`rootcert`) el valor por omisión es `verify-full`, que también comprueba con quién se habla.
+ * autoridad (`rootcert`) el valor por omisión es `verify-full`, que también comprueba con quién se habla. Supabase se
+ * comprueba siempre: trae su certificado de fábrica y `require` sube a `verify-full`. `sinVerificar` es el interruptor de
+ * emergencia (docs/runbooks/CERTIFICADO-DE-LA-BASE.md): cifra sin comprobar, y sin `rootcert`, porque libpq lo usaría.
  */
-export function tlsParaConexion({ host, sslmode, rootcert }) {
+export function tlsParaConexion({ host, sslmode, rootcert, sinVerificar = false }) {
   const modo = String(sslmode ?? "").trim();
   if (modo !== "" && !SSLMODES.has(modo)) throw new Error("sslmode desconocido");
-  if (esLocal(host)) return { sslmode: modo, verifica: true };
+  if (esLocal(host)) return { sslmode: modo, rootcert: rootcert || "", verifica: true };
   if (modo !== "" && !SSLMODES_CIFRADOS.has(modo)) throw new Error(`una base remota exige TLS: sslmode=${modo} no lo garantiza (usa verify-full, o require)`);
-  const efectivo = modo || (rootcert ? "verify-full" : "require");
-  return { sslmode: efectivo, verifica: efectivo === "verify-full" };
+  if (sinVerificar) return { sslmode: "require", rootcert: "", verifica: false };
+  const supabase = esSupabase(parseHost(host).host);
+  const raiz = rootcert || (supabase ? CERTIFICADO_SUPABASE : "");
+  const efectivo = supabase ? "verify-full" : modo || (raiz ? "verify-full" : "require");
+  return { sslmode: efectivo, rootcert: raiz, verifica: efectivo === "verify-full" };
 }
 
 /** Lo que cubre la autenticación del manifest: todo su contenido menos la propia marca, con las llaves en orden. */

@@ -110,10 +110,11 @@ describe("cargarConfig: modo NO CONFIGURADO", () => {
     expect(c.motivos.join(" ")).toContain(variable);
   });
 
-  it("sin GEMINI_API_KEY ni OPENROUTER_API_KEY ninguna escalera puede abrir: no configurado", () => {
+  it("sin GEMINI_API_KEY ni la cascada v2 completa ningun escalon puede abrir: no configurado", () => {
     const { GEMINI_API_KEY: _g, ...resto } = ENV_BASE;
     expect(cargarConfig(resto).estado).toBe("no_configurado");
-    expect(cargarConfig({ ...resto, OPENROUTER_API_KEY: "or" }).estado).toBe("configurado");
+    expect(cargarConfig({ ...resto, OPENROUTER_API_KEY: "or" }).estado).toBe("no_configurado");
+    expect(cargarConfig({ ...resto, OPENROUTER_API_KEY: "or", DEEPGRAM_API_KEY: "dg", VOZ_CASCADA_V2_HABILITADA: "1" }).estado).toBe("configurado");
   });
 
   it("faltan audios pregrabados: no configurado (el worker no contesta sin poder decir los avisos locales)", () => {

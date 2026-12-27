@@ -36,6 +36,7 @@ export const restaurantesAgregadosEn: Traduccion<typeof restaurantesAgregados> =
   "restaurantes.agregados.otraPersona": "someone else",
   "restaurantes.agregados.noAplicable": "The order no longer accepted add-ons (it already left or was closed). The customer was told they can order separately.",
   "restaurantes.agregados.aceptado": "Add-on accepted. The customer was notified.",
+  "restaurantes.agregados.aceptadoTransferencia": "Add-on accepted and customer notified. This order is paid by transfer and is now {total}: check that the difference arrives before handing it over.",
   "restaurantes.agregados.rechazado": "Add-on rejected. A callback task was created.",
   "restaurantes.agregados.errorSinRed": "No connection. The action wasn't applied; try again.",
   "restaurantes.agregados.enCocinaTitulo": "The order is already being prepared",

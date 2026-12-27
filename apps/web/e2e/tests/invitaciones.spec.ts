@@ -30,6 +30,8 @@ test.describe("invitaciones @humo", () => {
 
     // El enlace de acceso del correo.
     await page.goto(`/restaurantes/auth/google/callback?code=${encodeURIComponent(mock.codigoLogin(DUENO.id))}`);
+    // Aquí no se pidió ese acceso (se abre como desde otro dispositivo): primero dice qué cuenta es y la persona confirma.
+    await page.getByRole("button", { name: `Entrar como ${DUENO.email}` }).click();
     await expect(page).toHaveURL(/\/aceptar-invitacion$/);
     await expect(page.getByText(`Tienes abierta la sesión de ${DUENO.email}`)).toBeVisible();
     await page.getByRole("button", { name: "Aceptar invitación" }).click();

@@ -8,6 +8,7 @@
 //     maquina de la llamada. Una tool de escritura que expira (`herramientasInciertas`) queda como resultado INCIERTO (el
 //     servidor puede haberla registrado): se le dice al modelo que no la asegure al cliente y se ofrece verificacion por una persona;
 //   * se mide la latencia de cada tool (alimenta el p95 de KPI, `voice_event`).
+import { redactarTranscripcion } from "../transcripcion.ts";
 
 /** Subconjunto de JSON Schema que usan las tools (mismo shape que `LlmToolDefinition.parameters`). */
 export interface ToolJsonSchema {
@@ -72,8 +73,17 @@ const CLAVES_TELEFONO_RE = /^(phone|telefono|tel|celular|customer_?phone|caller_
 export function sanearArgumentos(args: unknown): Record<string, unknown> {
   if (typeof args !== "object" || args === null || Array.isArray(args)) return {};
   const limpio: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(args)) if (!CLAVES_TELEFONO_RE.test(k)) limpio[k] = v;
+  for (const [k, v] of Object.entries(args)) if (!CLAVES_TELEFONO_RE.test(k)) limpio[k] = sinTarjetas(v);
   return limpio;
+}
+
+/** Una nota o un resumen que escribe el modelo puede copiar una tarjeta que el cliente dicto (en voz a voz el modelo la oye): no llega al pedido ni al aviso. */
+function sinTarjetas(v: unknown): unknown {
+  // Los identificadores y huellas (sin espacios, con letras) no son texto dictado y no se tocan.
+  if (typeof v === "string") return /\s/.test(v) || /^[\d.-]{13,24}$/.test(v) ? redactarTranscripcion(v) : v;
+  if (Array.isArray(v)) return v.map(sinTarjetas);
+  if (v !== null && typeof v === "object") return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, sinTarjetas(x)]));
+  return v;
 }
 
 export interface EjecutorToolsOpciones {

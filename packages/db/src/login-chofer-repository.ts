@@ -59,6 +59,10 @@ export interface LoginChoferLimites {
   readonly maxIp: number;
   readonly ventanaSegundos: number;
   readonly bloqueoSegundos: number;
+  /** Solo para leer y marcar la pausa del numero registrado: nunca se guarda en la auditoria. */
+  readonly telefonoE164: string;
+  /** Huella del navegador que pide el codigo (migracion 0123): contra ella cuentan las solicitudes y los intentos. */
+  readonly dispositivoHash: string;
 }
 
 export interface LoginChoferTelefonoListado {
@@ -70,16 +74,17 @@ export interface LoginChoferRepository {
   // ---- Solo sistema (`withAppSession({ userId: null })`) ----
   /** Hay al menos una organizacion con la plantilla `codigo_acceso` aprobada. No depende de ninguna cuenta. */
   plantillaDisponible(): Promise<boolean>;
-  /** 'ok' (registra la solicitud), 'limitado' (telefono o IP superaron el limite) o 'bloqueado' (bloqueo temporal por abuso: no revelar). */
+  /** 'ok' (registra la solicitud), 'limitado' (el dispositivo, la IP o los dispositivos nuevos de ese numero superaron su tope) o 'bloqueado' (ese dispositivo
+   *  agoto dos codigos: no revelar). */
   puedeSolicitar(limites: LoginChoferLimites): Promise<ResultadoLimite>;
-  registrarEvento(evento: { readonly tipo: LoginChoferEventoTipo; readonly telefonoHash: string; readonly ipHash: string | null; readonly userId?: string | null; readonly organizationId?: string | null }): Promise<void>;
+  registrarEvento(evento: { readonly tipo: LoginChoferEventoTipo; readonly telefonoHash: string; readonly ipHash: string | null; readonly dispositivoHash?: string | null; readonly userId?: string | null; readonly organizationId?: string | null }): Promise<void>;
   /** La cuenta de repartidor ELEGIBLE dueña de ese telefono E.164, o null. */
   resolver(telefonoE164: string): Promise<LoginChoferCuenta | null>;
   plantilla(organizationId: string): Promise<{ readonly nombre: string; readonly idioma: string } | null>;
-  /** Emite un codigo (hash+sal) invalidando el pendiente anterior. La vigencia (`ttlSegundos`, 1-600) la calcula la BASE con su reloj. Devuelve el id, o null si la cuenta ya no es elegible. */
-  emitir(input: { readonly userId: string; readonly organizationId: string; readonly codeHash: string; readonly codeSalt: string; readonly ttlSegundos: number }): Promise<string | null>;
-  /** Reserva UN intento (el contador sube antes de comparar). null si no hay codigo vigente con intentos disponibles. */
-  reservarIntento(telefonoE164: string): Promise<LoginChoferCodigoReservado | null>;
+  /** Emite un codigo (hash+sal) para un dispositivo e invalida solo el pendiente de ese dispositivo. La vigencia (`ttlSegundos`, 1-600) la calcula la BASE con su reloj. Devuelve el id, o null si la cuenta ya no es elegible. */
+  emitir(input: { readonly userId: string; readonly organizationId: string; readonly codeHash: string; readonly codeSalt: string; readonly ttlSegundos: number; readonly dispositivoHash?: string | null }): Promise<string | null>;
+  /** Reserva UN intento del codigo que pidio ESE dispositivo (el contador sube antes de comparar). null si no tiene uno vigente con intentos. */
+  reservarIntento(telefonoE164: string, dispositivoHash: string | null): Promise<LoginChoferCodigoReservado | null>;
   /** Tras una comparacion fallida: con el quinto intento gastado invalida el codigo. Devuelve true si lo invalido. */
   registrarFallo(codigoId: string): Promise<boolean>;
   /** Mata y redacta los mensajes `auth.codigo_acceso` del outbox con mas de 10 min sin estado terminal (migracion 093). Devuelve cuantos. */
@@ -91,6 +96,10 @@ export interface LoginChoferRepository {
   guardarTelefono(organizationId: string, targetUserId: string, telefonoE164: string): Promise<void>;
   quitarTelefono(organizationId: string, targetUserId: string): Promise<boolean>;
   listarTelefonos(organizationId: string): Promise<readonly LoginChoferTelefonoListado[]>;
+  /** Personas cuyo numero esta en pausa. Base sin la 0123: ninguna. */
+  listarPausas(organizationId: string): Promise<ReadonlySet<string>>;
+  /** Quita la pausa: los topes de ese numero vuelven a contar desde ahora. false si no tiene celular registrado. */
+  levantarPausa(organizationId: string, targetUserId: string): Promise<boolean>;
 }
 
 interface StaffRawRow {
@@ -122,6 +131,11 @@ export class PostgresLoginChoferRepository implements LoginChoferRepository {
     });
   }
 
+  /** Funciones de la 0123 (por dispositivo); sin ella, las anteriores, que no lo distinguen. */
+  private porDispositivo<T>(nuevo: () => Promise<T>, anterior: () => Promise<T>): Promise<T> {
+    return this.run(() => runWithSavepointFallback<T>({ session: this.db, savepointName: "sp_chofer_login_dispositivo", primary: nuevo, isRecoverable: isMigrationPendingError, fallback: anterior }));
+  }
+
   async plantillaDisponible(): Promise<boolean> {
     return this.run(async () => {
       const { rows } = await this.db.query<{ ok: boolean }>(`select core.chofer_login_plantilla_disponible() as ok;`);
@@ -130,24 +144,23 @@ export class PostgresLoginChoferRepository implements LoginChoferRepository {
   }
 
   async puedeSolicitar(l: LoginChoferLimites): Promise<ResultadoLimite> {
-    return this.run(async () => {
-      const { rows } = await this.db.query<{ ok: ResultadoLimite }>(`select core.chofer_login_puede_solicitar($1, $2, $3, $4, $5, $6) as ok;`, [
-        l.telefonoHash,
-        l.ipHash,
-        l.maxTelefono,
-        l.maxIp,
-        l.ventanaSegundos,
-        l.bloqueoSegundos,
-      ]);
+    const topes = [l.maxTelefono, l.maxIp, l.ventanaSegundos, l.bloqueoSegundos];
+    const leer = (rows: readonly { ok: ResultadoLimite }[]): ResultadoLimite => {
       const r = rows[0]?.ok;
       return r === "ok" || r === "bloqueado" ? r : "limitado";
-    });
+    };
+    return this.porDispositivo(
+      async () => leer((await this.db.query<{ ok: ResultadoLimite }>(`select core.chofer_login_puede_solicitar_dispositivo($1, $2, $3, $4, $5, $6, $7, $8) as ok;`, [l.telefonoE164, l.telefonoHash, l.ipHash, l.dispositivoHash, ...topes])).rows),
+      async () => leer((await this.db.query<{ ok: ResultadoLimite }>(`select core.chofer_login_puede_solicitar($1, $2, $3, $4, $5, $6) as ok;`, [l.telefonoHash, l.ipHash, ...topes])).rows),
+    );
   }
 
-  async registrarEvento(e: { readonly tipo: LoginChoferEventoTipo; readonly telefonoHash: string; readonly ipHash: string | null; readonly userId?: string | null; readonly organizationId?: string | null }): Promise<void> {
-    await this.run(async () => {
-      await this.db.query(`select core.chofer_login_registrar_evento($1, $2, $3, $4, $5);`, [e.tipo, e.telefonoHash, e.ipHash, e.userId ?? null, e.organizationId ?? null]);
-    });
+  async registrarEvento(e: { readonly tipo: LoginChoferEventoTipo; readonly telefonoHash: string; readonly ipHash: string | null; readonly dispositivoHash?: string | null; readonly userId?: string | null; readonly organizationId?: string | null }): Promise<void> {
+    const base = [e.tipo, e.telefonoHash, e.ipHash, e.userId ?? null, e.organizationId ?? null];
+    await this.porDispositivo<unknown>(
+      () => this.db.query(`select core.chofer_login_registrar_evento($1, $2, $3, $4, $5, $6);`, [...base, e.dispositivoHash ?? null]),
+      () => this.db.query(`select core.chofer_login_registrar_evento($1, $2, $3, $4, $5);`, base),
+    );
   }
 
   async resolver(telefonoE164: string): Promise<LoginChoferCuenta | null> {
@@ -168,22 +181,25 @@ export class PostgresLoginChoferRepository implements LoginChoferRepository {
     });
   }
 
-  async emitir(input: { readonly userId: string; readonly organizationId: string; readonly codeHash: string; readonly codeSalt: string; readonly ttlSegundos: number }): Promise<string | null> {
-    return this.run(async () => {
-      const { rows } = await this.db.query<{ id: string | null }>(`select core.chofer_login_emitir($1, $2, $3, $4, $5) as id;`, [input.userId, input.organizationId, input.codeHash, input.codeSalt, input.ttlSegundos]);
-      return rows[0]?.id ?? null;
-    });
+  async emitir(input: { readonly userId: string; readonly organizationId: string; readonly codeHash: string; readonly codeSalt: string; readonly ttlSegundos: number; readonly dispositivoHash?: string | null }): Promise<string | null> {
+    const base = [input.userId, input.organizationId, input.codeHash, input.codeSalt, input.ttlSegundos];
+    return this.porDispositivo(
+      async () => (await this.db.query<{ id: string | null }>(`select core.chofer_login_emitir($1, $2, $3, $4, $5, $6) as id;`, [...base, input.dispositivoHash ?? null])).rows[0]?.id ?? null,
+      async () => (await this.db.query<{ id: string | null }>(`select core.chofer_login_emitir($1, $2, $3, $4, $5) as id;`, base)).rows[0]?.id ?? null,
+    );
   }
 
-  async reservarIntento(telefonoE164: string): Promise<LoginChoferCodigoReservado | null> {
-    return this.run(async () => {
-      const { rows } = await this.db.query<{ codigo_id: string; user_id: string; organization_id: string; code_hash: string; code_salt: string; intentos: number }>(
-        `select codigo_id, user_id, organization_id, code_hash, code_salt, intentos from core.chofer_login_reservar_intento($1);`,
-        [telefonoE164],
-      );
+  async reservarIntento(telefonoE164: string, dispositivoHash: string | null): Promise<LoginChoferCodigoReservado | null> {
+    const columnas = "select codigo_id, user_id, organization_id, code_hash, code_salt, intentos from core.chofer_login_reservar_intento";
+    const leer = async (sql: string, args: unknown[]): Promise<LoginChoferCodigoReservado | null> => {
+      const { rows } = await this.db.query<{ codigo_id: string; user_id: string; organization_id: string; code_hash: string; code_salt: string; intentos: number }>(sql, args);
       const r = rows[0];
       return r ? { codigoId: r.codigo_id, userId: r.user_id, organizationId: r.organization_id, codeHash: r.code_hash, codeSalt: r.code_salt, intentos: Number(r.intentos) } : null;
-    });
+    };
+    return this.porDispositivo(
+      () => leer(`${columnas}($1, $2);`, [telefonoE164, dispositivoHash]),
+      () => leer(`${columnas}($1);`, [telefonoE164]),
+    );
   }
 
   async registrarFallo(codigoId: string): Promise<boolean> {
@@ -229,6 +245,20 @@ export class PostgresLoginChoferRepository implements LoginChoferRepository {
       return rows.map((r) => ({ userId: r.user_id, telefonoEnmascarado: r.telefono_enmascarado }));
     });
   }
+
+  async listarPausas(organizationId: string): Promise<ReadonlySet<string>> {
+    return this.porDispositivo<ReadonlySet<string>>(
+      async () => new Set((await this.db.query<{ user_id: string }>(`select user_id from core.chofer_login_pausas($1);`, [organizationId])).rows.map((r) => r.user_id)),
+      async () => new Set<string>(),
+    );
+  }
+
+  async levantarPausa(organizationId: string, targetUserId: string): Promise<boolean> {
+    return this.run(async () => {
+      const { rows } = await this.db.query<{ ok: boolean }>(`select core.chofer_login_levantar_pausa($1, $2) as ok;`, [organizationId, targetUserId]);
+      return rows[0]?.ok === true;
+    });
+  }
 }
 
 function codigo(err: unknown): string | undefined {
@@ -256,12 +286,14 @@ interface CodigoMem {
   intentos: number;
   estado: "pendiente" | "usado" | "invalidado" | "expirado";
   expiresAt: number;
+  dispositivoHash: string | null;
 }
 
 export class InMemoryLoginChoferRepository implements LoginChoferRepository {
   private readonly telefonos = new Map<string, { userId: string; organizationId: string }>();
   private readonly codigos: CodigoMem[] = [];
-  private readonly eventos: Array<{ tipo: LoginChoferEventoTipo; telefonoHash: string; ipHash: string | null; at: number }> = [];
+  private readonly eventos: Array<{ tipo: LoginChoferEventoTipo; telefonoHash: string; ipHash: string | null; dispositivoHash: string | null; conocido: boolean; at: number }> = [];
+  private readonly pausas = new Map<string, { pausada: boolean; levantadaEn: number }>();
   private readonly plantillas = new Set<string>();
   private plantillaGlobal = false;
   private secuencia = 0;
@@ -302,24 +334,28 @@ export class InMemoryLoginChoferRepository implements LoginChoferRepository {
 
   async puedeSolicitar(l: LoginChoferLimites): Promise<ResultadoLimite> {
     const t = this.now();
+    const DIA = 24 * 60 * 60_000;
     const ventana = t - l.ventanaSegundos * 1000;
-    const agotados = this.eventos.filter((e) => e.telefonoHash === l.telefonoHash && e.tipo === "codigo_agotado" && e.at > t - l.bloqueoSegundos * 1000).length;
-    if (agotados >= 2) {
-      this.eventos.push({ tipo: "solicitud_bloqueada", telefonoHash: l.telefonoHash, ipHash: l.ipHash, at: t });
-      return "bloqueado";
-    }
-    const tel = this.eventos.filter((e) => e.telefonoHash === l.telefonoHash && e.tipo === "solicitud" && e.at > ventana).length;
-    const ip = l.ipHash ? this.eventos.filter((e) => e.ipHash === l.ipHash && e.tipo === "solicitud" && e.at > ventana).length : 0;
-    if (tel >= l.maxTelefono || ip >= l.maxIp) {
-      this.eventos.push({ tipo: "solicitud_limitada", telefonoHash: l.telefonoHash, ipHash: l.ipHash, at: t });
-      return "limitado";
-    }
-    this.eventos.push({ tipo: "solicitud", telefonoHash: l.telefonoHash, ipHash: l.ipHash, at: t });
-    return "ok";
+    const pausa = this.pausas.get(l.telefonoE164);
+    const desde = pausa?.levantadaEn ?? -Infinity;
+    const delTelefono = this.eventos.filter((e) => e.telefonoHash === l.telefonoHash);
+    const propios = delTelefono.filter((e) => e.dispositivoHash === l.dispositivoHash && e.at > desde);
+    const conocido = delTelefono.some((e) => e.dispositivoHash === l.dispositivoHash && e.tipo === "verificacion_ok");
+    const pedida = (e: { tipo: LoginChoferEventoTipo }) => e.tipo === "solicitud" || e.tipo === "solicitud_bloqueada";
+    const propias = propios.filter((e) => pedida(e) && e.at > ventana).length;
+    const fallos = propios.filter((e) => (e.tipo === "verificacion_fallo" || e.tipo === "codigo_agotado") && e.at > t - DIA).length;
+    const agotados = propios.filter((e) => e.tipo === "codigo_agotado" && e.at > t - l.bloqueoSegundos * 1000).length;
+    const ip = l.ipHash ? this.eventos.filter((e) => e.ipHash === l.ipHash && pedida(e) && e.at > ventana).length : 0;
+    const nuevas = conocido ? [] : delTelefono.filter((e) => e.tipo === "solicitud" && !e.conocido && e.at > Math.max(desde, t - DIA));
+    const comun = nuevas.length >= 20 || nuevas.filter((e) => e.at > ventana).length >= 8;
+    const resultado: ResultadoLimite = propias >= l.maxTelefono || ip >= l.maxIp || fallos >= 30 || comun ? "limitado" : agotados >= 2 ? "bloqueado" : "ok";
+    if (this.telefonos.has(l.telefonoE164) && (comun || (conocido && (agotados >= 2 || fallos >= 30)))) this.pausas.set(l.telefonoE164, { pausada: true, levantadaEn: desde });
+    this.eventos.push({ tipo: resultado === "ok" ? "solicitud" : resultado === "limitado" ? "solicitud_limitada" : "solicitud_bloqueada", telefonoHash: l.telefonoHash, ipHash: l.ipHash, dispositivoHash: l.dispositivoHash, conocido, at: t });
+    return resultado;
   }
 
-  async registrarEvento(e: { readonly tipo: LoginChoferEventoTipo; readonly telefonoHash: string; readonly ipHash: string | null }): Promise<void> {
-    this.eventos.push({ tipo: e.tipo, telefonoHash: e.telefonoHash, ipHash: e.ipHash, at: this.now() });
+  async registrarEvento(e: { readonly tipo: LoginChoferEventoTipo; readonly telefonoHash: string; readonly ipHash: string | null; readonly dispositivoHash?: string | null }): Promise<void> {
+    this.eventos.push({ tipo: e.tipo, telefonoHash: e.telefonoHash, ipHash: e.ipHash, dispositivoHash: e.dispositivoHash ?? null, conocido: false, at: this.now() });
   }
 
   async resolver(telefonoE164: string): Promise<LoginChoferCuenta | null> {
@@ -335,20 +371,21 @@ export class InMemoryLoginChoferRepository implements LoginChoferRepository {
     return this.plantillas.has(organizationId) ? { nombre: "codigo_acceso", idioma: "es_MX" } : null;
   }
 
-  async emitir(input: { readonly userId: string; readonly organizationId: string; readonly codeHash: string; readonly codeSalt: string; readonly ttlSegundos: number }): Promise<string | null> {
+  async emitir(input: { readonly userId: string; readonly organizationId: string; readonly codeHash: string; readonly codeSalt: string; readonly ttlSegundos: number; readonly dispositivoHash?: string | null }): Promise<string | null> {
     if (!(await this.elegible(input.userId, input.organizationId))) return null;
     if (!Number.isInteger(input.ttlSegundos) || input.ttlSegundos < 1 || input.ttlSegundos > 600) throw new Error("vigencia entre 1 segundo y 10 minutos");
-    for (const c of this.codigos) if (c.userId === input.userId && c.estado === "pendiente") c.estado = "invalidado";
+    const dispositivoHash = input.dispositivoHash ?? null;
+    for (const c of this.codigos) if (c.userId === input.userId && c.estado === "pendiente" && c.dispositivoHash === dispositivoHash) c.estado = "invalidado";
     this.secuencia += 1;
     const id = `codigo-${this.secuencia}`;
-    this.codigos.push({ id, userId: input.userId, organizationId: input.organizationId, codeHash: input.codeHash, codeSalt: input.codeSalt, intentos: 0, estado: "pendiente", expiresAt: this.now() + input.ttlSegundos * 1000 });
+    this.codigos.push({ id, userId: input.userId, organizationId: input.organizationId, codeHash: input.codeHash, codeSalt: input.codeSalt, intentos: 0, estado: "pendiente", expiresAt: this.now() + input.ttlSegundos * 1000, dispositivoHash });
     return id;
   }
 
-  async reservarIntento(telefonoE164: string): Promise<LoginChoferCodigoReservado | null> {
+  async reservarIntento(telefonoE164: string, dispositivoHash: string | null = null): Promise<LoginChoferCodigoReservado | null> {
     const cuenta = await this.resolver(telefonoE164);
     if (!cuenta) return null;
-    const c = this.codigos.find((x) => x.userId === cuenta.userId && x.estado === "pendiente");
+    const c = this.codigos.find((x) => x.userId === cuenta.userId && x.estado === "pendiente" && x.dispositivoHash === dispositivoHash);
     if (!c) return null;
     if (c.expiresAt <= this.now()) {
       c.estado = "expirado";
@@ -405,6 +442,18 @@ export class InMemoryLoginChoferRepository implements LoginChoferRepository {
     }
     for (const c of this.codigos) if (c.userId === targetUserId && c.estado === "pendiente") c.estado = "invalidado";
     return borrado;
+  }
+
+  async listarPausas(organizationId: string): Promise<ReadonlySet<string>> {
+    return new Set([...this.telefonos.entries()].filter(([tel, v]) => v.organizationId === organizationId && this.pausas.get(tel)?.pausada === true).map(([, v]) => v.userId));
+  }
+
+  async levantarPausa(organizationId: string, targetUserId: string): Promise<boolean> {
+    if (!this.puedeGestionar(organizationId)) throw new LoginChoferTelefonoError("tu rol no alcanza para quitar la pausa del acceso de un repartidor");
+    const tel = [...this.telefonos.entries()].find(([, v]) => v.organizationId === organizationId && v.userId === targetUserId)?.[0];
+    if (!tel) return false;
+    this.pausas.set(tel, { pausada: false, levantadaEn: this.now() });
+    return true;
   }
 
   async listarTelefonos(organizationId: string): Promise<readonly LoginChoferTelefonoListado[]> {

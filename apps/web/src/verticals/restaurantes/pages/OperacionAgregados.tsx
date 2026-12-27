@@ -3,7 +3,7 @@
 // (plazo de 10 min), banner persistente + sonido de dos tonos cada 60 s mientras haya pendientes, titulo de la pestana parpadeante. Sondeo cada 15 s.
 // Sin datos de ejemplo: lee `GET admin/agregados`; sin la actualizacion de base de datos lo dice con claridad y no pinta nada falso.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AvisoFila, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tabs, TabsList, TabsTrigger, notify, useConfirm, useT } from "@atiende/ui";
+import { AvisoFila, Button, Callout, EstadoCargando, EstadoError, EstadoVacio, PageContainer, PageHeader, Tabs, TabsList, TabsTrigger, formatMoney, notify, useConfirm, useT } from "@atiende/ui";
 import { restaurantesAgregados } from "@atiende/ui/i18n/restaurantes/agregados";
 import { restaurantesOperacion } from "@atiende/ui/i18n/restaurantes/operacion";
 import type { ListaAgregados, RechazarAgregadoEntrada, ResolverAgregadoSalida, TarjetaAgregado as TarjetaAgregadoDato } from "@atiende/domain-restaurantes/operacion";
@@ -135,6 +135,7 @@ export function OperacionAgregadosPage({ apiBaseUrl, token, propertyId, orgSlug 
   function avisarResultado(r: ResolverAgregadoSalida, accion: "aceptar" | "rechazar") {
     if (r.resultado === "ya_resuelto") notify.info(tr("restaurantes.agregados.yaResuelto", { quien: r.agregado.resueltoPor ?? tr("restaurantes.agregados.otraPersona") }));
     else if (r.resultado === "no_aplicable") notify.warning(tr("restaurantes.agregados.noAplicable"));
+    else if (accion === "aceptar" && r.transferenciaPorRevisar) notify.warning(tr("restaurantes.agregados.aceptadoTransferencia", { total: `$${formatMoney(r.agregado.agregado.nuevoTotal)}` }));
     else if (accion === "aceptar") notify.success(tr("restaurantes.agregados.aceptado"));
     else notify.success(tr("restaurantes.agregados.rechazado"));
   }

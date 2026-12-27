@@ -56,7 +56,7 @@ import { formatUbicacionEntregaNota, type UbicacionEntrega } from "../whatsapp/l
 import { knownAmountsOfQuote, MARCA_TOTAL_DE_DOS_PEDIDOS, pareceCalleNoColonia, requierePinAntesDeCrear } from "../whatsapp/guards.ts";
 import { matchKnownZone, mensajeSoloEntreSemana, productoNoSeVendeEseDia } from "../reglas-pedido.ts";
 import { CATEGORIAS_SIN_SALSA, assertSeEnvianADomicilio, createOrder, prepareCreateOrder, quoteOrder, resolveBranchOrderItems, searchProducts, type PreparedOrder, type QuotePolicyInfo, type QuotePromotionInfo } from "../orders.ts";
-import { ENVIO_POR_CONFIRMAR_MENSAJE, type EnvioCotizado } from "../envio-pedido.ts";
+import { mismoPuntoCotizado, ENVIO_POR_CONFIRMAR_MENSAJE, type EnvioCotizado } from "../envio-pedido.ts";
 import { acumuladoReciente, evaluarPedidoGrande, motivoAvisoPedidoGrande, PEDIDO_GRANDE_KG, pesoTotalKg, PedidoGrandeRetenidoError, resumenPedidoGrande, type MotivoPedidoGrande } from "../pedido-grande.ts";
 import type { PedidoGrandeHook } from "../autopiloto/tipos.ts";
 import { pedidoAceptaAgregado } from "../agregados/tipos.ts";
@@ -195,7 +195,7 @@ export interface AgentToolContext {
   /** Telefono del cliente tomado del CONTEXTO (remitente de WhatsApp / token de llamada).
    * `null` = el canal no lo conoce (voz sin token de llamada, camino legado). */
   readonly phone: string | null;
-  /** `true` cuando el telefono lo DICTO el cliente en una llamada cuyo caller ID no era confiable: nadie verifico que sea suyo, asi que las herramientas de
+  /** `true` cuando el telefono lo DICTO el cliente en una llamada, o lo reporto la linea sin que la red lo certificara ni el cliente confirmara un dato suyo: nadie verifico que sea suyo, asi que las herramientas de
    * Cliente 360 (buscar_cliente, historial_pedidos, repetir_pedido) lo tratan como cliente nuevo y NO devuelven nombre, direcciones ni pedidos de ese numero. */
   readonly phoneDeclared?: boolean;
   /** Sucursal fijada por el contexto (token de llamada / numero de WhatsApp de sucursal). */
@@ -208,7 +208,7 @@ export interface AgentToolContext {
   readonly flow?: OrderFlowRef;
   /** Ultima ubicacion que el cliente COMPARTIO por WhatsApp (lat/lng reales del mensaje, no inventadas
    * por el modelo). Alimenta `buscar_sucursal_cercana` cuando el modelo no manda coordenadas. */
-  readonly sharedLocation?: { readonly lat: number; readonly lng: number } | null;
+  readonly sharedLocation?: { readonly lat: number; readonly lng: number; readonly dePedidoAnterior?: boolean } | null;
   /** Ultimo destino de entrega que dio el cliente (pin de WhatsApp o link de Maps); `crear_pedido` lo guarda en el pedido solo, el modelo no lo repite. */
   readonly ubicacionEntrega?: UbicacionEntrega | null;
   /** Id del evento que origina las llamadas a herramientas (WhatsApp: id del mensaje de Meta; voz: id de la llamada). Hace idempotente
@@ -1423,7 +1423,7 @@ export function mapCreateOrderToolInput(ctx: AgentToolContext, input: Record<str
     doubleSalsas: toDoubleSalsas(input.doble_salsas),
     canal: toCanal(input.canal),
     colonia: str(input.colonia_entrega),
-    ...(ctx.sharedLocation && ctx.channel === "whatsapp" ? { ubicacion: { lat: ctx.sharedLocation.lat, lng: ctx.sharedLocation.lng } } : {}),
+    ...(ctx.sharedLocation && ctx.channel === "whatsapp" ? { ubicacion: { lat: ctx.sharedLocation.lat, lng: ctx.sharedLocation.lng, ...(ctx.sharedLocation.dePedidoAnterior ? { dePedidoAnterior: true } : {}) } } : {}),
     // Un 0 es "sin propina" (el modelo lo manda junto con propina_porcentaje): no debe tapar el porcentaje, que solo se convierte cuando propina es undefined.
     propina: typeof input.propina === "number" && input.propina !== 0 ? input.propina : undefined,
     ...(typeof input.propina !== "number" || input.propina === 0
@@ -2181,8 +2181,8 @@ async function cuentaGenericaPropia(repo: RestaurantesRepository, ctx: AgentTool
 }
 
 /**
- * Lo que costarian juntos el pedido vigente y el que se acaba de cotizar de otra marca (G-UBI-03: «¿cuanto es por los dos?» antes de confirmar). Misma cocina y misma
- * distancia = un solo envio, igual que cobrara `cotizarEnvio` al registrar el segundo. `null` si no se puede decir con certeza (envio por confirmar, canales distintos).
+ * Lo que costarian juntos el pedido vigente y el que se acaba de cotizar de otra marca (G-UBI-03: «¿cuanto es por los dos?» antes de confirmar). Misma cocina y mismo
+ * destino = un solo envio, igual que cobrara `cotizarEnvio` al registrar el segundo. `null` si no se puede decir con certeza (envio por confirmar, canales distintos).
  */
 export function totalDeDosPedidos(
   previo: Pick<OrderFlowContext, "quotedTotal" | "quotedCanal" | "quotedEnvio">,
@@ -2192,7 +2192,7 @@ export function totalDeDosPedidos(
   if (previo.quotedTotal === undefined || previo.quotedCanal !== nueva.canal) return null;
   const envioNueva = nueva.envio?.estado === "cobrado" ? nueva.envio : undefined;
   if (nueva.envio?.estado === "por_confirmar" || (envioNueva !== undefined) !== (previo.quotedEnvio !== undefined)) return null;
-  const unSoloEnvio = mismaCocina && envioNueva !== undefined && previo.quotedEnvio !== undefined && Math.abs(previo.quotedEnvio.distanciaKm - envioNueva.distanciaKm) <= 0.05;
+  const unSoloEnvio = mismaCocina && envioNueva !== undefined && previo.quotedEnvio !== undefined && mismoPuntoCotizado(previo.quotedEnvio, envioNueva);
   const totalNueva = Math.round((nueva.total - (unSoloEnvio && envioNueva ? envioNueva.monto : 0)) * 100) / 100;
   return { total: Math.round((previo.quotedTotal + totalNueva) * 100) / 100, totalNueva, unSoloEnvio };
 }
@@ -2423,7 +2423,7 @@ async function runWithOrderFlow(repo: RestaurantesRepository, ctx: AgentToolCont
         ...(programadoCotizado ? { programadoPara: programadoCotizado } : {}),
         ...(horaCotizacion && plazoServidor !== undefined ? { minutosPlazo: plazoServidor } : {}),
         quotedTotal: quotedQuote.total,
-        ...(quotedQuote.envio?.estado === "cobrado" ? { quotedEnvio: { monto: quotedQuote.envio.monto, distanciaKm: quotedQuote.envio.distanciaKm } } : {}),
+        ...(quotedQuote.envio?.estado === "cobrado" ? { quotedEnvio: { monto: quotedQuote.envio.monto, distanciaKm: quotedQuote.envio.distanciaKm, ...(quotedQuote.envio.destino ? { destino: quotedQuote.envio.destino } : {}) } } : {}),
         quotedAmounts: knownAmountsOfQuote(quotedQuote).slice(0, 60),
         ...(snap.context?.sessionTotal ? { sessionTotal: snap.context.sessionTotal, sessionPesoKg: snap.context.sessionPesoKg ?? 0, sessionPedidos: snap.context.sessionPedidos ?? 0, ...(snap.context.sessionUltimoPedidoId ? { sessionUltimoPedidoId: snap.context.sessionUltimoPedidoId } : {}) } : {}),
       });
@@ -3178,7 +3178,7 @@ async function dispatchTool(
         colonia: typeof input.colonia_entrega === "string" ? input.colonia_entrega : undefined,
         source: ctx.channel === "voz" ? "voice" : "whatsapp",
         ...(ctx.channel === "whatsapp" && ctx.phone && !ctx.phoneDeclared && ctx.modo !== "preview" ? { customerPhone: ctx.phone } : {}),
-        ...(ctx.sharedLocation && ctx.channel === "whatsapp" ? { ubicacion: { lat: ctx.sharedLocation.lat, lng: ctx.sharedLocation.lng } } : {}),
+        ...(ctx.sharedLocation && ctx.channel === "whatsapp" ? { ubicacion: { lat: ctx.sharedLocation.lat, lng: ctx.sharedLocation.lng, ...(ctx.sharedLocation.dePedidoAnterior ? { dePedidoAnterior: true } : {}) } } : {}),
         paymentMethod: formaPagoDeEntrada(input.payment_method),
         doubleSalsas: toDoubleSalsas(input.doble_salsas),
         programadoPara: toProgramadoPara(input.programado_para),
@@ -3607,7 +3607,7 @@ async function pasarNotaDePedidoTelefonico(repo: RestaurantesRepository, ctx: Ag
 }
 
 /** Primera línea del aviso cuando el teléfono solo lo dictó quien llama (la línea no dio su número): la sucursal verifica antes de tocar un pedido. */
-export const AVISO_TELEFONO_DICTADO = "TELÉFONO DICTADO EN LA LLAMADA, SIN VERIFICAR: confirme llamando a ese número antes de cambiar, cancelar o entregar un pedido.";
+export const AVISO_TELEFONO_DICTADO = "TELÉFONO DE LA LLAMADA SIN VERIFICAR: confirme llamando a ese número antes de cambiar, cancelar o entregar un pedido.";
 export const MENSAJE_LLEGADA_SIN_VERIFICAR = "Ya le aviso a la sucursal que usted llegó; en mostrador le piden el nombre o el folio de su pedido.";
 
 /** Llegada avisada desde un número solo dictado: no se consulta si ese número tiene un pedido (la respuesta es la misma lo tenga o no) y el aviso va sin verificar. */

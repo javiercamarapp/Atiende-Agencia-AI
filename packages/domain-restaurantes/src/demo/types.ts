@@ -37,4 +37,7 @@ export interface DemoOrganizationInfo {
  * migracion devuelve `null` ("esta organizacion no es demo"): nunca lanza por falta de migracion. */
 export interface DemoRepository {
   findDemoOrganization(organizationId: string): Promise<DemoOrganizationInfo | null>;
+  /** Telefono ficticio de ESA sesion y de ninguna otra (0125). `sesionHash` = huella completa de la sesion (64 hex). Vence a las 24 h sin uso o a los 7 dias:
+   *  despues la misma sesion recibe otro. Sin la migracion se calcula a partir de la sesion, como antes. */
+  telefonoDeSesion(organizationId: string, sesionHash: string): Promise<string>;
 }

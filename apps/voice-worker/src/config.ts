@@ -1,7 +1,7 @@
 // Configuracion del worker, leida SOLO de variables de entorno. Si falta algo imprescindible el worker arranca en modo NO CONFIGURADO: registra
 // el motivo, responde 503 en /salud y NO contesta llamadas (nunca atiende a medias). Ningun valor secreto se registra ni se devuelve.
 import { ESCALERA_VOZ } from "@atiende/voice-core";
-import type { EscalonVoz, MensajeId } from "@atiende/voice-core";
+import type { EscalonActivo, MensajeId } from "@atiende/voice-core";
 
 export type ModoEntrada = "desborde" | "total" | "prueba";
 export type ModoRuido = "krisp-telefonia" | "krisp" | "ninguno";
@@ -33,7 +33,7 @@ export interface ConfigWorker {
   readonly avisos: readonly string[];
   /** Por que no esta configurado (nombres de variables y problemas, nunca valores). */
   readonly motivos: readonly string[];
-  readonly livekit: { readonly url: string; readonly apiKey: string; readonly apiSecret: string; readonly prefijoSala: string } | null;
+  readonly livekit: { readonly url: string; readonly apiKey: string; readonly apiSecret: string; readonly prefijoSala: string; readonly cabeceraCertificacion: string | null } | null;
   readonly apiBaseUrl: string;
   readonly internalSecret: string;
   readonly geminiApiKey: string | null;
@@ -47,8 +47,8 @@ export interface ConfigWorker {
   readonly cascadaV2Habilitada: boolean;
   /** `ELEVENLABS_API_KEY`: STT Scribe v2 Realtime + TTS eleven_v4_turbo como etapas principales de la cascada v2 (Deepgram queda de respaldo); null = solo Deepgram. */
   readonly elevenlabsApiKey: string | null;
-  /** `VOZ_ESCALERA` (escalones separados por coma): orden de la escalera; null = el de la plataforma. PM usa `cascada-v2,cascada-openrouter` (cascada, no voz a voz). */
-  readonly escalera: readonly EscalonVoz[] | null;
+  /** `VOZ_ESCALERA` (escalones separados por coma): orden de la escalera; null = el de la plataforma. PM usa `cascada-v2` (cascada, no voz a voz). */
+  readonly escalera: readonly EscalonActivo[] | null;
   /** `VOZ_RUIDO`: cancelacion de ruido de LiveKit sobre el audio del cliente: `ninguno` (por omision), `krisp-telefonia` (BVC telefonico) o `krisp` (NC estandar).
    * Se enciende explicito tras medirlo con voz real (cambia el audio de TODAS las llamadas del worker). */
   readonly ruido: ModoRuido;
@@ -188,11 +188,12 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
   const openrouter = lleno(env.OPENROUTER_API_KEY) ? env.OPENROUTER_API_KEY.trim() : null;
   const deepgram = lleno(env.DEEPGRAM_API_KEY) ? env.DEEPGRAM_API_KEY.trim() : null;
   const elevenlabs = lleno(env.ELEVENLABS_API_KEY) ? env.ELEVENLABS_API_KEY.trim() : null;
-  let escalera: EscalonVoz[] | null = null;
+  let escalera: EscalonActivo[] | null = null;
   if (lleno(env.VOZ_ESCALERA)) {
     const pedidos = env.VOZ_ESCALERA.split(",").map((x) => x.trim()).filter((x) => x !== "");
-    const validos = pedidos.filter((x): x is EscalonVoz => (ESCALERA_VOZ as readonly string[]).includes(x));
-    if (validos.length !== pedidos.length || validos.length === 0 || new Set(validos).size !== validos.length) motivos.push(`VOZ_ESCALERA: escalones separados por coma, sin repetir, de entre ${ESCALERA_VOZ.join(", ")}.`);
+    const validos = pedidos.filter((x): x is EscalonActivo => (ESCALERA_VOZ as readonly string[]).includes(x));
+    if (pedidos.includes("cascada-openrouter")) motivos.push("VOZ_ESCALERA: cascada-openrouter se retiro (no garantizaba retencion cero): quitalo de la lista.");
+    else if (validos.length !== pedidos.length || validos.length === 0 || new Set(validos).size !== validos.length) motivos.push(`VOZ_ESCALERA: escalones separados por coma, sin repetir, de entre ${ESCALERA_VOZ.join(", ")}.`);
     else escalera = validos;
   }
   const ruidoCrudo = lleno(env.VOZ_RUIDO) ? env.VOZ_RUIDO.trim().toLowerCase() : "ninguno";
@@ -216,7 +217,10 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
   } else if (backendCrudo !== "api") {
     motivos.push("GEMINI_BACKEND debe ser api o vertex.");
   }
-  if (!gemini && !vertex && !openrouter) motivos.push("Falta GEMINI_API_KEY u OPENROUTER_API_KEY (ninguna escalera de voz puede abrir).");
+  const orden: readonly EscalonActivo[] = escalera ?? ESCALERA_VOZ;
+  const puedeGemini = orden.includes("gemini-3.8-live") && (gemini !== null || vertex !== null);
+  const puedeV2 = orden.includes("cascada-v2") && v2Habilitada && openrouter !== null && (deepgram !== null || elevenlabs !== null);
+  if (!puedeGemini && !puedeV2) motivos.push("Ningun escalon de voz puede abrir: falta GEMINI_API_KEY, o la cascada v2 completa (OPENROUTER_API_KEY, ELEVENLABS_API_KEY o DEEPGRAM_API_KEY, y VOZ_CASCADA_V2_HABILITADA=1).");
   const vad: { silencioFinMs?: number; sensibilidadFin?: "END_SENSITIVITY_HIGH" | "END_SENSITIVITY_LOW" | null } = {};
   if (lleno(env.VOICE_VAD_SILENCIO_MS)) {
     const ms = Number(env.VOICE_VAD_SILENCIO_MS);
@@ -264,12 +268,14 @@ export function cargarConfig(env: Readonly<Record<string, string | undefined>>, 
     simultaneasPorNumero: entero("VOICE_MAX_LLAMADAS_POR_NUMERO", CUPOS_LLAMADAS_POR_OMISION.simultaneasPorNumero),
     porHoraYLlamante: entero("VOICE_MAX_LLAMADAS_POR_HORA_LLAMANTE", CUPOS_LLAMADAS_POR_OMISION.porHoraYLlamante),
   };
+  const cabeceraCertificacion = lleno(env.VOZ_SIP_CABECERA_CERTIFICACION) ? env.VOZ_SIP_CABECERA_CERTIFICACION.trim().toLowerCase() : null;
+  if (cabeceraCertificacion !== null && !/^[a-z][a-z0-9-]{1,63}$/.test(cabeceraCertificacion)) motivos.push("VOZ_SIP_CABECERA_CERTIFICACION debe ser el nombre de un encabezado SIP (p. ej. x-twilio-verstat).");
   const puerto = Number(env.PORT ?? env.VOICE_WORKER_PORT ?? 8080);
   return {
     estado: motivos.length === 0 ? "configurado" : "no_configurado",
     motivos,
     avisos,
-    livekit: livekitOk ? { url: env.LIVEKIT_URL!.trim(), apiKey: env.LIVEKIT_API_KEY!.trim(), apiSecret: env.LIVEKIT_API_SECRET!.trim(), prefijoSala: (env.VOICE_ROOM_PREFIX ?? "llamada-").trim() || "llamada-" } : null,
+    livekit: livekitOk ? { url: env.LIVEKIT_URL!.trim(), apiKey: env.LIVEKIT_API_KEY!.trim(), apiSecret: env.LIVEKIT_API_SECRET!.trim(), prefijoSala: (env.VOICE_ROOM_PREFIX ?? "llamada-").trim() || "llamada-", cabeceraCertificacion } : null,
     apiBaseUrl,
     internalSecret,
     geminiApiKey: gemini,

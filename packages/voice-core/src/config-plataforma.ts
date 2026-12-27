@@ -5,8 +5,9 @@
 // Escalera HIBRIDA (decision de Javier, 3-oct 02:50; cascada v2 agregada el 13-oct):
 //   1. Gemini Live directo (`GEMINI_API_KEY`, `gemini-3.8-live`)                         principal
 //   2. Cascada v2 en streaming (`DEEPGRAM_API_KEY` + `OPENROUTER_API_KEY`): Deepgram STT -> LLM por OpenRouter -> Deepgram Aura-2 TTS
-//   3. Cascada OpenRouter (`OPENROUTER_API_KEY`): STT -> Gemini por texto -> TTS          ultimo respaldo automatico si lo anterior falla o no hay llave
-//   4. Humano / buzon con callback                                                         cuando no queda ningun escalon (maquina de la llamada)
+//   3. Humano / buzon con callback                                                         cuando no queda ningun escalon (maquina de la llamada)
+// La cascada v1 (`cascada-openrouter`: STT, modelo y TTS por OpenRouter) se RETIRO de las llamadas: mandaba voz y datos del cliente sin exigir retencion cero ni acotar
+// proveedores. Solo la usan las pruebas ciegas del simulador, con clientes ficticios. Su id sigue existiendo para leer los costos ya registrados.
 // `gpt-live-1` salio de la escalera (pediria otra llave). El motor por sucursal y el reparto A/B (que escalon va primero) son del paquete P1, no de este archivo.
 //
 // Dinero siempre entero (micro-USD, como `core.llm_usage_daily`). Los precios son ESTIMACIONES de lista, no una factura: el evento de costo
@@ -15,11 +16,16 @@
 
 export type EscalonVoz = "gemini-3.8-live" | "cascada-v2" | "cascada-openrouter";
 
+/** Los que pueden atender una llamada. */
+export type EscalonActivo = Exclude<EscalonVoz, "cascada-openrouter">;
+
 /** Orden de la escalera: el primero que abre, atiende. */
-export const ESCALERA_VOZ: readonly EscalonVoz[] = ["gemini-3.8-live", "cascada-v2", "cascada-openrouter"];
+export const ESCALERA_VOZ: readonly EscalonActivo[] = ["gemini-3.8-live", "cascada-v2"];
+/** Todos los que pueden aparecer en un registro de costo, incluido el retirado. */
+export const ESCALONES_CON_COSTO: readonly EscalonVoz[] = [...ESCALERA_VOZ, "cascada-openrouter"];
 
 export interface ConfigPlataformaVoz {
-  readonly escalera: readonly EscalonVoz[];
+  readonly escalera: readonly EscalonActivo[];
   readonly gemini: {
     readonly modelo: string;
     /** Temperatura de generacion por omision (0 = determinista: el agente vivo de PM corre asi, sin variar precios ni reglas). La de la ORGANIZACION (ajustes del agente) la reemplaza solo en Gemini Live y con tope

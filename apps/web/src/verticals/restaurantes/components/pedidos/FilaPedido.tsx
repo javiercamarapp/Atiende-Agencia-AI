@@ -101,6 +101,11 @@ export function FilaPedido(props: FilaPedidoProps) {
             {ORDER_STATUS_LABELS[order.status]}
           </StatusBadge>
           <InsigniaTransferencia order={order} />
+          {order.envio?.porRevisar && (
+            <StatusBadge tone="warning" data-testid={`envio-por-revisar-${order.id}`}>
+              {t("restaurantes.pedidos.fila.envioPorRevisar")}
+            </StatusBadge>
+          )}
           {comandaEstado ? (
             <Link to={`/restaurantes/${props.orgSlug}/comandas-pos`} onClick={detener} className="toque inline-flex min-h-6 items-center" title={t("restaurantes.pedidos.fila.comandaPos", { estado: ETIQUETA_ESTADO_COMANDA[comandaEstado] })} data-testid={`comanda-pos-${order.id}`}>
               <StatusBadge tone={comandaEstado === "fallida" ? "danger" : "neutral"} dot={comandaEstado === "fallida"}>{etiquetaInsigniaPedido(comandaEstado)}</StatusBadge>

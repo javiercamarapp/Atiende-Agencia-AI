@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { InMemoryRestaurantesRepository } from "../src/in-memory-repository.ts";
 import { invokeAgentTool, quoteToWire, totalDeDosPedidos } from "../src/agent-tools/registry.ts";
-import { FACTOR_CALLES } from "../src/envio-pedido.ts";
+import { FACTOR_CALLES, mismaDireccion } from "../src/envio-pedido.ts";
 import { createOrder, quoteOrder } from "../src/orders.ts";
 import { diceElTotalDeDosPedidos, totalDeDosPedidosDelError } from "../src/whatsapp/guards.ts";
 import { resumenCanonico } from "../src/agent-tools/cierre-maquina.ts";
@@ -88,6 +88,48 @@ describe("un solo envio entre marcas de la misma cocina", () => {
     expect((await m.cotizar(m.carne)).total).toBe(554);
     expect((await m.cotizar(m.sandwich, { customerPhone: "9991112233" })).total).toBe(214);
     expect((await m.cotizar(m.sandwich, { customerPhone: undefined })).total).toBe(214);
+  });
+
+  it("a la misma distancia pero en otro punto no es el mismo viaje: el segundo paga su envio", async () => {
+    const m = await mundo();
+    const nota = { fuente: "pin" as const, ...PIN };
+    await m.crear(m.carne, { ubicacionEntrega: nota });
+    // Al sur en vez de al norte: misma distancia a la cocina, otro domicilio.
+    const alSur = { lat: COCINA.lat - (PIN.lat - COCINA.lat), lng: COCINA.lng };
+    expect((await m.cotizar(m.sandwich, { ubicacion: alSur })).envio).toMatchObject({ monto: 54 });
+    expect((await m.cotizar(m.sandwich)).envio).toMatchObject({ monto: 0 });
+  });
+
+  it("mismo punto pero otra direccion escrita: el envio no se regala, lo confirma el equipo", async () => {
+    const m = await mundo();
+    await m.crear(m.carne);
+    const otro = await m.crear(m.sandwich, { customerAddress: "Calle 60 #415, Itzimná" });
+    expect(otro.total).toBe(160);
+    expect(otro.notes).toContain("Envío a domicilio: por confirmar con el cliente");
+    expect(otro.notes).not.toContain("mismo viaje");
+  });
+
+  it("si se cancela el pedido que pago el viaje, el otro queda marcado hasta que el equipo lo revisa; su total no cambia", async () => {
+    const m = await mundo();
+    const primero = await m.crear(m.carne);
+    const segundo = await m.crear(m.sandwich);
+    const marca = async () => (await m.repo.listOrderEnvioInfo(m.organizationId, [segundo.id]))[0]?.porRevisar;
+    expect(await marca()).toBeUndefined();
+    const guardado = (m.repo as unknown as { orders: { id: string; status: string; total: number }[] }).orders;
+    const i = guardado.findIndex((x) => x.id === primero.id);
+    guardado[i] = { ...guardado[i]!, status: "cancelado" };
+    expect(await marca()).toBe(true);
+    expect(guardado.find((x) => x.id === segundo.id)?.total).toBe(160);
+    expect(await m.repo.marcarEnvioRevisado(m.organizationId, segundo.id)).toBe(true);
+    expect(await marca()).toBeUndefined();
+    expect(await m.repo.marcarEnvioRevisado(m.organizationId, segundo.id)).toBe(false);
+  });
+
+  it("compara direcciones por sus numeros y palabras, no letra por letra", () => {
+    expect(mismaDireccion("Calle 32 #345 x 20 y 22, García Lavín", "C. 32 No. 345 entre 20 y 22 col. garcia lavin, Mérida, portón negro")).toBe(true);
+    expect(mismaDireccion("Calle 32 #345, García Lavín", "Calle 32 #354, García Lavín")).toBe(false);
+    expect(mismaDireccion("Calle 32 #345, García Lavín", "Calle 32 #345, Itzimná")).toBe(false);
+    expect(mismaDireccion("", "")).toBe(false);
   });
 
   it("cobra el envio si el primero ya salio, fue para recoger o se cancelo", async () => {

@@ -171,6 +171,18 @@ describe("POST mensaje: solo demos, agente real, sin Meta", () => {
     expect(await s.restaurantesRepo.claimMessagingOutboxBatch(10, 60)).toEqual([]);
   });
 
+  it("cada sesion conversa con el telefono que le asigno la base: dos sesiones nunca comparten historial", async () => {
+    const s = await setup();
+    const asignado = vi.spyOn(s.demoRepo, "telefonoDeSesion");
+    const OTRA = "otra-sesion-0123456789abcdef";
+    for (const session_id of [SESSION, OTRA, SESSION]) expect((await s.post({ session_id, mensaje: "Hola" })).status).toBe(200);
+    const telefonos = await Promise.all(asignado.mock.results.map((r) => r.value as Promise<string>));
+    expect(telefonos[0]).toBe(telefonos[2]);
+    expect(telefonos[0]).not.toBe(telefonos[1]);
+    // La base recibe la huella completa, nunca lo que mando el navegador.
+    for (const [, huella] of asignado.mock.calls) expect(huella).toMatch(/^[0-9a-f]{64}$/);
+  });
+
   it("organizacion real (sin marca demo): 404 y el agente NO se invoca", async () => {
     const s = await setup({ demo: "ninguna" });
     const res = await s.post({ session_id: SESSION, mensaje: "Hola" });

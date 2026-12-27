@@ -23,9 +23,9 @@ describe("PostgresLoginChoferRepository: camino feliz", () => {
     ]);
     const repo = new PostgresLoginChoferRepository(session);
     expect(await repo.resolver("+529990000001")).toEqual({ userId: U, organizationId: O, fullName: "Chofer", propertyIds: null });
-    expect(await repo.reservarIntento("+529990000001")).toEqual({ codigoId: "c1", userId: U, organizationId: O, codeHash: "h", codeSalt: "s", intentos: 2 });
+    expect(await repo.reservarIntento("+529990000001", "d")).toEqual({ codigoId: "c1", userId: U, organizationId: O, codeHash: "h", codeSalt: "s", intentos: 2 });
     expect((await repo.consumir("c1"))?.email).toBe("c@x.test");
-    expect(await repo.puedeSolicitar({ telefonoHash: "a", ipHash: null, maxTelefono: 3, maxIp: 10, ventanaSegundos: 900, bloqueoSegundos: 1800 })).toBe("bloqueado");
+    expect(await repo.puedeSolicitar({ telefonoE164: "+529990000001", dispositivoHash: "d", telefonoHash: "a", ipHash: null, maxTelefono: 3, maxIp: 10, ventanaSegundos: 900, bloqueoSegundos: 1800 })).toBe("bloqueado");
   });
 
   it("sin filas -> null; un valor inesperado de limite se trata como 'limitado' (fail-closed)", async () => {
@@ -35,7 +35,7 @@ describe("PostgresLoginChoferRepository: camino feliz", () => {
     ]);
     const repo = new PostgresLoginChoferRepository(session);
     expect(await repo.resolver("+529990000001")).toBeNull();
-    expect(await repo.puedeSolicitar({ telefonoHash: "a", ipHash: null, maxTelefono: 3, maxIp: 10, ventanaSegundos: 900, bloqueoSegundos: 1800 })).toBe("limitado");
+    expect(await repo.puedeSolicitar({ telefonoE164: "+529990000001", dispositivoHash: "d", telefonoHash: "a", ipHash: null, maxTelefono: 3, maxIp: 10, ventanaSegundos: 900, bloqueoSegundos: 1800 })).toBe("limitado");
   });
 });
 
@@ -51,6 +51,27 @@ describe("PostgresLoginChoferRepository: vigencia en la base y purga del outbox"
     expect(await ok.purgarCodigosVencidos()).toBe(2);
     const roto = new PostgresLoginChoferRepository(new AbortAwareFakeSession([{ match: /purgar_codigos_acceso_vencidos/, respond: () => pgError("42883", "function restaurantes.purgar_codigos_acceso_vencidos() does not exist") }]));
     await expect(roto.purgarCodigosVencidos()).rejects.toBeInstanceOf(LoginChoferNoDisponibleError);
+  });
+});
+
+describe("PostgresLoginChoferRepository: base sin la 0123", () => {
+  it("cae a las funciones anteriores, sin pausas, y la transacción sigue utilizable", async () => {
+    const falta = () => pgError("42883", "function core.chofer_login_nueva(text) does not exist");
+    const session = new AbortAwareFakeSession([
+      { match: /puede_solicitar_dispositivo|emitir\(\$1, \$2, \$3, \$4, \$5, \$6\)|reservar_intento\(\$1, \$2\)|registrar_evento\(\$1, \$2, \$3, \$4, \$5, \$6\)|chofer_login_pausas/, respond: falta },
+      { match: /chofer_login_puede_solicitar\(/, respond: () => [{ ok: "ok" }] },
+      { match: /chofer_login_emitir/, respond: () => [{ id: "c9" }] },
+      { match: /chofer_login_reservar_intento/, respond: () => [] },
+      { match: /chofer_login_registrar_evento/, respond: () => [] },
+      { match: /chofer_login_levantar_pausa/, respond: falta },
+    ]);
+    const repo = new PostgresLoginChoferRepository(session);
+    expect(await repo.puedeSolicitar({ telefonoE164: "+529990000001", dispositivoHash: "d", telefonoHash: "a", ipHash: null, maxTelefono: 3, maxIp: 10, ventanaSegundos: 900, bloqueoSegundos: 1800 })).toBe("ok");
+    expect(await repo.emitir({ userId: U, organizationId: O, codeHash: "h", codeSalt: "s", ttlSegundos: 300, dispositivoHash: "d" })).toBe("c9");
+    expect(await repo.reservarIntento("+529990000001", "d")).toBeNull();
+    await repo.registrarEvento({ tipo: "verificacion_fallo", telefonoHash: "a", ipHash: null, dispositivoHash: "d" });
+    expect((await repo.listarPausas(O)).size).toBe(0);
+    await expect(repo.levantarPausa(O, U)).rejects.toBeInstanceOf(LoginChoferNoDisponibleError);
   });
 });
 

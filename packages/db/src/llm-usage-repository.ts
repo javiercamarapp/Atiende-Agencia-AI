@@ -234,13 +234,13 @@ function n(v: string | number | null | undefined): number {
 }
 
 /** `err.message` de Postgres para `reserve_llm_monthly_budget` viene como
- *  `"llm_monthly_budget_exceeded:<scope>:<orgId>:<requested>:<limit>"` (ver la
+ *  `"llm_monthly_budget_exceeded:<scope>:<orgId>:<requested>:<limit>"` (la base escribe `copiloto`; ver la
  *  migración) — lo parseamos en vez de depender de un shape de error propio
  *  del driver `pg`, mismo criterio defensivo que el resto de este paquete
  *  frente a errores de Postgres (ver `markNotificationRead`::code === "P0002"). */
 function parseMonthlyBudgetExceeded(err: unknown): LlmMonthlyBudgetExceededError | null {
   const message = err instanceof Error ? err.message : typeof err === "string" ? err : "";
-  const match = /llm_monthly_budget_exceeded:(organization|platform|copilot):([^:]+):(\d+):(\d+)/.exec(message);
+  const match = /llm_monthly_budget_exceeded:(organization|platform|copilot)o?:([^:]+):(\d+):(\d+)/.exec(message);
   if (!match) return null;
   const [, scope, organizationId, requested, limit] = match as unknown as [string, "organization" | "platform" | "copilot", string, string, string];
   return new LlmMonthlyBudgetExceededError(scope, organizationId, Number(requested), Number(limit));

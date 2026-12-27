@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.ts";
 import { authedGet, authedJson, buildRestaurantesKpiTestContext } from "./restaurantes-admin-kpis-fixtures.ts";
+import { numerosEnMeta } from "./support/numeros-meta.ts";
 
 interface WhatsappConfigResponse {
   readonly phoneNumberId: string | null;
@@ -23,7 +24,7 @@ interface KnownZoneResponse {
 describe("GET/PUT /v1/restaurantes/:propertyId/admin/config/whatsapp", () => {
   it("owner: sin configurar todavía -> phoneNumberId null; PUT conecta un número -> se lee de vuelta correctamente", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
-    const app = buildApp(ctx.deps);
+    const app = buildApp({ ...ctx.deps, ...numerosEnMeta(ctx.deps, { [ctx.organizationId]: ["109876543210123", "111111111111", "222222222222"] }) });
 
     const antes = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/config/whatsapp`, authedGet(ctx.staff.owner.token));
     expect(antes.status).toBe(200);
@@ -49,7 +50,7 @@ describe("GET/PUT /v1/restaurantes/:propertyId/admin/config/whatsapp", () => {
 
   it("PUT reemplaza un número ya conectado (un solo número por organización)", async () => {
     const ctx = await buildRestaurantesKpiTestContext(buildApp);
-    const app = buildApp(ctx.deps);
+    const app = buildApp({ ...ctx.deps, ...numerosEnMeta(ctx.deps, { [ctx.organizationId]: ["109876543210123", "111111111111", "222222222222"] }) });
 
     await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/config/whatsapp`, authedJson(ctx.staff.owner.token, { phoneNumberId: "111111111111" }, "PUT"));
     const put2 = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/config/whatsapp`, authedJson(ctx.staff.owner.token, { phoneNumberId: "222222222222" }, "PUT"));
@@ -57,6 +58,27 @@ describe("GET/PUT /v1/restaurantes/:propertyId/admin/config/whatsapp", () => {
 
     const get = await app.request(`/v1/restaurantes/${ctx.propertyIdA}/admin/config/whatsapp`, authedGet(ctx.staff.owner.token));
     expect((await get.json()) as WhatsappConfigResponse).toEqual({ phoneNumberId: "222222222222" });
+  });
+
+  it("un número que Meta no lista en la cuenta de esta organización no se guarda; el que ya está conectado se queda", async () => {
+    const ctx = await buildRestaurantesKpiTestContext(buildApp);
+    await ctx.restaurantesRepo.upsertWhatsappChannelConfig(ctx.organizationId, "555555555555");
+    const url = `/v1/restaurantes/${ctx.propertyIdA}/admin/config/whatsapp`;
+    const put = (deps: Partial<typeof ctx.deps>, phoneNumberId: string) => buildApp({ ...ctx.deps, ...deps }).request(url, authedJson(ctx.staff.owner.token, { phoneNumberId }, "PUT"));
+    const guardado = async () => (await ctx.restaurantesRepo.getWhatsappChannelConfig(ctx.organizationId)).phoneNumberId;
+
+    // Sin credencial con que comprobarlo, solo lo asigna el superadmin.
+    expect((await put({}, "777777777777")).status).toBe(409);
+    // El número está en la cuenta de Meta de OTRA organización: no vale como prueba.
+    expect((await put(numerosEnMeta(ctx.deps, { [ctx.organizationId]: ["888888888888"], [ctx.otherOrganizationId]: ["777777777777"] }), "777777777777")).status).toBe(409);
+    // Meta no contesta: no se cambia nada y se dice.
+    expect((await put(numerosEnMeta(ctx.deps, { [ctx.organizationId]: "falla" }), "777777777777")).status).toBe(503);
+    expect(await guardado()).toBe("555555555555");
+
+    // Volver a guardar el ya conectado no pide comprobación; el que asignó el superadmin a una credencial de la cuenta tampoco.
+    expect((await put({}, "555555555555")).status).toBe(200);
+    expect((await put(numerosEnMeta(ctx.deps, {}, { "777777777777": ctx.organizationId }), "777777777777")).status).toBe(200);
+    expect(await guardado()).toBe("777777777777");
   });
 
   it("phoneNumberId inválido (no numérico) -> 400", async () => {

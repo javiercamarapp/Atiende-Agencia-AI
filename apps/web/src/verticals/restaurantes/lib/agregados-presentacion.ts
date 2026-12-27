@@ -83,20 +83,23 @@ export function ordenarAgregados(lista: readonly TarjetaAgregado[]): readonly Ta
   });
 }
 
-function digitos(telefono: string): string {
-  return telefono.replace(/\D/g, "");
+/** Digitos con codigo de pais: el telefono guardado con «+» ya lo trae; uno de 10 digitos es de Mexico. */
+function digitosInternacionales(telefono: string | null): string | null {
+  const d = (telefono ?? "").replace(/\D/g, "");
+  if (telefono?.trim().startsWith("+")) return d.length >= 8 ? d : null;
+  return d.length === 10 ? `52${d}` : d.length > 10 ? d : null;
 }
 
 /** `tel:` para llamar; `null` si no hay un numero utilizable. */
 export function enlaceLlamar(telefono: string | null): string | null {
-  const d = telefono ? digitos(telefono) : "";
-  return d.length >= 10 ? `tel:+${d.length === 10 ? "52" : ""}${d}` : null;
+  const d = digitosInternacionales(telefono);
+  return d ? `tel:+${d}` : null;
 }
 
 /** `https://wa.me/…` (numero nacional de 10 digitos => lada 52). `null` si no hay un numero utilizable. */
 export function enlaceWhatsapp(telefono: string | null): string | null {
-  const d = telefono ? digitos(telefono) : "";
-  return d.length >= 10 ? `https://wa.me/${d.length === 10 ? "52" : ""}${d}` : null;
+  const d = digitosInternacionales(telefono);
+  return d ? `https://wa.me/${d}` : null;
 }
 
 /** Titulo de la pestana: parpadea con «(N) Agregado por validar» mientras haya pendientes. */

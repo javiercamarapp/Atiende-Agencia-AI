@@ -53,8 +53,8 @@ modelo sin ZDR o premium.
 | Demo pública (`plataforma:demo_publica`) | `openai/gpt-6-luna` (`low`) -> `anthropic/claude-haiku-5.5` | |
 | Rol sin actividad (no debería existir) | `openai/gpt-6-luna` -> `google/gemini-3.5-flash-lite` -> `anthropic/claude-haiku-5.5` | |
 
-Fuera del gateway: la voz (cascada del `voice-worker`: Gemini 3.5 Flash-Lite rápido y Luna
-preciso) y la transcripción/síntesis de la cascada v1. La cascada v1 todavía no manda `provider.zdr`.
+Fuera del gateway: la voz (cascada v2 del `voice-worker`: Gemini 3.5 Flash-Lite rápido y Luna
+preciso, siempre con `provider.zdr` y proveedores fijos). La cascada v1 (`cascada-openrouter`) se retiró de las llamadas: no exigía retención cero.
 
 Parámetros por modelo en los defaults:
 
@@ -179,8 +179,8 @@ Otras variables: `OPENROUTER_ZDR` ya no cambia nada (ZDR obligatorio en todas la
   endpoint ZDR (Gemini 2.5 Flash-Lite, Muse Spark 1.3, Qwen 3.7 Flash) o premium (Sonnet, Opus, Sol, Gemini Pro; tope
   `PRECIO_MAXIMO_USD_POR_M`) se rechaza al validar. Si OpenRouter no encuentra endpoint ZDR en el momento, responde 404, el escalón
   falla y entra el respaldo; nunca se relaja la política. Sin `OPENROUTER_API_KEY` no hay escalera (el proveedor directo de OpenAI
-  no garantiza ZDR): modo sin IA. **Fuera de alcance: la voz** (`apps/voice-worker`, cascadas v1 y v2, STT/TTS de la cascada OpenRouter) no
-  pasa por el gateway y todavía no manda `provider.zdr`.
+  no garantiza ZDR): modo sin IA. La voz (`apps/voice-worker`) no pasa por el gateway, pero su
+  única ruta a un modelo de texto (`crearPuertoLlmVozV2`) exige lo mismo: `provider.zdr: true` y `only` = `VOZ_PLATAFORMA.cascadaV2.llm.proveedoresZdr`.
 - **`LLM_MODELS_JSON` tiene dos candados**: una actividad con ruta fija (WhatsApp, `decision: "dueno"` en el código) no toma rutas de la variable (ni clave exacta, ni
   `*:whatsapp_agent`, ni el comodín `*`), y la transcripción solo toma una ruta cuyos modelos acepten audio (`MODELOS_CON_AUDIO`).
 - Los mensajes que viajan ya pasan por la redacción de PII del motor del data-chat.

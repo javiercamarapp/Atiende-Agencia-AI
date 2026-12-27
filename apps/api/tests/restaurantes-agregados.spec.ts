@@ -126,6 +126,15 @@ describe("POST .../aceptar", () => {
     expect(JSON.stringify(aud)).not.toMatch(/9995550101|Ana Pech/);
   });
 
+  it("si el pedido se paga por transferencia, la respuesta y la bitácora dicen que la diferencia está por revisar; en efectivo no", async () => {
+    const t = await construir();
+    const s = await t.solicitud(undefined, { paymentMethod: "transferencia" });
+    expect(await (await t.app.request(`${t.url()}/${s.id}/aceptar`, authedJson(t.ctx.staff.owner.token, { version: 1 }))).json()).toMatchObject({ resultado: "aplicado", transferenciaPorRevisar: true });
+    expect(JSON.stringify((await t.ctx.restaurantesRepo.listAuditoria(t.ctx.organizationId, {}, { limit: 20 })).items)).toContain("transferencia por revisar");
+    const efectivo = await t.solicitud(undefined, { paymentMethod: "efectivo" });
+    expect(await (await t.app.request(`${t.url()}/${efectivo.id}/aceptar`, authedJson(t.ctx.staff.owner.token, { version: 1 }))).json()).not.toHaveProperty("transferenciaPorRevisar");
+  });
+
   it("DOBLE CLIC (o dos cajeros a la vez): la segunda llamada es 200 ya_resuelto, no repite aviso, total ni auditoria", async () => {
     const t = await construir();
     const s = await t.solicitud();

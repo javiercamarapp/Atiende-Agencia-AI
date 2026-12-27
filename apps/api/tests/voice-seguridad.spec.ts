@@ -20,7 +20,7 @@ async function setup(envOverride: Partial<typeof TEST_ENV> = {}) {
   const propertyB = randomUUID();
   ctx.restaurantesRepo.seedBranch({ propertyId: propertyB, organizationId: ctx.organizationId, name: "Otra Sucursal", slug: "otra", status: "active", phone: null, address: null, lat: null, lng: null });
   const mint = async (callId: string, phone: string, headers: Record<string, string> = LEGACY, extra: Record<string, unknown> = { branch_slug: "fco-montejo" }) => {
-    const res = await app.request(`/v1/restaurantes/${ORG}/voice/call-token`, jsonRequestInit({ call_id: callId, caller_phone: phone, ...extra }, headers));
+    const res = await app.request(`/v1/restaurantes/${ORG}/voice/call-token`, jsonRequestInit({ call_id: callId, caller_phone: phone, telefono_verificado: true, ...extra }, headers));
     return { res, body: (await res.json()) as { call_token?: string; branch_slug?: string; expires_at?: string } };
   };
   return { ...ctx, app, deps, propertyB, mint };
@@ -79,12 +79,12 @@ describe("historial por telefono: el telefono sale del token, no del body", () =
     expect(res.status).toBe(401);
   });
 
-  it("camino legado (secreto global, sin token) sigue funcionando como antes", async () => {
+  it("el secreto global sin token tampoco consulta historial por telefono", async () => {
     const s = await setup();
     await s.restaurantesRepo.upsertCustomer(s.organizationId, "9992222222", "Beto");
     const res = await s.app.request(`/v1/restaurantes/${ORG}/customers/lookup`, jsonRequestInit({ phone: "9992222222" }, LEGACY));
-    expect(res.status).toBe(200);
-    expect((await res.json()) as { name?: string }).toMatchObject({ name: "Beto" });
+    expect(res.status).toBe(401);
+    expect(JSON.stringify(await res.json())).not.toContain("Beto");
   });
 });
 

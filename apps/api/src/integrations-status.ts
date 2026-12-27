@@ -162,19 +162,19 @@ export const INTEGRATIONS: readonly IntegrationDefinition[] = [
   },
 
 
-  // ---- Voz de restaurantes (Gemini 3.8 Live; respaldo cascada OpenRouter) ----
+  // ---- Voz de restaurantes (Gemini 3.8 Live; respaldo cascada v2) ----
   {
     id: "voz-gemini-live",
     nombre: "Voz de restaurantes — Gemini 3.8 Live (preview del panel)",
     habilita:
-      "Emisión de la sesión de preview de voz del panel (POST /v1/restaurantes/:propertyId/admin/voz/preview/sesion): GEMINI_API_KEY pide a Gemini un token efímero de un solo uso (la llave nunca sale del servidor) y VOICE_PREVIEW_TOKEN_SECRET (mínimo 16 caracteres, lo generas tú) firma el token propio ligado a organización+sucursal+sesión. Sin cualquiera de las dos, la ruta responde 503 \"voz no configurada\" (nunca un falso éxito); la configuración de voz y las conversaciones siguen disponibles. La escalera de voz de la plataforma (@atiende/voice-core) usa además OPENROUTER_API_KEY (la misma del texto, ver \"llm-openrouter\") para la cascada de respaldo STT -> LLM -> TTS cuando Gemini falla o no hay GEMINI_API_KEY.",
+      "Emisión de la sesión de preview de voz del panel (POST /v1/restaurantes/:propertyId/admin/voz/preview/sesion): GEMINI_API_KEY pide a Gemini un token efímero de un solo uso (la llave nunca sale del servidor) y VOICE_PREVIEW_TOKEN_SECRET (mínimo 16 caracteres, lo generas tú) firma el token propio ligado a organización+sucursal+sesión. Sin cualquiera de las dos, la ruta responde 503 \"voz no configurada\" (nunca un falso éxito); la configuración de voz y las conversaciones siguen disponibles. La escalera de voz de la plataforma (@atiende/voice-core) usa además OPENROUTER_API_KEY (la misma del texto, ver \"llm-openrouter\") para la cascada v2 cuando Gemini falla o no hay GEMINI_API_KEY.",
     variables: ["GEMINI_API_KEY", "VOICE_PREVIEW_TOKEN_SECRET"],
   },
   {
     id: "voz-cascada-v2",
     nombre: "Voz de restaurantes — cascada v2 en streaming (Deepgram STT y TTS + LLM por OpenRouter)",
     habilita:
-      "Escalón `cascada-v2` de la escalera de voz de la plataforma (@atiende/voice-core): Deepgram Nova-3 (STT en streaming por WebSocket) -> LLM por OpenRouter -> Deepgram Aura-2 (TTS en streaming, voz femenina mexicana). La corre el worker de voz (Fly) con UNA sola DEEPGRAM_API_KEY para el STT y el TTS, más OPENROUTER_API_KEY (ver \"llm-openrouter\"). Sin ella la escalera salta ese escalón y sigue con Gemini Live o la cascada de respaldo. VOZ_CASCADA_V2_HABILITADA es el interruptor (apagado por omisión): aunque exista la llave, el escalón no abre hasta que alguien lo encienda tras la prueba real (scripts/voz-cascada-v2-smoke).",
+      "Escalón `cascada-v2` de la escalera de voz de la plataforma (@atiende/voice-core): Deepgram Nova-3 (STT en streaming por WebSocket) -> LLM por OpenRouter -> Deepgram Aura-2 (TTS en streaming, voz femenina mexicana). La corre el worker de voz (Fly) con UNA sola DEEPGRAM_API_KEY para el STT y el TTS, más OPENROUTER_API_KEY (ver \"llm-openrouter\"). Sin ella la escalera salta ese escalón y sigue con Gemini Live. VOZ_CASCADA_V2_HABILITADA es el interruptor (apagado por omisión): aunque exista la llave, el escalón no abre hasta que alguien lo encienda tras la prueba real (scripts/voz-cascada-v2-smoke).",
     variables: ["DEEPGRAM_API_KEY", "VOZ_CASCADA_V2_HABILITADA"],
   },
   {
@@ -273,8 +273,10 @@ export const OPERATIONAL_ENV_VARS: readonly string[] = [
   "OPENROUTER_ZDR",
   // Tope diario de mediciones de ruta de pago (cifra; sin definir, 1,000).
   "GOOGLE_ROUTES_MAX_DIA",
-  // Certificado de la autoridad del proveedor de Postgres (publico): con el se comprueba el servidor al conectar. Opcional.
+  // Certificado de la autoridad del proveedor de Postgres (publico): sustituye a las raices de Supabase que ya van en el codigo. Opcional.
   "DATABASE_CA_CERT",
+  // Emergencia: "1" cifra sin comprobar al servidor (docs/runbooks/CERTIFICADO-DE-LA-BASE.md). Vacia en operacion normal.
+  "DATABASE_TLS_SIN_VERIFICAR",
   // Overrides de test/desarrollo únicamente (apuntan a un servidor OAuth falso
   // local en tests/support/fakeGoogleOAuth.ts) — con default a las URLs reales
   // de Google si se dejan vacías, ver apps/api/src/env.ts.

@@ -351,7 +351,7 @@ export interface VoiceCall {
 /** "Telefonia": emite el token de llamada con el caller ID que reporta la linea (nunca el modelo) y devuelve el agente guionado. */
 export async function startVoiceCall(stack: CicloStack, callerPhone: string, callId: string): Promise<VoiceCall> {
   const headers = { "content-type": "application/json", "x-atiende-tool-secret": E2E_SECRETS.voiceToolSecret };
-  const res = await fetch(stack.url(`/v1/restaurantes/${ORG_SLUG}/voice/call-token`), { method: "POST", headers, body: JSON.stringify({ call_id: callId, caller_phone: callerPhone, branch_slug: "fco-montejo" }) });
+  const res = await fetch(stack.url(`/v1/restaurantes/${ORG_SLUG}/voice/call-token`), { method: "POST", headers, body: JSON.stringify({ call_id: callId, caller_phone: callerPhone, telefono_verificado: true, branch_slug: "fco-montejo" }) });
   if (res.status !== 200) throw new Error(`call-token fallo: ${res.status} ${await res.text()}`);
   const { call_token: token } = (await res.json()) as { call_token: string };
   return {

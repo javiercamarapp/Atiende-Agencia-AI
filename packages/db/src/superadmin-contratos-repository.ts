@@ -64,6 +64,24 @@ export interface InsumosFacturacionRow {
   readonly eventosVoz: number;
 }
 
+/** Solicitud pendiente de acortar un contrato (0124): el contrato no cambia hasta que se aprueba. */
+export interface SolicitudFinContratoRow {
+  readonly id: string;
+  readonly contractId: string;
+  readonly organizationId: string;
+  readonly vigenteHasta: string;
+  readonly motivo: string;
+  readonly creadoPor: string;
+  readonly creadoPorCorreo: string | null;
+  readonly creadoEnMs: number;
+  /** Desde cuando puede aplicarla quien la pidio, si es el unico superadmin. */
+  readonly disponibleEnMs: number;
+  readonly venceEnMs: number;
+  /** Hay otro superadmin que pueda aprobarla: entonces quien la pidio no puede. */
+  readonly requiereSegundaPersona: boolean;
+}
+export type EstadoFinContrato = "executed" | "cancelled" | "expired";
+
 export interface ContratosRepository {
   /** CALLER (superadmin o finanzas). Historial de versiones, la mas reciente primero. */
   listVersions(callerId: string, organizationId: string | null, limit?: number): Promise<{ availability: CostosAvailability; versions: readonly ContratoVersionRow[] }>;
@@ -71,6 +89,12 @@ export interface ContratosRepository {
   createContract(callerId: string, organizationId: string, terminos: TerminosContratoInput): Promise<{ availability: CostosAvailability; contractId: string | null }>;
   /** CALLER (superadmin no restringido). Enmienda: version n+1. */
   amendContract(callerId: string, contractId: string, terminos: TerminosContratoInput): Promise<{ availability: CostosAvailability; version: number | null }>;
+  /** CALLER (superadmin no restringido). Pide acortar la vigencia: no cambia el contrato (0124). */
+  requestContractEnd(callerId: string, contractId: string, terminos: TerminosContratoInput): Promise<{ availability: CostosAvailability; requestId: string | null }>;
+  /** CALLER (superadmin no restringido). Aprueba (aplica la enmienda) o cancela una solicitud. */
+  resolveContractEnd(callerId: string, requestId: string, accion: "aprobar" | "cancelar"): Promise<{ availability: CostosAvailability; estado: EstadoFinContrato | null; version: number | null }>;
+  /** CALLER (superadmin o finanzas). Solicitudes pendientes. */
+  listContractEndRequests(callerId: string, organizationId: string | null): Promise<{ availability: CostosAvailability; solicitudes: readonly SolicitudFinContratoRow[] }>;
   /** CALLER. `mes` = `YYYY-MM`. `inputs: null` si no hay (organizacion inexistente o sin acceso). */
   getBillingInputs(callerId: string, organizationId: string, mes: string): Promise<{ availability: CostosAvailability; inputs: InsumosFacturacionRow | null }>;
 }
@@ -241,6 +265,64 @@ export class PostgresContratosRepository implements ContratosRepository {
     );
   }
 
+  requestContractEnd(callerId: string, contractId: string, terminos: TerminosContratoInput) {
+    return guarded(
+      this.db,
+      async () => {
+        const { rows } = await this.db.query<{ id: string }>(
+          `select core.superadmin_request_contract_end($1, $2, $3::date, $4::date, $5, $6, $7, $8, $9, $10, $11, $12, $13) as id;`,
+          [callerId, contractId, ...TERMINOS_ARGS(terminos)],
+        );
+        return { availability: "available" as const, requestId: rows[0]?.id ?? null };
+      },
+      () => ({ availability: "not_migrated" as const, requestId: null }),
+    );
+  }
+
+  resolveContractEnd(callerId: string, requestId: string, accion: "aprobar" | "cancelar") {
+    return guarded(
+      this.db,
+      async () => {
+        const { rows } = await this.db.query<{ estado: EstadoFinContrato; version: number | null }>(`select estado, version from core.superadmin_resolve_contract_end($1, $2, $3);`, [callerId, requestId, accion]);
+        return { availability: "available" as const, estado: rows[0]?.estado ?? null, version: rows[0]?.version ?? null };
+      },
+      () => ({ availability: "not_migrated" as const, estado: null, version: null }),
+    );
+  }
+
+  listContractEndRequests(callerId: string, organizationId: string | null) {
+    return guarded(
+      this.db,
+      async () => {
+        const { rows } = await this.db.query<{
+          id: string; contract_id: string; organization_id: string; vigente_hasta: string; motivo: string; creado_por: string; creado_por_email: string | null;
+          creado_en: string; disponible_en: string; vence_en: string; requiere_segunda_persona: boolean;
+        }>(
+          `select id, contract_id, organization_id, to_char(vigente_hasta, 'YYYY-MM-DD') as vigente_hasta, motivo, creado_por, creado_por_email, creado_en, disponible_en, vence_en, requiere_segunda_persona
+             from core.list_contract_end_requests_for_superadmin($1, $2);`,
+          [callerId, organizationId],
+        );
+        return {
+          availability: "available" as const,
+          solicitudes: rows.map((r): SolicitudFinContratoRow => ({
+            id: r.id,
+            contractId: r.contract_id,
+            organizationId: r.organization_id,
+            vigenteHasta: r.vigente_hasta,
+            motivo: r.motivo,
+            creadoPor: r.creado_por,
+            creadoPorCorreo: r.creado_por_email,
+            creadoEnMs: new Date(r.creado_en).getTime(),
+            disponibleEnMs: new Date(r.disponible_en).getTime(),
+            venceEnMs: new Date(r.vence_en).getTime(),
+            requiereSegundaPersona: r.requiere_segunda_persona === true,
+          })),
+        };
+      },
+      () => ({ availability: "not_migrated" as const, solicitudes: [] as readonly SolicitudFinContratoRow[] }),
+    );
+  }
+
   getBillingInputs(callerId: string, organizationId: string, mes: string) {
     return guarded(
       this.db,
@@ -283,6 +365,7 @@ export class InMemoryContratosRepository implements ContratosRepository {
   private readonly voz = new Map<string, { minutos: number; eventos: number }>();
   private readonly emails = new Map<string, string>();
   private readonly versions: ContratoVersionRow[] = [];
+  private readonly solicitudes: Array<{ fila: Omit<SolicitudFinContratoRow, "requiereSegundaPersona">; terminos: TerminosContratoInput; baseVersion: number; pendiente: boolean }> = [];
   constructor(private readonly clock: InMemoryClock = {}) {}
 
   private now(): number {
@@ -382,8 +465,61 @@ export class InMemoryContratosRepository implements ContratosRepository {
     return { availability: "available" as const, contractId };
   }
 
+  private acorta(contractId: string, hasta: string | null): boolean {
+    const ultima = this.versions.filter((v) => v.contractId === contractId).at(-1);
+    return ultima !== undefined && hasta !== null && (ultima.vigenteHasta === null || hasta < ultima.vigenteHasta);
+  }
+  private haySegundo(creador: string): boolean {
+    return [...this.superadmins].some((s) => s !== creador && !this.finanzas.has(s));
+  }
+
+  async requestContractEnd(callerId: string, contractId: string, t: TerminosContratoInput) {
+    this.requireWriter(callerId, "superadmin_request_contract_end");
+    const ultima = this.versions.filter((v) => v.contractId === contractId).at(-1);
+    if (!ultima) throw new SuperadminSeguridadError("el contrato no existe", "not_found");
+    this.validar(t);
+    if (!this.acorta(contractId, t.vigenteHasta)) throw new SuperadminSeguridadError("la enmienda no acorta el contrato", "invalid");
+    const vigenteHasta = t.vigenteHasta as string;
+    if (vigenteHasta < new Date(this.now() - 6 * 3_600_000).toISOString().slice(0, 10)) throw new SuperadminSeguridadError("el fin del contrato no puede ser anterior a hoy", "invalid");
+    if (this.solicitudes.some((s) => s.fila.contractId === contractId && s.pendiente && s.fila.venceEnMs > this.now())) throw new SuperadminSeguridadError("ya hay una solicitud pendiente para este contrato", "conflict");
+    const DIA = 24 * 3_600_000;
+    const fila = { id: randomUUID(), contractId, organizationId: ultima.organizationId, vigenteHasta, motivo: t.motivo.trim(), creadoPor: callerId, creadoPorCorreo: this.emails.get(callerId) ?? null, creadoEnMs: this.now(), disponibleEnMs: this.now() + DIA, venceEnMs: this.now() + 7 * DIA };
+    this.solicitudes.push({ fila, terminos: t, baseVersion: ultima.version, pendiente: true });
+    return { availability: "available" as const, requestId: fila.id };
+  }
+
+  async resolveContractEnd(callerId: string, requestId: string, accion: "aprobar" | "cancelar") {
+    this.requireWriter(callerId, "superadmin_resolve_contract_end");
+    const s = this.solicitudes.find((x) => x.fila.id === requestId);
+    if (!s) throw new SuperadminSeguridadError("la solicitud no existe", "not_found");
+    if (!s.pendiente) throw new SuperadminSeguridadError("la solicitud ya no esta pendiente", "conflict");
+    const cerrar = (estado: EstadoFinContrato, version: number | null) => {
+      s.pendiente = false;
+      return { availability: "available" as const, estado, version };
+    };
+    if (s.fila.venceEnMs <= this.now()) return cerrar("expired", null);
+    if (accion === "cancelar") return cerrar("cancelled", null);
+    if (s.fila.creadoPor === callerId) {
+      if (this.haySegundo(callerId)) throw new SuperadminSeguridadError("la aprueba otro superadmin, no quien la pidio", "forbidden");
+      if (s.fila.disponibleEnMs > this.now()) throw new SuperadminSeguridadError("todavia no pasan las 24 horas de espera", "conflict");
+    }
+    if (this.versions.filter((v) => v.contractId === s.fila.contractId).length !== s.baseVersion) throw new SuperadminSeguridadError("el contrato cambio despues de la solicitud; pidela otra vez", "conflict");
+    const r = this.enmendar(s.fila.creadoPor, s.fila.contractId, s.terminos);
+    return cerrar("executed", r.version);
+  }
+
+  async listContractEndRequests(callerId: string, organizationId: string | null) {
+    const visibles = this.superadmins.has(callerId) ? this.solicitudes.filter((s) => s.pendiente && s.fila.venceEnMs > this.now() && (organizationId === null || s.fila.organizationId === organizationId)) : [];
+    return { availability: "available" as const, solicitudes: visibles.map((s): SolicitudFinContratoRow => ({ ...s.fila, requiereSegundaPersona: this.haySegundo(s.fila.creadoPor) })) };
+  }
+
   async amendContract(callerId: string, contractId: string, t: TerminosContratoInput) {
     this.requireWriter(callerId, "superadmin_amend_contract");
+    if (this.acorta(contractId, t.vigenteHasta)) throw new SuperadminSeguridadError("acortar la vigencia de un contrato requiere la aprobacion de otro superadmin", "conflict");
+    return this.enmendar(callerId, contractId, t);
+  }
+
+  private enmendar(callerId: string, contractId: string, t: TerminosContratoInput) {
     const lista = this.versions.filter((v) => v.contractId === contractId);
     const ultima = lista[lista.length - 1];
     if (!ultima) throw new SuperadminSeguridadError("el contrato no existe", "not_found");

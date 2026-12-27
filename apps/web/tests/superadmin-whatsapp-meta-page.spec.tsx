@@ -158,6 +158,30 @@ describe("SuperAdminWhatsappMetaPage", () => {
   });
 });
 
+describe("numero de toda la cuenta", () => {
+  it("sin la llave de credenciales se ven los numeros y se asigna uno a la cuenta", async () => {
+    let enviado: unknown = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string, init?: RequestInit) => {
+        if (init?.method === "PUT" && url.endsWith("/numeros")) {
+          enviado = JSON.parse(String(init.body));
+          return json({ asignado: true });
+        }
+        return json({ ...DATOS, disponible: false, motivo: "sin_llave", credenciales: [] });
+      }),
+    );
+    const r = montar();
+    await esperar();
+    const botones = [...r.container.querySelectorAll("button")].filter((b) => b.textContent?.includes("Asignar"));
+    click(botones.at(-1)!);
+    changeValue(document.body.querySelector("#wa-meta-phone-number-id") as HTMLInputElement, "5550003");
+    await submitForm(document.body.querySelector("#form-whatsapp-meta") as HTMLFormElement);
+    await esperar();
+    expect(enviado).toEqual({ phoneNumberId: "5550003", credencialId: null, propertyId: null, numeroDeCuenta: true });
+  });
+});
+
 describe("mensajes que Meta debe aprobar", () => {
   const PLANTILLA = {
     nombre: "pedido_en_camino", categoria: "UTILITY", titulo: "Su pedido va en camino", cuando: "Cuando sale el repartidor.", vistaPrevia: "Su pedido con folio 1234 ya salió.",

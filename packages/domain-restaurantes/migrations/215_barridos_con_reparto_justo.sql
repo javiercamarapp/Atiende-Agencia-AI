@@ -161,7 +161,8 @@ begin
                select 1 from restaurantes.solicitud_aprobacion s
                  join restaurantes.orders o on o.id = s.order_id
                 where s.organization_id = h.organization_id and s.estado = 'pendiente' and s.tipo = 'pedido_grande'
-                  and right(regexp_replace(o.customer_phone, '\D', '', 'g'), 10) = right(regexp_replace(c.phone, '\D', '', 'g'), 10)
+                  and regexp_replace(regexp_replace(o.customer_phone, '[^0-9+]', '', 'g'), '^[+]?(52|521)(?=[0-9]{10}$)', '')
+                      = regexp_replace(regexp_replace(c.phone, '[^0-9+]', '', 'g'), '^[+]?(52|521)(?=[0-9]{10}$)', '')
              )
           ) d
          where d.ultima_humana <= p_ahora - make_interval(mins => d.mins)

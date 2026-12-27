@@ -11,7 +11,7 @@ export async function createOrderViaTools(s: Stack, phone: string, branch: keyof
     items.push({ product_id: id, product_name: i.name, requested_quantity: i.qty, ...(i.tortilla ? { tortilla: i.tortilla } : {}) });
   }
   const callId = `call-qa-setup-${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
-  const t = await (await fetch(`${s.api}/v1/restaurantes/${org}/voice/call-token`, { method: "POST", headers: H, body: JSON.stringify({ call_id: callId, caller_phone: phone, branch_slug: SL[branch] }) })).json();
+  const t = await (await fetch(`${s.api}/v1/restaurantes/${org}/voice/call-token`, { method: "POST", headers: H, body: JSON.stringify({ call_id: callId, caller_phone: phone, telefono_verificado: true, branch_slug: SL[branch] }) })).json();
   const hdr = { ...H, "x-atiende-call-token": t.call_token };
   const canal = opts.canal ?? "recoger";
   const q = await fetch(`${s.api}/v1/restaurantes/${org}/orders/quote`, { method: "POST", headers: hdr, body: JSON.stringify({ branch_slug: SL[branch], canal, ...(canal === "domicilio" ? { colonia_entrega: "García Lavín (Victory Platz)" } : {}), items, payment_method: "efectivo" }) });

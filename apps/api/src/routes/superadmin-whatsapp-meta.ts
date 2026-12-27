@@ -7,7 +7,7 @@
 //   POST /superadmin/organizaciones/:id/whatsapp-meta/credenciales                 registrar una app de Meta (step-up MFA)
 //   PUT  /superadmin/organizaciones/:id/whatsapp-meta/credenciales/:cid            rotar secreto, token, verify token o etiqueta (step-up)
 //   POST /superadmin/organizaciones/:id/whatsapp-meta/credenciales/:cid/revocar    revocar: borra los sobres y libera sus numeros (step-up)
-//   PUT  /superadmin/organizaciones/:id/whatsapp-meta/numeros                      asignar numero -> sucursal y credencial (step-up)
+//   PUT  /superadmin/organizaciones/:id/whatsapp-meta/numeros                      asignar numero -> sucursal (o toda la cuenta) y credencial (step-up)
 //
 // Autenticacion, gateo de superadmin, zona CFO y step-up montados una vez en routes/superadmin.ts sobre `/superadmin/*`; la autoridad
 // real sigue en SQL (caller-binding + superadmin no restringido; bitacora append-only core.whatsapp_meta_evento). Los secretos son de
@@ -21,7 +21,7 @@ import { rateLimit } from "@atiende/core-ratelimit";
 import { MetaGraphReadError, motivoPlantillaMeta } from "@atiende/whatsapp-gateway";
 import { Errors } from "../errors.ts";
 import { requestActor } from "../http-security.ts";
-import { aadCredencialMeta, asignarNumero, hashVerifyToken, listarParaSuperadmin, registrarAccionPlantillas, registrarCredencial, revocarCredencial, rotarCredencial } from "../whatsapp-credenciales/index.ts";
+import { aadCredencialMeta, asignarNumero, asignarNumeroDeCuenta, hashVerifyToken, listarParaSuperadmin, registrarAccionPlantillas, registrarCredencial, revocarCredencial, rotarCredencial } from "../whatsapp-credenciales/index.ts";
 import type { ResultadoEscritura, WhatsAppMetaDeps } from "../whatsapp-credenciales/index.ts";
 import type { AppDeps } from "../deps.ts";
 import { cuentasDeOrganizacion, ponerAlDia, registrarWaba } from "../mensajeria/alta-plantillas.ts";
@@ -34,6 +34,8 @@ export const PLANTILLAS_NO_MIGRADA = "Mandar mensajes a revisión desde aquí to
 export const PLANTILLAS_SIN_CUENTA = "Esta cuenta todavía no conecta un número de WhatsApp: al conectarlo, sus mensajes se mandan solos a revisión.";
 export const PLANTILLAS_SIN_REGISTRAR = "Primero usa «Mandar a revisión las que faltan»: Atiende aún no sigue los mensajes de esta cuenta.";
 export const WHATSAPP_META_NO_MIGRADA = "Las credenciales de Meta por organización todavía no están disponibles en esta base (falta aplicar la migración 0090_whatsapp_credenciales_meta).";
+
+export const NUMERO_DE_CUENTA_NO_MIGRADO = "Asignar un número para toda la cuenta todavía no está disponible en esta base (falta aplicar la migración 206_numero_de_cuenta_por_superadmin).";
 
 const MUTACION_RATE_LIMIT = { max: 30, windowMs: 5 * 60_000 } as const;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -124,9 +126,10 @@ export function superadminWhatsappMetaRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
 
   app.get(ruta, async (c) => {
     const organizationId = orgDe(c);
-    if (!deps.whatsappMeta) return c.json({ disponible: false, motivo: "sin_llave", mensaje: WHATSAPP_META_SIN_LLAVE, credenciales: [], numeros: [] });
     const callerId = c.get("userId");
     const r = await deps.engine.withAppSession({ userId: callerId }, (db) => listarParaSuperadmin(db, callerId, organizationId));
+    // Sin la llave no hay credenciales propias, pero los numeros de la app de Atiende se siguen asignando desde aqui.
+    if (!deps.whatsappMeta) return c.json({ disponible: false, motivo: "sin_llave", mensaje: WHATSAPP_META_SIN_LLAVE, credenciales: [], numeros: r.disponible ? r.numeros : [] });
     if (!r.disponible) return c.json({ disponible: false, motivo: "no_migrada", mensaje: WHATSAPP_META_NO_MIGRADA, credenciales: [], numeros: [] });
     return c.json({ disponible: true, credenciales: r.credenciales, numeros: r.numeros });
   });
@@ -289,20 +292,28 @@ export function superadminWhatsappMetaRoutes(deps: AppDeps): Hono<CoreAuthHonoEn
 
   app.put(`${ruta}/numeros`, async (c) => {
     const organizationId = orgDe(c);
-    const meta = metaDe(deps);
     await limitar(c);
-    const raw = (await c.req.json().catch(() => ({}))) as { readonly phoneNumberId?: unknown; readonly credencialId?: unknown; readonly propertyId?: unknown };
+    const raw = (await c.req.json().catch(() => ({}))) as { readonly phoneNumberId?: unknown; readonly credencialId?: unknown; readonly propertyId?: unknown; readonly numeroDeCuenta?: unknown };
     const phoneNumberId = texto(raw.phoneNumberId) ?? "";
     if (!ID_META_RE.test(phoneNumberId)) throw Errors.validation("El phone_number_id son solo dígitos (5 a 32), como lo muestra Meta en Configuración de la API.");
     const credencialId = raw.credencialId === null || raw.credencialId === undefined || raw.credencialId === "" ? null : texto(raw.credencialId) ?? "";
     if (credencialId !== null && !UUID_RE.test(credencialId)) throw Errors.validation("La credencial no es válida.");
     const propertyId = raw.propertyId === null || raw.propertyId === undefined || raw.propertyId === "" ? null : texto(raw.propertyId) ?? "";
     if (propertyId !== null && !UUID_RE.test(propertyId)) throw Errors.validation("La sucursal no es válida.");
+    const numeroDeCuenta = raw.numeroDeCuenta === true;
+    if (numeroDeCuenta && propertyId !== null) throw Errors.validation("Elige una sucursal o toda la cuenta, no las dos.");
+    if (credencialId !== null) metaDe(deps);
     const callerId = c.get("userId");
-    const r = await deps.engine.withAppSession({ userId: callerId }, (db) => asignarNumero(db, { callerId, organizationId, phoneNumberId, credencialId, propertyId }));
-    exigirOk(r);
-    meta.resolutor.invalidar();
-    return c.json({ asignado: true, phoneNumberId, credencialId, propertyId });
+    // Las dos escrituras van juntas: si la segunda no se puede, `exigirOk` lanza y la primera se revierte.
+    await deps.engine.withAppSession({ userId: callerId }, async (db) => {
+      exigirOk(await asignarNumero(db, { callerId, organizationId, phoneNumberId, credencialId, propertyId }));
+      if (!numeroDeCuenta) return;
+      const r = await asignarNumeroDeCuenta(db, { callerId, organizationId, phoneNumberId });
+      if (r.estado === "no_migrada") throw Errors.serviceUnavailable(NUMERO_DE_CUENTA_NO_MIGRADO);
+      exigirOk(r);
+    });
+    deps.whatsappMeta?.resolutor.invalidar();
+    return c.json({ asignado: true, phoneNumberId, credencialId, propertyId, numeroDeCuenta });
   });
 
   return app;

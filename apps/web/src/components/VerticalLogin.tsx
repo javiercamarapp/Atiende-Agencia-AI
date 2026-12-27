@@ -7,7 +7,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { BarChart3, Mail, MessageCircle, Truck } from "lucide-react";
 import { AtiendeMark, AtiendeWordmark, FormField, GoogleIcon, Input, cn, leerIdioma, useI18n } from "@atiende/ui";
 import { iniciarMagicLink, mensajeGoogleError, mensajeMagicLinkError, urlIniciarGoogleLogin, verificarGoogleConfigurado } from "../lib/google-auth.ts";
-import { decideLandingPath, readPersistedSession } from "../lib/auth-client.ts";
+import { decideLandingPath, marcarEntradaPedida, readPersistedSession } from "../lib/auth-client.ts";
 import type { LoginSession } from "../lib/auth-client.ts";
 import { esCorreoValido, type VerticalLoginProps } from "./login-comun.ts";
 import { copiaLogin } from "./login-copia.ts";
@@ -90,6 +90,7 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
 
   function irAGoogle() {
     if (!googleHabilitado) return;
+    marcarEntradaPedida(window.localStorage);
     window.location.href = urlIniciarGoogleLogin(apiBaseUrl, vertical);
   }
 
@@ -112,6 +113,7 @@ function FormularioAcceso({ sesion, apiBaseUrl, vertical, nombre, descripcion, p
         setErrorEnvio(resultado.error ?? tr("No se pudo enviar el enlace. Intenta de nuevo.", "We couldn’t send the link. Try again."));
         return;
       }
+      marcarEntradaPedida(window.localStorage);
       setEnviadoA(correo.trim());
       const t = Date.now();
       setAhora(t);

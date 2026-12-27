@@ -7,6 +7,7 @@ export { InMemoryVozRepository } from "./in-memory-voz-repository.ts";
 export { firmarPreviewToken, verificarPreviewToken, PREVIEW_TOKEN_TTL_MAX_SEGUNDOS, PREVIEW_TOKEN_TTL_POR_DEFECTO_SEGUNDOS } from "./preview-token.ts";
 export type { PreviewTokenPayload, PreviewTokenEntrada, PreviewTokenVerificacion } from "./preview-token.ts";
 export { redactarTranscripcion } from "./transcripcion.ts";
+export { confirmaDatoDelCliente, INTENTOS_DATO_POR_LLAMADA, INTENTOS_DATO_POR_TELEFONO_AL_DIA, MAX_DATO_CHARS } from "./dato-del-cliente.ts";
 export { VozNoConfiguradaError, VozProveedorError } from "./provider.ts";
 export type { VoiceAgentProvider, VozSalud, VozSesionPreviewEntrada, VozSesionPreviewProveedor } from "./provider.ts";
 export { GeminiLiveProvider, GEMINI_LIVE_MODELO } from "./gemini-live-provider.ts";

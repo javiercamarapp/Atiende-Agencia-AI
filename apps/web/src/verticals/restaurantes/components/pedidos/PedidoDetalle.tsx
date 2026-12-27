@@ -5,12 +5,12 @@
 // repartidor externo (RepartoExterno) en pedidos que no son para recoger. Entrega a domicilio: mapa real de origen, destino y repartidor (MapaEntrega).
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowLeft, Banknote, Bike, Clock, CreditCard, Globe, History, MapPin, MessageCircle, Mic, Navigation, Phone, ShoppingCart, StickyNote, Store, Truck, User, UserCheck, Wallet } from "lucide-react";
-import { Button, DataTable, RegionCargando, RielPedido, StatusBadge, cn, formatMoney, statusTone, useT } from "@atiende/ui";
+import { Button, Callout, DataTable, RegionCargando, RielPedido, StatusBadge, cn, formatMoney, notify, statusTone, useT } from "@atiende/ui";
 import type { Clave, Traductor } from "@atiende/ui";
 import { restaurantesComun } from "@atiende/ui/i18n/restaurantes/comun";
 import { restaurantesPedidos } from "@atiende/ui/i18n/restaurantes/pedidos";
 import { fechaAnioHoraEsMx, fechaCortaHoraEsMx, hora24EsMx } from "../../../../lib/formato-fecha.ts";
-import { etiquetaVenta, fetchOrder, fetchOrders, fetchOrigenPedido, ORDER_STATUS_LABELS } from "../../lib/orders-client.ts";
+import { etiquetaVenta, fetchOrder, fetchOrders, fetchOrigenPedido, marcarEnvioRevisado, ORDER_STATUS_LABELS } from "../../lib/orders-client.ts";
 import type { OrderItem, OrderSummary, OrigenPedidoWire } from "../../lib/orders-client.ts";
 import type { RepartidorMember } from "../../lib/staff-client.ts";
 import { RepartoExterno } from "./RepartoExterno.tsx";
@@ -83,9 +83,10 @@ export interface PedidoDetalleProps {
   readonly onHistorial: (order: OrderSummary) => void;
   /** Se verificó o se rechazó la transferencia: la lista de atrás se vuelve a pedir. */
   readonly onTransferencia?: () => void;
+  readonly onEnvioRevisado?: () => void;
 }
 
-export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartidores, onVolver, onSelect, onHistorial, onTransferencia }: PedidoDetalleProps) {
+export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartidores, onVolver, onSelect, onHistorial, onTransferencia, onEnvioRevisado }: PedidoDetalleProps) {
   const t = useT(restaurantesComun, restaurantesPedidos);
   const [detalle, setDetalle] = useState<OrderSummary | null>(null);
   const [cargando, setCargando] = useState(true);
@@ -149,6 +150,20 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
     setDetalle((d) => (d && d.id === order.id ? { ...d, pagoTransferenciaEstado: estado } : d));
     onTransferencia?.();
   });
+
+  const [guardandoEnvio, setGuardandoEnvio] = useState(false);
+  async function envioRevisado(order: OrderSummary) {
+    setGuardandoEnvio(true);
+    try {
+      await marcarEnvioRevisado(fetch, apiBaseUrl, token, propertyId, order.id);
+      setDetalle((d) => (d && d.id === order.id && d.envio ? { ...d, envio: { ...d.envio, porRevisar: false } } : d));
+      onEnvioRevisado?.();
+    } catch (err) {
+      notify.error(err instanceof Error ? err.message : t("restaurantes.pedidos.detalle.envioRevisadoError"));
+    } finally {
+      setGuardandoEnvio(false);
+    }
+  }
 
   const repartidor = detalle?.assignedRepartidorId ? repartidores?.find((r) => r.id === detalle.assignedRepartidorId) : undefined;
 
@@ -301,6 +316,15 @@ export function PedidoDetalle({ apiBaseUrl, token, propertyId, orderId, repartid
                 </div>
               </div>
             </div>
+
+            {detalle.envio?.porRevisar && (
+              <Callout tone="warning" titulo={t("restaurantes.pedidos.detalle.envioPorRevisar")}>
+                <p className="m-0">{t("restaurantes.pedidos.detalle.envioPorRevisarAyuda")}</p>
+                <Button type="button" size="sm" variant="outline" className="mt-2" loading={guardandoEnvio} onClick={() => void envioRevisado(detalle)}>
+                  {t("restaurantes.pedidos.detalle.envioRevisado")}
+                </Button>
+              </Callout>
+            )}
 
             {detalle.notes && (
               <div className="flex items-start gap-2 sub">
