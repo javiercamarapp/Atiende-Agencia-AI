@@ -218,7 +218,8 @@ describe("GET .../plantillas (solo lectura)", () => {
     const deps = {
       env: {},
       engine: { withAppSession: async (_c: unknown, fn: (db: typeof session) => Promise<unknown>) => fn(session) },
-      ...(opts.sinLlave ? {} : { whatsappMeta: { resolutor: { todas: async () => { if (opts.falla) throw new Error("base caida"); return opts.credenciales ?? []; } }, leerPlantillas } }),
+      ...(opts.sinLlave ? {} : { whatsappMeta: { resolutor: { todas: async () => { if (opts.falla) throw new Error("base caida"); return opts.credenciales ?? []; } } } }),
+      plantillasMeta: { listar: leerPlantillas, crear: vi.fn() },
     } as unknown as AppDeps;
     const app = new Hono<CoreAuthHonoEnv>();
     app.use("*", async (c, next) => {
