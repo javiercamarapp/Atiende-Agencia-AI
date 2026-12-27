@@ -4,8 +4,9 @@
 // servidor). Sin horario cargado se dice tal cual.
 import { useEffect, useState } from "react";
 import { Lock } from "lucide-react";
-import { Button, CargandoLogo, EstadoError, EstadoVacio, PageContainer, PageHeader, useT } from "@atiende/ui";
+import { Button, CargandoLogo, EstadoError, EstadoVacio, FilasEje, PageContainer, PageHeader, Rejilla, Tarjeta, useT, type FilaEje } from "@atiende/ui";
 import { restaurantesEnVivo } from "@atiende/ui/i18n/restaurantes/enVivo";
+import { restaurantesSucursales } from "@atiende/ui/i18n/restaurantes/sucursales";
 import type { RestaurantesShellContext } from "../RestaurantesShell.tsx";
 import { NOMBRES_DIAS, fetchPoliticaSucursal, fetchPuentes, type Puente, type TurnoHorario } from "../lib/modelo-pm-client.ts";
 import { etiquetaFecha as fechaPuente } from "../cfo/filtros-url.ts";
@@ -20,6 +21,33 @@ export function turnosDelDia(horario: readonly TurnoHorario[], dia: number): rea
   return horario.filter((h) => h.dias.includes(dia)).slice().sort((a, b) => a.abre.localeCompare(b.abre));
 }
 
+/** "HH:MM" -> horas del dia (13.5). */
+const enHoras = (hora: string): number => {
+  const [h, m] = hora.split(":").map(Number);
+  return (h ?? 0) + (m ?? 0) / 60;
+};
+const cruza = (t: TurnoHorario): boolean => t.cierra <= t.abre;
+
+/** La semana sobre un eje de 0 a 24 h (puro: con test). Lo que pasa de medianoche se dibuja donde ocurre: al inicio del dia siguiente. */
+export function filasDeSemana(horario: readonly TurnoHorario[], hoy: number, textos: { readonly cerrado: string; readonly nombre: (dia: number) => string }): readonly FilaEje[] {
+  return ORDEN_DIAS.map((dia) => {
+    const turnos = turnosDelDia(horario, dia);
+    const deAyer = turnosDelDia(horario, (dia + 6) % 7).filter((h) => cruza(h) && enHoras(h.cierra) > 0);
+    const tono = dia === hoy ? "acento" : "suave";
+    return {
+      id: String(dia),
+      etiqueta: textos.nombre(dia),
+      texto: turnos.length === 0 ? textos.cerrado : turnos.map((h) => `${h.abre}–${h.cierra}${cruza(h) ? " +1" : ""}`).join(", "),
+      resaltada: dia === hoy,
+      tramos: [
+        ...deAyer.map((h) => ({ desde: 0, hasta: enHoras(h.cierra), tono: "suave" as const })),
+        ...turnos.map((h) => ({ desde: enHoras(h.abre), hasta: cruza(h) ? 24 : enHoras(h.cierra), tono: tono as "acento" | "suave" })),
+      ],
+    };
+  });
+}
+const CORTES = [0, 6, 12, 18, 24].map((h) => ({ valor: h, texto: `${h} h` }));
+
 /** Puentes de la sucursal que aun no terminan, por fecha (puro: con test). `hoy` = AAAA-MM-DD. */
 export function puentesProximos(puentes: readonly Puente[], branchId: string, hoy: string): readonly Puente[] {
   return puentes.filter((p) => p.branchId === branchId && p.fechaHasta >= hoy).slice().sort((a, b) => a.fechaDesde.localeCompare(b.fechaDesde));
@@ -33,7 +61,7 @@ function hoyLocal(): string {
 type Estado = { readonly fase: "cargando" } | { readonly fase: "error"; readonly mensaje: string } | { readonly fase: "ok"; readonly horario: readonly TurnoHorario[] | null; readonly puentes: readonly Puente[] };
 
 export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucursal }: RestaurantesShellContext) {
-  const t = useT(restaurantesEnVivo);
+  const t = useT(restaurantesEnVivo, restaurantesSucursales);
   const gestion = GESTION.has(role);
   const [estado, setEstado] = useState<Estado>({ fase: "cargando" });
   const [vuelta, setVuelta] = useState(0);
@@ -64,7 +92,6 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
             <Button
               type="button"
               variant={editando ? "outline" : "default"}
-              size="sm"
               onClick={() => {
                 if (editando) setVuelta((n) => n + 1);
                 setEditando((e) => !e);
@@ -80,59 +107,48 @@ export function HorariosPage({ apiBaseUrl, token, propertyId, role, nombreSucurs
       {gestion && estado.fase === "error" ? <EstadoError titulo={t("restaurantes.enVivo.horarios.error")} mensaje={estado.mensaje} onReintentar={() => setVuelta((n) => n + 1)} /> : null}
       {gestion && estado.fase === "ok" ? (
         <>
-          <section aria-label={t("restaurantes.enVivo.horarios.semana")} className="flex flex-col gap-2">
-            {estado.horario === null || estado.horario.length === 0 ? (
-              <EstadoVacio variante="fila" compacto mensaje={t("restaurantes.enVivo.horarios.sinHorario")} />
-            ) : (
-              <ol className="m-0 grid list-none grid-cols-2 gap-2 p-0 sm:grid-cols-4 min-[1100px]:grid-cols-7 at-escalon" data-testid="horarios-semana">
-                {ORDEN_DIAS.map((dia) => {
-                  const turnos = turnosDelDia(estado.horario ?? [], dia);
-                  const esHoy = dia === hoyDia;
-                  return (
-                    <li
-                      key={dia}
-                      aria-current={esHoy ? "date" : undefined}
-                      className={`flex min-h-20 flex-col gap-1 rounded-2xl border bg-card p-3 ${esHoy ? "border-action" : "border-border"}`}
-                    >
-                      <span className="flex min-h-6 items-center justify-between text-xs font-semibold text-muted-foreground">
-                        {NOMBRES_DIAS[dia]}
-                        {esHoy ? <span className="rounded-full bg-soft px-2 py-0.5 text-primary-ink normal-case tracking-normal">{t("restaurantes.enVivo.horarios.hoy")}</span> : null}
-                      </span>
-                      {turnos.length === 0 ? (
-                        <span className="text-sm text-muted-foreground">{t("restaurantes.enVivo.horarios.cerrado")}</span>
-                      ) : (
-                        turnos.map((h, i) => (
-                          <span key={i} className="text-base font-semibold tabular-nums text-foreground">
-                            {h.abre}–{h.cierra}
-                            {h.cierra <= h.abre ? <sup title={t("restaurantes.enVivo.horarios.cruza")} className="ml-0.5 text-xs font-normal text-muted-foreground">+1</sup> : null}
-                          </span>
-                        ))
-                      )}
-                    </li>
-                  );
-                })}
-              </ol>
-            )}
-          </section>
-          <section aria-label={t("restaurantes.enVivo.horarios.puentes")} className="flex flex-col gap-2 card p-[18px]">
-            <h2 className="sec-t">{t("restaurantes.enVivo.horarios.puentes")}</h2>
-            {puentesProximos(estado.puentes, propertyId, hoy).length === 0 ? (
-              <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.enVivo.horarios.sinPuentes")}</p>
-            ) : (
-              <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid="horarios-puentes">
-                {puentesProximos(estado.puentes, propertyId, hoy).map((p) => (
-                  <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 px-1 py-1 text-sm">
-                    <span className="font-semibold tabular-nums text-foreground">
-                      {p.fechaDesde === p.fechaHasta ? fechaPuente(p.fechaDesde) : t("restaurantes.enVivo.horarios.rango", { desde: fechaPuente(p.fechaDesde), hasta: fechaPuente(p.fechaHasta) })}
-                    </span>
-                    <span className="text-muted-foreground">
-                      {[p.horario.length === 0 ? t("restaurantes.enVivo.horarios.puenteCerrado") : p.horario.map((h) => `${h.abre}–${h.cierra}`).join(", "), p.motivo].filter(Boolean).join(" · ")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </section>
+          {estado.horario === null || estado.horario.length === 0 ? (
+            <Tarjeta etiqueta={t("restaurantes.enVivo.horarios.semana")}>
+              <EstadoVacio imagen="reloj" titulo={t("restaurantes.sucursales.horarios.siempreAbierta")} mensaje={t("restaurantes.sucursales.horarios.sinHorario")} />
+            </Tarjeta>
+          ) : null}
+          <Rejilla cols="g21" className={estado.horario?.length ? undefined : "!grid-cols-1"}>
+            {estado.horario?.length ? (
+              <Tarjeta titulo={t("restaurantes.enVivo.horarios.semana")}>
+                <div data-testid="horarios-semana">
+                  <FilasEje
+                    aria={t("restaurantes.sucursales.horarios.eje")}
+                    min={0}
+                    max={24}
+                    cortes={CORTES}
+                    filas={filasDeSemana(estado.horario, hoyDia, {
+                      cerrado: t("restaurantes.enVivo.horarios.cerrado"),
+                      nombre: (d) => (d === hoyDia ? t("restaurantes.sucursales.horarios.diaHoy", { dia: NOMBRES_DIAS[d]! }) : NOMBRES_DIAS[d]!),
+                    })}
+                  />
+                  {estado.horario.some(cruza) ? <p className="mb-0 mt-3 text-xs text-muted-foreground">{t("restaurantes.sucursales.horarios.notaCruza")}</p> : null}
+                </div>
+              </Tarjeta>
+            ) : null}
+            <Tarjeta titulo={t("restaurantes.enVivo.horarios.puentes")}>
+                {puentesProximos(estado.puentes, propertyId, hoy).length === 0 ? (
+                  <p className="m-0 text-ui text-muted-foreground">{t("restaurantes.enVivo.horarios.sinPuentes")}</p>
+                ) : (
+                  <ul className="m-0 flex list-none flex-col gap-1 p-0" data-testid="horarios-puentes">
+                    {puentesProximos(estado.puentes, propertyId, hoy).map((p) => (
+                      <li key={p.id} className="flex flex-wrap items-baseline justify-between gap-2 py-1 text-sm">
+                        <span className="font-semibold tabular-nums text-foreground">
+                          {p.fechaDesde === p.fechaHasta ? fechaPuente(p.fechaDesde) : t("restaurantes.enVivo.horarios.rango", { desde: fechaPuente(p.fechaDesde), hasta: fechaPuente(p.fechaHasta) })}
+                        </span>
+                        <span className="text-muted-foreground">
+                          {[p.horario.length === 0 ? t("restaurantes.enVivo.horarios.puenteCerrado") : p.horario.map((h) => `${h.abre}–${h.cierra}`).join(", "), p.motivo].filter(Boolean).join(" · ")}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+            </Tarjeta>
+          </Rejilla>
           {editando ? <ReglasSucursal apiBaseUrl={apiBaseUrl} token={token} propertyId={propertyId} branchId={propertyId} /> : null}
         </>
       ) : null}
