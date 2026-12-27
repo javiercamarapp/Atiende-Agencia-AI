@@ -8,8 +8,8 @@
 // rechaza, solo esa columna queda en blanco. Base sin la migracion 0052: aviso honesto y las columnas nuevas en "—".
 // Un solo <h1> (PageHeader). La barra de pagina (icono + nombre) la pone el shell.
 import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
-import { DoorOpen, FileText } from "lucide-react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { DoorOpen } from "lucide-react";
 import {
   Button,
   Callout,
@@ -35,6 +35,7 @@ import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { superadminOrganizaciones } from "@atiende/ui/i18n/superadmin/organizaciones";
 import { superadminPaginas } from "@atiende/ui/i18n/superadmin/paginas";
 import { fetchJson } from "../lib/fetch-json.ts";
+import { LogosCuenta, useTextoSucursales } from "../components/LogosCuenta.tsx";
 import { TablaConsola } from "../components/TablaConsola.tsx";
 import { ORG_STATUS_TONES } from "../lib/status-tones.ts";
 import { NOMBRE_ESTADO_ORG, entero, mxn, usd } from "../lib/organizaciones.ts";
@@ -74,6 +75,8 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
   const tab = pestanaCuentas(params.get("tab"));
   const [resumen, setResumen] = useState<Carga<RespuestaResumen>>({ estado: "cargando" });
   const [margen, setMargen] = useState<Carga<RespuestaMargen>>({ estado: "cargando" });
+  const navigate = useNavigate();
+  const textoSucursales = useTextoSucursales();
   const { entrar, dialogo } = useEntrarOrganizacion(apiBaseUrl, token);
 
   const cargar = useCallback(async () => {
@@ -104,25 +107,25 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
   // Sin margen en ninguna cuenta la columna seria una fila de «—»: se omite y el aviso de arriba dice por que.
   const hayMargen = filas.some((f) => margenDe(f.id)?.valor != null);
 
-  // Primero la que mas gasta en IA; sin dato, al final. La barra de la celda compara contra la mayor.
-  const ordenadas = [...filas].sort((a, b) => (b.costoIa30dUsd.valor ?? -1) - (a.costoIa30dUsd.valor ?? -1));
+  // Primero la que pide mano (un pago antes que un plan); luego la que mas gasta en IA; sin dato, al final. La barra de la celda compara contra la mayor.
+  const urgencia = (f: FilaOrganizacion) => (f.pideMano === "pago_pendiente" ? 2 : f.pideMano === "sin_plan" ? 1 : 0);
+  const ordenadas = [...filas].sort((a, b) => urgencia(b) - urgencia(a) || (b.costoIa30dUsd.valor ?? -1) - (a.costoIa30dUsd.valor ?? -1));
   const costoMayor = Math.max(0, ...filas.map((f) => f.costoIa30dUsd.valor ?? 0));
-  const estado = (f: FilaOrganizacion) => <StatusBadge tone={statusTone(ORG_STATUS_TONES, f.estado)}>{NOMBRE_ESTADO_ORG[f.estado] ?? f.estado}</StatusBadge>;
-  const acciones = (f: FilaOrganizacion) => (
-    <span className="inline-flex items-center justify-end gap-1.5">
-      <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => entrar({ id: f.id, nombre: f.nombre })}>
-        <DoorOpen className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-        {t("superadmin.comun.entrar")}
-        <span className="sr-only"> {t("superadmin.comun.srA", { nombre: f.nombre })}</span>
-      </Button>
-      <Button asChild variant="outline" size="sm" className="gap-1.5">
-        <Link to={`/superadmin/organizaciones/${f.id}`}>
-          <FileText className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-          {t("superadmin.organizaciones.ficha")}
-          <span className="sr-only"> {t("superadmin.organizaciones.srDe", { nombre: f.nombre })}</span>
-        </Link>
-      </Button>
+  const pide = (f: FilaOrganizacion) => (f.pideMano ? <StatusBadge tone={f.pideMano === "pago_pendiente" ? "danger" : "warning"}>{t(`superadmin.organizaciones.pide.${f.pideMano}`)}</StatusBadge> : null);
+  // «Activa» y «Prueba» son lo normal: van en gris. Una cuenta suspendida si se marca.
+  const estado = (f: FilaOrganizacion) => (
+    <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+      {f.estado === "suspended" ? <StatusBadge tone={statusTone(ORG_STATUS_TONES, f.estado)}>{NOMBRE_ESTADO_ORG[f.estado] ?? f.estado}</StatusBadge> : <span className="text-muted-foreground">{NOMBRE_ESTADO_ORG[f.estado] ?? f.estado}</span>}
+      {pide(f)}
     </span>
+  );
+  const abrirFicha = (f: FilaOrganizacion) => navigate(`/superadmin/organizaciones/${f.id}`);
+  const acciones = (f: FilaOrganizacion) => (
+    <Button type="button" variant="outline" size="sm" className="gap-1.5 max-md:min-h-11" onClick={() => entrar({ id: f.id, nombre: f.nombre })}>
+      <DoorOpen className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+      {t("superadmin.comun.entrar")}
+      <span className="sr-only"> {t("superadmin.comun.srA", { nombre: f.nombre })}</span>
+    </Button>
   );
 
   const columnas: readonly DataTableColumna<FilaOrganizacion>[] = [
@@ -132,9 +135,14 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       principal: true,
       valorOrden: (f) => f.nombre,
       celda: (f) => (
-        <span className="block min-w-0 md:max-w-[240px]" title={f.nombre}>
-          <span className="block truncate font-medium text-foreground">{f.nombre}</span>
-          <span className="block truncate text-xs text-muted-foreground">{f.slug}</span>
+        <span className="flex min-w-0 items-center gap-3">
+          <LogosCuenta nombre={f.nombre} cara={f.sucursales} />
+          <span className="block min-w-0 md:max-w-[240px] 2xl:max-w-[360px]" title={`${f.nombre} · ${f.slug}`}>
+            <Link to={`/superadmin/organizaciones/${f.id}`} aria-label={t("superadmin.organizaciones.fichaDe", { nombre: f.nombre })} className="block truncate font-medium text-foreground underline-offset-2 hover:underline">
+              {f.nombre}
+            </Link>
+            <span className="block truncate text-xs text-muted-foreground">{textoSucursales(f.sucursales) || f.slug}</span>
+          </span>
         </span>
       ),
     },
@@ -174,7 +182,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
       : []),
     {
       id: "acciones",
-      encabezado: t("superadmin.organizaciones.col.acciones"),
+      encabezado: <span className="sr-only">{t("superadmin.comun.entrar")}</span>,
       etiqueta: "",
       className: "col-fija-der",
       alinear: "right",
@@ -226,9 +234,10 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
             <CardContent>
               <TablaConsola
                 telefono={(f) => ({
+                  icono: <LogosCuenta nombre={f.nombre} cara={f.sucursales && { ...f.sucursales, logos: f.sucursales.logos.slice(0, 1), total: 1 }} />,
                   titulo: f.nombre,
-                  marca: f.estado === "active" ? null : estado(f),
-                  sub: `${f.operaciones30d.valor === null ? "—" : t("superadmin.organizaciones.nPedidos", { n: entero(f.operaciones30d.valor) })} · ${f.costoIa30dUsd.valor === null ? "—" : usd(f.costoIa30dUsd.valor)} · ${t("superadmin.organizaciones.dias30")}`,
+                  marca: f.estado === "active" && !f.pideMano ? null : estado(f),
+                  sub: `${f.sucursales ? `${textoSucursales(f.sucursales)} · ` : ""}${f.operaciones30d.valor === null ? "—" : t("superadmin.organizaciones.nPedidos", { n: entero(f.operaciones30d.valor) })} · ${f.costoIa30dUsd.valor === null ? "—" : usd(f.costoIa30dUsd.valor)} · ${t("superadmin.organizaciones.dias30")}`,
                   fin: acciones(f),
                 })}
                 etiqueta={t("superadmin.comun.organizaciones")}
@@ -238,6 +247,7 @@ export function SuperAdminOrganizacionesPage({ apiBaseUrl, token }: { readonly a
                 estado={resumen.estado === "cargando" ? "loading" : resumen.estado === "error" ? "error" : filas.length === 0 ? "empty" : "ok"}
                 vacio={{ mensaje: t("superadmin.organizaciones.vacio") }}
                 error={{ mensaje: resumen.estado === "error" ? resumen.mensaje : undefined, onReintentar: () => void cargar() }}
+                onFilaClick={abrirFicha}
                 atributosFila={(f) => ({ "data-org-id": f.id })}
                 paginacion={filas.length > 10 ? { tamano: 10 } : false}
               />

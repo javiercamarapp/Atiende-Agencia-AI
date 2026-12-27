@@ -26,6 +26,15 @@ export interface FilaOrganizacion {
   readonly plan: CampoOrg<{ readonly id: string; readonly nombre: string }>;
   readonly operaciones30d: CampoOrg<number>;
   readonly costoIa30dUsd: CampoOrg<number>;
+  /** Sucursales activas y hasta tres logos distintos. Ausente = no se pudo leer (o servidor anterior): no se dice «0». */
+  readonly sucursales?: CaraCuenta;
+  /** Lo único que se escribe junto al estado, y solo si alguien debe hacer algo. */
+  readonly pideMano?: "pago_pendiente" | "sin_plan" | null;
+}
+
+export interface CaraCuenta {
+  readonly total: number;
+  readonly logos: readonly string[];
 }
 
 export interface RespuestaResumen {
@@ -45,6 +54,7 @@ export interface RespuestaMargen {
 export interface FichaOrganizacion {
   readonly disponible: true;
   readonly mes: string;
+  readonly sucursales?: CaraCuenta;
   readonly organizacion: { readonly id: string; readonly nombre: string; readonly slug: string; readonly vertical: string; readonly estado: "trial" | "active" | "suspended"; readonly creadaEn: string };
   readonly uso: { readonly operaciones30d: CampoOrg<number>; readonly conversaciones30d: CampoOrg<number>; readonly minutosVoz30d: CampoOrg<number> };
   readonly costo: { readonly llm30dUsd: CampoOrg<number>; readonly eventos30dUsd: CampoOrg<number>; readonly costoPorEventoUsd: CampoOrg<number> };

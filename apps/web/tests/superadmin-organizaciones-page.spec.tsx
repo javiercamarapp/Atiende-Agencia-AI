@@ -106,7 +106,7 @@ describe("SuperAdminOrganizacionesPage", () => {
     const t = rendered.container.textContent ?? "";
     expect(rendered.container.querySelectorAll("h1")).toHaveLength(1);
     expect(t).toContain("Todas las cuentas · 3");
-    for (const col of ["Cuenta", "Usuarios", "Estado", "Plan", "Pedidos 30 d", "Costo IA 30 d", "Margen", "Acciones"]) expect(t).toContain(col);
+    for (const col of ["Cuenta", "Usuarios", "Estado", "Plan", "Pedidos 30 d", "Costo IA 30 d", "Margen"]) expect(t).toContain(col);
     const taquitos = filaDe("o1").textContent ?? "";
     expect(taquitos).toContain("Los Taquitos de PM");
     expect(taquitos).toContain("Restaurantes");
@@ -181,12 +181,27 @@ describe("SuperAdminOrganizacionesPage", () => {
     expect([...rendered.container.querySelectorAll("button")].some((b) => b.textContent?.includes("Reintentar"))).toBe(true);
   });
 
-  it("'Ficha' enlaza a /superadmin/organizaciones/:id", async () => {
+  it("arriba va la cuenta que pide mano, con su frase; las demás no dicen nada, y sin el dato no se inventan sucursales", async () => {
+    stub({ resumen: { ...RESUMEN, organizaciones: FILAS.map((f) => (f.id === "o2" ? { ...f, pideMano: "pago_pendiente", sucursales: { total: 7, logos: ["https://logos.test/a.png"] } } : f)) } });
+    rendered = render();
+    await esperar();
+    expect(rendered.container.querySelector("tr[data-org-id]")!.getAttribute("data-org-id")).toBe("o2");
+    expect(filaDe("o2").textContent).toContain("Pago pendiente");
+    expect(filaDe("o2").textContent).toContain("+6");
+    expect(filaDe("o2").textContent).toContain("7 sucursales");
+    expect(filaDe("o2").querySelector("img")!.getAttribute("src")).toBe("https://logos.test/a.png");
+    expect(filaDe("o1").textContent).not.toMatch(/Pago pendiente|Sin plan(?! asignado)|sucursal/);
+  });
+
+  it("el nombre enlaza a su ficha y tocar el renglón también la abre; «Entrar» es el único botón", async () => {
     stub();
     rendered = render();
     await esperar();
-    const a = [...filaDe("o1").querySelectorAll("a")].find((x) => x.textContent?.includes("Ficha"));
-    expect(a?.getAttribute("href")).toBe("/superadmin/organizaciones/o1");
+    expect(filaDe("o1").querySelector('a[aria-label="Ficha de Los Taquitos de PM"]')?.getAttribute("href")).toBe("/superadmin/organizaciones/o1");
+    expect(filaDe("o1").querySelectorAll("button")).toHaveLength(1);
+    click(filaDe("o1").querySelectorAll("td")[1] as HTMLElement);
+    await esperar();
+    expect(rendered.container.querySelector('[data-testid="ubicacion"]')!.textContent).toBe("/superadmin/organizaciones/o1");
   });
 });
 

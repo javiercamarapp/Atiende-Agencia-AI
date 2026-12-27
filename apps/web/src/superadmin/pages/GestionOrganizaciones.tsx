@@ -199,44 +199,38 @@ export function SuperAdminGestionOrganizacionesPage({ apiBaseUrl, token, embebid
   const pendientes = acciones.filter((a) => a.estado === "pending" && a.venceEnMs > Date.now());
   const nombreDe = (id: string | null) => (id ? (organizaciones.find((o) => o.id === id)?.name ?? id) : t("superadmin.gestion.orgNuevaParentesis"));
 
+  /** Los cambios de estado, siempre a un toque más: cada uno pide motivo y después su código de verificación. */
+  const cambiosDe = (o: Organizacion): readonly { readonly texto: string; readonly solicitud: Solicitud }[] =>
+    o.status === "suspended"
+      ? [{ texto: ETIQUETA_TIPO.reactivar, solicitud: { tipo: "reactivar", organizationId: o.id, etiqueta: t("superadmin.gestion.reactivarNombre", { nombre: o.name }), payload: {} } }]
+      : [
+          {
+            texto: t(o.status === "active" ? "superadmin.gestion.aPrueba" : "superadmin.gestion.aActiva"),
+            solicitud: {
+              tipo: "cambiar_plan",
+              organizationId: o.id,
+              etiqueta: t(o.status === "active" ? "superadmin.gestion.aPruebaNombre" : "superadmin.gestion.aActivaNombre", { nombre: o.name }),
+              payload: { plan: o.status === "active" ? "trial" : "active" },
+            },
+          },
+          { texto: ETIQUETA_TIPO.suspender, solicitud: { tipo: "suspender", organizationId: o.id, etiqueta: t("superadmin.gestion.suspenderNombre", { nombre: o.name }), payload: {} } },
+        ];
   const accionesDe = (o: Organizacion) => (
-    <span className="inline-flex flex-wrap items-center justify-end gap-1.5">
-      {o.status === "suspended" ? (
-        <Button variant="outline" size="sm" onClick={() => abrir({ tipo: "reactivar", organizationId: o.id, etiqueta: t("superadmin.gestion.reactivarNombre", { nombre: o.name }), payload: {} })}>
-          {ETIQUETA_TIPO.reactivar}
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" size="sm" className="gap-1.5 max-md:min-h-11" aria-label={t("superadmin.gestion.mas", { nombre: o.name })}>
+          <MoreHorizontal className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+          {t("superadmin.gestion.masCorto")}
         </Button>
-      ) : (
-        <>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              abrir({
-                tipo: "cambiar_plan",
-                organizationId: o.id,
-                etiqueta: t(o.status === "active" ? "superadmin.gestion.aPruebaNombre" : "superadmin.gestion.aActivaNombre", { nombre: o.name }),
-                payload: { plan: o.status === "active" ? "trial" : "active" },
-              })
-            }
-          >
-            {t(o.status === "active" ? "superadmin.gestion.aPrueba" : "superadmin.gestion.aActiva")}
-          </Button>
-          {/* Suspender corta el acceso de todo un equipo: un toque mas, y despues su motivo y su codigo de verificacion. */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" aria-label={t("superadmin.gestion.mas", { nombre: o.name })}>
-                <MoreHorizontal className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <DropdownMenuItem onSelect={() => abrir({ tipo: "suspender", organizationId: o.id, etiqueta: t("superadmin.gestion.suspenderNombre", { nombre: o.name }), payload: {} })}>
-                {ETIQUETA_TIPO.suspender}
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </>
-      )}
-    </span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        {cambiosDe(o).map((c) => (
+          <DropdownMenuItem key={c.solicitud.tipo} onSelect={() => abrir(c.solicitud)}>
+            {c.texto}
+          </DropdownMenuItem>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 
   const columnas: readonly DataTableColumna<Organizacion>[] = [

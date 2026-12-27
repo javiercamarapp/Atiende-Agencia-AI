@@ -21,6 +21,7 @@ import type { CampoOrg, FichaNoDisponible, FichaOrganizacion, MargenOrg, Respues
 import { CifraConsola, LineaDatos } from "../components/CifraConsola.tsx";
 import { useEntrarOrganizacion } from "../components/EntrarOrganizacion.tsx";
 import { nombreRolEquipo } from "../lib/equipo.ts";
+import { LogosCuenta, useTextoSucursales } from "../components/LogosCuenta.tsx";
 import { EquipoOrganizacion } from "../components/EquipoOrganizacion.tsx";
 import { SucursalesOrganizacion } from "../components/SucursalesOrganizacion.tsx";
 
@@ -44,6 +45,8 @@ function mesLegible(mes: string): string {
   return Number.isNaN(d.getTime()) ? mes : d.toLocaleDateString(localeActivo(), { month: "short", year: "numeric", timeZone: "UTC" });
 }
 
+const fechaSola = (iso: string): string => new Date(iso).toLocaleDateString(localeActivo(), { day: "numeric", month: "short", year: "numeric", timeZone: "America/Mexico_City" });
+
 /** El servidor manda «owner / staff» (rol de plataforma / rol en el restaurante): el dueño es dueño; los demas, por su rol en el restaurante. */
 function nombreAcceso(rol: string): string {
   const [plataforma = rol, enCuenta] = rol.split(" / ");
@@ -59,6 +62,7 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
   const [margen, setMargen] = useState<{ readonly estado: "cargando" } | { readonly estado: "listo"; readonly campo: CampoOrg<MargenOrg> }>({ estado: "cargando" });
   const { entrar, dialogo } = useEntrarOrganizacion(apiBaseUrl, token);
   const navigate = useNavigate();
+  const textoSucursales = useTextoSucursales();
 
   const cargar = useCallback(async () => {
     setCarga({ estado: "cargando" });
@@ -91,14 +95,34 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
 
   const f = carga.ficha;
   const org = f.organizacion;
+  const cobro = f.disponible ? f.facturacion.cobro : null;
+  const botonEntrar = (
+    <Button type="button" size="sm" className="gap-1.5" data-accion="entrar" onClick={() => entrar({ id: org.id, nombre: org.nombre })}>
+      <DoorOpen className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
+      {t("superadmin.paginas.acceso.entrar")}
+      <span className="sr-only"> {t("superadmin.comun.srA", { nombre: org.nombre })}</span>
+    </Button>
+  );
   const cabecera = (
     <PageHeader
-      titulo={org.nombre}
-      descripcion={org.slug}
+      titulo={
+        <span className="flex flex-wrap items-center gap-3">
+          <LogosCuenta nombre={org.nombre} cara={f.disponible ? f.sucursales : undefined} tamano={44} />
+          <span className="min-w-0">{org.nombre}</span>
+        </span>
+      }
+      descripcion={[f.disponible ? textoSucursales(f.sucursales) : "", org.slug].filter(Boolean).join(" · ")}
       atras={{ to: "/superadmin/organizaciones", etiqueta: t("superadmin.paginas.cuentas.titulo") }}
-      meta={<StatusBadge tone={statusTone(ORG_STATUS_TONES, org.estado)}>{NOMBRE_ESTADO_ORG[org.estado] ?? org.estado}</StatusBadge>}
+      meta={
+        <>
+          <StatusBadge tone={statusTone(ORG_STATUS_TONES, org.estado)}>{NOMBRE_ESTADO_ORG[org.estado] ?? org.estado}</StatusBadge>
+          {f.disponible ? <span>{f.facturacion.plan ? f.facturacion.plan.nombre : t("superadmin.ficha.sinPlan")}</span> : null}
+          {cobro?.periodoHasta ? <span>{t(cobro.estado === "activa" ? "superadmin.ficha.proximoCobro" : "superadmin.ficha.periodoHastaEl", { fecha: fechaSola(cobro.periodoHasta) })}</span> : null}
+        </>
+      }
       acciones={
         <>
+          {botonEntrar}
           {/* Credenciales de Meta por organizacion (migracion 0090). */}
           <Button type="button" variant="outline" size="sm" className="gap-1.5" onClick={() => navigate(`/superadmin/organizaciones/${encodeURIComponent(org.id)}/whatsapp`)}>
             <KeyRound className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
@@ -109,33 +133,10 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
     />
   );
 
-  // «Entrar como la cuenta» abre la sesion de solo lectura (motivo obligatorio, 15 minutos, registro inmutable).
-  const acceso = (
-    <Card className="min-w-0">
-      <CardContent className="flex flex-col items-start gap-3 pt-[18px]" data-accion="entrar">
-        <div className="min-w-0">
-          <h2 className="sec-t">{t("superadmin.paginas.acceso.titulo")}</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">{t("superadmin.paginas.acceso.entrarNota")}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <Link to="/superadmin/organizaciones?tab=entradas" className="text-xs text-primary underline-offset-2 hover:underline">
-            {t("superadmin.paginas.acceso.verRegistro")}
-          </Link>
-          <Button type="button" variant="outline" size="sm" className="order-first gap-1.5" onClick={() => entrar({ id: org.id, nombre: org.nombre })}>
-            <DoorOpen className="size-3.5" strokeWidth={1.75} aria-hidden="true" />
-            {t("superadmin.paginas.acceso.entrar")}
-            <span className="sr-only"> {t("superadmin.comun.srA", { nombre: org.nombre })}</span>
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
-  );
-
   if (!f.disponible) {
     return (
       <PageContainer padding="none" className="[&>*]:min-w-0">
         {cabecera}
-        {acceso}
         <Callout tone="warning" role="status">
           {f.mensaje}
         </Callout>
@@ -188,10 +189,19 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
             </ul>
           )}
         </div>
+        <div className="border-t border-border pt-3">
+          <p className="text-xs text-muted-foreground">{t("superadmin.paginas.acceso.entrarNota")}</p>
+          <Link to="/superadmin/organizaciones?tab=entradas" className="toque text-xs text-primary underline-offset-2 hover:underline">
+            {t("superadmin.paginas.acceso.verRegistro")}
+          </Link>
+        </div>
       </CardContent>
     </Card>
   );
-  const errores = (
+  const sinErrores = f.errores.outboxMuerto.valor === 0 && f.errores.denegaciones30d.valor === 0;
+  const errores = sinErrores ? (
+    <p className="text-ui text-muted-foreground" data-testid="sin-errores">{t("superadmin.ficha.sinErrores")}</p>
+  ) : (
     <Card className="min-w-0">
       <CardHeader>
         <CardTitle>{t("superadmin.ficha.ultimosErrores")}</CardTitle>
@@ -293,7 +303,6 @@ export function SuperAdminOrganizacionFichaPage({ apiBaseUrl, token }: { readonl
           {hayErrores ? null : errores}
         </Pila>
         <Pila>
-          {acceso}
           {facturacion}
           {accesos}
         </Pila>

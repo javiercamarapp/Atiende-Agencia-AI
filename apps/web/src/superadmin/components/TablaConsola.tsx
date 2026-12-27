@@ -8,6 +8,7 @@ import { superadminComun } from "@atiende/ui/i18n/superadmin/comun";
 import { useTelefono } from "../lib/use-telefono.ts";
 
 export interface RenglonTelefono {
+  readonly icono?: ReactNode;
   readonly titulo: ReactNode;
   /** Va junto al título: solo lo que pide atención. */
   readonly marca?: ReactNode;
@@ -44,11 +45,15 @@ export function TablaConsola<T>({ telefono, ...tabla }: TablaConsolaProps<T>) {
           return (
             <li key={obtenerId(f)} className="li" {...atributosFila?.(f)}>
               {onFilaClick ? (
-                <button type="button" className="sp min-h-11" onClick={() => onFilaClick(f)}>
+                <button type="button" className="sp flex min-h-11 items-center gap-3" onClick={() => onFilaClick(f)}>
+                  {r.icono}
                   {texto}
                 </button>
               ) : (
-                texto
+                <>
+                  {r.icono}
+                  {texto}
+                </>
               )}
               {r.fin ? <span className="shrink-0 text-right text-ui tabular-nums text-foreground">{r.fin}</span> : null}
             </li>

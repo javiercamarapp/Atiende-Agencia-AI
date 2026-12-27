@@ -166,10 +166,18 @@ const CORRIDAS_AGENTES = [
 const campoOrg = <T,>(valor: T) => ({ valor, razon: null });
 const sinDatoOrg = (razon: string) => ({ valor: null, razon });
 
+/** Sin logos: la API simulada no sirve imágenes y un logo que no carga cae al monograma. */
+const CARAS = [
+  { sucursales: { total: 3, logos: [] }, pideMano: null },
+  { sucursales: { total: 7, logos: [] }, pideMano: "pago_pendiente" },
+  { sucursales: { total: 1, logos: [] }, pideMano: "sin_plan" },
+] as const;
+
 function filasResumenOrg() {
   return organizaciones().map((o, i) => ({
     id: o.id, nombre: o.name, slug: o.slug, vertical: o.vertical, estado: o.status, creadaEn: o.createdAt, staff: o.staffCount,
     plan: i < 2 ? campoOrg({ id: "plan-restaurantes", nombre: "Plan restaurantes" }) : sinDatoOrg("Sin plan asignado: no hay ingreso esperado contra el cual calcular el margen."),
+    ...CARAS[i],
     operaciones30d: campoOrg(140 - i * 45),
     costoIa30dUsd: campoOrg(Math.round((12 - i * 3.4) * 100) / 100),
     onboarding: campoOrg({ hechos: 6 - i * 2, total: 6, noMedibles: 0 }),
@@ -182,6 +190,7 @@ function fichaOrg(id: string) {
   return {
     disponible: true, mensaje: null, mes: "2026-09", ventanaDias: 30,
     organizacion: { id: o.id, nombre: o.name, slug: o.slug, vertical: o.vertical, estado: o.status, creadaEn: o.createdAt },
+    sucursales: CARAS[CUENTAS.findIndex((x) => x.id === id)]?.sucursales,
     uso: { operaciones30d: campoOrg(52), conversaciones30d: campoOrg(130), minutosVoz30d: campoOrg(8.5) },
     costo: { llm30dUsd: campoOrg(9.8), eventos30dUsd: campoOrg(1.2), costoPorEventoUsd: campoOrg(0.4) },
     membresias: { porRol: [{ rol: "owner / staff", cantidad: 1 }, { rol: "member / staff", cantidad: 3 }], ultimosAccesos: campoOrg([{ rol: "member", ultimoAcceso: "2026-09-30T16:00:00.000Z" }]) },
