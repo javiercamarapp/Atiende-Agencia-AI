@@ -1,5 +1,5 @@
 // Pagina de notificaciones compartida por restaurantes y superadmin: vista (sin leer / todas), categoria y «Marcar todas» en una fila, y una
-// lista con un renglon por aviso (titulo, severidad, texto, «Resolver» a la pantalla donde se resuelve y «Marcar leído»). Lo leido se OCULTA
+// lista con un renglon por aviso (titulo, severidad, texto, un boton que dice a donde lleva y «Marcar leído»), con lo critico arriba. Lo leido se OCULTA
 // de la lista por omision; «Todas» lo muestra atenuado. Cada aviso es una fila real de `core.notification` y leerlo es estado por usuario
 // en el servidor (`core.notification_read`): sobrevive a otro navegador y no apaga el aviso de otro usuario.
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -10,13 +10,14 @@ import type { StatusTone } from "@atiende/ui";
 import { notif } from "@atiende/ui/i18n/notif";
 import { NOTIFICACIONES_CAMBIO_EVENTO, anunciarCambioNotificaciones } from "../lib/useNotifications.ts";
 import type { CambioNotificaciones } from "../lib/useNotifications.ts";
-import { CATEGORIAS_ROTULO, SEVERIDAD_ROTULO, formatoRelativo, rotuloCategoria } from "../lib/notificaciones-presentacion.ts";
+import { CATEGORIAS_ROTULO, SEVERIDAD_ROTULO, accionDeEnlace, formatoRelativo, iconoCategoria, ordenarNotificaciones, rotuloCategoria } from "../lib/notificaciones-presentacion.ts";
 import { NotificacionesError, listarNotificaciones, marcarLeida, marcarTodasLeidas } from "../lib/notificaciones-client.ts";
 import type { NotificacionFila, NotificacionSeveridad } from "../lib/notificaciones-client.ts";
 
 export const NOTIFICACIONES_POR_PAGINA = 30;
 
 const TONO: Readonly<Record<NotificacionSeveridad, StatusTone>> = { info: "neutral", atencion: "warning", critica: "danger" };
+const FONDO: Readonly<Record<NotificacionSeveridad, string>> = { info: "bg-primary-soft text-primary", atencion: "bg-warning-tint text-warning", critica: "bg-destructive-tint text-destructive" };
 /** Pide una mano: sin leer y con severidad. Lo leído o informativo acompaña. */
 const urge = (n: NotificacionFila): boolean => n.readAt === null && n.severidad !== "info";
 
@@ -197,7 +198,7 @@ export function NotificacionesPagina({ apiBaseUrl, token }: NotificacionesPagina
       {fase === "listo" && filas.length > 0 && (
         <div className="stack">
           {(["resolver", "informar"] as const).map((g) => {
-            const suyas = filas.filter((n) => (urge(n) ? "resolver" : "informar") === g);
+            const suyas = ordenarNotificaciones(filas).filter((n) => (urge(n) ? "resolver" : "informar") === g);
             return suyas.length === 0 ? null : (
               <Tarjeta key={g} variante="flush" titulo={t(`notif.grupo.${g}`)}>
                 <ul className="filas border-t border-border">
@@ -240,9 +241,13 @@ function FilaNotificacion({ fila, onLeer }: { fila: NotificacionFila; onLeer: ()
   const t = useT(notif);
   const sinLeer = fila.readAt === null;
   const categoria = rotuloCategoria(fila.categoria);
+  const Icono = iconoCategoria(fila.categoria);
   return (
     <li className="fila" data-testid="notificacion" data-sin-leer={sinLeer ? "true" : "false"} data-severidad={fila.severidad}>
       <div className="flex min-w-0 flex-1 basis-72 items-start gap-3">
+        <span aria-hidden="true" className={cn("grid size-9 shrink-0 place-items-center rounded-xl", sinLeer ? FONDO[fila.severidad] : "bg-muted text-muted-foreground")}>
+          <Icono className="size-[18px]" strokeWidth={1.8} />
+        </span>
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
             <p className={cn("text-ui", sinLeer ? "font-medium text-foreground" : "text-muted-foreground")}>{fila.titulo}</p>
@@ -266,7 +271,7 @@ function FilaNotificacion({ fila, onLeer }: { fila: NotificacionFila; onLeer: ()
           <Button asChild variant="outline" size="sm">
             {/* Ir a donde se resuelve cuenta como atenderlo: la marca de leida viaja con el clic. */}
             <Link to={fila.enlace} onClick={onLeer}>
-              {t("notif.pagina.resolver")}
+              {accionDeEnlace(fila.enlace)}
               <ArrowRight className="size-[13px]" strokeWidth={1.75} />
             </Link>
           </Button>

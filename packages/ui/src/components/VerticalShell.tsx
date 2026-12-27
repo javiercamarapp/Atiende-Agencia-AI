@@ -9,6 +9,7 @@ import { flushSync } from "react-dom";
 import { Link, NavLink, useLocation } from "react-router-dom";
 import { Bell, ChevronDown, Ellipsis, LogOut, MessageCircle, Search, ShieldCheck } from "lucide-react";
 import { AtiendeMark, AtiendeWordmark } from "./AtiendeLogo";
+import { CentroNotificaciones } from "./CentroNotificaciones";
 import { EstadoCargando } from "./EstadoCargando";
 import { EstadoError } from "./EstadoError";
 import { EstadoVacio } from "./EstadoVacio";
@@ -227,6 +228,8 @@ export interface VerticalShellProps {
   readonly sections: SidebarSection[];
   /** Destinos del dock movil (hasta 4; despues van «Preguntar» y «Más»). */
   readonly mobileItems: BottomNavItem[];
+  /** Lo que más usa ese rol, en grande al abrir el cajón «Más» (hasta cuatro). */
+  readonly accesosMas?: readonly (AccionRiel & { readonly aviso?: AvisoMenu | null })[];
   /** Lo que espera dentro del cajón «Más»: su número sale en ese botón. */
   readonly avisoMas?: AvisoMenu | null;
   readonly user: SidebarUser | null;
@@ -262,6 +265,7 @@ export interface VerticalShellProps {
   /** Pantallas fuera del menu que el buscador tambien ofrece (p. ej. las pestañas del superadmin). */
   readonly destinosBusqueda?: BuscadorGlobalProps["destinos"];
   readonly buscarRemoto?: BuscadorGlobalProps["buscarRemoto"];
+  readonly recientes?: BuscadorGlobalProps["recientes"];
   readonly children: React.ReactNode;
 }
 
@@ -451,6 +455,7 @@ export function VerticalShell({
   vertical,
   sections,
   mobileItems,
+  accesosMas = [],
   avisoMas,
   user,
   onLogout,
@@ -473,6 +478,7 @@ export function VerticalShell({
   medidor,
   destinosBusqueda = [],
   buscarRemoto,
+  recientes,
   children,
 }: VerticalShellProps) {
   const t = useT(shell);
@@ -566,7 +572,7 @@ export function VerticalShell({
           </div>
           <BarraGrupos sections={sections} activo={item} />
           {organizationSelector ? <div className="sk-suc">{organizationSelector}</div> : null}
-          {branchSelector ? <div className="sk-suc max-[860px]:hidden">{branchSelector}</div> : null}
+          {branchSelector ? <div className="sk-suc !min-w-20 !flex-[0_1_auto] max-[860px]:hidden">{branchSelector}</div> : null}
           {mobileSelector ? <div className="sk-suc min-[861px]:hidden">{mobileSelector}</div> : null}
           <button type="button" className="sk-search" aria-label={t(buscarRemoto ? "shell.buscar.campo" : "shell.buscar.campoPantallas")} aria-keyshortcuts="Control+K Meta+K" onClick={abrirBuscador}>
             <Search aria-hidden="true" />
@@ -579,10 +585,23 @@ export function VerticalShell({
             </NavLink>
           ) : null}
           {notificaciones ? (
-            <NavLink to={notificaciones.to} className="sk-iconb" aria-label={etiquetaCampana} title={t("shell.notificaciones")} data-testid="barra-campana">
+            <NavLink to={notificaciones.to} className={cn("sk-iconb", notificaciones.centro && "min-[861px]:hidden")} aria-label={etiquetaCampana} title={t("shell.notificaciones")} data-testid="barra-campana">
               <Bell aria-hidden="true" />
               <Contador n={sinLeer} />
             </NavLink>
+          ) : null}
+          {notificaciones?.centro ? (
+            <CentroNotificaciones
+              {...notificaciones.centro}
+              href={notificaciones.to}
+              hayNoLeidas={sinLeer > 0 || notificaciones.hayNoLeidas === true}
+              disparador={
+                <button type="button" className="sk-iconb max-[860px]:hidden" aria-label={etiquetaCampana} title={t("shell.notificaciones")} data-testid="barra-campana-panel">
+                  <Bell aria-hidden="true" />
+                  <Contador n={sinLeer} />
+                </button>
+              }
+            />
           ) : null}
           <div className="sk-user" ref={cuentaRef}>
             <button type="button" aria-haspopup="true" aria-expanded={cuentaAbierta} aria-label={`${t("shell.nav.cuenta")}: ${nombre}`} onClick={() => setCuentaEn(cuentaAbierta ? null : pathname)}>
@@ -707,11 +726,41 @@ export function VerticalShell({
       </nav>
 
       <Drawer open={masEn === pathname} onOpenChange={(v) => setMasEn(v ? pathname : null)} titulo={t("shell.masSecciones")}>
+        {accesosMas.length > 0 ? (
+          <nav aria-label={t("shell.accesos")} className="grid grid-cols-2 gap-2">
+            {accesosMas.slice(0, 4).map((a) => (
+              <Link key={a.id} to={a.to} onClick={cerrarMas} aria-current={pathname === a.to ? "page" : undefined} className="relative flex h-[72px] min-w-0 flex-col justify-center gap-1 rounded-xl border border-border bg-muted/50 px-3.5 text-sm font-semibold text-foreground hover:bg-muted">
+                <a.icono aria-hidden="true" className="size-5 text-primary" strokeWidth={1.8} />
+                <span className="truncate">{a.titulo}</span>
+                {a.aviso ? (
+                  <>
+                    <em aria-hidden="true" className={cn("absolute right-3 top-3 grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-xs font-bold not-italic text-white", a.aviso.urgente ? "bg-destructive" : "bg-primary")}>
+                      {a.aviso.n > 99 ? "99+" : a.aviso.n}
+                    </em>
+                    <span className="sr-only">{a.aviso.etiqueta}</span>
+                  </>
+                ) : null}
+              </Link>
+            ))}
+          </nav>
+        ) : null}
         {sections.map((s) => (
           <div key={s.title}>
             {sections.length > 1 ? <p className="sk-grp-t">{s.title}</p> : null}
             {s.items.map((it) => (
-              <EnlaceMenu key={it.to} item={it} activo={it.to === item?.to} onIr={cerrarMas} />
+              <div key={it.to}>
+                <EnlaceMenu item={it} activo={it.to === item?.to} onIr={cerrarMas} />
+                {/* Las pantallas hermanas, a la vista: antes había que entrar para saber que existían. */}
+                {it.pestanas && it.pestanas.length > 1 ? (
+                  <div className="flex flex-wrap gap-x-1.5 pb-1 pl-9">
+                    {it.pestanas.filter((p) => p.to !== it.to).map((p) => (
+                      <Link key={p.to} to={p.to} onClick={cerrarMas} aria-current={pathname === p.to ? "page" : undefined} className={cn("inline-flex min-h-11 items-center rounded-lg px-2 text-ui", pathname === p.to ? "font-semibold text-primary" : "text-muted-foreground hover:text-foreground")}>
+                        {p.label}
+                      </Link>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
             ))}
           </div>
         ))}
@@ -728,7 +777,7 @@ export function VerticalShell({
         </div>
       </Drawer>
 
-      <BuscadorGlobal abierto={buscador} onOpenChange={setBuscador} sections={sections} destinos={[...pie.flatMap((p) => (p.to ? [{ titulo: p.label, detalle: t("shell.cuenta"), to: p.to }] : [])), ...destinosBusqueda]} buscarRemoto={buscarRemoto} />
+      <BuscadorGlobal abierto={buscador} onOpenChange={setBuscador} sections={sections} destinos={[...pie.flatMap((p) => (p.to ? [{ titulo: p.label, detalle: t("shell.cuenta"), to: p.to }] : [])), ...destinosBusqueda]} buscarRemoto={buscarRemoto} recientes={recientes} />
       {panelLateral}
       {historialChat ? (
         <div data-testid="ranura-historial-chat" className="contents">

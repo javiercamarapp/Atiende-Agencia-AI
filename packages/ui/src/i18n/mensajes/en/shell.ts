@@ -94,4 +94,9 @@ export const shellEn: Traduccion<typeof shell> = {
   "shell.mapa.atribucion": "Show or hide attribution",
   "shell.aviso.porAceptar": { one: "{n} order to accept", other: "{n} orders to accept" },
   "shell.aviso.conversaciones": { one: "{n} conversation is waiting for a person", other: "{n} conversations are waiting for a person" },
+  "shell.sucursal.buscar": "Search branch",
+  "shell.sucursal.sinResultados": "No branch with that name.",
+  "shell.sucursal.ultimaVenta": "Last sale {cuando}",
+  "shell.accesos": "Your shortcuts",
+  "shell.buscar.recientes": "Recently opened",
 };

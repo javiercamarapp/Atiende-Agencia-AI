@@ -3,11 +3,14 @@
 // disponibilidad del chat "Pregúntale a tus datos". Campana, chat y fecha ya NO van en el
 // encabezado: son pildoras del pie del Sidebar (y seccion "Cuenta" de la hoja "Mas" movil). Cada vertical migrada monta este componente en
 // lugar de armar a mano el Sidebar, el MobileHeader y el BottomNav.
-import { Suspense, useState } from "react";
+import { Suspense, useCallback, useRef, useState } from "react";
 import { Bell, CreditCard, MessageCircle, ShieldCheck } from "lucide-react";
 import { useT, VerticalShell } from "@atiende/ui";
-import type { SidebarPiePildora, VerticalShellProps } from "@atiende/ui";
-import { useNotifications } from "../lib/useNotifications.ts";
+import type { CampanaMovilProps, CentroNotificacionItem, SidebarPiePildora, VerticalShellProps } from "@atiende/ui";
+import { listarNotificaciones, marcarLeida, marcarTodasLeidas } from "../lib/notificaciones-client.ts";
+import type { NotificacionFila } from "../lib/notificaciones-client.ts";
+import { accionDeEnlace, formatoRelativo, iconoCategoria, ordenarNotificaciones } from "../lib/notificaciones-presentacion.ts";
+import { anunciarCambioNotificaciones, useNotifications } from "../lib/useNotifications.ts";
 import { useChatDatosDisponible } from "./chat-datos-disponible.ts";
 import { BannerPlan } from "./BannerPlan.tsx";
 import { cargaPerezosa } from "../lib/carga-perezosa.tsx";
@@ -40,8 +43,58 @@ export function seguridadHrefDe(notificacionesHref: string): string {
   return notificacionesHref.replace(/\/notificaciones\/?$/, "/seguridad");
 }
 
+const RECIENTES = 8;
+
+/** El panel de la campana: las recientes se leen al abrirlo, no en cada pantalla. Leer una es optimista; si el servidor falla, se vuelve a leer la lista. */
+function useCentroNotificaciones(apiBaseUrl: string, token: string): NonNullable<CampanaMovilProps["centro"]> {
+  const [filas, setFilas] = useState<readonly NotificacionFila[]>([]);
+  const [estado, setEstado] = useState<"cargando" | "error" | "listo">("cargando");
+  const carga = useRef(0);
+  const cargar = useCallback(async () => {
+    const mia = ++carga.current;
+    setEstado((e) => (e === "listo" ? e : "cargando"));
+    try {
+      const r = await listarNotificaciones(fetch, apiBaseUrl, token, { soloNoLeidas: false, categoria: null, limit: RECIENTES });
+      if (mia !== carga.current) return;
+      setFilas(r.notificaciones);
+      setEstado("listo");
+      anunciarCambioNotificaciones({ unreadCount: r.unreadCount, origen: "pagina" });
+    } catch {
+      if (mia === carga.current) setEstado("error");
+    }
+  }, [apiBaseUrl, token]);
+  const leer = async (hacer: () => Promise<number>, marcar: (n: NotificacionFila) => boolean) => {
+    const ahora = new Date().toISOString();
+    setFilas((f) => f.map((n) => (n.readAt === null && marcar(n) ? { ...n, readAt: ahora } : n)));
+    try {
+      anunciarCambioNotificaciones({ unreadCount: await hacer(), origen: "pagina" });
+    } catch {
+      void cargar();
+    }
+  };
+  return {
+    estado,
+    items: ordenarNotificaciones(filas).map((n): CentroNotificacionItem => ({
+      id: n.id,
+      titulo: n.titulo,
+      cuerpo: n.cuerpo,
+      cuando: formatoRelativo(n.createdAt),
+      severidad: n.severidad,
+      sinLeer: n.readAt === null,
+      enlace: n.enlace,
+      icono: iconoCategoria(n.categoria),
+      ...(n.enlace ? { accion: accionDeEnlace(n.enlace) } : {}),
+    })),
+    onAbrir: () => void cargar(),
+    onReintentar: () => void cargar(),
+    onLeer: (id) => void leer(() => marcarLeida(fetch, apiBaseUrl, token, id), (n) => n.id === id),
+    onMarcarTodas: () => void leer(async () => (await marcarTodasLeidas(fetch, apiBaseUrl, token), 0), () => true),
+  };
+}
+
 export function VerticalShellConectado({ apiBaseUrl, token, notificacionesHref, chat: chatProp, copilotoHref, ocultarChat = false, children, ...shell }: VerticalShellConectadoProps) {
   const notif = useNotifications(apiBaseUrl, token);
+  const centro = useCentroNotificaciones(apiBaseUrl, token);
   const t = useT(nav);
   const chat = ocultarChat ? undefined : chatProp;
   // Pildora "Pregúntale a tus datos" del pie del Sidebar (gemela de la de Likida): abre el panel real (o la pagina del Copiloto) y solo existe cuando el servidor confirma que el asistente esta activo (nunca una pildora "Pronto").
@@ -67,7 +120,7 @@ export function VerticalShellConectado({ apiBaseUrl, token, notificacionesHref, 
         sidebarPie={pie}
         // (decision de Omar 7-nov-2026): campana con contador en la cabecera movil y «Preguntar» como destino fijo de la barra
         // inferior, solo para roles con chat de datos y con el asistente confirmado por el servidor. Sin la bandera existen ocultos.
-        notificaciones={{ to: notificacionesHref, contador: notif.unreadCount, hayNoLeidas: notif.hayNoLeidas }}
+        notificaciones={{ to: notificacionesHref, contador: notif.unreadCount, hayNoLeidas: notif.hayNoLeidas, centro }}
         preguntarHref={chat && chatDisponible && copilotoHref ? copilotoHref : undefined}
       >
         {/* PL-16: aviso de fin de prueba / tope de mensajes del plan. */}

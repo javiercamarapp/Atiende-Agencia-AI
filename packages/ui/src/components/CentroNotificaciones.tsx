@@ -22,6 +22,10 @@ export interface CentroNotificacionItem {
   readonly sinLeer: boolean;
   /** Ruta interna a la que lleva la notificacion (ya validada por quien la entrega). */
   readonly enlace?: string | null;
+  /** Ícono del tema; sin él, el de la severidad. */
+  readonly icono?: React.ComponentType<{ className?: string; strokeWidth?: number | string }>;
+  /** A dónde lleva: «Ver pedido». */
+  readonly accion?: string;
 }
 
 export interface CentroNotificacionesProps {
@@ -36,6 +40,8 @@ export interface CentroNotificacionesProps {
   readonly onLeer?: (id: string) => void;
   readonly onMarcarTodas?: () => void;
   readonly className?: string;
+  /** Botón propio de quien lo monta (la campana del marco, con su número). Sin él, el de siempre. */
+  readonly disparador?: React.ReactElement;
 }
 
 const ICONO = { info: Info, atencion: AlertTriangle, critica: OctagonAlert } as const;
@@ -51,7 +57,7 @@ const ROTULO = { info: "notif.severidad.info", atencion: "notif.severidad.atenci
  * resaltadas con punto), accion "Marcar todas", estado vacio, cargando y error, y enlace a la pagina
  * completa. Mismo material que el resto de ventanas flotantes (Popover). Controlado: no hace fetch.
  */
-export function CentroNotificaciones({ href, hayNoLeidas, items, estado, onAbrir, onReintentar, onLeer, onMarcarTodas, className }: CentroNotificacionesProps) {
+export function CentroNotificaciones({ href, hayNoLeidas, items, estado, onAbrir, onReintentar, onLeer, onMarcarTodas, className, disparador }: CentroNotificacionesProps) {
   const [abierto, setAbierto] = React.useState(false);
   const t = useT(notif);
   const cambiar = (v: boolean) => {
@@ -61,7 +67,7 @@ export function CentroNotificaciones({ href, hayNoLeidas, items, estado, onAbrir
   return (
     <Popover open={abierto} onOpenChange={cambiar}>
       <PopoverTrigger asChild>
-        <button
+        {disparador ?? (<button
           type="button"
           aria-label={hayNoLeidas ? t("notif.conAvisos") : t("notif.titulo")}
           data-no-leidas={hayNoLeidas ? "true" : "false"}
@@ -72,7 +78,7 @@ export function CentroNotificaciones({ href, hayNoLeidas, items, estado, onAbrir
         >
           <Bell aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
           {hayNoLeidas && <span data-testid="campana-punto" aria-hidden="true" className="absolute right-1 top-1 size-1.5 rounded-full bg-destructive" />}
-        </button>
+        </button>)}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-[min(24rem,calc(100vw-1.5rem))] overflow-hidden p-0" aria-label={t("notif.titulo")}>
         <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
@@ -118,10 +124,10 @@ export function CentroNotificaciones({ href, hayNoLeidas, items, estado, onAbrir
           {estado === "listo" && items.length > 0 && (
             <ul className="divide-y divide-dashed divide-border">
               {items.map((n) => {
-                const Icono = ICONO[n.severidad];
+                const Icono = n.icono ?? ICONO[n.severidad];
                 const contenido = (
                   <>
-                    <span aria-hidden="true" className={cn("mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full", COLOR[n.severidad])}>
+                    <span aria-hidden="true" className={cn("mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-xl", COLOR[n.severidad])}>
                       <Icono className="size-4" strokeWidth={1.75} />
                     </span>
                     <span className="min-w-0 flex-1 text-left">
@@ -130,7 +136,10 @@ export function CentroNotificaciones({ href, hayNoLeidas, items, estado, onAbrir
                         {n.titulo}
                       </span>
                       {n.cuerpo && <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">{n.cuerpo}</span>}
-                      <span className="mt-1 block text-xs text-faint">{n.cuando}</span>
+                      <span className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                        {n.cuando}
+                        {n.accion ? <span className="font-semibold text-primary">{n.accion}</span> : null}
+                      </span>
                     </span>
                     {n.sinLeer && <span data-testid="centro-sin-leer" aria-label={t("notif.sinLeer")} role="img" className="mt-2 size-2 shrink-0 rounded-full bg-primary" />}
                   </>

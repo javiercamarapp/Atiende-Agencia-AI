@@ -94,4 +94,9 @@ export const shell = {
   "shell.mapa.atribucion": "Mostrar u ocultar la atribución",
   "shell.aviso.porAceptar": { one: "{n} pedido por aceptar", other: "{n} pedidos por aceptar" },
   "shell.aviso.conversaciones": { one: "{n} conversación espera a una persona", other: "{n} conversaciones esperan a una persona" },
+  "shell.sucursal.buscar": "Buscar sucursal",
+  "shell.sucursal.sinResultados": "Ninguna sucursal con ese nombre.",
+  "shell.sucursal.ultimaVenta": "Última venta {cuando}",
+  "shell.accesos": "Lo que más usas",
+  "shell.buscar.recientes": "Lo último que abriste",
 } as const satisfies ModuloEs;

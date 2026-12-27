@@ -1,5 +1,6 @@
 // Tipos del menú del marco (`VerticalShell`). El menú es un árbol de tareas: grupo › destino › pestañas.
 import type { ComponentType } from "react";
+import type { CentroNotificacionesProps } from "../CentroNotificaciones";
 
 type IconType = ComponentType<{ className?: string; strokeWidth?: number | string }>;
 
@@ -92,4 +93,6 @@ export interface CampanaMovilProps {
   /** Conteo real de sin leer; omitir si no hay dato. */
   readonly contador?: number;
   readonly hayNoLeidas?: boolean;
+  /** Con él, desde 861 px la campana abre el panel con las recientes; en el teléfono sigue llevando a la página. */
+  readonly centro?: Omit<CentroNotificacionesProps, "href" | "hayNoLeidas" | "className" | "disparador">;
 }
