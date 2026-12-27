@@ -114,10 +114,10 @@ function ConfiguracionPrivacidadForm({ apiBaseUrl, token, propertyId }: Pick<Res
               <Input value={avisoVersion} maxLength={32} onChange={(e) => setAvisoVersion(e.target.value)} />
             </Label>
             <FormField label={t("restaurantes.privacidad.campo.diasConv")} error={errores.conv}>
-              <Input type="number" min={30} max={1095} value={diasConv} onChange={(e) => setDiasConv(e.target.value)} />
+              <Input id="privacidad-dias-chats" type="number" min={30} max={1095} value={diasConv} onChange={(e) => setDiasConv(e.target.value)} />
             </FormField>
             <FormField label={t("restaurantes.privacidad.campo.diasVoz")} error={errores.voz}>
-              <Input type="number" min={0} max={365} value={diasVoz} onChange={(e) => setDiasVoz(e.target.value)} />
+              <Input id="privacidad-dias-llamadas" type="number" min={0} max={365} value={diasVoz} onChange={(e) => setDiasVoz(e.target.value)} />
             </FormField>
             <Checkbox
               checked={exigirConsentimiento}
